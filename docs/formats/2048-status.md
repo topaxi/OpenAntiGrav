@@ -392,25 +392,18 @@ only (not `weapons.bnk` or `shipHD.bnk`); the DLC packs replace only the Detonat
 `engineflare.rcsmodel` (68 decode with geometry through the same reader) and 9
 ribbon templates. Checked, applies, not wired: Omega racing is out of scope.
 
-## Zone flies one shared hull, `hdships\Zone` (2026-10-06, `zone-craft`)
+## Zone's craft: the player's own, or the shared `hdships\Zone` hull (2026-12-16)
 
-Corrects the 2026-08-28 reading that Zone flies the player's own native craft.
-v1.04's ship-model loader (`Ship_LoadModelSet`, `0x811b6dae`, confidence 75)
-names `Data\art\published\hdships\Zone\Ship.vex` for game mode 6 without reading
-the craft; the player's pick selects a livery on it (`zoneship_zone` material
-key). `oag_title::ZoneCraft::OwnShipAt` carries it, and a Zone race loads that
-hull for a native craft (`feisar2048\3`) and a guest one (`Assegai`) - checked by
-`zone_craft_ground_truth` and a headless screenshot of each. **The per-team livery is wired
-(2026-10-06, `omega-2048-craft`)**: a guest craft's `PI_TeamModel name="zone"`
-`texturelocation` (`zoneship_quirex`) replaces the `zoneship_zone` path
-component on the hull's texture requests (9 requests, all present under
-`Zoneship_<Team>/`); 2048's five native teams author none, so they keep the
-default skin and the loader report says so. On the headless screenshots the
-hull is bloomed to white, so the paint difference is not visible on Vita.
-The 18 per-craft `ship_zone.vex` files are unreferenced as far as found (no
-`ship_zone` string). Omega: **ported**, see
-[omega-status.md](omega-status.md) (its Definition authors the same `zone`
-model per HD team; the key differs, `zoneship_team`). Evidence:
+- **A native craft flies its own hull** (`Ships\<team>2048\<n>\ship.vex`) in its `Textures_4` paint, a white and black
+  livery every native craft ships: the original's spawn gives the player livery 4 in a Zone event of its own
+  (`GameMode_SpawnShip`, `0x812b07d6`, confidence 85). Its run ends in its `shipwreck.vex` and `WO_ZONE_SHIP_EXPLOSION`.
+- **An HD-era craft flies `hdships\Zone\Ship.vex`** in its team's `Zoneship_<team>` paint: the HD and Fury campaigns'
+  Zone cells are game mode 6, where `Ship_LoadModelSet` (`0x811b6dae`, confidence 75) names that file without reading the
+  craft. Its run ends in the shell and the pieces.
+- The race box offers the native craft, so a Zone race from it flies the first on every circuit.
+- The 18 per-craft `ship_zone.vex` files are named by nothing in the executable.
+
+Omega: **ported**, [omega-status.md](omega-status.md). Evidence:
 [zone-craft.md](../ghidra/functions/vita-2048-eu-v104/zone-craft.md).
 
 ## Re-cooked on Omega, measured (2026-10-19)

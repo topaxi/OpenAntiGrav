@@ -1,17 +1,13 @@
-//! Zone flies one shared hull on 2048 v1.04 and the Omega Collection, whatever
-//! craft the player picked.
+//! The craft a Zone race flies on 2048 v1.04 and the Omega Collection: a native 2048 craft its
+//! own hull in its `Textures_4` paint, an HD-era craft the one shared Zone hull.
 //!
 //! **`#[ignore]`d and never run in CI**: needs the extracted packages under
 //! `data/extracted/`. Run with
 //! `OAG_REQUIRE_GAME_DATA=1 cargo nextest run -p oag-raceplay --run-ignored all -E 'test(/^zone_craft_ground_truth::/)'`.
 //!
-//! The law is [`oag_title::ZoneCraft::OwnShipAt`], read off both executables'
-//! ship-model loader (`docs/ghidra/functions/vita-2048-eu-v104/zone-craft.md`,
-//! `docs/ghidra/functions/ps4-omega-eu/zone-craft.md`): game mode 6 names
-//! `Data\art\published\hdships\Zone\Ship.vex` without looking at the craft.
-//! Each case asserts both halves, because either alone passes on a build that
-//! fell back to the other: a Zone race does not name the race hull, and the
-//! name it does build is in the archive set and not empty.
+//! The laws are [`oag_title::ZoneCraft::PlayerShip`] and [`oag_title::ZoneCraft::OwnShipAt`], read
+//! off both executables (`docs/ghidra/functions/vita-2048-eu-v104/zone-craft.md`,
+//! `docs/ghidra/functions/ps4-omega-eu/zone-craft.md`).
 
 use oag_race::Mode;
 
@@ -44,7 +40,7 @@ fn check(
 
 #[test]
 #[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
-fn vita_2048_zone_hull_is_shared_by_native_and_guest_craft() {
+fn vita_2048_hd_era_craft_share_the_zone_hull() {
     let Some(path) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
         return;
     };
@@ -53,12 +49,7 @@ fn vita_2048_zone_hull_is_shared_by_native_and_guest_craft() {
         "2048",
         oag_2048::race::DEFAULTS,
         &mut archives,
-        &[
-            r"feisar2048\1",
-            r"auricom2048\4",
-            oag_2048::race::DEFAULT_TEAM,
-            "Assegai",
-        ],
+        &["Feisar", "Assegai", "Qirex_c1"],
     );
     let end = oag_2048::TITLE
         .destroyed
@@ -70,14 +61,14 @@ fn vita_2048_zone_hull_is_shared_by_native_and_guest_craft() {
         oag_2048::race::DEFAULTS,
         end,
         &mut archives,
-        oag_2048::race::DEFAULT_TEAM,
+        "Feisar",
     );
     check_zone_end_cue("2048", end, &mut archives);
 }
 
 #[test]
 #[ignore = "needs the corrected Omega extraction"]
-fn omega_zone_hull_is_shared_by_hd_and_2048_era_craft() {
+fn omega_hd_era_craft_share_the_zone_hull() {
     let Some(path) = oag_testdata::exact("data/extracted/ps4") else {
         return;
     };
@@ -103,8 +94,7 @@ fn omega_zone_hull_is_shared_by_hd_and_2048_era_craft() {
 
 /// The Zone livery is read off the definition and put on the hull: each
 /// HD-era team's own `zone` model names a `Zoneship_<x>\Team.gnf` that is on
-/// the disc, the swap reaches the hull's texture request, and a 2048-era team
-/// (which authors none) keeps the default and says so.
+/// the disc, and the swap reaches the hull's texture request.
 #[test]
 #[ignore = "needs the corrected Omega extraction"]
 fn omega_zone_hull_wears_the_livery_its_definition_names() {
@@ -174,8 +164,6 @@ fn omega_zone_hull_wears_the_livery_its_definition_names() {
         absent.contains("which the archive does not hold"),
         "{absent}"
     );
-    let kept = load(&mut archives, r"Feisar2048\3");
-    assert!(kept.contains("authors no Zone livery"), "{kept}");
 }
 
 /// HD/Fury's Zone hull wears the picked team's livery the way 2048's does: its
@@ -264,8 +252,7 @@ fn hd_zone_hull_wears_the_picked_teams_livery() {
 
 /// 2048 v1.04 carries the same twelve HD-era Zone liveries as HD and Omega, under
 /// HD's key `zoneship_zone` (`docs/ghidra/functions/vita-2048-eu-v104/zone-craft.md`):
-/// an HD-era team's swap reaches the hull's textures and finds them all, and a
-/// native 2048 craft authors none and keeps the default.
+/// an HD-era team's swap reaches the hull's textures and finds them all.
 #[test]
 #[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
 fn vita_2048_zone_hull_wears_the_livery_its_definition_names() {
@@ -324,8 +311,6 @@ fn vita_2048_zone_hull_wears_the_livery_its_definition_names() {
         );
         assert!(!report.contains("does not hold"), "{report}");
     }
-    let kept = load(r"feisar2048\1");
-    assert!(kept.contains("authors no Zone livery"), "{kept}");
 }
 
 /// Builds `team`'s Zone wreck through the swap the Zone hull wears and returns the loader report.
@@ -522,4 +507,139 @@ fn hd_zone_end_models_load_and_split_into_their_pieces() {
         oag_hd::TITLE.race.team,
     );
     check_zone_end_cue("HD", end, &mut archives);
+}
+
+/// The five native teams of 2048, four craft each.
+const NATIVE: [&str; 5] = [
+    "ag_systems2048",
+    "auricom2048",
+    "feisar2048",
+    "piranha2048",
+    "qirex2048",
+];
+
+/// A native craft in Zone loads its ordinary hull, and every texture its materials name under
+/// `textures_1` comes out of `textures_4`: the spawn call's forced livery 4 and the loader's
+/// folder replacement. The flare, shell and locators stay the craft's own, and the Zone end's
+/// shell and pieces, which only the shared hull's directory ships, are not looked for.
+fn check_native(
+    title: &'static oag_title::Title,
+    archives: &mut oag_assets::Archives,
+    craft: &str,
+) {
+    let name = title.name;
+    let ships = title.race.ships_for(craft);
+    let mut load = |mode: Mode| {
+        let mut report = Vec::new();
+        let mut liveries = oag_livery::load(
+            archives,
+            &[craft.to_string()],
+            &oag_livery::LoadContext {
+                store: Default::default(),
+                race: title.race,
+                mode,
+                flare: title.flare,
+                hull_overlay: false,
+                leach_overlay: false,
+                hull_shine: false,
+                hull_wreck: false,
+                absorb_shell: false,
+                own_shield: false,
+                zone_liveries: &[],
+                forced_skins: &[],
+                circuit_hull: None,
+                player_livery: None,
+            },
+            None,
+            None,
+            &[],
+            &mut report,
+        )
+        .unwrap_or_else(|e| panic!("{name}/{craft}: {e:#}"));
+        (liveries.remove(0).hull, report.join("\n"))
+    };
+    let (zone, report) = load(Mode::Zone);
+    assert_eq!(
+        oag_livery::entry::model_directory(ships, craft, Mode::Zone),
+        (ships.dir, craft)
+    );
+    assert!(
+        report.contains(&format!(
+            "{craft}: Zone livery textures_4 replaces textures_1 on "
+        )) && !report.contains("on 0 texture")
+            && !report.contains("does not hold"),
+        "{name}: {report}"
+    );
+    let (race, _) = load(Mode::TimeTrial);
+    assert_eq!(zone.indices, race.indices, "{name}/{craft}: the same model");
+    let texels = |model: &oag_mesh::mesh::Model| -> Vec<u64> {
+        use oag_mesh::mesh::Texels;
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let textures = model.textures.iter().flatten();
+        textures
+            .map(|texture| {
+                let mut hasher = DefaultHasher::new();
+                match &texture.texels {
+                    Texels::Rgba8(bytes) => bytes.hash(&mut hasher),
+                    Texels::Chain(levels) | Texels::Blocks { levels, .. } => {
+                        levels.hash(&mut hasher);
+                    }
+                    other => panic!("{name}/{craft}: a hull texture is {other:?}"),
+                }
+                hasher.finish()
+            })
+            .collect()
+    };
+    let (zone, race) = (texels(&zone), texels(&race));
+    assert!(!zone.is_empty(), "{name}/{craft}: the hull has textures");
+    assert_ne!(zone, race, "{name}/{craft}: in another paint");
+}
+
+/// Every native craft of 2048, from the campaign and the race box alike: the two launch the same
+/// load, which asks the craft's roster.
+#[test]
+#[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
+fn vita_2048_native_craft_fly_their_own_hull_in_the_zone_paint() {
+    let Some(path) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
+        return;
+    };
+    let mut archives = oag_2048::open(&path.display().to_string()).expect("opening 2048");
+    for team in NATIVE {
+        for number in 1..=4 {
+            check_native(oag_2048::TITLE, &mut archives, &format!(r"{team}\{number}"));
+        }
+    }
+}
+
+/// Omega's re-cooked 2048 craft, one a team: its textures are 90 MB each, and the folder census
+/// is the rest's.
+#[test]
+#[ignore = "needs the corrected Omega extraction"]
+fn omega_2048_era_craft_fly_their_own_hull_in_the_zone_paint() {
+    let Some(path) = oag_testdata::exact("data/extracted/ps4") else {
+        return;
+    };
+    let mut archives = oag_omega::open(&path.display().to_string()).expect("opening Omega");
+    check_native(oag_omega::TITLE, &mut archives, r"Feisar2048\3");
+}
+
+/// A native craft is wrecked at the end of its Zone run, as in any other race; an HD-era one ends
+/// in the shared hull's shell and pieces.
+#[test]
+#[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
+fn a_vita_2048_zone_run_ends_as_its_craft_does() {
+    let Some(path) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
+        return;
+    };
+    for (team, shell) in [(r"Feisar2048\1", false), ("Feisar", true)] {
+        let loaded = oag_raceplay::load_sim(&oag_raceplay::Options {
+            source: path.display().to_string(),
+            track: Some(r"Data\art\published\environments\altima\track.vex".to_string()),
+            team: Some(team.to_string()),
+            mode: Mode::Zone,
+            ..oag_raceplay::Options::default()
+        })
+        .expect("the race loads");
+        assert_eq!(loaded.setup.destroyed.zone_end.is_some(), shell, "{team}");
+    }
 }

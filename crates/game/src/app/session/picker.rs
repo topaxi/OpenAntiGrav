@@ -499,7 +499,7 @@ impl Session {
         )
         .with_help_texts(help_texts)
         .with_descriptions(descriptions)
-        .with_fixed_livery(crate::livery_row::fixed_row(title, mode));
+        .with_fixed_livery(|team| crate::livery_row::fixed_row(title, team, mode));
         // HD's screen lays the teams out across - see
         // `Picker::with_entries_across`.
         let model = if layout.hd.is_some() {

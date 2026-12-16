@@ -511,6 +511,10 @@ pub const DEATH_SPARKS_EFFECT: &str = "WO_SHIP_DEATH_SPARKS";
 /// The big blast, 1.5 s after the state 5 edge.
 pub const EXPLOSION_EFFECT: &str = "WO_SHIP_EXPLOSION";
 
+/// The Zone twin of [`EXPLOSION_EFFECT`], which 2048's native craft loader names in its place
+/// (`docs/ghidra/functions/vita-2048-eu-v104/zone-craft.md`, "A native event").
+pub const ZONE_EXPLOSION_EFFECT: &str = "WO_ZONE_SHIP_EXPLOSION";
+
 /// HD's death plume at the flare anchor, state 5's entry
 /// (`docs/ghidra/functions/ps3-hdfury-eu/ship-destroy.md`, row 10).
 pub const DEATH_PLUME_EFFECT: &str = "WO_SHIP_DEATH_DAMAGE_PLUME";

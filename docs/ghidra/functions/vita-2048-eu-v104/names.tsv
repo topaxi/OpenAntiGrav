@@ -707,3 +707,10 @@
 0x81033c84	function	TurbulenceTrail_Draw	85	exhaust.md
 0x8127045e	function	EngineFlare_PushTurbulence	88	exhaust.md
 0x81271d6a	function	EngineFlare_ResetTurbulence	85	exhaust.md
+0x812b07d6	function	GameMode_SpawnShip	85	zone-craft.md
+0x812b0880	function	GameMode_IsKind	90	zone-craft.md
+0x8100188e	function	GameMode_IsZoneFamily	85	zone-craft.md
+0x812c4fb6	function	GameModeZoneRace_NewShip	75	zone-craft.md
+0x812c847a	function	NativeShip_Init	75	zone-craft.md
+0x812c9a00	function	NativeShip_LoadModels	80	zone-craft.md
+0x812c9042	function	NativeShip_ApplyLivery	85	zone-craft.md

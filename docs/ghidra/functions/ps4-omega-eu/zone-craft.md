@@ -1,4 +1,4 @@
-# Omega: Zone flies one shared hull, `hdships\Zone`, for every craft
+# Omega: Zone's craft, the player's own for a 2048-era craft and one shared hull for an HD-era one
 
 Function in `eboot.bin` (WipEout: Omega Collection, PS4, EU), Ghidra program
 `/omega/eboot-ps4-omega-eu.bin`, image base `0x01000000`. The same finding as
@@ -42,15 +42,23 @@ The plugin definition authors each HD-era team's livery name:
 `PI_TeamModel name="zone"` `texturelocation="zoneship_<x>"` (twelve teams plus
 `Tigron`/`VanUber`), each resolving to one `hdships/zone/Zoneship_<x>/Team.gnf`.
 The hull's own texture requests include `.../zoneship_team/team.gnf`; the swap
-replaces that component. 2048-era teams author no `zone` model: the hull keeps
-`Zoneship_Team`. What the original does for them (its fallback literal
-`Zoneship_Faisar`) is not wired - the entry's name field for such a craft was not
-read, so this port shows the default and says so. Confidence stays 75.
+replaces that component.
 
 **Ship Select preview (2026-11-16): ported.** Omega's picker draws the Zone hull in the picked team's
 livery through the same `zone_livery::swap` and `Reads` as the race
 (`omega_zone_preview_wears_the_livery_the_race_does`); see
 [`ps3-hdfury-eu/zone-craft.md`](../ps3-hdfury-eu/zone-craft.md), "Ship Select preview".
+
+## A 2048-era craft (2026-12-16): ported
+
+`GameMode_SpawnShip` (`0x015c1bd0`, confidence 85, v1.07) is 2048's `0x812b07d6`: for slot 0 the livery is `4` where the
+game mode's kind (`+0x21c` here) is `0`, Zone, or where bit 2 of `+0x22c` is set the caller's own; else `PlayerSkin`.
+`0x017b8280` (unnamed, the native craft's loader) loads `%s\shipwreck.vex` beside the hull and replaces `textures_1` by
+`textures_<livery>` as 2048 does; a `PI_TeamModel` with the flag at `+0x74d` (the reskinned prototypes) replaces a
+file-name component instead, which is not wired. `data00.psarc` ships `Textures_1` to `_4` for every 2048-era craft.
+So a 2048-era craft flies its own hull in its `Textures_4` paint, as 2048's do
+([`vita-2048-eu-v104/zone-craft.md`](../vita-2048-eu-v104/zone-craft.md), "A native event"), wired with the same data
+(`omega_2048_era_craft_fly_their_own_hull_in_the_zone_paint`).
 
 ## 2048-era craft
 

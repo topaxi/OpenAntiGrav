@@ -1897,9 +1897,9 @@ Livery key differs from 2048's (`zoneship_team` against `zoneship_zone`).
 **Wired (2026-10-06, `omega-2048-craft`)**: an HD-era craft's `PI_TeamModel
 name="zone"` `texturelocation` (`zoneship_quirex`; all twelve match a
 `Zoneship_<Team>/Team.gnf` on disc, spelt as the disc spells them) replaces the
-key on the hull's team texture request; the pixels change in the hull's patches. The five
-2048-era teams author no zone model, keep the default `Zoneship_Team` skin and
-the loader report says so (`Tigron` and `VanUber` name `livery1`, which has no Zone directory: the swap finds nothing and says so). 2048: **ported**, see
+key on the hull's team texture request; the pixels change in the hull's patches. (`Tigron` and `VanUber` name `livery1`, which has no Zone directory: the swap finds nothing and says so).
+**That is the HD-era craft's hull only** (2026-12-16): a 2048-era craft flies its own hull in its `Textures_4` paint
+(`GameMode_SpawnShip`, `0x015c1bd0`, confidence 85), wired with 2048's own data. 2048: **ported**, see
 [2048-status.md](2048-status.md). Evidence:
 [zone-craft.md](../ghidra/functions/ps4-omega-eu/zone-craft.md).
 

@@ -238,8 +238,9 @@ pub struct Picker {
     /// Whether this seat has confirmed on a split screen's shared Ship Select
     /// and is waiting for the others - see [`Self::lock`].
     locked: bool,
-    /// Whether the livery is fixed by the mode - see [`Self::with_fixed_livery`].
-    fixed_livery: bool,
+    /// Whether each entry's livery is fixed by the mode, parallel to the entries - see
+    /// [`Self::with_fixed_livery`].
+    fixed_livery: Vec<bool>,
     /// Whether the screen has a Help overlay to open - see [`Self::set_help_available`].
     help_available: bool,
     /// Each entry's own description for the Help overlay, parallel to the entries - see
@@ -344,7 +345,7 @@ impl Picker {
             grabbed: true,
             listed_grab: false,
             locked: false,
-            fixed_livery: false,
+            fixed_livery: Vec::new(),
             help_available: false,
             help_texts: Vec::new(),
             descriptions: Vec::new(),
@@ -380,16 +381,20 @@ impl Picker {
     /// Zone (`Zone`) and in an Eliminator race (`Eliminator`), where every other mode shows the
     /// cycler (`docs/ghidra/functions/psp-pulse-usa/zone-mode.md`). The label is the chosen
     /// livery's own ([`Self::variant`]); a screen that authors no `skin fixed` text draws none.
+    ///
+    /// `fixed` answers for an entry's id: one roster's teams may fly the mode's own hull where
+    /// another's keep theirs.
     #[must_use]
-    pub fn with_fixed_livery(mut self, fixed: bool) -> Self {
-        self.fixed_livery = fixed;
+    pub fn with_fixed_livery(mut self, fixed: impl Fn(&str) -> bool) -> Self {
+        self.fixed_livery = self.entries.iter().map(|entry| fixed(&entry.id)).collect();
         self
     }
 
-    /// Whether the livery is the mode's rather than the player's - see [`Self::with_fixed_livery`].
+    /// Whether the selected entry's livery is the mode's rather than the player's - see
+    /// [`Self::with_fixed_livery`].
     #[must_use]
     pub fn fixed_livery(&self) -> bool {
-        self.fixed_livery
+        self.fixed_livery.get(self.index).copied().unwrap_or(false)
     }
 
     /// Lays the entries out as rows of `columns`, the way Wipeout HD/Fury's

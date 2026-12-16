@@ -195,9 +195,9 @@ fn silhouette_entry(archives: &oag_assets::Archives, ship_entry: &str) -> String
 /// and a title that does not misses cleanly. Nothing about the attempt claims
 /// another title *should* have one: `blob` `0x3e0` and `textureBlob` `0x3df`
 /// are authored zero times on the Pulse disc, which is why the fallback
-/// exists at all. In a Zone race on 2048 and Omega every slot's hull is the
-/// Zone craft's ([`oag_title::ZoneCraft::OwnShipAt`]), so every slot gets its
-/// silhouette; outside Zone none of their native craft has one.
+/// exists at all. In a Zone race of an HD-era craft on 2048 and Omega the hull is
+/// the Zone craft's ([`oag_title::ZoneCraft::OwnShipAt`]), which has one; none of
+/// their native craft does.
 pub fn silhouettes(
     archives: &mut oag_assets::Archives,
     teams: &[String],

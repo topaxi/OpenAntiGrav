@@ -13,7 +13,7 @@ const ALL: [&Title; 5] = [
 ];
 
 /// The triggers a title answers for itself; the rest are the engine's.
-const OWN: [Trigger; 26] = [
+const OWN: [Trigger; 27] = [
     Trigger::PlasmaCharging,
     Trigger::PlasmaLaunch,
     Trigger::BombGlow,
@@ -32,6 +32,7 @@ const OWN: [Trigger; 26] = [
     Trigger::WreckSmoke,
     Trigger::WreckPlume,
     Trigger::DebrisFire,
+    Trigger::ZoneWreckExplosion,
     Trigger::DamageMild,
     Trigger::DamageModerate,
     Trigger::DamageCritical,
@@ -137,6 +138,11 @@ fn each_trigger_is_answered_by_exactly_the_titles_that_read_it() {
         [true, false, true, true, true]
     );
     assert_eq!(has(Trigger::WreckPlume), [false, false, true, true, true]);
+    // Only the two titles whose native craft fly their own hull in Zone name its Zone twin.
+    assert_eq!(
+        has(Trigger::ZoneWreckExplosion),
+        [false, false, false, true, true]
+    );
     // Only HD's thrown-piece fire is read.
     assert_eq!(has(Trigger::DebrisFire), [false, false, true, false, false]);
     // Pure's own big blast is built from three names Pulse's executable does not carry.
@@ -419,8 +425,9 @@ fn a_race_loads_each_name_of_its_own_table_once_and_the_superset_covers_every_ti
     // `WO_SHIP_COLL_SPARK_NODAMAGE`, the collision cage's contact spark; 47 with Pure's three
     // big-blast names; 50 with Pure's Bomb glow and Disruptor head and explosion; 51 with its
     // Disruptor launch; 53 with HD's Plasma wind-up and release; 54 with HD's death plume; 58 with
-    // HD's four Detonator names; 59 with HD's thrown-piece fire; 60 with HD's EMP wave; 62 with Pure's track-hit debris and VR Quake.
-    assert_eq!(crate::RACE_EFFECTS.len(), 62);
+    // HD's four Detonator names; 59 with HD's thrown-piece fire; 60 with HD's EMP wave; 62 with Pure's track-hit debris and VR Quake;
+    // 63 with 2048's Zone blast.
+    assert_eq!(crate::RACE_EFFECTS.len(), 63);
 }
 
 #[test]

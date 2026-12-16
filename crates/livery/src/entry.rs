@@ -38,7 +38,10 @@ pub fn light_craft(
     paths: oag_title::race::ShipPaths,
     mode: Mode,
 ) -> Option<oag_title::race::ZoneCraft> {
-    mode.on_zone_mask().then_some(paths.zone)
+    match (mode, paths.detonator) {
+        (Mode::Detonator, Some(craft)) => Some(craft.engine_light),
+        _ => mode.on_zone_mask().then_some(paths.zone),
+    }
 }
 
 /// The ship tree and directory a craft's *other* model files (the engine

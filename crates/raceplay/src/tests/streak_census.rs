@@ -45,6 +45,7 @@ fn exposure(trigger: Trigger) -> (u8, &'static str) {
         T::WreckNode
         | T::WreckSparks
         | T::WreckExplosion
+        | T::ZoneWreckExplosion
         | T::WreckBigNode
         | T::WreckDebris
         | T::WreckSmoke

@@ -83,15 +83,11 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     // picked here only because it requires inventing nothing. Omega's Zone
     // mode has not been read; this is not a claim that it works like 2048's.
     zone: oag_title::ZoneCircuit::SameCircuit,
-    // `hdships\Zone\Ship.vex` for every craft in Zone mode: the ship-model
+    // `hdships\Zone\Ship.vex` for every HD-era craft in Zone mode: the ship-model
     // loader's mode-6 case (`FUN_01301ba0`, confidence 80,
     // `docs/ghidra/functions/ps4-omega-eu/zone-craft.md`) names it without
     // reading the craft. The player's pick selects a livery on it.
-    zone_craft: oag_title::ZoneCraft::OwnShipAt {
-        root: SHIP_DIR,
-        ship: ZONE_SHIP,
-        livery_key: "zoneship_team",
-    },
+    zone_craft: ZONE_CRAFT,
     // Not measured: Omega's `Team Selection` (HD's) was not read in Zone, so Pulse's rule.
     zone_team_step: oag_title::ZoneTeamStep::Offered,
     // Not searched for: `None` is silence, not a finding.
@@ -233,6 +229,13 @@ pub const DETONATOR_OBJECTS: oag_title::DetonatorObjects = oag_title::DetonatorO
     ],
 };
 
+/// The HD-era roster's Zone craft, and where a Detonator race's engine light is read.
+pub const ZONE_CRAFT: oag_title::ZoneCraft = oag_title::ZoneCraft::OwnShipAt {
+    root: SHIP_DIR,
+    ship: ZONE_SHIP,
+    livery_key: "zoneship_team",
+};
+
 /// Omega's Detonator craft: `hdships\Detonator\Ship.vex` for every team, its livery key
 /// `zoneship_team` (its Zone key too; `docs/ghidra/functions/ps4-omega-eu/detonator-hull.md`).
 /// No livery literal is known for a team that authors none.
@@ -243,6 +246,7 @@ pub const DETONATOR_CRAFT: oag_title::DetonatorCraft = oag_title::DetonatorCraft
         livery_key: "zoneship_team",
     },
     livery_fallback: None,
+    engine_light: ZONE_CRAFT,
     own_hull: &[],
 };
 
@@ -398,6 +402,12 @@ pub const ERA_2048_ROSTER: oag_title::GuestRoster = oag_title::GuestRoster {
     dir: ERA_2048_SHIP_DIR,
     handling_dir: Some(ERA_2048_HANDLING_DIR),
     variants: &ERA_2048_VARIANTS,
+    // 2048's own rule, read here too: `0x015c1bd0` forces livery 4 on slot 0 where the game
+    // mode's kind is Zone (`docs/ghidra/functions/ps4-omega-eu/zone-craft.md`).
+    zone_craft: oag_title::ZoneCraft::PlayerShip {
+        livery_key: "textures_1",
+        livery: "textures_4",
+    },
     reships: "Wipeout 2048",
     alongside_label: Some("Wipeout 2048 (Omega)"),
     offered: true,

@@ -4,7 +4,7 @@
 //! Split out of [`super`] under this project's 1,000-line ceiling
 //! (`scripts/check-file-size.py`) - a move, with no behaviour change.
 
-use super::{RaceDefaults, ShipPaths};
+use super::{RaceDefaults, ShipPaths, ZoneCraft};
 
 /// A second roster a title carries besides its own - team identities
 /// reshipped from another title's package, verbatim, under one directory of
@@ -40,6 +40,9 @@ pub struct GuestRoster {
     pub handling_dir: Option<&'static str>,
     /// The team ids, their variant suffixes and how they join.
     pub variants: &'static TeamVariants,
+    /// The craft this roster's teams fly in Zone, in place of
+    /// [`RaceDefaults::zone_craft`], which is the title's own roster's.
+    pub zone_craft: ZoneCraft,
     /// The title whose roster this reships, by [`crate::Title::name`]. A race
     /// a two-title race that wants that title's craft and has no source for it falls back
     /// to a title carrying this roster.
@@ -495,10 +498,22 @@ impl RaceDefaults {
                 .guest_for(team)
                 .map_or(self.ship_dir, |guest| guest.dir),
             hull: self.ship_hull,
-            zone: self.zone_craft,
+            zone: self.zone_craft_for(team),
             detonator: self.detonator.and_then(|detonator| detonator.craft),
             boost: self.boost,
         }
+    }
+
+    /// The craft `team`, bare or combined, flies in Zone: its roster's.
+    #[must_use]
+    pub fn zone_craft_for(&self, team: &str) -> ZoneCraft {
+        self.guest_roster
+            .filter(|guest| {
+                let ids = guest.variants.teams;
+                ids.iter().any(|id| id.eq_ignore_ascii_case(team))
+                    || guest.variants.recognizes(team)
+            })
+            .map_or(self.zone_craft, |guest| guest.zone_craft)
     }
 
     /// [`Self::ships_for`]'s sibling for [`Self::handling_dir`].

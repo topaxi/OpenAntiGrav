@@ -777,6 +777,9 @@ pub struct DetonatorCraft {
     /// The livery a craft whose team authors no `PI_TeamModel name="detonator"` wears, where the
     /// original has a literal for it; `None` keeps the hull's default skin.
     pub livery_fallback: Option<&'static str>,
+    /// The craft whose directory holds the engine light of a Detonator race, whichever roster
+    /// the player's craft is of: the shared Zone one.
+    pub engine_light: ZoneCraft,
     /// Hull files of this project's own, entries of a mod's fallback (ADR-0100) or the embedded
     /// fallback (ADR-0061) a player's override replaces by path, tried in order: the first whose parts name the hull's mesh
     /// nodes is drawn on it, its textures and render state the hull's own
@@ -1001,7 +1004,7 @@ impl ZoneTeamStep {
 /// | Pulse | `Data\Ships\<Team>\Zone.vex` - the player's team, a different file | `pulse-psp-usa.chd` |
 /// | Pure | `Data\Ships\Zone_01\Ship.vex` - a ship directory of its own | `pure-psp-eu.chd` |
 /// | HD / Fury | `/data/ships/zone/ship.vex` - a ship directory of its own | `hdfury-ps3-eu-dec.iso` |
-/// | 2048 v1.04 / Omega | `Data\art\published\hdships\Zone\Ship.vex`, one hull for every craft | decompiled, see [`Self::OwnShipAt`] |
+/// | 2048 v1.04 / Omega, HD-era craft | `Data\art\published\hdships\Zone\Ship.vex`, one hull for every craft | decompiled, see [`Self::OwnShipAt`] |
 ///
 /// Pulse's has a recovered *selector*: `Ship_LoadModel` (`0x08843258`) `case 6`
 /// builds `%s\Zone.vex` under the established Zone expression, confidence 84
@@ -1049,24 +1052,22 @@ pub enum ZoneCraft {
     /// The model stems inside are the ordinary ones, so only the directory changes
     /// (one string where [`Self::ModelsInTeam`] carries two).
     OwnShip(&'static str),
-    /// Zone flies the player's own ship, as any other mode would. No title today:
-    /// 2048 was read this way and was wrong, see [`Self::OwnShipAt`]. Kept as the
-    /// value for a title with an unread Zone loader, since it names no path.
+    /// Zone flies the player's own ship, the ordinary model, in a paint of its own from the
+    /// craft's directory. A native 2048 craft on 2048 and Omega.
     ///
-    /// Not a variant of [`Self::ModelsInTeam`] (no model file changes) or
-    /// [`Self::OwnShip`] (no Zone ship directory to name).
-    ///
-    /// **Source: played, not decompiled or name-probed.** A guessed `hdships\Zone`
-    /// directory resolves under [`RaceDefaults::ship_dir`]'s *sibling* tree (2048's
-    /// HD-derived roster) and never loaded; 2048 lets the player choose their ship
-    /// for Zone as for any mode (`oag_2048::race::DEFAULTS`,
-    /// `docs/ghidra/functions/vita-2048-eu-v104/zone-craft.md`, "The 2026-08-28 "no
-    /// Zone ship" note"). Confidence 90: a direct observation of the shipped game,
-    /// not corroborated against a decompiled selector.
-    PlayerShip,
+    /// The spawn call forces livery 4 on the player's craft where the game mode's kind is Zone,
+    /// and the craft's loader replaces the folder `textures_1` its materials name with
+    /// `textures_<livery>` (`docs/ghidra/functions/vita-2048-eu-v104/zone-craft.md`, "A native
+    /// event", and Omega's page of the same name).
+    PlayerShip {
+        /// The folder the hull's materials name.
+        livery_key: &'static str,
+        /// The folder a Zone race paints the hull from.
+        livery: &'static str,
+    },
     /// Zone has one hull of its own at `root\ship`, whatever team the player
-    /// picked and whichever roster it belongs to, and the pick chooses the
-    /// livery on it. HD/Fury, 2048 v1.04 and Omega.
+    /// picked, and the pick chooses the livery on it. HD/Fury, and the HD-era craft of 2048 v1.04
+    /// and Omega.
     ///
     /// Distinct from [`Self::OwnShip`], which composes under the player's own
     /// team directory and cannot reach another tree: 2048's native craft live
@@ -1101,7 +1102,7 @@ impl ZoneCraft {
     #[must_use]
     pub fn directory(self, player: &str) -> &str {
         match self {
-            Self::ModelsInTeam { .. } | Self::PlayerShip => player,
+            Self::ModelsInTeam { .. } | Self::PlayerShip { .. } => player,
             Self::OwnShip(ship) | Self::OwnShipAt { ship, .. } => ship,
         }
     }
@@ -1117,13 +1118,33 @@ impl ZoneCraft {
     }
 
     /// The path component a Zone hull's team texture sits under and a craft's
-    /// livery replaces, for the one shape that names it ([`Self::OwnShipAt`]).
+    /// livery replaces, for the shapes that name it ([`Self::OwnShipAt`],
+    /// [`Self::PlayerShip`]).
     #[must_use]
     pub fn livery_key(self) -> Option<&'static str> {
         match self {
-            Self::OwnShipAt { livery_key, .. } => Some(livery_key),
+            Self::OwnShipAt { livery_key, .. } | Self::PlayerShip { livery_key, .. } => {
+                Some(livery_key)
+            }
             _ => None,
         }
+    }
+
+    /// The livery folder every such craft wears, where the mode and not the team picks it
+    /// ([`Self::PlayerShip`]).
+    #[must_use]
+    pub fn livery(self) -> Option<&'static str> {
+        match self {
+            Self::PlayerShip { livery, .. } => Some(livery),
+            _ => None,
+        }
+    }
+
+    /// Whether the player's pick of craft reaches the hull ([`Self::PlayerShip`]): the mode
+    /// fixes its paint and not its model, so the craft stays a choice.
+    #[must_use]
+    pub fn flies_the_pick(self) -> bool {
+        matches!(self, Self::PlayerShip { .. })
     }
 
     /// The hull's model stem, or `None` for "whatever a race would have used".
@@ -1134,7 +1155,7 @@ impl ZoneCraft {
     pub fn hull(self) -> Option<&'static str> {
         match self {
             Self::ModelsInTeam { hull, .. } => Some(hull),
-            Self::OwnShip(_) | Self::OwnShipAt { .. } | Self::PlayerShip => None,
+            Self::OwnShip(_) | Self::OwnShipAt { .. } | Self::PlayerShip { .. } => None,
         }
     }
 
@@ -1146,7 +1167,7 @@ impl ZoneCraft {
     pub fn boost(self) -> Option<&'static str> {
         match self {
             Self::ModelsInTeam { boost, .. } => Some(boost),
-            Self::OwnShip(_) | Self::OwnShipAt { .. } | Self::PlayerShip => None,
+            Self::OwnShip(_) | Self::OwnShipAt { .. } | Self::PlayerShip { .. } => None,
         }
     }
 }

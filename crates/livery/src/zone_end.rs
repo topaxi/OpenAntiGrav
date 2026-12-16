@@ -22,9 +22,12 @@ pub struct ZoneEndModels {
 pub const PIECES: usize = 112;
 
 /// The archive entry name of one of the Zone end's models: `stem` under the Zone hull's
-/// own directory.
+/// own directory. `None` for a craft that flies its own hull in Zone, whose directory ships
+/// neither.
 fn entry_name(ships: oag_title::race::ShipPaths, stem: &str) -> Option<String> {
-    let craft = ships.own_craft(true, false)?;
+    let craft = ships
+        .own_craft(true, false)
+        .filter(|craft| !craft.flies_the_pick())?;
     Some(oag_title::race::entry_name_in(
         craft.root(ships.dir),
         craft.directory(""),

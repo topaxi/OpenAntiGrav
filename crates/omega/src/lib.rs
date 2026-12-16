@@ -674,6 +674,10 @@ const EFFECTS: oag_title::Effects = {
             ),
         )
         .with(
+            Trigger::ZoneWreckExplosion,
+            EffectSpec::new(engine_effects::ZONE_EXPLOSION_EFFECT, Origin::Measured),
+        )
+        .with(
             Trigger::WreckPlume,
             EffectSpec::new(
                 engine_effects::DEATH_PLUME_EFFECT,

@@ -616,8 +616,7 @@ mod hd {
 /// whatever its `Data\Particles2048` carries - the names below are the ones it
 /// does not, so each is reported by the loader and draws nothing. Where the
 /// original's own effect for the same job has a different name (the wreck's
-/// `WO_SHIP_EXPLOSION_PLAYER`, `WO_ZONE_SHIP_EXPLOSION`), it stays unwired
-/// until its trigger is read.
+/// `WO_SHIP_EXPLOSION_PLAYER`), it stays unwired until its trigger is read.
 mod v2048 {
     use oag_raceplay::RACE_EFFECTS;
 

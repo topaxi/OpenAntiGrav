@@ -810,6 +810,13 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         // The wreck is the craft's; the camera that watches it stands on the circuit.
         destroyed: oag_title::destroyed::DestroyedCraft {
             camera: title.destroyed.value.camera,
+            // The shell and the pieces are the shared Zone hull's; a craft that flies its own
+            // hull becomes a wreck, as in any other race.
+            zone_end: craft_title
+                .destroyed
+                .value
+                .zone_end
+                .filter(|_| !craft_title.race.zone_craft_for(&team).flies_the_pick()),
             ..craft_title.destroyed.value
         },
         weapon_pad_glow: title.weapon_pad_glow,

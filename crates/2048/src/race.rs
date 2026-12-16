@@ -14,19 +14,12 @@
 /// What a race needs before it has opened anything, as
 /// [`oag_title::Title::race`] carries it.
 ///
-/// **Both Zone fields used to be wrong, and both were fixed by playing the
-/// mode rather than by reading further disc data - 2026-08-28.**
-///
-/// `zone_craft` was [`oag_title::ZoneCraft::OwnShip`] (never resolved: it composed
-/// `hdships\Zone` under the native [`SHIP_DIR`]), then
-/// [`oag_title::ZoneCraft::PlayerShip`] on 2026-08-28 ("2048 has no dedicated
-/// Zone ship"), and is now [`oag_title::ZoneCraft::OwnShipAt`] -
-/// `Data\art\published\hdships\Zone\Ship.vex` for every craft, rooted in
-/// [`HD_SHIP_DIR`]. The v1.04 executable's ship-model loader names that file in
-/// its mode-6 case without reading the craft
-/// (`docs/ghidra/functions/vita-2048-eu-v104/zone-craft.md`); the 2026-08-28
-/// play note was right that the player picks their ship (it picks the livery)
-/// and wrong that the hull is theirs.
+/// `zone_craft` is the native roster's: the player's own craft in its `Textures_4` paint. The
+/// HD-derived roster, which the HD and Fury campaigns fly, has the shared `hdships\Zone` hull
+/// ([`GUEST_ROSTER`]'s). The original decides by the event (a native one is a game mode object of
+/// kind Zone, an HD or Fury cell is game mode 6) and the two campaigns field one roster each, so
+/// the roster answers the same question
+/// (`docs/ghidra/functions/vita-2048-eu-v104/zone-craft.md`).
 ///
 /// `zone` used to be [`oag_title::ZoneCircuit::Separate`], pointed at one of
 /// four Zone-named environments `dlc2.psarc` ships - which
@@ -52,10 +45,9 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     circuit_kinds: &["Race"],
     circuit_lineages: &[],
     zone: oag_title::ZoneCircuit::SameCircuit,
-    zone_craft: oag_title::ZoneCraft::OwnShipAt {
-        root: HD_SHIP_DIR,
-        ship: ZONE_SHIP,
-        livery_key: "zoneship_zone",
+    zone_craft: oag_title::ZoneCraft::PlayerShip {
+        livery_key: "textures_1",
+        livery: "textures_4",
     },
     // Not measured: 2048 inherits HD's rule through Omega, which inherits Pulse's.
     zone_team_step: oag_title::ZoneTeamStep::Offered,
@@ -310,9 +302,15 @@ pub const SHIP_DIR: &str = r"Data\art\published\Ships";
 /// twelve spelled out and confirmed against the manifest.
 pub const HD_SHIP_DIR: &str = r"Data\art\published\hdships";
 
-/// The directory under [`HD_SHIP_DIR`] Zone mode's one hull sits in, for
-/// every craft: [`oag_title::ZoneCraft::OwnShipAt`].
+/// The directory under [`HD_SHIP_DIR`] the HD-derived roster's one Zone hull sits in.
 pub const ZONE_SHIP: &str = "Zone";
+
+/// The HD-derived roster's Zone craft, and where a Detonator race's engine light is read.
+pub const HD_ZONE_CRAFT: oag_title::ZoneCraft = oag_title::ZoneCraft::OwnShipAt {
+    root: HD_SHIP_DIR,
+    ship: ZONE_SHIP,
+    livery_key: "zoneship_zone",
+};
 
 /// What the numbered directory under a native team selects: **the four craft
 /// each of 2048's five teams flies**.
@@ -446,6 +444,7 @@ pub const GUEST_ROSTER: oag_title::GuestRoster = oag_title::GuestRoster {
     dir: HD_SHIP_DIR,
     handling_dir: None,
     variants: &GUEST_TEAM_VARIANTS,
+    zone_craft: HD_ZONE_CRAFT,
     // `docs/formats/2048-status.md`: 2048 reships HD/Fury's twelve teams under
     // a tree of its own. Spelled out rather than read from `oag-hd`, which a
     // title package does not depend on (a test pins it to `oag_hd::TITLE.name`).
@@ -595,6 +594,7 @@ pub const DETONATOR_CRAFT: oag_title::DetonatorCraft = oag_title::DetonatorCraft
         livery_key: "zoneship_zone",
     },
     livery_fallback: None,
+    engine_light: HD_ZONE_CRAFT,
     own_hull: &[],
 };
 

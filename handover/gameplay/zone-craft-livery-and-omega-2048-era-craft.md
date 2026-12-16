@@ -1,15 +1,16 @@
 ---
 status: ready-to-wire
 titles: [omega, 2048]
-updated: 2026-11-16
-summary: "Zone ship_zone callers unread; 2048-era craft livery fallback unread; HD/Omega/2048 Zone Team Selection unread"
+updated: 2026-12-16
+summary: "HD/Omega/2048 Zone Team Selection unread; Omega prototypes' Zone paint component unread"
 difficulty: hard (30)
 ---
 
-# Zone hull is shared on 2048 and Omega; native-craft livery and `ship_zone.vex` are open
+# Zone's craft on 2048 and Omega: what the Team Selection does is open
 
 2026-10-06, `zone-craft` then `omega-2048-craft`. `ZoneCraft::OwnShipAt` loads
-`hdships\Zone\Ship.vex` for every craft on 2048 v1.04 and Omega, and now swaps
+`hdships\Zone\Ship.vex` for every HD-era craft on 2048 v1.04 and Omega (a 2048-era one flies its own hull in
+`Textures_4` since 2026-12-16, `docs/ghidra/functions/vita-2048-eu-v104/zone-craft.md`), and swaps
 the team texture by the definition's own `PI_TeamModel name="zone"` livery.
 Omega's 2048-era craft start races (`GuestRoster.handling_dir`).
 
@@ -38,13 +39,10 @@ blocks differ).
 - **What a Zone `Team Selection` leaves for the next normal race is untraced**: the original registers the
   Zone model's `zone01` as `FE_TeamModel` (`FUN_088ea7bc`). Ours leaves the saved model and skin alone on a
   row the mode fixes (Zone, an Eliminator race; `session::picker::livery`), chosen, not measured.
-- 2048-era and 2048-native craft author no zone livery; the original's fallback
-  (`Zoneship_Faisar` literal, entry `+0x1ac`/`+0x218`) was not read, so they keep
-  the default skin. Whether the original paints them Feisar is unread.
+- **Omega's reskinned prototypes in Zone**: `0x017b8280` replaces a file-name component (entries with `+0x74d` set)
+  in place of `textures_1`; which names it pairs is unread, so ours applies the folder swap.
 - On Vita the Zone hull renders bloomed white, so livery paint is not visible
   there (Omega shows it). Not a livery bug.
-- The 18 `ship_zone.vex` files: three generic `%s...vex` templates on Vita
-  (`0x814e3388`, `0x81464134`, `0x814ca6a0`) not decompiled.
 - Zone sibling files (flare, shield, wreck) still compose under the player's team.
 - The base (v1.00) 2048 executable's loader was not read.
 - Omega Race Remix: CRAFT TITLE "Wipeout 2048" is now offered with no 2048 disc,
@@ -52,5 +50,5 @@ blocks differ).
 
 ## Next Steps
 
-1. Decompile the three templates' callers to close the `ship_zone` question.
-2. Read the entry's livery-name field for a 2048-era craft to settle its Zone skin.
+1. Read what `Team Selection` does in Zone on HD (its row handlers), then compare 2048 and Omega.
+2. Decompile Omega's `0x017b8280` at its `+0x74d` branch for the prototypes' pair of names.

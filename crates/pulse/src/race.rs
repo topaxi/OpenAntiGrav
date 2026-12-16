@@ -149,6 +149,7 @@ pub const DETONATOR: &oag_title::Detonator = &oag_title::Detonator {
     // The team's Zone hull carries this project's own Detonator geometry, painted with the
     // hull's own textures; the handling stays the team's (`docs/gameplay/detonator-pulse.md`).
     craft: Some(oag_title::DetonatorCraft {
+        engine_light: ZONE_CRAFT,
         hull: ZONE_CRAFT,
         livery_fallback: None,
         own_hull: &[OWN_HULL, OWN_HULL_PS2],

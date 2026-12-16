@@ -302,3 +302,4 @@
 0x01328480	function	Ship_UpdateLean	90	wwise-cues.md
 # 2026-12-16 2048-missile-fuse: what ends a Missile
 0x013543b0	function	MissileManager_Update	82	../vita-2048-eu-v104/missile-endings.md
+0x015c1bd0	function	GameMode_SpawnShip	85	zone-craft.md

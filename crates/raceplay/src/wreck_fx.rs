@@ -234,7 +234,11 @@ impl RaceView {
             );
         }
         let up = model.transform_vector3(Vec3::Y).normalize_or(Vec3::Y);
-        if let Some(effect) = self.handles.get(Trigger::WreckExplosion).cloned() {
+        let zone = (core.sim.world.mode() == oag_race::Mode::Zone)
+            .then(|| self.handles.get(Trigger::ZoneWreckExplosion))
+            .flatten();
+        let blast = zone.or_else(|| self.handles.get(Trigger::WreckExplosion));
+        if let Some(effect) = blast.cloned() {
             let at = model.transform_point3(Vec3::new(0.0, -EXPLOSION_DROP, 0.0));
             // Chosen, not measured: scale `1.0`, as for the node effects.
             if let Some(playing) = self.play_wreck_world_effect(&effect, at, up) {

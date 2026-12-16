@@ -33,10 +33,18 @@ pub struct Livery {
 /// a mode that flies its own craft ([`oag_livery::entry::own_craft`]: Zone, and Detonator where
 /// the title ships one) and an Eliminator race's forced skin. The picker draws such a row as the screen's `skin fixed`
 /// label, with no cycler (`oag_ui_screens::picker::Picker::with_fixed_livery`).
+///
+/// Not where `team`'s craft flies its own hull in the mode's paint
+/// ([`oag_title::ZoneCraft::PlayerShip`]): its row picks the craft, which stays the player's.
 #[must_use]
-pub fn fixed_row(title: &oag_title::Title, mode: oag_race::Mode) -> bool {
-    oag_livery::entry::own_craft(title.race.ships(), mode).is_some()
+pub fn fixed_row(title: &oag_title::Title, team: &str, mode: oag_race::Mode) -> bool {
+    mode_fixes_the_hull(title, team, mode)
         || (mode == oag_race::Mode::Eliminator && title.race.eliminator_skin.is_some())
+}
+
+fn mode_fixes_the_hull(title: &oag_title::Title, team: &str, mode: oag_race::Mode) -> bool {
+    oag_livery::entry::own_craft(title.race.ships_for(team), mode)
+        .is_some_and(|craft| !craft.flies_the_pick())
 }
 
 /// The rating bars Ship Select draws for a team in `mode`: the team's own, except where the title
@@ -172,7 +180,7 @@ pub fn ship_livery(
     // (`oag_title::ZoneCraft`; Pulse's team paint is embedded in its `Zone.vex`): the row holds
     // that hull alone, so there is nothing to pick, and the screen draws it as its fixed label
     // (`fixed_row`).
-    if oag_livery::entry::own_craft(title.race.ships(), mode).is_some() {
+    if mode_fixes_the_hull(title, team, mode) {
         return Livery {
             skinned: details.is_some_and(|team| !team.skins.is_empty()),
             skins: Vec::new(),

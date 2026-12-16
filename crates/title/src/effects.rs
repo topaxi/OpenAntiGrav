@@ -164,6 +164,9 @@ pub enum Trigger {
     WreckSparks,
     /// The big blast after it.
     WreckExplosion,
+    /// 2048's big blast of a craft that flies its own hull in a Zone race, in place of
+    /// [`Self::WreckExplosion`].
+    ZoneWreckExplosion,
     /// Pure's big blast: one at each wreck node when the wreck's state times out.
     WreckBigNode,
     /// Pure's debris cloud at the wreck's matrix beside it.
@@ -191,7 +194,7 @@ pub enum Trigger {
 
 impl Trigger {
     /// Every trigger, in load order.
-    pub const ALL: [Self; 57] = [
+    pub const ALL: [Self; 58] = [
         Self::CollisionSpark,
         Self::CollisionSparkNoDamage,
         Self::HitSpark,
@@ -239,6 +242,7 @@ impl Trigger {
         Self::WreckNode,
         Self::WreckSparks,
         Self::WreckExplosion,
+        Self::ZoneWreckExplosion,
         Self::WreckBigNode,
         Self::WreckDebris,
         Self::WreckSmoke,

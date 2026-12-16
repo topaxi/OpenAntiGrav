@@ -46,11 +46,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     // The Zone hull wears the picked team's livery: the ship loader's mode-6 case
     // queues `zoneship_zone` -> the craft's `zone` model `texturelocation` as a
     // texture path substitution (`docs/ghidra/functions/ps3-hdfury-eu/zone-craft.md`).
-    zone_craft: oag_title::ZoneCraft::OwnShipAt {
-        root: oag_title::race::SHIP_DIR,
-        ship: ZONE_SHIP,
-        livery_key: "zoneship_zone",
-    },
+    zone_craft: ZONE_CRAFT,
     // Not measured: HD's `Team Selection` was not read in Zone, so Pulse's rule.
     zone_team_step: oag_title::ZoneTeamStep::Offered,
     // **Not a claim HD has no boost plume** - HD ships `EF_Boost`, a subtree
@@ -565,6 +561,13 @@ pub const DETONATOR_OBJECTS: oag_title::DetonatorObjects = oag_title::DetonatorO
     ],
 };
 
+/// The one Zone hull, and where a Detonator race's engine light is read.
+pub const ZONE_CRAFT: oag_title::ZoneCraft = oag_title::ZoneCraft::OwnShipAt {
+    root: oag_title::race::SHIP_DIR,
+    ship: ZONE_SHIP,
+    livery_key: "zoneship_zone",
+};
+
 /// HD's Detonator craft: one hull at `/data/ships/detonator/ship.vex` for every team, wearing the
 /// team's `zoneship_<team>` livery, `zoneship_faisar` where the team authors none
 /// (`Ship_ReloadModelForSkin`, mode `0xe`;
@@ -576,6 +579,7 @@ pub const DETONATOR_CRAFT: oag_title::DetonatorCraft = oag_title::DetonatorCraft
         livery_key: "zoneship_zone",
     },
     livery_fallback: Some("zoneship_faisar"),
+    engine_light: ZONE_CRAFT,
     own_hull: &[],
 };
 
