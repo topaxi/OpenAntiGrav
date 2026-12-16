@@ -566,9 +566,11 @@ fn a_host_that_quits_halfway_leaves_the_joiner_no_mod() {
 fn packing_a_mod_leaves_the_folders_cached_hash() {
     let (dir, module) = mod_folder("cached", "MIT", CHUNK);
     let before = whole_hash(&module);
-    let host = LanHost::start(vec![listed(&module)], vec![module.clone()]);
+    // Made before the host packs: making it afterwards would read the folder again itself.
+    let wanted = [listed(&module)];
+    let host = LanHost::start(wanted.to_vec(), vec![module.clone()]);
     let mut link = host.connect();
-    ask(&mut link, &[listed(&module)], &Progress::default()).expect("offered, so packed");
+    ask(&mut link, &wanted, &Progress::default()).expect("offered, so packed");
     let file = dir.join("fallback/wipeout-pulse/ballast.bin");
     let time = file.metadata().unwrap().modified().unwrap();
     let mut bytes = std::fs::read(&file).unwrap();
