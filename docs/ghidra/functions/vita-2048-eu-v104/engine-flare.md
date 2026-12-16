@@ -442,8 +442,7 @@ a throwaway debug copy. Slots 1, 2, 5 and 7 hold no lit glow of ours at that mom
 | 6, A, B, C: the centre rival | 0.89 to 0.95 | 0.61 to 0.64 | 0.60 to 0.61 |
 
 Slot 5 is lit only near GO; the top of its range, and slot 3's in a longer run, are the first moments of the launch. The
-centre
-rival reads 0.61 to 0.65 at 1080p, 0.62 to 0.64 at 4K and 0.62 to 0.65 at 1080p with the render scale at 50 (a 953 x 540
+centre rival reads 0.61 to 0.65 at 1080p, 0.62 to 0.64 at 4K and 0.62 to 0.65 at 1080p with the render scale at 50 (a 953 x 540
 picture). In a split race, either cut, it reads 0.61 to 0.66 in both views. A rival partly behind another craft differs by up to
 0.09 between the two cuts; the cause is not traced.
 
