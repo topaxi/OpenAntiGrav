@@ -108,13 +108,16 @@ A loop out of range is stopped and leaves the count, as the original's emitter e
 - **The band voices never outlast their state.** `ShipTeam_UpdateEngineCrossfade` (`0x812cd154`) stops all
   four (`0x81261c3e`) before it starts the next pair, and the port does it on the same tick: in a scripted run the
   4.48 s pair ended on the tick of the release, the press and the box dropping out.
+- **Letting go of the throttle starts a pair of its own.** The Dec pair is 4.52 s long and the box walks down
+  the gears while the craft coasts ([gearbox.md](gearbox.md), "The state machine"), so the engine goes on
+  after a release in the original too. In the scripted run it sounded for 2.02 s, until the next press cut it.
 - **What is heard after a release, a press or a gear change is a one-shot**, which the bank leaves
   unlimited or allows 8 copies, so the original rings it out too: `xrelease` 1.09 s and `Ship_Gear`
   0.49 s after a release, `xpress_low` 2.67 s after a press, `Ship_Gear_up` 1.25 to 1.46 s after an
   up-shift.
 - **The end of a boost has no sound of its own.** `NGP_Turbo` is one 4.46 s shot, started at
   `0x81272bd4` and `0x81272ee8`, whose handle is not kept for a stop. `INT_boostrecover` (2.47 s) is in the
-  bank and its name is nowhere in the executable.
+  bank; no string in the executable contains `recover`, so no start by name was found.
 - The crossfade's looping layers allow 8 copies, a full grid, so their limit never binds
   (`crates/raceplay/tests/cue_copies_2048_ground_truth.rs`); the crossfade does not ask for it.
 - `~Ignition_<team>` (`0x812cea76`, stopped above a speed of 5) and `~Postrace_<team>` (`0x812cec3e`) are not
@@ -146,6 +149,9 @@ emitter moves.
 - **Pulse PSP and PS2, Pure, HD: checked, applies, not wired.** The banks carry real limits and each
   executable reads them, with the rule above.
 - **Omega: checked, differs.** No `SBlk` bank and no SCREAM library.
+
+A 25 s race with Rockets, and one with the Leach Beam or the Missile, sounds byte for byte the same with and
+without the port's limit on all five.
 
 ## What would raise this
 
