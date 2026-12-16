@@ -23,6 +23,8 @@ mod manifest;
 pub mod pack;
 mod revision;
 pub mod rumble;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod share;
 pub mod texture_pack;
 
 pub use container::{Container, Origin};
