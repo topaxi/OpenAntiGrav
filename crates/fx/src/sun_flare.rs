@@ -39,6 +39,9 @@ pub use crate::lens_flare::Atlas;
 /// Rings in the chain.
 pub const RINGS: usize = 10;
 
+/// 2048's engine-flare sprites, one visibility query each, the original's slot count.
+pub const MAX_SPRITES: usize = 8;
+
 /// Quads at most: the glow, three per ring, the sun disc, and six fan rays (or one H ray).
 pub const MAX_QUADS: usize = 1 + 3 * RINGS + 1 + 6;
 
@@ -104,6 +107,57 @@ pub enum Kind {
     HRay = 3,
     /// One of 2048's six fan rays: drawn when `v > 0.6`, by `v`, stretched by `(v - 0.6) * 2.5`.
     Fan = 4,
+    /// An engine-flare sprite: its alpha is the query's ratio times what the vertex carries.
+    Sprite = 5,
+}
+
+/// What the sprite's vertex stage does with a query's ratio: `alpha = min(base * ratio, max)`,
+/// nothing at a ratio of `cutoff` or less, then the size `radius_min + jitter * span + radius *
+/// alpha` and its screen clamp (`docs/ghidra/functions/vita-2048-eu-v104/engine-flare.md`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SpriteLaw {
+    /// `Flare Radius Min`.
+    pub radius_min: f32,
+    /// `Flare Radius`.
+    pub radius: f32,
+    /// `Max Radius Jitter`.
+    pub jitter_span: f32,
+    /// `Flare Opacity Max`.
+    pub opacity_max: f32,
+    /// `Flare Size Clamp`, NDC.
+    pub size_clamp: f32,
+    /// The craft's global scale on the half-height.
+    pub scale: f32,
+    /// Half-width over half-height.
+    pub aspect: f32,
+    /// A ratio at or below this draws nothing.
+    pub cutoff: f32,
+    /// `Flare Occluder Radius`, the query's size in world units.
+    pub occluder_radius: f32,
+}
+
+/// One craft's sprite.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SpriteCraft {
+    /// The query's slot, the craft's own.
+    pub slot: usize,
+    /// The flare's world position.
+    pub centre: Vec3,
+    /// The query's centre: the flare moved back along the node.
+    pub probe: Vec3,
+    /// Everything of the alpha before the query's ratio.
+    pub base: f32,
+    /// This frame's radius jitter, `0..1`.
+    pub jitter: f32,
+}
+
+/// A view's sprites.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Sprites {
+    /// The law's constants.
+    pub law: SpriteLaw,
+    /// The crafts that draw this frame.
+    pub crafts: Vec<SpriteCraft>,
 }
 
 /// Which texture a quad samples.
@@ -116,6 +170,8 @@ pub enum Texture {
     Rays = 1,
     /// `LensflareComponent_Ray2`.
     HRay = 2,
+    /// The engine flare's own (`Engine_Flare_Rich`), for [`Kind::Sprite`].
+    Sprite = 3,
 }
 
 /// One quad in the target's normalised device coordinates.
@@ -187,6 +243,9 @@ pub enum Occlusion {
 /// One circuit's flare.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Setup {
+    /// Whether the sun's flare is drawn. `false` runs the pipeline for the engine-flare
+    /// sprites alone, on a circuit that clears `Use Lens Flare`.
+    pub sun: bool,
     /// A unit vector towards the sun (`Physical Sun direction`, normalised).
     pub direction: [f32; 3],
     /// `Sun color`.
@@ -205,6 +264,50 @@ pub struct Setup {
     pub occlusion: Occlusion,
     /// The three textures, in [`Texture`] order.
     pub textures: [Atlas; 3],
+    /// The engine flare's own texture, for the sprites ([`Kind::Sprite`]); `None` where the
+    /// title draws none.
+    pub sprite_texture: Option<Atlas>,
+}
+
+/// One sprite's data as the vertex buffer carries it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SpriteVertex {
+    /// The craft's slot.
+    pub slot: usize,
+    /// The flare's world position.
+    pub centre: Vec3,
+    /// Alpha before the ratio.
+    pub base: f32,
+    /// This frame's jitter.
+    pub jitter: f32,
+}
+
+impl Setup {
+    /// A setup that draws no sun, only the sprites with `texture`.
+    #[must_use]
+    pub fn sprites_only(texture: Atlas) -> Self {
+        let blank = || Atlas {
+            width: 1,
+            height: 1,
+            levels: vec![vec![0; 4]],
+        };
+        Self {
+            sun: false,
+            direction: [0.0, 1.0, 0.0],
+            sun_colour: [0.0; 3],
+            scale: 1.0,
+            sun_scale: 1.0,
+            brightness: 1.0,
+            sun_brightness: 1.0,
+            rays: Rays::None,
+            occlusion: Occlusion::Query {
+                distance: 1.0,
+                size: 1.0,
+            },
+            textures: [blank(), blank(), blank()],
+            sprite_texture: Some(texture),
+        }
+    }
 }
 
 /// What the occlusion pass needs for one view.
@@ -225,6 +328,12 @@ pub struct Placement {
     pub quads: Vec<Quad>,
     /// The occlusion probe.
     pub probe: Probe,
+    /// The sprite probes, by craft slot.
+    pub sprite_probes: [Probe; MAX_SPRITES],
+    /// The sprites; their world to screen matrix and camera axes ride with them.
+    pub sprites: Vec<SpriteVertex>,
+    /// The sprite law and the matrix the vertex stage draws them with.
+    pub sprite_view: Option<(SpriteLaw, Mat4, Vec3, Vec3)>,
     /// The viewport in the attachment: `x, y, width, height`.
     pub viewport: [f32; 4],
 }
@@ -449,8 +558,80 @@ impl Placement {
     /// height` in the attachment), or `None` when the sun is behind the camera or past the cone.
     #[must_use]
     pub fn new(setup: &Setup, view: Mat4, projection: Mat4, viewport: [f32; 4]) -> Option<Self> {
+        Self::with_sprites(setup, view, projection, viewport, None)
+    }
+
+    /// As [`Self::new`], with the engine-flare `sprites` of the view; the placement exists
+    /// while either the sun or a sprite does.
+    #[must_use]
+    pub fn with_sprites(
+        setup: &Setup,
+        view: Mat4,
+        projection: Mat4,
+        viewport: [f32; 4],
+        sprites: Option<&Sprites>,
+    ) -> Option<Self> {
         let [x, y, w, h] = viewport;
         if w < 1.0 || h < 1.0 {
+            return None;
+        }
+        let pixel = |ndc: [f32; 2]| [x + (ndc[0] * 0.5 + 0.5) * w, y + (0.5 - ndc[1] * 0.5) * h];
+        let unused = Probe {
+            centre: [0.0; 2],
+            radius: 0.0,
+            depth: 0.0,
+        };
+        let mut sprite_probes = [unused; MAX_SPRITES];
+        let mut drawn = Vec::new();
+        let mut sprite_view = None;
+        if let Some(sprites) = sprites.filter(|s| !s.crafts.is_empty()) {
+            let view_projection = projection * view;
+            for craft in sprites.crafts.iter().filter(|c| c.slot < MAX_SPRITES) {
+                let at = view_projection * craft.probe.extend(1.0);
+                if at.w > 0.0 {
+                    sprite_probes[craft.slot] = Probe {
+                        centre: pixel([at.x / at.w, at.y / at.w]),
+                        radius: sprites.law.occluder_radius * 0.5 / at.w
+                            * projection.y_axis.y
+                            * 0.5
+                            * h,
+                        depth: at.z / at.w,
+                    };
+                }
+                drawn.push(SpriteVertex {
+                    slot: craft.slot,
+                    centre: craft.centre,
+                    base: craft.base,
+                    jitter: craft.jitter,
+                });
+            }
+            let right = Vec3::new(view.x_axis.x, view.y_axis.x, view.z_axis.x);
+            let up = Vec3::new(view.x_axis.y, view.y_axis.y, view.z_axis.y);
+            sprite_view = Some((sprites.law, view_projection, right, up));
+        }
+        let sun = Self::sun(setup, view, projection, h, &pixel);
+        if sun.is_none() && drawn.is_empty() {
+            return None;
+        }
+        let (quads, probe) = sun.unwrap_or((Vec::new(), unused));
+        Some(Self {
+            quads,
+            probe,
+            sprite_probes,
+            sprites: drawn,
+            sprite_view,
+            viewport,
+        })
+    }
+
+    fn sun(
+        setup: &Setup,
+        view: Mat4,
+        projection: Mat4,
+        h: f32,
+        pixel: &dyn Fn([f32; 2]) -> [f32; 2],
+    ) -> Option<(Vec<Quad>, Probe)> {
+        if !setup.sun {
             return None;
         }
         let d = Vec3::from(setup.direction).normalize_or_zero();
@@ -463,7 +644,6 @@ impl Placement {
         let s = [clip.x / clip.w, clip.y / clip.w];
         let aspect = projection.y_axis.y / projection.x_axis.x;
         let quads = quads(setup, s, aspect, intensity * 0.85);
-        let pixel = |ndc: [f32; 2]| [x + (ndc[0] * 0.5 + 0.5) * w, y + (0.5 - ndc[1] * 0.5) * h];
         let probe = match &setup.occlusion {
             Occlusion::Cone { half_angle, .. } => Probe {
                 centre: pixel(s),
@@ -480,10 +660,6 @@ impl Placement {
                 }
             }
         };
-        Some(Self {
-            quads,
-            probe,
-            viewport,
-        })
+        Some((quads, probe))
     }
 }

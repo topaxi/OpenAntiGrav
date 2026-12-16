@@ -224,7 +224,10 @@ impl Race {
         up: Vec3,
         view_projection: Mat4,
     ) -> SpriteQuad {
-        if !self.view.hd_trail_active || slot == FOLLOWED_SLOT {
+        if !self.view.hd_trail_active
+            || slot == FOLLOWED_SLOT
+            || self.view.hd_sprite[slot].tuning().has_query()
+        {
             return SpriteQuad::default();
         }
         let Some(nozzle) = self.view.nozzle_of(&self.core, slot) else {
@@ -261,6 +264,58 @@ impl Race {
         let edge_ndc = (corner(1.0) - corner(-1.0)).truncate().length();
         half_height = sprite.tuning().clamped_half_height(half_height, edge_ndc);
         exhaust::hd::sprite_quad(nozzle, right, up, half_height, fade).into()
+    }
+
+    /// 2048's sprite flares for this view: what the law holds before the visibility query
+    /// (the query, `Opacity Max`, the size and its clamp follow on the GPU, in
+    /// `oag_fx::sun_flare`), or `None` where the title draws its sprite as HD does or no craft
+    /// has one. `skip` names the crafts the scene draws none for (a wreck).
+    #[must_use]
+    pub fn sprite_flares(
+        &self,
+        skip: impl Fn(usize) -> bool,
+    ) -> Option<oag_fx::sun_flare::Sprites> {
+        let tuning = self.view.hd_sprite[0].tuning();
+        if !self.view.hd_trail_active || !tuning.has_query() {
+            return None;
+        }
+        let camera = self.view.view(&self.core);
+        let forward = -Vec3::new(camera.x_axis.z, camera.y_axis.z, camera.z_axis.z);
+        let eye = camera.inverse().w_axis.truncate();
+        let crafts: Vec<_> = (0..self.core.sim.ship_count() as usize)
+            .filter(|&slot| slot != FOLLOWED_SLOT && slot < oag_fx::sun_flare::MAX_SPRITES)
+            .filter(|&slot| !skip(slot))
+            .filter_map(|slot| {
+                let centre = self.view.nozzle_of(&self.core, slot)?;
+                let axis = -self.view.body_between(&self.core, slot).forward();
+                let sprite = &self.view.hd_sprite[slot];
+                let base = sprite.base_alpha(
+                    (centre - eye).length(),
+                    exhaust::hd::sprite_view_dot(forward, axis),
+                )?;
+                Some(oag_fx::sun_flare::SpriteCraft {
+                    slot,
+                    centre,
+                    probe: centre + axis * exhaust::hd::SPRITE_QUERY_OFFSET,
+                    base,
+                    jitter: sprite.jitter(),
+                })
+            })
+            .collect();
+        Some(oag_fx::sun_flare::Sprites {
+            law: oag_fx::sun_flare::SpriteLaw {
+                radius_min: tuning.radius_min,
+                radius: tuning.radius,
+                jitter_span: tuning.radius_jitter,
+                opacity_max: tuning.opacity_max,
+                size_clamp: tuning.size_clamp.unwrap_or(f32::MAX),
+                scale: exhaust::CRAFT_ROW_SCALE,
+                aspect: exhaust::hd::SPRITE_ASPECT,
+                cutoff: exhaust::hd::SPRITE_QUERY_CUTOFF,
+                occluder_radius: tuning.occluder_radius,
+            },
+            crafts,
+        })
     }
 
     /// Whether this title's sprite flare skips a destroyed craft.

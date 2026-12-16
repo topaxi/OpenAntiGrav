@@ -451,6 +451,7 @@ fn the_tweaks_file_parses_into_the_window_law_and_refuses_a_disabled_sprite() {
             ("Slow Alpha Noise Timer", "10"),
             ("Flare Opacity Max", "0.750000"),
             ("Flare Size Clamp", "0.550000"),
+            ("Flare Occluder Radius", "1.200000"),
             ("Flare Start Dist", "12.000000"),
             ("Flare Fade In Dist", "20.000000"),
             ("Flare Range", "100.000000"),
@@ -465,6 +466,8 @@ fn the_tweaks_file_parses_into_the_window_law_and_refuses_a_disabled_sprite() {
     };
     let tuning = SpriteTuning::from_window_tweaks(&text(1)).expect("parses");
     assert_eq!(tuning.retarget_ticks, 20);
+    assert_eq!(tuning.occluder_radius, 1.2);
+    assert!(tuning.has_query() && !SpriteTuning::HD.has_query());
     assert!(tuning.hidden_on_a_wreck());
     assert!(!SpriteTuning::HD.hidden_on_a_wreck());
     assert!(SpriteTuning::from_window_tweaks(&text(0)).is_err());
@@ -486,4 +489,34 @@ fn a_sprite_whose_tuning_did_not_read_never_draws() {
     let mut sprite = Sprite::with(SpriteTuning::NONE);
     sprite.advance(|| 0.5);
     assert_eq!(sprite.fade(1.0, 1.0), None);
+}
+
+#[test]
+fn the_window_sprite_ramps_in_over_a_fifth_of_a_second_and_stops_at_the_ceiling_in_the_shader() {
+    let tuning = SpriteTuning {
+        shape: SpriteShape::Window {
+            start: 12.0,
+            fade_in: 20.0,
+            range: 100.0,
+            fade_out: 120.0,
+        },
+        noise: (1.0, 1.0),
+        opacity_max: 0.75,
+        occluder_radius: 1.2,
+        ..SpriteTuning::HD
+    };
+    let mut sprite = Sprite::with(tuning);
+    // Ticks 1 to 12 are the ramp's 0.2 s: linear, `clamp(age * 5, 0, 1)`.
+    sprite.advance(|| 0.5);
+    let first = sprite.base_alpha(60.0, 1.0).expect("inside the window");
+    assert!((first - 5.0 / 60.0).abs() < 1e-5, "{first}");
+    for _ in 0..40 {
+        sprite.advance(|| 0.5);
+    }
+    // Past the ramp the base is the law before its ceiling: it may exceed `Opacity Max`, which
+    // the draw takes after the query's ratio, so a ratio under 1 brings it below.
+    let base = sprite.base_alpha(60.0, 1.0).expect("inside the window");
+    assert_eq!(base, 1.0);
+    assert_eq!(sprite.fade(60.0, 1.0), Some(0.75));
+    assert_eq!(sprite.base_alpha(60.0, 0.0), None);
 }

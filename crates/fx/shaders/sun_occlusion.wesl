@@ -3,6 +3,10 @@
 // `stale + scale * mean(open * mask)`. 2048 (`mode` 1): the fraction of a disc's on-screen
 // samples where the primitive passes a less-equal depth test, smoothed against the previous
 // value. See `sun_flare.rs`.
+//
+// The target is 9 texels wide: texel 0 is the sun, texel `1 + slot` the visible fraction of that
+// craft's engine-flare sprite, the share of a disc's samples where the query's depth passes
+// (2048's `VisQuery_GetRatio`, read here on the frame it is drawn).
 
 struct Params {
     // The probe's centre in the attachment (pixels, y down) in xy, its half-extent in z, the
@@ -12,6 +16,8 @@ struct Params {
     viewport: vec4<f32>,
     // `mode`, `stale`, `scale`, `fresh` (1.0 when the view has no previous value).
     law: vec4<f32>,
+    // One probe per craft slot: centre in xy, radius in z (0 for a craft with no sprite), depth in w.
+    sprites: array<vec4<f32>, 8>,
 }
 
 @group(0) @binding(0) var<uniform> params: Params;
@@ -55,7 +61,8 @@ fn cone() -> f32 {
     return params.law.y + params.law.z * sum / f32(GRID * GRID);
 }
 
-fn query() -> f32 {
+// The fraction of the disc's on-screen samples that the probe's depth passes.
+fn disc(probe: vec4<f32>) -> f32 {
     var passed = 0.0;
     var total = 0.0;
     for (var j = 0; j < GRID; j++) {
@@ -64,17 +71,21 @@ fn query() -> f32 {
             if (dot(cell, cell) > 1.0) {
                 continue;
             }
-            let at = params.probe.xy + cell * params.probe.z;
+            let at = probe.xy + cell * probe.z;
             total += 1.0;
-            if (inside(at) && params.probe.w <= depth_at(at)) {
+            if (inside(at) && probe.w <= depth_at(at)) {
                 passed += 1.0;
             }
         }
     }
-    var ratio = 0.0;
     if (total > 0.0) {
-        ratio = passed / total;
+        return passed / total;
     }
+    return 0.0;
+}
+
+fn query() -> f32 {
+    let ratio = disc(params.probe);
     if (params.law.w > 0.5) {
         return ratio;
     }
@@ -87,7 +98,15 @@ fn query() -> f32 {
 }
 
 @fragment
-fn fs_main() -> @location(0) vec4<f32> {
+fn fs_main(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
+    let texel = i32(frag.x);
+    if (texel > 0) {
+        let probe = params.sprites[texel - 1];
+        if (probe.z <= 0.0) {
+            return vec4<f32>(0.0, 0.0, 0.0, 1.0);
+        }
+        return vec4<f32>(disc(probe), 0.0, 0.0, 1.0);
+    }
     if (params.law.x < 0.5) {
         return vec4<f32>(cone(), 0.0, 0.0, 1.0);
     }

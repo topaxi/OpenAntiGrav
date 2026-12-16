@@ -133,6 +133,7 @@ pub(super) fn read(
         ),
     };
     let setup = Setup {
+        sun: true,
         direction,
         sun_colour,
         scale: key("Scale", 1.0),
@@ -142,6 +143,7 @@ pub(super) fn read(
         rays,
         occlusion,
         textures,
+        sprite_texture: None,
     };
     report.push(format!(
         "sun flare: {name}: direction ({:.3}, {:.3}, {:.3}), Sun color ({:.3}, {:.3}, {:.3}), \
@@ -163,4 +165,27 @@ pub(super) fn read(
         },
     ));
     Some(setup)
+}
+
+/// Gives the sun flare's setup the sprites' texture, building a sprite-only one where the
+/// circuit draws no sun. A flare texture that did not decode leaves the sprites undrawn, and
+/// the report says so.
+pub(super) fn attach_sprites(
+    setup: &mut Option<Box<Setup>>,
+    texture: Option<&oag_fx::exhaust::FlareTexture>,
+    report: &mut Vec<String>,
+) {
+    let Some(texture) = texture else {
+        report.push("engine flare sprite: no texture decoded, none drawn".into());
+        return;
+    };
+    let atlas = Atlas {
+        width: texture.width,
+        height: texture.height,
+        levels: vec![texture.rgba.clone()],
+    };
+    match setup {
+        Some(setup) => setup.sprite_texture = Some(atlas),
+        None => *setup = Some(Box::new(Setup::sprites_only(atlas))),
+    }
 }

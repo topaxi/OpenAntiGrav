@@ -150,7 +150,15 @@ fn a_native_2048_zone_race_draws_the_stage_sky_and_track_fog() {
         "{:#?}",
         loaded.report
     );
-    assert!(loaded.view.scenery_fx.sun_flare.is_none());
+    // No sun under a stage sky; the engine-flare sprites share the flare's pass and may be there.
+    assert!(
+        loaded
+            .view
+            .scenery_fx
+            .sun_flare
+            .as_ref()
+            .is_none_or(|flare| !flare.sun)
+    );
     let mut grade = loaded.zone_grade.expect("its own ZoneMode2048 table");
     assert!(grade.draws_stage_sky());
     grade.pin_stage(2);

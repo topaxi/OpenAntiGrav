@@ -1356,6 +1356,15 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         loaded.view.scenery_fx.sun_flare =
             sun_flare::read(&mut archives, &track, flare, &mut loaded.report).map(Box::new);
     }
+    // The engine-flare sprites draw in the sun flare's pass (their visibility query reads this
+    // frame's depth there), so a circuit with no sun flare still gets the pipeline.
+    if loaded.view.flare_sprite.has_query() {
+        sun_flare::attach_sprites(
+            &mut loaded.view.scenery_fx.sun_flare,
+            loaded.flare.as_ref(),
+            &mut loaded.report,
+        );
+    }
     if track_module && loaded.view.scenery_fx.weather.is_none() {
         pulse_psp::place_driven_weather(&mut loaded, title, &mut archives);
     }

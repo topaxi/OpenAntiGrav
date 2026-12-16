@@ -6,14 +6,22 @@
 //! previous value from the other target of a pair, so each view (a split's included) keeps its
 //! own history.
 
-use super::{Atlas, MAX_QUADS, Occlusion, Placement, Setup};
+use super::{Atlas, Kind, MAX_QUADS, MAX_SPRITES, Occlusion, Placement, Setup, Texture};
 use oag_mesh::mesh_render::fragment_options;
 use wgpu::util::DeviceExt;
 
 /// Floats per vertex: position, stretch, uv, split, rgb, then kind and texture as bits.
 const VERTEX_FLOATS: usize = 12;
 const VERTEX_BYTES: usize = VERTEX_FLOATS * 4;
-const VERTICES: usize = MAX_QUADS * 6;
+const VERTICES: usize = (MAX_QUADS + MAX_SPRITES) * 6;
+/// Texels of the occlusion target: the sun's, then one per sprite slot.
+const OCCLUSION_WIDTH: u32 = 1 + MAX_SPRITES as u32;
+/// The occlusion pass's uniform: the sun's 12 floats, then a probe per sprite slot.
+const OCCLUSION_PARAM_BYTES: u64 = 48 + MAX_SPRITES as u64 * 16;
+/// The flare pass's uniform: the mode, the sprite matrix and axes, and the sprite law.
+const FLARE_PARAM_BYTES: u64 = 16 + 64 + 16 * 4;
+const FRAGMENT: wgpu::ShaderStages = wgpu::ShaderStages::FRAGMENT;
+const VERTEX: wgpu::ShaderStages = wgpu::ShaderStages::VERTEX;
 const OCCLUSION_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R32Float;
 
 /// One view's occlusion history: two 1x1 targets, the one written last, and the bind groups
@@ -40,6 +48,7 @@ pub struct Pipeline {
     flare_layout: wgpu::BindGroupLayout,
     occlusion_layout: wgpu::BindGroupLayout,
     textures: [wgpu::TextureView; 3],
+    sprite_texture: wgpu::TextureView,
     mask: wgpu::TextureView,
     sampler: wgpu::Sampler,
     vertices: wgpu::Buffer,
@@ -171,6 +180,18 @@ impl Pipeline {
                 wgpu::TextureFormat::Rgba8Unorm,
             )?,
         ];
+        let blank = Atlas {
+            width: 1,
+            height: 1,
+            levels: vec![vec![0; 4]],
+        };
+        let sprite_texture = upload(
+            device,
+            queue,
+            "sprite flare",
+            setup.sprite_texture.as_ref().unwrap_or(&blank),
+            wgpu::TextureFormat::Rgba8Unorm,
+        )?;
         let (mode, stale, scale, mask) = match &setup.occlusion {
             // The mask is BC7 sRGB: the hardware decodes it before the mean, which its
             // normaliser undoes (`lens-flare.md`, "Occlusion on Omega").
@@ -188,58 +209,44 @@ impl Pipeline {
                     wgpu::TextureFormat::Rgba8UnormSrgb,
                 )?,
             ),
-            Occlusion::Query { .. } => {
-                let blank = Atlas {
-                    width: 1,
-                    height: 1,
-                    levels: vec![vec![0; 4]],
-                };
-                (
-                    1.0,
-                    0.0,
-                    0.0,
-                    upload(
-                        device,
-                        queue,
-                        "sun mask",
-                        &blank,
-                        wgpu::TextureFormat::Rgba8Unorm,
-                    )?,
-                )
-            }
+            Occlusion::Query { .. } => (
+                1.0,
+                0.0,
+                0.0,
+                upload(
+                    device,
+                    queue,
+                    "sun mask",
+                    &blank,
+                    wgpu::TextureFormat::Rgba8Unorm,
+                )?,
+            ),
         };
-        let vertex_fragment = wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT;
+        let vertex_fragment = wgpu::ShaderStages::VERTEX | FRAGMENT;
         let flare_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("sun flare"),
             entries: &[
                 entry(0, vertex_fragment, UNIFORM),
-                entry(1, wgpu::ShaderStages::FRAGMENT, texture(false, true)),
-                entry(2, wgpu::ShaderStages::FRAGMENT, texture(false, true)),
-                entry(3, wgpu::ShaderStages::FRAGMENT, texture(false, true)),
+                entry(1, FRAGMENT, texture(false, true)),
+                entry(2, FRAGMENT, texture(false, true)),
+                entry(3, FRAGMENT, texture(false, true)),
                 entry(
                     4,
-                    wgpu::ShaderStages::FRAGMENT,
+                    FRAGMENT,
                     wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                 ),
-                entry(5, wgpu::ShaderStages::VERTEX, texture(false, false)),
-                entry(
-                    6,
-                    wgpu::ShaderStages::FRAGMENT,
-                    texture(multisampled, false),
-                ),
+                entry(5, VERTEX, texture(false, false)),
+                entry(6, FRAGMENT, texture(multisampled, false)),
+                entry(7, FRAGMENT, texture(false, true)),
             ],
         });
         let occlusion_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("sun occlusion"),
             entries: &[
-                entry(0, wgpu::ShaderStages::FRAGMENT, UNIFORM),
-                entry(
-                    1,
-                    wgpu::ShaderStages::FRAGMENT,
-                    texture(multisampled, false),
-                ),
-                entry(2, wgpu::ShaderStages::FRAGMENT, texture(false, false)),
-                entry(3, wgpu::ShaderStages::FRAGMENT, texture(false, false)),
+                entry(0, FRAGMENT, UNIFORM),
+                entry(1, FRAGMENT, texture(multisampled, false)),
+                entry(2, FRAGMENT, texture(false, false)),
+                entry(3, FRAGMENT, texture(false, false)),
             ],
         });
         let flare_shader = shader(
@@ -341,10 +348,11 @@ impl Pipeline {
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let flare_params = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        let flare_params = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("sun flare"),
-            contents: bytemuck::cast_slice(&[mode, 0.0_f32, 0.0, 0.0]),
-            usage: wgpu::BufferUsages::UNIFORM,
+            size: FLARE_PARAM_BYTES,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
         });
         Some(Self {
             flare,
@@ -352,6 +360,7 @@ impl Pipeline {
             flare_layout,
             occlusion_layout,
             textures,
+            sprite_texture,
             mask,
             sampler,
             vertices,
@@ -369,7 +378,7 @@ impl Pipeline {
                 .create_texture(&wgpu::TextureDescriptor {
                     label: Some(label),
                     size: wgpu::Extent3d {
-                        width: 1,
+                        width: OCCLUSION_WIDTH,
                         height: 1,
                         depth_or_array_layers: 1,
                     },
@@ -387,7 +396,7 @@ impl Pipeline {
         let targets = [target("sun occlusion a"), target("sun occlusion b")];
         let params = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("sun occlusion"),
-            size: 48,
+            size: OCCLUSION_PARAM_BYTES,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -476,6 +485,10 @@ impl Pipeline {
                             binding: 6,
                             resource: view(depth),
                         },
+                        wgpu::BindGroupEntry {
+                            binding: 7,
+                            resource: view(&self.sprite_texture),
+                        },
                     ],
                 },
             )
@@ -514,7 +527,7 @@ impl Pipeline {
         }
         let write = 1 - view.current;
         let probe = placement.probe;
-        let params: [f32; 12] = [
+        let mut params = vec![
             probe.centre[0],
             probe.centre[1],
             probe.radius,
@@ -528,7 +541,19 @@ impl Pipeline {
             self.scale,
             if view.fresh { 1.0 } else { 0.0 },
         ];
+        for probe in placement.sprite_probes {
+            params.extend([probe.centre[0], probe.centre[1], probe.radius, probe.depth]);
+        }
         queue.write_buffer(&view.params, 0, bytemuck::cast_slice(&params));
+        let mut flare_params = vec![self.mode, 0.0, 0.0, 0.0];
+        if let Some((law, view_projection, right, up)) = placement.sprite_view {
+            flare_params.extend(view_projection.to_cols_array());
+            flare_params.extend([right.x, right.y, right.z, 0.0, up.x, up.y, up.z, 0.0]);
+            flare_params.extend([law.radius_min, law.radius, law.jitter_span, law.opacity_max]);
+            flare_params.extend([law.size_clamp, law.scale, law.aspect, law.cutoff]);
+        }
+        flare_params.resize((FLARE_PARAM_BYTES / 4) as usize, 0.0);
+        queue.write_buffer(&self.flare_params, 0, bytemuck::cast_slice(&flare_params));
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("sun occlusion"),
@@ -553,7 +578,9 @@ impl Pipeline {
         view.current = write;
         view.fresh = false;
 
-        let mut words = vec![0_u32; placement.quads.len() * 6 * VERTEX_FLOATS];
+        let quad_count = placement.quads.len().min(MAX_QUADS);
+        let sprite_count = placement.sprites.len().min(MAX_SPRITES);
+        let mut words = vec![0_u32; (quad_count + sprite_count) * 6 * VERTEX_FLOATS];
         for (quad, out) in placement
             .quads
             .iter()
@@ -584,7 +611,47 @@ impl Pipeline {
                 v[11] = quad.texture as u32;
             }
         }
-        let count = (placement.quads.len().min(MAX_QUADS) * 6) as u32;
+        for (sprite, out) in placement
+            .sprites
+            .iter()
+            .take(MAX_SPRITES)
+            .zip(words.as_chunks_mut::<{ 6 * VERTEX_FLOATS }>().0[quad_count..].iter_mut())
+        {
+            // The quad's six corners as `Exhaust`'s `quad` winds them: bl, br, tl, br, tr, tl.
+            let corners = [
+                (-1.0, -1.0),
+                (1.0, -1.0),
+                (-1.0, 1.0),
+                (1.0, -1.0),
+                (1.0, 1.0),
+                (-1.0, 1.0),
+            ];
+            for (v, (sx, sy)) in out
+                .as_chunks_mut::<VERTEX_FLOATS>()
+                .0
+                .iter_mut()
+                .zip(corners)
+            {
+                let floats = [
+                    sx,
+                    sy,
+                    sprite.base,
+                    sprite.jitter,
+                    (sx + 1.0) / 2.0,
+                    (1.0 - sy) / 2.0,
+                    sprite.slot as f32,
+                    sprite.centre.x,
+                    sprite.centre.y,
+                    sprite.centre.z,
+                ];
+                for (dst, f) in v.iter_mut().zip(floats) {
+                    *dst = f.to_bits();
+                }
+                v[10] = Kind::Sprite as u32;
+                v[11] = Texture::Sprite as u32;
+            }
+        }
+        let count = ((quad_count + sprite_count) * 6) as u32;
         if count == 0 {
             return;
         }
