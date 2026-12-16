@@ -82,6 +82,9 @@ cue in the port (its setter is unread) and stays silent. [emitter-range.md](emit
 row and [weapon-cue-sites.md](weapon-cue-sites.md) about the names; its table row for `MISSILEEXPSHIP` ("never posted")
 means that spelling, not the ending. Not checked: the fuse length the port uses against `5.0`.
 
+Omega: **not checked** for this function. Its Missile plays Wwise events ([wwise-cues.md](../ps4-omega-eu/wwise-cues.md)), and which event its pool posts
+for each ending was not read, so nothing here is carried to it.
+
 ## Omega (2026-12-16)
 
 **Checked, differs.** Omega's `Ship_PlayDestroyExplosion` (`0x012f7a60`) names `ShipDestroyed_Player`,
