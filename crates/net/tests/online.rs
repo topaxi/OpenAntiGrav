@@ -169,13 +169,16 @@ impl Lab {
     }
 }
 
+/// Builds the race a welcome names.
+pub(crate) type Load = dyn Fn(&oag_net::wire::RaceParams) -> Box<oag_raceplay::Race>;
+
 /// Reconnects `who` to their race with the hand-off, and flies it to the end. Returns the
 /// seat the race gave them and the state hashes that agreed and disagreed.
 pub(crate) struct Racer {
     pub(crate) who: usize,
     pub(crate) client: Client,
     /// Builds the race the welcome names; [`headless`] unless a test races a real circuit.
-    pub(crate) load: Arc<dyn Fn(&oag_net::wire::RaceParams) -> Box<oag_raceplay::Race>>,
+    pub(crate) load: Arc<Load>,
     pub(crate) race: Option<Box<oag_raceplay::Race>>,
     pub(crate) seat: Option<usize>,
     pub(crate) matches: u32,

@@ -624,11 +624,11 @@ simulation module (`[extension] simulation = true`), a `tracks/*.track.toml`, a
 `campaigns/*.toml`, `fallback/` entries, `[weapon-stats]` patches or `[ai-aim]` values. A mod of only pages, rows,
 strings or pilots is not one.
 
-- **The room lists them.** A LAN host and a player-hosted room list every race mod the host has
-  on for the title: its **content hash**, sim option picks, `id`, `name`, `version`, `authors` and
+- **The room lists them.** A LAN host, a player-hosted room and a server room (below) list every
+  race mod the host has on for the title: its **content hash**, sim option picks, `id`, `name`, `version`, `authors` and
   `repository`. The content hash is SHA-256 over the simulation modules, the files under
   `fallback/`, `tracks/` and `campaigns/`, the `[weapon-stats]` patches and the `[ai-aim]` values
-  (`oag_game::mods::race_mods::content_hash`). It is the identity: the id and version are only
+  (`oag_raceplay::race_mods::mounting::content_hash`). It is the identity: the id and version are only
   shown, so rebuild a track or change a fallback file and it is another mod.
 - **A joiner needs each listed mod installed, on or off.** The join check compares an overall
   hash (`oag_net::race_mods::overall_hash`) first; where that differs, every listed content hash
@@ -639,10 +639,14 @@ strings or pilots is not one.
   has them installed, on or off. A single-player recording lists the mods that change its load
   (`network-races = false` ones too) and those whose module ran, not a track or campaign it did not
   use ([the replay file](../formats/replay-file.md), "Race mods").
-- **The online room list** shows a player-hosted room whose mod you lack, dimmed, with the mod
-  named; a join is refused. A server room never lists mods and stays hidden when its content differs.
-- A server's own rooms (`oag-server`) list none, and a player-hosted race that lists mods is not
-  re-simulated by the lobby's referee.
+- **The online room list** shows a room, player-hosted or the server's, whose mod you lack,
+  dimmed, with the mod named; a join is refused.
+- **A server room** ([ADR-0117](../architecture/adr/0117-a-server-room-races-the-servers-data-mods.md))
+  lists the race mods of the folder `oag-server lobby --mods DIR` names, at their manifests' own
+  `default-enabled`. A mod with an `[extension]` is left out and named in one `warn` line: the
+  server runs no mod code. Without `--mods` a server room lists none, and a race in it leaves
+  every race mod out. The lobby's referee re-simulates a player-hosted race that lists mods only
+  when its own folder holds all of them.
 
 **Turning a mod off** ([ADR-0078](../architecture/adr/0078-a-mod-is-turned-off-by-id-live-and-the-built-in-never.md)):
 

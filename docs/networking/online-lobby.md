@@ -365,16 +365,20 @@ screens and for the rules, the bytes and the numbers are ours.
    `oag_source::title::open_source`. A room is in one title. A client's hello carries, per title
    it can race, an `Edition` (title, the image's platform, the race mods it has on with their
    overall hash, and the content hashes of every race mod it has installed), and the
-   **room list shows only rooms it can join**: its edition against the server's by
-   `oag_net::discovery::differs`, the one decision LAN discovery's `compat` also makes. A join or
-   a room into a title or platform it lacks, or with other mods, is refused `Content` and says
-   which. The server's own overall hash is `discovery::NO_MODS` (it loads none), so its rooms
-   need a client with no race mod on. A **player-hosted** room instead needs every mod its host
-   lists installed, on or off, and its race mounts them
-   ([ADR-0103](../architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md)).
-   The one room listed that cannot be joined for content: a player-hosted room whose mods the
-   person has not installed, shown dimmed with `RoomInfo::missing` naming them. Title, build and
-   server-room content differences still hide a room.
+   **room list shows only rooms it can join**: its edition against the room's by
+   `oag_net::discovery::differs`, the one decision LAN discovery's `compat` also makes, where the
+   room's edition is its player host's own or, for a server room, the server's. A join or a room
+   into a title or platform it lacks is refused `Content` and says which. Mods need only be
+   installed, on or off: the race mounts the room's set
+   ([ADR-0103](../architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md),
+   [ADR-0117](../architecture/adr/0117-a-server-room-races-the-servers-data-mods.md)). The one
+   room listed that cannot be joined for content: a room whose mods the person has not installed,
+   shown dimmed with `RoomInfo::missing` naming them; title and build differences hide a room.
+
+   **A server's mods** are the data-only race mods of the folder `lobby --mods DIR` names that are
+   on by their manifests (`oag.rebalance` in the official mods). Without the flag it has none, a
+   person with a race mod on still joins and the race leaves it out. A mod that runs code
+   (`[extension]`) is left out with one `warn` line naming it; the server sends nobody a mod.
    **The build is compared too** (6 below): a hello from another build is refused by name.
 5. **Exactly one game slot.** A room whose owner presses START queues FIFO and is told its
    place (`Queued { position }`, 1 is next). When the slot frees, the front room is
@@ -500,7 +504,8 @@ joined, countdown 500 ms, the child forked, both reconnected with their tokens a
 
 ### Deploying to a remote host (not done by the spike)
 
-The host needs the binary and one extraction per title, no disc image (part 6).
+The host needs the binary and one extraction per title, no disc image (part 6), and, for
+modded rooms, a copy of a mods folder such as the release's official mods (`--mods DIR`).
 
 1. Build: `scripts/build-server-portable.sh musl target/portable/oag-server` (static, any x86-64
    Linux) or `scripts/build-server-portable.sh 2.35 ...` (glibc 2.35). The lobby execs itself for
@@ -512,9 +517,20 @@ The host needs the binary and one extraction per title, no disc image (part 6).
 4. Run `./oag-server lobby --image <extraction> [--image <extraction> ...] --listen '[::]:60000'
    --race-listen '[::]:60001' --hash-out lobby.hash` with the four `XDG_*` variables in a
    directory of its own. The race child inherits the environment. A whole image or an unpacked
-   folder works in place of an extraction, so a host that has the disc can use it.
+   folder works in place of an extraction, so a host that has the disc can use it. Add
+   `--mods <folder>` for server rooms to race its mods.
 5. Give the players the host name, `60000` and the contents of `lobby.hash`. The lobby's hash
    changes on every restart; the race child mints its own and the lobby passes it on.
+
+**Memory and start time with mods** (2026-12-16, static musl release build, Pulse PSP EU whole
+image, 24-core workstation, 7 starts each, two passes; the figures are a resident set, not a
+minimum for the host):
+
+| | without `--mods` | `--mods assets/mods/official` |
+| --- | --- | --- |
+| Lobby start to "lobby cert-hash" (median) | 19 to 33 ms | 26 to 38 ms |
+| Lobby idle resident set | 15 to 16 MB | 16 to 17 MB |
+| Race child peak (`VmHWM`), two people | 27 MB | 27 MB |
 
 ### Measured over the internet (2026-10-16)
 
@@ -710,6 +726,13 @@ state hash for every race that loaded from the source; a mismatch is a `GAP` and
 folder) and the player override layer; a team or race the source itself refuses is listed as such
 (Omega's guest roster of 2048-era craft needs a hull variant `RaceParams` cannot carry yet, and
 the Zone variant of a circuit that has none).
+
+**A server's mods are not part of an extraction**: they are read from the `--mods` folder, which
+travels beside it. A data mod answers only names no disc holds and patches tables a race already
+reads, so it asks an extraction for nothing more: a Pulse PSP extraction raced a Single Race and
+an Eliminator with the official mods and logged no missing read (2026-12-16,
+`server_mods_ground_truth`, pointed at the extraction). A later mod whose entries make a race
+read something new would show up as the child's "the extraction lacks a read" warning.
 
 **Sizes** (the 6 EU sources on this machine, 2026-10-16; what is kept of what the source holds):
 
