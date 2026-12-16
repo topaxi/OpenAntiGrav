@@ -165,6 +165,9 @@ pub(crate) struct Watching {
     pub(crate) dropped: bool,
     /// The tick the viewer plays on from, where an earlier watch was left.
     pub(crate) resume: Option<u64>,
+    /// Why the race was built without a mod the recording needs, so the viewer shows the
+    /// recorded poses only and says this.
+    pub(crate) poses_only: Option<String>,
 }
 
 /// The viewer while a recording is being watched.
@@ -195,6 +198,8 @@ pub(crate) struct Active {
     /// How the mods on differ from the recording's ([`oag_replay::ActiveMod::differences`]),
     /// said over the picture as the viewer opens.
     pub(crate) mods_differ: Option<String>,
+    /// [`Watching::poses_only`].
+    poses_only: Option<String>,
     /// The touch controls were hidden by a tap on the picture.
     chrome_hidden: bool,
     /// Ticks since a finger last touched the screen.
@@ -228,6 +233,7 @@ impl Active {
                 && !(self.from_shot && !viewer.playing() && viewer.start() == Some(viewer.at())),
             pose_view: matches!(state, State::PoseView | State::PoseEnded),
             track_short: viewer.pose_track_is_short(),
+            reason: self.poses_only.clone(),
         }
     }
 
@@ -279,12 +285,19 @@ pub(crate) fn open_viewer(
         shot,
         dropped,
         resume,
+        poses_only,
     } = watching;
     let (setup, view, modules) = setup.context("the race's setup was not kept")?;
     // Mods switched since the recording: whatever the rebuild then says, the mod is named.
     let mods_differ =
-        oag_replay::ActiveMod::differences(&replay.header.active_mods, &view.active_mods);
-    let viewer = Viewer::open(setup, view, modules, *replay).map_err(|e| {
+        oag_replay::ActiveMod::differences(&replay.header.active_mods, &view.active_mods)
+            .filter(|_| poses_only.is_none());
+    let opened = if poses_only.is_some() {
+        Viewer::open_poses_only(setup, view, modules, *replay)
+    } else {
+        Viewer::open(setup, view, modules, *replay)
+    };
+    let viewer = opened.map_err(|e| {
         let why = match (&e, &mods_differ) {
             (_, Some(differ)) => format!("{}{differ}", page::MODS),
             (OpenError::NoPoseTrack(_), None) => page::NO_POSE_TRACK.to_string(),
@@ -322,6 +335,7 @@ pub(crate) fn open_viewer(
         from_shot: shot.is_some() || dropped,
         shot,
         mods_differ,
+        poses_only,
         chrome_hidden: false,
         idle: 0,
         bar_drag: None,
@@ -482,6 +496,7 @@ impl Session {
             shot: None,
             dropped: false,
             resume,
+            poses_only: None,
         };
         match open_viewer(
             &mut self.replay_refused,
@@ -526,7 +541,7 @@ impl Session {
         origin: Origin,
         resume: Option<u64>,
     ) -> Result<(), String> {
-        let options = self.replay_options(&replay)?;
+        let (options, poses_only) = self.replay_options(&replay)?;
         // A watch is a run of its own, which lands back on REPLAYS or pops when it ends.
         self.end_run();
         self.run = Some(RunContext {
@@ -542,6 +557,7 @@ impl Session {
                 shot: None,
                 dropped: false,
                 resume,
+                poses_only,
             },
         )
     }
@@ -549,11 +565,19 @@ impl Session {
     /// The options that load the race `replay` was recorded in, over the disc and packs the
     /// session has open and the race mods the header lists, whether or not they are on here.
     ///
+    /// The second value is set for a network race's recording with a pose track whose mod is
+    /// not installed (a mod a LAN host sent is gone with its race): the options then build the
+    /// race without the mods, to show the poses over, and this is why.
+    ///
     /// # Errors
     ///
     /// Why it cannot be rebuilt here: no disc is open, the header does not name a race, or a
-    /// listed race mod is not installed ([`page::MODS`] before the line naming it).
-    pub(crate) fn replay_options(&self, replay: &Replay) -> Result<oag_raceplay::Options, String> {
+    /// listed race mod is not installed ([`page::MODS`] before the line naming it) and there
+    /// are no poses to show instead.
+    pub(crate) fn replay_options(
+        &self,
+        replay: &Replay,
+    ) -> Result<(oag_raceplay::Options, Option<String>), String> {
         let home = self
             .race_options
             .as_ref()
@@ -584,14 +608,31 @@ impl Session {
         // The recorded race mods, found by content among everything installed, in place of the
         // switches: the load picks the recording's own modules from them
         // (`Options::recorded_mods`), and a module that is another build is refused by name.
-        crate::mods::race_mods::mount_for_replay(
-            &mut options,
-            &replay.header,
-            &self.settings.mods,
-            &self.settings.mod_settings,
-        )
-        .map_err(|e| self.replay_mods_refusal(&e))?;
-        Ok(options)
+        let mount = |options: &mut oag_raceplay::Options, header: &oag_replay::Header| {
+            crate::mods::race_mods::mount_for_replay(
+                options,
+                header,
+                &self.settings.mods,
+                &self.settings.mod_settings,
+            )
+        };
+        let Err(error) = mount(&mut options, &replay.header) else {
+            return Ok((options, None));
+        };
+        let refusal = self.replay_mods_refusal(&error);
+        let has_poses = replay
+            .pose_track
+            .as_ref()
+            .is_some_and(|track| track.last_tick() > 0);
+        match refusal.strip_prefix(page::MODS) {
+            Some(why) if options.network && has_poses => {
+                let mut bare = replay.header.clone();
+                bare.race_mods.clear();
+                mount(&mut options, &bare).map_err(|e| format!("{e:#}"))?;
+                Ok((options, Some(why.to_string())))
+            }
+            _ => Err(refusal),
+        }
     }
 
     /// What [`Self::replay_options`] says of `error`: the mods not installed here, named,

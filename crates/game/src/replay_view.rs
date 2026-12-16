@@ -180,7 +180,7 @@ pub fn clock(ticks: u64) -> String {
 }
 
 /// What a frame of the viewer shows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct View {
     /// The playhead.
     pub at: u64,
@@ -203,6 +203,9 @@ pub struct View {
     /// The pose track ends before the recording does: its end is named, not shown as the end
     /// of the replay.
     pub track_short: bool,
+    /// Why the race was never rebuilt (a mod it needs is not here), said in place of the
+    /// build-mismatch line.
+    pub reason: Option<String>,
 }
 
 /// The speed as the chip says it: `1X`, `0.5X`.
@@ -393,7 +396,9 @@ fn banners(
         list.push(text(
             grid.0 / 2.0,
             top + 3.0,
-            say(strings::MISMATCH).replace("%s", &clock(stops)),
+            view.reason
+                .clone()
+                .unwrap_or_else(|| say(strings::MISMATCH).replace("%s", &clock(stops))),
             Align::Centre,
         ));
         let line = if view.pose_view && view.at_end && view.track_short {
