@@ -102,8 +102,9 @@ the band voices is not ported.
 | `Ship_Gear` (gain 0.5) | every Dec start | yes | yes |
 | `xpress` / `xpress_low` | pedal reaching `100` while armed, `B > 300` / `B <= 300`, phase above 1 | yes | yes |
 | `xrelease` | pedal reaching `0` while armed | yes | yes |
-| `flaps_l`, `flaps_r` | a pad button of the control scheme | yes | no |
-| `Land_antigrav` | a window on `*(ship[0x1590] + 0x260)` | no gate read | no |
+| `flaps_l`, `flaps_r` | an air-brake press ([below](#the-flap-cues)) | yes | yes |
+| `ZONE_Airbrake` | the same press, on a Zone craft | yes | yes |
+| `Land_antigrav`, `ZONE_Land` | a height window ([below](#the-landing-cues)) | yes | no |
 | `c_AfterburnerIg` | not called from this function | | no |
 | `BLANKEVENT` | follows each press and release | | authored nowhere |
 
@@ -140,16 +141,72 @@ So the player hears the centred version in every view. The 240 band cues and the
 release and `INT_gearchange` cues have no such guard (walked at 0, 1 and 2, the same voices).
 `Land_antigrav` has, and is not wired.
 
-`flaps_*`: `FUN_8122d1e0` reads the pad's pressed state for a button index
-from a per-player table (`DAT_818a5058`, stride `0x144`), copied from
-`DAT_818a50f8` by `FUN_811a1206`: entry `10` (button `8`, `l1`) or `11`
-(button `7`, `square`) plays both cues, entries `5` and `6` (both unbound in
-the table read) play one each. The `r1` entry is not read here, so which
-action this is on the default scheme is unsettled and the cues are not wired.
-The button numbering is `FUN_8122cfbe`'s.
+## The flap cues
 
-`Land_antigrav`: `+0x260` also opens and closes a cut (`+0x76b8`) that silences
-the box; what the value counts is unread.
+2026-12-16, static reading. **Trigger, cues and levels: 85.** Wired (`oag_sound::sfx`'s `flaps.rs`).
+
+The craft update tests four slots of the player's control table as one `else if` chain: `10` (both
+cues), `5` (`flaps_l`), `6` (`flaps_r`), `11` (both). Each is a button index looked up in the pad's
+**pressed** mask (`FUN_8122d1e0`, `pad + 0x6013`, written by `FUN_8122c20c` as held and not held the
+update before). The pad's auto-repeat, which would post a held shoulder button again after 0.4 s and
+every 0.12 s, is switched off for a race (`FUN_8122d2a0(pad, 0)` at `0x811492b0`,
+`Backend/General/BackendRoot.cpp`; the front end switches it on). So one press posts once.
+
+**The table** is one record of `0x144` bytes per player at `0x818a5008`, buttons numbered by
+`FUN_8122cfbe` (4 circle, 5 triangle, 6 cross, 7 square, 8 `l1`, 9 `r1`, `0xc` `l3`):
+
+| Offset | Holds |
+| --- | --- |
+| `+0x00` | the `wipeout` preset, also `motion`'s: slot 0 thrust (cross), 1 fire (square), 2 absorb, 3 look back, 4 camera, 5 left air brake (`l1`), 6 right (`r1`), 10 and 11 unbound |
+| `+0x50` | the active table, what the flap chain reads |
+| `+0xf0` | the `racer` preset: thrust `r1`, fire cross, slots 5 and 6 `l3` (no such button on a Vita), 10 `l1`, 11 square |
+
+The slot names come from the control-list screen (`0x81086500`, `OPT_CTRL_LAB` for 5 and
+`OPT_CTRL_RAB` for 6). The options screen copies a preset into `+0x50` (`FUN_81135e62`) and saves it
+as `FuryControlMapping%d`; boot and a fresh save copy the `racer` preset (`FUN_811a1206`,
+`FUN_811a1126`). Which preset the scheme word `DAT_818a5098` holds by default is unread. In every preset
+an air-brake button raises the cue: slot 5 or 6 one side, `racer`'s 10 or 11 both.
+
+**The post** is `FUN_811b58cc`: the player's craft only (`+0x58dc == 0`), race phase `1` or `2`
+(so the grid's countdown is heard too), and `FUN_810016e8` false. The craft update adds
+`FUN_810018d4 == 0` (mode ids 6, 13, 14, 21 and one session check; not mapped to this port's
+modes). It reaches SCREAM through `FUN_81263db8` with **no emitter**, at a volume of `0.7` while the
+speed field is `80` or less and `1.0` above, with cue variables `[1, 1, perspective, 1]`
+(perspective `0` cockpit, `1` behind the craft) and two send levels (`0.4`, and `0.5` while
+`FUN_81211522` holds) that are not ported.
+
+A Zone craft's update (`FUN_812d3876`) posts `ZONE_Airbrake` once for any of the four slots, at `0.7`
+below a speed field of `10` and `1.0` from it, with no cue variables. `flaps_l`/`flaps_r` are in
+`Ship_NGP.bnk` and not in the Zone bank; `ZONE_Airbrake` is in `Ship_NGP_Zone.bnk` alone. No rival
+posts either.
+
+**This port's choices:** the Veteran scheme posts on `L` and `R`; Novice (ours, no such scheme in
+2048) posts on `R`, on the side the steering brakes.
+
+## The landing cues
+
+2026-12-16, static reading. **Law: 80. Not wired: see the last paragraph.**
+
+`*(*(ship + 0x5640) + 0x260)` is **the craft's height over the ground**: `FUN_811d0c4c` casts a
+10-unit ray down from the craft's matrix translation, and `FUN_811d0638` stores its distance to the
+hit, or `10.0` when it misses. In the craft update, each update in this order:
+
+1. with the flag `+0x76ba` set and the height `3.5` or less, post `Land_antigrav` (the five 2048
+   teams; any other hull posts `BLANKEVENT`, which no bank authors) and clear the flag;
+2. with a height between `3.0` and `4.5`, set the flag and the cut's arm `+0x76bb`, and clear the cut
+   `+0x76b8`.
+
+With the arm set, a height of `5.5` or more cuts the gearbox (`+0x76b8`). `ZONE_Land` (`ZONE_Land`
+in the Zone bank) posts from `FUN_812d3876` at a height of `3.0` or less on the same flag, which only
+the craft update arms; the Zone craft's vtable carries both (`0x81516ad0`; that both run each update is
+read from the vtable alone, 65).
+
+**Why it is not wired.** This port's 2048 craft rides higher than that window allows: over 3,780
+ticks of one Autopilot run on the default circuit the player's height over the track averaged `4.10`,
+with 480 ticks between `3.0` and `3.5`. The law above, run over those heights, posts 481 times in
+63 s at every tick and 237 times at every other tick. Either the original rides below `3.0` and this
+port's hover height is wrong (2048's hover law is unread), or the original really chatters. A live
+read of the height on a Vita3K race settles it.
 
 ## The bank
 
@@ -166,3 +223,8 @@ place ([wwise-cues.md](../ps4-omega-eu/wwise-cues.md#the-engines-update)): the s
 `-0.2 * x`, lean and class factors. What differs: the 1.07 executable no longer holds the strings
 `Ship_Gear`, `Ship_Gear_up` or `INT_gearchange` (the base executable does), its team mapping adds the
 HD teams, and the crossfade is five Wwise game parameters.
+
+**The flap cues: checked, applies, not wired.** Omega's `FUN_0130b8c0` posts them from the same
+function ([wwise-cues.md](../ps4-omega-eu/wwise-cues.md#the-engines-update)); its control table was not
+re-read, and this port plays no engine-update cue on Omega. **The landing cue: checked, applies, not
+wired**, for the same two reasons and the height question above.
