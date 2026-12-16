@@ -2,7 +2,7 @@
 status: re-first
 titles: [pulse, pure, hd]
 updated: 2026-10-21
-summary: "~QUAKETRAVEL is flat-picked; a Missile bouncing out on a wall plays nothing (MISSILEEXPWALL setter unread); other titles' roll cue unread"
+summary: "~QUAKETRAVEL is flat-picked; other titles' roll cue unread"
 ---
 
 # Pulse's weapon cues are read and mostly unwired - the wiring plan
@@ -85,9 +85,6 @@ the addresses.
   flat-picked**: the cue authors two loops of one waveform at 30 and 330 degrees
   (the second bent by 2 semitones), and `TravelVoices::follow` picks one and plays
   it centred. The same flat pick applies to the other travel loops.
-- **A Missile that spends its bounce budget on a wall plays nothing here**: its
-  teardown plays `MISSILEEXPWALL` off bit `0x10`, whose setter (in `Missile_Update`)
-  is unread. The fuse and craft-hit endings are wired.
 - **HD**: its bank carries `SHURIKENEXPL`, `MISSILEEXPSHIP`, `~QUAKETRAVEL`,
   `LEACHFAIL` and `SHURIKEN`, so they play there on the strength of Pulse's binary
   alone; HD's own call sites are unread.

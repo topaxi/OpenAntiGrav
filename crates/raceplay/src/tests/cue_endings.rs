@@ -116,8 +116,8 @@ fn a_missile_that_outlives_its_fuse_raises_the_cue_the_original_names_shurikenex
     );
 }
 
-/// The ways a Missile impact reaches the cue table: a craft hit, an ending that spends no blast
-/// (the fuse, and 2048's last wall), HD's last wall, a wall ending that does, and a laid charge's.
+/// The ways a Missile impact reaches the cue table: a craft hit, the fuse (and 2048's last
+/// wall), the last wall of Pulse, Pure and HD, and a laid charge's.
 #[test]
 fn a_missile_that_spends_its_bounces_is_neither_the_fuse_nor_a_craft_hit() {
     use oag_weapons::projectile::{Impact, ImpactSound};
@@ -126,7 +126,7 @@ fn a_missile_that_spends_its_bounces_is_neither_the_fuse_nor_a_craft_hit() {
         kind: oag_tables::weapons::Weapon::Missile,
         owner: 0,
         struck: None,
-        blast: true,
+        blast: false,
         effect: None,
         sound: ImpactSound::Ending,
     };
@@ -134,21 +134,14 @@ fn a_missile_that_spends_its_bounces_is_neither_the_fuse_nor_a_craft_hit() {
     assert_eq!(
         ending(Impact {
             struck: Some(1),
+            blast: true,
             ..base
         }),
         Some(Cue::MissileHitShip)
     );
+    assert_eq!(ending(base), Some(Cue::MissileExpire));
     assert_eq!(
         ending(Impact {
-            blast: false,
-            ..base
-        }),
-        Some(Cue::MissileExpire)
-    );
-    assert_eq!(ending(base), None, "a wall ending plays neither");
-    assert_eq!(
-        ending(Impact {
-            blast: false,
             sound: ImpactSound::Glance,
             ..base
         }),
@@ -156,7 +149,6 @@ fn a_missile_that_spends_its_bounces_is_neither_the_fuse_nor_a_craft_hit() {
     );
     assert_eq!(
         ending(Impact {
-            blast: false,
             sound: ImpactSound::Silent,
             ..base
         }),

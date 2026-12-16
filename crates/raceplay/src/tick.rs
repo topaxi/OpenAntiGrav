@@ -421,8 +421,8 @@ impl Race {
         }
         // The same `bounces_before`/after edge the visual bounce above reads,
         // for the two weapons' own bounce cues - `Cue::MissileHitWall`
-        // (`MISSILEEXPWALL`, on every bounce, not the projectile's final
-        // ending - see that variant's own doc comment) and `Cue::ShurikenHit`
+        // (`MISSILEEXPWALL`, on every bounce; the projectile's final ending
+        // raises its own off the impact) and `Cue::ShurikenHit`
         // (`SHURIKENHIT`, `Shuriken_Bounce`, confidence 88).
         // `weapons::bounced_this_tick` already gates on the weapon, so a
         // stray nonzero `bounces` on some other kind never fires either cue.

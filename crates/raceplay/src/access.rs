@@ -57,17 +57,19 @@ fn plasma_fall(axis: oag_title::weapons::PlasmaFall) -> oag_weapons::projectile:
 fn missile_endings(
     endings: oag_title::weapons::MissileEndings,
 ) -> oag_weapons::projectile::missile::Endings {
-    use oag_title::weapons::MissileWall;
-    use oag_weapons::projectile::missile::WallEnding;
+    use oag_title::weapons::{MissileCharge, MissileWall};
+    use oag_weapons::projectile::missile::{LaidCharge, WallEnding};
     oag_weapons::projectile::missile::Endings {
         life_seconds: endings.life_seconds,
         glances: endings.glances,
         wall: match endings.wall {
-            MissileWall::Blast => WallEnding::Blast,
             MissileWall::ClockCue => WallEnding::ClockCue,
             MissileWall::GlanceCue => WallEnding::GlanceCue,
         },
-        laid_charges: endings.laid_charges,
+        laid_charge: match endings.laid_charge {
+            MissileCharge::Ends => LaidCharge::Ends,
+            MissileCharge::FliesOn => LaidCharge::FliesOn,
+        },
     }
 }
 
@@ -1016,7 +1018,7 @@ mod own_craft_box_tests {
     use oag_core::math::Vec3;
     use oag_physics::{CollisionWorld, Surface, TriangleSoup};
     use oag_tables::weapons::Weapon;
-    use oag_weapons::projectile::missile::{Endings, WallEnding};
+    use oag_weapons::projectile::missile::{Endings, LaidCharge, WallEnding};
     use oag_weapons::projectile::{
         FlightLaws, FloorArms, LaunchScale, MAX_FLIGHT_SECONDS, OwnCraftProbe, PlasmaFall,
         ProbeLengths, Projectile, Projectiles, RocketOpenAir, TriggerRadii,
@@ -1173,22 +1175,35 @@ mod own_craft_box_tests {
                 life_seconds: 5.0,
                 glances: 4,
                 wall: WallEnding::ClockCue,
-                laid_charges: true,
+                laid_charge: LaidCharge::Ends,
             }
         );
     }
 
-    /// Pulse and Pure run what this engine has always run on Pulse.
+    /// Pulse's and Pure's Missiles live three seconds and glance off four walls; Pulse's ends on a
+    /// laid charge and Pure's sets it off and flies on (same page, "Pure").
     #[test]
-    fn pulses_and_pures_missiles_run_pulses_endings() {
-        for title in [oag_pulse::TITLE, oag_pure::TITLE] {
+    fn pulses_and_pures_missiles_run_their_own_endings() {
+        for (title, laid_charge) in [
+            (oag_pulse::TITLE, LaidCharge::Ends),
+            (oag_pure::TITLE, LaidCharge::FliesOn),
+        ] {
             assert_eq!(
                 missile_endings(title.weapons.missile_endings.value),
-                Endings::PULSE,
+                Endings {
+                    life_seconds: 3.0,
+                    glances: 4,
+                    wall: WallEnding::GlanceCue,
+                    laid_charge,
+                },
                 "{}",
                 title.name
             );
         }
+        assert_eq!(
+            missile_endings(oag_title::weapons::MissileEndings::PULSE),
+            Endings::PULSE
+        );
     }
 
     /// HD's and Omega's Missiles end as 2048's do, but HD's last wall plays the glance's cue
@@ -1205,7 +1220,7 @@ mod own_craft_box_tests {
                     life_seconds: 5.0,
                     glances: 4,
                     wall,
-                    laid_charges: true,
+                    laid_charge: LaidCharge::Ends,
                 },
                 "{}",
                 title.name

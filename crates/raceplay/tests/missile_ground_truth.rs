@@ -28,7 +28,7 @@
 //!    always the missile's own - looks exactly like a straight shot, and a
 //!    straight shot down a synthetic corridor hits anyway.
 //! 2. **That it survives a wall.** The Rocket detonates on its first; the Missile
-//!    glances off up to five times. A missile wrongly wired to the Rocket's model
+//!    glances off up to four times. A missile wrongly wired to the Rocket's model
 //!    passes any test that only asserts "it eventually detonates".
 //! 3. **That the lock's along-track screen does not reject everything.** The ratio
 //!    test needs a real closed course to measure a lap against, and a synthetic
@@ -262,7 +262,7 @@ fn a_missile_never_locks_its_own_firer() {
 /// A missile glances off the circuit's own barriers instead of dying on them.
 ///
 /// The Rocket detonates on its first face-on hit; the Missile mirrors and carries
-/// on up to `MAX_BOUNCES`. This is the property that says the Missile is on its
+/// on up to `missile::Endings::glances` times. This is the property that says the Missile is on its
 /// own flight rules rather than sharing the Rocket's.
 ///
 /// # Why this fires *unguided* missiles, and why that is not cheating

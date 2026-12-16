@@ -1092,7 +1092,7 @@ per claim; no name is applied (nothing here is above 70 that was not already nam
   which the `rays` node's mesh would take. Confidence 45; unresolved.
 - **State identity** (`rpcs3-capture.md`): state 1 is the Missile (the list count `manager + 0xc4`
   is 1 while it flies and 0 when it ends; a counter in the block after the manager, `manager + 0x198`,
-  reads 1, 2, 3, 4 at the bounces and 5 as it ends, against the Missile's `MAX_BOUNCES = 5`; confidence 70); state 2 is a different projectile with a large yellow-white
+  reads 1, 2, 3, 4 at the bounces and 5 as it ends, as the Missile's own four glances and fifth wall do; confidence 70); state 2 is a different projectile with a large yellow-white
   burst that does not use this pool (unresolved, not the Quake's wave in the film either way);
   state 10 does nothing at the grid.
 - **The picture, original only.** `m5` (known firer, rival 12 units ahead, a scratch directory, not kept,

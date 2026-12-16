@@ -395,8 +395,8 @@ code-4 queries are outside at the original's boundary point and normal. `rocket_
 Pulse `07` and `10`: rockets that "expired" at their five seconds went from 14 and 7 to 0, and the
 longest flight from 299 ticks to 107 and 156.
 
-**Still different, not wired here:** the Missile's MAX_BOUNCES wall end (`blast: true`, while its
-cage end spends none) and the travel sweep's own box meeting.
+**Still different, not wired here:** the travel sweep's own box meeting. The Missile's last wall spends no blast
+either since 2026-12-16 ([missile.md](../ghidra/functions/psp-pulse-usa/missile.md#2026-12-16-the-endings-run)).
 
 ### Wired: the floor arms (2026-11-12, lane `pulse-floor-arms`)
 
@@ -430,7 +430,8 @@ kept as recorded states, so those two arms are unit-tested only, not disc-backed
 probe and ride along the normal the projectile was launched with (the craft's up row, 0.75 long)
 and never change it; a miss falls along world down for both. `FloorArms::LaunchNormal`
 (`Weapons::floor_arms_ride_launch_normal`, Pure measured) runs that for the Rocket and the Plasma;
-Pure's Missile keeps Pulse's arms (its update unread). Evidence, ten live flights and the chained
+Pure's Missile keeps Pulse's arms, while its own update sweeps first and probes after, and glances off a wall its
+probe finds ([missile-endings.md](../ghidra/functions/vita-2048-eu-v104/missile-endings.md#pure)). Evidence, ten live flights and the chained
 test: [floor-follow.md](../ghidra/functions/psp-pure-usa/floor-follow.md).
 
 | Arm | `LaunchNormal` (Pure Rocket, Plasma) |

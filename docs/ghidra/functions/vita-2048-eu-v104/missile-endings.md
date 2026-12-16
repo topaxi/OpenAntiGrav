@@ -1,8 +1,8 @@
 # What ends a Missile, and when
 
 `/2048/eboot-vita-2048-eu-v104.elf`, read statically (disassembly and decompile), 2026-12-16. The
-same code was read in HD/Fury's, Omega's and Pulse's executables. **Nothing here was captured
-live.** A round's fields: flags `+0x3c` (bit `0` live, `0x4` ending), age `+0x50`, wall count `+0x68`,
+same code was read in HD/Fury's, Omega's, Pulse's and Pure's executables. **Pulse's alone was run**
+([missile.md](../psp-pulse-usa/missile.md#2026-12-16-the-endings-run)). A round's fields: flags `+0x3c` (bit `0` live, `0x4` ending), age `+0x50`, wall count `+0x68`,
 where this update ended `+0xa0` and started `+0xc0`.
 
 | Address | Name | Reading | Confidence |
@@ -72,7 +72,8 @@ hurt and push nobody**.
 | 2048 | 5.0 | 4 | yes | nothing | `ROCKEXPLWALL` |
 | HD/Fury | 5.0: `0x00143884` loads TOC cell `0x008aad00` (88) | 4: `0x0011dde8` adds 1, `cmplwi 4`, `bgt` detonates (88) | yes, `0x00142780`, a passed Bomb excepted (82) | nothing (85) | `MISSILEEXPWALL` (88) |
 | Omega | 5.0: `0x013557f3` loads `0x01802458` (88) | 4: `0x01351b4b` adds 1, `cmp 4`, `ja` detonates (88) | yes, in the update itself (`0x01354d59`, `0x0135503b`, `0x013553fb`; 78) | nothing (80) | `ROCKEXPLWALL` (85) |
-| Pulse PSP | 3.0: `0x08869588` (90) | 4: `++count < 5` in `0x0885a918` (85) | yes, `0x08869bd0`, a passed Bomb excepted (82) | nothing ([missile.md](../psp-pulse-usa/missile.md)) | `MISSILEEXPWALL` |
+| Pulse PSP, live | 3.0: `0x08869588` (90) | 4: `++count < 5` in `0x0885a918` (95) | yes, `0x08869bd0`, a passed Bomb excepted (93) | nothing (90) | `MISSILEEXPWALL` (95) |
+| Pure PSP | 3.0: `0x088535f4` (88) | 4: `++count < 5` in `0x0885cf30` (85) | **no**: the charge goes off, the Missile flies on (85) | nothing (86) | `MISSILEEXPWALL` (86) |
 
 **HD/Fury.** One disc, one executable for both; read in the disc's own (`BCES-00664`, version 01.03). The 02.51 update is
 compiled anew and its Missile was not read; the plain HD download's executable is encrypted and was not read. The
@@ -91,18 +92,38 @@ tests flag `0x10` but the teardown (`0x01355ac1`), which posts `ROCKEXPLWALL` fo
 (`0x01355ac6`) and calls no damage or push; the life posts `ROCKEXPLWALL` (`0x013558df`). The 1.07 patch holds the
 same count and `cmp 4`; its life and its posts were not read.
 
-**Pulse runs three things its executable does not**: this engine tests the count before it raises it, so it allows a
-fifth glance; it spends a blast on the last wall; and its Missile flies past Mines and Bombs. PS2 and Pure inherit
-them.
+### Pure
+
+`/pure/BOOT-psp-pure-usa.BIN`, read statically 2026-12-16, nothing run. Flags are at `+0x40`, the rest where Pulse has it.
+
+- **The life.** `MissilePool_Update` (`0x088535f4`) ends a live round whose age is over `3.0`. **It plays no cue there**:
+  the teardown posts `MISSILEEXPWALL` (cell `0x08a4817c`) for bit `0x10` and `MISSILEEXPSHIP` for `0x20`, and nothing else.
+  Pure's `weapons.bnk` has no `SHURIKENEXPL`, so the engine's expiry cue is silent there with no rule for it.
+- **The last wall** raises `0x14` (`0x0885d32c`). The damage (`0x08853120`) and the push (`0x08853030`) are called from the
+  craft test (`0x0885319c`) and the remote destroy (`0x08852b48`) alone.
+- **Laid charges** (`MissilePool_TestLaidCharges`, `0x08853b90`): Pulse's two radii tests over Mines and then Bombs, but each
+  of its flag stores writes the charge's own `+0x40`. The Missile's flags are never touched, so it flies on from all four cases.
+  The charge's teardown spends no blast (`Mines_Update`'s second loop, `BombPool_Detonate` `0x0884f214`).
+- **A second place glances are counted, not wired.** `Missile_Update` sweeps its travel first and then probes `12.0` below
+  the new position. A wall found by that probe adopts the wall's normal, counts at `0x0885d414`, mirrors the velocity and
+  pushes off `0.1`, with no burst and no cue; the fifth ends the round (`0x0885d4b0`). Pulse's probe takes a wall as nothing.
+  This engine flies Pure's Missile in Pulse's order, probe first, and ignores a wall there.
+
+The EU executable has the same pool update (`0x088533cc`) and laid-charge test (`0x08853968`); its `Missile_Update` was
+not located.
 
 | Binary | Address | Name | Confidence |
 | --- | --- | --- | ---: |
 | HD/Fury | `0x00142780` | `MissileManager_TestLaidCharges` | 82 |
 | Omega | `0x013543b0` | `MissileManager_Update` | 82 |
-| Pulse PSP | `0x08869bd0` | `MissilePool_TestLaidCharges` | 82 |
+| Pulse PSP | `0x08869bd0` | `MissilePool_TestLaidCharges` | 93 |
+| Pure PSP | `0x088535f4` | `MissilePool_Update` | 86 |
+| Pure PSP | `0x08853b90` | `MissilePool_TestLaidCharges` | 85 |
+| Pure PSP | `0x0885319c` | `MissilePool_TestCraftHits` | 82 |
+| Pure PSP | `0x0885cf30` | `Missile_Update` | 85 |
 
-A charge a Missile sets off spends no blast in this engine, as a Rocket's does: **inherited from the Rocket's sweep**.
-What the charge's flag `0x80` does in its own teardown is unread.
+A charge a Missile sets off spends no blast in this engine: read on Pulse (88) and Pure (82), **inherited** on HD, 2048 and
+Omega, where what the charge's flag `0x80` does in its own teardown is unread.
 
 ## Wired: HD and Omega
 

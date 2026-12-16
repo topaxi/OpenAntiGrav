@@ -82,7 +82,7 @@ and Omega chosen `false`). Ours keeps the carried normal a unit vector and scale
 Pure's `launch_normal_is_track_up` is now measured `false` (the craft's up) and its
 `plasma_release_at_display_scale` measured `true` (187.5 against 250 live), as is
 `rocket_launch_at_display_scale` (208.3 against 277.8). The Missile keeps
-Pulse's arms (`FloorArms::for_other_weapons`): Pure's `Missile_Update` is unread.
+Pulse's arms (`FloorArms::for_other_weapons`): the floor arm of Pure's `Missile_Update` is unread.
 
 Acceptance, `crates/raceplay/tests/projectile_bank_ground_truth.rs` (chained from the original's
 state at update 1, on its own `dt`):
@@ -97,8 +97,8 @@ Unit tests on a flat floor with a 15 degree carried normal:
 
 ## Not checked
 
-- Pure's `Missile_Update` (`0x0885cf30`) floor arm: it writes `+0xd0` at `0x0885d410`, so its
-  normal may move; the Missile keeps Pulse's arms (inherited).
+- Pure's `Missile_Update` (`0x0885cf30`) floor arm. The `+0xd0` store at `0x0885d410` is its
+  wall arm ([missile-endings.md](../vita-2048-eu-v104/missile-endings.md#pure)); the Missile keeps Pulse's arms (inherited).
 - Pure's steepest bank: the census tool (`oag-trace track`) refuses a Pure image; the 15 degree
   floor is the steepest these shots met.
 - Which craft frame the launch matrix is. Its rows are 0.75 long, so it is a scaled display matrix,

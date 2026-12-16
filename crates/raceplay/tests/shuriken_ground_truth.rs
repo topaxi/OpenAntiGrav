@@ -182,7 +182,7 @@ fn the_discs_shuriken_block_decodes_with_its_blast_pair() {
 /// The bounce is the weapon, and it is the half that needs a real track: it
 /// takes geometry the blade runs into at an angle, which no hand-built fixture
 /// has. The counter is `Projectile::bounces`, which the Shuriken raises without
-/// limit - unlike the Missile, which stops at `MAX_BOUNCES`.
+/// limit - unlike the Missile, which stops at `missile::Endings::glances`.
 ///
 /// # Why this was the tree's one red, and why Eliminator alone does not fix it
 ///

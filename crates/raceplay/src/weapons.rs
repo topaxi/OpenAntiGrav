@@ -1083,12 +1083,11 @@ impl RaceSim {
 
 /// The cue a Missile's ending plays, if it is one whose trigger is read.
 ///
-/// A craft hit plays [`oag_gameplay::cue::Cue::MissileHitShip`]. A detonation that spends no
-/// blast plays [`oag_gameplay::cue::Cue::MissileExpire`], except HD's last wall, which plays
-/// the glance's [`oag_gameplay::cue::Cue::MissileHitWall`]
+/// A craft hit plays [`oag_gameplay::cue::Cue::MissileHitShip`]. A detonation on nothing
+/// plays [`oag_gameplay::cue::Cue::MissileExpire`], except the last wall of Pulse, Pure and
+/// HD, which plays the glance's [`oag_gameplay::cue::Cue::MissileHitWall`]
 /// (`docs/ghidra/functions/vita-2048-eu-v104/missile-endings.md`, "Pulse, HD and Omega").
-/// A wall that does blast plays nothing, and nor does a laid charge's ending
-/// ([`oag_weapons::projectile::ImpactSound`]).
+/// A laid charge's ending plays nothing ([`oag_weapons::projectile::ImpactSound`]).
 pub(super) fn missile_ending_cue(
     impact: &oag_weapons::projectile::Impact,
 ) -> Option<oag_gameplay::cue::Cue> {
@@ -1101,6 +1100,6 @@ pub(super) fn missile_ending_cue(
         ImpactSound::Silent => None,
         ImpactSound::Glance => Some(Cue::MissileHitWall),
         ImpactSound::Ending if impact.struck.is_some() => Some(Cue::MissileHitShip),
-        ImpactSound::Ending => (!impact.blast).then_some(Cue::MissileExpire),
+        ImpactSound::Ending => Some(Cue::MissileExpire),
     }
 }

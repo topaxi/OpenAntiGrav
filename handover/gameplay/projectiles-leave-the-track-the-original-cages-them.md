@@ -42,9 +42,7 @@ Ranked by what a player sees. Item 3 is a recovered law with a smaller effect; 7
 was not measured.
 
 1. ~~The cage test in the probe and the travel sweep (the report itself).~~ **Wired 2026-11-11**
-   (lane `projectile-cage-wire`, see Done). What stays open from it: the Missile's MAX_BOUNCES
-   wall end carries `blast: true` while its cage end spends none (the `0x14` teardown reaches the
-   explosion and no damage); no capture has produced a Missile's sweep `4`; `CageEffect_Spawn` on a
+   (lane `projectile-cage-wire`, see Done). What stays open from it: no capture has produced a Missile's sweep `4`; `CageEffect_Spawn` on a
    projectile's cage hit is not drawn.
 3. ~~The first probes of a projectile miss on the firing craft's box collider.~~ **Wired 2026-11-13**
    (lane `pulse-own-craft-box`, see Done). Open from it: the travel sweep's own box meeting (65: same

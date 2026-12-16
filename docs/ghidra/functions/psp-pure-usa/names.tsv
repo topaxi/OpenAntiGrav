@@ -284,7 +284,10 @@
 0x08854b70	function	PlasmaBlast_Spawn	80	plasma.md
 0x088552a0	function	Plasmas_Update	75	plasma.md
 0x0885c884	function	Missile_Init	70	weapon-effects.md
-0x0885cf30	function	Missile_Update	65	weapon-effects.md
+0x0885cf30	function	Missile_Update	85	../vita-2048-eu-v104/missile-endings.md
+0x088535f4	function	MissilePool_Update	86	../vita-2048-eu-v104/missile-endings.md
+0x08853b90	function	MissilePool_TestLaidCharges	85	../vita-2048-eu-v104/missile-endings.md
+0x0885319c	function	MissilePool_TestCraftHits	82	../vita-2048-eu-v104/missile-endings.md
 0x08852ebc	function	Missile_SpawnExplosion	78	weapon-effects.md
 0x08851f98	function	Mine_SpawnExplosion	80	weapon-effects.md
 0x088513cc	function	Mines_Update	72	weapon-effects.md

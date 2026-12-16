@@ -929,38 +929,47 @@ pub struct MissileEndings {
     pub life_seconds: f32,
     /// How many walls it glances off before the next one detonates it.
     pub glances: u8,
-    /// What the detonation on that last wall spends and plays.
+    /// What the detonation on that last wall plays.
     pub wall: MissileWall,
-    /// Whether a laid Mine or Bomb it reaches goes off and ends it.
-    pub laid_charges: bool,
+    /// What becomes of it at a laid Mine or Bomb, which goes off.
+    pub laid_charge: MissileCharge,
 }
 
-/// What a Missile does at the wall that ends its glances.
+/// What a Missile plays at the wall that ends its glances. No title spends a blast there.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MissileWall {
-    /// Spends a blast and plays nothing.
-    Blast,
-    /// Spends no blast and plays what its clock running out plays.
+    /// Plays what its clock running out plays.
     ClockCue,
-    /// Spends no blast and plays what a glance plays.
+    /// Plays what a glance plays.
     GlanceCue,
 }
 
+/// What becomes of a Missile that sets off a laid charge.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MissileCharge {
+    /// It ends with any charge it reaches and with a Mine it passed.
+    Ends,
+    /// It flies on.
+    FliesOn,
+}
+
 impl MissileEndings {
-    /// What this engine runs on Pulse: `3.0 < age`, and five glances where the original counts
-    /// four (the count is raised before its `< 5`).
+    /// Pulse's own.
     pub const PULSE: Self = Self {
         life_seconds: 3.0,
-        glances: 5,
-        wall: MissileWall::Blast,
-        laid_charges: false,
+        glances: 4,
+        wall: MissileWall::GlanceCue,
+        laid_charge: MissileCharge::Ends,
+    };
+    /// Pure's own.
+    pub const PURE: Self = Self {
+        laid_charge: MissileCharge::FliesOn,
+        ..Self::PULSE
     };
     /// HD's own.
     pub const HD: Self = Self {
         life_seconds: 5.0,
-        glances: 4,
-        wall: MissileWall::GlanceCue,
-        laid_charges: true,
+        ..Self::PULSE
     };
     /// 2048's own, and Omega's.
     pub const VITA_2048: Self = Self {
