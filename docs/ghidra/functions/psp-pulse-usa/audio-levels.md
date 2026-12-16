@@ -1142,7 +1142,7 @@ Crossfade weights sum to 1 (by reading `Mixer::render`, not measured).
 `Title::master_trim_db` (`oag_title::Title`, labelled chosen) scales the whole sum
 ahead of the limiter (`Mixer::set_master_trim`, separate from the player's master
 volume; `oag_game::sound::hold_race_song` sets it when a race arms). Pulse -6 dB,
-Pure -3 dB, 2048 -4 dB, HD and Omega 0 dB. Direction: clear and audible first, the modern
+Pure -3 dB, 2048 0 dB (-4 dB until 2026-12-16, below), HD and Omega 0 dB. Direction: clear and audible first, the modern
 originals' level as the orientation.
 
 Integrated loudness (`scripts/wav_loudness.py`, BS.1770-4 K-weighted, gated), 60 s
@@ -1195,3 +1195,19 @@ Cost (release, host load 42, `OAG_SWEEP=1` `limiter::tests::limiter_cost`): 2.7 
 The realtime path renders through the same `Mixer::render` (nothing after it
 amplifies; the starved-buffer ramps only reduce), so the dump is what the
 device receives.
+
+**2048's trim removed (2026-12-16).** Its rows above were measured while the port squared 2048's volume bytes,
+which the Vita multiplies straight
+([handler-modulators.md](../vita-2048-eu-v104/handler-modulators.md), "The level chain"). Same 60 s run, integrated
+LUFS, rear cue unless said:
+
+| Run | Music alone | Effects alone | Both |
+| --- | --- | --- | --- |
+| 2048 squared, -4 dB | -19.5 | -15.2 | -13.9 (headphones -14.0) |
+| 2048 straight, -4 dB | -19.5 | not measured | -16.7 (headphones -16.8) |
+| 2048 straight, 0 dB (ships) | -15.5 | -15.6 | -12.8 (headphones -12.9) |
+| HD | -15.8 | -15.7 | -13.5 (headphones -13.3) |
+
+Untrimmed, 2048 lands 0.4 to 0.7 dB over HD, and its music and effects alone each within 0.3 dB of HD's. The
+-4 dB had been taking off the squared law's excess and lowering the music with it. Under the rear cue the
+limiter's frames below 0.7 gain are 5,526 (14,460 before the change); headphones 4,730 (13,279).

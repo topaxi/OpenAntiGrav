@@ -304,7 +304,7 @@ dry, in a fresh mixer with its limiter, no title trim, the first draw; before is
 | `~SHIELD`, the player's | 1 to 3, held | held | 0.27 to 0.78 | 0.069 to 0.152 | the three go once round in 0.83 s, rest 0.83 s: the left ear's share of a quarter second runs 0.37 to 0.68, 0.50 before |
 | `~SHIELD`, another craft's | silent to 2, held | held | to 0.67 | to 0.223 | nothing: no modulator in its block |
 | `NGP_LEACH` | 1 to 7 | 0.60 to 1.09 | 0.76 to 0.85 | 0.156 to 0.199 | from 0.31 s the pitch falls 25 semitones in 0.2 s |
-| `~NGP_LEACHATTACH` | 1 to 4, held (6 keyed) | held | 0.56 to 0.95 | 0.195 to 0.173 | the four turn once a second: left share 0.44 to 0.69, 0.50 before |
+| `~NGP_LEACHATTACH` | 1 to 4, held (6 keyed) | held | 0.56 to 0.95 | 0.195 to 0.173 | the four turn once a second: left share 0.44 to 0.69 under the squared law; straight, the pair at 90 and 270 outweighs them and the turn shows mostly in the first 0.7 s |
 
 `SHURIKENEXPL` plays `ROCKEXPLWALL`'s list and changed with it, and the air brakes' `flaps_l` and `flaps_r` now play their pan
 modulator. Every other race cue of 2048, and every race cue of Pulse PSP and PS2, Pure, HD and Omega, renders the same samples as
@@ -382,6 +382,44 @@ close the rest of the gap at the cost of the cue's body (RMS), which the 1 dB ba
 **HD, Pulse and Pure do not move**: the walk is gated on `SequenceTick::vita_handlers` and the walked table's `list_tick`, and only a sound the walk marks enters a group; `no_other_title_limits_a_cues_voices_as_a_group` loads each title's weapon cues and finds no marked voice.
 **Omega: checked, differs.** Its cues are Wwise events (one voice set per post), a perspective is a separate authored
 event, and none of these lists is read.
+
+## The level law (2026-12-16)
+
+2048's cue and waveform volume bytes multiply straight into the mix
+([handler-modulators.md](../ghidra/functions/vita-2048-eu-v104/handler-modulators.md), "The level chain"), where the
+port had used Pulse's `2 * cue^2 * waveform^2`. The tables above were measured under the squared law. The bytes
+of 2048's race banks are high (mean product 0.81 over the loaded waveforms, 95 % above 0.5), so most race cues
+are authored a little quieter than before and the quiet ones (the menu highlight) much louder.
+
+One cue alone, dry, seed 1. "Before" is the squared law and a -4 dB trim, "after" the product and no trim:
+
+| Cue | `cue x waveform` | Peak before / after | RMS before / after |
+| --- | --- | --- | --- |
+| `NGP_Click` | 0.27 | 0.096 / 0.281 | 0.0019 / 0.0059 |
+| `ROCKEXPLSHIP` | 0.56 | 0.850 / 0.850 | 0.189 / 0.212 |
+| `NGP_Turbo` | 0.71 | 0.623 / 0.697 | 0.173 / 0.194 |
+| `NGP_Plasma` | 0.95 | 0.850 / 0.850 | 0.238 / 0.217 |
+
+A 30 s race (`--autopilot --give <weapon> --press square`, the weapon topped up and fired on every press):
+
+| Given | Pre-limiter peak before / after | Frames under 0.5 gain before / after |
+| --- | --- | --- |
+| none | 1.67 / 1.48 | 0 / 0 |
+| Rocket | 3.54 / 4.11 | 789,810 / 811,849 |
+| Quake | 3.13 / 3.23 | 281,542 / 253,793 |
+| Missile | 2.71 / 3.13 | 347,387 / 409,584 |
+| Plasma | 4.56 / 4.45 | 1,113,988 / 1,004,008 |
+
+With the trim kept at -4 dB the same runs peak at 0.94, 2.60, 2.14, 2.09 and 3.01: the limiter's load is set by
+the trim, not the law. The group limiter's ceiling (0.85) is unchanged: it was chosen against each cue's own
+RMS, not to take off the squaring.
+
+The music is under the same trim, so dropping it raised the music 4 dB; see
+[audio-levels.md](../ghidra/functions/psp-pulse-usa/audio-levels.md), "Master trim".
+
+**Omega: checked, differs** (Wwise events, no SCREAM level chain). **HD: not changed**: its own law is the
+squared one (`oag_sound::hd_mix`). Composed lines (`compose_sequence`) take the same law and do not play on 2048
+today: its Zone speech bank cues streamed ATRAC9.
 
 ## A cue's instance limit
 

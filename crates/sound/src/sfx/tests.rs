@@ -160,6 +160,12 @@ fn every_cue_names_a_bank_and_a_string() {
             r"Data\Sound\weapons_classic.bnk"
         )
     );
+    // The level law is Pulse's, carried to Pure as inherited.
+    assert_eq!(
+        pure.cue_level_law.value,
+        pulse_without_results.cue_level_law.value
+    );
+    pure.cue_level_law = pulse_without_results.cue_level_law;
     assert_eq!(pure, pulse_without_results);
     // The cues this port holds a handle to, and only those: a held cue must not
     // also fire as a one-shot from the drain loop. The original keeps `~ENGINE`

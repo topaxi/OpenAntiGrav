@@ -84,6 +84,9 @@ const TITLE: &Title = &Title {
         // Unread here too, and named after nothing on any disc so that a test
         // which started reading it would fail loudly rather than resolve.
         sounds: &oag_title::SoundBanks {
+            cue_level_law: oag_title::pre_race::Sourced::chosen(
+                oag_title::group_volume::GroupVolumeLaw::Squared,
+            ),
             hud: r"Data\Sound\nowhere.bnk",
             ship: r"Data\Sound\nowhere.bnk",
             ship_zone: r"Data\Sound\nowhere.bnk",

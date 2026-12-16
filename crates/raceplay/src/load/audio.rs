@@ -308,11 +308,16 @@ pub(super) fn banks_and_announcers(
     // Loaded regardless of mode, on the same terms `sounds` is: an announcer
     // with nothing to say (not Zone, or a title with no recovered ladder) is
     // an empty map.
-    let announcer = oag_sound::sfx::Announcer::load(archives, race.zone_announcer);
+    let announcer =
+        oag_sound::sfx::Announcer::load(archives, race.zone_announcer, banks.cue_level_law.value);
     report.extend(announcer.report.iter().cloned());
 
     // `announcer`'s sibling, keyed by stage instead of milestone.
-    let class_announcer = oag_sound::sfx::ClassAnnouncer::load(archives, race.zone_class_announcer);
+    let class_announcer = oag_sound::sfx::ClassAnnouncer::load(
+        archives,
+        race.zone_class_announcer,
+        banks.cue_level_law.value,
+    );
     report.extend(class_announcer.report.iter().cloned());
 
     (sounds, announcer, class_announcer)

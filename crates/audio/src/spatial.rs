@@ -740,5 +740,16 @@ pub fn pan_volume_gain(cue_volume: i8, sound_volume: i8) -> f32 {
     2.0 * a1 * a1 * t1 * t1
 }
 
+/// A voice's level where the two volume bytes multiply straight, 2048's: the Vita composes
+/// `cue / 127 * waveform / 127` as floats and its pan pair scales that by `cos(d / 2)`, unity at
+/// the speaker, so there is no factor in front
+/// (`docs/ghidra/functions/vita-2048-eu-v104/handler-modulators.md`, "The level chain").
+#[must_use]
+pub fn linear_level_gain(cue_volume: i8, sound_volume: i8) -> f32 {
+    let cue = f32::from(cue_volume.unsigned_abs()) / 127.0;
+    let sound = f32::from(sound_volume.unsigned_abs()) / 127.0;
+    cue * sound
+}
+
 #[cfg(test)]
 mod tests;

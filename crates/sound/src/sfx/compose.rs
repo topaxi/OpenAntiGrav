@@ -21,7 +21,7 @@ use std::collections::btree_map::Entry;
 use std::sync::Arc;
 
 use oag_audio::Sound;
-use oag_audio::spatial::{pan_gains, pan_of_angle, pan_volume_gain};
+use oag_audio::spatial::{pan_gains, pan_of_angle};
 use oag_formats::sblk::Bank;
 use oag_formats::sblk::timeline::WalkModel;
 use oag_title::SequenceTick;
@@ -98,7 +98,7 @@ pub(super) fn compose_sequence(
     let gains: Vec<f32> = timeline
         .grains
         .iter()
-        .map(|g| g.scale * pan_volume_gain(g.cue_volume, g.sound.volume))
+        .map(|g| g.scale * super::voice_level(bank, g.cue_volume, g.sound.volume))
         .collect();
     let reference = gains.iter().copied().fold(0.0_f32, f32::max);
     if reference <= 0.0 {

@@ -414,6 +414,7 @@ pub(super) fn load(
     archives: &mut Archives,
     source: Source<'_>,
     slot_teams: &[String],
+    levels: oag_title::group_volume::GroupVolumeLaw,
     report: &mut Vec<String>,
 ) -> (
     BTreeMap<String, Arc<Team>>,
@@ -434,13 +435,14 @@ pub(super) fn load(
             return (teams, gearbox, flaps);
         }
     };
-    let bank = match sblk::Bank::parse(&blob) {
+    let mut bank = match sblk::Bank::parse(&blob) {
         Ok(bank) => bank,
         Err(e) => {
             report.push(format!("xfade: {ship_bank} not parsed: {e}"));
             return (teams, gearbox, flaps);
         }
     };
+    bank.linear_levels = levels == oag_title::group_volume::GroupVolumeLaw::Linear;
     gearbox = super::gearbox::load(&bank, ship_bank, slot_teams, report);
     flaps = super::flaps::load(&bank, ship_bank, report);
     let dir = dir_of(ship_bank);

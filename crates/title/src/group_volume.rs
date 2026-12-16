@@ -9,11 +9,12 @@
 //! [`crate::Title::speech_volume_law`].
 
 /// The curve from a group's volume fraction (for effects, slider times fade) to the gain on its bus.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum GroupVolumeLaw {
     /// The gain is the fraction itself.
     Linear,
     /// The gain is the fraction squared.
+    #[default]
     Squared,
 }
 

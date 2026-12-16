@@ -104,7 +104,11 @@ fn the_announcer_plays_the_whole_line_as_one_voice() {
         let Some(mut opened) = open(image) else {
             continue;
         };
-        let mut announcer = Announcer::load(&mut opened.archives, opened.title.race.zone_announcer);
+        let mut announcer = Announcer::load(
+            &mut opened.archives,
+            opened.title.race.zone_announcer,
+            opened.title.race.sounds.cue_level_law.value,
+        );
         for milestone in PULSE_MILESTONES {
             let name = format!("zone_{milestone}");
             assert!(
@@ -179,7 +183,11 @@ fn the_ps2_pressing_is_lent_the_psp_rate_and_says_it_is_the_same_shape() {
     let timeline = bank.cue_timeline(&cue);
     assert!(timeline.is_complete());
     assert_eq!(timeline.grains.len(), 6);
-    let announcer = Announcer::load(&mut opened.archives, opened.title.race.zone_announcer);
+    let announcer = Announcer::load(
+        &mut opened.archives,
+        opened.title.race.zone_announcer,
+        opened.title.race.sounds.cue_level_law.value,
+    );
     assert!(
         announcer
             .report
@@ -206,7 +214,11 @@ fn pure_s_lines_are_single_grains_and_keep_the_flat_pick() {
             let timeline = bank.cue_timeline(&cue);
             assert_eq!(timeline.grains.len(), 1, "{image} zone_{milestone}");
         }
-        let announcer = Announcer::load(&mut opened.archives, opened.title.race.zone_announcer);
+        let announcer = Announcer::load(
+            &mut opened.archives,
+            opened.title.race.zone_announcer,
+            opened.title.race.sounds.cue_level_law.value,
+        );
         assert!(
             announcer.report.iter().all(|l| !l.contains("sequence of")),
             "Pure's one-word lines must not be recomposed: {:?}",
@@ -239,7 +251,11 @@ fn hd_s_milestones_are_the_whole_line_as_a_stereo_pair_and_a_silent_child() {
     );
     assert!(followed.is_complete() && followed.grains.is_empty());
 
-    let announcer = Announcer::load(&mut opened.archives, opened.title.race.zone_announcer);
+    let announcer = Announcer::load(
+        &mut opened.archives,
+        opened.title.race.zone_announcer,
+        opened.title.race.sounds.cue_level_law.value,
+    );
     for &milestone in table.milestones {
         let name = format!("zone_{milestone}");
         let cue = bank.cue_named(&name).expect("the milestone's cue");
