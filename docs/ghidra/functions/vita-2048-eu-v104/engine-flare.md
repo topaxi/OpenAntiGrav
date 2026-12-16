@@ -177,8 +177,8 @@ campaign that decides is not separated (one boot of each; a native craft in the 
 campaign, would). Confidence 60 for "native craft", 85 that the two grids differ.
 
 **A second static look did not separate them either.** `Ship_CreateEngineFlare` is called from the craft's model load
-`0x812c9a00` when `ship+0x7b58` has bit `4`, and the one writer of that word found (`0x812c7eca`, in the base ship
-constructor `0x812c7e2c`) sets bits `1`, `2` and `4` together; no write that clears bit `4` was found. The ship's
+`0x812c9a00` when `ship+0x7b58` has bit `4`, and the one writer of that word found (`0x812c7eca`, in `0x812c7e2c`,
+called from `0x812b47e2`, `0x812c1e8c` and `0x812c8164`, none of them read) sets bits `1`, `2` and `4` together; no write that clears bit `4` was found. The ship's
 constructor `0x811b8806` also stores a flare into `ship+0x5614`, found by type in the loaded tree
 (`0x813d7764`). Both lineages ship an `engineflare.vex` per craft, so the file does not decide it. What keeps the HD
 Campaign's craft at `+0x104 = 0` is unread.
@@ -196,7 +196,8 @@ stood still on the grid; a driven start differs).
 flare's clock, the native `Ships` roster). `oag_raceplay::flare_start` turns it into one start time per craft when the
 race starts: up to 153 draws off a stream of its own from the race seed and the slot, then `+ rand * 3.8`; no choice
 means never. The flare's clock is the sim tick, `5.1 + (tick - 272) / 60`, so ours' shorter countdown (272 ticks, 4.5 s)
-keeps the original's timing against GO, and a seek, a restore and every split-screen view agree. It never touches the
+keeps the original's timing against GO (matching GO to GO is **chosen**: the flare's clock at the HUD's first frame is
+unread), and a seek, a restore and every split-screen view agree. It never touches the
 simulation's `Rng`, the state hash or a replay. Over 1,000 race seeds, 539 of 7,000 rival craft never light (7.7 %) and
 445 grids have at least one such rival; on the 272-tick window without the 0.57 s lead it would be 710 craft and
 541 grids.
@@ -211,8 +212,11 @@ Where no grid runs:
 
 After GO with the player standing on the grid (Mall event, every start forced on so the law is read alone), the centre
 rival (43 units) holds 0.75 until GO + 1 s, reads 0.59 at + 1.5 s, 0.20 at + 2 s and nothing at + 2.5 s as the field
-leaves the distance window. The original's fell from 0.55 at GO to nothing at about + 2 s: the same disappearance,
-ours starting from the ceiling (no query ratio in these values) and later.
+leaves the distance window. The original's fell in a straight line from 0.55 at GO to nothing at about + 2 s. **Ours
+does not do the same**: ours starts at the ceiling (no query ratio in these values; times 0.55 the level would match),
+but holds for a second while the original is already falling, at a distance (about 40 units at GO) well inside the full
+window. Whether the original's rival drives away differently or a term outside window, facing and visibility takes its
+glow down is open and needs a read.
 
 **A second effect, whole-frame dropouts, and it is not the query.** In steady, lit grabs of the centre rival (before GO) the
 glow is missing from the whole picture for a single grab, every rival's at once: boot 1 frame 27 (1 of 23), boot 3 frame
@@ -229,8 +233,9 @@ time, so it neither supports nor refutes a dependence on that setting; not separ
 second circuit was read for it, the Modesto frames were not examined for it).
 
 **Omega: checked, differs in its constant.** The v1.07 `eboot.bin` holds no `3.8` anywhere, neither as `f32`
-(`33 33 73 40`, which would show inside an x86 immediate too) nor as `f64`, while its `ShipEffectsTweaks` strings are
-plain in the same file. So the start delay with these numbers is not in Omega's executable; whether it staggers its
+(`33 33 73 40`, which would show inside an x86 immediate too) nor as `f64`, while the same file's code and data are
+plain (`ShipEffectsTweaks` strings; `59.999996f`, the substep constant of `EngineFlare_Update`, 8 times). So the start
+delay with these numbers is not in Omega's executable (confidence 70); whether it staggers its
 craft some other way is unread (its flare draw and update are unread, and shadPS4 gives no memory readout). Ours keeps
 HD's law there.
 

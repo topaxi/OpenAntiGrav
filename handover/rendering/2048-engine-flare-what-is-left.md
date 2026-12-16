@@ -30,7 +30,11 @@ The law, the tuning file and what ours draws are on
   HD's range.
 - **Per-craft random start: wired 2026-12-16** (`engine-flare.md`, "What ours does with the start delay"). Open behind
   it (re first): what keeps the HD Campaign's craft at start 0 (craft or campaign not separated, confidence 60), and
-  whether a first entry with the intro cameras leaves a longer state-0 window than the 5.1 s read after Retry.
+  whether a first entry with the intro cameras leaves a longer state-0 window than the 5.1 s read after Retry. Next
+  read: the three callers of `0x812c7e2c` (`0x812b47e2`, `0x812c1e8c`, `0x812c8164`); whether the HD ship path reaches
+  them separates craft from campaign.
+- **After GO (re first).** The original's rival glow falls in a straight line from GO to nothing in about 2 s; ours
+  holds a second, then leaves the distance window (`engine-flare.md`, "What ours does with the start delay").
 - **One-grab dropout (read: not the query; probably Vita3K).** About 1 lit grab in 12 shows no glow on any craft while the
   draw ran (`+0x190` kept) and the query read 1.00 around it; `engine-flare.md`, "The start delay". Open: a boot at
   `high-accuracy: true`, and one on another circuit.
