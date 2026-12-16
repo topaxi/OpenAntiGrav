@@ -1,5 +1,5 @@
 ---
-status: ready-to-wire
+status: re-first
 titles: [2048, omega]
 updated: 2026-12-16
 summary: "2048 sprite flare: the query is wired; grid shuffle, sun sphere, dispersion, dropout, camera modes, Omega open"
@@ -16,7 +16,8 @@ The law, the tuning file and what ours draws are on
 
 ## Open
 
-- **The grid shuffle (ready to wire, gameplay).** An event with `M_BSHUFFLEGAMEMODEGRID` deals its authored seven into a new
+- **The grid shuffle (re first, gameplay).** The flag is read, how the original permutes is not; a plain seeded shuffle
+  would be ours. An event with `M_BSHUFFLEGAMEMODEGRID` deals its authored seven into a new
   slot order each race; ours keeps the authored order, so on the Mall the centre rival is always AG Systems 3, the one ship
   whose query reads 1.00 and whose glow therefore sits on the cap (`engine-flare.md`, "The line-up moves the centre rival").
   This is what is left of "too static" at the start line. The order must come off the roster seed (replays, network play).
@@ -57,6 +58,6 @@ The law, the tuning file and what ours draws are on
 
 1. ~~Fragment program~~ (read, see Open). Identify the scenery strip at `mall` y 175 by a draw capture (RenderDoc under
    `OAG_WGPU_DEBUG=1`) and hand it to a track-material lane.
-2. Wire the grid shuffle (first Open item), then look at the start line again.
+2. Read how `M_BSHUFFLEGAMEMODEGRID` permutes the seven, wire it (first Open item), then look at the start line again.
 3. Mall, live: done 2026-12-16 (flare objects found by the word `0x813d774d` at `+4`, 8 per grid, alpha at `+0x190`,
    start at `+0x104`); the dropout above is what is left of it.

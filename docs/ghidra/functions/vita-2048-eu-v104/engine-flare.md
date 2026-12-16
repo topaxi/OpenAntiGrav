@@ -392,8 +392,9 @@ three fifths of it.
 
 All three runs hold the seven rivals the event authors, two of them AG Systems 3, in a different slot order each time: the
 event sets `M_BSHUFFLEGAMEMODEGRID` ([2048-grid-field.md](../../../gameplay/2048-grid-field.md)). Ours reads the seven and
-not the shuffle, so ship 3 is always in slot 6, the centre rival, and **reads 1.00 there, as that ship does in the
-original**. Slot 6 was ship 1 or 2 in the three captured runs. Comparing a slot across the two games needs the same ship in
+not the shuffle, so ship 3 is always in slot 6, the centre rival, and **in a normal race that rival still reads
+1.00 and sits on the cap**. No captured run had ship 3 in slot 6 (it was 1 or 2 each time); in slots 3, 5 and 7 the original
+reads that ship at 0.97 to 1.00, and at 0.63 in slot 4 behind another craft. Comparing a slot across the two games needs the same ship in
 it; the tables below give ours the original's order with a throwaway override.
 
 ## The query is drawn one update late (confidence 88)
@@ -441,13 +442,15 @@ a throwaway debug copy. Slots 1, 2, 5 and 7 hold no lit glow of ours at that mom
 | 6, A, B, C: the centre rival | 0.89 to 0.95 | 0.61 to 0.64 | 0.60 to 0.61 |
 
 Slot 5 is lit only near GO; the top of its range, and slot 3's in a longer run, are the first moments of the launch. The
-centre rival reads 0.61 to 0.63 at 1080p and at 4K as well, measured with 32 x 32 rays. In a split race both cuts read
-0.64 and 0.65 for it. A rival partly behind another craft differs by up to 0.08 between the two cuts; the cause is not traced.
+centre
+rival reads 0.61 to 0.65 at 1080p, 0.62 to 0.64 at 4K and 0.62 to 0.65 at 1080p with the render scale at 50 (a 953 x 540
+picture). In a split race, either cut, it reads 0.61 to 0.66 in both views. A rival partly behind another craft differs by up to
+0.09 between the two cuts; the cause is not traced.
 
 ## The alpha, ours beside the original (2026-12-16)
 
 Lit flares only (ratio above 0.1), every frame. The original is every agreeing before/after pair of the same run. Same
-line-up, accelerator held; not aligned trajectories.
+line-up (the override above), accelerator held; not aligned trajectories.
 
 | Grid, the centre rival | mean | sd | on the 0.75 cap |
 | --- | ---: | ---: | ---: |
@@ -470,7 +473,9 @@ by 0.04 at most. The error on the changed pixels falls on 7 and rises on 9, by 1
 a pair are not the original's ships slot for slot, so a pair does not test this. The ten Zone pairs and the pickup pair, five HD and Fury pairs and four Omega pairs change by 0 pixels.
 
 **Frame cost.** Full Mall grid, 1920 x 1080, RX 7800 XT, two interleaved runs each, the sum of the timed GPU spans: 1.75 ms
-before, 1.59 ms now. With 32 x 32 rays a sphere it was 1.85 ms: that loop runs after the sun's in the same wave.
+before, 1.59 ms now (load average 23 to 60, so GPU timestamps only). With 32 x 32 rays a sphere it was 1.85 ms: that loop runs
+after the sun's in the same wave. In a two-player split the two scene passes are unchanged (1.249 and 1.245 ms, load 38 to 62);
+the bench does not time the query pass there.
 
 ## What ours does, and the pairs (2026-12-14)
 
