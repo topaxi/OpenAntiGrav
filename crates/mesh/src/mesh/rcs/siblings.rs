@@ -55,6 +55,15 @@ const PVS: &str = ".pvs";
 /// The stem `Zone` swaps in for the `.vex`'s own file name.
 const ZONE_STEM: &str = "trackZone";
 
+/// Whether the model `name` is a [`Spelling::Zone`] one.
+#[must_use]
+pub fn is_zone_model(name: &str) -> bool {
+    let file = name.rsplit(['/', '\\']).next().unwrap_or(name);
+    file.split('.')
+        .next()
+        .is_some_and(|stem| stem.eq_ignore_ascii_case(ZONE_STEM))
+}
+
 /// The entry names of one stem's companions.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Siblings {

@@ -195,6 +195,10 @@ struct Zone {
     // stage colours are in force), sun diffuse, sun direction.
     stage_colours: array<vec4<f32>, 8>,
     stage_light: array<vec4<f32>, 3>,
+    // 2048's growing surface: the scenery's 32 palette texels then the road's, and its
+    // factors. See `mesh_render::Zone::growing_palette` and `zone_growing` in `zone.wesl`.
+    growing_palette: array<vec4<f32>, 64>,
+    growing: vec4<f32>,
 };
 
 // Wipeout HD's SPU vertex lights, in the record layout `SpuLight_AddCandidate`

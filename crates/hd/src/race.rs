@@ -316,7 +316,8 @@ pub const ZONE_TRANSITION: &oag_title::ZoneTransition = &oag_title::ZoneTransiti
     start_speed: 0.5,
     acceleration: 0.1,
     radius_cap: 20_000.0,
-    weight_step: 0.01,
+    weight: oag_title::ZoneWeight::PerFrame(0.01),
+    pulse: None,
 };
 
 /// What HD/Fury does to a Zone race's frame, whatever the circuit authors.
@@ -444,6 +445,7 @@ pub const ZONE_STAGE_TEXTURES: &oag_title::ZoneStageTextures = &oag_title::ZoneS
     track: "/data/tex/zonemodetrack",
     extension: ".gtf",
     stages: 15,
+    digits: 1,
     track_single_level: oag_title::Rule::UNREAD,
 };
 
@@ -491,6 +493,7 @@ pub const DETONATOR: &oag_title::Detonator = &oag_title::Detonator {
         track: "/data/tex/detonatormodetrack",
         extension: ".gtf",
         stages: 15,
+        digits: 1,
         track_single_level: oag_title::Rule::UNREAD,
     }),
     cannon_lights: true,

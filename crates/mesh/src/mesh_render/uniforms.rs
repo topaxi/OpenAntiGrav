@@ -678,18 +678,40 @@ pub struct Zone {
     /// The showing stage's eight `Zone_Colour<k>` in `.rgb` and
     /// `Zone_Colour<k>_Emissive` in `.w`, index `k - 1`, for the 2048
     /// `zonefc06_colour_emissive_scalar` surfaces. A vertex marks itself with
-    /// `colour.a = 1 + k` ([`crate::mesh::rcs::psp2::ZONE_COLOUR_ALPHA`]) and
+    /// `colour.a = 1 + k` ([`crate::mesh::rcs::psp2::zone_tags::ZONE_COLOUR_ALPHA`]) and
     /// reads its entry here when [`Self::stage_light`]'s first `.w` is `1.0`;
     /// otherwise it keeps the material's own authored colour. All zero on
     /// every title whose Zone table does not author the keys.
     pub stage_colours: [[f32; 4]; 8],
-    /// What those surfaces are lit by: `constantAmbientColour` (`.w` is `1.0`
-    /// when the stage colours are in force), `liveLighting0diffuse` and
+    /// What those surfaces are lit by: `constantAmbientColour` (`.w` is above 0
+    /// when the stage colours are in force, see [`Self::with_display_values`]), `liveLighting0diffuse` and
     /// `liveLighting0direction`, the three title-wide `Lighting.*` keys of
     /// 2048's Zone table. The surface is `Zone_Colour * (ambient + sun *
     /// max(N.L, 0) + Emissive)`
     /// (`docs/formats/2048-material-params.md`, "The Zone surface").
     pub stage_light: [[f32; 4]; 3],
+    /// The two palettes 2048's growing surface is painted from, 32 texels each: the
+    /// scenery's (`zoneGrowingPaletteScene`), then the road's (`zoneGrowingPaletteTrack`).
+    /// Rebuilt every frame by `oag_raceplay::zone_growing`; read by a vertex tagged
+    /// [`crate::mesh::rcs::psp2::zone_tags::ZONE_GROWING_ALPHA`]
+    /// (`docs/rendering/2048-zone-growing.md`).
+    pub growing_palette: [[[f32; 4]; 32]; 2],
+    /// `.xy` is `zoneGrowingTextureScale`, `.z` the front's inner radius in world units
+    /// (`zoneGrowingTextureFactors.x`), `.w` one over the units the palette spans.
+    pub growing: [f32; 4],
+}
+
+impl Zone {
+    /// The stage colours written to the target as they are, where they would be decoded to
+    /// linear light first: what 2048's Zone composite reads
+    /// (`docs/rendering/2048-zone-composite.md`).
+    #[must_use]
+    pub fn with_display_values(mut self) -> Self {
+        if self.stage_light[0][3] > 0.0 {
+            self.stage_light[0][3] = 2.0;
+        }
+        self
+    }
 }
 
 /// One 17-texel `zoneAnisoPalette` ramp, `.w` unused. See [`Zone::aniso`].
@@ -1137,8 +1159,8 @@ impl Scene {
 }
 
 const _: () = assert!(
-    std::mem::size_of::<Zone>() == 224 + 32 + 4 * 17 * 16 + 8 * 16 + 3 * 16,
-    "shaders/types.wesl's Zone is two vec4s, four three-vec4 sets, two vec4s, four 17-vec4 ramps, eight stage colours and three lights"
+    std::mem::size_of::<Zone>() == 224 + 32 + 4 * 17 * 16 + 8 * 16 + 3 * 16 + 65 * 16,
+    "shaders/types.wesl's Zone is two vec4s, four three-vec4 sets, two vec4s, four 17-vec4 ramps, eight stage colours, three lights, two 32-vec4 palettes and their factors"
 );
 const _: () = assert!(
     std::mem::offset_of!(Scene, zone).is_multiple_of(16),

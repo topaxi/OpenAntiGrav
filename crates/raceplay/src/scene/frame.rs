@@ -258,6 +258,7 @@ impl Scene {
                 if race.picture_is_still() {
                     wo.settle_again();
                 }
+                wo.set_zone(self.zone_composite());
                 wo.run_blurred(
                     device,
                     queue,
@@ -537,7 +538,10 @@ impl Scene {
             zone: self
                 .zone_grade
                 .as_ref()
-                .map_or_else(Default::default, |grade| grade.zone_uniform()),
+                .map_or_else(Default::default, |grade| match self.zone_composite() {
+                    Some(_) => grade.zone_uniform().with_display_values(),
+                    None => grade.zone_uniform(),
+                }),
             // The shadow map's own projection and strength, or `off` where
             // nothing casts - see `Scene::shadow_uniform`.
             shadow: self.shadow_uniform(shadows),

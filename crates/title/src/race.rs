@@ -194,7 +194,7 @@ pub use sound::{
     LeachAttachEmitter, PadRefusedCue, ShotEmitter, SoundBanks, TrackBanks, VrBanks, WwiseBank,
     WwiseCue, WwiseCues, WwiseKeyedSwitch, WwiseState,
 };
-pub use transition::ZoneTransition;
+pub use transition::{ZonePulse, ZoneTransition, ZoneWeight};
 pub use variants::{
     GridSplit, GuestRoster, HullVariant, LIVERY_SEPARATOR, TeamVariant, TeamVariants, VariantJoin,
     livery_variant, split_livery,
@@ -360,9 +360,8 @@ pub struct RaceDefaults {
     /// not been found.
     pub zone_stages: Option<&'static ZoneStages>,
     /// How this title's Zone stage change moves through the world once a stage
-    /// steps. See [`ZoneTransition`]. `None` where unread, every title but
-    /// HD/Fury: 2048 fades by a factor nothing traced writes, and Pulse and Pure
-    /// ship no stage table.
+    /// steps, on a circuit graded by [`Self::zone_palette`]. See [`ZoneTransition`].
+    /// `None` where unread; Pulse and Pure ship no stage table.
     pub zone_transition: Option<&'static ZoneTransition>,
     /// What this title's engine does to a Zone race's frame beyond the stage table: the
     /// light its chunks are drawn under and the `HDR and Bloom` values it runs with, over the
@@ -484,6 +483,9 @@ pub struct ZoneStageTextures {
     /// How many stages the sets are numbered for: fifteen on HD/Fury, matching its
     /// [`ZonePalette`] table.
     pub stages: u32,
+    /// The least digits a stage number is written with: one for HD's `zoneModeTrack7`, two
+    /// for 2048's `zone2048_GrowingTexture_07`.
+    pub digits: usize,
     /// The "track" set is sampled with the mip filter off, so from its base level alone,
     /// whatever levels the file carries. Wipeout 2048's `zoneModeTrack<n>.gxt`
     /// (`docs/ghidra/functions/vita-2048-eu-v104/gxt-loader.md`, "In a race").
@@ -497,13 +499,15 @@ impl ZoneStageTextures {
     /// the track bit.
     #[must_use]
     pub fn general_entry(&self, stage: u32) -> String {
-        format!("{}{stage}{}", self.general, self.extension)
+        let digits = self.digits;
+        format!("{}{stage:0digits$}{}", self.general, self.extension)
     }
 
     /// The entry name of the "track" set's texture for `stage`, the one with the art.
     #[must_use]
     pub fn track_entry(&self, stage: u32) -> String {
-        format!("{}{stage}{}", self.track, self.extension)
+        let digits = self.digits;
+        format!("{}{stage:0digits$}{}", self.track, self.extension)
     }
 
     /// Every stage this title numbers its sets for.
@@ -818,6 +822,9 @@ pub struct ZoneFallback {
     /// The zone-number ladder that steps the fallback table's fifteen stages, which is not
     /// [`RaceDefaults::zone_stages`]'s (that one grades the circuit's own table).
     pub stages: &'static ZoneStages,
+    /// How a stage change sweeps these circuits, which is not
+    /// [`RaceDefaults::zone_transition`]'s. `None` where unread.
+    pub transition: Option<&'static ZoneTransition>,
     /// A directory whose circuits keep their own Zone model and table and take none of this: a
     /// race on one draws no Zone grade where this build does not draw that model. Matched
     /// ignoring case and separators. `None` where no circuit is held back.

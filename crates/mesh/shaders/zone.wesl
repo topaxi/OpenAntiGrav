@@ -261,3 +261,29 @@ fn zone_glow(n: vec3<f32>, frag: vec4<f32>, uv: vec2<f32>, slots: u32, world: ve
         max(gain * vis, vec3<f32>(0.0)) + vec3<f32>(ring),
     );
 }
+
+// **2048's growing surface**, what `fc01_dummy` draws on a native Zone circuit
+// (`docs/rendering/2048-zone-growing.md`): `light * palette(u)^2 * rim` in the gamma domain, with
+// `u = growing texture + (distance to the craft - inner radius) / span`, so the palette's first
+// texel paints everything inside the front and its last everything ahead of it. Only the road
+// takes the rim, `q^2 + q` with `q = (1 - max(N.V, 0))^2`: dark straight down, bright far off.
+// Fog is the caller's.
+@diagnostic(off, derivative_uniformity)
+fn zone_growing(uv: vec2<f32>, normal: vec3<f32>, slots: u32, world: vec3<f32>) -> vec3<f32> {
+    let n = normalize(normal);
+    // Layer 1 is the stage the front is sweeping out, the one the original samples until the
+    // wave has passed; both layers are one stage's at rest.
+    let grown = textureSample(zone_tex, zone_sampler, uv * scene.zone.growing.xy, 1i).r;
+    let u = grown + (distance(world, scene.zone.origin.xyz) - scene.zone.growing.z) * scene.zone.growing.w;
+    let at = clamp(u * 32.0 - 0.5, 0.0, 31.0);
+    let low = u32(at);
+    let track = zone_is_track(slots);
+    let base = select(0u, 32u, track);
+    let paint = mix(scene.zone.growing_palette[base + low].rgb, scene.zone.growing_palette[base + min(low + 1u, 31u)].rgb, fract(at));
+    let sun = max(dot(n, normalize(scene.zone.stage_light[2].xyz)), 0.0);
+    let light = scene.zone.stage_light[0].xyz + scene.zone.stage_light[1].xyz * sun;
+    let q0 = 1.0 - max(dot(n, normalize(scene.fog.camera - world)), 0.0);
+    let q = q0 * q0;
+    // Both programs take the ramp's texel twice.
+    return light * paint * paint * select(1.0, q * q + q, track);
+}

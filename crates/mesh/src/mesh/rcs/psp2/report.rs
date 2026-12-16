@@ -162,6 +162,9 @@ pub struct Report {
     /// the stand draws no figure there (`docs/formats/omega-status.md`, "The crowd-entity shapes").
     /// Counted apart from [`Self::hidden`].
     pub crowd_entities: usize,
+    /// A `trackZone` model's fins ([`road::is_fin`](super::road)), not drawn. Counted among
+    /// [`Self::hidden`].
+    pub fin_submeshes: usize,
     /// Crowd-entity shapes given a `Data/Crowd/Rigs` figure in the bind pose (`psp2::crowd_rigs`).
     pub crowd_rigs: usize,
     /// Vertices of those rigs, which [`crate::mesh::Model::vertices`] holds beside the file's own.

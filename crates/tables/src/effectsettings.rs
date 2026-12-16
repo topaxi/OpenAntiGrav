@@ -77,6 +77,21 @@ pub struct ZoneColour {
     pub emissive: f32,
 }
 
+/// One stage's paint for the surfaces a 2048 native Zone circuit leaves to `fc01_dummy`,
+/// [`EffectSettings::zone_paint`] (`docs/rendering/2048-zone-growing.md`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ZonePaint {
+    /// `Track Paint.Primary Colour`: the road.
+    pub track: [f32; 3],
+    /// `Track Paint.Secondary Colour`: the road behind a stage wave's front.
+    pub track_secondary: [f32; 3],
+    /// `Background.Diffuse Colour`: everything else.
+    pub scene: [f32; 3],
+    /// `Growing Texture.Scale Bias`, first two numbers: the growing texture's repeat over
+    /// the vertices' `worlduv`.
+    pub uv_scale: [f32; 2],
+}
+
 /// The light a 2048 Zone surface takes, [`EffectSettings::zone_lighting`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ZoneLighting {
@@ -305,6 +320,31 @@ impl EffectSettings {
         })
     }
 
+    /// What the growing surface of a 2048 native circuit is painted with at `stage`, or `None`
+    /// unless the stage authors every key (no HD table does).
+    #[must_use]
+    pub fn zone_paint(&self, stage: u32) -> Option<ZonePaint> {
+        let [u, v, ..] = self.stage_vec4(stage, key::GROWING_SCALE_BIAS_2048)?;
+        Some(ZonePaint {
+            track: self.stage_rgb(stage, key::TRACK_PRIMARY_2048)?,
+            track_secondary: self.stage_rgb(stage, key::TRACK_SECONDARY_2048)?,
+            scene: self.stage_rgb(stage, key::BACKGROUND_DIFFUSE_2048)?,
+            uv_scale: [u, v],
+        })
+    }
+
+    /// `Edge Colour`, what the composite outlines `stage` in. Unclamped: it passes 1.
+    #[must_use]
+    pub fn zone_edge(&self, stage: u32) -> Option<[f32; 3]> {
+        self.stage_rgb(stage, key::EDGE_COLOUR_2048)
+    }
+
+    /// `Bloom.Luminance Factor`, the weights the bloom gate takes a pixel's light by.
+    #[must_use]
+    pub fn zone_luminance(&self) -> Option<[f32; 3]> {
+        self.table.vec3(key::BLOOM_LUMINANCE_2048)
+    }
+
     /// The title-wide light a 2048 Zone surface is lit by, or `None` unless the
     /// file authors all three keys.
     #[must_use]
@@ -530,6 +570,20 @@ pub mod key {
     pub const ZONE_COLOUR_2048: &str = "Colour {}.Colour";
     /// `Colour <k>.Emissive` on 2048: the stage's `Zone_Colour<k>_Emissive`.
     pub const ZONE_COLOUR_EMISSIVE_2048: &str = "Colour {}.Emissive";
+    /// The road's paint on a 2048 native circuit: the rest colour of the palette behind
+    /// `zoneGrowingPaletteTrack`.
+    pub const TRACK_PRIMARY_2048: &str = "Track Paint.Primary Colour";
+    /// The far end of the road's ramp behind a stage wave.
+    pub const TRACK_SECONDARY_2048: &str = "Track Paint.Secondary Colour";
+    /// The scenery's paint: the rest colour behind `zoneGrowingPaletteScene`, which
+    /// `Zone_UpdateStage` builds from this key and not from `Growing Texture.Colour`.
+    pub const BACKGROUND_DIFFUSE_2048: &str = "Background.Diffuse Colour";
+    /// `zoneEdgeColour`, the composite's outlines.
+    pub const EDGE_COLOUR_2048: &str = "Edge Colour";
+    /// The bloom gate's luminance weights. No stage prefix.
+    pub const BLOOM_LUMINANCE_2048: &str = "Bloom.Luminance Factor";
+    /// `zoneGrowingTextureScale`.
+    pub const GROWING_SCALE_BIAS_2048: &str = "Growing Texture.Scale Bias";
     /// 2048's title-wide Zone ambient, `constantAmbientColour` of the Zone
     /// fragment programs. No stage prefix.
     pub const ZONE_AMBIENT_2048: &str = "Lighting.Constant Ambient Colour";

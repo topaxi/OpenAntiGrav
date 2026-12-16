@@ -1304,7 +1304,7 @@ fn draw_frame_scaled(
 
 /// **A 2048 `Zone_Colour<k>` vertex takes the showing stage's colour and light.**
 ///
-/// The vertex names its slot in `colour.a` (`mesh::rcs::psp2::ZONE_COLOUR_ALPHA +
+/// The vertex names its slot in `colour.a` (`mesh::rcs::psp2::zone_tags::ZONE_COLOUR_ALPHA +
 /// k`) and keeps the material's authored colour in `.rgb`; with the stage light
 /// switched on the pixel is `Colour * (ambient + sun * sat(N.L) + Emissive)`,
 /// the arithmetic of the material's unlightmapped fragment programs

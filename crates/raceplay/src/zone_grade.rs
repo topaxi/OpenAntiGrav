@@ -193,6 +193,10 @@ pub struct ZoneGrade {
     /// Where the transition sphere is this frame. See [`Wavefront`] and
     /// [`Self::follow`].
     wavefront: Wavefront,
+    /// Frames since a pulse started, where one is running ([`oag_title::ZonePulse`]).
+    pulse: Option<u32>,
+    /// The last step of the zone the bloom answered ([`Self::composite`]).
+    burst: Option<crate::zone_composite::Burst>,
     /// The "track" set's per-stage texture, one slot per stage, in stage
     /// order. Empty on a title with no located set, and `None` in any slot
     /// whose entry did not decode. See [`Self::stage_art`].
@@ -252,6 +256,8 @@ impl ZoneGrade {
             stages,
             transition: None,
             wavefront: Wavefront::settled(0, 0.0),
+            pulse: None,
+            burst: None,
             art,
             scene_art,
             pinned: false,
@@ -405,6 +411,7 @@ impl ZoneGrade {
         self.wavefront = Wavefront::settled(self.blend.current, self.settled_radius());
         self.wavefront.origin = origin;
         self.blend.weight = 1.0;
+        self.pulse = None;
     }
 
     /// The zone number the showing stage began at on this title's ladder, or
@@ -468,15 +475,31 @@ impl ZoneGrade {
             self.settle();
             return;
         };
-        if start == 0 {
-            self.settle();
-            return;
-        }
         let ticks_per_step = (oag_race::zone::STEP_SECONDS / dt).round();
         let ticks_into_zone = (seconds_into_zone / dt).round();
         let frames = f32::from(zone - start) * ticks_per_step + ticks_into_zone;
         // `as` saturates, and the count is non-negative by construction.
         let frames = frames.max(0.0) as u32;
+        self.burst = law.pulse.and_then(|pulse| {
+            let at = (zone - zone % pulse.every).max(start);
+            let ticks = f32::from(zone - at) * ticks_per_step + ticks_into_zone;
+            (at > 0).then_some(crate::zone_composite::Burst {
+                energy: if at == start { 1.0 } else { 0.5 },
+                ticks: ticks.max(0.0) as u32,
+            })
+        });
+        let waved = start == 0 || law.radius_after(frames) >= law.radius_cap;
+        if waved {
+            self.settle();
+            // The zone number steps `zone / every` only where `every` divides it, and a stage
+            // wave holds a pulse off.
+            self.pulse = law
+                .pulse
+                .filter(|p| zone > 0 && zone.is_multiple_of(p.every) && zone != start)
+                .map(|_| ticks_into_zone.max(0.0) as u32);
+            return;
+        }
+        self.pulse = None;
         self.wavefront.previous = self.stage_for_zone(start - 1).unwrap_or(self.blend.current);
         self.wavefront.frames = frames;
         self.wavefront.radius = law.radius_after(frames);
@@ -1097,9 +1120,9 @@ impl ZoneGrade {
     /// colours and the light they take filled in, or untouched where the
     /// table authors none of it (every HD table: they spell different keys).
     ///
-    /// The showing stage's own colours, not a cross-fade and not the
-    /// transition sphere's outer stage: how 2048 changes stage is unread
-    /// (`ZoneTransition` is `None` there), so a stage change is a step.
+    /// The colours cross-fade from the stage a wave is sweeping out at the wave's weight, over the
+    /// whole world at once (`Zone_UpdateStage`'s `0x816c6bc8`); only the growing surface changes
+    /// at the front ([`crate::zone_growing`]).
     fn stage_colours(&self) -> mesh_render::Zone {
         let mut zone = mesh_render::Zone::default();
         let Some(light) = self.table.zone_lighting() else {
@@ -1109,19 +1132,76 @@ impl ZoneGrade {
         if colours.iter().all(Option::is_none) {
             return zone;
         }
-        for (slot, colour) in zone.stage_colours.iter_mut().zip(colours) {
+        let outgoing = self.table.zone_colours(self.wavefront.previous);
+        let weight = self.blend.weight;
+        for (slot, (colour, old)) in
+            (zone.stage_colours.iter_mut()).zip(colours.iter().zip(outgoing))
+        {
             // A slot the stage does not author draws black, the identity for
             // a surface that is a sum of terms times its colour.
             if let Some(c) = colour {
-                let [r, g, b] = c.colour;
-                *slot = [r, g, b, c.emissive];
+                let lane = |c: &oag_tables::effectsettings::ZoneColour| {
+                    let [r, g, b] = c.colour;
+                    [r, g, b, c.emissive]
+                };
+                let (new, old) = (lane(c), old.as_ref().map_or(lane(c), lane));
+                *slot = std::array::from_fn(|i| new[i] * weight + old[i] * (1.0 - weight));
             }
         }
         let [ar, ag, ab] = light.ambient;
         let [sr, sg, sb] = light.sun;
         let [dx, dy, dz] = light.direction;
+        // `w` 1 switches the term on.
         zone.stage_light = [[ar, ag, ab, 1.0], [sr, sg, sb, 0.0], [dx, dy, dz, 0.0]];
+        let [x, y, z] = self.wavefront.origin;
+        zone.origin = [x, y, z, 1.0];
+        if let Some(grown) = crate::zone_growing::surface(
+            &self.table,
+            self.blend.current,
+            self.last_stage,
+            self.front(),
+        ) {
+            zone.growing_palette = grown.palette;
+            zone.growing = grown.factors;
+        }
         zone
+    }
+
+    /// What 2048's composite draws a Zone frame on one of its own circuits with, or `None` where
+    /// the table authors no outline.
+    #[must_use]
+    pub fn composite(&self) -> Option<oag_post::wo_composite::Zone> {
+        crate::zone_composite::constants(
+            &self.table,
+            (self.wavefront.previous, self.blend.current),
+            self.blend.weight,
+            self.burst,
+        )
+    }
+
+    /// What the growing surface is doing this frame.
+    fn front(&self) -> crate::zone_growing::Front {
+        use crate::zone_growing::Front;
+        if self.wavefront.previous != self.blend.current {
+            return Front::Wave {
+                radius: self.wavefront.radius,
+                previous: self.wavefront.previous,
+            };
+        }
+        let running = self.transition.zip(self.pulse);
+        running
+            .and_then(|(law, frames)| Some((law.radius_after(frames), law.pulse?.fade_radius)))
+            .filter(|(radius, fade)| radius < fade)
+            .map_or(Front::Rest, |(radius, fade)| Front::Pulse {
+                radius,
+                strength: (fade - radius) / fade,
+            })
+    }
+
+    /// Whether the table paints `fc01_dummy`'s surfaces: 2048's native circuits.
+    #[must_use]
+    pub fn paints_growing(&self) -> bool {
+        self.table.zone_paint(self.blend.current).is_some() && self.table.zone_lighting().is_some()
     }
 
     /// The two colours the visualiser lookup is written with: the cross-faded `EQ colour tint`

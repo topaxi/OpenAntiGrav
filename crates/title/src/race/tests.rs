@@ -712,6 +712,7 @@ fn a_zone_fallback_holds_back_only_the_circuits_that_keep_their_own_model() {
         track: "t",
         extension: ".gnf",
         stages: 15,
+        digits: 1,
         track_single_level: crate::Rule::UNREAD,
     };
     const STAGES: ZoneStages = ZoneStages {
@@ -721,6 +722,7 @@ fn a_zone_fallback_holds_back_only_the_circuits_that_keep_their_own_model() {
         palette: ZonePalette::BesideCircuit("z"),
         stage_textures: &TEXTURES,
         stages: &STAGES,
+        transition: None,
         own_model_under: Some(r"Data\Environments2048"),
     };
     assert!(held.holds_back(r"Data\Environments2048\bridge\track.vex"));

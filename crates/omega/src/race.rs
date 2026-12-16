@@ -157,6 +157,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
             track: "Data/tex/detonatorModeTrack",
             extension: ".gnf",
             stages: 15,
+            digits: 1,
             track_single_level: oag_title::Rule::UNREAD,
         }),
         stage_textures: None,
@@ -809,6 +810,7 @@ pub const ZONE_FALLBACK: &oag_title::ZoneFallback = &oag_title::ZoneFallback {
         track: "Data/tex/zoneModeTrack",
         extension: ".gnf",
         stages: 15,
+        digits: 1,
         track_single_level: oag_title::Rule::UNREAD,
     },
     stages: &oag_title::ZoneStages {
@@ -829,6 +831,7 @@ pub const ZONE_FALLBACK: &oag_title::ZoneFallback = &oag_title::ZoneFallback {
             (0, "MSC_SVENOM"),
         ],
     },
+    transition: None,
     own_model_under: Some(r"Data\Environments2048"),
 };
 

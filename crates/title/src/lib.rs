@@ -126,8 +126,8 @@ pub use race::{
     HashedCues, LeachAttachEmitter, RaceDefaults, SequenceTick, ShotEmitter, SoundBanks,
     SpeedClasses, StartCue, TeamVariant, TeamVariants, TrackBanks, VariantJoin, VrBanks, WwiseBank,
     WwiseCue, WwiseCues, WwiseKeyedSwitch, WwiseState, ZoneAnnouncer, ZoneCircuit,
-    ZoneClassAnnouncer, ZoneClassTone, ZoneCraft, ZoneFallback, ZoneFrame, ZonePalette,
-    ZoneStageTextures, ZoneStages, ZoneTeamStep, ZoneTransition,
+    ZoneClassAnnouncer, ZoneClassTone, ZoneCraft, ZoneFallback, ZoneFrame, ZonePalette, ZonePulse,
+    ZoneStageTextures, ZoneStages, ZoneTeamStep, ZoneTransition, ZoneWeight,
 };
 pub use touch::{TouchButton, TouchFrontEnd};
 pub use track_alias::TrackAlias;

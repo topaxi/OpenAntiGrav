@@ -184,6 +184,55 @@ pub fn composite(main: [f32; 3], bloom: [f32; 3], exposure: f32, bloom_factor: f
     std::array::from_fn(|i| (e[i] * l / (1.0 + l) + bloom_factor * bloom[i]).sqrt())
 }
 
+/// What the frame feeds the chain in a Zone race on one of 2048's own circuits, where
+/// `PostFx_RenderChain` binds `wo_composite_zone_fp` in the race composite's place and the stage
+/// table authors the bloom (`docs/rendering/2048-zone-composite.md`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Zone {
+    /// `zoneEdgeColour`, the outlines: the stage's `Edge Colour`, cross-faded.
+    pub edge: [f32; 3],
+    /// `Bloom.Luminance Factor`, the weights the gate takes a pixel's light by.
+    pub luminance: [f32; 3],
+    /// The bloom's weight, over the circuit's own `Lighting.BloomFactor`.
+    pub bloom_factor: f32,
+    /// The gate, over the circuit's own `Lighting.BloomGate`.
+    pub bloom_gate: f32,
+}
+
+/// Subtracted from the edge strength before it is clamped: the program's half literal `0xae66`.
+pub const ZONE_EDGE_BIAS: f32 = -0.099_975_586;
+
+/// How far the two edge taps sit from the pixel, in the frame's own UV: one of the Vita's 960
+/// columns and one of its 544 rows (`wo_composite_zone_vp`'s half literals `0x1444`, `0x1788`).
+pub const ZONE_EDGE_TAPS: [f32; 2] = [0.001_041_412_4, 0.001_838_684_1];
+
+/// The third texture coordinate of the Zone composite's mesh at the middle of a frame edge: a
+/// fan from 0 at the centre, so `w` is this times the distance in clip units.
+pub const ZONE_RING: f32 = 0.75;
+
+/// `wo_composite_zone_fp` for one pixel `main` of the scene, its two neighbours and the bloom
+/// under it, at `clip`. The scene holds display values and nothing encodes them: the outline
+/// `|main - right| + |main - below|`, summed over the channels, adds in the edge colour, and the
+/// channels rotate (`c.yzx`) towards the frame's corners.
+#[must_use]
+pub fn zone_composite(
+    main: [f32; 3],
+    [right, below]: [[f32; 3]; 2],
+    bloom: [f32; 3],
+    zone: &Zone,
+    clip: [f32; 2],
+) -> [f32; 3] {
+    let strength: f32 = (0..3)
+        .map(|i| (right[i] - main[i]).abs() + (below[i] - main[i]).abs())
+        .sum();
+    let c: [f32; 3] = std::array::from_fn(|i| {
+        let edge = (strength * zone.edge[i] + ZONE_EDGE_BIAS).clamp(0.0, 1.0);
+        main[i] + edge + zone.bloom_factor * bloom[i]
+    });
+    let turn = ZONE_RING * ZONE_RING * (clip[0] * clip[0] + clip[1] * clip[1]);
+    std::array::from_fn(|i| c[i] + (c[(i + 1) % 3] - c[i]) * turn)
+}
+
 /// What `SceneBlur_Item` adds to the scene blur's amount `a` (`0x8151c6a0`) each frame the
 /// blur draws (`PostFx_SceneBlur`, `0x8103b632`): `a += 0.03`, held at 1. A stop sets `a` to 0
 /// the next frame. `docs/ghidra/functions/vita-2048-eu-v104/scene-blur.md`.

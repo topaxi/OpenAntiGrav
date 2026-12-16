@@ -401,9 +401,11 @@ pub mod video_screens;
 #[cfg(feature = "view")]
 mod worker;
 pub mod xp_tally;
+mod zone_composite;
 pub mod zone_equaliser;
 #[cfg(feature = "view")]
 pub mod zone_grade;
+mod zone_growing;
 
 #[cfg(feature = "view")]
 pub use absorb::absorb_burst_for;
