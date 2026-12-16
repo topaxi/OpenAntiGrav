@@ -136,8 +136,6 @@ pub enum CueEmitter {
     Craft,
     /// One of its own, in this entry's range.
     Own(&'static str),
-    /// One of its own, in a range the executable writes.
-    Fixed(EmitterRange),
     /// The projectile's that the cue launches: it rides the shot and stays where the shot ended.
     Shot(ShotEmitter),
 }

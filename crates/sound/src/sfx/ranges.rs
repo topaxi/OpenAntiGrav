@@ -155,7 +155,6 @@ impl Ranges {
             let carrier = match *emitter {
                 CueEmitter::Craft => Carrier::Craft(named(table.craft)),
                 CueEmitter::Own(name) => Carrier::Point(named(name)),
-                CueEmitter::Fixed(range) => Carrier::Point(fixed(range)),
                 CueEmitter::Shot(shot) => Carrier::Shot(ShotRanges {
                     charging: shot.charging.map_or_else(|| named(shot.flying), fixed),
                     flying: named(shot.flying),
