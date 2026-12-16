@@ -362,8 +362,13 @@ pub(super) fn teams(
 ) -> Vec<String> {
     let seed = options.roster_seed();
     let pool = super::family::pool(craft_title.race, team, available, report);
-    let mut slot_teams = pool.draw(team, &options.grid_teams, oag_gameplay::MAX_SHIPS, seed);
-    apply_grid_teams(&mut slot_teams, &options.grid_teams, report);
+    let mut grid_teams = options.grid_teams.clone();
+    if options.shuffle_grid {
+        oag_race::roster::shuffle_grid(&mut grid_teams, options.seed.unwrap_or(crate::SEED));
+        report.push("grid: the event deals its authored craft into a new order".to_string());
+    }
+    let mut slot_teams = pool.draw(team, &grid_teams, oag_gameplay::MAX_SHIPS, seed);
+    apply_grid_teams(&mut slot_teams, &grid_teams, report);
     apply_seat_picks(&mut slot_teams, &options.seat_picks, report);
     super::family::follow_player(
         craft_title.race,

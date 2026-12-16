@@ -225,7 +225,15 @@ fn host_archives(options: &Options) -> Result<(oag_assets::Archives, String)> {
 /// a `WO Track` payload the spline parser cannot account for, and a
 /// `handlingstats.xml` with an attribute missing.
 pub fn load(options: &Options) -> Result<Loaded> {
-    let sim = load_sim(options)?;
+    match &options.campaign_event {
+        Some(event) => load_event(options, event),
+        None => load_resolved(options),
+    }
+}
+
+/// [`load`] once any event's terms are in `options`.
+fn load_resolved(options: &Options) -> Result<Loaded> {
+    let sim = sim::sim_phase(options)?;
     #[cfg(feature = "view")]
     {
         let mods_differ = sim.mods_differ.clone();

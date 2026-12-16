@@ -143,6 +143,14 @@ pub struct SimLoad {
 /// `WO Track` payload the spline parser cannot account for, and a `handlingstats.xml`
 /// with an attribute missing.
 pub fn load_sim(options: &Options) -> Result<SimLoad> {
+    match &options.campaign_event {
+        Some(event) => super::load_event_sim(options, event).map(|(sim, _)| sim),
+        None => sim_phase(options),
+    }
+}
+
+/// [`load_sim`] once any event's terms are in `options`.
+pub(super) fn sim_phase(options: &Options) -> Result<SimLoad> {
     // Named on whatever fails once it is known: a recording raced with a mod that is off now
     // usually cannot even be loaded, and the missing file says less than the missing mod.
     let mut mods_differ = None;

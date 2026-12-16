@@ -63,6 +63,7 @@ impl Options {
             .and_then(oag_title::eliminator::RuleSet::from_name)
             .unwrap_or_default();
         self.add_on_campaign = setup.add_on_campaign.clone();
+        self.campaign_event = setup.campaign_event.clone();
         self.zone_model = setup.zone_model;
         self.class = setup.class.clone();
         self.difficulty = launch.difficulty;
@@ -124,6 +125,7 @@ impl Options {
             eliminator_rules: (self.eliminator_rules != oag_title::eliminator::RuleSet::Native)
                 .then(|| self.eliminator_rules.name().to_string()),
             add_on_campaign: self.add_on_campaign.clone(),
+            campaign_event: self.campaign_event.clone(),
             zone_model: self.zone_model,
             roster_seed: Some(self.roster_seed()),
             tournament_grid: self.tournament_grid.clone(),

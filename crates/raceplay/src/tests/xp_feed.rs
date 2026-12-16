@@ -82,6 +82,7 @@ fn an_unarmed_race_gathers_nothing() {
 
 fn progress(awards: Option<Awards>) -> crate::Campaign2048Progress {
     crate::Campaign2048Progress {
+        deals_grid: false,
         name: "2048 - Event 1".to_owned(),
         objectives: None,
         ai: None,

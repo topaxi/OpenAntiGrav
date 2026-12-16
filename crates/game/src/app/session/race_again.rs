@@ -184,6 +184,14 @@ impl Session {
         if !stage.can_start_over() {
             return Some("the race kept no drawn half to start over");
         }
+        if stage
+            .campaign_2048_event
+            .as_ref()
+            .is_some_and(|event| event.deals_grid)
+        {
+            // The drawn half holds each slot's craft in the order just dealt.
+            return Some("the event deals its grid afresh each run");
+        }
         match stage.run.drawn.as_ref() {
             Some(held) => held.differs_from(&drawn),
             None => Some("the race was not launched from the menus"),

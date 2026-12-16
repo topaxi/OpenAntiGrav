@@ -83,7 +83,7 @@ use super::*;
 /// - Everything [`load`] itself can return, once the override is applied.
 pub fn load_event(options: &Options, event_name: &str) -> Result<Loaded> {
     let (resolved, plan) = resolve(options, event_name)?;
-    let mut loaded = load(&resolved)?;
+    let mut loaded = super::load_resolved(&resolved)?;
     #[cfg(feature = "view")]
     let score_pass = plan.score_pass;
     let progress = plan.apply(&mut loaded.setup, &mut loaded.report, loaded.title);
@@ -118,7 +118,7 @@ pub fn load_event_sim(
     event_name: &str,
 ) -> Result<(SimLoad, Campaign2048Progress)> {
     let (resolved, plan) = resolve(options, event_name)?;
-    let mut sim = load_sim(&resolved)?;
+    let mut sim = super::sim::sim_phase(&resolved)?;
     let progress = plan.apply(&mut sim.setup, &mut sim.report, sim.title);
     Ok((sim, progress))
 }
@@ -131,6 +131,7 @@ struct EventPlan {
     event: oag_tables::mjolnir::campaign::Event,
     forced_craft: Option<String>,
     restricted: Vec<&'static str>,
+    deals_grid: bool,
     /// [`oag_2048::campaign::RaceTerms::score_pass`], the HUD's alone.
     #[cfg_attr(not(feature = "view"), allow(dead_code))]
     score_pass: Option<u32>,
@@ -239,12 +240,15 @@ fn resolve(options: &Options, event_name: &str) -> Result<(Options, EventPlan)> 
     // fewer than all seven still gets the rest filled in rather than left
     // empty.
     resolved.grid_teams = oag_2048::campaign::craft::grid_craft(&doc, instance);
+    resolved.shuffle_grid = oag_2048::campaign::craft::shuffles_grid(instance);
+    resolved.campaign_event = Some(event_name.to_string());
 
     // `GameModeBase_Apply` copies the event's level to the global `Ship_SetShield` indexes the
     // three shield slots with, whatever the event's kind
     // (`docs/ghidra/functions/vita-2048-eu-v104/craft-laws.md`, "The shield slot").
     resolved.skill_level = Some(oag_tables::mjolnir::campaign::Event::LEVEL);
 
+    let deals_grid = resolved.shuffle_grid;
     let restriction = oag_2048::campaign::craft::restriction(instance);
     let restricted: Vec<&'static str> = ["combat", "agility", "speed", "prototype"]
         .into_iter()
@@ -261,6 +265,7 @@ fn resolve(options: &Options, event_name: &str) -> Result<(Options, EventPlan)> 
             event,
             forced_craft,
             restricted,
+            deals_grid,
             score_pass: terms.score_pass,
         },
     ))
@@ -281,6 +286,7 @@ impl EventPlan {
             event,
             forced_craft,
             restricted,
+            deals_grid,
             score_pass: _,
         } = self;
         if let Some(forced) = forced_craft {
@@ -361,6 +367,7 @@ impl EventPlan {
             None => (None, None),
         };
         Campaign2048Progress {
+            deals_grid,
             name: event.name.clone(),
             objectives,
             ai,
@@ -370,3 +377,6 @@ impl EventPlan {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
