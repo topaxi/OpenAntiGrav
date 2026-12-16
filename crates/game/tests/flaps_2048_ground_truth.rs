@@ -206,27 +206,158 @@ fn a_detonator_race_posts_no_flap_cue() {
     assert_eq!(with.raised, []);
 }
 
-/// Both views a player can sit in have the cue: the chase view and the cockpit.
+/// Each side's cue is heard on its own side: its list keys one voice at 270 degrees
+/// (`flaps_l`) or 90 (`flaps_r`), the post handing it no cue variables.
 #[test]
 #[ignore = "needs the extracted Vita package in data/extracted/vita/"]
-fn a_flap_cue_sounds_from_the_cockpit_and_from_behind() {
+fn each_flap_cue_is_heard_on_its_own_side() {
     let Some(race) = load(oag_race::Mode::SingleRace) else {
         return;
     };
-    for internal in [false, true] {
-        for cue in [Cue::FlapLeft, Cue::FlapRight] {
-            let mut mixer = oag_audio::Mixer::new(48_000);
-            let mut rng = oag_core::rng::Rng::new(1);
-            let ids = race
-                .sounds()
-                .flaps()
-                .play(&mut mixer, &mut rng, cue, 200.0, internal);
-            let mut out = Vec::new();
+    for cue in [Cue::FlapLeft, Cue::FlapRight] {
+        let mut mixer = oag_audio::Mixer::new(48_000);
+        let mut rng = oag_core::rng::Rng::new(1);
+        let ids = race.sounds().flaps().play(&mut mixer, &mut rng, cue, 200.0);
+        let mut out = Vec::new();
+        for _ in 0..20 {
             mixer.render_tick(60, &mut out);
-            assert!(
-                !ids.is_empty() && peak(&out) > 0.01,
-                "{cue:?}, internal {internal}"
+        }
+        let channel = |c: usize| out.iter().skip(c).step_by(2).copied().collect::<Vec<_>>();
+        let (left, right) = (rms(&channel(0)), rms(&channel(1)));
+        let (near, far) = if cue == Cue::FlapLeft {
+            (left, right)
+        } else {
+            (right, left)
+        };
+        assert!(!ids.is_empty() && near > 0.01, "{cue:?} is silent");
+        assert!(near > 2.0 * far, "{cue:?}: {left} left, {right} right");
+    }
+}
+
+/// What the cue does to the mix over a whole lap, air brakes pressed every four seconds:
+/// printed, not asserted, for the numbers on `gearbox.md`.
+///
+/// ```sh
+/// OAG_SWEEP=1 OAG_REQUIRE_GAME_DATA=1 cargo nextest run -p oag-game --run-ignored all \
+///     -E 'test(/^flaps_2048_ground_truth::the_mix_over_a_lap/)' --no-capture
+/// ```
+#[test]
+#[ignore = "a sweep: prints the lap mix numbers when OAG_SWEEP is set"]
+fn the_mix_over_a_lap_with_air_brakes() {
+    if std::env::var_os("OAG_SWEEP").is_none() {
+        return;
+    }
+    for mode in [oag_race::Mode::SingleRace, oag_race::Mode::Zone] {
+        let runs: Vec<_> = [false, true]
+            .into_iter()
+            .filter_map(|keep| lap(mode, keep))
+            .collect();
+        let [without, with] = runs.as_slice() else {
+            return;
+        };
+        for (label, run) in [("without", without), ("with", with)] {
+            println!(
+                "{mode:?} {label}: {} tick(s), {} cue(s), peak {:.3}, deepest gain {:.3}, limited {}, rms {:.5}, press windows rms {:.5}",
+                run.ticks,
+                run.presses.len(),
+                run.limiter.0,
+                run.limiter.1,
+                run.limiter.2,
+                rms(&run.samples),
+                rms(&run.windows()),
             );
         }
     }
+}
+
+struct Lap {
+    ticks: u64,
+    presses: Vec<u64>,
+    /// Pre-limiter peak, deepest gain, limited frames.
+    limiter: (f32, f32, u64),
+    samples: Vec<f32>,
+}
+
+impl Lap {
+    /// The samples of the second after each press.
+    fn windows(&self) -> Vec<f32> {
+        let per_tick = self.samples.len() / self.ticks as usize;
+        self.presses
+            .iter()
+            .flat_map(|&at| {
+                let from = (at as usize - 1) * per_tick;
+                let to = (from + 60 * per_tick).min(self.samples.len());
+                self.samples[from..to].to_vec()
+            })
+            .collect()
+    }
+}
+
+/// From the countdown to the first completed lap, flown by the Autopilot's driver (the buttons
+/// are still read for the cue), alternating sides every 240 ticks.
+fn lap(mode: oag_race::Mode, keep_flaps: bool) -> Option<Lap> {
+    let mut race = load(mode)?;
+    race.core.sim.set_autopilot(true);
+    let dir = oag_testdata::scratch::dir("flaps-2048-lap");
+    let wav = dir.path().join("lap.wav");
+    let mut audio = oag_sound::Audio::open(
+        &oag_sound::settings::Settings::default(),
+        Some(wav.clone()),
+        None,
+        std::time::Duration::ZERO,
+        true,
+    );
+    let mut buttons = Input::new();
+    let mut presses = Vec::new();
+    let mut tick = 0;
+    let first = race.core.sim.world.race[0].lap;
+    // The counter steps once as the grid crosses the line and once more a lap later.
+    let mut steps = 0;
+    let mut last = first;
+    while steps < 2 && tick < 12_000 {
+        tick += 1;
+        let mut mask = 1 << Button::Cross as u32;
+        if tick % 240 < 40 && tick > 240 {
+            let button = if (tick / 240) % 2 == 0 {
+                Button::L
+            } else {
+                Button::R
+            };
+            mask |= 1 << button as u32;
+            if tick % 240 == 0 {
+                presses.push(tick);
+            }
+        }
+        buttons.begin_frame(mask);
+        race.tick(&PlayerInputs::single(InputSnapshot {
+            buttons,
+            ..InputSnapshot::EMPTY
+        }));
+        oag_game::sound::race_tick_keeping(&mut audio, &mut race, |e: &CueEvent| {
+            keep_flaps || !is_flap(e.cue)
+        });
+        audio.tick();
+        let now = race.core.sim.world.race[0].lap;
+        if now != last {
+            println!("{mode:?}: lap counter {last} -> {now} at tick {tick}");
+            steps += 1;
+            last = now;
+        }
+    }
+    let limiter = audio
+        .output()
+        .with_mixer(|m| (m.peak(), m.deepest_limit(), m.limited()));
+    audio.finish().expect("writing the dump");
+    let samples = std::fs::read(&wav).expect("the dump")[44..]
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|b| f32::from(i16::from_le_bytes(*b)) / 32_768.0)
+        .collect();
+    Some(Lap {
+        ticks: tick,
+        presses,
+        limiter,
+        samples,
+    })
 }

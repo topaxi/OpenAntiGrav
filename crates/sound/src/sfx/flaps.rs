@@ -9,7 +9,6 @@ use oag_formats::sblk;
 use oag_gameplay::cue::Cue;
 use oag_title::SequenceTick;
 
-use super::banks::load_cue_record;
 use super::layers::{self, CueVoice, Where, start as start_voices};
 
 /// A cue's voices at one pick.
@@ -25,8 +24,8 @@ const QUIET: f32 = 0.7;
 /// The race's air-brake cues, decoded from the ship bank the crossfade reads.
 #[derive(Debug, Clone, Default)]
 pub struct Set {
-    /// `flaps_l` and `flaps_r`, each walked for the internal view and the chase view.
-    team: [[Alternates; 2]; 2],
+    /// `flaps_l` and `flaps_r`.
+    team: [Alternates; 2],
     /// `ZONE_Airbrake`, which takes no cue variables.
     zone: Alternates,
 }
@@ -35,7 +34,7 @@ impl Set {
     /// Whether the race has any of the cues.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.zone.is_empty() && self.team.iter().flatten().all(Vec::is_empty)
+        self.zone.is_empty() && self.team.iter().all(Vec::is_empty)
     }
 
     /// Posts `cue` (`FlapLeft` or `FlapRight`), dry, as the craft update does. A Zone craft
@@ -46,14 +45,10 @@ impl Set {
         rng: &mut Rng,
         cue: Cue,
         speed_field: f32,
-        internal_view: bool,
     ) -> Vec<VoiceId> {
         let side = usize::from(cue == Cue::FlapRight);
         let (alternates, full) = if self.zone.is_empty() {
-            (
-                &self.team[side][usize::from(!internal_view)],
-                speed_field > TEAM_FULL_ABOVE,
-            )
+            (&self.team[side], speed_field > TEAM_FULL_ABOVE)
         } else {
             (&self.zone, speed_field >= ZONE_FULL_FROM)
         };
@@ -77,19 +72,15 @@ pub(super) fn load(bank: &sblk::Bank, entry: &str, report: &mut Vec<String>) -> 
         return set;
     }
     if bank.cue_named_or_hashed("ZONE_Airbrake").is_some() {
-        match alternates(bank, "ZONE_Airbrake", [0; 4]) {
+        match alternates(bank, "ZONE_Airbrake") {
             Ok(zone) => set.zone = zone,
             Err(e) => report.push(format!("flaps: ZONE_Airbrake not loaded: {e:#}")),
         }
     } else {
         for (side, name) in ["flaps_l", "flaps_r"].into_iter().enumerate() {
-            // The craft update hands the cue variables `[1, 1, perspective, 1]`,
-            // perspective 0 in the cockpit and 1 behind the craft.
-            for (view, perspective) in [0, 1].into_iter().enumerate() {
-                match alternates(bank, name, [1, 1, perspective, 1]) {
-                    Ok(walked) => set.team[side][view] = walked,
-                    Err(e) => report.push(format!("flaps: {name} not loaded: {e:#}")),
-                }
+            match alternates(bank, name) {
+                Ok(walked) => set.team[side] = walked,
+                Err(e) => report.push(format!("flaps: {name} not loaded: {e:#}")),
             }
         }
     }
@@ -99,25 +90,22 @@ pub(super) fn load(bank: &sblk::Bank, entry: &str, report: &mut Vec<String>) -> 
     set
 }
 
-fn alternates(bank: &sblk::Bank, name: &str, variables: [i8; 4]) -> anyhow::Result<Alternates> {
+/// The cue's alternates as the original walks them: both craft updates hand the post **no cue
+/// variables**, so every guard reads zero, in every view. The flap cues' list then keys one
+/// voice to the left (`flaps_l`, 270 degrees) or right (`flaps_r`, 90) and adds a modulator
+/// (`0x04`) the walk does not model.
+fn alternates(bank: &sblk::Bank, name: &str) -> anyhow::Result<Alternates> {
     let record = bank
         .cue_named_or_hashed(name)
         .ok_or_else(|| anyhow::anyhow!("{name:?} names no cue in {}", bank.name))?;
     let walking = layers::Walking {
         hashed: true,
-        parameters: Some(variables),
+        parameters: Some([0; 4]),
+        skip_modulator: true,
         ..layers::Walking::default()
     };
     let Some(timelines) = layers::timelines(bank, name, SequenceTick::Vita, walking)? else {
-        // The cockpit's list of `flaps_l` and `flaps_r` adds a modulator (`0x04`) the walk
-        // does not model. It plays the cue's waveforms alone, centred and unmodulated, as the
-        // gearbox's one-shots do.
-        let (loaded, _) = load_cue_record(bank, &record, name)?;
-        return Ok(loaded
-            .waveforms
-            .into_iter()
-            .map(|(sound, looping)| vec![CueVoice::plain(sound, looping).limited(&loaded.limits)])
-            .collect());
+        anyhow::bail!("{name:?}: the walk is not a complete timeline");
     };
     // The bend draw is made here, once per load, with a fixed generator.
     let mut rng = Rng::new(u64::from(record.index));

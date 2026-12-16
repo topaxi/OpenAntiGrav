@@ -383,8 +383,9 @@ impl Race {
     ///
     /// The original tests its control table's air-brake slots on the pad's *pressed* mask
     /// (`docs/ghidra/functions/vita-2048-eu-v104/gearbox.md`, "The flap cues"), so a held
-    /// brake posts once. The left one wins when both go down on one tick. Novice brakes off
-    /// `R` alone, on the side the steering picks. An output only: no `World` state.
+    /// brake posts once, and the left one wins when both go down on one tick. Novice (this
+    /// port's) brakes off `R` alone, on the sides the steering picks, and posts each of them.
+    /// An output only: no `World` state.
     pub(super) fn post_air_brake_cue(&mut self, inputs: &oag_gameplay::PlayerInputs) {
         // The craft update skips the whole block in the original's Zone and Detonator mode
         // ids (`FUN_810018d4`); a Zone craft posts through its own update instead.
@@ -393,27 +394,21 @@ impl Race {
         }
         let slot = self.core.player_slot();
         let snapshot = inputs.get(slot);
-        let cue = if self.core.sim.scheme == ControlScheme::Novice {
+        let [left, right] = if self.core.sim.scheme == ControlScheme::Novice {
             let controls = oag_gameplay::ship_controls(snapshot, self.core.sim.scheme);
-            snapshot
-                .buttons
-                .is_pressed(Button::R)
-                .then(|| {
-                    (controls.airbrake_left > 0.0)
-                        .then_some(Cue::FlapLeft)
-                        .or_else(|| (controls.airbrake_right > 0.0).then_some(Cue::FlapRight))
-                })
-                .flatten()
-        } else if snapshot.buttons.is_pressed(Button::L) {
-            Some(Cue::FlapLeft)
+            let pressed = snapshot.buttons.is_pressed(Button::R);
+            [
+                pressed && controls.airbrake_left > 0.0,
+                pressed && controls.airbrake_right > 0.0,
+            ]
         } else {
-            snapshot
-                .buttons
-                .is_pressed(Button::R)
-                .then_some(Cue::FlapRight)
+            let left = snapshot.buttons.is_pressed(Button::L);
+            [left, !left && snapshot.buttons.is_pressed(Button::R)]
         };
-        if let Some(cue) = cue {
-            self.core.sim.cues.push(CueEvent::new(cue, slot));
+        for (raised, cue) in [(left, Cue::FlapLeft), (right, Cue::FlapRight)] {
+            if raised {
+                self.core.sim.cues.push(CueEvent::new(cue, slot));
+            }
         }
     }
 

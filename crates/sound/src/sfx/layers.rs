@@ -188,6 +188,9 @@ pub(super) fn bend_pitch(bend: f32, down: i8, up: i8) -> f32 {
 /// How [`timelines`] reads a cue; the default is a Pulse-style walk of a race cue.
 #[derive(Debug, Clone, Copy, Default)]
 pub(super) struct Walking {
+    /// Accepts a timeline whose one unread opcode is the modulator (`0x04`), and plays its
+    /// voices unmodulated. Only 2048's flap cues ask for it.
+    pub skip_modulator: bool,
     pub front_end: bool,
     pub replace_with_child: bool,
     pub hashed: bool,
@@ -240,6 +243,7 @@ pub(super) fn timelines(
         cue_variables,
         parameters,
         keep_flat,
+        skip_modulator,
     } = walking;
     let Some(ticks_per_second) = tick.ticks_per_second() else {
         return Ok(None);
@@ -274,9 +278,11 @@ pub(super) fn timelines(
     // A perspective can author silence (HD's `ABSORB` for another craft).
     let silent_ok = cue_variables.is_some();
     if all.is_empty()
-        || all
-            .iter()
-            .any(|t| !t.is_complete() || (t.grains.is_empty() && !silent_ok))
+        || all.iter().any(|t| {
+            let modelled =
+                t.unresolved == 0 && t.unread.iter().all(|&op| skip_modulator && op == 0x04);
+            !modelled || (t.grains.is_empty() && !silent_ok)
+        })
     {
         return Ok(None);
     }

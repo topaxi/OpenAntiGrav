@@ -414,7 +414,6 @@ impl Audio {
                             &mut voices.flap_rng,
                             event.cue,
                             speed * oag_core::math::SPEED_TO_KMH,
-                            internal_view,
                         );
                     }
                     continue;
