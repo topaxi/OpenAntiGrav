@@ -96,7 +96,7 @@ a DLC test screen) post `reject`, which is silent. A delay or an auto redirect p
 | Card: page | `Change` |
 | Card: back (pad, secondary click, the cross) | `deny` |
 | Card: Launch | `confirm`; refused craft or locked: silent |
-| Card: change craft, difficulty (unread: find what the `..DrawCellPanel` difficulty box's handler posts) | silent |
+| Card: change craft, difficulty | silent, as the original: the box's handler `CampaignEventCard_DrawCellTargetPage` (`0x8104eb54`) and what it calls to three deep post nothing |
 | Home square, or the pad's Home button on the map | `select` + `trans05` |
 | The mode region, or pad back on the map | `select` |
 | Team: cell tap, replay, confirm/back | `select`; a pick that goes on into its launch is `confirm` alone |
@@ -110,10 +110,11 @@ a DLC test screen) post `reject`, which is silent. A delay or an auto redirect p
 | Pause screen: the event card's page turned (shoulders or tap) | `Change` |
 | Our own menu pages (racebox, settings, ADD GAME, pause lists): confirm, back, value step | `select`, `deny`, `Change` |
 | START pausing a race | `newGUI_move` |
-| Resuming | silent, as the default `PauseMenuRace` page |
+| Resuming | silent, as the default `PauseMenuRace` page. Not wired: Speed Lap's `PauseMenuGhost`, which ours opens, authors a START resume that posts `newGUI_move` in the original (as `PauseMenuControls` does, which ours does not open) |
 
 Ours with no counterpart, **chosen**: the pad's way onto these buttons, the reset button, the SCREEN SIZE slider
-and our own menu pages, which take the cue of the same kind of action. The 2048 grids, panels and cards act on a
+and our own menu pages, which take the cue of the same kind of action. A range row of our own pages takes `NGP_Change` like any value step, not the slider's `newGUI_move`: the menu's
+step does not say which kind of row moved. The 2048 grids, panels and cards act on a
 press's edge, so a held direction steps and sounds once; only our own menu pages repeat. Back splits by what it stands in for: on a
 disc grid the pad's back presses the screen's tick, a `TouchButton`, so it is `select`; on a page or prompt of
 ours (and the pause pages' pad back, which presses no tile) it cancels, and takes the card close's `deny`, the
