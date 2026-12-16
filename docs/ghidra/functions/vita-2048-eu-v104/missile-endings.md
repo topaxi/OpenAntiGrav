@@ -158,3 +158,24 @@ Missile that misses stays a threat longer; the counts here and below hardly move
 | the original's, after | 251 | 236 | 9 | 4 | 5.0 s | 144 |
 
 No race there ended one on a laid charge.
+
+## Wired: Pulse and Pure
+
+`MissileEndings::PULSE` and `::PURE`. Pulse on Talon's Junction, `03_Track` and `05_Track`, Pure on its default circuit,
+Blue Ridge and Sebenco Climb, flown the same way; the PS2 on its default circuit alone (24 races):
+
+| Title, opponents | Launched | On a craft | On a charge | Of age | On a wall | Flown in all | Shields |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Pulse, ours, before and after | 51 | 51 | 0 | 0 | 0 | 27.2 s | 83 |
+| Pulse, the original's, before | 70 | 66 | 0 | 3 | 1 | 66.1 s | 131 |
+| Pulse, the original's, after | 70 | 66 | 0 | 3 | 1 | 65.9 s | 131 |
+| PS2, ours, before and after | 29 | 29 | 0 | 0 | 0 | 20.0 s | 40 |
+| PS2, the original's, before | 34 | 32 | 0 | 0 | 2 | 29.8 s | 45 |
+| PS2, the original's, after | 34 | 31 | 1 | 0 | 2 | 28.4 s | 45 |
+| Pure, ours, before and after | 63 | 63 | 0 | 0 | 0 | 46.6 s | 75 |
+| Pure, the original's, before | 82 | 74 | 0 | 4 | 4 | 91.4 s | 138 |
+| Pure, the original's, after | 81 | 71 | 0 | 3 | 7 | 88.4 s | 142 |
+
+Every race that changed held a Missile on its fifth glance before: one of Pulse's 72 (its end state is the same), six of
+Pure's 72 (four end on another state hash) and two of the PS2's 24 (both do). The 72 each of HD, Omega and 2048 are
+unchanged.
