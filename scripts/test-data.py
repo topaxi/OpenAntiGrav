@@ -1393,7 +1393,7 @@ def selftest_split_fingerprints(made: Path) -> None:
         "tests/alpha.rs": 'const A: &str = "data/reference/a";\nmod deep;\n',
         "tests/alpha/deep.rs": 'const B: &str = "data/reference/b";\n',
         "tests/helper.rs": "",
-        "tests/second.rs": '// data/reference/a\n#[path = "pathed.rs"]\nmod pathed;\n',
+        "tests/second.rs": '// data/reference/a\n#[path = "pathed.rs"]\nmod renamed;\n',
         "tests/orphan.rs": 'const C: &str = "data/reference/c";\n',
         "src/tests.rs": 'const N: &str = "data/reference/new";\n',
     }
