@@ -47,7 +47,9 @@ pub mod spatial;
 pub mod spectrum;
 pub mod wav;
 
-pub use mixer::{Bus, CopyId, CopyLimit, GROUPS, Mixer, Play, Sound, VoiceId};
+pub use mixer::{
+    Bus, CopyId, CopyLimit, GROUPS, Mixer, Modulate, Modulation, ModulatorId, Play, Sound, VoiceId,
+};
 pub use output::{MIN_BUFFER, Output, Tap, TapSpec};
 pub use route::{Route, RouteKind, RouteWatcher};
 pub use spatial::{

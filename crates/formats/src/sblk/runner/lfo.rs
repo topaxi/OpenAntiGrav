@@ -9,13 +9,13 @@
 use oag_bytes::ByteOrder;
 
 /// Bytes of a modulator record in a bank's parameter block.
-pub(super) const RECORD_LEN: usize = 16;
+pub(in crate::sblk) const RECORD_LEN: usize = 16;
 /// Modulator slots a handler holds.
 const SLOTS: usize = 4;
 /// Sound ticks between two applications (`g_ScreamLfoPeriod`).
-const PERIOD: u32 = 2;
+pub(in crate::sblk) const PERIOD: u32 = 2;
 /// One period of the phase accumulator, `0x800` wave units of `0x10000` each.
-const PHASE_WRAP: u32 = 0x0800_0000;
+pub(in crate::sblk) const PHASE_WRAP: u32 = 0x0800_0000;
 
 /// What a modulator drives. Targets `3`, `5` and `6` are read and not run: no
 /// held cue authors one.
@@ -93,7 +93,12 @@ struct Slot {
     /// The depth turned into the target's units (`Scream_LfoCalcRange`).
     range: i32,
     phase: u32,
-    /// [`Shape::Random`]'s held value and which half of the period drew it.
+    hold: Hold,
+}
+
+/// [`Shape::Random`]'s held value and which half of the period drew it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(in crate::sblk) struct Hold {
     held: i32,
     drawn_low: bool,
 }
@@ -151,18 +156,17 @@ impl Modulators {
             Target::Pan => (depth * 180) >> 10,
             _ => (depth * 0x7fff) >> 10,
         };
-        let mut slot = Slot {
+        let hold = if record.shape == Shape::Random {
+            Hold::start(rand)
+        } else {
+            Hold::default()
+        };
+        self.slots[record.slot] = Some(Slot {
             record,
             range,
             phase,
-            held: 0,
-            drawn_low: false,
-        };
-        if record.shape == Shape::Random {
-            slot.held = low_draw(rand);
-            slot.drawn_low = true;
-        }
-        self.slots[record.slot] = Some(slot);
+            hold,
+        });
         if !self.linked.contains(&record.slot) {
             self.linked.push(record.slot);
         }
@@ -194,7 +198,7 @@ impl Modulators {
         }
         let mut wave = match slot.record.shape {
             Shape::Cosine => cosine(unit),
-            Shape::Random => sample_hold(slot, unit, rand),
+            Shape::Random => slot.hold.at(unit, rand),
         };
         if slot.record.flags & 1 != 0 {
             wave = -wave;
@@ -216,7 +220,7 @@ fn quarter(i: u32) -> i32 {
 }
 
 /// `Scream_LfoShapeCosine` at `unit` of `0..0x800`.
-fn cosine(unit: u32) -> i32 {
+pub(in crate::sblk) fn cosine(unit: u32) -> i32 {
     match unit {
         0..=0x200 => quarter(unit),
         0x201..=0x400 => -quarter(0x400 - unit),
@@ -232,18 +236,28 @@ fn low_draw(rand: &mut dyn FnMut() -> u32) -> i32 {
     value * -sign
 }
 
-/// `Scream_LfoShapeRandom`: one draw each time the phase changes half.
-fn sample_hold(slot: &mut Slot, unit: u32, rand: &mut dyn FnMut() -> u32) -> i32 {
-    if unit > 0x3ff {
-        if slot.drawn_low {
-            slot.drawn_low = false;
-            slot.held = (((rand() & 0xffff) << 1) & 0xfffe) as i32 - 0x7ffe;
+impl Hold {
+    /// The value a start draws, as the lower half does.
+    pub(in crate::sblk) fn start(rand: &mut dyn FnMut() -> u32) -> Self {
+        Self {
+            held: low_draw(rand),
+            drawn_low: true,
         }
-    } else if !slot.drawn_low {
-        slot.drawn_low = true;
-        slot.held = low_draw(rand);
     }
-    slot.held
+
+    /// `Scream_LfoShapeRandom`: one draw each time the phase changes half.
+    pub(in crate::sblk) fn at(&mut self, unit: u32, rand: &mut dyn FnMut() -> u32) -> i32 {
+        if unit > 0x3ff {
+            if self.drawn_low {
+                self.drawn_low = false;
+                self.held = (((rand() & 0xffff) << 1) & 0xfffe) as i32 - 0x7ffe;
+            }
+        } else if !self.drawn_low {
+            self.drawn_low = true;
+            self.held = low_draw(rand);
+        }
+        self.held
+    }
 }
 
 #[cfg(test)]

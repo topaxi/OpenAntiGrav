@@ -17,6 +17,7 @@ use oag_formats::wwise::name_hash;
 
 use super::CueTables;
 use super::copies::{self, Limits};
+use super::hashed_cues;
 use super::layers::{self, CueVoice, Program, Timeline};
 use super::pcm_memo::Codec;
 use super::{BankName, Cue};
@@ -607,7 +608,7 @@ impl Banks {
                 Tables {
                     timelines: &mut self.timelines,
                     programs: &mut self.programs,
-                    others_programs: None,
+                    others_programs: Some(&mut self.others_programs),
                     players: tick.vita_handlers().then_some(&mut self.player_timelines),
                     contacts: contact.then_some(&mut self.contacts),
                 },
@@ -1103,12 +1104,6 @@ fn contact_variants(
     Some(build())
 }
 
-/// 2048's weapon cues, whose lists branch on the cue variables to key the voices that sound
-/// together (`docs/formats/2048-audio.md`, "Weapon cues' voices").
-fn switches_on_perspective(cue: Cue) -> bool {
-    cue.bank() == BankName::Weapons || cue == Cue::PadRefused
-}
-
 /// Resolves one cue in one bank blob and decodes what it binds.
 fn load_cue(blob: &[u8], (cue, name): (Cue, &str), read: Reading) -> anyhow::Result<Decoded> {
     let Reading { tick, hashed, .. } = read;
@@ -1136,10 +1131,10 @@ fn load_cue(blob: &[u8], (cue, name): (Cue, &str), read: Reading) -> anyhow::Res
             cue_variables: Some(variables),
             ..layers::Walking::default()
         })
-    } else if tick.vita_handlers() && !read.contact && switches_on_perspective(cue) {
+    } else if tick.vita_handlers() && !read.contact && hashed_cues::switches_on_perspective(cue) {
         race_variants(&bank, (cue, name), tick, |variables| layers::Walking {
             hashed,
-            parameters: Some(variables),
+            parameters: Some(hashed_cues::handed(cue, variables)),
             keep_flat: true,
             ..layers::Walking::default()
         })
@@ -1162,8 +1157,17 @@ fn load_cue(blob: &[u8], (cue, name): (Cue, &str), read: Reading) -> anyhow::Res
             })
         })
     };
-    let runs_vita_list =
-        tick.vita_handlers() && !read.contact && cue.held() && matches!(timeline, Ok(None));
+    // No timeline plays it, or a modulator keeps its handler open past the list.
+    let stays_open = |t: &Option<Variants>| {
+        t.as_ref().is_none_or(|v| {
+            let mut every = v.anyone.iter().chain(v.player.iter().flatten());
+            every.any(|t| !t.modulated.is_empty())
+        })
+    };
+    let runs_vita_list = tick.vita_handlers()
+        && !read.contact
+        && cue.held()
+        && timeline.as_ref().is_ok_and(stays_open);
     let program = if cue.repeats()
         || runs_vita_list
         || (tick == oag_title::SequenceTick::Ps3 && cue.runs_hd_list())
@@ -1172,11 +1176,12 @@ fn load_cue(blob: &[u8], (cue, name): (Cue, &str), read: Reading) -> anyhow::Res
     } else {
         Ok(None)
     };
-    let others_program = if cue == Cue::Shield && tick == oag_title::SequenceTick::Ps3 {
-        layers::program(&bank, name, tick, cue.variables(false), hashed)
-    } else {
-        Ok(None)
-    };
+    let others_program =
+        if cue == Cue::Shield && (tick == oag_title::SequenceTick::Ps3 || tick.vita_handlers()) {
+            layers::program(&bank, name, tick, cue.variables(false), hashed)
+        } else {
+            Ok(None)
+        };
     let contact = if tick.walks_cue_variables() || read.contact {
         contact_variants(&bank, (cue, name), read)
     } else {

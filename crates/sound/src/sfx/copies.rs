@@ -97,6 +97,10 @@ impl Admission {
                 Some(&(_, answer)) => answer,
                 None => {
                     let answer = mixer.admit_copy(&own.limit, gain, own.scale);
+                    // It has no voice until the whole chain is admitted.
+                    if let Some(copy) = answer {
+                        mixer.keep_copy(copy);
+                    }
                     self.answered.push((own.handler, answer));
                     answer
                 }
@@ -104,6 +108,13 @@ impl Admission {
             copies.push(answer?);
         }
         Some(copies)
+    }
+
+    /// Every voice of the play has started: its copies last as long as their voices.
+    pub(super) fn settle(&self, mixer: &mut Mixer) {
+        for copy in self.answered.iter().filter_map(|(_, answer)| *answer) {
+            mixer.settle_copy(copy);
+        }
     }
 
     /// Whether a limit turned any of the play away.
@@ -125,4 +136,42 @@ pub(super) fn one(cue: u64, copies: i8, cut_quietest: bool, cut_oldest: bool) ->
             cut_oldest,
         },
     }])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sfx::layers::{CueVoice, Where, start};
+    use oag_audio::{Bus, Sound};
+
+    /// `ROCKEXPLWALL`'s shape: the first voice a play starts is a child's, and the cue itself
+    /// allows one copy.
+    #[test]
+    fn a_play_whose_first_voice_is_a_childs_still_counts_as_a_copy_of_its_own_cue() {
+        let own = |handler, copies| HandlerLimit {
+            handler,
+            scale: 1.0,
+            limit: CopyLimit {
+                cue: handler as u64,
+                copies,
+                cut_quietest: false,
+                cut_oldest: true,
+            },
+        };
+        let sound = Arc::new(Sound::new(vec![1_000; 48_000], 1, 48_000).expect("sound"));
+        let voice = |limits: &[HandlerLimit]| {
+            CueVoice::plain(Arc::clone(&sound), false).limited(&limits.into())
+        };
+        let play = [voice(&[own(0, 1), own(1, 8)]), voice(&[own(0, 1)])];
+        let mut mixer = Mixer::new(48_000);
+        let first = start(&mut mixer, &play, Bus::Sfx, Where::DRY);
+        let second = start(&mut mixer, &play, Bus::Sfx, Where::DRY);
+        mixer.render(&mut vec![0.0; 2 * 4_800]);
+        assert!(first.iter().all(|&id| !mixer.is_playing(id)));
+        assert!(second.iter().all(|&id| mixer.is_playing(id)));
+        assert_eq!((mixer.copies_of(0), mixer.copies_of(1)), (1, 1));
+        // A copy with nothing left to sound is not kept.
+        mixer.render(&mut vec![0.0; 2 * 48_000]);
+        assert_eq!((mixer.copies_of(0), mixer.copies_of(1)), (0, 0));
+    }
 }

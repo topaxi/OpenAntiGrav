@@ -10,11 +10,12 @@
 //! starts each key-on with the sub-tick delay that keeps beeps at their authored
 //! spacing, not a 60 Hz grid.
 
-use oag_audio::{Bus, CopyId, Mixer, Play, VoiceId};
+use oag_audio::{Bus, CopyId, Mixer, ModulatorId, Play, VoiceId};
 use oag_core::Rng;
 
 use super::CueTables;
 use super::layers::{CueVoice, Program, RearPan, Where, bend_pitch, pan_for, start_panned};
+use super::modulated::{Modulated, bearing};
 use super::{Banks, Cue};
 
 /// One voice a handle has keyed that may still be sounding.
@@ -45,6 +46,8 @@ pub struct Playing {
     /// modulator moves.
     pan_offset: i32,
     level: f32,
+    /// 2048's modulators of this handler, which the mixer steps.
+    modulator: Option<ModulatorId>,
     keyed: usize,
     /// What the handle counts as against its cue's instance limit, where it has one.
     copy: Option<CopyId>,
@@ -78,6 +81,7 @@ impl Playing {
             bend: 0,
             pan_offset: 0,
             level: 1.0,
+            modulator: None,
             keyed: 0,
             copy: None,
             cut: false,
@@ -133,6 +137,9 @@ impl Playing {
             mixer.set_gain(voice.id, at.gain * self.level);
             let angle = voice.angle + self.pan_offset;
             mixer.set_pan(voice.id, pan_for(at, angle, voice.panned, voice.rear));
+            if self.modulator.is_some() {
+                mixer.set_bearing(voice.id, bearing(at, angle));
+            }
             mixer.set_front(voice.id, at.front);
         }
     }
@@ -234,6 +241,34 @@ impl Playing {
         self.key(grains, 0.0, mixer, bus, at);
     }
 
+    /// Gives the mixer the modulators a step has just started, with the voices already keyed,
+    /// and starts them again for a `keying` step whose voices before it have all ended.
+    fn modulate(&mut self, mixer: &mut Mixer, offset: f64, keying: bool) {
+        let runner = &mut self.program.runner;
+        let started = runner.take_modulators();
+        let alive = self.modulator.is_some_and(|id| mixer.has_modulator(id));
+        let modulators = match started {
+            Some(modulators) => modulators,
+            None if keying && !alive => match runner.running_modulators() {
+                Some(modulators) => modulators.clone(),
+                None => return,
+            },
+            None => return,
+        };
+        let modulated = Modulated::new(modulators, self.program.ticks_per_second);
+        if let Some(id) = self.modulator
+            && modulated.replace(mixer, id, offset)
+        {
+            return;
+        }
+        let id = modulated.start(mixer, offset);
+        self.modulator = Some(id);
+        for voice in &self.voices {
+            let angle = voice.angle + self.pan_offset;
+            mixer.modulate(id, voice.id, bearing(self.at, angle));
+        }
+    }
+
     fn key(
         &mut self,
         grains: Vec<oag_formats::sblk::timeline::Grain>,
@@ -270,6 +305,7 @@ impl Playing {
             self.at = at;
             self.refresh(mixer);
         }
+        self.modulate(mixer, offset, !grains.is_empty());
         let panned = self.program.panned || grains.iter().any(|g| g.angle != 0);
         for grain in &grains {
             let Some(layer) = self.program.layers.get(&grain.sound.command) else {
@@ -285,6 +321,8 @@ impl Playing {
                 pitch: bend_pitch(f32::from(bend), range.0, range.1),
                 // The list as a whole is the copy, not each voice it keys.
                 limits: Default::default(),
+                // Handed over below: the handler outlives this key-on.
+                modulated: None,
             };
             let heard = Where {
                 gain: at.gain * self.level,
@@ -294,6 +332,11 @@ impl Playing {
             self.keyed += 1;
             for (copy, &id) in self.copy.iter().zip(&ids) {
                 mixer.join_copy(*copy, id);
+            }
+            if let Some(modulator) = self.modulator {
+                for &id in &ids {
+                    mixer.modulate(modulator, id, bearing(at, voice.angle));
+                }
             }
             self.voices.extend(ids.into_iter().map(|id| Live {
                 id,

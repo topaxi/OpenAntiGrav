@@ -92,6 +92,7 @@ mod layers;
 mod leach;
 mod menu;
 mod mod_sound;
+mod modulated;
 mod name_voice;
 pub mod pcm_memo;
 mod ranges;
@@ -120,6 +121,7 @@ pub use layers::{CueVoice, Where as VoicePlace, start as start_voices};
 use leach::LeachVoices;
 pub use menu::MenuSfx;
 pub use mod_sound::ModSounds;
+pub use modulated::Modulated;
 pub use name_voice::NameVoices;
 use ranges::Reach;
 pub use ranges::{Range, Ranges};
@@ -738,11 +740,15 @@ impl Audio {
                         banks.reach(Cue::LeachAttach),
                     )
                 },
-                |owner| {
-                    severity
+                // A beam's own emitter is made with its variables zero, and nothing writes them
+                // (`docs/ghidra/functions/vita-2048-eu-v104/handler-modulators.md`, "The eight
+                // cues").
+                |owner| match banks.leach_attach {
+                    oag_title::LeachAttachEmitter::BeamMidpoint => 0,
+                    oag_title::LeachAttachEmitter::OwnerCraft => severity
                         .get(usize::from(owner))
                         .copied()
-                        .unwrap_or_default()
+                        .unwrap_or_default(),
                 },
             );
 

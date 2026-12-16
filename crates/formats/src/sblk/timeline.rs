@@ -51,8 +51,10 @@
 //!   one place and add one: its marker id is the operand's **low** byte
 //!   (`FUN_8134fc58`), and `0x2e` is a **random marker goto** over the ids
 //!   `byte0..=byte1` of its parameter record (mode `0`: uniform, no history),
-//!   walked as an alternate group. Its `0x29` (key off) and `0x04` (modulator)
-//!   are read but not modelled, so they stay in [`Timeline::unread`].
+//!   walked as an alternate group. Its `0x1b` re-pitches the voices its handler
+//!   already keyed, as HD's does, and reaches no child; its `0x04` starts a
+//!   modulator ([`Timeline::modulators`]). Its `0x29` (key off) is read but not
+//!   modelled, so it stays in [`Timeline::unread`].
 //! - HD's race cues ([`WalkModel::cue_variables`]) read their operand bytes one
 //!   place over and guard on four cue variables the caller supplies: `0x22`
 //!   skips the next command on a variable, `0x1e`/`0x20` write one, `0x25` is a
@@ -65,7 +67,7 @@
 //!   unread.
 //! - Every other opcode is reported in [`Timeline::unread`], not skipped
 //!   silently: `0x1a` adds a random wait, `0x08` replaces the voice's playback
-//!   state, `0x04` starts an LFO. A timeline that met any is not the whole cue.
+//!   state, `0x04` starts an LFO outside 2048's walk. A timeline that met any is not the whole cue.
 //!
 //! # The tick
 //!
@@ -77,6 +79,7 @@
 //! build from the title's data (`oag_title::SequenceTick`).
 
 use super::child::{CHILD_INDEX_AT, CHILD_RECORD_LEN, MAX_CHILD_DEPTH};
+use super::modulator::Record as ModulatorRecord;
 use super::{Bank, COMMAND_LEN, Cue, KEY_ON_OPCODES, Sound};
 
 /// Master ticks per second of the PSP's SCREAM, `44100 * 3 / 512`.
@@ -91,6 +94,8 @@ const ALTERNATE: u8 = 0x19;
 const RANDOM_PLAY: u8 = 0x30;
 /// The opcode that sets a random pitch bend.
 const RANDOM_BEND: u8 = 0x1b;
+/// The opcode that starts a modulator, walked only under [`WalkModel::vita`].
+const MODULATOR: u8 = 0x04;
 /// The opcode that ends the command list.
 const END: u8 = 0x2b;
 /// The opcode that jumps to a marker of the same cue.
@@ -248,6 +253,15 @@ pub struct AlternateGroup {
     pub stride: u8,
 }
 
+/// One `0x04` a walk met under [`WalkModel::vita`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ModulatorStart {
+    pub tick: u32,
+    /// The handler whose voices it moves, an index into [`Timeline::handlers`].
+    pub handler: usize,
+    pub record: ModulatorRecord,
+}
+
 /// Everything a cue starts, in the order it starts it.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Timeline {
@@ -265,6 +279,8 @@ pub struct Timeline {
     /// Each `0x1b` executed, as its percentage operand. One random draw per
     /// entry is shared by every [`Grain`] that names it.
     pub bends: Vec<i8>,
+    /// The modulators started, in walk order.
+    pub modulators: Vec<ModulatorStart>,
     /// Pass-through opcodes met, in walk order.
     pub passed: Vec<u8>,
 }
@@ -320,7 +336,7 @@ pub(super) fn variable_guard_skips(word: u32, variables: &[i8; 4]) -> Option<boo
 }
 
 /// SplitMix64, the draw behind [`Bank::cue_timelines_sampled`].
-fn splitmix64(state: &mut u64) -> u64 {
+pub(super) fn splitmix64(state: &mut u64) -> u64 {
     *state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
     let mut z = *state;
     z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
@@ -570,7 +586,7 @@ impl Bank<'_> {
                 } else {
                     (word & 0xff) as u8 as i8
                 };
-                if started && !hd {
+                if started && !hd && !walk.model.vita {
                     // Voices already keyed would be re-pitched by the handler;
                     // not modelled.
                     walk.out.unread.push(opcode);
@@ -583,6 +599,21 @@ impl Bank<'_> {
                     for &grain in &own {
                         walk.out.grains[grain].bend = draw;
                     }
+                }
+            } else if walk.model.vita && !hd && opcode == MODULATOR {
+                let record = self
+                    .record(word & 0x00ff_ffff, super::runner::lfo::RECORD_LEN)
+                    .and_then(|bytes| ModulatorRecord::parse(bytes, self.order));
+                match record {
+                    Some(record) => {
+                        walk.out.modulators.push(ModulatorStart {
+                            tick,
+                            handler: frame.handler,
+                            record,
+                        });
+                        walk.out.passed.push(opcode);
+                    }
+                    None => walk.out.unread.push(opcode),
                 }
             } else if PASS_THROUGH.contains(&opcode)
                 || (walk.model.goto_markers && opcode == MARKER)
@@ -762,6 +793,10 @@ impl Bank<'_> {
             })
             .or_else(|| self.cue_child_hashed(record));
         let Some(child) = child else {
+            if walk.model.vita && self.names_no_child(record) {
+                walk.out.passed.push(PLAY_CHILD);
+                return;
+            }
             walk.out.unresolved += 1;
             return;
         };
@@ -796,7 +831,12 @@ impl Bank<'_> {
                 angle: frame.angle + child_angle,
                 cue_volume: record_volume,
                 scale,
-                bend: frame.bend,
+                // 2048's child handler is handed its parent's outer bend, never the random one.
+                bend: if walk.model.vita && handler != frame.handler {
+                    None
+                } else {
+                    frame.bend
+                },
                 locals: frame.locals,
                 handler,
             },
@@ -815,6 +855,17 @@ impl Bank<'_> {
         }
         let hash = self.order.u32(record, super::child::CHILD_NAME_AT);
         self.cue(self.cue_by_hash(hash)?)
+    }
+
+    /// Whether a hashed bank's child record is blank: no index, hash zero and an empty name
+    /// (`QUAKEHIT`'s first command). The original's lookup finds nothing in any bank, and the
+    /// command then does nothing.
+    fn names_no_child(&self, record: &[u8]) -> bool {
+        let name = super::child::CHILD_NAME_AT;
+        self.is_hashed()
+            && self.order.u32(record, CHILD_INDEX_AT) == super::child::CHILD_BY_NAME
+            && self.order.u32(record, name) == 0
+            && record.get(name + 4).is_none_or(|&b| b == 0)
     }
 
     /// The name a child record carries in place of an index, when it does.

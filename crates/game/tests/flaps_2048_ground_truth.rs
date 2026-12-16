@@ -219,9 +219,17 @@ fn each_flap_cue_is_heard_on_its_own_side() {
         let mut rng = oag_core::rng::Rng::new(1);
         let ids = race.sounds().flaps().play(&mut mixer, &mut rng, cue, 200.0);
         let mut out = Vec::new();
+        let playing = mixer.active_modulators();
         for _ in 0..20 {
             mixer.render_tick(60, &mut out);
         }
+        for &id in &ids {
+            mixer.stop(id);
+        }
+        for _ in 0..20 {
+            mixer.render_tick(60, &mut Vec::new());
+        }
+        let modulators = (playing, mixer.active_modulators());
         let channel = |c: usize| out.iter().skip(c).step_by(2).copied().collect::<Vec<_>>();
         let (left, right) = (rms(&channel(0)), rms(&channel(1)));
         let (near, far) = if cue == Cue::FlapLeft {
@@ -230,6 +238,11 @@ fn each_flap_cue_is_heard_on_its_own_side() {
             (right, left)
         };
         assert!(!ids.is_empty() && near > 0.01, "{cue:?} is silent");
+        assert_eq!(
+            modulators,
+            (1, 0),
+            "{cue:?} wobbles and leaves nothing behind"
+        );
         assert!(near > 2.0 * far, "{cue:?}: {left} left, {right} right");
     }
 }
