@@ -1298,6 +1298,11 @@ original binds for this submesh is inferred (a lightmap sampler is listed beside
 to 168). Whole-picture grey of the 16 pairs: only `mall` (16.90 to 16.88) and `empire-climb` (12.48 to 12.50) move,
 both under 0.05; the other fourteen are identical to two places.
 
+**Empire Climb (looked at 2026-12-16).** The original's grid frame has the same beam, faint (about 10 levels of red over
+the road at column 480, rows 173 to 174); ours drew none visible before this change and draws one about 80 levels over
+the road after it, so the beam is now there and too strong. The purple panels and the trees the original shows at Queens
+Mall's line are in that frame as well and missing from ours, so neither is particular to one circuit.
+
 **Still open on the beam.** The original's band is about five rows tall and dim, ours is one row (the tube is 0.5 unit
 thick, about 1.4 px at this distance). The blend is still HD's `SRC_COLOUR`/`ONE` by equivalence
 ([rcsmaterial.md](rcsmaterial.md), "The start-grid laser is inherited by equivalence"); alpha-over after the unlit fix
