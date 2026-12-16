@@ -54,8 +54,9 @@ craft on the grid shows it as much as a moving one. `Flare Highlight Power` (`+0
 `cos^32`.
 
 `view_scale` is `0x818af200[view]`, written each frame by the view update (`FUN_8121076a`) as `tan(fov / 2) / tan(32.5
-degrees)` of the camera that frame (`FUN_812116d8` stores `tanf(0.5672)` at `0x818af298`), confidence 70 for the fov
-argument. At a 65-degree field of view it is 1.
+degrees)` of the camera that frame (`FUN_812116d8` stores `tanf(0.5672)` at `0x818af298`). The field of view is the
+vertical one, speed widening included (confidence 92, "In the race"): 0.906 at rest (60 degrees), up to 1.49 at full
+speed. It is 1 at 65 degrees.
 
 ## The tuning file: which copy, and what it says
 
@@ -183,12 +184,10 @@ constructor `0x811b8806` also stores a flare into `ship+0x5614`, found by type i
 (`0x813d7764`). Both lineages ship an `engineflare.vex` per craft, so the file does not decide it. What keeps the HD
 Campaign's craft at `+0x104 = 0` is unread.
 
-**Why the player saw it as static.** The grid lasts a few seconds and, per craft, the glow is off for a random 0 to
+**Why the player saw the grid as static.** The grid lasts a few seconds and, per craft, the glow is off for a random 0 to
 about 9 s of it, differently each race. Ours ramped every rival from the race load, so all of them were lit from the
-first frame and never changed; it now draws the start delay ("What ours does with the start delay"). After GO, in
-boots 1 and 3, the centre rival's `+0x190` fell to 0 within about 2 s (0.55 at GO, 0 at `t100` 7.15 in boot 3, a
-straight-line decay while the ratio read 0.5 to 0.6). Which term takes it down is not measured here (the player
-stood still on the grid; a driven start differs).
+first frame and never changed; it now draws the start delay ("What ours does with the start delay"). What the glow does
+after GO is under "In the race".
 
 ### What ours does with the start delay (2026-12-16, lane `2048-flare-start`)
 
@@ -210,13 +209,7 @@ Where no grid runs:
   stays dark for the race, as the original's does.
 - HD-derived craft have no delay: on from the first frame, as measured on the HD Campaign grid.
 
-After GO with the player standing on the grid (Mall event, every start forced on so the law is read alone), the centre
-rival (43 units) holds 0.75 until GO + 1 s, reads 0.59 at + 1.5 s, 0.20 at + 2 s and nothing at + 2.5 s as the field
-leaves the distance window. The original's fell in a straight line from 0.55 at GO to nothing at about + 2 s. **Ours
-does not do the same**: ours starts at the ceiling (no query ratio in these values; times 0.55 the level would match),
-but holds for a second while the original is already falling, at a distance (about 40 units at GO) well inside the full
-window. Whether the original's rival drives away differently or a term outside window, facing and visibility takes its
-glow down is open and needs a read.
+After GO: see "In the race".
 
 **A second effect, whole-frame dropouts, and it is not the query.** In steady, lit grabs of the centre rival (before GO) the
 glow is missing from the whole picture for a single grab, every rival's at once: boot 1 frame 27 (1 of 23), boot 3 frame
@@ -245,11 +238,81 @@ HD's law there.
 - Whether a RAM patch over the submit at `0x8127260c` removes the glow: the A/B that would take this past static reading.
 - The batch's fragment program (class 6 of the quad batcher): whether it squares the texel the way `LensFlare_fp` does
   ([lens-flare.md](lens-flare.md)).
+- The `full_walk` camera modes 3 and 4 never occurred in "In the race" (every read was mode 11).
 - Which camera modes are which. The draw hides the followed craft only in modes {2, 6, 7, 9, 12} and shows it in every
   other; the AI flag only hides non-followed human craft. Ours always skips the followed craft (chosen). In a chase view
   its window is 0 below 12 units either way; finish, replay and photo cameras could differ.
 - Whether the camera rows (`FUN_81018768`) are unit: ours keeps HD's 0.75 craft scale on the half-height (chosen).
-- `flare+0x248.w`'s range (the radius jitter); ours draws 0..1 as HD's.
+
+## In the race (2026-12-16, lane `2048-flare-after-go`)
+
+**The alpha law above is complete: nothing in it reads thrust, speed or the craft's state after GO, and the one term
+ours lacks is `view_scale`** (confidence 92). Recomputed from the guest's own memory, `walk * ratio * window * facing *
+ramp`, capped at 0.75, gives the stored `+0x190`.
+
+Method: `scripts/vita-2048-flare-probe.py` (`FLARE_NO_RETRY=1`, `FLARE_HOLD=1` for the held runs), Vita3K, own profile
+copy, `2048 - Event 2` Queens Mall single race, the walk's own first grid (no Retry), from about 1.3 s before GO to 10 to 15 s after, one read of every term
+before and one after each of 110 grabs. A pair is used when both sides draw (ratio above 0.1, facing above 0) and agree
+(`+0x190` within 0.03, ratio within 0.05). The draw returns before its store when the ratio is 0.1 or less, so `+0x190`
+of a hidden or off-screen rival is stale: the same return skips the walk's retarget, so a hidden flare's walk settles
+and stays. Camera rows `0x815cbd80` (position in the fourth), view index `0x815192b4` (-1, read as 0), scales
+`0x818af200`. Raw captures (guest memory, so never in a repository): `data/saves/2048/flare-after-go/run{A,B,C}.jsonl.zst`.
+
+```sh
+FLARE_NO_RETRY=1 FLARE_HOLD=0 python3 scripts/vita-2048-flare-probe.py OUT.jsonl --out DIR --walk --dismiss-popup \
+    --node 295 60 --burst 110 --ram-read x=0x81000000:u32 --oag-game /bin/true --skip-craft-offset
+```
+
+under the private-profile environment of [vita3k-capture.md](../../../reverse-engineering/vita3k-capture.md). The save
+must have "2048 - Event 1" passed, or Queens Mall is not open (a fresh profile has one node).
+
+| Run | Player | Lit pairs after GO | Within 0.03 of `+0x190` | Same with `view_scale` 1 (ours) | In a window ramp: with / without | `view_scale` |
+| --- | --- | ---: | ---: | ---: | --- | --- |
+| A | stands | 28 | 28 | 25 | 3 of 3 / 1 of 3 | 0.906 |
+| B | accelerator held | 150 | 148 | 81 | 73 of 75 / 8 of 75 | 0.906 to 1.454 |
+| C | accelerator held | 153 | 153 | 101 | 57 of 57 / 5 of 57 | 0.906 to 1.493 |
+
+**The centre rival with the player standing** (run A, one run; 43.6 units at GO, ratio 0.51 to 0.65). Ours is the same slot's
+terms on `main`, every start forced on, query not computed (it is on the GPU):
+
+| Seconds after GO | Original distance | window | facing | `+0x190` | Ours distance | window | facing | before the ratio and the cap |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 44 | 1.00 | 0.98 | 0.50 | 43 | 1.00 | 0.98 | 0.85 |
+| 0.5 | 59 | 1.00 | 0.98 | 0.52 | 55 | 1.00 | 0.97 | 0.90 |
+| 1.0 | 109 | 1.00 | 0.95 | 0.53 | 93 | 1.00 | 0.98 | 0.80 |
+| 1.4 to 1.5 | 172 | 0.80 | 0.97 | 0.39 | 152 | 0.83 | 0.97 | 0.58 |
+| 1.85 to 2.0 | 244 | 0.26 | 0.97 | 0.14 | 222 | 0.25 | 0.97 | 0.23 |
+| 2.3 to 2.5 | 312 | 0.00 | 0.97 | 0.00 | gone | 0 | - | 0 |
+
+So the original holds about 0.5 for a second after GO and then falls with the distance window. It is not a straight line
+from GO, as this page said before. The timing was seen before (boot 3 of "The start delay": 0.55 at GO, 0 at `t100` 7.15
+with GO at 5.1; run A reads 0.50 at GO and 0 by 7.38). The two sides time the fall within a few tenths of a second (ours' 1 scale and
+slower rival partly cancel here). What differs is the level: the original's ratio of 0.6 keeps the product under the
+cap, where its walk shows, and ours reads 1.00 for this slot ("Ratios on the Mall grid") and sits on 0.75.
+
+The nozzle pixel follows the term (run A, 12 x 8 box at the projected flare): mean red 13 to 19 while `+0x190` is 0,
+102 to 119 at about 0.5.
+
+**With the accelerator held** the original's field of view widens with speed, `view_scale` reaches 1.49, and a rival's
+window moves with it: the far ramp starts at `132 / view_scale` units (89 at 1.49) and the near one ends at
+`32 / view_scale`. Across the lit pairs of runs B and C the alpha's standard deviation is 0.23 to 0.26, with 46 to
+55 % of them on the cap. Ours' own run held on `main` (not the same trajectory, so context only): its camera widens from
+60 to 83 degrees while the distance is taken unscaled.
+
+**The size jitter is -1 to 1, not 0 to 1** (confidence 92). `EngineFlare_Update` draws `+0x254` (the fourth word of
+`+0x248`) from its third random-range call, with the bounds -1.0 and 1.0, on every update; 1,760 reads a run span
+-1.00 to 1.00 with mean 0.006. The draw's half-height is `2 + 0.5 * jitter + 3 * alpha`, so the original's quad
+breathes by half a unit either way every frame. Ours draws 0..1 (HD's): a quarter unit larger on average and half the
+swing. `+0x248` and `+0x24c` hold -0.2 to 0.2 and the sprite draw does not use them. Near rivals do not show it: the
+`Flare Size Clamp` sets their size.
+
+**What to wire.** (1) Multiply the camera-to-flare distance by `tan(vertical fov / 2) / tan(32.5 degrees)` of the
+camera the view draws with (2048's window law only). Whether the player's own FOV setting feeds it is a choice: the
+original has none. (2) Draw 2048's radius jitter from -1..1.
+
+**Omega: not checkable live (shadPS4 gives no memory readout).** Statically, neither v1.0 nor v1.07 `eboot.bin` holds
+32.5 degrees, its tangent or its cotangent as `f32` or `f64`. That does not rule out a scale computed another way; its
+flare draw is unread.
 
 ## What ours does, and the pairs (2026-12-14)
 
