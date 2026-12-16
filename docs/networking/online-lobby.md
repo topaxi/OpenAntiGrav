@@ -531,6 +531,7 @@ minimum for the host):
 | Lobby start to "lobby cert-hash" (median) | 19 to 33 ms | 26 to 38 ms |
 | Lobby idle resident set | 15 to 16 MB | 16 to 17 MB |
 | Race child peak (`VmHWM`), two people | 27 MB | 27 MB |
+| START to race hand-off, server pinned to one CPU and capped at 430 MB (100 ms of it the countdown) | 236 to 240 ms | 248 to 283 ms |
 
 ### Measured over the internet (2026-10-16)
 
