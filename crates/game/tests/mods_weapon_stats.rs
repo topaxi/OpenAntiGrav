@@ -101,13 +101,17 @@ fn the_lan_fingerprint_counts_it_and_its_values() {
 /// recording compares the files that change a race, which that leaves alone.
 #[test]
 fn what_it_calls_itself_is_another_version_to_a_network_race_and_not_to_a_replay() {
-    let Some(dir) = official() else { return };
+    if official().is_none() {
+        return;
+    }
     let compared = |mods: &Mods| {
         let facts = mods.race_facts("Wipeout Pulse", &Default::default());
         let rebalance = facts.mods.iter().find(|m| m.id == "oag.rebalance").unwrap();
         (rebalance.whole, rebalance.hash)
     };
-    let (network, replay) = compared(&load(&dir, true));
+    // A copy of the manifest alone, as each edit below is.
+    let base = edited("unedited", "name = \"Rebalance\"", "name = \"Rebalance\"").unwrap();
+    let (network, replay) = compared(&load(&base, true));
     for (label, from, to) in [
         ("renamed", "name = \"Rebalance\"", "name = \"Other\""),
         ("released", "\nversion = \"1.0.0\"", "\nversion = \"1.0.1\""),
