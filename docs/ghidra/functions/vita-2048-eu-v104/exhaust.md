@@ -148,6 +148,10 @@ per pixel:
 as depth writes and bit `0x10` as culling (92). So `soft` alone hides the streams, and its 0.06 (`depth_scalar`, the
 constants 0.2, 10 and 0.06 at `0x8103452c`) lets them show up to about 6 % of their distance behind a surface.
 
+**The tint is taken in linear light.** The scene target is a float surface in the programs' gamma-2 linear space, and the square
+root comes in the race composite ([exposure.md](exposure.md)). The program samples it and writes it with no conversion. Ours
+stores the same space and draws the wake into the same target.
+
 **On the grid and after a respawn** `EngineFlare_ResetTurbulence` does a full push and then the reset. Three things follow:
 
 1. The push is at speed 0 and throttle 0, whatever the craft does (88).
