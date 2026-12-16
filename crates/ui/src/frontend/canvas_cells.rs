@@ -3,7 +3,7 @@
 //! flat tint of a tile that is not reached yet.
 //!
 //! A button's slot (`CanvasButton_PaintIconAndRing` `0x8106fbd8`) writes its
-//! ring mode into 18 cells around its footprint (`0x81073aee`): a half-float
+//! ring mode into the cells around its footprint, 18 for a hexagon (`0x81073aee`): a half-float
 //! `(u, v)` shift into `canvasTex2`, which moves the cell's atlas triangle to
 //! another outlined triangle of `canvasTexture.gxt`. A cell is written only
 //! when its priority (`canvas + 0x2f0c4`) is not above the mode's, and the write
@@ -377,14 +377,7 @@ pub struct Picture {
 /// The pixels of one cell's picture (its layout's size, straight alpha) with
 /// `shift` atlas pixels added to the atlas position: the lattice picture's own
 /// pixels ([`super::canvas_lattice::bake`]) for one cell, clear outside it.
-fn cell_pixels(
-    atlas: &[u8],
-    width: u32,
-    height: u32,
-    up: bool,
-    shift: [f32; 2],
-    ink: Ink,
-) -> Vec<u8> {
+fn cell_pixels(atlas: &[u8], width: u32, height: u32, up: bool, shift: [f32; 2]) -> Vec<u8> {
     let reference = &references()[usize::from(!up)];
     let (w, h) = reference.layout.size;
     let mut rgba = Vec::with_capacity((w * h * 4) as usize);
@@ -403,25 +396,13 @@ fn cell_pixels(
             match texel {
                 Some(texel) => {
                     rgba.extend(texel[..3].iter().map(|&c| composite_encode(c)));
-                    rgba.push(match ink {
-                        Ink::Opaque => 255,
-                        Ink::Atlas => texel[3].round().clamp(0.0, 255.0) as u8,
-                    });
+                    rgba.push(255);
                 }
                 None => rgba.extend([0, 0, 0, 0]),
             }
         }
     }
     rgba
-}
-
-/// Which alpha a cell's picture takes.
-#[derive(Debug, Clone, Copy)]
-enum Ink {
-    /// The cell covers what is under it: the ground, a card.
-    Opaque,
-    /// The atlas texel's own: a glyph laid over a tile.
-    Atlas,
 }
 
 /// The ten cell pictures (five fills, two parities), off the atlas's RGBA at mip
@@ -443,11 +424,18 @@ pub fn bake(atlas: &[u8], width: u32, height: u32) -> Option<Vec<Picture>> {
             out.push(Picture {
                 name: name(fill as u8, up).to_string(),
                 size: layout(up).size,
-                rgba: cell_pixels(atlas, width, height, up, *shift, Ink::Opaque),
+                rgba: cell_pixels(atlas, width, height, up, *shift),
             });
         }
     }
     Some(out)
+}
+
+/// An apex-up cell towards the top left of the baked lattice view, with room
+/// right and down of it for the largest button's block.
+pub(super) fn block_cell() -> (i32, i32) {
+    let centre = references()[0].cell;
+    (centre.0 - 8, centre.1 - 4)
 }
 
 /// Where a block of shifted cells lies against the camera: the cells' pictures,
@@ -525,6 +513,20 @@ pub fn card_name(card: &Card) -> String {
     format!("oag:2048-canvas-card-{}", card.name)
 }
 
+/// Whether the atlas holds every shifted triangle of the block.
+fn crop_is_held(atlas: &[u8], width: u32, height: u32, shifts: &[((i32, i32), [f32; 2])]) -> bool {
+    let reach = shifts.iter().fold([0.0_f32; 2], |far, (_, shift)| {
+        [
+            far[0].max(shift[0] * width as f32 + 160.0),
+            far[1].max(shift[1] * height as f32 + 128.0),
+        ]
+    });
+    atlas.len() >= (width * height * 4) as usize
+        && !shifts.is_empty()
+        && reach[0] <= width as f32
+        && reach[1] <= height as f32
+}
+
 /// Each cell's pixels with the cell's own shift, put where the cell lies.
 /// `None` when the atlas does not hold the crop.
 fn bake_block(
@@ -533,18 +535,8 @@ fn bake_block(
     height: u32,
     first: (i32, i32),
     shifts: &[((i32, i32), [f32; 2])],
-    ink: Ink,
 ) -> Option<((u32, u32), Vec<u8>)> {
-    if atlas.len() < (width * height * 4) as usize || shifts.is_empty() {
-        return None;
-    }
-    let reach = shifts.iter().fold([0.0_f32; 2], |far, (_, shift)| {
-        [
-            far[0].max(shift[0] * width as f32 + 160.0),
-            far[1].max(shift[1] * height as f32 + 128.0),
-        ]
-    });
-    if reach[0] > width as f32 || reach[1] > height as f32 {
+    if !crop_is_held(atlas, width, height, shifts) {
         return None;
     }
     let block = block_layout(first, shifts);
@@ -557,7 +549,6 @@ fn bake_block(
             height,
             up,
             [shift[0] * width as f32, shift[1] * height as f32],
-            ink,
         );
         let size = layout(up).size;
         for y in 0..size.1 as i32 {
@@ -577,6 +568,9 @@ fn bake_block(
 }
 
 /// The atlas's own alpha over the block, for a glyph drawn over a tile.
+///
+/// Each pixel reads the cell it lies in, so no seam is left between two cells,
+/// and a clear pixel is white, so a filtered draw bleeds no dark edge.
 pub(super) fn bake_glyph_block(
     atlas: &[u8],
     width: u32,
@@ -584,20 +578,42 @@ pub(super) fn bake_glyph_block(
     first: (i32, i32),
     shifts: &[((i32, i32), [f32; 2])],
 ) -> Option<((u32, u32), Vec<u8>)> {
-    bake_block(atlas, width, height, first, shifts, Ink::Atlas)
+    if !crop_is_held(atlas, width, height, shifts) {
+        return None;
+    }
+    let (at, size) = block_place(&Camera::scrolled(BAKED_VIEW), first, shifts);
+    let (left, top) = (at.0.round() as i32, at.1.round() as i32);
+    let mut rgba = Vec::with_capacity((size.0 * size.1 * 4) as usize);
+    for y in 0..size.1 as i32 {
+        for x in 0..size.0 as i32 {
+            let found = u32::try_from(left + x)
+                .ok()
+                .zip(u32::try_from(top + y).ok())
+                .and_then(|(px, py)| cell_at(world_at(px, py)))
+                .and_then(|(cell, in_atlas)| {
+                    let (_, shift) = shifts.iter().find(|(owned, _)| *owned == cell)?;
+                    let at = [
+                        in_atlas[0] + shift[0] * width as f32,
+                        in_atlas[1] + shift[1] * height as f32,
+                    ];
+                    Some(bilinear(atlas, width, height, at))
+                });
+            match found.filter(|texel| texel[3] > 0.0) {
+                Some(texel) => {
+                    rgba.extend(texel[..3].iter().map(|&c| composite_encode(c)));
+                    rgba.push(texel[3].round().clamp(0.0, 255.0) as u8);
+                }
+                None => rgba.extend([255, 255, 255, 0]),
+            }
+        }
+    }
+    Some((size, rgba))
 }
 
 /// A card's picture. `None` when the atlas does not hold the crop.
 #[must_use]
 pub fn bake_card(atlas: &[u8], width: u32, height: u32, card: &Card) -> Option<Picture> {
-    let (size, rgba) = bake_block(
-        atlas,
-        width,
-        height,
-        card.cell,
-        &card_shifts(card),
-        Ink::Opaque,
-    )?;
+    let (size, rgba) = bake_block(atlas, width, height, card.cell, &card_shifts(card))?;
     Some(Picture {
         name: card_name(card),
         size,

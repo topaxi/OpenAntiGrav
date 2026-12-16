@@ -310,10 +310,10 @@ evidence. Its row is left to that page's owner.
   the window's load and `--screenshot`. `MapEvent::rank_required` is `M_RankRequired` (15 of 15 side
   challenges author it, `vita_2048_boot_ground_truth`).
 - **The spot**: a revealable event draws nothing, is not in pad navigation, not under the cursor and not
-  a wave centre. Its four cells are `canvas_cells::HIDDEN_SHAPE` from the event's cell, read for the
-  Feisar ship challenge (cell (59, 27), rank 10): (59, 27), (58, 28), (59, 28), (60, 28), an apex-up
-  triangle of side two. The other fourteen are taken to share the shape (the page's section 5 says
-  all fifteen carry 4-cell lists, the layout of the other fourteen is unread). Those cells go to
+  a wave centre. Its cells are its button shape's (`MapEvent::shape`): an apex-up triangle of side two
+  for a ship challenge (read live for Feisar, cell (59, 27): (59, 27), (58, 28), (59, 28), (60, 28)),
+  a four-cell parallelogram for a phantom challenge
+  ([campaign-map-projection.md](campaign-map-projection.md), "The button's shape"). Those cells go to
   `Wave::flatten` every step, so the spot rises and falls as one while the ground round it ripples
   (`oag-ui` test `a_revealable_spot_rises_and_falls_as_one_flat_piece_and_an_unmet_one_does_not`).
 - **The tap**: a left click on a spot's cell, or Confirm with the right-stick cursor on it, marks the event
@@ -330,10 +330,9 @@ evidence. Its row is left to that page's owner.
   profile with the event in `campaign_found` shows the grey prism at its cell. A headless capture
   cannot show the flat motion: with `--no-audio` no band levels reach the map, so the wave is the
   static picture there.
-- **Omega**: **checked, differs**. `oag_omega::frontend` hosts 2048's map (`touch: Some`), so the
-  map and the reveal run there; the found set
-  there, and the shared XP total only feeds 2048. The shared `records.toml` rows are filed under
-  `campaign_title`, so a future Omega map would not see 2048's finds.
+- **Omega**: **ported** for the reveal gate: `oag_omega::frontend` hosts 2048's map and
+  `session/hosted_map.rs` runs `reveals2048::refresh` over it. Persisting a find made on the hosted
+  map was not checked (corrected 2026-12-16; this line used to say Omega shows no map).
 
 ## What to wire, in order
 

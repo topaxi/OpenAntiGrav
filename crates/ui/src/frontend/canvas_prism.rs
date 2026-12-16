@@ -47,11 +47,12 @@ use std::sync::Mutex;
 use oag_title::canvas_shape::CanvasShape;
 
 use super::canvas_camera::{Camera, TILE_HEIGHT};
+use super::canvas_hit;
 use super::canvas_lattice::{CELL_DX, CELL_DY, CORNERS_DOWN, CORNERS_UP, composite_encode};
 
 /// The cell the bake paints a shape from: any event's cell has `col + row`
 /// even.
-const CELL: (i32, i32) = (56, 26);
+const CELL: (i32, i32) = (55, 25);
 /// The cells the bake draws around a shape's box: far enough for every vertex
 /// that shares a cell with the tile.
 const MARGIN: (i32, i32, i32, i32) = (4, 2, 4, 3);
@@ -63,16 +64,6 @@ pub fn name(shape: &CanvasShape) -> String {
     format!("oag:2048-canvas-prism-{}", shape.name)
 }
 
-/// The lattice point a shape's picture is anchored on for the event at
-/// `first`: the event's cell, at the tile's height.
-#[must_use]
-pub fn anchor(first: (i32, i32)) -> [f32; 3] {
-    [
-        first.0 as f32 * CELL_DX,
-        first.1 as f32 * CELL_DY,
-        TILE_HEIGHT,
-    ]
-}
 /// Samples per pixel along each axis.
 const SUPER: usize = 3;
 /// The occlusion's six neighbours of a vertex, `(du, dv)` in cells, by the
@@ -127,6 +118,13 @@ pub mod colours {
         0xf3 as f32 / 255.0,
         0xfa as f32 / 255.0,
     ];
+}
+
+/// The lattice point a shape's picture is placed by for the event at `first`:
+/// the button's centre, at the tile's height.
+#[must_use]
+pub fn anchor(shape: &CanvasShape, first: (i32, i32)) -> [f32; 3] {
+    canvas_hit::centre(shape, first)
 }
 
 /// Where a baked picture sits.
@@ -191,8 +189,8 @@ fn project(world: [f32; 3]) -> (f32, f32) {
 
 /// The whole-pixel shift that puts the tile's anchor on a pixel, and the
 /// picture's origin: its top left corner in the shifted screen.
-fn frame(tile: &Tile) -> ((f32, f32), (f32, f32), (u32, u32)) {
-    let anchor = project(anchor(CELL));
+fn frame(shape: &CanvasShape, tile: &Tile) -> ((f32, f32), (f32, f32), (u32, u32)) {
+    let anchor = project(anchor(shape, CELL));
     let shift = (anchor.0.round() - anchor.0, anchor.1.round() - anchor.1);
     let (mut low, mut high) = (
         (f32::INFINITY, f32::INFINITY),
@@ -232,8 +230,8 @@ pub fn layout(shape: &CanvasShape) -> Layout {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     *layouts.entry(shape.name).or_insert_with(|| {
-        let (shift, origin, size) = frame(&Tile::of(shape));
-        let at = project(anchor(CELL));
+        let (shift, origin, size) = frame(shape, &Tile::of(shape));
+        let at = project(anchor(shape, CELL));
         Layout {
             size,
             anchor: (at.0 + shift.0 - origin.0, at.1 + shift.1 - origin.1),
@@ -293,7 +291,7 @@ struct Sample {
 #[must_use]
 pub fn bake(shape: &CanvasShape) -> Vec<u8> {
     let tile = Tile::of(shape);
-    let (shift, origin, size) = frame(&tile);
+    let (shift, origin, size) = frame(shape, &tile);
     let (w, h) = (size.0 as usize, size.1 as usize);
     let mut buffer = vec![
         Sample {

@@ -238,7 +238,7 @@ pub struct MapEvent {
     pub rank_required: Option<i32>,
 }
 
-/// The ring mode of an event's button, the fill its 18 ring cells take
+/// The ring mode of an event's button, the fill its ring cells take
 /// (`canvas_cells::SHIFTS`): the chain's dark stripes (4) once the event is
 /// reached, light stripes (3) before; a branch's dark dots (2) and light dots (1);
 /// a speed lap's light stripes once reached. 0 is none. `0x810ef5fe`, `0x810ef536`
@@ -1061,7 +1061,10 @@ impl Frontend {
         scale: (f32, f32),
     ) -> Draw {
         let layout = canvas_prism::layout(event.shape);
-        let at = camera.project(canvas_prism::anchor(CampaignMap::grid_cell(event)));
+        let at = camera.project(canvas_prism::anchor(
+            event.shape,
+            CampaignMap::grid_cell(event),
+        ));
         let origin = (at.0 - layout.anchor.0, at.1 - layout.anchor.1);
         // One texel in from the picture's edge, which the bake leaves clear, so
         // a filtered draw never reads the sheet's neighbour along it.

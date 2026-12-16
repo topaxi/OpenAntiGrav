@@ -302,21 +302,9 @@ fn the_campaign_map_puts_its_tiles_where_the_canvas_camera_does() {
         &[Button::Cross],
         w2048::NEW_FE_SHELL
     ));
-    // The prism's picture is anchored on the event's cell at the tile's height,
-    // one texel in from the picture's edge; the hexagon's top-face centre is a
-    // column and half a row from it, the same at any pan.
-    use oag_ui::frontend::{canvas_camera, canvas_lattice as lattice, canvas_prism};
-    let shape = &oag_title::canvas_shape::HEXAGON;
-    let prism = canvas_prism::layout(shape);
-    let camera = canvas_camera::Camera::scrolled((0.0, 0.0));
-    let at = canvas_prism::anchor((56, 26));
-    let cell = camera.project(at);
-    let middle = camera.project([
-        at[0] + shape.centre.0 * lattice::CELL_DX,
-        at[1] + shape.centre.1 * lattice::CELL_DY,
-        at[2],
-    ]);
-    let to_centre = (middle.0 - cell.0, middle.1 - cell.1);
+    // The prism's picture is anchored on the middle of the top face, one
+    // texel in from the picture's edge.
+    let prism = oag_ui::frontend::canvas_prism::layout(&oag_title::canvas_shape::HEXAGON);
     let centres = |frontend: &frontend::Frontend| -> Vec<(f32, f32)> {
         frontend
             .draw_list()
@@ -326,8 +314,8 @@ fn the_campaign_map_puts_its_tiles_where_the_canvas_camera_does() {
                     if (uv[2], uv[3]) == (prism.size.0 as f32 - 2.0, prism.size.1 as f32 - 2.0) =>
                 {
                     Some((
-                        rect[0] - 1.0 + prism.anchor.0 + to_centre.0,
-                        rect[1] - 1.0 + prism.anchor.1 + to_centre.1,
+                        rect[0] - 1.0 + prism.anchor.0,
+                        rect[1] - 1.0 + prism.anchor.1,
                     ))
                 }
                 _ => None,

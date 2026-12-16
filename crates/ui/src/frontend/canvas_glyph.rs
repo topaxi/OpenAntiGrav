@@ -11,9 +11,6 @@ use super::campaign_map::EventIcon;
 use super::canvas_camera::{Camera, TILE_HEIGHT};
 use super::canvas_cells::{self, Card, Picture};
 
-/// The event cell the glyphs are baked at: any with `col + row` even.
-const CELL: (i32, i32) = (56, 26);
-
 /// How many crops a shape can show.
 #[must_use]
 pub fn arts(shape: &CanvasShape) -> usize {
@@ -77,8 +74,9 @@ pub fn bake(
     shape: &CanvasShape,
     art: usize,
 ) -> Option<Picture> {
+    let cell = canvas_cells::block_cell();
     let (size, rgba) =
-        canvas_cells::bake_glyph_block(atlas, width, height, CELL, &shifts(shape, art, CELL))?;
+        canvas_cells::bake_glyph_block(atlas, width, height, cell, &shifts(shape, art, cell))?;
     rgba.as_chunks::<4>()
         .0
         .iter()

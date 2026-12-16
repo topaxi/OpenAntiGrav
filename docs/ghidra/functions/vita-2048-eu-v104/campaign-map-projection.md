@@ -273,8 +273,8 @@ in the same file (the rendered map: green face, a wall that darkens towards its 
 around the tile).
 
 Not wired, with what each needs: the other item classes, the 45 other canvas labels ("The season cards"), the ground relief,
-the scroll bounds, the wait and the eases (ours arrives at once), the icon
-glyph through the cells' atlas shift (below). The prism itself is wired
+the scroll bounds, the wait and the eases (ours arrives at once). The icon glyph is
+wired ("The button's shape"). The prism itself is wired
 ("The prism", below).
 
 ## The prism: the mesh's seven triangles, drawn by the two programs (2026-11-12, lane `w2048-frontend-canvas`)
@@ -303,8 +303,7 @@ around the glyph: the decoded sheet reads `(255, 255, 255, 0)` at ten texels
 beside the flag, the stopwatch and the crosshair, and `(255, 255, 255, 255)`
 inside the glyph. So the original's tile face and walls carry **no outline
 line** (frame `13` shows none) and the flag or stopwatch is the canvas's own
-pixels on the face. The `icon_u`, `icon_v` per event shape are unread here (two
-`u` were read live: 0.415 the flag, 0.507 the stopwatch; `v` not read).
+pixels on the face. The `icon_u`, `icon_v` per shape are in "The button's shape".
 
 **Wired.** `oag_ui::frontend::canvas_prism` runs `Canvas3D_vp` and `Canvas3D_fp`
 in software over one tile and the ground around it (z-buffer with `LESS_EQUAL`,
@@ -349,8 +348,8 @@ stand-in for those tiers, not a measurement. A step of 3 columns also makes
 neighbouring tiles overlap (a hexagon is 4 columns wide); they are drawn far to
 near by row.
 
-Not drawn, and said so: the glyph through the cells' shift (the disc's own mode
-icon sprite lies over the face instead, as before), the season cards. The ring cells and
+The glyph is drawn through the cells' shift on the `SP.xml` map ("The button's
+shape"); the downloadable tiers keep the disc's mode icon sprite over the face. The ring cells and
 the flat tint of an unreached event are "The ring", below.
 
 ## The ring: the chain walk and the cells it paints (2026-11-12, lane `w2048-map-rings`)
