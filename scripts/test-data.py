@@ -87,7 +87,8 @@ between slices is a new run and the old state is discarded):
   so far, are all of its tests and nothing in it printed anything but `PASS`;
 - a binary that printed anything else loses its recorded fingerprint at once;
   one still missing tests loses it only when the last slice has run;
-- re-running a slice replaces its earlier result.
+- re-running a slice replaces its earlier result, and slice 1 starts the run
+  over.
 
 Every slice's log (`target/test-data.slice-N-of-M.log`) carries
 `PARTIAL_MARKER`: each test is held to its own ceiling, and the suite ceiling
@@ -717,6 +718,13 @@ def load_run(rid: str) -> dict | None:
     return run if run.get("id") == rid else None
 
 
+def resume(rid: str, part: Partition | None) -> dict | None:
+    """The run slice `part` goes on with. The first slice starts over: the state
+    a red or stopped run left has the same name, and its fingerprints and skip
+    set are of the inputs as they were then."""
+    return load_run(rid) if part and part.index > 1 else None
+
+
 def save_run(run: dict) -> None:
     tmp = RUN_STATE.with_suffix(".tmp")
     tmp.write_text(json.dumps(run, sort_keys=True))
@@ -818,7 +826,7 @@ def main() -> int:
 
     recorded = record["binaries"]
     rid = run_id(part, full, current)
-    run = load_run(rid) if part else None
+    run = resume(rid, part)
     if run is None:
         skipped = []
         if not full:
@@ -1056,6 +1064,7 @@ def selftest() -> int:
     assert run_id(part, False, a) == run_id(parse_partition("2/2"), False, a)
     selftest_affected()
     selftest_inputs()
+    selftest_resume()
     print("test-data selftest ok")
     return 0
 
@@ -1093,6 +1102,21 @@ def selftest_affected() -> None:
     assert without(args, ["x::it", "x"]) == [
         "-p", "x", "-E", "(package(=x)) & not (binary_id(=x::it) | binary_id(=x))",
     ]
+
+
+def selftest_resume() -> None:
+    global RUN_STATE
+    saved = RUN_STATE
+    try:
+        RUN_STATE = saved.with_name("test-data-run.selftest.json")
+        RUN_STATE.parent.mkdir(parents=True, exist_ok=True)
+        save_run({"id": "id", "m": 4})
+        assert resume("id", parse_partition("2/4")) == {"id": "id", "m": 4}
+        assert resume("id", parse_partition("1/4")) is None, "slice 1 kept an old run"
+        assert resume("other", parse_partition("2/4")) is None
+    finally:
+        RUN_STATE.unlink(missing_ok=True)
+        RUN_STATE = saved
 
 
 def selftest_inputs() -> None:
