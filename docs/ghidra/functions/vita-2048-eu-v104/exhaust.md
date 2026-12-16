@@ -143,6 +143,20 @@ per pixel:
   out.a  = near * bend * soft                                   blend One, OneMinusSrcAlpha
 ```
 
+**There is no depth test.** The draw's state word is 0 under the mask `0xffe3` (`0x81033c84`), and the packet player
+(`0x812f32de`) reads bit `0x8` as the depth function, `LESS_EQUAL` where it is set and `ALWAYS` where it is not, bit `0x4`
+as depth writes and bit `0x10` as culling (92). So `soft` alone hides the streams, and its 0.06 (`depth_scalar`, the
+constants 0.2, 10 and 0.06 at `0x8103452c`) lets them show up to about 6 % of their distance behind a surface.
+
+**On the grid and after a respawn** `EngineFlare_ResetTurbulence` does a full push and then the reset. Three things follow:
+
+1. The push is at speed 0 and throttle 0, whatever the craft does (88).
+2. Its matrix is `*(ship+0x5f84)+8`, the physics body's, not the drawn node's of the in-race push. The body's rows have unit
+   length (read live on the grid and in the race, 92), so the gathered place is 4.5 behind, 0.5 up and 0.8 aside in world units,
+   and the points after GO start at 0.75 of that.
+3. The reset copies place and motion alone (90). Width, strength and glow stay each point's own, so the 62 points that set off
+   together at GO differ in strength and hold a glow that is already fading.
+
 Which of the two places `bend` picks is read off the program's own input table: registers 0 to 3 are `TEXCOORD1`, the
 centre line, and 4 to 7 `TEXCOORD2`, the vertex.
 
@@ -162,9 +176,24 @@ leaves a grey smear near its start place, the points that were on the grid and s
 player a white streak. Ours shows the same at the same place and second. At the player's own camera, 8.25 units behind
 the craft, the wake passes the eye at speed and is not seen.
 
-On a craft held still by memory writes in a running race (Queens Mall speed pad) two smears stand over the hull, as ours
-do; the original's stand about 25 pixels of 544 lower. That is open: the streams' own places were not read
-(`0x816a504c + slot * 0x8d4`, place at `+4`, motion at `+0x10`, glow, size and alpha at `+0x1c`, 62 points of `0x24`).
+On a craft held still by memory writes in a running race (Queens Mall speed pad, throttle state unknown) two smears stand over
+the hull's shoulders, 0.6 units to either side in the scaled rows, and drag the hull's yellow into a dark blue-grey. Ours
+stands at the same place and has the same tint (80): the tint is `(0.5, 0.5, 1)` of what lies behind, so it reads pale over a
+white panel and dark over the dark ones. Ours first stood 25 pixels of 544 too high over white panels, because a capture that
+holds our craft let the physics lift it 0.35 units before each point was laid (`Race::place_player` now takes the newest point
+along).
+
+Two differences in the pictures are open, and neither is fitted:
+
+- The original's held smears go on about 25 pixels further down and out (y 400 to 420, 73 pixels from the centre line). That
+  is where the law puts young points at full throttle (y 414, 61 pixels and the half width), ours was held with none.
+- In the first frame after GO the original shows a grey haze at the outer edge of both intakes, (405, 415) and (532, 416) of
+  960x544. The newest points project to (419, 414) and (541, 414) in ours, and ours shows a haze there 8 to 10 ticks after GO,
+  fainter. The original's picture lags the memory read by an unknown count of updates and each strength is a random draw, so
+  no frame of ours is known to be the same one.
+
+The streams' own places would settle both: `0x816a504c + slot * 0x8d4`, place at `+4`, motion at `+0x10`, glow, size and
+alpha at `+0x1c`, 62 points of `0x24`.
 
 **Wired** as `oag_fx::exhaust::wake` behind `oag_title::flare::NativeCraft::wake`. Ours evaluates each point's motion and
 fade at its real age instead of once an update, so the wake moves between ticks. The glow's scale is the original's only
