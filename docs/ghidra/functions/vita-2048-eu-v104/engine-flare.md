@@ -440,6 +440,10 @@ a throwaway debug copy. Slots 1, 2, 5 and 7 hold no lit glow of ours at that mom
 | 5, B (ship 3) | 1.00 | 0.99 to 1.00 | 0.99 |
 | 5, C (ship 1 or 2) | 0.87 to 0.94 | 0.59 to 0.75 | 0.60 |
 | 6, A, B, C: the centre rival | 0.89 to 0.95 | 0.61 to 0.64 | 0.60 to 0.61 |
+| **6 in ours' default race (ship 3)** | 1.00 | **1.00** | not captured with ship 3 |
+
+**A default race still reads 1.00 for the centre rival.** Ours always puts AG Systems 3 in slot 6, whose hull hides none of the
+sphere; the 0.61 to 0.64 above it needs the original's line-up ("The line-up moves the centre rival").
 
 Slot 5 is lit only near GO; the top of its range, and slot 3's in a longer run, are the first moments of the launch. The
 centre rival reads 0.61 to 0.65 at 1080p, 0.62 to 0.64 at 4K and 0.62 to 0.65 at 1080p with the render scale at 50 (a 953 x 540
