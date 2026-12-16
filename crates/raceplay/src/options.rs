@@ -764,6 +764,8 @@ pub struct SimSetup {
     pub rocket_open_air: oag_title::weapons::RocketOpenAir,
     /// `oag_title::weapons::Weapons::plasma_fall`.
     pub plasma_fall: oag_title::weapons::PlasmaFall,
+    /// `oag_title::weapons::Weapons::missile_endings`.
+    pub missile_endings: oag_title::weapons::MissileEndings,
     /// Which ways a craft is put back are on, and the numbers they fire on:
     /// `oag_race::recovery::ResetTriggers::PULSE` with the title's
     /// `oag_title::Title::reset_enables` applied.

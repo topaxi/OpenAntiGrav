@@ -266,6 +266,7 @@ fn open_air_plasma(floor_arms: FloorArms, plasma_fall: PlasmaFall, carried: Vec3
         "VENOM",
         FlightLaws {
             plasma_fall,
+            missile_endings: missile::Endings::PULSE,
             ..FlightLaws::from(floor_arms)
         },
         crate::projectile::OwnCraftProbe::NoBox,

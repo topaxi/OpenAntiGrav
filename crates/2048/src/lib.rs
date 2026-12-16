@@ -361,6 +361,11 @@ pub const TITLE: &Title = &Title {
         // This title's own `Plasma_Update` (`0x811fc650`):
         // `ps3-hdfury-eu/projectile-floor-arms.md`, "Omega and 2048".
         plasma_fall: oag_title::pre_race::Sourced::measured(oag_title::weapons::PlasmaFall::WorldY),
+        // Pulse's, kept: its own is unwired.
+        missile_endings: oag_title::pre_race::Sourced::inherited(
+            oag_title::weapons::MissileEndings::PULSE,
+            "Wipeout Pulse",
+        ),
         // Measured: 2048's `WeaponAi_DecideFireOrAbsorb` equals Omega's law
         // (`vita-2048-eu-v104/weapon-ai-fire.md`).
         opponent_fire: oag_title::pre_race::Sourced::measured(

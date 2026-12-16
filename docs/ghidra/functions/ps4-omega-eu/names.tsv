@@ -300,3 +300,5 @@
 0x0176bbe0	function	Craft_AbsorbHeldWeapon	70	../vita-2048-eu-v104/gift-cannon.md
 0x0130b8c0	function	ShipTeam_UpdateEngineSound	82	wwise-cues.md
 0x01328480	function	Ship_UpdateLean	90	wwise-cues.md
+# 2026-12-16 2048-missile-fuse: what ends a Missile
+0x013543b0	function	MissileManager_Update	82	../vita-2048-eu-v104/missile-endings.md

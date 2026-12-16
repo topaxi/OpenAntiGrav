@@ -4,11 +4,12 @@
 //! This is [`Projectiles::advance`] alone, split from `projectile.rs` to stay
 //! under the 1,000-line ratchet.
 
+use super::missile::WallEnding;
 use super::{
-    FALL_ACCELERATION, FlightLaws, FloorArms, Impact, KMH_PER_UNIT_PER_SECOND, LaunchScale,
-    MAX_FLIGHT_SECONDS, MAX_PROJECTILES, OwnCraftProbe, PlasmaFall, Projectile, Projectiles,
-    RIDE_HEIGHT, RocketOpenAir, SweepHit, TriggerRadii, any_box_blocks, cannon, disruptor,
-    launch_normal, mine, missile, nearest_hit, nearest_hull, plasma, rocket, shuriken,
+    FALL_ACCELERATION, FlightLaws, FloorArms, Impact, ImpactSound, KMH_PER_UNIT_PER_SECOND,
+    LaunchScale, MAX_FLIGHT_SECONDS, MAX_PROJECTILES, OwnCraftProbe, PlasmaFall, Projectile,
+    Projectiles, RIDE_HEIGHT, RocketOpenAir, SweepHit, TriggerRadii, any_box_blocks, cannon,
+    disruptor, launch_normal, mine, missile, nearest_hit, nearest_hull, plasma, rocket, shuriken,
 };
 use crate::Craft;
 use oag_core::math::Vec3;
@@ -58,6 +59,7 @@ impl Projectiles {
             probes,
             rocket_open_air,
             plasma_fall,
+            missile_endings,
         } = laws.into();
         let mut impacts = [None; MAX_PROJECTILES];
         // Looked up once: a string match on the class name, the same for every bolt.
@@ -222,7 +224,7 @@ impl Projectiles {
                 if impacts[index].is_some() {
                     *projectile = Projectile::default();
                 } else {
-                    impacts[index] = expire(projectile, kind, guided, dt);
+                    impacts[index] = expire(projectile, kind, missile_endings.life_seconds, dt);
                 }
                 continue;
             }
@@ -316,6 +318,7 @@ impl Projectiles {
                             struck: None,
                             blast: false,
                             effect: None,
+                            sound: ImpactSound::Ending,
                         });
                         *projectile = Projectile::default();
                         continue;
@@ -398,6 +401,7 @@ impl Projectiles {
                             struck: None,
                             blast: false,
                             effect: None,
+                            sound: ImpactSound::Ending,
                         });
                         *projectile = Projectile::default();
                         continue;
@@ -499,6 +503,7 @@ impl Projectiles {
                         struck: None,
                         blast: kind == Weapon::Cannon,
                         effect: None,
+                        sound: ImpactSound::Ending,
                     });
                     *projectile = Projectile::default();
                     continue;
@@ -545,7 +550,7 @@ impl Projectiles {
                     // A missile glances off a wall, a rocket dies on it: the
                     // missile counts wall hits at `self+0x6c`, mirrors velocity
                     // about the normal losslessly, pushes out along it, and
-                    // detonates at `MAX_BOUNCES`. A hull hit always detonates, hence
+                    // detonates past [`missile::Endings::glances`]. A hull hit always detonates, hence
                     // `struck.is_none()`.
                     //
                     // A Shuriken bounces without a budget: `Shuriken_Bounce`
@@ -560,7 +565,7 @@ impl Projectiles {
                     };
                     let may_bounce = struck.is_none()
                         && match kind {
-                            Weapon::Missile => projectile.bounces < missile::MAX_BOUNCES,
+                            Weapon::Missile => projectile.bounces < missile_endings.glances,
                             Weapon::Shuriken => true,
                             // `Cannon_UpdateRound`'s third arm: a floor or mag floor
                             // is neither a wall (`0`/`4`) nor nothing (`0x7f`), so
@@ -584,16 +589,29 @@ impl Projectiles {
                         // found here belongs to the pool's own hull sweep
                         // (`Plasma_SweepCraftHit`, `Rocket_SweepCraftHit`; `*_HitCraft`
                         // and `*_ApplyBlastForce`), so `blast::apply_impacts` routes a
-                        // `struck` impact to [`super::blast::blast_direct_hit`]. Missile
-                        // and Shuriken keep `blast: true`.
+                        // `struck` impact to [`super::blast::blast_direct_hit`]. The
+                        // Missile's wall is the title's
+                        // ([`missile::Endings::wall`]); the Shuriken keeps `true`.
                         impacts[index] = Some(Impact {
                             point,
                             kind,
                             owner: projectile.owner,
                             struck,
-                            blast: !matches!(kind, Weapon::Plasma | Weapon::Rocket)
-                                || struck.is_some(),
+                            blast: struck.is_some()
+                                || match kind {
+                                    Weapon::Plasma | Weapon::Rocket => false,
+                                    Weapon::Missile => missile_endings.wall == WallEnding::Blast,
+                                    _ => true,
+                                },
                             effect: None,
+                            sound: match missile_endings.wall {
+                                WallEnding::GlanceCue
+                                    if kind == Weapon::Missile && struck.is_none() =>
+                                {
+                                    ImpactSound::Glance
+                                }
+                                _ => ImpactSound::Ending,
+                            },
                         });
                         *projectile = Projectile::default();
                         continue;
@@ -629,10 +647,13 @@ impl Projectiles {
                     projectile.velocity.normalize() * (kmh * missile::SPEED_STEP_UNITS_PER_KMH);
             }
 
-            impacts[index] = expire(projectile, kind, guided, dt);
+            impacts[index] = expire(projectile, kind, missile_endings.life_seconds, dt);
         }
 
         self.sweep_rockets_through_laid(&starts, trigger_radii, &mut impacts);
+        if missile_endings.laid_charges {
+            self.sweep_missiles_through_laid(&starts, trigger_radii, &mut impacts);
+        }
         impacts
     }
 
@@ -675,9 +696,78 @@ impl Projectiles {
                     struck: None,
                     blast: false,
                     effect: None,
+                    sound: ImpactSound::Ending,
                 });
                 self.slots[laid] = Projectile::default();
                 self.slots[rocket] = Projectile::default();
+            }
+        }
+    }
+
+    /// A Missile that reaches a laid Mine or Bomb sets it off and goes off with it, quietly.
+    ///
+    /// `docs/ghidra/functions/vita-2048-eu-v104/missile-endings.md`, "Laid charges": every
+    /// charge within its own `trigger_radius` of where the Missile ended the tick goes, and the
+    /// Missile with it. A charge the tick's travel passed inside the radius goes too; a Mine
+    /// takes the Missile with it there and a Bomb does not. Whose charge it is does not matter.
+    fn sweep_missiles_through_laid(
+        &mut self,
+        starts: &[Vec3; MAX_PROJECTILES],
+        trigger_radii: TriggerRadii,
+        impacts: &mut [Option<Impact>; MAX_PROJECTILES],
+    ) {
+        for missile in 0..MAX_PROJECTILES {
+            let Projectile {
+                kind: Some(Weapon::Missile),
+                position: to,
+                owner,
+                ..
+            } = self.slots[missile]
+            else {
+                continue;
+            };
+            let from = starts[missile];
+            let heading = (to - from).normalize_or_zero();
+            let mut spent = false;
+            for laid in 0..MAX_PROJECTILES {
+                let charge = self.slots[laid];
+                let Some(kind @ (Weapon::Mine | Weapon::Bomb)) = charge.kind else {
+                    continue;
+                };
+                let Some(radius) = trigger_radii.get(kind) else {
+                    continue;
+                };
+                let ahead = charge.position - to;
+                let reached = ahead.length_squared() <= radius * radius;
+                let passed = heading.dot(ahead) < 0.0
+                    && heading.dot(charge.position - from) > 0.0
+                    && (ahead - heading * heading.dot(ahead)).length() < radius;
+                if !reached && !passed {
+                    continue;
+                }
+                spent |= reached || kind == Weapon::Mine;
+                impacts[laid] = Some(Impact {
+                    point: charge.position,
+                    kind,
+                    owner: charge.owner,
+                    struck: None,
+                    blast: false,
+                    effect: None,
+                    sound: ImpactSound::Ending,
+                });
+                self.slots[laid] = Projectile::default();
+            }
+            if spent {
+                impacts[missile] = Some(Impact {
+                    point: to,
+                    kind: Weapon::Missile,
+                    owner,
+                    struck: None,
+                    blast: false,
+                    effect: None,
+                    sound: ImpactSound::Silent,
+                });
+                self.slots[missile] = Projectile::default();
             }
         }
     }
@@ -686,14 +776,14 @@ impl Projectiles {
 /// Ages a projectile that flew this update and ends it where its own clock says: the
 /// Missile's self-detonation, the Rocket's and the Cannon's silent reap, the Plasma's and the
 /// Shuriken's expiry. The impact, if one is reported.
-fn expire(projectile: &mut Projectile, kind: Weapon, guided: bool, dt: f32) -> Option<Impact> {
+fn expire(projectile: &mut Projectile, kind: Weapon, missile_life: f32, dt: f32) -> Option<Impact> {
     projectile.lifetime -= dt;
 
     // A missile that hit nothing goes off where it is: the pool's second
-    // pass tests `3.0 < age` after the move (see
-    // [`missile::SELF_DETONATE_SECONDS`]), strictly greater. `blast:
+    // pass tests the title's life against the age after the move (see
+    // [`missile::Endings::life_seconds`]), strictly greater. `blast:
     // false`, see [`Impact::blast`].
-    if guided && MAX_FLIGHT_SECONDS - projectile.lifetime > missile::SELF_DETONATE_SECONDS {
+    if kind == Weapon::Missile && MAX_FLIGHT_SECONDS - projectile.lifetime > missile_life {
         let impact = Impact {
             point: projectile.position,
             kind,
@@ -701,6 +791,7 @@ fn expire(projectile: &mut Projectile, kind: Weapon, guided: bool, dt: f32) -> O
             struck: None,
             blast: false,
             effect: None,
+            sound: ImpactSound::Ending,
         };
         *projectile = Projectile::default();
         return Some(impact);
@@ -746,6 +837,7 @@ fn expire(projectile: &mut Projectile, kind: Weapon, guided: bool, dt: f32) -> O
                 struck: None,
                 blast: false,
                 effect: None,
+                sound: ImpactSound::Ending,
             };
             *projectile = Projectile::default();
             return Some(impact);

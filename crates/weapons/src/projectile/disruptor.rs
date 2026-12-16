@@ -35,7 +35,7 @@ use oag_physics::params::Dimensions;
 use oag_physics::{Ray, Raycaster, ShipState};
 use oag_tables::weapons::Weapon;
 
-use super::{Impact, Projectile};
+use super::{Impact, ImpactSound, Projectile};
 use crate::Craft;
 
 /// The speed a bolt leaves the craft at, in km/h.
@@ -184,6 +184,7 @@ pub(super) fn advance<R: Raycaster + ?Sized, S: Craft>(
         // `effect`, not this flag.
         blast: struck.is_some(),
         effect: struck.and(projectile.effect),
+        sound: ImpactSound::Ending,
     };
 
     // 1. The travel sweep. A wall ends the flight; a floor pushes the destination

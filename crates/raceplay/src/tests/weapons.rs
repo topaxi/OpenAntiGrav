@@ -685,13 +685,24 @@ fn a_missile_with_nothing_to_lock_is_fired_unguided_and_spent() {
 /// press, `Race::tick` driving the pool - reaches the same end.
 ///
 /// Recovered from `MissilePool_Update` (`0x08869588`), whose second pass tests
-/// `3.0 < age` on every live slot.
+/// `3.0 < age` on every live slot; 2048's (`0x811f981a`) and HD's (`0x00143884`)
+/// test `5.0`.
 #[test]
 fn an_unguided_missile_fired_by_hand_ends_itself_on_time() {
-    use oag_weapons::projectile::missile::SELF_DETONATE_SECONDS;
+    use oag_title::weapons::MissileEndings;
+    for (endings, seconds) in [
+        (MissileEndings::PULSE, 3.0),
+        (MissileEndings::HD, 5.0),
+        (MissileEndings::VITA_2048, 5.0),
+    ] {
+        a_hand_fired_missile_flies_for(endings, seconds);
+    }
+}
 
+fn a_hand_fired_missile_flies_for(endings: oag_title::weapons::MissileEndings, seconds: f32) {
     let mut race =
         race_with_weapon_table(Mode::SingleRace, enveloping_pad(), 1.0, one_missile_table());
+    race.core.sim.missile_endings = endings;
     race.tick(&PlayerInputs::none());
     race.core.sim.world.ships[0].pickup.weapon = Some(oag_tables::weapons::Weapon::Missile);
 
@@ -707,7 +718,7 @@ fn an_unguided_missile_fired_by_hand_ends_itself_on_time() {
     // Flown until it goes off, and the tick it goes off on is the assertion.
     // Counted rather than sampled either side of a chosen instant: the age is
     // derived from `MAX_FLIGHT_SECONDS - lifetime` and accumulates a tick's
-    // worth of rounding over three seconds, so an exact-tick assertion would be
+    // worth of rounding over the flight, so an exact-tick assertion would be
     // a test of `f32` addition rather than of the rule.
     let mut ticks = 1_usize; // the firing tick already flew it once
     while race.core.sim.world.projectiles.live() > 0 {
@@ -721,8 +732,8 @@ fn an_unguided_missile_fired_by_hand_ends_itself_on_time() {
 
     let flown = ticks as f32 / 60.0;
     assert!(
-        (flown - SELF_DETONATE_SECONDS).abs() <= 2.0 / 60.0,
-        "the missile flew {flown}s, not the recovered {SELF_DETONATE_SECONDS}s"
+        (flown - seconds).abs() <= 2.0 / 60.0,
+        "the missile flew {flown}s, not the recovered {seconds}s"
     );
 }
 

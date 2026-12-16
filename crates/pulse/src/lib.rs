@@ -230,6 +230,12 @@ pub const TITLE: &Title = &Title {
         plasma_fall: oag_title::pre_race::Sourced::measured(
             oag_title::weapons::PlasmaFall::AlongCarriedNormal,
         ),
+        // The life is measured (`psp-pulse-usa/missile.md`). Chosen: the fifth glance, the last
+        // wall's blast and flying past laid charges, where the original counts four, spends none
+        // and ends on them (`vita-2048-eu-v104/missile-endings.md`, "Pulse, HD and Omega").
+        missile_endings: oag_title::pre_race::Sourced::chosen(
+            oag_title::weapons::MissileEndings::PULSE,
+        ),
         opponent_fire: oag_title::pre_race::Sourced::measured(
             oag_title::weapons::OpponentFire::PULSE,
         ),

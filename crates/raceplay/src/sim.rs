@@ -510,6 +510,8 @@ pub struct RaceSim {
     pub(super) rocket_open_air: oag_title::weapons::RocketOpenAir,
     /// [`SimSetup::plasma_fall`].
     pub(super) plasma_fall: oag_title::weapons::PlasmaFall,
+    /// [`SimSetup::missile_endings`].
+    pub(super) missile_endings: oag_title::weapons::MissileEndings,
     /// Which ways a craft is put back are on, and their numbers - see
     /// [`SimSetup::reset_triggers`].
     pub(super) reset_triggers: oag_race::recovery::ResetTriggers,

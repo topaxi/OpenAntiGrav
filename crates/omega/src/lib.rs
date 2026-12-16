@@ -345,6 +345,11 @@ pub const TITLE: &Title = &Title {
         // This title's own `PlasmaManager_Update` (`0x0135e140`):
         // `ps4-omega-eu/plasma.md`.
         plasma_fall: oag_title::pre_race::Sourced::measured(oag_title::weapons::PlasmaFall::WorldY),
+        // Pulse's, kept: its own is unwired.
+        missile_endings: oag_title::pre_race::Sourced::inherited(
+            oag_title::weapons::MissileEndings::PULSE,
+            "Wipeout Pulse",
+        ),
         opponent_fire: oag_title::pre_race::Sourced::measured(
             oag_title::weapons::OpponentFire::OMEGA,
         ),

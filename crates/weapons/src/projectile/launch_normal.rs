@@ -8,7 +8,7 @@
 //! PPSSPP: the stored normal held for every update of ten flights, over a floor 15 degrees off it
 //! on Sebenco Climb (`docs/ghidra/functions/psp-pure-usa/floor-follow.md`).
 
-use super::{FALL_ACCELERATION, Impact, Projectile, any_box_blocks, nearest_hit};
+use super::{FALL_ACCELERATION, Impact, ImpactSound, Projectile, any_box_blocks, nearest_hit};
 use crate::Craft;
 use oag_core::math::Vec3;
 use oag_physics::{Ray, Raycaster};
@@ -56,6 +56,7 @@ pub(super) fn advance<R: Raycaster + ?Sized, S: Craft>(
         struck,
         blast: struck.is_some(),
         effect: None,
+        sound: ImpactSound::Ending,
     };
 
     // The travel sweep: a floor across the step pushes the end out along the hit's own normal

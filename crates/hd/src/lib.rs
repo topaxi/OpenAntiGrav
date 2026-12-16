@@ -356,6 +356,11 @@ pub const TITLE: &Title = &Title {
         // Read statically off `Plasma_Update` (`0x0011fc88`):
         // `ps3-hdfury-eu/projectile-floor-arms.md`.
         plasma_fall: oag_title::pre_race::Sourced::measured(oag_title::weapons::PlasmaFall::WorldY),
+        // Pulse's, kept: its own is unwired.
+        missile_endings: oag_title::pre_race::Sourced::inherited(
+            oag_title::weapons::MissileEndings::PULSE,
+            "Wipeout Pulse",
+        ),
         opponent_fire: oag_title::pre_race::Sourced::measured(oag_title::weapons::OpponentFire::HD),
     },
     weapon_models: race::WEAPON_MODELS,

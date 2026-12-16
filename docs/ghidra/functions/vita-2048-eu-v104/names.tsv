@@ -666,4 +666,10 @@
 0x81271dae	function	EngineFlare_ResetStart	85	engine-flare.md
 0x81271dc8	function	EngineFlare_ChooseStartDelay	85	engine-flare.md
 0x812c9630	function	Ship_CreateEngineFlare	80	engine-flare.md
-
+# 2026-12-16 2048-missile-fuse: what ends a Missile
+0x811f981a	function	MissileManager_Update	88	missile-endings.md
+0x811f9492	function	MissileManager_TestCraftHits	85	missile-endings.md
+0x811f89fa	function	MissileManager_TestLaidCharges	86	missile-endings.md
+0x811f937e	function	Missile_PushNearbyCraft	80	missile-endings.md
+0x811f5992	function	Missile_Init	85	missile-endings.md
+0x811f6976	function	Missile_GetSweep	80	missile-endings.md

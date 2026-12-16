@@ -22,6 +22,7 @@ mod magstrip_jump_census;
 mod main_menu_ground_truth;
 mod menu_disabled_and_restart;
 mod mine_ground_truth;
+mod missile_endings_sweep;
 mod missile_ground_truth;
 mod name_voice_ground_truth;
 mod novice_jump_ground_truth;
