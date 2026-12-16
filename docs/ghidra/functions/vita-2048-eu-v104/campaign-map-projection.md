@@ -510,6 +510,74 @@ against its own tile is **(-1, +1) px**. Not measured at the exact reference scr
 three entries author no such attribute, confidence 70); the half-pixel rounding of the block's per-cell
 offsets (cells are put at whole pixels).
 
+## The button's shape: `m_buttonShape` picks the class (2026-12-16)
+
+`TouchCampaign_BuildEventButtons` (`0x810f041e`) switches on `GameModeBase+0x19c` (`m_buttonShape`)
+and builds one of seven canvas item classes. Read from the decompile (confidence 90); each class's
+vtable slot 4 (`+0x10`) is its cell list builder, decoded as `col + 401 * row` offsets (confidence
+92, the lists are straight-line stores), slot 3 (`+0xc`) its icon and ring painter, slot 5
+(`+0x14`) its centre, which the wave reads, and `+0x30` its wave radius. Offsets below are
+`(col, row)` **from the event's own cell** (`col + row` even). The builder moves the stored column
+(`+0x1c`) one left for shapes 1, 2, 3, 9 and 10, so those classes' own offsets are folded here.
+
+| `m_buttonShape` | Vtable | Cells | Count | Ring | Centre (cells, rows) | Wave radius | Icon block `(dc, w x h)`, `(u, v)` |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0, 7, other | `0x8150abb8` | rows `0: 0..2`, `1: 0..2` | 6 | 18 (`0x8106fbd8`) | `(1, 0.5)` | 7.0 | `0, 3 x 2`, by mode (0: `(0.323..0.692, 0)` table below) |
+| 1, 2, 9, 10 | `0x8150abe8` | rows `0: 0..4`, `1, 2: -1..5`, `3: 0..4` | 24 | 30 (`0x8106fd40`) | `(2, 1.5)` | 8.0 | `-1, 7 x 4` |
+| 3 | `0x8150ac48` | rows `0: 2`, `1: 1..3`, `2: 0..4`, `3: -1..5` | 16 | 33 (`0x81070248`) | `(2, 2)` | 8.0 | `-1, 7 x 4`, `v - 0.024` |
+| 4 | `0x8150ac78` | `(0,0)`, row `1: -1..1` | 4 | none (`0x81070488`) | `(0, 1)` | 5.5 | `-2, 2 x 2`, `(0.747, 0.793)` |
+| 5 | `0x8150acd8`, `+0x51` = 0 | `(0,0) (1,0)` | 2 | 14 (`0x810704f8`) | `(0, 0)` | 5.0 | `0, 2 x 1`, `(0.747, 0.793)` |
+| 6 | `0x8150acd8`, `+0x51` = 1 | `(-1,0) (0,0)` | 2 | 14, mirrored | `(0, 0)` | 5.0 | `-1, 2 x 1`, `(0.747, 0.793)` |
+| 8 | `0x8150aca8` | `(-1,0) (0,0) (-1,1) (0,1)` | 4 | none (`0x810704c0`) | `(0, 0)` | 5.0 | `-1, 2 x 2`, `(0.747, 0.793)` |
+| 11 | `0x8150ac18` | rows `0: 2..8`, `1: 1..9`, `2, 3: 0..10`, `4: 1..9`, `5: 2..8` | 54 | 42 (`0x8106ff64`) | `(5, 2.5)` | 10.0 | `0, 11 x 6`, `(0.208, 0.240)` |
+
+A speed lap (5 or 6) is therefore a **rhombus of two triangles**: an apex-up cell and the cell
+beside it, 5 to the right of the event cell and 6 to the left, mirror images. Every speed lap in
+`SP.xml` is 5 or 6 (20 each). The five P Ship Challenges (4) are the apex-up triangle of side two
+and the ten S Phantom Challenges (8) a four-cell parallelogram, **not** the same triangle
+(correcting [canvas-music-wave.md](canvas-music-wave.md), section 5).
+
+**Rings** as `(col, row)` from the event cell, the highest fill winning as before:
+
+| Shape | Row by row |
+| --- | --- |
+| 0 | `-1: -1..3`; `0, 1: -2 -1 3 4`; `2: -1..3` (18) |
+| 1, 2, 9, 10 | `-1: -1..5`; `0: -2 -1 5 6`; `1, 2: -3 -2 6 7`; `3: -2 -1 5 6`; `4: -1..5` (30) |
+| 3 | `-2: 2`; `-1: 1..3`; `0: 0 1 3 4`; `1: -1 0 4 5`; `2: -2 -1 5 6`; `3: -3 -2 6 7`; `4: -4..8` (33) |
+| 5 | `-1: -1..3`; `0: -2 -1 2 3`; `1: -2..2` (14) |
+| 6 | the mirror of 5 about its own middle |
+| 11 | `-1: 1..9`; `0: 0 1 9 10`; `1: -1 0 10 11`; `2, 3: -2 -1 11 12`; `4: -1 0 10 11`; `5: 0 1 9 10`; `6: 1..9` (42) |
+
+**Hit.** `CanvasButton_OwnsCell` (`0x813c5134`, slot 6, shared) answers from the cell list and 0 in
+state 0, and `Canvas3D_PickCellAtTouch` picks the cell on the plane `z = 0.5`, so a tap hits exactly
+the shape's cells. The original draws no cursor on the map (touch only).
+
+**The centre** (slot 5) is read by the wave, which runs around the current button's centre with
+radius `+0x30` (`canvas-music-wave.md`, section 1). The centring law keeps the event's own cell.
+
+**Speed laps before they are reached** (read, `0x810ef78c`, `0x810ef5fe`, confidence 80): no
+`m_options & 0x10`, so progress 0 is state 1. The chain walks do not visit them and the name loop
+runs only above progress 1, so the button keeps the constructor's colour `0xffffffff` and ring
+mode 0: flat white cells, plain lattice to the eye, with a priority that stops a neighbour's ring
+landing on them.
+
+**Once reached** the name loop sets ring mode 3 and asks the event's vtable `+0x10`: when it is not
+`0xffff` it calls `GameModeBase_SetProgress(3, 1)` (`+0x70`) and colours the button green
+(`0x817327d0`), else grey (`0x817327cc`). What `+0x10` returns for a speed lap was not read; ours
+takes the colour from the event's own progress.
+
+| Address | Name | Conf | Evidence |
+| --- | --- | --- | --- |
+| `0x813c5380` | `CanvasCup_BuildCellList` | 85 | slot 4 of `0x8150abe8`, table above |
+| `0x813c5928` | `CanvasTriangle_BuildCellList` | 85 | slot 4 of `0x8150ac48`, table above |
+| `0x813c5ab0` | `CanvasShipChallenge_BuildCellList` | 85 | slot 4 of `0x8150ac78`, table above |
+| `0x813c5c00` | `CanvasSpeedLap_BuildCellList` | 90 | slot 4 of `0x8150acd8`, table above |
+| `0x813c5b78` | `CanvasPhantomChallenge_BuildCellList` | 85 | slot 4 of `0x8150aca8`, table above |
+| `0x813c5574` | `CanvasBigCup_BuildCellList` | 85 | slot 4 of `0x8150ac18`, table above |
+| `0x810704f8` | `CanvasSpeedLap_PaintIconAndRing` | 85 | slot 3 of `0x8150acd8`, table above |
+| `0x8106fd40` | `CanvasCup_PaintIconAndRing` | 85 | slot 3 of `0x8150abe8`, table above |
+| `0x813c5104` | `CanvasItem_GetFirstCellCentre` | 85 | slot 5 of `0x8150acd8` and `0x8150aca8`, table above |
+
 ## Omega
 
 **Ring: checked, applies, not wired.** The PS4 `eboot.bin` carries the `u` shifts of modes 4, 2 and 3 and

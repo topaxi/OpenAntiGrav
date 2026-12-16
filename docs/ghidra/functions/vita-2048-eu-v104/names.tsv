@@ -707,3 +707,12 @@
 0x81033c84	function	TurbulenceTrail_Draw	85	exhaust.md
 0x8127045e	function	EngineFlare_PushTurbulence	88	exhaust.md
 0x81271d6a	function	EngineFlare_ResetTurbulence	85	exhaust.md
+0x813c5380	function	CanvasCup_BuildCellList	85	campaign-map-projection.md
+0x813c5928	function	CanvasTriangle_BuildCellList	85	campaign-map-projection.md
+0x813c5ab0	function	CanvasShipChallenge_BuildCellList	85	campaign-map-projection.md
+0x813c5c00	function	CanvasSpeedLap_BuildCellList	90	campaign-map-projection.md
+0x813c5b78	function	CanvasPhantomChallenge_BuildCellList	85	campaign-map-projection.md
+0x813c5574	function	CanvasBigCup_BuildCellList	85	campaign-map-projection.md
+0x810704f8	function	CanvasSpeedLap_PaintIconAndRing	85	campaign-map-projection.md
+0x8106fd40	function	CanvasCup_PaintIconAndRing	85	campaign-map-projection.md
+0x813c5104	function	CanvasItem_GetFirstCellCentre	85	campaign-map-projection.md
