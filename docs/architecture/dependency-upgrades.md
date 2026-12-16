@@ -487,7 +487,7 @@ from `Mat4` are not called), `naga` 30.0.2, `rustls-webpki` 0.103.17.
 
 ## Latest release of the big dependencies
 
-As of the second pass (2026-12-02), as is the inventory after it; the current state is
+As of the second pass, as is the inventory after it; the current state is
 "Third pass".
 
 What the newest release of each added, for the twelve the brief names (`wgpu`,
