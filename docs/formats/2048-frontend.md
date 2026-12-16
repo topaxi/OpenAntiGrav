@@ -860,7 +860,8 @@ checked), and this build has no ad-hoc or cross-play session. So on `GameModeCho
 - Rows that replace no tile (REPLAYS, a mod's such as RACE REMIX) stand in the left column as
   the 122x96 text box the disc's own game-list screen authors (`10-adhoc-game-list.png`),
   stacked from the top. A row whose tile the mounted disc does not author falls back there.
-  Up and down stay within the column or within the grid; left and right walk both.
+  Up and down stay within the column or within the grid. Left off a grid row's first tile goes
+  to the box level with it; right off a box goes to the tile beside it, left to the far end.
 - One press or tap opens the page, as one tap chooses any mode tile (measured, "One tap on a
   mode tile" in `oag_ui::frontend::touch`); the sound is the tile's one `newGUI_select`.
 - BACK (or Escape) on the page returns to the grid with that tile still selected, not to this

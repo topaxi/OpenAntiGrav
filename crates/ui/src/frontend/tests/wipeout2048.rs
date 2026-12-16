@@ -646,10 +646,9 @@ fn the_extra_tiles_come_after_the_authored_ones_and_launch_this_builds_pages() {
     let mut input = Input::new();
     reach_the_grid(&mut frontend, &mut input);
     // The two authored buttons (the tick is hidden), then the two extras:
-    // the second greyed and stepped over: right twice lands on REMIX.
-    for _ in 0..2 {
-        press(&mut frontend, &mut input, Button::Right);
-    }
+    // the second greyed and stepped over: right reaches the column, down walks it.
+    press(&mut frontend, &mut input, Button::Right);
+    press(&mut frontend, &mut input, Button::Down);
     let list = frontend.draw_list();
     assert!(list.iter().any(|draw| matches!(
         draw,
@@ -684,9 +683,9 @@ fn the_multiplayer_tile_is_the_third_extra_and_launches_its_page() {
     );
     let mut input = Input::new();
     reach_the_grid(&mut frontend, &mut input);
-    for _ in 0..3 {
-        press(&mut frontend, &mut input, Button::Right);
-    }
+    press(&mut frontend, &mut input, Button::Right);
+    press(&mut frontend, &mut input, Button::Down);
+    press(&mut frontend, &mut input, Button::Down);
     let list = frontend.draw_list();
     let scale_of = |label: &str| {
         list.iter().find_map(|draw| match draw {

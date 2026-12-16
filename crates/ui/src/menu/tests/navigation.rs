@@ -345,6 +345,19 @@ fn backing_off_a_walked_in_page_says_so_once() {
     assert!(menu.restore_trail(&trail));
     assert_eq!(menu.back(), vec![MenuEvent::LeftWalkedIn]);
     assert_eq!(menu.page().id, main);
+    // The page's own BACK row, not only the button.
+    assert!(menu.walk_in("multiplayer"));
+    let back_row = menu
+        .page()
+        .entries
+        .iter()
+        .position(|entry| matches!(entry, Entry::Back { .. }))
+        .expect("the page has a BACK row");
+    for _ in 0..back_row {
+        press(&mut menu, &[Button::Down]);
+    }
+    let events = press(&mut menu, &[Button::Cross]);
+    assert!(events.contains(&MenuEvent::LeftWalkedIn), "{events:?}");
     assert!(menu.push("race"));
     assert!(menu.back().is_empty());
 }

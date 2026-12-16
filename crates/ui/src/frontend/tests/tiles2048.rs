@@ -142,33 +142,33 @@ fn with_no_row_of_ours_the_disc_tiles_stand_as_authored() {
 #[test]
 fn the_pad_walks_the_picture_and_down_stays_in_its_half() {
     let (mut frontend, mut input) = on_the_grid(ours());
-    let mut seen = vec![selected(&frontend)];
-    for _ in 0..4 {
-        press(&mut frontend, &mut input, Button::Right);
-        seen.push(selected(&frontend));
-    }
+    let mut step = |button: Button| {
+        press(&mut frontend, &mut input, button);
+        selected(&frontend)
+    };
+    assert_eq!(step(Button::Right), "MULTIPLAYER");
+    assert_eq!(step(Button::Right), "RACEBOX");
     assert_eq!(
-        seen,
-        [
-            "FE_SP_CAMPAIGN",
-            "MULTIPLAYER",
-            "RACEBOX",
-            "REPLAYS",
-            "REMIX"
-        ]
+        step(Button::Right),
+        "REPLAYS",
+        "the walk wraps to the column"
     );
-    press(&mut frontend, &mut input, Button::Up);
-    assert_eq!(selected(&frontend), "REPLAYS");
-    press(&mut frontend, &mut input, Button::Down);
-    assert_eq!(selected(&frontend), "REMIX");
-    press(&mut frontend, &mut input, Button::Right);
-    assert_eq!(selected(&frontend), "FE_SP_CAMPAIGN", "the walk wraps");
-    press(&mut frontend, &mut input, Button::Down);
+    assert_eq!(step(Button::Right), "FE_SP_CAMPAIGN", "the tile beside it");
     assert_eq!(
-        selected(&frontend),
+        step(Button::Left),
+        "REMIX",
+        "the box level with the row's first tile"
+    );
+    assert_eq!(step(Button::Up), "REPLAYS");
+    assert_eq!(step(Button::Down), "REMIX");
+    assert_eq!(step(Button::Right), "FE_SP_CAMPAIGN");
+    assert_eq!(
+        step(Button::Down),
         "FE_SP_CAMPAIGN",
-        "nothing of the grid is below it, and the column is not"
+        "the column is not below"
     );
+    assert_eq!(step(Button::Left), "REMIX");
+    assert_eq!(step(Button::Left), "RACEBOX", "round to the far side");
 }
 
 #[test]

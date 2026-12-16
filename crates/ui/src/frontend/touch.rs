@@ -77,8 +77,9 @@
 //!   button - an authored shape holding an unauthored destination - stacked from
 //!   the top ([`EXTRA_TILES`], **chosen, not measured**, clear of the v1.04
 //!   grid's columns from x=228; a fifth box has no slot and is dropped with a
-//!   warning). The pad's up and down stay within the column or within the grid;
-//!   left and right walk both.
+//!   warning). The pad's up and down stay within the column or within the grid.
+//!   Left off a grid row's first tile goes to the box level with it, and right or
+//!   left off a box to the grid tile beside it or at the far end.
 //!
 //! A compare shot leaves them all out (`oag-game --original-menu`), so the
 //! disc's own tiles, ADHOC and CROSS-PLAY included, draw and answer as authored.
@@ -574,11 +575,17 @@ impl Frontend {
         if input.is_pressed(Button::Right) {
             input.consume_press(Button::Right);
             self.touch.pad_cursor = true;
-            self.touch.selected = step(self.touch.selected, true).unwrap_or(self.touch.selected);
+            let by_index = step(self.touch.selected, true);
+            self.touch.selected = column_neighbour(&tiles, self.touch.selected, true)
+                .or(by_index)
+                .unwrap_or(self.touch.selected);
         } else if input.is_pressed(Button::Left) {
             input.consume_press(Button::Left);
             self.touch.pad_cursor = true;
-            self.touch.selected = step(self.touch.selected, false).unwrap_or(self.touch.selected);
+            let by_index = step(self.touch.selected, false);
+            self.touch.selected = column_neighbour(&tiles, self.touch.selected, false)
+                .or(by_index)
+                .unwrap_or(self.touch.selected);
         } else if input.is_pressed(Button::Down) || input.is_pressed(Button::Up) {
             let down = input.is_pressed(Button::Down);
             input.consume_press(if down { Button::Down } else { Button::Up });
@@ -1115,6 +1122,48 @@ fn vertical_neighbour(rects: &[[f32; 4]], from: usize, down: bool) -> Option<usi
             let row = 0.5 * from_rect[3].min(rect[3]);
             (at != from && dy >= row).then_some((at, dy + 2.0 * (x - fx).abs()))
         })
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(at, _)| at)
+}
+
+/// Where left or right goes between this build's left column and the grid, by the picture:
+/// off a column box onto the grid tile beside it, and left off the first tile of a grid row
+/// onto the column box level with it. `None` for every other move, which keeps the file's
+/// order.
+fn column_neighbour(tiles: &[Tile], from: usize, right: bool) -> Option<usize> {
+    let centre = |rect: [f32; 4]| (rect[0] + rect[2] * 0.5, rect[1] + rect[3] * 0.5);
+    let origin = tiles.get(from)?;
+    let (fx, fy) = centre(origin.rect);
+    let live = |column: bool| {
+        tiles
+            .iter()
+            .enumerate()
+            .filter(move |(_, tile)| !tile.disabled && tile.column == column)
+    };
+    let nearest = |column: bool| {
+        live(column)
+            .map(|(at, tile)| {
+                let (x, y) = centre(tile.rect);
+                // Off the column's left edge the walk comes round to the far side.
+                let dx = if right { (x - fx).abs() } else { -x };
+                (at, dx + 2.0 * (y - fy).abs())
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(at, _)| at)
+    };
+    if origin.column {
+        return nearest(false);
+    }
+    let row_starts = !right
+        && !live(false).any(|(_, tile)| {
+            let (x, y) = centre(tile.rect);
+            x < fx && (y - fy).abs() < 0.5 * origin.rect[3]
+        });
+    if !row_starts {
+        return None;
+    }
+    live(true)
+        .map(|(at, tile)| (at, (centre(tile.rect).1 - fy).abs()))
         .min_by(|a, b| a.1.total_cmp(&b.1))
         .map(|(at, _)| at)
 }
