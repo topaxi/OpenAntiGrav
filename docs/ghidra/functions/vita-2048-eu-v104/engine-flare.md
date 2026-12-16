@@ -117,7 +117,7 @@ their alpha at `+0x190` is unread.
 `Title::flare`'s `sprite_law` is `Window` on 2048 (`crates/raceplay/src/load/flare_sprite.rs`) and `Falloff`
 on HD and Omega; `oag_fx::exhaust::hd::SpriteTuning` reads the constants off the disc. Pinned by
 `vita_2048_sprite_flare_ground_truth` and the window-law unit tests; reverting 2048 to `Falloff` turns the first red.
-Not implemented: the occlusion ratio, the chromatic dispersion, the 0.2 s ramp from `+0x104`, and the depth bias.
+Not implemented: the chromatic dispersion and the depth bias. The occlusion ratio and the 0.2 s ramp are below.
 `Flare Size Clamp` is drawn (the bottom edge's NDC length, `0x812724c6`..`0x8127265e`).
 
 Sixteen race pairs re-rendered on a copy of the set, main against this change, mean grey: fourteen fall (by up to
@@ -128,9 +128,65 @@ column of the ranked thread (the original brighter by 50 or more at x0-720 y140-
 dominated by other bright differences in the same box. Before the size clamp the far-left rival box ran 9 to 11 grey
 bright; with it the rival boxes are at or below main.
 
+## The visibility ratio and the ramp (2026-12-16, lane `2048-flare-occlusion`)
+
+**Why the glow looked static.** `alpha = min(walk * window * facing, 0.75)`: the walk is 0.7 to 1.0 and a rival inside
+the window and roughly facing the camera multiplies by about 1, so the product sat on `Opacity Max` for most of the walk
+and the noise never showed. On the Mall grid (tick 178 to 298, rival 3 at 106 units, rival 4 at 84, rival 6 at 43) the
+old alpha was 0.75 on 37 of 39 readings (the other two 0.72 and 0.73). The walk itself advanced every tick (it never
+reset); the clamp hid it. With the query's ratio in the product the value drops below the ceiling and moves.
+
+| Mall grid, rival 4 (84 units) | tick 178 | 198 | 218 | 238 | 258 | 278 | 288 | 298 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| old alpha, `min(base, 0.75)` | 0.75 | 0.75 | 0.75 | 0.75 | 0.75 | 0.75 | 0.75 | 0.75 |
+| ratio read | 0.61 | 0.66 | 0.63 | 0.64 | 0.63 | 0.64 | 0.52 | 0.41 |
+| new alpha, `min(base * ratio, 0.75)` | 0.53 | 0.51 | 0.54 | 0.56 | 0.55 | 0.57 | 0.48 | 0.39 |
+
+**How the ratio is found.** The sun flare's occlusion pass (`oag_fx::sun_flare`, shader `sun_occlusion.wesl`) writes one
+texel per craft slot next to the sun's, in the same pass, on the frame it is drawn: the share of a 32 x 32 grid over a
+disc whose depth passes `probe depth <= scene depth` (samples off the frame fail). The disc is the authored
+`Flare Occluder Radius` 1.2 (radius 0.6, as the sun's disc takes `size / 2`) at the flare moved 0.75 world units back
+along the node, projected like the sun's probe. Nothing is read back to the CPU and nothing waits for the GPU. 2048's
+sprite quads leave the shared mesh pass for the sun flare's pass over the resolved scene, depth-tested there against the
+same depth (less, no write): `sun_flare.wesl` takes `alpha = min(base * ratio, Opacity Max)`, draws nothing at a ratio
+of 0.1 or less, then sizes the quad by `Radius Min + jitter * Max Radius Jitter + Radius * alpha` and the `Flare Size
+Clamp`. The CPU hands over `base = walk * window * facing * ramp` (`Sprite::base_alpha`), the jitter and the constants;
+every other title keeps its law and its path (the HD grid shots are 0 changed pixels, `anulpha-pass` and
+`chenghou-project`). A circuit that clears `Use Lens Flare` still gets the pipeline, with no sun quads.
+The ramp is `clamp(age * 5, 0, 1)` with the age in seconds since the race loaded (`+0x104` is never written).
+
+**Ratios on the Mall grid, ours beside the original's live reads** (tick 178; ours read back from the occlusion target
+with a throwaway debug copy, not kept):
+
+| rival, distance | ours | original boot 1 | original boot 2 |
+| --- | ---: | ---: | ---: |
+| 146 | 1.00 | - | - |
+| 125 | 0.51 | 0.59 (at 126) | 0.26 |
+| 106 | 0.87 | 0.20 | 0.60 |
+| 84 | 0.61 | 0.61 | 0.59 |
+| 67 | 0.90 | - | - |
+| 43 | 1.00 | - | 0.97 |
+| 31 | 1.00 | - | 1.00 |
+
+The original's two boots disagree with each other by as much as with ours (0.20 against 0.60 for the same slot), the
+grid poses differ, and the original reads a hardware occlusion query that counts raster samples, ours a 32 x 32 grid of
+depth probes. The pattern holds: the far rivals are partly hidden, the near ones whole. No constant was fitted.
+
+**What did not move.** The sixteen pairs re-rendered on a copy, main against this change: 0 to 0.2 grey lower in mean
+(`mall` 17.20 to 17.19, `empire-climb` 13.42 to 13.41), a few hundred pixels changed on each. The `flares` column
+(theirs brighter by 50 or more, x0-720 y140-245, as a share of the box) moves by 0.00 to +0.08 points on every pair: our
+glows are slightly dimmer where the original's are brighter, so the column does not close. The remaining gap at the
+grid is the long streak across the road: on `mall` the original's line is a dim red (mean red 114 on the line row, 34
+over the row six pixels above) and ours a saturated red-orange (160 and 104), about three times the excess with the same
+sprite positions and widths. The ratio does not account for it: ours multiplies the same alpha to the same ceiling in
+both. Open and unmeasured on this page: whether the batcher's fragment program squares the texel as `LensFlare_fp` does
+(see "Not read"), the chromatic dispersion, and the depth bias.
+
 ## Cross-title
 
-- **Omega: checked, applies, not wired.** Its executable registers the same `Flare Start Dist` and `Fade In Dist`
+
+- **Omega: checked, applies, not wired.** The pipeline is shared (`oag_fx::sun_flare`), so a title that gets the `Window` law
+  and a tweaks file with `Flare Occluder Radius` gets the ratio with no new code. Its executable registers the same `Flare Start Dist` and `Fade In Dist`
   settings and names two tuning files (`app/data/ShipEffectsTweaks/ShipEffectsTweaks_HDFURY.txt` and `..._2048.txt`);
   which craft reads which, and Omega's own draw function, are unread, so ours keeps HD's law there.
 - **HD: different law** (fade out 15 to 30, `cos^32`), measured.
