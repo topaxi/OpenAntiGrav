@@ -48,12 +48,15 @@ be deleted (`<cache dir>/oag/ffmpeg`).
 ## 2. Make the "images" folder and put your files in it
 
 **On a desktop you can skip this section.** Start the program with no game
-and its first screen offers ADD A GAME (the system's own file window),
+and its first screen offers ADD GAME, DLC OR MOD (the system's own file window),
 OPEN GAMES FOLDER and QUIT; a game file dropped on the window does the same as
-ADD A GAME. The screen makes the games folder itself, tells you what the file
+ADD GAME, DLC OR MOD. The screen makes the games folder itself, tells you what the file
 costs in disk space, and lets you choose between copying (the original stays) and
 moving it (the original goes once the copy is whole and recognised). A game added
-this way is still there at the next start. How it behaves, and why a cancelled
+this way is still there at the next start. **With a game installed, the same button sits under
+the chooser's cards (and the list)**, so a second game, a DLC pack or a mod is added the same way
+(see "Downloadable extras" below and [mods](../tools/mods.md)): the program tells them apart by
+what the file holds, not its name, and puts each in the folder it already reads. How it behaves, and why a cancelled
 or failed add leaves nothing behind: [the launcher](../ui/launcher.md), "Adding a
 game". The rest of this section is the same thing done by hand.
 
@@ -88,7 +91,7 @@ That is `C:\Users\<your name>\AppData\Roaming\oag\images`.
    (`%LOCALAPPDATA%\oag\logs\oag-game.log`). Started from Command Prompt or
    PowerShell it prints `--help` and the log there, after the prompt has come back
    (a terminal does not wait for a window program).
-3. *A window says "NO GAME YET".* Press ADD A GAME and choose your file, or drop
+3. *A window says "NO GAME YET".* Press ADD GAME, DLC OR MOD and choose your file, or drop
    it on the window.
 
 ### macOS
@@ -137,9 +140,9 @@ processor, so a normal PC needs the plain `linux-x86_64` AppImage.
 ### Android
 
 No computer is needed. Install the app (step 1) and start it. With no game on the
-phone it opens a screen headed NO GAME YET with one button, ADD A GAME:
+phone it opens a screen headed NO GAME YET with one button, ADD GAME, DLC OR MOD:
 
-1. Tap **ADD A GAME**. Android's own file picker opens.
+1. Tap **ADD GAME, DLC OR MOD**. Android's own file picker opens.
 2. Browse to your game file (`.chd`, `.iso`, `.vpk`, `.zip`, or for Omega its `.pkg`
    files, chosen together) and tap it. Pick from Downloads or any folder or app the
    picker offers. The app asks for no storage permission: the picker hands it just
@@ -178,7 +181,7 @@ picker. See [Android](../tools/android.md).
 
 **Three likely problems (Android)**
 
-1. *The app shows "NO GAME YET".* No game is in its folder. Tap ADD A GAME, or push
+1. *The app shows "NO GAME YET".* No game is in its folder. Tap ADD GAME, DLC OR MOD, or push
    one with `adb` as above.
 2. *"INSTALL_FAILED_UPDATE_INCOMPATIBLE" when updating.* The new APK was
    signed with another key. Uninstalling the old app deletes its files,
@@ -281,7 +284,10 @@ gives way to a `.pkg` pair ([PS4 packages](../formats/ps4-package.md)).
 ### Downloadable extras (Pulse DLC)
 
 Pulse's add-on zips go in a folder called `dlc` next to `images` (for example
-`~/.local/share/oag/dlc`, or `dlc` beside the AppImage). Not re-verified for this page. See
+`~/.local/share/oag/dlc`, or `dlc` beside the AppImage), or are added from the chooser with
+ADD GAME, DLC OR MOD, which recognises a Pulse or Pure pack by its contents, says which game it is
+for (also when that game is not installed yet) and puts it there. An encrypted Pure pack is refused
+the same way as below. Not re-verified for this page. See
 [DLC packs](../formats/dlc-pack.md).
 
 **Pure's add-on zips that are still encrypted** are not read. Starting Pure with one in the
@@ -325,7 +331,7 @@ Deck), or the app icon (Android). A window opens.
 - **Nothing found**: a dark screen headed `NO DISC IMAGE FOUND`. It says "put
   your own game files in this folder", spells out the folder for your computer,
   and lists the file endings that work. Press Escape to quit. (Seen 2026-10-07 on Linux
-  in a 1280x720 window. Android shows the NO GAME YET screen with ADD A GAME instead.)
+  in a 1280x720 window. Android shows the NO GAME YET screen with ADD GAME, DLC OR MOD instead.)
 
 Controls: arrow keys or WASD steer, X or Return thrust, Q and E are the air
 brakes, Escape goes back. A gamepad works with no setup.
@@ -491,7 +497,7 @@ read as it is, and so is a plain `.zip` of the same files, by what it holds
 rather than its name: a file manager's `name.vpk.zip` (Windows hides the ending,
 so a renamed zip often is one), a zip made from the game's folder itself (one
 wrapping folder is tolerated) and a Finder zip's `__MACOSX` and `.DS_Store`
-entries are all read. ADD A GAME stores such a file as `name.vpk`. A zip that
+entries are all read. ADD GAME, DLC OR MOD stores such a file as `name.vpk`. A zip that
 merely contains a disc image is not read (it is refused as not a game; unpack it
 first): put it in `data/images/` or name it. A patch `.vpk` and DLC
 `.vpk` files of the same game beside it are mounted behind it and are not listed

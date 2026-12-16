@@ -119,6 +119,7 @@ pub fn search(bases: &[PathBuf]) -> Vec<Found> {
         let mut here: Vec<PathBuf> = read
             .flatten()
             .map(|entry| entry.path())
+            .filter(|path| !is_hidden(path))
             .flat_map(|path| candidates(&path))
             .collect();
         here.sort();
@@ -130,6 +131,13 @@ pub fn search(bases: &[PathBuf]) -> Vec<Found> {
         }
     }
     out
+}
+
+/// Whether an entry's name starts with a dot: not the player's own, and for `.oag-adding` (where an
+/// add stages its files) not whole yet.
+fn is_hidden(path: &Path) -> bool {
+    path.file_name()
+        .is_some_and(|name| name.to_string_lossy().starts_with('.'))
 }
 
 /// What a directory entry offers as mods.

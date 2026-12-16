@@ -247,6 +247,9 @@ pub fn same_volume(file: &Path, dir: &Path) -> bool {
 pub struct Progress {
     /// Bytes written (or, for a rename, counted as written when it is done).
     pub done: AtomicU64,
+    /// Bytes the add will have written when it ends. Raised when a file has to be copied a second
+    /// time, onto another drive than the staging folder, so a percentage never passes 100.
+    pub total: AtomicU64,
     /// Set to stop at the next chunk.
     pub cancel: AtomicBool,
 }
@@ -279,22 +282,61 @@ pub fn add(
     progress: &Progress,
     accept: &dyn Fn(&[PathBuf]) -> Result<(), String>,
 ) -> Outcome {
-    add_with(sources, target, mode, progress, accept, true)
+    add_with(
+        sources,
+        target,
+        mode,
+        progress,
+        &|staged| accept(staged).map(|()| target.to_path_buf()),
+        Ways::default(),
+    )
 }
 
-/// [`add`], where `rename` says whether a same-volume move may be a rename: a test turns it off to
-/// run the copying move on one file system.
+/// [`add`] for files whose kind is only known once they are whole: they are staged under
+/// `staging_in` (a folder on the volume the destinations are on), and `judge` names the folder the
+/// set is placed in, or says `Err(reason)` and nothing is placed. The destination is made when it
+/// is missing.
+pub fn add_into(
+    sources: &[&dyn Source],
+    staging_in: &Path,
+    mode: Mode,
+    progress: &Progress,
+    judge: &dyn Fn(&[PathBuf]) -> Result<PathBuf, String>,
+) -> Outcome {
+    add_with(sources, staging_in, mode, progress, judge, Ways::default())
+}
+
+/// How an add moves a file, so a test can run what a real second drive does on one file system.
+#[derive(Clone, Copy)]
+struct Ways {
+    /// Whether a same-volume move may be a rename: a test turns it off to run the copying move.
+    rename: bool,
+    /// The rename itself.
+    mv: fn(&Path, &Path) -> io::Result<()>,
+}
+
+impl Default for Ways {
+    fn default() -> Self {
+        Self {
+            rename: true,
+            mv: |from, to| std::fs::rename(from, to),
+        }
+    }
+}
+
+/// [`add`], with its ways of moving a file given.
 fn add_with(
     sources: &[&dyn Source],
     target: &Path,
     mode: Mode,
     progress: &Progress,
-    accept: &dyn Fn(&[PathBuf]) -> Result<(), String>,
-    rename: bool,
+    accept: &dyn Fn(&[PathBuf]) -> Result<PathBuf, String>,
+    ways: Ways,
 ) -> Outcome {
     let run = Run {
         staging: target.join(STAGING),
-        rename,
+        ways,
+        beside: std::cell::RefCell::new(Vec::new()),
     };
     let outcome = run.go(sources, target, mode, progress, accept);
     run.clean();
@@ -303,7 +345,42 @@ fn add_with(
 
 struct Run {
     staging: PathBuf,
-    rename: bool,
+    ways: Ways,
+    /// The staging folders made inside destinations on another drive than [`Run::staging`].
+    beside: std::cell::RefCell<Vec<PathBuf>>,
+}
+
+/// A file put in its final place.
+enum Placed {
+    /// Renamed: the file is no longer where it was.
+    Moved { to: PathBuf, from: PathBuf },
+    /// Copied across drives: the original is still where it was.
+    Copied { to: PathBuf, from: PathBuf },
+}
+
+impl Placed {
+    fn to(&self) -> &Path {
+        match self {
+            Self::Moved { to, .. } | Self::Copied { to, .. } => to,
+        }
+    }
+
+    /// Puts back what a later failure leaves half placed: a renamed file returns, a copy goes.
+    fn undo(self) {
+        match self {
+            Self::Moved { to, from } => {
+                let _ = std::fs::rename(to, from);
+            }
+            Self::Copied { to, .. } => {
+                let _ = std::fs::remove_file(to);
+            }
+        }
+    }
+}
+
+/// Whether a rename failed only because the two places are on different drives.
+fn crosses_drives(error: &io::Error) -> bool {
+    error.kind() == io::ErrorKind::CrossesDevices
 }
 
 enum Stop {
@@ -324,7 +401,7 @@ impl Run {
         target: &Path,
         mode: Mode,
         progress: &Progress,
-        accept: &dyn Fn(&[PathBuf]) -> Result<(), String>,
+        accept: &dyn Fn(&[PathBuf]) -> Result<PathBuf, String>,
     ) -> Outcome {
         match self.stage_and_place(sources, target, mode, progress, accept) {
             Ok(outcome) => outcome,
@@ -341,12 +418,13 @@ impl Run {
         target: &Path,
         mode: Mode,
         progress: &Progress,
-        accept: &dyn Fn(&[PathBuf]) -> Result<(), String>,
+        accept: &dyn Fn(&[PathBuf]) -> Result<PathBuf, String>,
     ) -> Result<Outcome, Stop> {
         std::fs::create_dir_all(target)?;
         let plan = plan(sources, target);
-        if mode == Mode::Move && plan.same_volume && self.rename {
-            return rename_all(sources, &plan, target, progress, accept);
+        progress.total.store(plan.total, Ordering::Relaxed);
+        if mode == Mode::Move && plan.same_volume && self.ways.rename {
+            return self.rename_all(sources, &plan, progress, accept);
         }
 
         // What an earlier run left: partial copies of ours, never an original and never a game.
@@ -360,18 +438,27 @@ impl Run {
             staged.push(to);
         }
 
-        accept(&staged).map_err(Stop::Failed)?;
-
-        let mut placed: Vec<(PathBuf, PathBuf)> = Vec::new();
-        for (from, name) in staged.iter().zip(&plan.names) {
-            let to = free_name(target, name);
-            if let Err(error) = std::fs::rename(from, &to) {
-                for (to, from) in placed.iter().rev() {
-                    let _ = std::fs::rename(to, from);
-                }
-                return Err(error.into());
+        let dest = accept(&staged).map_err(|why| {
+            // A refusal asked for by the player's cancel is the cancel.
+            if progress.cancel.load(Ordering::Relaxed) {
+                Stop::Cancelled
+            } else {
+                Stop::Failed(why)
             }
-            placed.push((to, from.clone()));
+        })?;
+        std::fs::create_dir_all(&dest)?;
+
+        let mut placed: Vec<Placed> = Vec::new();
+        for (from, name) in staged.iter().zip(&plan.names) {
+            match self.place(from, &dest, name, progress) {
+                Ok(done) => placed.push(done),
+                Err(stop) => {
+                    placed.into_iter().rev().for_each(Placed::undo);
+                    return Err(stop);
+                }
+            }
+            // Whole in its place: the staged copy has done its work, and its room is free again.
+            let _ = std::fs::remove_file(from);
         }
         // Whole and in place: a moved original goes now, never before.
         let mut left_behind = Vec::new();
@@ -383,47 +470,101 @@ impl Run {
             }
         }
         Ok(Outcome::Added {
-            files: placed.into_iter().map(|(to, _)| to).collect(),
+            files: placed.iter().map(|p| p.to().to_path_buf()).collect(),
+            left_behind,
+        })
+    }
+
+    /// `from` in `dest` under `name` (or the first free `name (n)`). A rename when both are on one
+    /// drive. When they are not, the file is copied into a staging folder on the destination's own
+    /// drive and renamed from there, so it is whole before it has its final name.
+    fn place(
+        &self,
+        from: &Path,
+        dest: &Path,
+        name: &str,
+        progress: &Progress,
+    ) -> Result<Placed, Stop> {
+        let to = free_name(dest, name);
+        match (self.ways.mv)(from, &to) {
+            Ok(()) => Ok(Placed::Moved {
+                to,
+                from: from.to_path_buf(),
+            }),
+            Err(error) if crosses_drives(&error) => {
+                let source = FileSource::new(from)?;
+                let beside = dest.join(STAGING);
+                if free_space(dest).is_some_and(|free| free < source.len()) {
+                    return Err(Stop::Failed("the disk is full".to_string()));
+                }
+                std::fs::create_dir_all(&beside)?;
+                self.beside.borrow_mut().push(beside.clone());
+                progress.total.fetch_add(source.len(), Ordering::Relaxed);
+                let whole = beside.join(to.file_name().unwrap_or_default());
+                copy(&source, &whole, progress)?;
+                if let Err(error) = std::fs::rename(&whole, &to) {
+                    let _ = std::fs::remove_file(&whole);
+                    return Err(error.into());
+                }
+                Ok(Placed::Copied {
+                    to,
+                    from: from.to_path_buf(),
+                })
+            }
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    /// A move on one volume: nothing is written, so nothing is staged. The originals are judged
+    /// where they lie (whole, unchanged, an update still beside its game), then renamed to their
+    /// final names; a rename that fails puts the ones already moved back. A destination on another
+    /// drive than the originals is copied to, and the original goes after every file is placed.
+    fn rename_all(
+        &self,
+        sources: &[&dyn Source],
+        plan: &Plan,
+        progress: &Progress,
+        accept: &dyn Fn(&[PathBuf]) -> Result<PathBuf, String>,
+    ) -> Result<Outcome, Stop> {
+        let originals: Vec<PathBuf> = sources
+            .iter()
+            .filter_map(|s| s.path().map(Path::to_path_buf))
+            .collect();
+        let dest = accept(&originals).map_err(Stop::Failed)?;
+        std::fs::create_dir_all(&dest)?;
+        let mut placed: Vec<Placed> = Vec::new();
+        for (from, name) in originals.iter().zip(&plan.names) {
+            match self.place(from, &dest, name, progress) {
+                Ok(done) => placed.push(done),
+                Err(stop) => {
+                    placed.into_iter().rev().for_each(Placed::undo);
+                    return Err(stop);
+                }
+            }
+        }
+        let mut left_behind = Vec::new();
+        for done in &placed {
+            if let Placed::Copied { from, .. } = done
+                && std::fs::remove_file(from).is_err()
+            {
+                left_behind.push(from.clone());
+            }
+        }
+        progress
+            .done
+            .store(progress.total.load(Ordering::Relaxed), Ordering::Relaxed);
+        Ok(Outcome::Added {
+            files: placed.iter().map(|p| p.to().to_path_buf()).collect(),
             left_behind,
         })
     }
 
     fn clean(&self) {
         let _ = std::fs::remove_dir_all(&self.staging);
-    }
-}
-
-/// A move on one volume: nothing is written, so nothing is staged. The originals are judged where
-/// they lie (whole, unchanged, an update still beside its game), then renamed to their final names;
-/// a rename that fails puts the ones already moved back.
-fn rename_all(
-    sources: &[&dyn Source],
-    plan: &Plan,
-    target: &Path,
-    progress: &Progress,
-    accept: &dyn Fn(&[PathBuf]) -> Result<(), String>,
-) -> Result<Outcome, Stop> {
-    let originals: Vec<PathBuf> = sources
-        .iter()
-        .filter_map(|s| s.path().map(Path::to_path_buf))
-        .collect();
-    accept(&originals).map_err(Stop::Failed)?;
-    let mut placed: Vec<(PathBuf, PathBuf)> = Vec::new();
-    for (from, name) in originals.iter().zip(&plan.names) {
-        let to = free_name(target, name);
-        if let Err(error) = std::fs::rename(from, &to) {
-            for (to, from) in placed.iter().rev() {
-                let _ = std::fs::rename(to, from);
-            }
-            return Err(error.into());
+        for beside in self.beside.borrow().iter() {
+            let _ = std::fs::remove_dir_all(beside);
         }
-        placed.push((to, from.clone()));
     }
-    progress.done.store(plan.total, Ordering::Relaxed);
-    Ok(Outcome::Added {
-        files: placed.into_iter().map(|(to, _)| to).collect(),
-        left_behind: Vec::new(),
-    })
 }
 
 /// `name` in `dir`, or `name (2)`, `name (3)`... when the folder already has one.

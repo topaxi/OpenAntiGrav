@@ -52,7 +52,7 @@ use oag_display::space::SCREEN;
 
 mod add;
 pub mod dialog;
-pub use add::{Added, Checked, Verdict, name_verdict, trouble_reason, verdict};
+pub use add::{Added, Checked, Folders, Kind, Verdict, name_verdict, trouble_reason, verdict};
 pub mod art;
 pub(crate) mod backdrop;
 pub mod cards;
@@ -449,10 +449,15 @@ impl Launcher {
             }
             return None;
         }
+        if self.update_add_button(input) {
+            return None;
+        }
         if self.is_cards() {
             return self.update_cards(input);
         }
-        if input.take(Button::Down) {
+        if input.take(Button::Down)
+            && !(self.cursor_is_last_selectable() && self.reach_add_button())
+        {
             self.step(1);
         }
         if input.take(Button::Up) {
@@ -494,6 +499,9 @@ impl Launcher {
             if pointer.clicked && hit {
                 self.cancel_index();
             }
+            return None;
+        }
+        if self.pointer_add_button(pointer) {
             return None;
         }
         if self.is_cards() {
@@ -558,10 +566,14 @@ impl Launcher {
     }
 }
 
-/// Removes what a killed or crashed add left behind: the half copies in the games folder's
-/// staging folder. Run once at start, before the games folder is read.
-pub fn clean_leftovers() {
-    oag_install::clean_leftovers(&oag_source::source::games_folder());
+/// Removes what a killed or crashed add left behind: the half copies in the staging folder of the
+/// games, DLC and mods folders. Run once at start, before they are read.
+pub fn clean_leftovers(folders: &Folders) {
+    for folder in [&folders.games, &folders.dlc, &folders.mods] {
+        if !folder.as_os_str().is_empty() {
+            oag_install::clean_leftovers(folder);
+        }
+    }
 }
 
 /// The lines for a desktop build started with nothing to play: a double-click
@@ -614,6 +626,7 @@ pub fn draw_list(launcher: &Launcher) -> Vec<Draw> {
     }
     let mut out = list_draw(launcher);
     launcher.draw_cancel(&mut out);
+    launcher.draw_add_button(&mut out);
     with_drop_note(launcher, out, SCREEN.1 - 34.0)
 }
 
@@ -636,6 +649,7 @@ pub fn draw(launcher: &Launcher, sheet: &oag_hud::sprite::Sheet) -> Vec<Draw> {
         // Under the heading: the foot of the screen is the captions'.
         let mut out = launcher.draw_cards(sheet);
         launcher.draw_cancel(&mut out);
+        launcher.draw_add_button(&mut out);
         return with_drop_note(launcher, out, 24.0);
     }
     draw_list(launcher)
@@ -689,7 +703,8 @@ fn list_draw(launcher: &Launcher) -> Vec<Draw> {
 
     for (index, row) in launcher.rows().iter().enumerate() {
         let y = FIRST_ROW + index as f32 * ROW;
-        let selected = index == launcher.cursor() && row.is_selectable();
+        let selected =
+            index == launcher.cursor() && row.is_selectable() && !launcher.add_button_focused();
         let colour = if !row.is_selectable() {
             UNAVAILABLE_COLOUR
         } else if selected {

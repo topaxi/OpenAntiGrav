@@ -165,6 +165,15 @@ impl Session {
                 if std::mem::take(&mut stage.quit) {
                     self.quit = true;
                 }
+                if let Some(mods) = stage.reloaded.take()
+                    && let Some(pending) = &mut self.pending
+                    && matches!(
+                        pending.menu_source,
+                        crate::app::prepare::MenuSource::Mods(_)
+                    )
+                {
+                    pending.menu_source = crate::app::prepare::MenuSource::Mods(mods);
+                }
                 stage.picked.take()
             }
             _ => None,

@@ -280,9 +280,12 @@ fn a_move_that_has_to_copy_judges_a_staged_copy_and_removes_the_original_last() 
                 staged[0].starts_with(to.join(STAGING)),
                 from.join("g.iso").exists(),
             ));
-            Ok(())
+            Ok(to.to_path_buf())
         },
-        false,
+        Ways {
+            rename: false,
+            ..Ways::default()
+        },
     );
     assert!(matches!(out, Outcome::Added { .. }), "{out:?}");
     assert_eq!(
@@ -328,7 +331,10 @@ fn every_failed_move_leaves_the_originals_where_and_as_they_were() {
         Mode::Move,
         &Progress::default(),
         &|_| Err("no".into()),
-        false,
+        Ways {
+            rename: false,
+            ..Ways::default()
+        },
     );
     assert_eq!(out, Outcome::Failed("no".into()));
     assert_eq!(bytes(&from, "a.iso"), vec![7u8; 10]);
@@ -466,4 +472,185 @@ fn a_stream_that_fails_midway_or_is_cut_short_places_nothing() {
         "{out:?}"
     );
     assert!(listing(to.path()).is_empty());
+}
+
+#[test]
+fn a_set_judged_whole_is_placed_in_the_folder_the_judge_names_and_staged_beside_the_games() {
+    let from = scratch("into-from");
+    let root = scratch("into-root");
+    let images = root.join("images");
+    let dlc = root.join("dlc");
+    let source = file(&from, "pack.zip", 4000);
+    let staged_seen = std::sync::Mutex::new(Vec::new());
+    let out = add_into(
+        &[&source],
+        &images,
+        Mode::Copy,
+        &Progress::default(),
+        &|staged| {
+            *staged_seen.lock().unwrap() = staged.to_vec();
+            Ok(dlc.clone())
+        },
+    );
+    let Outcome::Added { files, .. } = out else {
+        panic!("added: {out:?}")
+    };
+    assert_eq!(files, vec![dlc.join("pack.zip")]);
+    assert!(staged_seen.lock().unwrap()[0].starts_with(images.join(STAGING)));
+    assert_eq!(
+        listing(&images),
+        Vec::<String>::new(),
+        "nothing of it left in images"
+    );
+    assert_eq!(listing(&dlc), ["pack.zip"]);
+    assert!(from.join("pack.zip").exists(), "a copy keeps the original");
+}
+
+#[test]
+fn a_set_the_judge_refuses_leaves_no_folder_and_the_original_where_it_was() {
+    let from = scratch("into-refused-from");
+    let root = scratch("into-refused-root");
+    let source = file(&from, "notes.zip", 100);
+    let out = add_into(
+        &[&source],
+        &root.join("images"),
+        Mode::Move,
+        &Progress::default(),
+        &|_| Err("not for this".to_string()),
+    );
+    assert_eq!(out, Outcome::Failed("not for this".to_string()));
+    assert!(!root.join("dlc").exists());
+    assert!(
+        from.join("notes.zip").exists(),
+        "a refused move keeps the original"
+    );
+    assert_eq!(listing(&root.join("images")), Vec::<String>::new());
+}
+
+/// Two drives on one file system: a rename between `a` and `b` fails as a real one does, and a
+/// rename inside either works.
+fn two_drives_apart(from: &Path, to: &Path) -> io::Result<()> {
+    let drive = |p: &Path| p.components().any(|c| c.as_os_str() == "drive-b");
+    if drive(from) != drive(to) {
+        return Err(io::ErrorKind::CrossesDevices.into());
+    }
+    std::fs::rename(from, to)
+}
+
+fn across() -> Ways {
+    Ways {
+        mv: two_drives_apart,
+        ..Ways::default()
+    }
+}
+
+#[test]
+fn a_destination_on_another_drive_is_copied_to_whole_before_it_has_its_name() {
+    let root = scratch("drives-copy");
+    let images = root.join("drive-a/images");
+    let dlc = root.join("drive-b/dlc");
+    let from = root.join("drive-a/downloads");
+    std::fs::create_dir_all(&from).unwrap();
+    let source = file(&from, "pack.zip", 9000);
+    let progress = Progress::default();
+    let seen = std::sync::Mutex::new(Vec::new());
+    let out = add_with(
+        &[&source],
+        &images,
+        Mode::Copy,
+        &progress,
+        &|_| Ok(dlc.clone()),
+        across(),
+    );
+    let Outcome::Added { files, .. } = out else {
+        panic!("added: {out:?}")
+    };
+    seen.lock().unwrap().extend(files.iter().cloned());
+    assert_eq!(files, vec![dlc.join("pack.zip")]);
+    assert_eq!(std::fs::metadata(&files[0]).unwrap().len(), 9000);
+    assert_eq!(listing(&dlc), ["pack.zip"], "no staging left on drive b");
+    assert_eq!(listing(&images), Vec::<String>::new(), "none on drive a");
+    assert_eq!(
+        progress.total.load(Ordering::Relaxed),
+        18000,
+        "two copies were made, and the percentage counts both"
+    );
+    assert_eq!(progress.done.load(Ordering::Relaxed), 18000);
+    assert!(from.join("pack.zip").exists());
+}
+
+#[test]
+fn a_move_to_another_drive_removes_the_original_only_after_the_copy_is_in_place() {
+    let root = scratch("drives-move");
+    let from = root.join("drive-a/downloads");
+    let mods = root.join("drive-b/mods");
+    std::fs::create_dir_all(&from).unwrap();
+    let source = file(&from, "m.oagmod", 500);
+    let original_there = std::sync::atomic::AtomicBool::new(false);
+    let out = add_with(
+        &[&source],
+        &root.join("drive-a/images"),
+        Mode::Move,
+        &Progress::default(),
+        &|originals| {
+            original_there.store(originals[0].exists(), Ordering::Relaxed);
+            Ok(mods.clone())
+        },
+        across(),
+    );
+    assert!(matches!(out, Outcome::Added { .. }), "{out:?}");
+    assert!(
+        original_there.load(Ordering::Relaxed),
+        "judged where it lay"
+    );
+    assert_eq!(listing(&mods), ["m.oagmod"]);
+    assert!(!from.join("m.oagmod").exists(), "removed after the copy");
+}
+
+#[test]
+fn a_cancel_while_copying_across_drives_leaves_nothing_on_either() {
+    let root = scratch("drives-cancel");
+    let from = root.join("drive-a/downloads");
+    let dlc = root.join("drive-b/dlc");
+    std::fs::create_dir_all(&from).unwrap();
+    let source = file(&from, "pack.zip", 100);
+    let progress = Arc::new(Progress::default());
+    let out = add_with(
+        &[&source],
+        &root.join("drive-a/images"),
+        Mode::Move,
+        &progress,
+        &|_| {
+            // The player stops it once the file is judged: the copy across never starts.
+            progress.cancel.store(true, Ordering::Relaxed);
+            Ok(dlc.clone())
+        },
+        across(),
+    );
+    assert_eq!(out, Outcome::Cancelled);
+    assert_eq!(listing(&dlc), Vec::<String>::new());
+    assert_eq!(listing(&root.join("drive-a/images")), Vec::<String>::new());
+    assert!(from.join("pack.zip").exists(), "the original stays");
+}
+
+#[test]
+fn a_copy_across_drives_that_cannot_start_places_nothing_and_keeps_the_original() {
+    let root = scratch("drives-fail");
+    let from = root.join("drive-a/downloads");
+    let dlc = root.join("drive-b/dlc");
+    std::fs::create_dir_all(&from).unwrap();
+    let source = file(&from, "pack.zip", 100);
+    std::fs::create_dir_all(&dlc).unwrap();
+    std::fs::write(dlc.join(STAGING), "in the way").unwrap();
+    let out = add_with(
+        &[&source],
+        &root.join("drive-a/images"),
+        Mode::Move,
+        &Progress::default(),
+        &|_| Ok(dlc.clone()),
+        across(),
+    );
+    assert!(matches!(out, Outcome::Failed(_)), "{out:?}");
+    assert_eq!(listing(&dlc), [STAGING], "only what was already there");
+    assert!(from.join("pack.zip").exists());
 }

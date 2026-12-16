@@ -108,12 +108,21 @@ fn walk(dir: &Path, depth: usize, out: &mut Vec<Pack>, seen: &mut Vec<PathBuf>) 
     let mut children: Vec<PathBuf> = entries
         .flatten()
         .map(|e| e.path())
-        .filter(|p| p.is_dir())
+        .filter(|p| p.is_dir() && !is_hidden(p))
         .collect();
     children.sort();
     for child in children {
         walk(&child, depth + 1, out, seen);
     }
+}
+
+/// Whether `path` is a folder the player did not make for packs: one whose name starts with a dot.
+/// An add in progress stages its files in one (`oag_install::STAGING`), and a walk must never
+/// mount or unpack what is only half written.
+#[must_use]
+pub fn is_hidden(path: &Path) -> bool {
+    path.file_name()
+        .is_some_and(|name| name.to_string_lossy().starts_with('.'))
 }
 
 /// Opens every archive directly inside `dir`, or `None` if there are none.

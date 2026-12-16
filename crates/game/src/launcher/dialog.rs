@@ -32,7 +32,10 @@ pub fn pick_files(title: &str) -> Picked {
     let chosen = pollster::block_on(
         rfd::AsyncFileDialog::new()
             .set_title(title)
-            .add_filter("Game files", &["chd", "iso", "vpk", "zip", "pkg"])
+            .add_filter(
+                "Game, DLC or mod files",
+                &["chd", "iso", "vpk", "zip", "pkg", "oagmod"],
+            )
             .pick_files(),
     );
     match chosen {

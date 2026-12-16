@@ -14,6 +14,15 @@ This page also settles a question the repository had open in four places - which
 platform ships `Auricom`, `Harimau`, `Icaras` and `Mirage`. See
 [the roster](#the-roster-and-the-name-that-hid-it).
 
+## Adding a pack from the chooser
+
+The launcher's ADD GAME, DLC OR MOD button recognises a pack by its contents
+(`oag_source::dlc::probe`: a zip with a WAD-headed member; a plain `pi.wad` is Pure's, an encrypted one
+is refused with the boot NOTICE's sentence), says which game it is for, and puts the zip in the DLC
+folder (`<data dir>/oag/dlc`, or the first folder of the list the run resolved). The scan skips a
+dot-named folder, so a staged zip is never unpacked early ([launcher](../ui/launcher.md),
+"Adding a game"). A loose `.edat` dropped alone is not taken.
+
 ## Layout
 
 A download is a `.zip` holding one folder named for the title id, and five

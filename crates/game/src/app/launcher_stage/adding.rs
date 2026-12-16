@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
+use std::sync::mpsc;
 
 use oag_install::{FileSource, Mode, Outcome, Progress, Source, StreamSource};
 use oag_mobile::documents::{self, Document, Trouble};
@@ -13,7 +14,7 @@ use oag_thread::Task;
 
 use super::LauncherStage;
 use crate::launcher::dialog::{self, Picked};
-use crate::launcher::{self, Added, Checked};
+use crate::launcher::{self, Added, Checked, Folders, Kind};
 
 /// What is in flight.
 #[derive(Default)]
@@ -22,6 +23,8 @@ pub(super) struct Jobs {
     check: Option<Task<Checked>>,
     copy: Option<Copy>,
     folder: Option<Task<bool>>,
+    /// Reading the mods again after one was added: what the run's menus are built from.
+    register: Option<Task<Option<Box<crate::mods::Mods>>>>,
     /// The documents the phone's picker handed over, by the stand-in path the launcher knows each
     /// by (no file exists there): read as streams, never moved.
     documents: HashMap<PathBuf, Document>,
@@ -31,12 +34,52 @@ struct Copy {
     task: Task<Added>,
     progress: Arc<Progress>,
     total: u64,
+    /// What the worker asks the player, once the staged file is read and is a mod or DLC.
+    asks: mpsc::Receiver<Question>,
+    /// The player's answer, which the worker waits for.
+    answers: mpsc::Sender<bool>,
+}
+
+/// What a copy worker puts to the player: the name and the notes the desktop's question carries.
+struct Question {
+    game: String,
+    notes: Vec<String>,
+}
+
+/// How often a worker waiting for the player looks at the cancel flag.
+const WAIT_STEP: std::time::Duration = std::time::Duration::from_millis(100);
+
+/// The worker's side of the question: sends it, then waits for the answer. A cancel, a gone stage
+/// or a closed channel is a no. The frame thread never waits here.
+fn ask_player(
+    asks: &mpsc::Sender<Question>,
+    answers: &mpsc::Receiver<bool>,
+    progress: &Progress,
+    question: Question,
+) -> bool {
+    if asks.send(question).is_err() {
+        return false;
+    }
+    loop {
+        if progress.cancel.load(Ordering::Relaxed) {
+            return false;
+        }
+        match answers.recv_timeout(WAIT_STEP) {
+            Ok(answer) => return answer,
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+            Err(mpsc::RecvTimeoutError::Disconnected) => return false,
+        }
+    }
 }
 
 impl Jobs {
     /// Whether a worker is running.
     pub(super) fn busy(&self) -> bool {
-        self.pick.is_some() || self.check.is_some() || self.copy.is_some() || self.folder.is_some()
+        self.pick.is_some()
+            || self.check.is_some()
+            || self.copy.is_some()
+            || self.folder.is_some()
+            || self.register.is_some()
     }
 
     /// Stops a copy, for a window that is closing.
@@ -53,6 +96,9 @@ impl LauncherStage {
         let launcher = &mut self.launcher;
         let jobs = &mut self.adding;
 
+        if let Some(mut task) = jobs.register.take_if(|t| t.is_finished()) {
+            self.reloaded = task.join().and_then(Result::ok).flatten();
+        }
         if let Some(mut task) = jobs.folder.take_if(|t| t.is_finished())
             && task.join().and_then(Result::ok) != Some(true)
         {
@@ -99,11 +145,12 @@ impl LauncherStage {
         if jobs.check.is_none()
             && let Some(files) = launcher.take_check_request()
         {
-            let target = launcher.games_folder().to_path_buf();
+            let folders = launcher.folders().clone();
+            let installed = launcher.installed_games();
             let words = launcher.words();
             let documents = jobs.documents.clone();
             jobs.check = Some(Task::spawn("check-files", move || {
-                check(&files, &target, &words, &documents)
+                check(&files, &folders, &installed, &words, &documents)
             }));
         }
 
@@ -111,9 +158,15 @@ impl LauncherStage {
             if launcher.copy_cancelled() {
                 copy.progress.cancel.store(true, Ordering::Relaxed);
             }
+            if let Ok(Question { game, notes }) = copy.asks.try_recv() {
+                launcher.set_confirm(game, notes);
+            }
+            if let Some(answer) = launcher.take_confirm_answer() {
+                let _ = copy.answers.send(answer);
+            }
             let done = copy.progress.done.load(Ordering::Relaxed);
-            launcher
-                .set_copy_percent((done.saturating_mul(100) / copy.total.max(1)).min(100) as u8);
+            let total = copy.progress.total.load(Ordering::Relaxed).max(copy.total);
+            launcher.set_copy_percent((done.saturating_mul(100) / total.max(1)).min(100) as u8);
             if copy.task.is_finished() {
                 let mut copy = jobs.copy.take().expect("a copy was running");
                 documents::keep_awake(false);
@@ -123,6 +176,15 @@ impl LauncherStage {
                     .join()
                     .and_then(Result::ok)
                     .unwrap_or_else(|| Added::Failed("the copy stopped".to_string()));
+                if matches!(
+                    added,
+                    Added::Done {
+                        kind: Kind::Mod,
+                        ..
+                    }
+                ) {
+                    jobs.register = Some(Task::spawn("reload-mods", reload_mods));
+                }
                 if let Some(source) = launcher.finish_add(added) {
                     self.picked = Some(source);
                 }
@@ -130,19 +192,34 @@ impl LauncherStage {
             return;
         }
         if let Some((files, mode, game, total)) = launcher.take_copy_request() {
-            let target = launcher.games_folder().to_path_buf();
+            let folders = launcher.folders().clone();
+            let installed = launcher.installed_games();
             let words = launcher.words();
             documents::keep_awake(true);
             let progress = Arc::new(Progress::default());
             let shared = progress.clone();
             let documents = jobs.documents.clone();
+            let (ask, asks) = mpsc::channel();
+            let (answers, answered) = mpsc::channel();
             let task = Task::spawn("add-game", move || {
-                copy(&files, &target, mode, &shared, &words, &game, &documents)
+                let confirm = |game: String, notes: Vec<String>| {
+                    ask_player(&ask, &answered, &shared, Question { game, notes })
+                };
+                let adding = Adding {
+                    folders: &folders,
+                    installed: &installed,
+                    words: &words,
+                    documents: &documents,
+                    confirm: &confirm,
+                };
+                copy(&files, mode, &shared, &game, &adding)
             });
             jobs.copy = Some(Copy {
                 task,
                 progress,
                 total,
+                asks,
+                answers,
             });
         }
         if launcher.take_quit() {
@@ -154,40 +231,55 @@ impl LauncherStage {
 /// Judges the files and, for a game, prices the add.
 fn check(
     files: &[PathBuf],
-    target: &std::path::Path,
+    folders: &Folders,
+    installed: &[String],
     words: &launcher::package::Words,
     documents: &HashMap<PathBuf, Document>,
 ) -> Checked {
+    let target = folders.games.as_path();
     if files.iter().all(|f| documents.contains_key(f)) {
         return check_documents(files, target, words, documents);
     }
-    let inside = |f: &PathBuf| {
+    let inside = |f: &PathBuf, folder: &std::path::Path| {
         f.parent()
             .and_then(|p| std::fs::canonicalize(p).ok())
-            .zip(std::fs::canonicalize(target).ok())
+            .zip(std::fs::canonicalize(folder).ok())
             .is_some_and(|(a, b)| a == b)
     };
-    if files.iter().all(inside) {
+    if files.iter().all(|f| inside(f, target)) {
         let rows = launcher::survey(files)
             .into_iter()
             .filter(|row| listed(std::path::Path::new(&row.source)))
             .collect();
         return Checked::Already(rows);
     }
-    match launcher::verdict(files, target, words) {
-        launcher::Verdict::Refused(lines) => Checked::Refused(lines),
-        launcher::Verdict::Game { name } => {
-            let sources: Vec<FileSource> = match files.iter().map(FileSource::new).collect() {
-                Ok(sources) => sources,
-                Err(error) => return Checked::Refused(vec![error.to_string()]),
-            };
-            let refs: Vec<&dyn Source> = sources.iter().map(|s| s as &dyn Source).collect();
-            Checked::Ask {
-                files: files.to_vec(),
-                game: name,
-                plan: oag_install::plan(&refs, target),
-            }
-        }
+    let verdict = launcher::verdict(files, target, installed, words);
+    let folder = extra_folder(verdict.kind(), folders);
+    if folder.is_some_and(|folder| files.iter().all(|f| inside(f, folder))) {
+        return Checked::Placed;
+    }
+    if let launcher::Verdict::Refused(lines) = verdict {
+        return Checked::Refused(lines);
+    }
+    let sources: Vec<FileSource> = match files.iter().map(FileSource::new).collect() {
+        Ok(sources) => sources,
+        Err(error) => return Checked::Refused(vec![error.to_string()]),
+    };
+    let refs: Vec<&dyn Source> = sources.iter().map(|s| s as &dyn Source).collect();
+    Checked::Ask {
+        files: files.to_vec(),
+        game: verdict.name().to_string(),
+        plan: oag_install::plan(&refs, folder.unwrap_or(target)),
+        notes: verdict.notes(words),
+    }
+}
+
+/// The folder a DLC pack or a mod goes in, which is not the games folder.
+fn extra_folder(kind: Option<Kind>, folders: &Folders) -> Option<&std::path::Path> {
+    match kind {
+        Some(Kind::Dlc) => Some(&folders.dlc),
+        Some(Kind::Mod) => Some(&folders.mods),
+        Some(Kind::Game) | None => None,
     }
 }
 
@@ -237,6 +329,7 @@ fn check_documents(
         files: files.to_vec(),
         game,
         plan: oag_install::plan(&refs, target),
+        notes: Vec::new(),
     }
 }
 
@@ -298,38 +391,105 @@ fn listed(path: &std::path::Path) -> bool {
         || oag_source::source::is_listed_ps4_package(path)
 }
 
-fn copy(
-    files: &[PathBuf],
-    target: &std::path::Path,
-    mode: Mode,
-    progress: &Progress,
-    words: &launcher::package::Words,
-    game: &str,
-    documents: &HashMap<PathBuf, Document>,
-) -> Added {
-    let sources = sources_for(files, documents, words);
+/// What the copy worker judges and places by.
+struct Adding<'a> {
+    folders: &'a Folders,
+    installed: &'a [String],
+    words: &'a launcher::package::Words,
+    documents: &'a HashMap<PathBuf, Document>,
+    /// Asks the player whether a staged mod or DLC pack, found in a picked document, goes in
+    /// (what it is could not be said before the copy). Called on the worker; it waits.
+    confirm: &'a dyn Fn(String, Vec<String>) -> bool,
+}
+
+fn copy(files: &[PathBuf], mode: Mode, progress: &Progress, game: &str, adding: &Adding) -> Added {
+    let sources = sources_for(files, adding.documents, adding.words);
     if sources.len() != files.len() {
         return Added::Failed("a file cannot be read".to_string());
     }
+    let from_document = files.iter().any(|f| adding.documents.contains_key(f));
+    add_sources(&sources, files, from_document, mode, progress, game, adding)
+}
+
+/// [`copy`] over sources already opened: a test supplies a document's bytes here.
+fn add_sources(
+    sources: &[Box<dyn Source>],
+    files: &[PathBuf],
+    from_document: bool,
+    mode: Mode,
+    progress: &Progress,
+    game: &str,
+    adding: &Adding,
+) -> Added {
+    let Adding {
+        folders,
+        installed,
+        words,
+        confirm,
+        ..
+    } = adding;
     let refs: Vec<&dyn Source> = sources.iter().map(|s| s.as_ref()).collect();
-    // The title's own name, once the copy is read: a picked document was asked about by file name.
-    let named = std::cell::RefCell::new(None);
-    let accept = |staged: &[PathBuf]| match launcher::verdict(staged, target, words) {
-        launcher::Verdict::Game { name } => {
-            *named.borrow_mut() = Some(name);
-            Ok(())
+    // What it turned out to be, once the copy is read: a picked document was asked about by file
+    // name, and which folder it goes in is only known now.
+    let judged = std::cell::RefCell::new(None);
+    let judge = |staged: &[PathBuf]| {
+        let verdict = launcher::verdict(staged, &folders.games, installed, words);
+        if from_document && matches!(verdict.kind(), Some(Kind::Dlc | Kind::Mod)) {
+            let sure = confirm(verdict.name().to_string(), verdict.notes(words));
+            if !sure {
+                progress.cancel.store(true, Ordering::Relaxed);
+                return Err(String::new());
+            }
         }
-        // The sentence this goes into ends with its own full stop.
-        launcher::Verdict::Refused(lines) => {
-            Err(lines.join(" ").trim().trim_end_matches('.').to_string())
-        }
+        let folder = match verdict.kind() {
+            Some(Kind::Game) => folders.games.clone(),
+            Some(Kind::Dlc) => folders.dlc.clone(),
+            Some(Kind::Mod) => folders.mods.clone(),
+            // The sentence this goes into ends with its own full stop.
+            None => {
+                let launcher::Verdict::Refused(lines) = &verdict else {
+                    unreachable!("a verdict with no kind is a refusal")
+                };
+                return Err(lines.join(" ").trim().trim_end_matches('.').to_string());
+            }
+        };
+        *judged.borrow_mut() = Some(verdict);
+        Ok(folder)
     };
-    match oag_install::add(&refs, target, mode, progress, &accept) {
+    // A file whose kind is known before the copy is staged on the drive it goes to; a document is
+    // staged in the games folder, and copied again if its folder is on another drive.
+    let staging_in = if from_document {
+        &folders.games
+    } else {
+        let known = launcher::verdict(files, &folders.games, installed, words);
+        extra_folder(known.kind(), folders).unwrap_or(&folders.games)
+    };
+    match oag_install::add_into(&refs, staging_in, mode, progress, &judge) {
         Outcome::Added { files, left_behind } => {
-            let paths: Vec<PathBuf> = files.into_iter().filter(|f| listed(f)).collect();
+            let verdict = judged.into_inner();
+            // What the player is told was added, which is not always where it went.
+            let kind = match &verdict {
+                Some(launcher::Verdict::Dlc { .. }) => Kind::Dlc,
+                Some(launcher::Verdict::Mod { .. }) => Kind::Mod,
+                _ => Kind::Game,
+            };
+            let (rows, for_game) = match &verdict {
+                Some(launcher::Verdict::Dlc { game, .. }) => (Vec::new(), Some(*game)),
+                Some(launcher::Verdict::Mod { .. }) => (Vec::new(), None),
+                _ => {
+                    let paths: Vec<PathBuf> = files.into_iter().filter(|f| listed(f)).collect();
+                    (launcher::survey(&paths), None)
+                }
+            };
             Added::Done {
-                game: named.into_inner().unwrap_or_else(|| game.to_string()),
-                rows: launcher::survey(&paths),
+                kind,
+                game: verdict
+                    .as_ref()
+                    .map(|v| v.name().to_string())
+                    .filter(|name| !name.is_empty())
+                    .unwrap_or_else(|| game.to_string()),
+                rows,
+                for_game,
                 left_behind,
             }
         }
@@ -338,55 +498,21 @@ fn copy(
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn document(name: &str, len: u64) -> Document {
-        Document {
-            uri: format!("content://docs/{name}"),
-            name: name.to_string(),
-            len,
+/// The mods read again, so one just added is in the menus the run builds and its fallback entries
+/// are part of the archives every title opens (as at the start of the run, and as a switch on the
+/// MODS page mounts them).
+fn reload_mods() -> Option<Box<crate::mods::Mods>> {
+    match crate::mods::Mods::load_for_profile() {
+        Ok(mods) => {
+            mods.for_loads().register();
+            Some(Box::new(mods))
+        }
+        Err(why) => {
+            log::warn!("mods: the added mod is not in this run's menus: {why:#}");
+            None
         }
     }
-
-    #[test]
-    fn two_documents_of_one_name_get_two_stand_in_paths() {
-        let (files, map) = stand_ins(vec![
-            document("game.chd", 1),
-            document("game.chd", 2),
-            document("a/b.iso", 3),
-        ]);
-        assert_eq!(files.len(), 3);
-        assert_eq!(map.len(), 3, "no stand-in shared: {files:?}");
-        assert_eq!(files[1], PathBuf::from("document/game.chd (2)"));
-        assert_eq!(files[2], PathBuf::from("document/a-b.iso"));
-        assert_eq!(map[&files[1]].len, 2);
-    }
-
-    #[test]
-    fn a_document_is_asked_about_by_name_and_size_and_is_never_a_move() {
-        let (files, map) = stand_ins(vec![document("Pulse (EU).chd", 209_641_140)]);
-        let to = oag_testdata::scratch::dir("adding-document");
-        let words = launcher::package::Words::default();
-        let Checked::Ask { game, plan, .. } = check(&files, to.path(), &words, &map) else {
-            panic!("a .chd document is asked about")
-        };
-        assert_eq!(game, "Pulse (EU)");
-        assert_eq!(plan.total, 209_641_140);
-        assert!(!plan.same_volume, "a stream cannot be renamed");
-        assert_eq!(plan.needed(Mode::Move), plan.total);
-        assert!(plan.free.is_some(), "the free space is the games folder's");
-    }
-
-    #[test]
-    fn a_document_that_is_not_a_kind_of_game_file_is_refused_before_any_copy() {
-        let (files, map) = stand_ins(vec![document("holiday.jpg", 5)]);
-        let to = oag_testdata::scratch::dir("adding-document-refused");
-        let words = launcher::package::Words::default();
-        let Checked::Refused(lines) = check(&files, to.path(), &words, &map) else {
-            panic!("a picture is not a game")
-        };
-        assert!(lines.join(" ").contains("holiday.jpg"), "{lines:?}");
-    }
 }
+
+#[cfg(test)]
+mod tests;

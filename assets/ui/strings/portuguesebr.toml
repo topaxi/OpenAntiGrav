@@ -618,20 +618,21 @@ OAG_LAUNCHER_QUIT = { text = "ESC SAIR", human = false }
 # Adding a game from the chooser (`crates/game/src/launcher/add.rs`).
 OAG_ADD_HEADING = { text = "NENHUM JOGO AINDA", human = false }
 OAG_ADD_INTRO = { text = "Adicione sua própria cópia de um jogo Wipeout para jogar.", human = false }
-OAG_ADD_BUTTON_ADD = { text = "ADICIONAR JOGO", human = false }
+OAG_ADD_BUTTON_ADD = { text = "ADICIONAR JOGO, DLC OU MOD", human = false }
 OAG_ADD_BUTTON_FOLDER = { text = "ABRIR PASTA DE JOGOS", human = false }
 OAG_ADD_BUTTON_QUIT = { text = "SAIR", human = false }
-OAG_ADD_KINDS = { text = "Pulse, Pure e HD: .iso ou .chd. 2048: .vpk ou .zip. Omega: .pkg, com a atualização se você tiver.", human = false }
-OAG_ADD_DROP = { text = "Você também pode soltar um arquivo de jogo aqui.", human = false }
+OAG_ADD_KINDS = { text = "Pulse, Pure e HD: .iso ou .chd. 2048: .vpk ou .zip. Omega: .pkg, com a atualização se você tiver. DLC: .zip. Mods: .zip ou .oagmod.", human = false }
+OAG_ADD_DROP = { text = "Você também pode soltar um arquivo aqui.", human = false }
 OAG_ADD_NO_DIALOG = { text = "A janela de arquivos não abriu. Use ABRIR PASTA DE JOGOS e coloque seu jogo lá.", human = false }
-OAG_ADD_NO_PICKER = { text = "O seletor de arquivos não abriu. Tente ADICIONAR JOGO de novo.", human = false }
+OAG_ADD_NO_DIALOG_DROP = { text = "A janela de arquivos não abriu. Solte o arquivo nesta janela.", human = false }
+OAG_ADD_NO_PICKER = { text = "O seletor de arquivos não abriu. Tente ADICIONAR JOGO, DLC OU MOD de novo.", human = false }
 OAG_ADD_ASK_HEAD = { text = "ADICIONAR {game}", human = false }
 OAG_ADD_ASK_SPACE = { text = "Espaço necessário: {need}. Espaço livre: {free}.", human = false }
 OAG_ADD_ASK_SAME_DRIVE = { text = "Mover não precisa de espaço extra.", human = false }
 OAG_ADD_BUTTON_MOVE = { text = "MOVER", human = false }
 OAG_ADD_BUTTON_COPY = { text = "COPIAR, MANTER O ORIGINAL", human = false }
 OAG_ADD_BUTTON_CANCEL = { text = "CANCELAR", human = false }
-OAG_ADD_MOVE_NOTE = { text = "O arquivo vai para a pasta de jogos. Ele não ficará mais no lugar antigo.", human = false }
+OAG_ADD_MOVE_NOTE = { text = "O arquivo vai para a pasta do OpenAntiGrav. Ele não ficará mais no lugar antigo.", human = false }
 OAG_ADD_NO_ROOM = { text = "Não há espaço livre suficiente para copiar. Libere espaço ou mova o arquivo.", human = false }
 OAG_ADD_COPYING = { text = "Copiando... {percent}%", human = false }
 OAG_ADD_MOVING = { text = "Movendo... {percent}%", human = false }
@@ -639,7 +640,7 @@ OAG_ADD_CANCELLED = { text = "Cancelado. Seu arquivo original não foi alterado.
 OAG_ADD_FAILED = { text = "Não funcionou: {reason}. Seu arquivo original não foi alterado.", human = false }
 OAG_ADD_DONE = { text = "{game} está pronto para jogar.", human = false }
 OAG_ADD_DONE_LEFT = { text = "{game} está pronto para jogar. Não foi possível remover o original: {file}", human = false }
-OAG_ADD_NOT_A_GAME = { text = "Este arquivo não é um jogo que o OpenAntiGrav consiga rodar.", human = false }
+OAG_ADD_NOT_A_GAME = { text = "Este arquivo não é um jogo, DLC ou mod que o OpenAntiGrav consiga usar.", human = false }
 OAG_ADD_FILE_WONT_OPEN = { text = "Não foi possível abrir o arquivo. Ele pode ter sido movido ou removido.", human = false }
 OAG_ADD_FILE_CUT_SHORT = { text = "Não foi possível ler o arquivo até o fim. Ele pode ter sido movido ou removido.", human = false }
 OAG_ADD_FILE_UNREADABLE = { text = "Não foi possível ler o arquivo.", human = false }
@@ -650,6 +651,17 @@ OAG_ADD_BUTTON_OK = { text = "OK", human = false }
 OAG_ADD_NO_ROOM_NONE = { text = "Não há espaço livre suficiente, nem para mover. Libere espaço e tente de novo.", human = false }
 OAG_ADD_DROP_NOTE = { text = "Solte o arquivo para adicioná-lo.", human = false }
 OAG_ADD_FOLDER_FAILED = { text = "A pasta de jogos não abriu. Ela fica aqui: {folder}", human = false }
+OAG_ADD_KIND_DLC = { text = "Este é um DLC para {game}.", human = false }
+OAG_ADD_DLC_NO_GAME = { text = "{game} ainda não está na sua pasta de jogos. Adicione-o para jogar este DLC.", human = false }
+OAG_ADD_KIND_MOD = { text = "Este é um mod.", human = false }
+OAG_ADD_KIND_MOD_CODE = { text = "Este é um mod. Ele roda código próprio dentro do jogo, em uma sandbox.", human = false }
+OAG_ADD_KIND_PACK = { text = "Este é um pacote de texturas.", human = false }
+OAG_ADD_DONE_DLC = { text = "{name} foi adicionado. {for} vai usá-lo.", human = false }
+OAG_ADD_DONE_MOD = { text = "{name} foi adicionado. Procure em MODS.", human = false }
+OAG_ADD_DONE_EXTRA_LEFT = { text = "{name} foi adicionado. Não foi possível remover o original: {file}", human = false }
+OAG_ADD_ALREADY_PLACED = { text = "Este arquivo já está na pasta dele.", human = false }
+OAG_ADD_MIXED = { text = "Estes arquivos não são todos do mesmo tipo. Adicione um jogo, DLC e mods um de cada vez.", human = false }
+OAG_ADD_MOD_UNREADABLE = { text = "Este não é um mod que o OpenAntiGrav consiga ler.", human = false }
 
 OAG_LAUNCHER_ENCRYPTED = { text = "Esta imagem de PS3 está criptografada. O OpenAntiGrav precisa de uma imagem descriptografada ou de uma pasta do jogo extraída do seu próprio disco.", human = false }
 

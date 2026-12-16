@@ -46,7 +46,7 @@ manifest, one library, the one `classes.dex` and the signature, nothing else.
    (or copy the file over and open it with "install unknown apps" allowed for the
    file manager).
 3. Add a game the player owns. With none installed the app opens its first screen, and
-   ADD A GAME ("Adding a game" below) does it with no computer. From a computer, copy a
+   ADD GAME, DLC OR MOD ("Adding a game" below) does it with no computer. From a computer, copy a
    disc image into the app's files directory instead. The app creates it on first launch;
    `adb shell mkdir -p` makes it earlier:
 
@@ -326,7 +326,7 @@ What a first launch does, as opposed to a desktop run (2026-10-07):
   computer first. See "Pre-converted caches".
 - **No disc image: the first screen.** With nothing under the search path a phone cannot
   print `resolve`'s message anywhere, so the chooser shows the add-a-game first screen
-  (NO GAME YET, ADD A GAME; "Adding a game" below, [launcher](../ui/launcher.md), "Adding a
+  (NO GAME YET, ADD GAME, DLC OR MOD; "Adding a game" below, [launcher](../ui/launcher.md), "Adding a
   game"). It replaced the `adb push` text; the log still names the games folder searched.
 - **Audio.** cpal's AAudio on the S24 reports `f32` as the default and then
   refuses it (`IllegalArgument`), which used to leave the whole session silent.
@@ -350,16 +350,26 @@ the player adds one without a computer.
 **The buttons a player sees, in order** (English; the first screen is the same one the desktop shows,
 minus what a phone cannot do):
 
-1. NO GAME YET, with one button: **ADD A GAME**. (OPEN GAMES FOLDER is hidden: the games folder is
+1. NO GAME YET, with one button: **ADD GAME, DLC OR MOD**. (OPEN GAMES FOLDER is hidden: the games folder is
    app-private on Android 11 and later and no file manager opens it. QUIT is hidden: a phone has none.
    The drop line is hidden: nothing is dropped on a touch screen.)
 2. Android's own file picker (the system's, not ours). The player browses to a `.chd`, `.iso`,
-   `.vpk`, `.zip` or `.pkg` and taps it; several files can be chosen at once (Omega is two `.pkg`).
+   `.vpk`, `.zip`, `.pkg` or `.oagmod` and taps it; several files can be chosen at once (Omega is two
+   `.pkg`). A picked file is judged on its staged copy: a game stays in the games folder, a DLC pack or
+   a mod moves from the staging folder to the DLC or mods folder (`oag_install::add_into`). With a game
+   installed the same button is on the chooser, under the cards. A mod or a DLC pack inside a
+   picked `.zip` is found on the staged copy, and then the screen asks again: its heading and the same
+   sentences the desktop's question carries (that it is a mod, that it runs its own code in the
+   sandbox; which game a DLC pack is for), with **OK** and **CANCEL**. Only OK places it. CANCEL,
+   back, a closed app and a window the platform took away (`Suspended`) each answer no, and nothing
+   is kept in any staging folder. The copy worker waits for the answer, the frame does not
+   (`app/launcher_stage/adding.rs`, `ask_player`); type-checked with `cargo ndk check`, not run on a phone.
 3. The question: ADD <FILE NAME>, "Space needed: X. Space free: Y." (free is the app's games folder's),
    then **COPY, KEEP THE ORIGINAL** and **CANCEL**. There is no MOVE: a picked document is not a file
    the app can rename or remove.
 4. "Copying... N%" with a progress bar and **CANCEL**.
-5. "<game> is ready to play." and **OK**, which starts the game. A refusal, a failure or a cancel ends
+5. "<game> is ready to play." and **OK**, which starts the game (for a DLC pack or a mod, "<name> is
+   added." and **OK**, back to the chooser). A refusal, a failure or a cancel ends
    in a sentence and **OK**, which returns to step 1.
 
 **How it is wired.**
@@ -392,7 +402,9 @@ minus what a phone cannot do):
   it is judged on the staged copy, as every add already is: a non-game is reported after its copy with
   nothing placed, and a name that is not a kind of game file (`.jpg`) is refused before any copy.
 - **The copy** runs on the `add-game` worker (`app/launcher_stage/adding.rs`), into `.oag-adding/`
-  in the games folder, whole and judged before it is renamed into place. The screen is kept on while it
+  in the games folder, whole and judged before it is renamed into place (a DLC or mods folder on
+  another drive than the games folder is copied to a second time, see [launcher](../ui/launcher.md),
+  "Adding a game", step 3). The screen is kept on while it
   runs (`FLAG_KEEP_SCREEN_ON`).
 - **Several files at once** reach the app through the picker's `ClipData`: two `.chd` picked together
   on the S21 showed "Space needed: 409 MB" and both were copied (each is a game of its own; the

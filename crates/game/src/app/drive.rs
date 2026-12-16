@@ -1002,12 +1002,21 @@ fn chooser_screen(stage: &LauncherStage) -> Screen {
             .collect();
         (rows, launcher.cursor())
     };
-    let focus = rows.get(at).map(|focused| Focus {
-        index: focused.index,
-        id: focused.id.clone(),
-        label: focused.label.clone(),
-        setting: None,
-    });
+    let focus = match launcher.add_button_focus() {
+        // The chooser's own button comes after its games.
+        Some(label) => Some(Focus {
+            index: rows.len(),
+            id: Some("add".to_string()),
+            label,
+            setting: None,
+        }),
+        None => rows.get(at).map(|focused| Focus {
+            index: focused.index,
+            id: focused.id.clone(),
+            label: focused.label.clone(),
+            setting: None,
+        }),
+    };
     Screen {
         kind: "launcher".to_string(),
         id: "launcher".to_string(),

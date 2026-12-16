@@ -217,6 +217,65 @@ fn holds_encrypted_pure_archive(zip: &Path) -> bool {
     false
 }
 
+/// What a downloaded zip holds, judged by its members' own bytes and no extension.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Content {
+    /// A pack for Wipeout Pulse: a WAD archive that is not named `pi.wad`.
+    Pulse,
+    /// A pack for Wipeout Pure: a plain `pi.wad` ([`is_pure_pack`]).
+    Pure,
+    /// A Pure pack whose `pi.wad` is still encrypted: refused, see [`encrypted_pack_warning`].
+    PureEncrypted,
+}
+
+impl Content {
+    /// The game this pack is for.
+    #[must_use]
+    pub fn title(self) -> Option<&'static oag_title::Title> {
+        crate::title::by_slug(match self {
+            Self::Pulse => "wipeout-pulse",
+            Self::Pure | Self::PureEncrypted => "wipeout-pure",
+        })
+    }
+}
+
+/// What `zip` is as a pack, or `None` when it is not one (a mod, a texture pack, a zipped game).
+///
+/// Reads headers only and writes nothing, where [`ensure_extracted`] unpacks: the answer to give a
+/// player before anything is copied. The same tests the scan applies, in the same order.
+#[must_use]
+pub fn probe(zip: &Path) -> Option<Content> {
+    use std::io::Read as _;
+    if holds_encrypted_pure_archive(zip) {
+        return Some(Content::PureEncrypted);
+    }
+    let file = std::fs::File::open(zip).ok()?;
+    let mut archive = zip::ZipArchive::new(std::io::BufReader::new(file)).ok()?;
+    let mut found = None;
+    for index in 0..archive.len() {
+        let Ok(mut member) = archive.by_index(index) else {
+            continue;
+        };
+        let Some(base) = member
+            .enclosed_name()
+            .and_then(|name| name.file_name().map(std::ffi::OsString::from))
+        else {
+            continue;
+        };
+        let mut header = [0u8; oag_formats::wad::HEADER_LEN];
+        if member.read_exact(&mut header).is_err()
+            || oag_formats::wad::Directory::peek_entry_count(&header).is_err()
+        {
+            continue;
+        }
+        if base.eq_ignore_ascii_case(PURE_ARCHIVE_NAME) {
+            return Some(Content::Pure);
+        }
+        found = Some(Content::Pulse);
+    }
+    found
+}
+
 fn name_of(path: &Path) -> String {
     path.file_name()
         .unwrap_or(path.as_os_str())
@@ -243,7 +302,9 @@ fn collect_zips(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
     let mut children = Vec::new();
     for path in entries.flatten().map(|e| e.path()) {
         if path.is_dir() {
-            children.push(path);
+            if !oag_assets::dlc::is_hidden(&path) {
+                children.push(path);
+            }
         } else if is_zip(&path) {
             out.push(path);
         }

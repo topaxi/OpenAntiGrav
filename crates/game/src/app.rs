@@ -758,6 +758,12 @@ fn launch(mut cli: Cli) -> Result<Launch> {
     // is not a choice, and a screen that has to be dismissed before every boot
     // would be a step added to the common case for nothing.
     let chosen = source::explicit(cli.boot.source.as_deref(), settings.source.image.as_deref())?;
+    let add_folders = || {
+        launcher::Folders::resolve(
+            &source::resolve_dlc(&cli.race_setup.dlc, &settings.source.dlc),
+            &oag_mod::mods_search_path(),
+        )
+    };
     // A `--drive` run has no chooser to walk unless it asked for one.
     let scripted = cli.dev.drive()?.is_some() && !cli.boot.launcher;
     if scripted && let Some(source) = &chosen {
@@ -772,7 +778,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
             Some(launcher::Launcher::new(rows))
         }
         _ => {
-            launcher::clean_leftovers();
+            launcher::clean_leftovers(&add_folders());
             let paths = source::candidates();
             // Silent on an empty search path: there is nothing to read, and
             // `resolve`'s own message a moment later names every directory
@@ -856,7 +862,8 @@ fn launch(mut cli: Cli) -> Result<Launch> {
     let cards = launcher::wants_cards(cli.boot.launcher_list, settings.launcher.style);
     let dress = |chooser: launcher::Launcher| {
         let table = oag_ui::strings::project_table(settings.language.as_deref());
-        let chooser = chooser.with_strings(table.clone());
+        let folders = add_folders();
+        let chooser = chooser.with_strings(table.clone()).with_folders(folders);
         if !cards {
             return chooser;
         }

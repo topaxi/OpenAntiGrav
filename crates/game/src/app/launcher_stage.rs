@@ -50,6 +50,8 @@ pub(crate) struct LauncherStage {
     index: Option<Index>,
     /// The add flow's workers.
     adding: adding::Jobs,
+    /// The mods, read again after one was added, for the run's menus to be built from.
+    pub(crate) reloaded: Option<Box<crate::mods::Mods>>,
     /// The player pressed QUIT.
     pub(crate) quit: bool,
 }
@@ -82,6 +84,7 @@ impl LauncherStage {
             renderer,
             launcher,
             picked: None,
+            reloaded: None,
             sheet: Sheet::default(),
             art: None,
             requested: Vec::new(),

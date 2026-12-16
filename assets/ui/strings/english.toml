@@ -810,20 +810,21 @@ OAG_LAUNCHER_ENCRYPTED = { text = "This PS3 image is encrypted. OpenAntiGrav nee
 # Adding a game from the chooser (`crates/game/src/launcher/add.rs`).
 OAG_ADD_HEADING = { text = "NO GAME YET", human = true }
 OAG_ADD_INTRO = { text = "Add your own copy of a Wipeout game to play it.", human = true }
-OAG_ADD_BUTTON_ADD = { text = "ADD A GAME", human = true }
+OAG_ADD_BUTTON_ADD = { text = "ADD GAME, DLC OR MOD", human = true }
 OAG_ADD_BUTTON_FOLDER = { text = "OPEN GAMES FOLDER", human = true }
 OAG_ADD_BUTTON_QUIT = { text = "QUIT", human = true }
-OAG_ADD_KINDS = { text = "Pulse, Pure and HD: .iso or .chd. 2048: .vpk or .zip. Omega: .pkg, with the update if you have it.", human = true }
-OAG_ADD_DROP = { text = "You can also drop a game file here.", human = true }
+OAG_ADD_KINDS = { text = "Pulse, Pure and HD: .iso or .chd. 2048: .vpk or .zip. Omega: .pkg, with the update if you have it. DLC: .zip. Mods: .zip or .oagmod.", human = true }
+OAG_ADD_DROP = { text = "You can also drop a file here.", human = true }
 OAG_ADD_NO_DIALOG = { text = "The file window did not open. Use OPEN GAMES FOLDER and put your game there.", human = true }
-OAG_ADD_NO_PICKER = { text = "The file picker did not open. Try ADD A GAME again.", human = true }
+OAG_ADD_NO_DIALOG_DROP = { text = "The file window did not open. Drop the file on this window instead.", human = true }
+OAG_ADD_NO_PICKER = { text = "The file picker did not open. Try ADD GAME, DLC OR MOD again.", human = true }
 OAG_ADD_ASK_HEAD = { text = "ADD {game}", human = true }
 OAG_ADD_ASK_SPACE = { text = "Space needed: {need}. Space free: {free}.", human = true }
 OAG_ADD_ASK_SAME_DRIVE = { text = "Moving needs no extra space.", human = true }
 OAG_ADD_BUTTON_MOVE = { text = "MOVE", human = true }
 OAG_ADD_BUTTON_COPY = { text = "COPY, KEEP THE ORIGINAL", human = true }
 OAG_ADD_BUTTON_CANCEL = { text = "CANCEL", human = true }
-OAG_ADD_MOVE_NOTE = { text = "The file moves into the games folder. It will no longer be in its old place.", human = true }
+OAG_ADD_MOVE_NOTE = { text = "The file moves into OpenAntiGrav's own folder. It will no longer be in its old place.", human = true }
 OAG_ADD_NO_ROOM = { text = "Not enough free space to copy. Free some space, or move the file.", human = true }
 OAG_ADD_COPYING = { text = "Copying... {percent}%", human = true }
 OAG_ADD_MOVING = { text = "Moving... {percent}%", human = true }
@@ -831,7 +832,7 @@ OAG_ADD_CANCELLED = { text = "Cancelled. Your original file was not changed.", h
 OAG_ADD_FAILED = { text = "That did not work: {reason}. Your original file was not changed.", human = true }
 OAG_ADD_DONE = { text = "{game} is ready to play.", human = true }
 OAG_ADD_DONE_LEFT = { text = "{game} is ready to play. The original could not be removed: {file}", human = true }
-OAG_ADD_NOT_A_GAME = { text = "This file is not a game OpenAntiGrav can play.", human = true }
+OAG_ADD_NOT_A_GAME = { text = "This file is not a game, DLC or mod OpenAntiGrav can use.", human = true }
 OAG_ADD_FILE_WONT_OPEN = { text = "The file could not be opened. It may have been moved or removed.", human = true }
 OAG_ADD_FILE_CUT_SHORT = { text = "The file could not be read to the end. It may have been moved or removed.", human = true }
 OAG_ADD_FILE_UNREADABLE = { text = "The file could not be read.", human = true }
@@ -842,6 +843,17 @@ OAG_ADD_BUTTON_OK = { text = "OK", human = true }
 OAG_ADD_NO_ROOM_NONE = { text = "Not enough free space, even to move. Free some space and try again.", human = true }
 OAG_ADD_DROP_NOTE = { text = "Drop the file to add it.", human = true }
 OAG_ADD_FOLDER_FAILED = { text = "The games folder would not open. It is here: {folder}", human = true }
+OAG_ADD_KIND_DLC = { text = "This is DLC for {game}.", human = true }
+OAG_ADD_DLC_NO_GAME = { text = "{game} is not in your games folder yet. Add it to play this DLC.", human = true }
+OAG_ADD_KIND_MOD = { text = "This is a mod.", human = true }
+OAG_ADD_KIND_MOD_CODE = { text = "This is a mod. It runs its own code inside the game, in a sandbox.", human = true }
+OAG_ADD_KIND_PACK = { text = "This is a texture pack.", human = true }
+OAG_ADD_DONE_DLC = { text = "{name} is added. {for} will use it.", human = true }
+OAG_ADD_DONE_MOD = { text = "{name} is added. Find it under MODS.", human = true }
+OAG_ADD_DONE_EXTRA_LEFT = { text = "{name} is added. The original could not be removed: {file}", human = true }
+OAG_ADD_ALREADY_PLACED = { text = "This file is already in its folder.", human = true }
+OAG_ADD_MIXED = { text = "These files are not all one kind. Add a game, DLC and mods one at a time.", human = true }
+OAG_ADD_MOD_UNREADABLE = { text = "This is not a mod OpenAntiGrav can read.", human = true }
 
 # The title chooser's .vpk refusals (`crates/game/src/launcher/package.rs`).
 OAG_VPK_NEEDS_INDEX = { text = "NEEDS PREPARING", human = false }
