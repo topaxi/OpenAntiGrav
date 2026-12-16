@@ -6,6 +6,11 @@ one shared engine. Pulse is the reference title, the most reverse-engineered
 and the most checked against the original. The others run on the same
 architecture.
 
+**Just want to play?** Follow the
+[Getting Started guide](https://openantigrav.pages.dev/start/) on the website,
+<https://openantigrav.pages.dev/>. This README is mostly for developers and
+packagers.
+
 This is **not** a decompilation. The original executables are a specification:
 behaviour is observed, written down with evidence and a confidence score, then
 rebuilt from scratch. The aim is a game that plays like the original, on code a
@@ -54,8 +59,11 @@ supply your own legally obtained copies. See
 
 ## Play
 
-**Step by step, for Windows, Mac, Linux, Steam Deck and Android:
-[`docs/overview/installing.md`](docs/overview/installing.md).** It covers where
+**New here? Start with the
+[Getting Started guide](https://openantigrav.pages.dev/start/) on the website.**
+
+More detail for Windows, Mac, Linux, Steam Deck and Android is in
+[`docs/overview/installing.md`](docs/overview/installing.md). It covers where
 the game files go on each system and what to do when it says "no disc image
 found".
 
