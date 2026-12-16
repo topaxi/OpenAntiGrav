@@ -201,6 +201,7 @@ pub(super) fn vita_emistint_slots(
 pub(super) fn vita_alpha_lane_slots(
     decoded: &psp2::Model,
     ps4: bool,
+    pictures: &mut super::Pictures,
     textures: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
 ) -> Vec<u32> {
     use psp2::material::Mode;
@@ -235,7 +236,7 @@ pub(super) fn vita_alpha_lane_slots(
                         lineage_blend::inherited(name).is_some()
                             || !*solid
                                 .entry(picture)
-                                .or_insert_with(|| textures(picture).is_some_and(|f| is_solid(&f)))
+                                .or_insert_with(|| solid_picture(picture, pictures, textures))
                     })
                 }
                 _ => false,
@@ -249,12 +250,26 @@ pub(super) fn vita_alpha_lane_slots(
         .collect()
 }
 
-/// Whether every texel of a `.gxt`'s picture authors alpha 255. A file this cannot read is not.
-fn is_solid(gxt: &[u8]) -> bool {
-    oag_texture::gxt::Gxt::parse(gxt)
-        .ok()
-        .and_then(|parsed| parsed.only()?.to_rgba(gxt).ok())
-        .is_some_and(|texels| texels.iter().all(|t| t[3] == u8::MAX))
+/// Whether every texel of the picture at `path` authors alpha 255, its decode kept in
+/// `pictures` for the draws that bind it, so the build reads the file once. A file this
+/// cannot read or decode is not solid.
+fn solid_picture(
+    path: &str,
+    pictures: &mut super::Pictures,
+    textures: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
+) -> bool {
+    let Some((texture, form)) =
+        textures(path).and_then(|blob| super::decode_texture_form(path, &blob))
+    else {
+        return false;
+    };
+    let solid = matches!(&texture.texels, crate::mesh::Texels::Rgba8(rgba)
+        if rgba.as_chunks::<4>().0.iter().all(|t| t[3] == u8::MAX));
+    pictures.entry(path.to_string()).or_insert_with(|| {
+        let texture = crate::mesh_render::offer_to_texture_sink(texture);
+        Ok((std::sync::Arc::new(texture), form))
+    });
+    solid
 }
 
 /// The slot bits [`vita_alpha_lane_slots`] gave `material`.
