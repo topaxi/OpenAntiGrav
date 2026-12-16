@@ -22,8 +22,8 @@ pub(super) struct Jobs {
     check: Option<Task<Checked>>,
     copy: Option<Copy>,
     folder: Option<Task<bool>>,
-    /// Mounting a mod just added.
-    register: Option<Task<()>>,
+    /// Reading the mods again after one was added: what the run's menus are built from.
+    register: Option<Task<Option<Box<crate::mods::Mods>>>>,
     /// The documents the phone's picker handed over, by the stand-in path the launcher knows each
     /// by (no file exists there): read as streams, never moved.
     documents: HashMap<PathBuf, Document>,
@@ -60,7 +60,7 @@ impl LauncherStage {
         let jobs = &mut self.adding;
 
         if let Some(mut task) = jobs.register.take_if(|t| t.is_finished()) {
-            let _ = task.join();
+            self.reloaded = task.join().and_then(Result::ok).flatten();
         }
         if let Some(mut task) = jobs.folder.take_if(|t| t.is_finished())
             && task.join().and_then(Result::ok) != Some(true)
@@ -140,7 +140,7 @@ impl LauncherStage {
                         ..
                     }
                 ) {
-                    jobs.register = Some(Task::spawn("register-mods", register_mods));
+                    jobs.register = Some(Task::spawn("reload-mods", reload_mods));
                 }
                 if let Some(source) = launcher.finish_add(added) {
                     self.picked = Some(source);
@@ -409,12 +409,19 @@ fn copy(files: &[PathBuf], mode: Mode, progress: &Progress, game: &str, adding: 
     }
 }
 
-/// A mod's fallback entries are part of every title's archives from the moment the run starts; one
-/// added now is mounted the way a switch on the MODS page mounts it.
-fn register_mods() {
+/// The mods read again, so one just added is in the menus the run builds and its fallback entries
+/// are part of the archives every title opens (as at the start of the run, and as a switch on the
+/// MODS page mounts them).
+fn reload_mods() -> Option<Box<crate::mods::Mods>> {
     match crate::mods::Mods::load_for_profile() {
-        Ok(mods) => mods.for_loads().register(),
-        Err(why) => log::warn!("mods: the added mod's fallback entries are not mounted: {why:#}"),
+        Ok(mods) => {
+            mods.for_loads().register();
+            Some(Box::new(mods))
+        }
+        Err(why) => {
+            log::warn!("mods: the added mod is not in this run's menus: {why:#}");
+            None
+        }
     }
 }
 

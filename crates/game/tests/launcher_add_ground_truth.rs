@@ -117,12 +117,17 @@ fn the_omega_pair_is_a_game_and_its_update_alone_is_refused_for_want_of_its_game
 /// Profile with one game (`pure-psp-usa.chd`, hard-linked) installed, so the chooser is the
 /// populated one; `None` where there is no image or no link.
 fn populated_profile(name: &str) -> Option<oag_testdata::scratch::TempDir> {
+    profile_with(name, "pure-psp-usa.chd")
+}
+
+/// [`populated_profile`] with `image` as the installed game.
+fn profile_with(name: &str, image: &str) -> Option<oag_testdata::scratch::TempDir> {
     let root = oag_testdata::scratch::dir(name);
     std::fs::create_dir_all(root.join("mods")).ok()?;
     std::fs::create_dir_all(root.join("dropped")).ok()?;
     let games = root.join("xdg-data/oag/images");
     std::fs::create_dir_all(&games).ok()?;
-    link("pure-psp-usa.chd", &games.join("pure.chd"))?;
+    link(image, &games.join("game.chd"))?;
     Some(root)
 }
 
@@ -150,7 +155,7 @@ fn a_second_game_is_added_from_the_populated_chooser_and_listed_on_the_next_star
     let ended = copy_in(&root, &second);
     assert_eq!(ended["page"], "launcher-add-report");
     let games = root.join("xdg-data/oag/images");
-    assert!(games.join("My Pulse.chd").exists() && games.join("pure.chd").exists());
+    assert!(games.join("My Pulse.chd").exists() && games.join("game.chd").exists());
     assert!(second.exists(), "a copy keeps the original");
     let next = drive(
         &root,
@@ -335,5 +340,37 @@ fn a_2048_dlc_package_dropped_on_the_chooser_is_added_beside_the_games() {
     assert!(
         !root.join("xdg-data/oag/dlc").exists(),
         "not in the DLC folder"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd and the example mods checked out"]
+fn a_mod_added_on_the_chooser_is_on_the_mods_page_of_the_same_run() {
+    let Some(root) = profile_with("launcher-add-mod-same-run", "pulse-psp-eu.chd") else {
+        return;
+    };
+    let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/mods/examples/hillside");
+    if !example.join("oag-mod.toml").exists() {
+        return;
+    }
+    let module = root.join("dropped/hillside.oagmod");
+    oag_mod::pack::pack(&example, &module).expect("packing the example mod");
+    let script = format!(
+        "until page=launcher-cards within 900; drop \"{}\"; until page=launcher-add-ask within 900; \
+         press cross; until page=launcher-add-report within 900; press cross; \
+         until page=launcher-cards within 900; press cross; boot; until stage=menu within 6000; \
+         select mods; press cross; until page=mods within 600; quit",
+        module.display()
+    );
+    let ended = drive(&root, &["--launcher"], &script);
+    let rows = ended["screen"]["rows"]
+        .as_array()
+        .expect("the mods page's rows");
+    assert!(
+        rows.iter().any(|row| row["label"]
+            .as_str()
+            .is_some_and(|l| l.to_lowercase().contains("hillside"))),
+        "the mod is listed without a restart: {rows:?}"
     );
 }
