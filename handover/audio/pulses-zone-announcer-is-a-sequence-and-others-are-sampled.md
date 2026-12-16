@@ -25,5 +25,5 @@ summary: "Zone announcer word order and timing unconfirmed live; ZM ~ENGINE and 
 ## Next Steps
 
 1. Take the live check: break on `Scream_KeyOnVoice` (`0x0899456c`) in PPSSPP, cross zone 6, record the descriptor address and the tick counter at `0x08ac35e0` per hit. Expect ZONE at 0, the number at 105, CLEAR at 255 ticks, each doubled 10 ticks later.
-2. ~~Model `0x15`/`0x16` so `~BLOWUP` re-keys~~ done 2026-09-30. Next: `0x04` (LFO, `Scream_OpConfigureLfo_q`, unread callees `FUN_08996a90`/`FUN_08996ba8`), which alone blocks 30 Pulse cues. Then the track emitters: route `sfx::track` through `layers::timelines`.
+2. ~~Model `0x15`/`0x16` so `~BLOWUP` re-keys~~ done 2026-09-30. Next: `0x04` (LFO, `Scream_OpConfigureLfo_q`, unread callees `FUN_08996a90`/`FUN_08996ba8`), which alone blocks 30 Pulse cues. The mixer has the engine for it since 2026-12-16 (`Mixer::start_modulator`, any law stepped on the list's clock, with `oag_sound::sfx::modulated` handing one per handler to the voices); what is missing is Pulse's own law, since HD's and 2048's differ from each other ([handler-modulators.md](../../docs/ghidra/functions/vita-2048-eu-v104/handler-modulators.md), "Against HD"). Then the track emitters: route `sfx::track` through `layers::timelines`.
 3. ~~Measure HD's tick and read `c_CLEAR`'s goto.~~ Done 2026-09-29, see Open.

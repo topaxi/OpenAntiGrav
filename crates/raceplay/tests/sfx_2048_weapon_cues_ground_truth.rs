@@ -827,7 +827,7 @@ fn the_held_lists_turn_and_tremble_as_their_modulators_say() {
     // The power in each eighth of a 40 ms period, over the last three seconds.
     let pulse = |stereo: &[f32]| {
         let mut eighths = [0.0f32; 8];
-        for period in stereo[2 * 48_000 * 2..].chunks_exact(2 * 1_920) {
+        for period in stereo[2 * 48_000 * 2..].as_chunks::<{ 2 * 1_920 }>().0 {
             for (eighth, part) in eighths.iter_mut().zip(period.chunks(2 * 240)) {
                 *eighth += power(part.iter().copied());
             }

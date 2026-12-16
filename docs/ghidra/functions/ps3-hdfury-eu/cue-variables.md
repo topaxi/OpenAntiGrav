@@ -632,9 +632,9 @@ them without a tail. A pool that reclaims a travel loop does not restart it (**c
   --dump-audio W`, `RUST_LOG=oag_sound=trace`). In an Eliminator an absorb raises a
   one-second Shield (`Race::eliminator_absorb`), and a headless HD Eliminator logged opens on slots 1 and 3 to 7
   (`oag-game <hd> --race --mode eliminator --autopilot --ticks 10800`, `RUST_LOG=oag_sound=trace`).
-- **2048: checked, applies, not wired**, for both: `Weapons_NGP.bnk` authors `~SHIELD` and `~LEACHATTACH`, the
-  race loader asks its hashed bank by spelled name so neither loads, and which emitter the Vita executable plays
-  them on is unread.
+- **2048: ported (2026-12-16), with one difference.** `~SHIELD` rides each craft's emitter as here;
+  `~NGP_LEACHATTACH` plays on the **beam's** emitter with its variables zero, so its variable 0 branch never
+  changes ([handler-modulators.md](../vita-2048-eu-v104/handler-modulators.md)).
 - **Omega: checked, applies, not wired**, for both: it authors `_SHIELD` beside the player's `_SHIELD_PC` and
   `_NGP_LEACHATTACH` ([wwise-cues.md](../ps4-omega-eu/wwise-cues.md)), but whether its executable plays
   `_SHIELD` for other crafts and which emitter the beam uses are unread, so its player-only shield and midpoint stay.
@@ -652,16 +652,17 @@ Tests: `crates/formats/src/sblk/runner/tests.rs`, `hd_sound_ground_truth::hd_s_b
 
 - **2048: checked, applies in shape, not wired.** The Vita `weapons.bnk` authors `~PLASMATVL`, `~ROCKETTVL`,
   `~SHURIKENTRAVEL`, `~QUAKETRAVEL`, `~BLOWUP` and `~ROCKLOCK` with the same command shapes, waits and operands
-  (little-endian layout), and `~AUTOPILOT` with `0x30` where HD has `0x19`. The loader finds none of these cues there
-  today (it asks by spelled name, the bank's names are hashed), and the Vita `0x1b`, `0x30` and stop handlers are
-  unread, so HD's laws are not borrowed.
+  (little-endian layout), and `~AUTOPILOT` with `0x30` where HD has `0x19`. 2048's own events play
+  `Weapons_NGP.bnk` instead. The Vita `0x1b` is this one's law with the percent in the **low** byte
+  ([handler-modulators.md](../vita-2048-eu-v104/handler-modulators.md)).
 - **Omega: checked, differs.** Wwise events; the loader's lines are unchanged and its held cues keep
   [wwise-cues.md](../ps4-omega-eu/wwise-cues.md)'s path.
-- **2048, modulators: checked, applies, not wired.** `Weapons_NGP.bnk` authors `~SHIELD`, `~LEACHATTACH` and
+- **2048, modulators: checked, differs (2026-12-16).** `Weapons_NGP.bnk` authors `~SHIELD`, `~LEACHATTACH` and
   `~SHIP_DESTROYED` with the same records byte for byte after the swap (targets, shapes, depths, flags, steps);
   `~LEACHATTACH`'s guard reads variable 0 in the Vita byte order, and `~SHIP_DESTROYED` has `0x30` where HD has
-  `0x19`. No cue hashes to `~MISSILETVL` there. The Vita `0x04` handler is unread and the race loader asks the
-  hashed bank by spelled name, so nothing plays them.
+  `0x19`. No cue hashes to `~MISSILETVL` there. The Vita `0x04` handler does something else
+  with each target (linear and inverted level, a pan that turns a whole circle on one half of the wave), so 2048
+  runs its own law ([handler-modulators.md](../vita-2048-eu-v104/handler-modulators.md), "Against HD").
 
 ## Lineage
 
