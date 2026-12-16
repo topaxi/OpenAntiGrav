@@ -237,6 +237,17 @@ fn a_module_is_refused_at_load_by_name() {
         Module::compile(&no_tick, Limits::default()),
         Err(LoadError::Export(e)) if e.contains("tick")
     ));
+    // Threads: a shared memory does not compile, so no guest can start or wait on one.
+    let shared = module(
+        r#"(module (memory (export "memory") 1 1 shared)
+            (func (export "oag_abi") (result i32) i32.const {ABI_WORD})
+            (func (export "oag_io") (result i32) i32.const 0)
+            (func (export "tick") (result i32) i32.const 0))"#,
+    );
+    assert!(matches!(
+        Module::compile(&shared, Limits::default()),
+        Err(LoadError::Compile(_))
+    ));
     let simd = guest("(drop (v128.const i32x4 0 0 0 0)) i32.const 0");
     assert!(matches!(
         Module::compile(&simd, Limits::default()),
