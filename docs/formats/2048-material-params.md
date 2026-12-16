@@ -1384,14 +1384,15 @@ are `D^2 * (ambient + sun * max(N.L, 0)) + D^2 * Constant1` (`mad pa0, r0, sa0.x
 the fog. It is `dc_diffusetexturealphaemissive`'s add with a scalar tint, so it takes [`PROGRAM_PICTURE_ADD`] and its
 glow-table entry carries `Constant1` (first lane) on every channel; the file authors it 1.0 on Queens Mall's `ol_treef`,
 `ol_treec_top` and conifer canopies, 0.0 on `ol_treec`, and 0.285 to 0.51 on the lightmapped stone ballustrades and hedges.
-Without the add a lit canopy is `D^2 * light` alone and draws near black beside the original's green.
+**What the add does on screen.** It is live but small: a dark leaf's `D^2` is small, so the canopies are already green from
+the alpha-lane fix alone and the add changes 25 pixels by more than 1 % on the `mall` pair (12 on `empire-climb`). Scaling the
+scalar by ten in a scratch build turns the canopies bright green on both circuits, so the path reaches them.
 
-**What moved.** Pairs, mean grey, after the alpha lane and then after this (lower is closer): only `mall` (16.90 to 16.89) and
-`empire-climb` (12.47 to 12.47) move by two places or more; the other fourteen are identical to two places. The numbers
-inside a 6 by 8 px box on one canopy are not decisive (a canopy is 12 by 14 px, blurred, over a wall): Queens Mall (486, 152)
-theirs `(42,44,30)`, before `(83,71,49)`, alpha lane `(82,70,48)`, with the add `(81,67,47)`; Empire Climb's tree
-region (530 to 570, 148 to 166) theirs `(34,33,27)`, before `(32,31,30)`, alpha lane `(30,29,28)`, with the add `(34,34,31)`.
-**By eye** (`mall` and `empire-climb` at 4 and 6 times): the canopies are green, in the original's positions and sizes.
+**What moved.** Pairs, mean grey, after the alpha lane and then after this: `mall` 16.90 to 16.89, `empire-climb` 12.47 to
+12.47; the other fourteen are identical to two places. A 6 by 8 px box on one Queens Mall canopy (486, 152): theirs
+`(42,44,30)`, before `(83,71,49)`, alpha lane `(82,70,48)`, with the add `(81,67,47)` (a canopy is 12 by 14 px, blurred, over a
+wall, so it is not decisive). The wider terrace box (465, 148, 110 by 14) reads theirs `(72,59,43)` against ours
+`(61,50,38)`: ours is darker there and the reason is **open** (canopy silhouettes, the wall behind, or a further term).
 
 **Omega: checked, applies, not wired.** Omega's archives hold 90 `fc06_lambert_scalar_emissive_alpha.rcsmaterial` files (and 153
 `fence_alpha`, 33 `fc06_lambert_alpha`), the same names; its pixel programs are GCN and unread here, so the add is
@@ -1415,8 +1416,9 @@ panel):
 - No other submesh of `mall/track.rcsmodel` overlaps that volume (7,357 submeshes censused; the 72 hidden ones are weapon pads
   and one airship light). `trackpart_startgridanims(_sp)` is the pit droids and the dropship (`pitbot_*`,
   `startgridhovership_*`; emissive tint `(1,1,1)` and `(0.23,1,0.93)`, textures grey and a white gradient card): no purple.
-- `start_grid.vex` and `defaults/start_grid_{1,2,3}.vex` are the flyby camera scenes ([race-intro.md](../gameplay/race-intro.md)),
-  not geometry. `TrackStartup.xml` names a billboard and a sound bank. `WO_START_LASER.pob` (red glow, smoke, a `BEAM` emitter)
+- `mall/start_grid.vex` and `defaults/start_grid_{1,2,3}.vex` (`oag-view --nodes`) hold `World`, `Anim Transform`,
+  `gridCamera` and, in `_3`, eight curve `Transform` nodes, no mesh, material or texture: the flyby camera scenes
+  ([race-intro.md](../gameplay/race-intro.md)). `TrackStartup.xml` names a billboard and a sound bank. `WO_START_LASER.pob` (red glow, smoke, a `BEAM` emitter)
   is red, and its sprite `WO2048_Start_Laser` ships in no archive. The `LightBarrier*` weapon models are a pickup's.
 
 **Next (capture, not static):** list the original's draws near the line in Vita3K's GPU capture; same capture as the beam's blend

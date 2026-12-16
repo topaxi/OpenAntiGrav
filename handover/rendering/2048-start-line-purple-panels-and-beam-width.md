@@ -20,6 +20,8 @@ programs `kill` on it (`oag_rcs::gxp::alpha_kill`), so Queens Mall's and Empire 
 - **The purple panels** at the ends of Queens Mall's start line (and Empire Climb's, fainter) are in no model, material,
   effect or table read ("The start line's purple panels: not found"). Capture the original's draws near the line (Vita3K GPU
   capture; `2048-vita-captures` owns the grid captures) and read the submesh, its material and state.
+- **The terrace canopies read darker than the original's** in the wide box (465, 148, 110 by 14): theirs `(72,59,43)`, ours
+  `(61,50,38)`. Not explained.
 - **The beam** (#1408): about 80 levels of red over the road on Empire Climb against about 10 in the original, one row tall
   against a five-row soft band; blend factors and the width are unread (`2048-material-params.md`, "The start beam is unlit").
   Same capture.

@@ -455,7 +455,7 @@ fn queens_malls_tree_canopies_read_the_alpha_lane() {
 /// `Constant1` (`fc06_lambert_scalar_emissive_alpha`, every permutation ends `D^2 * Constant1 +
 /// light * D^2`): a glow entry of `PROGRAM_PICTURE_ADD` whose tint is that scalar on every channel.
 /// Queens Mall's `ol_treef` canopies author 1.0. Dropping the family from `emissive_add::kind_of`
-/// draws them as lit lamberts, near black.
+/// leaves them lit lamberts without the add.
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
 fn queens_malls_canopies_add_their_own_square_by_constant1() {
