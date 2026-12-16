@@ -266,7 +266,7 @@ impl Frontend {
     }
 
     /// The choice: the cell the player moved to, else the screen's starting point.
-    fn team_chosen(&self) -> (usize, usize) {
+    pub(super) fn team_chosen(&self) -> (usize, usize) {
         self.touch
             .team_choice
             .or(self.touch.team_seed)

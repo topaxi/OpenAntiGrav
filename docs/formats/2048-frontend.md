@@ -1148,17 +1148,39 @@ colour and place; the draw that issues them is `TouchHomeButton_Draw` (`0x810fa8
 map's ship button"), whose last two calls place them at x 846 and 898, 46 wide. A hosted
 map draws none. Test: `frontend::tests::map_mode_icons` (squares, hosted none) and
 `vita_2048_menu_walk_ground_truth::the_map_draws_its_two_mode_icons_from_the_discs_art` (glyph
-sprites decoded and placed). **Not done:** the fade-in gate, the multiplayer redirect and the badge
-strip's `ProfileRedirect` are not wired. The gate needs the rate `item+0x170` climbs at in
-`TouchHomeButton_Update` (`0x810fb68c`): read where it is incremented (Ghidra, program
-`/vita-2048/...` v1.04 eboot, xrefs to the `+0x170` write in that function); the ship button's
-3 alpha a second is a different field. Until read, the tap is live from the first frame (a tap in
-the first second of the map is the only difference).
-**Omega: checked, differs** (no `TouchHomeButton` in its front-end XML; its front end is HD's, and a hosted map's tap
-leaves to the chooser by Back and its home square).
+sprites decoded and placed). **The fade-in gate (2026-12-17, confidence 85).** `item+0x170` climbs by
+`dt * 3.0` while the widget's screen is current and `< 3.0` (`vcmpe`/`vmla` at
+`0x810fb88c`), and falls at the same rate otherwise, so the mode region answers
+from one second on screen. Ours gates it at one second of `on_screen_for`
+(test `the_mode_region_answers_after_a_second_on_the_map_and_not_before`). The
+home square and the badge strip carry no such test in the update and answer at
+once. **Not wired:** the multiplayer redirect (`MPQuitRedirect`: no session
+reaches the map here).
 
-**Omega: checked, differs** (its front end is HD's `<HorizMenu>`; the hosted 2048 map's Back
-already returns to the chooser).
+### The map's badge strip (2026-12-17)
+
+**Confidence 85 for the pieces and their places** (read off the draw
+`0x810fa8e0` and matched against frame `12` pixel for pixel), 80 for the tap
+(static only). Right of `x + 750` (`(766, 6)`, `44 + 200` by 64) a tap follows
+`ProfileRedirect` to `Profile`. It draws, left to right: the craft's class
+emblem and, 40 right of it, its team emblem (`FUN_81061808`'s two 64-unit
+icons at `x + 732` and `x + 772`, the Select Team ones); a 44-unit `Blue2048`
+square with `Icon_Rank` and the rank number (`(876, 24)`, `NEOSANS_BOLD` 0.8);
+under it a 6-unit XP bar, `0xffae948d` with the share to the next rank in
+`Orange2048` (`Profile_GetXPRank` and the two thresholds around it); and a
+`White2048` square at `(900, 16)`, which is the PSN picture's place and stays
+empty, as on the captured frame. The emblems fade in at
+`(item+0x170 - 1.5) * 0.67`, the rest at about `item+0x170 - 1`.
+
+Wired in `oag_ui::frontend::profile_strip`, fed by `boot::reveals2048::refresh`.
+A tap opens `Profile`, whose own arrows and back return to the map. The pad
+reaches it with the map's arrow (Cross on empty ground over it) or through
+`Home`. Not drawn: the rank callout under the strip
+([unlock-presentation.md](../ghidra/functions/vita-2048-eu-v104/unlock-presentation.md),
+"Not wired"). Tests: `frontend::tests::nav2048` and
+`vita_2048_menu_walk_ground_truth::the_maps_badge_strip_shows_the_profile_and_a_tap_opens_it`.
+**Omega: checked, differs**: its hosted map draws no strip, having no touch
+`Profile` screen in Omega's front end.
 
 ## `GameModeChoice`'s positions are code, not the file (2026-10-27)
 

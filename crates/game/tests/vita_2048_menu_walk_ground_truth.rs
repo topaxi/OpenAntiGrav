@@ -490,3 +490,53 @@ fn the_button_hints_are_click_targets_on_the_discs_face() {
     assert_eq!(walk.state(), w2048::HOME);
     assert_eq!(pressed(&walk), [Hint(Cross), Hint(Circle)], "Home");
 }
+
+/// The map's badge strip: the profile's craft emblems and rank shield from the disc's art, a tap
+/// that opens `Profile`, and back to the map. The rank reaches the front end through the fold of
+/// the profile into the map (`boot::reveals2048::refresh`).
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_maps_badge_strip_shows_the_profile_and_a_tap_opens_it() {
+    let Some(source) = source() else { return };
+    let mut walk = Walk::new(&source);
+    let reads = boot::reveals2048::MapReads::of_source(&source.display().to_string())
+        .expect("the source opens");
+    walk.reach_mode_grid();
+    walk.press(Cross);
+    assert_eq!(walk.state(), w2048::NEW_FE_SHELL, "the map");
+    let title =
+        oag_source::title::open_source(&source.display().to_string(), Vec::new(), Vec::new())
+            .expect("the title")
+            .title;
+    boot::reveals2048::refresh(
+        &mut walk.frontend,
+        &reads,
+        title,
+        &oag_game::records::Store::default(),
+        "2048",
+    );
+    walk.idle(180);
+    let list = walk.frontend.draw_list();
+    let sprites_at = |rect: [f32; 4]| {
+        list.iter()
+            .filter(|draw| matches!(draw, Draw::Sprite { rect: at, .. } if *at == rect))
+            .count()
+    };
+    assert_eq!(sprites_at([788.0, 6.0, 64.0, 64.0]), 1, "the team emblem");
+    assert_eq!(sprites_at([748.0, 6.0, 64.0, 64.0]), 1, "the class emblem");
+    assert!(
+        list.iter().any(|draw| matches!(draw,
+            Draw::Sprite { rect, .. } if rect[0] > 854.0 && rect[0] + rect[2] < 898.0)),
+        "the rank shield inside its square"
+    );
+    assert!(walk.frontend.pointer(&oag_ui::pointer::Pointer {
+        at: Some((870.0, 40.0)),
+        moved: true,
+        clicked: true,
+        ..Default::default()
+    }));
+    walk.idle(40);
+    assert_eq!(walk.state(), w2048::PROFILE);
+    walk.press(Circle);
+    assert_eq!(walk.state(), w2048::NEW_FE_SHELL);
+}

@@ -96,6 +96,9 @@ const HOME_RECT: [f32; 4] = [16.0, 16.0, 44.0, 44.0];
 /// two square icons (`docs/formats/2048-frontend.md`, "The map's mode tap").
 const MODE_RECT: [f32; 4] = [836.0, 472.0, 134.0, 66.0];
 
+/// Seconds on screen before the mode region answers.
+const MODE_LIVE_AFTER: f64 = 1.0;
+
 /// Where a header square's glyph sits: its own size, centred.
 pub(super) fn header_glyph(square: [f32; 4], placed: Placed, scale: (f32, f32)) -> [f32; 4] {
     let (w, h) = (
@@ -720,6 +723,11 @@ impl Frontend {
             // With the cursor up, Confirm opens what it points at, which the
             // view is not moved for (the cursor would leave the tile).
             if let Some(at) = self.campaign.cursor.at {
+                // An event under the arrow wins: the arrow pans by resting at the view's
+                // edges, where the corner controls are.
+                if self.campaign.hit_at(at).is_none() && self.press_map_button(at) {
+                    return;
+                }
                 if self.campaign.reveal_at(at).is_some() {
                     return;
                 }
@@ -811,29 +819,11 @@ impl Frontend {
         }
         if pointer.clicked
             && let Some(at) = pointer.at
-            && contains(
-                self.home_tap_rect(),
-                (
-                    at.0 * canvas_camera::VIEWPORT.0 / self.space.size.0,
-                    at.1 * canvas_camera::VIEWPORT.1 / self.space.size.1,
-                ),
-            )
+            && self.press_map_button((
+                at.0 * canvas_camera::VIEWPORT.0 / self.space.size.0,
+                at.1 * canvas_camera::VIEWPORT.1 / self.space.size.1,
+            ))
         {
-            self.press_home_button();
-            return true;
-        }
-        if pointer.clicked
-            && self.map_host.is_none()
-            && let Some(at) = pointer.at
-            && contains(
-                MODE_RECT,
-                (
-                    at.0 * canvas_camera::VIEWPORT.0 / self.space.size.0,
-                    at.1 * canvas_camera::VIEWPORT.1 / self.space.size.1,
-                ),
-            )
-        {
-            self.press_mode_button();
             return true;
         }
         let pointer = &self.campaign.pan(pointer, self.space.size);
@@ -934,6 +924,25 @@ impl Frontend {
                 out.push(Self::sprite_at(rect, glyph, [1.0, 1.0, 1.0, 1.0]));
             }
         }
+    }
+
+    /// Presses the home square, the badge strip or the mode region when `at` (viewport units)
+    /// is on one. The mode region answers once the widget has been up a second, as its fade-in
+    /// field reaches 3.0 at 3 a second (`0x810fb68c`); the other two answer at once. A hosted
+    /// map has no mode region.
+    pub(super) fn press_map_button(&mut self, at: (f32, f32)) -> bool {
+        if contains(self.home_tap_rect(), at) {
+            self.press_home_button();
+        } else if self.profile_strip_holds(at) {
+            self.open_profile();
+        } else if self.map_host.is_none() && contains(MODE_RECT, at) {
+            if self.on_screen_for >= MODE_LIVE_AFTER {
+                self.press_mode_button();
+            }
+        } else {
+            return false;
+        }
+        true
     }
 
     /// A tap on the home square: `Home` on the 2048 front end, out of the map on a hosted one -
@@ -1362,6 +1371,7 @@ impl Frontend {
         }
         self.draw_home_button(out);
         self.draw_map_ships(scale, out);
+        self.draw_profile_strip(scale, out);
         self.draw_mode_icons(out);
         self.draw_nav_hints(w2048::NEW_FE_SHELL, out);
         if self.campaign.events.is_empty() {

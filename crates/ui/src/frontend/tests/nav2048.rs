@@ -1,6 +1,6 @@
 //! Coming back the way you came: the campaign map, `Home` and the mode grid.
 
-use super::wipeout2048::{boot, press, reach_the_grid, tick};
+use super::wipeout2048::{XML, boot, boot_on, press, reach_the_grid, three_events, tick};
 use super::*;
 use crate::frontend::nav2048::GRID_HOME_RECT;
 use crate::pointer::Pointer;
@@ -144,4 +144,60 @@ fn each_screen_names_what_its_buttons_do_and_the_original_controls_name_none() {
     );
     frontend.use_original_controls();
     assert_eq!(hint_line(&frontend), None);
+}
+
+/// The fixture with a `Profile` screen, on the map, with a standing to show on the badge strip.
+fn on_map_with_a_profile() -> (Frontend, Input) {
+    let xml = XML.replace(
+        r#"<Screen name="Home" type="Home">"#,
+        r#"<Screen name="profile">
+        <TouchButton name="back"><Values redirect="PreviousScreen" x="20" y="200" width="64" height="64" Src="Data\FE\NewImages\Icon_Tick.gtf"></Values></TouchButton>
+      </Screen>
+      <Screen name="Home" type="Home">"#,
+    );
+    let mut frontend = boot_on(&xml, 0);
+    frontend.set_campaign(three_events());
+    frontend.set_profile_rank(crate::frontend::ProfileRank {
+        rank: 3,
+        towards_next: 0.5,
+    });
+    let mut input = Input::new();
+    reach_the_grid(&mut frontend, &mut input);
+    press(&mut frontend, &mut input, Button::Cross);
+    assert_eq!(at(&frontend), w2048::NEW_FE_SHELL);
+    (frontend, input)
+}
+
+#[test]
+fn a_tap_on_the_badge_strip_opens_the_profile_and_back_returns_to_the_map() {
+    let (mut frontend, mut input) = on_map_with_a_profile();
+    assert!(
+        frontend.draw_list().iter().any(|draw| matches!(draw,
+            Draw::Text { text, .. } if text == "3")),
+        "the rank in the shield"
+    );
+    tap(&mut frontend, (870.0, 40.0));
+    assert_eq!(at(&frontend), w2048::PROFILE);
+    press(&mut frontend, &mut input, Button::Circle);
+    assert_eq!(at(&frontend), w2048::NEW_FE_SHELL);
+}
+
+#[test]
+fn the_mode_region_answers_after_a_second_on_the_map_and_not_before() {
+    let (mut frontend, mut input) = on_map_with_a_profile();
+    tap(&mut frontend, (900.0, 505.0));
+    assert_eq!(at(&frontend), w2048::NEW_FE_SHELL, "still fading in");
+    for _ in 0..70 {
+        tick(&mut frontend, &mut input, 0);
+    }
+    tap(&mut frontend, (900.0, 505.0));
+    assert_eq!(at(&frontend), w2048::GAME_MODE_CHOICE);
+}
+
+#[test]
+fn a_cross_on_the_pads_cursor_presses_the_strip_it_points_at() {
+    let (mut frontend, mut input) = on_map_with_a_profile();
+    frontend.campaign.cursor.at = Some((870.0, 40.0));
+    press(&mut frontend, &mut input, Button::Cross);
+    assert_eq!(at(&frontend), w2048::PROFILE);
 }

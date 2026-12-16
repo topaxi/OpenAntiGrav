@@ -175,6 +175,15 @@ fn ship_icon(column: usize, craft: usize) -> &'static str {
     SHIP_ICONS[index]
 }
 
+/// The team and class emblems of the craft at `(team, craft)`, in that order.
+pub(super) fn emblems(team: usize, craft: usize) -> [&'static str; 2] {
+    let column = TEAM_COLUMNS
+        .iter()
+        .position(|name| *name == NATIVE_TEAMS[team])
+        .unwrap_or(0);
+    [TEAM_ICONS[column], ship_icon(column, craft)]
+}
+
 /// The two ability icons `(first, second)` of a craft, `FUN_810614aa`: the
 /// first at the anchor's `x`, the second 80 to its left.
 fn abilities(team: &str, craft: usize) -> (Option<&'static str>, Option<&'static str>) {
