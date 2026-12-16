@@ -11,11 +11,57 @@
 use oag_core::Rng;
 
 use super::CueTables;
+use super::banks::Reading;
 use super::{Audio, Banks, Cue, NameVoices, VoicePlace, start_voices};
+use oag_assets::Archives;
+use oag_gameplay::cue::TouchCue;
 
 /// A different stream from [`super::SFX_SEED`]: a menu choosing an alternate
 /// must not move which collision a later race picks.
 const MENU_SEED: u64 = 0x0aa9_5f10_0000_6d65;
+
+impl Banks {
+    /// Reads the front end's navigation cues, [`Cue::FRONT_END`], and the results
+    /// lines, [`Cue::RESULTS`], out of the
+    /// title's front-end bank.
+    ///
+    /// Empty, with one report line, on a title whose
+    /// [`oag_title::SoundBanks::frontend`] is `None`: silence and a line, never
+    /// a bank borrowed from another title.
+    #[must_use]
+    pub fn load_front_end(
+        archives: &mut Archives,
+        banks: &oag_title::SoundBanks,
+        tick: oag_title::SequenceTick,
+        fury: bool,
+    ) -> Self {
+        let Some(front) = banks.frontend else {
+            return Self {
+                report: vec!["sfx: this title names no front-end sound bank".to_string()],
+                ..Default::default()
+            };
+        };
+        // The results bank is its own entry and its own title field: a title
+        // that names none loads none of its cues rather than reporting a miss.
+        let mut cues = Cue::FRONT_END.to_vec();
+        if front.results.is_some() {
+            cues.extend(Cue::RESULTS);
+        }
+        if front.cues.touch.is_some() {
+            cues.extend(TouchCue::ALL.map(Cue::Touch));
+        }
+        let read = match front.hashed {
+            Some(tick) => Reading {
+                hashed: true,
+                ..Reading::plain(tick)
+            },
+            None => Reading::plain(tick),
+        };
+        Self::load_cues(archives, banks, false, read, &cues, &|cue| {
+            cue.front_end_name(&front.cues, fury).unwrap_or(cue.name())
+        })
+    }
+}
 
 /// The decoded front-end bank and its generator.
 #[derive(Debug, Clone)]
