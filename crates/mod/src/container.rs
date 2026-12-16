@@ -36,6 +36,10 @@ impl Origin {
     }
 }
 
+/// What the file system says of a mod's files, `(path, length, modification time)`: equal
+/// stamps of one label mean unchanged files, for a cache of what was read from them.
+pub type Stamp = Vec<(String, u64, std::time::SystemTime)>;
+
 /// The files of one mod. A clone reads the same files.
 #[derive(Debug, Clone)]
 pub struct Container {
@@ -64,8 +68,11 @@ enum ZipSource {
     /// A zip held in memory, opened afresh for each read so no lock is held:
     /// the web build reads from the page's thread and a worker, and the page's
     /// thread may not wait.
-    Bytes(Arc<[u8]>),
+    Bytes(Arc<[u8]>, u64),
 }
+
+/// Tells one zip held in memory from another, for its [`Stamp`].
+static HELD: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// What joins a zip's path to a place inside it in a [`Container::open`] path.
 pub const NESTED: &str = "!/";
@@ -254,7 +261,10 @@ impl Container {
         Ok(Self::zip(
             label.to_string(),
             Origin::Zip,
-            ZipSource::Bytes(bytes),
+            ZipSource::Bytes(
+                bytes,
+                HELD.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+            ),
             entries,
         ))
     }
@@ -291,6 +301,46 @@ impl Container {
         match &self.kind {
             Kind::Folder(root) => Some(root.join(name)),
             Kind::Zip { .. } | Kind::Memory(_) => None,
+        }
+    }
+
+    /// The [`Stamp`] of the files: each file of a folder, the one archive of a zip, or for a
+    /// zip held in memory a number no other one has. `None` for an embedded mod and where the
+    /// file system will not say.
+    #[must_use]
+    pub fn stamp(&self) -> Option<Stamp> {
+        let of = |name: String, path: &Path| {
+            let meta = path.metadata().ok()?;
+            Some((name, meta.len(), meta.modified().ok()?))
+        };
+        match &self.kind {
+            Kind::Folder(root) => self
+                .names()
+                .into_iter()
+                .map(|name| {
+                    let path = root.join(&name);
+                    of(name, &path)
+                })
+                .collect(),
+            Kind::Zip {
+                source: ZipSource::File(_),
+                ..
+            } => {
+                let outer = self
+                    .label
+                    .split_once(NESTED)
+                    .map_or(self.label.as_str(), |(outer, _)| outer);
+                of(String::new(), Path::new(outer)).map(|entry| vec![entry])
+            }
+            Kind::Zip {
+                source: ZipSource::Bytes(bytes, held),
+                ..
+            } => Some(vec![(
+                held.to_string(),
+                bytes.len() as u64,
+                std::time::SystemTime::UNIX_EPOCH,
+            )]),
+            Kind::Memory(_) => None,
         }
     }
 
@@ -358,7 +408,7 @@ impl Container {
                         let mut archive = archive.lock().unwrap_or_else(|p| p.into_inner());
                         read_entry(&self.label, &mut archive, &full)
                     }
-                    ZipSource::Bytes(bytes) => {
+                    ZipSource::Bytes(bytes, _) => {
                         let mut archive = open_zip(&self.label, Cursor::new(bytes.clone()))?;
                         read_entry(&self.label, &mut archive, &full)
                     }

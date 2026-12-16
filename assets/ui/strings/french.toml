@@ -142,6 +142,7 @@ OAG_LAN_ROW_TITLE = { text = "AUTRE TITRE OU AUTRE PRESSAGE, OU VOUS N'AVEZ PAS 
 OAG_LAN_ROW_VERSION = { text = "AUTRE VERSION", human = false }
 OAG_LAN_ROW_CONTENT = { text = "AUTRES MODS OU CONTENU", human = false }
 OAG_LAN_ROW_MISSING_MODS = { text = "IL VOUS MANQUE LE MOD :", human = false }
+OAG_LAN_ROW_OTHER_VERSION_MODS = { text = "VOUS AVEZ UNE AUTRE VERSION DE :", human = false }
 OAG_LAN_ROW_FULL = { text = "COMPLET", human = false }
 OAG_LAN_STATE_JOINABLE = { text = "REJOIGNABLE", human = false }
 OAG_LAN_STATE_TITLE = { text = "AUTRE TITRE", human = false }
@@ -154,7 +155,7 @@ OAG_LAN_MODS_BY = { text = "DE", human = false }
 OAG_LAN_MODS_MORE = { text = "DE PLUS", human = false }
 OAG_LAN_MODS_SIZE = { text = "TAILLE :", human = false }
 OAG_LAN_MODS_CODE = { text = "CONTIENT DU CODE.", human = false }
-OAG_LAN_MODS_USE = { text = "UTILISÉS SEULEMENT DANS LES COURSES DE CET HÔTE.", human = false }
+OAG_LAN_MODS_USE = { text = "UTILISÉS SEULEMENT POUR CETTE COURSE.", human = false }
 OAG_LAN_MODS_YES = { text = "OUI", human = false }
 OAG_LAN_MODS_NO = { text = "NON", human = false }
 OAG_LAN_MODS_GET = { text = "RÉCEPTION DES MODS", human = false }

@@ -59,6 +59,13 @@ fn last(rooms: &mut Rooms, id: ClientId) -> Option<Message> {
         .map(|(_, m)| m)
 }
 
+fn installed(m: &RaceMod) -> crate::race_mods::Installed {
+    crate::race_mods::Installed {
+        id: m.id.clone(),
+        whole: m.whole,
+    }
+}
+
 fn refusal(message: Option<Message>) -> Refusal {
     match message {
         Some(Message::Rejected { code, .. }) => code,
@@ -759,6 +766,7 @@ mod not_offered;
 fn a_hosted_room_takes_a_joiner_with_its_mod_installed_and_names_it_to_one_without() {
     let listed = RaceMod {
         hash: [7; 32],
+        whole: [7; 32],
         id: "test.mod".into(),
         name: "Test".into(),
         version: "1.0.0".into(),
@@ -768,13 +776,13 @@ fn a_hosted_room_takes_a_joiner_with_its_mod_installed_and_names_it_to_one_witho
     let host = Edition {
         content,
         mods: vec![listed.clone()],
-        installed: vec![listed.hash],
+        installed: vec![installed(&listed)],
         ..edition(PULSE)
     };
     // Installed and off: nothing on, so the overall hash is that of nothing.
     let off = Edition {
         content: crate::discovery::NO_MODS,
-        installed: vec![listed.hash],
+        installed: vec![installed(&listed)],
         ..edition(PULSE)
     };
     let without = Edition {
@@ -814,7 +822,7 @@ fn a_hosted_room_takes_a_joiner_with_its_mod_installed_and_names_it_to_one_witho
     };
     let modded_content = Edition {
         content,
-        installed: vec![listed.hash],
+        installed: vec![installed(&listed)],
         ..edition(PULSE)
     };
     let mut rooms = Rooms::new(Config {
@@ -836,6 +844,7 @@ fn a_hosted_room_takes_a_joiner_with_its_mod_installed_and_names_it_to_one_witho
 fn a_server_room_races_the_servers_mods_and_names_the_ones_a_person_lacks() {
     let listed = RaceMod {
         hash: [7; 32],
+        whole: [7; 32],
         id: "test.mod".into(),
         name: "Test".into(),
         version: "1.0.0".into(),
@@ -844,12 +853,12 @@ fn a_server_room_races_the_servers_mods_and_names_the_ones_a_person_lacks() {
     let server = Edition {
         content: overall_hash(std::slice::from_ref(&listed)),
         mods: vec![listed.clone()],
-        installed: vec![listed.hash],
+        installed: vec![installed(&listed)],
         ..edition(PULSE)
     };
     let off = Edition {
         content: crate::discovery::NO_MODS,
-        installed: vec![listed.hash],
+        installed: vec![installed(&listed)],
         ..edition(PULSE)
     };
     let without = Edition {

@@ -215,6 +215,77 @@ fn a_detonator_replay_watched_with_its_mod_off_mounts_it_and_without_it_names_it
     );
 }
 
+/// A network race's recording whose mod is gone (a LAN host's is not kept) opens in POSE VIEW
+/// from the REPLAYS row, not on a refusal. The recording is a Time Trial driven with
+/// `oag.rebalance` on, sealed again as a room's.
+#[test]
+#[ignore = "needs a disc image in data/images/ and the official-mods submodule"]
+fn a_network_recording_whose_mod_is_gone_opens_in_pose_view() {
+    let (Some(image), Some(root)) = (pulse(), official()) else {
+        return;
+    };
+    let mods = root.parent().expect("the official mods").to_owned();
+    let script = "boot; select racebox; press cross; until page=race; set race.mode=time_trial; \
+         select launch_race; press cross; until screen=picker; press cross; \
+         until screen.id=ship-select; press cross; until stage=race within 4000; \
+         ticks 280; hold cross 120; escape; until page=pause within 100; \
+         select pause_quit; press cross; until page=main within 600";
+    let run = drive_with(
+        &image,
+        "mods-replay-network",
+        script,
+        None,
+        &[("OAG_MODS", mods.to_str().expect("a UTF-8 path"))],
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+
+    let auto = run.profile.join("data/oag/replays/auto");
+    let path = std::fs::read_dir(&auto)
+        .expect("the race was kept")
+        .next()
+        .expect("one recording")
+        .expect("readable")
+        .path();
+    let mut replay = recording(&run);
+    assert!(
+        replay
+            .header
+            .race_mods
+            .iter()
+            .any(|m| m.id == "oag.rebalance"),
+        "{:?}",
+        replay.header.race_mods
+    );
+    let room = oag_net::wire::RaceParams {
+        title: replay.header.title.clone(),
+        mode: "time_trial".into(),
+        difficulty: "elite".into(),
+        scheme: "veteran".into(),
+        people: 1,
+        ..Default::default()
+    };
+    replay
+        .header
+        .options
+        .extend(oag_net::race::replay_options(&room).expect("a room's options"));
+    std::fs::write(&path, replay.to_bytes()).expect("rewritten");
+
+    let none = oag_testdata::scratch::dir("drive-mods-replay-network-none");
+    let again = drive_again(
+        run,
+        &image,
+        "boot; select replays; press cross; until page=replays; until background_reads=idle within 3000; ticks 30; \
+         select watch_replay; press cross; until replay=pose_view within 4000; ticks 60",
+        &[("OAG_MODS", none.to_str().expect("a UTF-8 path"))],
+    );
+    assert!(
+        again.output.status.success(),
+        "{}\n{}",
+        again.why_not_success(),
+        again.last()
+    );
+}
+
 /// A mod that changes no race is not mounted over the player's switch: the recording still
 /// plays, and the viewer says which mod differs as it opens.
 #[test]

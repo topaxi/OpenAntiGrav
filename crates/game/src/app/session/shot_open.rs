@@ -243,7 +243,7 @@ impl Session {
             return Err(self.project_word(words::NO_SETUP));
         }
         // The REPLAYS row's mark is not for a screen that says the line alone.
-        let options = self.replay_options(&replay).map_err(|why| {
+        let (options, poses_only) = self.replay_options(&replay).map_err(|why| {
             why.strip_prefix(crate::replays::page::MODS)
                 .map_or_else(|| why.clone(), str::to_string)
         })?;
@@ -257,6 +257,7 @@ impl Session {
                 shot,
                 dropped: true,
                 resume: None,
+                poses_only,
             },
             options,
         })

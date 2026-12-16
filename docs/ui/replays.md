@@ -71,7 +71,8 @@ file. The list reads each file's `HEAD` only (`Replay::read_head`, a few hundred
   one refuses the file: the row says `YOU LACK THE MOD: OAG.DETONATOR-PULSE` and nothing loads
   ([the replay file](../formats/replay-file.md), "Race mods"). A network race's recording is
   watched from REPLAYS the same way; its end menu has no WATCH REPLAY row while the link is up
-  (below).
+  (below). One whose mod is gone and which holds a pose track opens in POSE VIEW with that line
+  over the picture, not on a refusal (`mod_fallback_switch` drive test).
 - **A rebuild refused with other mods on** says the differences alone, e.g.
   `MISSING OAG.DETONATOR-PULSE 1.0.0`, with no lead: Pulse's one line cut the mod's name off after
   CANNOT BE REBUILT HERE. English in every language. See [the replay file](../formats/replay-file.md),

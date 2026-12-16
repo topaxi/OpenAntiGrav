@@ -207,6 +207,53 @@ impl Timeline {
         Self::open_within(setup, view, modules, replay, KEYFRAME_CEILING)
     }
 
+    /// [`Self::open`] for a recording the caller knows the race cannot reproduce (it was built
+    /// without a mod the header lists): nothing of it is simulated, and the recorded poses play
+    /// from tick 0.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::open`]: a file with no pose track has nothing to show.
+    pub fn open_poses_only(
+        setup: SimSetup,
+        view: ViewSetup,
+        modules: Prepared,
+        replay: Replay,
+    ) -> Result<Self, OpenError> {
+        let probe =
+            start_recorded(setup, view, modules, &replay.header).map_err(OpenError::Start)?;
+        let desync = Desync {
+            tick: 0,
+            expected: replay.initial_hash,
+            found: probe.core.sim.state_hash(),
+        };
+        Self::poses(probe, replay, desync, KEYFRAME_CEILING)
+    }
+
+    /// A timeline that shows `replay`'s pose track and simulates nothing, `desync` saying why.
+    fn poses(
+        mut probe: Race,
+        replay: Replay,
+        desync: Desync,
+        ceiling: usize,
+    ) -> Result<Self, OpenError> {
+        if !replay
+            .pose_track
+            .as_ref()
+            .is_some_and(|track| track.last_tick() > 0)
+        {
+            return Err(OpenError::NoPoseTrack(desync));
+        }
+        probe.core.ensure_speed_plans();
+        let shared = Shared::new(ceiling, Pass::Desynced(desync));
+        {
+            let mut built = shared.built();
+            built.keyframes.push(0, probe.snapshot_sim());
+            built.prefix = Some(0);
+        }
+        Ok(Self::over_recording(probe, shared, replay))
+    }
+
     /// [`Self::open`] with `ceiling` bytes of keyframes instead of [`KEYFRAME_CEILING`].
     ///
     /// # Errors
@@ -219,25 +266,10 @@ impl Timeline {
         replay: Replay,
         ceiling: usize,
     ) -> Result<Self, OpenError> {
-        let mut probe =
-            start_recorded(setup.clone(), view.clone(), modules.clone(), &replay.header)
-                .map_err(OpenError::Start)?;
+        let probe = start_recorded(setup.clone(), view.clone(), modules.clone(), &replay.header)
+            .map_err(OpenError::Start)?;
         if let Err(desync) = Verifier::new(&replay, probe.core.sim.state_hash()) {
-            if !replay
-                .pose_track
-                .as_ref()
-                .is_some_and(|track| track.last_tick() > 0)
-            {
-                return Err(OpenError::NoPoseTrack(desync));
-            }
-            probe.core.ensure_speed_plans();
-            let shared = Shared::new(ceiling, Pass::Desynced(desync));
-            {
-                let mut built = shared.built();
-                built.keyframes.push(0, probe.snapshot_sim());
-                built.prefix = Some(0);
-            }
-            return Ok(Self::over_recording(probe, shared, replay));
+            return Self::poses(probe, replay, desync, ceiling);
         }
         let replay = Arc::new(replay);
         let shared = Shared::new(ceiling, Pass::Running);

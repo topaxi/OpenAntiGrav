@@ -5,11 +5,11 @@
 //! (`docs/architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md`,
 //! `docs/architecture/adr/0117-a-server-room-races-the-servers-data-mods.md`).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
-use oag_replay::{ContentHash, RaceMod, missing};
+use oag_replay::{ContentHash, RaceMod};
 use oag_source::layers::{Layering, overrides_search_path};
 use sha2::{Digest, Sha256};
 
@@ -166,10 +166,10 @@ pub fn taken_effects(module: &oag_mod::Mod) -> Vec<oag_source::layers::TakenEffe
 
 #[must_use]
 pub fn files_reader(module: &oag_mod::Mod) -> Files {
-    let label = std::path::PathBuf::from(module.label());
+    // A clone, not the label: a mod held in memory has no path to open again.
+    let module = module.clone();
     Arc::new(move |name| {
-        oag_mod::Mod::open(&label)
-            .map_err(|e| format!("{}: {e}", label.display()))?
+        module
             .read(name)
             .map_err(|e| format!("{name}: {e}"))?
             .ok_or_else(|| format!("{name}: not in the mod"))
@@ -189,11 +189,101 @@ impl fmt::Display for Missing {
 
 impl std::error::Error for Missing {}
 
+/// Which of a mod's two hashes is meant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Identity {
+    /// Over the files that change a race: what a replay compares.
+    Content,
+    /// Over every file a package holds: what a network race compares
+    /// (`docs/architecture/adr/0119-a-network-race-takes-only-the-same-mod-and-keeps-none-it-was-sent.md`).
+    Whole,
+}
+
+impl Identity {
+    fn read(self, m: &oag_mod::Mod) -> ContentHash {
+        match self {
+            Self::Content => read_content_hash(m),
+            Self::Whole => read_whole_hash(m),
+        }
+    }
+
+    /// This hash of `m`. The first call reads every file it covers, so make it off the frame
+    /// thread; a later one for unchanged files only stats them.
+    #[must_use]
+    pub fn of_mod(self, m: &oag_mod::Mod) -> ContentHash {
+        let Some(stamp) = m.stamp() else {
+            return self.read(m);
+        };
+        let key = (m.label(), self);
+        let kept = READ.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((_, hash)) = kept.get(&key).filter(|(was, _)| *was == stamp) {
+            return *hash;
+        }
+        drop(kept);
+        let hash = self.read(m);
+        READ.lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(key, (stamp, hash));
+        hash
+    }
+
+    fn of_entry(self, entry: &RaceMod) -> ContentHash {
+        match self {
+            Self::Content => entry.hash,
+            Self::Whole => entry.whole,
+        }
+    }
+}
+
+/// Hashes read before, with the stamp of the files they were read from.
+type Read = BTreeMap<(String, Identity), (oag_mod::Stamp, ContentHash)>;
+static READ: Mutex<Read> = Mutex::new(BTreeMap::new());
+
+/// [`Identity::Content`] of `m`.
+#[must_use]
+pub fn content_hash(m: &oag_mod::Mod) -> ContentHash {
+    Identity::Content.of_mod(m)
+}
+
+/// [`Identity::Whole`] of `m`.
+#[must_use]
+pub fn whole_hash(m: &oag_mod::Mod) -> ContentHash {
+    Identity::Whole.of_mod(m)
+}
+
+fn length(n: usize) -> [u8; 8] {
+    (n as u64).to_le_bytes()
+}
+
+/// `name` and the bytes of `m`'s file of that name, into `hash`.
+fn hash_file(hash: &mut Sha256, m: &oag_mod::Mod, name: &str) {
+    hash.update(length(name.len()));
+    hash.update(name.as_bytes());
+    match m.read(name) {
+        Ok(Some(bytes)) => {
+            hash.update(length(bytes.len()));
+            hash.update(&bytes);
+        }
+        // Unreadable is not the same mod as one that reads: no bytes have this length.
+        _ => hash.update(u64::MAX.to_le_bytes()),
+    }
+}
+
+/// SHA-256 over every file a package of `m` holds ([`oag_mod::shipped_files`]), by
+/// path and content: a folder, a `.zip` and an `.oagmod` of one mod hash the same.
+fn read_whole_hash(m: &oag_mod::Mod) -> ContentHash {
+    let mut hash = Sha256::new();
+    hash.update(b"OAG-WHOLE-MOD-1");
+    for name in oag_mod::shipped_files(m) {
+        hash_file(&mut hash, m, &name);
+    }
+    hash.finalize().into()
+}
+
 /// SHA-256 over the files of `m` that change a race: its modules, `fallback/`, `tracks/` and
 /// `campaigns/`, its `[weapon-stats]` and its `[ai-aim]`. Nothing else in the mod (its id and version, its
 /// menu, its strings) moves it.
-#[must_use]
-pub fn content_hash(m: &oag_mod::Mod) -> ContentHash {
+fn read_content_hash(m: &oag_mod::Mod) -> ContentHash {
     let folders = [
         format!("{FALLBACK_DIR}/"),
         "tracks/".to_string(),
@@ -212,18 +302,8 @@ pub fn content_hash(m: &oag_mod::Mod) -> ContentHash {
     }
     let mut hash = Sha256::new();
     hash.update(b"OAG-RACE-MOD-1");
-    let length = |n: usize| (n as u64).to_le_bytes();
     for name in &files {
-        hash.update(length(name.len()));
-        hash.update(name.as_bytes());
-        match m.read(name) {
-            Ok(Some(bytes)) => {
-                hash.update(length(bytes.len()));
-                hash.update(&bytes);
-            }
-            // Unreadable is not the same mod as one that reads: no bytes have this length.
-            _ => hash.update(u64::MAX.to_le_bytes()),
-        }
+        hash_file(&mut hash, m, name);
     }
     let mut patches: Vec<String> = m
         .manifest
@@ -247,12 +327,13 @@ pub fn content_hash(m: &oag_mod::Mod) -> ContentHash {
     hash.finalize().into()
 }
 
-/// `m`'s entry: its content hash, `picks` (the sim picks that are not the default, as
+/// `m`'s entry: its hashes, `picks` (the sim picks that are not the default, as
 /// `(row, pick)`) and what a player reads of it.
 #[must_use]
-pub fn entry(m: &oag_mod::Mod, hash: ContentHash, picks: Vec<(u8, u8)>) -> RaceMod {
+pub fn entry(m: &oag_mod::Mod, picks: Vec<(u8, u8)>) -> RaceMod {
     RaceMod {
-        hash,
+        hash: content_hash(m),
+        whole: whole_hash(m),
         picks,
         id: m.manifest.id.clone(),
         name: m.manifest.name.clone(),
@@ -262,32 +343,36 @@ pub fn entry(m: &oag_mod::Mod, hash: ContentHash, picks: Vec<(u8, u8)>) -> RaceM
     }
 }
 
-/// Each of `listed` found among `candidates` by content hash, preferring the one with the
+/// Each of `listed` found among `candidates` by `identity`, preferring the one with the
 /// entry's id, with `others`, in id order: one order on every machine, since of two mods
-/// setting one value the first wins.
+/// setting one value the first wins. An `others` mod of a listed id is left out.
 pub fn found<'a>(
     candidates: &[&'a oag_mod::Mod],
+    identity: Identity,
     listed: &[RaceMod],
     others: impl Iterator<Item = &'a oag_mod::Mod>,
 ) -> Result<Vec<&'a oag_mod::Mod>, Missing> {
-    let candidates: Vec<(ContentHash, &oag_mod::Mod)> =
-        candidates.iter().map(|&m| (content_hash(m), m)).collect();
-    let installed: Vec<ContentHash> = candidates.iter().map(|(hash, _)| *hash).collect();
-    let absent = missing(listed, &installed);
-    if !absent.is_empty() {
-        return Err(Missing(absent.into_iter().cloned().collect()));
-    }
-    let mut mounted: Vec<&oag_mod::Mod> = listed
+    let candidates: Vec<(ContentHash, &oag_mod::Mod)> = candidates
         .iter()
-        .filter_map(|entry| {
-            let same = || candidates.iter().filter(|(hash, _)| *hash == entry.hash);
-            same()
-                .find(|(_, m)| m.manifest.id == entry.id)
-                .or_else(|| same().next())
-                .map(|(_, m)| *m)
-        })
-        .chain(others)
+        .map(|&m| (identity.of_mod(m), m))
         .collect();
+    let mut absent = Vec::new();
+    let mut mounted: Vec<&oag_mod::Mod> = Vec::new();
+    for entry in listed {
+        let wanted = identity.of_entry(entry);
+        let same = || candidates.iter().filter(|(hash, _)| *hash == wanted);
+        match same()
+            .find(|(_, m)| m.manifest.id == entry.id)
+            .or_else(|| same().next())
+        {
+            Some((_, m)) => mounted.push(m),
+            None => absent.push(entry.clone()),
+        }
+    }
+    if !absent.is_empty() {
+        return Err(Missing(absent));
+    }
+    mounted.extend(others.filter(|m| listed.iter().all(|entry| entry.id != m.manifest.id)));
     mounted.sort_by(|a, b| a.manifest.id.cmp(&b.manifest.id));
     mounted.dedup_by(|a, b| a.manifest.id == b.manifest.id);
     Ok(mounted)
@@ -319,7 +404,7 @@ pub fn race_candidates<'a>(
 }
 
 /// The layers a network race that lists `listed` mounts: those mods, each found among
-/// `candidates` by content hash, with `others` (the mods that change no race).
+/// `candidates` by whole-mod hash, with `others` (the mods that change no race).
 ///
 /// # Errors
 ///
@@ -329,6 +414,6 @@ pub fn race_layering<'a>(
     listed: &[RaceMod],
     others: impl Iterator<Item = &'a oag_mod::Mod>,
 ) -> Result<Layering, Missing> {
-    let mounted = found(candidates, listed, others)?;
+    let mounted = found(candidates, Identity::Whole, listed, others)?;
     Ok(layering_of(&mounted).for_network())
 }

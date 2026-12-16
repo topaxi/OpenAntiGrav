@@ -8,6 +8,10 @@
 //! the official `oag.rebalance` on (it ships on) and the joiner has it installed and off. The race is a
 //! Pulse Eliminator (the patched table is the Eliminator's; the LAN page's own HOST GAME is a
 //! Single Race, so the room is built here).
+//!
+//! A joiner with no copy, or with another version of the mod, takes the host's for that one
+//! race, and its own copy is left as it was
+//! (`docs/architecture/adr/0119-a-network-race-takes-only-the-same-mod-and-keeps-none-it-was-sent.md`).
 
 use std::net::UdpSocket;
 use std::path::Path;
@@ -19,7 +23,8 @@ use oag_game::settings;
 use oag_gameplay::InputSnapshot;
 use oag_net::discovery::{Browser, Compat, Local, compat};
 use oag_net::lan::{Config, Hosted, Phase};
-use oag_net::mod_share::{Cache, Progress, Shelf, ask, receive};
+use oag_net::mod_share::{Progress, Shelf, ask, receive};
+use oag_net::race_mods::lacking;
 use oag_net::wire::RaceParams;
 use oag_raceplay::Race;
 use oag_replay::verify::Desync;
@@ -289,10 +294,10 @@ fn a_joiner_with_the_hosts_mod_off_races_it_with_the_hosts_values_and_keeps_it_o
         [ID]
     );
     let read = Replay::from_bytes(&recorded.to_bytes()).expect("reads back");
-    assert_eq!(
-        read.header.race_mods,
-        host_mods.race_facts(TITLE, &Default::default()).mods
-    );
+    // A recording keeps the content hash, not the whole-mod one.
+    let mut listed = host_mods.race_facts(TITLE, &Default::default()).mods;
+    listed.iter_mut().for_each(|m| m.whole = Default::default());
+    assert_eq!(read.header.race_mods, listed);
     let (race, hashes) = resimulate(&read, Some(&joiner_mods), &source);
     assert_eq!(hashes, Ok(read.ticks()), "bit-exact with the mod mounted");
     assert_eq!(four(&race), [0.2, 5.0, 0.6, 2.5], "the recorded values");
@@ -426,9 +431,9 @@ fn a_joiner_without_the_hosts_mod_is_told_its_name() {
     assert_eq!(compat(&local, &advert), Compat::OtherContent);
     // The row can still be chosen: the host may send what is missing.
     assert!(oag_game::lan_list::fetchable(&local, &advert));
-    let absent = oag_replay::missing(&advert.mods, &facts.installed);
+    let lacked = lacking(&advert.mods, &facts.installed);
     let strings = StringTable::from_xml("<Strings/>");
-    let line = oag_game::lan_list::reason(Compat::OtherContent, &absent, &strings).unwrap();
+    let line = oag_game::lan_list::reason(Compat::OtherContent, &lacked, &strings).unwrap();
     assert_eq!(line, "YOU LACK THE MOD: REBALANCE (OAG.REBALANCE)");
 
     // A joiner that connects anyway (`--connect`) is refused by name at the welcome.
@@ -451,47 +456,83 @@ fn a_joiner_without_the_hosts_mod_is_told_its_name() {
     assert!(why.contains("(oag.rebalance)"), "{why}");
 }
 
-/// Asks the host for what `joiner_mods` lacks and takes it into `cache`, as the JOIN GAME
-/// screen does once the player has said yes.
+/// Asks the host for what `joiner_mods` cannot mount and takes it, as the JOIN GAME screen
+/// does once the player has said yes.
 fn take_the_hosts_mods(
     hosted: &Hosted,
     advert: &oag_net::discovery::Advert,
     joiner_mods: &Mods,
-    cache: &Cache,
 ) -> (oag_net::wt::WtLink, Vec<oag_mod::Mod>) {
     let facts = joiner_mods.race_facts(TITLE, &Default::default());
-    let lacking: Vec<_> = oag_replay::missing(&advert.mods, &facts.installed)
-        .iter()
-        .map(|m| m.hash)
-        .collect();
-    assert_eq!(lacking.len(), 1, "it has none of the host's mods");
+    let wanted = lacking(&advert.mods, &facts.installed).wanted();
+    assert_eq!(
+        wanted.len(),
+        1,
+        "it has none of the host's mods as they are"
+    );
     let mut link = oag_net::wt::connect(&format!("127.0.0.1:{}", hosted.port()), advert.hash)
         .expect("connects");
     let progress = Progress::default();
-    let offers = ask(&mut link, &lacking, &progress).expect("offered");
-    let got = receive(&mut link, &offers, cache, &progress).expect("received");
+    let offers = ask(&mut link, &wanted, &progress).expect("offered");
+    let got = receive(&mut link, &wanted, &offers, &progress).expect("received");
     (link, got)
 }
 
 /// The most ticks the race to one kill may take.
 const WHOLE: u64 = 60 * 60 * 5;
 
-#[test]
-#[ignore = "needs a disc image"]
-fn a_joiner_without_the_hosts_mod_takes_it_and_races_to_the_end_with_the_hosts_values() {
+/// Every file under `dir`, by path, with its bytes.
+fn files_of(dir: &Path) -> Vec<(std::path::PathBuf, Vec<u8>)> {
+    let mut found = Vec::new();
+    let mut folders = vec![dir.to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                folders.push(path);
+            } else {
+                found.push((path.clone(), std::fs::read(path).unwrap()));
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+/// Another version of the host's `oag.rebalance` under `base`: another number and a LeachBeam
+/// that drains more, so a race that mounted it would not be the host's.
+fn other_version(base: &Path) {
+    let manifest = base.join("rebalance/oag-mod.toml");
+    let text = std::fs::read_to_string(&manifest).unwrap();
+    let version = text
+        .lines()
+        .find(|line| line.starts_with("version = "))
+        .expect("a version");
+    let edited = text
+        .replace(&format!("\n{version}\n"), "\nversion = \"0.9.0\"\n")
+        .replace("damage = 0.2", "damage = 0.35");
+    assert!(
+        edited.contains("damage = 0.35"),
+        "the manifest's patch moved"
+    );
+    std::fs::write(manifest, edited).unwrap();
+}
+
+/// A whole Eliminator with the host's `oag.rebalance` sent to a joiner whose own set is
+/// `joiner_base`, on: refused without the transfer, raced with it, and the joiner's folder
+/// left byte for byte as it was. Returns the joiner's recording rebuilt as `REPLAYS` would.
+fn race_with_the_hosts_copy(joiner_base: &Path, expected_line: &str) {
     let Some(image) = oag_testdata::image(IMAGE) else {
         return;
     };
-    let Some(base) = rebalance_base("share") else {
+    let Some(base) = rebalance_base("share-host") else {
         return;
     };
-    let none = oag_testdata::scratch::dir("race-mod-join-share-none");
-    let cache_dir = oag_testdata::scratch::dir("race-mod-join-share-cache");
-    let cache = Cache::at(cache_dir.join("received"));
     let source = image.display().to_string();
     let host_mods = mods(&base, true);
-    let joiner_mods = mods(&none, true);
+    let joiner_mods = mods(joiner_base, true);
     joiner_mods.for_loads().register();
+    let before = files_of(joiner_base);
 
     let discovery = free_udp_port();
     let mut config = hosting(&host_mods, &source, discovery);
@@ -506,7 +547,19 @@ fn a_joiner_without_the_hosts_mod_takes_it_and_races_to_the_end_with_the_hosts_v
     let mut browser = Browser::on(discovery).expect("browser");
     let advert = found(&mut browser).advert;
 
-    let (link, received) = take_the_hosts_mods(&hosted, &advert, &joiner_mods, &cache);
+    let facts = joiner_mods.race_facts(TITLE, &Default::default());
+    let lacked = lacking(&advert.mods, &facts.installed);
+    let strings = StringTable::from_xml("<Strings/>");
+    assert_eq!(
+        oag_game::lan_list::missing_line(&lacked, &strings),
+        expected_line.replace("{version}", &advert.mods[0].version)
+    );
+    assert!(
+        joiner_mods.race_layering(TITLE, &advert.mods).is_err(),
+        "refused without the transfer"
+    );
+
+    let (link, received) = take_the_hosts_mods(&hosted, &advert, &joiner_mods);
     assert_eq!(
         received
             .iter()
@@ -514,8 +567,8 @@ fn a_joiner_without_the_hosts_mod_takes_it_and_races_to_the_end_with_the_hosts_v
             .collect::<Vec<_>>(),
         [ID]
     );
-    let mut joiner_pending = Pending::new(Box::new(link), "bob", "", "", true, "joiner", None)
-        .with_received(received.clone());
+    let mut joiner_pending =
+        Pending::new(Box::new(link), "bob", "", "", true, "joiner", None).with_received(received);
     let until = Instant::now() + Duration::from_secs(20);
     while hosted.status().names.len() < 2 {
         let _ = host_pending.poll();
@@ -564,47 +617,52 @@ fn a_joiner_without_the_hosts_mod_takes_it_and_races_to_the_end_with_the_hosts_v
         );
     }
 
-    // The joiner's recording rebuilds on its machine, which has the mod only as received.
+    // The received mod is gone with the race, so the joiner's recording does not rebuild here
+    // and says which mod it needs.
     let recorded = joiner_race.recorded().expect("the race was recorded");
     let read = Replay::from_bytes(&recorded.to_bytes()).expect("reads back");
-    let header = &read.header;
     assert!(
-        joiner_mods
-            .replay_layering(&header.race_mods, &header.active_mods, true)
-            .is_err(),
-        "not installed"
+        read.pose_track.as_ref().is_some_and(|t| t.last_tick() > 0),
+        "a joined race's recording has poses, for POSE VIEW"
     );
-    let mut options = oag_raceplay::Options::for_replay(header, &source).expect("rebuilds");
-    options.no_effects = true;
-    options.race_layering = Some(
-        joiner_mods
-            .replay_layering_with(&header.race_mods, &header.active_mods, true, &received)
-            .expect("the received mod"),
-    );
-    let (race, hashes) = run(&read, &options);
-    assert_eq!(hashes, Ok(read.ticks()), "bit-exact with the received mod");
-    assert_eq!(four(&race), [0.2, 5.0, 0.6, 2.5]);
+    let header = &read.header;
+    let why = joiner_mods
+        .replay_layering(&header.race_mods, &header.active_mods, true)
+        .expect_err("the race's version is not installed")
+        .to_string();
+    assert!(why.contains("(oag.rebalance)"), "{why}");
+    drop(joiner);
 
-    // What was received is this host's: no switch moved, the joiner's own set has no race
-    // mod, and no search of the player's folders reads the cache.
-    assert!(joiner_mods.installed_race_mods(TITLE).is_empty());
+    // The joiner's copy was not touched, switched or mounted, and no search of the player's
+    // folders sees the host's.
+    assert_eq!(files_of(joiner_base), before);
     assert!(
         oag_source::layers::Layering::player()
             .enabled
             .iter()
-            .all(|m| m.id != ID)
+            .all(|m| m.id != ID || m.version != advert.mods[0].version)
     );
-    let default = oag_source::cache::default_received_mods_cache_dir();
-    assert!(
-        oag_mod::mods_search_path()
-            .iter()
-            .all(|searched| !default.starts_with(searched)),
-        "{default:?}"
-    );
-    // And a second join finds it without another transfer.
-    assert!(
-        cache
-            .lookup(host_mods.race_facts(TITLE, &Default::default()).mods[0].hash)
-            .is_some()
+    // Another race asks again: nothing was kept.
+    let facts = joiner_mods.race_facts(TITLE, &Default::default());
+    assert!(!lacking(&advert.mods, &facts.installed).is_empty());
+}
+
+#[test]
+#[ignore = "needs a disc image"]
+fn a_joiner_without_the_hosts_mod_takes_it_and_races_to_the_end_with_the_hosts_values() {
+    let none = oag_testdata::scratch::dir("race-mod-join-share-none");
+    race_with_the_hosts_copy(&none, "YOU LACK THE MOD: REBALANCE (OAG.REBALANCE)");
+}
+
+#[test]
+#[ignore = "needs a disc image"]
+fn a_joiner_with_another_version_takes_the_hosts_for_one_race_and_keeps_its_own() {
+    let Some(base) = rebalance_base("share-other") else {
+        return;
+    };
+    other_version(&base);
+    race_with_the_hosts_copy(
+        &base,
+        "YOU HAVE ANOTHER VERSION OF: REBALANCE (OAG.REBALANCE) {version}",
     );
 }

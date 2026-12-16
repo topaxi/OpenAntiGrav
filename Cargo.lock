@@ -3565,7 +3565,6 @@ dependencies = [
  "oag-bytes",
  "oag-core",
  "oag-gameplay",
- "oag-io",
  "oag-log",
  "oag-mod",
  "oag-net",

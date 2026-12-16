@@ -3,8 +3,9 @@
 //! thread, the question, and what a LAN host offers.
 //!
 //! Nothing is sent before the player says yes, and what is received serves the join it was
-//! asked for: it is kept in a cache no mod search reads, and handed to the one
-//! [`Pending`] of that connection.
+//! asked for: it is held in memory, handed to the one [`Pending`] of that connection and gone
+//! with the race joined over it
+//! (`docs/architecture/adr/0119-a-network-race-takes-only-the-same-mod-and-keeps-none-it-was-sent.md`).
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -13,15 +14,15 @@ use log::{info, warn};
 use oag_net::discovery::{Browser, Found};
 use oag_net::mod_share::{self, Offered, Progress, Shelf};
 use oag_net::wt::WtLink;
-use oag_replay::{ContentHash, RaceMod};
+use oag_replay::RaceMod;
 use oag_thread::Task;
 use oag_ui_screens::prompt::{Confirm, ConfirmLabels};
 
-use super::{Lan, Step, player_name};
+use super::{Lan, LanFacts, Step, player_name};
 use crate::app::overlay::{Prompt, Purpose};
 use crate::app::session::Session;
-use crate::mods::race_mods::received_cache;
 use crate::net_play::Pending;
+use oag_net::race_mods::lacking;
 
 /// The most mods the question lists by name. **Chosen.**
 const LISTED: usize = 3;
@@ -29,37 +30,59 @@ const LISTED: usize = 3;
 /// A connection to a host, with what it sent and what it still offers.
 pub(super) struct Connected {
     link: WtLink,
-    /// The host's mods this machine holds, from before or from this connection.
+    /// The host's entries this machine was to be sent.
+    wanted: Vec<RaceMod>,
+    /// What this connection has been sent, held in memory.
     received: Vec<oag_mod::Mod>,
     /// What the player is to be asked about; empty when there is nothing to take.
     offers: Vec<Offered>,
 }
 
-/// What a LAN host of `title` offers a joiner that lacks one of `listed`.
-pub(super) fn shelf(switches: &crate::settings::Mods, title: &str, listed: &[RaceMod]) -> Shelf {
-    let installed = crate::mods::Mods::load(switches)
-        .map(|mods| mods.installed_race_mods(title))
-        .unwrap_or_default();
+/// What hosting needs of this machine's mods.
+pub(super) struct Prepared {
+    pub(super) facts: LanFacts,
+    /// What the hosted race mounts.
+    pub(super) layering: oag_source::layers::Layering,
+    /// Every installed race mod, to pack from.
+    pub(super) installed: Vec<oag_mod::Mod>,
+}
+
+/// Reads the host's mods. Call off the frame thread.
+pub(super) fn prepare(
+    title: String,
+    platform: String,
+    switches: &crate::settings::Mods,
+    picks: &crate::settings::mod_settings::ModSettings,
+) -> anyhow::Result<Prepared> {
+    let mods = crate::mods::Mods::load(switches)?;
+    let race = mods.race_facts(&title, picks);
+    let layering = mods.race_layering(&title, &race.mods)?;
+    let installed = mods.installed_race_mods(&title);
+    Ok(Prepared {
+        facts: LanFacts {
+            content: race.content(),
+            title,
+            platform,
+            race,
+        },
+        layering,
+        installed,
+    })
+}
+
+/// What a LAN host of `title` offers a joiner that lacks one of `listed`, packed from
+/// `installed`.
+pub(super) fn shelf(listed: &[RaceMod], installed: Vec<oag_mod::Mod>) -> Shelf {
     Shelf::new(listed.to_vec(), installed)
 }
 
-/// Connects to `addr` and, for the mods of `lacking` this machine has not been sent before,
-/// asks what the host would send.
+/// Connects to `addr` and, for the mods of `wanted`, asks what the host would send.
 fn connect(
     addr: &str,
     certificate: [u8; 32],
-    lacking: &[ContentHash],
+    wanted: Vec<RaceMod>,
     progress: &Progress,
 ) -> anyhow::Result<Connected> {
-    let cache = received_cache();
-    let mut received = Vec::new();
-    let mut wanted = Vec::new();
-    for &hash in lacking {
-        match cache.lookup(hash) {
-            Some(module) => received.push(module),
-            None => wanted.push(hash),
-        }
-    }
     let mut link = oag_net::wt::connect(addr, certificate)?;
     let offers = if wanted.is_empty() {
         Vec::new()
@@ -68,7 +91,8 @@ fn connect(
     };
     Ok(Connected {
         link,
-        received,
+        wanted,
+        received: Vec::new(),
         offers,
     })
 }
@@ -96,18 +120,15 @@ fn shown(text: &str) -> String {
 impl Session {
     /// Connects to `host` off the frame thread, asking for what this machine lacks of it.
     pub(super) fn connect_lan_host(&mut self, browser: Browser, host: Found) {
-        let lacking: Vec<ContentHash> = self.lan_facts.as_ref().map_or_else(Vec::new, |facts| {
-            oag_replay::missing(&host.advert.mods, &facts.race.installed)
-                .iter()
-                .map(|m| m.hash)
-                .collect()
+        let wanted: Vec<RaceMod> = self.lan_facts.as_ref().map_or_else(Vec::new, |facts| {
+            lacking(&host.advert.mods, &facts.race.installed).wanted()
         });
         let addr = host.addr.to_string();
         let certificate = host.advert.hash;
         let progress = Arc::new(Progress::default());
         let shared = Arc::clone(&progress);
         let task = Task::spawn("lan-connect", move || {
-            connect(&addr, certificate, &lacking, &shared)
+            connect(&addr, certificate, wanted, &shared)
         });
         self.lan = Some(Lan {
             step: Step::Connecting {
@@ -146,16 +167,6 @@ impl Session {
                 },
             });
             return;
-        }
-        // What has been sent is now at hand, for the list and the next join.
-        if let Some(facts) = &mut self.lan_facts {
-            for module in &connected.received {
-                let hash = oag_raceplay::race_mods::mounting::content_hash(module);
-                if !facts.received.contains(&hash) {
-                    facts.received.push(hash);
-                    facts.at_hand.push(hash);
-                }
-            }
         }
         let pending = Box::new(
             Pending::new(
@@ -246,7 +257,7 @@ impl Session {
         if offers.iter().any(|o| o.package.is_ok_and(|p| p.code)) {
             parts.push(self.lan_say("OAG_LAN_MODS_CODE", "THIS INCLUDES CODE."));
         }
-        parts.push(self.lan_say("OAG_LAN_MODS_USE", "USED ONLY IN THIS HOST'S RACES."));
+        parts.push(self.lan_say("OAG_LAN_MODS_USE", "USED ONLY FOR THIS RACE."));
         let mut confirm = Confirm::new(ConfirmLabels {
             title: self.lan_say("OAG_LAN_MODS_TITLE", "GET THE HOST'S MODS?"),
             message: parts.join(" "),
@@ -298,15 +309,16 @@ impl Session {
         let task = Task::spawn("lan-mods", move || {
             let Connected {
                 mut link,
-                mut received,
+                wanted,
                 offers,
+                ..
             } = *asked;
-            match mod_share::receive(&mut link, &offers, &received_cache(), &shared) {
-                Ok(mods) => {
-                    info!("lan: received {} mod(s) from the host", mods.len());
-                    received.extend(mods);
+            match mod_share::receive(&mut link, &wanted, &offers, &shared) {
+                Ok(received) => {
+                    info!("lan: received {} mod(s) from the host", received.len());
                     Ok(Connected {
                         link,
+                        wanted,
                         received,
                         offers: Vec::new(),
                     })

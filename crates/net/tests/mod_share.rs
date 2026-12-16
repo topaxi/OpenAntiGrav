@@ -1,7 +1,8 @@
 //! A LAN host's mods sent to a joiner, no disc: the exchange with the real lobby over
 //! WebTransport, what a joiner refuses from a hostile host, what the host refuses from a
-//! joiner, the cache, and every other kind of host refusing the request
-//! (`docs/architecture/adr/0118-a-lan-host-sends-its-race-mods.md`).
+//! joiner, nothing left on the joiner's disk, and every other kind of host refusing the request
+//! (`docs/architecture/adr/0118-a-lan-host-sends-its-race-mods.md`,
+//! `docs/architecture/adr/0119-a-network-race-takes-only-the-same-mod-and-keeps-none-it-was-sent.md`).
 
 use std::cell::RefCell;
 use std::io::{Cursor, Write};
@@ -13,11 +14,11 @@ use oag_mod::share::{Limits, NotShareable, package};
 use oag_net::link::{Link, Loopback};
 use oag_net::lobby::Lobby;
 use oag_net::mod_share::wire::{Message, Offered, Package};
-use oag_net::mod_share::{CHUNK, Cache, Error, MAX_TOTAL, Progress, Shelf, ask, receive};
+use oag_net::mod_share::{CHUNK, Error, MAX_TOTAL, Progress, Shelf, ask, receive};
 use oag_net::online::hostkey::PlayerKey;
 use oag_net::wire::{Control, PROTOCOL};
 use oag_net::wt::{Identity, LinkLimits, Listener, WtLink};
-use oag_raceplay::race_mods::mounting::{content_hash, entry};
+use oag_raceplay::race_mods::mounting::{entry, whole_hash};
 use oag_replay::{ContentHash, RaceMod};
 use oag_testdata::scratch::TempDir;
 use web_time::{Duration, Instant};
@@ -60,24 +61,24 @@ fn mod_folder(id: &str, license: &str, ballast: usize) -> (TempDir, oag_mod::Mod
     (dir, module)
 }
 
+/// A licensed data mod built in memory, the same bytes in every process, with no folder.
+fn mod_folder_in_memory() -> ((), oag_mod::Mod) {
+    let manifest = "toml-schema = { location = \"https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd\", version = \"1.0.0\" }\n\
+         [mod]\nid = \"killed\"\nname = \"Mod killed\"\nversion = \"1.2.0\"\nauthors = [\"Ada\"]\n\
+         description = \"t\"\nlicense = \"MIT\"\n\
+         [weapon-stats.elimination.leachbeam]\ndamage = 0.2\n";
+    let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    writer
+        .start_file("oag-mod.toml", SimpleFileOptions::default())
+        .unwrap();
+    writer.write_all(manifest.as_bytes()).unwrap();
+    let bytes = writer.finish().unwrap().into_inner();
+    let module = oag_mod::Mod::from_zip_bytes("killed", bytes.into()).unwrap();
+    ((), module)
+}
+
 fn listed(module: &oag_mod::Mod) -> RaceMod {
-    entry(module, content_hash(module), Vec::new())
-}
-
-fn cache(label: &str) -> (TempDir, Cache) {
-    let dir = oag_testdata::scratch::dir(&format!("mod-share-cache-{label}"));
-    let cache = Cache::at(dir.join("received"));
-    (dir, cache)
-}
-
-fn files(cache: &Cache) -> Vec<String> {
-    let mut names: Vec<String> = std::fs::read_dir(&cache.dir)
-        .into_iter()
-        .flatten()
-        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
-        .collect();
-    names.sort();
-    names
+    entry(module, Vec::new())
 }
 
 /// A real lobby that offers `mods`, listening on localhost and polled on a thread.
@@ -160,10 +161,10 @@ fn rejected(link: &mut dyn Link) -> String {
 fn a_mod_crosses_on_a_real_connection_whole_and_only_after_it_is_taken() {
     let (_dir, module) = mod_folder("real", "MIT OR Apache-2.0", 3 * CHUNK + 17);
     let host = LanHost::start(vec![listed(&module)], vec![module.clone()]);
-    let (_cache_dir, cache) = cache("real");
+    let wanted = [listed(&module)];
     let mut link = host.connect();
     let progress = Progress::default();
-    let offers = ask(&mut link, &[content_hash(&module)], &progress).expect("offered");
+    let offers = ask(&mut link, &wanted, &progress).expect("offered");
     assert_eq!(offers.len(), 1);
     let package = offers[0].package.expect("a package");
     assert!(package.size > 3 * CHUNK as u64 && !package.code);
@@ -172,14 +173,12 @@ fn a_mod_crosses_on_a_real_connection_whole_and_only_after_it_is_taken() {
     // Offered is not sent: a joiner that says no has been given nothing.
     std::thread::sleep(Duration::from_millis(100));
     assert_eq!(link.recv_reliable(), None, "nothing before it is taken");
-    assert!(!cache.dir.exists(), "nothing written");
 
-    let got = receive(&mut link, &offers, &cache, &progress).expect("received");
-    assert_eq!(content_hash(&got[0]), content_hash(&module));
+    let got = receive(&mut link, &wanted, &offers, &progress).expect("received");
+    assert_eq!(whole_hash(&got[0]), whole_hash(&module));
     assert_eq!(progress.percent(), 100);
-    assert_eq!(files(&cache).len(), 1);
-    let again = cache.lookup(content_hash(&module)).expect("kept");
-    assert_eq!(content_hash(&again), content_hash(&module));
+    assert_eq!(got[0].local_path(""), None, "no folder");
+    assert!(!std::path::Path::new(&got[0].label()).exists(), "no file");
     // And the joiner is then an ordinary one.
     link.send_control(&Control::Hello {
         protocol: PROTOCOL,
@@ -228,14 +227,14 @@ fn a_mod_with_a_wasm_module_arrives_whole_and_without_its_build_folders() {
         .module
         .clone();
     let host = LanHost::start(vec![listed(&module)], vec![module.clone()]);
-    let (_cache_dir, cache) = cache("gusts");
+    let wanted = [listed(&module)];
     let mut link = host.connect();
     let progress = Progress::default();
-    let offers = ask(&mut link, &[content_hash(&module)], &progress).expect("offered");
+    let offers = ask(&mut link, &wanted, &progress).expect("offered");
     let package = offers[0].package.expect("a package");
     assert!(package.code, "the question says it holds code");
-    let got = receive(&mut link, &offers, &cache, &progress).expect("received");
-    assert_eq!(content_hash(&got[0]), content_hash(&module));
+    let got = receive(&mut link, &wanted, &offers, &progress).expect("received");
+    assert_eq!(whole_hash(&got[0]), whole_hash(&module));
     assert_eq!(got[0].read(&wasm).unwrap(), module.read(&wasm).unwrap());
     assert!(
         got[0].names().iter().all(|n| !n.starts_with("guest/")),
@@ -252,20 +251,19 @@ fn two_joiners_take_the_mods_at_once() {
         vec![listed(&first), listed(&second)],
         vec![first.clone(), second.clone()],
     );
-    let wanted = [content_hash(&first), content_hash(&second)];
+    let wanted = [listed(&first), listed(&second)];
     let start = std::sync::Barrier::new(2);
     std::thread::scope(|scope| {
         for who in ["ann", "ben"] {
             let (host, start, wanted) = (&host, &start, &wanted);
             scope.spawn(move || {
-                let (_dir, cache) = cache(who);
                 let mut link = host.connect();
                 let progress = Progress::default();
                 let offers = ask(&mut link, wanted, &progress).expect("offered");
                 start.wait();
-                let got = receive(&mut link, &offers, &cache, &progress).expect(who);
-                let hashes: Vec<ContentHash> = got.iter().map(content_hash).collect();
-                assert_eq!(hashes, wanted);
+                let got = receive(&mut link, wanted, &offers, &progress).expect(who);
+                let hashes: Vec<ContentHash> = got.iter().map(whole_hash).collect();
+                assert_eq!(hashes, wanted.clone().map(|m| m.whole));
             });
         }
     });
@@ -280,18 +278,18 @@ fn a_joiner_asking_for_what_is_not_listed_is_refused() {
         vec![module.clone(), unlisted.clone()],
     );
     let mut link = host.connect();
-    let why = ask(&mut link, &[content_hash(&unlisted)], &Progress::default());
+    let why = ask(&mut link, &[listed(&unlisted)], &Progress::default());
     assert_eq!(
         why,
         Err(Error::Host("the host does not list that mod".into()))
     );
     // Taking one with no offer, and one that was not asked for.
     let mut link = host.connect();
-    link.send_reliable(Message::Take(content_hash(&module)).encode());
+    link.send_reliable(Message::Take(whole_hash(&module)).encode());
     assert_eq!(rejected(&mut link), "that mod was not on offer");
     let mut link = host.connect();
-    ask(&mut link, &[content_hash(&module)], &Progress::default()).expect("offered");
-    link.send_reliable(Message::Take(content_hash(&unlisted)).encode());
+    ask(&mut link, &[listed(&module)], &Progress::default()).expect("offered");
+    link.send_reliable(Message::Take(whole_hash(&unlisted)).encode());
     assert_eq!(rejected(&mut link), "that mod was not on offer");
 }
 
@@ -305,15 +303,15 @@ fn a_joiner_takes_only_what_it_asked_for_and_each_once() {
     );
     // Listed, so the host has it, but not among what this joiner asked for.
     let mut link = host.connect();
-    ask(&mut link, &[content_hash(&first)], &Progress::default()).expect("offered");
-    link.send_reliable(Message::Take(content_hash(&second)).encode());
+    ask(&mut link, &[listed(&first)], &Progress::default()).expect("offered");
+    link.send_reliable(Message::Take(whole_hash(&second)).encode());
     assert_eq!(rejected(&mut link), "that mod was not on offer");
 
     let mut link = host.connect();
-    let offers = ask(&mut link, &[content_hash(&first)], &Progress::default()).expect("offered");
-    let (_dir, cache) = cache("twice");
-    receive(&mut link, &offers, &cache, &Progress::default()).expect("once");
-    link.send_reliable(Message::Take(content_hash(&first)).encode());
+    let wanted = [listed(&first)];
+    let offers = ask(&mut link, &wanted, &Progress::default()).expect("offered");
+    receive(&mut link, &wanted, &offers, &Progress::default()).expect("once");
+    link.send_reliable(Message::Take(whole_hash(&first)).encode());
     assert_eq!(rejected(&mut link), "that mod was not on offer");
 }
 
@@ -322,10 +320,10 @@ fn a_mod_without_a_licence_is_refused_by_the_host_and_named() {
     let (_dir, module) = mod_folder("unlicensed", "", 16);
     let host = LanHost::start(vec![listed(&module)], vec![module.clone()]);
     let mut link = host.connect();
-    let offers = ask(&mut link, &[content_hash(&module)], &Progress::default()).expect("answers");
+    let offers = ask(&mut link, &[listed(&module)], &Progress::default()).expect("answers");
     assert_eq!(offers[0].name, "Mod unlicensed");
     assert_eq!(offers[0].package, Err(NotShareable::Licence));
-    link.send_reliable(Message::Take(content_hash(&module)).encode());
+    link.send_reliable(Message::Take(whole_hash(&module)).encode());
     assert_eq!(rejected(&mut link), "that mod was not on offer");
 }
 
@@ -340,7 +338,7 @@ fn said(messages: &[Vec<u8>]) -> Loopback {
 
 fn offer_of(module: &oag_mod::Mod, bytes: &[u8]) -> Offered {
     Offered {
-        hash: content_hash(module),
+        whole: whole_hash(module),
         name: module.manifest.name.clone(),
         version: module.manifest.version.to_string(),
         authors: module.manifest.authors.clone(),
@@ -358,13 +356,13 @@ fn sha(bytes: &[u8]) -> [u8; 32] {
     out
 }
 
-fn chunks(hash: ContentHash, bytes: &[u8]) -> Vec<Vec<u8>> {
+fn chunks(whole: ContentHash, bytes: &[u8]) -> Vec<Vec<u8>> {
     bytes
         .chunks(CHUNK)
         .enumerate()
         .map(|(at, data)| {
             Message::Chunk {
-                hash,
+                whole,
                 offset: (at * CHUNK) as u64,
                 data: data.to_vec(),
             }
@@ -373,21 +371,17 @@ fn chunks(hash: ContentHash, bytes: &[u8]) -> Vec<Vec<u8>> {
         .collect()
 }
 
-/// What a joiner makes of a host that offers `offer` and then sends `bytes`; nothing may be
-/// left in its cache when it refuses.
-fn taken(label: &str, offer: &Offered, bytes: &[u8]) -> Result<usize, Error> {
-    let mut link = said(&chunks(offer.hash, bytes));
-    let (_dir, cache) = cache(label);
-    let got = receive(
+/// What a joiner that wants `wanted` makes of a host that offers `offer` and then sends
+/// `bytes`.
+fn taken(wanted: &RaceMod, offer: &Offered, bytes: &[u8]) -> Result<usize, Error> {
+    let mut link = said(&chunks(offer.whole, bytes));
+    receive(
         &mut link,
+        std::slice::from_ref(wanted),
         std::slice::from_ref(offer),
-        &cache,
         &Progress::default(),
-    );
-    if got.is_err() {
-        assert_eq!(files(&cache), Vec::<String>::new(), "{label}: written");
-    }
-    got.map(|mods| mods.len())
+    )
+    .map(|mods| mods.len())
 }
 
 fn refused(got: Result<usize, Error>, why: &str) {
@@ -402,27 +396,40 @@ fn a_joiner_keeps_nothing_that_is_not_what_was_offered() {
     let (_dir, module) = mod_folder("honest", "MIT", 2 * CHUNK);
     let bytes = package(&module, Limits::LAN).unwrap();
     let offer = offer_of(&module, &bytes);
-    assert_eq!(taken("honest", &offer, &bytes), Ok(1));
+    let wanted = listed(&module);
+    assert_eq!(taken(&wanted, &offer, &bytes), Ok(1));
 
     let mut wrong = bytes.clone();
     let middle = wrong.len() / 2;
     wrong[middle] ^= 1;
-    refused(taken("wrong-bytes", &offer, &wrong), "not the ones offered");
+    refused(taken(&wanted, &offer, &wrong), "not the ones offered");
 
     let mut longer = bytes.clone();
     longer.extend_from_slice(&[0; 64]);
-    refused(taken("longer", &offer, &longer), "longer than offered");
+    refused(taken(&wanted, &offer, &longer), "longer than offered");
 
     let mut claims = offer.clone();
-    claims.hash = [7; 32];
+    claims.whole = [7; 32];
+    let claimed = RaceMod {
+        whole: [7; 32],
+        ..wanted.clone()
+    };
     refused(
-        taken("content", &claims, &bytes),
+        taken(&claimed, &claims, &bytes),
+        "not the ones the host races",
+    );
+    let other_race = RaceMod {
+        hash: [7; 32],
+        ..wanted.clone()
+    };
+    refused(
+        taken(&other_race, &offer, &bytes),
         "not the ones the host races",
     );
 
     let mut renamed = offer.clone();
     renamed.name = "Harmless".into();
-    refused(taken("name", &renamed, &bytes), "not what the host said");
+    refused(taken(&wanted, &renamed, &bytes), "not what the host said");
 
     let (_u, unlicensed) = mod_folder("nolicence", "", 16);
     let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
@@ -436,13 +443,13 @@ fn a_joiner_keeps_nothing_that_is_not_what_was_offered() {
     }
     let bare = writer.finish().unwrap().into_inner();
     refused(
-        taken("unshareable", &offer_of(&unlicensed, &bare), &bare),
+        taken(&listed(&unlicensed), &offer_of(&unlicensed, &bare), &bare),
         "not one a host may send",
     );
 }
 
 #[test]
-fn a_package_that_fails_the_checks_is_never_written() {
+fn a_package_that_fails_the_checks_is_never_opened() {
     let (_dir, module) = mod_folder("traversal", "MIT", 16);
     let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
     for name in module.names() {
@@ -459,16 +466,20 @@ fn a_package_that_fails_the_checks_is_never_written() {
     writer.write_all(b"out").unwrap();
     let bytes = writer.finish().unwrap().into_inner();
     refused(
-        taken("traversal", &offer_of(&module, &bytes), &bytes),
+        taken(&listed(&module), &offer_of(&module, &bytes), &bytes),
         "not a path inside the mod",
     );
 }
 
 #[test]
 fn a_joiner_refuses_an_offer_before_taking_anything() {
-    let asked = [[1; 32]];
-    let one = |hash: ContentHash, size: u64| Offered {
-        hash,
+    let entry_of = |whole: ContentHash| RaceMod {
+        whole,
+        ..RaceMod::default()
+    };
+    let asked = [entry_of([1; 32])];
+    let one = |whole: ContentHash, size: u64| Offered {
+        whole,
         name: "x".into(),
         version: "1.0.0".into(),
         authors: Vec::new(),
@@ -478,7 +489,7 @@ fn a_joiner_refuses_an_offer_before_taking_anything() {
             code: false,
         }),
     };
-    let offered = |offers: Vec<Offered>, wanted: &[ContentHash]| {
+    let offered = |offers: Vec<Offered>, wanted: &[RaceMod]| {
         let mut link = said(&[Message::Offer(offers).encode()]);
         ask(&mut link, wanted, &Progress::default())
     };
@@ -494,18 +505,19 @@ fn a_joiner_refuses_an_offer_before_taking_anything() {
     let three = [[1; 32], [2; 32], [3; 32]];
     let part = MAX_TOTAL / 3 + 1;
     let together = three.iter().map(|&h| one(h, part)).collect();
+    let three = three.map(entry_of);
     assert!(why(offered(together, &three)).contains("the mods are too large"));
 }
 
 #[test]
-fn a_host_that_quits_halfway_leaves_nothing_behind() {
+fn a_host_that_quits_halfway_leaves_the_joiner_no_mod() {
     let (_dir, module) = mod_folder("halfway", "MIT", 4 * CHUNK);
     let bytes = package(&module, Limits::LAN).unwrap();
     let offer = offer_of(&module, &bytes);
+    let wanted = listed(&module);
     let (mut host, mut joiner) = Loopback::pair();
     let cut = host.cutter();
-    let first = chunks(offer.hash, &bytes).remove(0);
-    let (_cache_dir, cache) = cache("halfway");
+    let first = chunks(offer.whole, &bytes).remove(0);
     let progress = Progress::default();
     let got = std::thread::scope(|scope| {
         let progress = &progress;
@@ -517,14 +529,18 @@ fn a_host_that_quits_halfway_leaves_nothing_behind() {
             }
             cut.cut();
         });
-        receive(&mut joiner, std::slice::from_ref(&offer), &cache, progress)
+        receive(
+            &mut joiner,
+            std::slice::from_ref(&wanted),
+            std::slice::from_ref(&offer),
+            progress,
+        )
     });
     assert!(
         matches!(&got, Err(Error::Host(why)) if why.contains("went away")),
         "{:?}",
         got.map(|m| m.len())
     );
-    assert_eq!(files(&cache), Vec::<String>::new());
 
     // A host that starts its race under the transfer says why.
     let mut link = said(&[Control::Reject {
@@ -533,8 +549,8 @@ fn a_host_that_quits_halfway_leaves_nothing_behind() {
     .encode()]);
     let got = receive(
         &mut link,
+        std::slice::from_ref(&wanted),
         std::slice::from_ref(&offer),
-        &cache,
         &Progress::default(),
     );
     assert_eq!(
@@ -543,39 +559,123 @@ fn a_host_that_quits_halfway_leaves_nothing_behind() {
     );
 }
 
+/// Packing for a joiner leaves the folder's cached hash in place, so the host's next look at it
+/// (at START, on the frame thread) only stats its files. The file is rewritten with the same
+/// size and time, which only a re-read would notice.
 #[test]
-fn a_cached_mod_is_checked_again_and_the_oldest_leaves_first() {
-    let (_a, first) = mod_folder("old", "MIT", CHUNK);
-    let (_b, second) = mod_folder("newer", "MIT", CHUNK);
-    let (_c, third) = mod_folder("newest1", "MIT", CHUNK);
-    let (_dir, mut cache) = cache("budget");
-    cache.budget = 5 * CHUNK as u64 / 2;
-    let keep = |cache: &Cache, module: &oag_mod::Mod| {
-        let bytes = package(module, Limits::LAN).unwrap();
-        let offer = offer_of(module, &bytes);
-        let mut link = said(&chunks(offer.hash, &bytes));
-        receive(&mut link, &[offer], cache, &Progress::default()).expect("kept");
-        std::thread::sleep(Duration::from_millis(30));
-    };
-    keep(&cache, &first);
-    keep(&cache, &second);
-    // Used again, so `second` is now the older.
-    assert!(cache.lookup(content_hash(&first)).is_some());
-    keep(&cache, &third);
-    assert_eq!(files(&cache).len(), 2);
-    assert!(cache.lookup(content_hash(&second)).is_none(), "the oldest");
-    assert!(cache.lookup(content_hash(&first)).is_some());
-    assert!(cache.lookup(content_hash(&third)).is_some());
+fn packing_a_mod_leaves_the_folders_cached_hash() {
+    let (dir, module) = mod_folder("cached", "MIT", CHUNK);
+    let before = whole_hash(&module);
+    // Made before the host packs: making it afterwards would read the folder again itself.
+    let wanted = [listed(&module)];
+    let host = LanHost::start(wanted.to_vec(), vec![module.clone()]);
+    let mut link = host.connect();
+    ask(&mut link, &wanted, &Progress::default()).expect("offered, so packed");
+    let file = dir.join("fallback/wipeout-pulse/ballast.bin");
+    let time = file.metadata().unwrap().modified().unwrap();
+    let mut bytes = std::fs::read(&file).unwrap();
+    bytes[0] ^= 1;
+    std::fs::write(&file, bytes).unwrap();
+    std::fs::File::options()
+        .write(true)
+        .open(&file)
+        .unwrap()
+        .set_modified(time)
+        .unwrap();
+    assert_eq!(whole_hash(&module), before);
+}
 
-    // A file that is no longer what was stored is removed, not mounted.
-    for name in files(&cache) {
-        let path = cache.dir.join(name);
-        let mut bytes = std::fs::read(&path).unwrap();
-        bytes.push(0);
-        std::fs::write(&path, bytes).unwrap();
+/// A received mod is named by its content, never by what the host calls it.
+#[test]
+fn a_received_mod_takes_no_name_the_host_chose() {
+    let (_dir, module) = mod_folder("named", "MIT", 16);
+    let bytes = package(&module, Limits::LAN).unwrap();
+    let offer = offer_of(&module, &bytes);
+    let wanted = listed(&module);
+    let mut link = said(&chunks(offer.whole, &bytes));
+    let got = receive(
+        &mut link,
+        std::slice::from_ref(&wanted),
+        std::slice::from_ref(&offer),
+        &Progress::default(),
+    )
+    .expect("received");
+    let hex: String = wanted.whole.iter().map(|b| format!("{b:02x}")).collect();
+    assert_eq!(got[0].label(), format!("received:{hex}"));
+}
+
+/// Set for the child process of the test below: the host's address and certificate.
+const CHILD: &str = "OAG_TEST_MOD_SHARE_HOST";
+
+/// What the child prints once it holds the mods.
+const HELD: &str = "child holds the mods";
+
+/// A joiner process takes a host's mod and is killed while holding it. Its home, cache, data,
+/// temporary and working folders are all one scratch folder, which must hold no file.
+#[test]
+fn a_game_killed_while_holding_a_received_mod_leaves_no_file_of_it() {
+    if let Ok(host) = std::env::var(CHILD) {
+        let (addr, cert) = host.split_once(' ').expect("address and hash");
+        let mut link =
+            oag_net::wt::connect(addr, oag_net::wt::parse_hash(cert).unwrap()).expect("connects");
+        let (_dir, module) = mod_folder_in_memory();
+        let wanted = [listed(&module)];
+        let progress = Progress::default();
+        let offers = ask(&mut link, &wanted, &progress).expect("offered");
+        let got = receive(&mut link, &wanted, &offers, &progress).expect("received");
+        assert_eq!(got.len(), 1);
+        println!("{HELD}");
+        std::thread::sleep(Duration::from_secs(120));
+        return;
     }
-    assert!(cache.lookup(content_hash(&first)).is_none());
-    assert_eq!(files(&cache).len(), 1, "the one looked up is gone");
+    let (_dir, module) = mod_folder_in_memory();
+    let host = LanHost::start(vec![listed(&module)], vec![module]);
+    let home = oag_testdata::scratch::dir("mod-share-killed");
+    let mut child = std::process::Command::new(std::env::current_exe().unwrap());
+    child
+        .args([
+            "--exact",
+            "mod_share::a_game_killed_while_holding_a_received_mod_leaves_no_file_of_it",
+            "--nocapture",
+        ])
+        .env(
+            CHILD,
+            format!("{} {}", host.addr, oag_net::wt::hex(&host.hash)),
+        )
+        .current_dir(&*home)
+        .stdout(std::process::Stdio::piped());
+    for name in [
+        "HOME",
+        "TMPDIR",
+        "XDG_CACHE_HOME",
+        "XDG_CONFIG_HOME",
+        "XDG_DATA_HOME",
+        "XDG_STATE_HOME",
+    ] {
+        child.env(name, &*home);
+    }
+    let mut child = child.spawn().expect("the child starts");
+    let lines = std::io::BufReader::new(child.stdout.take().unwrap());
+    let held = std::io::BufRead::lines(lines)
+        .map_while(Result::ok)
+        .any(|line| line.contains(HELD));
+    child.kill().expect("killed");
+    let _ = child.wait();
+    assert!(held, "the child received the mod");
+    let mut files = Vec::new();
+    every_file(&home, &mut files);
+    assert_eq!(files, Vec::<std::path::PathBuf>::new());
+}
+
+fn every_file(dir: &std::path::Path, into: &mut Vec<std::path::PathBuf>) {
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            every_file(&path, into);
+        } else {
+            into.push(path);
+        }
+    }
 }
 
 /// The request as every host that is not a LAN lobby gets it: [`Message::Ask`] as a first

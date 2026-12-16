@@ -1,17 +1,19 @@
 //! The receiving half, a joiner's: both calls block, so they run on a thread of their own.
 //! Nothing a host says is taken on trust: sizes are checked before a byte is asked for, a
-//! chunk past its package's size ends the transfer, and nothing is written until the whole
-//! package has passed [`Cache::store`](super::Cache).
+//! chunk past its package's size ends the transfer, and no mod is made of a package until the
+//! whole of it has passed `accept`. Nothing is written to disk.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use oag_mod::Mod;
-use oag_mod::share::Limits;
-use oag_replay::ContentHash;
+use oag_mod::share::{Limits, has_code, not_shareable, open_vetted};
+use oag_raceplay::race_mods::mounting::{changes_a_race, content_hash, whole_hash};
+use oag_replay::{ContentHash, RaceMod};
 use web_time::{Duration, Instant};
 
+use super::MAX_TOTAL;
+use super::host::sha256;
 use super::wire::{Message, Offered, TAG};
-use super::{Cache, MAX_TOTAL};
 use crate::link::Link;
 use crate::wire::Control;
 
@@ -104,14 +106,15 @@ fn plain(text: &str) -> String {
 /// [`Error`]: an offer that leaves a mod out, adds one, or is larger than a transfer takes.
 pub fn ask(
     link: &mut dyn Link,
-    wanted: &[ContentHash],
+    wanted: &[RaceMod],
     progress: &Progress,
 ) -> Result<Vec<Offered>, Error> {
-    link.send_reliable(Message::Ask(wanted.to_vec()).encode());
+    let wanted: Vec<ContentHash> = wanted.iter().map(|m| m.whole).collect();
+    link.send_reliable(Message::Ask(wanted.clone()).encode());
     let Message::Offer(offers) = next(link, progress)? else {
         return Err(refused("not an offer"));
     };
-    check_offer(wanted, &offers)?;
+    check_offer(&wanted, &offers)?;
     Ok(offers)
 }
 
@@ -119,7 +122,7 @@ fn check_offer(wanted: &[ContentHash], offers: &[Offered]) -> Result<(), Error> 
     let mut left = wanted.to_vec();
     let mut total = 0u64;
     for offer in offers {
-        let Some(at) = left.iter().position(|h| *h == offer.hash) else {
+        let Some(at) = left.iter().position(|h| *h == offer.whole) else {
             return Err(refused("it offers a mod that was not asked for"));
         };
         left.remove(at);
@@ -139,18 +142,18 @@ fn check_offer(wanted: &[ContentHash], offers: &[Offered]) -> Result<(), Error> 
     Ok(())
 }
 
-/// Takes every package of `offers` that is one, checks each and keeps it in `cache`.
+/// Takes every package of `offers` that is one, checks each against the entry of `wanted`
+/// it answers and returns the mods, held in memory.
 ///
 /// # Errors
 ///
-/// [`Error`]. The package that failed is not written; those before it stay.
+/// [`Error`]. No mod of the transfer is returned then.
 pub fn receive(
     link: &mut dyn Link,
+    wanted: &[RaceMod],
     offers: &[Offered],
-    cache: &Cache,
     progress: &Progress,
 ) -> Result<Vec<Mod>, Error> {
-    let keep: Vec<ContentHash> = offers.iter().map(|o| o.hash).collect();
     let total = offers
         .iter()
         .filter_map(|o| o.package.ok())
@@ -165,14 +168,23 @@ pub fn receive(
         if package.size > Limits::LAN.package {
             return Err(refused("a mod is too large"));
         }
-        link.send_reliable(Message::Take(offer.hash).encode());
+        let listed = wanted
+            .iter()
+            .find(|m| m.whole == offer.whole)
+            .ok_or_else(|| refused("it offers a mod that was not asked for"))?;
+        link.send_reliable(Message::Take(offer.whole).encode());
         // Grown as bytes arrive: the declared size allocates nothing.
         let mut bytes = Vec::new();
         while (bytes.len() as u64) < package.size {
-            let Message::Chunk { hash, offset, data } = next(link, progress)? else {
+            let Message::Chunk {
+                whole,
+                offset,
+                data,
+            } = next(link, progress)?
+            else {
                 return Err(refused("not the package asked for"));
             };
-            if hash != offer.hash || offset != bytes.len() as u64 || data.is_empty() {
+            if whole != offer.whole || offset != bytes.len() as u64 || data.is_empty() {
                 return Err(refused("the package came out of order"));
             }
             if (bytes.len() + data.len()) as u64 > package.size {
@@ -183,7 +195,50 @@ pub fn receive(
                 .fetch_add(data.len() as u64, Ordering::Relaxed);
             bytes.extend_from_slice(&data);
         }
-        mods.push(cache.store(offer, bytes, &keep).map_err(Error::Refused)?);
+        mods.push(accept(listed, offer, bytes).map_err(Error::Refused)?);
     }
     Ok(mods)
+}
+
+/// The label of a mod held in memory: no path on any machine.
+fn held_label(listed: &RaceMod) -> String {
+    let hex: String = listed.whole.iter().map(|b| format!("{b:02x}")).collect();
+    format!("received:{hex}")
+}
+
+/// Checks `bytes` against `offer` and the entry `listed` of the host's race, and returns the
+/// mod they are.
+fn accept(listed: &RaceMod, offer: &Offered, bytes: Vec<u8>) -> Result<Mod, String> {
+    let package = offer
+        .package
+        .map_err(|_| "it was not offered".to_string())?;
+    if bytes.len() as u64 != package.size || sha256(&bytes) != package.sha {
+        return Err("the bytes are not the ones offered".into());
+    }
+    // Never a name the host chose: a label is where a mod is opened and cached from.
+    let module =
+        open_vetted(&held_label(listed), bytes.into(), Limits::LAN).map_err(|e| e.to_string())?;
+    if whole_hash(&module) != listed.whole || content_hash(&module) != listed.hash {
+        return Err("its files are not the ones the host races".into());
+    }
+    let manifest = &module.manifest;
+    if manifest.name != offer.name
+        || manifest.version.to_string() != offer.version
+        || manifest.authors != offer.authors
+        || has_code(&module) != package.code
+    {
+        return Err("it is not what the host said it was".into());
+    }
+    if not_shareable(&module).is_some() {
+        return Err("it is not one a host may send".into());
+    }
+    if !manifest.network_races || !changes_a_race(&module) {
+        return Err("it changes no network race".into());
+    }
+    if !semver::Version::parse(env!("CARGO_PKG_VERSION"))
+        .is_ok_and(|version| module.manifest.works_with(&version))
+    {
+        return Err("it needs another version of the game".into());
+    }
+    Ok(module)
 }

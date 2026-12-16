@@ -364,16 +364,18 @@ screens and for the rules, the bytes and the numbers are ours.
 4. **All titles in one process**: `--image` is repeatable, each opened with
    `oag_source::title::open_source`. A room is in one title. A client's hello carries, per title
    it can race, an `Edition` (title, the image's platform, the race mods it has on with their
-   overall hash, and the content hashes of every race mod it has installed), and the
+   overall hash, and the id and whole-mod hash of every race mod it has installed), and the
    **room list shows only rooms it can join**: its edition against the room's by
    `oag_net::discovery::differs`, the one decision LAN discovery's `compat` also makes, where the
    room's edition is its player host's own or, for a server room, the server's. A join or a room
    into a title or platform it lacks is refused `Content` and says which. Mods need only be
-   installed, on or off: the race mounts the room's set
+   installed file for file, on or off
+   ([ADR-0119](../architecture/adr/0119-a-network-race-takes-only-the-same-mod-and-keeps-none-it-was-sent.md)):
+   the race mounts the room's set
    ([ADR-0103](../architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md),
    [ADR-0117](../architecture/adr/0117-a-server-room-races-the-servers-data-mods.md)). The one
    room listed that cannot be joined for content: a room whose mods the person has not installed,
-   shown dimmed with `RoomInfo::missing` naming them; title and build differences hide a room.
+   or has another version of, shown dimmed with `RoomInfo::missing` and `RoomInfo::differing` naming them; title and build differences hide a room.
 
    **A server's mods** are the data-only race mods of the folder `lobby --mods DIR` names that are
    on by their manifests (`oag.rebalance` in the official mods). Without the flag it has none, a
@@ -959,7 +961,7 @@ the two is ever live), the pages in `assets/ui/menu.toml` (`online`).
 | refused or unreachable | the address keyboard again, a line under the text | the server's own text, e.g. the refused build with both builds named; `Rejected` is read before the closing link so it is never lost to "the lobby closed" |
 | ONLINE page | CREATE GAME, JOIN GAME, BACK | pushed on the welcome; BACK drops the connection |
 | CREATE GAME | the RACE page, Track Select, Ship Select, then the room | Head to Head is dimmed (two people in a room of up to eight), as is Detonator (one person), and a stored one becomes a Single Race; Eliminator is open since weapons are online (2026-10-19) and carries the page's RULES, TARGET and KILLS (Pulse's FURY, `docs/gameplay/race-modes.md`, "FURY over the network"). A new room seats 8; its owner changes that in the room. AI fill follows the RACE page. A title with no Ship Select (2048) has the pick on the RACE page, and a joiner who never saw one sends the title's own default team (`oag_title::RaceDefaults::team`) |
-| JOIN GAME | Ship Select, then the list: owner left, title and head count right, the circuit, class and mode (the title's own circuit name) under the title while the cursor is on it | rows the server marks not joinable are dimmed with the reason (a player-hosted room whose mod you lack says `YOU LACK THE MOD: <NAME> (<ID>)`); the empty row makes a room instead; the list is asked for again every second |
+| JOIN GAME | Ship Select, then the list: owner left, title and head count right, the circuit, class and mode (the title's own circuit name) under the title while the cursor is on it | rows the server marks not joinable are dimmed with the reason (a room whose mod you lack says `YOU LACK THE MOD: <NAME> (<ID>)`; one you have another version of, `YOU HAVE ANOTHER VERSION OF: <NAME> (<ID>) <VERSION>`, first when both); the empty row makes a room instead; the list is asked for again every second |
 | the room | one seat per person up to the room's size, `NAME (HOST)  READY` or `PICKING`, START RACE for the host, BACK leaves; a seat says the room's circuit, class and mode while the cursor is on it. **The owner also has ROOM SETTINGS** (the RACE page, Track Select and Ship Select again, seeded with the room's own mode, class and circuit; START sends `Edit` and the room is back; BACK leaves it as it was) **and MAX PLAYERS** (confirm or a click one more, left and right one either way, wrapping between the people already seated and 8; the server holds the number and asks the latest to join to go if it ever shrinks below the head count). An edit clears every ready and the pick is sent again by itself | the pick is the ready (sent once in the room, and again if an edit clears it); the line under the title is the room's note, then where the room is: the host's prompt, "number N in line" while another game races (`Phase::Queued`), the countdown |
 | the race | the ordinary network race (`Pending`, tick-0 check, `launch_race`) with the seat token | the lobby link is polled in every stage and kept open for the whole race |
 | after the race | the room again, with the room's note ("--max-ticks reached", a crashed child, ...) | `Session::online_menus_opened`, called as the menus reopen |

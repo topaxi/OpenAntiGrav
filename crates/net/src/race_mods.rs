@@ -1,12 +1,12 @@
 //! The race-changing mods a room races, one entry each, and the overall hash two machines
-//! compare (`docs/architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md`).
+//! compare (`docs/architecture/adr/0119-a-network-race-takes-only-the-same-mod-and-keeps-none-it-was-sent.md`).
 //!
 //! The entry is `oag_replay::RaceMod`, which a replay header carries too. This module carries
 //! the entries and compares hashes; hashing a mod's files and resolving an entry to an installed
 //! one is `oag_raceplay::race_mods::mounting`.
 
 use oag_bytes::{Le, Reader};
-use oag_replay::RaceMod;
+use oag_replay::{ContentHash, RaceMod};
 
 use crate::wire::{Malformed, ReaderExt, put_string};
 
@@ -19,7 +19,82 @@ const MAX_AUTHORS: usize = 8;
 /// The most bytes one descriptive string carries. **Chosen.**
 const MAX_TEXT: usize = 128;
 
-/// The overall hash of a room's entries: FNV-1a over each entry's content hash and picks,
+/// An installed race mod, as a network join compares it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Installed {
+    /// Its manifest's id.
+    pub id: String,
+    /// Its whole-mod hash.
+    pub whole: ContentHash,
+}
+
+/// The listed mods a machine cannot mount, in list order.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Lacking<'a> {
+    /// No mod of this id is installed.
+    pub absent: Vec<&'a RaceMod>,
+    /// A mod of this id is installed, and a file of it differs.
+    pub differing: Vec<&'a RaceMod>,
+}
+
+impl Lacking<'_> {
+    /// Whether every listed mod is installed as listed.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.absent.is_empty() && self.differing.is_empty()
+    }
+
+    /// Every entry that is lacking, either way: what a joiner asks a LAN host to send.
+    #[must_use]
+    pub fn wanted(&self) -> Vec<RaceMod> {
+        self.differing
+            .iter()
+            .chain(&self.absent)
+            .map(|&m| m.clone())
+            .collect()
+    }
+}
+
+/// Sorts the entries of `listed` that no mod of `installed` is, file for file.
+#[must_use]
+pub fn lacking<'a>(listed: &'a [RaceMod], installed: &[Installed]) -> Lacking<'a> {
+    let mut lacking = Lacking::default();
+    for entry in listed {
+        if installed.iter().any(|m| m.whole == entry.whole) {
+            continue;
+        }
+        if installed.iter().any(|m| m.id == entry.id) {
+            lacking.differing.push(entry);
+        } else {
+            lacking.absent.push(entry);
+        }
+    }
+    lacking
+}
+
+/// Appends `installed`, at most 255 of them.
+pub(crate) fn put_installed(out: &mut Vec<u8>, installed: &[Installed]) {
+    let installed = &installed[..installed.len().min(usize::from(u8::MAX))];
+    out.push(u8::try_from(installed.len()).unwrap_or(u8::MAX));
+    for m in installed {
+        put_text(out, &m.id);
+        out.extend_from_slice(&m.whole);
+    }
+}
+
+/// Reads what [`put_installed`] wrote.
+pub(crate) fn take_installed(r: &mut Reader<'_, Le>) -> Result<Vec<Installed>, Malformed> {
+    (0..r.u8()?)
+        .map(|_| {
+            let id = r.string()?;
+            let mut whole = [0; 32];
+            whole.copy_from_slice(r.take(32)?);
+            Ok(Installed { id, whole })
+        })
+        .collect()
+}
+
+/// The overall hash of a room's entries: FNV-1a over each entry's whole-mod hash and picks,
 /// sorted, so the order of a search path does not matter. Equal means join with nothing more to
 /// check. No entries is [`crate::discovery::NO_MODS`].
 #[must_use]
@@ -27,7 +102,7 @@ pub fn overall_hash(mods: &[RaceMod]) -> u64 {
     let mut keys: Vec<Vec<u8>> = mods
         .iter()
         .map(|m| {
-            let mut key = m.hash.to_vec();
+            let mut key = m.whole.to_vec();
             let mut picks = m.picks.clone();
             picks.sort_unstable();
             for (row, pick) in picks {
@@ -65,6 +140,7 @@ pub(crate) fn put(out: &mut Vec<u8>, mods: &[RaceMod]) {
     out.push(u8::try_from(count).unwrap_or(u8::MAX));
     for m in &mods[..count] {
         out.extend_from_slice(&m.hash);
+        out.extend_from_slice(&m.whole);
         let picks = &m.picks[..m.picks.len().min(usize::from(u8::MAX))];
         out.push(u8::try_from(picks.len()).unwrap_or(u8::MAX));
         for &(row, pick) in picks {
@@ -91,6 +167,8 @@ pub(crate) fn take(r: &mut Reader<'_, Le>) -> Result<Vec<RaceMod>, Malformed> {
         .map(|_| {
             let mut hash = [0; 32];
             hash.copy_from_slice(r.take(32)?);
+            let mut whole = [0; 32];
+            whole.copy_from_slice(r.take(32)?);
             let picks = (0..r.u8()?)
                 .map(|_| Ok((r.u8()?, r.u8()?)))
                 .collect::<Result<Vec<_>, Malformed>>()?;
@@ -103,6 +181,7 @@ pub(crate) fn take(r: &mut Reader<'_, Le>) -> Result<Vec<RaceMod>, Malformed> {
                 .collect::<Result<Vec<_>, Malformed>>()?;
             Ok(RaceMod {
                 hash,
+                whole,
                 picks,
                 id,
                 name,
@@ -122,6 +201,7 @@ mod tests {
     fn entry(id: &str, byte: u8) -> RaceMod {
         RaceMod {
             hash: [byte; 32],
+            whole: [byte; 32],
             picks: Vec::new(),
             id: id.to_string(),
             name: id.to_uppercase(),
@@ -140,7 +220,7 @@ mod tests {
         assert_ne!(both, NO_MODS);
         assert_ne!(both, overall_hash(std::slice::from_ref(&a)));
         let mut other = b.clone();
-        other.hash = [3; 32];
+        other.whole = [3; 32];
         assert_ne!(both, overall_hash(&[a.clone(), other]), "another build");
         let mut picked = b.clone();
         picked.picks = vec![(1, 2)];

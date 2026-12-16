@@ -19,6 +19,7 @@ fn view() -> View {
         mismatch: None,
         at_end: false,
         pose_view: false,
+        reason: None,
         track_short: false,
     }
 }

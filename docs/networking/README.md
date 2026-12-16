@@ -1173,10 +1173,11 @@ to the menus; a LAN rematch is a new lobby; an online race has one, `online-lobb
 ### The join list says whether you can join
 
 Every host the browser finds stays in the list. The advert carries the title, the platform of its image, the build
-(`BUILD_VERSION`), the wire protocol, the race mods the host has on (one entry each, and an overall hash over their content hashes and picks;
-[ADR-0103](../architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md)), the circuit, the mode, and the people in out of the seats. `oag_net::discovery::compat` decides,
+(`BUILD_VERSION`), the wire protocol, the race mods the host has on (one entry each, and an overall hash over their whole-mod hashes and picks;
+[ADR-0103](../architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md),
+[ADR-0119](../architecture/adr/0119-a-network-race-takes-only-the-same-mod-and-keeps-none-it-was-sent.md)), the circuit, the mode, and the people in out of the seats. `oag_net::discovery::compat` decides,
 on the joiner, before connecting, in this order: **OtherTitle** (another title, another platform's pressing, or this
-client lacks that image), **OtherVersion** (another protocol or build), **OtherContent** (a listed mod that is not installed here, named on the row), **Full**, else
+client lacks that image), **OtherVersion** (another protocol or build), **OtherContent** (a listed mod that is not installed here file for file, named on the row), **Full**, else
 **Joinable**. A row reads `NAME   TITLE (people/max)`; a row that cannot be joined is dimmed, cannot be selected by a
 confirm or a click, and says why as the help line while the cursor is on it (`oag_game::lan_list`, strings
 `OAG_LAN_ROW_*`); a joinable row says its circuit there. A different pressing of one platform's title (EU against USA)
@@ -1184,13 +1185,14 @@ is not told apart by the advert and is refused at the tick-0 hash.
 
 ### The host's mods (2026-12-16)
 
-A row whose only difference is race mods this machine lacks can be chosen
+A row whose only difference is race mods this machine lacks, or has another version of, can be chosen
 ([ADR-0118](../architecture/adr/0118-a-lan-host-sends-its-race-mods.md)). The joiner connects, asks for
-their content hashes and is offered each with its size; the question **GET THE HOST'S MODS?** names them
+their whole-mod hashes and is offered each with its size; the question **GET THE HOST'S MODS?** names them
 and opens on NO. NO returns to the list with nothing sent or written. YES takes each in 128 KiB chunks
 (`oag_net::mod_share`), a thread of the joiner's doing the receiving and the checking, then says hello on
-the same link. A received mod is kept in `received-mods` in the cache directory and is used again at the
-next join without a transfer. The host packs its listed mods on a thread when the lobby opens and serves
+the same link. A received mod is held in memory and goes with the connection and the race: nothing is
+written to disk, so another race asks and downloads again
+([ADR-0119](../architecture/adr/0119-a-network-race-takes-only-the-same-mod-and-keeps-none-it-was-sent.md)). The host packs its listed mods on a thread when the lobby opens and serves
 each joiner from the lobby's poll, at most 512 KiB queued per joiner. START turns away a joiner still
 asking or receiving. `oag-server` and online rooms send nothing.
 

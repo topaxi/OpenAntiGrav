@@ -103,6 +103,7 @@ OAG_LAN_ROW_TITLE = { text = "ANDERER TITEL ODER ANDERE VERSION DER DISC, ODER D
 OAG_LAN_ROW_VERSION = { text = "ANDERE VERSION", human = false }
 OAG_LAN_ROW_CONTENT = { text = "ANDERE MODS ODER INHALTE", human = false }
 OAG_LAN_ROW_MISSING_MODS = { text = "DIR FEHLT DER MOD:", human = false }
+OAG_LAN_ROW_OTHER_VERSION_MODS = { text = "DU HAST EINE ANDERE VERSION VON:", human = false }
 OAG_LAN_ROW_FULL = { text = "VOLL", human = false }
 OAG_LAN_STATE_JOINABLE = { text = "BEITRETBAR", human = false }
 OAG_LAN_STATE_TITLE = { text = "ANDERER TITEL", human = false }
@@ -115,7 +116,7 @@ OAG_LAN_MODS_BY = { text = "VON", human = false }
 OAG_LAN_MODS_MORE = { text = "WEITERE", human = false }
 OAG_LAN_MODS_SIZE = { text = "GRÖSSE:", human = false }
 OAG_LAN_MODS_CODE = { text = "ENTHÄLT CODE.", human = false }
-OAG_LAN_MODS_USE = { text = "NUR IN DEN RENNEN DIESES HOSTS.", human = false }
+OAG_LAN_MODS_USE = { text = "NUR FÜR DIESES RENNEN.", human = false }
 OAG_LAN_MODS_YES = { text = "JA", human = false }
 OAG_LAN_MODS_NO = { text = "NEIN", human = false }
 OAG_LAN_MODS_GET = { text = "EMPFANGE MODS", human = false }

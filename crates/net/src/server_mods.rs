@@ -9,7 +9,7 @@ use std::path::Path;
 
 use anyhow::{Context, Result};
 use oag_raceplay::Race;
-use oag_raceplay::race_mods::mounting::{content_hash, entry, race_candidates, race_layering};
+use oag_raceplay::race_mods::mounting::{entry, race_candidates, race_layering};
 use oag_replay::RaceMod;
 use oag_source::layers::{Layering, slug_of};
 
@@ -65,7 +65,7 @@ impl ServerMods {
     pub fn race_mods(&self, title: &str) -> Vec<RaceMod> {
         race_candidates(self.mods.iter(), &slug_of(title))
             .into_iter()
-            .map(|m| entry(m, content_hash(m), Vec::new()))
+            .map(|m| entry(m, Vec::new()))
             .collect()
     }
 

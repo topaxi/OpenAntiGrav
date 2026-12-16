@@ -114,7 +114,13 @@ pub fn run(args: &Args) -> Result<()> {
             info!("{} races with {}", opened.title.name, names.join(", "));
         }
         editions.push(Edition {
-            installed: listed.iter().map(|m| m.hash).collect(),
+            installed: listed
+                .iter()
+                .map(|m| oag_net::race_mods::Installed {
+                    id: m.id.clone(),
+                    whole: m.whole,
+                })
+                .collect(),
             content: oag_net::race_mods::overall_hash(&listed),
             mods: listed,
             title: opened.title.name.to_string(),

@@ -34,9 +34,8 @@ pub struct Edition {
     pub content: u64,
     /// The race-changing mods this machine has on: what a room it hosts races.
     pub mods: Vec<oag_replay::RaceMod>,
-    /// The content hash of every race-changing mod installed, on or off: what a room it joins
-    /// may mount.
-    pub installed: Vec<oag_replay::ContentHash>,
+    /// Every race-changing mod installed, on or off: what a room it joins may mount.
+    pub installed: Vec<crate::race_mods::Installed>,
     /// The build ([`crate::BUILD_VERSION`]): a different build may simulate differently, and
     /// the lobby refuses it by name at the hello rather than at the race's tick-0 hash.
     pub build: String,
@@ -155,6 +154,9 @@ pub struct RoomInfo {
     /// The host's race mods the person listing has not installed: why the room, otherwise
     /// theirs, cannot be joined (ADR-0103). Empty for every other room.
     pub missing: Vec<oag_replay::RaceMod>,
+    /// The host's race mods the person listing has another version of: they cannot join
+    /// either (ADR-0119).
+    pub differing: Vec<oag_replay::RaceMod>,
 }
 
 /// What a player who hosts a room's race says of the host: where it listens and who signs for
@@ -554,7 +556,7 @@ fn put_editions(out: &mut Vec<u8>, list: &[Edition]) {
         out.extend_from_slice(&e.content.to_le_bytes());
         put_string(out, &e.build);
         crate::race_mods::put(out, &e.mods);
-        put_hashes(out, &e.installed);
+        crate::race_mods::put_installed(out, &e.installed);
     }
 }
 
@@ -568,22 +570,10 @@ fn take_editions(r: &mut Reader<'_, Le>) -> Result<Vec<Edition>, Malformed> {
                 content: r.u64()?,
                 build: r.string()?,
                 mods: crate::race_mods::take(r)?,
-                installed: take_hashes(r)?,
+                installed: crate::race_mods::take_installed(r)?,
             })
         })
         .collect()
-}
-
-fn put_hashes(out: &mut Vec<u8>, list: &[oag_replay::ContentHash]) {
-    let list = &list[..list.len().min(usize::from(u8::MAX))];
-    out.push(u8::try_from(list.len()).unwrap_or(u8::MAX));
-    for hash in list {
-        out.extend_from_slice(hash);
-    }
-}
-
-fn take_hashes(r: &mut Reader<'_, Le>) -> Result<Vec<oag_replay::ContentHash>, Malformed> {
-    (0..r.u8()?).map(|_| take_key(r)).collect()
 }
 
 fn put_settings(out: &mut Vec<u8>, s: &RoomSettings) {
@@ -786,6 +776,7 @@ impl Message {
                     out.push(u8::from(room.joinable));
                     out.push(u8::from(room.player_hosted));
                     crate::race_mods::put(&mut out, &room.missing);
+                    crate::race_mods::put(&mut out, &room.differing);
                 }
             }
             Self::Room(room) => {
@@ -918,6 +909,7 @@ impl Message {
                         joinable: r.u8()? != 0,
                         player_hosted: r.u8()? != 0,
                         missing: crate::race_mods::take(&mut r)?,
+                        differing: crate::race_mods::take(&mut r)?,
                     });
                 }
                 Self::Rooms(rooms)
@@ -1071,6 +1063,7 @@ mod tests {
                 members: 2,
                 joinable: false,
                 player_hosted: true,
+                differing: Vec::new(),
                 missing: vec![oag_replay::RaceMod {
                     hash: [7; 32],
                     id: "test.mod".into(),

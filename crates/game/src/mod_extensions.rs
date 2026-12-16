@@ -221,14 +221,11 @@ pub fn attach_listed(
     switches: &crate::settings::Mods,
     picks: &ModSettings,
     listed: &[oag_replay::RaceMod],
-    received: Vec<oag_mod::Mod>,
 ) {
     let (switches, picks, listed) = (switches.clone(), picks.clone(), listed.to_vec());
     options.find_extensions = Some(oag_raceplay::extensions::Finder(Arc::new(move || {
         let mods = crate::mods::Mods::load(&switches).map_err(|e| format!("{e:#}"))?;
-        let mounted = mods
-            .replay_set_with(&listed, &received)
-            .map_err(|e| e.to_string())?;
+        let mounted = mods.replay_set(&listed).map_err(|e| e.to_string())?;
         Ok(sources_with(mounted, &picks))
     })));
 }

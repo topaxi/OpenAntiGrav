@@ -14,7 +14,8 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use oag_replay::{RaceMod, missing};
+use crate::race_mods::lacking;
+use oag_replay::RaceMod;
 use oag_title::eliminator::RuleSet;
 
 use crate::discovery::{Compat, Local, differs, mountable};
@@ -339,7 +340,7 @@ impl Rooms {
         };
         match differs(&local, &facts) {
             // The race mounts the room's set, the server's own included, so installed is enough
-            // (ADR-0103, ADR-0117).
+            // (ADR-0103, ADR-0117), file for file (ADR-0119).
             Some(Compat::OtherContent)
                 if mountable(server.content, &server.mods, &theirs.installed) =>
             {
@@ -378,7 +379,7 @@ impl Rooms {
         let installed = self
             .reference(title, None)
             .map_or(&[][..], |e| e.installed.as_slice());
-        missing(mods, installed).is_empty()
+        lacking(mods, installed).is_empty()
     }
 
     /// The person whose edition a room is judged against: its owner when the owner hosts.
@@ -397,10 +398,9 @@ impl Rooms {
             ),
             Some(Compat::OtherContent) => refuse(
                 Refusal::Content,
-                &self.missing_mods(id, title, host).map_or_else(
-                    || format!("your mods differ from the {whose}'s, so the race would not match"),
-                    |names| format!("you do not have the host's mods: {names}"),
-                ),
+                &self.mods_refusal(id, title, host).unwrap_or_else(|| {
+                    format!("your mods differ from the {whose}'s, so the race would not match")
+                }),
             ),
             _ => refuse(
                 Refusal::Content,
@@ -409,27 +409,39 @@ impl Rooms {
         }
     }
 
-    /// The mods the room lists that `id` has not installed.
-    fn lacked(&self, id: ClientId, title: &str, host: Option<ClientId>) -> Vec<RaceMod> {
+    /// The mods the room lists that `id` cannot mount: those it has not installed, then
+    /// those it has another version of.
+    fn lacked(
+        &self,
+        id: ClientId,
+        title: &str,
+        host: Option<ClientId>,
+    ) -> (Vec<RaceMod>, Vec<RaceMod>) {
         let (Some(listed), Some(theirs)) =
             (self.reference(title, host), self.edition_of(id, title))
         else {
-            return Vec::new();
+            return Default::default();
         };
-        missing(&listed.mods, &theirs.installed)
-            .into_iter()
-            .cloned()
-            .collect()
+        let lacked = lacking(&listed.mods, &theirs.installed);
+        let owned = |entries: Vec<&RaceMod>| entries.into_iter().cloned().collect();
+        (owned(lacked.absent), owned(lacked.differing))
     }
 
-    /// [`Self::lacked`] by name, `None` when the refusal is not about those.
-    fn missing_mods(&self, id: ClientId, title: &str, host: Option<ClientId>) -> Option<String> {
-        let names: Vec<String> = self
-            .lacked(id, title, host)
-            .iter()
-            .map(RaceMod::label)
-            .collect();
-        (!names.is_empty()).then(|| names.join(", "))
+    /// Why the mods refuse `id` by name, `None` when the refusal is not about those.
+    fn mods_refusal(&self, id: ClientId, title: &str, host: Option<ClientId>) -> Option<String> {
+        let (absent, differing) = self.lacked(id, title, host);
+        let say = |entries: &[RaceMod], sentence: &str| {
+            let names: Vec<String> = entries.iter().map(RaceMod::label).collect();
+            (!names.is_empty()).then(|| format!("{sentence}: {}", names.join(", ")))
+        };
+        let said: Vec<String> = [
+            say(&differing, "you have another version of the host's mods"),
+            say(&absent, "you do not have the host's mods"),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        (!said.is_empty()).then(|| said.join("; "))
     }
 
     fn is_banned(&self, room: &Room, id: ClientId) -> bool {
@@ -582,11 +594,13 @@ impl Rooms {
             .filter_map(|r| {
                 let title = &r.settings.title;
                 let host = Self::host_of(r);
-                let missing = match self.mismatch(id, title, host) {
-                    None => Vec::new(),
+                let (missing, differing) = match self.mismatch(id, title, host) {
+                    None => Default::default(),
                     // Nothing to name when the content differs for another reason.
                     Some(Compat::OtherContent) => {
-                        Some(self.lacked(id, title, host)).filter(|lacked| !lacked.is_empty())?
+                        Some(self.lacked(id, title, host)).filter(|(absent, differing)| {
+                            !(absent.is_empty() && differing.is_empty())
+                        })?
                     }
                     Some(_) => return None,
                 };
@@ -601,11 +615,13 @@ impl Rooms {
                     settings: r.settings.clone(),
                     members: u8::try_from(r.members.len()).unwrap_or(u8::MAX),
                     joinable: missing.is_empty()
+                        && differing.is_empty()
                         && r.stage == Stage::Open
                         && r.members.len() < usize::from(r.settings.max_players)
                         && !self.is_banned(r, id),
                     player_hosted: r.hosted,
                     missing,
+                    differing,
                 })
             })
             .collect()

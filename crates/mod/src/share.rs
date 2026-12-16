@@ -14,7 +14,7 @@ use std::sync::Arc;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
-use crate::{License, MANIFEST, Mod, Origin};
+use crate::{License, MANIFEST, Mod, Origin, shipped_files};
 
 /// What a package may hold. **Chosen.**
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,10 +73,6 @@ const REDISTRIBUTABLE: &[&str] = &[
     "wtfpl",
     "zlib",
 ];
-
-/// Directories that are a mod author's working files, left out of a package unless the
-/// manifest names a file in one. A dot-file or dot-directory is left out too.
-const BUILD_DIRS: &[&str] = &["guest", "node_modules", "target"];
 
 /// Why a mod is not sent. The host says which, the joiner reads it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -199,36 +195,6 @@ pub fn has_code(module: &Mod) -> bool {
     module.manifest.extension.is_some() || !module.manifest.shaders.is_empty()
 }
 
-/// The files a manifest names, which travel wherever they lie.
-fn named_files(module: &Mod) -> BTreeSet<String> {
-    let manifest = &module.manifest;
-    let mut named: BTreeSet<String> = manifest
-        .icons
-        .values()
-        .chain(manifest.shaders.values())
-        .chain(manifest.sounds.values())
-        .cloned()
-        .collect();
-    named.extend(manifest.effects.values().map(|e| e.file.clone()));
-    if let Some(extension) = &manifest.extension {
-        named.extend(extension.rules.iter().map(|r| r.module.clone()));
-        if let Some(track) = &extension.track {
-            named.extend([track.module.clone(), track.track.clone()]);
-        }
-    }
-    named
-}
-
-fn working_file(name: &str) -> bool {
-    let mut parts = name.split('/').peekable();
-    while let Some(part) = parts.next() {
-        if part.starts_with('.') || (parts.peek().is_some() && BUILD_DIRS.contains(&part)) {
-            return true;
-        }
-    }
-    false
-}
-
 /// Whether `name` under `root` is, or lies under, a symbolic link.
 fn through_a_link(root: &Path, name: &str) -> bool {
     let mut path = root.to_path_buf();
@@ -242,7 +208,7 @@ fn through_a_link(root: &Path, name: &str) -> bool {
     })
 }
 
-/// `module` as the bytes of a `.oagmod`: its files, without an author's working files.
+/// `module` as the bytes of a `.oagmod`: its [`shipped_files`].
 ///
 /// # Errors
 ///
@@ -251,10 +217,8 @@ pub fn package(module: &Mod, limits: Limits) -> Result<Vec<u8>, NotShareable> {
     if let Some(why) = not_shareable(module) {
         return Err(why);
     }
-    let named = named_files(module);
     let root = module.local_path("");
-    let mut names = module.names();
-    names.retain(|name| named.contains(name) || !working_file(name));
+    let mut names = shipped_files(module);
     if names.len() > limits.entries {
         return Err(NotShareable::TooLarge);
     }

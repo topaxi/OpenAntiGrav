@@ -75,12 +75,12 @@ fn hosted_built(
 ) -> Hosted {
     let mut lobby = config();
     lobby.ban_file = ban_file;
-    lobby.rooms.titles[0].installed = held.iter().map(|m| m.hash).collect();
+    lobby.rooms.titles[0].installed = held.iter().map(installed).collect();
     let mut lab = Lab::with_config(lobby, thread_runner(60));
     lab.edition.build = build.to_string();
     lab.edition.content = overall_hash(mods);
     lab.edition.mods = mods.to_vec();
-    lab.edition.installed = mods.iter().map(|m| m.hash).collect();
+    lab.edition.installed = mods.iter().map(installed).collect();
     if build != edition().build {
         // The hello refuses another build of a pressing the lobby races (`Rooms::connect`), so
         // the host's other build is of a pressing the lobby does not.
@@ -616,4 +616,11 @@ fn a_host_of_another_build_that_hides_a_signed_input_is_still_struck() {
         "{:?}",
         race.judged()
     );
+}
+
+fn installed(m: &oag_replay::RaceMod) -> oag_net::race_mods::Installed {
+    oag_net::race_mods::Installed {
+        id: m.id.clone(),
+        whole: m.whole,
+    }
 }

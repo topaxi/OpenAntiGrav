@@ -25,9 +25,10 @@ mod revision;
 pub mod rumble;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod share;
+mod shipped;
 pub mod texture_pack;
 
-pub use container::{Container, Origin};
+pub use container::{Container, Origin, Stamp};
 pub use discover::{
     EXAMPLES, Failed, Found, Loaded, OFFICIAL, SEARCH_ENV, TEXTURE_PACKS, load, mods_search_path,
     register_packaged, search, user_mods_dir,
@@ -38,6 +39,7 @@ pub use manifest::{
     Track,
 };
 pub use revision::checkout_head;
+pub use shipped::shipped_files;
 
 /// Why a mod could not be opened or read.
 #[derive(Debug, thiserror::Error)]
@@ -176,6 +178,12 @@ impl Mod {
     #[must_use]
     pub fn local_path(&self, name: &str) -> Option<std::path::PathBuf> {
         self.container.local_path(name)
+    }
+
+    /// [`Container::stamp`].
+    #[must_use]
+    pub fn stamp(&self) -> Option<Stamp> {
+        self.container.stamp()
     }
 
     /// Every file in the mod, by path.

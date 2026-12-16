@@ -113,10 +113,30 @@ impl Viewer {
         modules: crate::extensions::Prepared,
         replay: Replay,
     ) -> Result<Self, OpenError> {
-        let timeline = Box::new(Timeline::open(setup, view, modules, replay.clone())?);
-        Ok(Self {
+        let timeline = Timeline::open(setup, view, modules, replay.clone())?;
+        Ok(Self::over(replay, timeline))
+    }
+
+    /// [`Self::open`] in POSE VIEW from tick 0, for a recording whose race cannot be rebuilt
+    /// ([`Timeline::open_poses_only`]).
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::open`].
+    pub fn open_poses_only(
+        setup: crate::SimSetup,
+        view: crate::ViewSetup,
+        modules: crate::extensions::Prepared,
+        replay: Replay,
+    ) -> Result<Self, OpenError> {
+        let timeline = Timeline::open_poses_only(setup, view, modules, replay.clone())?;
+        Ok(Self::over(replay, timeline))
+    }
+
+    fn over(replay: Replay, timeline: Timeline) -> Self {
+        Self {
             replay,
-            timeline,
+            timeline: Box::new(timeline),
             at: 0,
             playing: true,
             speed: 1,
@@ -127,7 +147,7 @@ impl Viewer {
             whole: false,
             slice: RUN_UP_SLICE,
             running_up: None,
-        })
+        }
     }
 
     /// Opens the viewer paused on `tick` (held inside the recording) instead of playing from

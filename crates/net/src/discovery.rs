@@ -19,9 +19,8 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
 use oag_bytes::Reader;
 use web_time::{Duration, Instant};
 
-use crate::race_mods::overall_hash;
-use oag_replay::missing;
-use oag_replay::{ContentHash, RaceMod};
+use crate::race_mods::{Installed, lacking, overall_hash};
+use oag_replay::RaceMod;
 
 /// The UDP port a host answers queries on. Chosen: unassigned, next to the game's.
 pub const PORT: u16 = 4434;
@@ -154,8 +153,8 @@ pub struct Local<'a> {
     pub platform: &'a str,
     /// The overall hash of the race mods this machine has on.
     pub content: u64,
-    /// The content hash of every race mod installed, on or off.
-    pub installed: &'a [ContentHash],
+    /// Every race mod installed, on or off.
+    pub installed: &'a [Installed],
 }
 
 /// Whether this machine can join a host, worked out before connecting.
@@ -178,11 +177,11 @@ pub enum Compat {
 pub const NO_MODS: u64 = 0xcbf2_9ce4_8422_2325;
 
 /// Whether a machine with `installed` can race a host whose list is `mods` and overall hash
-/// `content`, mounting the host's set for the race: every entry installed. A list that does not
+/// `content`, mounting the host's set for the race: every entry installed, file for file. A list that does not
 /// hash to `content` (cut short) says nothing.
 #[must_use]
-pub fn mountable(content: u64, mods: &[RaceMod], installed: &[ContentHash]) -> bool {
-    overall_hash(mods) == content && missing(mods, installed).is_empty()
+pub fn mountable(content: u64, mods: &[RaceMod], installed: &[Installed]) -> bool {
+    overall_hash(mods) == content && lacking(mods, installed).is_empty()
 }
 
 /// What differs between this machine and a host, most fundamental first: title (or the
@@ -467,6 +466,7 @@ mod tests {
     fn a_host_whose_mods_are_all_installed_here_can_be_joined() {
         let entry = RaceMod {
             hash: [3; 32],
+            whole: [3; 32],
             id: "oag.rebalance".into(),
             name: "Rebalance".into(),
             version: "1.0.0".into(),
@@ -475,7 +475,10 @@ mod tests {
         let mut host = advert();
         host.content = overall_hash(std::slice::from_ref(&entry));
         host.mods = vec![entry];
-        let have = [[3; 32]];
+        let have = [Installed {
+            id: "oag.rebalance".into(),
+            whole: [3; 32],
+        }];
         let installed = Local {
             installed: &have,
             ..local()
