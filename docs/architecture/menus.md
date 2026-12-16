@@ -790,6 +790,9 @@ Two rows this page deliberately does not add:
 
 ## AI PILOTS: the axis preview
 
+Hidden since 2026-12-16: the game drops the OPTIONS row that opens this page (`menu_tree::drop_pilots_row`).
+The page and its editor are kept, and `--menu-page pilots` still draws it.
+
 The AI PILOTS page's own `AXIS`/`LOW`/`HIGH` rows show a raw axis name and two
 numbers - `commitment`, `0.93`, `1.05` - and nothing on that page says what
 `commitment` *is* or why `1.05` is close to a wall. `pilots::axis_preview_for`

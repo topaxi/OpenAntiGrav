@@ -83,6 +83,13 @@ pub fn trim_texture_detail_row(definition: &mut menu::Definition, platform: oag_
     }
 }
 
+/// Drops the OPTIONS row that opens the AI PILOTS page: the pilot editor is hidden from
+/// players, its page and wiring stay (`docs/architecture/menus.md`, "AI PILOTS: the axis
+/// preview").
+pub fn drop_pilots_row(definition: &mut menu::Definition) {
+    definition.drop_submenus_to("pilots");
+}
+
 /// The title's trims of a tree [`mods_menu`] built: rows this title, platform or input
 /// lacks, and the rows its own words rename. Boot and a live rebuild both run it, so a
 /// rebuilt tree has the rows a booted one has.
@@ -120,6 +127,7 @@ pub fn finish_definition(
     definition.drop_unavailable_game_options(title);
     // And the PLAYER NAME and PLAYER TAG rows, where the title keeps them: see `oag_title::profile`.
     definition.drop_unavailable_player_rows(title);
+    drop_pilots_row(definition);
     // And the TRAIL ORDER row, where the ribbon is the PSP preset: Pulse and Pure.
     definition.drop_unavailable_trail_order(title);
     definition.drop_unavailable_trail_length(title);

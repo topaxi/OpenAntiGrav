@@ -62,7 +62,6 @@ how hard it drives, how it treats other craft.
    value inside it. An axis you leave out comes from the built-in `balanced`.
 3. Start a race. Every `.toml` in the folder is read at the start of a race.
 
-Or use OPTIONS > AI PILOTS in the game, which edits the same files one axis at a time.
 A misspelled key is an error naming the key, not a silent no-op, and a number past its
 limit is refused by name. A file named `aggressive.toml`, `balanced.toml`, `passive.toml` or
 `shy.toml` replaces that built-in, and deleting it brings the built-in back.

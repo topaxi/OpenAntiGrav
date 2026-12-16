@@ -37,7 +37,7 @@ toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/pilot
 | language version other than `1.0.0` | `version "1.0", but the schemas are TOML Schema 1.0.0` |
 
 A pilot without the header still loads, with that first message as a warning; the other
-kinds refuse. OPTIONS > AI PILOTS writes the header on save. There is no minor version: a
+kinds refuse. The AI PILOTS page (hidden from players) writes the header on save. There is no minor version: a
 compatible addition goes into the same `v1` schema, a breaking change gets `v2/`.
 
 ## The kinds

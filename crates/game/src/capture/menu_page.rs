@@ -252,6 +252,7 @@ pub(super) fn menu_page(
     // a captured RACE page has the rows a player's has.
     definition.drop_unavailable_race_variant(title);
     definition.drop_rows_picked_on_screen(title);
+    crate::menu_tree::drop_pilots_row(&mut definition);
     definition.drop_unavailable_trail_order(title);
     definition.drop_unavailable_scene_precision(title);
     definition.drop_unavailable_circuit_lighting(title);
