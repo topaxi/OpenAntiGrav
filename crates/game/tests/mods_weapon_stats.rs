@@ -97,7 +97,7 @@ fn the_lan_fingerprint_counts_it_and_its_values() {
     assert!(layering.for_network().enabled.is_empty());
 }
 
-/// A network race compares every file, so what the mod calls itself moves the fingerprint; a
+/// A network race compares every file, so what the mod calls itself moves its whole-mod hash; a
 /// recording compares the files that change a race, which that leaves alone.
 #[test]
 fn what_it_calls_itself_is_another_version_to_a_network_race_and_not_to_a_replay() {
@@ -105,7 +105,7 @@ fn what_it_calls_itself_is_another_version_to_a_network_race_and_not_to_a_replay
     let compared = |mods: &Mods| {
         let facts = mods.race_facts("Wipeout Pulse", &Default::default());
         let rebalance = facts.mods.iter().find(|m| m.id == "oag.rebalance").unwrap();
-        (fingerprint(mods), rebalance.hash)
+        (rebalance.whole, rebalance.hash)
     };
     let (network, replay) = compared(&load(&dir, true));
     for (label, from, to) in [
