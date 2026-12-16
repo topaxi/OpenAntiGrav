@@ -1,8 +1,8 @@
 ---
-status: ready-to-wire
+status: re-first
 titles: [2048, omega]
 updated: 2026-12-16
-summary: "2048 sprite flare: wire view_scale on distance and the -1..1 radius jitter; dispersion, dropout, camera modes, Omega open"
+summary: "2048 sprite flare: query primitive unread (query centre read, not wired); dispersion, dropout, camera modes, Omega open"
 categories: [rendering]
 size: M (50)
 difficulty: medium (50)
@@ -16,17 +16,12 @@ The law, the tuning file and what ours draws are on
 
 ## Open
 
-- **Ready to wire: the view scale** (`engine-flare.md`, "In the race"). The original multiplies the camera-to-flare
-  distance by `tan(vfov / 2) / tan(32.5 deg)` (0.906 at rest, up to 1.49 at speed); ours takes 1. In
-  `Race::sprite_flares` / `SpriteTuning::unclamped_law` (`crates/fx/src/exhaust/hd.rs`,
-  `crates/raceplay/src/effects.rs`), 2048's window law only. Matched on 329 of 331 lit after-GO reads over three runs.
-- **Ready to wire: the radius jitter is -1..1** (same section); `Sprite::advance` draws 0..1 for every title, so
-  change it for 2048's window law only: HD's range is HD's own read.
-- **What is left of "too static" after those two (measure).** With the player standing, the centre rival's query ratio
-  reads 0.6 in the original and 1.00 in ours, so ours sits on the 0.75 cap and hides the noise walk. In the race the
-  original's ratio is mostly 1.00 and it sits on the cap about half the time too. Re-run a ratio comparison after the
-  wiring if the player still sees it.
-
+- **The query's primitive (re first).** The original's query centre is read and not wired: `engine-flare.md`, "Where
+  the query sits". It waits for the shape and extent of what `VisQuery_DrawAll` draws (`FUN_81297020`, the kind at
+  `+0x30` and the vertex buffers at `+0x9c` / `+0xc`), and what depth the pass tests against. Then wire centre and
+  primitive together. This is what is left of "too static": the centre rival on the Mall grid sits on the 0.75 cap in
+  ours and at about 0.5 in the original.
+- **2048's speed widening (measure).** Ours' view scale peaks at 1.39 against the original's 1.49, runs not aligned.
 - **Visibility ratio: wired 2026-12-16** (same-frame, on the GPU, in the sun flare's pass; the original's is a hardware
   query read about two frames late, so ours answers a frame or two sooner).
 - **Fragment program: read 2026-12-16** (`engine-flare.md`, "The fragment program and the batch"): it squares the texel
@@ -58,6 +53,6 @@ The law, the tuning file and what ours draws are on
 
 1. ~~Fragment program~~ (read, see Open). Identify the scenery strip at `mall` y 175 by a draw capture (RenderDoc under
    `OAG_WGPU_DEBUG=1`) and hand it to a track-material lane.
-2. Wire the view scale and the -1..1 jitter (the two first Open items).
+2. Read the query primitive (first Open item), then wire it with the query centre.
 3. Mall, live: done 2026-12-16 (flare objects found by the word `0x813d774d` at `+4`, 8 per grid, alpha at `+0x190`,
    start at `+0x104`); the dropout above is what is left of it.
