@@ -116,6 +116,9 @@ impl Lab {
                     &max_ticks.to_string(),
                 ])
                 .args(extra)
+                // The race runs as a child whose lines the lobby logs at debug: a failure
+                // report needs them.
+                .env("RUST_LOG", "warn,oag=info,oag_server=info,oag_net=debug")
                 .stdout(log.try_clone().expect("a handle"))
                 .stderr(log),
         )
@@ -160,6 +163,12 @@ impl Lab {
             assert!(Instant::now() < until, "timed out waiting for {what}");
             std::thread::sleep(Duration::from_millis(50));
         }
+    }
+
+    /// What each process last said about the race, printed if the test holding the returned
+    /// guard fails: its logs go with the scratch directory.
+    pub(crate) fn report(&self) -> Report<'_> {
+        Report(self)
     }
 
     /// `who`'s profile already knows this lobby, so its questions open prefilled.
@@ -321,6 +330,72 @@ impl Lab {
     }
 }
 
+/// See [`Lab::report`].
+pub(crate) struct Report<'a>(&'a Lab);
+
+/// What a log line says when it is about how a race or a seat went.
+const TELLING: [&str; 12] = [
+    "[ERROR",
+    "[WARN ] net",
+    "panicked",
+    "net: seat",
+    "net: the",
+    "net: ready",
+    "returns to seat",
+    " left: ",
+    "is over",
+    "every person",
+    "rejoin",
+    "race finished",
+];
+
+impl Drop for Report<'_> {
+    fn drop(&mut self) {
+        if !std::thread::panicking() {
+            return;
+        }
+        for log in ["lobby", "a", "a-again", "b"] {
+            let text = self.0.read(log);
+            let lines: Vec<&str> = text.lines().collect();
+            let telling: Vec<&str> = lines
+                .iter()
+                .filter(|line| TELLING.iter().any(|mark| line.contains(mark)))
+                .copied()
+                .collect();
+            for (what, shown) in [("about the race", &telling), ("last lines", &lines)] {
+                eprintln!("--- {log}.log, {what} ---");
+                for line in &shown[shown.len().saturating_sub(20)..] {
+                    eprintln!("{}", line.chars().take(300).collect::<String>());
+                }
+            }
+        }
+        // Where the relaunched game went, one line a change of stage or screen.
+        eprintln!("--- a-state.jsonl ---");
+        let mut last = String::new();
+        for state in states(self.0, "a") {
+            let now = format!(
+                "stage {} screen {} demo {} humans {} endrace {}",
+                state["stage"],
+                state["screen"]["id"],
+                state["demo"],
+                state["humans"],
+                state["endrace"]
+            );
+            if now != last {
+                eprintln!(
+                    "tick {} sim_tick {}: {now}",
+                    state["tick"], state["sim_tick"]
+                );
+                last = now;
+            }
+        }
+    }
+}
+
+/// The line a game logs when its network race ends short of the finish and it goes back to
+/// the menus, where a wait on the race's end can only run out.
+const LEFT_THE_RACE: &str = "the network race ended before the finish";
+
 pub(crate) fn image() -> Option<PathBuf> {
     oag_testdata::image(IMAGE)
 }
@@ -347,6 +422,7 @@ fn a_killed_game_offered_its_race_takes_the_seat_back_and_finishes() {
         return;
     };
     let lab = Lab::new("accept", image, 20_000);
+    let _report = lab.report();
     let (mut a, mut b) = lab.race();
     a.kill();
     assert!(lab.record("a").exists(), "the killed game left its seat");
@@ -359,13 +435,18 @@ fn a_killed_game_offered_its_race_takes_the_seat_back_and_finishes() {
             shot.display()
         ),
     );
-    let status = again.finish(280);
-    let log = lab.read("a-again");
-    assert!(
-        status.is_some_and(|s| s.success()),
-        "the relaunch ran to the end:\n{}",
-        &log[log.len().saturating_sub(2000)..]
-    );
+    let until = Instant::now() + Duration::from_secs(280);
+    let status = loop {
+        let left = lab.read("a-again");
+        let left = left.lines().find(|line| line.contains(LEFT_THE_RACE));
+        assert!(left.is_none(), "{}", left.unwrap_or_default());
+        if let Some(status) = again.0.try_wait().expect("the relaunch is waited on") {
+            break status;
+        }
+        assert!(Instant::now() < until, "the relaunch never exited");
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    assert!(status.success(), "the relaunch ran to the end");
     assert!(shot.exists(), "the offer was drawn");
     let (_, ok, bad) = lab
         .progress("a-again")
