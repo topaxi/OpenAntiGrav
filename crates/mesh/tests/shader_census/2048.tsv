@@ -198,7 +198,7 @@
 7db7d710a6f2735d	generic
 7df1c816e5aace58	generic
 7e70831e1e631985	generic
-7ed0d4a03aa782fe	generic
+7ed0d4a03aa782fe	matcher:emissive_add
 7f17dd0a9445790e	generic
 7f17dd0a9445790e	matcher:hull_colour
 7f5f6d752b871b12	generic
@@ -272,7 +272,7 @@ ab0b13e13b31d57e	generic
 abeabf2c8d8e36c1	matcher:emistint
 abfd4bec42826faa	generic
 ac087ce164030901	generic
-acbc8f568c0b9137	generic
+acbc8f568c0b9137	matcher:emissive_add
 ad3fc92c24cdb751	generic
 aeb36f5f031853d5	generic
 aec6b05723ea759f	generic
