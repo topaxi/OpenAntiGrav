@@ -1181,6 +1181,18 @@ confirm or a click, and says why as the help line while the cursor is on it (`oa
 `OAG_LAN_ROW_*`); a joinable row says its circuit there. A different pressing of one platform's title (EU against USA)
 is not told apart by the advert and is refused at the tick-0 hash.
 
+### The host's mods (2026-12-16)
+
+A row whose only difference is race mods this machine lacks can be chosen
+([ADR-0118](../architecture/adr/0118-a-lan-host-sends-its-race-mods.md)). The joiner connects, asks for
+their content hashes and is offered each with its size; the question **GET THE HOST'S MODS?** names them
+and opens on NO. NO returns to the list with nothing sent or written. YES takes each in 128 KiB chunks
+(`oag_net::mod_share`), a thread of the joiner's doing the receiving and the checking, then says hello on
+the same link. A received mod is kept in `received-mods` in the cache directory and is used again at the
+next join without a transfer. The host packs its listed mods on a thread when the lobby opens and serves
+each joiner from the lobby's poll, at most 512 KiB queued per joiner. START turns away a joiner still
+asking or receiving. `oag-server` and online rooms send nothing.
+
 ### Proof (2026-10-14, one machine, two game instances, Xvfb `:93` and `:94`, lavapipe, Pulse EU, `--net-bot` on both)
 
 Both walked the menus with scripted key presses. Host: MULTIPLAYER, LAN, HOST GAME, RACE page, Track Select, Ship

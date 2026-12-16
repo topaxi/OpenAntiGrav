@@ -1,8 +1,8 @@
 ---
-status: ready-to-wire
+status: open
 titles: [all]
 updated: 2026-12-16
-summary: "Joiners and replays mount a race's mods by content hash (ADR-0103, ADR-0117); open: sending a missing mod"
+summary: "Joiners and replays mount a race's mods by content hash (ADR-0103, ADR-0117); open: modules in network races, frame-thread hashing, replay end-menu row"
 categories: [tooling]
 ---
 
@@ -24,27 +24,12 @@ recorded race mods and the online room list shows a room whose mod you lack
 
 ## Open
 
-1. **Sharing the mod itself.** A joiner missing a listed mod is refused, with the mod named. The
-   later form is that **a LAN host sends the mod to joiners who lack it** (2026-12-16; a server
-   and online rooms send nothing, ADR-0117), which matters most for custom tracks, where
-   "install the same track first" is the whole barrier today. What that step has to settle:
-   - **Identity is the content hash** (`oag_raceplay::race_mods::mounting::content_hash`), so a received
-     mod is cached under its hash, reused for the next room, and never confused with a
-     different build of one `id@version`.
-   - **Consent and trust.** The joiner is asked before anything is fetched (name, size,
-     author). A wasm simulation module runs sandboxed (`oag-modhost`), but a received
-     mod is still code from a stranger: say so on the prompt, and keep received mods apart from
-     the player's own folder (mounted for the race, not installed, unless the player keeps it).
-   - **No game content travels.** A mod's fallback entries could hold files extracted from a
-     disc; sharing those is distributing game content. Decide whether a shared mod may carry
-     fallback entries at all, or only our own formats (trackfile glTF + TOML, tables patches,
-     wasm), and refuse the rest.
-   - **Redistribution is the host's check, not the player's.** Sending a mod is the host
-     redistributing someone else's work, so the sender reads the mod's `license` itself and
-     offers only mods whose licence allows it (or that opt in with a manifest flag); the joiner
-     is not shown the licence.
-   - **Transport and size.** Over the race link or the lobby, with a size cap and resume; a
-     track with textures can be tens of MB.
+1. **A LAN host now sends its mods** (ADR-0118, `docs/networking/README.md`, "The host's mods";
+   tests `crates/net/tests/mod_share.rs` and `race_mod_join_ground_truth`). Open from it: the
+   player-facing wording is machine-written and awaits approval (`OAG_LAN_MODS_*`); a network race
+   still runs no simulation module, so a received one does not run (next lane, `net-race-wasm`);
+   `--connect` to a LAN host does not ask and is refused by name as before; a mod's disc-extracted
+   files cannot be told apart from its author's own.
 2. **The LAN page's HOST GAME is a Single Race** (`lan_params`), so `oag.rebalance`, an
    Eliminator patch, only matters in player-hosted Eliminator rooms.
 3. **Hashing runs on the frame thread** when a LAN or online screen opens, at a network race's
@@ -67,4 +52,4 @@ recorded race mods and the online room list shows a room whose mod you lack
 
 ## Next Steps
 
-1. Mod sharing (item 1): plan first; several lanes.
+1. Run modules in network races (`net-race-wasm`).

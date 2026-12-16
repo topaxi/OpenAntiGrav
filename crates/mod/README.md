@@ -1,7 +1,8 @@
 # oag-mod
 
 Mods: a folder, a `.zip` or a `.oagmod` read in place, the `oag-mod.toml`
-manifest it carries, the search path and the built-in `oag-extras`.
+manifest it carries, the search path, the built-in `oag-extras`, and a mod packed and
+checked for sending over a LAN (`share`).
 
 Knows no menu and no title; the crates that read a mod's files decide what they
 mean. Format: [mods](../../docs/tools/mods.md) and
