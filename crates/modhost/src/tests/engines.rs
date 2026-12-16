@@ -63,7 +63,12 @@ fn run(engine: &Engine, wasm: &[u8], ticks: u64) -> (Vec<u8>, Vec<Vec<Command>>,
         let mut commands = Vec::new();
         costs.push(
             module
-                .tick(&observe(tick), &mut state, &mut commands)
+                .tick(
+                    &observe(tick),
+                    &mut state,
+                    &mut oag_core::Rng::new(1),
+                    &mut commands,
+                )
                 .unwrap(),
         );
         replies.push(commands);
