@@ -265,6 +265,8 @@ pub(crate) struct Layout {
     /// one: where a block row would sit on the screen's rule, or where this build's own
     /// row origin leaves no room under a title (2048's placeholder menu).
     pub(crate) hint_below: bool,
+    /// Some line the screen may say as its hint is too long for one: it wraps, under the rows.
+    pub(crate) hint_wraps: bool,
     /// How far a row's text sits below its top: nothing for bare text, the tab's own
     /// pad inside a block.
     pub(crate) text_pad: f32,
@@ -298,6 +300,11 @@ const TEXT_TOP_PAD: f32 = 1.9;
 /// How much smaller a list row's two columns are drawn than a lobby row. **Chosen**: the
 /// widest face (Pulse's) fits `NAME  OTHER VERSION` beside `WIPEOUT PULSE (8/8)` at this size.
 const LIST_ROW_SCALE: f32 = 0.7;
+/// The most characters a hint keeps to one line. **Chosen**: the widest face (Pulse's) runs
+/// out of a 480-unit grid's margins past about fifty-two.
+const HINT_LINE_CHARS: usize = 52;
+/// The room, in rows, kept under the rows for a wrapped hint.
+const WRAPPED_HINT_ROWS: f32 = 1.6;
 
 /// Where the last row may end, as a fraction of the grid's height: the footer's chrome (the
 /// legend, and the ticker on Pulse) starts under it. **Chosen, not measured**, the same limit
@@ -312,8 +319,12 @@ impl Layout {
     /// The owner of a full room has twelve (eight seats, ROOM SETTINGS, MAX PLAYERS, START,
     /// BACK), which at the usual pitch ran START and BACK off the bottom of the picture.
     pub(crate) fn fitted(mut self, rows: usize, height: f32) -> Self {
-        // The hint goes under the rows on a title that draws blocks.
-        let below = if self.hint_below { 0.7 } else { 0.0 };
+        // The hint goes under the rows on a title that draws blocks, and where it wraps.
+        let below = match (self.hint_below, self.hint_wraps) {
+            (_, true) => WRAPPED_HINT_ROWS,
+            (true, false) => 0.7,
+            (false, false) => 0.0,
+        };
         let need = (rows as f32 + below) * self.line;
         let room = height * ROWS_BOTTOM - self.top;
         if need <= room {
@@ -345,6 +356,7 @@ impl Layout {
                 scale: skin.row_scale() * list.text_scale,
                 top: list.y,
                 hint_below: true,
+                hint_wraps: false,
                 text_pad: TEXT_TOP_PAD * grid_height / oag_display::space::SCREEN.1,
                 width,
                 blocks: Some(BlockRows {
@@ -369,6 +381,7 @@ impl Layout {
             scale: skin.row_scale(),
             top: skin.first_row_y(),
             hint_below: skin.first_row_is_ours(),
+            hint_wraps: false,
             text_pad: 0.0,
             width,
             blocks: None,
@@ -568,7 +581,15 @@ impl Join {
     /// picture. The drawing and the pointer's hit-test both read it, so a click lands on the
     /// row that was drawn there.
     pub(crate) fn layout(&self, skin: &Skin) -> Layout {
-        Layout::new(skin).fitted(self.rows().len(), skin.space().size.1)
+        let mut layout = Layout::new(skin);
+        // Over every line the screen may say, so the rows do not move with the cursor.
+        layout.hint_wraps = self
+            .notes
+            .iter()
+            .flatten()
+            .chain(std::iter::once(&self.labels.hint))
+            .any(|line| line.chars().count() > HINT_LINE_CHARS);
+        layout.fitted(self.rows().len(), skin.space().size.1)
     }
 
     /// The row the pointer is over, if it has moved onto one.
@@ -636,7 +657,7 @@ impl Join {
             ink
         };
         let rows = self.rows();
-        let hint_y = if layout.hint_below {
+        let hint_y = if layout.hint_below || layout.hint_wraps {
             layout.top + rows.len() as f32 * layout.line
         } else {
             layout.top - layout.line * 0.5
@@ -644,7 +665,7 @@ impl Join {
         // The hint is the one line outside a block on a blocked title, so it takes the frame's
         // own ink rather than the rows' white, which is invisible on Omega's light page.
         let hint_ink = frame.ink.filter(|_| layout.blocks.is_some());
-        let mut out = vec![Draw::plain(
+        let mut hint = Draw::plain(
             layout.text_x,
             hint_y,
             layout.scale * 0.6,
@@ -654,7 +675,13 @@ impl Join {
                 Some(Row::Seat(n)) => self.note(n).unwrap_or(&self.labels.hint).to_string(),
                 _ => self.labels.hint.clone(),
             },
-        )];
+        );
+        if layout.hint_wraps
+            && let Draw::Text { wrap_width, .. } = &mut hint
+        {
+            *wrap_width = Some(layout.right_x - layout.text_x);
+        }
+        let mut out = vec![hint];
         for (index, row) in rows.into_iter().enumerate() {
             let y = layout.text_y(index);
             let mut ink = if self.hover == Some(row) {

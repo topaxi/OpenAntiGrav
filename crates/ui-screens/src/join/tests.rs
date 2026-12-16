@@ -668,3 +668,39 @@ fn the_weapons_row_answers_the_pad_and_the_pointer_alike() {
         [Event::Moved, Event::Setting(Setting::Weapons, 1)]
     );
 }
+
+/// A line too long for one goes under the rows and wraps inside them; a short one stays where
+/// it was. Both kinds of a mod line together are the longest a row says.
+#[test]
+fn a_long_note_wraps_under_the_rows() {
+    let skin = skin();
+    let frame = Frame::default();
+    let hint_of = |note: &str| {
+        let mut screen = Join::new(labels(), 4).as_list();
+        screen.set_seats(vec!["WIPEOUT PULSE (1/8)".into()]);
+        screen.set_notes(vec![Some(note.into())], vec![false]);
+        screen.step(1);
+        let layout = screen.layout(&skin);
+        let text = screen
+            .body(&skin, &frame)
+            .into_iter()
+            .find_map(|draw| match draw {
+                Draw::Text {
+                    text,
+                    y,
+                    wrap_width,
+                    ..
+                } if text == note => Some((y, wrap_width)),
+                _ => None,
+            })
+            .expect("the note is drawn");
+        (text, layout.top, layout.right_x - layout.text_x)
+    };
+    let ((y, wrap), top, _) = hint_of("A SHORT LINE");
+    assert!(y < top && wrap.is_none(), "{y} {wrap:?}");
+    let long = "YOU HAVE ANOTHER VERSION OF: REBALANCE (OAG.REBALANCE) 1.0.0 \
+                YOU LACK THE MOD: SLIPSTREAM (OAG.SLIPSTREAM)";
+    let ((y, wrap), top, width) = hint_of(long);
+    assert!(y > top, "under the rows: {y} {top}");
+    assert_eq!(wrap, Some(width));
+}
