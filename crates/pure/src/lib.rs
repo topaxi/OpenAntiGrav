@@ -227,6 +227,11 @@ pub const TITLE: &Title = &Title {
         ),
         // Pure's own update falls along world down (`psp-pure-usa/floor-follow.md`).
         plasma_fall: oag_title::pre_race::Sourced::measured(oag_title::weapons::PlasmaFall::WorldY),
+        // Pulse's, inherited: Pure's `Missile_Update` is unread.
+        missile_endings: oag_title::pre_race::Sourced::inherited(
+            oag_title::weapons::MissileEndings::PULSE,
+            "Wipeout Pulse",
+        ),
         // Measured: Pure's decision code equals Pulse's law (`psp-pure-usa/weapon-ai-fire.md`).
         opponent_fire: oag_title::pre_race::Sourced::measured(
             oag_title::weapons::OpponentFire::PULSE,

@@ -157,7 +157,7 @@ pub struct Projectile {
     /// there is no re-targeting or give-up. See [`missile::lock`].
     pub target: Option<u8>,
     /// How many walls this projectile has glanced off. Only a Missile raises it,
-    /// see [`missile::MAX_BOUNCES`].
+    /// see [`missile::Endings::glances`].
     pub bounces: u8,
     /// The speed this projectile left the rail at, in km/h.
     ///
@@ -228,8 +228,9 @@ pub struct Impact {
     pub struck: Option<u8>,
     /// Whether this detonation spends a blast, or only shows one.
     ///
-    /// `true` everywhere except a missile that ran out of time
-    /// ([`missile::SELF_DETONATE_SECONDS`]), recovered at confidence 88. The
+    /// `false` for a missile that ran out of time ([`missile::Endings::life_seconds`]),
+    /// recovered at confidence 88, and on a title whose wall detonation spends none
+    /// ([`missile::Endings::wall`]). The
     /// original's damage (`FUN_08869054`) and blast force (`FUN_08868ea4`) each have
     /// exactly two callers, by operand search: `FUN_088690fc` (the swept-segment
     /// test against each craft) and `FUN_08868a10` (the network "somebody else's
@@ -257,6 +258,20 @@ pub struct Impact {
     /// other weapons and for a wall hit. Read by `blast::apply_impacts`, which
     /// routes it through [`crate::disruption::land`].
     pub effect: Option<oag_tables::weapons::DisruptorEffectKind>,
+    /// What a Missile's ending sounds like.
+    pub sound: ImpactSound,
+}
+
+/// What an [`Impact`] plays.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ImpactSound {
+    /// What its weapon plays for that ending.
+    Ending,
+    /// What a glance off a wall plays ([`missile::WallEnding::GlanceCue`]).
+    Glance,
+    /// Nothing, though it shows its explosion: a Missile a laid charge ended
+    /// ([`missile::Endings::laid_charges`]).
+    Silent,
 }
 
 impl Projectile {
@@ -661,6 +676,8 @@ pub struct FlightLaws {
     pub rocket_open_air: RocketOpenAir,
     /// The Plasma bolt's fall when its probe finds nothing.
     pub plasma_fall: PlasmaFall,
+    /// What ends a Missile that strikes no craft.
+    pub missile_endings: missile::Endings,
 }
 
 impl From<FloorArms> for FlightLaws {
@@ -670,6 +687,7 @@ impl From<FloorArms> for FlightLaws {
             probes: ProbeLengths::PULSE,
             rocket_open_air: RocketOpenAir::Falls,
             plasma_fall: PlasmaFall::AlongCarriedNormal,
+            missile_endings: missile::Endings::PULSE,
         }
     }
 }

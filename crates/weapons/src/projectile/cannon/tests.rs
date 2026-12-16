@@ -1,7 +1,7 @@
 //! A Cannon round leaves the craft's own nose and flies straight, banked or not.
 
 use super::*;
-use crate::projectile::{Projectiles, TriggerRadii};
+use crate::projectile::{ImpactSound, Projectiles, TriggerRadii};
 use crate::test_craft::Ship;
 use oag_core::math::quat_from_axis_angle;
 use oag_physics::params::Dimensions;
@@ -190,6 +190,7 @@ fn a_round_hurts_by_the_firers_block() {
                 struck: Some(1),
                 effect: None,
                 blast: true,
+                sound: ImpactSound::Ending,
             },
             oag_physics::DamageRules::default(),
             &mut [],
@@ -237,6 +238,7 @@ fn a_round_hurts_by_the_firers_damage_multiplier() {
                 struck: Some(1),
                 effect: None,
                 blast: true,
+                sound: ImpactSound::Ending,
             },
             oag_physics::DamageRules::default(),
             &mut [],

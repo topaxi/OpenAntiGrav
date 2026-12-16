@@ -356,6 +356,11 @@ pub const TITLE: &Title = &Title {
         // Read statically off `Plasma_Update` (`0x0011fc88`):
         // `ps3-hdfury-eu/projectile-floor-arms.md`.
         plasma_fall: oag_title::pre_race::Sourced::measured(oag_title::weapons::PlasmaFall::WorldY),
+        // Its own `Missile_Update` (`0x0011d288`) and pool update (`0x00143580`):
+        // `vita-2048-eu-v104/missile-endings.md`, "Pulse, HD and Omega".
+        missile_endings: oag_title::pre_race::Sourced::measured(
+            oag_title::weapons::MissileEndings::HD,
+        ),
         opponent_fire: oag_title::pre_race::Sourced::measured(oag_title::weapons::OpponentFire::HD),
     },
     weapon_models: race::WEAPON_MODELS,

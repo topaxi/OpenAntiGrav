@@ -324,6 +324,7 @@ fn a_blast_hurts_by_the_firers_damage_multiplier() {
             struck: None,
             effect: None,
             blast: true,
+            sound: super::super::ImpactSound::Ending,
         };
         apply_impacts(
             &mut grid,

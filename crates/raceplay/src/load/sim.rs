@@ -828,6 +828,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         surface_probe_lengths: craft_title.weapons.surface_probe_lengths.value,
         rocket_open_air: craft_title.weapons.rocket_open_air.value,
         plasma_fall: craft_title.weapons.plasma_fall.value,
+        missile_endings: craft_title.weapons.missile_endings.value,
         reset_triggers: crate::respawn::reset_triggers_for(&title.reset_enables),
         contact_cues: craft_title.contact_cues,
         opponent_fire: craft_title.weapons.opponent_fire.value,

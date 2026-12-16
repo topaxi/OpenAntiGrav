@@ -53,6 +53,24 @@ fn plasma_fall(axis: oag_title::weapons::PlasmaFall) -> oag_weapons::projectile:
     }
 }
 
+/// The flight's Missile endings for a title's.
+fn missile_endings(
+    endings: oag_title::weapons::MissileEndings,
+) -> oag_weapons::projectile::missile::Endings {
+    use oag_title::weapons::MissileWall;
+    use oag_weapons::projectile::missile::WallEnding;
+    oag_weapons::projectile::missile::Endings {
+        life_seconds: endings.life_seconds,
+        glances: endings.glances,
+        wall: match endings.wall {
+            MissileWall::Blast => WallEnding::Blast,
+            MissileWall::ClockCue => WallEnding::ClockCue,
+            MissileWall::GlanceCue => WallEnding::GlanceCue,
+        },
+        laid_charges: endings.laid_charges,
+    }
+}
+
 /// The flight's probe rule for a title's own-craft box. A title that has not measured it keeps a
 /// Plasma off the probe for [`UNMEASURED_PLASMA_PROBE_WINDOW`] seconds (chosen).
 #[must_use]
@@ -622,8 +640,8 @@ impl RaceSim {
     }
 
     /// The title's flight laws for the flyers that probe the track: [`Self::floor_arms`] with
-    /// `oag_title::weapons::Weapons::surface_probe_lengths`, `rocket_open_air` and
-    /// `plasma_fall`.
+    /// `oag_title::weapons::Weapons::surface_probe_lengths`, `rocket_open_air`,
+    /// `plasma_fall` and `missile_endings`.
     #[must_use]
     pub fn flight_laws(&self) -> oag_weapons::projectile::FlightLaws {
         oag_weapons::projectile::FlightLaws {
@@ -631,6 +649,7 @@ impl RaceSim {
             probes: probe_lengths(self.surface_probe_lengths),
             rocket_open_air: rocket_open_air(self.rocket_open_air),
             plasma_fall: plasma_fall(self.plasma_fall),
+            missile_endings: missile_endings(self.missile_endings),
         }
     }
 
@@ -991,10 +1010,13 @@ impl RaceView {
 
 #[cfg(test)]
 mod own_craft_box_tests {
-    use super::{own_craft_probe_for, plasma_fall, probe_lengths, rocket_open_air};
+    use super::{
+        missile_endings, own_craft_probe_for, plasma_fall, probe_lengths, rocket_open_air,
+    };
     use oag_core::math::Vec3;
     use oag_physics::{CollisionWorld, Surface, TriangleSoup};
     use oag_tables::weapons::Weapon;
+    use oag_weapons::projectile::missile::{Endings, WallEnding};
     use oag_weapons::projectile::{
         FlightLaws, FloorArms, LaunchScale, MAX_FLIGHT_SECONDS, OwnCraftProbe, PlasmaFall,
         ProbeLengths, Projectile, Projectiles, RocketOpenAir, TriggerRadii,
@@ -1085,6 +1107,7 @@ mod own_craft_box_tests {
             probes: probe_lengths(title.weapons.surface_probe_lengths.value),
             rocket_open_air: rocket_open_air(title.weapons.rocket_open_air.value),
             plasma_fall: plasma_fall(title.weapons.plasma_fall.value),
+            missile_endings: missile_endings(title.weapons.missile_endings.value),
         };
         let _ = projectiles.advance(
             1.0 / 60.0,
@@ -1136,6 +1159,57 @@ mod own_craft_box_tests {
             oag_2048::TITLE,
         ] {
             assert_eq!(axis(title), PlasmaFall::WorldY, "{}", title.name);
+        }
+    }
+
+    /// 2048's Missile lives five seconds, glances off four walls, detonates on the fifth with no
+    /// blast and the clock's own cue, and ends on a laid charge
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/missile-endings.md`).
+    #[test]
+    fn a_2048_missile_runs_its_own_endings() {
+        assert_eq!(
+            missile_endings(oag_2048::TITLE.weapons.missile_endings.value),
+            Endings {
+                life_seconds: 5.0,
+                glances: 4,
+                wall: WallEnding::ClockCue,
+                laid_charges: true,
+            }
+        );
+    }
+
+    /// Pulse and Pure run what this engine has always run on Pulse.
+    #[test]
+    fn pulses_and_pures_missiles_run_pulses_endings() {
+        for title in [oag_pulse::TITLE, oag_pure::TITLE] {
+            assert_eq!(
+                missile_endings(title.weapons.missile_endings.value),
+                Endings::PULSE,
+                "{}",
+                title.name
+            );
+        }
+    }
+
+    /// HD's and Omega's Missiles end as 2048's do, but HD's last wall plays the glance's cue
+    /// (same page, "Pulse, HD and Omega").
+    #[test]
+    fn hds_and_omegas_missiles_run_their_own_endings() {
+        for (title, wall) in [
+            (oag_hd::TITLE, WallEnding::GlanceCue),
+            (oag_omega::TITLE, WallEnding::ClockCue),
+        ] {
+            assert_eq!(
+                missile_endings(title.weapons.missile_endings.value),
+                Endings {
+                    life_seconds: 5.0,
+                    glances: 4,
+                    wall,
+                    laid_charges: true,
+                },
+                "{}",
+                title.name
+            );
         }
     }
 }

@@ -10,6 +10,7 @@ mod cage;
 mod craft_box;
 mod floor_arms;
 mod hd_box;
+mod missile_endings;
 mod owner_exempt;
 mod seed;
 

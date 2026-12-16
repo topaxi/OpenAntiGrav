@@ -57,7 +57,15 @@ fn a_2048_race_loads_its_own_ribbons_and_a_shot_lays_them() {
             buttons,
             ..InputSnapshot::EMPTY
         }));
-        missile_ribbons = missile_ribbons.max(race.missile_smoke_live());
+        // While the player's own Missile flies: its helix fades for seconds after it ends, into
+        // an opponent's launch.
+        let slots = &race.core.sim.world.projectiles.slots;
+        if slots
+            .iter()
+            .any(|shot| shot.kind == Some(Weapon::Missile) && shot.owner == 0)
+        {
+            missile_ribbons = missile_ribbons.max(race.missile_smoke_live());
+        }
         if streaks == 0 {
             streaks = race.missile_streaks_live();
         }

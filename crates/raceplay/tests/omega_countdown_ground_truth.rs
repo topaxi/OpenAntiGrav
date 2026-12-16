@@ -189,10 +189,10 @@ fn the_missile_launch_plays_one_child_of_each_random_layer() {
 
 /// The race cues Omega posts as Wwise events, out of [`oag_gameplay::cue::Cue::ALL`]'s 43 and the gifted Cannon's shot: each
 /// launcher, impact and pickup's cue string and bank slot, read in the 1.07 executable
-/// (`docs/ghidra/functions/ps4-omega-eu/wwise-cues.md`). The other 17 are the 12 held cues
+/// (`docs/ghidra/functions/ps4-omega-eu/wwise-cues.md`). The other 15 are the 12 held cues
 /// ([`HELD_WIRED`], [`HELD_REFUSED`] and the engine), legacy events the executable never posts, or
-/// the collision and missile ship-hit choices that are unread.
-const POSTED: [oag_gameplay::cue::Cue; 27] = {
+/// the collision choices that are unread.
+const POSTED: [oag_gameplay::cue::Cue; 29] = {
     use oag_gameplay::cue::Cue;
     [
         Cue::SpeedupPad,
@@ -211,6 +211,8 @@ const POSTED: [oag_gameplay::cue::Cue; 27] = {
         Cue::RocketHitShip,
         Cue::Missile,
         Cue::MissileHitWall,
+        Cue::MissileHitShip,
+        Cue::MissileExpire,
         Cue::Cannon,
         Cue::CannonHitWall,
         Cue::CannonHitShip,
@@ -225,13 +227,13 @@ const POSTED: [oag_gameplay::cue::Cue; 27] = {
     ]
 };
 
-/// The posted cues whose event loads for every emitter: 15 of the 26, each with the player's own
+/// The posted cues whose event loads for every emitter, each with the player's own
 /// event (or, for the three speech cues, which author none, the same one) but `LeachEnergy`, whose
 /// player event is authored and loads nothing. The rest reach a switch
 /// container on a group whose value is unread, media the ATRAC9 decoder rejects (`QUAKELAUNCH`
 /// and the hits behind `GAME_VR`), or no sound in the shipped banks (`NGP_LEACH`, whose player
 /// event does load).
-const WIRED: [oag_gameplay::cue::Cue; 22] = {
+const WIRED: [oag_gameplay::cue::Cue; 24] = {
     use oag_gameplay::cue::Cue;
     [
         Cue::Message,
@@ -248,6 +250,8 @@ const WIRED: [oag_gameplay::cue::Cue; 22] = {
         Cue::RocketHitShip,
         Cue::Missile,
         Cue::MissileHitWall,
+        Cue::MissileHitShip,
+        Cue::MissileExpire,
         Cue::Cannon,
         Cue::CannonHitWall,
         Cue::CannonHitShip,
@@ -446,7 +450,7 @@ fn a_race_plays_its_posted_cues_from_their_wwise_events() {
     assert!(
         report
             .iter()
-            .any(|l| l.starts_with("sfx: 32 of 44 race cues play their Wwise event")),
+            .any(|l| l.starts_with("sfx: 34 of 44 race cues play their Wwise event")),
         "{report:#?}"
     );
     assert!(

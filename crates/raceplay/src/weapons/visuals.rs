@@ -1441,7 +1441,7 @@ impl RaceView {
     /// `before`, a snapshot of every slot's [`oag_weapons::projectile::Projectile::bounces`]
     /// taken right before `step`, and fires wherever a live Missile's own
     /// counter went up by exactly one this tick - the only way it moves, per
-    /// [`oag_weapons::projectile::missile::MAX_BOUNCES`]. `Projectile::bounces`
+    /// [`oag_weapons::projectile::missile::Endings::glances`]. `Projectile::bounces`
     /// is public simulation state read here rather than threaded through a
     /// new out-parameter the way [`Race::tick`]'s `absorbed` is, because nothing
     /// about the gate is deterministic-critical or hidden - it is the same

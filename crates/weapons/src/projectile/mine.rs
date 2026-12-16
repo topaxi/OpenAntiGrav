@@ -38,7 +38,7 @@
 //! - The owner's exemption is a window, not permanent: [`OWNER_EXEMPT_SECONDS`],
 //!   recovered for both weapons. See [`triggered_by`].
 
-use super::{Impact, Projectile};
+use super::{Impact, ImpactSound, Projectile};
 use crate::Craft;
 use oag_core::math::{Quat, Vec3};
 use oag_physics::ShipState;
@@ -339,6 +339,7 @@ pub(super) fn advance_laid<S: Craft>(
                     struck: Some(slot),
                     blast: true,
                     effect: None,
+                    sound: ImpactSound::Ending,
                 });
             }
         }
@@ -365,5 +366,6 @@ pub(super) fn advance_laid<S: Craft>(
         struck: None,
         blast: kind != Weapon::Mine,
         effect: None,
+        sound: ImpactSound::Ending,
     })
 }

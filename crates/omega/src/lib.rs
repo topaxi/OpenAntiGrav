@@ -345,6 +345,11 @@ pub const TITLE: &Title = &Title {
         // This title's own `PlasmaManager_Update` (`0x0135e140`):
         // `ps4-omega-eu/plasma.md`.
         plasma_fall: oag_title::pre_race::Sourced::measured(oag_title::weapons::PlasmaFall::WorldY),
+        // Its own `Missile_Update` (`0x01351930`) and pool update (`0x013543b0`):
+        // `vita-2048-eu-v104/missile-endings.md`, "Pulse, HD and Omega".
+        missile_endings: oag_title::pre_race::Sourced::measured(
+            oag_title::weapons::MissileEndings::VITA_2048,
+        ),
         opponent_fire: oag_title::pre_race::Sourced::measured(
             oag_title::weapons::OpponentFire::OMEGA,
         ),

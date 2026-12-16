@@ -52,10 +52,48 @@ pub const TURN_CHORD_PER_SECOND: f32 = 4.0;
 /// `0x41400000` = `12.0`, `Rocket_Update` by `6.0`.
 pub const SURFACE_PROBE_LENGTH: f32 = 12.0;
 
-/// How many walls a missile may glance off before it detonates.
+/// What a Missile does at the wall that ends its glances.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WallEnding {
+    /// Spends a blast and plays nothing.
+    Blast,
+    /// Spends no blast and plays what its clock running out plays.
+    ClockCue,
+    /// Spends no blast and plays what a glance plays.
+    GlanceCue,
+}
+
+/// What ends a Missile that strikes no craft. A title picks it
+/// (`oag_title::weapons::MissileEndings`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Endings {
+    /// Seconds from launch after which it goes off where it is, strictly greater.
+    pub life_seconds: f32,
+    /// How many walls it glances off; the next one detonates it.
+    pub glances: u8,
+    /// What the detonation on that last wall spends and plays.
+    pub wall: WallEnding,
+    /// Whether a laid Mine or Bomb it reaches goes off and ends it, without a cue.
+    pub laid_charges: bool,
+}
+
+impl Endings {
+    /// What this engine runs on Pulse.
+    pub const PULSE: Self = Self {
+        life_seconds: SELF_DETONATE_SECONDS,
+        glances: MAX_BOUNCES,
+        wall: WallEnding::Blast,
+        laid_charges: false,
+    };
+}
+
+/// How many walls a missile may glance off before it detonates, on Pulse. Another title's count
+/// is [`Endings::glances`].
 ///
-/// **Recovered, confidence 92.** `Missile_Update` counts wall hits at `self+0x6c`
-/// and tests `< 5`. The Rocket detonates on its first wall.
+/// `Missile_Update` counts wall hits at `self+0x6c` and tests `< 5`; the Rocket detonates on
+/// its first wall. The count is raised before the test, so the original glances off four walls
+/// and this engine's five is one over
+/// (`docs/ghidra/functions/vita-2048-eu-v104/missile-endings.md`, "Pulse, HD and Omega").
 pub const MAX_BOUNCES: u8 = 5;
 
 /// How far off a wall a bouncing missile is pushed, so it does not re-hit it.
@@ -63,7 +101,8 @@ pub const MAX_BOUNCES: u8 = 5;
 /// **Recovered, confidence 92**: `0x3dcccccd` = `0.1` along the hit normal.
 pub const BOUNCE_PUSH_OFF: f32 = 0.1;
 
-/// How long a missile flies before it detonates where it is, in seconds.
+/// How long a missile flies before it detonates where it is, in seconds, on Pulse. Another
+/// title's life is [`Endings::life_seconds`].
 ///
 /// **Recovered, confidence 90**; it is what makes a targetless missile a weapon
 /// rather than litter. `Projectiles_Update_q` (`0x08869588`) takes the destroy

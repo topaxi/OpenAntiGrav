@@ -304,9 +304,12 @@ head to head takes single race's (chosen). Pinned by
 | `Cue` | Why not played |
 | --- | --- |
 | `Engine` | **Held, unread.** The engine posts `~Ship<n>_<band>` cues from `FUN_0130b8c0` ("Held loops" above). The other 11 held cues are posted (store sites: `_SHIELD` `0x0133e376`, `_AUTOPILOT` `0x01315911`, `_NGP_MissileLock` `0x01282e3a`, `_NGP_Plasmatvl` `0x0138ba47`, `_ROCKETTVL` `0x01396f5e`, `_NGP_MissileTravel` `0x0137d13e`, `_QUAKETRAVEL` `0x0176749d`, `_NGP_LEACHATTACH` `0x01369e5d`, `_SHURIKENTRAVEL` `0x0139f08b`, `_magstrip01` `0x0132b32d` on slot 0, `_NGP_ShipDeath` `0x0131e922`) and their rows are in "Held loops". |
-| `MissileHitShip` | The missile impact (`FUN_0137d1e0`) names only `MISSILEEXPWALL`; which cue a ship hit posts is unread. `MISSILEEXPSHIP__Weapons_NGP` is in the bank, its string is not in the executable. |
-| `MissileExpire` (`SHURIKENEXPL`), `ShurikenHit` (`SHURIKENHIT`), `RepulsorHit` (`REPULSORHIT`) | **Never posted.** The bank keeps the legacy event; the executable holds no such string. |
+| `ShurikenHit` (`SHURIKENHIT`), `RepulsorHit` (`REPULSORHIT`) | **Never posted.** The bank keeps the legacy event; the executable holds no such string. |
 | `Collision` | Posted as `_COLLISIONS_1` or `_COLLSHIELD` (shield up), with `_GRIND`/`_GRINDSHIELD` for scraping, on slot 0 (`FUN_0130b100`, `0x0130b333`, `0x0130b32c`); `_`-prefixed with a kept handle, and the choice between them is unread. |
+
+`MissileHitShip` posts `ROCKEXPLSHIP` and `MissileExpire` `ROCKEXPLWALL`: the Missile pool's own endings name the
+Rocket's two (v1.00, 2026-12-16, [missile-endings.md](../vita-2048-eu-v104/missile-endings.md)). The executable holds
+neither `MISSILEEXPSHIP` nor `SHURIKENEXPL`.
 
 ## Limits this table meets, not fixed here
 

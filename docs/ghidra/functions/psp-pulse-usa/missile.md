@@ -404,8 +404,9 @@ if (code == 0) {                              // a wall
 }
 ```
 
-So **a missile glances off walls up to five times where a rocket detonates on its
-first**, and the bounce fires `WO_MISSILE_BOUNCE` with the `MISSILEEXPWALL` cue.
+So **a missile glances off four walls and detonates on the fifth, where a rocket detonates on
+its first** (the count is raised before the test; corrected 2026-12-16, this engine allows a fifth
+glance, [missile-endings.md](../vita-2048-eu-v104/missile-endings.md)), and the bounce fires `WO_MISSILE_BOUNCE` with the `MISSILEEXPWALL` cue.
 The mirror is lossless and the push-off is `0.1` (`0x3dcccccd`).
 
 Collision code `4` comes from a second, separate query (`FUN_08831948`) rather
@@ -435,7 +436,7 @@ bounds check, so the pickup is spent even when the pool is full, and hands
 `craft+0x160` to `Missile_Init` without testing it. `Missile_Update` skips its
 whole guidance block on `self+0xe0 == 0` - already recorded under
 [The target is fixed at launch](#the-target-is-fixed-at-launch) - so the missile
-rides the floor, glances off walls up to five times, and otherwise flies
+rides the floor, glances off four walls, and otherwise flies
 ballistically.
 
 **`entity+0x85c` has exactly three consumers in the whole executable**, by

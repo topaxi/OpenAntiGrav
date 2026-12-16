@@ -1336,3 +1336,5 @@
 0x0098d6a0	data	g_AiShipKillEnergyStep	85	ai-kill-floor.md
 0x0093700c	data	g_AiKillFloor	85	ai-kill-floor.md
 0x00623a50	function	Scream_FindCopyToCut	85	sound.md
+# 2026-12-16 2048-missile-fuse: what ends a Missile
+0x00142780	function	MissileManager_TestLaidCharges	82	../vita-2048-eu-v104/missile-endings.md

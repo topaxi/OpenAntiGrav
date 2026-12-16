@@ -160,6 +160,8 @@ pub struct Weapons {
     /// The axis a Plasma bolt falls along on an update its surface probe finds nothing. See
     /// [`PlasmaFall`].
     pub plasma_fall: crate::pre_race::Sourced<PlasmaFall>,
+    /// What ends a Missile that strikes no craft. See [`MissileEndings`].
+    pub missile_endings: crate::pre_race::Sourced<MissileEndings>,
     /// Which terms of `WeaponAi_DecideFireOrAbsorb` the title's opponents roll
     /// by, on the [`Self::ai`] odds.
     pub opponent_fire: crate::pre_race::Sourced<OpponentFire>,
@@ -917,4 +919,52 @@ pub struct PulseBombBlast {
     /// `BombBlast_Update` stamps that ease onto the ring's vertex colours every
     /// tick; Pure's (`0x08858ad0`) makes no such call and leaves the authored alpha.
     pub shockwave_fades: bool,
+}
+
+/// What ends a Missile that strikes no craft: its clock, its walls, and a laid charge
+/// (`docs/ghidra/functions/vita-2048-eu-v104/missile-endings.md`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MissileEndings {
+    /// Seconds from launch after which it goes off where it is.
+    pub life_seconds: f32,
+    /// How many walls it glances off before the next one detonates it.
+    pub glances: u8,
+    /// What the detonation on that last wall spends and plays.
+    pub wall: MissileWall,
+    /// Whether a laid Mine or Bomb it reaches goes off and ends it.
+    pub laid_charges: bool,
+}
+
+/// What a Missile does at the wall that ends its glances.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MissileWall {
+    /// Spends a blast and plays nothing.
+    Blast,
+    /// Spends no blast and plays what its clock running out plays.
+    ClockCue,
+    /// Spends no blast and plays what a glance plays.
+    GlanceCue,
+}
+
+impl MissileEndings {
+    /// What this engine runs on Pulse: `3.0 < age`, and five glances where the original counts
+    /// four (the count is raised before its `< 5`).
+    pub const PULSE: Self = Self {
+        life_seconds: 3.0,
+        glances: 5,
+        wall: MissileWall::Blast,
+        laid_charges: false,
+    };
+    /// HD's own.
+    pub const HD: Self = Self {
+        life_seconds: 5.0,
+        glances: 4,
+        wall: MissileWall::GlanceCue,
+        laid_charges: true,
+    };
+    /// 2048's own, and Omega's.
+    pub const VITA_2048: Self = Self {
+        wall: MissileWall::ClockCue,
+        ..Self::HD
+    };
 }

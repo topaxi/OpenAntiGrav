@@ -193,6 +193,9 @@ const TITLE: &Title = &Title {
         plasma_fall: oag_title::pre_race::Sourced::chosen(
             oag_title::weapons::PlasmaFall::AlongCarriedNormal,
         ),
+        missile_endings: oag_title::pre_race::Sourced::chosen(
+            oag_title::weapons::MissileEndings::PULSE,
+        ),
         opponent_fire: oag_title::pre_race::Sourced::chosen(
             oag_title::weapons::OpponentFire::PULSE,
         ),

@@ -984,7 +984,7 @@ impl RaceSim {
     /// `Ship_FireHeldWeapon` (`0x08844ae8`) fires on both arms of its lock test
     /// and passes a null target on the unlocked one. An unguided missile rides
     /// the floor, glances off walls and detonates on the recovered
-    /// `SELF_DETONATE_SECONDS` timer.
+    /// `missile::Endings::life_seconds` timer.
     ///
     /// # The lock test is shared; the hold is not
     ///
@@ -1083,24 +1083,24 @@ impl RaceSim {
 
 /// The cue a Missile's ending plays, if it is one whose trigger is read.
 ///
-/// A craft hit plays `MISSILEEXPSHIP`. The fuse - the one Missile impact with
-/// `blast: false`, see [`oag_weapons::projectile::Impact::blast`] - plays the
-/// cue the original's `3.0 < age` pass names, `SHURIKENEXPL`. A missile that
-/// spends its bounce budget on a wall strikes nothing but does blast, and plays
-/// neither: the pool plays `MISSILEEXPWALL` off a bit whose setter this port
-/// has not read.
+/// A craft hit plays [`oag_gameplay::cue::Cue::MissileHitShip`]. A detonation that spends no
+/// blast plays [`oag_gameplay::cue::Cue::MissileExpire`], except HD's last wall, which plays
+/// the glance's [`oag_gameplay::cue::Cue::MissileHitWall`]
+/// (`docs/ghidra/functions/vita-2048-eu-v104/missile-endings.md`, "Pulse, HD and Omega").
+/// A wall that does blast plays nothing, and nor does a laid charge's ending
+/// ([`oag_weapons::projectile::ImpactSound`]).
 pub(super) fn missile_ending_cue(
     impact: &oag_weapons::projectile::Impact,
 ) -> Option<oag_gameplay::cue::Cue> {
     use oag_gameplay::cue::Cue;
+    use oag_weapons::projectile::ImpactSound;
     if impact.kind != oag_tables::weapons::Weapon::Missile {
         return None;
     }
-    if impact.struck.is_some() {
-        Some(Cue::MissileHitShip)
-    } else if !impact.blast {
-        Some(Cue::MissileExpire)
-    } else {
-        None
+    match impact.sound {
+        ImpactSound::Silent => None,
+        ImpactSound::Glance => Some(Cue::MissileHitWall),
+        ImpactSound::Ending if impact.struck.is_some() => Some(Cue::MissileHitShip),
+        ImpactSound::Ending => (!impact.blast).then_some(Cue::MissileExpire),
     }
 }

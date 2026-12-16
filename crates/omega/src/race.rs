@@ -527,13 +527,11 @@ pub const WWISE_CUES: oag_title::WwiseCues = oag_title::WwiseCues {
                 why: "posted as `_COLLISIONS_1` or `_COLLSHIELD` on the ship slot with a kept handle (`0x0130b100`); the choice and the loop flags are unread",
             },
         ),
-        (
-            "MISSILEEXPSHIP",
-            oag_title::WwiseCue::Unplayed {
-                why: "the missile's impact (`0x0137d1e0`) names only `MISSILEEXPWALL`; which cue a ship hit posts is unread",
-            },
-        ),
-        ("SHURIKENEXPL", NEVER_POSTED),
+        // The Missile pool's own endings (`0x013543b0`) post the Rocket's two names: a craft hit
+        // `ROCKEXPLSHIP`, the clock and the wall past the last glance `ROCKEXPLWALL`
+        // (`vita-2048-eu-v104/missile-endings.md`, "Pulse, HD and Omega").
+        ("MISSILEEXPSHIP", posts("ROCKEXPLSHIP", WEAPONS)),
+        ("SHURIKENEXPL", posts("ROCKEXPLWALL", WEAPONS)),
         ("SHURIKENHIT", NEVER_POSTED),
         ("REPULSORHIT", NEVER_POSTED),
         (

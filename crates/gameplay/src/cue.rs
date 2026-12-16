@@ -342,14 +342,16 @@ pub enum Cue {
     /// had chosen by reusing [`Self::RocketTravel`]'s, are measured.
     /// [`Self::Missile`] rides the caller's emitter.
     MissileTravel,
-    /// A Missile glancing off a wall: every bounce, not the final ending.
+    /// A Missile glancing off a wall: every bounce, and on HD the last wall too.
     ///
     /// `missile.md` (around line 391) reads `Missile_Update`'s bounce branch as
     /// playing `WO_MISSILE_BOUNCE` and `MISSILEEXPWALL` together, on the edge of
     /// the bounce visual (`oag_raceplay::weapons::visuals::flares::bounced_this_tick`). A
-    /// missile that exhausts its bounces and detonates (`struck: None`,
-    /// `blast: true`) plays no cue here: the teardown plays `MISSILEEXPWALL` off
-    /// bit `0x10`, whose setter is unread (see [`Self::MissileHitShip`]). Placed
+    /// missile that exhausts its bounces and detonates (`struck: None`) plays no
+    /// cue on Pulse, though the original's teardown plays `MISSILEEXPWALL` off bit
+    /// `0x10`, which that last wall sets. HD's plays this one there; 2048's and
+    /// Omega's play [`Self::MissileExpire`]'s
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/missile-endings.md`). Placed
     /// at the bolt's position, radius `600.0` ([`Self::MissileTravel`]).
     MissileHitWall,
     /// A Missile ending on a craft.
@@ -371,9 +373,9 @@ pub enum Cue {
     /// real `weapons.bnk` cue: a copy-paste slip in the original, but the
     /// original plays it, so it plays. Confidence 88 for the trigger; that it is
     /// a slip is inference. Fires for the Missile impact that struck nothing and
-    /// spends no blast (`blast: false`), the fuse (`missile_ending_cue` in
-    /// `oag_raceplay::weapons`). On HD the call site is unread; HD's bank carries the
-    /// cue, so it plays there on Pulse's binary alone.
+    /// spends no blast (`blast: false`): the fuse, and on 2048 and Omega the wall
+    /// past the last glance, which posts the same cue there (`missile_ending_cue` in
+    /// `oag_raceplay::weapons`). HD posts `SHURIKENEXPL` at its fuse too (`0x00143bc4`).
     MissileExpire,
     /// The Cannon's round leaving the barrel.
     ///

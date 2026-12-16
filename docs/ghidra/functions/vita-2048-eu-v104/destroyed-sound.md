@@ -76,19 +76,17 @@ Each ending is posted on the round's own emitter at row 3, **`MissileHit` 150/90
 | Ending | Name (pointer cell, string) | Site |
 | --- | --- | --- |
 | a round with flag `0x20` (a craft hit) | `ROCKEXPLSHIP` (`0x8149fa24`) | `0x811f9be6` |
-| a round with flag `0x10` (a wall), setter unread | `ROCKEXPLWALL` (`0x8149fa0c`) | `0x811f9b4c` |
+| a round with flag `0x10` (the wall past its last glance, [missile-endings.md](missile-endings.md)) | `ROCKEXPLWALL` (`0x8149fa0c`) | `0x811f9b4c` |
 | the fuse: `+0x50` (age) over 5.0 with the round live | `ROCKEXPLWALL` | `0x811f9c78` |
 
 `MISSILEEXPWALL` is posted by `Missile_Update` itself, on a bounce, and is in no event bank, so it stays `Unplayed`
 there. `ROCKEXPLWALL` and `ROCKEXPLSHIP` are in `Weapons_NGP.bnk`. The port's `MissileHitShip` and `MissileExpire`
-(Pulse's fuse, `3.0` s there against `5.0` here) therefore play those two with `MissileHit`; the final wall detonation has no
-cue in the port (its setter is unread) and stays silent. [emitter-range.md](emitter-range.md) was right about the
+therefore play those two with `MissileHit`, the second on the fuse and on the final wall. [emitter-range.md](emitter-range.md) was right about the
 row and [weapon-cue-sites.md](weapon-cue-sites.md) about the names; its table row for `MISSILEEXPSHIP` ("never posted")
-means that spelling, not the ending. Not checked: the fuse length the port uses against `5.0`.
+means that spelling, not the ending. When each ending comes is [missile-endings.md](missile-endings.md).
 
-Omega: **not checkable** (2026-12-16): its program was not open in the shared Ghidra, which this read was not to
-open or switch. Recipe: with `/omega-ps4-eu/eboot.elf` open, find the Missile pool's update from the callers of the
-missile events in [wwise-cues.md](../ps4-omega-eu/wwise-cues.md) and read which event each ending posts.
+Omega: the pool's update (`0x013543b0`, v1.00) posts the same two names on the same endings
+([missile-endings.md](missile-endings.md)).
 
 ## Omega (2026-12-16)
 
