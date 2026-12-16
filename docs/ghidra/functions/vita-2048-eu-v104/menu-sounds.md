@@ -96,7 +96,7 @@ a DLC test screen) post `reject`, which is silent. A delay or an auto redirect p
 | Card: page | `Change` |
 | Card: back (pad, secondary click, the cross) | `deny` |
 | Card: Launch | `confirm`; refused craft or locked: silent |
-| Card: change craft, difficulty | silent, as the original: the box's handler `CampaignEventCard_DrawCellTargetPage` (`0x8104eb54`) and what it calls to three deep post nothing |
+| Card: change craft, difficulty | silent, as the original: `CampaignEventCard_HandleInput` (`0x810f2164`) posts only `deny` and `confirm`, nothing on change craft; the box's handler `CampaignEventCard_DrawCellTargetPage` (`0x8104eb54`) and what it calls to three deep post nothing |
 | Home square, or the pad's Home button on the map | `select` + `trans05` |
 | The mode region, or pad back on the map | `select` |
 | Team: cell tap, replay, confirm/back | `select`; a pick that goes on into its launch is `confirm` alone |
