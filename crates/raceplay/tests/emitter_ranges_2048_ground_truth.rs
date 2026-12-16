@@ -57,6 +57,8 @@ fn every_cue_is_heard_in_the_range_the_disc_authors_for_its_call_site() {
         (Cue::LeachFail, 35.0, 125.0),
         (Cue::LeachAttach, 25.0, 300.0),
         (Cue::LeachEnergy, 50.0, 600.0),
+        (Cue::MissileHitShip, 150.0, 900.0),
+        (Cue::MissileExpire, 150.0, 900.0),
         (Cue::ShurikenLaunch, 35.0, 125.0),
         (Cue::ShurikenTravel, 30.0, 450.0),
         (Cue::Repulsor, 35.0, 125.0),
@@ -103,6 +105,10 @@ fn the_ranges_are_the_patched_copys() {
 /// One scene of sound: what slot 1's craft does and, with one, its rocket.
 struct Scene {
     cue: Cue,
+    /// The craft that raises it; slot 0 is the player's.
+    slot: usize,
+    /// How far the player's craft is from the ear.
+    player: f32,
     /// How far slot 1 is from the ear at `t` seconds.
     craft: fn(f32) -> f32,
     /// How far its rocket is, until it ends.
@@ -128,7 +134,7 @@ fn hear(sounds: &Banks, scene: &Scene, name: &str) -> (Vec<f32>, usize) {
     for tick in 0..TICKS {
         let t = tick as f32 / 60.0;
         let mut craft = [None; oag_gameplay::MAX_SHIPS];
-        craft[0] = Some((Vec3::ZERO, 0.0));
+        craft[0] = Some((Vec3::new(0.0, 0.0, -scene.player), 0.0));
         craft[1] = Some((Vec3::new(0.0, 0.0, -(scene.craft)(t)), 0.0));
         let mut projectiles = Projectiles::new().slots;
         if let Some(at) = scene.rocket.and_then(|rocket| rocket(t)) {
@@ -140,7 +146,7 @@ fn hear(sounds: &Banks, scene: &Scene, name: &str) -> (Vec<f32>, usize) {
                 ..projectiles[0]
             };
         }
-        let cues = (tick == 0).then(|| CueEvent::new(scene.cue, 1));
+        let cues = (tick == 0).then(|| CueEvent::new(scene.cue, scene.slot));
         audio.race_tick(RaceFrame {
             banks: sounds,
             emitters: &emitters,
@@ -209,6 +215,8 @@ fn a_rocket_that_flies_away_is_silent_past_three_hundred() {
     // The travel loop is what rings longest here. 140 units a second away from the ear, as a rocket does from the craft that fired it.
     let away = Scene {
         cue: Cue::Rocket,
+        slot: 1,
+        player: 0.0,
         craft: |_| 10.0,
         rocket: Some(|t| Some(10.0 + 140.0 * t)),
     };
@@ -226,6 +234,8 @@ fn a_rocket_that_flies_away_is_silent_past_three_hundred() {
 fn a_launch_rides_its_rocket_and_ends_with_it_out_of_range() {
     let fast = Scene {
         cue: Cue::Rocket,
+        slot: 1,
+        player: 0.0,
         craft: |_| 10.0,
         rocket: Some(|t| Some(10.0 + 1_000.0 * t)),
     };
@@ -246,6 +256,8 @@ fn a_rival_that_fires_and_drives_off_is_silent_past_a_hundred_and_twenty_five() 
     ] {
         let off = Scene {
             cue,
+            slot: 1,
+            player: 0.0,
             craft: |t| 20.0 + 100.0 * t,
             rocket: None,
         };
@@ -270,6 +282,8 @@ fn a_rival_that_fires_and_drives_off_is_silent_past_a_hundred_and_twenty_five() 
 fn a_rival_that_stays_in_range_plays_out_and_follows_the_distance() {
     let drifting = Scene {
         cue: Cue::QuakeLaunch,
+        slot: 1,
+        player: 0.0,
         craft: |t| (30.0 + 50.0 * t).min(115.0),
         rocket: None,
     };
@@ -293,4 +307,100 @@ fn a_rival_that_stays_in_range_plays_out_and_follows_the_distance() {
             "{heard} for {line} at {distance}"
         );
     }
+}
+
+/// A destroyed craft is heard exploding (`Ship_PlayDestroyExplosion`, `0x811bc2bc`): the
+/// player's `EXPLBIG_PC` goes to the manager, at full level and centred wherever the camera
+/// has cut to, and a rival's `EXPLBIG` rides its hull on `ShipExplodeNPC`, 300 to 700.
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn a_destroyed_craft_is_heard_exploding_the_players_dry_and_a_rivals_in_its_range() {
+    let blast = |cue, slot, player: f32, rival: fn(f32) -> f32| Scene {
+        cue,
+        slot,
+        player,
+        craft: rival,
+        rocket: None,
+    };
+    let (Some(ranged), Some(plain)) = (sounds(true), sounds(false)) else {
+        return;
+    };
+    for cue in [
+        Cue::ShipExplosionPlayer,
+        Cue::ShipExplosion,
+        Cue::ShipOnFire,
+    ] {
+        println!("{cue:?} {}", ranged.voices_available(cue));
+    }
+    for line in ranged
+        .report
+        .iter()
+        .filter(|l| l.contains("EXPLBIG") || l.contains("SHIP_"))
+    {
+        println!("{line}");
+    }
+    // A bank remembers what it last drew, so every play gets its own.
+    let fresh = || sounds(true).expect("the package");
+    let level = |sounds: &Banks, scene: &Scene, name: &str| {
+        let heard = hear(sounds, scene, name);
+        println!(
+            "{name}: {} ms, peak {:.4}",
+            heard.1,
+            heard.0.iter().fold(0.0, |a: f32, b| a.max(*b))
+        );
+        heard
+    };
+    // The player's own: the same wherever the camera is.
+    let near = level(
+        &fresh(),
+        &blast(Cue::ShipExplosionPlayer, 0, 5.0, |_| 5.0),
+        "player-near",
+    );
+    let far = level(
+        &fresh(),
+        &blast(Cue::ShipExplosionPlayer, 0, 5_000.0, |_| 5.0),
+        "player-far",
+    );
+    assert!(near.1 > 500, "the player's blast is silent: {} ms", near.1);
+    assert_eq!(near.0, far.0, "the player's blast follows the distance");
+    // A rival's: near, at mid range, past the outer 700.
+    let mut peaks = Vec::new();
+    for (name, at) in [
+        ("rival-near", 20.0),
+        ("rival-mid", 500.0),
+        ("rival-past", 800.0),
+    ] {
+        let scene = blast(
+            Cue::ShipExplosion,
+            1,
+            0.0,
+            if at == 20.0 {
+                |_| 20.0
+            } else if at == 500.0 {
+                |_| 500.0
+            } else {
+                |_| 800.0
+            },
+        );
+        let heard = level(&fresh(), &scene, name);
+        peaks.push(heard.0.iter().fold(0.0, |a: f32, b| a.max(*b)));
+        if at > 700.0 {
+            assert_eq!(heard.1, 0, "a rival past 700 is heard");
+        } else {
+            assert!(heard.1 > 500, "{name} is silent");
+        }
+    }
+    // 500 units of 300 to 700 is half level.
+    let ratio = peaks[1] / peaks[0];
+    assert!((0.45..0.55).contains(&ratio), "not half at 500: {peaks:?}");
+    // Without the table a craft's own radius (200) would end it well before 500.
+    let unranged = level(
+        &plain,
+        &blast(Cue::ShipExplosion, 1, 0.0, |_| 500.0),
+        "rival-mid-before",
+    );
+    assert_eq!(
+        unranged.1, 0,
+        "the control is heard at 500 without the table"
+    );
 }

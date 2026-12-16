@@ -5,7 +5,7 @@
 //! (`docs/ghidra/functions/vita-2048-eu-v104/emitter-range.md`, "Who uses which range"). The
 //! numbers are the disc's and are read from it; what is here is which call site takes which row.
 
-use oag_title::CueEmitter::{Craft, Own, Shot};
+use oag_title::CueEmitter::{Craft, CraftOwn, Manager, Own, Shot};
 use oag_title::{CueEmitter, EmitterRange, EmitterRanges, ShotEmitter};
 
 /// `SoundEmitter_Init` (`0x81260924`): an emitter nothing else has given a range.
@@ -48,6 +48,9 @@ const CUES: &[(&str, CueEmitter)] = &[
         }),
     ),
     ("~MISSILETVL", Own("MissileFire")),
+    // The Missile pool's endings, `MissileHit` (`0x811f981a`).
+    ("MISSILEEXPSHIP", Own("MissileHit")),
+    ("SHURIKENEXPL", Own("MissileHit")),
     (
         "PLASMA",
         Shot(ShotEmitter {
@@ -75,6 +78,11 @@ const CUES: &[(&str, CueEmitter)] = &[
     ("~SHURIKENTRAVEL", Own("GenericLarge")),
     ("REPULSOR", Craft),
     ("MINELAUNCH", Craft),
+    // `Ship_PlayDestroyExplosion` (`0x811bc2bc`): the player's blast goes to the manager, a rival's
+    // rides its hull on `ShipExplodeNPC`.
+    ("EXPLBIG_PC", Manager),
+    ("EXPLBIG", CraftOwn("ShipExplodeNPC")),
+    ("~SHIP_ONFIRE", Craft),
     ("~SHIELD", Craft),
     ("TURBO", Craft),
     ("WEAPONPICKUP", Craft),

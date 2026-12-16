@@ -189,14 +189,15 @@ weapon's own block (`Backend/Weapons/Plasma.cpp` is followed by `~PLASMATVL`, `P
 ([weapon-cue-sites.md](../ghidra/functions/vita-2048-eu-v104/weapon-cue-sites.md), 2026-12-12, 80-85):
 every weapon site posts the `NGP_` spelling for a CRC-id event (the race's bank `Weapons_NGP.bnk`) and the
 legacy spelling for a named mode (mode id below `0x17`), and the names are hashed raw. So for an event the
-six silences are right: the plasma wall hit posts `NGP_PlasmaHitWall ` **with the space**, which no cue
+the silences are right (and the Missile's craft hit and fuse play `ROCKEXPLSHIP` and `ROCKEXPLWALL` since 2026-12-16, [destroyed-sound.md](../ghidra/functions/vita-2048-eu-v104/destroyed-sound.md)): the plasma wall hit posts `NGP_PlasmaHitWall ` **with the space**, which no cue
 has, `MISSILEEXPWALL` posts but the bank has no such cue, and `MISSILEEXPSHIP`, `SHURIKENEXPL`,
 `SHURIKENHIT` and `REPULSORHIT` are posted by no code. **A named mode (mode id below `0x17`) posts the legacy names instead, off `weapons.bnk` or `Weapons_NGP.bnk`**, which the table does not model. 2048 ships no race box and no named-mode card (`2048-frontend.md`, "Two tiles the disc does not author"), so no race its own front end starts is a named mode: the table is exact for every race the original can start. The race box is this port's own and uses the event path (inherited, not measured). A cue whose list keys several voices plays them all ("Weapon cues' voices", below); the eight whose walk is incomplete play one waveform. `NGP_CannonHeavy` is the gift Cannon's shot (`gift-cannon.md`, "Presentation"): a
 gifted craft raises `Cue::CannonHeavy`, and a title that loads none plays `Cue::Cannon`'s sound.
 
 Not moved: `ship` stays at `shipHD.bnk` (`Ship_NGP.bnk` holds no `.COLLISIONS`; the contact cues play from `shipHD.bnk`, "Contact cues"), `speech` stays at `speech.bnk` (`Speech_NGP.bnk` does not parse), and the HUD-bank cues
-`MESSAGE`, `~BLOWUP`, `~AUTOPILOT` and `SPEEDUPPAD` and the craft-death, mine and bomb explosions stay
-unwired (their triggers are unread).
+`MESSAGE`, `~BLOWUP`, `~AUTOPILOT` and `SPEEDUPPAD` and the mine and bomb explosions stay
+unwired (their triggers are unread). The craft's destruction is wired since 2026-12-16 (`EXPLBIG_PC`, `EXPLBIG`,
+`~SHIP_ONFIRE`; `~NGP_ShipDeath` is in no bank), [destroyed-sound.md](../ghidra/functions/vita-2048-eu-v104/destroyed-sound.md); `~BLOWUP` is named by no code.
 
 **Checked against Omega: ported for the names, differs in three rows.** Omega posts the same strings
 (`NGP_Plasma`, `NGP_MissileFire`, `NGP_Cannonfire`, `NGP_LEACH*`, `NGP_Absorb`, `NGP_Turbo`, `ROCKET`,

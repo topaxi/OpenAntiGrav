@@ -56,5 +56,6 @@ impl Banks {
         Cue::ALL
             .into_iter()
             .chain([Cue::PadRefused, Cue::CannonHeavy])
+            .chain(Cue::HD_DESTROYED)
     }
 }

@@ -79,6 +79,8 @@ way is not excluded. `0x811f981a` (no decompile; its three posts were read as `m
 `NGP_MissileFire`/`~NGP_MissileTravel` or `~MISSILETVL`): on an event it hashes to nothing in
 `Weapons_NGP.bnk` (`0x4cf43168`), on a named mode it is `weapons.bnk` cue 21.
 
+**Correction (2026-12-16):** the Missile pool's endings (`0x811f981a`) post `ROCKEXPLSHIP` and `ROCKEXPLWALL`, which the event bank holds and the port now plays ([destroyed-sound.md](destroyed-sound.md), "The missile's explosion"); the `MISSILEEXPSHIP` and `SHURIKENEXPL` rows above mean those spellings only.
+
 ## What this means for the merged table
 
 `oag_2048::race::ngp_cues::WEAPON_CUES` is the event path and `SOUND_BANKS.weapons` is `Weapons_NGP.bnk`: exact for every race the original starts. The named-mode rows (`PLASMAHITWALL` cue 29 and `MISSILEEXPWALL` cue 25 of `weapons.bnk` play; `MISSILE` plays its own cue) are recorded here and not wired.

@@ -425,7 +425,9 @@ impl Audio {
                 let dry = player
                     && (event.contact.is_some()
                         || event.cue.placement() == Placement::CraftUnlessPlayer);
-                if let Some(carrier) = banks.carrier(event.cue).filter(|_| !dry) {
+                let carrier = banks.carrier(event.cue);
+                let manager = matches!(carrier, Some(ranges::Carrier::Manager));
+                if let Some(carrier) = carrier.filter(|_| !dry && !manager) {
                     let (started, volume) =
                         voices_of(event, player, banks, &mut voices.rng);
                     if let Some(started) = started {
@@ -439,7 +441,16 @@ impl Audio {
                     }
                     continue;
                 }
-                let Some(pan) = place(event, &listener, &craft, player_slot) else {
+                let placed = if manager {
+                    Some(Placed {
+                        gain: 1.0,
+                        pan: None,
+                        front: 1.0,
+                    })
+                } else {
+                    place(event, &listener, &craft, player_slot)
+                };
+                let Some(pan) = placed else {
                     // Out of range: the original's `Sound_Play` refuses a voice on an
                     // emitter whose out-of-range bit is latched, so it is not started
                     // rather than started silent.

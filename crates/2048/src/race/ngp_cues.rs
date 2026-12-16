@@ -46,13 +46,10 @@ pub const WEAPON_CUES: &HashedCues = &HashedCues {
                 why: "the executable posts it (`Missile_Update`) but `Weapons_NGP.bnk` holds no such cue",
             },
         ),
-        (
-            "MISSILEEXPSHIP",
-            Unplayed {
-                why: "no call site of the executable posts it",
-            },
-        ),
-        ("SHURIKENEXPL", OMEGA_NEVER_POSTS),
+        // The Missile pool's own endings (`0x811f981a`) post the Rocket's two names, on both paths:
+        // a craft hit (flag `0x20`) `ROCKEXPLSHIP`, the fuse `ROCKEXPLWALL`.
+        ("MISSILEEXPSHIP", Plays("ROCKEXPLSHIP")),
+        ("SHURIKENEXPL", Plays("ROCKEXPLWALL")),
         ("CANNON", Plays("NGP_Cannonfire")),
         ("NGP_CannonHeavy", Plays("NGP_CannonHeavy")),
         ("CANNONEXPLWALL", Plays("CANNONEXPLWALL")),
@@ -64,6 +61,15 @@ pub const WEAPON_CUES: &HashedCues = &HashedCues {
         ("LEACHFAIL", Plays("NGP_LEACHFAIL")),
         ("~LEACHATTACH", Plays("~NGP_LEACHATTACH")),
         ("LEACHENERGY", Plays("NGP_LEACHENERGY")),
+        ("EXPLBIG_PC", Plays("EXPLBIG_PC")),
+        ("EXPLBIG", Plays("EXPLBIG")),
+        (
+            "~SHIP_DESTROYED",
+            Unplayed {
+                why: "an event race posts `~NGP_ShipDeath` here (`0x811bc2bc`), which no bank holds; `~SHIP_DESTROYED` is the named modes' spelling",
+            },
+        ),
+        ("~SHIP_ONFIRE", Plays("~SHIP_ONFIRE")),
         ("SHURIKEN", Plays("SHURIKEN")),
         ("SHURIKENHIT", OMEGA_NEVER_POSTS),
         ("~SHURIKENTRAVEL", Plays("~SHURIKENTRAVEL")),

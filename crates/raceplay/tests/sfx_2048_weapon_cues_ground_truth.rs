@@ -13,19 +13,9 @@ use oag_title::HashedCue;
 const SOURCE: &str = "data/extracted/vita/PCSF00007";
 const NGP: &str = r"Data\audio\sound\Weapons_NGP.bnk";
 
-/// Cues of the weapons bank this lane leaves alone: the craft-death and explosion cues (their
-/// triggers are another lane's), Detonator's mine and bomb blasts and the pad pickup.
-const NOT_THIS_LANE: [Cue; 9] = [
-    Cue::MineExplosion,
-    Cue::BombExplosion,
-    Cue::WeaponPickup,
-    Cue::ShipExplosionPlayer,
-    Cue::ShipExplosion,
-    Cue::ShipDestroyed,
-    Cue::ShipDestroyedStop,
-    Cue::ShipOnFire,
-    Cue::ShipOnFireStop,
-];
+/// Cues of the weapons bank this table leaves alone: Detonator's mine and bomb blasts and the
+/// pad pickup.
+const NOT_THIS_LANE: [Cue; 3] = [Cue::MineExplosion, Cue::BombExplosion, Cue::WeaponPickup];
 
 fn load(team: Option<&str>) -> Option<oag_raceplay::Loaded> {
     let source = oag_testdata::exact(SOURCE)?;
@@ -48,6 +38,7 @@ fn weapon_cues() -> Vec<Cue> {
         .into_iter()
         .filter(|cue| cue.bank() == BankName::Weapons || *cue == Cue::LockOn)
         .chain([Cue::PadRefused, Cue::CannonHeavy])
+        .chain(Cue::HD_DESTROYED)
         .filter(|cue| !NOT_THIS_LANE.contains(cue))
         .collect();
     cues.dedup();
@@ -63,7 +54,11 @@ fn only_the_cues_posted_without_an_emitter_have_no_range(sounds: &oag_sound::sfx
         .chain(Cue::DETONATOR)
         .filter(|&cue| sounds.voices_available(cue) && sounds.range(cue).is_none())
         .collect();
-    assert_eq!(unranged, [Cue::Absorb, Cue::LockOn]);
+    // The player's blast is posted to the manager, with no emitter.
+    assert_eq!(
+        unranged,
+        [Cue::Absorb, Cue::LockOn, Cue::ShipExplosionPlayer]
+    );
 }
 
 #[test]
@@ -108,7 +103,7 @@ fn every_weapon_cue_plays_from_the_ngp_bank_or_is_named_silent() {
         }
     }
     // Before: none of these loaded (every cue read HD's `weapons.bnk` by spelled name).
-    assert_eq!((plays, silent), (29, 6), "the table moved");
+    assert_eq!((plays, silent), (34, 5), "the table moved");
     only_the_cues_posted_without_an_emitter_have_no_range(&loaded.view.sounds);
     assert!(
         !loaded.report.iter().any(|l| l.contains("is a row of")),

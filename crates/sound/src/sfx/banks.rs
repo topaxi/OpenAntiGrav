@@ -139,7 +139,11 @@ impl Banks {
         if tick.walks_cue_variables() {
             cues.extend(Cue::HD_CONTACT);
             cues.extend(Cue::DETONATOR);
-            cues.extend(Cue::HD_DESTROYED);
+            cues.extend(
+                Cue::HD_DESTROYED
+                    .into_iter()
+                    .filter(|&cue| !Self::hashed_covers(banks.hashed_cues, cue)),
+            );
         }
         let mut loaded = Self::load_cues(archives, banks, zone, tick, &cues, &|cue| cue.name());
         loaded.leach_attach = banks.leach_attach;
@@ -1100,7 +1104,10 @@ fn switches_on_perspective(cue: Cue) -> bool {
 fn load_cue(blob: &[u8], (cue, name): (Cue, &str), read: Reading) -> anyhow::Result<Decoded> {
     let Reading { tick, hashed, .. } = read;
     let bank = sblk::Bank::parse(blob)?;
-    let (loaded, skipped) = if read.contact {
+    // 2048's `EXPLBIG_PC` plays five children named by hash alone
+    // (`docs/ghidra/functions/vita-2048-eu-v104/destroyed-sound.md`).
+    let children_by_hash = read.contact || (hashed && Cue::HD_DESTROYED.contains(&cue));
+    let (loaded, skipped) = if children_by_hash {
         let record = bank.cue_named_or_hashed(name).ok_or_else(|| NoSuchCue {
             name: name.to_string(),
             bank: bank.name.clone(),

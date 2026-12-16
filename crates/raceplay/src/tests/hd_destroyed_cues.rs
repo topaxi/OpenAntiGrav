@@ -137,3 +137,23 @@ fn hd_never_plays_blowup() {
     step(&mut race, PLAYER, CraftState::Destroyed, 0.3);
     assert!(!race.core.craft_is_exploding());
 }
+
+/// 2048's `Ship_PlayDestroyExplosion` (`0x811bc2bc`) posts HD's blasts and the fire, and never
+/// names `~BLOWUP`: the player's craft is not held in `craft_is_exploding`.
+#[test]
+fn the_2048s_wreck_raises_hds_blasts_and_never_blowup() {
+    let mut race = race(DestroyedCraft::HD_VITA, Mode::SingleRace);
+    assert_eq!(
+        step(&mut race, PLAYER, CraftState::Destroyed, 0.3),
+        [
+            Cue::ShipExplosionPlayer,
+            Cue::ShipDestroyed,
+            Cue::ShipOnFire
+        ]
+    );
+    assert!(!race.core.craft_is_exploding());
+    assert_eq!(
+        step(&mut race, OPPONENT, CraftState::Destroyed, 0.3),
+        [Cue::ShipExplosion, Cue::ShipOnFire]
+    );
+}
