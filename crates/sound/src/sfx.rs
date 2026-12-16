@@ -81,6 +81,7 @@ mod announcer;
 mod bank_name;
 mod banks;
 mod compose;
+mod copies;
 mod cue;
 mod engine;
 mod gearbox;
@@ -103,6 +104,7 @@ pub use announcer::{Announcer, ClassAnnouncer};
 pub use bank_name::BankName;
 use banks::load_named_cue;
 pub use banks::{Banks, Loaded};
+pub use copies::{HandlerLimit, Limits};
 pub use cue::CueTables;
 pub use engine::Engine;
 pub use gearbox::{

@@ -225,7 +225,15 @@ fn a_lean_lowers_both_band_voices_by_a_fifth_of_their_own_range() {
     let mut bands = Bands::new();
     for (shifted, down) in [(false, 4), (true, 12)] {
         let sound = Arc::clone(&sound);
-        bands.insert(("Low", true, shifted, 1), BandSound { sound, down, up: 0 });
+        bands.insert(
+            ("Low", true, shifted, 1),
+            BandSound {
+                sound,
+                limits: Default::default(),
+                down,
+                up: 0,
+            },
+        );
     }
     for variant in [2, 3] {
         for shifted in [false, true] {
@@ -353,6 +361,7 @@ mod pause {
                             oag_audio::Sound::new(vec![1_000; length], 1, 44_100).expect("a sound"),
                         );
                         let band_sound = BandSound {
+                            limits: Default::default(),
                             sound,
                             down: 0,
                             up: 0,
@@ -370,6 +379,7 @@ mod pause {
                 Cue::LeachAttach,
                 Loaded {
                     waveforms: vec![(Arc::clone(&sound), false)],
+                    limits: Default::default(),
                 },
             )]
             .into_iter()

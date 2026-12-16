@@ -174,6 +174,7 @@ impl Bank<'_> {
             scale: 1.0,
             bend: None,
             locals: variables,
+            handler: 0,
         };
         let mut commands = Vec::with_capacity(cue.commands);
         let mut keyed = Vec::with_capacity(cue.commands);

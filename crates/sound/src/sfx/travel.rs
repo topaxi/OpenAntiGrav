@@ -10,13 +10,13 @@
 //! `true`, so a stray push is dropped, and this is driven off the world's
 //! projectile array each tick.
 
-use oag_audio::{Emitter, Listener, Mixer, Play, VoiceId};
+use oag_audio::{Emitter, Listener, Mixer, VoiceId};
 use oag_core::Rng;
 use oag_core::math::Vec3;
 use oag_weapons::projectile::{MAX_PROJECTILES, Projectile};
 
 use super::CueTables;
-use super::layers::{self, RearPan, Where};
+use super::layers::{self, CueVoice, RearPan, Where};
 use super::repeating::TICK_SECONDS;
 use super::{Banks, Cue, Playing};
 
@@ -38,6 +38,9 @@ const _: () = assert!(std::mem::size_of::<TravelVoices>() <= 4096);
 struct Slot {
     voices: Vec<Held>,
     playing: Option<Playing>,
+    /// The cue's instance limit refused or has cut these voices, so the slot is silent until
+    /// what it follows goes, or leaves the cue's range and comes back.
+    cut: bool,
 }
 
 /// One held voice and the authored angle it keeps around the emitter.
@@ -112,6 +115,14 @@ impl TravelVoices {
         radius: f32,
     ) {
         let slot = &mut self.slots[slot];
+        // A cue under an instance limit is stopped out of range, not held at no gain: a held copy
+        // would count against the ones that are heard. It starts over on the way back in
+        // (`docs/ghidra/functions/vita-2048-eu-v104/cue-instance-limit.md`, "Held cues").
+        let limited = !banks.limits(cue).is_empty();
+        let at = at.filter(|&at| !limited || heard(at, radius, listener).pan.is_some());
+        if at.is_none() {
+            slot.cut = false;
+        }
         if let Some(program) = banks.program(cue) {
             let playing = &mut slot.playing;
             match at {
@@ -143,22 +154,30 @@ impl TravelVoices {
         let was_held = !held.is_empty();
         held.retain(|voice| mixer.is_playing(voice.id));
         match at {
-            // Reclaimed this tick: started again on the next.
-            Some(_) if was_held && held.is_empty() => {}
+            // Reclaimed this tick: started again on the next, unless a newer copy cut it.
+            Some(_) if was_held && held.is_empty() => slot.cut = limited,
+            Some(_) if slot.cut => {}
             // The rising edge: this slot started flying (or came into range) this tick.
             Some(at) if held.is_empty() => {
                 let place = heard(at, radius, listener);
-                if let Some(event) = banks.held_voices(cue, rng) {
+                let layered = banks.held_voices(cue, rng);
+                let one = || {
+                    let (sound, looping) = banks.pick(cue, rng)?;
+                    let voice = CueVoice::plain(sound, looping).limited(&banks.limits(cue));
+                    looping.then(|| vec![voice])
+                };
+                if let Some(event) = layered.or_else(one) {
                     let panned = event.iter().any(|v| v.angle != 0);
-                    for voice in &event {
-                        let one = std::slice::from_ref(voice);
-                        let ids = layers::start_panned(mixer, one, cue.bus(), place, panned);
-                        held.extend(ids.into_iter().map(|id| Held {
-                            id,
+                    let started = layers::start_each(mixer, &event, cue.bus(), place, panned);
+                    slot.cut = started.refused;
+                    let ids = started.ids.iter().zip(&event);
+                    held.extend(ids.filter_map(|(id, voice)| {
+                        Some(Held {
+                            id: (*id)?,
                             angle: voice.angle,
                             rear: voice.rear,
-                        }));
-                    }
+                        })
+                    }));
                     if event.iter().filter(|v| v.sound.group_limited()).count() > 1 {
                         let ids: Vec<VoiceId> = held.iter().map(|v| v.id).collect();
                         mixer.group(&ids);
@@ -166,20 +185,6 @@ impl TravelVoices {
                     if !held.is_empty() {
                         log::trace!("sfx: held {cue:?} opened, {} voice(s)", held.len());
                     }
-                } else if let Some((sound, looping)) = banks.pick(cue, rng)
-                    && looping
-                {
-                    let id = mixer.play(Play {
-                        gain: place.gain,
-                        pan: place.pan,
-                        front: place.front,
-                        ..Play::looping(sound, cue.bus())
-                    });
-                    held.extend(id.map(|id| Held {
-                        id,
-                        angle: 0,
-                        rear: RearPan::Front,
-                    }));
                 }
                 // Nothing loaded, or the bank says it is not a loop: the guard of
                 // `Engine::tick` for `~ENGINE`.
@@ -220,3 +225,6 @@ impl TravelVoices {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -353,6 +353,14 @@ close the rest of the gap at the cost of the cue's body (RMS), which the 1 dB ba
 **Omega: checked, differs.** Its cues are Wwise events (one voice set per post), a perspective is a separate authored
 event, and none of these lists is read.
 
+## A cue's instance limit
+
+A cue record's `+0x05` is how many copies of it may sound at once, over the whole race and not per craft,
+and its flags say which copy is cut for one more. The port obeys it for every cue it plays from a
+version 5 bank: weapons, contacts, gearbox. A Cannon burst keeps 2 shots sounding instead of 11.
+Law, values and the measured before and after:
+[cue-instance-limit.md](../ghidra/functions/vita-2048-eu-v104/cue-instance-limit.md).
+
 ## Checked against Omega
 
 **Missile sounds (2026-12-13).** Omega resolves `NGP_MissileFire` and `_NGP_MissileTravel` to Wwise

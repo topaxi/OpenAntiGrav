@@ -18,6 +18,7 @@ fn loaded(count: usize, looping: bool) -> Loaded {
                 )
             })
             .collect(),
+        limits: Default::default(),
     }
 }
 
@@ -204,6 +205,7 @@ fn a_bank_that_mixes_looping_and_one_shot_waveforms_keeps_them_apart() {
                 true,
             ),
         ],
+        limits: Default::default(),
     };
     let banks = Banks {
         sounds: [(Cue::Collision, mixed)].into_iter().collect(),
@@ -370,6 +372,7 @@ fn marked(marker: usize) -> Vec<layers::Timeline> {
             angle: 0,
             rear: layers::RearPan::Front,
             bend: None,
+            limits: Default::default(),
         }],
         bends: Vec::new(),
     }]

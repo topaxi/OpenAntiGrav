@@ -114,6 +114,8 @@ full comparison.
   a runtime consumer: settles `M_WEAPONAVAILABLEBITS` bit 4 as `Shield` and
   splits the prior joint `Mine`+`Bomb` pair into `Bomb`=8, `Mine`=9.
 
+- [cue-instance-limit.md](cue-instance-limit.md) - how many copies of one cue may sound and
+  which gives way, read on 2048 and compared with the other titles' executables.
 - [gift-cannon.md](gift-cannon.md) - the Qirex prototype's heavy Cannon on a timer
   (`gift_cannon_time`, `<Weapon type="GiftCannon">`), and the five prototypes' weapon
   attributes.

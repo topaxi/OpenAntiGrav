@@ -1335,3 +1335,4 @@
 0x0098d690	data	g_AiShipKillEnergy	85	ai-kill-floor.md
 0x0098d6a0	data	g_AiShipKillEnergyStep	85	ai-kill-floor.md
 0x0093700c	data	g_AiKillFloor	85	ai-kill-floor.md
+0x00623a50	function	Scream_FindCopyToCut	85	sound.md

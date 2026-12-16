@@ -521,6 +521,7 @@ pub struct Mixer {
     limiter: Limiter,
     /// The group limiters, allocated once; see [`Self::group`].
     groups: Vec<Group>,
+    copies: copies::Copies,
     /// Whether the limiter runs; see [`Self::set_limiting`].
     limiting: bool,
     /// Sample-rate remainder carried between [`Self::render_tick`] calls.
@@ -561,6 +562,7 @@ impl Mixer {
             groups: (0..LIMIT_GROUPS)
                 .map(|_| Group::new(sample_rate.max(1)))
                 .collect(),
+            copies: copies::Copies::default(),
             limiting: true,
             tick_frame_remainder: 0,
         }
@@ -699,9 +701,7 @@ impl Mixer {
     /// Starts a voice, returning a handle to steer it with.
     ///
     /// Returns `None` when every slot is busy, or when the play could never
-    /// finish. Refusing rather than stealing is deliberate for now: stealing
-    /// needs a priority the original keeps in the bank's undecoded cue table,
-    /// and inventing one would be a guess dressed as behaviour.
+    /// finish. How many copies of a cue sound is [`Self::admit_copy`]'s.
     pub fn play(&mut self, play: Play) -> Option<VoiceId> {
         // **A pitch of zero is refused, not clamped to zero.** `pitch.max(0.0)`
         // accepted it, and a voice whose playhead never advances emits a
@@ -1489,8 +1489,10 @@ pub const REAR_CUTOFF_HZ: f32 = 2_500.0;
 /// Gain of a voice dead behind the listener under the rear cue.
 pub const REAR_GAIN: f32 = 0.8;
 
+mod copies;
 mod group;
 mod hold;
+pub use copies::{CopyId, CopyLimit};
 use group::{Group, LIMIT_GROUPS};
 
 #[cfg(test)]

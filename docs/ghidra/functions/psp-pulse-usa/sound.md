@@ -988,10 +988,24 @@ the one real difference (the missing bounds check) recorded above rather
 than smoothed over. That lifts HD's three from 82/78/84 into the 85 band on
 both sides. `0x1e` and `0x29` have no HD reading yet.
 
-Not read from this pass: `FUN_0898f6a4` (the flag-`0x8` "find an existing
-instance" the branch consults), `FUN_089929a4` (the parent-child link) and
-`FUN_08993944` (the kill), which the three child opcodes lean on and which
-would be the next three to name.
+Not read from this pass: `FUN_089929a4` (the parent-child link) and
+`FUN_08993944` (the kill), which the three child opcodes lean on.
+
+### The instance limit
+
+| Address | Name | Reading | Confidence |
+| --- | --- | --- | --- |
+| `0x0898f6a4` | `Scream_FindCopyToCut` | `(cue, new_volume, count_children, &victim)`: whether one more copy of the cue may start, and which copy is ended for it | 85 |
+
+Read 2026-12-16. `FUN_0898f7d0`, which allocates the handler for `Scream_StartSound`, calls it where the
+record's flags have `0x8` and ends the victim with `FUN_08993944`; `Scream_OpBranch` calls it too.
+Limit at `+0x05`; the copies counted are the type-5 handlers on the global list playing this record
+and not stopping (`+0x16 & 4`). At the limit, with `0x10` the quietest (`+0x3a`) gives way **only if
+`new_volume` is greater than its**, else with `0x20` the oldest (`+0x12c`), else the start is refused.
+`+0x3a` is the caller's volume, stored by `Scream_StartSound` and refreshed by `FUN_08990404`.
+
+2048 lacks the comparison with the new volume; the law, the other builds and the port are on
+[cue-instance-limit.md](../vita-2048-eu-v104/cue-instance-limit.md). Not wired for Pulse.
 
 ### The census the format page's "nine distinct values" should have been
 

@@ -167,6 +167,7 @@ fn cue(frames: usize, looping: bool) -> Loaded {
     let sound = oag_audio::Sound::new(vec![8000; frames], 1, 8_000).expect("a sound");
     Loaded {
         waveforms: vec![(std::sync::Arc::new(sound), looping)],
+        limits: Default::default(),
     }
 }
 

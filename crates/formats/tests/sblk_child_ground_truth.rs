@@ -278,3 +278,21 @@ fn wipeout_hd_collisions_reaches_the_ship_and_wall_trees() {
         "a collision leaf reaches outside the waveform section"
     );
 }
+
+/// A cue's `+0x05` counts copies: it is set exactly where the flags limit the cue, and no cue
+/// names both ways to pick the copy that gives way
+/// (`docs/ghidra/functions/vita-2048-eu-v104/cue-instance-limit.md`, "The record").
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn a_cue_has_a_copy_count_exactly_where_its_flags_limit_it() {
+    let mut limited = 0;
+    for (from, blob) in every_bank() {
+        let Ok(bank) = Bank::parse(&blob) else {
+            continue;
+        };
+        for cue in bank.cues() {
+            limited += super::sblk_banks::check_instance_limit(&from, &cue);
+        }
+    }
+    println!("{limited} limited cues");
+}

@@ -68,6 +68,7 @@ mod craft_pose_ground_truth;
 mod craft_sticking_ground_truth;
 mod cross_disc_craft_content_ground_truth;
 mod cross_disc_weapons_ground_truth;
+mod cue_copies_2048_ground_truth;
 mod damage_fx_ground_truth;
 mod demo_camera_ground_truth;
 mod destroy_camera_ground_truth;
