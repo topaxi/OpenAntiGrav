@@ -625,7 +625,6 @@
 0x81275c78	function	FatEffectManager_Construct	85	weapon-ribbons.md
 0x81288e4c	function	OpacityRamp_Build	85	weapon-ribbons.md
 0x81279684	function	RibbonNode_AgeSamples	80	weapon-ribbons.md
-0x8127a952	function	FatLine_PushChains	80	weapon-ribbons.md
 0x811f547e	function	Missile_Construct	80	weapon-ribbons.md
 0x811e9984	function	LeachBeam_Update	75	weapon-ribbons.md
 0x812700d4	function	EngineFlare_Construct	85	engine-flare.md
@@ -692,3 +691,12 @@
 0x813521a2	function	Scream_LfoTick	90	handler-modulators.md
 0x81352138	function	Scream_LfoUnlinkAll	88	handler-modulators.md
 0x812707dc	function	EngineFlare_PlaceShapes	85	exhaust.md
+0x810331c8	function	TurbulenceTrail_Init	85	exhaust.md
+0x810335e4	function	TurbulenceTrail_Allocate	88	exhaust.md
+0x81033636	function	TurbulenceTrail_Reset	85	exhaust.md
+0x810336a8	function	TurbulenceTrail_Age	82	exhaust.md
+0x81033762	function	TurbulenceTrail_Push	88	exhaust.md
+0x81033954	function	TurbulenceTrail_Build	88	exhaust.md
+0x81033c84	function	TurbulenceTrail_Draw	85	exhaust.md
+0x8127045e	function	EngineFlare_PushTurbulence	88	exhaust.md
+0x81271d6a	function	EngineFlare_ResetTurbulence	85	exhaust.md

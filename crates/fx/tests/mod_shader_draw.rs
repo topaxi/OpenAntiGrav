@@ -3,10 +3,11 @@
 //!
 //! **Skips when there is no adapter.**
 
+use crate::target::{self, Target};
 use oag_fx::mod_shader::{self, Fill, Frame, Shader, Stage};
 use oag_gpu::formats::SceneStore;
 use oag_mesh::mesh::GpuVertex;
-use oag_mesh::mesh_render::{DEPTH_FORMAT, Velocity};
+use oag_mesh::mesh_render::Velocity;
 
 const SIZE: u32 = 64;
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -30,11 +31,7 @@ struct Gpu {
 }
 
 fn gpu() -> Option<Gpu> {
-    let instance = wgpu::Instance::default();
-    let adapter = oag_gpu::test_adapter::request(&instance)?;
-    let (device, queue) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default())).ok()?;
-    device.on_uncaptured_error(std::sync::Arc::new(|e| panic!("wgpu validation: {e}")));
+    let (device, queue) = target::device()?;
     Some(Gpu { device, queue })
 }
 
@@ -63,100 +60,28 @@ fn stage_in(
 
 /// A target cleared to black, `stage` drawn over it after `upload`, as `(r, g, b, a)` texels.
 fn render(gpu: &Gpu, stage: &mut Stage, frame: &Frame<'_>) -> Vec<[u8; 4]> {
-    render_bytes(gpu, stage, frame, FORMAT, 4)
+    render_bytes(gpu, stage, frame, FORMAT)
         .as_chunks::<4>()
         .0
         .to_vec()
 }
 
-/// [`render`] into a `format` target of `texel_bytes` a texel, as the target's own bytes.
+/// [`render`] into a `format` target, as the target's own bytes.
 fn render_bytes(
     gpu: &Gpu,
     stage: &mut Stage,
     frame: &Frame<'_>,
     format: wgpu::TextureFormat,
-    texel_bytes: u32,
 ) -> Vec<u8> {
-    let size = wgpu::Extent3d {
-        width: SIZE,
-        height: SIZE,
-        depth_or_array_layers: 1,
-    };
-    let target = |format, usage| {
-        gpu.device.create_texture(&wgpu::TextureDescriptor {
-            label: None,
-            size,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format,
-            usage,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        })
-    };
-    let colour = target(
-        format,
-        wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-    );
-    let depth = target(DEPTH_FORMAT, wgpu::TextureUsages::RENDER_ATTACHMENT);
+    let target = Target::new(&gpu.device, format, (SIZE, SIZE));
     stage.upload(&gpu.queue, frame);
     let drawn = stage.drawn();
-    let view = colour.create_view(&Default::default());
-    let depth_view = depth.create_view(&Default::default());
     let mut encoder = gpu.device.create_command_encoder(&Default::default());
-    {
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: None,
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &view,
-                depth_slice: None,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &depth_view,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Discard,
-                }),
-                stencil_ops: None,
-            }),
-            ..Default::default()
-        });
-        stage.drawer().draw_surfaces(&mut pass, &drawn);
-        stage.drawer().draw_fill(&mut pass, &drawn);
-    }
-    let readback = gpu.device.create_buffer(&wgpu::BufferDescriptor {
-        label: None,
-        size: u64::from(SIZE * SIZE * texel_bytes),
-        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-        mapped_at_creation: false,
+    target.draw(&mut encoder, [0.0; 3], 1.0, |pass| {
+        stage.drawer().draw_surfaces(pass, &drawn);
+        stage.drawer().draw_fill(pass, &drawn);
     });
-    encoder.copy_texture_to_buffer(
-        colour.as_image_copy(),
-        wgpu::TexelCopyBufferInfo {
-            buffer: &readback,
-            layout: wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(SIZE * texel_bytes),
-                rows_per_image: None,
-            },
-        },
-        size,
-    );
-    gpu.queue.submit([encoder.finish()]);
-    readback
-        .slice(..)
-        .map_async(wgpu::MapMode::Read, |result| result.unwrap());
-    gpu.device
-        .poll(wgpu::PollType::wait_indefinitely())
-        .unwrap();
-    let mapped = readback.slice(..).get_mapped_range().unwrap();
-    mapped.to_vec()
+    target.read(&gpu.device, &gpu.queue, encoder)
 }
 
 /// An IEEE half float, widened.
@@ -174,7 +99,7 @@ fn half(bits: u16) -> f32 {
 
 /// [`render`] into a half-float scene target, as `(r, g, b, a)` values.
 fn render_scene(gpu: &Gpu, stage: &mut Stage, frame: &Frame<'_>) -> Vec<[f32; 4]> {
-    let bytes = render_bytes(gpu, stage, frame, oag_gpu::formats::SCENE_FORMAT, 8);
+    let bytes = render_bytes(gpu, stage, frame, oag_gpu::formats::SCENE_FORMAT);
     bytes
         .as_chunks::<2>()
         .0

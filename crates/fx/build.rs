@@ -15,6 +15,7 @@ fn main() {
             "lens_flare",
             "sun_flare",
             "sun_occlusion",
+            "wake",
             "mist",
             "mod_shader",
             "psys",

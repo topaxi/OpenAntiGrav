@@ -35,7 +35,7 @@ pub enum Flare {
     ///
     /// See [`Authored`]. The path is composed per craft rather than carried
     /// here, because every one of Wipeout HD's fourteen craft ships its own.
-    PerTeam(Authored),
+    PerTeam(&'static Authored),
 
     /// This title's engine flare has not been located at all.
     ///
@@ -118,6 +118,9 @@ impl FlameLaw {
 pub struct NativeCraft {
     /// The ship directory of the roster, compared case-blind with the craft's own.
     pub roster_dir: &'static str,
+    /// Whether the craft lays the two streams that bend the picture behind it. Omega keeps the
+    /// craft and dropped the streams (`exhaust.md`, "The turbulence trail").
+    pub wake: bool,
 }
 
 /// A per-team flare model: the stem beside the hull, and the two node groups

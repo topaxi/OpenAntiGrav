@@ -7,10 +7,10 @@
 //!
 //! **Skips when there is no adapter.**
 
+use crate::target::{self, Target};
 use oag_core::math::{Vec3, camera};
 use oag_fx::lens_flare::{Atlas, Placement, Random, pipeline::Pipeline};
 use oag_gpu::formats::SceneStore;
-use oag_mesh::mesh_render::DEPTH_FORMAT;
 
 /// 64 RGBA8 texels are one 256-byte row, the copy's alignment.
 const SIZE: u32 = 64;
@@ -25,11 +25,7 @@ fn flares_over_black(
     suns: &[Vec3],
     fresh_pipeline: bool,
 ) -> Option<Vec<Vec<u8>>> {
-    let instance = wgpu::Instance::default();
-    let adapter = oag_gpu::test_adapter::request(&instance)?;
-    let (device, queue) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default())).ok()?;
-    device.on_uncaptured_error(std::sync::Arc::new(|e| panic!("wgpu validation: {e}")));
+    let (device, queue) = target::device()?;
     let atlas = Atlas {
         width: 2,
         height: 2,
@@ -41,66 +37,17 @@ fn flares_over_black(
             .expect("a 2x2 atlas builds")
     };
     let mut pipeline = build();
-    let size = wgpu::Extent3d {
-        width: SIZE,
-        height: SIZE,
-        depth_or_array_layers: 1,
-    };
-    let texture = |format, usage| {
-        device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("lens flare draw"),
-            size,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format,
-            usage,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        })
-    };
-    // One depth view for every draw: a reused pipeline keeps its bind group while the view
+    // One target for every draw: a reused pipeline keeps its bind group while the depth view
     // is the same, which is the case a stale uniform would show in.
-    let depth_texture = texture(
-        DEPTH_FORMAT,
-        wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
-    );
-    let depth_view = depth_texture.create_view(&Default::default());
+    let target = Target::new(&device, format, (SIZE, SIZE));
     let mut out = Vec::new();
     for sun in suns {
         if fresh_pipeline {
             pipeline = build();
         }
-        let colour = texture(
-            format,
-            wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-        );
-        let colour_view = colour.create_view(&Default::default());
         let mut encoder = device.create_command_encoder(&Default::default());
         // The scene's own passes: black colour, depth everywhere at `depth`.
-        drop(encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("lens flare scene"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: &colour_view,
-                depth_slice: None,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &depth_view,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(depth),
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: None,
-            }),
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        }));
+        target.draw(&mut encoder, [0.0; 3], depth, |_| ());
         // A camera looking down -Z at a sun 20 degrees off axis: in the cone, on screen.
         let view = camera::look_at(Vec3::ZERO, Vec3::NEG_Z, Vec3::Y);
         let projection = camera::perspective(60f32.to_radians(), 1.0, 0.1, 100.0);
@@ -117,40 +64,11 @@ fn flares_over_black(
             &device,
             &queue,
             &mut encoder,
-            &colour_view,
-            &depth_view,
+            &target.colour_view,
+            &target.depth_view,
             &placement,
         );
-        let readback = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("lens flare readback"),
-            size: u64::from(SIZE * SIZE * 4),
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
-        encoder.copy_texture_to_buffer(
-            colour.as_image_copy(),
-            wgpu::TexelCopyBufferInfo {
-                buffer: &readback,
-                layout: wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(SIZE * 4),
-                    rows_per_image: None,
-                },
-            },
-            size,
-        );
-        queue.submit([encoder.finish()]);
-        readback
-            .slice(..)
-            .map_async(wgpu::MapMode::Read, |r| r.expect("mapped"));
-        device
-            .poll(wgpu::PollType::wait_indefinitely())
-            .expect("the readback completes");
-        let bytes = readback
-            .slice(..)
-            .get_mapped_range()
-            .expect("mapped")
-            .to_vec();
+        let bytes = target.read(&device, &queue, encoder);
         out.push(bytes.chunks(4).map(|texel| texel[0]).collect());
     }
     Some(out)

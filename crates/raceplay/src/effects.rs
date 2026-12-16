@@ -582,7 +582,7 @@ impl Race {
             .collect();
         for slot in 0..count {
             self.view.exhaust[slot] = Exhaust::new();
-            self.view.hd_trail[slot].clear();
+            self.view.clear_trails(slot);
         }
         // `force_boost_state`'s order: arm, then `aged` advances (the first is the entry tick).
         let aged = boost_age.map(|age| (age / self.core.sim.dt).round() as u32);
@@ -959,6 +959,7 @@ impl RaceView {
             let speed = ship.body.linear_velocity.length();
             let back = -ship.body.forward();
             self.exhaust[slot].advance(core.sim.dt, thrust, speed, &mut self.exhaust_rng[slot]);
+            self.advance_wake(core, slot, position, thrust);
             if self.hd_trail_active {
                 // HD's flame blends: the boost side opens on the same 0.2
                 // gate the plume reveal reads - HD's own `DAT_008b2ff4` is

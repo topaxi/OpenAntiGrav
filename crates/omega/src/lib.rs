@@ -147,7 +147,7 @@ pub const TITLE: &Title = &Title {
     // beside each hull with `EF_Main`/`EF_Boost` groups. The sprite is the
     // executable's own literal `data/Tex/EngineFlare/Engine_Flare_Rich.gnf`.
     sun_flare: Some(&race::SUN_FLARE),
-    flare: &oag_title::flare::Flare::PerTeam(oag_title::flare::Authored {
+    flare: &oag_title::flare::Flare::PerTeam(&oag_title::flare::Authored {
         stem: "engineflare",
         always: "EF_Main",
         boost: "EF_Boost",
@@ -162,6 +162,7 @@ pub const TITLE: &Title = &Title {
         flame: oag_title::flare::FlameLaw::OMEGA,
         native: Some(oag_title::flare::NativeCraft {
             roster_dir: race::ERA_2048_SHIP_DIR,
+            wake: false,
         }),
         sprite: "/data/tex/engineflare/engine_flare_rich.gnf",
         // HD's law: Omega's own draw is unread (`vita-2048-eu-v104/engine-flare.md`, "Cross-title").

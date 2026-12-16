@@ -160,7 +160,7 @@ pub const TITLE: &Title = &Title {
         oag_title::weapon_pad::ClassCycles::LINEAGE,
     ),
     sun_flare: Some(&race::SUN_FLARE),
-    flare: &oag_title::flare::Flare::PerTeam(oag_title::flare::Authored {
+    flare: &oag_title::flare::Flare::PerTeam(&oag_title::flare::Authored {
         stem: "engineflare",
         always: "EF_Main",
         boost: "EF_Boost",
@@ -174,6 +174,7 @@ pub const TITLE: &Title = &Title {
         flame: oag_title::flare::FlameLaw::ERA_2048,
         native: Some(oag_title::flare::NativeCraft {
             roster_dir: race::SHIP_DIR,
+            wake: true,
         }),
         sprite: "/data/tex/engineflare/engine_flare_rich.gxt",
         // `EngineFlare_DrawSprite`, `0x81271e94`; one tuning file for every craft.

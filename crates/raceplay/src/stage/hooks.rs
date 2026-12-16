@@ -124,6 +124,7 @@ impl RaceView {
     pub(crate) fn advance_craft_looks(&mut self, core: &SimRace) {
         self.advance_hull_shakes(core);
         self.advance_exhausts(core);
+        self.hold_wakes_on_the_grid(core);
         // After the trails have taken this tick's sample, so a craft is tested
         // against the ribbon as it stands now rather than one tick stale.
         self.advance_trail_hits(core);
@@ -283,6 +284,9 @@ impl RaceView {
     pub(crate) fn clear_trails(&mut self, slot: usize) {
         self.exhaust[slot].clear_trail();
         self.hd_trail[slot].clear();
+        if let Some(wake) = &mut self.wakes[slot] {
+            wake.clear();
+        }
     }
 
     /// Bulges `slot`'s shield shell, with no journal entry: a Quake's absorbed hit.

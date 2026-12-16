@@ -565,3 +565,25 @@ fn a_native_craft_lays_no_hd_ribbon() {
     assert!(race.view.hd_trail[1].ready(), "slot 1 is HD-era");
     assert!(!race.hd_trail_vertices(1).is_empty());
 }
+
+/// A native 2048 craft's wake: none on the grid, two streams from GO on, and gone when the trails
+/// are cleared for a craft put back.
+#[test]
+fn a_native_craft_lays_a_wake_from_go() {
+    let mut race = race_with_a_grid();
+    let projection = oag_core::math::camera::perspective(1.0, 1.0, 0.1, 1000.0);
+    let placed = |race: &crate::Race| race.wake_placement(projection, (0.0, 0.0, 64.0, 64.0));
+    race.core.sim.world.tick = 0;
+    race.tick(&oag_gameplay::PlayerInputs::none());
+    assert!(placed(&race).is_none(), "no craft lays one");
+    race.view.wakes[0] = Some(crate::wake::laid_by(0));
+    while oag_race::RaceState::thrust_gated(race.core.sim.world.tick) {
+        assert!(placed(&race).is_none(), "on the grid");
+        race.tick(&oag_gameplay::PlayerInputs::none());
+    }
+    race.tick(&oag_gameplay::PlayerInputs::none());
+    let strips = placed(&race).expect("laid from GO").strips;
+    assert_eq!(strips.len(), oag_fx::exhaust::wake::STREAMS);
+    race.view.clear_trails(0);
+    assert!(placed(&race).is_none());
+}

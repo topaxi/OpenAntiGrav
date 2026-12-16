@@ -255,6 +255,8 @@ pub struct ViewSetup {
     /// Which slots fly a craft of the title's own 2048-era roster, whose exhaust differs from an
     /// HD-era craft's (`oag_title::flare::NativeCraft`).
     pub native_crafts: [bool; oag_gameplay::MAX_SHIPS],
+    /// Which of those lay 2048's wake behind them ([`oag_fx::exhaust::wake`]).
+    pub wakes: [bool; oag_gameplay::MAX_SHIPS],
     /// Per slot, the law by which that craft's sprite flare switches on on the grid, or
     /// `None` where its glow is on from the first frame.
     pub flare_delays: Vec<Option<oag_title::flare::StartDelay>>,
@@ -478,6 +480,7 @@ impl ViewSetup {
             flame: oag_fx::exhaust::hd::FlameLaw::HD,
             ribbon: oag_fx::exhaust::hd::RibbonLaw::HD,
             native_crafts: [false; oag_gameplay::MAX_SHIPS],
+            wakes: [false; oag_gameplay::MAX_SHIPS],
             flare_delays: Vec::new(),
             scenery_fx: Default::default(),
             scene_lights: None,

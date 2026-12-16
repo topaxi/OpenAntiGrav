@@ -196,6 +196,8 @@ pub struct RaceView {
     /// can fly into it (`docs/ghidra/functions/vita-2048-eu-v104/exhaust.md`, "The trail of a
     /// native craft").
     pub(super) native_crafts: [bool; MAX_SHIPS],
+    /// The wake each native 2048 craft lays instead; `None` where the craft or the title has none.
+    pub(super) wakes: [Option<Box<exhaust::wake::Wake>>; MAX_SHIPS],
     pub(super) hd_trail_red: [f32; MAX_SHIPS],
     /// The PSP-preset ribbon draws by the PS2's law; see [`crate::RaceView::trail_law`].
     pub(super) ps2_trail: bool,

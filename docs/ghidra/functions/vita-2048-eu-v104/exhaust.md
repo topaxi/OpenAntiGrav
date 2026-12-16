@@ -94,6 +94,79 @@ turbulence trails not yet converted to the PS4" (`0x0189017a`, in `0x0167a020`) 
 
 **Wired:** a native craft's ribbon is never fed, on 2048 and on Omega. **Omega: ported.**
 
+## The turbulence trail
+
+What a native craft lays instead: two streams of hot air that redraw the scene behind them. Programs
+`TurbulenceTrail_vp` and `TurbulenceTrail_fp`.
+
+| Address | Name | Confidence | Evidence |
+| --- | --- | ---: | --- |
+| `0x810331c8` | `TurbulenceTrail_Init` | 85 | Looks up `eyePos`, `viewProj`, `depth_scalar`; builds the vertex layout (`IN.position`, `nposition`, `distdir`, `colour`, `fcolour`), the 720 indices and 16 slots of `0x8d4` bytes. |
+| `0x810335e4` | `TurbulenceTrail_Allocate` | 88 | Takes the first free slot of 16, or -1. Omega's assert names it. |
+| `0x81033636` | `TurbulenceTrail_Reset` | 85 | Copies the newest point's place and motion over the other 61. |
+| `0x810336a8` | `TurbulenceTrail_Age` | 82 | The update with nothing added: the two newest points get no width and no strength. |
+| `0x81033762` | `TurbulenceTrail_Push` | 88 | The update: shifts by two, moves, fades, adds one point and its midpoint. |
+| `0x81033954` | `TurbulenceTrail_Build` | 88 | The strip: 60 segments of three vertices. |
+| `0x81033c84` | `TurbulenceTrail_Draw` | 85 | Two textures: the scene and its depth. Called at `0x810043d0`, between the transparent pass and the effects. |
+| `0x8127045e` | `EngineFlare_PushTurbulence` | 88 | Where the two points go, from speed and throttle. Called at `0x81270b76`. |
+| `0x81271d6a` | `EngineFlare_ResetTurbulence` | 85 | Pushes one point and resets both streams. Called every update in state 0 (`0x812cb7d2`) and at a respawn (`0x811bb094`). |
+
+```text
+each 30 Hz update, per stream:
+  every point:  place += motion;  motion.y += 0.001;  glow *= 0.8
+  new point:    place  = craft - 4.5 fwd + 0.5 up +- 0.8 right - fwd * throttle     rows scaled 0.75
+                motion = -0.1 fwd * throttle,  x += (rand(1024) - 512) * 1.953e-5,  y += 0.02 * (1 - size)
+                size   = clamp(km/h * 0.01, 0.2, 0.8)          half width
+                alpha  = 1, or rand(1024) / 1023 where size < 0.5
+                glow   = 2 * rand(32) / 31
+  and the mean of it and the last point, so 62 points cover a second
+
+drawn, point k of 0..60:
+  r      = min(0.2 + 0.04 k, 1)
+  A      = alpha * r * (1 - (k/60)^3) * (0, 0, 0.1, 0.2, 0.4, 0.6, 0.8, 1...)[k]
+  side   = size * r along cross(next - this, this - eye)
+  centre   colour (0.5, 0.5, 1, A),  glow (glow, glow, glow, A)
+  edges    colour (1, 1, 1, 0),      glow 0
+
+per pixel:
+  near   = clamp(0.2 * (depth - near plane))
+  soft   = clamp(10 * ((scene depth - depth) * w + 0.06))
+  bend   = 1 - (1 - colour.a)^4
+  uv     = lerp(the centre line's place on screen, the pixel's own, bend)
+  out    = (colour * scene(uv) * near * bend + glow * near * (1 - (1 - glow.a)^4)) * soft
+  out.a  = near * bend * soft                                   blend One, OneMinusSrcAlpha
+```
+
+Which of the two places `bend` picks is read off the program's own input table: registers 0 to 3 are `TEXCOORD1`, the
+centre line, and 4 to 7 `TEXCOORD2`, the vertex.
+
+| Quantity | HD | 2048 | Confidence |
+| --- | --- | --- | ---: |
+| What a native craft leaves | no such craft | this, 1.0 s long | 92 |
+| Length | - | 60 points a 60th of a second apart | 88 |
+| Width | - | 0.4 units at rest to 1.6 from 80 km/h on, reached at the 20th point | 88 |
+| Colour, blend | - | the scene times (0.5, 0.5, 1), plus a white glow gone in a third of a second | 88 |
+| What speed does | - | width; below 50 km/h the strength flickers | 88 |
+| What the throttle does | - | pushes the streams back by up to 0.75 units and 2.25 units/s | 85 |
+| What a boost does | - | nothing of its own | 85 |
+| When it shows | - | from GO on; on the grid the streams are reset every update, so they are one point | 92 |
+
+**Live** (Vita3K, Queens Mall, Event 2). On the grid the picture has no wake, and none until GO. 0.5 s after it each rival
+leaves a grey smear near its start place, the points that were on the grid and set off together, and the craft beside the
+player a white streak. Ours shows the same at the same place and second. At the player's own camera, 8.25 units behind
+the craft, the wake passes the eye at speed and is not seen.
+
+On a craft held still by memory writes in a running race (Queens Mall speed pad) two smears stand over the hull, as ours
+do; the original's stand about 25 pixels of 544 lower. That is open: the streams' own places were not read
+(`0x816a504c + slot * 0x8d4`, place at `+4`, motion at `+0x10`, glow, size and alpha at `+0x1c`, 62 points of `0x24`).
+
+**Wired** as `oag_fx::exhaust::wake` behind `oag_title::flare::NativeCraft::wake`. Ours evaluates each point's motion and
+fade at its real age instead of once an update, so the wake moves between ticks. The glow's scale is the original's only
+because 2048's output scale is 1 in ours.
+
+**Omega: checked, differs.** Its code for this is not converted and nothing allocates a slot (above), so no Omega craft
+has a wake.
+
 ## The ribbon of an HD-era craft
 
 The DLC's `hdships\` craft keep HD's ribbon: the same three fins on the same centre line

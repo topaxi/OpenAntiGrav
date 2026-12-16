@@ -481,10 +481,11 @@ impl Scene {
     }
 
     /// Whether [`Scene::finish_view`] draws anything for a view of a split: the flare the view
-    /// placed, or the borrowed boost zoom. Asked before it runs, since it takes the flare.
+    /// placed, the wakes, or the borrowed boost zoom. Asked before it runs, since it takes the flare.
     fn view_post_draws(&self, race: &Race) -> bool {
         self.lens_flare_placed()
             || self.sun_flare_placed()
+            || self.wakes_placed()
             || (race.borrowed_zoom_tuning().is_some() && race.hd_zoom_frame().is_some())
     }
 

@@ -32,6 +32,7 @@ mod photo_fx;
 mod portal_view;
 mod queries;
 mod record;
+mod wake;
 #[cfg(test)]
 pub(crate) use record::{TRACK_STAGES, TrackStage, track_blended};
 mod caustic;
@@ -321,6 +322,8 @@ pub struct Scene {
     lens_flare: std::cell::RefCell<Option<oag_fx::lens_flare::pipeline::Pipeline>>,
     /// The 2048-lineage sun flare, once [`Scene::attach_lens_flare`] built it.
     sun_flare: std::cell::RefCell<Option<oag_fx::sun_flare::pipeline::Pipeline>>,
+    /// The wakes of 2048's own craft, where the race lays any ([`Self::attach_wakes`]).
+    wakes: std::cell::RefCell<Option<oag_fx::exhaust::wake::pipeline::Pipeline>>,
     /// The LeachBeam's own ribbon, `None` on an undecoded texture - see `beam`.
     beam: Option<std::cell::RefCell<oag_fx::beam::Pipeline>>,
     /// The magstrip arc wake and the Rocket smoke, each `None` where it is not built.
@@ -1360,6 +1363,7 @@ impl Scene {
             portal_engine: std::cell::Cell::new(None),
             lens_flare: std::cell::RefCell::new(None),
             sun_flare: std::cell::RefCell::new(None),
+            wakes: std::cell::RefCell::new(None),
             beam,
             ribbons,
             sparks,

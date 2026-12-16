@@ -1071,6 +1071,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         weapon_models::cannon_quads(craft_of(&mut craft, &mut archives), wm, &mut report);
     let ghost_static =
         weapon_models::load_ghost_static(craft_of(&mut craft, &mut archives), wm, &mut report);
+    let native_crafts = flare_sprite::native_crafts(craft_title, slot_teams);
     let view = ViewSetup {
         trail_sparks: options.trail_sparks,
         request: Some(options.replay_setup_on(&track)),
@@ -1201,7 +1202,8 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         flare_sprite,
         flame: flare_sprite::flame(craft_title),
         ribbon: flare_sprite::ribbon(craft_title),
-        native_crafts: flare_sprite::native_crafts(craft_title, slot_teams),
+        native_crafts,
+        wakes: flare_sprite::wakes(craft_title, native_crafts),
         flare_delays: flare_sprite::delays(craft_title, slot_teams),
         scenery_fx: Default::default(),
         scene_lights,
