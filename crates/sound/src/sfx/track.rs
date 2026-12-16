@@ -225,7 +225,9 @@ impl TrackEmitters {
         let mut by_label: BTreeMap<String, sblk::Bank<'_>> = BTreeMap::new();
         for (why, entry, bytes) in &blobs {
             match sblk::Bank::parse(bytes) {
-                Ok(bank) => {
+                Ok(mut bank) => {
+                    bank.linear_levels = banks.cue_level_law.value
+                        == oag_title::group_volume::GroupVolumeLaw::Linear;
                     // A hashed bank keeps no 16-byte names, so its count is the
                     // cue table's.
                     let cues = if bank.is_hashed() {

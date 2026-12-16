@@ -40,6 +40,9 @@ pub struct Loaded {
 /// The sound banks a race needs, decoded and indexed by cue.
 #[derive(Debug, Default, Clone)]
 pub struct Banks {
+    /// The title's level law ([`oag_title::SoundBanks::cue_level_law`]), stamped on every bank
+    /// these cues are read from. [`Self::load`] sets it.
+    pub(super) levels: oag_title::group_volume::GroupVolumeLaw,
     // `pub(super)`: `sfx::tests` and `sfx::engine::tests` build a `Banks` by
     // struct literal to test `pick`/`pick_at` without decoding a bank, and are
     // siblings, not descendants, of this module.
@@ -148,10 +151,14 @@ impl Banks {
                     .filter(|&cue| !Self::hashed_covers(banks.hashed_cues, cue)),
             );
         }
-        let mut loaded =
-            Self::load_cues(archives, banks, zone, Reading::plain(tick), &cues, &|cue| {
-                cue.name()
-            });
+        let mut loaded = Self::load_cues(
+            archives,
+            banks,
+            zone,
+            Reading::plain(tick, banks.cue_level_law.value),
+            &cues,
+            &|cue| cue.name(),
+        );
         loaded.leach_attach = banks.leach_attach;
         loaded
     }
@@ -234,6 +241,7 @@ impl Banks {
             others_programs,
             player_timelines,
             contacts,
+            levels: read.levels,
             ..Default::default()
         }
     }
@@ -429,6 +437,7 @@ impl Banks {
                 entry,
                 pair,
                 Reading {
+                    levels: self.levels,
                     tick: voice.tick,
                     hashed: voice.hashed,
                     contact: false,
@@ -488,7 +497,7 @@ impl Banks {
                     blob,
                     entry,
                     (cue, name),
-                    Reading::plain(tick),
+                    Reading::plain(tick, self.levels),
                     &mut self.sounds,
                     Tables {
                         timelines: &mut self.timelines,
@@ -572,6 +581,7 @@ impl Banks {
                 entry,
                 pair,
                 Reading {
+                    levels: self.levels,
                     tick,
                     hashed,
                     contact,
@@ -624,7 +634,8 @@ impl Banks {
         if self.sounds.contains_key(&Cue::Engine) {
             return;
         }
-        let (xfade, gearbox, flaps) = super::xfade::load(archives, source, slot_teams, report);
+        let (xfade, gearbox, flaps) =
+            super::xfade::load(archives, source, slot_teams, self.levels, report);
         self.xfade = xfade;
         self.gearbox = Arc::new(gearbox);
         self.flaps = Arc::new(flaps);
@@ -840,6 +851,8 @@ struct Tables<'a> {
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Reading {
     pub(super) tick: oag_title::SequenceTick,
+    /// The title's level law, stamped on the parsed bank.
+    pub(super) levels: oag_title::group_volume::GroupVolumeLaw,
     pub(super) hashed: bool,
     /// The cue is a contact cue walked once per block of cue variables, its guards reading them
     /// as the handler's parameters (2048), on any tick that does not walk cue variables itself.
@@ -848,9 +861,13 @@ pub(super) struct Reading {
 
 impl Reading {
     /// Spelled names, the reading every cue but the countdown's takes.
-    pub(super) fn plain(tick: oag_title::SequenceTick) -> Self {
+    pub(super) fn plain(
+        tick: oag_title::SequenceTick,
+        levels: oag_title::group_volume::GroupVolumeLaw,
+    ) -> Self {
         Self {
             tick,
+            levels,
             hashed: false,
             contact: false,
         }
@@ -1048,6 +1065,7 @@ fn contact_variants(
         tick,
         hashed,
         contact,
+        ..
     }: Reading,
 ) -> ContactResult {
     let blocks = contact_blocks(cue)?;
@@ -1079,7 +1097,8 @@ fn contact_variants(
 /// Resolves one cue in one bank blob and decodes what it binds.
 fn load_cue(blob: &[u8], (cue, name): (Cue, &str), read: Reading) -> anyhow::Result<Decoded> {
     let Reading { tick, hashed, .. } = read;
-    let bank = sblk::Bank::parse(blob)?;
+    let mut bank = sblk::Bank::parse(blob)?;
+    bank.linear_levels = read.levels == oag_title::group_volume::GroupVolumeLaw::Linear;
     // 2048's `EXPLBIG_PC` plays five children named by hash alone
     // (`docs/ghidra/functions/vita-2048-eu-v104/destroyed-sound.md`).
     let children_by_hash = read.contact || (hashed && Cue::HD_DESTROYED.contains(&cue));
@@ -1407,7 +1426,7 @@ fn load_cue_record_with(
         // where a waveform's binding cue differs from `record`
         // (`c_CShipShip` and its children); using `record`'s byte there is a
         // stated approximation (`oag_audio::spatial::pan_volume_gain`).
-        let pan_volume_gain = oag_audio::spatial::pan_volume_gain(record.volume, sound.volume);
+        let pan_volume_gain = super::voice_level(bank, record.volume, sound.volume);
         waveforms.push((
             Arc::new(
                 // Each waveform at the rate its descriptor keys it on with:

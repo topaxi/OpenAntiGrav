@@ -31,6 +31,10 @@
 /// engine voice never opens. See `docs/formats/psp-audio.md`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SoundBanks {
+    /// How a cue's and a waveform's authored volume bytes compose into a voice's level:
+    /// `Squared` is Pulse's pan pair, `2 * cue^2 * waveform^2`; `Linear` is `cue * waveform`
+    /// ([`crate::group_volume::GroupVolumeLaw`] names the two curves).
+    pub cue_level_law: crate::pre_race::Sourced<crate::group_volume::GroupVolumeLaw>,
     /// Where `SPEEDUPPAD` is. `hud.bnk` everywhere but HD.
     pub hud: &'static str,
     /// Where `~ENGINE` and `.COLLISIONS` are.

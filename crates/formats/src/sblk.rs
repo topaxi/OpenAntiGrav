@@ -263,6 +263,11 @@ pub struct Bank<'a> {
     /// Little on every PSP and PS2 disc; big on Wipeout HD (byte-swapped a
     /// `u32` at a time, hence `klBS`).
     pub order: ByteOrder,
+    /// Not a field of the file: the loader sets it from its title. The player of this bank
+    /// multiplies a cue's and a waveform's volume bytes straight into the voice's level,
+    /// where Pulse's squares them
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/handler-modulators.md`, "The level chain").
+    pub linear_levels: bool,
 }
 
 /// Whether `data` looks like a sound bank, without parsing it.
@@ -486,6 +491,7 @@ impl<'a> Bank<'a> {
             waveforms,
             declared_waveform_len,
             order,
+            linear_levels: false,
         };
         // A short file is only the stale size field this reads it as when no
         // waveform it binds is cut off; a truncated download still is refused.

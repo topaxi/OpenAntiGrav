@@ -48,7 +48,11 @@ impl Announcer {
     /// Never fails: no announcer, an unreadable bank or one undecodable cue is a
     /// report line and silence for that milestone, as in `Banks::load`.
     #[must_use]
-    pub fn load(archives: &mut Archives, table: Option<&oag_title::ZoneAnnouncer>) -> Self {
+    pub fn load(
+        archives: &mut Archives,
+        table: Option<&oag_title::ZoneAnnouncer>,
+        levels: oag_title::group_volume::GroupVolumeLaw,
+    ) -> Self {
         let mut lines = BTreeMap::new();
         let mut report = Vec::new();
 
@@ -63,13 +67,14 @@ impl Announcer {
                 return Self { lines, report };
             }
         };
-        let bank = match sblk::Bank::parse(&blob) {
+        let mut bank = match sblk::Bank::parse(&blob) {
             Ok(bank) => bank,
             Err(e) => {
                 report.push(format!("announcer: {} not decoded: {e}", table.bank));
                 return Self { lines, report };
             }
         };
+        bank.linear_levels = levels == oag_title::group_volume::GroupVolumeLaw::Linear;
 
         for &milestone in table.milestones {
             let name = oag_title::ZoneAnnouncer::cue_name(milestone);
@@ -167,14 +172,18 @@ impl ClassAnnouncer {
     /// is the one used: on the Fury disc `DATA00`'s `speech_zone.bnk` and
     /// `env0_zone.bnk`, the copies a Zone race has loaded.
     #[must_use]
-    pub fn load(archives: &mut Archives, table: Option<&oag_title::ZoneClassAnnouncer>) -> Self {
+    pub fn load(
+        archives: &mut Archives,
+        table: Option<&oag_title::ZoneClassAnnouncer>,
+        levels: oag_title::group_volume::GroupVolumeLaw,
+    ) -> Self {
         let mut out = Self::default();
         let Some(table) = table else {
             return out;
         };
 
         if let Some(blob) = read_bank(archives, table.bank, &mut out.report)
-            && let Some(bank) = parse_bank(&blob, table.bank, &mut out.report)
+            && let Some(bank) = parse_bank(&blob, table.bank, levels, &mut out.report)
         {
             for stage in 1..=u32::try_from(table.classes.len()).unwrap_or(0) {
                 let Some(name) = table.cue_name(stage) else {
@@ -193,7 +202,7 @@ impl ClassAnnouncer {
         }
 
         if let Some(tone) = table.tone {
-            out.tone = load_tone(archives, tone, &mut out.report);
+            out.tone = load_tone(archives, tone, levels, &mut out.report);
         }
         out
     }
@@ -261,6 +270,7 @@ fn pick(loaded: &Loaded, rng: &mut Rng) -> Option<(Arc<Sound>, bool)> {
 fn load_tone(
     archives: &mut Archives,
     tone: oag_title::ZoneClassTone,
+    levels: oag_title::group_volume::GroupVolumeLaw,
     report: &mut Vec<String>,
 ) -> Vec<Timeline> {
     let oag_title::ZoneClassTone {
@@ -271,7 +281,7 @@ fn load_tone(
     let Some(blob) = read_bank(archives, bank_name, report) else {
         return Vec::new();
     };
-    let Some(bank) = parse_bank(&blob, bank_name, report) else {
+    let Some(bank) = parse_bank(&blob, bank_name, levels, report) else {
         return Vec::new();
     };
     if bank.cue_named(cue).is_none() {
@@ -330,8 +340,17 @@ fn read_bank(archives: &mut Archives, name: &str, report: &mut Vec<String>) -> O
         .ok()
 }
 
-fn parse_bank<'a>(blob: &'a [u8], name: &str, report: &mut Vec<String>) -> Option<sblk::Bank<'a>> {
+fn parse_bank<'a>(
+    blob: &'a [u8],
+    name: &str,
+    levels: oag_title::group_volume::GroupVolumeLaw,
+    report: &mut Vec<String>,
+) -> Option<sblk::Bank<'a>> {
     sblk::Bank::parse(blob)
+        .map(|mut bank| {
+            bank.linear_levels = levels == oag_title::group_volume::GroupVolumeLaw::Linear;
+            bank
+        })
         .map_err(|e| report.push(format!("class announcer: {name} not decoded: {e}")))
         .ok()
 }

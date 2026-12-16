@@ -819,11 +819,13 @@ fn the_held_lists_turn_and_tremble_as_their_modulators_say() {
     // trembles 25 times a second between full and half level.
     let (sweep, _, left) = hold(sounds, Cue::LeachAttach, true, 0, 300);
     assert_eq!(left, (0, 0));
-    let swept = spread(&left_shares(&sweep)[10..]);
+    // The strike's turn, read over the first 0.7 s: the steady pair at 90 and 270 degrees
+    // outweighs the turning voices after it, and an unturned pair stays within 0.12.
+    let swept = spread(&left_shares(&sweep)[1..8]);
     let (tremble, _, left) = hold(sounds, Cue::LeachAttach, true, 2, 300);
     assert_eq!(left, (0, 0));
     let still = spread(&left_shares(&tremble)[20..]);
-    assert!(swept > 0.25 && still < 0.2, "{swept} {still}");
+    assert!(swept > 0.2 && still < 0.2, "{swept} {still}");
     // The power in each eighth of a 40 ms period, over the last three seconds.
     let pulse = |stereo: &[f32]| {
         let mut eighths = [0.0f32; 8];
@@ -1012,4 +1014,84 @@ fn no_other_title_limits_a_cues_voices_as_a_group() {
         }
     }
     assert!(checked > 0, "no image was found to check");
+}
+
+/// `cue / 127 * waveform / 127` of the first waveform `name` binds, the Vita's level for it
+/// (`docs/ghidra/functions/vita-2048-eu-v104/handler-modulators.md`, "The level chain").
+fn first_level(bank: &oag_formats::sblk::Bank, name: &str) -> f32 {
+    let cue = bank
+        .cue_named_or_hashed(name)
+        .expect("the cue is in the bank");
+    let mut sounds = bank.cue_tree_sounds(&cue);
+    if sounds.is_empty() {
+        // `EXPLBIG_PC` names its children by hash alone.
+        sounds = bank.cue_tree_sounds_by_hash(&cue);
+    }
+    let sound = sounds
+        .first()
+        .unwrap_or_else(|| panic!("{name} binds no waveform"));
+    f32::from(cue.volume.unsigned_abs()) / 127.0 * f32::from(sound.volume.unsigned_abs()) / 127.0
+}
+
+/// Pulse's law squares both bytes and doubles them; 2048's multiplies them. Both the flat
+/// loader and the walked timeline must take 2048's, and so must the menu's cues.
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn a_2048_cue_reaches_the_mix_at_the_product_of_its_two_volumes() {
+    let Some(loaded) = load(None) else {
+        return;
+    };
+    let source = oag_testdata::exact(SOURCE).expect("the package is there");
+    let mut archives = oag_2048::open(&source.display().to_string()).expect("open");
+    let blob = archives.read_name(NGP).expect("the bank reads");
+    let ngp = oag_formats::sblk::Bank::parse(&blob).expect("the bank parses");
+    let table = oag_2048::race::SOUND_BANKS
+        .hashed_cues
+        .expect("2048 names its weapon cue table");
+    let sounds = &loaded.view.sounds;
+    let mut rng = oag_core::Rng::new(1);
+    let (mut flat, mut walked) = (0, 0);
+    for cue in weapon_cues() {
+        let Some(HashedCue::Plays(name)) = table.get(cue.name()) else {
+            continue;
+        };
+        let (sound, _) = sounds.pick_at(cue, 0).expect("loaded");
+        let want = first_level(&ngp, name);
+        assert!(
+            (sound.pan_volume_gain() - want).abs() < 1e-6,
+            "{name}: the flat pick carries {} and the bank authors {want}",
+            sound.pan_volume_gain()
+        );
+        flat += 1;
+        // A handler's scale is at most one, so no voice of a walked list can pass the
+        // product's ceiling either; the squared law reaches two.
+        for voice in sounds.voices(cue, &mut rng).into_iter().flatten() {
+            assert!(
+                voice.sound.pan_volume_gain() <= 1.0,
+                "{name}: a walked voice carries {}",
+                voice.sound.pan_volume_gain()
+            );
+            walked += 1;
+        }
+    }
+    assert!(flat >= 30 && walked >= 60, "{flat} flat, {walked} walked");
+
+    let front = oag_2048::race::SOUND_BANKS
+        .frontend
+        .expect("2048 names its menu bank");
+    let menu = oag_sound::sfx::Banks::load_front_end(
+        &mut archives,
+        oag_2048::race::SOUND_BANKS,
+        front.hashed.expect("a hashed bank"),
+        false,
+    );
+    let blob = archives.read_name(front.bank).expect("the menu bank reads");
+    let frontend = oag_formats::sblk::Bank::parse(&blob).expect("the bank parses");
+    let (click, _) = menu.pick_at(Cue::MenuUp, 0).expect("NGP_Click loads");
+    let want = first_level(&frontend, "NGP_Click");
+    assert!(
+        (click.pan_volume_gain() - want).abs() < 1e-6,
+        "NGP_Click carries {} and the bank authors {want}",
+        click.pan_volume_gain()
+    );
 }

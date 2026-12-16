@@ -107,6 +107,16 @@ mod xfade;
 pub use announcer::{Announcer, ClassAnnouncer};
 pub use bank_name::BankName;
 use banks::load_named_cue;
+
+/// The gain a voice of `bank` takes from its cue's and waveform's volume bytes, by the law the
+/// loader set on the bank ([`oag_title::SoundBanks::cue_level_law`]).
+fn voice_level(bank: &oag_formats::sblk::Bank, cue_volume: i8, sound_volume: i8) -> f32 {
+    if bank.linear_levels {
+        oag_audio::spatial::linear_level_gain(cue_volume, sound_volume)
+    } else {
+        oag_audio::spatial::pan_volume_gain(cue_volume, sound_volume)
+    }
+}
 pub use banks::{Banks, Loaded};
 pub use copies::{HandlerLimit, Limits};
 pub use cue::CueTables;

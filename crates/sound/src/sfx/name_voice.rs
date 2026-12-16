@@ -58,13 +58,15 @@ impl NameVoices {
                 return out;
             }
         };
-        let bank = match oag_formats::sblk::Bank::parse(&blob) {
+        let mut bank = match oag_formats::sblk::Bank::parse(&blob) {
             Ok(bank) => bank,
             Err(e) => {
                 out.report.push(format!("sfx: {entry} not parsed: {e}"));
                 return out;
             }
         };
+        bank.linear_levels =
+            banks.cue_level_law.value == oag_title::group_volume::GroupVolumeLaw::Linear;
         let values = 1..=oag_formats::sblk::timeline::GLOBAL_SLOTS as u8;
         for (cue, slot, into) in [
             (TEAM_CUE, TEAM_SLOT, &mut out.teams),

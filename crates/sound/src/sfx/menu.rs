@@ -65,9 +65,9 @@ impl Banks {
         let read = match front.hashed {
             Some(tick) => Reading {
                 hashed: true,
-                ..Reading::plain(tick)
+                ..Reading::plain(tick, banks.cue_level_law.value)
             },
-            None => Reading::plain(tick),
+            None => Reading::plain(tick, banks.cue_level_law.value),
         };
         Self::load_cues(archives, banks, false, read, &cues, &|cue| {
             cue.front_end_name(&front.cues, fury).unwrap_or(cue.name())

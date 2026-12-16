@@ -440,8 +440,11 @@ fn wipeout_hd_s_speed_class_announcer_decodes_all_fourteen_cues() {
         oag_source::title::open_source(&path.display().to_string(), Vec::new(), Vec::new())
             .expect("opening HD");
     let mut archives = opened.archives;
-    let announcer =
-        oag_sound::sfx::ClassAnnouncer::load(&mut archives, opened.title.race.zone_class_announcer);
+    let announcer = oag_sound::sfx::ClassAnnouncer::load(
+        &mut archives,
+        opened.title.race.zone_class_announcer,
+        opened.title.race.sounds.cue_level_law.value,
+    );
     for line in &announcer.report {
         println!("{line}");
     }
@@ -548,6 +551,7 @@ fn plain_hd_s_class_step_resolves_light_wipe_and_the_fourteen_lines_from_its_one
     let announcer = oag_sound::sfx::ClassAnnouncer::load(
         &mut archives,
         oag_hd::TITLE.race.zone_class_announcer,
+        oag_hd::TITLE.race.sounds.cue_level_law.value,
     );
     for line in &announcer.report {
         println!("{line}");

@@ -204,6 +204,10 @@ pub const ZONE_ANNOUNCER: &oag_title::ZoneAnnouncer = &oag_title::ZoneAnnouncer 
 /// `docs/formats/psp-audio.md`'s table, which lists the `BOOT.BIN` address of
 /// each. Nothing here is a guessed spelling.
 pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
+    // `docs/ghidra/functions/psp-pulse-usa/positional-audio.md`, "`Scream_PanVolumePair`'s four terms".
+    cue_level_law: oag_title::pre_race::Sourced::measured(
+        oag_title::group_volume::GroupVolumeLaw::Squared,
+    ),
     hud: r"Data\Sound\hud.bnk",
     ship: r"Data\Sound\ship.bnk",
     ship_zone: r"Data\Sound\ship_zone.bnk",

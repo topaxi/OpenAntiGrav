@@ -24,9 +24,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use oag_audio::spatial::{
-    pan_of_angle, pan_of_angle_folded, pan_of_angle_to_rear_edge, pan_volume_gain,
-};
+use oag_audio::spatial::{pan_of_angle, pan_of_angle_folded, pan_of_angle_to_rear_edge};
 use oag_audio::{Bus, Mixer, Play, Sound, VoiceId};
 use oag_core::Rng;
 use oag_formats::sblk::Bank;
@@ -38,6 +36,7 @@ use oag_title::SequenceTick;
 use super::banks::decode_waveform;
 use super::copies::{self, Admission, Limits};
 use super::modulated::{Attached, Modulated, bearing};
+use super::voice_level;
 
 /// How a voice authored in the rear half of the pan law is placed.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -455,7 +454,7 @@ impl Decoder {
         if samples.is_empty() {
             return Ok(None);
         }
-        let gain = grain.scale * pan_volume_gain(grain.cue_volume, grain.sound.volume);
+        let gain = grain.scale * voice_level(bank, grain.cue_volume, grain.sound.volume);
         let key = (grain.sound.offset, gain.to_bits());
         let sound = match self.sounds.get(&key) {
             Some(sound) => Arc::clone(sound),
