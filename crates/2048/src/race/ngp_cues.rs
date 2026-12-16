@@ -47,7 +47,8 @@ pub const WEAPON_CUES: &HashedCues = &HashedCues {
             },
         ),
         // The Missile pool's own endings (`0x811f981a`) post the Rocket's two names, on both paths:
-        // a craft hit (flag `0x20`) `ROCKEXPLSHIP`, the fuse `ROCKEXPLWALL`.
+        // a craft hit (flag `0x20`) `ROCKEXPLSHIP`, the fuse and the wall past the last glance
+        // (flag `0x10`) `ROCKEXPLWALL` (`vita-2048-eu-v104/missile-endings.md`).
         ("MISSILEEXPSHIP", Plays("ROCKEXPLSHIP")),
         ("SHURIKENEXPL", Plays("ROCKEXPLWALL")),
         ("CANNON", Plays("NGP_Cannonfire")),

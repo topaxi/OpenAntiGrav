@@ -1016,7 +1016,7 @@ mod own_craft_box_tests {
     use oag_core::math::Vec3;
     use oag_physics::{CollisionWorld, Surface, TriangleSoup};
     use oag_tables::weapons::Weapon;
-    use oag_weapons::projectile::missile::Endings;
+    use oag_weapons::projectile::missile::{Endings, WallEnding};
     use oag_weapons::projectile::{
         FlightLaws, FloorArms, LaunchScale, MAX_FLIGHT_SECONDS, OwnCraftProbe, PlasmaFall,
         ProbeLengths, Projectile, Projectiles, RocketOpenAir, TriggerRadii,
@@ -1160,6 +1160,22 @@ mod own_craft_box_tests {
         ] {
             assert_eq!(axis(title), PlasmaFall::WorldY, "{}", title.name);
         }
+    }
+
+    /// 2048's Missile lives five seconds, glances off four walls, detonates on the fifth with no
+    /// blast and the clock's own cue, and ends on a laid charge
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/missile-endings.md`).
+    #[test]
+    fn a_2048_missile_runs_its_own_endings() {
+        assert_eq!(
+            missile_endings(oag_2048::TITLE.weapons.missile_endings.value),
+            Endings {
+                life_seconds: 5.0,
+                glances: 4,
+                wall: WallEnding::ClockCue,
+                laid_charges: true,
+            }
+        );
     }
 
     /// Pulse and Pure run what this engine has always run on Pulse.

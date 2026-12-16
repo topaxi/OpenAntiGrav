@@ -103,3 +103,16 @@ them.
 
 A charge a Missile sets off spends no blast in this engine, as a Rocket's does: **inherited from the Rocket's sweep**.
 What the charge's flag `0x80` does in its own teardown is unread.
+
+## Wired: 2048
+
+`MissileEndings::VITA_2048`. Altima, Tower and Park, flown the same way:
+
+| Opponents | Launched | On a craft | Of age | On a wall | Longest | Shields raised |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| ours, before | 166 | 163 | 3 | 0 | 3.0 s | 61 |
+| ours, after | 164 | 163 | 0 | 1 | 4.9 s | 63 |
+| the original's, before | 246 | 232 | 12 | 1 | 3.0 s | 144 |
+| the original's, after | 251 | 236 | 9 | 4 | 5.0 s | 144 |
+
+No race there ended one on a laid charge.

@@ -114,7 +114,7 @@ Values: a path is the exact string in the source; `set` is `Some(..)` (or
 | `weapons.surface_probe_lengths` | `PULSE` - measured | `PULSE` - inherited | `HD` - measured | `HD` - measured | `HD` - measured |
 | `weapons.rocket_open_air` | `Falls` - measured | `Falls` - inherited | `TurnsAlongNormal` - measured | `TurnsAlongNormal` - measured | `TurnsAlongNormal` - measured |
 | `weapons.plasma_fall` | `AlongCarriedNormal` - measured | `WorldY` - measured | `WorldY` - measured | `WorldY` - measured | `WorldY` - measured |
-| `weapons.missile_endings` | `PULSE` - chosen | `PULSE` - inherited | `PULSE` - inherited | `PULSE` - inherited | `PULSE` - inherited |
+| `weapons.missile_endings` | `PULSE` - chosen | `PULSE` - inherited | `PULSE` - inherited | `VITA_2048` - measured | `PULSE` - inherited |
 | `weapons.opponent_fire` | `PULSE` - measured | `PULSE` - measured | `HD` - measured | `OMEGA` - measured | `OMEGA` - measured |
 | `weapon_models.rocket` | `set` - measured | `set` - measured | `set` - measured | `set` - measured | `set` - inherited |
 | `weapon_models.mine` | `set` - measured | `set` - measured | `set` - measured | `set` - measured | `set` - inherited |
