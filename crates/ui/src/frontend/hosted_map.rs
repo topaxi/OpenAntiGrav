@@ -69,12 +69,21 @@ impl Frontend {
         self.machine.apply();
     }
 
-    /// Puts a front end that finished by opening one of this build's pages back on the mode
-    /// grid, as `return_to_map` does for the map: the launch request and the back stack
-    /// are dropped.
+    /// Puts a front end that finished by opening one of this build's pages back where it opened
+    /// it: the mode grid, or the settings panel and back stack that did. As `return_to_map`
+    /// does for the map, the launch request is dropped.
     pub fn return_to_mode_grid(&mut self) {
+        let back = self.touch.page_return.take();
         self.return_to_map();
-        self.machine.fire(w2048::GAME_MODE_CHOICE);
+        match back {
+            Some((screen, history)) => {
+                self.touch.history = history;
+                self.machine.fire(&screen);
+            }
+            None => {
+                self.machine.fire(w2048::GAME_MODE_CHOICE);
+            }
+        }
         self.machine.apply();
     }
 

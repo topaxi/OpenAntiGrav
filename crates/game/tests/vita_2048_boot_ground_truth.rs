@@ -1330,6 +1330,64 @@ fn options_audio_toggles_and_sliders_answer_the_pad_and_a_tap() {
     assert_eq!(frontend.sfx_choice(), Some(20), "the SFX slider");
 }
 
+/// `OptionsControls` draws the disc's `VIEW CONFIG` button and no `Motion Sensor` list, which
+/// nothing reads (the list draws only under the original's controls). Cross and a tap on the
+/// button ask for the bindings page, and coming back puts the panel up again.
+#[test]
+#[ignore = "needs the extracted package under data/extracted/vita/"]
+fn options_controls_view_config_opens_the_bindings_page_and_comes_back() {
+    let Some(source) = source() else { return };
+    let loaded = boot::load(&options(&source)).expect("the whole boot");
+    let mut frontend = loaded.frontend;
+    drive_to_home(&mut frontend);
+    let mut input = Input::new();
+    for _ in 0..3 {
+        press_release(&mut frontend, &mut input, Button::Right);
+    }
+    press_release(&mut frontend, &mut input, Button::Cross);
+    press_release(&mut frontend, &mut input, Button::Circle);
+    press_release(&mut frontend, &mut input, Button::Right);
+    press_release(&mut frontend, &mut input, Button::Right);
+    press_release(&mut frontend, &mut input, Button::Cross);
+    assert!(frontend.machine().is(w2048::OPTIONS_CONTROLS));
+    let boxes = |frontend: &oag_ui::frontend::Frontend| {
+        frontend
+            .draw_list()
+            .iter()
+            .filter(|draw| {
+                matches!(draw, frontend::Draw::Fill { rect, .. }
+                if rect[0] >= 430.0 && rect[2] <= 510.0 && (100.0..400.0).contains(&rect[1]))
+            })
+            .count()
+    };
+    assert_eq!(boxes(&frontend), 1, "the button alone, no motion list");
+    let page = |frontend: &oag_ui::frontend::Frontend| match frontend.launch() {
+        Some(frontend::Launch::Page(id)) => Some(id.clone()),
+        _ => None,
+    };
+    for tapped in [false, true] {
+        if tapped {
+            frontend.pointer(&oag_ui::pointer::Pointer {
+                at: Some((685.0, 320.0)),
+                moved: true,
+                clicked: true,
+                ..Default::default()
+            });
+        } else {
+            press_release(&mut frontend, &mut input, Button::Cross);
+        }
+        assert_eq!(page(&frontend).as_deref(), Some("controls"), "tap {tapped}");
+        frontend.return_to_mode_grid();
+        assert!(
+            frontend.machine().is(w2048::OPTIONS_CONTROLS),
+            "tap {tapped}"
+        );
+        assert_eq!(page(&frontend), None);
+    }
+    frontend.use_original_controls();
+    assert!(boxes(&frontend) > 1, "the original's motion list");
+}
+
 /// `OptionsCamera`'s second control, SCREEN SIZE: the shared slider on a title whose disc authors
 /// none. It reports nothing until moved, Down focuses it, Left steps it one slider step of two
 /// below the title's default 100, a tap inside its own rect steps it forward, and Square (or a tap on the

@@ -250,6 +250,9 @@ pub struct TouchState {
     /// Keep the original's own set of controls, for a frame compared against it: no pad focus
     /// and none of this build's additions, see [`Frontend::use_original_controls`].
     pub original_controls: bool,
+    /// The screen and back stack to come back to from a page opened by a settings panel, see
+    /// [`Frontend::return_to_mode_grid`].
+    pub(super) page_return: Option<(String, Vec<String>)>,
     /// What a confirmed tap asked for, once one has. Read by the
     /// composition root through [`Frontend::launch`].
     pub launch: Option<Launch>,

@@ -36,8 +36,9 @@
 //! index/percentage for the composition root to apply, the same "`None`
 //! until touched" contract [`Frontend::chosen`] already sets for the
 //! language picker; [`Frontend::pilot_choice`] is `OptionsPilot`'s `Pilot
-//! Assist` list on the same terms. **`OptionsControls`'s `Motion Sensor` list
-//! draws and cycles and reaches nothing** - this build has no motion-sensor axis.
+//! Assist` list on the same terms. **`OptionsControls` draws its `VIEW
+//! CONFIG` button**, which opens the bindings page; its `Motion Sensor` list has no axis to set here
+//! and draws only under the original's controls.
 //!
 //! **`OptionsCamera` carries a second control, SCREEN SIZE**, below the list: the shared
 //! `Safe Area Setting` slider (`oag_title::hud::SafeArea`, 80 to 100 in steps of 2). 2048's disc
@@ -62,6 +63,8 @@ use oag_gameplay::cue::TouchCue;
 use crate::pointer::{Pointer, contains};
 use crate::screen::{TouchButton, TouchList, TouchSlider};
 
+use super::touch::Launch;
+
 use super::*;
 
 /// `CameraP1`'s own three entries, in file order - `OptionsCamera`.
@@ -77,6 +80,10 @@ const PILOT_DEFAULT_INDEX: u8 = 1;
 const CONTROLS_ENTRIES: [&str; 3] = ["FE_CTRL_WIPEOUT", "FE_CTRL_RACER", "FE_CTRL_MOTION"];
 
 const VOLUME_STEP: i32 = 10;
+/// The page of this build's menu tree with the player's bindings, what `OptionsControls`'
+/// `VIEW CONFIG` tile opens in place of the disc's `OptionsControlsConfig`: that page is a
+/// picture of the Vita's own buttons (`vitacontrols`), wrong for a rebound pad or a keyboard.
+const BINDINGS_PAGE: &str = "controls";
 /// `OptionsAudio`'s two toggles by widget name: the sequential one, then the random one.
 const ORDER_BUTTONS: [&str; 2] = ["Music Sequential", "Music Random"];
 /// The row Up/Down reach below the two sliders.
@@ -354,6 +361,15 @@ impl Frontend {
         if step != 0 {
             self.step_panel(current, step);
         }
+        if current == w2048::OPTIONS_CONTROLS
+            && (input.is_pressed(Button::Cross) || input.is_pressed(Button::Start))
+            && self.view_config(current).is_some()
+        {
+            input.consume_press(Button::Cross);
+            input.consume_press(Button::Start);
+            self.open_bindings(current);
+            return;
+        }
         if current == w2048::OPTIONS_CAMERA && self.touch.screen_size.is_some() {
             if input.is_pressed(Button::Down) {
                 input.consume_press(Button::Down);
@@ -438,7 +454,9 @@ impl Frontend {
                 self.notes
                     .push(format!("OptionsCamera: {}", CAMERA_ENTRIES[index as usize]));
             }
-            w2048::OPTIONS_CONTROLS => {
+            // Nothing reads the motion sensor list, so it is drawn and stepped only under the
+            // original's controls.
+            w2048::OPTIONS_CONTROLS if self.touch.original_controls => {
                 let len = CONTROLS_ENTRIES.len() as i32;
                 self.touch.controls_index =
                     (self.touch.controls_index as i32 + step).rem_euclid(len) as usize;
@@ -512,6 +530,18 @@ impl Frontend {
             self.audio_pointer(&current, at);
             return true;
         }
+        if current == w2048::OPTIONS_CONTROLS {
+            if self
+                .view_config(&current)
+                .is_some_and(|(_, rect)| contains(rect, at))
+            {
+                self.open_bindings(&current);
+                return true;
+            }
+            if !self.touch.original_controls {
+                return true;
+            }
+        }
         let widget_rect = self.screens.by_name(&current).and_then(|screen| {
             screen
                 .touch_lists
@@ -567,6 +597,27 @@ impl Frontend {
         }
     }
 
+    /// `OptionsControls`' `VIEW CONFIG` button, the one that authors a redirect.
+    fn view_config(&self, current: &str) -> Option<(&TouchButton, [f32; 4])> {
+        self.screens
+            .by_name(current)?
+            .touch_buttons
+            .iter()
+            .find(|button| button.redirect.is_some())
+            .map(|button| (button, [button.x, button.y, button.width, button.height]))
+    }
+
+    /// Leaves for the bindings page, to come back to `current` with the back stack it had.
+    fn open_bindings(&mut self, current: &str) {
+        self.touch_sound(TouchCue::Select);
+        self.notes.push(format!(
+            "{current}: VIEW CONFIG pressed, opening the {BINDINGS_PAGE} page"
+        ));
+        self.touch.page_return = Some((current.to_string(), self.touch.history.clone()));
+        self.touch.launch = Some(Launch::Page(BINDINGS_PAGE.to_string()));
+        self.machine.fire(w2048::LAUNCH_2048);
+    }
+
     /// `options`'s own widgets, then the sub-panel's `Touchlist`/`TouchSlider`
     /// on top - see the module docs for why both draw.
     pub(super) fn draw_options_panel(&self, current: &str, out: &mut Vec<Draw>) {
@@ -613,7 +664,9 @@ impl Frontend {
                 }
             }
             w2048::OPTIONS_CONTROLS => {
-                if let Some(list) = screen.touch_lists.first() {
+                if self.touch.original_controls
+                    && let Some(list) = screen.touch_lists.first()
+                {
                     self.draw_touch_list(
                         list,
                         &CONTROLS_ENTRIES,
@@ -622,6 +675,7 @@ impl Frontend {
                         out,
                     );
                 }
+                self.draw_view_config(current, cursor, out);
             }
             w2048::OPTIONS_PILOT => {
                 if let Some(list) = screen.touch_lists.first() {
@@ -765,6 +819,36 @@ impl Frontend {
                 wrap_width: Some(width - 4.0),
             });
         }
+    }
+
+    /// The `VIEW CONFIG` text button, `Orange2048` while the pad is on the screen.
+    fn draw_view_config(&self, current: &str, cursor: [f32; 4], out: &mut Vec<Draw>) {
+        let Some((button, rect)) = self.view_config(current) else {
+            return;
+        };
+        let focused = self.touch.pad_cursor && !self.touch.original_controls;
+        out.push(Draw::Fill {
+            rect,
+            color: if focused {
+                cursor
+            } else {
+                self.global_colour("Blue2048")
+            },
+        });
+        out.push(Draw::Text {
+            x: rect[0] + rect[2] * 0.5,
+            y: rect[1] + rect[3] * 0.5 - 8.0,
+            scale: 0.5,
+            color: [1.0; 4],
+            border: None,
+            align: Align::Centre,
+            text: button
+                .idstring
+                .as_deref()
+                .map(|id| self.strings.get_or_id(id).to_string())
+                .unwrap_or_default(),
+            wrap_width: Some(rect[2] - 4.0),
+        });
     }
 
     fn draw_touch_slider(
