@@ -210,6 +210,7 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     weapons: r"Data\Sound\weapons.bnk",
     speech: r"Data\Sound\speech.bnk",
     frontend: Some(oag_title::FrontEndSounds {
+        hashed: None,
         bank: r"Data\Sound\frontend.bnk",
         cues: oag_title::MenuCues::PULSE,
         results: Some(oag_title::ResultsVoices {

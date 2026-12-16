@@ -694,6 +694,40 @@ pub mod contact_cues;
 mod emitter_ranges;
 mod ngp_cues;
 
+/// The front end's sounds. The `nav*` names are what the executable posts for a
+/// cursor move on its HD-lineage widgets: this bank holds no such cue, so the
+/// original's move is silent and so is this.
+pub const FRONT_END_SOUNDS: oag_title::FrontEndSounds = oag_title::FrontEndSounds {
+    hashed: Some(oag_title::SequenceTick::Vita),
+    bank: r"Data\audio\sound\frontend.bnk",
+    cues: oag_title::MenuCues {
+        up: "navUp",
+        down: "navDown",
+        left: "navLeft",
+        right: "navRight",
+        // A `Touchlist`'s change: what every value row of this build is.
+        step_left: "NGP_Change",
+        step_right: "NGP_Change",
+        // Our own menus have no counterpart; the cue of the same kind of action.
+        accept: oag_title::StyledCue::same("newGUI_select"),
+        decline: oag_title::StyledCue::same("newGUI_deny"),
+        pause_accepts: false,
+        touch: Some(&oag_title::TouchCues {
+            select: "newGUI_select",
+            confirm: "newGUI_confirm",
+            deny: "newGUI_deny",
+            step: "newGUI_move",
+            change: "NGP_Change",
+            profile_enter: "newGUI_trans01",
+            reveal: "newGUI_trans03",
+            objective: "newGUI_trans04",
+            summary: "newGUI_trans05",
+        }),
+    },
+    results: None,
+    voices: None,
+};
+
 /// Where each race cue lives.
 ///
 /// The weapon cues are 2048's own: `Weapons_NGP.bnk`, by the names `ngp_cues::WEAPON_CUES`
@@ -712,7 +746,9 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     ship_zone: r"Data\audio\sound\shipHD.bnk",
     weapons: r"Data\audio\sound\Weapons_NGP.bnk",
     speech: r"Data\audio\sound\speech.bnk",
-    frontend: None,
+    // `SoundManager_Construct` (`0x81262c5a`) loads it; its names are hashed (`SBlk` version 5).
+    // The cues and their call sites: `docs/ghidra/functions/vita-2048-eu-v104/menu-sounds.md`.
+    frontend: Some(FRONT_END_SOUNDS),
     // Measured by an archive census, not the executable's loader (the
     // handover thread's 60): the circuit bank is not beside the track, and
     // `Data\audio\sound\` holds `crowd_NGP.bnk` (label `crowd`) and

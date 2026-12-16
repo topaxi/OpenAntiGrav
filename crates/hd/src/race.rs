@@ -652,6 +652,7 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     // `frontend.bnk` is the first bank `0x00301338` loads. The names and the
     // events that play them are `docs/ghidra/functions/ps3-hdfury-eu/menu-sounds.md`.
     frontend: Some(oag_title::FrontEndSounds {
+        hashed: None,
         bank: r"Data\Sound\frontend.bnk",
         cues: oag_title::MenuCues {
             up: "navUp",
@@ -668,6 +669,8 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
                 plain: "reject",
                 fury: "reject_fury",
             },
+            pause_accepts: true,
+            touch: None,
         },
         // `speech_results.bnk` is the second boot bank; `EndRaceResults` (`0x0022e3d0`) and
         // `EndRacePhoto` (`0x0021ea10`) play it. `docs/ghidra/functions/ps3-hdfury-eu/endrace-voices.md`.

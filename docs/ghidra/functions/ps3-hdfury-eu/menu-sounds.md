@@ -11,7 +11,7 @@ four navigation cues, HD has eight, one per direction, with a second spelling of
 
 A reviewer claimed HD's bank had none. It has: `SBlk` version 3, label `FRNTEND`, **27 named cues, 113 waveforms**
 (a one-off read over `hdfury-ps3-eu-dec.iso`; entry `Data\Sound\frontend.bnk`, 2,058,896
-bytes). Only 2048's bank is nameless. Confidence 95.
+bytes). 2048's carries its names hashed ([menu-sounds.md](../vita-2048-eu-v104/menu-sounds.md)). Confidence 95.
 
 | Cue | Waveforms | Played by the executable |
 | --- | ---: | --- |

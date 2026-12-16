@@ -754,6 +754,49 @@ pub enum Cue {
     FlapLeft,
     /// The right air brake. See [`Self::FlapLeft`].
     FlapRight,
+    /// A sound of a touch front end (2048's `newGUI_*` family), loaded by
+    /// `oag_sound::sfx::MenuSfx` under the name `oag_title::TouchCues` gives it.
+    /// Not in [`Self::ALL`] or [`Self::FRONT_END`].
+    Touch(TouchCue),
+}
+
+/// What happened on a touch front end, one role per cue name the title posts
+/// (`docs/ghidra/functions/vita-2048-eu-v104/menu-sounds.md`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum TouchCue {
+    /// A tile or button tapped.
+    Select,
+    /// An event card's Launch, or a results screen's continue.
+    Confirm,
+    /// An event card's Back.
+    Deny,
+    /// A slider stepped, or a press on a screen's `<Redirect>` that went through.
+    Step,
+    /// A list's choice or a card's page changed.
+    Change,
+    /// The profile screens came up.
+    ProfileEnter,
+    /// The title screen came up, or an event opened from the map.
+    Reveal,
+    /// The objective summary came up.
+    Objective,
+    /// The race summary came up, or the home square was tapped.
+    Summary,
+}
+
+impl TouchCue {
+    /// Every role.
+    pub const ALL: [Self; 9] = [
+        Self::Select,
+        Self::Confirm,
+        Self::Deny,
+        Self::Step,
+        Self::Change,
+        Self::ProfileEnter,
+        Self::Reveal,
+        Self::Objective,
+        Self::Summary,
+    ];
 }
 
 impl Cue {

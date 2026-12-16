@@ -349,6 +349,7 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     weapons: r"Data\Sound\weapons.bnk",
     speech: r"Data\Sound\speech.bnk",
     frontend: Some(oag_title::FrontEndSounds {
+        hashed: None,
         bank: r"Data\Sound\frontend.bnk",
         cues: oag_title::MenuCues::PULSE,
         // Pure keeps `gold_med`.. in `speech.bnk` and has no place lines; its call sites were not read.

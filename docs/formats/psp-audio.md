@@ -1669,7 +1669,7 @@ Pulse disc carries the identical bank (checked, applies: same counts). A headles
 | Pulse PSP, PS2 | ported |
 | Pure | ported, triggers unread on Pure's executable (the same six names less `PAUSE` are in it): a bet like HD's |
 | HD / Fury | `ready` at 91 (the authored 3.0 s tail of `321_GO`), **`HBEAT` with it (now: three groups of voices at 0.52, 1.375 and 2.23 s)**, `go` at 271 (5.1 s), `speech.bnk` | `ready`, `HBEAT`, `go` and nothing else of the start | **triggers read and the order captured 2026-10-19** (RPCS3 cue-start log on `Sound_QueueAnnouncerCue` and `Sound_PlayBankCue`): `RaceManager_SetPhase` phase 1 queues `ready` and plays `HBEAT`, `RaceManager_UpdateCountdown` queues `go` after entering phase 2, [countdown-voice.md](../ghidra/functions/ps3-hdfury-eu/countdown-voice.md), 85; `321_GO`, `INIT_GO` and `LAUNCHSEQ` start no cue. The ready-to-go spacing (the countdown timer `+0x1958`) is **inherited from Pulse, not measured** (the audio clock the capture counted is not game time) |
-| 2048 | checked, differs: `frontend.bnk` is a v5 bank with no name table (`docs/formats/2048-frontend.md`) |
+| 2048 | checked, differs: `frontend.bnk` is a v5 bank with hashed names and touch-screen cues ([menu-sounds.md](../ghidra/functions/vita-2048-eu-v104/menu-sounds.md)) |
 | Omega | not checkable: Wwise banks, no event mapping (`docs/formats/wwise.md`) |
 
 ## Reproducing

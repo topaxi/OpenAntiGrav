@@ -39,6 +39,9 @@ pub enum Nav {
     Accept,
     /// A page was left, or a choice was refused (`DECLINE`).
     Decline,
+    /// Something happened on a touch front end. Silent on a title whose
+    /// `MenuCues::touch` is `None`.
+    Touch(oag_gameplay::cue::TouchCue),
 }
 
 /// A menu's undrained [`Nav`]s, oldest first.
@@ -80,6 +83,12 @@ impl Menu {
     #[must_use]
     pub fn take_nav(&mut self) -> Vec<Nav> {
         std::mem::take(&mut self.nav.0)
+    }
+
+    /// Logs a sound for something over the menu that is not a row, a pause
+    /// screen's card.
+    pub fn note_nav(&mut self, nav: Nav) {
+        self.nav.push(nav);
     }
 
     /// Moves the selected row's value by `step`, wrapping.

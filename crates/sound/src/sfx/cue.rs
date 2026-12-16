@@ -3,7 +3,7 @@
 //! simulation's ([`oag_gameplay::cue`]); the evidence is on each variant's doc there.
 
 use oag_audio::Bus;
-use oag_gameplay::cue::Cue;
+use oag_gameplay::cue::{Cue, TouchCue};
 
 use crate::sfx::{BankName, Placement};
 
@@ -146,6 +146,20 @@ impl CueTables for Cue {
             Self::MenuStepRight => cues.step_right,
             Self::MenuAccept => cues.accept.name(fury),
             Self::MenuDecline => cues.decline.name(fury),
+            Self::Touch(role) => {
+                let touch = cues.touch?;
+                match role {
+                    TouchCue::Select => touch.select,
+                    TouchCue::Confirm => touch.confirm,
+                    TouchCue::Deny => touch.deny,
+                    TouchCue::Step => touch.step,
+                    TouchCue::Change => touch.change,
+                    TouchCue::ProfileEnter => touch.profile_enter,
+                    TouchCue::Reveal => touch.reveal,
+                    TouchCue::Objective => touch.objective,
+                    TouchCue::Summary => touch.summary,
+                }
+            }
             _ => return None,
         })
     }
@@ -227,7 +241,8 @@ impl CueTables for Cue {
             | Self::MenuStepRight
             | Self::MenuAccept
             | Self::MenuDecline
-            | Self::MenuTeletype => BankName::Frontend,
+            | Self::MenuTeletype
+            | Self::Touch(_) => BankName::Frontend,
             Self::ResultsFirst
             | Self::ResultsSecond
             | Self::ResultsThird
@@ -321,6 +336,7 @@ impl CueTables for Cue {
             Self::MenuAccept => "ACCEPT",
             Self::MenuDecline => "DECLINE",
             Self::MenuTeletype => "TELETYPE",
+            Self::Touch(_) => "touch",
             Self::ResultsFirst => "FIRST_PLACE",
             Self::ResultsSecond => "SECOND_PLACE",
             Self::ResultsThird => "THIRD_PLACE",
@@ -450,6 +466,8 @@ impl CueTables for Cue {
             // `RaceMode_SetState` and `RaceMode_UpdateCountdown` call
             // `Sound_PlayNamedInSlot` with no emitter and `0x400`, as `Disengaging`.
             Self::Ready | Self::Go | Self::ContElim => Placement::Unplaced,
+            // The front end has no emitter.
+            Self::Touch(_) => Placement::Unplaced,
             // `RaceManager_SetPhase` plays it through `Sound_PlayBankCue` at `0x400`, dry.
             Self::StartBeat => Placement::Unplaced,
             // `Sound_Play` at full volume with no emitter (`0x811963c6`), the HUD's own call.

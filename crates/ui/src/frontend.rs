@@ -979,10 +979,11 @@ impl Frontend {
 
         let events = self.machine.apply();
         for event in &events {
-            if let Event::Enter(name) = event
-                && (name == states::LAUNCH_GAME || name == oag_2048::frontend::states::LAUNCH_2048)
-            {
-                self.finished = true;
+            if let Event::Enter(name) = event {
+                self.entered_2048(name);
+                if name == states::LAUNCH_GAME || name == oag_2048::frontend::states::LAUNCH_2048 {
+                    self.finished = true;
+                }
             }
         }
         events

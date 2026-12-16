@@ -147,7 +147,10 @@ impl Banks {
                     .filter(|&cue| !Self::hashed_covers(banks.hashed_cues, cue)),
             );
         }
-        let mut loaded = Self::load_cues(archives, banks, zone, tick, &cues, &|cue| cue.name());
+        let mut loaded =
+            Self::load_cues(archives, banks, zone, Reading::plain(tick), &cues, &|cue| {
+                cue.name()
+            });
         loaded.leach_attach = banks.leach_attach;
         loaded
     }
@@ -175,43 +178,12 @@ impl Banks {
         self.load_named(archives, banks.hud, tick, &[named(Cue::WeaponPickup)]);
     }
 
-    /// Reads the front end's navigation cues, [`Cue::FRONT_END`], and the results
-    /// lines, [`Cue::RESULTS`], out of the
-    /// title's front-end bank.
-    ///
-    /// Empty, with one report line, on a title whose
-    /// [`oag_title::SoundBanks::frontend`] is `None`: silence and a line, never
-    /// a bank borrowed from another title.
-    #[must_use]
-    pub fn load_front_end(
-        archives: &mut Archives,
-        banks: &oag_title::SoundBanks,
-        tick: oag_title::SequenceTick,
-        fury: bool,
-    ) -> Self {
-        let Some(front) = banks.frontend else {
-            return Self {
-                report: vec!["sfx: this title names no front-end sound bank".to_string()],
-                ..Default::default()
-            };
-        };
-        // The results bank is its own entry and its own title field: a title
-        // that names none loads none of its cues rather than reporting a miss.
-        let mut cues = Cue::FRONT_END.to_vec();
-        if front.results.is_some() {
-            cues.extend(Cue::RESULTS);
-        }
-        Self::load_cues(archives, banks, false, tick, &cues, &|cue| {
-            cue.front_end_name(&front.cues, fury).unwrap_or(cue.name())
-        })
-    }
-
     /// [`Self::load`]'s body over an explicit list of cues.
-    fn load_cues(
+    pub(super) fn load_cues(
         archives: &mut Archives,
         banks: &oag_title::SoundBanks,
         zone: bool,
-        tick: oag_title::SequenceTick,
+        read: Reading,
         cues: &[Cue],
         name_of: &dyn Fn(Cue) -> &'static str,
     ) -> Self {
@@ -240,7 +212,7 @@ impl Banks {
                 blob,
                 entry,
                 (cue, name_of(cue)),
-                Reading::plain(tick),
+                read,
                 &mut sounds,
                 Tables {
                     timelines: &mut timelines,
@@ -865,17 +837,17 @@ struct Tables<'a> {
 /// How a bank's cues are read: what its delays count in, and whether its cue
 /// names are spelled or hashed (2048's `SBlk` version 5).
 #[derive(Debug, Clone, Copy)]
-struct Reading {
-    tick: oag_title::SequenceTick,
-    hashed: bool,
+pub(super) struct Reading {
+    pub(super) tick: oag_title::SequenceTick,
+    pub(super) hashed: bool,
     /// The cue is a contact cue walked once per block of cue variables, its guards reading them
     /// as the handler's parameters (2048), on any tick that does not walk cue variables itself.
-    contact: bool,
+    pub(super) contact: bool,
 }
 
 impl Reading {
     /// Spelled names, the reading every cue but the countdown's takes.
-    fn plain(tick: oag_title::SequenceTick) -> Self {
+    pub(super) fn plain(tick: oag_title::SequenceTick) -> Self {
         Self {
             tick,
             hashed: false,

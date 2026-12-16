@@ -132,7 +132,16 @@ impl super::Session {
         // Measured on Pulse (USA): START plays `ACCEPT` both on pausing a race
         // and on resuming it (`ConfirmButton_Update`). Only a press: the
         // countdown running out is not one.
-        self.play_navs(press_cue(before, after, presses));
+        // The title's own sound for the press: Pulse plays it on resuming too; a
+        // `<Redirect>` title posts on the way in only.
+        let heard = self.pause_nav().filter(|nav| {
+            matches!(nav, oag_ui::menu::nav::Nav::Accept) || matches!(after, State::Paused { .. })
+        });
+        if let Some(nav) = heard
+            && press_cue(before, after, presses).is_some()
+        {
+            self.play_navs([nav]);
+        }
         let cue = match (before, after) {
             (State::Paused { .. }, State::Resuming { .. }) => Some(Cue::Ready),
             _ if go(before, after) => {

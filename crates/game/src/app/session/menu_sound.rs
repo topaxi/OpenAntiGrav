@@ -6,6 +6,7 @@
 //! front-end bank plays nothing without a branch of its own.
 
 use log::debug;
+use oag_gameplay::cue::TouchCue;
 use oag_ui::menu::nav::{Dir, Nav};
 use oag_ui_screens::campaign::Event;
 
@@ -67,6 +68,16 @@ pub(super) fn play_name(
 }
 
 impl Session {
+    /// The sound of the press that pauses a race, from the title's data.
+    pub(super) fn pause_nav(&self) -> Option<Nav> {
+        let cues = self.shell.as_ref()?.title.race.sounds.frontend?.cues;
+        if cues.pause_accepts {
+            Some(Nav::Accept)
+        } else {
+            cues.touch.map(|_| Nav::Touch(TouchCue::Step))
+        }
+    }
+
     /// Starts the cue for each of `navs`, oldest first.
     pub(crate) fn play_navs(&mut self, navs: impl IntoIterator<Item = Nav>) {
         let Some(sfx) = self

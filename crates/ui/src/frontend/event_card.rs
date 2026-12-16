@@ -64,6 +64,7 @@ pub use target::{CardTarget, CardTargets};
 pub use trophy::CardTrophy;
 
 use crate::pointer::{Pointer, contains};
+use oag_gameplay::cue::TouchCue;
 
 use super::campaign_map::ProgressState;
 use super::*;
@@ -500,6 +501,8 @@ impl Frontend {
                 .position(|page| *page == Page::Rules)
                 .unwrap_or(0)
         };
+        self.touch_sound(TouchCue::Select);
+        self.touch_sound(TouchCue::Reveal);
         self.campaign.card = Some(CardState { page });
     }
 
@@ -524,7 +527,7 @@ impl Frontend {
 
     pub(super) fn press_card_button(&mut self, button: Button3) {
         match button {
-            Button3::Back => self.campaign.card = None,
+            Button3::Back => self.close_card(),
             // Not gated on `card_launch_allowed`: `launch_selected_event`
             // re-checks the craft and says why it refused, and the original
             // eats the tap silently either way.
@@ -543,6 +546,11 @@ impl Frontend {
         }
     }
 
+    fn close_card(&mut self) {
+        self.touch_sound(TouchCue::Deny);
+        self.campaign.card = None;
+    }
+
     fn step_card_page(&mut self, delta: isize) {
         let Some(event) = self.campaign.events.get(self.campaign.selected) else {
             return;
@@ -553,6 +561,7 @@ impl Frontend {
         }
         if let Some(card) = self.campaign.card.as_mut() {
             card.page = (card.page as isize + delta).rem_euclid(count as isize) as usize;
+            self.touch_sound(TouchCue::Change);
         }
     }
 
@@ -593,7 +602,7 @@ impl Frontend {
     /// goes back.
     pub(super) fn event_card_pointer(&mut self, pointer: &Pointer) -> bool {
         if pointer.back {
-            self.campaign.card = None;
+            self.close_card();
             return true;
         }
         let Some(at) = pointer.at else {

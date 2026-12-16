@@ -57,6 +57,7 @@
 //! follow-up.
 
 use oag_2048::frontend::states as w2048;
+use oag_gameplay::cue::TouchCue;
 
 use crate::pointer::{Pointer, contains};
 use crate::screen::{TouchList, TouchSlider};
@@ -238,6 +239,7 @@ impl Frontend {
             Some(PanelReset::Sfx(percent)) => self.touch.sfx_choice = Some(percent),
             None => return,
         }
+        self.touch_sound(TouchCue::Select);
         self.notes.push(format!("{current}: reset to default"));
     }
 
@@ -311,6 +313,7 @@ impl Frontend {
             }
         }
         if self.touch.roles.take_back(input) {
+            self.touch_sound(TouchCue::Select);
             self.notes.push(format!(
                 "{current}: Back pressed, returning to {} - chosen, no widget names this button",
                 w2048::OPTIONS
@@ -323,6 +326,32 @@ impl Frontend {
     /// core of the pad's Left/Right and a pointer click on the widget's own
     /// rect.
     fn step_panel(&mut self, current: &str, step: i32) {
+        let before = self.panel_values();
+        self.apply_panel_step(current, step);
+        // The original posts on a change only: a slider at its end is silent.
+        if self.panel_values() != before {
+            let slider = self.screen_size_focused(current) || current == w2048::OPTIONS_AUDIO;
+            self.touch_sound(if slider {
+                TouchCue::Step
+            } else {
+                TouchCue::Change
+            });
+        }
+    }
+
+    /// Every value a settings panel can step.
+    fn panel_values(&self) -> [Option<u32>; 6] {
+        [
+            self.touch.screen_size.map(|c| u32::from(c.value)),
+            self.touch.camera_choice.map(u32::from),
+            Some(self.touch.controls_index as u32),
+            self.touch.pilot_choice.map(u32::from),
+            Some(self.touch.music_choice.unwrap_or(100)),
+            Some(self.touch.sfx_choice.unwrap_or(100)),
+        ]
+    }
+
+    fn apply_panel_step(&mut self, current: &str, step: i32) {
         match current {
             w2048::OPTIONS_CAMERA if self.screen_size_focused(current) => {
                 if let Some(control) = &mut self.touch.screen_size {
