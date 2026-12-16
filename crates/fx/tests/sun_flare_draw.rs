@@ -268,7 +268,12 @@ fn sprite_sum_with(texture: Atlas, bias: f32, depth: f32, probe_x: f32) -> Optio
             jitter: 0.0,
         }],
     };
-    red_sum_with(&Setup::sprites_only(texture, bias), depth, 1, Some(&sprites))
+    red_sum_with(
+        &Setup::sprites_only(texture, bias),
+        depth,
+        1,
+        Some(&sprites),
+    )
 }
 
 /// The query's share multiplies the alpha and so the size: a covered query draws nothing, one
@@ -314,7 +319,10 @@ fn a_sprite_reads_its_mip_chain_under_the_titles_lod_bias() {
         eprintln!("no adapter: skipped");
         return;
     };
-    assert!(chain > 0, "a minified sprite reads the levels below its base");
+    assert!(
+        chain > 0,
+        "a minified sprite reads the levels below its base"
+    );
     let base_only = sprite_sum_with(base_clear_chain(1), 0.0, 1.0, 0.0)
         .expect("the adapter was there a moment ago");
     assert_eq!(base_only, 0, "the base alone is transparent");

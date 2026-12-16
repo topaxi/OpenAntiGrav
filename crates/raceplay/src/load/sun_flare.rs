@@ -181,7 +181,6 @@ pub(super) fn attach_sprites(
         return;
     };
     // A title whose loader biases its textures samples the file's own chain under that bias.
-    let _ = std::fs::write("/home/topaxi/projects/OpenAntiGrav/data/scratch/2048-flare-brightness/dbg.txt", format!("lod_bias {} mips {} {}x{}", texture.lod_bias, texture.mips.len(), texture.width, texture.height));
     let mut levels = vec![texture.rgba.clone()];
     if texture.lod_bias != 0.0 {
         levels.extend(texture.mips.iter().cloned());
