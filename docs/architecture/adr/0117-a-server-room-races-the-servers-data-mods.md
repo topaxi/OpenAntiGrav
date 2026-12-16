@@ -30,8 +30,9 @@ not join a server room at all.
    for that race: installed is enough, on or off; its other race mods are left out. A person who
    lacks one of the room's mods is refused with the mods named. A server with no mods therefore
    takes a person with a race mod on, and the race runs without it.
-5. **No distribution by a server.** A server sends nobody a mod, in its own rooms or a
-   player-hosted one, and the game sends none for either.
+5. **No distribution by a server or in online play.** An `oag-server` sends nobody a mod, and no
+   mod is sent for an online room, its own or a player-hosted one. LAN play is outside this
+   decision.
 6. **The referee judges a player-hosted race whose listed mods are all in the server's folder**,
    mounting them, and answers "not checkable" when one is not.
 7. **One code path hashes and layers a mod** for the game and the server,
@@ -59,4 +60,4 @@ not join a server room at all.
 - The server's mod files are read at start and again by each race child; a folder changed between
   the two makes that race fail with the missing mod named.
 
-**Revisit if:** the server runs simulation modules, or mods are sent to joiners.
+**Revisit if:** the server runs simulation modules, or servers or online rooms are to send mods.
