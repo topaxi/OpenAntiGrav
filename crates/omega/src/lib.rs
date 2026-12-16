@@ -159,6 +159,9 @@ pub const TITLE: &Title = &Title {
             "ef_DiamondsShape",
         ],
         flame: oag_title::flare::FlameLaw::OMEGA,
+        native: Some(oag_title::flare::NativeCraft {
+            roster_dir: race::ERA_2048_SHIP_DIR,
+        }),
         sprite: "/data/tex/engineflare/engine_flare_rich.gnf",
         // HD's law: Omega's own draw is unread (`vita-2048-eu-v104/engine-flare.md`, "Cross-title").
         sprite_law: oag_title::flare::SpriteLaw::Falloff,

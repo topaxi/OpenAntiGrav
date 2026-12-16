@@ -171,6 +171,9 @@ pub const TITLE: &Title = &Title {
         boost_spikes: &["ef_SpikesLeftShape", "ef_SpikesRightShape"],
         boost_shapes: &[],
         flame: oag_title::flare::FlameLaw::ERA_2048,
+        native: Some(oag_title::flare::NativeCraft {
+            roster_dir: race::SHIP_DIR,
+        }),
         sprite: "/data/tex/engineflare/engine_flare_rich.gxt",
         // `EngineFlare_DrawSprite`, `0x81271e94`; one tuning file for every craft.
         sprite_law: oag_title::flare::SpriteLaw::Window {

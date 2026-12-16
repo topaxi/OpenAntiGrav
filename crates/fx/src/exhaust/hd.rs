@@ -1165,6 +1165,7 @@ pub struct Flame {
     s: f32,
     b: f32,
     law: FlameLaw,
+    fixed_width: bool,
 }
 
 /// How a title's update moves [`Flame`]'s two blends: the fields of
@@ -1222,7 +1223,16 @@ impl Flame {
             s: 0.0,
             b: 0.0,
             law,
+            fixed_width: false,
         }
+    }
+
+    /// The same flame on a craft whose `EF_Main` keeps its authored width (`fixed`): a native
+    /// 2048 one (`docs/ghidra/functions/vita-2048-eu-v104/exhaust.md`, "A native craft").
+    #[must_use]
+    pub const fn fixed_width(mut self, fixed: bool) -> Self {
+        self.fixed_width = fixed;
+        self
     }
 
     /// Advances one 60 Hz tick, for a throttle open `0..=1`.
@@ -1244,9 +1254,13 @@ impl Flame {
     /// `lerp(min, max, s) + b * extra` on each axis.
     #[must_use]
     pub fn main_scale(&self) -> (f32, f32) {
-        let xy = THRUST_SCALE_XY.0
-            + (THRUST_SCALE_XY.1 - THRUST_SCALE_XY.0) * self.s
-            + self.b * BOOST_EXTRA_XY;
+        let xy = if self.fixed_width {
+            1.0
+        } else {
+            THRUST_SCALE_XY.0
+                + (THRUST_SCALE_XY.1 - THRUST_SCALE_XY.0) * self.s
+                + self.b * BOOST_EXTRA_XY
+        };
         let z = THRUST_SCALE_Z.0
             + (THRUST_SCALE_Z.1 - THRUST_SCALE_Z.0) * self.s
             + self.b * BOOST_EXTRA_Z;

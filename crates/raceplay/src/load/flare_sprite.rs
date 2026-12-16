@@ -58,6 +58,29 @@ pub(super) fn flame(title: &oag_title::Title) -> FlameLaw {
     }
 }
 
+/// Which slots fly a craft of the title's 2048-era roster
+/// ([`NativeCraft`](oag_title::flare::NativeCraft)).
+pub(super) fn native_crafts(
+    title: &oag_title::Title,
+    slot_teams: &[String],
+) -> [bool; oag_gameplay::MAX_SHIPS] {
+    let native = match title.flare {
+        oag_title::flare::Flare::PerTeam(authored) => authored.native,
+        _ => None,
+    };
+    std::array::from_fn(|slot| {
+        native
+            .zip(slot_teams.get(slot))
+            .is_some_and(|(native, team)| {
+                title
+                    .race
+                    .ships_for(team)
+                    .dir
+                    .eq_ignore_ascii_case(native.roster_dir)
+            })
+    })
+}
+
 /// Each slot's [`StartDelay`](oag_title::flare::StartDelay): the title's, on a craft of its
 /// roster directory; `None` for every other craft.
 pub(super) fn delays(
@@ -105,5 +128,18 @@ mod tests {
         );
         assert_eq!(flame(&oag_hd::TITLE), FlameLaw::HD);
         assert_eq!(flame(&oag_pulse::TITLE), FlameLaw::HD);
+    }
+
+    /// 2048's and Omega's own rosters are native, the HD-era craft they also field are not, and
+    /// HD has none.
+    #[test]
+    fn a_native_craft_is_one_of_the_2048_roster() {
+        let slots = |title, team: &str| native_crafts(title, &[team.to_owned()])[0];
+        assert!(slots(&oag_2048::TITLE, r"Feisar2048\1"));
+        assert!(!slots(&oag_2048::TITLE, "Assegai_c1"));
+        assert!(slots(&oag_omega::TITLE, r"Feisar2048\1"));
+        assert!(!slots(&oag_omega::TITLE, "Assegai_c1"));
+        assert!(!slots(&oag_hd::TITLE, "feisar"));
+        assert!(!slots(&oag_pulse::TITLE, "feisar"));
     }
 }

@@ -449,6 +449,21 @@ fn the_2048_flame_follows_a_part_open_throttle() {
     assert!((hd.main_scale().0 - 1.5).abs() < 1e-3);
 }
 
+/// A native 2048 craft's `EF_Main` keeps its authored width at full throttle and on a boost and
+/// still grows in length; an HD-era craft's widens.
+#[test]
+fn a_native_craft_s_flame_grows_in_length_alone() {
+    let mut native = Flame::with(ERA_2048).fixed_width(true);
+    let mut hd_era = Flame::with(ERA_2048);
+    for _ in 0..600 {
+        native.advance(1.0, true);
+        hd_era.advance(1.0, true);
+    }
+    assert_eq!(native.main_scale().0, 1.0);
+    assert!(hd_era.main_scale().0 > 2.5, "{:?}", hd_era.main_scale());
+    assert_eq!(native.main_scale().1, hd_era.main_scale().1);
+}
+
 /// The five flame draws of Harimau classic at 0 km/h, read off RPCS3's draw list
 /// (2026-10-20, `hd-hull-nozzle`): the model matrix rows of the two `EF_Main`
 /// material draws are 0.75 x (1, 1, 0.25) and the three spikes' are 0.75 x 2.0 x a

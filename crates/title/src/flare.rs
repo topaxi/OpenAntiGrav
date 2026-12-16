@@ -111,6 +111,15 @@ impl FlameLaw {
     };
 }
 
+/// A craft whose team authors `GameVersion="2048"` (`ship+0x73fd` on 2048, `ship+0x8ba1` on
+/// Omega). Its `EF_Main` keeps the width it is authored at, whatever the throttle and the boost
+/// (`docs/ghidra/functions/vita-2048-eu-v104/exhaust.md`, "A native craft").
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct NativeCraft {
+    /// The ship directory of the roster, compared case-blind with the craft's own.
+    pub roster_dir: &'static str,
+}
+
 /// A per-team flare model: the stem beside the hull, and the two node groups
 /// its tree is authored in.
 ///
@@ -168,6 +177,9 @@ pub struct Authored {
     pub boost_shapes: &'static [&'static str],
     /// How the flame's throttle and boost blends move.
     pub flame: FlameLaw,
+    /// The craft of the title's own 2048-era roster, whose exhaust the original draws by other
+    /// rules than an HD-era craft's. `None` for a title with no such roster.
+    pub native: Option<NativeCraft>,
     /// The sprite flare's texture, in the archive set's lower-case path form,
     /// drawn **beside** the model: `/data/tex/engineflare/engine_flare_rich.gtf`
     /// on HD and `.gxt` on 2048 - both executables carry the literal. The
