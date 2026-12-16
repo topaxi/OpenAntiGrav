@@ -56,12 +56,12 @@ pub fn server_mods_line(said: &RoomMods, strings: &StringTable) -> String {
         ),
         (
             "OAG_ONLINE_SERVER_LACKS_MODS",
-            "THE SERVER LACKS THE MOD:",
+            "THE SERVER DOESN'T HAVE:",
             &said.absent,
         ),
         (
             "OAG_ONLINE_SERVER_SKIPS_CODE",
-            "NOT RACED, THE SERVER RUNS NO MOD CODE:",
+            "OFF FOR THIS GAME, SERVERS DON'T RUN MOD CODE:",
             &said.left_out,
         ),
     ]

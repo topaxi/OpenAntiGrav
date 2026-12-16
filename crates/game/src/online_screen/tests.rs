@@ -619,7 +619,7 @@ fn a_servers_answer_about_mods_is_said_from_the_string_table() {
     assert_eq!(
         line,
         "THE SERVER HAS ANOTHER VERSION OF: TEST (B) 2.0.0 L: TEST (A) 1.0.0 \
-         NOT RACED, THE SERVER RUNS NO MOD CODE: TEST (C) 3.0.0"
+         OFF FOR THIS GAME, SERVERS DON'T RUN MOD CODE: TEST (C) 3.0.0"
     );
     let code = oag_net::wire::online::Refusal::Content;
     assert_eq!(

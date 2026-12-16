@@ -119,9 +119,9 @@ OAG_ONLINE_HOSTGAME = { text = "HÉBERGER UNE PARTIE", human = false }
 OAG_ONLINE_HOSTGAME_SUBTITLE = { text = "Héberger la course vous-même", human = false }
 OAG_ONLINE_PLAYER_HOSTED = { text = "HÉBERGÉE PAR UN JOUEUR", human = false }
 OAG_ONLINE_PLAYER_HOSTED_HINT = { text = "HÔTE JOUEUR : LANCÉE PAR UN JOUEUR, PAS LE SERVEUR - NON OFFICIELLE", human = false }
-OAG_ONLINE_SERVER_LACKS_MODS = { text = "LE SERVEUR N'A PAS LE MOD :", human = false }
+OAG_ONLINE_SERVER_LACKS_MODS = { text = "LE SERVEUR N'A PAS :", human = false }
 OAG_ONLINE_SERVER_OTHER_VERSION = { text = "LE SERVEUR A UNE AUTRE VERSION DE :", human = false }
-OAG_ONLINE_SERVER_SKIPS_CODE = { text = "HORS COURSE, LE SERVEUR N'EXÉCUTE AUCUN CODE DE MOD :", human = false }
+OAG_ONLINE_SERVER_SKIPS_CODE = { text = "DÉSACTIVÉ POUR CETTE PARTIE, LES SERVEURS N'EXÉCUTENT PAS DE CODE DE MOD :", human = false }
 OAG_ONLINE_HOST_CHECKING = { text = "VÉRIFICATION : LE SALON PEUT-IL JOINDRE CETTE MACHINE...", human = false }
 OAG_MP_LAN_SUBTITLE = { text = "Jeu sur le réseau local", human = false }
 OAG_LAN_HOST = { text = "HÉBERGER", human = false }

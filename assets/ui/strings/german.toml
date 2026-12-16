@@ -80,9 +80,9 @@ OAG_ONLINE_HOSTGAME = { text = "SPIEL HOSTEN", human = false }
 OAG_ONLINE_HOSTGAME_SUBTITLE = { text = "Das Rennen selbst ausrichten", human = false }
 OAG_ONLINE_PLAYER_HOSTED = { text = "VON SPIELER GEHOSTET", human = false }
 OAG_ONLINE_PLAYER_HOSTED_HINT = { text = "SPIELER-HOST: VON EINEM SPIELER, NICHT DEM SERVER - INOFFIZIELL", human = false }
-OAG_ONLINE_SERVER_LACKS_MODS = { text = "DEM SERVER FEHLT DER MOD:", human = false }
+OAG_ONLINE_SERVER_LACKS_MODS = { text = "DER SERVER HAT NICHT:", human = false }
 OAG_ONLINE_SERVER_OTHER_VERSION = { text = "DER SERVER HAT EINE ANDERE VERSION VON:", human = false }
-OAG_ONLINE_SERVER_SKIPS_CODE = { text = "NICHT IM RENNEN, DER SERVER FÜHRT KEINEN MOD-CODE AUS:", human = false }
+OAG_ONLINE_SERVER_SKIPS_CODE = { text = "IN DIESEM SPIEL AUS, SERVER FÜHREN KEINEN MOD-CODE AUS:", human = false }
 OAG_ONLINE_HOST_CHECKING = { text = "PRÜFE, OB DIE LOBBY DIESEN RECHNER ERREICHT...", human = false }
 OAG_MP_LAN_SUBTITLE = { text = "Spiel im lokalen Netzwerk", human = false }
 OAG_LAN_HOST = { text = "SPIEL AUSRICHTEN", human = false }
