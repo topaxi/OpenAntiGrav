@@ -1,0 +1,85 @@
+//! Which of 2048's authored emitter ranges each race cue is heard in, and what carries it.
+//!
+//! The executable hashes the names of `GlobalAudioConfig.xml`'s `<EmitterRadii>` into a table and
+//! every call site takes its pair by index
+//! (`docs/ghidra/functions/vita-2048-eu-v104/emitter-range.md`, "Who uses which range"). The
+//! numbers are the disc's and are read from it; what is here is which call site takes which row.
+
+use oag_title::CueEmitter::{Craft, Own, Shot};
+use oag_title::{CueEmitter, EmitterRange, EmitterRanges, ShotEmitter};
+
+/// `SoundEmitter_Init` (`0x81260924`): an emitter nothing else has given a range.
+const UNSET: EmitterRange = EmitterRange {
+    inner: 0.0,
+    outer: 200.0,
+};
+
+/// 2048's emitters.
+pub const EMITTER_RANGES: &EmitterRanges = &EmitterRanges {
+    config: r"Data\audio\sound\GlobalAudioConfig.xml",
+    // Both are written every frame (`0x812cb4da`).
+    craft: "ShipEngine",
+    engine: "ShipEngine",
+    compiled: EmitterRange {
+        inner: 30.0,
+        outer: 300.0,
+    },
+    cues: CUES,
+};
+
+const CUES: &[(&str, CueEmitter)] = &[
+    (
+        "ROCKET",
+        Shot(ShotEmitter {
+            charging: None,
+            flying: "RocketFire",
+            ended: "RocketHit",
+        }),
+    ),
+    ("~ROCKETTVL", Own("RocketFire")),
+    ("ROCKEXPLWALL", Own("RocketHit")),
+    ("ROCKEXPLSHIP", Own("RocketHit")),
+    (
+        "MISSILE",
+        Shot(ShotEmitter {
+            charging: None,
+            flying: "MissileFire",
+            ended: "MissileHit",
+        }),
+    ),
+    ("~MISSILETVL", Own("MissileFire")),
+    (
+        "PLASMA",
+        Shot(ShotEmitter {
+            // The bolt's emitter is made at the charge and given no range until the release.
+            charging: Some(UNSET),
+            flying: "PlasmaFire",
+            ended: "PlasmaHit",
+        }),
+    ),
+    ("~PLASMATVL", Own("PlasmaFire")),
+    // The craft hit writes no range: the bolt's own stands.
+    ("PLASMAHITSHIP", Own("PlasmaFire")),
+    ("CANNON", Craft),
+    ("NGP_CannonHeavy", Craft),
+    ("CANNONEXPLWALL", Own("CannonHit")),
+    ("CANNONEXPLSHIP", Own("CannonHit")),
+    ("QUAKELAUNCH", Craft),
+    ("QUAKEHIT", Craft),
+    ("~QUAKETRAVEL", Own("QuakeTravel")),
+    ("LEACH", Craft),
+    ("LEACHFAIL", Craft),
+    ("~LEACHATTACH", Own("LeachFire")),
+    ("LEACHENERGY", Own("LeachLeaching")),
+    ("SHURIKEN", Craft),
+    ("~SHURIKENTRAVEL", Own("GenericLarge")),
+    ("REPULSOR", Craft),
+    ("MINELAUNCH", Craft),
+    ("~SHIELD", Craft),
+    ("TURBO", Craft),
+    ("WEAPONPICKUP", Craft),
+    (".COLLISIONS", Craft),
+    (".COLLSHIELD", Craft),
+    (".GRIND", Craft),
+    (".GRINDSHIELD", Craft),
+];

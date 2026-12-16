@@ -74,6 +74,8 @@ pub struct Banks {
     pub(super) others_programs: BTreeMap<Cue, Program>,
     /// Where the title plays `~LEACHATTACH` from.
     pub(super) leach_attach: oag_title::LeachAttachEmitter,
+    /// How far each cue's emitter is heard, where the title authors it.
+    pub(super) ranges: Option<Arc<super::ranges::Ranges>>,
     /// HD's per-team engine crossfade tables, keyed by the disc's team name;
     /// empty on a title with a `~ENGINE` cue. See [`super::xfade`].
     pub(super) xfade: BTreeMap<String, Arc<super::xfade::Team>>,

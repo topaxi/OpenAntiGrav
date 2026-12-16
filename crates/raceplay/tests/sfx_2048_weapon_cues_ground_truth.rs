@@ -54,6 +54,18 @@ fn weapon_cues() -> Vec<Cue> {
     cues
 }
 
+/// What a race plays and has no authored range keeps the radius of the other titles
+/// (`docs/ghidra/functions/vita-2048-eu-v104/emitter-range.md`).
+fn only_the_cues_posted_without_an_emitter_have_no_range(sounds: &oag_sound::sfx::Banks) {
+    let unranged: Vec<Cue> = (Cue::ALL.into_iter())
+        .chain(Cue::HD_CONTACT)
+        .chain(Cue::HD_DESTROYED)
+        .chain(Cue::DETONATOR)
+        .filter(|&cue| sounds.voices_available(cue) && sounds.range(cue).is_none())
+        .collect();
+    assert_eq!(unranged, [Cue::Absorb, Cue::LockOn]);
+}
+
 #[test]
 #[ignore = "needs the extracted Vita package in data/extracted/vita/"]
 fn every_weapon_cue_plays_from_the_ngp_bank_or_is_named_silent() {
@@ -97,6 +109,7 @@ fn every_weapon_cue_plays_from_the_ngp_bank_or_is_named_silent() {
     }
     // Before: none of these loaded (every cue read HD's `weapons.bnk` by spelled name).
     assert_eq!((plays, silent), (29, 6), "the table moved");
+    only_the_cues_posted_without_an_emitter_have_no_range(&loaded.view.sounds);
     assert!(
         !loaded.report.iter().any(|l| l.contains("is a row of")),
         "a row names no cue"

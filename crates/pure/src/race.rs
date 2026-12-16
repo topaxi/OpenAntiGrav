@@ -378,6 +378,7 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     hashed_cues: None,
     hashed_contact_cues: None,
     leach_attach: oag_title::LeachAttachEmitter::BeamMidpoint,
+    emitter_ranges: None,
 };
 
 /// The circuit a Zone race loads when the caller names none.

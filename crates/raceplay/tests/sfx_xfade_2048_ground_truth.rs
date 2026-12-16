@@ -260,6 +260,7 @@ fn cruise(banks: &Banks, with_gearbox: bool) -> (f32, Vec<GearboxAction>) {
                 GearboxPlace {
                     position: [0.0; 3],
                     bus: oag_audio::Bus::Sfx,
+                    range: None,
                 },
                 &ears(),
             ));
@@ -328,6 +329,7 @@ fn lift_off(gearbox: &Arc<oag_sound::sfx::GearboxSet>) -> (Vec<f32>, usize) {
             GearboxPlace {
                 position: [0.0; 3],
                 bus: oag_audio::Bus::Sfx,
+                range: None,
             },
             &ears(),
         );

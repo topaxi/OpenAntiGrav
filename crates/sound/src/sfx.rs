@@ -93,7 +93,9 @@ mod menu;
 mod mod_sound;
 mod name_voice;
 pub mod pcm_memo;
+mod ranges;
 mod repeating;
+mod shots;
 mod slot_held;
 mod track;
 mod travel;
@@ -117,7 +119,10 @@ use leach::LeachVoices;
 pub use menu::MenuSfx;
 pub use mod_sound::ModSounds;
 pub use name_voice::NameVoices;
+use ranges::Reach;
+pub use ranges::{Range, Ranges};
 pub use repeating::Playing;
+use shots::Shots;
 pub use track::TrackEmitters;
 pub use track::circuit_manifest;
 use travel::TravelVoices;
@@ -134,6 +139,8 @@ pub(crate) struct Parked {
     gearbox: [Option<gearbox::Kept>; oag_gameplay::MAX_SHIPS],
     intensity: [Option<f32>; oag_gameplay::MAX_SHIPS],
     gearbox_rng: Option<Rng>,
+    /// The one-shots that sound on through a pause and follow their emitters after it.
+    shots: Shots,
 }
 
 impl Parked {
@@ -146,8 +153,10 @@ impl Parked {
         }
     }
 
-    fn of(voices: &SfxVoices, mixer: &Mixer) -> Self {
+    /// Takes what `voices` hands over; the rest of it ends with the pause.
+    fn of(voices: &mut SfxVoices, mixer: &Mixer) -> Self {
         Self {
+            shots: std::mem::take(&mut voices.shots),
             gearbox: std::array::from_fn(|slot| {
                 voices.gearbox[slot].as_ref().map(|craft| craft.keep(mixer))
             }),
@@ -242,6 +251,8 @@ pub(super) struct SfxVoices {
     /// The player's collision cue hands its variables with the request and writes
     /// none (`docs/ghidra/functions/ps3-hdfury-eu/collision-cues.md`).
     contact_severity: [i8; oag_gameplay::MAX_SHIPS],
+    /// The one-shots that follow their emitter, on a title with authored ranges.
+    shots: Shots,
     /// The mods' own sounds that are held, as loops.
     mod_sounds: mod_sound::Voices,
     rng: Rng,
@@ -363,6 +374,7 @@ impl Audio {
                 leach: LeachVoices::default(),
                 slot_held: slot_held::Set::default(),
                 contact_severity: Default::default(),
+                shots: std::mem::take(&mut parked.shots),
                 mod_sounds: mod_sound::Voices::default(),
                 rng: Rng::new(SFX_SEED),
             }
@@ -373,6 +385,11 @@ impl Audio {
             .last_listener
             .replace(listener)
             .is_some_and(|previous| !listener.jumped_from(&previous));
+        let scene = shots::Scene {
+            listener: &listener,
+            craft: &craft,
+            projectiles: &projectiles,
+        };
         self.output.with_mixer(|mixer| {
             for event in cues {
                 let slot = usize::from(event.slot);
@@ -403,26 +420,33 @@ impl Audio {
                 {
                     *held = i8::try_from(contact.severity).unwrap_or(i8::MAX);
                 }
+                let player = event.point.is_none() && slot == player_slot;
+                // The player's own contact and pad cues have no emitter there.
+                let dry = player
+                    && (event.contact.is_some()
+                        || event.cue.placement() == Placement::CraftUnlessPlayer);
+                if let Some(carrier) = banks.carrier(event.cue).filter(|_| !dry) {
+                    let (started, volume) =
+                        voices_of(event, player, banks, &mut voices.rng);
+                    if let Some(started) = started {
+                        let start = shots::Start {
+                            event,
+                            voices: &started,
+                            bus: event.cue.bus(),
+                            volume,
+                        };
+                        voices.shots.start(mixer, &start, carrier, &scene);
+                    }
+                    continue;
+                }
                 let Some(pan) = place(event, &listener, &craft, player_slot) else {
                     // Out of range: the original's `Sound_Play` refuses a voice on an
                     // emitter whose out-of-range bit is latched, so it is not started
                     // rather than started silent.
                     continue;
                 };
-                let player = event.point.is_none() && slot == player_slot;
-                // A contact cue plays the list the game hands those variables, at the
-                // request's volume; an event with none plays as every other cue does.
-                let (started, request_volume) = match event.contact {
-                    Some(contact) => (
-                        banks.contact_voices(
-                            event.cue,
-                            contact_variables(event.cue, contact, player),
-                            &mut voices.rng,
-                        ),
-                        contact.volume,
-                    ),
-                    None => (banks.voices_for(event.cue, player, &mut voices.rng), 1.0),
-                };
+                let (started, request_volume) =
+                    voices_of(event, player, banks, &mut voices.rng);
                 let Some(started) = started else {
                     continue;
                 };
@@ -444,6 +468,9 @@ impl Audio {
                     },
                 );
             }
+
+            // After the posts, as the original's manager runs after the game's.
+            voices.shots.follow(mixer, &scene);
 
             // The Zone announcer: one voice line per milestone raised this tick,
             // dry at full volume like `ShieldActive` (a line in the player's ear,
@@ -609,7 +636,7 @@ impl Audio {
                 &listener,
                 &projectiles,
                 Cue::PlasmaTravel,
-                Cue::PlasmaTravel.radius(),
+                banks.reach(Cue::PlasmaTravel),
                 // The rising edge: charge reached zero this tick
                 // (`Projectiles::advance`'s charging branch holds the release edge).
                 |p| p.kind == Some(oag_tables::weapons::Weapon::Plasma) && p.charge <= 0.0,
@@ -622,7 +649,7 @@ impl Audio {
                 &listener,
                 &projectiles,
                 Cue::RocketTravel,
-                Cue::RocketTravel.radius(),
+                banks.reach(Cue::RocketTravel),
                 |p| p.kind == Some(oag_tables::weapons::Weapon::Rocket),
                 |p| Some(p.position),
             );
@@ -633,7 +660,7 @@ impl Audio {
                 &listener,
                 &projectiles,
                 Cue::MissileTravel,
-                Cue::MissileTravel.radius(),
+                banks.reach(Cue::MissileTravel),
                 |p| p.kind == Some(oag_tables::weapons::Weapon::Missile),
                 |p| Some(p.position),
             );
@@ -645,7 +672,7 @@ impl Audio {
                 &listener,
                 &projectiles,
                 Cue::ShurikenTravel,
-                Cue::ShurikenTravel.radius(),
+                banks.reach(Cue::ShurikenTravel),
                 |p| p.kind == Some(oag_tables::weapons::Weapon::Shuriken),
                 |p| Some(p.position),
             );
@@ -658,7 +685,7 @@ impl Audio {
                 &mut voices.rng,
                 &listener,
                 Cue::QuakeTravel,
-                Cue::QuakeTravel.radius(),
+                banks.reach(Cue::QuakeTravel),
             );
 
             // `~LEACHATTACH`, one held loop per **locked** beam, which outlives
@@ -671,7 +698,14 @@ impl Audio {
                 &mut voices.rng,
                 &listener,
                 &leach_beams,
-                |beam| leach_attach_point(banks.leach_attach, &craft, beam),
+                |beam| {
+                    leach_attach_point(
+                        banks.leach_attach,
+                        &craft,
+                        beam,
+                        banks.reach(Cue::LeachAttach),
+                    )
+                },
                 |owner| {
                     severity
                         .get(usize::from(owner))
@@ -766,6 +800,7 @@ impl Audio {
                     GearboxPlace {
                         position: position.to_array(),
                         bus: banks.group_bus(7).unwrap_or_else(|| Cue::Engine.bus()),
+                        range: banks.engine_range(),
                     },
                     &listener,
                 );
@@ -899,7 +934,7 @@ impl Audio {
         // The voices are made again from the state on the resume. A gearbox made from nothing
         // sits in no gear until the craft next stands still with the pedal up, so a cruising
         // craft would stay silent; an engine made from nothing rises from its floor again.
-        if let Some(voices) = &self.sfx {
+        if let Some(voices) = &mut self.sfx {
             self.parked = self.output.with_mixer(|mixer| Parked::of(voices, mixer));
         }
         self.stop_continuous_race_sfx();
@@ -997,16 +1032,38 @@ fn leach_attach_point(
     emitter: oag_title::LeachAttachEmitter,
     craft: &[Option<(Vec3, f32)>; oag_gameplay::MAX_SHIPS],
     beam: oag_weapons::projectile::leach_beam::Beam,
-) -> Option<(Vec3, f32)> {
+    reach: Reach,
+) -> Option<(Vec3, Reach)> {
     let (owner, _) = (*craft.get(usize::from(beam.owner))?)?;
     match emitter {
         oag_title::LeachAttachEmitter::OwnerCraft => {
-            Some((owner, oag_audio::Emitter::CRAFT_RADIUS))
+            Some((owner, Reach::Radius(oag_audio::Emitter::CRAFT_RADIUS)))
         }
         oag_title::LeachAttachEmitter::BeamMidpoint => {
             let (target, _) = (*craft.get(usize::from(beam.target))?)?;
-            Some(((owner + target) * 0.5, Cue::LeachAttach.radius()))
+            Some(((owner + target) * 0.5, reach))
         }
+    }
+}
+
+/// What `event` starts and the level its game posts it at. A contact cue plays the list the game
+/// hands its variables, at the request's volume; an event with none plays as every other cue does.
+fn voices_of(
+    event: CueEvent,
+    player: bool,
+    banks: &Banks,
+    rng: &mut Rng,
+) -> (Option<Vec<CueVoice>>, f32) {
+    match event.contact {
+        Some(contact) => (
+            banks.contact_voices(
+                event.cue,
+                contact_variables(event.cue, contact, player),
+                rng,
+            ),
+            contact.volume,
+        ),
+        None => (banks.voices_for(event.cue, player, rng), 1.0),
     }
 }
 

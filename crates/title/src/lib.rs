@@ -119,13 +119,14 @@ pub use race::sound::{
     FrontEndSounds, MedalScreen, MenuCues, ResultsLaw, ResultsVoices, StyledCue, TournamentPlace,
 };
 pub use race::{
-    CircuitBanks, CountdownEvent, CountdownVoice, Crossfade, Detonator, DetonatorAmmoGauge,
-    DetonatorCraft, DetonatorHullCharge, DetonatorLayouts, DetonatorObjects, DetonatorPads,
-    DetonatorVoices, GridSplit, GuestRoster, HashedCue, HashedCues, LeachAttachEmitter,
-    RaceDefaults, SequenceTick, SoundBanks, SpeedClasses, StartCue, TeamVariant, TeamVariants,
-    TrackBanks, VariantJoin, VrBanks, WwiseBank, WwiseCue, WwiseCues, WwiseKeyedSwitch, WwiseState,
-    ZoneAnnouncer, ZoneCircuit, ZoneClassAnnouncer, ZoneClassTone, ZoneCraft, ZoneFallback,
-    ZoneFrame, ZonePalette, ZoneStageTextures, ZoneStages, ZoneTeamStep, ZoneTransition,
+    CircuitBanks, CountdownEvent, CountdownVoice, Crossfade, CueEmitter, Detonator,
+    DetonatorAmmoGauge, DetonatorCraft, DetonatorHullCharge, DetonatorLayouts, DetonatorObjects,
+    DetonatorPads, DetonatorVoices, EmitterRange, EmitterRanges, GridSplit, GuestRoster, HashedCue,
+    HashedCues, LeachAttachEmitter, RaceDefaults, SequenceTick, ShotEmitter, SoundBanks,
+    SpeedClasses, StartCue, TeamVariant, TeamVariants, TrackBanks, VariantJoin, VrBanks, WwiseBank,
+    WwiseCue, WwiseCues, WwiseKeyedSwitch, WwiseState, ZoneAnnouncer, ZoneCircuit,
+    ZoneClassAnnouncer, ZoneClassTone, ZoneCraft, ZoneFallback, ZoneFrame, ZonePalette,
+    ZoneStageTextures, ZoneStages, ZoneTeamStep, ZoneTransition,
 };
 pub use touch::{TouchButton, TouchFrontEnd};
 pub use track_alias::TrackAlias;

@@ -225,6 +225,9 @@ pub(super) fn banks_and_announcers(
     if let Some(table) = race.sounds.hashed_cues {
         sounds.load_hashed_cues(archives, table);
     }
+    if let Some(table) = race.sounds.emitter_ranges {
+        sounds.load_emitter_ranges(archives, table);
+    }
     match race.sounds.pad_refused {
         Some(oag_title::PadRefusedCue::Wwise { bank, event }) => {
             let mut rng = oag_core::rng::Rng::new(0);

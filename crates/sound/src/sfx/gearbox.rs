@@ -17,6 +17,8 @@ use oag_title::SequenceTick;
 use super::banks::load_cue_record;
 use super::copies::Limits;
 use super::layers::{self, CueVoice, Where, start as start_voices};
+use super::ranges::Range;
+use super::shots::Ringing;
 use super::xfade::{ENGINE_BUS_RATIO, bend_ratio, distance_factor, table_name};
 
 /// The speed field below which the pedal does nothing and, released, the box
@@ -584,6 +586,8 @@ pub struct Craft {
     ranges: [(i8, i8); 4],
     /// Where in its waveform each voice was when a pause ended it, to start the resumed pair from.
     playheads: [Option<f64>; 4],
+    /// The shots that follow the craft, each with its own level.
+    ringing: Vec<(Ringing, f32)>,
 }
 
 /// What a pause keeps of a craft's box: the machine and how far into its waveform each band
@@ -620,6 +624,9 @@ pub struct Place {
     pub position: [f32; 3],
     /// The bus the band voices play on.
     pub bus: Bus,
+    /// How far the craft's engine emitter is heard ([`super::Banks::engine_range`]); without it
+    /// the box takes the crossfade's fitted distance factor and its shots keep their first level.
+    pub range: Option<Range>,
 }
 
 impl Craft {
@@ -633,6 +640,7 @@ impl Craft {
             voices: [None; 4],
             ranges: [(0, 0); 4],
             playheads: [None; 4],
+            ringing: Vec::new(),
         })
     }
 
@@ -709,8 +717,13 @@ impl Craft {
         }
         .place(listener, 1.0);
         let (distance, pan, front) = placed.map_or((0.0, None, 1.0), |p| {
-            (distance_factor(p.distance), Some(p.pan), p.front)
+            let factor = place.range.map_or_else(
+                || distance_factor(p.distance),
+                |range| range.level(p.distance, 1.0).unwrap_or(0.0),
+            );
+            (factor, Some(p.pan), p.front)
         });
+        let heard = place.range.is_none() || distance > 0.0;
         // The cue's own level, the engine's scale against this port's other
         // cues, and the original's per-craft factor: chosen, not measured, for
         // these voices.
@@ -727,20 +740,30 @@ impl Craft {
                     } else {
                         rng.below(alternates.len() as u32) as usize
                     };
-                    start_voices(
-                        mixer,
-                        &alternates[pick],
-                        place.bus,
-                        Where {
-                            gain: level * shot.gain(),
-                            pan,
-                            front,
-                        },
-                    );
+                    let at = Where {
+                        gain: level * shot.gain(),
+                        pan,
+                        front,
+                    };
+                    if !heard {
+                        continue;
+                    }
+                    let ringing = Ringing::start(mixer, &alternates[pick], place.bus, at);
+                    if place.range.is_some() {
+                        self.ringing.extend(ringing.map(|r| (r, shot.gain())));
+                    }
                 }
                 Action::Start(band) => self.open(mixer, band, level, pan, front, place.bus),
             }
         }
+        self.ringing.retain_mut(|(ringing, gain)| {
+            let at = heard.then_some(Where {
+                gain: level * *gain,
+                pan,
+                front,
+            });
+            ringing.place(mixer, at)
+        });
         let (plain, shifted) = self.machine.gains();
         for (slot, gain) in [
             (ACCEL_PLAIN, plain),

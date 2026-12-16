@@ -256,6 +256,7 @@ fn a_lean_lowers_both_band_voices_by_a_fifth_of_their_own_range() {
             Place {
                 position: [0.0; 3],
                 bus: Bus::Sfx,
+                range: None,
             },
             &oag_audio::Listener::at_origin(),
         );
@@ -317,6 +318,7 @@ fn a_craft_plays_every_gear_down_alternate_before_repeating_one() {
                 Place {
                     position: [0.0; 3],
                     bus: Bus::Sfx,
+                    range: None,
                 },
                 &oag_audio::Listener::at_origin(),
             );
@@ -332,6 +334,49 @@ fn a_craft_plays_every_gear_down_alternate_before_repeating_one() {
         let mut played = craft.machine.gear_bag.played.clone();
         played.sort_unstable();
         assert_eq!(played, [0, 1, 2, 3, 4, 5, 6], "seed {seed}");
+    }
+}
+
+/// A gear shift goes with its craft: it ends when the craft leaves its engine emitter's range.
+#[test]
+fn a_shot_follows_its_craft_and_ends_out_of_the_engine_range() {
+    let sound = Arc::new(oag_audio::Sound::new(vec![8000; 88_200], 1, 22_050).expect("a sound"));
+    let set = Set {
+        ships: BTreeMap::from([(1, Arc::new(Bands::new()))]),
+        shots: BTreeMap::from([(Shot::Gear, vec![vec![CueVoice::plain(sound, false)]])]),
+    };
+    let mut craft = Craft::new(Arc::new(set), 1).expect("a craft");
+    let (mut mixer, mut rng) = (Mixer::new(48_000), Rng::new(1));
+    let range = Range::new(
+        oag_title::EmitterRange {
+            inner: 35.0,
+            outer: 125.0,
+        },
+        1.0,
+    );
+    let mut tick = |x: f32, i: Inputs| {
+        let place = Place {
+            position: [x, 0.0, 0.0],
+            bus: Bus::Sfx,
+            range: Some(range),
+        };
+        let ears = oag_audio::Listener::at_origin();
+        craft.tick(&mut mixer, &mut rng, i, true, place, &ears);
+        mixer.render_tick(60, &mut Vec::new());
+        mixer.voices_on(Bus::Sfx)
+    };
+    let fast = |pedal| Inputs {
+        player: true,
+        ..inputs(field(200.0), pedal)
+    };
+    // At rest first, which puts the box in gear; then the pedal pumped until a shot plays.
+    (0..10).for_each(|_| assert_eq!(tick(10.0, inputs(0.0, 0.0)), 0));
+    let posted = (0..200).find(|n| tick(10.0, fast(if n % 20 < 10 { 100.0 } else { 0.0 })) > 0);
+    assert!(posted.is_some(), "the box posted no gear-down");
+    assert!(tick(124.0, fast(0.0)) > 0);
+    tick(125.0, fast(0.0));
+    for _ in 0..30 {
+        assert_eq!(tick(130.0, fast(0.0)), 0, "rings on out of range");
     }
 }
 
