@@ -1190,4 +1190,26 @@ mod own_craft_box_tests {
             );
         }
     }
+
+    /// HD's and Omega's Missiles end as 2048's do, but HD's last wall plays the glance's cue
+    /// (same page, "Pulse, HD and Omega").
+    #[test]
+    fn hds_and_omegas_missiles_run_their_own_endings() {
+        for (title, wall) in [
+            (oag_hd::TITLE, WallEnding::GlanceCue),
+            (oag_omega::TITLE, WallEnding::ClockCue),
+        ] {
+            assert_eq!(
+                missile_endings(title.weapons.missile_endings.value),
+                Endings {
+                    life_seconds: 5.0,
+                    glances: 4,
+                    wall,
+                    laid_charges: true,
+                },
+                "{}",
+                title.name
+            );
+        }
+    }
 }

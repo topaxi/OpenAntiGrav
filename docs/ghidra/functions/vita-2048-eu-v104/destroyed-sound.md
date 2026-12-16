@@ -85,7 +85,8 @@ therefore play those two with `MissileHit`, the second on the fuse and on the fi
 row and [weapon-cue-sites.md](weapon-cue-sites.md) about the names; its table row for `MISSILEEXPSHIP` ("never posted")
 means that spelling, not the ending. When each ending comes is [missile-endings.md](missile-endings.md).
 
-Omega's two names for them are [missile-endings.md](missile-endings.md)'s.
+Omega: the pool's update (`0x013543b0`, v1.00) posts the same two names on the same endings
+([missile-endings.md](missile-endings.md)).
 
 ## Omega (2026-12-16)
 

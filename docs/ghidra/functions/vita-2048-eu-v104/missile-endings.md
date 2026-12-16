@@ -104,6 +104,27 @@ them.
 A charge a Missile sets off spends no blast in this engine, as a Rocket's does: **inherited from the Rocket's sweep**.
 What the charge's flag `0x80` does in its own teardown is unread.
 
+## Wired: HD and Omega
+
+`oag_title::weapons::Weapons::missile_endings` is `MissileEndings::HD` and, on Omega, 2048's. Omega's cue table gives
+the craft hit and the life the names above. Opponents on each title's default circuit, Talons Junction and
+Amphiseum, three minutes a race, twelve seeds each, the player parked (`oag-raceplay`'s `missile_endings_sweep`):
+
+| Title, opponents | Launched | On a craft | On a charge | Of age | On a wall | Longest | Shields |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| HD, ours, before | 57 | 57 | 0 | 0 | 0 | 1.5 s | 86 |
+| HD, ours, after | 58 | 57 | 1 | 0 | 0 | 1.5 s | 86 |
+| HD, the original's, before | 71 | 71 | 0 | 0 | 0 | 2.4 s | 159 |
+| HD, the original's, after | 71 | 70 | 1 | 0 | 0 | 2.4 s | 159 |
+| Omega, ours, before and after | 51 | 51 | 0 | 0 | 0 | 2.1 s | 77 |
+| Omega, the original's, before | 72 | 71 | 0 | 1 | 0 | 3.0 s | 154 |
+| Omega, the original's, after | 72 | 71 | 0 | 0 | 1 | 4.6 s | 154 |
+
+Two of HD's 72 races end on another state hash and none of Omega's.
+
+No driver reads a Missile's life. Ours raises a Shield at an incoming shot for as long as it flies (`threat_to`), so a
+Missile that misses stays a threat longer; the counts here and below hardly move.
+
 ## Wired: 2048
 
 `MissileEndings::VITA_2048`. Altima, Tower and Park, flown the same way:
