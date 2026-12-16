@@ -20,14 +20,6 @@ pub fn default_custom_tracks_cache_dir() -> std::path::PathBuf {
     cache_dir_named("custom-tracks")
 }
 
-/// The default directory of mods received from LAN hosts: `data/cache/received-mods` in a
-/// repository checkout, and `<cache dir>/oag/received-mods` anywhere else. No mod search
-/// reads it; deleting it only costs the next join another transfer.
-#[must_use]
-pub fn default_received_mods_cache_dir() -> std::path::PathBuf {
-    cache_dir_named("received-mods")
-}
-
 /// The default unpacked-DLC directory: `data/cache/dlc` in a repository
 /// checkout, and `<cache dir>/oag/dlc` anywhere else.
 ///

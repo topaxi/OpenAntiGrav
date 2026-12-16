@@ -242,7 +242,17 @@ fn through_a_link(root: &Path, name: &str) -> bool {
     })
 }
 
-/// `module` as the bytes of a `.oagmod`: its files, without an author's working files.
+/// The files of `module` a package of it holds, sorted: every file but an author's working
+/// files, a file the manifest names always included.
+#[must_use]
+pub fn shipped_files(module: &Mod) -> Vec<String> {
+    let named = named_files(module);
+    let mut names = module.names();
+    names.retain(|name| named.contains(name) || !working_file(name));
+    names
+}
+
+/// `module` as the bytes of a `.oagmod`: its [`shipped_files`].
 ///
 /// # Errors
 ///
@@ -251,10 +261,8 @@ pub fn package(module: &Mod, limits: Limits) -> Result<Vec<u8>, NotShareable> {
     if let Some(why) = not_shareable(module) {
         return Err(why);
     }
-    let named = named_files(module);
     let root = module.local_path("");
-    let mut names = module.names();
-    names.retain(|name| named.contains(name) || !working_file(name));
+    let mut names = shipped_files(module);
     if names.len() > limits.entries {
         return Err(NotShareable::TooLarge);
     }

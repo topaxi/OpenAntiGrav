@@ -144,7 +144,7 @@ pub struct Pending {
     dialer: Option<Box<dyn Dialer>>,
     /// See [`Self::with_received`].
     received: Vec<oag_mod::Mod>,
-    received_hashes: Vec<oag_replay::ContentHash>,
+    received_installed: Vec<oag_net::race_mods::Installed>,
 }
 
 impl Pending {
@@ -168,26 +168,29 @@ impl Pending {
             seat,
             dialer: None,
             received: Vec::new(),
-            received_hashes: Vec::new(),
+            received_installed: Vec::new(),
         }
     }
 
-    /// The mods the LAN host sent for its races: further candidates for the race this
-    /// connection joins and for nothing else.
+    /// The mods the LAN host sent for this race: further candidates for the race this
+    /// connection joins and for nothing else. They are held in memory and gone with it.
     #[must_use]
     pub fn with_received(mut self, received: Vec<oag_mod::Mod>) -> Self {
-        self.received_hashes = received
+        self.received_installed = received
             .iter()
-            .map(oag_raceplay::race_mods::mounting::content_hash)
+            .map(|m| oag_net::race_mods::Installed {
+                id: m.manifest.id.clone(),
+                whole: oag_raceplay::race_mods::mounting::whole_hash(m),
+            })
             .collect();
         self.received = received;
         self
     }
 
-    /// The content hashes of [`Self::with_received`]'s mods.
+    /// [`Self::with_received`]'s mods as a join compares them.
     #[must_use]
-    pub fn received(&self) -> &[oag_replay::ContentHash] {
-        &self.received_hashes
+    pub fn received(&self) -> &[oag_net::race_mods::Installed] {
+        &self.received_installed
     }
 
     /// Holds the host to the race the lobby issued (`params`), to a player host's signed

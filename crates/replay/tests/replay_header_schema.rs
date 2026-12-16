@@ -83,6 +83,8 @@ fn race_mod() -> oag_replay::RaceMod {
     }
     oag_replay::RaceMod {
         hash,
+        // A recording does not keep it.
+        whole: Default::default(),
         picks: vec![(0, 2), (3, 1)],
         id: "oag.rebalance".into(),
         name: "Rebalance".into(),

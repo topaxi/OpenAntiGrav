@@ -27,7 +27,7 @@ pub mod rumble;
 pub mod share;
 pub mod texture_pack;
 
-pub use container::{Container, Origin};
+pub use container::{Container, Origin, Stamp};
 pub use discover::{
     EXAMPLES, Failed, Found, Loaded, OFFICIAL, SEARCH_ENV, TEXTURE_PACKS, load, mods_search_path,
     register_packaged, search, user_mods_dir,
@@ -176,6 +176,12 @@ impl Mod {
     #[must_use]
     pub fn local_path(&self, name: &str) -> Option<std::path::PathBuf> {
         self.container.local_path(name)
+    }
+
+    /// [`Container::stamp`].
+    #[must_use]
+    pub fn stamp(&self) -> Option<Stamp> {
+        self.container.stamp()
     }
 
     /// Every file in the mod, by path.

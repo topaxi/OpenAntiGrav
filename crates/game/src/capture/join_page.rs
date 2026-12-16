@@ -184,17 +184,10 @@ pub(super) fn capture_online(
                 members: 1 + u8::try_from(n % 4).unwrap_or(0),
                 joinable: n != 1 && n != 3,
                 // The third room is one a player's machine hosts, as is the fourth, which
-                // runs a mod this machine lacks.
+                // runs a mod this machine has another version of and one it lacks.
                 player_hosted: n == 2 || n == 3,
-                missing: (n == 3)
-                    .then(|| oag_replay::RaceMod {
-                        id: "oag.rebalance".into(),
-                        name: "Rebalance".into(),
-                        version: "1.0.0".into(),
-                        ..oag_replay::RaceMod::default()
-                    })
-                    .into_iter()
-                    .collect(),
+                missing: (n == 3).then(absent_mod).into_iter().collect(),
+                differing: (n == 3).then(other_version_mod).into_iter().collect(),
             })
             .collect();
         crate::online_screen::fill_list(&mut screen, &rooms, strings, &|_| None);
@@ -265,13 +258,17 @@ pub(super) fn capture_lan(
             .into_iter()
             .find(|name| *name != title)
             .unwrap_or("Another title");
+        let installed = [oag_net::race_mods::Installed {
+            id: other_version_mod().id,
+            whole: [9; 32],
+        }];
         let local = oag_net::discovery::Local {
             protocol: 1,
             build: "build",
             title,
             platform: "PSP",
             content: 7,
-            installed: &[],
+            installed: &installed,
         };
         let hosts: Vec<oag_net::discovery::Advert> = (0..people)
             .map(|n| {
@@ -293,14 +290,10 @@ pub(super) fn capture_lan(
                 match n % 5 {
                     1 => host.title = elsewhere.into(),
                     2 => host.protocol = 2,
-                    // Races a mod this machine does not have: the line names it.
+                    // Races a mod this machine has another version of and one it does not
+                    // have: the line names both.
                     3 => {
-                        host.mods = vec![oag_replay::RaceMod {
-                            id: "oag.rebalance".into(),
-                            name: "Rebalance".into(),
-                            version: "1.0.0".into(),
-                            ..Default::default()
-                        }];
+                        host.mods = vec![other_version_mod(), absent_mod()];
                         host.content = oag_net::race_mods::overall_hash(&host.mods);
                     }
                     4 => host.people = host.max,
@@ -369,4 +362,26 @@ pub(super) fn capture(
         skin,
     );
     (list, clip)
+}
+
+/// A host's mod the pictured machine holds another version of.
+fn other_version_mod() -> oag_replay::RaceMod {
+    oag_replay::RaceMod {
+        whole: [1; 32],
+        id: "oag.rebalance".into(),
+        name: "Rebalance".into(),
+        version: "1.1.0".into(),
+        ..oag_replay::RaceMod::default()
+    }
+}
+
+/// A host's mod the pictured machine does not have.
+fn absent_mod() -> oag_replay::RaceMod {
+    oag_replay::RaceMod {
+        whole: [2; 32],
+        id: "oag.slipstream".into(),
+        name: "Slipstream".into(),
+        version: "1.0.0".into(),
+        ..oag_replay::RaceMod::default()
+    }
 }

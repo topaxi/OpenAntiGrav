@@ -20,7 +20,7 @@ use oag_net::race_mods::overall_hash;
 use oag_net::wire::RaceParams;
 use oag_net::wire::online::{Edition, Phase as RoomPhase, Refusal, RoomSettings};
 use oag_raceplay::Race;
-use oag_raceplay::race_mods::mounting::{content_hash, entry, race_candidates, race_layering};
+use oag_raceplay::race_mods::mounting::{entry, race_candidates, race_layering, whole_hash};
 use oag_tables::weapons::Weapon;
 
 use crate::online::{Racer, step_racers};
@@ -153,13 +153,19 @@ impl Machine {
         let listed: Vec<_> = candidates
             .iter()
             .filter(|m| self.on(m))
-            .map(|m| entry(m, content_hash(m), Vec::new()))
+            .map(|m| entry(m, Vec::new()))
             .collect();
         Edition {
             title: TITLE.to_string(),
             platform: "PSP".to_string(),
             content: overall_hash(&listed),
-            installed: candidates.iter().map(|m| content_hash(m)).collect(),
+            installed: candidates
+                .iter()
+                .map(|m| oag_net::race_mods::Installed {
+                    id: m.manifest.id.clone(),
+                    whole: whole_hash(m),
+                })
+                .collect(),
             mods: listed,
             build: oag_net::BUILD_VERSION.to_string(),
         }

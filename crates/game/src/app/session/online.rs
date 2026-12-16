@@ -109,7 +109,7 @@ enum Step {
     /// Asking for `Field`.
     Typing,
     /// Dialling the lobby (off the frame thread).
-    Connecting(Task<Result<oag_net::wt::WtLink>>),
+    Connecting(Task<(Result<oag_net::wt::WtLink>, Edition)>),
     /// Said hello, waiting for the lobby's welcome (or its refusal).
     Hello,
     /// A message on screen with only BACK: the lobby closed, a race could not start.
@@ -148,7 +148,6 @@ impl Session {
             return;
         }
         let saved = self.settings.online.clone();
-        let editions = vec![self.online_edition()];
         self.online = Some(Online {
             step: Step::Typing,
             lobby: None,
@@ -156,7 +155,7 @@ impl Session {
             hash: saved.hash,
             name: lobby_name(&saved.name, &self.settings.player),
             // See `lobby_name`.
-            editions,
+            editions: Vec::new(),
             team: String::new(),
             pick_sent: false,
             asked_list: None,
@@ -174,21 +173,25 @@ impl Session {
         }
     }
 
-    fn online_edition(&self) -> Edition {
-        let title = self.shell.as_ref().map_or("", |s| s.title.name);
-        let platform = self
-            .shell
-            .as_ref()
-            .map_or_else(String::new, |s| s.platform.to_string());
-        crate::mods::Mods::load(&self.settings.mods).map_or_else(
-            |_| Edition {
-                title: title.to_string(),
-                platform: platform.clone(),
-                build: oag_net::BUILD_VERSION.to_string(),
-                ..Edition::default()
-            },
-            |mods| mods.edition(title, platform.clone(), &self.settings.mod_settings),
-        )
+    /// What this machine says it can race, made where it is called: it reads the mods, and
+    /// hashes their files.
+    fn online_edition(&self) -> impl FnOnce() -> Edition + Send + 'static {
+        let shell = self.shell.as_ref();
+        let title = shell.map_or("", |s| s.title.name).to_string();
+        let platform = shell.map_or_else(String::new, |s| s.platform.to_string());
+        let switches = self.settings.mods.clone();
+        let picks = self.settings.mod_settings.clone();
+        move || {
+            crate::mods::Mods::load(&switches).map_or_else(
+                |_| Edition {
+                    title: title.clone(),
+                    platform: platform.clone(),
+                    build: oag_net::BUILD_VERSION.to_string(),
+                    ..Edition::default()
+                },
+                |mods| mods.edition(&title, platform.clone(), &picks),
+            )
+        }
     }
 
     fn open_online_prompt(&mut self, field: Field) {
@@ -283,8 +286,12 @@ impl Session {
             return;
         };
         info!("online: dialling {addr}");
+        let edition = self.online_edition();
+        let Some(online) = &mut self.online else {
+            return;
+        };
         online.step = Step::Connecting(Task::spawn("online-connect", move || {
-            oag_net::wt::connect(&addr, hash)
+            (oag_net::wt::connect(&addr, hash), edition())
         }));
         let hint = self.online_say("OAG_ONLINE_CONNECTING", "CONNECTING...");
         self.show_online_screen(self.online_waiting_screen(hint));
@@ -1059,7 +1066,8 @@ impl Session {
                 Step::Offered
             }
             Step::Connecting(mut task) if task.is_finished() => match task.join() {
-                Some(Ok(Ok(link))) => {
+                Some(Ok((Ok(link), edition))) => {
+                    online.editions = vec![edition];
                     online.lobby_peer = Some(link.peer().ip());
                     online.key = match crate::identity::load_or_create() {
                         Ok(key) => Some(std::sync::Arc::new(key)),
@@ -1081,7 +1089,7 @@ impl Session {
                 }
                 other => {
                     let why = match other {
-                        Some(Ok(Err(e))) => format!("{e:#}"),
+                        Some(Ok((Err(e), _))) => format!("{e:#}"),
                         _ => "the connection thread stopped".to_string(),
                     };
                     self.online = Some(online);

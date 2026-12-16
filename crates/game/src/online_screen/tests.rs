@@ -9,6 +9,7 @@ fn strings() -> StringTable {
 
 fn room(id: u32, owner: &str, members: u8, joinable: bool) -> RoomInfo {
     RoomInfo {
+        differing: Vec::new(),
         id,
         owner: owner.into(),
         settings: RoomSettings {

@@ -5,6 +5,7 @@
 //! **Ours, chosen, not measured** (Omega's own `Game List` and `GameLobby` are the model for
 //! what is on them, `docs/networking/online-lobby.md`, part 1).
 
+use oag_net::race_mods::Lacking;
 use oag_net::wire::board::Board;
 use oag_net::wire::online::{Member, Phase, RoomInfo, RoomSettings, Snapshot};
 use oag_ui::language::StringTable;
@@ -92,16 +93,19 @@ pub fn room_label(room: &RoomInfo, strings: &StringTable) -> String {
 
 /// The line under the title while the cursor is on a room: its circuit, class and mode, what
 /// the PLAYER-HOSTED mark means, or why the room cannot be joined (the mods it needs and this
-/// machine lacks, by name).
+/// machine lacks or has another version of, by name).
 #[must_use]
 pub fn room_line(
     room: &RoomInfo,
     strings: &StringTable,
     track_name: &dyn Fn(&str) -> Option<String>,
 ) -> String {
-    if !room.missing.is_empty() {
-        let absent: Vec<_> = room.missing.iter().collect();
-        return crate::lan_list::missing_line(&absent, strings);
+    let lacked = Lacking {
+        absent: room.missing.iter().collect(),
+        differing: room.differing.iter().collect(),
+    };
+    if !lacked.is_empty() {
+        return crate::lan_list::missing_line(&lacked, strings);
     }
     if !room.joinable {
         return say(
@@ -426,6 +430,7 @@ pub fn room_info(
         joinable: true,
         player_hosted: false,
         missing: Vec::new(),
+        differing: Vec::new(),
     };
     room_line(&info, strings, track_name)
 }

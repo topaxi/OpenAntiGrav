@@ -8,36 +8,71 @@
 //! can join says its circuit there. **Chosen, not measured.**
 
 use oag_net::discovery::{Advert, Compat, Local, compat};
+use oag_net::race_mods::{Lacking, lacking};
 use oag_replay::RaceMod;
-use oag_replay::missing;
 use oag_ui::language::StringTable;
 use oag_ui_screens::join::Join;
 
-/// The reason line for mods a host lists that this machine does not have, each by name and id.
+/// The reason line for the mods a host lists that this machine cannot mount: first those it
+/// has another version of, each by name, id and the host's version, then those it lacks, by
+/// name and id.
 #[must_use]
-pub fn missing_line(absent: &[&RaceMod], strings: &StringTable) -> String {
-    let names = absent
-        .iter()
-        .map(|m| format!("{} ({})", m.name, m.id).to_uppercase());
-    lacking(names, strings)
+pub fn missing_line(lacked: &Lacking<'_>, strings: &StringTable) -> String {
+    let other = (!lacked.differing.is_empty()).then(|| {
+        said(
+            "OAG_LAN_ROW_OTHER_VERSION_MODS",
+            "YOU HAVE ANOTHER VERSION OF:",
+            lacked.differing.iter().map(|m| m.label().to_uppercase()),
+            strings,
+        )
+    });
+    let absent = (!lacked.absent.is_empty()).then(|| {
+        lacks(
+            lacked
+                .absent
+                .iter()
+                .map(|m| format!("{} ({})", m.name, m.id).to_uppercase()),
+            strings,
+        )
+    });
+    other
+        .into_iter()
+        .chain(absent)
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
-/// [`missing_line`] by id alone, for a line with less room than a list screen's: the REPLAYS
+/// The lacking mods by id alone, for a line with less room than a list screen's: the REPLAYS
 /// row's, which cuts at the edge.
 #[must_use]
 pub fn missing_ids_line(absent: &[&RaceMod], strings: &StringTable) -> String {
-    lacking(absent.iter().map(|m| m.id.to_uppercase()), strings)
+    lacks(absent.iter().map(|m| m.id.to_uppercase()), strings)
 }
 
-fn lacking(names: impl Iterator<Item = String>, strings: &StringTable) -> String {
+fn lacks(names: impl Iterator<Item = String>, strings: &StringTable) -> String {
+    said(
+        "OAG_LAN_ROW_MISSING_MODS",
+        "YOU LACK THE MOD:",
+        names,
+        strings,
+    )
+}
+
+fn said(
+    id: &str,
+    english: &str,
+    names: impl Iterator<Item = String>,
+    strings: &StringTable,
+) -> String {
     format!(
         "{} {}",
-        strings.get_or_fallback("OAG_LAN_ROW_MISSING_MODS", "YOU LACK THE MOD:"),
+        strings.get_or_fallback(id, english),
         names.collect::<Vec<_>>().join(", ")
     )
 }
 
-/// Whether the only thing between this machine and `host` is race mods it does not have,
+/// Whether the only thing between this machine and `host` is race mods it does not have as
+/// the host has them,
 /// which the host may send: a free seat, the same title and build, and a mod list that hashes
 /// as the host says.
 #[must_use]
@@ -45,14 +80,14 @@ pub fn fetchable(local: &Local<'_>, host: &Advert) -> bool {
     compat(local, host) == Compat::OtherContent
         && host.people < host.max
         && oag_net::race_mods::overall_hash(&host.mods) == host.content
-        && !missing(&host.mods, local.installed).is_empty()
+        && !lacking(&host.mods, local.installed).is_empty()
 }
 
 /// The reason line for a state that cannot be joined, `None` for [`Compat::Joinable`].
-/// `absent` are the mods the host lists that this machine does not have: they name a
-/// content difference.
+/// `lacked` are the mods the host lists that this machine cannot mount: they name a content
+/// difference.
 #[must_use]
-pub fn reason(state: Compat, absent: &[&RaceMod], strings: &StringTable) -> Option<String> {
+pub fn reason(state: Compat, lacked: &Lacking<'_>, strings: &StringTable) -> Option<String> {
     let say = |id: &str, english: &str| strings.get_or_fallback(id, english).to_string();
     match state {
         Compat::Joinable => None,
@@ -61,7 +96,7 @@ pub fn reason(state: Compat, absent: &[&RaceMod], strings: &StringTable) -> Opti
             "A DIFFERENT TITLE OR PRESSING, OR YOU LACK THIS TITLE'S IMAGE",
         )),
         Compat::OtherVersion => Some(say("OAG_LAN_ROW_VERSION", "A DIFFERENT VERSION")),
-        Compat::OtherContent if !absent.is_empty() => Some(missing_line(absent, strings)),
+        Compat::OtherContent if !lacked.is_empty() => Some(missing_line(lacked, strings)),
         Compat::OtherContent => Some(say("OAG_LAN_ROW_CONTENT", "DIFFERENT MODS OR CONTENT")),
         Compat::Full => Some(say("OAG_LAN_ROW_FULL", "FULL")),
     }
@@ -119,8 +154,8 @@ pub fn fill(
             .zip(&states)
             .map(|(host, state)| {
                 // A joinable host says its circuit; the others, why they cannot be joined.
-                let absent = missing(&host.mods, local.installed);
-                reason(*state, &absent, strings)
+                let lacked = lacking(&host.mods, local.installed);
+                reason(*state, &lacked, strings)
                     .or_else(|| Some(host.track.to_uppercase()).filter(|t| !t.is_empty()))
             })
             .collect(),

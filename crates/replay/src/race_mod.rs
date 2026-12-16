@@ -1,5 +1,4 @@
-//! [`RaceMod`]: one race-changing mod as ADR-0103 identifies it, by the content of the files
-//! that change a race. A network room lists these (`oag_net::race_mods`), and a replay header
+//! [`RaceMod`]: one race-changing mod, identified by its files (ADR-0103, ADR-0119). A network room lists these (`oag_net::race_mods`), and a replay header
 //! carries them so a rebuild mounts the same set
 //! (`docs/architecture/adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md`,
 //! `docs/formats/replay-file.md`, "Race mods").
@@ -9,17 +8,20 @@
 
 use serde::{Deserialize, Serialize};
 
-/// A mod's content hash: SHA-256 over the files that change a race. The identity of an entry.
+/// SHA-256 over a mod's files: [`RaceMod::hash`] and [`RaceMod::whole`].
 pub type ContentHash = [u8; 32];
 
 /// One race-changing mod a race ran.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct RaceMod {
-    /// The identity: what an installed copy must match. In a header, sixty-four lower-case hex
+    /// What a rebuild of a recording compares: the files that change a race. In a header, sixty-four lower-case hex
     /// digits under `sha256`.
     #[serde(rename = "sha256", with = "hex32")]
     pub hash: ContentHash,
+    /// What a network race compares: every file of the mod. A recording does not keep it.
+    #[serde(skip)]
+    pub whole: ContentHash,
     /// The simulation option picks that are not the default, as `(row, value)`.
     pub picks: Vec<(u8, u8)>,
     /// The manifest's id. Descriptive: shown, never compared.

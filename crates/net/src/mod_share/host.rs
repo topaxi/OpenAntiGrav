@@ -5,7 +5,7 @@
 use std::sync::{Arc, OnceLock};
 
 use oag_mod::share::{Limits, NotShareable, has_code, not_shareable, package};
-use oag_raceplay::race_mods::mounting::content_hash;
+use oag_raceplay::race_mods::mounting::whole_hash;
 use oag_replay::{ContentHash, RaceMod};
 
 use super::CHUNK;
@@ -33,7 +33,7 @@ pub struct Shelf {
 }
 
 impl Shelf {
-    /// Starts packing `listed`, each found among `installed` by content hash. An entry with
+    /// Starts packing `listed`, each found among `installed` by whole-mod hash. An entry with
     /// none installed is not offered.
     #[must_use]
     pub fn new(listed: Vec<RaceMod>, installed: Vec<oag_mod::Mod>) -> Self {
@@ -57,13 +57,13 @@ impl Shelf {
 }
 
 fn pack(listed: &[RaceMod], installed: &[oag_mod::Mod]) -> Vec<Arc<Stock>> {
-    let hashes: Vec<ContentHash> = installed.iter().map(content_hash).collect();
+    let hashes: Vec<ContentHash> = installed.iter().map(whole_hash).collect();
     listed
         .iter()
         .filter_map(|entry| {
-            let at = hashes.iter().position(|h| *h == entry.hash)?;
+            let at = hashes.iter().position(|h| *h == entry.whole)?;
             let module = &installed[at];
-            let (package, bytes) = match stock_of(module, entry.hash) {
+            let (package, bytes) = match stock_of(module, entry.whole) {
                 Ok(bytes) => {
                     let package = Package {
                         size: bytes.len() as u64,
@@ -82,7 +82,7 @@ fn pack(listed: &[RaceMod], installed: &[oag_mod::Mod]) -> Vec<Arc<Stock>> {
             };
             Some(Arc::new(Stock {
                 offer: Offered {
-                    hash: entry.hash,
+                    whole: entry.whole,
                     name: module.manifest.name.clone(),
                     version: module.manifest.version.to_string(),
                     authors: module.manifest.authors.clone(),
@@ -102,7 +102,7 @@ fn stock_of(module: &oag_mod::Mod, listed: ContentHash) -> Result<Vec<u8>, NotSh
     let bytes = package(module, Limits::LAN)?;
     let packed = oag_mod::Mod::from_zip_bytes(&module.label(), bytes.as_slice().into())
         .map_err(|_| NotShareable::Unreadable)?;
-    if content_hash(&packed) != listed {
+    if whole_hash(&packed) != listed {
         return Err(NotShareable::Unreadable);
     }
     Ok(bytes)
@@ -153,7 +153,7 @@ impl Session {
                     .ready()
                     .into_iter()
                     .flatten()
-                    .find(|s| s.offer.hash == hash && s.offer.package.is_ok())
+                    .find(|s| s.offer.whole == hash && s.offer.package.is_ok())
                     .filter(|_| self.asked.iter().flatten().any(|h| *h == hash))
                     .ok_or("that mod was not on offer")?;
                 self.taken.push(hash);
@@ -181,7 +181,7 @@ impl Session {
                 .map(|hash| {
                     stock
                         .iter()
-                        .find(|s| s.offer.hash == *hash)
+                        .find(|s| s.offer.whole == *hash)
                         .map(|s| s.offer.clone())
                         .ok_or_else(|| "the host does not list that mod".to_string())
                 })
@@ -199,7 +199,7 @@ impl Session {
             let end = (*offset + CHUNK).min(stock.bytes.len());
             link.send_reliable(
                 Message::Chunk {
-                    hash: stock.offer.hash,
+                    whole: stock.offer.whole,
                     offset: *offset as u64,
                     data: stock.bytes[*offset..end].to_vec(),
                 }

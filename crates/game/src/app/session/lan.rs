@@ -27,6 +27,7 @@ use log::{error, info, warn};
 use oag_gameplay::input::Button;
 use oag_net::discovery::{Browser, Found};
 use oag_net::lan::{Config, Hosted, Phase};
+use oag_net::race_mods::{Installed, lacking};
 use oag_thread::Task;
 use oag_ui::menu::nav::Nav;
 use oag_ui_screens::join::{Event, Join, Labels};
@@ -51,6 +52,10 @@ enum Step {
     ShipPick,
     /// HOST GAME walking the RACE page, Track Select and Ship Select; nothing runs yet.
     Settings,
+    /// Reading the host's mods (off the frame thread) before the lobby opens.
+    Preparing {
+        task: Task<anyhow::Result<share::Prepared>>,
+    },
     /// The lobby: the host runs, and this machine is its first client.
     Lobby {
         hosted: Hosted,
@@ -94,10 +99,6 @@ pub(crate) struct LanFacts {
     platform: String,
     content: u64,
     race: crate::mods::race_mods::RaceFacts,
-    /// The content hashes of the mods LAN hosts have sent this machine before.
-    received: Vec<oag_replay::ContentHash>,
-    /// Those and the installed ones: what a LAN join can mount.
-    at_hand: Vec<oag_replay::ContentHash>,
 }
 
 impl LanFacts {
@@ -108,7 +109,7 @@ impl LanFacts {
             title: &self.title,
             platform: &self.platform,
             content: self.content,
-            installed: &self.at_hand,
+            installed: &self.race.installed,
         }
     }
 }
@@ -189,31 +190,47 @@ impl Session {
         }
     }
 
-    /// This machine as discovery's compatibility check sees it.
-    fn lan_facts(&self) -> LanFacts {
-        let title = self.shell.as_ref().map_or("", |s| s.title.name).to_string();
-        let race = crate::mods::Mods::load(&self.settings.mods)
-            .map(|mods| mods.race_facts(&title, &self.settings.mod_settings))
-            .unwrap_or_default();
-        let received = crate::mods::race_mods::received_cache().all_named();
-        let mut at_hand = race.installed.clone();
-        at_hand.extend_from_slice(&received);
-        LanFacts {
-            received,
-            at_hand,
-            content: race.content(),
-            title,
-            platform: self
-                .shell
-                .as_ref()
-                .map_or_else(String::new, |s| s.platform.to_string()),
-            race,
-        }
+    /// Starts gathering [`LanFacts`] on a worker: it reads the mods, and hashes their files.
+    fn gather_lan_facts(&self) -> Task<LanFacts> {
+        let shell = self.shell.as_ref();
+        let title = shell.map_or("", |s| s.title.name).to_string();
+        let platform = shell.map_or_else(String::new, |s| s.platform.to_string());
+        let switches = self.settings.mods.clone();
+        let picks = self.settings.mod_settings.clone();
+        Task::spawn("lan-facts", move || {
+            let race = crate::mods::Mods::load(&switches)
+                .map(|mods| mods.race_facts(&title, &picks))
+                .unwrap_or_default();
+            LanFacts {
+                content: race.content(),
+                title,
+                platform,
+                race,
+            }
+        })
     }
 
-    /// The host's launch: `self.race_options` is the race the pages describe. Starts the host
-    /// and opens the lobby.
+    /// The host's launch: `self.race_options` is the race the pages describe. Reads the host's
+    /// mods on a worker, then [`Self::open_lan_lobby_with`] opens the lobby.
     pub(crate) fn open_lan_lobby(&mut self) {
+        let Some(shell) = self.shell.as_ref() else {
+            return;
+        };
+        let title = shell.title.name.to_string();
+        let platform = shell.platform.to_string();
+        let switches = self.settings.mods.clone();
+        let picks = self.settings.mod_settings.clone();
+        let task = Task::spawn("lan-host-mods", move || {
+            share::prepare(title, platform, &switches, &picks)
+        });
+        self.lan = Some(Lan {
+            step: Step::Preparing { task },
+        });
+        self.show_waiting_screen(self.lan_say("OAG_LAN_STARTING", "STARTING..."));
+    }
+
+    /// Starts the host and opens the lobby.
+    fn open_lan_lobby_with(&mut self, prepared: share::Prepared) {
         let Some(mut options) = self.race_options.clone() else {
             return;
         };
@@ -244,16 +261,13 @@ impl Session {
         }
         let mut params = lan_params(&title, &options, self.scheme, seed());
         let name = player_name();
-        let facts = self.lan_facts();
+        let share::Prepared {
+            facts,
+            layering,
+            installed,
+        } = prepared;
         params.mods = facts.race.mods.clone();
-        let layering = match crate::mods::race_mods::layering_for(&self.settings.mods, &params) {
-            Ok(layering) => layering,
-            Err(e) => {
-                error!("lan: cannot host: {e:#}");
-                self.lan = None;
-                return;
-            }
-        };
+        let shelf = share::shelf(&facts.race.mods, installed);
         self.lan_facts = Some(facts);
         let facts = self.lan_facts.as_ref().expect("set just above");
         self.lan_team = options.team.clone().unwrap_or_default();
@@ -268,7 +282,7 @@ impl Session {
             layering: Some(layering),
             port: oag_net::lan::DEFAULT_PORT,
             discovery_port: oag_net::discovery::PORT,
-            share: Some(share::shelf(&self.settings.mods, &title, &facts.race.mods)),
+            share: Some(shelf),
         };
         let (hosted, own_link) = match Hosted::spawn(config) {
             Ok(started) => started,
@@ -339,7 +353,8 @@ impl Session {
                 return;
             }
         };
-        self.lan_facts = Some(self.lan_facts());
+        self.lan_facts = None;
+        self.lan_gathering = Some(self.gather_lan_facts());
         self.lan = Some(Lan {
             step: Step::Browse {
                 browser,
@@ -381,6 +396,7 @@ impl Session {
         self.cancel_lan_transfer();
         self.close_lan_prompt();
         self.lan = None;
+        self.lan_gathering = None;
         self.net = None;
         self.close_lan_screen();
         self.resupply_race_modes();
@@ -530,18 +546,14 @@ impl Session {
     fn lan_missing_mods(
         &self,
         params: &oag_net::wire::RaceParams,
-        received: &[oag_replay::ContentHash],
+        received: &[Installed],
     ) -> Option<String> {
         let shell = self.shell.as_ref()?;
-        let mut installed = crate::mods::Mods::load(&self.settings.mods)
-            .map(|mods| {
-                mods.race_facts(&params.title, &self.settings.mod_settings)
-                    .installed
-            })
-            .unwrap_or_default();
+        let facts = self.lan_facts.as_ref()?;
+        let mut installed = facts.race.installed.clone();
         installed.extend_from_slice(received);
-        let absent = oag_replay::missing(&params.mods, &installed);
-        (!absent.is_empty()).then(|| crate::lan_list::missing_line(&absent, &shell.strings))
+        let lacked = lacking(&params.mods, &installed);
+        (!lacked.is_empty()).then(|| crate::lan_list::missing_line(&lacked, &shell.strings))
     }
 
     /// A host row was chosen: refused by name when it plays another title, else connected to.
@@ -567,13 +579,16 @@ impl Session {
             .is_some_and(|facts| crate::lan_list::fetchable(&facts.local(), &host.advert));
         if state != oag_net::discovery::Compat::Joinable && !fetchable {
             // The row is unselectable already; this is the same answer for a stale list.
-            let absent = self.lan_facts.as_ref().map_or_else(Vec::new, |facts| {
-                oag_replay::missing(&host.advert.mods, &facts.race.installed)
-            });
+            let lacked = self
+                .lan_facts
+                .as_ref()
+                .map_or_else(Default::default, |facts| {
+                    lacking(&host.advert.mods, &facts.race.installed)
+                });
             let hint = self
                 .shell
                 .as_ref()
-                .and_then(|shell| crate::lan_list::reason(state, &absent, &shell.strings))
+                .and_then(|shell| crate::lan_list::reason(state, &lacked, &shell.strings))
                 .unwrap_or_default();
             if let Some(screen) = self.stack.lan_screen_mut() {
                 screen.set_hint(hint);
@@ -650,10 +665,34 @@ impl Session {
                     hint,
                 )
             }
+            Step::Preparing { mut task } => {
+                if !task.is_finished() {
+                    (Step::Preparing { task }, Rows::Seats(Vec::new()), None)
+                } else {
+                    match task.join() {
+                        Some(Ok(Ok(prepared))) => self.open_lan_lobby_with(prepared),
+                        Some(Ok(Err(e))) => {
+                            error!("lan: cannot host: {e:#}");
+                            self.end_lan();
+                        }
+                        _ => {
+                            error!("lan: cannot host: reading the mods stopped");
+                            self.end_lan();
+                        }
+                    }
+                    return;
+                }
+            }
             Step::Browse {
                 mut browser,
                 found: _,
             } => {
+                if let Some(task) = &mut self.lan_gathering
+                    && task.is_finished()
+                {
+                    self.lan_facts = task.join().and_then(Result::ok);
+                    self.lan_gathering = None;
+                }
                 let found = browser.poll();
                 let rows = Rows::Hosts(found.clone());
                 (Step::Browse { browser, found }, rows, None)

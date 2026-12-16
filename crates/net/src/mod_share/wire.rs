@@ -17,8 +17,8 @@ const MAX_AUTHORS: usize = 8;
 /// One mod a host was asked for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Offered {
-    /// Its content hash, as asked.
-    pub hash: ContentHash,
+    /// Its whole-mod hash, as asked.
+    pub whole: ContentHash,
     /// Its name.
     pub name: String,
     /// Its version.
@@ -43,7 +43,7 @@ pub struct Package {
 /// One message of the exchange.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Message {
-    /// Joiner to host: the content hashes it lacks.
+    /// Joiner to host: the whole-mod hashes it lacks.
     Ask(Vec<ContentHash>),
     /// Host to joiner: one entry for each asked.
     Offer(Vec<Offered>),
@@ -52,7 +52,7 @@ pub enum Message {
     /// Host to joiner: the package's bytes from `offset`.
     Chunk {
         /// Which package.
-        hash: ContentHash,
+        whole: ContentHash,
         /// Where `data` starts in it.
         offset: u64,
         /// At most [`super::CHUNK`] bytes.
@@ -95,7 +95,7 @@ impl Message {
                 let count = offers.len().min(MAX_MODS);
                 out.push(u8::try_from(count).unwrap_or(u8::MAX));
                 for offer in &offers[..count] {
-                    out.extend_from_slice(&offer.hash);
+                    out.extend_from_slice(&offer.whole);
                     put_string(&mut out, &offer.name);
                     put_string(&mut out, &offer.version);
                     let authors = &offer.authors[..offer.authors.len().min(MAX_AUTHORS)];
@@ -118,9 +118,13 @@ impl Message {
                 out.push(3);
                 out.extend_from_slice(hash);
             }
-            Self::Chunk { hash, offset, data } => {
+            Self::Chunk {
+                whole,
+                offset,
+                data,
+            } => {
                 out.push(4);
-                out.extend_from_slice(hash);
+                out.extend_from_slice(whole);
                 out.extend_from_slice(&offset.to_le_bytes());
                 out.extend_from_slice(data);
             }
@@ -153,7 +157,7 @@ impl Message {
                 }
                 let mut offers = Vec::new();
                 for _ in 0..count {
-                    let hash = hash(&mut r)?;
+                    let whole = hash(&mut r)?;
                     let name = r.string()?;
                     let version = r.string()?;
                     let authors = (0..r.u8()?).map(|_| r.string()).collect::<Result<_, _>>()?;
@@ -173,7 +177,7 @@ impl Message {
                         _ => return Err(Malformed("unknown refusal")),
                     };
                     offers.push(Offered {
-                        hash,
+                        whole,
                         name,
                         version,
                         authors,
@@ -184,13 +188,17 @@ impl Message {
             }
             3 => Self::Take(hash(&mut r)?),
             4 => {
-                let hash = hash(&mut r)?;
+                let whole = hash(&mut r)?;
                 let offset = r.u64()?;
                 let data = bytes[bytes.len() - r.remaining()..].to_vec();
                 if data.len() > super::CHUNK {
                     return Err(Malformed("chunk too large"));
                 }
-                return Ok(Self::Chunk { hash, offset, data });
+                return Ok(Self::Chunk {
+                    whole,
+                    offset,
+                    data,
+                });
             }
             _ => return Err(Malformed("unknown mod message")),
         };

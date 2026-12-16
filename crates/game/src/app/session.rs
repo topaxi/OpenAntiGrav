@@ -860,6 +860,8 @@ pub(crate) struct Session {
         allow(dead_code, reason = "LAN play is native only")
     )]
     pub(crate) lan_facts: Option<lan::LanFacts>,
+    /// [`Self::lan_facts`] being read on a worker, for the JOIN GAME list.
+    pub(crate) lan_gathering: Option<oag_thread::Task<lan::LanFacts>>,
     /// Who sits in each pane of the layout, the panes counted across the windows from 0: the
     /// seat assignment screen's answer, kept for the race, a race again and a RETURN TO MENU
     /// race until the flow ends ([`Session::sync_multiplayer`]). Empty deals the slots in

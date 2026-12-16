@@ -709,6 +709,7 @@ impl App {
             online: None,
             lan_team: String::new(),
             lan_facts: None,
+            lan_gathering: None,
             pane_people: Vec::new(),
             mp_devices: Vec::new(),
             split_picks: Vec::new(),
