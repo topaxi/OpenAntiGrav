@@ -121,7 +121,8 @@ fn the_grids_rivals_carry_the_sprite_flare_of_the_discs_tuning_file() {
         .expect("2048's tuning carries a query");
     assert_eq!(sprites.law.occluder_radius, 1.2);
     assert_eq!(sprites.law.size_clamp, 0.55);
-    // The query sits 0.75 units behind each flare.
+    // Ours centres the query 0.75 units behind each flare: chosen, the original's is elsewhere
+    // (`engine-flare.md`, "Where the query sits").
     for craft in &sprites.crafts {
         let behind = (craft.probe - craft.centre).length();
         assert!((behind - 0.75).abs() < 1e-4, "{behind}");

@@ -665,7 +665,9 @@ pub const SPRITE_DISTANCE_SCALE: f32 = 1.0;
 /// 2048's ramp-in rate, per second (`engine-flare.md`, "The draw").
 pub const SPRITE_RAMP_RATE: f32 = 5.0;
 
-/// 2048's query centre sits this far behind the flare along the node's axis (`engine-flare.md`).
+/// How far behind the flare, along the nozzle axis, ours centres 2048's visibility query.
+/// **Chosen, not measured**: the original's centre is read and lies into the hull, and waits for
+/// the query's primitive (`engine-flare.md`, "Where the query sits").
 pub const SPRITE_QUERY_OFFSET: f32 = 0.75;
 
 /// 2048's alpha cut-off on the query's ratio: at or below it nothing is drawn.
@@ -954,7 +956,8 @@ impl Sprite {
     /// and `+0x194` chases it - measured cycling 10..1 on every AI flare live
     /// (engine-trail.md "Tenth session"). The jitter is re-drawn every tick;
     /// the original keeps it at `+0x25c` and how often that word is rewritten
-    /// is not read, so the cadence is this engine's.
+    /// is not read on HD, so the cadence is this engine's. 2048 draws it once per update of 30 a
+    /// second (`engine-flare.md`, "Where the query sits"); ours redraws it every tick there too.
     ///
     /// `next` supplies uniform randoms in `0..1` - the caller's seeded
     /// per-craft stream, never OS entropy.

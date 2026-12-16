@@ -21,6 +21,8 @@ The law, the tuning file and what ours draws are on
   `+0x30` and the vertex buffers at `+0x9c` / `+0xc`), and what depth the pass tests against. Then wire centre and
   primitive together. This is what is left of "too static": the centre rival on the Mall grid sits on the 0.75 cap in
   ours and at about 0.5 in the original.
+- **Jitter cadence (ready to wire).** The original draws 2048's radius jitter 30 times a second, ours 60; the draw
+  shares `exhaust_rng`, so keep its consumption in mind (`engine-flare.md`, "Where the query sits").
 - **2048's speed widening (measure).** Ours' view scale peaks at 1.39 against the original's 1.49, runs not aligned.
 - **Visibility ratio: wired 2026-12-16** (same-frame, on the GPU, in the sun flare's pass; the original's is a hardware
   query read about two frames late, so ours answers a frame or two sooner).

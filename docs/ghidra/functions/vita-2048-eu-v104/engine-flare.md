@@ -346,6 +346,14 @@ original reads 0.26 to 0.99). With the radius doubled to 1.2, a diagnostic only,
 and vertex buffers decide the extent; what depth is in the buffer when the pass runs is unread too. Neither the radius
 nor a shape was fitted.
 
+**Omega: not checkable.** Its flare update is unread, shadPS4 gives no memory readout to measure where its query
+centre lands, and `1.5`, `2.0` and `0.75` are too common for a constant census to say anything. Reading its update in
+`eboot.bin` is open.
+
+**The jitter's cadence differs.** `EngineFlare_Update` draws the jitter once per update, and the Vita updates a craft 30
+times a second ("The start delay"); ours redraws it on every 60 Hz tick. Not wired: a different cadence changes how fast
+the craft's shared exhaust random stream is consumed.
+
 ## The alpha, ours beside the original (2026-12-16)
 
 `2048 - Event 2`, lit flares only (query ratio above 0.1). Ours is read back from the occlusion target with a throwaway
@@ -402,7 +410,8 @@ reset); the clamp hid it. With the query's ratio in the product the value drops 
 texel per craft slot next to the sun's, in the same pass, on the frame it is drawn: the share of a 32 x 32 grid over a
 disc whose depth passes `probe depth <= scene depth` (samples off the frame fail). The disc is the authored
 `Flare Occluder Radius` 1.2 (radius 0.6, as the sun's disc takes `size / 2`) at the flare moved 0.75 world units back
-along the node, projected like the sun's probe. Nothing is read back to the CPU and nothing waits for the GPU. 2048's
+along the node (**ours, chosen**; the original's centre is elsewhere, "Where the query sits"), projected like the
+sun's probe. Nothing is read back to the CPU and nothing waits for the GPU. 2048's
 sprite quads leave the shared mesh pass for the sun flare's pass over the resolved scene, depth-tested there against the
 same depth (less, no write): `sun_flare.wesl` takes `alpha = min(base * ratio, Opacity Max)`, draws nothing at a ratio
 of 0.1 or less, then sizes the quad by `Radius Min + jitter * Max Radius Jitter + Radius * alpha` and the `Flare Size
