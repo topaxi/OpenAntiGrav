@@ -99,6 +99,8 @@ struct Started {
     authored: Vec<Option<oag_livery::engine_light::EngineLight>>,
     craft: Vec<oag_mesh::mesh_render::SpuLight>,
     track: Vec<oag_mesh::mesh_render::SpuLight>,
+    /// The inner and outer distance the race hears a Cannon shot in, on a title that authors one.
+    cannon_range: Option<(f32, f32)>,
 }
 
 fn started(source: String, track: &str, team: &str) -> Started {
@@ -123,6 +125,10 @@ fn started(source: String, track: &str, team: &str) -> Started {
         authored,
         craft: race.hd_craft_spu_lights(),
         track: race.hd_spu_lights(),
+        cannon_range: race
+            .sounds()
+            .range(oag_gameplay::cue::Cue::Cannon)
+            .map(|range| range.distances()),
     }
 }
 
@@ -169,6 +175,7 @@ fn an_omega_2048_era_craft_on_a_2048_circuit_casts_the_wide_dim_red_light_and_th
     );
     // Not bound to the track alone: the circuit's switch is on, so the track takes the same.
     assert_eq!(run.track.len(), run.craft.len());
+    assert_eq!(run.cannon_range, None, "only 2048 is wired");
 }
 
 #[test]
@@ -215,6 +222,11 @@ fn a_2048_native_craft_is_the_wide_dim_red_light_and_the_strip_gate_is_open() {
     );
     assert!(run.authored[0].unwrap().strip_circuit);
     assert!(some_light_is(&run, ERA_2048));
+    assert_eq!(
+        run.cannon_range,
+        Some((35.0, 125.0)),
+        "the race read `GlobalAudioConfig.xml`'s `ShipEngine`"
+    );
 }
 
 #[test]

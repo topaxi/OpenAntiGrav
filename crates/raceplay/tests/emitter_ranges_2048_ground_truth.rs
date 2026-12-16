@@ -201,8 +201,8 @@ fn pair(scene: &Scene, name: &str) -> Option<[(Vec<f32>, usize); 2]> {
 
 #[test]
 #[ignore = "needs the extracted Vita package in data/extracted/vita/"]
-fn a_rocket_that_flies_away_takes_its_launch_along_and_ends_at_three_hundred() {
-    // 140 units a second away from the ear, as a rocket does from the craft that fired it.
+fn a_rocket_that_flies_away_is_silent_past_three_hundred() {
+    // The travel loop is what rings longest here. 140 units a second away from the ear, as a rocket does from the craft that fired it.
     let away = Scene {
         cue: Cue::Rocket,
         craft: |_| 10.0,
@@ -214,6 +214,23 @@ fn a_rocket_that_flies_away_takes_its_launch_along_and_ends_at_three_hundred() {
     // 300 units are reached 2.07 s in.
     assert!((1_900..2_200).contains(&with.1), "{} ms", with.1);
     assert!(without.1 > with.1, "{} ms without", without.1);
+}
+
+/// So fast that the range ends inside the launch shot, which then is what would ring on.
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn a_launch_rides_its_rocket_and_ends_with_it_out_of_range() {
+    let fast = Scene {
+        cue: Cue::Rocket,
+        craft: |_| 10.0,
+        rocket: Some(|t| Some(10.0 + 1_000.0 * t)),
+    };
+    let Some([with, without]) = pair(&fast, "rocket-fast") else {
+        return;
+    };
+    // 300 units are reached 290 ms in.
+    assert!((250..400).contains(&with.1), "{} ms", with.1);
+    assert!(without.1 > with.1 + 200, "{} ms without", without.1);
 }
 
 #[test]
