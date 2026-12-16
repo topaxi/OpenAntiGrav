@@ -35,6 +35,9 @@ struct Params {
 // The sky and an empty pixel are drawn at depth 1.0.
 const FAR: f32 = 0.99999;
 const GRID: i32 = 32;
+// A sphere's grid, about 200 rays in its picture. Coarser than the sun's because this loop runs
+// after the sun's in the same wave, so its length is added to the pass.
+const SPHERE_GRID: i32 = 16;
 
 @vertex
 fn vs_main(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
@@ -99,9 +102,9 @@ fn sphere(slot: i32) -> f32 {
     let v = params.viewport;
     var passed = 0.0;
     var total = 0.0;
-    for (var j = 0; j < GRID; j++) {
-        for (var i = 0; i < GRID; i++) {
-            let cell = (vec2<f32>(f32(i), f32(j)) + 0.5) / f32(GRID);
+    for (var j = 0; j < SPHERE_GRID; j++) {
+        for (var i = 0; i < SPHERE_GRID; i++) {
+            let cell = (vec2<f32>(f32(i), f32(j)) + 0.5) / f32(SPHERE_GRID);
             let ndc = mix(span.xy, span.zw, cell);
             let ray = vec3<f32>((ndc + params.lens.zw) / params.lens.xy, -1.0);
             // The ray's closest approach to the centre, then back to the near face.
