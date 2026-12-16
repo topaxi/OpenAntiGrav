@@ -15,13 +15,14 @@
 #   done the prebuild is stopped (a half-done cargo build is safe to stop) so the gate
 #   does the rest at its own priority.
 # - Before it queues, `gate-affected` and `check` run `just gate-early` (every check that
-#   compiles nothing), at low priority; a failure ends the run there. A prebuild whose
+#   compiles nothing); a failure ends the run there. While the lock is busy they run in a
+#   scope of idle CPU weight, because `nice` says nothing between two terminals' cgroups. A prebuild whose
 #   clippy step fails ends the wait too, if the tree is still the one it saw. Neither
 #   removes a check from the locked run, which judges the tree as it is then.
 # - Every run appends a row to `$HOME/.cache/oag/gate-times.tsv`: when, who (the
 #   worktree), the recipe, seconds waited, seconds held, prebuild state, exit code and
 #   the load average at the start of the hold, and the failed recipes (comma separated,
-#   empty when green). A run ended before it took the lock has `early` or `clippy-red`
+#   empty when green) and the seconds `gate-early` took. A run ended before it took the lock has `early` or `clippy-red`
 #   as its prebuild state and 0 seconds held.
 #
 # `OAG_GIT_HASH` and `OAG_BUILD_DATE` are fixed for the run (as `just test-data` fixes
@@ -61,8 +62,8 @@ tree_id() {
 prep_failed() { [ -n "$prep_red" ] && [ -e "$prep_red" ] && [ "$(cat "$prep_red.tree" 2>/dev/null)" = "$(tree_id)" ]; }
 # record WAITED HELD STATE EXIT LOAD FAILED
 record() {
-    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -Is)" "$(basename "$PWD")" "$recipe" \
-        "$1" "$2" "$3" "$4" "$5" "$6" >>"$times"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -Is)" "$(basename "$PWD")" "$recipe" \
+        "$1" "$2" "$3" "$4" "$5" "$6" "${OAG_GATE_EARLY_S:-}" >>"$times"
 }
 # Runs `just "$@"` with its stderr copied to the file, to name the recipes that failed.
 failed_recipes() { sed -nE 's/.*error: [Rr]ecipe `([A-Za-z0-9_-]+)` (failed|was terminated).*/\1/p' "$1" 2>/dev/null | sort -u | paste -sd, -; }
@@ -161,6 +162,7 @@ entered=$(mktemp -u -p "$(oag_tmp_root)")
 cancel=$(mktemp -u -p "$(oag_tmp_root)")
 prep_red=$(mktemp -u -p "$(oag_tmp_root)")
 export OAG_GATE_ENTERED=$entered OAG_GATE_CANCEL=$cancel OAG_GATE_PREP_RED=$prep_red
+unset OAG_GATE_EARLY_S
 prep_pid=0
 waiter=0
 
@@ -187,22 +189,31 @@ if [ -n "$early" ]; then
     err=$(mktemp -p "$(oag_tmp_root)")
     began=$SECONDS
     echo "gate-run: checks that need no lock (just gate-early)" >&2
+    # Nobody to slow down when the lock is free. Otherwise the holder is in another
+    # terminal's cgroup, where only the cgroup's own weight counts.
+    low=()
+    if ! flock -n -o "$lock" true; then
+        low=(nice -n 19 ionice -c 3)
+        scope_idle=(systemd-run --user --scope -q -p CPUWeight=idle)
+        if "${scope_idle[@]}" true 2>/dev/null; then low=("${scope_idle[@]}" "${low[@]}"); fi
+    fi
     set -m
-    nice -n 19 ionice -c 3 just gate-early >"$err" 2>&1 </dev/null &
+    "${low[@]}" just gate-early >"$err" 2>&1 </dev/null &
     early_pid=$!
     set +m
     wait "$early_pid"
     rc=$?
     early_pid=0
+    export OAG_GATE_EARLY_S=$((SECONDS - began))
     if [ "$rc" -ne 0 ]; then
         cat "$err" >&2
         record 0 0 early "$rc" "$(cut -d' ' -f1 /proc/loadavg)" "$(failed_recipes "$err")"
         rm -f "$err"
-        echo "gate-run: gate-early failed after $((SECONDS - began))s, exit $rc; the lock was not asked for" >&2
+        echo "gate-run: gate-early failed after ${OAG_GATE_EARLY_S}s, exit $rc; the lock was not asked for" >&2
         exit "$rc"
     fi
     rm -f "$err"
-    echo "gate-run: gate-early passed in $((SECONDS - began))s" >&2
+    echo "gate-run: gate-early passed in ${OAG_GATE_EARLY_S}s" >&2
 fi
 
 # A free lock is taken at once, with nothing prebuilt (flock exits 111 when it is busy).

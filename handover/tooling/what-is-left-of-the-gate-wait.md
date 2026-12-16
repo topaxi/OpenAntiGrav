@@ -15,8 +15,12 @@ has the split of two days of gate time and what the pass record now saves.
 ## Open
 
 - **The red-gate projection is unmeasured.** Red `gate-affected` holds should be
-  46 % of 2026-12-15/16's 7,753 s or less (`gate-wall-time.md`, "A red gate is
+  45 % of 2026-12-15/16's 7,501 s or less (`gate-wall-time.md`, "A red gate is
   found before it queues"). Rows now name the failed recipe in column 9.
+- **The prebuild competes with a holder in another terminal.** `chrt -i` does not
+  cross cgroups (`gate-wall-time.md`, "`nice` does not cross terminals"). An
+  idle-weight scope would fix it but may leave more of the build under the lock;
+  measure both holds before changing it.
 - **A free lock prebuilds nothing**, so a red clippy still costs a full hold then.
 - **A record does not travel between worktrees.** `env!("CARGO_MANIFEST_DIR")`
   is baked into the test binaries (`strings` of `oag-disc::it` shows the

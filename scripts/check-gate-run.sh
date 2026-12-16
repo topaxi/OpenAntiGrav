@@ -41,6 +41,7 @@ wait_file() {
 echo "$* hash=$OAG_GIT_HASH data=${OAG_REQUIRE_GAME_DATA:-unset}" >>"$FAKE_LOG"
 case "$1" in
     gate-early)
+        echo "early-nice $(nice)" >>"$FAKE_LOG"
         if [ -e "$FAKE_DIR/early-bad" ]; then
             echo 'error: Recipe `check-size` failed on line 1 with exit code 3' >&2
             exit 3
@@ -144,6 +145,8 @@ prep_group_gone() { ! group_alive "$(cat "$tmp/prep.pid")"; }
 gone() { local p; for p in "$@"; do ! kill -0 "$p" 2>/dev/null || return 1; done; }
 
 run gate-affected || fail "a free lock failed"
+logged "^early-nice $(nice)\$" || fail "free lock: the early checks were niced"
+[ -n "$(col 1 10)" ] || fail "no early seconds recorded"
 grep -q '^gate-affected hash=test-data data=unset$' "$FAKE_LOG" || fail "free lock: wrong environment"
 grep -q gate-prep "$FAKE_LOG" && fail "free lock: prebuilt"
 [ "$(col 1 6)" = none ] || fail "free lock: prebuild state $(col 1 6)"
@@ -267,6 +270,7 @@ rm -f "$tmp/early-bad"
 hold_lock
 PREP_SLEEP=60 start_run gate-affected
 wait_for "the gate to wait on the lock" 'waiting'
+logged '^early-nice 19$' || fail "busy lock: the early checks were not niced"
 : >"$tmp/tree-bad"
 release
 finish_run; [ $? -eq 4 ] || fail "a tree that broke after the early checks passed"

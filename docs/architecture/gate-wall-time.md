@@ -13,7 +13,7 @@ and how to read the log that now records every hold.
 `$HOME/.cache/oag/gate-times.tsv` (no header):
 
 ```
-when  worktree  recipe  waited_s  held_s  prebuild  exit_code  load_1min  failed
+when  worktree  recipe  waited_s  held_s  prebuild  exit_code  load_1min  failed  early_s
 ```
 
 `prebuild` is `none` (no prebuild: the lock was free, or the recipe has none),
@@ -22,10 +22,10 @@ came first and the prebuild was stopped after N seconds), or one of the two
 states of a run that never took the lock: `early` (`just gate-early` failed) and
 `clippy-red` (the prebuild's clippy failed). `load_1min` is the load average when
 the lock was taken. `failed` names the recipes that failed, comma separated
-(rows before 2026-12-16 lack the column). Summarise it:
+`early_s` is how long `gate-early` took (rows before 2026-12-16 lack both). Summarise it:
 
 ```sh
-mlr --tsv --implicit-csv-header label when,worktree,recipe,waited,held,prebuild,rc,load,failed \
+mlr --tsv --implicit-csv-header label when,worktree,recipe,waited,held,prebuild,rc,load,failed,early \
   then stats1 -a count,mean,p50,max -f waited,held -g recipe ~/.cache/oag/gate-times.tsv
 ```
 
@@ -67,8 +67,8 @@ links it, once per profile. In the `test` profile alone that is `oag-net` and
   priority (`chrt -i 0 ionice -c 3 nice -n 19`): the same clippy, nextest
   `--no-run`, `check-web` and `check-guests` commands as the recipes, so the
   gate finds every artefact built. Nothing but the mod guests' own tests runs.
-  It sits below the lead's `nice -n 10`, so a prebuild only takes cores the
-  holder leaves idle (checked with `ps` on a real prebuild: every `rustc`,
+  Within one terminal it sits below the lead's `nice -n 10`; across terminals it
+  does not ("`nice` does not cross terminals", below; checked with `ps` on a real prebuild: every `rustc`,
   `clippy-driver` and `cargo` is in the idle class and in the prebuild's process
   group; only `kache`'s resident daemon, which restores cached units, keeps its
   normal priority). When the lock is taken the prebuild is stopped (a
@@ -93,8 +93,8 @@ nothing prebuilt. An interrupted
   prebuild that falls behind a recipe costs the lock a little compile and never
   a wrong answer.
 - **`just gate-early` runs before the lock is asked for**, for `gate-affected`
-  and `check`: every check of theirs that compiles nothing, in parallel, at
-  `nice -n 19 ionice -c 3`. A failure ends the run with that exit code and a row
+  and `check`: every check of theirs that compiles nothing, in parallel ("`nice`
+  does not cross terminals", below, for its priority). A failure ends the run with that exit code and a row
   with 0 waited and 0 held. It removes nothing from the locked run, which runs
   the whole recipe again on the tree as it is then. `check-gate-run` fails if
   `gate-early` lists a recipe that `gate-affected` or `check` does not.
@@ -454,32 +454,52 @@ again by a merge batch. `just lead-test-data --full` runs everything.
 
 ## A red gate is found before it queues
 
-`gate-affected` rows of 2026-12-15 and 16 that exited non-zero: 49 runs,
-7,753 s held, 17,270 s waited. The failing recipe was recovered from the agent
-transcripts (matched on worktree, held seconds, exit code and time):
+`gate-affected` rows of 2026-12-15 and 16 that exited non-zero: 48 runs,
+7,501 s held, 17,129 s waited. The failing recipe was recovered from the agent
+transcripts (worktree, held seconds, exit code and time); four runs with no
+transcript are classed by exit code (1 a script check, 101 cargo, 100 tests):
 
 | failed | runs | held | waited |
 | --- | --- | --- | --- |
-| a check that compiles nothing (fmt, docs, the python and shell checks) | 23 | 4,169 s | 9,664 s |
-| clippy (`lint`) | 11 | 1,852 s | 2,597 s |
-| tests | 6 | 903 s | 2,883 s |
+| a check that compiles nothing (fmt, docs, the python and shell checks) | 23 | 4,089 s | 9,523 s |
+| clippy and other cargo exit 101 | 13 | 2,094 s | 2,795 s |
+| tests | 7 | 1,001 s | 3,431 s |
 | `check-web` | 1 | 208 s | 473 s |
-| not matched | 4 | 512 s | 746 s |
 | interrupted | 4 | 109 s | 907 s |
 
-The first row is 54 % of the red hold and all of it now ends before the queue, so
-red holds are **projected** at 46 % of the above or less (clippy reds a prebuild
-catches come on top). Not yet measured on new rows.
+The first row is 55 % of the red hold and all of it now ends before the queue, so
+red holds are **projected** at 45 % of the above or less (clippy reds a prebuild
+catches come on top). The margin under half is five points, and it is not yet
+measured on new rows.
 
 The prebuild had exited when the lock came in 56 of 119 runs that started one
 (`done`, which includes one that had failed; 63 were stopped, red runs 26 of 40).
 
-Cost: `gate-early` took 33-42 s of wall (load 50-57, 24 threads), mostly
-`check-gate-run` (22 s), `fmt-check` and `check-docs` (17 s each), and it runs
-again under the lock. A fixed all-core workload held the lock beside two
-concurrent `gate-early` runs: 34.2 / 31.0 / 28.3 s against 40.6 / 28.0 / 26.3 s
-alone (load 42-77), so a slowdown of about 10 % is possible and is not resolved
-from the machine's noise.
+Cost: every `gate-affected` and `check` run now waits for `gate-early` before it
+queues (18-42 s at load 30-57 on 24 threads, mostly `check-gate-run`,
+`fmt-check` and `check-docs`), and the same checks run again under the lock,
+beside the tests. Column 10 records it.
+
+### `nice` does not cross terminals
+
+Each agent's pane is a cgroup of its own (`tmux-spawn-*.scope`, `cpu.weight`
+100), so `nice` and `chrt -i` rank a process only against its own pane. Measured
+with a fixed all-core workload in one scope and two `gate-early` runs in two
+others (load 24-63; seconds for the workload):
+
+| early runs beside it | pairs | alone, mean | beside, mean |
+| --- | --- | --- | --- |
+| `nice -n 19` only | 9 | 11.4 | 14.6 |
+| `CPUWeight=20` | 6 | 10.6 | 14.3 |
+| `CPUWeight=idle` | 3 | 13.0 | 11.2 |
+
+So while the lock is busy `gate-early` runs under
+`systemd-run --user --scope -p CPUWeight=idle` (without it where there is no user
+manager), and at normal priority when the lock is free. In the idle scope one run
+of four took 120 s at load 51, the others 18 s or less; that delays only the
+member's own entry into the queue. The idle result rests on three pairs.
+`gate-prep` still relies on `chrt -i` and so does compete with a holder in
+another pane.
 
 `check-docs` took 94-102 s before this: `check-compare-environment.py`'s
 stand-in `oag-game` looped forever on `--version` until a 30 s timeout, three
