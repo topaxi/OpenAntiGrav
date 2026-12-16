@@ -167,7 +167,7 @@ fn exhaust_and_flare_axes_name_files_omega_ships() {
     let Some(source) = source() else { return };
     let archives = oag_omega::open(&source).expect("open the omega source");
     let title = &oag_omega::TITLE;
-    let oag_title::exhaust::Exhaust::Authored(ribbon) = title.exhaust else {
+    let oag_title::exhaust::Exhaust::Authored { model: ribbon, .. } = title.exhaust else {
         panic!("Omega's executable names the bluered ribbon template");
     };
     let oag_title::flare::Flare::PerTeam(flare) = title.flare else {

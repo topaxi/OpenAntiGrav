@@ -53,7 +53,7 @@ impl TrailColours {
                 classic: Some(TrailLaw::for_ps2(ps2_trail).ribbon_colour(noise.mean_rgb())),
                 fury: None,
             },
-            oag_title::exhaust::Exhaust::Authored(_) => {
+            oag_title::exhaust::Exhaust::Authored { .. } => {
                 let Some(shape) = shape else {
                     return Self::default();
                 };

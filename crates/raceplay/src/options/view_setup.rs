@@ -250,6 +250,8 @@ pub struct ViewSetup {
     pub flare_sprite: oag_fx::exhaust::hd::SpriteTuning,
     /// How the flame's throttle and boost blends move, HD's unless the title's flare says.
     pub flame: oag_fx::exhaust::hd::FlameLaw,
+    /// How an HD-era craft's exhaust ribbon is laid ([`oag_title::exhaust::RibbonLaw`]).
+    pub ribbon: oag_fx::exhaust::hd::RibbonLaw,
     /// Which slots fly a craft of the title's own 2048-era roster, whose exhaust differs from an
     /// HD-era craft's (`oag_title::flare::NativeCraft`).
     pub native_crafts: [bool; oag_gameplay::MAX_SHIPS],
@@ -474,6 +476,7 @@ impl ViewSetup {
             collision_fx: Vec::new(),
             flare_sprite: oag_fx::exhaust::hd::SpriteTuning::HD,
             flame: oag_fx::exhaust::hd::FlameLaw::HD,
+            ribbon: oag_fx::exhaust::hd::RibbonLaw::HD,
             native_crafts: [false; oag_gameplay::MAX_SHIPS],
             flare_delays: Vec::new(),
             scenery_fx: Default::default(),

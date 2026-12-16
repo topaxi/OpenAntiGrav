@@ -100,6 +100,9 @@ pub const PSN: &Title = &Title {
     // `Data/RibbonEffects/enginetrail_triangle.vex`, where the Fury disc's names
     // the `bluered` one (`DATA06`); the `.rcsmodel` is the same template the way
     // the disc's constant derives it.
-    exhaust: &Exhaust::Authored("/data/ribboneffects/enginetrail_triangle.rcsmodel"),
+    exhaust: &Exhaust::Authored {
+        model: "/data/ribboneffects/enginetrail_triangle.rcsmodel",
+        law: oag_title::exhaust::RibbonLaw::HD,
+    },
     ..*TITLE
 };

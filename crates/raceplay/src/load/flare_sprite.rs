@@ -1,6 +1,6 @@
 //! The engine flare's laws and constants, read with the rest of a race load.
 
-use oag_fx::exhaust::hd::{FlameLaw, SpriteTuning};
+use oag_fx::exhaust::hd::{FlameLaw, RibbonLaw, SpriteTuning};
 
 /// The sprite flare's law and constants: HD's, or the ones `title` reads from
 /// its own tuning file. A title that names a file it cannot read gets no
@@ -55,6 +55,19 @@ pub(super) fn flame(title: &oag_title::Title) -> FlameLaw {
         rate: law.rate,
         boost_hold: law.boost_hold,
         analogue_throttle: law.analogue_throttle,
+    }
+}
+
+/// How `title`'s authored exhaust ribbon is laid: HD's law where it authors none.
+pub(super) fn ribbon(title: &oag_title::Title) -> RibbonLaw {
+    let oag_title::exhaust::Exhaust::Authored { law, .. } = title.exhaust else {
+        return RibbonLaw::HD;
+    };
+    RibbonLaw {
+        ticks: law.ticks,
+        scroll: law.scroll,
+        speed_gain: law.speed_gain,
+        straighten: law.straighten,
     }
 }
 
@@ -128,6 +141,17 @@ mod tests {
         );
         assert_eq!(flame(&oag_hd::TITLE), FlameLaw::HD);
         assert_eq!(flame(&oag_pulse::TITLE), FlameLaw::HD);
+    }
+
+    /// HD's numbers on HD, and neither 2048's nor Omega's ribbon is laid by them.
+    #[test]
+    fn each_title_lays_its_ribbon_by_its_own_law() {
+        assert_eq!(ribbon(&oag_hd::TITLE), RibbonLaw::HD);
+        let era = ribbon(&oag_2048::TITLE);
+        assert_eq!((era.ticks, era.scroll, era.speed_gain), (20, 0.5, 1.0));
+        let omega = ribbon(&oag_omega::TITLE);
+        assert_eq!((omega.ticks, omega.scroll), (18, 1.0));
+        assert!(era.straighten == 0.9 && (omega.straighten - 0.729).abs() < 1e-6);
     }
 
     /// 2048's and Omega's own rosters are native, the HD-era craft they also field are not, and

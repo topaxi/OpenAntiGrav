@@ -123,9 +123,10 @@ pub const TITLE: &Title = &Title {
     // `data/RibbonEffects/enginetrail_bluered_triangle.vex`, in the base
     // and the patch `eboot.bin` alike - exactly as on HD and 2048. The
     // `.rcsmodel` beside it is 2048's container (`data00.psarc`).
-    exhaust: &oag_title::exhaust::Exhaust::Authored(
-        "/data/ribboneffects/enginetrail_bluered_triangle.rcsmodel",
-    ),
+    exhaust: &oag_title::exhaust::Exhaust::Authored {
+        model: "/data/ribboneffects/enginetrail_bluered_triangle.rcsmodel",
+        law: oag_title::exhaust::RibbonLaw::OMEGA,
+    },
     wingtip: Some(&oag_title::wingtip::Wingtip::hd_lineage(
         "/data/tex/smoke_trails_frame1_alpha.gnf",
         oag_title::Origin::InheritedFrom("Wipeout HD"),

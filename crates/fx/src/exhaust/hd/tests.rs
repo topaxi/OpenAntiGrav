@@ -165,22 +165,22 @@ fn the_scroll_phase_advances_per_push_and_wraps() {
 
 #[test]
 fn speed01_combines_the_gained_speed_and_thrust_and_clamps() {
-    assert_eq!(speed01(0.0, 0.0), 0.0);
+    assert_eq!(RibbonLaw::HD.speed01(0.0, 0.0), 0.0);
     // 100 km/h -> field 150 -> 0.15; the dump's cross-check: a live field of
     // 456 under full throttle read back u_head = 1 - 0.6 * 0.706 = 0.576.
-    assert!((speed01(100.0, 0.0) - 0.15).abs() < 1e-6);
-    assert!((speed01(304.0, 1.0) - 0.706).abs() < 1e-6);
-    assert_eq!(speed01(600.0, 1.0), 1.0);
+    assert!((RibbonLaw::HD.speed01(100.0, 0.0) - 0.15).abs() < 1e-6);
+    assert!((RibbonLaw::HD.speed01(304.0, 1.0) - 0.706).abs() < 1e-6);
+    assert_eq!(RibbonLaw::HD.speed01(600.0, 1.0), 1.0);
 }
 
 #[test]
 fn the_brightness_ramp_saturates_where_hd_races() {
     // The live fields: 456 -> ramp 0.7117 (exact), 248 -> 0.2959, and our
     // km/h is the field over 1.5.
-    assert_eq!(speed_ramp(0.0), 0.0);
-    assert!((speed_ramp(456.0 / 1.5) - 0.7117).abs() < 1e-3);
-    assert!((speed_ramp(248.0 / 1.5) - 0.2959).abs() < 1e-2);
-    assert_eq!(speed_ramp(400.0), 1.0);
+    assert_eq!(RibbonLaw::HD.speed_ramp(0.0), 0.0);
+    assert!((RibbonLaw::HD.speed_ramp(456.0 / 1.5) - 0.7117).abs() < 1e-3);
+    assert!((RibbonLaw::HD.speed_ramp(248.0 / 1.5) - 0.2959).abs() < 1e-2);
+    assert_eq!(RibbonLaw::HD.speed_ramp(400.0), 1.0);
 }
 
 /// The centre-line query the trail-hit test rides on.
@@ -701,4 +701,68 @@ fn a_2048_jitter_draw_is_held_for_two_ticks_and_an_hd_one_for_one() {
     assert_eq!(per_tick, 40);
     // The held ticks still take their random, so the craft's stream serves the rest unchanged.
     assert_eq!(drawn, hd_drawn);
+}
+
+/// 2048's law as `oag_title::exhaust::RibbonLaw::ERA_2048` carries it.
+const ERA_2048_RIBBON: RibbonLaw = RibbonLaw {
+    ticks: 20,
+    scroll: 0.5,
+    speed_gain: 1.0,
+    straighten: 0.9,
+};
+
+/// A tube laid along a path that bends: forward along `+X` for `SAMPLES` ticks, sidestepping
+/// `+Z` ever faster, the nozzle still pointing along `+X`.
+fn bent(law: RibbonLaw) -> Tube {
+    let mut tube = Tube::with(law);
+    for k in 0..SAMPLES {
+        let x = k as f32;
+        tube.aim(Vec3::X);
+        tube.push(Vec3::new(x, 0.0, x * x * 0.01), Vec3::Y, 0.5);
+    }
+    tube
+}
+
+/// The centre of each ring of the first fin, newest first.
+fn centres(vertices: &[TrailVertex]) -> Vec<Vec3> {
+    let fin = &vertices[..vertices.len() / FINS];
+    fin.chunks(6)
+        .map(|quad| (Vec3::from(quad[0].position) + Vec3::from(quad[1].position)) * 0.5)
+        .collect()
+}
+
+#[test]
+fn the_2048_ribbon_is_a_third_of_a_second_long_and_fades_over_it() {
+    let (era, hd) = (bent(ERA_2048_RIBBON), bent(RibbonLaw::HD));
+    let (era, hd) = (era.vertices(1.0, 0.0, 0.0), hd.vertices(1.0, 0.0, 0.0));
+    assert_eq!(era.len(), 19 * FINS * 6);
+    assert_eq!(hd.len(), VERTICES_PER_CRAFT);
+    // Each fades to within one sample of nothing at its own tail.
+    let tail = |v: &[TrailVertex]| v.last().expect("a vertex").colour[3];
+    assert!(tail(&era) < 0.11 && tail(&hd) < 0.04);
+}
+
+#[test]
+fn the_2048_ribbon_leaves_the_nozzle_along_its_axis() {
+    let (era, hd) = (bent(ERA_2048_RIBBON), bent(RibbonLaw::HD));
+    let era = centres(&era.vertices(1.0, 0.0, 0.0));
+    let hd = centres(&hd.vertices(1.0, 0.0, 0.0));
+    for (k, (era, path)) in era.iter().zip(&hd).enumerate() {
+        // How far each is off the nozzle's axis, which HD's follows the path out of.
+        let (off, path) = (hd[0].z - era.z, hd[0].z - path.z);
+        let kept = 1.0 - 0.9f32.powi(k as i32);
+        assert!((off - path * kept).abs() < 1e-4, "ring {k}: {off} {path}");
+    }
+}
+
+#[test]
+fn the_2048_ribbon_scrolls_at_half_hds_rate() {
+    let scrolled = |law| {
+        let mut tube = Tube::with(law);
+        tube.push(Vec3::ZERO, Vec3::Y, 0.0);
+        tube.push(Vec3::ZERO, Vec3::Y, 0.0);
+        tube.phase_for_tests()
+    };
+    assert!((scrolled(RibbonLaw::HD) - 0.16).abs() < 1e-6);
+    assert!((scrolled(ERA_2048_RIBBON) - 0.08).abs() < 1e-6);
 }

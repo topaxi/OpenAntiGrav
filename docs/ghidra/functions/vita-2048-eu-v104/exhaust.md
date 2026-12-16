@@ -71,3 +71,41 @@ throttle analogue. HD keeps its own.
 **Omega: ported.** Its `EngineFlare_Update` (`0x017366c0`, 1.07) is the same code: `int(dt * 59.999996)` steps, the
 blend set to 1 and decayed in the same update, `throttle * 0.01`. Omega updates at 60 Hz, so its law is one step of 0.2 a
 tick with the boost held at 0.8 (static, 65: how its `dt` is clocked is unread, and at 60 Hz a `dt` just under 1/60 truncates to no step).
+
+## The ribbon of an HD-era craft
+
+The DLC's `hdships\` craft keep HD's ribbon: the same three fins on the same centre line
+([engine-trail.md](../ps3-hdfury-eu/engine-trail.md)), from the same `enginetrail_bluered_triangle` template. 2048 builds it on
+the CPU where HD has an SPU job. All of it is read statically; the live runs had no HD-era craft on the grid, except where a row
+says live.
+
+| Address | Name | Confidence | Evidence |
+| --- | --- | ---: | --- |
+| `0x812a119c` | `Trail_UpdateRing` | 85 | Twenty samples of 64 bytes at the head of a `0x720` slot, two written per update (the new one and its midpoint with the last), then twenty rings of vertices. Named 60 on [trail-hits.md](trail-hits.md) before the body was read. |
+
+| Quantity | HD | 2048 | Omega | Confidence (2048) | Equal |
+| --- | --- | --- | --- | ---: | --- |
+| Samples | 54 | **20** | 54 | 88 | **no** |
+| Samples per second | 60 | 60, two per 30 Hz update | **180**, three per update | 88 | yes |
+| Length in time | 0.9 s | **0.33 s** | **0.3 s** | 88 | **no** |
+| Head | follows the path flown | **laid along the nozzle's axis**: each sample is pulled onto it by `0.9^k` | the same pull | 85 | **no** |
+| Width | three fins, half width 0.5, no taper | the same | the same | 85 | yes |
+| Texture stretch | `1 - 0.6 speed01`, shrinking by 4 over the ring count | the same | the same | 85 | yes |
+| Scroll | 0.08 to 0.1 an update, 4.8 to 6 a second | **2.4 to 3 a second**, the same step at 30 Hz | HD's | 85 | **no** |
+| Tint | head to tail over the first half | the same | the same | 85 | yes |
+| Alpha along it | rises over a tenth, falls to 0 | the same | the same | 85 | yes |
+| What speed does | `(field - 100) / 500`, field = km/h x 1.5 | the same on **field = km/h** (live, on the flare of eight native craft) | not checkable, HD's kept: no memory readout | 85 | **no** |
+| What a boost does | nothing of its own | nothing of its own | the same | 80 | yes |
+| Edge-on fade | `ClampMax` 0.15 | 0.15 in the model file | 0.15 | 88 | yes |
+| Window-depth fade | `z * 0.75` | **none** | **none** | 85 | **no** |
+| Texture decode | sRGB on fetch | **squared** in the program | sRGB-typed `.gnf` | 85 | **no** |
+| Fog | none | towards `fogColour`; 0.4 % at 30 units, 4 % at 100 on the foggiest circuit | the same | 85 | **no**, not wired: under what the fades leave |
+| Blend | `SrcAlpha`, `One` | inherited: the material's state word names no factors and no HD-era craft was captured | inherited | 40 | unread |
+
+`speed01` adds the throttle's quarter after the clamp on 2048 and before it on HD. The two part only above 750 km/h, so it is
+not wired.
+
+**Open: the blend.** A frame capture of a race with an HD or Fury craft (the DLC3 packs) on the grid reads it off the ribbon's draw.
+
+**Wired** as `oag_title::exhaust::RibbonLaw` on 2048 and Omega; the decode and the missing depth fade follow the scene store
+(`crates/fx/shaders/exhaust.wesl`). **Omega: ported**, ring update `0x0173fec0`.

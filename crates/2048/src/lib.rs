@@ -134,9 +134,10 @@ pub const TITLE: &Title = &Title {
     // The `.rcsmodel` beside it is the 2048 container; the loader reads it
     // through `oag_rcs::rcsmodel::psp2` and takes HD's blend pair for the
     // same-named material (inherited, not measured on 2048).
-    exhaust: &oag_title::exhaust::Exhaust::Authored(
-        "/data/ribboneffects/enginetrail_bluered_triangle.rcsmodel",
-    ),
+    exhaust: &oag_title::exhaust::Exhaust::Authored {
+        model: "/data/ribboneffects/enginetrail_bluered_triangle.rcsmodel",
+        law: oag_title::exhaust::RibbonLaw::ERA_2048,
+    },
     // **Per team, on HD's shape**: `EngineFlare.vex` beside each hull and the
     // two groups its tree hangs, `EF_Main` and `EF_Boost`, read off every
     // shipped file. The sprite literal is the executable's own.

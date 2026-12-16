@@ -140,6 +140,7 @@ impl Race {
             collision_fx,
             flare_sprite,
             flame,
+            ribbon,
             native_crafts,
             flare_delays,
             scenery_fx,
@@ -995,7 +996,7 @@ impl Race {
                 zoom_borrowed,
                 // Cold and empty for the same standing-start reason as `exhaust`
                 // above: `hd::Tube::ready` gates on a full ring too.
-                hd_trail: [exhaust::hd::Tube::new(); MAX_SHIPS],
+                hd_trail: [exhaust::hd::Tube::with(ribbon); MAX_SHIPS],
                 hd_trail_active: hd_trail.is_some(),
                 hd_trail_red: hd_trail.unwrap_or([0.0; MAX_SHIPS]),
                 ps2_trail,

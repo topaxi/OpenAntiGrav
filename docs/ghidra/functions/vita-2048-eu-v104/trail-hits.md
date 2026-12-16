@@ -26,7 +26,7 @@ writers are:
 | `FUN_812a025c`, `FUN_812a0292`, `FUN_812a032a`, `FUN_812a0390` (resets) | `bfi ..., #2, #1` from a register the reset zeroes (`movs r1, #0` at `0x812a0292`) |
 | `FUN_812a0aba` (`0x812a0cc6`) | writes bits 5-8 only |
 | `FUN_812a1d76` (`0x812a1ef4`, `0x812a1f34`) | writes bits `0x8` and `0x10` only |
-| `Trail_UpdateRing` (`0x812a119c`, 60), `0x812a13a2` | `bfi r5, r1, #2, #1` with `r1` derived from `r4`, which `movs r4, #0` at `0x812a1396` zeroes on both paths into it (the fall-through and the `bne` at `0x812a1290`; nothing else branches to `0x812a1398`/`0x812a139c`) |
+| `Trail_UpdateRing` (`0x812a119c`, 85), `0x812a13a2` | `bfi r5, r1, #2, #1` with `r1` derived from `r4`, which `movs r4, #0` at `0x812a1396` zeroes on both paths into it (the fall-through and the `bne` at `0x812a1290`; nothing else branches to `0x812a1398`/`0x812a139c`) |
 | `Trail_SpawnHitBursts` (`0x812a109a`) | rewrites it after the spawn check |
 
 So 2048's CPU port of HD's `Trails` SPU job writes the hit bit as 0 every frame,
@@ -44,4 +44,4 @@ one of the four, and nothing was run on Vita3K.
 | --- | --- | --- |
 | `0x81299798` | `TrailHit_Spawn` | 85 |
 | `0x812a100e` | `Trail_SpawnHitBursts` | 80 |
-| `0x812a119c` | `Trail_UpdateRing` | 60 |
+| `0x812a119c` | `Trail_UpdateRing` | 85 ([exhaust.md](exhaust.md)) |

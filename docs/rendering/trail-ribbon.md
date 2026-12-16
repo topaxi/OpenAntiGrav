@@ -562,7 +562,8 @@ filter off, a private `XDG_*` profile):
   Pure at 700.
 
 **Cross-title (CLAUDE.md).** Pure: ported, the same PSP-preset path (`Exhaust::Named`). 2048 and
-Omega: checked, differs - both already draw HD's 54-sample tube, so there is nothing to lengthen.
+Omega: checked, differs - their HD-era craft draw HD's tube at a third of its length, as the originals do
+([exhaust.md](../ghidra/functions/vita-2048-eu-v104/exhaust.md)), so there is nothing to lengthen.
 HD: it is the source of the length.
 
 ## Open

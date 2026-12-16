@@ -74,7 +74,7 @@ fn psn_names_resolve_and_fury_names_are_absent() {
         &archives,
         &format!("/data/ships/{}/handlingstats.xml", title.race.team)
     ));
-    if let oag_title::exhaust::Exhaust::Authored(path) = title.exhaust {
+    if let oag_title::exhaust::Exhaust::Authored { model: path, .. } = title.exhaust {
         assert!(has(&archives, path), "{path}");
     } else {
         panic!("HD authors its ribbon");

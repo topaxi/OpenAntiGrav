@@ -576,6 +576,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
         collision_fx: Vec::new(),
         flare_sprite: oag_fx::exhaust::hd::SpriteTuning::HD,
         flame: oag_fx::exhaust::hd::FlameLaw::HD,
+        ribbon: oag_fx::exhaust::hd::RibbonLaw::HD,
         native_crafts: [false; oag_gameplay::MAX_SHIPS],
         flare_delays: Vec::new(),
         scenery_fx: Default::default(),

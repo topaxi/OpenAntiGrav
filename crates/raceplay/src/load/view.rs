@@ -1200,6 +1200,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         collision_fx,
         flare_sprite,
         flame: flare_sprite::flame(craft_title),
+        ribbon: flare_sprite::ribbon(craft_title),
         native_crafts: flare_sprite::native_crafts(craft_title, slot_teams),
         flare_delays: flare_sprite::delays(craft_title, slot_teams),
         scenery_fx: Default::default(),

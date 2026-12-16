@@ -174,9 +174,10 @@ impl Race {
         let exhaust = &self.view.exhaust[slot];
         // HD's ramp, not Pulse's: the gained speed field saturates it near
         // 400 km/h, so a craft at pace trails at or near full brightness -
-        // see `hd::speed_ramp` and the live table on engine-trail.md.
-        let brightness = exhaust.intensity() * exhaust::hd::speed_ramp(exhaust.speed_kmh());
-        let s01 = exhaust::hd::speed01(
+        // see `hd::RibbonLaw::speed_ramp` and the live table on engine-trail.md.
+        let law = self.view.hd_trail[slot].law();
+        let brightness = exhaust.intensity() * law.speed_ramp(exhaust.speed_kmh());
+        let s01 = law.speed01(
             exhaust.speed_kmh(),
             if exhaust.engine_on() { 1.0 } else { 0.0 },
         );
@@ -516,8 +517,11 @@ impl Race {
             // ribbon this race draws.
             if self.view.hd_trail_active {
                 let up = self.core.ship().physics.body.up();
-                let s01 = exhaust::hd::speed01(self.view.exhaust[0].speed_kmh(), 1.0);
+                let s01 = self.view.hd_trail[0]
+                    .law()
+                    .speed01(self.view.exhaust[0].speed_kmh(), 1.0);
                 self.view.hd_trail[0].clear();
+                self.view.hd_trail[0].aim(-back);
                 for k in (0..exhaust::hd::SAMPLES).rev() {
                     let behind = back * (speed * self.core.sim.dt * k as f32);
                     self.view.hd_trail[0].push(nozzle + behind, up, s01);
@@ -983,10 +987,11 @@ impl RaceView {
                     // throttle share of `speed01` is authored against a 0..1
                     // throttle; this engine's thrust input is effectively
                     // binary, so on/off is the whole of it here.
-                    let s01 = exhaust::hd::speed01(
+                    let s01 = self.hd_trail[slot].law().speed01(
                         self.exhaust[slot].speed_kmh(),
                         if thrust > 0.0 { 1.0 } else { 0.0 },
                     );
+                    self.hd_trail[slot].aim(-back);
                     self.hd_trail[slot].push(
                         nozzle,
                         core.sim.world.ships[slot].physics.body.up(),

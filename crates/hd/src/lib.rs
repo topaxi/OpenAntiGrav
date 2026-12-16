@@ -133,9 +133,10 @@ pub const TITLE: &Title = &Title {
     // silently drawing the dead `enginetrail_triangle` beside it - which is the
     // right way round, and is a loud failure this project has never seen
     // because Fury is the only HD image it has.
-    exhaust: &oag_title::exhaust::Exhaust::Authored(
-        "/data/ribboneffects/enginetrail_bluered_triangle.rcsmodel",
-    ),
+    exhaust: &oag_title::exhaust::Exhaust::Authored {
+        model: "/data/ribboneffects/enginetrail_bluered_triangle.rcsmodel",
+        law: oag_title::exhaust::RibbonLaw::HD,
+    },
     // **HD authors its flare too, and per team.** It carries none of Pulse's
     // `grabbedEngineFlare` sprite; every one of its fourteen craft ships an
     // `engineflare.vex`/`.rcsmodel` pair of 961-2141 triangles instead, split
