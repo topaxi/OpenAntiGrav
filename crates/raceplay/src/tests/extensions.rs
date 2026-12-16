@@ -51,6 +51,7 @@ pub(super) fn run(mut race: Race, ticks: u32) -> (Race, Vec<u64>) {
     (race, hashes)
 }
 
+#[cfg(feature = "extensions")]
 /// Slot 1's top speed over `ticks` ticks of [`grid`] with `extensions`. The fixture's craft
 /// fly off its track and are reset, so their speed on any one tick is a reset's launch, not
 /// their engine's.

@@ -98,6 +98,7 @@ mod extension_slipstream;
 mod extension_sounds;
 #[cfg(feature = "extensions")]
 mod extension_strike;
+#[cfg(feature = "extensions")]
 mod extension_view;
 mod extensions;
 mod field;
