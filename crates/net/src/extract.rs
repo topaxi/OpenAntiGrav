@@ -69,7 +69,10 @@ impl Offer {
             return Vec::new();
         };
         let mut ids = Vec::new();
-        for team in &self.teams {
+        // A team already offered under a craft slot (2048's `feisar2048\3`) is not one
+        // of the table's bare ids and takes no variant.
+        let bare = |team: &&String| table.teams.iter().any(|t| t.eq_ignore_ascii_case(team));
+        for team in self.teams.iter().filter(bare) {
             let suffixed = table.variants.iter().filter(|v| !v.suffix.is_empty());
             ids.extend(suffixed.map(|v| table.join.combine(team, v.suffix)));
         }
