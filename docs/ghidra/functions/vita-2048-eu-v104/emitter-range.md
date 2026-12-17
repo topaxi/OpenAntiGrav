@@ -138,6 +138,15 @@ angle: it sits where `SoundInstance_UpdateSpatial` writes its angle). **Not port
 listener frame's first axis and the stored vector point is unread, so a turn could land on the wrong
 side. The port plays every player contact centred.
 
+**The player's hit volume reads as a whole number, and the port does not do this** (confidence 60: one
+site, static, and a surprising reading). On the player's `.COLLISIONS` branch alone, `0x811c5e1a` is
+`vcvt.u32.f32 s18,s18` (bytes `bc ee c9 9a`, the integer form, which truncates) and `0x811c5e20` converts it
+back, before `s18` is passed as the volume at `0x811c5f0e` and `0x811c5f34`. The value there is
+`min(impulse * 0.0357 + 0.2, 1)`, so as read it is `0` below an impulse of 22.4 and `1` from it: most of the
+player's wall hits would be silent and the rest at full volume. A rival's post (`0x811c5f90`) and the grind
+posts keep the fraction. Settling it needs a live read: a Vita3K breakpoint at `0x811c5f34` on a light wall
+hit, reading `s0`. The port plays the fraction.
+
 ## When the emitter's owner is gone
 
 - **Rocket, Missile, Plasma, Cannon hit:** the travel loop is stopped, the hit cue is posted, and the emitter is

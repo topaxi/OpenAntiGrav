@@ -269,7 +269,9 @@ variables are copied into each voice and the craft emitter's per-frame word is 0
 | Voices at perspective 0 / 1 / 2 | Cues |
 | --- | --- |
 | the same at all three | `NGP_Plasma` (pair 90/270), `~NGP_Plasmatvl` (two loops, 0), `ROCKEXPLSHIP` (6), `CANNONEXPLWALL` (2), `QUAKELAUNCH` (3 at 0), `~QUAKETRAVEL` (loops 90, 270; the first 63 ms late), `NGP_LEACHFAIL` (4), `NGP_LEACHENERGY` (7), `REPULSOR` (8, over 0.88 s) |
-| a pair at 90/270 at perspective 0, a pair at 30/330 at 1, centred voices at 2 | `NGP_DenyWeapon`, `NGP_Turbo`, `ROCKET`, `NGP_Cannonfire`, `NGP_CannonHeavy`, `NGP_MissileFire`, `~NGP_MissileTravel`, `SHURIKEN`, `MINELAUNCH` (8 voices at 230/130/150/210 degrees and others, then 60/300, then all 0), and `~SHIELD` (loops 90/270/330, 0/300/60, two at 0), `NGP_Absorb` |
+| a pair at 90/270 at perspective 0, a pair at 30/330 at 1, centred voices at 2 | `NGP_DenyWeapon`, `NGP_Turbo`, `ROCKET`, `NGP_Cannonfire`, `NGP_CannonHeavy`, `NGP_MissileFire`, `~NGP_MissileTravel`, `MINELAUNCH` (8 voices at 230/130/150/210 degrees and others, then 60/300, then all 0), and `~SHIELD` (loops 90/270/330, 0/300/60, two at 0), `NGP_Absorb` |
+
+`SHURIKEN` is the exception: the 30/330 pair at perspective 0, one centred voice at 1 and at 2.
 
 A list's perspective 3 authors silence for the guarded ones; nothing posts it.
 

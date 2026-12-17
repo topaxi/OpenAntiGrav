@@ -107,6 +107,13 @@ four variables (`+0x8c` to `+0x98`) into each of its voices, so the value is the
 is set at `0x812cd1dc` to `0x812cd206` (and again at `0x812cef2e`): `2`, then for the player's craft alone `0`
 with the camera inside it (the same branch calls `0x81265064(1)`, the internal-view flag) and `1` otherwise. The
 scan cannot show that no other `+0x94` store reaches an emitter through a differently typed pointer.
+The one other store to an emitter's variables the sound layer makes, `0x81260378`, writes variable 0 alone.
+
+The craft's per-frame write is gated (`0x812cd1c4`, `0x812cef16`): it needs `*(*(ship+0x5640)+0x564) == 1`
+and `0x810016e8` false. What `+0x564` holds is **unread**. While the gate fails the emitter keeps the 0
+`SoundEmitter_Init` wrote, for a rival too; the port takes the gate as passing whenever a weapon is fired.
+
+The bomb and mine rows are cues this port does not play from 2048's table.
 
 A post with no emitter (`Sound_PlayByName`, `0x81263db8`) copies variables only from a non-null pointer, and
 the calls below pass none, so it reads `0`.
@@ -127,7 +134,8 @@ the calls below pass none, so it reads `0`.
 | `NGP_Plasma` | `0x811fcb40`, `+0x60` | the bolt's own | 0 / 0 | 85 |
 | the travel loops and hit cues of the shots, `~QUAKETRAVEL`, `~NGP_LEACHATTACH`, `NGP_LEACHENERGY` | [emitter-range.md](emitter-range.md), "Who uses which range" | their own | 0 / 0 | 80 |
 | `EXPLBIG_PC` / `EXPLBIG` | `0x811bc2bc` | none / its own, `+0x5598` | 0 / 0 (neither list guards on it) | 88 |
-| `NGP_BombExplode`, `MINEEXPL` | the bomb's and the mine's own | their own | 0 / 0 (this port plays neither on 2048's table) | 75 |
+| `NGP_BombExplode`, `NGP_BombExplode_PC` | `0x811db7f6`, `0x811fb30a` (object `+0x4c`) | the bomb's own, the `_PC` spellings too | 0 / 0 | 85 |
+| `BOMBEXPL`, `BOMBEXPL_PC`, `MINEEXPL` | `0x811e2d36`, `0x811e6ebc` (object `+0x4c`, `+0x48`) | the object's own | 0 / 0 | 85 |
 
 **Against HD's table** (`CueTables::variables`), which 2048 inherited until this reading: the two agree for every
 outside camera. They differ from **inside the craft**, where the craft's emitter holds 0 and HD's table knows no
