@@ -2187,6 +2187,10 @@ for its own address back in, else the guest is told the same and LAN play is the
    10 packets of 4 bytes to the address it sees (`Punch { to }`) and answers with the host's
    (`To`). The guest dials the host from the same socket, hangs up, and says `PathTried`. Failure
    or 22 s of silence is `Refusal::NoPath`.
+   **Waits**, computed from the limits: the host's way is given 12 s after its port check fails
+   (`OPEN_TIME`; a router that keeps no port per socket fails the lobby's dial after about 5 s),
+   so part 19's worst wait before a host's refusal, about 17 s, becomes about 29 s. A guest's
+   trial is given 22 s (`TRY_TIME`); measured, it took milliseconds where it worked.
 4. The hand-off says `punched`. The race, a redial after a lost link and REJOIN RACE from a new
    process meet the same way with the seat token, so a guest whose router moved them is found at
    the new address. The REJOIN record keeps the lobby's address and certificate field
