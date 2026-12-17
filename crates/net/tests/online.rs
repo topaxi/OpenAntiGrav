@@ -481,7 +481,7 @@ pub(crate) fn gate(dir: &std::path::Path, name: &str) -> std::path::PathBuf {
 }
 
 /// The script's line that blocks until `gate` exists.
-pub(crate) fn wait_at(gate: &std::path::Path) -> String {
+fn wait_at(gate: &std::path::Path) -> String {
     format!("while [ ! -e '{}' ]; do sleep 0.01; done", gate.display())
 }
 

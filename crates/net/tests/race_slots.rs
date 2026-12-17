@@ -16,7 +16,7 @@ use oag_net::online::server::Config;
 use oag_net::wire::online::Phase as RoomPhase;
 
 use crate::online::{
-    Lab, Racer, child_runner, config, edition, fake_race, fly_once, thread_runner, wait_at,
+    Lab, Racer, child_runner, config, edition, fake_race, fly_once, thread_runner,
 };
 
 /// Where the fake races are told to listen; nothing binds it.
