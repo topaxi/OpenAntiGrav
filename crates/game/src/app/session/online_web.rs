@@ -15,6 +15,8 @@ impl Session {
 
     pub(crate) fn open_online_host(&mut self) {}
 
+    pub(crate) fn host_notice_answered(&mut self, _yes: bool) {}
+
     pub(crate) fn open_online_join(&mut self) {}
 
     pub(crate) fn open_online_lobby(&mut self) {}
