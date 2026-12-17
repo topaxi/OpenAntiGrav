@@ -2,7 +2,7 @@
 
 ## Status
 
-**Accepted** (2026-12-17) for decisions 1 and 2; **Proposed** for the lengths in decision 3.
+**Accepted** (2026-12-17).
 Supersedes two clauses of
 [ADR-0092](0092-a-player-hosted-race-is-a-room-whose-owner-runs-the-race-host.md), decision 6:
 "Bans cover hosting only" and "the history stays in the file so the next ban is longer".
