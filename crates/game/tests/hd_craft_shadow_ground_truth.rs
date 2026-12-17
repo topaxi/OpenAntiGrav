@@ -146,6 +146,13 @@ fn a_crafts_shadow_reaches_the_road_and_sharpens_with_the_resolution() {
         return;
     };
     let scratch = oag_testdata::scratch::dir("hd-craft-shadow");
+    // The boxes below are in pixels of a 30:17 picture inside the 16:9 frame.
+    std::fs::create_dir_all(scratch.join("config/oag")).expect("the config directory");
+    std::fs::write(
+        scratch.join("config/oag/settings.toml"),
+        "[display]\naspect = \"psp\"\n",
+    )
+    .expect("the settings file");
     let off = frame_of(&image, &scratch, "off", "original");
     let mapped = frame_of(&image, &scratch, "mapped", "original");
     let original = frame_of(&image, &scratch, "original", "original");
