@@ -59,17 +59,21 @@ of every game-mode vtable found (`0x81515f88`, `0x8151611c`, `0x8151628c`,
 per-mode race starts call that slot (`0x812bd270` Arcade, `0x812bdf2e`
 CheckPoint, `0x812bf3f0` Elimination, `0x812c4e2e` Zone).
 
-**A restart deals a new order (confidence 75, static).** A Retry frees the
+**A restart deals a new order (confidence 75, static plus one partial watch).** A Retry frees the
 race's nodes and builds a new scene ([world-clock.md](world-clock.md), measured),
 craft are only created by these grid creators, and each creation runs the loop on
 the event object, which keeps the order of the previous race. So the new order is
-the previous one permuted again. Not watched live: two Vita3K boots hung on the
-boot card under a load average of 60 to 80.
-`python3 scripts/vita3k-mem.py read` of `0x81965b58 + 0x44` (seven words) before
-and after a Retry settles it.
+the previous one permuted again. Watched in part (2026-12-17, Vita3K,
+`2048 - Event 2`, one boot of three; two hung on the boot card under load): the
+Retry reloads the circuit and frees the racers' craft mid-load, but that reload
+hung at 56 %, so the new order was not read. To settle it, read the seven words
+at `*(0x81965b58) + 0x44` before and after a Retry.
 
 ## Evidence
 
+- Live (2026-12-17, same boot): the grid's racers 0 to 6 flew AG Systems
+  `2,1,3,3,1,2,2`, the player last with `Feisar2048\3`: the authored multiset in
+  a dealt order.
 - The decompile and disassembly of the two loops, the registration, the
   constructor and `GameModeBase_Apply`.
 - Live, earlier (`2048 - Event 1` and `2048 - Event 2`, Vita3K): the authored
