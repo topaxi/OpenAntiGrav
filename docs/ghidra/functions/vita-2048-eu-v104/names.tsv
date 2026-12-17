@@ -716,3 +716,6 @@
 0x810704f8	function	CanvasSpeedLap_PaintIconAndRing	85	campaign-map-projection.md
 0x8106fd40	function	CanvasCup_PaintIconAndRing	85	campaign-map-projection.md
 0x813c5104	function	CanvasItem_GetFirstCellCentre	85	campaign-map-projection.md
+0x812b4486	function	GameModeBase_CreateGrid	85	grid-shuffle.md
+0x812b441a	function	GameModeBase_ShuffleGrid	85	grid-shuffle.md
+0x812b050a	function	GameModeBase_SpawnCraft	80	grid-shuffle.md

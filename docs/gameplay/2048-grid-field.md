@@ -35,8 +35,8 @@ into a race, then `python3 scripts/vita3k-mem.py grid-craft`.
 
 The Event 1 multiset is exactly `SP.xml`'s authored grid (three speed, two
 combat, two agility), and the slot order differs between the two boots: the
-event sets `M_BSHUFFLEGAMEMODEGRID`. **A compare pair therefore cannot match
-craft slot for slot**, only the field.
+event sets `M_BSHUFFLEGAMEMODEGRID` ("The shuffle" below). **A compare pair
+therefore cannot match craft slot for slot**, only the field.
 
 On Anulpha Pass the Auricom rival read an alternate skin (`livery3`, `SKIN2`)
 where every other rival read its team's default; which skin an AI wears is not
@@ -58,6 +58,47 @@ read.
 among them (Event 1 is all Feisar). The HD and Fury grid cells
 (`data/plugins/grids/grid_00..15.xml`) author `AICount` and `ShipChoice` and no
 craft list, so there the executable draws; the function that draws was not read.
+
+## The shuffle
+
+**The law (confidence 85,
+[grid-shuffle.md](../ghidra/functions/vita-2048-eu-v104/grid-shuffle.md)).** An
+event that sets `M_BSHUFFLEGAMEMODEGRID` swaps `grid[i]` with
+`grid[rand() % n]` for `i` in `0 .. n`, `n` the number of authored craft. The
+player is not in the list and keeps the last racer index. The original's `rand`
+is seeded by the clock, so only the algorithm is matched.
+
+The flag is true on 25 of the 57 events with an authored grid: 21 whose order
+can change, 2 that author one craft, 2 that author seven identical ones. It is
+false on 13 and absent on 19 (absent is false: the constructor clears it). The
+files also carry a misspelled `M_BSUFFLEGAMEMODEGRID`, which the executable
+does not register.
+
+**Ours** (`oag_race::roster::shuffle_grid`, called where the roster is built):
+
+- the same swap, drawn from `Rng::new(seed ^ ROSTER_SALT)`, `seed` the race's
+  own world seed, so a title or an event without the flag draws nothing new;
+- a restart or RACE AGAIN takes a fresh seed, so it deals a new order, as a
+  Retry does in the original (static, confidence 75). The drawn hulls are held
+  per slot, so **a restart of a flagged event reloads the race** where other
+  races start over without a load;
+- a replay records the event's name (`[setup] campaign_event`) and the seed,
+  and rebuilds the same order;
+- a network race is not a campaign event, so there is nothing to agree on.
+
+The original permutes its event object in place, so a second race in one session
+permutes the first one's order; ours deals from the authored order each time.
+Carrying that would be state from one race into the next.
+
+**Omega: ported.** The same loop (`FUN_015c3660`, confidence 85,
+[grid-shuffle.md](../ghidra/functions/ps4-omega-eu/grid-shuffle.md)) and the
+same flags in its `SP.xml`; ours goes through the same load
+(`load::campaign::tests::omega_deals_the_same_authored_grids`).
+
+**Open: the two one-craft events.** `GameModeBase_Apply` sets the racer count to
+the authored count plus one, so `2050 - Event 3-4` and `6-4` would field **one
+rival** in the original (static, confidence 75), where ours fills the other six.
+Watch one of them live, or read `+0x188` there.
 
 ## What ours does
 

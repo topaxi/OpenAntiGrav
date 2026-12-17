@@ -32,6 +32,7 @@ several this project had not read the byte offset of before this pass:
 | `m_bPreventAgilityShips` | `0x81` | 1 | 1 | `M_BPREVENTAGILITYSHIPS` |
 | `m_bPreventSpeedShips` | `0x82` | 1 | 1 | `M_BPREVENTSPEEDSHIPS` |
 | `m_bPreventProtoShips` | `0x83` | 1 | 1 | `M_BPREVENTPROTOSHIPS` |
+| `m_bShuffleGameModeGrid` | `0x1ac` | 1 | 1 | `M_BSHUFFLEGAMEMODEGRID` - [grid-shuffle.md](grid-shuffle.md) |
 | `m_pPlayerShipCreatorParams` | `0x40` | 8 | 1 | `M_PPLAYERSHIPCREATORPARAMS` - a pointer, never authored (see below) |
 | `m_pGridShipCreatorParams` | `0x60` | 8 | 3 | `M_PGRIDSHIPCREATORPARAMS` - three pointers, never authored |
 
