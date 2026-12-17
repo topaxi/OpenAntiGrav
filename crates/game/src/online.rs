@@ -7,14 +7,15 @@
 //! The menus' ONLINE screens (Omega's `OnlineMainMenu`, `Game List`, `MP Select`,
 //! `GameLobby`) are open work; `docs/networking/online-lobby.md` has their order.
 
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, UdpSocket};
 use std::sync::{Arc, Mutex};
 
 use anyhow::{Result, anyhow, bail};
 use oag_net::link::Link;
 use oag_net::online::client::{Handoff, LobbyClient};
 use oag_net::online::player_host::{Event, PlayerHost};
-use oag_net::wire::online::{Edition, Phase, RoomSettings};
+use oag_net::wire::online::{Edition, Phase, Refusal, RoomSettings};
+use oag_net::wt::{OtherFamily, WtLink};
 use web_time::{Duration, Instant};
 
 use crate::net_play::Connect;
@@ -46,44 +47,43 @@ pub struct Hosting {
     source: String,
     /// The mod switches: a hosted race mounts the mods its job lists, out of those they see.
     mods: crate::settings::Mods,
-    /// The loopback address of the listener's family, where this machine's own seat dials.
-    own: IpAddr,
     /// The room whose race is up, and when the lobby was last told so.
     up: Option<(u32, Instant)>,
 }
 
 impl Hosting {
     /// Opens the hosting port (`port`; 0 lets the system pick one, which only a test on one
-    /// machine can use) on every interface of the family the lobby link uses (`lobby_peer`), so
-    /// the address the lobby sees this machine at is one the listener answers on.
+    /// machine can use) on every interface of **both address families**, so it answers
+    /// whichever one the lobby link uses, or moves to
+    /// (`docs/networking/online-lobby.md`, part 18).
     ///
     /// # Errors
     ///
     /// The port could not be bound.
-    pub fn open(
+    pub fn open(source: &str, port: u16, mods: crate::settings::Mods) -> Result<Self> {
+        let any: IpAddr = if UdpSocket::bind((Ipv6Addr::UNSPECIFIED, 0)).is_ok() {
+            Ipv6Addr::UNSPECIFIED.into()
+        } else {
+            Ipv4Addr::UNSPECIFIED.into()
+        };
+        Self::open_on(source, SocketAddr::new(any, port), mods)
+    }
+
+    /// [`Self::open`] on the one address `listen`, which a test uses to answer on one family.
+    ///
+    /// # Errors
+    ///
+    /// The port could not be bound.
+    pub(crate) fn open_on(
         source: &str,
-        port: u16,
-        lobby_peer: IpAddr,
+        listen: SocketAddr,
         mods: crate::settings::Mods,
     ) -> Result<Self> {
-        let v4 = match lobby_peer {
-            IpAddr::V4(_) => true,
-            IpAddr::V6(v6) => v6.to_ipv4_mapped().is_some(),
-        };
-        let (any, own): (IpAddr, IpAddr) = if v4 {
-            (Ipv4Addr::UNSPECIFIED.into(), Ipv4Addr::LOCALHOST.into())
-        } else {
-            (Ipv6Addr::UNSPECIFIED.into(), Ipv6Addr::LOCALHOST.into())
-        };
-        let host = PlayerHost::bind(
-            SocketAddr::new(any, port),
-            oag_net::online::race_proc::Limits::default(),
-        )?;
+        let host = PlayerHost::bind(listen, oag_net::online::race_proc::Limits::default())?;
         Ok(Self {
             host,
             source: source.to_string(),
             mods,
-            own,
             up: None,
         })
     }
@@ -197,8 +197,8 @@ pub fn hosting_port(setting: u16) -> u16 {
 /// else the address the hand-off names (a player host's), else the lobby's own host.
 #[must_use]
 pub fn race_addr(lobby_addr: &str, handoff: &Handoff, hosting: Option<&Hosting>) -> String {
-    if let Some(hosting) = hosting {
-        return SocketAddr::new(hosting.own, handoff.port).to_string();
+    if hosting.is_some() {
+        return SocketAddr::new(Ipv4Addr::LOCALHOST.into(), handoff.port).to_string();
     }
     let host = if handoff.host.is_empty() {
         lobby_addr
@@ -208,6 +208,26 @@ pub fn race_addr(lobby_addr: &str, handoff: &Handoff, hosting: Option<&Hosting>)
         handoff.host.as_str()
     };
     format!("{host}:{}", handoff.port)
+}
+
+/// A second link to the same lobby, said hello on under the same name and key: the lobby
+/// drops the first one's session, which was in no room. Returns it with the certificate it
+/// showed.
+///
+/// # Errors
+///
+/// The lobby showed no certificate.
+pub(crate) fn join_again(
+    link: WtLink,
+    name: &str,
+    titles: &[Edition],
+    key: &oag_net::online::hostkey::PlayerKey,
+) -> Result<(LobbyClient, [u8; 32])> {
+    let hash = link
+        .peer_cert_hash()
+        .ok_or_else(|| anyhow!("the lobby showed no certificate"))?;
+    let lobby = LobbyClient::connect_signed(Box::new(link), name, titles, "", key);
+    Ok((lobby, hash))
 }
 
 /// How long the whole lobby flow may take before it gives up (a room that never fills).
@@ -256,8 +276,8 @@ pub struct Plan {
 /// minutes.
 pub fn run(plan: &Plan) -> Result<Connect> {
     let link = oag_net::wt::connect_trusting(&plan.addr, &plan.trust)?;
-    let lobby_peer = link.peer().ip();
-    let lobby_hash = link
+    let mut other = OtherFamily::of(&link, &plan.addr, &plan.trust);
+    let mut lobby_hash = link
         .peer_cert_hash()
         .ok_or_else(|| anyhow!("the lobby showed no certificate"))?;
     let mut hosting = None::<Hosting>;
@@ -281,7 +301,18 @@ pub fn run(plan: &Plan) -> Result<Connect> {
             .poll()
             .map_err(|why| anyhow!("the lobby closed: {why}"))?;
         if let Some((code, text)) = lobby.refused.take() {
-            bail!("the lobby refused: {code:?}: {text}");
+            // The port check failed: offer once more over the other family before giving up.
+            let again = (code == Refusal::Unreachable && hosting.is_some())
+                .then(|| other.take())
+                .flatten()
+                .and_then(|other| other.dial().ok());
+            let Some(link) = again else {
+                bail!("the lobby refused: {code:?}: {text}");
+            };
+            println!("online: the port check failed, trying over the lobby's other address");
+            (lobby, lobby_hash) = join_again(link, &plan.name, &plan.titles, &key)?;
+            stage = 0;
+            continue;
         }
         if let Some(said) = lobby.room_mods.take() {
             println!("online: {said}");
@@ -320,9 +351,15 @@ pub fn run(plan: &Plan) -> Result<Connect> {
             stage = 1;
             match (&plan.action, &plan.host) {
                 (Action::Create(settings), Some((source, port))) => {
-                    let switches = crate::settings::load().unwrap_or_default().mods;
-                    let mut opened = Hosting::open(source, *port, lobby_peer, switches)?;
-                    opened.sign_with(key.clone());
+                    let opened = match hosting.take() {
+                        Some(opened) => opened,
+                        None => {
+                            let switches = crate::settings::load().unwrap_or_default().mods;
+                            let mut opened = Hosting::open(source, *port, switches)?;
+                            opened.sign_with(key.clone());
+                            opened
+                        }
+                    };
                     println!(
                         "online: hosting on UDP port {}, asking the lobby to check it",
                         opened.port()
@@ -485,22 +522,22 @@ mod tests {
         );
     }
 
+    /// One listener for both families: the lobby's probe and a guest reach it on whichever the
+    /// lobby link uses, and this machine's own seat dials it on the loopback.
     #[test]
-    fn a_host_dials_its_own_listener_on_the_loopback_of_the_lobby_links_family() {
-        for (peer, own) in [("192.0.2.1", "127.0.0.1"), ("2001:db8::1", "[::1]")] {
-            let peer = peer.parse().expect("an address");
-            let Ok(hosting) = Hosting::open("unused", 0, peer, Default::default()) else {
-                // A machine with no IPv6 cannot bind that family; the IPv4 half still stands.
-                assert_ne!(own, "127.0.0.1", "IPv4 binds everywhere");
-                continue;
-            };
-            let mut named = handoff("203.0.113.9");
-            named.port = hosting.port();
-            assert_eq!(
-                race_addr("race.example.org:60000", &named, Some(&hosting)),
-                format!("{own}:{}", hosting.port()),
-                "never the public address: a router rarely loops it back"
-            );
+    fn a_hosting_port_answers_on_both_families_and_its_own_seat_dials_the_loopback() {
+        let hosting = Hosting::open("unused", 0, Default::default()).expect("a port");
+        let mut named = handoff("203.0.113.9");
+        named.port = hosting.port();
+        assert_eq!(
+            race_addr("race.example.org:60000", &named, Some(&hosting)),
+            format!("127.0.0.1:{}", hosting.port()),
+            "never the public address: a router rarely loops it back"
+        );
+        let hash = hosting.host.hash();
+        for ip in ["127.0.0.1", "[::1]"] {
+            oag_net::wt::connect(&format!("{ip}:{}", hosting.port()), hash)
+                .unwrap_or_else(|e| panic!("{ip}: {e:#}"));
         }
     }
 }

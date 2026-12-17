@@ -375,6 +375,27 @@ fn one_game_slot_and_a_fifo_of_rooms_waiting_for_it() {
 }
 
 #[test]
+fn a_room_everyone_left_while_it_races_is_not_listed_and_keeps_its_slot() {
+    let mut rooms = lobby();
+    for (id, name) in [(1, "ann"), (2, "bob"), (3, "cy")] {
+        person(&mut rooms, id, name, &[PULSE]);
+    }
+    let room = ready_room(&mut rooms, 1, 2, PULSE);
+    rooms.handle(1, Message::Start);
+    rooms.tick(0);
+    rooms.tick(1000);
+    assert_eq!(rooms.take_launch().expect("launched").room, room);
+    rooms.handle(1, Message::Leave);
+    assert_eq!(rooms.list(3).len(), 1, "one person is still in it");
+    rooms.handle(2, Message::Leave);
+    assert!(rooms.list(3).is_empty(), "{:?}", rooms.list(3));
+    assert_eq!(rooms.active(), Some(room), "the race still has its slot");
+    rooms.race_over(room, "every person has left", Board::default());
+    assert!(!rooms.exists(room));
+    assert_eq!(rooms.active(), None);
+}
+
+#[test]
 fn the_queue_tells_each_room_its_place() {
     let mut rooms = lobby();
     for (id, name) in [

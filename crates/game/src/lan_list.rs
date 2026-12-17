@@ -359,7 +359,9 @@ mod tests {
             };
             let mut screen = Join::new(Labels::read_online_list(&strings), 16).as_list();
             fill(&mut screen, std::slice::from_ref(&host), &here, &strings);
-            screen.step(1);
+            while screen.hover() != Some(oag_ui_screens::join::Row::Seat(0)) {
+                screen.step(1);
+            }
             assert_eq!(
                 screen.confirm().is_none(),
                 said.is_some(),

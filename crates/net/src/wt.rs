@@ -18,10 +18,12 @@
 //! The async half runs on a tokio runtime of its own, two worker threads, shared
 //! by every link in the process; a [`WtLink`] is a set of channels to it.
 
+mod dial;
 mod served;
 mod trust;
 mod validity;
 
+pub use dial::{NoRoute, OtherFamily, connect_to, connect_trusting};
 pub use served::{CertificateFiles, RELOAD_EVERY};
 pub use trust::{CertRefusal, Trust};
 
@@ -262,6 +264,8 @@ pub struct WtLink {
     closed: Arc<Mutex<Option<String>>>,
     max_datagram: usize,
     peer: SocketAddr,
+    /// The other family's address of the name this link dialled, when it has one.
+    alternate: Option<SocketAddr>,
     session: web_transport_quinn::Session,
 }
 
@@ -270,6 +274,13 @@ impl WtLink {
     #[must_use]
     pub fn peer(&self) -> SocketAddr {
         self.peer
+    }
+
+    /// The address of the other family that the dialled name also has, where this machine
+    /// has a route to it.
+    #[must_use]
+    pub fn alternate(&self) -> Option<SocketAddr> {
+        self.alternate
     }
 
     /// The SHA-256 of the certificate the peer presented; `None` on a listener's end, whose
@@ -421,6 +432,7 @@ impl WtLink {
             closed,
             max_datagram,
             peer,
+            alternate: None,
             session: counters,
         }
     }
@@ -657,6 +669,24 @@ impl Listener {
     }
 }
 
+/// A listening socket on `addr`. **`[::]` takes IPv4 too on every system**, not only where
+/// that is the default: a player's host must answer whichever family its lobby link uses, and
+/// the link may move to the other (`online-lobby.md`, part 18).
+fn bind_listening(addr: SocketAddr) -> std::io::Result<std::net::UdpSocket> {
+    if addr.ip() != std::net::Ipv6Addr::UNSPECIFIED {
+        return std::net::UdpSocket::bind(addr);
+    }
+    let socket = socket2::Socket::new(
+        socket2::Domain::IPV6,
+        socket2::Type::DGRAM,
+        Some(socket2::Protocol::UDP),
+    )?;
+    // A system that cannot (OpenBSD) keeps the two apart.
+    let _ = socket.set_only_v6(false);
+    socket.bind(&addr.into())?;
+    Ok(socket.into())
+}
+
 /// The endpoint a [`Listener`] accepts on: `web_transport_quinn`'s own setup, except that the
 /// certificate is asked of `served` at each handshake rather than fixed.
 fn server_on(addr: SocketAddr, served: Arc<served::Served>) -> Result<web_transport_quinn::Server> {
@@ -671,7 +701,7 @@ fn server_on(addr: SocketAddr, served: Arc<served::Served>) -> Result<web_transp
     let endpoint = quinn::Endpoint::new(
         crypto::endpoint_config()?,
         Some(config),
-        std::net::UdpSocket::bind(addr)?,
+        bind_listening(addr)?,
         quinn::default_runtime().ok_or_else(|| anyhow!("no async runtime"))?,
     )?;
     Ok(web_transport_quinn::Server::new(endpoint))
@@ -685,38 +715,6 @@ fn server_on(addr: SocketAddr, served: Arc<served::Served>) -> Result<web_transp
 /// As [`connect_trusting`].
 pub fn connect(addr: &str, hash: [u8; 32]) -> Result<WtLink> {
     connect_trusting(addr, &Trust::Pinned(hash))
-}
-
-/// Connects to the server at `addr` (`host:port`), accepting what `trust` says. Blocks for at
-/// most five seconds.
-///
-/// # Errors
-///
-/// The handshake failed or timed out. A refused certificate is a [`CertRefusal`] (find it with
-/// `downcast_ref`).
-pub fn connect_trusting(addr: &str, trust: &Trust) -> Result<WtLink> {
-    let url = url::Url::parse(&format!("https://{addr}/oag"))
-        .with_context(|| format!("--connect {addr:?} is not host:port"))?;
-    let rt = runtime();
-    rt.block_on(async move {
-        let (client, refused) = trust::client(trust)?;
-        let connected = tokio::time::timeout(CONNECT_TIMEOUT, client.connect(url))
-            .await
-            .map_err(|_| anyhow!("connecting to {addr}: no answer in {CONNECT_TIMEOUT:?}"))?;
-        let session = match connected {
-            Ok(session) => session,
-            Err(e) => {
-                let why = *refused
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner);
-                return Err(why.map_or_else(|| anyhow!(e), |why| anyhow!(why)))
-                    .with_context(|| format!("connecting to {addr}"));
-            }
-        };
-        let peer = session.remote_address();
-        let (send, recv) = session.open_bi().await?;
-        Ok(WtLink::spawn(session, send, recv, peer, LinkLimits::RACE))
-    })
 }
 
 impl std::fmt::Debug for Identity {

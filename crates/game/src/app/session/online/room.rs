@@ -18,9 +18,6 @@ impl Session {
         let lobby_hash = online
             .lobby_hash
             .ok_or_else(|| anyhow::anyhow!("the lobby's certificate is not known"))?;
-        let peer = online
-            .lobby_peer
-            .ok_or_else(|| anyhow::anyhow!("the lobby's address is not known"))?;
         let lobby = online
             .lobby
             .as_mut()
@@ -29,12 +26,14 @@ impl Session {
             Some(key) => key.clone(),
             None => std::sync::Arc::new(crate::identity::load_or_create()?),
         };
-        let mut hosting = crate::online::Hosting::open(source, port, peer, mods)?;
+        let mut hosting = crate::online::Hosting::open(source, port, mods)?;
         online.withdrawn = false;
         hosting.sign_with(key.clone());
         info!("online: hosting on UDP port {}", hosting.port());
-        hosting.offer(lobby, &lobby_hash, &key, settings)?;
+        hosting.offer(lobby, &lobby_hash, &key, settings.clone())?;
         online.hosting = Some(hosting);
+        online.key = Some(key);
+        online.families.offered(settings);
         Ok(())
     }
 

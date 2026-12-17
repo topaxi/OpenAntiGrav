@@ -517,6 +517,19 @@ impl Client {
         self.silence.silent()
     }
 
+    /// How long the running race had heard nothing at the last read; zero when it is not
+    /// running.
+    #[must_use]
+    pub fn quiet(&self) -> std::time::Duration {
+        self.silence.quiet()
+    }
+
+    /// Treats the link as lost for `why`, to be redialled: the host of a silent link retires
+    /// its seat and keeps quiet about it, so that the seat can be taken back.
+    pub fn lose(&mut self, why: &str) {
+        self.phase = Phase::Lost(why.to_string());
+    }
+
     fn poll_at(&mut self, now: Instant) {
         let mut heard = false;
         while let Some(message) = self.link.recv_control() {
@@ -804,7 +817,11 @@ impl Client {
         self.pending.retain(|&t, _| t >= self.confirmed_tick);
         // The board is the server's: taken again from the confirmed state the first
         // time it is finished (the prediction finished first and took its own).
-        if !self.board_confirmed && race.core.sim.finished() {
+        // A finish that held only while every seat was away is undone by a return, and the
+        // board of the next one is taken again.
+        if !race.core.sim.finished() {
+            self.board_confirmed = false;
+        } else if !self.board_confirmed {
             race.core.recapture_results();
             self.board_confirmed = true;
         }

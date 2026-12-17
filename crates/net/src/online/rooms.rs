@@ -705,6 +705,9 @@ impl Rooms {
     pub fn list(&self, id: ClientId) -> Vec<RoomInfo> {
         self.rooms
             .iter()
+            // A room everyone left while its race runs holds its slot until the race is
+            // reported over: nothing a person can join or read a name off.
+            .filter(|r| !r.members.is_empty())
             .filter_map(|r| {
                 let title = &r.settings.title;
                 let host = Self::host_of(r);
