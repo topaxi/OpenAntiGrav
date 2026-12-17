@@ -253,7 +253,9 @@ impl Session {
                 online.hosting.as_ref(),
             );
             let hash = handoff.cert_hash;
-            info!("online: the race is on {addr}");
+            // A player host's address is not written where every guest keeps a log of it.
+            info!("online: the race is on");
+            log::debug!("online: the race is on {addr}");
             online.step = Step::Dialing(
                 Task::spawn("online-race-connect", move || {
                     oag_net::wt::connect(&addr, hash)

@@ -1381,8 +1381,9 @@ record is kept, and the host and its guests see each other's addresses.
 **Ours, chosen.** `session/online/host.rs`.
 
 - **The address notice** is asked every time, before anything reaches the lobby: the
-  existing yes/no prompt (`Confirm`), opened on CANCEL. `the other players in your room will
-  see your network address`. CANCEL, BACK and escape leave the ONLINE page with nothing sent.
+  existing yes/no prompt (`Confirm`), opened on CANCEL. It says that players connect
+  directly to the host and can find out its IP address: no screen shows it, but their game dials it,
+  so any network tool does. Our own log names it at `debug` only. CANCEL, BACK and escape leave the ONLINE page with nothing sent.
 - **Coming back from a race.** A client predicts its own finish about a second ahead of the
   host's confirmed state. Pressing through the end screens inside that second used to close
   the seat and, for a host, end the race: the finish was missing from the result and a guest

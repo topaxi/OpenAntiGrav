@@ -30,7 +30,8 @@ impl Session {
             return false;
         };
         let (addr, hash) = (rejoin.addr.clone(), rejoin.cert_hash);
-        info!("online: looking for the race {addr} to rejoin");
+        info!("online: looking for the race to rejoin");
+        log::debug!("online: the race to rejoin is on {addr}");
         let Some(online) = &mut self.online else {
             return false;
         };
