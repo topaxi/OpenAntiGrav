@@ -362,6 +362,10 @@ pilot, the AI choice, speed plans, the recording), the pre-race flyby and the ra
 The campaign cell, its rung and skill scale travel with the run as before (ADR-0099), and a 2048
 event keeps its event (RESTART RACE used to relaunch it as an ordinary race).
 
+**One exception reloads.** A 2048 or Omega event that sets `m_bShuffleGameModeGrid` deals its
+grid into a new order each run, and the drawn hulls are held per slot, so running it again is a
+load ([2048-grid-field.md](../gameplay/2048-grid-field.md), "The shuffle").
+
 **The field stays.** A launch draws the opponents' teams from the seed
 (`oag_race::roster::teams_for_slots`), and the hulls on the grid are drawn for them, so a race run
 again flies the same teams on the same slots. The world seed (pickups, AI mistakes) is fresh. The

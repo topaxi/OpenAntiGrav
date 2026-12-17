@@ -214,6 +214,11 @@ fn a_replay_of_a_dealt_event_rebuilds_the_same_grid() {
         race.core.sim.drain_cues();
     }
     let replay = race.recorded().expect("recording");
+    let recorded = oag_raceplay::replay::load_recorded(&replay.header, &source).expect("loads");
+    assert!(
+        recorded.campaign_2048_event.is_none(),
+        "a rebuild carries no progress to grade or bank"
+    );
     let verify = |header: &oag_replay::Header| {
         let mut again = oag_raceplay::replay::rebuild(header, &source).expect("rebuilds");
         oag_replay::Verifier::run(&replay, again.core.sim.state_hash(), |events, inputs| {

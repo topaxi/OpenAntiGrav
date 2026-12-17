@@ -83,7 +83,8 @@ does not register.
   per slot, so **a restart of a flagged event reloads the race** where other
   races start over without a load;
 - a replay records the event's name (`[setup] campaign_event`) and the seed,
-  and rebuilds the same order;
+  and rebuilds the same order; a watched replay takes the event's terms and no
+  progress, so it grades and banks nothing;
 - a network race is not a campaign event, so there is nothing to agree on.
 
 The original permutes its event object in place, so a second race in one session

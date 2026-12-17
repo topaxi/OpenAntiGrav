@@ -410,6 +410,9 @@ impl NetPlay {
             skin: None,
             opponent_teams: Vec::new(),
             grid_teams: Vec::new(),
+            // A network race is no campaign event: no authored grid to deal.
+            shuffle_grid: false,
+            campaign_event: None,
             seat_picks: server.seat_picks,
             laps_override: server.laps_override,
             eliminator_kill_target: server.eliminator_kill_target,
