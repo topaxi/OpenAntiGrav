@@ -753,6 +753,10 @@ fn a_seat_that_returns_within_the_grace_after_all_went_silent_resumes_the_race()
     assert_eq!(host.drop_silent(web_time::Duration::from_millis(1)), 1);
     host.tick();
     assert!(!host.finished());
+    assert!(
+        !host.board().is_empty(),
+        "with every craft AI-flown the simulation reads as finished and takes a board"
+    );
     let (client, race, _) = &mut clients[0];
     let (server_end, client_end) = Loopback::pair();
     host.join(Box::new(server_end));
@@ -765,6 +769,12 @@ fn a_seat_that_returns_within_the_grace_after_all_went_silent_resumes_the_race()
     host.tick();
     assert_eq!(host.history().last().unwrap().retired, 0, "flown again");
     assert!(!host.finished() && !host.deserted());
+    host.tick();
+    assert!(
+        host.board().is_empty(),
+        "the board taken while everyone was away does not survive the return: {:?}",
+        host.board()
+    );
 }
 
 /// The weapon digest tells two shots of one weapon and owner apart by the tick each was fired

@@ -310,6 +310,7 @@ pub fn return_seats(race: &mut Race, away: u8) {
 pub fn presence(race: &mut Race, away: u8) {
     retire(race, away);
     return_seats(race, away);
+    race.core.discard_unfinished_results();
     #[cfg(feature = "test-cheats")]
     staged_wreck(race);
 }

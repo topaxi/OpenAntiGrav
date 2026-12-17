@@ -126,10 +126,9 @@ impl Redial {
     /// up when the seat can no longer be held.
     pub fn step(&mut self, client: &mut Client, dialer: &mut dyn Dialer, now: Instant) {
         if *client.phase() == Phase::Racing && client.quiet() >= self.redial_after {
-            client.lose(&format!(
-                "nothing heard from the race in {:?}",
-                self.redial_after
-            ));
+            let why = format!("nothing heard from the race in {:?}", self.redial_after);
+            log::debug!("net: {why}, redialling");
+            client.lose(&why);
         }
         match client.phase() {
             Phase::Lost(_) => {}

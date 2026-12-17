@@ -306,6 +306,15 @@ impl SimRace {
         }
     }
 
+    /// Drops a board held over a race that is not finished. With every person's seat away no
+    /// craft is person-flown and the race reads as finished, so a board is taken; it is not the
+    /// race's result once a person is back (`docs/networking/online-lobby.md`, part 18).
+    pub fn discard_unfinished_results(&mut self) {
+        if !self.sim.finished() {
+            self.outcome.results = None;
+        }
+    }
+
     /// Takes the board again from the simulation as it is now, replacing the one
     /// taken at the finish. A network client's: its board was taken on the tick
     /// its *prediction* finished, and the server's confirmed state is the race's
