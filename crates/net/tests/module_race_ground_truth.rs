@@ -278,3 +278,122 @@ fn an_online_race_leaves_the_code_out_and_compiles_nothing() {
     assert!(!race.core.sim.is_modded());
     assert_eq!(oag_modhost::engines_created(), 0);
 }
+
+/// One tick, and one rollback of 30 (the state put back and 30 ticks run), of a race with no
+/// module and with modules, printed for `docs/architecture/wasm-extensions/determinism-and-state.md`
+/// ("What a module costs a network race"):
+/// `OAG_SWEEP=1 cargo nextest run --release -p oag-net --run-ignored all --no-capture \
+/// -E 'test(cost_of_a_tick)'`.
+#[test]
+#[ignore = "a scratch sweep: prints only; set OAG_SWEEP to run it"]
+fn cost_of_a_tick_and_of_a_thirty_tick_rollback() {
+    use std::time::Instant;
+
+    if std::env::var_os("OAG_SWEEP").is_none() {
+        return;
+    }
+    let image = oag_testdata::image(IMAGE).expect("the disc image");
+    let source = image.display().to_string();
+    let installed = oag_testdata::scratch::dir("module-race-cost");
+    for name in [
+        "official/slipstream",
+        "examples/gusts",
+        "examples/energy-turbo",
+        "examples/tether",
+        "examples/wall-penalty",
+        "examples/window",
+        "examples/rival-cue",
+    ] {
+        let from = oag_testdata::exact(&format!("assets/mods/{name}/oag-mod.toml")).expect(name);
+        copy_tree(
+            from.parent().expect("a folder"),
+            &installed.join(name.replace('/', "-")),
+        );
+    }
+    let busy = oag_testdata::scratch::dir("module-race-busy");
+    write_mod(
+        &busy,
+        "test.busy",
+        &format!(
+            "(local $n i32)
+             (local.set $n (i32.const 13000))
+             (loop $l
+               (i32.store (i32.const {STATE}) (i32.add (i32.load (i32.const {STATE})) (local.get $n)))
+               (br_if $l (local.tee $n (i32.sub (local.get $n) (i32.const 1)))))
+             i32.const 0"
+        ),
+    );
+    let race = |folder: &Path, keep: &dyn Fn(&str) -> bool| {
+        let (mods, left) = ServerMods::load(folder, Modules::Run).expect("the folder");
+        assert!(left.failed.is_empty(), "{left:?}");
+        let mut listed = mods.race_mods(TITLE);
+        listed.retain(|m| keep(&m.id));
+        mods.load_race(&params(listed), &source).expect("loads").0
+    };
+    let mut races = [
+        ("no module", race(&installed, &|_| false)),
+        ("gusts", race(&installed, &|id| id.ends_with("gusts"))),
+        (
+            "slipstream",
+            race(&installed, &|id| id.ends_with("slipstream")),
+        ),
+        ("all of them", race(&installed, &|_| true)),
+        ("one that burns its fuel", race(&busy, &|_| true)),
+    ];
+    let mut ticks = vec![Vec::new(); races.len()];
+    let mut rollbacks = vec![Vec::new(); races.len()];
+    // Interleaved, so a busy moment of the machine falls on every race alike.
+    for round in 0..120 {
+        let start = round * ROLLBACK;
+        for (i, (_, race)) in races.iter_mut().enumerate() {
+            let confirmed = race.snapshot_sim();
+            for n in start..start + ROLLBACK {
+                let began = Instant::now();
+                race.tick_sim_only(&held(n));
+                ticks[i].push(began.elapsed().as_secs_f64() * 1e3);
+            }
+            let began = Instant::now();
+            race.restore_sim(&confirmed);
+            for n in start..start + ROLLBACK {
+                race.tick_sim_only(&held(n));
+            }
+            rollbacks[i].push(began.elapsed().as_secs_f64() * 1e3);
+        }
+    }
+    let at = |times: &mut Vec<f64>, q: f64| {
+        times.sort_by(f64::total_cmp);
+        times[((times.len() - 1) as f64 * q) as usize]
+    };
+    for (i, (what, race)) in races.iter().enumerate() {
+        let reports = race.core.sim.extension_reports();
+        let fuel: Vec<_> = reports
+            .iter()
+            .map(|r| (r.fuel_used, r.faulted.is_some()))
+            .collect();
+        eprintln!(
+            "{what}: tick p50 {:.3} ms p99 {:.3} ms | rollback of 30 p50 {:.2} ms p99 {:.2} ms | \
+             {} modules, fuel and fault {fuel:?}",
+            at(&mut ticks[i], 0.5),
+            at(&mut ticks[i], 0.99),
+            at(&mut rollbacks[i], 0.5),
+            at(&mut rollbacks[i], 0.99),
+            reports.len(),
+        );
+        assert!(reports.iter().all(|r| r.faulted.is_none()), "{what}");
+    }
+    // The others are for a Time Trial or a Speed Lap and say so (`oag_wants_race`).
+    assert_eq!(races[3].1.core.sim.extension_reports().len(), 4);
+}
+
+fn copy_tree(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let target = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy_tree(&entry.path(), &target);
+        } else {
+            std::fs::copy(entry.path(), target).unwrap();
+        }
+    }
+}
