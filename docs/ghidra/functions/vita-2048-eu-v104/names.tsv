@@ -738,3 +738,11 @@
 0x811d0638	function	Craft_StoreGroundHeight	65	hover-four-point.md
 0x811d0c4c	function	Craft_CastHoverProbes	80	hover-four-point.md
 0x811d0f66	function	Craft_ConstructBody	65	hover-four-point.md
+0x811ebda8	function	LeachBall_SetOn	88	leach-balls.md
+0x811ebbf0	function	LeachBall_Update	85	leach-balls.md
+0x811ec7fc	function	LeachBeam_Construct	85	leach-balls.md
+0x811eacf0	function	LeachBall_SetHeld	85	leach-balls.md
+0x811fbb8c	function	Plasma_Construct	85	weapon-models.md
+0x8120a79c	function	WeaponExplosions_Construct	85	weapon-models.md
+0x8120af60	function	WeaponExplosions_Start	88	weapon-models.md
+0x8120ada0	function	WeaponExplosions_Update	88	weapon-models.md
