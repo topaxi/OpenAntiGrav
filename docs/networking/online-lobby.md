@@ -1662,3 +1662,16 @@ On the race port:
 - Someone who joins a room and never dials its race makes that race time out after 60 s for
   everyone in it. The owner can remove them beforehand.
 
+
+### Two pressings of a disc race together (measured 2026-12-17)
+
+A lobby compares title, platform and build, not the pressing, so a player with the USA disc
+joins a lobby serving the EU one. They race alike: on Pulse PSP and Pure PSP both pressings
+offer the same circuits, ships and classes, and every race of every offered circuit in every
+class (eight people on the autopilot, weapons on, 1,800 ticks: 96 races on Pulse, 60 on Pure)
+gave the same state hash at every tick from either disc. Nothing is wired, and `Edition` needs
+nothing. Re-run with `OAG_SWEEP=1` on
+`extract_ground_truth::pulse_psp_eu_and_usa_race_alike_on_the_first_circuit` and
+`pure_psp_eu_and_usa_race_alike_with_a_full_grid_of_people` (`just test-data` runs three races
+of Pulse's and one of Pure's). Not measured: a pressing this project has one of (Pulse PS2, HD,
+2048, Omega).
