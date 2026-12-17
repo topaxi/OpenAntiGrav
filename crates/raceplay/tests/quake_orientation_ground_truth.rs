@@ -77,8 +77,7 @@ fn the_hd_quake_frame_is_built_from_the_track() {
 const VITA_PACKAGE: &str = "data/extracted/vita/PCSF00007";
 const OMEGA_IMAGE: &str = "data/images/omega-ps4-eu.pkg";
 
-/// 2048 and Omega lift their road shapes where the material ships the wave's
-/// program, and carry the craft by their own executable's copy of HD's law
+/// 2048 and Omega lift the static shapes named `wohdtrack`, and carry the craft by their own executable's copy of HD's law
 /// (`quake.md`, "2048 and Omega"). Dropping the flag from `psp2::quake_lift`
 /// marks no road; switching a title back to `QuakeHit::WaveHeight` leaves the
 /// eye and the hull under the lifted road.
@@ -323,7 +322,80 @@ fn a_lifted_road_and_a_riding_craft(
         .count();
     println!("{title}: {near} marked vertices within 30 units of the player's grid slot");
     assert!(near > 0, "{title}: the road under the player does not lift");
+    let race = every_view_rides_the_whole_lift(title, race);
     a_quake_never_puts_the_camera_or_hull_under_the_road(title, race);
+}
+
+/// Tick by tick, for a rival's wave and for the player's own, each view's eye stands `craft up *
+/// lift` from where the same rig leaves it with no lift, as 2048's rigs do
+/// (`docs/ghidra/functions/vita-2048-eu-v104/camera.md`, "The Quake's offset in every rig").
+fn every_view_rides_the_whole_lift(title: &str, mut race: race::Race) -> race::Race {
+    for _ in 0..600 {
+        race.tick(&PlayerInputs::none());
+    }
+    let stats = race
+        .core
+        .sim
+        .quake_stats()
+        .expect("the title authors a Quake");
+    let player = race.core.sim.world.ships[0];
+    let progress = player
+        .standing
+        .progress
+        .expect("the player is on the course");
+    // The peak each wave must reach: the firer's own start is 28.1 units ahead, where the disc
+    // leaves it under a unit (`ps3-hdfury-eu/quake.md`, "The firer's own lift").
+    for (who, owner, from, peak) in [
+        ("a rival's wave", 1, progress - BACK, 8.0..13.0),
+        ("the firer's own", 0, progress, 0.5..1.0),
+    ] {
+        for view in [CameraView::Far, CameraView::Close, CameraView::Internal] {
+            race.core.sim.world.ships[0] = player;
+            race.core.sim.world.quake = None;
+            race.set_camera_view(view);
+            for _ in 0..120 {
+                race.tick(&PlayerInputs::none());
+            }
+            let eye_of = |race: &race::Race| race.view_unshaken().inverse().w_axis.truncate();
+            let rest = eye_of(&race);
+            race.core.sim.world.quake = Some(oag_weapons::projectile::quake::Wave::launch(
+                owner, from, 1.0, &stats,
+            ));
+            let (mut most, mut rows) = (0.0f32, Vec::new());
+            for tick in 0..90 {
+                race.tick(&PlayerInputs::none());
+                let ship = race.core.sim.world.ships[0];
+                let eye = eye_of(&race);
+                race.core.sim.world.ships[0].quake_lift = 0.0;
+                let level = eye_of(&race);
+                race.core.sim.world.ships[0].quake_lift = ship.quake_lift;
+                let ride = ship.physics.body.up() * ship.quake_lift;
+                assert!(
+                    (eye - level - ride).length() < 5.0e-3,
+                    "{title} {view:?} {who} tick {tick}: the eye rode {:?}, the lift is {ride:?}",
+                    eye - level
+                );
+                most = most.max(ship.quake_lift);
+                if ship.quake_lift > 0.0 {
+                    rows.push(format!(
+                        "{tick}:{:.2}/{:+.2}",
+                        ship.quake_lift,
+                        eye.y - rest.y
+                    ));
+                }
+            }
+            println!(
+                "{title} {view:?} {who}, tick:lift/eye height over rest: {}",
+                rows.join(" ")
+            );
+            assert!(
+                peak.contains(&most),
+                "{title} {view:?} {who}: the lift peaked at {most}"
+            );
+        }
+    }
+    race.core.sim.world.ships[0] = player;
+    race
 }
 
 /// Pure's frame is world up on both pressings' shared circuit, and the circuit

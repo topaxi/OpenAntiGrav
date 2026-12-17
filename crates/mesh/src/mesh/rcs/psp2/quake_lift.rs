@@ -5,18 +5,17 @@
 //! `quakePointA`. The program's arithmetic is not decoded on either; `quake.wesl` runs HD's over
 //! the same four uniforms (`docs/ghidra/functions/ps3-hdfury-eu/quake.md`, "2048 and Omega").
 //!
-//! **Read per material file, off its own programs, never by name.**
-//!
-//! Every circuit material ships the program, the ground under the road included, and which
-//! chunks the original draws under that class is unread. So only a road shape lifts
-//! ([`is_road_shape`], **chosen, not measured**): a lifted ground sheet cuts up through the
-//! road (the same page, "2048 and Omega").
+//! Every circuit material ships the program, so the material does not choose. The shape does:
+//! both titles' track pass picks `StaticQuake` for a static mesh object flagged as road
+//! (`TrackPass_FilterSubmesh`; the same page, "Which chunks lift"). Whether the material ships the
+//! program is still read off its own file, since the pair must exist to be drawn.
 
 use oag_rcs::gcn::Stage;
 use oag_rcs::rcsmodel::psp2;
+use oag_rcs::rcsmodel::psp2::nodes::MeshObject;
 use oag_rcs::{gcn, gxp};
 
-use super::Report;
+use super::{Report, road};
 use crate::mesh::rcs::Textures;
 
 /// The uniform of the wave's first edge point.
@@ -28,12 +27,9 @@ pub(super) struct Plan {
     lifted: Vec<bool>,
 }
 
-/// Whether a Maya shape name says the road: authored in the `tracksurface` namespace, or named
-/// for the `wohdtrack` road and the pads laid on it. Not [`super::is_track_shape`], which every
-/// scenery namespace (`trackpart01:`, `trackcrowd:`) passes.
-fn is_road_shape(name: &str) -> bool {
-    let name = name.to_ascii_lowercase();
-    name.starts_with("tracksurface:") || name.contains("wohdtrack")
+/// Whether the original draws a mesh object with the `StaticQuake` vertex class.
+fn is_lifted(object: &MeshObject) -> bool {
+    object.is_static() && road::is_flagged_road(&object.name)
 }
 
 fn reads_the_wave(file: &[u8], ps4: bool) -> bool {
@@ -77,10 +73,51 @@ pub(super) fn plan(
 }
 
 impl Plan {
-    /// `GpuVertex::quake` of a vertex of `material` on the mesh shape named `shape`.
-    pub(super) fn flag(&self, material: Option<usize>, shape: Option<&str>) -> f32 {
-        let lifted = shape.is_some_and(is_road_shape)
+    /// `GpuVertex::quake` of a vertex of `material` on the mesh object `object`.
+    pub(super) fn flag(&self, material: Option<usize>, object: Option<&MeshObject>) -> f32 {
+        let lifted = object.is_some_and(is_lifted)
             && material.is_some_and(|m| self.lifted.get(m).copied().unwrap_or(false));
         f32::from(u8::from(lifted))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn object(name: &str, flags: u16) -> MeshObject {
+        MeshObject {
+            name: name.to_owned(),
+            name_hash: 0,
+            vex_hash: 0,
+            node: None,
+            flags,
+            submesh_records: Vec::new(),
+            sphere: None,
+        }
+    }
+
+    #[test]
+    fn a_static_shape_named_wohdtrack_lifts_and_the_rest_of_the_road_model_does_not() {
+        const STATIC: u16 = 0x0101;
+        for road in [
+            "tracksurface:wohdtrack_0022Shape",
+            "trackpart02:WOHDTrack_12Shape",
+            "weapon_pad_wohdtrack_016Shape",
+        ] {
+            assert!(is_lifted(&object(road, STATIC)), "{road}");
+        }
+        for still in [
+            "tracksurface:slot_lShape",
+            "tracksurface:nondriveableShape",
+            "tracksurface:generic_start_gantry_vShape",
+            "trackpart:LandShape",
+        ] {
+            assert!(!is_lifted(&object(still, STATIC)), "{still}");
+        }
+        let road = "wohdtrack_000Shape1";
+        assert!(!is_lifted(&object(road, 0x0201)), "bound to a node");
+        assert!(!is_lifted(&object(road, psp2::nodes::SKINNED_FLAGS)));
+        assert!(is_lifted(&object(road, psp2::nodes::CROWD_ENTITY_FLAGS)));
     }
 }

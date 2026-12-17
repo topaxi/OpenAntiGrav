@@ -189,8 +189,8 @@ pub struct MeshObject {
     pub vex_hash: u32,
     /// Index into [`Scene::nodes`], or `None` for a static mesh.
     pub node: Option<usize>,
-    /// The `+0x0a` word. Only [`CROWD_ENTITY_FLAGS`] is read; `0x0101`/`0x0201` (static, node-bound)
-    /// and `0x0306`/`0x0501` (crowd rigs, `LODs.rcsmodel`) are not.
+    /// The `+0x0a` word. Its high byte is the vertex class ([`Self::vertex_class`]); whole, it is
+    /// compared against [`CROWD_ENTITY_FLAGS`] and [`SKINNED_FLAGS`].
     pub flags: u16,
     /// Offsets, within the CPU section, of each submesh's record - the value
     /// [`super::SubMesh::record`] carries for the same submesh.
@@ -213,7 +213,27 @@ pub struct MeshObject {
 /// (`docs/formats/omega-status.md`, "The crowd-entity shapes"). 2048's models carry none.
 pub const CROWD_ENTITY_FLAGS: u16 = 0x0401;
 
+/// What [`MeshObject::vertex_class`] says of a shape drawn through a node's matrix.
+const NODE_BOUND_CLASS: u8 = 2;
+/// What [`MeshObject::vertex_class`] says of a skinned shape.
+const SKINNED_CLASS: u8 = 3;
+
 impl MeshObject {
+    /// The byte at `+0x0b`, by which the original picks the vertex program of a track draw: 2 is
+    /// `LocalTransform`, 3 `Skinning`, anything else a static one (`TrackPass_FilterSubmesh`,
+    /// 2048 `0x813b9670`, Omega `0x01605760`).
+    #[must_use]
+    pub const fn vertex_class(&self) -> u8 {
+        (self.flags >> 8) as u8
+    }
+
+    /// Whether the original draws the shape with a static vertex program: neither through a node
+    /// nor skinned.
+    #[must_use]
+    pub const fn is_static(&self) -> bool {
+        !matches!(self.vertex_class(), NODE_BOUND_CLASS | SKINNED_CLASS)
+    }
+
     /// Whether this is a crowd-entity shape, the placeholder the original replaces with rigs.
     #[must_use]
     pub const fn is_crowd_entity(&self) -> bool {

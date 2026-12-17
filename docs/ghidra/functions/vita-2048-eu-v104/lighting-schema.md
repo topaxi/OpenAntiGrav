@@ -281,8 +281,9 @@ neither                                    -> 0x815d15f4[i]   Directional ladder
 
 `material` is the loaded `.rcsmaterial` resource (`mesh +0x0c`); its `+0x60` bit 0 is the bit that also picks
 `ZoneDirectionalTrack` over `ZoneDirectional` in the Zone branch of the same function
-([zone-environment-fallback.md](zone-environment-fallback.md), "Open: the Track/Scene bit"), so it reads as "track surface".
-Where the resource's `+0x60` is filled from is still not read.
+([zone-environment-fallback.md](zone-environment-fallback.md), "The Track/Scene bit"), so it reads as "track surface".
+The word is the mesh object's instance record's and bit 0 is a shape name containing `wohdtrack`
+([quake.md](../ps3-hdfury-eu/quake.md), "Which chunks lift").
 
 ### The technique names to programs, on Moa Therma's `diffuse_normal_specular`
 

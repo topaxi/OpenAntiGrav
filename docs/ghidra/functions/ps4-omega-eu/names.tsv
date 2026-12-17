@@ -315,3 +315,5 @@
 0x0136dba0	function	LeachBeam_SpawnHitTargetEffect	85	../vita-2048-eu-v104/leach-balls.md
 0x0136df30	function	LeachBeam_SpawnBreakEffect	85	../vita-2048-eu-v104/leach-balls.md
 0x0173c810	function	ShipDamageFx_Update	85	../vita-2048-eu-v104/bomb-and-hit-effects.md
+0x012f35d0	function	Ship_UpdateInternalCamera	82	../vita-2048-eu-v104/camera.md
+0x012f42d0	function	Ship_UpdateCameraRigs	82	../vita-2048-eu-v104/camera.md

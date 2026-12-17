@@ -888,7 +888,7 @@ fn build_scanned(
             };
             let (colour, sun_mask) = weapon_glow.vertex(submesh, i).unwrap_or((colour, sun_mask));
             model.vertices.push(GpuVertex {
-                quake: wave.flag(submesh.material, shape.map(|m| m.name.as_str())),
+                quake: wave.flag(submesh.material, shape),
                 position,
                 normal,
                 colour,

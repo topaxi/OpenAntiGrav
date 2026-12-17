@@ -863,7 +863,8 @@ runtime list holds the same pieces (the track-flagged chunks, say) is unread: th
 model order, the last over a texel winning.
 **Omega: checked, differs.** Its hull reads a depth map (`CircuitAndSelf`), so this colour pass does not feed it, and its
 `eboot.bin` (base and patch) holds `wohdmeshreflect` and `wohdmeshrefract` but not `wohdtrack`, `weapon_pad` or
-`speedup_pad`, so it has no such name list. The PS4 header's sphere offset is not read (`Layout::PS4` has none), so an
+`speedup_pad` as strings. It does flag `wohdtrack` (bit `0x1`, compared letter by letter in the code: `0x01602190`, 82);
+whether a pass like this one walks that flag is unread. The PS4 header's sphere offset is not read (`Layout::PS4` has none), so an
 Omega model carries no list.
 
 ### What `--shadows original` already draws on 2048, against the pairs (2026-12-08, `2048-original-shadow-tier`)

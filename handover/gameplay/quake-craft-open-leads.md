@@ -1,8 +1,8 @@
 ---
 status: re-first
 titles: [hd, 2048, omega, pulse]
-updated: 2026-12-01
-summary: "Quake ride wired on HD, 2048, Omega; per-chunk lift choice, 2048 camera rig and HD hull-hide are unread"
+updated: 2026-12-17
+summary: "Quake ride wired on HD, 2048, Omega; HD's per-chunk lift choice and hull-hide are unread"
 difficulty: medium (40)
 ---
 
@@ -24,11 +24,10 @@ not exist", chosen) over the same inherited gate.
 
 ## Open
 
-1. **No rear-view camera exists in ours** (`<BackwardCamera>`), so its lift is not applicable
-   until one does. When it lands it adds `h` to the eye's world `y` and builds the aim from the
-   lifted eye (`Ship_UpdateBackwardCamera`, `0x0883f7b8`).
+1. **Look-back.** Ours poses every title with Pulse's rig, lift on world `y`. The HD family lifts along
+   the craft's up: the thread is `handover/rendering/hd-family-backward-camera-rig.md`.
 3. **One-frame lag.** The original's rigs read last frame's `h`; ours reads the value after the
-   tick, one tick later. Chosen, not measured, and invisible at 60 Hz; reproduce it only if a
+   tick, one tick later. (2048 and Omega have no such lag: their rigs read the same tick's.) Chosen, not measured, and invisible at 60 Hz; reproduce it only if a
    matched capture shows a difference.
 4. **HD's ride is wired** (2026-12-01,
    [quake.md](../../docs/ghidra/functions/ps3-hdfury-eu/quake.md), "The lift's law"). Left over:
@@ -45,19 +44,12 @@ not exist", chosen) over the same inherited gate.
    frames; the ring dump per tick of `--shots` is the way), and a driving capture at 60 Hz (the
    emulator stepped two frames a tick while the craft moved, so the lift's frame-rate dependence is
    read from the law, not measured).
-7. **Which chunks 2048 and Omega draw as `StaticQuake`** is unread (their ride is wired
-   2026-12-01, [quake.md](../../docs/ghidra/functions/ps3-hdfury-eu/quake.md), "2048 and Omega").
-   Ours lifts road shapes by name (chosen); scenery beside the road stays still where HD leans
-   it. Also unread there: the program's arithmetic (HD's runs), 2048's camera rig update (taken
-   from Omega's), and the quake fire's extents (`WO_QUAKE`) on both.
-   Leads for the per-draw gate (unread whether it is the wave's amplitude or position, a material
-   parameter, or the engine's class choice per chunk): on 2048, `0x81032b92` fills a block per
-   wave slot at `0x816a4e00` (stride `0x58`) and `0x81032b7e` sets an active byte at `+0x50`
-   (`0x816a4e50`); who reads that byte is the next step (a lead, not shown to be the gate). The
-   class hash slot `0x818ade28` has no direct reader, only the registration at `0x812020d8`. HD
-   differs: only materials that ship a `StaticQuake` row can draw with it (381 of 1,632), and its
-   per-chunk choice is unread too; on 2048 every circuit material ships the program, so the
-   material restricts nothing. The vertex program's code is undecoded on 2048 and Omega.
+7. **Which chunks HD draws as `StaticQuake`** is unread. 2048 and Omega are settled and wired (a static
+   shape named `wohdtrack`, [quake.md](../../docs/ghidra/functions/ps3-hdfury-eu/quake.md), "Which
+   chunks lift"), and so is 2048's camera. HD has no `wohdtrack` string; Omega compares the letters
+   inline, so look for that in HD's environment load before anything else. Only materials that ship a
+   `StaticQuake` row can draw with it there (381 of 1,632). Left on 2048 and Omega: the vertex
+   program's arithmetic (HD's runs) and the quake fire's extents (`WO_QUAKE`).
 5. ~~**Pure** camera lift~~ - closed 2026-10-26: held level, **chosen**. Pure's own camera path is
    still unread; if it is ever read and rises, flip `crates/pure`'s `quake_hit` back to
    `WaveHeight` with the measured origin.
@@ -73,6 +65,5 @@ not exist", chosen) over the same inherited gate.
 
 ## Next Steps
 
-1. Item 7: find where 2048 (`wo.VBE.StaticQuake`, registered at `0x812020d8`) or HD picks the
-   vertex class per chunk.
-2. Item 1 waits on a rear-view camera existing at all.
+1. Item 7: find where HD picks the vertex class per chunk. 2048's counterpart is `TrackPass_FilterSubmesh`.
+2. Item 1 is `handover/rendering/hd-family-backward-camera-rig.md` for the HD family.

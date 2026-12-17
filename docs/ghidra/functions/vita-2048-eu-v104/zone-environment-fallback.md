@@ -895,7 +895,10 @@ fourteen-record ladder (`stage = 14 - i`, `oag_2048::race::FALLBACK_ZONE_STAGES`
 Zone HUD's class name walks (`0x8151f434`). Confidence 60: one frame, and the writer of the stage on
 these circuits is not read.
 
-**Open: the Track/Scene bit.** `FUN_813b9670` (`0x813b9670`, the per-submesh technique pick) chooses
+**The Track/Scene bit is the shape's name (read 2026-12-17, 85).** The word is the mesh object's instance record's, not the
+material's: `Environment_Load` sets bit 0 on a name containing `wohdtrack` ([quake.md](../ps3-hdfury-eu/quake.md), "Which
+chunks lift"; Omega does the same). Ours draws the Track group on any name containing `track`
+(`psp2::is_track_shape`, chosen) and has not been moved to it. What follows is the earlier reading. `FUN_813b9670` (`0x813b9670`, the per-submesh technique pick) chooses
 `ZoneDirectionalTrack` over `ZoneDirectional` on bit 0 of a word at `+0x60` of the loaded
 `.rcsmaterial` resource (`FUN_812f14ec` stores that resource at `+0x0c` of the model's material
 entry), `& 0xe` keeps the plain `Directional` program, `& 0x800` is `ZoneFin2048`. HD's per-chunk

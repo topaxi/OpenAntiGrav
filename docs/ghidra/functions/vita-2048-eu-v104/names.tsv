@@ -767,3 +767,8 @@
 0x81031b48	function	Shockwave_Update	85	bomb-and-hit-effects.md
 0x81031f44	function	Shockwave_Draw	88	bomb-and-hit-effects.md
 0x812aa6ac	function	Psys_InitParticle	85	particle-near-law.md
+# 2026-12-17 2048-quake-camera: the craft's camera rigs and the Quake's offset
+0x811be2b0	function	Ship_UpdateInternalCamera	85	camera.md
+0x811be958	function	Ship_UpdateBackwardCamera	85	camera.md
+0x8121d5b0	function	Tripod_SetLookAt	75	camera.md
+0x812cb0c4	function	Craft_UpdateQuakeLift	75	camera.md
