@@ -573,6 +573,10 @@ impl Session {
             self.online_field_entered(field, &finished.text);
             return;
         }
+        if finished.purpose == Purpose::HostNotice {
+            self.host_notice_answered(finished.text != DECLINED);
+            return;
+        }
         if finished.purpose == Purpose::RejoinRace {
             self.rejoin_answered(finished.text != DECLINED);
             return;
@@ -625,6 +629,7 @@ impl Session {
             | Purpose::LanMods
             | Purpose::Online(_)
             | Purpose::RejoinRace
+            | Purpose::HostNotice
             | Purpose::CampaignName
             | Purpose::CampaignSeed
             | Purpose::PlayerName

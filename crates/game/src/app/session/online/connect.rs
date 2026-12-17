@@ -40,6 +40,8 @@ impl Session {
             rejoined: false,
             host_wanted: false,
             hosting: None,
+            parted: None,
+            withdrawn: false,
             lobby_peer: None,
             lobby_hash: None,
             key: None,
@@ -322,6 +324,7 @@ impl Session {
             || Labels::read(&oag_ui::language::StringTable::from_xml("<Strings/>")),
             Labels::read_online_list,
         );
+        labels.title = self.online_say("OAG_ONLINE_PAGE_TITLE", "ONLINE");
         labels.hint = hint;
         Join::new(labels, 0).as_list()
     }
@@ -334,6 +337,13 @@ impl Session {
     pub(crate) fn end_online(&mut self) {
         self.online = None;
         self.close_lan_screen();
+        // The ONLINE page needs a lobby: its rows do nothing without one.
+        if let Some(stage) = self.stack.menus_mut()
+            && stage.menu.page().id == "online"
+        {
+            stage.menu.back();
+            let _ = stage.menu.take_nav();
+        }
         self.resupply_race_modes();
     }
 

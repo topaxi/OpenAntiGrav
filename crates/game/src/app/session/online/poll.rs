@@ -3,6 +3,8 @@
 use oag_net::wire::online::Refusal;
 
 use super::flow::{Failure, Flow};
+use crate::app::overlay::Prompt;
+
 use super::*;
 
 impl Session {
@@ -12,15 +14,14 @@ impl Session {
         let Some(mut online) = self.online.take() else {
             return;
         };
-        let mut lost = None;
+        online.drop_parted();
         let mut refused = None;
+        // The transport's own words go to the log, not onto the screen.
+        let lost = online.take_loss().map(|why| {
+            warn!("online: the lobby link is lost: {why}");
+            self.online_say("OAG_ONLINE_LOST", "THE LOBBY CLOSED")
+        });
         if let Some(lobby) = &mut online.lobby {
-            if let Err(why) = lobby.poll() {
-                lost = Some(format!(
-                    "{}: {why}",
-                    self.online_say("OAG_ONLINE_LOST", "THE LOBBY CLOSED")
-                ));
-            }
             if let Some(hosting) = &mut online.hosting {
                 let _ = hosting.pump(lobby);
             }
@@ -40,9 +41,12 @@ impl Session {
             let strings = self.shell.as_ref().map(|shell| &shell.strings);
             let mods = (lobby.room_mods.take().zip(strings))
                 .map(|(said, strings)| crate::lan_list::server_mods_line(&said, strings));
-            if let Some((code, text)) = lobby.refused.take() {
+            if let Some((code, text, port)) = online.take_refusal() {
                 warn!("online: the lobby refused: {text}");
-                let said = crate::lan_list::refusal_line(code, text, mods, strings);
+                let said = match port {
+                    Some(port) if code == Refusal::Unreachable => self.online_port_closed(port),
+                    _ => crate::lan_list::refusal_line(code, text, mods, strings),
+                };
                 if matches!(online.step, Step::Hello) {
                     refused = Some(match code {
                         Refusal::Version => Failure::Versions,
@@ -51,15 +55,7 @@ impl Session {
                     });
                 } else {
                     online.notice = Some((said.to_uppercase(), Instant::now()));
-                    // A refused join leaves the room list where it was; a refused offer to host
-                    // closes the hosting port and goes back to the ONLINE page.
-                    if matches!(online.step, Step::Room) && lobby.room.is_none() {
-                        online.step = if online.hosting.take().is_some() {
-                            Step::Hub
-                        } else {
-                            Step::List
-                        };
-                    }
+                    online.settle_refusal();
                 }
             } else if let Some(mods) = mods {
                 online.notice = Some((mods.to_uppercase(), Instant::now()));
@@ -191,9 +187,28 @@ impl Session {
         let Some(online) = &mut self.online else {
             return;
         };
-        online.step = Step::Notice;
+        online.step = Step::Notice(text.clone());
+        // A question standing over the menus is moot once the lobby is gone.
+        if let Some(stage) = self.stack.menus_mut()
+            && stage.prompt.as_ref().is_some_and(Prompt::is_online)
+        {
+            stage.prompt = None;
+        }
+        self.show_online_notice();
+    }
+
+    /// The notice of [`Step::Notice`], where the menus are up to hold it.
+    fn show_online_notice(&mut self) {
+        let Some(Online {
+            step: Step::Notice(text),
+            ..
+        }) = &self.online
+        else {
+            return;
+        };
+        let text = text.to_uppercase();
         if self.stack.menus().is_some() {
-            let screen = self.online_waiting_screen(text.to_uppercase());
+            let screen = self.online_waiting_screen(String::new()).with_message(text);
             self.show_online_screen(screen);
         }
     }
@@ -309,6 +324,7 @@ impl Session {
             lobby.list();
             online.asked_list = Some(Instant::now());
         }
+        online.leave_orphaned_room();
         // The lobby sent this person out of the room.
         if matches!(online.step, Step::Room)
             && let Some(lobby) = &mut online.lobby
@@ -467,7 +483,8 @@ impl Session {
     }
 
     /// Called as the menus reopen: a race that ended (or was left) lands back in the room.
-    pub(crate) fn online_menus_opened(&mut self) {
+    /// `left` is the race link the menus took over.
+    pub(crate) fn online_menus_opened(&mut self, left: Option<Box<crate::net_play::NetPlay>>) {
         let Some(online) = &mut self.online else {
             return;
         };
@@ -475,6 +492,13 @@ impl Session {
             online.step,
             Step::Waiting(_) | Step::Dialing(..) | Step::Room
         ) {
+            // The lobby was lost while the race ran: say so now there is a screen for it.
+            if matches!(online.step, Step::Notice(_)) {
+                if let Some(stage) = self.stack.menus_mut() {
+                    stage.menu.push("multiplayer");
+                }
+                self.show_online_notice();
+            }
             return;
         }
         if online.rejoining() {
@@ -482,10 +506,7 @@ impl Session {
             self.end_online();
             return;
         }
-        // A host back in the menus has left the race it hosts, if it is still running.
-        if let Some(hosting) = &online.hosting {
-            hosting.end_race();
-        }
+        online.return_from_race(left);
         online.step = Step::Room;
         online.pick_sent = false;
         if let Some(stage) = self.stack.menus_mut() {

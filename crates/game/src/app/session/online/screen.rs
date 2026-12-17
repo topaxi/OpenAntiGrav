@@ -154,11 +154,7 @@ impl Session {
                 return;
             }
             Step::Room => {
-                if let Some(lobby) = &mut online.lobby {
-                    lobby.leave();
-                }
-                // The hosting port closes with the room.
-                online.hosting = None;
+                online.leave_room();
                 online.step = Step::Hub;
                 self.close_lan_screen();
             }
@@ -166,7 +162,7 @@ impl Session {
                 online.step = Step::Hub;
                 self.close_lan_screen();
             }
-            Step::Notice => {
+            Step::Notice(_) => {
                 if online
                     .lobby
                     .as_mut()

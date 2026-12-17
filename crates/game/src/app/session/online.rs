@@ -39,6 +39,7 @@ use super::Session;
 
 mod connect;
 pub(crate) mod flow;
+mod host;
 mod poll;
 mod rejoin;
 mod room;
@@ -86,6 +87,12 @@ pub(crate) struct Online {
     /// This machine as the host of the room it owns (ADR-0092), from the offer until the room
     /// is left.
     hosting: Option<crate::online::Hosting>,
+    /// A finished race's link, held until the server can have confirmed the finish, and
+    /// when the menus took it (`host::Online::return_from_race`).
+    parted: Option<(Box<crate::net_play::NetPlay>, Instant)>,
+    /// An offer to host was backed out of while the lobby was still checking the port: the
+    /// room it may yet make is left, and its refusal is not said.
+    withdrawn: bool,
     /// The lobby's address as the link reached it: its family is the hosting port's.
     lobby_peer: Option<std::net::IpAddr>,
     /// The certificate the lobby showed this link: what a hosting offer is signed for.
@@ -108,8 +115,9 @@ enum Step {
     Connecting(Task<(Result<oag_net::wt::WtLink>, Edition)>),
     /// Said hello, waiting for the lobby's welcome (or its refusal).
     Hello,
-    /// A message on screen with only BACK: the lobby closed, a race could not start.
-    Notice,
+    /// A message on screen with only BACK: the lobby closed, a race could not start. It is
+    /// kept, so a race under way shows it as the menus come back.
+    Notice(String),
     /// Welcomed: the ONLINE page is on screen.
     Hub,
     /// CREATE GAME's RACE page, Track Select and Ship Select.
@@ -162,16 +170,6 @@ impl Session {
             online.host_wanted = false;
         }
         self.resupply_race_modes();
-    }
-
-    /// HOST GAME: CREATE GAME's pages, and the room they make is hosted by this machine.
-    pub(crate) fn open_online_host(&mut self) {
-        self.open_online_create();
-        if let Some(online) = &mut self.online
-            && matches!(online.step, Step::Settings)
-        {
-            online.host_wanted = true;
-        }
     }
 
     /// JOIN GAME: Ship Select, then the list.

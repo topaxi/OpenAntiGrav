@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-11-17
-summary: "ADR-0092 slice landed; open: server's second race slot, HOST GAME menus test, UPnP and hole punching, the anti-cheat path"
+updated: 2026-12-17
+summary: "ADR-0092 slice and the menus host path landed; open: server's second race slot, UPnP and hole punching, the anti-cheat path"
 categories: [tooling]
 ---
 
@@ -45,11 +45,14 @@ it: [online-lobby.md](../../docs/networking/online-lobby.md), part 12; the roadm
 1. **Server capacity for version one: two races.** Untouched by this lane: the lobby still has
    one race slot of its own (`Server::race`). The memory for two is measured (roadmap, "The
    lobby and two races on the 1 GB VPS"); the wiring is the roadmap's V2 item 1.
-2. **HOST GAME from the menus has no driven test.** The row, the offer, the "checking" line
-   and the launch are wired (`session::online`) and the same `oag_game::online::Hosting` runs
-   under `--online-host`, which the real-process test covers; nobody has walked the menus as
-   host. A `--drive` script needs a saved `[online]` address, hash and name to pass the three
-   prompts.
+2. **HOST GAME from the menus** is driven (`online-lobby.md`, "The menus' host path"). Left
+   there: touch and a physical pad unwalked; lobby refusals (ban, full) are English; a
+   `--online-host` run shows no notice; Pure's room line crosses the heading rule.
+   On Pure, BACK of a full room also sits on the footer's dashed rule (LAN rooms too): give a join
+   screen's line the place under the rows there, as message screens have it, and fit the rows above
+   the rule. The refusal for a port the lobby cannot reach has a model test, no live walk. A player
+   who leaves before the last finisher keeps their time on the result and loses their name
+   (`online-lobby.md`, the menus' host path); LAN and lobby races do the same.
 3. **Reachability beyond an opened port** (ADR-0092 decision 2): UPnP/NAT-PMP/PCP first, then
    hole punching (client and listener on one `quinn` endpoint each), then a capped relay.
    Today a host behind a router gets a refusal that names the port and nothing more.
@@ -70,12 +73,10 @@ it: [online-lobby.md](../../docs/networking/online-lobby.md), part 12; the roadm
 
 ## Next Steps
 
-1. The driven menus test of item 2 (an afternoon): `--drive` to ONLINE with a saved lobby,
-   `select online_host`, the RACE pages, then a second `--online` client as the guest.
-2. The params hash and the random seed of item 5 (half a day, one wire field and one check).
-3. The server's second race slot (roadmap V2 item 1), which is what "version one" still lacks
+1. The params hash and the random seed of item 5 (half a day, one wire field and one check).
+2. The server's second race slot (roadmap V2 item 1), which is what "version one" still lacks
    on the server side.
-4. UPnP (item 3), behind the same probe.
+3. UPnP (item 3), behind the same probe.
 
 ## The thread as it stood (2026-11-17, before the lane)
 

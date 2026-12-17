@@ -28,6 +28,7 @@ impl Session {
             None => std::sync::Arc::new(crate::identity::load_or_create()?),
         };
         let mut hosting = crate::online::Hosting::open(source, port, peer, mods)?;
+        online.withdrawn = false;
         hosting.sign_with(key.clone());
         info!("online: hosting on UDP port {}", hosting.port());
         hosting.offer(lobby, &lobby_hash, &key, settings)?;
@@ -156,12 +157,13 @@ impl Session {
         }
         online.team = team;
         online.pick_sent = false;
-        let mut failed = None;
+        let mut failed = false;
         if !editing && online.host_wanted {
             if let Err(e) =
                 Self::online_offer_host(online, settings, &options.source, host_port, mods)
             {
-                failed = Some(format!("{e:#}"));
+                warn!("online: cannot host: {e:#}");
+                failed = true;
             }
         } else if let Some(lobby) = &mut online.lobby {
             if editing {
@@ -170,13 +172,7 @@ impl Session {
                 lobby.create(settings);
             }
         }
-        if let Some(why) = failed {
-            warn!("online: cannot host: {why}");
-            online.notice = Some((why.to_uppercase(), Instant::now()));
-            online.step = Step::Hub;
-        } else {
-            online.step = Step::Room;
-        }
+        online.step = Step::Room;
         // The room stands over the ONLINE page, not over the RACE page it was made on, so
         // BACK from the room lands on the page the player chose CREATE GAME from.
         if let Some(stage) = self.stack.menus_mut() {
@@ -188,7 +184,12 @@ impl Session {
             }
             let _ = stage.menu.take_nav();
         }
-        self.show_room_screen();
+        if failed {
+            let why = self.online_port_taken(host_port);
+            self.online_notice(why);
+        } else {
+            self.show_room_screen();
+        }
     }
 
     /// ROOM SETTINGS: the RACE page again, showing the room's own mode, class and circuit; START

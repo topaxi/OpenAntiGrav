@@ -149,6 +149,11 @@ impl Lab {
         lab
     }
 
+    /// The lobby goes away, as a dead server does.
+    pub(crate) fn kill_lobby(&mut self) {
+        self._lobby.kill();
+    }
+
     pub(crate) fn read(&self, log: &str) -> String {
         let mut text = String::new();
         if let Ok(mut file) = File::open(self.dir.join(format!("{log}.log"))) {
@@ -202,7 +207,13 @@ impl Lab {
     }
 
     /// [`Self::game`] with `env` set as well.
-    fn game_env(&self, who: &str, log: &str, args: &[&str], env: &[(&str, &str)]) -> Proc {
+    pub(crate) fn game_env(
+        &self,
+        who: &str,
+        log: &str,
+        args: &[&str],
+        env: &[(&str, &str)],
+    ) -> Proc {
         let profile = self.dir.join(who);
         let out = File::create(self.dir.join(format!("{log}.log"))).expect("a log");
         let child = spawn(

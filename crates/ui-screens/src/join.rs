@@ -253,6 +253,8 @@ pub struct Join {
     owner_settings: Vec<(Setting, String)>,
     /// What a screen of actions offers above BACK; empty on every other form.
     actions: Vec<String>,
+    /// The line says why the screen is up: it goes under the rows and wraps.
+    message: bool,
 }
 
 /// Where the rows sit on the skin's grid.
@@ -417,6 +419,7 @@ impl Join {
             owner_max: None,
             owner_settings: Vec::new(),
             actions: Vec::new(),
+            message: false,
         }
     }
 
@@ -466,6 +469,15 @@ impl Join {
             Some(Row::Setting(setting)) => Some(Event::Setting(setting, by)),
             _ => None,
         }
+    }
+
+    /// A screen that is only a message and a way out: the line goes under the rows, where no
+    /// title's heading rule runs through it, and wraps.
+    #[must_use]
+    pub fn with_message(mut self, message: String) -> Self {
+        self.labels.hint = message;
+        self.message = true;
+        self
     }
 
     /// This screen as a list to choose from ([`Self::listing`]), the rows' left-hand words
@@ -615,7 +627,7 @@ impl Join {
         let mut layout = layout.fitted(self.rows().len(), skin.space().size.1);
         // A screen of actions says why under them: a title's heading rule can run through
         // the line above the first row.
-        layout.hint_below |= !self.actions.is_empty();
+        layout.hint_below |= !self.actions.is_empty() || self.message;
         layout
     }
 
@@ -697,7 +709,7 @@ impl Join {
             hint_y,
             // Why the screen is up has to read at a glance. A blocked title's rows are boxed,
             // so bare text at their size is still plainly not a row.
-            if !self.actions.is_empty() && layout.blocks.is_some() {
+            if (!self.actions.is_empty() || self.message) && layout.blocks.is_some() {
                 layout.scale
             } else {
                 layout.scale * 0.6
@@ -709,7 +721,7 @@ impl Join {
                 _ => self.labels.hint.clone(),
             },
         );
-        if (layout.hint_wraps || !self.actions.is_empty())
+        if (layout.hint_wraps || !self.actions.is_empty() || self.message)
             && let Draw::Text { wrap_width, .. } = &mut hint
         {
             *wrap_width = Some(layout.right_x - layout.text_x);

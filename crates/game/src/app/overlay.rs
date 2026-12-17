@@ -50,6 +50,9 @@ pub(crate) enum Purpose {
     Online(OnlineField),
     /// Take the seat of an online race back (`session::online_rejoin`).
     RejoinRace,
+    /// Whether to host after being told the others learn this machine's address
+    /// (`session::online`).
+    HostNotice,
     /// Reading a licence text (`session::licences`): nothing to act on when it closes.
     LicenceText,
 }
@@ -97,6 +100,14 @@ pub(crate) struct Prompt {
 }
 
 impl Prompt {
+    /// Whether this is a question online play asked.
+    pub(crate) fn is_online(&self) -> bool {
+        matches!(
+            self.purpose,
+            Purpose::Online(_) | Purpose::RejoinRace | Purpose::HostNotice
+        )
+    }
+
     /// A keyboard prompt: this project's own grid.
     pub(crate) fn typing(purpose: Purpose, keyboard: Keyboard) -> Self {
         Self {
