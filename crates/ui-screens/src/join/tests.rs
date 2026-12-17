@@ -367,8 +367,11 @@ fn a_list_has_no_start_names_its_own_rows_and_answers_a_confirm_with_the_index()
         "{text:?}"
     );
     assert!(!text.iter().any(|t| t.starts_with("PLAYER")), "{text:?}");
-    assert_eq!(list.confirm(), None, "nothing is highlighted yet");
-    list.step(1);
+    assert_eq!(
+        list.confirm(),
+        Some(Event::Leave(0)),
+        "it opens on the first host"
+    );
     list.step(1);
     assert_eq!(list.confirm(), Some(Event::Leave(1)), "the second host");
     list.step(1);
@@ -405,7 +408,6 @@ fn a_row_with_a_note_is_dimmed_unselectable_and_says_why() {
             })
             .collect()
     };
-    list.step(1);
     assert!(
         said(&list).contains(&"TRACK".to_string()),
         "a joinable row says its own line too"
@@ -482,8 +484,7 @@ fn the_owners_rows_answer_the_pad_and_the_pointer_alike() {
     let skin = skin();
     let mut join = screen(2);
     join.set_owner(Some(6));
-    // Pad: step down onto each of them (the cursor starts on the last row going down).
-    join.step(1);
+    // Pad: step down onto each of them (the cursor opens on the first seat).
     assert_eq!(join.hover(), Some(Row::Seat(0)));
     join.step(1);
     join.step(1);
@@ -631,7 +632,11 @@ fn the_settings_rows_are_the_owners_and_come_and_go_with_the_mode() {
     );
     join.set_settings(Vec::new());
     assert!(!join.rows().contains(&Row::Setting(Setting::BarrelRolls)));
-    assert_eq!(join.hover(), None, "the cursor was on the row that went");
+    assert_eq!(
+        join.hover(),
+        Some(Row::Seat(0)),
+        "the cursor was on the row that went, and is where a fresh screen puts it"
+    );
 }
 
 /// The Weapons row answers the pad's confirm and right, and the pointer, with the same event.
@@ -647,7 +652,7 @@ fn the_weapons_row_answers_the_pad_and_the_pointer_alike() {
         .position(|row| *row == Row::Setting(Setting::Weapons))
         .expect("the row is there");
     // Pad: walk down onto it, then right and confirm both step it forwards.
-    for _ in 0..=index {
+    while join.hover() != Some(join.rows()[index]) {
         join.step(1);
     }
     assert_eq!(join.hover(), Some(Row::Setting(Setting::Weapons)));
@@ -679,7 +684,6 @@ fn a_long_note_wraps_under_the_rows() {
         let mut screen = Join::new(labels(), 4).as_list();
         screen.set_seats(vec!["WIPEOUT PULSE (1/8)".into()]);
         screen.set_notes(vec![Some(note.into())], vec![false]);
-        screen.step(1);
         let layout = screen.layout(&skin);
         let text = screen
             .body(&skin, &frame)
@@ -746,4 +750,33 @@ fn a_blocked_title_says_why_at_the_rows_own_size() {
         why < row,
         "a bare title keeps the reason apart from its rows"
     );
+}
+
+/// A screen opens with a row a confirm answers already highlighted, and keeps it off dimmed
+/// rows and off BACK as its rows arrive.
+#[test]
+fn a_screen_opens_on_its_first_usable_row() {
+    let mut list = Join::new(labels(), 16).as_list();
+    assert_eq!(list.hover(), Some(Row::Empty), "no games yet: make one");
+    list.set_seats(vec!["a".into(), "b".into()]);
+    assert_eq!(list.hover(), Some(Row::Seat(0)));
+    list.set_notes(vec![Some("full".into()), None], vec![true, false]);
+    assert_eq!(
+        list.hover(),
+        Some(Row::Seat(1)),
+        "a dimmed row is passed over"
+    );
+    assert_eq!(list.confirm(), Some(Event::Leave(1)));
+    list.step(-1);
+    assert_eq!(
+        list.hover(),
+        Some(Row::Seat(0)),
+        "the pad still walks onto it"
+    );
+    assert_eq!(list.confirm(), None);
+    list.set_seats(Vec::new());
+    assert_eq!(list.hover(), Some(Row::Empty), "back in range");
+    let couch = Join::new(labels(), 8).without_cursor();
+    assert_eq!(couch.hover(), None);
+    assert_eq!(couch.confirm(), None);
 }

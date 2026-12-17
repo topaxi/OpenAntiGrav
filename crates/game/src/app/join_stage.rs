@@ -22,7 +22,10 @@ impl JoinStage {
     pub(crate) fn new(labels: Labels) -> Self {
         Self {
             lobby: Lobby::new(),
-            screen: Join::new(labels, oag_gameplay::MAX_PLAYERS).requiring(2),
+            // Devices join by pressing, so nothing is walked by a cursor.
+            screen: Join::new(labels, oag_gameplay::MAX_PLAYERS)
+                .requiring(2)
+                .without_cursor(),
         }
     }
 
