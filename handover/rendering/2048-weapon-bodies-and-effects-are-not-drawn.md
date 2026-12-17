@@ -48,15 +48,19 @@ Lanes in order. Sizes are estimates, confidence in brackets.
    until its break, and the charging effect rides the held ball
    ([leach-balls.md](../../docs/ghidra/functions/vita-2048-eu-v104/leach-balls.md), "Read and not
    wired").
-4. **Omega's plasma sphere and Missile explosion programs** (M (50), medium (50)). The base programs
+4. **Billboard roll and aspect on Omega and HD** (S (70), medium (60)): `Effects::rolled_quads` is on
+   for 2048 only. Both originals stretch and turn their billboards
+   ([particle-near-law.md](../../docs/ghidra/functions/vita-2048-eu-v104/particle-near-law.md), "The
+   roll and the aspect"); it moves HD's paired frames, so it wants the pairs run beside it.
+5. **Omega's plasma sphere and Missile explosion programs** (M (50), medium (50)). The base programs
    are read; which lit variant a race binds for a weapon is not. The sphere's violet film at the edge
    of a Plasma hit is the visible part.
-5. **Small ribbon leftovers** (S (40), medium (40)). The LeachBeam launch element draws on 2048
+6. **Small ribbon leftovers** (S (40), medium (40)). The LeachBeam launch element draws on 2048
    (landed 2026-12-15, trigger and cadence read, blend chosen); HD's and Omega's `+0xa0`/`0x017445d0`
    copy is not wired (their push unread). Still open: the Rocket smoke's frame 2 and the strip's
    motion are inherited from HD, not read off 2048's GXP; the cockpit shield sphere was not seen
    in a headless internal-view capture, before or after its path changed.
-6. **Two findings on HD** (S (40), medium (40)), both would move HD's frames: both recompiles read the
+7. **Two findings on HD** (S (40), medium (40)), both would move HD's frames: both recompiles read the
    ball's noise at `4v` where HD's reading has `v`, and HD builds four LeachBeam balls where one is
    drawn.
 

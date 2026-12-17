@@ -525,6 +525,12 @@ pub struct Effects {
     /// (`docs/ghidra/functions/ps3-hdfury-eu/particle-channels.md`). `None` on a title whose
     /// update reads the keys (2048).
     pub stepped_size: Option<Origin>,
+    /// Whether the original turns and stretches an emitter's camera-facing particle: a rectangle
+    /// of half-width `aspect * size` and half-height `size`, turned by the particle's own roll
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/particle-near-law.md`, "The roll and the
+    /// aspect"). `None` draws an upright square, on a title whose emitters have not been looked
+    /// at with it. Pulse on the PSP has its own law and does not read this.
+    pub rolled_quads: Option<Origin>,
     /// The original's particle pool, shared by every effect it plays. `None` where no pool is
     /// read: each instance holds `oag_fx::psys::MAX_PARTICLES` of its own.
     pub particle_pool: Option<ParticlePool>,
@@ -679,6 +685,7 @@ impl Effects {
         mine_blast_recolour: None,
         size_ramps: None,
         stepped_size: None,
+        rolled_quads: None,
         particle_pool: None,
     };
 

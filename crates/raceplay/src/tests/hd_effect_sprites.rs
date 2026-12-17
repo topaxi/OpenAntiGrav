@@ -27,6 +27,20 @@ fn only_hd_walks_flipbooks_and_ramps_sizes_while_omega_pulse_and_pure_step_them(
 }
 
 #[test]
+fn only_2048_turns_and_stretches_its_emitters_quads() {
+    let measured = Some(oag_title::Origin::Measured);
+    assert_eq!(oag_2048::TITLE.effects.rolled_quads, measured);
+    for title in [
+        oag_pulse::TITLE,
+        oag_pure::TITLE,
+        oag_hd::TITLE,
+        oag_omega::TITLE,
+    ] {
+        assert_eq!(title.effects.rolled_quads, None, "{}", title.name);
+    }
+}
+
+#[test]
 fn only_hd_lists_effects_whose_gtf_sprites_play() {
     for title in [
         oag_pulse::TITLE,

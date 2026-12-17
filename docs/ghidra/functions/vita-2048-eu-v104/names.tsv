@@ -764,3 +764,4 @@
 0x81031ae2	function	Shockwave_Add	85	bomb-and-hit-effects.md
 0x81031b48	function	Shockwave_Update	85	bomb-and-hit-effects.md
 0x81031f44	function	Shockwave_Draw	88	bomb-and-hit-effects.md
+0x812aa6ac	function	Psys_InitParticle	85	particle-near-law.md

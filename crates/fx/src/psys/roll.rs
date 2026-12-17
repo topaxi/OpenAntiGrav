@@ -3,9 +3,9 @@
 //! Two laws share one type because they share one picture - a camera-facing
 //! quad of half-height `size`, half-width `aspect * size`, turned by a roll -
 //! and differ in where each number comes from and in how the quad is built.
-//! Both are read off Pulse's PSP executable alone, so every other source
+//! Both are read off Pulse's PSP executable, so every other source
 //! calls [`Effect::without_pulse_psp_draw`](super::Effect::without_pulse_psp_draw),
-//! which takes the rotation back.
+//! which takes the rotation back, or keeps the part its title names.
 //!
 //! **A sprite template** (`FUN_088f58a4`'s particles) is sampled by
 //! `ParticleSystem_UpdateParticleFields` (`0x088f7e64`) and drawn by
@@ -43,6 +43,11 @@
 //!   a non-unit aspect on two emitters only, both the Shuriken's, both
 //!   without a roll.
 //!
+//! **2048's emitters** take the second law's roll and the first one's true rectangle: its
+//! `Particle_PushQuadBatch` (`0x8128e100`) turns the corners `(+-w, +-h)` themselves
+//! ([`Effect::keep_rotation`];
+//! `docs/ghidra/functions/vita-2048-eu-v104/particle-near-law.md`, "The roll and the aspect").
+//!
 //! The roll's sense - which way a positive angle turns the quad - is the
 //! template's, `(cos, -sin)` for the turned x axis, read in both routines'
 //! instructions.
@@ -68,6 +73,8 @@ enum Law {
     Template { stretch: Channel },
     /// An emitter's particle: the constant `+0x4c8`.
     Emitter { aspect: f32 },
+    /// An emitter's particle drawn as a true rectangle: the same constant, the same roll.
+    Rectangle { aspect: f32 },
 }
 
 /// A class 3 particle's rotating, stretched quad.
@@ -114,6 +121,14 @@ impl Rotation {
             roll,
             flags,
         }
+    }
+
+    /// The same roll on a true rectangle.
+    fn into_rectangle(mut self) -> Self {
+        if let Law::Emitter { aspect } = self.law {
+            self.law = Law::Rectangle { aspect };
+        }
+        self
     }
 
     fn is_template(&self) -> bool {
@@ -202,6 +217,10 @@ impl Rotation {
                     (right * sin + up * cos) * half,
                 )
             }
+            Law::Rectangle { aspect } => (
+                (right * cos - up * sin) * (half * aspect),
+                (right * sin + up * cos) * half,
+            ),
             Law::Emitter { aspect } => {
                 let width = half * aspect;
                 (
@@ -215,12 +234,19 @@ impl Rotation {
 }
 
 impl Effect {
-    /// Takes the rotation back from every emitter and, unless `keep_templates`, every
-    /// template, with everything else [`Self::without_pulse_psp_draw`] takes back.
-    pub(super) fn mute_rotation(&mut self, keep_templates: bool) {
+    /// Takes the rotation back from every emitter and template, with everything else
+    /// [`Self::without_pulse_psp_draw`] takes back, except a template's when `templates` is
+    /// set and an emitter's, as a true rectangle, when `emitters` is.
+    pub(super) fn keep_rotation(&mut self, templates: bool, emitters: bool) {
         for spec in &mut self.emitters {
-            if !(keep_templates && spec.template) {
-                spec.rotation = None;
+            if spec.template {
+                spec.rotation = spec.rotation.take().filter(|_| templates);
+            } else {
+                spec.rotation = spec
+                    .rotation
+                    .take()
+                    .filter(|_| emitters)
+                    .map(Rotation::into_rectangle);
             }
         }
     }

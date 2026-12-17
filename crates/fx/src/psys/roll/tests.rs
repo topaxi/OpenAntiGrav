@@ -313,3 +313,27 @@ fn an_emitter_starts_at_a_random_roll_and_draws_a_random_rate_once() {
     started(&emitter(1.0, constant(0.1), 0), &mut a);
     assert_eq!(a.next_u32(), b.next_u32());
 }
+
+/// 2048 turns the corners themselves, so a thin mote stays a thin rectangle at any roll.
+#[test]
+fn a_rectangle_keeps_its_aspect_at_any_roll() {
+    let mut particle = Particle::DEAD;
+    particle.roll = 0.5;
+    let quad = emitter(0.125, constant(0.0), 0).into_rectangle().quad(
+        &particle,
+        0.0,
+        2.0,
+        Vec3::X,
+        Vec3::Y,
+        [1.0; 3],
+        1.0,
+    );
+    let at = |i: usize| Vec3::from_array(quad[i].position);
+    let (a, b) = ((at(1) - at(0)) * 0.5, (at(2) - at(0)) * 0.5);
+    let (sin, cos) = 0.5_f32.sin_cos();
+    assert!(
+        (a - Vec3::new(cos, -sin, 0.0) * 0.25).length() < 1e-5,
+        "{a}"
+    );
+    assert!((b - Vec3::new(sin, cos, 0.0) * 2.0).length() < 1e-5, "{b}");
+}
