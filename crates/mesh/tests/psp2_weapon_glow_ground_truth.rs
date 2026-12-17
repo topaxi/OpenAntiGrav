@@ -23,8 +23,11 @@ const OMEGA: [&str; 3] = [
     "ps4/omega-eu/uroot/data00.psarc",
 ];
 
-/// A body's model stem and, per glowing material, its file stem, hash and program number.
-const BODIES: &[(&str, &[(&str, u64, u32)])] = &[
+/// A glowing material: its file stem, hash and program number.
+type Glow = (&'static str, u64, u32);
+
+/// A body's model stem and its glowing materials.
+const BODIES: &[(&str, &[Glow])] = &[
     (
         "hd_plasma_ball",
         &[("plasmasphere_subtractive_glow", 0x4fe8_0d25_9db6_0083, 1)],
