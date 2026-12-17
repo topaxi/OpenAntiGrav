@@ -159,12 +159,36 @@ material's `_ne` or `norm` picture (sampler `0xa2d555b9`), whose alpha is the ba
   `mad.f16 pa8.xyzw, pa2.wwww, sa0.xyzw, pa0.xyzw` (`Texture2.a * W_Cycle + light`). Confidence 92.
 
 **What ours does.** `oag_mesh::mesh::rcs::psp2` draws the term through the emissive-add path and
-gives each class of pad its own glow entry
-(`circuit_pads::PadBars`), because a circuit's pads are drawn with its road and the glow table
-is shared across the whole circuit (128 entries). `oag_raceplay` rewrites those three entries a frame
-(`oag_title::weapon_pad::WeaponPadGlow::ByClass`).
-`psp2_circuit_pads_ground_truth` asserts every weapon-pad triangle, and no other, draws from the
-entry of the class its name gives.
+gives each weapon pad a glow entry of its own, one per (material, drawn shape)
+(`circuit_pads::PadBars`), because a circuit's pads are drawn with its road and the glow table is
+shared across the whole circuit. `Drawable::glow_pad_bars` writes those consecutive entries in one
+buffer write a frame (none when nothing changed, as in a second split-screen view), stepping each
+pad with the same `Cycle::step` as HD's: a ready pad advances, a cooling one holds its place and
+shows `(0.025, 0, 0.01)`. An Eliminator never stamps a pad, so none goes dark there
+([`pickups.md`](../gameplay/pickups.md)). The simulation is not involved: it only reads
+`RaceSim::weapon_pad_refresh_left`.
+
+**Chosen:** a pad's start phase is keyframe `authored index % 6` (the original seeds it from the
+object's address), and a clock that goes back (a replay seek, the photo camera) rewinds the ready
+pads, while a forward jump advances them by at most `0.1` s. HD's pads hold their phase on a clock
+that goes back.
+
+**Matching a picture to its trigger** is by place: the armed trigger whose box holds the middle of
+the shape's bounds. The names agree on 2048's own circuits, where they pick between a race pad and
+its elimination twin on the same spot; the HD-lineage circuits number shapes and nodes apart
+(Omega Metropia's shape `weapon_pad_wohdtrack_09` stands where the triggers are `_021` to `_029`),
+so the name cannot pick alone. Pinned on every circuit of both titles by
+`oag_raceplay`'s `tests::pad_glow`.
+
+**The table.** 128 entries, 127 usable. Measured with every pad set armed (2026-12-17): the fullest
+circuits are 2048's Mall (123 used, 97 of them pads), 2048's Tower (117) and Omega's Mall (116).
+A pad that did not fit would keep the material's authored colour and the load report would say so;
+none does, so a circuit's next four glow layers are the margin. Reproduce with
+`OAG_REQUIRE_GAME_DATA=1 cargo nextest run -p oag-raceplay --run-ignored all --success-output
+immediate -j 2 -E 'test(/^tests::pad_glow::every_/)'`. `psp2_circuit_pads_ground_truth` asserts
+every weapon-pad triangle, and no other, draws from an entry of the class its name gives.
+
+**2048 and Omega: ported**, each with its own test (2026-12-17).
 
 The term is the material's, so it also lights the speed pads Omega's `zone_2` draws on
 `weapon_pads.rcsmaterial`, from the material's authored `W_Cycle` (no class entry): their bars were
@@ -177,10 +201,6 @@ correlation dips by under `0.0001` on 6. The `omega/chenghou-project` original s
 the grid, where ours drew it grey without the term and draws it red with it. **Open:** in the `omega/arena-2048` pair the original (the
 `wipeout_pc` port, on the grid before GO) shows road paint where ours draws two weapon pads, with or
 without the term. Why it draws none there is unread.
-
-**Open:** each pad's own start phase (the original seeds it from the object's address) and the
-cooling colour on a collected pad. Both need a glow entry per pad, which the 64-entry table does
-not hold.
 
 ## 2048 and Omega speed pads (2026-12-10, `2048-speedpad-glow`)
 

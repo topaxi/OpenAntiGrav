@@ -1,8 +1,8 @@
 ---
 status: re-first
 titles: [hd, omega, 2048]
-updated: 2026-12-14
-summary: "HD, Omega and 2048 Eliminators are won on score and drawn by their own layouts; per-pad cycle, 2048 end test, Detonator popups on 2048/Omega"
+updated: 2026-12-17
+summary: "HD, Omega and 2048 Eliminators are won on score and drawn by their own layouts; 2048 end test, Detonator popups on 2048/Omega"
 ---
 
 # HD's Eliminator: what is left after the score law
@@ -14,9 +14,6 @@ summary: "HD, Omega and 2048 Eliminators are won on score and drawn by their own
 
 ## Open
 
-- **Pads' per-pad cycle** (2048, Omega): each pad's start phase and the dark cooling colour are not
-  drawn, because a class shares one glow entry and the table holds 64 (`docs/rendering/pads.md`,
-  "2048 and Omega").
 - **2048's event end test.** Ours ends an Elimination event on the elite score (chosen); the
   executable's tiered target state and end test are unread (`docs/formats/2048-campaign.md`, "The
   objective law"). Which events are tiered also decides whether the rows show at all.

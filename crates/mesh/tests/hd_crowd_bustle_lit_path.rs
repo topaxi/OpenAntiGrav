@@ -59,6 +59,7 @@ fn model(mode: f32, third_alpha: u8) -> Model {
     Model {
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
+        pad_bars: Vec::new(),
         lod_groups: Default::default(),
         sun_occlusion_chunks: Vec::new(),
         skin_binds: Vec::new(),

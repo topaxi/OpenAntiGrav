@@ -96,11 +96,18 @@ impl Scene {
             drawn.set(None);
         }
         self.split_live.set(false);
-        // HD's weapon pads each hold a place in their colour cycle, advanced by the frames
+        // The weapon pads each hold a place in their colour cycle, advanced by the frames
         // drawn: left from the other race, the new one's pads sit at another phase.
+        self.track.forget_pad_glow();
         if let Some(weapon_pads) = &self.weapon_pads {
             weapon_pads.forget_pad_glow();
         }
+    }
+
+    /// The circuit's drawable.
+    #[cfg(test)]
+    pub(crate) fn track_drawable(&self) -> &super::Drawable {
+        &self.track
     }
 
     /// The weapon pads' drawable.

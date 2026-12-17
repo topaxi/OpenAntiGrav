@@ -266,6 +266,19 @@ impl PadVolume {
 /// a matrix.
 #[must_use]
 pub fn volumes(data: &[u8], nodes: &[Node], class_id: u32) -> Vec<PadVolume> {
+    named_volumes(data, nodes, class_id)
+        .into_iter()
+        .map(|(_, pad)| pad)
+        .collect()
+}
+
+/// [`volumes`], each pad with its node's name (empty where the node has none).
+#[must_use]
+pub fn named_volumes<'a>(
+    data: &[u8],
+    nodes: &'a [Node],
+    class_id: u32,
+) -> Vec<(&'a str, PadVolume)> {
     let chain = vex::world_transforms(data, nodes);
     let order = vex::byte_order(data);
     nodes
@@ -275,8 +288,9 @@ pub fn volumes(data: &[u8], nodes: &[Node], class_id: u32) -> Vec<PadVolume> {
         .filter_map(|(index, node)| {
             let to_world = chain.get(index).copied()?;
             let mut pad = PadVolume::parse(data.get(node.payload())?, to_world, order)?;
-            pad.set = PadSet::of_name(node.name.as_deref().unwrap_or_default());
-            Some(pad)
+            let name = node.name.as_deref().unwrap_or_default();
+            pad.set = PadSet::of_name(name);
+            Some((name, pad))
         })
         .collect()
 }

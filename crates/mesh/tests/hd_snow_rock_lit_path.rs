@@ -66,6 +66,7 @@ fn model(mask: u8, mode: f32) -> Model {
     Model {
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
+        pad_bars: Vec::new(),
         lod_groups: Default::default(),
         sun_occlusion_chunks: Vec::new(),
         skin_binds: Vec::new(),

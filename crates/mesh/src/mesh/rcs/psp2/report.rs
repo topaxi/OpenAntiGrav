@@ -213,7 +213,7 @@ pub struct Report {
     /// Of that family, materials left to the generic reading: no `Texture2Alpha`, no `Constant1`,
     /// or a picture that would not decode.
     pub emissive_add_unread: usize,
-    /// Weapon pad classes left on their material's own entry because the glow table is full:
+    /// Weapon pads left on their material's own entry because the glow table is full:
     /// their bars keep the authored colour.
     pub pad_bars_unheld: usize,
     /// Omega's `tarmac_markings_dirt_markingsnormal[_emis]` roads that lay their dirt and
@@ -492,7 +492,7 @@ impl Report {
             String::new()
         } else {
             format!(
-                "; {} weapon pad class(es) with no room in the glow table (authored bar colour)",
+                "; {} weapon pad(s) with no room in the glow table (authored bar colour)",
                 self.pad_bars_unheld
             )
         };

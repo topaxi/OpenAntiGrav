@@ -132,6 +132,7 @@ mod near_law;
 mod ours_weapon_use;
 mod pack_band;
 mod pad_classes;
+mod pad_glow;
 mod pads;
 mod particle_pool;
 mod people_grid;
@@ -217,6 +218,7 @@ pub(crate) fn model(slots: usize, decoded: usize) -> Model {
     Model {
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
+        pad_bars: Vec::new(),
         lod_groups: Default::default(),
         sun_occlusion_chunks: Vec::new(),
         skin_binds: Vec::new(),

@@ -295,6 +295,9 @@ pub struct Model {
     /// by. Populated by [`build_class`] and `mesh::rcs::build_pad_class`;
     /// empty otherwise (a ribbon, a collision overlay, a merge).
     pub node_vertex_ranges: Vec<std::ops::Range<u32>>,
+    /// The glow entry each weapon pad of a 2048 or Omega circuit draws its light bars from,
+    /// whose pads are part of the circuit model; empty on every other model.
+    pub pad_bars: Vec<rcs::psp2::circuit_pads::PadBar>,
     /// The `Anim Transform` nodes this model's geometry hangs under, indexed by
     /// [`GpuVertex::xform`] minus one.
     ///
@@ -402,6 +405,7 @@ impl Model {
             airbrakes: [None, None],
             anim_tracks: Vec::new(),
             node_vertex_ranges: Vec::new(),
+            pad_bars: Vec::new(),
             anim_nodes: Vec::new(),
             skin_binds: Vec::new(),
             emissive: Vec::new(),
@@ -1156,6 +1160,7 @@ fn build_class(
         airbrakes,
         anim_tracks,
         node_vertex_ranges,
+        pad_bars: Vec::new(),
         lod_groups,
         sun_occlusion_chunks: Vec::new(),
     };

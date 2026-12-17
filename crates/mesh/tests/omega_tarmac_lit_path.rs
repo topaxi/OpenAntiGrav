@@ -65,6 +65,7 @@ fn model(mode: f32, markings: &[[u8; 4]], dirt: &[[u8; 4]], markings_u: f32, dir
     Model {
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
+        pad_bars: Vec::new(),
         lod_groups: Default::default(),
         sun_occlusion_chunks: Vec::new(),
         skin_binds: Vec::new(),

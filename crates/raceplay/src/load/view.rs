@@ -489,6 +489,12 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         water::apply(&mut track_model, options.water, title, &track, &mut report);
         geometry::with_batch_cull(track_model, title.looks, archives.layout.platform)
     };
+    pads::match_pad_bars(
+        &mut track_model,
+        &track_blob,
+        &pads_armed.weapon,
+        &mut report,
+    );
     // HD's zoom-streak ring on a title that draws none of its own: the player's
     // `graphics.boost_zoom`, honoured only where the title offers it. Chosen, not
     // measured - see `crate::zoom`.

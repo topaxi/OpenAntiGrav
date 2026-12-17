@@ -78,6 +78,7 @@ fn hull(grey: u8, colour: f32, sun_mask: f32) -> Model {
     Model {
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
+        pad_bars: Vec::new(),
         lod_groups: Default::default(),
         sun_occlusion_chunks: Vec::new(),
         skin_binds: Vec::new(),

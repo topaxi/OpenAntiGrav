@@ -489,13 +489,19 @@ fn build_scanned(
             &mut report,
         )
     };
-    // Weapon pads' bars take an entry per class, so each can be recoloured on its own.
-    let pad_bars =
-        circuit_pads::PadBars::plan(&decoded, &emissive_add, &mut glow.emissive, &mut report);
     let vita_phong_spec_pow =
         vita_slots::vita_phong_spec_pow_slots(&decoded, ps4, &mut glow.emissive);
     let vita_ship_paint = vita_slots::vita_ship_paint_slots(&decoded, ps4, &mut glow.emissive);
     let vita_emistint = vita_slots::vita_emistint_slots(&decoded, ps4, &mut glow.emissive);
+    // Weapon pads' bars: an entry per pad.
+    let pad_bars = circuit_pads::PadBars::plan(
+        &decoded,
+        &emissive_add,
+        hide_pads,
+        &mut glow.emissive,
+        &mut model.pad_bars,
+        &mut report,
+    );
     let lanes = vita_slots::vita_alpha_lane_slots(&decoded, ps4, &mut pictures, &mut *textures);
     model.emissive = glow.emissive.clone();
     model.anim_tracks = glow.tracks.clone();
@@ -906,7 +912,7 @@ fn build_scanned(
                 } else {
                     role
                 }) | pad_bars
-                    .role(&decoded, submesh)
+                    .role(submesh)
                     .unwrap_or_else(|| emissive_add.role(submesh.material))
                     | tarmac.role(submesh.material)
                     | crowd.role(submesh.material)

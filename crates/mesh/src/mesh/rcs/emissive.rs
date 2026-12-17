@@ -413,7 +413,7 @@ pub(super) fn emissive(
 ///
 /// Slot 0 is "no glow", so a model gets `EMISSIVE_LIMIT - 1` real entries.
 ///
-/// **Measured**: the busiest circuit is Modesto Heights at 51 accumulating
-/// slots, which deduplicate further, against 64 here - and 64 `vec4` pairs is
-/// 2 KiB of uniform, well inside the 64 KiB binding every backend guarantees.
+/// **Measured**: the fullest are 2048's and Omega's circuits, whose weapon pads take an entry
+/// each (`docs/rendering/pads.md`, "2048 and Omega"). 128 `vec4` pairs is 4 KiB of uniform, well
+/// inside the 64 KiB binding every backend guarantees.
 pub const EMISSIVE_LIMIT: usize = 128;
