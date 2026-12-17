@@ -1785,10 +1785,8 @@ Fury against the Fury disc. Every circuit (16 of the disc's 28), team (12) and s
 install offers, the disc offers, and all 64 races (each circuit in each class, eight people on the
 autopilot, weapons on, 1,800 ticks) gave the same state hash at every tick. Re-run with
 `OAG_SWEEP=1` on `extract_ground_truth::plain_hd_and_fury_race_alike_on_the_circuits_they_share`.
-So a lobby serving Fury can seat both. **Open:** a room on a circuit only Fury has is offered to a
-plain HD player like any other, and the race then fails to load for them; the same holds for a
-circuit from an add-on pack the player does not own in a player-hosted room. A Fury team variant
-another player picks is unchecked as well.
+So a lobby serving Fury can seat both. A circuit only Fury has, and a Fury team variant, are held
+back by the client (part 17).
 
 ## 15. Stopping a lobby (2026-12-17)
 
@@ -1919,4 +1917,49 @@ closed. The phone chose HOST GAME and the workstation's client joined as guest (
 
 The other direction, the workstation hosting and the phone as guest, was not run: it needs a second open port on the
 workstation, and a UDP probe from the phone to that port did not arrive while the same probe to the first did.
+
+## 17. What a player lacks, and short losses of the link (2026-12-17)
+
+### What a player lacks
+
+A lobby compares title, platform and build, not the pressing or the add-on packs, so a person can
+share a room whose race their machine cannot load. The client answers this alone
+(`oag_game::online_screen::Held`); no lobby message changed.
+
+- **Circuit.** A room on a circuit this install does not have is dimmed in the list and cannot be
+  joined; inside it the line under the title reads `YOU DON'T HAVE THIS CIRCUIT`. The client does not
+  ready, takes back a ready it sent before the owner changed the circuit, and does not send RACE
+  AGAIN. The lobby starts no race with a member who is not ready, so START is refused with
+  `waiting for: NAME`.
+- **Ship variant.** Plain HD loads a seat flying a Fury variant without complaint and races it
+  differently: with `Triakis_c1` the state differs from the disc's at tick 0, with `Feisar_c1` not
+  until tick 272 (measured by `extract_ground_truth::plain_hd_and_fury_race_alike_on_the_circuits_they_share`
+  and one probe of each variant on the first circuit). The boot records the variants a source does not
+  ship (`catalogue::Team::absent_variants`, all 24 on plain HD, none on the Fury disc, 2048, Omega,
+  Pulse or Pure), and the same hold applies when anybody in the room flies one, this player included.
+  The line is `DIFFERENT MODS OR CONTENT`. **A fresh Fury profile flies `Assegai_c1`** (the chosen
+  fresh variant), so a plain HD player can race a Fury player only once that player picks the `HD`
+  variant.
+- **LAN.** The discovery reply also names the circuit's entry and the host's ship. A host row this
+  install cannot load is dimmed with the reason. A host turns away a joiner whose ship it does not
+  ship. A circuit or ship that shows only at START (another joiner's) sends that joiner back to the
+  list, and the host's start then ends as it does for any player who fails to load.
+- Not covered: a whole team from an add-on pack flown by another player in a player-hosted room.
+
+Run live on one machine (2026-12-17): a Fury owner and a plain HD guest through a lobby serving the
+Fury disc, the guest refused on a Fury circuit, then the shared circuit raced to the finish, 2,752
+ticks, 0 bad hashes on both, the two results tables alike.
+
+### A short loss of the link
+
+The server sends every tick, so a running race that hears nothing for 3 s (chosen,
+`oag_net::client::SILENT_AFTER`) draws RECONNECTING over the frozen picture, with no countdown and no
+BACK hint: nothing is being dialled and no timeout of the protocol moved. The overlay goes when data
+returns. A link declared gone takes over with its countdown as before. The server drops a player it
+has heard no input from for 8 s, so a loss much longer than that ends the race for them whatever the
+overlay says.
+
+A room whose race a player has come back from reads `THE RACE IS RUNNING`; `THE RACE IS STARTING`
+stays for a race still loading. The room was not stale: it stays `Racing` until everybody has
+finished.
 
