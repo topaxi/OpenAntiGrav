@@ -128,7 +128,7 @@ fn the_grid_plays_a_step_a_typed_key_a_refusal_and_the_answer() {
 fn the_grid_plays_the_same_cues_for_the_pointer() {
     let skin = skin();
     let on_cell = |cell: usize| {
-        let grid = Keyboard::grid(&skin);
+        let grid = keyboard("", 1).grid(&skin);
         (
             grid.left + (cell % COLUMNS) as f32 * grid.cell_w + grid.cell_w * 0.5,
             grid.top + (cell / COLUMNS) as f32 * grid.cell_h + grid.cell_h * 0.5,
