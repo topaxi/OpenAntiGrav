@@ -46,7 +46,6 @@ OAG_ONLINE_DEFAULT_LOBBY = { text = "LOBBY PADRÃO", human = false }
 OAG_ONLINE_LOBBY_LINE = { text = "LOBBY: %s", human = false }
 OAG_ONLINE_UNREACHABLE = { text = "NÃO FOI POSSÍVEL ACESSAR %s", human = false }
 OAG_ONLINE_VERSIONS_DIFFER = { text = "VERSÕES DIFERENTES: USE A MESMA DO LOBBY", human = false }
-OAG_ONLINE_BAD_HASH = { text = "O HASH TEM 64 DÍGITOS, 0-9 E A-F", human = false }
 OAG_ONLINE_ADDRESS_TITLE = { text = "ENDEREÇO DO LOBBY", human = false }
 OAG_ONLINE_ADDRESS_HINT = { text = "O ENDEREÇO DO SERVIDOR, ex.: race.example.org", human = false }
 OAG_ONLINE_HASH_TITLE = { text = "CERTIFICADO DO LOBBY", human = false }

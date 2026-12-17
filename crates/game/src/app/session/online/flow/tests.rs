@@ -187,7 +187,7 @@ fn a_refused_name_asks_for_another_with_the_reason() {
 }
 
 #[test]
-fn a_hash_that_is_none_is_asked_again_with_the_reason() {
+fn a_hash_that_is_none_is_asked_again_as_typed() {
     let mut flow = flow(saved("zoe", "", ""));
     flow.entered(Field::Address, "other.test");
     assert_eq!(
@@ -195,7 +195,7 @@ fn a_hash_that_is_none_is_asked_again_with_the_reason() {
         [Effect::Ask {
             field: Field::Hash,
             initial: "abc".into(),
-            why: Some(Failure::BadHash),
+            why: None,
         }]
     );
 }

@@ -39,8 +39,6 @@ pub(super) enum Failure {
     Name(String),
     /// Any other refusal, or a lobby that hung up before its welcome: its own words.
     Said(String),
-    /// What was typed is no certificate hash.
-    BadHash,
 }
 
 /// A screen of rows with a line over them.
@@ -216,11 +214,12 @@ impl Flow {
             }
             Field::Hash => {
                 let hash = text.to_lowercase();
+                // Asked again as typed: the keyboard counts the digits under it.
                 if oag_net::wt::Trust::from_field(&hash).is_err() {
                     return vec![Effect::Ask {
                         field: Field::Hash,
                         initial: hash,
-                        why: Some(Failure::BadHash),
+                        why: None,
                     }];
                 }
                 self.target.hash = hash;

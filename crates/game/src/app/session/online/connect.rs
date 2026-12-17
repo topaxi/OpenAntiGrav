@@ -359,10 +359,6 @@ impl Session {
                 crate::lan_list::versions_line(strings)
             }
             Failure::Name(said) | Failure::Said(said) => said.to_uppercase(),
-            Failure::BadHash => self.online_say(
-                "OAG_ONLINE_BAD_HASH",
-                "THE CERTIFICATE HASH IS 64 DIGITS, 0-9 AND A-F",
-            ),
         }
     }
 

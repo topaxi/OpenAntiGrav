@@ -90,7 +90,6 @@ OAG_ONLINE_DEFAULT_LOBBY = { text = "DEFAULT LOBBY", human = false }
 OAG_ONLINE_LOBBY_LINE = { text = "LOBBY: %s", human = false }
 OAG_ONLINE_UNREACHABLE = { text = "COULD NOT REACH %s", human = false }
 OAG_ONLINE_VERSIONS_DIFFER = { text = "THE VERSIONS DIFFER: USE THE SAME BUILD AS THE LOBBY", human = false }
-OAG_ONLINE_BAD_HASH = { text = "THE CERTIFICATE HASH IS 64 DIGITS, 0-9 AND A-F", human = false }
 OAG_ONLINE_ADDRESS_TITLE = { text = "LOBBY ADDRESS", human = false }
 OAG_ONLINE_ADDRESS_HINT = { text = "THE SERVER'S ADDRESS, e.g. race.example.org", human = false }
 OAG_ONLINE_HASH_TITLE = { text = "LOBBY CERTIFICATE", human = false }

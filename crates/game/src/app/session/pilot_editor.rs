@@ -745,6 +745,7 @@ impl Session {
         if prompt.purpose == Purpose::Online(crate::app::overlay::OnlineField::Hash)
             && let Some(text) = prompt.typed_text()
         {
+            // Nothing typed is a fine answer and has nothing to count.
             let tail: String = text
                 .chars()
                 .rev()
@@ -753,11 +754,10 @@ impl Session {
                 .into_iter()
                 .rev()
                 .collect();
-            prompt.set_note(Some(format!(
-                "{}/64 ...{}",
-                text.chars().count(),
-                tail.to_uppercase()
-            )));
+            prompt.set_note(
+                (!text.is_empty())
+                    .then(|| format!("{}/64 ...{}", text.chars().count(), tail.to_uppercase())),
+            );
         }
         // The pad first, then the pointer, and the first to finish wins:
         // both are edges, so the other cannot fire again next tick.
