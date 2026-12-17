@@ -99,9 +99,8 @@ own leftovers (spectate, chat, invite-only, quick match, the recorded pad stream
 10. **The stranger's client (landed on `net-strangers`, 2026-12-17).** Ships, circuits, names,
     bans, seeds, failure text and the ban file
     ([the lobby page](../../docs/networking/online-lobby.md), part 14; ADR-0124). Open: the
-    90 day ban history length wants approval; the client still opens its name field on a login
-    name the lobby may refuse (`session::online::lobby_name`) and its refusals are English
-    only; a player-hosted room's circuit and ships are not checked against the host's content.
+    90 day ban history length wants approval; the refusals are English only; a player-hosted
+    room's circuit and ships are not checked against the host's content.
 
 ## Next Steps
 
