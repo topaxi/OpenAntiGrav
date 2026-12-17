@@ -994,6 +994,7 @@ impl std::fmt::Debug for Client {
             .finish_non_exhaustive()
     }
 }
+
 /// The mods whose modules the race runs, for a line about a race gone wrong; empty for none.
 fn running_modules(race: &Race) -> String {
     let ids: Vec<String> = race
@@ -1001,8 +1002,10 @@ fn running_modules(race: &Race) -> String {
         .sim
         .extension_reports()
         .into_iter()
-        .filter(|r| r.faulted.is_none())
-        .map(|r| r.mod_id)
+        .map(|r| match r.faulted {
+            Some((tick, _)) => format!("{} (off since tick {tick})", r.mod_id),
+            None => r.mod_id,
+        })
         .collect();
     if ids.is_empty() {
         String::new()

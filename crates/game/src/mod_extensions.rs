@@ -14,7 +14,8 @@ use crate::settings::mod_settings::ModSettings;
 
 /// Sets `options.find_extensions` for a race: the load thread searches the mods that are
 /// on (as `switches` has them) for rules modules, or none for a race that stays
-/// `vanilla` (an original campaign, a network race). Nothing is read here.
+/// `vanilla` (an original campaign). A network race takes the modules of the mods it lists
+/// in their place (`NetPlay::race_options`). Nothing is read here.
 pub fn attach(
     options: &mut oag_raceplay::Options,
     switches: &crate::settings::Mods,

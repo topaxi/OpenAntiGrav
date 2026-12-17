@@ -11,7 +11,8 @@ and the motivating examples walked end to end. The engine half is beside it:
 [hooks.md](hooks.md) (where each event is raised and each command lands, at its
 `file:line`, and where the one guest call per tick sits) and
 [determinism-and-state.md](determinism-and-state.md) (floats, fuel, the state
-blob, the hash, replays, network play, web and iOS, the measurements).
+blob, the hash, replays, network play, web and iOS, the measurements);
+[sandbox.md](sandbox.md) (what a hostile module is held to, Spectre included).
 Where this page and those two disagree, they own the engine facts and this page
 is to be corrected. A campaign whose races change the craft and the pickups from
 race to race (a run state, race-start modifiers, pickup parameters, a choice
@@ -653,7 +654,7 @@ page builds on them rather than re-deriving them.
 - **Mods may change anything, simulation and race modes included**; the server
   advertises its content fingerprint and the client shows it on join; mod code
   arriving through a lobby is never auto-run (`docs/networking/README.md`,
-  decision 6). Online play is server-authoritative; a LAN host is trusted
+  decision 6), and an online race runs none at all ([sandbox.md](sandbox.md)). Online play is server-authoritative; a LAN host is trusted
   (decisions 2 and 3).
 - **Modern saves**: progress persists automatically, no save slots.
 - **Pre-release**: a wire or format change edits v1 in place; no migration paths.
@@ -1407,7 +1408,7 @@ with wasmtime's own switches left on as a second line
 | Call depth | the rewrite's counter, trapping at a fixed depth well below any engine's native stack | a native stack overflow traps at different depths on Cranelift and Pulley; open risk until the pass exists. Not exercised by the `pulley` comparison below |
 | Instance | one pooled instance per module per tick (copy-on-write reset) | rollback safety; 11.4 us (Cranelift) / 27.3 us (Pulley) a tick for 20 calls against a 60 us race tick; one call per tick here |
 | State blob | `state_bytes` from the manifest, capped by the host (a few hundred bytes per slot plus a global part covers every example here; the cap is set with the first sim hook) | a fixed-size field in the race state, no allocation |
-| Module size | at most 4 MiB on disk (proposed) | a mod is small; a bigger module is a mistake |
+| Module size | at most 1 MiB, refused before it is parsed (`MAX_MODULE_BYTES`) | nothing else bounds the compile ([sandbox.md](sandbox.md#compiling)) |
 | Compilation cache, parallel compilation | off | the host writes nothing a mod asked for; no thread pool in the simulation half |
 | Features `wasi`, `async`, `profiling`, `coredump`, `addr2line`, `debug-builtins`, `component-model`, `threads` | off | not needed; `wasi` is the whole non-capability list; the ABI is core wasm |
 
@@ -1450,19 +1451,17 @@ with wasmtime's own switches left on as a second line
   the whole process, or an mmap or commit failure), and a native stack overflow (the
   open risk in [determinism-and-state.md](determinism-and-state.md)). Two machines
   running the same modded race can therefore fault the same module at different ticks,
-  or one of them not at all. Network races force vanilla
-  (`mod_extensions::attach` is told `vanilla` for them, which leaves `find_extensions`
-  `None`: `game/src/app/session/load.rs:505-508`, `game/src/app.rs:534-536`), so
-  no two machines compare a modded race's hash live. **A modded replay is the case that
-  now does, and the failure has not been moved out of the hash**: a recording whose
+  or one of them not at all. A LAN race compares a modded race's hash live
+  ([ADR-0121](../adr/0121-a-network-race-runs-its-mods-code-and-online-play-leaves-it-out.md)):
+  the machine that faulted alone disagrees from that tick on, its log names the module, and the
+  race goes on. **A modded replay meets the same**: a recording whose
   module hit a host-local fault (a pool or mmap failure, a deep guest) disagrees on a
   machine that did not, and `Verifier` reports it at the next stored hash (`Desync`),
   never silently. A replay across engines (Cranelift, Pulley, the browser) is unproven
-  until the conformance test exists. Before a modded network race exists the failure
-  still has to leave the hash: a host-local failure must not fault the module (retry, or
-  end the race for that machine alone), and the stack-depth counter in
-  determinism-and-state.md must exist so a deep guest traps at a fixed depth on every
-  engine.
+  until the conformance test exists. Still owed, and before any online race runs a module:
+  a host-local failure must not fault the module (retry, or end the race for that machine
+  alone), and the stack-depth counter in determinism-and-state.md, so a deep guest traps at
+  a fixed depth on every engine.
 
 ### 4.3 Versioning
 
@@ -1485,17 +1484,16 @@ with wasmtime's own switches left on as a second line
 
 ### 4.4 Trust
 
-- **Online play is server-authoritative** (networking decision 2): the server runs
-  the same modules, accepts inputs only, and its hash per tick is the truth (ADR-0070
-  decision 4). A client with a different module mispredicts and is corrected; it
-  cannot cheat the result.
-- **A LAN host is trusted** (decision 3); the joiner sees the content fingerprint
-  and joins or not.
+- **An online race runs no module**, on the server, a player's hosted room or any client
+  ([ADR-0121](../adr/0121-a-network-race-runs-its-mods-code-and-online-play-leaves-it-out.md)); a
+  mod with one is left out of the room and its creator told.
+- **A LAN host is trusted** (decision 3) to referee, not with the joiner's machine: a module it
+  sends runs in the same sandbox as any other ([sandbox.md](sandbox.md)). The joiner is asked
+  first, and told that the mod includes code.
 - **The lobby compares mods by content.** Each race mod a machine has on is listed with a
   content hash that covers its simulation modules, so two builds of one mod version are two mods
   ([ADR-0103](../adr/0103-an-installed-mod-is-enough-to-join-and-the-race-mounts-the-hosts-set.md),
-  [determinism-and-state.md](determinism-and-state.md#network-play)). Mod code arriving through
-  a lobby is never auto-run (decision 6): the joiner must have the mod installed.
+  [determinism-and-state.md](determinism-and-state.md#network-play)).
 - **Replays** (built, [ADR-0091](../adr/0091-a-modded-race-records-its-inputs-and-its-header-names-the-modules.md)): `oag_replay::Header::mods`
   (`crates/replay/src/header.rs`), a dedicated list, not the opaque `options` map, editing
   format v1 in place: per module the id, version, module path, SHA-256, ABI major and

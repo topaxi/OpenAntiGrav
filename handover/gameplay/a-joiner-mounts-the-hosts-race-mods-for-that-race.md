@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-12-16
-summary: "Network races need the same mod file for file (ADR-0119); open: modules in network races, replay end-menu row"
+updated: 2026-12-17
+summary: "Network races need the same mod file for file (ADR-0119); LAN races run modules, online off (ADR-0121); open: replay end-menu row, stack depth"
 categories: [tooling]
 ---
 
@@ -26,8 +26,7 @@ recorded race mods and the online room list shows a room whose mod you lack
 
 1. **A LAN host sends its mods** (ADR-0118, ADR-0119, `docs/networking/README.md`, "The host's
    mods"; tests `crates/net/tests/{mod_share,mod_identity}.rs`, `race_mod_join_ground_truth`). Open
-   from it: the `OAG_LAN_MODS_*` wording other than `_USE` awaits approval; a network race still runs
-   no simulation module, so a received one does not run (next lane, `net-race-wasm`); `--connect` to
+   from it: the `OAG_LAN_MODS_*` wording other than `_USE` awaits approval; `--connect` to
    a LAN host does not ask and is refused as before; a mod's disc-extracted files cannot be told
    apart from its author's own.
    A server room's creator chooses its mods (ADR-0120). Open from it: the
@@ -50,6 +49,15 @@ recorded race mods and the online room list shows a room whose mod you lack
    watched from REPLAYS. Offering the row needs the hand-over (and its `poll_start` gate) to let a
    watch through, a decision on the finished race underneath, and a two-process test.
 
+7. **Modules run in LAN races, online leaves them out** (ADR-0121, `oag_net::venue`,
+   `docs/architecture/wasm-extensions/sandbox.md`). Turning online on is the maintainer's word, not a
+   lane's. Owed before that: a call-depth counter that traps at one depth on every processor
+   (`determinism-and-state.md`, "Stack depth is the open risk"), and a host-local failure (pool, mmap)
+   that ends the race for one machine instead of faulting the module. Nice to have: a limit on a
+   module's function count (1 MiB of tiny ones compiles for 14 to 20 s on a loaded machine), a pixel
+   limit on a received PNG, an AArch64 run of `oag-modhost`'s and `module_race_ground_truth`'s tests,
+   the cost of `use_csdb` there.
+
 ## Next Steps
 
-1. Run modules in network races (`net-race-wasm`).
+1. A fixed call-depth limit in `oag-modhost`, the same on every processor (item 7).

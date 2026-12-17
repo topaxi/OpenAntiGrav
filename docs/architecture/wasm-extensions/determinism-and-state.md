@@ -114,7 +114,10 @@ Two more exhaustion cases:
   Fuel does not bound recursion depth tightly enough to rule it out. The answer is
   the same instrumentation pass: a call-depth counter that traps at a fixed depth
   well below any engine's native limit. Until it exists, a guest that recurses
-  deeply is non-deterministic in principle.
+  deeply is non-deterministic in principle, and since 2026-12-17 a LAN race between an
+  x86-64 and an AArch64 machine can meet it: the limit is 512 KiB of stack on both, and one
+  guest function's frame is not the same size on both. Two machines with the same processor
+  family and build agree, and a recursion without end faults in the same tick everywhere.
   The same failure, with the instance pool and mmap failures, is written up as a
   machine-local fault in [the README](README.md#42-faults) (section 4.2).
 
@@ -260,9 +263,21 @@ the client predicts and reconciles by replay, and "mods may change anything,
 simulation and race modes included" (the 2026-10-13 decisions; "Mod code arriving
 through a lobby is never auto-run").
 
-- **The server runs the mods.** It is authoritative, so it simulates with the same
-  modules; `oag-server` links the host (wasmtime is not a renderer; rule 6 is
-  unaffected).
+- **A LAN race runs them, an online one does not** (2026-12-17,
+  [ADR-0121](../adr/0121-a-network-race-runs-its-mods-code-and-online-play-leaves-it-out.md)). One
+  path, `race_mods::mounting::race_mount`, for the host's thread and every player's load; one
+  constant in `oag_net::venue` leaves online races out, and `oag-server` is therefore built without
+  wasmtime. [What the sandbox stops](sandbox.md) is a page of its own.
+- **It stays bit-identical through a rollback.** Blob, random stream and fault are in the snapshot
+  and the hash; guest memory is new every tick. Tests:
+  `module_race_ground_truth::thirty_tick_rollbacks_with_modules_running_reach_the_race_never_rolled_back`
+  (20 rollbacks of 30 ticks on wrong guesses, with Gusts, a guest that counts in its own memory and
+  in a global, and one that traps on its 100th call: hash equal every tick, the fault on the same
+  tick), `race_module_join_ground_truth` (a host and two joiners, one of them sent the mod), and
+  `net_play_rejoin` (the link cut, and the game killed). A LAN race has no redial of its own yet: a
+  seat is given back only where a lobby gave it out, and that path is what the last two run.
+- **When two machines disagree all the same**, every confirmed tick's hash says so: the client
+  counts it, logs it with the modules the race runs and the tick one was turned off, and races on.
 - **The lobby compares mods by content.** `Edition::mods` lists the race mods a machine
   has on, each with a content hash that covers its simulation modules, so two builds of one mod
   version are two mods
@@ -279,9 +294,9 @@ through a lobby is never auto-run").
   and measured corrections replay 7 to 11 ticks
   ([networking](../../networking/README.md), "Replay cost on this machine"). A race
   tick costs about 60 us sim-only on the desktop that measured it. With the
-  recommended per-tick instance, one `tick` call per module, and **three simulation
-  modules** (a craft, a track and a rules mod; 3 x 4.2 us on Cranelift, 3 x 5.2 us on
-  Pulley, a light guest):
+  recommended per-tick instance, one `tick` call per module, and three simulation
+  modules (a craft, a track and a rules mod; 3 x 4.2 us on Cranelift, 3 x 5.2 us on
+  Pulley, a light guest), this was the estimate (measured below):
 
   | | Vanilla | + 3 modules, Cranelift | + 3 modules, Pulley |
   | --- | --- | --- | --- |
@@ -297,6 +312,22 @@ through a lobby is never auto-run").
   not a measurement of the combination. A phone is slower on both sides; the S24
   half of the networking measurements is still open, and a Pulley phone (iOS) is the
   case to measure first.
+- **What a module costs a network race, measured** (2026-12-17; Pulse, circuit 01, 8 craft, 2
+  people, weapons on; release build, x86-64 desktop under the gate lock but at load 25, so the p99
+  carries other work; best of three runs;
+  `module_race_ground_truth::cost_of_a_tick_and_of_a_thirty_tick_rollback`). A rollback is the state
+  put back and 30 ticks run.
+
+  | The race runs | Tick p50 | Tick p99 | Rollback of 30, p50 | p99 |
+  | --- | --- | --- | --- | --- |
+  | no module (a LAN race before, an online race today) | 0.034 ms | 0.060 ms | 0.99 ms | 1.64 ms |
+  | Slipstream (3,064 fuel) | 0.043 ms | 0.084 ms | 1.30 ms | 2.49 ms |
+  | Gusts (1,124 fuel) | 0.047 ms | 0.094 ms | 1.38 ms | 2.62 ms |
+  | four modules (23,638 fuel) | 0.075 ms | 0.136 ms | 2.23 ms | 3.46 ms |
+  | one that loops through 143,006 fuel | 0.046 ms | 0.098 ms | 1.38 ms | 2.38 ms |
+
+  About 0.01 ms a module a tick, most of it the new instance and not the guest's own work. The worst
+  rollback with four modules is a seventh of a 16.7 ms frame at the median and a fifth at the p99.
 
 ## Dependency rules
 
@@ -314,8 +345,9 @@ through a lobby is never auto-run").
   test run (`just test-wasm`) meaningful.
 - **The HUD host is render side**: the `hud` world runs in `oag-game`'s HUD overlay,
   through the same crate (phase 1).
-- **`oag-server` links the host and no renderer** (rule 6), from phase 3, when the
-  lobby carries module hashes: the host depends on nothing that draws.
+- **`oag-server` links neither the host nor a renderer** (rule 6): no online race runs a
+  module (ADR-0121). `oag-net`'s `extensions` feature builds it in for the tests and for the day
+  that changes; the host depends on nothing that draws.
 - **Behind a cargo feature** (the README's `extensions`). wasmtime with Cranelift
   adds about 11.3 MB to a binary ([Measurements](#measurements)).
 
