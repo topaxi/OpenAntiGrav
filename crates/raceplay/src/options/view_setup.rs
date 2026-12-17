@@ -484,7 +484,7 @@ impl ViewSetup {
                 pitch: 0.0,
                 rise: 0.0,
                 speed_widen: true,
-                hides_flame: false,
+                hides_hull_fx: false,
                 hides_absorb: false,
             },
             nozzles: Vec::new(),

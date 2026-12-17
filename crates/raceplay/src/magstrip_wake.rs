@@ -186,7 +186,10 @@ impl Race {
             let Some(anchor) = wakes.anchors[slot] else {
                 continue;
             };
-            if !self.core.sim.ship_active(slot) || wakes.wakes[slot].live() == 0 {
+            if !self.core.sim.ship_active(slot)
+                || wakes.wakes[slot].live() == 0
+                || self.view.hides_hull_fx_of(&self.core, slot)
+            {
                 continue;
             }
             let craft = self.view.wake_pose(&self.core, slot, anchor);

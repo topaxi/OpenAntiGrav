@@ -103,7 +103,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     // The HUD keeps drawing while looking back, swapped to its look-back layer
     // (`oag_hud::reverse_view`; `docs/ghidra/functions/psp-pulse-usa/look-back.md`, "Other titles").
     look_back_hides_hud: oag_title::pre_race::Sourced::measured(false),
-    // No rise, the chase rigs' speed term, the own flame hidden
+    // No rise, the chase rigs' speed term, the own flame and burst hidden
     // (`docs/ghidra/functions/psp-pulse-usa/look-back.md`, "The rig's per-title terms").
     look_back_rig: oag_title::look_back::LookBackRig {
         hides_absorb: oag_title::pre_race::Sourced::inherited(true, "HD"),

@@ -53,8 +53,9 @@ pub struct BackwardParams {
     pub rise: f32,
     /// Whether the field widens with forward speed, as the chase rigs' does.
     pub speed_widen: bool,
-    /// Whether the viewed craft's engine flame is left out of this view (the caller's draw).
-    pub hides_flame: bool,
+    /// Whether the viewed craft's engine flame and magstrip arcs are left out of this view (the
+    /// caller's draw).
+    pub hides_hull_fx: bool,
     /// Whether its absorb burst is (the caller's too).
     pub hides_absorb: bool,
 }
@@ -113,7 +114,7 @@ mod tests {
             pitch: 1.0,
             rise: 5.0,
             speed_widen: true,
-            hides_flame: false,
+            hides_hull_fx: false,
             hides_absorb: false,
         }
     }

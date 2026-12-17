@@ -571,7 +571,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
             pitch: 0.0,
             rise: 5.0,
             speed_widen: true,
-            hides_flame: false,
+            hides_hull_fx: false,
             hides_absorb: false,
         },
         // A synthetic setup has no ship model, so no locators either. The

@@ -14,8 +14,9 @@ pub struct LookBackRig {
     pub rise: Sourced<f32>,
     /// Whether the field widens with forward speed, as the chase rigs' does.
     pub speed_widen: Sourced<bool>,
-    /// Whether the viewed craft's own engine flame leaves the picture with its hull.
-    pub hides_flame: Sourced<bool>,
+    /// Whether the viewed craft's own engine flame and magstrip arcs leave the picture with
+    /// its hull.
+    pub hides_hull_fx: Sourced<bool>,
     /// Whether the viewed craft's own absorb burst leaves it too.
     pub hides_absorb: Sourced<bool>,
 }
@@ -26,7 +27,7 @@ impl LookBackRig {
     pub const PSP: Self = Self {
         rise: Sourced::measured(5.0),
         speed_widen: Sourced::measured(true),
-        hides_flame: Sourced::chosen(false),
+        hides_hull_fx: Sourced::chosen(false),
         hides_absorb: Sourced::chosen(false),
     };
 
@@ -34,7 +35,7 @@ impl LookBackRig {
     pub const HD_FAMILY: Self = Self {
         rise: Sourced::measured(0.0),
         speed_widen: Sourced::measured(true),
-        hides_flame: Sourced::measured(true),
+        hides_hull_fx: Sourced::measured(true),
         hides_absorb: Sourced::measured(true),
     };
 }

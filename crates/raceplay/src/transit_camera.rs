@@ -142,10 +142,10 @@ impl crate::Race {
     }
 
     /// [`Self::ship_drawn`] for `slot`'s engine flame, which a look-back view of the
-    /// craft's own seat may leave out ([`RaceView::hides_flame_of`]).
+    /// craft's own seat may leave out ([`RaceView::hides_hull_fx_of`]).
     #[must_use]
     pub(crate) fn flame_drawn(&self, slot: usize) -> bool {
-        self.ship_drawn(slot) && !self.view.hides_flame_of(&self.core, slot)
+        self.ship_drawn(slot) && !self.view.hides_hull_fx_of(&self.core, slot)
     }
 
     /// The rigid frame of the craft the view being drawn follows, in the world: its right, up

@@ -378,3 +378,27 @@ fn the_psp_look_back_keeps_the_flame_and_burst() {
         assert!(burst_quads(&race) > 0, "{}", title.name);
     }
 }
+
+/// HD's look-back draws no magstrip arcs on the craft it looks from (`look-back.md`, "The rig's
+/// per-title terms"); every other view of that craft still does.
+#[test]
+fn a_look_back_from_the_craft_draws_no_magstrip_arcs_on_it() {
+    let mut race = banked(oag_hd::TITLE);
+    race.view.magstrip_wake = Some(crate::magstrip_wake::Wakes::new(
+        [Some(Mat4::IDENTITY); MAX_SHIPS],
+    ));
+    race.core.sim.world.ships[1].physics.body.position = Vec3::new(30.0, 6.0, 0.0);
+    let mut blend = race.core.sim.world.ships[1].physics.mag_lock_blend;
+    for _ in 0..20 {
+        blend = oag_physics::maglock::ramp(blend, true);
+        race.core.sim.world.ships[1].physics.mag_lock_blend = blend;
+        race.core
+            .lending_cues(|core, cues| race.view.advance_magstrip_wake(core, cues));
+    }
+    race.set_seat_look_back(1, true);
+    let drawn = |race: &Race| race.magstrip_wake_vertices().0.len();
+    assert!(drawn(&race) > 0, "the player's view of another craft");
+    race.view.set_viewpoint(&race.core, 1);
+    assert_eq!(drawn(&race), 0, "the craft's own look-back");
+    race.view.reset_viewpoint();
+}

@@ -432,11 +432,11 @@ impl RaceView {
             && (self.extra_viewpoint().is_some() || self.looking_back(core))
     }
 
-    /// Whether this view leaves `slot`'s engine flame out
-    /// (`oag_title::look_back::LookBackRig::hides_flame`).
+    /// Whether this view leaves `slot`'s engine flame and magstrip arcs out
+    /// (`oag_title::look_back::LookBackRig::hides_hull_fx`).
     #[must_use]
-    pub fn hides_flame_of(&self, core: &SimRace, slot: usize) -> bool {
-        self.backward_params.hides_flame && self.looks_back_at_own(core, slot)
+    pub fn hides_hull_fx_of(&self, core: &SimRace, slot: usize) -> bool {
+        self.backward_params.hides_hull_fx && self.looks_back_at_own(core, slot)
     }
 
     /// The absorb bursts this view leaves out
