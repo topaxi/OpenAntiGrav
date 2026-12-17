@@ -8,6 +8,7 @@
 //! The round trip is paced on the wall clock (the shim delays by real time), so
 //! this takes the race's length in seconds.
 
+use crate::pki::{Authority, localhost};
 use oag_net::client::Client;
 use oag_net::host::Host;
 use oag_net::link::{Conditions, Link, Loopback, Shim};
@@ -373,7 +374,10 @@ fn server_copy(tag: &str) -> oag_testdata::scratch::TempDir {
 /// localhost, two lobby clients that make a room and press START, the real `oag-server race`
 /// child it forks on a second port, both clients reconnecting to it with their seat tokens (in
 /// the wrong order), a real circuit raced with the hashes agreeing, the child exiting at its
-/// tick limit, and both clients back in their room with the reason.
+/// tick limit, and both clients back in their room with the reason. The lobby presents an
+/// authority's certificate from files and both join it by name; the files are replaced during the
+/// second race, and the running process serves the new one. The race child keeps its own
+/// certificate, pinned by the hash the lobby's link carries.
 #[test]
 #[ignore = "needs a disc image"]
 fn the_lobby_forks_a_real_race_and_the_clients_reconnect_to_it_and_come_back() {
@@ -388,10 +392,20 @@ fn the_lobby_forks_a_real_race_and_the_clients_reconnect_to_it_and_come_back() {
     };
     let source = image.display().to_string();
     let server = server_copy("lobby");
+    let authority = Authority::new();
+    let pki = oag_testdata::scratch::dir("net-ground-truth-pki");
+    let files = authority.issue(pki.path(), "localhost");
+    let trust = oag_net::wt::Trust::with_roots_from(&authority.root_file(pki.path()))
+        .expect("the root reads");
+    let local = std::net::SocketAddr::new(localhost(), 0).to_string();
     let mut lobby = oag_testdata::exec::spawn(
         Command::new(&server)
             .args(["lobby", "--image", &source])
-            .args(["--listen", "127.0.0.1:0", "--race-listen", "127.0.0.1:0"])
+            .args(["--listen", &local, "--race-listen", &local])
+            .arg("--cert-chain")
+            .arg(&files.chain)
+            .arg("--cert-key")
+            .arg(&files.key)
             .args(["--countdown-ms", "200", "--max-ticks", "9000"])
             .stdout(Stdio::piped()),
     )
@@ -406,10 +420,15 @@ fn the_lobby_forks_a_real_race_and_the_clients_reconnect_to_it_and_come_back() {
             hash = Some(oag_net::wt::parse_hash(h).expect("hash"));
         }
     }
-    let (addr, hash) = (addr.expect("addr"), hash.expect("hash"));
+    let (addr, hash): (std::net::SocketAddr, _) = (
+        addr.expect("addr").parse().expect("an address"),
+        hash.expect("hash"),
+    );
+    let by_name = format!("localhost:{}", addr.port());
+    let join = || oag_net::wt::connect_trusting(&by_name, &trust);
     // Keep draining the lobby's output so its pipe never fills.
     std::thread::spawn(move || lines.for_each(drop));
-    let outcome = std::panic::catch_unwind(|| {
+    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let opened = oag_source::title::open_source(&source, Vec::new(), Vec::new())
             .expect("the image opens");
         let titles = [oag_net::wire::online::Edition {
@@ -424,7 +443,8 @@ fn the_lobby_forks_a_real_race_and_the_clients_reconnect_to_it_and_come_back() {
         let mut people: Vec<LobbyClient> = ["Ada", "Bob"]
             .iter()
             .map(|name| {
-                let link = oag_net::wt::connect(&addr, hash).expect("connects to the lobby");
+                let link = join().expect("connects to the lobby");
+                assert_eq!(link.peer_cert_hash(), Some(hash), "the files' certificate");
                 LobbyClient::connect(Box::new(link) as Box<dyn Link>, name, &titles, "")
             })
             .collect();
@@ -472,12 +492,12 @@ fn the_lobby_forks_a_real_race_and_the_clients_reconnect_to_it_and_come_back() {
             .iter_mut()
             .map(|p| p.take_handoff().expect("handoff"))
             .collect();
-        let ip = addr.rsplit_once(':').expect("host:port").0.to_string();
         let mut racers: Vec<(Client, Option<Box<oag_raceplay::Race>>, usize)> = [1usize, 0]
             .iter()
             .map(|&who| {
                 let h = &handoffs[who];
-                let link = oag_net::wt::connect(&format!("{ip}:{}", h.port), h.cert_hash)
+                assert_ne!(h.cert_hash, hash, "the race child's own certificate");
+                let link = oag_net::wt::connect(&format!("localhost:{}", h.port), h.cert_hash)
                     .expect("connects to the race child");
                 (
                     Client::connect_seat(Box::new(link), &h.name, "", &h.token),
@@ -597,7 +617,21 @@ fn the_lobby_forks_a_real_race_and_the_clients_reconnect_to_it_and_come_back() {
         for person in &people {
             assert_eq!(person.room.as_ref().expect("room").settings, settings);
         }
-    });
+        // A renewal while that race runs: the same process serves the new certificate, and the
+        // two people's links stay up.
+        authority.issue(pki.path(), "localhost");
+        let started = std::time::Instant::now();
+        while join().expect("still served").peer_cert_hash() == Some(hash) {
+            assert!(
+                started.elapsed().as_secs() < 30,
+                "the old certificate stayed"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(500));
+        }
+        for person in &mut people {
+            person.poll().expect("the link outlives the renewal");
+        }
+    }));
     let _ = lobby.kill();
     let _ = lobby.wait();
     if let Err(panic) = outcome {

@@ -13,6 +13,7 @@
 #![allow(clippy::needless_range_loop)]
 
 mod anticheat;
+mod certificate;
 mod eliminator_rules_ground_truth;
 mod extract_ground_truth;
 mod lobby;
@@ -21,6 +22,7 @@ mod mod_identity;
 mod mod_share;
 mod net_ground_truth;
 mod online;
+mod pki;
 mod player_host;
 mod redial;
 mod rejoin_catch_up;

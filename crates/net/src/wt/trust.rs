@@ -106,7 +106,10 @@ impl CertRefusal {
             CertificateError::NotValidYet | CertificateError::NotValidYetContext { .. } => {
                 Self::NotYetValid
             }
-            CertificateError::UnknownIssuer => Self::UnknownAuthority,
+            // A trusted root with the issuer's name and another key fails on the signature.
+            CertificateError::UnknownIssuer | CertificateError::BadSignature => {
+                Self::UnknownAuthority
+            }
             _ => Self::Other,
         }
     }
