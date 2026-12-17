@@ -15,13 +15,12 @@ impl Session {
         port: u16,
         mods: crate::settings::Mods,
     ) -> Result<()> {
-        let lobby_hash = online
-            .lobby_hash
-            .ok_or_else(|| anyhow::anyhow!("the lobby's certificate is not known"))?;
-        let lobby = online
-            .lobby
-            .as_mut()
-            .ok_or_else(|| anyhow::anyhow!("not connected to a lobby"))?;
+        if online.lobby_hash.is_none() {
+            anyhow::bail!("the lobby's certificate is not known");
+        }
+        if online.lobby.is_none() {
+            anyhow::bail!("not connected to a lobby");
+        }
         let key = match &online.key {
             Some(key) => key.clone(),
             None => std::sync::Arc::new(crate::identity::load_or_create()?),
@@ -30,10 +29,10 @@ impl Session {
         online.withdrawn = false;
         hosting.sign_with(key.clone());
         info!("online: hosting on UDP port {}", hosting.port());
-        hosting.offer(lobby, &lobby_hash, &key, settings.clone())?;
+        hosting.ask_router(online.families.lobby_ip());
         online.hosting = Some(hosting);
         online.key = Some(key);
-        online.families.offered(settings);
+        online.families.offer(settings);
         Ok(())
     }
 

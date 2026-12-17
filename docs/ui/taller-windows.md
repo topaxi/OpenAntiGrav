@@ -45,6 +45,23 @@ headless `--menu-page` captures set it (the loading screen through `Screen::draw
 uses the same `extra_rows` with its own split into two bars, and the loading wave is drawn in a
 viewport of the screen's shape flush with the bottom (`bottom_viewport`).
 
+## A wider window
+
+The PSP's grid is 480:272, 0.7 % narrower than 16:9, so a 1920x1080 window shows 7 pixels beside
+it on each side, and 2560x1080 shows 327. With `aspect = "free"` a finished race is drawn there,
+undimmed, next to its results. `extra_columns` is the number of grid columns the window shows left
+of the grid, and again right of it. It has no tolerance, unlike `extra_rows`.
+
+| Part of the screen | On a wider window |
+| --- | --- |
+| A picture or fill covering the whole grid | grows over the window; a picture scales uniformly about the middle and its top and bottom are cropped |
+| A strip running from the grid's left edge to its right one (a table's rules, row fills and header) | is drawn out to the window's sides |
+| Everything else: marks, titles, lists, footer | stays where the grid put it |
+
+Checked 2026-12-17 with `--menu-page` on Pulse PSP (EU), `endrace-results`, `endrace-rewards`,
+`endrace-menu` and `main`: both sides filled at 1920x1080 and 2560x1080, and no pixel moved at
+1440x816 and 960x720. At 21:9 the soft glow of the results' total row still ends at the grid.
+
 ## Which settings show a band at all
 
 Measured 2026-11-29 with `--menu-page endrace-results --size 960x720` on Pulse PSP (EU):

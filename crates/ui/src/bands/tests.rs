@@ -8,6 +8,7 @@ const PSP_4X3: (f32, f32, f32, f32) = (0.0, 0.0, 960.0, 720.0);
 fn reach(extra: f32) -> Reach {
     Reach {
         extra,
+        side: 0.0,
         size: (480.0, 272.0),
         header: 24.0,
         footer: 236.0,
@@ -190,4 +191,33 @@ fn a_layers_flatten_applies_the_reach_once() {
     let flat = layers.flatten();
     assert_eq!(rect_of(&flat[0])[1], -25.0);
     assert_eq!(rect_of(&flat[1])[1], 100.0);
+}
+
+/// 1920x1080 shows 1.78 columns beyond a 480:272 grid on each side, the shape itself none.
+#[test]
+fn a_wider_window_shows_columns_beside_the_grid() {
+    let at = |width, height| extra_columns(Space::PSP, (0.0, 0.0, width, height));
+    assert!(at(1440.0, 816.0).abs() < 1e-3);
+    assert_eq!(at(960.0, 720.0), 0.0);
+    assert!((at(1920.0, 1080.0) - 1.78).abs() < 0.01);
+    assert!((at(2560.0, 1080.0) - 82.4).abs() < 0.1);
+}
+
+#[test]
+fn on_a_wider_window_the_dim_and_full_width_strips_reach_the_sides_and_content_stays() {
+    let wide = Reach {
+        side: 80.0,
+        ..reach(0.0)
+    };
+    let grown = |rect| {
+        let mut draw = fill(rect);
+        wide.content(&mut draw);
+        rect_of(&draw)
+    };
+    assert_eq!(grown([0.0, 0.0, 480.0, 272.0]), [-80.0, 0.0, 640.0, 272.0]);
+    assert_eq!(grown([0.0, 90.0, 480.0, 20.0]), [-80.0, 90.0, 640.0, 20.0]);
+    assert_eq!(grown([20.0, 90.0, 440.0, 20.0]), [20.0, 90.0, 440.0, 20.0]);
+    let mut title = text(10.0);
+    wide.chrome(&mut title);
+    assert_eq!(rect_of(&title), [10.0, 10.0, 0.0, 0.0]);
 }

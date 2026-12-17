@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-12-17
-summary: "ADR-0092 slice and the menus host path landed; open: server's second race slot, UPnP and hole punching, the anti-cheat path"
+summary: "ADR-0092 slice and the menus host path landed; open: server's second race slot, hole punching and a relay, the anti-cheat path"
 categories: [tooling]
 ---
 
@@ -57,9 +57,11 @@ it: [online-lobby.md](../../docs/networking/online-lobby.md), part 12; the roadm
 2a. **Either address family** landed (`online-lobby.md` part 18). Left: not run between two real
    networks or on Windows, and a guest learns it cannot reach a host only at the hand-off, after
    the countdown (the room list could say it if `RoomInfo` carried the host's family).
-3. **Reachability beyond an opened port** (ADR-0092 decision 2): UPnP/NAT-PMP/PCP first, then
-   hole punching (client and listener on one `quinn` endpoint each), then a capped relay.
-   Today a host behind a router gets a refusal that names the port and nothing more.
+3. **Reachability beyond an opened port** (ADR-0092 decision 2): the router is asked for the
+   port (PCP, NAT-PMP, UPnP; `online-lobby.md` part 19). Left: hole punching, then a capped
+   relay. Unmeasured: NAT-PMP on a real router, a port a hand-made rule already forwards, two
+   routers, carrier-grade NAT, Windows, macOS, Android's gateway lookup, and a hosted race over
+   the internet through a router-opened port. An IPv6 firewall pinhole is not asked for.
 4. **The host's lobby link dropping closes its room**, mid-race too. Re-registering with the
    session token, and the race moving to another host from the journal, are later.
 5. **Anti-cheat** (ADR-0092 decision 7), cheapest first: a hash of the job's `RaceParams` in
@@ -82,7 +84,7 @@ it: [online-lobby.md](../../docs/networking/online-lobby.md), part 12; the roadm
 1. The params hash and the random seed of item 5 (half a day, one wire field and one check).
 2. The server's second race slot (roadmap V2 item 1), which is what "version one" still lacks
    on the server side.
-3. UPnP (item 3), behind the same probe.
+3. Hole punching (item 3).
 
 ## The thread as it stood (2026-11-17, before the lane)
 

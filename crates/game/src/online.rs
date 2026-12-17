@@ -20,6 +20,9 @@ use web_time::{Duration, Instant};
 
 use crate::net_play::Connect;
 
+pub(crate) mod offers;
+use offers::{Next, Offers};
+
 /// What passes between the thread that keeps the lobby link and the race
 /// ([`crate::net_play::NetPlay`]) in a `--online` run.
 #[derive(Debug, Default)]
@@ -49,6 +52,8 @@ pub struct Hosting {
     mods: crate::settings::Mods,
     /// The room whose race is up, and when the lobby was last told so.
     up: Option<(u32, Instant)>,
+    /// The port asked of the home router ([`Hosting::ask_router`]), closed with this.
+    mapping: Option<oag_portmap::Mapping>,
 }
 
 impl Hosting {
@@ -85,6 +90,7 @@ impl Hosting {
             source: source.to_string(),
             mods,
             up: None,
+            mapping: None,
         })
     }
 
@@ -100,6 +106,33 @@ impl Hosting {
         self.host.port()
     }
 
+    /// Asks the home router to forward the hosting port, where the lobby at `lobby` is out on
+    /// the internet. Returns at once; the offer waits for [`Hosting::router_pending`].
+    pub fn ask_router(&mut self, lobby: IpAddr) {
+        let port = self.port();
+        let fake = oag_portmap::test_router();
+        if fake.is_some() || offers::beyond_the_router(lobby) {
+            self.mapping = Some(oag_portmap::Mapping::start(port, fake));
+        }
+    }
+
+    /// Whether the router has been asked and has not answered.
+    #[must_use]
+    pub fn router_pending(&self) -> bool {
+        self.mapping
+            .as_ref()
+            .is_some_and(|m| m.state() == oag_portmap::State::Asking)
+    }
+
+    /// The router's port that leads to this one, where it opened one.
+    #[must_use]
+    pub fn mapped_port(&self) -> Option<u16> {
+        match self.mapping.as_ref()?.state() {
+            oag_portmap::State::Open { external_port, .. } => Some(external_port),
+            _ => None,
+        }
+    }
+
     /// Offers this listener to `lobby` as the host of a new room with `settings`, signed with
     /// the profile's key for the lobby whose certificate hashes to `lobby_hash`.
     ///
@@ -112,12 +145,13 @@ impl Hosting {
         lobby_hash: &[u8; 32],
         key: &oag_net::online::hostkey::PlayerKey,
         settings: RoomSettings,
+        port: u16,
     ) -> Result<()> {
         let token = lobby
             .token
             .clone()
             .ok_or_else(|| anyhow!("the lobby has not welcomed this machine"))?;
-        let offer = key.offer(lobby_hash, &token, self.host.port(), self.host.hash());
+        let offer = key.offer(lobby_hash, &token, port, self.host.hash());
         lobby.host_room(settings, offer, false);
         Ok(())
     }
@@ -203,8 +237,9 @@ pub fn hosting_port(setting: u16) -> u16 {
 /// else the address the hand-off names (a player host's), else the lobby's own host.
 #[must_use]
 pub fn race_addr(lobby_addr: &str, handoff: &Handoff, hosting: Option<&Hosting>) -> String {
-    if hosting.is_some() {
-        return SocketAddr::new(Ipv4Addr::LOCALHOST.into(), handoff.port).to_string();
+    // The hand-off names the port that was offered, which a router may have made its own.
+    if let Some(hosting) = hosting {
+        return SocketAddr::new(Ipv4Addr::LOCALHOST.into(), hosting.port()).to_string();
     }
     let host = if handoff.host.is_empty() {
         lobby_addr
@@ -283,6 +318,9 @@ pub struct Plan {
 pub fn run(plan: &Plan) -> Result<Connect> {
     let link = oag_net::wt::connect_trusting(&plan.addr, &plan.trust)?;
     let mut other = OtherFamily::of(&link, &plan.addr, &plan.trust);
+    let mut lobby_ip = link.peer().ip();
+    let mut offers = Offers::over(lobby_ip);
+    let mut not_before = None::<Instant>;
     let mut lobby_hash = link
         .peer_cert_hash()
         .ok_or_else(|| anyhow!("the lobby showed no certificate"))?;
@@ -313,18 +351,38 @@ pub fn run(plan: &Plan) -> Result<Connect> {
             .poll()
             .map_err(|why| anyhow!("the lobby closed: {why}"))?;
         if let Some((code, text)) = lobby.refused.take() {
-            // The port check failed: offer once more over the other family before giving up.
-            let again = (code == Refusal::Unreachable && hosting.is_some())
-                .then(|| other.take())
-                .flatten()
-                .and_then(|other| other.dial().ok());
-            let Some(link) = again else {
+            // The port check failed: try what else there is to offer before giving up.
+            let next = match &hosting {
+                Some(hosting) if code == Refusal::Unreachable => {
+                    offers.refused(hosting.port(), other.is_some())
+                }
+                _ => Next::GiveUp,
+            };
+            let mut next = next;
+            if next == Next::OtherFamily {
+                match other.as_ref().map(OtherFamily::dial) {
+                    Some(Ok(link)) => {
+                        println!(
+                            "online: the port check failed, trying over the lobby's other address"
+                        );
+                        lobby_ip = link.peer().ip();
+                        offers.moved(lobby_ip);
+                        other = other.as_ref().map(OtherFamily::reversed);
+                        (lobby, lobby_hash) = join_again(link, &plan.name, &plan.titles, &key)?;
+                        stage = 0;
+                        continue;
+                    }
+                    _ => {
+                        next = offers.refused(hosting.as_ref().map_or(0, Hosting::port), true);
+                    }
+                }
+            }
+            let Next::ThisLink(at) = next else {
                 bail!("the lobby refused: {code:?}: {text}");
             };
-            println!("online: the port check failed, trying over the lobby's other address");
-            (lobby, lobby_hash) = join_again(link, &plan.name, &plan.titles, &key)?;
+            println!("online: the port check failed, trying this machine's own port");
+            not_before = Some(at);
             stage = 0;
-            continue;
         }
         if let Some(said) = lobby.room_mods.take() {
             println!("online: {said}");
@@ -357,7 +415,8 @@ pub fn run(plan: &Plan) -> Result<Connect> {
                 signer: Some(key),
             });
         }
-        if stage == 0 && lobby.welcomed() {
+        let waiting = not_before.is_some_and(|at| Instant::now() < at);
+        if stage == 0 && lobby.welcomed() && !waiting {
             println!(
                 "online: welcomed as {:?}, the server races {:?}",
                 lobby.name, lobby.served
@@ -371,14 +430,20 @@ pub fn run(plan: &Plan) -> Result<Connect> {
                             let switches = crate::settings::load().unwrap_or_default().mods;
                             let mut opened = Hosting::open(source, *port, switches)?;
                             opened.sign_with(key.clone());
+                            opened.ask_router(lobby_ip);
+                            let asked = Instant::now();
+                            while opened.router_pending() && asked.elapsed() < offers::ROUTER_WAIT {
+                                std::thread::sleep(Duration::from_millis(20));
+                            }
                             opened
                         }
                     };
+                    let offered = offers.port(opened.port(), opened.mapped_port());
                     println!(
-                        "online: hosting on UDP port {}, asking the lobby to check it",
+                        "online: hosting on UDP port {}, asking the lobby to check port {offered}",
                         opened.port()
                     );
-                    opened.offer(&mut lobby, &lobby_hash, &key, settings.clone())?;
+                    opened.offer(&mut lobby, &lobby_hash, &key, settings.clone(), offered)?;
                     hosting = Some(opened);
                     stage = 2;
                 }
@@ -543,7 +608,8 @@ mod tests {
     fn a_hosting_port_answers_on_both_families_and_its_own_seat_dials_the_loopback() {
         let hosting = Hosting::open("unused", 0, Default::default()).expect("a port");
         let mut named = handoff("203.0.113.9");
-        named.port = hosting.port();
+        // A port a router gave, not the one listened on.
+        named.port = hosting.port().wrapping_add(1);
         assert_eq!(
             race_addr("race.example.org:60000", &named, Some(&hosting)),
             format!("127.0.0.1:{}", hosting.port()),

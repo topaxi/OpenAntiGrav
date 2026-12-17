@@ -186,6 +186,7 @@ ADRs are `docs/architecture/adr/NNNN-*.md`.
 | `oag-thread` | A closure on another thread on every target. Depends on nothing of ours. |
 | `oag-avcodec` | FFmpeg's `libavcodec` built from source and linked (ADR-0101, ADR-0105, ADR-0106: ATRAC3+, Bink audio, movie pictures, PS2 launcher backdrop) on every native target; no build needs the `ffmpeg` executable; web loads it as a separate module (ADR-0107). Needs `make`, NASM, and a POSIX shell for a native MSVC build (releases cross-build with `cargo-xwin`). Leaf. |
 | `oag-io` | File I/O helpers: the atomic write (ADR-0095). Std only; leaf. |
+| `oag-portmap` | Asks the home router for the hosting UDP port (PCP, NAT-PMP, UPnP IGD), renewed and removed. Only `oag-game` uses it, never `oag-server`. Depends on nothing of ours; knows no game. |
 | `oag-install` | Adding a game file to the games folder: cost, copy or move through a staging folder, recognised before it is placed. Knows no title. |
 | `oag-steam` | Non-Steam shortcuts: Steam installs and accounts, the binary `shortcuts.vdf`, artwork placement (`docs/tools/steam.md`). Depends on `oag-io` only; knows no title. |
 | `oag-log` | Binaries' log sink: terminal plus a pruned timestamped file. |
@@ -220,7 +221,7 @@ Six dependency rules, enforced by `just check-deps`
 3. No generic render-side crate (`oag-fx`, `oag-gpu`, `oag-mesh`, `oag-post`) reaches a title package (`oag-pulse`, `oag-pure`, `oag-hd`, `oag-omega`, `oag-2048`); tables are injected by the caller. `oag-render` still reads `oag-pulse`'s presentation tables and is not listed.
 4. `oag-unity` depends on no workspace crate but `oag-bytes` (allowlist). A content layer is a separate crate on top, never the reverse.
 5. `oag-ballisticng` reaches `oag-unity`, `oag-texture`, `oag-formats`, `oag-bytes` only; no gameplay crate may depend on it or on `oag-unity`. `oag-bng-import` is the one crate that depends on both.
-6. `oag-server` (`oag-net` built with default features) links no renderer, window, audio or UI crate: `cargo tree -p oag-net -e normal` reaches none of `wgpu`, `winit`, `cpal` or the drawing crates (`oag-render`, `oag-fx`, `oag-audio`, `oag-sound`, `oag-mesh`, `oag-ui`, `oag-hud`, `oag-input`). Checked per package, because the workspace's unified features hide it.
+6. `oag-server` (`oag-net` built with default features) links no renderer, window, audio or UI crate: `cargo tree -p oag-net -e normal` reaches none of `wgpu`, `winit`, `cpal` or the drawing crates (`oag-render`, `oag-fx`, `oag-audio`, `oag-sound`, `oag-mesh`, `oag-ui`, `oag-hud`, `oag-input`), nor `oag-portmap`. Checked per package, because the workspace's unified features hide it.
 
 One argument rule, `just check-too-many-args`: `#[allow(clippy::too_many_arguments)]` is frozen per file in `scripts/check-too-many-args.py` and may only shrink; a function past seven parameters takes a parameter struct with named fields. `clippy::fn_params_excessive_bools` is denied workspace-wide.
 

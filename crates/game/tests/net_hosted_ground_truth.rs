@@ -14,6 +14,7 @@
 //! The games are spawned by `net_rejoin_ground_truth::Lab` (`CARGO_BIN_EXE_oag-game`), so this
 //! module is in nextest's `gpu-vram` group like that one.
 
+use crate::net_fake_router::FakeRouter;
 use crate::net_rejoin_ground_truth::{Lab, Proc, image};
 
 const HOST_ARGS: [&str; 3] = ["--online-host", "--online-host-port", "0"];
@@ -27,7 +28,12 @@ fn hosting_port(lab: &Lab, who: &str) -> Option<String> {
 
 /// `a` hosts a room and `b` joins it from the list; both are racing.
 fn hosted_race(lab: &Lab) -> (Proc, Proc) {
-    let a = lab.client_with("a", true, &HOST_ARGS);
+    hosted_race_with(lab, &[])
+}
+
+/// [`hosted_race`], the host's game given `env`.
+fn hosted_race_with(lab: &Lab, env: &[(&str, &str)]) -> (Proc, Proc) {
+    let a = lab.client_env("a", true, &HOST_ARGS, env);
     lab.wait("the lobby to list the hosted room", 90, |lab| {
         lab.read("a")
             .contains("online: room 1 (player-hosted): 1 in it")
@@ -48,7 +54,10 @@ fn a_player_hosts_a_listed_room_and_a_guest_races_them_to_the_finish() {
         return;
     };
     let lab = Lab::new("hosted", image, 20_000);
-    let (mut a, mut b) = hosted_race(&lab);
+    // A home router that grants the port asked for, so the offer is as it would be without.
+    let router = FakeRouter::granting(None);
+    let routed = [("OAG_TEST_ROUTER", router.env.as_str())];
+    let (mut a, mut b) = hosted_race_with(&lab, &routed);
     // The guest found the room in the lobby's list and was handed the host's own listener,
     // which is not a port of the lobby's.
     let port = hosting_port(&lab, "a").expect("the host says its port");
@@ -94,6 +103,15 @@ fn a_player_hosts_a_listed_room_and_a_guest_races_them_to_the_finish() {
         lab.read("lobby")
             .contains("host-log: room 1's hosted race is over: every person has finished")
     });
+    // The host asked its router when it began to host, renewed while it did, and took the port
+    // back as it quit.
+    let port = port.parse().expect("a port number");
+    router.assert_held_and_removed(port);
+    assert!(
+        lab.read("a")
+            .contains(&format!("router: opened UDP port {port} (PCP)")),
+        "the host says it opened it"
+    );
 }
 
 /// The official `oag.rebalance` on the host (it ships on) and turned off by the guest, in real
