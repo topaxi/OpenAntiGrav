@@ -131,6 +131,38 @@ fn races(offer: &Offer) -> Vec<(Planned, usize, bool)> {
     ]
 }
 
+/// The lobby refuses what its offer lacks, so the picks a client opens on must be in it: the
+/// title's own default ship and circuit, and the RACE page's first speed class.
+fn the_offer_takes_the_clients_opening_picks(name: &str, offer: &Offer) {
+    let title = oag_source::title::ALL
+        .iter()
+        .find(|title| title.name == offer.title)
+        .expect("a known title");
+    let team = title.race.team;
+    assert!(
+        offer.teams.iter().any(|t| t.eq_ignore_ascii_case(team)),
+        "{name}: default team {team} not in {:?}",
+        offer.teams
+    );
+    assert!(
+        offer
+            .classes
+            .iter()
+            .any(|c| c.eq_ignore_ascii_case("venom")),
+        "{name}: {:?}",
+        offer.classes
+    );
+    let entry = |track: &str| {
+        let track = track.trim_start_matches('/').replace('\\', "/");
+        track.to_ascii_lowercase()
+    };
+    let track = entry(title.race.track);
+    assert!(
+        offer.tracks.iter().any(|t| entry(t) == track),
+        "{name}: default circuit {track} not offered",
+    );
+}
+
 /// Extracts `source` for the one race of [`races`] at `which`, requires it to load identically
 /// from the result, then flies it from both and compares every tick. Each race is its own test
 /// (and its own extraction, so the extraction is proven to serve that race alone), because one
@@ -153,6 +185,7 @@ fn check(source: &Path, name: &str, which: usize) {
     assert!(report.gaps.is_empty(), "{name}: {:#?}", report.gaps);
     assert_eq!(report.loaded, 1, "{name}: {:#?}", report.refused);
     let offer = oag_net::extract::offer(&source).expect("offers");
+    the_offer_takes_the_clients_opening_picks(name, &offer);
     let (planned, ticks, to_the_finish) = races(&offer).swap_remove(which);
     let params = planned.params;
     // The races `extract` loaded to prove the extraction are the ones flown: a race is loaded

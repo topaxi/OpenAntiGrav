@@ -9,7 +9,7 @@ use oag_net::client::{Client, Phase};
 use oag_net::link::Link;
 use oag_net::online::client::{Handoff, LobbyClient};
 use oag_net::online::race_proc::{ChildRunner, Limits, ThreadRunner};
-use oag_net::online::rooms::Config as RoomsConfig;
+use oag_net::online::rooms::{Config as RoomsConfig, RACE_FAILED};
 use oag_net::online::server::{Config, Server};
 use oag_net::wire::board::{Board, BoardRow};
 use oag_net::wire::online::{Edition, Phase as RoomPhase, Refusal, RoomSettings};
@@ -498,7 +498,7 @@ pub(crate) fn child_runner(program: std::path::PathBuf) -> Box<ChildRunner> {
 }
 
 #[test]
-fn a_race_process_that_comes_up_then_crashes_hands_off_then_returns_the_room_with_its_reason() {
+fn a_race_process_that_crashes_hands_off_then_returns_the_room_with_one_fixed_sentence() {
     let dir = oag_testdata::scratch::dir("lobby");
     let gate = gate(&dir, "crash");
     let script = fake_race(
@@ -508,7 +508,7 @@ fn a_race_process_that_comes_up_then_crashes_hands_off_then_returns_the_room_wit
             "echo 'listening on [::]:45678'\n\
              echo 'cert-hash 0101010101010101010101010101010101010101010101010101010101010101'\n\
              {}\n\
-             echo 'error: the circuit would not load' >&2\n\
+             echo 'error: /srv/images/pulse.chd: the circuit would not load' >&2\n\
              exit 3",
             wait_at(&gate)
         ),
@@ -521,19 +521,18 @@ fn a_race_process_that_comes_up_then_crashes_hands_off_then_returns_the_room_wit
     std::fs::write(&gate, b"").expect("opens the gate: the child may crash now");
     assert_eq!(handoff.port, 45678, "the port the child printed");
     assert_eq!(handoff.cert_hash, [1; 32], "the hash the child printed");
-    lab.until("the room back open for both, with the reason", |lab| {
-        [a1, a2].into_iter().all(|who| {
-            lab.phase(who) == Some(RoomPhase::Open)
-                && lab.people[who]
-                    .room
-                    .as_ref()
-                    .is_some_and(|r| r.note.contains("would not load"))
-        })
-    });
-    let note = lab.people[a2].room.as_ref().expect("room").note.clone();
-    assert!(
-        note.contains("exit") && note.contains("would not load"),
-        "{note}"
+    // The whole note: no path, no status and no error of the server's is added to it.
+    lab.until(
+        "the room back open for both, with the one sentence",
+        |lab| {
+            [a1, a2].into_iter().all(|who| {
+                lab.phase(who) == Some(RoomPhase::Open)
+                    && lab.people[who]
+                        .room
+                        .as_ref()
+                        .is_some_and(|r| r.note == RACE_FAILED)
+            })
+        },
     );
     assert_eq!(lab.server.racing_room(), None, "the slot is free again");
 }
@@ -652,7 +651,7 @@ fn a_session_whose_old_link_closes_before_the_new_one_says_hello_is_still_taken_
 }
 
 #[test]
-fn a_title_with_no_image_cannot_start_and_says_so() {
+fn a_title_with_no_image_cannot_start_and_says_one_fixed_sentence() {
     let mut lab = Lab::new(Box::new(ChildRunner {
         images: Vec::new(),
         mods: None,
@@ -665,7 +664,7 @@ fn a_title_with_no_image_cannot_start_and_says_so() {
             && lab.people[a1]
                 .room
                 .as_ref()
-                .is_some_and(|r| r.note.contains("no image for"))
+                .is_some_and(|r| r.note == RACE_FAILED)
     });
 }
 

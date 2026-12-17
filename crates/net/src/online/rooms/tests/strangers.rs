@@ -1,0 +1,245 @@
+//! What a stranger's client sends: names, ships, circuits and a list of mods the lobby would
+//! not itself offer.
+
+use super::*;
+use crate::online::rooms::offered::{Offered, host_board, host_note};
+use crate::wire::board::{Board, BoardRow};
+
+fn offering() -> Rooms {
+    Rooms::new(Config {
+        titles: vec![edition(PULSE), edition(HD)],
+        offered: vec![
+            Offered {
+                title: PULSE.into(),
+                tracks: vec![r"Data\Tracks\01_Track".into()],
+                classes: vec!["VENOM".into(), "FLASH".into()],
+                teams: vec!["Feisar".into(), "Qirex".into()],
+            },
+            Offered {
+                title: HD.into(),
+                tracks: vec!["sol2".into()],
+                classes: vec!["VENOM".into()],
+                teams: vec!["Triakis".into()],
+            },
+        ],
+        ..Config::default()
+    })
+}
+
+fn offered_settings(title: &str) -> RoomSettings {
+    RoomSettings {
+        track: String::new(),
+        ..settings(title)
+    }
+}
+
+fn ready(rooms: &mut Rooms, who: ClientId, team: &str, ready: bool) -> Option<Message> {
+    rooms.handle(
+        who,
+        Message::Ready {
+            team: team.into(),
+            ready,
+            assist: 0,
+        },
+    );
+    last(rooms, who)
+}
+
+#[test]
+fn a_name_outside_the_set_is_refused_and_two_that_read_alike_are_one() {
+    let mut rooms = offering();
+    for bad in [
+        "",
+        "   ",
+        "...",
+        "a\u{0}b",
+        "a\nb",
+        "a\u{202e}b",
+        "a\u{200b}b",
+        "a\u{3000}b",
+        "\u{3164}",
+        "Аnn",
+        "ann<b>",
+        &"x".repeat(25),
+    ] {
+        let refused = rooms.connect(1, bad, vec![]);
+        assert_eq!(
+            refused.map_err(|(code, _)| code),
+            Err(Refusal::BadName),
+            "{bad:?}"
+        );
+    }
+    rooms.connect(1, "  Ann Lee ", vec![]).expect("a name");
+    assert_eq!(rooms.name(1), Some("Ann Lee"), "the blanks around it go");
+    for same in ["ann lee", "ANN   LEE"] {
+        assert!(rooms.connect(2, same, vec![]).is_err(), "{same:?}");
+    }
+    for fine in ["o.smith", "x_1", "a-b", "annlee"] {
+        let id = 3 + ClientId::try_from(fine.len()).expect("small");
+        assert!(rooms.connect(id, fine, vec![]).is_ok(), "{fine:?}");
+    }
+}
+
+#[test]
+fn a_ship_the_title_lacks_is_refused_ready_or_not() {
+    let mut rooms = offering();
+    person(&mut rooms, 1, "ann", &[PULSE]);
+    rooms.handle(1, Message::CreateRoom(offered_settings(PULSE)));
+    rooms.take_outbox();
+    for (team, on) in [
+        ("Triakis", true),
+        ("Triakis", false),
+        (&*"F".repeat(5000), true),
+    ] {
+        assert_eq!(
+            refusal(ready(&mut rooms, 1, team, on)),
+            Refusal::BadSettings
+        );
+    }
+    let room = snapshot(ready(&mut rooms, 1, "feisar", true));
+    assert!(room.members[0].ready && room.members[0].team == "feisar");
+}
+
+#[test]
+fn a_circuit_or_class_the_server_lacks_is_refused_and_its_own_spellings_are_not() {
+    let mut rooms = offering();
+    person(&mut rooms, 1, "ann", &[PULSE]);
+    for (track, class) in [
+        ("sol2", "VENOM"),
+        ("/etc/passwd", "VENOM"),
+        ("01_Track", "VENOM"),
+        ("", "PHANTOM"),
+        ("", ""),
+    ] {
+        let settings = RoomSettings {
+            track: track.into(),
+            class: class.into(),
+            ..offered_settings(PULSE)
+        };
+        rooms.handle(1, Message::CreateRoom(settings));
+        assert_eq!(
+            refusal(last(&mut rooms, 1)),
+            Refusal::BadSettings,
+            "{track:?} {class:?}"
+        );
+    }
+    let settings = RoomSettings {
+        track: "data/tracks/01_track".into(),
+        class: "venom".into(),
+        ..offered_settings(PULSE)
+    };
+    rooms.handle(1, Message::CreateRoom(settings));
+    snapshot(last(&mut rooms, 1));
+}
+
+#[test]
+fn a_room_whose_title_changes_keeps_no_ship_from_the_old_one() {
+    let mut rooms = offering();
+    person(&mut rooms, 1, "ann", &[PULSE, HD]);
+    rooms.handle(1, Message::CreateRoom(offered_settings(PULSE)));
+    rooms.take_outbox();
+    ready(&mut rooms, 1, "Feisar", true);
+    rooms.handle(1, Message::Edit(offered_settings(HD)));
+    let room = snapshot(last(&mut rooms, 1));
+    assert_eq!(room.members[0].team, "", "a rematch would carry it over");
+}
+
+#[test]
+fn a_hello_too_large_or_hiding_text_in_a_mod_is_refused() {
+    let hidden = RaceMod {
+        hash: [1; 32],
+        whole: [1; 32],
+        picks: Vec::new(),
+        id: "a".into(),
+        name: "a\u{202e}b".into(),
+        version: "1".into(),
+        authors: Vec::new(),
+        repository: String::new(),
+    };
+    let long = RaceMod {
+        name: "n".repeat(4000),
+        ..hidden.clone()
+    };
+    let lists = [
+        vec![edition(PULSE); 40],
+        vec![edition(&"t".repeat(5000))],
+        vec![Edition {
+            mods: vec![hidden],
+            ..edition(PULSE)
+        }],
+        vec![Edition {
+            mods: vec![long],
+            ..edition(PULSE)
+        }],
+    ];
+    let mut rooms = offering();
+    for titles in lists {
+        assert!(rooms.connect(1, "ann", titles).is_err());
+    }
+}
+
+#[test]
+fn a_host_reason_and_board_are_cut_to_what_a_room_shows() {
+    assert_eq!(
+        host_note("/home/eve/games/pulse.chd: no such file"),
+        "the host's race ended"
+    );
+    assert_eq!(host_note(r"C:\games\pulse.chd"), "the host's race ended");
+    let note = host_note(&format!("a\nb\u{202e}{}", "x".repeat(60_000)));
+    assert!(note.starts_with("abx") && note.chars().count() == 120);
+    let row = |name: &str| BoardRow {
+        place: 1,
+        slot: 0,
+        name: name.into(),
+        laps: 0,
+        finish_ticks: None,
+        best_lap_ticks: None,
+        eliminations: 0,
+    };
+    let mut rows = vec![row(&"n".repeat(60_000)); 200];
+    rows[1] = row("ann");
+    let board = host_board(Board { rows });
+    assert_eq!(board.rows.len(), oag_gameplay::MAX_PLAYERS);
+    assert_eq!((&*board.rows[0].name, &*board.rows[1].name), ("?", "ann"));
+}
+
+#[test]
+fn a_room_list_never_outgrows_one_message() {
+    let big = RaceMod {
+        hash: [1; 32],
+        whole: [1; 32],
+        picks: vec![(0, 0); 255],
+        id: "i".repeat(128),
+        name: "n".repeat(128),
+        version: "v".repeat(128),
+        authors: vec!["a".repeat(128); 8],
+        repository: "r".repeat(128),
+    };
+    let mods: Vec<RaceMod> = (0..32)
+        .map(|n| RaceMod {
+            hash: [n; 32],
+            whole: [n; 32],
+            ..big.clone()
+        })
+        .collect();
+    let content = overall_hash(&mods);
+    let mut rooms = offering();
+    for id in 1..=8 {
+        let host = Edition {
+            content,
+            mods: mods.clone(),
+            installed: mods.iter().map(installed).collect(),
+            ..edition(PULSE)
+        };
+        rooms
+            .connect(id, &format!("host{id}"), vec![host])
+            .expect("a name");
+        rooms.create_hosted(id, offered_settings(PULSE));
+    }
+    person(&mut rooms, 20, "bob", &[PULSE]);
+    rooms.take_outbox();
+    rooms.handle(20, Message::ListRooms);
+    let message = last(&mut rooms, 20).expect("a list");
+    assert!(message.encode().len() <= 192 << 10);
+    assert!(matches!(message, Message::Rooms(list) if !list.is_empty()));
+}

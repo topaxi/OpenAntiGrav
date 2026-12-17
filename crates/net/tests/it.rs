@@ -31,6 +31,7 @@ mod rejoin_catch_up;
 mod room_settings_ground_truth;
 mod server_libs;
 mod server_mods_ground_truth;
+mod strangers;
 mod weapons_ground_truth;
 
 /// A `tests/*.rs` file missing from every `tests/it*.rs` listing compiles into

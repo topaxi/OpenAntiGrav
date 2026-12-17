@@ -10,6 +10,7 @@ use oag_net::online::hostkey::PlayerKey;
 use oag_net::online::player_host::{Event, HOST_LEFT, PlayerHost};
 use oag_net::online::race_proc::Limits;
 use oag_net::online::rooms::HOST_LEFT_RACING;
+use oag_net::wire::board::{Board, BoardRow};
 use oag_net::wire::online::{Phase as RoomPhase, Refusal};
 use web_time::Duration;
 
@@ -395,4 +396,36 @@ fn a_banned_key_cannot_host_and_a_ban_added_later_delists_the_room() {
     lab.until("the room is delisted", |lab| {
         lab.people[cy].rooms.is_empty()
     });
+}
+
+/// A host's words and board reach the guests cut down: a reason that names a file of the
+/// host's machine is not repeated, and an outsized board does not come through.
+#[test]
+fn a_hosts_reason_and_board_reach_the_guest_cut_down() {
+    let mut lab = Lab::new(thread_runner(60));
+    let (ann, bob) = (lab.join("ann"), lab.join("bob"));
+    let mut host = player_host(100_000);
+    let room = hosted_room_starts(&mut lab, ann, bob, &mut host);
+    let row = BoardRow {
+        place: 1,
+        slot: 0,
+        name: "n".repeat(5_000),
+        laps: 0,
+        finish_ticks: None,
+        best_lap_ticks: None,
+        eliminations: 0,
+    };
+    lab.people[ann].host_over(
+        room,
+        "/home/ann/games/pulse.chd: not found",
+        Board {
+            rows: vec![row; 40],
+        },
+    );
+    lab.until("the room open again", |lab| {
+        lab.phase(bob) == Some(RoomPhase::Open)
+    });
+    let back = lab.people[bob].room.as_ref().expect("still in the room");
+    assert_eq!(back.note, "the host's race ended");
+    assert!(back.board.rows.len() <= 12 && back.board.rows.iter().all(|r| r.name == "?"));
 }
