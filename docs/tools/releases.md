@@ -234,6 +234,14 @@ branch. Download the artifacts from the run page.
 
 ### What was verified, and what was not
 
+The tag check and the server archive, 2026-12-17, with `act` against a local
+clone: the `version` job passed `v<workspace>` and `-rc.1` (pre-release) and
+failed a mismatched tag and `v1`; the `server` job built the archive and passed
+its `ldd`, build-string and leakage steps. Its `upload-artifact` step fails under
+`act`, whose artifact server rejects the v7 request. A container AppImage build
+and the server archive, given the same `OAG_GIT_HASH` and suffix, report the
+same build string. The `release` job has not run.
+
 Local only (see the lane report for the logs): the same `cargo` and
 `build-appimage.sh` commands the workflow uses, in a clean Ubuntu 24.04 container
 for the `ci.yml` steps, and a MinGW cross-build of `oag-game` for Windows. A
