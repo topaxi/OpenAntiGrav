@@ -1,0 +1,311 @@
+//! Which lobby, which name and what comes next: the connect step as data, with no socket, no
+//! screen and no settings file behind it (`docs/networking/online-lobby.md`, "The menus'
+//! connect step").
+//!
+//! Every method answers with the [`Effect`]s the session is to carry out, in order.
+
+use oag_net::wt::CertRefusal;
+
+use crate::app::overlay::OnlineField as Field;
+use crate::online_screen::with_port;
+use crate::settings::Online as Saved;
+
+/// The lobby a connection is for, as the settings spell it: an empty `address` is the default
+/// lobby, which a later build may move.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(super) struct Target {
+    pub(super) address: String,
+    /// The pinned certificate, or empty to check it against the address's name.
+    pub(super) hash: String,
+}
+
+impl Target {
+    pub(super) fn is_default(&self) -> bool {
+        self.address.is_empty()
+    }
+}
+
+/// Why a lobby was not reached, or would not have this player.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Failure {
+    /// Nothing answered at the address.
+    Unreachable,
+    /// The handshake refused the certificate.
+    Certificate(CertRefusal),
+    /// The lobby is another build or speaks another protocol. Its words name build hashes,
+    /// which do not say which side is older.
+    Versions,
+    /// The lobby refused the name.
+    Name(String),
+    /// Any other refusal, or a lobby that hung up before its welcome: its own words.
+    Said(String),
+    /// What was typed is no certificate hash.
+    BadHash,
+}
+
+/// A screen of rows with a line over them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Screen {
+    /// The lobby was not reached.
+    Failed(Failure),
+    /// CHANGE LOBBY away from a lobby that is not the default one.
+    Lobby,
+}
+
+/// A row of a [`Screen`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Action {
+    TryAgain,
+    ChangeLobby,
+    EnterAddress,
+    DefaultLobby,
+    Back,
+}
+
+impl Screen {
+    /// The rows above BACK.
+    pub(super) fn actions(&self) -> &'static [Action] {
+        match self {
+            Self::Failed(_) => &[Action::TryAgain, Action::ChangeLobby],
+            Self::Lobby => &[Action::EnterAddress, Action::DefaultLobby],
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Effect {
+    /// A keyboard, opened on `initial`, with why it is asked again.
+    Ask {
+        field: Field,
+        initial: String,
+        why: Option<Failure>,
+    },
+    /// Dial [`Flow::dial`] and say hello.
+    Connect,
+    Show(Screen),
+    /// Write `settings.online`.
+    Save(Saved),
+    /// Stay on, or go back to, the ONLINE page of the lobby already joined.
+    Hub,
+    /// Leave online play.
+    Leave,
+}
+
+/// Where backing out of a question or a screen goes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Origin {
+    /// Nothing yet: online play ends.
+    Start,
+    Failed(Failure),
+    Hub,
+}
+
+#[derive(Debug, Clone)]
+pub(super) struct Flow {
+    /// The default lobby's address.
+    default: String,
+    /// The name the first question opens on.
+    suggested: String,
+    /// What `settings.online` holds: a typed lobby is written here only once it welcomes.
+    saved: Saved,
+    target: Target,
+    origin: Origin,
+}
+
+impl Flow {
+    pub(super) fn new(default: String, suggested: String, saved: Saved) -> Self {
+        let mut flow = Self {
+            default,
+            suggested,
+            target: Target::default(),
+            origin: Origin::Start,
+            saved,
+        };
+        flow.target = flow.target_of(&flow.saved.address, &flow.saved.hash);
+        flow
+    }
+
+    /// `address` and `hash` as a target: the default lobby, spelled out or left empty, is
+    /// always the empty one with no pinned certificate.
+    fn target_of(&self, address: &str, hash: &str) -> Target {
+        let address = address.trim();
+        if address.is_empty() || with_port(address).eq_ignore_ascii_case(&with_port(&self.default))
+        {
+            return Target::default();
+        }
+        Target {
+            address: address.to_string(),
+            hash: hash.to_string(),
+        }
+    }
+
+    /// The host and port to dial, and the certificate field to judge it by.
+    pub(super) fn dial(&self) -> (String, String) {
+        (with_port(self.shown()), self.target.hash.clone())
+    }
+
+    /// The lobby's address as the player reads it.
+    pub(super) fn shown(&self) -> &str {
+        if self.target.is_default() {
+            &self.default
+        } else {
+            &self.target.address
+        }
+    }
+
+    /// The name to say hello with.
+    pub(super) fn name(&self) -> &str {
+        &self.saved.name
+    }
+
+    /// ONLINE was chosen: the name is asked once, then the saved lobby is dialled.
+    pub(super) fn open(&mut self) -> Vec<Effect> {
+        self.origin = Origin::Start;
+        if self.saved.name.is_empty() {
+            return vec![self.ask_name(None)];
+        }
+        vec![Effect::Connect]
+    }
+
+    fn ask_name(&self, why: Option<Failure>) -> Effect {
+        let initial = if self.saved.name.is_empty() {
+            self.suggested.clone()
+        } else {
+            self.saved.name.clone()
+        };
+        Effect::Ask {
+            field: Field::Name,
+            initial,
+            why,
+        }
+    }
+
+    pub(super) fn entered(&mut self, field: Field, text: &str) -> Vec<Effect> {
+        let text = text.trim();
+        match field {
+            Field::Name => {
+                if text.is_empty() {
+                    return vec![self.ask_name(None)];
+                }
+                self.saved.name = text.to_string();
+                vec![Effect::Save(self.saved.clone()), Effect::Connect]
+            }
+            Field::Address => {
+                let target = self.target_of(text, "");
+                if target.is_default() {
+                    return self.use_default();
+                }
+                // The hash typed for this address before is offered again.
+                let known = [
+                    (&self.target.address, &self.target.hash),
+                    (&self.saved.address, &self.saved.hash),
+                ]
+                .into_iter()
+                .find(|(address, _)| address.eq_ignore_ascii_case(&target.address))
+                .map(|(_, hash)| hash.clone())
+                .unwrap_or_default();
+                self.target = Target {
+                    hash: known.clone(),
+                    ..target
+                };
+                vec![Effect::Ask {
+                    field: Field::Hash,
+                    initial: known,
+                    why: None,
+                }]
+            }
+            Field::Hash => {
+                let hash = text.to_lowercase();
+                if oag_net::wt::Trust::from_field(&hash).is_err() {
+                    return vec![Effect::Ask {
+                        field: Field::Hash,
+                        initial: hash,
+                        why: Some(Failure::BadHash),
+                    }];
+                }
+                self.target.hash = hash;
+                vec![Effect::Connect]
+            }
+        }
+    }
+
+    /// A keyboard was closed without an answer.
+    pub(super) fn cancelled(&mut self) -> Vec<Effect> {
+        match self.origin.clone() {
+            Origin::Start => vec![Effect::Leave],
+            Origin::Failed(why) => {
+                vec![Effect::Show(Screen::Failed(why))]
+            }
+            Origin::Hub => vec![Effect::Hub],
+        }
+    }
+
+    /// The default lobby is chosen: remembered at once, as a choice with nothing to mistype.
+    fn use_default(&mut self) -> Vec<Effect> {
+        self.target = Target::default();
+        self.saved.address.clear();
+        self.saved.hash.clear();
+        vec![Effect::Save(self.saved.clone()), Effect::Connect]
+    }
+
+    pub(super) fn chose(&mut self, screen: &Screen, action: Action) -> Vec<Effect> {
+        match action {
+            Action::TryAgain => vec![Effect::Connect],
+            Action::ChangeLobby => self.change_lobby(),
+            Action::EnterAddress => vec![self.ask_address()],
+            Action::DefaultLobby => self.use_default(),
+            Action::Back => match (screen, &self.origin) {
+                (Screen::Lobby, Origin::Failed(_) | Origin::Hub) => self.cancelled(),
+                _ => vec![Effect::Leave],
+            },
+        }
+    }
+
+    fn ask_address(&self) -> Effect {
+        Effect::Ask {
+            field: Field::Address,
+            initial: self.target.address.clone(),
+            why: None,
+        }
+    }
+
+    /// CHANGE LOBBY, from the ONLINE page or a failure. On the default lobby there is no way
+    /// back to offer, so the address is asked straight away.
+    pub(super) fn change_lobby(&mut self) -> Vec<Effect> {
+        if self.target.is_default() {
+            vec![self.ask_address()]
+        } else {
+            vec![Effect::Show(Screen::Lobby)]
+        }
+    }
+
+    /// NAME on the ONLINE page.
+    pub(super) fn change_name(&mut self) -> Vec<Effect> {
+        vec![self.ask_name(None)]
+    }
+
+    /// The ONLINE page is where a question asked now backs out to.
+    pub(super) fn on_hub(&mut self) {
+        self.origin = Origin::Hub;
+    }
+
+    /// The connection did not come to a welcome.
+    pub(super) fn failed(&mut self, why: Failure) -> Vec<Effect> {
+        self.origin = Origin::Failed(why.clone());
+        match why {
+            // Trying the same name again cannot help.
+            Failure::Name(_) => vec![self.ask_name(Some(why))],
+            _ => vec![Effect::Show(Screen::Failed(why))],
+        }
+    }
+
+    pub(super) fn welcomed(&mut self) -> Vec<Effect> {
+        self.saved.address.clone_from(&self.target.address);
+        self.saved.hash.clone_from(&self.target.hash);
+        self.origin = Origin::Hub;
+        vec![Effect::Save(self.saved.clone()), Effect::Hub]
+    }
+}
+
+#[cfg(test)]
+mod tests;

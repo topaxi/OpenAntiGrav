@@ -3,10 +3,10 @@
 //! order is Omega's, `docs/networking/online-lobby.md` parts 1 and 2, the protocol is
 //! `oag-net`'s, part 5).
 //!
-//! **Connect.** Omega's PSN login has no counterpart: ONLINE asks for the lobby's address, the
-//! SHA-256 of its certificate and a name, one on-screen keyboard each, and remembers the
-//! answers (`settings.online`), so the next visit is OK, OK, OK. The connection is made off the
-//! frame thread; the lobby's welcome opens the ONLINE page.
+//! **Connect.** Omega's PSN login has no counterpart: ONLINE asks for a name the first time
+//! only and dials the default lobby, or the one last joined by CHANGE LOBBY ([`flow`] decides,
+//! `connect` shows it). The connection is made off the frame thread; the lobby's welcome opens
+//! the ONLINE page.
 //!
 //! **Create.** CREATE GAME is the RACE page, Track Select and Ship Select, exactly as LAN's
 //! HOST GAME walks them; the launch makes a room of those choices on the lobby instead of a
@@ -31,52 +31,42 @@ use oag_net::wire::online::{Edition, RoomSettings};
 use oag_thread::Task;
 use oag_ui::menu::nav::Nav;
 use oag_ui_screens::join::{Event, Join, Labels};
-use oag_ui_screens::prompt;
 use web_time::{Duration, Instant};
-
-use crate::app::overlay::{OnlineField as Field, Prompt, Purpose};
 
 use crate::app::screen_stage::Screen as StackScreen;
 
 use super::Session;
 
-mod certificate;
+mod connect;
+pub(crate) mod flow;
 mod poll;
 mod rejoin;
 mod room;
 mod screen;
 
-/// The name the lobby's name field opens on: the shared player name (the lobby's keys are lower
-/// case), else what the last connection went by, else the login name.
-fn lobby_name(saved: &str, player: &crate::settings::Player) -> String {
-    if let Some(name) = player.name() {
-        name.to_ascii_lowercase()
-    } else if !saved.is_empty() {
-        saved.to_string()
-    } else {
-        super::lan::player_name()
-    }
+/// The name the first name question opens on: the shared player name (the lobby's keys are
+/// lower case), else the login name.
+fn suggested_name(player: &crate::settings::Player) -> String {
+    player
+        .name()
+        .map_or_else(super::lan::player_name, str::to_ascii_lowercase)
 }
 
 /// How often the room list is asked for again while it is on screen. **Chosen.**
 const REFRESH: Duration = Duration::from_millis(1000);
 
-/// The longest a name may be. **Chosen**: the lobby's own limit is checked server side, and a
-/// refusal reads as a notice.
 /// How long a refusal stays on the room screen. **Chosen.**
 const NOTICE_FOR: Duration = Duration::from_secs(5);
-
-const NAME_LIMIT: usize = 16;
 
 /// Where online play is. Lives on the session because the lobby connection outlives the menu
 /// stage: the race, and the menus after it, run while it does.
 pub(crate) struct Online {
     step: Step,
     lobby: Option<LobbyClient>,
-    /// The typed answers while the connect step runs.
+    /// Which lobby, which name and what comes next.
+    flow: flow::Flow,
+    /// The host and port last dialled, which a race's own address is worked out from.
     address: String,
-    hash: String,
-    name: String,
     /// What this machine can race, said in the hello.
     editions: Vec<Edition>,
     /// The ship picked for the room, sent as the ready.
@@ -112,8 +102,10 @@ enum Step {
     Probing(Task<Result<oag_net::wt::WtLink>>),
     /// REJOIN RACE is on screen.
     Offered,
-    /// Asking for `Field`.
+    /// A keyboard is up.
     Typing,
+    /// The lobby was not reached, or CHANGE LOBBY asks which: rows with a line over them.
+    Choosing(flow::Screen),
     /// Dialling the lobby (off the frame thread).
     Connecting(Task<(Result<oag_net::wt::WtLink>, Edition)>),
     /// Said hello, waiting for the lobby's welcome (or its refusal).
@@ -148,38 +140,6 @@ impl Session {
             .to_string()
     }
 
-    /// ONLINE on the MULTIPLAYER page: starts the connect step.
-    pub(crate) fn open_online(&mut self) {
-        if !self.stack.menus().is_some() || self.shell.is_none() {
-            return;
-        }
-        let saved = self.settings.online.clone();
-        self.online = Some(Online {
-            step: Step::Typing,
-            lobby: None,
-            address: saved.address,
-            hash: saved.hash,
-            name: lobby_name(&saved.name, &self.settings.player),
-            // See `lobby_name`.
-            editions: Vec::new(),
-            team: String::new(),
-            pick_sent: false,
-            asked_list: None,
-            notice: None,
-            seat_names: Vec::new(),
-            offer: None,
-            rejoined: false,
-            host_wanted: false,
-            hosting: None,
-            lobby_peer: None,
-            lobby_hash: None,
-            key: None,
-        });
-        if !self.begin_rejoin_offer() {
-            self.open_online_prompt(Field::Address);
-        }
-    }
-
     /// [`crate::mods::race_mods::edition_reader`] of the title open here.
     fn online_edition(&self) -> impl FnOnce() -> Edition + Send + 'static {
         let shell = self.shell.as_ref();
@@ -189,147 +149,6 @@ impl Session {
             self.settings.mods.clone(),
             self.settings.mod_settings.clone(),
         )
-    }
-
-    fn open_online_prompt(&mut self, field: Field) {
-        let Some(online) = &mut self.online else {
-            return;
-        };
-        online.step = Step::Typing;
-        let (title_id, title, hint_id, hint, initial, limit, keys) = match field {
-            Field::Address => (
-                "OAG_ONLINE_ADDRESS_TITLE",
-                "LOBBY ADDRESS",
-                "OAG_ONLINE_ADDRESS_HINT",
-                "THE SERVER'S ADDRESS, e.g. race.example.org",
-                online.address.clone(),
-                60,
-                prompt::ADDRESS_KEYS,
-            ),
-            Field::Hash => (
-                "OAG_ONLINE_HASH_TITLE",
-                "LOBBY CERTIFICATE",
-                "OAG_ONLINE_HASH_HINT",
-                "THE 64 DIGITS THE SERVER'S OWNER GIVES YOU",
-                online.hash.clone(),
-                64,
-                "0123456789abcdef",
-            ),
-            Field::Name => (
-                "OAG_ONLINE_NAME_TITLE",
-                "YOUR NAME",
-                "OAG_ONLINE_NAME_HINT",
-                "HOW THE OTHER PLAYERS SEE YOU",
-                online.name.clone(),
-                NAME_LIMIT,
-                "abcdefghijklmnopqrstuvwxyz0123456789-_",
-            ),
-        };
-        let labels = prompt::Labels {
-            title: self.online_say(title_id, title),
-            delete: self.online_say("OAG_KEYBOARD_DELETE", "DEL"),
-            accept: self.online_say("OAG_KEYBOARD_ACCEPT", "OK"),
-            hint: self.online_say(hint_id, hint),
-        };
-        if let Some(stage) = self.stack.menus_mut() {
-            stage.prompt = Some(Prompt::typing(
-                Purpose::Online(field),
-                prompt::Keyboard::with_keys(labels, &initial, limit, keys),
-            ));
-        }
-    }
-
-    /// A typed answer was accepted: the next question, or the connection.
-    pub(crate) fn online_field_entered(&mut self, field: Field, text: &str) {
-        let text = text.trim().to_string();
-        let Some(online) = &mut self.online else {
-            return;
-        };
-        match field {
-            Field::Address => {
-                online.address = text;
-                self.open_online_prompt(Field::Hash);
-            }
-            Field::Hash => {
-                let hash = text.to_lowercase();
-                match oag_net::wt::Trust::from_field(&hash) {
-                    Ok(_) => {
-                        online.hash = hash;
-                        self.open_online_prompt(Field::Name);
-                    }
-                    Err(e) => {
-                        let why = format!("{e:#}");
-                        self.online_fail(&why);
-                    }
-                }
-            }
-            Field::Name => {
-                online.name = text;
-                self.online_connect();
-            }
-        }
-    }
-
-    fn online_connect(&mut self) {
-        let Some(online) = &mut self.online else {
-            return;
-        };
-        let addr = with_port(&online.address);
-        let Ok(trust) = oag_net::wt::Trust::from_field(&online.hash) else {
-            self.online_fail("the certificate hash is not 64 hex digits");
-            return;
-        };
-        info!("online: dialling {addr}");
-        let edition = self.online_edition();
-        let Some(online) = &mut self.online else {
-            return;
-        };
-        online.step = Step::Connecting(Task::spawn("online-connect", move || {
-            (oag_net::wt::connect_trusting(&addr, &trust), edition())
-        }));
-        let hint = self.online_say("OAG_ONLINE_CONNECTING", "CONNECTING...");
-        self.show_online_screen(self.online_waiting_screen(hint));
-    }
-
-    fn online_waiting_screen(&self, hint: String) -> Join {
-        let strings = self.shell.as_ref().map(|shell| &shell.strings);
-        let mut labels = strings.map_or_else(
-            || Labels::read(&oag_ui::language::StringTable::from_xml("<Strings/>")),
-            Labels::read_online_list,
-        );
-        labels.hint = hint;
-        Join::new(labels, 0).as_list()
-    }
-
-    /// Back to the connect step's first question with `why` on the screen.
-    fn online_fail(&mut self, why: &str) {
-        let failed = self.online_say("OAG_ONLINE_FAILED", "COULD NOT CONNECT");
-        self.online_fail_saying(format!("{failed} - {why}"));
-    }
-
-    fn online_fail_saying(&mut self, notice: String) {
-        warn!("online: {notice}");
-        if let Some(online) = &mut self.online {
-            online.lobby = None;
-        }
-        self.close_lan_screen();
-        self.open_online_prompt(Field::Address);
-        if let Some(stage) = self.stack.menus_mut()
-            && let Some(prompt) = stage.prompt.as_mut()
-        {
-            prompt.set_note(Some(notice));
-        }
-    }
-
-    fn show_online_screen(&mut self, screen: Join) {
-        self.show_lan(screen);
-    }
-
-    /// Leaves online play altogether: the connection closes and the screen goes.
-    pub(crate) fn end_online(&mut self) {
-        self.online = None;
-        self.close_lan_screen();
-        self.resupply_race_modes();
     }
 
     /// CREATE GAME: the RACE page, pushed over the ONLINE page so BACK returns there.
@@ -416,6 +235,10 @@ impl Session {
         }
         if matches!(online.step, Step::Editing) {
             self.online_back_to_room();
+            return;
+        }
+        if matches!(online.step, Step::Typing) {
+            self.online_cancelled();
             return;
         }
         let back_to_hub =

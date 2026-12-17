@@ -59,6 +59,10 @@ impl Session {
     pub(super) fn handle_online(&mut self, event: Event) {
         match event {
             Event::Moved => {}
+            Event::Action(row) => {
+                self.play_navs(Some(Nav::Accept));
+                self.online_chose(Some(row));
+            }
             Event::Back => self.online_back(),
             Event::Start => {
                 if let Some(online) = &mut self.online
@@ -144,6 +148,11 @@ impl Session {
             return;
         };
         match online.step {
+            Step::Choosing(_) => {
+                self.play_navs(Some(Nav::Decline));
+                self.online_chose(None);
+                return;
+            }
             Step::Room => {
                 if let Some(lobby) = &mut online.lobby {
                     lobby.leave();

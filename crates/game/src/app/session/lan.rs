@@ -461,7 +461,11 @@ impl Session {
 
     fn handle_lan(&mut self, event: Event) {
         match event {
-            Event::Moved | Event::Settings | Event::MaxPlayers(_) | Event::Setting(..) => {}
+            Event::Moved
+            | Event::Settings
+            | Event::MaxPlayers(_)
+            | Event::Setting(..)
+            | Event::Action(_) => {}
             Event::Back => {
                 self.end_lan();
                 self.play_navs(Some(Nav::Decline));

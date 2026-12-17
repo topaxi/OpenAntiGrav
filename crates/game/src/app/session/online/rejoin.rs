@@ -1,12 +1,12 @@
 //! REJOIN RACE: the offer to take the seat of an online race back after the game was closed or
 //! crashed under it (`crate::rejoin_record`, `docs/networking/server-roadmap.md`, V1).
 //!
-//! ONLINE looks for a fresh record before it asks for a lobby. If there is one the race
+//! ONLINE looks for a fresh record before it dials a lobby. If there is one the race
 //! server is dialled first (the record only says the race was running a short while ago, the
 //! server answering says it still is), and only then is REJOIN RACE offered, with DECLINE,
 //! which deletes the record. Yes dials again and goes through the race the lobby's hand-off
 //! does, with the token the record kept. A server that does not answer, or refuses the seat,
-//! deletes the record and goes on to the ordinary lobby questions.
+//! deletes the record and goes on to the ordinary way in.
 
 use log::{info, warn};
 use oag_net::online::client::Handoff;
@@ -43,7 +43,7 @@ impl Session {
         true
     }
 
-    /// The probe came back: the confirm if the race answered, the lobby questions if not.
+    /// The probe came back: the confirm if the race answered, the lobby if not.
     pub(super) fn rejoin_probed(&mut self, answered: bool) {
         if !answered {
             self.rejoin_gone();
@@ -76,7 +76,7 @@ impl Session {
         if !yes {
             info!("online: the offer to rejoin was declined");
             Self::forget_rejoin();
-            self.open_online_prompt(super::Field::Address);
+            self.online_opening(None);
             return;
         }
         let port = rejoin
@@ -99,7 +99,6 @@ impl Session {
                 .map_err(|e| warn!("online: no player key for the rejoined race: {e:#}"))
                 .ok();
         }
-        online.name.clone_from(&rejoin.name);
         online.team.clone_from(&rejoin.team);
         online.rejoined = true;
         online.step = Step::Dialing(
@@ -121,7 +120,7 @@ impl Session {
     }
 
     /// The race is not there any more (it answered no dial, or refused the seat): the record is
-    /// deleted and the ordinary questions follow, with the reason on screen.
+    /// deleted and the ordinary way in follows, with the reason on screen.
     pub(super) fn rejoin_gone(&mut self) {
         Self::forget_rejoin();
         if let Some(online) = &mut self.online {
@@ -129,12 +128,7 @@ impl Session {
             online.offer = None;
         }
         let why = self.online_say("OAG_ONLINE_REJOIN_GONE", "YOUR RACE IS OVER");
-        self.open_online_prompt(super::Field::Address);
-        if let Some(stage) = self.stack.menus_mut()
-            && let Some(prompt) = stage.prompt.as_mut()
-        {
-            prompt.set_note(Some(why));
-        }
+        self.online_opening(Some(why));
     }
 
     fn forget_rejoin() {

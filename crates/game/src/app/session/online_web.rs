@@ -17,6 +17,14 @@ impl Session {
 
     pub(crate) fn open_online_join(&mut self) {}
 
+    pub(crate) fn open_online_name(&mut self) {}
+
+    pub(crate) fn open_online_lobby(&mut self) {}
+
+    pub(crate) fn online_lobby_line(&self) -> Option<String> {
+        None
+    }
+
     pub(crate) fn online_creating(&self) -> bool {
         false
     }

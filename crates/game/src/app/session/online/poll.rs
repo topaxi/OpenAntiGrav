@@ -1,5 +1,8 @@
 //! The per-tick half: the lobby's messages, the hand-off to a race and the way back.
 
+use oag_net::wire::online::Refusal;
+
+use super::flow::{Failure, Flow};
 use super::*;
 
 impl Session {
@@ -39,11 +42,15 @@ impl Session {
                 .map(|(said, strings)| crate::lan_list::server_mods_line(&said, strings));
             if let Some((code, text)) = lobby.refused.take() {
                 warn!("online: the lobby refused: {text}");
-                let text = crate::lan_list::refusal_line(code, text, mods, strings);
+                let said = crate::lan_list::refusal_line(code, text, mods, strings);
                 if matches!(online.step, Step::Hello) {
-                    refused = Some(text);
+                    refused = Some(match code {
+                        Refusal::Version => Failure::Versions,
+                        Refusal::BadName => Failure::Name(said),
+                        _ => Failure::Said(said),
+                    });
                 } else {
-                    online.notice = Some((text.to_uppercase(), Instant::now()));
+                    online.notice = Some((said.to_uppercase(), Instant::now()));
                     // A refused join leaves the room list where it was; a refused offer to host
                     // closes the hosting port and goes back to the ONLINE page.
                     if matches!(online.step, Step::Room) && lobby.room.is_none() {
@@ -58,17 +65,26 @@ impl Session {
                 online.notice = Some((mods.to_uppercase(), Instant::now()));
             }
         }
-        if let Some(why) = refused.or(lost) {
-            let before_welcome = matches!(
-                online.step,
-                Step::Typing | Step::Connecting(_) | Step::Hello
-            );
+        // A question or a screen of rows stands where the welcome would have led, or over a
+        // lobby being left: either way the loss takes its place.
+        let before_welcome = matches!(
+            online.step,
+            Step::Typing | Step::Choosing(_) | Step::Connecting(_) | Step::Hello
+        );
+        if let Some(why) =
+            refused.or_else(|| lost.clone().filter(|_| before_welcome).map(Failure::Said))
+        {
+            online.lobby = None;
             self.online = Some(online);
-            if before_welcome {
-                self.online_fail(&why);
-            } else {
-                self.online_notice(why);
+            if let Some(stage) = self.stack.menus_mut() {
+                stage.prompt = None;
             }
+            self.online_flow(|flow| flow.failed(why));
+            return;
+        }
+        if let Some(why) = lost {
+            self.online = Some(online);
+            self.online_notice(why);
             return;
         }
         let step = std::mem::replace(&mut online.step, Step::Hub);
@@ -95,7 +111,7 @@ impl Session {
                     };
                     online.lobby = Some(LobbyClient::connect_keyed(
                         Box::new(link),
-                        &online.name,
+                        online.flow.name(),
                         &online.editions,
                         "",
                         online.key.as_ref().map_or([0; 32], |key| key.public()),
@@ -340,7 +356,7 @@ impl Session {
         let to_hub = matches!(online.step, Step::Hub) && online.lobby.is_some();
         self.online = Some(online);
         if hub {
-            self.online_enter_hub();
+            self.online_flow(Flow::welcomed);
         } else if let Some(text) = hub_notice {
             self.online_notice(text);
         } else if to_hub {
@@ -442,27 +458,6 @@ impl Session {
                     }
                 }
             }
-        }
-    }
-
-    /// The welcome has come: remember the answers and open the ONLINE page.
-    pub(super) fn online_enter_hub(&mut self) {
-        let Some(online) = &mut self.online else {
-            return;
-        };
-        online.step = Step::Hub;
-        self.settings.online = crate::settings::Online {
-            address: online.address.clone(),
-            hash: online.hash.clone(),
-            name: online.name.clone(),
-            host_port: self.settings.online.host_port,
-        };
-        if let Err(e) = self.save_settings() {
-            warn!("online: cannot remember the lobby: {e:#}");
-        }
-        self.close_lan_screen();
-        if let Some(stage) = self.stack.menus_mut() {
-            stage.menu.push("online");
         }
     }
 

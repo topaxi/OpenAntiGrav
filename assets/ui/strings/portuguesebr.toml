@@ -36,14 +36,24 @@ OAG_ONLINE_CREATE = { text = "CRIAR JOGO", human = false }
 OAG_ONLINE_CREATE_SUBTITLE = { text = "Crie uma corrida", human = false }
 OAG_ONLINE_JOIN = { text = "ENTRAR EM JOGO", human = false }
 OAG_ONLINE_JOIN_SUBTITLE = { text = "Entre em uma sala", human = false }
+OAG_ONLINE_NAME = { text = "NOME", human = false }
+OAG_ONLINE_NAME_SUBTITLE = { text = "Mudar seu nome", human = false }
+OAG_ONLINE_CHANGE_LOBBY = { text = "TROCAR LOBBY", human = false }
+OAG_ONLINE_CHANGE_LOBBY_SUBTITLE = { text = "Entrar em outro lobby", human = false }
+OAG_ONLINE_RETRY = { text = "TENTAR DE NOVO", human = false }
+OAG_ONLINE_NEW_ADDRESS = { text = "DIGITAR ENDEREÇO", human = false }
+OAG_ONLINE_DEFAULT_LOBBY = { text = "LOBBY PADRÃO", human = false }
+OAG_ONLINE_LOBBY_LINE = { text = "LOBBY: %s", human = false }
+OAG_ONLINE_UNREACHABLE = { text = "NÃO FOI POSSÍVEL ACESSAR %s", human = false }
+OAG_ONLINE_VERSIONS_DIFFER = { text = "VERSÕES DIFERENTES: USE A MESMA DO LOBBY", human = false }
+OAG_ONLINE_BAD_HASH = { text = "O HASH TEM 64 DÍGITOS, 0-9 E A-F", human = false }
 OAG_ONLINE_ADDRESS_TITLE = { text = "ENDEREÇO DO LOBBY", human = false }
 OAG_ONLINE_ADDRESS_HINT = { text = "O ENDEREÇO DO SERVIDOR, ex.: race.example.org", human = false }
 OAG_ONLINE_HASH_TITLE = { text = "CERTIFICADO DO LOBBY", human = false }
-OAG_ONLINE_HASH_HINT = { text = "OS 64 DÍGITOS DADOS PELO DONO DO SERVIDOR", human = false }
+OAG_ONLINE_HASH_HINT = { text = "OS 64 DÍGITOS DO DONO, OU DEIXE VAZIO", human = false }
 OAG_ONLINE_NAME_TITLE = { text = "SEU NOME", human = false }
 OAG_ONLINE_NAME_HINT = { text = "COMO OS OUTROS JOGADORES VÃO VER VOCÊ", human = false }
 OAG_ONLINE_CONNECTING = { text = "CONECTANDO...", human = false }
-OAG_ONLINE_FAILED = { text = "NÃO FOI POSSÍVEL CONECTAR", human = false }
 OAG_ONLINE_CERT_NAME = { text = "O CERTIFICADO É DE OUTRO NOME", human = false }
 OAG_ONLINE_CERT_EXPIRED = { text = "O CERTIFICADO DO SERVIDOR EXPIROU", human = false }
 OAG_ONLINE_CERT_EARLY = { text = "AINDA NÃO VÁLIDO: VEJA O RELÓGIO", human = false }

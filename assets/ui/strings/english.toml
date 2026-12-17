@@ -80,14 +80,24 @@ OAG_ONLINE_CREATE = { text = "CREATE GAME", human = false }
 OAG_ONLINE_CREATE_SUBTITLE = { text = "Create a race", human = false }
 OAG_ONLINE_JOIN = { text = "JOIN GAME", human = false }
 OAG_ONLINE_JOIN_SUBTITLE = { text = "Join a room", human = false }
+OAG_ONLINE_NAME = { text = "NAME", human = false }
+OAG_ONLINE_NAME_SUBTITLE = { text = "Change your name", human = false }
+OAG_ONLINE_CHANGE_LOBBY = { text = "CHANGE LOBBY", human = false }
+OAG_ONLINE_CHANGE_LOBBY_SUBTITLE = { text = "Join another lobby", human = false }
+OAG_ONLINE_RETRY = { text = "TRY AGAIN", human = false }
+OAG_ONLINE_NEW_ADDRESS = { text = "ENTER ADDRESS", human = false }
+OAG_ONLINE_DEFAULT_LOBBY = { text = "DEFAULT LOBBY", human = false }
+OAG_ONLINE_LOBBY_LINE = { text = "LOBBY: %s", human = false }
+OAG_ONLINE_UNREACHABLE = { text = "COULD NOT REACH %s", human = false }
+OAG_ONLINE_VERSIONS_DIFFER = { text = "THE VERSIONS DIFFER: USE THE SAME BUILD AS THE LOBBY", human = false }
+OAG_ONLINE_BAD_HASH = { text = "THE CERTIFICATE HASH IS 64 DIGITS, 0-9 AND A-F", human = false }
 OAG_ONLINE_ADDRESS_TITLE = { text = "LOBBY ADDRESS", human = false }
 OAG_ONLINE_ADDRESS_HINT = { text = "THE SERVER'S ADDRESS, e.g. race.example.org", human = false }
 OAG_ONLINE_HASH_TITLE = { text = "LOBBY CERTIFICATE", human = false }
-OAG_ONLINE_HASH_HINT = { text = "THE 64 DIGITS THE SERVER'S OWNER GIVES YOU", human = false }
+OAG_ONLINE_HASH_HINT = { text = "THE SERVER OWNER'S 64 DIGITS, OR LEAVE EMPTY", human = false }
 OAG_ONLINE_NAME_TITLE = { text = "YOUR NAME", human = false }
 OAG_ONLINE_NAME_HINT = { text = "HOW THE OTHER PLAYERS SEE YOU", human = false }
 OAG_ONLINE_CONNECTING = { text = "CONNECTING...", human = false }
-OAG_ONLINE_FAILED = { text = "COULD NOT CONNECT", human = false }
 OAG_ONLINE_CERT_NAME = { text = "THE CERTIFICATE IS FOR ANOTHER NAME", human = false }
 OAG_ONLINE_CERT_EXPIRED = { text = "THE SERVER'S CERTIFICATE HAS EXPIRED", human = false }
 OAG_ONLINE_CERT_EARLY = { text = "CERTIFICATE NOT VALID YET: CHECK YOUR CLOCK", human = false }

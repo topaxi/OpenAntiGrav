@@ -7,7 +7,6 @@ use super::preps::{Reload, TreeInputs};
 
 use crate::prompts::{glyphs_exchanged, substitution};
 use crate::{boot, movie};
-use oag_raceplay::pilots;
 use oag_ui::menu;
 
 use crate::app::race_stage::endrace_touch::EndRace;
@@ -181,8 +180,7 @@ impl Session {
                 .unwrap_or_else(|| shell.font.clone());
             let mut skin = menu::Skin::new(shell.menu_skin, shell.space, rows_face.line_height);
             skin.set_row_ink(oag_ui::pointer::RowInk::measure(&rows_face));
-            let reserve_note = pilots::page_reserves_axis_preview(stage.menu.page())
-                || stage.menu.reserves_unavailable_note();
+            let reserve_note = crate::app::menu_stage::reserves_note(&stage.menu);
             stage
                 .menu
                 .set_visible_rows(menu::visible_rows(&skin, &shell.frame, reserve_note));

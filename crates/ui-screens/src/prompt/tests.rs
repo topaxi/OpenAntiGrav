@@ -563,7 +563,11 @@ fn every_skin() -> Vec<(&'static str, Skin)> {
     let table = |title: &'static oag_title::Title| title.front_end.and_then(|fe| fe.menu);
     let tables = [
         ("pulse", table(oag_pulse::TITLE), Space::PSP),
-        ("pulse-ps2", Some(oag_pulse::frontend::PS2_MENU_SKIN), Space::PS2),
+        (
+            "pulse-ps2",
+            Some(oag_pulse::frontend::PS2_MENU_SKIN),
+            Space::PS2,
+        ),
         ("pure", table(oag_pure::TITLE), Space::PSP),
         ("hd", table(oag_hd::TITLE), Space::HD),
         ("2048", table(oag_2048::TITLE), Space::VITA),

@@ -1118,8 +1118,7 @@ impl MenuStage {
         // what lets `rows::draw` read it straight off `Menu::visible_rows`
         // instead of recomputing a second, possibly-disagreeing answer of
         // its own - see that method's doc.
-        let reserve_note = pilots::page_reserves_axis_preview(self.menu.page())
-            || self.menu.reserves_unavailable_note();
+        let reserve_note = reserves_note(&self.menu);
         self.menu
             .set_visible_rows(menu::visible_rows(&self.skin, &self.frame, reserve_note));
         let mut arriving = menu::draw_list(
@@ -1418,6 +1417,14 @@ fn craft_layer<'a>(
             );
         }
     }
+}
+
+/// Whether the page's row window keeps one line under its rows for a note: AI PILOTS' axis
+/// preview, the ONLINE page's lobby line, or a row that says why it is unavailable.
+pub(crate) fn reserves_note(menu: &oag_ui::menu::Menu) -> bool {
+    pilots::page_reserves_axis_preview(menu.page())
+        || menu.page().id == "online"
+        || menu.reserves_unavailable_note()
 }
 
 #[cfg(test)]
