@@ -277,6 +277,8 @@ pub(super) fn capture_lan(
         let hosts: Vec<oag_net::discovery::Advert> = (0..people)
             .map(|n| {
                 let mut host = oag_net::discovery::Advert {
+                    circuit: String::new(),
+                    ship: String::new(),
                     protocol: 1,
                     port: 4435,
                     hash: [0; 32],
@@ -306,7 +308,9 @@ pub(super) fn capture_lan(
                 host
             })
             .collect();
+        let held = crate::online_screen::Held::default();
         let here = crate::lan_list::Here {
+            held: &held,
             local,
             cannot_run: &[],
         };

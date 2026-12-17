@@ -69,6 +69,7 @@ pub(super) fn prepare(
     let installed = mods.installed_race_mods(&title);
     Ok(Prepared {
         facts: LanFacts {
+            held: Default::default(),
             content: race.content(),
             title,
             platform,

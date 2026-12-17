@@ -289,19 +289,10 @@ impl Session {
 
     /// What this install holds, to answer whether it can load a room's race.
     pub(super) fn online_held(&self) -> crate::online_screen::Held {
-        let Some(shell) = self.shell.as_ref() else {
-            return Default::default();
-        };
-        let circuits: Vec<String> = shell
-            .tracks
-            .iter()
-            .chain(&shell.zone_tracks)
-            .map(|(track, _)| track.entry_name())
-            .collect();
-        crate::online_screen::Held::new(
-            circuits.iter().map(String::as_str),
-            shell.absent_ships.clone(),
-        )
+        self.shell
+            .as_ref()
+            .map(super::super::Shell::held)
+            .unwrap_or_default()
     }
 
     /// The pick is made on JOIN GAME: the list is next.

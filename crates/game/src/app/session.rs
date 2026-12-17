@@ -1137,6 +1137,20 @@ pub(crate) struct Shell {
 }
 
 impl Shell {
+    /// The circuits and ships this install can load a network race with.
+    pub(crate) fn held(&self) -> crate::online_screen::Held {
+        let circuits: Vec<String> = self
+            .tracks
+            .iter()
+            .chain(&self.zone_tracks)
+            .map(|(track, _)| track.entry_name())
+            .collect();
+        crate::online_screen::Held::new(
+            circuits.iter().map(String::as_str),
+            self.absent_ships.clone(),
+        )
+    }
+
     /// Builds every field a booted [`boot::Shell`] settles, keeping
     /// `definition` as the caller's own rather than re-deriving it.
     ///

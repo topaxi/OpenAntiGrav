@@ -99,6 +99,8 @@ pub(crate) struct LanFacts {
     platform: String,
     content: u64,
     race: crate::mods::race_mods::RaceFacts,
+    /// The circuits and ships of the install.
+    pub(super) held: crate::online_screen::Held,
 }
 
 impl LanFacts {
@@ -106,6 +108,7 @@ impl LanFacts {
         crate::lan_list::Here {
             local: self.local(),
             cannot_run: &self.race.cannot_run,
+            held: &self.held,
         }
     }
 
@@ -212,6 +215,7 @@ impl Session {
         let platform = shell.map_or_else(String::new, |s| s.platform.to_string());
         let switches = self.settings.mods.clone();
         let picks = self.settings.mod_settings.clone();
+        let held = shell.map(super::Shell::held).unwrap_or_default();
         Task::spawn("lan-facts", move || {
             let race = crate::mods::Mods::load(&switches)
                 .map(|mods| mods.lan_facts(&title, &picks))
@@ -221,6 +225,7 @@ impl Session {
                 title,
                 platform,
                 race,
+                held,
             }
         })
     }
@@ -283,7 +288,10 @@ impl Session {
         } = prepared;
         params.mods = facts.race.mods.clone();
         let shelf = share::shelf(&facts.race.mods, installed);
-        self.lan_facts = Some(facts);
+        self.lan_facts = Some(LanFacts {
+            held: shell.held(),
+            ..facts
+        });
         let facts = self.lan_facts.as_ref().expect("set just above");
         self.lan_team = options.team.clone().unwrap_or_default();
         let config = Config {
@@ -297,6 +305,7 @@ impl Session {
             mount: Some(mount),
             port: oag_net::lan::DEFAULT_PORT,
             discovery_port: oag_net::discovery::PORT,
+            absent_ships: shell.absent_ships.clone(),
             share: Some(shelf),
         };
         let (hosted, own_link) = match Hosted::spawn(config) {
@@ -601,7 +610,14 @@ impl Session {
             let strings = &self.shell.as_ref()?.strings;
             crate::lan_list::unrunnable(&facts.here(), &host.advert, strings)
         });
-        if unrunnable.is_some() || (state != oag_net::discovery::Compat::Joinable && !fetchable) {
+        // The joiner's own pick is judged here, where it is known.
+        let lack = self.lan_facts.as_ref().and_then(|facts| {
+            crate::lan_list::lack_of(&facts.here(), &host.advert, &self.lan_team)
+        });
+        if unrunnable.is_some()
+            || lack.is_some()
+            || (state != oag_net::discovery::Compat::Joinable && !fetchable)
+        {
             // The row is unselectable already; this is the same answer for a stale list.
             let lacked = self
                 .lan_facts
@@ -613,6 +629,7 @@ impl Session {
                 .or_else(|| {
                     let strings = &self.shell.as_ref()?.strings;
                     crate::lan_list::reason(state, &lacked, strings)
+                        .or_else(|| lack.map(|lack| lack.line(strings)))
                 })
                 .unwrap_or_default();
             if let Some(screen) = self.stack.lan_screen_mut() {
@@ -786,6 +803,18 @@ impl Session {
                     let mine = self.shell.as_ref().map_or("", |shell| shell.title.name);
                     if let Err(e) = oag_net::race::check_title(net.params(), mine) {
                         self.back_to_browse(browser, &format!("{e:#}"));
+                        return;
+                    }
+                    // What another joiner picked is only known now.
+                    let lack = self.lan_facts.as_ref().and_then(|facts| {
+                        let params = net.params();
+                        facts
+                            .held
+                            .lacks_race(&params.track, params.teams.iter().map(String::as_str))
+                    });
+                    if let (Some(lack), Some(shell)) = (lack, self.shell.as_ref()) {
+                        let why = lack.line(&shell.strings);
+                        self.back_to_browse(browser, &why);
                         return;
                     }
                     // The host's race lists its mods; the advert may be older than the list.
@@ -1098,6 +1127,7 @@ mod tests {
                 build: oag_net::BUILD_VERSION.to_string(),
                 port: 0,
                 discovery_port: discovery,
+                absent_ships: Vec::new(),
                 share: None,
             })
             .expect("hosts");

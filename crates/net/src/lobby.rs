@@ -33,6 +33,8 @@ pub struct Lobby {
     /// Connected, hello not read yet.
     joining: Vec<Joining>,
     waiting: Vec<Waiting>,
+    /// The ship variants this host does not ship.
+    absent_ships: Vec<String>,
     /// What a joiner that lacks a race mod is sent; absent, nothing is.
     #[cfg(all(feature = "mod-share", not(target_arch = "wasm32")))]
     shelf: Option<crate::mod_share::Shelf>,
@@ -49,6 +51,12 @@ impl Lobby {
     #[cfg(all(feature = "mod-share", not(target_arch = "wasm32")))]
     pub fn share(&mut self, shelf: crate::mod_share::Shelf) {
         self.shelf = Some(shelf);
+    }
+
+    /// Turns away a hello that asks for one of `ships`, the variants this host does not
+    /// ship.
+    pub fn refuse_ships(&mut self, ships: Vec<String>) {
+        self.absent_ships = ships;
     }
 
     /// A new connection. It waits when its hello arrives.
@@ -100,9 +108,17 @@ impl Lobby {
                     name,
                     team,
                     ..
-                }) if protocol == PROTOCOL => {
+                }) if protocol == PROTOCOL
+                    && !self
+                        .absent_ships
+                        .iter()
+                        .any(|ship| ship.eq_ignore_ascii_case(&team)) =>
+                {
                     self.waiting.push(Waiting { name, team, link });
                     continue;
+                }
+                Ok(Control::Hello { protocol, .. }) if protocol == PROTOCOL => {
+                    "the host does not have your ship".to_string()
                 }
                 Ok(Control::Hello { protocol, .. }) => {
                     format!("this host speaks protocol {PROTOCOL}, you speak {protocol}")
@@ -178,5 +194,39 @@ impl Lobby {
 impl std::fmt::Debug for Lobby {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Lobby").finish_non_exhaustive()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::link::Loopback;
+
+    /// A host on plain HD turns a Fury variant away at the hello, before it can load the race
+    /// with a ship it would fly differently.
+    #[test]
+    fn a_ship_this_host_does_not_ship_is_turned_away_by_name() {
+        let mut lobby = Lobby::new();
+        lobby.refuse_ships(vec!["Assegai_c1".into()]);
+        let hello = |team: &str| {
+            let (mut joiner, host) = Loopback::pair();
+            joiner.send_control(&Control::Hello {
+                protocol: PROTOCOL,
+                name: team.into(),
+                team: team.into(),
+                token: String::new(),
+            });
+            (joiner, host)
+        };
+        let (mut refused, host) = hello("assegai_C1");
+        lobby.join(Box::new(host));
+        let (_taken, host) = hello("Assegai");
+        lobby.join(Box::new(host));
+        lobby.poll();
+        assert_eq!(lobby.teams(), ["Assegai"]);
+        assert!(matches!(
+            refused.recv_control(),
+            Some(Ok(Control::Reject { .. }))
+        ));
     }
 }

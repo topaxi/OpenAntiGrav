@@ -117,6 +117,7 @@ pub(crate) fn hosting(host_mods: &Mods, source: &str, discovery_port: u16) -> Co
         content: facts.content(),
         mount: Some(mount),
         discovery_port,
+        absent_ships: Vec::new(),
         share: None,
     }
 }

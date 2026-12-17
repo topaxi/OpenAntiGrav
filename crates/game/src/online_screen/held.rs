@@ -56,6 +56,22 @@ impl Held {
         }
     }
 
+    /// What this machine lacks of a race on `circuit` with `ships` in it.
+    #[must_use]
+    pub fn lacks_race<'a>(
+        &self,
+        circuit: &str,
+        ships: impl IntoIterator<Item = &'a str>,
+    ) -> Option<Lack> {
+        if self.lacks_circuit(circuit) {
+            return Some(Lack::Circuit);
+        }
+        ships
+            .into_iter()
+            .any(|ship| self.lacks_ship(ship))
+            .then_some(Lack::Ship)
+    }
+
     /// Whether this install lacks the files of the ship `team`.
     #[must_use]
     pub fn lacks_ship(&self, team: &str) -> bool {
@@ -75,13 +91,10 @@ impl Held {
     /// pick this person has yet to send, which the room does not show.
     #[must_use]
     pub fn lacks(&self, room: &Snapshot, own: &str) -> Option<Lack> {
-        if self.lacks_circuit(&room.settings.track) {
-            return Some(Lack::Circuit);
-        }
-        std::iter::once(own)
-            .chain(room.members.iter().map(|m| m.team.as_str()))
-            .any(|team| self.lacks_ship(team))
-            .then_some(Lack::Ship)
+        self.lacks_race(
+            &room.settings.track,
+            std::iter::once(own).chain(room.members.iter().map(|m| m.team.as_str())),
+        )
     }
 }
 
