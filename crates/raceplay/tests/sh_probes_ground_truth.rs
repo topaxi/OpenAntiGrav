@@ -110,3 +110,81 @@ fn a_zone_circuit_binds_no_probes() {
     };
     assert!(loaded.probes.sh.is_none());
 }
+
+/// 2048's reflection images against the six-colour cubes of the same file: the two describe the
+/// same surroundings, so a node whose cube is brighter above than below has an image brighter on
+/// the side its program reads for an upward `R`. That side is the **last** rows (`v = 0.5 + 0.5
+/// R.y`), and the raw texels stand at the cubes' own level, where a gamma decode leaves them at a
+/// third of it (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`, "The reflection row").
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn a_2048_reflection_image_is_raw_and_up_is_its_last_row() {
+    use oag_vex::psp2_probes::{HULL_CUBE_SCALE, Psp2Probes, REFLECTION_HEIGHT, REFLECTION_WIDTH};
+    let Some(package) = oag_testdata::exact("data/extracted/vita/PCSF00007/base/PSP2/data.psarc")
+    else {
+        return;
+    };
+    let mut archive =
+        oag_assets::psarc::Archive::open(&package.display().to_string()).expect("opens");
+    let paths: Vec<String> = archive
+        .paths()
+        .iter()
+        .filter(|p| p.ends_with("track.probes"))
+        .take(3)
+        .cloned()
+        .collect();
+    assert!(!paths.is_empty());
+    for path in paths {
+        let probes = Psp2Probes::parse(&archive.read_path(&path).expect("reads")).expect("parses");
+        // Per node: the cube's up minus down, the image's last half minus its first, both means.
+        let mut nodes = Vec::new();
+        for node in 0..probes.len() {
+            let at = probes.position(node);
+            let alone = probes
+                .taps(at)
+                .is_some_and(|t| t.iter().any(|&(n, w)| n == node && w > 0.999));
+            if !alone {
+                continue;
+            }
+            let cube = probes.hull_cube(at);
+            let level = |face: usize| cube[face].iter().sum::<f32>() / 3.0 / HULL_CUBE_SCALE;
+            let image = oag_texture::gxt::decode_pvrtii_4bpp(
+                probes.reflection_raw(node).expect("an image"),
+                REFLECTION_WIDTH as u32,
+                REFLECTION_HEIGHT as u32,
+            )
+            .expect("decodes");
+            let half = REFLECTION_WIDTH * REFLECTION_HEIGHT / 2;
+            let mean = |texels: &[[u8; 4]]| {
+                let sum: f32 = texels
+                    .iter()
+                    .map(|t| t[..3].iter().map(|&c| f32::from(c)).sum::<f32>())
+                    .sum();
+                sum / (texels.len() as f32 * 3.0 * 255.0)
+            };
+            nodes.push((
+                level(2) - level(3),
+                mean(&image[half..]) - mean(&image[..half]),
+                level(2) + level(3),
+                mean(&image) * 2.0,
+            ));
+        }
+        let count = nodes.len() as f32;
+        assert!(count > 20.0, "{path}: {count} nodes");
+        let (mx, my) = (
+            nodes.iter().map(|n| n.0).sum::<f32>() / count,
+            nodes.iter().map(|n| n.1).sum::<f32>() / count,
+        );
+        let (mut xy, mut xx, mut yy) = (0.0, 0.0, 0.0);
+        for (x, y, ..) in &nodes {
+            xy += (x - mx) * (y - my);
+            xx += (x - mx) * (x - mx);
+            yy += (y - my) * (y - my);
+        }
+        let correlation = xy / (xx * yy).sqrt();
+        let ratio = nodes.iter().map(|n| n.3).sum::<f32>() / nodes.iter().map(|n| n.2).sum::<f32>();
+        println!("{path}: {count} nodes, correlation {correlation:.3}, level {ratio:.2}");
+        assert!(correlation > 0.5, "{path}: correlation {correlation}");
+        assert!((0.7..1.4).contains(&ratio), "{path}: level {ratio}");
+    }
+}

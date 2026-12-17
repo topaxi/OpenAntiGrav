@@ -47,11 +47,11 @@ ROOT = Path(__file__).resolve().parent.parent
 
 BASELINE: dict[str, int] = {
     "oag-post": 2748,
-    "oag-mesh": 2488,
+    "oag-mesh": 2487,
     "oag-game": 1785,
     "oag-fx": 1261,
     "oag-render": 855,
-    "oag-raceplay": 824,
+    "oag-raceplay": 823,
     "oag-gpu": 577,
     "oag-present": 241,
     "oag-view": 156,

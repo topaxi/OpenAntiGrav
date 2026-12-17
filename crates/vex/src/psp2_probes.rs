@@ -31,10 +31,6 @@ fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
-fn lerp(a: f32, b: f32, t: f32) -> f32 {
-    a + t * (b - a)
-}
-
 /// `dot(v, along) / |along|^2` clamped to `0..=1`; 0 for a zero-length `along`.
 fn fraction(v: [f32; 3], along: [f32; 3]) -> f32 {
     let len2 = dot(along, along);
@@ -135,34 +131,27 @@ impl Psp2Probes {
         self.positions.is_empty()
     }
 
-    /// Index of the probe nearest `position`.
+    /// The position of probe `node`.
+    ///
+    /// # Panics
+    ///
+    /// When `node` is not below [`Self::len`].
     #[must_use]
-    pub fn nearest(&self, position: [f32; 3]) -> usize {
-        let mut best_i = 0;
-        let mut best_d2 = f32::MAX;
-        for (i, p) in self.positions.iter().enumerate() {
-            let dx = p[0] - position[0];
-            let dy = p[1] - position[1];
-            let dz = p[2] - position[2];
-            let d2 = dx * dx + dy * dy + dz * dz;
-            if d2 < best_d2 {
-                best_d2 = d2;
-                best_i = i;
-            }
-        }
-        best_i
+    pub fn position(&self, node: usize) -> [f32; 3] {
+        self.positions[node]
     }
 
-    /// The hull's six-colour ambient cube at `position`: the craft's blend of the circuit's probes
-    /// (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`, "The `ibl` writer").
+    /// The four nodes a craft at `position` is lit from and their weights, which sum to 1
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`, "The `ibl` writer" and "The
+    /// reflection row").
     ///
-    /// Nodes `2i` and `2i + 1` are the ends of segment `i`. The two segments whose midpoints are
-    /// nearest `position` each lerp their end colours at the point's clamped projection onto
-    /// them; the two results blend by the clamped projection of `position` onto the line between
-    /// the two projected points; the sum is multiplied by [`HULL_CUBE_SCALE`]. A file with one
-    /// segment blends it with itself; one with none gives black.
+    /// Nodes `2i` and `2i + 1` are the ends of segment `i`. `A` and `B` are the two segments whose
+    /// midpoints are nearest `position`, `t` its clamped projection onto each and `w` its clamped
+    /// projection onto the line between the two projected points: `A0 (1 - w)(1 - tA)`,
+    /// `A1 (1 - w) tA`, `B0 w (1 - tB)`, `B1 w tB`. A file with one segment blends it with itself;
+    /// one with none gives `None`.
     #[must_use]
-    pub fn hull_cube(&self, position: [f32; 3]) -> [[f32; 3]; 6] {
+    pub fn taps(&self, position: [f32; 3]) -> Option<[(usize, f32); 4]> {
         let segments = self.positions.len() / 2;
         let midpoint = |s: usize| {
             let (a, b) = (self.positions[2 * s], self.positions[2 * s + 1]);
@@ -174,8 +163,7 @@ impl Psp2Probes {
         };
         let mut nearest = [(f32::MAX, usize::MAX); 2];
         for s in 0..segments {
-            let m = midpoint(s);
-            let d = sub(m, position);
+            let d = sub(midpoint(s), position);
             let d2 = dot(d, d);
             if d2 < nearest[0].0 {
                 nearest[1] = nearest[0];
@@ -185,27 +173,31 @@ impl Psp2Probes {
             }
         }
         if nearest[0].1 == usize::MAX {
-            return [[0.0; 3]; 6];
+            return None;
         }
         let (a, b) = (nearest[0].1, nearest[1].1);
         let b = if b == usize::MAX { a } else { b };
         let (point_a, t_a) = self.project(a, position);
         let (point_b, t_b) = self.project(b, position);
         let w = fraction(sub(position, point_a), sub(point_b, point_a));
+        Some([
+            (2 * a, (1.0 - w) * (1.0 - t_a)),
+            (2 * a + 1, (1.0 - w) * t_a),
+            (2 * b, w * (1.0 - t_b)),
+            (2 * b + 1, w * t_b),
+        ])
+    }
+
+    /// The hull's six-colour ambient cube at `position`: the [`Self::taps`] blend of the nodes'
+    /// colours, times [`HULL_CUBE_SCALE`]. Black for a file with no segment.
+    #[must_use]
+    pub fn hull_cube(&self, position: [f32; 3]) -> [[f32; 3]; 6] {
         let mut cube = [[0.0; 3]; 6];
-        for (face, out) in cube.iter_mut().enumerate() {
-            for (ch, v) in out.iter_mut().enumerate() {
-                let on_a = lerp(
-                    self.ibl[2 * a][face][ch],
-                    self.ibl[2 * a + 1][face][ch],
-                    t_a,
-                );
-                let on_b = lerp(
-                    self.ibl[2 * b][face][ch],
-                    self.ibl[2 * b + 1][face][ch],
-                    t_b,
-                );
-                *v = HULL_CUBE_SCALE * ((1.0 - w) * on_a + w * on_b);
+        for (node, weight) in self.taps(position).into_iter().flatten() {
+            for (out, face) in cube.iter_mut().zip(&self.ibl[node]) {
+                for (v, c) in out.iter_mut().zip(face) {
+                    *v += HULL_CUBE_SCALE * weight * c;
+                }
             }
         }
         cube
@@ -284,6 +276,17 @@ mod tests {
     }
 
     #[test]
+    fn the_taps_weigh_the_four_segment_ends() {
+        // A quarter along both segments, a quarter of the way from A to B.
+        let taps = two_segments().taps([0.5, 0.0, 2.5]).expect("two segments");
+        let expected = [(0, 0.5625), (1, 0.1875), (2, 0.1875), (3, 0.0625)];
+        for ((node, weight), (want, w)) in taps.into_iter().zip(expected) {
+            assert_eq!(node, want);
+            assert!((weight - w).abs() < 1e-6, "{taps:?}");
+        }
+    }
+
+    #[test]
     fn an_empty_file_is_black() {
         let probes = Psp2Probes {
             positions: Vec::new(),
@@ -291,5 +294,6 @@ mod tests {
             reflection_images: Vec::new(),
         };
         assert_eq!(probes.hull_cube([0.0; 3]), [[0.0; 3]; 6]);
+        assert_eq!(probes.taps([0.0; 3]), None);
     }
 }
