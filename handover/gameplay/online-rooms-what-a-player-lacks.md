@@ -1,8 +1,8 @@
 ---
-status: blocked-maintainer
+status: ready-to-wire
 titles: [hd, pulse]
 updated: 2026-12-17
-summary: "Rooms: wording for a lacked ship, the fresh Fury ship, add-on teams, the 8 s drop and three small gaps"
+summary: "Rooms: add-on teams, a LAN start that aborts on a lacked ship, the 8 s drop and two small gaps"
 categories: [frontend]
 size: S (50)
 ---
@@ -13,19 +13,18 @@ What landed is in [online-lobby.md](../../docs/networking/online-lobby.md) part 
 
 ## Open
 
-1. **A plain HD player cannot race a fresh Fury player.** The fresh Fury pick is `Assegai_c1`
-   (`FRESH_PROFILE_VARIANT`), which plain HD does not ship. The hold shows `DIFFERENT MODS OR CONTENT`
-   to plain HD and only `WAITING FOR: NAME` to the owner. A decision: the wording, whether the owner is
-   told why, or which variant a fresh pick starts on.
-2. **A whole add-on team** flown by another person, in a player-hosted or LAN room, is not checked.
+1. **A whole add-on team** flown by another person, in a player-hosted or LAN room, is not checked.
+2. **A LAN start still aborts** when one joiner lacks another joiner's ship (a Fury variant picked on
+   purpose, a plain HD joiner beside it): that joiner leaves at START and the host's start ends.
 3. **The 8 s drop.** The server drops a player it has heard no input from for 8 s. Measured: a loss of
    6.5 s is survived, 10 s ends the race for that player, while a loss past the QUIC idle timeout
    redials and finishes. A shorter loss is punished harder than a longer one.
 4. **A room everyone has left while its race runs** stays listed, dimmed, nameless, `(0/8)`.
 5. **A Join screen opens with no highlighted row** until a direction is pressed (`Join::new`).
-6. **Plain HD's Ship Select offers Fury variants it does not ship** offline too (not tried offline).
 
 ## Next Steps
 
-- 1: wording or default, then wire. 2: extend `catalogue::Team::absent_variants` to whole teams.
-- 3: decide the seat's silence limit against the redial's. 4 to 6: wire.
+- 1: extend `catalogue::Team::absent_variants` to whole teams.
+- 2: the joiner's hello carries the ships it lacks (bounded list) and the host turns away whoever
+  would not load with those already in; a hello field and a check in `oag_net::lobby`.
+- 3: decide the seat's silence limit against the redial's. 4 and 5: wire.

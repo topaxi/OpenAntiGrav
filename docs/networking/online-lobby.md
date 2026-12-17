@@ -1933,18 +1933,25 @@ share a room whose race their machine cannot load. The client answers this alone
   `waiting for: NAME`.
 - **Ship variant.** Plain HD loads a seat flying a Fury variant without complaint and races it
   differently: with `Triakis_c1` the state differs from the disc's at tick 0, with `Feisar_c1` not
-  until tick 272 (seen once, a one-off probe of each variant with two seats on the install's last
-  circuit; `extract_ground_truth::plain_hd_and_fury_race_alike_on_the_circuits_they_share` asserts
-  that a `_c1` seat diverges). The boot records the variants a source does not
-  ship (`catalogue::Team::absent_variants`, all 24 on plain HD, none on the Fury disc, 2048, Omega,
-  Pulse or Pure), and the same hold applies when anybody in the room flies one, this player included.
-  The line is `DIFFERENT MODS OR CONTENT`. **A fresh Fury profile flies `Assegai_c1`** (the chosen
-  fresh variant), so a plain HD player can race a Fury player only once that player picks the `HD`
-  variant.
+  until tick 272 (both in `extract_ground_truth::plain_hd_and_fury_race_alike_on_the_circuits_they_share`,
+  two seats on the install's last circuit), so a check of the first tick is not enough. The boot records
+  the variants a source does not ship (`catalogue::Team::absent_variants`, all 24 on plain HD, none on
+  the Fury disc, 2048, Omega, Pulse or Pure), and the same hold applies when somebody else in the room
+  flies one. The line is `SOMEONE PICKED A SHIP YOU DON'T HAVE`; it clears, and the client readies
+  again, once they pick another.
+- **The ship a room starts on.** A Fury player who has picked no model starts online and on LAN on the
+  team's `HD` ship (`settings::Race::in_a_room`); offline still opens on `_c1`. Ship Select opens on it
+  and confirming it saves no pick. A stored pick stands, unless this install does not ship it: that
+  player flies the `HD` ship too. Proven by
+  `online_connect_ground_truth::a_fresh_fury_player_and_a_plain_hd_player_race_without_picking_a_ship`.
+  A profile cannot tell a model confirmed unchanged on the offline Ship Select from a chosen one, so
+  such a Fury player still holds a plain HD one back.
+- A plain HD player's JOIN GAME goes to the room list with no Ship Select (seen).
 - **LAN.** The discovery reply also names the circuit's entry and the host's ship. A host row this
   install cannot load is dimmed with the reason. A host turns away a joiner whose ship it does not
   ship. A circuit or ship that shows only at START (another joiner's) sends that joiner back to the
-  list, and the host's start then ends as it does for any player who fails to load.
+  list, and the host's start then ends as it does for any player who fails to load. A reply without
+  the two fields reads as not known, and the row stays joinable.
 - A circuit a mod adds cannot be picked for a room: CREATE GAME's RACE page has no track title row,
   and with the official mods on and a custom track directory set, Track Select offered no custom
   circuit (run once on Pulse PS2).
