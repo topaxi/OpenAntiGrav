@@ -32,6 +32,17 @@ mod lobby_cmd;
 #[path = "oag_server/race_cmd.rs"]
 mod race_cmd;
 
+// A server whose venue runs its mods' code must hold the module host, or every race with such a
+// mod would be refused at the first hash.
+const _: () = assert!(
+    cfg!(feature = "extensions")
+        || matches!(
+            oag_net::venue::Venue::Online.modules(),
+            oag_raceplay::race_mods::mounting::Modules::LeaveOut
+        ),
+    "online races run mod code: build oag-server with the `extensions` feature"
+);
+
 use std::net::SocketAddr;
 
 use anyhow::{Context, Result};

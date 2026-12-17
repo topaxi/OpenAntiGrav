@@ -49,6 +49,10 @@ mod reply;
 /// (`determinism-and-state.md`, "Fuel, not time").
 pub const FUEL_PER_TICK: u64 = 200_000;
 
+/// The largest module compiled: a LAN host can send one, and what a compile takes grows with
+/// it (`sandbox.md`, "Compiling"). Chosen: the largest module this project ships is 12 KB.
+pub const MAX_MODULE_BYTES: usize = 1 << 20;
+
 /// How many instances may be live at once across the process. One per running module
 /// call; a race has at most a handful. Chosen.
 const POOL_INSTANCES: u32 = 64;
@@ -127,6 +131,8 @@ fn build_engine(pulley: bool) -> Result<Engine, LoadError> {
 pub enum LoadError {
     /// wasmtime refused the configuration.
     Engine(String),
+    /// More bytes than [`MAX_MODULE_BYTES`].
+    TooLarge(usize),
     /// Not a valid module under the deterministic subset (SIMD, threads, ...).
     Compile(String),
     /// An import outside the `oag` namespace, or one the host does not provide.
@@ -158,6 +164,9 @@ impl std::fmt::Display for LoadError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Engine(e) => write!(f, "the wasm engine: {e}"),
+            Self::TooLarge(bytes) => {
+                write!(f, "is {bytes} bytes, over the limit of {MAX_MODULE_BYTES}")
+            }
             Self::Compile(e) => write!(f, "does not compile: {e}"),
             Self::Import(e) => write!(f, "imports {e}; only the `oag` namespace exists"),
             Self::Export(e) => write!(f, "export {e}"),
@@ -387,6 +396,10 @@ impl Module {
     ///
     /// Anything in [`LoadError`].
     pub fn compile(wasm: &[u8], limits: Limits) -> Result<Self, LoadError> {
+        // Before the engine sees a byte: what a compile costs grows with the module.
+        if wasm.len() > MAX_MODULE_BYTES {
+            return Err(LoadError::TooLarge(wasm.len()));
+        }
         if limits.memory_pages == 0 || limits.memory_pages > MAX_MEMORY_PAGES {
             return Err(LoadError::Limits(format!(
                 "memory_pages {} is not in 1..={MAX_MEMORY_PAGES}",

@@ -62,8 +62,9 @@ pub struct Config {
     pub build: String,
     /// The overall hash of `params.mods`.
     pub content: u64,
-    /// The layers the race mounts: what `params.mods` names, of the host's installed mods.
-    pub layering: Option<oag_source::layers::Layering>,
+    /// What the race mounts: what `params.mods` names, of the host's installed mods, with the
+    /// modules a LAN race runs ([`crate::venue::Venue::Lan`]).
+    pub mount: Option<oag_raceplay::race_mods::mounting::Mount>,
     /// The UDP port discovery queries are answered on; [`crate::discovery::PORT`] for a game.
     pub discovery_port: u16,
     /// What a joiner that lacks one of `params.mods` is sent; `None` sends nothing.
@@ -291,7 +292,7 @@ fn run(
     // Each person flies the ship they asked for, in the order they are seated; the host's own
     // choice (`params.team`) stands for anyone who asked for none.
     params.teams = lobby.teams();
-    let loaded = crate::race::load_with(&params, &config.source, config.layering.clone());
+    let loaded = crate::race::load_with(&params, &config.source, config.mount.clone());
     let (race, _title) = match loaded {
         Ok(loaded) => loaded,
         Err(e) => {

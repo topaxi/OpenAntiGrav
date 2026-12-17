@@ -135,8 +135,9 @@ impl Hosting {
                 room,
                 job,
                 Arc::new(move |params| {
-                    let layering = crate::mods::race_mods::layering_for(&mods, params)?;
-                    oag_net::race::load_with(params, &source, Some(layering)).map(|(race, _)| race)
+                    let modules = oag_net::venue::Venue::Online.modules();
+                    let mount = crate::mods::race_mods::hosted_mount(&mods, params, modules)?;
+                    oag_net::race::load_with(params, &source, Some(mount)).map(|(race, _)| race)
                 }),
             );
         }

@@ -2,12 +2,13 @@
 //! (`Header::race_mods`, `docs/formats/replay-file.md`, "Race mods").
 //!
 //! The composition root names them, on the load thread, through [`Finder`]; what a race mod is
-//! and what a load mounts of it is [`mounting`].
+//! and what a load mounts of it is [`mounting`], whose simulation modules are [`modules`].
 
 use std::sync::Arc;
 
 use oag_replay::RaceMod;
 
+pub mod modules;
 pub mod mounting;
 
 /// Given the ids of the mods mounted for a race and of those whose simulation modules ran in

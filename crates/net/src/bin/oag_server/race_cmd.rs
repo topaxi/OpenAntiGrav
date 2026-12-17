@@ -14,6 +14,7 @@ use anyhow::{Context, Result, anyhow};
 use oag_net::host::Host;
 use oag_net::online::race_proc::{Limits, run_race};
 use oag_net::server_mods::ServerMods;
+use oag_net::venue::Venue;
 use oag_net::wire::online::RaceJob;
 use web_time::Duration;
 
@@ -57,7 +58,7 @@ fn race(args: &Args) -> Result<()> {
     let job = RaceJob::from_line(&line).map_err(|e| anyhow!("the job: {e}"))?;
     // The lobby has already said what it left out of the folder.
     let mods = match &args.mods {
-        Some(folder) => ServerMods::load(folder)?.0,
+        Some(folder) => ServerMods::load(folder, Venue::Online.modules())?.0,
         None => ServerMods::default(),
     };
     let (race, title) = mods.load_race(&job.params, &args.image)?;

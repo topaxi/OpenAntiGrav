@@ -15,6 +15,8 @@ use oag_net::host::Host;
 use oag_net::link::{Cutter, Link, Loopback};
 use oag_net::redial::{Dialed, Dialer};
 use oag_net::wire::RaceParams;
+use oag_raceplay::extensions::{Prepared, Track, TrackProps, prepare};
+use oag_raceplay::race_mods::modules::sources;
 use oag_raceplay::{Race, SimSetup};
 
 fn params() -> RaceParams {
@@ -29,11 +31,45 @@ fn params() -> RaceParams {
     }
 }
 
+/// The example Gusts as every machine of these races runs it, so a seat taken back also takes
+/// back the module's state and random stream. None where the examples are not checked out.
+fn modules() -> Prepared {
+    let Some(manifest) = oag_testdata::exact("assets/mods/examples/gusts/oag-mod.toml") else {
+        return Prepared::default();
+    };
+    let gusts = oag_mod::Mod::open(manifest.parent().expect("a folder")).expect("opens");
+    let track = Track {
+        name: "test",
+        props: &TrackProps::default(),
+        speedup_pads: &[],
+        weapon_pads: &[],
+        paths: &[],
+        routes: &[],
+    };
+    let mut report = Vec::new();
+    prepare(
+        &sources([&gusts]),
+        "wipeout-pulse",
+        None,
+        track,
+        None,
+        &mut report,
+    )
+}
+
+/// Whether `race` still runs [`modules`]'s.
+fn runs_gusts(race: &Race) -> bool {
+    let reports = race.core.sim.extension_reports();
+    !cfg!(feature = "extensions")
+        || oag_testdata::exact("assets/mods/examples/gusts/oag-mod.toml").is_none()
+        || (reports.len() == 1 && reports[0].fuel_used > 0 && reports[0].faulted.is_none())
+}
+
 fn race(params: &RaceParams) -> Box<Race> {
     let mut race = Box::new(Race::start(
         SimSetup::headless(oag_race::Mode::SingleRace, params.seed),
         oag_raceplay::ViewSetup::headless(),
-        oag_raceplay::extensions::Prepared::default(),
+        modules(),
     ));
     oag_net::race::prepare(&mut race, params).expect("prepares");
     race
@@ -171,7 +207,7 @@ fn the_welcomes_eliminator_picks_reach_the_clients_race_options() {
     let mods = oag_game::mods::Mods::extras_only().expect("the built-in extras");
     let options = room.nets[0]
         .0
-        .race_options(oag_raceplay::Options::default(), &mods)
+        .race_options(oag_raceplay::Options::default(), &mods, &Default::default())
         .expect("the race's options");
     assert_eq!(options.eliminator_rules, RuleSet::Fury);
     assert_eq!(options.eliminator_score_target, Some(400));
@@ -188,7 +224,7 @@ fn the_welcomes_eliminator_picks_reach_the_clients_race_options() {
     );
     let options = room.nets[0]
         .0
-        .race_options(oag_raceplay::Options::default(), &mods)
+        .race_options(oag_raceplay::Options::default(), &mods, &Default::default())
         .expect("the race's options");
     assert_eq!(options.eliminator_kill_target, Some(15));
 }
@@ -263,6 +299,7 @@ fn a_cut_link_is_redialled_by_the_game_without_a_relaunch() {
     let (ok, bad) = net.hashes();
     assert_eq!(bad, 0);
     assert!(ok > 400, "the hashes were checked after the return: {ok}");
+    assert!(runs_gusts(&room.nets[1].1) && runs_gusts(room.host.race()));
     assert_eq!(
         room.host.race().core.sim.world.controllers[1],
         Controller::Remote
@@ -340,6 +377,7 @@ fn a_killed_game_rejoins_from_the_seat_it_wrote_down() {
     let (ok, bad) = net.hashes();
     assert_eq!(bad, 0, "hashes agree");
     assert!(ok > 400, "caught up and checked: {ok}");
+    assert!(runs_gusts(race) && runs_gusts(room.host.race()));
     assert!(
         race.core.sim.world.tick > 1400,
         "{}",

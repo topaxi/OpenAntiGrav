@@ -186,9 +186,16 @@ impl Machine {
             .iter()
             .filter(|m| self.on(m) && !candidates.iter().any(|c| c.manifest.id == m.manifest.id));
         let layering = race_layering(&candidates, &params.mods, others).expect("has the mods");
-        oag_net::race::load_with(params, &self.source, Some(layering))
-            .expect("loads")
-            .0
+        oag_net::race::load_with(
+            params,
+            &self.source,
+            Some(oag_raceplay::race_mods::mounting::Mount {
+                layering,
+                modules: None,
+            }),
+        )
+        .expect("loads")
+        .0
     }
 }
 
@@ -496,7 +503,8 @@ fn the_servers_race_load_mounts_the_rooms_set_and_no_default() {
     let (Some(image), Some(folder)) = (image(), official()) else {
         return;
     };
-    let (mods, _) = ServerMods::load(&folder).expect("the folder");
+    let (mods, _) =
+        ServerMods::load(&folder, oag_net::venue::Venue::Online.modules()).expect("the folder");
     let rebalance = mods
         .race_mods(TITLE)
         .into_iter()

@@ -25,6 +25,7 @@
 //!   is view-side: `Race::set_seat`.
 
 use anyhow::{Context, Result, anyhow};
+use oag_raceplay::race_mods::mounting::Mount;
 use oag_raceplay::{Options, Race};
 use oag_title::eliminator::RuleSet;
 
@@ -363,8 +364,8 @@ pub fn load(params: &RaceParams, source: &str) -> Result<(Box<Race>, &'static st
     load_with(params, source, None)
 }
 
-/// [`load`] for a player's machine, which mounts `layering`: the layers of the race's listed
-/// mods, built by the composition root from the mods it has installed.
+/// [`load`] for a machine that holds the race's listed mods, which mounts `mount`
+/// ([`oag_raceplay::race_mods::mounting::race_mount`] of them).
 ///
 /// # Errors
 ///
@@ -372,10 +373,13 @@ pub fn load(params: &RaceParams, source: &str) -> Result<(Box<Race>, &'static st
 pub fn load_with(
     params: &RaceParams,
     source: &str,
-    layering: Option<oag_source::layers::Layering>,
+    mount: Option<Mount>,
 ) -> Result<(Box<Race>, &'static str)> {
     let mut options = options(params, source)?;
-    options.race_layering = layering;
+    if let Some(mount) = mount {
+        options.race_layering = Some(mount.layering);
+        options.find_extensions = mount.modules;
+    }
     let loaded = oag_raceplay::load_sim(&options).with_context(|| format!("loading {source}"))?;
     check_title(params, loaded.title.name)?;
     let title = loaded.title.name;

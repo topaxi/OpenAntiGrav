@@ -197,7 +197,7 @@ fn server_mods(folder: Option<&Path>) -> Result<(Option<PathBuf>, ServerMods)> {
     };
     let folder =
         std::path::absolute(folder).with_context(|| format!("resolving {}", folder.display()))?;
-    let (mods, left) = ServerMods::load(&folder)?;
+    let (mods, left) = ServerMods::load(&folder, oag_net::venue::Venue::Online.modules())?;
     for reason in left.failed {
         warn!("mods: {reason}");
     }

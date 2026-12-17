@@ -302,7 +302,11 @@ pub(super) fn capture_lan(
                 host
             })
             .collect();
-        crate::lan_list::fill(&mut screen, &hosts, &local, strings);
+        let here = crate::lan_list::Here {
+            local,
+            cannot_run: &[],
+        };
+        crate::lan_list::fill(&mut screen, &hosts, &here, strings);
         // The cursor on row `focus`, so its line shows as the help line.
         for _ in 0..=focus {
             screen.step(1);

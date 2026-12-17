@@ -59,16 +59,24 @@ client = ["oag-raceplay/view"]
 # A LAN host sending its race mods to a joiner, and the joiner taking them (`mod_share`).
 # The game turns it on; `oag-server` is built without it and so holds no sender.
 mod-share = []
+# The module host (wasmtime), for a race whose venue runs its mods' modules
+# (`venue::Venue::modules`). A LAN race does, and `oag-game` brings the host itself; an online
+# race does not, so `oag-server` is built without it. Only dev-dependencies turn it on.
+extensions = ["oag-raceplay/extensions"]
 # A host that cheats on purpose (`host::Cheat`), armed by `OAG_TEST_CHEAT`, so the tests can
 # prove a cheat is caught. Only dev-dependencies turn it on; no shipped build has it.
 test-cheats = []
 
 [dev-dependencies]
-oag-net = { path = ".", features = ["client", "mod-share", "test-cheats"] }
+oag-net = { path = ".", features = ["client", "extensions", "mod-share", "test-cheats"] }
+oag-ext-abi.workspace = true
 oag-mod.workspace = true
+oag-modhost.workspace = true
 semver = "1"
 oag-tables.workspace = true
 oag-testdata.workspace = true
+# The guests of `module_race_ground_truth`, in the text format.
+wat = "1.263.0"
 # A hostile host's packages, built by hand in `tests/mod_share.rs`.
 zip = { version = "9.5.0", default-features = false, features = ["deflate", "zstd"] }
 

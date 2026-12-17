@@ -681,9 +681,9 @@ fn launch(mut cli: Cli) -> Result<Launch> {
             None
         };
         let mut options = pending.race_options(&source, Vec::new());
-        // The rules modules of the mods that are on. None in a network race (the host's
-        // race runs vanilla, and the lobby's fingerprint leaves the examples out), an
-        // original campaign's cell (`--campaign-cell`) or a 2048 event (`--event`).
+        // The rules modules of the mods that are on. None in an original campaign's cell
+        // (`--campaign-cell`) or a 2048 event (`--event`). A network race runs the host's
+        // instead (`NetPlay::race_options`).
         options.campaign = cli.wreck.campaign_cell.is_some() || cli.race_setup.event.is_some();
         #[cfg(feature = "extensions")]
         {
@@ -710,7 +710,11 @@ fn launch(mut cli: Cli) -> Result<Launch> {
             )?;
         }
         let options = match &net {
-            Some(net) => net.race_options(options, &crate::mods::Mods::load(&settings.mods)?)?,
+            Some(net) => net.race_options(
+                options,
+                &crate::mods::Mods::load(&settings.mods)?,
+                &settings.mod_settings,
+            )?,
             None => options,
         };
         return race_launch(

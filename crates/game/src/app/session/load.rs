@@ -617,8 +617,8 @@ impl Session {
         // before `split_screen::seat_for_launch` cuts the screen. See `race::Options::views`.
         // The rules modules of the mods that are on, searched again by the load worker
         // (manifests and `.wasm` alike, off this thread) so a MODS page switch counts.
-        // None in an original campaign's race (README 1.2; a mod campaign's runs them) or
-        // a network race (the host's race runs vanilla).
+        // None in an original campaign's race (README 1.2; a mod campaign's runs them). A
+        // network race runs the host's instead (`NetPlay::race_options`).
         options.campaign = campaign;
         #[cfg(feature = "extensions")]
         {
@@ -668,7 +668,11 @@ impl Session {
         // A LAN race is the host's: its circuit, ship, mode and head count replace the
         // pages', one local view (`NetPlay::race_options`).
         if let Some(net) = &self.net {
-            options = net.race_options(options, &crate::mods::Mods::load(&self.settings.mods)?)?;
+            options = net.race_options(
+                options,
+                &crate::mods::Mods::load(&self.settings.mods)?,
+                &self.settings.mod_settings,
+            )?;
             // Only the circuit goes back (the build request reads it): the server's seed and
             // grid must not leak into the next local race's options.
             let run_options = self.run.as_mut().and_then(|run| run.options.as_mut());

@@ -263,7 +263,7 @@ fn a_lan_host_is_found_joined_started_and_raced_by_two_over_real_sockets() {
         probe.local_addr().expect("bound").port()
     };
     let (hosted, own_link) = Hosted::spawn(Config {
-        layering: None,
+        mount: None,
         source: source.clone(),
         params,
         name: "Ada".into(),

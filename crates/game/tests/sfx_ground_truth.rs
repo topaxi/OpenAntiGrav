@@ -1174,7 +1174,7 @@ fn slipstream_pass(path: &Path, fire: bool) -> Option<(usize, (u64, u64))> {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
         no_driver_for_class: true,
-        extensions: oag_game::mod_extensions::sources([&module]),
+        extensions: oag_raceplay::race_mods::modules::sources([&module]),
         ..race::Options::default()
     })
     .expect("loading the race");
