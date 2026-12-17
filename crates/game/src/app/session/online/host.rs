@@ -158,7 +158,7 @@ impl Online {
                 ))
             }
             (Next::ThisLink(at), _) => {
-                log::info!("online: the port check failed, trying this machine's own port");
+                log::debug!("online: the port check failed, trying this machine's own port");
                 Some(Offering::Cooling(settings, at))
             }
             _ => None,

@@ -2108,18 +2108,24 @@ The offer waits for the router's answer, at most 2 s. PCP routers answer in abou
 gateway that answers nothing costs 1.75 s once per HOST GAME.
 
 The router's port may differ from the one listened on. It is offered over an IPv4 link; over
-IPv6 the listened port is (part 18). This machine's own seat dials the listened port. The one
-sequence, on each refusal:
+IPv6 the listened port is (part 18). This machine's own seat dials the listened port. One
+sequence, with at most three offers; where the router's port is the listened one it is part
+18's two:
 
-1. the lobby's other address family, once;
-2. where the router's port was refused and the listened port not yet tried over IPv4, that,
-   once: a rule made by hand, or a second router. On the same link it waits out the lobby's one
-   request every 5 s, which the 5 s port check has already all but done.
+| Lobby link first | Offers when each is refused |
+| --- | --- |
+| IPv4, the lobby has IPv6 too | router's port on IPv4, listened port on IPv6, listened port on IPv4 |
+| IPv6, the lobby has IPv4 too | listened port on IPv6, router's port on IPv4, listened port on IPv4 |
+| IPv4 only | router's port, listened port |
 
-Longest wait before the refusal, with a 5 s port check and every dial answered at once: about
-10 s as before (router's port the same as the listened one, two families), about 17 s with a
-different one and two families, about 12 s with one family; the router adds up to 2 s. A dial
-that hangs adds up to 5 s.
+The last offer of each row is for a rule made by hand, or a second router. A second offer on
+one link waits out the lobby's one request every 5 s, which the 5 s port check has all but
+done already.
+
+**Longest wait before the refusal, the router's 2 s included, with every dial answered at
+once:** about 17 s (three port checks of 5 s). With a dial that hangs, 5 s each and at most
+two, about 27 s. With the router's port the same as the listened one: about 10 s plus the
+router's 2 s. Computed from the limits, not measured.
 
 ### Measured (2026-12-17)
 
