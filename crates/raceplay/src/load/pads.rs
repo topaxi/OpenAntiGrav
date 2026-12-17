@@ -46,8 +46,12 @@ pub(super) fn ps3_pad_models(
 }
 
 /// Gives each of a 2048 or Omega circuit's drawn weapon pads its place in the race's trigger
-/// lists: the drawn shape and the trigger node carry the same name. `armed` says, per authored
-/// pad, whether this race keeps it.
+/// lists: the armed trigger whose box holds the middle of the picture. `armed` says, per
+/// authored pad, whether this race keeps it.
+///
+/// A race pad and its elimination twin can share a spot, and there the shape's name picks. It
+/// cannot pick alone: the HD-lineage circuits' shapes and nodes are numbered apart
+/// (`docs/rendering/pads.md`, "2048 and Omega").
 pub(super) fn match_pad_bars(
     model: &mut mesh::Model,
     track_blob: &[u8],
@@ -64,35 +68,39 @@ pub(super) fn match_pad_bars(
     else {
         return;
     };
-    let mut kept = 0;
     let mut triggers = Vec::new();
-    for (authored, (name, _)) in oag_vex::pads::named_volumes(track_blob, &nodes, class)
+    for (authored, (name, pad)) in oag_vex::pads::named_volumes(track_blob, &nodes, class)
         .into_iter()
         .enumerate()
     {
         if armed.get(authored).copied().unwrap_or(true) {
-            triggers.push((
-                name,
-                PadTrigger {
-                    armed: kept,
-                    authored: u32::try_from(authored).unwrap_or(0),
-                },
-            ));
-            kept += 1;
+            let trigger = PadTrigger {
+                armed: u32::try_from(triggers.len()).unwrap_or(0),
+                authored: u32::try_from(authored).unwrap_or(0),
+            };
+            triggers.push((name, pad, trigger));
         }
     }
-    let mut unmatched = 0;
+    let (mut unmatched, mut ambiguous) = (0, 0);
     for bar in &mut model.pad_bars {
-        bar.trigger = triggers
+        let holding: Vec<_> = triggers
             .iter()
-            .find(|(name, _)| name.eq_ignore_ascii_case(&bar.shape))
-            .map(|&(_, trigger)| trigger);
+            .filter(|(_, pad, _)| pad.contains(bar.centre))
+            .collect();
+        let namesake = holding
+            .iter()
+            .find(|(name, _, _)| name.eq_ignore_ascii_case(&bar.shape));
+        ambiguous += usize::from(holding.len() > 1 && namesake.is_none());
+        bar.trigger = namesake
+            .or(holding.first())
+            .map(|&&(_, _, trigger)| trigger);
         unmatched += usize::from(bar.trigger.is_none());
     }
     report.push(format!(
-        "weapon pad lights: {} glow entries over {kept} armed pad(s), {unmatched} with no \
-         trigger of their name",
-        model.pad_bars.len()
+        "weapon pad lights: {} glow entries over {} armed pad(s), {unmatched} in no pad's box, \
+         {ambiguous} in several with no namesake",
+        model.pad_bars.len(),
+        triggers.len()
     ));
 }
 

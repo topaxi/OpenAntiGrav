@@ -53,6 +53,19 @@ impl Drawable {
         (state.last, state.position.len())
     }
 
+    /// Each [`mesh::Model::pad_bars`] entry's colour as last written.
+    #[cfg(test)]
+    pub(crate) fn pad_bar_colours(&self) -> Vec<[f32; 3]> {
+        let state = super::lock(&self.pad_glow);
+        state.written.iter().map(|r| [r[0], r[1], r[2]]).collect()
+    }
+
+    /// The pad bar entries of the model drawn.
+    #[cfg(test)]
+    pub(crate) fn pad_bars(&self) -> &[mesh::rcs::psp2::circuit_pads::PadBar] {
+        &self.model.pad_bars
+    }
+
     /// Retints each HD weapon pad's light bars from that pad's own cycle - the
     /// colour `WeaponPad_UpdateRefreshTimer` hands the fragment program's
     /// inline constant, see [`oag_title::weapon_pad`].

@@ -28,7 +28,7 @@ impl Scene {
     /// whole node from its authored vertices, adding the ripple's
     /// displacement back itself, so ordering it after the tint would flatten
     /// a pad the bump is crossing for one frame in every frame.
-    pub(super) fn write_road(
+    pub(crate) fn write_road(
         &self,
         queue: &Uploads<'_>,
         race: &Race,

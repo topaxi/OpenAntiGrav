@@ -104,6 +104,12 @@ impl Scene {
         }
     }
 
+    /// The circuit's drawable.
+    #[cfg(test)]
+    pub(crate) fn track_drawable(&self) -> &super::Drawable {
+        &self.track
+    }
+
     /// The weapon pads' drawable.
     #[cfg(test)]
     pub(crate) fn weapon_pad_drawable(&self) -> Option<&super::Drawable> {

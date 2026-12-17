@@ -85,14 +85,16 @@ impl PadClass {
 }
 
 /// One glow-table entry a weapon pad's light bars draw from, and whose pad it is.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct PadBar {
     /// The entry's glow-table slot (`Model::emissive[slot - 1]`), whose program lane names the
     /// pad's [`PadClass`]. A model's bar entries are consecutive slots.
     pub slot: u32,
-    /// The pad's shape name, lower case: the name its trigger node carries too.
+    /// The pad's shape name, lower case.
     pub shape: String,
-    /// The trigger this picture belongs to, matched by name at load; `None` until then.
+    /// The middle of the picture's bounds, in the circuit's space.
+    pub centre: [f32; 3],
+    /// The trigger this picture belongs to, matched at load; `None` until then.
     pub trigger: Option<PadTrigger>,
 }
 
@@ -128,6 +130,9 @@ impl PadBars {
         report: &mut Report,
     ) -> Self {
         let mut out = Self::default();
+        // Each entry's picture, `(lo, hi)`, beside `out.slots`.
+        let mut bounds: Vec<([f32; 3], [f32; 3])> = Vec::new();
+        let first = bars.len();
         for submesh in &decoded.submeshes {
             if !is_weapon_pad(decoded, submesh) || hide_pads.hides(decoded, submesh) {
                 continue;
@@ -137,7 +142,20 @@ impl PadBars {
             else {
                 continue;
             };
-            if out.slot(material, mesh).is_some() {
+            let grow = |(lo, hi): &mut ([f32; 3], [f32; 3])| {
+                for p in &submesh.positions {
+                    for a in 0..3 {
+                        lo[a] = lo[a].min(p[a]);
+                        hi[a] = hi[a].max(p[a]);
+                    }
+                }
+            };
+            if let Some(at) = out
+                .slots
+                .iter()
+                .position(|&(m, o, _)| m == material && o == mesh)
+            {
+                grow(&mut bounds[at]);
                 continue;
             }
             let Some(mut entry) = emissive.get(add.slot as usize - 1).copied() else {
@@ -157,11 +175,18 @@ impl PadBars {
             );
             let slot = u32::try_from(emissive.len()).unwrap_or(0);
             out.slots.push((material, mesh, slot));
+            let mut picture = ([f32::MAX; 3], [f32::MIN; 3]);
+            grow(&mut picture);
+            bounds.push(picture);
             bars.push(PadBar {
                 slot,
                 shape,
+                centre: [0.0; 3],
                 trigger: None,
             });
+        }
+        for (bar, (lo, hi)) in bars[first..].iter_mut().zip(&bounds) {
+            bar.centre = std::array::from_fn(|a| (lo[a] + hi[a]) * 0.5);
         }
         out
     }
