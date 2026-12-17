@@ -1148,28 +1148,34 @@ pub fn wrap(atlas: &Atlas, text: &str, scale: f32, max_width: f32) -> Vec<String
     wrap_pens(atlas, text, scale, max_width, Pens::Advance)
 }
 
+/// Starts a new line in wrapped text of ours (`\u2028` in a string table). A plain newline does
+/// not: it wraps as a blank, in a disc's string too.
+pub const LINE_BREAK: char = '\u{2028}';
+
 /// [`wrap`] on the pen the draw lays out ([`run_width`] of `pens`): a front end whose pens step up
 /// to whole units ([`pen_step`]) or by bearing is wrapped by the width it draws at, otherwise by
-/// the fractional advance sum.
+/// the fractional advance sum. [`LINE_BREAK`] starts a new line wherever it stands.
 #[must_use]
 pub fn wrap_pens(atlas: &Atlas, text: &str, scale: f32, max_width: f32, pens: Pens) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
-    let mut line = String::new();
-    for word in text.split_whitespace() {
-        let candidate = if line.is_empty() {
-            word.to_string()
-        } else {
-            format!("{line} {word}")
-        };
-        if !line.is_empty() && run_width(atlas, &candidate, scale, pens) > max_width {
-            out.push(std::mem::take(&mut line));
-            line = word.to_string();
-        } else {
-            line = candidate;
+    for part in text.split(LINE_BREAK) {
+        let mut line = String::new();
+        for word in part.split_whitespace() {
+            let candidate = if line.is_empty() {
+                word.to_string()
+            } else {
+                format!("{line} {word}")
+            };
+            if !line.is_empty() && run_width(atlas, &candidate, scale, pens) > max_width {
+                out.push(std::mem::take(&mut line));
+                line = word.to_string();
+            } else {
+                line = candidate;
+            }
         }
-    }
-    if !line.is_empty() {
-        out.push(line);
+        if !line.is_empty() {
+            out.push(line);
+        }
     }
     out
 }

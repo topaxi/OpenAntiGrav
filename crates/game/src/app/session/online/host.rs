@@ -37,7 +37,7 @@ impl Session {
             title: self.online_say("OAG_ONLINE_HOST_NOTICE_TITLE", "HOST GAME"),
             message: self.online_say(
                 "OAG_ONLINE_HOST_NOTICE",
-                "PLAYERS CONNECT DIRECTLY TO YOU AND CAN FIND OUT YOUR IP ADDRESS. HOST THE GAME?",
+                "PLAYERS CONNECT DIRECTLY TO YOU AND CAN FIND OUT YOUR IP ADDRESS.\u{2028}HOST THE GAME?",
             ),
             yes: self.online_say("OAG_ONLINE_HOST_NOTICE_YES", "HOST"),
             no: self.online_say("OAG_ONLINE_HOST_NOTICE_NO", "CANCEL"),

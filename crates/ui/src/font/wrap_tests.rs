@@ -115,3 +115,16 @@ fn a_snapped_quad_samples_one_texel_more_than_its_box_over_the_fractional_size()
     let none = Cell { width: 0, ..cell };
     assert_eq!(snapped_quad(&none, 1.5, 100.0).u_span, 0.0);
 }
+
+#[test]
+fn a_line_break_starts_a_line_and_a_newline_is_a_blank() {
+    let atlas = Atlas::build();
+    assert_eq!(
+        wrap(&atlas, "one two.\u{2028}three?", 1.0, 500.0),
+        ["one two.", "three?"]
+    );
+    assert_eq!(
+        wrap(&atlas, "one two.\nthree?", 1.0, 500.0),
+        ["one two. three?"]
+    );
+}
