@@ -50,6 +50,9 @@ pub struct Offer {
     pub pool: Vec<String>,
     /// The speed classes the ordinary RACE page offers.
     pub classes: Vec<String>,
+    /// The modes a room may ask for: every one that seats more than one person and whose
+    /// package is mounted.
+    pub modes: Vec<oag_race::Mode>,
 }
 
 /// Reads what `source` offers. Under the recorder, this is also the first thing recorded:
@@ -61,6 +64,11 @@ pub struct Offer {
 pub fn offer(source: &str) -> Result<Offer> {
     let mut opened = oag_source::title::open_source(source, Vec::new(), Vec::new())
         .with_context(|| format!("{source} is not a disc or folder of a title this build knows"))?;
+    Ok(offer_of(&mut opened))
+}
+
+/// [`offer`] for a source already open.
+pub fn offer_of(opened: &mut oag_source::title::Opened) -> Offer {
     let title = opened.title;
     let definition = title.plugin_definition;
     let documents = catalogue::documents(
@@ -129,7 +137,7 @@ pub fn offer(source: &str) -> Result<Offer> {
                 .collect()
         },
     );
-    Ok(Offer {
+    Offer {
         title: title.name,
         platform: opened.archives.layout.platform.to_string(),
         serial: opened.archives.layout.serial.clone(),
@@ -138,7 +146,16 @@ pub fn offer(source: &str) -> Result<Offer> {
         teams,
         pool,
         classes,
-    })
+        modes: room_modes(opened),
+    }
+}
+
+fn room_modes(opened: &oag_source::title::Opened) -> Vec<oag_race::Mode> {
+    let withheld = catalogue::network_modes_withheld(&opened.archives, opened.title);
+    oag_race::Mode::ALL
+        .into_iter()
+        .filter(|mode| mode.max_people() != Some(1) && !withheld.contains(mode))
+        .collect()
 }
 
 /// A race to load, named for the report.

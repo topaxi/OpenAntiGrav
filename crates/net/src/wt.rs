@@ -417,6 +417,9 @@ impl Link for WtLink {
     fn max_datagram(&self) -> usize {
         self.max_datagram
     }
+    fn peer_ip(&self) -> Option<std::net::IpAddr> {
+        Some(self.peer.ip())
+    }
     fn unsent(&self) -> Option<usize> {
         Some(self.queued.load(Ordering::Relaxed))
     }

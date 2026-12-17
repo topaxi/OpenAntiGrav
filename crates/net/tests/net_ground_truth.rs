@@ -554,7 +554,14 @@ fn the_lobby_forks_real_races_and_the_clients_reconnect_to_them_and_come_back() 
             .arg(&files.chain)
             .arg("--cert-key")
             .arg(&files.key)
-            .args(["--countdown-ms", "200", "--max-ticks", "9000"])
+            .args([
+                "--countdown-ms",
+                "200",
+                "--max-ticks",
+                "9000",
+                "--seed",
+                "1",
+            ])
             .stdout(Stdio::piped())
             .stderr(Stdio::piped()),
     )

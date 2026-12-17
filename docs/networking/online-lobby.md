@@ -1386,7 +1386,7 @@ comment, every date a UTC stamp as the log writes one (`2026-11-18T12:34:56.000Z
 | --- | --- | --- |
 | `key <64 hex> <since> [reason]` | the key may not host, permanently | the operator |
 | `key <64 hex> <since> until <stamp> [reason]` | the key may not host until then | the lobby, or the operator |
-| `addr <ip> <since> [until <stamp>] [reason]` | the same for an address | the operator |
+| `addr <ip> <since> [until <stamp>] [reason]` | the address (an IPv6 one: its whole /64) may not use the lobby at all | the operator |
 | `strike <host key> <when> race <16 hex> by <reporter key> [reason]` | one case the lobby proved; `race` is the first 8 bytes of the race's params hash | the lobby |
 
 A proven case (anti-cheat below) appends a `strike` line and bans nobody. When a key's strikes
@@ -1395,11 +1395,17 @@ on no race a ban was already made on (another guest's late report on that race i
 counts for nothing), and only over distinct races each reported by a different player (a maximum matching, so the
 order they came in does not matter; reporters with no key count as one), the lobby appends a
 timed `key` line. Its n-th timed ban lasts `FIRST_BAN` (1 h) doubled n - 1 times, at most
-`LONGEST_BAN` (30 days): 1 h, 2 h, 4 h ... The lines are never removed by the lobby, so the
-count survives a restart and an expired ban still makes the next one longer. A refused host is
+`LONGEST_BAN` (30 days): 1 h, 2 h, 4 h ... A key's timed bans are all kept until the last of
+them ended `BAN_HISTORY` (90 days) ago, so an expired ban still makes the next one longer and
+the count survives a restart; then the lobby drops them. An `addr` line is dropped once its ban
+ends, and a strike line once it is older than `STRIKE_WINDOW`
+([ADR-0124](../architecture/adr/0124-an-address-ban-refuses-everything-and-ban-history-is-kept-for-90-days.md)). A refused host is
 told the reason and the time left (`you may not host on this lobby: caught cheating in 2 races,
 ... (59 min left)`). Constants and the reasoning behind each: the module's doc comments. Address
-bans are unchanged apart from taking the same optional `until`.
+An
+`addr` ban is checked at the connection, before the hello: the client is refused with
+`Refusal::Banned` (`you may not use this lobby: ...`), and someone already connected is put out
+when the file changes. A race already running in its own process is not cut.
 
 A line that does not parse (no date, a bad key, `until` with no stamp after it, a strike missing
 `race` or `by`) is reported by line number in the log and skipped, never a ban. To lift a ban,
@@ -1582,3 +1588,91 @@ not from the images given, so a lobby with no Omega image refuses it too. An Ome
 passed to the lobby is skipped with an `info` line. `--offer-titles-with-official-servers`
 opts in for a self-hosted lobby. LAN discovery and `oag-server --image` are untouched.
 A client may connect; its room request is refused with `Refusal::NotOffered` and the ONLINE screen shows `OAG_ONLINE_NOT_OFFERED`. Tests: `online::rooms::tests::not_offered`, `net_rejoin_ground_truth::an_omega_client_of_a_lobby_that_denies_omega_is_told_it_is_not_offered` (an Omega client against a Pulse-only lobby) and `an_omega_room_made_with_target_untouched_says_its_authored_default` (the opt-in lobby serves Omega).
+
+## 14. What a stranger's client can send (2026-12-17)
+
+A public lobby is held to this whatever build talks to it. Every value is **chosen, not
+measured**. Tests: `online::rooms::tests::strangers`, `online::moderation::tests`,
+`oag-net`'s `strangers` (a real lobby on localhost).
+
+### The rules
+
+- **Names** (`rooms/names.rs`): 1 to 24 of ASCII letters, digits, space, `-`, `_`, `.`, with at
+  least one letter or digit; the blanks around it are cut. Two names that differ only in case
+  or runs of blanks are one. The set is what the lobby's keyboard types and every title's
+  front-end faces draw
+  (`portuguese_br_ground_truth::every_title_draws_the_brazilian_letters_except_c_cedilla_in_two_hud_faces`),
+  plus the space and dot of a login name. No word filter.
+- **A server room's mode, circuit, speed class and ships** must be in what the lobby's image of that
+  title offers (`extract::offer_of`, the extractor's list; downloadable content is not in it,
+  and the race child could not load it). A player-hosted room's are the host's content, so
+  only their shape is checked: printable ASCII, 96 bytes for a circuit, 32 for a class or
+  ship. A change of the room's title clears every pick.
+- **A race's seed** is drawn from the system's randomness at each launch, server and hosted
+  alike. `lobby --seed N` fixes server races for tests and says so at start.
+- **A failed race** tells its players `the server could not run this race`, or the race
+  child's own line about who did not arrive. Paths, exit statuses and loader errors go to the
+  server's log only.
+- **A player host's words** reach the guests cut to 120 characters with control and
+  direction characters removed; a reason holding `/` or `\` is replaced by `the host's race
+  ended`; its board is cut to 12 rows and names the lobby would take.
+
+### Every client message and what bounds it
+
+A reliable message is at most 256 KiB and a link holds four unread (`MAX_RELIABLE`,
+`IN_RELIABLE`); datagrams 120 a second, 256 held. Lobby messages are read at 60 a second per
+person with a burst of 120 (`MESSAGE_RATE`); over that they wait on the link and QUIC's flow
+control stops the sender, so nothing is dropped.
+
+| Message and field | Bound |
+| --- | --- |
+| `Hello.protocol`, `.key` | equal to `PROTOCOL`; 32 bytes, fixed |
+| `Hello.name` | the name rule |
+| `Hello.titles` | 16 editions; title, platform, build 64 printable bytes; 32 mods (`MAX_MODS`) with every text 128 bytes and nothing hidden; 255 installed mods with such ids; 32 code hashes |
+| `Hello.token` | only compared with issued tokens |
+| `ListRooms` | the rate; the reply is cut to 192 KiB |
+| `CreateRoom`, `Edit`, `HostRoom.settings` | title among the served; circuit, class as above; mode and rule set by name; `max_players`, `laps`, `zone_target`, kill target clamped; bools |
+| `HostRoom.offer` | fixed size; signature, ban list, one a 5 s, the limits of part 12 |
+| `JoinRoom.room` | must exist |
+| `Ready.team`, `.assist` | the ship rule; assist clamped to the levels there are |
+| `Start`, `Rematch`, `Leave` | no fields; the room's own rules |
+| `Kick.name` | only compared with the room's members |
+| `HostUp.room` | only the room's host |
+| `HostOver` | only the room's host; reason and board as above |
+| `Report` | one a seat a race, two assembling at once, a length the race can have run, 64 MiB held (`server/referee.rs`) |
+| `InputShown` | only while that host is challenged |
+| any lobby-to-client message | refused with a fixed sentence that does not echo it |
+| bytes that are no message | one warning a second a person |
+
+On the race port:
+
+| Message | Bound |
+| --- | --- |
+| a connection | 48 waiting, 16 from one address or /64, 10 s to say hello |
+| `Hello` | seated only by a token the lobby issued; the name is the lobby's; the team is not read |
+| `Ready` | logged once; 8 reliable messages read from a seat a pass |
+| `Resend` | answered once a second (`RESEND_INTERVAL`) |
+| `End` | ends the sender's seat |
+| `Inputs` | the sender's own seat; at most 119 ticks ahead (`MAX_INPUT_AHEAD`); axes clamped |
+| a peer that does not read | closed at 16 MiB queued (`LinkLimits::RACE`), 1 MiB for the lobby |
+
+### Not covered
+
+- A flood of handshakes: 64 are under way at once and the rest get a 503, from any address.
+- A lobby's 64 connections can be taken by four addresses that say hello and sit.
+- Someone who joins a room and never dials its race makes that race time out after 60 s for
+  everyone in it. The owner can remove them beforehand.
+
+
+### Two pressings of a disc race together (measured 2026-12-17)
+
+A lobby compares title, platform and build, not the pressing, so a player with the USA disc
+joins a lobby serving the EU one. They race alike: on Pulse PSP and Pure PSP both pressings
+offer the same circuits, ships and classes, and every race of every offered circuit in every
+class (eight people on the autopilot, weapons on, 1,800 ticks: 96 races on Pulse, 60 on Pure)
+gave the same state hash at every tick from either disc. Nothing is wired, and `Edition` needs
+nothing. Re-run with `OAG_SWEEP=1` on
+`extract_ground_truth::pulse_psp_eu_and_usa_race_alike_on_the_first_circuit` and
+`pure_psp_eu_and_usa_race_alike_with_a_full_grid_of_people` (`just test-data` runs three races
+of Pulse's and one of Pure's). Not measured: a pressing this project has one of (Pulse PS2, HD,
+2048, Omega).

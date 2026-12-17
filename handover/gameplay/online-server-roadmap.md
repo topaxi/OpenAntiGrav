@@ -33,14 +33,13 @@ own leftovers (spectate, chat, invite-only, quick match, the recorded pad stream
    room, 2048 racing, anything on the remote host since 2026-10-16. The rooms-per-1-GB table
    is an estimate that rests on one remote figure (15 to 20 percent of the core for two
    people).
-3. **Findings of the 2026-11-17 review**, each cited on the page (the hung race child was
-   closed by V1's quiet timeout; the host's input and resend bounds, queue and connection caps
-   landed with V1 too, so re-read the page's V1 "Landed" notes before picking one up):
-   inputs for far-future ticks are stored without a ceiling and a later input for a tick overwrites an
-   earlier one (`host.rs:250`); `Resend` is unthrottled (`host.rs:215-223`); the transport's
-   queues are unbounded (`wt.rs:167-169`); no cap on lobby clients or rooms; a state hash
-   that disagrees is only logged, on the client (`client.rs:635-644`); the loss cover halves
-   in a full room (`host.rs:441-442`).
+3. **Findings of the 2026-11-17 review**, each cited on the page. Closed: far-future inputs
+   (`MAX_INPUT_AHEAD`), `Resend` (once a second), the transport's queues (`LinkLimits`, `IN_*`,
+   `DATAGRAM_RATE`), caps on connections; lobby message rate, race-port joins per address and
+   reliable reads a pass (`net-strangers`, 2026-12-17; census in
+   [the lobby page](../../docs/networking/online-lobby.md), part 14). Open: rooms are capped
+   only by connections; a state hash that disagrees is only logged, on the client; the loss
+   cover halves in a full room; part 14's "Not covered".
 4. **Hosting.** The existing 1 GB VPS carries today, V1, V2 (3 slots) and V3 (about 6). The
    step-up triggers, the path to several hosts and a price comparison (looked up
    2026-11-17, unverified against the providers' own pages) are in the page's
@@ -70,9 +69,8 @@ own leftovers (spectate, chat, invite-only, quick match, the recorded pad stream
    client reports at its first covered mismatch instead), item 5 (withheld inputs, report
    only), a REJOIN RACE game signs its inputs but keeps no watch on the host (the record has
    no params hash or host key), no
-   report row on the room screen, a prune of old strike and expired ban lines (the lobby never
-   deletes them, since the history sets the next ban's length; personal data with no retention
-   limit yet), and a server race's seed is still predictable from the room id.
+   report row on the room screen. Old strike and ban lines are dropped and server seeds drawn
+   at random since `net-strangers` (ADR-0124).
 6. **Lobby and race boundary.** Already split in code (`rooms.rs` has no I/O, the `Runner`
    seam, the job on standard input, the hand-off with port and hash); tied to one machine
    by a hand-off with no host, pipes, the lobby opening the images, one slot. The page's
@@ -92,10 +90,14 @@ own leftovers (spectate, chat, invite-only, quick match, the recorded pad stream
    runs N races at once, race `k` on `--race-listen`'s port plus `k`
    (`docs/networking/online-lobby.md`, part 5; measured in `server-roadmap.md`, "Two races at
    once"). Open: not measured on a 1 vCPU host or with three slots; V2's host protocol (typed
-   messages, `Register`/`slots`) is not built, the lobby still runs its own children; the lobby
-   accepts any team string in `Ready`, so a team the title lacks starts a race child that
-   fails, and the failure text shown to the room's players names the server's image path
-   (both seen 2026-12-17, neither fixed).
+   messages, `Register`/`slots`) is not built, the lobby still runs its own children.
+
+10. **The stranger's client (landed on `net-strangers`, 2026-12-17).** Ships, circuits, names,
+    bans, seeds, failure text and the ban file
+    ([the lobby page](../../docs/networking/online-lobby.md), part 14; ADR-0124). Open: the
+    90 day ban history length wants approval; the client still opens its name field on a login
+    name the lobby may refuse (`session::online::lobby_name`) and its refusals are English
+    only; a player-hosted room's circuit and ships are not checked against the host's content.
 
 ## Next Steps
 

@@ -30,6 +30,10 @@ lobby never reads mods beside its binary, so rooms get the official mods only
 with `--mods`. A certificate that survives a restart is described in
 [the lobby's certificate](server-certificate.md).
 
+To keep someone out, give the lobby a moderation file (`--ban-file PATH`): an `addr` line
+refuses an address entirely, a `key` line stops a player hosting. The format and what the
+lobby writes there itself: [moderation](online-lobby.md#moderation).
+
 ## Only identical builds play together
 
 The lobby compares `oag_net::BUILD_VERSION`, the version plus the commit, and

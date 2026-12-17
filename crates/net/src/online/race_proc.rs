@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex};
 use web_time::{Duration, Instant};
 
 use crate::host::Host;
+use crate::online::rooms::RACE_FAILED;
 use crate::serve::Pace;
 use crate::wire::board::Board;
 use crate::wire::online::RaceJob;
@@ -288,13 +289,18 @@ impl Runner for ThreadRunner {
         std::thread::Builder::new()
             .name("oag-race".into())
             .spawn(move || {
+                // A failure to bring the race up names files and addresses of this machine.
+                let hide = |e: anyhow::Error| {
+                    log::warn!("lobby: the race could not be run: {e:#}");
+                    RACE_FAILED.to_string()
+                };
                 let outcome = (|| -> Result<Ended, String> {
-                    let race = load(&job.params).map_err(|e| format!("{e:#}"))?;
+                    let race = load(&job.params).map_err(hide)?;
                     let mut host = Host::new(race, job.params.clone());
-                    let identity = Identity::self_signed(&[]).map_err(|e| format!("{e:#}"))?;
+                    let identity = Identity::self_signed(&[]).map_err(hide)?;
                     let mut listener =
                         Listener::bind(listen, &identity, crate::wt::LinkLimits::RACE)
-                            .map_err(|e| format!("{e:#}"))?;
+                            .map_err(hide)?;
                     let _ = tx.send(Status::Up {
                         port: listener.local_addr().port(),
                         cert_hash: identity.hash(),
@@ -382,7 +388,9 @@ impl ChildHandle {
             }
         } else {
             let detail = last("error: ").unwrap_or_default();
-            Ended::without_board(format!("the race process exited with {status}: {detail}"))
+            log::warn!("lobby: the race process exited with {status}: {detail}");
+            // A `race-over` line of a failed race is one the child wrote for the players.
+            Ended::without_board(last("race-over ").unwrap_or_else(|| RACE_FAILED.into()))
         }
     }
 }
@@ -417,7 +425,8 @@ impl Handle for ChildHandle {
             }
             Ok(None) => {}
             Err(e) => {
-                let ended = Ended::without_board(format!("lost the race process: {e}"));
+                log::warn!("lobby: lost the race process: {e}");
+                let ended = Ended::without_board(RACE_FAILED);
                 self.over = Some(ended.clone());
                 return Status::Over(ended);
             }

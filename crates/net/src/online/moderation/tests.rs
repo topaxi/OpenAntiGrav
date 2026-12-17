@@ -255,3 +255,90 @@ fn a_late_report_on_a_race_a_ban_was_made_on_does_not_count_toward_the_next_ban(
     let next = after + MINUTE;
     assert_eq!(bans.strike(&strike(4, 11, next), next).ban, Some(2 * HOUR));
 }
+
+#[test]
+fn an_address_ban_covers_a_v6_64_and_a_mapped_v4_and_a_key_ban_covers_no_address() {
+    let key = "ab".repeat(32);
+    let (bans, skipped) = Bans::parse(&format!(
+        "key {key} {DAY}\naddr 2001:db8:1:2::7 {DAY}\naddr 192.0.2.7 {DAY}\n"
+    ));
+    assert_eq!(skipped, Vec::<String>::new());
+    let banned = |ip: &str| bans.address_banned(ip.parse().unwrap(), day()).is_some();
+    assert!(banned("2001:db8:1:2:ffff:ffff:ffff:ffff"), "one /64");
+    assert!(!banned("2001:db8:1:3::7"), "the next /64 is another's");
+    assert!(banned("192.0.2.7") && banned("::ffff:192.0.2.7"));
+    assert!(!banned("192.0.2.8") && !banned("::ffff:192.0.2.8"));
+    assert_eq!(
+        subnet("::ffff:198.51.100.1".parse().unwrap()),
+        "198.51.100.1".parse::<std::net::IpAddr>().unwrap(),
+        "or every IPv4 peer of a dual-stack socket is one address"
+    );
+}
+
+#[test]
+fn a_spent_line_is_dropped_and_what_still_weighs_is_kept() {
+    let key = "ab".repeat(32);
+    let by = "cd".repeat(32);
+    let stamp = |ago: Duration| oag_log::stamp::format(day() - ago);
+    let days = |n: u64| Duration::from_secs(n * 24 * 3600);
+    let kept = [
+        "# the operator's note\n".to_string(),
+        "nonsense the operator will want to see\n".to_string(),
+        format!("key {key} {} for good\n", stamp(days(900))),
+        format!(
+            "addr 192.0.2.7 {} until {}\n",
+            stamp(days(90)),
+            "2027-01-01T00:00:00.000Z"
+        ),
+        format!(
+            "strike {key} {} race 0000000000000001 by {by} x\n",
+            stamp(days(6))
+        ),
+    ];
+    let spent = [
+        format!(
+            "key {key} {} until {} old\n",
+            stamp(days(92)),
+            stamp(days(91))
+        ),
+        format!(
+            "addr 192.0.2.8 {} until {}\n",
+            stamp(days(2)),
+            stamp(days(1))
+        ),
+        format!(
+            "strike {key} {} race 0000000000000002 by {by} x\n",
+            stamp(days(8))
+        ),
+    ];
+    let text: String = kept.iter().chain(&spent).cloned().collect();
+    assert_eq!(pruned(&text, day()), Some(kept.concat()));
+    assert_eq!(pruned(&kept.concat(), day()), None, "nothing to rewrite");
+}
+
+#[test]
+fn the_file_is_rewritten_without_its_spent_lines_when_the_lobby_reads_it() {
+    let file = scratch("pruned");
+    let spent = "addr 192.0.2.8 2020-01-01T00:00:00.000Z until 2020-01-02T00:00:00.000Z\n";
+    let kept = "addr 192.0.2.9 2020-01-01T00:00:00.000Z\n";
+    std::fs::write(&*file, format!("{spent}{kept}")).expect("writes");
+    let bans = BanFile::new(Some(file.to_path_buf()));
+    assert_eq!(bans.bans().len(), 1);
+    assert_eq!(std::fs::read_to_string(&*file).expect("reads"), kept);
+}
+
+#[test]
+fn a_keys_history_is_kept_whole_while_its_last_ban_still_weighs() {
+    let key = "ab".repeat(32);
+    let stamp = |ago: u64| oag_log::stamp::format(day() - Duration::from_secs(ago * 24 * 3600));
+    let ban = |ago: u64| format!("key {key} {} until {}\n", stamp(ago), stamp(ago - 1));
+    // Banned 150, 80 and 2 days ago: the oldest ended over 90 days ago and still counts.
+    let text = [ban(150), ban(80), ban(2)].concat();
+    assert_eq!(pruned(&text, day()), None);
+    let (bans, _) = Bans::parse(&text);
+    let next = bans.key_bans(&[0xab; 32]).count() + 1;
+    assert_eq!(ban_length(next), Duration::from_secs(8 * 3600));
+    // A key clean for over 90 days loses all of them at once.
+    let old = [ban(300), ban(150)].concat();
+    assert_eq!(pruned(&old, day()), Some(String::new()));
+}

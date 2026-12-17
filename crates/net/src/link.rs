@@ -49,6 +49,11 @@ pub trait Link: Send {
         None
     }
 
+    /// The peer's address, on a link that has one; a wrapper must forward it.
+    fn peer_ip(&self) -> Option<std::net::IpAddr> {
+        None
+    }
+
     /// Sends a [`Control`] message.
     fn send_control(&mut self, message: &Control) {
         self.send_reliable(message.encode());
@@ -105,6 +110,9 @@ impl<L: Link + ?Sized> Link for Box<L> {
     }
     fn unsent(&self) -> Option<usize> {
         (**self).unsent()
+    }
+    fn peer_ip(&self) -> Option<std::net::IpAddr> {
+        (**self).peer_ip()
     }
 }
 
@@ -429,6 +437,10 @@ impl<L: Link> Link for Shim<L> {
     /// QUIC reports is the socket's alone, the delay being added above it.
     fn unsent(&self) -> Option<usize> {
         self.inner.unsent()
+    }
+
+    fn peer_ip(&self) -> Option<std::net::IpAddr> {
+        self.inner.peer_ip()
     }
 
     fn path(&self) -> Option<PathStats> {

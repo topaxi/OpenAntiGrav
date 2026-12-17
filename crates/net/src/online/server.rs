@@ -11,12 +11,13 @@ use std::collections::BTreeMap;
 use std::net::{IpAddr, SocketAddr};
 
 use anyhow::Result;
+use std::time::SystemTime;
 use web_time::{Duration, Instant};
 
-use super::moderation::BanFile;
+use super::moderation::{BanFile, subnet};
 use super::race_proc::{Handle, Runner, Status};
 use super::rooms::{ClientId, Config as RoomsConfig, Launch, Rooms};
-use crate::limits::LogLimit;
+use crate::limits::{Budget, LogLimit};
 use crate::link::Link;
 use crate::wire::online::{Edition, Message, RaceJob, Refusal};
 use crate::wire::{Control, PROTOCOL};
@@ -34,6 +35,14 @@ pub const MAX_CONNECTIONS: usize = 64;
 /// Connections one address may hold at once, by default. Chosen: a household or a LAN party
 /// behind one NAT, with room for a full race of twelve to reconnect.
 pub const MAX_PER_ADDRESS: usize = 16;
+
+/// Lobby messages one person's link is read for each second: the most a client sends is one
+/// report part a frame. Past it they wait on the link, which holds four and then stops the
+/// sender, so nothing is lost. Chosen.
+pub const MESSAGE_RATE: u32 = 60;
+
+/// The messages a quiet link may then have read at once. Chosen: two seconds' worth.
+pub const MESSAGE_BURST: u32 = 120;
 
 mod hosting;
 mod referee;
@@ -67,6 +76,8 @@ struct Connected {
     ip: IpAddr,
     /// One warning a second about this person's messages.
     log: LogLimit,
+    /// How fast this person's messages are read ([`MESSAGE_RATE`]).
+    budget: Budget,
     token: String,
     /// When the link was first seen closed, for a person held by `SEAT_GRACE`.
     dropped: Option<Instant>,
@@ -88,6 +99,15 @@ struct Running {
     params: [u8; 32],
 }
 
+fn message_budget() -> Budget {
+    Budget::new(MESSAGE_RATE, MESSAGE_BURST, Instant::now())
+}
+
+/// What a banned address is told.
+fn banned_text(refused: &super::moderation::Refused<'_>) -> String {
+    format!("you may not use this lobby: {refused}")
+}
+
 /// The lobby service.
 pub struct Server {
     listener: Listener,
@@ -101,6 +121,8 @@ pub struct Server {
     started: Instant,
     max_connections: usize,
     max_per_address: usize,
+    /// Each server race's seed is drawn at its launch ([`RoomsConfig::seed`] is `None`).
+    draws_seeds: bool,
     /// One warning a second about refused connections.
     refusals: LogLimit,
     /// The players whose machines run a listed room's race, by client.
@@ -112,6 +134,16 @@ pub struct Server {
     bans: BanFile,
     /// Reports against player hosts, and their judging.
     referee: referee::Referee,
+}
+
+/// A seed from the system's random source.
+fn random_seed() -> u64 {
+    use ring::rand::SecureRandom;
+    let mut bytes = [0u8; 8];
+    ring::rand::SystemRandom::new()
+        .fill(&mut bytes)
+        .expect("the system's random source works");
+    u64::from_le_bytes(bytes)
 }
 
 /// A fresh 128-bit token, hex.
@@ -153,6 +185,7 @@ impl Server {
 
     fn on(listener: Listener, config: Config, runner: Box<dyn Runner>) -> Self {
         let races = (0..config.rooms.race_slots).map(|_| None).collect();
+        let draws_seeds = config.rooms.seed.is_none();
         Self {
             listener,
             rooms: Rooms::new(config.rooms),
@@ -164,6 +197,7 @@ impl Server {
             started: Instant::now(),
             max_connections: config.max_connections,
             max_per_address: config.max_per_address,
+            draws_seeds,
             refusals: LogLimit::default(),
             hosts: BTreeMap::new(),
             probes: Vec::new(),
@@ -236,13 +270,29 @@ impl Server {
         while let Some(mut link) = self.listener.accept() {
             log::debug!("lobby: connection from {}", link.peer());
             let ip = link.peer().ip();
+            // Before the hello, so a session token cannot take a banned address back in.
+            if let Some(refused) = self.bans.bans().address_banned(ip, SystemTime::now()) {
+                let text = banned_text(&refused);
+                self.refusals
+                    .warn(|| format!("lobby: refused {ip}: {text}"));
+                link.send_lobby(&Message::Rejected {
+                    code: Refusal::Banned,
+                    text,
+                });
+                continue;
+            }
+            let net = subnet(ip);
             let held = self.joining.len() + self.clients.len();
             let held_by_ip = self
                 .joining
                 .iter()
-                .filter(|p| p.link.peer().ip() == ip)
+                .filter(|p| subnet(p.link.peer().ip()) == net)
                 .count()
-                + self.clients.values().filter(|c| c.ip == ip).count();
+                + self
+                    .clients
+                    .values()
+                    .filter(|c| subnet(c.ip) == net)
+                    .count();
             if held >= self.max_connections || held_by_ip >= self.max_per_address {
                 let what = if held >= self.max_connections {
                     format!(
@@ -284,11 +334,11 @@ impl Server {
                     token,
                     key,
                 }) => self.hello(pending.link, protocol, &name, titles, &token, key),
-                Ok(other) => {
+                Ok(_) => {
                     let mut link = pending.link;
                     link.send_lobby(&Message::Rejected {
                         code: Refusal::BadName,
-                        text: format!("expected a lobby hello, got {other:?}"),
+                        text: "expected a lobby hello".to_string(),
                     });
                 }
                 Err(_) if matches!(Control::decode(&bytes), Ok(Control::Hello { .. })) => {
@@ -310,6 +360,31 @@ impl Server {
         }
     }
 
+    /// Puts out everyone whose address the ban file now names. A race already running in its
+    /// own process is not cut.
+    fn drop_banned(&mut self) {
+        let now = SystemTime::now();
+        let bans = self.bans.bans();
+        let banned: Vec<(ClientId, String)> = self
+            .clients
+            .iter()
+            .filter_map(|(id, client)| {
+                let refused = bans.address_banned(client.ip, now)?;
+                Some((*id, banned_text(&refused)))
+            })
+            .collect();
+        for (id, text) in banned {
+            log::info!("lobby: client {id} put out: {text}");
+            self.rooms.disconnect(id);
+            if let Some(mut client) = self.clients.remove(&id) {
+                client.link.send_lobby(&Message::Rejected {
+                    code: Refusal::Banned,
+                    text,
+                });
+            }
+        }
+    }
+
     fn hello(
         &mut self,
         mut link: WtLink,
@@ -319,6 +394,15 @@ impl Server {
         token_in: &str,
         key: [u8; 32],
     ) {
+        // Again here: the ban may have landed while this connection was still silent.
+        let ip = link.peer().ip();
+        if let Some(refused) = self.bans.bans().address_banned(ip, SystemTime::now()) {
+            link.send_lobby(&Message::Rejected {
+                code: Refusal::Banned,
+                text: banned_text(&refused),
+            });
+            return;
+        }
         if protocol != PROTOCOL {
             link.send_lobby(&Message::Rejected {
                 code: Refusal::Version,
@@ -344,6 +428,7 @@ impl Server {
                     link: Box::new(link),
                     ip,
                     log: LogLimit::default(),
+                    budget: message_budget(),
                     token: token_in.to_string(),
                     dropped: None,
                     host_asked: None,
@@ -367,6 +452,7 @@ impl Server {
                         link: Box::new(link),
                         ip,
                         log: LogLimit::default(),
+                        budget: message_budget(),
                         token: token(),
                         dropped: None,
                         host_asked: None,
@@ -433,7 +519,11 @@ impl Server {
             let mut incoming = Vec::new();
             if let Some(client) = self.clients.get_mut(&id) {
                 gone = client.link.closed();
-                while let Some(message) = client.link.recv_lobby() {
+                while client.budget.has(Instant::now()) {
+                    let Some(message) = client.link.recv_lobby() else {
+                        break;
+                    };
+                    client.budget.take(Instant::now());
                     match message {
                         Ok(message) => incoming.push(message),
                         Err(e) => client.log.warn(|| format!("lobby: client {id}: {e}")),
@@ -500,8 +590,7 @@ impl Server {
                 "lobby: race slot {slot} is not free for room {}",
                 launch.room
             );
-            self.rooms
-                .launch_failed(launch.room, "its race slot is not free");
+            self.rooms.launch_failed(launch.room);
             return;
         }
         let seats: Vec<(ClientId, String, String)> = launch
@@ -509,8 +598,12 @@ impl Server {
             .iter()
             .map(|(id, name)| (*id, name.clone(), token()))
             .collect();
+        let mut params = launch.params;
+        if self.draws_seeds {
+            params.seed = random_seed();
+        }
         let job = RaceJob {
-            params: launch.params,
+            params,
             seats: seats
                 .iter()
                 .map(|(_, n, t)| (n.clone(), t.clone()))
@@ -533,7 +626,7 @@ impl Server {
             }
             Err(why) => {
                 log::warn!("lobby: room {} could not race: {why}", launch.room);
-                self.rooms.launch_failed(launch.room, &why);
+                self.rooms.launch_failed(launch.room);
             }
         }
     }

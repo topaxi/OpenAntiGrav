@@ -131,6 +131,38 @@ fn races(offer: &Offer) -> Vec<(Planned, usize, bool)> {
     ]
 }
 
+/// The lobby refuses what its offer lacks, so the picks a client opens on must be in it: the
+/// title's own default ship and circuit, and the RACE page's first speed class.
+fn the_offer_takes_the_clients_opening_picks(name: &str, offer: &Offer) {
+    let title = oag_source::title::ALL
+        .iter()
+        .find(|title| title.name == offer.title)
+        .expect("a known title");
+    let team = title.race.team;
+    assert!(
+        offer.teams.iter().any(|t| t.eq_ignore_ascii_case(team)),
+        "{name}: default team {team} not in {:?}",
+        offer.teams
+    );
+    assert!(
+        offer
+            .classes
+            .iter()
+            .any(|c| c.eq_ignore_ascii_case("venom")),
+        "{name}: {:?}",
+        offer.classes
+    );
+    let entry = |track: &str| {
+        let track = track.trim_start_matches('/').replace('\\', "/");
+        track.to_ascii_lowercase()
+    };
+    let track = entry(title.race.track);
+    assert!(
+        offer.tracks.iter().any(|t| entry(t) == track),
+        "{name}: default circuit {track} not offered",
+    );
+}
+
 /// Extracts `source` for the one race of [`races`] at `which`, requires it to load identically
 /// from the result, then flies it from both and compares every tick. Each race is its own test
 /// (and its own extraction, so the extraction is proven to serve that race alone), because one
@@ -153,6 +185,7 @@ fn check(source: &Path, name: &str, which: usize) {
     assert!(report.gaps.is_empty(), "{name}: {:#?}", report.gaps);
     assert_eq!(report.loaded, 1, "{name}: {:#?}", report.refused);
     let offer = oag_net::extract::offer(&source).expect("offers");
+    the_offer_takes_the_clients_opening_picks(name, &offer);
     let (planned, ticks, to_the_finish) = races(&offer).swap_remove(which);
     let params = planned.params;
     // The races `extract` loaded to prove the extraction are the ones flown: a race is loaded
@@ -225,4 +258,101 @@ per_title! {
     hd: "hdfury-ps3-eu-dec.iso";
     wipeout_2048: "data/extracted/vita";
     omega: "data/extracted/ps4";
+}
+
+/// The race of `params` from `source`, flown with everyone on the autopilot so that the whole
+/// grid drives: the hash after each tick.
+fn flown(source: &str, params: &RaceParams, ticks: usize) -> Vec<u64> {
+    let (race, _) = oag_net::race::load(params, source).expect("loads");
+    hashes(race, params, ticks, true)
+}
+
+/// Two pressings of one title race alike when a lobby serving one is joined from the other: the
+/// same offer, and the same state hash at every tick. `OAG_SWEEP=1` walks every circuit in
+/// every class instead of the three races above.
+fn check_regions(title: &str, which: usize) {
+    let (Some(eu), Some(usa)) = (
+        oag_testdata::image(&format!("{title}-psp-eu.chd")),
+        oag_testdata::image(&format!("{title}-psp-usa.chd")),
+    ) else {
+        return;
+    };
+    let (eu, usa) = (eu.display().to_string(), usa.display().to_string());
+    let offer = oag_net::extract::offer(&eu).expect("offers");
+    let theirs = oag_net::extract::offer(&usa).expect("offers");
+    assert_ne!(offer.serial, theirs.serial, "two pressings, not one twice");
+    assert_eq!(
+        (&offer.tracks, &offer.zone_tracks, &offer.teams, &offer.pool),
+        (
+            &theirs.tracks,
+            &theirs.zone_tracks,
+            &theirs.teams,
+            &theirs.pool
+        )
+    );
+    assert_eq!(offer.classes, theirs.classes);
+    let planned = if std::env::var_os("OAG_SWEEP").is_some() {
+        let base = races(&offer).swap_remove(2).0.params;
+        let mut all = Vec::new();
+        for track in &offer.tracks {
+            for class in &offer.classes {
+                all.push((
+                    Planned {
+                        label: format!("{track} {class}"),
+                        params: RaceParams {
+                            track: track.clone(),
+                            class: class.clone(),
+                            weapons: true,
+                            ..base.clone()
+                        },
+                    },
+                    LONG,
+                ));
+            }
+        }
+        all
+    } else {
+        let (planned, ticks, _) = races(&offer).swap_remove(which);
+        let params = RaceParams {
+            weapons: true,
+            ..planned.params
+        };
+        vec![(Planned { params, ..planned }, ticks)]
+    };
+    let mut differed = Vec::new();
+    for (planned, ticks) in &planned {
+        let a = flown(&eu, &planned.params, *ticks);
+        let b = flown(&usa, &planned.params, *ticks);
+        assert!(a.windows(2).any(|w| w[0] != w[1]), "{}", planned.label);
+        if a != b {
+            let at = a.iter().zip(&b).position(|(a, b)| a != b);
+            differed.push((planned.label.clone(), at));
+        }
+    }
+    println!("{} race(s) compared", planned.len());
+    assert!(differed.is_empty(), "{differed:?}");
+}
+
+#[test]
+#[ignore = "needs data/images"]
+fn pulse_psp_eu_and_usa_race_alike_on_the_first_circuit() {
+    check_regions("pulse", 0);
+}
+
+#[test]
+#[ignore = "needs data/images"]
+fn pulse_psp_eu_and_usa_race_alike_to_the_finish_line() {
+    check_regions("pulse", 1);
+}
+
+#[test]
+#[ignore = "needs data/images"]
+fn pulse_psp_eu_and_usa_race_alike_with_a_full_grid_of_people() {
+    check_regions("pulse", 2);
+}
+
+#[test]
+#[ignore = "needs data/images"]
+fn pure_psp_eu_and_usa_race_alike_with_a_full_grid_of_people() {
+    check_regions("pure", 2);
 }

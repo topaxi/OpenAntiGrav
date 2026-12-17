@@ -213,8 +213,13 @@ impl Server {
     }
 
     fn refuse_report(&mut self, id: ClientId, room: u32, reporter: &str, why: String) {
-        log::info!("host-log: room {room}: a report by {reporter:?} is refused: {why}");
         if let Some(client) = self.clients.get_mut(&id) {
+            if let Some(held) = client.log.allow(Instant::now()) {
+                log::info!(
+                    "host-log: room {room}: a report by {reporter:?} is refused: {why} ({held} \
+                     held back)"
+                );
+            }
             client.link.send_lobby(&Message::Rejected {
                 code: Refusal::BadHost,
                 text: format!("your report was refused: {why}"),

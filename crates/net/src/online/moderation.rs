@@ -60,6 +60,41 @@ pub const FIRST_BAN: Duration = Duration::from_secs(3600);
 /// operator who wants it gone for good writes a line without `until`.
 pub const LONGEST_BAN: Duration = Duration::from_secs(30 * 24 * 3600);
 
+/// How long after a key's last timed ban ended its timed bans are kept. Their count sets the
+/// next one's length, so this is how long a key's history weighs: a key banned again later
+/// than this starts at [`FIRST_BAN`]. Chosen.
+pub const BAN_HISTORY: Duration = Duration::from_secs(90 * 24 * 3600);
+
+/// How often the file is rewritten without the lines that no longer weigh. Chosen.
+const PRUNE_EVERY: Duration = Duration::from_secs(24 * 3600);
+
+/// The text of a moderation file without the lines that no longer weigh at `now`, `None` when
+/// there is none: an address's ban that has ended, a key's timed bans once the last of them
+/// ended more than [`BAN_HISTORY`] ago, and a strike older than [`STRIKE_WINDOW`], which counts
+/// toward nothing. A permanent ban, a comment and a line that does not parse are left as they
+/// are.
+#[must_use]
+pub fn pruned(text: &str, now: SystemTime) -> Option<String> {
+    let ago = |length: Duration| now.checked_sub(length).unwrap_or(UNIX_EPOCH);
+    let (bans, _) = Bans::parse(text);
+    let weighs = |key: &[u8; 32]| {
+        bans.key_bans(key)
+            .filter_map(|ban| ban.until)
+            .any(|until| until >= ago(BAN_HISTORY))
+    };
+    let spent = |line: &str| match parse_line(line.trim()) {
+        Ok(Entry::Addr(_, ban)) => !ban.active(now),
+        Ok(Entry::Key(key, ban)) => ban.until.is_some() && !weighs(&key),
+        Ok(Entry::Strike(strike)) => strike.at < ago(STRIKE_WINDOW),
+        Err(_) => false,
+    };
+    let kept: String = text
+        .split_inclusive('\n')
+        .filter(|line| !spent(line))
+        .collect();
+    (kept.len() < text.len()).then_some(kept)
+}
+
 /// One ban: why, since when, and until when (`None`: permanent).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ban {
@@ -236,22 +271,25 @@ impl Bans {
         self.strikes.extend(other.strikes);
     }
 
+    /// Why this address may not use the lobby at all at `now`, if it may not. A key ban is
+    /// not asked: it stops hosting only.
+    #[must_use]
+    pub fn address_banned(&self, addr: IpAddr, now: SystemTime) -> Option<Refused<'_>> {
+        refused(self.addr_bans(addr), now)
+    }
+
+    fn addr_bans(&self, addr: IpAddr) -> impl Iterator<Item = &Ban> {
+        let addr = subnet(addr);
+        self.addrs
+            .iter()
+            .filter(move |(a, _)| subnet(*a) == addr)
+            .map(|(_, b)| b)
+    }
+
     /// Why this key or address may not host at `now`, if it may not.
     #[must_use]
     pub fn banned(&self, key: &[u8; 32], addr: IpAddr, now: SystemTime) -> Option<Refused<'_>> {
-        let addr = canonical(addr);
-        let on_key = self.key_bans(key);
-        let on_addr = self
-            .addrs
-            .iter()
-            .filter(move |(a, _)| *a == addr)
-            .map(|(_, b)| b);
-        longest(on_key.chain(on_addr), now).map(|ban| Refused {
-            reason: &ban.reason,
-            left: ban
-                .until
-                .map(|until| until.duration_since(now).unwrap_or_default()),
-        })
+        refused(self.key_bans(key).chain(self.addr_bans(addr)), now)
     }
 
     /// The ban on `key` that refuses at `now`, if there is one (a permanent one first, else the
@@ -322,6 +360,16 @@ impl Bans {
 fn longest<'a>(bans: impl Iterator<Item = &'a Ban>, now: SystemTime) -> Option<&'a Ban> {
     bans.filter(|ban| ban.active(now))
         .max_by_key(|ban| (ban.until.is_none(), ban.until))
+}
+
+/// The refusal the longest active ban of `bans` gives at `now`.
+fn refused<'a>(bans: impl Iterator<Item = &'a Ban>, now: SystemTime) -> Option<Refused<'a>> {
+    longest(bans, now).map(|ban| Refused {
+        reason: &ban.reason,
+        left: ban
+            .until
+            .map(|until| until.duration_since(now).unwrap_or_default()),
+    })
 }
 
 /// The most strikes that pair a distinct race with a distinct reporter: a maximum matching
@@ -458,6 +506,18 @@ pub(crate) fn canonical(addr: IpAddr) -> IpAddr {
     }
 }
 
+/// What one holder of addresses is counted and banned as: an IPv4 address whole, an IPv6
+/// address by its /64, since one person is handed that many. The mapped form is unmapped first,
+/// or every IPv4 peer of a dual-stack socket would share `::/64`.
+pub(crate) fn subnet(addr: IpAddr) -> IpAddr {
+    match canonical(addr) {
+        IpAddr::V4(v4) => IpAddr::V4(v4),
+        IpAddr::V6(v6) => IpAddr::V6(std::net::Ipv6Addr::from_bits(
+            v6.to_bits() & !u128::from(u64::MAX),
+        )),
+    }
+}
+
 /// A moderation file on disk, read again when its modification time moves.
 #[derive(Debug)]
 pub struct BanFile {
@@ -466,6 +526,8 @@ pub struct BanFile {
     /// The file's modification time and length when it was last read.
     seen: Option<(SystemTime, u64)>,
     looked: Option<Instant>,
+    /// When the spent lines were last taken out.
+    pruned: Option<Instant>,
     /// Lines the lobby made that are in no file (no path, or the write failed): read with the
     /// file every time, so they hold until a restart.
     unwritten: String,
@@ -481,6 +543,7 @@ impl BanFile {
             bans: Bans::default(),
             seen: None,
             looked: None,
+            pruned: None,
             unwritten: String::new(),
         };
         file.refresh();
@@ -502,10 +565,15 @@ impl BanFile {
             return false;
         }
         self.looked = Some(Instant::now());
+        let prune = self.pruned.is_none_or(|at| at.elapsed() >= PRUNE_EVERY);
+        if prune {
+            self.pruned = Some(Instant::now());
+            self.prune(&path, SystemTime::now());
+        }
         let modified = std::fs::metadata(&path)
             .and_then(|meta| Ok((meta.modified()?, meta.len())))
             .ok();
-        if modified == self.seen {
+        if modified == self.seen && !prune {
             return false;
         }
         self.seen = modified;
@@ -521,6 +589,31 @@ impl BanFile {
             );
         }
         changed
+    }
+
+    /// Rewrites the file, and the lines held in memory, without the spent ones.
+    fn prune(&mut self, path: &Path, now: SystemTime) {
+        if let Some(kept) = pruned(&self.unwritten, now) {
+            self.unwritten = kept;
+        }
+        let stat = || std::fs::metadata(path).and_then(|m| Ok((m.modified()?, m.len())));
+        let before = stat().ok();
+        let Ok(text) = std::fs::read_to_string(path) else {
+            return;
+        };
+        let Some(kept) = pruned(&text, now) else {
+            return;
+        };
+        // An operator's save between the read and the write would be lost: leave it for the
+        // next pass.
+        if stat().ok() != before {
+            self.pruned = None;
+            return;
+        }
+        match oag_io::write(path, kept.as_bytes()) {
+            Ok(()) => log::info!("lobby: dropped spent lines from {}", path.display()),
+            Err(e) => log::warn!("lobby: could not rewrite {}: {e}", path.display()),
+        }
     }
 
     /// Records a proven case against a host and, if its strikes now reach [`STRIKES_TO_BAN`],

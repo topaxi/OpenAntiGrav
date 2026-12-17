@@ -322,6 +322,17 @@ fn a_pulse_race_hud_captions_come_out_in_portuguese() {
     assert_eq!(load("English").hud.strings.get("IG_HUD_LAP"), Some("Lap"));
 }
 
+/// Every character an online lobby takes in a name draws in the face, a blank excepted
+/// (`oag_net::online::rooms::names`): the letters and digits in either case, `-`, `_`, `.`.
+fn the_face_draws_a_lobby_name(font: &oag_texture::fnt::Font, face: &str) {
+    let atlas = oag_ui::font::Atlas::from_font(font);
+    let undrawn: String = ('!'..='~')
+        .filter(|c| c.is_ascii_alphanumeric() || "-_.".contains(*c))
+        .filter(|c| atlas.cell(*c).is_none())
+        .collect();
+    assert_eq!(undrawn, "", "{face}: name characters that draw nothing");
+}
+
 const WANT: &str = "ãõçáéíóúâêôàÃÕÇÁÉÍÓÚÂÊÔÀ";
 
 #[test]
@@ -350,6 +361,7 @@ fn every_title_draws_the_brazilian_letters_except_c_cedilla_in_two_hud_faces() {
                 continue;
             }
             let font = opened.archives.read_font(file).expect("the face reads");
+            the_face_draws_a_lobby_name(&font, &format!("{tag} {role} {file}"));
             let missing: String = WANT
                 .chars()
                 .filter(|c| {

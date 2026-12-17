@@ -3566,6 +3566,7 @@ dependencies = [
  "oag-core",
  "oag-ext-abi",
  "oag-gameplay",
+ "oag-io",
  "oag-log",
  "oag-mod",
  "oag-modhost",

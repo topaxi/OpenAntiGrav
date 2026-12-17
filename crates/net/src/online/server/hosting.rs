@@ -9,11 +9,11 @@ use std::time::SystemTime;
 
 use web_time::{Duration, Instant};
 
-use super::{Server, token};
+use super::{Server, random_seed, token};
 use crate::online::hostkey;
-use crate::online::moderation::canonical;
+use crate::online::moderation::{canonical, subnet};
 use crate::online::race_proc::QUIET_TIMEOUT;
-use crate::online::rooms::{ClientId, HOST_LEFT_RACING, Launch};
+use crate::online::rooms::{ClientId, HOST_LEFT_RACING, Launch, offered};
 use crate::wire::board::Board;
 use crate::wire::online::{HostOffer, Message, RaceJob, Refusal, RoomSettings};
 
@@ -74,27 +74,20 @@ fn host_part(addr: IpAddr) -> String {
     }
 }
 
-/// A seed from the system's random source.
-fn random_seed() -> u64 {
-    use ring::rand::SecureRandom;
-    let mut bytes = [0u8; 8];
-    ring::rand::SystemRandom::new()
-        .fill(&mut bytes)
-        .expect("the system's random source works");
-    u64::from_le_bytes(bytes)
-}
-
 pub(super) fn short(key: &[u8; 32]) -> String {
     crate::wt::hex(&key[..8])
 }
 
 impl Server {
     fn refuse_host(&mut self, id: ClientId, code: Refusal, text: String) {
-        log::info!(
-            "host-log: refused client {id} ({:?}): {code:?}: {text}",
-            self.rooms.name(id).unwrap_or_default()
-        );
+        let name = self.rooms.name(id).unwrap_or_default().to_string();
         if let Some(client) = self.clients.get_mut(&id) {
+            // One line a second a person: a stranger may ask as often as their link is read.
+            if let Some(held) = client.log.allow(Instant::now()) {
+                log::info!(
+                    "host-log: refused client {id} ({name:?}): {code:?}: {text} ({held} held back)"
+                );
+            }
             client.link.send_lobby(&Message::Rejected { code, text });
         }
     }
@@ -138,8 +131,10 @@ impl Server {
             let text = format!("this lobby lists {MAX_HOSTED_ROOMS} player-hosted games already");
             return self.refuse_host(id, Refusal::Full, text);
         }
-        let from_here = self.hosts.values().filter(|h| h.addr.ip() == ip).count()
-            + self.probes.iter().filter(|p| p.addr.ip() == ip).count();
+        let net = subnet(ip);
+        let hosted = self.hosts.values().map(|h| h.addr.ip());
+        let probed = self.probes.iter().map(|p| p.addr.ip());
+        let from_here = hosted.chain(probed).filter(|ip| subnet(*ip) == net).count();
         if from_here >= MAX_HOSTED_PER_ADDRESS {
             let text =
                 format!("{MAX_HOSTED_PER_ADDRESS} games are hosted from your address already");
@@ -231,8 +226,8 @@ impl Server {
         let room = launch.room;
         let host = launch.seats.first().map(|(id, _)| *id);
         let (Some(host), true) = (host, host.is_some_and(|id| self.hosts.contains_key(&id))) else {
-            self.rooms
-                .launch_failed(room, "the room's host is not registered");
+            log::warn!("lobby: room {room}'s host is not registered");
+            self.rooms.launch_failed(room);
             return;
         };
         let seats: Vec<(ClientId, String, String)> = launch
@@ -346,8 +341,16 @@ impl Server {
             return;
         }
         self.hosted.remove(&room);
-        log::info!("host-log: room {room}'s hosted race is over: {reason}");
-        self.rooms.race_over(room, reason, board);
+        // The host's own words: a newline in them must not start a line of this log.
+        log::info!(
+            "host-log: room {room}'s hosted race is over: {}",
+            reason.escape_debug()
+        );
+        self.rooms.race_over(
+            room,
+            &offered::host_note(reason),
+            offered::host_board(board),
+        );
     }
 
     /// The hand-off again for a person who took their session over after it went out.
@@ -410,6 +413,7 @@ impl Server {
             }
         }
         if self.bans.refresh() {
+            self.drop_banned();
             let now = SystemTime::now();
             let banned: Vec<(u32, String, [u8; 32], SocketAddr)> = self
                 .hosts

@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result};
 use log::{info, warn};
 use oag_net::online::race_proc::{ChildRunner, Limits, check_race_ports};
-use oag_net::online::rooms::Config as RoomsConfig;
+use oag_net::online::rooms::{Config as RoomsConfig, Offered};
 use oag_net::online::server::{Config, Server};
 use oag_net::server_mods::ServerMods;
 use oag_net::wire::online::Edition;
@@ -90,9 +90,10 @@ pub struct Args {
     /// or without an image (`docs/architecture/adr/0115-online-lobbies-do-not-offer-a-title-whose-official-servers-run.md`).
     #[arg(long)]
     offer_titles_with_official_servers: bool,
-    /// The base of the races' seeds.
-    #[arg(long, default_value_t = 1)]
-    seed: u64,
+    /// For tests only: fixes the base of every server race's seed, so anyone who knows it can
+    /// tell a race's seed. Without it each race draws its own from the system's randomness.
+    #[arg(long)]
+    seed: Option<u64>,
     #[command(flatten)]
     log: oag_log::tool::LogArgs,
 }
@@ -100,16 +101,20 @@ pub struct Args {
 pub fn run(args: &Args) -> Result<()> {
     oag_log::tool::start("oag-server-lobby", "warn,oag=info,oag_net=info", &args.log);
     check_race_ports(args.listen, args.race_listen, args.race_slots).map_err(anyhow::Error::msg)?;
+    if args.seed.is_some() {
+        warn!("--seed is for tests: every race's seed can be told from it");
+    }
     let (folder, mods) = server_mods(args.mods.as_deref())?;
     let mut images = Vec::new();
     let mut editions = Vec::new();
+    let mut offered = Vec::new();
     let sources = if args.images.is_empty() {
         vec![oag_source::source::resolve(None, None)?]
     } else {
         args.images.clone()
     };
     for source in sources {
-        let opened = oag_source::title::open_server_source(&source, Vec::new(), Vec::new())
+        let mut opened = oag_source::title::open_server_source(&source, Vec::new(), Vec::new())
             .with_context(|| {
                 format!("{source} is not a disc or folder of a title this build knows")
             })?;
@@ -132,6 +137,15 @@ pub fn run(args: &Args) -> Result<()> {
             let names: Vec<String> = listed.iter().map(|m| m.label()).collect();
             info!("{} can race {}", opened.title.name, names.join(", "));
         }
+        let offer = oag_net::extract::offer_of(&mut opened);
+        let tracks = offer.tracks.into_iter().chain(offer.zone_tracks).collect();
+        offered.push(Offered {
+            title: opened.title.name.to_string(),
+            tracks,
+            classes: offer.classes,
+            teams: offer.teams,
+            modes: offer.modes.iter().map(|m| m.name().to_string()).collect(),
+        });
         editions.push(Edition {
             installed: listed
                 .iter()
@@ -184,6 +198,7 @@ pub fn run(args: &Args) -> Result<()> {
             min_players: args.min_players,
             countdown_ms: args.countdown_ms,
             titles,
+            offered,
             not_offered: oag_net::online::rooms::not_offered_online(
                 &oag_source::title::ALL,
                 args.offer_titles_with_official_servers,

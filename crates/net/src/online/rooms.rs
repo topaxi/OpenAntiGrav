@@ -38,6 +38,10 @@ pub const MAX_KILL_TARGET: u8 = 25;
 const MAX_LAPS: u8 = 20;
 
 mod choice;
+pub mod names;
+pub mod offered;
+
+pub use offered::Offered;
 
 /// Joins a room's note to what its armed rematch waits for.
 const REMATCH_WAIT: &str = " - rematch, ";
@@ -62,8 +66,13 @@ pub struct Config {
     /// Titles no room may be made in, by `Title::name`, whoever would host it: the ones
     /// [`not_offered_online`] names. Checked on every room, server-run or player-hosted.
     pub not_offered: Vec<String>,
-    /// Mixed with the room id and launch count into the race's seed.
-    pub seed: u64,
+    /// What each title of the server's images offers a room ([`offered`]); a title with no
+    /// entry is held to the shape of a name alone.
+    pub offered: Vec<Offered>,
+    /// `None`: a launch carries no seed and the service draws each race's from the system's
+    /// randomness. A number fixes every seed, for tests: it is mixed with the room id and the
+    /// launch count, so anyone who knows it can tell a race's seed.
+    pub seed: Option<u64>,
     /// How many server races run at once, each on its own slot. A player-hosted room takes none.
     pub race_slots: u8,
 }
@@ -96,7 +105,8 @@ impl Default for Config {
             countdown_ms: 3_000,
             titles: Vec::new(),
             not_offered: Vec::new(),
-            seed: 1,
+            offered: Vec::new(),
+            seed: None,
             race_slots: 1,
         }
     }
@@ -157,6 +167,9 @@ struct Room {
     /// races its owner's edition instead and leaves this empty.
     mods: Vec<RaceMod>,
 }
+
+/// What a member is told when their race could not be run.
+pub const RACE_FAILED: &str = "the server could not run this race";
 
 /// What a member is told when a player-hosted room closes under them.
 pub const HOST_LEFT: &str = "the host left: this game is closed";
@@ -226,19 +239,17 @@ impl Rooms {
     ///
     /// [`Refusal::BadName`]: empty, too long, or another connected person has it.
     pub fn connect(&mut self, id: ClientId, name: &str, titles: Vec<Edition>) -> Result<(), Fail> {
-        let name = name.trim();
-        if name.is_empty() || name.chars().count() > NAME_MAX || name.chars().any(char::is_control)
-        {
+        let Some(name) = names::accept(name) else {
+            return Err(refuse(Refusal::BadName, names::BAD_NAME));
+        };
+        let folded = names::fold(name);
+        if !offered::sound_editions(&titles) {
             return Err(refuse(
-                Refusal::BadName,
-                "a name is 1 to 24 characters with no control characters",
+                Refusal::Content,
+                "your list of titles and mods is larger than this lobby takes",
             ));
         }
-        if self
-            .people
-            .values()
-            .any(|p| p.name.eq_ignore_ascii_case(name))
-        {
+        if self.people.values().any(|p| names::fold(&p.name) == folded) {
             return Err(refuse(Refusal::BadName, "that name is in use"));
         }
         // A build that differs on a title this server races is refused here, by name, instead of
@@ -511,7 +522,7 @@ impl Rooms {
 
     fn is_banned(&self, room: &Room, id: ClientId) -> bool {
         self.name(id)
-            .is_some_and(|name| room.banned.contains(&name.to_lowercase()))
+            .is_some_and(|name| room.banned.contains(&names::fold(name)))
     }
 
     fn snapshot(&self, index: usize) -> Snapshot {
@@ -605,6 +616,7 @@ impl Rooms {
                 return Err(self.content_refusal(id, &settings.title, None, &[]));
             }
         }
+        self.vet_circuit(settings, hosted)?;
         match oag_race::Mode::from_name(&settings.mode) {
             None => return Err(refuse(Refusal::BadSettings, "unknown race mode")),
             // Detonator: "single player only" (`Mode::max_people`).
@@ -699,7 +711,8 @@ impl Rooms {
         }
         let result = match message {
             Message::ListRooms => {
-                let rooms = self.list(id);
+                let mut rooms = self.list(id);
+                offered::fit_list(&mut rooms);
                 self.say(id, Message::Rooms(rooms));
                 Ok(())
             }
@@ -722,9 +735,9 @@ impl Rooms {
                     Err(refuse(Refusal::NotInRoom, "you are not in a room"))
                 }
             }
-            other => Err(refuse(
+            _ => Err(refuse(
                 Refusal::BadSettings,
-                &format!("a client cannot send {other:?}"),
+                "a client cannot send that message",
             )),
         };
         if let Err((code, text)) = result {
@@ -924,6 +937,12 @@ impl Rooms {
         let mut kicked = Vec::new();
         let room = &mut self.rooms[index];
         let changed = room.settings != settings;
+        // A ship of one title is no pick in another, and a rematch would carry it over.
+        if room.settings.title != settings.title {
+            for member in &mut room.members {
+                member.team.clear();
+            }
+        }
         room.settings = settings.clone();
         if let Some(choice) = &choice {
             room.mods.clone_from(&choice.mods);
@@ -975,6 +994,8 @@ impl Rooms {
         if ready && team.is_empty() {
             return Err(refuse(Refusal::NotReady, "pick a ship first"));
         }
+        let title = self.rooms[index].settings.title.clone();
+        self.vet_team(id, &title, team)?;
         match self.rooms[index].stage {
             Stage::Open => {}
             Stage::Queued | Stage::Countdown { .. } if !ready => {
@@ -1072,15 +1093,12 @@ impl Rooms {
                 "nobody can be removed once the race is starting",
             ));
         }
-        let wanted = name.to_lowercase();
+        let wanted = names::fold(name);
         let target = self.rooms[index]
             .members
             .iter()
             .map(|m| m.client)
-            .find(|&client| {
-                self.name(client)
-                    .is_some_and(|n| n.to_lowercase() == wanted)
-            });
+            .find(|&client| self.name(client).is_some_and(|n| names::fold(n) == wanted));
         let Some(target) = target else {
             return Err(refuse(
                 Refusal::NotInRoom,
@@ -1256,13 +1274,10 @@ impl Rooms {
         self.try_rematch(index);
     }
 
-    /// The race for `room` could not be brought up (the runner failed): same as it ending.
-    pub fn launch_failed(&mut self, room: u32, reason: &str) {
-        self.race_over(
-            room,
-            &format!("the race could not start: {reason}"),
-            Board::default(),
-        );
+    /// The race for `room` could not be brought up (the runner failed): same as it ending,
+    /// with one fixed line. Why is the server's log's, since it names files of this machine.
+    pub fn launch_failed(&mut self, room: u32) {
+        self.race_over(room, RACE_FAILED, Board::default());
     }
 
     /// Whether the room's race is up (the hand-off was sent): its members read `Racing`.
@@ -1373,7 +1388,10 @@ impl Rooms {
             mode: room.settings.mode.clone(),
             difficulty: "elite".to_string(),
             scheme: "veteran".to_string(),
-            seed: self.config.seed ^ (u64::from(room.id) << 32) ^ self.launches,
+            seed: self
+                .config
+                .seed
+                .map_or(0, |seed| seed ^ (u64::from(room.id) << 32) ^ self.launches),
             people: u8::try_from(seats.len()).unwrap_or(MAX_PLAYERS),
             opponents: room.settings.opponents,
             weapons: room.settings.weapons,

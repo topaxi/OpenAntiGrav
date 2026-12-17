@@ -71,7 +71,7 @@ fn a_race_that_crashes_frees_its_slot() {
     let (mut rooms, [a, _, c, _]) = pooled(2);
     start(&mut rooms, &[1, 3, 5]);
     launches(&mut rooms, 0);
-    rooms.launch_failed(a, "the race process exited with status 3");
+    rooms.launch_failed(a);
     rooms.take_outbox();
     assert_eq!(launches(&mut rooms, 5_000), [(c, Some(0))]);
 }

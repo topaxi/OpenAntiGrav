@@ -64,12 +64,18 @@ impl Budget {
         }
     }
 
-    /// Takes one token at `now`; `false` when the bucket is empty.
-    pub fn take(&mut self, now: Instant) -> bool {
+    /// Whether a token is there at `now`, taking none: asked before something is read off a
+    /// queue, so what is over budget waits there instead of being lost.
+    pub fn has(&mut self, now: Instant) -> bool {
         let since = now.saturating_duration_since(self.at).as_secs_f64();
         self.at = now;
         self.tokens = (self.tokens + since * self.rate).min(self.burst);
-        if self.tokens >= 1.0 {
+        self.tokens >= 1.0
+    }
+
+    /// Takes one token at `now`; `false` when the bucket is empty.
+    pub fn take(&mut self, now: Instant) -> bool {
+        if self.has(now) {
             self.tokens -= 1.0;
             true
         } else {
