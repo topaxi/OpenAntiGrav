@@ -584,7 +584,7 @@ landing on them.
 (`0x815163f0`) holds `0x813ebb21` there, `GameModeSpeedLapRace_GetRecordedResult` (`0x813ebb20`):
 with no laps (`+0x18c < 1`, the speed laps) it is the halfword at `+0x448`, the best lap time
 kept on the event, `0xffff` while there is none; `FUN_812c03fc` writes that record when a run
-beats it. With laps (the time trials) it is a clamp of the total at `+0x520`. The base class's
+beats it. With laps (the time trials) it loads the total at `+0x520`. The base class's
 slot (`0x813ea1d5`, `movs r0, #0`) is not the one the speed laps use. So a reached speed lap is
 green once a lap time is recorded on it, whatever it earned, and grey before.
 
@@ -592,9 +592,9 @@ green once a lap time is recorded on it, whatever it earned, and grey before.
 in for the record (**chosen, not measured**: a run that ended with no lap done also turns the
 button green). `Frontend::set_recorded_events`, filled by `boot::reveals2048::refresh`;
 `vita_2048_menu_walk_ground_truth::a_speed_lap_with_a_recorded_run_turns_green_on_the_map`.
-**Omega: checked, applies**: its hosted map runs the same fold
-(`app/session/hosted_map.rs`), so its speed laps follow this rule too. The slot was not read in
-Omega's executable.
+**Omega: ported**: its hosted map runs the same fold (`app/session/hosted_map.rs`,
+`boot::reveals2048::refresh`, tested by the walk above on 2048's data), so its speed laps follow
+this rule too. The slot was not read in Omega's executable.
 
 | Address | Name | Conf | Evidence |
 | --- | --- | --- | --- |

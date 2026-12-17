@@ -1094,10 +1094,10 @@ options are HD's menu). Tests:
 build's `controls` page, the player's actual bindings. The disc's
 `OptionsControlsConfig` is a `vitacontrols` picture of the Vita's own buttons with
 the motion list, wrong for a rebound pad or a keyboard, so it is not drawn. Back
-from the page returns to `OptionsControls` with the back stack it had
-(`Frontend::return_to_mode_grid`). The `Motion Sensor` list is drawn only under
+from the page returns to `OptionsControls` with the back stack it had and the values
+the option panels showed (`Frontend::return_to_mode_grid`). The `Motion Sensor` list is drawn only under
 `--original-menu`: nothing here reads it. The bindings page lists keyboard keys
-only (pad mapping is fixed). **Omega: checked, differs** (HD's menu). Tests:
+only: `oag_input::bindings` is a key table, and no pad button can be rebound. **Omega: checked, differs** (HD's menu). Tests:
 `vita_2048_options_ground_truth::options_controls_view_config_opens_the_bindings_page_and_comes_back`,
 `drive_ground_truth::screens::the_2048_view_config_page_returns_to_the_controls_panel`.
 
@@ -1106,10 +1106,12 @@ only (pad mapping is fixed). **Omega: checked, differs** (HD's menu). Tests:
 2026-12-17, release build, `PCSF00007`, 24 logical cores, load average 43 to 53, timers
 removed after. The nine canvas button shapes (with their glyphs) cost **375 to 388 ms of
 CPU** one after another (final cup 100 ms, cup, trophy and triangle 55 to 67 ms each),
-390 to 466 ms of wall time; the lattice and ground cells before them about 75 ms. It is not
-a frame-thread cost: the sprite sheet is composed once, in `boot::load_shell` on the main
-thread before the window opens, so it delays the launch and drops no frame, and no worker
-takes sheet art. The shapes are baked side by side (`oag_thread::par_map`): **131 to
+390 to 466 ms of wall time; the lattice and ground cells before them about 75 ms. The sheet
+is composed once, in `boot::load_shell`, on the main thread. Started on a named source it
+runs before the window opens; picked from the disc chooser it runs inside one frame
+(`Session::finish_launcher` calls `Prepare::windowed`), where it lengthens a load that
+already stalls that frame for about a second. No worker composes sheet art, so it was not
+moved off that thread; the shapes are baked side by side (`oag_thread::par_map`): **131 to
 240 ms of wall time** under the same load (one after another in a browser).
 
 **Chosen, not measured, to review** (every case where the disc authors nothing): the pad

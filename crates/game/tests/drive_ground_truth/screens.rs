@@ -660,3 +660,27 @@ fn the_2048_view_config_page_returns_to_the_controls_panel() {
     );
     assert!(run.output.status.success(), "{}", run.stderr());
 }
+
+/// Under `controls.menu_back=triangle` the two face buttons trade jobs on 2048's screens, and the
+/// hint drawn with the triangle's glyph is the one that goes back.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_2048_hints_follow_menu_back_triangle() {
+    let Some(source) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
+        return;
+    };
+    let run = super::drive_run(
+        &source,
+        "vita-menu-back",
+        "config controls.menu_back=triangle; ticks 60; press cross; ticks 200; press start; \
+         ticks 120; press start; ticks 120; expect frontend=GameModeChoice; press cross; \
+         ticks 200; press circle; ticks 120; expect frontend=Home; press triangle; ticks 120; \
+         expect frontend=newFEshell; draw; click hint triangle; ticks 120; \
+         expect frontend=GameModeChoice",
+        None,
+        &[],
+        &[],
+        false,
+    );
+    assert!(run.output.status.success(), "{}", run.stderr());
+}

@@ -87,6 +87,10 @@ fn options_controls_view_config_opens_the_bindings_page_and_comes_back() {
         press_release(&mut frontend, &mut input, Button::Right);
     }
     press_release(&mut frontend, &mut input, Button::Cross);
+    // A choice made on another panel is still shown after the round trip.
+    press_release(&mut frontend, &mut input, Button::Right);
+    let camera = frontend.camera_choice();
+    assert!(camera.is_some(), "the camera list moved");
     press_release(&mut frontend, &mut input, Button::Circle);
     press_release(&mut frontend, &mut input, Button::Right);
     press_release(&mut frontend, &mut input, Button::Right);
@@ -125,6 +129,7 @@ fn options_controls_view_config_opens_the_bindings_page_and_comes_back() {
             "tap {tapped}"
         );
         assert_eq!(page(&frontend), None);
+        assert_eq!(frontend.camera_choice(), camera, "tap {tapped}");
     }
     frontend.use_original_controls();
     assert!(boxes(&frontend) > 1, "the original's motion list");
