@@ -382,6 +382,12 @@ pub mod craft {
             == Some(true)
     }
 
+    /// [`grid_craft`] and [`shuffles_grid`], what a launch takes of the event's grid.
+    #[must_use]
+    pub fn authored_grid(document: &Document, event: &Instance) -> (Vec<Option<String>>, bool) {
+        (grid_craft(document, event), shuffles_grid(event))
+    }
+
     /// Which of [`crate::race::SHIP_TYPES`] `event`'s own four
     /// `M_bPrevent*Ships` flags forbid, in that table's own order. Every flag
     /// defaults to allowed (`false`/absent) - 135 of 141 events return all

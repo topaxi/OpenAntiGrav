@@ -239,8 +239,8 @@ fn resolve(options: &Options, event_name: &str) -> Result<(Options, EventPlan)> 
     // resolve keeps `roster::grid`'s own fallback, so an event authoring
     // fewer than all seven still gets the rest filled in rather than left
     // empty.
-    resolved.grid_teams = oag_2048::campaign::craft::grid_craft(&doc, instance);
-    resolved.shuffle_grid = oag_2048::campaign::craft::shuffles_grid(instance);
+    (resolved.grid_teams, resolved.shuffle_grid) =
+        oag_2048::campaign::craft::authored_grid(&doc, instance);
     resolved.campaign_event = Some(event_name.to_string());
 
     // `GameModeBase_Apply` copies the event's level to the global `Ship_SetShield` indexes the
