@@ -4,6 +4,7 @@ use oag_net::wire::online::Refusal;
 
 use super::flow::{Failure, Flow};
 use crate::app::overlay::Prompt;
+use crate::online_screen::Viewer;
 
 use super::*;
 
@@ -291,33 +292,8 @@ impl Session {
         }
         // The pick is the ready, once in the room; an edit clears it and it goes again. It
         // carries the Pilot Assist level this person flies with if the room allows it.
-        let assist = self.settings.controls.pilot_assist;
-        if matches!(online.step, Step::Room)
-            && let Some(lobby) = &mut online.lobby
-        {
-            let me = lobby.name.clone();
-            let mine_ready = lobby
-                .room
-                .as_ref()
-                .and_then(|room| room.members.iter().find(|m| Some(&m.name) == me.as_ref()))
-                .map(|m| m.ready);
-            // A pick is only taken while the room is open: one sent into a room whose race is
-            // still running is refused, and would never be sent again.
-            let open = lobby
-                .room
-                .as_ref()
-                .is_some_and(|room| room.phase == oag_net::wire::online::Phase::Open);
-            if !open {
-                online.pick_sent = false;
-            }
-            if open && mine_ready == Some(false) && !online.team.is_empty() && !online.pick_sent {
-                lobby.ready(&online.team, true, assist);
-                online.pick_sent = true;
-            }
-            if mine_ready == Some(true) {
-                online.pick_sent = false;
-            }
-        }
+        let held = self.online_held();
+        online.send_pick(&held, self.settings.controls.pilot_assist);
         // The list is asked for again now and then.
         if matches!(online.step, Step::List)
             && let Some(lobby) = &mut online.lobby
@@ -367,7 +343,11 @@ impl Session {
             (Step::Room, Some(lobby)) => lobby.room.as_ref().map(|room| {
                 let owner = room.members.first().is_some_and(|m| m.owner)
                     && room.members.first().map(|m| &m.name) == lobby.name.as_ref();
-                Rows::Room(Box::new(room.clone()), owner)
+                let viewer = Viewer {
+                    owner,
+                    lacks: held.lacks(room),
+                };
+                Rows::Room(Box::new(room.clone()), viewer)
             }),
             _ => None,
         };
@@ -443,21 +423,27 @@ impl Session {
         {
             match screen_rows {
                 Some(Rows::Rooms(rooms)) => {
-                    crate::online_screen::fill_list(screen, &rooms, &shell.strings, &|entry| {
-                        list_labels
-                            .iter()
-                            .find(|(known, _)| known == entry)
-                            .map(|(_, name)| name.clone())
-                    });
+                    crate::online_screen::fill_list(
+                        screen,
+                        &rooms,
+                        &shell.strings,
+                        &|entry| {
+                            list_labels
+                                .iter()
+                                .find(|(known, _)| known == entry)
+                                .map(|(_, name)| name.clone())
+                        },
+                        Some(&held),
+                    );
                     if let Some(notice) = notice {
                         screen.set_hint(notice);
                     }
                 }
-                Some(Rows::Room(room, owner)) => {
+                Some(Rows::Room(room, viewer)) => {
                     crate::online_screen::fill_room(
                         screen,
                         &room,
-                        owner,
+                        viewer,
                         &shell.strings,
                         &|entry| {
                             track_labels
@@ -528,5 +514,5 @@ impl Session {
 
 enum Rows {
     Rooms(Vec<oag_net::wire::online::RoomInfo>),
-    Room(Box<oag_net::wire::online::Snapshot>, bool),
+    Room(Box<oag_net::wire::online::Snapshot>, Viewer),
 }

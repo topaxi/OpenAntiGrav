@@ -216,4 +216,63 @@ mod hosting {
         assert!(matches!(sent(&mut server)[..], [Message::Leave]));
         assert!(!online.withdrawn);
     }
+
+    /// A room on `track` as `ada`, not the owner, reads it.
+    fn joined(online: &mut Online, server: &mut Loopback, track: &str, ready: bool) {
+        let Message::Room(mut snapshot) = room() else {
+            unreachable!()
+        };
+        snapshot.player_hosted = false;
+        snapshot.settings.track = track.into();
+        snapshot.members[0].ready = ready;
+        server.send_lobby(&welcome());
+        server.send_lobby(&Message::Room(snapshot));
+        online.lobby.as_mut().expect("a lobby").poll().expect("up");
+    }
+
+    const HELD: &str = r"Data\Environments\Talons_Junction\track.vex";
+    const NOT_HELD: &str = r"Data\Environments\Modesto_Heights\track.vex";
+
+    fn held() -> crate::online_screen::Held {
+        crate::online_screen::Held::new([HELD])
+    }
+
+    #[test]
+    fn a_circuit_this_install_has_is_readied_for_and_one_it_lacks_is_not() {
+        for (track, readied) in [(HELD, true), ("", true), (NOT_HELD, false)] {
+            let (mut online, mut server) = in_a_room();
+            online.team = "Feisar".into();
+            joined(&mut online, &mut server, track, false);
+            online.send_pick(&held(), Default::default());
+            online.send_pick(&held(), Default::default());
+            let ready = sent(&mut server)
+                .iter()
+                .filter(|m| matches!(m, Message::Ready { ready: true, .. }))
+                .count();
+            assert_eq!(ready, usize::from(readied), "{track}");
+        }
+    }
+
+    #[test]
+    fn a_ready_standing_for_a_circuit_this_install_lacks_is_taken_back_once() {
+        let (mut online, mut server) = in_a_room();
+        online.team = "Feisar".into();
+        joined(&mut online, &mut server, NOT_HELD, true);
+        online.send_pick(&held(), Default::default());
+        online.send_pick(&held(), Default::default());
+        assert!(matches!(
+            sent(&mut server)[..],
+            [Message::Ready { ready: false, .. }]
+        ));
+    }
+
+    #[test]
+    fn race_again_is_not_asked_of_a_circuit_this_install_lacks() {
+        for (track, asked) in [(HELD, 1), (NOT_HELD, 0)] {
+            let (mut online, mut server) = in_a_room();
+            joined(&mut online, &mut server, track, false);
+            online.rematch(&held());
+            assert_eq!(sent(&mut server).len(), asked, "{track}");
+        }
+    }
 }

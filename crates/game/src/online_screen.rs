@@ -91,6 +91,7 @@ pub fn fill_list(
     rooms: &[RoomInfo],
     strings: &StringTable,
     track_name: &dyn Fn(&str) -> Option<String>,
+    held: Option<&Held>,
 ) {
     screen.set_seats(
         rooms
@@ -106,11 +107,29 @@ pub fn fill_list(
             .collect(),
     );
     screen.set_row_labels(rooms.iter().map(|room| room_label(room, strings)).collect());
+    // Mods the room needs and this machine lacks say their own reason first.
+    let lacks = |room: &RoomInfo| {
+        room.missing.is_empty()
+            && room.differing.is_empty()
+            && held.is_some_and(|held| held.lacks_circuit(&room.settings.track))
+    };
     let notes = rooms
         .iter()
-        .map(|room| Some(room_line(room, strings, track_name)))
+        .map(|room| {
+            Some(if lacks(room) {
+                Lack::Circuit.line(strings)
+            } else {
+                room_line(room, strings, track_name)
+            })
+        })
         .collect();
-    screen.set_notes(notes, rooms.iter().map(|room| !room.joinable).collect());
+    screen.set_notes(
+        notes,
+        rooms
+            .iter()
+            .map(|room| !room.joinable || lacks(room))
+            .collect(),
+    );
 }
 
 /// A room's left-hand text in the list: its owner, and beside the name the PLAYER-HOSTED mark
@@ -267,7 +286,12 @@ const HINT_GLYPHS: usize = 60;
 
 /// The line under a room's title: the room's note, then where the room is.
 #[must_use]
-pub fn room_hint(room: &Snapshot, owner: bool, strings: &StringTable) -> String {
+pub fn room_hint(room: &Snapshot, viewer: Viewer, strings: &StringTable) -> String {
+    // Over the room's note and where it stands: it is why this person cannot ready.
+    if let Some(lack) = viewer.lacks {
+        return lack.line(strings);
+    }
+    let owner = viewer.owner;
     let phase = match room.phase {
         Phase::Open if owner => say(
             strings,
@@ -326,10 +350,11 @@ pub fn room_hint(room: &Snapshot, owner: bool, strings: &StringTable) -> String 
 pub fn fill_room(
     screen: &mut Join,
     room: &Snapshot,
-    owner: bool,
+    viewer: Viewer,
     strings: &StringTable,
     track_name: &dyn Fn(&str) -> Option<String>,
 ) {
+    let owner = viewer.owner;
     screen.set_capacity(usize::from(room.settings.max_players));
     let open = owner && room.phase == Phase::Open;
     screen.set_owner(open.then_some(room.settings.max_players));
@@ -365,7 +390,7 @@ pub fn fill_room(
             .collect(),
         Vec::new(),
     );
-    screen.set_hint(room_hint(room, owner, strings));
+    screen.set_hint(room_hint(room, viewer, strings));
 }
 
 /// The owner's settings rows for `settings`, with the values they say: laps where the mode ends
@@ -480,6 +505,18 @@ pub const MAX_LAPS: u8 = 20;
 pub fn step_max_players(current: i32, by: i32, fewest: i32, most: i32) -> i32 {
     let span = (most - fewest + 1).max(1);
     fewest + (current - fewest + by).rem_euclid(span)
+}
+
+mod held;
+pub use held::{Held, Lack, pick_to_send};
+
+/// Who is looking at a room.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Viewer {
+    /// This person owns it.
+    pub owner: bool,
+    /// What their machine lacks of it.
+    pub lacks: Option<Lack>,
 }
 
 #[cfg(test)]
