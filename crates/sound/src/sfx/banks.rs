@@ -17,7 +17,6 @@ use oag_formats::wwise::name_hash;
 
 use super::CueTables;
 use super::copies::{self, Limits};
-use super::hashed_cues;
 use super::layers::{CueVoice, Program, Timeline};
 use super::pcm_memo::Codec;
 use super::{BankName, Cue};
@@ -872,6 +871,12 @@ impl Banks {
     }
 }
 
+/// [`Banks::cockpit_timelines`] and [`Banks::cockpit_programs`].
+type CockpitTables<'a> = (
+    &'a mut BTreeMap<Cue, Vec<Timeline>>,
+    &'a mut BTreeMap<Cue, Program>,
+);
+
 /// Decodes one cue out of an already-read bank blob into the maps [`Banks`]
 /// keeps, one report line either way ([`load_one`] fills the per-cue tables).
 struct Tables<'a> {
@@ -883,10 +888,7 @@ struct Tables<'a> {
     /// (HD's race cues); `None` where none is built.
     players: Option<&'a mut BTreeMap<Cue, Vec<Timeline>>>,
     /// Where [`Banks::cockpit_timelines`] and [`Banks::cockpit_programs`] go.
-    cockpits: Option<(
-        &'a mut BTreeMap<Cue, Vec<Timeline>>,
-        &'a mut BTreeMap<Cue, Program>,
-    )>,
+    cockpits: Option<CockpitTables<'a>>,
     /// Where a contact cue's per-block timelines go ([`Banks::contacts`]); `None` where the
     /// cues loaded are not the contact cues.
     contacts: Option<&'a mut ContactTimelines>,
