@@ -55,6 +55,8 @@ mod hosting {
             parted: None,
             withdrawn: false,
             families: Default::default(),
+            lobby_way: None,
+            through: None,
             lobby_hash: None,
             key: None,
         };

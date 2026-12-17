@@ -12,7 +12,7 @@
 //! while every slot ([`Config::race_slots`]) is taken waits in a FIFO and is told its place; the room is back to `Open`
 //! when its race ends, picks cleared, its members in it.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use crate::race_mods::{lacking, overall_hash};
 use oag_replay::RaceMod;
@@ -41,6 +41,7 @@ mod choice;
 pub mod closing;
 pub mod names;
 pub mod offered;
+mod reach;
 
 pub use offered::Offered;
 
@@ -177,6 +178,9 @@ pub const HOST_LEFT: &str = "the host left: this game is closed";
 /// What a member is told when a player-hosted race ends because its host went.
 pub const HOST_LEFT_RACING: &str = "the host left: a player-hosted race ends with its host";
 
+/// What a person is told whose game could not reach the host of the room they joined.
+pub const NO_PATH: &str = "this host cannot be reached from your network";
+
 #[derive(Debug, Clone)]
 struct Person {
     name: String,
@@ -200,6 +204,8 @@ pub struct Rooms {
     outbox: Vec<(ClientId, Message)>,
     launches_due: VecDeque<Launch>,
     now: u64,
+    /// Members still finding their way to their host ([`reach`]).
+    reaching: BTreeSet<ClientId>,
     /// The lobby was asked to stop ([`closing`]).
     closing: bool,
 }
@@ -227,6 +233,7 @@ impl Rooms {
             outbox: Vec::new(),
             launches_due: VecDeque::new(),
             now: 0,
+            reaching: BTreeSet::new(),
             closing: false,
         }
     }
@@ -586,7 +593,7 @@ impl Rooms {
                         .map(|p| p.name.clone())
                         .unwrap_or_default(),
                     team: m.team.clone(),
-                    ready: m.ready,
+                    ready: m.ready && !self.reaching.contains(&m.client),
                     owner: i == 0,
                 })
                 .collect(),
@@ -840,6 +847,7 @@ impl Rooms {
             if let Some(person) = self.people.get_mut(&client) {
                 person.room = None;
             }
+            self.reaching.remove(&client);
             self.say(
                 client,
                 Message::Left {
@@ -1182,7 +1190,7 @@ impl Rooms {
         let waiting: Vec<String> = room
             .members
             .iter()
-            .filter(|m| !m.ready)
+            .filter(|m| !m.ready || self.reaching.contains(&m.client))
             .filter_map(|m| self.people.get(&m.client).map(|p| p.name.clone()))
             .collect();
         if !waiting.is_empty() {
@@ -1227,6 +1235,7 @@ impl Rooms {
         let Some(room) = person.room.take() else {
             return;
         };
+        self.reaching.remove(&id);
         self.say(
             id,
             Message::Left {

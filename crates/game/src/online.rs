@@ -118,7 +118,7 @@ impl Hosting {
             .clone()
             .ok_or_else(|| anyhow!("the lobby has not welcomed this machine"))?;
         let offer = key.offer(lobby_hash, &token, self.host.port(), self.host.hash());
-        lobby.host_room(settings, offer);
+        lobby.host_room(settings, offer, false);
         Ok(())
     }
 
@@ -127,6 +127,12 @@ impl Hosting {
     /// reported in this call.
     pub fn pump(&mut self, lobby: &mut LobbyClient) -> bool {
         let mut reported = false;
+        // This machine's port does not answer: show the lobby the way through the router.
+        if let Some(ticket) = lobby.take_open_path()
+            && let Some(through) = lobby.through().cloned()
+        {
+            self.host.open_path(through, ticket);
+        }
         if let Some((room, job)) = lobby.take_launch() {
             log::debug!("online: hosting room {room}'s race: {:?}", job.params);
             let source = self.source.clone();
@@ -297,6 +303,12 @@ pub fn run(plan: &Plan) -> Result<Connect> {
     let mut pick_sent = false;
     let mut start_sent = false;
     loop {
+        if lobby.through().is_none() {
+            lobby.set_through(oag_net::wt::Through {
+                addr: plan.addr.clone(),
+                trust: plan.trust.clone(),
+            });
+        }
         lobby
             .poll()
             .map_err(|why| anyhow!("the lobby closed: {why}"))?;
@@ -329,6 +341,7 @@ pub fn run(plan: &Plan) -> Result<Connect> {
             let word = LobbyWord::default();
             word.unreported
                 .store(hosting.is_some(), std::sync::atomic::Ordering::Relaxed);
+            let through = lobby.way_to(&handoff);
             keep_lobby_open(lobby, hosting, word.clone());
             return Ok(Connect {
                 addr,
@@ -337,6 +350,7 @@ pub fn run(plan: &Plan) -> Result<Connect> {
                 bot: false,
                 name: handoff.name,
                 token: handoff.token,
+                through,
                 lobby: Some(word),
                 params: handoff.params,
                 host_key: handoff.host_key,
@@ -496,6 +510,7 @@ mod tests {
             name: String::new(),
             params: [0; 32],
             host_key: [0; 32],
+            punched: false,
         }
     }
 

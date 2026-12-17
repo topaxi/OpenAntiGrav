@@ -19,11 +19,15 @@
 //! by every link in the process; a [`WtLink`] is a set of channels to it.
 
 mod dial;
+mod path;
 mod served;
 mod trust;
 mod validity;
 
 pub use dial::{NoRoute, OtherFamily, connect_to, connect_trusting};
+pub use path::{
+    HostPath, NoPath, PUNCH_FOR, PUNCHES, Puncher, Rehearsal, Through, connect_through, reach,
+};
 pub use served::{CertificateFiles, RELOAD_EVERY};
 pub use trust::{CertRefusal, Trust};
 
@@ -266,14 +270,26 @@ pub struct WtLink {
     peer: SocketAddr,
     /// The other family's address of the name this link dialled, when it has one.
     alternate: Option<SocketAddr>,
+    /// The socket this link was dialled from, `None` on a listener's end.
+    endpoint: Option<web_transport_quinn::quinn::Endpoint>,
     session: web_transport_quinn::Session,
 }
 
 impl WtLink {
-    /// The peer's address.
+    /// The peer's address: on a listener's end the one the handshake completed at, so a peer
+    /// cannot have forged it.
     #[must_use]
     pub fn peer(&self) -> SocketAddr {
         self.peer
+    }
+
+    /// Whether the peer's packets come from another address than [`Self::peer`] by now: its
+    /// router gave its socket a new mapping. The new address is not told, because QUIC follows
+    /// a packet before it has checked that the sender can be reached there; a new handshake
+    /// proves one.
+    #[must_use]
+    pub fn moved(&self) -> bool {
+        plain(self.session.remote_address()) != plain(self.peer)
     }
 
     /// The address of the other family that the dialled name also has, where this machine
@@ -433,6 +449,7 @@ impl WtLink {
             max_datagram,
             peer,
             alternate: None,
+            endpoint: None,
             session: counters,
         }
     }
@@ -529,6 +546,9 @@ impl Link for WtLink {
 pub struct Listener {
     incoming: mpsc::Receiver<WtLink>,
     local: SocketAddr,
+    endpoint: web_transport_quinn::quinn::Endpoint,
+    /// The endpoint's own socket, for what is not QUIC ([`Self::puncher`]).
+    socket: Arc<std::net::UdpSocket>,
     served: Arc<served::Served>,
     /// The operator's certificate files, when the certificate came from them.
     watch: Option<served::Watch>,
@@ -547,25 +567,35 @@ impl Listener {
         let rt = runtime();
         let _guard = rt.enter();
         let served = served::Served::new(identity)?;
-        let mut server =
+        let (endpoint, socket) =
             server_on(addr, served.clone()).with_context(|| format!("listening on {addr}"))?;
-        let local = server.local_addr()?;
+        let local = endpoint.local_addr()?;
         let (found, incoming) = mpsc::sync_channel(UNTAKEN);
         let handshakes = Arc::new(tokio::sync::Semaphore::new(HANDSHAKES));
         let refused = Arc::new(Mutex::new(LogLimit::default()));
         let (stop, mut stopped) = tokio::sync::oneshot::channel::<()>();
+        let server = endpoint.clone();
         rt.spawn(async move {
             loop {
-                let request = tokio::select! {
-                    request = server.accept() => request,
+                let arrival = tokio::select! {
+                    arrival = server.accept() => arrival,
                     _ = &mut stopped => break,
                 };
-                let Some(request) = request else { break };
+                let Some(arrival) = arrival else { break };
+                // The address the handshake completes at, or it does not complete. The
+                // connection's own may have moved, unproven, by the time it is read.
+                let peer = arrival.remote_address();
                 let found = found.clone();
                 let handshakes = handshakes.clone();
                 let refused = refused.clone();
                 tokio::spawn(async move {
-                    let peer = request.conn().remote_address();
+                    let request = tokio::time::timeout(HANDSHAKE_TIMEOUT, async {
+                        let conn = arrival.await.ok()?;
+                        web_transport_quinn::Request::accept(conn).await.ok()
+                    });
+                    let Ok(Some(request)) = request.await else {
+                        return;
+                    };
                     let warn = |line: String| {
                         refused
                             .lock()
@@ -609,6 +639,8 @@ impl Listener {
         Ok(Self {
             incoming,
             local,
+            endpoint,
+            socket: Arc::new(socket),
             served,
             watch: None,
             _stop: stop,
@@ -657,6 +689,14 @@ impl Listener {
         self.served.ends()
     }
 
+    /// This listener's socket as what opens a way in through the router in front of it
+    /// (`docs/architecture/adr/0125-a-host-behind-a-router-is-reached-by-udp-hole-punching.md`).
+    /// The port stays taken until it is dropped too.
+    #[must_use]
+    pub fn puncher(&self) -> Puncher {
+        Puncher::new(self.endpoint.clone(), self.socket.clone())
+    }
+
     /// The address actually bound (a port of 0 resolved).
     #[must_use]
     pub fn local_addr(&self) -> SocketAddr {
@@ -687,9 +727,18 @@ fn bind_listening(addr: SocketAddr) -> std::io::Result<std::net::UdpSocket> {
     Ok(socket.into())
 }
 
+/// An address with an IPv4 one in its own form, however the socket spells it.
+fn plain(addr: SocketAddr) -> SocketAddr {
+    SocketAddr::new(addr.ip().to_canonical(), addr.port())
+}
+
 /// The endpoint a [`Listener`] accepts on: `web_transport_quinn`'s own setup, except that the
-/// certificate is asked of `served` at each handshake rather than fixed.
-fn server_on(addr: SocketAddr, served: Arc<served::Served>) -> Result<web_transport_quinn::Server> {
+/// certificate is asked of `served` at each handshake rather than fixed. With it, a second
+/// handle to its socket.
+fn server_on(
+    addr: SocketAddr,
+    served: Arc<served::Served>,
+) -> Result<(web_transport_quinn::quinn::Endpoint, std::net::UdpSocket)> {
     use web_transport_quinn::{crypto, quinn};
     let mut tls = rustls::ServerConfig::builder_with_provider(crypto::default_provider()?)
         .with_protocol_versions(&[&rustls::version::TLS13])?
@@ -698,13 +747,15 @@ fn server_on(addr: SocketAddr, served: Arc<served::Served>) -> Result<web_transp
     tls.alpn_protocols = vec![web_transport_quinn::ALPN.as_bytes().to_vec()];
     let tls: crypto::QuicServerConfig = tls.try_into()?;
     let config = crypto::server_config(Arc::new(tls))?;
+    let socket = bind_listening(addr)?;
+    let second = socket.try_clone()?;
     let endpoint = quinn::Endpoint::new(
         crypto::endpoint_config()?,
         Some(config),
-        bind_listening(addr)?,
+        socket,
         quinn::default_runtime().ok_or_else(|| anyhow!("no async runtime"))?,
     )?;
-    Ok(web_transport_quinn::Server::new(endpoint))
+    Ok((endpoint, second))
 }
 
 /// Connects to the server at `addr` (`host:port`), accepting only the certificate

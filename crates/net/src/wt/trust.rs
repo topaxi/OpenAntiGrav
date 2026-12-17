@@ -51,6 +51,15 @@ impl Trust {
         super::parse_hash(text).map(Self::Pinned)
     }
 
+    /// The field [`Self::from_field`] reads back, without the extra roots.
+    #[must_use]
+    pub fn to_field(&self) -> String {
+        match self {
+            Self::Pinned(hash) => super::hex(hash),
+            Self::Authority { .. } => String::new(),
+        }
+    }
+
     /// Trust with every certificate of the PEM file at `path` as an extra root.
     ///
     /// # Errors

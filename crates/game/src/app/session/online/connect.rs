@@ -44,6 +44,8 @@ impl Session {
             parted: None,
             withdrawn: false,
             families: host::Families::default(),
+            lobby_way: None,
+            through: None,
             lobby_hash: None,
             key: None,
         });
@@ -293,6 +295,10 @@ impl Session {
         let Some(online) = &mut self.online else {
             return;
         };
+        online.lobby_way = trust.as_ref().ok().map(|trust| oag_net::wt::Through {
+            addr: addr.clone(),
+            trust: trust.clone(),
+        });
         online.step = Step::Connecting(Task::spawn("online-connect", move || {
             (
                 trust.and_then(|trust| {

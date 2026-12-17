@@ -83,6 +83,7 @@ fn rejoin(n: usize) -> Rejoin {
         team: String::new(),
         name: format!("client {n}"),
         token: format!("token-{n}"),
+        through: None,
     }
 }
 

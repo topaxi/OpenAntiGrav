@@ -24,21 +24,26 @@ impl Session {
             return false;
         };
         let title = self.shell.as_ref().map_or("", |shell| shell.title.name);
-        let Some(rejoin) =
+        let Some(mut rejoin) =
             crate::rejoin_record::load_from(&file, title, crate::rejoin_record::now())
         else {
             return false;
         };
-        let (addr, hash) = (rejoin.addr.clone(), rejoin.cert_hash);
+        // The record holds no private authority's file: this run's applies.
+        if let Some(through) = &mut rejoin.through {
+            match self.lobby.trust(&through.trust.to_field()) {
+                Ok(trust) => through.trust = trust,
+                Err(e) => warn!("online: the lobby of the race to rejoin: {e:#}"),
+            }
+        }
         info!("online: looking for the race to rejoin");
-        log::debug!("online: the race to rejoin is on {addr}");
+        log::debug!("online: the race to rejoin is on {}", rejoin.addr);
+        let way = rejoin.clone();
         let Some(online) = &mut self.online else {
             return false;
         };
         online.offer = Some(rejoin);
-        online.step = Step::Probing(Task::spawn("online-rejoin-probe", move || {
-            oag_net::wt::connect(&addr, hash)
-        }));
+        online.step = Step::Probing(Task::spawn("online-rejoin-probe", move || way.dial()));
         let hint = self.online_say("OAG_ONLINE_REJOIN_LOOKING", "LOOKING FOR YOUR RACE...");
         self.show_online_screen(self.online_waiting_screen(hint));
         true
@@ -88,7 +93,7 @@ impl Session {
             self.rejoin_gone();
             return;
         };
-        let (addr, hash) = (rejoin.addr.clone(), rejoin.cert_hash);
+        let way = rejoin.clone();
         let Some(online) = &mut self.online else {
             return;
         };
@@ -102,10 +107,9 @@ impl Session {
         }
         online.team.clone_from(&rejoin.team);
         online.rejoined = true;
+        online.through.clone_from(&rejoin.through);
         online.step = Step::Dialing(
-            Task::spawn("online-rejoin-connect", move || {
-                oag_net::wt::connect(&addr, hash)
-            }),
+            Task::spawn("online-rejoin-connect", move || way.dial()),
             Handoff {
                 host: String::new(),
                 port,
@@ -114,6 +118,7 @@ impl Session {
                 name: rejoin.name,
                 params: [0; 32],
                 host_key: [0; 32],
+                punched: rejoin.through.is_some(),
             },
         );
         let hint = self.online_say("OAG_ONLINE_CONNECTING", "CONNECTING...");

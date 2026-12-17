@@ -133,6 +133,9 @@ pub fn refusal_line(
         (Refusal::NotOffered, None) => strings
             .and_then(|strings| strings.get("OAG_ONLINE_NOT_OFFERED"))
             .map_or(text, str::to_string),
+        (Refusal::NoPath, None) => strings
+            .and_then(|strings| strings.get("OAG_ONLINE_HOST_NO_ROUTE"))
+            .map_or(text, str::to_string),
         _ => text,
     }
 }

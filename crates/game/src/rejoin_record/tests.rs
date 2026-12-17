@@ -8,6 +8,7 @@ fn rejoin() -> Rejoin {
         team: "AG Systems".into(),
         name: "pilot".into(),
         token: "token-1".into(),
+        through: None,
     }
 }
 
@@ -27,6 +28,26 @@ fn a_fresh_seat_round_trips() {
         !path.with_extension("toml.tmp").exists(),
         "the temp file is renamed away"
     );
+}
+
+/// A race whose host is behind a router is found again through the lobby, in a new process.
+#[test]
+fn a_seat_reached_through_the_lobby_keeps_the_way() {
+    let path = scratch("through");
+    for trust in [
+        oag_net::wt::Trust::Pinned([3; 32]),
+        oag_net::wt::Trust::authority(),
+    ] {
+        let seat = Rejoin {
+            through: Some(oag_net::wt::Through {
+                addr: "lobby.example.org:60000".into(),
+                trust,
+            }),
+            ..rejoin()
+        };
+        store_to(&path, "Wipeout Pulse", &seat, 1_000).unwrap();
+        assert_eq!(load_from(&path, "Wipeout Pulse", 1_001), Some(seat));
+    }
 }
 
 #[test]

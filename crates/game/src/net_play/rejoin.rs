@@ -20,14 +20,52 @@ pub struct Rejoin {
     pub name: String,
     /// The seat token the server reseats this person on.
     pub token: String,
+    /// The lobby the way to the race goes through, when its host is behind a router and
+    /// [`Self::addr`] does not answer a dial of its own.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub through: Option<oag_net::wt::Through>,
 }
 
-/// Connects with [`oag_net::wt::connect`] on a thread of its own, one attempt at a time.
+/// Connects to a race: through the lobby with the seat's `token`, or at `addr`. Blocks.
+///
+/// # Errors
+///
+/// Nobody answered, or the certificate is another than `cert_hash`.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn dial(
+    addr: &str,
+    cert_hash: [u8; 32],
+    through: Option<&oag_net::wt::Through>,
+    token: &str,
+) -> anyhow::Result<oag_net::wt::WtLink> {
+    match through {
+        Some(through) => oag_net::wt::connect_through(through, token, cert_hash),
+        None => oag_net::wt::connect(addr, cert_hash),
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Rejoin {
+    /// Connects to the race ([`dial`]).
+    ///
+    /// # Errors
+    ///
+    /// As [`dial`].
+    pub fn dial(&self) -> anyhow::Result<oag_net::wt::WtLink> {
+        dial(
+            &self.addr,
+            self.cert_hash,
+            self.through.as_ref(),
+            &self.token,
+        )
+    }
+}
+
+/// Connects with [`Rejoin::dial`] on a thread of its own, one attempt at a time.
 #[cfg(not(target_arch = "wasm32"))]
 #[derive(Debug)]
 pub struct WtDialer {
-    addr: String,
-    cert_hash: [u8; 32],
+    rejoin: Rejoin,
     shim: Option<oag_net::link::Conditions>,
     task: Option<oag_thread::Task<anyhow::Result<oag_net::wt::WtLink>>>,
 }
@@ -38,8 +76,7 @@ impl WtDialer {
     #[must_use]
     pub fn new(rejoin: &Rejoin, shim: Option<oag_net::link::Conditions>) -> Self {
         Self {
-            addr: rejoin.addr.clone(),
-            cert_hash: rejoin.cert_hash,
+            rejoin: rejoin.clone(),
             shim,
             task: None,
         }
@@ -49,10 +86,8 @@ impl WtDialer {
 #[cfg(not(target_arch = "wasm32"))]
 impl Dialer for WtDialer {
     fn begin(&mut self) {
-        let (addr, hash) = (self.addr.clone(), self.cert_hash);
-        self.task = Some(oag_thread::Task::spawn("net-redial", move || {
-            oag_net::wt::connect(&addr, hash)
-        }));
+        let rejoin = self.rejoin.clone();
+        self.task = Some(oag_thread::Task::spawn("net-redial", move || rejoin.dial()));
     }
 
     fn poll(&mut self) -> Dialed {

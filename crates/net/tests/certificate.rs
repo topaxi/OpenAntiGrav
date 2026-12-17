@@ -165,7 +165,7 @@ fn a_renewed_certificate_is_served_without_dropping_anyone() {
     let key = PlayerKey::generate().expect("a key");
     let token = lab.people[cleo].token.clone().expect("welcomed");
     let offer = key.offer(&shown_old, &token, host.port(), host.hash());
-    lab.people[cleo].host_room(settings(), offer);
+    lab.people[cleo].host_room(settings(), offer, false);
     lab.until("Cleo's hosted room", |lab| lab.people[cleo].room.is_some());
 
     fly(&mut lab, &mut racers);

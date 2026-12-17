@@ -40,7 +40,7 @@ pub(crate) fn player_host(max_ticks: u32) -> PlayerHost {
 pub(crate) fn offer_room(lab: &mut Lab, who: usize, host: &PlayerHost, key: &PlayerKey) {
     let token = lab.people[who].token.clone().expect("welcomed");
     let offer = key.offer(&lab.server.cert_hash(), &token, host.port(), host.hash());
-    lab.people[who].host_room(settings(), offer);
+    lab.people[who].host_room(settings(), offer, false);
 }
 
 /// `owner` hosts a room on `host`, `guest` joins it, both pick, the owner presses START, the
@@ -302,7 +302,7 @@ fn an_offer_that_is_wrongly_signed_or_whose_port_is_closed_is_refused_by_name() 
         host.port(),
         host.hash(),
     );
-    lab.people[ann].host_room(settings(), offer);
+    lab.people[ann].host_room(settings(), offer, false);
     lab.until("the refusal", |lab| lab.people[ann].refused.is_some());
     let (code, text) = lab.people[ann].refused.take().expect("refused");
     assert_eq!(code, Refusal::BadHost, "{text}");
@@ -319,7 +319,7 @@ fn an_offer_that_is_wrongly_signed_or_whose_port_is_closed_is_refused_by_name() 
         .port();
     let token = lab.people[bob].token.clone().expect("welcomed");
     let offer = key.offer(&lab.server.cert_hash(), &token, port, host.hash());
-    lab.people[bob].host_room(settings(), offer);
+    lab.people[bob].host_room(settings(), offer, false);
     lab.until("the refusal", |lab| lab.people[bob].refused.is_some());
     let (code, text) = lab.people[bob].refused.take().expect("refused");
     assert_eq!(code, Refusal::Unreachable, "{text}");
