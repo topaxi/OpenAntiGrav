@@ -300,11 +300,12 @@ impl Session {
 
     /// Back to the connect step's first question with `why` on the screen.
     fn online_fail(&mut self, why: &str) {
-        warn!("online: {why}");
-        let notice = format!(
-            "{} - {why}",
-            self.online_say("OAG_ONLINE_FAILED", "COULD NOT CONNECT")
-        );
+        let failed = self.online_say("OAG_ONLINE_FAILED", "COULD NOT CONNECT");
+        self.online_fail_saying(format!("{failed} - {why}"));
+    }
+
+    fn online_fail_saying(&mut self, notice: String) {
+        warn!("online: {notice}");
         if let Some(online) = &mut self.online {
             online.lobby = None;
         }
@@ -1080,12 +1081,11 @@ impl Session {
                     Step::Hello
                 }
                 other => {
-                    let why = match other {
-                        Some(Ok((Err(e), _))) => self.online_why_not(&e),
-                        _ => "the connection thread stopped".to_string(),
-                    };
                     self.online = Some(online);
-                    self.online_fail(&why);
+                    self.online_connect_failed(match other {
+                        Some(Ok((Err(e), _))) => Some(e),
+                        _ => None,
+                    });
                     return;
                 }
             },
