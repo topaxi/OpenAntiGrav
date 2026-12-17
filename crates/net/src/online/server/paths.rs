@@ -290,10 +290,13 @@ impl Server {
             return paths.adopt(asking.link);
         }
         let host = self.way_for(ticket);
-        let Some(paths) = host.and_then(|id| self.hosts.get_mut(&id)?.paths.as_mut()) else {
+        let Some((host, paths)) =
+            host.and_then(|id| Some((id, self.hosts.get_mut(&id)?.paths.as_mut()?)))
+        else {
             return say(&mut asking.link, &PathMessage::No(NoWay::Ticket));
         };
         let way = paths.meet(asking.link.peer());
+        log::debug!("lobby: client {host}'s room is asked the way to its host: {way:?}");
         say(&mut asking.link, &way);
         // It may ask again for as long as it might have waited with its first message.
         self.joining.push(asking);

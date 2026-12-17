@@ -13,6 +13,9 @@ Nightly builds carry no server: a server runs a released version.
   The archive holds no game content.
 - Two inbound UDP ports: 60000 for the lobby and 60001 for the race child. No TCP
   ([ports](online-lobby.md#ports)).
+- The machine's own public address, not one translated in front of it (a container with
+  published ports): players behind a router are hosted only when the lobby can see how that
+  router numbers their ports ([part 20](online-lobby.md#20-hole-punching-2026-12-17)).
 
 ## Start a lobby
 
