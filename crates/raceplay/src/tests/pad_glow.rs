@@ -378,6 +378,18 @@ fn used_pad_checks(drive: &mut Drive<'_>, track: &str) {
     assert_ne!(drive.frame(drive.now())[USED], DARK, "{track}: and back");
     drive.race.restore_for_viewing(&used);
     assert_eq!(drive.frame(drive.now())[USED], DARK, "{track}: and forward");
+    // A network guest rolled back to before a crossing the host says never happened.
+    drive.drive_on();
+    drive.race.restore_for_viewing(&ahead);
+    drive.drive_on();
+    let rolled = drive.race.snapshot_sim();
+    drive.drive_over(USED);
+    assert_eq!(drive.frame(drive.now())[USED], DARK, "{track}: predicted");
+    drive.race.restore_sim(&rolled);
+    drive.drive_on();
+    assert_ne!(drive.frame(drive.now())[USED], DARK, "{track}: corrected");
+    drive.race.restore_for_viewing(&used);
+
     // A paused race holds its picture.
     assert_eq!(
         drive.frame(drive.now()),
