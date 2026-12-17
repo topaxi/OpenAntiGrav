@@ -1628,8 +1628,11 @@ game steps its client every frame and was not affected.
 
 - On Pure, the line under a room's title is crossed by the page's heading rule (every join
   screen with a line there, LAN's too); a full room's BACK sits on the footer's dashed rule.
-- A guest or host who leaves the end screens more than 3 s before the host confirms their
-  finish still loses it; so does quitting the game then.
+- A person who leaves before the **last** person has finished is retired the moment their link
+  closes (`Host::retired_mask`), so the host's board keeps their finish tick without their name
+  and the room shows no place for them. The 3 s hold covers only the prediction window at the
+  end of a race everyone has finished. Read in the code, not run; lobby and LAN races have the
+  same rule.
 - Nothing helps a host behind a router beyond the refusal: UPnP, hole punching and a relay are
   ADR-0092's later steps.
 - A host whose lobby link drops loses its room; the host's own record of the race is not kept
