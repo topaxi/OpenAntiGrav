@@ -113,8 +113,8 @@ own leftovers (spectate, chat, invite-only, quick match, the recorded pad stream
     with `oag-server status`, and a quit or relaunched game is not told its name is in use
     ([self-hosting](../../docs/networking/self-hosting.md#is-it-running),
     [the lobby page](../../docs/networking/online-lobby.md#a-name-after-its-game-is-gone-2026-12-17)).
-    Open: a windowed game's close button and menu quit were not walked (same exit path as the
-    headless runs); not tried across a real network; the web client, when built, needs its own
+    Open: a window close on the menus' ONLINE path was not walked (the `--online` window close
+    and the menus' own quit were), and no test goes red without `exiting()`'s goodbye; not tried across a real network; the web client, when built, needs its own
     way to prove its key; a LAN host was not looked at for held names.
 
 ## Next Steps

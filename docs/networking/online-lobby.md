@@ -1389,6 +1389,38 @@ The signature is Ed25519 (`ring`) over `"OAG-HOST-1" | lobby certificate hash | 
 port | cert_hash` (`HostOffer::statement`). The key pair is made on first use and kept in
 `identity.toml` in the configuration directory (`oag_game::identity`, mode 0600).
 
+### A name after its game is gone (2026-12-17)
+
+**Measured** on localhost with a real client process against a real lobby socket, before
+this change: a game that quit, one that was killed (`SIGKILL`) and one whose network went
+(`SIGSTOP`) each held its name for **30.0 s**, QUIC's idle timeout. A quit sent nothing: the
+transport's threads stop with `main`. A seated player was held `SEAT_GRACE` (30 s) longer.
+
+- **A quit says goodbye.** `oag-game` calls `oag_net::wt::shutdown` on the way out, which
+  closes every link with its own close code and waits at most 1.5 s. The lobby drops a
+  person who quit at once, seated or not; `SEAT_GRACE` is kept for links lost or closed
+  otherwise. A player-hosted race's guests and a LAN host's joiners hear of a quit the same
+  way.
+- **A killed or cut-off game takes its name back.** The hello carries `proof`, the player
+  key's Ed25519 signature over `"oag lobby hello\0" | the connection's TLS exporter value |
+  name` (`online::hostkey::hello_statement`). The exporter value is different on every
+  connection and known to its two ends alone, so a proof cannot be moved or replayed. A
+  hello whose key and name (case-blind) match a connected session, with a proof that
+  verifies, **ends that session** and then joins like any other: no room, seat or token is
+  inherited. The public key alone, which a race job holds, does nothing. A hello the lobby
+  would refuse anyway (closing, another build) ends nobody. Every statement the key signs
+  opens with its own tag, so no other signature reads as this one.
+- **Not covered:** a game with no key file (the browser build has no exporter either) keeps
+  the 30 s wait; a player with a different profile is a different player and is refused; a
+  full lobby refuses the relaunch as `Full` before reading its hello; a second game started
+  with the same profile and name ends the first one's lobby session.
+
+Reproduce the old wait: join, kill the client and join again with no key. Real `oag-game` and
+`oag-server` processes on localhost (Pulse): relaunched after
+`SIGKILL`, `SIGSTOP` or Ctrl-C, welcomed in under 0.6 s; after two players quit mid-race,
+two new profiles took their names at once. Tests: `name_held` (client processes, the
+hostile hello).
+
 ### Where it lives
 
 | Piece | Where |
@@ -1713,38 +1745,6 @@ nothing. Re-run with `OAG_SWEEP=1` on
 `pure_psp_eu_and_usa_race_alike_with_a_full_grid_of_people` (`just test-data` runs three races
 of Pulse's and one of Pure's). Not measured: a pressing this project has one of (Pulse PS2, HD,
 2048, Omega).
-
-### A name after its game is gone (2026-12-17)
-
-**Measured** on localhost with a real client process against a real lobby socket, before
-this change: a game that quit, one that was killed (`SIGKILL`) and one whose network went
-(`SIGSTOP`) each held its name for **30.0 s**, QUIC's idle timeout. A quit sent nothing: the
-transport's threads stop with `main`. A seated player was held `SEAT_GRACE` (30 s) longer.
-
-- **A quit says goodbye.** `oag-game` calls `oag_net::wt::shutdown` on the way out, which
-  closes every link with its own close code and waits at most 1.5 s. The lobby drops a
-  person who quit at once, seated or not; `SEAT_GRACE` is kept for links lost or closed
-  otherwise. A player-hosted race's guests and a LAN host's joiners hear of a quit the same
-  way.
-- **A killed or cut-off game takes its name back.** The hello carries `proof`, the player
-  key's Ed25519 signature over `"oag lobby hello\0" | the connection's TLS exporter value |
-  name` (`online::hostkey::hello_statement`). The exporter value is different on every
-  connection and known to its two ends alone, so a proof cannot be moved or replayed. A
-  hello whose key and name (case-blind) match a connected session, with a proof that
-  verifies, **ends that session** and then joins like any other: no room, seat or token is
-  inherited. The public key alone, which a race job holds, does nothing. A hello the lobby
-  would refuse anyway (closing, another build) ends nobody. Every statement the key signs
-  opens with its own tag, so no other signature reads as this one.
-- **Not covered:** a game with no key file (the browser build has no exporter either) keeps
-  the 30 s wait; a player with a different profile is a different player and is refused; a
-  full lobby refuses the relaunch as `Full` before reading its hello; a second game started
-  with the same profile and name ends the first one's lobby session.
-
-Reproduce the old wait: join, kill the client and join again with no key. Real `oag-game` and
-`oag-server` processes on localhost (Pulse): relaunched after
-`SIGKILL`, `SIGSTOP` or Ctrl-C, welcomed in under 0.6 s; after two players quit mid-race,
-two new profiles took their names at once. Tests: `name_held` (client processes, the
-hostile hello).
 
 ## 15. Stopping a lobby (2026-12-17)
 
