@@ -186,7 +186,9 @@ impl Shots {
     fn emitter(&self, event: CueEvent, carrier: Carrier, scene: &Scene<'_>) -> Option<(On, Range)> {
         let slot = usize::from(event.slot);
         match carrier {
-            Carrier::Craft(range) => Some((On::Craft(slot), range)),
+            Carrier::Craft(range) | Carrier::CraftUnlessPlayer(range) => {
+                Some((On::Craft(slot), range))
+            }
             Carrier::Point(range) => Some((On::Point(event.point?), range)),
             Carrier::Manager => None,
             Carrier::Shot(ranges) => {

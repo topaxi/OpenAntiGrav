@@ -459,7 +459,8 @@ impl Audio {
                     && (event.contact.is_some()
                         || event.cue.placement() == Placement::CraftUnlessPlayer);
                 let carrier = banks.carrier(event.cue);
-                let manager = matches!(carrier, Some(ranges::Carrier::Manager));
+                let manager = matches!(carrier, Some(ranges::Carrier::Manager))
+                    || (player && matches!(carrier, Some(ranges::Carrier::CraftUnlessPlayer(_))));
                 if let Some(carrier) = carrier.filter(|_| !dry && !manager) {
                     let (started, volume) =
                         voices_of(event, player, banks, &mut voices.rng);

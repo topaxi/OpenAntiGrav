@@ -138,6 +138,9 @@ pub struct EmitterRange {
 pub enum CueEmitter {
     /// The craft's own ([`EmitterRanges::craft`]).
     Craft,
+    /// The craft's own for another craft; the local player's is posted straight to the sound
+    /// manager, as [`Self::Manager`].
+    CraftUnlessPlayer,
     /// One of its own, in this entry's range.
     Own(&'static str),
     /// One of its own that rides the craft that raised the cue, in this entry's range.
