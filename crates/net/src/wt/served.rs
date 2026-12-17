@@ -149,18 +149,11 @@ impl CertificateFiles {
 
     /// Warns when every user of this machine can read the key.
     pub(crate) fn warn_if_world_readable(&self) {
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let open = std::fs::metadata(&self.key)
-                .is_ok_and(|meta| meta.permissions().mode() & 0o004 != 0);
-            if open {
-                log::warn!(
-                    "net: {} is readable by every user of this machine: limit it to this \
-                     server's",
-                    self.key.display()
-                );
-            }
+        if readable_by_everyone(&self.key) {
+            log::warn!(
+                "net: {} is readable by every user of this machine: limit it to this server's",
+                self.key.display()
+            );
         }
     }
 
@@ -171,6 +164,20 @@ impl CertificateFiles {
                 .and_then(|meta| Ok((meta.modified()?, meta.len())))
                 .ok()
         })
+    }
+}
+
+/// Whether the file's mode lets every user read it; never on a system without such modes.
+fn readable_by_everyone(path: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::metadata(path).is_ok_and(|meta| meta.permissions().mode() & 0o004 != 0)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = path;
+        false
     }
 }
 
@@ -232,6 +239,23 @@ impl Watch {
                     self.refused = Some(now);
                 }
             }
+        }
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn a_key_every_user_can_read_is_noticed() {
+        let dir = oag_testdata::scratch::dir("net-key-mode");
+        let key = dir.path().join("key.pem");
+        std::fs::write(&key, "").expect("writes");
+        for (mode, open) in [(0o644, true), (0o604, true), (0o640, false), (0o600, false)] {
+            std::fs::set_permissions(&key, std::fs::Permissions::from_mode(mode)).expect("chmod");
+            assert_eq!(readable_by_everyone(&key), open, "{mode:o}");
         }
     }
 }

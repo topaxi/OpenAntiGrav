@@ -756,6 +756,18 @@ mod tests {
         assert!(path.tx_datagrams > 0 && path.rx_datagrams > 0, "{path:?}");
     }
 
+    /// An empty certificate field asks for an authority's certificate; a hash pins.
+    #[test]
+    fn a_certificate_field_means_an_authority_when_empty_and_a_pin_otherwise() {
+        assert_eq!(Trust::from_field("  ").expect("empty"), Trust::authority());
+        let hex = "ab".repeat(32);
+        assert_eq!(
+            Trust::from_field(&hex).expect("a hash"),
+            Trust::Pinned([0xab; 32])
+        );
+        assert!(Trust::from_field("abc").is_err());
+    }
+
     #[test]
     fn a_hash_round_trips_through_hex() {
         let hash: [u8; 32] = std::array::from_fn(|i| i as u8 * 7);
