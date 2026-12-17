@@ -20,6 +20,7 @@
 
 mod served;
 mod trust;
+mod validity;
 
 pub use served::{CertificateFiles, RELOAD_EVERY};
 pub use trust::{CertRefusal, Trust};
@@ -566,6 +567,12 @@ impl Listener {
     #[must_use]
     pub fn served_hashes(&self) -> Vec<[u8; 32]> {
         self.served.hashes()
+    }
+
+    /// When the certificate new connections are shown ends, if it can be read.
+    #[must_use]
+    pub fn certificate_ends(&self) -> Option<std::time::SystemTime> {
+        self.served.ends()
     }
 
     /// The address actually bound (a port of 0 resolved).

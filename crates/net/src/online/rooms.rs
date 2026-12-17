@@ -310,6 +310,12 @@ impl Rooms {
         self.people.get(&id).and_then(|p| p.room)
     }
 
+    /// How many rooms are open.
+    #[must_use]
+    pub fn count(&self) -> usize {
+        self.rooms.len()
+    }
+
     /// The room holding the first taken race slot.
     #[must_use]
     pub fn active(&self) -> Option<u32> {

@@ -151,6 +151,9 @@ fn a_guest_joins_through_the_handoff_and_races_the_host_to_the_end_with_no_bad_h
         "the server's own slot is free"
     );
     assert_eq!(lab.server.hosted_races(), 1);
+    let status = lab.server.status(oag_net::online::status::EVERY);
+    assert_eq!((status.races, status.player_hosted_races), (1, 1));
+    assert!(!status.slots[0].racing, "a hosted race takes no slot");
     let handoffs: Vec<_> = [ann, bob]
         .iter()
         .map(|&who| lab.people[who].take_handoff().expect("handed off"))

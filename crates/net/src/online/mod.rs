@@ -5,6 +5,7 @@
 //! - `server`: the WebTransport service over the two (native only).
 //! - `hostkey`, `moderation`, `player_host`: a player's machine as a room's race host: the
 //!   signed offer, the lobby's ban list, and the host thread (native only; ADR-0092).
+//! - `status`: the public file a running lobby writes about itself (native only).
 //! - `client`: a lobby client over any [`crate::link::Link`] (native only).
 //!
 //! `docs/networking/online-lobby.md` has the design and the wire messages.
@@ -20,3 +21,5 @@ pub mod race_proc;
 pub mod rooms;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod server;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod status;

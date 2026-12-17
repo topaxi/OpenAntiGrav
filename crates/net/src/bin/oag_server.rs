@@ -22,7 +22,8 @@
 //! `oag-server lobby` is the online lobby (`docs/networking/online-lobby.md`): it lists rooms
 //! for every title it has an image for that is offered online (ADR-0115) and runs each race as a
 //! child, `oag-server race`, which reads its job off standard input; `--race-slots` of them at
-//! once.
+//! once. `lobby --status-out FILE` keeps a public status file, which `oag-server status FILE`
+//! reads.
 //!
 //! See `docs/networking/README.md`, "Running a local server".
 
@@ -32,6 +33,8 @@ mod extract_cmd;
 mod lobby_cmd;
 #[path = "oag_server/race_cmd.rs"]
 mod race_cmd;
+#[path = "oag_server/status_cmd.rs"]
+mod status_cmd;
 #[path = "oag_server/stop.rs"]
 mod stop;
 
@@ -59,6 +62,9 @@ use web_time::Duration;
 enum Cmd {
     /// The online lobby: rooms for every title it has an image for that is offered online (ADR-0115), one race a slot (`--race-slots`).
     Lobby(lobby_cmd::Args),
+    /// Say how the lobby on this machine is doing, from the file `lobby --status-out` writes. Exit
+    /// code 0 running or closing, 1 stopped or stale, 2 no readable status file.
+    Status(status_cmd::Args),
     /// Keep only what the races a server offers read of a disc or folder (`docs/networking/online-lobby.md`).
     Extract(extract_cmd::Args),
     /// One race for the lobby (not run by hand): reads its job from standard input.
@@ -159,6 +165,7 @@ fn main() -> Result<()> {
         Some(Cmd::Lobby(args)) => return lobby_cmd::run(&args),
         Some(Cmd::Race(args)) => return race_cmd::run(&args),
         Some(Cmd::Extract(args)) => return extract_cmd::run(&args),
+        Some(Cmd::Status(args)) => status_cmd::run(&args),
         None => {}
     }
     oag_log::tool::start("oag-server", "warn,oag=info,oag_server=info", &cli.log);

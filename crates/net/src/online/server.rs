@@ -47,6 +47,7 @@ pub const MESSAGE_BURST: u32 = 120;
 mod closing;
 mod hosting;
 mod referee;
+mod report;
 pub use hosting::{HOST_ASK_INTERVAL, MAX_HOSTED_PER_ADDRESS, MAX_HOSTED_ROOMS, MAX_PROBES};
 pub use referee::{CHALLENGE_TIMEOUT, JUDGE_TIME, MAX_ASSEMBLING, MAX_HELD_BYTES, Ruling};
 
@@ -98,6 +99,9 @@ struct Running {
     handed_off: bool,
     /// `crate::fair::params_hash` of the job: what a hand-off carries.
     params: [u8; 32],
+    /// The race's title, and when it was brought up, for the status file.
+    title: String,
+    since: Instant,
 }
 
 fn message_budget() -> Budget {
@@ -611,6 +615,7 @@ impl Server {
                 .collect(),
             keys: Vec::new(),
         };
+        let title = job.params.title.clone();
         let params = crate::fair::params_hash(&job.params);
         match self.runner.launch(&job, slot) {
             Ok(handle) => {
@@ -623,6 +628,8 @@ impl Server {
                     up: None,
                     handed_off: false,
                     params,
+                    title,
+                    since: Instant::now(),
                 });
             }
             Err(why) => {

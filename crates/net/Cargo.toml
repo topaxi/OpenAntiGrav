@@ -45,6 +45,9 @@ web-time = "1.1.0"
 # run (`rcgen` on `ring`, which also hashes it). Not on the web, where the
 # browser's own `WebTransport` object is the transport (not built yet).
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# The lobby's status file (`online::status`).
+serde = { workspace = true, features = ["derive"] }
+serde_json = "1"
 rcgen = { version = "0.14", default-features = false, features = ["ring", "crypto"] }
 ring = "0.17"
 rustls = { version = "0.23", default-features = false, features = ["std"] }
