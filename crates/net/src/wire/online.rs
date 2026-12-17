@@ -249,10 +249,12 @@ pub enum Refusal {
     BadHost,
     /// The title is one this lobby does not offer online (`Title::online_by_default`).
     NotOffered,
+    /// The lobby was asked to stop: it takes no new arrival and starts no race.
+    Closing,
 }
 
 impl Refusal {
-    const ALL: [Self; 17] = [
+    const ALL: [Self; 18] = [
         Self::Full,
         Self::Started,
         Self::Content,
@@ -270,6 +272,7 @@ impl Refusal {
         Self::Unreachable,
         Self::BadHost,
         Self::NotOffered,
+        Self::Closing,
     ];
 
     fn from_byte(byte: u8) -> Result<Self, Malformed> {
