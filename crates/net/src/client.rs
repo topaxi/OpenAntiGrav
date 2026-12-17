@@ -42,6 +42,9 @@ use oag_raceplay::{Race, RaceSim};
 
 use web_time::{Duration, Instant};
 
+mod silence;
+pub use silence::SILENT_AFTER;
+
 use crate::link::Link;
 use crate::stats::PathStats;
 use crate::weapon_sync;
@@ -196,6 +199,7 @@ pub struct Stats {
 pub struct Client {
     link: Box<dyn Link>,
     phase: Phase,
+    silence: silence::Silence,
     welcome: Option<Welcome>,
     /// The confirmed state, `None` while it is swapped into the race.
     confirmed: Option<RaceSim>,
@@ -304,6 +308,7 @@ impl Client {
         Self {
             link,
             phase: Phase::Joining,
+            silence: Default::default(),
             welcome: None,
             confirmed: None,
             confirmed_tick: 0,
@@ -503,7 +508,19 @@ impl Client {
 
     /// Reads the link: the start, confirmed ticks, resends, the end.
     pub fn poll(&mut self) {
+        self.poll_at(Instant::now());
+    }
+
+    /// Whether the running race has heard nothing for [`SILENT_AFTER`], as of the last read.
+    #[must_use]
+    pub fn silent(&self) -> bool {
+        self.silence.silent()
+    }
+
+    fn poll_at(&mut self, now: Instant) {
+        let mut heard = false;
         while let Some(message) = self.link.recv_control() {
+            heard = true;
             match message {
                 Ok(Control::Start { lead_ticks }) => {
                     log::info!("net: the race starts (server lead {lead_ticks} ticks)");
@@ -542,6 +559,7 @@ impl Client {
             }
         }
         while let Some(message) = self.link.recv() {
+            heard = true;
             match message {
                 Ok(Datagram::Confirmed { lead, confirmed }) => {
                     self.lead = Some(lead);
@@ -556,6 +574,7 @@ impl Client {
         {
             self.phase = Phase::Lost(format!("the connection closed: {why}"));
         }
+        self.silence.read(self.phase == Phase::Racing, heard, now);
     }
 
     /// Ends the race on this end for `why`: a client that could not get its seat back.

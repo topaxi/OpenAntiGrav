@@ -1,19 +1,20 @@
-//! The RECONNECTING overlay of a network race whose link is gone, and giving up on it.
+//! The RECONNECTING overlay of a network race whose link is silent or gone, and giving up on it.
 
 use oag_ui::frontend::Draw;
 
 use super::Session;
 
 impl Session {
-    /// The overlay while `NetPlay` is dialling for its seat; empty otherwise.
+    /// The overlay while `NetPlay` is dialling for its seat, or has heard nothing from its
+    /// server for a while; empty otherwise.
     pub(crate) fn reconnect_screen(&self, grid: (f32, f32)) -> Vec<Draw> {
-        let Some(seconds) = self
-            .net
-            .as_deref()
-            .and_then(crate::net_play::NetPlay::reconnect_seconds_left)
-        else {
+        let Some(net) = self.net.as_deref() else {
             return Vec::new();
         };
+        let seconds = net.reconnect_seconds_left();
+        if seconds.is_none() && !net.silent() {
+            return Vec::new();
+        }
         let say = |id: &str, english: &str| {
             self.shell
                 .as_ref()
@@ -21,11 +22,11 @@ impl Session {
                 .unwrap_or(english)
                 .to_string()
         };
+        let hint = say("OAG_NET_RECONNECT_HINT", "PRESS BACK TO LEAVE THE RACE");
         crate::net_play::reconnect::draw(
             grid,
             &say("OAG_NET_RECONNECTING", "RECONNECTING"),
-            seconds,
-            &say("OAG_NET_RECONNECT_HINT", "PRESS BACK TO LEAVE THE RACE"),
+            seconds.map(|seconds| (seconds, hint.as_str())),
         )
     }
 
