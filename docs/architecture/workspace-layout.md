@@ -210,7 +210,7 @@ Two rules, both enforceable:
    from tests.
 
 **wgpu coupling may only shrink** (decided 2026-12-13, ahead of an engine-owned
-render interface). `just check-wgpu-reach` (`scripts/check-wgpu-reach.py`) holds
+render interface, proposed in [ADR-0123](adr/0123-the-engine-owns-what-is-drawn-and-wgpu-draws-it.md)). `just check-wgpu-reach` (`scripts/check-wgpu-reach.py`) holds
 a frozen count per crate in `BASELINE`. Only the crates with a row (`oag-gpu`,
 `oag-render`, `oag-mesh`, `oag-fx`, `oag-post`, `oag-present`, `oag-raceplay`,
 `oag-game`, `oag-view`) may declare a wgpu or `wgpu-*` dependency, never renamed.
