@@ -39,6 +39,8 @@ enum Upnp {
     NoLookup,
     ControlElsewhere,
     LocationElsewhere,
+    /// The search is answered from an address that is not the gateway's.
+    AnswerFromElsewhere,
     Oversized,
     OversizedHeader,
     Garbage,
@@ -54,6 +56,13 @@ struct Entry {
     description: String,
     lease: u32,
 }
+
+/// An address of this machine that is not the gateway's. macOS has only 127.0.0.1 on its
+/// loopback, so what needs a second one is left out there.
+#[cfg(not(target_os = "macos"))]
+const ELSEWHERE: Ipv4Addr = Ipv4Addr::new(127, 0, 0, 2);
+#[cfg(target_os = "macos")]
+const ELSEWHERE: Ipv4Addr = HERE;
 
 /// What the fake saw.
 #[derive(Default, Debug)]
@@ -86,8 +95,7 @@ impl Fake {
         let search = UdpSocket::bind((HERE, 0)).unwrap();
         let web = TcpListener::bind((HERE, 0)).unwrap();
         // Another host: all of 127/8 is this machine on Linux, and not the gateway's address.
-        let elsewhere = TcpListener::bind((Ipv4Addr::new(127, 0, 0, 2), 0))
-            .unwrap_or_else(|_| TcpListener::bind((HERE, 0)).unwrap());
+        let elsewhere = TcpListener::bind((ELSEWHERE, 0)).unwrap();
         elsewhere.set_nonblocking(true).unwrap();
         let router = Router {
             gateway: HERE,
@@ -103,7 +111,9 @@ impl Fake {
                 Upnp::LocationElsewhere => format!("http://{other}/root.xml"),
                 _ => format!("http://{web_addr}/root.xml"),
             };
-            std::thread::spawn(move || serve_search(&search, &location));
+            let from = (upnp == Upnp::AnswerFromElsewhere)
+                .then(|| UdpSocket::bind((ELSEWHERE, 0)).unwrap());
+            std::thread::spawn(move || serve_search(&search, from.as_ref(), &location));
             let log = Arc::clone(&seen);
             std::thread::spawn(move || {
                 for stream in web.incoming().flatten() {
@@ -200,11 +210,11 @@ fn serve_pmp(socket: &UdpSocket, mode: Pmp, seen: &Mutex<Seen>) {
     }
 }
 
-fn serve_search(socket: &UdpSocket, location: &str) {
+fn serve_search(socket: &UdpSocket, answers: Option<&UdpSocket>, location: &str) {
     let mut buffer = [0; 1500];
     while let Ok((_, from)) = socket.recv_from(&mut buffer) {
         let reply = format!("HTTP/1.1 200 OK\r\nLOCATION: {location}\r\n\r\n");
-        let _ = socket.send_to(reply.as_bytes(), from);
+        let _ = answers.unwrap_or(socket).send_to(reply.as_bytes(), from);
     }
 }
 
@@ -499,28 +509,44 @@ fn a_router_that_will_not_say_who_holds_a_port_is_not_written_to() {
     assert_eq!(fake.actions(), ["GetSpecificPortMappingEntry"]);
 }
 
+/// Asks a fake behaving as `mode` and expects nothing: no mapping, no action, no connection
+/// to another address, within a few seconds.
+fn upnp_answer_is_not_used(mode: Upnp) {
+    let fake = Fake::new(Pmp::Silent, mode);
+    let started = Instant::now();
+    let (mapping, state) = fake.ask();
+    assert_eq!(state, State::No, "{mode:?}");
+    assert!(started.elapsed() < Duration::from_secs(5), "{mode:?}");
+    assert!(fake.actions().is_empty(), "{mode:?}");
+    assert!(
+        fake.elsewhere.accept().is_err(),
+        "{mode:?}: followed to another host"
+    );
+    close(mapping);
+}
+
 #[test]
 fn no_usable_upnp_answer_ends_in_no_mapping() {
     for mode in [
-        Upnp::ControlElsewhere,
-        Upnp::LocationElsewhere,
         Upnp::Oversized,
         Upnp::OversizedHeader,
         Upnp::Garbage,
         Upnp::Hangs,
         Upnp::Absent,
     ] {
-        let fake = Fake::new(Pmp::Silent, mode);
-        let started = Instant::now();
-        let (mapping, state) = fake.ask();
-        assert_eq!(state, State::No, "{mode:?}");
-        assert!(started.elapsed() < Duration::from_secs(5), "{mode:?}");
-        assert!(fake.actions().is_empty(), "{mode:?}");
-        assert!(
-            fake.elsewhere.accept().is_err(),
-            "{mode:?}: followed to another host"
-        );
-        close(mapping);
+        upnp_answer_is_not_used(mode);
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn a_upnp_answer_naming_another_host_is_not_followed() {
+    for mode in [
+        Upnp::ControlElsewhere,
+        Upnp::LocationElsewhere,
+        Upnp::AnswerFromElsewhere,
+    ] {
+        upnp_answer_is_not_used(mode);
     }
 }
 
