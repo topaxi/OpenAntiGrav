@@ -564,7 +564,7 @@ impl Keyboard {
             let fit = (KEY_GLYPHS / label.chars().count().max(1) as f32).min(1.0);
             out.push(Draw::Text {
                 x: x + cell_w * 0.5,
-                y: top + cell_h * 0.1,
+                y: top + cell_h * (0.1 + 0.4 * (1.0 - fit)),
                 // Under a row's own scale, unlike everything else here: the
                 // two special keys are three and two glyphs wide in a cell
                 // sized for one, and at full scale `DEL` and `OK` ran into
