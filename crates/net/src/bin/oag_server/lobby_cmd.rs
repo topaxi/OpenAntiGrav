@@ -154,7 +154,7 @@ pub fn run(args: &Args) -> Result<()> {
             let names: Vec<String> = listed.iter().map(|m| m.label()).collect();
             info!("{} can race {}", opened.title.name, names.join(", "));
         }
-        offered.push(oag_net::extract::offer_of(&mut opened).into_offered(opened.title));
+        offered.push(oag_net::extract::offer_of(&mut opened).into_offered());
         editions.push(Edition {
             installed: listed
                 .iter()

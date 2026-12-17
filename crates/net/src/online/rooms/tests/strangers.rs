@@ -260,12 +260,8 @@ fn a_room_list_never_outgrows_one_message() {
 
 #[test]
 fn a_ship_select_pick_of_a_team_variant_is_taken_and_an_unknown_one_is_not() {
-    let hd = oag_source::title::ALL
-        .into_iter()
-        .find(|title| title.name == HD)
-        .expect("HD");
     let offer = crate::extract::Offer {
-        title: hd.name,
+        title: HD,
         platform: "PS3".into(),
         serial: None,
         tracks: vec!["sol2".into()],
@@ -277,9 +273,19 @@ fn a_ship_select_pick_of_a_team_variant_is_taken_and_an_unknown_one_is_not() {
     };
     let mut rooms = Rooms::new(Config {
         titles: vec![edition(HD)],
-        offered: vec![offer.into_offered(hd)],
+        offered: vec![offer.clone().into_offered()],
         ..Config::default()
     });
+    let planned: Vec<String> = crate::extract::plan(&offer)
+        .into_iter()
+        .map(|planned| planned.params.team)
+        .collect();
+    for team in ["Triakis_c1", "Triakis_n1"] {
+        assert!(
+            planned.iter().any(|t| t == team),
+            "the extraction holds {team}: {planned:?}"
+        );
+    }
     rooms
         .connect(1, "Ann", vec![edition(HD)])
         .expect("connected");

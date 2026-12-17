@@ -57,19 +57,30 @@ pub struct Offer {
 }
 
 impl Offer {
-    /// What the lobby holds a server room's picks against. Ship Select's pick on a title with
-    /// team variants is the combined id (HD's `Triakis_c1`), so every offered team is offered
-    /// in each of its title's variants too.
-    #[must_use]
-    pub fn into_offered(self, title: &oag_title::Title) -> Offered {
-        let mut teams = Vec::new();
-        for team in self.teams {
-            if let Some(table) = title.race.team_variants {
-                let ids = table.variants.iter().filter(|v| !v.suffix.is_empty());
-                teams.extend(ids.map(|v| table.join.combine(&team, v.suffix)));
-            }
-            teams.push(team);
+    /// The combined ids of every offered team in each of its title's variants, the unsuffixed
+    /// one aside: what Ship Select picks on a title that has them (HD's `Triakis_c1`), each
+    /// with its own hull and handling file.
+    fn variant_teams(&self) -> Vec<String> {
+        let table = oag_source::title::ALL
+            .into_iter()
+            .find(|title| title.name == self.title)
+            .and_then(|title| title.race.team_variants);
+        let Some(table) = table else {
+            return Vec::new();
+        };
+        let mut ids = Vec::new();
+        for team in &self.teams {
+            let suffixed = table.variants.iter().filter(|v| !v.suffix.is_empty());
+            ids.extend(suffixed.map(|v| table.join.combine(team, v.suffix)));
         }
+        ids
+    }
+
+    /// What the lobby holds a server room's picks against.
+    #[must_use]
+    pub fn into_offered(self) -> Offered {
+        let mut teams = self.variant_teams();
+        teams.extend(self.teams);
         Offered {
             title: self.title.to_string(),
             tracks: self.tracks.into_iter().chain(self.zone_tracks).collect(),
@@ -266,6 +277,9 @@ pub fn plan(offer: &Offer) -> Vec<Planned> {
             p.people = u8::try_from(seats.len()).unwrap_or(8);
             p.teams.clone_from(&seats);
         }));
+    }
+    for team in &offer.variant_teams() {
+        out.push(with(format!("team {team}"), &|p| p.team.clone_from(team)));
     }
     let crossed = [
         offer.tracks.first(),
