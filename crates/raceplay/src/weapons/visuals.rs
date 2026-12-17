@@ -1275,7 +1275,7 @@ impl RaceView {
                 self.stage
                     .set_ride_scale(instance, plasma_ride_scale(projectile.kind));
             }
-            self.pose_bomb_glow(slot, projectile);
+            self.pose_laid_glow(slot, projectile);
             // The Rocket's flare frame is its own basis turned `-pi/2` about
             // row 0, so the emitter's `+Y` is the velocity - measured live,
             // `rocket-visuals.md`. Every other rider

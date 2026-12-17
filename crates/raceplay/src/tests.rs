@@ -507,6 +507,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
         quake_flash: false,
         craft_blast_carry: false,
         bomb_effects: None,
+        mine_glow: None,
         absorb_burst: None,
         absorb_anchors: Vec::new(),
         hit_spark_anchors: Vec::new(),

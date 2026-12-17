@@ -13,7 +13,7 @@ const ALL: [&Title; 5] = [
 ];
 
 /// The triggers a title answers for itself; the rest are the engine's.
-const OWN: [Trigger; 32] = [
+const OWN: [Trigger; 34] = [
     Trigger::LeachbeamBall,
     Trigger::LeachbeamLaunch,
     Trigger::LeachbeamHitTarget,
@@ -22,6 +22,8 @@ const OWN: [Trigger; 32] = [
     Trigger::PlasmaLaunch,
     Trigger::BombGlow,
     Trigger::BombGlowFast,
+    Trigger::MineGlow,
+    Trigger::MineGlowFast,
     Trigger::DisruptorHead,
     Trigger::DisruptorExplo,
     Trigger::DisruptorLaunch,
@@ -170,6 +172,13 @@ fn each_trigger_is_answered_by_exactly_the_titles_that_read_it() {
     assert_eq!(has(Trigger::BombGlow), [false, true, false, true, false]);
     assert_eq!(
         has(Trigger::BombGlowFast),
+        [false, false, false, true, false]
+    );
+    for mine in [Trigger::MineGlow, Trigger::MineGlowFast] {
+        assert_eq!(has(mine), [false, false, false, true, false], "{mine:?}");
+    }
+    assert_eq!(
+        ALL.map(|t| t.effects.mine_glow.is_some()),
         [false, false, false, true, false]
     );
     assert_eq!(
@@ -453,8 +462,8 @@ fn a_race_loads_each_name_of_its_own_table_once_and_the_superset_covers_every_ti
     // Disruptor launch; 53 with HD's Plasma wind-up and release; 54 with HD's death plume; 58 with
     // HD's four Detonator names; 59 with HD's thrown-piece fire; 60 with HD's EMP wave; 62 with Pure's track-hit debris and VR Quake;
     // 63 with 2048's Zone blast; 64 with its LeachBeam ball; 67 with the beam's launch, hit and break;
-    // 69 with its Bomb's two halos.
-    assert_eq!(crate::RACE_EFFECTS.len(), 69);
+    // 69 with its Bomb's two halos; 71 with its Mine's.
+    assert_eq!(crate::RACE_EFFECTS.len(), 71);
 }
 
 #[test]

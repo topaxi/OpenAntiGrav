@@ -110,7 +110,7 @@ fn only_hd_lists_effects_whose_gtf_sprites_play() {
 /// craft blast (`docs/rendering/particle-fill.md`, "The trails start on the blast's
 /// hemisphere") and the Bomb's smoke ring and rays (`docs/rendering/particle-fill.md`, "The
 /// Bomb's and the Missile's explosions paired"). 2048 and Omega list the EMP's wave as
-/// HD's does (`detonator-emp.md`, "2048 and Omega draw it"), and the Bomb's effects they raise
+/// HD's does (`detonator-emp.md`, "2048 and Omega draw it"), and the Bomb's and Mine's effects they raise
 /// themselves (`vita-2048-eu-v104/bomb-and-hit-effects.md`).
 #[test]
 fn the_extent_law_is_lifted_only_for_the_effects_each_title_lists() {
@@ -124,6 +124,8 @@ fn the_extent_law_is_lifted_only_for_the_effects_each_title_lists() {
             n::BOMB_RAYS_EFFECT,
             n::BOMB_HALO_EFFECT,
             n::BOMB_HALO_FAST_EFFECT,
+            n::MINE_HALO_EFFECT,
+            n::MINE_HALO_FAST_EFFECT,
         ]
     );
     assert_eq!(

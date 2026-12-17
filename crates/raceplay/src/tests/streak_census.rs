@@ -71,6 +71,8 @@ fn exposure(trigger: Trigger) -> (u8, &'static str) {
         | T::BombSmokering
         | T::BombGlow
         | T::BombGlowFast
+        | T::MineGlow
+        | T::MineGlowFast
         | T::DisruptorHead
         | T::DisruptorExplo
         | T::DisruptorLaunch

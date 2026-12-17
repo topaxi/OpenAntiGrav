@@ -226,6 +226,8 @@ pub struct RaceView {
     pub(super) craft_blast_carry: bool,
     /// See `options::ViewSetup::bomb_effects`.
     pub(super) bomb_effects: Option<oag_title::BombEffects>,
+    /// See `options::ViewSetup::mine_glow`.
+    pub(super) mine_glow: Option<oag_title::MineGlow>,
     /// The velocity a craft blast on this slot carries instead of the craft's, see
     /// [`crate::Race::force_struck_velocity`].
     pub(super) forced_blast_velocity: Option<(usize, oag_core::math::Vec3)>,

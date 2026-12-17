@@ -1,4 +1,4 @@
-# 2048: the Bomb's effects and what a weapon hit leaves on a craft
+# 2048: the Bomb's and Mine's effects, what a weapon hit leaves on a craft, and the shockwave ring
 
 Functions in `eboot.elf` (WipEout 2048, Vita, `PCSF00007` patch v1.04), image base `0x81000000`.
 Read 2026-12-17 from the decompile and the disassembly; **no live run**, so nothing here is above 88.
@@ -53,6 +53,22 @@ Confidence 88, the frame 80.
 **An HD-lineage circuit on 2048** (a mode below `0x17`) gets the right column: HD's blast, HD's ring and
 late rays, and no halo effect. This project starts no such race: the circuit choice there changes the
 track and not the mode this code reads.
+
+## The Mine
+
+**The laid Mine wears two halos by turns, in 2048's own events only** (read 2026-12-17). `Mine_Place`
+(`0x811f3376`) spawns both riding the body's matrix (flag `1`) when the byte `+0xfc` is set, starts the first
+one's emission (`0x812aa600`) and holds the second's (`0x812aa622`). The constructor (`0x811f2e2c`) sets
+that byte only when `GameMode_IsHdLineage` is false; below mode `0x17` it builds a model at `+0xd0` instead.
+
+| Effect | Spawned at | Tag | Emits |
+| --- | --- | --- | --- |
+| `WO_MINE_HALO` | `0x811f3694` | `MIHA` | from the drop while `1.0` s or more of its life is left |
+| `WO_MINE_HALO_FAST` | `0x811f36fc` | `MIHF` | for the rest |
+
+`Mine_Update` (`0x811f329a`) compares the life left (`+0xa8`, which `0x811d8098` counts down) with
+`0x815200a4` (`1.0`) and swaps the emission bit of the two. The test is on the life left where the Bomb's is on
+its age. The body's matrix has rows of length 1 (normalised at `0x811f3376`, no scale after). Confidence 88.
 
 ## A weapon hit
 
@@ -155,11 +171,11 @@ mesh and the sites, 70 for the fields, 60 for the refraction, which is read from
 - Which streaks draw as bars and which emitters spread over their extent is HD's choice taken over, not
   read here (55).
 
+- `Trigger::MineGlow` and `MineGlowFast` are the Mine's two halos, with the swap in `oag_title::MineGlow`
+  (same file).
+
 Pinned by `tests::bomb_effects`, `tests::damage_fx` and, on the disc's own files,
 `a_2048_leach_beam_lays_its_launch_element_while_the_ball_flies`.
-
-**Open:** the Mine's two halos (`WO_MINE_HALO`, `WO_MINE_HALO_FAST`, `0x811f329a`, swapped on the life
-that is left, `0x815200a4`) are the same mechanism and are not wired.
 
 ## Omega
 
@@ -169,6 +185,7 @@ Read in `eboot.bin` v1.07. Every mode this project launches there is below `0x17
 | --- | --- | --- |
 | the Bomb's update, its ring, rays and life | `0x01385830` | the same two columns and the same numbers (18.0, 2.75, 0.0 or 0.5, 1.5 or 3.0) behind the same `0x17` |
 | the halos | `0x01384990` | **checked, differs**: spawned only when `+0x1b0` is set, so not in the modes launched there |
+| the Mine's halos | `0x01377cb0` | **checked, differs**: spawned only when `+0x160` is set, the Bomb's gate again |
 | `WO_BOMB_RAYS` | `0x01385830` | **ported**: half a second in, as HD |
 | the shockwave ring | not looked for | **open** |
 | `ShipDamageFx_Update` | `0x0173c810` | **ported**: 70, 40 and 3.3 s |
@@ -185,6 +202,8 @@ Pinned on Omega's own files by `a_craft_over_a_magstrip_draws_the_arc_wake`. The
 | `0x811fb00e` | `Bomb_Drop` | 85 |
 | `0x811fb45c` | `Bomb_Update` | 88 |
 | `0x811fb30a` | `Bomb_Detonate` | 88 |
+| `0x811f3376` | `Mine_Place` | 85 |
+| `0x811f329a` | `Mine_Update` | 88 |
 | `0x811da942` | `NormalBombBlast_Start` | 88 |
 | `0x811d9cd0` | `NormalBombBlast_Update` | 88 |
 | `0x811c4414` | `Ship_ApplyDamage` | 85 |

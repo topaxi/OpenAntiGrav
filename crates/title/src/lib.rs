@@ -94,8 +94,8 @@ pub use campaign::{
 };
 pub use effects::{
     BombEffects, Burst, ColourWalk, EffectSpec, Effects, Looks, MATERIAL_LOD_BIAS, MenuHullDepth,
-    NearLaw, Origin, ParticlePool, Platforms, QuakeLook, QuakeUp, QuakeVr, Rule, ShieldPalette,
-    ShieldPalettes, Trigger, WreckBlastCarry,
+    MineGlow, NearLaw, Origin, ParticlePool, Platforms, QuakeLook, QuakeUp, QuakeVr, Rule,
+    ShieldPalette, ShieldPalettes, Trigger, WreckBlastCarry,
 };
 pub use endrace::{EndRaceDialect, EndRaceStyle};
 pub use hud::{

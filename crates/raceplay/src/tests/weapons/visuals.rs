@@ -32,6 +32,7 @@ fn each_projectile_rides_only_its_own_flare() {
             Weapon::Plasma => Some(Trigger::PlasmaFlare),
             Weapon::Shuriken => Some(Trigger::ShurikenFlare),
             Weapon::Bomb => Some(Trigger::BombGlow),
+            Weapon::Mine => Some(Trigger::MineGlow),
             Weapon::Disruptor => Some(Trigger::DisruptorHead),
             _ => None,
         };

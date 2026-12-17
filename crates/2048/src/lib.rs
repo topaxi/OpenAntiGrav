@@ -741,6 +741,14 @@ const EFFECTS: oag_title::Effects = {
             Trigger::BombGlowFast,
             EffectSpec::new(engine_effects::BOMB_HALO_FAST_EFFECT, Origin::Measured),
         )
+        .with(
+            Trigger::MineGlow,
+            EffectSpec::new(engine_effects::MINE_HALO_EFFECT, Origin::Measured),
+        )
+        .with(
+            Trigger::MineGlowFast,
+            EffectSpec::new(engine_effects::MINE_HALO_FAST_EFFECT, Origin::Measured),
+        )
         // The LeachBeam's balls are an effect here, not HD's model (`leach-balls.md`).
         .with(
             Trigger::LeachbeamBall,
@@ -808,13 +816,15 @@ const EFFECTS: oag_title::Effects = {
     // edges' distance over `100` into the instance, as HD's does. Its `SPARKS` author no speed
     // and move by their noise force alone. Both lists are HD's, paired against HD only. The
     // Bomb's ring and rays stand on the ring and shell their files author, as on HD, and its
-    // two halos, whose emitters are the same shell, with them.
+    // two halos and the Mine's, whose emitters are the same shell, with them.
     effects.extents = &[
         engine_effects::DETONATOR_EMP_EFFECT,
         engine_effects::BOMB_SMOKERING_EFFECT,
         engine_effects::BOMB_RAYS_EFFECT,
         engine_effects::BOMB_HALO_EFFECT,
         engine_effects::BOMB_HALO_FAST_EFFECT,
+        engine_effects::MINE_HALO_EFFECT,
+        engine_effects::MINE_HALO_FAST_EFFECT,
     ];
     effects.turbulence = &[engine_effects::DETONATOR_EMP_EFFECT];
     effects.scenery = &[oag_title::engine_effects::MODESTO_STEAM_EFFECT];
@@ -845,6 +855,11 @@ const EFFECTS: oag_title::Effects = {
         ring_drop: 2.75,
         fast_glow_after: 18.0,
         glow_frame: 0.9,
+        origin: Origin::Measured,
+    });
+    // `Mine_Update` (`0x811f329a`), the bound at `0x815200a4`.
+    effects.mine_glow = Some(oag_title::MineGlow {
+        fast_under: 1.0,
         origin: Origin::Measured,
     });
     // `ParticleManager_Construct` (`0x812a60a0`): 256 blocks of 32, shared by every effect, and

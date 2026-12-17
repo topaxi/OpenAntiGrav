@@ -181,6 +181,7 @@ fn a_2048_leach_beam_lays_its_launch_element_while_the_ball_flies() {
         race.tick(&PlayerInputs::single(InputSnapshot::EMPTY));
     }
     check_a_held_ball_grows_and_goes(&mut race);
+    check_a_mines_glows(&mut race);
     check_a_bombs_effects(&mut race);
     check_a_hit_smokes_by_the_shield_left(&mut race);
     let sparks = race.damage_smokes_started_for_tests();
@@ -302,6 +303,35 @@ fn check_a_bombs_effects(race: &mut race::Race) {
     assert!(seen(race, Trigger::BombRays, at).0, "the rays' place");
     race.tick(&idle);
     assert!(seen(race, Trigger::BombRays, at).1 > 0, "no rays live");
+}
+
+/// A laid Mine wears `WO_MINE_HALO`, and `WO_MINE_HALO_FAST` alone in the last second of its life.
+fn check_a_mines_glows(race: &mut race::Race) {
+    let idle = PlayerInputs::single(InputSnapshot::EMPTY);
+    let at = race.core.sim.world.ships[0].physics.body.position + Vec3::new(0.0, 45.0, 0.0);
+    assert!(
+        race.core
+            .sim
+            .world
+            .projectiles
+            .lay(Weapon::Mine, at, 7, 1.5, Quat::IDENTITY),
+        "a free slot"
+    );
+    let seen = |race: &race::Race, trigger| {
+        let (places, live) = race.effect_places_for_tests(trigger);
+        (places.iter().any(|place| place.distance(at) < 0.01), live)
+    };
+    for _ in 0..25 {
+        race.tick(&idle);
+    }
+    let (worn, live) = seen(race, Trigger::MineGlow);
+    assert!(worn && live > 0, "the glow: {worn}, {live} particles");
+    assert_eq!(seen(race, Trigger::MineGlowFast), (false, 0));
+    for _ in 0..40 {
+        race.tick(&idle);
+    }
+    let (worn, live) = seen(race, Trigger::MineGlowFast);
+    assert!(worn && live > 0, "the fast glow: {worn}, {live} particles");
 }
 
 /// `0x81271a50`: above 70 one mild smoke, above 40 one moderate, under it the critical one and
