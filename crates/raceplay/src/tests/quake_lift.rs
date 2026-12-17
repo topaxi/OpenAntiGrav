@@ -264,3 +264,69 @@ fn quake_lifts_ships_lifts_its_own_firer_as_much_as_hd_does_on_pulse_and_pure() 
         );
     }
 }
+
+/// The player's view with its lift at `lift`, the race left as it was.
+fn view_at_lift(race: &mut Race, lift: f32) -> Mat4 {
+    let held = std::mem::replace(&mut race.core.sim.world.ships[0].quake_lift, lift);
+    let view = race.view.tick_view_unshaken(&race.core);
+    race.core.sim.world.ships[0].quake_lift = held;
+    view
+}
+
+/// 2048's rigs (`0x811bd89a` far and close, `0x811be2b0` internal) and Omega's add the whole
+/// offset, `craft up * h`, to the eye and to the look-at, after the spring and after the craft
+/// scale: the picture moves by that vector and turns not at all. On a banked craft, so world up
+/// and the craft's up are told apart (`docs/ghidra/functions/vita-2048-eu-v104/camera.md`, "The
+/// Quake's offset in every rig").
+#[test]
+fn every_2048_and_omega_rig_moves_by_the_craft_up_times_the_lift_and_does_not_turn() {
+    use oag_display::display::CameraView;
+    for title in [oag_2048::TITLE, oag_omega::TITLE] {
+        for view in [CameraView::Far, CameraView::Close, CameraView::Internal] {
+            let mut race = quake_race();
+            race.core.sim.quake_hit = title.weapons.quake_hit;
+            race.view.chase_params.craft_scale = 0.75;
+            race.view.camera_view = view;
+            race.tick(&PlayerInputs::default());
+            let body = &mut race.core.sim.world.ships[0].physics.body;
+            body.orientation = Quat::from_axis_angle(body.forward(), 0.6) * body.orientation;
+            let up = body.up();
+            assert!(up.dot(Vec3::Y) < 0.9, "the craft must stand banked");
+
+            let level = view_at_lift(&mut race, 0.0);
+            let lifted = view_at_lift(&mut race, 8.0);
+            let (from, to) = (level.inverse(), lifted.inverse());
+            let moved = (to.w_axis - from.w_axis).truncate();
+            assert!(
+                (moved - up * 8.0).length() < 1.0e-3,
+                "{view}: the eye moved {moved:?}, the craft's up times the lift is {:?}",
+                up * 8.0
+            );
+            for (a, b) in [
+                (from.x_axis, to.x_axis),
+                (from.y_axis, to.y_axis),
+                (from.z_axis, to.z_axis),
+            ] {
+                assert!((a - b).length() < 1.0e-5, "{view}: the view turned");
+            }
+        }
+    }
+}
+
+/// The spring follows the craft's body, which the wave does not move: the lift is added to what
+/// it leaves and never fed back, so it arrives and goes without lag.
+#[test]
+fn the_chase_spring_never_sees_the_lift() {
+    let sprung = |lift: f32| {
+        let mut race = quake_race();
+        race.core.sim.quake_hit = oag_2048::TITLE.weapons.quake_hit;
+        race.core.sim.world.ships[0].quake_lift = lift;
+        (0..6)
+            .map(|_| {
+                race.tick(&PlayerInputs::default());
+                race.view.camera.sprung_eye()
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(sprung(0.0), sprung(8.0));
+}
