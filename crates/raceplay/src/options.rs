@@ -219,6 +219,13 @@ pub struct Options {
     /// module's doc comment for what fraction of `SP.xml`'s events author it
     /// and how fully.
     pub grid_teams: Vec<Option<String>>,
+    /// The event deals [`Self::grid_teams`] into a new slot order off [`Self::seed`], so a
+    /// restart under a fresh seed reorders them
+    /// (`docs/gameplay/2048-grid-field.md`, "The shuffle"). Set by [`crate::load_event`].
+    pub shuffle_grid: bool,
+    /// The `SP.xml` event this race is, set by [`crate::load_event`] and recorded in a replay
+    /// header, so a rebuild applies the event's own terms again.
+    pub campaign_event: Option<String>,
     /// What each person seated after the first picked for their own craft,
     /// index `0` being grid slot `1` - the split screen's Ship Select, once per
     /// seat. **Empty is every race with one person**, and changes nothing
@@ -1201,6 +1208,8 @@ pub struct Loaded {
 /// grade the race against, once it finishes - see [`Loaded::campaign_2048_event`].
 #[derive(Debug, Clone)]
 pub struct Campaign2048Progress {
+    /// The event deals its grid afresh each run, so running it again is a load.
+    pub deals_grid: bool,
     /// The `SP.xml` instance name, the key `oag_game::records::Store::record_campaign`
     /// persists a medal under, as Pulse/HD's launch does a cell's name.
     pub name: String,

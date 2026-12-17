@@ -662,8 +662,6 @@
 0x812653f4	function	AudioConfig_InnerRange	88	emitter-range.md
 0x81265406	function	AudioConfig_OuterRange	88	emitter-range.md
 
-
-
 0x81271dae	function	EngineFlare_ResetStart	85	engine-flare.md
 0x81271dc8	function	EngineFlare_ChooseStartDelay	85	engine-flare.md
 0x812c9630	function	Ship_CreateEngineFlare	80	engine-flare.md
@@ -682,9 +680,7 @@
 0x811f5992	function	Missile_Init	85	missile-endings.md
 0x811f6976	function	Missile_GetSweep	80	missile-endings.md
 
-
 0x81263db8	function	Sound_PlayByName	80	menu-sounds.md
-
 
 0x8134f678	function	Scream_OpRandomPitchbend	90	handler-modulators.md
 0x81356642	function	Scream_MarkVoicesForPitch	80	handler-modulators.md
@@ -718,7 +714,6 @@
 0x8106fd40	function	CanvasCup_PaintIconAndRing	85	campaign-map-projection.md
 0x813c5104	function	CanvasItem_GetFirstCellCentre	85	campaign-map-projection.md
 
-
 0x812b07d6	function	GameMode_SpawnShip	85	zone-craft.md
 0x812b0880	function	GameMode_IsKind	90	zone-craft.md
 0x8100188e	function	GameMode_IsZoneFamily	85	zone-craft.md
@@ -733,4 +728,8 @@
 0x8104473c	function	Zone_BuildWaveRamp	85	zone-paint.md
 0x81043b1c	function	Zone_LoadGrowingTextures	85	zone-paint.md
 0x81030dde	function	Environment_LoadTrackProbes	82	zone-paint.md
+
+0x812b4486	function	GameModeBase_CreateGrid	85	grid-shuffle.md
+0x812b441a	function	GameModeBase_ShuffleGrid	85	grid-shuffle.md
+0x812b050a	function	GameModeBase_SpawnCraft	80	grid-shuffle.md
 

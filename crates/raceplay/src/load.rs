@@ -225,7 +225,24 @@ fn host_archives(options: &Options) -> Result<(oag_assets::Archives, String)> {
 /// a `WO Track` payload the spline parser cannot account for, and a
 /// `handlingstats.xml` with an attribute missing.
 pub fn load(options: &Options) -> Result<Loaded> {
-    let sim = load_sim(options)?;
+    // Events are read in a build that draws; a server is handed none. Only a rebuild of a
+    // recording names its event here (a launch calls [`load_event`]), and a rebuild takes the
+    // event's terms without its progress: nothing is graded, banked or unlocked by a watch.
+    #[cfg(feature = "view")]
+    if let Some(event) = &options.campaign_event {
+        let mut loaded = load_event(options, event)?;
+        loaded.campaign_2048_event = None;
+        loaded.view.campaign_event = false;
+        loaded.view.score_pass = None;
+        loaded.view.zone_target = None;
+        return Ok(loaded);
+    }
+    load_resolved(options)
+}
+
+/// [`load`] once any event's terms are in `options`.
+fn load_resolved(options: &Options) -> Result<Loaded> {
+    let sim = sim::sim_phase(options)?;
     #[cfg(feature = "view")]
     {
         let mods_differ = sim.mods_differ.clone();

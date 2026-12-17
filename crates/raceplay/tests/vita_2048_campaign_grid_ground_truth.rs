@@ -76,7 +76,8 @@ fn event_6_authors_all_seven_grid_slots_and_they_resolve() {
 }
 
 /// The same event through the actual launch path: `race::load_event` places
-/// the same seven teams onto the AI grid slots, and the player's own choice
+/// the same seven teams onto the AI grid slots in the authored order (this event leaves
+/// `m_bShuffleGameModeGrid` false), and the player's own choice
 /// (forced to a fixed team here so the assertion does not depend on this
 /// title's own default) still lands in slot 0 untouched.
 #[test]
@@ -168,4 +169,73 @@ fn a_time_trial_event_launches_with_no_opponents() {
         assert!(!setup.opponents && !setup.mode.has_opponents(), "{name}");
         assert!(setup.laps_override.is_some(), "{name}: keeps its own laps");
     }
+}
+
+/// A replay of a dealt event rebuilds the same grid from its header: every stored state
+/// hash matches, and the header without the event's name does not rebuild it.
+#[test]
+#[ignore = "needs the extracted package under data/extracted/vita/"]
+fn a_replay_of_a_dealt_event_rebuilds_the_same_grid() {
+    use oag_gameplay::input::{Button, Input};
+    use oag_gameplay::{InputSnapshot, PlayerInputs};
+    let Some(source) = source() else { return };
+    let source = source.display().to_string();
+    let options = oag_raceplay::Options {
+        source: source.clone(),
+        seed: Some(11),
+        ..oag_raceplay::Options::default()
+    };
+    let loaded = oag_raceplay::load_event(&options, "2048 - Event 2").expect("the event loads");
+    assert!(
+        loaded
+            .report
+            .iter()
+            .any(|line| line.contains("deals its authored craft")),
+        "{:?}",
+        loaded.report
+    );
+    let seed = loaded.setup.seed;
+    let mut race = oag_raceplay::Race::start(loaded.setup, loaded.view, loaded.modules);
+    race.start_recording(oag_replay::Header::new(
+        "2048",
+        "default",
+        "single_race",
+        "venom",
+        "default",
+        seed,
+    ));
+    let mut input = Input::new();
+    for _ in 0..900 {
+        input.begin_frame(Button::Cross.bit());
+        race.tick(&PlayerInputs::single(InputSnapshot {
+            buttons: input,
+            ..InputSnapshot::default()
+        }));
+        race.core.sim.drain_cues();
+    }
+    let replay = race.recorded().expect("recording");
+    let recorded = oag_raceplay::replay::load_recorded(&replay.header, &source).expect("loads");
+    assert!(
+        recorded.campaign_2048_event.is_none(),
+        "a rebuild carries no progress to grade or bank"
+    );
+    let verify = |header: &oag_replay::Header| {
+        let mut again = oag_raceplay::replay::rebuild(header, &source).expect("rebuilds");
+        oag_replay::Verifier::run(&replay, again.core.sim.state_hash(), |events, inputs| {
+            for event in events {
+                again
+                    .core
+                    .sim
+                    .apply_event(event)
+                    .expect("the event applies");
+            }
+            again.tick(inputs);
+            again.core.sim.drain_cues();
+            again.core.sim.state_hash()
+        })
+    };
+    verify(&replay.header).expect("0 state mismatches");
+    let mut bare = replay.header.clone();
+    bare.setup.as_mut().expect("setup").campaign_event = None;
+    assert!(verify(&bare).is_err(), "the event's terms decide the run");
 }

@@ -391,9 +391,9 @@ three fifths of it.
 ### The line-up moves the centre rival
 
 All three runs hold the seven rivals the event authors, two of them AG Systems 3, in a different slot order each time: the
-event sets `M_BSHUFFLEGAMEMODEGRID` ([2048-grid-field.md](../../../gameplay/2048-grid-field.md)). Ours reads the seven and
-not the shuffle, so ship 3 is always in slot 6, the centre rival, and **in a normal race that rival still reads
-1.00 and sits on the cap**. No captured run had ship 3 in slot 6 (it was 1 or 2 each time); in slots 3, 5 and 7 the original
+event sets `M_BSHUFFLEGAMEMODEGRID` ([2048-grid-field.md](../../../gameplay/2048-grid-field.md), "The shuffle"). When these
+runs were read ours kept the authored order, so ship 3 was always in slot 6, the centre rival, and read
+1.00 there; since 2026-12-17 ours deals the order too. No captured run had ship 3 in slot 6 (it was 1 or 2 each time); in slots 3, 5 and 7 the original
 reads that ship at 0.97 to 1.00, and at 0.63 in slot 4 behind another craft. Comparing a slot across the two games needs the same ship in
 it; the tables below give ours the original's order with a throwaway override.
 
@@ -440,10 +440,10 @@ a throwaway debug copy. Slots 1, 2, 5 and 7 hold no lit glow of ours at that mom
 | 5, B (ship 3) | 1.00 | 0.99 to 1.00 | 0.99 |
 | 5, C (ship 1 or 2) | 0.87 to 0.94 | 0.59 to 0.75 | 0.60 |
 | 6, A, B, C: the centre rival | 0.89 to 0.95 | 0.61 to 0.64 | 0.60 to 0.61 |
-| **6 in ours' default race (ship 3)** | 1.00 | **1.00** | not captured with ship 3 |
+| **6 with the authored order (ship 3)** | 1.00 | **1.00** | not captured with ship 3 |
 
-**A default race still reads 1.00 for the centre rival.** Ours always puts AG Systems 3 in slot 6, whose hull hides none of the
-sphere; the 0.61 to 0.64 above it needs the original's line-up ("The line-up moves the centre rival").
+**With the authored order the centre rival read 1.00.** AG Systems 3, in slot 6, hides none of the
+sphere with its hull; the 0.61 to 0.64 above it needs the original's line-up ("The line-up moves the centre rival").
 
 Slot 5 is lit only near GO; the top of its range, and slot 3's in a longer run, are the first moments of the launch. The
 centre rival reads 0.61 to 0.65 at 1080p, 0.62 to 0.64 at 4K and 0.62 to 0.65 at 1080p with the render scale at 50 (a 953 x 540

@@ -243,6 +243,9 @@ pub struct Setup {
     /// The `Campaign=` value of a downloadable campaign's event.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub add_on_campaign: Option<String>,
+    /// The `SP.xml` event raced (2048, Omega), whose terms a rebuild applies again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub campaign_event: Option<String>,
     /// A 2048 Zone race draws its own track model.
     pub zone_model: bool,
     /// What the grid's roster was drawn from, when a writer recorded it; none draws it from

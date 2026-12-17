@@ -370,6 +370,24 @@ pub mod craft {
             .collect()
     }
 
+    /// Whether `event` deals its authored grid into a new slot order each race
+    /// (`M_BSHUFFLEGAMEMODEGRID`); unauthored is `false`, as the game mode's constructor
+    /// leaves it (`docs/ghidra/functions/vita-2048-eu-v104/grid-shuffle.md`). The files also
+    /// carry a misspelled `M_BSUFFLEGAMEMODEGRID`, which the executable registers no field for.
+    #[must_use]
+    pub fn shuffles_grid(event: &Instance) -> bool {
+        event
+            .field("M_BSHUFFLEGAMEMODEGRID")
+            .and_then(super::Field::bool)
+            == Some(true)
+    }
+
+    /// [`grid_craft`] and [`shuffles_grid`], what a launch takes of the event's grid.
+    #[must_use]
+    pub fn authored_grid(document: &Document, event: &Instance) -> (Vec<Option<String>>, bool) {
+        (grid_craft(document, event), shuffles_grid(event))
+    }
+
     /// Which of [`crate::race::SHIP_TYPES`] `event`'s own four
     /// `M_bPrevent*Ships` flags forbid, in that table's own order. Every flag
     /// defaults to allowed (`false`/absent) - 135 of 141 events return all

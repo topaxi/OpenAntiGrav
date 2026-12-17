@@ -116,6 +116,10 @@ optional = true
 type = "string"
 optional = true
 
+[types.setup.campaign_event]
+type = "string"
+optional = true
+
 [types.setup.zone_model]
 type = "boolean"
 optional = true

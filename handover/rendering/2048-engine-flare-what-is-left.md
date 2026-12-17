@@ -1,8 +1,8 @@
 ---
 status: re-first
 titles: [2048, omega]
-updated: 2026-12-16
-summary: "2048 sprite flare: the query is wired; grid shuffle, sun sphere, dispersion, dropout, camera modes, Omega open"
+updated: 2026-12-17
+summary: "2048 sprite flare: the query and the grid shuffle are wired; sun sphere, dispersion, dropout, camera modes, Omega open"
 categories: [rendering]
 size: M (50)
 difficulty: medium (50)
@@ -16,17 +16,10 @@ The law, the tuning file and what ours draws are on
 
 ## Open
 
-- **The grid shuffle (re first, gameplay).** The flag is read, how the original permutes is not; a plain seeded shuffle
-  would be ours. An event with `M_BSHUFFLEGAMEMODEGRID` deals its authored seven into a new
-  slot order each race; ours keeps the authored order, so on the Mall the centre rival is always AG Systems 3, the one ship
-  whose query reads 1.00 and whose glow therefore sits on the cap (`engine-flare.md`, "The line-up moves the centre rival").
-  This is what is left of "too static" at the start line. The order must come off the roster seed (replays, network play).
-  Seen on `2048 - Event 2` (slots 1 to 7; `3` is AG Systems 3, `x` is AG Systems 1 or 2, which the capture cannot tell apart):
-  authored order `x x x x x 3 3`, run A `x x x x 3 x 3`, run B `x x x 3 3 x x`, run C `x x 3 x x x 3`.
-  Start at the field's name string `m_bShuffleGameModeGrid` (`0x814dc240`, v1.04 eboot): its registration gives the offset in
-  the game mode object, beside `m_pGridShipModelData`
-  ([game-mode-base-fields.md](../../docs/ghidra/functions/vita-2048-eu-v104/game-mode-base-fields.md)); then find what reads
-  that byte where the grid's craft are created.
+- **The grid shuffle: wired 2026-12-17** ([grid-shuffle.md](../../docs/ghidra/functions/vita-2048-eu-v104/grid-shuffle.md),
+  [2048-grid-field.md](../../docs/gameplay/2048-grid-field.md), "The shuffle"). Open behind it: the Retry's new order
+  watched live (static 75; Vita3K hung on boot twice), and whether `2050 - Event 3-4` and `6-4`, which author one craft,
+  field one rival as `GameModeBase_Apply` reads (ours fields seven; read `0x81965b58 + 0x188` on either grid).
 - **On the cap after GO (measure).** Ours' rivals sit on the 0.75 cap 24 to 26 % of the time against the original's 46 to
   55 %, at the same spread. Not the query; distances and who hides whom are not separated (`engine-flare.md`, "The alpha").
 - **The sun's query (ready to wire).** The original draws the same sphere for the sun, radius 120, and leaves what the frame
@@ -64,6 +57,7 @@ The law, the tuning file and what ours draws are on
 
 1. ~~Fragment program~~ (read, see Open). Identify the scenery strip at `mall` y 175 by a draw capture (RenderDoc under
    `OAG_WGPU_DEBUG=1`) and hand it to a track-material lane.
-2. Read how `M_BSHUFFLEGAMEMODEGRID` permutes the seven, wire it (first Open item), then look at the start line again.
+2. Shuffle wired. Seen on ours' Event 2 grid at two seeds; the flare's cap on the centre rival was not re-measured
+   against the original's share after GO ("On the cap after GO" above).
 3. Mall, live: done 2026-12-16 (flare objects found by the word `0x813d774d` at `+4`, 8 per grid, alpha at `+0x190`,
    start at `+0x104`); the dropout above is what is left of it.

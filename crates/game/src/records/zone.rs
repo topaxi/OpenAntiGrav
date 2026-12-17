@@ -132,6 +132,7 @@ mod tests {
             target: Some(target),
         };
         let event = oag_raceplay::Campaign2048Progress {
+            deals_grid: false,
             name: "2048 - Event 3-2".to_string(),
             objectives: Some(EventObjectives {
                 kind: EventKind::Zone,

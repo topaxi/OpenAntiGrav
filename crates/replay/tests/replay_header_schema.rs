@@ -52,6 +52,7 @@ fn populated() -> Replay {
         eliminator_score_target: Some(500),
         eliminator_rules: Some("fury".into()),
         add_on_campaign: Some("DLC1".into()),
+        campaign_event: Some("2048 - Event 2".into()),
         zone_model: true,
         roster_seed: Some(u64::MAX - 1),
         tournament_grid: vec![2, 1, 3],

@@ -77,6 +77,17 @@ pub fn teams_for_slots(player: &str, available: &[String], slots: usize, seed: u
     out
 }
 
+/// The order a 2048 event with `m_bShuffleGameModeGrid` deals its authored craft in:
+/// `grid[i]` trades places with `grid[rand % n]` for each of the first `n` slots, `n` the
+/// number of authored entries (the original's naive swap, not Fisher-Yates, so its bias is
+/// kept). Drawn on the roster's own stream off the race seed; the original's `rand` is not
+/// matched, only its algorithm (`docs/gameplay/2048-grid-field.md`, "The shuffle").
+pub fn shuffle_grid(grid: &mut [Option<String>], seed: u64) {
+    let authored = grid.iter().flatten().count();
+    let authored = authored.min(grid.len());
+    shuffle(&mut grid[..authored], seed);
+}
+
 /// The draw for a roster whose teams each fly several craft: every other team
 /// once before any team repeats, and a team that repeats takes a craft it has
 /// not flown yet.
@@ -188,6 +199,45 @@ fn swap_each<T>(items: &mut [T], mut draw: impl FnMut() -> u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The original's loop, written out: `0x812b4486`'s `rand() % n` swap per slot.
+    fn dealt_by_hand(grid: &[&str], seed: u64) -> Vec<Option<String>> {
+        let mut out: Vec<Option<String>> = grid.iter().map(|id| Some((*id).to_string())).collect();
+        let mut rng = oag_core::rng::Rng::new(seed ^ ROSTER_SALT);
+        let n = out.len();
+        for i in 0..n {
+            out.swap(i, rng.next_u32() as usize % n);
+        }
+        out
+    }
+
+    #[test]
+    fn the_authored_grid_is_dealt_by_one_naive_swap_a_slot() {
+        let ids = ["a", "b", "c", "d", "e", "f", "g"];
+        let mut orders = std::collections::BTreeSet::new();
+        for seed in 0..64 {
+            let mut grid: Vec<Option<String>> =
+                ids.iter().map(|id| Some((*id).to_string())).collect();
+            shuffle_grid(&mut grid, seed);
+            assert_eq!(grid, dealt_by_hand(&ids, seed), "seed {seed}");
+            let mut sorted: Vec<&str> = grid.iter().flatten().map(String::as_str).collect();
+            sorted.sort_unstable();
+            assert_eq!(sorted, ids, "seed {seed} changed the field");
+            orders.insert(grid);
+        }
+        assert!(orders.len() > 32, "{} orders", orders.len());
+    }
+
+    /// Only the authored count is dealt: an event that authors its first slot alone
+    /// keeps it there, and the empty tail stays empty.
+    #[test]
+    fn a_grid_of_one_authored_craft_does_not_move_it() {
+        for seed in 0..16 {
+            let mut grid = vec![Some("a".to_string()), None, None];
+            shuffle_grid(&mut grid, seed);
+            assert_eq!(grid, [Some("a".to_string()), None, None]);
+        }
+    }
 
     fn ids(names: &[&str]) -> Vec<String> {
         names.iter().map(|name| (*name).to_string()).collect()
