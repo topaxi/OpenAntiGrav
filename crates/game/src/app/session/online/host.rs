@@ -151,6 +151,7 @@ impl Online {
     /// finished was left: a host's race ends with it (ADR-0092 decision 5). One it had
     /// finished runs on to the server's `End`, and the link is held so the finish counts.
     pub(super) fn return_from_race(&mut self, left: Option<Box<NetPlay>>) {
+        self.back_from_race = true;
         match left {
             Some(net) if net.awaiting_end() => self.parted = Some((net, Instant::now())),
             _ => {

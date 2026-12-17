@@ -67,6 +67,9 @@ pub struct Config {
     pub mount: Option<oag_raceplay::race_mods::mounting::Mount>,
     /// The UDP port discovery queries are answered on; [`crate::discovery::PORT`] for a game.
     pub discovery_port: u16,
+    /// The ship variants this machine does not ship: a joiner flying one is refused, since
+    /// the race here would load and fly it differently.
+    pub absent_ships: Vec<String>,
     /// What a joiner that lacks one of `params.mods` is sent; `None` sends nothing.
     #[cfg(feature = "mod-share")]
     pub share: Option<crate::mod_share::Shelf>,
@@ -247,6 +250,7 @@ fn run(
 ) -> Result<String> {
     let stopped = || shared.2.load(Ordering::Relaxed);
     let mut lobby = Lobby::new();
+    lobby.refuse_ships(config.absent_ships.clone());
     #[cfg(feature = "mod-share")]
     if let Some(shelf) = config.share.clone() {
         lobby.share(shelf);
@@ -277,6 +281,8 @@ fn run(
                 max: u8::try_from(oag_gameplay::MAX_PLAYERS).unwrap_or(8),
                 track: config.track_label.clone(),
                 people: u8::try_from(names.len()).unwrap_or(u8::MAX),
+                circuit: config.params.track.clone(),
+                ship: config.params.team.clone(),
             });
         }
         set(shared, None, Some(names));

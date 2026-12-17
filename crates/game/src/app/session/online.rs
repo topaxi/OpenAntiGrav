@@ -71,7 +71,7 @@ pub(crate) struct Online {
     /// The ship picked for the room, sent as the ready.
     team: String,
     /// The settings of the room being made (CREATE), set when its launch is pressed.
-    pick_sent: bool,
+    pick_sent: Option<bool>,
     asked_list: Option<Instant>,
     /// A message for the screen, shown until the next step replaces it.
     notice: Option<(String, Instant)>,
@@ -90,6 +90,9 @@ pub(crate) struct Online {
     /// A finished race's link, held until the server can have confirmed the finish, and
     /// when the menus took it (`host::Online::return_from_race`).
     parted: Option<(Box<crate::net_play::NetPlay>, Instant)>,
+    /// The menus came back from the race the room is still running: the room then says the
+    /// race runs, not that it starts.
+    back_from_race: bool,
     /// An offer to host was backed out of while the lobby was still checking the port: the
     /// room it may yet make is left, and its refusal is not said.
     withdrawn: bool,

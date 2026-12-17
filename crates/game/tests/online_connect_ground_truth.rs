@@ -21,6 +21,11 @@ use oag_ui_screens::prompt::{ADDRESS_KEYS, COLUMNS};
 use crate::net_rejoin_ground_truth::{Lab, Proc};
 use crate::pki::Authority;
 
+/// [`TO_ONLINE`] on HD, whose front end opens on a carousel before the menus.
+const HD_TO_ONLINE: &str = "boot; until stage=menu within 3000; ticks 100; press right; \
+                            ticks 40; press right; ticks 40; press cross; ticks 60; \
+                            select multiplayer_online; press cross";
+
 /// Nothing listens here.
 const CLOSED: &str = "127.0.0.1:1";
 
@@ -529,5 +534,129 @@ fn hosting_says_who_learns_the_address_and_why_it_cannot_go_on() {
         log.matches("online: the lobby link is lost").count(),
         1,
         "a lost lobby is said once:\n{log}"
+    );
+}
+
+/// A Fury player who raced once offline, confirming Ship Select as it opened, makes a room and
+/// a plain HD install joins it: both ready and race without anybody picking a ship. Fails if
+/// the host is put on a Fury model online, or if offline moves off the Concept ship.
+#[test]
+#[ignore = "needs the HD Fury disc and the extracted PSN install"]
+fn a_fresh_fury_player_and_a_plain_hd_player_race_without_picking_a_ship() {
+    let (Some(fury), Some(plain)) = (
+        oag_testdata::exact("hdfury-ps3-eu-dec.iso"),
+        oag_testdata::exact("data/extracted/ps3/hd-psn-eu"),
+    ) else {
+        return;
+    };
+    let pki = oag_testdata::scratch::dir("online-pki-fresh-hd");
+    let authority = Authority::new();
+    let files = authority.issue(pki.path(), "127.0.0.1");
+    let root = authority.root_file(pki.path()).display().to_string();
+    let (chain, key) = (
+        files.chain.display().to_string(),
+        files.key.display().to_string(),
+    );
+    let mut lab = Lab::with_lobby_args(
+        "fresh-hd",
+        fury,
+        1200,
+        &["--cert-chain", &chain, "--cert-key", &key],
+    );
+    // Racebox to a race, confirming Ship Select as it opens.
+    let offline = "ticks 100; press right; ticks 40; press cross; ticks 60; \
+                   until page=race within 3000; set race.mode=single_race; \
+                   select launch_race; press cross; until screen=picker within 3000; ticks 60; \
+                   press cross; until screen.id=ship-select within 3000; ticks 30; press cross; \
+                   until stage=race within 12000";
+    let start = |lab: &Lab, who: &str, rest: &str| {
+        // The Fury player has raced once offline first, in the same session.
+        let to_online = if who == "fury" {
+            format!(
+                "boot; until stage=menu within 3000; {offline}; ticks 400; press start; \
+                 until stage=menu within 3000; expect page=pause; ticks 40; select pause_quit; \
+                 press cross; until page=main within 3000; ticks 120; press right; ticks 40; \
+                 press right; ticks 40; press cross; ticks 60; \
+                 select multiplayer_online; press cross"
+            )
+        } else {
+            HD_TO_ONLINE.to_string()
+        };
+        let script = format!(
+            "{to_online}; until screen=prompt within 3000; press start; \
+             until screen=page page=online within 3000; {rest}; \
+             until stage=race within 12000; quit"
+        );
+        // The name question opens on the account's name, and a lobby refuses it twice.
+        lab.game_env(
+            who,
+            who,
+            &[
+                "--default-lobby",
+                &lab.addr,
+                "--lobby-ca",
+                &root,
+                "--drive",
+                &script,
+            ],
+            &[("USER", who)],
+        )
+    };
+    let ship = "until screen.id=ship-select within 3000; ticks 30; press cross; \
+                until screen=join within 3000";
+    let mut host = start(
+        &lab,
+        "fury",
+        &format!(
+            "select online_create; press cross; until page=race within 3000; \
+             set race.mode=single_race; select launch_race; press cross; \
+             until screen=picker within 3000; ticks 60; press cross; {ship}; \
+             until rows=seat(1) within 90000; ticks 120; press down; \
+             select start within 3000; press cross"
+        ),
+    );
+    lab.wait("the room to open", 180, |lab| {
+        lab.read("fury").contains(r#""id":"seat(0)""#)
+    });
+    lab.game_image = Some(plain);
+    let mut guest = start(
+        &lab,
+        "plain",
+        // Plain HD goes straight to the room list: it shows no Ship Select on JOIN GAME.
+        "select online_join; press cross; until screen=join within 3000; ticks 120; \
+         press down; select seat(0) within 3000; press cross",
+    );
+    for (who, game) in [("fury", &mut host), ("plain", &mut guest)] {
+        let status = game.finish(240);
+        assert!(
+            status.is_some_and(|status| status.success()),
+            "{who}: {status:?}\n{}\n{}",
+            lab.read(who),
+            lab.read("lobby")
+        );
+    }
+    assert!(
+        lab.read("fury").contains("Assegai_c1"),
+        "offline flew the Concept ship first"
+    );
+    let saved = settings(&lab, "fury");
+    assert!(
+        saved.contains("variant_chosen = false"),
+        "neither the bare confirms nor the room picked a model:\n{saved}"
+    );
+    lab.game_image = None;
+    let script = format!("boot; until stage=menu within 3000; {offline}; quit");
+    let status = lab
+        .game_env("fury", "after", &["--drive", &script], &[("USER", "fury")])
+        .finish(240);
+    assert!(
+        status.is_some_and(|status| status.success()),
+        "{}",
+        lab.read("after")
+    );
+    assert!(
+        lab.read("after").contains("Assegai_c1"),
+        "offline still flies the Concept ship:\n{}",
+        lab.read("after")
     );
 }

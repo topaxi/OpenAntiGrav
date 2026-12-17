@@ -45,9 +45,13 @@ pub(crate) fn stepped(
     }
 }
 
-/// The player confirmed: the livery on screen is now their pick.
-pub(crate) fn confirmed(race: &mut Race, fixed: bool) {
-    if !fixed {
+/// The player confirmed: the livery on screen is now their pick. Not on a title with a
+/// fresh-profile model (`fresh_row`, HD): keeping what the screen opened on picks nothing
+/// there, and stepping the model marks the pick itself, so a network room can still start
+/// that player on the classic hull. Nor on a skin screen, which picks no model: `[race]` is
+/// shared by every title and HD reads the flag.
+pub(crate) fn confirmed(race: &mut Race, axis: LiveryAxis, fixed: bool, fresh_row: bool) {
+    if axis == LiveryAxis::Variant && !fixed && !fresh_row {
         race.variant_chosen = true;
     }
 }
@@ -75,14 +79,14 @@ mod tests {
                 let mut race = saved();
                 opened(&mut race, axis, Some(""), true);
                 stepped(&mut race, axis, Some(String::new()), across, true);
-                confirmed(&mut race, true);
+                confirmed(&mut race, axis, true, false);
                 assert_eq!(race.variant, "_c1", "{axis:?} across {across}");
                 assert_eq!(race.skin, "Alternative", "{axis:?} across {across}");
                 assert!(race.variant_chosen);
             }
         }
         let mut fresh = Race::default();
-        confirmed(&mut fresh, true);
+        confirmed(&mut fresh, LiveryAxis::Variant, true, false);
         assert!(!fresh.variant_chosen, "a fixed row is not a model pick");
     }
 
@@ -117,7 +121,21 @@ mod tests {
         assert_eq!(stepping.skin, "");
 
         let mut confirming = Race::default();
-        confirmed(&mut confirming, false);
+        confirmed(&mut confirming, LiveryAxis::Variant, false, false);
         assert!(confirming.variant_chosen);
+        let mut skin = Race {
+            variant: "_c1".to_string(),
+            ..Race::default()
+        };
+        confirmed(&mut skin, LiveryAxis::Skin, false, false);
+        let room = skin.in_a_room(oag_hd::TITLE, |_| false);
+        assert_eq!(
+            room.opening_variant(oag_hd::TITLE),
+            "",
+            "a Pulse confirm must not make HD's model a pick"
+        );
+        let mut kept = Race::default();
+        confirmed(&mut kept, LiveryAxis::Variant, false, true);
+        assert!(!kept.variant_chosen, "a bare confirm of HD's fresh model");
     }
 }

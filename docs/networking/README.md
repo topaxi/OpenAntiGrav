@@ -1148,7 +1148,8 @@ Pointer and touch work on every one of these screens (rows click like the join s
   stream, with `Pending::poll` a frame at a time in the game (no blocking wait on the window thread).
 - **Discovery** (`oag_net::discovery`): a joiner asks (UDP datagram `OAGQ`, to the limited broadcast
   address, to loopback, and to any typed address, every second), the host answers the asker with
-  protocol, game port, certificate hash, host name, title, circuit label and head count (`OAGA`).
+  protocol, game port, certificate hash, host name, title, circuit label, head count, circuit entry name and host
+  ship (`OAGA`; what the last two are for: [online lobby](online-lobby.md#what-a-player-lacks)).
   Only the host binds the well-known port (4434), so a host and a joiner on one machine do not
   fight over it; the host's address is the answer's source address. A host heard on two legs is one
   host (same hash and port). LAN hosts are trusted (decision 3), so the hash travels in the clear; a

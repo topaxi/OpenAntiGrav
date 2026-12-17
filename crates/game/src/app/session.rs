@@ -972,6 +972,8 @@ pub(crate) struct Shell {
     /// [`Self::tracks`] - what the CIRCUIT row shows once MODE is Zone. See
     /// `boot::Shell::zone_tracks` and [`Self::tracks_for`].
     pub(crate) zone_tracks: Vec<(catalogue::Track, String)>,
+    /// The ship variants this install does not ship (`catalogue::Team::absent_variants`).
+    pub(crate) absent_ships: Vec<String>,
     /// What the title's `DemoConfig.xml` authors for its attract demo (`session::demo`).
     pub(crate) demo_config: Option<oag_tables::demo_config::DemoConfig>,
     /// The title's benchmark presets (`session::benchmark`).
@@ -1135,6 +1137,20 @@ pub(crate) struct Shell {
 }
 
 impl Shell {
+    /// The circuits and ships this install can load a network race with.
+    pub(crate) fn held(&self) -> crate::online_screen::Held {
+        let circuits: Vec<String> = self
+            .tracks
+            .iter()
+            .chain(&self.zone_tracks)
+            .map(|(track, _)| track.entry_name())
+            .collect();
+        crate::online_screen::Held::new(
+            circuits.iter().map(String::as_str),
+            self.absent_ships.clone(),
+        )
+    }
+
     /// Builds every field a booted [`boot::Shell`] settles, keeping
     /// `definition` as the caller's own rather than re-deriving it.
     ///
@@ -1217,6 +1233,11 @@ impl Shell {
                 .collect(),
             demo_config: boot_shell.demo_config.clone(),
             benchmark_presets: boot_shell.benchmark_presets.clone(),
+            absent_ships: boot_shell
+                .teams
+                .iter()
+                .flat_map(|team| team.absent_variants.iter().cloned())
+                .collect(),
             zone_tracks: boot_shell
                 .zone_tracks
                 .iter()

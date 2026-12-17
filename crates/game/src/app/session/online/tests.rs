@@ -37,7 +37,8 @@ mod hosting {
             address: String::new(),
             editions: Vec::new(),
             team: String::new(),
-            pick_sent: false,
+            pick_sent: None,
+            back_from_race: false,
             asked_list: None,
             notice: None,
             seat_names: Vec::new(),
@@ -215,5 +216,159 @@ mod hosting {
         online.leave_room();
         assert!(matches!(sent(&mut server)[..], [Message::Leave]));
         assert!(!online.withdrawn);
+    }
+
+    /// A room on `track` as `ada`, not the owner, reads it.
+    fn joined(online: &mut Online, server: &mut Loopback, track: &str, ready: bool) {
+        let Message::Room(mut snapshot) = room() else {
+            unreachable!()
+        };
+        snapshot.player_hosted = false;
+        snapshot.settings.track = track.into();
+        snapshot.members[0].ready = ready;
+        server.send_lobby(&welcome());
+        server.send_lobby(&Message::Room(snapshot));
+        online.lobby.as_mut().expect("a lobby").poll().expect("up");
+    }
+
+    const HELD: &str = r"Data\Environments\Talons_Junction\track.vex";
+    const NOT_HELD: &str = r"Data\Environments\Modesto_Heights\track.vex";
+
+    fn held() -> crate::online_screen::Held {
+        crate::online_screen::Held::new([HELD], vec!["Triakis_c1".into()])
+    }
+
+    #[test]
+    fn a_circuit_this_install_has_is_readied_for_and_one_it_lacks_is_not() {
+        for (track, readied) in [(HELD, true), ("", true), (NOT_HELD, false)] {
+            let (mut online, mut server) = in_a_room();
+            online.team = "Feisar".into();
+            joined(&mut online, &mut server, track, false);
+            online.send_pick(&held(), Default::default());
+            online.send_pick(&held(), Default::default());
+            let ready = sent(&mut server)
+                .iter()
+                .filter(|m| matches!(m, Message::Ready { ready: true, .. }))
+                .count();
+            assert_eq!(ready, usize::from(readied), "{track}");
+        }
+    }
+
+    #[test]
+    fn a_ready_standing_for_a_circuit_this_install_lacks_is_taken_back_once() {
+        let (mut online, mut server) = in_a_room();
+        online.team = "Feisar".into();
+        joined(&mut online, &mut server, NOT_HELD, true);
+        online.send_pick(&held(), Default::default());
+        online.send_pick(&held(), Default::default());
+        assert!(matches!(
+            sent(&mut server)[..],
+            [Message::Ready { ready: false, .. }]
+        ));
+    }
+
+    #[test]
+    fn race_again_is_not_asked_of_a_circuit_this_install_lacks() {
+        for (track, asked) in [(HELD, 1), (NOT_HELD, 0)] {
+            let (mut online, mut server) = in_a_room();
+            joined(&mut online, &mut server, track, false);
+            online.rematch(&held());
+            assert_eq!(sent(&mut server).len(), asked, "{track}");
+        }
+    }
+
+    /// A Fury variant plain HD does not ship, flown by another person or picked here.
+    #[test]
+    fn a_ship_this_install_lacks_holds_the_ready_back_whoever_picked_it() {
+        for (mine, theirs, readied) in [
+            ("Feisar", "Triakis", true),
+            ("Feisar", "triakis_C1", false),
+            ("Triakis_c1", "Triakis", false),
+        ] {
+            let (mut online, mut server) = in_a_room();
+            online.team = mine.into();
+            let Message::Room(mut snapshot) = room() else {
+                unreachable!()
+            };
+            snapshot.members.push(Member {
+                name: "bob".into(),
+                team: theirs.into(),
+                ready: true,
+                owner: false,
+            });
+            server.send_lobby(&welcome());
+            server.send_lobby(&Message::Room(snapshot));
+            online.lobby.as_mut().expect("a lobby").poll().expect("up");
+            online.send_pick(&held(), Default::default());
+            assert_eq!(!sent(&mut server).is_empty(), readied, "{mine} {theirs}");
+        }
+    }
+
+    #[test]
+    fn the_ready_goes_and_comes_back_as_another_persons_ship_changes() {
+        let (mut online, mut server) = in_a_room();
+        online.team = "Feisar".into();
+        server.send_lobby(&welcome());
+        for (theirs, ready) in [("triakis_c1", false), ("Triakis", true)] {
+            // ada is ready, bob switches to a ship she lacks, then back; her own taking
+            // back arrives in the same update as his switch.
+            let Message::Room(mut snapshot) = room() else {
+                unreachable!()
+            };
+            snapshot.members[0].ready = !ready;
+            snapshot.members.push(Member {
+                name: "bob".into(),
+                team: theirs.into(),
+                ready: true,
+                owner: false,
+            });
+            server.send_lobby(&Message::Room(snapshot));
+            online.lobby.as_mut().expect("a lobby").poll().expect("up");
+            online.send_pick(&held(), Default::default());
+            let said = sent(&mut server);
+            assert!(
+                matches!(said[..], [Message::Ready { ready: sent, .. }] if sent == ready),
+                "{theirs}: {said:?}"
+            );
+        }
+    }
+
+    /// The line under the title of the room `phase` shows `ada`.
+    fn hint(online: &mut Online, server: &mut Loopback, phase: Phase) -> String {
+        let Message::Room(mut snapshot) = room() else {
+            unreachable!()
+        };
+        snapshot.phase = phase;
+        server.send_lobby(&welcome());
+        server.send_lobby(&Message::Room(snapshot));
+        online.lobby.as_mut().expect("a lobby").poll().expect("up");
+        let (room, viewer) = online.room_view(&held()).expect("in a room");
+        let strings = oag_ui::language::StringTable::from_xml("<Strings/>");
+        crate::online_screen::room_hint(&room, viewer, &strings)
+    }
+
+    #[test]
+    fn the_room_says_the_race_runs_only_to_somebody_back_from_it() {
+        let (mut online, mut server) = in_a_room();
+        let say = |online: &mut Online, server: &mut Loopback, phase| hint(online, server, phase);
+        assert_eq!(
+            say(&mut online, &mut server, Phase::Racing),
+            "THE RACE IS STARTING",
+            "their own race is still loading"
+        );
+        online.return_from_race(None);
+        assert_eq!(
+            say(&mut online, &mut server, Phase::Racing),
+            "THE RACE IS RUNNING"
+        );
+        assert_eq!(
+            say(&mut online, &mut server, Phase::Open),
+            "PRESS START WHEN EVERYONE IS READY"
+        );
+        assert_eq!(
+            say(&mut online, &mut server, Phase::Racing),
+            "THE RACE IS STARTING",
+            "the next race"
+        );
     }
 }

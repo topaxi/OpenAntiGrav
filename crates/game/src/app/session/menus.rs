@@ -132,6 +132,7 @@ pub(crate) fn backdrop_seed(
     })
 }
 
+mod room_ship;
 mod variant;
 pub(crate) use variant::combine_variant;
 
@@ -909,6 +910,10 @@ impl Session {
         // campaign's own launch - see `team::apply_race_team`.
         match lead {
             Some(race) => self.apply_team_of(race, &mut race_options),
+            None if self.picks_for_a_room() => {
+                let race = self.room_race();
+                self.apply_team_of(&race, &mut race_options);
+            }
             None => self.apply_race_team(&mut race_options),
         }
         // Carried as a **name**, and checked against this page's own

@@ -37,7 +37,7 @@ fn room(id: u32, owner: &str, members: u8, joinable: bool) -> RoomInfo {
 
 fn list(rooms: &[RoomInfo]) -> Join {
     let mut screen = Join::new(Labels::read_online_list(&strings()), 16).as_list();
-    fill_list(&mut screen, rooms, &strings(), &|_| None);
+    fill_list(&mut screen, rooms, &strings(), &|_| None, None);
     screen
 }
 
@@ -169,17 +169,17 @@ fn the_room_says_who_is_ready_and_where_the_room_is() {
     assert_eq!(member_line(&members[0], &strings()), "ADA (HOST)  READY");
     assert_eq!(member_line(&members[1], &strings()), "BOB  PICKING");
     assert_eq!(
-        room_hint(&snapshot(Phase::Open, ""), true, &strings()),
+        room_hint(&snapshot(Phase::Open, ""), viewer(true), &strings()),
         "PRESS START WHEN EVERYONE IS READY"
     );
     assert_eq!(
-        room_hint(&snapshot(Phase::Open, ""), false, &strings()),
+        room_hint(&snapshot(Phase::Open, ""), viewer(false), &strings()),
         "THE HOST STARTS THE RACE"
     );
     assert_eq!(
         room_hint(
             &snapshot(Phase::Queued { position: 2 }, ""),
-            false,
+            viewer(false),
             &strings()
         ),
         "ANOTHER GAME IS RACING: YOU ARE NUMBER 2 IN LINE"
@@ -187,13 +187,13 @@ fn the_room_says_who_is_ready_and_where_the_room_is() {
     assert_eq!(
         room_hint(
             &snapshot(Phase::Countdown { millis: 1200 }, ""),
-            true,
+            viewer(true),
             &strings()
         ),
         "THE RACE STARTS IN 2"
     );
     assert_eq!(
-        room_hint(&snapshot(Phase::Open, "bob left"), true, &strings()),
+        room_hint(&snapshot(Phase::Open, "bob left"), viewer(true), &strings()),
         "BOB LEFT - PRESS START WHEN EVERYONE IS READY",
         "the room's own note leads"
     );
@@ -222,10 +222,10 @@ fn the_room_screen_seats_everyone_in_the_room_and_leaves_the_rest_waiting() {
         player_hosted: false,
     };
     let mut screen = Join::new(Labels::read_online_room(&strings()), 8);
-    fill_room(&mut screen, &snapshot, false, &strings(), &|_| None);
+    fill_room(&mut screen, &snapshot, viewer(false), &strings(), &|_| None);
     assert_eq!(screen.count(), 3);
     assert_eq!(screen.labels().hint, "THE HOST STARTS THE RACE");
-    fill_room(&mut screen, &snapshot, true, &strings(), &|_| None);
+    fill_room(&mut screen, &snapshot, viewer(true), &strings(), &|_| None);
     assert_eq!(screen.labels().hint, "PRESS START WHEN EVERYONE IS READY");
 }
 
@@ -278,7 +278,7 @@ fn the_owner_gets_the_settings_rows_and_the_room_has_as_many_seats_as_its_size()
     fill_room(
         &mut screen,
         &snapshot_of(2, 2, Phase::Open),
-        true,
+        viewer(true),
         &strings(),
         &|_| None,
     );
@@ -290,7 +290,7 @@ fn the_owner_gets_the_settings_rows_and_the_room_has_as_many_seats_as_its_size()
     fill_room(
         &mut screen,
         &snapshot_of(2, 5, Phase::Open),
-        true,
+        viewer(true),
         &strings(),
         &|_| None,
     );
@@ -302,7 +302,7 @@ fn the_owner_gets_the_settings_rows_and_the_room_has_as_many_seats_as_its_size()
     fill_room(
         &mut screen,
         &snapshot_of(2, 5, Phase::Open),
-        false,
+        viewer(false),
         &strings(),
         &|_| None,
     );
@@ -310,7 +310,7 @@ fn the_owner_gets_the_settings_rows_and_the_room_has_as_many_seats_as_its_size()
     fill_room(
         &mut screen,
         &snapshot_of(2, 5, Phase::Racing),
-        true,
+        viewer(true),
         &strings(),
         &|_| None,
     );
@@ -323,7 +323,7 @@ fn a_seat_says_what_the_owner_chose_while_the_cursor_is_on_it() {
     fill_room(
         &mut screen,
         &snapshot_of(2, 8, Phase::Open),
-        false,
+        viewer(false),
         &strings(),
         &|_| Some("VINETA K".into()),
     );
@@ -381,11 +381,14 @@ fn a_long_note_is_never_dropped_for_the_start_instruction() {
     let note = "the race process exited with status 3: error: the circuit would not load";
     let mut snapshot = snapshot_of(2, 8, Phase::Open);
     snapshot.note = note.into();
-    assert_eq!(room_hint(&snapshot, true, &strings()), note.to_uppercase());
+    assert_eq!(
+        room_hint(&snapshot, viewer(true), &strings()),
+        note.to_uppercase()
+    );
     // A short note still shares the line with the instruction.
     snapshot.note = "bob joined".into();
     assert_eq!(
-        room_hint(&snapshot, true, &strings()),
+        room_hint(&snapshot, viewer(true), &strings()),
         "BOB JOINED - PRESS START WHEN EVERYONE IS READY"
     );
 }
@@ -397,7 +400,7 @@ fn the_settings_rows_follow_the_mode_and_the_owner() {
     let mut screen = Join::new(Labels::read_online_room(&strings()), 8);
     let mut room = snapshot_of(2, 8, Phase::Open);
     room.settings.mode = "single_race".into();
-    fill_room(&mut screen, &room, true, &strings(), &|_| None);
+    fill_room(&mut screen, &room, viewer(true), &strings(), &|_| None);
     assert!(has(&screen, Setting::Laps));
     assert!(has(&screen, Setting::BarrelRolls) && has(&screen, Setting::PilotAssist));
     assert!(has(&screen, Setting::Weapons));
@@ -405,16 +408,16 @@ fn the_settings_rows_follow_the_mode_and_the_owner() {
         !has(&screen, Setting::ZoneTarget),
         "only Zone has a zone target"
     );
-    fill_room(&mut screen, &room, false, &strings(), &|_| None);
+    fill_room(&mut screen, &room, viewer(false), &strings(), &|_| None);
     assert!(!has(&screen, Setting::Laps), "a guest has none");
     assert!(!has(&screen, Setting::BarrelRolls));
     for mode in ["eliminator", "time_trial", "speed_lap"] {
         room.settings.mode = mode.into();
-        fill_room(&mut screen, &room, true, &strings(), &|_| None);
+        fill_room(&mut screen, &room, viewer(true), &strings(), &|_| None);
         assert!(!has(&screen, Setting::Weapons), "{mode} has its own rule");
     }
     room.settings.mode = "zone".into();
-    fill_room(&mut screen, &room, true, &strings(), &|_| None);
+    fill_room(&mut screen, &room, viewer(true), &strings(), &|_| None);
     assert!(!has(&screen, Setting::Weapons), "Zone has none");
     assert!(!has(&screen, Setting::Laps), "Zone does not end on laps");
     assert!(has(&screen, Setting::ZoneTarget));
@@ -530,11 +533,11 @@ fn only_the_owner_is_told_a_confirm_removes_somebody() {
     let mut snapshot = snapshot_of(3, 8, Phase::Open);
     snapshot.members[0].name = "ada".into();
     let mut screen = Join::new(Labels::read_online_room(&strings()), 8);
-    fill_room(&mut screen, &snapshot, true, &strings(), &|_| None);
+    fill_room(&mut screen, &snapshot, viewer(true), &strings(), &|_| None);
     assert!(screen.note(1).is_some_and(|n| n.contains("REMOVE")));
     assert!(screen.note(2).is_some_and(|n| n.contains("REMOVE")));
     assert!(screen.note(0).is_some_and(|n| !n.contains("REMOVE")));
-    fill_room(&mut screen, &snapshot, false, &strings(), &|_| None);
+    fill_room(&mut screen, &snapshot, viewer(false), &strings(), &|_| None);
     assert!((0..3).all(|seat| screen.note(seat).is_some_and(|n| !n.contains("REMOVE"))));
 }
 
@@ -543,7 +546,7 @@ fn a_guest_is_told_the_host_asked_for_a_rematch_in_the_discs_words_where_it_has_
     let mut snapshot = snapshot_of(2, 8, Phase::Open);
     snapshot.rematch = true;
     assert_eq!(
-        room_hint(&snapshot, false, &strings()),
+        room_hint(&snapshot, viewer(false), &strings()),
         "THE HOST WANTS TO RACE AGAIN",
         "ours where the table has none"
     );
@@ -551,12 +554,12 @@ fn a_guest_is_told_the_host_asked_for_a_rematch_in_the_discs_words_where_it_has_
         r#"<Strings><Entry ID="ER_HOST_RACE_AGAIN" String="The host has decided to race again."></Entry></Strings>"#,
     );
     assert_eq!(
-        room_hint(&snapshot, false, &disc),
+        room_hint(&snapshot, viewer(false), &disc),
         "THE HOST HAS DECIDED TO RACE AGAIN."
     );
     snapshot.rematch = false;
     assert_eq!(
-        room_hint(&snapshot, false, &strings()),
+        room_hint(&snapshot, viewer(false), &strings()),
         "THE HOST STARTS THE RACE"
     );
 }
@@ -582,16 +585,16 @@ fn a_player_hosted_room_carries_the_mark_and_says_what_it_means() {
 fn a_guest_in_a_player_hosted_room_is_told_what_the_mark_means() {
     let mut room = snapshot_of(2, 4, Phase::Open);
     assert_eq!(
-        room_hint(&room, false, &strings()),
+        room_hint(&room, viewer(false), &strings()),
         "THE HOST STARTS THE RACE"
     );
     room.player_hosted = true;
     assert_eq!(
-        room_hint(&room, false, &strings()),
+        room_hint(&room, viewer(false), &strings()),
         "PLAYER-HOSTED: RUN BY A PLAYER, NOT THE SERVER - UNOFFICIAL"
     );
     assert_eq!(
-        room_hint(&room, true, &strings()),
+        room_hint(&room, viewer(true), &strings()),
         "PRESS START WHEN EVERYONE IS READY",
         "the host knows"
     );
@@ -625,5 +628,38 @@ fn a_servers_answer_about_mods_is_said_from_the_string_table() {
     assert_eq!(
         crate::lan_list::refusal_line(code, "english".into(), Some(line.clone()), None),
         line
+    );
+}
+
+fn viewer(owner: bool) -> Viewer {
+    Viewer {
+        owner,
+        ..Viewer::default()
+    }
+}
+
+#[test]
+fn a_room_on_a_circuit_this_install_lacks_is_dimmed_and_says_so() {
+    let held = Held::new([r"Data\Environments\01_Track\track.vex"], Vec::new());
+    let mut screen = Join::new(Labels::read_online_list(&strings()), 16).as_list();
+    let rooms = [room(1, "ada", 1, true)];
+    fill_list(&mut screen, &rooms, &strings(), &|_| None, Some(&held));
+    assert_eq!(screen.confirm(), None, "not joinable");
+    let said = format!("{screen:?}");
+    assert!(said.contains("YOU DON'T HAVE THIS CIRCUIT"), "{said}");
+}
+
+#[test]
+fn a_room_says_the_circuit_is_missing_over_its_note_and_phase() {
+    let mut there = snapshot_of(1, 8, Phase::Open);
+    let held = Held::new([], Vec::new());
+    there.settings.track = r"Data\Environments\02_Track\track.vex".into();
+    let viewer = Viewer {
+        lacks: held.lacks(&there, ""),
+        ..Viewer::default()
+    };
+    assert_eq!(
+        room_hint(&there, viewer, &strings()),
+        "YOU DON'T HAVE THIS CIRCUIT"
     );
 }

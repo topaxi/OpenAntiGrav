@@ -65,7 +65,16 @@ pub struct Advert {
     pub track: String,
     /// People in the lobby now, the host included.
     pub people: u8,
+    /// The circuit's archive entry name, empty for the title's default: a joiner without it
+    /// is told before connecting, since the race's own facts only come at START.
+    pub circuit: String,
+    /// The ship the host flies, empty for the default: the same, for a variant a joiner does
+    /// not ship.
+    pub ship: String,
 }
+
+/// The longest entry name or ship id an advert carries.
+const ENTRY_MAX: usize = 96;
 
 fn put_str(out: &mut Vec<u8>, text: &str) {
     let bytes = text.as_bytes();
@@ -92,6 +101,12 @@ impl Advert {
         put_str(&mut out, &self.mode);
         put_str(&mut out, &self.track);
         crate::race_mods::put(&mut out, &self.mods);
+        // After the mods, so a build that reads no further still reads the rest.
+        for text in [&self.circuit, &self.ship] {
+            let len = text.len().min(ENTRY_MAX);
+            out.push(u8::try_from(len).unwrap_or(0));
+            out.extend_from_slice(&text.as_bytes()[..len]);
+        }
         out
     }
 
@@ -121,7 +136,18 @@ impl Advert {
         let build = take()?;
         let mode = take()?;
         let track = take()?;
-        let mods = crate::race_mods::take(&mut Reader::new(rest)).ok()?;
+        let mut after = Reader::new(rest);
+        let mods = crate::race_mods::take(&mut after).ok()?;
+        let mut entry = || -> Option<String> {
+            let len = usize::from(after.u8().ok()?);
+            let bytes = after.take(len).ok()?;
+            Some(String::from_utf8_lossy(bytes).into_owned())
+        };
+        // A reply that ends at the mods names neither; one cut short past them is no reply.
+        let (circuit, ship) = match entry() {
+            Some(circuit) => (circuit, entry()?),
+            None => (String::new(), String::new()),
+        };
         Some(Self {
             protocol,
             port,
@@ -136,6 +162,8 @@ impl Advert {
             max,
             track,
             people,
+            circuit,
+            ship,
         })
     }
 }
@@ -404,6 +432,8 @@ mod tests {
             max: 8,
             track: "Vineta K".into(),
             people: 2,
+            circuit: r"Data\Environments\15_Anulpha_Pass\track_reversed.vex".into(),
+            ship: "Assegai_c1".into(),
         }
     }
 
@@ -500,6 +530,15 @@ mod tests {
         let mut bytes = advert.encode();
         bytes.truncate(bytes.len() - 3);
         assert_eq!(Advert::decode(&bytes), None, "a cut-short reply");
+        // A reply that names neither is read, with both not known.
+        let unnamed = Advert {
+            circuit: String::new(),
+            ship: String::new(),
+            ..advert.clone()
+        };
+        let mut bytes = unnamed.encode();
+        bytes.truncate(bytes.len() - 2);
+        assert_eq!(Advert::decode(&bytes), Some(unnamed));
         assert_eq!(Advert::decode(b"GET / HTTP/1.1"), None);
     }
 

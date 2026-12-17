@@ -1785,10 +1785,8 @@ Fury against the Fury disc. Every circuit (16 of the disc's 28), team (12) and s
 install offers, the disc offers, and all 64 races (each circuit in each class, eight people on the
 autopilot, weapons on, 1,800 ticks) gave the same state hash at every tick. Re-run with
 `OAG_SWEEP=1` on `extract_ground_truth::plain_hd_and_fury_race_alike_on_the_circuits_they_share`.
-So a lobby serving Fury can seat both. **Open:** a room on a circuit only Fury has is offered to a
-plain HD player like any other, and the race then fails to load for them; the same holds for a
-circuit from an add-on pack the player does not own in a player-hosted room. A Fury team variant
-another player picks is unchecked as well.
+So a lobby serving Fury can seat both. A circuit only Fury has, and a Fury team variant, are held
+back by the client (part 17).
 
 ## 15. Stopping a lobby (2026-12-17)
 
@@ -1892,8 +1890,8 @@ reads a confirm time of 500 ms. Such figures are the harness's, not the network'
   (3 s after the kill, twice, and 33 s after it, once, the race still running). After the race had ended it read
   `YOUR RACE IS OVER` and went to the lobby. The other client did not stall.
 - **Phone Wi-Fi off for 14 s** (HD): the picture froze with no RECONNECTING overlay; 18 s after Wi-Fi returned the
-  client redialled by itself, took its craft back and finished 8th. Seen once. The overlay waits for the link to be
-  declared lost, which the QUIC idle timeout does at about 30 s.
+  client redialled by itself, took its craft back and finished 8th. Seen once. The overlay then waited for the link to
+  be declared lost, which the QUIC idle timeout does at about 30 s (part 17 shows it on silence).
 - **SIGTERM during a race** (Eliminator): `oag-server status` read `closing: no new race starts`, a new client read
   `this server is closing: no new race can start`, the race ran to its finish with both boards matching the server's,
   the players read `THE LOBBY CLOSED` and the lobby exited. `status` then read `stopped`.
@@ -1926,4 +1924,69 @@ closed. The phone chose HOST GAME and the workstation's client joined as guest (
 
 The other direction, the workstation hosting and the phone as guest, was not run: it needs a second open port on the
 workstation, and a UDP probe from the phone to that port did not arrive while the same probe to the first did.
+
+## 17. What a player lacks, and short losses of the link (2026-12-17)
+
+### What a player lacks
+
+A lobby compares title, platform and build, not the pressing or the add-on packs, so a person can
+share a room whose race their machine cannot load. The client answers this alone
+(`oag_game::online_screen::Held`); no lobby message changed.
+
+- **Circuit.** A room on a circuit this install does not have is dimmed in the list and cannot be
+  joined; inside it the line under the title reads `YOU DON'T HAVE THIS CIRCUIT`. The client does not
+  ready, takes back a ready it sent before the owner changed the circuit, and does not send RACE
+  AGAIN. The lobby starts no race with a member who is not ready, so START is refused with
+  `waiting for: NAME`.
+- **Ship variant.** Plain HD loads a seat flying a Fury variant without complaint and races it
+  differently. With `Feisar_c1` the state matches the disc's until tick 272
+  (`extract_ground_truth::plain_hd_and_fury_race_alike_on_the_circuits_they_share`, two seats on the
+  install's last circuit; the same test asserts that a `_c1` seat of the first team diverges on the
+  first circuit), so a check of the first tick is not enough. The boot records
+  the variants a source does not ship (`catalogue::Team::absent_variants`, all 24 on plain HD, none on
+  the Fury disc, 2048, Omega, Pulse or Pure), and the same hold applies when somebody else in the room
+  flies one. The line is `SOMEONE PICKED A SHIP YOU DON'T HAVE`; it clears, and the client readies
+  again, once they pick another.
+- **The ship a room starts on.** A Fury player who has picked no model starts online and on LAN on the
+  team's `HD` ship (`settings::Race::in_a_room`); offline still opens on `_c1`. Ship Select opens on it
+  and confirming it saves no pick. A stored pick stands, unless this install does not ship it: that
+  player flies the `HD` ship too. Proven by
+  `online_connect_ground_truth::a_fresh_fury_player_and_a_plain_hd_player_race_without_picking_a_ship`.
+  On HD, confirming Ship Select on the model it opened on sets no pick (`race.variant_chosen`); stepping
+  the model does. So a player who has only ever
+  confirmed still starts on `HD` in a room and on `_c1` offline.
+- A plain HD player has no Ship Select anywhere, JOIN GAME included: `oag_hd::psn`'s `FRONT_END` names
+  no `team_select` ([hd-psn.md](../formats/hd-psn.md)), so a joiner flies the stored team. Fury's JOIN
+  GAME shows it (seen).
+- **LAN.** The discovery reply also names the circuit's entry and the host's ship. A host row this
+  install cannot load is dimmed with the reason. A host turns away a joiner whose ship it does not
+  ship. A circuit or ship that shows only at START (another joiner's) sends that joiner back to the
+  list, and the host's start then ends as it does for any player who fails to load. A reply without
+  the two fields reads as not known, and the row stays joinable.
+- A circuit a mod adds cannot be picked for a room: CREATE GAME's RACE page has no track title row,
+  and with the official mods on and a custom track directory set, Track Select offered no custom
+  circuit (run once on Pulse PS2).
+- A client whose install holds everything is not held back: a two-client room readied and raced on
+  Pulse (PSP and PS2), Pure, 2048, HD Fury against plain HD.
+- A dimmed list row answers neither a confirm nor a click (`Join`'s blocked rows), and the room
+  screen gained no rows.
+- Not covered: a whole team from an add-on pack flown by another player in a player-hosted room.
+
+Run live on one machine (2026-12-17): a Fury owner and a plain HD guest through a lobby serving the
+Fury disc, the guest refused on a Fury circuit, then the shared circuit raced to the finish, 2,752
+ticks, 0 bad hashes on both, the two results tables alike.
+
+### A short loss of the link
+
+The server sends every tick, so a running race that hears nothing for 3 s (chosen,
+`oag_net::client::SILENT_AFTER`) draws RECONNECTING over the frozen picture, with no countdown and no
+BACK hint: nothing is being dialled and no timeout of the protocol moved. The overlay goes when data
+returns. A link declared gone takes over with its countdown as before. The server drops a player it
+has heard no input from for 8 s, so a loss much longer than that ends the race for them whatever the
+overlay says.
+
+A room whose race a player has come back from reads `THE RACE IS RUNNING`; `THE RACE IS STARTING`
+stays for a race still loading. The room was not stale: it stays `Racing` until everybody has
+finished, and `rooms::tests::after_race::the_board_reaches_every_member_with_the_room_afterwards`
+pins it `Open` once the race is reported over.
 

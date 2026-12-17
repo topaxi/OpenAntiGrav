@@ -703,6 +703,13 @@ impl NetPlay {
         Some(u32::try_from(left.as_secs() + u64::from(left.subsec_nanos() > 0)).unwrap_or(0))
     }
 
+    /// Whether the running race has heard nothing from its server for a while, the link not
+    /// yet declared gone ([`oag_net::client::SILENT_AFTER`]).
+    #[must_use]
+    pub fn silent(&self) -> bool {
+        self.client.borrow().silent()
+    }
+
     /// The player leaves a race whose link is gone: the race is over for this client at once.
     pub fn give_up(&self) {
         self.client

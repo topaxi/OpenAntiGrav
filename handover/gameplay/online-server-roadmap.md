@@ -32,8 +32,7 @@ own leftovers (spectate, chat, invite-only, quick match, the recorded pad stream
    a client's download 50 KB/s at 2 people and 83 KB/s from 4 on. All four titles, two
    races at once included, were measured on the remote host on 2026-12-17
    ([online-lobby.md](../../docs/networking/online-lobby.md) part 16). Not measured: an
-   8-person room. Seen there and open: a link loss under 30 s freezes the picture with no
-   RECONNECTING overlay. The rooms-per-1-GB table
+   8-person room. The rooms-per-1-GB table
    is an estimate that rests on one remote figure (15 to 20 percent of the core for two
    people).
 3. **Findings of the 2026-11-17 review**, each cited on the page. Closed: far-future inputs

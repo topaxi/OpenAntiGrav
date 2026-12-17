@@ -484,6 +484,9 @@ pub struct Team {
     /// ([`oag_title::Title::pack_string_table`]'s titles). Not authored by the definition: the
     /// loader that knows the title sets it.
     pub key_by_name: bool,
+    /// The ids of this team's variants (`oag_title::TeamVariants`) whose files this source
+    /// does not ship: plain HD lacks every Fury one. Filled by [`raceable_teams`].
+    pub absent_variants: Vec<String>,
     /// The livery this team's craft wears on the shared Zone hull: the
     /// `texturelocation` of its `PI_TeamModel name="zone"` (`zoneship_faisar`).
     /// `None` for a team that authors no such model - 2048's own five.
@@ -700,6 +703,7 @@ fn read_team(node: &Node) -> Option<Team> {
         models: read_models(node),
         hull_unlocks: read_hull_unlocks(node),
         key_by_name: false,
+        absent_variants: Vec::new(),
         zone_livery: read_livery(node, "zone"),
         detonator_livery: read_livery(node, "detonator"),
     })
@@ -1152,7 +1156,35 @@ pub fn raceable_teams(
             teams.push(team);
         }
     }
+    for team in &mut teams {
+        team.absent_variants = absent_variants(archives, race, &team.id);
+    }
     teams
+}
+
+/// The ids of `team`'s variants this source lacks the hull or the handling file of. A team
+/// offered under a craft slot (2048's `feisar2048\3`) is asked by its bare name.
+fn absent_variants(
+    archives: &oag_assets::Archives,
+    race: &oag_title::RaceDefaults,
+    team: &str,
+) -> Vec<String> {
+    let bare = team.split('\\').next().unwrap_or(team);
+    let Some(table) = race.team_variants_for(bare) else {
+        return Vec::new();
+    };
+    table
+        .variants
+        .iter()
+        .map(|variant| table.join.combine(bare, variant.suffix))
+        .filter(|id| {
+            !raceable(
+                archives,
+                (race.ships_for(id).dir, race.handling_dir_for(id)),
+                id,
+            )
+        })
+        .collect()
 }
 
 /// Whether both files a race reads for a team are on this source.

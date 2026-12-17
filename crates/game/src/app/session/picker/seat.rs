@@ -237,7 +237,8 @@ impl Session {
             if let Some(id) = &chosen {
                 self.settings.race.pick_team(id);
             }
-            super::livery::confirmed(&mut self.settings.race, fixed);
+            let fresh_row = self.has_fresh_variant();
+            super::livery::confirmed(&mut self.settings.race, axis, fixed, fresh_row);
             self.split_picks.clear();
         } else if let Some(entry_id) = chosen {
             self.split_picks.truncate(index - 1);

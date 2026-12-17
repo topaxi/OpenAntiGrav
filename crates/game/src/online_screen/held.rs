@@ -1,0 +1,112 @@
+//! What this install holds of what a room picked. A lobby compares title, platform and build,
+//! not the pressing or the add-on packs, so a person can share a room whose race their own
+//! machine cannot load (`docs/networking/online-lobby.md`, "What a player lacks").
+//!
+//! The client answers it alone: it does not ready while it lacks something, and the lobby
+//! starts no race with a member who is not ready.
+
+use oag_net::wire::online::{Phase, Snapshot};
+use oag_ui::language::StringTable;
+
+/// The circuits and ships of the title this machine is running.
+#[derive(Debug, Clone, Default)]
+pub struct Held {
+    /// Every raceable circuit's entry name, Zone's own included.
+    tracks: Vec<String>,
+    /// The ship variants this install does not ship.
+    absent_ships: Vec<String>,
+}
+
+/// What this machine lacks of a room.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lack {
+    /// The room's circuit.
+    Circuit,
+    /// A ship variant somebody in the room picked. Flown without its handling file it would
+    /// drift from everybody else's race.
+    Ship,
+}
+
+impl Lack {
+    /// The line the player reads.
+    #[must_use]
+    pub fn line(self, strings: &StringTable) -> String {
+        let (id, english) = match self {
+            Self::Circuit => ("OAG_ONLINE_NO_CIRCUIT", "YOU DON'T HAVE THIS CIRCUIT"),
+            Self::Ship => ("OAG_ONLINE_NO_SHIP", "SOMEONE PICKED A SHIP YOU DON'T HAVE"),
+        };
+        strings.get_or_fallback(id, english).to_string()
+    }
+}
+
+/// An archive entry name with case and separators aside.
+fn entry(name: &str) -> String {
+    name.trim_start_matches('/')
+        .replace('\\', "/")
+        .to_ascii_lowercase()
+}
+
+impl Held {
+    /// The `circuits` this install races, by entry name, and the ship variants it does not
+    /// ship.
+    pub fn new<'a>(circuits: impl IntoIterator<Item = &'a str>, absent_ships: Vec<String>) -> Self {
+        Self {
+            tracks: circuits.into_iter().map(entry).collect(),
+            absent_ships,
+        }
+    }
+
+    /// What this machine lacks of a race on `circuit` with `ships` in it.
+    #[must_use]
+    pub fn lacks_race<'a>(
+        &self,
+        circuit: &str,
+        ships: impl IntoIterator<Item = &'a str>,
+    ) -> Option<Lack> {
+        if self.lacks_circuit(circuit) {
+            return Some(Lack::Circuit);
+        }
+        ships
+            .into_iter()
+            .any(|ship| self.lacks_ship(ship))
+            .then_some(Lack::Ship)
+    }
+
+    /// Whether this install lacks the files of the ship `team`.
+    #[must_use]
+    pub fn lacks_ship(&self, team: &str) -> bool {
+        self.absent_ships
+            .iter()
+            .any(|absent| absent.eq_ignore_ascii_case(team))
+    }
+
+    /// Whether this install lacks the circuit `track` names. An empty name is the title's
+    /// default circuit, which every install has.
+    #[must_use]
+    pub fn lacks_circuit(&self, track: &str) -> bool {
+        !track.is_empty() && !self.tracks.contains(&entry(track))
+    }
+
+    /// What this machine lacks of `room`, `None` when it can load its race. `own` is the
+    /// pick this person has yet to send, which the room does not show.
+    #[must_use]
+    pub fn lacks(&self, room: &Snapshot, own: &str) -> Option<Lack> {
+        self.lacks_race(
+            &room.settings.track,
+            std::iter::once(own).chain(room.members.iter().map(|m| m.team.as_str())),
+        )
+    }
+}
+
+/// The `ready` to send for what this machine `lacks` and where the room stands, if any:
+/// `Some(true)` the pick, `Some(false)` taking it back. `mine` is what the room says of this
+/// person. A room whose race is running takes neither.
+#[must_use]
+pub fn pick_to_send(mine: bool, lacks: Option<Lack>, phase: Phase) -> Option<bool> {
+    match (lacks, mine) {
+        (None, false) if phase == Phase::Open => Some(true),
+        // Readied by a rematch, or before the owner changed the room.
+        (Some(_), true) if phase != Phase::Racing => Some(false),
+        _ => None,
+    }
+}

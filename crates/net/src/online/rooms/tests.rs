@@ -824,3 +824,39 @@ fn a_hosted_room_takes_a_joiner_with_its_mod_installed_and_names_it_to_one_witho
 }
 
 mod closing;
+
+/// A client that lacks the room's circuit never readies, and takes a standing ready back
+/// (`oag_game`'s `pick_to_send`). The lobby learns nothing else from it: that alone must keep
+/// the race from starting.
+#[test]
+fn a_member_who_does_not_ready_keeps_the_race_from_starting_after_a_circuit_change() {
+    let mut rooms = lobby();
+    person(&mut rooms, 1, "ann", &[PULSE]);
+    person(&mut rooms, 2, "bob", &[PULSE]);
+    ready_room(&mut rooms, 1, 2, PULSE);
+    rooms.take_outbox();
+    // The owner changes the circuit under a ready guest.
+    let mut changed = settings(PULSE);
+    changed.track = "Data\\Environments\\03_Track\\track.vex".into();
+    rooms.handle(1, Message::Edit(changed));
+    let now = snapshot(last(&mut rooms, 2));
+    assert!(
+        now.members.iter().all(|m| !m.ready),
+        "the edit clears every ready"
+    );
+    let ready = |team: &str, ready: bool| Message::Ready {
+        team: team.into(),
+        ready,
+        assist: 0,
+    };
+    rooms.handle(1, ready("Feisar", true));
+    rooms.handle(1, Message::Start);
+    assert_eq!(refusal(last(&mut rooms, 1)), Refusal::NotReady);
+    // A ready that crossed the edit, taken back while the start counts down.
+    rooms.handle(2, ready("Feisar", true));
+    rooms.handle(1, Message::Start);
+    rooms.tick(0);
+    rooms.handle(2, ready("Feisar", false));
+    rooms.tick(10_000);
+    assert!(rooms.take_launch().is_none(), "nothing is launched");
+}

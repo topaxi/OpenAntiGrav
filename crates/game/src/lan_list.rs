@@ -13,6 +13,8 @@ use oag_net::race_mods::{Lacking, lacking};
 use oag_net::wire::online::Refusal;
 use oag_replay::RaceMod;
 use oag_ui::language::StringTable;
+
+use crate::online_screen::{Held, Lack};
 use oag_ui_screens::join::Join;
 
 /// What this machine is, as the list compares a host with it.
@@ -22,6 +24,15 @@ pub struct Here<'a> {
     pub local: Local<'a>,
     /// The whole-mod hashes of its installed mods whose module this build cannot run.
     pub cannot_run: &'a [oag_replay::ContentHash],
+    /// The circuits and ships of its install.
+    pub held: &'a Held,
+}
+
+/// What this machine lacks of the race `host` offers, to a joiner flying `ship`.
+#[must_use]
+pub fn lack_of(here: &Here<'_>, host: &Advert, ship: &str) -> Option<Lack> {
+    here.held
+        .lacks_race(&host.circuit, [host.ship.as_str(), ship])
 }
 
 /// The reason line for a host whose race runs mod code this build cannot, `None` for any other.
@@ -251,7 +262,13 @@ pub fn fill(
             .zip(&states)
             .map(|(host, state)| {
                 let name: String = host.name.to_uppercase().chars().take(6).collect();
-                format!("{name}  {}", state_word(*state, strings))
+                // A row this install cannot load does not call itself joinable; the line
+                // under the title says why.
+                if *state == Compat::Joinable && lack_of(here, host, "").is_some() {
+                    name
+                } else {
+                    format!("{name}  {}", state_word(*state, strings))
+                }
             })
             .collect(),
     );
@@ -266,6 +283,7 @@ pub fn fill(
                 cannot
                     .clone()
                     .or_else(|| reason(*state, &lacked, strings))
+                    .or_else(|| lack_of(here, host, "").map(|lack| lack.line(strings)))
                     .or_else(|| Some(host.track.to_uppercase()).filter(|t| !t.is_empty()))
             })
             .collect(),
@@ -274,9 +292,85 @@ pub fn fill(
             .zip(&states)
             .zip(&cannot)
             .map(|((host, state), cannot)| {
-                cannot.is_some() || (*state != Compat::Joinable && !fetchable(local, host))
+                cannot.is_some()
+                    || lack_of(here, host, "").is_some()
+                    || (*state != Compat::Joinable && !fetchable(local, host))
             })
             .collect(),
     );
     states
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use oag_ui_screens::join::Labels;
+
+    /// A host on a circuit, or flying a ship, this install lacks is a row that says so and
+    /// answers nothing.
+    #[test]
+    fn a_host_whose_race_this_install_cannot_load_is_dimmed_and_says_why() {
+        let strings = StringTable::from_xml("<Strings/>");
+        let held = Held::new(
+            [r"Data\Environments\16_Track\track.vex"],
+            vec!["Assegai_c1".into()],
+        );
+        let here = Here {
+            local: Local {
+                protocol: 1,
+                build: "b",
+                title: "t",
+                platform: "p",
+                content: 7,
+                installed: &[],
+            },
+            cannot_run: &[],
+            held: &held,
+        };
+        for (circuit, ship, said) in [
+            (r"Data\Environments\16_Track\track.vex", "Assegai", None),
+            (
+                r"Data\Environments\17_Track\track.vex",
+                "Assegai",
+                Some("YOU DON'T HAVE THIS CIRCUIT"),
+            ),
+            (
+                "",
+                "Assegai_c1",
+                Some("SOMEONE PICKED A SHIP YOU DON'T HAVE"),
+            ),
+        ] {
+            let host = Advert {
+                protocol: 1,
+                port: 1,
+                hash: [0; 32],
+                name: "ada".into(),
+                title: "t".into(),
+                platform: "p".into(),
+                build: "b".into(),
+                content: 7,
+                mods: Vec::new(),
+                mode: "single_race".into(),
+                max: 8,
+                track: "VINETA K".into(),
+                people: 1,
+                circuit: circuit.into(),
+                ship: ship.into(),
+            };
+            let mut screen = Join::new(Labels::read_online_list(&strings), 16).as_list();
+            fill(&mut screen, std::slice::from_ref(&host), &here, &strings);
+            screen.step(1);
+            assert_eq!(
+                screen.confirm().is_none(),
+                said.is_some(),
+                "{circuit} {ship}"
+            );
+            assert_eq!(screen.note(0), Some(said.unwrap_or("VINETA K")));
+            assert_eq!(
+                format!("{screen:?}").contains("ADA  JOINABLE"),
+                said.is_none(),
+                "{circuit} {ship}"
+            );
+        }
+    }
 }

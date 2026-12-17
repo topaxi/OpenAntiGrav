@@ -79,7 +79,7 @@ fn server_binary(dest: &Path) -> PathBuf {
 pub(crate) struct Lab {
     image: PathBuf,
     /// The disc the games run, when it is not the lobby's.
-    game_image: Option<PathBuf>,
+    pub(crate) game_image: Option<PathBuf>,
     pub(crate) addr: String,
     hash: String,
     _lobby: Proc,

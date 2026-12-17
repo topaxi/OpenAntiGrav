@@ -452,6 +452,9 @@ impl Session {
             (Some(picked), _, _) => picked,
             (None, 0, LiveryAxis::Skin) => self.settings.race.skin.clone(),
             (None, _, LiveryAxis::Skin) => String::new(),
+            (None, _, LiveryAxis::Variant) if self.picks_for_a_room() => {
+                self.room_race().opening_variant(title).to_string()
+            }
             (None, _, LiveryAxis::Variant) => self.settings.race.opening_variant(title).to_string(),
         };
         // Each team's own description for `Team Help`, worded: `TeamSelection_Update` writes the
@@ -802,7 +805,18 @@ impl Session {
                     picker.refresh_preview(&self.gpu);
                     self.settings.race.pick_team(&team);
                     let kept = picker.model.variant().map(|(id, _)| id.clone());
-                    livery::stepped(&mut self.settings.race, axis, kept, layout_is_hd, fixed);
+                    // A room shows the classic hull over a model this install lacks: a
+                    // team step must not save that over the pick.
+                    let shown_over_pick = self.picks_for_a_room()
+                        && self.settings.race.variant_chosen
+                        && self.room_race().variant != self.settings.race.variant;
+                    livery::stepped(
+                        &mut self.settings.race,
+                        axis,
+                        kept,
+                        layout_is_hd,
+                        fixed || shown_over_pick,
+                    );
                     self.resupply_race_variant();
                 }
             }
@@ -839,6 +853,7 @@ impl Session {
             (Kind::Ship, Event::Confirmed) => {
                 let chosen = picker.model.selected().map(|entry| entry.id.clone());
                 let fixed = picker.model.fixed_livery();
+                let axis = picker.livery_axis;
                 self.pop_screen();
                 if let Some(id) = chosen {
                     // A confirmed team is a pick, the fresh-profile row included
@@ -846,7 +861,11 @@ impl Session {
                     self.settings.race.pick_team(&id);
                     self.speak_name(Kind::Ship, &id);
                 }
-                livery::confirmed(&mut self.settings.race, fixed);
+                // Confirming what a room opened on picks no model for offline.
+                if !self.picks_for_a_room() {
+                    let fresh_row = self.has_fresh_variant();
+                    livery::confirmed(&mut self.settings.race, axis, fixed, fresh_row);
+                }
                 // A campaign cell already built `self.race_options` in full
                 // (`Session::launch_campaign_cell`) - `launch_from_settings`
                 // would overwrite the cell's own track/mode/class with

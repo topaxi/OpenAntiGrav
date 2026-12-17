@@ -1,6 +1,8 @@
 //! The room: making one, editing it, its rows, and joining another's.
 
 use super::*;
+use crate::online_screen::{Held, Viewer};
+use oag_net::wire::online::{Phase, Snapshot};
 
 impl Session {
     /// Opens the hosting port and offers it to the lobby as the host of a room with `settings`,
@@ -156,7 +158,7 @@ impl Session {
             return;
         }
         online.team = team;
-        online.pick_sent = false;
+        online.pick_sent = None;
         let mut failed = false;
         if !editing && online.host_wanted {
             if let Err(e) =
@@ -285,6 +287,14 @@ impl Session {
         lobby.edit(settings);
     }
 
+    /// What this install holds, to answer whether it can load a room's race.
+    pub(super) fn online_held(&self) -> crate::online_screen::Held {
+        self.shell
+            .as_ref()
+            .map(super::super::Shell::held)
+            .unwrap_or_default()
+    }
+
     /// The pick is made on JOIN GAME: the list is next.
     pub(crate) fn open_online_list(&mut self) {
         let team = self
@@ -320,12 +330,9 @@ impl Session {
     /// settings (see `oag_net::wire::online::Message::Rematch`). The room is where the menus come
     /// back to either way; this is what tells it this person wants another.
     pub(crate) fn online_rematch(&mut self) {
-        if let Some(lobby) = self
-            .online
-            .as_mut()
-            .and_then(|online| online.lobby.as_mut())
-        {
-            lobby.rematch();
+        let held = self.online_held();
+        if let Some(online) = &mut self.online {
+            online.rematch(&held);
         }
     }
 
@@ -359,6 +366,7 @@ impl Session {
     }
 
     pub(super) fn online_join_room(&mut self, chosen: usize) {
+        let held = self.online_held();
         let Some(online) = &mut self.online else {
             return;
         };
@@ -368,15 +376,85 @@ impl Session {
         let Some(room) = lobby.rooms.get(chosen) else {
             return;
         };
-        if !room.joinable {
+        if !room.joinable || held.lacks_circuit(&room.settings.track) {
             self.play_navs(Some(Nav::Decline));
             return;
         }
         let id = room.id;
         lobby.join(id);
-        online.pick_sent = false;
+        online.pick_sent = None;
         online.step = Step::Room;
         self.show_room_screen();
         self.play_navs(Some(Nav::Accept));
+    }
+}
+
+impl Online {
+    /// The room as this person reads it, `None` outside one.
+    pub(super) fn room_view(&mut self, held: &Held) -> Option<(Snapshot, Viewer)> {
+        let lobby = self.lobby.as_ref()?;
+        let room = lobby.room.as_ref()?;
+        // The race they came back from is over: the next one starts for them too.
+        if room.phase != Phase::Racing {
+            self.back_from_race = false;
+        }
+        let owner = room.members.first().is_some_and(|m| m.owner)
+            && room.members.first().map(|m| &m.name) == lobby.name.as_ref();
+        let viewer = Viewer {
+            owner,
+            lacks: held.lacks(room, &self.team),
+            back_from_race: self.back_from_race,
+        };
+        Some((room.clone(), viewer))
+    }
+
+    /// Sends the pick as the ready while in an open room, and takes a ready back while this
+    /// machine lacks what the room picked: the lobby starts no race with a member who is not
+    /// ready.
+    pub(super) fn send_pick(&mut self, held: &Held, assist: oag_physics::pilot_assist::Level) {
+        if !matches!(self.step, Step::Room) {
+            return;
+        }
+        let Some(lobby) = &mut self.lobby else {
+            return;
+        };
+        let me = lobby.name.clone();
+        let Some(room) = &lobby.room else {
+            self.pick_sent = None;
+            return;
+        };
+        let mine = room
+            .members
+            .iter()
+            .find(|m| Some(&m.name) == me.as_ref())
+            .map(|m| m.ready);
+        let Some(mine) = mine else {
+            return;
+        };
+        // A pick is only taken while the room is open: one sent into a room whose race is
+        // still running is refused, and would never be sent again.
+        match crate::online_screen::pick_to_send(mine, held.lacks(room, &self.team), room.phase) {
+            // One send of each answer until the room shows what became of it: one update
+            // may carry both that and another person's change.
+            Some(ready) if self.pick_sent != Some(ready) && !self.team.is_empty() => {
+                lobby.ready(&self.team, ready, assist);
+                self.pick_sent = Some(ready);
+            }
+            Some(_) => {}
+            None => self.pick_sent = None,
+        }
+    }
+
+    /// RACE AGAIN, unless this machine lacks what the room now picked: a rematch readies on
+    /// the server, past [`Self::send_pick`].
+    pub(super) fn rematch(&mut self, held: &Held) {
+        if let Some(lobby) = &mut self.lobby
+            && lobby
+                .room
+                .as_ref()
+                .is_none_or(|room| held.lacks(room, &self.team).is_none())
+        {
+            lobby.rematch();
+        }
     }
 }
