@@ -57,5 +57,6 @@ gives each probe (`0x811cde80` to `0x811cdeb2`; confidence 80).
 
 2048 flies Pulse's two-point rig here (`hover_rig: None`,
 `crates/2048/src/race.rs`). The loop above is 2048's own and is HD's, so that is
-a known difference, **not wired**: it moves the simulation. Omega:
+a known difference, **not wired**: it moves the simulation. Its ground height is what the
+landing cue reads ([gearbox.md](gearbox.md#the-landing-cues)). Omega:
 **not checkable here**, its hover loop was not read in this pass.
