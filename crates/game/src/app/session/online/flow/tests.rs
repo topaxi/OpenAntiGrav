@@ -250,3 +250,24 @@ fn a_hash_left_beside_an_empty_address_does_not_pin_the_default_lobby() {
     flow.open();
     assert_eq!(flow.dial(), ("default.test:60000".into(), String::new()));
 }
+
+#[test]
+fn the_failure_screens_change_lobby_restores_the_default() {
+    let mut flow = flow(saved("zoe", "other.test", HASH));
+    flow.open();
+    flow.failed(Failure::Unreachable);
+    let failed = Screen::Failed(Failure::Unreachable);
+    let lobby = Screen::Lobby {
+        to_default: true,
+        name: false,
+    };
+    assert_eq!(
+        flow.chose(&failed, Action::ChangeLobby),
+        [Effect::Show(lobby.clone())]
+    );
+    assert_eq!(
+        flow.chose(&lobby, Action::DefaultLobby),
+        [Effect::Save(saved("zoe", "", "")), Effect::Connect]
+    );
+    assert_eq!(flow.dial(), ("default.test:60000".into(), String::new()));
+}
