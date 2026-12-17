@@ -69,7 +69,8 @@ fn the_hd_quake_frame_is_built_from_the_track() {
             washes: false,
         },
     );
-    if let Some(race) = race {
+    if let Some(mut race) = race {
+        the_loaded_look_back_eye_has_no_rise("HD", &mut race);
         a_quake_never_puts_the_camera_or_hull_under_the_road("HD", race);
     }
 }
@@ -322,7 +323,8 @@ fn a_lifted_road_and_a_riding_craft(
         .count();
     println!("{title}: {near} marked vertices within 30 units of the player's grid slot");
     assert!(near > 0, "{title}: the road under the player does not lift");
-    let race = every_view_rides_the_whole_lift(title, race);
+    let mut race = every_view_rides_the_whole_lift(title, race);
+    the_loaded_look_back_eye_has_no_rise(title, &mut race);
     a_quake_never_puts_the_camera_or_hull_under_the_road(title, race);
 }
 
@@ -574,6 +576,7 @@ fn above_the_lifted_road(
     (p - hit.point).dot(up) - lifted * wave_up.dot(up)
 }
 
+/// HD, 2048 and Omega only: Pulse's and Pure's rig rises five.
 fn the_loaded_look_back_eye_has_no_rise(title: &str, race: &mut race::Race) {
     let body = race.core.sim.world.ships[0].physics.body;
     race.set_look_back(true);
@@ -605,7 +608,6 @@ fn a_quake_never_puts_the_camera_or_hull_under_the_road(title: &str, mut race: r
         .progress
         .expect("the player is on the course");
     let up = player.physics.body.up();
-    the_loaded_look_back_eye_has_no_rise(title, &mut race);
 
     for view in [CameraView::Far, CameraView::Close, CameraView::Internal] {
         // Slot 1's wave, so the hit lands as it does in play.
