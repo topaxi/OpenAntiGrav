@@ -45,6 +45,8 @@ impl Session {
             rejoined: false,
             host_wanted: false,
             hosting: None,
+            parted: None,
+            withdrawn: false,
             lobby_peer: None,
             lobby_hash: None,
             key: None,
@@ -321,6 +323,7 @@ impl Session {
             || Labels::read(&oag_ui::language::StringTable::from_xml("<Strings/>")),
             Labels::read_online_list,
         );
+        labels.title = self.online_say("OAG_ONLINE_PAGE_TITLE", "ONLINE");
         labels.hint = hint;
         Join::new(labels, 0).as_list()
     }

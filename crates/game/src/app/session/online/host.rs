@@ -1,0 +1,126 @@
+//! Hosting from the menus: the notice that comes before anything is offered, and what a host's
+//! return from a race does to the race it runs.
+
+use oag_ui_screens::prompt;
+
+use crate::app::overlay::{Prompt, Purpose};
+use crate::net_play::NetPlay;
+
+use super::{Instant, Online, Session, Step};
+
+/// How long a finished race's link is held after the menus take it, for the server to confirm
+/// the finish this client predicted. **Chosen**: the lead is under a second on any link the
+/// race can be flown over.
+const PARTING: web_time::Duration = web_time::Duration::from_secs(3);
+
+impl Session {
+    /// HOST GAME on the ONLINE page: says who learns this machine's address before anything
+    /// is offered. Opens on no.
+    pub(crate) fn open_online_host(&mut self) {
+        if !matches!(&self.online, Some(online) if matches!(online.step, Step::Hub)) {
+            return;
+        }
+        let confirm = prompt::Confirm::new(self.host_notice_labels());
+        if let Some(stage) = self.stack.menus_mut() {
+            stage.prompt = Some(Prompt::asking(Purpose::HostNotice, confirm));
+        }
+    }
+
+    pub(crate) fn host_notice_labels(&self) -> prompt::ConfirmLabels {
+        prompt::ConfirmLabels {
+            title: self.online_say("OAG_ONLINE_HOST_NOTICE_TITLE", "HOST GAME"),
+            message: self.online_say(
+                "OAG_ONLINE_HOST_NOTICE",
+                "THE OTHER PLAYERS IN YOUR ROOM WILL SEE YOUR NETWORK ADDRESS. HOST THE GAME?",
+            ),
+            yes: self.online_say("OAG_ONLINE_HOST_NOTICE_YES", "HOST"),
+            no: self.online_say("OAG_ONLINE_HOST_NOTICE_NO", "CANCEL"),
+        }
+    }
+
+    /// Yes walks CREATE GAME's pages with this machine as the host of the room they make; no
+    /// leaves the ONLINE page as it was, with nothing sent.
+    pub(crate) fn host_notice_answered(&mut self, yes: bool) {
+        if !yes || !matches!(&self.online, Some(online) if matches!(online.step, Step::Hub)) {
+            return;
+        }
+        self.open_online_create();
+        if let Some(online) = &mut self.online
+            && matches!(online.step, Step::Settings)
+        {
+            online.host_wanted = true;
+        }
+    }
+}
+
+impl Session {
+    /// The hosting port could not be opened here.
+    pub(super) fn online_port_taken(&self, port: u16) -> String {
+        self.online_say(
+            "OAG_ONLINE_HOST_PORT_TAKEN",
+            "UDP PORT %s IS IN USE ON THIS MACHINE",
+        )
+        .replace("%s", &port.to_string())
+    }
+
+    /// The lobby's probe of the hosting port failed.
+    pub(super) fn online_port_closed(&self, port: u16) -> String {
+        self.online_say(
+            "OAG_ONLINE_HOST_PORT_CLOSED",
+            "THE LOBBY CANNOT REACH UDP PORT %s: OPEN OR FORWARD IT",
+        )
+        .replace("%s", &port.to_string())
+    }
+}
+
+impl Online {
+    /// BACK out of the room: leaves it, or, with the lobby still checking the port, withdraws
+    /// the offer. The hosting port closes either way.
+    pub(super) fn leave_room(&mut self) {
+        let checking =
+            self.hosting.is_some() && self.lobby.as_ref().is_some_and(|l| l.room.is_none());
+        if checking {
+            self.withdrawn = true;
+        } else if let Some(lobby) = &mut self.lobby {
+            lobby.leave();
+        }
+        self.hosting = None;
+    }
+
+    /// Leaves the room a withdrawn offer made after all.
+    pub(super) fn leave_withdrawn_room(&mut self) {
+        if self.withdrawn
+            && let Some(lobby) = &mut self.lobby
+            && lobby.room.is_some()
+        {
+            lobby.leave();
+            lobby.room = None;
+            self.withdrawn = false;
+        }
+    }
+
+    /// The menus are back from a race that was joined or hosted. A race this client had not
+    /// finished was left: a host's race ends with it (ADR-0092 decision 5). One it had
+    /// finished runs on to the server's `End`, and the link is held so the finish counts.
+    pub(super) fn return_from_race(&mut self, left: Option<Box<NetPlay>>) {
+        match left {
+            Some(net) if net.awaiting_end() => self.parted = Some((net, Instant::now())),
+            _ => {
+                if let Some(hosting) = &self.hosting {
+                    hosting.end_race();
+                }
+            }
+        }
+    }
+
+    /// Lets go of a finished race's link once its time is up.
+    pub(super) fn drop_parted(&mut self) {
+        if self
+            .parted
+            .as_ref()
+            .is_some_and(|(_, at)| at.elapsed() > PARTING)
+        {
+            self.parted = None;
+        }
+    }
+}

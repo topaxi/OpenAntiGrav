@@ -43,7 +43,7 @@ impl Session {
 
     pub(crate) fn escape_online(&mut self) {}
 
-    pub(crate) fn online_menus_opened(&mut self) {}
+    pub(crate) fn online_menus_opened(&mut self, _left: Option<Box<crate::net_play::NetPlay>>) {}
 
     pub(crate) fn online_rematch(&mut self) {}
 

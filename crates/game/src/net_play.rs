@@ -86,6 +86,8 @@ pub struct NetPlay {
     log: RefCell<(Stats, Instant)>,
     /// Whether the board has been printed at the end.
     board_printed: Cell<bool>,
+    /// Whether this client's own race has finished, as far as its prediction says.
+    finished_here: Cell<bool>,
     /// The fingerprint of this client's recording of the finished race
     /// ([`oag_replay::Replay::fingerprint`]), taken once when the race is over.
     fingerprint: Cell<Option<u64>>,
@@ -288,6 +290,7 @@ impl Pending {
             due: Cell::new(None),
             log: RefCell::new((Stats::default(), Instant::now())),
             board_printed: Cell::new(false),
+            finished_here: Cell::new(false),
             fingerprint: Cell::new(None),
             board_checked: Cell::new(false),
             names: RefCell::new(Vec::new()),
@@ -549,6 +552,9 @@ impl NetPlay {
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .push(proof);
         }
+        if race.core.sim.finished() {
+            self.finished_here.set(true);
+        }
         self.keep_record();
         self.log_second(race);
         if self.over().is_some() && !self.board_printed.replace(true) {
@@ -788,6 +794,14 @@ impl NetPlay {
             Phase::Lost(why) if self.redial.borrow().is_none() => Some(why.clone()),
             _ => None,
         }
+    }
+
+    /// Whether this client's race is finished but the server has not yet said the race is:
+    /// this client predicts ahead of the server, so leaving now would retire the seat before
+    /// its finish is confirmed.
+    #[must_use]
+    pub fn awaiting_end(&self) -> bool {
+        self.finished_here.get() && self.over().is_none()
     }
 
     /// Tells the server this machine is leaving.

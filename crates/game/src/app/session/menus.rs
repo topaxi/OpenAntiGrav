@@ -407,7 +407,7 @@ impl Session {
         } else {
             drop(self.stack.replace(menus, run));
         }
-        self.net = None;
+        let left = self.net.take();
         self.lan = None;
         self.gpu
             .output
@@ -425,7 +425,7 @@ impl Session {
             self.show_campaign_map();
         }
         // An online race that ended lands back in its room.
-        self.online_menus_opened();
+        self.online_menus_opened(left);
         self.ask_player();
         Ok(())
     }
