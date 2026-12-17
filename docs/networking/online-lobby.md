@@ -1368,7 +1368,8 @@ CREATE GAME's pages and offers this machine as the room's race host (`--online-c
 --online-host` offers it without the notice: it is a command line). The game opens its hosting port (UDP 4435,
 `[online] host_port` in `settings.toml` or `--online-host-port`), the lobby dials that port from
 its side, and only then lists the room, marked **PLAYER-HOSTED** beside the host's name. The
-port has to be reachable from the lobby: open, or forwarded to this machine by the router. A
+port has to be reachable from the lobby: open, or forwarded to this machine by the router. The
+game asks the router for that itself where the router allows it (part 19). A
 refusal names the port. Everybody else joins the room as they join any other; at START the race
 runs on the host's machine and the lobby hands each member the host's address.
 
@@ -1671,8 +1672,8 @@ game steps its client every frame and was not affected.
   and the room shows no place for them. The 3 s hold covers only the prediction window at the
   end of a race everyone has finished. Read in the code, not run; lobby and LAN races have the
   same rule.
-- Nothing helps a host behind a router beyond the refusal: UPnP, hole punching and a relay are
-  ADR-0092's later steps.
+- A router that will not open the port on request (part 19) leaves only the refusal: hole
+  punching and a relay are ADR-0092's later steps.
 - A host whose lobby link drops loses its room; the host's own record of the race is not kept
   apart from a server race's (no records are shared yet either way).
 - Anti-cheat: a game that came back to its race in a new process (REJOIN RACE) signs its inputs
@@ -2064,3 +2065,84 @@ A room everyone left while its race runs is no longer listed; it keeps its slot 
 reported over. A Join screen opens with its first row that a confirm answers highlighted, never
 BACK: a screen offering only the way out (CONNECTING..., a refusal) highlights nothing, so a second
 confirm cancels nothing. The local split-screen join screen has no cursor.
+
+## 19. The router port (2026-12-17)
+
+ADR-0092 decision 2, second row. **Ours, chosen.** Crate `oag-portmap`; the hook is
+`Hosting::ask_router` and the offer sequence in `oag-game`'s `online::offers`.
+
+### What a player does
+
+Nothing, where the router allows it. HOST GAME asks the home router to forward the hosting port
+(UDP 4435, or `[online] host_port`), and takes it back when the room is left or the game quits.
+
+- **Router setting:** "UPnP" (often "UPnP IGD"), or "NAT-PMP" / "PCP", switched on for this
+  network. With it off, forward the UDP port to this machine by hand, as before.
+- **Does not help:** a provider that shares one public address between customers
+  (carrier-grade NAT, common on mobile and some cable and fibre plans), or two routers in a row.
+  The router opens its own port and the next one still blocks it: the refusal is shown.
+- **IPv6:** no firewall opening is asked for. A host reached only over IPv6 opens it by hand.
+- Only for a lobby on the internet: a lobby on this machine or this network, a LAN race, a
+  guest and `oag-server` never ask a router anything.
+
+### What is asked, and of whom
+
+- PCP (RFC 6887) first, NAT-PMP (RFC 6886) when the gateway answers that it speaks only that,
+  then UPnP IGD (`WANIPConnection` or `WANPPPConnection`). One after another, so there is never
+  a second grant. The default IPv4 gateway alone is spoken to; the UPnP search goes to it and
+  to the SSDP group, and only its answers are read. A UPnP address that names another host is
+  refused. Answers are capped (128 KiB) and timed.
+- One UDP port, this machine. The router's external address is never asked for.
+- **Lease:** 120 s, renewed at half of what is granted, so a crashed game leaves the port open
+  for at most that. A router that only takes permanent UPnP leases (error 725) gets one, removed
+  on leaving; after a crash it stays until the next host start takes it over (same machine,
+  port and name, "OpenAntiGrav race host").
+- **Somebody else's entry** is never written over or deleted: UPnP looks up who holds the port
+  first, takes another port if it is held (up to 3), and writes nothing on a router that will
+  not say. PCP and NAT-PMP can only make this machine's own.
+- **Log:** `router: opened UDP port N (PCP)` at `info`, no address; the rest at `debug`.
+
+### The offers
+
+The offer waits for the router's answer, at most 2 s. PCP routers answer in about 10 ms; a
+gateway that answers nothing costs 1.75 s once per HOST GAME.
+
+The router's port may differ from the one listened on. It is offered over an IPv4 link; over
+IPv6 the listened port is (part 18). This machine's own seat dials the listened port. The one
+sequence, on each refusal:
+
+1. the lobby's other address family, once;
+2. where the router's port was refused and the listened port not yet tried over IPv4, that,
+   once: a rule made by hand, or a second router. On the same link it waits out the lobby's one
+   request every 5 s, which the 5 s port check has already all but done.
+
+Longest wait before the refusal, with a 5 s port check and every dial answered at once: about
+10 s as before (router's port the same as the listened one, two families), about 17 s with a
+different one and two families, about 12 s with one family; the router adds up to 2 s. A dial
+that hangs adds up to 5 s.
+
+### Measured (2026-12-17)
+
+One home router that answers all three protocols, port 47611, from a desktop:
+
+| Path | Opened | Renewed | Removed |
+| --- | --- | --- | --- |
+| PCP | 9 to 11 ms | seen in the router's table at 70 s | gone from the table |
+| UPnP (PCP pointed at a dead port) | 79 ms | seen at 70 s | gone |
+
+**Not measured:** NAT-PMP against a real router; what this router does with a request for a
+port a hand-made rule already forwards (its UPnP table does not list such rules); two routers;
+a host behind carrier-grade NAT; Windows, macOS; Android (it builds; whether the default gateway
+is found there is unverified, and a failure means no mapping).
+
+### Tests
+
+- `oag-portmap` `tests/fake_gateway.rs`: a fake PCP, NAT-PMP, SSDP and UPnP router on localhost
+  (granted, another port, refused, silent, garbage, oversized, another host, permanent only).
+- `oag-game` `online::offers` (the sequence), `net_hosted_ground_truth` (asked, renewed, removed
+  at quit) and `online_connect_ground_truth` (a refused router port falls back; removed on
+  leaving the room). `OAG_TEST_ROUTER` points a test build at a fake router.
+- No test fails without the game's `oag_portmap::shutdown` call at exit: the dying lobby thread
+  and menus drop the mapping, and on localhost its removal wins the race with the exit. The call
+  itself is tested in the crate.
+
