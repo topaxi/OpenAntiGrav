@@ -121,7 +121,8 @@ fn decode(probes: &Psp2Probes, node: usize) -> Option<Image> {
 /// nothing.
 fn blend(images: [&[[u8; 4]]; 4], weights: [f32; 4]) -> Image {
     let mut out = vec![[0, 0, 0, 255]; REFLECTION_WIDTH * REFLECTION_HEIGHT];
-    for (y, line) in out.chunks_exact_mut(REFLECTION_WIDTH).enumerate() {
+    let rows = out.as_chunks_mut::<REFLECTION_WIDTH>().0;
+    for (y, line) in rows.iter_mut().enumerate() {
         let from = (REFLECTION_HEIGHT - 1 - y) * REFLECTION_WIDTH;
         for (x, texel) in line.iter_mut().enumerate() {
             let mut sum = [0.0_f32; 3];
