@@ -75,10 +75,11 @@ fn event_6_authors_all_seven_grid_slots_and_they_resolve() {
     );
 }
 
-/// The same event through the actual launch path: `race::load_event` places the same seven
-/// craft onto the AI grid slots (dealt into a new order, as this event's
-/// `m_bShuffleGameModeGrid` asks), and the player's own choice (forced to a fixed team here
-/// so the assertion does not depend on this title's own default) still lands in slot 0.
+/// The same event through the actual launch path: `race::load_event` places
+/// the same seven teams onto the AI grid slots in the authored order (this event leaves
+/// `m_bShuffleGameModeGrid` false), and the player's own choice
+/// (forced to a fixed team here so the assertion does not depend on this
+/// title's own default) still lands in slot 0 untouched.
 #[test]
 #[ignore = "needs the extracted package under data/extracted/vita/"]
 fn load_event_places_event_6s_authored_roster_on_the_ai_grid() {
@@ -86,7 +87,6 @@ fn load_event_places_event_6s_authored_roster_on_the_ai_grid() {
     let options = oag_raceplay::Options {
         source: source.display().to_string(),
         team: Some(r"Qirex2048\2".to_string()),
-        seed: Some(5),
         ..oag_raceplay::Options::default()
     };
     let loaded = oag_raceplay::load_event(&options, "2048 - Event 6").expect("the event loads");
@@ -99,20 +99,8 @@ fn load_event_places_event_6s_authored_roster_on_the_ai_grid() {
         "report never mentions the grid override: {:?}",
         loaded.report
     );
-    let roster = loaded
-        .report
-        .iter()
-        .find_map(|line| line.strip_prefix("grid liveries: "))
-        .and_then(|line| line.split(" - ").next())
-        .expect("the report names the grid");
-    let mut slots: Vec<&str> = roster.split(", ").collect();
-    assert_eq!(
-        slots.remove(0),
-        r"Qirex2048\2",
-        "slot 0 is the player's: {roster}"
-    );
-    slots.sort_unstable();
-    let mut authored = vec![
+    let expected_roster = [
+        r"Qirex2048\2", // slot 0, the player's own forced pick above
         r"Feisar2048\1",
         r"Feisar2048\1",
         r"Feisar2048\1",
@@ -120,11 +108,15 @@ fn load_event_places_event_6s_authored_roster_on_the_ai_grid() {
         r"Auricom2048\1",
         r"AG_Systems2048\1",
         r"AG_Systems2048\1",
-    ];
-    authored.sort_unstable();
-    assert_eq!(
-        slots, authored,
-        "not \"2048 - Event 6\"'s authored field: {roster}"
+    ]
+    .join(", ");
+    assert!(
+        loaded
+            .report
+            .iter()
+            .any(|line| line.contains(&format!("grid liveries: {expected_roster}"))),
+        "the resolved slot roster does not match \"2048 - Event 6\"'s own authored grid: {:?}",
+        loaded.report
     );
 }
 
@@ -193,7 +185,15 @@ fn a_replay_of_a_dealt_event_rebuilds_the_same_grid() {
         seed: Some(11),
         ..oag_raceplay::Options::default()
     };
-    let loaded = oag_raceplay::load_event(&options, "2048 - Event 6").expect("the event loads");
+    let loaded = oag_raceplay::load_event(&options, "2048 - Event 2").expect("the event loads");
+    assert!(
+        loaded
+            .report
+            .iter()
+            .any(|line| line.contains("deals its authored craft")),
+        "{:?}",
+        loaded.report
+    );
     let seed = loaded.setup.seed;
     let mut race = oag_raceplay::Race::start(loaded.setup, loaded.view, loaded.modules);
     race.start_recording(oag_replay::Header::new(
