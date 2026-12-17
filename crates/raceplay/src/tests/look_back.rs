@@ -256,7 +256,7 @@ fn eye_and_lift(race: &mut Race, slot: usize) -> (f32, Vec3) {
 #[test]
 fn the_hd_familys_look_back_rig_has_no_rise_lifts_along_the_craft_and_widens() {
     for title in [oag_hd::TITLE, oag_2048::TITLE, oag_omega::TITLE] {
-        let mut race = banked(&title);
+        let mut race = banked(title);
         let name = title.name;
         for slot in 0..2 {
             race.set_seat_look_back(slot, true);
@@ -289,7 +289,7 @@ fn the_hd_familys_look_back_rig_has_no_rise_lifts_along_the_craft_and_widens() {
 #[test]
 fn the_psp_look_back_rig_rises_five_and_lifts_in_world_y() {
     for title in [oag_pulse::TITLE, oag_pure::TITLE] {
-        let mut race = banked(&title);
+        let mut race = banked(title);
         race.set_look_back(true);
         let (rise, moved) = eye_and_lift(&mut race, 0);
         assert!((rise - 5.0).abs() < 1.0e-3, "{}: rise {rise}", title.name);
