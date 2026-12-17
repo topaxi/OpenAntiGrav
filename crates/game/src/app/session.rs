@@ -530,6 +530,12 @@ pub(crate) struct Session {
         allow(dead_code, reason = "LAN play is native only")
     )]
     pub(crate) net_bot: bool,
+    /// `--default-lobby` and `--lobby-ca`, over the menus' ONLINE connect step.
+    #[cfg_attr(
+        target_arch = "wasm32",
+        allow(dead_code, reason = "online play is native only")
+    )]
+    pub(crate) lobby: crate::online_screen::LobbyFlags,
     /// Ticks a network race has stood ended with nobody finished (`session::frame`).
     pub(crate) net_over_ticks: u32,
     /// `--autopilot`, carried the same way and applied to every race this

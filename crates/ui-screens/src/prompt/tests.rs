@@ -378,7 +378,7 @@ fn a_click_on_every_drawn_cell_label_presses_that_cell() {
 #[test]
 fn hovering_a_cell_moves_the_cursor_without_typing() {
     let mut keyboard = keyboard("");
-    let grid = Keyboard::grid(&skin());
+    let grid = keyboard.grid(&skin());
     let hover = oag_ui::pointer::Pointer {
         at: Some(centre(grid.cell(12))),
         moved: true,
@@ -407,7 +407,7 @@ fn a_click_off_the_grid_does_nothing_and_the_secondary_button_cancels() {
 #[test]
 fn a_click_on_the_delete_cell_deletes() {
     let mut keyboard = keyboard("ab");
-    let grid = Keyboard::grid(&skin());
+    let grid = keyboard.grid(&skin());
     assert_eq!(
         keyboard.pointer(&click_at(centre(grid.cell(KEYS.len()))), &skin()),
         Outcome::Pending
@@ -554,4 +554,64 @@ fn the_hint_line_is_drawn_where_hint_place_says() {
             _ => None,
         });
     assert_eq!(drawn, Some((at.x, at.y, at.scale, at.width)));
+}
+
+/// Every title's menu skin in the space it is drawn in, over the face heights around the
+/// 22 units in 272 the PSP's menus name.
+fn every_skin() -> Vec<(&'static str, Skin)> {
+    use oag_display::space::Space;
+    let table = |title: &'static oag_title::Title| title.front_end.and_then(|fe| fe.menu);
+    let tables = [
+        ("pulse", table(oag_pulse::TITLE), Space::PSP),
+        (
+            "pulse-ps2",
+            Some(oag_pulse::frontend::PS2_MENU_SKIN),
+            Space::PS2,
+        ),
+        ("pure", table(oag_pure::TITLE), Space::PSP),
+        ("hd", table(oag_hd::TITLE), Space::HD),
+        ("2048", table(oag_2048::TITLE), Space::VITA),
+        ("omega", table(oag_hd::TITLE), Space::OMEGA),
+    ];
+    let mut out = Vec::new();
+    for (name, table, space) in tables {
+        let Some(table) = table else { continue };
+        for face in [18.0, 22.0, 24.0] {
+            let line = face * space.size.1 / 272.0;
+            out.push((name, Skin::new(table, space, line)));
+        }
+    }
+    out
+}
+
+/// No alphabet's grid reaches the hint line under it, whatever the face: the address's
+/// forty-one characters make five rows where a pilot's make four.
+#[test]
+fn no_keyboard_grid_reaches_its_hint_line() {
+    let alphabets = [
+        KEYS,
+        ADDRESS_KEYS,
+        "abcdefghijklmnopqrstuvwxyz0123456789-",
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
+        "0123456789abcdef",
+    ];
+    for (title, skin) in every_skin() {
+        for keys in alphabets {
+            let keyboard = Keyboard::with_keys(Labels::default(), "", 8, keys);
+            let grid = keyboard.grid(&skin);
+            let [_, top, _, height] = grid.cell(keyboard.cells() - 1);
+            let hint = Keyboard::hint_place(&skin).y;
+            assert!(
+                top + height <= hint + 0.01,
+                "{title} {keys}: the grid ends at {} and the hint starts at {hint}",
+                top + height
+            );
+            assert!(
+                height > 0.0,
+                "{title} {keys}: no room for a row, pitch {} on {:?}",
+                skin.row_pitch(),
+                skin.space().size
+            );
+        }
+    }
 }

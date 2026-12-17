@@ -118,11 +118,22 @@ pub fn refusal_line(
 ) -> String {
     match (code, mods) {
         (_, Some(mods)) => mods,
+        (Refusal::Version, None) => versions_line(strings),
         (Refusal::NotOffered, None) => strings
             .and_then(|strings| strings.get("OAG_ONLINE_NOT_OFFERED"))
             .map_or(text, str::to_string),
         _ => text,
     }
+}
+
+/// What a player does about a lobby of another build or protocol. The lobby's own words name
+/// build hashes, which do not say which side is older.
+#[must_use]
+pub fn versions_line(strings: Option<&StringTable>) -> String {
+    strings
+        .and_then(|strings| strings.get("OAG_ONLINE_VERSIONS_DIFFER"))
+        .unwrap_or("THE VERSIONS DIFFER: USE THE SAME BUILD AS THE LOBBY")
+        .to_string()
 }
 
 /// The lacking mods by id alone, for a line with less room than a list screen's: the REPLAYS

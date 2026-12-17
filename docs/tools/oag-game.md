@@ -184,6 +184,7 @@ ticks, and the ship is correspondingly slower than under `--hold cross`.
 | `--probe-pad` | Print every connected pad's button presses and releases with the value `[controls.music]` takes for them (a button name or `raw:CODE`), until Ctrl-C. Opens no window and no audio; refused with `--race`, `--screenshot`, `--dry-run`, `--trace-out`, `--launcher` and `--drive`. See "Music controls in a race". |
 | `--drive <steps>` / `--drive-file <file>` | Run our own menus with no window, driven by a script, and exit non-zero when a step times out or a row is not there. See [Driving the menus with no window](#driving-the-menus-with-no-window). |
 | `--replay-png <file>` (`--watch`) | Open a screenshot of ours, or a replay file (`.oagr`), in the replay viewer once the main menu is up, with no boot movie or intro screen first: a photo (a screenshot with a `[camera]`) goes on into photo mode on that camera with its HUD row, any other screenshot's race is paused on the tick it was taken at (CROSS plays it from the start), a replay is played from the start. A file that is neither, a screenshot with no stream, is of another title or needs a simulation module this machine lacks is told over the main menu. Dropping the file on the window does the same on the main menu or in an attract demo. Refused with `--race`, `--screenshot`, `--dry-run`, `--from-png` and `--png-info`. See [replays](../ui/replays.md#a-screenshot-opens-the-viewer). |
+| `--default-lobby <host:port>`, `--lobby-ca <pem>` | Developer: the lobby the menus' ONLINE row takes for the default one, and one more certificate authority to trust. See [online lobby](../networking/online-lobby.md#the-menus-connect-step). |
 | `--original-menu` | With `--screenshot` or `--drive`: leave out what this build adds to the disc's own screens (2048's RACEBOX, REMIX and MULTIPLAYER tiles, those on ADHOC and CROSS-PLAY included, and pad focus; the rows a pause screen takes that its disc does not author: PHOTO MODE, and Pure's OPTIONS), and draw the rows the disc authors that this build has nothing behind (Pulse's GAME MANUAL on a pause screen), so a frame compares against the original's. A player always has them. |
 | `--menu-focus-level <0..1>` | With `--menu-page`: where the focused row's colour pulse stands (`0` the unselected ink, `1` the peak); a still rests at `0`. A pair script reads the level off the original's frame. |
 | `--boot-notice` | Show the boot notices (an encrypted Pure DLC pack) in a run that skips them: `--drive`, `--script`, `--benchmark`, `--demo` and the like never wait on one. A drive script reads `stage=notice` and presses its buttons. See [menus](../architecture/menus.md#boot-notices). |
@@ -338,7 +339,9 @@ OAG_TRACKS=crates/trackfile/tests/fixtures oag-game data/images/pulse-psp-eu.chd
 
 **Making a screen drivable.** `app/drive.rs` builds the state from the stage on screen and keeps
 no list of pages: a menu page reports its entries, a picker its entries and which buttons move it.
-A screen over the menus that reports no rows (a prompt, the campaign grid, the join screen) shows
+The join screen (LAN's and online's lists and rooms too) reports its rows by name (`seat(0)`,
+`start`, `action(1)`), so a script can `select` one that arrives over the network.
+A screen over the menus that reports no rows (a prompt, the campaign grid) shows
 as `screen=<kind>` with an empty row list, so a script can wait for it and `press` through it;
 giving it rows is one more arm in `drive::screen`, and `select` and `set` work on it unchanged.
 The tests are `crates/game/tests/drive_ground_truth.rs` (disc-backed, `#[ignore]`d) and the unit

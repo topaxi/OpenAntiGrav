@@ -408,7 +408,7 @@ impl Keyboard {
         let Some(at) = pointer.at else {
             return Outcome::Pending;
         };
-        let cell = Self::grid(skin).cell_at(at, self.cells());
+        let cell = self.grid(skin).cell_at(at, self.cells());
         if pointer.moved
             && let Some(cell) = cell
         {
@@ -465,13 +465,16 @@ impl Keyboard {
         }
     }
 
-    /// The grid as [`Self::draw`] lays it out on `skin`.
-    fn grid(skin: &Skin) -> Grid {
+    /// The grid as [`Self::draw`] lays it out on `skin`: rows at their own pitch, closed
+    /// up where an alphabet has more of them than fit above the hint line.
+    fn grid(&self, skin: &Skin) -> Grid {
         let panel = Panel::new(skin);
-        // The buffer's line and the room reserved for the note, exactly as
-        // `draw` advances past them.
+        // The buffer's line, then the note's: **reserved whether or not a note is
+        // drawn, and by enough for two wrapped lines of one**, so a note never lands
+        // on the top row and the grid does not jump when one appears mid-typing.
         let y = panel.body_y + panel.line * 1.3 + panel.line * NOTE_ROOM;
-        Grid::new(&panel, y)
+        let room = Self::hint_place(skin).y - y;
+        Grid::new(&panel, y, room / self.grid_rows() as f32)
     }
 
     /// What this looks like, over whatever is already on screen.
@@ -530,16 +533,10 @@ impl Keyboard {
                 wrap_width: Some(panel.text_width),
             });
         }
-        // **Advanced whether or not a note was drawn, and by enough for two
-        // wrapped lines of one.** The first version advanced by a single
-        // `line` and the shipped built-in-replaces note wraps to two, so its
-        // second line landed *through* the grid's top-left key. The gap is
-        // reserved unconditionally so the grid does not jump when a note
-        // appears mid-typing, which it does on every keystroke.
-        y = panel.body_y + line * 1.3 + line * NOTE_ROOM;
-
-        let grid = Grid::new(&panel, y);
+        let grid = self.grid(skin);
         let (cell_w, cell_h) = (grid.cell_w, grid.cell_h);
+        // A closed-up grid's keys are drawn smaller with it.
+        let closed = cell_h / (line * KEY_PITCH);
         for index in 0..self.cells() {
             let [x, top, _, _] = grid.cell(index);
             let selected = index == self.cell;
@@ -562,14 +559,17 @@ impl Keyboard {
                 Key::Delete => self.labels.delete.clone(),
                 Key::Accept => self.labels.accept.clone(),
             };
+            // A special key's word longer than a cell's three letters (German `ENTF` beside
+            // `OK`) is drawn smaller by the difference.
+            let fit = (KEY_GLYPHS / label.chars().count().max(1) as f32).min(1.0);
             out.push(Draw::Text {
                 x: x + cell_w * 0.5,
-                y: top + cell_h * 0.1,
+                y: top + cell_h * (0.1 + 0.4 * (1.0 - fit)),
                 // Under a row's own scale, unlike everything else here: the
                 // two special keys are three and two glyphs wide in a cell
                 // sized for one, and at full scale `DEL` and `OK` ran into
                 // each other in the bottom-right corner.
-                scale: panel.scale * 0.85,
+                scale: panel.scale * 0.85 * closed * fit,
                 color: if selected {
                     skin.selected()
                 } else {
@@ -636,12 +636,18 @@ pub enum Edit {
     Delete,
 }
 
+/// The longest special key label drawn at full size, in glyphs. **Chosen, not measured.**
+const KEY_GLYPHS: f32 = 3.0;
+
+/// A grid row's height, as a share of a line. **Chosen, not measured.**
+const KEY_PITCH: f32 = 0.78;
+
 /// Where the [`Keyboard`]'s cells are: the one place the grid's arithmetic
 /// is written, read by [`Keyboard::draw`] to paint them and by
 /// [`Keyboard::pointer`] to find the one under a point.
 ///
 /// **Chosen, not measured**, like the grid itself: `COLUMNS` cells across
-/// the panel's text width, each `0.78` of a line tall, from `top` down.
+/// the panel's text width, each [`KEY_PITCH`] of a line tall or `most`, from `top` down.
 struct Grid {
     left: f32,
     top: f32,
@@ -650,12 +656,12 @@ struct Grid {
 }
 
 impl Grid {
-    fn new(panel: &Panel, top: f32) -> Self {
+    fn new(panel: &Panel, top: f32, most: f32) -> Self {
         Self {
             left: panel.text_x,
             top,
             cell_w: panel.text_width / COLUMNS as f32,
-            cell_h: panel.line * 0.78,
+            cell_h: (panel.line * KEY_PITCH).min(most),
         }
     }
 

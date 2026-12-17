@@ -980,6 +980,10 @@ fn launch(mut cli: Cli) -> Result<Launch> {
         dev: cli.dev.dev(cli.driver.people())?,
         net: None,
         net_bot: cli.net.net_bot,
+        lobby: crate::online_screen::LobbyFlags {
+            default: cli.net.default_lobby.clone(),
+            ca: cli.net.lobby_ca.clone(),
+        },
         prompt_style: cli
             .menu_args
             .prompt_style

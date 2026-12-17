@@ -80,6 +80,7 @@ pub(crate) struct App {
     /// `--net-bot`: fly this machine's craft with the player's own driver in a network race,
     /// `--connect` or a LAN one from the menus.
     pub(crate) net_bot: bool,
+    pub(crate) lobby: crate::online_screen::LobbyFlags,
     /// `--prompt-style`, parsed. See `session::prompts`.
     pub(crate) prompt_style: Option<oag_input::prompt::PromptStyle>,
     /// `--autopilot`: whether the player's craft is flown for them. A
@@ -611,6 +612,7 @@ impl App {
             dev_clock: crate::app::session::devrun::Clock::default(),
             net: self.net.take(),
             net_bot: self.net_bot,
+            lobby: self.lobby.clone(),
             net_over_ticks: 0,
             prompt: crate::prompts::PromptState {
                 style_override: self.prompt_style,

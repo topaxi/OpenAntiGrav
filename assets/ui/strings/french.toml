@@ -77,14 +77,23 @@ OAG_ONLINE_CREATE = { text = "CRÉER UNE PARTIE", human = false }
 OAG_ONLINE_CREATE_SUBTITLE = { text = "Créer une course", human = false }
 OAG_ONLINE_JOIN = { text = "REJOINDRE UNE PARTIE", human = false }
 OAG_ONLINE_JOIN_SUBTITLE = { text = "Rejoindre une salle", human = false }
+OAG_ONLINE_NAME = { text = "NOM", human = false }
+OAG_ONLINE_CHANGE_LOBBY = { text = "CHANGER DE SALON", human = false }
+OAG_ONLINE_LOBBY = { text = "SALON", human = false }
+OAG_ONLINE_LOBBY_SUBTITLE = { text = "Salon et nom", human = false }
+OAG_ONLINE_RETRY = { text = "RÉESSAYER", human = false }
+OAG_ONLINE_NEW_ADDRESS = { text = "SAISIR L'ADRESSE", human = false }
+OAG_ONLINE_DEFAULT_LOBBY = { text = "SALON PAR DÉFAUT", human = false }
+OAG_ONLINE_LOBBY_LINE = { text = "SALON : %s", human = false }
+OAG_ONLINE_UNREACHABLE = { text = "%s EST INJOIGNABLE", human = false }
+OAG_ONLINE_VERSIONS_DIFFER = { text = "VERSIONS DIFFÉRENTES : UTILISEZ LA MÊME QUE LE SALON", human = false }
 OAG_ONLINE_ADDRESS_TITLE = { text = "ADRESSE DU SALON", human = false }
 OAG_ONLINE_ADDRESS_HINT = { text = "L'ADRESSE DU SERVEUR, p. ex. race.example.org", human = false }
 OAG_ONLINE_HASH_TITLE = { text = "CERTIFICAT DU SALON", human = false }
-OAG_ONLINE_HASH_HINT = { text = "LES 64 CHIFFRES DONNÉS PAR LE PROPRIÉTAIRE DU SERVEUR", human = false }
+OAG_ONLINE_HASH_HINT = { text = "LES 64 CHIFFRES DU PROPRIÉTAIRE, OU VIDE", human = false }
 OAG_ONLINE_NAME_TITLE = { text = "VOTRE NOM", human = false }
 OAG_ONLINE_NAME_HINT = { text = "COMMENT LES AUTRES VOUS VOIENT", human = false }
 OAG_ONLINE_CONNECTING = { text = "CONNEXION...", human = false }
-OAG_ONLINE_FAILED = { text = "CONNEXION IMPOSSIBLE", human = false }
 OAG_ONLINE_CERT_NAME = { text = "LE CERTIFICAT EST POUR UN AUTRE NOM", human = false }
 OAG_ONLINE_CERT_EXPIRED = { text = "LE CERTIFICAT DU SERVEUR A EXPIRÉ", human = false }
 OAG_ONLINE_CERT_EARLY = { text = "PAS ENCORE VALIDE : VÉRIFIEZ L'HEURE", human = false }

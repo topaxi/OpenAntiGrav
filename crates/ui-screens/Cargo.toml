@@ -28,6 +28,7 @@ toml.workspace = true
 workspace = true
 
 [dev-dependencies]
+oag-2048.workspace = true
 oag-assets.workspace = true
 oag-testdata.workspace = true
 

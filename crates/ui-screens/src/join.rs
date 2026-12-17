@@ -178,6 +178,8 @@ pub enum Row {
     Setting(Setting),
     /// Begin the race.
     Start,
+    /// Row `n` of a screen of actions ([`Join::with_actions`]).
+    Action(usize),
     /// Leave the screen.
     Back,
 }
@@ -215,6 +217,8 @@ pub enum Event {
     Setting(Setting, i32),
     /// A click on START with somebody seated.
     Start,
+    /// A confirm or click on row `n` of a screen of actions.
+    Action(usize),
     /// A click on BACK, or the secondary button.
     Back,
 }
@@ -247,6 +251,8 @@ pub struct Join {
     owner_max: Option<u8>,
     /// The owner's other settings rows, each with the value it says on the right.
     owner_settings: Vec<(Setting, String)>,
+    /// What a screen of actions offers above BACK; empty on every other form.
+    actions: Vec<String>,
 }
 
 /// Where the rows sit on the skin's grid.
@@ -410,7 +416,17 @@ impl Join {
             blocked: Vec::new(),
             owner_max: None,
             owner_settings: Vec::new(),
+            actions: Vec::new(),
         }
+    }
+
+    /// This screen as a short list of things to do, `actions` above BACK and the cursor on
+    /// the first; the line under the title ([`Self::set_hint`]) says why it is here.
+    #[must_use]
+    pub fn with_actions(mut self, actions: Vec<String>) -> Self {
+        self.actions = actions;
+        self.hover = Some(self.rows()[0]);
+        self
     }
 
     /// Shows the room owner's two rows, MAX PLAYERS saying `max`; `None` hides them.
@@ -524,6 +540,7 @@ impl Join {
             Row::Setting(setting) => Some(Event::Setting(setting, 1)),
             Row::Start if self.can_start() => Some(Event::Start),
             Row::Start => None,
+            Row::Action(n) => Some(Event::Action(n)),
             Row::Back => Some(Event::Back),
         }
     }
@@ -555,6 +572,12 @@ impl Join {
     /// ROOM SETTINGS and MAX PLAYERS, START, BACK.
     #[must_use]
     pub fn rows(&self) -> Vec<Row> {
+        if !self.actions.is_empty() {
+            return (0..self.actions.len())
+                .map(Row::Action)
+                .chain(std::iter::once(Row::Back))
+                .collect();
+        }
         let mut rows: Vec<Row> = (0..self.seats.len()).map(Row::Seat).collect();
         if self.seats.len() < self.capacity {
             rows.push(Row::Empty);
@@ -589,7 +612,11 @@ impl Join {
             .flatten()
             .chain(std::iter::once(&self.labels.hint))
             .any(|line| line.chars().count() > HINT_LINE_CHARS);
-        layout.fitted(self.rows().len(), skin.space().size.1)
+        let mut layout = layout.fitted(self.rows().len(), skin.space().size.1);
+        // A screen of actions says why under them: a title's heading rule can run through
+        // the line above the first row.
+        layout.hint_below |= !self.actions.is_empty();
+        layout
     }
 
     /// The row the pointer is over, if it has moved onto one.
@@ -639,7 +666,7 @@ impl Join {
                 (
                     self.hover == Some(*row),
                     // A list's TYPE AN ADDRESS row, like START and BACK, has no value.
-                    !matches!(row, Row::Start | Row::Back | Row::Settings)
+                    !matches!(row, Row::Start | Row::Back | Row::Settings | Row::Action(_))
                         && !(self.listing && *row == Row::Empty),
                 )
             })
@@ -668,7 +695,13 @@ impl Join {
         let mut hint = Draw::plain(
             layout.text_x,
             hint_y,
-            layout.scale * 0.6,
+            // Why the screen is up has to read at a glance. A blocked title's rows are boxed,
+            // so bare text at their size is still plainly not a row.
+            if !self.actions.is_empty() && layout.blocks.is_some() {
+                layout.scale
+            } else {
+                layout.scale * 0.6
+            },
             hint_ink.unwrap_or_else(|| skin.normal()),
             Align::Left,
             match self.hover {
@@ -676,7 +709,7 @@ impl Join {
                 _ => self.labels.hint.clone(),
             },
         );
-        if layout.hint_wraps
+        if (layout.hint_wraps || !self.actions.is_empty())
             && let Draw::Text { wrap_width, .. } = &mut hint
         {
             *wrap_width = Some(layout.right_x - layout.text_x);
@@ -743,6 +776,7 @@ impl Join {
                     }
                     (self.labels.start.clone(), String::new())
                 }
+                Row::Action(n) => (self.actions[n].clone(), String::new()),
                 Row::Back => (self.labels.back.clone(), String::new()),
             };
             // A list with a state and a title on every row sets them smaller, so the two columns

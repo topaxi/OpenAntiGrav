@@ -14,6 +14,42 @@ use oag_ui_screens::join::{Join, Setting};
 /// The lobby's port when an address names none: `oag-server lobby`'s own.
 pub const DEFAULT_PORT: u16 = 60000;
 
+/// The lobby ONLINE dials where the settings name none (`[online] address`, empty). Its
+/// certificate is checked against this name by the certificate authorities. Its port is not
+/// [`DEFAULT_PORT`], which is in the range `mosh` sessions take on a host that runs both.
+pub const DEFAULT_LOBBY: &str = "lobby.oag.topaxi.com:47600";
+
+/// The developer's two flags over the menus' connect step: `--default-lobby`, another address
+/// in [`DEFAULT_LOBBY`]'s place, and `--lobby-ca`, one more certificate authority to trust.
+#[derive(Debug, Clone, Default)]
+pub struct LobbyFlags {
+    pub default: Option<String>,
+    pub ca: Option<std::path::PathBuf>,
+}
+
+impl LobbyFlags {
+    /// The default lobby's address in this run.
+    #[must_use]
+    pub fn default_address(&self) -> String {
+        self.default
+            .clone()
+            .unwrap_or_else(|| DEFAULT_LOBBY.to_string())
+    }
+
+    /// How a lobby with the certificate field `hash` is judged.
+    ///
+    /// # Errors
+    ///
+    /// A field that is no hash, or a `--lobby-ca` file that holds no certificate.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn trust(&self, hash: &str) -> anyhow::Result<oag_net::wt::Trust> {
+        match &self.ca {
+            Some(path) if hash.is_empty() => oag_net::wt::Trust::with_roots_from(path),
+            _ => oag_net::wt::Trust::from_field(hash),
+        }
+    }
+}
+
 /// `host:port` with [`DEFAULT_PORT`] added when none is given. An IPv6 literal is
 /// `[::1]:60000` with its brackets, or bare (`::1`), which is bracketed here.
 #[must_use]

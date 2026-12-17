@@ -1095,6 +1095,7 @@ pub(crate) fn race_launch(
         dev: cli.dev.dev(cli.driver.people())?,
         net,
         net_bot: cli.net.net_bot,
+        lobby: Default::default(),
         prompt_style: cli
             .menu_args
             .prompt_style

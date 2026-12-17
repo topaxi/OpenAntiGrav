@@ -8,7 +8,6 @@ use crate::render::{Renderer, VideoFormat};
 use crate::{boot, movie, settings};
 use oag_display::display;
 use oag_raceplay::catalogue;
-use oag_raceplay::pilots;
 use oag_ui::{menu, strings};
 use oag_ui_screens::marquee;
 
@@ -651,6 +650,7 @@ impl Session {
             menu::MenuEvent::Fired(menu::Action::OnlineCreate) => self.open_online_create(),
             menu::MenuEvent::Fired(menu::Action::OnlineHost) => self.open_online_host(),
             menu::MenuEvent::Fired(menu::Action::OnlineJoin) => self.open_online_join(),
+            menu::MenuEvent::Fired(menu::Action::OnlineLobby) => self.open_online_lobby(),
             // The OPTIONS page's PLAYER NAME and PLAYER TAG rows (`session::player_name`).
             menu::MenuEvent::Fired(menu::Action::EditPlayerName) => self.edit_player_name(),
             menu::MenuEvent::Fired(menu::Action::EditPlayerTag) => self.edit_player_tag(),
@@ -1254,8 +1254,7 @@ impl Session {
         // (AI PILOTS today) without this method running again. See
         // `menu::visible_rows`'s own doc for why the reservation has to
         // track the page rather than the frame's live row values.
-        let reserve_note =
-            pilots::page_reserves_axis_preview(model.page()) || model.reserves_unavailable_note();
+        let reserve_note = crate::app::menu_stage::reserves_note(&model);
         model.set_visible_rows(menu::visible_rows(skin, &shell.frame, reserve_note));
         // And which way a page steps, for the disc that draws one of them as a
         // strip: left and right along the entries rather than up and down a

@@ -216,6 +216,8 @@ oag-weapons.workspace = true
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 oag-io = { workspace = true, features = ["crash-hook"] }
 oag-schema = { workspace = true, features = ["validate"] }
+# The test authority a lobby's certificate comes from (`crates/net/tests/pki.rs`).
+rcgen = { version = "0.14", default-features = false, features = ["ring", "crypto"] }
 
 # The tests' own build of the game hosts with a cheat when `OAG_TEST_CHEAT` asks
 # (`oag_net::host::Cheat`), so `net_hosted_ground_truth` can prove one is caught. Cargo

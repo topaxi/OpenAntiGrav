@@ -25,7 +25,9 @@ Nightly builds carry no server: a server runs a released version.
 `--race-slots N` runs N races at once (default 1), one UDP port each, counted up
 from the race port; a room that starts while all are taken waits in line.
 
-Give players the host's address, the port and the contents of `lobby.hash`. The
+Give players the host's address, the port and the contents of `lobby.hash`: they enter
+the first two under MULTIPLAYER, ONLINE, LOBBY, ENTER ADDRESS (or CHANGE LOBBY where the
+default lobby was not reached), then the hash. The
 lobby never reads mods beside its binary, so rooms get the official mods only
 with `--mods`. A certificate that survives a restart is described in
 [the lobby's certificate](server-certificate.md).

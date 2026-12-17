@@ -995,6 +995,7 @@ impl Session {
             crate::app::rebind::prompt(button, self.shell.as_ref().map(|s| &s.strings))
         });
         let paused = self.stack.paused_race().is_some();
+        let lobby_line = self.online_lobby_line();
         if let Some((stage, screen)) = self.stack.menus_and_screen_mut() {
             stage.renderer.set_glow_offset(glow_offset);
             // What the `AXIS` row currently means, read live off the page's
@@ -1003,8 +1004,10 @@ impl Session {
             // `StringTable` of its own; see `pilots::axis_preview_for`'s own
             // doc for why the pure half of this lives in the library crate
             // rather than beside `session::pilot_editor`'s other rows.
+            // The ONLINE page says which lobby it is on in the same line.
             let axis_preview =
-                pilots::axis_preview_for(&stage.menu, self.shell.as_ref().map(|s| &s.strings));
+                pilots::axis_preview_for(&stage.menu, self.shell.as_ref().map(|s| &s.strings))
+                    .or_else(|| lobby_line.filter(|_| stage.menu.page().id == "online"));
             // The RECORDS page's own per-class table - `None` off any page
             // but RECORDS, or before a shell has loaded, both of which
             // `crate::app::records_page::table_for` already answers with an

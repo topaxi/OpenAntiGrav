@@ -1,0 +1,509 @@
+//! The per-tick half: the lobby's messages, the hand-off to a race and the way back.
+
+use oag_net::wire::online::Refusal;
+
+use super::flow::{Failure, Flow};
+use super::*;
+
+impl Session {
+    /// Every tick, in every stage: reads the lobby, advances the connection and hand-off, and
+    /// refreshes the screen.
+    pub(crate) fn poll_online(&mut self) {
+        let Some(mut online) = self.online.take() else {
+            return;
+        };
+        let mut lost = None;
+        let mut refused = None;
+        if let Some(lobby) = &mut online.lobby {
+            if let Err(why) = lobby.poll() {
+                lost = Some(format!(
+                    "{}: {why}",
+                    self.online_say("OAG_ONLINE_LOST", "THE LOBBY CLOSED")
+                ));
+            }
+            if let Some(hosting) = &mut online.hosting {
+                let _ = hosting.pump(lobby);
+            }
+            // The room closed under a race that is being flown (its host left, or was banned):
+            // the race ends with the lobby's reason, and the menus show it when they reopen.
+            // A case against the race's host goes to the lobby, which judges it.
+            if let (Some(net), Some(room)) = (&self.net, lobby.room.as_ref().map(|room| room.id))
+                && let Some(proof) = net.take_report()
+            {
+                lobby.queue_report(room, &proof.encode());
+            }
+            if let (Some(net), Some(reason)) = (&self.net, &lobby.left)
+                && matches!(online.step, Step::Waiting(_) | Step::Dialing(..))
+            {
+                net.lobby_closed(reason);
+            }
+            let strings = self.shell.as_ref().map(|shell| &shell.strings);
+            let mods = (lobby.room_mods.take().zip(strings))
+                .map(|(said, strings)| crate::lan_list::server_mods_line(&said, strings));
+            if let Some((code, text)) = lobby.refused.take() {
+                warn!("online: the lobby refused: {text}");
+                let said = crate::lan_list::refusal_line(code, text, mods, strings);
+                if matches!(online.step, Step::Hello) {
+                    refused = Some(match code {
+                        Refusal::Version => Failure::Versions,
+                        Refusal::BadName => Failure::Name(said),
+                        _ => Failure::Said(said),
+                    });
+                } else {
+                    online.notice = Some((said.to_uppercase(), Instant::now()));
+                    // A refused join leaves the room list where it was; a refused offer to host
+                    // closes the hosting port and goes back to the ONLINE page.
+                    if matches!(online.step, Step::Room) && lobby.room.is_none() {
+                        online.step = if online.hosting.take().is_some() {
+                            Step::Hub
+                        } else {
+                            Step::List
+                        };
+                    }
+                }
+            } else if let Some(mods) = mods {
+                online.notice = Some((mods.to_uppercase(), Instant::now()));
+            }
+        }
+        // A question or a screen of rows stands where the welcome would have led, or over a
+        // lobby being left: either way the loss takes its place.
+        let before_welcome = matches!(
+            online.step,
+            Step::Typing | Step::Choosing(_) | Step::Connecting(_) | Step::Hello
+        );
+        if let Some(why) =
+            refused.or_else(|| lost.clone().filter(|_| before_welcome).map(Failure::Said))
+        {
+            online.lobby = None;
+            self.online = Some(online);
+            if let Some(stage) = self.stack.menus_mut() {
+                stage.prompt = None;
+            }
+            self.online_flow(|flow| flow.failed(why));
+            return;
+        }
+        if let Some(why) = lost {
+            self.online = Some(online);
+            self.online_notice(why);
+            return;
+        }
+        let step = std::mem::replace(&mut online.step, Step::Hub);
+        let mut probed = None;
+        let mut gone = false;
+        online.step = match step {
+            Step::Probing(mut task) if task.is_finished() => {
+                probed = Some(matches!(task.join(), Some(Ok(Ok(_)))));
+                Step::Offered
+            }
+            Step::Connecting(mut task) if task.is_finished() => match task.join() {
+                Some(Ok((Ok(link), edition))) => {
+                    online.editions = vec![edition];
+                    online.lobby_peer = Some(link.peer().ip());
+                    online.lobby_hash = link.peer_cert_hash();
+                    online.key = match crate::identity::load_or_create() {
+                        Ok(key) => Some(std::sync::Arc::new(key)),
+                        Err(e) => {
+                            warn!(
+                                "online: no player key, a player-hosted race will refuse this seat's inputs: {e:#}"
+                            );
+                            None
+                        }
+                    };
+                    online.lobby = Some(LobbyClient::connect_keyed(
+                        Box::new(link),
+                        online.flow.name(),
+                        &online.editions,
+                        "",
+                        online.key.as_ref().map_or([0; 32], |key| key.public()),
+                    ));
+                    Step::Hello
+                }
+                other => {
+                    self.online = Some(online);
+                    self.online_connect_failed(match other {
+                        Some(Ok((Err(e), _))) => Some(e),
+                        _ => None,
+                    });
+                    return;
+                }
+            },
+            Step::Dialing(mut task, handoff) if task.is_finished() => match task.join() {
+                Some(Ok(Ok(link))) => {
+                    let rejoin = crate::net_play::rejoin::Rejoin {
+                        addr: crate::online::race_addr(
+                            &with_port(&online.address),
+                            &handoff,
+                            online.hosting.as_ref(),
+                        ),
+                        cert_hash: handoff.cert_hash,
+                        room: online
+                            .lobby
+                            .as_ref()
+                            .and_then(|lobby| lobby.room.as_ref())
+                            .map_or(0, |room| room.id),
+                        team: online.team.clone(),
+                        name: handoff.name.clone(),
+                        token: handoff.token.clone(),
+                    };
+                    let mut pending = Pending::new(
+                        Box::new(link),
+                        &handoff.name,
+                        &online.team,
+                        &handoff.token,
+                        self.net_bot,
+                        "the online race",
+                        Some((rejoin, None)),
+                    );
+                    pending.guard(handoff.params, handoff.host_key, online.key.clone());
+                    Step::Waiting(Box::new(pending))
+                }
+                other => {
+                    let why = match other {
+                        Some(Ok(Err(e))) => format!("{e:#}"),
+                        _ => "the connection thread stopped".to_string(),
+                    };
+                    if online.rejoining() {
+                        warn!("online: the race to rejoin did not answer: {why}");
+                        gone = true;
+                        Step::Typing
+                    } else {
+                        online.notice = Some((why.to_uppercase(), Instant::now()));
+                        Step::Hub
+                    }
+                }
+            },
+            other => other,
+        };
+        self.online = Some(online);
+        if let Some(answered) = probed {
+            self.rejoin_probed(answered);
+        }
+        if gone {
+            self.rejoin_gone();
+        }
+        self.advance_online();
+    }
+
+    /// A message on a screen of its own with only BACK; the connection is dropped when it is
+    /// the lobby that is gone (BACK then ends online play).
+    pub(super) fn online_notice(&mut self, text: String) {
+        warn!("online: {text}");
+        let Some(online) = &mut self.online else {
+            return;
+        };
+        online.step = Step::Notice;
+        if self.stack.menus().is_some() {
+            let screen = self.online_waiting_screen(text.to_uppercase());
+            self.show_online_screen(screen);
+        }
+    }
+
+    /// Moves the steps that wait on something on, and refreshes what the screen says.
+    pub(super) fn advance_online(&mut self) {
+        let Some(mut online) = self.online.take() else {
+            return;
+        };
+        let mut hub = false;
+        let mut launch = None;
+        // The welcome opens the ONLINE page.
+        if matches!(online.step, Step::Hello)
+            && let Some(lobby) = &online.lobby
+            && lobby.welcomed()
+        {
+            info!(
+                "online: welcomed as {:?}, the server races {:?}",
+                lobby.name, lobby.served
+            );
+            hub = true;
+        }
+        // The hand-off dials the race.
+        let mut dial = None;
+        if let Some(lobby) = &mut online.lobby
+            && lobby.has_handoff()
+            && matches!(online.step, Step::Room)
+            && let Some(handoff) = lobby.take_handoff()
+        {
+            dial = Some(handoff);
+        }
+        if let Some(handoff) = dial {
+            online.seat_names = online
+                .lobby
+                .as_ref()
+                .and_then(|lobby| lobby.room.as_ref())
+                .map(|room| room.members.iter().map(|m| m.name.clone()).collect())
+                .unwrap_or_default();
+            let addr = crate::online::race_addr(
+                &with_port(&online.address),
+                &handoff,
+                online.hosting.as_ref(),
+            );
+            let hash = handoff.cert_hash;
+            info!("online: the race is on {addr}");
+            online.step = Step::Dialing(
+                Task::spawn("online-race-connect", move || {
+                    oag_net::wt::connect(&addr, hash)
+                }),
+                handoff,
+            );
+        }
+        if let Step::Waiting(pending) = &mut online.step {
+            match pending.poll() {
+                Ok(Some(net)) => {
+                    net.set_names(online.seat_names.clone());
+                    let mine = self.shell.as_ref().map_or("", |shell| shell.title.name);
+                    match oag_net::race::check_title(net.params(), mine) {
+                        Ok(()) => launch = Some(net),
+                        Err(e) => {
+                            online.notice = Some((format!("{e:#}").to_uppercase(), Instant::now()));
+                            online.step = Step::Hub;
+                        }
+                    }
+                }
+                Ok(None) => {}
+                Err(e) if online.rejoining() => {
+                    warn!("online: the seat could not be taken back: {e:#}");
+                    self.online = Some(online);
+                    self.rejoin_gone();
+                    return;
+                }
+                Err(e) => {
+                    online.notice = Some((format!("{e:#}").to_uppercase(), Instant::now()));
+                    online.step = Step::Hub;
+                }
+            }
+        }
+        // The pick is the ready, once in the room; an edit clears it and it goes again. It
+        // carries the Pilot Assist level this person flies with if the room allows it.
+        let assist = self.settings.controls.pilot_assist;
+        if matches!(online.step, Step::Room)
+            && let Some(lobby) = &mut online.lobby
+        {
+            let me = lobby.name.clone();
+            let mine_ready = lobby
+                .room
+                .as_ref()
+                .and_then(|room| room.members.iter().find(|m| Some(&m.name) == me.as_ref()))
+                .map(|m| m.ready);
+            // A pick is only taken while the room is open: one sent into a room whose race is
+            // still running is refused, and would never be sent again.
+            let open = lobby
+                .room
+                .as_ref()
+                .is_some_and(|room| room.phase == oag_net::wire::online::Phase::Open);
+            if !open {
+                online.pick_sent = false;
+            }
+            if open && mine_ready == Some(false) && !online.team.is_empty() && !online.pick_sent {
+                lobby.ready(&online.team, true, assist);
+                online.pick_sent = true;
+            }
+            if mine_ready == Some(true) {
+                online.pick_sent = false;
+            }
+        }
+        // The list is asked for again now and then.
+        if matches!(online.step, Step::List)
+            && let Some(lobby) = &mut online.lobby
+            && online.asked_list.is_none_or(|at| at.elapsed() > REFRESH)
+        {
+            lobby.list();
+            online.asked_list = Some(Instant::now());
+        }
+        // The lobby sent this person out of the room.
+        if matches!(online.step, Step::Room)
+            && let Some(lobby) = &mut online.lobby
+            && lobby.room.is_none()
+            && let Some(reason) = lobby.left.take()
+        {
+            online.notice = Some((reason.to_uppercase(), Instant::now()));
+            online.step = Step::Hub;
+        }
+        // What the screen shows.
+        if online
+            .notice
+            .as_ref()
+            .is_some_and(|(_, at)| at.elapsed() > NOTICE_FOR)
+        {
+            online.notice = None;
+        }
+        let mut notice = online.notice.as_ref().map(|(text, _)| text.clone());
+        // An offer to host waits on the lobby's check of this machine's port.
+        if notice.is_none()
+            && matches!(online.step, Step::Room)
+            && online.hosting.is_some()
+            && online
+                .lobby
+                .as_ref()
+                .is_some_and(|lobby| lobby.room.is_none())
+        {
+            notice = Some(self.online_say(
+                "OAG_ONLINE_HOST_CHECKING",
+                "CHECKING THAT THE LOBBY CAN REACH THIS MACHINE...",
+            ));
+        }
+        let hub_notice = matches!(online.step, Step::Hub)
+            .then(|| online.notice.take().map(|(text, _)| text))
+            .flatten();
+        let screen_rows = match (&online.step, &online.lobby) {
+            (Step::List, Some(lobby)) => Some(Rows::Rooms(lobby.rooms.clone())),
+            (Step::Room, Some(lobby)) => lobby.room.as_ref().map(|room| {
+                let owner = room.members.first().is_some_and(|m| m.owner)
+                    && room.members.first().map(|m| &m.name) == lobby.name.as_ref();
+                Rows::Room(Box::new(room.clone()), owner)
+            }),
+            _ => None,
+        };
+        let to_hub = matches!(online.step, Step::Hub) && online.lobby.is_some();
+        self.online = Some(online);
+        if hub {
+            self.online_flow(Flow::welcomed);
+        } else if let Some(text) = hub_notice {
+            self.online_notice(text);
+        } else if to_hub {
+            self.online_leave_screens_for_hub();
+        }
+        if let Some(net) = launch {
+            self.net = Some(Box::new(net));
+            self.close_lan_screen();
+            if let Err(e) = self.launch_race() {
+                error!("cannot start the online race: {e:#}");
+                self.online_back_to_room();
+            }
+            return;
+        }
+        let track_labels: Vec<(String, String)> =
+            self.shell.as_ref().map_or_else(Vec::new, |shell| {
+                shell
+                    .tracks
+                    .iter()
+                    .map(|(track, name)| (track.entry_name().to_string(), name.clone()))
+                    .collect()
+            });
+        // The game list titles a circuit by the title's alias table where it has a row
+        // (`crate::boot::tiers2048::alias_title`); the room form keeps the picker's names.
+        let list_labels: Vec<(String, String)> =
+            self.shell.as_ref().map_or_else(Vec::new, |shell| {
+                let aliases = shell
+                    .title
+                    .front_end
+                    .map_or(&[][..], |front_end| front_end.card_track_aliases);
+                shell
+                    .tracks
+                    .iter()
+                    .map(|(track, name)| {
+                        let title =
+                            crate::boot::tiers2048::alias_title(aliases, &track.id, &shell.strings);
+                        (
+                            track.entry_name().to_string(),
+                            title.unwrap_or_else(|| name.clone()),
+                        )
+                    })
+                    .collect()
+            });
+        let (Some(shell), Some(StackScreen::Lan(screen))) =
+            (self.shell.as_ref(), self.stack.screen_mut())
+        else {
+            return;
+        };
+        // A refused join leaves the room form on screen over the list: the form follows the step.
+        let wrong_form = match &screen_rows {
+            Some(Rows::Rooms(_)) => !screen.is_list(),
+            Some(Rows::Room(..)) => screen.is_list(),
+            None => false,
+        };
+        if wrong_form {
+            *screen = match &screen_rows {
+                Some(Rows::Rooms(_)) => {
+                    Join::new(Labels::read_online_list(&shell.strings), 16).as_list()
+                }
+                _ => Join::new(
+                    Labels::read_online_room(&shell.strings),
+                    usize::from(oag_net::wire::online::MAX_PLAYERS),
+                ),
+            };
+        }
+        {
+            match screen_rows {
+                Some(Rows::Rooms(rooms)) => {
+                    crate::online_screen::fill_list(screen, &rooms, &shell.strings, &|entry| {
+                        list_labels
+                            .iter()
+                            .find(|(known, _)| known == entry)
+                            .map(|(_, name)| name.clone())
+                    });
+                    if let Some(notice) = notice {
+                        screen.set_hint(notice);
+                    }
+                }
+                Some(Rows::Room(room, owner)) => {
+                    crate::online_screen::fill_room(
+                        screen,
+                        &room,
+                        owner,
+                        &shell.strings,
+                        &|entry| {
+                            track_labels
+                                .iter()
+                                .find(|(known, _)| known == entry)
+                                .map(|(_, name)| name.clone())
+                        },
+                    );
+                    if let Some(notice) = notice {
+                        screen.set_hint(notice);
+                    }
+                }
+                None => {
+                    if let Some(notice) = notice {
+                        screen.set_hint(notice);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Out of a room or list back to the ONLINE page, with the notice on its subtitle line.
+    pub(super) fn online_leave_screens_for_hub(&mut self) {
+        self.close_lan_screen();
+    }
+
+    /// Called as the menus reopen: a race that ended (or was left) lands back in the room.
+    pub(crate) fn online_menus_opened(&mut self) {
+        let Some(online) = &mut self.online else {
+            return;
+        };
+        if !matches!(
+            online.step,
+            Step::Waiting(_) | Step::Dialing(..) | Step::Room
+        ) {
+            return;
+        }
+        if online.rejoining() {
+            // Nothing to be back in: the lobby was never dialled.
+            self.end_online();
+            return;
+        }
+        // A host back in the menus has left the race it hosts, if it is still running.
+        if let Some(hosting) = &online.hosting {
+            hosting.end_race();
+        }
+        online.step = Step::Room;
+        online.pick_sent = false;
+        if let Some(stage) = self.stack.menus_mut() {
+            stage.menu.push("multiplayer");
+            stage.menu.push("online");
+        }
+        self.show_room_screen();
+    }
+
+    pub(super) fn online_back_to_room(&mut self) {
+        if let Some(online) = &mut self.online {
+            online.step = Step::Room;
+        }
+        self.show_room_screen();
+    }
+}
+
+enum Rows {
+    Rooms(Vec<oag_net::wire::online::RoomInfo>),
+    Room(Box<oag_net::wire::online::Snapshot>, bool),
+}

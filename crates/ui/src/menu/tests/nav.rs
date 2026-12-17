@@ -189,6 +189,7 @@ fn the_online_page_has_create_and_join() {
             Some(Action::OnlineCreate),
             Some(Action::OnlineHost),
             Some(Action::OnlineJoin),
+            Some(Action::OnlineLobby),
             None
         ]
     );

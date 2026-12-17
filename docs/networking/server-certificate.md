@@ -37,7 +37,8 @@ oag-server lobby --image <source> \
 
 ## For the player
 
-Leave **LOBBY CERTIFICATE** empty (on the command line, give no `--lobby-hash`) and the
+The default lobby is always checked by name. For another one, leave **LOBBY CERTIFICATE** empty
+(on the command line, give no `--lobby-hash`) and the
 certificate is checked against the address's name and Mozilla's root list. `--lobby-ca PEM`
 adds a private authority's root. A refusal comes back from the handshake, in the player's
 language:

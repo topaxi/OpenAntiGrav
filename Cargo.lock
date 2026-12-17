@@ -3296,6 +3296,7 @@ dependencies = [
  "oag-weapons",
  "png",
  "pollster",
+ "rcgen",
  "resvg",
  "rfd",
  "semver",
@@ -4034,6 +4035,7 @@ dependencies = [
 name = "oag-ui-screens"
 version = "0.1.0"
 dependencies = [
+ "oag-2048",
  "oag-assets",
  "oag-core",
  "oag-display",

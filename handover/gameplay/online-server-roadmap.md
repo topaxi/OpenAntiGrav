@@ -80,11 +80,15 @@ own leftovers (spectate, chat, invite-only, quick match, the recorded pad stream
 8. **Decision 6, the lobby's certificate (landed on `server-certificate`, 2026-12-17).**
    `lobby --cert-chain/--cert-key`, reloaded on change; an empty certificate field checks the
    name against bundled Mozilla roots ([the lobby's certificate](../../docs/networking/server-certificate.md),
-   ADR-0122). Open: not tried against a public authority's certificate or on a remote host; the
-   ONLINE hash keyboard's hint still asks for 64 digits and does not say it may be left empty
-   (new wording needs approval); no expiry warning at load; no revocation check; the race
-   server alone (`oag-server --connect`) still takes only a hash; the address keyboard's
-   sixth row overlaps its hint line at 960x544 (there before this change).
+   ADR-0122). Open: not tried against a public authority's certificate or on a remote host; no
+   expiry warning at load; no revocation check; the race
+   server alone (`oag-server --connect`) still takes only a hash.
+9. **The menus' connect step (landed on `online-lobby-screens`, 2026-12-17)**
+   ([online-lobby.md](../../docs/networking/online-lobby.md), "The menus' connect step"). Open:
+   `lobby.oag.topaxi.com` does not exist yet; a version refusal cannot say which side is older
+   (needs a comparable build number in `Rejected`); a relaunched game can meet "that name is in
+   use" until the lobby drops the earlier link; the lobby's own refusal texts are English; the
+   wording of the new strings awaits approval; touch and a physical pad were not walked.
 
 9. **Race slots (landed on `net-race-pool`, 2026-12-17).** `lobby --race-slots N` (default 1)
    runs N races at once, race `k` on `--race-listen`'s port plus `k`

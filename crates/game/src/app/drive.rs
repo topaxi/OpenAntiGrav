@@ -1097,18 +1097,33 @@ fn screen(stage: &MenuStage, over: Option<&crate::app::screen_stage::Screen>) ->
 /// The join screen (and LAN's lobby and host list, its other shapes) and the row its cursor is
 /// on, by the row's name.
 fn join_screen(join: &oag_ui_screens::join::Join) -> Screen {
+    let name = |row| format!("{row:?}").to_lowercase();
+    let rows = join.rows();
     Screen {
         kind: "join".to_string(),
         id: "join".to_string(),
         focus: join.hover().map(|row| {
-            let row = format!("{row:?}").to_lowercase();
+            let index = rows.iter().position(|other| *other == row);
             Focus {
-                index: 0,
-                id: Some(row.clone()),
-                label: row,
+                index: index.unwrap_or_default(),
+                id: Some(name(row)),
+                label: name(row),
                 setting: None,
             }
         }),
+        // A list's rows arrive from the network, so a script `select`s one and waits for it.
+        rows: rows
+            .iter()
+            .enumerate()
+            .map(|(index, row)| Row {
+                index,
+                id: Some(name(*row)),
+                label: name(*row),
+                kind: "row",
+                enabled: true,
+                ..Row::default()
+            })
+            .collect(),
         ..Screen::default()
     }
 }

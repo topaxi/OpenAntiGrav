@@ -767,14 +767,15 @@ pub(crate) struct NetArgs {
     pub(crate) lobby_hash: Option<String>,
 
     /// The PEM certificate of a private authority to trust beside the built-in ones, for a
-    /// lobby whose certificate it issued.
-    #[arg(
-        long,
-        value_name = "PEM",
-        requires = "online",
-        conflicts_with = "lobby_hash"
-    )]
+    /// lobby whose certificate it issued: with `--online`, or for the menus' ONLINE row where
+    /// no hash is set.
+    #[arg(long, value_name = "PEM", conflicts_with = "lobby_hash")]
     pub(crate) lobby_ca: Option<std::path::PathBuf>,
+
+    /// Developer: the lobby the menus' ONLINE row takes for the default one, in place of
+    /// the built-in address.
+    #[arg(long, value_name = "HOST:PORT")]
+    pub(crate) default_lobby: Option<String>,
 
     /// The name this player goes by in the lobby.
     #[arg(long, requires = "online")]

@@ -279,8 +279,8 @@ title_string_id = "OAG_MP_PAGE_TITLE"
 
 # LOCAL MULTIPLAYER starts the flow `oag_game::main::session::multiplayer` runs: join, the
 # window layout, the RACE page, Track Select and Ship Select per seat. LAN opens the `lan`
-# page below. ONLINE asks for a lobby (address, certificate hash, name), connects and opens
-# the `online` page below (`oag_game::main::session::online`).
+# page below. ONLINE asks a name the first time, connects to the lobby and opens the `online`
+# page below (`oag_game::main::session::online`).
 [[page.entry]]
 id = "multiplayer_local"
 kind = "action"
@@ -348,7 +348,8 @@ string_id = "OAG_MENU_BACK"
 # **Online play (2026-10-16, chosen, not measured; the flow is Omega's, the login is ours).**
 # Reached once the lobby has welcomed this machine. CREATE GAME walks the RACE page, Track
 # Select and Ship Select and opens a room; JOIN GAME is Ship Select and the lobby's room
-# list. Both are `oag_game::main::session::online`; the web declines the ONLINE row.
+# list. LOBBY says the hello again. All are `oag_game::main::session::online`;
+# the web declines the ONLINE row.
 [[page]]
 id = "online"
 title = "ONLINE"
@@ -382,6 +383,17 @@ string_id = "OAG_ONLINE_JOIN"
 action = "online_join"
 subtitle = "Join a room"
 subtitle_string_id = "OAG_ONLINE_JOIN_SUBTITLE"
+
+# The lobby's address and the name. The page says which lobby it is on under its rows
+# (`oag_game::main::session::online`). Five rows, BACK among them, are what HD's strip holds.
+[[page.entry]]
+id = "online_lobby"
+kind = "action"
+label = "LOBBY"
+string_id = "OAG_ONLINE_LOBBY"
+action = "online_lobby"
+subtitle = "Lobby and name"
+subtitle_string_id = "OAG_ONLINE_LOBBY_SUBTITLE"
 
 [[page.entry]]
 kind = "back"
