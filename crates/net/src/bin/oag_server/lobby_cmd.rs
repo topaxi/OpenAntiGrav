@@ -63,7 +63,7 @@ pub struct Args {
     /// The fewest people START needs.
     #[arg(long, default_value_t = oag_net::wire::online::MIN_PLAYERS)]
     min_players: u8,
-    /// Milliseconds between a room getting the game slot and its race starting loading.
+    /// Milliseconds between a room getting a race slot and its race starting loading.
     #[arg(long, default_value_t = 3000)]
     countdown_ms: u32,
     /// Seconds the people have to arrive and load once the race is up.

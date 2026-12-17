@@ -103,13 +103,13 @@ pub struct Member {
 pub enum Phase {
     /// Gathering people; joinable.
     Open,
-    /// START was pressed and the one game slot is busy: this room is `position`th in line
+    /// START was pressed and every race slot is busy: this room is `position`th in line
     /// (1 is next).
     Queued {
         /// Rooms ahead, plus one.
         position: u16,
     },
-    /// The slot is ours: the race starts in `millis`.
+    /// A slot is ours: the race starts in `millis`.
     Countdown {
         /// Milliseconds left.
         millis: u32,

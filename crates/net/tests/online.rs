@@ -1,5 +1,5 @@
 //! The online lobby end to end over real WebTransport sockets on localhost, no disc: rooms,
-//! the one game slot and its queue, the hand-off, clients reconnecting to the race by seat
+//! one race slot and its queue, the hand-off, clients reconnecting to the race by seat
 //! token, the race ending and its people returning to their room, and a race process that
 //! crashes.
 

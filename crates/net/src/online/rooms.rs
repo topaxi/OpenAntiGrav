@@ -53,7 +53,7 @@ pub const NAME_MAX: usize = 24;
 pub struct Config {
     /// The fewest people START needs.
     pub min_players: u8,
-    /// Milliseconds between a room getting the slot and its race being brought up.
+    /// Milliseconds between a room getting a slot and its race being brought up.
     pub countdown_ms: u32,
     /// What this server races, per title (its images' own title and platform, and every race mod
     /// its mods folder lets it race): a room can only be made in one of these, and a person sees

@@ -103,7 +103,7 @@ Each line says what it would become once accepted.
 | A player is silent for 8 s | Same, with a message | `crates/net/src/serve.rs:21`, `host.rs:461-479` |
 | The player comes back | Seated again by token and handed the craft back through the Autopilot countdown (V1, landed) | `Host::reseat`, `Race::hand_back` |
 | The race process crashes | The room returns with the exit status; the race is lost | `race_proc.rs:311-313` |
-| The race process hangs | Nothing notices: after `Up` the lobby only waits for the exit, so the one slot is held | `race_proc.rs:330-354` |
+| The race process hangs | Nothing noticed at the review; landed in V1: a child silent for `QUIET_TIMEOUT` is stopped and its slot freed | `race_proc.rs`, `ChildHandle::poll` |
 | The lobby dies | Its race child stops within seconds; rooms, names and tokens were in memory | `race_cmd.rs:87-97`, `server.rs:59-61` |
 | The server restarts | A new certificate, so a new hash to hand out; not with certificate files (2026-12-17, [the lobby's certificate](server-certificate.md)) | `server.rs:85`, `crates/net/src/wt.rs:61-79` |
 | A client drops while its race loads | The takeover does not re-send the hand-off; it times out at the child | `server.rs:212-232` |
@@ -228,7 +228,7 @@ What still ties the two to one machine:
 3. The lobby opens every image itself to learn the titles (`lobby_cmd.rs:71-85`) and
    passes an image path to the child (`race_proc.rs:377-382`), so the lobby needs the
    game content.
-4. One slot (`server.rs:63`).
+4. One slot (`server.rs:63` at the review; `--race-slots` since 2026-12-17, still one box).
 5. A lobby that stops takes its race with it.
 
 ### The boundary recommended
@@ -608,7 +608,9 @@ the 64 concurrent handshakes (no way to hold one open from a client) and the han
 **What changes.**
 
 1. The host component: `slots` race children at once, each on its own port from a range.
-   The room queue is used only when every slot is taken.
+   The room queue is used only when every slot is taken. **Landed 2026-12-17** as
+   `lobby --race-slots N` (default 1), inside the lobby process over the same text lines: the
+   host protocol (item 2) is not built. Measured below, "Two races at once".
 2. The host protocol as typed messages over the pipes, replacing the text lines.
 3. The journal on disk, appended each tick and flushed each second. A race child that
    dies or hangs is replaced by one that replays the journal; the lobby re-sends the
@@ -626,8 +628,8 @@ more than one group play.
 seconds, not a lost race. The server's address and hash stay the same across restarts.
 
 **Acceptance.**
-- `online`: two rooms race at the same time on two ports. Today the second is told it
-  is queued.
+- `online`: two rooms race at the same time on two ports. Landed: `race_slots` and
+  `net_ground_truth::the_lobby_forks_real_races_...`.
 - `net_ground_truth`: a race child killed with SIGKILL at tick 600 is resumed; both
   clients finish the race with 0 bad hashes and the same board.
 - `net_ground_truth`: the lobby killed and started again mid-race; the race finishes
@@ -715,8 +717,9 @@ and how to run it is in [the online lobby](online-lobby.md), part 12. In this pa
   and its limits: [the online lobby](online-lobby.md#anti-cheat-built-2026-11-18)). A hosted
   race's seed is drawn at random by the lobby; a server race's is still predictable from the
   room id, which matters only for a race the lobby does not run.
-- **Not built:** a report row on the room screen, the server's own second race slot, decision
-  8's resync (a client reports at its first mismatch a checkpoint covers instead).
+- **Not built:** a report row on the room screen, decision
+  8's resync (a client reports at its first mismatch a checkpoint covers instead). The server's
+  second race slot landed 2026-12-17 (`lobby --race-slots 2`; V2 item 1).
 
 ### Anti-cheat: what it costs
 
@@ -808,8 +811,33 @@ load costs a racing room on one vCPU (the remote saw 67 to 81 % of the core for 
 seconds of a load before the fix); a lobby rule of one load at a time would be a CPU measure, and
 is not needed until a load is measured stalling a racing room's ticks.
 
-Today and in V1 one race runs at a time by design, so the box is far from any limit. V2
-can use 3 slots there. V3 should about double the CPU rows.
+By default one race runs at a time, so the box is far from any limit; `--race-slots` raises
+that, and V2's estimate is 3 slots there. V3 should about double the CPU rows.
+
+### Two races at once (measured 2026-12-17, `--race-slots 2`)
+
+Localhost, 16 hardware threads, release `oag-server` and four release `oag-game --online
+--net-bot --no-audio --size 640x360` clients on the same machine, Pulse PSP from its `.chd`,
+two rooms of two with the AI filling the grid, 3,600 ticks each, weapons as the room default.
+Room 2 was made 30 s after race 1 started, so it loaded beside a racing race. **The machine was
+busy (1-minute load average 17 to 45)**, so read CPU as inflated. Two runs: the server
+unrestricted, and the lobby and its race children pinned to one core (`taskset -c 0`, shared
+with whatever else ran on it; not a 1 vCPU host).
+
+| | Unrestricted | Pinned to one core |
+| --- | --- | --- |
+| Tick rate, race 1 / race 2 | 60.00 / 60.00 a second | 60.00 / 60.00 |
+| Longest gap between race 1's once-a-second lines, 6 s from race 2's launch | 1.000 s, 0 repeated, 0 late | 1.002 s, 0 repeated, 0 late |
+| Repeated / late inputs, race 1 and race 2 over the whole race | 121 / 2 and 2 / 1 | 22 / 8 and 28 / 7 |
+| Bad state hashes, four clients | 0 | 0 |
+| CPU while both raced (26 s), lobby + race + race | 0.5 + 2.5 + 2.7 = 5.7 % of a core | 0.5 + 3.2 + 3.0 = 6.7 % |
+| Peak resident, lobby / each race | 16.7 / 35.4 to 37.4 MB | 16.5 / 35.0 to 37.3 MB |
+| Largest sum of all processes, resident / `Pss` | 89 / 62 MB | 89 / 62 MB |
+
+So a race loading beside a running one cost the running one nothing that shows at one line a
+second (a single late tick would not show in it; the repeated and late counts would). The
+repeated inputs are clients falling behind on the busy machine, in bursts away from the load.
+Not measured: a 1 vCPU host, three slots, more than two people a room, HD or 2048.
 
 ### What each version needs
 
