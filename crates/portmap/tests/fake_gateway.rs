@@ -7,7 +7,7 @@ use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream, UdpSocket};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use oag_portmap::{Mapping, Protocol, Router, State, flush};
+use oag_portmap::{Mapping, Protocol, Router, State, flush, shutdown};
 
 const HERE: Ipv4Addr = Ipv4Addr::LOCALHOST;
 /// Long enough for every protocol to give up.
@@ -569,6 +569,17 @@ fn a_upnp_answer_naming_another_host_is_not_followed() {
     ] {
         upnp_answer_is_not_used(mode);
     }
+}
+
+/// What a quit does for a mapping some thread still holds: gone by the time it returns.
+#[test]
+fn shutdown_removes_a_mapping_nobody_dropped() {
+    let fake = Fake::new(Pmp::Silent, Upnp::Works);
+    let (mapping, state) = fake.ask();
+    assert!(matches!(state, State::Open { .. }), "{state:?}");
+    shutdown(WAIT);
+    assert!(fake.entries().is_empty(), "{:?}", fake.entries());
+    drop(mapping);
 }
 
 #[test]
