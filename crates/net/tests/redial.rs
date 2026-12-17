@@ -388,6 +388,17 @@ impl Link for Dark {
 /// seat without ending the race for its person, who dials again and takes it back.
 #[test]
 fn a_seat_retired_for_silence_is_taken_back_and_its_person_is_never_told_it_is_over() {
+    go_dark_and_come_back(1);
+}
+
+/// Everybody dark at once: no craft is person-flown meanwhile, and no results board taken then
+/// is left standing over the race they come back to.
+#[test]
+fn everyone_going_dark_comes_back_to_a_race_with_no_results_board() {
+    go_dark_and_come_back(2);
+}
+
+fn go_dark_and_come_back(people_in_the_dark: u32) {
     let silence = web_time::Duration::from_millis(100);
     let params = params(2);
     let mut host = Host::new(holding_turbo(&params), params.clone());
@@ -402,7 +413,7 @@ fn a_seat_retired_for_silence_is_taken_back_and_its_person_is_never_told_it_is_o
         .map(|n| {
             let (server_end, client_end) = Loopback::pair();
             host.join(Box::new(server_end));
-            let link: Box<dyn Link> = if n == 1 {
+            let link: Box<dyn Link> = if n >= 2 - people_in_the_dark {
                 Box::new(Dark {
                     link: Box::new(client_end),
                     dark: dark.clone(),
@@ -423,20 +434,27 @@ fn a_seat_retired_for_silence_is_taken_back_and_its_person_is_never_told_it_is_o
     );
     host.start(0);
     let to_host = Rc::new(RefCell::new(VecDeque::new()));
-    let mut dialer = LoopbackDialer {
-        to_host: to_host.clone(),
-        cutters: Rc::new(RefCell::new(Vec::new())),
-        refuse: 0,
-        began: 0,
-        pending: false,
-    };
-    let identity = Identity {
-        name: "client 1".into(),
-        team: String::new(),
-        token: tokens[1].clone(),
-    };
-    let mut redial = Redial::with(identity, &QUICK, std::time::Duration::from_secs(20))
-        .redialling_after(silence * 3 / 2);
+    let mut redials: Vec<Option<(Redial, LoopbackDialer)>> = (0..2u32)
+        .map(|n| {
+            (n >= 2 - people_in_the_dark).then(|| {
+                let identity = Identity {
+                    name: format!("client {n}"),
+                    team: String::new(),
+                    token: tokens[n as usize].clone(),
+                };
+                let redial = Redial::with(identity, &QUICK, std::time::Duration::from_secs(20))
+                    .redialling_after(silence * 3 / 2);
+                let dialer = LoopbackDialer {
+                    to_host: to_host.clone(),
+                    cutters: Rc::new(RefCell::new(Vec::new())),
+                    refuse: 0,
+                    began: 0,
+                    pending: false,
+                };
+                (redial, dialer)
+            })
+        })
+        .collect();
     let (mut mismatches, mut matches) = (0, 0);
     let (mut retired, mut lost) = (false, false);
     let mut dark_since = None;
@@ -461,9 +479,9 @@ fn a_seat_retired_for_silence_is_taken_back_and_its_person_is_never_told_it_is_o
         }
         retired |= host.race().core.sim.world.controllers[1] == Controller::Away;
         for (n, (client, race, pilot)) in clients.iter_mut().enumerate() {
-            if n == 1 {
+            if let Some((redial, dialer)) = &mut redials[n] {
                 if !dark.load(Ordering::SeqCst) {
-                    redial.step(client, &mut dialer, web_time::Instant::now());
+                    redial.step(client, dialer, web_time::Instant::now());
                 }
                 lost |= matches!(client.phase(), Phase::Lost(_));
                 assert!(
@@ -490,6 +508,14 @@ fn a_seat_retired_for_silence_is_taken_back_and_its_person_is_never_told_it_is_o
     assert!(back_at.is_some(), "and got back");
     assert_eq!(mismatches, 0);
     assert!(matches > 600, "{matches}");
+    for (n, (_, race, _)) in clients.iter().enumerate() {
+        assert!(
+            race.core.results().is_none(),
+            "client {n} still shows a board over a running race: {:?}",
+            race.core.results()
+        );
+    }
+    assert!(host.board().is_empty(), "{:?}", host.board());
     assert_eq!(
         host.race().core.sim.world.controllers[1],
         Controller::Remote

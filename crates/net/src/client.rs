@@ -817,7 +817,11 @@ impl Client {
         self.pending.retain(|&t, _| t >= self.confirmed_tick);
         // The board is the server's: taken again from the confirmed state the first
         // time it is finished (the prediction finished first and took its own).
-        if !self.board_confirmed && race.core.sim.finished() {
+        // A finish that held only while every seat was away is undone by a return, and the
+        // board of the next one is taken again.
+        if !race.core.sim.finished() {
+            self.board_confirmed = false;
+        } else if !self.board_confirmed {
             race.core.recapture_results();
             self.board_confirmed = true;
         }
