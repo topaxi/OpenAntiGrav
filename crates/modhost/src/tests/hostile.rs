@@ -152,7 +152,8 @@ fn compile_time_of_the_largest_modules() {
     if std::env::var_os("OAG_SWEEP").is_none() {
         return;
     }
-    let shapes: [(&str, fn(usize) -> String); 4] = [
+    type Shape = fn(usize) -> String;
+    let shapes: [(&str, Shape); 4] = [
         ("many small functions", |n| {
             "(func (param i32) (result i32) local.get 0)".repeat(n)
         }),

@@ -98,7 +98,7 @@ fn the_hosts_module_runs_on_every_machine_of_a_lan_race_the_one_it_was_sent_to_i
 
     let mut host = Pending::new(Box::new(own), "ada", "", "", true, "host", None).at(Venue::Lan);
     let until = Instant::now() + Duration::from_secs(30);
-    let mut seated = |hosted: &Hosted, pending: &mut [&mut Pending], names: usize| {
+    let seated = |hosted: &Hosted, pending: &mut [&mut Pending], names: usize| {
         while hosted.status().names.len() < names {
             for p in pending.iter_mut() {
                 let _ = p.poll();
