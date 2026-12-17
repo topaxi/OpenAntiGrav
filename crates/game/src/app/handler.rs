@@ -431,9 +431,6 @@ impl App {
         // persists it, through `Session::rebind`.
         controls.set_bindings(crate::app::args::resolve_bindings(&self.settings));
         controls.set_music_bindings(crate::app::args::resolve_music_bindings(&self.settings));
-        for name in controls.pad().names() {
-            info!("gamepad: {name}");
-        }
         for name in controls.pad().ignored() {
             info!("not a gamepad, ignored: {name}");
         }
