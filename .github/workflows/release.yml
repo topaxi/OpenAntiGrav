@@ -448,7 +448,7 @@ jobs:
           tar -C unpacked -xzf dist/*.tar.gz
           server=(unpacked/oag-server-*/oag-server)
           ldd "${server[0]}" 2>&1 | grep -Eq 'statically linked|not a dynamic executable'
-          "${server[0]}" --version | tee /dev/stderr | grep -qF "${OAG_VERSION_SUFFIX} (${OAG_GIT_HASH})"
+          "${server[0]}" --version | tee /dev/stderr | grep -qF -- "${OAG_VERSION_SUFFIX} (${OAG_GIT_HASH})"
       - name: No game content in the artifact
         run: python3 scripts/check-leakage.py --dir unpacked/oag-server-*
       - uses: actions/upload-artifact@v7
