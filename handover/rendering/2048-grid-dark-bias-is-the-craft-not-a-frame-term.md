@@ -1,8 +1,8 @@
 ---
 status: measure
 titles: [2048, omega]
-updated: 2026-12-12
-summary: "2048 hull cube and texel decode wired; Mall beats main, Empire Climb 24.5 vs 21.8 (ours dark: intake glow, halo); live gamma-bit read open"
+updated: 2026-12-17
+summary: "2048 hull cube, texel decode, gloss lane and four-image reflection wired; left: live read of the atlas row, dark spine, live gamma-bit read"
 difficulty: medium (50)
 ---
 
@@ -14,6 +14,11 @@ of ours accounts for most of the dark bias on `2048-empire-climb-grid`, `2048-ma
 [exposure.md](../../docs/ghidra/functions/vita-2048-eu-v104/exposure.md), "Where ours is darker than the original".
 
 ## Open
+
+- **2026-12-17: the hull's gloss was the picture's red lane; the reflection is now the four-image blend.** The four weights, the raw
+  texel and the row's direction are read and wired (hull-colour.md, "The gloss was the red lane" and "The reflection row"). In the hull
+  box `mall` 3.38 to 3.02, `empire-climb` 4.14 to 3.97, `mall-speed-pad` 5.37 to 5.18. Open here: one live read of the atlas row and
+  `Refbrightness` (Vita3K below load 10), and the dark spine.
 
 - **2026-12-10 (`2048-flare-flicker`): the engine spikes now match the original's boxes within 1 px; the intakes still
   miss red** (Empire Climb 115,89,68 against 136,94,72; Mall 89,63,51 against 105,70,58). - **2026-12-12 (`2048-boost-sheets`): the `EF_Boost` sheets add no pixel to the intakes; nothing wired.** Two fresh
@@ -75,8 +80,8 @@ of ours accounts for most of the dark bias on `2048-empire-climb-grid`, `2048-ma
   was at half strength (the hull's `spu`, the reflection at `Refbrightness`). ~~Next: read which `ibl` index the `n.y > 0` weight
   multiplies in paint `#13` and what `#17`+ do to the cube (USSE read, no emulator, about 1 h).~~ Done 2026-12-09. HD: unchanged (its `.probes` is a separate reader and
   path); Omega: checked, differs (SH9). Known gaps left: the race decodes the reflection with `decode_pvrtii_4bpp` (the BC1
-  reader in `psp2_probes.rs` was dead and is removed), but it uploads the nearest node's image where the original blends four
-  node images by the `+0x228` weights; and DLC1's `track_reversed.probes` v1 is refused.
+  reader in `psp2_probes.rs` was dead and is removed); ~~it uploads the nearest node's image where the original blends four
+  node images by the `+0x228` weights~~ (wired 2026-12-17); and DLC1's `track_reversed.probes` v1 is refused.
 - ~~**2026-12-08 (`2048-hull-ibl`): the `ibl` writer is found; ready to wire.**~~ Wired, above. Evidence, law and values:
   [hull-colour.md](../../docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md), "The `ibl` writer". In short:
   - **Source:** the circuit's `track.probes` (overturns "`.probes` is PVS data"; the file is planar: header, `n` positions,
@@ -104,11 +109,11 @@ of ours accounts for most of the dark bias on `2048-empire-climb-grid`, `2048-ma
     cube gap, so A/B the cube change alone before reading the posed pair. DLC1's `track_reversed.probes` are version 1,
     `16 + 72` bytes a node (no images; Anulpha Pass reversed: 858 nodes, 75,520 bytes) and `Psp2Probes::parse` refuses
     them; how the original reads a version-1 file is not read.
-  - **Reflection (same path, not wired here):** `paraboloidReflectionTex` is a `64x256` atlas, one `64x32` row per craft
+  - **Reflection (same path, wired 2026-12-17):** `paraboloidReflectionTex` is a `64x256` atlas, one `64x32` row per craft
     slot, blended each frame from the two segments' four node images by four weights (`wo_blendprobe`, `blendweights`);
     not `skyParaboloid.gxt`. The images are `SCE_GXM_TEXTURE_FORMAT_PVRTII4BPP_1BGR` (`sceGxmTextureInitSwizzled` at
     `FUN_81020322`), while `psp2_probes.rs` decodes them as BC1: **checked, differs**; check a decoded image before wiring
-    the reflection. The four weights' exact pairing is not read.
+    the reflection. The four weights' pairing is read (2026-12-17).
   - **Still open:** the law reads about 0.7 % above the live cube (unexplained, below any visible level). The `#13` albedo is
     `VC1 * T` (one multiply) where `#3` squares the texel; not chased.
   - **Omega: checked, differs** (`track.shprobes` SH9, no `.probes` on disc, eboot names only the `.shprobes` path).

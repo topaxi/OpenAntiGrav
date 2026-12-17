@@ -50,7 +50,8 @@ So the colour is a factor on the albedo (hence on ambient, sun and vertex light 
 | `2048_ship_paint_matt` | `#3`, `#5`, `#13`, `#14`, ... (declare no `liveLighting*`) | **unlit**: `pa0 * pa4 * pa2`, texel squared times VC1, no light. Not admitted: ours draws it lit, and which craft use it is not wired here |
 | `2048_engine_additive` | not read | alpha 96, not a hull |
 
-Only the first three are wired (`hull_colour::VITA_FAMILIES`). `2048_ship_lights` and `2048_ship_glass_dg` carry no
+The first three are wired, and since 2026-12-17 the HD-lineage files of "The HD-lineage hull" below
+(`hull_colour::VITA_FAMILIES`). `2048_ship_lights` and `2048_ship_glass_dg` carry no
 `VertexColour1`.
 
 ## What is still unread: the race variants' light
@@ -171,7 +172,7 @@ store  half4(face f, 0) at probes + 0xa8 + slot*0x30 + f*8
 
 `2.0` is `g_light_probe_scale` (`0x8151961c`, `0x40000000`, read off the image, confidence 85 that it is this multiply's
 operand: the decompile's `DAT_8151961c` in the final `* K` of each channel). The four image weights at `+0x228..0x234` are
-products of `w` and the segment parameters; their exact pairing is not read.
+`(1-w)(1-tA)`, `(1-w) tA`, `w (1-tB)`, `w tB` for the images of `A0`, `A1`, `B0`, `B1` ("The reflection row" below).
 
 **`probeOffsetAndDiffuse` (`0x6b`), bound beside it** (`0x813bb284`'s `local_88`, set in `ModelInstance_Setup_q`): `.x` =
 `slot * 0.125` as a half (`0` with no slot), `.y` = `EnvInfo + 0x45c` as a half. `Environment_RegisterLightingSchema`
@@ -374,7 +375,8 @@ hull comparison). Mean of the 15 race pairs: main 22.40, before 21.96, with the 
 | Vertex light | `spu` (engine lights, uncapped) | the term is measured (line 50); ours sums every light, the original the first six ([engine-light.md](engine-light.md)) |
 | Specular | `sun_specular * T.a * VC1 * mask * R.L^p` | measured: `#20` lines 20, 35 and 52-53; `p` is `ShipSpecularScale2048` = `Lighting.Ship specular power` (200 on every 2048 circuit read), from the probe row, no longer the chosen 60 ("The occlusion map and the exponent" below). `liveLighting0specular` is the sun colour times `Ship specular brightness` (3.0), read off the uniform of every hull program: applied ("The intake draw") |
 | Specular, tech and plastic | same lobe, `p` the material's own `SpecScale` (5.0 and 10.0 on `feisar2048/3`) | measured: tech `#21` lines 25-27 and 41-43, plastic `#20` ("Tech and plastic take their own exponent"); no reflection term |
-| Reflection | probe `* T.a * reflect_k` | measured shape (lines 55, `Refbrightness`); ours reads the probe array, the original the blended slot atlas (above, 80) |
+| Reflection | probe `* T.a * reflect_k` | measured (line 55, `Refbrightness`); the probe is the craft's four-image blend since 2026-12-17 ("The reflection row") |
+| `T.a` | the picture's alpha lane | measured (`pa6.www`); until 2026-12-17 ours read the picture's **red** here ("The gloss was the red lane") |
 
 No term was found fitted against the old half-strength cube. The raw albedo was a misread of the wrong program, not a fit;
 the exponent 60 was the one chosen value and is replaced below, and it was not where the error is. The remaining differences are local: the spine
@@ -884,6 +886,99 @@ Diamonds; census test `every_omega_flare_hangs_ef_boost_with_the_named_shapes`
 (`crates/raceplay/tests/hd_flare_spike_names_ground_truth.rs`). Omega re-cooks the models, but the tree is the same. No
 Omega draw was read, so whether Omega's own draws are occluded the same way is unmeasured.
 
+### The HD-lineage hull (2026-12-17)
+
+The teams the DLC brings (`data/art/published/hdships/<Team>/ship.rcsmodel`; the craft of every DLC1 grid pair) do not carry
+the `2048_ship_*` files but HD's ship materials recompiled for the Vita. On Feisar: `Diffuse_With_Specular_From_Alpha_N_Vcol` (the
+paint, 3,005 triangles), `Diffuse_Vcol` (the rest of the hull and the engine, 18,953), then glass, emissive bloom and
+alpha parts. Ours drew the first two as plain lit pictures: no occlusion colour, no normal map, no reflection, and a lobe at the
+generic exponent.
+
+| File stem | Occlusion colour | Normal map | Reflection | Lobe exponent |
+| --- | --- | --- | --- | --- |
+| `2048_ship_paint_shiny_final` | yes | yes | yes | the circuit's (`ShipSpecularScale2048`) |
+| `2048_ship_paint_shiny` | yes | yes | yes | the material's `SpecScale` |
+| `diffuse_with_specular_from_alpha_n_vcol` | yes | yes | yes | the material's `SpecScale` (Feisar 235) |
+| `diffuse_with_specular_from_alpha_n` | no (declares none) | yes | yes | the material's `SpecScale` |
+| `2048_ship_tech`, `2048_ship_plastic` | yes | tech only | no | the material's `SpecScale` |
+| `diffuse_vcol` | yes | no | no | none: no specular uniform |
+
+The race's lit fragment program of `..._n_vcol` is paint `#20`'s law with `SpecScale` in place of `ShipSpecularScale2048`:
+`VC1 * T^2 * light + VC1 * T.a * liveLighting0specular * occ * (R.L)^SpecScale + reflection * Refbrightness * T.a`. `2048_ship_paint_shiny`'s
+last program is instruction for instruction the same, and `..._from_alpha_n` is it without the colour. Read with
+`scripts/vita-usse.py disasm`; that the race draws these programs is from Vita3K's shader logs, which hold their hashes. Confidence 85.
+`Refbrightness` and `SpecScale` are declared by the material too (Feisar authors `Ref` 0.2); `Craft_DrawWithTechnique_q` (`0x813bfe54`) overrides
+slots `0x6d` and `0x6e` per draw from `EnvInfo +0x44c` and `+0x450`, so the circuit's `Ship reflect brightness` is what a craft
+reflects at (75).
+
+Wired: `hull_program` (`psp2/vita_slots.rs`), `VITA_FAMILIES` and the `Normal_Map` row of `psp2/normal_map.rs`.
+Tests: `psp2_hull_vertex_colour_ground_truth::the_hd_lineage_hull_draws_its_own_programs`,
+`vita_hull_albedo_lit_path::an_hd_lineage_paint_takes_its_own_exponent_and_its_gloss_from_the_alpha`.
+
+### The gloss was the red lane (2026-12-17)
+
+`T.a` scales both the lobe and the reflection. Ours' slot word chooses which lane of the picture the shader sees as `texel.a`, and a
+zero word is **red**; on 2048 only an alpha-tested or blended material was given the alpha lane
+(`vita_alpha_lane_slots`), and a hull is opaque. So every mode-41 hull's gloss was its paint's red channel: high on yellow and
+white, near nothing on teal. Feisar's `FeisarHD_Skin_1024.gxt` has a mean alpha of 0.23, and 0.30 on its yellow where red is about 0.7.
+This is why the reflection of "The reflection row" alone washed yellow paint to white, on this hull and on `feisar2048`. The
+hull slots now carry `slots::DEFAULT` (the alpha lane). Confidence 95 (the program's `pa6.www`, and the pairs below).
+
+### The reflection row (2026-12-17)
+
+Each craft's reflection is one `64x32` row of a `64x256` atlas, drawn every frame:
+
+| Step | Read | Confidence |
+| --- | --- | --- |
+| Target and images | `ProbeReflection_CreateAtlas` (`0x8103455c`) makes both colour surface and texture with gamma mode 0: nothing is sRGB decoded or encoded | 85 |
+| Blend | `ProbeReflection_DrawRow` (`0x81034866`, `(row, {weights[4], textures[4]})`): a quad from NDC `y = 1 - row/4` to `1 - row/4 - 1/4`, `v` 0 at its top, through `wo_blendprobe_fp`, the plain sum of the four samples by `blendweights` | 85 |
+| Weights | `LightProbes_UpdateSlots` (`0x8102068c`) writes `(1-w)(1-tA)`, `(1-w) tA`, `w (1-tB)`, `w tB` beside the images of `A0`, `A1`, `B0`, `B1` (`t`, `w` as "The `ibl` writer") | 85 |
+| Lookup | `_n_vcol` `#24`'s literals: `u = 0.75 + R.z/4` for `R.x > 0`, else `0.25 - R.z/4`; `v = (R.y + 1)/16 + row/8`, which is **`0.5 + 0.5 R.y`** of the row. HD's own hull reads `0.5 - 0.5 R.y` | 85 |
+
+The direction of `v` and the raw texel have an independent check in the data: a node's image and its six-colour cube describe the same
+surroundings. Over three circuits the image's `+Y` side correlates 0.93 to 0.97 with `ibl` `+Y` under `v = 0.5 + 0.5 R.y` and -0.09 to 0.32 under the
+other, and the raw texels stand at 0.93 to 1.13 of the cube's level where a 2.2 decode leaves 0.16 to 0.47
+(`sh_probes_ground_truth::a_2048_reflection_image_is_raw_and_up_is_its_last_row`).
+
+Ours uploaded the single nearest node's image, decoded as sRGB and upside down. It now blends the four
+(`Psp2Probes::taps`, `oag_raceplay::sh_probes`), raw, and stores the row bottom up so HD's lookup serves both.
+
+**The grid pairs, hull box** (x300-665 y255-530 of 960x544: its share of the frame's mean grey error, and ours less theirs):
+
+| Pair | Before | Programs and colour | Plus row and gloss |
+| --- | --- | --- | --- |
+| `2048-pickup-missile` | 9.57 / -17.91 | 9.57 / -17.91 | 9.35 / -15.03 |
+| `amphiseum` | 2.08 / +0.24 | 1.96 / -1.51 | 1.70 / +1.74 |
+| `anulpha-pass` | 3.59 / +5.95 | 3.32 / +1.16 | 3.29 / +1.74 |
+| `chenghou-project` | 2.32 / -1.83 | 1.88 / -4.89 | 1.50 / -1.24 |
+| `dlc-vineta-k` | 1.91 / -3.98 | 1.90 / -4.51 | 1.64 / -1.88 |
+| `dlc-vineta-k-speed-pad` | 2.32 / -8.98 | 2.35 / -9.41 | 2.25 / -8.36 |
+| `empire-climb` | 4.14 / +4.27 | 4.14 / +4.27 | 3.97 / +3.64 |
+| `mall` | 3.38 / -2.77 | 3.38 / -2.77 | 3.02 / +0.13 |
+| `mall-speed-pad` | 5.37 / +9.31 | 5.37 / +9.31 | 5.18 / +11.24 |
+| `metropia` | 1.94 / +1.90 | 1.53 / -1.17 | 1.31 / +1.30 |
+| `moa-therma` | 2.76 / +7.46 | 2.01 / +2.22 | 1.85 / +1.67 |
+| `modesto-heights` | 3.73 / -8.92 | 3.71 / -11.46 | 3.46 / -9.27 |
+| `sebenco-climb` | 3.64 / +1.34 | 3.38 / -5.16 | 3.17 / -1.42 |
+| `sol-2` | 2.12 / -4.02 | 2.14 / -6.60 | 1.92 / -5.31 |
+| `talons-junction` | 4.18 / +14.17 | 3.27 / +7.94 | 3.37 / +8.61 |
+| `tech-de-ra` | 2.39 / +0.23 | 2.05 / -2.60 | 2.00 / -0.75 |
+| `ubermall` | 3.69 / +8.31 | 2.91 / +0.42 | 2.82 / +2.50 |
+
+`feisar2048` (Mall, Empire Climb) moves on the row and the gloss alone. The native and HD-lineage Zone pairs do not move: a Zone hull has its
+own programs. What is left in the box on the HD hull, seen on the images: the engine light's range wanders from frame to frame
+(`engine-light.md`), so the blue engine bay is lit in one picture of a pair and dark in the other, both ways round; the
+canopy glass; the orange strip on the wing tip, darker in the original. Nothing was fitted.
+
+**Not confirmed live.** Two Vita3K boots stalled on the publisher card, so the atlas row and `Refbrightness` were not read off a
+running frame. The recipe is `docs/reverse-engineering/vita3k-capture.md`, "The intake draw under RenderDoc", on the Vineta K DLC
+event: read the 64x256 atlas and the `sa` words of the `_n_vcol` draw.
+
+**Omega: checked, differs.** Its hull takes nine-term SH and sRGB-typed texels, and its builder already gives every material
+the alpha lane and reads the occlusion colour by program, so none of the four faults above exists there; `vita_ship_paint_slots`
+returns nothing on a PS4 model. **HD: checked, differs** in the row's direction and the sRGB decode (its own microcode, "Hull
+brightness" of [hd-ship-materials.md](../../../rendering/hd-ship-materials.md)).
+
 ### The probes on Omega, and the names
 
 **Omega: checked, differs.** Omega's `eboot.bin` (1.07 patch) names only `%s\%strack%s.shprobes` (and keeps the
@@ -908,6 +1003,7 @@ Omega draw was read, so whether Omega's own draws are occluded the same way is u
 | `0x8102ed36` | `Model_ComputeBoundingSphere` | 60 |
 | `0x8103455c` | `ProbeReflection_CreateAtlas` | 75 |
 | `0x81034bd6` | `ProbeReflection_AtlasTexture` | 85 |
+| `0x81034866` | `ProbeReflection_DrawRow` | 85 |
 | `0x8151c580` | `g_light_probes` (data) | 90 |
 | `0x8151961c` | `g_light_probe_scale` (data) | 85 |
 | `0x816adf6c` | `g_probe_reflection_atlas` (data) | 80 |

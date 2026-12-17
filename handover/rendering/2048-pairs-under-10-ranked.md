@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [2048, omega]
-updated: 2026-12-14
+updated: 2026-12-17
 summary: "2048 pairs under 10 mean grey: fresh baseline, error by region and cause, one lane per cause; scenery shading is the big term"
 size: L (50)
 difficulty: hard (60)
@@ -166,13 +166,12 @@ fit. Every lane also checks Omega (named pair) and says which of the four outcom
    HD's blend factors, Amphiseum's blue pit panels and black right wall.
    Omega: Nova **checked, differs** (three numbers there, read already); `diffuse_normal_specular` **checked, differs**
    (HD's own Moa re-cooked, a larger program with `shadowLightDirection`, unread).
-4. **Feisar HD hull (status re-first; opus; size L (35)).** Step 1, audit: the paint's specular exponent and the single
-   nearest probe node's reflection image where the original blends four
-   (`2048-grid-dark-bias-is-the-craft-not-a-frame-term.md`, which names the chosen exponent 60). Then read one Feisar HD
-   hull program and its live uniforms where ours is brighter (`talons-junction`, +13; `ubermall`, +10, no bars) and where
-   it is darker (`dlc-vineta-k`, -5). Box x300-665 y255-530. Target: `ubermall` hull below 3 (from 4.19) with
-   `dlc-vineta-k` not above 1.83. Falsifier: the circuits' uniforms agree with ours. Keep `feisar2048` separate (that
-   thread owns the intake red and dark spine). Omega: `talons-junction`, `ubermall`.
+4. **Feisar HD hull: done (2026-12-17).** The hull drew HD's recompiled ship materials as plain pictures, and the gloss
+   of every 2048 hull was the picture's red lane instead of its alpha; the reflection was one node's image, sRGB decoded and upside down
+   ([hull-colour.md](../../docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md), "The HD-lineage hull", "The gloss was the red
+   lane" and "The reflection row"). `ubermall` hull 3.69 to 2.82, `dlc-vineta-k` 1.91 to 1.64, no race pair above its
+   baseline. Left: Talons Junction's hull is still brighter in ours (+8.6): its blue engine light and bay; the engine light's
+   random range differs per frame, so a pair cannot settle it. Omega: checked, differs.
 5. **Vineta K tunnel glass (status re-first; opus; size M (40)).** `dlc-vineta-k-speed-pad`, box x100-860 y0-200 (10.49
    by itself), target below 5. The 2048 behind-glass target is drawn but the hexes stay dark here; read what is left in
    `vineta-k-glass-refraction-and-arch-glow-remainder.md`. Omega: `vineta-k`.
