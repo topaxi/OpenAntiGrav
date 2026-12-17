@@ -15,3 +15,14 @@ pub struct LookBackRig {
     /// Whether the field widens with forward speed, as the chase rigs' does.
     pub speed_widen: Sourced<bool>,
 }
+
+impl LookBackRig {
+    /// Both terms read off the title's own executable.
+    #[must_use]
+    pub const fn measured(rise: f32, speed_widen: bool) -> Self {
+        Self {
+            rise: Sourced::measured(rise),
+            speed_widen: Sourced::measured(speed_widen),
+        }
+    }
+}
