@@ -113,6 +113,8 @@ struct Scene {
     craft: fn(f32) -> f32,
     /// How far to the right of the ear both craft are.
     side: f32,
+    /// Whether the player looks from inside their craft.
+    cockpit: bool,
     /// How far its rocket is, until it ends.
     rocket: Option<fn(f32) -> Option<f32>>,
 }
@@ -192,7 +194,7 @@ fn mix(sounds: &Banks, scene: &Scene, name: &str) -> (Vec<f32>, usize) {
             thrusts: Default::default(),
             leans: Default::default(),
             speed_class: None,
-            internal_view: false,
+            internal_view: scene.cockpit,
             projectiles,
             running: true,
             shielded: Default::default(),
@@ -239,6 +241,7 @@ fn a_rocket_that_flies_away_is_silent_past_three_hundred() {
         slot: 1,
         player: 0.0,
         side: 0.0,
+        cockpit: false,
         craft: |_| 10.0,
         rocket: Some(|t| Some(10.0 + 140.0 * t)),
     };
@@ -259,6 +262,7 @@ fn a_launch_rides_its_rocket_and_ends_with_it_out_of_range() {
         slot: 1,
         player: 0.0,
         side: 0.0,
+        cockpit: false,
         craft: |_| 10.0,
         rocket: Some(|t| Some(10.0 + 1_000.0 * t)),
     };
@@ -282,6 +286,7 @@ fn a_rival_that_fires_and_drives_off_is_silent_past_a_hundred_and_twenty_five() 
             slot: 1,
             player: 0.0,
             side: 0.0,
+            cockpit: false,
             craft: |t| 20.0 + 100.0 * t,
             rocket: None,
         };
@@ -309,6 +314,7 @@ fn a_rival_that_stays_in_range_plays_out_and_follows_the_distance() {
         slot: 1,
         player: 0.0,
         side: 0.0,
+        cockpit: false,
         craft: |t| (30.0 + 50.0 * t).min(115.0),
         rocket: None,
     };
@@ -345,6 +351,7 @@ fn a_destroyed_craft_is_heard_exploding_the_players_dry_and_a_rivals_in_its_rang
         slot,
         player,
         side: 0.0,
+        cockpit: false,
         craft: rival,
         rocket: None,
     };
@@ -460,6 +467,7 @@ fn the_players_own_contacts_are_centred_and_a_rivals_are_placed() {
                 player: ahead,
                 craft: if ahead > 50.0 { |_| 100.0 } else { |_| 10.0 },
                 side,
+                cockpit: false,
                 rocket: None,
             };
             // A bank remembers what it last drew, so every play gets its own.
@@ -490,4 +498,31 @@ fn the_players_own_contacts_are_centred_and_a_rivals_are_placed() {
             assert!((1.3..1.5).contains(&gain), "{gain}");
         }
     }
+}
+
+/// From inside the craft its own emitter holds perspective 0, so the player's Cannon keys the
+/// pair hard to each side where the outside camera has it at 30 and 330 degrees. A rocket is on
+/// an emitter of its own, which holds 0 from either camera.
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn the_cockpit_hears_its_own_crafts_cues_as_the_craft_emitter_holds_them() {
+    if sounds(true).is_none() {
+        return;
+    }
+    let heard = |cue, slot, cockpit| {
+        let scene = Scene {
+            cue,
+            slot,
+            player: 10.0,
+            craft: |_| 10.0,
+            side: 0.0,
+            cockpit,
+            rocket: None,
+        };
+        let sounds = sounds(true).expect("the package");
+        mix(&sounds, &scene, "cockpit").0
+    };
+    assert_ne!(heard(Cue::Cannon, 0, false), heard(Cue::Cannon, 0, true));
+    assert_eq!(heard(Cue::Cannon, 1, false), heard(Cue::Cannon, 1, true));
+    assert_eq!(heard(Cue::Rocket, 0, false), heard(Cue::Rocket, 0, true));
 }

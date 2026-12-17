@@ -1115,3 +1115,65 @@ fn a_2048_cue_reaches_the_mix_at_the_product_of_its_two_volumes() {
         click.pan_volume_gain()
     );
 }
+
+/// The authored angles of `cue`'s voices as heard from another craft, from the player's own craft
+/// outside it and from its cockpit: one row per case of which emitter the original posts on
+/// (`docs/ghidra/functions/vita-2048-eu-v104/weapon-cue-sites.md`, "Which emitter").
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn a_weapon_cue_reads_the_perspective_of_the_emitter_it_is_posted_on() {
+    let Some(loaded) = load(None) else {
+        return;
+    };
+    let sounds = &loaded.view.sounds;
+    let heard = |cue| {
+        let mut rng = oag_core::Rng::new(1);
+        let views = [
+            sounds.voices_for(cue, false, &mut rng),
+            sounds.voices_for(cue, true, &mut rng),
+            sounds.cockpit_voices(cue, &mut rng),
+        ];
+        views.map(|voices| {
+            let voices = voices.expect("the cue plays");
+            let mut angles: Vec<i32> = voices.iter().map(|voice| voice.angle).collect();
+            angles.sort_unstable();
+            angles
+        })
+    };
+    let (centred, chase, inside) = (vec![0], vec![30, 330], vec![90, 270]);
+    // The craft's own emitter, written every frame: 2 for another craft, 1 outside, 0 inside.
+    for cue in [Cue::Cannon, Cue::CannonHeavy] {
+        assert_eq!(
+            heard(cue),
+            [&centred, &chase, &inside].map(Vec::clone),
+            "{cue:?}"
+        );
+    }
+    assert_eq!(
+        heard(Cue::ShurikenLaunch),
+        [&centred, &centred, &chase].map(Vec::clone)
+    );
+    assert_eq!(
+        heard(Cue::Shield),
+        [vec![0, 0], vec![0, 60, 300], vec![90, 270, 330]]
+    );
+    let [others, outside, within] = heard(Cue::MineLaunch);
+    assert_eq!((others.len(), outside.len(), within.len()), (8, 8, 8));
+    assert!(others.iter().all(|&angle| angle == 0), "{others:?}");
+    assert_eq!(outside, [0, 0, 60, 60, 60, 300, 300, 300]);
+    assert_eq!(within, [0, 130, 130, 150, 180, 210, 230, 230]);
+    // The player's own post goes to the manager with no variables, whatever the camera; a
+    // rival's rides its craft.
+    assert_eq!(
+        heard(Cue::Turbo),
+        [&centred, &inside, &inside].map(Vec::clone)
+    );
+    // A projectile's own emitter holds 0 for everyone.
+    for cue in [Cue::Rocket, Cue::Missile, Cue::MissileTravel, Cue::Plasma] {
+        assert_eq!(
+            heard(cue),
+            [&inside, &inside, &inside].map(Vec::clone),
+            "{cue:?}"
+        );
+    }
+}

@@ -5,7 +5,7 @@
 //! out); one it does not list stays silent. Nothing falls back to another bank.
 
 use oag_assets::source::Archives;
-use oag_title::HashedCue;
+use oag_title::{CueEmitter, EmitterRanges, HashedCue};
 
 use super::{BankName, Banks, Cue, CueTables};
 
@@ -31,7 +31,8 @@ impl Banks {
                 ));
             }
         }
-        self.load_named_as(archives, table.bank, table.list_tick, true, &named);
+        let reading = (true, false, table.emitters);
+        self.load_named_in(archives, table.bank, table.list_tick, reading, &named);
         // A held cue whose list keys several voices holds them all.
         if table.list_tick.vita_handlers() {
             let layered: Vec<Cue> = self
@@ -71,4 +72,34 @@ pub(super) fn switches_on_perspective(cue: Cue) -> bool {
 /// (`docs/ghidra/functions/vita-2048-eu-v104/handler-modulators.md`, "The eight cues").
 pub(super) fn handed(cue: Cue, craft: [i8; 4]) -> [i8; 4] {
     if cue == Cue::Absorb { [0; 4] } else { craft }
+}
+
+/// Whose craft a cue's list is being heard from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum View {
+    /// Another craft.
+    Other,
+    /// The player's own, from any camera outside it.
+    Player,
+    /// The player's own, from the camera inside it.
+    Cockpit,
+}
+
+/// The four cue variables `cue`'s list is handed. Where the title says which emitter it posts the
+/// cue on, variable 2 is that emitter's: a craft's own is written every frame, `0` from the
+/// cockpit, `1` for the player from outside and `2` for another craft, and every other emitter
+/// (a projectile's, an explosion's) and every post without one holds `0`
+/// (`docs/ghidra/functions/vita-2048-eu-v104/weapon-cue-sites.md`, "Which emitter"). Elsewhere
+/// they are [`CueTables::variables`]'s, which knows no cockpit.
+pub(super) fn variables(table: Option<&EmitterRanges>, cue: Cue, view: View) -> [i8; 4] {
+    let emitter = table.and_then(|table| table.cues.iter().find(|(name, _)| *name == cue.name()));
+    let Some(&(_, emitter)) = emitter else {
+        return cue.variables(view != View::Other);
+    };
+    let perspective = match (emitter, view) {
+        (CueEmitter::Craft | CueEmitter::CraftUnlessPlayer, View::Other) => 2,
+        (CueEmitter::Craft, View::Player) => 1,
+        _ => 0,
+    };
+    [0, 0, perspective, 0]
 }

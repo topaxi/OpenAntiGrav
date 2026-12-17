@@ -463,7 +463,7 @@ impl Audio {
                     || (player && matches!(carrier, Some(ranges::Carrier::CraftUnlessPlayer(_))));
                 if let Some(carrier) = carrier.filter(|_| !dry && !manager) {
                     let (started, volume) =
-                        voices_of(event, player, banks, &mut voices.rng);
+                        voices_of(event, player, internal_view, banks, &mut voices.rng);
                     if let Some(started) = started {
                         let start = shots::Start {
                             event,
@@ -491,7 +491,7 @@ impl Audio {
                     continue;
                 };
                 let (started, request_volume) =
-                    voices_of(event, player, banks, &mut voices.rng);
+                    voices_of(event, player, internal_view, banks, &mut voices.rng);
                 let Some(started) = started else {
                     continue;
                 };
@@ -568,7 +568,13 @@ impl Audio {
             let shield_played =
                 voices
                     .repeating
-                    .drive_shield(player_shielded, banks, mixer, &mut voices.rng);
+                    .drive_shield(
+                        player_shielded,
+                        banks,
+                        mixer,
+                        &mut voices.rng,
+                        internal_view,
+                    );
             match (player_shielded && !shield_played, voices.shield_open) {
                 (true, false) => {
                     voices.shield_open = true;
@@ -576,7 +582,12 @@ impl Audio {
                     // `~SHIELD` is two waveforms and both loop, Pure's four of which
                     // two do, so forcing `Play::looping` would loop a one-shot.
                     // The player's own shield: Omega posts `_SHIELD_PC`, another tree.
-                    if let Some(started) = banks.voices_for(Cue::Shield, true, &mut voices.rng) {
+                    let shield = if internal_view {
+                        banks.cockpit_voices(Cue::Shield, &mut voices.rng)
+                    } else {
+                        banks.voices_for(Cue::Shield, true, &mut voices.rng)
+                    };
+                    if let Some(started) = shield {
                         voices.shield =
                             layers::start(mixer, &started, Cue::Shield.bus(), VoicePlace::DRY);
                         log::trace!("sfx: held Shield opened, {} voice(s)", voices.shield.len());
@@ -1100,6 +1111,7 @@ fn leach_attach_point(
 fn voices_of(
     event: CueEvent,
     player: bool,
+    cockpit: bool,
     banks: &Banks,
     rng: &mut Rng,
 ) -> (Option<Vec<CueVoice>>, f32) {
@@ -1112,6 +1124,7 @@ fn voices_of(
             ),
             contact.volume,
         ),
+        None if player && cockpit => (banks.cockpit_voices(event.cue, rng), 1.0),
         None => (banks.voices_for(event.cue, player, rng), 1.0),
     }
 }

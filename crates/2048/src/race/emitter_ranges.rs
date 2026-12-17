@@ -84,7 +84,8 @@ const CUES: &[(&str, CueEmitter)] = &[
     ("EXPLBIG", CraftOwn("ShipExplodeNPC")),
     ("~SHIP_ONFIRE", Craft),
     ("~SHIELD", Craft),
-    ("TURBO", Craft),
+    // The player's own goes to the manager (`0x811b58cc`), a rival's rides its craft.
+    ("TURBO", CraftUnlessPlayer),
     ("WEAPONPICKUP", Craft),
     // `FUN_811c5c3a` posts the local player's contacts to the manager (`0x81263db8`) and a
     // rival's on its emitter.

@@ -17,7 +17,7 @@ use oag_formats::wwise::name_hash;
 
 use super::CueTables;
 use super::copies::{self, Limits};
-use super::hashed_cues;
+use super::hashed_cues::{self, View};
 use super::layers::{self, CueVoice, Program, Timeline};
 use super::pcm_memo::Codec;
 use super::{BankName, Cue};
@@ -100,6 +100,11 @@ pub struct Banks {
     /// `<cue>_PC__<bank>`), played in place of [`Self::timelines`]'s from the
     /// player's emitter. See [`Self::load_wwise_cues`].
     pub(super) player_timelines: BTreeMap<Cue, Vec<Timeline>>,
+    /// The player's own version heard from inside the craft, where the list tells that from
+    /// outside it (2048's craft emitter). See [`Self::cockpit_voices`].
+    pub(super) cockpit_timelines: BTreeMap<Cue, Vec<Timeline>>,
+    /// [`Self::cockpit_timelines`] for a held cue that runs its list.
+    pub(super) cockpit_programs: BTreeMap<Cue, Program>,
     /// Cues whose player version the title authors and this port cannot play:
     /// silent from the player's emitter, never the non-player event in its place.
     pub(super) player_silent: BTreeSet<Cue>,
@@ -227,6 +232,7 @@ impl Banks {
                     programs: &mut programs,
                     others_programs: Some(&mut others_programs),
                     players: Some(&mut player_timelines),
+                    cockpits: None,
                     contacts: Some(&mut contacts),
                 },
                 &mut report,
@@ -441,6 +447,7 @@ impl Banks {
                     tick: voice.tick,
                     hashed: voice.hashed,
                     contact: false,
+                    emitters: None,
                 },
                 sounds,
                 Tables {
@@ -448,6 +455,7 @@ impl Banks {
                     programs,
                     others_programs: None,
                     players: None,
+                    cockpits: None,
                     contacts: None,
                 },
                 report,
@@ -504,6 +512,7 @@ impl Banks {
                         programs: &mut self.programs,
                         others_programs: None,
                         players: None,
+                        cockpits: None,
                         contacts: None,
                     },
                     &mut report,
@@ -554,17 +563,18 @@ impl Banks {
         hashed: bool,
         named: &[(Cue, &str)],
     ) {
-        self.load_named_in(archives, entry, tick, (hashed, false), named);
+        self.load_named_in(archives, entry, tick, (hashed, false, None), named);
     }
 
-    /// [`Self::load_named_as`] with `(hashed, contact)`: `contact` walks each cue per block of
-    /// cue variables ([`Self::contact_voices`]).
-    fn load_named_in(
+    /// [`Self::load_named_as`] with `(hashed, contact, emitters)`: `contact` walks each cue per
+    /// block of cue variables ([`Self::contact_voices`]), and `emitters` says which emitter each
+    /// cue is posted on ([`hashed_cues::variables`]).
+    pub(super) fn load_named_in(
         &mut self,
         archives: &mut Archives,
         entry: &str,
         tick: oag_title::SequenceTick,
-        (hashed, contact): (bool, bool),
+        (hashed, contact, emitters): (bool, bool, Option<&oag_title::EmitterRanges>),
         named: &[(Cue, &str)],
     ) {
         let blob = match archives.read_name(entry) {
@@ -585,6 +595,7 @@ impl Banks {
                     tick,
                     hashed,
                     contact,
+                    emitters,
                 },
                 &mut self.sounds,
                 Tables {
@@ -592,6 +603,9 @@ impl Banks {
                     programs: &mut self.programs,
                     others_programs: Some(&mut self.others_programs),
                     players: tick.vita_handlers().then_some(&mut self.player_timelines),
+                    cockpits: tick
+                        .vita_handlers()
+                        .then_some((&mut self.cockpit_timelines, &mut self.cockpit_programs)),
                     contacts: contact.then_some(&mut self.contacts),
                 },
                 &mut report,
@@ -618,7 +632,13 @@ impl Banks {
                 None => {}
             }
         }
-        self.load_named_in(archives, table.bank, table.list_tick, (true, true), &named);
+        self.load_named_in(
+            archives,
+            table.bank,
+            table.list_tick,
+            (true, true, None),
+            &named,
+        );
     }
 
     /// Loads the crossfaded engine tables a grid needs, when this title's ship
@@ -767,6 +787,24 @@ impl Banks {
         self.voices(cue, rng)
     }
 
+    /// [`Self::voices_for`] the player's own craft heard from inside it, for a list that tells
+    /// that from outside; every other cue plays as [`Self::voices_for`] has it.
+    pub fn cockpit_voices(&self, cue: Cue, rng: &mut Rng) -> Option<Vec<CueVoice>> {
+        match self.cockpit_timelines.get(&cue) {
+            Some(variants) => {
+                let index = self.draw(cue, variants.len(), rng);
+                Some(variants[index].voices(rng))
+            }
+            None => self.voices_for(cue, true, rng),
+        }
+    }
+
+    /// [`Self::program`] for the player's craft, from inside it or outside.
+    pub(super) fn seen_program(&self, cue: Cue, cockpit: bool) -> Option<&Program> {
+        let inside = cockpit.then(|| self.cockpit_programs.get(&cue)).flatten();
+        inside.or_else(|| self.program(cue))
+    }
+
     /// Everything one play of a HD contact cue starts for the cue variables its caller hands the
     /// list, `[severity, surface, perspective, 0]`, drawn by `rng` as [`Self::voices`] draws.
     ///
@@ -841,6 +879,11 @@ struct Tables<'a> {
     /// Where a cue's player-seat timelines go, for a title that builds them
     /// (HD's race cues); `None` where none is built.
     players: Option<&'a mut BTreeMap<Cue, Vec<Timeline>>>,
+    /// Where [`Banks::cockpit_timelines`] and [`Banks::cockpit_programs`] go.
+    cockpits: Option<(
+        &'a mut BTreeMap<Cue, Vec<Timeline>>,
+        &'a mut BTreeMap<Cue, Program>,
+    )>,
     /// Where a contact cue's per-block timelines go ([`Banks::contacts`]); `None` where the
     /// cues loaded are not the contact cues.
     contacts: Option<&'a mut ContactTimelines>,
@@ -849,7 +892,9 @@ struct Tables<'a> {
 /// How a bank's cues are read: what its delays count in, and whether its cue
 /// names are spelled or hashed (2048's `SBlk` version 5).
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Reading {
+pub(super) struct Reading<'a> {
+    /// The emitter each cue is posted on, where the title says ([`hashed_cues::variables`]).
+    pub(super) emitters: Option<&'a oag_title::EmitterRanges>,
     pub(super) tick: oag_title::SequenceTick,
     /// The title's level law, stamped on the parsed bank.
     pub(super) levels: oag_title::group_volume::GroupVolumeLaw,
@@ -859,7 +904,7 @@ pub(super) struct Reading {
     pub(super) contact: bool,
 }
 
-impl Reading {
+impl Reading<'_> {
     /// Spelled names, the reading every cue but the countdown's takes.
     pub(super) fn plain(
         tick: oag_title::SequenceTick,
@@ -870,6 +915,7 @@ impl Reading {
             levels,
             hashed: false,
             contact: false,
+            emitters: None,
         }
     }
 }
@@ -890,6 +936,7 @@ fn load_one(
         programs,
         others_programs,
         players,
+        cockpits,
         contacts,
     } = tables;
     match load_cue(blob, (cue, name), read) {
@@ -899,13 +946,28 @@ fn load_one(
             timeline,
             program,
             others_program,
+            cockpit_program,
             contact,
         }) => {
-            let (timeline, player) = match timeline {
-                Ok(Some(variants)) => (Ok(Some(variants.anyone)), variants.player),
-                Ok(None) => (Ok(None), None),
-                Err(e) => (Err(e), None),
+            let (timeline, player, cockpit) = match timeline {
+                Ok(Some(variants)) => {
+                    (Ok(Some(variants.anyone)), variants.player, variants.cockpit)
+                }
+                Ok(None) => (Ok(None), None, None),
+                Err(e) => (Err(e), None, None),
             };
+            if let Some((cockpit_timelines, cockpit_programs)) = cockpits {
+                if let Some(cockpit) = cockpit {
+                    cockpit_timelines.insert(cue, cockpit);
+                }
+                match cockpit_program {
+                    Ok(Some(p)) => {
+                        cockpit_programs.insert(cue, p);
+                    }
+                    Ok(None) => {}
+                    Err(e) => report.push(format!("sfx: {name} cockpit list not built: {e}")),
+                }
+            }
             let undecoded = if skipped == 0 {
                 String::new()
             } else {
@@ -1013,6 +1075,7 @@ type TimelineResult = anyhow::Result<Option<Variants>>;
 struct Variants {
     anyone: Vec<Timeline>,
     player: Option<Vec<Timeline>>,
+    cockpit: Option<Vec<Timeline>>,
 }
 
 /// HD's contact cues' timelines, by cue and by the block of cue variables the list is handed.
@@ -1025,6 +1088,7 @@ struct Decoded {
     timeline: TimelineResult,
     program: anyhow::Result<Option<Program>>,
     others_program: anyhow::Result<Option<Program>>,
+    cockpit_program: anyhow::Result<Option<Program>>,
     contact: ContactResult,
 }
 
@@ -1115,15 +1179,16 @@ fn load_cue(blob: &[u8], (cue, name): (Cue, &str), read: Reading) -> anyhow::Res
     };
     // The engine is driven by one voice's per-tick pitch and volume, and how
     // that law spreads over layers is unread: it keeps its flat set.
+    let variables = |view| hashed_cues::variables(read.emitters, cue, view);
     let timeline = if cue == Cue::Engine {
         Ok(None)
     } else if tick.walks_cue_variables() && cue.walks_variables() {
-        race_variants(&bank, (cue, name), tick, |variables| layers::Walking {
+        race_variants(&bank, name, tick, variables, |variables| layers::Walking {
             cue_variables: Some(variables),
             ..layers::Walking::default()
         })
     } else if tick.vita_handlers() && !read.contact && hashed_cues::switches_on_perspective(cue) {
-        race_variants(&bank, (cue, name), tick, |variables| layers::Walking {
+        race_variants(&bank, name, tick, variables, |variables| layers::Walking {
             hashed,
             parameters: Some(hashed_cues::handed(cue, variables)),
             keep_flat: true,
@@ -1145,13 +1210,18 @@ fn load_cue(blob: &[u8], (cue, name): (Cue, &str), read: Reading) -> anyhow::Res
             t.map(|anyone| Variants {
                 anyone,
                 player: None,
+                cockpit: None,
             })
         })
     };
     // No timeline plays it, or a modulator keeps its handler open past the list.
     let stays_open = |t: &Option<Variants>| {
         t.as_ref().is_none_or(|v| {
-            let mut every = v.anyone.iter().chain(v.player.iter().flatten());
+            let mut every = v
+                .anyone
+                .iter()
+                .chain(v.player.iter().flatten())
+                .chain(v.cockpit.iter().flatten());
             every.any(|t| !t.modulated.is_empty())
         })
     };
@@ -1163,13 +1233,21 @@ fn load_cue(blob: &[u8], (cue, name): (Cue, &str), read: Reading) -> anyhow::Res
         || runs_vita_list
         || (tick == oag_title::SequenceTick::Ps3 && cue.runs_hd_list())
     {
-        layers::program(&bank, name, tick, cue.variables(true), hashed)
+        layers::program(&bank, name, tick, variables(View::Player), hashed)
+    } else {
+        Ok(None)
+    };
+    let cockpit_program = if cue == Cue::Shield
+        && tick.vita_handlers()
+        && variables(View::Cockpit) != variables(View::Player)
+    {
+        layers::program(&bank, name, tick, variables(View::Cockpit), hashed)
     } else {
         Ok(None)
     };
     let others_program =
         if cue == Cue::Shield && (tick == oag_title::SequenceTick::Ps3 || tick.vita_handlers()) {
-            layers::program(&bank, name, tick, cue.variables(false), hashed)
+            layers::program(&bank, name, tick, variables(View::Other), hashed)
         } else {
             Ok(None)
         };
@@ -1184,6 +1262,7 @@ fn load_cue(blob: &[u8], (cue, name): (Cue, &str), read: Reading) -> anyhow::Res
         timeline,
         program,
         others_program,
+        cockpit_program,
         contact,
     })
 }
@@ -1195,27 +1274,35 @@ fn load_cue(blob: &[u8], (cue, name): (Cue, &str), read: Reading) -> anyhow::Res
 /// pick for everyone, never the other craft's mix in the player's ear.
 fn race_variants(
     bank: &sblk::Bank,
-    (cue, name): (Cue, &str),
+    name: &str,
     tick: oag_title::SequenceTick,
+    variables: impl Fn(View) -> [i8; 4],
     walking: impl Fn([i8; 4]) -> layers::Walking,
 ) -> TimelineResult {
-    let build = |player: bool| layers::timelines(bank, name, tick, walking(cue.variables(player)));
+    let build = |view| layers::timelines(bank, name, tick, walking(variables(view)));
     let silent = |timelines: &[Timeline]| timelines.iter().all(|t| t.layers.is_empty());
-    let Some(anyone) = build(false)? else {
+    let Some(anyone) = build(View::Other)? else {
         return Ok(None);
     };
-    if cue.variables(true) == cue.variables(false) {
-        return Ok((!silent(&anyone)).then_some(Variants {
-            anyone,
-            player: None,
-        }));
-    }
-    Ok(build(true)?
-        .filter(|player| !(silent(player) && silent(&anyone)))
-        .map(|player| Variants {
-            anyone,
-            player: Some(player),
-        }))
+    let player = if variables(View::Player) == variables(View::Other) {
+        None
+    } else {
+        let Some(player) = build(View::Player)? else {
+            return Ok(None);
+        };
+        Some(player)
+    };
+    let cockpit = if variables(View::Cockpit) == variables(View::Player) {
+        None
+    } else {
+        build(View::Cockpit)?
+    };
+    let heard = !silent(&anyone) || player.as_ref().is_some_and(|player| !silent(player));
+    Ok(heard.then_some(Variants {
+        anyone,
+        player,
+        cockpit,
+    }))
 }
 
 /// The length ratio past which a cue's waveforms cannot all be alternates of one
