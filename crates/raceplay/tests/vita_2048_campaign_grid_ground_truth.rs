@@ -275,6 +275,10 @@ fn the_events_authoring_one_craft_field_one_rival_on_the_front_two_places() {
             assert_eq!(full.core.sim.world.ship_count, 8, "{event}");
             assert_eq!(position(&race, 1), position(&full, 1), "{event}: rival");
             assert_eq!(position(&race, 0), position(&full, 2), "{event}: player");
+            // The lone rival draws the pilot of the last opponent slot, and flies it.
+            let pilot = race.core.sim.ai_pilot(1);
+            assert_eq!(pilot, full.core.sim.ai_pilot(7), "{event}: pilot");
+            assert_ne!(pilot, Some(oag_ai::Pilot::BALANCED), "{event}");
         }
     }
 }

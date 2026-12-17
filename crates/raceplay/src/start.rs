@@ -570,6 +570,14 @@ impl Race {
                 // fields eight others. Nothing here reads a clock or the
                 // world's generator - see `oag_ai::Driver::for_slot`.
                 let slot = slot_index as u32 + 1;
+                // The pilot is drawn for that slot and read by ship index, which an
+                // authored field keys it by. Head to Head still stores it under the
+                // slot (`handover/gameplay/2048-grid-field-open.md`).
+                let pilot_key = if authored_rivals.is_some() {
+                    ship_index
+                } else {
+                    slot as usize
+                };
                 opponent.driver = oag_ai::Driver::for_slot(seed, slot);
                 // **Where on the line this craft actually is**, found once with
                 // a search over the whole line rather than left at zero.
@@ -595,12 +603,12 @@ impl Race {
                 // The level scales how a pilot treats other craft and leaves
                 // the line it drives alone, so a shy pilot at novice is still
                 // shy rather than generically slow.
-                ai_pilots[slot as usize] = crate::score_pace::ScorePace::temper_opponent(
+                ai_pilots[pilot_key] = crate::score_pace::ScorePace::temper_opponent(
                     score_pace,
                     difficulty,
                     &entry.pilot,
                 );
-                pilot_names[slot as usize].clone_from(&entry.name);
+                pilot_names[pilot_key].clone_from(&entry.name);
                 // **The digest, into the world snapshot.** A pilot can come out
                 // of the player's own config directory, so two machines running
                 // "the same race" with different files must not agree on the
@@ -625,7 +633,12 @@ impl Race {
                 .map(|ship| {
                     (
                         grid_row(ranks[ship], field_opponents as usize + 1, front_anchored),
-                        pilot_names[pose_start + ship].as_str(),
+                        pilot_names[if authored_rivals.is_some() {
+                            ship
+                        } else {
+                            pose_start + ship
+                        }]
+                        .as_str(),
                     )
                 })
                 .collect();
