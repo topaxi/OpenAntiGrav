@@ -35,6 +35,8 @@ enum Upnp {
     Works,
     /// Refuses any lease with an end.
     PermanentOnly,
+    /// Keeps no description with an entry.
+    ForgetsNames,
     /// Will not say who holds a port.
     NoLookup,
     ControlElsewhere,
@@ -322,13 +324,16 @@ fn serve_web(mut stream: TcpStream, mode: Upnp, other: SocketAddr, seen: &Mutex<
             None => fail(&mut stream, 714),
         },
         "AddPortMapping" => {
-            let entry = Entry {
+            let mut entry = Entry {
                 external,
                 client: field(&request, "NewInternalClient").to_string(),
                 internal: field(&request, "NewInternalPort").parse().unwrap(),
                 description: field(&request, "NewPortMappingDescription").to_string(),
                 lease: field(&request, "NewLeaseDuration").parse().unwrap(),
             };
+            if mode == Upnp::ForgetsNames {
+                entry.description.clear();
+            }
             if mode == Upnp::PermanentOnly && entry.lease != 0 {
                 return fail(&mut stream, 725);
             }
@@ -488,6 +493,22 @@ fn a_leftover_of_ours_is_taken_over_and_removed() {
     );
     close(mapping);
     assert!(fake.entries().is_empty());
+}
+
+#[test]
+fn our_entry_stays_ours_on_a_router_that_drops_its_name() {
+    let fake = Fake::new(Pmp::Silent, Upnp::ForgetsNames);
+    let mapping = Mapping::start_leased(PORT, Some(fake.router.clone()), Duration::from_secs(2));
+    assert!(matches!(mapping.wait(WAIT), State::Open { .. }));
+    std::thread::sleep(Duration::from_millis(2600));
+    let adds = fake
+        .actions()
+        .iter()
+        .filter(|a| *a == "AddPortMapping")
+        .count();
+    assert!(adds >= 3, "two renewals after the first add: {adds}");
+    close(mapping);
+    assert!(fake.entries().is_empty(), "{:?}", fake.entries());
 }
 
 #[test]

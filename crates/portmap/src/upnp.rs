@@ -67,6 +67,9 @@ pub(crate) struct Lease {
     asked: Duration,
     /// The router takes no lease with an end, so this entry stays until it is removed.
     permanent: bool,
+    /// This run added the entry. A router may shorten or drop its name, so from here on the
+    /// client and port alone say it is ours.
+    added: bool,
 }
 
 /// Why an external port was not taken.
@@ -100,7 +103,8 @@ impl Lease {
             Ok(entry) => {
                 let ours = tag(&entry, "NewInternalClient") == Some(&self.local.to_string())
                     && tag(&entry, "NewInternalPort") == Some(&self.port.to_string())
-                    && tag(&entry, "NewPortMappingDescription") == Some(DESCRIPTION);
+                    && (self.added
+                        || tag(&entry, "NewPortMappingDescription") == Some(DESCRIPTION));
                 if ours { Ok(true) } else { Err(Claim::Held) }
             }
             Err(Some(NO_SUCH_ENTRY)) => Ok(false),
@@ -140,7 +144,10 @@ impl Lease {
             added = self.add(0);
         }
         match added {
-            Ok(()) => Ok(()),
+            Ok(()) => {
+                self.added = true;
+                Ok(())
+            }
             Err(Some(CONFLICT)) => Err(Claim::Held),
             Err(code) => {
                 log::debug!("router: UPnP refused the mapping: {code:?}");
@@ -173,6 +180,7 @@ pub(crate) fn map(router: &Router, local: Ipv4Addr, port: u16, asked: Duration) 
         external_port: port,
         asked,
         permanent: false,
+        added: false,
     };
     for _ in 0..=OTHER_PORTS {
         match lease.claim() {
