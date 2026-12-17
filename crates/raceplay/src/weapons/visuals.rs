@@ -61,7 +61,7 @@ impl RaceSim {
     /// The trip's length: the two craft's gap along the course
     /// (`oag_weapons::projectile::leach_beam::trip::gap`), the length the
     /// simulation's own trip reads.
-    fn leach_trip_gap(&self, beam: oag_weapons::projectile::leach_beam::Beam) -> f32 {
+    pub(crate) fn leach_trip_gap(&self, beam: oag_weapons::projectile::leach_beam::Beam) -> f32 {
         let ships = &self.world.ships;
         oag_weapons::projectile::leach_beam::trip::gap(
             ships[beam.owner as usize].standing.progress,

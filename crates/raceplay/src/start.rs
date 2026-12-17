@@ -1093,6 +1093,7 @@ impl Race {
                     .map(missile_blast::streaks::Streaks::new),
                 missile_smoke: missile_trail.map(crate::missile_smoke::Smoke::new),
                 wingtip: wingtip.map(crate::wingtip::Contrails::new),
+                leach_balls: crate::leach_balls::Balls::default(),
                 leach_ball_elapsed: [0.0; oag_weapons::projectile::leach_beam::POOL_SIZE],
                 plasma_blasts: [None; blast_models::PLASMA_BLAST_SLOTS],
                 bomb_blasts: [None; bomb_blast::BOMB_BLAST_SLOTS],

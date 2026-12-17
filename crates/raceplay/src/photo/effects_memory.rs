@@ -54,7 +54,7 @@ sort_fields! {
         engine_flare, projectile_flare, projectile_flare_orbit, plasma_launch,
         quake_effect, emp_effect, emp_fork_effect, quake_point, quake_surface, repulser_effects, repulser_fields, emp_repulsor,
         leach_beam_effect, leach_charge_effect, leach_beam_ribbon, leach_beam_rng,
-        leach_ball_elapsed, leach_strip, magstrip_wake, mag_floor_fx,
+        leach_ball_elapsed, leach_balls, leach_strip, magstrip_wake, mag_floor_fx,
         rocket_smoke, missile_smoke, wingtip,
         plasma_blasts, bomb_blasts, hd_bomb_blasts, hd_missile_blasts, hd_missile_streaks,
         disruptor_halos, disruptor_craft, screen_flash, craft_flashes, zone_end, ship_debris,

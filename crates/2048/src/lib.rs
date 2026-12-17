@@ -714,6 +714,11 @@ const EFFECTS: oag_title::Effects = {
                 Origin::InheritedFrom("Wipeout HD"),
             ),
         )
+        // The LeachBeam's balls are an effect here, not HD's model (`leach-balls.md`).
+        .with(
+            Trigger::LeachbeamBall,
+            EffectSpec::new(engine_effects::LEACHBEAM_BALL_EFFECT, Origin::Measured),
+        )
         // `Ship_PlayDestroyExplosion` names `WO_SHIP_EXPLOSION` on entering state 4, and
         // `ShipDamageFx_Update`'s death branch the plume on state 5; the twins name both
         // (`ship-destroy.md`, rows 2 and 10). Pulse's two per-locator wreck effects are not

@@ -178,13 +178,27 @@ fn a_2048_leach_beam_lays_its_launch_element_while_the_ball_flies() {
     for _ in 0..oag_race::COUNTDOWN_TICKS + 60 {
         race.tick(&PlayerInputs::single(InputSnapshot::EMPTY));
     }
+    check_a_held_ball_grows_and_goes(&mut race);
     assert!(race.core.sim.force_leach_lock(0, 1), "a locked beam arms");
     let (mut laid_ticks, mut after_ball) = (0, false);
+    let mut balls = std::collections::BTreeMap::new();
     for _ in 0..120 {
+        // The grid is longer than the beam's range: the target is held ahead of the shooter.
+        let body = race.core.sim.world.ships[0].physics.body;
+        race.core.sim.world.ships[1].physics.body.position = body.position + body.forward() * 40.0;
         race.tick(&PlayerInputs::single(InputSnapshot::EMPTY));
+        let (on_beams, _, particles) = race.leach_balls_for_tests();
         let Some(beam) = race.core.sim.world.leach_beams.iter().flatten().next() else {
             continue;
         };
+        if beam.disconnected_at.is_none() {
+            let state = match beam.age {
+                age if age < 0.4 => "flight",
+                age if age < 0.7 => "return",
+                _ => "held",
+            };
+            balls.entry(state).or_insert((on_beams, 0)).1 += particles;
+        }
         if beam.age < 0.4 && race.leach_launch_live() {
             laid_ticks += 1;
         }
@@ -195,4 +209,40 @@ fn a_2048_leach_beam_lays_its_launch_element_while_the_ball_flies() {
         "the ball laid the element on {laid_ticks} ticks"
     );
     assert!(after_ball, "the element is gone when the ball lands");
+    // `0x811ebda8`: the flying ball, then the returning one with a ball at each end of the strip,
+    // then the drain trip's with the same two.
+    let count = |state| balls.get(state).map(|(count, _)| *count);
+    assert_eq!(
+        ["flight", "return", "held"].map(count),
+        [Some(1), Some(3), Some(3)]
+    );
+    assert!(
+        balls.values().all(|(_, p)| *p > 0),
+        "no particles: {balls:?}"
+    );
+    race.core.sim.world.leach_beams = Default::default();
+    race.tick(&PlayerInputs::single(InputSnapshot::EMPTY));
+    let (on_beams, _, particles) = race.leach_balls_for_tests();
+    assert_eq!((on_beams, particles), (0, 0), "the balls die with the beam");
+}
+
+/// A craft that takes a LeachBeam carries a ball until 0.6 s after the weapon is gone
+/// (`0x811eacf0`, `0x811ec0ae`).
+fn check_a_held_ball_grows_and_goes(race: &mut race::Race) {
+    let held = |race: &race::Race| race.leach_balls_for_tests().1;
+    let others = held(race);
+    race.core.sim.world.ships[0].pickup.weapon = Some(oag_tables::weapons::Weapon::LeachBeam);
+    let step = |race: &mut race::Race, ticks: usize| {
+        for _ in 0..ticks {
+            race.tick(&PlayerInputs::single(InputSnapshot::EMPTY));
+        }
+    };
+    step(race, 30);
+    assert_eq!(held(race), others + 1, "the held ball");
+    assert!(race.leach_balls_for_tests().2 > 0, "the held ball emits");
+    race.core.sim.world.ships[0].pickup.weapon = None;
+    step(race, 30);
+    assert_eq!(held(race), others + 1, "still shrinking at 0.5 s");
+    step(race, 10);
+    assert_eq!(held(race), others, "gone after 0.6 s");
 }
