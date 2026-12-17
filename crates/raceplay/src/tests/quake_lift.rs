@@ -314,19 +314,30 @@ fn every_2048_and_omega_rig_moves_by_the_craft_up_times_the_lift_and_does_not_tu
 }
 
 /// The spring follows the craft's body, which the wave does not move: the lift is added to what
-/// it leaves and never fed back, so it arrives and goes without lag.
+/// it leaves and never fed back, so it arrives and goes without lag. The wave is the craft's own,
+/// which lifts it and does not hit it, so nothing else tells the two races apart.
 #[test]
 fn the_chase_spring_never_sees_the_lift() {
-    let sprung = |lift: f32| {
+    let flown = |waved: bool| {
         let mut race = quake_race();
         race.core.sim.quake_hit = oag_2048::TITLE.weapons.quake_hit;
-        race.core.sim.world.ships[0].quake_lift = lift;
-        (0..6)
+        if waved {
+            let mut wave = wave_on_the_player(&race, 0.3);
+            wave.owner = 0;
+            race.core.sim.world.quake = Some(wave);
+        }
+        let mut peak = 0.0f32;
+        let sprung: Vec<_> = (0..6)
             .map(|_| {
                 race.tick(&PlayerInputs::default());
+                peak = peak.max(race.core.sim.world.ships[0].quake_lift);
                 race.view.camera.sprung_eye()
             })
-            .collect::<Vec<_>>()
+            .collect();
+        (sprung, peak)
     };
-    assert_eq!(sprung(0.0), sprung(8.0));
+    let (still, _) = flown(false);
+    let (ridden, peak) = flown(true);
+    assert!(peak > 5.0, "the wave lifted the craft by {peak} only");
+    assert_eq!(still, ridden);
 }
