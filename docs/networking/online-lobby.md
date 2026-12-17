@@ -1932,9 +1932,10 @@ share a room whose race their machine cannot load. The client answers this alone
   AGAIN. The lobby starts no race with a member who is not ready, so START is refused with
   `waiting for: NAME`.
 - **Ship variant.** Plain HD loads a seat flying a Fury variant without complaint and races it
-  differently: with `Triakis_c1` the state differs from the disc's at tick 0, with `Feisar_c1` not
-  until tick 272 (both in `extract_ground_truth::plain_hd_and_fury_race_alike_on_the_circuits_they_share`,
-  two seats on the install's last circuit), so a check of the first tick is not enough. The boot records
+  differently. With `Feisar_c1` the state matches the disc's until tick 272
+  (`extract_ground_truth::plain_hd_and_fury_race_alike_on_the_circuits_they_share`, two seats on the
+  install's last circuit; the same test asserts that a `_c1` seat of the first team diverges on the
+  first circuit), so a check of the first tick is not enough. The boot records
   the variants a source does not ship (`catalogue::Team::absent_variants`, all 24 on plain HD, none on
   the Fury disc, 2048, Omega, Pulse or Pure), and the same hold applies when somebody else in the room
   flies one. The line is `SOMEONE PICKED A SHIP YOU DON'T HAVE`; it clears, and the client readies
