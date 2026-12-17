@@ -695,7 +695,13 @@ impl Join {
         let mut hint = Draw::plain(
             layout.text_x,
             hint_y,
-            layout.scale * 0.6,
+            // Why the screen is up has to read at a glance. A blocked title's rows are boxed,
+            // so bare text at their size is still plainly not a row.
+            if !self.actions.is_empty() && layout.blocks.is_some() {
+                layout.scale
+            } else {
+                layout.scale * 0.6
+            },
             hint_ink.unwrap_or_else(|| skin.normal()),
             Align::Left,
             match self.hover {
@@ -703,7 +709,7 @@ impl Join {
                 _ => self.labels.hint.clone(),
             },
         );
-        if layout.hint_wraps
+        if (layout.hint_wraps || !self.actions.is_empty())
             && let Draw::Text { wrap_width, .. } = &mut hint
         {
             *wrap_width = Some(layout.right_x - layout.text_x);

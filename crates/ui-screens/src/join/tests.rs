@@ -722,3 +722,28 @@ fn a_screen_of_actions_says_why_under_its_rows_with_the_cursor_on_the_first() {
     };
     assert!(y_of("PRESS A BUTTON TO JOIN") > y_of("BACK"));
 }
+
+#[test]
+fn a_blocked_title_says_why_at_the_rows_own_size() {
+    let join = Join::new(labels(), 0).with_actions(vec!["TRY AGAIN".into()]);
+    let scales = |skin: &Skin| {
+        let drawn = join.body(skin, &block_frame());
+        let of = |said: &str| {
+            drawn
+                .iter()
+                .find_map(|draw| match draw {
+                    Draw::Text { text, scale, .. } if text == said => Some(*scale),
+                    _ => None,
+                })
+                .unwrap_or_else(|| panic!("{said} is not drawn"))
+        };
+        (of("PRESS A BUTTON TO JOIN"), of("TRY AGAIN"))
+    };
+    let (why, row) = scales(&hd_skin());
+    assert!((why - row).abs() < f32::EPSILON, "HD: {why} against {row}");
+    let (why, row) = scales(&skin());
+    assert!(
+        why < row,
+        "a bare title keeps the reason apart from its rows"
+    );
+}
