@@ -188,3 +188,48 @@ fn a_zone_craft_comes_apart_in_a_ring() {
         );
     }
 }
+
+/// The pick-up bursts' rings go inwards riding the craft, and the view from inside it draws none.
+#[test]
+fn an_absorb_ring_rides_its_locator() {
+    let mut race = ringed(Some(laws()));
+    let local = Vec3::new(1.0, 0.5, -2.0);
+    race.view.absorb_anchors = vec![vec![local]];
+    let pool = race.view.shockwaves.as_mut().expect("a pool");
+    pool.raise_absorb(0, 0, Vec3::ZERO);
+    race.core.sim.world.ships[0].physics.body.position = AT;
+    race.view.advance_shockwaves(&race.core);
+    let at = crate::model_matrix_of(&race.core.sim.world.ships[0]).transform_point3(local);
+    assert_eq!(live(&race), [(laws().absorb, at)]);
+    assert_eq!(drawn(&race), 1);
+    race.view.camera_view = oag_display::display::CameraView::Internal;
+    assert_eq!(drawn(&race), 0);
+}
+
+/// A frame between two ticks draws a ring between its two states, and the same one however often
+/// it is drawn: a paused race's ring stands still.
+#[test]
+fn a_ring_is_drawn_between_ticks_and_stands_while_paused() {
+    let mut race = ringed(Some(laws()));
+    race.view
+        .ignite_blast(&race.core, Weapon::Bomb, AT, None, Quat::IDENTITY);
+    for _ in 0..10 {
+        race.tick(&oag_gameplay::PlayerInputs::none());
+    }
+    let outer = |race: &mut Race, alpha: f32| {
+        race.set_draw_alpha(alpha);
+        let (rings, _) = race.shockwave_rings(Mat4::IDENTITY).expect("two");
+        rings[1].radii[3]
+    };
+    let (start, half, end) = (
+        outer(&mut race, 0.0),
+        outer(&mut race, 0.5),
+        outer(&mut race, 1.0),
+    );
+    assert!(start < half && half < end, "{start} {half} {end}");
+    let law = laws().bomb[1];
+    let dt = race.core.sim.dt();
+    let due = |ticks: f32| law.at(ticks * dt).expect("live").shape.radii[3];
+    assert!((start - due(9.0)).abs() < 1e-3 && (end - due(10.0)).abs() < 1e-3);
+    assert_eq!(outer(&mut race, 0.5), half);
+}
