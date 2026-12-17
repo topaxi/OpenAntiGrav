@@ -171,4 +171,86 @@ fn a_craft_over_a_magstrip_draws_the_arc_wake() {
     }
     println!("first tick a craft is over a strip with the wake drawn: {drawn:?}");
     assert!(drawn.is_some(), "no craft drew an arc within 2400 ticks");
+    check_a_beam_raises_its_bursts(&mut race);
+    check_hits_smoke_and_a_blast_throws_its_rays_late(&mut race);
+}
+
+/// `LeachBeam_Update` (`0x0136a490`) raises the launch, both hits and the break in an HD-lineage
+/// mode too, and each plays Omega's own file.
+fn check_a_beam_raises_its_bursts(race: &mut oag_raceplay::Race) {
+    use oag_title::Trigger;
+    race.core.sim.world.leach_beams = Default::default();
+    for _ in 0..60 {
+        race.tick(&PlayerInputs::none());
+    }
+    let before = race.leach_bursts_for_tests();
+    assert!(race.core.sim.force_leach_lock(0, 1), "a locked beam arms");
+    let triggers = [
+        Trigger::LeachbeamLaunch,
+        Trigger::LeachbeamHitTarget,
+        Trigger::LeachbeamBreak,
+        Trigger::LeachHitSpark,
+    ];
+    let mut particles = [0; 4];
+    for tick in 0..140 {
+        if tick == 120 {
+            race.core.sim.world.leach_beams = Default::default();
+        }
+        // Held ahead of the shooter: a beam out of range or sight breaks before it drains.
+        let body = race.core.sim.world.ships[0].physics.body;
+        race.core.sim.world.ships[1].physics.body.position = body.position + body.forward() * 12.0;
+        race.tick(&PlayerInputs::none());
+        for (most, trigger) in particles.iter_mut().zip(triggers) {
+            *most = race.effect_places_for_tests(trigger).1.max(*most);
+        }
+    }
+    let after = race.leach_bursts_for_tests();
+    assert!(
+        after
+            .iter()
+            .zip(before)
+            .zip([1, 2, 1])
+            .all(|((now, then), due)| now - then >= due),
+        "{before:?} to {after:?}"
+    );
+    assert!(particles.iter().all(|most| *most > 0), "{particles:?}");
+}
+
+/// `0x0173c810` smokes a hit craft by its shield, and the blast (`0x01385830`) raises its rays
+/// half a second in, where 2048's own events raise them with the ring.
+fn check_hits_smoke_and_a_blast_throws_its_rays_late(race: &mut oag_raceplay::Race) {
+    use oag_core::math::{Quat, Vec3};
+    use oag_tables::weapons::Weapon;
+    use oag_title::Trigger;
+    let seen =
+        |race: &oag_raceplay::Race, trigger| !race.effect_places_for_tests(trigger).0.is_empty();
+    for (shield, trigger) in [
+        (90.0, Trigger::DamageMild),
+        (55.0, Trigger::DamageModerate),
+        (20.0, Trigger::DamageCritical),
+    ] {
+        race.core.sim.world.ships[1].physics.shield = shield;
+        race.core.sim.world.ships[1].physics.shield_pickup_timer = 0.0;
+        race.force_weapon_hit(1);
+        assert!(seen(race, trigger), "{trigger:?} at {shield}");
+    }
+    let at = race.core.sim.world.ships[0].physics.body.position + Vec3::Y * 40.0;
+    assert!(
+        race.core
+            .sim
+            .world
+            .projectiles
+            .lay(Weapon::Bomb, at, 7, 20.0, Quat::IDENTITY)
+    );
+    let home = race.core.sim.world.ships[1].physics.body;
+    race.core.sim.world.ships[1].physics.body.position = at;
+    race.tick(&PlayerInputs::none());
+    race.core.sim.world.ships[1].physics.body = home;
+    let mut after = 0;
+    while !seen(race, Trigger::BombRays) {
+        assert!(after < 60, "no rays a second after the blast");
+        race.tick(&PlayerInputs::none());
+        after += 1;
+    }
+    assert!((28..=32).contains(&after), "the rays came {after} ticks in");
 }

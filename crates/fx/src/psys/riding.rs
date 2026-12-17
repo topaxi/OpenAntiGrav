@@ -58,4 +58,13 @@ impl Stage {
         self.instance(playing)
             .is_some_and(|instance| instance.system.is_emitting())
     }
+
+    /// Whether `playing` is an instance of `effect` - for an owner whose weapon changes which
+    /// effect it rides. `false` on a stale handle.
+    #[must_use]
+    pub fn plays(&self, playing: Playing, effect: &std::sync::Arc<Effect>) -> bool {
+        self.instance(playing)
+            .and_then(|instance| instance.effect.as_ref())
+            .is_some_and(|own| std::sync::Arc::ptr_eq(own, effect))
+    }
 }

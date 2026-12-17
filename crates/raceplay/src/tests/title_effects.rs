@@ -13,11 +13,15 @@ const ALL: [&Title; 5] = [
 ];
 
 /// The triggers a title answers for itself; the rest are the engine's.
-const OWN: [Trigger; 28] = [
+const OWN: [Trigger; 32] = [
     Trigger::LeachbeamBall,
+    Trigger::LeachbeamLaunch,
+    Trigger::LeachbeamHitTarget,
+    Trigger::LeachbeamBreak,
     Trigger::PlasmaCharging,
     Trigger::PlasmaLaunch,
     Trigger::BombGlow,
+    Trigger::BombGlowFast,
     Trigger::DisruptorHead,
     Trigger::DisruptorExplo,
     Trigger::DisruptorLaunch,
@@ -113,24 +117,25 @@ fn each_trigger_is_answered_by_exactly_the_titles_that_read_it() {
         has(Trigger::LeachbeamBall),
         [false, false, false, true, false]
     );
-    assert_eq!(
-        has(Trigger::LeachHitSpark),
-        [true, false, true, false, false]
-    );
+    // `LeachBeam_Update` raises them on 2048 (`0x811e9984`) and Omega (`0x0136a490`) in every
+    // mode; HD's spawners are read and nothing is known to call them.
+    for leach in [
+        Trigger::LeachbeamLaunch,
+        Trigger::LeachbeamHitTarget,
+        Trigger::LeachbeamBreak,
+    ] {
+        assert_eq!(has(leach), [false, false, false, true, true], "{leach:?}");
+    }
+    assert_eq!(has(Trigger::LeachHitSpark), [true, false, true, true, true]);
     assert_eq!(has(Trigger::WeaponSpark), [false, false, true, true, true]);
     assert_eq!(has(Trigger::ShieldAbsorb), [true, true, true, true, true]);
-    // `ShipDamageFx_Update_q` is read on HD alone; 2048 and Omega are
-    // "checked, applies, not wired" (their trigger unread).
+    // `ShipDamageFx_Update`, read on HD, 2048 (`0x81271a50`) and Omega (`0x0173c810`).
     for damage in [
         Trigger::DamageMild,
         Trigger::DamageModerate,
         Trigger::DamageCritical,
     ] {
-        assert_eq!(
-            has(damage),
-            [false, false, true, false, false],
-            "{damage:?}"
-        );
+        assert_eq!(has(damage), [false, false, true, true, true], "{damage:?}");
     }
     // Pure runs Pulse's node loop but has no `WO_SHIP_EXPLOSION`; HD, 2048 and Omega read none.
     for wreck in [Trigger::WreckNode, Trigger::WreckSparks] {
@@ -158,9 +163,19 @@ fn each_trigger_is_answered_by_exactly_the_titles_that_read_it() {
     ] {
         assert_eq!(has(big), [false, true, false, false, false], "{big:?}");
     }
-    // `NormalBombBlast_Update` (HD, `0x001503d8`) spawns it; no other title's
-    // blast does.
-    assert_eq!(has(Trigger::BombRays), [false, false, true, false, false]);
+    // `NormalBombBlast_Update` (HD `0x001503d8`, 2048 `0x811d9cd0`, Omega in `0x01385830`)
+    // spawns it.
+    assert_eq!(has(Trigger::BombRays), [false, false, true, true, true]);
+    // Pure's `WO_BOMB_GLOW`, 2048's `WO_BOMB_HALO`, and the fast one 2048 swaps it for.
+    assert_eq!(has(Trigger::BombGlow), [false, true, false, true, false]);
+    assert_eq!(
+        has(Trigger::BombGlowFast),
+        [false, false, false, true, false]
+    );
+    assert_eq!(
+        ALL.map(|t| t.effects.bomb_effects.is_some()),
+        [false, false, false, true, false]
+    );
     // `Plasma_Init` and `Plasma_Launch` (HD, `0x00120fe8`, `0x0011f810`) name them; 2048 and
     // Omega ship the files and are "checked, applies, not wired".
     for plasma in [Trigger::PlasmaCharging, Trigger::PlasmaLaunch] {
@@ -194,9 +209,8 @@ fn each_trigger_is_answered_by_exactly_the_titles_that_read_it() {
         has(Trigger::DetonatorCannonSparks),
         [true, false, true, true, true]
     );
-    // Pure's laid Bomb glow and Disruptor bolt are read on its executable alone.
+    // Pure's Disruptor bolt is read on its executable alone.
     for own in [
-        Trigger::BombGlow,
         Trigger::DisruptorHead,
         Trigger::DisruptorExplo,
         Trigger::DisruptorLaunch,
@@ -438,8 +452,9 @@ fn a_race_loads_each_name_of_its_own_table_once_and_the_superset_covers_every_ti
     // big-blast names; 50 with Pure's Bomb glow and Disruptor head and explosion; 51 with its
     // Disruptor launch; 53 with HD's Plasma wind-up and release; 54 with HD's death plume; 58 with
     // HD's four Detonator names; 59 with HD's thrown-piece fire; 60 with HD's EMP wave; 62 with Pure's track-hit debris and VR Quake;
-    // 63 with 2048's Zone blast; 64 with its LeachBeam ball.
-    assert_eq!(crate::RACE_EFFECTS.len(), 64);
+    // 63 with 2048's Zone blast; 64 with its LeachBeam ball; 67 with the beam's launch, hit and break;
+    // 69 with its Bomb's two halos.
+    assert_eq!(crate::RACE_EFFECTS.len(), 69);
 }
 
 #[test]
@@ -514,13 +529,12 @@ fn no_title_labels_a_present_effect_chosen_and_the_others_are_measured_or_inheri
     // What a title takes from another's measured law instead of reading its own, and from whom.
     let inherited = |title: &Title, trigger: Trigger| match (title.name, trigger) {
         (n, Trigger::HitSpark) if n == oag_pure::TITLE.name => Some("Wipeout Pulse"),
-        (
-            n,
-            Trigger::ShieldAbsorb
-            | Trigger::WeaponSpark
-            | Trigger::WreckExplosion
-            | Trigger::WreckPlume,
-        ) if n == oag_2048::TITLE.name || n == oag_omega::TITLE.name => Some("Wipeout HD"),
+        (n, Trigger::ShieldAbsorb | Trigger::WreckExplosion | Trigger::WreckPlume)
+            if n == oag_2048::TITLE.name || n == oag_omega::TITLE.name =>
+        {
+            Some("Wipeout HD")
+        }
+        (n, Trigger::WeaponSpark) if n == oag_omega::TITLE.name => Some("Wipeout HD"),
         _ => None,
     };
     // Pulse ships no Detonator: which of its effects answers the mode's triggers is this

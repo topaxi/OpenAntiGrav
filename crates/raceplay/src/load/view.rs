@@ -1166,6 +1166,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         screen_flash: craft_title.looks.measured_draws.applies(craft_platform),
         quake_flash: craft_title.effects.quake_look.flash,
         craft_blast_carry: craft_title.effects.craft_blast_carry.is_some(),
+        bomb_effects: craft_title.effects.bomb_effects,
         absorb_burst,
         absorb_anchors,
         hit_spark_anchors: super::hit_sparks::anchors(craft_title, &liveries),

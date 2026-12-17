@@ -334,7 +334,7 @@ fn bomb_frame(up: Vec3) -> [Vec3; 3] {
 
 /// `Start`'s camera frame: `z` the camera's back axis, `y` the bomb's up with
 /// `z` removed, `x = y x z` (`0x00151538`).
-fn camera_frame(up: Vec3, back: Vec3) -> [Vec3; 3] {
+pub(crate) fn camera_frame(up: Vec3, back: Vec3) -> [Vec3; 3] {
     let z = back.normalize_or_zero();
     let y = (up - z * up.dot(z)).normalize_or_zero();
     if y == Vec3::ZERO || z == Vec3::ZERO {

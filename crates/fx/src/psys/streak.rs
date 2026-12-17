@@ -127,7 +127,7 @@ impl Effect {
         if !kept.templates {
             self.mute_templates();
         }
-        self.mute_rotation(kept.templates);
+        self.keep_rotation(kept.templates, kept.rolled_quads);
         self.play_size_steps(kept.stepped_size);
     }
 
@@ -158,6 +158,9 @@ pub struct Kept {
     /// The size block stepped one baked segment per update ([`super::stepped`]):
     /// `oag_title::Effects::stepped_size`.
     pub stepped_size: bool,
+    /// An emitter's own class-3 particles keep their roll and aspect, as a true rectangle
+    /// ([`super::roll`]): `oag_title::Effects::rolled_quads`.
+    pub rolled_quads: bool,
     /// The class-7 capped bar ([`StreakDraw::Capped`]), where an effect's own emitters author
     /// it: `oag_title::Effects::capped_bars`.
     pub capped: bool,
@@ -171,6 +174,7 @@ impl Kept {
         flipbooks: false,
         size_ramps: false,
         stepped_size: false,
+        rolled_quads: false,
         capped: false,
     };
 
@@ -183,6 +187,7 @@ impl Kept {
             flipbooks: false,
             size_ramps: false,
             stepped_size: false,
+            rolled_quads: false,
             capped: false,
         }
     }

@@ -308,3 +308,10 @@
 
 0x015c7230	function	GameModeBase_Apply	85	grid-shuffle.md
 0x015c2eb0	function	GameModeBase_CreateGrid	85	grid-shuffle.md
+
+# LeachBeam effects: the twins of 2048's (../vita-2048-eu-v104/leach-balls.md)
+0x0136a490	function	LeachBeam_Update	85	../vita-2048-eu-v104/leach-balls.md
+0x0136ea80	function	LeachBeam_SpawnLaunchEffect	85	../vita-2048-eu-v104/leach-balls.md
+0x0136dba0	function	LeachBeam_SpawnHitTargetEffect	85	../vita-2048-eu-v104/leach-balls.md
+0x0136df30	function	LeachBeam_SpawnBreakEffect	85	../vita-2048-eu-v104/leach-balls.md
+0x0173c810	function	ShipDamageFx_Update	85	../vita-2048-eu-v104/bomb-and-hit-effects.md

@@ -1,6 +1,9 @@
-//! HD's damage smoke: what a craft trails after a weapon hit leaves it hurt.
+//! HD's and 2048's damage smoke: what a craft trails after a weapon hit leaves it hurt.
 //!
 //! # Recovered (HD, PS3)
+//!
+//! 2048's `0x81271a50` is the same function, thresholds and hold included
+//! (`docs/ghidra/functions/vita-2048-eu-v104/bomb-and-hit-effects.md`).
 //!
 //! `ShipDamageFx_Update_q` (`0x002a17e8`) is called from the weapon branch of
 //! HD's damage function (`0x000e7760`, `source == 2`, the shield still above
@@ -18,7 +21,7 @@
 //! The smoke is therefore per hit and not a level: nothing replays it while the
 //! craft simply flies, and a recharge draws nothing. A state change ends the previous state's
 //! smoke outright, particles included (`0x002a1994`), and every smoke carries the craft's
-//! velocity (`0x002a1c18`; `docs/ghidra/functions/ps3-hdfury-eu/particle-triggers.md`, "the
+//! velocity, the critical one's negated (`0x002a1c18`, `0x002a1ae8`; `docs/ghidra/functions/ps3-hdfury-eu/particle-triggers.md`, "the
 //! damage smoke re-read").
 //!
 //! # Chosen, not measured
@@ -104,6 +107,17 @@ impl State {
             Self::Moderate => &[Trigger::DamageModerate],
             Self::Critical => &[Trigger::DamageCritical, Trigger::DamageModerate],
         }
+    }
+}
+
+/// How many times over the craft's velocity a state's effect carries: the critical one is handed
+/// it negated (HD `0x002a1ae8`, 2048 `0x81271d1c`), so it is thrown back off the craft.
+#[must_use]
+fn carried(trigger: Trigger) -> f32 {
+    if trigger == Trigger::DamageCritical {
+        -1.0
+    } else {
+        1.0
     }
 }
 
@@ -219,7 +233,8 @@ impl RaceView {
                 self.kill_state_smoke(slot);
             }
             if let Some(playing) = self.stage.play_riding(&effect, at, 1.0) {
-                self.stage.carry(playing, &effect, velocity);
+                self.stage
+                    .carry(playing, &effect, velocity * carried(trigger));
                 self.damage_fx.riding.push(Riding {
                     slot,
                     playing,

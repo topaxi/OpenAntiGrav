@@ -28,6 +28,31 @@ earlier scan for `1/3` as a data literal found nothing.
 Confidence **88**: the three rules and their order are the same instruction shapes as HD's SPU
 job and Omega's CPU twin, read here in two functions. Not seen live.
 
+## The roll and the aspect
+
+Read 2026-12-17 in the same builder and in the particle init, `Psys_InitParticle` (`0x812aa6ac`).
+
+- **Quad** (`0x8128e100`): with `w = size * emitter[+0x4c8]` and `h = size`, the four corners
+  `(+-w, +-h)` are turned by the particle's own angle (`particle + 0x28`) and added to the view-space
+  centre: `(-w, h)` goes to `(-w cos + h sin, h cos + w sin)`. A true rectangle, as Pulse draws a sprite
+  template; Pulse draws an emitter's own particle as a sheared square instead.
+- **Start:** `U(-pi, pi)` under emitter flag `0x4`, else 0.
+- **Rate:** the `+0x698` channel (mode at `+0x69c`), drawn once at spawn for a constant or random
+  channel and 0 for a keyframed one; flag `0x8` negates it on half the particles.
+
+Confidence 85 for the quad and the start, 80 for the rate: where the update adds it to the angle was not
+read, and Pulse's per-tick step is used. **The stills agree:** the LeachBeam's `WO204_Spark_Mote` sprite
+holds a mote stretched eight times in width, and its emitters author an aspect of `0.125`, so only with
+the aspect are they round.
+
+Wired as `oag_title::Effects::rolled_quads`, for every billboard emitter of 2048, because one builder
+serves them all. **Omega: checked, applies, not wired.** Its `Particle_PushQuadBatch`
+(patch 1.07 `0x0175f540`) takes the sine and cosine of `particle + 0x30` (calls `0x0175f8b9` and
+`0x0175f8d5`) and multiplies them into `(-w, -h, w, h)`, with `w` the emitter's `+0x4c8` times the size
+(`0x0175f90c`). Confidence 80; its start and rate were not read. **HD: the half width is the same
+([particle-render.md](../ps3-hdfury-eu/particle-render.md)), the turn was not looked for**; next to read is
+the SPU job on that page. Both draw upright squares here, and turning it on would move HD's paired frames.
+
 ## The data
 
 Every billboard emitter (render modes 1 to 4) of 2048's `.pob` files authors a positive cap in
@@ -40,6 +65,7 @@ Every billboard emitter (render modes 1 to 4) of 2048's `.pob` files authors a p
 | --- | --- | --- | --- |
 | `0x8128ceca` | function | `Particle_PushScaledQuadBatch` | 75 |
 | `0x8128e100` | function | `Particle_PushQuadBatch` | 75 |
+| `0x812aa6ac` | function | `Psys_InitParticle` | 85 |
 
 75 for both: each is read to its last submit call and builds four-vertex particle quads from
 the pool with the law above; the names follow Omega's `Particle_PushQuadBatch`

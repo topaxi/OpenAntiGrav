@@ -123,6 +123,8 @@ pub struct ViewSetup {
     /// Whether a Rocket's craft blast carries the struck craft's velocity
     /// (`oag_title::Effects::craft_blast_carry`).
     pub craft_blast_carry: bool,
+    /// How this title's Bomb plays its effects (`oag_title::Effects::bomb_effects`).
+    pub bomb_effects: Option<oag_title::BombEffects>,
     /// How this title staggers `WO_WEAPON_ABSORB` over a hull, or `None` on a
     /// title whose absorb path is unread. See `race::absorb`.
     pub absorb_burst: Option<oag_title::Burst>,
@@ -435,6 +437,7 @@ impl ViewSetup {
             screen_flash: false,
             quake_flash: false,
             craft_blast_carry: false,
+            bomb_effects: None,
             absorb_burst: None,
             absorb_anchors: Vec::new(),
             hit_spark_anchors: Vec::new(),

@@ -255,6 +255,12 @@ pub const BOMB_SMOKERING_EFFECT: &str = "WO_BOMB_SMOKERING";
 /// Pure's alone: Pulse's `Bomb_Init` is not read for it.
 pub const BOMB_GLOW_EFFECT: &str = "WO_BOMB_GLOW";
 
+/// [`Trigger::BombGlow`] on 2048, whose executable does not carry [`BOMB_GLOW_EFFECT`]'s name.
+pub const BOMB_HALO_EFFECT: &str = "WO_BOMB_HALO";
+
+/// [`Trigger::BombGlowFast`].
+pub const BOMB_HALO_FAST_EFFECT: &str = "WO_BOMB_HALO_FAST";
+
 /// A Disruptor bolt in flight, attached to the projectile's matrix:
 /// `Disruptor_Init` (`0x08859010`), fourcc `DIHE`, confidence 80. Pure's alone.
 pub const DISRUPTOR_HEAD_EFFECT: &str = "WO_DISRUPTOR_HEAD";
@@ -405,6 +411,17 @@ pub const LEACHBEAM_ABSORB_EFFECT: &str = "WO_LEACHBEAM_ABSORB";
 /// 2048's LeachBeam ball, the effect its own events raise where an HD-lineage mode shows the ball
 /// model (`0x811ebda8`, `docs/ghidra/functions/vita-2048-eu-v104/leach-balls.md`).
 pub const LEACHBEAM_BALL_EFFECT: &str = "WO_LEACHBEAM_BALL";
+
+/// What a LeachBeam raises at the firing craft's muzzle on its first update, riding the held
+/// ball's place (`0x811ec6c8`, same page).
+pub const LEACHBEAM_LAUNCH_EFFECT: &str = "WO_LEACHBEAM_LAUNCH";
+
+/// What its ball raises on the target when it lands and on the firing craft when it is back,
+/// riding the body (`0x811ec7c6`, same page).
+pub const LEACHBEAM_HIT_TARGET_EFFECT: &str = "WO_LEACHBEAM_HIT_TARGET";
+
+/// What the beam raises on its strip when it lets go (`0x811ec6fc`, same page).
+pub const LEACHBEAM_BREAK_EFFECT: &str = "WO_LEACHBEAM_BREAK";
 
 /// What HD's Cannon throws on the craft it hits: a one-shot spark burst on the
 /// hull's `Ship Collision Fx` locator nearest the contact.

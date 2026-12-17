@@ -758,6 +758,7 @@ fn check_the_title_plays_the_wall_spark(
     let mut race = Race::start(loaded.setup, loaded.view, loaded.modules);
     check_the_wall_spark_is_the_discs_pictures(&race);
     super::lineage_bars::check_the_size_blocks_step_where_the_title_says(&race, title);
+    super::lineage_bars::check_the_quads_roll_where_the_title_says(&race, title);
     let drawn = super::lineage_bars::check_the_listed_streaks_draw_the_discs_bars(&race, title);
     assert_eq!(
         drawn.into_iter().collect::<Vec<_>>(),
@@ -806,7 +807,10 @@ fn a_2048_wall_death_plays_the_discs_spark() {
         Some(r"data\art\published\DLC1\environments\zone_1\track.vex"),
         oag_2048::TITLE,
         &[
+            "WO_BOMB_RAYS",
             "WO_CANNON_SPARKS_DETONATOR",
+            "WO_DAMAGE_CRITICAL",
+            "WO_DAMAGE_MODERATE",
             "WO_QUAKE_DETONATOR",
             "WO_ROCKET_FLARE",
             "WO_SHIP_COLL_SPARK_DAMAGE",
@@ -826,7 +830,10 @@ fn an_omega_wall_death_plays_the_discs_spark() {
         None,
         oag_omega::TITLE,
         &[
+            "WO_BOMB_RAYS",
             "WO_CANNON_SPARKS_DETONATOR",
+            "WO_DAMAGE_CRITICAL",
+            "WO_DAMAGE_MODERATE",
             "WO_MINE_EXPLO",
             "WO_PLASMA_HEAD",
             "WO_PLASMA_LIGHTNING_COLLAPSE",
@@ -837,6 +844,7 @@ fn an_omega_wall_death_plays_the_discs_spark() {
             "WO_ROCKET_FLARE",
             "WO_SHIP_COLL_SPARK_DAMAGE",
             "WO_SHIP_COLL_SPARK_NODAMAGE",
+            "WO_SHIP_SPARK_DAMAGE_LEACHBEAM",
             "WO_WEAPON_ABSORB",
         ],
     );

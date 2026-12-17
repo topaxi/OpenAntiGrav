@@ -77,3 +77,21 @@ pub(super) fn check_the_size_blocks_step_where_the_title_says(race: &Race, title
     }
     assert_eq!(seen > 0, stepped, "{}: no emitter steps", title.name);
 }
+
+/// The emitters' own quads turn and stretch where `title` sets `rolled_quads` and nowhere else;
+/// the LeachBeam's motes (aspect 0.125, `WO204_Spark_Mote`) are the ones that show it.
+pub(super) fn check_the_quads_roll_where_the_title_says(race: &Race, title: &Title) {
+    let aspects: Vec<f32> = Trigger::ALL
+        .into_iter()
+        .filter_map(|trigger| race.view.handles.get(trigger))
+        .flat_map(|effect| &effect.emitters)
+        .filter_map(|emitter| emitter.rotation.as_ref()?.rectangle_aspect())
+        .collect();
+    assert_eq!(
+        !aspects.is_empty(),
+        title.effects.rolled_quads.is_some(),
+        "{}",
+        title.name
+    );
+    assert_eq!(aspects.contains(&0.125), !aspects.is_empty());
+}

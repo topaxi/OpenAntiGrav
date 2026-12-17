@@ -102,7 +102,7 @@ pub(super) fn leach_beam_texture(
 /// (`oag_title::Effects::{sprites, extents, far_bars, pool_bars, templates}`). `walk` is the
 /// colour walk and `owner` the effects of the title whose archive `dir` is in, which is not
 /// always the one `effects` is: the particle update's own laws
-/// (`oag_title::Effects::{flipbooks, size_ramps}`) are read from it.
+/// (`oag_title::Effects::{flipbooks, size_ramps, rolled_quads}`) are read from it.
 pub(super) fn listed_particle_effect(
     archives: &mut oag_assets::Archives,
     dir: &str,
@@ -131,6 +131,7 @@ pub(super) fn listed_particle_effect(
             flipbooks: owner.flipbooks.is_some(),
             size_ramps: owner.size_ramps.is_some(),
             stepped_size: owner.stepped_size.is_some(),
+            rolled_quads: owner.rolled_quads.is_some(),
             capped: effects.capped_bars.contains(&name),
         },
     )?;

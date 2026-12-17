@@ -224,6 +224,8 @@ pub struct RaceView {
     pub(super) screen_flash: Option<oag_fx::flash::ScreenFlash>,
     /// See `options::ViewSetup::craft_blast_carry`.
     pub(super) craft_blast_carry: bool,
+    /// See `options::ViewSetup::bomb_effects`.
+    pub(super) bomb_effects: Option<oag_title::BombEffects>,
     /// The velocity a craft blast on this slot carries instead of the craft's, see
     /// [`crate::Race::force_struck_velocity`].
     pub(super) forced_blast_velocity: Option<(usize, oag_core::math::Vec3)>,
@@ -462,6 +464,8 @@ pub struct RaceView {
     pub(super) leach_ball_elapsed: [f32; oag_weapons::projectile::leach_beam::POOL_SIZE],
     /// The LeachBeam ball effects - see [`crate::leach_balls`].
     pub(super) leach_balls: crate::leach_balls::Balls,
+    /// The LeachBeam launch, hit and break effects - see [`crate::leach_bursts`].
+    pub(super) leach_bursts: crate::leach_bursts::Bursts,
     /// The Rocket's smoke ribbons - see [`crate::rocket_smoke`].
     pub(super) rocket_smoke: crate::rocket_smoke::Smoke,
     /// The Missile's ribbons, `None` where the title draws none - see

@@ -602,6 +602,7 @@ impl Race {
             self.view.advance_rocket_smoke(&self.core);
             self.push_leach_launch();
             self.advance_leach_balls();
+            self.advance_leach_bursts();
             self.view.advance_missile_smoke(&self.core);
             self.view.advance_wingtip(&self.core);
         }

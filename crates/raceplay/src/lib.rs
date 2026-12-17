@@ -276,6 +276,8 @@ pub mod launch_hover;
 #[cfg(feature = "view")]
 mod leach_balls;
 #[cfg(feature = "view")]
+mod leach_bursts;
+#[cfg(feature = "view")]
 pub mod leach_strip;
 #[cfg(feature = "view")]
 pub mod light_select;

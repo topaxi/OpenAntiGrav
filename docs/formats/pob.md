@@ -1841,8 +1841,8 @@ sweep finds them on the profile and asserts it (`WO_REPULSER`, the LeachBeam's t
   root is a class-3 billboard of extent 40; **wired 2026-12-08**: `Effects::quake_vr` swaps it in for `WO_QUAKE` on a circuit whose `<VrFx>` is non-zero (not in a Zone race, where the byte stays 0), it joins `extents`, and its look drops the lift; its `bits` emitter is the white one, undecided);
   `WO_QUAKE_NEW_ROCKS` is preloaded and never spawned, and `WO_VR_ENV_SPARK` is named by nothing (negatives, 80 and 78).
 - **2048** (11 wired rows white): tier 1 `WO_SHIP_SPARK_DAMAGE_WEAPON`; tier 2 the Missile, Cannon,
-  Mine, Rocket (track), Repulser and Shuriken effects; tier 3 the wreck plume and explosion. 32 more with
-  no trigger, among them the three `WO_DAMAGE_*` and `WO_DEBRIS_FIRE`. The collision spark pair, the
+  Mine, Rocket (track), Repulser and Shuriken effects; tier 3 the wreck plume and explosion. `WO_DEBRIS_FIRE` is
+  among those with no trigger; the three `WO_DAMAGE_*` have had theirs since 2026-12-17. The collision spark pair, the
   Plasma collapse and the Rocket flare draw bars ("The 2048 and Omega check").
 - **Omega** (25 wired rows over the two directories; 66 unwired): tier 1 `WO_SHIP_SPARK_DAMAGE_WEAPON`,
   tier 2 the rest of the weapon list above, tier 3 the wreck explosion and plume, each once per
@@ -1871,13 +1871,14 @@ left out below. `live_cap`, `per_emission`, `lifetime_ticks` and `duration_ticks
 | `WO_PLASMA_HEAD` | no streak | streak in `particles` only: `colours`, `colour_scale`, `modifiers` | 2048 **checked, differs**; Omega **ported** (HD names `WO_PLASMA_HEAD` its flare) |
 | `WO_PLASMA_LIGHTNING_EXPAND` | no streak | streak in `particles` only: `colours`, `size`, `alpha`, `colour_scale`; `shockdistort` extra | 2048 **checked, differs**; Omega **ported** |
 | `WO_CANNON_SPARKS_DETONATOR`, `WO_QUAKE_DETONATOR`, the two trail hits | listed before | listed before | **ported** already |
-| `WO_PLASMA_CHARGING`, `_LAUNCH`, `WO_SHIP_SPARK_DAMAGE_LEACHBEAM` | no streak | streaks in `particles`, but **no trigger** | **checked, differs**: nothing plays them |
-| `WO_BOMB_RAYS`, `WO_DAMAGE_MODERATE`, `WO_DAMAGE_CRITICAL` | a streak each, but **no trigger** (HD adds `BombRays` and the damage states with its own `Title` rows; neither of these two does) | the same | **checked, differs**: listing them would draw nothing; the triggers are unread |
+| `WO_PLASMA_CHARGING`, `_LAUNCH` | no streak | streaks in `particles`, but **no trigger** | **checked, differs**: nothing plays them |
+| `WO_SHIP_SPARK_DAMAGE_LEACHBEAM` | another file, no streak; `LeachHitSpark` plays it | `particles`: HD's two streaks, differing in `size`, `colour_scale` | 2048 **checked, differs**; Omega **ported** |
+| `WO_BOMB_RAYS`, `WO_DAMAGE_MODERATE`, `WO_DAMAGE_CRITICAL` | a streak each; CRITICAL's is HD's, MODERATE's `sparks` differ in `speed`, `size` and texture, the rays are another file with `FLYING_SPARKS` beside them | a streak each, HD's up to `size`, `colours` and schedule | **ported**, both; the triggers are read ([bomb-and-hit-effects.md](../ghidra/functions/vita-2048-eu-v104/bomb-and-hit-effects.md)) |
 | `WO_QUAKE` | no streak (`FIRE_STREAKS` and `SPARKS` absent) | `particles`: both streaks differ in schedule, `size`, `colour_scale` (`FIRE_STREAKS` `colours` too); `particles2048` holds neither | 2048 **checked, differs**; Omega **ported** (`particles`) |
 | `WO_MINE_EXPLO` | another file: one streak of its own, `SPARKS` | both directories carry `streaks_fat`, `plasma_core` and `sparks`, differing in `shape`, `colours`, `size`, `colour_scale`, schedule | 2048 **checked, differs**; Omega **ported**, both |
 | `WO_MISSILE_HEAD` | no streak | `sparks_out` is HD only in both; `particles` keeps `plasma_goo` | **checked, differs** (the matched emitter is `sparks_out`) |
 
-The census moves from 47 to **43** white effects on 2048 and from 107 to **91** on Omega: 4 and 16
+The census moved from 47 to **43** white effects on 2048 and from 107 to **91** on Omega with the first lists, and to **41** and **84** with the hit and Bomb effects of 2026-12-17: 4 and 16
 rows, each with `white` 0 and no missing sprite (Omega's last three are `WO_QUAKE` in `particles`
 and `WO_MINE_EXPLO` in both directories). The gated sweep asserts those counts; the disc-backed
 Detonator wall-death tests (`crates/raceplay/src/tests/lineage_bars.rs`) assert which effects draw bars.

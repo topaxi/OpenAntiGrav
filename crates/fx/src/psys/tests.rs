@@ -692,6 +692,7 @@ fn only_the_kept_templates_reset_keeps_templates_emitting_and_rolling() {
         flipbooks: false,
         size_ramps: false,
         stepped_size: false,
+        rolled_quads: false,
         bar: streak::KeptBar::No,
         templates: true,
         capped: false,

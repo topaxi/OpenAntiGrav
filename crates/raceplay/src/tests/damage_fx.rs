@@ -241,6 +241,32 @@ fn the_damage_smoke_carries_the_crafts_velocity() {
     );
 }
 
+/// The critical state's own effect is handed the velocity negated and the moderate one beside it
+/// is not (HD `0x002a1ae8`, 2048 `0x81271d1c`). Red to green: with one sign for both, nothing
+/// is thrown behind a craft flying forward.
+#[test]
+fn the_critical_smoke_is_thrown_back_and_the_moderate_one_beside_it_is_not() {
+    let mut race = race_with_smoke_inheriting(true, 1.0);
+    race.core.sim.world.ships[0].physics.body.linear_velocity = Vec3::new(0.0, 0.0, 60.0);
+    hit_leaving(&mut race, 20.0, false);
+    let at = race.core.sim.world.ships[0].physics.body.position;
+    for _ in 0..10 {
+        race.view
+            .stage
+            .advance(race.core.sim.dt(), &mut oag_core::Rng::new(1));
+    }
+    let drift = |trigger| {
+        let effect = race.view.handles.get(trigger).expect("inserted");
+        let cloud = race.view.stage.centroid_of_effect(effect);
+        cloud.expect("the smoke has particles").z - at.z
+    };
+    let (critical, moderate) = (drift(DamageCritical), drift(DamageModerate));
+    assert!(
+        critical < -1.0 && moderate > 1.0,
+        "critical {critical}, moderate {moderate}"
+    );
+}
+
 /// The anchor law on its own: the flare node's origin plus 1.5 (2.0 once dead) of its Z row.
 #[test]
 fn the_anchor_is_the_flare_nodes_origin_plus_one_and_a_half_of_its_z_row() {

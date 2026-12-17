@@ -98,6 +98,7 @@ fn pure_effect(title: &Title, name: &'static str, load: Load) -> Option<oag_fx::
             flipbooks: false,
             size_ramps: false,
             stepped_size: false,
+            rolled_quads: false,
             capped: false,
         }),
     }

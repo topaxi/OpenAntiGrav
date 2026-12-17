@@ -672,6 +672,46 @@ const EFFECTS: oag_title::Effects = {
                 Origin::InheritedFrom("Wipeout HD"),
             ),
         )
+        // The LeachBeam's launch, hits and break: `0x0136a490` raises them in every mode
+        // (`docs/ghidra/functions/vita-2048-eu-v104/leach-balls.md`, "Wired").
+        .with(
+            Trigger::LeachbeamLaunch,
+            EffectSpec::new(engine_effects::LEACHBEAM_LAUNCH_EFFECT, Origin::Measured),
+        )
+        .with(
+            Trigger::LeachbeamHitTarget,
+            EffectSpec::new(
+                engine_effects::LEACHBEAM_HIT_TARGET_EFFECT,
+                Origin::Measured,
+            ),
+        )
+        .with(
+            Trigger::LeachbeamBreak,
+            EffectSpec::new(engine_effects::LEACHBEAM_BREAK_EFFECT, Origin::Measured),
+        )
+        // What a weapon hit leaves on a craft (`0x0173c810`, `0x01738650`), and the Bomb's rays,
+        // half a second in below mode `0x17` (`0x01385830`);
+        // `docs/ghidra/functions/vita-2048-eu-v104/bomb-and-hit-effects.md`, "Omega".
+        .with(
+            Trigger::LeachHitSpark,
+            EffectSpec::new(engine_effects::LEACHBEAM_HIT_SPARK_EFFECT, Origin::Measured),
+        )
+        .with(
+            Trigger::DamageMild,
+            EffectSpec::new(engine_effects::DAMAGE_MILD_EFFECT, Origin::Measured),
+        )
+        .with(
+            Trigger::DamageModerate,
+            EffectSpec::new(engine_effects::DAMAGE_MODERATE_EFFECT, Origin::Measured),
+        )
+        .with(
+            Trigger::DamageCritical,
+            EffectSpec::new(engine_effects::DAMAGE_CRITICAL_EFFECT, Origin::Measured),
+        )
+        .with(
+            Trigger::BombRays,
+            EffectSpec::new(engine_effects::BOMB_RAYS_EFFECT, Origin::Measured),
+        )
         // `Ship_PlayDestroyExplosion` names `WO_SHIP_EXPLOSION` on entering state 4, and
         // `ShipDamageFx_Update`'s death branch the plume on state 5; the twins name both
         // (`ship-destroy.md`, rows 2 and 10). Pulse's two per-locator wreck effects are not
@@ -715,6 +755,11 @@ const EFFECTS: oag_title::Effects = {
         // Mine's blast, HD's two, by lineage.
         engine_effects::QUAKE_EFFECT,
         engine_effects::MINE_EXPLO_EFFECT,
+        // What a hit leaves on a craft and the Bomb's rays, the same way.
+        engine_effects::LEACHBEAM_HIT_SPARK_EFFECT,
+        engine_effects::DAMAGE_MODERATE_EFFECT,
+        engine_effects::DAMAGE_CRITICAL_EFFECT,
+        engine_effects::BOMB_RAYS_EFFECT,
     ];
     // `Psys_BakeChannels` (`0x016d6f40`) and `Psys_UpdateParticles` (`0x016ddf70`) are HD's
     // bake and step term for term, for both effect directories
@@ -728,8 +773,12 @@ const EFFECTS: oag_title::Effects = {
     ];
     // The EMP's wave spreads by the extent law over the road: this title's sweep feeds the
     // edges' distance over `100` into the instance, as HD's does. Its `SPARKS` author no speed
-    // and move by their noise force alone. Both lists are HD's, paired against HD only.
-    effects.extents = &[engine_effects::DETONATOR_EMP_EFFECT];
+    // and move by their noise force alone. Both lists are HD's, paired against HD only. The
+    // Bomb's rays start on the shell their file authors, as on HD.
+    effects.extents = &[
+        engine_effects::DETONATOR_EMP_EFFECT,
+        engine_effects::BOMB_RAYS_EFFECT,
+    ];
     effects.turbulence = &[engine_effects::DETONATOR_EMP_EFFECT];
     effects.scenery = &[oag_title::engine_effects::MODESTO_STEAM_EFFECT];
     effects.colour_walk_in = &[(r"Data\particles2048", oag_title::ColourWalk::Reversed)];
