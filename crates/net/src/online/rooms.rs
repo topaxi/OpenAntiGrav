@@ -64,6 +64,8 @@ pub struct Config {
     pub not_offered: Vec<String>,
     /// Mixed with the room id and launch count into the race's seed.
     pub seed: u64,
+    /// How many server races run at once, each on its own slot. A player-hosted room takes none.
+    pub race_slots: u8,
 }
 
 /// What a room is refused with for a title in [`Config::not_offered`].
@@ -95,11 +97,12 @@ impl Default for Config {
             titles: Vec::new(),
             not_offered: Vec::new(),
             seed: 1,
+            race_slots: 1,
         }
     }
 }
 
-/// A race to bring up: the room that earned the slot, the race, and who sits where.
+/// A race to bring up: the room that earned a slot, the race, and who sits where.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Launch {
     /// The room.
@@ -110,6 +113,8 @@ pub struct Launch {
     pub seats: Vec<(ClientId, String)>,
     /// The room's owner runs the race (seat 0), not the server.
     pub hosted: bool,
+    /// The server's race slot, from 0; `None` for a player-hosted race.
+    pub slot: Option<u8>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1391,6 +1396,7 @@ impl Rooms {
             params,
             seats,
             hosted: room.hosted,
+            slot: (!room.hosted).then_some(0),
         }
     }
 }

@@ -182,6 +182,7 @@ pub fn run(args: &Args) -> Result<()> {
                 args.offer_titles_with_official_servers,
             ),
             seed: args.seed,
+            race_slots: 1,
         },
         max_connections: oag_net::online::server::MAX_CONNECTIONS,
         max_per_address: oag_net::online::server::MAX_PER_ADDRESS,
