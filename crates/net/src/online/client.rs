@@ -109,16 +109,40 @@ impl LobbyClient {
         Self::connect_keyed(link, name, titles, token, [0; 32])
     }
 
+    /// [`Self::connect_keyed`] proving the key is this player's, so a relaunched game takes its
+    /// name back from its own earlier session.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn connect_signed(
+        link: Box<dyn Link>,
+        name: &str,
+        titles: &[Edition],
+        token: &str,
+        key: &super::hostkey::PlayerKey,
+    ) -> Self {
+        let proof = link.channel_binding().map_or([0; 64], |binding| {
+            key.sign(&super::hostkey::hello_statement(&binding, name))
+        });
+        Self::hello(
+            link,
+            Message::hello(name, titles, token, key.public(), proof),
+        )
+    }
+
     /// [`Self::connect`] naming the player's public `key`, which a player-hosted race checks
     /// this person's signed inputs against.
     pub fn connect_keyed(
-        mut link: Box<dyn Link>,
+        link: Box<dyn Link>,
         name: &str,
         titles: &[Edition],
         token: &str,
         key: [u8; 32],
     ) -> Self {
-        link.send_lobby(&Message::hello(name, titles, token, key));
+        Self::hello(link, Message::hello(name, titles, token, key, [0; 64]))
+    }
+
+    /// Sends `hello` on `link` and starts a client that knows nothing yet.
+    fn hello(mut link: Box<dyn Link>, hello: Message) -> Self {
+        link.send_lobby(&hello);
         Self {
             link,
             name: None,

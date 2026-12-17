@@ -621,7 +621,9 @@ the 64 concurrent handshakes (no way to hold one open from a client) and the han
 4. The lobby's identity is kept on disk, so a restart does not change the hash. The
    lobby writes its rooms and tokens on change and reads them at start; race children
    outlive it and are adopted again.
-5. A systemd unit, a deploy script, `oag-server status`, the metrics lines.
+5. A systemd unit, a deploy script, `oag-server status`, the metrics lines. `status` landed
+   2026-12-17, over a file and no port
+   ([self-hosting](self-hosting.md#is-it-running)); the rest has not.
 
 **Why second.** It needs V1's reconnect (a resumed race is every player reconnecting at
 once) and V1's limits (several rooms multiply every unbounded queue). It is what lets

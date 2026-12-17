@@ -21,12 +21,13 @@ use log::{info, warn};
 use oag_net::online::race_proc::{ChildRunner, Limits, check_race_ports};
 use oag_net::online::rooms::{Config as RoomsConfig, Offered};
 use oag_net::online::server::{Config, Server};
+use oag_net::online::status;
 use oag_net::server_mods::ServerMods;
 use oag_net::wire::online::Edition;
 use oag_net::wt::CertificateFiles;
 use web_time::Duration;
 
-use crate::stop;
+use crate::{status_cmd, stop};
 
 #[derive(clap::Args, Debug)]
 pub struct Args {
@@ -83,6 +84,14 @@ pub struct Args {
     /// with the defaults).
     #[arg(long, value_name = "SECONDS")]
     drain_timeout: Option<u64>,
+    /// Keep a small JSON file saying how the lobby is doing: rewritten every few seconds and
+    /// at each change, and read by `oag-server status FILE`. It holds counts and no player's
+    /// name or address, so a web server may publish it.
+    #[arg(long, value_name = "FILE")]
+    status_out: Option<std::path::PathBuf>,
+    /// For tests only: the longest the status file is left alone, in milliseconds.
+    #[arg(long, hide = true, value_name = "MS")]
+    status_every: Option<u64>,
     /// Write the lobby's certificate hash to this file as well as printing it.
     #[arg(long)]
     hash_out: Option<std::path::PathBuf>,
@@ -250,7 +259,13 @@ pub fn run(args: &Args) -> Result<()> {
         std::fs::write(path, format!("{}\n", server.cert_hash_hex()))
             .with_context(|| format!("writing {}", path.display()))?;
     }
-    if !stop::serve(server, &asked, drain) {
+    let mut status = args.status_out.clone().map(|path| {
+        let every = args
+            .status_every
+            .map_or(status::EVERY, Duration::from_millis);
+        status_cmd::Writer::new(path, every)
+    });
+    if !stop::serve(server, &asked, drain, &mut status) {
         // Races were cut: a supervisor should see that this was no clean stop.
         log::logger().flush();
         std::process::exit(1);

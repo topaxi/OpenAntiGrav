@@ -91,6 +91,13 @@ impl std::fmt::Debug for PlayerKey {
     }
 }
 
+/// What a lobby hello's proof signs: the connection's own secret
+/// ([`crate::link::Link::channel_binding`]) and the name asked for.
+#[must_use]
+pub fn hello_statement(binding: &[u8; 32], name: &str) -> Vec<u8> {
+    [b"oag lobby hello\0".as_slice(), binding, name.as_bytes()].concat()
+}
+
 /// Whether `offer` is signed by its own key for this lobby and this session.
 #[must_use]
 pub fn verify(offer: &HostOffer, lobby: &[u8; 32], token: &str) -> bool {

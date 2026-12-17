@@ -19,13 +19,13 @@ use crate::online::{Lab, settings, thread_runner};
 use crate::pki::localhost;
 
 /// The lobby process, everything it printed, and the people connected to it.
-struct Lobby {
-    child: Child,
+pub(crate) struct Lobby {
+    pub(crate) child: Child,
     said: Arc<Mutex<Vec<String>>>,
     addr: std::net::SocketAddr,
     hash: [u8; 32],
     titles: [Edition; 1],
-    people: Vec<LobbyClient>,
+    pub(crate) people: Vec<LobbyClient>,
     source: String,
     _server: oag_testdata::scratch::TempDir,
 }
@@ -41,7 +41,7 @@ impl Drop for Lobby {
 impl Lobby {
     /// `None` without the disc image. The lobby stays in the test's process group, so a test
     /// that is cancelled takes it along.
-    fn start(tag: &str, more: &[&str]) -> Option<Self> {
+    pub(crate) fn start(tag: &str, more: &[&str]) -> Option<Self> {
         Self::start_in(tag, more, false)
     }
 
@@ -118,7 +118,7 @@ impl Lobby {
         })
     }
 
-    fn join(&mut self, name: &str) -> usize {
+    pub(crate) fn join(&mut self, name: &str) -> usize {
         let link =
             oag_net::wt::connect(&self.addr.to_string(), self.hash).expect("connects to the lobby");
         self.people.push(LobbyClient::connect(
@@ -130,7 +130,7 @@ impl Lobby {
         self.people.len() - 1
     }
 
-    fn pump(&mut self, what: &str, done: impl Fn(&[LobbyClient]) -> bool) {
+    pub(crate) fn pump(&mut self, what: &str, done: impl Fn(&[LobbyClient]) -> bool) {
         let started = Instant::now();
         while !done(&self.people) {
             assert!(
@@ -146,7 +146,7 @@ impl Lobby {
     }
 
     /// A room of `owner` and `guest`, both ready.
-    fn ready_room(&mut self, owner: usize, guest: usize) {
+    pub(crate) fn ready_room(&mut self, owner: usize, guest: usize) {
         self.people[owner].create(RoomSettings {
             title: "Wipeout Pulse".into(),
             track: params().track,
@@ -178,7 +178,7 @@ impl Lobby {
     }
 
     /// The race child of Ada and Bob's room up and waiting for them.
-    fn race_up(&mut self) -> Vec<Handoff> {
+    pub(crate) fn race_up(&mut self) -> Vec<Handoff> {
         let (ada, bob) = (self.join("Ada"), self.join("Bob"));
         self.ready_room(ada, bob);
         self.people[ada].start();
@@ -191,15 +191,15 @@ impl Lobby {
             .collect()
     }
 
-    fn log(&self) -> String {
+    pub(crate) fn log(&self) -> String {
         self.said.lock().expect("log").join("\n")
     }
 
-    fn logged(&self, what: &str) -> bool {
+    pub(crate) fn logged(&self, what: &str) -> bool {
         self.log().contains(what)
     }
 
-    fn wait_for_log(&self, what: &str) {
+    pub(crate) fn wait_for_log(&self, what: &str) {
         let started = Instant::now();
         while !self.logged(what) {
             assert!(
@@ -211,7 +211,7 @@ impl Lobby {
         }
     }
 
-    fn signal(&self, signal: &str) {
+    pub(crate) fn signal(&self, signal: &str) {
         kill(signal, &self.child.id().to_string());
     }
 
@@ -221,7 +221,7 @@ impl Lobby {
     }
 
     /// Waits for the lobby to exit, and says with what code.
-    fn exit(&mut self, within: Duration) -> Option<i32> {
+    pub(crate) fn exit(&mut self, within: Duration) -> Option<i32> {
         let started = Instant::now();
         loop {
             if let Some(status) = self.child.try_wait().expect("waits") {

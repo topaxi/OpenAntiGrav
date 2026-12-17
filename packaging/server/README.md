@@ -26,6 +26,12 @@ changes each time the lobby restarts.
 For a certificate that stays the same, see
 `docs/networking/server-certificate.md` in the source repository.
 
+## Is it running?
+
+Add `--status-out lobby.json` to the command above, then `./oag-server status lobby.json`
+says whether the lobby is up, who is on it in numbers and when its certificate ends, and
+exits non-zero when it is not running. The file holds no player's name or address.
+
 ## Stopping
 
 SIGTERM or Ctrl-C lets running races finish (at most `--drain-timeout` seconds, 2010 by

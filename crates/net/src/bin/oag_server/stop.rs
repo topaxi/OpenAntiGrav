@@ -15,6 +15,8 @@ use log::{info, warn};
 use oag_net::online::server::Server;
 use web_time::{Duration, Instant};
 
+use crate::status_cmd::Writer;
+
 /// What the drain limit allows beyond a race's own bounds. Chosen.
 const MARGIN: Duration = Duration::from_secs(30);
 
@@ -112,9 +114,14 @@ pub fn default_drain(load_timeout: Duration, join_timeout: Duration, max_ticks: 
 
 /// Serves until asked to stop and done: every race finished (`true`), or cut by a second ask
 /// or by `drain` running out (`false`).
-pub fn serve(mut server: Server, asked: &Asked, drain: Duration) -> bool {
+pub fn serve(
+    mut server: Server,
+    asked: &Asked,
+    drain: Duration,
+    status: &mut Option<Writer>,
+) -> bool {
     while asked.times() == 0 {
-        step(&mut server);
+        step(&mut server, status);
     }
     server.begin_closing();
     let since = Instant::now();
@@ -140,7 +147,7 @@ pub fn serve(mut server: Server, asked: &Asked, drain: Duration) -> bool {
             info!("stopping: still waiting for rooms {racing:?}");
             waiting = racing;
         }
-        step(&mut server);
+        step(&mut server, status);
     };
     match &cut {
         Some(why) => warn!(
@@ -149,11 +156,17 @@ pub fn serve(mut server: Server, asked: &Asked, drain: Duration) -> bool {
         ),
         None => info!("stopping: no race is running, exiting"),
     }
+    if let Some(status) = status {
+        status.stopped(&server);
+    }
     server.finish();
     cut.is_none()
 }
 
-fn step(server: &mut Server) {
+fn step(server: &mut Server, status: &mut Option<Writer>) {
     server.poll();
+    if let Some(status) = status {
+        status.poll(server);
+    }
     std::thread::sleep(std::time::Duration::from_millis(5));
 }

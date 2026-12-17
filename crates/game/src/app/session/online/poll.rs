@@ -109,13 +109,13 @@ impl Session {
                             None
                         }
                     };
-                    online.lobby = Some(LobbyClient::connect_keyed(
-                        Box::new(link),
-                        online.flow.name(),
-                        &online.editions,
-                        "",
-                        online.key.as_ref().map_or([0; 32], |key| key.public()),
-                    ));
+                    let (link, name) = (Box::new(link), online.flow.name());
+                    online.lobby = Some(match &online.key {
+                        Some(key) => {
+                            LobbyClient::connect_signed(link, name, &online.editions, "", key)
+                        }
+                        None => LobbyClient::connect(link, name, &online.editions, ""),
+                    });
                     Step::Hello
                 }
                 other => {

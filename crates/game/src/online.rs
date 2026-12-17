@@ -263,12 +263,12 @@ pub fn run(plan: &Plan) -> Result<Connect> {
     let mut hosting = None::<Hosting>;
     // Every online player has a key: a player-hosted race takes only signed inputs.
     let key = Arc::new(crate::identity::load_or_create()?);
-    let mut lobby = LobbyClient::connect_keyed(
+    let mut lobby = LobbyClient::connect_signed(
         Box::new(link) as Box<dyn Link>,
         &plan.name,
         &plan.titles,
         "",
-        key.public(),
+        &key,
     );
     let started = Instant::now();
     let mut stage = 0;

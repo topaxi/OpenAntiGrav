@@ -8,6 +8,7 @@ use oag_net::online::hostkey::PlayerKey;
 use oag_net::online::player_host::PlayerHost;
 use oag_net::online::race_proc::{Limits, ThreadRunner};
 use oag_net::online::server::Server;
+use oag_net::online::status::EVERY;
 use oag_net::wire::online::Phase as RoomPhase;
 use oag_net::wt::{CertRefusal, CertificateFiles, Trust, connect_trusting};
 use web_time::Duration;
@@ -140,10 +141,19 @@ fn a_renewed_certificate_is_served_without_dropping_anyone() {
         Racer::dial(bob, &lab, &handoffs[1]),
     ];
 
-    authority.issue(dir.path(), NAME);
+    // The status file names the end of the certificate being served, renewals and all.
+    let ends_in_hours = |lab: &Lab| {
+        let ends = lab.server.status(EVERY).certificate_ends.expect("an end");
+        let ends = oag_log::stamp::parse(&ends).expect("a stamp");
+        let left = ends.duration_since(std::time::SystemTime::now());
+        left.expect("still valid").as_secs().div_ceil(3_600)
+    };
+    assert_eq!(ends_in_hours(&lab), 24);
+    authority.issue_between(dir.path(), NAME, -1, 48);
     lab.until("the new certificate", |lab| {
         lab.server.cert_hash() != shown_old
     });
+    assert_eq!(ends_in_hours(&lab), 48);
     assert!(lab.server.racing_room().is_some(), "the race is still on");
     let (dee, shown_new) = join(&mut lab, "Dee", &trust);
     assert_eq!(shown_new, lab.server.cert_hash());

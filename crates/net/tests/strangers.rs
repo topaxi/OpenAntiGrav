@@ -120,6 +120,7 @@ fn hello(name: &str) -> Message {
         titles: vec![edition()],
         token: String::new(),
         key: [0; 32],
+        proof: [0; 64],
     }
 }
 

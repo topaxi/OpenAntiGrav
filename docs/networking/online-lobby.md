@@ -360,7 +360,9 @@ screens and for the rules, the bytes and the numbers are ours.
    dialled with the port).
 3. **Identity** is a chosen name (1 to 24 characters, unique, case-blind) plus a session token
    the lobby issues in its welcome. No accounts. A hello carrying a connected session's token
-   and name takes that session over (a reconnect after a dropped link).
+   and name takes that session over (a reconnect after a dropped link); a relaunched game has
+   no token and proves its player key instead
+   ([a name after its game is gone](#a-name-after-its-game-is-gone-2026-12-17)).
 4. **All titles in one process**: `--image` is repeatable, each opened with
    `oag_source::title::open_source`. A room is in one title. A client's hello carries, per title
    it can race, an `Edition` (title, the image's platform, the race mods it has on with their
@@ -423,7 +425,7 @@ dependency is `ring`'s random source, already linked.
 
 ### The wire messages
 
-Client to lobby: `Hello { protocol, name, titles, token }` (magic `OAGL`), `ListRooms`,
+Client to lobby: `Hello { protocol, name, titles, token, key, proof }` (magic `OAGL`), `ListRooms`,
 `CreateRoom(settings)`, `JoinRoom { room }`, `Edit(settings)` (owner), `Ready { team, ready, assist }`
 (a pick is the ready, as Omega's ship choice is; `assist` is the Pilot Assist level this person flies
 with, an index into `Level::ALL`), `Start` (owner), `Leave`.
@@ -657,9 +659,10 @@ From here the round trip is about 10 ms.
   extraction's sparse archives read whole, fixed the same day: 18.5 MB race load and 9.7 MB lobby start**
   (part 6, "Server memory while loading").
 - **A name stays taken for a while after a race.** A pair that reused the previous pair's `--online-name` within about a
-  minute was refused `BadName: that name is in use` (twice: the held session, `SEAT_GRACE` 30 s, plus the lobby's time to
-  free it, is the likely cause, a hypothesis of about 55 %, not read out of the code). Not a limit firing on a pair; the
-  runs that followed used one name per run.
+  minute was refused `BadName: that name is in use` (twice). Measured since on localhost
+  ([a name after its game is gone](#a-name-after-its-game-is-gone-2026-12-17)): a game that exited sent no goodbye, so the
+  idle timeout and then the seat's grace held the name. Not a limit firing on a pair; the runs that followed used one
+  name per run.
 - Everything was removed from the host afterwards (the one lobby killed by pid, its directory deleted, the home listing
   and the free ports checked).
 
@@ -1386,6 +1389,38 @@ The signature is Ed25519 (`ring`) over `"OAG-HOST-1" | lobby certificate hash | 
 port | cert_hash` (`HostOffer::statement`). The key pair is made on first use and kept in
 `identity.toml` in the configuration directory (`oag_game::identity`, mode 0600).
 
+### A name after its game is gone (2026-12-17)
+
+**Measured** on localhost with a real client process against a real lobby socket, before
+this change: a game that quit, one that was killed (`SIGKILL`) and one whose network went
+(`SIGSTOP`) each held its name for **30.0 s**, QUIC's idle timeout. A quit sent nothing: the
+transport's threads stop with `main`. A seated player was held `SEAT_GRACE` (30 s) longer.
+
+- **A quit says goodbye.** `oag-game` calls `oag_net::wt::shutdown` on the way out, which
+  closes every link with its own close code and waits at most 1.5 s. The lobby drops a
+  person who quit at once, seated or not; `SEAT_GRACE` is kept for links lost or closed
+  otherwise. A player-hosted race's guests and a LAN host's joiners hear of a quit the same
+  way.
+- **A killed or cut-off game takes its name back.** The hello carries `proof`, the player
+  key's Ed25519 signature over `"oag lobby hello\0" | the connection's TLS exporter value |
+  name` (`online::hostkey::hello_statement`). The exporter value is different on every
+  connection and known to its two ends alone, so a proof cannot be moved or replayed. A
+  hello whose key and name (case-blind) match a connected session, with a proof that
+  verifies, **ends that session** and then joins like any other: no room, seat or token is
+  inherited. The public key alone, which a race job holds, does nothing. A hello the lobby
+  would refuse anyway (closing, another build) ends nobody. Every statement the key signs
+  opens with its own tag, so no other signature reads as this one.
+- **Not covered:** a game with no key file (the browser build has no exporter either) keeps
+  the 30 s wait; a player with a different profile is a different player and is refused; a
+  full lobby refuses the relaunch as `Full` before reading its hello; a second game started
+  with the same profile and name ends the first one's lobby session.
+
+Reproduce the old wait: join, kill the client and join again with no key. Real `oag-game` and
+`oag-server` processes on localhost (Pulse): relaunched after
+`SIGKILL`, `SIGSTOP` or Ctrl-C, welcomed in under 0.6 s; after two players quit mid-race,
+two new profiles took their names at once. Tests: `name_held` (client processes, the
+hostile hello).
+
 ### Where it lives
 
 | Piece | Where |
@@ -1660,6 +1695,7 @@ control stops the sender, so nothing is dropped.
 | Message and field | Bound |
 | --- | --- |
 | `Hello.protocol`, `.key` | equal to `PROTOCOL`; 32 bytes, fixed |
+| `Hello.proof` | 64 bytes, fixed; ends another session only when it verifies under that session's key, for its name, on this connection ([part 12](#a-name-after-its-game-is-gone-2026-12-17)) |
 | `Hello.name` | the name rule |
 | `Hello.titles` | 16 editions; title, platform, build 64 printable bytes; 32 mods (`MAX_MODS`) with every text 128 bytes and nothing hidden; 255 installed mods with such ids; 32 code hashes |
 | `Hello.token` | only compared with issued tokens |

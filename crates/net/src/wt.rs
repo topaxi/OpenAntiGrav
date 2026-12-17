@@ -20,6 +20,7 @@
 
 mod served;
 mod trust;
+mod validity;
 
 pub use served::{CertificateFiles, RELOAD_EVERY};
 pub use trust::{CertRefusal, Trust};
@@ -31,6 +32,7 @@ use std::sync::{Arc, Mutex, OnceLock, mpsc};
 use anyhow::{Context, Result, anyhow};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use web_time::Duration;
+use web_transport_quinn::{SessionError, WebTransportError};
 
 use crate::limits::{Budget, LogLimit};
 use crate::link::Link;
@@ -194,6 +196,48 @@ const KEEP_ALIVE: std::time::Duration = std::time::Duration::from_secs(5);
 /// How long a link being dropped waits for its peer to acknowledge what it sent last. Chosen.
 pub(crate) const FLUSH_ON_CLOSE: Duration = Duration::from_secs(1);
 
+/// The close code of a link [`shutdown`] ended: its owner quit, and will not be back on it
+/// ([`Link::peer_quit`]).
+const QUIT: u32 = 2;
+
+/// How long [`shutdown`] waits for the links to say goodbye: past [`FLUSH_ON_CLOSE`], which
+/// each may spend on a peer that no longer answers. Chosen.
+const SHUTDOWN_TIMEOUT: Duration = Duration::from_millis(1_500);
+
+/// How long the last packet is given to leave the socket once every link has closed. Chosen.
+const LAST_PACKET: Duration = Duration::from_millis(50);
+
+/// The links of this process still writing, and the word that ends them all.
+struct Writers {
+    open: AtomicUsize,
+    quit: tokio::sync::watch::Sender<()>,
+}
+
+fn writers() -> &'static Writers {
+    static WRITERS: OnceLock<Writers> = OnceLock::new();
+    WRITERS.get_or_init(|| Writers {
+        open: AtomicUsize::new(0),
+        quit: tokio::sync::watch::Sender::new(()),
+    })
+}
+
+/// Closes every link of this process and waits, at most [`SHUTDOWN_TIMEOUT`], for the
+/// goodbyes to leave. **A process calls it on its way out**: the runtime's threads stop with
+/// `main`, and a peer that heard nothing keeps the session until its idle timeout (30 s),
+/// the person's name with it (`docs/networking/online-lobby.md`, part 12).
+pub fn shutdown() {
+    let writers = writers();
+    if writers.open.load(Ordering::SeqCst) == 0 {
+        return;
+    }
+    writers.quit.send_replace(());
+    let asked = web_time::Instant::now();
+    while writers.open.load(Ordering::SeqCst) > 0 && asked.elapsed() < SHUTDOWN_TIMEOUT {
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    std::thread::sleep(LAST_PACKET);
+}
+
 enum Out {
     Datagram(Vec<u8>),
     Reliable(Vec<u8>),
@@ -315,13 +359,21 @@ impl WtLink {
         let counters = session.clone();
         let writer = session;
         let drained = queued.clone();
+        let mut quit = writers().quit.subscribe();
+        writers().open.fetch_add(1, Ordering::SeqCst);
         rt.spawn(async move {
             let mut send = send;
+            let (mut code, mut reason): (u32, &[u8]) = (0, b"bye");
             loop {
                 // A lobby can sit for minutes with nothing to say, and QUIC closes a quiet
                 // connection: an empty datagram is the keep-alive (the other end drops it).
                 let message = tokio::select! {
                     message = outgoing.recv() => message,
+                    // The process is ending ([`shutdown`]).
+                    _ = quit.changed() => {
+                        (code, reason) = (QUIT, b"quit");
+                        break;
+                    }
                     () = tokio::time::sleep(KEEP_ALIVE) => {
                         let _ = writer.send_datagram(Vec::new().into());
                         continue;
@@ -354,7 +406,10 @@ impl WtLink {
             if send.finish().is_ok() {
                 let _ = tokio::time::timeout(FLUSH_ON_CLOSE, send.stopped()).await;
             }
-            writer.close(0, b"bye");
+            writer.close(code, reason);
+            // The close is sent by tasks of its own: a shutdown waits for it to happen.
+            let _ = tokio::time::timeout(FLUSH_ON_CLOSE, writer.closed()).await;
+            writers().open.fetch_sub(1, Ordering::SeqCst);
         });
 
         Self {
@@ -419,6 +474,22 @@ impl Link for WtLink {
     }
     fn peer_ip(&self) -> Option<std::net::IpAddr> {
         Some(self.peer.ip())
+    }
+    fn peer_quit(&self) -> bool {
+        matches!(
+            self.session.close_reason(),
+            Some(SessionError::WebTransportError(WebTransportError::Closed(
+                QUIT,
+                _
+            )))
+        )
+    }
+    fn channel_binding(&self) -> Option<[u8; 32]> {
+        let mut secret = [0; 32];
+        (*self.session)
+            .export_keying_material(&mut secret, b"EXPORTER-oag-lobby-hello", b"")
+            .ok()?;
+        Some(secret)
     }
     fn unsent(&self) -> Option<usize> {
         Some(self.queued.load(Ordering::Relaxed))
@@ -566,6 +637,12 @@ impl Listener {
     #[must_use]
     pub fn served_hashes(&self) -> Vec<[u8; 32]> {
         self.served.hashes()
+    }
+
+    /// When the certificate new connections are shown ends, if it can be read.
+    #[must_use]
+    pub fn certificate_ends(&self) -> Option<std::time::SystemTime> {
+        self.served.ends()
     }
 
     /// The address actually bound (a port of 0 resolved).

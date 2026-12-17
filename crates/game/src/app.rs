@@ -159,6 +159,7 @@ pub fn main() -> Result<()> {
     // Every route out of `run` has dropped its session by now; a worker still inside the driver
     // must finish before the process exit tears the driver down under it.
     oag_thread::gpu_workers::finish();
+    close_network();
     oag_log::flush();
     result
 }
@@ -187,10 +188,18 @@ pub fn android_main(app: winit::platform::android::activity::AndroidApp) {
         Err(why) => Err(anyhow::anyhow!("launch arguments: {why}")),
     };
     oag_thread::gpu_workers::finish();
+    close_network();
     oag_log::flush();
     if let Err(why) = result {
         log::error!("oag-game exited: {why:#}");
     }
+}
+
+/// Says goodbye on every connection still open, or a lobby keeps this player's name until the
+/// connection times out (`oag_net::wt::shutdown`).
+fn close_network() {
+    #[cfg(not(target_arch = "wasm32"))]
+    oag_net::wt::shutdown();
 }
 
 /// The window system's event loop: winit's default everywhere but Android,

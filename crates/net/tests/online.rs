@@ -17,7 +17,7 @@ use web_time::Duration;
 
 use crate::loopback::headless;
 
-const TITLE: &str = "Wipeout Test";
+pub(crate) const TITLE: &str = "Wipeout Test";
 
 pub(crate) fn edition() -> Edition {
     Edition {

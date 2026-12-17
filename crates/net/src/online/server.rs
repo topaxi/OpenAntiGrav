@@ -14,9 +14,10 @@ use anyhow::Result;
 use std::time::SystemTime;
 use web_time::{Duration, Instant};
 
+use super::hostkey;
 use super::moderation::{BanFile, subnet};
 use super::race_proc::{Handle, Runner, Status};
-use super::rooms::{ClientId, Config as RoomsConfig, Launch, Rooms};
+use super::rooms::{ClientId, Config as RoomsConfig, Launch, Rooms, names};
 use crate::limits::{Budget, LogLimit};
 use crate::link::Link;
 use crate::wire::online::{Edition, Message, RaceJob, Refusal};
@@ -47,6 +48,7 @@ pub const MESSAGE_BURST: u32 = 120;
 mod closing;
 mod hosting;
 mod referee;
+mod report;
 pub use hosting::{HOST_ASK_INTERVAL, MAX_HOSTED_PER_ADDRESS, MAX_HOSTED_ROOMS, MAX_PROBES};
 pub use referee::{CHALLENGE_TIMEOUT, JUDGE_TIME, MAX_ASSEMBLING, MAX_HELD_BYTES, Ruling};
 
@@ -98,6 +100,9 @@ struct Running {
     handed_off: bool,
     /// `crate::fair::params_hash` of the job: what a hand-off carries.
     params: [u8; 32],
+    /// The race's title, and when it was brought up, for the status file.
+    title: String,
+    since: Instant,
 }
 
 fn message_budget() -> Budget {
@@ -334,7 +339,13 @@ impl Server {
                     titles,
                     token,
                     key,
-                }) => self.hello(pending.link, protocol, &name, titles, &token, key),
+                    proof,
+                }) => {
+                    if self.rooms.admit(&name, &titles).is_ok() {
+                        self.replace_own_session(&pending.link, protocol, &name, &key, &proof);
+                    }
+                    self.hello(pending.link, protocol, &name, titles, &token, key);
+                }
                 Ok(_) => {
                     let mut link = pending.link;
                     link.send_lobby(&Message::Rejected {
@@ -466,6 +477,53 @@ impl Server {
         }
     }
 
+    /// A person is gone: out of their room and out of the lobby.
+    fn drop_client(&mut self, id: ClientId) {
+        self.clients.remove(&id);
+        self.rooms.disconnect(id);
+    }
+
+    /// A player who proves `key` is theirs ends their own earlier session under `name`, so
+    /// the hello that follows finds the name free: a relaunched game, or one whose network
+    /// went, before the lobby noticed. **Nothing of the old session is inherited** (no room,
+    /// no seat, no token); the key alone, which others may know, does nothing.
+    fn replace_own_session(
+        &mut self,
+        link: &WtLink,
+        protocol: u16,
+        name: &str,
+        key: &[u8; 32],
+        proof: &[u8; 64],
+    ) {
+        if protocol != PROTOCOL || *key == [0; 32] {
+            return;
+        }
+        // A banned address is refused by the hello, and takes nobody with it.
+        let now = SystemTime::now();
+        if self
+            .bans
+            .bans()
+            .address_banned(link.peer().ip(), now)
+            .is_some()
+        {
+            return;
+        }
+        let wanted = names::fold(name.trim());
+        let Some(id) = self.clients.iter().find_map(|(id, c)| {
+            let held = self.rooms.name(*id)?;
+            (c.key == *key && names::fold(held) == wanted).then_some(*id)
+        }) else {
+            return;
+        };
+        let proven = link.channel_binding().is_some_and(|binding| {
+            hostkey::signed_by(key, &hostkey::hello_statement(&binding, name), proof)
+        });
+        if proven {
+            log::debug!("lobby: {name:?} signed in again, their earlier session ends");
+            self.drop_client(id);
+        }
+    }
+
     /// A person who took their session over after the hand-off went out gets it again: the
     /// first one went to the link that dropped.
     fn resend_handoff(&mut self, id: ClientId) {
@@ -562,15 +620,19 @@ impl Server {
                     .flatten()
                     .any(|r| r.seats.iter().any(|(seat, _, _)| *seat == id))
                     || self.hosted_guest(id);
-                if let Some(client) = self.clients.get_mut(&id).filter(|_| seated) {
+                // The grace is for a link that was lost: a player who quit is gone at once.
+                if let Some(client) = self
+                    .clients
+                    .get_mut(&id)
+                    .filter(|c| seated && !c.link.peer_quit())
+                {
                     let since = *client.dropped.get_or_insert_with(Instant::now);
                     if since.elapsed() < SEAT_GRACE {
                         continue;
                     }
                 }
                 log::debug!("lobby: client {id} left: {why}");
-                self.clients.remove(&id);
-                self.rooms.disconnect(id);
+                self.drop_client(id);
             }
         }
     }
@@ -611,6 +673,7 @@ impl Server {
                 .collect(),
             keys: Vec::new(),
         };
+        let title = job.params.title.clone();
         let params = crate::fair::params_hash(&job.params);
         match self.runner.launch(&job, slot) {
             Ok(handle) => {
@@ -623,6 +686,8 @@ impl Server {
                     up: None,
                     handed_off: false,
                     params,
+                    title,
+                    since: Instant::now(),
                 });
             }
             Err(why) => {

@@ -13,7 +13,7 @@ use rustls::server::{ClientHello, ResolvesServerCert};
 use rustls::sign::CertifiedKey;
 use web_time::{Duration, Instant};
 
-use super::Identity;
+use super::{Identity, validity};
 
 /// How often the certificate files are looked at again. Chosen: a renewal is a file rewrite a few
 /// times a year, and a half-written pair is retried this soon.
@@ -57,6 +57,19 @@ impl Served {
 
     pub(super) fn hash(&self) -> [u8; 32] {
         self.hashes()[0]
+    }
+
+    /// When the certificate being served ends, if it can be read.
+    pub(super) fn ends(&self) -> Option<std::time::SystemTime> {
+        let current = self
+            .current
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        current
+            .cert
+            .first()
+            .and_then(|leaf| validity::not_after(leaf))
     }
 
     pub(super) fn hashes(&self) -> Vec<[u8; 32]> {
