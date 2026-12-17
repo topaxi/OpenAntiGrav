@@ -2219,7 +2219,8 @@ processes (debug build, `--net-bot`) raced Pulse PSP's circuit 01, one lap, thro
 | strict | strict | host refused | - |
 | open | strict | listed on its open port, raced directly | 2,463 / 0, 2,460 / 0 |
 | cone, routers forget after 10 s | cone, joined 40 s later | raced, boards equal | 2,340 / 0, 2,338 / 0 |
-| cone | cone, its outside address changed 8 s into the race | `nothing heard from the race in 9s, redialling`, back, finished, boards equal | 3,125 / 0, 3,128 / 0 |
+| cone | cone, its outside address changed 8 s into the race | `nothing heard from the race in 9s, redialling`, the lobby asked the way a third time (join, race, redial), finished, boards equal | 3,005 / 0, 2,997 / 0 |
+| cone | the same router (no hairpin) | listed; the guest refused at the join with `NoPath` | - |
 | strict (IPv6, no translation) | strict (IPv6) | listed through both firewalls, raced | 2,464 / 0, 2,463 / 0 |
 
 Not measured: between two real networks over the internet, a carrier-grade NAT, a router that
