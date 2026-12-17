@@ -244,19 +244,38 @@ impl Rooms {
     /// [`Refusal::BadName`]: empty, too long, or another connected person has it.
     /// [`Refusal::Closing`]: the lobby was asked to stop ([`closing`]).
     pub fn connect(&mut self, id: ClientId, name: &str, titles: Vec<Edition>) -> Result<(), Fail> {
+        let name = self.admit(name, &titles)?;
+        let folded = names::fold(name);
+        if self.people.values().any(|p| names::fold(&p.name) == folded) {
+            return Err(refuse(Refusal::BadName, "that name is in use"));
+        }
+        self.people.insert(
+            id,
+            Person {
+                name: name.to_string(),
+                titles,
+                room: None,
+            },
+        );
+        Ok(())
+    }
+
+    /// Everything [`Self::connect`] asks of a person but that their name is free; answers the
+    /// name as it is kept.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::connect`].
+    pub fn admit<'a>(&self, name: &'a str, titles: &[Edition]) -> Result<&'a str, Fail> {
         self.open_for_more()?;
         let Some(name) = names::accept(name) else {
             return Err(refuse(Refusal::BadName, names::BAD_NAME));
         };
-        let folded = names::fold(name);
-        if !offered::sound_editions(&titles) {
+        if !offered::sound_editions(titles) {
             return Err(refuse(
                 Refusal::Content,
                 "your list of titles and mods is larger than this lobby takes",
             ));
-        }
-        if self.people.values().any(|p| names::fold(&p.name) == folded) {
-            return Err(refuse(Refusal::BadName, "that name is in use"));
         }
         // A build that differs on a title this server races is refused here, by name, instead of
         // at the race's tick-0 hash a minute later.
@@ -279,15 +298,7 @@ impl Rooms {
                 ),
             ));
         }
-        self.people.insert(
-            id,
-            Person {
-                name: name.to_string(),
-                titles,
-                room: None,
-            },
-        );
-        Ok(())
+        Ok(name)
     }
 
     /// The refusal of anything that would add to what a closing lobby waits for.

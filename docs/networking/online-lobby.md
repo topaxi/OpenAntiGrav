@@ -1663,6 +1663,7 @@ control stops the sender, so nothing is dropped.
 | Message and field | Bound |
 | --- | --- |
 | `Hello.protocol`, `.key` | equal to `PROTOCOL`; 32 bytes, fixed |
+| `Hello.proof` | 64 bytes, fixed; ends another session only when it verifies under that session's key, for its name, on this connection ([part 12](#a-name-after-its-game-is-gone-2026-12-17)) |
 | `Hello.name` | the name rule |
 | `Hello.titles` | 16 editions; title, platform, build 64 printable bytes; 32 mods (`MAX_MODS`) with every text 128 bytes and nothing hidden; 255 installed mods with such ids; 32 code hashes |
 | `Hello.token` | only compared with issued tokens |
@@ -1731,13 +1732,16 @@ transport's threads stop with `main`. A seated player was held `SEAT_GRACE` (30 
   connection and known to its two ends alone, so a proof cannot be moved or replayed. A
   hello whose key and name (case-blind) match a connected session, with a proof that
   verifies, **ends that session** and then joins like any other: no room, seat or token is
-  inherited. The public key alone, which a race job holds, does nothing.
+  inherited. The public key alone, which a race job holds, does nothing. A hello the lobby
+  would refuse anyway (closing, another build) ends nobody. Every statement the key signs
+  opens with its own tag, so no other signature reads as this one.
 - **Not covered:** a game with no key file (the browser build has no exporter either) keeps
   the 30 s wait; a player with a different profile is a different player and is refused; a
   full lobby refuses the relaunch as `Full` before reading its hello; a second game started
   with the same profile and name ends the first one's lobby session.
 
-Real `oag-game` and `oag-server` processes on localhost (Pulse): relaunched after
+Reproduce the old wait: join, kill the client and join again with no key. Real `oag-game` and
+`oag-server` processes on localhost (Pulse): relaunched after
 `SIGKILL`, `SIGSTOP` or Ctrl-C, welcomed in under 0.6 s; after two players quit mid-race,
 two new profiles took their names at once. Tests: `name_held` (client processes, the
 hostile hello).

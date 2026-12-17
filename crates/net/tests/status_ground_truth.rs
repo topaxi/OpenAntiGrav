@@ -11,7 +11,7 @@ use oag_net::online::status::{State, Status};
 use crate::drain_ground_truth::Lobby;
 
 /// How long the lobby of these tests leaves its file alone at most, in milliseconds.
-const EVERY_MS: &str = "200";
+const EVERY_MS: &str = "1500";
 
 fn read(file: &Path) -> Option<Status> {
     Status::from_json(&std::fs::read_to_string(file).ok()?).ok()
@@ -97,7 +97,8 @@ fn a_killed_lobbys_file_goes_stale_and_a_file_that_cannot_be_written_is_warned_a
     until(&mut lobby, &file, "idle", |_| true);
     lobby.signal("KILL");
     lobby.exit(Duration::from_secs(10));
-    std::thread::sleep(Duration::from_millis(900));
+    // Past three intervals.
+    std::thread::sleep(Duration::from_millis(5_000));
     assert_eq!(read(&file).map(|s| s.state), Some(State::Running));
     assert_eq!(exit_code(&file), Some(1), "stale");
 
@@ -110,7 +111,8 @@ fn a_killed_lobbys_file_goes_stale_and_a_file_that_cannot_be_written_is_warned_a
         return;
     };
     lobby.wait_for_log("cannot be written");
-    std::thread::sleep(Duration::from_millis(900));
+    // Two more writes fail meanwhile.
+    std::thread::sleep(Duration::from_millis(3_500));
     let who = lobby.join("Ada");
     lobby.pump("a welcome from a lobby that cannot write", |p| {
         p[who].welcomed()

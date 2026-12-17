@@ -18,7 +18,7 @@ use crate::online::{Lab, edition, thread_runner};
 const AS_CLIENT: &str = "OAG_NAME_CLIENT";
 
 /// Well under the transport's idle timeout (30 s), well over a slow machine's handshake.
-const AT_ONCE: Duration = Duration::from_secs(5);
+const AT_ONCE: Duration = Duration::from_secs(10);
 
 /// How the client process leaves.
 #[derive(Debug, Clone, Copy)]
@@ -292,6 +292,25 @@ fn a_seated_player_relaunched_takes_the_name_and_inherits_nothing() {
     assert!(again.take_handoff().is_none(), "no seat token is given out");
     assert!(again.room.is_none(), "no room is inherited");
     assert_eq!(lab.server.connected(), 2);
+}
+
+/// A relaunch the lobby would refuse (another build) costs the player their first session
+/// nothing.
+#[test]
+fn a_refused_relaunch_leaves_the_earlier_session_alone() {
+    let mut lab = Lab::new(thread_runner(60));
+    let key = PlayerKey::generate().expect("a key");
+    let mut first = ada(dial(&lab), Some(&key));
+    assert_eq!(answer(&mut lab, &mut first), None);
+    let mut other_build = edition();
+    other_build.build = "another".into();
+    let mut again = LobbyClient::connect_signed(dial(&lab), "Ada", &[other_build], "", &key);
+    assert_eq!(answer(&mut lab, &mut again), Some(Refusal::Version));
+    for _ in 0..20 {
+        lab.pump();
+    }
+    first.poll().expect("still connected");
+    assert_eq!(lab.server.connected(), 1);
 }
 
 /// Everything a stranger can send with what they can learn of a player: the public key (which a

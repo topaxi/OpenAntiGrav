@@ -341,7 +341,9 @@ impl Server {
                     key,
                     proof,
                 }) => {
-                    self.replace_own_session(&pending.link, protocol, &name, &key, &proof);
+                    if self.rooms.admit(&name, &titles).is_ok() {
+                        self.replace_own_session(&pending.link, protocol, &name, &key, &proof);
+                    }
                     self.hello(pending.link, protocol, &name, titles, &token, key);
                 }
                 Ok(_) => {
