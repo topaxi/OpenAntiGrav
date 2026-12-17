@@ -8,13 +8,10 @@ use oag_ui_screens::join::{Join, Labels};
 use oag_ui_screens::prompt;
 
 use crate::app::overlay::{OnlineField as Field, Prompt, Purpose};
+use crate::settings::player::{MAX_NAME, NAME_KEYS};
 
 use super::flow::{Action, Effect, Failure, Flow, Screen};
 use super::{Online, Session, Step};
-
-/// The longest a name may be. **Chosen**: the lobby's own limit is checked server side, and a
-/// refusal asks for another.
-const NAME_LIMIT: usize = 16;
 
 impl Session {
     /// ONLINE on the MULTIPLAYER page: starts the connect step.
@@ -24,10 +21,8 @@ impl Session {
         }
         let flow = Flow::new(
             self.lobby.default_address(),
-            super::suggested_name(
-                &self.settings.player,
-                &crate::app::session::lan::player_name(),
-            ),
+            self.settings.player.name.clone(),
+            super::suggested_name(&crate::app::session::lan::login_name()),
             self.settings.online.clone(),
         );
         self.online = Some(Online {
@@ -102,6 +97,12 @@ impl Session {
                         warn!("online: cannot remember the lobby: {e:#}");
                     }
                 }
+                Effect::Name(name) => {
+                    self.settings.player.set_name(&name);
+                    if let Err(e) = self.save_settings() {
+                        warn!("online: cannot remember the player name: {e:#}");
+                    }
+                }
                 Effect::Hub => self.online_show_hub(),
                 Effect::Leave => self.end_online(),
             }
@@ -138,8 +139,8 @@ impl Session {
                 "YOUR NAME",
                 "OAG_ONLINE_NAME_HINT",
                 "HOW THE OTHER PLAYERS SEE YOU",
-                NAME_LIMIT,
-                "abcdefghijklmnopqrstuvwxyz0123456789-_",
+                MAX_NAME,
+                NAME_KEYS,
             ),
         };
         let labels = prompt::Labels {

@@ -44,16 +44,14 @@ mod rejoin;
 mod room;
 mod screen;
 
-/// The name the first name question opens on: the shared player name (the lobby's keys are
-/// lower case), else the login name.
-fn suggested_name(player: &crate::settings::Player, login: &str) -> String {
-    let name = player
-        .name()
-        .map_or_else(|| login.to_string(), str::to_ascii_lowercase);
-    // A login name may hold letters no lobby takes: nothing is suggested then.
-    oag_net::online::rooms::names::accept(&name)
-        .unwrap_or_default()
-        .to_string()
+/// The name ONLINE's question opens on while the player has none: the login name as a player
+/// name, or nothing where dropping its other letters would leave another name.
+fn suggested_name(login: &str) -> String {
+    if login.is_ascii() {
+        crate::settings::player::clean_name(login).to_ascii_lowercase()
+    } else {
+        String::new()
+    }
 }
 
 /// How often the room list is asked for again while it is on screen. **Chosen.**

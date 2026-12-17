@@ -124,8 +124,8 @@ impl LanFacts {
 /// How many hosts the list holds before TYPE AN ADDRESS stops showing. **Chosen.**
 pub(crate) const HOSTS_SHOWN: usize = 16;
 
-/// Who this machine says it is: the login name, else "player". **Chosen.**
-pub(super) fn player_name() -> String {
+/// The login name, else "player": who a player with no stored name is. **Chosen.**
+pub(super) fn login_name() -> String {
     std::env::var("USER")
         .or_else(|_| std::env::var("USERNAME"))
         .ok()
@@ -134,6 +134,14 @@ pub(super) fn player_name() -> String {
 }
 
 impl Session {
+    /// Who the others in a LAN game see: the player's one name.
+    fn lan_name(&self) -> String {
+        self.settings
+            .player
+            .name()
+            .map_or_else(login_name, str::to_string)
+    }
+
     fn lan_say(&self, id: &str, english: &str) -> String {
         self.shell
             .as_ref()
@@ -267,7 +275,7 @@ impl Session {
             );
         }
         let mut params = lan_params(&title, &options, self.scheme, seed());
-        let name = player_name();
+        let name = self.lan_name();
         let share::Prepared {
             facts,
             mount,

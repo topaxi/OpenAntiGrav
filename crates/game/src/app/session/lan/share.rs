@@ -20,7 +20,7 @@ use oag_replay::RaceMod;
 use oag_thread::Task;
 use oag_ui_screens::prompt::{Confirm, ConfirmLabels};
 
-use super::{Lan, LanFacts, Step, player_name};
+use super::{Lan, LanFacts, Step};
 use crate::app::overlay::{Prompt, Purpose};
 use crate::app::session::Session;
 use crate::mods::race_mods::NetMount;
@@ -185,7 +185,7 @@ impl Session {
         let pending = Box::new(
             Pending::new(
                 Box::new(connected.link),
-                &player_name(),
+                &self.lan_name(),
                 &self.lan_team,
                 "",
                 self.net_bot,

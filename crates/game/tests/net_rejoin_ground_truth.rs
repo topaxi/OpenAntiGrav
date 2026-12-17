@@ -180,7 +180,7 @@ impl Lab {
         std::fs::write(
             config.join("settings.toml"),
             format!(
-                "[online]\naddress = \"{}\"\nhash = \"{}\"\nname = \"{who}\"\n",
+                "[player]\nname = \"{who}\"\n[online]\naddress = \"{}\"\nhash = \"{}\"\n",
                 self.addr, self.hash
             ),
         )

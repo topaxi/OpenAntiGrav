@@ -9,6 +9,7 @@ use oag_net::wt::CertRefusal;
 use crate::app::overlay::OnlineField as Field;
 use crate::online_screen::with_port;
 use crate::settings::Online as Saved;
+use crate::settings::player::clean_name;
 
 /// The lobby a connection is for, as the settings spell it: an empty `address` is the default
 /// lobby, which a later build may move.
@@ -93,6 +94,8 @@ pub(super) enum Effect {
     Show(Screen),
     /// Write `settings.online`.
     Save(Saved),
+    /// Store the player's name, the one every title shares.
+    Name(String),
     /// Stay on, or go back to, the ONLINE page of the lobby already joined.
     Hub,
     /// Leave online play.
@@ -112,7 +115,9 @@ enum Origin {
 pub(super) struct Flow {
     /// The default lobby's address.
     default: String,
-    /// The name the first question opens on.
+    /// The player's name, empty until one is stored.
+    name: String,
+    /// The name the question opens on while there is none.
     suggested: String,
     /// What `settings.online` holds: a typed lobby is written here only once it welcomes.
     saved: Saved,
@@ -123,9 +128,10 @@ pub(super) struct Flow {
 }
 
 impl Flow {
-    pub(super) fn new(default: String, suggested: String, saved: Saved) -> Self {
+    pub(super) fn new(default: String, name: String, suggested: String, saved: Saved) -> Self {
         let mut flow = Self {
             default,
+            name,
             suggested,
             target: Target::default(),
             typed: Target::default(),
@@ -166,23 +172,24 @@ impl Flow {
 
     /// The name to say hello with.
     pub(super) fn name(&self) -> &str {
-        &self.saved.name
+        &self.name
     }
 
-    /// ONLINE was chosen: the name is asked once, then the saved lobby is dialled.
+    /// ONLINE was chosen: a player with no name yet is asked for one, then the saved lobby is
+    /// dialled.
     pub(super) fn open(&mut self) -> Vec<Effect> {
         self.origin = Origin::Start;
-        if self.saved.name.is_empty() {
+        if self.name.is_empty() {
             return vec![self.ask_name(None)];
         }
         vec![Effect::Connect]
     }
 
     fn ask_name(&self, why: Option<Failure>) -> Effect {
-        let initial = if self.saved.name.is_empty() {
+        let initial = if self.name.is_empty() {
             self.suggested.clone()
         } else {
-            self.saved.name.clone()
+            self.name.clone()
         };
         Effect::Ask {
             field: Field::Name,
@@ -195,11 +202,12 @@ impl Flow {
         let text = text.trim();
         match field {
             Field::Name => {
-                if text.is_empty() {
+                let name = clean_name(text);
+                if name.is_empty() {
                     return vec![self.ask_name(None)];
                 }
-                self.saved.name = text.to_string();
-                vec![Effect::Save(self.saved.clone()), Effect::Connect]
+                self.name.clone_from(&name);
+                vec![Effect::Name(name), Effect::Connect]
             }
             Field::Address => {
                 let target = self.target_of(text, "");

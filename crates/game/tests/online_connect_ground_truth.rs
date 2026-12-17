@@ -124,8 +124,8 @@ fn a_fresh_profile_types_a_name_once_and_is_on_the_default_lobby() {
         "the default lobby is saved as no address:\n{saved}"
     );
     assert!(
-        !saved.contains("hash = \"\"\nname = \"\""),
-        "the name is kept:\n{saved}"
+        saved.contains("[player]\nname = \"") && !saved.contains("[player]\nname = \"\""),
+        "the name is kept as the player's:\n{saved}"
     );
     // Again: nothing is asked.
     let again = format!("{TO_ONLINE}; until screen=page page=online within 3000");
