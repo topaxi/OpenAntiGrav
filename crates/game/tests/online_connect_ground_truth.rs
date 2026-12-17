@@ -169,3 +169,37 @@ fn an_unreachable_lobby_offers_another_and_the_default_can_be_restored() {
         "DEFAULT LOBBY restores it:\n{saved}"
     );
 }
+
+/// A room another `oag-game` made is joined from the menus of a fresh profile on the default
+/// lobby, and both race it.
+#[test]
+#[ignore = "needs a disc image"]
+fn a_room_is_joined_from_the_menus_and_raced() {
+    let Some((lab, root, _pki)) = lab("race") else {
+        return;
+    };
+    let mut host = lab.client_env("host", true, &[], &[]);
+    lab.wait("the room to open", 90, |lab| {
+        lab.read("host").contains("online: room 1: 1 in it")
+    });
+    let script = format!(
+        "{TO_ONLINE}; until screen=prompt within 600; press start; \
+         until screen=page page=online within 3000; select online_join; press cross; \
+         until screen=picker within 600; ticks 60; press cross; until screen=join within 600; \
+         press down; select seat(0) within 3000; press cross; until stage=race within 6000; \
+         until sim_tick=600 background_reads=idle within 6000; screenshot {shot}; quit",
+        shot = lab.dir.join("guest-race.png").display(),
+    );
+    walk(&lab, &root, "guest", "race", &lab.addr, &script);
+    assert!(
+        lab.read("guest-race").contains("online: the race is on"),
+        "{}",
+        lab.read("guest-race")
+    );
+    host.kill();
+    let (ticks, ok, bad) = lab.progress("host").expect("the host raced");
+    assert!(
+        ticks >= 500 && ok > 0 && bad == 0,
+        "host: tick {ticks}, hashes {ok} ok {bad} bad"
+    );
+}
