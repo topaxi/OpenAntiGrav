@@ -1,6 +1,7 @@
 //! Hosting from the menus: the notice that comes before anything is offered, and what a host's
 //! return from a race does to the race it runs.
 
+use oag_net::wire::online::Refusal;
 use oag_ui_screens::prompt;
 
 use crate::app::overlay::{Prompt, Purpose};
@@ -92,6 +93,38 @@ impl Online {
         self.hosting = None;
     }
 
+    /// Why the lobby link is gone, the first time it is: the dead lobby is dropped, so it is
+    /// never said twice.
+    pub(super) fn take_loss(&mut self) -> Option<String> {
+        let why = self.lobby.as_mut()?.poll().err()?;
+        self.lobby = None;
+        Some(why)
+    }
+
+    /// The lobby's refusal to say, with the port this machine was offering to host on. The one
+    /// a withdrawn offer was still waiting for, its port check failing, is not said.
+    pub(super) fn take_refusal(&mut self) -> Option<(Refusal, String, Option<u16>)> {
+        let (code, text) = self.lobby.as_mut()?.refused.take()?;
+        if code == Refusal::Unreachable && std::mem::take(&mut self.withdrawn) {
+            return None;
+        }
+        let port = self.hosting.as_ref().map(crate::online::Hosting::port);
+        Some((code, text, port))
+    }
+
+    /// Where a welcomed player lands after a refusal: a refused offer to host closes the
+    /// hosting port and goes back to the ONLINE page, a refused join to the room list.
+    pub(super) fn settle_refusal(&mut self) {
+        let roomless = self.lobby.as_ref().is_some_and(|l| l.room.is_none());
+        if matches!(self.step, Step::Room) && roomless {
+            self.step = if self.hosting.take().is_some() {
+                Step::Hub
+            } else {
+                Step::List
+            };
+        }
+    }
+
     /// Leaves a hosted room this machine owns and no longer hosts: the one a withdrawn offer
     /// made after all.
     pub(super) fn leave_orphaned_room(&mut self) {
@@ -111,6 +144,7 @@ impl Online {
         if orphaned {
             lobby.leave();
             lobby.room = None;
+            self.withdrawn = false;
         }
     }
     /// The menus are back from a race that was joined or hosted. A race this client had not

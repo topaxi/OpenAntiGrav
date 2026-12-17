@@ -15,14 +15,13 @@ impl Session {
             return;
         };
         online.drop_parted();
-        let mut lost = None;
         let mut refused = None;
+        // The transport's own words go to the log, not onto the screen.
+        let lost = online.take_loss().map(|why| {
+            warn!("online: the lobby link is lost: {why}");
+            self.online_say("OAG_ONLINE_LOST", "THE LOBBY CLOSED")
+        });
         if let Some(lobby) = &mut online.lobby {
-            if let Err(why) = lobby.poll() {
-                // The transport's own words go to the log, not onto the screen.
-                warn!("online: the lobby link is lost: {why}");
-                lost = Some(self.online_say("OAG_ONLINE_LOST", "THE LOBBY CLOSED"));
-            }
             if let Some(hosting) = &mut online.hosting {
                 let _ = hosting.pump(lobby);
             }
@@ -42,11 +41,8 @@ impl Session {
             let strings = self.shell.as_ref().map(|shell| &shell.strings);
             let mods = (lobby.room_mods.take().zip(strings))
                 .map(|(said, strings)| crate::lan_list::server_mods_line(&said, strings));
-            let refusal = lobby.refused.take();
-            let withdrawn = online.withdrawn && refusal.is_some();
-            if let Some((code, text)) = refusal.filter(|_| !withdrawn) {
+            if let Some((code, text, port)) = online.take_refusal() {
                 warn!("online: the lobby refused: {text}");
-                let port = online.hosting.as_ref().map(crate::online::Hosting::port);
                 let said = match port {
                     Some(port) if code == Refusal::Unreachable => self.online_port_closed(port),
                     _ => crate::lan_list::refusal_line(code, text, mods, strings),
@@ -59,15 +55,7 @@ impl Session {
                     });
                 } else {
                     online.notice = Some((said.to_uppercase(), Instant::now()));
-                    // A refused join leaves the room list where it was; a refused offer to host
-                    // closes the hosting port and goes back to the ONLINE page.
-                    if matches!(online.step, Step::Room) && lobby.room.is_none() {
-                        online.step = if online.hosting.take().is_some() {
-                            Step::Hub
-                        } else {
-                            Step::List
-                        };
-                    }
+                    online.settle_refusal();
                 }
             } else if let Some(mods) = mods {
                 online.notice = Some((mods.to_uppercase(), Instant::now()));
@@ -91,8 +79,6 @@ impl Session {
             return;
         }
         if let Some(why) = lost {
-            // Said once: a dead link would say it again every tick.
-            online.lobby = None;
             self.online = Some(online);
             self.online_notice(why);
             return;
