@@ -22,11 +22,11 @@ fn source() -> Option<String> {
 /// Every event with an authored grid: the deal keeps the field, moves it with the seed
 /// exactly where the event sets the flag and authors more than one craft, and the roster
 /// flies the dealt order.
-#[test]
-#[ignore = "needs the extracted package under data/extracted/vita/"]
-fn every_authored_grid_is_dealt_only_where_the_event_says() {
-    let Some(source) = source() else { return };
-    let mut archives = oag_2048::open(&source).expect("mounting 2048");
+fn every_authored_grid_deals(
+    source: String,
+    title: &'static oag_title::Title,
+    mut archives: oag_assets::Archives,
+) {
     let bytes = archives
         .read_name(oag_2048::campaign::SP_XML)
         .expect("SP.xml");
@@ -56,13 +56,7 @@ fn every_authored_grid_is_dealt_only_where_the_event_says() {
                 resolve(&options, &event.name).unwrap_or_else(|e| panic!("{}: {e:#}", event.name));
             flagged = resolved.shuffle_grid;
             let team = resolved.team.clone().unwrap_or_default();
-            let slots = super::super::roster::teams(
-                oag_2048::TITLE,
-                &resolved,
-                &team,
-                &[],
-                &mut Vec::new(),
-            );
+            let slots = super::super::roster::teams(title, &resolved, &team, &[], &mut Vec::new());
             orders.push(slots[1..=authored.len()].to_vec());
         }
         let sorted = |ids: &[String]| {
@@ -97,4 +91,24 @@ fn every_authored_grid_is_dealt_only_where_the_event_says() {
         }
     }
     assert_eq!((shuffled, single, alike, fixed), (21, 2, 2, 32));
+}
+
+#[test]
+#[ignore = "needs the extracted package under data/extracted/vita/"]
+fn every_authored_grid_is_dealt_only_where_the_event_says() {
+    let Some(source) = source() else { return };
+    let archives = oag_2048::open(&source).expect("mounting 2048");
+    every_authored_grid_deals(source, oag_2048::TITLE, archives);
+}
+
+/// Omega ships the same events and the same reader (`FUN_015c3660`, v1.07 eboot).
+#[test]
+#[ignore = "needs the extracted packages under data/extracted/ps4/"]
+fn omega_deals_the_same_authored_grids() {
+    let Some(path) = oag_testdata::exact("data/extracted/ps4") else {
+        return;
+    };
+    let source = path.display().to_string();
+    let archives = oag_omega::open(&source).expect("mounting Omega");
+    every_authored_grid_deals(source, oag_omega::TITLE, archives);
 }
