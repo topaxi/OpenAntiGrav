@@ -45,6 +45,8 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     // `PlayerStatus_Update` hides the HUD while the backward rig is live
     // (`docs/ghidra/functions/psp-pulse-usa/look-back.md`).
     look_back_hides_hud: oag_title::pre_race::Sourced::measured(true),
+    // The literal `5.0` up: `look-back.md`, "The rig's per-title terms".
+    look_back_rig: oag_title::look_back::LookBackRig::PSP,
     hud_waits_for_go: oag_title::pre_race::Sourced::chosen(&[]),
     launch_hover: None,
     hover_rig: None,

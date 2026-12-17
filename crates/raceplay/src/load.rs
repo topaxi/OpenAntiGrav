@@ -7,7 +7,7 @@ mod audio;
 #[cfg(feature = "view")]
 mod bloom_note;
 #[cfg(feature = "view")]
-mod cameras;
+pub(crate) mod cameras;
 #[cfg(feature = "view")]
 pub mod campaign;
 #[cfg(feature = "view")]

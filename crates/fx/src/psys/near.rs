@@ -43,7 +43,7 @@ pub struct NearEye {
 }
 
 /// What the view of a frame knows that can drop or reshape a particle's quad. The default is
-/// neither.
+/// nothing.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Cull<'a> {
     /// The camera, for the Pulse PSP strips that are built screen-parallel
@@ -52,6 +52,8 @@ pub struct Cull<'a> {
     /// The eye the near laws read, for the effects that carry one ([`Effect::near`],
     /// [`super::guard`]).
     pub near: Option<NearEye>,
+    /// [`Stage`](super::Stage) instances this view leaves out, the viewed craft's own.
+    pub hidden: &'a [super::Playing],
 }
 
 impl Cull<'_> {
@@ -59,6 +61,7 @@ impl Cull<'_> {
     pub const NONE: Self = Self {
         guard: None,
         near: None,
+        hidden: &[],
     };
 }
 

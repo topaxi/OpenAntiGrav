@@ -425,9 +425,8 @@ What follows from it:
 - **The cockpit-view flag of the collision sparks** (`ShipCollisionFx_Trigger`'s first gate,
   `*(locator + 0xe4) + 0x5f42`): the gate is the internal view or the look-back, on the player's
   craft only; a rival's is always 0. Confidence 85.
-- **This engine draws neither view** (no internal camera, no look-back), so `+0x5f42` and
-  `+0x5f43` are always 0 for it: nothing to wire, and neither the `1.9` term nor the spark gate
-  changes a frame. A look-back or internal camera added later has to carry both.
+- **This engine draws both views and carries neither term** (2026-12-17): the look-back view draws the
+  own craft's contact sparks where the original returns early, and the smoke anchor has no `1.9` term.
 
 ### A second Missile film: the hulls never touch
 

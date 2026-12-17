@@ -22,6 +22,7 @@ const EYE: NearEye = NearEye {
 };
 
 const CULL: Cull<'static> = Cull {
+    hidden: &[],
     guard: None,
     near: Some(EYE),
 };

@@ -53,6 +53,7 @@ pub mod launch_hover;
 pub mod launcher_card;
 pub mod legend;
 pub mod loading;
+pub mod look_back;
 pub mod loyalty;
 pub mod main_menu;
 pub mod menu;

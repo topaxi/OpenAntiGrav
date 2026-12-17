@@ -1,32 +1,30 @@
 ---
-status: ready-to-wire
+status: re-first
 titles: [hd, omega, 2048]
 updated: 2026-12-17
-summary: "HD, Omega and 2048 look back through Pulse's backward rig; their own law is read (no 5.0 rise, Quake lift along the craft's up), not wired"
+summary: "HD family look-back: HD draws no ReverseHUD markers; own contact sparks still drawn; trail and wingtips unread"
 categories: [rendering]
 ---
 
-# The HD family's look-back camera is Pulse's, inherited
+# The HD family's look-back view
 
-Holding TRIANGLE looks back on every title. On Pulse and Pure the rig is read
-(`Ship_UpdateBackwardCamera`, `docs/ghidra/functions/psp-pulse-usa/look-back.md`). HD, Omega and 2048 have one law of their own, read
-from all three executables (the same page, "Other titles"): the eye sits `length` behind the body with
-**no 5.0 rise**, and a Quake lifts it along the craft's up. Ours still runs the PSP law there.
+The rig and what it hides are wired: `docs/ghidra/functions/psp-pulse-usa/look-back.md`, "The rig's
+per-title terms".
 
 ## Open
 
-- Wire the law above (Next Steps). It moves every look-back frame of the three titles, with or without a
-  Quake.
-- Whether the rig widens its field with speed, as the PSP's does: not read. Start at 2048's
-  `Ship_UpdateBackwardCamera` (`0x811be958`), the load of the field at params `+0x30`.
+- **HD draws no `ReverseHUD` markers**: `rear_markers` is filled, but the race's HUD layout has no
+  `ReverseShipPos*` sprite (headless HD race, tick 500, two craft behind). Omega and 2048 not probed.
+- Own craft's contact sparks while looking back (or from the cockpit): HD returns early
+  (`ps3-hdfury-eu/collision-cues.md`, `0x002d97a0`), ours draws them. The `1.9` smoke term is not carried
+  either (`particle-triggers.md`, "`+0x5f42` and `+0x5f43` are the player's view flags").
+- Own engine trail and wingtip vortices while looking back: not read whether the original hides them.
+- Omega with a shield up fills the look-back view with the cockpit's hex sphere; which variant Omega's
+  original draws there is unread (2048's code picks the cockpit one, HD's weapon shield is unread).
 - The reverse-track flag the look-back HUD's "behind" test reads (Omega `*(hud+0x78)+0x54`):
   ours takes the forward case on every circuit.
-- A frame of the running HD with TRIANGLE held, to compare the rig and the `ReverseHUD`
-  markers' placement against ours (`--look-back` screenshots).
+- The `ReverseHUD` markers' placement against a frame of the running HD with a craft behind.
 
 ## Next Steps
 
-1. Read the field's speed widen at `0x811be958`.
-2. Give `oag_render::camera::backward` its rise and its lift axis through `oag_title` data
-   (Pulse and Pure: 5.0 and world `y`; the HD family: 0 and the craft's up), with a test that fails
-   without each, on a banked craft.
+1. Find why HD's layout lacks `HUD_reverse_view.xml`'s widgets (`oag_hud::reverse_view`).

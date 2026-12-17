@@ -1377,7 +1377,7 @@ impl Scene {
             let Some(flare) = flare else {
                 continue;
             };
-            if !race.ship_drawn(slot) {
+            if !race.flame_drawn(slot) {
                 continue;
             }
             // `draw`, not `draw_additive`: every batch of this model already
@@ -1387,7 +1387,7 @@ impl Scene {
             draws.flown(race.ship_flown_in_view(slot), |draws| draws.mesh(flare));
         }
         for (slot, spikes) in self.flare_spikes.iter().enumerate().take(drawn) {
-            if !race.ship_drawn(slot) {
+            if !race.flame_drawn(slot) {
                 continue;
             }
             draws.flown(race.ship_flown_in_view(slot), |draws| {

@@ -112,7 +112,7 @@ the player's own from the grid):
 The columns part from the lift because the hit also moves the body under the rig; against the same rig with no lift the eye
 rides the whole vector within `0.005` at every tick.
 
-**The backward rig differs from ours**: see [look-back.md](../psp-pulse-usa/look-back.md), "The HD family's rig".
+**The backward rig has its own rise and lift axis**, ported: [look-back.md](../psp-pulse-usa/look-back.md), "The rig's per-title terms".
 
 ### Omega and HD
 

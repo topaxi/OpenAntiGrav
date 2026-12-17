@@ -75,7 +75,7 @@ impl Stage {
         up: Vec3,
         cull: Cull<'_>,
     ) {
-        for instance in &self.instances {
+        for instance in self.shown(cull.hidden) {
             let Some(effect) = instance.effect.as_deref() else {
                 continue;
             };

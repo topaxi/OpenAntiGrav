@@ -425,6 +425,33 @@ impl RaceView {
             && !core.sim.world.race[slot].finished
     }
 
+    /// Whether `slot` is the viewed seat's own craft and that view is looking back: what a
+    /// title hides there beyond the hull. The cockpit view hides the hull alone.
+    fn looks_back_at_own(&self, core: &SimRace, slot: usize) -> bool {
+        self.hides_hull_of(core, slot)
+            && (self.extra_viewpoint().is_some() || self.looking_back(core))
+    }
+
+    /// Whether this view leaves `slot`'s engine flame and magstrip arcs out
+    /// (`oag_title::look_back::LookBackRig::hides_hull_fx`).
+    #[must_use]
+    pub fn hides_hull_fx_of(&self, core: &SimRace, slot: usize) -> bool {
+        self.backward_params.hides_hull_fx && self.looks_back_at_own(core, slot)
+    }
+
+    /// The absorb bursts this view leaves out
+    /// (`oag_title::look_back::LookBackRig::hides_absorb`).
+    pub(super) fn hidden_bursts(&self, core: &SimRace) -> Vec<psys::Playing> {
+        if !self.backward_params.hides_absorb {
+            return Vec::new();
+        }
+        self.absorb_bursts
+            .iter()
+            .filter(|burst| self.looks_back_at_own(core, burst.slot()))
+            .filter_map(crate::absorb::PendingAbsorb::playing)
+            .collect()
+    }
+
     /// The backward rig on the extra seat in `slot`'s craft while it looks back, rigid and
     /// at this tick, as the player's is ([`oag_render::camera::backward`]).
     pub(super) fn seat_look_back_view(&self, core: &SimRace, slot: usize) -> Option<Mat4> {
@@ -437,7 +464,7 @@ impl RaceView {
             &self.backward_params,
             ship.physics.roll_phase,
             ship.physics.steer_lean,
-            ship.quake_lift,
+            self.look_back_lift(core, slot),
         ))
     }
 
@@ -474,12 +501,16 @@ impl RaceView {
         let slot = self.extra_viewpoint()?;
         let body = &core.sim.world.ships[slot].physics.body;
         let speed = body.forward().dot(body.linear_velocity);
-        let authored = if self.seat_looking_back(core, slot) {
-            self.backward_params.fov
+        let (authored, widens) = if self.seat_looking_back(core, slot) {
+            (self.backward_params.fov, self.backward_params.speed_widen)
         } else {
-            self.chase_far.fov
+            (self.chase_far.fov, true)
         };
-        let degrees = crate::speed_widened_fov_deg(authored, speed);
+        let degrees = if widens {
+            crate::speed_widened_fov_deg(authored, speed)
+        } else {
+            authored
+        };
         let authored = setting.apply(degrees.to_radians());
         // The player's order and its zero case (`finish_vertical_fov`).
         let kick = self.viewpoints.cams[slot].map_or(0.0, |cam| cam.boost_kick);

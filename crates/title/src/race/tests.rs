@@ -405,6 +405,7 @@ const DEFAULTS: RaceDefaults = RaceDefaults {
     eliminator_skin: None,
     countdown_voice: None,
     look_back_hides_hud: crate::pre_race::Sourced::chosen(true),
+    look_back_rig: crate::look_back::LookBackRig::PSP,
     hud_waits_for_go: crate::pre_race::Sourced::chosen(&[]),
     launch_hover: None,
     hover_rig: None,

@@ -304,6 +304,8 @@ pub struct RaceDefaults {
     /// for `ReverseHUD`, the markers over the craft behind (`oag_hud::reverse_view`,
     /// `docs/ghidra/functions/psp-pulse-usa/look-back.md`).
     pub look_back_hides_hud: crate::pre_race::Sourced<bool>,
+    /// The look-back rig's rise and field: [`crate::look_back::LookBackRig`].
+    pub look_back_rig: crate::look_back::LookBackRig,
     /// The hover target the craft holds on the grid and releases after the green
     /// light, or `None` where not measured: [`crate::launch_hover::LaunchHover`].
     pub launch_hover: Option<&'static crate::launch_hover::LaunchHover>,

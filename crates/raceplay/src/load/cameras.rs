@@ -35,13 +35,7 @@ pub(super) fn resolve(
         length: stats.internal_camera.length,
         pitch: stats.internal_camera.pitch,
     };
-    // `height` is parsed and not read: the rig rises by a literal instead
-    // (`oag_render::camera::backward::EYE_RISE`).
-    let backward = BackwardParams {
-        fov: stats.backward_camera.fov,
-        length: stats.backward_camera.length,
-        pitch: stats.backward_camera.pitch,
-    };
+    let backward = backward_params(title, &stats.backward_camera);
     report.push(format!(
         "{stats_name}: team {:?}, {:?} class, mass {}, ride_height {}",
         stats.team, options.class, handling.physical.mass, handling.antigrav.ride_height
@@ -84,11 +78,29 @@ pub(super) fn resolve(
          the authored height {} is not read",
         backward.fov,
         backward.length,
-        oag_render::camera::backward::EYE_RISE,
+        backward.rise,
         backward.pitch,
         oag_render::camera::internal::AIM_DISTANCE,
         stats.backward_camera.height,
     ));
 
     (chase, chase_close, internal, backward)
+}
+
+/// The team's `<BackwardCamera>` with the title's own rise and field. `height` is
+/// parsed and not read: the rig rises by the title's literal instead.
+pub(crate) fn backward_params(
+    title: &oag_title::Title,
+    camera: &oag_tables::handling::Camera,
+) -> BackwardParams {
+    let rig = title.race.look_back_rig;
+    BackwardParams {
+        fov: camera.fov,
+        length: camera.length,
+        pitch: camera.pitch,
+        rise: rig.rise.value,
+        speed_widen: rig.speed_widen.value,
+        hides_hull_fx: rig.hides_hull_fx.value,
+        hides_absorb: rig.hides_absorb.value,
+    }
 }

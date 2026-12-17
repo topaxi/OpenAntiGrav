@@ -43,6 +43,7 @@ impl Race {
         let camera = self.view.camera_frame(&self.core);
         psys::Cull {
             guard: None,
+            hidden: &[],
             near: Some(psys::NearEye {
                 eye: camera.position,
                 forward: -camera.back,
@@ -84,6 +85,7 @@ impl Race {
         let camera = self.view.camera_frame(&self.core);
         let guard = self.stage_guard_band();
         let near = self.near_cull();
+        let hidden = self.view.hidden_bursts(&self.core);
         self.view.stage.extend_vertices(
             additive,
             alpha_over,
@@ -91,6 +93,7 @@ impl Race {
             up,
             psys::Cull {
                 guard: guard.as_ref(),
+                hidden: &hidden,
                 ..near
             },
         );
@@ -123,8 +126,10 @@ impl Race {
         up: Vec3,
     ) {
         let guard = self.stage_guard_band();
+        let hidden = self.view.hidden_bursts(&self.core);
         let cull = psys::Cull {
             guard: guard.as_ref(),
+            hidden: &hidden,
             ..self.near_cull()
         };
         self.view
@@ -142,9 +147,16 @@ impl Race {
         up: Vec3,
     ) {
         let near = self.near_cull();
-        self.view
-            .stage
-            .extend_distort_vertices(out, right, up, near);
+        let hidden = self.view.hidden_bursts(&self.core);
+        self.view.stage.extend_distort_vertices(
+            out,
+            right,
+            up,
+            psys::Cull {
+                hidden: &hidden,
+                ..near
+            },
+        );
         self.view
             .scenery_fx
             .stage()

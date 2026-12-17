@@ -108,6 +108,17 @@ impl RaceView {
         }
     }
 
+    /// What a Quake adds to `slot`'s look-back eye and aim: [`Self::wave_ride`], along the
+    /// craft's up, on a title whose cameras ride the wave; else the smoothed wave height in
+    /// world `y`, Pulse's and Pure's own law, which QUAKE LIFTS SHIPS leaves alone.
+    pub(crate) fn look_back_lift(&self, core: &SimRace, slot: usize) -> Vec3 {
+        if core.sim.quake_hit.rides_wave() {
+            self.wave_ride(core, slot)
+        } else {
+            Vec3::Y * core.sim.world.ships[slot].quake_lift
+        }
+    }
+
     /// The rise of the cockpit eye: QUAKE LIFTS SHIPS's, else the simulation's height on a title
     /// whose law lifts it (`oag_title::weapons::QuakeHit::lifts_cockpit_eye`).
     pub(crate) fn cockpit_quake_lift(&self, core: &SimRace) -> f32 {
