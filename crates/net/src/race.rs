@@ -388,9 +388,6 @@ pub fn load_with(
     let view = oag_raceplay::ViewSetup::headless_on(&options, &loaded.circuit);
     let mut race = Box::new(Race::start(loaded.setup, view, loaded.modules));
     prepare(&mut race, params)?;
-    // The first tick would learn them, seconds of it on a slow core, and a race process that
-    // says nothing for `QUIET_TIMEOUT` is stopped as hung. Loading has its own, long limit.
-    race.core.ensure_speed_plans();
     Ok((race, title))
 }
 

@@ -92,11 +92,11 @@ fn a_rooms_rolls_assists_and_zone_target_reach_the_race() {
     );
 }
 
-/// The server's load learns the speed plans: left to the first tick they took 2.2 s on a
+/// A host learns the speed plans: left to the first tick they took 2.2 s on a
 /// workstation core for 2048, and a slower server's race process was stopped as silent.
 #[test]
 #[ignore = "needs a disc image"]
-fn a_loaded_race_has_no_speed_plan_left_for_its_first_tick() {
+fn a_hosted_race_has_no_speed_plan_left_for_its_first_tick() {
     let Some(source) = oag_testdata::exact("data/extracted/vita") else {
         return;
     };
@@ -106,6 +106,7 @@ fn a_loaded_race_has_no_speed_plan_left_for_its_first_tick() {
         opponents: true,
         ..params()
     };
-    let (race, _) = oag_net::race::load(&race, &source.display().to_string()).expect("loads");
-    assert!(race.core.speed_plans_built());
+    let (loaded, _) = oag_net::race::load(&race, &source.display().to_string()).expect("loads");
+    let host = oag_net::host::Host::new(loaded, race);
+    assert!(host.race().core.speed_plans_built());
 }
