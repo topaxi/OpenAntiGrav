@@ -124,8 +124,8 @@ pub use engine::Engine;
 pub use flaps::Set as FlapSet;
 pub use gearbox::{
     Action as GearboxAction, Band as GearboxBand, Craft as GearboxCraft, Inputs as GearboxInputs,
-    Machine as GearboxMachine, Place as GearboxPlace, Set as GearboxSet, Shot as GearboxShot,
-    ship_number as gearbox_ship_number,
+    Machine as GearboxMachine, Place as GearboxPlace, REVERSE_SPEED, Set as GearboxSet,
+    Shot as GearboxShot, ship_number as gearbox_ship_number,
 };
 pub use layers::{CueVoice, Where as VoicePlace, start as start_voices};
 use leach::LeachVoices;
@@ -315,6 +315,7 @@ impl Audio {
             throttle,
             thrusts,
             leans,
+            reversing,
             speed_class,
             internal_view,
             projectiles,
@@ -841,6 +842,7 @@ impl Audio {
                         player,
                         racing: running && !thrust_gated,
                         internal: player && internal_view,
+                        reversing: player && reversing,
                         accel_over: false,
                         decel_over: false,
                     },

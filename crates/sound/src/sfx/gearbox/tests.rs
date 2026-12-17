@@ -13,6 +13,7 @@ fn inputs(speed_field: f32, pedal: f32) -> Inputs {
         player: false,
         racing: true,
         internal: false,
+        reversing: false,
         accel_over: false,
         decel_over: false,
     }
@@ -37,6 +38,38 @@ fn a_box_that_never_stood_still_stays_in_no_gear_and_silent() {
         assert_eq!(starts(&actions), None, "{actions:?}");
     }
     assert_eq!(machine.gear(), 0);
+}
+
+#[test]
+fn a_reversing_player_has_its_pedal_read_as_up() {
+    let mut machine = Machine::default();
+    step(&mut machine, inputs(field(0.0), 0.0));
+    let mut i = inputs(field(200.0), 100.0);
+    i.player = true;
+    i.racing = true;
+    assert!(starts(&step(&mut machine, i)).is_some_and(|band| band.accel));
+
+    i.reversing = true;
+    let actions = step(&mut machine, i);
+    assert!(actions.contains(&Action::StopAccel), "{actions:?}");
+    assert!(
+        actions.contains(&Action::Shot(Shot::Release)),
+        "{actions:?}"
+    );
+    assert!(
+        starts(&actions).is_none_or(|band| !band.accel),
+        "{actions:?}"
+    );
+
+    // A rival's box has no such cut.
+    let mut rival = Machine::default();
+    step(&mut rival, inputs(field(0.0), 0.0));
+    i.player = false;
+    let actions = step(&mut rival, i);
+    assert!(
+        starts(&actions).is_some_and(|band| band.accel),
+        "{actions:?}"
+    );
 }
 
 #[test]
@@ -463,6 +496,7 @@ mod pause {
             throttle: pedal,
             thrusts,
             leans: Default::default(),
+            reversing: false,
             speed_class: None,
             internal_view: false,
             projectiles: oag_weapons::projectile::Projectiles::new().slots,

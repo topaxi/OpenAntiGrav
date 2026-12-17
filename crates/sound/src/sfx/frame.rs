@@ -52,6 +52,10 @@ pub struct RaceFrame<'a> {
     /// Every grid slot's steer lean (`oag_physics::ShipState::steer_lean_follower`): 2048's
     /// engine follows it.
     pub leans: [f32; oag_gameplay::MAX_SHIPS],
+    /// Whether the player's craft moves backwards faster than
+    /// [`super::gearbox::REVERSE_SPEED`] along its own forward axis: 2048's gearbox then reads
+    /// its pedal as up.
+    pub reversing: bool,
     /// The race's speed class, `None` where the race has none (Zone) or the title's name for
     /// it is not one [`SpeedClass`] knows.
     pub speed_class: Option<SpeedClass>,

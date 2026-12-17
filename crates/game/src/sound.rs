@@ -316,6 +316,16 @@ pub fn frame_of<'a>(
                 .get(slot)
                 .map_or(0.0, |ship| ship.physics.steer_lean_follower)
         }),
+        reversing: race
+            .core
+            .sim
+            .world
+            .ships
+            .get(race.core.player_slot())
+            .is_some_and(|ship| {
+                let body = &ship.physics.body;
+                body.linear_velocity.dot(body.forward()) < oag_sound::sfx::REVERSE_SPEED
+            }),
         speed_class: race.core.sim.speed_class(),
         internal_view: race.camera_view() == oag_display::display::CameraView::Internal,
         // An owned snapshot - `Projectile` is `Copy` and the array is small.

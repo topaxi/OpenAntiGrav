@@ -733,3 +733,7 @@
 0x812b441a	function	GameModeBase_ShuffleGrid	85	grid-shuffle.md
 0x812b050a	function	GameModeBase_SpawnCraft	80	grid-shuffle.md
 
+0x811cde0a	function	Craft_HoverFourPoint	85	hover-four-point.md
+0x811d0638	function	Craft_StoreGroundHeight	65	hover-four-point.md
+0x811d0c4c	function	Craft_CastHoverProbes	80	hover-four-point.md
+0x811d0f66	function	Craft_ConstructBody	65	hover-four-point.md

@@ -128,6 +128,7 @@ impl Race {
             throttle: 0.0,
             thrusts: Default::default(),
             leans: Default::default(),
+            reversing: false,
             speed_class: None,
             internal_view: false,
             projectiles: oag_weapons::projectile::Projectiles::new().slots,

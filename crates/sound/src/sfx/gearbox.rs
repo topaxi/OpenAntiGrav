@@ -26,6 +26,10 @@ use super::xfade::{ENGINE_BUS_RATIO, bend_ratio, distance_factor, table_name};
 const ENGAGE_FIELD: f32 = 30.0;
 /// The speed field above which a pedal press plays `xpress` and not `xpress_low`.
 const XPRESS_HIGH_FIELD: f32 = 300.0;
+/// The speed along the craft's forward below which the player's pedal reads zero and the Acc
+/// voices stop (`0x812cd50c`; `docs/ghidra/functions/vita-2048-eu-v104/gearbox.md`,
+/// "The reverse cut").
+pub const REVERSE_SPEED: f32 = -5.0;
 /// The pedal's full value, which the press sound waits for.
 const PEDAL_FULL: f32 = 100.0;
 /// What the shifted voice and the plain voice move by, per tick the lean moved. The
@@ -133,6 +137,8 @@ pub struct Band {
 pub enum Action {
     /// Stop all four band voices.
     StopAll,
+    /// Stop the two Acc voices: the craft is reversing.
+    StopAccel,
     /// Start a pair; both voices of the other pair are already stopped.
     Start(Band),
     /// Fire a one-shot (the player's box only).
@@ -154,6 +160,8 @@ pub struct Inputs {
     pub racing: bool,
     /// Whether the player's view is the internal one.
     pub internal: bool,
+    /// Whether the player's craft moves backwards faster than [`REVERSE_SPEED`].
+    pub reversing: bool,
     /// Whether the Acc pair's plain voice has ended since it started.
     pub accel_over: bool,
     /// Whether the Dec pair's plain voice has ended since it started.
@@ -250,8 +258,12 @@ impl Machine {
     }
 
     /// One tick of the box: `draw` gives the alternate, `1..=3`.
-    pub fn step(&mut self, i: Inputs, mut draw: impl FnMut() -> u8) -> Vec<Action> {
+    pub fn step(&mut self, mut i: Inputs, mut draw: impl FnMut() -> u8) -> Vec<Action> {
         let mut out = Vec::new();
+        if i.player && i.reversing {
+            i.pedal = 0.0;
+            out.push(Action::StopAccel);
+        }
         if let Some(band) = self.restart.take() {
             out.push(Action::Start(band));
         }
@@ -285,7 +297,8 @@ impl Machine {
             match *action {
                 Action::StopAll => self.playing = None,
                 Action::Start(band) => self.playing = Some(band),
-                Action::Shot(_) => {}
+                Action::StopAccel if self.playing.is_some_and(|b| b.accel) => self.playing = None,
+                Action::StopAccel | Action::Shot(_) => {}
             }
         }
         out
@@ -731,6 +744,13 @@ impl Craft {
         for action in &actions {
             match *action {
                 Action::StopAll => self.stop(mixer),
+                Action::StopAccel => {
+                    for slot in [ACCEL_PLAIN, ACCEL_SHIFTED] {
+                        if let Some(id) = self.voices[slot].take() {
+                            mixer.stop(id);
+                        }
+                    }
+                }
                 Action::Shot(shot) => {
                     let Some(alternates) = self.set.shots.get(&shot) else {
                         continue;

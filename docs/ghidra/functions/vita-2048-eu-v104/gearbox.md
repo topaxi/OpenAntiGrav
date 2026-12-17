@@ -24,9 +24,16 @@ of the ship object; the decompiler's `param_5[n]` is word `n`, byte `4n`
 | race phase | `*(i32 *)(race + 0x11d50)`, `1` before the start, `2` racing ([xp-award.md](xp-award.md)) | 70 |
 | internal view | `DAT_818c6308` (`FUN_81265064` writes it, `FUN_81265070` reads it): set when the camera mode (`+0x3c`) is `5` and the camera follows this ship | 65 |
 
-Reverse speed (the velocity along the craft's forward below `-5`) forces the
-player's pedal to zero and stops the Acc voices, and a flag at `+0x76b9`
-(writer unread) does the same. Neither is ported.
+### The reverse cut
+
+The player's craft only. When the velocity (`*(ship + 0x5f84) + 0x90`) along the
+matrix's forward row (`+0x28`) is below `-5`, the pedal `+0x767c` is zeroed and
+the two Acc voices (`+0x7660`, `+0x7664`) are stopped (`0x812cd4d0` to
+`0x812cd544`; confidence 85). It runs after the autopilot's forced `100.0`, so
+it overrides that. Ported (`Action::StopAccel`, `REVERSE_SPEED`).
+
+A flag at `+0x76b9` (writer unread) does the same and also disarms the press and
+release sounds (`0x812cd5ae` to `0x812cd5f4`). It is not ported.
 
 ## The state machine
 
