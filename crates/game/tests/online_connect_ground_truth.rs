@@ -177,6 +177,47 @@ fn an_unreachable_lobby_offers_another_and_the_default_can_be_restored() {
     );
 }
 
+/// A game killed on the ONLINE page is relaunched while the lobby still holds it: the menus'
+/// hello is signed, so the player is let back in under their own name.
+#[test]
+#[ignore = "needs a disc image"]
+fn a_game_killed_on_the_online_page_gets_back_in_from_the_menus() {
+    let Some((lab, root, _pki)) = lab("killed") else {
+        return;
+    };
+    let stays = format!(
+        "{TO_ONLINE}; until screen=prompt screen.id=online within 600; press start; \
+         until screen=page page=online within 3000; ticks 1000000"
+    );
+    let ca = root.display().to_string();
+    let state = lab.dir.join("first.jsonl").display().to_string();
+    let mut first = lab.game(
+        "killed",
+        "killed-first",
+        &[
+            "--default-lobby",
+            &lab.addr,
+            "--lobby-ca",
+            &ca,
+            "--drive",
+            &stays,
+            "--state-log",
+            &state,
+        ],
+    );
+    lab.wait("the first game to be welcomed", 90, |lab| {
+        lab.read("lobby").contains("joined as client 1")
+    });
+    first.kill();
+    let again = format!("{TO_ONLINE}; until screen=page page=online within 3000");
+    walk(&lab, &root, "killed", "again", &lab.addr, &again);
+    assert!(
+        lab.read("lobby").contains("signed in again"),
+        "{}",
+        lab.read("lobby")
+    );
+}
+
 /// A room another `oag-game` made is joined from the menus of a fresh profile on the default
 /// lobby, and both race it. The guest quits mid-race, and the lobby lets them go at once: a
 /// seat keeps a lost link for 30 s, not a game that said goodbye.
