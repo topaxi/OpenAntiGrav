@@ -45,6 +45,8 @@ fn step(audio: &mut Audio, gated: bool) {
         thrusts: Default::default(),
         leans: Default::default(),
         reversing: false,
+        ground_heights: [4.0; oag_gameplay::MAX_SHIPS],
+        landing_cue: true,
         speed_class: None,
         internal_view: false,
         projectiles: oag_weapons::projectile::Projectiles::new().slots,

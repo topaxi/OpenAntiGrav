@@ -46,6 +46,7 @@ mod hud_ext_items;
 mod hud_safe_area_gate;
 mod hud_scale_gate;
 mod ipf_ground_truth;
+mod landing_2048_ground_truth;
 mod language_reload_ground_truth;
 mod lap_messages_ground_truth;
 mod launcher_add_ground_truth;

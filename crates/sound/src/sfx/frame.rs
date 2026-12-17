@@ -56,6 +56,11 @@ pub struct RaceFrame<'a> {
     /// [`super::gearbox::REVERSE_SPEED`] along its own forward axis: 2048's gearbox then reads
     /// its pedal as up.
     pub reversing: bool,
+    /// Every grid slot's centre over the ground, `10` where nothing is under it: 2048's
+    /// gearbox watches it ([`super::gearbox_landing`]).
+    pub ground_heights: [f32; oag_gameplay::MAX_SHIPS],
+    /// Whether the race's mode posts the landing cue.
+    pub landing_cue: bool,
     /// The race's speed class, `None` where the race has none (Zone) or the title's name for
     /// it is not one [`SpeedClass`] knows.
     pub speed_class: Option<SpeedClass>,

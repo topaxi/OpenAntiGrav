@@ -122,6 +122,7 @@ pub use copies::{HandlerLimit, Limits};
 pub use cue::CueTables;
 pub use engine::Engine;
 pub use flaps::Set as FlapSet;
+pub use gearbox::landing as gearbox_landing;
 pub use gearbox::{
     Action as GearboxAction, Band as GearboxBand, Craft as GearboxCraft, Inputs as GearboxInputs,
     Machine as GearboxMachine, Place as GearboxPlace, REVERSE_SPEED, Set as GearboxSet,
@@ -316,6 +317,8 @@ impl Audio {
             thrusts,
             leans,
             reversing,
+            ground_heights,
+            landing_cue,
             speed_class,
             internal_view,
             projectiles,
@@ -843,6 +846,8 @@ impl Audio {
                         racing: running && !thrust_gated,
                         internal: player && internal_view,
                         reversing: player && reversing,
+                        height: ground_heights[slot],
+                        lands: landing_cue,
                         accel_over: false,
                         decel_over: false,
                     },

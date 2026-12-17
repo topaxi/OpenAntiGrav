@@ -248,6 +248,8 @@ mod floor_sparks;
 pub mod foreign;
 #[cfg(feature = "view")]
 pub mod gantry;
+mod ground_height;
+pub use ground_height::GROUND_REACH;
 #[cfg(feature = "view")]
 pub mod hand;
 #[cfg(feature = "view")]

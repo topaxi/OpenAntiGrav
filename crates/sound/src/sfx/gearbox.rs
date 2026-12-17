@@ -14,6 +14,7 @@ use oag_core::rng::Rng;
 use oag_formats::sblk;
 use oag_title::SequenceTick;
 
+use self::landing::Landing;
 use super::banks::load_cue_record;
 use super::copies::Limits;
 use super::layers::{self, CueVoice, Where, start as start_voices};
@@ -92,16 +93,22 @@ pub enum Shot {
     PressLow,
     /// `xrelease`, the pedal let go.
     Release,
+    /// `Land_antigrav` outside the internal view ([`landing`]).
+    Land,
+    /// `Land_antigrav` from the internal view.
+    LandCockpit,
 }
 
 impl Shot {
-    const ALL: [Self; 6] = [
+    const ALL: [Self; 8] = [
         Self::GearUp,
         Self::Gear,
         Self::GearChange,
         Self::Press,
         Self::PressLow,
         Self::Release,
+        Self::Land,
+        Self::LandCockpit,
     ];
 
     fn name(self) -> &'static str {
@@ -112,12 +119,24 @@ impl Shot {
             Self::Press => "xpress",
             Self::PressLow => "xpress_low",
             Self::Release => "xrelease",
+            Self::Land | Self::LandCockpit => "Land_antigrav",
         }
     }
 
     /// The gain the call passes: `Ship_Gear` at half.
     fn gain(self) -> f32 {
         if self == Self::Gear { 0.5 } else { 1.0 }
+    }
+
+    /// The four cue variables the shot's guards are walked with, `None` for a cue with none.
+    fn variables(self) -> Option<[i8; 4]> {
+        match self {
+            Self::Gear | Self::GearUp => Some([0, 0, 2, 0]),
+            // `0x812cd224` to `0x812cd248`: the third is the view, chase or cockpit.
+            Self::Land => Some([1, 1, 1, 1]),
+            Self::LandCockpit => Some([1, 1, 0, 1]),
+            _ => None,
+        }
     }
 }
 
@@ -162,6 +181,10 @@ pub struct Inputs {
     pub internal: bool,
     /// Whether the player's craft moves backwards faster than [`REVERSE_SPEED`].
     pub reversing: bool,
+    /// The craft's centre over the ground ([`landing`]).
+    pub height: f32,
+    /// Whether the race's mode posts the landing cue (Detonator's does not).
+    pub lands: bool,
     /// Whether the Acc pair's plain voice has ended since it started.
     pub accel_over: bool,
     /// Whether the Dec pair's plain voice has ended since it started.
@@ -194,6 +217,10 @@ pub struct Machine {
     playing: Option<Band>,
     /// The pair a pause ended, to start again as it was ([`Self::resume`]).
     restart: Option<Band>,
+    /// The height flags, updated on every other tick: the original's craft updates 30 times a
+    /// second.
+    landing: Landing,
+    half: bool,
     /// Which `Ship_Gear` alternates have played, kept across a pause with the rest.
     gear_bag: Bag,
 }
@@ -214,6 +241,8 @@ impl Default for Machine {
             resumed: false,
             playing: None,
             restart: None,
+            landing: Landing::default(),
+            half: false,
             gear_bag: Bag::default(),
         }
     }
@@ -264,6 +293,10 @@ impl Machine {
             i.pedal = 0.0;
             out.push(Action::StopAccel);
         }
+        if self.landing.cut() {
+            i.pedal = 0.0;
+            out.push(Action::StopAll);
+        }
         if let Some(band) = self.restart.take() {
             out.push(Action::Start(band));
         }
@@ -293,6 +326,14 @@ impl Machine {
         }
         self.voice_step(i.lean.abs());
         self.pedal_shots(i, &mut out);
+        self.half = !self.half;
+        if self.half && self.landing.step(i.height) && i.player && i.lands {
+            out.push(Action::Shot(if i.internal {
+                Shot::LandCockpit
+            } else {
+                Shot::Land
+            }));
+        }
         for action in &out {
             match *action {
                 Action::StopAll => self.playing = None,
@@ -547,7 +588,7 @@ fn shot_voices(bank: &sblk::Bank, shot: Shot) -> anyhow::Result<Vec<Vec<CueVoice
         .ok_or_else(|| anyhow::anyhow!("{name:?} names no cue in {}", bank.name))?;
     let walking = layers::Walking {
         hashed: true,
-        parameters: matches!(shot, Shot::Gear | Shot::GearUp).then_some([0, 0, 2, 0]),
+        parameters: shot.variables(),
         ..layers::Walking::default()
     };
     if let Some(timelines) = layers::timelines(bank, name, SequenceTick::Vita, walking)? {
@@ -852,5 +893,6 @@ impl Craft {
     }
 }
 
+pub mod landing;
 #[cfg(test)]
 mod tests;
