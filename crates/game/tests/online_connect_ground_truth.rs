@@ -27,6 +27,13 @@ const TO_ONLINE: &str = "boot; until stage=menu within 3000; select multiplayer;
                          select multiplayer_online; press cross";
 
 fn lab(tag: &str) -> Option<(Lab, std::path::PathBuf, oag_testdata::scratch::TempDir)> {
+    lab_with(tag, &[])
+}
+
+fn lab_with(
+    tag: &str,
+    lobby: &[&str],
+) -> Option<(Lab, std::path::PathBuf, oag_testdata::scratch::TempDir)> {
     let image = oag_testdata::image("pulse-psp-eu.chd")?;
     let pki = oag_testdata::scratch::dir(&format!("online-pki-{tag}"));
     let authority = Authority::new();
@@ -36,12 +43,10 @@ fn lab(tag: &str) -> Option<(Lab, std::path::PathBuf, oag_testdata::scratch::Tem
         files.chain.display().to_string(),
         files.key.display().to_string(),
     );
-    let lab = Lab::with_lobby_args(
-        tag,
-        image,
-        600,
-        &["--cert-chain", &chain, "--cert-key", &key],
-    );
+    let mut args = vec!["--cert-chain", &chain, "--cert-key", &key];
+    args.extend(lobby);
+    // Long enough that the race is still on when a test quits one of its players.
+    let lab = Lab::with_lobby_args(tag, image, 9000, &args);
     Some((lab, root, pki))
 }
 
@@ -173,11 +178,15 @@ fn an_unreachable_lobby_offers_another_and_the_default_can_be_restored() {
 }
 
 /// A room another `oag-game` made is joined from the menus of a fresh profile on the default
-/// lobby, and both race it.
+/// lobby, and both race it. The guest quits mid-race, and the lobby lets them go at once: a
+/// seat keeps a lost link for 30 s, not a game that said goodbye.
 #[test]
 #[ignore = "needs a disc image"]
 fn a_room_is_joined_from_the_menus_and_raced() {
-    let Some((lab, root, _pki)) = lab("race") else {
+    let out = oag_testdata::scratch::dir("online-connect-status");
+    let status = out.path().join("status.json");
+    let file = status.display().to_string();
+    let Some((lab, root, _pki)) = lab_with("race", &["--status-out", &file]) else {
         return;
     };
     let mut host = lab.client_env("host", true, &[], &[]);
@@ -198,6 +207,21 @@ fn a_room_is_joined_from_the_menus_and_raced() {
         "{}",
         lab.read("guest-race")
     );
+    let people = || {
+        let text = std::fs::read_to_string(&status).expect("a status file");
+        oag_net::online::status::Status::from_json(&text)
+            .expect("parses")
+            .people
+    };
+    let quit = std::time::Instant::now();
+    while people() != 1 {
+        assert!(
+            quit.elapsed() < std::time::Duration::from_secs(10),
+            "the lobby still holds the guest who quit: {} people",
+            people()
+        );
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
     host.kill();
     let (ticks, ok, bad) = lab.progress("host").expect("the host raced");
     assert!(

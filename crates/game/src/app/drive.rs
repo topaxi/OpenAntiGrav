@@ -129,6 +129,8 @@ pub(crate) fn run(
     driver.out.flush()?;
     // `--dump-audio` writes its WAV when the run ends, as a window closing does.
     driver.session.audio.finish()?;
+    // Before the session and its links are dropped: a dropped link closes as one that was lost.
+    super::close_network();
     Ok(())
 }
 

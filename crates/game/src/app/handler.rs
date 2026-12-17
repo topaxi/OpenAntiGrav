@@ -1179,6 +1179,9 @@ impl ApplicationHandler for App {
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
         // Every way out of the run ends here (window close, a menu's quit, a
         // quit from the race), so the playlist's place is saved once, whichever.
+        // The goodbye first, while the session still holds its links: a dropped link closes
+        // as one that was lost.
+        super::close_network();
         if let Some(session) = self.state.as_mut() {
             session.wind_down();
         } else {
