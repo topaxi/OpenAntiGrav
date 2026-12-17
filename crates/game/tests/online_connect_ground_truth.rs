@@ -29,6 +29,14 @@ const TO_ONLINE: &str = "boot; until stage=menu within 3000; select multiplayer;
                          select multiplayer_online; press cross";
 
 fn lab(tag: &str) -> Option<(Lab, std::path::PathBuf, oag_testdata::scratch::TempDir)> {
+    lab_banning(tag, None)
+}
+
+/// [`lab`], the lobby reading `bans` as its ban file.
+fn lab_banning(
+    tag: &str,
+    bans: Option<&Path>,
+) -> Option<(Lab, std::path::PathBuf, oag_testdata::scratch::TempDir)> {
     let image = oag_testdata::image("pulse-psp-eu.chd")?;
     let pki = oag_testdata::scratch::dir(&format!("online-pki-{tag}"));
     let authority = Authority::new();
@@ -38,12 +46,12 @@ fn lab(tag: &str) -> Option<(Lab, std::path::PathBuf, oag_testdata::scratch::Tem
         files.chain.display().to_string(),
         files.key.display().to_string(),
     );
-    let lab = Lab::with_lobby_args(
-        tag,
-        image,
-        600,
-        &["--cert-chain", &chain, "--cert-key", &key],
-    );
+    let bans = bans.map(|path| path.display().to_string());
+    let mut args = vec!["--cert-chain", &chain, "--cert-key", &key];
+    if let Some(bans) = &bans {
+        args.extend(["--ban-file", bans]);
+    }
+    let lab = Lab::with_lobby_args(tag, image, 600, &args);
     Some((lab, root, pki))
 }
 
@@ -346,7 +354,10 @@ fn a_game_hosted_from_the_menus_is_joined_raced_to_the_end_and_left_in_the_room(
 #[test]
 #[ignore = "needs a disc image"]
 fn hosting_says_who_learns_the_address_and_why_it_cannot_go_on() {
-    let Some((mut lab, root, _pki)) = lab("host-failures") else {
+    let bans = oag_testdata::scratch::dir("online-bans");
+    let ban_file = bans.path().join("bans.txt");
+    std::fs::write(&ban_file, "").expect("an empty ban file");
+    let Some((mut lab, root, _pki)) = lab_banning("host-failures", Some(&ban_file)) else {
         return;
     };
     let port = free_port();
@@ -393,6 +404,36 @@ fn hosting_says_who_learns_the_address_and_why_it_cannot_go_on() {
         "{}",
         lab.read("back")
     );
+    // A banned key is told so, on a screen with BACK.
+    let key = oag_game::identity::load_or_create_at(&lab.dir.join("ada/config/oag/identity.toml"))
+        .expect("the profile's key");
+    let line = format!(
+        "key {} 2026-01-01T00:00:00.000Z altered a race\n",
+        oag_net::wt::hex(&key.public())
+    );
+    std::fs::write(&ban_file, line).expect("a ban");
+    // The lobby reads the file again within two seconds of a change.
+    std::thread::sleep(std::time::Duration::from_secs(3));
+    let banned = drive(
+        &lab,
+        &root,
+        "ada",
+        "banned",
+        &format!(
+            "{TO_ONLINE}; until screen=page page=online within 3000; {HOST_PAGES}; \
+             until screen=join within 600; wait 3000; expect rows!=seat(0); press circle; \
+             until screen=page page=online within 600"
+        ),
+    );
+    finished(&lab, "banned", banned);
+    assert!(
+        lab.read("banned")
+            .contains("you may not host on this lobby"),
+        "{}",
+        lab.read("banned")
+    );
+    std::fs::write(&ban_file, "").expect("the ban lifted");
+    std::thread::sleep(std::time::Duration::from_secs(3));
     let lost = drive(
         &lab,
         &root,

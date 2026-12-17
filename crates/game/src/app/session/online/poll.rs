@@ -338,7 +338,7 @@ impl Session {
             lobby.list();
             online.asked_list = Some(Instant::now());
         }
-        online.leave_withdrawn_room();
+        online.leave_orphaned_room();
         // The lobby sent this person out of the room.
         if matches!(online.step, Step::Room)
             && let Some(lobby) = &mut online.lobby

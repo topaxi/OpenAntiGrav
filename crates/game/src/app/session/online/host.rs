@@ -13,6 +13,11 @@ use super::{Instant, Online, Session, Step};
 /// race can be flown over.
 const PARTING: web_time::Duration = web_time::Duration::from_secs(3);
 
+/// The address notice as the menus ask it: it opens on no, so a stray press hosts nothing.
+pub(super) fn notice(labels: prompt::ConfirmLabels) -> prompt::Confirm {
+    prompt::Confirm::new(labels)
+}
+
 impl Session {
     /// HOST GAME on the ONLINE page: says who learns this machine's address before anything
     /// is offered. Opens on no.
@@ -20,13 +25,13 @@ impl Session {
         if !matches!(&self.online, Some(online) if matches!(online.step, Step::Hub)) {
             return;
         }
-        let confirm = prompt::Confirm::new(self.host_notice_labels());
+        let confirm = notice(self.host_notice_labels());
         if let Some(stage) = self.stack.menus_mut() {
             stage.prompt = Some(Prompt::asking(Purpose::HostNotice, confirm));
         }
     }
 
-    pub(crate) fn host_notice_labels(&self) -> prompt::ConfirmLabels {
+    fn host_notice_labels(&self) -> prompt::ConfirmLabels {
         prompt::ConfirmLabels {
             title: self.online_say("OAG_ONLINE_HOST_NOTICE_TITLE", "HOST GAME"),
             message: self.online_say(
@@ -87,18 +92,27 @@ impl Online {
         self.hosting = None;
     }
 
-    /// Leaves the room a withdrawn offer made after all.
-    pub(super) fn leave_withdrawn_room(&mut self) {
-        if self.withdrawn
-            && let Some(lobby) = &mut self.lobby
-            && lobby.room.is_some()
-        {
+    /// Leaves a hosted room this machine owns and no longer hosts: the one a withdrawn offer
+    /// made after all.
+    pub(super) fn leave_orphaned_room(&mut self) {
+        if self.hosting.is_some() {
+            return;
+        }
+        let Some(lobby) = &mut self.lobby else {
+            return;
+        };
+        let orphaned = lobby.room.as_ref().is_some_and(|room| {
+            room.player_hosted
+                && room
+                    .members
+                    .first()
+                    .is_some_and(|m| m.owner && Some(&m.name) == lobby.name.as_ref())
+        });
+        if orphaned {
             lobby.leave();
             lobby.room = None;
-            self.withdrawn = false;
         }
     }
-
     /// The menus are back from a race that was joined or hosted. A race this client had not
     /// finished was left: a host's race ends with it (ADR-0092 decision 5). One it had
     /// finished runs on to the server's `End`, and the link is held so the finish counts.
