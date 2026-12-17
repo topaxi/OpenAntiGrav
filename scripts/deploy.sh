@@ -38,7 +38,7 @@ validate_artifact() {
     [[ -r $f && -s $f ]] || die "$f is empty or unreadable"
     if [[ $target == android ]]; then
         [[ $(head -c2 "$f") == PK ]] || die "$f is not a zip, so not an APK"
-        unzip -l "$f" 2>/dev/null | grep -q ' AndroidManifest.xml$' \
+        unzip -l "$f" AndroidManifest.xml >/dev/null 2>&1 \
             || die "$f has no AndroidManifest.xml, so not an APK"
         if command -v aapt2 >/dev/null; then
             aapt2 dump badging "$f" 2>/dev/null | sed -n "s/^package: name='\([^']*\)'.*versionName='\([^']*\)'.*/\1 \2/p" | head -n1 | sed 's/^/apk: /'

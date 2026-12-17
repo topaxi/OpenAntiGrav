@@ -125,12 +125,26 @@ restore_kept_data() {
     echo "copied the app's kept data back from $keep"
 }
 
+# Deletes the player key, which only the app may read: the move below copies, so it would stop
+# at that file with the data in two places. Any other unreadable file ends the run before
+# anything has moved.
+drop_player_key() {
+    local closed key="$app_dir/files/config/oag/identity.toml"
+    closed="$(adb shell "find '$app_dir' -type f -exec sh -c '[ -r \"\$1\" ] || echo \"\$1\"' _ {} \\;" | tr -d '\r')"
+    [[ -n $closed ]] || return 0
+    [[ $closed == "$key" ]] || die "adb cannot read these files, so they cannot be kept; nothing was changed:
+$closed"
+    adb shell "rm '$key'" || die "could not delete $key; nothing was uninstalled"
+    echo "the player key (who this phone is online) cannot be kept: the app makes a new one"
+}
+
 # Uninstalls a differently-signed app and installs $apk, moving the app's
 # external dir aside first; restore_kept_data copies it back afterwards.
 reinstall_keeping_data() {
     if [[ -n "$(adb shell "[ -d '$app_dir' ] && echo yes" | tr -d '\r')" ]]; then
         [[ -z "$(adb shell "[ -e '$keep' ] && echo yes" | tr -d '\r')" ]] \
             || die "$keep already exists on the device (an earlier reinstall's data); move or delete it first"
+        drop_player_key
         adb shell "mv '$app_dir' '$keep'" \
             || die "could not move $app_dir aside; nothing was uninstalled"
         echo "moved the app's data to $keep"

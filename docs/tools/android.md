@@ -114,8 +114,10 @@ then uninstalls, installs, starts the app once and copies the kept files back in
 Copied, not moved: a directory carried over from the previous install stays
 unreadable to the new one (`Permission denied` on `settings.toml`, no image found,
 measured on the S24), while files copied into directories the new install created
-work. It asks in a terminal; `--reinstall` skips the
-question.
+work. The player key (`config/oag/identity.toml`) is the one thing lost: only the app may
+read it, so the script deletes it first and the app makes a new one. Any other file `adb`
+cannot read stops the script before anything has moved. It asks in a terminal;
+`--reinstall` skips the question.
 
 ## How it is wired
 
