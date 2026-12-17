@@ -356,3 +356,63 @@ fn pulse_psp_eu_and_usa_race_alike_with_a_full_grid_of_people() {
 fn pure_psp_eu_and_usa_race_alike_with_a_full_grid_of_people() {
     check_regions("pure", 2);
 }
+
+/// Plain HD (the PSN install) against the Fury disc a lobby serves: everything the install
+/// offers the disc offers too, and a race of it has the same state hash at every tick.
+/// `OAG_SWEEP=1` walks every circuit of the install in every class both have.
+#[test]
+#[ignore = "needs the HD Fury disc and the extracted PSN install"]
+fn plain_hd_and_fury_race_alike_on_the_circuits_they_share() {
+    let (Some(fury), Some(plain)) = (
+        oag_testdata::exact("hdfury-ps3-eu-dec.iso"),
+        oag_testdata::exact("data/extracted/ps3/hd-psn-eu"),
+    ) else {
+        return;
+    };
+    let (fury, plain) = (fury.display().to_string(), plain.display().to_string());
+    let server = oag_net::extract::offer(&fury).expect("offers");
+    let offer = oag_net::extract::offer(&plain).expect("offers");
+    let lacks = |ours: &[String], theirs: &[String]| -> Vec<String> {
+        ours.iter()
+            .filter(|one| !theirs.contains(one))
+            .cloned()
+            .collect()
+    };
+    assert_eq!(
+        (
+            lacks(&offer.tracks, &server.tracks),
+            lacks(&offer.teams, &server.teams),
+            lacks(&offer.classes, &server.classes),
+        ),
+        (vec![], vec![], vec![]),
+        "what plain HD offers and Fury does not"
+    );
+    let (planned, ticks, _) = races(&offer).swap_remove(2);
+    let sweep = std::env::var_os("OAG_SWEEP").is_some();
+    let mut differed = Vec::new();
+    let mut compared = 0;
+    for track in &offer.tracks {
+        for class in &offer.classes {
+            if !sweep && compared == 1 {
+                break;
+            }
+            let params = RaceParams {
+                track: track.clone(),
+                class: class.clone(),
+                weapons: true,
+                ..planned.params.clone()
+            };
+            let ticks = if sweep { LONG } else { ticks };
+            let a = flown(&fury, &params, ticks);
+            let b = flown(&plain, &params, ticks);
+            assert!(a.windows(2).any(|w| w[0] != w[1]), "{track} {class}");
+            compared += 1;
+            if a != b {
+                let at = a.iter().zip(&b).position(|(a, b)| a != b);
+                differed.push((track.clone(), class.clone(), at));
+            }
+        }
+    }
+    println!("{compared} race(s) compared");
+    assert!(differed.is_empty(), "{differed:#?}");
+}

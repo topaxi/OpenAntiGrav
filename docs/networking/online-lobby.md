@@ -1780,6 +1780,16 @@ nothing. Re-run with `OAG_SWEEP=1` on
 of Pulse's and one of Pure's). Not measured: a pressing this project has one of (Pulse PS2, HD,
 2048, Omega).
 
+**Plain HD and HD Fury race alike too** (measured 2026-12-17): the PSN install `NPEA00057` without
+Fury against the Fury disc. Every circuit (16 of the disc's 28), team (12) and speed class the
+install offers, the disc offers, and all 64 races (each circuit in each class, eight people on the
+autopilot, weapons on, 1,800 ticks) gave the same state hash at every tick. Re-run with
+`OAG_SWEEP=1` on `extract_ground_truth::plain_hd_and_fury_race_alike_on_the_circuits_they_share`.
+So a lobby serving Fury can seat both. **Open:** a room on a circuit only Fury has is offered to a
+plain HD player like any other, and the race then fails to load for them; the same holds for a
+circuit from an add-on pack the player does not own in a player-hosted room. A Fury team variant
+another player picks is unchecked as well.
+
 ## 15. Stopping a lobby (2026-12-17)
 
 SIGTERM or SIGINT (Ctrl-C or Ctrl-Break on Windows) closes `oag-server lobby` in order; a
