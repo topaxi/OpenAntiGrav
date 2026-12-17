@@ -2,7 +2,7 @@
 status: blocked-maintainer
 titles: [all]
 updated: 2026-12-17
-summary: "Online server roadmap: three versions (reconnect, several rooms with crash resume, cheaper rooms) wait on eight ranked decisions"
+summary: "Online server roadmap: race slots landed; open are the host protocol, journal resume and cheaper rooms"
 categories: [tooling]
 ---
 
@@ -33,9 +33,10 @@ own leftovers (spectate, chat, invite-only, quick match, the recorded pad stream
    room, 2048 racing, anything on the remote host since 2026-10-16. The rooms-per-1-GB table
    is an estimate that rests on one remote figure (15 to 20 percent of the core for two
    people).
-3. **Findings in today's code that no version has fixed yet**, each cited on the page: a
-   hung race child holds the only slot for ever (`race_proc.rs:330-354`); inputs for
-   far-future ticks are stored without a ceiling and a later input for a tick overwrites an
+3. **Findings of the 2026-11-17 review**, each cited on the page (the hung race child was
+   closed by V1's quiet timeout; the host's input and resend bounds, queue and connection caps
+   landed with V1 too, so re-read the page's V1 "Landed" notes before picking one up):
+   inputs for far-future ticks are stored without a ceiling and a later input for a tick overwrites an
    earlier one (`host.rs:250`); `Resend` is unthrottled (`host.rs:215-223`); the transport's
    queues are unbounded (`wt.rs:167-169`); no cap on lobby clients or rooms; a state hash
    that disagrees is only logged, on the client (`client.rs:635-644`); the loss cover halves
@@ -87,6 +88,15 @@ own leftovers (spectate, chat, invite-only, quick match, the recorded pad stream
    server alone (`oag-server --connect`) still takes only a hash; the address keyboard's
    sixth row overlaps its hint line at 960x544 (there before this change).
 
+9. **Race slots (landed on `net-race-pool`, 2026-12-17).** `lobby --race-slots N` (default 1)
+   runs N races at once, race `k` on `--race-listen`'s port plus `k`
+   (`docs/networking/online-lobby.md`, part 5; measured in `server-roadmap.md`, "Two races at
+   once"). Open: not measured on a 1 vCPU host or with three slots; V2's host protocol (typed
+   messages, `Register`/`slots`) is not built, the lobby still runs its own children; the lobby
+   accepts any team string in `Ready`, so a team the title lacks starts a race child that
+   fails, and the failure text shown to the room's players names the server's image path
+   (both seen 2026-12-17, neither fixed).
+
 ## Next Steps
 
 Each is one drive lane unless split. Hours are estimates. None starts before decisions 1
@@ -101,10 +111,9 @@ to 3 are answered.
    hand-off gains a host; the refusal-before-close ordering. Acceptance: the flood, hung
    child and takeover tests named on the page, and the flaky refusal test 200 runs in a
    row under load.
-3. **V2a, several slots and the host protocol** (`oag-wire`, opus, about 22 h). The host
-   component with a port range; typed messages over the pipes; the room queue only when
-   every slot is taken. Acceptance: `online`, two rooms racing at once (today the second
-   is queued). The lobby thread's "containers" item closes here.
+3. **V2a, the host protocol** (`oag-wire`, opus). Several slots with a port range landed
+   (Open item 9); what is left is the typed messages over the pipes and the host component
+   they describe.
 4. **V2b, the journal and resume** (`oag-wire`, opus, about 20 h). The journal file; a
    killed or hung race child replaced by one that replays it; the lobby's identity and
    rooms kept on disk; race children adopted after a lobby restart. Acceptance:

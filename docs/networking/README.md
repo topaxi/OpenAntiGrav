@@ -937,9 +937,9 @@ Pulse, HD and Omega, so the per-room process below is affordable on a 1 GB host
      gives pooling without a fleet manager.
    - A separate small lobby or matchmaker starts or reuses servers and gives each client
      the address and the certificate hash. **Built as a spike (2026-10-16):** `oag-server lobby`
-     (rooms, one game slot with a queue, a forked `oag-server race` child, the clients
+     (rooms, race slots with a queue (`--race-slots`, default 1), a forked `oag-server race` child a slot, the clients
      reconnecting by seat token), `oag-game --online`; the flow Omega used, the wire messages,
-     the ports (UDP 60000 lobby, UDP 60001 race), how to run it and the deploy steps are in
+     the ports (UDP 60000 lobby, UDP 60001 up for races), how to run it and the deploy steps are in
      [online-lobby.md](online-lobby.md).
    - LAN stays a listen server inside the client (decision 3 above).
 

@@ -17,6 +17,9 @@ binary.
 Repeat `--image` for each game you want to host. `--mods ./mods` offers the
 included official mods to rooms; leave their files unchanged.
 
+One race runs at a time and other rooms wait in line. `--race-slots 2` runs two
+at once; each race needs its own port, here 60001 and 60002.
+
 Players need your address, the port and the contents of `lobby.hash`. The hash
 changes each time the lobby restarts.
 

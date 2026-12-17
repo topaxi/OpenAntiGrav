@@ -25,6 +25,7 @@ mod net_ground_truth;
 mod online;
 mod pki;
 mod player_host;
+mod race_slots;
 mod redial;
 mod rejoin_catch_up;
 mod room_settings_ground_truth;

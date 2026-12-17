@@ -390,10 +390,13 @@ screens and for the rules, the bytes and the numbers are ours.
    The folder's manifests are not to be edited: an edited copy is another version than every
    player's ([ADR-0119](../architecture/adr/0119-a-network-race-takes-only-the-same-mod-and-keeps-none-it-was-sent.md)).
    **The build is compared too** (6 below): a hello from another build is refused by name.
-5. **Exactly one game slot.** A room whose owner presses START queues FIFO and is told its
-   place (`Queued { position }`, 1 is next). When the slot frees, the front room is
-   re-validated (still at the minimum, still everyone ready) and counts down; a room that no
-   longer qualifies is skipped with a note, not left blocking.
+5. **Race slots** (`--race-slots N`, default 1: the one game slot decided 2026-10-16). `N`
+   rooms race at once, each on its own race child and UDP port. A room whose owner presses
+   START while every slot is taken queues FIFO and is told its place (`Queued { position }`,
+   1 is next). When a slot frees (the race finished, crashed or went quiet, or everyone left
+   the room before it launched), the front room is re-validated (still at the minimum, still
+   everyone ready) and counts down in that slot; a room that no longer qualifies is skipped with
+   a note, not left blocking. A player-hosted room takes no slot.
 
 **After a race the players return to their room** (chosen; the menus were the alternative). The
 client's lobby link stays open for the whole race (`oag-game --online` hands the link to a thread
@@ -462,7 +465,7 @@ token is refused by name.
   start and returns the room to `Open` with the reason.
 - The countdown is `--countdown-ms` (3000 by default); the room's snapshot carries the milliseconds
   left once a second.
-- A room whose members all left while its race runs stays until the race is reported over, so the
+- A room whose members all left while its race runs stays until the race is reported over, so its
   slot is not freed early.
 
 ### The race child
@@ -482,8 +485,11 @@ kills the child when its handle drops. A race is stopped at `--max-ticks` (30 mi
 ### Ports
 
 Two UDP ports, both configurable, both listening on `[::]` (dual stack): the lobby
-(`--listen`, **60000**) and the race child (`--race-listen`, **60001**). One race runs at a time,
-so one race port. Nothing else is needed; no TCP.
+(`--listen`, **60000**) and the race child (`--race-listen`, **60001**). With `--race-slots N`
+the race of slot `k` (from 0) listens on `--race-listen`'s port plus `k`, so a host opens `N` race
+ports, 60001 to `60000 + N` by default. A range that passes 65535 or holds the lobby's port (on an
+address the lobby's overlaps) is refused at start. Port 0 gives every race a free port of its own.
+Nothing else is needed; no TCP.
 
 ### Run it locally
 
@@ -668,11 +674,17 @@ From here the round trip is about 10 ms.
   a pump stalled past the sleep lost the hand-off - it failed once under load on 2026-10-19; and the test waits for both members' view of the returned room, not only the owner's, before reading the guest's note; with the gate
   removed the test now fails every time, which is what proves it is wired); a child that never comes up
   is killed; a title with no image refuses; a game client on the lobby port is refused by name.
-- `net_ground_truth::the_lobby_forks_a_real_race_...` (`#[ignore]`, `just test-data`): the real
-  `oag-server lobby` forks the real `oag-server race` on a real circuit, one room. **Coverage is
-  honest, not complete:** this part's races ended at their `--max-ticks` limit, not at a
-  finish line (part 7 races one to the line), and the second queued room races only through `ThreadRunner`; the real child is
-  covered by the one-room test.
+- `online::rooms` `pool` tests (no I/O): two rooms racing at once, queue positions, a slot freed
+  by a finished race, a crashed one and everybody leaving, a rematch while another room races, a
+  player-hosted room taking no slot.
+- `tests/race_slots.rs`, no disc: two ports handed out (a fake race that says it listens where it
+  was told), a crashed and a hung race in the second slot handed on, a session takeover getting its
+  own race's hand-off again, two synthetic races side by side with 0 bad hashes, the refused ranges.
+- `net_ground_truth::the_lobby_forks_real_races_...` (`#[ignore]`, `just test-data`): the real
+  `oag-server lobby --race-slots 2` forks two real `oag-server race` children that run a real
+  circuit at the same time on two ports, one lap to the finish line, while a third room is told it
+  is number 1 and races once a slot frees (that third race is flown a few hundred ticks, not to the
+  end).
 - `discovery` and `race_mods` unit tests: `compat` and the overall hash; `online::rooms`: a PS2 pressing or
   other mods is hidden from the list and refused.
 
@@ -689,8 +701,8 @@ From here the round trip is about 10 ms.
   went out; `online::a_client_that_drops_while_its_race_loads_and_takes_its_session_over_receives_the_handoff`).
 - ~~A SIGKILLed lobby orphans its running race child~~ (fixed, part 7).
 - **No spectators, no chat, no quick match, no invite-only**; Omega has some of them (kick is part 11).
-- **One race slot is per server**, so a second title waits behind the first. The containers shape
-  (a game per room on its own port) is the same `Runner` seam with a spawner behind it.
+- **The slots are per server, not per title**, and every race child runs on the lobby's own
+  machine; race hosts elsewhere are the server roadmap's later step.
 - **AI fill** (`RaceParams.opponents`) only matters in modes without opponents: the grid is
   full when the flag is set or the mode has opponents (`oag-raceplay` `load.rs`, `full_grid`), so
   a `single_race` room always has AI whatever the room says. `--online-create` hardcodes `false`.
@@ -937,7 +949,7 @@ crossed the line (tick ~2800), 0 bad hashes on the survivor, the leaver's craft 
   carries the seat, both controllers flip, the survivor's hashes agree on every confirmed tick.
 - `loopback::a_silent_seat_is_dropped_and_told` (no disc): `drop_silent` drops, tells and retires.
 - `race::laps_are_set_only_for_a_mode_that_ends_on_laps`, `rooms::laps_are_kept_only_for_a_mode_that_ends_on_laps`.
-- `net_ground_truth::the_lobby_forks_a_real_race_...` now races **one lap to the finish line**:
+- `net_ground_truth::the_lobby_forks_real_races_...` now races **one lap to the finish line**:
   both clients' state is finished with a one-lap board, the phase is `Over("every person has
   finished")`, the room returns open with that note (43 s). Before, every lobby test ended at a limit.
 - `extract_ground_truth` (above) and `net_ground_truth::a_race_child_stops_when_its_lobby_is_gone`.
@@ -1174,7 +1186,7 @@ craft, laps, finish ticks, best lap and the Eliminator's eliminations) travels t
 The clients still derive their own board from their confirmed state (the tick hash proves it equal), and **both agree**:
 `NetPlay::check_server_board` compares the two (`Board::same_race_as`, ignoring names, which only the server knows)
 once the race is over and logs `net: the server's board matches this client's`, or an error naming both.
-`net_ground_truth::the_lobby_forks_a_real_race_...` asserts on a real Pulse race that each client's `End` board is the
+`net_ground_truth::the_lobby_forks_real_races_...` asserts on a real Pulse race that each client's `End` board is the
 client's own board, names both people (slot 0 Ada, slot 1 Bob), is the same on both, and is what the room holds
 afterwards.
 
@@ -1270,7 +1282,7 @@ time). **Not in Omega, so ours, chosen.**
   after both rematch and the settings are equal, a guest cannot kick, the owner can, the kicked person is told and refused
   on rejoin). The fake child waits at a gate file (the `online-crash-flake` pattern), with a marker file so a second run waits
   at its own gate.
-- Disc-backed: `net_ground_truth::the_lobby_forks_a_real_race_...` (Pulse PSP, a real child, one lap): both clients'
+- Disc-backed: `net_ground_truth::the_lobby_forks_real_races_...` (Pulse PSP, a real child, one lap): both clients'
   `End` board equals their own, names both people and equals the room's, then both ask for a rematch and a second hand-off
   arrives under the same settings.
 - `online_screen/tests.rs`: the seat line, the kick hint for the owner only. `results_tables` and the HD draw list: the

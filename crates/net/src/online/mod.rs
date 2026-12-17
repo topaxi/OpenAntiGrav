@@ -1,4 +1,4 @@
-//! The online lobby: rooms, the one game slot, and the server that moves them.
+//! The online lobby: rooms, the race slots, and the server that moves them.
 //!
 //! - [`rooms`]: every rule, with no I/O.
 //! - `race_proc`: the race behind a seam, as a child process or a thread (native only).
