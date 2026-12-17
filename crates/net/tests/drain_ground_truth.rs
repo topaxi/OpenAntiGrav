@@ -39,9 +39,15 @@ impl Drop for Lobby {
 }
 
 impl Lobby {
-    /// `None` without the disc image. The lobby is its own process group's leader, so a test
-    /// can signal the group as a terminal's Ctrl-C does.
+    /// `None` without the disc image. The lobby stays in the test's process group, so a test
+    /// that is cancelled takes it along.
     fn start(tag: &str, more: &[&str]) -> Option<Self> {
+        Self::start_in(tag, more, false)
+    }
+
+    /// [`Self::start`]; with `own_group` the lobby leads a process group of its own, so a test
+    /// can signal the group as a terminal's Ctrl-C does.
+    fn start_in(tag: &str, more: &[&str], own_group: bool) -> Option<Self> {
         let image = oag_testdata::image(IMAGE)?;
         let source = image.display().to_string();
         let server = server_copy(tag);
@@ -60,8 +66,10 @@ impl Lobby {
             ])
             .args(more)
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .process_group(0);
+            .stderr(Stdio::piped());
+        if own_group {
+            command.process_group(0);
+        }
         let mut child = oag_testdata::exec::spawn(&mut command).expect("the lobby starts");
         let said = Arc::new(Mutex::new(Vec::<String>::new()));
         let errors = std::io::BufReader::new(child.stderr.take().expect("piped"));
@@ -312,9 +320,9 @@ fn a_stop_during_a_race_lets_it_finish_starts_no_other_and_exits_cleanly() {
     let [(child, group)] = children[..] else {
         panic!("one race child, not {children:?}");
     };
+    let (_, _, lobbys) = stat(lobby.child.id()).expect("the lobby runs");
     assert_ne!(
-        group,
-        lobby.child.id(),
+        group, lobbys,
         "the race is outside the lobby's process group"
     );
 
@@ -384,7 +392,7 @@ fn a_stop_during_a_race_lets_it_finish_starts_no_other_and_exits_cleanly() {
 #[test]
 #[ignore = "needs a disc image"]
 fn a_second_stop_ends_a_race_at_once_with_no_child_left() {
-    let Some(mut lobby) = Lobby::start("drain-twice", &[]) else {
+    let Some(mut lobby) = Lobby::start_in("drain-twice", &[], true) else {
         return;
     };
     let _handoffs = lobby.race_up();

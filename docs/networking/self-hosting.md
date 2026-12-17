@@ -41,8 +41,9 @@ waits for the races under way and exits with status 0. A second signal, or
 `--drain-timeout SECONDS` (by default 2,010, the longest a race can still take), ends the
 races at once and exits with status 1 ([part 15](online-lobby.md#15-stopping-a-lobby-2026-12-17)).
 
-To update, stop the lobby, wait for it to exit, then replace the binary: move the new file
-into place rather than copying over the running one. Players need the new build too, since
+To update, stop the lobby, wait for it to exit, then replace the binary. Not before: the
+lobby starts every race from the path it was started from, so a new file there would run the
+next room's race on the new build. Players need the new build too, since
 [only identical builds play together](#only-identical-builds-play-together).
 
 A supervisor must allow as long as the drain limit, or it kills the lobby mid-race:

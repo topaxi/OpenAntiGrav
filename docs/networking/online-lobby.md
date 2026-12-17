@@ -1709,10 +1709,12 @@ it, and it swallows SIGTERM and SIGINT, so a signal sent to every process of a s
 outright takes its children with it: their standard input closes, and their next progress
 line meets a closed pipe.
 
-**Player-hosted races** run on the host's machine and the lobby does not wait for them. They go
-on after it exits (read from the client's code, not run): the client ends a race on the
-lobby's word only when the lobby says the room closed, and a lost link is not that. What is
-lost with the lobby: the result on the room screen and the way back into the room (the client
+**Player-hosted races** run on the host's machine and the lobby does not wait for them. One
+hosted from the menus goes on after the lobby exits (read from the client's code, not run):
+the client ends a race on the lobby's word only when the lobby says the room closed, and a
+lost link is not that. One hosted by the `--online` developer flag ends with the lobby link:
+its thread drops the host when the link closes (`oag_game::online`, `keep_lobby_open`). What
+is lost with the lobby: the result on the room screen and the way back into the room (the client
 shows that the lobby closed), a report against the host and its judging, and the challenge for
 a host's missing input.
 
