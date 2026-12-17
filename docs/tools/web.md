@@ -414,6 +414,10 @@ A pad that comes through the browser therefore counts as mapped from the start
 `a_browser_pad_counts_before_it_is_touched`). Without that, a pad pressed for the
 first time was dropped, and the press with it.
 
+An axis is also ignored until it has been read at rest, so a push whose first
+report is already far from centre is dropped until the stick is let go
+([gamepads](gamepads.md#an-axis-that-rests-off-centre)).
+
 Checked in headless Chromium with a scripted Gamepad API pad (the press switches
 the controlling slot; 2026-12-07); not tried with a real pad in a browser.
 

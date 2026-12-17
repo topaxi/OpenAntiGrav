@@ -4,7 +4,7 @@
 //! an axis that rests far off from the moment its pad is seen presses no menu direction and
 //! steers, brakes and thrusts nothing. "No data" is not a reading: `gilrs` answers `0.0` for an
 //! axis that has reported nothing, and trusting that would let the stuck value through when it
-//! arrives. See `docs/tools/pads.md`, "An axis that rests off centre".
+//! arrives. See `docs/tools/gamepads.md`, "An axis that rests off centre".
 
 use super::{Reading, TRIGGER_THRESHOLD, larger};
 use crate::view::ViewRaw;
