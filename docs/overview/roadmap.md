@@ -1254,7 +1254,7 @@ recipe and its three traps.
       without editing.
 - [~] Modern features. The display half is in: **monitor selection** (by name,
       never by index), window mode (windowed or borderless), window size,
-      aspect ratio (`psp`, `ps2` or `free`), **brightness and gamma**, and a
+      aspect ratio (`free` by default, `psp`, `ps2` or `wide`), **brightness and gamma**, and a
       **render scale** from 50 % to 200 %, the last of which is the
       internal-resolution knob below 100 and supersampling above it. Every
       **race** draws into an offscreen target and one pass stretches it into a

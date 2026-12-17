@@ -35,7 +35,7 @@ const LINE_SLACK: f32 = 0.01;
 /// Grid rows the `viewport` shows above the grid, and again below it, once `space`'s grid is
 /// fitted into it at `space.display_aspect`: zero on a viewport no taller than that shape.
 ///
-/// A viewport within [`SAME_SHAPE`] of the shape counts as the shape itself: the default `psp`
+/// A viewport within [`SAME_SHAPE`] of the shape counts as the shape itself: the `psp`
 /// aspect is 30:17, which is 0.7 % taller than the 16:9 grids of HD, Omega and the PS2, and
 /// those must be drawn exactly as before in it.
 #[must_use]

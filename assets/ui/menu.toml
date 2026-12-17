@@ -883,7 +883,7 @@ values = ["fit", "960x544", "1280x720", "1440x816", "1600x900", "1920x1080", "25
 # fills the window without widening the field of view, because nothing on the
 # disc says what the original would have shown on a 21:9 screen.
 #
-# A settings file or `--aspect` may also spell any shape as `w:h`. That is not
+# `free` is the default. A settings file may also spell any shape as `w:h`. That is not
 # offered here because there is no finite list of them to offer.
 [[page.entry]]
 kind = "choice"

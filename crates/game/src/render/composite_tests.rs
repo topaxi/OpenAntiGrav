@@ -306,7 +306,7 @@ fn the_hud_is_graded_with_the_scene_and_the_performance_overlay_is_not() {
 ///    from the stage's own pass - which is only true because it clears the
 ///    whole attachment and then restricts itself to the viewport.
 /// 3. **The bars land in the right pixels at a pillarboxed aspect.** A viewport
-///    narrower than the target is the case the default `psp` aspect never
+///    narrower than the target is the case the `psp` aspect never
 ///    exercises, and it is where an off-by-a-rectangle would hide.
 #[test]
 fn a_ui_only_stage_reaches_the_surface_and_its_own_clear_draws_the_bars() {

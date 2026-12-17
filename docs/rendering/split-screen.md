@@ -490,7 +490,7 @@ over `portrait`:
   differs: `-0.14`, half its height at scale 1.4 (0.100) plus the 0.04 the corner groups keep.
   Nothing at 16:9 (0.89) or 21:9 (1.19) moved: a 1280x720, 1920x1080 and 2560x1080 vertical
   pair and a one-view race are byte-identical to before, and only the 3840x1080 frame differs
-  (`free` aspect, so the window's own shape reaches the columns; the default `psp` aspect
+  (`free` aspect, so the window's own shape reaches the columns; the `psp` aspect
   pillarboxes any window to 16:9 and never gives a column wider than 0.89). Pulse and 2048
   keep one `tall` rule: their 32:9 columns were not looked at.
 - **2048**: a whole file, below.

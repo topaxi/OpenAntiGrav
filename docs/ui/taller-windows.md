@@ -12,7 +12,7 @@ bottom of the actual viewport; the rule below is how that was done. Code: `oag_u
 ## The rule
 
 `extra_rows` is the number of grid rows the window shows above the grid, and again below it. A
-window within 1 % of the grid's display shape counts as that shape: the default `psp` aspect is
+window within 1 % of the grid's display shape counts as that shape: the `psp` aspect is
 30:17, which is 0.7 % taller than the 16:9 grids, and those must not move.
 
 | Part of the screen | On a taller window |
@@ -51,10 +51,10 @@ Measured 2026-11-29 with `--menu-page endrace-results --size 960x720` on Pulse P
 
 | `[display] aspect` | Before | Now |
 | --- | --- | --- |
-| `free` | 88 rows of black above and below | none |
+| `free` (the default) | 88 rows of black above and below | none |
 | `ps2` (4:3) | 88 | none |
 | a taller `w:h`, e.g. `4:5` | 197 | none |
-| `psp` (the default) | 88 | 88 |
+| `psp` | 88 | 88 |
 | `wide` (16:9) | 90 | 90 |
 
 Under `psp` and `wide` the whole picture is boxed by the player's own choice of shape

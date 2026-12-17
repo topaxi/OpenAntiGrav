@@ -53,8 +53,8 @@ fn a_window_of_the_grids_own_shape_or_wider_moves_nothing() {
     ] {
         assert_eq!(extra_rows(Space::PSP, viewport), 0.0, "{viewport:?}");
     }
-    // The default `psp` aspect (30:17) is the shape every source is shown at unless a player
-    // asks for another, and a 16:9 grid in it must not move either.
+    // The `psp` aspect (30:17) is the shape a window opens in, and a 16:9 grid in it must not
+    // move either.
     for space in [
         Space::HD,
         Space::PS2,

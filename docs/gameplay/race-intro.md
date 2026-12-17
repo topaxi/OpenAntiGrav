@@ -134,7 +134,7 @@ whole tiles (the hexagon phase holds), each half of the white rule stretches to 
 the name and paragraph stay where the disc put them. At 480:272 the result is byte-identical to
 before. Code: `DrawLists::extend_width`, `frame_bottom` and `Overlay::draw`. Checked with
 `--race --intro-ticks 90` under `aspect = "free"` at 1080x1440 and 1024x768 (flush), 2560x1080
-(repeating) and 480x272 (unchanged); with the default `psp` aspect the viewport is already the
+(repeating) and 480x272 (unchanged); with the `psp` aspect the viewport is already the
 authored shape and nothing changes. Moving the bars by `extra_rows` rather than drawing them
 into two edge viewports gives the same picture at 1080x1440 and 480x272 and differs only by
 sub-pixel rounding at 1024x768 (2026-11-29). Pulse PSP and PS2 share this one definition; the panel is read

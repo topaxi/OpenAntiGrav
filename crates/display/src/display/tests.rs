@@ -721,3 +721,16 @@ fn an_odd_size_rounds_down_and_an_axis_keeps_a_texel() {
     assert_eq!(ReflectionResolution::Quarter.size((4, 7)), (1, 1));
     assert_eq!(ReflectionResolution::Quarter.size((8, 5)), (2, 1));
 }
+
+#[test]
+fn the_default_shape_fills_the_screen_and_a_window_opens_in_the_psps() {
+    assert_eq!(Aspect::default(), Aspect::Free);
+    assert_eq!(
+        viewport((3440, 1440), Aspect::default()),
+        (0.0, 0.0, 3440.0, 1440.0)
+    );
+    let window = Size::default();
+    let shape = window.width as f32 / window.height as f32;
+    let psp = Aspect::Psp.ratio().expect("psp has a ratio");
+    assert!((shape - psp).abs() < 1e-3, "{window}");
+}

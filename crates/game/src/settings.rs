@@ -353,8 +353,8 @@ pub struct Display {
         skip_serializing_if = "web::not_on_the_web"
     )]
     pub canvas_size: String,
-    /// The shape the game is drawn at inside its window: `psp`, `ps2` or
-    /// `free`. See [`oag_display::display::Aspect`].
+    /// The shape the game is drawn at inside its window: `free` (the default), `psp`, `ps2`,
+    /// `wide` or any `w:h`. See [`oag_display::display::Aspect`].
     #[serde(default)]
     pub aspect: oag_display::display::Aspect,
     /// Which of a source's own front-end stylings to draw: `HD` or `FURY` on

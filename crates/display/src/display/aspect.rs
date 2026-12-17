@@ -19,22 +19,22 @@ use serde::{Deserialize, Serialize};
 ///
 /// [`Aspect::Ratio`] is the escape hatch for everything unnamed. It is not
 /// offered on a menu row - there is no finite list to offer - but a settings
-/// file or `--aspect` may spell any shape as `w:h`, which is what lets a target
+/// file may spell any shape as `w:h`, which is what lets a target
 /// nobody has thought of yet work without an enum variant.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Aspect {
     /// 30:17 - the PSP's 480x272, the Vita's 960x544, and the shape every
     /// camera value on the disc was authored for.
     ///
-    /// The default, and not merely out of deference: `<ExternalCameraFar>`'s
+    /// `<ExternalCameraFar>`'s
     /// field of view is only defined at this ratio, so it is the one shape where
     /// what a player sees is what the original framed. See
     /// `oag_raceplay::AUTHORED_ASPECT`.
-    #[default]
     Psp,
     /// 4:3, the PS2's television - not the shape its own artwork wants.
     Ps2,
-    /// Whatever the window is.
+    /// Whatever the window is, and the default: a fullscreen game fills the screen, and a window
+    /// opens in the PSP's shape anyway ([`super::Size`]'s default).
     ///
     /// **The field of view does not widen with it.** `RaceView::projection` caps at
     /// the authored aspect and fits the view inside anything wider, so a wide
@@ -42,6 +42,7 @@ pub enum Aspect {
     /// deliberate reading of "free" as *fill the window* and not as *see more* -
     /// nothing on the disc says what the original would have done with a 21:9
     /// screen, and inventing a wider field of view would be inventing gameplay.
+    #[default]
     Free,
     /// 16:9 - 720p, 1080p, and Wipeout HD's own 1920x1080.
     ///
