@@ -336,6 +336,13 @@ impl Session {
     pub(crate) fn end_online(&mut self) {
         self.online = None;
         self.close_lan_screen();
+        // The ONLINE page needs a lobby: its rows do nothing without one.
+        if let Some(stage) = self.stack.menus_mut()
+            && stage.menu.page().id == "online"
+        {
+            stage.menu.back();
+            let _ = stage.menu.take_nav();
+        }
         self.resupply_race_modes();
     }
 

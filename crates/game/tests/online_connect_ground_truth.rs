@@ -1,5 +1,6 @@
 //! The menus' ONLINE row against a real `oag-server lobby` on localhost: the default lobby, the
-//! one name question, the screen an unreachable lobby leads to and CHANGE LOBBY both ways.
+//! one name question, the screen an unreachable lobby leads to, CHANGE LOBBY both ways, and HOST
+//! GAME: the address notice, what it says when hosting fails, and a hosted race to its end.
 //!
 //! **`#[ignore]`d and never run in CI.** It needs a disc image. No run here may dial the
 //! built-in default lobby: every one passes `--default-lobby`.
@@ -12,11 +13,12 @@
 //! The lobby presents an authority's certificate for `127.0.0.1` (`--lobby-ca`), so the default
 //! lobby is judged as the real one is: by name, against an authority.
 
+use std::net::UdpSocket;
 use std::path::Path;
 
 use oag_ui_screens::prompt::{ADDRESS_KEYS, COLUMNS};
 
-use crate::net_rejoin_ground_truth::Lab;
+use crate::net_rejoin_ground_truth::{Lab, Proc};
 use crate::pki::Authority;
 
 /// Nothing listens here.
@@ -80,6 +82,12 @@ fn walk(lab: &Lab, root: &Path, who: &str, run: &str, default: &str, script: &st
             .join("\n")
     );
     std::fs::read_to_string(&state).expect("a state log")
+}
+
+impl Lab {
+    fn read_states(&self, log: &str) -> String {
+        std::fs::read_to_string(self.dir.join(format!("{log}.jsonl"))).unwrap_or_default()
+    }
 }
 
 fn settings(lab: &Lab, who: &str) -> String {
@@ -203,5 +211,209 @@ fn a_room_is_joined_from_the_menus_and_raced() {
     assert!(
         ticks >= 500 && ok > 0 && bad == 0,
         "host: tick {ticks}, hashes {ok} ok {bad} bad"
+    );
+}
+
+/// Walks HOST GAME's notice with yes, then CREATE GAME's pages; the room is offered at the end.
+const HOST_PAGES: &str = "select online_host; press cross; expect screen.id=hostnotice; \
+                          press right; press cross; until page=race within 600; \
+                          set race.mode=single_race; select launch_race; press cross; \
+                          until screen=picker within 600; ticks 30; press cross; \
+                          until screen.id=ship-select within 600; ticks 30; press cross";
+
+/// `who`'s profile hosts on a port nothing else holds, on the default lobby under its own name.
+fn hosting_profile(lab: &Lab, who: &str, port: u16) {
+    let config = lab.dir.join(who).join("config/oag");
+    std::fs::create_dir_all(&config).expect("a folder");
+    std::fs::write(
+        config.join("settings.toml"),
+        format!("[online]\nname = \"{who}\"\nhost_port = {port}\n"),
+    )
+    .expect("written");
+}
+
+fn free_port() -> u16 {
+    UdpSocket::bind("127.0.0.1:0")
+        .and_then(|socket| socket.local_addr())
+        .expect("a port")
+        .port()
+}
+
+/// Starts `who`'s game on `script`, with the host thread's lines in its log.
+fn drive(lab: &Lab, root: &Path, who: &str, log: &str, script: &str) -> Proc {
+    let state = lab.dir.join(format!("{log}.jsonl")).display().to_string();
+    let root = root.display().to_string();
+    lab.game_env(
+        who,
+        log,
+        &[
+            "--default-lobby",
+            &lab.addr,
+            "--lobby-ca",
+            &root,
+            "--drive",
+            script,
+            "--state-log",
+            &state,
+        ],
+        &[("RUST_LOG", "warn,oag=info,oag_game=info,oag_net=debug")],
+    )
+}
+
+fn finished(lab: &Lab, log: &str, mut game: Proc) {
+    let status = game.finish(240);
+    let states = lab.read_states(log);
+    assert!(
+        status.is_some_and(|status| status.success()),
+        "{log} failed: {status:?}\n{}\n{}",
+        lab.read(log),
+        states.lines().rev().take(5).collect::<Vec<_>>().join("\n")
+    );
+}
+
+/// The whole claim: a game hosted from the menus is listed, joined from another game's menus,
+/// raced to the line and both are back in the room. The end screens are pressed through at once,
+/// which is how a host's finish was once left out of the result.
+#[test]
+#[ignore = "needs a disc image"]
+fn a_game_hosted_from_the_menus_is_joined_raced_to_the_end_and_left_in_the_room() {
+    let Some((lab, root, _pki)) = lab("hosted") else {
+        return;
+    };
+    hosting_profile(&lab, "ada", free_port());
+    let to_end = "until stage=race within 6000; until endrace=photo within 30000; ticks 100; \
+                  press cross; until endrace=other within 3000; ticks 100; press cross; \
+                  ticks 100; press cross; until stage=menu within 3000";
+    let host = drive(
+        &lab,
+        &root,
+        "ada",
+        "ada",
+        &format!(
+            "{TO_ONLINE}; until screen=page page=online within 3000; {HOST_PAGES}; \
+             wait 3000; press down; select setting(laps) within 30000; press right; select seat(1) within 30000; \
+             wait 4000; select start; press cross; {to_end}; \
+             until rows=seat(1) within 6000; wait 8000"
+        ),
+    );
+    lab.wait("the room to be listed", 180, |lab| {
+        lab.read("lobby").contains("hosts room")
+    });
+    let guest = drive(
+        &lab,
+        &root,
+        "bob",
+        "bob",
+        &format!(
+            "{TO_ONLINE}; until screen=prompt within 600; press start; \
+             until screen=page page=online within 3000; select online_join; press cross; \
+             until screen=picker within 600; ticks 60; press cross; until screen=join within 600; \
+             press down; select seat(0) within 3000; press cross; {to_end}; \
+             until rows=seat(1) within 6000; wait 4000"
+        ),
+    );
+    finished(&lab, "bob", guest);
+    finished(&lab, "ada", host);
+    let (ada, bob) = (lab.read("ada"), lab.read("bob"));
+    for (who, log) in [("ada", "ada"), ("bob", "bob")] {
+        let (ticks, ok, bad) = lab.progress(log).expect("raced");
+        assert!(
+            ticks >= 500 && ok > 0 && bad == 0,
+            "{who}: tick {ticks}, hashes {ok} ok {bad} bad"
+        );
+    }
+    for slot in [0, 1] {
+        let line = ada
+            .lines()
+            .find(|line| line.contains("board ") && line.contains(&format!("slot {slot} ")))
+            .unwrap_or_else(|| panic!("no board line for slot {slot}:\n{ada}"));
+        assert!(
+            line.contains("(person)") && line.contains("finish tick Some"),
+            "slot {slot} has its finish in the result: {line}"
+        );
+    }
+    assert!(
+        lab.read("lobby")
+            .contains("hosted race is over: every person has finished"),
+        "{}",
+        lab.read("lobby")
+    );
+    assert!(bob.contains("online: the race is on"), "{bob}");
+}
+
+/// HOST GAME says who learns the address, and says why when it cannot host; no and BACK leave
+/// nothing on the lobby; a lobby that goes away is said once, on a screen to leave.
+#[test]
+#[ignore = "needs a disc image"]
+fn hosting_says_who_learns_the_address_and_why_it_cannot_go_on() {
+    let Some((mut lab, root, _pki)) = lab("host-failures") else {
+        return;
+    };
+    let port = free_port();
+    hosting_profile(&lab, "ada", port);
+    let held = UdpSocket::bind(("0.0.0.0", port)).expect("the hosting port");
+    let refused = drive(
+        &lab,
+        &root,
+        "ada",
+        "held",
+        &format!(
+            "{TO_ONLINE}; until screen=page page=online within 3000; select online_host; press cross; \
+             expect screen.id=hostnotice; press cross; expect screen=page page=online; ticks 60; \
+             {HOST_PAGES}; until screen=join within 600; ticks 30; expect rows!=seat(0); \
+             press circle; until screen=page page=online within 600"
+        ),
+    );
+    finished(&lab, "held", refused);
+    drop(held);
+    assert!(
+        lab.read("held").contains("online: cannot host:"),
+        "{}",
+        lab.read("held")
+    );
+    assert!(
+        !lab.read("lobby").contains("hosts room"),
+        "saying no, or a port that would not open, registered a room:\n{}",
+        lab.read("lobby")
+    );
+    // BACK while the lobby is still checking the port withdraws the offer quietly.
+    let back = drive(
+        &lab,
+        &root,
+        "ada",
+        "back",
+        &format!(
+            "{TO_ONLINE}; until screen=page page=online within 3000; {HOST_PAGES}; \
+             press circle; wait 6000; expect screen=page page=online"
+        ),
+    );
+    finished(&lab, "back", back);
+    assert!(
+        !lab.read("back").contains("the lobby refused"),
+        "{}",
+        lab.read("back")
+    );
+    let lost = drive(
+        &lab,
+        &root,
+        "ada",
+        "lost",
+        &format!(
+            "{TO_ONLINE}; until screen=page page=online within 3000; {HOST_PAGES}; \
+             wait 3000; press down; select setting(laps) within 30000; until rows!=seat(0) within 30000; \
+             wait 2000; press circle; until screen=page page=multiplayer within 600"
+        ),
+    );
+    lab.wait("the room to be listed", 180, |lab| {
+        lab.read("lost").contains("online: hosting on UDP port")
+    });
+    std::thread::sleep(std::time::Duration::from_secs(3));
+    lab.kill_lobby();
+    finished(&lab, "lost", lost);
+    let log = lab.read("lost");
+    assert_eq!(
+        log.matches("online: the lobby link is lost").count(),
+        1,
+        "a lost lobby is said once:\n{log}"
     );
 }
