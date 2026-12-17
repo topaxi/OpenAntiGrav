@@ -30,9 +30,11 @@
 //!   and its photo mode's shot draws through this chain with the vignette on. **The screen tint is left out**: its
 //!   source is unread, so it is 0. A split view draws its own vignette over its own
 //!   rectangle (chosen, not measured: the original has no split screen).
-//! - **`alphaTex` reads as empty**: the original composites a second texture
-//!   over the scene (`c = alpha.rgb + (1 - alpha.a) * main`); this renderer
-//!   draws everything into the scene, so `c = main`.
+//! - **`alphaTex` holds the shockwave rings alone** ([`rings`], [`Chain::set_rings`]): the
+//!   original composites that half-resolution target over the scene
+//!   (`c = alpha.rgb + (1 - alpha.a) * main`) and draws its turbulence trails into it after the
+//!   rings; this renderer draws the trails into the scene, so a ring bends them too and lies over
+//!   them. A frame with no ring binds no layer, and `c = main`.
 //! - **The first frame starts settled** on its own readback, where the
 //!   executable starts from `Exposure_Set`'s 1.15 and walks.
 //! - **One step per rendered frame**, on the GPU and with no readback latency.
@@ -46,8 +48,10 @@
 //!   (`docs/rendering/2048-zone-composite.md`, "The HD lineage's composite").
 
 pub mod law;
+pub mod rings;
 
 pub use law::{Exposure, Params, RESET_EXPOSURE, Zone};
+pub use rings::{Ring, Rings};
 
 use crate::Glow;
 use anyhow::Result;
@@ -100,6 +104,8 @@ struct Uniform {
     _pad2: [f32; 2],
     zone_edge: [f32; 4],
     luminance: [f32; 4],
+    layer_scale: [f32; 2],
+    layer_max: [f32; 2],
 }
 
 impl Uniform {
@@ -114,6 +120,8 @@ impl Uniform {
             super::sub_rectangle_at(placement.source, placement.viewport, scene);
         let drawn = quarter_of(placement.viewport);
         let (quarter_scale, quarter_max) = super::sub_rectangle(drawn, quarter);
+        let (layer_scale, layer_max) =
+            super::sub_rectangle(rings::half_of(placement.viewport), rings::half_of(scene));
         Self {
             scene_offset,
             scene_scale,
@@ -132,6 +140,8 @@ impl Uniform {
             _pad2: [0.0; 2],
             zone_edge: [0.0; 4],
             luminance: [law::LUMINANCE[0], law::LUMINANCE[1], law::LUMINANCE[2], 0.0],
+            layer_scale,
+            layer_max,
         }
     }
 
@@ -307,6 +317,11 @@ pub struct Chain {
     blur_first: wgpu::RenderPipeline,
     blur_second: wgpu::RenderPipeline,
     composite: wgpu::RenderPipeline,
+    /// The composite of a frame with a layer, its pass, and the rings the next run draws. Built
+    /// for a race that can raise one ([`Chain::attach_rings`]).
+    layered: std::cell::RefCell<Option<(wgpu::RenderPipeline, rings::Pass)>>,
+    next_rings: std::cell::RefCell<Option<Rings>>,
+    composite_shader: wgpu::ShaderModule,
     /// The scene blur's downsample (`wo_blur_ds_fp`) and composite (`wo_composite_notonemap_fp`).
     downsample: wgpu::RenderPipeline,
     scene_blur: wgpu::RenderPipeline,
@@ -357,41 +372,18 @@ impl Chain {
             ),
         });
         let both = wgpu::ShaderStages::FRAGMENT | wgpu::ShaderStages::COMPUTE;
-        let texture = |binding: u32, visibility: wgpu::ShaderStages| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility,
-            ty: wgpu::BindingType::Texture {
-                sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                view_dimension: wgpu::TextureViewDimension::D2,
-                multisampled: false,
-            },
-            count: None,
-        };
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("wo composite"),
-            entries: &[
-                texture(0, both),
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: both,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: both,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-            ],
+            entries: &pass::source_entries(both),
         });
         let bloom_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("wo composite bloom"),
-            entries: &[texture(0, wgpu::ShaderStages::FRAGMENT)],
+            entries: &[pass::texture_entry(
+                0,
+                wgpu::ShaderStages::FRAGMENT,
+                true,
+                false,
+            )],
         });
         let state_layout = |read_only: bool, visibility: wgpu::ShaderStages| {
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -410,15 +402,7 @@ impl Chain {
         };
         let state_rw = state_layout(false, wgpu::ShaderStages::COMPUTE);
         let state_ro = state_layout(true, wgpu::ShaderStages::FRAGMENT);
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("wo composite"),
-            address_mode_u: wgpu::AddressMode::ClampToEdge,
-            address_mode_v: wgpu::AddressMode::ClampToEdge,
-            address_mode_w: wgpu::AddressMode::ClampToEdge,
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            ..Default::default()
-        });
+        let sampler = pass::linear_sampler(device, "wo composite");
         let pipeline_layout = |groups: &[Option<&wgpu::BindGroupLayout>]| {
             device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some("wo composite"),
@@ -488,12 +472,7 @@ impl Chain {
         );
         let adapt = compute("wo composite adapt", "cs_adapt");
         let prime = compute("wo composite prime", "cs_prime");
-        let uniform = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("wo composite uniform"),
-            size: std::mem::size_of::<Uniform>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
+        let uniform = pass::uniform_buffer::<Uniform>(device, "wo composite uniform");
         let window = Seat::new(device, &state_rw, &state_ro, params.exposure);
         let sized = Self::sized(device, &layout, &bloom_layout, &sampler, &uniform, size);
         Ok(Self {
@@ -502,6 +481,9 @@ impl Chain {
             blur_first,
             blur_second,
             composite,
+            layered: std::cell::RefCell::new(None),
+            next_rings: std::cell::RefCell::new(None),
+            composite_shader: shader,
             downsample,
             scene_blur,
             composite_format,
@@ -537,33 +519,14 @@ impl Chain {
         let quarter = ["wo gate", "wo blur", "wo bloom"]
             .map(|label| Target::new(device, label, QUARTER_FORMAT, quarter_size));
         let group = |label: &str, source: &wgpu::TextureView| {
-            device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some(label),
-                layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(source),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::Sampler(sampler),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: uniform.as_entire_binding(),
-                    },
-                ],
-            })
+            pass::source_group(device, label, layout, source, sampler, uniform)
         };
-        let bloom_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("wo composite bloom"),
-            layout: bloom_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::TextureView(&quarter[2].view),
-            }],
-        });
+        let bloom_group = pass::group(
+            device,
+            "wo composite bloom",
+            bloom_layout,
+            &[wgpu::BindingResource::TextureView(&quarter[2].view)],
+        );
         Sized {
             scene_group: group("wo composite scene", &scene.view),
             gated_group: group("wo composite gated", &quarter[0].view),
@@ -623,6 +586,37 @@ impl Chain {
         }
     }
 
+    /// Builds the rings' pass for a race that can raise one, or drops it: a chain without it draws
+    /// no ring. `multisampled` is whether the scene's depth is.
+    pub fn attach_rings(&self, device: &wgpu::Device, raised: bool, multisampled: bool) {
+        *self.layered.borrow_mut() = raised.then(|| {
+            let pipeline = pass::mesh_pipeline(
+                device,
+                &self.composite_shader,
+                &device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    label: Some("wo composite layered"),
+                    bind_group_layouts: &[
+                        Some(&self.layout),
+                        Some(&self.state_ro),
+                        Some(&self.bloom_layout),
+                        Some(&self.bloom_layout),
+                    ],
+                    immediate_size: 0,
+                }),
+                "wo composite layered",
+                "vs_vignette",
+                "fs_composite_layered",
+                pass::replacing(self.composite_format),
+            );
+            (pipeline, rings::Pass::new(device, multisampled))
+        });
+    }
+
+    /// The rings the next run draws over its view, and no run after it.
+    pub fn set_rings(&self, rings: Option<Rings>) {
+        *self.next_rings.borrow_mut() = rings.filter(|rings| !rings.rings.is_empty());
+    }
+
     /// Draws the glow as `glow` from the next run on. This chain has no reduced form, so
     /// [`Glow::Reduced`] draws as [`Glow::Drawn`]. `Suppressed` skips the two blurs and leaves
     /// the composite's bloom a target nothing has written; the gate still runs, because the
@@ -643,6 +637,7 @@ impl Chain {
     /// `viewport` - the rectangle the race pass drew - and steps the exposure.
     pub fn run(
         &self,
+        device: &wgpu::Device,
         queue: &dyn oag_gpu::writes::Writes,
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
@@ -650,7 +645,7 @@ impl Chain {
         viewport: (u32, u32),
     ) {
         self.run_placed(
-            queue,
+            (device, queue),
             encoder,
             view,
             &self.window,
@@ -676,7 +671,7 @@ impl Chain {
         amount: f32,
     ) {
         if amount <= 0.0 {
-            self.run(queue, encoder, view, origin, viewport);
+            self.run(device, queue, encoder, view, origin, viewport);
             return;
         }
         let mut held = self.held.borrow_mut();
@@ -687,31 +682,9 @@ impl Chain {
                 self.composite_format,
                 self.sized.size,
             );
-            let uniform = device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("wo scene blur uniform"),
-                size: std::mem::size_of::<Uniform>() as u64,
-                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
-            });
+            let uniform = pass::uniform_buffer::<Uniform>(device, "wo scene blur uniform");
             let group = |label: &str, source: &wgpu::TextureView| {
-                device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some(label),
-                    layout: &self.layout,
-                    entries: &[
-                        wgpu::BindGroupEntry {
-                            binding: 0,
-                            resource: wgpu::BindingResource::TextureView(source),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 1,
-                            resource: wgpu::BindingResource::Sampler(&self.sampler),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 2,
-                            resource: uniform.as_entire_binding(),
-                        },
-                    ],
-                })
+                pass::source_group(device, label, &self.layout, source, &self.sampler, &uniform)
             };
             Held {
                 group: group("wo scene blur held", &target.view),
@@ -724,7 +697,7 @@ impl Chain {
         });
         // The held picture is laid out as the scene target is, from its corner.
         let placement = self.run_placed(
-            queue,
+            (device, queue),
             encoder,
             &held.target.view,
             &self.window,
@@ -794,7 +767,7 @@ impl Chain {
     /// blur's `amount`. Returns the placement it drew.
     fn run_placed(
         &self,
-        queue: &dyn oag_gpu::writes::Writes,
+        (device, queue): (&wgpu::Device, &dyn oag_gpu::writes::Writes),
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
         seat: &Seat,
@@ -851,11 +824,22 @@ impl Chain {
                 [&self.sized.gated_group, &self.sized.blurred_group],
             );
         }
+        let mut layered = self.layered.borrow_mut();
+        let layer = match (layered.as_mut(), self.next_rings.take()) {
+            (Some((pipeline, pass)), Some(rings)) => {
+                let sources = (&self.sized.scene.view, &self.bloom_layout, &self.sampler);
+                let layer = pass.draw(device, queue, encoder, sources, placement, &rings);
+                Some((&*pipeline, layer))
+            }
+            _ => None,
+        };
+        let mut groups = vec![&self.sized.scene_group, &seat.read, &self.sized.bloom_group];
+        groups.extend(layer.map(|(_, read)| read));
         draw_mesh(
             encoder,
             "wo composite",
-            &self.composite,
-            &[&self.sized.scene_group, &seat.read, &self.sized.bloom_group],
+            layer.map_or(&self.composite, |(pipeline, _)| pipeline),
+            &groups,
             view,
             origin,
             placement.viewport,
@@ -910,7 +894,7 @@ impl Chain {
             pass::clear(encoder, "wo composite clear", view);
         }
         self.run_placed(
-            queue,
+            (device, queue),
             encoder,
             view,
             &lane,

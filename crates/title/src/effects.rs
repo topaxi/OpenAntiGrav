@@ -518,6 +518,9 @@ pub struct Effects {
     /// When a laid Mine's glow gives way to its fast one. `None` on a title whose Mine wears
     /// neither.
     pub mine_glow: Option<MineGlow>,
+    /// The shockwave rings this title's events raise, `None` on a title that draws none of this
+    /// kind (HD's and Pulse's are models).
+    pub shockwaves: Option<&'static crate::shockwave::Shockwaves>,
     /// Whether the original's particle update walks its flipbooks: Pulse's frame advance,
     /// plus the emitter record's own spawn range and hold frame
     /// (`docs/ghidra/functions/ps3-hdfury-eu/particle-render.md`, "The atlas frame"). `None`
@@ -702,6 +705,7 @@ impl Effects {
         wreck_blast_carry: None,
         bomb_effects: None,
         mine_glow: None,
+        shockwaves: None,
         flipbooks: None,
         mine_blast_recolour: None,
         size_ramps: None,

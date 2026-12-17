@@ -127,6 +127,8 @@ pub struct ViewSetup {
     pub bomb_effects: Option<oag_title::BombEffects>,
     /// When this title's Mine swaps its glow (`oag_title::Effects::mine_glow`).
     pub mine_glow: Option<oag_title::MineGlow>,
+    /// The shockwave rings this title's events raise (`oag_title::Effects::shockwaves`).
+    pub shockwaves: Option<&'static oag_title::shockwave::Shockwaves>,
     /// How this title staggers `WO_WEAPON_ABSORB` over a hull, or `None` on a
     /// title whose absorb path is unread. See `race::absorb`.
     pub absorb_burst: Option<oag_title::Burst>,
@@ -441,6 +443,7 @@ impl ViewSetup {
             craft_blast_carry: false,
             bomb_effects: None,
             mine_glow: None,
+            shockwaves: None,
             absorb_burst: None,
             absorb_anchors: Vec::new(),
             hit_spark_anchors: Vec::new(),

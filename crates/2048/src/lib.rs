@@ -66,6 +66,7 @@ pub mod main_menu;
 pub mod pause_menu;
 pub mod prompts;
 pub mod race;
+mod shockwave;
 pub mod tips;
 pub mod weapons;
 
@@ -862,6 +863,7 @@ const EFFECTS: oag_title::Effects = {
         fast_under: 1.0,
         origin: Origin::Measured,
     });
+    effects.shockwaves = Some(&shockwave::SHOCKWAVES);
     // `ParticleManager_Construct` (`0x812a60a0`): 256 blocks of 32, shared by every effect, and
     // a particle with no block is not emitted
     // (`docs/ghidra/functions/ps3-hdfury-eu/particle-pool.md`, "The other titles").

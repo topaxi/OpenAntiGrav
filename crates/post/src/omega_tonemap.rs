@@ -337,34 +337,7 @@ impl Chain {
         let both = wgpu::ShaderStages::FRAGMENT | wgpu::ShaderStages::COMPUTE;
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("omega tonemap"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: both,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: both,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: both,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-            ],
+            entries: &pass::source_entries(both),
         });
         let state_layout = |read_only: bool, visibility: wgpu::ShaderStages| {
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -383,15 +356,7 @@ impl Chain {
         };
         let state_rw = state_layout(false, wgpu::ShaderStages::COMPUTE);
         let state_ro = state_layout(true, wgpu::ShaderStages::FRAGMENT);
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("omega tonemap"),
-            address_mode_u: wgpu::AddressMode::ClampToEdge,
-            address_mode_v: wgpu::AddressMode::ClampToEdge,
-            address_mode_w: wgpu::AddressMode::ClampToEdge,
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            ..Default::default()
-        });
+        let sampler = pass::linear_sampler(device, "omega tonemap");
         let pipeline_layout = |groups: &[Option<&wgpu::BindGroupLayout>]| {
             device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some("omega tonemap"),
@@ -401,16 +366,12 @@ impl Chain {
         };
         let distortion_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("omega tonemap distortion"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            }],
+            entries: &[pass::texture_entry(
+                0,
+                wgpu::ShaderStages::FRAGMENT,
+                true,
+                false,
+            )],
         });
         let plain = pipeline_layout(&[Some(&layout)]);
         let with_curve = pipeline_layout(&[
@@ -470,24 +431,7 @@ impl Chain {
             )),
         );
         let group = |label: &str, source: &wgpu::TextureView| {
-            device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some(label),
-                layout: &layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(source),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::Sampler(&sampler),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: uniform.as_entire_binding(),
-                    },
-                ],
-            })
+            pass::source_group(device, label, &layout, source, &sampler, &uniform)
         };
         let mut ladder = Vec::new();
         let mut side = LADDER_SIZE;
@@ -573,26 +517,8 @@ impl Chain {
     ) -> Sized {
         let size = (size.0.max(1), size.1.max(1));
         let scene = Target::new(device, "omega scene", SCENE_FORMAT, size);
-        let group = |label: &str| {
-            device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some(label),
-                layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(&scene.view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::Sampler(sampler),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: uniform.as_entire_binding(),
-                    },
-                ],
-            })
-        };
+        let group =
+            |label: &str| pass::source_group(device, label, layout, &scene.view, sampler, uniform);
         let luma_group = group("omega tonemap luma");
         let apply_group = group("omega tonemap apply");
         Sized {

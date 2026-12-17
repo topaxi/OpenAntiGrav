@@ -1168,6 +1168,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         craft_blast_carry: craft_title.effects.craft_blast_carry.is_some(),
         bomb_effects: craft_title.effects.bomb_effects,
         mine_glow: craft_title.effects.mine_glow,
+        shockwaves: craft_title.effects.shockwaves,
         absorb_burst,
         absorb_anchors,
         hit_spark_anchors: super::hit_sparks::anchors(craft_title, &liveries),

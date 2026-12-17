@@ -168,6 +168,7 @@ mod shield_hits;
 mod shield_shell_lit;
 mod shine_writes;
 mod ship_debris;
+mod shockwaves;
 mod slot_hud;
 mod spawn;
 mod spectator_press;
@@ -508,6 +509,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
         craft_blast_carry: false,
         bomb_effects: None,
         mine_glow: None,
+        shockwaves: None,
         absorb_burst: None,
         absorb_anchors: Vec::new(),
         hit_spark_anchors: Vec::new(),

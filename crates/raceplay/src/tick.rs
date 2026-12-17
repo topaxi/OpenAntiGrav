@@ -298,6 +298,7 @@ impl Race {
         // actually ended the tick rather than a tick behind it.
         #[cfg(feature = "view")]
         if self.draws() {
+            self.view.age_shockwaves(self.core.sim.dt);
             self.view.advance_projectile_flares(&self.core);
             self.view.advance_plasma_launch(&self.core);
         }
@@ -651,6 +652,7 @@ impl Race {
                 crate::stage::stage!(self).fire_roll_payouts(core, cues, &roll_payouts)
             });
             self.view.advance_craft_looks(&self.core);
+            self.view.advance_shockwaves(&self.core);
         }
         // The lock-on, simulation state advanced from the world alone
         // ([`crate::lock`]), also in a sim-only tick: the next tick's shot reads

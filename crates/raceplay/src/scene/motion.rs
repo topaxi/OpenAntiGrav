@@ -84,6 +84,9 @@ pub(super) struct History {
     pub(super) sun_flare: std::cell::RefCell<Option<oag_fx::sun_flare::Placement>>,
     /// This view's wakes, placed and drawn the same way ([`Scene::encode_wakes`]).
     pub(super) wakes: std::cell::RefCell<Option<oag_fx::exhaust::wake::pipeline::Placement>>,
+    /// This view's shockwave rings and their projection, placed the same way and drawn by 2048's
+    /// post chain ([`Scene::hand_shockwaves`]).
+    pub(super) shockwaves: std::cell::RefCell<Option<(Vec<oag_post::wo_composite::Ring>, Mat4)>>,
 }
 
 impl History {

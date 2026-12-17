@@ -348,6 +348,8 @@ pub mod sh_probes;
 pub mod shadow;
 #[cfg(feature = "view")]
 mod ship_debris;
+#[cfg(feature = "view")]
+mod shockwaves;
 mod sim;
 mod sim_race;
 #[cfg(feature = "view")]

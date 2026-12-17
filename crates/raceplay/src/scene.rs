@@ -32,6 +32,7 @@ mod photo_fx;
 mod portal_view;
 mod queries;
 mod record;
+mod shockwaves;
 mod wake;
 #[cfg(test)]
 pub(crate) use record::{TRACK_STAGES, TrackStage, track_blended};

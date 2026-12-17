@@ -16,6 +16,8 @@ const ARTIFACTS: &[(&str, &str, &[&str])] = &[
     ("omega_tonemap", "package::omega_tonemap", &[]),
     ("omega_bloom", "package::omega_bloom", &[]),
     ("wo_composite", "package::wo_composite", &[]),
+    ("wo_rings", "package::wo_rings", &[]),
+    ("wo_rings_msaa", "package::wo_rings", &["msaa"]),
     ("hd_bloom", "package::hd_bloom", &[]),
     ("hd_zoom", "package::hd_zoom", &[]),
     ("photo_fx", "package::photo_fx", &[]),

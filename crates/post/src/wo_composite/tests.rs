@@ -130,13 +130,23 @@ fn pixel_at(pixels: &[u8], x: u32, y: u32) -> [u8; 4] {
 /// Bytes a row of the readback buffer takes.
 const ROW: u32 = 256;
 
-/// [`frame`], returning the whole readback buffer, `ROW` bytes a row.
-fn frame_pixels(gpu: &Gpu, chain: &Chain, colour: [f32; 3]) -> (Vec<u8>, f32) {
-    let out = gpu.device.create_texture(&wgpu::TextureDescriptor {
+/// A buffer the GPU writes `size` bytes into for a test to map.
+fn readback(gpu: &Gpu, label: &str, size: u64) -> wgpu::Buffer {
+    gpu.device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some(label),
+        size,
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    })
+}
+
+/// A fresh picture to composite into.
+fn out_texture(gpu: &Gpu, (width, height): (u32, u32)) -> wgpu::Texture {
+    gpu.device.create_texture(&wgpu::TextureDescriptor {
         label: Some("out"),
         size: wgpu::Extent3d {
-            width: SIZE.0,
-            height: SIZE.1,
+            width,
+            height,
             depth_or_array_layers: 1,
         },
         mip_level_count: 1,
@@ -146,7 +156,12 @@ fn frame_pixels(gpu: &Gpu, chain: &Chain, colour: [f32; 3]) -> (Vec<u8>, f32) {
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
         texture_binding_view_dimension: None,
-    });
+    })
+}
+
+/// [`frame`], returning the whole readback buffer, `ROW` bytes a row.
+fn frame_pixels(gpu: &Gpu, chain: &Chain, colour: [f32; 3]) -> (Vec<u8>, f32) {
+    let out = out_texture(gpu, SIZE);
     let out_view = out.create_view(&Default::default());
     let mut encoder = gpu.device.create_command_encoder(&Default::default());
     encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -170,20 +185,17 @@ fn frame_pixels(gpu: &Gpu, chain: &Chain, colour: [f32; 3]) -> (Vec<u8>, f32) {
         occlusion_query_set: None,
         multiview_mask: None,
     });
-    chain.run(&gpu.queue, &mut encoder, &out_view, (0.0, 0.0), SIZE);
+    chain.run(
+        &gpu.device,
+        &gpu.queue,
+        &mut encoder,
+        &out_view,
+        (0.0, 0.0),
+        SIZE,
+    );
     let row = ROW;
-    let pixels = gpu.device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("pixels"),
-        size: u64::from(row * SIZE.1),
-        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-        mapped_at_creation: false,
-    });
-    let state = gpu.device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("state"),
-        size: STATE_SIZE,
-        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-        mapped_at_creation: false,
-    });
+    let pixels = readback(gpu, "pixels", u64::from(row * SIZE.1));
+    let state = readback(gpu, "state", STATE_SIZE);
     encoder.copy_texture_to_buffer(
         out.as_image_copy(),
         wgpu::TexelCopyBufferInfo {
@@ -434,24 +446,17 @@ fn the_readback_is_the_mean_of_every_fourth_gate_byte() {
     let chain = Chain::new(&gpu.device, FORMAT, size, mall()).expect("the chain builds");
     let (qw, qh) = quarter_of(size);
     // Writes the uniform the step reads; the gate it draws is replaced below.
-    let out = gpu.device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("out"),
-        size: wgpu::Extent3d {
-            width: size.0,
-            height: size.1,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: FORMAT,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-        view_formats: &[],
-        texture_binding_view_dimension: None,
-    });
+    let out = out_texture(&gpu, size);
     let out_view = out.create_view(&Default::default());
     let mut encoder = gpu.device.create_command_encoder(&Default::default());
-    chain.run(&gpu.queue, &mut encoder, &out_view, (0.0, 0.0), size);
+    chain.run(
+        &gpu.device,
+        &gpu.queue,
+        &mut encoder,
+        &out_view,
+        (0.0, 0.0),
+        size,
+    );
     gpu.queue.submit([encoder.finish()]);
 
     let alpha = |x: u32, y: u32| ((x * 7 + y * 13 + (x * y) % 5) % 256) as u8;
@@ -470,12 +475,7 @@ fn the_readback_is_the_mean_of_every_fourth_gate_byte() {
     );
     let mut encoder = gpu.device.create_command_encoder(&Default::default());
     chain.step(&mut encoder, &chain.adapt, &chain.window);
-    let state = gpu.device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("state"),
-        size: STATE_SIZE,
-        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-        mapped_at_creation: false,
-    });
+    let state = readback(&gpu, "state", STATE_SIZE);
     encoder.copy_buffer_to_buffer(chain.window_state(), 0, &state, 0, STATE_SIZE);
     gpu.queue.submit([encoder.finish()]);
     state.slice(..).map_async(wgpu::MapMode::Read, |_| {});
@@ -538,7 +538,7 @@ mod split {
         let output = frame(device);
         let target = output.create_view(&Default::default());
         let mut encoder = device.create_command_encoder(&Default::default());
-        chain.run(queue, &mut encoder, &target, (0.0, 0.0), SIZE);
+        chain.run(device, queue, &mut encoder, &target, (0.0, 0.0), SIZE);
         queue.submit(Some(encoder.finish()));
         mean(
             &read_red(device, queue, &output),
@@ -690,12 +690,7 @@ fn blurred_edge_at(gpu: &Gpu, chain: &Chain, amount: f32, size: (u32, u32)) -> V
         ((0.0, 0.0), size),
         amount,
     );
-    let pixels = gpu.device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("pixels"),
-        size: u64::from(row_bytes(size.0) * size.1),
-        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-        mapped_at_creation: false,
-    });
+    let pixels = readback(gpu, "pixels", u64::from(row_bytes(size.0) * size.1));
     encoder.copy_texture_to_buffer(
         out.as_image_copy(),
         wgpu::TexelCopyBufferInfo {

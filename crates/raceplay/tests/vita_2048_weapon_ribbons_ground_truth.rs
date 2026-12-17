@@ -183,6 +183,7 @@ fn a_2048_leach_beam_lays_its_launch_element_while_the_ball_flies() {
     check_a_held_ball_grows_and_goes(&mut race);
     check_a_mines_glows(&mut race);
     check_a_bombs_effects(&mut race);
+    check_a_plasmas_rings(&mut race);
     check_a_hit_smokes_by_the_shield_left(&mut race);
     let sparks = race.damage_smokes_started_for_tests();
     let mut drained = 0;
@@ -294,6 +295,19 @@ fn check_a_bombs_effects(race: &mut race::Race) {
     race.core.sim.world.ships[1].physics.body.position = at;
     race.tick(&idle);
     race.core.sim.world.ships[1].physics.body = home;
+    // The blast's two shockwave rings stand at the blast itself.
+    let laws = oag_2048::TITLE.effects.shockwaves.expect("2048's rings");
+    let rings = race.shockwaves_for_tests();
+    let here: Vec<_> = rings
+        .iter()
+        .filter(|(_, _, place)| place.distance(at) < 0.01)
+        .map(|&(law, elapsed, _)| (law, elapsed))
+        .collect();
+    assert_eq!(
+        here,
+        [(laws.bomb[0], 0.0), (laws.bomb[1], 0.0)],
+        "{rings:?}"
+    );
     assert!(
         seen(race, Trigger::BombSmokering, at - up * 2.75).0,
         "the ring: {:?}, due at {}",
@@ -303,6 +317,55 @@ fn check_a_bombs_effects(race: &mut race::Race) {
     assert!(seen(race, Trigger::BombRays, at).0, "the rays' place");
     race.tick(&idle);
     assert!(seen(race, Trigger::BombRays, at).1 > 0, "no rays live");
+}
+
+/// A fired Plasma raises its launch pair on the bolt, once, and its hit one ring where it lands.
+fn check_a_plasmas_rings(race: &mut race::Race) {
+    let laws = oag_2048::TITLE.effects.shockwaves.expect("2048's rings");
+    let idle = PlayerInputs::single(InputSnapshot::EMPTY);
+    for _ in 0..90 {
+        race.tick(&idle);
+    }
+    let body = race.core.sim.world.ships[0].physics.body;
+    let (forward, up) = (body.forward(), body.up());
+    let sky = body.position + up * 60.0;
+    assert!(
+        race.core
+            .sim
+            .world
+            .projectiles
+            .charge_up(sky, forward * 80.0, 7, 0.2),
+        "a free slot"
+    );
+    let count = |race: &race::Race, law| {
+        let rings = race.shockwaves_for_tests();
+        rings.iter().filter(|(of, _, _)| *of == law).count()
+    };
+    race.tick(&idle);
+    race.tick(&idle);
+    assert_eq!(
+        laws.plasma_launch.map(|law| count(race, law)),
+        [1, 1],
+        "the launch pair"
+    );
+    let mut hit = None;
+    for _ in 0..600 {
+        let bolts = race.core.sim.world.projectiles.slots.iter();
+        let last = bolts
+            .filter(|shot| shot.kind == Some(Weapon::Plasma))
+            .map(|shot| shot.position)
+            .next();
+        race.tick(&idle);
+        let rings = race.shockwaves_for_tests();
+        if let Some(&(_, elapsed, at)) = rings.iter().find(|(of, _, _)| *of == laws.plasma_hit) {
+            hit = Some((elapsed, at, last.expect("it flew until now")));
+            break;
+        }
+    }
+    let (elapsed, at, last) = hit.expect("the bolt hit nothing in ten seconds");
+    assert_eq!(elapsed, 0.0);
+    assert_eq!(count(race, laws.plasma_hit), 1);
+    assert!(at.distance(last) < 20.0, "{at} against the bolt at {last}");
 }
 
 /// A laid Mine wears `WO_MINE_HALO`, and `WO_MINE_HALO_FAST` alone in the last second of its life.

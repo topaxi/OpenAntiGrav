@@ -71,6 +71,7 @@ pub mod race_song;
 pub mod recovery;
 pub mod rumble;
 pub mod shadow;
+pub mod shockwave;
 pub mod speed;
 pub mod sun_flare;
 pub mod takeover;

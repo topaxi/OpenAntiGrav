@@ -690,6 +690,7 @@ impl Stage {
         );
         let wakes = view.wakes.contains(&true);
         scene.attach_wakes(gpu.device(), gpu.format(), wakes);
+        scene.attach_shockwaves(gpu.device(), view.shockwaves.is_some());
         scene.attach_mod_shaders(gpu.device(), gpu.queue(), view.handles.shaders().list());
         // Time Trial and Speed Lap race a ghost - see `crate::ghosts`.
         scene.prepare_ghost(

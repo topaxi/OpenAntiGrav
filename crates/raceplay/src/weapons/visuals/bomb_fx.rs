@@ -79,7 +79,7 @@ impl RaceView {
     }
 
     /// [`late_attach`], counting a charge's fast glow from the swap and not from the drop.
-    pub(super) fn late_flare(&self, projectile: &Projectile, dt: f32) -> Option<(u32, Vec3)> {
+    pub(crate) fn late_flare(&self, projectile: &Projectile, dt: f32) -> Option<(u32, Vec3)> {
         let worn_from = self.laid_glow(projectile).map_or(0.0, |glow| glow.from);
         late_attach(projectile, worn_from, dt)
     }

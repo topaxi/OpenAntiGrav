@@ -259,6 +259,7 @@ impl Scene {
                     wo.settle_again();
                 }
                 wo.set_zone(self.zone_composite());
+                self.hand_shockwaves(wo, self.history());
                 wo.run_blurred(
                     device,
                     queue,
@@ -406,6 +407,7 @@ impl Scene {
         self.history().blur_lens.set(blur_lens);
         self.place_lens_flare(race, projection, viewport);
         self.place_wakes(race, projection, viewport);
+        self.place_shockwaves(race, projection);
         let frustum = cull.then(|| Frustum::from_view_projection(view_projection));
         // The same unjittered matrix, for the section boxes' view test.
         let section_view = view_projection;
