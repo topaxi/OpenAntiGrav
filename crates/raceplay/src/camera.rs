@@ -788,7 +788,7 @@ impl RaceView {
                 &self.backward_params,
                 ship.physics.roll_phase,
                 ship.physics.steer_lean,
-                ship.quake_lift,
+                self.look_back_lift(core, core.player_slot()),
             );
         }
         if self.camera_view == oag_display::display::CameraView::Internal {
@@ -959,6 +959,7 @@ impl RaceView {
             Some(destroyed) if self.camera_override.is_none() => {
                 destroyed.fov.clamp(FOV_GUARD_DEG.0, FOV_GUARD_DEG.1)
             }
+            _ if self.looking_back(core) && !self.backward_params.speed_widen => authored_fov,
             _ => crate::speed_widened_fov_deg(authored_fov, forward_speed),
         };
         let authored = setting.apply(widened_deg.to_radians());

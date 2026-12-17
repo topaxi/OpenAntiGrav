@@ -482,6 +482,8 @@ impl ViewSetup {
                 fov: 0.0,
                 length: 0.0,
                 pitch: 0.0,
+                rise: 0.0,
+                speed_widen: true,
             },
             nozzles: Vec::new(),
             nozzle_axes: Vec::new(),

@@ -569,6 +569,8 @@ pub(crate) fn fixture_view() -> ViewSetup {
             fov: 65.0,
             length: 3.0,
             pitch: 0.0,
+            rise: 5.0,
+            speed_widen: true,
         },
         // A synthetic setup has no ship model, so no locators either. The
         // exhaust still ticks; it just has nowhere to be drawn, which is the

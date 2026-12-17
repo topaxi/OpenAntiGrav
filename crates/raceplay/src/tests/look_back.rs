@@ -22,7 +22,7 @@ fn flown(race: &mut Race, ticks: u32) {
 }
 
 /// Held, the picture is the backward rig's: its eye `length` behind the craft and
-/// [`oag_render::camera::backward::EYE_RISE`] above, looking back down the craft's tail.
+/// the rig's rise above, looking back down the craft's tail.
 #[test]
 fn holding_look_back_selects_the_backward_rig() {
     let mut race = race();
@@ -38,7 +38,7 @@ fn holding_look_back_selects_the_backward_rig() {
 
     race.set_look_back(true);
     assert!(race.looks_back());
-    let expected = oag_render::camera::backward::eye(target, &params, lift);
+    let expected = oag_render::camera::backward::eye(target, &params, Vec3::Y * lift);
     let eye = race.view.camera_position(&race.core);
     assert!(
         (eye - expected).length() < 1e-3,
@@ -206,4 +206,97 @@ fn the_look_back_hud_marks_the_craft_behind() {
     let slots: Vec<usize> = markers.iter().map(|marker| marker.slot).collect();
     assert!(slots.contains(&1), "{slots:?}");
     assert!(!slots.contains(&2), "{slots:?}");
+}
+
+/// A banked craft at speed in a race flying `title`'s look-back rig and Quake law, the
+/// rig built as the loader builds it from a `<BackwardCamera>` block.
+fn banked(title: &oag_title::Title) -> Race {
+    let mut race = super::local_seat_fx::local_people(2, false);
+    race.core.sim.quake_hit = title.weapons.quake_hit;
+    race.view.backward_params = crate::load::cameras::backward_params(
+        title,
+        &oag_tables::handling::Camera {
+            fov: 65.0,
+            headtilt: None,
+            height: 9.0,
+            length: 3.0,
+            pitch: 0.0,
+        },
+    );
+    race.tick(&PlayerInputs::default());
+    for ship in &mut race.core.sim.world.ships[..2] {
+        let body = &mut ship.physics.body;
+        body.orientation = Quat::from_axis_angle(body.forward(), 0.6) * body.orientation;
+        body.linear_velocity = body.forward() * 100.0;
+        assert!(body.up().dot(Vec3::Y) < 0.9, "the craft must stand banked");
+    }
+    race
+}
+
+/// What the look-back view of the craft in `slot` does with a Quake's height of zero and of
+/// eight: the eye's height over the body along its up, and how far the eye moves.
+fn eye_and_lift(race: &mut Race, slot: usize) -> (f32, Vec3) {
+    let eye = |race: &mut Race, lift: f32| {
+        race.core.sim.world.ships[slot].quake_lift = lift;
+        race.view.set_viewpoint(&race.core, slot);
+        let view = race.view.seat_look_back_view(&race.core, slot);
+        let view = view.unwrap_or_else(|| race.view.tick_view_unshaken(&race.core));
+        race.view.reset_viewpoint();
+        view.inverse().w_axis.truncate()
+    };
+    let level = eye(race, 0.0);
+    let lifted = eye(race, 8.0);
+    let body = &race.core.sim.world.ships[slot].physics.body;
+    ((level - body.position).dot(body.up()), lifted - level)
+}
+
+/// HD, 2048 and Omega: no rise, the Quake's lift along the craft's up, and the field widened
+/// with speed as the chase rigs widen theirs, for the player's view and a split seat's
+/// (`look-back.md`, "The rig's per-title terms").
+#[test]
+fn the_hd_familys_look_back_rig_has_no_rise_lifts_along_the_craft_and_widens() {
+    for title in [oag_hd::TITLE, oag_2048::TITLE, oag_omega::TITLE] {
+        let mut race = banked(&title);
+        let name = title.name;
+        for slot in 0..2 {
+            race.set_seat_look_back(slot, true);
+            let up = race.core.sim.world.ships[slot].physics.body.up();
+            let (rise, moved) = eye_and_lift(&mut race, slot);
+            assert!(rise.abs() < 1.0e-3, "{name} seat {slot}: rise {rise}");
+            assert!(
+                (moved - up * 8.0).length() < 1.0e-3,
+                "{name} seat {slot}: the lift moved the eye {moved:?}, not {:?}",
+                up * 8.0
+            );
+            race.view.set_viewpoint(&race.core, slot);
+            let widened = race.view.vertical_fov(
+                &race.core,
+                crate::AUTHORED_ASPECT,
+                oag_display::display::Fov::AUTHORED,
+            );
+            race.view.reset_viewpoint();
+            assert!(
+                widened.to_degrees() > 66.0,
+                "{name} seat {slot}: {} degrees at speed",
+                widened.to_degrees()
+            );
+            race.set_seat_look_back(slot, false);
+        }
+    }
+}
+
+/// Pulse and Pure keep their own: five units up the ship, the lift in world `y`.
+#[test]
+fn the_psp_look_back_rig_rises_five_and_lifts_in_world_y() {
+    for title in [oag_pulse::TITLE, oag_pure::TITLE] {
+        let mut race = banked(&title);
+        race.set_look_back(true);
+        let (rise, moved) = eye_and_lift(&mut race, 0);
+        assert!((rise - 5.0).abs() < 1.0e-3, "{}: rise {rise}", title.name);
+        assert!(
+            (moved - Vec3::Y * 8.0).length() < 1.0e-3,
+            "{}: the lift moved the eye {moved:?}",
+            title.name
+        );
+    }
 }

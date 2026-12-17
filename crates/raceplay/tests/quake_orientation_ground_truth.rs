@@ -574,6 +574,20 @@ fn above_the_lifted_road(
     (p - hit.point).dot(up) - lifted * wave_up.dot(up)
 }
 
+fn the_loaded_look_back_eye_has_no_rise(title: &str, race: &mut race::Race) {
+    let body = race.core.sim.world.ships[0].physics.body;
+    race.set_look_back(true);
+    let eye = race.view_unshaken().inverse().w_axis.truncate();
+    race.set_look_back(false);
+    let from = eye - body.position;
+    assert!(from.dot(body.forward()) < -0.5, "{title}: {from:?}");
+    assert!(
+        from.dot(body.up()).abs() < 0.05,
+        "{title}: the look-back eye stands {} up the craft",
+        from.dot(body.up())
+    );
+}
+
 fn a_quake_never_puts_the_camera_or_hull_under_the_road(title: &str, mut race: race::Race) {
     // Past the countdown, the craft at rest on its grid slot.
     race.core.sim.world.quake = None;
@@ -591,6 +605,7 @@ fn a_quake_never_puts_the_camera_or_hull_under_the_road(title: &str, mut race: r
         .progress
         .expect("the player is on the course");
     let up = player.physics.body.up();
+    the_loaded_look_back_eye_has_no_rise(title, &mut race);
 
     for view in [CameraView::Far, CameraView::Close, CameraView::Internal] {
         // Slot 1's wave, so the hit lands as it does in play.

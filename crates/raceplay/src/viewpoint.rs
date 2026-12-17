@@ -437,7 +437,7 @@ impl RaceView {
             &self.backward_params,
             ship.physics.roll_phase,
             ship.physics.steer_lean,
-            ship.quake_lift,
+            self.look_back_lift(core, slot),
         ))
     }
 
@@ -474,12 +474,16 @@ impl RaceView {
         let slot = self.extra_viewpoint()?;
         let body = &core.sim.world.ships[slot].physics.body;
         let speed = body.forward().dot(body.linear_velocity);
-        let authored = if self.seat_looking_back(core, slot) {
-            self.backward_params.fov
+        let (authored, widens) = if self.seat_looking_back(core, slot) {
+            (self.backward_params.fov, self.backward_params.speed_widen)
         } else {
-            self.chase_far.fov
+            (self.chase_far.fov, true)
         };
-        let degrees = crate::speed_widened_fov_deg(authored, speed);
+        let degrees = if widens {
+            crate::speed_widened_fov_deg(authored, speed)
+        } else {
+            authored
+        };
         let authored = setting.apply(degrees.to_radians());
         // The player's order and its zero case (`finish_vertical_fov`).
         let kick = self.viewpoints.cams[slot].map_or(0.0, |cam| cam.boost_kick);
