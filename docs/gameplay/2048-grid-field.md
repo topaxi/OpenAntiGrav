@@ -99,7 +99,7 @@ same flags in its `SP.xml`; ours goes through the same load
 
 ## The two one-rival events
 
-**The law (confidence 92 on 2048, 80 on Omega).** A campaign event that authors
+**The law (confidence 90 on 2048, 80 on Omega; the live part seen once).** A campaign event that authors
 `n` grid craft is raced by `n + 1`: `2050 - Event 3-4` (Altima) and `6-4` (Sol)
 author only their first slot, so each is **one rival**, a `Piranha2048` speed
 craft. The craft take the racer index as their grid place, the player last, so
@@ -107,8 +107,8 @@ the rival starts on place 1 and the player on place 2, not on the back place.
 
 - Static: `GameModeBase_Apply` (`0x812b0d52`) sets `mode+0x188` to the non-null
   authored craft plus one and copies it to the race setup's racer count
-  (`0x8153fc40`, the only writer is the setter `0x810009fe`; `FUN_8100149e`
-  does not touch it). `GameModeBase_CreateGrid` (`0x812b4486`) spawns
+  (`0x8153fc40`; no other writer was found on the campaign path, and the live
+  read agrees). `GameModeBase_CreateGrid` (`0x812b4486`) spawns
   `count - 1` craft from the grid and then the player at index `count - 1`;
   it does not read `mode+0x188` for the spawn. No race manager these events use
   writes the count.
@@ -130,7 +130,9 @@ events' objects), so one that authors no craft keeps eight.
 
 **Ours:** the campaign load takes the field from the event's named craft
 (`oag_raceplay`'s `spawn::authored_rivals`) and lays a short field from the front
-(`spawn::front_anchored`), the Head to Head rule. Both titles, one load.
+(`spawn::front_anchored`), the Head to Head rule. The lone rival flies the
+pilot drawn for it. Both titles, one load. Grading, XP and medals read the
+place and kills, none of which assumes eight craft.
 
 ## What ours does
 
