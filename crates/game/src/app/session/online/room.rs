@@ -1,0 +1,381 @@
+//! The room: making one, editing it, its rows, and joining another's.
+
+use super::*;
+
+impl Session {
+    /// Opens the hosting port and offers it to the lobby as the host of a room with `settings`,
+    /// signed with this profile's key. The lobby answers with the room, or a refusal that says
+    /// why (the port is closed, a ban).
+    pub(super) fn online_offer_host(
+        online: &mut Online,
+        settings: RoomSettings,
+        source: &str,
+        port: u16,
+        mods: crate::settings::Mods,
+    ) -> Result<()> {
+        let lobby_hash = online
+            .lobby_hash
+            .ok_or_else(|| anyhow::anyhow!("the lobby's certificate is not known"))?;
+        let peer = online
+            .lobby_peer
+            .ok_or_else(|| anyhow::anyhow!("the lobby's address is not known"))?;
+        let lobby = online
+            .lobby
+            .as_mut()
+            .ok_or_else(|| anyhow::anyhow!("not connected to a lobby"))?;
+        let key = match &online.key {
+            Some(key) => key.clone(),
+            None => std::sync::Arc::new(crate::identity::load_or_create()?),
+        };
+        let mut hosting = crate::online::Hosting::open(source, port, peer, mods)?;
+        hosting.sign_with(key.clone());
+        info!("online: hosting on UDP port {}", hosting.port());
+        hosting.offer(lobby, &lobby_hash, &key, settings)?;
+        online.hosting = Some(hosting);
+        Ok(())
+    }
+
+    /// The team a person goes into a room with: the settings' own, or - when a title with no
+    /// Ship Select does not offer the stored one (2048 has no `Assegai`) - the title's own
+    /// default, so a joiner who never saw a picker still has a pick to send as the ready.
+    pub(super) fn online_team(&self, options: &oag_raceplay::Options) -> String {
+        let Some(shell) = self.shell.as_ref() else {
+            return options.team.clone().unwrap_or_default();
+        };
+        crate::online_screen::room_team(
+            options.team.as_deref(),
+            shell.title.race.team,
+            &shell.teams,
+        )
+    }
+
+    /// The RACE page's choices as a room's settings, `max_players` seats.
+    pub(super) fn room_settings_from(
+        &self,
+        options: &oag_raceplay::Options,
+        max_players: u8,
+    ) -> Option<RoomSettings> {
+        let shell = self.shell.as_ref()?;
+        // The RACE page's RULES, TARGET and KILLS picks, which the launch path put on `options`.
+        let picks = oag_net::race::eliminator_picks(options);
+        Some(RoomSettings {
+            title: shell.title.name.to_string(),
+            track: options.track.clone().unwrap_or_default(),
+            class: options.class.clone(),
+            // A stored Head to Head or Detonator, or a mode whose package is not mounted,
+            // is a Single Race here.
+            mode: if shell.network_modes_withheld.contains(&options.mode) {
+                oag_race::Mode::SingleRace
+            } else {
+                oag_net::race::network_mode(options.mode)
+            }
+            .name()
+            .to_string(),
+            max_players,
+            opponents: options.opponents,
+            laps: options
+                .laps_override
+                .map_or(0, |laps| u8::try_from(laps).unwrap_or(u8::MAX)),
+            // The room-only rows (`crate::online_screen::setting_rows`): a new room has
+            // rolls on, the assist allowed (chosen: Omega's list names On first) and Omega's
+            // own default zone target in Zone.
+            no_barrel_rolls: false,
+            pilot_assist: true,
+            weapons: oag_net::race::network_weapons(options),
+            zone_target: if options.mode == oag_race::Mode::Zone {
+                crate::online_screen::DEFAULT_ZONE_TARGET
+            } else {
+                0
+            },
+            eliminator_rules: picks.rules,
+            eliminator_score_target: picks.score_target,
+            eliminator_kill_target: picks.kill_target,
+        })
+    }
+
+    /// The RACE page's launch while online: CREATE GAME's choices become a room, or the owner's
+    /// ROOM SETTINGS become an edit of the room they are in.
+    pub(crate) fn open_online_room_from_settings(&mut self) {
+        let Some(options) = self.race_options.clone() else {
+            return;
+        };
+        let editing = matches!(
+            &self.online,
+            Some(Online {
+                step: Step::Editing,
+                ..
+            })
+        );
+        let max_players = self
+            .online
+            .as_ref()
+            .and_then(|online| online.lobby.as_ref())
+            .and_then(|lobby| lobby.room.as_ref())
+            .filter(|_| editing)
+            .map_or(oag_net::wire::online::MAX_PLAYERS, |room| {
+                room.settings.max_players
+            });
+        let Some(mut settings) = self.room_settings_from(&options, max_players) else {
+            return;
+        };
+        // The RACE page has none of the room-only rows (laps, barrel rolls, Pilot Assist, the
+        // zone target): an edit keeps the room's own, which the room screen's rows set. WEAPONS
+        // is on both where the page has the row, seeded with the room's (`open_online_edit`).
+        if editing
+            && let Some(room) = self
+                .online
+                .as_ref()
+                .and_then(|online| online.lobby.as_ref())
+                .and_then(|lobby| lobby.room.as_ref())
+        {
+            settings.laps = room.settings.laps;
+            settings.no_barrel_rolls = room.settings.no_barrel_rolls;
+            settings.pilot_assist = room.settings.pilot_assist;
+            if let Some(shell) = &self.shell {
+                settings.weapons = crate::rules_row::edited_weapons(
+                    &shell.weapons,
+                    room.settings.mode == settings.mode,
+                    room.settings.weapons,
+                    settings.weapons,
+                );
+            }
+            // Changing the mode to Zone starts from Omega's default; Zone to Zone keeps the
+            // room's choice, including none.
+            if room.settings.mode == settings.mode {
+                settings.zone_target = room.settings.zone_target;
+            }
+        }
+        let team = self.online_team(&options);
+        let host_port = crate::online::hosting_port(self.settings.online.host_port);
+        let mods = self.settings.mods.clone();
+        let Some(online) = &mut self.online else {
+            return;
+        };
+        if online.lobby.is_none() {
+            return;
+        }
+        online.team = team;
+        online.pick_sent = false;
+        let mut failed = None;
+        if !editing && online.host_wanted {
+            if let Err(e) =
+                Self::online_offer_host(online, settings, &options.source, host_port, mods)
+            {
+                failed = Some(format!("{e:#}"));
+            }
+        } else if let Some(lobby) = &mut online.lobby {
+            if editing {
+                lobby.edit(settings);
+            } else {
+                lobby.create(settings);
+            }
+        }
+        if let Some(why) = failed {
+            warn!("online: cannot host: {why}");
+            online.notice = Some((why.to_uppercase(), Instant::now()));
+            online.step = Step::Hub;
+        } else {
+            online.step = Step::Room;
+        }
+        // The room stands over the ONLINE page, not over the RACE page it was made on, so
+        // BACK from the room lands on the page the player chose CREATE GAME from.
+        if let Some(stage) = self.stack.menus_mut() {
+            for _ in 0..4 {
+                if stage.menu.page().id == "online" {
+                    break;
+                }
+                stage.menu.back();
+            }
+            let _ = stage.menu.take_nav();
+        }
+        self.show_room_screen();
+    }
+
+    /// ROOM SETTINGS: the RACE page again, showing the room's own mode, class and circuit; START
+    /// sends the owner's changes as an edit.
+    pub(super) fn open_online_edit(&mut self) {
+        let Some(room) = self
+            .online
+            .as_ref()
+            .and_then(|online| online.lobby.as_ref())
+            .and_then(|lobby| lobby.room.clone())
+        else {
+            return;
+        };
+        let track_id = self.shell.as_ref().and_then(|shell| {
+            shell
+                .tracks
+                .iter()
+                .find(|(track, _)| track.entry_name() == room.settings.track)
+                .map(|(track, _)| track.id.clone())
+        });
+        let seeded = self.settings.race.take_room(&room.settings);
+        if let Some(id) = &track_id {
+            self.settings.race.track = id.clone();
+        }
+        self.close_lan_screen();
+        if !self
+            .stack
+            .menus_mut()
+            .is_some_and(|stage| stage.menu.push("race"))
+        {
+            return;
+        }
+        // The rows first: which of RULES, KILLS and TARGET stand follows the room's picks.
+        self.resupply_eliminator_rules();
+        if let Some(stage) = self.stack.menus_mut() {
+            use oag_ui::menu::Value;
+            for (key, value) in seeded {
+                stage.menu.seed(key, &Value::Text(value));
+            }
+            if let Some(id) = track_id {
+                stage.menu.seed("race.track", &Value::Text(id));
+            }
+        }
+        if let Some(online) = &mut self.online {
+            online.step = Step::Editing;
+        }
+        self.resupply_race_modes();
+    }
+
+    /// One of the owner's rows on the room screen (laps, barrel rolls, Pilot Assist, the zone
+    /// target) stepped by `by`, sent as an edit like MAX PLAYERS.
+    pub(super) fn online_step_setting(&mut self, setting: oag_ui_screens::join::Setting, by: i32) {
+        let Some(lobby) = self
+            .online
+            .as_mut()
+            .and_then(|online| online.lobby.as_mut())
+        else {
+            return;
+        };
+        let Some(room) = lobby.room.as_ref() else {
+            return;
+        };
+        let mut settings = room.settings.clone();
+        crate::online_screen::step_setting(&mut settings, setting, by);
+        lobby.edit(settings);
+    }
+
+    /// MAX PLAYERS on the room screen: one more or fewer seat (`by`), never fewer than the people
+    /// already seated, wrapping round at the ends. The server holds the number and tells everyone.
+    pub(super) fn online_step_max_players(&mut self, by: i32) {
+        let Some(lobby) = self
+            .online
+            .as_mut()
+            .and_then(|online| online.lobby.as_mut())
+        else {
+            return;
+        };
+        let Some(room) = lobby.room.as_ref() else {
+            return;
+        };
+        let fewest = i32::try_from(room.members.len())
+            .unwrap_or(0)
+            .max(i32::from(oag_net::wire::online::MIN_PLAYERS));
+        let most = i32::from(oag_net::wire::online::MAX_PLAYERS);
+        let next = crate::online_screen::step_max_players(
+            i32::from(room.settings.max_players),
+            by,
+            fewest,
+            most,
+        );
+        let mut settings = room.settings.clone();
+        settings.max_players = u8::try_from(next).unwrap_or(settings.max_players);
+        lobby.edit(settings);
+    }
+
+    /// The pick is made on JOIN GAME: the list is next.
+    pub(crate) fn open_online_list(&mut self) {
+        let team = self
+            .race_options
+            .as_ref()
+            .map(|options| self.online_team(options))
+            .unwrap_or_default();
+        let Some(online) = &mut self.online else {
+            return;
+        };
+        online.team = team;
+        online.step = Step::List;
+        online.asked_list = None;
+        let Some(shell) = self.shell.as_ref() else {
+            return;
+        };
+        let screen = Join::new(Labels::read_online_list(&shell.strings), 16).as_list();
+        self.show_online_screen(screen);
+    }
+
+    pub(super) fn show_room_screen(&mut self) {
+        let Some(shell) = self.shell.as_ref() else {
+            return;
+        };
+        let screen = Join::new(
+            Labels::read_online_room(&shell.strings),
+            usize::from(oag_net::wire::online::MAX_PLAYERS),
+        );
+        self.show_online_screen(screen);
+    }
+
+    /// RACE AGAIN on an online race's end screen: asks the room for another race with the same
+    /// settings (see `oag_net::wire::online::Message::Rematch`). The room is where the menus come
+    /// back to either way; this is what tells it this person wants another.
+    pub(crate) fn online_rematch(&mut self) {
+        if let Some(lobby) = self
+            .online
+            .as_mut()
+            .and_then(|online| online.lobby.as_mut())
+        {
+            lobby.rematch();
+        }
+    }
+
+    /// The owner's confirm or click on another person's seat removes them from the room. The
+    /// server checks the owner again; a seat that is not another person's does nothing.
+    pub(super) fn online_kick(&mut self, seat: usize) {
+        let Some(online) = &mut self.online else {
+            return;
+        };
+        let Some(lobby) = &mut online.lobby else {
+            return;
+        };
+        let Some(room) = &lobby.room else {
+            return;
+        };
+        let owner = room.members.first().map(|m| &m.name) == lobby.name.as_ref();
+        let target = room.members.get(seat).map(|m| m.name.clone());
+        if owner
+            && room.phase == oag_net::wire::online::Phase::Open
+            && seat > 0
+            && let Some(name) = target
+        {
+            lobby.kick(&name);
+            self.play_navs(Some(Nav::Accept));
+        }
+    }
+
+    pub(super) fn online_list_to_create(&mut self) {
+        self.close_lan_screen();
+        self.open_online_create();
+    }
+
+    pub(super) fn online_join_room(&mut self, chosen: usize) {
+        let Some(online) = &mut self.online else {
+            return;
+        };
+        let Some(lobby) = &mut online.lobby else {
+            return;
+        };
+        let Some(room) = lobby.rooms.get(chosen) else {
+            return;
+        };
+        if !room.joinable {
+            self.play_navs(Some(Nav::Decline));
+            return;
+        }
+        let id = room.id;
+        lobby.join(id);
+        online.pick_sent = false;
+        online.step = Step::Room;
+        self.show_room_screen();
+        self.play_navs(Some(Nav::Accept));
+    }
+}
