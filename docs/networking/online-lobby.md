@@ -2054,7 +2054,9 @@ Measured with two Pulse clients through a UDP relay that drops the race port's d
 | 20 s | the same, server and client boards alike |
 | 40 s | ends with `the connection could not be restored in 30 s` |
 
-The lobby link was not cut in these runs.
+With the lobby link cut as well (the same relay dropping both ports), 10 s and 20 s come back the
+same way, the lobby link surviving under its 30 s idle timeout. At 40 s the race ends with the same
+reason and the lobby link is lost too.
 
 ### Two small ones
 
