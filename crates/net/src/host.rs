@@ -27,6 +27,8 @@ use oag_raceplay::Race;
 
 use crate::limits::LogLimit;
 use crate::link::Link;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::online::moderation::subnet;
 use crate::wire::board::Board;
 use crate::wire::{Confirmed, Control, Datagram, Held, PROTOCOL, RaceParams, TickRecord};
 
@@ -49,6 +51,14 @@ pub const RESEND_INTERVAL: Duration = Duration::from_secs(1);
 /// closed. Chosen, not measured: four times the seats of a full race
 /// (`docs/networking/server-roadmap.md`, "V1: survive the network", the memory arithmetic).
 pub const MAX_JOINING: usize = 48;
+
+/// The most of them one address (an IPv6 one by its /64) may be, so that one stranger cannot
+/// push the lobby's people out of the queue. Chosen: a LAN party behind one address.
+pub const MAX_JOINING_PER_ADDRESS: usize = 16;
+
+/// Reliable messages read from one seat in one pass: a client sends a handful in a whole race,
+/// and a seat that never runs dry would hold the tick for everyone. Chosen.
+const CONTROL_PER_POLL: usize = 8;
 
 /// How long a connection may go without saying hello before it is closed. Chosen.
 pub const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
@@ -324,6 +334,17 @@ impl Host {
 
     /// A new connection. It is seated when its hello arrives.
     pub fn join(&mut self, link: Box<dyn Link>) {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(net) = link.peer_ip().map(subnet) {
+            let held = self
+                .joining
+                .iter()
+                .filter(|(other, _)| other.peer_ip().map(subnet) == Some(net))
+                .count();
+            if held >= MAX_JOINING_PER_ADDRESS {
+                return;
+            }
+        }
         if self.joining.len() >= MAX_JOINING {
             self.joining.remove(0);
         }
@@ -380,12 +401,18 @@ impl Host {
                 seat.leave(why);
                 continue;
             }
-            while let Some(message) = seat.link.recv_control() {
+            for _ in 0..CONTROL_PER_POLL {
+                let Some(message) = seat.link.recv_control() else {
+                    break;
+                };
                 match message {
                     Ok(Control::Ready {
                         fingerprint: theirs,
                     }) if theirs == fingerprint => {
-                        log::info!("net: seat {slot} ({}) is ready", seat.name);
+                        // Once: a client may say it again as often as it likes.
+                        if !seat.ready {
+                            log::info!("net: seat {slot} ({}) is ready", seat.name);
+                        }
                         seat.ready = true;
                         if racing {
                             seat.catching_up = true;

@@ -61,6 +61,11 @@ pub struct Offer {
 pub fn offer(source: &str) -> Result<Offer> {
     let mut opened = oag_source::title::open_source(source, Vec::new(), Vec::new())
         .with_context(|| format!("{source} is not a disc or folder of a title this build knows"))?;
+    Ok(offer_of(&mut opened))
+}
+
+/// [`offer`] for a source already open.
+pub fn offer_of(opened: &mut oag_source::title::Opened) -> Offer {
     let title = opened.title;
     let definition = title.plugin_definition;
     let documents = catalogue::documents(
@@ -129,7 +134,7 @@ pub fn offer(source: &str) -> Result<Offer> {
                 .collect()
         },
     );
-    Ok(Offer {
+    Offer {
         title: title.name,
         platform: opened.archives.layout.platform.to_string(),
         serial: opened.archives.layout.serial.clone(),
@@ -138,7 +143,7 @@ pub fn offer(source: &str) -> Result<Offer> {
         teams,
         pool,
         classes,
-    })
+    }
 }
 
 /// A race to load, named for the report.

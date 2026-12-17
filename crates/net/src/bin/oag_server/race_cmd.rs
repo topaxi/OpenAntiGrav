@@ -3,7 +3,8 @@
 //! Reads one hex line (`RaceJob`) off standard input, loads the race, listens, prints
 //! `listening on ADDR` and `cert-hash HEX` for the lobby to read, seats the people the job
 //! names by their seat tokens, runs the race and prints `race-over REASON`. A failure prints
-//! `error: WHY` on standard error and exits 2, which is what the lobby shows the room.
+//! `error: WHY` on standard error and exits 2: the lobby logs it and shows the room only a
+//! `race-over` line, or one fixed sentence.
 
 use std::io::Read;
 use std::net::SocketAddr;
@@ -86,7 +87,11 @@ fn race(args: &Args) -> Result<()> {
         &|| lobby_gone.load(Ordering::Relaxed),
         &mut |line| println!("{line}"),
     )
-    .map_err(|e| anyhow!("{e}"))?;
+    .map_err(|e| {
+        // Said of the people, not of this machine: the lobby shows the room this line.
+        println!("race-over {e}");
+        anyhow!("{e}")
+    })?;
     println!("race-board {}", ended.board.to_line());
     println!("race-over {}", ended.reason);
     Ok(())
