@@ -300,15 +300,20 @@ fn a_hostile_client_can_start_no_race_and_cannot_disturb_another_rooms() {
         .expect("an offered room is made");
     strangers[2].say(&Message::JoinRoom { room });
     pump_with(&mut lab, &mut strangers, 50);
-    for who in [1, 2] {
-        for team in ["Triakis", "", "Feisar\0"] {
+    // Both say ready with a ship the title lacks, then the owner presses START.
+    for team in ["Triakis", "Feisar\0", ""] {
+        for who in [1, 2] {
             strangers[who].say(&Message::Ready {
                 team: team.into(),
                 ready: true,
                 assist: 0,
             });
         }
-        strangers[who].say(&Message::Start);
+        pump_with(&mut lab, &mut strangers, 20);
+        strangers[1].say(&Message::Start);
+        pump_with(&mut lab, &mut strangers, 100);
+    }
+    for who in [1, 2] {
         for bytes in garbage() {
             strangers[who].link.send_reliable(bytes);
         }
