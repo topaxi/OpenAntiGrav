@@ -882,8 +882,9 @@ one session only); with an accept loop the refusal is the TLS error.
 days (a browser's `serverCertificateHashes` accepts at most 14; from memory, verify),
 for `localhost`, `127.0.0.1`, `::1` and any `--cert-name`, and prints its SHA-256. A
 client accepts that certificate only (`--cert-hash`). Self-signed on a LAN is the
-project's decision (2026-10-13); a public server would present a CA-signed one
-(not built).
+project's decision (2026-10-13). A lobby given certificate files presents a
+certificate authority's instead, checked by name
+([the lobby's certificate](server-certificate.md)).
 
 **What crosses the wire** (`oag_net::wire`, version 1):
 

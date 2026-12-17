@@ -1,7 +1,7 @@
 ---
 status: blocked-maintainer
 titles: [all]
-updated: 2026-11-18
+updated: 2026-12-17
 summary: "Online server roadmap: three versions (reconnect, several rooms with crash resume, cheaper rooms) wait on eight ranked decisions"
 categories: [tooling]
 ---
@@ -77,6 +77,15 @@ own leftovers (spectate, chat, invite-only, quick match, the recorded pad stream
    by a hand-off with no host, pipes, the lobby opening the images, one slot. The page's
    "Lobby and race server: the boundary" names the host protocol (`Register`, `Launch`,
    `Up`, `Health`, `Over`, `Stop`, `Drain`).
+
+8. **Decision 6, the lobby's certificate (landed on `server-certificate`, 2026-12-17).**
+   `lobby --cert-chain/--cert-key`, reloaded on change; an empty certificate field checks the
+   name against bundled Mozilla roots ([the lobby's certificate](../../docs/networking/server-certificate.md),
+   ADR-0122). Open: not tried against a public authority's certificate or on a remote host; the
+   ONLINE hash keyboard's hint still asks for 64 digits and does not say it may be left empty
+   (new wording needs approval); no expiry warning at load; no revocation check; the race
+   server alone (`oag-server --connect`) still takes only a hash; the address keyboard's
+   sixth row overlaps its hint line at 960x544 (there before this change).
 
 ## Next Steps
 
