@@ -8,7 +8,7 @@ whole engine writes against. The rest of ADR-0001 stands, and wgpu stays the onl
 
 ## The decision on one screen
 
-**Do four steps, then stop.** The engine gets its own types for *what* is drawn: pixel formats and
+**Do four steps (six lanes), then stop.** The engine gets its own types for *what* is drawn: pixel formats and
 blends, materials, and the list of draws a view decided. wgpu keeps everything about *how*:
 devices, buffers, pipelines, bind groups, passes, and the whole of `oag-post`.
 
@@ -17,7 +17,7 @@ without a second backend it buys nothing a player or a contributor would notice.
 
 | | Steps 1 to 4 (recommended) | Full wrapper (steps 5 to 8) |
 | --- | --- | --- |
-| Size | XS + M + L + L + M + L: step 2 is two lanes (55) | six or more L lanes (30) |
+| Size | S + M + L + L + M + L (50) | six or more L lanes (30) |
 | Gain without a second backend | Real, listed below | Close to none |
 | Frame time | Must be equal; most of the work is at build time | About 0.01 ms a frame on a desktop in a toy model, unproven in the engine |
 | When | When the maintainer picks them | Only with a named milestone for a second backend |
@@ -29,15 +29,17 @@ without a second backend it buys nothing a player or a contributor would notice.
 
 1. **A material stops being a magic float.** 42 shader programs are picked today by a float in a
    uniform row (`glow_program > 30.5 && < 31.5`). As a Rust enum, a missing case is a compile error.
-2. **The shader drops code it cannot drop today.** 12 of those programs share one bit of a 32-bit
-   mask, so a circuit that uses one compiles all 12. All six HD and 2048 circuits counted do. The same mask saved 8 % of a frame on the Deck
-   at 1080p for the kinds it can tell apart. What the other 12 cost is not measured.
+2. **The shader drops code it cannot drop today.** A mask tells the driver which programs a circuit
+   uses. 22 programs are tested by a plain float compare that skips the mask, and four more share its
+   last bit. So a circuit's shader keeps all 22 as soon as it uses any program. The mask saved 8 % of
+   a frame on the Deck at 1080p for the programs that do go through it. What the 22 cost is not
+   measured. This one is step 1a, and it needs nothing else from this ADR.
 3. **"What did this view draw?" gets a test without a GPU.** Today the list holds references to GPU
    objects, so it cannot be built without a device.
 4. **One description for effect pipelines** in place of 14 hand-written ones.
 
 **The price:** six lanes that add nothing a player sees, and a second name for formats and blends.
-**If only part is wanted, steps 1 and 2 are the ones worth it.** Step 4 is the weakest.
+**If only part is wanted, take steps 1 and 2.** Step 4 is the weakest.
 
 ## Context
 
@@ -53,9 +55,9 @@ The counts, their method and the commands are in
 - **A material belongs to a draw.** Today it is packed into every vertex. Over 20,112 draws of eight
   circuits and one hull (HD, 2048, Pulse), no draw carries two materials.
 - **The render pass is already a list.** `oag-raceplay`'s `prepare_view` makes every choice and
-  returns a `ViewPass` with a `DrawList`; a `Recorder` records it. Five things keep it from being
-  plain data: the target view, the timestamps, `&Drawable`, the effects' `Drawer` handles and a
-  callback that takes a `wgpu::RenderPass`.
+  returns a `ViewPass` with a `DrawList`; a `Recorder` records it. Six things keep it from being
+  plain data: the target view, the timestamps, `&Drawable`, the effects' `Drawer` handles, the
+  ghost's hull and a callback that takes a `wgpu::RenderPass`.
 - **The cost is inside wgpu, not in front of it.** Finishing the encoder is 40 to 50 % of a view's
   CPU ([render-bench.md](../../tools/render-bench.md)). An engine layer cannot make that cheaper; it
   can only avoid making it worse.
@@ -77,13 +79,18 @@ tables, immediates, dynamic offsets, the split finish and pass timestamps stay b
 
 ### 2. The interface
 
-A sketch, not a final API. Names are ours; only the first three blocks are built by steps 1 to 4.
+A sketch, not a final API. It already holds what the three paper cases below corrected. Steps 1 to 4
+build the first four blocks; the last needs a second backend.
 
 ```rust
 // Resources: names for things the backend holds. Never a wgpu type.
 pub struct Id<T> { index: u32, generation: u32, kind: PhantomData<T> }
 pub enum TexelFormat { Rgba8, Bc1, Bc2, Bc3, Bc7, R16Float }
 pub struct Blend { pub colour: BlendTerm, pub alpha: BlendTerm }
+
+// Geometry: today's `Model`, once it holds no wgpu type.
+pub struct Geometry { pub vertices: Vec<GpuVertex>, pub indices: Vec<u32>, pub draws: Vec<DrawCall> }
+pub struct DrawCall { pub range: Range<u32>, pub material: MaterialId, pub layer: u32 }
 
 // Materials: what a surface is, in the words of the recovered program.
 pub struct Material {
@@ -105,11 +112,20 @@ pub enum Surface {
 }
 
 // Draw submission: what one view decided.
-pub struct ViewPlan { pub camera: Camera, pub viewport: Rect, pub target: Target, pub steps: Vec<Step> }
+pub struct ViewPlan {
+    pub projection: Mat4, pub view: Mat4,    // whole matrices: a mirror flips, a water plane cuts
+    pub lighting: ViewLighting,              // sun, prelit scale, fog: a reflection has its own
+    pub viewport: Rect,
+    pub writes: TargetId,                    // a name one view writes ...
+    pub reads: Vec<TargetId>,                // ... and another reads
+    pub steps: Vec<Step>,
+}
 pub enum Step { Mark(&'static str), Draw { what: DrawId, list: List }, Depth(f32, f32), Effects(EffectsPlan) }
 
 // Frame lifecycle: only with a second backend (steps 5 to 8).
-pub struct FramePlan { pub views: Vec<ViewPlan>, pub targets: Vec<TargetDesc>, pub post: PostChain }
+pub struct FramePlan { pub targets: Vec<TargetDesc>, pub passes: Vec<Pass> }
+pub enum Pass { ProbeBlend(Vec<ProbeJob>), View(ViewPlan), Post(PostInputs) }
+pub struct SceneNeeds { pub store: SceneStore, pub samples: u32, pub glow: GlowTarget, pub velocity: bool }
 pub trait Backend {
     fn prepare(&mut self, needs: &SceneNeeds) -> Prepared;   // pipelines, off the frame thread
     fn upload(&mut self, scene: &SceneData);                 // geometry, textures, materials
@@ -140,14 +156,19 @@ Each tier would lower the same `Material` its own way. No fallback is written un
 | --- | --- | --- | --- | --- |
 | Picture or mask added, multiplied or cross-faded | 1, 2, 6, 7, 8, 9 (and pads 9.1 to 9.3), 12, 14, 18, 20, 24, 27, 28, 29, 31, 32, 33, 35, 39, 42, 43 | `AddPicture`, `MultiplyPicture`, `CrossFade`, `Pad`, `Gauge`, `LayerOpacity` | do most, one pass per layer; approximate 6 and 27 | do |
 | PSP hull shine | 5 | a flag on the hull's extra pass | do: it is the PSP's own pass | do |
-| Edge glow and simple mirror | 19, 23, 30, 34 | `Rim`, `MirrorMap` | approximate with an environment map | approximate, or a lighting table on PICA200 |
+| Edge glow and simple mirror (30 and 34 also scroll) | 19, 23, 30, 34 | `Rim`, `MirrorMap` | approximate with an environment map | approximate, or a lighting table on PICA200 |
 | Picture bent by another picture | 3, 11, 13, 36 | `Chevron`, `Lightning`, `DistortedOverlay`, `CrowdBustle` | drop the bend, keep the picture | do 13 and 36 on GX, approximate elsewhere |
 | Lit per pixel through normal maps | 4, 15, 16, 21, 22, 37, 40, 41 | `Snow`, `PanelRoad`, `Crowd`, `Rock`, `GlassFresnel`, `PhongSpecular`, `ShipPaint` | approximate per vertex, drop the normal map | approximate |
 | Reads the frame or runs noise | 10, 17, 25, 26 | `IceGlass`, `Water`, `Electricity` | drop the refraction and the noise; water is a scrolled blend | approximate 10 and 17, drop 25 and 26 |
 
-38 is unused. Two more float codes live in the row's *rate* lane and become fields instead of
-surfaces: 8, 9 (reflection), and 4 (Zone exempt). 10 (hull overlay) is a layer. Rates 0 and 1 are the
-clock's speed. Rates 2 and 3 are the second water family and the damage lights.
+38 is unused. The row's *rate* lane is a clock speed (0, 1, 1.875) that also carries codes: 2 the second
+water family, 3 the damage lights, 4 Zone exempt, 8 and 9 reflection, 10 the hull overlay. These
+become fields of `Material`.
+
+**Weapon effects pick their look by role bits in the slot word, not by a mode number:** rim glow,
+the bomb's, missile's and plasma's shells, the magstrip, ice, refraction, the light cone, the hologram.
+They become `Surface` variants too (`mesh::slots` has the list). GU keeps the scrolled and blended
+ones and drops refraction; GX and PICA200 approximate all.
 
 **The glow mask.** Alpha of the scene target tells the bloom what glows
 ([glow-mask.md](../../rendering/glow-mask.md)). `Glow` is a constant, a texel channel or a program.
@@ -164,13 +185,22 @@ Every step lands alone and leaves `main` working. **Proof for every step**, besi
   of Pulse, Pure, HD, 2048 and Omega, one in Zone, one split screen, and the same binary twice as the
   control. `final_state_hash` is equal.
 - **Frame time:** `just bench-render`, interleaved old and new. **The machines that count are the
-  Steam Deck and the Galaxy S24.** A desktop run only screens. The tie-breaker under load is
-  `perf stat -e instructions:u`. A step that costs frame time is not merged.
+  Steam Deck and the Galaxy S24.** A desktop run only screens. The recipe runs on the machine it is
+  called on, so the Deck runs the packaged game with the recipe's own switch, at 1280x800, 1920x1080
+  and 3840x2160, old and new binary in turn:
+
+  ```sh
+  OAG_RENDER_BENCH_RACE=hd-new ./OpenAntiGrav.AppImage IMAGE --race --mode single_race --seed 1 \
+    --autopilot --no-audio --size 1920x1080 --ticks 3000 --screenshot out.png
+  ```
+
+  The S24 runs the [in-game benchmark](../../tools/in-game-benchmark.md). The tie-breaker under load
+  is `perf stat -e instructions:u`. A step that costs frame time is not merged.
 
 | Step | What | Size | Own proof |
 | --- | --- | --- | --- |
-| 1a | Pilot, a quick win: the program mask grows from 32 to 64 codes, so the 12 that share a bit fold apart | XS (70) | The pipeline override values per circuit; `scene` GPU time on the Deck and S24 |
-| 1b | `oag-mesh`'s data half names no wgpu: `Blend`, `TexelFormat`, and a texture handle the uploader fills. The ratchet gets a zero row for `crates/mesh/src/mesh/` | M (60) | `check-wgpu-reach`; load time equal |
+| 1a | Quick win: the 22 compares that skip the program mask go through it, and it grows from 32 to 64 codes | S (65) | No plain compare on a program is left in the shader; `scene` GPU time on the Deck and S24 |
+| 1b | `oag-mesh`'s data half names no wgpu: `Blend`, `TexelFormat`, and a texture handle the uploader fills. The ratchet learns to hold one folder at zero | M (60) | `check-wgpu-reach`; load time equal |
 | 2a | `Material` and its lowering, for the HD and Pulse loaders | L (50) | Every lowered vertex and row equals the old bytes, on every circuit and hull |
 | 2b | The same for 2048 and Omega; the float constants become private to the lowering, and the race's seven files that look rows up by float get typed handles | L (45) | The same test; nothing outside names a `PROGRAM_` constant |
 | 3 | `ViewPlan` without wgpu types: draws are ids, the recorder looks them up | M (45) | A test lists a view's draws with no device; `render_viewports` CPU equal |
@@ -180,6 +210,10 @@ Every step lands alone and leaves `main` working. **Proof for every step**, besi
 | 6 | `oag-render` behind the interface (shadows, sun occlusion, probe blend) | L+ (30) | As above |
 | 7 | Uploads and pipelines behind `Backend` | L+ (25) | Load time, pipelines compiled, cache hits equal |
 | 8 | A second backend, with its own post chain | unknown | Its own ADR |
+
+The order keeps the asked-for one (`oag-mesh`, then `oag-fx`, then `oag-render`) with one addition:
+step 3 sits in `oag-raceplay` and comes before `oag-fx`, because the view's list is where an effect's
+description has to land.
 
 **`oag-post` is never moved.** It is 28 files of full-screen passes tied to each title's shader, and
 a backend without programmable shaders would replace all of it. Its inputs (`Params`, exposure,
@@ -225,21 +259,22 @@ splitting the key costs compiles.
 | Override specialisation and the per-entry override table | Derived from materials; stays in `mesh_render/`. Step 1a makes it finer |
 | Pipeline cache: one scope per build, early requests, worker compiles, the driver cache on disk | Untouched through step 4. `Backend::prepare` exists for it |
 | Bindless textures and immediates on native | Behind the line; a draw names a material, not a bind group |
-| The web build: 16 sampled textures a stage, 4 bind groups, no binding arrays | No shader or layout changes in steps 1 to 4, except one override constant in 1a |
+| The web build: 16 sampled textures a stage, 4 bind groups, no binding arrays | Only 1a touches the shader: the program tests and one override constant. No binding changes |
 | wgpu types that may not leave the page's thread on the web | Better: after 1b a `Model` holds none on any target |
 | One device for several windows ([ADR-0067](0067-a-multi-window-race-is-one-device-and-one-submission-per-window.md)), split-screen recording | Step 3 keeps "prepare, then record"; ids are per scene |
 
 ## Alternatives considered
 
 **Wrap all of wgpu now.** Rejected. Most of 6,631 references move and the only gain is a backend
-nobody has scheduled. Speed is *not* the reason: a toy loop of one HD frame's 2,894 commands cost
-about 3 to 4 us more through ids and a rebuilt list than direct calls, against 2,022 us to record and
+nobody has scheduled. Speed is *not* the reason: a toy loop of 2,894 commands (the total of
+one headless HD run) cost about 3 to 4 us more through ids and a rebuilt list than direct calls, against 2,022 us to record and
 submit a view. It leaves out cache misses in a real scene, so it shows the order of size and no more.
 
 **Do nothing but keep the ratchet.** Honest and free. Rejected because the float modes get worse with
-each material: four more landed above code 39 for 2048, all on the shared bit.
+each material: 22 of them skip the mask today, and nothing noticed.
 
-**Only step 1a.** The cheapest real win. It is a good first lane whatever is decided here.
+**Only step 1a.** Perhaps the one change here a player could measure. It is a good first lane whatever
+is decided.
 
 **A general material graph, or composable layers.** Rejected. Each program was recovered whole from
 an original shader. An enum says which one; a graph would invite combinations no title has.
@@ -276,6 +311,7 @@ typed handle to the row.
 
 1. **Accept as scoped, or stop earlier?** Recommended: accept, start with 1a and 1b, and decide on 2a
    with their numbers in hand.
-2. **Split `oag-mesh` into two crates after step 2?** Recommended: not yet. The ratchet's zero row
-   gives the same guarantee for free.
+2. **Split `oag-mesh` into two crates after step 2?** Recommended: not yet. Holding the
+   folder at zero in the ratchet is weaker (it counts names, and a method call on a wgpu value adds
+   nothing) but costs no new crate. A split is the real guarantee if this one leaks.
 3. **Is step 4 worth a lane?** Recommended: last, and only if a new effect is planned anyway.

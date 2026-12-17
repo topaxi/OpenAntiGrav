@@ -62,16 +62,30 @@ The mesh shader uses all four bind groups and all 16 vertex attributes of WebGPU
 `crates/mesh/src/mesh/emissive.rs` defines 42 whole-number program codes (1 to 43 without 38) and
 three fractions of code 9 for pads. A code is a float in a row of 128; a vertex names its row in
 7 bits of a slot word, beside the role bits. `mesh_render::specialise::row_codes` turns the rows a
-model uses into a 32-bit mask, so unused programs compile out. **Every code from 31 up shares bit
-31**: 31 to 37 and 39 to 43, 12 programs. A circuit with one of them keeps the code of all 12.
+model uses into a 32-bit mask (`program_codes`), and `program_in` tests a program through it, so a
+program no row uses compiles out. Two things limit that:
 
-This has already caused a wrong picture once: the first wiring of mode 42 never ran in a circuit
-([2048-material-params.md](../formats/2048-material-params.md), "The etched glass floor").
+- **22 codes have at least one test that skips the mask**: a plain compare such as
+  `glow_program > 30.5 && glow_program < 31.5`, where `glow_program` is the row's float
+  (`shade.wesl`), or the same on `row_scale.z` and, in `mesh.wesl`, `emissive_scale(key_entry).z`. They
+  are 1, 2, 3, 8, 9, 12, 19, 20, 23, 24, 27 to 37 and 39. The driver cannot fold them unless the model
+  uses no program at all (`programs_present`). 1 and 3 have masked tests as well. The comment over
+  `program_codes` in `bindings.wesl` says every kind test goes through the mask; it does not.
+- **Codes from 31 up share bit 31.** Of those only 40 to 43 are tested through the mask, so these four
+  fold together or not at all.
+
+  ```sh
+  rg 'program_in\(' crates/mesh/shaders
+  rg 'glow_program [<>]|row_scale\.z [<>]|\.z > [0-9]+\.5' crates/mesh/shaders
+  ```
+
+The shared bit has already caused a wrong picture once: the first wiring of mode 42 never ran in a
+circuit ([2048-material-params.md](../formats/2048-material-params.md), "The etched glass floor").
 
 What the mask was worth for the codes it separates: the Deck's frame 8 % shorter at 1080p and 10 %
 at 4K, flat at 800p, 1.6 ms at best on the S21
 ([hires-gpu-levers.md](../rendering/hires-gpu-levers.md), "A circuit's row kinds fold where its table
-has none"). The share of the last 12 is not measured.
+has none"). The cost of the 22 is not measured.
 
 ## One material per draw
 
@@ -90,8 +104,8 @@ distinct (slot word, specular exponent, glow) triples, over the vertices its ind
 | Pulse `01_Track` | 1,359 | 233 | 142 | 0 | none |
 | Pulse `16_Track` | 1,555 | 270 | 254 | 0 | none |
 
-20,112 draws, none mixed. **All six HD and 2048 circuits carry a program on the shared bit**, so each
-compiles all 12. Omega, Pure and the
+20,112 draws, none mixed. **All six HD and 2048 circuits use programs, all six one from 31 up**, so each
+keeps the 22 unmasked tests and all four of 40 to 43. Omega, Pure and the
 weapon models were not counted; the vertex layout allows a mixed draw, so step 2a must assert it.
 
 The check, for any `oag_mesh::mesh::Model`:
@@ -114,7 +128,7 @@ default settings and circuit, autopilot, a release build of 2026-12-16):
 
 ```sh
 OAG_WGPU_DEBUG=1 RUST_LOG=warn,wgpu_core=trace oag-game IMAGE --race --mode single_race \
-  --seed 1 --autopilot --no-audio --size 1280x720 --ticks 600 --screenshot out.png 2> run.log
+  --seed 1 --autopilot --no-audio --size 1280x720 --ticks 600 --screenshot out.png > run.log 2>&1
 rg -o "Begin encoding (render|compute) pass with .* label" run.log | uniq -c
 ```
 
@@ -131,9 +145,10 @@ built. A phone with lower settings runs fewer: 26 and 1 on an S21 in HD.
 
 ## What an engine layer in front of wgpu would cost
 
-A toy program, not the engine: one HD frame's 2,894 commands (1,872 draws, 231 pipeline and 791 bind
-group switches, the same log's totals) pushed into a vector, best of 4,000 rounds, Ryzen 9 7900,
-three runs on a loaded machine.
+A toy program, not the engine and not kept: 2,894 commands (1,872 draws, 231 pipeline and 791 bind
+group switches, the totals of the HD log above, every pass included) pushed into a vector of 32-byte
+records with a reference count taken per pipeline and bind group. Best of 4,000 rounds, Ryzen 9 7900,
+three runs on a loaded machine. Read it as an order of size.
 
 | How the commands are issued | us a frame, three runs |
 | --- | --- |
