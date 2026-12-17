@@ -131,6 +131,7 @@ out to be wrong.
 | [0120](0120-a-server-room-races-the-mods-its-creator-has-on.md) | A server room races the mods its creator has on | **Accepted** (2026-12-16); the server's `--mods` folder is what it can race, matched file for file, refused when missing or different; supersedes ADR-0117 decision 2 |
 | [0121](0121-a-network-race-runs-its-mods-code-and-online-play-leaves-it-out.md) | A network race runs its mods' code, and online play leaves it out | **Accepted** (2026-12-17); one path for every network race, on for LAN, off online by one constant that is no setting; supersedes ADR-0103 decision 6 |
 | [0122](0122-a-lobby-may-present-a-certificate-authoritys-certificate.md) | A lobby may present a certificate authority's certificate | **Accepted** (2026-12-17); `lobby --cert-chain/--cert-key`, reloaded on change, clients check the name against bundled Mozilla roots; supersedes ADR-0070 decision 3 for such a lobby |
+| [0123](0123-an-address-ban-refuses-everything-and-ban-history-is-kept-for-90-days.md) | An address ban refuses everything, and ban history is kept for 90 days | **Accepted** (2026-12-17), the retention lengths **Proposed**; an `addr` ban refuses the connection, IPv6 by /64, spent lines are dropped; supersedes two clauses of ADR-0092 decision 6 |
 
 ## Format
 
