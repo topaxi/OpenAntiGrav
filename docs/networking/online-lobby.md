@@ -1902,8 +1902,9 @@ closed. The phone chose HOST GAME and the workstation's client joined as guest (
 - The race ran 9,033 ticks to the finish, 0 bad hashes on the phone (host) and 8,958 matched, 0 bad, on the guest.
   Both names are on the results grid (guest 5th, host 8th), the lobby logged `every person has finished`, and the
   phone returned to its room with its place beside its name. The guest returned to the room too.
-- The guest, back in the room while the race still ran for others, read `THE RACE IS STARTING`: the line for a room in
-  its racing phase. The guest of a lobby room on the remote host read the same once.
+- The guest's screenshot of the room after the race reads `THE RACE IS STARTING`, the line for a room in its racing
+  phase. A guest of a lobby room on the remote host read the same once. Whether the line changed when the last
+  finisher crossed was not captured.
 - The guest's network figures of this run are not reported: it was driven by `until` steps (see above).
 
 The other direction, the workstation hosting and the phone as guest, was not run: it needs a second open port on the
