@@ -22,3 +22,18 @@ Not watched live: shadPS4 has no memory readout. Omega's `SP.xml` authors the
 flag on the same events as 2048's (21 with a craft order to change, 2 with one
 craft, 2 with seven identical craft, 32 without it), checked by
 `load::campaign::tests::omega_deals_the_same_authored_grids`.
+
+## The racer count and the spawn
+
+| Address | Name | Confidence |
+| --- | --- | --- |
+| `0x015c7230` | `GameModeBase_Apply` | 85 |
+| `0x015c2eb0` | `GameModeBase_CreateGrid` | 85 |
+
+`GameModeBase_Apply`, offline, counts the seven grid pointers (`mode + 0x90`)
+and, when any is set, writes that plus one to `mode + 0x210`, then copies it to
+the race setup's count `0x02012718`. `GameModeBase_CreateGrid` shuffles
+(`0x015c3660`), spawns `count - (1 + byte(0x020e8a48))` rivals from the grid and
+then the local players. The same law as 2048's
+([2048-grid-field.md](../../../gameplay/2048-grid-field.md), "The two one-rival
+events"), read in the decompile; not watched live.

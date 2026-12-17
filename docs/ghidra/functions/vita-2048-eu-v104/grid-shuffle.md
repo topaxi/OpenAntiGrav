@@ -50,6 +50,16 @@ driver or difficulty field (census of every record in `SP.xml`).
 `GameModeBase_SpawnCraft` takes the team name from the record and, when the
 record leaves it empty, from the random field's entry for that racer index.
 
+## The spawn and the racer count
+
+`GameModeBase_CreateGrid` after the shuffle reads the race setup's count
+`0x8153fc40` (set from `mode+0x188`), spawns that less one from
+`m_pGridShipModelData`, and the player last as racer `count - 1`; the racer
+index is the grid place (two one-rival events put the player on place 2:
+[2048-grid-field.md](../../../gameplay/2048-grid-field.md), "The two one-rival
+events", confidence 92). `mode+0x188` is `1` from the base constructor and `8`
+on an Arcade event's object before `Apply`.
+
 ## Who calls it, and a restart
 
 `GameModeBase_CreateGrid` is reached through `0x812b47ca`, vtable slot `+0x88`

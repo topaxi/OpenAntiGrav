@@ -97,10 +97,40 @@ Carrying that would be state from one race into the next.
 same flags in its `SP.xml`; ours goes through the same load
 (`load::campaign::tests::omega_deals_the_same_authored_grids`).
 
-**Open: the two one-craft events.** `GameModeBase_Apply` sets the racer count to
-the authored count plus one, so `2050 - Event 3-4` and `6-4` would field **one
-rival** in the original (static, confidence 75), where ours fills the other six.
-Watch one of them live, or read `+0x188` there.
+## The two one-rival events
+
+**The law (confidence 92 on 2048, 80 on Omega).** A campaign event that authors
+`n` grid craft is raced by `n + 1`: `2050 - Event 3-4` (Altima) and `6-4` (Sol)
+author only their first slot, so each is **one rival**, a `Piranha2048` speed
+craft. The craft take the racer index as their grid place, the player last, so
+the rival starts on place 1 and the player on place 2, not on the back place.
+
+- Static: `GameModeBase_Apply` (`0x812b0d52`) sets `mode+0x188` to the non-null
+  authored craft plus one and copies it to the race setup's racer count
+  (`0x8153fc40`, the only writer is the setter `0x810009fe`; `FUN_8100149e`
+  does not touch it). `GameModeBase_CreateGrid` (`0x812b4486`) spawns
+  `count - 1` craft from the grid and then the player at index `count - 1`;
+  it does not read `mode+0x188` for the spawn. No race manager these events use
+  writes the count.
+- Live (Vita3K v0.2.1, `PCSF00007` EU v1.04, 2026-12-17, one boot): the grid and
+  player-ship words of `3-4`'s event object were copied into `2048 - Event 1`'s
+  (the real events are not reachable on a fresh save, so this proves the code
+  path on `3-4`'s data, on Empire Climb). After Play `mode+0x188` and
+  `0x8153fc40` read `2` (the object read `8` before); the racer table held two
+  rows, both `Piranha2048\3`, rows 2 to 7 empty; the HUD printed `POS 2/2`; the
+  player rested at `(294.99, 7.67, 1346.12)`, which is ours' place 2 on Empire
+  Climb (`(295.0, 5.9, 1343.7)`; place 8, where a full field puts the player,
+  is `z = 1223`).
+- Omega (`/omega/eboot-ps4-omega-eu-v107.bin`): the same pair
+  ([ps4-omega-eu/grid-shuffle.md](../ghidra/functions/ps4-omega-eu/grid-shuffle.md)).
+  Its spawn takes a second local player off the count. Not watched live.
+
+An event's `mode+0x188` is `8` before `Apply` runs (read live on the Arcade
+events' objects), so one that authors no craft keeps eight.
+
+**Ours:** the campaign load takes the field from the event's named craft
+(`oag_raceplay`'s `spawn::authored_rivals`) and lays a short field from the front
+(`spawn::front_anchored`), the Head to Head rule. Both titles, one load.
 
 ## What ours does
 
@@ -118,9 +148,8 @@ seated player's pick still override the draw.
 The draw is `oag_race::roster::craft_for_slots`, off the same seeded stream as
 Pulse's; a mod's team that belongs to neither roster joins it as a team of one
 craft. The two events that author only their first slot
-([2048-campaign.md](../formats/2048-campaign.md)) fill the other six from this
-draw: none takes the authored craft, and its team counts as flying already
-(chosen, not measured).
+([2048-campaign.md](../formats/2048-campaign.md)) draw nothing: see "The two
+one-rival events".
 
 Before this, the front end passed only the twelve HD teams (a bare 2048-era
 id names no craft), and `--race` drew bare ids such as `Piranha2048` that load

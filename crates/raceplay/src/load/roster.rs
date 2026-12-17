@@ -157,13 +157,13 @@ pub(super) fn hd_trail_red(slot_teams: &[String]) -> [f32; oag_gameplay::MAX_SHI
 /// **Per-slot, not all-or-nothing.** `grid_teams[i]` is grid slot `i + 1`
 /// (slot `0` stays the player's, always); a `None` entry, or an index past
 /// what `grid_teams` carries, leaves that one slot exactly what the draw
-/// already gave it - so an event that authors only some
-/// of its seven slots (measured: two of `SP.xml`'s own events author only
-/// their first) overrides only those, and the fallback still answers for
-/// the rest, labelled here rather than left to look like measured data.
+/// already gave it. `event_field` is the rival count a campaign event fields
+/// ([`crate::spawn::authored_rivals`]), past which no slot is raced; without one
+/// the fallback answers for the rest, and the report says which.
 fn apply_grid_teams(
     slot_teams: &mut [String],
     grid_teams: &[Option<String>],
+    event_field: Option<u8>,
     report: &mut Vec<String>,
 ) {
     if grid_teams.is_empty() {
@@ -180,10 +180,16 @@ fn apply_grid_teams(
         *dest = team_id.clone();
         overridden += 1;
     }
+    let rest = match event_field {
+        Some(rivals) => format!("the event races {rivals} rival(s)"),
+        None => format!(
+            "{} left on the chosen, not measured, fallback",
+            ai_slots - overridden
+        ),
+    };
     report.push(format!(
         "grid: {overridden} of {ai_slots} AI slot(s) authored by the event's own \
-         M_PGRIDSHIPMODELDATA; {} left on the chosen, not measured, fallback",
-        ai_slots - overridden,
+         M_PGRIDSHIPMODELDATA; {rest}"
     ));
 }
 
@@ -368,7 +374,12 @@ pub(super) fn teams(
         report.push("grid: the event deals its authored craft into a new order".to_string());
     }
     let mut slot_teams = pool.draw(team, &grid_teams, oag_gameplay::MAX_SHIPS, seed);
-    apply_grid_teams(&mut slot_teams, &grid_teams, report);
+    apply_grid_teams(
+        &mut slot_teams,
+        &grid_teams,
+        crate::spawn::authored_rivals(options),
+        report,
+    );
     apply_seat_picks(&mut slot_teams, &options.seat_picks, report);
     super::family::follow_player(
         craft_title.race,
@@ -684,7 +695,7 @@ mod tests {
     fn empty_grid_teams_changes_nothing() {
         let mut slot_teams = slots(&["a", "b", "c"]);
         let mut report = Vec::new();
-        apply_grid_teams(&mut slot_teams, &[], &mut report);
+        apply_grid_teams(&mut slot_teams, &[], None, &mut report);
         assert_eq!(slot_teams, slots(&["a", "b", "c"]));
         assert!(report.is_empty(), "no line when there is nothing to say");
     }
@@ -704,7 +715,7 @@ mod tests {
             Some("Feisar2048\\1".to_string()),
         ];
         let mut report = Vec::new();
-        apply_grid_teams(&mut slot_teams, &grid_teams, &mut report);
+        apply_grid_teams(&mut slot_teams, &grid_teams, None, &mut report);
         assert_eq!(
             slot_teams,
             slots(&[
@@ -729,7 +740,7 @@ mod tests {
         let mut slot_teams = slots(&["player", "fallback-1", "fallback-2", "fallback-3"]);
         let grid_teams = vec![None, Some("Qirex2048\\2".to_string())];
         let mut report = Vec::new();
-        apply_grid_teams(&mut slot_teams, &grid_teams, &mut report);
+        apply_grid_teams(&mut slot_teams, &grid_teams, None, &mut report);
         assert_eq!(
             slot_teams,
             slots(&["player", "fallback-1", "Qirex2048\\2", "fallback-3"]),
