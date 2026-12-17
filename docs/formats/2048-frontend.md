@@ -1080,7 +1080,7 @@ have none of them. `Draw` colours come from the skin's own globals.
 (`OPT_SEQ`, `Icon_Audio_Sequential`) and `Music Random` (`FE_RANDOM`,
 `Icon_Audio_Random`) are 200 by 95 `toggle` buttons at y 315; they are drawn with
 the glyph at the box's left and the label beside it (**chosen**, one box is
-authored), the chosen one `Orange2048`. They are `[audio] music_order`, the same
+authored), the order in force `Orange2048` wherever the pad stands (grey read as switched off). They are `[audio] music_order`, the same
 setting as the in-engine `MUSIC ORDER` row, applied to the race playlist and saved
 the tick they move. A tap on a slider now takes the value under the finger, to the
 pad's step of 10 (**chosen**): before, a tap only ever stepped up, which a slider at

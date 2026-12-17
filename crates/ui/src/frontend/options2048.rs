@@ -773,24 +773,15 @@ impl Frontend {
         }
     }
 
-    /// The two music order toggles: the chosen one filled, `Orange2048` while its row is the
-    /// pad's (and always under the original's controls, which draw no focus), `Grey2048` while
-    /// the pad is on a slider, as an unfocused slider's value is. The glyph sits at the left of
-    /// the box with the label beside it (**chosen**, the widget authors one box).
+    /// The two music order toggles: the order in force filled `Orange2048`. The glyph sits at
+    /// the left of the box with the label beside it (**chosen**, the widget authors one box).
     fn draw_order_buttons(&self, current: &str, cursor: [f32; 4], out: &mut Vec<Draw>) {
         let tile = self.global_colour("Blue2048");
         let held = usize::from(self.music_order_held());
-        let focused = self.touch.original_controls
-            || !self.touch.pad_cursor
-            || self.touch.audio_slider == ORDER_ROW;
         for (which, (button, rect)) in self.order_buttons(current).into_iter().enumerate() {
-            let color = if which != held {
-                tile
-            } else if focused {
-                cursor
-            } else {
-                self.global_colour("Grey2048")
-            };
+            // The order in force is `Orange2048` wherever the pad stands, as the hub's button
+            // of the open panel is: grey would read as switched off.
+            let color = if which == held { cursor } else { tile };
             out.push(Draw::Fill { rect, color });
             let mut text_from = rect[0];
             if let Some(placed) = button.src.as_deref().and_then(|src| self.placed(src)) {
