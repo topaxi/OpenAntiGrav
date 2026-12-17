@@ -24,7 +24,9 @@ difficulty: medium (65)
   [emitter-range.md](../../docs/ghidra/functions/vita-2048-eu-v104/emitter-range.md). HD authors its own ranges
   (stereo and surround pairs, gamma 1.5), Omega ships 2048's file, Pulse and Pure pass theirs per call site (unread).
 - **Left open on 2048:** what becomes of the craft's main emitter (`ship+0x5580`) when a craft is gone; the player's own
-  contact cues play centred in the original and on the craft in ours; the missile's explosion cues are silent in ours;
+  contact cues carry a one-sided angle of up to 31 degrees that ours does not play (which side is unread,
+  [emitter-range.md](../../docs/ghidra/functions/vita-2048-eu-v104/emitter-range.md), "The player's own
+  contacts"); the missile's explosion cues are silent in ours;
   doppler and low-pass over the distance.
 
 ## Next Steps

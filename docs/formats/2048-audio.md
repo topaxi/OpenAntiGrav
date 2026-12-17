@@ -475,3 +475,11 @@ The tree reader follows hashed children only for these cues (`Bank::cue_tree_sou
 Which sound the event cue picks: small for severity 0, medium for 1, a ship's large is the medium and
 a wall's the large (`Collide_L_1`). Perspective 1 and 2 pick the same child. Omega: checked,
 applies, not wired (its events are Wwise switches set once per race).
+
+**Where the player's are heard from** (2026-12-17): posted to the manager with no emitter, so centred;
+a rival's ride its emitter in the authored range
+([emitter-range.md](../ghidra/functions/vita-2048-eu-v104/emitter-range.md), "The player's own contacts",
+which also records the one-sided angle the port does not play). Omega: **checked, differs**: the player's
+contacts are their own `_`-prefixed Wwise events on slot 0 (`_COLLISIONS_1`, `_GRIND`,
+[wwise-cues.md](../ghidra/functions/ps4-omega-eu/wwise-cues.md)), so where they are heard from is the
+event's to author; this port places no Omega cue from an emitter table.

@@ -122,6 +122,22 @@ Posted straight to the manager (`0x81263db8`), so full level and centred: the lo
 `ABSORB` (`0x811b59cc`, the local player's only), the player's own explosion (`0x811bc2bc`), the lock-on tone, the
 front end and the announcer.
 
+### The player's own contacts (2026-12-17)
+
+`FUN_811c5c3a` (confidence 85): every local-player branch (`ship+0x58dc == 0`) posts through `0x81263db8`,
+`.COLLISIONS`, `.COLLISIONS_1`, `.COLLSHIELD`, `.GRIND` and `.GRINDSHIELD` alike. A rival's branch posts
+`.COLLISIONS` (or `_1`) alone with `Sound_PostCue` on `ship+0x5580`, and a rival never grinds.
+
+The player's post passes a fourth argument that is **not zero on every hit** (`0x811c5c74` to `0x811c5d0a`):
+the contact vector at `ship+0x5f60` is turned into the listener's frame, and when its first component is
+the largest of the three compared (elements 0, 1 and 3 of the result), `angle = (u32)(-90 * x)`, times
+`0.35` unless the byte `ship+0x55e7` is set. `vcvt.u32` saturates a negative value to 0, so a hit on one
+side turns the voice by up to 31 degrees (90 with the byte set) and a hit on the other leaves it centred.
+`Sound_PlayByName` writes it beside the volume with flags `0xc` (confidence 75 that the word is the
+angle: it sits where `SoundInstance_UpdateSpatial` writes its angle). **Not ported**: which way the
+listener frame's first axis and the stored vector point is unread, so a turn could land on the wrong
+side. The port plays every player contact centred.
+
 ## When the emitter's owner is gone
 
 - **Rocket, Missile, Plasma, Cannon hit:** the travel loop is stopped, the hit cue is posted, and the emitter is
@@ -136,6 +152,14 @@ front end and the announcer.
 The race load reads the disc's file; in `oag_sound::sfx`, `ranges.rs` takes the rows from its text and `shots.rs` follows each ringing one-shot per tick, moves it
 and ends it. Which cue takes which row is title data (`oag_title::EmitterRanges`,
 `crates/2048/src/race/emitter_ranges.rs`). Only 2048 has it.
+
+**The player's contacts are posted as the manager posts them** (`CueEmitter::CraftUnlessPlayer`,
+2026-12-17): full level and centred; a rival's stay on its emitter. In
+`the_players_own_contacts_are_centred_and_a_rivals_are_placed` (one medium wall hit at request volume 0.5)
+the player's went from placed on the craft to equal in both channels and 1.42 times (+3.0 dB) a placed
+one dead ahead inside the inner range. A 60 s 2048 race holding thrust (91 contact cues), offline mix:
+RMS 0.1740 to 0.1781, limited frames 39,573 to 51,514, deepest limiter gain 0.642 both, nothing
+clamped. The same script's Pulse PSP and HD mixes are byte-identical before and after.
 
 A launch shot rides its projectile and stays where that ended. The one-shots keep following while the race is paused.
 
@@ -156,7 +180,7 @@ Not ported, each with the original's behaviour read:
 - **Doppler, the low-pass and the send** that follow the distance.
 - **Restart from the beginning** of a held loop or an engine band that comes back into range: the port holds it at
   level 0 and lets it run on.
-- **The player's own contact cues** play centred in the original and on the craft in the port.
+- **The player's own contact angle** ("The player's own contacts" above).
 - **The crossfade engine layers** keep the fitted line from HD ([audio-mix.md](../ps3-hdfury-eu/audio-mix.md)).
 - The plasma's launch shot staying under `PlasmaFire` after a ship hit (the port
   moves it to `PlasmaHit` at either end).
