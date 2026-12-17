@@ -267,24 +267,40 @@ pub struct Log {
 }
 
 impl Log {
-    fn write(&mut self, level: i32, text: Option<&[u8]>) {
+    /// Whether every line it keeps is taken.
+    fn is_full(&self) -> bool {
+        self.lines.len() >= MAX_LOG_LINES
+    }
+
+    fn drop_line(&mut self) {
+        self.dropped = self.dropped.saturating_add(1);
+    }
+
+    /// Keeps `text`, at most [`MAX_LOG_BYTES`] of a line that was longer when `cut`.
+    fn write(&mut self, level: i32, text: Option<&[u8]>, cut: bool) {
         let kept = u8::try_from(level)
             .ok()
             .filter(|level| (1..=5).contains(level))
-            .zip(text.and_then(|bytes| std::str::from_utf8(bytes).ok()));
+            .zip(text.and_then(|bytes| readable(bytes, cut)));
         match kept {
-            Some((level, text)) if self.lines.len() < MAX_LOG_LINES => {
-                let mut end = text.len().min(MAX_LOG_BYTES);
-                while !text.is_char_boundary(end) {
-                    end -= 1;
-                }
-                self.lines.push(LogLine {
-                    level,
-                    text: text[..end].to_string(),
-                });
-            }
-            _ => self.dropped = self.dropped.saturating_add(1),
+            Some((level, text)) if !self.is_full() => self.lines.push(LogLine {
+                level,
+                text: text.to_string(),
+            }),
+            _ => self.drop_line(),
         }
+    }
+}
+
+/// `bytes` as text, `None` when they are not UTF-8. Of a line that was `cut`, a character the
+/// cut went through is left off.
+fn readable(bytes: &[u8], cut: bool) -> Option<&str> {
+    match std::str::from_utf8(bytes) {
+        Ok(text) => Some(text),
+        Err(e) if cut && e.error_len().is_none() => {
+            std::str::from_utf8(&bytes[..e.valid_up_to()]).ok()
+        }
+        Err(_) => None,
     }
 }
 
@@ -389,6 +405,49 @@ fn returns_a_word(name: &str, func: &wasmtime::FuncType) -> Result<(), LoadError
     }
 }
 
+/// The functions a guest can call, all of them: those of [`IMPORTS`]. None tells the time,
+/// starts a thread or reaches a file, so a guest has nothing to time itself or the host with.
+fn host_functions(engine: &Engine) -> Result<Linker<HostData>, LoadError> {
+    let mut linker: Linker<HostData> = Linker::new(engine);
+    linker
+        .func_wrap(
+            NAMESPACE,
+            RNG_NEXT,
+            |mut caller: wasmtime::Caller<'_, HostData>| match caller.data_mut().rng.as_mut() {
+                Some(rng) => Ok(rng.next_u32() as i32),
+                None => Err(wasmtime::Error::msg(
+                    "`oag.rng_next` has no stream in this call",
+                )),
+            },
+        )
+        .map_err(|e| LoadError::Start(format!("{e:#}")))?;
+    linker
+        .func_wrap(
+            NAMESPACE,
+            LOG,
+            |mut caller: wasmtime::Caller<'_, HostData>, level: i32, ptr: i32, len: i32| {
+                if caller.data().log.is_full() {
+                    return caller.data_mut().log.drop_line();
+                }
+                let range = (ptr as u32 as usize).checked_add(len as u32 as usize);
+                // No more than a line keeps is copied: a call costs the guest the same fuel
+                // whatever length it names.
+                let bytes = caller
+                    .get_export("memory")
+                    .and_then(wasmtime::Extern::into_memory)
+                    .zip(range)
+                    .and_then(|(memory, end)| {
+                        let line = memory.data(&caller).get(ptr as u32 as usize..end)?;
+                        Some(line[..line.len().min(MAX_LOG_BYTES)].to_vec())
+                    });
+                let cut = len as u32 as usize > MAX_LOG_BYTES;
+                caller.data_mut().log.write(level, bytes.as_deref(), cut);
+            },
+        )
+        .map_err(|e| LoadError::Start(format!("{e:#}")))?;
+    Ok(linker)
+}
+
 impl Module {
     /// Compiles and checks `wasm`. Builds the process's engine on the first call.
     ///
@@ -463,39 +522,7 @@ impl Module {
                 (None, _) => return Err(LoadError::Export(format!("`{name}` is missing"))),
             }
         }
-        let mut linker: Linker<HostData> = Linker::new(engine);
-        linker
-            .func_wrap(
-                NAMESPACE,
-                RNG_NEXT,
-                |mut caller: wasmtime::Caller<'_, HostData>| match caller.data_mut().rng.as_mut() {
-                    Some(rng) => Ok(rng.next_u32() as i32),
-                    None => Err(wasmtime::Error::msg(
-                        "`oag.rng_next` has no stream in this call",
-                    )),
-                },
-            )
-            .map_err(|e| LoadError::Start(format!("{e:#}")))?;
-        linker
-            .func_wrap(
-                NAMESPACE,
-                LOG,
-                |mut caller: wasmtime::Caller<'_, HostData>, level: i32, ptr: i32, len: i32| {
-                    let range = (ptr as u32 as usize).checked_add(len as u32 as usize);
-                    let bytes = caller
-                        .get_export("memory")
-                        .and_then(wasmtime::Extern::into_memory)
-                        .zip(range)
-                        .and_then(|(memory, end)| {
-                            memory
-                                .data(&caller)
-                                .get(ptr as u32 as usize..end)
-                                .map(<[u8]>::to_vec)
-                        });
-                    caller.data_mut().log.write(level, bytes.as_deref());
-                },
-            )
-            .map_err(|e| LoadError::Start(format!("{e:#}")))?;
+        let linker = host_functions(engine)?;
         let pre = linker
             .instantiate_pre(&module)
             .map_err(|e| LoadError::Start(format!("{e:#}")))?;
