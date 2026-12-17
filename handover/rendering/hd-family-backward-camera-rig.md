@@ -1,5 +1,5 @@
 ---
-status: ready-to-wire
+status: re-first
 titles: [hd, omega, 2048]
 updated: 2026-12-17
 summary: "HD family look-back: own engine flame fills 2048's view, ReverseHUD markers do not draw on HD, neither compared to the original"
