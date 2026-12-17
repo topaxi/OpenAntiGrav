@@ -40,6 +40,7 @@ use crate::app::screen_stage::Screen as StackScreen;
 
 use super::Session;
 
+mod certificate;
 mod rejoin;
 
 /// The name the lobby's name field opens on: the shared player name (the lobby's keys are lower
@@ -96,6 +97,8 @@ pub(crate) struct Online {
     hosting: Option<crate::online::Hosting>,
     /// The lobby's address as the link reached it: its family is the hosting port's.
     lobby_peer: Option<std::net::IpAddr>,
+    /// The certificate the lobby showed this link: what a hosting offer is signed for.
+    lobby_hash: Option<[u8; 32]>,
     /// The profile's key (`crate::identity`): named in the lobby hello, it signs this
     /// player's inputs in a player-hosted race and a hosted race's checkpoints.
     key: Option<std::sync::Arc<oag_net::online::hostkey::PlayerKey>>,
@@ -166,6 +169,7 @@ impl Session {
             host_wanted: false,
             hosting: None,
             lobby_peer: None,
+            lobby_hash: None,
             key: None,
         });
         if !self.begin_rejoin_offer() {
@@ -245,7 +249,7 @@ impl Session {
             }
             Field::Hash => {
                 let hash = text.to_lowercase();
-                match oag_net::wt::parse_hash(&hash) {
+                match oag_net::wt::Trust::from_field(&hash) {
                     Ok(_) => {
                         online.hash = hash;
                         self.open_online_prompt(Field::Name);
@@ -267,11 +271,8 @@ impl Session {
         let Some(online) = &mut self.online else {
             return;
         };
-        let (addr, hash) = (
-            with_port(&online.address),
-            oag_net::wt::parse_hash(&online.hash),
-        );
-        let Ok(hash) = hash else {
+        let addr = with_port(&online.address);
+        let Ok(trust) = oag_net::wt::Trust::from_field(&online.hash) else {
             self.online_fail("the certificate hash is not 64 hex digits");
             return;
         };
@@ -281,7 +282,7 @@ impl Session {
             return;
         };
         online.step = Step::Connecting(Task::spawn("online-connect", move || {
-            (oag_net::wt::connect(&addr, hash), edition())
+            (oag_net::wt::connect_trusting(&addr, &trust), edition())
         }));
         let hint = self.online_say("OAG_ONLINE_CONNECTING", "CONNECTING...");
         self.show_online_screen(self.online_waiting_screen(hint));
@@ -299,11 +300,12 @@ impl Session {
 
     /// Back to the connect step's first question with `why` on the screen.
     fn online_fail(&mut self, why: &str) {
-        warn!("online: {why}");
-        let notice = format!(
-            "{} - {why}",
-            self.online_say("OAG_ONLINE_FAILED", "COULD NOT CONNECT")
-        );
+        let failed = self.online_say("OAG_ONLINE_FAILED", "COULD NOT CONNECT");
+        self.online_fail_saying(format!("{failed} - {why}"));
+    }
+
+    fn online_fail_saying(&mut self, notice: String) {
+        warn!("online: {notice}");
         if let Some(online) = &mut self.online {
             online.lobby = None;
         }
@@ -362,7 +364,9 @@ impl Session {
         port: u16,
         mods: crate::settings::Mods,
     ) -> Result<()> {
-        let lobby_hash = oag_net::wt::parse_hash(&online.hash)?;
+        let lobby_hash = online
+            .lobby_hash
+            .ok_or_else(|| anyhow::anyhow!("the lobby's certificate is not known"))?;
         let peer = online
             .lobby_peer
             .ok_or_else(|| anyhow::anyhow!("the lobby's address is not known"))?;
@@ -1057,6 +1061,7 @@ impl Session {
                 Some(Ok((Ok(link), edition))) => {
                     online.editions = vec![edition];
                     online.lobby_peer = Some(link.peer().ip());
+                    online.lobby_hash = link.peer_cert_hash();
                     online.key = match crate::identity::load_or_create() {
                         Ok(key) => Some(std::sync::Arc::new(key)),
                         Err(e) => {
@@ -1076,12 +1081,11 @@ impl Session {
                     Step::Hello
                 }
                 other => {
-                    let why = match other {
-                        Some(Ok((Err(e), _))) => format!("{e:#}"),
-                        _ => "the connection thread stopped".to_string(),
-                    };
                     self.online = Some(online);
-                    self.online_fail(&why);
+                    self.online_connect_failed(match other {
+                        Some(Ok((Err(e), _))) => Some(e),
+                        _ => None,
+                    });
                     return;
                 }
             },

@@ -85,6 +85,12 @@ OAG_ONLINE_NAME_TITLE = { text = "VOTRE NOM", human = false }
 OAG_ONLINE_NAME_HINT = { text = "COMMENT LES AUTRES VOUS VOIENT", human = false }
 OAG_ONLINE_CONNECTING = { text = "CONNEXION...", human = false }
 OAG_ONLINE_FAILED = { text = "CONNEXION IMPOSSIBLE", human = false }
+OAG_ONLINE_CERT_NAME = { text = "LE CERTIFICAT EST POUR UN AUTRE NOM", human = false }
+OAG_ONLINE_CERT_EXPIRED = { text = "LE CERTIFICAT DU SERVEUR A EXPIRÉ", human = false }
+OAG_ONLINE_CERT_EARLY = { text = "PAS ENCORE VALIDE : VÉRIFIEZ L'HEURE", human = false }
+OAG_ONLINE_CERT_AUTHORITY = { text = "L'ÉMETTEUR DU CERTIFICAT EST INCONNU", human = false }
+OAG_ONLINE_CERT_HASH = { text = "LE CERTIFICAT NE CORRESPOND PAS AU HACHAGE", human = false }
+OAG_ONLINE_CERT_REFUSED = { text = "LE CERTIFICAT DU SERVEUR A ÉTÉ REFUSÉ", human = false }
 OAG_ONLINE_LOST = { text = "LE SALON S'EST FERMÉ", human = false }
 OAG_ONLINE_LIST_TITLE = { text = "PARTIES EN LIGNE", human = false }
 OAG_ONLINE_LIST_HINT = { text = "CHOISISSEZ UNE PARTIE OU CRÉEZ-EN UNE", human = false }

@@ -194,13 +194,12 @@ impl Racer {
     /// [`Self::dial`] for a lobby at `lobby` that is not this process's.
     pub(crate) fn dial_at(who: usize, lobby: std::net::IpAddr, handoff: &Handoff) -> Self {
         // A player-hosted race is on the address the hand-off names, a server's on the lobby's.
-        let host = if handoff.host.is_empty() {
-            lobby.to_string()
+        let addr = if handoff.host.is_empty() {
+            std::net::SocketAddr::new(lobby, handoff.port).to_string()
         } else {
-            handoff.host.clone()
+            format!("{}:{}", handoff.host, handoff.port)
         };
-        let link = oag_net::wt::connect(&format!("{host}:{}", handoff.port), handoff.cert_hash)
-            .expect("connects to the race");
+        let link = oag_net::wt::connect(&addr, handoff.cert_hash).expect("connects to the race");
         Self {
             who,
             client: Client::connect_seat(Box::new(link), &handoff.name, "", &handoff.token),

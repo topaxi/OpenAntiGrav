@@ -30,7 +30,7 @@ Each line says what it would become once accepted.
 - **3 accepted**: one race, one process.
 - **4 accepted**: the wire is frozen at the first public deployment; builds race together on an equal simulation fingerprint.
 - **5 accepted**: one small flat-traffic VPS through V3.
-- **6 accepted, a CA certificate for a host name**, probably from Let's Encrypt.
+- **6 accepted, a CA certificate for a host name**, probably from Let's Encrypt. Built 2026-12-17: [the lobby's certificate](server-certificate.md).
 - **7 accepted as immediate relay** (target version, after V3): the server forwards each input when it arrives, marked unconfirmed, and **the first record for a seat and tick wins** (an identical resend changes nothing; a revised record for a tick already received is ignored, so seeing others early lets nobody rewrite their own past; today the last one wins, `host.rs:250`). Latency-scaled relay was weighed and declined: it is never better than immediate for anyone and only removes the low-ping lead. Measure corrections a minute before and after.
 - **8 accepted, resync from the newest matching snapshot**: the client keeps a snapshot of its confirmed state about once a second and, on a hash mismatch, replays from the newest snapshot whose hash matched the server; if the same tick disagrees again it retries once from tick 0 (a divergence can sit in an unhashed field before any hash shows it); a third disagreement tells the player by name, hands the seat to the AI and logs tick, build and platform on the server.
 - **Version one (2026-11-17):** the server runs the lobby and **two concurrent races**; further races are hosted by players, listed in the lobby with a **player-hosted** mark (the host is the authority, so its races are unofficial; latency favours the host). Designed in [ADR-0092](../architecture/adr/0092-a-player-hosted-race-is-a-room-whose-owner-runs-the-race-host.md); its first slice is built ("Player-hosted races" below).
@@ -105,7 +105,7 @@ Each line says what it would become once accepted.
 | The race process crashes | The room returns with the exit status; the race is lost | `race_proc.rs:311-313` |
 | The race process hangs | Nothing notices: after `Up` the lobby only waits for the exit, so the one slot is held | `race_proc.rs:330-354` |
 | The lobby dies | Its race child stops within seconds; rooms, names and tokens were in memory | `race_cmd.rs:87-97`, `server.rs:59-61` |
-| The server restarts | A new certificate, so a new hash to hand out | `server.rs:85`, `crates/net/src/wt.rs:61-79` |
+| The server restarts | A new certificate, so a new hash to hand out; not with certificate files (2026-12-17, [the lobby's certificate](server-certificate.md)) | `server.rs:85`, `crates/net/src/wt.rs:61-79` |
 | A client drops while its race loads | The takeover does not re-send the hand-off; it times out at the child | `server.rs:212-232` |
 | A client of another build | Refused by name at the lobby; a bare race server checks only `PROTOCOL` and the tick-0 hash | `host.rs:276`, `host.rs:196-214` |
 | A message that does not parse | Refused by name, one warning a message, no limit on warnings | `wire.rs:500-540`, `host.rs:228-229`, `host.rs:254-255` |

@@ -755,19 +755,26 @@ pub(crate) struct NetArgs {
 
     /// Race through the online lobby at HOST:PORT (`oag-server lobby`): make or join a room,
     /// pick a ship, and race on the server it hands this machine to. Implies `--race`, and
-    /// then goes the way `--connect` does. Needs `--lobby-hash`. A command-line path for the
-    /// first spike; the menus' ONLINE screens are open work.
-    #[arg(
-        long,
-        value_name = "HOST:PORT",
-        requires = "lobby_hash",
-        conflicts_with = "connect"
-    )]
+    /// then goes the way `--connect` does. Without `--lobby-hash` the lobby must have a
+    /// certificate authority's certificate for HOST. A command-line path for the first spike;
+    /// the menus' ONLINE screens are open work.
+    #[arg(long, value_name = "HOST:PORT", conflicts_with = "connect")]
     pub(crate) online: Option<String>,
 
-    /// The lobby certificate's SHA-256 (`lobby cert-hash` line), or `@FILE`.
+    /// The lobby certificate's SHA-256 (`lobby cert-hash` line), or `@FILE`: only that
+    /// certificate is accepted.
     #[arg(long, value_name = "HEX|@FILE", requires = "online")]
     pub(crate) lobby_hash: Option<String>,
+
+    /// The PEM certificate of a private authority to trust beside the built-in ones, for a
+    /// lobby whose certificate it issued.
+    #[arg(
+        long,
+        value_name = "PEM",
+        requires = "online",
+        conflicts_with = "lobby_hash"
+    )]
+    pub(crate) lobby_ca: Option<std::path::PathBuf>,
 
     /// The name this player goes by in the lobby.
     #[arg(long, requires = "online")]
@@ -903,6 +910,24 @@ impl NetArgs {
             .map_err(anyhow::Error::msg)
     }
 
+    /// How `--lobby-hash` and `--lobby-ca` say to judge the lobby's certificate.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn lobby_trust(&self) -> anyhow::Result<oag_net::wt::Trust> {
+        use oag_net::wt::Trust;
+        if let Some(path) = &self.lobby_ca {
+            return Trust::with_roots_from(path);
+        }
+        let Some(given) = self.lobby_hash.as_deref() else {
+            return Ok(Trust::authority());
+        };
+        let hex = match given.strip_prefix('@') {
+            Some(path) => std::fs::read_to_string(path)
+                .map_err(|e| anyhow::anyhow!("--lobby-hash @{path}: {e}"))?,
+            None => given.to_string(),
+        };
+        Ok(Trust::Pinned(oag_net::wt::parse_hash(hex.trim())?))
+    }
+
     /// The lobby flow `--online` asked for, if any.
     #[cfg(not(target_arch = "wasm32"))]
     fn online_plan(&self, source: &str) -> anyhow::Result<Option<crate::online::Plan>> {
@@ -910,12 +935,7 @@ impl NetArgs {
         let Some(addr) = &self.online else {
             return Ok(None);
         };
-        let given = self.lobby_hash.as_deref().unwrap_or_default();
-        let hex = match given.strip_prefix('@') {
-            Some(path) => std::fs::read_to_string(path)
-                .map_err(|e| anyhow::anyhow!("--lobby-hash @{path}: {e}"))?,
-            None => given.to_string(),
-        };
+        let trust = self.lobby_trust()?;
         let opened = oag_source::title::open_source(source, Vec::new(), Vec::new())
             .map_err(|e| anyhow::anyhow!("{source} is not a disc this build knows: {e:#}"))?;
         let title = opened.title.name;
@@ -947,7 +967,7 @@ impl NetArgs {
         };
         Ok(Some(Plan {
             addr: addr.clone(),
-            cert_hash: oag_net::wt::parse_hash(hex.trim())?,
+            trust,
             name: self
                 .online_name
                 .clone()

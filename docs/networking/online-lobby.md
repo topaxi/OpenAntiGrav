@@ -532,7 +532,9 @@ modded rooms, a copy of a mods folder such as the release's official mods (`--mo
    on), and leave its files as released: an edited manifest refuses every player with the
    release's copy.
 5. Give the players the host name, `60000` and the contents of `lobby.hash`. The lobby's hash
-   changes on every restart; the race child mints its own and the lobby passes it on.
+   changes on every restart; the race child mints its own and the lobby passes it on. With a
+   certificate authority's certificate for the name (`--cert-chain`, `--cert-key`) players need
+   the name alone, and no hash ([the lobby's certificate](server-certificate.md)).
 
 **Memory and start time with mods** (2026-12-16, static musl release build, Pulse PSP EU whole
 image, 24-core workstation, 7 starts each, two passes; the figures are a resident set, not a

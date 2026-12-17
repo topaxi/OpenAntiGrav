@@ -117,7 +117,13 @@ impl Server {
         if self.probes.iter().any(|probe| probe.client == id) {
             return self.refuse_host(id, Refusal::BadHost, "already checking your port".into());
         }
-        if offer.port == 0 || !hostkey::verify(&offer, &self.identity.hash(), &session) {
+        // The offer names the certificate this person was shown, which may be one renewed since.
+        let signed_for_us = self
+            .listener
+            .served_hashes()
+            .iter()
+            .any(|hash| hostkey::verify(&offer, hash, &session));
+        if offer.port == 0 || !signed_for_us {
             let text = "the hosting offer is not signed for this lobby and session".into();
             return self.refuse_host(id, Refusal::BadHost, text);
         }
