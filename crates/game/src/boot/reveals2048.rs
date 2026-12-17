@@ -113,9 +113,11 @@ fn profile_rank(ranks: &oag_tables::xp::Ranks, xp: u32) -> ProfileRank {
         ranks.threshold_xp(rank, xp),
         ranks.threshold_xp(rank + 1, xp),
     );
-    let towards_next = (to > from)
-        .then(|| xp.saturating_sub(from) as f32 / (to - from) as f32)
-        .unwrap_or(0.0);
+    let towards_next = if to > from {
+        xp.saturating_sub(from) as f32 / (to - from) as f32
+    } else {
+        0.0
+    };
     ProfileRank { rank, towards_next }
 }
 
