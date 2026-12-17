@@ -96,6 +96,9 @@ const HOME_RECT: [f32; 4] = [16.0, 16.0, 44.0, 44.0];
 /// two square icons (`docs/formats/2048-frontend.md`, "The map's mode tap").
 const MODE_RECT: [f32; 4] = [836.0, 472.0, 134.0, 66.0];
 
+/// Seconds on screen before the mode region answers.
+const MODE_LIVE_AFTER: f64 = 1.0;
+
 /// Where a header square's glyph sits: its own size, centred.
 pub(super) fn header_glyph(square: [f32; 4], placed: Placed, scale: (f32, f32)) -> [f32; 4] {
     let (w, h) = (
@@ -294,6 +297,9 @@ pub struct CampaignMap {
     /// "never played", which is correct both before the first refresh and
     /// after it.
     pub(super) earned: Vec<Option<EarnedTier>>,
+    /// The events a run has been recorded on, by name: a speed lap's button takes its colour
+    /// from that, see [`Frontend::set_recorded_events`].
+    pub(super) recorded: std::collections::BTreeSet<String>,
     pub(super) selected: usize,
     /// Which map is on screen: the `GameModeChoice` tile that opened it, `None`
     /// for the single-player map. See [`super::campaign_tiers`].
@@ -663,6 +669,13 @@ impl Frontend {
         });
     }
 
+    /// The events the profile holds a recorded run on. A reached speed lap is green with one and
+    /// grey without, whatever it earned (`docs/ghidra/functions/vita-2048-eu-v104/campaign-map-projection.md`,
+    /// "Speed laps once reached").
+    pub fn set_recorded_events(&mut self, names: impl IntoIterator<Item = String>) {
+        self.campaign.recorded = names.into_iter().collect();
+    }
+
     /// Tells the map what craft a launch will fly before the player ever
     /// touches `Team` this session - see [`CampaignMap::craft_seed`]'s own
     /// doc for why this is the only path that reaches the front end at all,
@@ -720,6 +733,11 @@ impl Frontend {
             // With the cursor up, Confirm opens what it points at, which the
             // view is not moved for (the cursor would leave the tile).
             if let Some(at) = self.campaign.cursor.at {
+                // An event under the arrow wins: the arrow pans by resting at the view's
+                // edges, where the corner controls are.
+                if self.campaign.hit_at(at).is_none() && self.press_map_button(at) {
+                    return;
+                }
                 if self.campaign.reveal_at(at).is_some() {
                     return;
                 }
@@ -811,29 +829,11 @@ impl Frontend {
         }
         if pointer.clicked
             && let Some(at) = pointer.at
-            && contains(
-                self.home_tap_rect(),
-                (
-                    at.0 * canvas_camera::VIEWPORT.0 / self.space.size.0,
-                    at.1 * canvas_camera::VIEWPORT.1 / self.space.size.1,
-                ),
-            )
+            && self.press_map_button((
+                at.0 * canvas_camera::VIEWPORT.0 / self.space.size.0,
+                at.1 * canvas_camera::VIEWPORT.1 / self.space.size.1,
+            ))
         {
-            self.press_home_button();
-            return true;
-        }
-        if pointer.clicked
-            && self.map_host.is_none()
-            && let Some(at) = pointer.at
-            && contains(
-                MODE_RECT,
-                (
-                    at.0 * canvas_camera::VIEWPORT.0 / self.space.size.0,
-                    at.1 * canvas_camera::VIEWPORT.1 / self.space.size.1,
-                ),
-            )
-        {
-            self.press_mode_button();
             return true;
         }
         let pointer = &self.campaign.pan(pointer, self.space.size);
@@ -876,16 +876,21 @@ impl Frontend {
     /// The shell's `<TouchHomeButton>`: a `Blue2048` square at `(16, 16)` with the house over it
     /// (`0x810fa8e0`).
     fn draw_home_button(&self, out: &mut Vec<Draw>) {
+        self.draw_home_square(HOME_RECT, out);
+    }
+
+    /// A house square at `at`, in viewport units.
+    pub(super) fn draw_home_square(&self, at: [f32; 4], out: &mut Vec<Draw>) {
         let (width, height) = self.space.size;
         let scale = (
             width / canvas_camera::VIEWPORT.0,
             height / canvas_camera::VIEWPORT.1,
         );
         let rect = [
-            HOME_RECT[0] * scale.0,
-            HOME_RECT[1] * scale.1,
-            HOME_RECT[2] * scale.0,
-            HOME_RECT[3] * scale.1,
+            at[0] * scale.0,
+            at[1] * scale.1,
+            at[2] * scale.0,
+            at[3] * scale.1,
         ];
         out.push(Draw::Fill {
             rect,
@@ -931,6 +936,25 @@ impl Frontend {
         }
     }
 
+    /// Presses the home square, the badge strip or the mode region when `at` (viewport units)
+    /// is on one. The mode region answers once the widget has been up a second, as its fade-in
+    /// field reaches 3.0 at 3 a second (`0x810fb68c`); the other two answer at once. A hosted
+    /// map has no mode region.
+    pub(super) fn press_map_button(&mut self, at: (f32, f32)) -> bool {
+        if contains(self.home_tap_rect(), at) {
+            self.press_home_button();
+        } else if self.profile_strip_holds(at) {
+            self.open_profile();
+        } else if self.map_host.is_none() && contains(MODE_RECT, at) {
+            if self.on_screen_for >= MODE_LIVE_AFTER {
+                self.press_mode_button();
+            }
+        } else {
+            return false;
+        }
+        true
+    }
+
     /// A tap on the home square: `Home` on the 2048 front end, out of the map on a hosted one -
     /// what the pad's help and back buttons do there.
     fn press_home_button(&mut self) {
@@ -938,16 +962,12 @@ impl Frontend {
             host.left = true;
             return;
         }
-        self.touch_sound(TouchCue::Select);
-        self.touch_sound(TouchCue::Summary);
         self.notes.push(format!(
             "{}: home button tapped, firing {}",
             w2048::NEW_FE_SHELL,
             w2048::HOME
         ));
-        self.reset_touch_cursor();
-        self.on_screen_for = 0.0;
-        self.machine.fire(w2048::HOME);
+        self.open_home(w2048::NEW_FE_SHELL);
     }
 
     /// A tap on the bottom-right region: the `GameModeChoice` grid. A hosted map never reads it
@@ -959,9 +979,7 @@ impl Frontend {
             w2048::NEW_FE_SHELL,
             w2048::GAME_MODE_CHOICE
         ));
-        self.reset_touch_cursor();
-        self.on_screen_for = 0.0;
-        self.machine.fire(w2048::GAME_MODE_CHOICE);
+        self.open_mode_grid();
     }
 
     /// Where `src` sits in the sheet, or `None` when it never decoded (or
@@ -1107,6 +1125,23 @@ impl Frontend {
             ]),
             color: [1.0; 4],
         })
+    }
+
+    /// The colour of a raised tile: the state's, except a speed lap's, which the original takes
+    /// from whether a lap time is recorded (`GameModeSpeedLapRace` `vtable+0x10`, `0x813ebb20`).
+    fn reached_colour(&self, event: &MapEvent, state: ProgressState) -> [f32; 3] {
+        if event.role == MapRole::SpeedLap {
+            return if self.campaign.recorded.contains(&event.name) {
+                canvas_prism::colours::PASSED
+            } else {
+                canvas_prism::colours::OPEN
+            };
+        }
+        match state {
+            ProgressState::Passed => canvas_prism::colours::PASSED,
+            ProgressState::Elite => canvas_prism::colours::ELITE,
+            ProgressState::Open | ProgressState::Locked => canvas_prism::colours::OPEN,
+        }
     }
 
     /// The flat tint of a tile that is not reached yet: the chain walk's colour for
@@ -1300,11 +1335,7 @@ impl Frontend {
             let state = self.campaign.state_of(at);
             let reached = state != ProgressState::Locked;
             if reached {
-                let mut colour = match state {
-                    ProgressState::Passed => canvas_prism::colours::PASSED,
-                    ProgressState::Elite => canvas_prism::colours::ELITE,
-                    ProgressState::Open | ProgressState::Locked => canvas_prism::colours::OPEN,
-                };
+                let mut colour = self.reached_colour(event, state);
                 if at == self.campaign.selected && self.campaign.focus.active {
                     let lift = super::map_focus::pulse(self.campaign.focus.phase) / 255.0;
                     colour = colour.map(|channel| (channel + lift).min(1.0));
@@ -1363,7 +1394,9 @@ impl Frontend {
         }
         self.draw_home_button(out);
         self.draw_map_ships(scale, out);
+        self.draw_profile_strip(scale, out);
         self.draw_mode_icons(out);
+        self.draw_nav_hints(w2048::NEW_FE_SHELL, out);
         if self.campaign.events.is_empty() {
             out.push(Draw::Text {
                 x: width * 0.5,

@@ -186,15 +186,71 @@ impl Atlas {
         pen.row = pen.row.max(height);
     }
 
+    /// The stand-in cell a face without one gets under [`Scope::Drawn`]: PromptFont's
+    /// PlayStation glyph for `prompt`, centred on the face's capitals, in a box the face's own
+    /// line high. `None` for a prompt with no art, or a face with no `H` to measure.
+    ///
+    /// The size against the capitals is **chosen, not measured**.
+    fn drawn_stand_in(&self, prompt: Prompt) -> Option<(Cell, Vec<u8>)> {
+        let name = match prompt {
+            Prompt::Cross => "sony-a",
+            Prompt::Circle => "sony-b",
+            Prompt::Square => "sony-x",
+            Prompt::Triangle => "sony-y",
+            _ => return None,
+        };
+        let art_cell = art_index(name)?;
+        let capital = self.cell('H')?;
+        let mut rows = (0..capital.height).filter(|row| {
+            (0..capital.width).any(|column| {
+                let at = (capital.y + row) * self.width + capital.x + column;
+                self.coverage[at as usize] > 127
+            })
+        });
+        let top = rows.next()?;
+        let bottom = rows.next_back().unwrap_or(top) + 1;
+        let size = (((bottom - top) as f32 * 1.4).round() as u32).clamp(1, capital.height);
+        let from = ((top + bottom) / 2)
+            .saturating_sub(size / 2)
+            .min(capital.height - size);
+        let glyph = fitted(art_cell, size as usize, size as usize);
+        let mut alpha = vec![0u8; (size * capital.height) as usize];
+        alpha[(from * size) as usize..((from + size) * size) as usize].copy_from_slice(&glyph);
+        let cell = Cell {
+            width: size,
+            advance: size as f32 + 2.0,
+            bearing: 0.0,
+            ink: size as f32,
+            extend: 0,
+            ..capital
+        };
+        Some((cell, alpha))
+    }
+
     /// This atlas with, for every stand-in `prompts` lists that it has a
     /// glyph for, one extra cell per art glyph at the stand-in's own size.
     ///
     /// A stand-in the atlas lacks gets none, so a face that never carried the
-    /// glyph is not given one.
+    /// glyph is not given one; under [`Scope::Drawn`] the face is given the stand-in's cell
+    /// first (see [`Self::drawn_stand_in`]).
     #[must_use]
     pub fn with_prompts(mut self, prompts: &Prompts) -> Self {
         let mut pen = self.pen();
-        for (index, (stand_in, _)) in prompts.glyphs.iter().enumerate() {
+        for (index, (stand_in, prompt)) in prompts.glyphs.iter().enumerate() {
+            // The key as written: the lookup folds case, and a Latin face's capital Epsilon
+            // is a letter, not the cross.
+            if !self.glyphs.contains_key(stand_in)
+                && prompts.scope == Scope::Drawn
+                && let Some((cell, alpha)) = self.drawn_stand_in(*prompt)
+            {
+                self.push_glyph(
+                    &mut pen,
+                    *stand_in,
+                    (cell.width, cell.height),
+                    (cell.advance, cell.bearing, cell.ink),
+                    &alpha,
+                );
+            }
             let Some(cell) = self.cell(*stand_in) else {
                 continue;
             };

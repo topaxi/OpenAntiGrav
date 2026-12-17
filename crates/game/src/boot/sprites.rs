@@ -425,23 +425,38 @@ fn canvas_pictures(
             )),
         }
     }
-    for &shape in shapes {
+    // Side by side: the big shapes are most of the sheet's time, and each is its own bake
+    // (`docs/formats/2048-frontend.md`, "What baking the button shapes costs").
+    let baked = oag_thread::par_map(shapes, |&shape| {
         let size = prism::layout(shape).size;
-        report.push(format!(
+        let mut lines = vec![format!(
             "campaign tile prism {} baked: {}x{}",
             shape.name, size.0, size.1
-        ));
-        pictures.push(image(&prism::name(shape), size, prism::bake(shape)));
+        )];
+        let mut pictures = vec![image(&prism::name(shape), size, prism::bake(shape))];
         for art in 0..glyph::arts(shape) {
             match glyph::bake(&rgba, width, height, shape, art) {
                 Some(picture) => {
                     pictures.push(image(&picture.name, picture.size, picture.rgba));
                 }
-                None => report.push(format!(
+                None => lines.push(format!(
                     "campaign tile glyph {} {art}: the crop of {atlas} is clear, so the tile shows none",
                     shape.name
                 )),
             }
+        }
+        (lines, pictures)
+    });
+    for (shape, baked) in shapes.iter().zip(baked) {
+        match baked {
+            Ok((lines, shape_pictures)) => {
+                report.extend(lines);
+                pictures.extend(shape_pictures);
+            }
+            Err(_) => report.push(format!(
+                "campaign tile prism {}: the bake panicked, so the tile is not drawn",
+                shape.name
+            )),
         }
     }
     pictures

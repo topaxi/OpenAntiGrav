@@ -634,3 +634,53 @@ fn a_side_on_pulse_craft_does_not_run_off_the_screen() {
     }
     assert_eq!(moved, 0, "the turned craft ran off the screen's left edge");
 }
+
+/// 2048's `VIEW CONFIG` opens our bindings page over the parked front end, and Back from it
+/// returns to `OptionsControls`, from where the options tick and Back still lead where they did.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_2048_view_config_page_returns_to_the_controls_panel() {
+    let Some(source) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
+        return;
+    };
+    let run = super::drive_run(
+        &source,
+        "vita-view-config",
+        "ticks 60; press cross; ticks 200; press start; ticks 120; press start; ticks 120; \
+         press triangle; ticks 60; press right right right; ticks 10; press cross; ticks 60; \
+         press circle; ticks 30; press right; press right; press cross; ticks 60; \
+         expect frontend=OptionsControls; press cross; until stage=menu; ticks 60; \
+         expect page=controls; press circle; ticks 120; expect frontend=OptionsControls; \
+         press circle; ticks 30; press circle; ticks 120; press circle; ticks 60; \
+         expect frontend=GameModeChoice",
+        None,
+        &[],
+        &[],
+        false,
+    );
+    assert!(run.output.status.success(), "{}", run.stderr());
+}
+
+/// Under `controls.menu_back=triangle` the two face buttons trade jobs on 2048's screens, and the
+/// hint drawn with the triangle's glyph is the one that goes back.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_2048_hints_follow_menu_back_triangle() {
+    let Some(source) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
+        return;
+    };
+    let run = super::drive_run(
+        &source,
+        "vita-menu-back",
+        "config controls.menu_back=triangle; ticks 60; press cross; ticks 200; press start; \
+         ticks 120; press start; ticks 120; expect frontend=GameModeChoice; press cross; \
+         ticks 200; press circle; ticks 120; expect frontend=Home; press triangle; ticks 120; \
+         expect frontend=newFEshell; draw; click hint triangle; ticks 120; \
+         expect frontend=GameModeChoice",
+        None,
+        &[],
+        &[],
+        false,
+    );
+    assert!(run.output.status.success(), "{}", run.stderr());
+}

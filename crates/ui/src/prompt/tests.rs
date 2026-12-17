@@ -128,3 +128,34 @@ fn the_button_a_glyph_depicts_is_the_one_drawn_not_the_one_written() {
     );
     assert!(!Substitution::none().reads_prompts());
 }
+
+/// A title with no button glyphs in any face (2048) gets PromptFont's PlayStation cells under its
+/// stand-ins, and the substitutes beside them; a face that carries none under another scope is
+/// left alone.
+#[test]
+fn a_drawn_scope_gives_a_face_without_the_glyph_its_stand_in() {
+    const DRAWN: Prompts = Prompts {
+        scope: Scope::Drawn,
+        glyphs: &[('ε', Prompt::Cross)],
+    };
+    let atlas = Atlas::build();
+    let line = atlas.cell('H').unwrap().height;
+    let drawn = atlas.with_prompts(&DRAWN);
+    let cell = drawn.cell('ε').expect("a stand-in cell was made");
+    assert_eq!(cell.height, line, "a box the face's line high");
+    let ink: u32 = (0..cell.height)
+        .flat_map(|y| (0..cell.width).map(move |x| (x, y)))
+        .map(|(x, y)| u32::from(drawn.coverage[((cell.y + y) * drawn.width + cell.x + x) as usize]))
+        .sum();
+    assert!(ink > 0);
+    assert!(
+        drawn
+            .cell(sub_char(0, art_index("xbox-a").unwrap()))
+            .is_some()
+    );
+    let plain = Atlas::build().with_prompts(&Prompts {
+        scope: Scope::AnyFace,
+        ..DRAWN
+    });
+    assert_eq!(plain.height, Atlas::build().height);
+}

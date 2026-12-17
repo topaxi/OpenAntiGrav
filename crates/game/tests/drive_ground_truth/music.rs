@@ -59,3 +59,43 @@ fn the_music_page_saves_its_switches() {
         Some("ps2")
     );
 }
+
+/// 2048's own `OptionsAudio` toggles are the music order setting: a pick on them is saved the
+/// tick it moves, and a later boot's toggles start on it (a Left on a screen that did not would
+/// be no change, leaving `random` saved).
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_2048_audio_toggles_set_the_music_order() {
+    let Some(source) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
+        return;
+    };
+    let to_audio = "ticks 60; press cross; ticks 200; press start; ticks 120; press start; \
+                    ticks 120; press triangle; ticks 60; press right right right; ticks 10; \
+                    press cross; ticks 60; press circle; ticks 30; press right; press cross; \
+                    ticks 60; expect frontend=OptionsAudio; press down; press down";
+    let saved_order = |run: &super::Run| {
+        let saved = std::fs::read_to_string(run.profile.join("config/oag/settings.toml"))
+            .expect("the run saved its settings");
+        let saved: toml::Table = saved.parse().unwrap();
+        saved["audio"]["music_order"].as_str().map(str::to_string)
+    };
+    let run = super::drive_run(
+        &source,
+        "vita-music-order",
+        &format!("{to_audio}; press right; ticks 30"),
+        None,
+        &[],
+        &[],
+        false,
+    );
+    assert!(run.output.status.success(), "{}", run.stderr());
+    assert_eq!(saved_order(&run).as_deref(), Some("random"));
+    let again = super::drive_again(
+        run,
+        &source,
+        &format!("{to_audio}; press left; ticks 30"),
+        &[],
+    );
+    assert!(again.output.status.success(), "{}", again.stderr());
+    assert_eq!(saved_order(&again).as_deref(), Some("sequential"));
+}

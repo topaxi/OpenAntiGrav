@@ -978,7 +978,7 @@ does this for all five.)
 | `team` | Left/Right moves the cursor along the five columns (Feisar, AG Systems, Qirex, Auricom, Pir-hana), Up/Down along the four rows (speed, combat, agility, prototype), Circle, Cross or Start fire `select_button`'s own `redirect="PreviousScreen"` (Cross and Start chosen); a tap on a cell selects it, a tap on the confirm tick fires the same redirect (since 2026-12-09 `2048-shipselect-pause`: before, only the cells answered a tap and the tick did nothing; Cross always worked; `the_team_screens_confirm_tick_leaves_for_a_click_and_for_cross`) | header Image/Text and its `Blue2048` square (authored), the badge strip and the 5x4 cell grid of `TouchTeamGrid_Item.cpp` (`/2048/eboot-vita-2048-eu-v104.elf`: ctor `FUN_813d0254`, loader `FUN_81105710`, update `FUN_8110772e`, draw `FUN_8110700e`, confidence 85): cell 80x65, pitch 82x67, row 0 at `y=158`, `Blue2048` cells with the cursor cell `Orange2048` (Feisar Speed on entry), `teamgrid/*.gxt` icons at native size, the prototype row's icon by column; the confirm tick | the cursor's start and every layout number are the executable's, not measured off a capture. Padlocks, the locked craft's panel, the `NEW` badge and the unlock movie (Square or the `replay_unlock` tiles) are [unlock-presentation.md](../ghidra/functions/vita-2048-eu-v104/unlock-presentation.md). Open: `TeamInfo`'s tutorial bubble, `teamskin_touch` (authored transparent, not drawn, reaches no setting). **Since 2026-10-27 (`2048-team-table`) the statistics panel draws** (`TeamInfo_Item.cpp` draw `0x810e0bf6`: four rows of ten-cell bars with the `PI_TeamModel` `<FE>` numbers, the team and class icons, `FEISAR SPEED`, the two ability icons; the prototype's description is open) **and so does the `<Model name="ShipModel">` hull** (`oag_game::team_hull`: `Ship_LOD.vex`, `OriginX/OriginY` in a grid twice the screen's, settled rotation 0.546/-0.932 read off the update, field of view 40 degrees at confidence about 50). **Omega: checked, applies, not wired** - the same item class and art ship, no `Team_Definition.xml` does. The hull is read and built on a worker ahead of the screen (2026-12-11, [frame-thread-cpu.md](../rendering/frame-thread-cpu.md), "2048's Select Team hull"); on Omega that is not applicable, since it never opens this screen. **HD/Fury campaign mode** (4x3 grid, `FUN_81106a46`) is not drawn: ours shows the 2048 grid there. Evidence: [team-grid.md](../ghidra/functions/vita-2048-eu-v104/team-grid.md). Pair `2048/menu-team`: mean grey 94.9 to 38.3 (grid), then 27.3 (panel and hull; the statistics box 58.4 to 10.6) |
 | `communityAdhocCheck` | `FE_COMMUNITY`'s **real** redirect target - `Home` never reaches `community` itself, which needs a live session | authored, 92 - the `FE_COMMUNITY_UNAVAILABLE_ADHOC` text and the tick back to `Home` | refused by note, the same standing `GameModeChoice`'s three network modes carry |
 | `profile` | generic touch grid | header Image/Text, arrow buttons to `profile_stats` | authored, 92; `ProfileTouchMain`'s own stat panel and the screen's `<Model>` preview are not drawn, both on the same native-populated/no-renderer-seam grounds `team` gives |
-| `OptionsCamera`/`OptionsAudio`/`OptionsControls`/`OptionsPilot` | Left/Right steps the panel's own control, Circle returns to `options` - **chosen, no widget on any of the four names a back button** | `options`'s own header and four buttons, drawn first (nested-not-sibling screens, see below), then the panel's own new widget kind: `Touchlist` (`CameraP1`/`Pilot Assist`/`Motion Sensor`) or `TouchSlider` (`Music Volume`/`SFX Volume`), `crates/ui/src/screen/settings.rs` | Camera and the two volumes feed `Frontend::camera_choice`/`music_choice`/`sfx_choice` (`None` until touched, applied once at `Launch Game` into `settings.graphics.camera_view`/`audio.music_volume`/`sfx_volume` - see `crate::app::session::frame`); Controls and Pilot draw and cycle and reach no setting this build has. Per-entry spacing across the widget's own one rect is **chosen** the same way the team grid's is. **`OptionsCamera` carries a second control, SCREEN SIZE** (the shared `Safe Area Setting` slider, 80 to 100 in steps of 2, default 100; the disc authors none, so its rect is chosen, under `CameraP1`'s): Up/Down move between the two, Left/Right and a tap step it, Square resets it, and `Frontend::screen_size_choice` is applied the tick it moves (the touch front end's whole draw is inset about its centre, pointer hits moved back out) and saved to `[graphics] hud_safe_area`; `vita_2048_boot_ground_truth::options_camera_carries_the_screen_size_control`. The engine's own `Safe Area Setting` string is in `eboot.elf` but no `NEWGUI` file uses it ([hd-hud.md](hd-hud.md#screen-size-on-every-title)): **checked, differs** from HD on the option, **ported** by the shared row. The picker's starting index is this build's own default, not `CameraP1`'s authored `default="OPT_CLOSE"` - see `options2048`'s module doc for why threading the live setting in was left open |
+| `OptionsCamera`/`OptionsAudio`/`OptionsControls`/`OptionsPilot` | Left/Right steps the panel's own control, Circle returns to `options` - **chosen, no widget on any of the four names a back button** | `options`'s own header and four buttons, drawn first (nested-not-sibling screens, see below), then the panel's own new widget kind: `Touchlist` (`CameraP1`/`Pilot Assist`/`Motion Sensor`) or `TouchSlider` (`Music Volume`/`SFX Volume`), `crates/ui/src/screen/settings.rs` | Camera and the two volumes feed `Frontend::camera_choice`/`music_choice`/`sfx_choice` (`None` until touched, applied once at `Launch Game` into `settings.graphics.camera_view`/`audio.music_volume`/`sfx_volume` - see `crate::app::session::frame`); Pilot Assist feeds `Frontend::pilot_choice`; `OptionsControls` is covered below. Per-entry spacing across the widget's own one rect is **chosen** the same way the team grid's is. **`OptionsCamera` carries a second control, SCREEN SIZE** (the shared `Safe Area Setting` slider, 80 to 100 in steps of 2, default 100; the disc authors none, so its rect is chosen, under `CameraP1`'s): Up/Down move between the two, Left/Right and a tap step it, Square resets it, and `Frontend::screen_size_choice` is applied the tick it moves (the touch front end's whole draw is inset about its centre, pointer hits moved back out) and saved to `[graphics] hud_safe_area`; `vita_2048_boot_ground_truth::options_camera_carries_the_screen_size_control`. The engine's own `Safe Area Setting` string is in `eboot.elf` but no `NEWGUI` file uses it ([hd-hud.md](hd-hud.md#screen-size-on-every-title)): **checked, differs** from HD on the option, **ported** by the shared row. The picker's starting index is this build's own default, not `CameraP1`'s authored `default="OPT_CLOSE"` - see `options2048`'s module doc for why threading the live setting in was left open |
 | `2048extras`, `manual3D`, `extrasCredits` | generic touch grid; `manual3D`'s own tick is `redirect="PreviousScreen"` | header Image/Text, four real tiles (`<aTouchButton>`'s own tag-name typo drops the fifth, AR Museum, exactly the way a real player's build would - it is not a `<TouchButton>`) | authored, 92; the ship-unlock and season-recap movies the brief asked about are not named by any widget here - native-code driven, the same open gap `frontend-campaign-map.md` already records for the campaign map's own hotspot buttons, so nothing is played rather than a guessed path |
 
 **Home's own hub-versus-panel shape.** `optionsshell->options`'s four
@@ -1067,15 +1067,52 @@ have none of them. `Draw` colours come from the skin's own globals.
 | `team` | Left/Right/Up/Down on the 5x4 cursor | Cross, Start or Circle press the confirm tick | the tick (`PreviousScreen`) | `Orange2048` cell (authored, `FUN_8110700e`) | `the_team_grid_moves_its_cursor_and_cross_confirms` |
 | `profile`, `profile_stats` | Left/Right cycle the two arrows | Cross: the arrow's `redirect` | Circle: `PreviousScreen` (the arrows are not ticks) | `Orange2048` fill | `the_sub_screens_mark_their_focus_...` |
 | `options` | its four buttons and the tick | Cross: the panel it names | Circle: the tick, to `Home` through `save_2048_options` | `Orange2048` fill | `the_options_panels_mark_...` |
-| `OptionsCamera`, `OptionsControls`, `OptionsPilot` | Left/Right step the list | the step applies it | Circle to `options` | the selected entry filled `Orange2048`; the hub's button of the open panel too | same |
-| `OptionsAudio` | Up/Down pick the slider, Left/Right set it | the step applies it | Circle to `options` | the focused slider's value `Orange2048`, the other `Grey2048` (chosen) | `vita_2048_boot_ground_truth::options_*` |
+| `OptionsCamera`, `OptionsPilot` (`OptionsControls`: its `VIEW CONFIG` button) | Left/Right step the list | the step applies it (`VIEW CONFIG`: Cross or a tap) | Circle to `options` | the selected entry filled `Orange2048`; the hub's button of the open panel too | same |
+| `OptionsAudio` | Up/Down pick a row (two sliders, then the order toggles), Left/Right set it | the step applies it | Circle to `options` | the focused slider `Orange2048`, the unfocused one `Grey2048`, the order in force `Orange2048` (chosen) | `vita_2048_options_ground_truth::options_*` |
 | `communityAdhocCheck`, `2048extras`, `extrasCredits` | tiles and the tick | Cross | Circle: the tick | `Orange2048` fill | `the_sub_screens_mark_their_focus_...` |
 | `manual3D` | the back tile | Cross: `PreviousScreen` | Circle | `Orange2048` fill | same |
 | `RaceSummary`, `ObjectiveSummary` (end of race) | the button strip | Cross | the strip's own buttons | `Orange2048` fill (was a ring) | `the_selected_strip_tile_is_filled_orange_and_the_other_blue` (no screenshot: reaching it needs a finished race) |
 
-**Not drawn, so not reachable**: `OptionsAudio`'s `Music Sequential`/`Music Random` toggles,
-`OptionsControls`' `FE_CTRL_VIEW_CONFIG` tile, `2048extras`' AR Museum (the `<aTouchButton>` typo), `team`'s
+**Not drawn, so not reachable**: `2048extras`' AR Museum (the `<aTouchButton>` typo), `team`'s
 `ar_view` and `replay_unlock` hotspots. They are drawing gaps, not focus gaps.
+
+**`OptionsAudio`'s order toggles and sliders (2026-12-17).** `Music Sequential`
+(`OPT_SEQ`, `Icon_Audio_Sequential`) and `Music Random` (`FE_RANDOM`,
+`Icon_Audio_Random`) are 200 by 95 `toggle` buttons at y 315; they are drawn with
+the glyph at the box's left and the label beside it (**chosen**, one box is
+authored), the order in force `Orange2048` wherever the pad stands (grey read as switched off). They are `[audio] music_order`, the same
+setting as the in-engine `MUSIC ORDER` row, applied to the race playlist and saved
+the tick they move. A tap on a slider now takes the value under the finger, to the
+pad's step of 10 (**chosen**): before, a tap only ever stepped up, which a slider at
+100 ignores, and only reached the first slider. **Omega: checked, differs** (its
+options are HD's menu). Tests:
+`vita_2048_options_ground_truth::options_audio_toggles_and_sliders_answer_the_pad_and_a_tap`,
+`drive_ground_truth::music::the_2048_audio_toggles_set_the_music_order`.
+
+**`OptionsControls` (2026-12-17).** `FE_CTRL_VIEW_CONFIG` (`textbutton`, 510 by
+95 at (430, 275), `redirect="OptionsControlsConfig"`) is drawn and opens this
+build's `controls` page, the player's actual bindings. The disc's
+`OptionsControlsConfig` is a `vitacontrols` picture of the Vita's own buttons with
+the motion list, wrong for a rebound pad or a keyboard, so it is not drawn. Back
+from the page returns to `OptionsControls` with the back stack it had and the values
+the option panels showed (`Frontend::return_to_mode_grid`). The `Motion Sensor` list is drawn only under
+`--original-menu`: nothing here reads it. The bindings page lists keyboard keys
+only: `oag_input::bindings` is a key table, and no pad button can be rebound. **Omega: checked, differs** (HD's menu). Tests:
+`vita_2048_options_ground_truth::options_controls_view_config_opens_the_bindings_page_and_comes_back`,
+`drive_ground_truth::screens::the_2048_view_config_page_returns_to_the_controls_panel`.
+
+### What baking the button shapes costs
+
+2026-12-17, release build, `PCSF00007`, 24 logical cores, load average 43 to 53, timers
+removed after. The nine canvas button shapes (with their glyphs) cost **375 to 388 ms of
+CPU** one after another (final cup 100 ms, cup, trophy and triangle 55 to 67 ms each),
+390 to 466 ms of wall time; the lattice and ground cells before them about 75 ms. The sheet
+is composed once, in `boot::load_shell`, on the main thread. Started on a named source it
+runs before the window opens; picked from the disc chooser it runs inside one frame
+(`Session::finish_launcher` calls `Prepare::windowed`), where it lengthens a load that
+already stalls that frame for about a second. No worker composes sheet art, so it was not
+moved off that thread; the shapes are baked side by side (`oag_thread::par_map`): **131 to
+240 ms of wall time** under the same load (one after another in a browser).
 
 **Chosen, not measured, to review** (every case where the disc authors nothing): the pad
 as a device on touch screens; Up/Down on the grids (nearest tile in that direction, no vertical
@@ -1148,17 +1185,39 @@ colour and place; the draw that issues them is `TouchHomeButton_Draw` (`0x810fa8
 map's ship button"), whose last two calls place them at x 846 and 898, 46 wide. A hosted
 map draws none. Test: `frontend::tests::map_mode_icons` (squares, hosted none) and
 `vita_2048_menu_walk_ground_truth::the_map_draws_its_two_mode_icons_from_the_discs_art` (glyph
-sprites decoded and placed). **Not done:** the fade-in gate, the multiplayer redirect and the badge
-strip's `ProfileRedirect` are not wired. The gate needs the rate `item+0x170` climbs at in
-`TouchHomeButton_Update` (`0x810fb68c`): read where it is incremented (Ghidra, program
-`/vita-2048/...` v1.04 eboot, xrefs to the `+0x170` write in that function); the ship button's
-3 alpha a second is a different field. Until read, the tap is live from the first frame (a tap in
-the first second of the map is the only difference).
-**Omega: checked, differs** (no `TouchHomeButton` in its front-end XML; its front end is HD's, and a hosted map's tap
-leaves to the chooser by Back and its home square).
+sprites decoded and placed). **The fade-in gate (2026-12-17, confidence 85).** `item+0x170` climbs by
+`dt * 3.0` while the widget's screen is current and `< 3.0` (`vcmpe`/`vmla` at
+`0x810fb88c`), and falls at the same rate otherwise, so the mode region answers
+from one second on screen. Ours gates it at one second of `on_screen_for`
+(test `the_mode_region_answers_after_a_second_on_the_map_and_not_before`). The
+home square and the badge strip carry no such test in the update and answer at
+once. **Not wired:** the multiplayer redirect (`MPQuitRedirect`: no session
+reaches the map here).
 
-**Omega: checked, differs** (its front end is HD's `<HorizMenu>`; the hosted 2048 map's Back
-already returns to the chooser).
+### The map's badge strip (2026-12-17)
+
+**Confidence 85 for the pieces and their places** (read off the draw
+`0x810fa8e0` and matched against frame `12` pixel for pixel), 80 for the tap
+(static only). Right of `x + 750` (`(766, 6)`, `44 + 200` by 64) a tap follows
+`ProfileRedirect` to `Profile`. It draws, left to right: the craft's class
+emblem and, 40 right of it, its team emblem (`FUN_81061808`'s two 64-unit
+icons at `x + 732` and `x + 772`, the Select Team ones); a 44-unit `Blue2048`
+square with `Icon_Rank` and the rank number (`(876, 24)`, `NEOSANS_BOLD` 0.8);
+under it a 6-unit XP bar, `0xffae948d` with the share to the next rank in
+`Orange2048` (`Profile_GetXPRank` and the two thresholds around it); and a
+`White2048` square at `(900, 16)`, which is the PSN picture's place and stays
+empty, as on the captured frame. The emblems fade in at
+`(item+0x170 - 1.5) * 0.67`, the rest at about `item+0x170 - 1`.
+
+Wired in `oag_ui::frontend::profile_strip`, fed by `boot::reveals2048::refresh`.
+A tap opens `Profile`, whose own arrows and back return to the map. The pad
+reaches it with the map's arrow (Cross on empty ground over it) or through
+`Home`. Not drawn: the rank callout under the strip
+([unlock-presentation.md](../ghidra/functions/vita-2048-eu-v104/unlock-presentation.md),
+"Not wired"). Tests: `frontend::tests::nav2048` and
+`vita_2048_menu_walk_ground_truth::the_maps_badge_strip_shows_the_profile_and_a_tap_opens_it`.
+**Omega: checked, differs**: its hosted map draws no strip, having no touch
+`Profile` screen in Omega's front end.
 
 ## `GameModeChoice`'s positions are code, not the file (2026-10-27)
 

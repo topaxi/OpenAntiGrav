@@ -247,9 +247,12 @@ pub struct TouchState {
     /// moves or clicks. The original's touch grids draw no focus at all (see
     /// the module docs).
     pub pad_cursor: bool,
-    /// Draw no pad focus whichever device is in use, for a frame compared
-    /// against the original's grids, which have none.
-    pub focus_hidden: bool,
+    /// Keep the original's own set of controls, for a frame compared against it: no pad focus
+    /// and none of this build's additions, see [`Frontend::use_original_controls`].
+    pub original_controls: bool,
+    /// The screen and back stack to come back to from a page opened by a settings panel, see
+    /// [`Frontend::return_to_mode_grid`].
+    pub(super) page_return: Option<(String, Vec<String>)>,
     /// What a confirmed tap asked for, once one has. Read by the
     /// composition root through [`Frontend::launch`].
     pub launch: Option<Launch>,
@@ -286,6 +289,8 @@ pub struct TouchState {
     pub(super) team_pick: Option<TeamPick>,
     /// The unlock cards and the movie replay, see `wipeout2048::unlock_cards`.
     pub(super) cards: super::wipeout2048::CardQueue,
+    /// The rank the map's badge strip shows, see [`super::profile_strip`].
+    pub(super) profile_rank: Option<super::ProfileRank>,
     /// What the profile has not opened and not looked at, see [`super::team_unlocks`].
     pub(super) team_unlocks: super::team_unlocks::TeamUnlocks,
     /// Every craft's `<FE>` ratings for the Select Team panel - see
@@ -297,8 +302,12 @@ pub struct TouchState {
     pub music_choice: Option<u32>,
     /// `OptionsAudio`'s `SFX Volume` - see [`Frontend::sfx_choice`].
     pub sfx_choice: Option<u32>,
-    /// Which of `OptionsAudio`'s two sliders Up/Down last focused: `0` music,
-    /// `1` SFX.
+    /// The music order in the settings, `true` for random - see [`Frontend::set_music_order`].
+    pub music_order_saved: bool,
+    /// The one picked on `OptionsAudio` - see [`Frontend::music_order_choice`].
+    pub music_order_choice: Option<bool>,
+    /// Which of `OptionsAudio`'s rows Up/Down last focused: `0` music,
+    /// `1` SFX, `2` the music order toggles.
     pub audio_slider: usize,
     /// `OptionsCamera`'s SCREEN SIZE control - see [`Frontend::set_screen_size`].
     pub screen_size: Option<super::options2048::ScreenSize>,
@@ -369,9 +378,10 @@ impl Frontend {
         self.touch.chosen_mode.as_deref()
     }
 
-    /// Draws no pad focus from here on - see [`TouchState::focus_hidden`].
-    pub fn hide_pad_focus(&mut self) {
-        self.touch.focus_hidden = true;
+    /// Keeps to the original's own controls from here on (`--original-menu`): no pad focus, no
+    /// house on the mode grid and no button hints.
+    pub fn use_original_controls(&mut self) {
+        self.touch.original_controls = true;
     }
 
     /// Gives `GameModeChoice` this build's own tiles - see the module docs.
@@ -534,18 +544,25 @@ impl Frontend {
                     input.consume_press(button);
                     self.notes
                         .push(format!("{current}: {button:?} pressed, firing {target}"));
-                    // The home square's two sounds, or the mode region's one.
-                    self.touch_sound(TouchCue::Select);
                     if target == w2048::HOME {
-                        self.touch_sound(TouchCue::Summary);
+                        self.open_home(&current);
+                    } else {
+                        self.touch_sound(TouchCue::Select);
+                        self.open_mode_grid();
                     }
-                    self.reset_touch_cursor();
-                    self.on_screen_for = 0.0;
-                    self.machine.fire(target);
                     return;
                 }
             }
             self.update_campaign_map(input);
+            return;
+        }
+        if current == w2048::GAME_MODE_CHOICE
+            && self.grid_has_home()
+            && input.take(self.touch.roles.help)
+        {
+            self.notes
+                .push(format!("{current}: help pressed, firing {}", w2048::HOME));
+            self.open_home(&current);
             return;
         }
         let tiles = self.tiles(&current);
@@ -762,6 +779,18 @@ impl Frontend {
                 }
             }
         }
+        // `Home`'s tick authors `newFEshell`; leaving returns to the screen it was opened from.
+        if current == w2048::HOME
+            && target == w2048::NEW_FE_SHELL
+            && let Some(origin) = self.home_origin()
+        {
+            self.notes
+                .push(format!("{current}: {label} tapped, returning to {origin}"));
+            self.reset_touch_cursor();
+            self.on_screen_for = 0.0;
+            self.machine.fire(&origin);
+            return;
+        }
         // `redirect="PreviousScreen"` is Wipeout 2048's own back gesture -
         // `Team_Definition.xml`'s `select_button` and `manual3D`'s tick both
         // author this literal target rather than a screen name. Popped from
@@ -835,6 +864,16 @@ impl Frontend {
         let Some(at) = pointer.at else {
             return true;
         };
+        if pointer.clicked
+            && current == w2048::GAME_MODE_CHOICE
+            && self.grid_has_home()
+            && contains(super::nav2048::GRID_HOME_RECT, at)
+        {
+            self.notes
+                .push(format!("{current}: home tapped, firing {}", w2048::HOME));
+            self.open_home(&current);
+            return true;
+        }
         let hit = self
             .tiles(&current)
             .iter()
@@ -858,9 +897,13 @@ impl Frontend {
     pub(super) fn draw_touch(&self, name: &str, out: &mut Vec<Draw>) {
         self.draw_touch_marking(
             name,
-            (self.touch.pad_cursor && !self.touch.focus_hidden).then_some(self.touch.selected),
+            (self.touch.pad_cursor && !self.touch.original_controls).then_some(self.touch.selected),
             out,
         );
+        if name == w2048::GAME_MODE_CHOICE && self.grid_has_home() {
+            self.draw_home_square(super::nav2048::GRID_HOME_RECT, out);
+        }
+        self.draw_nav_hints(name, out);
     }
 
     /// [`Self::draw_touch`] with the marked tile given: the pad's, or the one the screen shows

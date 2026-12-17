@@ -24,6 +24,7 @@ mod intro;
 mod map_focus;
 mod map_mode_icons;
 mod map_ships;
+mod nav2048;
 mod navs;
 mod pointer;
 mod screens;

@@ -36,8 +36,9 @@
 //! index/percentage for the composition root to apply, the same "`None`
 //! until touched" contract [`Frontend::chosen`] already sets for the
 //! language picker; [`Frontend::pilot_choice`] is `OptionsPilot`'s `Pilot
-//! Assist` list on the same terms. **`OptionsControls`'s `Motion Sensor` list
-//! draws and cycles and reaches nothing** - this build has no motion-sensor axis.
+//! Assist` list on the same terms. **`OptionsControls` draws its `VIEW
+//! CONFIG` button**, which opens the bindings page; its `Motion Sensor` list has no axis to set here
+//! and draws only under the original's controls.
 //!
 //! **`OptionsCamera` carries a second control, SCREEN SIZE**, below the list: the shared
 //! `Safe Area Setting` slider (`oag_title::hud::SafeArea`, 80 to 100 in steps of 2). 2048's disc
@@ -60,7 +61,9 @@ use oag_2048::frontend::states as w2048;
 use oag_gameplay::cue::TouchCue;
 
 use crate::pointer::{Pointer, contains};
-use crate::screen::{TouchList, TouchSlider};
+use crate::screen::{TouchButton, TouchList, TouchSlider};
+
+use super::touch::Launch;
 
 use super::*;
 
@@ -77,6 +80,14 @@ const PILOT_DEFAULT_INDEX: u8 = 1;
 const CONTROLS_ENTRIES: [&str; 3] = ["FE_CTRL_WIPEOUT", "FE_CTRL_RACER", "FE_CTRL_MOTION"];
 
 const VOLUME_STEP: i32 = 10;
+/// The page of this build's menu tree with the player's bindings, what `OptionsControls`'
+/// `VIEW CONFIG` tile opens in place of the disc's `OptionsControlsConfig`: that page is a
+/// picture of the Vita's own buttons (`vitacontrols`), wrong for a rebound pad or a keyboard.
+const BINDINGS_PAGE: &str = "controls";
+/// `OptionsAudio`'s two toggles by widget name: the sequential one, then the random one.
+const ORDER_BUTTONS: [&str; 2] = ["Music Sequential", "Music Random"];
+/// The row Up/Down reach below the two sliders.
+const ORDER_ROW: usize = 2;
 
 /// What the settings panels' controls hold on a fresh install, as the panels read them: the
 /// list index for camera and pilot assist, a percentage for each volume.
@@ -93,6 +104,8 @@ pub struct OptionDefaults {
     pub music: u32,
     /// `SFX Volume`, `0..=100`.
     pub sfx: u32,
+    /// Whether the race playlist is shuffled.
+    pub music_random: bool,
 }
 
 /// 2048's SCREEN SIZE control on `OptionsCamera`: the slider's range and where it stands.
@@ -110,6 +123,7 @@ enum PanelReset {
     Pilot(u8),
     Music(u32),
     Sfx(u32),
+    Order(bool),
 }
 
 impl Frontend {
@@ -138,6 +152,49 @@ impl Frontend {
     #[must_use]
     pub fn sfx_choice(&self) -> Option<u32> {
         self.touch.sfx_choice
+    }
+
+    /// Tells `OptionsAudio`'s toggles the saved music order, `true` for random.
+    pub fn set_music_order(&mut self, random: bool) {
+        self.touch.music_order_saved = random;
+    }
+
+    /// The music order the player picked on `OptionsAudio`, `true` for random. `None` until
+    /// touched.
+    #[must_use]
+    pub fn music_order_choice(&self) -> Option<bool> {
+        self.touch.music_order_choice
+    }
+
+    fn music_order_held(&self) -> bool {
+        self.touch
+            .music_order_choice
+            .unwrap_or(self.touch.music_order_saved)
+    }
+
+    fn choose_music_order(&mut self, random: bool) {
+        self.touch.music_order_choice = Some(random);
+        self.notes.push(format!(
+            "OptionsAudio: music order {}",
+            if random { "random" } else { "sequential" }
+        ));
+    }
+
+    /// The two toggles' rects and ids, sequential first, as `current` authors them.
+    fn order_buttons(&self, current: &str) -> Vec<(&TouchButton, [f32; 4])> {
+        let Some(screen) = self.screens.by_name(current) else {
+            return Vec::new();
+        };
+        ORDER_BUTTONS
+            .iter()
+            .filter_map(|name| {
+                screen
+                    .touch_buttons
+                    .iter()
+                    .find(|button| button.name.as_deref() == Some(*name))
+            })
+            .map(|button| (button, [button.x, button.y, button.width, button.height]))
+            .collect()
     }
 
     /// Gives `OptionsCamera` its SCREEN SIZE control: the title's slider and the saved value
@@ -211,6 +268,10 @@ impl Frontend {
                 let held = self.touch.pilot_choice.unwrap_or(PILOT_DEFAULT_INDEX);
                 (held != defaults.pilot).then_some(PanelReset::Pilot(defaults.pilot))
             }
+            w2048::OPTIONS_AUDIO if self.touch.audio_slider == ORDER_ROW => {
+                (self.music_order_held() != defaults.music_random)
+                    .then_some(PanelReset::Order(defaults.music_random))
+            }
             w2048::OPTIONS_AUDIO if self.touch.audio_slider == 0 => {
                 let held = self.touch.music_choice.unwrap_or(100);
                 (held != defaults.music).then_some(PanelReset::Music(defaults.music))
@@ -237,6 +298,7 @@ impl Frontend {
             Some(PanelReset::Pilot(index)) => self.touch.pilot_choice = Some(index),
             Some(PanelReset::Music(percent)) => self.touch.music_choice = Some(percent),
             Some(PanelReset::Sfx(percent)) => self.touch.sfx_choice = Some(percent),
+            Some(PanelReset::Order(random)) => self.choose_music_order(random),
             None => return,
         }
         self.touch_sound(TouchCue::Select);
@@ -247,6 +309,11 @@ impl Frontend {
     fn panel_widget_rect(&self, current: &str) -> Option<[f32; 4]> {
         if self.screen_size_focused(current) {
             return self.screen_size_rect();
+        }
+        if current == w2048::OPTIONS_AUDIO && self.touch.audio_slider == ORDER_ROW {
+            let buttons = self.order_buttons(current);
+            let (first, last) = (buttons.first()?.1, buttons.last()?.1);
+            return Some([first[0], first[1], last[0] + last[2] - first[0], first[3]]);
         }
         let screen = self.screens.by_name(current)?;
         screen
@@ -294,6 +361,15 @@ impl Frontend {
         if step != 0 {
             self.step_panel(current, step);
         }
+        if current == w2048::OPTIONS_CONTROLS
+            && (input.is_pressed(Button::Cross) || input.is_pressed(Button::Start))
+            && self.view_config(current).is_some()
+        {
+            input.consume_press(Button::Cross);
+            input.consume_press(Button::Start);
+            self.open_bindings(current);
+            return;
+        }
         if current == w2048::OPTIONS_CAMERA && self.touch.screen_size.is_some() {
             if input.is_pressed(Button::Down) {
                 input.consume_press(Button::Down);
@@ -304,12 +380,17 @@ impl Frontend {
             }
         }
         if current == w2048::OPTIONS_AUDIO {
+            let last = if self.order_buttons(current).is_empty() {
+                1
+            } else {
+                ORDER_ROW
+            };
             if input.is_pressed(Button::Down) {
                 input.consume_press(Button::Down);
-                self.touch.audio_slider = 1;
+                self.touch.audio_slider = (self.touch.audio_slider + 1).min(last);
             } else if input.is_pressed(Button::Up) {
                 input.consume_press(Button::Up);
-                self.touch.audio_slider = 0;
+                self.touch.audio_slider = self.touch.audio_slider.saturating_sub(1);
             }
         }
         if self.touch.roles.take_back(input) {
@@ -340,8 +421,9 @@ impl Frontend {
     }
 
     /// Every value a settings panel can step.
-    fn panel_values(&self) -> [Option<u32>; 6] {
+    fn panel_values(&self) -> [Option<u32>; 7] {
         [
+            Some(u32::from(self.music_order_held())),
             self.touch.screen_size.map(|c| u32::from(c.value)),
             self.touch.camera_choice.map(u32::from),
             Some(self.touch.controls_index as u32),
@@ -372,7 +454,9 @@ impl Frontend {
                 self.notes
                     .push(format!("OptionsCamera: {}", CAMERA_ENTRIES[index as usize]));
             }
-            w2048::OPTIONS_CONTROLS => {
+            // Nothing reads the motion sensor list, so it is drawn and stepped only under the
+            // original's controls.
+            w2048::OPTIONS_CONTROLS if self.touch.original_controls => {
                 let len = CONTROLS_ENTRIES.len() as i32;
                 self.touch.controls_index =
                     (self.touch.controls_index as i32 + step).rem_euclid(len) as usize;
@@ -381,6 +465,12 @@ impl Frontend {
                 let len = PILOT_ENTRIES.len() as i32;
                 let index = self.touch.pilot_choice.unwrap_or(PILOT_DEFAULT_INDEX) as i32;
                 self.touch.pilot_choice = Some((index + step).rem_euclid(len) as u8);
+            }
+            w2048::OPTIONS_AUDIO if self.touch.audio_slider == ORDER_ROW => {
+                let random = step > 0;
+                if random != self.music_order_held() {
+                    self.choose_music_order(random);
+                }
             }
             w2048::OPTIONS_AUDIO => {
                 let current_value = if self.touch.audio_slider == 0 {
@@ -436,22 +526,96 @@ impl Frontend {
         if current == w2048::OPTIONS_CAMERA {
             self.touch.camera_row = 0;
         }
+        if current == w2048::OPTIONS_AUDIO {
+            self.audio_pointer(&current, at);
+            return true;
+        }
+        if current == w2048::OPTIONS_CONTROLS {
+            if self
+                .view_config(&current)
+                .is_some_and(|(_, rect)| contains(rect, at))
+            {
+                self.open_bindings(&current);
+                return true;
+            }
+            if !self.touch.original_controls {
+                return true;
+            }
+        }
         let widget_rect = self.screens.by_name(&current).and_then(|screen| {
             screen
                 .touch_lists
                 .first()
                 .map(|list| [list.x, list.y, list.width, list.height])
-                .or_else(|| {
-                    screen
-                        .touch_sliders
-                        .first()
-                        .map(|slider| [slider.x, slider.y, slider.width, slider.height])
-                })
         });
         if widget_rect.is_some_and(|rect| contains(rect, at)) {
             self.step_panel(&current, 1);
         }
         true
+    }
+
+    /// A tap or click on `OptionsAudio`: a slider takes the value under the finger, to the
+    /// step the pad moves in (**chosen**), and a toggle sets the order.
+    fn audio_pointer(&mut self, current: &str, at: (f32, f32)) {
+        let tapped = self
+            .order_buttons(current)
+            .into_iter()
+            .position(|(_, rect)| contains(rect, at));
+        if let Some(which) = tapped {
+            self.touch.audio_slider = ORDER_ROW;
+            let random = which == 1;
+            if random != self.music_order_held() {
+                self.choose_music_order(random);
+                self.touch_sound(TouchCue::Change);
+            }
+            return;
+        }
+        let Some(screen) = self.screens.by_name(current) else {
+            return;
+        };
+        let Some((row, share)) = screen
+            .touch_sliders
+            .iter()
+            .enumerate()
+            .find_map(|(row, s)| {
+                contains([s.x, s.y, s.width, s.height], at).then(|| (row, (at.0 - s.x) / s.width))
+            })
+        else {
+            return;
+        };
+        self.touch.audio_slider = row;
+        let held = if row == 0 {
+            self.touch.music_choice
+        } else {
+            self.touch.sfx_choice
+        }
+        .unwrap_or(100);
+        let steps = (share.clamp(0.0, 1.0) * 100.0 / VOLUME_STEP as f32).round() as i32;
+        let delta = steps - held as i32 / VOLUME_STEP;
+        if delta != 0 {
+            self.step_panel(current, delta);
+        }
+    }
+
+    /// `OptionsControls`' `VIEW CONFIG` button, the one that authors a redirect.
+    fn view_config(&self, current: &str) -> Option<(&TouchButton, [f32; 4])> {
+        self.screens
+            .by_name(current)?
+            .touch_buttons
+            .iter()
+            .find(|button| button.redirect.is_some())
+            .map(|button| (button, [button.x, button.y, button.width, button.height]))
+    }
+
+    /// Leaves for the bindings page, to come back to `current` with the back stack it had.
+    fn open_bindings(&mut self, current: &str) {
+        self.touch_sound(TouchCue::Select);
+        self.notes.push(format!(
+            "{current}: VIEW CONFIG pressed, opening the {BINDINGS_PAGE} page"
+        ));
+        self.touch.page_return = Some((current.to_string(), self.touch.history.clone()));
+        self.touch.launch = Some(Launch::Page(BINDINGS_PAGE.to_string()));
+        self.machine.fire(w2048::LAUNCH_2048);
     }
 
     /// `options`'s own widgets, then the sub-panel's `Touchlist`/`TouchSlider`
@@ -500,7 +664,9 @@ impl Frontend {
                 }
             }
             w2048::OPTIONS_CONTROLS => {
-                if let Some(list) = screen.touch_lists.first() {
+                if self.touch.original_controls
+                    && let Some(list) = screen.touch_lists.first()
+                {
                     self.draw_touch_list(
                         list,
                         &CONTROLS_ENTRIES,
@@ -509,6 +675,7 @@ impl Frontend {
                         out,
                     );
                 }
+                self.draw_view_config(current, cursor, out);
             }
             w2048::OPTIONS_PILOT => {
                 if let Some(list) = screen.touch_lists.first() {
@@ -522,6 +689,7 @@ impl Frontend {
                 }
             }
             w2048::OPTIONS_AUDIO => {
+                self.draw_order_buttons(current, cursor, out);
                 for (i, slider) in screen.touch_sliders.iter().enumerate() {
                     let value = if i == 0 {
                         self.touch.music_choice.unwrap_or(100)
@@ -603,6 +771,75 @@ impl Frontend {
                 wrap_width: Some(rect[2] - 4.0),
             });
         }
+    }
+
+    /// The two music order toggles: the order in force filled `Orange2048`. The glyph sits at
+    /// the left of the box with the label beside it (**chosen**, the widget authors one box).
+    fn draw_order_buttons(&self, current: &str, cursor: [f32; 4], out: &mut Vec<Draw>) {
+        let tile = self.global_colour("Blue2048");
+        let held = usize::from(self.music_order_held());
+        for (which, (button, rect)) in self.order_buttons(current).into_iter().enumerate() {
+            // The order in force is `Orange2048` wherever the pad stands, as the hub's button
+            // of the open panel is: grey would read as switched off.
+            let color = if which == held { cursor } else { tile };
+            out.push(Draw::Fill { rect, color });
+            let mut text_from = rect[0];
+            if let Some(placed) = button.src.as_deref().and_then(|src| self.placed(src)) {
+                let (w, h) = (placed.width as f32, placed.height as f32);
+                out.push(Self::sprite_at(
+                    [rect[0] + 8.0, rect[1] + (rect[3] - h) * 0.5, w, h],
+                    placed,
+                    self.global_colour("White2048"),
+                ));
+                text_from += w + 8.0;
+            }
+            let label = button
+                .idstring
+                .as_deref()
+                .map(|id| self.strings.get_or_id(id).to_string())
+                .unwrap_or_default();
+            let width = rect[0] + rect[2] - text_from;
+            out.push(Draw::Text {
+                x: text_from + width * 0.5,
+                y: rect[1] + rect[3] * 0.5 - 8.0,
+                scale: 0.5,
+                color: [1.0; 4],
+                border: None,
+                align: Align::Centre,
+                text: label,
+                wrap_width: Some(width - 4.0),
+            });
+        }
+    }
+
+    /// The `VIEW CONFIG` text button, `Orange2048` while the pad is on the screen.
+    fn draw_view_config(&self, current: &str, cursor: [f32; 4], out: &mut Vec<Draw>) {
+        let Some((button, rect)) = self.view_config(current) else {
+            return;
+        };
+        let focused = self.touch.pad_cursor && !self.touch.original_controls;
+        out.push(Draw::Fill {
+            rect,
+            color: if focused {
+                cursor
+            } else {
+                self.global_colour("Blue2048")
+            },
+        });
+        out.push(Draw::Text {
+            x: rect[0] + rect[2] * 0.5,
+            y: rect[1] + rect[3] * 0.5 - 8.0,
+            scale: 0.5,
+            color: [1.0; 4],
+            border: None,
+            align: Align::Centre,
+            text: button
+                .idstring
+                .as_deref()
+                .map(|id| self.strings.get_or_id(id).to_string())
+                .unwrap_or_default(),
+            wrap_width: Some(rect[2] - 4.0),
+        });
     }
 
     fn draw_touch_slider(

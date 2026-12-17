@@ -951,6 +951,7 @@ pub fn option_defaults() -> oag_ui::frontend::OptionDefaults {
         },
         music: settings.audio.music_volume.percent(),
         sfx: settings.audio.sfx_volume.percent(),
+        music_random: settings.audio.music_order == oag_sound::MusicOrder::Random,
     }
 }
 

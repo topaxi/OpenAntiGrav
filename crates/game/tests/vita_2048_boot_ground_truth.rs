@@ -828,7 +828,7 @@ fn the_race_box_tile_follows_the_authored_grid() {
 /// Presses `button` for one tick and releases it for the next - the same
 /// press-and-release pair every test in this file that drives a single
 /// action uses.
-fn press_release(frontend: &mut frontend::Frontend, input: &mut Input, button: Button) {
+pub(super) fn press_release(frontend: &mut frontend::Frontend, input: &mut Input, button: Button) {
     input.begin_frame(button.bit());
     frontend.update(1.0 / 60.0, input, None);
     input.begin_frame(0);
@@ -837,7 +837,7 @@ fn press_release(frontend: &mut frontend::Frontend, input: &mut Input, button: B
 
 /// `Boot Connect` to `Home`: cross through the movie and the mode grid,
 /// triangle on the campaign shell.
-fn drive_to_home(frontend: &mut frontend::Frontend) {
+pub(super) fn drive_to_home(frontend: &mut frontend::Frontend) {
     assert!(drive_until(
         frontend,
         &[Button::Cross],

@@ -195,6 +195,7 @@ impl Session {
         {
             frontend.set_screen_size(area.value, self.settings.graphics.hud_safe_area);
         }
+        frontend.set_music_order(self.settings.audio.music_order == oag_sound::MusicOrder::Random);
         let hull = self
             .race_options
             .as_ref()

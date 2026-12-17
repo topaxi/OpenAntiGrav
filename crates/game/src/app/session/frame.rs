@@ -767,6 +767,22 @@ impl Session {
                             }
                         }
                     }
+                    // `OptionsAudio`'s music order toggles: the setting every title's options
+                    // row writes, applied to the playlist and saved the tick it moves.
+                    if let Some(random) = stage.frontend.music_order_choice() {
+                        let order = if random {
+                            oag_sound::MusicOrder::Random
+                        } else {
+                            oag_sound::MusicOrder::Sequential
+                        };
+                        if self.settings.audio.music_order != order {
+                            self.settings.audio.music_order = order;
+                            self.audio.set_music_order(order);
+                            if let Err(e) = self.benchmark.save(&self.settings) {
+                                warn!("could not save the music order: {e:#}");
+                            }
+                        }
+                    }
                     // One set of planes and one voice serve every movie the front
                     // end draws, so each is installed on the tick its own screen
                     // is entered - picture and sound together, which is what makes

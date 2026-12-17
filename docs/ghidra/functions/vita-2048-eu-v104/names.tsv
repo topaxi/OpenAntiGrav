@@ -311,6 +311,7 @@
 0x810ef3f8	function	TouchCampaign_ClearCanvasCells	75	campaign-map-projection.md
 0x810ef78c	function	TouchCampaign_ApplyEventStates	70	campaign-map-projection.md
 0x810ef5fe	function	TouchCampaign_PaintChainRings	60	campaign-map-projection.md
+0x813ebb20	function	GameModeSpeedLapRace_GetRecordedResult	85	campaign-map-projection.md
 0x8106fa8c	function	CanvasItem_SetState	80	campaign-map-projection.md
 0x8106fae2	function	CanvasItem_Paint	80	campaign-map-projection.md
 0x8106fbd8	function	CanvasButton_PaintIconAndRing	70	campaign-map-projection.md

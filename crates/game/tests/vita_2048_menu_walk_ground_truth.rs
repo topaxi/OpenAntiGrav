@@ -383,3 +383,216 @@ fn the_map_draws_its_ship_button_from_the_discs_art() {
         "the disc's own line"
     );
 }
+
+/// `Home` comes back to the screen it was opened from, the map or the mode grid, by pad and by
+/// tap, also after a trip through one of its own screens (`options` hands back by a named
+/// redirect through `save_2048_options`, the community page by naming `Home`). The mode grid's
+/// house square is this build's (`docs/formats/2048-frontend.md`, "Between the map, Home and the
+/// mode grid").
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn home_returns_to_the_screen_it_was_opened_from() {
+    let Some(source) = source() else { return };
+    let tap = |walk: &mut Walk, at: (f32, f32)| {
+        assert!(walk.frontend.pointer(&oag_ui::pointer::Pointer {
+            at: Some(at),
+            moved: true,
+            clicked: true,
+            ..Default::default()
+        }));
+        walk.idle(40);
+    };
+    for from_map in [false, true] {
+        let mut walk = Walk::new(&source);
+        walk.reach_mode_grid();
+        if from_map {
+            walk.press(Cross);
+            assert_eq!(walk.state(), w2048::NEW_FE_SHELL);
+        }
+        let origin = walk.state();
+        let house = if from_map {
+            (38.0, 38.0)
+        } else {
+            (922.0, 38.0)
+        };
+        // By pad: help in, back out.
+        walk.press(Triangle);
+        assert_eq!(walk.state(), w2048::HOME, "from {origin}");
+        walk.press(Circle);
+        assert_eq!(walk.state(), origin, "Circle from Home");
+        // By tap: the house in, the tick (bottom right) out.
+        tap(&mut walk, house);
+        assert_eq!(walk.state(), w2048::HOME, "the house on {origin}");
+        tap(&mut walk, (883.0, 480.0));
+        assert_eq!(walk.state(), origin, "the tick on Home");
+        // Through `options` and the community page, each of which returns to `Home` by a named hop.
+        walk.press(Triangle);
+        walk.route(&[Right, Right, Right, Cross]);
+        assert_eq!(walk.state(), w2048::OPTIONS_CAMERA, "from {origin}");
+        walk.route(&[Circle, Circle]);
+        assert_eq!(walk.state(), w2048::HOME, "the options tick");
+        walk.press(Circle);
+        assert_eq!(walk.state(), origin, "Home after the options trip");
+        walk.press(Triangle);
+        walk.route(&[Right, Cross]);
+        assert_eq!(walk.state(), w2048::COMMUNITY_ADHOC_CHECK);
+        walk.press(Cross);
+        assert_eq!(walk.state(), w2048::HOME, "the community tick");
+        walk.press(Circle);
+        assert_eq!(walk.state(), origin, "Home after the community trip");
+    }
+}
+
+/// The hints on the map, `Home` and the mode grid are glyphs in the disc's label face and click
+/// targets that press what they name. Fails if the face loses the drawn stand-in cells or a
+/// screen stops naming a button.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_button_hints_are_click_targets_on_the_discs_face() {
+    let Some(source) = source() else { return };
+    let loaded = boot::load(&options(&source)).expect("the whole boot");
+    let (face, role) = loaded.label_face.clone().expect("the label face");
+    // The substitutes swap into a stand-in cell, so there is one per stand-in only if the face
+    // was given that cell.
+    let xbox = oag_ui::prompt::art_index("xbox-a").expect("the art");
+    for index in 0..oag_2048::prompts::PROMPTS.glyphs.len() {
+        assert!(
+            face.cell(oag_ui::prompt::sub_char(index, xbox)).is_some(),
+            "stand-in {index} has no glyph in the label face"
+        );
+    }
+    let substitution = oag_ui::prompt::Substitution::reading(oag_2048::prompts::PROMPTS);
+    let pressed = |walk: &Walk| {
+        let list = walk.frontend.draw_list();
+        oag_ui::hints::scan(&list, None, &substitution, &|wanted| {
+            (wanted == Some(role)).then(|| oag_ui::hints::Face {
+                atlas: &face,
+                buttons: false,
+                pens: oag_ui::font::Pens::default(),
+            })
+        })
+        .iter()
+        .map(|hint| hint.press)
+        .collect::<Vec<_>>()
+    };
+    use oag_ui::hints::Press::Button as Hint;
+    let mut walk = Walk::new(&source);
+    walk.reach_mode_grid();
+    assert_eq!(pressed(&walk), [Hint(Cross), Hint(Triangle)], "GAME MODE");
+    walk.press(Cross);
+    assert_eq!(walk.state(), w2048::NEW_FE_SHELL);
+    assert_eq!(
+        pressed(&walk),
+        [Hint(Cross), Hint(Circle), Hint(Triangle)],
+        "map"
+    );
+    walk.press(Triangle);
+    assert_eq!(walk.state(), w2048::HOME);
+    assert_eq!(pressed(&walk), [Hint(Cross), Hint(Circle)], "Home");
+}
+
+/// The map's badge strip: the profile's craft emblems and rank shield from the disc's art, a tap
+/// that opens `Profile`, and back to the map. The rank reaches the front end through the fold of
+/// the profile into the map (`boot::reveals2048::refresh`).
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_maps_badge_strip_shows_the_profile_and_a_tap_opens_it() {
+    let Some(source) = source() else { return };
+    let mut walk = Walk::new(&source);
+    let reads = boot::reveals2048::MapReads::of_source(&source.display().to_string())
+        .expect("the source opens");
+    walk.reach_mode_grid();
+    walk.press(Cross);
+    assert_eq!(walk.state(), w2048::NEW_FE_SHELL, "the map");
+    let title =
+        oag_source::title::open_source(&source.display().to_string(), Vec::new(), Vec::new())
+            .expect("the title")
+            .title;
+    boot::reveals2048::refresh(
+        &mut walk.frontend,
+        &reads,
+        title,
+        &oag_game::records::Store::default(),
+        "2048",
+    );
+    walk.idle(180);
+    let list = walk.frontend.draw_list();
+    let sprites_at = |rect: [f32; 4]| {
+        list.iter()
+            .filter(|draw| matches!(draw, Draw::Sprite { rect: at, .. } if *at == rect))
+            .count()
+    };
+    assert_eq!(sprites_at([788.0, 6.0, 64.0, 64.0]), 1, "the team emblem");
+    assert_eq!(sprites_at([748.0, 6.0, 64.0, 64.0]), 1, "the class emblem");
+    assert!(
+        list.iter().any(|draw| matches!(draw,
+            Draw::Sprite { rect, .. } if rect[0] > 854.0 && rect[0] + rect[2] < 898.0)),
+        "the rank shield inside its square"
+    );
+    assert!(walk.frontend.pointer(&oag_ui::pointer::Pointer {
+        at: Some((870.0, 40.0)),
+        moved: true,
+        clicked: true,
+        ..Default::default()
+    }));
+    walk.idle(40);
+    assert_eq!(walk.state(), w2048::PROFILE);
+    walk.press(Circle);
+    assert_eq!(walk.state(), w2048::NEW_FE_SHELL);
+}
+
+/// A reached speed lap's button is grey until the profile holds a run on it and green from then,
+/// medal or none (`GameModeSpeedLapRace` `vtable+0x10`): the rows reach the map through the fold
+/// of the profile (`boot::reveals2048::refresh`).
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn a_speed_lap_with_a_recorded_run_turns_green_on_the_map() {
+    let Some(source) = source() else { return };
+    let mut walk = Walk::new(&source);
+    let reads = boot::reveals2048::MapReads::of_source(&source.display().to_string())
+        .expect("the source opens");
+    walk.reach_mode_grid();
+    walk.press(Cross);
+    assert_eq!(walk.state(), w2048::NEW_FE_SHELL, "the map");
+    let title =
+        oag_source::title::open_source(&source.display().to_string(), Vec::new(), Vec::new())
+            .expect("the title")
+            .title;
+    let (speed_laps, others): (Vec<_>, Vec<_>) = walk
+        .frontend
+        .campaign_events()
+        .iter()
+        .map(|event| (event.name.clone(), event.role))
+        .partition(|(_, role)| *role == oag_title::MapRole::SpeedLap);
+    // Every other event passed, so the speed laps they gate are reached.
+    walk.frontend.refresh_campaign_progress(|name| {
+        others
+            .iter()
+            .any(|(other, _)| other == name)
+            .then_some(oag_ui::frontend::EarnedTier::Pass)
+    });
+    let green =
+        oag_ui::frontend::canvas_prism::tint(oag_ui::frontend::canvas_prism::colours::PASSED);
+    // The speed laps sit in a later season than the map opens on: select one, so it is shown.
+    assert!(walk.frontend.select_campaign_event(&speed_laps[0].0));
+    walk.idle(180);
+    let mut greens = |records: &oag_game::records::Store| {
+        boot::reveals2048::refresh(&mut walk.frontend, &reads, title, records, "2048");
+        walk.idle(2);
+        walk.frontend
+            .draw_list()
+            .iter()
+            .filter(|draw| matches!(draw, Draw::Sprite { color, .. } if *color == green))
+            .count()
+    };
+    let mut records = oag_game::records::Store::default();
+    let before = greens(&records);
+    for (name, _) in &speed_laps {
+        records.record_campaign("2048", name, None, None);
+    }
+    let after = greens(&records);
+    assert!(
+        after > before,
+        "no speed lap turned green: {before} then {after}"
+    );
+}

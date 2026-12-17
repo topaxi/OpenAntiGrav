@@ -150,7 +150,8 @@ ship square stands (padded 10 each side), and both fire the widget's `Redirect` 
 **Seen on the original (Vita3K, a rank 1 save, 2026-12-10).** The button with count 1 and the
 callout, the pointer apex at (88, 66, mid-bob) and the plate (88, 84) to (408, 138): the read
 coordinates to the pixel. **Ours** (2026-12-11) draws the same header and callout at the same pixels;
-the original's frame also carries a profile and rank strip at top right, which ours does not draw.
+the original's frame also carries a profile and rank strip at top right, which ours draws since
+2026-12-17 ([2048-frontend.md](../../../formats/2048-frontend.md), "The map's badge strip").
 
 **The clear, seen on the original (Vita3K, 2026-12-11, one session).** From that map: `Home`, Select
 Team, tap the new Feisar Fighter, back, back: `Home`'s Team tile has no count and the map has no ship
@@ -166,7 +167,7 @@ count estimated by characters, which this front end has no glyph advances for. T
 
 **Not wired**: the rank callout under the same item (`Tut_Rank_FE_Overlay` at rank 1,
 `RESULTS_NEW_RANK` above it, shown for 5 seconds after the rank changes, apex at `x + 860`, shape 2)
-hangs off the profile strip, which ours does not draw. The community and extras badges
+hangs off the profile strip and is not drawn. The community and extras badges
 (`+0x184`, `+0x188`) are zeroed every frame in this build, so they never appear.
 
 ## Omega

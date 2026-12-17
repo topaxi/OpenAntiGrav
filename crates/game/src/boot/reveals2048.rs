@@ -12,7 +12,7 @@
 use oag_tables::mjolnir::campaign::unlocks::{
     Announcement, CardRules, LockedBy, ShipUnlock, Standing, announcements,
 };
-use oag_ui::frontend::{Frontend, Reveal, TeamLock, UnlockCardView};
+use oag_ui::frontend::{Frontend, ProfileRank, Reveal, TeamLock, UnlockCardView};
 
 /// What the disc says about the campaign map and Select Team, read once by the boot.
 #[derive(Debug, Default)]
@@ -69,6 +69,20 @@ pub fn refresh(
         return;
     }
     let ranks = reads.ranks.as_ref();
+    let recorded = frontend
+        .campaign_events()
+        .iter()
+        .filter(|event| {
+            records
+                .campaign_medal(campaign_title, &event.name)
+                .is_some()
+        })
+        .map(|event| event.name.clone())
+        .collect::<Vec<_>>();
+    frontend.set_recorded_events(recorded);
+    if let Some(ranks) = ranks {
+        frontend.set_profile_rank(profile_rank(ranks, records.xp()));
+    }
     refresh_ship_locks(frontend, reads, title, records, campaign_title);
     if !frontend
         .campaign_events()
@@ -90,6 +104,21 @@ pub fn refresh(
     frontend.refresh_campaign_ranks(|event| {
         unlock_all || ranks.is_some_and(|ranks| records.rank_reveals(ranks, event.rank_required))
     });
+}
+
+/// The badge strip's rank and XP bar, `Profile_GetXPRank` and the two thresholds around it.
+fn profile_rank(ranks: &oag_tables::xp::Ranks, xp: u32) -> ProfileRank {
+    let rank = ranks.rank(xp);
+    let (from, to) = (
+        ranks.threshold_xp(rank, xp),
+        ranks.threshold_xp(rank + 1, xp),
+    );
+    let towards_next = if to > from {
+        xp.saturating_sub(from) as f32 / (to - from) as f32
+    } else {
+        0.0
+    };
+    ProfileRank { rank, towards_next }
 }
 
 /// What Select Team shows of the profile: the cells whose craft it has not opened, with their

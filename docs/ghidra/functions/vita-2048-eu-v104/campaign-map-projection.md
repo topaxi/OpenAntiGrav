@@ -192,6 +192,7 @@ map's own tiles, blurred, behind the five tiles (the parked question of
 
 | Address | Name | Conf | Evidence |
 | --- | --- | --- | --- |
+| `0x813ebb20` | `GameModeSpeedLapRace_GetRecordedResult` | 85 | slot `+0x10` of `0x815163f0`, "Speed laps once reached" |
 | `0x810efff6` | `TouchCampaign_SetMapActive` | 70 | Shows or hides 48 named widgets, stores the flag at `+0x168`; on show: clear cells, apply states, reset camera, centre, state 2 |
 | `0x810efc4a` | `TouchCampaign_CentreOnCurrentEvent` | 80 | The arithmetic above; its stored `x, y` read live |
 | `0x810eecb4` | `TouchCampaign_SelectEvent` | 85 | Live target reproduced to 0.05 px |
@@ -577,8 +578,23 @@ landing on them.
 
 **Once reached** the name loop sets ring mode 3 and asks the event's vtable `+0x10`: when it is not
 `0xffff` it calls `GameModeBase_SetProgress(3, 1)` (`+0x70`) and colours the button green
-(`0x817327d0`), else grey (`0x817327cc`). What `+0x10` returns for a speed lap was not read; ours
-takes the colour from the event's own progress.
+(`0x817327d0`), else grey (`0x817327cc`).
+
+**What `+0x10` returns** (2026-12-17, static, confidence 85). `GameMode_SpeedLapRace`'s vtable
+(`0x815163f0`) holds `0x813ebb21` there, `GameModeSpeedLapRace_GetRecordedResult` (`0x813ebb20`):
+with no laps (`+0x18c < 1`, the speed laps) it is the halfword at `+0x448`, the best lap time
+kept on the event, `0xffff` while there is none; `FUN_812c03fc` writes that record when a run
+beats it. With laps (the time trials) it loads the total at `+0x520`. The base class's
+slot (`0x813ea1d5`, `movs r0, #0`) is not the one the speed laps use. So a reached speed lap is
+green once a lap time is recorded on it, whatever it earned, and grey before.
+
+**Ours**: the profile keeps no time per event, so the row an ended run writes on the event stands
+in for the record (**chosen, not measured**: a run that ended with no lap done also turns the
+button green). `Frontend::set_recorded_events`, filled by `boot::reveals2048::refresh`;
+`vita_2048_menu_walk_ground_truth::a_speed_lap_with_a_recorded_run_turns_green_on_the_map`.
+**Omega: ported**: its hosted map runs the same fold (`app/session/hosted_map.rs`,
+`boot::reveals2048::refresh`, tested by the walk above on 2048's data), so its speed laps follow
+this rule too. The slot was not read in Omega's executable.
 
 | Address | Name | Conf | Evidence |
 | --- | --- | --- | --- |
