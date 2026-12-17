@@ -127,6 +127,7 @@ OAG_ONLINE_ZONE_NONE = { text = "AUCUN", human = false }
 OAG_ONLINE_QUEUED = { text = "UNE AUTRE PARTIE COURT : VOUS ÊTES N° %d DANS LA FILE", human = false }
 OAG_ONLINE_COUNTDOWN = { text = "LA COURSE COMMENCE DANS %d", human = false }
 OAG_ONLINE_RACING = { text = "LA COURSE VA COMMENCER", human = false }
+OAG_ONLINE_RUNNING = { text = "LA COURSE EST EN COURS", human = false }
 OAG_ONLINE_NO_CIRCUIT = { text = "VOUS N'AVEZ PAS CE CIRCUIT", human = false }
 OAG_ONLINE_KICK_HINT = { text = "CONFIRMER POUR RETIRER CE JOUEUR DE LA PARTIE", human = false }
 OAG_ONLINE_HOST_RACE_AGAIN = { text = "L'HÔTE VEUT FAIRE UNE AUTRE COURSE", human = false }

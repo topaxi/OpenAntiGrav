@@ -1,7 +1,8 @@
 //! The room: making one, editing it, its rows, and joining another's.
 
 use super::*;
-use crate::online_screen::Held;
+use crate::online_screen::{Held, Viewer};
+use oag_net::wire::online::{Phase, Snapshot};
 
 impl Session {
     /// Opens the hosting port and offers it to the lobby as the host of a room with `settings`,
@@ -398,6 +399,24 @@ impl Session {
 }
 
 impl Online {
+    /// The room as this person reads it, `None` outside one.
+    pub(super) fn room_view(&mut self, held: &Held) -> Option<(Snapshot, Viewer)> {
+        let lobby = self.lobby.as_ref()?;
+        let room = lobby.room.as_ref()?;
+        // The race they came back from is over: the next one starts for them too.
+        if room.phase != Phase::Racing {
+            self.back_from_race = false;
+        }
+        let owner = room.members.first().is_some_and(|m| m.owner)
+            && room.members.first().map(|m| &m.name) == lobby.name.as_ref();
+        let viewer = Viewer {
+            owner,
+            lacks: held.lacks(room, &self.team),
+            back_from_race: self.back_from_race,
+        };
+        Some((room.clone(), viewer))
+    }
+
     /// Sends the pick as the ready while in an open room, and takes a ready back while this
     /// machine lacks what the room picked: the lobby starts no race with a member who is not
     /// ready.

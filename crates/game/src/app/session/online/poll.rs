@@ -338,17 +338,14 @@ impl Session {
         let hub_notice = matches!(online.step, Step::Hub)
             .then(|| online.notice.take().map(|(text, _)| text))
             .flatten();
-        let screen_rows = match (&online.step, &online.lobby) {
-            (Step::List, Some(lobby)) => Some(Rows::Rooms(lobby.rooms.clone())),
-            (Step::Room, Some(lobby)) => lobby.room.as_ref().map(|room| {
-                let owner = room.members.first().is_some_and(|m| m.owner)
-                    && room.members.first().map(|m| &m.name) == lobby.name.as_ref();
-                let viewer = Viewer {
-                    owner,
-                    lacks: held.lacks(room, &online.team),
-                };
-                Rows::Room(Box::new(room.clone()), viewer)
-            }),
+        let screen_rows = match &online.step {
+            Step::List => online
+                .lobby
+                .as_ref()
+                .map(|lobby| Rows::Rooms(lobby.rooms.clone())),
+            Step::Room => online
+                .room_view(&held)
+                .map(|(room, viewer)| Rows::Room(Box::new(room), viewer)),
             _ => None,
         };
         let to_hub = matches!(online.step, Step::Hub) && online.lobby.is_some();

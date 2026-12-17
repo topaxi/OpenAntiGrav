@@ -33,6 +33,7 @@ impl Session {
             editions: Vec::new(),
             team: String::new(),
             pick_sent: false,
+            back_from_race: false,
             asked_list: None,
             notice: None,
             seat_names: Vec::new(),

@@ -655,8 +655,8 @@ fn a_room_says_the_circuit_is_missing_over_its_note_and_phase() {
     let held = Held::new([], Vec::new());
     there.settings.track = r"Data\Environments\02_Track\track.vex".into();
     let viewer = Viewer {
-        owner: false,
         lacks: held.lacks(&there, ""),
+        ..Viewer::default()
     };
     assert_eq!(
         room_hint(&there, viewer, &strings()),

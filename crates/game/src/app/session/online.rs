@@ -90,6 +90,9 @@ pub(crate) struct Online {
     /// A finished race's link, held until the server can have confirmed the finish, and
     /// when the menus took it (`host::Online::return_from_race`).
     parted: Option<(Box<crate::net_play::NetPlay>, Instant)>,
+    /// The menus came back from the race the room is still running: the room then says the
+    /// race runs, not that it starts.
+    back_from_race: bool,
     /// An offer to host was backed out of while the lobby was still checking the port: the
     /// room it may yet make is left, and its refusal is not said.
     withdrawn: bool,

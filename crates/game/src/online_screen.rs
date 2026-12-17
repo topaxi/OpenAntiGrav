@@ -327,6 +327,9 @@ pub fn room_hint(room: &Snapshot, viewer: Viewer, strings: &StringTable) -> Stri
             say(strings, "OAG_ONLINE_COUNTDOWN", "THE RACE STARTS IN %d")
                 .replace("%d", &millis.div_ceil(1000).to_string())
         }
+        Phase::Racing if viewer.back_from_race => {
+            say(strings, "OAG_ONLINE_RUNNING", "THE RACE IS RUNNING")
+        }
         Phase::Racing => say(strings, "OAG_ONLINE_RACING", "THE RACE IS STARTING"),
     };
     let with_note = format!("{} - {}", room.note.to_uppercase(), phase);
@@ -517,6 +520,8 @@ pub struct Viewer {
     pub owner: bool,
     /// What their machine lacks of it.
     pub lacks: Option<Lack>,
+    /// Their menus are back from the race the room is running.
+    pub back_from_race: bool,
 }
 
 #[cfg(test)]

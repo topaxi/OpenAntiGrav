@@ -38,6 +38,7 @@ mod hosting {
             editions: Vec::new(),
             team: String::new(),
             pick_sent: false,
+            back_from_race: false,
             asked_list: None,
             notice: None,
             seat_names: Vec::new(),
@@ -301,5 +302,44 @@ mod hosting {
             online.send_pick(&held(), Default::default());
             assert_eq!(!sent(&mut server).is_empty(), readied, "{mine} {theirs}");
         }
+    }
+
+    /// The line under the title of the room `phase` shows `ada`.
+    fn hint(online: &mut Online, server: &mut Loopback, phase: Phase) -> String {
+        let Message::Room(mut snapshot) = room() else {
+            unreachable!()
+        };
+        snapshot.phase = phase;
+        server.send_lobby(&welcome());
+        server.send_lobby(&Message::Room(snapshot));
+        online.lobby.as_mut().expect("a lobby").poll().expect("up");
+        let (room, viewer) = online.room_view(&held()).expect("in a room");
+        let strings = oag_ui::language::StringTable::from_xml("<Strings/>");
+        crate::online_screen::room_hint(&room, viewer, &strings)
+    }
+
+    #[test]
+    fn the_room_says_the_race_runs_only_to_somebody_back_from_it() {
+        let (mut online, mut server) = in_a_room();
+        let say = |online: &mut Online, server: &mut Loopback, phase| hint(online, server, phase);
+        assert_eq!(
+            say(&mut online, &mut server, Phase::Racing),
+            "THE RACE IS STARTING",
+            "their own race is still loading"
+        );
+        online.return_from_race(None);
+        assert_eq!(
+            say(&mut online, &mut server, Phase::Racing),
+            "THE RACE IS RUNNING"
+        );
+        assert_eq!(
+            say(&mut online, &mut server, Phase::Open),
+            "PRESS START WHEN EVERYONE IS READY"
+        );
+        assert_eq!(
+            say(&mut online, &mut server, Phase::Racing),
+            "THE RACE IS STARTING",
+            "the next race"
+        );
     }
 }
