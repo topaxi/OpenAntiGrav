@@ -45,6 +45,8 @@ pub struct Offer {
     pub zone_tracks: Vec<String>,
     /// Every team a person can pick.
     pub teams: Vec<String>,
+    /// The hull variants the title offers on Ship Select (`oag_title::RaceDefaults`).
+    pub team_variants: Option<&'static oag_title::TeamVariants>,
     /// Every team the title's plugin definition declares: the pool the AI fills the grid from,
     /// which is wider than [`Self::teams`] on a title that declares craft it cannot all race
     /// (2048's HD-era roster), and drawn from by the race's seed.
@@ -61,11 +63,7 @@ impl Offer {
     /// one aside: what Ship Select picks on a title that has them (HD's `Triakis_c1`), each
     /// with its own hull and handling file.
     fn variant_teams(&self) -> Vec<String> {
-        let table = oag_source::title::ALL
-            .into_iter()
-            .find(|title| title.name == self.title)
-            .and_then(|title| title.race.team_variants);
-        let Some(table) = table else {
+        let Some(table) = self.team_variants else {
             return Vec::new();
         };
         let mut ids = Vec::new();
@@ -177,6 +175,7 @@ pub fn offer_of(opened: &mut oag_source::title::Opened) -> Offer {
         },
     );
     Offer {
+        team_variants: title.race.team_variants,
         title: title.name,
         platform: opened.archives.layout.platform.to_string(),
         serial: opened.archives.layout.serial.clone(),

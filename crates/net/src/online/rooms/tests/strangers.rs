@@ -267,6 +267,10 @@ fn a_ship_select_pick_of_a_team_variant_is_taken_and_an_unknown_one_is_not() {
         tracks: vec!["sol2".into()],
         zone_tracks: Vec::new(),
         teams: vec!["Triakis".into()],
+        team_variants: oag_source::title::ALL
+            .into_iter()
+            .find(|title| title.name == HD)
+            .and_then(|title| title.race.team_variants),
         pool: Vec::new(),
         classes: vec!["VENOM".into()],
         modes: vec![oag_race::Mode::SingleRace],
