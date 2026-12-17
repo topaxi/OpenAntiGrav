@@ -158,7 +158,7 @@ impl Session {
             return;
         }
         online.team = team;
-        online.pick_sent = false;
+        online.pick_sent = None;
         let mut failed = false;
         if !editing && online.host_wanted {
             if let Err(e) =
@@ -382,7 +382,7 @@ impl Session {
         }
         let id = room.id;
         lobby.join(id);
-        online.pick_sent = false;
+        online.pick_sent = None;
         online.step = Step::Room;
         self.show_room_screen();
         self.play_navs(Some(Nav::Accept));
@@ -420,7 +420,7 @@ impl Online {
         };
         let me = lobby.name.clone();
         let Some(room) = &lobby.room else {
-            self.pick_sent = false;
+            self.pick_sent = None;
             return;
         };
         let mine = room
@@ -434,13 +434,14 @@ impl Online {
         // A pick is only taken while the room is open: one sent into a room whose race is
         // still running is refused, and would never be sent again.
         match crate::online_screen::pick_to_send(mine, held.lacks(room, &self.team), room.phase) {
-            Some(ready) if !self.pick_sent && !self.team.is_empty() => {
+            // One send of each answer until the room shows what became of it: one update
+            // may carry both that and another person's change.
+            Some(ready) if self.pick_sent != Some(ready) && !self.team.is_empty() => {
                 lobby.ready(&self.team, ready, assist);
-                self.pick_sent = true;
+                self.pick_sent = Some(ready);
             }
-            // One send until the room shows what became of it.
             Some(_) => {}
-            None => self.pick_sent = false,
+            None => self.pick_sent = None,
         }
     }
 

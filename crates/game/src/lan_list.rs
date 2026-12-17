@@ -334,7 +334,11 @@ mod tests {
                 "Assegai",
                 Some("YOU DON'T HAVE THIS CIRCUIT"),
             ),
-            ("", "Assegai_c1", Some("DIFFERENT MODS OR CONTENT")),
+            (
+                "",
+                "Assegai_c1",
+                Some("SOMEONE PICKED A SHIP YOU DON'T HAVE"),
+            ),
         ] {
             let host = Advert {
                 protocol: 1,

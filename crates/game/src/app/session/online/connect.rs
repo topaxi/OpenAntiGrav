@@ -32,7 +32,7 @@ impl Session {
             address: String::new(),
             editions: Vec::new(),
             team: String::new(),
-            pick_sent: false,
+            pick_sent: None,
             back_from_race: false,
             asked_list: None,
             notice: None,

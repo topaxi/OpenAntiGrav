@@ -140,6 +140,7 @@ OAG_ONLINE_COUNTDOWN = { text = "THE RACE STARTS IN %d", human = false }
 OAG_ONLINE_RACING = { text = "THE RACE IS STARTING", human = false }
 OAG_ONLINE_RUNNING = { text = "THE RACE IS RUNNING", human = true }
 OAG_ONLINE_NO_CIRCUIT = { text = "YOU DON'T HAVE THIS CIRCUIT", human = true }
+OAG_ONLINE_NO_SHIP = { text = "SOMEONE PICKED A SHIP YOU DON'T HAVE", human = true }
 OAG_ONLINE_KICK_HINT = { text = "CONFIRM TO REMOVE THIS PERSON FROM THE GAME", human = false }
 OAG_ONLINE_HOST_RACE_AGAIN = { text = "THE HOST WANTS TO RACE AGAIN", human = false }
 OAG_ONLINE_MODE_TWO_ONLY = { text = "Head to Head is for two people", human = false }

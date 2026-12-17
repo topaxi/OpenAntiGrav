@@ -493,7 +493,7 @@ impl Session {
         }
         online.return_from_race(left);
         online.step = Step::Room;
-        online.pick_sent = false;
+        online.pick_sent = None;
         if let Some(stage) = self.stack.menus_mut() {
             stage.menu.push("multiplayer");
             stage.menu.push("online");

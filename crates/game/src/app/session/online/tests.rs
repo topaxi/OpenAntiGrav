@@ -37,7 +37,7 @@ mod hosting {
             address: String::new(),
             editions: Vec::new(),
             team: String::new(),
-            pick_sent: false,
+            pick_sent: None,
             back_from_race: false,
             asked_list: None,
             notice: None,
@@ -301,6 +301,35 @@ mod hosting {
             online.lobby.as_mut().expect("a lobby").poll().expect("up");
             online.send_pick(&held(), Default::default());
             assert_eq!(!sent(&mut server).is_empty(), readied, "{mine} {theirs}");
+        }
+    }
+
+    #[test]
+    fn the_ready_goes_and_comes_back_as_another_persons_ship_changes() {
+        let (mut online, mut server) = in_a_room();
+        online.team = "Feisar".into();
+        server.send_lobby(&welcome());
+        for (theirs, ready) in [("triakis_c1", false), ("Triakis", true)] {
+            // ada is ready, bob switches to a ship she lacks, then back; her own taking
+            // back arrives in the same update as his switch.
+            let Message::Room(mut snapshot) = room() else {
+                unreachable!()
+            };
+            snapshot.members[0].ready = !ready;
+            snapshot.members.push(Member {
+                name: "bob".into(),
+                team: theirs.into(),
+                ready: true,
+                owner: false,
+            });
+            server.send_lobby(&Message::Room(snapshot));
+            online.lobby.as_mut().expect("a lobby").poll().expect("up");
+            online.send_pick(&held(), Default::default());
+            let said = sent(&mut server);
+            assert!(
+                matches!(said[..], [Message::Ready { ready: sent, .. }] if sent == ready),
+                "{theirs}: {said:?}"
+            );
         }
     }
 

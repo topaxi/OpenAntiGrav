@@ -71,7 +71,7 @@ pub(crate) struct Online {
     /// The ship picked for the room, sent as the ready.
     team: String,
     /// The settings of the room being made (CREATE), set when its launch is pressed.
-    pick_sent: bool,
+    pick_sent: Option<bool>,
     asked_list: Option<Instant>,
     /// A message for the screen, shown until the next step replaces it.
     notice: Option<(String, Instant)>,

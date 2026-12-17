@@ -461,4 +461,18 @@ fn check_absent_ships(plain: &str, fury: &str, offer: &Offer, server: &Offer) {
         flown(plain, &params, 600),
         "if these agree, plain HD need not hold back"
     );
+    // Why the first tick is not enough: this variant starts alike and drifts later.
+    let feisar = offer
+        .teams
+        .iter()
+        .find(|team| team.eq_ignore_ascii_case("Feisar"))
+        .expect("Feisar");
+    let (planned, ..) = races(offer).swap_remove(2);
+    let mut params = planned.params;
+    params.people = 2;
+    params.teams = vec![feisar.clone(), format!("{feisar}_c1")];
+    params.team = feisar.clone();
+    let (a, b) = (flown(fury, &params, 600), flown(plain, &params, 600));
+    assert_eq!(a.first(), b.first());
+    assert_eq!(a.iter().zip(&b).position(|(a, b)| a != b), Some(272));
 }

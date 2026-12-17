@@ -33,7 +33,7 @@ impl Lack {
     pub fn line(self, strings: &StringTable) -> String {
         let (id, english) = match self {
             Self::Circuit => ("OAG_ONLINE_NO_CIRCUIT", "YOU DON'T HAVE THIS CIRCUIT"),
-            Self::Ship => ("OAG_LAN_ROW_CONTENT", "DIFFERENT MODS OR CONTENT"),
+            Self::Ship => ("OAG_ONLINE_NO_SHIP", "SOMEONE PICKED A SHIP YOU DON'T HAVE"),
         };
         strings.get_or_fallback(id, english).to_string()
     }
