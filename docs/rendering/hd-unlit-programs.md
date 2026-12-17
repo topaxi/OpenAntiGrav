@@ -645,7 +645,9 @@ the model's `AlphaAnim`, `Shockwave_scalar`, `UV_offset`, `V_Anim`. Fog follows;
 `oag_mesh::mesh::rcs::psp2`'s `weapon_glow` files one glow-table entry per material
 (`PROGRAM_WEAPON_GLOW`) and `weapon_glow.wesl` answers it whole, on the float target, with no alpha
 held to 1. Pinned per material with its file hash by `psp2_weapon_glow_ground_truth`, and over every
-material of the weapon directories by `weapon_glow_ground_truth`.
+material of the weapon directories by `weapon_glow_ground_truth`. The `weapon_glow_rows` override
+compiles the programs out of every model without such a row
+([hires-gpu-levers.md](hires-gpu-levers.md)).
 
 **Where it differs from HD on purpose:**
 
