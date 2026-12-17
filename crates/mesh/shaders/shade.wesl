@@ -1,7 +1,7 @@
 // `lit_texel`, the one fragment shading function every entry point calls.
 
 import package::absorb::{absorb_shading, shield_lit, shield_shading};
-import package::bindings::{behind_glass_tex, emissive_scale, emissive_tint, env_probe_tex, material_row, program_in, rate_from, rate_in, scene, sh_probe_table, shadow_sampler, sky_probe_tex, uniforms};
+import package::bindings::{behind_glass_tex, emissive_scale, emissive_tint, env_probe_tex, material_row, program_in, rate_from, rate_in, scene, sh_probe_table, shadow_sampler, sky_probe_tex, uniforms, weapon_glow_rows};
 @if(!bindless) import package::bindings::{albedo, albedo_sampler, fifth_map, lightmap, pad_mask, sixth_map, wave_map};
 @if(bindless) import package::bindings::{material, samplers, textures};
 import package::flame::{flame_alpha_scale, flame_colour_scale, flame_facing, flame_rim_min, flame_rim_power, flame_rim_scale, flame_shading, flame_speed};
@@ -2264,7 +2264,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     // WGSL's uniformity analysis cannot see is constant per quad, hence this
     // function's `derivative_uniformity` diagnostic - see its own attribute.
     // **Omega's glowing weapon bodies** (`Emissive::program` mode 44, `weapon_glow.wesl`).
-    if program_in(row_scale.z, 44u, 44u) {
+    if weapon_glow_rows != 0.0 && program_in(row_scale.z, 44u, 44u) {
         return weapon_glow(material_row(in.slots), in, n, to_eye);
     }
     // **The Bomb's fireball** (`slots::BOMB_FIRE`, `hd_bombfire_glow` block
