@@ -225,10 +225,12 @@ fn host_archives(options: &Options) -> Result<(oag_assets::Archives, String)> {
 /// a `WO Track` payload the spline parser cannot account for, and a
 /// `handlingstats.xml` with an attribute missing.
 pub fn load(options: &Options) -> Result<Loaded> {
-    match &options.campaign_event {
-        Some(event) => load_event(options, event),
-        None => load_resolved(options),
+    // Events are read in a build that draws; a server is handed none.
+    #[cfg(feature = "view")]
+    if let Some(event) = &options.campaign_event {
+        return load_event(options, event);
     }
+    load_resolved(options)
 }
 
 /// [`load`] once any event's terms are in `options`.

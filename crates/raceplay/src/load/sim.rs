@@ -143,10 +143,11 @@ pub struct SimLoad {
 /// `WO Track` payload the spline parser cannot account for, and a `handlingstats.xml`
 /// with an attribute missing.
 pub fn load_sim(options: &Options) -> Result<SimLoad> {
-    match &options.campaign_event {
-        Some(event) => super::load_event_sim(options, event).map(|(sim, _)| sim),
-        None => sim_phase(options),
+    #[cfg(feature = "view")]
+    if let Some(event) = &options.campaign_event {
+        return super::load_event_sim(options, event).map(|(sim, _)| sim);
     }
+    sim_phase(options)
 }
 
 /// [`load_sim`] once any event's terms are in `options`.
