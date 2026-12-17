@@ -54,6 +54,12 @@ it: [online-lobby.md](../../docs/networking/online-lobby.md), part 12; the roadm
    live (`online-lobby.md` part 16). A player
    who leaves before the last finisher keeps their time on the result and loses their name
    (`online-lobby.md`, the menus' host path); LAN and lobby races do the same.
+2a. **Host over either address family** (wanted before the first release; the lobby's name will have an IPv4 and an IPv6
+   address). Measured: a host with a correct IPv4 port rule is refused when its lobby link is IPv6
+   (`online-lobby.md` part 16). Keep the lobby's rule that it checks only the address an offer came from, and let the
+   client try: reach the lobby over IPv4 first where its name has both, and when the port check fails, offer once more
+   over the other family before saying anything. A guest whose machine has no address of the host's family needs a
+   plain refusal, not a dial that runs out.
 3. **Reachability beyond an opened port** (ADR-0092 decision 2): UPnP/NAT-PMP/PCP first, then
    hole punching (client and listener on one `quinn` endpoint each), then a capped relay.
    Today a host behind a router gets a refusal that names the port and nothing more.

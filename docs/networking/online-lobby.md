@@ -1901,6 +1901,13 @@ reads a confirm time of 500 ms. Such figures are the harness's, not the network'
   UDP PORT 4435: OPEN OR FORWARD IT` and no room was listed. A player-hosted race over the internet is still not run.
 - **IPv4 and IPv6** both reached the lobby (two of two each); one race was run over the IPv4 address. The measurement
   of 2026-11 had found IPv6 only.
+- **A player's machine hosted a race for a lobby elsewhere** (2026-12-17, `502d96aa5c`, Pulse, one lap, two bots on one
+  home network, host port forwarded over IPv4 on the home router). Offered over an IPv4 link, the lobby's check arrived,
+  the guest was handed the home's public address and port, both reached the result and the room, every second checked
+  60 or 61 hashes with 0 bad, and the boards matched. The guest's packets turned round at the home router, so a guest on
+  another home network is still untested.
+- **The same host is refused over IPv6**: `the lobby could not reach you on UDP port`. The lobby checks only the address
+  the offer came from, a dual-stack client reaches the lobby by its IPv6 address, and an ordinary port rule opens IPv4.
 
 ### A race hosted by the phone, inside one network
 
