@@ -345,7 +345,7 @@ impl Session {
                     && room.members.first().map(|m| &m.name) == lobby.name.as_ref();
                 let viewer = Viewer {
                     owner,
-                    lacks: held.lacks(room),
+                    lacks: held.lacks(room, &online.team),
                 };
                 Rows::Room(Box::new(room.clone()), viewer)
             }),

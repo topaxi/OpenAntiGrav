@@ -291,15 +291,15 @@ impl Session {
         let Some(shell) = self.shell.as_ref() else {
             return Default::default();
         };
+        let circuits: Vec<String> = shell
+            .tracks
+            .iter()
+            .chain(&shell.zone_tracks)
+            .map(|(track, _)| track.entry_name())
+            .collect();
         crate::online_screen::Held::new(
-            shell
-                .tracks
-                .iter()
-                .chain(&shell.zone_tracks)
-                .map(|(track, _)| track.entry_name())
-                .collect::<Vec<_>>()
-                .iter()
-                .map(String::as_str),
+            circuits.iter().map(String::as_str),
+            shell.absent_ships.clone(),
         )
     }
 
@@ -423,7 +423,7 @@ impl Online {
         };
         // A pick is only taken while the room is open: one sent into a room whose race is
         // still running is refused, and would never be sent again.
-        match crate::online_screen::pick_to_send(mine, held.lacks(room), room.phase) {
+        match crate::online_screen::pick_to_send(mine, held.lacks(room, &self.team), room.phase) {
             Some(ready) if !self.pick_sent && !self.team.is_empty() => {
                 lobby.ready(&self.team, ready, assist);
                 self.pick_sent = true;
@@ -441,7 +441,7 @@ impl Online {
             && lobby
                 .room
                 .as_ref()
-                .is_none_or(|room| held.lacks(room).is_none())
+                .is_none_or(|room| held.lacks(room, &self.team).is_none())
         {
             lobby.rematch();
         }

@@ -234,7 +234,7 @@ mod hosting {
     const NOT_HELD: &str = r"Data\Environments\Modesto_Heights\track.vex";
 
     fn held() -> crate::online_screen::Held {
-        crate::online_screen::Held::new([HELD])
+        crate::online_screen::Held::new([HELD], vec!["Triakis_c1".into()])
     }
 
     #[test]
@@ -273,6 +273,33 @@ mod hosting {
             joined(&mut online, &mut server, track, false);
             online.rematch(&held());
             assert_eq!(sent(&mut server).len(), asked, "{track}");
+        }
+    }
+
+    /// A Fury variant plain HD does not ship, flown by another person or picked here.
+    #[test]
+    fn a_ship_this_install_lacks_holds_the_ready_back_whoever_picked_it() {
+        for (mine, theirs, readied) in [
+            ("Feisar", "Triakis", true),
+            ("Feisar", "triakis_C1", false),
+            ("Triakis_c1", "Triakis", false),
+        ] {
+            let (mut online, mut server) = in_a_room();
+            online.team = mine.into();
+            let Message::Room(mut snapshot) = room() else {
+                unreachable!()
+            };
+            snapshot.members.push(Member {
+                name: "bob".into(),
+                team: theirs.into(),
+                ready: true,
+                owner: false,
+            });
+            server.send_lobby(&welcome());
+            server.send_lobby(&Message::Room(snapshot));
+            online.lobby.as_mut().expect("a lobby").poll().expect("up");
+            online.send_pick(&held(), Default::default());
+            assert_eq!(!sent(&mut server).is_empty(), readied, "{mine} {theirs}");
         }
     }
 }

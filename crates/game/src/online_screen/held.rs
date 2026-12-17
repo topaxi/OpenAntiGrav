@@ -13,6 +13,8 @@ use oag_ui::language::StringTable;
 pub struct Held {
     /// Every raceable circuit's entry name, Zone's own included.
     tracks: Vec<String>,
+    /// The ship variants this install does not ship.
+    absent_ships: Vec<String>,
 }
 
 /// What this machine lacks of a room.
@@ -20,6 +22,9 @@ pub struct Held {
 pub enum Lack {
     /// The room's circuit.
     Circuit,
+    /// A ship variant somebody in the room picked. Flown without its handling file it would
+    /// drift from everybody else's race.
+    Ship,
 }
 
 impl Lack {
@@ -28,6 +33,7 @@ impl Lack {
     pub fn line(self, strings: &StringTable) -> String {
         let (id, english) = match self {
             Self::Circuit => ("OAG_ONLINE_NO_CIRCUIT", "YOU DON'T HAVE THIS CIRCUIT"),
+            Self::Ship => ("OAG_LAN_ROW_CONTENT", "DIFFERENT MODS OR CONTENT"),
         };
         strings.get_or_fallback(id, english).to_string()
     }
@@ -41,11 +47,21 @@ fn entry(name: &str) -> String {
 }
 
 impl Held {
-    /// The `circuits` this install races, by entry name.
-    pub fn new<'a>(circuits: impl IntoIterator<Item = &'a str>) -> Self {
+    /// The `circuits` this install races, by entry name, and the ship variants it does not
+    /// ship.
+    pub fn new<'a>(circuits: impl IntoIterator<Item = &'a str>, absent_ships: Vec<String>) -> Self {
         Self {
             tracks: circuits.into_iter().map(entry).collect(),
+            absent_ships,
         }
+    }
+
+    /// Whether this install lacks the files of the ship `team`.
+    #[must_use]
+    pub fn lacks_ship(&self, team: &str) -> bool {
+        self.absent_ships
+            .iter()
+            .any(|absent| absent.eq_ignore_ascii_case(team))
     }
 
     /// Whether this install lacks the circuit `track` names. An empty name is the title's
@@ -55,11 +71,17 @@ impl Held {
         !track.is_empty() && !self.tracks.contains(&entry(track))
     }
 
-    /// What this machine lacks of `room`, `None` when it can load its race.
+    /// What this machine lacks of `room`, `None` when it can load its race. `own` is the
+    /// pick this person has yet to send, which the room does not show.
     #[must_use]
-    pub fn lacks(&self, room: &Snapshot) -> Option<Lack> {
-        self.lacks_circuit(&room.settings.track)
-            .then_some(Lack::Circuit)
+    pub fn lacks(&self, room: &Snapshot, own: &str) -> Option<Lack> {
+        if self.lacks_circuit(&room.settings.track) {
+            return Some(Lack::Circuit);
+        }
+        std::iter::once(own)
+            .chain(room.members.iter().map(|m| m.team.as_str()))
+            .any(|team| self.lacks_ship(team))
+            .then_some(Lack::Ship)
     }
 }
 

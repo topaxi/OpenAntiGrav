@@ -387,6 +387,7 @@ fn plain_hd_and_fury_race_alike_on_the_circuits_they_share() {
         (vec![], vec![], vec![]),
         "what plain HD offers and Fury does not"
     );
+    check_absent_ships(&plain, &fury, &offer, &server);
     let (planned, ticks, _) = races(&offer).swap_remove(2);
     let sweep = std::env::var_os("OAG_SWEEP").is_some();
     let mut differed = Vec::new();
@@ -415,4 +416,49 @@ fn plain_hd_and_fury_race_alike_on_the_circuits_they_share() {
     }
     println!("{compared} race(s) compared");
     assert!(differed.is_empty(), "{differed:#?}");
+}
+
+/// The ship variants `source` does not ship, as the game's boot records them.
+fn absent_ships(source: &str) -> Vec<String> {
+    let mut opened = oag_source::title::open_source(source, Vec::new(), Vec::new()).expect("opens");
+    let title = opened.title;
+    let documents =
+        oag_raceplay::catalogue::documents(&mut opened.archives, &[title.plugin_definition]);
+    oag_raceplay::catalogue::raceable_teams(
+        &opened.archives,
+        title.race,
+        oag_raceplay::catalogue::all_teams(&documents),
+    )
+    .into_iter()
+    .flat_map(|team| team.absent_variants)
+    .collect()
+}
+
+/// A client holds back its ready on exactly the variants its install lacks
+/// (`docs/networking/online-lobby.md`, "What a player lacks"): the Fury disc lacks none, plain
+/// HD every Fury one, and a seat flying one there does not race as the disc's does.
+fn check_absent_ships(plain: &str, fury: &str, offer: &Offer, server: &Offer) {
+    assert_eq!(absent_ships(fury), Vec::<String>::new());
+    let absent = absent_ships(plain);
+    assert_eq!(absent.len(), offer.teams.len() * 2, "{absent:?}");
+    assert!(
+        offer.teams.iter().all(|team| !absent.contains(team)),
+        "every team it offers it ships: {absent:?}"
+    );
+    let offered = server.clone().into_offered().teams;
+    assert!(absent.iter().all(|id| offered.contains(id)), "{offered:?}");
+    // The reason to hold back: the load takes such a seat and flies it differently.
+    let (mut params, ..) = {
+        let (planned, ticks, to_the_finish) = races(offer).swap_remove(2);
+        (planned.params, ticks, to_the_finish)
+    };
+    params.track = offer.tracks[0].clone();
+    params.people = 2;
+    params.teams = vec![offer.teams[0].clone(), format!("{}_c1", offer.teams[0])];
+    params.team = params.teams[0].clone();
+    assert_ne!(
+        flown(fury, &params, 600),
+        flown(plain, &params, 600),
+        "if these agree, plain HD need not hold back"
+    );
 }

@@ -640,7 +640,7 @@ fn viewer(owner: bool) -> Viewer {
 
 #[test]
 fn a_room_on_a_circuit_this_install_lacks_is_dimmed_and_says_so() {
-    let held = Held::new([r"Data\Environments\01_Track\track.vex"]);
+    let held = Held::new([r"Data\Environments\01_Track\track.vex"], Vec::new());
     let mut screen = Join::new(Labels::read_online_list(&strings()), 16).as_list();
     let rooms = [room(1, "ada", 1, true)];
     fill_list(&mut screen, &rooms, &strings(), &|_| None, Some(&held));
@@ -652,11 +652,11 @@ fn a_room_on_a_circuit_this_install_lacks_is_dimmed_and_says_so() {
 #[test]
 fn a_room_says_the_circuit_is_missing_over_its_note_and_phase() {
     let mut there = snapshot_of(1, 8, Phase::Open);
-    let held = Held::new([]);
+    let held = Held::new([], Vec::new());
     there.settings.track = r"Data\Environments\02_Track\track.vex".into();
     let viewer = Viewer {
         owner: false,
-        lacks: held.lacks(&there),
+        lacks: held.lacks(&there, ""),
     };
     assert_eq!(
         room_hint(&there, viewer, &strings()),
