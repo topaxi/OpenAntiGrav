@@ -2,7 +2,7 @@
 status: blocked-maintainer
 titles: [all]
 updated: 2026-12-17
-summary: "Online server roadmap: three versions (reconnect, several rooms with crash resume, cheaper rooms) wait on eight ranked decisions"
+summary: "Online server roadmap: race slots landed; open are the host protocol, journal resume and cheaper rooms"
 categories: [tooling]
 ---
 

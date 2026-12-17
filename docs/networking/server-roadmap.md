@@ -827,17 +827,41 @@ with whatever else ran on it; not a 1 vCPU host).
 | | Unrestricted | Pinned to one core |
 | --- | --- | --- |
 | Tick rate, race 1 / race 2 | 60.00 / 60.00 a second | 60.00 / 60.00 |
-| Longest gap between race 1's once-a-second lines, 6 s from race 2's launch | 1.000 s, 0 repeated, 0 late | 1.002 s, 0 repeated, 0 late |
+| Race 2 from launch to listening | 0.09 s | 0.15 s |
+| Race 1's two clients, ticks 1850 to 2150 (race 2 loads at about 1950): confirm / jitter / stalls | 49.9 ms flat / 0.1 ms / 0 | 66.3 to 66.7 ms / 1.9 ms / 0 |
+| The same clients over the rest of the race after tick 120: confirm / jitter / stalls | 49.9 to 96.4 ms / 36 ms / 0 | 49.7 to 66.7 ms / 2.7 ms / 0 |
 | Repeated / late inputs, race 1 and race 2 over the whole race | 121 / 2 and 2 / 1 | 22 / 8 and 28 / 7 |
 | Bad state hashes, four clients | 0 | 0 |
 | CPU while both raced (26 s), lobby + race + race | 0.5 + 2.5 + 2.7 = 5.7 % of a core | 0.5 + 3.2 + 3.0 = 6.7 % |
 | Peak resident, lobby / each race | 16.7 / 35.4 to 37.4 MB | 16.5 / 35.0 to 37.3 MB |
 | Largest sum of all processes, resident / `Pss` | 89 / 62 MB | 89 / 62 MB |
 
-So a race loading beside a running one cost the running one nothing that shows at one line a
-second (a single late tick would not show in it; the repeated and late counts would). The
-repeated inputs are clients falling behind on the busy machine, in bursts away from the load.
+So a race loading beside a running one did not show in the running race: its clients' confirm
+time, jitter and stall count in the seconds of the load are flat. Read a server stall there,
+not in the server's repeated and late counts: the server catches a stall up with back-to-back
+ticks on inputs that arrived meanwhile, which counts neither. The repeated inputs are clients
+falling behind on the busy machine, in bursts away from the load. The image was in the page
+cache, so the load was short; a cold load on a small host was not tried.
 Not measured: a 1 vCPU host, three slots, more than two people a room, HD or 2048.
+
+To repeat it (`cargo build --release -p oag-net --bin oag-server` and `-p oag-game`; `$D` a
+fresh directory; `OAG_MODS` set to an empty directory, or the game's built-in mods make the
+lobby refuse the room; each game process with its own `XDG_*_HOME`):
+
+```sh
+RUST_LOG=warn,oag_net=debug oag-server lobby --image IMAGE --race-slots 2 --max-ticks 3600 \
+    --listen 127.0.0.1:60740 --race-listen 127.0.0.1:60741 --hash-out $D/lobby.hash
+# each client: oag-game IMAGE --no-audio --net-bot --size 640x360 --online 127.0.0.1:60740 \
+#   --lobby-hash @$D/lobby.hash --screenshot $D/NAME.png --ticks 4200 and:
+#   Ada  --online-name Ada --online-team Feisar  --online-create --online-track 'Data\Environments\01_Track\track.vex'
+#   Bob  --online-name Bob --online-team Qirex   --online-room 1
+#   30 s after Ada: Cy  --online-name Cy --online-team Assegai --online-create --online-track ...
+#   3 s later:      Dee --online-name Dee --online-team Piranha --online-room 2
+```
+
+Team names must be ones the title has. Server CPU and memory are `/proc/PID/stat` fields 14 and
+15, `VmRSS` and `Pss` of the lobby and its children; the server's once-a-second lines in its log
+give ticks against wall time, the clients' `net: tick` lines the confirm time and stalls.
 
 ### What each version needs
 
