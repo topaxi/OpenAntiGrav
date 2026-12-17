@@ -5,7 +5,7 @@
 //! **`#[ignore]`d and never run in CI**: it needs the extracted Vita package.
 
 use oag_core::math::Vec3;
-use oag_gameplay::cue::{Cue, CueEvent};
+use oag_gameplay::cue::{ContactCue, ContactSurface, Cue, CueEvent};
 use oag_sound::sfx::{Banks, RaceFrame};
 use oag_tables::weapons::Weapon;
 use oag_weapons::projectile::{Projectile, Projectiles};
@@ -111,12 +111,27 @@ struct Scene {
     player: f32,
     /// How far slot 1 is from the ear at `t` seconds.
     craft: fn(f32) -> f32,
+    /// How far to the right of the ear both craft are.
+    side: f32,
+    /// Whether the player looks from inside their craft.
+    cockpit: bool,
     /// How far its rocket is, until it ends.
     rocket: Option<fn(f32) -> Option<f32>>,
 }
 
 /// The level of each 100 ms of `scene`, and how long it sounds in milliseconds.
 fn hear(sounds: &Banks, scene: &Scene, name: &str) -> (Vec<f32>, usize) {
+    let (samples, rate) = mix(sounds, scene, name);
+    let levels = samples
+        .chunks(rate / 10 * 2)
+        .map(|w| (w.iter().map(|s| s * s).sum::<f32>() / w.len() as f32).sqrt())
+        .collect();
+    let end = samples.iter().rposition(|s| s.abs() > 0.5 / 32_768.0);
+    (levels, end.map_or(0, |at| at / 2 * 1_000 / rate))
+}
+
+/// `scene`'s mix, interleaved stereo, and its sample rate.
+fn mix(sounds: &Banks, scene: &Scene, name: &str) -> (Vec<f32>, usize) {
     const TICKS: usize = 5 * 60;
     let dir = oag_testdata::scratch::dir("emitter-ranges-2048");
     let wav = std::env::var_os("OAG_EMITTER_RANGES_WAV").map_or_else(
@@ -134,8 +149,8 @@ fn hear(sounds: &Banks, scene: &Scene, name: &str) -> (Vec<f32>, usize) {
     for tick in 0..TICKS {
         let t = tick as f32 / 60.0;
         let mut craft = [None; oag_gameplay::MAX_SHIPS];
-        craft[0] = Some((Vec3::new(0.0, 0.0, -scene.player), 0.0));
-        craft[1] = Some((Vec3::new(0.0, 0.0, -(scene.craft)(t)), 0.0));
+        craft[0] = Some((Vec3::new(scene.side, 0.0, -scene.player), 0.0));
+        craft[1] = Some((Vec3::new(scene.side, 0.0, -(scene.craft)(t)), 0.0));
         let mut projectiles = Projectiles::new().slots;
         if let Some(at) = scene.rocket.and_then(|rocket| rocket(t)) {
             projectiles[0] = Projectile {
@@ -146,7 +161,20 @@ fn hear(sounds: &Banks, scene: &Scene, name: &str) -> (Vec<f32>, usize) {
                 ..projectiles[0]
             };
         }
-        let cues = (tick == 0).then(|| CueEvent::new(scene.cue, scene.slot));
+        let cues = (tick == 0).then(|| match scene.cue {
+            Cue::Collision | Cue::CollisionShield | Cue::Grind | Cue::GrindShield => {
+                CueEvent::contact(
+                    scene.cue,
+                    scene.slot,
+                    ContactCue {
+                        severity: 1,
+                        surface: ContactSurface::Track,
+                        volume: 0.5,
+                    },
+                )
+            }
+            cue => CueEvent::new(cue, scene.slot),
+        });
         audio.race_tick(RaceFrame {
             banks: sounds,
             emitters: &emitters,
@@ -166,7 +194,7 @@ fn hear(sounds: &Banks, scene: &Scene, name: &str) -> (Vec<f32>, usize) {
             thrusts: Default::default(),
             leans: Default::default(),
             speed_class: None,
-            internal_view: false,
+            internal_view: scene.cockpit,
             projectiles,
             running: true,
             shielded: Default::default(),
@@ -188,12 +216,7 @@ fn hear(sounds: &Banks, scene: &Scene, name: &str) -> (Vec<f32>, usize) {
         .map(|b| f32::from(i16::from_le_bytes(*b)) / 32_768.0)
         .collect();
     let rate = audio.output().sample_rate() as usize;
-    let levels = samples
-        .chunks(rate / 10 * 2)
-        .map(|w| (w.iter().map(|s| s * s).sum::<f32>() / w.len() as f32).sqrt())
-        .collect();
-    let end = samples.iter().rposition(|s| s.abs() > 0.5 / 32_768.0);
-    (levels, end.map_or(0, |at| at / 2 * 1_000 / rate))
+    (samples, rate)
 }
 
 /// The same scene with the law and without it, printed for a reader.
@@ -217,6 +240,8 @@ fn a_rocket_that_flies_away_is_silent_past_three_hundred() {
         cue: Cue::Rocket,
         slot: 1,
         player: 0.0,
+        side: 0.0,
+        cockpit: false,
         craft: |_| 10.0,
         rocket: Some(|t| Some(10.0 + 140.0 * t)),
     };
@@ -236,6 +261,8 @@ fn a_launch_rides_its_rocket_and_ends_with_it_out_of_range() {
         cue: Cue::Rocket,
         slot: 1,
         player: 0.0,
+        side: 0.0,
+        cockpit: false,
         craft: |_| 10.0,
         rocket: Some(|t| Some(10.0 + 1_000.0 * t)),
     };
@@ -258,6 +285,8 @@ fn a_rival_that_fires_and_drives_off_is_silent_past_a_hundred_and_twenty_five() 
             cue,
             slot: 1,
             player: 0.0,
+            side: 0.0,
+            cockpit: false,
             craft: |t| 20.0 + 100.0 * t,
             rocket: None,
         };
@@ -284,6 +313,8 @@ fn a_rival_that_stays_in_range_plays_out_and_follows_the_distance() {
         cue: Cue::QuakeLaunch,
         slot: 1,
         player: 0.0,
+        side: 0.0,
+        cockpit: false,
         craft: |t| (30.0 + 50.0 * t).min(115.0),
         rocket: None,
     };
@@ -319,6 +350,8 @@ fn a_destroyed_craft_is_heard_exploding_the_players_dry_and_a_rivals_in_its_rang
         cue,
         slot,
         player,
+        side: 0.0,
+        cockpit: false,
         craft: rival,
         rocket: None,
     };
@@ -403,4 +436,93 @@ fn a_destroyed_craft_is_heard_exploding_the_players_dry_and_a_rivals_in_its_rang
         unranged.1, 0,
         "the control is heard at 500 without the table"
     );
+}
+
+/// RMS of the left and of the right channel over the whole mix.
+fn channels(samples: &[f32]) -> [f32; 2] {
+    let pairs = samples.as_chunks::<2>().0;
+    std::array::from_fn(|side| {
+        (pairs.iter().map(|p| p[side] * p[side]).sum::<f32>() / pairs.len() as f32).sqrt()
+    })
+}
+
+/// The local player's contacts are posted to the manager (`0x81263db8`, from `FUN_811c5c3a`):
+/// full level and centred wherever the craft is. A rival's ride its emitter.
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn the_players_own_contacts_are_centred_and_a_rivals_are_placed() {
+    if sounds(true).is_none() {
+        return;
+    }
+    for cue in [
+        Cue::Collision,
+        Cue::CollisionShield,
+        Cue::Grind,
+        Cue::GrindShield,
+    ] {
+        let heard = |slot, ahead: f32, side: f32| {
+            let scene = Scene {
+                cue,
+                slot,
+                player: ahead,
+                craft: if ahead > 50.0 { |_| 100.0 } else { |_| 10.0 },
+                side,
+                cockpit: false,
+                rocket: None,
+            };
+            // A bank remembers what it last drew, so every play gets its own.
+            let sounds = sounds(true).expect("the package");
+            channels(&mix(&sounds, &scene, "contact").0)
+        };
+        let own = heard(0, 10.0, 20.0);
+        println!("{cue:?} own at the side: {own:?}");
+        assert!(own[0] > 0.0, "{cue:?} is silent");
+        assert_eq!(own[0], own[1], "{cue:?}: the player's own is off centre");
+        assert_eq!(own, heard(0, 5_000.0, 20.0), "{cue:?} follows the distance");
+        // A rival posts `.COLLISIONS` alone.
+        if cue == Cue::Collision {
+            let ahead = heard(1, 10.0, 0.0);
+            let right = heard(1, 10.0, 20.0);
+            let far = heard(1, 100.0, 0.0);
+            println!("rival ahead {ahead:?}, right {right:?}, far {far:?}");
+            assert!(
+                right[1] > right[0] * 1.5,
+                "a rival is not placed: {right:?}"
+            );
+            assert!(
+                far[0] < ahead[0] * 0.5,
+                "a rival does not fall with distance"
+            );
+            // Centred without an emitter is 3 dB over the pan law's centre of a placed one.
+            let gain = own[0] / ahead[0];
+            assert!((1.3..1.5).contains(&gain), "{gain}");
+        }
+    }
+}
+
+/// From inside the craft its own emitter holds perspective 0, so the player's Cannon keys the
+/// pair hard to each side where the outside camera has it at 30 and 330 degrees. A rocket is on
+/// an emitter of its own, which holds 0 from either camera.
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn the_cockpit_hears_its_own_crafts_cues_as_the_craft_emitter_holds_them() {
+    if sounds(true).is_none() {
+        return;
+    }
+    let heard = |cue, slot, cockpit| {
+        let scene = Scene {
+            cue,
+            slot,
+            player: 10.0,
+            craft: |_| 10.0,
+            side: 0.0,
+            cockpit,
+            rocket: None,
+        };
+        let sounds = sounds(true).expect("the package");
+        mix(&sounds, &scene, "cockpit").0
+    };
+    assert_ne!(heard(Cue::Cannon, 0, false), heard(Cue::Cannon, 0, true));
+    assert_eq!(heard(Cue::Cannon, 1, false), heard(Cue::Cannon, 1, true));
+    assert_eq!(heard(Cue::Rocket, 0, false), heard(Cue::Rocket, 0, true));
 }

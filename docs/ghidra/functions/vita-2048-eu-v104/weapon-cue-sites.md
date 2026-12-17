@@ -94,3 +94,53 @@ Plasma launcher `FUN_0138ab50` has no mode-id branch ([wwise-cues.md](../ps4-ome
 posts the `NGP_` spelling in every mode, so the mode split is 2048's alone. The four silent names agree
 with Omega (never posted); `MISSILEEXPWALL` is the one cue 2048 posts that does not resolve in its event
 bank and Omega's does (`GAME_VR` through the `Weapons_NGP` Wwise bank).
+
+## Which emitter (2026-12-17)
+
+A weapon list guards its voices on cue variable 2, the listener's perspective. Every frame an emitter copies its
+four variables (`+0x8c` to `+0x98`) into each of its voices, so the value is the emitter's that
+`Sound_PostCue`'s second argument names. Static reading, v1.04; nothing captured live.
+
+**Who writes variable 2** (confidence 85). `SoundEmitter_Init` (`0x81260924`) zeroes all four. A scan of every
+`str`/`vstr` to an offset `0x94` finds three that store a perspective into an emitter: `0x812c8530` (the gearbox's,
+[gearbox.md](gearbox.md)) and `0x812cd218` / `0x812cef56`, both into the craft's own, `ship+0x5580`. The value
+is set at `0x812cd1dc` to `0x812cd206` (and again at `0x812cef2e`): `2`, then for the player's craft alone `0`
+with the camera inside it (the same branch calls `0x81265064(1)`, the internal-view flag) and `1` otherwise. The
+scan cannot show that no other `+0x94` store reaches an emitter through a differently typed pointer.
+The one other store to an emitter's variables the sound layer makes, `0x81260378`, writes variable 0 alone.
+
+The craft's per-frame write is gated (`0x812cd1c4`, `0x812cef16`): it needs `*(*(ship+0x5640)+0x564) == 1`
+and `0x810016e8` false. What `+0x564` holds is **unread**. While the gate fails the emitter keeps the 0
+`SoundEmitter_Init` wrote, for a rival too; the port takes the gate as passing whenever a weapon is fired.
+
+The bomb and mine rows are cues this port does not play from 2048's table.
+
+A post with no emitter (`Sound_PlayByName`, `0x81263db8`) copies variables only from a non-null pointer, and
+the calls below pass none, so it reads `0`.
+
+| Cue | Site | Emitter | Variable 2: own / another craft | Conf. |
+| --- | --- | --- | --- | ---: |
+| `NGP_Cannonfire`, `NGP_CannonHeavy` | `0x811dda50` (vtable `0x815121c8`) | the craft's ([emitter-range.md](emitter-range.md)) | 1, cockpit 0 / 2 | 80 |
+| `SHURIKEN` | `0x8120923a`; its caller `0x81209bae` passes `ship+0x5580` | the craft's | 1, cockpit 0 / 2 | 90 |
+| `QUAKELAUNCH` | `0x811c9f28`, `0x812cf948`; `0x811e841c` from `0x811e8eea` | the craft's at all three | 1, cockpit 0 / 2 | 90 |
+| `MINELAUNCH` | `0x811f3754`, `r0` loaded at `0x811f35ae` | the craft's | 1, cockpit 0 / 2 | 90 |
+| `QUAKEHIT`, `REPULSOR`, `NGP_LEACH`, `NGP_LEACHFAIL`, `~SHIELD`, `~SHIP_ONFIRE` | [emitter-range.md](emitter-range.md) | the craft's | 1, cockpit 0 / 2 | 80 |
+| `NGP_Turbo`, another craft's | `0x81272bd4`, `0x81272ee8` | the craft's | - / 2 | 90 |
+| `NGP_Turbo`, the player's | the same two, through `0x811b58cc` with a null variables word | none | 0 | 88 |
+| `NGP_DenyWeapon` | `0x81196416` | none | 0 (player only) | 90 |
+| `NGP_Absorb` | `0x811b59cc` ([handler-modulators.md](handler-modulators.md)) | none | 0 (player only) | 85 |
+| `ROCKET`, `~ROCKETTVL` | `0x81203e52`, the object at `+0x50` | the rocket's own | 0 / 0 | 85 |
+| `NGP_MissileFire`, `~NGP_MissileTravel` | `0x811f5992`, `+0x5c` | the missile's own | 0 / 0 | 88 |
+| `NGP_Plasma` | `0x811fcb40`, `+0x60` | the bolt's own | 0 / 0 | 85 |
+| the travel loops and hit cues of the shots, `~QUAKETRAVEL`, `~NGP_LEACHATTACH`, `NGP_LEACHENERGY` | [emitter-range.md](emitter-range.md), "Who uses which range" | their own | 0 / 0 | 80 |
+| `EXPLBIG_PC` / `EXPLBIG` | `0x811bc2bc` | none / its own, `+0x5598` | 0 / 0 (neither list guards on it) | 88 |
+| `NGP_BombExplode`, `NGP_BombExplode_PC` | `0x811db7f6`, `0x811fb30a` (object `+0x4c`) | the bomb's own, the `_PC` spellings too | 0 / 0 | 85 |
+| `BOMBEXPL`, `BOMBEXPL_PC`, `MINEEXPL` | `0x811e2d36`, `0x811e6ebc` (object `+0x4c`, `+0x48`) | the object's own | 0 / 0 | 85 |
+
+**Against HD's table** (`CueTables::variables`), which 2048 inherited until this reading: the two agree for every
+outside camera. They differ from **inside the craft**, where the craft's emitter holds 0 and HD's table knows no
+cockpit, and on the two explosion cues, whose lists do not guard on the variable. The port takes the emitter from
+`oag_title::HashedCues::emitters`, 2048's own rows (`crates/2048/src/race/emitter_ranges.rs`).
+
+**Omega: checked, differs.** Omega authors the player's version as separate Wwise events (`_PC`), so it has no
+perspective variable to read off an emitter ([wwise-cues.md](../ps4-omega-eu/wwise-cues.md)).

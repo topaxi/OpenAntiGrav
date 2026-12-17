@@ -18,6 +18,7 @@ pub const WEAPON_CUES: &HashedCues = &HashedCues {
     bank: r"Data\audio\sound\Weapons_NGP.bnk",
     // 240 Hz, `Scream_RunMasterTicks` (`countdown-voice.md`).
     list_tick: oag_title::SequenceTick::Vita,
+    emitters: Some(super::emitter_ranges::EMITTER_RANGES),
     cues: &[
         ("NGP_DenyWeapon", Plays("NGP_DenyWeapon")),
         ("ABSORB", Plays("NGP_Absorb")),

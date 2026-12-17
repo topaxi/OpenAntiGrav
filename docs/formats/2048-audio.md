@@ -269,17 +269,24 @@ variables are copied into each voice and the craft emitter's per-frame word is 0
 | Voices at perspective 0 / 1 / 2 | Cues |
 | --- | --- |
 | the same at all three | `NGP_Plasma` (pair 90/270), `~NGP_Plasmatvl` (two loops, 0), `ROCKEXPLSHIP` (6), `CANNONEXPLWALL` (2), `QUAKELAUNCH` (3 at 0), `~QUAKETRAVEL` (loops 90, 270; the first 63 ms late), `NGP_LEACHFAIL` (4), `NGP_LEACHENERGY` (7), `REPULSOR` (8, over 0.88 s) |
-| a pair at 90/270 at perspective 0, a pair at 30/330 at 1, centred voices at 2 | `NGP_DenyWeapon`, `NGP_Turbo`, `ROCKET`, `NGP_Cannonfire`, `NGP_CannonHeavy`, `NGP_MissileFire`, `~NGP_MissileTravel`, `SHURIKEN`, `MINELAUNCH` (8 voices at 230/130/150/210 degrees and others, then 60/300, then all 0), and `~SHIELD` (loops 90/270/330, 0/300/60, two at 0), `NGP_Absorb` |
+| a pair at 90/270 at perspective 0, a pair at 30/330 at 1, centred voices at 2 | `NGP_DenyWeapon`, `NGP_Turbo`, `ROCKET`, `NGP_Cannonfire`, `NGP_CannonHeavy`, `NGP_MissileFire`, `~NGP_MissileTravel`, `MINELAUNCH` (8 voices at 230/130/150/210 degrees and others, then 60/300, then all 0), and `~SHIELD` (loops 90/270/330, 0/300/60, two at 0), `NGP_Absorb` |
+
+`SHURIKEN` is the exception: the 30/330 pair at perspective 0, one centred voice at 1 and at 2.
 
 A list's perspective 3 authors silence for the guarded ones; nothing posts it.
 
-Which perspective a cue is played at is HD's table (`CueTables::variables`): the projectile's own cues
-(`PLASMA`, `ROCKET`, `MISSILE` and their travel and hit cues) at 0, a cue riding a craft at 1 for the player's craft and 2
-for another's, `Turbo` at 0 for the player. **Inherited from HD, not read on the Vita** (the first argument of each launcher's
-`Sound_PostCue`, which emitter it names, is unread: recipe `docs/ghidra/functions/vita-2048-eu-v104/weapon-cue-sites.md`, the 104 call sites,
-read the emitter at each weapon one). The Missile's guard at 0 is the same inheritance (confidence 60, unchanged).
-`ABSORB` is read: it is posted with no emitter and no variables, so at 0. The player's own version is built for every cue (`Banks::voices_for`); the player hears the chase pair of the Cannon and the Cannon's
-heavy shot where another craft's is one centred voice.
+**Which perspective a cue is played at is its emitter's** (2026-12-17, read on the Vita:
+[weapon-cue-sites.md](../ghidra/functions/vita-2048-eu-v104/weapon-cue-sites.md), "Which emitter"). The craft's own
+emitter holds 0 from the cockpit, 1 from outside for the player and 2 for another craft; a projectile's, an
+explosion's and a post with no emitter hold 0. So the player's Cannon (and the heavy shot) is the 30/330 pair
+from the chase camera, the 90/270 pair from the cockpit and one centred voice on a rival; `SHURIKEN` is one
+centred voice from the chase camera and the 30/330 pair from the cockpit, which is what its list says at 1 and
+at 0; `NGP_Turbo` and `NGP_DenyWeapon` are the 90/270 pair for the player from either camera; the Rocket,
+Missile and Plasma are on emitters of their own and sound the same from every seat. `~SHIELD` holds one of three
+loop sets. Before this the port used HD's table, which gives the same answer from every outside camera and
+knows no cockpit. Tests: `a_weapon_cue_reads_the_perspective_of_the_emitter_it_is_posted_on`,
+`the_cockpit_hears_its_own_crafts_cues_as_the_craft_emitter_holds_them`. The offline mix of a 60 s race holding
+thrust and a 25 s autopilot race is byte-identical before and after (chase camera).
 
 Walked and played now (a test per cue names the voices: `a_weapon_cue_whose_list_keys_several_voices_plays_all_of_them`): `NGP_DenyWeapon`,
 `NGP_Turbo`, `NGP_Plasma`, `~NGP_Plasmatvl`, `ROCKET`, `ROCKEXPLSHIP`, `NGP_Cannonfire`, `NGP_CannonHeavy`, `CANNONEXPLWALL`,
@@ -475,3 +482,11 @@ The tree reader follows hashed children only for these cues (`Bank::cue_tree_sou
 Which sound the event cue picks: small for severity 0, medium for 1, a ship's large is the medium and
 a wall's the large (`Collide_L_1`). Perspective 1 and 2 pick the same child. Omega: checked,
 applies, not wired (its events are Wwise switches set once per race).
+
+**Where the player's are heard from** (2026-12-17): posted to the manager with no emitter, so centred;
+a rival's ride its emitter in the authored range
+([emitter-range.md](../ghidra/functions/vita-2048-eu-v104/emitter-range.md), "The player's own contacts",
+which also records the one-sided angle the port does not play). Omega: **checked, differs**: the player's
+contacts are their own `_`-prefixed Wwise events on slot 0 (`_COLLISIONS_1`, `_GRIND`,
+[wwise-cues.md](../ghidra/functions/ps4-omega-eu/wwise-cues.md)), so where they are heard from is the
+event's to author; this port places no Omega cue from an emitter table.

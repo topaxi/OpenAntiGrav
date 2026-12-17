@@ -111,6 +111,8 @@ pub(super) enum Carrier {
     Craft(Range),
     /// An emitter that stands where the cue was raised.
     Point(Range),
+    /// The emitter of another craft that raised it; the local player's has none.
+    CraftUnlessPlayer(Range),
     /// No emitter: posted straight to the manager, full level and centred.
     Manager,
     /// The projectile the cue launches.
@@ -155,6 +157,7 @@ impl Ranges {
             let (_, emitter) = table.cues.iter().find(|(name, _)| *name == cue.name())?;
             let carrier = match *emitter {
                 CueEmitter::Craft => Carrier::Craft(named(table.craft)),
+                CueEmitter::CraftUnlessPlayer => Carrier::CraftUnlessPlayer(named(table.craft)),
                 CueEmitter::Own(name) => Carrier::Point(named(name)),
                 CueEmitter::CraftOwn(name) => Carrier::Craft(named(name)),
                 CueEmitter::Manager => Carrier::Manager,
@@ -191,7 +194,9 @@ impl Banks {
     pub fn range(&self, cue: Cue) -> Option<Range> {
         Some(match self.carrier(cue)? {
             Carrier::Manager => return None,
-            Carrier::Craft(range) | Carrier::Point(range) => range,
+            Carrier::Craft(range) | Carrier::Point(range) | Carrier::CraftUnlessPlayer(range) => {
+                range
+            }
             Carrier::Shot(shot) => shot.flying,
         })
     }

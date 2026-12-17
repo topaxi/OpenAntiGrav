@@ -5,7 +5,7 @@
 //! (`docs/ghidra/functions/vita-2048-eu-v104/emitter-range.md`, "Who uses which range"). The
 //! numbers are the disc's and are read from it; what is here is which call site takes which row.
 
-use oag_title::CueEmitter::{Craft, CraftOwn, Manager, Own, Shot};
+use oag_title::CueEmitter::{Craft, CraftOwn, CraftUnlessPlayer, Manager, Own, Shot};
 use oag_title::{CueEmitter, EmitterRange, EmitterRanges, ShotEmitter};
 
 /// `SoundEmitter_Init` (`0x81260924`): an emitter nothing else has given a range.
@@ -84,10 +84,13 @@ const CUES: &[(&str, CueEmitter)] = &[
     ("EXPLBIG", CraftOwn("ShipExplodeNPC")),
     ("~SHIP_ONFIRE", Craft),
     ("~SHIELD", Craft),
-    ("TURBO", Craft),
+    // The player's own goes to the manager (`0x811b58cc`), a rival's rides its craft.
+    ("TURBO", CraftUnlessPlayer),
     ("WEAPONPICKUP", Craft),
-    (".COLLISIONS", Craft),
-    (".COLLSHIELD", Craft),
-    (".GRIND", Craft),
-    (".GRINDSHIELD", Craft),
+    // `FUN_811c5c3a` posts the local player's contacts to the manager (`0x81263db8`) and a
+    // rival's on its emitter.
+    (".COLLISIONS", CraftUnlessPlayer),
+    (".COLLSHIELD", CraftUnlessPlayer),
+    (".GRIND", CraftUnlessPlayer),
+    (".GRINDSHIELD", CraftUnlessPlayer),
 ];

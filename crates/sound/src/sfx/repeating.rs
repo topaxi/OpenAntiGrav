@@ -377,8 +377,9 @@ impl Held {
         banks: &Banks,
         mixer: &mut Mixer,
         rng: &mut Rng,
+        cockpit: bool,
     ) -> bool {
-        let Some(program) = banks.program(Cue::Shield) else {
+        let Some(program) = banks.seen_program(Cue::Shield, cockpit) else {
             return false;
         };
         let bus = Cue::Shield.bus();

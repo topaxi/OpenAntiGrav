@@ -138,6 +138,9 @@ pub struct EmitterRange {
 pub enum CueEmitter {
     /// The craft's own ([`EmitterRanges::craft`]).
     Craft,
+    /// The craft's own for another craft; the local player's is posted straight to the sound
+    /// manager, as [`Self::Manager`].
+    CraftUnlessPlayer,
     /// One of its own, in this entry's range.
     Own(&'static str),
     /// One of its own that rides the craft that raised the cue, in this entry's range.
@@ -247,7 +250,7 @@ pub struct WwiseCues {
 /// The race cues a title plays out of one `SBlk` version 5 bank, found by their names' hashes:
 /// the bank, and what the title does with each of this port's cues. A cue the table does not
 /// list is not read from [`SoundBanks::weapons`] either: it is silent.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct HashedCues {
     /// The archive entry holding every listed cue.
     pub bank: &'static str,
@@ -257,6 +260,10 @@ pub struct HashedCues {
     /// This port's cue, by the name `oag_sound::sfx` gives it (Pulse's spelling, `ROCKET`,
     /// `~ROCKETTVL`), to what the title does with it.
     pub cues: &'static [(&'static str, HashedCue)],
+    /// The emitter the title posts each of these cues on, which is what its list reads the
+    /// listener's perspective off; `None` for a title whose perspective is HD's, or whose cues
+    /// here carry their variables themselves.
+    pub emitters: Option<&'static EmitterRanges>,
 }
 
 /// What a title does with one of this port's race cues in a [`HashedCues`] bank.

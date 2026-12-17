@@ -40,6 +40,7 @@ pub const SHIP_CONTACT_CUES: &HashedCues = &HashedCues {
     bank: r"Data\audio\sound\shipHD.bnk",
     // 240 Hz, `Scream_RunMasterTicks`.
     list_tick: oag_title::SequenceTick::Vita,
+    emitters: None,
     cues: &[
         (".COLLISIONS", Plays(".COLLISIONS_1")),
         (".COLLSHIELD", Plays(".COLLSHIELD")),
