@@ -169,8 +169,9 @@ shows `(0.025, 0, 0.01)`. An Eliminator never stamps a pad, so none goes dark th
 `RaceSim::weapon_pad_refresh_left`.
 
 **Chosen:** a pad's start phase is keyframe `authored index % 6` (the original seeds it from the
-object's address), and a clock that goes back (a replay seek) rewinds the ready pads, while a
-forward jump advances them by at most `0.1` s.
+object's address), and a clock that goes back (a replay seek, the photo camera) rewinds the ready
+pads, while a forward jump advances them by at most `0.1` s. HD's pads hold their phase on a clock
+that goes back.
 
 **Matching a picture to its trigger** is by place: the armed trigger whose box holds the middle of
 the shape's bounds. The names agree on 2048's own circuits, where they pick between a race pad and
@@ -179,10 +180,13 @@ its elimination twin on the same spot; the HD-lineage circuits number shapes and
 so the name cannot pick alone. Pinned on every circuit of both titles by
 `oag_raceplay`'s `tests::pad_glow`.
 
-**The table.** 128 entries. Census with every pad set armed (2026-12-17): the fullest circuits are
-2048's Mall (123 entries used) and Omega's (116). A pad that did not fit would keep the material's
-authored colour and the load report would say so; none does. `psp2_circuit_pads_ground_truth`
-asserts every weapon-pad triangle, and no other, draws from an entry of the class its name gives.
+**The table.** 128 entries, 127 usable. Measured with every pad set armed (2026-12-17): the fullest
+circuits are 2048's Mall (123 used, 97 of them pads), 2048's Tower (117) and Omega's Mall (116).
+A pad that did not fit would keep the material's authored colour and the load report would say so;
+none does, so a circuit's next four glow layers are the margin. Reproduce with
+`OAG_REQUIRE_GAME_DATA=1 cargo nextest run -p oag-raceplay --run-ignored all --success-output
+immediate -j 2 -E 'test(/^tests::pad_glow::every_/)'`. `psp2_circuit_pads_ground_truth` asserts
+every weapon-pad triangle, and no other, draws from an entry of the class its name gives.
 
 **2048 and Omega: ported**, each with its own test (2026-12-17).
 

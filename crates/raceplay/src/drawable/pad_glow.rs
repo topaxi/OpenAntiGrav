@@ -14,19 +14,23 @@ pub(super) struct PadGlow {
     /// [`Drawable::glow_pad_bars`]' rows as last written, so a second view of the same frame
     /// writes nothing.
     written: Vec<[f32; 4]>,
+    /// [`Drawable::glow_pad_bars`]' working rows and each pad's colour this frame, kept so a
+    /// frame allocates nothing.
+    rows: Vec<[f32; 4]>,
+    stepped: Vec<Option<[f32; 3]>>,
 }
 
 impl PadGlow {
-    /// The clock's gap since the last call, which this one records.
+    /// The clock's gap since the last call, which this one records, at most `0.1` s and at
+    /// least `floor`.
     ///
     /// The first call covers the clock from zero: every pad is ready from the start of the
     /// race, so a capture taken after N ticks sits N ticks into its cycle rather than on its
-    /// starting key. A clock that went back (a replay seek, a corrected race) rewinds the
-    /// ready pads with it.
-    fn gap(&mut self, seconds: f32) -> f32 {
+    /// starting key.
+    fn gap(&mut self, seconds: f32, floor: f32) -> f32 {
         let gap = self
             .last
-            .map_or(seconds.max(0.0), |last| (seconds - last).min(0.1));
+            .map_or(seconds.max(0.0), |last| (seconds - last).clamp(floor, 0.1));
         self.last = Some(seconds);
         gap
     }
@@ -93,7 +97,7 @@ impl Drawable {
     ) {
         let mut state = super::lock(&self.pad_glow);
         state.seed(self.model.node_vertex_ranges.len(), cycle.keyframes.len());
-        let gap = state.gap(seconds);
+        let gap = state.gap(seconds, 0.0);
         let mut table = mesh_render::Emissives::of(&self.model);
         for (i, range) in self.model.node_vertex_ranges.iter().enumerate() {
             let Some(vertex) = self.model.vertices.get(range.start as usize) else {
@@ -145,10 +149,20 @@ impl Drawable {
             .unwrap_or(0);
         // The three tables are one length (`ClassCycles::LINEAGE`), so one seed serves them.
         state.seed(pads, cycles[0].keyframes.len());
-        let gap = state.gap(seconds);
-        let mut rows = Vec::with_capacity(bars.len());
+        // No floor: a clock that goes back (a replay seek, the photo camera) rewinds the
+        // ready pads with it.
+        let gap = state.gap(seconds, f32::MIN);
+        let PadGlow {
+            position,
+            written,
+            rows,
+            stepped,
+            ..
+        } = &mut *state;
+        rows.clear();
         // A pad drawn on two materials has two entries and steps once.
-        let mut stepped: Vec<Option<[f32; 3]>> = vec![None; pads];
+        stepped.clear();
+        stepped.resize(pads, None);
         for bar in bars {
             let Some(entry) = self.model.emissive.get(bar.slot as usize - 1) else {
                 return;
@@ -163,12 +177,12 @@ impl Drawable {
                     match stepped[at] {
                         Some(colour) => colour,
                         None => {
-                            let (position, colour) = cycle.step(
-                                state.position[at],
+                            let (next, colour) = cycle.step(
+                                position[at],
                                 ready.get(trigger.armed as usize).copied().unwrap_or(true),
                                 gap,
                             );
-                            state.position[at] = position;
+                            position[at] = next;
                             stepped[at] = Some(colour);
                             colour
                         }
@@ -178,13 +192,13 @@ impl Drawable {
             };
             rows.push([colour[0], colour[1], colour[2], entry.offset]);
         }
-        if rows != state.written {
+        if rows != written {
             queue.write_buffer(
                 &self.emissive,
                 self.offsets.emissive + u64::from(first) * std::mem::size_of::<[f32; 4]>() as u64,
-                bytemuck::cast_slice(&rows),
+                bytemuck::cast_slice(rows),
             );
-            state.written = rows;
+            std::mem::swap(rows, written);
         }
     }
 }

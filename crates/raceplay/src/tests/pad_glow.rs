@@ -105,6 +105,12 @@ fn check_match(source: &std::path::Path, track: &str, mask: Option<u8>) {
             .any(|line| line.contains(" 0 in several with no namesake")),
         "{track}: two armed pads share a spot and no name tells them apart"
     );
+    println!(
+        "{track} mask {mask:?}: {} of {} glow entries used, {} for pads",
+        loaded.track_model.emissive.len(),
+        oag_mesh::mesh::rcs::EMISSIVE_LIMIT - 1,
+        loaded.track_model.pad_bars.len()
+    );
     // The builder's own word for a full table.
     assert!(
         !loaded
@@ -115,8 +121,9 @@ fn check_match(source: &std::path::Path, track: &str, mask: Option<u8>) {
     );
 }
 
-/// Every weapon pad set armed (the most entries a race can need), and a race's own mask.
-fn check_circuit(source: &std::path::Path, track: &str) {
+/// A circuit 2048 or Omega built for itself: every weapon pad set armed (the most entries a race
+/// can need), and a race's own mask, which leaves the elimination twins out.
+fn check_native(source: &std::path::Path, track: &str) {
     check_match(source, track, Some(0b1111));
     check_match(source, track, None);
 }
@@ -128,30 +135,52 @@ fn every_2048_circuit_pairs_each_weapon_pad_with_its_trigger() {
         return;
     };
     for name in NAMES_2048 {
-        check_circuit(
+        check_native(
             &source,
             &format!(r"Data\art\published\environments\{name}\track.vex"),
         );
     }
+}
+
+/// An HD-lineage circuit authors one pad set, so one build covers every mask.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn every_2048_hd_circuit_pairs_each_weapon_pad_with_its_trigger() {
+    let Some(source) = oag_testdata::exact(VITA) else {
+        return;
+    };
     for name in VITA_HD {
-        check_circuit(
+        check_match(
             &source,
             &format!(r"Data\art\published\DLC1\environments\{name}\track.vex"),
+            None,
         );
     }
 }
 
 #[test]
 #[ignore = "needs data/extracted/ps4"]
-fn every_omega_circuit_pairs_each_weapon_pad_with_its_trigger() {
+fn every_omega_2048_circuit_pairs_each_weapon_pad_with_its_trigger() {
     let Some(source) = oag_testdata::exact(PS4) else {
         return;
     };
     for name in NAMES_2048 {
-        check_circuit(&source, &format!(r"Data\environments2048\{name}\track.vex"));
+        check_native(&source, &format!(r"Data\environments2048\{name}\track.vex"));
     }
+}
+
+#[test]
+#[ignore = "needs data/extracted/ps4"]
+fn every_omega_hd_circuit_pairs_each_weapon_pad_with_its_trigger() {
+    let Some(source) = oag_testdata::exact(PS4) else {
+        return;
+    };
     for name in OMEGA_HD {
-        check_circuit(&source, &format!(r"Data\environments\{name}\track.vex"));
+        check_match(
+            &source,
+            &format!(r"Data\environments\{name}\track.vex"),
+            None,
+        );
     }
 }
 
@@ -277,6 +306,7 @@ fn a_used_pad_goes_dark_alone(source: &std::path::Path, track: &str) {
         );
     }
 
+    let ahead = drive.race.snapshot_sim();
     drive.drive_over(USED);
     assert!(
         drive.race.core.sim.weapon_pad_refresh_left()[USED] > 0.0,
@@ -317,6 +347,32 @@ fn a_used_pad_goes_dark_alone(source: &std::path::Path, track: &str) {
         close(rewound[0], drive.cycling(0, back)),
         "{track}: rewound"
     );
+
+    // A restored race (a replay seek, the photo camera, a guest's rollback) shows the pads of
+    // the instant restored: dark after the crossing, lit before it.
+    drive.race.restore_for_viewing(&ahead);
+    assert_ne!(
+        drive.frame(drive.now())[USED],
+        DARK,
+        "{track}: sought back before the crossing"
+    );
+    drive.drive_over(USED);
+    let used = drive.race.snapshot_sim();
+    assert_eq!(
+        drive.frame(drive.now())[USED],
+        DARK,
+        "{track}: crossed again"
+    );
+    drive.race.restore_for_viewing(&ahead);
+    assert_ne!(drive.frame(drive.now())[USED], DARK, "{track}: and back");
+    drive.race.restore_for_viewing(&used);
+    assert_eq!(drive.frame(drive.now())[USED], DARK, "{track}: and forward");
+    // A paused race holds its picture.
+    assert_eq!(
+        drive.frame(drive.now()),
+        drive.frame(drive.now()),
+        "{track}"
+    );
 }
 
 #[test]
@@ -349,6 +405,11 @@ fn an_eliminator_never_darkens_a_2048_pad() {
     };
     drive.drive_on();
     drive.drive_over(3);
+    assert_eq!(
+        drive.race.core.sim.weapon_pad_current[0],
+        Some(3),
+        "the craft did cross the pad"
+    );
     let colours = drive.frame(drive.now());
     for (at, &colour) in colours.iter().enumerate() {
         assert!(close(colour, drive.cycling(at, drive.now())), "{at}");
