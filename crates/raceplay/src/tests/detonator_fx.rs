@@ -758,6 +758,7 @@ fn check_the_title_plays_the_wall_spark(
     let mut race = Race::start(loaded.setup, loaded.view, loaded.modules);
     check_the_wall_spark_is_the_discs_pictures(&race);
     super::lineage_bars::check_the_size_blocks_step_where_the_title_says(&race, title);
+    super::lineage_bars::check_the_quads_roll_where_the_title_says(&race, title);
     let drawn = super::lineage_bars::check_the_listed_streaks_draw_the_discs_bars(&race, title);
     assert_eq!(
         drawn.into_iter().collect::<Vec<_>>(),

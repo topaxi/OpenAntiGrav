@@ -131,6 +131,14 @@ impl Rotation {
         self
     }
 
+    /// The authored aspect where the law is the true rectangle of an emitter's own particle.
+    pub fn rectangle_aspect(&self) -> Option<f32> {
+        match self.law {
+            Law::Rectangle { aspect } => Some(aspect),
+            Law::Template { .. } | Law::Emitter { .. } => None,
+        }
+    }
+
     fn is_template(&self) -> bool {
         matches!(self.law, Law::Template { .. })
     }
