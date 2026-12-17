@@ -1358,8 +1358,9 @@ run it. **Chosen, not measured**, like the rest of the lobby.
 
 ### What a player does
 
-HOST GAME on the ONLINE page (or `--online-create --online-host`) walks CREATE GAME's pages and
-then offers this machine as the room's race host. The game opens its hosting port (UDP 4435,
+HOST GAME on the ONLINE page first says who learns this machine's address (below), then walks
+CREATE GAME's pages and offers this machine as the room's race host (`--online-create
+--online-host` offers it without the notice: it is a command line). The game opens its hosting port (UDP 4435,
 `[online] host_port` in `settings.toml` or `--online-host-port`), the lobby dials that port from
 its side, and only then lists the room, marked **PLAYER-HOSTED** beside the host's name. The
 port has to be reachable from the lobby: open, or forwarded to this machine by the router. A
@@ -1369,6 +1370,34 @@ runs on the host's machine and the lobby hands each member the host's address.
 The mark's one line is "PLAYER-HOSTED: RUN BY A PLAYER, NOT THE SERVER - UNOFFICIAL" (the list row
 under the cursor, and a guest's room). Not on the line, and true: latency favours the host, no
 record is kept, and the host and its guests see each other's addresses.
+
+### The menus' host path (2026-12-17)
+
+**Ours, chosen.** `session/online/host.rs`.
+
+- **The address notice** is asked every time, before anything reaches the lobby: the
+  existing yes/no prompt (`Confirm`), opened on CANCEL. `the other players in your room will
+  see your network address`. CANCEL, BACK and escape leave the ONLINE page with nothing sent.
+- **Coming back from a race.** A client predicts its own finish about a second ahead of the
+  host's confirmed state. Pressing through the end screens inside that second used to close
+  the seat and, for a host, end the race: the finish was missing from the result and a guest
+  still racing was cut off. A finished race's link is now held for 3 s (`PARTING`) and only a
+  race left unfinished ends the hosted race (ADR-0092 decision 5). Both ends do it, so it
+  also covers races the lobby runs.
+- **Backing out while the port is checked** closes the port and sends no `Leave` (there is no
+  room yet). A hosted room that appears afterwards, owned by this person and hosted by nobody,
+  is left at once, and the check's refusal is not said.
+- **What the player is told.** The port held on this machine: `UDP PORT n IS IN USE ON THIS
+  MACHINE`. The lobby's probe failing: `THE LOBBY CANNOT REACH UDP PORT n: OPEN OR FORWARD
+  IT`. A ban, a full lobby and the other refusals say the lobby's own words (English). A lost
+  lobby says `THE LOBBY CLOSED` once, as the menus come back if a race was running (the
+  transport's error goes to the log); BACK then leaves online play and the ONLINE page.
+
+Walked on localhost on Pulse, Pure, Pulse PS2, HD and 2048 at 960x544 and 1920x1080 in English
+and German (notice, the room as host, a held port). Tested by
+`online_connect_ground_truth` (a hosted race joined from a second game's menus to the line, and
+the failures) and `session::online::tests::hosting`. Touch was not walked (it is the pointer's
+path), nor a physical pad, nor a real router.
 
 ### The messages
 
@@ -1597,8 +1626,10 @@ game steps its client every frame and was not affected.
 
 ### Open
 
-- HOST GAME from the menus is wired and compiled; no test drives it end to end (the real-process
-  test uses `--online-host`).
+- On Pure, the line under a room's title is crossed by the page's heading rule (every join
+  screen with a line there, LAN's too); a full room's BACK sits on the footer's dashed rule.
+- A guest or host who leaves the end screens more than 3 s before the host confirms their
+  finish still loses it; so does quitting the game then.
 - Nothing helps a host behind a router beyond the refusal: UPnP, hole punching and a relay are
   ADR-0092's later steps.
 - A host whose lobby link drops loses its room; the host's own record of the race is not kept
@@ -1606,8 +1637,7 @@ game steps its client every frame and was not affected.
 - Anti-cheat: a game that came back to its race in a new process (REJOIN RACE) signs its inputs
   but keeps no watch on the host (the record holds no params hash or host key); decision 8's
   resync is not built; a
-  report has no row on the room screen; item 5 (withheld inputs) is not reported; the HOST GAME
-  path of the menus is wired but only `--online-host` is driven end to end.
+  report has no row on the room screen; item 5 (withheld inputs) is not reported.
 
 ## 13. Titles whose official servers run (2026-12-15)
 
