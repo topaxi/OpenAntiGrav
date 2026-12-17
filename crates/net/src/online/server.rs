@@ -52,7 +52,10 @@ mod referee;
 mod report;
 use hosting::HostRec;
 pub use hosting::{HOST_ASK_INTERVAL, MAX_HOSTED_PER_ADDRESS, MAX_HOSTED_ROOMS, MAX_PROBES};
-pub use paths::{JOIN_BURST, MAX_REHEARSALS, MAX_TRIES, PATH_RESERVE, ROOM_JOIN_BURST, SEAT_BURST};
+pub use paths::{
+    JOIN_BURST, MAX_REHEARSALS, MAX_TRIES, PATH_RESERVE, PATH_RESERVE_PER_ADDRESS, ROOM_JOIN_BURST,
+    SEAT_BURST,
+};
 pub use referee::{CHALLENGE_TIMEOUT, JUDGE_TIME, MAX_ASSEMBLING, MAX_HELD_BYTES, Ruling};
 
 /// What the service is built from.
@@ -100,8 +103,6 @@ struct Connected {
     token: String,
     /// When the link was first seen closed, for a person held by `SEAT_GRACE`.
     dropped: Option<Instant>,
-    /// How often this person may join a room whose host is reached through its router.
-    joins: Budget,
     /// When this connection last asked to host.
     host_asked: Option<Instant>,
     /// The player's public key its hello named, all zero for none.
@@ -160,6 +161,8 @@ pub struct Server {
     openings: Vec<paths::Opening>,
     /// Guests finding out whether they can reach the host of the room they joined.
     trials: BTreeMap<ClientId, paths::Trial>,
+    /// How often each address or /64 may join a room whose host is reached through its router.
+    join_budgets: BTreeMap<IpAddr, Budget>,
     /// Where hosts were reached through their router, and when.
     punched: BTreeMap<SocketAddr, Instant>,
     /// The player-hosted races under way, by room.
@@ -239,6 +242,7 @@ impl Server {
             ports_closed: false,
             trials: BTreeMap::new(),
             punched: BTreeMap::new(),
+            join_budgets: BTreeMap::new(),
             hosted: BTreeMap::new(),
             bans: BanFile::new(config.ban_file),
             referee: referee::Referee::default(),
@@ -345,8 +349,12 @@ impl Server {
                         self.max_per_address
                     )
                 };
-                let reserved = self.joining.iter().filter(|p| p.full.is_some()).count();
-                if reserved < PATH_RESERVE {
+                let reserved = self.joining.iter().filter(|p| p.full.is_some());
+                let (all, here) = reserved.fold((0, 0), |(all, here), p| {
+                    let ours = subnet(p.link.peer().ip()) == net;
+                    (all + 1, here + usize::from(ours))
+                });
+                if all < PATH_RESERVE && here < PATH_RESERVE_PER_ADDRESS {
                     self.joining.push(Pending {
                         full: Some(what),
                         ..Pending::new(link)
@@ -495,7 +503,6 @@ impl Server {
                     budget: message_budget(),
                     token: token_in.to_string(),
                     dropped: None,
-                    joins: paths::join_budget(),
                     host_asked: None,
                     key,
                 },
@@ -520,7 +527,6 @@ impl Server {
                         budget: message_budget(),
                         token: token(),
                         dropped: None,
-                        joins: paths::join_budget(),
                         host_asked: None,
                         key,
                     },
@@ -673,6 +679,10 @@ impl Server {
                         tick,
                         datagram,
                     } => self.input_shown(id, room, seat, tick, &datagram),
+                    Message::Leave => {
+                        self.seat_given_up(id);
+                        self.rooms.handle(id, Message::Leave);
+                    }
                     other => self.rooms.handle(id, other),
                 }
             }

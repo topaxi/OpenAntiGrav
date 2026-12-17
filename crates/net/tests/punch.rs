@@ -13,7 +13,7 @@ use oag_net::link::Link;
 use oag_net::online::client::Handoff;
 use oag_net::online::hostkey::PlayerKey;
 use oag_net::online::player_host::{Event, PlayerHost};
-use oag_net::online::server::{JOIN_BURST, MAX_TRIES, PATH_RESERVE, SEAT_BURST};
+use oag_net::online::server::{JOIN_BURST, MAX_TRIES, PATH_RESERVE_PER_ADDRESS, SEAT_BURST};
 use oag_net::wire::online::{NoWay, PathMessage, Phase as RoomPhase, Refusal};
 use oag_net::wt::{Through, Trust, WtLink, connect, connect_through, reach};
 use oag_physics::pilot_assist::Level;
@@ -376,26 +376,40 @@ fn a_removed_guest_is_given_no_address_again() {
     assert!(!eve.has_trial());
 }
 
+/// One address joining over and over, over two connections, is answered only so often.
 #[test]
 fn joining_over_and_over_is_answered_only_so_often() {
     let mut lab = lab();
     let ann = lab.join("ann");
     let mut host = player_host(60);
     let room = hosts(&mut lab, ann, &mut host);
-    let mut eve = crate::strangers::Stranger::dial(&lab);
-    eve.hello(&mut lab, "eve");
+    let mut eves: Vec<_> = ["eve", "eva"]
+        .iter()
+        .map(|name| {
+            let mut eve = crate::strangers::Stranger::dial(&lab);
+            eve.hello(&mut lab, name);
+            eve
+        })
+        .collect();
     let started = Instant::now();
-    for _ in 0..JOIN_BURST * 4 {
-        eve.join(room);
-        eve.leaves();
+    for _ in 0..JOIN_BURST * 2 {
+        for eve in &mut eves {
+            eve.join(room);
+            eve.leaves();
+        }
     }
-    eve.until_refused(&mut lab, Refusal::Full);
+    for eve in &mut eves {
+        eve.until_refused(&mut lab, Refusal::Full);
+    }
     for _ in 0..50 {
         lab.pump();
-        eve.listen();
+        for eve in &mut eves {
+            eve.listen();
+        }
     }
     let most = JOIN_BURST as usize + 1 + started.elapsed().as_secs() as usize;
-    assert!(eve.trials() <= most, "{} trials", eve.trials());
+    let trials: usize = eves.iter().map(crate::strangers::Stranger::trials).sum();
+    assert!(trials <= most, "{trials} trials from one address");
 }
 
 /// A seat token is good for its own race, so often, and not for who left it.
@@ -421,9 +435,9 @@ fn a_seats_way_is_counted_and_ends_with_the_seat() {
     }
     let most = SEAT_BURST + 1 + started.elapsed().as_secs() as u32;
     assert!((SEAT_BURST..=most).contains(&told), "{told} of {most}");
-    // Bob leaves, then hangs up: his token must not read as a crashed game's.
+    // Bob leaves and hangs up at once, so the lobby reads both in one pass: his token must not
+    // read as a crashed game's.
     lab.people[bob].leave();
-    lab.until("bob out", |lab| lab.people[bob].room.is_none());
     drop(lab.people.pop());
     let gone = Instant::now();
     // The session must be over, and the seat's budget full again.
@@ -438,8 +452,8 @@ fn a_seats_way_is_counted_and_ends_with_the_seat() {
     assert_eq!(asks_anew(&mut lab, &handed.token), no);
 }
 
-/// The lobby's own dials are counted, and a full lobby still tells a seat its way, to a
-/// bounded number of connections.
+/// A full lobby still tells a seat its way, to a bounded number of connections from one
+/// address.
 #[test]
 fn a_full_lobby_answers_a_ticket_and_nothing_else() {
     let mut config = config();
@@ -454,7 +468,7 @@ fn a_full_lobby_answers_a_ticket_and_nothing_else() {
     eve.joins(&mut lab, "eve", room);
     let ticket = eve.trial_ticket(&mut lab);
     let mut waiting: Vec<WtLink> = Vec::new();
-    for _ in 0..PATH_RESERVE - 1 {
+    for _ in 0..PATH_RESERVE_PER_ADDRESS - 1 {
         waiting.push(dial_lobby(&lab));
         lab.pump();
     }
@@ -463,7 +477,7 @@ fn a_full_lobby_answers_a_ticket_and_nothing_else() {
     let mut late = crate::strangers::Stranger::dial(&lab);
     late.say_hello("late");
     late.until_refused(&mut lab, Refusal::Full);
-    for _ in 0..PATH_RESERVE {
+    for _ in 0..PATH_RESERVE_PER_ADDRESS {
         waiting.push(dial_lobby(&lab));
         lab.pump();
     }

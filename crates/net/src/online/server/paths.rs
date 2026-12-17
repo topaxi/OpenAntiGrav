@@ -15,6 +15,7 @@ use web_time::{Duration, Instant};
 use super::{ClientId, HostRec, Pending, Server, token};
 use crate::limits::Budget;
 use crate::link::Link;
+use crate::online::moderation::subnet;
 use crate::wire::online::{HostOffer, Message, NoWay, PathMessage, Refusal, RoomSettings};
 use crate::wt::{Rehearsal, WtLink};
 
@@ -32,7 +33,7 @@ pub const MAX_REHEARSALS: u8 = 4;
 /// The times one ticket of a joining guest is answered: once a family, and once over. Chosen.
 pub const MAX_TRIES: u8 = 3;
 
-/// Joins of such rooms one connection may ask for at once; then one a second. Chosen.
+/// Joins of such rooms one address or IPv6 /64 may ask for at once; then one a second. Chosen.
 pub const JOIN_BURST: u32 = 4;
 
 /// Joins one such room answers at once; then one a second. Each has its host send
@@ -46,6 +47,9 @@ pub const SEAT_BURST: u32 = 6;
 /// Connections held past the lobby's limits to ask for a way and nothing else, so a full lobby
 /// does not keep a racer from coming back. Chosen: two full rooms.
 pub const PATH_RESERVE: usize = 16;
+
+/// Of those, from one address or IPv6 /64. Chosen: two seats each of two people coming back.
+pub const PATH_RESERVE_PER_ADDRESS: usize = 4;
 
 /// How long the port of a host reached this way is not taken for an open one: a router may let
 /// anybody in for as long as it remembers the last packet out. Chosen: the longest a home
@@ -210,11 +214,6 @@ pub(super) struct Trial {
     tries: u8,
 }
 
-/// The budget of one connection's joins.
-pub(super) fn join_budget() -> Budget {
-    Budget::new(1, JOIN_BURST, Instant::now())
-}
-
 /// The budget of one room's joins.
 pub(super) fn room_budget() -> Budget {
     Budget::new(1, ROOM_JOIN_BURST, Instant::now())
@@ -344,8 +343,15 @@ impl Server {
             return self.rooms.handle(id, join);
         };
         let now = Instant::now();
-        let may = self.clients.get_mut(&id).is_some_and(|c| c.joins.take(now))
-            && self.hosts.get_mut(&host).is_some_and(|h| h.joins.take(now));
+        let Some(net) = self.clients.get(&id).map(|c| subnet(c.ip)) else {
+            return;
+        };
+        let from_here = self
+            .join_budgets
+            .entry(net)
+            .or_insert_with(|| Budget::new(1, JOIN_BURST, now));
+        let may =
+            from_here.take(now) && self.hosts.get_mut(&host).is_some_and(|h| h.joins.take(now));
         if !may {
             if let Some(client) = self.clients.get_mut(&id) {
                 client.link.send_lobby(&Message::Rejected {
@@ -396,12 +402,12 @@ impl Server {
         }
     }
 
-    /// Whoever left the room of a race has no way back to its host, also once their session
-    /// has ended.
-    fn close_left_seats(&mut self) {
-        for (room, race) in &mut self.hosted {
+    /// `id` left their room: a seat of theirs in a race has no way back to its host, also once
+    /// their session has ended.
+    pub(super) fn seat_given_up(&mut self, id: ClientId) {
+        for race in self.hosted.values_mut() {
             for ((person, _, _), asks) in race.seats.iter().zip(&mut race.asks) {
-                if self.clients.contains_key(person) && self.rooms.room_of(*person) != Some(*room) {
+                if *person == id {
                     *asks = None;
                 }
             }
@@ -410,7 +416,8 @@ impl Server {
 
     /// Every pass: hosts showing a way, the links kept, and guests trying theirs.
     pub(super) fn watch_paths(&mut self) {
-        self.close_left_seats();
+        let now = Instant::now();
+        self.join_budgets.retain(|_, budget| !budget.full(now));
         for host in self.hosts.values_mut() {
             if let Some(paths) = &mut host.paths {
                 paths.poll();

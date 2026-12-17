@@ -1738,7 +1738,7 @@ control stops the sender, so nothing is dropped.
 | `CreateRoom`, `Edit`, `HostRoom.settings` | title among the served; circuit, class as above; mode and rule set by name; `max_players`, `laps`, `zone_target`, kill target clamped; bools |
 | `HostRoom.offer` | fixed size; signature, ban list, one a 5 s, the limits of part 12 |
 | `HostRoom.punch` | a bool; the host's path counts against the checks under way (`MAX_PROBES`) and the lobby dials it at most 4 times (`MAX_REHEARSALS`), part 20 |
-| `JoinRoom.room` | must exist; a room reached through its host's router: 4 joins at once then 1 a second a person (`JOIN_BURST`), 16 then 1 a second a room (`ROOM_JOIN_BURST`) |
+| `JoinRoom.room` | must exist; a room reached through its host's router: 4 joins at once then 1 a second an address or /64 (`JOIN_BURST`), 16 then 1 a second a room (`ROOM_JOIN_BURST`) |
 | `PathTried.ticket`, `.reached` | only the asker's own trial, while they are in its room; `reached` counts only if the ticket was asked for (part 20) |
 | `Ready.team`, `.assist` | the ship rule; assist clamped to the levels there are |
 | `Start`, `Rematch`, `Leave` | no fields; the room's own rules |
@@ -1747,7 +1747,7 @@ control stops the sender, so nothing is dropped.
 | `HostOver` | only the room's host; reason and board as above |
 | `Report` | one a seat a race, two assembling at once, a length the race can have run, 64 MiB held (`server/referee.rs`) |
 | `InputShown` | only while that host is challenged |
-| a path link's `Open.ticket` (part 20) | a connection's first message; a ticket the lobby issued and that is still good: a host's, a trial's (answered 3 times, `MAX_TRIES`) or a racing seat's (6 at once then 1 a second, `SEAT_BURST`, and never once its person left the room); else `No` and the link is dropped. 16 connections over the lobby's limits are held for it alone (`PATH_RESERVE`) |
+| a path link's `Open.ticket` (part 20) | a connection's first message; a ticket the lobby issued and that is still good: a host's, a trial's (answered 3 times, `MAX_TRIES`) or a racing seat's (6 at once then 1 a second, `SEAT_BURST`, and never once its person left the room); else `No` and the link is dropped. 16 connections over the lobby's limits, 4 of them from one address or /64, are held for it alone (`PATH_RESERVE`, `PATH_RESERVE_PER_ADDRESS`); a seat's way closes on its person's LEAVE |
 | any lobby-to-client message | refused with a fixed sentence that does not echo it |
 | bytes that are no message | one warning a second a person |
 

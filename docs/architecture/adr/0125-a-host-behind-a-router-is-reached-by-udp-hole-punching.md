@@ -105,6 +105,11 @@ is strangers, who would learn how each other's home network is numbered.
 - An address goes only to people in the same room. The room list names none. Who leaves, is
   removed or fails the trial has a dead ticket, and a seat's way closes for good when its person
   leaves. A banned address is refused before it can say a ticket.
+- A seat's way is closed by the person's own LEAVE, so a session that leaves and hangs up in
+  one breath does not pass for a crashed game.
+- The lobby is the one party a host must believe: one the player chose could have the host send
+  punches to any single address. That is bounded by the host itself, at 16 dials at once of 10
+  packets of 4 bytes.
 - What the lobby sends in step 1 to 3 goes to the address that has just proved itself, and what a
   host sends goes to the guest who has just asked. So neither can be aimed at somebody else. One
   guest request has the host send 40 bytes of payload, to that guest.
@@ -114,11 +119,11 @@ is strangers, who would learn how each other's home network is numbered.
 | Hosts being checked at once, both ways together | 4 | `MAX_PROBES` |
 | The lobby's own dials for one host | 4 | `MAX_REHEARSALS` |
 | Answers to one trial ticket | 3 | `MAX_TRIES` |
-| Joins of such rooms by one connection | 4 at once, then 1/s | `JOIN_BURST` |
+| Joins of such rooms from one address or IPv6 /64 | 4 at once, then 1/s | `JOIN_BURST` |
 | Joins one such room answers | 16 at once, then 1/s | `ROOM_JOIN_BURST` |
 | Asks of one seat | 6 at once, then 1/s | `SEAT_BURST` |
 | Dials a host sends for at once | 16 | `TRAINS` |
-| Connections a full lobby still hears for a ticket | 16 | `PATH_RESERVE` |
+| Connections a full lobby still hears for a ticket | 16, 4 of them from one address or /64 | `PATH_RESERVE`, `PATH_RESERVE_PER_ADDRESS` |
 
 A host's links count towards the lobby's connection limits. The reserve exists so a racer can come
 back to a lobby that filled up meanwhile.
