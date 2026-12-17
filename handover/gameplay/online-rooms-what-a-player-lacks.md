@@ -21,6 +21,10 @@ What landed is in [online-lobby.md](../../docs/networking/online-lobby.md) part 
    redials and finishes. A shorter loss is punished harder than a longer one.
 4. **A room everyone has left while its race runs** stays listed, dimmed, nameless, `(0/8)`.
 5. **A Join screen opens with no highlighted row** until a direction is pressed (`Join::new`).
+6. **A plain HD joiner cannot choose a ship.** `oag_hd::psn`'s `FRONT_END` has `team_select: None` and
+   `track_select: None` (PSN lacks the two Fury files), so JOIN GAME goes to the list on the stored
+   team; offline the RACE page's TEAM and VARIANT rows do the choosing. Its VARIANT row also offers the
+   Fury variants the package does not ship.
 
 ## Next Steps
 
@@ -28,3 +32,5 @@ What landed is in [online-lobby.md](../../docs/networking/online-lobby.md) part 
 - 2: the joiner's hello carries the ships it lacks (bounded list) and the host turns away whoever
   would not load with those already in; a hello field and a check in `oag_net::lobby`.
 - 3: decide the seat's silence limit against the redial's. 4 and 5: wire.
+- 6: a reader for the package's older `Selection_Definition.xml` (half a day or more, unread dialect), or
+  a TEAM row of our own on the join screen (a few hours).

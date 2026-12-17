@@ -1948,7 +1948,9 @@ share a room whose race their machine cannot load. The client answers this alone
   On HD, confirming Ship Select on the model it opened on sets no pick (`race.variant_chosen`); stepping
   the model does, on Ship Select or on the RACE page's VARIANT row. So a player who has only ever
   confirmed still starts on `HD` in a room and on `_c1` offline.
-- A plain HD player's JOIN GAME goes to the room list with no Ship Select (seen).
+- A plain HD player has no Ship Select anywhere, JOIN GAME included: `oag_hd::psn`'s `FRONT_END` names
+  no `team_select` ([hd-psn.md](../formats/hd-psn.md)), so a joiner flies the stored team. Fury's JOIN
+  GAME shows it (seen).
 - **LAN.** The discovery reply also names the circuit's entry and the host's ship. A host row this
   install cannot load is dimmed with the reason. A host turns away a joiner whose ship it does not
   ship. A circuit or ship that shows only at START (another joiner's) sends that joiner back to the
