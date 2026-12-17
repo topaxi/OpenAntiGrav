@@ -517,6 +517,19 @@ impl Client {
         self.silence.silent()
     }
 
+    /// How long the running race had heard nothing at the last read; zero when it is not
+    /// running.
+    #[must_use]
+    pub fn quiet(&self) -> std::time::Duration {
+        self.silence.quiet()
+    }
+
+    /// Treats the link as lost for `why`, to be redialled: the host of a silent link retires
+    /// its seat and keeps quiet about it, so that the seat can be taken back.
+    pub fn lose(&mut self, why: &str) {
+        self.phase = Phase::Lost(why.to_string());
+    }
+
     fn poll_at(&mut self, now: Instant) {
         let mut heard = false;
         while let Some(message) = self.link.recv_control() {

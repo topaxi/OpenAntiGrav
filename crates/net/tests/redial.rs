@@ -151,6 +151,8 @@ fn a_fresh_process_with_the_token_takes_the_seat_and_catches_up() {
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use oag_net::link::{Cutter, Link};
 use oag_net::redial::{Dialed, Dialer, Identity, Redial};
@@ -334,4 +336,162 @@ fn a_client_that_cannot_get_back_gives_up() {
     };
     assert!(why.contains("could not be restored"), "{why}");
     assert!(redial.attempts() > 2);
+}
+
+/// A link that goes dark without closing, as a lost network does: nothing crosses it either
+/// way. What was sent reliably is delivered when the light returns.
+struct Dark {
+    link: Box<dyn Link>,
+    dark: Arc<AtomicBool>,
+    held: VecDeque<Vec<u8>>,
+}
+
+impl Link for Dark {
+    fn send_datagram(&mut self, bytes: Vec<u8>) {
+        if !self.dark.load(Ordering::SeqCst) {
+            self.link.send_datagram(bytes);
+        }
+    }
+    fn recv_datagram(&mut self) -> Option<Vec<u8>> {
+        let got = self.link.recv_datagram();
+        if self.dark.load(Ordering::SeqCst) {
+            while self.link.recv_datagram().is_some() {}
+            return None;
+        }
+        got
+    }
+    fn send_reliable(&mut self, bytes: Vec<u8>) {
+        if self.dark.load(Ordering::SeqCst) {
+            self.held.push_back(bytes);
+        } else {
+            for held in self.held.drain(..) {
+                self.link.send_reliable(held);
+            }
+            self.link.send_reliable(bytes);
+        }
+    }
+    fn recv_reliable(&mut self) -> Option<Vec<u8>> {
+        if self.dark.load(Ordering::SeqCst) {
+            return None;
+        }
+        self.link.recv_reliable()
+    }
+    fn closed(&self) -> Option<String> {
+        None
+    }
+    fn max_datagram(&self) -> usize {
+        self.link.max_datagram()
+    }
+}
+
+/// A link that stays open and silent for longer than the host's silence: the host retires the
+/// seat without ending the race for its person, who dials again and takes it back.
+#[test]
+fn a_seat_retired_for_silence_is_taken_back_and_its_person_is_never_told_it_is_over() {
+    let silence = web_time::Duration::from_millis(100);
+    let params = params(2);
+    let mut host = Host::new(holding_turbo(&params), params.clone());
+    let tokens: Vec<String> = (0..2).map(|n| format!("token-{n}")).collect();
+    host.expect_seats(
+        (0..2)
+            .map(|n| (format!("client {n}"), tokens[n].clone()))
+            .collect(),
+    );
+    let dark = Arc::new(AtomicBool::new(false));
+    let mut clients: Vec<Seated> = (0..2u32)
+        .map(|n| {
+            let (server_end, client_end) = Loopback::pair();
+            host.join(Box::new(server_end));
+            let link: Box<dyn Link> = if n == 1 {
+                Box::new(Dark {
+                    link: Box::new(client_end),
+                    dark: dark.clone(),
+                    held: VecDeque::new(),
+                })
+            } else {
+                Box::new(client_end)
+            };
+            let token = &tokens[n as usize];
+            let client = Client::connect_seat(link, &format!("client {n}"), "", token);
+            (client, holding_turbo(&params), pilot(n * 3))
+        })
+        .collect();
+    ready_all(
+        &mut host,
+        &mut clients,
+        &Pace::Wall(std::time::Duration::ZERO),
+    );
+    host.start(0);
+    let to_host = Rc::new(RefCell::new(VecDeque::new()));
+    let mut dialer = LoopbackDialer {
+        to_host: to_host.clone(),
+        cutters: Rc::new(RefCell::new(Vec::new())),
+        refuse: 0,
+        began: 0,
+        pending: false,
+    };
+    let identity = Identity {
+        name: "client 1".into(),
+        team: String::new(),
+        token: tokens[1].clone(),
+    };
+    let mut redial = Redial::with(identity, &QUICK, std::time::Duration::from_secs(20))
+        .redialling_after(silence * 3 / 2);
+    let (mut mismatches, mut matches) = (0, 0);
+    let (mut retired, mut lost) = (false, false);
+    let mut dark_since = None;
+    let mut back_at = None;
+    while host.tick_number() < 1500 {
+        host.poll();
+        host.tick();
+        host.drop_silent(silence);
+        for link in to_host.borrow_mut().drain(..) {
+            // The network is down: a dial reaches nobody until it is up.
+            if !dark.load(Ordering::SeqCst) {
+                host.join(link);
+            }
+        }
+        if host.tick_number() == 600 {
+            dark.store(true, Ordering::SeqCst);
+            dark_since = Some(std::time::Instant::now());
+        }
+        if dark_since.is_some_and(|at| at.elapsed() > silence * 4) {
+            dark.store(false, Ordering::SeqCst);
+            dark_since = None;
+        }
+        retired |= host.race().core.sim.world.controllers[1] == Controller::Away;
+        for (n, (client, race, pilot)) in clients.iter_mut().enumerate() {
+            if n == 1 {
+                if !dark.load(Ordering::SeqCst) {
+                    redial.step(client, &mut dialer, web_time::Instant::now());
+                }
+                lost |= matches!(client.phase(), Phase::Lost(_));
+                assert!(
+                    !matches!(client.phase(), Phase::Over(_)),
+                    "{:?}",
+                    client.phase()
+                );
+                // Stepped even while lost, as the game does: what the old link still
+                // delivers is read until a dial replaces it.
+                if back_at.is_none() && lost && *client.phase() == Phase::Racing {
+                    back_at = Some(host.tick_number());
+                }
+            }
+            let own = pilot(client, race);
+            client.step(race, &own);
+            let stats = client.take_stats();
+            mismatches += stats.hash_mismatches;
+            matches += stats.hash_matches;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    assert!(retired, "the silent seat was flown away");
+    assert!(lost, "its person redialled");
+    assert!(back_at.is_some(), "and got back");
+    assert_eq!(mismatches, 0);
+    assert!(matches > 600, "{matches}");
+    assert_eq!(
+        host.race().core.sim.world.controllers[1],
+        Controller::Remote
+    );
 }

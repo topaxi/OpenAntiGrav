@@ -1,7 +1,7 @@
 //! How long a running race has heard nothing from its server: a picture that stands still
 //! says nothing until the link is declared gone, so the screen is told sooner
-//! (`docs/networking/online-lobby.md`, "A short loss of the link"). Display only: nothing is
-//! redialled and no timeout of the protocol moves on it.
+//! (`docs/networking/online-lobby.md`, "A short loss of the link"). A client with a seat token
+//! also redials once it has lasted [`crate::redial::REDIAL_AFTER`].
 
 use web_time::{Duration, Instant};
 
@@ -13,7 +13,8 @@ pub const SILENT_AFTER: Duration = Duration::from_secs(3);
 #[derive(Debug, Default)]
 pub(super) struct Silence {
     heard: Option<Instant>,
-    silent: bool,
+    /// How long nothing had arrived at the last read.
+    quiet: Duration,
 }
 
 impl Silence {
@@ -28,13 +29,17 @@ impl Silence {
         if heard || self.heard.is_none() {
             self.heard = Some(now);
         }
-        self.silent = self
+        self.quiet = self
             .heard
-            .is_some_and(|at| now.duration_since(at) >= SILENT_AFTER);
+            .map_or(Duration::ZERO, |at| now.duration_since(at));
+    }
+
+    pub(super) fn quiet(&self) -> Duration {
+        self.quiet
     }
 
     pub(super) fn silent(&self) -> bool {
-        self.silent
+        self.quiet >= SILENT_AFTER
     }
 }
 
