@@ -113,8 +113,10 @@ fn a_fresh_profile_types_a_name_once_and_is_on_the_default_lobby() {
     };
     let script = format!(
         "{TO_ONLINE}; until screen=prompt screen.id=online within 600; press start; \
-         until screen=page page=online within 3000"
+         until screen=page page=online within 3000; \
+         press circle; until screen=page page=multiplayer within 600; ticks 120"
     );
+    // Left before quitting, or the lobby holds the name for the second visit below.
     walk(&lab, &root, "fresh", "first", &lab.addr, &script);
     let saved = settings(&lab, "fresh");
     assert!(
