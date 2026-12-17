@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result};
 use log::{info, warn};
 use oag_net::online::race_proc::{ChildRunner, Limits, check_race_ports};
-use oag_net::online::rooms::{Config as RoomsConfig, Offered};
+use oag_net::online::rooms::Config as RoomsConfig;
 use oag_net::online::server::{Config, Server};
 use oag_net::online::status;
 use oag_net::server_mods::ServerMods;
@@ -154,15 +154,7 @@ pub fn run(args: &Args) -> Result<()> {
             let names: Vec<String> = listed.iter().map(|m| m.label()).collect();
             info!("{} can race {}", opened.title.name, names.join(", "));
         }
-        let offer = oag_net::extract::offer_of(&mut opened);
-        let tracks = offer.tracks.into_iter().chain(offer.zone_tracks).collect();
-        offered.push(Offered {
-            title: opened.title.name.to_string(),
-            tracks,
-            classes: offer.classes,
-            teams: offer.teams,
-            modes: offer.modes.iter().map(|m| m.name().to_string()).collect(),
-        });
+        offered.push(oag_net::extract::offer_of(&mut opened).into_offered(opened.title));
         editions.push(Edition {
             installed: listed
                 .iter()

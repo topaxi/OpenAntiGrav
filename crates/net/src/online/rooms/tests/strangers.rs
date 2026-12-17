@@ -257,3 +257,45 @@ fn a_room_list_never_outgrows_one_message() {
     assert!(message.encode().len() <= 192 << 10);
     assert!(matches!(message, Message::Rooms(list) if !list.is_empty()));
 }
+
+#[test]
+fn a_ship_select_pick_of_a_team_variant_is_taken_and_an_unknown_one_is_not() {
+    let hd = oag_source::title::ALL
+        .into_iter()
+        .find(|title| title.name == HD)
+        .expect("HD");
+    let offer = crate::extract::Offer {
+        title: hd.name,
+        platform: "PS3".into(),
+        serial: None,
+        tracks: vec!["sol2".into()],
+        zone_tracks: Vec::new(),
+        teams: vec!["Triakis".into()],
+        pool: Vec::new(),
+        classes: vec!["VENOM".into()],
+        modes: vec![oag_race::Mode::SingleRace],
+    };
+    let mut rooms = Rooms::new(Config {
+        titles: vec![edition(HD)],
+        offered: vec![offer.into_offered(hd)],
+        ..Config::default()
+    });
+    rooms
+        .connect(1, "Ann", vec![edition(HD)])
+        .expect("connected");
+    rooms.handle(1, Message::CreateRoom(offered_settings(HD)));
+    for team in ["Triakis", "Triakis_c1", "Triakis_n1"] {
+        let answer = ready(&mut rooms, 1, team, true);
+        assert!(
+            !matches!(answer, Some(Message::Rejected { .. })),
+            "{team}: {answer:?}"
+        );
+    }
+    for team in ["Triakis_zz", "Feisar_c1", "c1"] {
+        let answer = ready(&mut rooms, 1, team, true);
+        assert!(
+            matches!(answer, Some(Message::Rejected { .. })),
+            "{team}: {answer:?}"
+        );
+    }
+}

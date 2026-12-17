@@ -27,6 +27,7 @@ use anyhow::{Context, Result, anyhow};
 use oag_raceplay::{Race, catalogue};
 use oag_source::extract::{MANIFEST, Manifest};
 
+use crate::online::rooms::Offered;
 use crate::wire::RaceParams;
 
 /// What a title's source offers a room.
@@ -53,6 +54,30 @@ pub struct Offer {
     /// The modes a room may ask for: every one that seats more than one person and whose
     /// package is mounted.
     pub modes: Vec<oag_race::Mode>,
+}
+
+impl Offer {
+    /// What the lobby holds a server room's picks against. Ship Select's pick on a title with
+    /// team variants is the combined id (HD's `Triakis_c1`), so every offered team is offered
+    /// in each of its title's variants too.
+    #[must_use]
+    pub fn into_offered(self, title: &oag_title::Title) -> Offered {
+        let mut teams = Vec::new();
+        for team in self.teams {
+            if let Some(table) = title.race.team_variants {
+                let ids = table.variants.iter().filter(|v| !v.suffix.is_empty());
+                teams.extend(ids.map(|v| table.join.combine(&team, v.suffix)));
+            }
+            teams.push(team);
+        }
+        Offered {
+            title: self.title.to_string(),
+            tracks: self.tracks.into_iter().chain(self.zone_tracks).collect(),
+            classes: self.classes,
+            teams,
+            modes: self.modes.iter().map(|m| m.name().to_string()).collect(),
+        }
+    }
 }
 
 /// Reads what `source` offers. Under the recorder, this is also the first thing recorded:
