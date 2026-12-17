@@ -65,13 +65,47 @@ pub(super) fn vita_phong_spec_pow_slots(
         .collect()
 }
 
-/// Assigns `PROGRAM_VITA_SHIP_PAINT` glow-table slots to 2048's ship materials:
-/// `2048_Ship_Paint_Shiny_FINAL` (`tint.x = 1.0`, with reflection + specular, the exponent the
-/// circuit's) and `2048_Ship_TECH` / `2048_Ship_Plastic` (`tint.x = 0.0`, IBL + squared diffuse +
-/// specular; `tint.y` is the material's own exponent, parameter `0x4232e459`, which the programs
-/// take as `SpecScale`): `docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`, "The race draws
-/// the patch's programs" and "Tech and plastic take their own exponent". A matte material that
-/// authors no exponent gets `tint.y = 0` and no specular.
+/// Where a Vita hull program's lobe takes its exponent from, and whether it reflects the probes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum HullProgram {
+    /// Reflection, and a lobe at the circuit's exponent (`ShipSpecularScale2048`).
+    CircuitPaint,
+    /// Reflection, and a lobe at the material's own exponent (`SpecScale`).
+    Paint,
+    /// No reflection, a lobe at the material's own exponent.
+    Matte,
+    /// Neither: the program declares no specular uniform.
+    Dull,
+}
+
+/// The program family of a hull material file
+/// (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`, "The HD-lineage hull").
+fn hull_program(file: &str) -> Option<HullProgram> {
+    const FAMILIES: [(&str, HullProgram); 7] = [
+        ("2048_ship_paint_shiny_final", HullProgram::CircuitPaint),
+        ("2048_ship_paint_shiny", HullProgram::Paint),
+        (
+            "diffuse_with_specular_from_alpha_n_vcol",
+            HullProgram::Paint,
+        ),
+        ("diffuse_with_specular_from_alpha_n", HullProgram::Paint),
+        ("2048_ship_tech", HullProgram::Matte),
+        ("2048_ship_plastic", HullProgram::Matte),
+        ("diffuse_vcol", HullProgram::Dull),
+    ];
+    let stem = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
+    FAMILIES
+        .iter()
+        .find(|(family, _)| stem.eq_ignore_ascii_case(family))
+        .map(|&(_, program)| program)
+}
+
+/// Assigns `PROGRAM_VITA_SHIP_PAINT` glow-table slots to 2048's hull materials: `tint.x` 1 adds
+/// the probes' reflection, `tint.y` is the material's own exponent (parameter `0x4232e459`, which
+/// the programs take as `SpecScale`), 0 where the circuit's applies or the program has no lobe
+/// (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`, "The race draws the patch's
+/// programs", "Tech and plastic take their own exponent" and "The HD-lineage hull"). A matte
+/// material that authors no exponent gets no specular.
 pub(super) fn vita_ship_paint_slots(
     decoded: &psp2::Model,
     ps4: bool,
@@ -88,23 +122,17 @@ pub(super) fn vita_ship_paint_slots(
             let Some(file) = material.name.rsplit(['/', '\\']).next() else {
                 return 0;
             };
-            let shiny = if file.eq_ignore_ascii_case("2048_ship_paint_shiny_final.rcsmaterial") {
-                true
-            } else if file.eq_ignore_ascii_case("2048_ship_tech.rcsmaterial")
-                || file.eq_ignore_ascii_case("2048_ship_plastic.rcsmaterial")
-            {
-                false
-            } else {
+            let Some(program) = hull_program(file) else {
                 return 0;
             };
-            let exponent = if shiny {
-                0.0
-            } else {
-                material
+            let shiny = matches!(program, HullProgram::CircuitPaint | HullProgram::Paint);
+            let exponent = match program {
+                HullProgram::CircuitPaint | HullProgram::Dull => 0.0,
+                HullProgram::Paint | HullProgram::Matte => material
                     .param(oag_rcs::rcsmaterial::SPEC_EXPONENT)
                     .and_then(|v| v.first().copied())
                     .filter(|e| e.is_finite() && *e > 0.0)
-                    .unwrap_or(0.0)
+                    .unwrap_or(0.0),
             };
             let key = (shiny, exponent.to_bits());
             if let Some((_, slot)) = slots.iter().find(|(k, _)| *k == key) {
