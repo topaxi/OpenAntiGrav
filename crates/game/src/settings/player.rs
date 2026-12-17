@@ -47,13 +47,77 @@ pub fn allowed_in_tag(c: char) -> bool {
     c.is_ascii_alphanumeric()
 }
 
-/// `text` as a shared name: disallowed characters dropped, cut to [`MAX_NAME`], trimmed.
+/// `text` as a shared name: a letter with a mark written without it ([`plain_letter`]), other
+/// disallowed characters dropped, cut to [`MAX_NAME`].
 #[must_use]
 pub fn clean_name(text: &str) -> String {
     text.chars()
+        .flat_map(|c| match plain_letter(c) {
+            Some(plain) => plain.chars().collect::<Vec<_>>(),
+            None => vec![c],
+        })
         .filter(|&c| allowed(c))
         .take(MAX_NAME)
         .collect()
+}
+
+/// The plain letters a Latin letter outside `a` to `z` is written as: without its mark, and as
+/// two letters where that is the usual spelling. `None` for every other character.
+fn plain_letter(c: char) -> Option<&'static str> {
+    const PLAIN: &[(&str, &str)] = &[
+        ("ÀÁÂÃÅĀĂĄ", "A"),
+        ("ÄÆ", "Ae"),
+        ("ÇĆĈĊČ", "C"),
+        ("ÐĎĐ", "D"),
+        ("ÈÉÊËĒĔĖĘĚ", "E"),
+        ("ĜĞĠĢ", "G"),
+        ("ĤĦ", "H"),
+        ("ÌÍÎÏĨĪĬĮİ", "I"),
+        ("Ĵ", "J"),
+        ("Ķ", "K"),
+        ("ĹĻĽŁ", "L"),
+        ("ÑŃŅŇ", "N"),
+        ("ÒÓÔÕØŌŎŐ", "O"),
+        ("ÖŒ", "Oe"),
+        ("ŔŖŘ", "R"),
+        ("ŚŜŞŠȘ", "S"),
+        ("ẞ", "SS"),
+        ("ŢŤȚ", "T"),
+        ("Þ", "Th"),
+        ("ÙÚÛŨŪŬŮŰŲ", "U"),
+        ("Ü", "Ue"),
+        ("Ŵ", "W"),
+        ("ÝŶŸ", "Y"),
+        ("ŹŻŽ", "Z"),
+        ("àáâãåāăą", "a"),
+        ("äæ", "ae"),
+        ("çćĉċč", "c"),
+        ("ðďđ", "d"),
+        ("èéêëēĕėęě", "e"),
+        ("ĝğġģ", "g"),
+        ("ĥħ", "h"),
+        ("ìíîïĩīĭįı", "i"),
+        ("ĵ", "j"),
+        ("ķ", "k"),
+        ("ĺļľł", "l"),
+        ("ñńņň", "n"),
+        ("òóôõøōŏő", "o"),
+        ("öœ", "oe"),
+        ("ŕŗř", "r"),
+        ("śŝşšș", "s"),
+        ("ß", "ss"),
+        ("ţťț", "t"),
+        ("þ", "th"),
+        ("ùúûũūŭůűų", "u"),
+        ("ü", "ue"),
+        ("ŵ", "w"),
+        ("ýÿŷ", "y"),
+        ("źżž", "z"),
+    ];
+    PLAIN
+        .iter()
+        .find(|(marked, _)| marked.contains(c))
+        .map(|(_, plain)| *plain)
 }
 
 /// `text` as a tag: letters and digits only, upper case, cut to [`MAX_TAG`].
@@ -191,6 +255,21 @@ mod tests {
     }
 
     #[test]
+    fn a_letter_with_a_mark_is_written_without_it() {
+        for (typed, name) in [
+            ("Zoë", "Zoe"),
+            ("Jürg", "Juerg"),
+            ("François", "Francois"),
+            ("Łukasz", "Lukasz"),
+            ("Søren", "Soren"),
+            ("Weiß", "Weiss"),
+            ("張", ""),
+        ] {
+            assert_eq!(clean_name(typed), name, "{typed}");
+        }
+    }
+
+    #[test]
     fn a_tag_is_upper_case_letters_and_digits() {
         assert_eq!(clean_tag("a-bcd"), "ABC");
     }
@@ -283,7 +362,7 @@ mod tests {
         .expect("write");
         let loaded = super::super::load_from(&file).expect("loads");
         std::fs::remove_dir_all(&dir).ok();
-        assert_eq!(loaded.player, stored("Zox", "ABC"));
+        assert_eq!(loaded.player, stored("Zoex", "ABC"));
     }
 
     #[test]

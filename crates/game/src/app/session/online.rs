@@ -45,13 +45,9 @@ mod room;
 mod screen;
 
 /// The name ONLINE's question opens on while the player has none: the login name as a player
-/// name, or nothing where dropping its other letters would leave another name.
+/// name.
 fn suggested_name(login: &str) -> String {
-    if login.is_ascii() {
-        crate::settings::player::clean_name(login).to_ascii_lowercase()
-    } else {
-        String::new()
-    }
+    crate::settings::player::clean_name(login).to_ascii_lowercase()
 }
 
 /// How often the room list is asked for again while it is on screen. **Chosen.**

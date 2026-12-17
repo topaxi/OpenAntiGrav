@@ -1007,6 +1007,7 @@ mid-flow (the same), the race child failing to come up (the room's note after th
   ([server-certificate.md](server-certificate.md)). Nothing contacts it before ONLINE is opened.
 - **The name** is the player's one name (`[player] name`, the OPTIONS page's PLAYER NAME), on a
   LAN too. ONLINE asks for it only when none is stored; a name typed there is the new player name.
+  A letter with a mark is written plainly (`ë` as `e`, `ü` as `ue`).
 - **A lobby typed in** is saved only when it welcomes. DEFAULT LOBBY is saved at once.
 - **A lobby not reached** shows the reason over TRY AGAIN, CHANGE LOBBY and BACK. CHANGE LOBBY
   asks the address and then the certificate; away from the default lobby it first offers
