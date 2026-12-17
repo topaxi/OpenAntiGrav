@@ -44,9 +44,12 @@ fn closing_sends_the_queued_and_counting_rooms_back_and_tells_everyone() {
 #[test]
 fn a_launch_not_yet_taken_is_taken_back() {
     let mut rooms = one_counting_one_queued();
+    // The countdown ran out, so the launch is due, and nobody took it.
     rooms.tick(1_000);
+    rooms.take_outbox();
     rooms.begin_closing();
     assert_eq!(rooms.take_launch(), None);
+    assert_eq!(said_to(&rooms.take_outbox(), 1).phase, Phase::Open);
 }
 
 #[test]

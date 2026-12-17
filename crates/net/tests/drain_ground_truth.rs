@@ -15,6 +15,7 @@ use oag_net::online::rooms::closing::CLOSING;
 use oag_net::wire::online::{Edition, Phase, Refusal, RoomSettings};
 
 use crate::net_ground_truth::{IMAGE, params, race_room, server_copy};
+use crate::online::{Lab, settings, thread_runner};
 use crate::pki::localhost;
 
 /// The lobby process, everything it printed, and the people connected to it.
@@ -264,6 +265,31 @@ fn stat(pid: u32) -> Option<(char, u32, u32)> {
 
 fn running(pid: u32) -> bool {
     stat(pid).is_some_and(|(state, _, _)| state != 'Z')
+}
+
+/// No disc: the service in this process, finished right after it spoke.
+#[test]
+fn what_a_closing_lobby_said_last_arrives_before_its_links_close() {
+    let mut lab = Lab::new(thread_runner(60));
+    let who = lab.join("Ada");
+    lab.people[who].create(settings());
+    lab.until("the room", |lab| lab.people[who].room.is_some());
+    let Lab {
+        mut server,
+        mut people,
+        ..
+    } = lab;
+    server.begin_closing();
+    server.finish();
+    let started = Instant::now();
+    while people[who].poll().is_ok() {
+        assert!(started.elapsed() < Duration::from_secs(10), "still open");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(
+        people[who].room.as_ref().map(|r| r.note.as_str()),
+        Some(CLOSING)
+    );
 }
 
 #[test]
