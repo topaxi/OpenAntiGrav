@@ -227,8 +227,8 @@ pub enum Action {
 pub struct Plan {
     /// The lobby, `host:port`.
     pub addr: String,
-    /// The lobby certificate's SHA-256.
-    pub cert_hash: [u8; 32],
+    /// How the lobby's certificate is judged.
+    pub trust: oag_net::wt::Trust,
     /// The name to go by.
     pub name: String,
     /// What this machine can race: its title, the image's platform and its mods' fingerprint,
@@ -254,8 +254,11 @@ pub struct Plan {
 /// The lobby refused something (it names why), the link closed, or nothing happened in ten
 /// minutes.
 pub fn run(plan: &Plan) -> Result<Connect> {
-    let link = oag_net::wt::connect(&plan.addr, plan.cert_hash)?;
+    let link = oag_net::wt::connect_trusting(&plan.addr, &plan.trust)?;
     let lobby_peer = link.peer().ip();
+    let lobby_hash = link
+        .peer_cert_hash()
+        .ok_or_else(|| anyhow!("the lobby showed no certificate"))?;
     let mut hosting = None::<Hosting>;
     // Every online player has a key: a player-hosted race takes only signed inputs.
     let key = Arc::new(crate::identity::load_or_create()?);
@@ -323,7 +326,7 @@ pub fn run(plan: &Plan) -> Result<Connect> {
                         "online: hosting on UDP port {}, asking the lobby to check it",
                         opened.port()
                     );
-                    opened.offer(&mut lobby, &plan.cert_hash, &key, settings.clone())?;
+                    opened.offer(&mut lobby, &lobby_hash, &key, settings.clone())?;
                     hosting = Some(opened);
                     stage = 2;
                 }

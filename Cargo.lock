@@ -3585,6 +3585,7 @@ dependencies = [
  "url",
  "web-time",
  "web-transport-quinn",
+ "webpki-root-certs",
  "zip",
 ]
 

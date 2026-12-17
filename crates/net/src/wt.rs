@@ -1,13 +1,13 @@
 //! [`Link`] over WebTransport (HTTP/3 over QUIC), native: the server's listener,
 //! the client's connect, and the certificate a listener presents.
 //!
-//! **One certificate per run, pinned by hash.** A listener mints a self-signed
-//! ECDSA P-256 certificate valid for 13 days (chosen: a browser's
-//! `serverCertificateHashes` refuses one valid for more than 14), and a client
-//! accepts the server whose certificate has the SHA-256 it was told. A wrong hash
-//! fails the handshake with the TLS error, within milliseconds. Self-signed
-//! certificates on a LAN are the maintainer's decision (`docs/networking/README.md`);
-//! a public server would present a CA-signed one instead (not built).
+//! **Two ways to know the server** ([`Trust`]). By default a listener mints a self-signed
+//! ECDSA P-256 certificate per run, valid for 13 days (chosen: a browser's
+//! `serverCertificateHashes` refuses one valid for more than 14), and a client accepts the
+//! certificate with the SHA-256 it was told: LAN hosts, self-hosters and the race child. A
+//! lobby given an operator's certificate files ([`CertificateFiles`]) presents a certificate
+//! authority's instead, which a client accepts for the name it dialled. A refusal arrives in
+//! milliseconds with its reason ([`CertRefusal`]).
 //!
 //! The crate is `web-transport-quinn`, chosen in a spike against `wtransport`
 //! (both worked on this workspace's MSRV;
@@ -17,6 +17,12 @@
 //! certificate (`rcgen`) and hash it.
 //! The async half runs on a tokio runtime of its own, two worker threads, shared
 //! by every link in the process; a [`WtLink`] is a set of channels to it.
+
+mod served;
+mod trust;
+
+pub use served::{CertificateFiles, RELOAD_EVERY};
+pub use trust::{CertRefusal, Trust};
 
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -115,15 +121,22 @@ impl Identity {
         params.not_before = (now - std::time::Duration::from_secs(3_600)).into();
         params.not_after = (now + std::time::Duration::from_secs(13 * 86_400)).into();
         let cert = params.self_signed(&key)?;
-        let der = cert.der().clone();
-        let digest = ring::digest::digest(&ring::digest::SHA256, der.as_ref());
-        let mut hash = [0; 32];
-        hash.copy_from_slice(digest.as_ref());
-        Ok(Self {
-            chain: vec![der],
-            key: PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key.serialize_der())),
-            hash,
-        })
+        Self::from_parts(
+            vec![cert.der().clone()],
+            PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key.serialize_der())),
+        )
+    }
+
+    /// A chain (the server's own certificate first) and its key.
+    fn from_parts(
+        chain: Vec<CertificateDer<'static>>,
+        key: PrivateKeyDer<'static>,
+    ) -> Result<Self> {
+        let leaf = chain
+            .first()
+            .ok_or_else(|| anyhow!("a certificate chain with no certificate"))?;
+        let hash = sha256(leaf);
+        Ok(Self { chain, key, hash })
     }
 
     /// The SHA-256 of the certificate, what a client pins.
@@ -137,6 +150,14 @@ impl Identity {
     pub fn hash_hex(&self) -> String {
         hex(&self.hash)
     }
+}
+
+/// The SHA-256 a certificate is pinned by.
+fn sha256(cert: &CertificateDer<'_>) -> [u8; 32] {
+    let digest = ring::digest::digest(&ring::digest::SHA256, cert.as_ref());
+    let mut hash = [0; 32];
+    hash.copy_from_slice(digest.as_ref());
+    hash
 }
 
 /// Bytes as lowercase hex.
@@ -205,6 +226,17 @@ impl WtLink {
     #[must_use]
     pub fn peer(&self) -> SocketAddr {
         self.peer
+    }
+
+    /// The SHA-256 of the certificate the peer presented; `None` on a listener's end, whose
+    /// clients present none.
+    #[must_use]
+    pub fn peer_cert_hash(&self) -> Option<[u8; 32]> {
+        let chain = (*self.session)
+            .peer_identity()?
+            .downcast::<Vec<CertificateDer<'static>>>()
+            .ok()?;
+        chain.first().map(sha256)
     }
 
     /// Wires a session and its reliable stream to channels, on the runtime.
@@ -411,6 +443,9 @@ impl Link for WtLink {
 pub struct Listener {
     incoming: mpsc::Receiver<WtLink>,
     local: SocketAddr,
+    served: Arc<served::Served>,
+    /// The operator's certificate files, when the certificate came from them.
+    watch: Option<served::Watch>,
     /// Dropping the listener drops this, which ends the accept task and closes the socket,
     /// so the port is free for the next host in the same process.
     _stop: tokio::sync::oneshot::Sender<()>,
@@ -425,10 +460,9 @@ impl Listener {
     pub fn bind(addr: SocketAddr, identity: &Identity, limits: LinkLimits) -> Result<Self> {
         let rt = runtime();
         let _guard = rt.enter();
-        let mut server = web_transport_quinn::ServerBuilder::new()
-            .with_addr(addr)
-            .with_certificate(identity.chain.clone(), identity.key.clone_key())
-            .with_context(|| format!("listening on {addr}"))?;
+        let served = served::Served::new(identity)?;
+        let mut server =
+            server_on(addr, served.clone()).with_context(|| format!("listening on {addr}"))?;
         let local = server.local_addr()?;
         let (found, incoming) = mpsc::sync_channel(UNTAKEN);
         let handshakes = Arc::new(tokio::sync::Semaphore::new(HANDSHAKES));
@@ -489,8 +523,46 @@ impl Listener {
         Ok(Self {
             incoming,
             local,
+            served,
+            watch: None,
             _stop: stop,
         })
+    }
+
+    /// Listens on `addr` with the certificate of `files`, read again when they change
+    /// ([`Self::refresh`]).
+    ///
+    /// # Errors
+    ///
+    /// The files cannot be used, or the address could not be bound.
+    pub fn bind_with_files(
+        addr: SocketAddr,
+        files: CertificateFiles,
+        limits: LinkLimits,
+    ) -> Result<Self> {
+        let (watch, identity) = served::Watch::start(files)?;
+        let mut listener = Self::bind(addr, &identity, limits)?;
+        listener.watch = Some(watch);
+        Ok(listener)
+    }
+
+    /// Looks at the certificate files again when it is time; open sessions keep theirs.
+    pub fn refresh(&mut self) {
+        if let Some(watch) = &mut self.watch {
+            watch.refresh(&self.served);
+        }
+    }
+
+    /// The SHA-256 of the certificate new connections are shown.
+    #[must_use]
+    pub fn cert_hash(&self) -> [u8; 32] {
+        self.served.hash()
+    }
+
+    /// [`Self::cert_hash`] and those of the certificates shown before it, newest first.
+    #[must_use]
+    pub fn served_hashes(&self) -> Vec<[u8; 32]> {
+        self.served.hashes()
     }
 
     /// The address actually bound (a port of 0 resolved).
@@ -505,23 +577,62 @@ impl Listener {
     }
 }
 
+/// The endpoint a [`Listener`] accepts on: `web_transport_quinn`'s own setup, except that the
+/// certificate is asked of `served` at each handshake rather than fixed.
+fn server_on(addr: SocketAddr, served: Arc<served::Served>) -> Result<web_transport_quinn::Server> {
+    use web_transport_quinn::{crypto, quinn};
+    let mut tls = rustls::ServerConfig::builder_with_provider(crypto::default_provider()?)
+        .with_protocol_versions(&[&rustls::version::TLS13])?
+        .with_no_client_auth()
+        .with_cert_resolver(served);
+    tls.alpn_protocols = vec![web_transport_quinn::ALPN.as_bytes().to_vec()];
+    let tls: crypto::QuicServerConfig = tls.try_into()?;
+    let config = crypto::server_config(Arc::new(tls))?;
+    let endpoint = quinn::Endpoint::new(
+        crypto::endpoint_config()?,
+        Some(config),
+        std::net::UdpSocket::bind(addr)?,
+        quinn::default_runtime().ok_or_else(|| anyhow!("no async runtime"))?,
+    )?;
+    Ok(web_transport_quinn::Server::new(endpoint))
+}
+
 /// Connects to the server at `addr` (`host:port`), accepting only the certificate
 /// whose SHA-256 is `hash`. Blocks for at most five seconds.
 ///
 /// # Errors
 ///
-/// The handshake failed (a wrong hash names the TLS error) or timed out.
+/// As [`connect_trusting`].
 pub fn connect(addr: &str, hash: [u8; 32]) -> Result<WtLink> {
+    connect_trusting(addr, &Trust::Pinned(hash))
+}
+
+/// Connects to the server at `addr` (`host:port`), accepting what `trust` says. Blocks for at
+/// most five seconds.
+///
+/// # Errors
+///
+/// The handshake failed or timed out. A refused certificate is a [`CertRefusal`] (find it with
+/// `downcast_ref`).
+pub fn connect_trusting(addr: &str, trust: &Trust) -> Result<WtLink> {
     let url = url::Url::parse(&format!("https://{addr}/oag"))
         .with_context(|| format!("--connect {addr:?} is not host:port"))?;
     let rt = runtime();
     rt.block_on(async move {
-        let client = web_transport_quinn::ClientBuilder::new()
-            .with_server_certificate_hashes(vec![hash.to_vec()])?;
-        let session = tokio::time::timeout(CONNECT_TIMEOUT, client.connect(url))
+        let (client, refused) = trust::client(trust)?;
+        let connected = tokio::time::timeout(CONNECT_TIMEOUT, client.connect(url))
             .await
-            .map_err(|_| anyhow!("connecting to {addr}: no answer in {CONNECT_TIMEOUT:?}"))?
-            .with_context(|| format!("connecting to {addr}"))?;
+            .map_err(|_| anyhow!("connecting to {addr}: no answer in {CONNECT_TIMEOUT:?}"))?;
+        let session = match connected {
+            Ok(session) => session,
+            Err(e) => {
+                let why = *refused
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                return Err(why.map_or_else(|| anyhow!(e), |why| anyhow!(why)))
+                    .with_context(|| format!("connecting to {addr}"));
+            }
+        };
         let peer = session.remote_address();
         let (send, recv) = session.open_bi().await?;
         Ok(WtLink::spawn(session, send, recv, peer, LinkLimits::RACE))

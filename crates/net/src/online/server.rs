@@ -20,7 +20,7 @@ use crate::limits::LogLimit;
 use crate::link::Link;
 use crate::wire::online::{Edition, Message, RaceJob, Refusal};
 use crate::wire::{Control, PROTOCOL};
-use crate::wt::{Identity, LinkLimits, Listener, WtLink};
+use crate::wt::{CertificateFiles, Identity, LinkLimits, Listener, WtLink};
 
 /// How long a new connection has to say hello. Chosen.
 const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
@@ -91,7 +91,6 @@ struct Running {
 /// The lobby service.
 pub struct Server {
     listener: Listener,
-    identity: Identity,
     rooms: Rooms,
     joining: Vec<Pending>,
     clients: BTreeMap<ClientId, Connected>,
@@ -133,9 +132,27 @@ impl Server {
     pub fn bind(config: Config, runner: Box<dyn Runner>) -> Result<Self> {
         let identity = Identity::self_signed(&config.cert_names)?;
         let listener = Listener::bind(config.listen, &identity, LinkLimits::LOBBY)?;
-        Ok(Self {
+        Ok(Self::on(listener, config, runner))
+    }
+
+    /// Binds the lobby with an operator's certificate, read again when its files change
+    /// ([`Config::cert_names`] is unused: the files name the server).
+    ///
+    /// # Errors
+    ///
+    /// The files cannot be used, or the address could not be bound.
+    pub fn bind_with_certificate(
+        config: Config,
+        files: CertificateFiles,
+        runner: Box<dyn Runner>,
+    ) -> Result<Self> {
+        let listener = Listener::bind_with_files(config.listen, files, LinkLimits::LOBBY)?;
+        Ok(Self::on(listener, config, runner))
+    }
+
+    fn on(listener: Listener, config: Config, runner: Box<dyn Runner>) -> Self {
+        Self {
             listener,
-            identity,
             rooms: Rooms::new(config.rooms),
             joining: Vec::new(),
             clients: BTreeMap::new(),
@@ -151,7 +168,7 @@ impl Server {
             hosted: BTreeMap::new(),
             bans: BanFile::new(config.ban_file),
             referee: referee::Referee::default(),
-        })
+        }
     }
 
     /// The address the lobby listens on.
@@ -160,16 +177,17 @@ impl Server {
         self.listener.local_addr()
     }
 
-    /// SHA-256 of the lobby's certificate: what a client pins.
+    /// SHA-256 of the lobby's certificate: what a client pins, and what it signs a hosting
+    /// offer for.
     #[must_use]
     pub fn cert_hash(&self) -> [u8; 32] {
-        self.identity.hash()
+        self.listener.cert_hash()
     }
 
     /// The certificate hash as hex.
     #[must_use]
     pub fn cert_hash_hex(&self) -> String {
-        self.identity.hash_hex()
+        crate::wt::hex(&self.cert_hash())
     }
 
     /// How many people are connected.
@@ -186,6 +204,7 @@ impl Server {
 
     /// One non-blocking pass: new connections, messages, the clock, the race, and the sends.
     pub fn poll(&mut self) {
+        self.listener.refresh();
         self.accept();
         self.read();
         let now = u64::try_from(self.started.elapsed().as_millis()).unwrap_or(u64::MAX);

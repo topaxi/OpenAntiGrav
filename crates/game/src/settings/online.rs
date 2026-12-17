@@ -5,16 +5,18 @@ use serde::{Deserialize, Serialize};
 
 /// What the ONLINE page asks for, kept so the next visit is OK, OK, OK.
 ///
-/// **Ours, chosen, not measured.** Omega's PSN login has no counterpart here: a lobby is a
-/// server address, the SHA-256 of its certificate (which `oag-server lobby` prints and writes
-/// with `--hash-out`, and which changes on every restart of the server) and a name.
+/// Omega's PSN login has no counterpart here: a lobby is a server address, a name and, for some
+/// lobbies, the SHA-256 of its certificate. An empty hash asks for a certificate authority's
+/// certificate for the address; a hash pins one certificate, such as the one `oag-server lobby`
+/// mints at each start and prints (`docs/networking/server-certificate.md`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Online {
     /// `host` or `host:port` of the lobby; port 60000 is added when none is given. The on-screen
     /// keyboard has no colon (its grid is four rows), so another port is written here.
     #[serde(default)]
     pub address: String,
-    /// The lobby certificate's SHA-256 as 64 hex digits.
+    /// The lobby certificate's SHA-256 as 64 hex digits, or empty to check the certificate
+    /// against the address's name.
     #[serde(default)]
     pub hash: String,
     /// The name to go by in rooms; empty means the login name.

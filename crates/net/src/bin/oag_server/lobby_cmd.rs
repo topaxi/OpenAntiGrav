@@ -6,6 +6,9 @@
 //! # prints: lobby cert-hash <64 hex digits>
 //! ```
 //!
+//! With `--cert-chain` and `--cert-key` the lobby presents an operator's certificate instead of
+//! minting one (`docs/networking/server-certificate.md`).
+//!
 //! The lobby listens on `--listen`; the race it runs is a child of this binary
 //! (`oag-server race`) listening on `--race-listen`. Both are UDP (WebTransport over QUIC).
 
@@ -19,6 +22,7 @@ use oag_net::online::rooms::Config as RoomsConfig;
 use oag_net::online::server::{Config, Server};
 use oag_net::server_mods::ServerMods;
 use oag_net::wire::online::Edition;
+use oag_net::wt::CertificateFiles;
 use web_time::Duration;
 
 #[derive(clap::Args, Debug)]
@@ -40,8 +44,16 @@ pub struct Args {
     mods: Option<std::path::PathBuf>,
     /// Another name the lobby's certificate is valid for, repeatable. Clients pin the hash,
     /// so none is needed to connect.
-    #[arg(long = "cert-name")]
+    #[arg(long = "cert-name", conflicts_with = "cert_chain")]
     cert_names: Vec<String>,
+    /// The lobby's certificate chain (PEM, its own first), issued by a certificate authority
+    /// for the host name people type. Read again when the file changes. Without it, a
+    /// self-signed certificate is minted at each start and clients pin its hash.
+    #[arg(long, value_name = "PEM", requires = "cert_key")]
+    cert_chain: Option<PathBuf>,
+    /// The private key of `--cert-chain`'s certificate (PEM).
+    #[arg(long, value_name = "PEM", requires = "cert_chain")]
+    cert_key: Option<PathBuf>,
     /// The fewest people START needs.
     #[arg(long, default_value_t = oag_net::wire::online::MIN_PLAYERS)]
     min_players: u8,
@@ -158,26 +170,31 @@ pub fn run(args: &Args) -> Result<()> {
         load_timeout: Duration::from_secs(args.load_timeout),
         quiet_timeout: oag_net::online::race_proc::QUIET_TIMEOUT,
     };
-    let mut server = Server::bind(
-        Config {
-            listen: args.listen,
-            cert_names: args.cert_names.clone(),
-            rooms: RoomsConfig {
-                min_players: args.min_players,
-                countdown_ms: args.countdown_ms,
-                titles,
-                not_offered: oag_net::online::rooms::not_offered_online(
-                    &oag_source::title::ALL,
-                    args.offer_titles_with_official_servers,
-                ),
-                seed: args.seed,
-            },
-            max_connections: oag_net::online::server::MAX_CONNECTIONS,
-            max_per_address: oag_net::online::server::MAX_PER_ADDRESS,
-            ban_file: args.ban_file.clone(),
+    let config = Config {
+        listen: args.listen,
+        cert_names: args.cert_names.clone(),
+        rooms: RoomsConfig {
+            min_players: args.min_players,
+            countdown_ms: args.countdown_ms,
+            titles,
+            not_offered: oag_net::online::rooms::not_offered_online(
+                &oag_source::title::ALL,
+                args.offer_titles_with_official_servers,
+            ),
+            seed: args.seed,
         },
-        Box::new(runner),
-    )?;
+        max_connections: oag_net::online::server::MAX_CONNECTIONS,
+        max_per_address: oag_net::online::server::MAX_PER_ADDRESS,
+        ban_file: args.ban_file.clone(),
+    };
+    let mut server = match (&args.cert_chain, &args.cert_key) {
+        (Some(chain), Some(key)) => Server::bind_with_certificate(
+            config,
+            CertificateFiles::new(chain.clone(), key.clone()),
+            Box::new(runner),
+        )?,
+        _ => Server::bind(config, Box::new(runner))?,
+    };
     server.set_referee(referee);
     println!("lobby listening on {}", server.local_addr());
     println!("race port {}", args.race_listen.port());
