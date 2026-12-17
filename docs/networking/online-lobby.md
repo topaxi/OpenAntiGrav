@@ -1676,3 +1676,45 @@ nothing. Re-run with `OAG_SWEEP=1` on
 `pure_psp_eu_and_usa_race_alike_with_a_full_grid_of_people` (`just test-data` runs three races
 of Pulse's and one of Pure's). Not measured: a pressing this project has one of (Pulse PS2, HD,
 2048, Omega).
+
+## 15. Stopping a lobby (2026-12-17)
+
+SIGTERM or SIGINT (Ctrl-C or Ctrl-Break on Windows) closes `oag-server lobby` in order; a
+second one, or the drain limit, ends it at once. SIGHUP is not handled.
+
+After the first ask:
+
+- **No race starts.** A queued or counting-down room, a player-hosted one included, goes back
+  to open. START, making a room, hosting one and rematch are refused.
+- **Everyone is told** one sentence, `this server is closing: no new race can start`
+  (`online::rooms::closing::CLOSING`): it is every room's note, over a race's own ending
+  reason, and the text of each refusal (`Refusal::Closing`, a new code on an unchanged
+  `PROTOCOL`, since only identical builds play together).
+- **A new arrival is refused** at the hello with that sentence: there is nothing it could do.
+  A person who takes their session over with its token is let in, so a racer whose lobby link
+  dropped still gets the hand-off again and reads the board. REJOIN RACE dials the race port
+  and never needed the lobby.
+- **Every server race runs to its end.** The lobby exits when the last slot is free, with
+  status 0, after its last messages have left.
+
+`--drain-timeout SECONDS` bounds the wait. The default is the longest a started race can
+still take: `--load-timeout` plus `--join-timeout` plus `--max-ticks` at 60 a second plus
+30 s, which is 2,010 s (33.5 minutes) with the defaults. Every mode, lap count and Zone target
+ends at `--max-ticks` at the latest. A second ask or the limit kills the race children, and the
+lobby exits with status 1.
+
+A race child is started in a process group of its own, so a terminal's Ctrl-C does not reach
+it, and it swallows SIGTERM and SIGINT, so a signal sent to every process of a service
+(`systemd`'s default) does not either. The lobby ends a child with a kill. A lobby killed
+outright takes its children with it: their standard input closes, and their next progress
+line meets a closed pipe.
+
+**Player-hosted races** run on the host's machine and the lobby does not wait for them. They go
+on after it exits (read from the client's code, not run): the client ends a race on the
+lobby's word only when the lobby says the room closed, and a lost link is not that. What is
+lost with the lobby: the result on the room screen and the way back into the room (the client
+shows that the lobby closed), a report against the host and its judging, and the challenge for
+a host's missing input.
+
+Tests: `online::rooms::tests::closing` (the rules), `drain_ground_truth` (the real process and
+race child: a drain to the finish, a second Ctrl-C to the process group, the limit, SIGKILL).
