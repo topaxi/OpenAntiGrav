@@ -222,8 +222,12 @@ impl Host {
     /// A host for `race`, already prepared ([`crate::race::prepare`]), seating
     /// `params.people` people.
     #[must_use]
-    pub fn new(race: Box<Race>, params: RaceParams) -> Self {
+    pub fn new(mut race: Box<Race>, params: RaceParams) -> Self {
         let fingerprint = crate::race::fingerprint(&race);
+        // The first tick would learn the plans, seconds of it on a slow core, and a race
+        // process that says nothing for `QUIET_TIMEOUT` is stopped as hung. Here it is still
+        // loading, which has its own, long limit.
+        race.core.ensure_speed_plans();
         let people = usize::from(params.people).clamp(1, MAX_PLAYERS);
         Self {
             race,

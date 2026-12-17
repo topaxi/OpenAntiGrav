@@ -27,6 +27,7 @@ use anyhow::{Context, Result, anyhow};
 use oag_raceplay::{Race, catalogue};
 use oag_source::extract::{MANIFEST, Manifest};
 
+use crate::online::rooms::Offered;
 use crate::wire::RaceParams;
 
 /// What a title's source offers a room.
@@ -44,6 +45,8 @@ pub struct Offer {
     pub zone_tracks: Vec<String>,
     /// Every team a person can pick.
     pub teams: Vec<String>,
+    /// The hull variants the title offers on Ship Select (`oag_title::RaceDefaults`).
+    pub team_variants: Option<&'static oag_title::TeamVariants>,
     /// Every team the title's plugin definition declares: the pool the AI fills the grid from,
     /// which is wider than [`Self::teams`] on a title that declares craft it cannot all race
     /// (2048's HD-era roster), and drawn from by the race's seed.
@@ -53,6 +56,40 @@ pub struct Offer {
     /// The modes a room may ask for: every one that seats more than one person and whose
     /// package is mounted.
     pub modes: Vec<oag_race::Mode>,
+}
+
+impl Offer {
+    /// The combined ids of every offered team in each of its title's variants, the unsuffixed
+    /// one aside: what Ship Select picks on a title that has them (HD's `Triakis_c1`), each
+    /// with its own hull and handling file.
+    fn variant_teams(&self) -> Vec<String> {
+        let Some(table) = self.team_variants else {
+            return Vec::new();
+        };
+        let mut ids = Vec::new();
+        // A team already offered under a craft slot (2048's `feisar2048\3`) is not one
+        // of the table's bare ids and takes no variant.
+        let bare = |team: &&String| table.teams.iter().any(|t| t.eq_ignore_ascii_case(team));
+        for team in self.teams.iter().filter(bare) {
+            let suffixed = table.variants.iter().filter(|v| !v.suffix.is_empty());
+            ids.extend(suffixed.map(|v| table.join.combine(team, v.suffix)));
+        }
+        ids
+    }
+
+    /// What the lobby holds a server room's picks against.
+    #[must_use]
+    pub fn into_offered(self) -> Offered {
+        let mut teams = self.variant_teams();
+        teams.extend(self.teams);
+        Offered {
+            title: self.title.to_string(),
+            tracks: self.tracks.into_iter().chain(self.zone_tracks).collect(),
+            classes: self.classes,
+            teams,
+            modes: self.modes.iter().map(|m| m.name().to_string()).collect(),
+        }
+    }
 }
 
 /// Reads what `source` offers. Under the recorder, this is also the first thing recorded:
@@ -138,6 +175,7 @@ pub fn offer_of(opened: &mut oag_source::title::Opened) -> Offer {
         },
     );
     Offer {
+        team_variants: title.race.team_variants,
         title: title.name,
         platform: opened.archives.layout.platform.to_string(),
         serial: opened.archives.layout.serial.clone(),
@@ -241,6 +279,9 @@ pub fn plan(offer: &Offer) -> Vec<Planned> {
             p.people = u8::try_from(seats.len()).unwrap_or(8);
             p.teams.clone_from(&seats);
         }));
+    }
+    for team in &offer.variant_teams() {
+        out.push(with(format!("team {team}"), &|p| p.team.clone_from(team)));
     }
     let crossed = [
         offer.tracks.first(),

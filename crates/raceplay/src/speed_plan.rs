@@ -683,6 +683,13 @@ impl SimRace {
         self.sim.needs_speed_plans()
     }
 
+    /// Whether the first tick has no speed plan left to learn: they are learned, or nothing in
+    /// this race reads them.
+    #[must_use]
+    pub fn speed_plans_built(&self) -> bool {
+        self.sim.plans_built || !self.needs_speed_plans()
+    }
+
     /// Learns the ring's, each hull's and the routes' speed plans, once, if
     /// anything will read them ([`Self::needs_speed_plans`]). Called at the
     /// head of [`Race::tick`] and by [`SimRace::speed_plan`] and
