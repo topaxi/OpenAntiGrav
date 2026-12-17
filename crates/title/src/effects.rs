@@ -116,6 +116,11 @@ pub enum Trigger {
     /// What replaces [`Self::BombGlow`] once the Bomb has lain for
     /// [`BombEffects::fast_glow_after`] seconds (2048).
     BombGlowFast,
+    /// A laid Mine's glow, riding it for as long as it lies (2048).
+    MineGlow,
+    /// The fast glow that replaces [`Self::MineGlow`] while less than
+    /// [`MineGlow::fast_under`] seconds of its life are left (2048).
+    MineGlowFast,
     /// A Disruptor bolt in flight (Pure).
     DisruptorHead,
     /// A Disruptor bolt ending (Pure).
@@ -207,7 +212,7 @@ pub enum Trigger {
 
 impl Trigger {
     /// Every trigger, in load order.
-    pub const ALL: [Self; 63] = [
+    pub const ALL: [Self; 65] = [
         Self::CollisionSpark,
         Self::CollisionSparkNoDamage,
         Self::HitSpark,
@@ -231,6 +236,8 @@ impl Trigger {
         Self::BombSmokering,
         Self::BombGlow,
         Self::BombGlowFast,
+        Self::MineGlow,
+        Self::MineGlowFast,
         Self::DisruptorHead,
         Self::DisruptorExplo,
         Self::DisruptorLaunch,
@@ -508,6 +515,12 @@ pub struct Effects {
     /// tick, and the glow's swap. `None` plays the ring at the blast in the world's frame, and
     /// leaves the rays to the title's own blast object.
     pub bomb_effects: Option<BombEffects>,
+    /// When a laid Mine's glow gives way to its fast one. `None` on a title whose Mine wears
+    /// neither.
+    pub mine_glow: Option<MineGlow>,
+    /// The shockwave rings this title's events raise, `None` on a title that draws none of this
+    /// kind (HD's and Pulse's are models).
+    pub shockwaves: Option<&'static crate::shockwave::Shockwaves>,
     /// Whether the original's particle update walks its flipbooks: Pulse's frame advance,
     /// plus the emitter record's own spawn range and hold frame
     /// (`docs/ghidra/functions/ps3-hdfury-eu/particle-render.md`, "The atlas frame"). `None`
@@ -563,6 +576,16 @@ pub struct BombEffects {
     pub fast_glow_after: f32,
     /// The length of the rows of the bomb's matrix, which the glow's particles are placed through.
     pub glow_frame: f32,
+    /// Where this came from.
+    pub origin: Origin,
+}
+
+/// A laid Mine's glow
+/// (`docs/ghidra/functions/vita-2048-eu-v104/bomb-and-hit-effects.md`, "The Mine").
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MineGlow {
+    /// Seconds of life left under which [`Trigger::MineGlowFast`] replaces [`Trigger::MineGlow`].
+    pub fast_under: f32,
     /// Where this came from.
     pub origin: Origin,
 }
@@ -681,6 +704,8 @@ impl Effects {
         craft_blast_carry: None,
         wreck_blast_carry: None,
         bomb_effects: None,
+        mine_glow: None,
+        shockwaves: None,
         flipbooks: None,
         mine_blast_recolour: None,
         size_ramps: None,

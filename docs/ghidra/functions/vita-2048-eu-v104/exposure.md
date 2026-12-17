@@ -195,7 +195,9 @@ not a reason to leave it out.
   `0x816aef08..0x816aef14` and `0x8151c6b0` is the check that would watch them.
 - Which way the Vita's clip-space `+y` points is not read; the mesh's orientation is taken from the
   pairs (the dark side is the top) and from `uv`'s `1 - (y / 2 + 0.5)`.
-- The screen tint (`screenTintColour`, `FUN_813b1d28`) and `alphaTex` stay open.
+- The screen tint (`screenTintColour`, `FUN_813b1d28`) stays open. **`alphaTex` is target 8**, the
+  half-size premultiplied layer the shockwave rings and the wakes are drawn into
+  ([bomb-and-hit-effects.md](bomb-and-hit-effects.md), "The shockwave ring", 88).
 
 ### Omega: checked, differs
 
@@ -338,7 +340,7 @@ table above). The race report says which copy and which values.
   readback instead of walking from 1.15; the step runs once per rendered frame
   with no readback latency (60 a second here, about 30 on Vita3K); the scene
   target is `Rgba16Float` rather than `U2F10F10F10`; the screen tint is left out
-  (tint 0) and `alphaTex` reads as empty, both unread; a split screen runs one
+  (tint 0, unread); `alphaTex` holds the shockwave rings alone, the wakes being drawn into the scene; a split screen runs one
   chain per view with its own exposure and its own vignette over its rectangle.
   **The vignette is the disc's** since 2026-11-11 ("The vignette" above): the
   composite is drawn as the original's mesh.
@@ -468,7 +470,7 @@ there is no Omega pair to fit a factor against. Recipe: `cargo run -p oag-rcs --
 - ~~The vignette~~: closed 2026-11-11, "The vignette" above. Left over: a Vita3K
   `--ram-read` of its constants, and the clip-space `+y` direction.
 - The screen tint's source (`FUN_813b1d28` of the vector at the composite's
-  bind) and `accumFactor`'s; what `alphaTex` holds in a race.
+  bind) and `accumFactor`'s.
 - When `FUN_81071300` resets E to 1.15 (race load, Retry, or both).
 - `bloomScaleBias` and `mainScaleBias` (ours maps the bloom over the scene's
   own rectangle); `wo_blur_ds_fp`, registered and not in the race chain.

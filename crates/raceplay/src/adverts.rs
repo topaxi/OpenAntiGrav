@@ -444,7 +444,7 @@ impl Cards {
                 drawable,
                 view_projection: card.view_projection,
                 uniforms_written: std::cell::Cell::new(false),
-                colour: target.create_view(&wgpu::TextureViewDescriptor::default()),
+                colour: target.create_view(&Default::default()),
                 wrap: card.wrap,
                 drawn: std::cell::Cell::new(false),
                 shown_by: Vec::new(),

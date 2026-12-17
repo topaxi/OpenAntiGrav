@@ -218,6 +218,9 @@ impl RaceView {
                     };
                     burst.playing = self.stage.play_riding(effect, at, 1.0);
                     self.absorb_started += u32::from(burst.playing.is_some());
+                    if let (Some(pool), Some(_)) = (&mut self.shockwaves, burst.playing) {
+                        pool.raise_absorb(burst.slot, burst.node, at);
+                    }
                     burst.playing.is_some()
                 }
                 Some(playing) if self.stage.is_emitting(playing) => {

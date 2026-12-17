@@ -230,7 +230,7 @@ pub(super) fn bind_into(
     );
     let equaliser = Equaliser::default();
     upload(queue, &texture, &equaliser.texels());
-    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+    let view = texture.create_view(&Default::default());
     for &(texture_slot, number) in placeholders {
         if slots.contains(&number) {
             let rest = crate::drawable::Rest::Card { wrap: true };

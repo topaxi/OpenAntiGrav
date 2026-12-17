@@ -1,10 +1,10 @@
-//! A Bomb's effects under a title's own law for them
-//! ([`oag_title::Effects::bomb_effects`]), hand-laid, no disc. The disc-backed half is
+//! A Bomb's effects and a Mine's glows under a title's own law for them
+//! ([`oag_title::Effects::bomb_effects`], [`oag_title::Effects::mine_glow`]), hand-laid, no disc. The disc-backed half is
 //! `crates/raceplay/tests/vita_2048_weapon_ribbons_ground_truth.rs`.
 
 use super::*;
 use oag_tables::weapons::Weapon;
-use oag_title::{BombEffects, Origin, Trigger};
+use oag_title::{BombEffects, MineGlow, Origin, Trigger};
 
 const LAW: BombEffects = BombEffects {
     ring_drop: 2.75,
@@ -15,7 +15,7 @@ const LAW: BombEffects = BombEffects {
 
 const AT: Vec3 = Vec3::new(10.0, 4.0, -6.0);
 
-/// A race holding the Bomb's four effects, one hand-laid emitter each.
+/// A race holding the Bomb's four effects and the Mine's two, one hand-laid emitter each.
 fn race_with_bomb_effects(law: Option<BombEffects>) -> Race {
     let mut view = crate::tests::fixture_view();
     for trigger in [
@@ -23,6 +23,8 @@ fn race_with_bomb_effects(law: Option<BombEffects>) -> Race {
         Trigger::BombGlowFast,
         Trigger::BombSmokering,
         Trigger::BombRays,
+        Trigger::MineGlow,
+        Trigger::MineGlowFast,
     ] {
         let blob = super::respawn::one_emitter_pob(super::respawn::trigger_name(trigger), 0);
         let effect = oag_fx::psys::Effect::parse(&blob, oag_fx::psys::ColourScale::Full)
@@ -30,6 +32,10 @@ fn race_with_bomb_effects(law: Option<BombEffects>) -> Race {
         view.handles.insert(trigger, effect);
     }
     view.bomb_effects = law;
+    view.mine_glow = law.map(|_| MineGlow {
+        fast_under: 1.0,
+        origin: Origin::Measured,
+    });
     Race::start(
         setup(hulled_handling()),
         view,
@@ -123,4 +129,37 @@ fn the_glow_gives_way_to_the_fast_one_past_its_time() {
         !race.view.stage.is_emitting(fast),
         "the glow goes with the bomb"
     );
+}
+
+#[test]
+fn a_mine_swaps_its_glow_on_the_life_it_has_left() {
+    let mut race = race_with_bomb_effects(Some(LAW));
+    assert!(
+        race.core
+            .sim
+            .world
+            .projectiles
+            .lay(Weapon::Mine, AT, 1, 15.0, banked())
+    );
+    race.view.advance_projectile_flares(&race.core);
+    let slow = race.view.projectile_flare[0].expect("the glow rides");
+    assert_eq!(race.view.stage.ride_scale(slow), Some(1.0));
+    let worn = frames(&race, Trigger::MineGlow);
+    assert!(
+        worn.len() == 1 && worn[0].0 == AT && worn[0].1.abs_diff_eq(banked() * Vec3::Y, 1e-5),
+        "{worn:?}"
+    );
+    race.core.sim.world.projectiles.slots[0].lifetime = 1.0;
+    race.view.advance_projectile_flares(&race.core);
+    assert_eq!(
+        race.view.projectile_flare[0],
+        Some(slow),
+        "not yet at 1 s left"
+    );
+    race.core.sim.world.projectiles.slots[0].lifetime = 0.99;
+    race.view.advance_projectile_flares(&race.core);
+    let fast = race.view.projectile_flare[0].expect("the fast glow rides");
+    assert!(!race.view.stage.is_emitting(slow), "the first one stopped");
+    assert!(race.view.stage.is_emitting(fast));
+    assert_eq!(frames(&race, Trigger::MineGlowFast).len(), 1);
 }

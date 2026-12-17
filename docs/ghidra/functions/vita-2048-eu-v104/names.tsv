@@ -758,6 +758,8 @@
 0x811c4414	function	Ship_ApplyDamage	85	bomb-and-hit-effects.md
 0x81271a50	function	ShipDamageFx_Update	88	bomb-and-hit-effects.md
 0x81271e06	function	Ship_LeachSparkUpdate	75	bomb-and-hit-effects.md
+0x811f329a	function	Mine_Update	88	bomb-and-hit-effects.md
+0x811f3376	function	Mine_Place	85	bomb-and-hit-effects.md
 0x810315a8	function	Shockwave_Init	88	bomb-and-hit-effects.md
 0x810319ec	function	Shockwave_ClearAll	80	bomb-and-hit-effects.md
 0x81031a74	function	Shockwave_AddAt	85	bomb-and-hit-effects.md

@@ -202,6 +202,9 @@ impl RaceView {
         // `GpuVertex::quake`, which is where the disc ships a program reading the
         // wave: HD's, 2048's and Omega's (`Race::quake_wave`).
         self.quake_surface = Some(surface_wave(left, right, track_up, wave.age));
+        if let Some(pool) = &mut self.shockwaves {
+            pool.advance_quake(left, right, track_up, core.sim.dt);
+        }
         let scale = (right - left).length() / 50.0;
         // The frame's `X` runs edge to edge: `Quake_Update`'s basis starts
         // from `normalize(B - A)` as its first row (`0x0891da08`).

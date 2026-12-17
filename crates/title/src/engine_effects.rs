@@ -261,6 +261,12 @@ pub const BOMB_HALO_EFFECT: &str = "WO_BOMB_HALO";
 /// [`Trigger::BombGlowFast`].
 pub const BOMB_HALO_FAST_EFFECT: &str = "WO_BOMB_HALO_FAST";
 
+/// [`Trigger::MineGlow`] on 2048.
+pub const MINE_HALO_EFFECT: &str = "WO_MINE_HALO";
+
+/// [`Trigger::MineGlowFast`].
+pub const MINE_HALO_FAST_EFFECT: &str = "WO_MINE_HALO_FAST";
+
 /// A Disruptor bolt in flight, attached to the projectile's matrix:
 /// `Disruptor_Init` (`0x08859010`), fourcc `DIHE`, confidence 80. Pure's alone.
 pub const DISRUPTOR_HEAD_EFFECT: &str = "WO_DISRUPTOR_HEAD";

@@ -58,7 +58,7 @@ sort_fields! {
         rocket_smoke, missile_smoke, wingtip,
         plasma_blasts, bomb_blasts, hd_bomb_blasts, hd_missile_blasts, hd_missile_streaks,
         disruptor_halos, disruptor_craft, screen_flash, craft_flashes, zone_end, ship_debris,
-        wreck_fx, absorb_bursts, absorb_started, absorb_overlay, absorb_shell, quake_fx,
+        wreck_fx, shockwaves, absorb_bursts, absorb_started, absorb_overlay, absorb_shell, quake_fx,
     ],
     live: [
         camera_view, camera, camera_jumps, transit_seats, poses, correction, correction_smoothing,
@@ -69,7 +69,7 @@ sort_fields! {
         hd_trail_active, no_ribbon, spectates_from_start, demo_follow, photo, picture, restores, chase_params, chase_far, chase_close,
         viewpoints, internal_params, backward_params, look_back, look_back_cuts, zoom, zoom_borrowed, ps2_trail, hd_plasma_blast,
         plasma_blast_law, disruptor_halo_law, disruptor_craft_law, pulse_laid_pose,
-        laid_pose_scaled, craft_blast_carry, bomb_effects, forced_blast_velocity, destroy_camera, absorb_burst, absorb_anchors, hull_reach,
+        laid_pose_scaled, craft_blast_carry, bomb_effects, mine_glow, forced_blast_velocity, destroy_camera, absorb_burst, absorb_anchors, hull_reach,
         trail_sparks, campaign_event, score_pass, zone_target, medal_targets, medal_rung, shield_was_up, huds, pair_spoil,
         split_gap, incoming_raises, nozzles, nozzle_axes, flare_delays, engine_lights, spu_vertex_lights,
         hull_points, hull_ambient_fixed, hd_weapon_lights, spark_anchors, collision_fx, scene_lights, effects, handles, mine_blasts,

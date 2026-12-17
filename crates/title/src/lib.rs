@@ -71,6 +71,7 @@ pub mod race_song;
 pub mod recovery;
 pub mod rumble;
 pub mod shadow;
+pub mod shockwave;
 pub mod speed;
 pub mod sun_flare;
 pub mod takeover;
@@ -94,8 +95,8 @@ pub use campaign::{
 };
 pub use effects::{
     BombEffects, Burst, ColourWalk, EffectSpec, Effects, Looks, MATERIAL_LOD_BIAS, MenuHullDepth,
-    NearLaw, Origin, ParticlePool, Platforms, QuakeLook, QuakeUp, QuakeVr, Rule, ShieldPalette,
-    ShieldPalettes, Trigger, WreckBlastCarry,
+    MineGlow, NearLaw, Origin, ParticlePool, Platforms, QuakeLook, QuakeUp, QuakeVr, Rule,
+    ShieldPalette, ShieldPalettes, Trigger, WreckBlastCarry,
 };
 pub use endrace::{EndRaceDialect, EndRaceStyle};
 pub use hud::{

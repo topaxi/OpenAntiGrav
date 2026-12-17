@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [2048, omega]
 updated: 2026-12-17
-summary: "Bodies, hit, LeachBeam and Bomb effects landed; open: 2048's shockwave ring, the Mine's halos, Omega's plasma sphere, small ribbon leftovers"
+summary: "Bodies, hit, LeachBeam, Bomb and shockwave ring effects landed; open: small LeachBeam and ribbon leftovers, Omega's plasma sphere and shockwave rings"
 categories: [gameplay]
 size: M (55)
 difficulty: medium (50)
@@ -11,8 +11,8 @@ difficulty: medium (50)
 # 2048's weapon bodies and several effects are not drawn
 
 2048 draws every body and ribbon its own events build, and raises the effects of the LeachBeam, the
-Plasma's burst, a weapon hit and the Bomb. Omega draws the glowing bodies through its own programs. One
-screen effect, the Mine's halos and one Omega body are left. The per-weapon picture is the "Visuals" table in
+Plasma's burst, a weapon hit, the Bomb and the Mine, and the shockwave rings. Omega draws the glowing bodies
+through its own programs. One Omega body and Omega's own rings are left. The per-weapon picture is the "Visuals" table in
 [weapon-lineage.md](../../docs/gameplay/weapon-lineage.md); do not copy it here.
 
 ## What is settled
@@ -35,34 +35,32 @@ screen effect, the Mine's halos and one Omega body are left. The per-weapon pict
 
 Lanes in order. Sizes are estimates, confidence in brackets.
 
-1. **The shockwave ring on 2048** (M (60), medium (60)). A camera-facing ring that shows the scene
-   displaced: two at every Bomb blast, one at a Plasma hit, two at a Plasma launch. Pool, mesh, update
-   law and sites are read
-   ([bomb-and-hit-effects.md](../../docs/ghidra/functions/vita-2048-eu-v104/bomb-and-hit-effects.md),
-   "The shockwave ring"); unread are the fragment program `Shockwave_fp` and the numbers the two
-   constructors write into the parameter blocks. It needs a pass that reads the scene's colour and
-   depth. Omega: not looked for.
-2. **The Mine's halos on 2048** (S (70), easy (70)): `WO_MINE_HALO`, `WO_MINE_HALO_FAST`
-   (`0x811f329a`), the Bomb's mechanism with the swap on the life that is left (`0x815200a4`).
-3. **Small LeachBeam differences** (S (60), easy (60)): the balls and strip of a beam cut in flight stay
+1. **Small LeachBeam differences** (S (60), easy (60)): the balls and strip of a beam cut in flight stay
    until its break, and the charging effect rides the held ball
    ([leach-balls.md](../../docs/ghidra/functions/vita-2048-eu-v104/leach-balls.md), "Read and not
    wired").
-4. **Billboard roll and aspect on Omega and HD** (S (70), medium (60)): `Effects::rolled_quads` is on
+2. **Billboard roll and aspect on Omega and HD** (S (70), medium (60)): `Effects::rolled_quads` is on
    for 2048 only. Omega's original stretches and turns its billboards, HD's stretches them and its turn is unread
    ([particle-near-law.md](../../docs/ghidra/functions/vita-2048-eu-v104/particle-near-law.md), "The
    roll and the aspect"); it moves HD's paired frames, so it wants the pairs run beside it.
-5. **Omega's plasma sphere and Missile explosion programs** (M (50), medium (50)). The base programs
+3. **Omega's plasma sphere and Missile explosion programs** (M (50), medium (50)). The base programs
    are read; which lit variant a race binds for a weapon is not. The sphere's violet film at the edge
    of a Plasma hit is the visible part.
-6. **Small ribbon leftovers** (S (40), medium (40)). The LeachBeam launch element draws on 2048
+4. **Small ribbon leftovers** (S (40), medium (40)). The LeachBeam launch element draws on 2048
    (landed 2026-12-15, trigger and cadence read, blend chosen); HD's and Omega's `+0xa0`/`0x017445d0`
    copy is not wired (their push unread). Still open: the Rocket smoke's frame 2 and the strip's
    motion are inherited from HD, not read off 2048's GXP; the cockpit shield sphere was not seen
    in a headless internal-view capture, before or after its path changed.
-7. **Two findings on HD** (S (40), medium (40)), both would move HD's frames: both recompiles read the
+5. **Two findings on HD** (S (40), medium (40)), both would move HD's frames: both recompiles read the
    ball's noise at `4v` where HD's reading has `v`, and HD builds four LeachBeam balls where one is
    drawn.
+6. **Omega's shockwave rings** (M (55), medium (55)). 2048's are drawn
+   ([bomb-and-hit-effects.md](../../docs/ghidra/functions/vita-2048-eu-v104/bomb-and-hit-effects.md),
+   "The shockwave ring"). Omega ships the same two programs, with a `0x60` byte block, numbers of its own and a
+   composite of its own; the addresses are in that page's "Omega" table. Its blocks and its composite's
+   use of the layer are to read first.
+7. **2048's bolt slide in the charge** (S (70), easy (60)): in the view from inside, the bolt and its ring
+   slide along the forward row for 0.4 s; the direction is unread (same page, "Not settled").
 
 Already owned by other threads, not repeated here: Plasma triggers
 (`hd-plasma-visual-leftovers.md` item 8), absorb shell and burst
@@ -73,5 +71,4 @@ Already owned by other threads, not repeated here: Plasma triggers
 
 ## Next Steps
 
-1. Item 1: decode `Shockwave_fp`, then read the blocks off `0x811d8fa2` and `0x8120a79c`.
-2. Item 2 as a warm-up in the same lane.
+1. Item 1: keep the balls and the strip of a beam cut in flight until its break.

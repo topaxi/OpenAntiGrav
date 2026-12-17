@@ -37,6 +37,9 @@ struct Params {
     zone_edge: vec4<f32>,
     // `luminanceFactor`, which a Zone race's stage table authors.
     luminance: vec4<f32>,
+    // The drawn rectangle of `alphaTex`, which starts at its corner.
+    layer_scale: vec2<f32>,
+    layer_max: vec2<f32>,
 }
 
 // One picture's exposure, kept from frame to frame.
@@ -171,20 +174,32 @@ fn fs_blur_second(in: VertexOutput) -> @location(0) vec4<f32> {
 }
 
 @group(2) @binding(0) var bloom_tex: texture_2d<f32>;
+// The original's `alphaTex`, the half-resolution premultiplied target the shockwave rings are
+// drawn into (`wo_rings.wesl`). Bound only on a frame that has one.
+@group(3) @binding(0) var layer_tex: texture_2d<f32>;
 
-// wo_composite_nocc_fp:
-//   e = E * main,  L = dot(e, LUMINANCE),
-//   out = sqrt(e * L / (1 + L) + BloomFactor * bloom) * v + screenTint
-// with `c = alpha.rgb + (1 - alpha.a) * main` read as `main` (nothing here
-// draws into the original's separate `alphaTex`) and the tint at 0: both are
-// unread (exposure.md, "Open"). `v = 1 - t * t` per channel, `t = vignetteTint * w`
-// from the mesh (`vs_vignette`).
+// No ring this frame: `alphaTex` is empty, so `c = main`.
 @fragment
 fn fs_composite(in: VignetteOutput) -> @location(0) vec4<f32> {
+    return composite(in, vec4<f32>(0.0));
+}
+
+@fragment
+fn fs_composite_layered(in: VignetteOutput) -> @location(0) vec4<f32> {
+    let uv = min(in.uv * params.layer_scale, params.layer_max);
+    return composite(in, textureSampleLevel(layer_tex, source_sampler, uv, 0.0));
+}
+
+// wo_composite_nocc_fp:
+//   c = alpha.rgb + (1 - alpha.a) * main,  e = E * c,  L = dot(e, LUMINANCE),
+//   out = sqrt(e * L / (1 + L) + BloomFactor * bloom) * v + screenTint
+// with the tint at 0, which is unread (exposure.md, "Open"). `v = 1 - t * t` per channel,
+// `t = vignetteTint * w` from the mesh (`vs_vignette`).
+fn composite(in: VignetteOutput, layer: vec4<f32>) -> vec4<f32> {
     if params.zone_edge.w > 0.5 {
-        return vec4<f32>(zone_composite(in.uv), 1.0);
+        return vec4<f32>(zone_composite(in.uv, layer), 1.0);
     }
-    let main = textureSampleLevel(source_tex, source_sampler, scene_uv(in.uv), 0.0).rgb;
+    let main = layer.rgb + (1.0 - layer.a) * textureSampleLevel(source_tex, source_sampler, scene_uv(in.uv), 0.0).rgb;
     let bloom = textureSampleLevel(bloom_tex, source_sampler, quarter_uv(in.uv), 0.0).rgb;
     let e = exposed.exposure * max(main, vec3<f32>(0.0));
     let l = dot(e, LUMINANCE);
@@ -206,15 +221,16 @@ const ZONE_RING: f32 = 0.75;
 //   e = clamp(sum(|right - main| + |below - main|) * zoneEdgeColour + bias, 0, 1)
 //   c = main + e + BloomFactor * bloom,   out = mix(c, c.yzx, w * w) + screenTint
 // `w` is the mesh's third texture coordinate, a fan from 0 at the centre to 0.75 at the middle
-// of an edge, and the tint reads 0 live. `alphaTex` is empty, as in fs_composite.
-fn zone_composite(uv: vec2<f32>) -> vec3<f32> {
+// of an edge, and the tint reads 0 live. `alphaTex` lies over the scene and its outline:
+// `(1 - alpha.a) * (main + e) + alpha.rgb` in their place.
+fn zone_composite(uv: vec2<f32>, layer: vec4<f32>) -> vec3<f32> {
     let main = textureSampleLevel(source_tex, source_sampler, scene_uv(uv), 0.0).rgb;
     let right = textureSampleLevel(source_tex, source_sampler, scene_uv(uv + vec2<f32>(ZONE_EDGE_TAPS.x, 0.0)), 0.0).rgb;
     let below = textureSampleLevel(source_tex, source_sampler, scene_uv(uv + vec2<f32>(0.0, ZONE_EDGE_TAPS.y)), 0.0).rgb;
     let bloom = textureSampleLevel(bloom_tex, source_sampler, quarter_uv(uv), 0.0).rgb;
     let strength = dot(abs(right - main) + abs(below - main), vec3<f32>(1.0));
     let edge = clamp(strength * params.zone_edge.rgb + ZONE_EDGE_BIAS, vec3<f32>(0.0), vec3<f32>(1.0));
-    let c = main + edge + params.bloom_factor * bloom;
+    let c = (1.0 - layer.a) * (main + edge) + layer.rgb + params.bloom_factor * bloom;
     let clip = uv * 2.0 - 1.0;
     return mix(c, c.yzx, ZONE_RING * ZONE_RING * dot(clip, clip));
 }

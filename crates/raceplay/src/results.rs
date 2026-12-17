@@ -193,7 +193,9 @@ impl Race {
             // The sim stands still, so the blasts' cues are raised from here (outside the hash).
             self.core.sim.raise_blast_cues();
         }
+        self.view.age_shockwaves(dt);
         self.view.advance_craft_flashes(&self.core);
+        self.view.advance_shockwaves(&self.core);
         self.view.advance_destroy_camera(&self.core);
         let eye = self.view.camera_position(&self.core);
         if let Some(flash) = &mut self.view.screen_flash {

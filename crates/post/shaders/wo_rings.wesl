@@ -1,0 +1,100 @@
+// Wipeout 2048's shockwave rings, `Shockwave_vp` and `Shockwave_fp` read off the executable
+// (docs/ghidra/functions/vita-2048-eu-v104/bomb-and-hit-effects.md, "The shockwave ring").
+// Each ring is four circles of 32 points, square to the view, that shows the scene twice, each
+// time from a place pushed along the ring's own radius. Drawn into the composite's `alphaTex`.
+
+// `wo_composite::rings` sizes its buffer by these two.
+const MAX_RINGS: u32 = 24u;
+const SEGMENTS: u32 = 32u;
+
+struct Ring {
+    // The centre in view space, and `depthBias`.
+    centre: vec4<f32>,
+    // The four circles' radii, from the innermost out.
+    radii: vec4<f32>,
+    // The colour, and the alpha the two middle circles carry.
+    colour: vec4<f32>,
+    // `dist1` and `dist2`, which the two middle circles carry.
+    dist: vec4<f32>,
+}
+
+struct Frame {
+    projection: mat4x4<f32>,
+    // The view's rectangle in the scene target, in pixels: corner and size.
+    rect: vec4<f32>,
+    // One texel of the scene target, in uv.
+    texel: vec4<f32>,
+    rings: array<Ring, MAX_RINGS>,
+}
+
+@group(0) @binding(0) var scene_tex: texture_2d<f32>;
+@group(0) @binding(1) var scene_sampler: sampler;
+@group(0) @binding(2) var<uniform> frame: Frame;
+@if(msaa) @group(1) @binding(0) var depth_tex: texture_multisampled_2d<f32>;
+@if(!msaa) @group(1) @binding(0) var depth_tex: texture_2d<f32>;
+
+struct RingOutput {
+    @builtin(position) position: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    @location(1) first: vec2<f32>,
+    @location(2) second: vec2<f32>,
+    @location(3) colour: vec4<f32>,
+    // The biased depth, in normalised device coordinates from -1 to 1.
+    @location(4) @interpolate(flat) depth: f32,
+}
+
+// Where in the view a point of the ring samples, `V` down as a texture's.
+fn down(uv: vec2<f32>) -> vec2<f32> {
+    return vec2<f32>(uv.x, 1.0 - uv.y);
+}
+
+@vertex
+fn vs_ring(@builtin(vertex_index) index: u32) -> RingOutput {
+    let ring = frame.rings[index / (SEGMENTS * 18u)];
+    let segment = (index / 18u) % SEGMENTS;
+    let band = (index % 18u) / 6u;
+    let corner = index % 6u;
+    // Two triangles between two circles and two spokes: 0 1 2, 2 1 3.
+    let circle = band + u32(corner == 1u || corner == 4u || corner == 5u);
+    let spoke = segment + u32(corner == 2u || corner == 3u || corner == 5u);
+    let angle = f32(spoke) * (6.283185307179586 / f32(SEGMENTS));
+    var dir = vec2<f32>(sin(angle), cos(angle));
+    let clip = frame.projection * vec4<f32>(ring.centre.xyz + vec3<f32>(dir * ring.radii[circle], 0.0), 1.0);
+    let ndc = clip.xyz / clip.w;
+    // `1 - z / w` of a depth from -1 to 1; the projection here runs 0 to 1.
+    let near = 2.0 - 2.0 * ndc.z;
+    dir.x = dir.x * frame.rect.w / frame.rect.z;
+    let middle = f32(circle == 1u || circle == 2u);
+    let dist = ring.dist.xy * middle;
+    let uv = ndc.xy * 0.5 + 0.5;
+    var out: RingOutput;
+    out.position = clip;
+    out.uv = down(uv);
+    out.first = down(uv - dir * dist.x * near);
+    out.second = down(uv - dir * dist.y * near);
+    out.colour = vec4<f32>(ring.colour.rgb, ring.colour.a * middle);
+    out.depth = 1.0 - near + ring.centre.w * near;
+    return out;
+}
+
+// The scene at `uv` of the view, kept half a texel inside the view's own rectangle.
+fn scene(uv: vec2<f32>) -> vec3<f32> {
+    let corner = (frame.rect.xy + 0.5) * frame.texel.xy;
+    let far = (frame.rect.xy + frame.rect.zw - 0.5) * frame.texel.xy;
+    let at = (frame.rect.xy + uv * frame.rect.zw) * frame.texel.xy;
+    return textureSampleLevel(scene_tex, scene_sampler, clamp(at, corner, far), 0.0).rgb;
+}
+
+// The scene's stored depth, 0 to 1, at `uv` of the view.
+fn depth_at(uv: vec2<f32>) -> f32 {
+    let at = clamp(uv, vec2<f32>(0.0), vec2<f32>(1.0)) * frame.rect.zw;
+    return textureLoad(depth_tex, vec2<i32>(frame.rect.xy + min(at, frame.rect.zw - 1.0)), 0).x;
+}
+
+// The depth difference is taken times 10000 (the program's literal): the stored depth runs 0 to
+// 1 and the ring's -1 to 1, so with no bias a ring shows over what lies past half its distance.
+@fragment
+fn fs_ring(in: RingOutput) -> @location(0) vec4<f32> {
+    let shown = clamp((depth_at(in.uv) - in.depth) * 10000.0, 0.0, 1.0) * in.colour.a;
+    return vec4<f32>((scene(in.first) + scene(in.second)) * in.colour.rgb * shown, shown);
+}

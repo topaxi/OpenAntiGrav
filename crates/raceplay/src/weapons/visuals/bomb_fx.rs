@@ -1,10 +1,12 @@
 //! A Bomb's effects on a title that names its own law for them
 //! ([`oag_title::Effects::bomb_effects`]): the glow it wears while it lies and the swap to the
-//! fast one, the smoke ring started under the blast, and the rays on the ring's own tick
+//! fast one, the smoke ring started under the blast, and the rays on the ring's own tick; and the
+//! two glows of a laid Mine ([`oag_title::Effects::mine_glow`])
 //! (`docs/ghidra/functions/vita-2048-eu-v104/bomb-and-hit-effects.md`).
 
 use super::super::*;
 use super::flares::{flare_effect_for, late_attach};
+use oag_tables::weapons::Weapon;
 use oag_title::BombEffects;
 use oag_weapons::projectile::Projectile;
 
@@ -13,59 +15,84 @@ fn up_of(orientation: Quat) -> Vec3 {
     (orientation * Vec3::Y).try_normalize().unwrap_or(Vec3::Y)
 }
 
-/// Which glow a Bomb that has lain `age` seconds wears.
-fn bomb_glow(law: BombEffects, age: f32) -> Trigger {
-    if age > law.fast_glow_after {
-        Trigger::BombGlowFast
-    } else {
-        Trigger::BombGlow
-    }
+/// The glow a laid charge wears.
+struct Glow {
+    worn: Trigger,
+    /// Seconds after the drop it is worn from.
+    from: f32,
+    /// The length of the rows its particles are placed through.
+    frame: f32,
 }
 
 impl RaceView {
-    /// Which effect `slot`'s projectile rides now. A Bomb past its glow's time lets the first
-    /// glow go here, its live particles fading, so the caller attaches the other.
+    /// The glow `projectile` wears now, `None` for anything but a Bomb or a Mine on a title that
+    /// names a law for it.
+    fn laid_glow(&self, projectile: &Projectile) -> Option<Glow> {
+        match projectile.kind? {
+            Weapon::Bomb => {
+                let law = self.bomb_effects?;
+                let fast = projectile.age > law.fast_glow_after;
+                Some(Glow {
+                    worn: if fast {
+                        Trigger::BombGlowFast
+                    } else {
+                        Trigger::BombGlow
+                    },
+                    from: if fast { law.fast_glow_after } else { 0.0 },
+                    frame: law.glow_frame,
+                })
+            }
+            Weapon::Mine => {
+                let law = self.mine_glow?;
+                let fast = projectile.lifetime < law.fast_under;
+                Some(Glow {
+                    worn: if fast {
+                        Trigger::MineGlowFast
+                    } else {
+                        Trigger::MineGlow
+                    },
+                    from: if fast {
+                        projectile.age + projectile.lifetime - law.fast_under
+                    } else {
+                        0.0
+                    },
+                    frame: 1.0,
+                })
+            }
+            _ => None,
+        }
+    }
+
+    /// Which effect `slot`'s projectile rides now. A charge past its first glow's time lets
+    /// that glow go here, its live particles fading, so the caller attaches the other.
     pub(super) fn flare_due(&mut self, slot: usize, projectile: &Projectile) -> Option<Trigger> {
-        let (Some(law), Some(oag_tables::weapons::Weapon::Bomb)) =
-            (self.bomb_effects, projectile.kind)
-        else {
+        let Some(Glow { worn, .. }) = self.laid_glow(projectile) else {
             return flare_effect_for(projectile.kind);
         };
-        let due = bomb_glow(law, projectile.age);
-        if let (Some(riding), Some(effect)) = (self.projectile_flare[slot], self.handles.get(due))
+        if let (Some(riding), Some(effect)) = (self.projectile_flare[slot], self.handles.get(worn))
             && !self.stage.plays(riding, effect)
         {
             self.stage.release(riding);
             self.projectile_flare[slot] = None;
         }
-        Some(due)
+        Some(worn)
     }
 
-    /// [`late_attach`], counting a Bomb's fast glow from the swap and not from the drop.
-    pub(super) fn late_flare(&self, projectile: &Projectile, dt: f32) -> Option<(u32, Vec3)> {
-        let worn_from = match (self.bomb_effects, projectile.kind) {
-            (Some(law), Some(oag_tables::weapons::Weapon::Bomb))
-                if bomb_glow(law, projectile.age) == Trigger::BombGlowFast =>
-            {
-                law.fast_glow_after
-            }
-            _ => 0.0,
-        };
+    /// [`late_attach`], counting a charge's fast glow from the swap and not from the drop.
+    pub(crate) fn late_flare(&self, projectile: &Projectile, dt: f32) -> Option<(u32, Vec3)> {
+        let worn_from = self.laid_glow(projectile).map_or(0.0, |glow| glow.from);
         late_attach(projectile, worn_from, dt)
     }
 
-    /// Sets a Bomb's glow in the bomb's own frame: its particles rise along the road's normal
-    /// and stand off it by the bomb matrix's row length.
-    pub(super) fn pose_bomb_glow(&mut self, slot: usize, projectile: &Projectile) {
-        let (Some(law), Some(oag_tables::weapons::Weapon::Bomb), Some(glow)) = (
-            self.bomb_effects,
-            projectile.kind,
-            self.projectile_flare[slot],
-        ) else {
+    /// Sets a laid charge's glow in the charge's own frame: its particles rise along the road's
+    /// normal and stand off it by the matrix's row length.
+    pub(super) fn pose_laid_glow(&mut self, slot: usize, projectile: &Projectile) {
+        let (Some(law), Some(glow)) = (self.laid_glow(projectile), self.projectile_flare[slot])
+        else {
             return;
         };
         self.stage.set_rides_frame(glow, true);
-        self.stage.set_ride_scale(glow, law.glow_frame);
+        self.stage.set_ride_scale(glow, law.frame);
         self.stage.orient(glow, up_of(projectile.orientation));
     }
 

@@ -13,8 +13,8 @@ use super::super::*;
 
 /// Which flare effect, if any, a projectile of this kind rides - the
 /// Rocket's [`Trigger::RocketFlare`], the Missile's [`Trigger::MissileFlare`],
-/// the laid Bomb's [`Trigger::BombGlow`] and Pure's Disruptor's [`Trigger::DisruptorHead`], or
-/// `None` for everything else, a Mine included.
+/// the laid Bomb's [`Trigger::BombGlow`], the Mine's [`Trigger::MineGlow`] and Pure's Disruptor's
+/// [`Trigger::DisruptorHead`], or `None` for everything else.
 ///
 /// Split out of [`crate::RaceView::advance_projectile_flares`] so the gate is testable
 /// without a loaded `psys` library: the bug this replaced (`kind.is_none()`,
@@ -30,6 +30,7 @@ pub(crate) fn flare_effect_for(kind: Option<oag_tables::weapons::Weapon>) -> Opt
         oag_tables::weapons::Weapon::Shuriken => Some(Trigger::ShurikenFlare),
         // A title whose table answers neither trigger rides nothing.
         oag_tables::weapons::Weapon::Bomb => Some(Trigger::BombGlow),
+        oag_tables::weapons::Weapon::Mine => Some(Trigger::MineGlow),
         oag_tables::weapons::Weapon::Disruptor => Some(Trigger::DisruptorHead),
         _ => None,
     }

@@ -720,6 +720,7 @@ impl RaceView {
         age_ticks: u32,
     ) -> Option<psys::Playing> {
         let (trigger, at) = self.blast_for(core, kind, point, struck)?;
+        self.raise_blast_rings(core, kind, at, age_ticks);
         // The Plasma's own three-model detonation - `Trigger::PlasmaBlast`
         // below is `WO_PLASMA_FLASH`, a separate `.pob` particle system; the
         // halo and two hemispheres are their own `.vex` models with their
@@ -1275,7 +1276,7 @@ impl RaceView {
                 self.stage
                     .set_ride_scale(instance, plasma_ride_scale(projectile.kind));
             }
-            self.pose_bomb_glow(slot, projectile);
+            self.pose_laid_glow(slot, projectile);
             // The Rocket's flare frame is its own basis turned `-pi/2` about
             // row 0, so the emitter's `+Y` is the velocity - measured live,
             // `rocket-visuals.md`. Every other rider

@@ -1,7 +1,7 @@
 //! The full-screen passes the Omega and WO chains are built from: a render pipeline over
 //! the bufferless triangle (or a bufferless mesh a vertex entry generates), a pass that
 //! loads what is there and draws it into a rectangle, a pass that only clears, and the
-//! colour target a pass writes.
+//! colour target a pass writes, and the layouts and groups they read through.
 
 /// A render pipeline that draws the full-screen triangle (`vs_main`) and shades it with
 /// `entry` into `target`.
@@ -213,4 +213,111 @@ impl Target {
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         Self { texture, view }
     }
+}
+
+/// A texture a pass reads: filterable unless it is `multisampled`.
+pub(crate) fn texture_entry(
+    binding: u32,
+    visibility: wgpu::ShaderStages,
+    filterable: bool,
+    multisampled: bool,
+) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility,
+        ty: wgpu::BindingType::Texture {
+            sample_type: wgpu::TextureSampleType::Float { filterable },
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled,
+        },
+        count: None,
+    }
+}
+
+/// The three bindings a chain's passes read a picture through: the texture at 0, its sampler at
+/// 1 and the chain's constants at 2.
+pub(crate) fn source_entries(visibility: wgpu::ShaderStages) -> [wgpu::BindGroupLayoutEntry; 3] {
+    let entry = |binding, ty| wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility,
+        ty,
+        count: None,
+    };
+    [
+        texture_entry(0, visibility, true, false),
+        entry(
+            1,
+            wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+        ),
+        entry(
+            2,
+            wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Uniform,
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+        ),
+    ]
+}
+
+/// A group over [`source_entries`]: `source`, `sampler` and `uniform`.
+pub(crate) fn source_group(
+    device: &wgpu::Device,
+    label: &str,
+    layout: &wgpu::BindGroupLayout,
+    source: &wgpu::TextureView,
+    sampler: &wgpu::Sampler,
+    uniform: &wgpu::Buffer,
+) -> wgpu::BindGroup {
+    group(
+        device,
+        label,
+        layout,
+        &[
+            wgpu::BindingResource::TextureView(source),
+            wgpu::BindingResource::Sampler(sampler),
+            uniform.as_entire_binding(),
+        ],
+    )
+}
+
+/// A group whose `resources` are bound from 0 up.
+pub(crate) fn group(
+    device: &wgpu::Device,
+    label: &str,
+    layout: &wgpu::BindGroupLayout,
+    resources: &[wgpu::BindingResource<'_>],
+) -> wgpu::BindGroup {
+    let entries: Vec<_> = (0..)
+        .zip(resources)
+        .map(|(binding, resource)| wgpu::BindGroupEntry {
+            binding,
+            resource: resource.clone(),
+        })
+        .collect();
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some(label),
+        layout,
+        entries: &entries,
+    })
+}
+
+/// A linear sampler clamped at the edges.
+pub(crate) fn linear_sampler(device: &wgpu::Device, label: &str) -> wgpu::Sampler {
+    device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some(label),
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        ..Default::default()
+    })
+}
+
+/// A uniform buffer of `T`, written with the queue.
+pub(crate) fn uniform_buffer<T>(device: &wgpu::Device, label: &str) -> wgpu::Buffer {
+    device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some(label),
+        size: std::mem::size_of::<T>() as u64,
+        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    })
 }
