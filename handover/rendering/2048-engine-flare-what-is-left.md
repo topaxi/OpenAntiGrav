@@ -18,7 +18,7 @@ The law, the tuning file and what ours draws are on
 
 - **The grid shuffle: wired 2026-12-17** ([grid-shuffle.md](../../docs/ghidra/functions/vita-2048-eu-v104/grid-shuffle.md),
   [2048-grid-field.md](../../docs/gameplay/2048-grid-field.md), "The shuffle"). Open behind it: the Retry's new order
-  watched live (static 75; Vita3K hung on boot twice), and whether `2050 - Event 3-4` and `6-4`, which author one craft,
+  watched live (static 75; Vita3K hung on boot twice; ours keeps dealing a new one, decided 2026-12-17), and whether `2050 - Event 3-4` and `6-4`, which author one craft,
   field one rival as `GameModeBase_Apply` reads (ours fields seven; read `0x81965b58 + 0x188` on either grid).
 - **On the cap after GO (measure).** Ours' rivals sit on the 0.75 cap 24 to 26 % of the time against the original's 46 to
   55 %, at the same spread. Not the query; distances and who hides whom are not separated (`engine-flare.md`, "The alpha").

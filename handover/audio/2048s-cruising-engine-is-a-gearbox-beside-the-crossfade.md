@@ -16,6 +16,7 @@ The crossfade ([2048-xfx.md](../../docs/formats/2048-xfx.md)) and, since 2026-12
 - **A seek starts every box in gear 1** (chosen, not measured). The real gear comes from the time since the craft last stood still; a better seed would replay the box over the authored pair lengths from the race's start, which needs the craft's speed history, not a state frame.
 
 - **`ZONE_Land` is read and not wired**, and which bumps post `Land_antigrav` follows our two-point hover, not the original's: 2048's loop is HD's four-point rig, read on its own executable and not wired ([hover-four-point.md](../../docs/ghidra/functions/vita-2048-eu-v104/hover-four-point.md); simulation work).
+- **The landing cue may play on bumps (measure).** On Mall, ticks 1 to 4500, ours lands six times (`landing_2048_ground_truth`): 351 is the rise at GO, 2387 and 3961 are jumps, and 901, 1643 and 3741 are bumps taken while hovering. The posting law is the original's (85); whether the original's craft dips to 3.5 on those three bumps is not compared. Level road posts nothing on seven of nine circuits, 23 times on Arena and 4 on Cathedral. A craft held between 3.0 and 3.5 posts on every update, so one landing is a burst of restarts; nobody has compared how that sounds.
 - **The flag at `+0x76b9`** (writer unread) and the cut's `+0x76a8` are not ported.
 - **The world vector at `*(body+0x268)+0x6e90`** is taken as straight down; its writer is unfound.
 - **Chosen terms left:** the level of the band voices and one-shots is the crossfade engine's, and the gains step at half of the original's 0.05 a 60 Hz tick (2048 at 30 updates a second). The doppler term on the band voices is not ported.
@@ -27,6 +28,7 @@ The crossfade ([2048-xfx.md](../../docs/formats/2048-xfx.md)) and, since 2026-12
 
 ## Next Steps
 
-1. Fly 2048 on HD's four-point hover rig (physics lane; check Omega's loop in the same pass), then re-measure the landings and wire `ZONE_Land` once the Zone hover is read.
-2. Wire Omega's engine from the read inputs (`CONTROLLERID_VELOCITY`, `_THRUST`, `_TILT`, the band events).
-3. `speech` waits on a reader for the `Speech_NGP` stream pools.
+1. Count the original's landing cues over one Mall lap in Vita3K (held throttle, not Autopilot): read `*(*(ship + 0x5640) + 0x260)` each update and apply the law, or listen. Compare the three bumps with ours. If they differ, item 2 is the fix, not a new threshold.
+2. Fly 2048 on HD's four-point hover rig (physics lane; check Omega's loop in the same pass), then re-measure the landings and wire `ZONE_Land` once the Zone hover is read.
+3. Wire Omega's engine from the read inputs (`CONTROLLERID_VELOCITY`, `_THRUST`, `_TILT`, the band events).
+4. `speech` waits on a reader for the `Speech_NGP` stream pools.

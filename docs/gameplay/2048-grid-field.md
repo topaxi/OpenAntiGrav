@@ -79,7 +79,8 @@ does not register.
 - the same swap, drawn from `Rng::new(seed ^ ROSTER_SALT)`, `seed` the race's
   own world seed, so a title or an event without the flag draws nothing new;
 - a restart or RACE AGAIN takes a fresh seed, so it deals a new order, as a
-  Retry does in the original (static, confidence 75). The drawn hulls are held
+  Retry does in the original (static, confidence 75; not watched live, and kept as a
+  decision of 2026-12-17). The drawn hulls are held
   per slot, so **a restart of a flagged event reloads the race** where other
   races start over without a load;
 - a replay records the event's name (`[setup] campaign_event`) and the seed,
