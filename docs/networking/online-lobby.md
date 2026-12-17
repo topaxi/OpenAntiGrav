@@ -968,10 +968,10 @@ the two is ever live), the pages in `assets/ui/menu.toml` (`online`).
 
 | Step | What the player sees | Notes |
 | --- | --- | --- |
-| ONLINE (MULTIPLAYER page) | three on-screen keyboards in turn: LOBBY ADDRESS, LOBBY CERTIFICATE, YOUR NAME | remembered in `settings.toml` `[online]` once the lobby welcomes, so the next visit is OK, OK, OK; the name starts as the login name |
+| ONLINE (MULTIPLAYER page) | the first time: YOUR NAME. Then CONNECTING... and the ONLINE page | "The menus' connect step", below |
 | connecting | CONNECTING... on the list screen with only BACK | the dial runs off the frame thread (`oag_thread::Task`) |
-| refused or unreachable | the address keyboard again, a line under the text | the server's own text, e.g. the refused build with both builds named; `Rejected` is read before the closing link so it is never lost to "the lobby closed" |
-| ONLINE page | CREATE GAME, JOIN GAME, BACK | pushed on the welcome; BACK drops the connection |
+| refused or unreachable | a screen with the reason: TRY AGAIN, CHANGE LOBBY, BACK | "The menus' connect step", below |
+| ONLINE page | CREATE GAME, HOST GAME, JOIN GAME, LOBBY, BACK, and `LOBBY: <address>` under them | pushed on the welcome; BACK drops the connection |
 | CREATE GAME | the RACE page, Track Select, Ship Select, then the room | Head to Head is dimmed (two people in a room of up to eight), as is Detonator (one person), and a stored one becomes a Single Race; Eliminator is open since weapons are online (2026-10-19) and carries the page's RULES, TARGET and KILLS (Pulse's FURY, `docs/gameplay/race-modes.md`, "FURY over the network"). A new room seats 8; its owner changes that in the room. AI fill follows the RACE page. A title with no Ship Select (2048) has the pick on the RACE page, and a joiner who never saw one sends the title's own default team (`oag_title::RaceDefaults::team`) |
 | JOIN GAME | Ship Select, then the list: owner left, title and head count right, the circuit, class and mode (the title's own circuit name) under the title while the cursor is on it | rows the server marks not joinable are dimmed with the reason (a room whose mod you lack says `YOU LACK THE MOD: <NAME> (<ID>)`; one you have another version of, `YOU HAVE ANOTHER VERSION OF: <NAME> (<ID>) <VERSION>`, first when both); the empty row makes a room instead; the list is asked for again every second |
 | the room | one seat per person up to the room's size, `NAME (HOST)  READY` or `PICKING`, START RACE for the host, BACK leaves; a seat says the room's circuit, class and mode while the cursor is on it. **The owner also has ROOM SETTINGS** (the RACE page, Track Select and Ship Select again, seeded with the room's own mode, class and circuit; START sends `Edit` and the room is back; BACK leaves it as it was) **and MAX PLAYERS** (confirm or a click one more, left and right one either way, wrapping between the people already seated and 8; the server holds the number and asks the latest to join to go if it ever shrinks below the head count). An edit clears every ready and the pick is sent again by itself | the pick is the ready (sent once in the room, and again if an edit clears it); the line under the title is the room's note, then where the room is: the host's prompt, "number N in line" while another game races (`Phase::Queued`), the countdown |
@@ -979,10 +979,41 @@ the two is ever live), the pages in `assets/ui/menu.toml` (`online`).
 | after the race | the room again, with the room's note ("--max-ticks reached", a crashed child, ...) | `Session::online_menus_opened`, called as the menus reopen |
 
 **Notices** (all on screen, none only in the log): lobby unreachable or build refused (the
-connect keyboard, with the text), a join refused (room full, started, no such room: the line under
+screen with TRY AGAIN, with the reason), a join refused (room full, started, no such room: the line under
 the room list for five seconds), a refused START (not enough people, someone has not picked), the
 host kicked or the room gone (`Left { reason }`: a screen of its own with BACK), the lobby closing
 mid-flow (the same), the race child failing to come up (the room's note after the return).
+
+### The menus' connect step
+
+**Ours, chosen (2026-12-17).** `session/online/flow.rs` decides it, with no socket behind it;
+`connect.rs` shows it.
+
+- **The default lobby** is `oag_game::online_screen::DEFAULT_LOBBY` on port 60000. An empty
+  `[online] address` means it, so a later build can move it; a saved address stays. Its
+  certificate is checked by name against the authorities
+  ([server-certificate.md](server-certificate.md)). Nothing contacts it before ONLINE is opened.
+- **The name** is asked once, opening on the shared player name, and saved at once.
+- **A lobby typed in** is saved only when it welcomes. DEFAULT LOBBY is saved at once.
+- **A lobby not reached** shows the reason over TRY AGAIN, CHANGE LOBBY and BACK. CHANGE LOBBY
+  asks the address and then the certificate; away from the default lobby it first offers
+  ENTER ADDRESS or DEFAULT LOBBY.
+- **The ONLINE page's LOBBY row** offers ENTER ADDRESS, DEFAULT LOBBY (hidden on the default) and
+  NAME. It is one row because HD draws the page as a strip that holds five tabs.
+- **A refused name** asks for another, with the lobby's words under it. A lobby holds a name
+  until it has seen the earlier connection go, so a game relaunched at once can meet this.
+- **A version refusal** says THE VERSIONS DIFFER and to use the lobby's build. The refusal
+  carries both build hashes, which do not order; saying which side is older needs a comparable
+  number in `Rejected` (a build date or release ordinal).
+- **Developer flags**: `--default-lobby HOST:PORT` stands in for the default lobby and
+  `--lobby-ca PEM` adds an authority. Every test and capture uses the first.
+- **The web build** has no transport: the ONLINE row does nothing there.
+
+`crates/game/tests/online_connect_ground_truth.rs` walks it headless against a real
+`oag-server lobby` with an authority's certificate: a fresh profile, a second visit, an
+unreachable default, another lobby joined and the default restored, and a room joined from the
+menus and raced. On 2026-12-17 the keyboard and mouse were also walked in a window on X11
+(lavapipe); touch and a physical pad were not.
 
 **The address keyboard has a colon and brackets** (`ADDRESS_KEYS` gained `:[]`, a fifth row, shared
 with LAN's address keyboard), so `host:60500`, `[::1]:60500` and a bare `::1` (bracketed for the
