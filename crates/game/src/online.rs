@@ -134,7 +134,8 @@ impl Hosting {
     }
 
     /// Offers this listener to `lobby` as the host of a new room with `settings`, signed with
-    /// the profile's key for the lobby whose certificate hashes to `lobby_hash`.
+    /// the profile's key for the lobby whose certificate hashes to `lobby_hash`. With `punch`,
+    /// the lobby tries a way through this machine's router when `port` does not answer.
     ///
     /// # Errors
     ///
@@ -146,13 +147,14 @@ impl Hosting {
         key: &oag_net::online::hostkey::PlayerKey,
         settings: RoomSettings,
         port: u16,
+        punch: bool,
     ) -> Result<()> {
         let token = lobby
             .token
             .clone()
             .ok_or_else(|| anyhow!("the lobby has not welcomed this machine"))?;
         let offer = key.offer(lobby_hash, &token, port, self.host.hash());
-        lobby.host_room(settings, offer, false);
+        lobby.host_room(settings, offer, punch);
         Ok(())
     }
 
@@ -443,7 +445,15 @@ pub fn run(plan: &Plan) -> Result<Connect> {
                         "online: hosting on UDP port {}, asking the lobby to check port {offered}",
                         opened.port()
                     );
-                    opened.offer(&mut lobby, &lobby_hash, &key, settings.clone(), offered)?;
+                    let last = offers.punch(opened.port(), other.is_some());
+                    opened.offer(
+                        &mut lobby,
+                        &lobby_hash,
+                        &key,
+                        settings.clone(),
+                        offered,
+                        last,
+                    )?;
                     hosting = Some(opened);
                     stage = 2;
                 }

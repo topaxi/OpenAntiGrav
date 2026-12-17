@@ -175,7 +175,11 @@ impl Online {
             return Some(local);
         };
         let port = self.families.offers.port(local, hosting.mapped_port());
-        if let Err(e) = hosting.offer(lobby, &hash, key, settings.clone(), port) {
+        let last = self
+            .families
+            .offers
+            .punch(local, self.families.other.is_some());
+        if let Err(e) = hosting.offer(lobby, &hash, key, settings.clone(), port, last) {
             log::warn!("online: cannot host: {e:#}");
             return Some(local);
         }

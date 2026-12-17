@@ -49,7 +49,7 @@ pub(crate) enum Next {
 }
 
 /// The offers made for one room.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub(crate) struct Offers {
     /// The link to the lobby is IPv4, the only kind a mapped port is good for.
     v4: bool,
@@ -60,6 +60,8 @@ pub(crate) struct Offers {
     mapped_refused: bool,
     /// The local port was offered over IPv4.
     local_tried_v4: bool,
+    /// An offer asked for a way through the router.
+    punch_asked: bool,
 }
 
 impl Offers {
@@ -86,9 +88,35 @@ impl Offers {
         port
     }
 
+    /// Whether nothing is left to offer should the one just given be refused: it is then also
+    /// the one to ask for a way through the router with
+    /// (`docs/architecture/adr/0125-a-host-behind-a-router-is-reached-by-udp-hole-punching.md`).
+    pub(crate) fn last(&self, local: u16, other: bool) -> bool {
+        self.clone().plan(local, other) == Next::GiveUp
+    }
+
+    /// [`Self::last`], and the offer about to go is the one that asks.
+    pub(crate) fn punch(&mut self, local: u16, other: bool) -> bool {
+        let last = self.last(local, other);
+        self.punch_asked |= last;
+        last
+    }
+
     /// The lobby could not reach the last offer. `local` as above, `other` whether the lobby has
     /// another address. A dial that failed is put to this again.
     pub(crate) fn refused(&mut self, local: u16, other: bool) -> Next {
+        match self.plan(local, other) {
+            // A dial of the other family that failed leaves the offer before it as the last,
+            // and it did not ask: it goes once more, asking.
+            Next::GiveUp if !self.punch_asked => match self.sent {
+                Some((_, at)) => Next::ThisLink(at + HOST_ASK_INTERVAL + MARGIN),
+                None => Next::GiveUp,
+            },
+            next => next,
+        }
+    }
+
+    fn plan(&mut self, local: u16, other: bool) -> Next {
         let Some((port, at)) = self.sent else {
             return Next::GiveUp;
         };
@@ -121,8 +149,10 @@ mod tests {
         let mut offers = Offers::over(here);
         let mut waited = false;
         let mut seen = Vec::new();
+        let mut lasts = 0;
         loop {
             seen.push((here.is_ipv4(), offers.port(LOCAL, mapped), waited));
+            lasts += u32::from(offers.punch(LOCAL, there.is_some()));
             assert!(seen.len() < 6, "it does not end: {seen:?}");
             waited = false;
             match offers.refused(LOCAL, there.is_some()) {
@@ -132,7 +162,11 @@ mod tests {
                     offers.moved(here);
                 }
                 Next::ThisLink(_) => waited = true,
-                Next::GiveUp => return seen,
+                Next::GiveUp => {
+                    assert_eq!(lasts, 1, "only the last offer says it is");
+                    assert!(offers.last(LOCAL, there.is_some()));
+                    return seen;
+                }
             }
         }
     }
@@ -181,9 +215,27 @@ mod tests {
     fn a_dial_that_fails_falls_back_to_this_link() {
         let mut offers = Offers::over(V4.parse().unwrap());
         offers.port(LOCAL, Some(50_000));
+        assert!(!offers.punch(LOCAL, true));
         assert_eq!(offers.refused(LOCAL, true), Next::OtherFamily);
         assert!(matches!(offers.refused(LOCAL, true), Next::ThisLink(_)));
         offers.port(LOCAL, Some(50_000));
+        assert!(
+            offers.punch(LOCAL, true),
+            "the last offer asks for the router to be opened"
+        );
+        assert_eq!(offers.refused(LOCAL, true), Next::GiveUp);
+    }
+
+    /// The other family's dial fails after an offer that did not ask: it goes again, asking.
+    #[test]
+    fn an_offer_that_did_not_ask_goes_once_more_when_the_other_family_fails() {
+        let mut offers = Offers::over(V4.parse().unwrap());
+        offers.port(LOCAL, None);
+        assert!(!offers.punch(LOCAL, true));
+        assert_eq!(offers.refused(LOCAL, true), Next::OtherFamily);
+        assert!(matches!(offers.refused(LOCAL, true), Next::ThisLink(_)));
+        offers.port(LOCAL, None);
+        assert!(offers.punch(LOCAL, true));
         assert_eq!(offers.refused(LOCAL, true), Next::GiveUp);
     }
 
