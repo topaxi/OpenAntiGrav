@@ -229,3 +229,17 @@ fn the_lobby_row_hides_the_default_it_is_on_and_still_asks_the_name() {
     assert_eq!(screen.actions(), [Action::EnterAddress, Action::Name]);
     assert_eq!(flow.chose(&screen, Action::Name), [ask(Field::Name, "zoe")]);
 }
+
+#[test]
+fn an_address_backed_out_of_at_the_certificate_is_not_taken() {
+    let mut flow = flow(saved("zoe", "", ""));
+    flow.open();
+    flow.failed(Failure::Unreachable);
+    flow.entered(Field::Address, "half.test");
+    assert_eq!(
+        flow.cancelled(),
+        [Effect::Show(Screen::Failed(Failure::Unreachable))]
+    );
+    assert_eq!(flow.shown(), "default.test");
+    assert_eq!(flow.dial().0, "default.test:60000");
+}

@@ -117,6 +117,8 @@ pub(super) struct Flow {
     /// What `settings.online` holds: a typed lobby is written here only once it welcomes.
     saved: Saved,
     target: Target,
+    /// An address typed and not yet in force: the certificate question is still up.
+    typed: Target,
     origin: Origin,
 }
 
@@ -126,6 +128,7 @@ impl Flow {
             default,
             suggested,
             target: Target::default(),
+            typed: Target::default(),
             origin: Origin::Start,
             saved,
         };
@@ -212,7 +215,7 @@ impl Flow {
                 .find(|(address, _)| address.eq_ignore_ascii_case(&target.address))
                 .map(|(_, hash)| hash.clone())
                 .unwrap_or_default();
-                self.target = Target {
+                self.typed = Target {
                     hash: known.clone(),
                     ..target
                 };
@@ -232,6 +235,7 @@ impl Flow {
                         why: None,
                     }];
                 }
+                self.target = std::mem::take(&mut self.typed);
                 self.target.hash = hash;
                 vec![Effect::Connect]
             }
