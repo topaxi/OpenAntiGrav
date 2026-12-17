@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/usr/bin/env bash
 # Builds a release `oag-server` that runs on a host other than this machine.
 #
 #   scripts/build-server-portable.sh musl [OUT]

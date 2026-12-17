@@ -1,0 +1,30 @@
+# oag-server
+
+The OpenAntiGrav lobby and race server, for x86-64 Linux. It is one static
+binary.
+
+## What you need
+
+- Your own game images. This archive holds no game content.
+- Two open UDP ports: 60000 for the lobby and 60001 for the race.
+
+## Start a lobby
+
+    ./oag-server lobby --image /path/to/your-image.chd \
+      --listen '[::]:60000' --race-listen '[::]:60001' \
+      --mods ./mods --hash-out lobby.hash
+
+Repeat `--image` for each game you want to host. `--mods ./mods` offers the
+included official mods to rooms; leave their files unchanged.
+
+Players need your address, the port and the contents of `lobby.hash`. The hash
+changes each time the lobby restarts.
+
+For a certificate that stays the same, see
+`docs/networking/server-certificate.md` in the source repository.
+
+## Versions must match
+
+Players can only join with a game build identical to the server. Run
+`./oag-server --version` and `oag-game --version`: the two lines must read the
+same after the program name. Use the game and server from the same release.
