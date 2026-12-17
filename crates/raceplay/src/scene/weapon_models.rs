@@ -937,21 +937,21 @@ fn write_one_kind(
     }
 }
 
-/// Puts the circuit's scene block on a weapon drawable a PS3 program shades.
+/// Puts the circuit's scene block on a weapon drawable whose programs read it.
 pub(super) fn write_fog(
     drawable: &Drawable,
     queue: &dyn oag_gpu::writes::Writes,
     scene: &mesh_render::Scene,
 ) {
-    if drawable.is_ps3_shaded() {
+    if drawable.reads_weapon_scene() {
         drawable.write_scene(queue, scene);
     }
 }
 
 impl super::Scene {
     /// `scene` - the circuit's fog, light rig and eye - with the Zone half
-    /// switched off, which [`write_fog`] puts on every *live* weapon drawable a
-    /// PS3 program shades. Each weapon's own writer calls it, so a pool slot
+    /// switched off, which [`write_fog`] puts on every *live* weapon drawable
+    /// whose programs read it. Each weapon's own writer calls it, so a pool slot
     /// nothing draws this frame costs no write: on HD that was some 600 writes
     /// and 4,200 allocations a frame, 1.6 ms of a 2.0 ms `Scene::render`.
     ///
@@ -965,7 +965,7 @@ impl super::Scene {
     /// is off because the disc's 39 weapon materials carry no Zone variant, as
     /// the craft's twelve do not (see the call site).
     ///
-    /// **Gated on [`Drawable::is_ps3_shaded`] in [`write_fog`], not on a title**: a Pulse
+    /// **Gated on [`Drawable::reads_weapon_scene`] in [`write_fog`], not on a title**: a Pulse
     /// weapon's materials are the GE's fixed pipeline, its stand-in light was
     /// never measured against a scene block, and that is another lane's.
     ///

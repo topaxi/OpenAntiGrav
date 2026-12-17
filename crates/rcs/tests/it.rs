@@ -45,6 +45,7 @@ mod rcsmodel_surface_ground_truth;
 mod rcsmodel_vertex_ground_truth;
 mod specular_power_ground_truth;
 mod start_gantry_2048_ground_truth;
+mod weapon_glow_ground_truth;
 mod zone_shader_census_ground_truth;
 
 /// A `tests/*.rs` file missing from every `tests/it*.rs` listing compiles into

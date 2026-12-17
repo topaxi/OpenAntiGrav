@@ -87,23 +87,36 @@ fn every_body_omega_names_builds_from_its_own_archives() {
     );
 }
 
-/// The three bodies held back stay held back until their programs are read: a
-/// table that names one again must also change this test, which is the point.
+/// The glowing bodies an HD-lineage mode builds (`0x0138fca0`, `0x01388130`, `0x0137bb70`,
+/// `0x0136d190`), each carrying a glow-table entry for its own program. Omega's table naming
+/// none of them, or the builder reading no program, fails here.
 #[test]
 #[ignore = "needs the decrypted PS4 package pair in data/extracted/ps4/"]
-fn the_bodies_held_back_for_want_of_their_programs_are_not_drawn() {
+fn the_glowing_bodies_load_with_their_own_programs() {
     let Some(loaded) = loaded() else {
         return;
     };
-    assert!(
-        loaded.plasma_blast_models.ball.is_none(),
-        "the plasma bolt's head"
-    );
-    assert!(loaded.leach_ball_model.is_none(), "the leachbeam ball");
-    assert!(
-        loaded.bomb_blast_models.hd[..5].iter().all(Option::is_none),
-        "the bomb's blast set and its halo"
-    );
+    let blast = &loaded.bomb_blast_models.hd;
+    let bodies = [
+        ("plasma head", &loaded.plasma_blast_models.ball),
+        ("leachbeam ball", &loaded.leach_ball_model),
+        ("missile heads", &loaded.plasma_blast_models.missile_head),
+        ("bomb sphere", &blast[0]),
+        ("bomb white sphere", &blast[1]),
+        ("bomb bloom ring", &blast[2]),
+        ("bomb shockwaves", &blast[3]),
+        ("bomb halo", &blast[4]),
+    ];
+    for (name, model) in bodies {
+        let model = model.as_ref().unwrap_or_else(|| panic!("no {name}"));
+        assert!(
+            model
+                .emissive
+                .iter()
+                .any(|e| e.program[0] == oag_mesh::mesh::PROGRAM_WEAPON_GLOW),
+            "{name} draws generically"
+        );
+    }
 }
 
 /// The Rocket's smoke and the Missile's ribbons load from Omega's own files, on the

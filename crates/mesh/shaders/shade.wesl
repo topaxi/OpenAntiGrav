@@ -19,6 +19,7 @@ import package::shadow::{receives_shadow, sun_occlusion};
 import package::water::{enhanced_water, reflective_sea_weight, water_kind, water_normal, water_specular_colour, water_tap_uv};
 import package::texture_lod::{MATERIAL_ALBEDO, MATERIAL_FIFTH_MAP, MATERIAL_LIGHTMAP, MATERIAL_PAD_MASK, MATERIAL_SIXTH_MAP, MATERIAL_WAVE_MAP, detail_sample, ge_level, grad_scale, material_sample, material_sample_grad, sample_at_slope_level, screen_levels, texlod_slope, uv_gradients};
 import package::types::{Lit, SunTerms, VertexOutput};
+import package::weapon_glow::{weapon_glow};
 import package::zone::{zone_aniso, zone_base_term, zone_glow, zone_growing, zone_sample, zone_set};
 
 // The largest finite half-precision float. The original's half registers turn the
@@ -2262,6 +2263,10 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     // glows that read them and nowhere else. `slots` is a flat varying, which
     // WGSL's uniformity analysis cannot see is constant per quad, hence this
     // function's `derivative_uniformity` diagnostic - see its own attribute.
+    // **Omega's glowing weapon bodies** (`Emissive::program` mode 44, `weapon_glow.wesl`).
+    if program_in(row_scale.z, 44u, 44u) {
+        return weapon_glow(material_row(in.slots), in, n, to_eye);
+    }
     // **The Bomb's fireball** (`slots::BOMB_FIRE`, `hd_bombfire_glow` block
     // `@0x1d90`): the LeachBall's rim skeleton with the blast's two scalars
     // in it. Read instruction by instruction in
