@@ -293,7 +293,7 @@ impl Machine {
             i.pedal = 0.0;
             out.push(Action::StopAccel);
         }
-        if self.landing.cut() {
+        if i.player && self.landing.cut() {
             i.pedal = 0.0;
             out.push(Action::StopAll);
         }

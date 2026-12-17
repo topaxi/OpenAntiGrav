@@ -241,7 +241,9 @@ So a craft held in `(3.0, 3.5]` posts on every update: nothing rate-limits the p
 `Ship_NGP.bnk`), so a repeat restarts one of them
 ([cue-instance-limit.md](cue-instance-limit.md)).
 
-**The cut** (`0x812cd546` to `0x812cd5ac`) runs before the gearbox's state machine: while `+0x76b8`
+**The cut** (`0x812cd546` to `0x812cd5ac`) is **the player's craft only**: it sits, with the
+reverse cut, in a block that `0x812cd47e` skips for every other (85), so a rival's flags are kept and
+silence nothing. It runs before the gearbox's state machine: while the player's `+0x76b8`
 is set the pedal is zeroed and the four band voices are stopped. It also clears a byte at `+0x76a8`,
 whose reader is not read and which is not ported.
 
@@ -254,7 +256,8 @@ on the same flag, which the craft update arms.
 
 ### What this port does
 
-`Land_antigrav` and the cut are wired (`oag_sound::sfx`'s `gearbox.rs` and `gearbox/landing.rs`),
+`Land_antigrav` and the cut are wired (`oag_sound::sfx`'s `gearbox.rs` and `gearbox/landing.rs`;
+no post in Detonator or in an attract demo, where `FUN_810016e8` refuses it),
 the law run on every other 60 Hz tick for the original's 30 updates a second. The height is cast
 from the body's centre straight down (`oag_raceplay`'s `ground_height`); **that the original's
 world vector is straight down is inference (65)**, its writer unfound.

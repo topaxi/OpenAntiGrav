@@ -327,8 +327,7 @@ pub fn frame_of<'a>(
                 body.linear_velocity.dot(body.forward()) < oag_sound::sfx::REVERSE_SPEED
             }),
         ground_heights: ground_heights(race),
-        // The original's cue block is skipped in Detonator (`FUN_810018d4`).
-        landing_cue: race.core.sim.world.mode() != oag_race::Mode::Detonator,
+        landing_cue: posts_landing(race),
         speed_class: race.core.sim.speed_class(),
         internal_view: race.camera_view() == oag_display::display::CameraView::Internal,
         // An owned snapshot - `Projectile` is `Copy` and the array is small.
@@ -344,6 +343,17 @@ pub fn frame_of<'a>(
         quake_point: race.quake_point(),
         leach_beams: race.core.sim.world.leach_beams,
     }
+}
+
+/// Whether the race posts 2048's landing cue: the original skips it in Detonator
+/// (`FUN_810018d4`) and in its attract demo (`FUN_810016e8`).
+fn posts_landing(race: &Race) -> bool {
+    let world = &race.core.sim.world;
+    let demo = matches!(
+        world.controllers.get(race.core.player_slot()),
+        Some(oag_gameplay::Controller::Ai | oag_gameplay::Controller::Watched)
+    );
+    world.mode() != oag_race::Mode::Detonator && !demo
 }
 
 /// Each craft's height over the ground, cast only for a race whose banks have a gearbox to

@@ -110,15 +110,17 @@ fn a_landing_is_the_players_and_picks_the_view() {
 }
 
 #[test]
-fn a_craft_high_over_the_road_has_its_gearbox_cut() {
-    let mut machine = Machine::default();
-    step(&mut machine, inputs(field(0.0), 0.0));
-    let i = inputs(field(200.0), 100.0);
-    at_height(&mut machine, i, 4.0);
-    at_height(&mut machine, i, 6.0);
-    let cut = at_height(&mut machine, i, 6.0);
-    assert!(cut.contains(&Action::StopAll), "{cut:?}");
-    assert!(starts(&cut).is_none_or(|band| !band.accel), "{cut:?}");
+fn only_the_players_gearbox_is_cut_high_over_the_road() {
+    for player in [true, false] {
+        let mut machine = Machine::default();
+        step(&mut machine, inputs(field(0.0), 0.0));
+        let mut i = inputs(field(200.0), 100.0);
+        i.player = player;
+        at_height(&mut machine, i, 4.0);
+        at_height(&mut machine, i, 6.0);
+        let high = at_height(&mut machine, i, 6.0);
+        assert_eq!(high.contains(&Action::StopAll), player, "{high:?}");
+    }
 }
 
 #[test]
