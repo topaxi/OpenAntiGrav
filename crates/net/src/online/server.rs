@@ -1,5 +1,5 @@
 //! The online lobby as a service: a WebTransport listener, the people who connected, the
-//! rooms ([`super::rooms`]) and the one race they share ([`super::race_proc`]).
+//! rooms ([`super::rooms`]) and the races they share the slots of ([`super::race_proc`]).
 //!
 //! [`Server::poll`] is one non-blocking pass; [`Server::serve`] repeats it. Identity is a
 //! chosen name plus a session token this server issues; there are no accounts. A person's
@@ -15,7 +15,7 @@ use web_time::{Duration, Instant};
 
 use super::moderation::BanFile;
 use super::race_proc::{Handle, Runner, Status};
-use super::rooms::{ClientId, Config as RoomsConfig, Rooms};
+use super::rooms::{ClientId, Config as RoomsConfig, Launch, Rooms};
 use crate::limits::LogLimit;
 use crate::link::Link;
 use crate::wire::online::{Edition, Message, RaceJob, Refusal};
@@ -95,7 +95,8 @@ pub struct Server {
     joining: Vec<Pending>,
     clients: BTreeMap<ClientId, Connected>,
     runner: Box<dyn Runner>,
-    race: Option<Running>,
+    /// The race of each race slot.
+    races: Vec<Option<Running>>,
     next_client: ClientId,
     started: Instant,
     max_connections: usize,
@@ -151,13 +152,14 @@ impl Server {
     }
 
     fn on(listener: Listener, config: Config, runner: Box<dyn Runner>) -> Self {
+        let races = (0..config.rooms.race_slots).map(|_| None).collect();
         Self {
             listener,
             rooms: Rooms::new(config.rooms),
             joining: Vec::new(),
             clients: BTreeMap::new(),
             runner,
-            race: None,
+            races,
             next_client: 1,
             started: Instant::now(),
             max_connections: config.max_connections,
@@ -196,10 +198,16 @@ impl Server {
         self.clients.len()
     }
 
-    /// The room whose race holds the slot, if one does.
+    /// The room of the race in the first taken slot, if a slot is taken.
     #[must_use]
     pub fn racing_room(&self) -> Option<u32> {
-        self.race.as_ref().map(|r| r.room)
+        self.races.iter().flatten().map(|r| r.room).next()
+    }
+
+    /// The rooms whose races are under way, in slot order.
+    #[must_use]
+    pub fn racing_rooms(&self) -> Vec<u32> {
+        self.races.iter().flatten().map(|r| r.room).collect()
     }
 
     /// One non-blocking pass: new connections, messages, the clock, the race, and the sends.
@@ -210,7 +218,7 @@ impl Server {
         let now = u64::try_from(self.started.elapsed().as_millis()).unwrap_or(u64::MAX);
         self.rooms.tick(now);
         self.launch();
-        self.watch_race();
+        self.watch_races();
         self.watch_hosted();
         self.watch_referee();
         self.flush();
@@ -374,7 +382,16 @@ impl Server {
     /// A person who took their session over after the hand-off went out gets it again: the
     /// first one went to the link that dropped.
     fn resend_handoff(&mut self, id: ClientId) {
-        let Some(running) = self.race.as_ref().filter(|r| r.handed_off) else {
+        // A person holds a seat in two running races only by leaving one room mid-race for
+        // another: the room they are in now is the race they are handed.
+        let room = self.rooms.room_of(id);
+        let Some(running) = self
+            .races
+            .iter()
+            .flatten()
+            .filter(|r| r.handed_off && r.seats.iter().any(|(seat, _, _)| *seat == id))
+            .max_by_key(|r| Some(r.room) == room)
+        else {
             return;
         };
         let (Some((port, cert_hash)), Some((_, name, token))) = (
@@ -449,9 +466,10 @@ impl Server {
             }
             if let Some(why) = gone {
                 let seated = self
-                    .race
-                    .as_ref()
-                    .is_some_and(|r| r.seats.iter().any(|(seat, _, _)| *seat == id))
+                    .races
+                    .iter()
+                    .flatten()
+                    .any(|r| r.seats.iter().any(|(seat, _, _)| *seat == id))
                     || self.hosted_guest(id);
                 if let Some(client) = self.clients.get_mut(&id).filter(|_| seated) {
                     let since = *client.dropped.get_or_insert_with(Instant::now);
@@ -467,11 +485,23 @@ impl Server {
     }
 
     fn launch(&mut self) {
-        let Some(launch) = self.rooms.take_launch() else {
-            return;
-        };
-        if launch.hosted {
-            self.launch_hosted(launch);
+        while let Some(launch) = self.rooms.take_launch() {
+            match launch.slot {
+                Some(slot) => self.launch_in(slot, launch),
+                None => self.launch_hosted(launch),
+            }
+        }
+    }
+
+    fn launch_in(&mut self, slot: u8, launch: Launch) {
+        let index = usize::from(slot);
+        if !matches!(self.races.get(index), Some(None)) {
+            log::warn!(
+                "lobby: race slot {slot} is not free for room {}",
+                launch.room
+            );
+            self.rooms
+                .launch_failed(launch.room, "its race slot is not free");
             return;
         }
         let seats: Vec<(ClientId, String, String)> = launch
@@ -488,10 +518,11 @@ impl Server {
             keys: Vec::new(),
         };
         let params = crate::fair::params_hash(&job.params);
-        match self.runner.launch(&job) {
+        match self.runner.launch(&job, slot) {
             Ok(handle) => {
                 log::info!("lobby: room {} races: {:?}", launch.room, job.params);
-                self.race = Some(Running {
+                log::debug!("lobby: room {} holds race slot {slot}", launch.room);
+                self.races[index] = Some(Running {
                     room: launch.room,
                     handle,
                     seats,
@@ -507,8 +538,14 @@ impl Server {
         }
     }
 
-    fn watch_race(&mut self) {
-        let Some(running) = self.race.as_mut() else {
+    fn watch_races(&mut self) {
+        for slot in 0..self.races.len() {
+            self.watch_race(slot);
+        }
+    }
+
+    fn watch_race(&mut self, slot: usize) {
+        let Some(running) = self.races[slot].as_mut() else {
             return;
         };
         match running.handle.poll() {
@@ -535,7 +572,9 @@ impl Server {
             Status::Over(ended) => {
                 let room = running.room;
                 log::info!("lobby: room {room}'s race is over: {}", ended.reason);
-                self.race = None;
+                // The handle goes first: its drop reaps the process, which frees the port
+                // before the slot is handed to the next room.
+                self.races[slot] = None;
                 self.rooms.race_over(room, &ended.reason, ended.board);
             }
         }

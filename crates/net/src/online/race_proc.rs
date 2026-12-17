@@ -1,4 +1,4 @@
-//! The one game slot's race: brought up behind a seam ([`Runner`]), as a child process
+//! A race slot's race: brought up behind a seam ([`Runner`]), as a child process
 //! (`oag-server race`, [`ChildRunner`]) or on a thread ([`ThreadRunner`], what tests use).
 //!
 //! The race itself is [`run_race`], the same loop in both: seat the people the lobby named
@@ -64,14 +64,60 @@ pub trait Handle: Send {
     fn poll(&mut self) -> Status;
 }
 
+/// Where the race of `slot` listens: the slot's own port, counted up from `base`'s. Port 0
+/// stays 0, any free port for every slot.
+///
+/// # Errors
+///
+/// The slot's port would pass 65535.
+pub fn slot_addr(base: SocketAddr, slot: u8) -> Result<SocketAddr, String> {
+    let port = match base.port() {
+        0 => 0,
+        first => first.checked_add(u16::from(slot)).ok_or_else(|| {
+            format!("race slot {slot} counted up from port {first} passes port 65535")
+        })?,
+    };
+    Ok(SocketAddr::new(base.ip(), port))
+}
+
+/// Checks that `slots` races can each have a port counted up from `race`'s without one of them
+/// landing past 65535 or on the lobby's own `listen`.
+///
+/// # Errors
+///
+/// A sentence for the operator: no slot, the range passes 65535, or it holds the lobby's port
+/// on an address the lobby's overlaps.
+pub fn check_race_ports(listen: SocketAddr, race: SocketAddr, slots: u8) -> Result<(), String> {
+    let Some(extra) = slots.checked_sub(1) else {
+        return Err("a lobby needs at least 1 race slot".into());
+    };
+    let first = race.port();
+    if first == 0 {
+        return Ok(());
+    }
+    let last = first.checked_add(u16::from(extra)).ok_or_else(|| {
+        format!("{slots} race slots counted up from port {first} pass port 65535")
+    })?;
+    let overlap =
+        listen.ip() == race.ip() || listen.ip().is_unspecified() || race.ip().is_unspecified();
+    if overlap && (first..=last).contains(&listen.port()) {
+        return Err(format!(
+            "the lobby's port {} is one of the race ports {first} to {last}: give the lobby \
+             a port outside them",
+            listen.port()
+        ));
+    }
+    Ok(())
+}
+
 /// Brings up a race for a [`RaceJob`].
 pub trait Runner: Send {
-    /// Starts the race loading.
+    /// Starts the race of race slot `slot` loading.
     ///
     /// # Errors
     ///
     /// The race could not even be started (no image for the title, the program missing).
-    fn launch(&mut self, job: &RaceJob) -> Result<Box<dyn Handle>, String>;
+    fn launch(&mut self, job: &RaceJob, slot: u8) -> Result<Box<dyn Handle>, String>;
 }
 
 /// How long a race process that has come up may print nothing before the lobby takes it for
@@ -197,7 +243,7 @@ pub type Loader =
 pub struct ThreadRunner {
     /// Builds the race for a job's params.
     pub load: Loader,
-    /// Where the race listens (port 0: any).
+    /// Where the first slot's race listens ([`slot_addr`]; port 0: any).
     pub listen: SocketAddr,
     /// The bounds.
     pub limits: Limits,
@@ -233,11 +279,11 @@ impl Drop for ThreadHandle {
 }
 
 impl Runner for ThreadRunner {
-    fn launch(&mut self, job: &RaceJob) -> Result<Box<dyn Handle>, String> {
+    fn launch(&mut self, job: &RaceJob, slot: u8) -> Result<Box<dyn Handle>, String> {
+        let listen = slot_addr(self.listen, slot)?;
         let (tx, status) = mpsc::channel();
         let stop = Arc::new(AtomicBool::new(false));
-        let (load, listen, limits, job) =
-            (self.load.clone(), self.listen, self.limits, job.clone());
+        let (load, limits, job) = (self.load.clone(), self.limits, job.clone());
         let flag = stop.clone();
         std::thread::Builder::new()
             .name("oag-race".into())
@@ -287,7 +333,7 @@ pub struct ChildRunner {
     pub images: Vec<(String, String)>,
     /// The mods folder the child loads ([`crate::server_mods`]), `None` for no mods.
     pub mods: Option<PathBuf>,
-    /// Where the child listens (the race port; 0 for any).
+    /// Where the first slot's child listens ([`slot_addr`]; port 0 for any).
     pub listen: SocketAddr,
     /// The bounds, passed down.
     pub limits: Limits,
@@ -413,7 +459,8 @@ impl Drop for ChildHandle {
 }
 
 impl Runner for ChildRunner {
-    fn launch(&mut self, job: &RaceJob) -> Result<Box<dyn Handle>, String> {
+    fn launch(&mut self, job: &RaceJob, slot: u8) -> Result<Box<dyn Handle>, String> {
+        let listen = slot_addr(self.listen, slot)?;
         let image = self
             .images
             .iter()
@@ -427,7 +474,7 @@ impl Runner for ChildRunner {
         }
         let mut child = command
             .args(["--image", &image])
-            .args(["--listen", &self.listen.to_string()])
+            .args(["--listen", &listen.to_string()])
             .args([
                 "--join-timeout",
                 &self.limits.join_timeout.as_secs().to_string(),
@@ -464,7 +511,7 @@ impl Runner for ChildRunner {
             let (tx, tail) = (tx.clone(), tail.clone());
             readers.push(std::thread::spawn(move || {
                 for line in std::io::BufReader::new(pipe).lines().map_while(Result::ok) {
-                    log::debug!("race process: {line}");
+                    log::debug!("race process (slot {slot}): {line}");
                     if let Ok(mut tail) = tail.lock() {
                         tail.push(line.clone());
                         let excess = tail.len().saturating_sub(16);

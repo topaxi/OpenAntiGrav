@@ -147,7 +147,7 @@ impl Lab {
     }
 
     /// `owner` makes a room, `guest` joins it, both pick a ship, the owner presses START.
-    fn room_starts(&mut self, owner: usize, guest: usize, teams: [&str; 2]) {
+    pub(crate) fn room_starts(&mut self, owner: usize, guest: usize, teams: [&str; 2]) {
         self.people[owner].create(settings());
         self.until("the room", |lab| lab.people[owner].room.is_some());
         let room = self.people[owner].room.as_ref().expect("room").id;
@@ -464,7 +464,7 @@ fn a_refusal_that_arrives_with_the_close_is_still_read() {
 }
 
 /// A shell script standing in for `oag-server race`.
-fn fake_race(dir: &std::path::Path, name: &str, body: &str) -> std::path::PathBuf {
+pub(crate) fn fake_race(dir: &std::path::Path, name: &str, body: &str) -> std::path::PathBuf {
     use std::os::unix::fs::PermissionsExt;
     let path = dir.join(format!("{name}.sh"));
     std::fs::write(&path, format!("#!/bin/sh\nread job\n{body}\n")).expect("script");
@@ -476,16 +476,16 @@ fn fake_race(dir: &std::path::Path, name: &str, body: &str) -> std::path::PathBu
 /// a wall-clock `sleep` in the script would race the test's own pump, which a loaded machine
 /// can stall past it (the child would exit before the lobby polled it, and a child that
 /// exited is `Over`, never `Up`).
-fn gate(dir: &std::path::Path, name: &str) -> std::path::PathBuf {
+pub(crate) fn gate(dir: &std::path::Path, name: &str) -> std::path::PathBuf {
     dir.join(format!("{name}.gate"))
 }
 
 /// The script's line that blocks until `gate` exists.
-fn wait_at(gate: &std::path::Path) -> String {
+pub(crate) fn wait_at(gate: &std::path::Path) -> String {
     format!("while [ ! -e '{}' ]; do sleep 0.01; done", gate.display())
 }
 
-fn child_runner(program: std::path::PathBuf) -> Box<ChildRunner> {
+pub(crate) fn child_runner(program: std::path::PathBuf) -> Box<ChildRunner> {
     Box::new(ChildRunner {
         program,
         images: vec![(TITLE.to_string(), "unused".to_string())],

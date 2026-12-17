@@ -9,15 +9,16 @@
 //! With `--cert-chain` and `--cert-key` the lobby presents an operator's certificate instead of
 //! minting one (`docs/networking/server-certificate.md`).
 //!
-//! The lobby listens on `--listen`; the race it runs is a child of this binary
-//! (`oag-server race`) listening on `--race-listen`. Both are UDP (WebTransport over QUIC).
+//! The lobby listens on `--listen`; each race it runs is a child of this binary
+//! (`oag-server race`), one per race slot (`--race-slots`), listening on `--race-listen`'s port
+//! counted up by the slot. All are UDP (WebTransport over QUIC).
 
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use log::{info, warn};
-use oag_net::online::race_proc::{ChildRunner, Limits};
+use oag_net::online::race_proc::{ChildRunner, Limits, check_race_ports};
 use oag_net::online::rooms::Config as RoomsConfig;
 use oag_net::online::server::{Config, Server};
 use oag_net::server_mods::ServerMods;
@@ -30,9 +31,14 @@ pub struct Args {
     /// The address the lobby listens on (UDP). Port 60000 is chosen, not standard.
     #[arg(long, default_value = "[::]:60000")]
     listen: SocketAddr,
-    /// The address the race child listens on (UDP), one race at a time. Port 0 picks one.
+    /// The address the race child listens on (UDP). With more than one race slot, the first
+    /// slot's: the others count up from its port. Port 0 picks a free port for every race.
     #[arg(long, default_value = "[::]:60001")]
     race_listen: SocketAddr,
+    /// How many races run at once, each on its own UDP port from `--race-listen`'s. A room
+    /// that presses START while all are taken waits in line.
+    #[arg(long, value_name = "N", default_value_t = 1)]
+    race_slots: u8,
     /// A disc image or unpacked folder to host, repeatable; its title is read from it.
     /// The first title found is the default when none is given.
     #[arg(long = "image")]
@@ -93,6 +99,7 @@ pub struct Args {
 
 pub fn run(args: &Args) -> Result<()> {
     oag_log::tool::start("oag-server-lobby", "warn,oag=info,oag_net=info", &args.log);
+    check_race_ports(args.listen, args.race_listen, args.race_slots).map_err(anyhow::Error::msg)?;
     let (folder, mods) = server_mods(args.mods.as_deref())?;
     let mut images = Vec::new();
     let mut editions = Vec::new();
@@ -182,7 +189,7 @@ pub fn run(args: &Args) -> Result<()> {
                 args.offer_titles_with_official_servers,
             ),
             seed: args.seed,
-            race_slots: 1,
+            race_slots: args.race_slots,
         },
         max_connections: oag_net::online::server::MAX_CONNECTIONS,
         max_per_address: oag_net::online::server::MAX_PER_ADDRESS,
@@ -198,7 +205,11 @@ pub fn run(args: &Args) -> Result<()> {
     };
     server.set_referee(referee);
     println!("lobby listening on {}", server.local_addr());
-    println!("race port {}", args.race_listen.port());
+    let first = args.race_listen.port();
+    match (first, args.race_slots) {
+        (0, _) | (_, 1) => println!("race port {first}"),
+        (_, slots) => println!("race ports {first} to {}", first + u16::from(slots) - 1),
+    }
     println!("lobby cert-hash {}", server.cert_hash_hex());
     if let Some(path) = &args.hash_out {
         std::fs::write(path, format!("{}\n", server.cert_hash_hex()))

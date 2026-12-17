@@ -56,7 +56,7 @@ language:
 `cargo nextest run -p oag-net certificate::` makes its own authority and covers joining by
 name, a restart and a renewal under one client configuration, a pre-renewal session hosting a
 room, a half-written pair and each refusal. `net_ground_truth`'s
-`the_lobby_forks_a_real_race_and_the_clients_reconnect_to_it_and_come_back` runs the real
+`the_lobby_forks_real_races_and_the_clients_reconnect_to_them_and_come_back` runs the real
 `oag-server lobby` on certificate files and renews them under it (needs a disc image).
 
 On 2026-12-17 two `oag-game --online localhost:PORT --lobby-ca root.pem` clients raced through

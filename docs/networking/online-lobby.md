@@ -668,7 +668,7 @@ From here the round trip is about 10 ms.
   a pump stalled past the sleep lost the hand-off - it failed once under load on 2026-10-19; and the test waits for both members' view of the returned room, not only the owner's, before reading the guest's note; with the gate
   removed the test now fails every time, which is what proves it is wired); a child that never comes up
   is killed; a title with no image refuses; a game client on the lobby port is refused by name.
-- `net_ground_truth::the_lobby_forks_a_real_race_...` (`#[ignore]`, `just test-data`): the real
+- `net_ground_truth::the_lobby_forks_real_races_...` (`#[ignore]`, `just test-data`): the real
   `oag-server lobby` forks the real `oag-server race` on a real circuit, one room. **Coverage is
   honest, not complete:** this part's races ended at their `--max-ticks` limit, not at a
   finish line (part 7 races one to the line), and the second queued room races only through `ThreadRunner`; the real child is
@@ -937,7 +937,7 @@ crossed the line (tick ~2800), 0 bad hashes on the survivor, the leaver's craft 
   carries the seat, both controllers flip, the survivor's hashes agree on every confirmed tick.
 - `loopback::a_silent_seat_is_dropped_and_told` (no disc): `drop_silent` drops, tells and retires.
 - `race::laps_are_set_only_for_a_mode_that_ends_on_laps`, `rooms::laps_are_kept_only_for_a_mode_that_ends_on_laps`.
-- `net_ground_truth::the_lobby_forks_a_real_race_...` now races **one lap to the finish line**:
+- `net_ground_truth::the_lobby_forks_real_races_...` now races **one lap to the finish line**:
   both clients' state is finished with a one-lap board, the phase is `Over("every person has
   finished")`, the room returns open with that note (43 s). Before, every lobby test ended at a limit.
 - `extract_ground_truth` (above) and `net_ground_truth::a_race_child_stops_when_its_lobby_is_gone`.
@@ -1174,7 +1174,7 @@ craft, laps, finish ticks, best lap and the Eliminator's eliminations) travels t
 The clients still derive their own board from their confirmed state (the tick hash proves it equal), and **both agree**:
 `NetPlay::check_server_board` compares the two (`Board::same_race_as`, ignoring names, which only the server knows)
 once the race is over and logs `net: the server's board matches this client's`, or an error naming both.
-`net_ground_truth::the_lobby_forks_a_real_race_...` asserts on a real Pulse race that each client's `End` board is the
+`net_ground_truth::the_lobby_forks_real_races_...` asserts on a real Pulse race that each client's `End` board is the
 client's own board, names both people (slot 0 Ada, slot 1 Bob), is the same on both, and is what the room holds
 afterwards.
 
@@ -1270,7 +1270,7 @@ time). **Not in Omega, so ours, chosen.**
   after both rematch and the settings are equal, a guest cannot kick, the owner can, the kicked person is told and refused
   on rejoin). The fake child waits at a gate file (the `online-crash-flake` pattern), with a marker file so a second run waits
   at its own gate.
-- Disc-backed: `net_ground_truth::the_lobby_forks_a_real_race_...` (Pulse PSP, a real child, one lap): both clients'
+- Disc-backed: `net_ground_truth::the_lobby_forks_real_races_...` (Pulse PSP, a real child, one lap): both clients'
   `End` board equals their own, names both people and equals the room's, then both ask for a rematch and a second hand-off
   arrives under the same settings.
 - `online_screen/tests.rs`: the seat line, the kick hint for the owner only. `results_tables` and the HD draw list: the

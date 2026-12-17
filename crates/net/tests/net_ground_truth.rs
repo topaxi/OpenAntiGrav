@@ -370,21 +370,159 @@ fn server_copy(tag: &str) -> oag_testdata::scratch::TempDir {
     dest.child(binary.file_name().expect("a binary has a name"))
 }
 
+/// The first of two free UDP ports in a row on this host's loopback.
+fn two_free_ports() -> u16 {
+    loop {
+        let first = std::net::UdpSocket::bind((localhost(), 0)).expect("a free port");
+        let port = first.local_addr().expect("bound").port();
+        if port < u16::MAX && std::net::UdpSocket::bind((localhost(), port + 1)).is_ok() {
+            return port;
+        }
+    }
+}
+
+/// Connects the two seats of `handoffs` (in the wrong order: the token decides the seat),
+/// loads the race and flies it, to the finish line or, without `to_the_end`, until both
+/// have confirmed a few hundred ticks. No confirmed tick may disagree. The finished race's
+/// board, which both clients got from the server and agree on.
+fn race_room(
+    handoffs: &[oag_net::online::client::Handoff],
+    names: [&str; 2],
+    source: &str,
+    lobby_hash: [u8; 32],
+    to_the_end: bool,
+) -> Option<oag_net::wire::board::Board> {
+    use oag_net::client::Phase;
+
+    let mut racers: Vec<(Client, Option<Box<oag_raceplay::Race>>, usize)> = [1usize, 0]
+        .iter()
+        .map(|&who| {
+            let h = &handoffs[who];
+            assert_ne!(h.cert_hash, lobby_hash, "the race child's own certificate");
+            let link = oag_net::wt::connect(&format!("localhost:{}", h.port), h.cert_hash)
+                .expect("connects to the race child");
+            (
+                Client::connect_seat(Box::new(link), &h.name, "", &h.token),
+                None,
+                who,
+            )
+        })
+        .collect();
+    let (mut matches, mut mismatches) = (0, 0);
+    let started = std::time::Instant::now();
+    loop {
+        let done = if to_the_end {
+            racers
+                .iter()
+                .all(|(c, _, _)| matches!(c.phase(), Phase::Over(_)))
+        } else {
+            matches > 400
+        };
+        if done {
+            break;
+        }
+        assert!(started.elapsed().as_secs() < 240, "the race stalled");
+        for (client, race, who) in &mut racers {
+            if race.is_none() {
+                if let Some(welcome) = client.poll_welcome().expect("welcomed") {
+                    assert_eq!(welcome.seat, *who, "the token seats the person");
+                    let mut loaded = oag_net::race::load(&welcome.params, source)
+                        .expect("loads")
+                        .0;
+                    client.ready(&mut loaded).expect("the same start state");
+                    *race = Some(loaded);
+                }
+                continue;
+            }
+            let race = race.as_mut().expect("loaded");
+            client.poll();
+            if client.phase() == &Phase::Racing {
+                let own = client.bot_input(race);
+                client.step(race, &own);
+                let stats = client.take_stats();
+                matches += stats.hash_matches;
+                mismatches += stats.hash_mismatches;
+                std::thread::sleep(std::time::Duration::from_micros(8_000));
+            }
+        }
+    }
+    assert_eq!(mismatches, 0, "{names:?}");
+    if !to_the_end {
+        return None;
+    }
+    assert!(matches > 2_000, "{matches} confirmed ticks agreed");
+    // The game steps a client every frame, over or not: the end state settles then.
+    for (client, race, _) in &mut racers {
+        let race = race.as_mut().expect("loaded");
+        for _ in 0..3 {
+            client.step(race, &oag_gameplay::InputSnapshot::EMPTY);
+        }
+    }
+    for (client, race, who) in &racers {
+        let race = race.as_ref().expect("loaded");
+        assert_eq!(
+            client.phase(),
+            &Phase::Over("every person has finished".into()),
+            "person {who} was told the race ran to the finish line, not to a limit"
+        );
+        assert!(
+            race.core.sim.finished(),
+            "person {who}'s own state has every person finished"
+        );
+        let board = race.core.results().expect("a finished race has a board");
+        assert_eq!(board.laps_target, Some(1));
+        assert!(
+            board
+                .rows
+                .iter()
+                .filter(|row| row.player)
+                .all(|row| row.finished()),
+            "both people are on the board as finishers"
+        );
+    }
+    // The server's own board came in `End`: it is the same race as each client's own
+    // (names are the server's alone), names both people, and is what the room holds.
+    let mut boards = Vec::new();
+    for (client, race, who) in &racers {
+        let race = race.as_ref().expect("loaded");
+        let theirs = client
+            .final_board()
+            .unwrap_or_else(|| panic!("person {who}: End carried no board"));
+        assert!(
+            oag_net::race::final_board(race, &[]).same_race_as(theirs),
+            "person {who}: the server's board is this client's board"
+        );
+        let mut named: Vec<(u8, String)> = theirs
+            .rows
+            .iter()
+            .filter(|row| !row.name.is_empty())
+            .map(|row| (row.slot, row.name.clone()))
+            .collect();
+        named.sort();
+        assert_eq!(
+            named,
+            [(0, names[0].to_string()), (1, names[1].to_string())]
+        );
+        boards.push(theirs.clone());
+    }
+    assert_eq!(boards[0], boards[1], "every person got the one board");
+    boards.pop()
+}
+
 /// The online lobby the way the maintainer runs it: the real `oag-server lobby` process on
-/// localhost, two lobby clients that make a room and press START, the real `oag-server race`
-/// child it forks on a second port, both clients reconnecting to it with their seat tokens (in
-/// the wrong order), a real circuit raced with the hashes agreeing, the child exiting at its
-/// tick limit, and both clients back in their room with the reason. The lobby presents an
-/// authority's certificate from files and both join it by name; the files are replaced during the
-/// second race, and the running process serves the new one. The race child keeps its own
-/// certificate, pinned by the hash the lobby's link carries.
+/// localhost with two race slots, and three rooms of two that press START. Two race at once,
+/// each on its own `oag-server race` child and port, a real circuit with the hashes agreeing;
+/// the third is told it is next and races once a slot frees. Seats are by token, the children
+/// exit when everyone finished, and the people are back in their room with the reason. The
+/// lobby presents an authority's certificate from files and all join it by name; the files are
+/// replaced during a rematch, and the running process serves the new one. A race child keeps its
+/// own certificate, pinned by the hash the lobby's link carries.
 #[test]
 #[ignore = "needs a disc image"]
-fn the_lobby_forks_a_real_race_and_the_clients_reconnect_to_it_and_come_back() {
+fn the_lobby_forks_real_races_and_the_clients_reconnect_to_them_and_come_back() {
     use std::io::BufRead;
     use std::process::{Command, Stdio};
 
-    use oag_net::client::Phase;
     use oag_net::online::client::LobbyClient;
     use oag_net::wire::online::{Phase as RoomPhase, RoomSettings};
     let Some(image) = oag_testdata::image(IMAGE) else {
@@ -406,10 +544,12 @@ fn the_lobby_forks_a_real_race_and_the_clients_reconnect_to_it_and_come_back() {
     let trust = oag_net::wt::Trust::with_roots_from(&authority.root_file(pki.path()))
         .expect("the root reads");
     let local = std::net::SocketAddr::new(localhost(), 0).to_string();
+    let base = two_free_ports();
+    let race_listen = std::net::SocketAddr::new(localhost(), base).to_string();
     let mut lobby = oag_testdata::exec::spawn(
         Command::new(&server)
-            .args(["lobby", "--image", &source])
-            .args(["--listen", &local, "--race-listen", &local])
+            .args(["lobby", "--image", &source, "--race-slots", "2"])
+            .args(["--listen", &local, "--race-listen", &race_listen])
             .arg("--cert-chain")
             .arg(&files.chain)
             .arg("--cert-key")
@@ -463,7 +603,7 @@ fn the_lobby_forks_a_real_race_and_the_clients_reconnect_to_it_and_come_back() {
             content: oag_net::discovery::NO_MODS,
             build: oag_net::BUILD_VERSION.to_string(),
         }];
-        let mut people: Vec<LobbyClient> = ["Ada", "Bob"]
+        let mut people: Vec<LobbyClient> = ["Ada", "Bob", "Cy", "Dee", "Eve", "Fay"]
             .iter()
             .map(|name| {
                 let link = join().expect("connects to the lobby");
@@ -482,162 +622,127 @@ fn the_lobby_forks_a_real_race_and_the_clients_reconnect_to_it_and_come_back() {
             }
         };
         pump(&mut people, &|p| p.iter().all(LobbyClient::welcomed));
-        people[0].create(RoomSettings {
-            title: "Wipeout Pulse".into(),
-            track: params().track,
-            class: "VENOM".into(),
-            mode: "single_race".into(),
-            max_players: 2,
-            opponents: true,
-            laps: 1,
-            no_barrel_rolls: false,
-            pilot_assist: false,
-            weapons: false,
-            zone_target: 0,
-            eliminator_rules: String::new(),
-            eliminator_score_target: 0,
-            eliminator_kill_target: 0,
-        });
-        pump(&mut people, &|p| p[0].room.is_some());
-        let room = people[0].room.as_ref().expect("room").id;
-        people[1].join(room);
-        pump(&mut people, &|p| p[1].room.is_some());
-        people[0].ready("Feisar", true, oag_physics::pilot_assist::Level::Off);
-        people[1].ready("Qirex", true, oag_physics::pilot_assist::Level::Off);
+        // Three rooms, each owned by its first person, start one after the other.
+        for owner in [0, 2, 4] {
+            people[owner].create(RoomSettings {
+                title: "Wipeout Pulse".into(),
+                track: params().track,
+                class: "VENOM".into(),
+                mode: "single_race".into(),
+                max_players: 2,
+                opponents: true,
+                laps: 1,
+                no_barrel_rolls: false,
+                pilot_assist: false,
+                weapons: false,
+                zone_target: 0,
+                eliminator_rules: String::new(),
+                eliminator_score_target: 0,
+                eliminator_kill_target: 0,
+            });
+            pump(&mut people, &|p| p[owner].room.is_some());
+            let room = people[owner].room.as_ref().expect("room").id;
+            people[owner + 1].join(room);
+            pump(&mut people, &|p| p[owner + 1].room.is_some());
+            people[owner].ready("Feisar", true, oag_physics::pilot_assist::Level::Off);
+            people[owner + 1].ready("Qirex", true, oag_physics::pilot_assist::Level::Off);
+            pump(&mut people, &|p| {
+                p[owner]
+                    .room
+                    .as_ref()
+                    .is_some_and(|r| r.members.iter().all(|m| m.ready))
+            });
+            people[owner].start();
+            pump(&mut people, &|p| {
+                p[owner]
+                    .room
+                    .as_ref()
+                    .is_some_and(|r| r.phase != RoomPhase::Open)
+            });
+        }
         pump(&mut people, &|p| {
-            p[0].room
-                .as_ref()
-                .is_some_and(|r| r.members.iter().all(|m| m.ready))
+            p[..4].iter().all(LobbyClient::has_handoff)
         });
-        people[0].start();
-        pump(&mut people, &|p| p.iter().all(LobbyClient::has_handoff));
-        let handoffs: Vec<_> = people
+        assert_eq!(
+            people[4].room.as_ref().expect("room").phase,
+            RoomPhase::Queued { position: 1 },
+            "both slots are taken"
+        );
+        let handoffs: Vec<_> = people[..4]
             .iter_mut()
             .map(|p| p.take_handoff().expect("handoff"))
             .collect();
-        let mut racers: Vec<(Client, Option<Box<oag_raceplay::Race>>, usize)> = [1usize, 0]
-            .iter()
-            .map(|&who| {
-                let h = &handoffs[who];
-                assert_ne!(h.cert_hash, hash, "the race child's own certificate");
-                let link = oag_net::wt::connect(&format!("localhost:{}", h.port), h.cert_hash)
-                    .expect("connects to the race child");
-                (
-                    Client::connect_seat(Box::new(link), &h.name, "", &h.token),
-                    None,
-                    who,
-                )
+        assert_eq!(handoffs[0].port, handoffs[1].port);
+        assert_eq!(handoffs[2].port, handoffs[3].port);
+        let mut ports = [handoffs[0].port, handoffs[2].port];
+        ports.sort_unstable();
+        assert_eq!(
+            ports,
+            [base, base + 1],
+            "a port a slot, counted from the base"
+        );
+        // Both races fly at the same time, one thread a room.
+        let mut boards = std::thread::scope(|scope| {
+            let rooms: Vec<_> = [
+                (&handoffs[..2], ["Ada", "Bob"]),
+                (&handoffs[2..], ["Cy", "Dee"]),
+            ]
+            .into_iter()
+            .map(|(seats, names)| {
+                let source = &source;
+                scope.spawn(move || race_room(seats, names, source, hash, true))
             })
             .collect();
-        let (mut matches, mut mismatches) = (0, 0);
-        let started = std::time::Instant::now();
-        while racers
-            .iter()
-            .any(|(c, _, _)| !matches!(c.phase(), Phase::Over(_)))
-        {
-            assert!(started.elapsed().as_secs() < 240, "the race stalled");
-            for person in &mut people {
-                let _ = person.poll();
-            }
-            for (client, race, who) in &mut racers {
-                if race.is_none() {
-                    if let Some(welcome) = client.poll_welcome().expect("welcomed") {
-                        assert_eq!(welcome.seat, *who, "the token seats the person");
-                        let mut loaded = oag_net::race::load(&welcome.params, &source)
-                            .expect("loads")
-                            .0;
-                        client.ready(&mut loaded).expect("the same start state");
-                        *race = Some(loaded);
-                    }
-                    continue;
+            while !rooms.iter().all(std::thread::ScopedJoinHandle::is_finished) {
+                for person in &mut people {
+                    let _ = person.poll();
                 }
-                let race = race.as_mut().expect("loaded");
-                client.poll();
-                if client.phase() == &Phase::Racing {
-                    let own = client.bot_input(race);
-                    client.step(race, &own);
-                    let stats = client.take_stats();
-                    matches += stats.hash_matches;
-                    mismatches += stats.hash_mismatches;
-                    std::thread::sleep(std::time::Duration::from_micros(8_000));
-                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
             }
-        }
-        assert_eq!(mismatches, 0);
-        assert!(matches > 2_000, "{matches} confirmed ticks agreed");
-        // The game steps a client every frame, over or not: the end state settles then.
-        for (client, race, _) in &mut racers {
-            let race = race.as_mut().expect("loaded");
-            for _ in 0..3 {
-                client.step(race, &oag_gameplay::InputSnapshot::EMPTY);
-            }
-        }
-        for (client, race, who) in &racers {
-            let race = race.as_ref().expect("loaded");
-            assert_eq!(
-                client.phase(),
-                &Phase::Over("every person has finished".into()),
-                "person {who} was told the race ran to the finish line, not to a limit"
-            );
-            assert!(
-                race.core.sim.finished(),
-                "person {who}'s own state has every person finished"
-            );
-            let board = race.core.results().expect("a finished race has a board");
-            assert_eq!(board.laps_target, Some(1));
-            assert!(
-                board
-                    .rows
-                    .iter()
-                    .filter(|row| row.player)
-                    .all(|row| row.finished()),
-                "both people are on the board as finishers"
-            );
-        }
-        // The server's own board came in `End`: it is the same race as each client's own
-        // (names are the server's alone), names both people, and is what the room holds.
-        let mut boards = Vec::new();
-        for (client, race, who) in &racers {
-            let race = race.as_ref().expect("loaded");
-            let theirs = client
-                .final_board()
-                .unwrap_or_else(|| panic!("person {who}: End carried no board"));
-            assert!(
-                oag_net::race::final_board(race, &[]).same_race_as(theirs),
-                "person {who}: the server's board is this client's board"
-            );
-            let mut named: Vec<(u8, String)> = theirs
-                .rows
-                .iter()
-                .filter(|row| !row.name.is_empty())
-                .map(|row| (row.slot, row.name.clone()))
-                .collect();
-            named.sort();
-            assert_eq!(named, [(0, "Ada".to_string()), (1, "Bob".to_string())]);
-            boards.push(theirs.clone());
-        }
-        assert_eq!(boards[0], boards[1], "every person got the one board");
-        // The room is open again with the reason and the board, and the slot is free.
+            rooms
+                .into_iter()
+                .map(|room| {
+                    room.join()
+                        .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+                        .expect("a finished race has a board")
+                })
+                .collect::<Vec<_>>()
+        });
+        // The first two rooms are open again with the reason and their board.
         pump(&mut people, &|p| {
-            p.iter().all(|c| {
+            p[..4].iter().all(|c| {
                 c.room.as_ref().is_some_and(|r| {
                     r.phase == RoomPhase::Open && r.note.contains("every person has finished")
                 })
             })
         });
-        for person in &people {
+        let cy = boards.pop().expect("two boards");
+        let ada = boards.pop().expect("two boards");
+        for (person, board) in people[..4].iter().zip([&ada, &ada, &cy, &cy]) {
             let room = person.room.as_ref().expect("room");
             assert_eq!(
-                room.board, boards[0],
-                "the room screen shows the race's board"
+                &room.board, board,
+                "the room screen shows its own race's board"
             );
         }
+        // The room that waited has a slot now, and races.
+        pump(&mut people, &|p| {
+            p[4..].iter().all(LobbyClient::has_handoff)
+        });
+        let waited: Vec<_> = people[4..]
+            .iter_mut()
+            .map(|p| p.take_handoff().expect("handoff"))
+            .collect();
+        assert!(ports.contains(&waited[0].port), "a freed slot's port");
+        race_room(&waited, ["Eve", "Fay"], &source, hash, false);
         // A rematch from both: a second race starts under the same settings, without leaving.
         let settings = people[0].room.as_ref().expect("room").settings.clone();
         people[0].rematch();
         people[1].rematch();
-        pump(&mut people, &|p| p.iter().all(LobbyClient::has_handoff));
-        for person in &people {
+        pump(&mut people, &|p| {
+            p[..2].iter().all(LobbyClient::has_handoff)
+        });
+        for person in &people[..2] {
             assert_eq!(person.room.as_ref().expect("room").settings, settings);
         }
         // A renewal while that race runs: the same process serves the new certificate, and the

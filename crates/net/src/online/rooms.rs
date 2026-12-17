@@ -1,5 +1,5 @@
 //! The rooms of an online lobby as a state machine with no I/O: who is in which room, who
-//! owns it, the ready and start gate, and the one game slot with the rooms waiting for it.
+//! owns it, the ready and start gate, and the race slots with the rooms waiting for one.
 //!
 //! A message goes in ([`Rooms::handle`]), replies and room snapshots collect in an outbox
 //! ([`Rooms::take_outbox`]), the clock is [`Rooms::tick`] (milliseconds the caller counts),
@@ -9,7 +9,7 @@
 //! Chosen, not measured, after Omega's lobby (`docs/networking/online-lobby.md`): the
 //! owner is the person who made the room and the next in line when they leave; START
 //! needs [`Config::min_players`] people and every pick made; a room that pressed START
-//! while a race runs waits in a FIFO and is told its place; the room is back to `Open`
+//! while every slot ([`Config::race_slots`]) is taken waits in a FIFO and is told its place; the room is back to `Open`
 //! when its race ends, picks cleared, its members in it.
 
 use std::collections::{BTreeMap, VecDeque};
@@ -170,16 +170,17 @@ struct Person {
     room: Option<u32>,
 }
 
-/// Every room, every person, and the one game slot.
+/// Every room, every person, and the race slots.
 #[derive(Debug)]
 pub struct Rooms {
     config: Config,
     people: BTreeMap<ClientId, Person>,
     rooms: Vec<Room>,
-    /// Rooms that pressed START while the slot was busy (or not yet promoted), first in line first.
+    /// Rooms that pressed START while every slot was taken (or not yet promoted), first in line
+    /// first.
     queue: VecDeque<u32>,
-    /// The room holding the slot: counting down or racing.
-    active: Option<u32>,
+    /// The room holding each race slot, counting down or racing.
+    slots: Vec<Option<u32>>,
     next_room: u32,
     launches: u64,
     outbox: Vec<(ClientId, Message)>,
@@ -198,12 +199,13 @@ impl Rooms {
     /// An empty lobby.
     #[must_use]
     pub fn new(config: Config) -> Self {
+        let slots = vec![None; usize::from(config.race_slots)];
         Self {
             config,
             people: BTreeMap::new(),
             rooms: Vec::new(),
             queue: VecDeque::new(),
-            active: None,
+            slots,
             next_room: 1,
             launches: 0,
             outbox: Vec::new(),
@@ -283,10 +285,25 @@ impl Rooms {
         self.people.get(&id).and_then(|p| p.room)
     }
 
-    /// The room holding the one game slot.
+    /// The room holding the first taken race slot.
     #[must_use]
     pub fn active(&self) -> Option<u32> {
-        self.active
+        self.slots.iter().copied().flatten().next()
+    }
+
+    /// The slot `room` holds.
+    fn slot_of(&self, room: u32) -> Option<u8> {
+        let slot = self.slots.iter().position(|&held| held == Some(room))?;
+        u8::try_from(slot).ok()
+    }
+
+    /// Takes `room` out of the slot it holds, if any.
+    fn free_slot(&mut self, room: u32) {
+        for held in &mut self.slots {
+            if *held == Some(room) {
+                *held = None;
+            }
+        }
     }
 
     /// Everything to send since the last call.
@@ -1134,9 +1151,7 @@ impl Rooms {
     fn cancel_start(&mut self, index: usize, why: &str) {
         let id = self.rooms[index].id;
         self.queue.retain(|&q| q != id);
-        if self.active == Some(id) {
-            self.active = None;
-        }
+        self.free_slot(id);
         self.rooms[index].stage = Stage::Open;
         self.rooms[index].note = why.to_string();
         self.push_queue();
@@ -1174,7 +1189,7 @@ impl Rooms {
             return;
         }
         if self.rooms[index].members.is_empty() {
-            // A racing room stays until its race is reported over, so the slot is not freed early.
+            // A racing room stays until its race is reported over, so its slot is not freed early.
             if self.rooms[index].stage != Stage::Racing {
                 self.close_room(index);
             }
@@ -1206,9 +1221,7 @@ impl Rooms {
     fn close_room(&mut self, index: usize) {
         let id = self.rooms[index].id;
         self.queue.retain(|&q| q != id);
-        if self.active == Some(id) {
-            self.active = None;
-        }
+        self.free_slot(id);
         self.rooms.remove(index);
         self.push_queue();
     }
@@ -1220,12 +1233,10 @@ impl Rooms {
         self.outbox.retain(|(to, _)| *to != id);
     }
 
-    /// The race of `room` ended (finished, crashed, timed out). The slot is free; the
+    /// The race of `room` ended (finished, crashed, timed out). Its slot is free; the
     /// room is `Open` again with its people in it, picks cleared, and `reason` in its note.
     pub fn race_over(&mut self, room: u32, reason: &str, board: Board) {
-        if self.active == Some(room) {
-            self.active = None;
-        }
+        self.free_slot(room);
         let Some(index) = self.room_index(room) else {
             return;
         };
@@ -1262,45 +1273,20 @@ impl Rooms {
             .unwrap_or_default()
     }
 
-    /// Advances the clock to `now` (milliseconds): hands the free slot to the next room in
-    /// line (skipping any that no longer qualifies), counts its start down, and produces the
-    /// launch when the countdown is out.
+    /// Advances the clock to `now` (milliseconds): hands each free slot to the next room in
+    /// line (skipping any that no longer qualifies), counts the starts down, and produces the
+    /// launch when a countdown is out.
     pub fn tick(&mut self, now: u64) {
         self.now = now;
-        if self.active.is_none() {
-            while let Some(&front) = self.queue.front() {
-                let Some(index) = self.room_index(front) else {
-                    self.queue.pop_front();
-                    continue;
-                };
-                let room = &self.rooms[index];
-                let ok = room.members.len() >= usize::from(self.config.min_players)
-                    && room.members.iter().all(|m| m.ready);
-                if ok {
-                    self.queue.pop_front();
-                    self.active = Some(front);
-                    self.rooms[index].stage = Stage::Countdown {
-                        until: now + u64::from(self.config.countdown_ms),
-                        shown: u32::MAX,
-                    };
-                    self.push_queue();
-                } else {
-                    self.queue.pop_front();
-                    self.rooms[index].stage = Stage::Open;
-                    self.rooms[index].note = "the start was skipped: the room was not ready".into();
-                    self.push_room(index);
-                    self.push_queue();
-                    continue;
-                }
-                break;
+        for slot in 0..self.slots.len() {
+            if self.slots[slot].is_some_and(|room| self.room_index(room).is_none()) {
+                self.slots[slot] = None;
+            }
+            if self.slots[slot].is_none() {
+                self.fill(slot, now);
             }
         }
-        if let Some(active) = self.active
-            && self.room_index(active).is_none()
-        {
-            self.active = None;
-        }
-        // The room holding the server's slot, and every player-hosted room that pressed START.
+        // The rooms holding a server slot, and every player-hosted room that pressed START.
         let counting: Vec<u32> = self
             .rooms
             .iter()
@@ -1311,6 +1297,31 @@ impl Rooms {
             if let Some(index) = self.room_index(room) {
                 self.count_down(index, now);
             }
+        }
+    }
+
+    /// Gives the free `slot` to the first room in line that still qualifies.
+    fn fill(&mut self, slot: usize, now: u64) {
+        while let Some(front) = self.queue.pop_front() {
+            let Some(index) = self.room_index(front) else {
+                continue;
+            };
+            let room = &self.rooms[index];
+            let ok = room.members.len() >= usize::from(self.config.min_players)
+                && room.members.iter().all(|m| m.ready);
+            if ok {
+                self.slots[slot] = Some(front);
+                self.rooms[index].stage = Stage::Countdown {
+                    until: now + u64::from(self.config.countdown_ms),
+                    shown: u32::MAX,
+                };
+                self.push_queue();
+                return;
+            }
+            self.rooms[index].stage = Stage::Open;
+            self.rooms[index].note = "the start was skipped: the room was not ready".into();
+            self.push_room(index);
+            self.push_queue();
         }
     }
 
@@ -1336,6 +1347,7 @@ impl Rooms {
 
     fn launch_for(&mut self, index: usize) -> Launch {
         self.launches += 1;
+        let slot = self.slot_of(self.rooms[index].id);
         let room = &self.rooms[index];
         let seats: Vec<(ClientId, String)> = room
             .members
@@ -1396,7 +1408,7 @@ impl Rooms {
             params,
             seats,
             hosted: room.hosted,
-            slot: (!room.hosted).then_some(0),
+            slot,
         }
     }
 }
