@@ -162,8 +162,9 @@ Build natively instead and mind the glibc floor this script prints."
                  -e CARGO_HOME=/src/data/appimage/container/cargo
                  -e CARGO_TARGET_DIR="/src/data/appimage/container/target$target_suffix")
     # The container has no git, and a worktree's .git points outside the
-    # mount, so build.rs is handed the hash `oag-game --version` prints.
-    git_hash="$(git -C "$project_root" rev-parse --short=7 HEAD 2>/dev/null || true)"
+    # mount, so build.rs is handed the hash `oag-game --version` prints: the
+    # caller's `OAG_GIT_HASH` if set, else git's.
+    git_hash="${OAG_GIT_HASH:-$(git -C "$project_root" rev-parse --short=7 HEAD 2>/dev/null || true)}"
     [[ -n $git_hash ]] && engine_args+=(-e "OAG_GIT_HASH=$git_hash")
     build_date="$(git -C "$project_root" log -1 --format=%cs HEAD 2>/dev/null || true)"
     [[ -n $build_date ]] && engine_args+=(-e "OAG_BUILD_DATE=$build_date")

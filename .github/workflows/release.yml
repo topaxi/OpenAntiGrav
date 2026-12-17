@@ -45,22 +45,23 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
       suffix: ${{ steps.v.outputs.suffix }}
+      hash: ${{ steps.v.outputs.hash }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
     steps:
-      # `v0.1.0` becomes `0.1.0`; a manual run is `dev-<sha7>` so a trial build
-      # can never be mistaken for a release. A nightly is `nightly-<date>-<sha7>`
-      # and its binaries report `-nightly` (OAG_VERSION_SUFFIX, see build.rs).
+      # The root files (Cargo.toml) and the script, nothing else.
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts
+      # `v0.5.0` becomes `0.5.0` and `v0.5.0-rc.1` becomes `0.5.0-rc.1`; a tag
+      # that does not name Cargo.toml's workspace version fails here, before
+      # anything is built. A manual run is `dev-<sha7>` so a trial build can
+      # never be mistaken for a release. A nightly is `nightly-<date>-<sha7>`.
+      # `suffix` and `hash` are what every binary reports: a client and a server
+      # must agree on both (`oag_net::BUILD_VERSION`).
       - id: v
         env:
           NIGHTLY: ${{ inputs.nightly }}
-        run: |
-          if [[ "$NIGHTLY" == "true" ]]; then
-            echo "version=nightly-$(date -u +%Y%m%d)-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
-            echo "suffix=-nightly" >> "$GITHUB_OUTPUT"
-          elif [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
-            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-          else
-            echo "version=dev-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
-          fi
+        run: python3 scripts/release-version.py resolve >> "$GITHUB_OUTPUT"
 
   # Both Linux flavours go through scripts/build-appimage.sh --container, the
   # one packaging path this project has: Debian bookworm's glibc 2.36, so the
@@ -86,6 +87,7 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
       OAG_VERSION_SUFFIX: ${{ needs.version.outputs.suffix }}
+      OAG_GIT_HASH: ${{ needs.version.outputs.hash }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -151,6 +153,8 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
       OAG_FFMPEG_CACHE_DIR: /home/runner/.cache/oag-ffmpeg
+      OAG_VERSION_SUFFIX: ${{ needs.version.outputs.suffix }}
+      OAG_GIT_HASH: ${{ needs.version.outputs.hash }}
       XWIN_ARCH: x86_64
       # ctt-astcenc passes no SSE4.1 or POPCNT switch for an MSVC target, which
       # cl.exe does not need and clang-cl does. cargo-xwin sets
@@ -194,8 +198,6 @@ jobs:
           key: cargo-xwin-${{ runner.os }}-x86_64
       - run: cargo install cargo-xwin --version 0.24.2 --locked
       - run: cargo xwin build --target x86_64-pc-windows-msvc --profile dist -p oag-game --no-default-features --features extensions
-        env:
-          OAG_VERSION_SUFFIX: ${{ needs.version.outputs.suffix }}
       - name: Stage the zip
         shell: bash
         run: |
@@ -232,6 +234,8 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       VERSION: ${{ needs.version.outputs.version }}
+      OAG_VERSION_SUFFIX: ${{ needs.version.outputs.suffix }}
+      OAG_GIT_HASH: ${{ needs.version.outputs.hash }}
       KEYSTORE_B64: ${{ secrets.OAG_APK_KEYSTORE_B64 }}
       OAG_APK_KEYSTORE_PASS: ${{ secrets.OAG_APK_KEYSTORE_PASS }}
       OAG_FFMPEG_CACHE_DIR: /home/runner/.cache/oag-ffmpeg
@@ -298,6 +302,7 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
       OAG_VERSION_SUFFIX: ${{ needs.version.outputs.suffix }}
+      OAG_GIT_HASH: ${{ needs.version.outputs.hash }}
       # Must match LSMinimumSystemVersion in scripts/build-mac-app.sh.
       MACOSX_DEPLOYMENT_TARGET: "11.0"
       # Opt-in Developer ID signing and notarization. Off unless the repository
@@ -368,6 +373,7 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
       OAG_VERSION_SUFFIX: ${{ needs.version.outputs.suffix }}
+      OAG_GIT_HASH: ${{ needs.version.outputs.hash }}
       IPHONEOS_DEPLOYMENT_TARGET: "16.0"
     steps:
       - uses: actions/checkout@v7
@@ -401,14 +407,66 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  # The self-hosters' archive, by scripts/package-server.sh: a static musl
+  # `oag-server`, the official mods and the licences. Its build string equals the
+  # game's from the same run. Not on a nightly: a server runs released versions.
+  server:
+    name: server (linux x86-64, static)
+    needs: version
+    if: ${{ !inputs.nightly }}
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      OAG_VERSION_SUFFIX: ${{ needs.version.outputs.suffix }}
+      OAG_GIT_HASH: ${{ needs.version.outputs.hash }}
+      ZIG_VERSION: "0.17.1"
+      ZIG_SHA256: 3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - uses: dtolnay/rust-toolchain@1.100.0
+        with:
+          targets: x86_64-unknown-linux-musl
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      # zig compiles `ring`'s C for musl (scripts/build-server-portable.sh).
+      - name: zig
+        run: |
+          dir="zig-x86_64-linux-${ZIG_VERSION}"
+          curl -fsSL -o "$RUNNER_TEMP/$dir.tar.xz" "https://ziglang.org/download/${ZIG_VERSION}/$dir.tar.xz"
+          echo "$ZIG_SHA256  $RUNNER_TEMP/$dir.tar.xz" | sha256sum -c -
+          tar -C "$RUNNER_TEMP" -xf "$RUNNER_TEMP/$dir.tar.xz"
+          echo "$RUNNER_TEMP/$dir" >> "$GITHUB_PATH"
+      - name: Build the server archive
+        run: scripts/package-server.sh "$VERSION" dist
+      - name: The binary is static and reports this build
+        run: |
+          mkdir unpacked
+          tar -C unpacked -xzf dist/*.tar.gz
+          server=(unpacked/oag-server-*/oag-server)
+          ldd "${server[0]}" 2>&1 | grep -Eq 'statically linked|not a dynamic executable'
+          "${server[0]}" --version | tee /dev/stderr | grep -qF -- "${OAG_VERSION_SUFFIX} (${OAG_GIT_HASH})"
+      - name: No game content in the artifact
+        run: python3 scripts/check-leakage.py --dir unpacked/oag-server-*
+      - uses: actions/upload-artifact@v7
+        with:
+          name: server
+          path: dist/*
+          if-no-files-found: error
+
   # A Release is only ever created from a pushed tag, and as a draft: the
   # maintainer reads the notes and artifacts, then publishes by hand.
-  # Later artifacts (anything an AUR `-bin` package consumes) are another `needs:` entry and another artifact directory; the
-  # file names are `OpenAntiGrav-<version>-<platform>.<ext>` throughout.
+  # Later artifacts are another `needs:` entry and another artifact name in the
+  # download pattern. The game's files are `OpenAntiGrav-<version>-<platform>.<ext>`
+  # and the server's is `oag-server-<version>-linux-x86_64.tar.gz`. A release
+  # candidate (`-rc.N`) is drafted as a pre-release.
   release:
     name: draft GitHub Release
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [version, linux, windows, android, macos]
+    needs: [version, linux, windows, android, macos, server]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -418,14 +476,18 @@ jobs:
           path: artifacts
           merge-multiple: true
           # Not `ios`: experimental, nothing publishes it yet.
-          pattern: "{linux,steamdeck,windows,android,macos}"
+          pattern: "{linux,steamdeck,windows,android,macos,server}"
       - name: Checksums
         working-directory: artifacts
-        run: sha256sum OpenAntiGrav-* > SHA256SUMS
+        run: |
+          sha256sum -- * > "$RUNNER_TEMP/SHA256SUMS"
+          mv "$RUNNER_TEMP/SHA256SUMS" .
       - name: Create the draft release
         env:
           GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
         run: |
           gh release create "$GITHUB_REF_NAME" artifacts/* \
             --repo "$GITHUB_REPOSITORY" --draft --generate-notes \
+            --prerelease="$PRERELEASE" \
             --title "OpenAntiGrav ${GITHUB_REF_NAME#v}"

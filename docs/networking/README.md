@@ -6,7 +6,8 @@
 > [ADR-0070](../architecture/adr/0070-the-network-transport-is-webtransport.md); the
 > prediction is [ADR-0069](../architecture/adr/0069-remote-craft-are-predicted-in-one-timeline-and-corrected-on-a-threshold.md),
 > still Proposed. What to build next on the server, in three versions with their hosting, is
-> a proposal of 2026-11-17: [the server roadmap](server-roadmap.md).
+> a proposal of 2026-11-17: [the server roadmap](server-roadmap.md). To run a lobby from a
+> release's server archive, see [hosting your own server](self-hosting.md).
 
 ## Scope: two separate things
 
