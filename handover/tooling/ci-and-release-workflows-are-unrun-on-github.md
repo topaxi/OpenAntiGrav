@@ -1,7 +1,7 @@
 ---
 status: blocked-maintainer
 titles: [all]
-updated: 2026-10-10
+updated: 2026-12-17
 summary: "Maintainer pushes the branch and watches ci.yml; decide the oag-core sinf probe reference on macOS and Windows"
 ---
 
@@ -19,6 +19,14 @@ and `check-leakage.py --dir`.
 
 ## Open
 
+- **The server archive and the tag check are unrun on GitHub** (2026-12-17,
+  checked with `act`, `docs/tools/releases.md`, "What was verified"). Only a real
+  run covers: the `server` job's `upload-artifact` (`act`'s artifact server
+  rejects the v7 request), and the `release` job: the download pattern with
+  `server`, `sha256sum -- *` over real artifacts, and `gh release create
+  --prerelease="$PRERELEASE"`.
+- `oag-server --version` prints `oag-net <version>`: clap takes the crate name
+  (`crates/net/src/bin/oag_server.rs`).
 - **Maintainer decision: `oag-core`'s probe reference bakes glibc's `sinf`.**
   The first runs to reach it (37595443950 and on) fail it on macOS and Windows,
   for the reason in [determinism.md](../../docs/architecture/determinism.md#2026-10-07-the-core-probes-own-sin-is-the-first-cross-platform-failure).
