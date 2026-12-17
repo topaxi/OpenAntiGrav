@@ -32,7 +32,9 @@ certificate authority's certificate for a host name.
    already in the lock file; 112 roots, 119 KB of DER, CDLA-Permissive-2.0), on every native
    target, plus any extra root given (`--lobby-ca`, a private authority's PEM). The platform's
    store was not used: on Android `rustls-platform-verifier` needs a Kotlin component the APK
-   does not package, and one list on every target is what the tests exercise. A root added or
+   does not package, and one list on every target is what the tests exercise. On Linux, the
+   Steam Deck included, it loads the host's certificate files and fails when it finds none;
+   whether a Steam runtime container shows it those files was not tried. A root added or
    distrusted by Mozilla reaches players with a dependency update and a release. A browser
    client, when one exists, leaves the check to the browser.
 5. **A player-hosted room's offer is signed for the certificate the client was shown**, taken

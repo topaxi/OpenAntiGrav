@@ -61,5 +61,7 @@ room, a half-written pair and each refusal. `net_ground_truth`'s
 
 On 2026-12-17 two `oag-game --online localhost:PORT --lobby-ca root.pem` clients raced through
 a real lobby on an RSA-2048 certificate from an `openssl` authority, with no bad state hash,
-and the menus showed the untrusted-issuer and hash refusals. No public authority's certificate
+and the menus showed the untrusted-issuer and hash refusals. The same pair also raced a room
+one of them hosted (`--online-host`), its offer signed for the authority's certificate; no
+automated test covers that step in the game. No public authority's certificate
 and no remote host was tried.
