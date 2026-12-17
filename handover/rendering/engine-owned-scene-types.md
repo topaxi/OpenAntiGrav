@@ -1,8 +1,8 @@
 ---
-status: blocked-maintainer
+status: ready-to-wire
 titles: [all]
 updated: 2026-12-17
-summary: "ADR-0123 (Proposed): engine-owned materials and draw lists, five lanes after the program mask, then stop; waits on its three open choices"
+summary: "ADR-0123, accepted for steps 1a and 1b only: step 1b (the mesh data half names no wgpu) is ready; steps 2a to 4 need a new yes"
 categories: [rendering, tooling]
 kind: debt
 ---
@@ -15,7 +15,8 @@ The decision, the sketch and the proof rules are in
 
 ## Open
 
-- The ADR is Proposed. Its "Open choices" holds three questions with a recommendation each.
+- The ADR is accepted for steps 1a and 1b only (2026-12-17). **Do not start 2a to 4**: they wait for a
+  decision with the numbers of 1a and 1b.
 - One material per draw was counted on eight circuits and one hull, not on Omega, Pure or weapons.
 
 ## Next Steps

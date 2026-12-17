@@ -2,7 +2,8 @@
 
 ## Status
 
-**Proposed** (2026-12-17). If accepted it **supersedes one clause of
+**Accepted for steps 1a and 1b only** (2026-12-17). Steps 2a to 4 stay proposed and need a new
+decision, taken with the numbers of 1a and 1b in hand. If they are accepted this **supersedes one clause of
 [ADR-0001](0001-rust-workspace-and-wgpu.md)**: "wgpu for rendering" as the single abstraction the
 whole engine writes against. The rest of ADR-0001 stands, and wgpu stays the only backend.
 
@@ -309,8 +310,8 @@ typed handle to the row.
 
 ## Open choices
 
-1. **Accept as scoped, or stop earlier?** Recommended: accept, start with 1a and 1b, and decide on 2a
-   with their numbers in hand.
+1. **Accept as scoped, or stop earlier?** Decided 2026-12-17: 1a and 1b, then decide on 2a with
+   their numbers in hand.
 2. **Split `oag-mesh` into two crates after step 2?** Recommended: not yet. Holding the
    folder at zero in the ratchet is weaker (it counts names, and a method call on a wgpu value adds
    nothing) but costs no new crate. A split is the real guarantee if this one leaks.
