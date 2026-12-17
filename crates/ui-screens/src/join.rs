@@ -612,7 +612,11 @@ impl Join {
             .flatten()
             .chain(std::iter::once(&self.labels.hint))
             .any(|line| line.chars().count() > HINT_LINE_CHARS);
-        layout.fitted(self.rows().len(), skin.space().size.1)
+        let mut layout = layout.fitted(self.rows().len(), skin.space().size.1);
+        // A screen of actions says why under them: a title's heading rule can run through
+        // the line above the first row.
+        layout.hint_below |= !self.actions.is_empty();
+        layout
     }
 
     /// The row the pointer is over, if it has moved onto one.

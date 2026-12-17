@@ -704,3 +704,21 @@ fn a_long_note_wraps_under_the_rows() {
     assert!(y > top, "under the rows: {y} {top}");
     assert_eq!(wrap, Some(width));
 }
+
+#[test]
+fn a_screen_of_actions_says_why_under_its_rows_with_the_cursor_on_the_first() {
+    let join = Join::new(labels(), 0).with_actions(vec!["TRY AGAIN".into(), "CHANGE".into()]);
+    assert_eq!(join.rows(), [Row::Action(0), Row::Action(1), Row::Back]);
+    assert_eq!(join.confirm(), Some(Event::Action(0)));
+    let drawn = join.body(&skin(), &Frame::default());
+    let y_of = |text: &str| {
+        drawn
+            .iter()
+            .find_map(|draw| match draw {
+                Draw::Text { text: said, y, .. } if said == text => Some(*y),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("{text} is not drawn"))
+    };
+    assert!(y_of("PRESS A BUTTON TO JOIN") > y_of("BACK"));
+}
