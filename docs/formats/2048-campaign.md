@@ -526,10 +526,10 @@ names but no prior pass had read at runtime:
   ([2048-grid-field.md](../gameplay/2048-grid-field.md)) -
   slot by slot, not all-or-nothing: a slot this does not resolve (unauthored,
   or a dangling `WOShipModelData` reference - neither observed on the real
-  file) keeps whatever the draw already gave it, and the loader's own
-  report (`"grid: N of 7 AI slot(s) authored by the event's own
-  M_PGRIDSHIPMODELDATA; ... left on the chosen, not measured, fallback"`)
-  says which. Measured directly against the real EU v1.04 file: 55 of
+  file) keeps whatever the draw already gave it. The event's field is the craft
+  it names, so fewer than seven names races that many rivals
+  ([2048-grid-field.md](../gameplay/2048-grid-field.md), "The two one-rival
+  events"), and the loader's report says so. Measured directly against the real EU v1.04 file: 55 of
   `SP.xml`'s 141 events author all 7 slots (every reference resolving to a
   real craft), 2 more (`"2050 - Event 3-4"`/`"2050 - Event 6-4"`) author only
   their own first slot, and 84 author no slot that resolves at all (most name

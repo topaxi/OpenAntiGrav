@@ -43,6 +43,7 @@ impl Race {
             original_tables,
             opponents,
             no_opponents,
+            authored_rivals,
             people,
             seed,
             zone,
@@ -349,7 +350,8 @@ impl Race {
         let full_grid = start_position.is_some()
             && (multiplayer_time_trial || (!no_opponents && (mode.has_opponents() || opponents)));
         // How many of the grid's other seven slots are actually driven.
-        let field_opponents = spawn::field_opponents(mode, people, no_opponents, opponents);
+        let field_opponents =
+            spawn::field_opponents(mode, people, no_opponents, opponents, authored_rivals);
         // The override wins outright rather than being an offset from the grid
         // slot: it exists to put the craft at a position read off somewhere
         // else, and anything added to that would make the two disagree.
@@ -425,7 +427,7 @@ impl Race {
         // at its own sample, `grid.md`; measured on `16_Track`, the raw node sits 1.68 units
         // from the original's eighth craft, all of it lateral). A Head to Head field is
         // anchored at the front instead, see [`grid_row`].
-        let front_anchored = mode.field_is_fixed();
+        let front_anchored = spawn::front_anchored(mode, authored_rivals);
         let ranks = grid_ranks(
             field_opponents as usize + 1,
             usize::from(people),
@@ -568,6 +570,14 @@ impl Race {
                 // fields eight others. Nothing here reads a clock or the
                 // world's generator - see `oag_ai::Driver::for_slot`.
                 let slot = slot_index as u32 + 1;
+                // The pilot is drawn for that slot and read by ship index, which an
+                // authored field keys it by. Head to Head still stores it under the
+                // slot (`docs/gameplay/2048-grid-field.md`, "The two one-rival events").
+                let pilot_key = if authored_rivals.is_some() {
+                    ship_index
+                } else {
+                    slot as usize
+                };
                 opponent.driver = oag_ai::Driver::for_slot(seed, slot);
                 // **Where on the line this craft actually is**, found once with
                 // a search over the whole line rather than left at zero.
@@ -593,12 +603,12 @@ impl Race {
                 // The level scales how a pilot treats other craft and leaves
                 // the line it drives alone, so a shy pilot at novice is still
                 // shy rather than generically slow.
-                ai_pilots[slot as usize] = crate::score_pace::ScorePace::temper_opponent(
+                ai_pilots[pilot_key] = crate::score_pace::ScorePace::temper_opponent(
                     score_pace,
                     difficulty,
                     &entry.pilot,
                 );
-                pilot_names[slot as usize].clone_from(&entry.name);
+                pilot_names[pilot_key].clone_from(&entry.name);
                 // **The digest, into the world snapshot.** A pilot can come out
                 // of the player's own config directory, so two machines running
                 // "the same race" with different files must not agree on the
@@ -623,7 +633,12 @@ impl Race {
                 .map(|ship| {
                     (
                         grid_row(ranks[ship], field_opponents as usize + 1, front_anchored),
-                        pilot_names[pose_start + ship].as_str(),
+                        pilot_names[if authored_rivals.is_some() {
+                            ship
+                        } else {
+                            pose_start + ship
+                        }]
+                        .as_str(),
                     )
                 })
                 .collect();
@@ -761,6 +776,7 @@ impl Race {
                     race_seed: seed,
                     people,
                     grid_ranks: ranks,
+                    front_anchored,
                     // `--autopilot-skill` sets this after `Self::start` returns - see
                     // `RaceSim::set_autopilot_tuning`. Every race starts with the two
                     // tunings agreeing.

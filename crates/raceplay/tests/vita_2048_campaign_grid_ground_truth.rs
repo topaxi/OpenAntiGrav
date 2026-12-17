@@ -239,3 +239,59 @@ fn a_replay_of_a_dealt_event_rebuilds_the_same_grid() {
     bare.setup.as_mut().expect("setup").campaign_event = None;
     assert!(verify(&bare).is_err(), "the event's terms decide the run");
 }
+
+fn started(source: &Path, event: &str, forced_full_field: bool) -> oag_raceplay::Race {
+    let options = oag_raceplay::Options {
+        source: source.display().to_string(),
+        opponents: forced_full_field,
+        ..oag_raceplay::Options::default()
+    };
+    let loaded = oag_raceplay::load_event(&options, event).expect("the event loads");
+    oag_raceplay::Race::start(loaded.setup, loaded.view, loaded.modules)
+}
+
+fn position(race: &oag_raceplay::Race, ship: usize) -> [f32; 3] {
+    race.core.sim.world.ships[ship]
+        .physics
+        .body
+        .position
+        .to_array()
+}
+
+/// `"2050 - Event 3-4"` and `"6-4"` author their first grid slot alone, so they are raced
+/// against one rival, on the two front places with the player second
+/// (`docs/gameplay/2048-grid-field.md`, "The two one-rival events").
+#[test]
+#[ignore = "needs the extracted packages under data/extracted/vita/ and ps4/"]
+fn the_events_authoring_one_craft_field_one_rival_on_the_front_two_places() {
+    let Some(vita) = source() else { return };
+    let omega = oag_testdata::exact("data/extracted/ps4");
+    for source in [Some(vita), omega].into_iter().flatten() {
+        for event in ["2050 - Event 3-4", "2050 - Event 6-4"] {
+            let race = started(&source, event, false);
+            assert_eq!(race.core.sim.world.ship_count, 2, "{event}");
+            // The same circuit with all eight places filled: ship `n` is on place `n`.
+            let full = started(&source, event, true);
+            assert_eq!(full.core.sim.world.ship_count, 8, "{event}");
+            assert_eq!(position(&race, 1), position(&full, 1), "{event}: rival");
+            assert_eq!(position(&race, 0), position(&full, 2), "{event}: player");
+            // The lone rival draws the pilot of the last opponent slot, and flies it.
+            let pilot = race.core.sim.ai_pilot(1);
+            assert_eq!(pilot, full.core.sim.ai_pilot(7), "{event}: pilot");
+            assert_ne!(pilot, Some(oag_ai::Pilot::BALANCED), "{event}");
+        }
+    }
+}
+
+/// Seven authored craft still race seven, with the player on the back place.
+#[test]
+#[ignore = "needs the extracted package under data/extracted/vita/"]
+fn an_event_authoring_seven_craft_still_fields_eight() {
+    let Some(source) = source() else { return };
+    let race = started(&source, "2048 - Event 6", false);
+    assert_eq!(race.core.sim.world.ship_count, 8);
+    let full = started(&source, "2048 - Event 6", true);
+    for ship in 0..8 {
+        assert_eq!(position(&race, ship), position(&full, ship), "ship {ship}");
+    }
+}

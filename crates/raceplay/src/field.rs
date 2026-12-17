@@ -78,6 +78,12 @@ impl RaceSim {
         }
     }
 
+    /// The pilot our driver flies ship `slot` with.
+    #[must_use]
+    pub fn ai_pilot(&self, slot: usize) -> Option<oag_ai::Pilot> {
+        self.ai_pilots.get(slot).copied()
+    }
+
     /// Flies every opponent as `entry`, tempered by `difficulty` (and a score race's
     /// `crate::score_pace`) - a mod
     /// campaign event's pilot (ADR-0077), set once after [`Race::start`] and

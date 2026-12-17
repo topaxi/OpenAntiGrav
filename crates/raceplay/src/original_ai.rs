@@ -78,9 +78,8 @@ impl RaceSim {
         let count = self.world.ship_count as usize;
         // The grid position (1 front, 8 back) each craft starts on: the row
         // `grid_ranks` gave it.
-        let front_anchored = self.world.mode().field_is_fixed();
         let grid: [u8; MAX_SHIPS] = std::array::from_fn(|slot| {
-            grid_row(self.grid_ranks[slot], count, front_anchored).clamp(1, MAX_SHIPS) as u8
+            grid_row(self.grid_ranks[slot], count, self.front_anchored).clamp(1, MAX_SHIPS) as u8
         });
         self.original_ai = Some(Box::new(OriginalAi {
             field: tables.field(skill, level.min(2), grid, self.race_seed),

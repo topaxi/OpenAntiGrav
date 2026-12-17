@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [2048, omega]
-updated: 2026-12-04
+updated: 2026-12-17
 summary: "2048 grid field leftovers: HD rivals' engine light colour, unwatched picks, the unread grid draw, AI skins, Omega's Tigron"
 size: M (35)
 difficulty: medium (35)
@@ -23,6 +23,10 @@ Left by lane `2048-grid-field` (2026-12-04). The measured law is
   `Ship_Construct`; Omega's rule rests on its frames alone.
 - **AI skin.** The Auricom rival on `grid0_5_1` read the `SKIN2` livery where every other rival read
   its team's default.
+- **Head to Head loses its pilot (ours).** `Race::start` stores `ai_pilots` under the grid-pose
+  index (`slot_index + 1`), and `field.rs` reads them by ship index, so its lone opponent flies
+  `Pilot::BALANCED` while the drawn pilot's digest is in the ship. Fixed for an event's authored
+  field alone; fixing Head to Head moves its replays.
 - **Omega's `Tigron`.** It is in ours' HD-era draw; whether the original draws it was not looked at.
 
 ## Next Steps

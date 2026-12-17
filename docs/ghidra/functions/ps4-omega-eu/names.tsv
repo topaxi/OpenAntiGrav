@@ -306,3 +306,5 @@
 
 0x015c3660	function	GameModeBase_ShuffleGrid	85	grid-shuffle.md
 
+0x015c7230	function	GameModeBase_Apply	85	grid-shuffle.md
+0x015c2eb0	function	GameModeBase_CreateGrid	85	grid-shuffle.md
