@@ -1643,9 +1643,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
             probe_reflection = probe_tint(probe)
                 * (texel.a * row_tint.x);
         }
-        // 2048's hull families (mode 41). The paint (`tint.x` 1) adds the reflection and takes the
-        // circuit's exponent; tech and plastic (`tint.x` 0) add the lobe alone, with the exponent
-        // their own material authors (`tint.y`, `SpecScale`; none authored, no lobe).
+        // 2048's hull families (mode 41). `tint.x` 1 adds the reflection, `tint.y` is the exponent
+        // the material authors (`SpecScale`). With none authored a paint (`tint.x` 1) takes the
+        // circuit's and the others draw no lobe.
         if uniforms.env_layer > 0.5 && program_in(row_scale.z, 41u, 41u) && !emissive {
             let row = u32(i32(uniforms.env_layer + 0.5) - 1);
             let at = row * 10u;
@@ -1660,7 +1660,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
                     ).rgb;
                     probe_reflection = probe * (texel.a * weights.y);
                 }
-                let exponent = select(row_tint.y, spec_params.y, shiny);
+                let exponent = select(row_tint.y, spec_params.y, shiny && row_tint.y <= 0.0);
                 let rdl = clamp(dot(r, scene.light.direction), 0.0, 1.0);
                 if exponent > 0.0 {
                     // `liveLighting0specular` on a hull draw is the sun's specular colour times

@@ -532,6 +532,7 @@
 0x8102d6d2	function	ModelInstance_UpdateAll	70	hull-colour.md
 0x8102ed36	function	Model_ComputeBoundingSphere	60	hull-colour.md
 0x8103455c	function	ProbeReflection_CreateAtlas	75	hull-colour.md
+0x81034866	function	ProbeReflection_DrawRow	85	hull-colour.md
 0x81034bd6	function	ProbeReflection_AtlasTexture	85	hull-colour.md
 0x8151c580	data	g_light_probes	90	hull-colour.md
 0x8151961c	data	g_light_probe_scale	85	hull-colour.md

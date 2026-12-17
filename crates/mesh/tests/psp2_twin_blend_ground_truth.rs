@@ -253,8 +253,9 @@ fn vertices_of(
 /// Which texture channel is the alpha (`slots::alpha_channel`, `mesh::rcs::psp2`): Omega reads the
 /// diffuse map's alpha lane on every vertex its builder leaves to the generic path, Vita only on
 /// the alpha-lit ones (their programs are read to take `T.www`), on the alpha tests whose own
-/// programs `kill` on that alpha (`gxp::alpha_kill`) and on the blends whose programs output it
-/// (`gxp::output_alpha`).
+/// programs `kill` on that alpha (`gxp::alpha_kill`), on the blends whose programs output it
+/// (`gxp::output_alpha`) and on the ship materials, whose programs take it as the gloss (Sol 2's
+/// taxis and one moving part of Chenghou carry one).
 fn check_alpha_lane(name: &str, model: &Model, omega: bool) {
     let lane = slots::alpha_channel(3);
     let on = |v: &oag_mesh::mesh::GpuVertex| v.slots & lane == lane;
@@ -268,6 +269,13 @@ fn check_alpha_lane(name: &str, model: &Model, omega: bool) {
     } else {
         let tested = alpha_tested_vertices(model);
         let blended = vertices_of(model, &model.transparent_draws);
+        let ship = |v: &oag_mesh::mesh::GpuVertex| {
+            let entry = slots::material_index(v.slots) as usize;
+            entry != 0
+                && (model.emissive[entry - 1].program[0] - oag_mesh::mesh::PROGRAM_VITA_SHIP_PAINT)
+                    .abs()
+                    < 0.1
+        };
         let lit = model
             .vertices
             .iter()
@@ -279,8 +287,9 @@ fn check_alpha_lane(name: &str, model: &Model, omega: bool) {
                     || v.slots & slots::LIT_ALPHA != 0
                     || tested.contains(&(i as u32))
                     || blended.contains(&(i as u32))
+                    || ship(v)
             }),
-            "{name}: {carried} vertices read the alpha lane, {lit} are alpha-lit, and one is neither lit, tested nor blended"
+            "{name}: {carried} vertices read the alpha lane, {lit} are alpha-lit, and one is neither lit, tested, blended nor a ship material"
         );
         assert!(
             model

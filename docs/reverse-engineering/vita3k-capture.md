@@ -587,3 +587,9 @@ The recipe of the section above, with these changes, produced `title_frame3902.r
 - **Uniform values are readable**: the constant block `renderFragInfo` holds `buffer_addresses[0]`; `BufferDescription.gpuAddress`
   maps it into a host buffer, `GetBufferData(buffer, address - gpuAddress, 192)` returns the program's `sa` registers as f16
   pairs (`hull-colour.md`, "The intake draw"). No guest-memory read needed.
+
+### The HD-lineage grid under RenderDoc (2026-12-17, negative: two boots stalled)
+
+Both boots of the recipe above, aimed at the Vineta K DLC event, stopped on "Sony Computer Entertainment presents" at 30 fps, at load
+averages of 65 and of 39 to 46. `Return` did not move it. It agrees with the earlier notes: try it below load 10. What the capture
+would settle is in `docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`, "The reflection row".

@@ -31,11 +31,14 @@ const INPUT: &str = "VertexColour1";
 
 /// The Vita ship material files whose lit pixel programs multiply `VertexColour1.rgb` into the
 /// albedo and the specular (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`, "The families
-/// read").
-pub const VITA_FAMILIES: [&str; 3] = [
+/// read" and "The HD-lineage hull").
+pub const VITA_FAMILIES: [&str; 6] = [
     "2048_ship_paint_shiny_final",
+    "2048_ship_paint_shiny",
     "2048_ship_tech",
     "2048_ship_plastic",
+    "diffuse_with_specular_from_alpha_n_vcol",
+    "diffuse_vcol",
 ];
 
 /// What [`plan`] and the vertex loop counted.

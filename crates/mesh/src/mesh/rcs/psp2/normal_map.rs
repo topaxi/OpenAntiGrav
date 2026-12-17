@@ -122,7 +122,7 @@ enum Outcome {
 /// The sampler a Vita material family's program decodes `2x - 1` as its tangent-space normal map,
 /// by the material file's name: `NormalMap` on `fc16_phong_Alpha_normal_SpecPow`, `Texture2` on the
 /// DLC circuits' `diffuse_normal_specular` (program #16, `docs/formats/2048-material-params.md`,
-/// "Moa Therma's road"), the ship normal map on the shiny paint and tech hull materials.
+/// "Moa Therma's road"), the ship normal map (`Normal_Map`) on the hull materials that declare one.
 fn vita_normal_map_sampler(file: &str) -> Option<u32> {
     const NORMAL_MAP_HASH: u32 = 0x48f3_7f5a;
     const SHIP_NORMAL_MAP_HASH: u32 = 0x436d_3929;
@@ -131,9 +131,11 @@ fn vita_normal_map_sampler(file: &str) -> Option<u32> {
     match file.as_str() {
         "fc16_phong_alpha_normal_specpow.rcsmaterial" => Some(NORMAL_MAP_HASH),
         "diffuse_normal_specular.rcsmaterial" => Some(TEXTURE2_HASH),
-        "2048_ship_paint_shiny_final.rcsmaterial" | "2048_ship_tech.rcsmaterial" => {
-            Some(SHIP_NORMAL_MAP_HASH)
-        }
+        "2048_ship_paint_shiny_final.rcsmaterial"
+        | "2048_ship_paint_shiny.rcsmaterial"
+        | "2048_ship_tech.rcsmaterial"
+        | "diffuse_with_specular_from_alpha_n_vcol.rcsmaterial"
+        | "diffuse_with_specular_from_alpha_n.rcsmaterial" => Some(SHIP_NORMAL_MAP_HASH),
         _ => None,
     }
 }
