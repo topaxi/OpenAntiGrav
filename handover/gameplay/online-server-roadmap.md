@@ -102,6 +102,14 @@ own leftovers (spectate, chat, invite-only, quick match, the recorded pad stream
     refusals are English only; a player-hosted
     room's circuit and ships are not checked against the host's content.
 
+11. **Stopping in order (landed on `net-drain`, 2026-12-17).** SIGTERM or Ctrl-C drains
+    ([the lobby page](../../docs/networking/online-lobby.md), part 15). Open: not tried under a
+    real `systemd` unit or on Windows; a player-hosted race going on without its lobby is read
+    from the client's code, not run; a `--online` host's race ends with its lobby link
+    (`keep_lobby_open` drops `Hosting`); the final room snapshot at exit has no test that goes
+    red without its flush on loopback; the refusal sentence is English only; `oag-server`
+    without a subcommand (one race) still ends at once on a signal.
+
 ## Next Steps
 
 Each is one drive lane unless split. Hours are estimates. None starts before decisions 1

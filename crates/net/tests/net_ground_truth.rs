@@ -16,9 +16,9 @@ use oag_net::wire::RaceParams;
 
 use crate::loopback::{Pace, Pilot, drive, drop_and_return, tokened};
 
-const IMAGE: &str = "pulse-psp-eu.chd";
+pub(crate) const IMAGE: &str = "pulse-psp-eu.chd";
 
-fn params() -> RaceParams {
+pub(crate) fn params() -> RaceParams {
     RaceParams {
         mods: Vec::new(),
         title: String::new(),
@@ -358,7 +358,7 @@ fn a_lan_host_is_found_joined_started_and_raced_by_two_over_real_sockets() {
 /// A private copy of `oag-server` for the test `tag`: the lobby execs its own `current_exe()`
 /// again for each race, so the shared `target/<profile>/oag-server` must not be the file run
 /// (`oag_testdata::exec`).
-fn server_copy(tag: &str) -> oag_testdata::scratch::TempDir {
+pub(crate) fn server_copy(tag: &str) -> oag_testdata::scratch::TempDir {
     let dest = oag_testdata::scratch::dir(&format!("net-ground-truth-{tag}"));
     let binary = std::path::Path::new(env!("CARGO_BIN_EXE_oag-server"));
     oag_testdata::exec::private_copy(
@@ -385,7 +385,7 @@ fn two_free_ports() -> u16 {
 /// loads the race and flies it, to the finish line or, without `to_the_end`, until both
 /// have confirmed a few hundred ticks. No confirmed tick may disagree. The finished race's
 /// board, which both clients got from the server and agree on.
-fn race_room(
+pub(crate) fn race_room(
     handoffs: &[oag_net::online::client::Handoff],
     names: [&str; 2],
     source: &str,

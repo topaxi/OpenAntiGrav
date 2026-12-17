@@ -26,6 +26,12 @@ changes each time the lobby restarts.
 For a certificate that stays the same, see
 `docs/networking/server-certificate.md` in the source repository.
 
+## Stopping
+
+SIGTERM or Ctrl-C lets running races finish (at most `--drain-timeout` seconds, 2010 by
+default) and starts no new one; a second signal stops at once. Under `systemd`, set
+`TimeoutStopSec` to at least that long.
+
 ## Versions must match
 
 Players can only join with a game build identical to the server. Run

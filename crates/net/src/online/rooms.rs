@@ -38,6 +38,7 @@ pub const MAX_KILL_TARGET: u8 = 25;
 const MAX_LAPS: u8 = 20;
 
 mod choice;
+pub mod closing;
 pub mod names;
 pub mod offered;
 
@@ -199,6 +200,8 @@ pub struct Rooms {
     outbox: Vec<(ClientId, Message)>,
     launches_due: VecDeque<Launch>,
     now: u64,
+    /// The lobby was asked to stop ([`closing`]).
+    closing: bool,
 }
 
 /// A refusal and the line that goes with it.
@@ -224,6 +227,7 @@ impl Rooms {
             outbox: Vec::new(),
             launches_due: VecDeque::new(),
             now: 0,
+            closing: false,
         }
     }
 
@@ -238,7 +242,9 @@ impl Rooms {
     /// # Errors
     ///
     /// [`Refusal::BadName`]: empty, too long, or another connected person has it.
+    /// [`Refusal::Closing`]: the lobby was asked to stop ([`closing`]).
     pub fn connect(&mut self, id: ClientId, name: &str, titles: Vec<Edition>) -> Result<(), Fail> {
+        self.open_for_more()?;
         let Some(name) = names::accept(name) else {
             return Err(refuse(Refusal::BadName, names::BAD_NAME));
         };
@@ -281,6 +287,14 @@ impl Rooms {
                 room: None,
             },
         );
+        Ok(())
+    }
+
+    /// The refusal of anything that would add to what a closing lobby waits for.
+    fn open_for_more(&self) -> Result<(), Fail> {
+        if self.closing {
+            return Err(refuse(Refusal::Closing, closing::CLOSING));
+        }
         Ok(())
     }
 
@@ -560,7 +574,12 @@ impl Rooms {
                 })
                 .collect(),
             phase,
-            note: room.note.clone(),
+            // While closing this is the one thing to say, over a race's reason or a join.
+            note: if self.closing {
+                closing::CLOSING.to_string()
+            } else {
+                room.note.clone()
+            },
             board: room.board.clone(),
             rematch: room.armed,
             player_hosted: room.hosted,
@@ -752,6 +771,7 @@ impl Rooms {
     ///
     /// The refusal [`Self::create_hosted`] would give.
     pub fn vet_hosted(&self, id: ClientId, settings: &RoomSettings) -> Result<(), Fail> {
+        self.open_for_more()?;
         if self.room_of(id).is_some() {
             return Err(refuse(Refusal::InRoom, "leave your room first"));
         }
@@ -818,6 +838,7 @@ impl Rooms {
         mut settings: RoomSettings,
         hosted: bool,
     ) -> Result<(), Fail> {
+        self.open_for_more()?;
         if self.room_of(id).is_some() {
             return Err(refuse(Refusal::InRoom, "leave your room first"));
         }
@@ -1021,6 +1042,7 @@ impl Rooms {
     /// picked, now, or when the race still running ends. From the owner it also arms the
     /// start, which fires once everyone is ready and enough people remain.
     fn rematch(&mut self, id: ClientId) -> Result<(), Fail> {
+        self.open_for_more()?;
         let Some(room) = self.room_of(id) else {
             return Err(refuse(Refusal::NotInRoom, "you are not in a room"));
         };
@@ -1123,6 +1145,7 @@ impl Rooms {
 
     fn start(&mut self, id: ClientId) -> Result<(), Fail> {
         let index = self.owned(id)?;
+        self.open_for_more()?;
         let room = &self.rooms[index];
         if room.stage != Stage::Open {
             return Err(refuse(Refusal::Started, "this game has already started"));

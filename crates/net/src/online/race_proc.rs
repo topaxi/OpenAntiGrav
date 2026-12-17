@@ -328,6 +328,10 @@ impl Runner for ThreadRunner {
     }
 }
 
+/// Windows' `CREATE_NEW_PROCESS_GROUP`: the child gets no Ctrl-C of its parent's console.
+#[cfg(windows)]
+const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+
 /// A race as a child process: `oag-server race`, which reads its job off standard input,
 /// prints `listening on ADDR` and `cert-hash HEX` once it accepts, and exits when the race
 /// is over (status 0) or fails (non-zero, with the reason on stderr).
@@ -481,7 +485,7 @@ impl Runner for ChildRunner {
         if let Some(mods) = &self.mods {
             command.arg("--mods").arg(mods);
         }
-        let mut child = command
+        command
             .args(["--image", &image])
             .args(["--listen", &listen.to_string()])
             .args([
@@ -491,7 +495,17 @@ impl Runner for ChildRunner {
             .args(["--max-ticks", &self.limits.max_ticks.to_string()])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
+            .stderr(Stdio::piped());
+        // A Ctrl-C on the lobby's terminal reaches its whole process group: a race the lobby
+        // is waiting for must not be in it.
+        #[cfg(unix)]
+        std::os::unix::process::CommandExt::process_group(&mut command, 0);
+        #[cfg(windows)]
+        std::os::windows::process::CommandExt::creation_flags(
+            &mut command,
+            CREATE_NEW_PROCESS_GROUP,
+        );
+        let mut child = command
             .spawn()
             .map_err(|e| format!("starting {}: {e}", self.program.display()))?;
         let mut stdin = child.stdin.take();

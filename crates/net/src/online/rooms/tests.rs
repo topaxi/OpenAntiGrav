@@ -822,3 +822,5 @@ fn a_hosted_room_takes_a_joiner_with_its_mod_installed_and_names_it_to_one_witho
     rooms.handle(4, Message::JoinRoom { room: served });
     assert_eq!(snapshot(last(&mut rooms, 4)).members.len(), 2);
 }
+
+mod closing;

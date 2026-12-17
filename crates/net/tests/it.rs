@@ -14,6 +14,7 @@
 
 mod anticheat;
 mod certificate;
+mod drain_ground_truth;
 mod eliminator_rules_ground_truth;
 mod extract_ground_truth;
 mod lobby;

@@ -48,7 +48,7 @@ web-time = "1.1.0"
 rcgen = { version = "0.14", default-features = false, features = ["ring", "crypto"] }
 ring = "0.17"
 rustls = { version = "0.23", default-features = false, features = ["std"] }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "signal"] }
 url = "2"
 web-transport-quinn = "0.14"
 # Mozilla's root certificates, for a lobby with a certificate authority's certificate. Already in

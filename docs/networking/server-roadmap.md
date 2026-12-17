@@ -105,6 +105,7 @@ Each line says what it would become once accepted.
 | The race process crashes | The room returns with the exit status; the race is lost | `race_proc.rs:311-313` |
 | The race process hangs | Nothing noticed at the review; landed in V1: a child silent for `QUIET_TIMEOUT` is stopped and its slot freed | `race_proc.rs`, `ChildHandle::poll` |
 | The lobby dies | Its race child stops within seconds; rooms, names and tokens were in memory | `race_cmd.rs:87-97`, `server.rs:59-61` |
+| The server is stopped | It drains: no new race, running ones finish, within `--drain-timeout` (2026-12-17) | `server/closing.rs`, `oag_server/stop.rs` |
 | The server restarts | A new certificate, so a new hash to hand out; not with certificate files (2026-12-17, [the lobby's certificate](server-certificate.md)) | `server.rs:85`, `crates/net/src/wt.rs:61-79` |
 | A client drops while its race loads | The takeover does not re-send the hand-off; it times out at the child | `server.rs:212-232` |
 | A client of another build | Refused by name at the lobby; a bare race server checks only `PROTOCOL` and the tick-0 hash | `host.rs:276`, `host.rs:196-214` |
@@ -229,7 +230,9 @@ What still ties the two to one machine:
    passes an image path to the child (`race_proc.rs:377-382`), so the lobby needs the
    game content.
 4. One slot (`server.rs:63` at the review; `--race-slots` since 2026-12-17, still one box).
-5. A lobby that stops takes its race with it.
+5. A lobby that stops takes its race with it. Asked to stop it lets the race finish first
+   (2026-12-17, [part 15](online-lobby.md#15-stopping-a-lobby-2026-12-17)); killed, it still
+   does not.
 
 ### The boundary recommended
 

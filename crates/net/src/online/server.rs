@@ -44,6 +44,7 @@ pub const MESSAGE_RATE: u32 = 60;
 /// The messages a quiet link may then have read at once. Chosen: two seconds' worth.
 pub const MESSAGE_BURST: u32 = 120;
 
+mod closing;
 mod hosting;
 mod referee;
 pub use hosting::{HOST_ASK_INTERVAL, MAX_HOSTED_PER_ADDRESS, MAX_HOSTED_ROOMS, MAX_PROBES};

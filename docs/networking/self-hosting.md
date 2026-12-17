@@ -36,6 +36,22 @@ To keep someone out, give the lobby a moderation file (`--ban-file PATH`): an `a
 refuses an address entirely, a `key` line stops a player hosting. The format and what the
 lobby writes there itself: [moderation](online-lobby.md#moderation).
 
+## Stopping and updating
+
+Ask the lobby to stop with SIGTERM or one Ctrl-C. It starts no new race, tells every room,
+waits for the races under way and exits with status 0. A second signal, or
+`--drain-timeout SECONDS` (by default 2,010, the longest a race can still take), ends the
+races at once and exits with status 1 ([part 15](online-lobby.md#15-stopping-a-lobby-2026-12-17)).
+
+To update, stop the lobby, wait for it to exit, then replace the binary. Not before: the
+lobby starts every race from the path it was started from, so a new file there would run the
+next room's race on the new build. Players need the new build too, since
+[only identical builds play together](#only-identical-builds-play-together).
+
+A supervisor must allow as long as the drain limit, or it kills the lobby mid-race:
+`TimeoutStopSec=` for a `systemd` unit (its default is 90 s), `docker stop --time` for a
+container. A player-hosted race is not waited for.
+
 ## Only identical builds play together
 
 The lobby compares `oag_net::BUILD_VERSION`, the version plus the commit, and
