@@ -13,7 +13,7 @@ mod upnp;
 
 use std::hash::{BuildHasher, Hasher, RandomState};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
 /// The lease asked for: short, so a game that died leaves the port open for no longer than this.
@@ -117,6 +117,9 @@ struct Shared {
 /// The removals still on their way, for [`flush`].
 static REMOVING: (Mutex<usize>, Condvar) = (Mutex::new(0), Condvar::new());
 
+/// Every mapping started, for [`shutdown`].
+static ALL: Mutex<Vec<Weak<Shared>>> = Mutex::new(Vec::new());
+
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -148,6 +151,11 @@ impl Mapping {
             changed: Condvar::new(),
         });
         let worker = Arc::clone(&shared);
+        {
+            let mut all = lock(&ALL);
+            all.retain(|held| held.strong_count() > 0);
+            all.push(Arc::downgrade(&shared));
+        }
         let spawned = std::thread::Builder::new()
             .name("portmap".into())
             .spawn(move || run(&worker, port, router, lease));
@@ -182,12 +190,7 @@ impl Mapping {
 
 impl Drop for Mapping {
     fn drop(&mut self) {
-        let mut held = lock(&self.shared.held);
-        held.dropped = true;
-        if !held.done {
-            *lock(&REMOVING.0) += 1;
-        }
-        self.shared.changed.notify_all();
+        release(&self.shared);
     }
 }
 
@@ -199,6 +202,47 @@ pub fn flush(limit: Duration) {
             .1
             .wait_timeout_while(removing, limit, |left| *left > 0),
     );
+}
+
+/// Removes every mapping still held and waits at most `limit` for that: what a process that
+/// is about to exit does, for a mapping a thread of its own still holds.
+pub fn shutdown(limit: Duration) {
+    for shared in lock(&ALL).drain(..).filter_map(|held| held.upgrade()) {
+        release(&shared);
+    }
+    flush(limit);
+}
+
+fn release(shared: &Shared) {
+    let mut held = lock(&shared.held);
+    if !held.dropped && !held.done {
+        *lock(&REMOVING.0) += 1;
+    }
+    held.dropped = true;
+    shared.changed.notify_all();
+}
+
+/// The router a test build of the game is told to ask instead of the gateway, whatever the
+/// lobby's address: `OAG_TEST_ROUTER=pmp,search`, both `address:port`. Always `None` without
+/// the `test-router` feature, which only dev-dependencies turn on.
+#[must_use]
+pub fn test_router() -> Option<Router> {
+    #[cfg(feature = "test-router")]
+    {
+        let told = std::env::var("OAG_TEST_ROUTER").ok()?;
+        let (pmp, search) = told.split_once(',')?;
+        let pmp: SocketAddr = pmp.parse().ok()?;
+        let IpAddr::V4(gateway) = pmp.ip() else {
+            return None;
+        };
+        return Some(Router {
+            gateway,
+            pmp,
+            search: vec![search.parse().ok()?],
+        });
+    }
+    #[cfg_attr(feature = "test-router", expect(unreachable_code))]
+    None
 }
 
 /// A mapping the router granted: what keeps it and what takes it away.

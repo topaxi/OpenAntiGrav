@@ -150,11 +150,10 @@ mod hosting {
         online.hosting = None;
         online.address = format!("localhost:{port}");
         online.editions = vec![edition()];
-        online.families = super::super::host::Families::of(oag_net::wt::OtherFamily::of(
-            &link,
-            &online.address,
-            &trust,
-        ));
+        online.families = super::super::host::Families::of(
+            oag_net::wt::OtherFamily::of(&link, &online.address, &trust),
+            link.peer().ip(),
+        );
         online.lobby_hash = link.peer_cert_hash();
         let key = std::sync::Arc::new(PlayerKey::generate().expect("a key"));
         let (lobby, _) =
@@ -173,17 +172,8 @@ mod hosting {
 
     fn offer(online: &mut Online, hosting: crate::online::Hosting) {
         let settings = room_settings("Wipeout Test");
-        let lobby = online.lobby.as_mut().expect("a lobby");
-        hosting
-            .offer(
-                lobby,
-                &online.lobby_hash.expect("a hash"),
-                online.key.as_ref().expect("a key"),
-                settings.clone(),
-            )
-            .expect("offers");
         online.hosting = Some(hosting);
-        online.families.offered(settings);
+        online.families.offer(settings);
     }
 
     /// Runs lobby and client until the room is there (`None`) or the player would be told

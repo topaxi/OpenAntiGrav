@@ -15,5 +15,9 @@ publish = false
 log.workspace = true
 netdev = { version = "0.48", default-features = false, features = ["gateway"] }
 
+[features]
+# `test_router` reads `OAG_TEST_ROUTER`. Only dev-dependencies turn it on.
+test-router = []
+
 [lints]
 workspace = true

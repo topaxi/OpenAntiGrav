@@ -95,7 +95,7 @@ impl Session {
             Step::Connecting(mut task) if task.is_finished() => match task.join() {
                 Some(Ok((Ok((link, other)), edition))) => {
                     online.editions = vec![edition];
-                    online.families = host::Families::of(other);
+                    online.families = host::Families::of(other, link.peer().ip());
                     online.lobby_hash = link.peer_cert_hash();
                     online.key = match crate::identity::load_or_create() {
                         Ok(key) => Some(std::sync::Arc::new(key)),
