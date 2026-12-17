@@ -4,6 +4,7 @@
 
 use super::scene_build::{livery, scene_with_billboards, test_gpu};
 use super::*;
+use crate::drawable::Uploads;
 use crate::scene::Scene;
 use oag_gameplay::PlayerInputs;
 use oag_title::weapon_pad::{ClassCycles, Cycle, WeaponPadGlow};
@@ -184,17 +185,21 @@ fn every_omega_hd_circuit_pairs_each_weapon_pad_with_its_trigger() {
     }
 }
 
-struct Drive {
+struct Drive<'q> {
     race: Race,
     scene: Scene,
-    queue: wgpu::Queue,
+    uploads: Uploads<'q>,
     cycles: ClassCycles,
 }
 
-impl Drive {
-    fn new(source: &std::path::Path, track: &str, mode: Mode) -> Option<Self> {
-        let (device, queue) = test_gpu()?;
-        let loaded = load(source, track, mode, None);
+/// A [`Drive`] over `$track` on a real device, or a return where the machine has none. A macro so
+/// the device and queue live in the test's own frame.
+macro_rules! drive {
+    ($source:expr, $track:expr, $mode:expr, $run:expr) => {
+        let Some((device, queue)) = test_gpu() else {
+            return;
+        };
+        let loaded = load($source, $track, $mode, None);
         let scene = scene_with_billboards(
             &device,
             &queue,
@@ -207,21 +212,24 @@ impl Drive {
         );
         let race = Race::start(loaded.setup, loaded.view, loaded.modules);
         let WeaponPadGlow::ByClass(cycles) = *race.core.sim.weapon_pad_glow else {
-            panic!("{track}: not a by-class title");
+            panic!("{}: not a by-class title", $track);
         };
-        Some(Self {
+        #[allow(unused_mut)]
+        let mut drive = Drive {
             race,
             scene,
-            queue,
+            uploads: Uploads::immediate(&queue),
             cycles,
-        })
-    }
+        };
+        ($run)(&mut drive);
+    };
+}
 
+impl Drive<'_> {
     /// Writes the frame at `seconds` and reads back each armed pad's colour.
     fn frame(&self, seconds: f32) -> Vec<[f32; 3]> {
-        let uploads = crate::drawable::Uploads::immediate(&self.queue);
         self.scene.write_road(
-            &uploads,
+            &self.uploads,
             &self.race,
             seconds,
             (Mat4::IDENTITY, Mat4::IDENTITY),
@@ -293,9 +301,12 @@ fn close(a: [f32; 3], b: [f32; 3]) -> bool {
 const DARK: [f32; 3] = [0.025, 0.0, 0.01];
 
 fn a_used_pad_goes_dark_alone(source: &std::path::Path, track: &str) {
-    let Some(mut drive) = Drive::new(source, track, Mode::SingleRace) else {
-        return;
-    };
+    drive!(source, track, Mode::SingleRace, |drive: &mut Drive<'_>| {
+        used_pad_checks(drive, track)
+    });
+}
+
+fn used_pad_checks(drive: &mut Drive<'_>, track: &str) {
     const USED: usize = 3;
     drive.drive_on();
     let before = drive.frame(drive.now());
@@ -400,9 +411,10 @@ fn an_eliminator_never_darkens_a_2048_pad() {
         return;
     };
     let track = r"Data\art\published\environments\altima\track.vex";
-    let Some(mut drive) = Drive::new(&source, track, Mode::Eliminator) else {
-        return;
-    };
+    drive!(&source, track, Mode::Eliminator, eliminator_checks);
+}
+
+fn eliminator_checks(drive: &mut Drive<'_>) {
     drive.drive_on();
     drive.drive_over(3);
     assert_eq!(
