@@ -16,13 +16,19 @@ pub fn is_track_shape(name: &str) -> bool {
     name.to_ascii_lowercase().contains("track")
 }
 
+/// Whether the original flags a mesh object as road: its name contains `wohdtrack` in any case
+/// (`Environment_Load`, 2048 `0x8102f6d0`, Omega `0x015fb4c0`; bit `0x1` of the instance record).
+pub(super) fn is_flagged_road(name: &str) -> bool {
+    name.to_ascii_lowercase().contains("wohdtrack")
+}
+
 /// Which shapes take the road's role (`slots::ZONE_TRACK`). On a `trackZone` model, the one
 /// that carries `fc01_dummy`, the original's own test: `Environment_Load` (`0x8102f5d8`) sets
 /// bit `0x1` of a mesh instance whose name contains `wohdtrack` in any case, and its track pass
 /// draws those with `ZoneTrack2048` (`docs/rendering/2048-zone-growing.md`, confidence 90).
 pub(super) fn is_road(name: &str, zone_model: bool) -> bool {
     if zone_model {
-        name.to_ascii_lowercase().contains("wohdtrack")
+        is_flagged_road(name)
     } else {
         is_track_shape(name)
     }

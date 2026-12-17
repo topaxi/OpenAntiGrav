@@ -77,8 +77,7 @@ fn the_hd_quake_frame_is_built_from_the_track() {
 const VITA_PACKAGE: &str = "data/extracted/vita/PCSF00007";
 const OMEGA_IMAGE: &str = "data/images/omega-ps4-eu.pkg";
 
-/// 2048 and Omega lift their road shapes where the material ships the wave's
-/// program, and carry the craft by their own executable's copy of HD's law
+/// 2048 and Omega lift the static shapes named `wohdtrack`, and carry the craft by their own executable's copy of HD's law
 /// (`quake.md`, "2048 and Omega"). Dropping the flag from `psp2::quake_lift`
 /// marks no road; switching a title back to `QuakeHit::WaveHeight` leaves the
 /// eye and the hull under the lifted road.

@@ -11,6 +11,9 @@
 //! colour times the second picture's alpha (`docs/rendering/pads.md`, "2048 and Omega speed
 //! pads"): drop either branch of `emissive_add::kind_of` and the count reads zero.
 //!
+//! A Quake lifts exactly the static shapes named `wohdtrack`
+//! (`docs/ghidra/functions/ps3-hdfury-eu/quake.md`, "Which chunks lift").
+//!
 //! Detonator draws its own `Detonator_Pad` in place of both
 //! (`docs/ghidra/functions/ps3-hdfury-eu/detonator-hull.md`, "Pads"); a weapons-off race drops
 //! the weapon pads alone (`docs/gameplay/pickups.md`). Remove the skip in
@@ -55,6 +58,12 @@ const ZONE_2: (usize, usize, usize) = (0, 5382, 0);
 const AMPHISEUM_SPEEDUP: usize = 4785;
 /// DLC1 Vineta K's `speedup_material` triangles (`psp2_material_dump`, 14 submeshes).
 const VINETA_SPEEDUP: usize = 2856;
+
+/// `(triangles a Quake lifts, `tracksurface:` triangles it leaves)`, counted off the file by name.
+const ALTIMA_QUAKE: (usize, usize) = (63_432, 15_897);
+const BRIDGE_QUAKE: (usize, usize) = (66_557, 16_341);
+const VINETA_QUAKE: (usize, usize) = (21_560, 0);
+const AMPHISEUM_QUAKE: (usize, usize) = (123_340, 14_396);
 
 /// The triangles drawing their light bars from each class's glow entry, in [`PadClass::ALL`]
 /// order.
@@ -143,8 +152,45 @@ fn check_light_bounds(name: &str, model: &Model) {
     );
 }
 
+/// A Quake lifts every triangle of the file's static `wohdtrack` objects and no other: not the
+/// `tracksurface:` pieces beside the road, which `left` counts by triangle.
+fn check_quake(name: &str, blob: &[u8], model: &Model, (lifted, left): (usize, usize)) {
+    let file = oag_rcs::rcsmodel::psp2::parse(blob).expect("parses");
+    let triangles_where = |wanted: &dyn Fn(&str, u16) -> bool| -> usize {
+        let of: std::collections::HashMap<_, _> = file.scene.mesh_by_record().into_iter().collect();
+        file.submeshes
+            .iter()
+            .filter(|s| {
+                of.get(&s.record).is_some_and(|&m| {
+                    let object = &file.scene.meshes[m];
+                    wanted(&object.name.to_ascii_lowercase(), object.flags >> 8)
+                })
+            })
+            .map(|s| s.indices.len() / 3)
+            .sum()
+    };
+    let road = triangles_where(&|n, class| n.contains("wohdtrack") && class != 2 && class != 3);
+    let beside =
+        triangles_where(&|n, _| n.starts_with("tracksurface:") && !n.contains("wohdtrack"));
+    let marked = model
+        .indices
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .filter(|t| {
+            t.iter()
+                .all(|&i| unpack_quake(model.vertices[i as usize].quake).0)
+        })
+        .count();
+    assert_eq!(
+        (marked, road, beside),
+        (lifted, lifted, left),
+        "{name}: (lifted, the file's flagged road, `tracksurface:` pieces left still) triangles"
+    );
+}
+
 /// Builds `blob` all three ways: each hidden build loses exactly its pads and keeps every other
-/// submesh of the file (the start line, the walls).
+/// submesh of the file (the start line, the walls). Returns the plain build.
 fn check(
     name: &str,
     blob: &[u8],
@@ -152,7 +198,7 @@ fn check(
     classes: [bool; 3],
     speed_colour: Option<[f32; 3]>,
     read: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
-) {
+) -> Model {
     let build = |hide, read: &mut dyn FnMut(&str) -> Option<Vec<u8>>| {
         psp2::build_circuit(
             name,
@@ -240,6 +286,7 @@ fn check(
             "{name}: the rest of the circuit stays"
         );
     }
+    whole
 }
 
 #[test]
@@ -286,7 +333,7 @@ fn omegas_circuits_drop_exactly_their_pad_triangles() {
             .unwrap_or_else(|| panic!("{path} is in no archive"));
         let blob = archives[at].read_path(path).expect("the model");
         let mut read = |p: &str| archives.iter_mut().find_map(|a| a.read_path(p).ok());
-        check(path, &blob, expected, classes, speed_colour, &mut read);
+        let _ = check(path, &blob, expected, classes, speed_colour, &mut read);
     }
     // An HD-lineage circuit on `speedup_material`.
     let path = "Data/environments/amphiseum/track.final.rcsmodel";
@@ -305,6 +352,7 @@ fn omegas_circuits_drop_exactly_their_pad_triangles() {
     )
     .expect("builds");
     check_speed_glow(path, &amphiseum, SPEEDUP_COLOUR, AMPHISEUM_SPEEDUP);
+    check_quake(path, &blob, &amphiseum, AMPHISEUM_QUAKE);
 }
 
 #[test]
@@ -326,7 +374,7 @@ fn a_2048_circuit_drops_exactly_its_pad_triangles() {
         .read_path("data/art/published/environments/altima/track.rcsmodel")
         .expect("model");
     let mut read = |p: &str| archive.read_path(p).ok();
-    check(
+    let altima = check(
         "altima",
         &blob,
         ALTIMA,
@@ -334,6 +382,7 @@ fn a_2048_circuit_drops_exactly_its_pad_triangles() {
         Some(SPEED_PADS_COLOUR),
         &mut read,
     );
+    check_quake("altima", &blob, &altima, ALTIMA_QUAKE);
     // The HD-lineage DLC copy of Vineta K wears `speedup_material`.
     let blob = archive
         .read_path("data/art/published/DLC1/environments/Vineta_K/track.rcsmodel")
@@ -349,4 +398,20 @@ fn a_2048_circuit_drops_exactly_its_pad_triangles() {
     )
     .expect("builds");
     check_speed_glow("vineta_k", &vineta, SPEEDUP_COLOUR, VINETA_SPEEDUP);
+    check_quake("vineta_k", &blob, &vineta, VINETA_QUAKE);
+    // A circuit of 2048's own that names 187 objects in the road's namespace and not as road.
+    let blob = archive
+        .read_path("data/art/published/environments/bridge/track.rcsmodel")
+        .expect("model");
+    let mut read = |p: &str| archive.read_path(p).ok();
+    let (bridge, _) = psp2::build_circuit(
+        "bridge",
+        &blob,
+        None,
+        &mut read,
+        oag_display::display::Water::Off,
+        HidePads::None,
+    )
+    .expect("builds");
+    check_quake("bridge", &blob, &bridge, BRIDGE_QUAKE);
 }
