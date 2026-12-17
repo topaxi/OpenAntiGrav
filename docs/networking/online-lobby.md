@@ -1395,10 +1395,11 @@ on no race a ban was already made on (another guest's late report on that race i
 counts for nothing), and only over distinct races each reported by a different player (a maximum matching, so the
 order they came in does not matter; reporters with no key count as one), the lobby appends a
 timed `key` line. Its n-th timed ban lasts `FIRST_BAN` (1 h) doubled n - 1 times, at most
-`LONGEST_BAN` (30 days): 1 h, 2 h, 4 h ... A timed ban's line is kept for `BAN_HISTORY` (90
-days) after it ends, so an expired ban still makes the next one longer and the count survives
-a restart; then the lobby drops it, and a strike line once it is older than `STRIKE_WINDOW`
-([ADR-0123](../architecture/adr/0123-an-address-ban-refuses-everything-and-ban-history-is-kept-for-90-days.md)). A refused host is
+`LONGEST_BAN` (30 days): 1 h, 2 h, 4 h ... A key's timed bans are all kept until the last of
+them ended `BAN_HISTORY` (90 days) ago, so an expired ban still makes the next one longer and
+the count survives a restart; then the lobby drops them. An `addr` line is dropped once its ban
+ends, and a strike line once it is older than `STRIKE_WINDOW`
+([ADR-0124](../architecture/adr/0124-an-address-ban-refuses-everything-and-ban-history-is-kept-for-90-days.md)). A refused host is
 told the reason and the time left (`you may not host on this lobby: caught cheating in 2 races,
 ... (59 min left)`). Constants and the reasoning behind each: the module's doc comments. Address
 An
@@ -1602,7 +1603,7 @@ measured**. Tests: `online::rooms::tests::strangers`, `online::moderation::tests
   front-end faces draw
   (`portuguese_br_ground_truth::every_title_draws_the_brazilian_letters_except_c_cedilla_in_two_hud_faces`),
   plus the space and dot of a login name. No word filter.
-- **A server room's circuit, speed class and ships** must be in what the lobby's image of that
+- **A server room's mode, circuit, speed class and ships** must be in what the lobby's image of that
   title offers (`extract::offer_of`, the extractor's list; downloadable content is not in it,
   and the race child could not load it). A player-hosted room's are the host's content, so
   only their shape is checked: printable ASCII, 96 bytes for a circuit, 32 for a class or

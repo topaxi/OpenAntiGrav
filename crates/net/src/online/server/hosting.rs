@@ -341,7 +341,11 @@ impl Server {
             return;
         }
         self.hosted.remove(&room);
-        log::info!("host-log: room {room}'s hosted race is over: {reason:?}");
+        // The host's own words: a newline in them must not start a line of this log.
+        log::info!(
+            "host-log: room {room}'s hosted race is over: {}",
+            reason.escape_debug()
+        );
         self.rooms.race_over(
             room,
             &offered::host_note(reason),

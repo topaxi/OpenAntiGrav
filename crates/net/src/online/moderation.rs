@@ -60,25 +60,31 @@ pub const FIRST_BAN: Duration = Duration::from_secs(3600);
 /// operator who wants it gone for good writes a line without `until`.
 pub const LONGEST_BAN: Duration = Duration::from_secs(30 * 24 * 3600);
 
-/// How long after a timed ban ended its line is kept. The count of a key's timed bans sets the
-/// next one's length, so this is also how long a key's history weighs: a key banned again
-/// later than this starts at [`FIRST_BAN`]. Chosen.
+/// How long after a key's last timed ban ended its timed bans are kept. Their count sets the
+/// next one's length, so this is how long a key's history weighs: a key banned again later
+/// than this starts at [`FIRST_BAN`]. Chosen.
 pub const BAN_HISTORY: Duration = Duration::from_secs(90 * 24 * 3600);
 
 /// How often the file is rewritten without the lines that no longer weigh. Chosen.
 const PRUNE_EVERY: Duration = Duration::from_secs(24 * 3600);
 
 /// The text of a moderation file without the lines that no longer weigh at `now`, `None` when
-/// there is none: a timed ban that ended more than [`BAN_HISTORY`] ago, and a strike older than
-/// [`STRIKE_WINDOW`], which counts toward nothing. A permanent ban, a comment and a line that
-/// does not parse are left as they are.
+/// there is none: an address's ban that has ended, a key's timed bans once the last of them
+/// ended more than [`BAN_HISTORY`] ago, and a strike older than [`STRIKE_WINDOW`], which counts
+/// toward nothing. A permanent ban, a comment and a line that does not parse are left as they
+/// are.
 #[must_use]
 pub fn pruned(text: &str, now: SystemTime) -> Option<String> {
     let ago = |length: Duration| now.checked_sub(length).unwrap_or(UNIX_EPOCH);
+    let (bans, _) = Bans::parse(text);
+    let weighs = |key: &[u8; 32]| {
+        bans.key_bans(key)
+            .filter_map(|ban| ban.until)
+            .any(|until| until >= ago(BAN_HISTORY))
+    };
     let spent = |line: &str| match parse_line(line.trim()) {
-        Ok(Entry::Key(_, ban) | Entry::Addr(_, ban)) => {
-            ban.until.is_some_and(|until| until < ago(BAN_HISTORY))
-        }
+        Ok(Entry::Addr(_, ban)) => !ban.active(now),
+        Ok(Entry::Key(key, ban)) => ban.until.is_some() && !weighs(&key),
         Ok(Entry::Strike(strike)) => strike.at < ago(STRIKE_WINDOW),
         Err(_) => false,
     };

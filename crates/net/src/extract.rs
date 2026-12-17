@@ -50,6 +50,9 @@ pub struct Offer {
     pub pool: Vec<String>,
     /// The speed classes the ordinary RACE page offers.
     pub classes: Vec<String>,
+    /// The modes a room may ask for: every one that seats more than one person and whose
+    /// package is mounted.
+    pub modes: Vec<oag_race::Mode>,
 }
 
 /// Reads what `source` offers. Under the recorder, this is also the first thing recorded:
@@ -143,7 +146,16 @@ pub fn offer_of(opened: &mut oag_source::title::Opened) -> Offer {
         teams,
         pool,
         classes,
+        modes: room_modes(opened),
     }
+}
+
+fn room_modes(opened: &oag_source::title::Opened) -> Vec<oag_race::Mode> {
+    let withheld = catalogue::network_modes_withheld(&opened.archives, opened.title);
+    oag_race::Mode::ALL
+        .into_iter()
+        .filter(|mode| mode.max_people() != Some(1) && !withheld.contains(mode))
+        .collect()
 }
 
 /// A race to load, named for the report.

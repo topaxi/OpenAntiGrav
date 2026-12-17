@@ -288,7 +288,7 @@ fn a_spent_line_is_dropped_and_what_still_weighs_is_kept() {
         format!(
             "addr 192.0.2.7 {} until {}\n",
             stamp(days(90)),
-            stamp(days(89))
+            "2027-01-01T00:00:00.000Z"
         ),
         format!(
             "strike {key} {} race 0000000000000001 by {by} x\n",
@@ -303,8 +303,8 @@ fn a_spent_line_is_dropped_and_what_still_weighs_is_kept() {
         ),
         format!(
             "addr 192.0.2.8 {} until {}\n",
-            stamp(days(200)),
-            stamp(days(199))
+            stamp(days(2)),
+            stamp(days(1))
         ),
         format!(
             "strike {key} {} race 0000000000000002 by {by} x\n",
@@ -325,4 +325,20 @@ fn the_file_is_rewritten_without_its_spent_lines_when_the_lobby_reads_it() {
     let bans = BanFile::new(Some(file.to_path_buf()));
     assert_eq!(bans.bans().len(), 1);
     assert_eq!(std::fs::read_to_string(&*file).expect("reads"), kept);
+}
+
+#[test]
+fn a_keys_history_is_kept_whole_while_its_last_ban_still_weighs() {
+    let key = "ab".repeat(32);
+    let stamp = |ago: u64| oag_log::stamp::format(day() - Duration::from_secs(ago * 24 * 3600));
+    let ban = |ago: u64| format!("key {key} {} until {}\n", stamp(ago), stamp(ago - 1));
+    // Banned 150, 80 and 2 days ago: the oldest ended over 90 days ago and still counts.
+    let text = [ban(150), ban(80), ban(2)].concat();
+    assert_eq!(pruned(&text, day()), None);
+    let (bans, _) = Bans::parse(&text);
+    let next = bans.key_bans(&[0xab; 32]).count() + 1;
+    assert_eq!(ban_length(next), Duration::from_secs(8 * 3600));
+    // A key clean for over 90 days loses all of them at once.
+    let old = [ban(300), ban(150)].concat();
+    assert_eq!(pruned(&old, day()), Some(String::new()));
 }

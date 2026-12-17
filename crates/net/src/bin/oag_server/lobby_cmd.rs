@@ -144,6 +144,7 @@ pub fn run(args: &Args) -> Result<()> {
             tracks,
             classes: offer.classes,
             teams: offer.teams,
+            modes: offer.modes.iter().map(|m| m.name().to_string()).collect(),
         });
         editions.push(Edition {
             installed: listed

@@ -110,6 +110,8 @@ impl Lab {
                 .arg(&image)
                 .args(["--listen", "127.0.0.1:0", "--race-listen", "127.0.0.1:0"])
                 .args([
+                    "--seed",
+                    "1",
                     "--countdown-ms",
                     "200",
                     "--max-ticks",

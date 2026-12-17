@@ -57,6 +57,8 @@ pub(crate) fn config() -> Config {
         rooms: RoomsConfig {
             titles: vec![edition()],
             countdown_ms: 100,
+            // Fixed: a test that asserts what a race did must not draw its seed.
+            seed: Some(1),
             ..RoomsConfig::default()
         },
         max_connections: oag_net::online::server::MAX_CONNECTIONS,

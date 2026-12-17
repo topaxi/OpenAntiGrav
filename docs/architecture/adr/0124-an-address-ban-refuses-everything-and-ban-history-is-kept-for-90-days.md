@@ -1,4 +1,4 @@
-# ADR-0123: An address ban refuses everything, and ban history is kept for 90 days
+# ADR-0124: An address ban refuses everything, and ban history is kept for 90 days
 
 ## Status
 
@@ -24,11 +24,12 @@ ban file kept every line for ever, addresses included, which are personal data.
 2. **An IPv6 address is banned and counted by its /64**, everywhere the lobby counts by
    address (bans, connections, hosted rooms, the race port's waiting room). An IPv4 address a
    dual-stack socket reports as `::ffff:a.b.c.d` is that IPv4 address.
-3. **A line that weighs nothing is dropped**: a timed ban 90 days after it ended
-   (`BAN_HISTORY`), a strike older than the 7 days it counts in (`STRIKE_WINDOW`). The lobby
-   rewrites the file atomically when it starts and once a day. Permanent bans, comments and
-   lines that do not parse are kept. A key banned again after more than 90 days clean starts
-   at one hour again.
+3. **A line that weighs nothing is dropped.** A key's timed bans, all of them together, 90
+   days after the last one ended (`BAN_HISTORY`): only their count is read, so only a key that
+   has been clean that long starts at one hour again. An address's timed ban as soon as it
+   ends, since nothing reads it afterwards. A strike older than the 7 days it counts in
+   (`STRIKE_WINDOW`). The lobby rewrites the file atomically when it starts and once a day.
+   Permanent bans, comments and lines that do not parse are kept.
 
 ## Alternatives considered
 

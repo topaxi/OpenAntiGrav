@@ -519,12 +519,15 @@ fn the_xp_total_decides_which_hidden_events_are_revealable() {
 fn eliminator_is_withheld_from_network_races_without_the_fury_package(text: &str) {
     let mut archives = oag_2048::open(text).expect("this is 2048");
     archives.add_ons = oag_2048::TITLE.archives.add_ons.iter().collect();
-    assert_eq!(boot::network_modes_withheld(&archives, oag_2048::TITLE), []);
+    assert_eq!(
+        oag_raceplay::catalogue::network_modes_withheld(&archives, oag_2048::TITLE),
+        []
+    );
     archives
         .add_ons
         .retain(|add_on| add_on.archive != "dlc2.psarc");
     assert_eq!(
-        boot::network_modes_withheld(&archives, oag_2048::TITLE),
+        oag_raceplay::catalogue::network_modes_withheld(&archives, oag_2048::TITLE),
         [oag_race::Mode::Eliminator]
     );
 }

@@ -30,9 +30,15 @@ const LIST_BYTES: usize = 192 << 10;
 
 /// Drops the newest rooms of a list too long for one message.
 pub(super) fn fit_list(rooms: &mut Vec<RoomInfo>) {
-    while !rooms.is_empty() && Message::Rooms(rooms.clone()).encode().len() > LIST_BYTES {
-        rooms.pop();
-    }
+    let mut bytes = 0;
+    let fit = rooms
+        .iter()
+        .take_while(|room| {
+            bytes += Message::Rooms(vec![(*room).clone()]).encode().len();
+            bytes <= LIST_BYTES
+        })
+        .count();
+    rooms.truncate(fit);
 }
 
 /// What one title of the server's images offers a room.
@@ -46,6 +52,8 @@ pub struct Offered {
     pub classes: Vec<String>,
     /// The teams a person can pick.
     pub teams: Vec<String>,
+    /// The modes a room may ask for, by `oag_race::Mode::name`.
+    pub modes: Vec<String>,
 }
 
 /// An archive entry name with case and separators aside.
@@ -138,6 +146,9 @@ impl Rooms {
             offered.is_none_or(|o| o.classes.iter().any(|c| c.eq_ignore_ascii_case(class)));
         if !plain(class, ID_MAX) || !known_class {
             return Err(refuse(Refusal::BadSettings, "unknown speed class"));
+        }
+        if offered.is_some_and(|o| !o.modes.contains(&settings.mode)) {
+            return Err(refuse(Refusal::BadSettings, "unknown race mode"));
         }
         Ok(())
     }

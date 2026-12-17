@@ -364,6 +364,27 @@ fn collect(node: &Node, kind: Option<&str>, out: &mut Vec<Track>) {
     }
 }
 
+/// The network modes of every package of `title` that `archives` does not hold.
+#[must_use]
+pub fn network_modes_withheld(
+    archives: &oag_assets::Archives,
+    title: &oag_title::Title,
+) -> Vec<oag_race::Mode> {
+    title
+        .archives
+        .add_ons
+        .iter()
+        .filter(|add_on| {
+            !archives
+                .add_ons
+                .iter()
+                .any(|mounted| mounted.archive == add_on.archive)
+        })
+        .flat_map(|add_on| add_on.network_modes)
+        .filter_map(|name| oag_race::Mode::from_name(name))
+        .collect()
+}
+
 /// Whether two entry names address the same archive entry.
 ///
 /// Mirrors [`oag_title::race`]'s own `paths_match`, not shared: `oag-game`

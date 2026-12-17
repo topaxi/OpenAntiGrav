@@ -70,7 +70,7 @@ impl Server {
         command
             .args(["lobby", "--image", image])
             .args(["--listen", "127.0.0.1:0", "--race-listen", "127.0.0.1:0"])
-            .args(["--countdown-ms", "100"])
+            .args(["--countdown-ms", "100", "--seed", "1"])
             .args(["--max-ticks", &max_ticks.to_string()])
             .env("XDG_STATE_HOME", state.join("state"))
             .env("XDG_DATA_HOME", state.join("data"))

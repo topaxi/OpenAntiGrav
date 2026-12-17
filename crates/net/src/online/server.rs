@@ -394,6 +394,15 @@ impl Server {
         token_in: &str,
         key: [u8; 32],
     ) {
+        // Again here: the ban may have landed while this connection was still silent.
+        let ip = link.peer().ip();
+        if let Some(refused) = self.bans.bans().address_banned(ip, SystemTime::now()) {
+            link.send_lobby(&Message::Rejected {
+                code: Refusal::Banned,
+                text: banned_text(&refused),
+            });
+            return;
+        }
         if protocol != PROTOCOL {
             link.send_lobby(&Message::Rejected {
                 code: Refusal::Version,

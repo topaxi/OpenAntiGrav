@@ -54,6 +54,7 @@ fn offering() -> Config {
         tracks: vec!["01_Track".into()],
         classes: vec!["VENOM".into()],
         teams: vec!["Feisar".into(), "Qirex".into()],
+        modes: vec!["single_race".into()],
     }];
     config
 }
@@ -101,6 +102,17 @@ fn pump_with(lab: &mut Lab, strangers: &mut [Stranger], passes: u32) {
     }
 }
 
+/// [`pump_with`] with the honest race flown alongside: its clients load and step as the
+/// stranger talks.
+fn beats(lab: &mut Lab, strangers: &mut [Stranger], racers: &mut [Racer], passes: u32) {
+    for _ in 0..passes {
+        fly_once(lab, racers);
+        for stranger in strangers.iter_mut() {
+            stranger.listen();
+        }
+    }
+}
+
 fn hello(name: &str) -> Message {
     Message::Hello {
         protocol: PROTOCOL,
@@ -113,11 +125,11 @@ fn hello(name: &str) -> Message {
 
 /// Every message a socket can carry, its strings empty, huge, hidden or out of the set, its
 /// numbers at their ends.
-fn hostile_messages() -> Vec<Message> {
-    let long = "A".repeat(60_000);
-    let strings = [String::new(), long, "../..\u{202e}\n\0".to_string()];
+fn hostile_messages(text: &str) -> Vec<Message> {
+    let text = text.to_string();
     let mut all = Vec::new();
-    for text in &strings {
+    {
+        let text = &text;
         let bad = RoomSettings {
             title: text.clone(),
             track: text.clone(),
@@ -261,7 +273,7 @@ fn garbage() -> Vec<Vec<u8>> {
 /// race that was running ends with every tick agreeing.
 #[test]
 fn a_hostile_client_can_start_no_race_and_cannot_disturb_another_rooms() {
-    let (runner, jobs) = recording(600);
+    let (runner, jobs) = recording(900);
     let mut lab = Lab::with_config(offering(), runner);
     let (a1, a2) = (lab.join("a1"), lab.join("a2"));
     lab.room_starts(a1, a2, ["Feisar", "Qirex"]);
@@ -285,11 +297,11 @@ fn a_hostile_client_can_start_no_race_and_cannot_disturb_another_rooms() {
     strangers[1].say(&hello("eve"));
     strangers[2].say(&hello("mallory"));
     strangers[3].say(&hello("a1"));
-    pump_with(&mut lab, &mut strangers, 50);
+    beats(&mut lab, &mut strangers, &mut racers, 50);
     assert!(strangers[1].welcomed() && strangers[2].welcomed());
     assert!(!strangers[3].welcomed(), "a taken name");
     strangers[1].say(&Message::CreateRoom(settings()));
-    pump_with(&mut lab, &mut strangers, 50);
+    beats(&mut lab, &mut strangers, &mut racers, 50);
     let room = strangers[1]
         .heard
         .iter()
@@ -299,7 +311,7 @@ fn a_hostile_client_can_start_no_race_and_cannot_disturb_another_rooms() {
         })
         .expect("an offered room is made");
     strangers[2].say(&Message::JoinRoom { room });
-    pump_with(&mut lab, &mut strangers, 50);
+    beats(&mut lab, &mut strangers, &mut racers, 50);
     // Both say ready with a ship the title lacks, then the owner presses START.
     for team in ["Triakis", "Feisar\0", ""] {
         for who in [1, 2] {
@@ -309,19 +321,57 @@ fn a_hostile_client_can_start_no_race_and_cannot_disturb_another_rooms() {
                 assist: 0,
             });
         }
-        pump_with(&mut lab, &mut strangers, 20);
+        beats(&mut lab, &mut strangers, &mut racers, 20);
         strangers[1].say(&Message::Start);
-        pump_with(&mut lab, &mut strangers, 100);
+        beats(&mut lab, &mut strangers, &mut racers, 100);
+    }
+    let refused = |m: &&Message| matches!(m, Message::Rejected { .. });
+    for who in [1, 2] {
+        let told = strangers[who].heard.iter().filter(refused).count();
+        assert!(told >= 3, "stranger {who} was told no, {told} times");
     }
     for who in [1, 2] {
         for bytes in garbage() {
             strangers[who].link.send_reliable(bytes);
         }
-        for message in hostile_messages() {
-            strangers[who].say(&message);
-        }
-        strangers[who].say(&Message::Start);
     }
+    // Each set is sent, then a question the lobby must still answer: the link is alive and
+    // every message before it was read. 40,000 characters keeps the largest under the 256 KiB a
+    // message may be.
+    let long = "A".repeat(40_000);
+    for text in ["", &long, "../..\u{202e}\n\0"] {
+        for who in [1, 2] {
+            for message in hostile_messages(text) {
+                assert!(message.encode().len() < 256 << 10, "a message to be read");
+                strangers[who].say(&message);
+                beats(&mut lab, &mut strangers, &mut racers, 1);
+            }
+            strangers[who].heard.clear();
+            strangers[who].say(&Message::ListRooms);
+            let asked = std::time::Instant::now();
+            while !strangers[who]
+                .heard
+                .iter()
+                .any(|m| matches!(m, Message::Rooms(_)))
+            {
+                assert!(asked.elapsed() < Duration::from_secs(30), "not answered");
+                beats(&mut lab, &mut strangers, &mut racers, 1);
+                for racer in &mut racers {
+                    racer.client.poll();
+                }
+            }
+            assert_eq!(strangers[who].link.closed(), None, "stranger {who}");
+        }
+    }
+    // One message past the limit closes its sender's link and no other.
+    let connected = lab.server.connected();
+    strangers[1].link.send_reliable(vec![0x21; 300_000]);
+    let asked = std::time::Instant::now();
+    while lab.server.connected() == connected {
+        assert!(asked.elapsed() < Duration::from_secs(30), "still connected");
+        beats(&mut lab, &mut strangers, &mut racers, 1);
+    }
+    assert_eq!(lab.server.connected(), connected - 1);
     let started = std::time::Instant::now();
     while racers
         .iter()
@@ -343,12 +393,6 @@ fn a_hostile_client_can_start_no_race_and_cannot_disturb_another_rooms() {
     let jobs = jobs.lock().expect("jobs");
     assert_eq!(jobs.len(), 1, "only the honest room raced: {jobs:?}");
     assert_eq!(jobs[0].params.teams, ["Feisar", "Qirex"]);
-    let refusals = strangers[1]
-        .heard
-        .iter()
-        .filter(|m| matches!(m, Message::Rejected { .. }))
-        .count();
-    assert!(refusals > 10, "the stranger was told no, {refusals} times");
 }
 
 #[test]

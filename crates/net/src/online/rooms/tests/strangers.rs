@@ -14,12 +14,14 @@ fn offering() -> Rooms {
                 tracks: vec![r"Data\Tracks\01_Track".into()],
                 classes: vec!["VENOM".into(), "FLASH".into()],
                 teams: vec!["Feisar".into(), "Qirex".into()],
+                modes: vec!["single_race".into()],
             },
             Offered {
                 title: HD.into(),
                 tracks: vec!["sol2".into()],
                 classes: vec!["VENOM".into()],
                 teams: vec!["Triakis".into()],
+                modes: vec!["single_race".into()],
             },
         ],
         ..Config::default()
@@ -130,6 +132,18 @@ fn a_circuit_or_class_the_server_lacks_is_refused_and_its_own_spellings_are_not(
     };
     rooms.handle(1, Message::CreateRoom(settings));
     snapshot(last(&mut rooms, 1));
+}
+
+#[test]
+fn a_mode_the_servers_title_lacks_is_refused() {
+    let mut rooms = offering();
+    person(&mut rooms, 1, "ann", &[PULSE]);
+    let settings = RoomSettings {
+        mode: "eliminator".into(),
+        ..offered_settings(PULSE)
+    };
+    rooms.handle(1, Message::CreateRoom(settings));
+    assert_eq!(refusal(last(&mut rooms, 1)), Refusal::BadSettings);
 }
 
 #[test]
