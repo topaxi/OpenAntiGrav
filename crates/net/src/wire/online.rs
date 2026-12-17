@@ -308,6 +308,10 @@ pub enum Message {
         /// The player's Ed25519 public key, all zero for none: what a player-hosted race checks
         /// this person's signed inputs against.
         key: [u8; 32],
+        /// `key`'s signature over this connection and `name`
+        /// (`online::hostkey::hello_statement`), all zero for none: what lets
+        /// a relaunched game take its name back from its own earlier session.
+        proof: [u8; 64],
     },
     /// Client to lobby: send [`Self::Rooms`].
     ListRooms,
@@ -559,6 +563,12 @@ fn put_bytes(out: &mut Vec<u8>, bytes: &[u8]) {
     out.extend_from_slice(&bytes[..len]);
 }
 
+fn take_signature(r: &mut Reader<'_, Le>) -> Result<[u8; 64], Malformed> {
+    let mut signature = [0; 64];
+    signature.copy_from_slice(r.take(64)?);
+    Ok(signature)
+}
+
 fn take_bytes(r: &mut Reader<'_, Le>) -> Result<Vec<u8>, Malformed> {
     let len = r.u32()? as usize;
     Ok(r.take(len)?.to_vec())
@@ -690,6 +700,7 @@ impl Message {
                 titles,
                 token,
                 key,
+                proof,
             } => {
                 out.push(0x20);
                 out.extend_from_slice(&MAGIC);
@@ -698,6 +709,7 @@ impl Message {
                 put_editions(&mut out, titles);
                 put_string(&mut out, token);
                 out.extend_from_slice(key);
+                out.extend_from_slice(proof);
             }
             Self::ListRooms => out.push(0x21),
             Self::CreateRoom(settings) => {
@@ -886,6 +898,7 @@ impl Message {
                     titles: take_editions(&mut r)?,
                     token: r.string()?,
                     key: take_key(&mut r)?,
+                    proof: take_signature(&mut r)?,
                 }
             }
             0x21 => Self::ListRooms,
@@ -1013,13 +1026,20 @@ impl Message {
 
     /// The hello a client opens with.
     #[must_use]
-    pub fn hello(name: &str, titles: &[Edition], token: &str, key: [u8; 32]) -> Self {
+    pub fn hello(
+        name: &str,
+        titles: &[Edition],
+        token: &str,
+        key: [u8; 32],
+        proof: [u8; 64],
+    ) -> Self {
         Self::Hello {
             protocol: PROTOCOL,
             name: name.to_string(),
             titles: titles.to_vec(),
             token: token.to_string(),
             key,
+            proof,
         }
     }
 }
@@ -1066,6 +1086,7 @@ mod tests {
                 ],
                 "tok",
                 [0x5A; 32],
+                [0x3C; 64],
             ),
             Message::Report {
                 room: 4,
@@ -1279,7 +1300,7 @@ mod tests {
 
     #[test]
     fn a_truncated_or_unmagicked_hello_is_refused_by_name() {
-        let hello = Message::hello("x", &[], "", [0; 32]).encode();
+        let hello = Message::hello("x", &[], "", [0; 32], [0; 64]).encode();
         assert_eq!(
             Message::decode(&hello[..hello.len() - 1]),
             Err(Malformed("truncated"))

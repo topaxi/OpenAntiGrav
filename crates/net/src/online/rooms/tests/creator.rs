@@ -265,7 +265,7 @@ fn an_edit_to_a_title_whose_mods_the_server_lacks_changes_nothing() {
 
 /// `edition` as the lobby reads it out of a hello someone wrote.
 fn over_the_wire(edition: Edition) -> Edition {
-    let hello = Message::hello("x", &[edition], "", [0; 32]).encode();
+    let hello = Message::hello("x", &[edition], "", [0; 32], [0; 64]).encode();
     match Message::decode(&hello) {
         Ok(Message::Hello { titles, .. }) => titles[0].clone(),
         other => panic!("not a hello: {other:?}"),

@@ -195,6 +195,44 @@ const KEEP_ALIVE: std::time::Duration = std::time::Duration::from_secs(5);
 /// How long a link being dropped waits for its peer to acknowledge what it sent last. Chosen.
 pub(crate) const FLUSH_ON_CLOSE: Duration = Duration::from_secs(1);
 
+/// How long [`shutdown`] waits for the links to say goodbye: past [`FLUSH_ON_CLOSE`], which
+/// each may spend on a peer that no longer answers. Chosen.
+const SHUTDOWN_TIMEOUT: Duration = Duration::from_millis(1_500);
+
+/// How long the last packet is given to leave the socket once every link has closed. Chosen.
+const LAST_PACKET: Duration = Duration::from_millis(50);
+
+/// The links of this process still writing, and the word that ends them all.
+struct Writers {
+    open: AtomicUsize,
+    quit: tokio::sync::watch::Sender<()>,
+}
+
+fn writers() -> &'static Writers {
+    static WRITERS: OnceLock<Writers> = OnceLock::new();
+    WRITERS.get_or_init(|| Writers {
+        open: AtomicUsize::new(0),
+        quit: tokio::sync::watch::Sender::new(()),
+    })
+}
+
+/// Closes every link of this process and waits, at most [`SHUTDOWN_TIMEOUT`], for the
+/// goodbyes to leave. **A process calls it on its way out**: the runtime's threads stop with
+/// `main`, and a peer that heard nothing keeps the session until its idle timeout (30 s),
+/// the person's name with it (`docs/networking/online-lobby.md`, part 12).
+pub fn shutdown() {
+    let writers = writers();
+    if writers.open.load(Ordering::SeqCst) == 0 {
+        return;
+    }
+    writers.quit.send_replace(());
+    let asked = web_time::Instant::now();
+    while writers.open.load(Ordering::SeqCst) > 0 && asked.elapsed() < SHUTDOWN_TIMEOUT {
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    std::thread::sleep(LAST_PACKET);
+}
+
 enum Out {
     Datagram(Vec<u8>),
     Reliable(Vec<u8>),
@@ -316,6 +354,8 @@ impl WtLink {
         let counters = session.clone();
         let writer = session;
         let drained = queued.clone();
+        let mut quit = writers().quit.subscribe();
+        writers().open.fetch_add(1, Ordering::SeqCst);
         rt.spawn(async move {
             let mut send = send;
             loop {
@@ -323,6 +363,8 @@ impl WtLink {
                 // connection: an empty datagram is the keep-alive (the other end drops it).
                 let message = tokio::select! {
                     message = outgoing.recv() => message,
+                    // The process is ending ([`shutdown`]).
+                    _ = quit.changed() => break,
                     () = tokio::time::sleep(KEEP_ALIVE) => {
                         let _ = writer.send_datagram(Vec::new().into());
                         continue;
@@ -356,6 +398,9 @@ impl WtLink {
                 let _ = tokio::time::timeout(FLUSH_ON_CLOSE, send.stopped()).await;
             }
             writer.close(0, b"bye");
+            // The close is sent by tasks of its own: a shutdown waits for it to happen.
+            let _ = tokio::time::timeout(FLUSH_ON_CLOSE, writer.closed()).await;
+            writers().open.fetch_sub(1, Ordering::SeqCst);
         });
 
         Self {
@@ -420,6 +465,13 @@ impl Link for WtLink {
     }
     fn peer_ip(&self) -> Option<std::net::IpAddr> {
         Some(self.peer.ip())
+    }
+    fn channel_binding(&self) -> Option<[u8; 32]> {
+        let mut secret = [0; 32];
+        (*self.session)
+            .export_keying_material(&mut secret, b"EXPORTER-oag-lobby-hello", b"")
+            .ok()?;
+        Some(secret)
     }
     fn unsent(&self) -> Option<usize> {
         Some(self.queued.load(Ordering::Relaxed))

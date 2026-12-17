@@ -22,6 +22,7 @@ mod loopback;
 mod mod_identity;
 mod mod_share;
 mod module_race_ground_truth;
+mod name_held;
 mod net_ground_truth;
 mod online;
 mod pki;
