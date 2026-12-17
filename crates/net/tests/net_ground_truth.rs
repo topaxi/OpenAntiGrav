@@ -395,6 +395,14 @@ fn the_lobby_forks_a_real_race_and_the_clients_reconnect_to_it_and_come_back() {
     let authority = Authority::new();
     let pki = oag_testdata::scratch::dir("net-ground-truth-pki");
     let files = authority.issue(pki.path(), "localhost");
+    // A key every user can read, which the lobby is to warn about and never quote.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&files.key, std::fs::Permissions::from_mode(0o644))
+            .expect("chmod");
+    }
+    let mut keys = vec![std::fs::read_to_string(&files.key).expect("the key")];
     let trust = oag_net::wt::Trust::with_roots_from(&authority.root_file(pki.path()))
         .expect("the root reads");
     let local = std::net::SocketAddr::new(localhost(), 0).to_string();
@@ -407,13 +415,23 @@ fn the_lobby_forks_a_real_race_and_the_clients_reconnect_to_it_and_come_back() {
             .arg("--cert-key")
             .arg(&files.key)
             .args(["--countdown-ms", "200", "--max-ticks", "9000"])
-            .stdout(Stdio::piped()),
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped()),
     )
     .expect("the lobby starts");
     let mut lines = std::io::BufReader::new(lobby.stdout.take().expect("piped")).lines();
+    let said = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let log = std::io::BufReader::new(lobby.stderr.take().expect("piped"));
+    let hear = said.clone();
+    let listening = std::thread::spawn(move || {
+        for line in log.lines().map_while(Result::ok) {
+            hear.lock().expect("log").push(line);
+        }
+    });
     let (mut addr, mut hash) = (None, None);
     while addr.is_none() || hash.is_none() {
         let line = lines.next().expect("the lobby is up").expect("a line");
+        said.lock().expect("log").push(line.clone());
         if let Some(a) = line.strip_prefix("lobby listening on ") {
             addr = Some(a.to_string());
         } else if let Some(h) = line.strip_prefix("lobby cert-hash ") {
@@ -427,7 +445,12 @@ fn the_lobby_forks_a_real_race_and_the_clients_reconnect_to_it_and_come_back() {
     let by_name = format!("localhost:{}", addr.port());
     let join = || oag_net::wt::connect_trusting(&by_name, &trust);
     // Keep draining the lobby's output so its pipe never fills.
-    std::thread::spawn(move || lines.for_each(drop));
+    let hear = said.clone();
+    let printing = std::thread::spawn(move || {
+        for line in lines.map_while(Result::ok) {
+            hear.lock().expect("log").push(line);
+        }
+    });
     let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let opened = oag_source::title::open_source(&source, Vec::new(), Vec::new())
             .expect("the image opens");
@@ -620,6 +643,7 @@ fn the_lobby_forks_a_real_race_and_the_clients_reconnect_to_it_and_come_back() {
         // A renewal while that race runs: the same process serves the new certificate, and the
         // two people's links stay up.
         authority.issue(pki.path(), "localhost");
+        keys.push(std::fs::read_to_string(&files.key).expect("the new key"));
         let started = std::time::Instant::now();
         while join().expect("still served").peer_cert_hash() == Some(hash) {
             assert!(
@@ -636,6 +660,17 @@ fn the_lobby_forks_a_real_race_and_the_clients_reconnect_to_it_and_come_back() {
     let _ = lobby.wait();
     if let Err(panic) = outcome {
         std::panic::resume_unwind(panic);
+    }
+    listening.join().expect("the log is read");
+    printing.join().expect("the output is read");
+    let said = said.lock().expect("log").join("\n");
+    assert!(said.contains("is readable by every user"), "{said}");
+    for body in keys
+        .iter()
+        .flat_map(|key| key.lines())
+        .filter(|line| !line.starts_with("-----"))
+    {
+        assert!(!said.contains(body), "the lobby printed its key");
     }
 }
 
