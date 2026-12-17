@@ -10,7 +10,7 @@ use std::time::Instant;
 
 use oag_net::client::{Client, Phase};
 use oag_net::link::Link;
-use oag_net::online::client::Handoff;
+use oag_net::online::client::{Handoff, LobbyClient};
 use oag_net::online::hostkey::PlayerKey;
 use oag_net::online::player_host::{Event, PlayerHost};
 use oag_net::online::server::{JOIN_BURST, MAX_TRIES, PATH_RESERVE_PER_ADDRESS, SEAT_BURST};
@@ -31,7 +31,7 @@ fn lab() -> Lab {
 
 fn through(lab: &Lab) -> Through {
     Through {
-        addr: lab.server.local_addr().to_string(),
+        addr: lab.addr(),
         trust: Trust::Pinned(lab.server.cert_hash()),
     }
 }
@@ -118,7 +118,7 @@ fn asks_anew(lab: &mut Lab, ticket: &str) -> Option<PathMessage> {
 }
 
 fn dial_lobby(lab: &Lab) -> WtLink {
-    connect(&lab.server.local_addr().to_string(), lab.server.cert_hash()).expect("connects")
+    connect(&lab.addr(), lab.server.cert_hash()).expect("connects")
 }
 
 /// `owner` and `guest` are ready, the race is up on `host`, and both are handed off.
@@ -450,6 +450,58 @@ fn a_seats_way_is_counted_and_ends_with_the_seat() {
         lab.pump();
     }
     assert_eq!(asks_anew(&mut lab, &handed.token), no);
+}
+
+/// A racer the moderation file puts out mid-race has no way back to the host with their seat.
+#[test]
+fn a_racer_banned_mid_race_is_given_no_address_again() {
+    let bans = oag_testdata::scratch::dir("punch-ban");
+    let file = bans.join("bans.txt");
+    std::fs::write(&file, "").expect("a ban file");
+    let mut config = config();
+    config.listen = "[::]:0".parse().expect("addr");
+    config.ban_file = Some(file.clone());
+    let mut lab = Lab::with_config(config, thread_runner(100_000));
+    lab.server.close_offered_ports();
+    let ann = lab.join("ann");
+    // Bob comes over IPv6 and Ann over IPv4, so a ban on his address leaves her.
+    let port = lab.server.local_addr().port();
+    let link = connect(&format!("[::1]:{port}"), lab.server.cert_hash()).expect("connects");
+    lab.people.push(LobbyClient::connect(
+        Box::new(link) as Box<dyn Link>,
+        "bob",
+        std::slice::from_ref(&lab.edition),
+        "",
+    ));
+    let bob = lab.people.len() - 1;
+    lab.until("bob's welcome", |lab| lab.people[bob].welcomed());
+    let mut host = player_host(100_000);
+    let room = hosts(&mut lab, ann, &mut host);
+    joins(&mut lab, bob, room);
+    let [_, handed] = race_starts(&mut lab, ann, bob, room, &mut host);
+    let mut beat = Instant::now();
+    alive(&mut lab, ann, room, &mut beat);
+    assert!(
+        matches!(
+            asks_anew(&mut lab, &handed.token),
+            Some(PathMessage::To { .. })
+        ),
+        "bob's seat has its way while he races"
+    );
+    std::fs::write(&file, "addr ::1 2026-11-18T12:34:56.789Z\n").expect("a ban");
+    let banned = Instant::now();
+    while lab.server.connected() > 1 {
+        assert!(
+            banned.elapsed() < Duration::from_secs(30),
+            "bob is still in"
+        );
+        alive(&mut lab, ann, room, &mut beat);
+        lab.pump();
+    }
+    assert_eq!(
+        asks_anew(&mut lab, &handed.token),
+        Some(PathMessage::No(NoWay::Ticket))
+    );
 }
 
 /// A full lobby still tells a seat its way, to a bounded number of connections from one

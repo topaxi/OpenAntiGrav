@@ -402,6 +402,18 @@ impl Server {
         }
     }
 
+    /// Whoever is out of the room of a race (kicked, banned, gone to another) has no way back to
+    /// its host, also once their session has ended.
+    fn close_left_seats(&mut self) {
+        for (room, race) in &mut self.hosted {
+            for ((person, _, _), asks) in race.seats.iter().zip(&mut race.asks) {
+                if self.clients.contains_key(person) && self.rooms.room_of(*person) != Some(*room) {
+                    *asks = None;
+                }
+            }
+        }
+    }
+
     /// `id` left their room: a seat of theirs in a race has no way back to its host, also once
     /// their session has ended.
     pub(super) fn seat_given_up(&mut self, id: ClientId) {
@@ -418,6 +430,7 @@ impl Server {
     pub(super) fn watch_paths(&mut self) {
         let now = Instant::now();
         self.join_budgets.retain(|_, budget| !budget.full(now));
+        self.close_left_seats();
         for host in self.hosts.values_mut() {
             if let Some(paths) = &mut host.paths {
                 paths.poll();

@@ -105,6 +105,8 @@ is strangers, who would learn how each other's home network is numbered.
 - An address goes only to people in the same room. The room list names none. Who leaves, is
   removed or fails the trial has a dead ticket, and a seat's way closes for good when its person
   leaves. A banned address is refused before it can say a ticket.
+- A seat's way is closed when the moderation file puts its person out, mid-race too; a kick is
+  refused once a race starts, so a seated racer is never kicked.
 - A seat's way is closed by the person's own LEAVE, so a session that leaves and hangs up in
   one breath does not pass for a crashed game.
 - The lobby is the one party a host must believe: one the player chose could have the host send

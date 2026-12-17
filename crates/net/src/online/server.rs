@@ -447,6 +447,7 @@ impl Server {
             .collect();
         for (id, text) in banned {
             log::info!("lobby: client {id} put out: {text}");
+            self.seat_given_up(id);
             self.rooms.disconnect(id);
             if let Some(mut client) = self.clients.remove(&id) {
                 client.link.send_lobby(&Message::Rejected {
