@@ -530,6 +530,15 @@ mod tests {
         let mut bytes = advert.encode();
         bytes.truncate(bytes.len() - 3);
         assert_eq!(Advert::decode(&bytes), None, "a cut-short reply");
+        // A reply that names neither is read, with both not known.
+        let unnamed = Advert {
+            circuit: String::new(),
+            ship: String::new(),
+            ..advert.clone()
+        };
+        let mut bytes = unnamed.encode();
+        bytes.truncate(bytes.len() - 2);
+        assert_eq!(Advert::decode(&bytes), Some(unnamed));
         assert_eq!(Advert::decode(b"GET / HTTP/1.1"), None);
     }
 
