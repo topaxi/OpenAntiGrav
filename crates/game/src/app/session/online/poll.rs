@@ -93,9 +93,9 @@ impl Session {
                 Step::Offered
             }
             Step::Connecting(mut task) if task.is_finished() => match task.join() {
-                Some(Ok((Ok(link), edition))) => {
+                Some(Ok((Ok((link, other)), edition))) => {
                     online.editions = vec![edition];
-                    online.lobby_peer = Some(link.peer().ip());
+                    online.families = host::Families::of(other);
                     online.lobby_hash = link.peer_cert_hash();
                     online.key = match crate::identity::load_or_create() {
                         Ok(key) => Some(std::sync::Arc::new(key)),
@@ -155,6 +155,8 @@ impl Session {
                     Step::Waiting(Box::new(pending))
                 }
                 other => {
+                    let no_route = matches!(&other, Some(Ok(Err(e)))
+                        if e.downcast_ref::<oag_net::wt::NoRoute>().is_some());
                     let why = match other {
                         Some(Ok(Err(e))) => format!("{e:#}"),
                         _ => "the connection thread stopped".to_string(),
@@ -163,6 +165,14 @@ impl Session {
                         warn!("online: the race to rejoin did not answer: {why}");
                         gone = true;
                         Step::Typing
+                    } else if no_route {
+                        warn!("online: cannot reach the host: {why}");
+                        let said = self.online_say(
+                            "OAG_ONLINE_HOST_NO_ROUTE",
+                            "YOUR NETWORK CANNOT REACH THE HOST'S ADDRESS",
+                        );
+                        online.notice = Some((said.to_uppercase(), Instant::now()));
+                        Step::Hub
                     } else {
                         online.notice = Some((why.to_uppercase(), Instant::now()));
                         Step::Hub
@@ -231,6 +241,11 @@ impl Session {
                 lobby.name, lobby.served
             );
             hub = true;
+        }
+        if let Some(port) = online.offer_again_step() {
+            let said = self.online_port_closed(port);
+            online.notice = Some((said.to_uppercase(), Instant::now()));
+            online.settle_refusal();
         }
         // The hand-off dials the race.
         let mut dial = None;
