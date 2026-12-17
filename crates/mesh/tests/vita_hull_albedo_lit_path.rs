@@ -27,6 +27,21 @@ const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const SIZE: u32 = 64;
 const ENTRY: u32 = 1 << slots::MATERIAL_SHIFT;
 
+/// A device, or `None` (said) where the machine has no adapter.
+fn gpu() -> Option<(wgpu::Device, wgpu::Queue)> {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return None;
+    };
+    Some(
+        pollster::block_on(
+            adapter.request_device(&mesh_render::device_descriptor("2048 hull", &adapter)),
+        )
+        .expect("requesting the device"),
+    )
+}
+
 fn vertex(position: [f32; 3], colour: f32, sun_mask: f32) -> GpuVertex {
     GpuVertex {
         quake: 0.0,
@@ -145,15 +160,9 @@ fn hull(grey: u8, colour: f32, sun_mask: f32) -> Model {
 
 #[test]
 fn the_hull_texel_is_decoded_before_the_light() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some((device, queue)) = gpu() else {
         return;
     };
-    let (device, queue) = pollster::block_on(
-        adapter.request_device(&mesh_render::device_descriptor("2048 hull", &adapter)),
-    )
-    .expect("requesting the device");
     let at = |grey: u8| {
         let mut scene = Scene::off();
         scene.light.enabled = 1.0;
@@ -295,15 +304,9 @@ fn lobe_at_brightness(
 
 #[test]
 fn the_hull_specular_takes_the_circuits_power_the_vertex_colour_and_the_occlusion_map() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some((device, queue)) = gpu() else {
         return;
     };
-    let (device, queue) = pollster::block_on(
-        adapter.request_device(&mesh_render::device_descriptor("2048 hull", &adapter)),
-    )
-    .expect("requesting the device");
     let factor = oag_mesh::mesh::factor_sun_mask(1.0);
     let bright = hull(255, 1.0, factor);
     let at =
@@ -350,15 +353,9 @@ fn matte(exponent: f32) -> Model {
 
 #[test]
 fn a_matte_hull_takes_the_lobe_with_its_own_exponent_not_the_circuits() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some((device, queue)) = gpu() else {
         return;
     };
-    let (device, queue) = pollster::block_on(
-        adapter.request_device(&mesh_render::device_descriptor("2048 hull", &adapter)),
-    )
-    .expect("requesting the device");
     let at = |model: &Model, power: f32| lobe(&device, &queue, model, power, 255);
 
     let own = at(&matte(8.0), 200.0);
@@ -382,6 +379,37 @@ fn a_matte_hull_takes_the_lobe_with_its_own_exponent_not_the_circuits() {
         0,
         "a matte material that authors no exponent draws no lobe"
     );
+}
+
+/// The HD-lineage paint reflects like the circuit's paint and takes its lobe at the exponent it
+/// authors; `diffuse_vcol` authors none and draws no lobe whatever the circuit says
+/// (`hull-colour.md`, "The HD-lineage hull").
+#[test]
+fn an_hd_lineage_paint_takes_its_own_exponent_and_its_gloss_from_the_alpha() {
+    let Some((device, queue)) = gpu() else {
+        return;
+    };
+    let paint = |exponent: f32, alpha: u8| {
+        let mut model = hull(255, 1.0, oag_mesh::mesh::factor_sun_mask(1.0));
+        model.emissive[0].tint = [1.0, exponent, 0.0];
+        let picture = Arc::get_mut(model.textures[0].as_mut().unwrap()).unwrap();
+        picture.texels = Texels::Rgba8(vec![255, 255, 255, alpha]);
+        model
+    };
+    let at = |model: &Model, power: f32| lobe(&device, &queue, model, power, 255);
+    let own = at(&paint(8.0, 255), 200.0);
+    assert_eq!(
+        own,
+        at(&paint(0.0, 255), 8.0),
+        "the material's 8 under a circuit power of 200 is the circuit's 8"
+    );
+    assert!(own > at(&paint(0.0, 255), 200.0) + 8);
+    let dim = at(&paint(8.0, 64), 200.0);
+    assert!(
+        dim > 0 && dim < own,
+        "the gloss scales the lobe: {dim}, {own}"
+    );
+    assert_eq!(at(&paint(8.0, 0), 200.0), 0, "no gloss, no lobe");
 }
 
 /// What a draw binds beyond the pipeline's own defaults.
@@ -568,15 +596,9 @@ fn draw(
 
 #[test]
 fn the_hull_lobe_is_scaled_by_the_circuits_ship_specular_brightness() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some((device, queue)) = gpu() else {
         return;
     };
-    let (device, queue) = pollster::block_on(
-        adapter.request_device(&mesh_render::device_descriptor("2048 hull", &adapter)),
-    )
-    .expect("requesting the device");
     for (label, model) in [
         (
             "paint",

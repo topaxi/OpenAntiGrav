@@ -105,7 +105,8 @@ fn hull_program(file: &str) -> Option<HullProgram> {
 /// the programs take as `SpecScale`), 0 where the circuit's applies or the program has no lobe
 /// (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`, "The race draws the patch's
 /// programs", "Tech and plastic take their own exponent" and "The HD-lineage hull"). A matte
-/// material that authors no exponent gets no specular.
+/// material that authors no exponent gets no specular. Every one reads its gloss off the picture's
+/// alpha ([`crate::mesh::slots::DEFAULT`]), opaque or not: the slot word's zero is the red lane.
 pub(super) fn vita_ship_paint_slots(
     decoded: &psp2::Model,
     ps4: bool,
@@ -148,8 +149,9 @@ pub(super) fn vita_ship_paint_slots(
                 rate: 0.0,
                 program: [crate::mesh::emissive::PROGRAM_VITA_SHIP_PAINT, 0.0],
             });
-            let packed =
-                u32::try_from(emissive.len()).unwrap_or(0) << crate::mesh::slots::MATERIAL_SHIFT;
+            let packed = u32::try_from(emissive.len()).unwrap_or(0)
+                << crate::mesh::slots::MATERIAL_SHIFT
+                | crate::mesh::slots::DEFAULT;
             slots.push((key, packed));
             packed
         })

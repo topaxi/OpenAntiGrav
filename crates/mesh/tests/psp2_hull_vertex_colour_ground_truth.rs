@@ -37,7 +37,11 @@ fn the_raced_2048_craft_draws_its_hull_through_the_baked_occlusion_colour() {
     let (model, report) = psp2::build("feisar2048", &blob, None, &mut |_| None).expect("builds");
     let census = &report.hull_colour;
     println!("{}", report.describe());
-    for family in psp2::HULL_COLOUR_VITA_FAMILIES {
+    for family in [
+        "2048_ship_paint_shiny_final",
+        "2048_ship_tech",
+        "2048_ship_plastic",
+    ] {
         assert!(
             census
                 .submeshes
@@ -166,4 +170,73 @@ fn the_raced_2048_craft_scrolls_its_unlit_ship_lights() {
         .filter(|v| v.anim != 0 && v.slots & unlit == unlit)
         .count();
     assert!(lights > 100, "{lights} scrolling unlit vertices");
+}
+
+/// The hull the race draws for a 2048 team's HD-lineage craft carries the HD ship materials, whose
+/// programs take the occlusion colour, read the gloss off the picture's alpha, and on the painted
+/// parts the material's own exponent, the normal map and the reflection
+/// (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`, "The HD-lineage hull").
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_hd_lineage_hull_draws_its_own_programs() {
+    use oag_mesh::mesh::slots;
+    let Some(package) = oag_testdata::exact(PACKAGE) else {
+        return;
+    };
+    let mut archive =
+        oag_assets::psarc::Archive::open(&package.display().to_string()).expect("opens");
+    let blob = archive
+        .read_path("data/art/published/hdships/Feisar/ship.rcsmodel")
+        .expect("the HD-lineage craft");
+    let (model, report) =
+        psp2::build("feisar", &blob, None, &mut |p| archive.read_path(p).ok()).expect("builds");
+    for family in ["diffuse_with_specular_from_alpha_n_vcol", "diffuse_vcol"] {
+        assert!(
+            report
+                .hull_colour
+                .submeshes
+                .keys()
+                .any(|m| m.to_ascii_lowercase().contains(family)),
+            "{family} is not in {:?}",
+            report.hull_colour
+        );
+    }
+    let row = |tint: [f32; 3]| {
+        let at = model
+            .emissive
+            .iter()
+            .position(|e| {
+                (e.program[0] - oag_mesh::mesh::PROGRAM_VITA_SHIP_PAINT).abs() < 0.1
+                    && e.tint == tint
+            })
+            .unwrap_or_else(|| panic!("no hull row {tint:?} in {:?}", model.emissive));
+        let packed = u32::try_from(at + 1).unwrap();
+        model
+            .vertices
+            .iter()
+            .filter(|v| slots::material_index(v.slots) == packed)
+            .collect::<Vec<_>>()
+    };
+    let paint = row([1.0, 235.0, 0.0]);
+    let dull = row([0.0, 0.0, 0.0]);
+    assert!(
+        paint.len() > 4_000 && dull.len() > 20_000,
+        "{} paint, {} dull",
+        paint.len(),
+        dull.len()
+    );
+    assert!(
+        paint.iter().chain(&dull).all(|v| v.sun_mask < 0.0),
+        "the occlusion colour is a factor"
+    );
+    assert!(
+        paint
+            .iter()
+            .all(|v| v.slots & slots::alpha_channel(3) == slots::alpha_channel(3)),
+        "the gloss is the picture's alpha lane, not its red"
+    );
+    assert!(
+        paint.iter().all(|v| v.tangent != 0) && dull.iter().all(|v| v.tangent == 0),
+        "the paint alone has a normal map"
+    );
 }
