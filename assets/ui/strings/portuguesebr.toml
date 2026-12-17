@@ -53,7 +53,7 @@ OAG_ONLINE_HASH_HINT = { text = "OS 64 DÍGITOS DO DONO, OU DEIXE VAZIO", human 
 OAG_ONLINE_NAME_TITLE = { text = "SEU NOME", human = false }
 OAG_ONLINE_NAME_HINT = { text = "COMO OS OUTROS JOGADORES VÃO VER VOCÊ", human = false }
 OAG_ONLINE_CONNECTING = { text = "CONECTANDO...", human = false }
-OAG_ONLINE_CERT_NAME = { text = "O CERTIFICADO É DE OUTRO NOME", human = false }
+OAG_ONLINE_CERT_NAME = { text = "O CERTIFICADO É DE OUTRO DOMÍNIO", human = false }
 OAG_ONLINE_CERT_EXPIRED = { text = "O CERTIFICADO DO SERVIDOR EXPIROU", human = false }
 OAG_ONLINE_CERT_EARLY = { text = "AINDA NÃO VÁLIDO: VEJA O RELÓGIO", human = false }
 OAG_ONLINE_CERT_AUTHORITY = { text = "O EMISSOR DO CERTIFICADO É DESCONHECIDO", human = false }

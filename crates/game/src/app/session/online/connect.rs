@@ -361,7 +361,7 @@ impl Session {
         let (id, english) = match refusal {
             CertRefusal::WrongName => (
                 "OAG_ONLINE_CERT_NAME",
-                "THE CERTIFICATE IS FOR ANOTHER NAME",
+                "THE CERTIFICATE IS FOR ANOTHER DOMAIN",
             ),
             CertRefusal::Expired => (
                 "OAG_ONLINE_CERT_EXPIRED",
