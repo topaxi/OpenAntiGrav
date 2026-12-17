@@ -100,3 +100,8 @@ fn every_test_file_is_listed() {
     }
 }
 mod omega_event_xp_ground_truth;
+mod online_connect_ground_truth;
+// The certificate authority the net tests issue from.
+#[allow(dead_code, reason = "shared with oag-net's tests")]
+#[path = "../../net/tests/pki.rs"]
+mod pki;

@@ -80,7 +80,7 @@ pub(crate) struct Lab {
     image: PathBuf,
     /// The disc the games run, when it is not the lobby's.
     game_image: Option<PathBuf>,
-    addr: String,
+    pub(crate) addr: String,
     hash: String,
     _lobby: Proc,
     // Declared after the lobby: it is killed before its directory goes.
@@ -195,7 +195,7 @@ impl Lab {
     }
 
     /// An `oag-game` of `who`'s profile with `args`, its output in `<who><log>.log`.
-    fn game(&self, who: &str, log: &str, args: &[&str]) -> Proc {
+    pub(crate) fn game(&self, who: &str, log: &str, args: &[&str]) -> Proc {
         self.game_env(who, log, args, &[])
     }
 

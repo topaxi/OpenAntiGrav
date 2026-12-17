@@ -1,0 +1,179 @@
+//! The menus' ONLINE row against a real `oag-server lobby` on localhost: the default lobby, the
+//! one name question, the screen an unreachable lobby leads to and CHANGE LOBBY both ways.
+//!
+//! **`#[ignore]`d and never run in CI.** It needs a disc image. No run here may dial the
+//! built-in default lobby: every one passes `--default-lobby`.
+//!
+//! ```sh
+//! OAG_REQUIRE_GAME_DATA=1 cargo nextest run -p oag-game --run-ignored all \
+//!     -E 'test(/^online_connect_ground_truth::/)'
+//! ```
+//!
+//! The lobby presents an authority's certificate for `127.0.0.1` (`--lobby-ca`), so the default
+//! lobby is judged as the real one is: by name, against an authority.
+
+use std::path::Path;
+
+use oag_ui_screens::prompt::{ADDRESS_KEYS, COLUMNS};
+
+use crate::net_rejoin_ground_truth::Lab;
+use crate::pki::Authority;
+
+/// Nothing listens here.
+const CLOSED: &str = "127.0.0.1:1";
+
+/// From the disc's front end to the ONLINE row, confirmed.
+const TO_ONLINE: &str = "boot; until stage=menu within 3000; select multiplayer; press cross; \
+                         select multiplayer_online; press cross";
+
+fn lab(tag: &str) -> Option<(Lab, std::path::PathBuf, oag_testdata::scratch::TempDir)> {
+    let image = oag_testdata::image("pulse-psp-eu.chd")?;
+    let pki = oag_testdata::scratch::dir(&format!("online-pki-{tag}"));
+    let authority = Authority::new();
+    let files = authority.issue(pki.path(), "127.0.0.1");
+    let root = authority.root_file(pki.path());
+    let (chain, key) = (
+        files.chain.display().to_string(),
+        files.key.display().to_string(),
+    );
+    let lab = Lab::with_lobby_args(
+        tag,
+        image,
+        600,
+        &["--cert-chain", &chain, "--cert-key", &key],
+    );
+    Some((lab, root, pki))
+}
+
+/// Drives `who`'s game through `script`, with `default` as the default lobby, and answers its
+/// state lines. Fails when a step does.
+fn walk(lab: &Lab, root: &Path, who: &str, run: &str, default: &str, script: &str) -> String {
+    let state = lab.dir.join(format!("{who}-{run}.jsonl"));
+    let state_path = state.display().to_string();
+    let root = root.display().to_string();
+    let log = format!("{who}-{run}");
+    let mut game = lab.game(
+        who,
+        &log,
+        &[
+            "--default-lobby",
+            default,
+            "--lobby-ca",
+            &root,
+            "--drive",
+            script,
+            "--state-log",
+            &state_path,
+        ],
+    );
+    let status = game.finish(240);
+    assert!(
+        status.is_some_and(|status| status.success()),
+        "{log} failed: {status:?}\n{}\n{}",
+        lab.read(&log),
+        std::fs::read_to_string(&state)
+            .unwrap_or_default()
+            .lines()
+            .rev()
+            .take(5)
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
+    std::fs::read_to_string(&state).expect("a state log")
+}
+
+fn settings(lab: &Lab, who: &str) -> String {
+    std::fs::read_to_string(lab.dir.join(who).join("config/oag/settings.toml"))
+        .expect("the menus saved their settings")
+}
+
+/// The presses that type `text` on the address keyboard from its first cell. Every character
+/// asked for is above the grid's short last row, so no step wraps or clamps.
+fn type_address(text: &str) -> String {
+    let (mut row, mut column) = (0_usize, 0_usize);
+    let mut presses = Vec::new();
+    for c in text.chars() {
+        let cell = ADDRESS_KEYS.find(c).expect("an address character");
+        let (to_row, to_column) = (cell / COLUMNS, cell % COLUMNS);
+        for _ in to_column..column {
+            presses.push("left");
+        }
+        for _ in column..to_column {
+            presses.push("right");
+        }
+        for _ in to_row..row {
+            presses.push("up");
+        }
+        for _ in row..to_row {
+            presses.push("down");
+        }
+        presses.push("cross");
+        (row, column) = (to_row, to_column);
+    }
+    format!("press {}", presses.join(" "))
+}
+
+#[test]
+#[ignore = "needs a disc image"]
+fn a_fresh_profile_types_a_name_once_and_is_on_the_default_lobby() {
+    let Some((lab, root, _pki)) = lab("fresh") else {
+        return;
+    };
+    let script = format!(
+        "{TO_ONLINE}; until screen=prompt screen.id=online within 600; press start; \
+         until screen=page page=online within 3000"
+    );
+    walk(&lab, &root, "fresh", "first", &lab.addr, &script);
+    let saved = settings(&lab, "fresh");
+    assert!(
+        saved.contains("[online]\naddress = \"\"\nhash = \"\""),
+        "the default lobby is saved as no address:\n{saved}"
+    );
+    assert!(
+        !saved.contains("hash = \"\"\nname = \"\""),
+        "the name is kept:\n{saved}"
+    );
+    // Again: nothing is asked.
+    let again = format!("{TO_ONLINE}; until screen=page page=online within 3000");
+    let states = walk(&lab, &root, "fresh", "again", &lab.addr, &again);
+    assert!(
+        !states.contains("\"kind\":\"prompt\""),
+        "a second visit asked something:\n{states}"
+    );
+}
+
+#[test]
+#[ignore = "needs a disc image"]
+fn an_unreachable_lobby_offers_another_and_the_default_can_be_restored() {
+    let Some((lab, root, _pki)) = lab("unreachable") else {
+        return;
+    };
+    let typed = type_address(&lab.addr);
+    let join = format!(
+        "{TO_ONLINE}; until screen=prompt within 600; press start; \
+         until screen=join focus=action(0) within 6000; screenshot {failed}; \
+         press cross; until screen=join focus=action(0) within 6000; \
+         press down; expect focus=action(1); press cross; until screen=prompt within 600; \
+         {typed}; press start; ticks 5; expect screen=prompt; press start; \
+         until screen=page page=online within 3000",
+        failed = lab.dir.join("failed.png").display(),
+    );
+    walk(&lab, &root, "walk", "join", CLOSED, &join);
+    let saved = settings(&lab, "walk");
+    assert!(
+        saved.contains(&format!("address = \"{}\"", lab.addr)),
+        "the lobby joined is remembered:\n{saved}"
+    );
+    let restore = format!(
+        "{TO_ONLINE}; until screen=page page=online within 3000; \
+         select online_lobby; press cross; until screen=join focus=action(0) within 600; \
+         press down; press cross; until screen=join focus=action(0) within 6000; \
+         press circle; until screen=page page=multiplayer within 600"
+    );
+    walk(&lab, &root, "walk", "restore", CLOSED, &restore);
+    let saved = settings(&lab, "walk");
+    assert!(
+        saved.contains("[online]\naddress = \"\""),
+        "DEFAULT LOBBY restores it:\n{saved}"
+    );
+}

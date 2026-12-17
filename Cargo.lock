@@ -3296,6 +3296,7 @@ dependencies = [
  "oag-weapons",
  "png",
  "pollster",
+ "rcgen",
  "resvg",
  "rfd",
  "semver",
