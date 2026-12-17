@@ -111,6 +111,7 @@ pub struct XpTally {
     roll_payout: f32,
     airborne: f32,
     respawns: u32,
+    last_zone_perfect: bool,
 }
 
 impl XpTally {
@@ -137,6 +138,7 @@ impl XpTally {
             roll_payout: 0.0,
             airborne: 0.0,
             respawns: 0,
+            last_zone_perfect: false,
         }
     }
 
@@ -235,10 +237,17 @@ impl XpTally {
     /// The player's zone count stepped to `zone`: `Perfect Zone` when no wall was touched in it,
     /// else `Zone`, then `Hit Zone N` on every tenth zone up to 100.
     pub fn zone_cleared(&mut self, zone: u16, perfect: bool) {
+        self.last_zone_perfect = perfect;
         self.award(if perfect { PERFECT_ZONE } else { ZONE });
         if zone > 0 && zone <= 100 && zone.is_multiple_of(10) {
             self.award(HIT_ZONE_BASE + u32::from(zone) / 10);
         }
+    }
+
+    /// Whether the last zone cleared was a `Perfect Zone`.
+    #[must_use]
+    pub fn last_zone_perfect(&self) -> bool {
+        self.last_zone_perfect
     }
 
     /// The player's kill count this tick: one `Opponent destroyed` per new kill.

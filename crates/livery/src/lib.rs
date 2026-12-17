@@ -699,11 +699,15 @@ fn one(
             absorb_overlay: None,
             leach_overlay: None,
             shine: None,
-            // Not drawn in a Zone race: modes 6 and 14 hide the model and play their own
-            // sequence, which is a later row of `ship-destroy.md`. `wreck::load` builds the Zone
-            // craft's wreck through the hull's livery swap for when that row lands.
-            wreck: if ctx.hull_wreck && ctx.mode != Mode::Zone {
-                wreck::load(archives, team, ships, ctx.mode, ctx.store, None, report)
+            // Not drawn for a shared Zone hull: modes 6 and 14 hide the model and play their own
+            // sequence (`zone_end`).
+            wreck: if ctx.hull_wreck && (ctx.mode != Mode::Zone || ships.zone.flies_the_pick()) {
+                let paint = ships
+                    .zone
+                    .flies_the_pick()
+                    .then(|| zone_livery::swap(ships, ctx.mode, ctx.zone_liveries, team, report))
+                    .flatten();
+                wreck::load(archives, team, ships, ctx.mode, ctx.store, paint, report)
             } else {
                 None
             },

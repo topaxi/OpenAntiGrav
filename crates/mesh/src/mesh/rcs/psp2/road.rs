@@ -16,18 +16,24 @@ pub fn is_track_shape(name: &str) -> bool {
     name.to_ascii_lowercase().contains("track")
 }
 
-/// Which shapes take the road's role (`slots::ZONE_TRACK`). A `trackZone` model, the one
-/// that carries `fc01_dummy`, namespaces its shapes: `tracksurface:` and `zone_tracksurface:`
-/// are the road, while `trackpart*:` (hills, buildings, barriers) contains "track" and is
-/// scenery, which takes the stage's Environment fog
-/// (`docs/rendering/2048-zone-frame.md`, "What ours draws").
+/// Which shapes take the road's role (`slots::ZONE_TRACK`). On a `trackZone` model, the one
+/// that carries `fc01_dummy`, the original's own test: `Environment_Load` (`0x8102f5d8`) sets
+/// bit `0x1` of a mesh instance whose name contains `wohdtrack` in any case, and its track pass
+/// draws those with `ZoneTrack2048` (`docs/rendering/2048-zone-growing.md`, confidence 90).
 pub(super) fn is_road(name: &str, zone_model: bool) -> bool {
     if zone_model {
-        name.split_once(':')
-            .is_some_and(|(space, _)| space.ends_with("tracksurface"))
+        name.to_ascii_lowercase().contains("wohdtrack")
     } else {
         is_track_shape(name)
     }
+}
+
+/// Whether a shape is a `trackZone` model's fins: quads standing on the scenery that the
+/// original draws with `ZoneFin2048`, flat and unlit except where a wave's front passes
+/// (`Environment_Load` sets `0x800` on `shellgeometry`,
+/// `docs/rendering/2048-zone-growing.md`, "The fins"). Not drawn: their program is not ported.
+pub(super) fn is_fin(name: &str) -> bool {
+    name.to_ascii_lowercase().contains("shellgeometry")
 }
 
 #[cfg(test)]
@@ -35,15 +41,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_zone_models_road_is_its_tracksurface_namespace_alone() {
-        for road in [
-            "tracksurface:wohdtrack_drivable_Shape",
-            "zone_tracksurface:polySurfaceShape1",
-        ] {
-            assert!(is_road(road, true), "{road}");
-        }
+    fn a_zone_models_road_is_what_the_exporter_named_wohdtrack() {
+        assert!(is_road("tracksurface:wohdtrack_drivable_Shape", true));
+        assert!(is_road("trackpart02:WOHDTrack_12Shape", true));
         for scenery in [
             "trackpart:LandShape",
+            "tracksurface:polySurfaceShape1",
             "trackpart01:TowerShape",
             "zone_racification:RacificationShape",
             "zone_trackpart02:polySurfaceShape",

@@ -94,6 +94,7 @@ full comparison.
 - [hull-colour.md](hull-colour.md) - the hull's `VertexColour1` factor, and the unread `ibl` ambient cube and sky reflection of its race variants.
 - [engine-light.md](engine-light.md) - the engine light's producer and table on 2048, and the
   vertex program's falloff.
+- [zone-paint.md](zone-paint.md) - what paints a native Zone circuit: the palettes, the wave, the pulse
 - [zone-craft.md](zone-craft.md) - Zone loads one shared `hdships\Zone` hull for
   every craft; the pick selects a livery.
 - [zone-environment-fallback.md](zone-environment-fallback.md) - a race's

@@ -679,26 +679,38 @@ pub(super) use sh_probes::read_sh_probes;
 
 /// Writes the colour of the track vertices that carry `fc01_dummy`'s placeholder pixel, and says
 /// how many. Its program outputs `fogColour * (1 - visibility)`: black under the stage's two fogs
-/// where the grade drives them (`stage_fogged`), else the circuit's own fog colour, flat.
+/// where the grade drives them (`stage_fogged`), else the circuit's own fog colour, flat. Where
+/// the grade paints the surface itself (`painted`), the vertices are tagged for it instead.
 #[cfg(feature = "view")]
 pub(super) fn fill_flat_fog(
     track_model: &mut mesh::Model,
     authored_fog: Option<mesh_render::Fog>,
     output_scale: f32,
     stage_fogged: bool,
+    painted: bool,
     report: &mut Vec<String>,
 ) {
+    let alpha = if painted {
+        mesh::rcs::psp2::zone_tags::ZONE_GROWING_ALPHA
+    } else {
+        1.0
+    };
     let flat = authored_fog
         .filter(|_| !stage_fogged)
         .map_or([0.0; 3], |fog| fog.colour.map(|c| c * output_scale));
     let mut filled = 0usize;
     for v in &mut track_model.vertices {
-        if v.colour == mesh::rcs::psp2::FOG_FLAT {
-            v.colour = [flat[0], flat[1], flat[2], 1.0];
+        if v.colour == mesh::rcs::psp2::zone_tags::FOG_FLAT {
+            v.colour = [flat[0], flat[1], flat[2], alpha];
             filled += 1;
         }
     }
-    if filled > 0 {
+    if filled > 0 && painted {
+        report.push(format!(
+            "fc01_dummy: {filled} vertices take the stage table's Track Paint and Background \
+             paint, growing out of the craft"
+        ));
+    } else if filled > 0 {
         report.push(format!(
             "fc01_dummy: {filled} vertices drawn as fogColour {flat:?} ({})",
             if stage_fogged {
@@ -968,6 +980,7 @@ struct Fallback {
     palette: oag_title::ZonePalette,
     textures: Option<&'static oag_title::ZoneStageTextures>,
     stages: Option<&'static oag_title::ZoneStages>,
+    transition: Option<&'static oag_title::ZoneTransition>,
     held_back: bool,
 }
 
@@ -991,6 +1004,7 @@ pub(super) fn zone_grade(
                 palette: f.palette,
                 textures: Some(f.stage_textures),
                 stages: Some(f.stages),
+                transition: f.transition,
                 held_back: f.holds_back(track),
             }),
             race.zone_stage_textures,
@@ -1011,6 +1025,7 @@ pub(super) fn zone_grade(
                     palette,
                     textures: detonator.fallback_stage_textures,
                     stages: None,
+                    transition: race.zone_transition,
                     // The loader's fork is the circuit path's, whatever the mode.
                     held_back: race.zone_fallback.is_some_and(|f| f.holds_back(track)),
                 }),
@@ -1024,7 +1039,7 @@ pub(super) fn zone_grade(
     let unmeasured = mode == oag_race::Mode::Detonator
         && race.zone_frame.is_some_and(|frame| !frame.detonator_arm);
     let zone_frame = race.zone_frame.filter(|_| !unmeasured);
-    let zone_transition = race.zone_transition.filter(|_| !unmeasured);
+    let mut zone_transition = race.zone_transition.filter(|_| !unmeasured);
     let mut stage_textures = stage_textures;
     let mut zone_stages = zone_stages;
     let own = palette.and_then(|p| Some((p, p.entry_for(track)?)));
@@ -1060,6 +1075,7 @@ pub(super) fn zone_grade(
             ));
             stage_textures = f.textures;
             zone_stages = f.stages.or(zone_stages);
+            zone_transition = f.transition.filter(|_| !unmeasured);
             (entry, f.palette, blob)
         }
     };

@@ -353,6 +353,10 @@ pub(super) fn text_for(
         // ([`counts_zone`]). The score is up from the run's first tick, as the
         // original writes it (`zone-speed-class.md`).
         "Zone" => counts_zone(readout, classes).then(|| readout.zone.to_string()),
+        "ZoneNumber" => Some(match readout.zone_target {
+            Some(target) => format!("{}/{target}", readout.zone),
+            None => readout.zone.to_string(),
+        }),
         "Score" => super::zone_score::zone_run(readout).then(|| readout.score.to_string()),
         // 2048's pickup grant announcement: the weapon's name over the icon while it is up.
         super::dialect_2048::PICKUP_TEXT_2048 => readout

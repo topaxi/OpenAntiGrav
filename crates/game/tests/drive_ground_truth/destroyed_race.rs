@@ -93,7 +93,7 @@ const TO_EVENT_1: &str = "until frontend=\"Boot Intro Movie\" within 600; press 
      until frontend=newFEshell within 600; expect map_event=\"2048 - Event 1\"; \
      press cross; ticks 30; press cross; until stage=race within 6000; press cross";
 
-fn vita() -> Option<PathBuf> {
+pub(super) fn vita() -> Option<PathBuf> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/extracted/vita/PCSF00007");
     if path.join("base/PSP2/data.psarc").exists() {
         return Some(path);

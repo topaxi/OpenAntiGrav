@@ -109,17 +109,37 @@ fn separate_recognises_its_own_circuit_however_it_is_spelled() {
     );
 }
 
-/// **2048's shape.** Unlike [`ZoneCraft::ModelsInTeam`] and
-/// [`ZoneCraft::OwnShip`], nothing changes at all: the directory stays the
-/// player's team and both model stems fall back to whatever a race would
-/// have used, which is the point - see [`ZoneCraft::PlayerShip`]'s own
-/// docs for why.
+const PAINTED: ZoneCraft = ZoneCraft::PlayerShip {
+    livery_key: "textures_1",
+    livery: "textures_4",
+};
+
+/// **A native 2048 craft's shape.** The directory stays the player's team and both model stems
+/// fall back to whatever a race would have used; only the paint folder is the mode's.
 #[test]
-fn player_ship_resolves_to_nothing_but_the_players_own_team() {
-    let craft = ZoneCraft::PlayerShip;
+fn player_ship_changes_the_paint_and_not_the_model() {
+    let craft = PAINTED;
     assert_eq!(craft.directory("feisar2048\\3"), "feisar2048\\3");
     assert_eq!(craft.hull(), None);
     assert_eq!(craft.boost(), None);
+    assert_eq!(craft.livery_key(), Some("textures_1"));
+    assert_eq!(craft.livery(), Some("textures_4"));
+    assert!(craft.flies_the_pick());
+}
+
+/// Each roster's teams fly that roster's Zone craft, by a bare id as by a combined one.
+#[test]
+fn the_zone_craft_is_the_rosters() {
+    for guest in ["Assegai", "Assegai_c1"] {
+        assert_eq!(
+            DEFAULTS.ships_for(guest).zone,
+            GUEST_ROSTER.zone_craft,
+            "{guest}"
+        );
+    }
+    for own in ["Feisar2048", r"Feisar2048\3"] {
+        assert_eq!(DEFAULTS.ships_for(own).zone, PAINTED, "{own}");
+    }
 }
 
 /// **2048's circuit shape, the companion of the craft one above.** Neither
@@ -330,6 +350,7 @@ const GUEST_ROSTER: GuestRoster = GuestRoster {
     dir: r"Data\art\published\hdships",
     handling_dir: None,
     variants: &GUEST,
+    zone_craft: ZoneCraft::OwnShip("Zone"),
     reships: "A Fixture Title",
     alongside_label: None,
     offered: false,
@@ -375,7 +396,7 @@ const DEFAULTS: RaceDefaults = RaceDefaults {
     circuit_kinds: &["Race"],
     circuit_lineages: &[],
     zone: ZoneCircuit::Prefixed("zone_"),
-    zone_craft: ZoneCraft::PlayerShip,
+    zone_craft: PAINTED,
     zone_team_step: ZoneTeamStep::Offered,
     // Not exercised by any test in this file.
     boost: None,
@@ -691,6 +712,7 @@ fn a_zone_fallback_holds_back_only_the_circuits_that_keep_their_own_model() {
         track: "t",
         extension: ".gnf",
         stages: 15,
+        digits: 1,
         track_single_level: crate::Rule::UNREAD,
     };
     const STAGES: ZoneStages = ZoneStages {
@@ -700,6 +722,7 @@ fn a_zone_fallback_holds_back_only_the_circuits_that_keep_their_own_model() {
         palette: ZonePalette::BesideCircuit("z"),
         stage_textures: &TEXTURES,
         stages: &STAGES,
+        transition: None,
         own_model_under: Some(r"Data\Environments2048"),
     };
     assert!(held.holds_back(r"Data\Environments2048\bridge\track.vex"));

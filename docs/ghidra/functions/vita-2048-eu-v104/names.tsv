@@ -716,3 +716,20 @@
 0x810704f8	function	CanvasSpeedLap_PaintIconAndRing	85	campaign-map-projection.md
 0x8106fd40	function	CanvasCup_PaintIconAndRing	85	campaign-map-projection.md
 0x813c5104	function	CanvasItem_GetFirstCellCentre	85	campaign-map-projection.md
+
+
+0x812b07d6	function	GameMode_SpawnShip	85	zone-craft.md
+0x812b0880	function	GameMode_IsKind	90	zone-craft.md
+0x8100188e	function	GameMode_IsZoneFamily	85	zone-craft.md
+0x812c4fb6	function	GameModeZoneRace_NewShip	75	zone-craft.md
+0x812c847a	function	NativeShip_Init	75	zone-craft.md
+0x812c9a00	function	NativeShip_LoadModels	80	zone-craft.md
+0x812c9042	function	NativeShip_ApplyLivery	85	zone-craft.md
+0x812c4052	function	GameModeZoneRace_Update	88	pickup-icon-uv-table.md
+0x812c4e0c	function	Event_ZoneGoal	85	pickup-icon-uv-table.md
+0x81044a4a	function	Zone_BuildGrowingPalettes	88	zone-paint.md
+0x81044662	function	Zone_BuildPulseRamp	85	zone-paint.md
+0x8104473c	function	Zone_BuildWaveRamp	85	zone-paint.md
+0x81043b1c	function	Zone_LoadGrowingTextures	85	zone-paint.md
+0x81030dde	function	Environment_LoadTrackProbes	82	zone-paint.md
+

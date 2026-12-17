@@ -1046,7 +1046,7 @@ fn skin_row_picker(fixed: bool) -> (Picker, Layout) {
             stats: Vec::new(),
         },
     };
-    let picker = Picker::new(Kind::Ship, vec![entry], None, None).with_fixed_livery(fixed);
+    let picker = Picker::new(Kind::Ship, vec![entry], None, None).with_fixed_livery(|_| fixed);
     let layout = Layout::read(
         &Screens::from_xml(SKIN_ROW_XML),
         Kind::Ship,
@@ -1149,7 +1149,8 @@ fn a_fixed_livery_offers_no_arrow_to_press() {
         scale: [1.0, 1.0],
     };
     for (fixed, expected) in [(false, 2), (true, 0)] {
-        let picker = Picker::new(Kind::Ship, vec![entry(3)], None, None).with_fixed_livery(fixed);
+        let picker =
+            Picker::new(Kind::Ship, vec![entry(3)], None, None).with_fixed_livery(|_| fixed);
         let arrows = pointer::targets(&picker, &layout, &pulse_skin(), &|_| Some(placed))
             .into_iter()
             .filter(|target| {

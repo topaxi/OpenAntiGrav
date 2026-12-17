@@ -745,6 +745,8 @@ pub struct RaceTerms {
     pub score_target: Option<u32>,
     /// The pass bar below [`Self::score_target`]: the target the original's HUD shows first.
     pub score_pass: Option<u32>,
+    /// The zone a Zone event's HUD counts towards before anything is held on it ([`EventObjectives::zone_goal`]).
+    pub zone_target: Option<u32>,
     /// The event's `m_activeWeaponPads`, [`callout::active_pads`]: which of the four weapon pad
     /// sets its race arms (`docs/gameplay/pickups.md`, "2048's pad sets").
     pub active_weapon_pads: u8,
@@ -757,9 +759,12 @@ pub struct RaceTerms {
 #[must_use]
 pub fn race_terms(document: &Document, event: &Event) -> Option<RaceTerms> {
     let mode = engine_mode(event)?;
-    let bars = (event.kind == EventKind::Elimination)
-        .then(|| event_objectives(document, event))
-        .flatten();
+    let objectives_of = |kind: EventKind| {
+        (event.kind == kind)
+            .then(|| event_objectives(document, event))
+            .flatten()
+    };
+    let bars = objectives_of(EventKind::Elimination);
     let bar = |rule: ObjectiveRule| {
         (rule.objective_type == Some(objective_type::BEAT_VALUE))
             .then_some(rule.target?)
@@ -773,7 +778,31 @@ pub fn race_terms(document: &Document, event: &Event) -> Option<RaceTerms> {
         speed_pads: options_of(document, event) & OPTION_NO_SPEED_PADS == 0,
         score_target,
         score_pass: pass.filter(|&pass| Some(pass) < score_target),
+        zone_target: objectives_of(EventKind::Zone).and_then(|bars| bars.zone_goal(None, None)),
     })
+}
+
+impl EventObjectives {
+    /// The zone the original's HUD writes after a Zone event's number (`0x812c4e0c`): the pass bar
+    /// until the event is passed, the elite bar until `held` is gold, which is what an elite pass
+    /// records, and from then on the player's `best` zone. `None` for any other kind of event.
+    #[must_use]
+    pub fn zone_goal(
+        &self,
+        held: Option<oag_tables::race_campaign::Medal>,
+        best: Option<u32>,
+    ) -> Option<u32> {
+        if self.kind != EventKind::Zone {
+            return None;
+        }
+        let target =
+            |rule: ObjectiveRule| rule.target.and_then(|target| u32::try_from(target).ok());
+        match held {
+            None => target(self.pass),
+            Some(oag_tables::race_campaign::Medal::Gold) => best.or_else(|| target(self.elite)),
+            Some(_) => target(self.elite),
+        }
+    }
 }
 
 /// Which of an event's own two authored bars an [`EventOutcome`] cleared.

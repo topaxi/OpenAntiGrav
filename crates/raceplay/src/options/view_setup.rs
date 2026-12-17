@@ -30,6 +30,9 @@ pub struct ViewSetup {
     /// A campaign event's pass score, where it is below the score the race ends on: the target
     /// the HUD shows until it is met. Set by [`load_event`](super::load_event).
     pub score_pass: Option<u32>,
+    /// A campaign Zone event's target zone, which the HUD writes after the zone's number. Set by
+    /// [`load_event`](super::load_event).
+    pub zone_target: Option<u32>,
     /// Wipeout HD's trail: `Some` with the per-slot blue-to-red colour mix
     /// when the title authors its ribbon as HD's two-texture template,
     /// `None` on every other source, where the ribbon is the PSP preset.
@@ -390,6 +393,7 @@ impl ViewSetup {
             race_mods: Vec::new(),
             campaign_event: false,
             score_pass: None,
+            zone_target: None,
             hd_trail: None,
             ps2_trail: false,
             // No shield to draw either, and `Palette` has no measured "empty"

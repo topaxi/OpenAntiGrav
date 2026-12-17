@@ -40,12 +40,14 @@
 //! - **The scene target is `Rgba16Float`** where the original's is
 //!   `U2F10F10F10` (format `0x41000000` in `0x81035b10`); both hold light
 //!   above 1.
-//! - **The Zone race's own composites** (`0x816a4d80`, `0x816a4d84`) are not
-//!   read; every race runs this one.
+//! - **A Zone race on one of 2048's own circuits draws `wo_composite_zone_fp`**
+//!   ([`law::zone_composite`], [`Chain::set_zone`]). On a circuit ported from HD the original
+//!   binds a third program, `wo_composite_zone_hdfury_fp`; ours draws the race composite there
+//!   (`docs/rendering/2048-zone-composite.md`, "The HD lineage's composite").
 
 pub mod law;
 
-pub use law::{Exposure, Params, RESET_EXPOSURE};
+pub use law::{Exposure, Params, RESET_EXPOSURE, Zone};
 
 use crate::Glow;
 use anyhow::Result;
@@ -96,6 +98,8 @@ struct Uniform {
     exposure_speed: f32,
     scene_blur: f32,
     _pad2: [f32; 2],
+    zone_edge: [f32; 4],
+    luminance: [f32; 4],
 }
 
 impl Uniform {
@@ -126,7 +130,26 @@ impl Uniform {
             exposure_speed: p.exposure_speed,
             scene_blur,
             _pad2: [0.0; 2],
+            zone_edge: [0.0; 4],
+            luminance: [law::LUMINANCE[0], law::LUMINANCE[1], law::LUMINANCE[2], 0.0],
         }
+    }
+
+    /// The constants with a Zone frame's own in the circuit's place.
+    fn with_zone(mut self, zone: Option<Zone>) -> Self {
+        if let Some(Zone {
+            edge: [r, g, b],
+            luminance: [lr, lg, lb],
+            bloom_factor,
+            bloom_gate,
+        }) = zone
+        {
+            self.zone_edge = [r, g, b, 1.0];
+            self.luminance = [lr, lg, lb, 0.0];
+            self.bloom_factor = bloom_factor;
+            self.bloom_gate = bloom_gate;
+        }
+        self
     }
 }
 
@@ -307,6 +330,8 @@ pub struct Chain {
     sized: Sized,
     /// What the uniform holds: the placement and the scene blur's amount.
     written: std::cell::Cell<Option<(Placement, f32)>>,
+    /// The Zone stage's constants ([`Chain::set_zone`]).
+    zone: std::cell::Cell<Option<Zone>>,
 }
 
 impl Chain {
@@ -494,6 +519,7 @@ impl Chain {
             glow: Glow::Drawn,
             sized,
             written: std::cell::Cell::new(None),
+            zone: std::cell::Cell::new(None),
         })
     }
 
@@ -587,6 +613,14 @@ impl Chain {
         );
         self.held.replace(None);
         self.written.set(None);
+    }
+
+    /// Composites the next runs as a Zone race on one of 2048's own circuits does, or as a race
+    /// does on `None`.
+    pub fn set_zone(&self, zone: Option<Zone>) {
+        if self.zone.replace(zone) != zone {
+            self.written.set(None);
+        }
     }
 
     /// Draws the glow as `glow` from the next run on. This chain has no reduced form, so
@@ -776,13 +810,16 @@ impl Chain {
             queue.write_buffer(
                 &self.uniform,
                 0,
-                bytemuck::bytes_of(&Uniform::new(
-                    self.params,
-                    scene,
-                    self.sized.quarter_size,
-                    placement,
-                    scene_blur,
-                )),
+                bytemuck::bytes_of(
+                    &Uniform::new(
+                        self.params,
+                        scene,
+                        self.sized.quarter_size,
+                        placement,
+                        scene_blur,
+                    )
+                    .with_zone(self.zone.get()),
+                ),
             );
             self.written.set(Some((placement, scene_blur)));
         }

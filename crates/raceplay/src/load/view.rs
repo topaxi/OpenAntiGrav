@@ -494,8 +494,17 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     // measured - see `crate::zoom`.
     let borrowed_zoom = options.boost_zoom.filter(|_| title.race.borrows_zoom_ring);
     report.append(&mut staging_report);
-    let probes =
-        environment::read_probes(&mut archives, &track, ps3_geometry.as_deref(), &mut report);
+    let probes = if geometry_name
+        .as_deref()
+        .is_some_and(mesh::rcs::siblings::is_zone_model)
+    {
+        // The original asks for `trackZonek.probes` there and the disc spells it
+        // `trackZone.probes`, so its crafts run without (`docs/rendering/2048-zone-composite.md`,
+        // "The hull's light").
+        crate::env_probes::Baked::default()
+    } else {
+        environment::read_probes(&mut archives, &track, ps3_geometry.as_deref(), &mut report)
+    };
     let scene_lights = probes
         .hd
         .as_ref()
@@ -509,6 +518,9 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         zone_grade
             .as_ref()
             .is_some_and(crate::zone_grade::ZoneGrade::fogs_placeholder),
+        zone_grade
+            .as_ref()
+            .is_some_and(crate::zone_grade::ZoneGrade::paints_growing),
         &mut report,
     );
     let spu_vertex_lights = engine_light::spu_vertex_lights_enabled(
@@ -1079,6 +1091,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         race_mods,
         campaign_event: false,
         score_pass: None,
+        zone_target: None,
         hd_trail: trail_shape.is_some().then_some(hd_trail_red),
         ps2_trail,
         shield_targets: roster::shield_targets(

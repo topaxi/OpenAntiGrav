@@ -44,7 +44,7 @@ fn ship_screen(
         pending.mode,
     );
     (
-        livery_row::fixed_row(title, pending.mode),
+        livery_row::fixed_row(title, "Feisar", pending.mode),
         preview::own_hull_file(title, pending.mode),
         livery.variants.len(),
     )

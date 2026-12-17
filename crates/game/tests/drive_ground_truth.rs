@@ -40,6 +40,7 @@ mod split_ship;
 mod start_countdown;
 mod texture_pack_preview;
 mod tournament;
+mod zone_craft_2048;
 
 use run::Run;
 

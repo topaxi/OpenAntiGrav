@@ -187,13 +187,18 @@ light is the title-wide block above.
 
 **Wired:** `oag_tables::effectsettings::EffectSettings::zone_colours`/`zone_lighting`,
 `oag_raceplay::zone_grade::ZoneGrade::zone_uniform` (`stage_colours`, `stage_light`), a
-`Zone_ColourN` vertex's `colour.a = 1 + N` (`oag_mesh::mesh::rcs::psp2::ZONE_COLOUR_ALPHA`) and
+`Zone_ColourN` vertex's `colour.a = 1 + N` (`oag_mesh::mesh::rcs::psp2::zone_tags::ZONE_COLOUR_ALPHA`) and
 `shade.wesl`'s early return. It follows the showing stage; HD tables spell none of the keys, so
 no HD draw takes it (`hd/zone-vineta-k-z5` is pixel-identical, 0 of 2,073,600).
 
 **Wired 2026-12-11** for a native circuit's Zone race: black under the stage's `Track Fog` on the road
 shapes and its `Environment Fog` on the rest ([2048-zone-frame.md](../rendering/2048-zone-frame.md)). The
 paragraph below is the state before.
+
+**Superseded 2026-12-16: `fc01_dummy` is the growing surface.** The technique a Zone race draws it with is
+`ZoneTrack2048` or `ZoneScene2048`, whose programs paint it from the stage's `Track Paint` and
+`Background` colours: [2048-zone-growing.md](../rendering/2048-zone-growing.md). The fog-only program below is its
+ordinary technique, and `zone_tags::FOG_FLAT` is what ours draws where a table authors no paint.
 
 **`fc01_dummy` (the road and walls) is `fogColour * (1 - visibility)`**, as `gxp.md` reads it: black
 near, the fog colour far. Our flat colour (the circuit's authored fog, fixed at load) stays; which of the

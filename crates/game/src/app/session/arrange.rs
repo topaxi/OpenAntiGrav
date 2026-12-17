@@ -108,6 +108,14 @@ impl Session {
                 );
                 crate::split_screen::deal_windows(&mut race_stage.race, &layout, &self.pane_people);
             }
+            if let Some(event) = &race_stage.campaign_2048_event {
+                let goal = self.records.zone_event_goal(
+                    &race_stage.result_key,
+                    self.campaign_title().as_deref(),
+                    event,
+                );
+                race_stage.race.set_zone_target(goal);
+            }
             // Applied here, once, before the stage ever ticks - see
             // `RunContext::campaign_ai_skill_scale`'s own doc.
             // `oag_ai::Difficulty::tune_at_scale` is the continuous

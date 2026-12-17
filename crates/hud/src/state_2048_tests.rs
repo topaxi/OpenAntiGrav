@@ -67,37 +67,91 @@ fn the_thrust_bar_crops_to_its_chase_value() {
     assert!(names(&layout, &Readout::blank(), oag_2048::hud::ART).is_empty());
 }
 
-#[test]
-fn zone_lights_fill_from_the_last_index_one_per_zone() {
-    let layout = layout();
+/// The dashes a Zone readout lights.
+fn lights(readout: Readout) -> Vec<String> {
     let readout = Readout {
-        zone: 2,
+        mode: oag_race::Mode::Zone,
+        ..readout
+    };
+    names(&layout(), &readout, oag_2048::hud::ART)
+}
+
+/// The ring follows the seconds of the zone, not its number, and starts each zone blinking.
+/// Fails if it counts zones again.
+#[test]
+fn the_zone_ring_fills_with_the_seconds_of_the_zone() {
+    let at = |zone, zone_seconds| {
+        lights(Readout {
+            zone,
+            zone_seconds,
+            ..Readout::blank()
+        })
+    };
+    assert_eq!(at(0, 0.0).len(), 10, "exactly zero lights them all");
+    assert_eq!(at(0, 0.5), ["ZoneLight9"]);
+    assert_eq!(at(7, 2.1), ["ZoneLight7", "ZoneLight8", "ZoneLight9"]);
+    assert_eq!(at(30, 9.9).len(), 10);
+}
+
+#[test]
+fn the_hd_layouts_ring_of_eleven_fills_the_same_way() {
+    let mut xml = String::from("<Screen>");
+    for i in 0..11 {
+        xml += &image(&format!("ZonePlusLight{i}"), i as f32, 1.0);
+    }
+    let layout = Layout::from_xml(&(xml + "</Screen>"));
+    let readout = Readout {
+        mode: oag_race::Mode::Zone,
+        zone_seconds: 1.5,
         ..Readout::blank()
     };
     assert_eq!(
         names(&layout, &readout, oag_2048::hud::ART),
-        ["ZoneLight8", "ZoneLight9"]
+        ["ZonePlusLight9", "ZonePlusLight10"]
     );
-    let at = |zone: u32| {
-        names(
-            &layout,
-            &Readout {
-                zone,
-                ..Readout::blank()
-            },
-            oag_2048::hud::ART,
-        )
+}
+
+#[test]
+fn a_zone_step_blinks_the_ring_and_a_perfect_one_for_longer() {
+    let at = |zone_seconds, last_zone_perfect| {
+        lights(Readout {
+            zone: 3,
+            zone_seconds,
+            last_zone_perfect,
+            ..Readout::blank()
+        })
         .len()
     };
-    assert_eq!(at(0), 0);
-    assert_eq!(
-        at(1),
-        10,
-        "X == 0 lights every dash in the decompiled branch"
-    );
-    assert_eq!(at(5), 5);
-    assert_eq!(at(10), 10);
-    assert_eq!(at(11), 0, "9u - X wraps past zone 10");
+    assert_eq!(at(0.001, true), 0, "90 left");
+    assert_eq!(at(0.101, true), 10, "87 left");
+    assert_eq!(at(0.301, true), 0, "81 left");
+    assert_eq!(at(3.01, true), 4);
+    assert_eq!(at(0.7, false), 1, "20 frames are over");
+}
+
+/// The logo is the class the zone has reached, out of the records at `0x8151faf8`, and a change
+/// fades the old one out before the new one in.
+#[test]
+fn the_zone_logo_is_the_speed_class_the_zone_has_reached() {
+    let layout = Layout::from_xml(&format!(
+        "<Screen>{}</Screen>",
+        image("ZoneSpeedLogo", 0.0, 83.0)
+    ));
+    let at = |zone, zone_seconds| {
+        let readout = Readout {
+            mode: oag_race::Mode::Zone,
+            zone,
+            zone_seconds,
+            ..Readout::blank()
+        };
+        let logo = dialect_2048::state_sprites(&layout, oag_2048::hud::ART, &readout).remove(0);
+        ([logo.uv[0], logo.uv[1]], logo.color[3])
+    };
+    assert_eq!(at(0, 5.0), ([83.0, 0.0], 1.0));
+    assert_eq!(at(8, 5.0), ([166.0, 0.0], 1.0));
+    assert_eq!(at(9, 0.2), ([166.0, 0.0], 0.5));
+    assert_eq!(at(9, 0.6), ([249.0, 0.0], 0.5));
+    assert_eq!(at(120, 5.0), ([332.0, 166.0], 1.0));
 }
 
 #[test]

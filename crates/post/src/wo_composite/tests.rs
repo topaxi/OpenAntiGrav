@@ -862,3 +862,76 @@ fn the_scene_blur_is_as_soft_relative_to_the_frame_above_the_vitas_rows() {
         "twice the rows, about twice the spread: {tall} pixels against {vita}"
     );
 }
+
+/// Altima's Zone table at its first stage, with the gate closed over both test pictures.
+fn zone() -> law::Zone {
+    law::Zone {
+        edge: [1.098_408, 0.0, 0.5],
+        luminance: [0.333; 3],
+        bloom_factor: 0.5,
+        bloom_gate: 0.75,
+    }
+}
+
+/// A Zone frame on a real device is `wo_composite_zone_fp`'s: the scene's own values with no
+/// exposure, curve or vignette, and the channels rotated towards the corners. Dropping the
+/// Zone constants draws the race's composite again. **Skips when there is no adapter.**
+#[test]
+fn a_zone_frame_keeps_its_colours_and_rotates_them_at_the_corners() {
+    let Some(gpu) = gpu() else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let p = Params {
+        exposure: Exposure::Held(law::RESET_EXPOSURE),
+        ..mall()
+    };
+    let chain = Chain::new(&gpu.device, FORMAT, SIZE, p).expect("the chain builds");
+    let colour = [0.6_f32, 0.3, 0.1];
+    let (race, _) = frame_pixels(&gpu, &chain, colour);
+    chain.set_zone(Some(zone()));
+    let (pixels, _) = frame_pixels(&gpu, &chain, colour);
+    for (x, y) in [(8, 8), (0, 0), (15, 0), (0, 15), (15, 15), (3, 8), (8, 1)] {
+        let clip = [x, y].map(|v| (v as f32 + 0.5) / 8.0 - 1.0);
+        let want = law::zone_composite(colour, [colour; 2], [0.0; 3], &zone(), clip);
+        let got = pixel_at(&pixels, x, y);
+        for c in 0..3 {
+            assert!(
+                (i32::from(got[c]) - byte(want[c])).abs() <= 2,
+                "({x}, {y}): drew {got:?}, the law says {want:?}"
+            );
+        }
+    }
+    let corner = pixel_at(&pixels, 0, 0);
+    assert!(corner[2] > corner[0], "red has turned to blue: {corner:?}");
+    chain.set_zone(None);
+    let (again, _) = frame_pixels(&gpu, &chain, colour);
+    assert_eq!(pixel_at(&again, 8, 8), pixel_at(&race, 8, 8));
+}
+
+/// The outline is one Vita pixel wide, on the near side of a step in the picture, in the edge
+/// colour less the program's bias, and a flat picture has none. **Skips when there is no
+/// adapter.**
+#[test]
+fn a_zone_frame_outlines_a_step_in_the_picture() {
+    let Some(gpu) = gpu() else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let p = Params {
+        exposure: Exposure::Held(law::RESET_EXPOSURE),
+        ..mall()
+    };
+    let size = (960, 544);
+    let chain = Chain::new(&gpu.device, FORMAT, size, p).expect("the chain builds");
+    chain.set_zone(Some(zone()));
+    let pixels = blurred_edge_at(&gpu, &chain, 0.0, size);
+    // The red of the middle row: the step is at the middle column, where the rotation is nil.
+    let row = (row_bytes(size.0) * size.1 / 2) as usize;
+    let red = |x: usize| i32::from(pixels[row + x * 4]);
+    let strong = law::zone_composite([0.0; 3], [[0.5; 3], [0.0; 3]], [0.0; 3], &zone(), [0.0; 2]);
+    assert!(strong[0] > 0.99, "the fixture's step saturates: {strong:?}");
+    assert!((red(479) - byte(strong[0])).abs() <= 3, "{}", red(479));
+    assert!(red(477) <= 1, "two pixels before the step: {}", red(477));
+    assert!((red(481) - byte(0.5)).abs() <= 2, "{}", red(481));
+}

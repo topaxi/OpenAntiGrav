@@ -134,12 +134,24 @@ fn the_variant_row_is_cut_by_the_hull_gate() {
 fn the_row_is_fixed_for_a_modes_own_craft_and_an_eliminator_race_only() {
     for mode in Mode::ALL {
         let forced = matches!(mode, Mode::Zone | Mode::Detonator | Mode::Eliminator);
-        assert_eq!(fixed_row(T, mode), forced, "Pulse {mode:?}");
+        assert_eq!(fixed_row(T, "Feisar", mode), forced, "Pulse {mode:?}");
     }
     // HD has no mode-forced skin (`eliminator_skin` is `None`), so only Zone fixes its row.
-    assert!(fixed_row(oag_hd::TITLE, Mode::Zone));
-    assert!(fixed_row(oag_hd::TITLE, Mode::Detonator));
-    assert!(!fixed_row(oag_hd::TITLE, Mode::Eliminator));
+    assert!(fixed_row(oag_hd::TITLE, "Feisar", Mode::Zone));
+    assert!(fixed_row(oag_hd::TITLE, "Feisar", Mode::Detonator));
+    assert!(!fixed_row(oag_hd::TITLE, "Feisar", Mode::Eliminator));
+}
+
+/// A native 2048 craft flies its own hull in Zone, so its row goes on picking the craft; the
+/// HD-era teams beside it fly the one Zone hull. Detonator's hull is one for both.
+#[test]
+fn a_native_2048_teams_row_stays_the_players_in_zone() {
+    for title in [oag_2048::TITLE, oag_omega::TITLE] {
+        let name = title.name;
+        assert!(!fixed_row(title, "Feisar2048", Mode::Zone), "{name}");
+        assert!(fixed_row(title, "Feisar", Mode::Zone), "{name}");
+        assert!(fixed_row(title, "Feisar2048", Mode::Detonator), "{name}");
+    }
 }
 
 const RATED: &str = r#"<Plugin>

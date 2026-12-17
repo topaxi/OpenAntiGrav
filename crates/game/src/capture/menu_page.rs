@@ -1199,8 +1199,10 @@ pub(super) fn picker_page(
             Some(settings.race.opening_variant(title)),
         ),
     };
-    let mut picker = Picker::new(kind, entries, Some(selected), variant)
-        .with_fixed_livery(kind == Kind::Ship && crate::livery_row::fixed_row(title, mode));
+    let mut picker =
+        Picker::new(kind, entries, Some(selected), variant).with_fixed_livery(|team| {
+            kind == Kind::Ship && crate::livery_row::fixed_row(title, team, mode)
+        });
     if layout.hd_track.is_some() {
         picker = picker.with_rows(grid_columns);
     }

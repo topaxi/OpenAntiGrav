@@ -456,6 +456,9 @@ pass. Recorded as a real dead end rather than left silently unmentioned.
   earlier (unread) or `DAT_816c4890`'s table is built some other way
   entirely.
 
+**2026-12-16:** the `+0x638` below is the whole seconds into the zone (`hud+0x73c`), so the `/ 5` starts a
+pulse every five seconds: [zone-paint.md](zone-paint.md).
+
 ## 2026-08-30, a fourth pass: `+0x634`/`+0x638`'s writer is found - it's the Zone-mode HUD's own Speed Class widget, not race/physics logic
 
 **`Hud_UpdateZoneSpeedClassWidget`** (`0x81197d6c`, confidence 82) writes both

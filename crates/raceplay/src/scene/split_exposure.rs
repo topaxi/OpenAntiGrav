@@ -94,6 +94,7 @@ impl Scene {
             }
             true
         } else if let Some(wo) = &self.wo {
+            wo.set_zone(self.zone_composite());
             for (index, (&slot, &rect)) in slots.iter().zip(rects).enumerate() {
                 self.post_stage(
                     device,

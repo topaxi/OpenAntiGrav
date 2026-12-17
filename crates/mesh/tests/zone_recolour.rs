@@ -36,6 +36,17 @@ const SIZE: u32 = 64;
 const ZONE_TEXEL: u8 = 128;
 const ZONE_EFFECT: [f32; 4] = [2.0, 1.0, 0.0, 0.0];
 
+/// A device to draw on, or `None` with a printed reason where there is no adapter.
+fn gpu() -> Option<(wgpu::Device, wgpu::Queue)> {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return None;
+    };
+    let request = adapter.request_device(&wgpu::DeviceDescriptor::default());
+    Some(pollster::block_on(request).expect("requesting the device"))
+}
+
 fn vertex(position: [f32; 3], lit: f32) -> GpuVertex {
     GpuVertex {
         quake: 0.0,
@@ -231,14 +242,9 @@ fn expected(effect: f32) -> u8 {
 /// replaces the albedo whatever the albedo held.**
 #[test]
 fn the_zone_surface_replaces_the_albedo_in_the_right_colour_space() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some((device, queue)) = gpu() else {
         return;
     };
-    let (device, queue) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-            .expect("requesting the device");
 
     // A pure-black diffuse, which is exactly what the original's artists paint
     // where they want Zone mode to light a surface up.
@@ -340,14 +346,9 @@ fn the_zone_surface_replaces_the_albedo_in_the_right_colour_space() {
 /// with no Zone at all; keep the circuit shape and the white albedo is replaced.
 #[test]
 fn the_arena_shape_adds_the_zone_colour_and_ramp_only_where_the_albedo_is_black() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some((device, queue)) = gpu() else {
         return;
     };
-    let (device, queue) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-            .expect("requesting the device");
 
     let stage = texture("zone stage", [ZONE_TEXEL, ZONE_TEXEL, ZONE_TEXEL, 255]);
     let art = scene_art(&stage);
@@ -421,14 +422,9 @@ fn the_arena_shape_adds_the_zone_colour_and_ramp_only_where_the_albedo_is_black(
 /// and the pixel is the rim terms alone.
 #[test]
 fn the_two_rim_summands_carry_their_own_literal_exponents() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some((device, queue)) = gpu() else {
         return;
     };
-    let (device, queue) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-            .expect("requesting the device");
 
     let surface = model(texture("albedo", [255, 255, 255, 255]), 1.0);
     let stage = texture("zone stage", [ZONE_TEXEL, ZONE_TEXEL, ZONE_TEXEL, 255]);
@@ -510,14 +506,9 @@ fn up_facing_model(albedo: Arc<ModelTexture>) -> Model {
 /// `mesh.wgsl`'s own function for the formula this measures.
 #[test]
 fn the_visualiser_glow_is_driven_by_the_vis_lookup_and_gated_up_facing() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some((device, queue)) = gpu() else {
         return;
     };
-    let (device, queue) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-            .expect("requesting the device");
 
     let surface = up_facing_model(texture("albedo", [255, 255, 255, 255]));
     // Alpha 128 of 255 is the band index `zone_glow` reads through the
@@ -595,14 +586,9 @@ fn the_visualiser_glow_is_driven_by_the_vis_lookup_and_gated_up_facing() {
 /// `51` against the `102` the window-depth path gives. Dropping the near leaves `102`.
 #[test]
 fn the_visualiser_glow_depth_factor_takes_the_originals_near_plane() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some((device, queue)) = gpu() else {
         return;
     };
-    let (device, queue) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-            .expect("requesting the device");
     let surface = up_facing_model(texture("albedo", [255, 255, 255, 255]));
     let stage = texture("zone stage", [200, 200, 200, 128]);
     let mut bands = [0.0f32; 16];
@@ -639,14 +625,9 @@ fn the_visualiser_glow_depth_factor_takes_the_originals_near_plane() {
 /// would move both, so the raw value pins the rest of the formula.
 #[test]
 fn the_visualiser_strip_is_srgb_decoded_into_the_linear_sum_when_the_zone_says_so() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some((device, queue)) = gpu() else {
         return;
     };
-    let (device, queue) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-            .expect("requesting the device");
     let mut surface = up_facing_model(texture("albedo", [255, 255, 255, 255]));
     for vertex in &mut surface.vertices {
         vertex.lit = 1.0;
@@ -690,14 +671,9 @@ fn the_visualiser_strip_is_srgb_decoded_into_the_linear_sum_when_the_zone_says_s
 /// *and* different colours, each pair the one the original binds together.
 #[test]
 fn the_track_bit_selects_the_track_texture_and_colours_and_its_absence_the_scene_pair() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some((device, queue)) = gpu() else {
         return;
     };
-    let (device, queue) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-            .expect("requesting the device");
 
     let black = texture("black albedo", [0, 0, 0, 255]);
     let scenery = model(black.clone(), 1.0);
@@ -781,14 +757,9 @@ fn the_track_bit_selects_the_track_texture_and_colours_and_its_absence_the_scene
 /// quad without the bit, in the same frame, is the Zone surface and a different colour.
 #[test]
 fn a_zone_plain_chunk_draws_its_own_albedo_under_the_stage_ambient() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some((device, queue)) = gpu() else {
         return;
     };
-    let (device, queue) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-            .expect("requesting the device");
 
     const ALBEDO: u8 = 200;
     const AMBIENT: f32 = 0.8;
@@ -854,14 +825,9 @@ fn a_zone_plain_chunk_draws_its_own_albedo_under_the_stage_ambient() {
 /// light").
 #[test]
 fn a_zone_surface_is_lit_by_the_stage_ambient_and_no_lightmap() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some((device, queue)) = gpu() else {
         return;
     };
-    let (device, queue) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-            .expect("requesting the device");
 
     const AMBIENT: f32 = 0.6;
     const SUN: f32 = 0.2;
@@ -941,14 +907,9 @@ fn a_zone_surface_is_lit_by_the_stage_ambient_and_no_lightmap() {
 /// each fragment on the other's colour, which no assertion here accepts.
 #[test]
 fn the_transition_sphere_selects_the_inner_pair_inside_and_the_outer_outside() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some((device, queue)) = gpu() else {
         return;
     };
-    let (device, queue) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-            .expect("requesting the device");
 
     let surface = model(texture("black albedo", [0, 0, 0, 255]), 1.0);
     let stage = texture("zone stage", [255, 255, 255, 255]);
@@ -1059,14 +1020,9 @@ fn the_transition_sphere_selects_the_inner_pair_inside_and_the_outer_outside() {
 /// `docs/rendering/hd-zone-recolour.md`.
 #[test]
 fn the_transition_sphere_samples_the_inner_texture_inside_and_the_outer_outside() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some((device, queue)) = gpu() else {
         return;
     };
-    let (device, queue) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-            .expect("requesting the device");
 
     let surface = model(texture("black albedo", [0, 0, 0, 255]), 1.0);
     let white = ZoneSet {
@@ -1304,7 +1260,7 @@ fn draw_frame_scaled(
 
 /// **A 2048 `Zone_Colour<k>` vertex takes the showing stage's colour and light.**
 ///
-/// The vertex names its slot in `colour.a` (`mesh::rcs::psp2::ZONE_COLOUR_ALPHA +
+/// The vertex names its slot in `colour.a` (`mesh::rcs::psp2::zone_tags::ZONE_COLOUR_ALPHA +
 /// k`) and keeps the material's authored colour in `.rgb`; with the stage light
 /// switched on the pixel is `Colour * (ambient + sun * sat(N.L) + Emissive)`,
 /// the arithmetic of the material's unlightmapped fragment programs
@@ -1313,14 +1269,9 @@ fn draw_frame_scaled(
 /// colour on screen, which is what the second half asserts.
 #[test]
 fn a_2048_zone_colour_vertex_takes_the_stage_colour_and_light() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some((device, queue)) = gpu() else {
         return;
     };
-    let (device, queue) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-            .expect("requesting the device");
 
     let mut quad = model(texture("white", [255, 255, 255, 255]), 0.0);
     for v in &mut quad.vertices {
@@ -1360,4 +1311,58 @@ fn a_2048_zone_colour_vertex_takes_the_stage_colour_and_light() {
         off[1] > 200 && off[0] < 40,
         "the authored colour should show: {off:?}"
     );
+}
+
+/// **2048's growing paint: `light * palette^2`, the palette's first texel behind the front and
+/// its last ahead of it, and the road's rim over it**
+/// (`docs/rendering/2048-zone-growing.md`). Fails if the palette is taken once, if the front does
+/// not move along it, or if the road loses its rim.
+#[test]
+fn a_2048_growing_surface_squares_its_paint_on_either_side_of_the_front() {
+    let Some((device, queue)) = gpu() else {
+        return;
+    };
+
+    let growing = |track: u32| {
+        let mut quad = model(texture("white", [255, 255, 255, 255]), 0.0);
+        for v in &mut quad.vertices {
+            v.colour = [0.0, 0.0, 0.0, 10.0];
+            v.slots = slots::DEFAULT | slots::NO_AMBIENT | slots::NO_SUN | track;
+        }
+        quad
+    };
+    let art = scene_art(&texture("stage", [0, 0, 0, 255]));
+    let mut scene = Scene::off();
+    scene.fog.camera = [0.0, 0.0, 100.5];
+    let mut zone = Zone::default();
+    let (behind, ahead) = ([0.5, 1.0, 0.25, 1.0], [1.0, 0.25, 0.5, 1.0]);
+    let mut ramp = [behind; 32];
+    ramp[16..].fill(ahead);
+    zone.growing_palette = [ramp; 2];
+    zone.stage_light = [
+        [0.5, 0.5, 0.5, 1.0],
+        [0.25, 0.25, 0.25, 0.0],
+        [0.0, 0.0, 1.0, 0.0],
+    ];
+    // A front 50 units out, its ramp one unit wide: the quad at the origin is inside it.
+    zone.growing = [1.0, 1.0, 50.0, 1.0];
+    scene.zone = zone;
+    let close = |got: [u8; 4], paint: [f32; 4]| {
+        for channel in 0..3 {
+            let want = 0.75 * paint[channel] * paint[channel] * 255.0;
+            assert!(
+                (f32::from(got[channel]) - want).abs() <= 2.0,
+                "channel {channel}: {} against {want}",
+                got[channel]
+            );
+        }
+    };
+    let scenery = growing(0);
+    close(draw(&device, &queue, &scenery, &art, scene, None), behind);
+    scene.zone.origin[0] = 1000.0;
+    close(draw(&device, &queue, &scenery, &art, scene, None), ahead);
+    // Seen straight down the road's rim is nothing.
+    let road = growing(slots::ZONE_TRACK);
+    let got = draw(&device, &queue, &road, &art, scene, None);
+    assert!(got[..3].iter().all(|&c| c < 3), "{got:?}");
 }

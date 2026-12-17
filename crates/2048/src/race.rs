@@ -14,19 +14,12 @@
 /// What a race needs before it has opened anything, as
 /// [`oag_title::Title::race`] carries it.
 ///
-/// **Both Zone fields used to be wrong, and both were fixed by playing the
-/// mode rather than by reading further disc data - 2026-08-28.**
-///
-/// `zone_craft` was [`oag_title::ZoneCraft::OwnShip`] (never resolved: it composed
-/// `hdships\Zone` under the native [`SHIP_DIR`]), then
-/// [`oag_title::ZoneCraft::PlayerShip`] on 2026-08-28 ("2048 has no dedicated
-/// Zone ship"), and is now [`oag_title::ZoneCraft::OwnShipAt`] -
-/// `Data\art\published\hdships\Zone\Ship.vex` for every craft, rooted in
-/// [`HD_SHIP_DIR`]. The v1.04 executable's ship-model loader names that file in
-/// its mode-6 case without reading the craft
-/// (`docs/ghidra/functions/vita-2048-eu-v104/zone-craft.md`); the 2026-08-28
-/// play note was right that the player picks their ship (it picks the livery)
-/// and wrong that the hull is theirs.
+/// `zone_craft` is the native roster's: the player's own craft in its `Textures_4` paint. The
+/// HD-derived roster, which the HD and Fury campaigns fly, has the shared `hdships\Zone` hull
+/// ([`GUEST_ROSTER`]'s). The original decides by the event (a native one is a game mode object of
+/// kind Zone, an HD or Fury cell is game mode 6) and the two campaigns field one roster each, so
+/// the roster answers the same question
+/// (`docs/ghidra/functions/vita-2048-eu-v104/zone-craft.md`).
 ///
 /// `zone` used to be [`oag_title::ZoneCircuit::Separate`], pointed at one of
 /// four Zone-named environments `dlc2.psarc` ships - which
@@ -52,10 +45,9 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     circuit_kinds: &["Race"],
     circuit_lineages: &[],
     zone: oag_title::ZoneCircuit::SameCircuit,
-    zone_craft: oag_title::ZoneCraft::OwnShipAt {
-        root: HD_SHIP_DIR,
-        ship: ZONE_SHIP,
-        livery_key: "zoneship_zone",
+    zone_craft: oag_title::ZoneCraft::PlayerShip {
+        livery_key: "textures_1",
+        livery: "textures_4",
     },
     // Not measured: 2048 inherits HD's rule through Omega, which inherits Pulse's.
     zone_team_step: oag_title::ZoneTeamStep::Offered,
@@ -108,14 +100,14 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     // The only recovered zone-number-to-stage ladder on any title. See
     // `ZONE_STAGES`.
     zone_stages: Some(ZONE_STAGES),
-    // Inherited from Wipeout HD: the front seen at a stage change and the lit frame
-    // (`docs/rendering/2048-zone-frame.md`); 2048's own writers are unread.
-    zone_transition: Some(oag_hd::race::ZONE_TRANSITION),
+    // A native circuit's own wave; HD's circuits take HD's (`ZONE_FALLBACK`).
+    zone_transition: Some(ZONE_TRANSITION),
+    // Inherited from Wipeout HD: the lit frame (`docs/rendering/2048-zone-frame.md`).
     zone_frame: Some(ZONE_FRAME),
     zoom_ring: None,
     borrows_zoom_ring: false,
     game_options: oag_title::race::GameOptions::NONE,
-    zone_stage_textures: None,
+    zone_stage_textures: Some(ZONE_GROWING_TEXTURES),
     zone_fallback: Some(ZONE_FALLBACK),
     // `None`: no Zone sky swap has been looked for on this title. HD/Fury's is
     // a named file its loader picks by a mode gate; nothing equivalent has been
@@ -310,9 +302,15 @@ pub const SHIP_DIR: &str = r"Data\art\published\Ships";
 /// twelve spelled out and confirmed against the manifest.
 pub const HD_SHIP_DIR: &str = r"Data\art\published\hdships";
 
-/// The directory under [`HD_SHIP_DIR`] Zone mode's one hull sits in, for
-/// every craft: [`oag_title::ZoneCraft::OwnShipAt`].
+/// The directory under [`HD_SHIP_DIR`] the HD-derived roster's one Zone hull sits in.
 pub const ZONE_SHIP: &str = "Zone";
+
+/// The HD-derived roster's Zone craft, and where a Detonator race's engine light is read.
+pub const HD_ZONE_CRAFT: oag_title::ZoneCraft = oag_title::ZoneCraft::OwnShipAt {
+    root: HD_SHIP_DIR,
+    ship: ZONE_SHIP,
+    livery_key: "zoneship_zone",
+};
 
 /// What the numbered directory under a native team selects: **the four craft
 /// each of 2048's five teams flies**.
@@ -446,6 +444,7 @@ pub const GUEST_ROSTER: oag_title::GuestRoster = oag_title::GuestRoster {
     dir: HD_SHIP_DIR,
     handling_dir: None,
     variants: &GUEST_TEAM_VARIANTS,
+    zone_craft: HD_ZONE_CRAFT,
     // `docs/formats/2048-status.md`: 2048 reships HD/Fury's twelve teams under
     // a tree of its own. Spelled out rather than read from `oag-hd`, which a
     // title package does not depend on (a test pins it to `oag_hd::TITLE.name`).
@@ -518,6 +517,7 @@ pub const DETONATOR: &oag_title::Detonator = &oag_title::Detonator {
         track: "data/Tex/detonatorModeTrack",
         extension: ".gxt",
         stages: 15,
+        digits: 1,
         track_single_level: oag_title::Rule::UNREAD,
     }),
     cannon_lights: false,
@@ -595,6 +595,7 @@ pub const DETONATOR_CRAFT: oag_title::DetonatorCraft = oag_title::DetonatorCraft
         livery_key: "zoneship_zone",
     },
     livery_fallback: None,
+    engine_light: HD_ZONE_CRAFT,
     own_hull: &[],
 };
 
@@ -619,6 +620,36 @@ const HD_ZONE_CIRCUITS: &[&str] = &[
     "data/art/published/DLC1/environments/zone_4/track.vex",
 ];
 
+/// The wave a stage change runs on a native circuit, and the pulse between them.
+///
+/// `Zone_UpdateStage` (`0x81044cfc`) starts the radius `0x816c6bc4` at `0.5` and the speed
+/// `0x8151c704` at `5`, then runs `r += v dt + 50 dt^2`, `v += 100 dt` until `5000`; the
+/// colour weight is `min(r * 0.0002, 1)`. At one tick per step that is the per-frame advance
+/// below. A pulse is the same growth when `zone / 5` steps with no wave running, faded by
+/// `r = 1000` (confidence 88, `docs/rendering/2048-zone-growing.md`).
+pub const ZONE_TRANSITION: &oag_title::ZoneTransition = &oag_title::ZoneTransition {
+    start_radius: 0.5,
+    start_speed: 5.0 / 60.0 + 50.0 / 3600.0,
+    acceleration: 100.0 / 3600.0,
+    radius_cap: 5_000.0,
+    weight: oag_title::ZoneWeight::OfRadius(0.0002),
+    pulse: Some(oag_title::ZonePulse {
+        every_seconds: 5.0,
+        fade_radius: 1_000.0,
+    }),
+};
+
+/// The thirteen textures a native circuit's wave front grows through, one per stage
+/// (`0x81043b1c` loads them, wrapped; `docs/rendering/2048-zone-growing.md`).
+pub const ZONE_GROWING_TEXTURES: &oag_title::ZoneStageTextures = &oag_title::ZoneStageTextures {
+    general: "",
+    track: "data/Tex/zone2048_GrowingTexture_",
+    extension: ".gxt",
+    stages: 13,
+    digits: 2,
+    track_single_level: oag_title::Rule::UNREAD,
+};
+
 /// What a Zone race takes on HD's ported circuits, which ship no `ZoneMode2048.effectSettings`:
 /// HD/Fury's title-wide table out of the v1.04 patch (`data2.psarc`), the `DLC3` revision on the
 /// four `zone_N`, and HD's two fifteen-entry texture sets as `.gxt`
@@ -636,6 +667,7 @@ pub const ZONE_FALLBACK: &oag_title::ZoneFallback = &oag_title::ZoneFallback {
         track: "data/Tex/zoneModeTrack",
         extension: ".gxt",
         stages: 15,
+        digits: 1,
         // Min and mag linear, mip filter off, and a point-filtered copy: read statically
         // for all fifteen and live on two boots (confidence 92).
         track_single_level: oag_title::Rule {
@@ -644,6 +676,7 @@ pub const ZONE_FALLBACK: &oag_title::ZoneFallback = &oag_title::ZoneFallback {
         },
     },
     stages: FALLBACK_ZONE_STAGES,
+    transition: Some(oag_hd::race::ZONE_TRANSITION),
     own_model_under: None,
 };
 

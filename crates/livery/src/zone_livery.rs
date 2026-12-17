@@ -28,7 +28,15 @@ pub fn swap<'a>(
     team: &str,
     report: &mut Vec<String>,
 ) -> Option<LiveryFolder<'a>> {
-    let key = crate::entry::own_craft(ships, mode)?.livery_key()?;
+    let craft = crate::entry::own_craft(ships, mode)?;
+    let key = craft.livery_key()?;
+    if let Some(livery) = craft.livery() {
+        return Some(LiveryFolder {
+            own: key,
+            worn: livery,
+            fall_back: true,
+        });
+    }
     let own = liveries
         .iter()
         .find(|(id, _)| id.eq_ignore_ascii_case(team))

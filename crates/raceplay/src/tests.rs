@@ -530,6 +530,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
         race_mods: Vec::new(),
         campaign_event: false,
         score_pass: None,
+        zone_target: None,
         spark_anchors: Vec::new(),
         // The nearer external view, deliberately a *different* set of round
         // numbers from `chase`: a test that cycles to it and back has to be

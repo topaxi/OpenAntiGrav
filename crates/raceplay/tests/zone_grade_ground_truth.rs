@@ -639,3 +639,42 @@ fn a_title_with_no_zone_table_leaves_every_albedo_alone() {
     let zone = oag_mesh::mesh_render::Zone::default();
     assert_eq!(zone.enabled, 0.0, "so nothing is added to any albedo");
 }
+
+/// Every native 2048 circuit authors, for all its stages, what its Zone race is painted and
+/// outlined with, and the light its surfaces take. Fails on a key misspelt or read off one
+/// circuit alone.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn every_native_2048_circuit_authors_its_paint_its_edges_and_its_light() {
+    let Some(mut archives) = open_2048() else {
+        return;
+    };
+    for circuit in [
+        "altima",
+        "arena",
+        "bridge",
+        "cathedral",
+        "mall",
+        "park",
+        "sol",
+        "square",
+        "subway",
+        "tower",
+    ] {
+        let name = format!(
+            r"Data\art\published\environments\{circuit}\{}",
+            oag_2048::race::ZONE_PALETTE
+        );
+        let text = String::from_utf8(archives.read_name(&name).expect(&name)).expect("text");
+        let table = oag_tables::effectsettings::EffectSettings::parse(&text).expect(&name);
+        for &stage in table.stages.keys() {
+            assert!(table.zone_paint(stage).is_some(), "{name} {stage}: paint");
+            assert!(table.zone_edge(stage).is_some(), "{name} {stage}: edge");
+        }
+        assert!(
+            !table.stages.is_empty() && table.zone_lighting().is_some(),
+            "{name}"
+        );
+        assert!(table.zone_luminance().is_some(), "{name}");
+    }
+}

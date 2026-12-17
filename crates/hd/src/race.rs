@@ -43,14 +43,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     // `oag_title::ZoneCircuit::Separate`'s - a play-based lead says ordinary
     // HD/Fury circuits belong in the Zone picker too, not just these four.
     zone: oag_title::ZoneCircuit::Separate(ZONE_TRACKS, true),
-    // The Zone hull wears the picked team's livery: the ship loader's mode-6 case
-    // queues `zoneship_zone` -> the craft's `zone` model `texturelocation` as a
-    // texture path substitution (`docs/ghidra/functions/ps3-hdfury-eu/zone-craft.md`).
-    zone_craft: oag_title::ZoneCraft::OwnShipAt {
-        root: oag_title::race::SHIP_DIR,
-        ship: ZONE_SHIP,
-        livery_key: "zoneship_zone",
-    },
+    zone_craft: ZONE_CRAFT,
     // Not measured: HD's `Team Selection` was not read in Zone, so Pulse's rule.
     zone_team_step: oag_title::ZoneTeamStep::Offered,
     // **Not a claim HD has no boost plume** - HD ships `EF_Boost`, a subtree
@@ -320,7 +313,8 @@ pub const ZONE_TRANSITION: &oag_title::ZoneTransition = &oag_title::ZoneTransiti
     start_speed: 0.5,
     acceleration: 0.1,
     radius_cap: 20_000.0,
-    weight_step: 0.01,
+    weight: oag_title::ZoneWeight::PerFrame(0.01),
+    pulse: None,
 };
 
 /// What HD/Fury does to a Zone race's frame, whatever the circuit authors.
@@ -448,6 +442,7 @@ pub const ZONE_STAGE_TEXTURES: &oag_title::ZoneStageTextures = &oag_title::ZoneS
     track: "/data/tex/zonemodetrack",
     extension: ".gtf",
     stages: 15,
+    digits: 1,
     track_single_level: oag_title::Rule::UNREAD,
 };
 
@@ -495,6 +490,7 @@ pub const DETONATOR: &oag_title::Detonator = &oag_title::Detonator {
         track: "/data/tex/detonatormodetrack",
         extension: ".gtf",
         stages: 15,
+        digits: 1,
         track_single_level: oag_title::Rule::UNREAD,
     }),
     cannon_lights: true,
@@ -565,6 +561,14 @@ pub const DETONATOR_OBJECTS: oag_title::DetonatorObjects = oag_title::DetonatorO
     ],
 };
 
+/// The one Zone hull, in the picked team's livery: the ship loader's mode-6 case substitutes the
+/// texture path `zoneship_zone` (`docs/ghidra/functions/ps3-hdfury-eu/zone-craft.md`).
+pub const ZONE_CRAFT: oag_title::ZoneCraft = oag_title::ZoneCraft::OwnShipAt {
+    root: oag_title::race::SHIP_DIR,
+    ship: ZONE_SHIP,
+    livery_key: "zoneship_zone",
+};
+
 /// HD's Detonator craft: one hull at `/data/ships/detonator/ship.vex` for every team, wearing the
 /// team's `zoneship_<team>` livery, `zoneship_faisar` where the team authors none
 /// (`Ship_ReloadModelForSkin`, mode `0xe`;
@@ -576,6 +580,7 @@ pub const DETONATOR_CRAFT: oag_title::DetonatorCraft = oag_title::DetonatorCraft
         livery_key: "zoneship_zone",
     },
     livery_fallback: Some("zoneship_faisar"),
+    engine_light: ZONE_CRAFT,
     own_hull: &[],
 };
 

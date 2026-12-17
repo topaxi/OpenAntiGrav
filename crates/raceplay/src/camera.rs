@@ -407,6 +407,11 @@ impl Race {
         self.view.medal_targets = targets;
         self.view.medal_rung = rung;
     }
+
+    /// Sets the zone the HUD writes after the zone's number. View state.
+    pub fn set_zone_target(&mut self, target: Option<u32>) {
+        self.view.zone_target = target;
+    }
 }
 
 #[cfg(feature = "view")]

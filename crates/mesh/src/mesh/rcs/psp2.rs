@@ -81,6 +81,7 @@ mod uv_keys;
 mod vertex_blend;
 mod vita_slots;
 pub mod water;
+pub mod zone_tags;
 
 pub use chevron::PLASMA_COMBINE;
 pub use hull_colour::Census as HullColourCensus;
@@ -91,17 +92,6 @@ pub use twin_blend::INHERITED_RATE as TWIN_BLEND_RATE;
 pub use placement::Animation;
 pub use report::Report;
 pub use road::is_track_shape;
-
-/// The vertex colour of a `fc01_dummy` submesh before the loader knows the
-/// fog: negative components no authored colour has. `oag_raceplay` replaces it
-/// with the circuit's `fogColour`; one left in place is drawn black.
-pub const FOG_FLAT: [f32; 4] = [-1.0, -1.0, -1.0, 1.0];
-
-/// A `Zone_Colour<k>` vertex carries `colour.a = ZONE_COLOUR_ALPHA + k`
-/// (`k` in `1..=8`, so `2.0..=9.0`): the shader reads the showing stage's
-/// colour for slot `k` from `Zone::stage_colours` and keeps the vertex's own
-/// rgb, the material's authored colour, where the stage table gives none.
-pub const ZONE_COLOUR_ALPHA: f32 = 1.0;
 
 /// Whether a blob is 2048's container rather than Wipeout HD's.
 ///
@@ -550,7 +540,11 @@ fn build_scanned(
                 .and_then(|m| decoded.scene.meshes.get(m))
                 .is_some_and(|m| m.is_crowd_entity());
         let circuit_pad = hide_pads.hides(&decoded, submesh);
-        place.hidden |= filtered || crowd_entity || circuit_pad;
+        let fin = zone_model
+            && (submesh.mesh.and_then(|m| decoded.scene.meshes.get(m)))
+                .is_some_and(|m| road::is_fin(&m.name));
+        report.fin_submeshes += usize::from(fin);
+        place.hidden |= filtered || crowd_entity || circuit_pad || fin;
         report.node_bound += usize::from(submesh.node.is_some());
         report.moving += usize::from(place.xform != 0);
         report.crowd_entities += usize::from(crowd_entity && !filtered);
@@ -559,7 +553,7 @@ fn build_scanned(
         // uniform, `fogColour`; its three instructions leave the circuit's fog
         // colour as the pixel (docs/formats/2048-material-params.md, "What
         // `fc01_dummy` outputs"). The colour is the scene's, not the model's,
-        // so these vertices carry [`FOG_FLAT`] and the loader that knows the
+        // so these vertices carry [`zone_tags::FOG_FLAT`] and the loader that knows the
         // fog writes it in.
         let placeholder = submesh
             .material
@@ -607,7 +601,7 @@ fn build_scanned(
         // `docs/formats/2048-material-params.md`, "The Zone surface"), with the
         // stage's own `Colour <k>` and `Emissive` where the Zone table authors
         // them. The vertex keeps the material's authored colour as the fallback
-        // and names its slot in `colour.a` ([`ZONE_COLOUR_ALPHA`]); the shader
+        // and names its slot in `colour.a` ([`zone_tags::ZONE_COLOUR_ALPHA`]); the shader
         // does the rest.
         let zone_slot = submesh
             .material
@@ -639,7 +633,7 @@ fn build_scanned(
             None if placeholder => {
                 super::census::drawn(submesh.material, "fc01_placeholder");
                 (
-                    FOG_FLAT,
+                    zone_tags::FOG_FLAT,
                     0.0,
                     role | crate::mesh::slots::NO_AMBIENT | crate::mesh::slots::NO_SUN,
                 )
@@ -652,7 +646,7 @@ fn build_scanned(
                         g,
                         b,
                         match zone_slot {
-                            Some((k, _)) if !ps4 => ZONE_COLOUR_ALPHA + f32::from(k),
+                            Some((k, _)) if !ps4 => zone_tags::ZONE_COLOUR_ALPHA + f32::from(k),
                             _ => 1.0,
                         },
                     ],

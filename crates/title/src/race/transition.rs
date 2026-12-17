@@ -32,11 +32,11 @@
 ///
 /// # Why this is an axis
 ///
-/// 2048 has the same stage table shape and a different transition: its
-/// `Zone_UpdateStage` fades the current stage toward the next by a factor
-/// (`DAT_816c6bc8`) nothing traced writes, and its own `Growing Texture` key
-/// group names a mechanism this one does not have. Its numbers are unread, so
-/// it carries `None` rather than these.
+/// 2048's `Zone_UpdateStage` (`0x81044cfc`) runs the same shape on its native
+/// circuits with its own numbers: a radius from `0.5` at speed `5` gaining
+/// `100` a second until `5000`, a colour weight that follows the radius, and a
+/// second, shorter wave every five seconds ([`ZonePulse`]). HD's circuits on
+/// 2048 keep HD's (`docs/rendering/2048-zone-growing.md`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ZoneTransition {
     /// The radius the sphere starts at on the frame a stage commits.
@@ -49,9 +49,31 @@ pub struct ZoneTransition {
     /// before adding, so it parks one step past this; the difference is one
     /// frame's growth at the end of a ten-second sweep.
     pub radius_cap: f32,
-    /// What the colour weight gains every frame, from `0` at the commit to a
-    /// clamp at `1.0`.
-    pub weight_step: f32,
+    /// How the colour weight climbs from `0` at the commit to a clamp at `1.0`.
+    pub weight: ZoneWeight,
+    /// The wave that runs between stage changes, `None` where the title has none.
+    pub pulse: Option<ZonePulse>,
+}
+
+/// What drives [`ZoneTransition`]'s colour weight.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ZoneWeight {
+    /// This much more every frame: HD/Fury's `0.01`.
+    PerFrame(f32),
+    /// The sphere's radius times this: 2048's `min(radius * 0.0002, 1)`
+    /// (`0x816c6bc8`, written by `Zone_UpdateStage`).
+    OfRadius(f32),
+}
+
+/// 2048's pulse: the same sphere on the same growth, repainting no stage, every
+/// [`Self::every_seconds`] while no stage wave runs (`Zone_UpdateStage`'s cue `ZONE_Pulse`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ZonePulse {
+    /// A pulse starts when the whole seconds into the zone, divided by this, step: within each
+    /// zone and at each zone's start.
+    pub every_seconds: f32,
+    /// The radius the pulse has faded out at.
+    pub fade_radius: f32,
 }
 
 impl ZoneTransition {
@@ -71,11 +93,13 @@ impl ZoneTransition {
         radius.min(self.radius_cap)
     }
 
-    /// The colour weight `frames` frames after a commit: `weight_step * k`,
-    /// clamped at `1.0`. The new stage's own share of the palette cross-fade,
-    /// `0` on the commit frame.
+    /// The colour weight `frames` frames after a commit, clamped at `1.0`. The new
+    /// stage's own share of the palette cross-fade.
     #[must_use]
     pub fn weight_after(&self, frames: u32) -> f32 {
-        (self.weight_step * frames as f32).min(1.0)
+        match self.weight {
+            ZoneWeight::PerFrame(step) => (step * frames as f32).min(1.0),
+            ZoneWeight::OfRadius(scale) => (scale * self.radius_after(frames)).min(1.0),
+        }
     }
 }

@@ -19,7 +19,7 @@ import package::shadow::{receives_shadow, sun_occlusion};
 import package::water::{enhanced_water, reflective_sea_weight, water_kind, water_normal, water_specular_colour, water_tap_uv};
 import package::texture_lod::{MATERIAL_ALBEDO, MATERIAL_FIFTH_MAP, MATERIAL_LIGHTMAP, MATERIAL_PAD_MASK, MATERIAL_SIXTH_MAP, MATERIAL_WAVE_MAP, detail_sample, ge_level, grad_scale, material_sample, material_sample_grad, sample_at_slope_level, screen_levels, texlod_slope, uv_gradients};
 import package::types::{Lit, SunTerms, VertexOutput};
-import package::zone::{zone_aniso, zone_base_term, zone_glow, zone_sample, zone_set};
+import package::zone::{zone_aniso, zone_base_term, zone_glow, zone_growing, zone_sample, zone_set};
 
 // The largest finite half-precision float. The original's half registers turn the
 // `RCP` of a zero divisor into an infinity; it is held here instead, rather than
@@ -211,18 +211,27 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     in.lit_light.x = select(raw.lit_light.x, 1.0, lit_by_rig != 0.0);
     in.tangent = select(raw.tangent, vec4<f32>(0.0), tangents_present == 0.0);
     // **2048's `zonefc06_colour_emissive_scalar` surface**, a vertex that names its
-    // slot in `colour.a` (`mesh::rcs::psp2::ZONE_COLOUR_ALPHA`) while the Zone table
+    // slot in `colour.a` (`mesh::rcs::psp2::zone_tags::ZONE_COLOUR_ALPHA`) while the Zone table
     // authors the stage's colours: `Colour * (ambient + sun * sat(N.L) + Emissive)`,
     // the arithmetic of the material's unlightmapped fragment programs, in the
     // gamma domain they run in (`docs/formats/2048-material-params.md`, "The Zone
-    // surface"). Fog and shadow are applied by the caller, as for every surface.
+    // surface"). Fog is applied by the caller, as for every surface. No craft shadow falls here:
+    // the Zone programs bind no occlusion map (`docs/rendering/2048-zone-composite.md`).
     if scene.zone.stage_light[0].w > 0.5 && raw.colour.a > 1.5 {
+        // 2048's own Zone composite reads the target as display values (`stage_light[0].w` 2).
+        (*sun).exempt = 1.0;
+        let linear_stage = select(linear_out, 0.0, scene.zone.stage_light[0].w > 1.5);
+        // `mesh::rcs::psp2::zone_tags::ZONE_GROWING_ALPHA`.
+        if raw.colour.a > 9.5 {
+            let grown = zone_growing(raw.texcoord, raw.normal, in.slots, raw.world);
+            return vec4<f32>(mix(grown, decode(grown), linear_stage), 1.0);
+        }
         let slot = clamp(i32(round(raw.colour.a)) - 2, 0, 7);
         let stage = scene.zone.stage_colours[slot];
         let up = normalize(raw.normal);
         let sat_ndl = max(dot(up, normalize(scene.zone.stage_light[2].xyz)), 0.0);
         let lit = stage.rgb * (scene.zone.stage_light[0].xyz + scene.zone.stage_light[1].xyz * sat_ndl + vec3<f32>(stage.w));
-        return vec4<f32>(mix(lit, decode(lit), linear_out), 1.0);
+        return vec4<f32>(mix(lit, decode(lit), linear_stage), 1.0);
     }
     let zone_on = select(0.0, scene.zone.enabled, zone_race != 0.0);
     // **A chunk a Zone race draws on its plain program** (`slots::ZONE_PLAIN`, the speed and weapon

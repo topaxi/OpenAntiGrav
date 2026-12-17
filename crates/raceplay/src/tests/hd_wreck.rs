@@ -202,3 +202,33 @@ fn the_hd_family_alone_hands_its_blast_twice_the_wrecks_velocity() {
         assert_eq!(factor(title), None);
     }
 }
+
+/// A craft that flies its own hull in a Zone race takes the ordinary destroy sequence, with the
+/// Zone twin of the blast; outside Zone the twin is not played.
+#[test]
+fn a_native_zone_craft_is_wrecked_with_the_zone_blast() {
+    let blasts = |mode: Mode, trigger: Trigger| {
+        let mut setup = setup(hulled_handling());
+        setup.destroyed = DestroyedCraft {
+            zone_end: None,
+            ..DestroyedCraft::HD_VITA
+        };
+        setup.mode = mode;
+        setup.start_position = Some(oag_vex::track::StartPosition {
+            position: [0.0, 0.0, 0.0],
+            left: [0.0, 0.0, -1.0],
+            up: [0.0, 1.0, 0.0],
+            forward: [1.0, 0.0, 0.0],
+        });
+        let view = crate::tests::fixture_view();
+        let mut race = Race::start(setup, view, crate::extensions::Prepared::default());
+        race.view.wreck_fx = WreckFx::new(vec![Vec::new(); 4]);
+        race.view.handles.insert(trigger, effect(trigger));
+        race.core.sim.world.ships[0].physics.craft_state = CraftState::Destroyed;
+        race.view.advance_craft_flashes(&race.core);
+        race.wreck_fx_started_for_tests()
+    };
+    assert_eq!(blasts(Mode::Zone, Trigger::ZoneWreckExplosion), 1);
+    assert_eq!(blasts(Mode::SingleRace, Trigger::ZoneWreckExplosion), 0);
+    assert_eq!(blasts(Mode::SingleRace, Trigger::WreckExplosion), 1);
+}

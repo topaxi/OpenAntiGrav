@@ -704,6 +704,13 @@ pub struct Readout {
     /// original starts it at: the mode object zeroes its counter in the
     /// constructor and the first step happens ten seconds in.
     pub zone: u32,
+    /// Seconds into the current zone, Zone mode only.
+    pub zone_seconds: f32,
+    /// Whether the zone before this one was cleared without touching a wall.
+    pub last_zone_perfect: bool,
+    /// The zone a 2048 campaign event asks for, which its HUD counts towards; `None` in a race
+    /// with no target.
+    pub zone_target: Option<u32>,
     /// Zone mode's score.
     pub score: i32,
     /// Which rung of the Zone escalation ladder the race is on.

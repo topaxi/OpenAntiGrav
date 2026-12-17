@@ -1,0 +1,18 @@
+//! How a vertex of a 2048 Zone circuit names its surface: the tags `build` and the race loader
+//! write into `Vertex::colour` and `shade.wesl` reads.
+
+/// The vertex colour of a `fc01_dummy` submesh before the loader knows the
+/// fog: negative components no authored colour has. `oag_raceplay` replaces it
+/// with the circuit's `fogColour`; one left in place is drawn black.
+pub const FOG_FLAT: [f32; 4] = [-1.0, -1.0, -1.0, 1.0];
+
+/// A `Zone_Colour<k>` vertex carries `colour.a = ZONE_COLOUR_ALPHA + k`
+/// (`k` in `1..=8`, so `2.0..=9.0`): the shader reads the showing stage's
+/// colour for slot `k` from `Zone::stage_colours` and keeps the vertex's own
+/// rgb, the material's authored colour, where the stage table gives none.
+pub const ZONE_COLOUR_ALPHA: f32 = 1.0;
+
+/// The `colour.a` of a `fc01_dummy` vertex a native Zone race paints: the shader draws 2048's
+/// growing surface there (`mesh_render::Zone::growing_palette`). `oag_raceplay` writes it over
+/// [`FOG_FLAT`] where the stage table authors the paint.
+pub const ZONE_GROWING_ALPHA: f32 = 10.0;

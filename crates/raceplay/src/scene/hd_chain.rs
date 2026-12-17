@@ -133,6 +133,13 @@ pub(super) fn store(
 }
 
 impl Scene {
+    /// The Zone constants 2048's composite draws with, or `None` on every other race: the stage
+    /// table authors the outline, and the circuit runs the `wo_*` chain.
+    pub(super) fn zone_composite(&self) -> Option<oag_post::wo_composite::Zone> {
+        self.wo.as_ref()?;
+        self.zone_grade.as_ref()?.composite()
+    }
+
     /// The scene target the race pass draws into under any post chain,
     /// or `None` when it draws straight into the caller's view.
     pub(super) fn linear_scene_view(&self) -> Option<&wgpu::TextureView> {

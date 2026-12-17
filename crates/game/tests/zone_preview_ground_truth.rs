@@ -103,7 +103,8 @@ fn check(
         .iter()
         .flat_map(|team| team.craft_liveries(title.race, mode))
         .collect();
-    let craft = oag_livery::entry::own_craft(title.race.ships(), mode).expect("an own craft");
+    let craft =
+        oag_livery::entry::own_craft(title.race.ships_for("Feisar"), mode).expect("an own craft");
     let key = craft.livery_key().expect("a livery key");
     let word = oag_livery::entry::craft_label(mode);
     let mut checked = 0;
@@ -229,6 +230,41 @@ fn vita_2048_zone_preview_wears_the_livery_the_race_does() {
         );
         assert_eq!(checked, 12, "{mode:?}");
     }
+    // A native team previews its picked craft in the paint the race gives it.
+    let blob = archives
+        .read_name(oag_2048::TITLE.plugin_definition)
+        .expect("teams definition");
+    let xml = oag_tables::fexml::text(&blob).expect("the definition reads");
+    let teams = oag_raceplay::catalogue::teams(&xml);
+    let native = teams.iter().filter(|team| team.id.ends_with("2048"));
+    let mut checked = 0;
+    for team in native {
+        let paint = oag_game::preview::variant::Folders {
+            own: "textures_1".to_string(),
+            worn: "textures_4".to_string(),
+            fall_back: true,
+        };
+        assert_eq!(
+            oag_game::preview::variant::picked_folders(
+                oag_2048::TITLE,
+                team,
+                Mode::Zone,
+                false,
+                "2"
+            ),
+            Some(paint),
+            "{}",
+            team.id
+        );
+        assert_eq!(
+            oag_game::preview::own_craft_entry(oag_2048::TITLE, &team.id, Mode::Zone),
+            None,
+            "{}: the picked craft is the one previewed",
+            team.id
+        );
+        checked += 1;
+    }
+    assert_eq!(checked, 5);
 }
 
 #[test]

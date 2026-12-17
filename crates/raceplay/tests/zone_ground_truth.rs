@@ -857,7 +857,7 @@ fn every_titles_zone_craft_resolves_and_is_not_the_race_hull() {
                 );
                 assert!(zoning.contains(ship), "{name}: {zoning} should name {ship}");
             }
-            oag_title::ZoneCraft::PlayerShip => {
+            oag_title::ZoneCraft::PlayerShip { .. } => {
                 unreachable!("{name}: no title this sweep covers flies the player's own ship")
             }
         }

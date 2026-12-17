@@ -97,8 +97,9 @@ pub fn own_craft_folders(
 }
 
 /// The livery folders the picker's selected team paints its preview hull from: a Zone race's
-/// ([`own_craft_folders`]) where the row is fixed (`fixed_livery`, the mode's one hull), else the selected
-/// variant's ([`livery_folders`]). The `--menu-page` still and the live screen's read take it, so
+/// ([`own_craft_folders`]) where the mode fixes the paint, on its one hull (`fixed_livery`) or on the
+/// picked craft's ([`oag_title::ZoneCraft::PlayerShip`]), else the selected variant's
+/// ([`livery_folders`]). The `--menu-page` still and the live screen's read take it, so
 /// neither can drop the Zone paint alone.
 #[must_use]
 pub fn picked_folders(
@@ -108,7 +109,9 @@ pub fn picked_folders(
     fixed_livery: bool,
     variant: &str,
 ) -> Option<Folders> {
-    if fixed_livery {
+    let flies_the_pick = oag_livery::entry::own_craft(title.race.ships_for(&team.id), mode)
+        .is_some_and(oag_title::ZoneCraft::flies_the_pick);
+    if fixed_livery || flies_the_pick {
         own_craft_folders(title, team, mode)
     } else {
         livery_folders(

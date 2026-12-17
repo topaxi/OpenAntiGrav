@@ -33,6 +33,10 @@ struct Params {
     // The scene blur's amount `a` (0x8151c6a0): 0 on a race frame.
     scene_blur: f32,
     _pad2: vec2<f32>,
+    // `zoneEdgeColour`; `w` is 1 where wo_composite_zone_fp takes the race composite's place.
+    zone_edge: vec4<f32>,
+    // `luminanceFactor`, which a Zone race's stage table authors.
+    luminance: vec4<f32>,
 }
 
 // One picture's exposure, kept from frame to frame.
@@ -45,7 +49,8 @@ struct State {
     _pad: f32,
 }
 
-// `luminanceFactor`, seeded at 0x816af030/0x816af040.
+// `luminanceFactor`, seeded at 0x816af030/0x816af040: the race composite's. The gate reads
+// `params.luminance`, the same three numbers outside a Zone race.
 const LUMINANCE: vec3<f32> = vec3<f32>(0.3, 0.59, 0.11);
 
 @group(0) @binding(0) var source_tex: texture_2d<f32>;
@@ -130,7 +135,7 @@ fn fs_gate(in: VertexOutput) -> @location(0) vec4<f32> {
         + textureSampleLevel(source_tex, source_sampler, scene_tap(uv + vec2<f32>(d.x, -d.y)), 0.0).rgb
         + textureSampleLevel(source_tex, source_sampler, scene_tap(uv + vec2<f32>(-d.x, d.y)), 0.0).rgb
         + textureSampleLevel(source_tex, source_sampler, scene_tap(uv + d), 0.0).rgb;
-    let lg = dot(s, LUMINANCE * 0.25);
+    let lg = dot(s, params.luminance.xyz * 0.25);
     let k = exposed.exposure * clamp(lg - params.bloom_gate, 0.0, 1.0);
     return vec4<f32>(k * k * s, lg * 0.25);
 }
@@ -176,6 +181,9 @@ fn fs_blur_second(in: VertexOutput) -> @location(0) vec4<f32> {
 // from the mesh (`vs_vignette`).
 @fragment
 fn fs_composite(in: VignetteOutput) -> @location(0) vec4<f32> {
+    if params.zone_edge.w > 0.5 {
+        return vec4<f32>(zone_composite(in.uv), 1.0);
+    }
     let main = textureSampleLevel(source_tex, source_sampler, scene_uv(in.uv), 0.0).rgb;
     let bloom = textureSampleLevel(bloom_tex, source_sampler, quarter_uv(in.uv), 0.0).rgb;
     let e = exposed.exposure * max(main, vec3<f32>(0.0));
@@ -183,6 +191,32 @@ fn fs_composite(in: VignetteOutput) -> @location(0) vec4<f32> {
     let t = VIGNETTE_TINT * in.w;
     let v = vec3<f32>(1.0) - t * t;
     return vec4<f32>(sqrt(e * l / (1.0 + l) + params.bloom_factor * bloom) * v, 1.0);
+}
+
+// wo_composite_zone_vp's two taps, one Vita pixel right and one below, and
+// wo_composite_zone_fp's bias on the edge strength (`law::ZONE_EDGE_*`).
+const ZONE_EDGE_TAPS: vec2<f32> = vec2<f32>(0.00104141235, 0.00183868408);
+const ZONE_EDGE_BIAS: f32 = -0.0999755859375;
+const ZONE_RING: f32 = 0.75;
+
+// wo_composite_zone_fp, for a Zone race on one of 2048's own circuits
+// (docs/rendering/2048-zone-composite.md): the scene holds display values there, so there is no
+// exposure, tone curve, root or vignette. An outline in the edge colour, the bloom, then the
+// channels rotated towards the corners:
+//   e = clamp(sum(|right - main| + |below - main|) * zoneEdgeColour + bias, 0, 1)
+//   c = main + e + BloomFactor * bloom,   out = mix(c, c.yzx, w * w) + screenTint
+// `w` is the mesh's third texture coordinate, a fan from 0 at the centre to 0.75 at the middle
+// of an edge, and the tint reads 0 live. `alphaTex` is empty, as in fs_composite.
+fn zone_composite(uv: vec2<f32>) -> vec3<f32> {
+    let main = textureSampleLevel(source_tex, source_sampler, scene_uv(uv), 0.0).rgb;
+    let right = textureSampleLevel(source_tex, source_sampler, scene_uv(uv + vec2<f32>(ZONE_EDGE_TAPS.x, 0.0)), 0.0).rgb;
+    let below = textureSampleLevel(source_tex, source_sampler, scene_uv(uv + vec2<f32>(0.0, ZONE_EDGE_TAPS.y)), 0.0).rgb;
+    let bloom = textureSampleLevel(bloom_tex, source_sampler, quarter_uv(uv), 0.0).rgb;
+    let strength = dot(abs(right - main) + abs(below - main), vec3<f32>(1.0));
+    let edge = clamp(strength * params.zone_edge.rgb + ZONE_EDGE_BIAS, vec3<f32>(0.0), vec3<f32>(1.0));
+    let c = main + edge + params.bloom_factor * bloom;
+    let clip = uv * 2.0 - 1.0;
+    return mix(c, c.yzx, ZONE_RING * ZONE_RING * dot(clip, clip));
 }
 
 // The scene blur (`PostFx_SceneBlur`, 0x8103b632, what a 2048 pause screen's `<SceneBlur>`

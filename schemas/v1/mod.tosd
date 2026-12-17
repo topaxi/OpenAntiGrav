@@ -238,6 +238,7 @@ allowedvalues = [
     "wreck-node",
     "wreck-sparks",
     "wreck-explosion",
+    "zone-wreck-explosion",
     "wreck-big-node",
     "wreck-debris",
     "wreck-smoke",

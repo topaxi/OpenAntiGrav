@@ -413,10 +413,11 @@ fn the_shadow_hull_is_the_shape_of_the_ship_it_belongs_to() {
 
 /// The silhouettes a race load on `source` hands the `blob` tier, and the
 /// load report's lines about them.
-fn silhouettes(source: &std::path::Path, mode: oag_race::Mode) -> Silhouettes {
+fn silhouettes(source: &std::path::Path, mode: oag_race::Mode, team: Option<&str>) -> Silhouettes {
     let loaded = race::load(&race::Options {
         source: source.display().to_string(),
         mode,
+        team: team.map(str::to_string),
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -454,7 +455,7 @@ fn l1(a: &[u32], b: impl Iterator<Item = u32>) -> u32 {
     a.iter().zip(b).map(|(x, y)| x.abs_diff(y)).sum()
 }
 
-/// A Zone race on Wipeout 2048 and the Omega Collection gives every slot the
+/// A Zone race of an HD-era craft on Wipeout 2048 and the Omega Collection gives every slot the
 /// Zone craft's own `Ambient_Shadow` - the one silhouette either title ships -
 /// and it is the image HD ships for the same craft: the same size, coverage in
 /// the red channel, and the same row order, so no flip is needed (unlike
@@ -470,7 +471,7 @@ fn zone_craft_blob_shadow_is_the_discs_own_on_2048_and_omega() {
     let Some(hd) = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso") else {
         return;
     };
-    let hd_zone = silhouettes(&hd, oag_race::Mode::Zone);
+    let hd_zone = silhouettes(&hd, oag_race::Mode::Zone, None);
     let reference = &hd_zone.images[0];
     assert!(!reference.generated, "HD's zone craft ships its own");
     let profile = row_profile(reference);
@@ -486,7 +487,7 @@ fn zone_craft_blob_shadow_is_the_discs_own_on_2048_and_omega() {
         let Some(path) = oag_testdata::exact(source) else {
             continue;
         };
-        let zone = silhouettes(&path, oag_race::Mode::Zone);
+        let zone = silhouettes(&path, oag_race::Mode::Zone, Some("Feisar"));
         assert!(!zone.images.is_empty(), "{source}: a grid");
         for (slot, image) in zone.images.iter().enumerate() {
             assert!(!image.generated, "{source} slot {slot}: the disc's own");
@@ -514,7 +515,7 @@ fn zone_craft_blob_shadow_is_the_discs_own_on_2048_and_omega() {
         );
 
         // Outside Zone mode these titles' own craft ship none.
-        let race = silhouettes(&path, oag_race::Mode::SingleRace);
+        let race = silhouettes(&path, oag_race::Mode::SingleRace, None);
         assert!(
             race.images.iter().all(|image| image.generated),
             "{source}: no native craft has a silhouette on the disc"
