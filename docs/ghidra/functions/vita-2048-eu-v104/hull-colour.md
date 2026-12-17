@@ -913,6 +913,13 @@ The multiplier of line 55 is the uniform `Refbrightness` (`sa12.x`). The materia
 power`, 15 on Ubermall) and `0x6d` takes `+0x44c * +0x458` (`Chrome ship reflect scale`). `FUN_812c9a00`, the ship's model loader, writes that byte as
 `skin == 2`, the chrome livery `Unlock_Chrome_Skins` gives (85); ours does not draw the chrome terms.
 
+**`2048_ship_paint_matt` is not unlit in a race.** The race program of v1.04's file and `detonator_diffuse_vcol`'s are the same program as
+`diffuse_vcol`'s (shader census key `6a5fc5248fbf0b28`: `ibl`, `liveLighting0diffuse`, `occlusionMap`), 456 chunks of the craft against `diffuse_vcol`'s 108; the
+"unlit" row of "The families read" is the base file's. Confidence 85. Not wired: ours still draws both without the occlusion colour.
+
+Two circuits carry a ship material: Sol 2's flying taxis and one moving part of Chenghou Project use `diffuse_with_specular_from_alpha_n`. They take the gloss
+lane and the normal map like a hull, but no probe row is bound for scenery, so they draw no reflection.
+
 Wired: `hull_program` (`psp2/vita_slots.rs`), `VITA_FAMILIES` and the `Normal_Map` row of `psp2/normal_map.rs`.
 Tests: `psp2_hull_vertex_colour_ground_truth::the_hd_lineage_hull_draws_its_own_programs`,
 `vita_hull_albedo_lit_path::an_hd_lineage_paint_takes_its_own_exponent_and_its_gloss_from_the_alpha`.
