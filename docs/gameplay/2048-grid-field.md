@@ -131,7 +131,8 @@ events' objects), so one that authors no craft keeps eight.
 **Ours:** the campaign load takes the field from the event's named craft
 (`oag_raceplay`'s `spawn::authored_rivals`) and lays a short field from the front
 (`spawn::front_anchored`), the Head to Head rule. The lone rival flies the
-pilot drawn for it. Both titles, one load. Grading, XP and medals read the
+pilot drawn for it (Head to Head, whose lone opponent is stored under the grid
+slot, still flies the balanced pilot). Both titles, one load. Grading, XP and medals read the
 place and kills, none of which assumes eight craft.
 
 ## What ours does

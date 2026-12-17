@@ -572,7 +572,7 @@ impl Race {
                 let slot = slot_index as u32 + 1;
                 // The pilot is drawn for that slot and read by ship index, which an
                 // authored field keys it by. Head to Head still stores it under the
-                // slot (`handover/gameplay/2048-grid-field-open.md`).
+                // slot (`docs/gameplay/2048-grid-field.md`, "The two one-rival events").
                 let pilot_key = if authored_rivals.is_some() {
                     ship_index
                 } else {
