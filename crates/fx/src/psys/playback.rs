@@ -282,6 +282,14 @@ impl Stage {
         }
     }
 
+    /// The scale [`Self::set_ride_scale`] gave an instance, for tests; `None` on a stale handle.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn ride_scale(&self, playing: Playing) -> Option<f32> {
+        self.instance(playing)
+            .map(|instance| instance.system.ride_scale)
+    }
+
     /// Sets whether an instance's particles draw at its live severity - see
     /// [`System::set_draws_live_severity`]. A no-op on a stale handle.
     pub fn set_draws_live_severity(&mut self, playing: Playing, live: bool) {

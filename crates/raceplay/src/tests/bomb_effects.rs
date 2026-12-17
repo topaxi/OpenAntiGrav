@@ -93,6 +93,7 @@ fn the_glow_gives_way_to_the_fast_one_past_its_time() {
     race.view.advance_projectile_flares(&race.core);
     race.view.advance_stage(dt);
     let slow = race.view.projectile_flare[0].expect("the glow rides");
+    assert_eq!(race.view.stage.ride_scale(slow), Some(0.9));
     let up = banked() * Vec3::Y;
     let worn = frames(&race, Trigger::BombGlow);
     assert_eq!(worn.len(), 1);
