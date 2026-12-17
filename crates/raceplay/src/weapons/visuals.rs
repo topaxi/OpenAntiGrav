@@ -7,6 +7,8 @@
 //! are in `race/tests/weapons.rs` and `race/tests/scene.rs`, alongside the
 //! rest of the weapon-visuals coverage.
 
+#[cfg(feature = "view")]
+mod bomb_fx;
 mod cannon;
 mod flares;
 mod flash;
@@ -737,6 +739,9 @@ impl RaceView {
         // render-side pool, the same shape as the Plasma's own three above.
         if kind == oag_tables::weapons::Weapon::Bomb {
             self.spawn_bomb_blast_model(at, orientation);
+            if let Some(law) = self.bomb_effects {
+                return self.play_bomb_blast(core, law, at, orientation, age_ticks);
+            }
         }
         // HD's Missile explosion model: entered only when the missile reaches
         // a craft, at that craft - `missile_blast`.
@@ -1156,11 +1161,8 @@ impl RaceView {
     /// need re-triggering to outlast it.
     ///
     /// **Gated on the weapon specifically, not on "any live projectile".**
-    /// A Mine or a Bomb has no flare at all in the source. Matching on
-    /// `kind.is_none()` alone would attach the Rocket's looping flare to a
-    /// mine or a bomb the instant it was laid - a fire riding a charge from
-    /// the moment it landed rather than from its detonation, which
-    /// [`crate::RaceView::ignite_blast`] is the only thing that plays.
+    /// Matching on `kind.is_none()` alone would attach the Rocket's looping
+    /// flare to a mine or a bomb the instant it was laid.
     ///
     /// A projectile that stops riding a flare **releases** it, not kills it
     /// (`Psys_ReleaseHandle` with `now != 0`, which `RocketPool_Update`,
@@ -1189,7 +1191,7 @@ impl RaceView {
             .get(Trigger::PlasmaFlare)
             .is_some_and(|effect| effect.rides_owner_frame);
         for (slot, projectile) in core.sim.world.projectiles.slots.iter().enumerate() {
-            let name = flare_effect_for(projectile.kind);
+            let name = self.flare_due(slot, projectile);
             let (primary, orbiting) = match projectile.kind {
                 Some(oag_tables::weapons::Weapon::Missile) => {
                     let age = oag_weapons::projectile::MAX_FLIGHT_SECONDS - projectile.lifetime;
@@ -1253,7 +1255,7 @@ impl RaceView {
             // A shot first drawn mid-flight (a network client learns of another person's
             // fire late) is given its effect where it was fired from, and the effect is aged
             // along the flight below: `docs/networking/README.md`, "A fire seen late".
-            let late = late_attach(projectile, core.sim.dt);
+            let late = self.late_flare(projectile, core.sim.dt);
             let back = late.map_or(Vec3::ZERO, |(_, back)| back);
             let fresh = self.projectile_flare[slot].is_none();
             let fresh_orbit = self.projectile_flare_orbit[slot].is_none();
@@ -1273,6 +1275,7 @@ impl RaceView {
                 self.stage
                     .set_ride_scale(instance, plasma_ride_scale(projectile.kind));
             }
+            self.pose_bomb_glow(slot, projectile);
             // The Rocket's flare frame is its own basis turned `-pi/2` about
             // row 0, so the emitter's `+Y` is the velocity - measured live,
             // `rocket-visuals.md`. Every other rider

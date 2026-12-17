@@ -6,10 +6,12 @@
 //! `docs/architecture/adr/0006-no-copyrighted-content.md`. The read is
 //! `docs/ghidra/functions/vita-2048-eu-v104/weapon-ribbons.md`.
 
+use oag_core::math::{Quat, Vec3};
 use oag_fx::rocket_smoke::OpacityRamp;
 use oag_gameplay::{InputSnapshot, PlayerInputs};
 use oag_raceplay as race;
 use oag_tables::weapons::Weapon;
+use oag_title::Trigger;
 
 /// The tick the first shot is fired on, after the countdown.
 const FIRE: u64 = 421;
@@ -179,6 +181,10 @@ fn a_2048_leach_beam_lays_its_launch_element_while_the_ball_flies() {
         race.tick(&PlayerInputs::single(InputSnapshot::EMPTY));
     }
     check_a_held_ball_grows_and_goes(&mut race);
+    check_a_bombs_effects(&mut race);
+    check_a_hit_smokes_by_the_shield_left(&mut race);
+    let sparks = race.damage_smokes_started_for_tests();
+    let mut drained = 0;
     assert!(race.core.sim.force_leach_lock(0, 1), "a locked beam arms");
     let (mut laid_ticks, mut after_ball) = (0, false);
     let mut balls = std::collections::BTreeMap::new();
@@ -189,6 +195,7 @@ fn a_2048_leach_beam_lays_its_launch_element_while_the_ball_flies() {
         race.core.sim.world.ships[1].physics.body.position = body.position + body.forward() * 40.0;
         race.tick(&PlayerInputs::single(InputSnapshot::EMPTY));
         bursts.check(&race);
+        drained = drained.max(race.damage_smokes_started_for_tests() - sparks);
         let (on_beams, _, particles) = race.leach_balls_for_tests();
         let Some(beam) = race.core.sim.world.leach_beams.iter().flatten().next() else {
             continue;
@@ -232,10 +239,97 @@ fn a_2048_leach_beam_lays_its_launch_element_while_the_ball_flies() {
     }
     assert_eq!(race.leach_bursts_for_tests(), [1, 2, 1]);
     assert!(
+        drained > 0
+            && !race
+                .effect_places_for_tests(Trigger::LeachHitSpark)
+                .0
+                .is_empty(),
+        "a drained craft shows no hit spark"
+    );
+    assert!(
         bursts.particles.iter().all(|most| *most > 0),
         "a burst with no particles: {:?}",
         bursts.particles
     );
+}
+
+/// A laid Bomb wears `WO_BOMB_HALO`, past 18 s `WO_BOMB_HALO_FAST` alone, and its blast raises
+/// the ring 2.75 under itself along the bomb's up and the rays at itself, on one tick.
+fn check_a_bombs_effects(race: &mut race::Race) {
+    let idle = PlayerInputs::single(InputSnapshot::EMPTY);
+    let at = race.core.sim.world.ships[0].physics.body.position + Vec3::new(0.0, 40.0, 0.0);
+    let pose = Quat::from_rotation_z(0.5);
+    let up = pose * Vec3::Y;
+    let seen = |race: &race::Race, trigger, at: Vec3| {
+        let (places, live) = race.effect_places_for_tests(trigger);
+        (places.iter().any(|place| place.distance(at) < 0.01), live)
+    };
+    assert!(
+        race.core
+            .sim
+            .world
+            .projectiles
+            .lay(Weapon::Bomb, at, 7, 20.0, pose),
+        "a free slot"
+    );
+    for _ in 0..30 {
+        race.tick(&idle);
+    }
+    let (worn, live) = seen(race, Trigger::BombGlow, at);
+    assert!(worn && live > 0, "the glow: {worn}, {live} particles");
+    assert_eq!(seen(race, Trigger::BombGlowFast, at), (false, 0));
+    for shot in &mut race.core.sim.world.projectiles.slots {
+        if shot.kind == Some(Weapon::Bomb) && shot.position == at {
+            shot.age = 18.0;
+        }
+    }
+    for _ in 0..30 {
+        race.tick(&idle);
+    }
+    let (worn, live) = seen(race, Trigger::BombGlowFast, at);
+    assert!(worn && live > 0, "the fast glow: {worn}, {live} particles");
+
+    let home = race.core.sim.world.ships[1].physics.body;
+    race.core.sim.world.ships[1].physics.body.position = at;
+    race.tick(&idle);
+    race.core.sim.world.ships[1].physics.body = home;
+    assert!(
+        seen(race, Trigger::BombSmokering, at - up * 2.75).0,
+        "the ring: {:?}, due at {}",
+        race.effect_places_for_tests(Trigger::BombSmokering),
+        at - up * 2.75
+    );
+    assert!(seen(race, Trigger::BombRays, at).0, "the rays' place");
+    race.tick(&idle);
+    assert!(seen(race, Trigger::BombRays, at).1 > 0, "no rays live");
+}
+
+/// `0x81271a50`: above 70 one mild smoke, above 40 one moderate, under it the critical one and
+/// the moderate beside it.
+fn check_a_hit_smokes_by_the_shield_left(race: &mut race::Race) {
+    let mut smokes = |shield: f32| {
+        let before = race.damage_smokes_started_for_tests();
+        race.core.sim.world.ships[1].physics.shield = shield;
+        race.core.sim.world.ships[1].physics.shield_pickup_timer = 0.0;
+        race.force_weapon_hit(1);
+        let started = race.damage_smokes_started_for_tests() - before;
+        let live = |trigger| !race.effect_places_for_tests(trigger).0.is_empty();
+        let seen = [
+            Trigger::DamageMild,
+            Trigger::DamageModerate,
+            Trigger::DamageCritical,
+        ]
+        .map(live);
+        (started, seen)
+    };
+    // The blast that came before left a state of its own: each shield here changes it.
+    let (started, seen) = smokes(55.0);
+    assert_eq!((started, seen[1]), (1, true), "moderate");
+    let (started, seen) = smokes(90.0);
+    assert_eq!((started, seen[0]), (1, true), "mild");
+    let (started, seen) = smokes(20.0);
+    assert_eq!((started, seen[2]), (2, true), "critical");
+    race.core.sim.world.ships[1].physics.shield = 90.0;
 }
 
 /// A craft that takes a LeachBeam carries a ball until 0.6 s after the weapon is gone
@@ -271,7 +365,6 @@ struct LeachBursts {
 
 impl LeachBursts {
     fn check(&mut self, race: &race::Race) {
-        use oag_title::Trigger;
         let raised = race.leach_bursts_for_tests();
         let ships = &race.core.sim.world.ships;
         let (shooter, target) = (

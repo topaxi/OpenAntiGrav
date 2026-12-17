@@ -85,6 +85,7 @@ mod look_back;
 mod mine_branch;
 mod prototype_abilities;
 
+mod bomb_effects;
 mod craft_blast_carry;
 #[cfg(feature = "extensions")]
 mod extension_picks;
@@ -504,6 +505,7 @@ pub(crate) fn fixture_view() -> ViewSetup {
         screen_flash: false,
         quake_flash: false,
         craft_blast_carry: false,
+        bomb_effects: None,
         absorb_burst: None,
         absorb_anchors: Vec::new(),
         hit_spark_anchors: Vec::new(),

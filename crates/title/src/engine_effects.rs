@@ -255,6 +255,12 @@ pub const BOMB_SMOKERING_EFFECT: &str = "WO_BOMB_SMOKERING";
 /// Pure's alone: Pulse's `Bomb_Init` is not read for it.
 pub const BOMB_GLOW_EFFECT: &str = "WO_BOMB_GLOW";
 
+/// [`Trigger::BombGlow`] on 2048, whose executable does not carry [`BOMB_GLOW_EFFECT`]'s name.
+pub const BOMB_HALO_EFFECT: &str = "WO_BOMB_HALO";
+
+/// [`Trigger::BombGlowFast`].
+pub const BOMB_HALO_FAST_EFFECT: &str = "WO_BOMB_HALO_FAST";
+
 /// A Disruptor bolt in flight, attached to the projectile's matrix:
 /// `Disruptor_Init` (`0x08859010`), fourcc `DIHE`, confidence 80. Pure's alone.
 pub const DISRUPTOR_HEAD_EFFECT: &str = "WO_DISRUPTOR_HEAD";

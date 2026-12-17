@@ -806,7 +806,10 @@ fn a_2048_wall_death_plays_the_discs_spark() {
         Some(r"data\art\published\DLC1\environments\zone_1\track.vex"),
         oag_2048::TITLE,
         &[
+            "WO_BOMB_RAYS",
             "WO_CANNON_SPARKS_DETONATOR",
+            "WO_DAMAGE_CRITICAL",
+            "WO_DAMAGE_MODERATE",
             "WO_QUAKE_DETONATOR",
             "WO_ROCKET_FLARE",
             "WO_SHIP_COLL_SPARK_DAMAGE",
@@ -826,7 +829,10 @@ fn an_omega_wall_death_plays_the_discs_spark() {
         None,
         oag_omega::TITLE,
         &[
+            "WO_BOMB_RAYS",
             "WO_CANNON_SPARKS_DETONATOR",
+            "WO_DAMAGE_CRITICAL",
+            "WO_DAMAGE_MODERATE",
             "WO_MINE_EXPLO",
             "WO_PLASMA_HEAD",
             "WO_PLASMA_LIGHTNING_COLLAPSE",
@@ -837,6 +843,7 @@ fn an_omega_wall_death_plays_the_discs_spark() {
             "WO_ROCKET_FLARE",
             "WO_SHIP_COLL_SPARK_DAMAGE",
             "WO_SHIP_COLL_SPARK_NODAMAGE",
+            "WO_SHIP_SPARK_DAMAGE_LEACHBEAM",
             "WO_WEAPON_ABSORB",
         ],
     );

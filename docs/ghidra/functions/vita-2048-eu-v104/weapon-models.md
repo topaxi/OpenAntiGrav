@@ -55,7 +55,7 @@ every file. Confidence 90 for each gate, static.
 | --- | --- | --- |
 | Plasma bolt's head, `HD_plasma_ball` | `Plasma_Construct`, `0x811fbb8c` | nothing in its place read |
 | Plasma explosion's ring, sphere, halo | `WeaponExplosions_Construct`, `0x8120a79c`, called by the one above only | `WO_PLASMA_LIGHTNING_EXPAND` alone |
-| Bomb's fireball, core, bloom disc, rings | `0x811d8fa2` and the Bomb's constructor `0x811fabf4`, from `0x811db0c4` | its effects (`WO_BOMB_SMOKERING`, `0x811da942`; `WO_BOMB_RAYS`, `0x811da602`, at age 0) |
+| Bomb's fireball, core, bloom disc, rings | `0x811d8fa2` and the Bomb's constructor `0x811fabf4`, from `0x811db0c4` | its effects, at the blast and on the laid Bomb ([bomb-and-hit-effects.md](bomb-and-hit-effects.md)) |
 | LeachBeam's ball | `0x811ebe80`, `0x811ebda8`, `0x811ec158` | `WO_LEACHBEAM_BALL` ([leach-balls.md](leach-balls.md)) |
 | Missile's two heads | `Missile_Construct`, `0x811f547e` | nothing ([weapon-ribbons.md](weapon-ribbons.md)) |
 

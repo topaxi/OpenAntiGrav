@@ -213,6 +213,7 @@ allowedvalues = [
     "mine-explo",
     "bomb-smokering",
     "bomb-glow",
+    "bomb-glow-fast",
     "disruptor-head",
     "disruptor-explo",
     "disruptor-launch",

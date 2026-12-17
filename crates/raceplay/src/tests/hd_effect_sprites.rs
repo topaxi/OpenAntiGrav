@@ -95,19 +95,28 @@ fn only_hd_lists_effects_whose_gtf_sprites_play() {
 /// Plasma blast's two lightning effects (`ps3-hdfury-eu/plasma.md`, "The pairs"), the Rocket's
 /// craft blast (`docs/rendering/particle-fill.md`, "The trails start on the blast's
 /// hemisphere") and the Bomb's smoke ring and rays (`docs/rendering/particle-fill.md`, "The
-/// Bomb's and the Missile's explosions paired"). 2048 and Omega list the EMP's wave alone, as
-/// HD's does (`detonator-emp.md`, "2048 and Omega draw it").
+/// Bomb's and the Missile's explosions paired"). 2048 and Omega list the EMP's wave as
+/// HD's does (`detonator-emp.md`, "2048 and Omega draw it"), and the Bomb's effects they raise
+/// themselves (`vita-2048-eu-v104/bomb-and-hit-effects.md`).
 #[test]
 fn the_extent_law_is_lifted_only_for_the_effects_each_title_lists() {
     use oag_title::engine_effects as n;
     assert!(oag_pulse::TITLE.effects.extents.is_empty());
+    assert_eq!(
+        oag_2048::TITLE.effects.extents,
+        [
+            n::DETONATOR_EMP_EFFECT,
+            n::BOMB_SMOKERING_EFFECT,
+            n::BOMB_RAYS_EFFECT,
+            n::BOMB_HALO_EFFECT,
+            n::BOMB_HALO_FAST_EFFECT,
+        ]
+    );
+    assert_eq!(
+        oag_omega::TITLE.effects.extents,
+        [n::DETONATOR_EMP_EFFECT, n::BOMB_RAYS_EFFECT]
+    );
     for title in [oag_2048::TITLE, oag_omega::TITLE] {
-        assert_eq!(
-            title.effects.extents,
-            [n::DETONATOR_EMP_EFFECT],
-            "{}",
-            title.name
-        );
         assert_eq!(
             title.effects.turbulence,
             [n::DETONATOR_EMP_EFFECT],
@@ -333,6 +342,9 @@ fn hd_2048_and_omega_list_their_streak_effects_for_the_bar_draws() {
             n::COLLISION_SPARK_EFFECT,
             n::NO_DAMAGE_COLLISION_SPARK_EFFECT,
             n::ROCKET_FLARE_EFFECT,
+            n::BOMB_RAYS_EFFECT,
+            n::DAMAGE_MODERATE_EFFECT,
+            n::DAMAGE_CRITICAL_EFFECT,
         ]
     );
     assert_eq!(
@@ -352,6 +364,10 @@ fn hd_2048_and_omega_list_their_streak_effects_for_the_bar_draws() {
             n::TRACK_BLAST_EFFECT,
             n::QUAKE_EFFECT,
             n::MINE_EXPLO_EFFECT,
+            n::LEACHBEAM_HIT_SPARK_EFFECT,
+            n::DAMAGE_MODERATE_EFFECT,
+            n::DAMAGE_CRITICAL_EFFECT,
+            n::BOMB_RAYS_EFFECT,
         ]
     );
     for title in [oag_2048::TITLE, oag_omega::TITLE] {

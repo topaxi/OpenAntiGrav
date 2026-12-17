@@ -111,15 +111,19 @@ pub enum Trigger {
     MineExplo,
     /// A Bomb's smoke ring.
     BombSmokering,
-    /// A laid Bomb's glow, riding it for as long as it lies (Pure).
+    /// A laid Bomb's glow, riding it for as long as it lies (Pure, 2048).
     BombGlow,
+    /// What replaces [`Self::BombGlow`] once the Bomb has lain for
+    /// [`BombEffects::fast_glow_after`] seconds (2048).
+    BombGlowFast,
     /// A Disruptor bolt in flight (Pure).
     DisruptorHead,
     /// A Disruptor bolt ending (Pure).
     DisruptorExplo,
     /// A Disruptor leaving the firing craft's `Ship Muzzle` node (Pure).
     DisruptorLaunch,
-    /// HD's Bomb detonation, 0.5 s in: the rays `0x001503d8` spawns once.
+    /// A Bomb detonation's rays, once: HD's 0.5 s in (`0x001503d8`), 2048's with the smoke
+    /// ring ([`Effects::bomb_effects`]).
     BombRays,
     /// A Cannon bolt's impact.
     CannonSparks,
@@ -203,7 +207,7 @@ pub enum Trigger {
 
 impl Trigger {
     /// Every trigger, in load order.
-    pub const ALL: [Self; 62] = [
+    pub const ALL: [Self; 63] = [
         Self::CollisionSpark,
         Self::CollisionSparkNoDamage,
         Self::HitSpark,
@@ -226,6 +230,7 @@ impl Trigger {
         Self::MineExplo,
         Self::BombSmokering,
         Self::BombGlow,
+        Self::BombGlowFast,
         Self::DisruptorHead,
         Self::DisruptorExplo,
         Self::DisruptorLaunch,
@@ -499,6 +504,10 @@ pub struct Effects {
     /// (Pulse copies the matrix with no velocity write) or is unread. See
     /// `docs/formats/pob.md`, "The blast carries the wreck's velocity".
     pub wreck_blast_carry: Option<WreckBlastCarry>,
+    /// How a Bomb's effects play on 2048's own events: the ring's drop, the rays on the ring's
+    /// tick, and the glow's swap. `None` plays the ring at the blast in the world's frame, and
+    /// leaves the rays to the title's own blast object.
+    pub bomb_effects: Option<BombEffects>,
     /// Whether the original's particle update walks its flipbooks: Pulse's frame advance,
     /// plus the emitter record's own spawn range and hold frame
     /// (`docs/ghidra/functions/ps3-hdfury-eu/particle-render.md`, "The atlas frame"). `None`
@@ -534,6 +543,20 @@ pub struct Effects {
 pub struct WreckBlastCarry {
     /// Times the wreck's own velocity.
     pub factor: f32,
+    /// Where this came from.
+    pub origin: Origin,
+}
+
+/// A Bomb's effects while it lies and as it detonates
+/// (`docs/ghidra/functions/vita-2048-eu-v104/bomb-and-hit-effects.md`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BombEffects {
+    /// How far under the blast the smoke ring starts, along the road's normal.
+    pub ring_drop: f32,
+    /// Seconds lain before [`Trigger::BombGlowFast`] replaces [`Trigger::BombGlow`].
+    pub fast_glow_after: f32,
+    /// The length of the rows of the bomb's matrix, which the glow's particles are placed through.
+    pub glow_frame: f32,
     /// Where this came from.
     pub origin: Origin,
 }
@@ -651,6 +674,7 @@ impl Effects {
         near_law: None,
         craft_blast_carry: None,
         wreck_blast_carry: None,
+        bomb_effects: None,
         flipbooks: None,
         mine_blast_recolour: None,
         size_ramps: None,

@@ -2374,12 +2374,11 @@ Both are `Title` data now (`oag_omega::TITLE`'s `Flare`, lane `engine-light-wire
 `front_faces_only` changes nothing visible on either still, because the flame is not
 visible at these two ticks.
 
-**Effect names located, triggers not.** `WO_SHIP_SPARK_DAMAGE_WEAPON`
-(`ShipCollisionFx_Trigger`, `0x01723ae0`, `kind 1`), `WO_DAMAGE_MILD`, `_MODERATE`
-and `_CRITICAL` (`FUN_016f3ef0`), `WO_WEAPON_ABSORB` (`FUN_01722810`, a per-ship object
-built by `FUN_01307560`), `WO_SHIP_SPARK_DAMAGE_LEACHBEAM` (`FUN_016f0f20`) and
-`WO_BOMB_RAYS` (`FUN_013594d0`, a 107 KB decompile). What raises each is unread, so none
-of HD's seven effect triggers is wired.
+**The hit and Bomb effects are read and wired** (2026-12-17): `WO_DAMAGE_MILD`, `_MODERATE` and
+`_CRITICAL` by the shield a hit leaves (`0x0173c810`), `WO_SHIP_SPARK_DAMAGE_LEACHBEAM` on every drain
+(`0x01738650`) and `WO_BOMB_RAYS` half a second into the blast (`0x01385830`)
+([bomb-and-hit-effects.md](../ghidra/functions/vita-2048-eu-v104/bomb-and-hit-effects.md#omega)).
+`WO_SHIP_SPARK_DAMAGE_WEAPON` and `WO_WEAPON_ABSORB` play by inheritance from HD.
 
 **2048 against Omega.** **Checked, applies, not wired** for the bodies:
 `data.psarc` ships the same names under `Data/Weapons/` and `Data/Weapons2048/`, with its

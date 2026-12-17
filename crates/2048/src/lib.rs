@@ -680,11 +680,9 @@ const EFFECTS: oag_title::Effects = {
         .without(Trigger::LeachbeamEnergy)
         // Both call sites ask for an HD-lineage mode first (`0x8120ada0`, `0x8120af60`).
         .without(Trigger::PlasmaLightningCollapse)
-        // The absorb burst and the Cannon's craft-hit spark are Wipeout HD's measured laws
-        // (`Trigger::ShieldAbsorb`, `Trigger::WeaponSpark` in `oag_hd::effects`), taken by
-        // inheritance: this title ships HD's `absorb` locators and `Ship Collision Fx`
-        // locators on every hull and authors both effect files, and its executable carries
-        // the same strings. The trigger sites are unread here
+        // The absorb burst is Wipeout HD's measured law (`Trigger::ShieldAbsorb` in
+        // `oag_hd::effects`), taken by inheritance: this title ships HD's `absorb` locators on
+        // every hull and authors the effect file, and its trigger site is unread here
         // (`docs/gameplay/weapon-lineage.md`).
         // The Detonator cannon round's wall death: this title's own `PulseBullet` update spawns
         // it on the last wall only, in HD's frame (`FUN_8120058c`).
@@ -711,10 +709,37 @@ const EFFECTS: oag_title::Effects = {
         )
         .with(
             Trigger::WeaponSpark,
-            EffectSpec::new(
-                engine_effects::WEAPON_SPARK_EFFECT,
-                Origin::InheritedFrom("Wipeout HD"),
-            ),
+            EffectSpec::new(engine_effects::WEAPON_SPARK_EFFECT, Origin::Measured),
+        )
+        // What a weapon hit leaves on a craft, HD's laws in this executable (`0x81271a50`,
+        // `0x81271e06`), and the Bomb's own effects; `bomb-and-hit-effects.md`.
+        .with(
+            Trigger::LeachHitSpark,
+            EffectSpec::new(engine_effects::LEACHBEAM_HIT_SPARK_EFFECT, Origin::Measured),
+        )
+        .with(
+            Trigger::DamageMild,
+            EffectSpec::new(engine_effects::DAMAGE_MILD_EFFECT, Origin::Measured),
+        )
+        .with(
+            Trigger::DamageModerate,
+            EffectSpec::new(engine_effects::DAMAGE_MODERATE_EFFECT, Origin::Measured),
+        )
+        .with(
+            Trigger::DamageCritical,
+            EffectSpec::new(engine_effects::DAMAGE_CRITICAL_EFFECT, Origin::Measured),
+        )
+        .with(
+            Trigger::BombRays,
+            EffectSpec::new(engine_effects::BOMB_RAYS_EFFECT, Origin::Measured),
+        )
+        .with(
+            Trigger::BombGlow,
+            EffectSpec::new(engine_effects::BOMB_HALO_EFFECT, Origin::Measured),
+        )
+        .with(
+            Trigger::BombGlowFast,
+            EffectSpec::new(engine_effects::BOMB_HALO_FAST_EFFECT, Origin::Measured),
         )
         // The LeachBeam's balls are an effect here, not HD's model (`leach-balls.md`).
         .with(
@@ -770,6 +795,9 @@ const EFFECTS: oag_title::Effects = {
         engine_effects::COLLISION_SPARK_EFFECT,
         engine_effects::NO_DAMAGE_COLLISION_SPARK_EFFECT,
         engine_effects::ROCKET_FLARE_EFFECT,
+        engine_effects::BOMB_RAYS_EFFECT,
+        engine_effects::DAMAGE_MODERATE_EFFECT,
+        engine_effects::DAMAGE_CRITICAL_EFFECT,
     ];
     // The collision sparks' class-7 `bits`, same section.
     effects.capped_bars = &[
@@ -778,8 +806,16 @@ const EFFECTS: oag_title::Effects = {
     ];
     // The EMP's wave spreads by the extent law over the road: this title's sweep feeds the
     // edges' distance over `100` into the instance, as HD's does. Its `SPARKS` author no speed
-    // and move by their noise force alone. Both lists are HD's, paired against HD only.
-    effects.extents = &[engine_effects::DETONATOR_EMP_EFFECT];
+    // and move by their noise force alone. Both lists are HD's, paired against HD only. The
+    // Bomb's ring and rays stand on the ring and shell their files author, as on HD, and its
+    // two halos, whose emitters are the same shell, with them.
+    effects.extents = &[
+        engine_effects::DETONATOR_EMP_EFFECT,
+        engine_effects::BOMB_SMOKERING_EFFECT,
+        engine_effects::BOMB_RAYS_EFFECT,
+        engine_effects::BOMB_HALO_EFFECT,
+        engine_effects::BOMB_HALO_FAST_EFFECT,
+    ];
     effects.turbulence = &[engine_effects::DETONATOR_EMP_EFFECT];
     effects.scenery = &[oag_title::engine_effects::MODESTO_STEAM_EFFECT];
     // `Particle_PushQuadBatch` and its twin
@@ -798,6 +834,14 @@ const EFFECTS: oag_title::Effects = {
     // "The blast carries the wreck's velocity").
     effects.wreck_blast_carry = Some(oag_title::WreckBlastCarry {
         factor: 2.0,
+        origin: Origin::Measured,
+    });
+    // `bomb-and-hit-effects.md`, "The Bomb": the drop at `0x811da942`, the swap at `0x811fb4b8`,
+    // the rows at `0x815200dc`.
+    effects.bomb_effects = Some(oag_title::BombEffects {
+        ring_drop: 2.75,
+        fast_glow_after: 18.0,
+        glow_frame: 0.9,
         origin: Origin::Measured,
     });
     // `ParticleManager_Construct` (`0x812a60a0`): 256 blocks of 32, shared by every effect, and

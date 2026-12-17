@@ -67,10 +67,10 @@ today after this change.
 | `WO_PLASMA_LIGHTNING_EXPAND/COLLAPSE` | (HD-only) | `0x00127cd0`, `0x00127770` (`plasma.md`) | yes |
 | `WO_LEACHBEAM_ABSORB` | (HD-only) | `0x00114a00`/`0x00114c78` (`weapons.md`) | yes |
 | `WO_BOMB_SMOKERING` | `NormalBombBlast_Start` `0x00151538` at the detonation, spawned through `RaceManager` with TOC `-0x2350` (`weapons.md`, 2026-10-07) | the blast's matrix | yes, Pulse-inherited; HD site read |
-| `WO_BOMB_RAYS` | `NormalBombBlast_Update` `0x001503d8` once, the first tick `age > 0.5` (`0x150fc8`, tag `'BORS'`, string TOC `-0x2374`) | the blast's matrix | **yes, HD only** (`Trigger::BombRays`, `bomb_blast::hd`) |
+| `WO_BOMB_RAYS` | `NormalBombBlast_Update` `0x001503d8` once, the first tick `age > 0.5` (`0x150fc8`, tag `'BORS'`, string TOC `-0x2374`) | the blast's matrix | yes (`Trigger::BombRays`, `bomb_blast::hd`); 2048 and Omega too ([bomb-and-hit-effects.md](../vita-2048-eu-v104/bomb-and-hit-effects.md)) |
 | `WO_LEACHBEAM_CHARGING`, `WO_ROCKET_FLARE`, `WO_ROCKET_EXPLO_TRACK`, `WO_MISSILE_HEAD/BOUNCE`, `WO_SHURIKEN_HEAD/BOUNCE`, `WO_PLASMA_HEAD`, `WO_CANNON_SPARKS`, `WO_QUAKE` | weapon visuals | slot in a weapon data table (third hop); `WO_LEACHBEAM_CHARGING` also loaded at `0x001134f0` | yes, Pulse-inherited, HD site unread |
 | `WO_LEACHBEAM_LAUNCH`, `_HIT_TARGET`, `_BREAK` | none | spawn functions named (`weapons.md`, 82/82/78); **no code xref reaches them**: their OPD entries `0x00875a90/80/78` are only referenced from the OPD run itself, so the caller is a vtable or table not found | no |
-| `WO_DAMAGE_MILD/MODERATE/CRITICAL` | none | `ShipDamageFx_Update` `0x002a17e8` off a weapon hit; thresholds 70 and 40 read, conf 72 | **yes, HD only** (`race::damage_fx`) |
+| `WO_DAMAGE_MILD/MODERATE/CRITICAL` | none | `ShipDamageFx_Update` `0x002a17e8` off a weapon hit; thresholds 70 and 40 read, conf 72 | yes (`raceplay::damage_fx`); 2048 and Omega too ([bomb-and-hit-effects.md](../vita-2048-eu-v104/bomb-and-hit-effects.md)) |
 | `WO_DAMAGE_ELECTRIC`, `WO_SHIP_DEATH_DAMAGE_PLUME` | none | the Zone-mask and `param_4 != 0` branches of the same function, unwired | no |
 | `WO_DEBRIS_FIRE` | none | one load, `0x0010c958`, unread | no |
 | `WO_DEBRIS_SPARKS`, `WO_NITRO_DEBRIS_SPARKS` | none | table slot, unread | no |
@@ -288,7 +288,8 @@ Lane `hd-impact`. Four corrections to "The damage smoke" above, each from the di
    its children (`+0x24`) and siblings (`+0x1b0`). So the previous state's smoke, particles
    and all, is gone the moment the next state's starts. "Sound handles ... the smoke is not
    released, it finishes" above is wrong on both counts. Confidence 82.
-2. **The smoke carries the craft's velocity over 60.** After each spawn, when the instance is
+2. **The smoke carries the craft's velocity over 60.** CRITICAL takes it **negated**: `0x002a1ae8`
+   subtracts it from zero (`vsubfp`), as 2048's `0x81271d1c` does (`vneg`), 85. After each spawn, when the instance is
    found (and outside the Zone mask), `0x002a1c18`..`0x002a1c4c` loads the body's velocity
    (`*(ship + 0x6944) + 0x190`), multiplies by the float at `0x008b2fac` (`1/60`) and hands it
    to `0x00283b40(instance, &v)`, the call the trail-hit effect and the contact spark make
@@ -551,9 +552,9 @@ HD Zone race already plays.
   2048 patch executable (`PCSF00007/patch-v104/eboot.elf`) and on both Omega
   executables finds `WO_DAMAGE_MILD`, `_MODERATE`, `_CRITICAL`, `_ELECTRIC`,
   `WO_SHIP_DEATH_DAMAGE_PLUME` and `WO_SHIP_SPARK_DAMAGE_LEACHBEAM` (Omega's patch
-  build carries `WO_DAMAGE_MILD` only as the `.POB` file name). **Checked, applies,
-  not wired**: the same names are authored, their triggers in those executables
-  are unread, and a string is not a trigger.
+  build carries `WO_DAMAGE_MILD` only as the `.POB` file name). Their triggers were read since
+  and all but `_ELECTRIC` are wired on both
+  ([bomb-and-hit-effects.md](../vita-2048-eu-v104/bomb-and-hit-effects.md)).
 - Both stay off by construction: `hit_sparks::throws_weapon_spark` is true for HD
   only, `only_hd_throws_the_cannon_craft_hit_spark` asserts it false for Pulse, Pure,
   2048 and Omega (mutation-checked), and a title with no anchors fires nothing.

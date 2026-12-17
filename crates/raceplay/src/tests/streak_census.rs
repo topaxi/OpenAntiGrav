@@ -70,6 +70,7 @@ fn exposure(trigger: Trigger) -> (u8, &'static str) {
         | T::MineExplo
         | T::BombSmokering
         | T::BombGlow
+        | T::BombGlowFast
         | T::DisruptorHead
         | T::DisruptorExplo
         | T::DisruptorLaunch
@@ -400,8 +401,8 @@ const SOURCES: &[Source] = &[
 /// new effect or a list edit, and wants the table read again.
 const EXPECTED: &[(&str, usize, usize, usize, usize)] = &[
     ("HD/Fury", 84, 1, 69, 41),
-    ("2048", 100, 2, 51, 43),
-    ("Omega", 209, 4, 115, 91),
+    ("2048", 100, 2, 51, 41),
+    ("Omega", 209, 4, 115, 84),
     ("Pure EU", 37, 0, 13, 8),
     ("Pure USA", 37, 0, 13, 8),
     ("Pulse PS2", 44, 0, 24, 0),

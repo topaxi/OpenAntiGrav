@@ -13,7 +13,7 @@ use super::super::*;
 
 /// Which flare effect, if any, a projectile of this kind rides - the
 /// Rocket's [`Trigger::RocketFlare`], the Missile's [`Trigger::MissileFlare`],
-/// Pure's laid Bomb's [`Trigger::BombGlow`] and Disruptor's [`Trigger::DisruptorHead`], or
+/// the laid Bomb's [`Trigger::BombGlow`] and Pure's Disruptor's [`Trigger::DisruptorHead`], or
 /// `None` for everything else, a Mine included.
 ///
 /// Split out of [`crate::RaceView::advance_projectile_flares`] so the gate is testable
@@ -28,7 +28,7 @@ pub(crate) fn flare_effect_for(kind: Option<oag_tables::weapons::Weapon>) -> Opt
         oag_tables::weapons::Weapon::Missile => Some(Trigger::MissileFlare),
         oag_tables::weapons::Weapon::Plasma => Some(Trigger::PlasmaFlare),
         oag_tables::weapons::Weapon::Shuriken => Some(Trigger::ShurikenFlare),
-        // Pure's alone: a title whose table answers neither trigger rides nothing.
+        // A title whose table answers neither trigger rides nothing.
         oag_tables::weapons::Weapon::Bomb => Some(Trigger::BombGlow),
         oag_tables::weapons::Weapon::Disruptor => Some(Trigger::DisruptorHead),
         _ => None,
@@ -44,12 +44,14 @@ pub(crate) const LATE_ATTACH_MAX_TICKS: u32 = 40;
 /// it is about to be given, and how far behind it the effect starts (straight back along its
 /// velocity, the flight's curve not kept). `None` for a shot on the tick it was fired, the
 /// only case with every tick drawn, and for one that does not say how long it has flown
-/// (`Projectile::seconds_since_fired`: the Shuriken), whose effect starts fresh.
+/// (`Projectile::seconds_since_fired`: the Shuriken), whose effect starts fresh. `worn_from` is
+/// the seconds after the shot that its effect starts at, `0` for all but a Bomb's second glow.
 pub(crate) fn late_attach(
     projectile: &oag_weapons::projectile::Projectile,
+    worn_from: f32,
     dt: f32,
 ) -> Option<(u32, Vec3)> {
-    let ticks = (projectile.seconds_since_fired()? / dt).round();
+    let ticks = ((projectile.seconds_since_fired()? - worn_from) / dt).round();
     if ticks < 2.0 {
         return None;
     }
