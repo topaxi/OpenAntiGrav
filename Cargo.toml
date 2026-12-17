@@ -28,6 +28,7 @@ members = [
   "crates/log",
   "crates/mobile",
   "crates/mod",
+  "crates/portmap",
   "crates/modhost",
   "crates/net",
   "crates/mesh",

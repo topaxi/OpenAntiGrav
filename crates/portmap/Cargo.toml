@@ -1,0 +1,19 @@
+[package]
+name = "oag-portmap"
+description = "Asks the home router to forward one UDP port: PCP, NAT-PMP and UPnP IGD, renewed while held and removed on drop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+
+# The default gateway has no std answer, and the workspace denies `unsafe`. Only the
+# `gateway` feature: the rest are Wi-Fi, SystemConfiguration and JNI extras.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+log.workspace = true
+netdev = { version = "0.48", default-features = false, features = ["gateway"] }
+
+[lints]
+workspace = true
