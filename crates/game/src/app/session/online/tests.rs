@@ -309,6 +309,42 @@ mod hosting {
         Server::bind(config, Box::new(runner)).expect("binds")
     }
 
+    /// A guest who cannot reach the room's host is put back on the room list with the line the
+    /// game says, whether the lobby's two messages come in one read or in two.
+    #[test]
+    fn a_guest_out_of_reach_of_the_host_is_back_on_the_list_with_the_line() {
+        let line = "YOU CAN'T REACH THIS HOST FROM YOUR NETWORK";
+        let left = Message::Left {
+            reason: oag_net::online::rooms::NO_PATH.into(),
+        };
+        let refused = Message::Rejected {
+            code: Refusal::NoPath,
+            text: oag_net::online::rooms::NO_PATH.into(),
+        };
+        for split in [false, true] {
+            let (mut online, mut server) = in_a_room();
+            online.hosting = None;
+            server.send_lobby(&room());
+            online.lobby.as_mut().expect("a lobby").poll().expect("up");
+            server.send_lobby(&left);
+            if split {
+                online.lobby.as_mut().expect("a lobby").poll().expect("up");
+                online.sent_out(line);
+            }
+            server.send_lobby(&refused);
+            online.lobby.as_mut().expect("a lobby").poll().expect("up");
+            if let Some((code, text, _)) = online.take_refusal() {
+                let said = crate::lan_list::refusal_line(code, text, None, None);
+                online.notice = Some((said.to_uppercase(), Instant::now()));
+                online.settle_refusal();
+            }
+            online.sent_out(line);
+            assert!(matches!(online.step, Step::List), "split {split}");
+            let notice = online.notice.as_ref().map(|(text, _)| text.as_str());
+            assert_eq!(notice, Some(line), "split {split}");
+        }
+    }
+
     #[test]
     fn a_refused_join_goes_back_to_the_list() {
         let (mut online, mut server) = in_a_room();

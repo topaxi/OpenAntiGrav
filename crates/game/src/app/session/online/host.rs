@@ -287,6 +287,28 @@ impl Online {
         }
     }
 
+    /// The lobby sent this person out of the room they were in: its reason on the ONLINE page,
+    /// or `no_route` on the room list when the room's host is out of reach from here, which the
+    /// lobby also says as a refusal, before or after.
+    pub(super) fn sent_out(&mut self, no_route: &str) {
+        let Some(lobby) = &mut self.lobby else {
+            return;
+        };
+        if !matches!(self.step, Step::Room) || lobby.room.is_some() {
+            return;
+        }
+        let Some(reason) = lobby.left.take() else {
+            return;
+        };
+        let (said, step) = if reason == oag_net::online::rooms::NO_PATH {
+            (no_route.to_string(), Step::List)
+        } else {
+            (reason.to_uppercase(), Step::Hub)
+        };
+        self.notice = Some((said, Instant::now()));
+        self.step = step;
+    }
+
     /// Leaves a hosted room this machine owns and no longer hosts: the one a withdrawn offer
     /// made after all.
     pub(super) fn leave_orphaned_room(&mut self) {

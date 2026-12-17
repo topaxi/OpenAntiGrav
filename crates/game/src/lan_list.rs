@@ -135,7 +135,8 @@ pub fn refusal_line(
             .map_or(text, str::to_string),
         (Refusal::NoPath, None) => strings
             .and_then(|strings| strings.get("OAG_ONLINE_HOST_NO_ROUTE"))
-            .map_or(text, str::to_string),
+            .unwrap_or("YOU CAN'T REACH THIS HOST FROM YOUR NETWORK")
+            .to_string(),
         _ => text,
     }
 }

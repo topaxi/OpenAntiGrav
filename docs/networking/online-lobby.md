@@ -2244,5 +2244,12 @@ its router at` line and each game's `the server's board matches this client's`.
 - `oag-game`: `online::offers` (only the last offer asks, and asks once more after a failed dial
   of the other family), `session::online::tests::hosting` (a closed port hosted through the
   router by the game's own offer and pump, a guest let in), `rejoin_record::tests`.
+- `oag-game` `net_hosted_ground_truth::a_host_the_lobby_cannot_reach_is_listed_through_its_way_and_raced`:
+  two games and `oag-server lobby` on localhost, the host listening on `127.0.0.2` alone
+  (`OAG_TEST_HOST_LISTEN`, test builds only), so the lobby's dial of `127.0.0.1` finds nothing
+  and the race runs through the way; red without the host's `open_path`.
+- `session::online::tests::hosting::a_guest_out_of_reach_of_the_host_is_back_on_the_list_with_the_line`:
+  the refused guest lands on the room list with the game's line, whichever of the lobby's two
+  messages is read first.
 - The lobby's `Server::close_offered_ports` (feature `test-cheats`) makes every port read as
-  closed, so one machine can test this.
+  closed, so `oag-net`'s tests need no second address.

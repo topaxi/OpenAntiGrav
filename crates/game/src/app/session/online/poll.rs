@@ -330,14 +330,11 @@ impl Session {
         }
         online.leave_orphaned_room();
         // The lobby sent this person out of the room.
-        if matches!(online.step, Step::Room)
-            && let Some(lobby) = &mut online.lobby
-            && lobby.room.is_none()
-            && let Some(reason) = lobby.left.take()
-        {
-            online.notice = Some((reason.to_uppercase(), Instant::now()));
-            online.step = Step::Hub;
-        }
+        let no_route = self.online_say(
+            "OAG_ONLINE_HOST_NO_ROUTE",
+            "YOU CAN'T REACH THIS HOST FROM YOUR NETWORK",
+        );
+        online.sent_out(&no_route);
         // What the screen shows.
         if online
             .notice

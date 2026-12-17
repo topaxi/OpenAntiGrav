@@ -31,7 +31,7 @@ pub use path::{
 pub use served::{CertificateFiles, RELOAD_EVERY};
 pub use trust::{CertRefusal, Trust};
 
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, mpsc};
 
@@ -166,6 +166,20 @@ fn sha256(cert: &CertificateDer<'_>) -> [u8; 32] {
     let mut hash = [0; 32];
     hash.copy_from_slice(digest.as_ref());
     hash
+}
+
+/// The one address a test build of the game hosts on: `OAG_TEST_HOST_LISTEN=127.0.0.2`, so a
+/// lobby on `127.0.0.1` finds the hosting port closed and the host is reached only through the
+/// lobby (`docs/networking/online-lobby.md`, part 20). Always `None` without the `test-cheats`
+/// feature, which only dev-dependencies turn on.
+#[must_use]
+pub fn test_host_listen() -> Option<IpAddr> {
+    #[cfg(feature = "test-cheats")]
+    {
+        return std::env::var("OAG_TEST_HOST_LISTEN").ok()?.parse().ok();
+    }
+    #[cfg_attr(feature = "test-cheats", expect(unreachable_code))]
+    None
 }
 
 /// Bytes as lowercase hex.

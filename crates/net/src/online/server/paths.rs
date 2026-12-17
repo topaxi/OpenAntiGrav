@@ -295,7 +295,7 @@ impl Server {
             return say(&mut asking.link, &PathMessage::No(NoWay::Ticket));
         };
         let way = paths.meet(asking.link.peer());
-        log::debug!("lobby: client {host}'s room is asked the way to its host: {way:?}");
+        log::debug!("lobby: the way to client {host}'s race is asked for: {way:?}");
         say(&mut asking.link, &way);
         // It may ask again for as long as it might have waited with its first message.
         self.joining.push(asking);

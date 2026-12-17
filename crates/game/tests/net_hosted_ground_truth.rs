@@ -114,6 +114,52 @@ fn a_player_hosts_a_listed_room_and_a_guest_races_them_to_the_finish() {
     );
 }
 
+/// A host whose port the lobby cannot reach, listening on `127.0.0.2` while the lobby sees it
+/// come from `127.0.0.1`, is reached through the lobby instead: its game asks for it, the room is
+/// listed, and the guest races it to the result with every hash agreeing
+/// (`docs/networking/online-lobby.md`, part 20).
+#[test]
+#[ignore = "needs a disc image"]
+fn a_host_the_lobby_cannot_reach_is_listed_through_its_way_and_raced() {
+    let Some(image) = image() else {
+        return;
+    };
+    let lab = Lab::new("punched", image, 20_000);
+    let (mut a, mut b) = hosted_race_with(&lab, &[("OAG_TEST_HOST_LISTEN", "127.0.0.2")]);
+    let port = hosting_port(&lab, "a").expect("the host says its port");
+    let lobby = lab.read("lobby");
+    assert!(
+        lobby.contains(&format!("through its router at 127.0.0.2:{port}"))
+            || lobby.contains(&format!("through its router at [::ffff:127.0.0.2]:{port}")),
+        "the room is listed through the host's way:\n{}",
+        tail(&lobby)
+    );
+    assert!(
+        lab.read("b")
+            .contains(&format!("online: the race is on 127.0.0.2:{port}")),
+        "the guest dials the host's way"
+    );
+    for (who, game) in [("a", &mut a), ("b", &mut b)] {
+        let status = game.finish(200);
+        assert!(
+            status.is_some_and(|s| s.success()),
+            "{who} ran to the end:\n{}",
+            tail(&lab.read(who))
+        );
+        let (_, ok, bad) = lab.progress(who).expect("its hashes are logged");
+        assert_eq!((bad, ok > 1500), (0, true), "{who}: ok {ok} bad {bad}");
+        assert!(
+            lab.read(who)
+                .contains("the server's board matches this client's"),
+            "{who}'s board is the host's"
+        );
+    }
+    lab.wait("the lobby to be told the result", 20, |lab| {
+        lab.read("lobby")
+            .contains("host-log: room 1's hosted race is over: every person has finished")
+    });
+}
+
 /// The official `oag.rebalance` on the host (it ships on) and turned off by the guest, in real
 /// processes with their own profiles: the guest finds the room, the race mounts the host's mod
 /// on both, and the guest's switches stay as they were

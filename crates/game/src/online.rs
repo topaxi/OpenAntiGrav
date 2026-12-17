@@ -54,6 +54,8 @@ pub struct Hosting {
     up: Option<(u32, Instant)>,
     /// The port asked of the home router ([`Hosting::ask_router`]), closed with this.
     mapping: Option<oag_portmap::Mapping>,
+    /// The one address listened on, or unspecified for every address of this machine.
+    listen: IpAddr,
 }
 
 impl Hosting {
@@ -66,6 +68,9 @@ impl Hosting {
     ///
     /// The port could not be bound.
     pub fn open(source: &str, port: u16, mods: crate::settings::Mods) -> Result<Self> {
+        if let Some(only) = oag_net::wt::test_host_listen() {
+            return Self::open_on(source, SocketAddr::new(only, port), mods);
+        }
         let any: IpAddr = if UdpSocket::bind((Ipv6Addr::UNSPECIFIED, 0)).is_ok() {
             Ipv6Addr::UNSPECIFIED.into()
         } else {
@@ -91,6 +96,7 @@ impl Hosting {
             mods,
             up: None,
             mapping: None,
+            listen: listen.ip(),
         })
     }
 
@@ -104,6 +110,18 @@ impl Hosting {
     #[must_use]
     pub fn port(&self) -> u16 {
         self.host.port()
+    }
+
+    /// Where this machine's own seat dials the listener: the loopback, or the one address
+    /// listened on.
+    #[must_use]
+    pub fn own_addr(&self) -> SocketAddr {
+        let ip = if self.listen.is_unspecified() {
+            Ipv4Addr::LOCALHOST.into()
+        } else {
+            self.listen
+        };
+        SocketAddr::new(ip, self.port())
     }
 
     /// Asks the home router to forward the hosting port, where the lobby at `lobby` is out on
@@ -241,7 +259,7 @@ pub fn hosting_port(setting: u16) -> u16 {
 pub fn race_addr(lobby_addr: &str, handoff: &Handoff, hosting: Option<&Hosting>) -> String {
     // The hand-off names the port that was offered, which a router may have made its own.
     if let Some(hosting) = hosting {
-        return SocketAddr::new(Ipv4Addr::LOCALHOST.into(), hosting.port()).to_string();
+        return hosting.own_addr().to_string();
     }
     let host = if handoff.host.is_empty() {
         lobby_addr
