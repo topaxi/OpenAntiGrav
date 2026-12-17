@@ -853,6 +853,7 @@ impl Session {
             (Kind::Ship, Event::Confirmed) => {
                 let chosen = picker.model.selected().map(|entry| entry.id.clone());
                 let fixed = picker.model.fixed_livery();
+                let axis = picker.livery_axis;
                 self.pop_screen();
                 if let Some(id) = chosen {
                     // A confirmed team is a pick, the fresh-profile row included
@@ -863,7 +864,7 @@ impl Session {
                 // Confirming what a room opened on picks no model for offline.
                 if !self.picks_for_a_room() {
                     let fresh_row = self.has_fresh_variant();
-                    livery::confirmed(&mut self.settings.race, fixed, fresh_row);
+                    livery::confirmed(&mut self.settings.race, axis, fixed, fresh_row);
                 }
                 // A campaign cell already built `self.race_options` in full
                 // (`Session::launch_campaign_cell`) - `launch_from_settings`
