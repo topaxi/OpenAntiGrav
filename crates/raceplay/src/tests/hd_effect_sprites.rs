@@ -332,7 +332,6 @@ fn hd_2048_and_omega_list_their_streak_effects_for_the_bar_draws() {
             n::DETONATOR_EMP_EFFECT,
             n::COLLISION_SPARK_EFFECT,
             n::NO_DAMAGE_COLLISION_SPARK_EFFECT,
-            n::PLASMA_LIGHTNING_COLLAPSE_EFFECT,
             n::ROCKET_FLARE_EFFECT,
         ]
     );

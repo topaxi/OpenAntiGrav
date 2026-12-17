@@ -678,6 +678,8 @@ const EFFECTS: oag_title::Effects = {
         .without(Trigger::PlasmaBlast)
         .without(Trigger::EngineFlare)
         .without(Trigger::LeachbeamEnergy)
+        // Both call sites ask for an HD-lineage mode first (`0x8120ada0`, `0x8120af60`).
+        .without(Trigger::PlasmaLightningCollapse)
         // The absorb burst and the Cannon's craft-hit spark are Wipeout HD's measured laws
         // (`Trigger::ShieldAbsorb`, `Trigger::WeaponSpark` in `oag_hd::effects`), taken by
         // inheritance: this title ships HD's `absorb` locators and `Ship Collision Fx`
@@ -752,7 +754,6 @@ const EFFECTS: oag_title::Effects = {
         engine_effects::DETONATOR_EMP_EFFECT,
         engine_effects::COLLISION_SPARK_EFFECT,
         engine_effects::NO_DAMAGE_COLLISION_SPARK_EFFECT,
-        engine_effects::PLASMA_LIGHTNING_COLLAPSE_EFFECT,
         engine_effects::ROCKET_FLARE_EFFECT,
     ];
     // The collision sparks' class-7 `bits`, same section.

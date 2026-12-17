@@ -449,3 +449,32 @@ fn a_disruptor_halo_eases_fades_and_retires_at_one_second() {
             .all(Option::is_none)
     );
 }
+
+/// 2048's own events raise the Plasma's expanding lightning and stand no shell in it: neither
+/// HD's three models nor Pulse's flash (`0x8120af60`). A struck craft gets no second blast.
+#[test]
+fn a_title_with_neither_shell_set_ends_a_bolt_in_the_lightning_alone() {
+    use oag_tables::weapons::Weapon;
+    let mut race = race_with_a_grid();
+    (race.view.hd_plasma_blast, race.view.plasma_blast_law) = (false, None);
+    let at = Vec3::new(1.0, 2.0, 3.0);
+    assert_eq!(
+        race.view.blast_for(&race.core, Weapon::Plasma, at, Some(1)),
+        Some((Trigger::PlasmaLightningExpand, at))
+    );
+    assert_eq!(
+        race.view
+            .plasma_craft_hit_blast_point(&race.core, Weapon::Plasma, Some(1)),
+        None
+    );
+    race.view.spawn_plasma_blast_model(&race.core, at);
+    assert_eq!(
+        race.plasma_blast_draws(Mat4::IDENTITY)
+            .iter()
+            .flatten()
+            .count(),
+        0
+    );
+    let models = oag_2048::TITLE.weapon_models;
+    assert!(models.plasma_blast_hd.is_none() && models.plasma_blast_pulse.is_none());
+}

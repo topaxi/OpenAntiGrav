@@ -807,7 +807,6 @@ fn a_2048_wall_death_plays_the_discs_spark() {
         oag_2048::TITLE,
         &[
             "WO_CANNON_SPARKS_DETONATOR",
-            "WO_PLASMA_LIGHTNING_COLLAPSE",
             "WO_QUAKE_DETONATOR",
             "WO_ROCKET_FLARE",
             "WO_SHIP_COLL_SPARK_DAMAGE",

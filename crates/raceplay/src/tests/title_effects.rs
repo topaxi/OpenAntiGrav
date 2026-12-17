@@ -298,7 +298,12 @@ fn pulse_asks_for_none_of_the_effects_its_discs_do_not_author() {
             if title.name == oag_hd::TITLE.name && HD_ABSENT.contains(&trigger) {
                 continue;
             }
-            if title.name == oag_2048::TITLE.name && trigger == Trigger::EngineFlare {
+            if title.name == oag_2048::TITLE.name
+                && matches!(
+                    trigger,
+                    Trigger::EngineFlare | Trigger::PlasmaLightningCollapse
+                )
+            {
                 continue;
             }
             if title.name == oag_pure::TITLE.name && PURE_ABSENT.contains(&trigger) {
@@ -337,6 +342,8 @@ fn every_title_tries_the_engines_own_effects_as_pulses() {
                     && (HD_ABSENT.contains(t) || HD_UNNAMED.contains(t)))
                 && !(title.name == oag_pure::TITLE.name && PURE_ABSENT.contains(t))
                 && !(at >= 3 && UNAUTHORED.contains(t))
+                // 2048's own events never raise it (`weapon-models.md`).
+                && !(at == 3 && *t == Trigger::PlasmaLightningCollapse)
                 && !(at == 4 && matches!(t, Trigger::MagstripSparks | Trigger::MagstripZone))
         }) {
             let spec = title

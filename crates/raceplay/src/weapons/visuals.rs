@@ -880,7 +880,7 @@ impl RaceView {
             // half of HD's pair, fires later and is not from here - see
             // `RaceView::advance_plasma_blast_models`.
             oag_tables::weapons::Weapon::Plasma => Some((
-                if self.hd_plasma_blast {
+                if self.plasma_ends_in_lightning() {
                     Trigger::PlasmaLightningExpand
                 } else {
                     Trigger::PlasmaBlast
@@ -1089,7 +1089,7 @@ impl RaceView {
     /// one on top. A wall hit and a timeout have no craft, so exactly one.
     /// **Pulse only:** HD and Omega set a destroy flag on a craft hit and run
     /// their one explosion from the shared destroy path, so
-    /// `hd_plasma_blast` gets none. Pure, unmeasured, inherits Pulse's.
+    /// [`Self::plasma_ends_in_lightning`] gets none. Pure, unmeasured, inherits Pulse's.
     pub(crate) fn plasma_craft_hit_blast_point(
         &self,
         core: &SimRace,
@@ -1097,7 +1097,7 @@ impl RaceView {
         struck: Option<usize>,
     ) -> Option<Vec3> {
         let slot = struck?;
-        if kind != oag_tables::weapons::Weapon::Plasma || self.hd_plasma_blast {
+        if kind != oag_tables::weapons::Weapon::Plasma || self.plasma_ends_in_lightning() {
             return None;
         }
         // A craft gone inactive since the hit has no pose to read.
