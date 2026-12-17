@@ -6,15 +6,16 @@
 //! strip". The avatar is the PSN account's picture, which this build has no source for, so its
 //! square stays empty, as the original's does on the captured frame.
 
-use oag_2048::frontend::states as w2048;
 use oag_gameplay::cue::TouchCue;
+
+use super::wipeout2048::w2048;
 
 use super::team_info;
 use super::*;
 use crate::pointer::contains;
 
 /// The rank shield.
-const RANK_ICON: &str = r"Data\FE\NewImages\Icon_Rank.gtf";
+pub(super) const RANK_ICON: &str = r"Data\FE\NewImages\Icon_Rank.gtf";
 /// The tap region: `x + 750`, `y - 10`, `44 + 200` by 64 off the widget's `(16, 16)`.
 const TAP: [f32; 4] = [766.0, 6.0, 244.0, 64.0];
 /// The class and team emblems, 64 square as `FUN_81061808` draws them, the class one 40 left.
@@ -38,12 +39,6 @@ pub struct ProfileRank {
     pub rank: u32,
     /// `0.0..=1.0` of the way from this rank's XP threshold to the next's.
     pub towards_next: f32,
-}
-
-/// The textures the strip draws that no widget names.
-#[must_use]
-pub fn profile_strip_textures() -> Vec<&'static str> {
-    vec![RANK_ICON]
 }
 
 impl Frontend {

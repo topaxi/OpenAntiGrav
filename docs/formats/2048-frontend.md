@@ -1068,7 +1068,7 @@ have none of them. `Draw` colours come from the skin's own globals.
 | `profile`, `profile_stats` | Left/Right cycle the two arrows | Cross: the arrow's `redirect` | Circle: `PreviousScreen` (the arrows are not ticks) | `Orange2048` fill | `the_sub_screens_mark_their_focus_...` |
 | `options` | its four buttons and the tick | Cross: the panel it names | Circle: the tick, to `Home` through `save_2048_options` | `Orange2048` fill | `the_options_panels_mark_...` |
 | `OptionsCamera`, `OptionsPilot` (`OptionsControls`: its `VIEW CONFIG` button) | Left/Right step the list | the step applies it (`VIEW CONFIG`: Cross or a tap) | Circle to `options` | the selected entry filled `Orange2048`; the hub's button of the open panel too | same |
-| `OptionsAudio` | Up/Down pick a row (two sliders, then the order toggles), Left/Right set it | the step applies it | Circle to `options` | the focused row's value `Orange2048`, the unfocused one's `Grey2048` (chosen) | `vita_2048_boot_ground_truth::options_*` |
+| `OptionsAudio` | Up/Down pick a row (two sliders, then the order toggles), Left/Right set it | the step applies it | Circle to `options` | the focused slider `Orange2048`, the unfocused one `Grey2048`, the order in force `Orange2048` (chosen) | `vita_2048_options_ground_truth::options_*` |
 | `communityAdhocCheck`, `2048extras`, `extrasCredits` | tiles and the tick | Cross | Circle: the tick | `Orange2048` fill | `the_sub_screens_mark_their_focus_...` |
 | `manual3D` | the back tile | Cross: `PreviousScreen` | Circle | `Orange2048` fill | same |
 | `RaceSummary`, `ObjectiveSummary` (end of race) | the button strip | Cross | the strip's own buttons | `Orange2048` fill (was a ring) | `the_selected_strip_tile_is_filled_orange_and_the_other_blue` (no screenshot: reaching it needs a finished race) |
@@ -1086,7 +1086,7 @@ the tick they move. A tap on a slider now takes the value under the finger, to t
 pad's step of 10 (**chosen**): before, a tap only ever stepped up, which a slider at
 100 ignores, and only reached the first slider. **Omega: checked, differs** (its
 options are HD's menu). Tests:
-`vita_2048_boot_ground_truth::options_audio_toggles_and_sliders_answer_the_pad_and_a_tap`,
+`vita_2048_options_ground_truth::options_audio_toggles_and_sliders_answer_the_pad_and_a_tap`,
 `drive_ground_truth::music::the_2048_audio_toggles_set_the_music_order`.
 
 **`OptionsControls` (2026-12-17).** `FE_CTRL_VIEW_CONFIG` (`textbutton`, 510 by
@@ -1098,7 +1098,7 @@ from the page returns to `OptionsControls` with the back stack it had
 (`Frontend::return_to_mode_grid`). The `Motion Sensor` list is drawn only under
 `--original-menu`: nothing here reads it. The bindings page lists keyboard keys
 only (pad mapping is fixed). **Omega: checked, differs** (HD's menu). Tests:
-`vita_2048_boot_ground_truth::options_controls_view_config_opens_the_bindings_page_and_comes_back`,
+`vita_2048_options_ground_truth::options_controls_view_config_opens_the_bindings_page_and_comes_back`,
 `drive_ground_truth::screens::the_2048_view_config_page_returns_to_the_controls_panel`.
 
 ### What baking the button shapes costs

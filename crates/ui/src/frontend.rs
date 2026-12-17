@@ -144,7 +144,7 @@ pub use map_ships::map_ship_textures;
 pub use oag_pulse::frontend::{FINISH_FRAME, HOLD_SECONDS, PAUSE_FRAMES, states};
 use oag_pure::frontend::states as pure_states;
 pub use options2048::{OptionDefaults, ScreenSize};
-pub use profile_strip::{ProfileRank, profile_strip_textures};
+pub use profile_strip::ProfileRank;
 pub use team::team_grid_textures;
 pub use team_info::{TeamRating, team_info_textures};
 pub use team_unlocks::{TeamLock, team_unlock_textures};

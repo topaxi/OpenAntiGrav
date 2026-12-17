@@ -34,7 +34,7 @@ const CALLOUT_LABEL: &str = "FE_UNLOCKED_SHIP";
 /// The textures the map header draws that no widget names.
 #[must_use]
 pub fn map_ship_textures() -> Vec<&'static str> {
-    vec![GLYPH, CIRCLE]
+    vec![GLYPH, CIRCLE, super::profile_strip::RANK_ICON]
 }
 
 impl Frontend {

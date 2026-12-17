@@ -7,8 +7,9 @@
 //!
 //! [`TouchState::history`]: super::touch::TouchState::history
 
-use oag_2048::frontend::states as w2048;
 use oag_gameplay::cue::TouchCue;
+
+use super::wipeout2048::w2048;
 
 use super::*;
 
