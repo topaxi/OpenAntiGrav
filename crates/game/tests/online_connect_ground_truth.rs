@@ -371,6 +371,10 @@ fn hosting_says_who_learns_the_address_and_why_it_cannot_go_on() {
         &format!(
             "{TO_ONLINE}; until screen=page page=online within 3000; select online_host; press cross; \
              expect screen.id=hostnotice; press cross; expect screen=page page=online; ticks 60; \
+             select online_host; press cross; mouse 290 672; ticks 5; click; \
+             expect screen=page page=online; select online_host; press cross; mouse 800 672; \
+             ticks 5; click; until page=race within 600; press circle; \
+             until screen=page page=online within 600; \
              {HOST_PAGES}; until screen=join within 600; ticks 30; expect rows!=seat(0); \
              press circle; until screen=page page=online within 600"
         ),

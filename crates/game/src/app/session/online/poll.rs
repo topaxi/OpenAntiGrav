@@ -222,7 +222,7 @@ impl Session {
         };
         let text = text.to_uppercase();
         if self.stack.menus().is_some() {
-            let screen = self.online_waiting_screen(text);
+            let screen = self.online_waiting_screen(String::new()).with_message(text);
             self.show_online_screen(screen);
         }
     }
