@@ -61,7 +61,7 @@ use web_time::Duration;
 #[derive(clap::Subcommand, Debug)]
 enum Cmd {
     /// The online lobby: rooms for every title it has an image for that is offered online (ADR-0115), one race a slot (`--race-slots`).
-    Lobby(lobby_cmd::Args),
+    Lobby(Box<lobby_cmd::Args>),
     /// Say how the lobby on this machine is doing, from the file `lobby --status-out` writes. Exit
     /// code 0 running or closing, 1 stopped or stale, 2 no readable status file.
     Status(status_cmd::Args),
