@@ -1503,6 +1503,13 @@ bit is always set, so every test reads as it did; a kind no row carries is a con
 Nothing rewrites the `scale` lanes after the upload (the pad cycle and the program glow write
 `tint_offset` alone). The race's distinct pipelines stay at 95 (HD Vineta K).
 
+**A program from 31 up shares bit 31 with every other late one, and a craft's pipelines keep all
+bits** (2026-12-17). Adding Omega's weapon glows as program 44 grew 23 of a 2048 race's 199 compiled
+shaders by 3.4 KB each (RADV `shaderstats`: 1,120,344 to 1,198,376 bytes in all) for a branch 2048
+never takes. It has an override of its own, `weapon_glow_rows`, off for every model without such a
+row, and the total is 1,120,344 again. **Open:** programs 31 to 43 still share the bit, so a model
+with one of them compiles the rest.
+
 **Mali-G78 offline compiler** (Arm's `malioc` 2026.5, driver model r51p0; the S21 runs r38p0), the
 composed `mesh_bindless.wgsl` through naga 30.0.2 to SPIR-V with wgpu-hal's Vulkan options (index,
 buffer and image bounds `Restrict`, loop bounding), Vineta K's own override values. Vineta K's

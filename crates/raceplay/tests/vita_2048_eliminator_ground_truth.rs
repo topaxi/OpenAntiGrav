@@ -137,9 +137,6 @@ fn check_weapon_bodies(report: &[String]) {
         ("HD_Mine", 164),
         ("HD_Bomb", 392),
         ("hd_muzzleflash", 44),
-        ("HD_plasma_ring", 512),
-        ("HD_plasma_sphere", 1520),
-        ("HD_plasma_halo", 320),
     ] {
         let start = format!(r"Data\Weapons2048\{name}.vex: {triangles} triangle(s)");
         assert!(
@@ -147,6 +144,20 @@ fn check_weapon_bodies(report: &[String]) {
                 .iter()
                 .any(|l| l.starts_with(&start) && l.ends_with("is this model, not a billboard")),
             "no line starting {start:?}: {report:#?}"
+        );
+    }
+    // Built below mode `0x17` only, which no event of this game's own is.
+    for absent in [
+        "HD_plasma",
+        "bomb_sphere",
+        "bomb_shockwaves",
+        "bomb_halo",
+        "ball_bloomring",
+        "HD_missile_explosion",
+    ] {
+        assert!(
+            !report.iter().any(|l| l.contains(absent)),
+            "{absent} is loaded"
         );
     }
     for (name, size) in [("Cannon_bolt", "32x32"), ("Cannon_muzzle_flash", "64x64")] {

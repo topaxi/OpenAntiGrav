@@ -1,55 +1,58 @@
 ---
 status: ready-to-wire
 titles: [2048, omega]
-updated: 2026-12-15
-summary: "2048 bodies and ribbons draw; open: rim-glow set (with Omega), unread triggers, HD/Omega launch element, GXP-read smoke frame 2"
+updated: 2026-12-17
+summary: "Glow bodies landed on Omega and are absent in 2048's own events; open: hit and bomb triggers, Omega's plasma sphere, small ribbon leftovers"
 categories: [gameplay]
-size: L (55)
+size: M (55)
 difficulty: medium (50)
 ---
 
 # 2048's weapon bodies and several effects are not drawn
 
-2048 draws its Rocket, Mine, Bomb, muzzle flash, plasma shells, cockpit
-shield sphere and weapon ribbons (Rocket smoke, Missile pair, LeachBeam strip; Omega's Rocket
-and Missile ribbons too). The rim-glow bodies, the plasma bolt's head and several triggers are
-still missing. The per-weapon picture is the "Visuals" table in
-[weapon-lineage.md](../../docs/gameplay/weapon-lineage.md); the ribbon read is
-[weapon-ribbons.md](../../docs/ghidra/functions/vita-2048-eu-v104/weapon-ribbons.md). Do not
-copy them here.
+2048 draws every body and ribbon its own events build, and raises the LeachBeam's balls and the
+Plasma's one burst. Omega draws the glowing bodies through its own programs. Several triggers and one
+Omega body are left. The per-weapon picture is the "Visuals" table in
+[weapon-lineage.md](../../docs/gameplay/weapon-lineage.md); do not copy it here.
 
 ## What is settled
 
 - **Root and names** are read off 2048's constructors: all go through `0x8120c3b4`, `Data/Weapons`
   below mode `0x17`, else `Data/Weapons2048`
   ([weapon-models.md](../../docs/ghidra/functions/vita-2048-eu-v104/weapon-models.md)).
-- **The builder exists** for the rest: `oag_raceplay::load::weapon_models` builds Vita models.
-- **2048's Missile has no ball heads in its own events**: the executable builds them only below
-  mode `0x17`, so `missile_head` is absent there, not held back. The LeachBeam ball is the same:
-  `WO_LEACHBEAM_BALL` takes its place.
+- **2048's own events build no glowing body at all**: no plasma head or shells, no bomb blast set, no
+  missile heads, no LeachBeam ball
+  ([weapon-models.md](../../docs/ghidra/functions/vita-2048-eu-v104/weapon-models.md), "The bodies
+  only an HD-lineage mode builds"). Their GXP programs are read there and not drawn.
+- **`WO_LEACHBEAM_BALL` is wired** as read
+  ([leach-balls.md](../../docs/ghidra/functions/vita-2048-eu-v104/leach-balls.md)).
+- **Omega's glow programs** are read and wired
+  ([hd-unlit-programs.md](../../docs/rendering/hd-unlit-programs.md), "The weapon glows on Omega").
 
 ## Open
 
 Lanes in order. Sizes are estimates, confidence in brackets.
 
-1. **Rim-glow bodies, one lane for both titles** (L (40), hard (50)). Plasma ball, bomb blast set,
-   LeachBeam ball, Missile head. They build and draw wrong on Omega because
-   `oag_mesh::mesh::rcs::rim_glow` fingerprints PS3 programs only. Needs the GXP and GCN
-   programs identified. 2048's draw of them has not been tried.
-2. **Triggers, RE first** (M (40), medium (40)). `hit_spark`, `leach_hit_spark`, `bomb_rays`,
-   `bomb_glow`: what raises each on 2048 is unread. Do not fire them on a guess. 2048's
-   `WO_LEACHBEAM_BALL` is now read (the ball in 2048's own events, `0x811ebda8`) and not fired.
-3. ~~Missile explosion model~~ landed 2026-12-15: `oag_2048` names none; the blast keeps its streaks and
-   its light (whether the light also runs in 2048's own events was not read). No race this project
-   starts on 2048 is below mode `0x17`, so no HD-mode case exists to keep it for.
-4. ~~The pool colour~~ landed 2026-12-15 for the pair and the streaks on HD, 2048 and Omega
-   (`MissileTrail::colours`). Open: an original frame of HD's in-flight pair to pair against (none is
-   kept; RPCS3 grab with `grab_with_clock`, [weapon-ribbons.md](../../docs/ghidra/functions/vita-2048-eu-v104/weapon-ribbons.md)).
+1. **Triggers, RE first** (M (40), medium (40)). `hit_spark`, `leach_hit_spark`, `bomb_rays`,
+   `bomb_glow`: what raises each on 2048 is not settled. Do not fire them on a guess. Already seen on
+   the way: at mode `0x17` and up `WO_BOMB_RAYS` is raised by the blast's update once its age is over
+   0.0 (`0x811da602`) and `WO_BOMB_SMOKERING` at `0x811da942`; the blast lives 1.5 s.
+2. **Three LeachBeam effects whose triggers are read and not wired** (S (60), easy (60)):
+   `WO_LEACHBEAM_LAUNCH`, `_HIT_TARGET`, `_BREAK`
+   ([leach-balls.md](../../docs/ghidra/functions/vita-2048-eu-v104/leach-balls.md)).
+3. **The pool a Plasma hit fills on 2048** (S (40), medium (40)): `0x81031a74` writes a 24-slot timed
+   table at `0x816a4478`; find its reader. It is the only thing in the detonation not drawn.
+4. **Omega's plasma sphere and Missile explosion programs** (M (50), medium (50)). The base programs
+   are read; which lit variant a race binds for a weapon is not. The sphere's violet film at the edge
+   of a Plasma hit is the visible part.
 5. **Small ribbon leftovers** (S (40), medium (40)). The LeachBeam launch element draws on 2048
    (landed 2026-12-15, trigger and cadence read, blend chosen); HD's and Omega's `+0xa0`/`0x017445d0`
    copy is not wired (their push unread). Still open: the Rocket smoke's frame 2 and the strip's
    motion are inherited from HD, not read off 2048's GXP; the cockpit shield sphere was not seen
    in a headless internal-view capture, before or after its path changed.
+6. **Two findings on HD** (S (40), medium (40)), both would move HD's frames: both recompiles read the
+   ball's noise at `4v` where HD's reading has `v`, and HD builds four LeachBeam balls where one is
+   drawn.
 
 Already owned by other threads, not repeated here: Plasma triggers
 (`hd-plasma-visual-leftovers.md` item 8), absorb shell and burst
@@ -60,5 +63,5 @@ Already owned by other threads, not repeated here: Plasma triggers
 
 ## Next Steps
 
-1. Lane 1 (rim-glow) for 2048 and Omega together.
-2. Item 5 leftovers: the HD/Omega launch push, the smoke frame 2.
+1. Item 1, the four triggers.
+2. Item 2 in the same lane: same functions, already read.

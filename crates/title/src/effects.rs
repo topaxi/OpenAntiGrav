@@ -151,6 +151,9 @@ pub enum Trigger {
     LeachbeamCharging,
     /// HD's LeachBeam drain-trip burst.
     LeachbeamAbsorb,
+    /// Each ball of a LeachBeam, held, flying, at the strip's two ends and on a drain trip, where
+    /// the title raises an effect for it and no model (2048).
+    LeachbeamBall,
     /// A weapon's own hit spark on the craft it strikes, thrown from the
     /// weapon's side rather than the craft's.
     WeaponSpark,
@@ -194,7 +197,7 @@ pub enum Trigger {
 
 impl Trigger {
     /// Every trigger, in load order.
-    pub const ALL: [Self; 58] = [
+    pub const ALL: [Self; 59] = [
         Self::CollisionSpark,
         Self::CollisionSparkNoDamage,
         Self::HitSpark,
@@ -236,6 +239,7 @@ impl Trigger {
         Self::LeachbeamEnergy,
         Self::LeachbeamCharging,
         Self::LeachbeamAbsorb,
+        Self::LeachbeamBall,
         Self::WeaponSpark,
         Self::ShieldAbsorb,
         Self::LeachHitSpark,

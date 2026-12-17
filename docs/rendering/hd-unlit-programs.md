@@ -615,3 +615,57 @@ its own words ([gxt.md](../formats/gxt.md#a-level-under-eight-texels-stores-its-
   against the program, not against the game. The Plasma's whole shot was
   paired on 2026-11-15 ([plasma.md](../ghidra/functions/ps3-hdfury-eu/plasma.md),
   "The pairs"; the differences left are its "Open").
+
+## The weapon glows on Omega
+
+2026-12-17. Omega builds the Plasma bolt's head, the Bomb's blast set and halo, the LeachBeam's ball
+and the Missile's two heads below mode `0x17` (gates `0x0138fca0`, `0x01388130`, `0x0136d190` and
+`0x0136d360`, `0x0137bb70`; the mode word is `0x0201280c`), the side every race this project launches
+there is on. Their materials hold programs of their own, recompiled for GCN, so HD's fingerprints
+never matched them and they drew generically or were held back.
+
+Each pixel program was read instruction by instruction from `data08` (`gcn_dump`), confidence **88**:
+static, no frame of the original Omega shows one. `c` is a tap (the pictures are sRGB-typed, so the
+unit decodes colour and leaves alpha), `rim = sat(1 - N.V)`, `t` the scene's clock, `A`, `S`, `U`, `V`
+the model's `AlphaAnim`, `Shockwave_scalar`, `UV_offset`, `V_Anim`. Fog follows; none has HD's `/2`.
+
+| Material | Program |
+| --- | --- |
+| `plasmasphere_subtractive_glow` | `c = T(uv + 0.2 T(u, 4v + 0.0004t).a + 0.4t)`; `(1000 rim^5 c, Constant1)` |
+| `hd_leachbeam_ball_glow` | the same `c`; `f = sat(0.9 - 0.9 rim^5)^5`; `(f c^2, f)` |
+| `hd_bombfire_glow` | `b = T(u, v + 0.04t + T(u, 0.5v + 0.15t).a)`; killed where `sat((0.25 b.a + 0.75 - A) / max(1 - A, 0.001)) >= 0.5`; `h = sat(0.86 - 0.86 rim^5)^50`; `20 Constant1 (b + 100h (1, 1, 0)) T(6u, 3v + 0.9t)` |
+| `hd_bombfire_shockwaves_glow` | `m = T(u, 4v + 0.04S).a`, `d = v + 0.45S + 0.05m`; `(T(u + m, d) VC1.rgb, sum(T(d, d)) VC2.a)` |
+| `hd_bomb_halo` | `r = T(u, v + Speed)`; `(r.rgb, 5 r.a^2 rim^(10 - 10 r.a))` |
+| `hd_bombfire_bloomring` | `T(u, V)` |
+| `hd_leachbeam_bloomring`, `leechbeam_halo` | `T(u, t)` |
+| `hd_plasmaring_glow` | `c = T(uv + 0.15 T(u, 4v + 0.04U).a + 0.1U)`; `(c VC1.rgb, sum(c) VC2.a)` |
+| `hd_plasmahalo_glow` | `c = T(2u + 0.1U, v + 0.14U + 0.1 T(u, v + 0.4U).a)`; `(c VC1.rgb VC1.a, 0.33333 sum(c))` |
+
+**Wired.** `oag_rcs::gcn::weapon_glow` names the program from its constants, taps and literals;
+`oag_mesh::mesh::rcs::psp2`'s `weapon_glow` files one glow-table entry per material
+(`PROGRAM_WEAPON_GLOW`) and `weapon_glow.wesl` answers it whole, on the float target, with no alpha
+held to 1. Pinned per material with its file hash by `psp2_weapon_glow_ground_truth`, and over every
+material of the weapon directories by `weapon_glow_ground_truth`. The `weapon_glow_rows` override
+compiles the programs out of every model without such a row
+([hires-gpu-levers.md](hires-gpu-levers.md)).
+
+**Where it differs from HD on purpose:**
+
+- **The fireball stays yellow-white.** HD's and 2048's multiply by `ColourAnim` and turn orange with
+  age. Omega's multiplies by `Constant1` (authored 1), and its executable holds no immediate for that
+  name's hash, where it does for `ColourAnim`'s. Confidence 75.
+- **The laid Bomb's shell is a broad red, HD's a thin pink rim.** One law and one model (`v` is the
+  constant `-0.0417` in both); only the authored `Speed` differs, `11.272` against `6.428`, which
+  puts the ramp at row 0.230 (`(255, 74, 82)`, alpha 0.78, exponent 2.2) against 0.386.
+
+**Read and not wired, checked, applies:** the Plasma explosion's sphere (`plasmasphere_glow`). Its
+unlit base program (`@0xfa4`) is `f = 2 rim^(2U)`, `c = T(uv + 0.2 T(u, 4v + 0.04U).a + 0.4U)`,
+`(c constantAmbientColour f (0.481952, 0.166872, 0.875138), f (1 - 0.585U) sum(c))`, but the file also
+holds lit variants and which one a race binds for a weapon is unread. It still draws generically, a
+violet film at the blast's edge. The same holds for the Missile explosion's three programs.
+
+**2048: checked, applies, not wired**: none of these bodies is in its own events
+([weapon-models.md](../ghidra/functions/vita-2048-eu-v104/weapon-models.md#the-bodies-only-an-hd-lineage-mode-builds)).
+
+**A finding against HD, not acted on:** both recompiles read the ball's and the head's noise at `4v`;
+this page's HD reading has it at `v`. One of the two is misread or the programs differ.

@@ -581,6 +581,14 @@ impl RaceView {
 
 #[cfg(feature = "view")]
 impl RaceView {
+    /// Whether a Plasma bolt ends in `WO_PLASMA_LIGHTNING_EXPAND` rather than Pulse's flash: on HD
+    /// and Omega, whose three shells stand in it, and in 2048's own events, which raise the effect
+    /// alone (`docs/ghidra/functions/vita-2048-eu-v104/weapon-models.md`, "The Plasma's
+    /// detonation").
+    pub(crate) fn plasma_ends_in_lightning(&self) -> bool {
+        self.hd_plasma_blast || self.plasma_blast_law.is_none()
+    }
+
     /// Ages every live Disruptor halo one tick, steps its scale ease and
     /// retires it at its law's life.
     fn advance_disruptor_halos(&mut self, dt: f32) {

@@ -402,6 +402,10 @@ pub const LEACHBEAM_CHARGING_EFFECT: &str = "WO_LEACHBEAM_CHARGING";
 /// "same instance kept alive" requirement.
 pub const LEACHBEAM_ABSORB_EFFECT: &str = "WO_LEACHBEAM_ABSORB";
 
+/// 2048's LeachBeam ball, the effect its own events raise where an HD-lineage mode shows the ball
+/// model (`0x811ebda8`, `docs/ghidra/functions/vita-2048-eu-v104/leach-balls.md`).
+pub const LEACHBEAM_BALL_EFFECT: &str = "WO_LEACHBEAM_BALL";
+
 /// What HD's Cannon throws on the craft it hits: a one-shot spark burst on the
 /// hull's `Ship Collision Fx` locator nearest the contact.
 ///

@@ -330,3 +330,8 @@ pub const HULL_OVERLAY_RATE: f32 = 10.0;
 /// `ScreenCellTexture` (third binding, second coordinate pair), both before the square, so
 /// `fog(screen^2 * cell^2)`. See `super::rcs::psp2`'s `emissive_add`.
 pub const PROGRAM_SCREEN_CELL: f32 = 43.0;
+
+/// [`Emissive::program`]'s mode for Omega's glowing weapon bodies: an unlit program answered whole,
+/// the second lane saying which. The entry's scale is the material's `Constant1` and its offset the
+/// bomb halo's `Speed`. See `super::rcs::psp2`'s `weapon_glow`.
+pub const PROGRAM_WEAPON_GLOW: f32 = 44.0;

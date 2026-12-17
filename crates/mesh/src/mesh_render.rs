@@ -424,6 +424,9 @@ fn build_or_request(
     if !specialise::programs_present(model) {
         constants.push(("programs_present", 0.0));
     }
+    if !specialise::weapon_glow_rows(model) {
+        constants.push(("weapon_glow_rows", 0.0));
+    }
     // Only a circuit's: its pipelines are its own, where a craft's or a weapon's are shared
     // with every model whose other constants agree.
     if prepass {

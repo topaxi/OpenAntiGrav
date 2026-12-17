@@ -171,9 +171,9 @@ fit. Every lane also checks Omega (named pair) and says which of the four outcom
    ([hull-colour.md](../../docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md), "The HD-lineage hull", "The gloss was the red
    lane" and "The reflection row"). `ubermall` hull 3.69 to 2.82, `dlc-vineta-k` 1.91 to 1.64, no race pair above its
    baseline. Left: Talons Junction's hull is still brighter in ours (+8.6): its blue engine light and bay; the engine light's
-   random range differs per frame, so a pair cannot settle it. Ready to wire (S, 70): `2048_ship_paint_matt` and
-   `detonator_diffuse_vcol` run `diffuse_vcol`'s own race program (456 chunks, the LOD craft among them); add them to `hull_program` as `Dull` and to
-   `VITA_FAMILIES`, then compare the rivals on the race pairs. Omega: checked, differs.
+   random range differs per frame, so a pair cannot settle it. `2048_ship_paint_matt` and
+   `detonator_diffuse_vcol` take `diffuse_vcol`'s dull row since 2026-12-17 (no race pair moves; the Zone craft's engine struts go dark as in the
+   original). Omega: checked, differs.
 5. **Vineta K tunnel glass (status re-first; opus; size M (40)).** `dlc-vineta-k-speed-pad`, box x100-860 y0-200 (10.49
    by itself), target below 5. The 2048 behind-glass target is drawn but the hexes stay dark here; read what is left in
    `vineta-k-glass-refraction-and-arch-glow-remainder.md`. Omega: `vineta-k`.

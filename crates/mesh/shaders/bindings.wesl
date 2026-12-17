@@ -160,6 +160,12 @@ override emissive_rows: u32 = 1u;
 // alone, and so kept every title's program branches. 1.0, the table deciding, by default.
 override programs_present: f32 = 1.0;
 
+// **Whether any row of `emissives` is a weapon glow's** (`weapon_glow.wesl`, program 44;
+// `mesh_render::specialise::weapon_glow_rows`). It has a constant of its own because the programs
+// from 31 up share one bit of `program_codes`, and a craft's pipelines keep every bit: without it
+// every circuit and hull that uses another late program would carry these too. 1.0 by default.
+override weapon_glow_rows: f32 = 1.0;
+
 // **Which row kinds the table holds** (`mesh_render::specialise::row_codes`): bit `k` of
 // `program_codes` is set where some row's program (`scale.z`) is nearest `k`, of `rate_codes`
 // where some row's rate (`scale.y`) is; bit 31 stands for every value from 30.5 up. A kind test

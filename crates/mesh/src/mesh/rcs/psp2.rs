@@ -81,6 +81,7 @@ mod uv_keys;
 mod vertex_blend;
 mod vita_slots;
 pub mod water;
+mod weapon_glow;
 pub mod zone_tags;
 
 pub use chevron::PLASMA_COMBINE;
@@ -338,25 +339,18 @@ fn build_scanned(
     let mut glow = glow::plan(&decoded.materials, &mut *textures, &mut report);
     // `nr_twinblend` takes one more entry of the same table.
     let mut twin = twin_blend::plan(&decoded, &mut glow.emissive, &mut *textures, &mut report);
-    // `dc_hologramwithstatic` rides the same bindings and glow table.
-    static_hologram::plan(
-        &decoded,
-        (&mut twin, &mut glow.emissive),
-        &mut *textures,
-        &mut report,
-    );
-    // The Detonator mine's visualiser ring (`electricity.rcsmaterial`) rides them too.
-    electricity::plan(
-        &decoded,
-        (&mut twin, &mut glow.emissive),
-        &mut *textures,
-        &mut report,
-    );
-    // The Detonator cannon's bolt rides them too.
-    cannon_bolt::plan(
+    // The static hologram, the Detonator mine's ring and the cannon's bolt ride the same bindings.
+    twin_blend::plan_riders(
         &decoded,
         ps4,
         (&mut twin, &mut glow.emissive),
+        &mut *textures,
+        &mut report,
+    );
+    let weapon_glow = weapon_glow::plan(
+        &decoded,
+        ps4,
+        &mut glow.emissive,
         &mut *textures,
         &mut report,
     );
@@ -892,6 +886,7 @@ fn build_scanned(
                 Some(&[_, _, _, a]) if engine_additive => [1.0, 1.0, 1.0, f32::from(a) / 255.0],
                 _ => colour,
             };
+            let (colour, sun_mask) = weapon_glow.vertex(submesh, i).unwrap_or((colour, sun_mask));
             model.vertices.push(GpuVertex {
                 quake: wave.flag(submesh.material, shape.map(|m| m.name.as_str())),
                 position,
@@ -921,6 +916,7 @@ fn build_scanned(
                     | sea.role(submesh.material)
                     | blend.role(submesh.material)
                     | snow.role(submesh.material)
+                    | weapon_glow.role(submesh.material)
                     | vita_phong_spec_pow
                         .get(submesh.material.unwrap_or(usize::MAX))
                         .copied()

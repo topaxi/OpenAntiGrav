@@ -240,3 +240,50 @@ fn the_hd_lineage_hull_draws_its_own_programs() {
         "the paint alone has a normal map"
     );
 }
+
+/// `2048_ship_paint_matt` and `detonator_diffuse_vcol` race on `diffuse_vcol`'s own programs, so a
+/// chunk of either file takes the dull row and the occlusion colour
+/// (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`, "The HD-lineage hull").
+#[test]
+#[ignore = "needs extracted 2048 packages"]
+fn the_matt_paint_and_the_detonator_hull_are_the_dull_program() {
+    use oag_mesh::mesh::slots;
+    let Some(package) = oag_testdata::exact(PACKAGE) else {
+        return;
+    };
+    let mut archive =
+        oag_assets::psarc::Archive::open(&package.display().to_string()).expect("opens");
+    for (craft, file) in [
+        ("Feisar/ship_lod", "2048_ship_paint_matt"),
+        ("Feisar_n1/ship", "detonator_diffuse_vcol"),
+    ] {
+        let path = format!("data/art/published/hdships/{craft}.rcsmodel");
+        let blob = archive.read_path(&path).expect("the craft");
+        let (model, report) =
+            psp2::build(craft, &blob, None, &mut |p| archive.read_path(p).ok()).expect("builds");
+        assert!(
+            report
+                .hull_colour
+                .submeshes
+                .keys()
+                .any(|m| m.to_ascii_lowercase().contains(file)),
+            "{craft}: {file} is not in {:?}",
+            report.hull_colour
+        );
+        let dull = model
+            .emissive
+            .iter()
+            .position(|e| {
+                (e.program[0] - oag_mesh::mesh::PROGRAM_VITA_SHIP_PAINT).abs() < 0.1
+                    && e.tint == [0.0; 3]
+            })
+            .unwrap_or_else(|| panic!("{craft}: no dull row in {:?}", model.emissive));
+        let packed = u32::try_from(dull + 1).unwrap();
+        let count = model
+            .vertices
+            .iter()
+            .filter(|v| slots::material_index(v.slots) == packed && v.sun_mask < 0.0)
+            .count();
+        assert!(count > 1_000, "{craft}: {count} dull vertices");
+    }
+}

@@ -22,19 +22,18 @@
 //! root of a 2048-lineage mode, which nothing here launches; a title that
 //! launched one would need a per-mode root, not a second table.
 //!
-//! **Held back on purpose** (`None` below, named so the next reader does not
-//! re-derive them): the plasma bolt's head, the LeachBeam's ball and the bomb's
-//! blast set load and build, and then draw the wrong picture. Their HD
-//! materials are shaded by fragment programs `oag_mesh::mesh::rcs::rim_glow`
-//! recognises by fingerprint on the PS3's RSX code (`RIM_EDGE`, `RIM_GLOW`,
-//! `BOMB_FIRE`); the PS4 builder (`oag_mesh::mesh::rcs::psp2`) sets none of
-//! those bits. The head draws as a barely visible ghost, the ball as a grey
-//! bubble, and the bomb's bloom ring paints its fire-ramp lookup texture over
-//! the road as a red wash. See `docs/gameplay/weapon-lineage.md`.
+//! **The bodies only an HD-lineage mode builds**: the Plasma bolt's head
+//! (`0x0138fca0`), the Bomb's blast set and laid halo (`0x01388130`), the
+//! Missile's two ball heads (`0x0137bb70`) and the LeachBeam's ball
+//! (`0x0136d190`) all test `DAT_0201280c < 0x17` first, the side
+//! every race here is on. Each draws by its own GCN program
+//! (`oag_mesh::mesh::rcs::psp2`'s `weapon_glow`), and the blast runs HD's
+//! timeline, which Omega's update (`0x01385830`) repeats term for term.
+//! See `docs/ghidra/functions/ps4-omega-eu/weapons.md`.
 
 use oag_title::weapons::{
-    BlastStreak, CannonBody, CannonLook, FatLineSpec, HdPlasmaBlast, LeachStrip, MagstripWake,
-    MissileTrail, OpacityRampSource, RocketTrail, WeaponModels,
+    BlastStreak, CannonBody, CannonLook, FatLineSpec, HdBombBlast, HdPlasmaBlast, LeachStrip,
+    MagstripWake, MissileTrail, OpacityRampSource, RocketTrail, WeaponModels,
 };
 
 /// Omega's weapon bodies and ribbon textures.
@@ -45,16 +44,21 @@ pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons
     // A flash at the craft's `cannon_flash` locator, not a body on the round:
     // [`CANNON_LOOK`] says which.
     cannon: Some(r"Data\Weapons\hd_muzzleflash.vex"),
-    // Held back: see the module doc.
-    plasma_ball: None,
+    plasma_ball: Some(r"Data\Weapons\HD_plasma_ball.vex"),
     plasma_blast_hd: Some(HdPlasmaBlast {
         ring: r"Data\Weapons\HD_plasma_ring.vex",
         sphere: r"Data\Weapons\HD_plasma_sphere.vex",
         halo: r"Data\Weapons\HD_plasma_halo.vex",
     }),
-    // Held back: see the module doc.
-    bomb_blast_hd: None,
+    bomb_blast_hd: Some(HdBombBlast {
+        sphere: r"Data\Weapons\HD_bomb_sphere.vex",
+        sphere_white: r"Data\Weapons\HD_bomb_sphere_white.vex",
+        bloom_ring: r"Data\Weapons\hd_bomb_sphere_bloomring.vex",
+        shockwaves: r"Data\Weapons\hd_bomb_shockwaves.vex",
+        halo: r"Data\Weapons\HD_bomb_halo.vex",
+    }),
     missile_blast_hd: Some(r"Data\Weapons\HD_missile_explosion.vex"),
+    missile_head: Some(r"Data\Weapons\HD_missile_ball_bloomring.vex"),
     // **The executable's own literals** (`0x01837096`, `0x018370b7`): `data/Tex/
     // HD_electric_arc_8x8.gnf` and `data/Tex/HD_ElectricArc_Contact.gnf`, the
     // pair HD's `MagstripWake_Construct` names as `.gtf`. Built only under an
@@ -80,10 +84,7 @@ pub const WEAPON_MODELS: &oag_title::weapons::WeaponModels = &oag_title::weapons
         noise: "Data/RibbonEffects/textures/hd_waketrail_clouds.gnf",
         alpha_gain: Some(8.0),
     }),
-    // Held back: see the module doc. The Missile's head (`HD_missile_ball_bloomring.vex`,
-    // 300 triangles) ships and builds too, on the same ball program, so it stays
-    // unnamed for the same reason and Omega's Missile keeps its billboard.
-    leachbeam_ball: None,
+    leachbeam_ball: Some(r"Data\Weapons\hd_leachbeam_ball_bloomring.vex"),
     cannon_look: Some(CANNON_LOOK),
     // Ships it as `.gnf`; the eboot does not name it, so Pulse's law.
     ghost_static: Some(oag_title::weapons::GhostStatic {

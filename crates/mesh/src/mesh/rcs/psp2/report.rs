@@ -129,6 +129,10 @@ pub struct Report {
     pub cannon_bolt_materials: usize,
     /// Materials authoring the bolt's two samplers and `fresnelBase` that did not read.
     pub cannon_bolt_unread: usize,
+    /// Omega's glowing weapon bodies drawn by their own programs - see `weapon_glow`.
+    pub weapon_glow_materials: usize,
+    /// Materials on one of those programs that lack a value it reads.
+    pub weapon_glow_unread: usize,
     /// Submeshes on a placeholder shader (`fc01_dummy`), drawn as the fog colour - see
     /// [`psp2::material::Material::is_placeholder`].
     pub placeholder_submeshes: usize,
@@ -339,6 +343,14 @@ impl Report {
             format!(
                 "; {} cannon bolt material(s) drawn by their own program, {} left as the generic reading",
                 self.cannon_bolt_materials, self.cannon_bolt_unread
+            )
+        };
+        let weapon_glows = if self.weapon_glow_materials + self.weapon_glow_unread == 0 {
+            String::new()
+        } else {
+            format!(
+                "; {} weapon glow material(s) drawn by their own program, {} left as the generic reading",
+                self.weapon_glow_materials, self.weapon_glow_unread
             )
         };
         let zone_colours = if self.zone_colour_submeshes == 0 {
@@ -600,7 +612,7 @@ impl Report {
         let hull_colour = self.hull_colour.describe();
         format!(
             "{} triangle(s) over {} submesh(es), {texture}, {} authored \
-             normal(s) (rest off face normals); {} unaccounted GPU pointer(s){poisoned}{placeholders}{zone_colours}{track_shapes}{scrolls}{twins}{holograms}{electricity}{bolts}{tangents}{flipped}{quake}{lightmaps}{see_through}{nodes}{gnf}{lighting_only}{alpha_product}{flat_constants}{emissive_add}{pad_bars}{tarmac}{decal_lerp}{crowd}{snow}{rock}{vertex_blend}{alpha_emissive}{lightning}{refraction}{uv_keys}{panel}{panes}{hull_colour}",
+             normal(s) (rest off face normals); {} unaccounted GPU pointer(s){poisoned}{placeholders}{zone_colours}{track_shapes}{scrolls}{twins}{holograms}{electricity}{bolts}{weapon_glows}{tangents}{flipped}{quake}{lightmaps}{see_through}{nodes}{gnf}{lighting_only}{alpha_product}{flat_constants}{emissive_add}{pad_bars}{tarmac}{decal_lerp}{crowd}{snow}{rock}{vertex_blend}{alpha_emissive}{lightning}{refraction}{uv_keys}{panel}{panes}{hull_colour}",
             self.triangles, self.submeshes, self.authored_normals, self.unpaired
         )
     }

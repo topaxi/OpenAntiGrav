@@ -460,6 +460,8 @@ pub struct RaceView {
     /// [`Self::leach_beam_ribbon`] is torn down - see
     /// [`weapons::visuals::advance_leach_beam_ribbon`]. Per pool entry.
     pub(super) leach_ball_elapsed: [f32; oag_weapons::projectile::leach_beam::POOL_SIZE],
+    /// The LeachBeam ball effects - see [`crate::leach_balls`].
+    pub(super) leach_balls: crate::leach_balls::Balls,
     /// The Rocket's smoke ribbons - see [`crate::rocket_smoke`].
     pub(super) rocket_smoke: crate::rocket_smoke::Smoke,
     /// The Missile's ribbons, `None` where the title draws none - see

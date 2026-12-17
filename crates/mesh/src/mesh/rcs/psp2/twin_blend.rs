@@ -19,7 +19,7 @@ use std::sync::Arc;
 
 use oag_rcs::rcsmodel::psp2::{self, material::Material};
 
-use super::Report;
+use super::{Report, cannon_bolt, electricity, static_hologram};
 use crate::mesh::rcs::Textures;
 use crate::mesh::rcs::twin_blend::{BARS, BLEND, FIRST, SECOND};
 use crate::mesh::{Emissive, ModelTexture, PROGRAM_TWIN_BLEND};
@@ -155,4 +155,18 @@ pub(super) fn plan(
         report.twin_blend_materials += 1;
     }
     out
+}
+
+/// The other programs that draw through these bindings: the static hologram, the Detonator
+/// mine's ring and the Detonator cannon's bolt.
+pub(super) fn plan_riders(
+    decoded: &psp2::Model,
+    ps4: bool,
+    (twin, emissive): (&mut Plan, &mut Vec<Emissive>),
+    textures: Textures<'_>,
+    report: &mut Report,
+) {
+    static_hologram::plan(decoded, (twin, emissive), &mut *textures, report);
+    electricity::plan(decoded, (twin, emissive), &mut *textures, report);
+    cannon_bolt::plan(decoded, ps4, (twin, emissive), &mut *textures, report);
 }

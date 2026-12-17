@@ -138,8 +138,8 @@ it reads as a wavy white-cyan line from the firer to the target.
 builds the same nine pools (`0x017445d0`; configs at `0x01744120`, `.gnf` names), the same ramp
 loop, the same Rocket block (`0x018a46d4`) and ten explosion streaks (`cmp rcx, 0xa` at
 `0x0138081a`). Every mode this project launches on Omega is HD-lineage, so it takes the red
-pair; the Missile's ball heads stay held back on their rim-glow program. Omega's head orbit was
-not read.
+pair and the Missile's ball heads (gate `0x0137bb70`, [Omega's programs](../../../rendering/hd-unlit-programs.md#the-weapon-glows-on-omega)).
+Omega's head orbit was not read.
 
 **The strip's gain is Omega's own.** `HD_Leachbeam`'s GCN (`cargo run -p oag-rcs --example
 gcn_dump -- <data00|data08>.psarc data/ribboneffects/materials/hd_leachbeam.rcsmaterial`)

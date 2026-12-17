@@ -22,7 +22,7 @@ import sys
 
 MODEL_CONSTANTS = {
     "slots_present", "emissive_rows", "alpha_test_ref", "program_codes", "rate_codes", "second_read",
-    "tangents_present", "nova_vertices", "programs_present", "colour_is_light",
+    "tangents_present", "nova_vertices", "programs_present", "weapon_glow_rows", "colour_is_light",
     "flame_shading", "flame_rim_power", "flame_rim_scale", "flame_rim_min", "flame_alpha_scale",
     "flame_colour_scale", "flame_speed",
 }

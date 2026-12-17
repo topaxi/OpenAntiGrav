@@ -232,6 +232,7 @@ allowedvalues = [
     "leachbeam-energy",
     "leachbeam-charging",
     "leachbeam-absorb",
+    "leachbeam-ball",
     "weapon-spark",
     "shield-absorb",
     "leach-hit-spark",

@@ -2,7 +2,7 @@
 //! `shade.wesl` none of them takes. Everything here keeps the picture exact: the values are
 //! supersets of what the vertices carry, and a read they rule out is a read of zero.
 
-use crate::mesh::{Model, PROGRAM_BILLBOARD, PROGRAM_WATER, slots};
+use crate::mesh::{Model, PROGRAM_BILLBOARD, PROGRAM_WATER, PROGRAM_WEAPON_GLOW, slots};
 
 /// The `slots` bits of a vertex's index into [`Model::emissive`].
 const MATERIAL_BITS: u32 = slots::MATERIAL_MASK << slots::MATERIAL_SHIFT;
@@ -138,6 +138,19 @@ pub(super) fn programs_present(model: &Model) -> bool {
         .scale
         .iter()
         .any(|row| row[2] != 0.0 || row[3] != 0.0)
+}
+
+/// Whether any row of `model`'s emissive table is a weapon glow's ([`PROGRAM_WEAPON_GLOW`]):
+/// `false` lets its pipelines drop `weapon_glow.wesl`, which only Omega's weapon bodies draw with.
+pub(super) fn weapon_glow_rows(model: &Model) -> bool {
+    glow_in(&super::Emissives::of(model))
+}
+
+/// [`weapon_glow_rows`] for a table as uploaded.
+fn glow_in(rows: &super::Emissives) -> bool {
+    rows.scale
+        .iter()
+        .any(|row| (row[2] - PROGRAM_WEAPON_GLOW).abs() < 0.5)
 }
 
 /// The values of `bindings.wesl`'s `program_codes` and `rate_codes` overrides for `model`: bit
@@ -284,6 +297,21 @@ mod tests {
         // Only an emissive plain chunk takes neither Zone branch.
         assert!(exact(slots::ZONE_PLAIN | row, PROGRAM_BILLBOARD));
         assert!(exact(slots::EMISSIVE | row, PROGRAM_WATER));
+    }
+
+    /// The programs from 31 up share one mask bit, so the glow has a constant of its own: another
+    /// late program's row must not keep it.
+    #[test]
+    fn only_a_weapon_glow_row_keeps_the_glow_programs() {
+        let with = |program: f32| {
+            let mut rows = super::super::Emissives::default();
+            rows.scale[1][2] = program;
+            glow_in(&rows)
+        };
+        assert!(with(PROGRAM_WEAPON_GLOW));
+        for late in 31..44 {
+            assert!(!with(late as f32), "program {late}");
+        }
     }
 
     #[test]

@@ -135,17 +135,17 @@ fn an_unlocked_beam_draws_no_ball_either() {
     assert!(race.leach_ball_model_matrix(0).is_none());
 }
 
-/// **Only Wipeout HD authors this model.** `Race::leach_ball_model_matrix`
-/// itself is title-agnostic - it is `Scene::leach_ball` staying `None` on
-/// every other title that keeps nothing drawn, through the same
-/// `WeaponModels::leachbeam_ball` axis every other weapon body reads (see
-/// `load::weapon_models::load_bodies`, which never reaches an archive at
-/// all for an entry that is `None` on the title's own table).
+/// **Only an HD-lineage mode builds this model.** `Race::leach_ball_model_matrix`
+/// itself is title-agnostic: `Scene::leach_ball` stays `None` on every title whose
+/// `WeaponModels::leachbeam_ball` names nothing. HD and Omega race HD-lineage modes;
+/// 2048's own events raise an effect instead (`0x811ebda8`).
 #[test]
-fn only_wipeout_hd_authors_a_leachbeam_ball_model() {
-    assert!(oag_hd::TITLE.weapon_models.leachbeam_ball.is_some());
-    assert!(oag_pulse::TITLE.weapon_models.leachbeam_ball.is_none());
-    assert!(oag_pure::TITLE.weapon_models.leachbeam_ball.is_none());
+fn only_the_hd_lineage_names_a_leachbeam_ball_model() {
+    let ball = |title: &oag_title::Title| title.weapon_models.leachbeam_ball.is_some();
+    assert!(ball(oag_hd::TITLE) && ball(oag_omega::TITLE));
+    for title in [oag_pulse::TITLE, oag_pure::TITLE, oag_2048::TITLE] {
+        assert!(!ball(title), "{}", title.name);
+    }
 }
 
 /// **Only Wipeout HD binds no ghost static.** Its executable has no

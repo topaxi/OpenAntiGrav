@@ -55,6 +55,7 @@ mod opcodes;
 mod sample;
 mod sea;
 mod texcoord;
+mod weapon_glow;
 
 pub use cannon_bolt::{LIGHTNING_TEXTURE, RING_TEXTURE, cannon_bolt};
 pub use electricity::{
@@ -67,6 +68,7 @@ pub use memo::{Scanned, memoised};
 pub use sample::{SignedSamplers, SignedTextures, signed_samplers};
 pub use sea::{ScrolledEdge, Sea, SeaTaps, scrolled_edge, sea};
 pub use texcoord::{TexcoordFlip, flips_v};
+pub use weapon_glow::{RampClock, WeaponGlow, weapon_glow};
 
 use core::fmt;
 use core::ops::Range;
