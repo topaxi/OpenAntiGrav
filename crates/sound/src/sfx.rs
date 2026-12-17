@@ -122,10 +122,11 @@ pub use copies::{HandlerLimit, Limits};
 pub use cue::CueTables;
 pub use engine::Engine;
 pub use flaps::Set as FlapSet;
+pub use gearbox::landing as gearbox_landing;
 pub use gearbox::{
     Action as GearboxAction, Band as GearboxBand, Craft as GearboxCraft, Inputs as GearboxInputs,
-    Machine as GearboxMachine, Place as GearboxPlace, Set as GearboxSet, Shot as GearboxShot,
-    ship_number as gearbox_ship_number,
+    Machine as GearboxMachine, Place as GearboxPlace, REVERSE_SPEED, Set as GearboxSet,
+    Shot as GearboxShot, ship_number as gearbox_ship_number,
 };
 pub use layers::{CueVoice, Where as VoicePlace, start as start_voices};
 use leach::LeachVoices;
@@ -315,6 +316,9 @@ impl Audio {
             throttle,
             thrusts,
             leans,
+            reversing,
+            ground_heights,
+            landing_cue,
             speed_class,
             internal_view,
             projectiles,
@@ -853,6 +857,9 @@ impl Audio {
                         player,
                         racing: running && !thrust_gated,
                         internal: player && internal_view,
+                        reversing: player && reversing,
+                        height: ground_heights[slot],
+                        lands: landing_cue,
                         accel_over: false,
                         decel_over: false,
                     },

@@ -13,6 +13,9 @@ fn inputs(speed_field: f32, pedal: f32) -> Inputs {
         player: false,
         racing: true,
         internal: false,
+        reversing: false,
+        height: 4.0,
+        lands: true,
         accel_over: false,
         decel_over: false,
     }
@@ -37,6 +40,87 @@ fn a_box_that_never_stood_still_stays_in_no_gear_and_silent() {
         assert_eq!(starts(&actions), None, "{actions:?}");
     }
     assert_eq!(machine.gear(), 0);
+}
+
+#[test]
+fn a_reversing_player_has_its_pedal_read_as_up() {
+    let mut machine = Machine::default();
+    step(&mut machine, inputs(field(0.0), 0.0));
+    let mut i = inputs(field(200.0), 100.0);
+    i.player = true;
+    i.racing = true;
+    assert!(starts(&step(&mut machine, i)).is_some_and(|band| band.accel));
+
+    i.reversing = true;
+    let actions = step(&mut machine, i);
+    assert!(actions.contains(&Action::StopAccel), "{actions:?}");
+    assert!(
+        actions.contains(&Action::Shot(Shot::Release)),
+        "{actions:?}"
+    );
+    assert!(
+        starts(&actions).is_none_or(|band| !band.accel),
+        "{actions:?}"
+    );
+
+    // A rival's box has no such cut.
+    let mut rival = Machine::default();
+    step(&mut rival, inputs(field(0.0), 0.0));
+    i.player = false;
+    let actions = step(&mut rival, i);
+    assert!(
+        starts(&actions).is_some_and(|band| band.accel),
+        "{actions:?}"
+    );
+}
+
+/// Runs `height` for one update of the original's, two ticks of ours.
+fn at_height(machine: &mut Machine, mut i: Inputs, height: f32) -> Vec<Action> {
+    i.height = height;
+    let mut actions = step(machine, i);
+    actions.extend(step(machine, i));
+    actions
+}
+
+fn landed(actions: &[Action]) -> bool {
+    actions
+        .iter()
+        .any(|a| matches!(a, Action::Shot(Shot::Land | Shot::LandCockpit)))
+}
+
+#[test]
+fn a_landing_is_the_players_and_picks_the_view() {
+    for (player, lands, internal, want) in [
+        (true, true, false, Some(Shot::Land)),
+        (true, true, true, Some(Shot::LandCockpit)),
+        (false, true, false, None),
+        (true, false, false, None),
+    ] {
+        let mut machine = Machine::default();
+        let mut i = inputs(field(200.0), 100.0);
+        (i.player, i.lands, i.internal) = (player, lands, internal);
+        assert!(!landed(&at_height(&mut machine, i, 4.0)));
+        assert!(!landed(&at_height(&mut machine, i, 8.0)));
+        let actions = at_height(&mut machine, i, 3.4);
+        let got = [Shot::Land, Shot::LandCockpit]
+            .into_iter()
+            .find(|&shot| actions.contains(&Action::Shot(shot)));
+        assert_eq!(got, want, "{actions:?}");
+    }
+}
+
+#[test]
+fn only_the_players_gearbox_is_cut_high_over_the_road() {
+    for player in [true, false] {
+        let mut machine = Machine::default();
+        step(&mut machine, inputs(field(0.0), 0.0));
+        let mut i = inputs(field(200.0), 100.0);
+        i.player = player;
+        at_height(&mut machine, i, 4.0);
+        at_height(&mut machine, i, 6.0);
+        let high = at_height(&mut machine, i, 6.0);
+        assert_eq!(high.contains(&Action::StopAll), player, "{high:?}");
+    }
 }
 
 #[test]
@@ -463,6 +547,9 @@ mod pause {
             throttle: pedal,
             thrusts,
             leans: Default::default(),
+            reversing: false,
+            ground_heights: [4.0; oag_gameplay::MAX_SHIPS],
+            landing_cue: true,
             speed_class: None,
             internal_view: false,
             projectiles: oag_weapons::projectile::Projectiles::new().slots,
@@ -481,6 +568,29 @@ mod pause {
         let voices = audio.sfx.as_ref().expect("a race");
         let craft = voices.gearbox[0].as_ref().expect("a gearbox for slot 0");
         audio.output().with_mixer(|mixer| craft.open_voices(mixer))
+    }
+
+    /// The race frame's height reaches the box: a craft far over the road loses its band voices.
+    #[test]
+    fn a_craft_high_over_the_road_falls_silent_through_the_race_frame() {
+        let banks = banks();
+        let (mut audio, ..) = psp_boot_fixture();
+        audio.race_tick(frame(&banks, 0.0, 0.0));
+        for _ in 0..30 {
+            audio.race_tick(frame(&banks, 300.0, 100.0));
+            audio.tick();
+        }
+        assert!(sounding(&audio) > 0, "cruising, the box sounds");
+        for _ in 0..6 {
+            let mut high = frame(&banks, 300.0, 0.0);
+            high.ground_heights = [8.0; oag_gameplay::MAX_SHIPS];
+            audio.race_tick(high);
+            audio.tick();
+        }
+        let mut cut = frame(&banks, 25.0, 100.0);
+        cut.ground_heights = [8.0; oag_gameplay::MAX_SHIPS];
+        audio.race_tick(cut);
+        assert_eq!(sounding(&audio), 0);
     }
 
     /// A pause in a lift-off ends the Dec pair, and the resume starts it again: that start is not

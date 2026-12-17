@@ -24,9 +24,16 @@ of the ship object; the decompiler's `param_5[n]` is word `n`, byte `4n`
 | race phase | `*(i32 *)(race + 0x11d50)`, `1` before the start, `2` racing ([xp-award.md](xp-award.md)) | 70 |
 | internal view | `DAT_818c6308` (`FUN_81265064` writes it, `FUN_81265070` reads it): set when the camera mode (`+0x3c`) is `5` and the camera follows this ship | 65 |
 
-Reverse speed (the velocity along the craft's forward below `-5`) forces the
-player's pedal to zero and stops the Acc voices, and a flag at `+0x76b9`
-(writer unread) does the same. Neither is ported.
+### The reverse cut
+
+The player's craft only. When the velocity (`*(ship + 0x5f84) + 0x90`) along the
+matrix's forward row (`+0x28`) is below `-5`, the pedal `+0x767c` is zeroed and
+the two Acc voices (`+0x7660`, `+0x7664`) are stopped (`0x812cd4d0` to
+`0x812cd544`; confidence 85). It runs after the autopilot's forced `100.0`, so
+it overrides that. Ported (`Action::StopAccel`, `REVERSE_SPEED`).
+
+A flag at `+0x76b9` (writer unread) does the same and also disarms the press and
+release sounds (`0x812cd5ae` to `0x812cd5f4`). It is not ported.
 
 ## The state machine
 
@@ -104,7 +111,8 @@ the band voices is not ported.
 | `xrelease` | pedal reaching `0` while armed | yes | yes |
 | `flaps_l`, `flaps_r` | an air-brake press ([below](#the-flap-cues)) | yes | yes |
 | `ZONE_Airbrake` | the same press, on a Zone craft | yes | yes |
-| `Land_antigrav`, `ZONE_Land` | a height window ([below](#the-landing-cues)) | yes | no |
+| `Land_antigrav` | a height window ([below](#the-landing-cues)) | yes | yes |
+| `ZONE_Land` | the same window, on a Zone craft | yes | no |
 | `c_AfterburnerIg` | not called from this function | | no |
 | `BLANKEVENT` | follows each press and release | | authored nowhere |
 
@@ -139,7 +147,7 @@ update copies its four variables (`+0x8c` to `+0x98`) into each voice (`FUN_8126
 
 So the player hears the centred version in every view. The 240 band cues and the press,
 release and `INT_gearchange` cues have no such guard (walked at 0, 1 and 2, the same voices).
-`Land_antigrav` has, and is not wired.
+`Land_antigrav` has ([below](#the-landing-cues)).
 
 ## The flap cues
 
@@ -212,33 +220,71 @@ of a Zone race's quieter one for the second after a press. Nothing is heard agai
 
 ## The landing cues
 
-2026-12-16, static reading. **Law: 80. Not wired: see the last paragraph.**
+2026-12-16, static reading; extended and wired 2026-12-17. **Law: 85. Height: 80.**
 
-`*(*(ship + 0x5640) + 0x260)` is **the craft's height over the ground**: `FUN_811d0c4c` casts a
-10-unit ray down from the craft's matrix translation, and `FUN_811d0638` stores its distance to the
-hit, or `10.0` when it misses. In the craft update, each update in this order:
+`*(*(ship + 0x5640) + 0x260)` is **the craft's centre over the ground**: a 10-unit ray from the
+body's centre down the world's gravity vector, `10.0` on a miss
+([hover-four-point.md](hover-four-point.md#the-ground-height-body0x260)). In the craft update, in
+this order:
 
-1. with the flag `+0x76ba` set and the height `3.5` or less, post `Land_antigrav` (the five 2048
-   teams; any other hull posts `BLANKEVENT`, which no bank authors) and clear the flag;
-2. with a height between `3.0` and `4.5`, set the flag and the cut's arm `+0x76bb`, and clear the cut
-   `+0x76b8`.
+1. **The post**, the player's craft only and not in Zone or Detonator (`0x812cdb40` to
+   `0x812cdb58`): with the flag `+0x76ba` set and the height `3.5` or less, post `Land_antigrav`
+   (the five 2048 teams; any other hull posts `BLANKEVENT`, which no bank authors) and clear the
+   flag. The three height branches (`2.5`, `3.0`, `3.5`) post the same cue at `1.0`.
+2. **The cut**, every craft (`0x812cdbca`): with the arm `+0x76bb` set, a height of `5.5` or more
+   sets `+0x76b8` and clears the arm.
+3. **The arm**, every craft (`0x812cdc02` to `0x812cdc32`): strictly between `3.0` and `4.5`, set
+   the flag and the arm and clear the cut.
 
-With the arm set, a height of `5.5` or more cuts the gearbox (`+0x76b8`). `ZONE_Land` (`ZONE_Land`
-in the Zone bank) posts from `FUN_812d3876` at a height of `3.0` or less on the same flag, which only
-the craft update arms; the Zone craft's vtable carries both (`0x81516ad0`; that both run each update is
-read from the vtable alone, 65).
+So a craft held in `(3.0, 3.5]` posts on every update: nothing rate-limits the post
+(`FUN_811b58cc`). The cue allows 2 copies and cuts the quietest (flags `0x18`, read from
+`Ship_NGP.bnk`), so a repeat restarts one of them
+([cue-instance-limit.md](cue-instance-limit.md)).
 
-**Why it is not wired.** This port's 2048 craft, measured with a down-ray of 10 from the body's own
-position and up axis, averaged `4.10` over 3,780 ticks of one Autopilot run on the default circuit,
-717 of those ticks at `3.5` or less and 480 between `3.0` and `3.5`. The law above, run over those
-heights, posts 481 times in 63 s at every tick and 237 times at every other tick. The comparison is
-not proven: the original's ray starts at the translation of the node at `+0x270` and runs along a
-vector of the object at `+0x268`, and neither is tied to this port's body position and up (confidence
-of the comparison, 50). The explanations that fit: the original's steady height is different (above
-`4.5` only a compression would arm and then fire), it bobs less, or its quantity is measured from a
-different point. A live read of `*(*(ship + 0x5640) + 0x260)` over a Vita3K race settles it.
+**The cut** (`0x812cd546` to `0x812cd5ac`) is **the player's craft only**: it sits, with the
+reverse cut, in a block that `0x812cd47e` skips for every other (85), so a rival's flags are kept and
+silence nothing. It runs before the gearbox's state machine: while the player's `+0x76b8`
+is set the pedal is zeroed and the four band voices are stopped. It also clears a byte at `+0x76a8`,
+whose reader is not read and which is not ported.
 
-**The flap cues: checked, applies, not wired.** Omega's `FUN_0130b8c0` posts them from the same
-function ([wwise-cues.md](../ps4-omega-eu/wwise-cues.md#the-engines-update)); its control table was not
-re-read, and this port plays no engine-update cue on Omega. **The landing cue: checked, applies, not
-wired**, for the same two reasons and the height question above.
+**The variables.** The post hands `{1, 1, view, 1}` (`0x812cd224` to `0x812cd248`, passed on by
+`FUN_811b58cc` as the block `FUN_81263db8` copies), `view` being the craft's perspective word: 0
+internal, 1 chase (80).
+
+**`ZONE_Land`** (`FUN_812d3876`, the Zone bank) posts at a height of `3.0` or less (`0x812d3d44`)
+on the same flag, which the craft update arms.
+
+### What this port does
+
+`Land_antigrav` and the cut are wired (`oag_sound::sfx`'s `gearbox.rs` and `gearbox/landing.rs`;
+no post in Detonator or in an attract demo, where `FUN_810016e8` refuses it),
+the law run on every other 60 Hz tick for the original's 30 updates a second. The height is cast
+from the body's centre straight down (`oag_raceplay`'s `ground_height`); **that the original's
+world vector is straight down is inference (65)**, its writer unfound.
+
+**The scale.** 2048's own hover loop is HD's four-point rig
+([hover-four-point.md](hover-four-point.md)), and HD's original rests its centre at 4.00 and rides
+3.86 to 4.00 on a straight ([hd-ride-height.md](../../../physics/hd-ride-height.md)), inside the arm
+window and above the post height. This port flies Pulse's two-point rig on 2048, which rides about
+the same height at rest but bobs differently, so **which bumps post is our simulation's, not the
+original's**. Measured, our Autopilot's driver, one lap of nine circuits (ticks 600 to 4,500),
+posts while the road under the craft moves 0.25 or less over a second: 0 on seven, 23 on Arena and
+4 on Cathedral. On Mall, ticks 1 to 4,500: landings at 351 (the hover rising through the window at
+GO), 901, 1643, 2387, 3741 and 3961, and none on 613 level ticks
+(`crates/game/tests/landing_2048_ground_truth.rs`).
+
+**Not wired: `ZONE_Land`.** The original's Zone craft is expected to ride near `3.0`, on this cue's
+edge (HD's Zone rig holds it just above 3.0 with a trailing ray; 2048's was not read), and this
+port's flies the racing rig at about 4, so the cue would fire on other events than the original's.
+It follows a 2048 Zone hover.
+
+**Omega: checked, applies, not wired.** The 1.07 executable holds both strings (`Land_antigrav`
+`0x01877406`, `ZONE_Land` `0x018a0d3e`) and posts `Land_antigrav` from the engine's update
+([wwise-cues.md](../ps4-omega-eu/wwise-cues.md#the-engines-update)); its thresholds were not
+re-read, and this port plays no engine on Omega.
+
+**The flap cues on Omega: checked, applies, not wired.** `FUN_0130b8c0` posts them from the same
+function; its control table was not re-read.
+
+**Nothing is heard or captured from a running 2048.** A Vita3K read of
+`*(*(ship + 0x5640) + 0x260)` over a race would confirm the rest height and the Zone one.

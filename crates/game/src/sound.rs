@@ -316,6 +316,18 @@ pub fn frame_of<'a>(
                 .get(slot)
                 .map_or(0.0, |ship| ship.physics.steer_lean_follower)
         }),
+        reversing: race
+            .core
+            .sim
+            .world
+            .ships
+            .get(race.core.player_slot())
+            .is_some_and(|ship| {
+                let body = &ship.physics.body;
+                body.linear_velocity.dot(body.forward()) < oag_sound::sfx::REVERSE_SPEED
+            }),
+        ground_heights: ground_heights(race),
+        landing_cue: posts_landing(race),
         speed_class: race.core.sim.speed_class(),
         internal_view: race.camera_view() == oag_display::display::CameraView::Internal,
         // An owned snapshot - `Projectile` is `Copy` and the array is small.
@@ -331,6 +343,26 @@ pub fn frame_of<'a>(
         quake_point: race.quake_point(),
         leach_beams: race.core.sim.world.leach_beams,
     }
+}
+
+/// Whether the race posts 2048's landing cue: the original skips it in Detonator
+/// (`FUN_810018d4`) and in its attract demo (`FUN_810016e8`).
+fn posts_landing(race: &Race) -> bool {
+    let world = &race.core.sim.world;
+    let demo = matches!(
+        world.controllers.get(race.core.player_slot()),
+        Some(oag_gameplay::Controller::Ai | oag_gameplay::Controller::Watched)
+    );
+    world.mode() != oag_race::Mode::Detonator && !demo
+}
+
+/// Each craft's height over the ground, cast only for a race whose banks have a gearbox to
+/// read it.
+fn ground_heights(race: &Race) -> [f32; oag_gameplay::MAX_SHIPS] {
+    if race.sounds().gearbox().is_empty() {
+        return [oag_raceplay::GROUND_REACH; oag_gameplay::MAX_SHIPS];
+    }
+    std::array::from_fn(|slot| race.core.sim.ground_height(slot))
 }
 
 /// The listener, off the camera the frame is actually drawn from.

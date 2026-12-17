@@ -210,8 +210,11 @@ fn a_headless_lap_of_altima_hears_its_ambience_where_an_emitter_is_in_range() {
     );
     assert_eq!(with.pcm.len(), without.pcm.len());
     // 48 kHz stereo at 60 ticks a second is 1,600 samples a tick. A tick with no
-    // emitter in range now or in the ten before it renders the same bytes in
-    // both laps, which is what makes the other ticks' difference the emitters'.
+    // emitter in range now or in the ten before it renders the same in both laps,
+    // which is what makes the other ticks' difference the emitters'. "The same"
+    // is within one step of the 16-bit dump: the mixer sums its voices in slot
+    // order, the ambient voices move which slot another cue takes, and the `f32`
+    // sum then rounds differently.
     let tick = |r: &Render, t: usize| r.pcm[t * 1600..(t + 1) * 1600].to_vec();
     let (mut quiet, mut heard, mut differing) = (0, 0, 0);
     for t in 0..with.in_range.len() {
@@ -221,10 +224,15 @@ fn a_headless_lap_of_altima_hears_its_ambience_where_an_emitter_is_in_range() {
             differing += usize::from(tick(&with, t) != tick(&without, t));
         } else {
             quiet += 1;
-            assert_eq!(
-                tick(&with, t),
-                tick(&without, t),
-                "tick {t}: no emitter in range and the laps differ"
+            let apart = tick(&with, t)
+                .iter()
+                .zip(tick(&without, t))
+                .map(|(&a, b)| i32::from(a).abs_diff(i32::from(b)))
+                .max()
+                .unwrap_or(0);
+            assert!(
+                apart <= 1,
+                "tick {t}: no emitter in range and the laps differ by {apart}"
             );
         }
     }
@@ -237,7 +245,7 @@ fn a_headless_lap_of_altima_hears_its_ambience_where_an_emitter_is_in_range() {
         .unwrap_or(0);
     println!(
         "{} - {} samples, {} ambient voice(s) at most, {quiet} tick(s) with none in range \
-         (identical in both laps), {heard} near one, of which {differing} differ, by up to {loudest}; \
+         (the same in both laps), {heard} near one, of which {differing} differ, by up to {loudest}; \
          clipped {} sample(s) with the emitters, {} without",
         with.wav.display(),
         with.pcm.len(),
