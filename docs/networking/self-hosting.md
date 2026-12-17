@@ -22,7 +22,9 @@ Nightly builds carry no server: a server runs a released version.
   --mods ./mods --hash-out lobby.hash
 ```
 
-Give players the host's address, the port and the contents of `lobby.hash`. The
+Give players the host's address, the port and the contents of `lobby.hash`: they enter
+the first two under MULTIPLAYER, ONLINE, LOBBY, ENTER ADDRESS (or CHANGE LOBBY where the
+default lobby was not reached), then the hash. The
 lobby never reads mods beside its binary, so rooms get the official mods only
 with `--mods`. A certificate that survives a restart is described in
 [the lobby's certificate](server-certificate.md).
