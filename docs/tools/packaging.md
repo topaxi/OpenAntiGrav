@@ -888,10 +888,11 @@ A rolling pre-release, rebuilt from `main` once a day by
   updates a **pre-release** (not a draft, never "latest"), uploads the new files
   and only then deletes the old ones, so a failed upload leaves yesterday's files.
   The publish job downloads only the five release artifacts (`linux`, `steamdeck`,
-  `windows`, `android`, `macos`). The `web-dist` artifact of the same run is the Pages
+  `windows`, `android`, `macos`). A nightly builds no server archive
+  ([releases.md](releases.md#the-server-archive)). The `web-dist` artifact of the same run is the Pages
   deploy's input and never becomes a release asset.
 - **Names and version.** `OpenAntiGrav-nightly-<yyyymmdd>-<sha7>-<platform>.<ext>`
-  plus `SHA256SUMS`. The binary reports `0.1.0-nightly (<sha7>)` in `--version`
+  plus `SHA256SUMS`. The binary reports `<version>-nightly (<sha7>)`, the workspace version, in `--version`
   and the log header: the workflow sets `OAG_VERSION_SUFFIX=-nightly`, which
   `crates/game/build.rs` embeds (`oag_game::BUILD_VERSION`) and
   `scripts/build-appimage.sh` forwards into the container. A tagged release

@@ -517,7 +517,7 @@ joined, countdown 500 ms, the child forked, both reconnected with their tokens a
 The host needs the binary and one extraction per title, no disc image (part 6), and, for
 modded rooms, a copy of a mods folder such as the release's official mods (`--mods DIR`).
 
-1. Build: `scripts/build-server-portable.sh musl target/portable/oag-server` (static, any x86-64
+1. Build (or take the release's server archive, [self-hosting.md](self-hosting.md)): `scripts/build-server-portable.sh musl target/portable/oag-server` (static, any x86-64
    Linux) or `scripts/build-server-portable.sh 2.35 ...` (glibc 2.35). The lobby execs itself for
    races, so the one binary is all that travels.
 2. Extract on your own machine, from your own images (part 6):

@@ -115,9 +115,10 @@ the tag without its `v` (a manual run uses `dev-<sha7>`). A consumer (an AUR
 | `OpenAntiGrav-<v>-android-arm64.apk` | `oag-game` as a NativeActivity cdylib, stripped, debug-signed, no game content | arm64 phones, Android 8+ with a Vulkan driver ([android.md](android.md)) |
 | `OpenAntiGrav-<v>-macos-arm64.zip` | `OpenAntiGrav.app` (ad-hoc signed, not notarized), both licences, `licences/` | Apple Silicon Macs, macOS 11+ ([macos.md](macos.md)); never run on a Mac |
 | `OpenAntiGrav-<v>-ios-arm64.ipa` | `OpenAntiGrav.app` for iPhone and iPad, ad-hoc signed only, no game content | **not published**: the `ios` job's artifact only; the player re-signs it ([ios.md](ios.md)); never run on a device |
-| `SHA256SUMS` | checksums of every file above | verification, AUR `sha256sums` |
+| `oag-server-<v>-linux-x86_64.tar.gz` | static (musl) `oag-server`, the official mods, both licences, `licences/`, a README | self-hosters ([self-hosting.md](../networking/self-hosting.md)); not a game download |
+| `SHA256SUMS` | checksums of every file of the release | verification, AUR `sha256sums` |
 
-Only `oag-game` ships. `oag-unpack`, `oag-wad`, `oag-trace`, `oag-view` and
+Only `oag-game` and, for self-hosters, `oag-server` ship. `oag-unpack`, `oag-wad`, `oag-trace`, `oag-view` and
 `oag-psarc-diff` are reverse-engineering tools for contributors, run from a
 checkout; a player never needs them.
 
@@ -131,7 +132,8 @@ nothing in the package.
 
 **Adding an artifact later.** Another job that uploads into the same
 `dist/`-style artifact name pattern and is added to the `release` job's `needs:`
-is enough: `release` downloads every artifact and checksums `OpenAntiGrav-*`. The `android` job is the worked example: it runs `scripts/build-apk.sh`.
+and its name to the download pattern is enough: `release` checksums every file it
+downloaded. The `android` job is the worked example: it runs `scripts/build-apk.sh`.
 
 ### Zero game content
 
@@ -146,6 +148,44 @@ same mode on its AppDir (it used to keep a shorter hand-copied list that lacked
 - a screenshot a packaged mod's `README.md` names, beside its `oag-mod.toml`;
 - a `.png` inside a mod folder whose source `src/<stem>.svg` sits beside it: the mod's own
   vector art, rendered (official-mods' `slipstream/icons/`).
+
+### Tags and versions
+
+One `workspace.package.version` covers every crate. The `version` job runs
+`scripts/release-version.py`, and every other job needs it, so a bad tag fails
+before anything is built.
+
+| Tag, with workspace version 0.5.0 | Artifacts named | Binaries report | GitHub Release |
+| --- | --- | --- | --- |
+| `v0.5.0` | `0.5.0` | `0.5.0 (<sha7>)` | draft |
+| `v0.5.0-rc.1` | `0.5.0-rc.1` | `0.5.0-rc.1 (<sha7>)` | draft, pre-release |
+| `v0.5.1`, `v1`, `v0.5.0-beta.1` | none: the run fails with a sentence | | none |
+
+A candidate does not change `Cargo.toml`: the workspace holds the version being
+released, and the tag's `-rc.N` becomes the build's version suffix
+(`OAG_VERSION_SUFFIX`), as `-nightly` does. 0.5.x fixes are tagged on a branch
+`release/0.5`, with the workspace version bumped there first. The check is
+`just check-release-tag`.
+
+The job also hands every build one `OAG_GIT_HASH` (the commit's first seven
+characters) and that suffix, so a release's game and server report the same
+`oag_net::BUILD_VERSION` on every platform. A set `OAG_GIT_HASH` leaves
+`oag_net::SUBMODULE_PINS` empty, which only matters to a run from a checkout.
+
+### The server archive
+
+The `server` job runs `scripts/package-server.sh <version> dist`, which builds a
+static musl binary with `scripts/build-server-portable.sh musl` and stages
+`mods/`, the licences and `packaging/server/README.md` under one top directory.
+`ring`'s C is compiled by zig, downloaded at a pinned version and checksum. The
+job checks `ldd`, the build string and `check-leakage.py --dir`. A manual run
+builds it too; a nightly does not.
+
+To build it locally (Rust target `x86_64-unknown-linux-musl`, zig on `PATH`):
+`scripts/package-server.sh 0.5.0 target/dist-server`.
+
+A tagged release writes no `downloads.json`: only nightly's publish job does,
+and it lists game downloads alone.
 
 ### The Windows build
 
@@ -183,8 +223,10 @@ on GitHub.
 
 1. Merge to `main` and wait for `ci.yml` to be green.
 2. Set `version` in `Cargo.toml`'s `[workspace.package]` if it should change.
-3. `git tag v0.2.0 && git push origin v0.2.0`.
-4. Watch the `Release` run. It ends with a draft release holding the six files.
+3. `git tag v0.2.0 && git push origin v0.2.0` (or `v0.2.0-rc.1` for a
+   candidate, [above](#tags-and-versions)).
+4. Watch the `Release` run. It ends with a draft release holding the five game
+   downloads, the Deck AppImage, the server archive and `SHA256SUMS`.
 5. Read the draft, edit the notes, publish.
 
 To try the build without a tag: Actions tab, `Release`, "Run workflow" on a
