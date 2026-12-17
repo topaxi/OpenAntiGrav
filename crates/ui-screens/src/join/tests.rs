@@ -776,6 +776,13 @@ fn a_screen_opens_on_its_first_usable_row() {
     assert_eq!(list.confirm(), None);
     list.set_seats(Vec::new());
     assert_eq!(list.hover(), Some(Row::Empty), "back in range");
+    let waiting = Join::new(labels(), 0).with_message("CONNECTING...".into());
+    assert_eq!(
+        waiting.hover(),
+        None,
+        "only the way out: a press cancels nothing"
+    );
+    assert_eq!(waiting.confirm(), None);
     let couch = Join::new(labels(), 8).without_cursor();
     assert_eq!(couch.hover(), None);
     assert_eq!(couch.confirm(), None);

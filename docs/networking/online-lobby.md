@@ -2059,5 +2059,6 @@ The lobby link was not cut in these runs.
 ### Two small ones
 
 A room everyone left while its race runs is no longer listed; it keeps its slot until the race is
-reported over. A Join screen opens with its first row that a confirm answers highlighted, BACK only
-when nothing else does; the local split-screen join screen has no cursor.
+reported over. A Join screen opens with its first row that a confirm answers highlighted, never
+BACK: a screen offering only the way out (CONNECTING..., a refusal) highlights nothing, so a second
+confirm cancels nothing. The local split-screen join screen has no cursor.

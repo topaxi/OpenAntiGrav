@@ -443,19 +443,18 @@ impl Join {
         self
     }
 
-    /// The highlighted row: the one moved to, else the first that answers a confirm, BACK
-    /// only when nothing else does. So a screen opens with a row highlighted for a pad and a
-    /// keyboard, and follows its rows until the player moves.
+    /// The highlighted row: the one moved to, else the first that answers a confirm, never
+    /// BACK. So a screen opens with a row highlighted for a pad and a keyboard, and follows
+    /// its rows until the player moves. A screen that offers only the way out (CONNECTING...,
+    /// a refusal) has none, so a second press of the confirm that opened it cancels nothing.
     fn cursor(&self) -> Option<Row> {
         self.hover.or_else(|| {
             if self.cursorless {
                 return None;
             }
-            let rows = self.rows();
-            rows.iter()
-                .find(|row| **row != Row::Back && self.answer(**row).is_some())
-                .or_else(|| rows.last())
-                .copied()
+            self.rows()
+                .into_iter()
+                .find(|row| *row != Row::Back && self.answer(*row).is_some())
         })
     }
 
