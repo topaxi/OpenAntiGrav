@@ -142,8 +142,8 @@ fn an_unlocked_beam_draws_no_ball_either() {
 #[test]
 fn only_the_hd_lineage_names_a_leachbeam_ball_model() {
     let ball = |title: &oag_title::Title| title.weapon_models.leachbeam_ball.is_some();
-    assert!(ball(&oag_hd::TITLE) && ball(&oag_omega::TITLE));
-    for title in [&oag_pulse::TITLE, &oag_pure::TITLE, &oag_2048::TITLE] {
+    assert!(ball(oag_hd::TITLE) && ball(oag_omega::TITLE));
+    for title in [oag_pulse::TITLE, oag_pure::TITLE, oag_2048::TITLE] {
         assert!(!ball(title), "{}", title.name);
     }
 }
