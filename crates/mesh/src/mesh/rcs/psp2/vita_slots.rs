@@ -81,7 +81,7 @@ enum HullProgram {
 /// The program family of a hull material file
 /// (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`, "The HD-lineage hull").
 fn hull_program(file: &str) -> Option<HullProgram> {
-    const FAMILIES: [(&str, HullProgram); 7] = [
+    const FAMILIES: [(&str, HullProgram); 9] = [
         ("2048_ship_paint_shiny_final", HullProgram::CircuitPaint),
         ("2048_ship_paint_shiny", HullProgram::Paint),
         (
@@ -92,6 +92,9 @@ fn hull_program(file: &str) -> Option<HullProgram> {
         ("2048_ship_tech", HullProgram::Matte),
         ("2048_ship_plastic", HullProgram::Matte),
         ("diffuse_vcol", HullProgram::Dull),
+        // Both compile `diffuse_vcol`'s own race programs, word for word.
+        ("2048_ship_paint_matt", HullProgram::Dull),
+        ("detonator_diffuse_vcol", HullProgram::Dull),
     ];
     let stem = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
     FAMILIES

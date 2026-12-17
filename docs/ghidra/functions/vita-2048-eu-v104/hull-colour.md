@@ -47,7 +47,7 @@ So the colour is a factor on the albedo (hence on ambient, sun and vertex light 
 | `2048_ship_paint_shiny_final` | `#3`, `#5`, `#13`, `#15`, `#17`, `#19`, `#21` (in full: `#3`, `#5`, `#13`) | `pa0.xyz` (VC1) multiplies the texel pair and the specular |
 | `2048_ship_tech` | `#3`, `#5`, `#13`, `#14`, `#16`, `#17`, `#19` (in full: `#3`, `#13`) | the same, `SpecScale` for `ShipSpecularScale2048` |
 | `2048_ship_plastic` | `#3`, `#5`, `#13`, `#14`, `#16`, `#17`, `#19` (in full: `#3`, `#13`) | the same, no normal map |
-| `2048_ship_paint_matt` | `#3`, `#5`, `#13`, `#14`, ... (declare no `liveLighting*`) | **unlit**: `pa0 * pa4 * pa2`, texel squared times VC1, no light. Not admitted: ours draws it lit, and which craft use it is not wired here |
+| `2048_ship_paint_matt` | `#3`, `#5`, `#13`, `#14`, ... (declare no `liveLighting*`) | **unlit**: `pa0 * pa4 * pa2`, texel squared times VC1, no light. The base file's early programs; the race draws `diffuse_vcol`'s ("The HD-lineage hull") |
 | `2048_engine_additive` | not read | alpha 96, not a hull |
 
 The first three are wired, and since 2026-12-17 the HD-lineage files of "The HD-lineage hull" below
@@ -915,13 +915,20 @@ power`, 15 on Ubermall) and `0x6d` takes `+0x44c * +0x458` (`Chrome ship reflect
 
 **`2048_ship_paint_matt` is not unlit in a race.** The race program of v1.04's file and `detonator_diffuse_vcol`'s are the same program as
 `diffuse_vcol`'s (shader census key `6a5fc5248fbf0b28`: `ibl`, `liveLighting0diffuse`, `occlusionMap`), 456 chunks of the craft against `diffuse_vcol`'s 108; the
-"unlit" row of "The families read" is the base file's. Confidence 85. Not wired: ours still draws both without the occlusion colour.
+"unlit" row of "The families read" is the base file's. Every fragment program's primary code words agree between the three files, in all
+five `ibl` variants and all three archive copies (`data`, `data1`, `data2`; secondary code not compared). Confidence 90. Wired
+2026-12-17 as the dull row (`hull_program`, `VITA_FAMILIES`). No race pair holds a craft that carries either file, so the 17 race pairs do
+not move. The Zone craft does: its two engine struts, which the original draws dark, no longer light up (`zone-altima-z0`,
+mean grey 23.45 to 23.40). The six Vineta K Zone pairs rise by at most 0.036, where the whole frame, hull included, is already
+too dark in ours. **Omega: checked, differs**: its reader decides off the program's own shape
+(`omega_vertex_colour_factor_ground_truth.rs` lists both files).
 
 Two circuits carry a ship material: Sol 2's flying taxis and one moving part of Chenghou Project use `diffuse_with_specular_from_alpha_n`. They take the gloss
 lane and the normal map like a hull, but no probe row is bound for scenery, so they draw no reflection.
 
 Wired: `hull_program` (`psp2/vita_slots.rs`), `VITA_FAMILIES` and the `Normal_Map` row of `psp2/normal_map.rs`.
 Tests: `psp2_hull_vertex_colour_ground_truth::the_hd_lineage_hull_draws_its_own_programs`,
+`psp2_hull_vertex_colour_ground_truth::the_matt_paint_and_the_detonator_hull_are_the_dull_program`,
 `vita_hull_albedo_lit_path::an_hd_lineage_paint_takes_its_own_exponent_and_its_gloss_from_the_alpha`.
 
 ### The gloss was the red lane (2026-12-17)
