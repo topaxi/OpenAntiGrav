@@ -37,9 +37,9 @@ OAG_ONLINE_CREATE_SUBTITLE = { text = "Crie uma corrida", human = false }
 OAG_ONLINE_JOIN = { text = "ENTRAR EM JOGO", human = false }
 OAG_ONLINE_JOIN_SUBTITLE = { text = "Entre em uma sala", human = false }
 OAG_ONLINE_NAME = { text = "NOME", human = false }
-OAG_ONLINE_NAME_SUBTITLE = { text = "Mudar seu nome", human = false }
 OAG_ONLINE_CHANGE_LOBBY = { text = "TROCAR LOBBY", human = false }
-OAG_ONLINE_CHANGE_LOBBY_SUBTITLE = { text = "Entrar em outro lobby", human = false }
+OAG_ONLINE_LOBBY = { text = "LOBBY", human = false }
+OAG_ONLINE_LOBBY_SUBTITLE = { text = "Lobby e nome", human = false }
 OAG_ONLINE_RETRY = { text = "TENTAR DE NOVO", human = false }
 OAG_ONLINE_NEW_ADDRESS = { text = "DIGITAR ENDEREÇO", human = false }
 OAG_ONLINE_DEFAULT_LOBBY = { text = "LOBBY PADRÃO", human = false }

@@ -81,9 +81,9 @@ OAG_ONLINE_CREATE_SUBTITLE = { text = "Create a race", human = false }
 OAG_ONLINE_JOIN = { text = "JOIN GAME", human = false }
 OAG_ONLINE_JOIN_SUBTITLE = { text = "Join a room", human = false }
 OAG_ONLINE_NAME = { text = "NAME", human = false }
-OAG_ONLINE_NAME_SUBTITLE = { text = "Change your name", human = false }
 OAG_ONLINE_CHANGE_LOBBY = { text = "CHANGE LOBBY", human = false }
-OAG_ONLINE_CHANGE_LOBBY_SUBTITLE = { text = "Join another lobby", human = false }
+OAG_ONLINE_LOBBY = { text = "LOBBY", human = false }
+OAG_ONLINE_LOBBY_SUBTITLE = { text = "Lobby and name", human = false }
 OAG_ONLINE_RETRY = { text = "TRY AGAIN", human = false }
 OAG_ONLINE_NEW_ADDRESS = { text = "ENTER ADDRESS", human = false }
 OAG_ONLINE_DEFAULT_LOBBY = { text = "DEFAULT LOBBY", human = false }

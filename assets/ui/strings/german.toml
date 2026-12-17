@@ -39,9 +39,9 @@ OAG_ONLINE_CREATE_SUBTITLE = { text = "Ein Rennen erstellen", human = false }
 OAG_ONLINE_JOIN = { text = "SPIEL BEITRETEN", human = true }
 OAG_ONLINE_JOIN_SUBTITLE = { text = "Einem Raum beitreten", human = false }
 OAG_ONLINE_NAME = { text = "NAME", human = false }
-OAG_ONLINE_NAME_SUBTITLE = { text = "Namen ändern", human = false }
 OAG_ONLINE_CHANGE_LOBBY = { text = "LOBBY WECHSELN", human = false }
-OAG_ONLINE_CHANGE_LOBBY_SUBTITLE = { text = "Andere Lobby betreten", human = false }
+OAG_ONLINE_LOBBY = { text = "LOBBY", human = false }
+OAG_ONLINE_LOBBY_SUBTITLE = { text = "Lobby und Name", human = false }
 OAG_ONLINE_RETRY = { text = "ERNEUT VERSUCHEN", human = false }
 OAG_ONLINE_NEW_ADDRESS = { text = "ADRESSE EINGEBEN", human = false }
 OAG_ONLINE_DEFAULT_LOBBY = { text = "STANDARD-LOBBY", human = false }

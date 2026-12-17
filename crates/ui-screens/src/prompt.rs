@@ -559,6 +559,9 @@ impl Keyboard {
                 Key::Delete => self.labels.delete.clone(),
                 Key::Accept => self.labels.accept.clone(),
             };
+            // A special key's word longer than a cell's three letters (German `ENTF` beside
+            // `OK`) is drawn smaller by the difference.
+            let fit = (KEY_GLYPHS / label.chars().count().max(1) as f32).min(1.0);
             out.push(Draw::Text {
                 x: x + cell_w * 0.5,
                 y: top + cell_h * 0.1,
@@ -566,7 +569,7 @@ impl Keyboard {
                 // two special keys are three and two glyphs wide in a cell
                 // sized for one, and at full scale `DEL` and `OK` ran into
                 // each other in the bottom-right corner.
-                scale: panel.scale * 0.85 * closed,
+                scale: panel.scale * 0.85 * closed * fit,
                 color: if selected {
                     skin.selected()
                 } else {
@@ -632,6 +635,9 @@ pub enum Edit {
     /// Remove the last one.
     Delete,
 }
+
+/// The longest special key label drawn at full size, in glyphs. **Chosen, not measured.**
+const KEY_GLYPHS: f32 = 3.0;
 
 /// A grid row's height, as a share of a line. **Chosen, not measured.**
 const KEY_PITCH: f32 = 0.78;

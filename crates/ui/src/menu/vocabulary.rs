@@ -81,9 +81,7 @@ pub enum Action {
     OnlineHost,
     /// The ONLINE page's JOIN GAME row: Ship Select, then the lobby's list of rooms.
     OnlineJoin,
-    /// The ONLINE page's NAME row: the lobby name, asked again.
-    OnlineName,
-    /// The ONLINE page's CHANGE LOBBY row.
+    /// The ONLINE page's LOBBY row: the lobby's address and the name.
     OnlineLobby,
     /// The OPTIONS page's PLAYER NAME row: opens the name entry on the stored name
     /// (`crate::app::session::player_name` in `oag-game`).
@@ -147,7 +145,6 @@ impl Action {
             Self::OnlineCreate => "online_create",
             Self::OnlineHost => "online_host",
             Self::OnlineJoin => "online_join",
-            Self::OnlineName => "online_name",
             Self::OnlineLobby => "online_lobby",
             Self::EditPlayerName => "edit_player_name",
             Self::EditPlayerTag => "edit_player_tag",
@@ -196,7 +193,6 @@ impl Action {
             "online_create" => Some(Self::OnlineCreate),
             "online_host" => Some(Self::OnlineHost),
             "online_join" => Some(Self::OnlineJoin),
-            "online_name" => Some(Self::OnlineName),
             "online_lobby" => Some(Self::OnlineLobby),
             "edit_player_name" => Some(Self::EditPlayerName),
             "edit_player_tag" => Some(Self::EditPlayerTag),
@@ -216,7 +212,7 @@ impl Action {
 
     /// Every action, for error messages and for the integrity check.
     #[must_use]
-    pub fn all() -> [Self; 30] {
+    pub fn all() -> [Self; 29] {
         [
             Self::LaunchRace,
             Self::Quit,
@@ -234,7 +230,6 @@ impl Action {
             Self::OnlineCreate,
             Self::OnlineHost,
             Self::OnlineJoin,
-            Self::OnlineName,
             Self::OnlineLobby,
             Self::EditPlayerName,
             Self::EditPlayerTag,

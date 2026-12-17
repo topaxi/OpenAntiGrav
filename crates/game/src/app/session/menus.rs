@@ -650,7 +650,6 @@ impl Session {
             menu::MenuEvent::Fired(menu::Action::OnlineCreate) => self.open_online_create(),
             menu::MenuEvent::Fired(menu::Action::OnlineHost) => self.open_online_host(),
             menu::MenuEvent::Fired(menu::Action::OnlineJoin) => self.open_online_join(),
-            menu::MenuEvent::Fired(menu::Action::OnlineName) => self.open_online_name(),
             menu::MenuEvent::Fired(menu::Action::OnlineLobby) => self.open_online_lobby(),
             // The OPTIONS page's PLAYER NAME and PLAYER TAG rows (`session::player_name`).
             menu::MenuEvent::Fired(menu::Action::EditPlayerName) => self.edit_player_name(),

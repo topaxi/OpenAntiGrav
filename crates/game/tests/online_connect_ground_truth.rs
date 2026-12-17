@@ -95,18 +95,10 @@ fn type_address(text: &str) -> String {
     for c in text.chars() {
         let cell = ADDRESS_KEYS.find(c).expect("an address character");
         let (to_row, to_column) = (cell / COLUMNS, cell % COLUMNS);
-        for _ in to_column..column {
-            presses.push("left");
-        }
-        for _ in column..to_column {
-            presses.push("right");
-        }
-        for _ in to_row..row {
-            presses.push("up");
-        }
-        for _ in row..to_row {
-            presses.push("down");
-        }
+        let across = if to_column < column { "left" } else { "right" };
+        presses.extend(std::iter::repeat_n(across, to_column.abs_diff(column)));
+        let along = if to_row < row { "up" } else { "down" };
+        presses.extend(std::iter::repeat_n(along, to_row.abs_diff(row)));
         presses.push("cross");
         (row, column) = (to_row, to_column);
     }

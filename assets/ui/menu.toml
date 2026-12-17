@@ -348,7 +348,7 @@ string_id = "OAG_MENU_BACK"
 # **Online play (2026-10-16, chosen, not measured; the flow is Omega's, the login is ours).**
 # Reached once the lobby has welcomed this machine. CREATE GAME walks the RACE page, Track
 # Select and Ship Select and opens a room; JOIN GAME is Ship Select and the lobby's room
-# list. NAME and CHANGE LOBBY say the hello again. All are `oag_game::main::session::online`;
+# list. LOBBY says the hello again. All are `oag_game::main::session::online`;
 # the web declines the ONLINE row.
 [[page]]
 id = "online"
@@ -384,25 +384,16 @@ action = "online_join"
 subtitle = "Join a room"
 subtitle_string_id = "OAG_ONLINE_JOIN_SUBTITLE"
 
-# The name is asked the first time ONLINE is opened; this asks again.
-[[page.entry]]
-id = "online_name"
-kind = "action"
-label = "NAME"
-string_id = "OAG_ONLINE_NAME"
-action = "online_name"
-subtitle = "Change your name"
-subtitle_string_id = "OAG_ONLINE_NAME_SUBTITLE"
-
-# The page says which lobby it is on under its rows (`oag_game::main::session::online`).
+# The lobby's address and the name. The page says which lobby it is on under its rows
+# (`oag_game::main::session::online`). Five rows, BACK among them, are what HD's strip holds.
 [[page.entry]]
 id = "online_lobby"
 kind = "action"
-label = "CHANGE LOBBY"
-string_id = "OAG_ONLINE_CHANGE_LOBBY"
+label = "LOBBY"
+string_id = "OAG_ONLINE_LOBBY"
 action = "online_lobby"
-subtitle = "Join another lobby"
-subtitle_string_id = "OAG_ONLINE_CHANGE_LOBBY_SUBTITLE"
+subtitle = "Lobby and name"
+subtitle_string_id = "OAG_ONLINE_LOBBY_SUBTITLE"
 
 [[page.entry]]
 kind = "back"

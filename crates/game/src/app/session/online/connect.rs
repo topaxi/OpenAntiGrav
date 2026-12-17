@@ -166,24 +166,11 @@ impl Session {
         self.online_flow(Flow::cancelled);
     }
 
-    /// NAME on the ONLINE page.
-    pub(crate) fn open_online_name(&mut self) {
-        self.online_from_hub(Flow::change_name);
-    }
-
-    /// CHANGE LOBBY on the ONLINE page.
+    /// LOBBY on the ONLINE page: the lobby's address and the name.
     pub(crate) fn open_online_lobby(&mut self) {
-        self.online_from_hub(Flow::change_lobby);
-    }
-
-    fn online_from_hub(&mut self, decide: impl FnOnce(&mut Flow) -> Vec<Effect>) {
-        if !matches!(&self.online, Some(online) if matches!(online.step, Step::Hub)) {
-            return;
+        if matches!(&self.online, Some(online) if matches!(online.step, Step::Hub)) {
+            self.online_flow(Flow::open_lobby);
         }
-        self.online_flow(|flow| {
-            flow.on_hub();
-            decide(flow)
-        });
     }
 
     /// A row of the screen of rows.
@@ -210,7 +197,7 @@ impl Session {
     fn online_screen_line(&self, screen: &Screen) -> String {
         match screen {
             Screen::Failed(why) => self.online_reason(why),
-            Screen::Lobby => self.online_lobby_line().unwrap_or_default(),
+            Screen::Lobby { .. } => self.online_lobby_line().unwrap_or_default(),
         }
     }
 
@@ -230,7 +217,7 @@ impl Session {
         let mut labels = Labels::read(&shell.strings);
         labels.title = match screen {
             Screen::Failed(_) => self.online_say("OAG_ONLINE_PAGE_TITLE", "ONLINE"),
-            Screen::Lobby => self.online_say("OAG_ONLINE_CHANGE_LOBBY", "CHANGE LOBBY"),
+            Screen::Lobby { .. } => self.online_say("OAG_ONLINE_LOBBY", "LOBBY"),
         };
         labels.hint = self.online_screen_line(&screen);
         let rows = screen
@@ -242,8 +229,11 @@ impl Session {
             warn!("online: {why:?}");
         }
         if let Some(online) = &mut self.online {
-            online.lobby = None;
-            online.hosting = None;
+            // A lobby that failed is gone; the LOBBY screen stands over one still joined.
+            if matches!(screen, Screen::Failed(_)) {
+                online.lobby = None;
+                online.hosting = None;
+            }
             online.step = Step::Choosing(screen);
         }
         self.show_online_screen(Join::new(labels, 0).with_actions(rows));
@@ -255,6 +245,7 @@ impl Session {
             Action::ChangeLobby => ("OAG_ONLINE_CHANGE_LOBBY", "CHANGE LOBBY"),
             Action::EnterAddress => ("OAG_ONLINE_NEW_ADDRESS", "ENTER ADDRESS"),
             Action::DefaultLobby => ("OAG_ONLINE_DEFAULT_LOBBY", "DEFAULT LOBBY"),
+            Action::Name => ("OAG_ONLINE_NAME", "NAME"),
             Action::Back => ("OAG_MENU_BACK", "BACK"),
         };
         self.online_say(id, english)

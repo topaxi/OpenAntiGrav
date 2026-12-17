@@ -112,10 +112,14 @@ fn another_lobby_can_be_joined_and_the_default_restored() {
         flow.welcomed()[0],
         Effect::Save(saved("zoe", "other.test", ""))
     );
-    // On the ONLINE page of that lobby CHANGE LOBBY offers the way back.
-    assert_eq!(flow.change_lobby(), [Effect::Show(Screen::Lobby)]);
+    // The ONLINE page's LOBBY row offers the way back from that lobby.
+    let screen = Screen::Lobby {
+        to_default: true,
+        name: true,
+    };
+    assert_eq!(flow.open_lobby(), [Effect::Show(screen.clone())]);
     assert_eq!(
-        flow.chose(&Screen::Lobby, Action::DefaultLobby),
+        flow.chose(&screen, Action::DefaultLobby),
         [Effect::Save(saved("zoe", "", "")), Effect::Connect]
     );
     assert_eq!(flow.dial().0, "default.test:60000");
@@ -157,8 +161,16 @@ fn backing_out_returns_where_the_question_came_from() {
     failed.failed(Failure::Unreachable);
     let screen = Screen::Failed(Failure::Unreachable);
     assert_eq!(failed.cancelled(), [Effect::Show(screen.clone())]);
+    let lobby = Screen::Lobby {
+        to_default: true,
+        name: false,
+    };
     assert_eq!(
-        failed.chose(&Screen::Lobby, Action::Back),
+        failed.chose(&screen, Action::ChangeLobby),
+        [Effect::Show(lobby.clone())]
+    );
+    assert_eq!(
+        failed.chose(&lobby, Action::Back),
         [Effect::Show(screen.clone())]
     );
     assert_eq!(failed.chose(&screen, Action::Back), [Effect::Leave]);
@@ -167,7 +179,11 @@ fn backing_out_returns_where_the_question_came_from() {
     hub.open();
     hub.welcomed();
     assert_eq!(hub.cancelled(), [Effect::Hub]);
-    assert_eq!(hub.chose(&Screen::Lobby, Action::Back), [Effect::Hub]);
+    let lobby = Screen::Lobby {
+        to_default: true,
+        name: true,
+    };
+    assert_eq!(hub.chose(&lobby, Action::Back), [Effect::Hub]);
 }
 
 #[test]
@@ -198,4 +214,18 @@ fn a_hash_that_is_none_is_asked_again_as_typed() {
             why: None,
         }]
     );
+}
+
+#[test]
+fn the_lobby_row_hides_the_default_it_is_on_and_still_asks_the_name() {
+    let mut flow = flow(saved("zoe", "", ""));
+    flow.open();
+    flow.welcomed();
+    let screen = Screen::Lobby {
+        to_default: false,
+        name: true,
+    };
+    assert_eq!(flow.open_lobby(), [Effect::Show(screen.clone())]);
+    assert_eq!(screen.actions(), [Action::EnterAddress, Action::Name]);
+    assert_eq!(flow.chose(&screen, Action::Name), [ask(Field::Name, "zoe")]);
 }

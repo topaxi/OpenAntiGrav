@@ -46,8 +46,14 @@ pub(super) enum Failure {
 pub(super) enum Screen {
     /// The lobby was not reached.
     Failed(Failure),
-    /// CHANGE LOBBY away from a lobby that is not the default one.
-    Lobby,
+    /// Which lobby: CHANGE LOBBY away from one that is not the default, or the ONLINE
+    /// page's LOBBY row, which also asks the name again.
+    Lobby {
+        /// The way back to the default lobby is offered: the lobby is another one.
+        to_default: bool,
+        /// The name is offered too.
+        name: bool,
+    },
 }
 
 /// A row of a [`Screen`].
@@ -57,15 +63,19 @@ pub(super) enum Action {
     ChangeLobby,
     EnterAddress,
     DefaultLobby,
+    Name,
     Back,
 }
 
 impl Screen {
     /// The rows above BACK.
-    pub(super) fn actions(&self) -> &'static [Action] {
-        match self {
-            Self::Failed(_) => &[Action::TryAgain, Action::ChangeLobby],
-            Self::Lobby => &[Action::EnterAddress, Action::DefaultLobby],
+    pub(super) fn actions(&self) -> Vec<Action> {
+        match *self {
+            Self::Failed(_) => vec![Action::TryAgain, Action::ChangeLobby],
+            Self::Lobby { to_default, name } => std::iter::once(Action::EnterAddress)
+                .chain(to_default.then_some(Action::DefaultLobby))
+                .chain(name.then_some(Action::Name))
+                .collect(),
         }
     }
 }
@@ -253,8 +263,9 @@ impl Flow {
             Action::ChangeLobby => self.change_lobby(),
             Action::EnterAddress => vec![self.ask_address()],
             Action::DefaultLobby => self.use_default(),
+            Action::Name => vec![self.ask_name(None)],
             Action::Back => match (screen, &self.origin) {
-                (Screen::Lobby, Origin::Failed(_) | Origin::Hub) => self.cancelled(),
+                (Screen::Lobby { .. }, Origin::Failed(_) | Origin::Hub) => self.cancelled(),
                 _ => vec![Effect::Leave],
             },
         }
@@ -268,24 +279,26 @@ impl Flow {
         }
     }
 
-    /// CHANGE LOBBY, from the ONLINE page or a failure. On the default lobby there is no way
-    /// back to offer, so the address is asked straight away.
-    pub(super) fn change_lobby(&mut self) -> Vec<Effect> {
+    /// CHANGE LOBBY on the failure screen. On the default lobby there is no way back to
+    /// offer, so the address is asked straight away.
+    fn change_lobby(&mut self) -> Vec<Effect> {
         if self.target.is_default() {
             vec![self.ask_address()]
         } else {
-            vec![Effect::Show(Screen::Lobby)]
+            vec![Effect::Show(Screen::Lobby {
+                to_default: true,
+                name: false,
+            })]
         }
     }
 
-    /// NAME on the ONLINE page.
-    pub(super) fn change_name(&mut self) -> Vec<Effect> {
-        vec![self.ask_name(None)]
-    }
-
-    /// The ONLINE page is where a question asked now backs out to.
-    pub(super) fn on_hub(&mut self) {
+    /// LOBBY on the ONLINE page, which what is asked from here backs out to.
+    pub(super) fn open_lobby(&mut self) -> Vec<Effect> {
         self.origin = Origin::Hub;
+        vec![Effect::Show(Screen::Lobby {
+            to_default: !self.target.is_default(),
+            name: true,
+        })]
     }
 
     /// The connection did not come to a welcome.

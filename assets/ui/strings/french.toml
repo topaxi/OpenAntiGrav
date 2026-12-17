@@ -78,9 +78,9 @@ OAG_ONLINE_CREATE_SUBTITLE = { text = "Créer une course", human = false }
 OAG_ONLINE_JOIN = { text = "REJOINDRE UNE PARTIE", human = false }
 OAG_ONLINE_JOIN_SUBTITLE = { text = "Rejoindre une salle", human = false }
 OAG_ONLINE_NAME = { text = "NOM", human = false }
-OAG_ONLINE_NAME_SUBTITLE = { text = "Changer de nom", human = false }
 OAG_ONLINE_CHANGE_LOBBY = { text = "CHANGER DE SALON", human = false }
-OAG_ONLINE_CHANGE_LOBBY_SUBTITLE = { text = "Rejoindre un autre salon", human = false }
+OAG_ONLINE_LOBBY = { text = "SALON", human = false }
+OAG_ONLINE_LOBBY_SUBTITLE = { text = "Salon et nom", human = false }
 OAG_ONLINE_RETRY = { text = "RÉESSAYER", human = false }
 OAG_ONLINE_NEW_ADDRESS = { text = "SAISIR L'ADRESSE", human = false }
 OAG_ONLINE_DEFAULT_LOBBY = { text = "SALON PAR DÉFAUT", human = false }
