@@ -25,6 +25,8 @@ const AT_ONCE: Duration = Duration::from_secs(5);
 enum Leaves {
     /// Its main returns with a thread still holding the link, as `--online` does.
     Returns,
+    /// [`Self::Returns`] after joining room 1 and saying ready.
+    Seated,
     /// Killed: the process says nothing more.
     Killed,
     /// Frozen: the network goes quiet while the process lives.
@@ -76,12 +78,20 @@ fn client_process() {
     }
     println!("\nwelcomed");
     std::io::stdout().flush().expect("flushes");
+    if mode == "seated" {
+        client.join(1);
+        while client.room.is_none() {
+            client.poll().expect("joins");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        client.ready("Qirex", true, oag_physics::pilot_assist::Level::Off);
+    }
     std::thread::spawn(move || {
         while client.poll().is_ok() {
             std::thread::sleep(Duration::from_millis(20));
         }
     });
-    if mode == "returns" {
+    if mode != "stays" {
         // What the game's `main` does on the way out.
         std::io::stdin()
             .read_line(&mut String::new())
@@ -105,6 +115,7 @@ impl Drop for Game {
 fn game(lab: &mut Lab, leaves: Leaves, key: Option<&PlayerKey>) -> Game {
     let mode = match leaves {
         Leaves::Returns => "returns",
+        Leaves::Seated => "seated",
         Leaves::Killed | Leaves::Frozen => "stays",
     };
     let mut command = Command::new(std::env::current_exe().expect("this binary"));
@@ -143,7 +154,7 @@ fn game(lab: &mut Lab, leaves: Leaves, key: Option<&PlayerKey>) -> Game {
 /// Makes the process leave as `leaves` says; the handle keeps a frozen one frozen.
 fn leave(lab: &mut Lab, mut game: Game, leaves: Leaves) -> Game {
     match leaves {
-        Leaves::Returns => {
+        Leaves::Returns | Leaves::Seated => {
             writeln!(game.0.stdin.as_mut().expect("piped")).expect("told");
             let started = Instant::now();
             while game.0.try_wait().expect("waits").is_none() {
@@ -191,6 +202,40 @@ fn a_game_that_quits_frees_its_name_at_once_key_or_not() {
     let _gone = leave(&mut lab, gone, Leaves::Returns);
     while lab.server.connected() > 0 {
         assert!(since.elapsed() < AT_ONCE, "the lobby still holds them");
+        lab.pump();
+    }
+    let mut again = ada(dial(&lab), None);
+    assert_eq!(answer(&mut lab, &mut again), None);
+}
+
+/// Seated in a race, a lost link keeps its person for `SEAT_GRACE`; a game that quit is not
+/// coming back on it.
+#[test]
+fn a_seated_game_that_quits_frees_its_name_at_once() {
+    let mut lab = Lab::new(thread_runner(600));
+    let bob = lab.join("Bob");
+    lab.people[bob].create(crate::online::settings());
+    lab.until("the room", |lab| lab.people[bob].room.is_some());
+    let gone = game(&mut lab, Leaves::Seated, None);
+    lab.until("the join", |lab| {
+        lab.people[bob]
+            .room
+            .as_ref()
+            .is_some_and(|r| r.members.len() == 2)
+    });
+    lab.people[bob].ready("Feisar", true, oag_physics::pilot_assist::Level::Off);
+    lab.until("both ready", |lab| {
+        lab.people[bob]
+            .room
+            .as_ref()
+            .is_some_and(|r| r.members.iter().all(|m| m.ready))
+    });
+    lab.people[bob].start();
+    lab.until("the hand-off", |lab| lab.people[bob].has_handoff());
+    let since = Instant::now();
+    let _gone = leave(&mut lab, gone, Leaves::Seated);
+    while lab.server.connected() > 1 {
+        assert!(since.elapsed() < AT_ONCE, "the seat still holds them");
         lab.pump();
     }
     let mut again = ada(dial(&lab), None);

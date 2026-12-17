@@ -32,6 +32,7 @@ use std::sync::{Arc, Mutex, OnceLock, mpsc};
 use anyhow::{Context, Result, anyhow};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use web_time::Duration;
+use web_transport_quinn::{SessionError, WebTransportError};
 
 use crate::limits::{Budget, LogLimit};
 use crate::link::Link;
@@ -194,6 +195,10 @@ const KEEP_ALIVE: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// How long a link being dropped waits for its peer to acknowledge what it sent last. Chosen.
 pub(crate) const FLUSH_ON_CLOSE: Duration = Duration::from_secs(1);
+
+/// The close code of a link [`shutdown`] ended: its owner quit, and will not be back on it
+/// ([`Link::peer_quit`]).
+const QUIT: u32 = 2;
 
 /// How long [`shutdown`] waits for the links to say goodbye: past [`FLUSH_ON_CLOSE`], which
 /// each may spend on a peer that no longer answers. Chosen.
@@ -358,13 +363,17 @@ impl WtLink {
         writers().open.fetch_add(1, Ordering::SeqCst);
         rt.spawn(async move {
             let mut send = send;
+            let (mut code, mut reason): (u32, &[u8]) = (0, b"bye");
             loop {
                 // A lobby can sit for minutes with nothing to say, and QUIC closes a quiet
                 // connection: an empty datagram is the keep-alive (the other end drops it).
                 let message = tokio::select! {
                     message = outgoing.recv() => message,
                     // The process is ending ([`shutdown`]).
-                    _ = quit.changed() => break,
+                    _ = quit.changed() => {
+                        (code, reason) = (QUIT, b"quit");
+                        break;
+                    }
                     () = tokio::time::sleep(KEEP_ALIVE) => {
                         let _ = writer.send_datagram(Vec::new().into());
                         continue;
@@ -397,7 +406,7 @@ impl WtLink {
             if send.finish().is_ok() {
                 let _ = tokio::time::timeout(FLUSH_ON_CLOSE, send.stopped()).await;
             }
-            writer.close(0, b"bye");
+            writer.close(code, reason);
             // The close is sent by tasks of its own: a shutdown waits for it to happen.
             let _ = tokio::time::timeout(FLUSH_ON_CLOSE, writer.closed()).await;
             writers().open.fetch_sub(1, Ordering::SeqCst);
@@ -465,6 +474,15 @@ impl Link for WtLink {
     }
     fn peer_ip(&self) -> Option<std::net::IpAddr> {
         Some(self.peer.ip())
+    }
+    fn peer_quit(&self) -> bool {
+        matches!(
+            self.session.close_reason(),
+            Some(SessionError::WebTransportError(WebTransportError::Closed(
+                QUIT,
+                _
+            )))
+        )
     }
     fn channel_binding(&self) -> Option<[u8; 32]> {
         let mut secret = [0; 32];

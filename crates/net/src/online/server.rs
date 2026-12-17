@@ -618,7 +618,12 @@ impl Server {
                     .flatten()
                     .any(|r| r.seats.iter().any(|(seat, _, _)| *seat == id))
                     || self.hosted_guest(id);
-                if let Some(client) = self.clients.get_mut(&id).filter(|_| seated) {
+                // The grace is for a link that was lost: a player who quit is gone at once.
+                if let Some(client) = self
+                    .clients
+                    .get_mut(&id)
+                    .filter(|c| seated && !c.link.peer_quit())
+                {
                     let since = *client.dropped.get_or_insert_with(Instant::now);
                     if since.elapsed() < SEAT_GRACE {
                         continue;

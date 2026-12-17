@@ -54,6 +54,12 @@ pub trait Link: Send {
         None
     }
 
+    /// Whether the peer closed this link because its process was ending, not because the
+    /// connection was lost; a wrapper must forward it.
+    fn peer_quit(&self) -> bool {
+        false
+    }
+
     /// A secret both ends of this connection derive and nobody else can, different on every
     /// connection: what a signature is bound to so it proves nothing anywhere else. `None` on
     /// a link without one; a wrapper must forward it.
@@ -120,6 +126,9 @@ impl<L: Link + ?Sized> Link for Box<L> {
     }
     fn peer_ip(&self) -> Option<std::net::IpAddr> {
         (**self).peer_ip()
+    }
+    fn peer_quit(&self) -> bool {
+        (**self).peer_quit()
     }
     fn channel_binding(&self) -> Option<[u8; 32]> {
         (**self).channel_binding()
@@ -436,6 +445,9 @@ impl<L: Link> Link for Shim<L> {
             return self.incoming_reliable.pop_front().map(|(_, bytes)| bytes);
         }
         None
+    }
+    fn peer_quit(&self) -> bool {
+        self.inner.peer_quit()
     }
     fn channel_binding(&self) -> Option<[u8; 32]> {
         self.inner.channel_binding()
