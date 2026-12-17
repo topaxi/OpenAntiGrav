@@ -36,6 +36,34 @@ To keep someone out, give the lobby a moderation file (`--ban-file PATH`): an `a
 refuses an address entirely, a `key` line stops a player hosting. The format and what the
 lobby writes there itself: [moderation](online-lobby.md#moderation).
 
+## Is it running?
+
+Start the lobby with `--status-out FILE`, then ask on the same machine:
+
+```sh
+./oag-server status FILE
+```
+
+```text
+lobby: running
+version: 0.1.0 (abc1234)
+up: 2d 3h (as of 2026-12-17T09:00:10.060Z)
+people: 4, rooms: 2, races: 1 (0 on players' machines)
+race slot 0: Wipeout Pulse, 3m 12s
+certificate ends: 2026-12-30T08:59:59.000Z
+```
+
+The exit code is for scripts: 0 the lobby is running or closing, 1 it stopped in order or
+has not written for three intervals (15 s), 2 the file is missing, unreadable or of another
+format. A lobby that was killed or hung leaves a file that goes stale. `--json` prints the
+file itself.
+
+The lobby rewrites the file every 5 s and at each change (people, rooms, races, closing),
+atomically, and once more as it stops. It opens no port for this. **It holds no name,
+address, key or token**, only counts, race titles, times, the build and when the
+certificate ends, so a web server may publish it as it is. A file that cannot be written is
+warned about once and does not stop the lobby.
+
 ## Stopping and updating
 
 Ask the lobby to stop with SIGTERM or one Ctrl-C. It starts no new race, tells every room,

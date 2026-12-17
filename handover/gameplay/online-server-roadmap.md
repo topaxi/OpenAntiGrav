@@ -86,8 +86,7 @@ own leftovers (spectate, chat, invite-only, quick match, the recorded pad stream
 9. **The menus' connect step (landed on `online-lobby-screens`, 2026-12-17)**
    ([online-lobby.md](../../docs/networking/online-lobby.md), "The menus' connect step"). Open:
    `lobby.oag.topaxi.com` does not exist yet; a version refusal cannot say which side is older
-   (needs a comparable build number in `Rejected`); a relaunched game can meet "that name is in
-   use" until the lobby drops the earlier link; the lobby's own refusal texts are English; the
+   (needs a comparable build number in `Rejected`); the lobby's own refusal texts are English; the
    wording of the new strings awaits approval; touch and a physical pad were not walked.
 
 9. **Race slots (landed on `net-race-pool`, 2026-12-17).** `lobby --race-slots N` (default 1)
@@ -109,6 +108,14 @@ own leftovers (spectate, chat, invite-only, quick match, the recorded pad stream
     (`keep_lobby_open` drops `Hosting`); the final room snapshot at exit has no test that goes
     red without its flush on loopback; the refusal sentence is English only; `oag-server`
     without a subcommand (one race) still ends at once on a signal.
+
+12. **Status file and held names (landed on `net-status`, 2026-12-17).** `lobby --status-out`
+    with `oag-server status`, and a quit or relaunched game is not told its name is in use
+    ([self-hosting](../../docs/networking/self-hosting.md#is-it-running),
+    [the lobby page](../../docs/networking/online-lobby.md#a-name-after-its-game-is-gone-2026-12-17)).
+    Open: a windowed game's close button and menu quit were not walked (same exit path as the
+    headless runs); not tried across a real network; the web client, when built, needs its own
+    way to prove its key; a LAN host was not looked at for held names.
 
 ## Next Steps
 
@@ -133,7 +140,8 @@ to 3 are answered.
    `net_ground_truth`, a race child SIGKILLed at tick 600 resumes and both clients finish
    with 0 bad hashes; the lobby killed mid-race and the room still shows its board.
 5. **V2c, operations** (`oag-wire`, sonnet, about 13 h). A systemd unit, a deploy script,
-   `oag-server status`, the metrics lines, and an operations page under `docs/networking/`.
+   the metrics lines and an operations page under `docs/networking/` (`oag-server status`
+   landed, item 12).
    Then the lead or the maintainer measures three two-person rooms at once on the 1 GB VPS.
 6. **V3, cheaper per room** (`oag-perf`, opus, about 50 h; may split wire from timing).
    Wire 3 (acknowledged ranges, compact inputs), no allocation in the tick, a tick loop
