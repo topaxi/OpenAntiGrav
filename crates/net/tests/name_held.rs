@@ -284,7 +284,7 @@ fn a_stranger_with_a_players_public_key_disturbs_nobody() {
     ] {
         let mut link = dial(&lab);
         link.send_lobby(&Message::hello(
-            "ada",
+            "Ada",
             &[edition()],
             "",
             victim.public(),
