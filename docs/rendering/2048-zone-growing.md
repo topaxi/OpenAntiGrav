@@ -53,7 +53,8 @@ everything nearer than the front, texel 31 everything past it; the front is 100 
   that is not a stage step. `Zone_UpdateStage` (`0x81044cfc`) starts one when `(hud+0x638) / 5` changes, and
   that word is the whole seconds into the zone, off `GameModeZoneRace_Update`'s clock
   ([pickup-icon-uv-table.md](../ghidra/functions/vita-2048-eu-v104/pickup-icon-uv-table.md)). It ends at 1000;
-  what is left of it is `clamp((1000 - r) / 1000, 0, 1)`. A running wave holds it off.
+  what is left of it is `clamp((1000 - r) / 1000, 0, 1)`. A running wave holds it off. Unread: whether the zone
+  step right after a wave starts one, since the wave ends at 9.95 s and the step comes at 10; ours does.
 - The wave takes 9.9 seconds, the pulse 4.4. Their cues `ZONE_Wave` and `ZONE_Pulse` are not played by ours.
 - The thirteen textures `data/Tex/zone2048_GrowingTexture_NN.gxt` (`0x81043b1c`) roughen the front's edge.
   At rest the texture moves nothing, since both ends of the ramp are one colour.

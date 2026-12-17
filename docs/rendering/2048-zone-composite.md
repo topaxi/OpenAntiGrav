@@ -56,7 +56,7 @@ the constant writers beside `0x810387b4`.
 
 See [2048-zone-growing.md](2048-zone-growing.md) for the surface. The composite replaces a program rather
 than adding a pass: two more taps of the scene, no new target. Both together, on
-`just bench-render`'s 2048 circuit in Zone, median of three runs of 1,800 frames at render scale 100, RX 7800 XT
+Altima in Zone with `just bench-render`, median of three runs of 1,800 frames at render scale 100, RX 7800 XT
 (2026-12-17, on a loaded machine, so the CPU figures are only noise):
 
 | Size | GPU p50 before | after | GPU p99 before | after |

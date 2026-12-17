@@ -48,7 +48,7 @@ Also open:
 
 - A native 2048 Zone **event** has not been seen racing: every Altima frame is a substituted HD cell, and the
   load stops at 56 % (`2048-zone-composite.md`, "Reaching a native Zone event in Vita3K"). Its HUD, craft and
-  composite are static reads.
+  composite are static reads. Its HUD's `RaceMedal` (`HUD_medals.xml`, `Post_Race_Medals` cells) is not drawn.
 - Vineta K was booted once: rows 1, 4 and 8 are seen once there.
 - Omega: the inherited frame and sweep (they reach its HD-lineage circuits; its Vineta K z5 palette is wrong
   first), its three `ZoneGoldMedal`-style widgets, Zone 0's class and counter (`FUN_0126b030`'s gate unread);

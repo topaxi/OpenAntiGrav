@@ -465,7 +465,7 @@ fn a_2048_pulse_starts_every_five_seconds_unless_a_wave_runs() {
     assert_eq!(at(1, 0.5), (Some(30), Some((0.5, 30))), "a plain zone step");
     assert_eq!(at(2, 0.5), (None, Some((1.0, 30))), "a stage step");
     assert_eq!(at(2, 5.5), (None, Some((1.0, 330))), "the wave still runs");
-    assert_eq!(at(3, 0.5), (Some(30), Some((0.5, 30))));
+    assert_eq!(at(3, 5.5), (Some(30), Some((0.5, 30))), "the wave is over");
 }
 
 /// The uniform carries both stages and the sphere: the showing stage as the

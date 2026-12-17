@@ -1308,6 +1308,8 @@ impl ZoneGrade {
                     describe("Scene", [sr, sg, sb]),
                     self.blend.current,
                 )
+            } else if self.paints_growing() {
+                "; the road and the scenery in the stage's growing paint".to_string()
             } else {
                 let missing = if self.table.zone_uv_scale().is_none() {
                     "the file authors no Texture U/V scale"
