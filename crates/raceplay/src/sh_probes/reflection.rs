@@ -158,4 +158,43 @@ mod tests {
         assert_eq!(out[0], [100 + rest, 50 + rest, rest, 255], "R.y = 1");
         assert_eq!(out[REFLECTION_WIDTH], [rest, rest, rest, 255]);
     }
+
+    /// A `.probes` file of two segments, ten apart, with black images.
+    fn two_segments() -> Psp2Probes {
+        let mut file = Vec::new();
+        file.extend(4_u32.to_le_bytes());
+        file.extend(2_u32.to_le_bytes());
+        file.extend([0; 8]);
+        for p in [
+            [0.0_f32, 0.0, 0.0],
+            [0.0, 0.0, 10.0],
+            [10.0, 0.0, 0.0],
+            [10.0, 0.0, 10.0],
+        ] {
+            file.extend(p.iter().chain(&[1.0]).flat_map(|c| c.to_le_bytes()));
+        }
+        file.extend(vec![0; 4 * (72 + REFLECTION_WIDTH * REFLECTION_HEIGHT / 2)]);
+        Psp2Probes::parse(&file).expect("parses")
+    }
+
+    #[test]
+    fn a_craft_between_two_segments_reflects_all_four_nodes_undecoded() {
+        let Some(adapter) = oag_gpu::test_adapter::request(&Default::default()) else {
+            eprintln!("no GPU adapter: skipping");
+            return;
+        };
+        let (device, queue) =
+            pollster::block_on(adapter.request_device(&Default::default())).expect("a device");
+        let reflection = Reflection::new(&device);
+        let format = reflection.texture.format();
+        assert_eq!(
+            format,
+            format.remove_srgb_suffix(),
+            "the original samples the raw texel"
+        );
+        reflection.write(&queue, &two_segments(), 3, [2.5, 0.0, 5.0]);
+        let rows = reflection.rows.borrow();
+        let nodes = rows[3].images.each_ref().map(|i| i.as_ref().map(|i| i.0));
+        assert_eq!(nodes, [Some(0), Some(1), Some(2), Some(3)]);
+    }
 }

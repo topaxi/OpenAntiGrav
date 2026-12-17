@@ -907,9 +907,11 @@ The race's lit fragment program of `..._n_vcol` is paint `#20`'s law with `SpecS
 `VC1 * T^2 * light + VC1 * T.a * liveLighting0specular * occ * (R.L)^SpecScale + reflection * Refbrightness * T.a`. `2048_ship_paint_shiny`'s
 last program is instruction for instruction the same, and `..._from_alpha_n` is it without the colour. Read with
 `scripts/vita-usse.py disasm`; that the race draws these programs is from Vita3K's shader logs, which hold their hashes. Confidence 85.
-`Refbrightness` and `SpecScale` are declared by the material too (Feisar authors `Ref` 0.2); `Craft_DrawWithTechnique_q` (`0x813bfe54`) overrides
-slots `0x6d` and `0x6e` per draw from `EnvInfo +0x44c` and `+0x450`, so the circuit's `Ship reflect brightness` is what a craft
-reflects at (75).
+The multiplier of line 55 is the uniform `Refbrightness` (`sa12.x`). The material authors the same parameter (`0xab31c2b1`, Feisar 0.2), but
+`Craft_DrawWithTechnique_q` (`0x813bfe54`) overrides its slot `0x6d` per draw from `EnvInfo +0x44c`, the circuit's `Ship reflect brightness`
+(80). One craft differs: where the byte `0x815d7f59 + craft * 0x250` is set, slot `0x6e` takes `+0x454` (`Chrome ship specular
+power`, 15 on Ubermall) and `0x6d` takes `+0x44c * +0x458` (`Chrome ship reflect scale`). `FUN_812c9a00`, the ship's model loader, writes that byte as
+`skin == 2`, the chrome livery `Unlock_Chrome_Skins` gives (85); ours does not draw the chrome terms.
 
 Wired: `hull_program` (`psp2/vita_slots.rs`), `VITA_FAMILIES` and the `Normal_Map` row of `psp2/normal_map.rs`.
 Tests: `psp2_hull_vertex_colour_ground_truth::the_hd_lineage_hull_draws_its_own_programs`,
