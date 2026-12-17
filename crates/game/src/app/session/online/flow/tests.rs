@@ -243,3 +243,10 @@ fn an_address_backed_out_of_at_the_certificate_is_not_taken() {
     assert_eq!(flow.shown(), "default.test");
     assert_eq!(flow.dial().0, "default.test:60000");
 }
+
+#[test]
+fn a_hash_left_beside_an_empty_address_does_not_pin_the_default_lobby() {
+    let mut flow = flow(saved("zoe", "", HASH));
+    flow.open();
+    assert_eq!(flow.dial(), ("default.test:60000".into(), String::new()));
+}
