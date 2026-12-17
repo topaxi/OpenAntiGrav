@@ -50,7 +50,8 @@ it: [online-lobby.md](../../docs/networking/online-lobby.md), part 12; the roadm
    `--online-host` run shows no notice; Pure's room line crosses the heading rule.
    On Pure, BACK of a full room also sits on the footer's dashed rule (LAN rooms too): give a join
    screen's line the place under the rows there, as message screens have it, and fit the rows above
-   the rule. The refusal for a port the lobby cannot reach has a model test, no live walk. A player
+   the rule. The refusal for a port the lobby cannot reach has a model test and was walked
+   live (`online-lobby.md` part 16). A player
    who leaves before the last finisher keeps their time on the result and loses their name
    (`online-lobby.md`, the menus' host path); LAN and lobby races do the same.
 3. **Reachability beyond an opened port** (ADR-0092 decision 2): UPnP/NAT-PMP/PCP first, then
@@ -66,7 +67,10 @@ it: [online-lobby.md](../../docs/networking/online-lobby.md), part 12; the roadm
    host log file of its own (today `host-log:` lines in the lobby's log).
 7. **Records.** A player-hosted race must not feed a record or leaderboard once online races
    feed any; none do today, so nothing is excluded yet.
-8. **Not checked:** IPv6 hosts (the code binds the lobby link's family; only IPv4 localhost
+8. **Not checked** (the unreachable refusal was walked live from a desktop and a phone, and a
+   phone-hosted Pulse race with a desktop guest ran to its result inside one network, both on
+   2026-12-17, [online-lobby.md](../../docs/networking/online-lobby.md) part 16; a desktop host
+   with a phone guest was not run): IPv6 hosts (the code binds the lobby link's family; only IPv4 localhost
    was run), a real forwarded port over the internet, Windows, titles other than Pulse in the
    real-process test (the path is title-blind; the stills were read on Pulse, Pure, HD and
    Omega).

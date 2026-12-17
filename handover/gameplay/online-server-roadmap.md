@@ -29,8 +29,11 @@ own leftovers (spectate, chat, invite-only, quick match, the recorded pad stream
    the page says which would become one.
 2. **Measured on localhost only** (2026-11-17, the page's "Performance"): server CPU 3.1 to
    4.3 percent of a desktop core a room, 32 to 36 MB a race process on Pulse, HD and Omega,
-   a client's download 50 KB/s at 2 people and 83 KB/s from 4 on. Not measured: an 8-person
-   room, 2048 racing, anything on the remote host since 2026-10-16. The rooms-per-1-GB table
+   a client's download 50 KB/s at 2 people and 83 KB/s from 4 on. All four titles, two
+   races at once included, were measured on the remote host on 2026-12-17
+   ([online-lobby.md](../../docs/networking/online-lobby.md) part 16). Not measured: an
+   8-person room. Seen there and open: a link loss under 30 s freezes the picture with no
+   RECONNECTING overlay. The rooms-per-1-GB table
    is an estimate that rests on one remote figure (15 to 20 percent of the core for two
    people).
 3. **Findings of the 2026-11-17 review**, each cited on the page. Closed: far-future inputs

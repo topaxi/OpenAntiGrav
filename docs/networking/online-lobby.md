@@ -1823,3 +1823,89 @@ a host's missing input.
 
 Tests: `online::rooms::tests::closing` (the rules), `drain_ground_truth` (the real process and
 race child: a drain to the finish, a second Ctrl-C to the process group, the limit, SIGKILL).
+
+## 16. Four titles on a remote host (measured 2026-12-17)
+
+`oag-server lobby` (glibc 2.35 build) on a remote host with 1 shared vCPU and 957 MB, `--race-slots 2`, the official
+mods, and the lean extractions of Pulse (PSP), Pure, HD/Fury and 2048. Players: desktop release clients driven through
+the menus (`--drive`, `--net-bot`) and a Galaxy S21 (`--net-bot`, keys over `adb`). Server, desktop and phone were built
+from one commit at a time (`c613e392c4` first, then each fix below, last `837b71f9ab`). The certificate is self-signed
+and pinned by the hash the lobby prints.
+
+**Every title carried a race to its result and back to its room** between two desktops, and a desktop with the phone
+reached the result in all four (the phone's way back to the room was not captured on Pure, the desktop's result not
+on 2048), with
+0 bad hashes on every client that reached the end (Pulse phone 2,907 ticks, Pure 7,836, HD 7,656, 2048 11,796). HD ran
+with weapons and three laps, and an Eliminator ran on Pulse between two desktops. Each title and pairing was run once
+or twice.
+
+Two defects stopped HD and 2048 and are fixed:
+
+- **A Ship Select team variant was refused** (`Assegai_c1`: `the lobby refused: unknown team`), and a lean extraction
+  did not hold the variant's handling file. The lobby now offers every variant of its teams and `oag-server extract`
+  keeps them. An extraction made before this must be made again.
+- **Every 2048 race was stopped before its first tick.** The first tick learned the AI's speed plans (2.2 s on one
+  workstation core), longer on this host than the 5 s a race process may stay silent. `Host::new` learns them now,
+  inside the load's own limit.
+
+### Figures
+
+Desktop client figures are medians of the once-a-second `net:` lines from tick 300. "Confirm" is the time to a
+confirmed tick.
+
+| Title (pairing) | rtt ms | confirm ms | loss % | corrections / replayed ticks | largest pop | rx / tx KB/s | load s |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Pulse (desktop + phone, desktop side) | 10.1 | 70 | 0 | 52 / 175 | 1.52 | 50 / 11.9 | 2.1 |
+| Pure (two desktops) | 10.4 | 67 | 0 | 47 / 152 | 1.69 | 50 / 11.5 | 3.2 |
+| HD (two desktops) | 9.8 | 67 | 0 | 35 / 105 | 2.12 | 50 / 11.5 | 6.3, on a loaded machine |
+| 2048 (two desktops) | 10.4 | 62 | 0 | 63 / 166 | 1.88 | 50 / 11.2 | 3.0 |
+
+Clients started with the `--online` flag instead of the menus read a confirm time of about 100 ms (lead 3 ticks against
+1). The phone's overlay during its races read rtt 18 to 46 ms, loss 0.0 %, rx about 50 to 55 KB/s and tx 15 to
+16 KB/s. Snapshot size was not measured apart: rx over datagrams a second gives about 550 bytes a datagram. The S21
+drew 2048 at 12 to 14 FPS and the race stayed in step.
+
+Server, sampled once a second from `/proc` (CPU as a share of the one vCPU):
+
+- Lobby: 23 to 28 MB resident, 2 % CPU.
+- One race: 7 to 11 % steady, peaks of up to 88 % for a second during the load; peak memory 28 to 36 MB on Pulse and
+  Pure, 38 MB on HD, 48 MB on 2048.
+- Two at once (HD and 2048): 9 % and 14 % average, no client stall, 388 MB of memory still available. The lobby's log
+  holds no tick lateness for a race process, so lateness was read from the clients.
+
+`--drive` runs a network race faster than real time inside an `until` step: the client then leads by about 28 ticks and
+reads a confirm time of 500 ms. Such figures are the harness's, not the network's; a `wait` step keeps real time.
+
+### Losing the link, stopping the server, hosting
+
+- **Client killed, started again** (Pulse, two desktops): ONLINE offered REJOIN RACE, the craft came back and finished
+  (3 s after the kill, twice, and 33 s after it, once, the race still running). After the race had ended it read
+  `YOUR RACE IS OVER` and went to the lobby. The other client did not stall.
+- **Phone Wi-Fi off for 14 s** (HD): the picture froze with no RECONNECTING overlay; 18 s after Wi-Fi returned the
+  client redialled by itself, took its craft back and finished 8th. Seen once. The overlay waits for the link to be
+  declared lost, which the QUIC idle timeout does at about 30 s.
+- **SIGTERM during a race** (Eliminator): `oag-server status` read `closing: no new race starts`, a new client read
+  `this server is closing: no new race can start`, the race ran to its finish with both boards matching the server's,
+  the players read `THE LOBBY CLOSED` and the lobby exited. `status` then read `stopped`.
+- **HOST GAME** from a desktop and from the phone, neither reachable from outside: both read `THE LOBBY CANNOT REACH
+  UDP PORT 4435: OPEN OR FORWARD IT` and no room was listed. A player-hosted race over the internet is still not run.
+- **IPv4 and IPv6** both reached the lobby (two of two each); one race was run over the IPv4 address. The measurement
+  of 2026-11 had found IPv6 only.
+
+### A race hosted by the phone, inside one network
+
+The lobby ran on a workstation on the same network as the phone, on a port its firewall admits; the router stayed
+closed. The phone chose HOST GAME and the workstation's client joined as guest (Pulse, weapons on). Run once.
+
+- A guest without one of the host's mods was refused at the room list (`YOU LACK THE MOD: REBALANCE`). With the mod
+  installed it joined and read ready.
+- The race ran 9,033 ticks to the finish, 0 bad hashes on the phone (host) and 8,958 matched, 0 bad, on the guest.
+  Both names are on the results grid (guest 5th, host 8th), the lobby logged `every person has finished`, and the
+  phone returned to its room with its place beside its name. The guest returned to the room too.
+- The guest, back in the room while the race still ran for others, read `THE RACE IS STARTING`: the line for a room in
+  its racing phase. The guest of a lobby room on the remote host read the same once.
+- The guest's network figures of this run are not reported: it was driven by `until` steps (see above).
+
+The other direction, the workstation hosting and the phone as guest, was not run: it needs a second open port on the
+workstation, and a UDP probe from the phone to that port did not arrive while the same probe to the first did.
+
