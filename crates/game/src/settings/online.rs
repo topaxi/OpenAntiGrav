@@ -11,8 +11,7 @@ use serde::{Deserialize, Serialize};
 /// mints at each start and prints (`docs/networking/server-certificate.md`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Online {
-    /// `host` or `host:port` of the lobby; port 60000 is added when none is given. The on-screen
-    /// keyboard has no colon (its grid is four rows), so another port is written here.
+    /// `host` or `host:port` of the lobby; port 60000 is added when none is given. 
     #[serde(default)]
     pub address: String,
     /// The lobby certificate's SHA-256 as 64 hex digits, or empty to check the certificate
