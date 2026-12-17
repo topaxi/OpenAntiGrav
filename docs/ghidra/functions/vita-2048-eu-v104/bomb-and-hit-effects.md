@@ -40,6 +40,12 @@ at the blast. Confidence 88.
 | glowing bodies | none | HD's set |
 | shockwave rings (below) | two | two |
 
+**The road cuts the lowered ring's smoke with a hard edge here.** `NormalBombBlast_Start` subtracts the
+normal times `2.75` (`vmls` after the immediate at `0x811dab9e`), which puts the puffs' centres under the
+road. The particle program is `psys_normal_vp`/`_fp`, and the executable has no `kDepthTexture` or
+`kInvSoftness` (Omega's has both), so it cannot fade a puff out against the road. That the draw tests depth on 2048 was
+not read (HD's does), and no frame of the original was compared: 60 for the hard edge.
+
 The rays stand at the blast itself, undropped, attached to nothing, scale 1. Their frame takes the view
 direction as its forward row and the Bomb's up, made orthogonal to it (`0x813d8878`), as its up row.
 Confidence 88, the frame 80.
