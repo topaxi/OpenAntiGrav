@@ -566,9 +566,25 @@ pub(super) fn start_position_of(blob: &[u8]) -> Option<StartPosition> {
     oag_vex::track::start_position(blob.get(node.payload())?, vex::byte_order(blob))
 }
 
+/// The rivals a campaign event's own grid authors: the craft it names, `None` where it names
+/// none (or this race is no event), which leaves the mode's field. The original races exactly
+/// that many (`docs/gameplay/2048-grid-field.md`, "The two one-rival events").
+pub(crate) fn authored_rivals(options: &crate::Options) -> Option<u8> {
+    options.campaign_event.as_ref()?;
+    let named = options.grid_teams.iter().flatten().count();
+    u8::try_from(named).ok().filter(|&count| count > 0)
+}
+
+/// Whether a field smaller than the grid starts on the front places ([`grid_row`]): Head to
+/// Head, and an event that authors its own field (the racer index is the place on both).
+pub(crate) const fn front_anchored(mode: oag_race::Mode, authored: Option<u8>) -> bool {
+    mode.field_is_fixed() || authored.is_some()
+}
+
 /// How many of the grid's other seven slots are actually driven. Every opponent-fielding mode
 /// except Head2Head fields all seven; Head2Head fields exactly one - see
-/// [`Mode::opponent_count`]'s own doc for the measurement. The `--opponents` escape hatch
+/// [`Mode::opponent_count`]'s own doc for the measurement. A campaign event that authors its
+/// grid fields that many ([`authored_rivals`]). The `--opponents` escape hatch
 /// always asks for the full seven, matching what it did before this field existed.
 ///
 /// The craft on the grid are this plus one; the race start and the question a module is asked
@@ -578,6 +594,7 @@ pub(crate) fn field_opponents(
     people: u8,
     no_opponents: bool,
     opponents: bool,
+    authored: Option<u8>,
 ) -> u8 {
     if mode.is_multiplayer_time_trial(usize::from(people)) {
         // The people and nobody else, each on a grid slot of their own: person `k`
@@ -592,7 +609,35 @@ pub(crate) fn field_opponents(
         // one opponent's slot, so the people never meet an AI craft.
         mode.opponent_count()
     } else {
-        mode.opponent_count()
+        authored
+            .map_or(mode.opponent_count(), |rivals| {
+                rivals.min(mode.opponent_count())
+            })
             .max(if opponents { GRID_SLOTS - 1 } else { 0 })
+    }
+}
+
+#[cfg(test)]
+mod authored_field_tests {
+    use super::authored_rivals;
+
+    fn rivals(event: Option<&str>, grid: &[Option<&str>]) -> Option<u8> {
+        authored_rivals(&crate::Options {
+            campaign_event: event.map(str::to_string),
+            grid_teams: grid.iter().map(|team| team.map(str::to_string)).collect(),
+            ..crate::Options::default()
+        })
+    }
+
+    /// An event's field is the craft it names; naming none, or no event at all, leaves the
+    /// mode's own field (a capture's `--field-from` sets `grid_teams` without an event).
+    #[test]
+    fn only_a_campaign_events_named_craft_set_the_field() {
+        let team = Some("Piranha2048\\3");
+        assert_eq!(rivals(Some("e"), &[team]), Some(1));
+        assert_eq!(rivals(Some("e"), &[team, None, team]), Some(2));
+        assert_eq!(rivals(Some("e"), &[None]), None);
+        assert_eq!(rivals(Some("e"), &[]), None);
+        assert_eq!(rivals(None, &[team]), None);
     }
 }

@@ -351,6 +351,7 @@ fn setup(handling: Handling) -> SimSetup {
         ai_kill_floor: None,
         opponents: false,
         no_opponents: false,
+        authored_rivals: None,
         people: 1,
         seed: SEED,
         // A time trial does not read it, and these tests never run a Zone

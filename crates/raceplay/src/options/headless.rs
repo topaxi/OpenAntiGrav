@@ -44,6 +44,7 @@ impl SimSetup {
             // rather than of slot 0 again.
             opponents: true,
             no_opponents: false,
+            authored_rivals: None,
             people: 1,
             seed,
             // An empty track, spelled out because `AiTrack` deliberately has

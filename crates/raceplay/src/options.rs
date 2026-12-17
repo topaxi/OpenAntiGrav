@@ -606,6 +606,9 @@ pub struct SimSetup {
     pub opponents: bool,
     /// See [`Options::no_driver_for_class`]: the grid is left empty.
     pub no_opponents: bool,
+    /// The rivals a campaign event's own grid authors (`spawn::authored_rivals`): the field is
+    /// that many, on the front places. `None` leaves the mode's field.
+    pub authored_rivals: Option<u8>,
     /// How many people fly this race at once: [`Options::people`], else [`Options::views`], at least one. Only the
     /// starting grid reads it - two or more people take the back of the grid in order
     /// ([`Race::start`]); one person, the default, changes nothing.

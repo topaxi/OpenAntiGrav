@@ -113,6 +113,8 @@ pub struct RaceSim {
     /// Each craft's rank from the back of the grid (`spawn::grid_ranks`), which the original
     /// field's grid positions follow.
     pub(super) grid_ranks: [usize; oag_gameplay::MAX_SHIPS],
+    /// Whether a short field starts on the front places (`spawn::front_anchored`).
+    pub(super) front_anchored: bool,
     pub(super) collision: Arc<CollisionWorld>,
     pub(super) spline: Arc<Spline>,
     /// The authored racing line, as the opponents' drivers want it.

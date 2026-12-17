@@ -749,6 +749,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         class: options.class.clone(),
         opponents: options.opponents,
         no_opponents: options.no_driver_for_class,
+        authored_rivals: crate::spawn::authored_rivals(options),
         people: options.people_flying(),
         seed: options.seed.unwrap_or(SEED),
         zone,

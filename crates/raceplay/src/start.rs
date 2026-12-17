@@ -43,6 +43,7 @@ impl Race {
             original_tables,
             opponents,
             no_opponents,
+            authored_rivals,
             people,
             seed,
             zone,
@@ -349,7 +350,8 @@ impl Race {
         let full_grid = start_position.is_some()
             && (multiplayer_time_trial || (!no_opponents && (mode.has_opponents() || opponents)));
         // How many of the grid's other seven slots are actually driven.
-        let field_opponents = spawn::field_opponents(mode, people, no_opponents, opponents);
+        let field_opponents =
+            spawn::field_opponents(mode, people, no_opponents, opponents, authored_rivals);
         // The override wins outright rather than being an offset from the grid
         // slot: it exists to put the craft at a position read off somewhere
         // else, and anything added to that would make the two disagree.
@@ -425,7 +427,7 @@ impl Race {
         // at its own sample, `grid.md`; measured on `16_Track`, the raw node sits 1.68 units
         // from the original's eighth craft, all of it lateral). A Head to Head field is
         // anchored at the front instead, see [`grid_row`].
-        let front_anchored = mode.field_is_fixed();
+        let front_anchored = spawn::front_anchored(mode, authored_rivals);
         let ranks = grid_ranks(
             field_opponents as usize + 1,
             usize::from(people),
@@ -761,6 +763,7 @@ impl Race {
                     race_seed: seed,
                     people,
                     grid_ranks: ranks,
+                    front_anchored,
                     // `--autopilot-skill` sets this after `Self::start` returns - see
                     // `RaceSim::set_autopilot_tuning`. Every race starts with the two
                     // tunings agreeing.

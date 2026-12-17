@@ -39,6 +39,7 @@ pub(crate) fn describe(options: &crate::Options, title: &str) -> RaceInfo {
         people,
         options.no_driver_for_class,
         options.opponents,
+        crate::spawn::authored_rivals(options),
     );
     RaceInfo {
         title: channel_key(&title.to_ascii_lowercase()),
