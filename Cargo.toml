@@ -28,6 +28,7 @@ members = [
   "crates/log",
   "crates/mobile",
   "crates/mod",
+  "crates/portmap",
   "crates/modhost",
   "crates/net",
   "crates/mesh",
@@ -108,6 +109,7 @@ oag-source = { path = "crates/source" }
 oag-omega = { path = "crates/omega" }
 oag-physics = { path = "crates/physics" }
 oag-pob = { path = "crates/pob" }
+oag-portmap = { path = "crates/portmap" }
 oag-post = { path = "crates/post" }
 oag-present = { path = "crates/present" }
 oag-pulse = { path = "crates/pulse" }

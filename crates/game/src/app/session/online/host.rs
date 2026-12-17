@@ -1,6 +1,8 @@
 //! Hosting from the menus: the notice that comes before anything is offered, and what a host's
 //! return from a race does to the race it runs.
 
+use std::net::IpAddr;
+
 use oag_net::wire::online::{Refusal, RoomSettings};
 use oag_net::wt::{OtherFamily, WtLink};
 use oag_thread::Task;
@@ -8,6 +10,7 @@ use oag_ui_screens::prompt;
 
 use crate::app::overlay::{Prompt, Purpose};
 use crate::net_play::NetPlay;
+use crate::online::offers::{Next, Offers, ROUTER_WAIT};
 
 use super::{Instant, Online, Session, Step};
 
@@ -81,80 +84,143 @@ impl Session {
     }
 }
 
-/// A refused port check, tried once more over the lobby's other address family before the
-/// player is told anything (`docs/networking/online-lobby.md`, part 18). The lobby checks only
-/// the address an offer came from, so the offer has to come from the other one.
+/// The offer of a hosted room on its way: what waits for the router, a refused port check
+/// tried again, and what the player is told only when nothing is left
+/// (`docs/networking/online-lobby.md`, parts 18 and 19). The lobby checks only the address an
+/// offer came from, so the other family's try has to come from the other one.
 #[derive(Default)]
 pub(super) struct Families {
     other: Option<OtherFamily>,
-    /// The room offered, until its second try is spent.
-    offered: Option<RoomSettings>,
-    again: Option<Again>,
+    /// The lobby's address on the link in use.
+    lobby: Option<IpAddr>,
+    offers: Offers,
+    step: Option<Offering>,
 }
 
-enum Again {
-    Dialing(Task<anyhow::Result<WtLink>>, RoomSettings),
-    /// Said hello on the new link: the offer goes with the welcome.
+enum Offering {
+    /// The router has not answered yet.
+    Asking(RoomSettings, Instant),
+    /// Said hello on the other family's link: the offer goes with the welcome.
     Welcoming(RoomSettings),
+    /// Waiting for the lobby to take a second offer on this link.
+    Cooling(RoomSettings, Instant),
+    Dialing(Task<anyhow::Result<WtLink>>, RoomSettings),
+    /// With the lobby, which is checking the port.
+    Offered(RoomSettings),
 }
 
 impl Families {
-    pub(super) fn of(other: Option<OtherFamily>) -> Self {
+    /// Over a link to the lobby at `lobby`, which can also be reached as `other`.
+    pub(super) fn of(other: Option<OtherFamily>, lobby: IpAddr) -> Self {
         Self {
             other,
-            ..Self::default()
+            lobby: Some(lobby),
+            offers: Offers::over(lobby),
+            step: None,
         }
     }
 
-    /// A new offer went out.
-    pub(super) fn offered(&mut self, settings: RoomSettings) {
-        self.offered = Some(settings);
-        self.again = None;
+    /// The lobby's address, this machine's own where no link has said.
+    pub(super) fn lobby_ip(&self) -> IpAddr {
+        self.lobby
+            .unwrap_or_else(|| std::net::Ipv4Addr::LOCALHOST.into())
+    }
+
+    /// A room is to be offered: it goes once the router has answered, or has had its time.
+    pub(super) fn offer(&mut self, settings: RoomSettings) {
+        self.step = Some(Offering::Asking(settings, Instant::now()));
     }
 }
 
 impl Online {
-    /// Starts the second try of the offer just refused; whether there is one.
+    /// Starts another try of the offer just refused; whether there is one.
     fn offer_again(&mut self) -> bool {
-        if self.hosting.is_none() || self.families.other.is_none() {
-            return false;
-        }
-        let Some(settings) = self.families.offered.take() else {
+        let Some(local) = self.hosting.as_ref().map(crate::online::Hosting::port) else {
             return false;
         };
-        let Some(other) = self.families.other.clone() else {
+        let Some(Offering::Offered(settings)) = self.families.step.take() else {
             return false;
         };
-        self.families.again = Some(Again::Dialing(
-            Task::spawn("online-other-family", move || other.dial()),
-            settings,
-        ));
-        true
+        let next = self
+            .families
+            .offers
+            .refused(local, self.families.other.is_some());
+        self.follow(next, settings)
     }
 
-    /// Moves a second try on. The hosting port, when the lobby could not be reached the other
-    /// way either.
+    fn follow(&mut self, next: Next, settings: RoomSettings) -> bool {
+        self.families.step = match (next, self.families.other.clone()) {
+            (Next::OtherFamily, Some(other)) => {
+                log::info!("online: the port check failed, trying over the lobby's other address");
+                Some(Offering::Dialing(
+                    Task::spawn("online-other-family", move || other.dial()),
+                    settings,
+                ))
+            }
+            (Next::ThisLink(at), _) => {
+                log::debug!("online: the port check failed, trying this machine's own port");
+                Some(Offering::Cooling(settings, at))
+            }
+            _ => None,
+        };
+        self.families.step.is_some()
+    }
+
+    /// Sends the offer of `settings` on the lobby link; the hosting port when it cannot.
+    fn send_offer(&mut self, settings: RoomSettings) -> Option<u16> {
+        let hosting = self.hosting.as_ref()?;
+        let local = hosting.port();
+        let (Some(lobby), Some(hash), Some(key)) = (&mut self.lobby, self.lobby_hash, &self.key)
+        else {
+            return Some(local);
+        };
+        let port = self.families.offers.port(local, hosting.mapped_port());
+        if let Err(e) = hosting.offer(lobby, &hash, key, settings.clone(), port) {
+            log::warn!("online: cannot host: {e:#}");
+            return Some(local);
+        }
+        self.families.step = Some(Offering::Offered(settings));
+        None
+    }
+
+    /// Moves an offer on. The hosting port, when the lobby could not be reached any way.
     pub(super) fn offer_again_step(&mut self) -> Option<u16> {
-        let again = self.families.again.take()?;
+        let step = self.families.step.take()?;
         if !matches!(self.step, Step::Room) {
             return None;
         }
         let port = self.hosting.as_ref()?.port();
-        match again {
-            Again::Dialing(mut task, settings) if task.is_finished() => {
-                let dialled = task.join().and_then(Result::ok);
-                let key = self.key.clone();
-                let (Some(Ok(link)), Some(key)) = (dialled, key) else {
+        match step {
+            Offering::Asking(settings, since)
+                if !self.hosting.as_ref()?.router_pending() || since.elapsed() >= ROUTER_WAIT =>
+            {
+                return self.send_offer(settings);
+            }
+            Offering::Cooling(settings, at) if Instant::now() >= at => {
+                return self.send_offer(settings);
+            }
+            Offering::Welcoming(settings) if self.lobby.as_ref().is_some_and(|l| l.welcomed()) => {
+                return self.send_offer(settings);
+            }
+            Offering::Dialing(mut task, settings) if task.is_finished() => {
+                let Some(Ok(link)) = task.join().and_then(Result::ok) else {
+                    let next = self.families.offers.refused(port, true);
+                    return (!self.follow(next, settings)).then_some(port);
+                };
+                let Some(key) = self.key.clone() else {
                     return Some(port);
                 };
+                let lobby = link.peer().ip();
                 let name = self.flow.name();
                 match crate::online::join_again(link, name, &self.editions, &key) {
-                    Ok((lobby, hash)) => {
-                        self.lobby = Some(lobby);
+                    Ok((client, hash)) => {
+                        self.lobby = Some(client);
                         self.lobby_hash = Some(hash);
+                        self.families.offers.moved(lobby);
+                        self.families.lobby = Some(lobby);
                         self.families.other =
                             self.families.other.as_ref().map(OtherFamily::reversed);
-                        self.families.again = Some(Again::Welcoming(settings));
+                        self.families.step = Some(Offering::Welcoming(settings));
                     }
                     Err(e) => {
                         log::warn!("online: {e:#}");
@@ -162,18 +228,7 @@ impl Online {
                     }
                 }
             }
-            Again::Welcoming(settings) if self.lobby.as_ref().is_some_and(|l| l.welcomed()) => {
-                let (Some(lobby), Some(hosting), Some(hash), Some(key)) =
-                    (&mut self.lobby, &self.hosting, self.lobby_hash, &self.key)
-                else {
-                    return Some(port);
-                };
-                if let Err(e) = hosting.offer(lobby, &hash, key, settings) {
-                    log::warn!("online: cannot host: {e:#}");
-                    return Some(port);
-                }
-            }
-            waiting => self.families.again = Some(waiting),
+            waiting => self.families.step = Some(waiting),
         }
         None
     }
@@ -189,8 +244,7 @@ impl Online {
             lobby.leave();
         }
         self.hosting = None;
-        self.families.again = None;
-        self.families.offered = None;
+        self.families.step = None;
     }
 
     /// Why the lobby link is gone, the first time it is: the dead lobby is dropped, so it is
@@ -209,7 +263,6 @@ impl Online {
             return None;
         }
         if code == Refusal::Unreachable && self.offer_again() {
-            log::info!("online: the port check failed, trying over the lobby's other address");
             log::debug!("online: the lobby said {text}");
             return None;
         }

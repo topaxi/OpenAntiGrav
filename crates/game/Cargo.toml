@@ -88,6 +88,7 @@ oag-gpu.workspace = true
 # draws. `render.rs` rasterises the `Draw` list this crate emits.
 oag-mod.workspace = true
 oag-net = { workspace = true, features = ["client", "mod-share"] }
+oag-portmap.workspace = true
 semver = "1"
 oag-ui.workspace = true
 oag-ui-screens.workspace = true
@@ -225,6 +226,8 @@ rcgen = { version = "0.14", default-features = false, features = ["ring", "crypt
 # examples, so the feature is kept off every target they build for.
 [target.'cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))'.dev-dependencies]
 oag-net = { workspace = true, features = ["client", "mod-share", "test-cheats"] }
+# A fake home router for the hosting tests (`OAG_TEST_ROUTER`).
+oag-portmap = { workspace = true, features = ["test-router"] }
 
 # The Android entry point: the `cdylib` the NativeActivity loads. An example because `bin`
 # cannot be a cdylib and `cargo rustc` refuses to mix the two crate types; it exports the

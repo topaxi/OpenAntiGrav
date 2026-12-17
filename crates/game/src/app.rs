@@ -200,6 +200,9 @@ pub fn android_main(app: winit::platform::android::activity::AndroidApp) {
 fn close_network() {
     #[cfg(not(target_arch = "wasm32"))]
     oag_net::wt::shutdown();
+    // A router port still held is closed: a quit mid-hosting drops nothing by itself.
+    #[cfg(not(target_arch = "wasm32"))]
+    oag_portmap::shutdown(std::time::Duration::from_secs(2));
 }
 
 /// The window system's event loop: winit's default everywhere but Android,

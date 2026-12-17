@@ -931,6 +931,15 @@ texts = ["LICENSE.txt#a543b4eeb3"]
 targets = ["linux", "android"]
 
 [[component]]
+name = "dlopen2"
+version = "0.8.2"
+license = "MIT"
+copyright = ["Authors: Szymon Wieloch <szymon.wieloch@gmail.com>, Ahmed Masud <ahmed.masud@saf.ai>, OpenByte <development.openbyte@gmail.com>"]
+source = "https://github.com/OpenByteDev/dlopen2"
+texts = ["MIT"]
+targets = ["android"]
+
+[[component]]
 name = "downcast-rs"
 version = "1.2.1"
 license = "MIT/Apache-2.0"
@@ -1543,6 +1552,15 @@ texts = ["Apache-2.0", "LICENSE-MIT#fa647af0e5"]
 targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
+name = "ipnet"
+version = "2.12.3"
+license = "MIT OR Apache-2.0"
+copyright = ["Copyright 2017 Juniper Networks, Inc."]
+source = "https://github.com/krisprice/ipnet"
+texts = ["Apache-2.0", "LICENSE-MIT#4971fa6f8d"]
+targets = ["linux", "windows", "macos", "android", "ios"]
+
+[[component]]
 name = "is_terminal_polyfill"
 version = "1.70.2"
 license = "MIT OR Apache-2.0"
@@ -1795,6 +1813,15 @@ texts = ["Apache-2.0"]
 targets = ["linux", "windows", "macos", "android", "ios", "web"]
 
 [[component]]
+name = "mac-addr"
+version = "0.3.0"
+license = "MIT"
+copyright = ["Copyright (c) 2025 shellrow"]
+source = "https://github.com/shellrow/mac-addr"
+texts = ["LICENSE#9bb5f75c7e"]
+targets = ["linux", "windows", "macos", "android", "ios"]
+
+[[component]]
 name = "mach2"
 version = "0.6.0"
 license = "BSD-2-Clause OR MIT OR Apache-2.0"
@@ -1919,6 +1946,42 @@ copyright = ["Authors: The Rust Windowing contributors"]
 source = "https://github.com/rust-mobile/ndk"
 texts = ["MIT", "Apache-2.0"]
 targets = ["android"]
+
+[[component]]
+name = "netdev"
+version = "0.48.1"
+license = "MIT"
+copyright = ["Copyright (c) 2021-2026 shellrow"]
+source = "https://github.com/shellrow/netdev"
+texts = ["LICENSE#e874e05e39"]
+targets = ["linux", "windows", "macos", "android", "ios"]
+
+[[component]]
+name = "netlink-packet-core"
+version = "0.9.0"
+license = "MIT"
+copyright = ["Authors: Corentin Henry <corentinhenry@gmail.com>"]
+source = "https://github.com/rust-netlink/netlink-packet-core"
+texts = [".github/workflows/license.yml#bb4d2da5d3", "LICENSE-MIT#f1078c09f1"]
+targets = ["linux", "android"]
+
+[[component]]
+name = "netlink-packet-route"
+version = "0.33.0"
+license = "MIT"
+copyright = ["Authors: Corentin Henry <corentinhenry@gmail.com>"]
+source = "https://github.com/rust-netlink/netlink-packet-route"
+texts = [".github/workflows/license.yml#e1f6358dd6", "LICENSE-MIT#50739c6f51"]
+targets = ["linux", "android"]
+
+[[component]]
+name = "netlink-sys"
+version = "0.9.0"
+license = "MIT"
+copyright = ["Authors: Corentin Henry <corentinhenry@gmail.com>"]
+source = "https://github.com/rust-netlink/netlink-sys"
+texts = [".github/workflows/license.yml#bb4d2da5d3", "LICENSE-MIT#f1078c09f1"]
+targets = ["linux", "android"]
 
 [[component]]
 name = "nix"
@@ -2146,6 +2209,15 @@ texts = ["Zlib", "Apache-2.0", "MIT"]
 targets = ["macos", "ios"]
 
 [[component]]
+name = "objc2-system-configuration"
+version = "0.3.2"
+license = "Zlib OR Apache-2.0 OR MIT"
+copyright = ["Repository: https://github.com/madsmtm/objc2"]
+source = "https://github.com/madsmtm/objc2"
+texts = ["Zlib", "Apache-2.0", "MIT"]
+targets = ["macos"]
+
+[[component]]
 name = "objc2-ui-kit"
 version = "0.2.2"
 license = "MIT"
@@ -2326,6 +2398,15 @@ texts = ["LICENSE#31b62f4af5"]
 targets = ["linux"]
 
 [[component]]
+name = "plist"
+version = "1.10.5"
+license = "MIT"
+copyright = ["Copyright (c) 2015 Edward Barnard"]
+source = "https://github.com/ebarnard/rust-plist/"
+texts = ["LICENCE#fec946210b"]
+targets = ["macos"]
+
+[[component]]
 name = "png"
 version = "0.18.1"
 license = "MIT OR Apache-2.0"
@@ -2432,6 +2513,15 @@ copyright = ["Authors: The Pulley Project Developers"]
 source = "https://github.com/bytecodealliance/wasmtime/tree/main/pulley"
 texts = ["Apache-2.0", "LLVM-exception"]
 targets = ["linux", "windows", "macos", "android"]
+
+[[component]]
+name = "quick-xml"
+version = "0.42.0"
+license = "MIT"
+copyright = ["Copyright (c) 2016 Johann Tuffe"]
+source = "https://github.com/tafia/quick-xml"
+texts = ["LICENSE-MIT.md#93417a78f4"]
+targets = ["macos"]
 
 [[component]]
 name = "quinn"
@@ -5743,6 +5833,48 @@ the following restrictions:
 
 3. This notice may not be removed or altered from any source distribution.
 '''
+".github/workflows/license.yml#bb4d2da5d3" = '''
+name: license
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches:
+      - main
+
+jobs:
+  check-license:
+    name: Check License
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+
+    steps:
+      - uses: actions/checkout@v3
+      - name: Check License Header
+        uses: apache/skywalking-eyes@v0.3.0
+'''
+".github/workflows/license.yml#e1f6358dd6" = '''
+name: license
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches:
+      - main
+
+jobs:
+  check-license:
+    name: Check License
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check License Header
+        uses: apache/skywalking-eyes@v0.8.0
+'''
 "COPYING#4346523710" = '''
 This project is dual-licensed under the Unlicense and MIT licenses.
 
@@ -5978,6 +6110,27 @@ is licensed under:
    <http://opensource.org/licenses/MIT>,
 
 at your option.
+'''
+"LICENCE#fec946210b" = '''
+Copyright (c) 2015 Edward Barnard
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 '''
 "LICENSE#0061ea7ae6" = '''
 MIT License
@@ -7654,6 +7807,29 @@ license. In each case, the license info is at the top of the file.
 See src/polyfill/once_cell/LICENSE-APACHE and src/polyfill/once_cell/LICENSE-MIT
 for the license to code that was sourced from the once_cell project.
 '''
+"LICENSE#9bb5f75c7e" = '''
+MIT License
+
+Copyright (c) 2025 shellrow
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+'''
 "LICENSE#a0b4b62bc1" = '''
 MIT License
 
@@ -7995,6 +8171,29 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 The files under third-party/chromium are licensed as described in
 third-party/chromium/LICENSE.
+'''
+"LICENSE#e874e05e39" = '''
+MIT License
+
+Copyright (c) 2021-2026 shellrow
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 '''
 "LICENSE#eac03fd68e" = '''
 # Community Data License Agreement - Permissive - Version 2.0
@@ -10085,6 +10284,15 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 '''
+"LICENSE-MIT#4971fa6f8d" = '''
+Copyright 2017 Juniper Networks, Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+'''
 "LICENSE-MIT#4aada43263" = '''
 Copyright (c) 2015 nwin
 
@@ -10195,6 +10403,25 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+'''
+"LICENSE-MIT#50739c6f51" = '''
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the “Software”), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 '''
 "LICENSE-MIT#507486449e" = '''
 Copyright (c) 2020 Ashish Myles and contributors
@@ -12144,6 +12371,33 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 '''
+"LICENSE-MIT#f1078c09f1" = '''
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+Distributions of all or part of the Software intended to be used by the
+recipients as they would use the unmodified Software, containing modifications
+that substantially alter, remove, or disable functionality of the Software,
+outside of the documented configuration mechanisms provided by the Software,
+shall be modified such that the Original Author's bug reporting email addresses
+and urls are either replaced with the contact information of the parties
+responsible for the changes, or removed entirely.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+'''
 "LICENSE-MIT#f139365c2e" = '''
 The MIT License (MIT)
 
@@ -12295,6 +12549,31 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+'''
+"LICENSE-MIT.md#93417a78f4" = '''
+The MIT License (MIT)
+
+Copyright (c) 2016 Johann Tuffe
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
 '''
 "LICENSE-MIT.md#aa18136f7c" = '''
 MIT License

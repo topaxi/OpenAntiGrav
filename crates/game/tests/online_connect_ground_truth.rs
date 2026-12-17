@@ -18,6 +18,7 @@ use std::path::Path;
 
 use oag_ui_screens::prompt::{ADDRESS_KEYS, COLUMNS};
 
+use crate::net_fake_router::FakeRouter;
 use crate::net_rejoin_ground_truth::{Lab, Proc};
 use crate::pki::Authority;
 
@@ -316,8 +317,22 @@ const LEAVE: &str = "press circle; until screen=page page=multiplayer within 600
 
 /// Starts `who`'s game on `script`, with the host thread's lines in its log.
 fn drive(lab: &Lab, root: &Path, who: &str, log: &str, script: &str) -> Proc {
+    drive_env(lab, root, who, log, script, &[])
+}
+
+/// [`drive`], the game given `env` as well.
+fn drive_env(
+    lab: &Lab,
+    root: &Path,
+    who: &str,
+    log: &str,
+    script: &str,
+    env: &[(&str, &str)],
+) -> Proc {
     let state = lab.dir.join(format!("{log}.jsonl")).display().to_string();
     let root = root.display().to_string();
+    let mut told = vec![("RUST_LOG", "warn,oag=info,oag_game=info,oag_net=debug")];
+    told.extend(env);
     lab.game_env(
         who,
         log,
@@ -331,7 +346,7 @@ fn drive(lab: &Lab, root: &Path, who: &str, log: &str, script: &str) -> Proc {
             "--state-log",
             &state,
         ],
-        &[("RUST_LOG", "warn,oag=info,oag_game=info,oag_net=debug")],
+        &told,
     )
 }
 
@@ -355,11 +370,15 @@ fn a_game_hosted_from_the_menus_is_joined_raced_to_the_end_and_left_in_the_room(
     let Some((lab, root, _pki)) = lab("hosted") else {
         return;
     };
-    hosting_profile(&lab, "ada", free_port());
+    let listening = free_port();
+    hosting_profile(&lab, "ada", listening);
+    // A home router that hands out a port nothing answers on: the lobby's check of it fails and
+    // the host offers its own port instead (`docs/networking/online-lobby.md`, part 19).
+    let router = FakeRouter::granting(Some(free_port()));
     let to_end = "until stage=race within 6000; until endrace=photo within 30000; ticks 100; \
                   press cross; until endrace=other within 3000; ticks 100; press cross; \
                   ticks 100; press cross; until stage=menu within 3000";
-    let host = drive(
+    let host = drive_env(
         &lab,
         &root,
         "ada",
@@ -370,6 +389,7 @@ fn a_game_hosted_from_the_menus_is_joined_raced_to_the_end_and_left_in_the_room(
              wait 4000; select start; press cross; {to_end}; \
              until rows=seat(1) within 6000; wait 8000"
         ),
+        &[("OAG_TEST_ROUTER", router.env.as_str())],
     );
     lab.wait("the room to be listed", 180, |lab| {
         lab.read("lobby").contains("hosts room")
@@ -389,6 +409,13 @@ fn a_game_hosted_from_the_menus_is_joined_raced_to_the_end_and_left_in_the_room(
     );
     finished(&lab, "bob", guest);
     finished(&lab, "ada", host);
+    router.assert_held_and_removed(listening);
+    assert!(
+        lab.read("lobby")
+            .contains("could not reach you on UDP port"),
+        "the router's port was offered first:\n{}",
+        lab.read("lobby")
+    );
     let (ada, bob) = (lab.read("ada"), lab.read("bob"));
     for (who, log) in [("ada", "ada"), ("bob", "bob")] {
         let (ticks, ok, bad) = lab.progress(log).expect("raced");
@@ -475,6 +502,27 @@ fn hosting_says_who_learns_the_address_and_why_it_cannot_go_on() {
         !lab.read("back").contains("the lobby refused"),
         "{}",
         lab.read("back")
+    );
+    // Leaving the room takes the router's port back then, not at the quit six seconds later.
+    let router = FakeRouter::granting(None);
+    let left = drive_env(
+        &lab,
+        &root,
+        "ada",
+        "left",
+        &format!(
+            "{TO_ONLINE}; until screen=page page=online within 3000; {HOST_PAGES}; \
+             wait 3000; press circle; wait 6000; expect screen=page page=online; {LEAVE}"
+        ),
+        &[("OAG_TEST_ROUTER", router.env.as_str())],
+    );
+    finished(&lab, "left", left);
+    let quit = std::time::Instant::now();
+    let removed = router.assert_held_and_removed(port);
+    assert!(
+        quit - removed > std::time::Duration::from_secs(4),
+        "removed {:?} before the quit",
+        quit - removed
     );
     // A banned key is told so, on a screen with BACK.
     let key = oag_game::identity::load_or_create_at(&lab.dir.join("ada/config/oag/identity.toml"))

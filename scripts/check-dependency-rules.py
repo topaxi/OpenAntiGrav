@@ -213,6 +213,8 @@ FORBIDDEN_FOR_SERVER = {
     "oag-ui-screens",
     "oag-hud",
     "oag-input",
+    # Asking a home router for a port is a hosting player's business, never a server's.
+    "oag-portmap",
     # No online race runs a mod's code (`oag_net::venue`, ADR-0121), so the server is
     # built without the 11 MB that would run it: `oag-net` turns on
     # `oag-raceplay/extensions` for its own tests only.
