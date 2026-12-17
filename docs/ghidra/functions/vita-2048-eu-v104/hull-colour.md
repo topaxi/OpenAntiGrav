@@ -972,6 +972,12 @@ own programs. What is left in the box on the HD hull, seen on the images: the en
 (`engine-light.md`), so the blue engine bay is lit in one picture of a pair and dark in the other, both ways round; the
 canopy glass; the orange strip on the wing tip, darker in the original. Nothing was fitted.
 
+**The amplitude has its own check in the pairs.** Rendering each pair with the reflection at 0 and fitting `theirs = zero + c * (ours - zero)`
+over the hull box gives the share of the circuit's `Ship reflect brightness` the original shows: `c` is 0.77 to 1.52 on 12 of 14 pairs, median 1.1, on
+circuits that author 1.0, 1.5, 1.7 and 2.0. The material's 0.2 would give 0.1 to 0.2. The two outside are Anulpha Pass (1.8) and Talons
+Junction (negative), where the reflection touches a quarter of the pixels of the others and the engine light differs. Without the reflection the 17 race pairs' mean grey sum rises by 4.45.
+With the red lane still in place the same fit gave 0.16 to 1.0, which is what pointed at `T.a`. The fit is a check; nothing is set from it.
+
 **Not confirmed live.** Two Vita3K boots stalled on the publisher card, so the atlas row and `Refbrightness` were not read off a
 running frame. The recipe is `docs/reverse-engineering/vita3k-capture.md`, "The intake draw under RenderDoc", on the Vineta K DLC
 event: read the 64x256 atlas and the `sa` words of the `_n_vcol` draw.
