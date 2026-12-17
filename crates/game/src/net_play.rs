@@ -360,12 +360,7 @@ impl NetPlay {
             args.bot,
             &args.addr,
             Some((rejoin, args.shim)),
-        )
-        .at(if args.lobby.is_some() || !args.token.is_empty() {
-            Venue::Online
-        } else {
-            Venue::Lan
-        });
+        );
         pending.guard(args.params, args.host_key, args.signer.clone());
         let asked = Instant::now();
         loop {

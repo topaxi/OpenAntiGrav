@@ -28,7 +28,7 @@ closed here.
 | Work a tick | 200,000 fuel | `Store::set_fuel`. Loops, calls **and** the length of `memory.fill`, `memory.copy` and `table.fill` are charged (one a byte, `VariableOperatorCost::new` in `wasmtime-environ`'s `tunables.rs`), also where no loop is in sight (`pre_translate_bulk_op`) |
 | `oag.log` | 1 line's worth of bytes copied a call | a call costs the same fuel whatever length it names, so the host caps what it copies |
 | Memory | the manifest's `memory_pages`, at most 16 MiB | `StoreLimits` |
-| Recursion | 512 KiB of native stack (`Config::max_wasm_stack`'s default) | a trap. Tested on a 2 MiB thread, the default of every thread a race runs on |
+| Recursion | 512 KiB of native stack (`Config::max_wasm_stack`'s default) | a trap, not an abort, while the thread has that much left. The least a race runs on is the 2 MiB of a LAN host's thread; the window's thread has 8 MiB (Windows by `/STACK` in `crates/game/build.rs`) and the load's 16. `module_race_ground_truth` overflows it inside a race's tick on a 2 MiB thread, debug build |
 
 `hostile::no_single_call_holds_the_machine` runs each of these over a full 16 MiB memory: every one
 ends out of fuel.

@@ -36,6 +36,7 @@ fn write_mod(root: &Path, id: &str, body: &str) {
         r#"(module
             (memory (export "memory") 1)
             (global $calls (mut i32) (i32.const 0))
+            (func $deep (result i32) (i32.add (call $deep) (i32.const 1)))
             (func (export "oag_abi") (result i32) i32.const {abi})
             (func (export "oag_io") (result i32) i32.const 1024)
             (func (export "oag_state_len") (result i32) i32.const 8)
@@ -98,14 +99,16 @@ fn leaky(root: &Path) {
     );
 }
 
-/// Traps on its [`TRAP_TICK`]th call, which its state counts.
+/// Recurses without end on its [`TRAP_TICK`]th call, which its state counts: inside a race's
+/// tick, on the 2 MiB of stack a test thread and a LAN host's have, that is a fault and not the
+/// process's end.
 fn traps(root: &Path) {
     write_mod(
         root,
         TRAPS,
         &format!(
             "(i32.store (i32.const {STATE}) (i32.add (i32.load (i32.const {STATE})) (i32.const 1)))
-             (if (i32.eq (i32.load (i32.const {STATE})) (i32.const {TRAP_TICK})) (then unreachable))
+             (if (i32.eq (i32.load (i32.const {STATE})) (i32.const {TRAP_TICK})) (then (drop (call $deep))))
              i32.const 0"
         ),
     );
@@ -238,7 +241,7 @@ fn thirty_tick_rollbacks_with_modules_running_reach_the_race_never_rolled_back()
         let reports = race.core.sim.extension_reports();
         assert!(reports[0].faulted.is_none() && reports[0].fuel_used > 0);
         assert!(reports[1].faulted.is_none() && reports[1].fuel_used > 0);
-        let (tick, why) = reports[2].faulted.clone().expect("the trap");
+        let (tick, why) = reports[2].faulted.clone().expect("the overflow");
         assert_eq!(tick, u64::from(TRAP_TICK) - 1, "{why}");
     }
 

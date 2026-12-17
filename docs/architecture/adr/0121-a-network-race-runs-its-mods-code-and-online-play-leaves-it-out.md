@@ -31,8 +31,9 @@ be trusted with code from strangers is a question with a date on it, not a prope
    It is not a setting, a flag or a server option. Turning it on is a decision of this project with
    an ADR of its own.
 3. **Each machine judges the venue by its own side of the connection**, never by what the other end
-   says: a connection that came out of a lobby, or that carries a seat token, is online. Nothing on
-   the wire can make a client run code.
+   says. HOST GAME and JOIN GAME on the LAN page are LAN, a typed address there included. Every
+   other connection is online, `--connect` too. Nothing on the wire can make a client that joined
+   any other way run code.
 4. **The modules run under the host's picks.** A `sim` row the room's list leaves out is the host's
    index 0, never the joiner's own saved pick. `view` rows stay each player's own.
 5. **A build that cannot run modules does not join.** A LAN race that lists a mod with a simulation

@@ -18,9 +18,10 @@ const ONLINE: Modules = Modules::LeaveOut;
 /// connection, never by what the other end says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Venue {
-    /// Hosted by a machine the player found on the network or whose address they typed.
+    /// Hosted or joined from the LAN screens, HOST GAME and JOIN GAME.
     Lan,
-    /// Given out by a lobby: a server's room or a player-hosted one.
+    /// Anything else: a room a lobby gave out, a server's or a player's, and a server named on
+    /// the command line.
     Online,
 }
 
