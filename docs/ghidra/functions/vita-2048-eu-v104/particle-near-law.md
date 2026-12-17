@@ -46,10 +46,12 @@ holds a mote stretched eight times in width, and its emitters author an aspect o
 the aspect are they round.
 
 Wired as `oag_title::Effects::rolled_quads`, for every billboard emitter of 2048, because one builder
-serves them all. **Omega and HD: checked, applies, not wired.** Omega's `Particle_PushQuadBatch` and
-HD's render job take the same half width
-([particle-render.md](../ps3-hdfury-eu/particle-render.md)); both still draw upright squares here, and
-turning it on moves paired HD frames.
+serves them all. **Omega: checked, applies, not wired.** Its `Particle_PushQuadBatch`
+(patch 1.07 `0x0175f540`) takes the sine and cosine of `particle + 0x30` (calls `0x0175f8b9` and
+`0x0175f8d5`) and multiplies them into `(-w, -h, w, h)`, with `w` the emitter's `+0x4c8` times the size
+(`0x0175f90c`). Confidence 80; its start and rate were not read. **HD: the half width is the same
+([particle-render.md](../ps3-hdfury-eu/particle-render.md)), the turn was not looked for**; next to read is
+the SPU job on that page. Both draw upright squares here, and turning it on would move HD's paired frames.
 
 ## The data
 

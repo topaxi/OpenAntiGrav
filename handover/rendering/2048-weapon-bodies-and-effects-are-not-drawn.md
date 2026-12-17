@@ -49,7 +49,7 @@ Lanes in order. Sizes are estimates, confidence in brackets.
    ([leach-balls.md](../../docs/ghidra/functions/vita-2048-eu-v104/leach-balls.md), "Read and not
    wired").
 4. **Billboard roll and aspect on Omega and HD** (S (70), medium (60)): `Effects::rolled_quads` is on
-   for 2048 only. Both originals stretch and turn their billboards
+   for 2048 only. Omega's original stretches and turns its billboards, HD's stretches them and its turn is unread
    ([particle-near-law.md](../../docs/ghidra/functions/vita-2048-eu-v104/particle-near-law.md), "The
    roll and the aspect"); it moves HD's paired frames, so it wants the pairs run beside it.
 5. **Omega's plasma sphere and Missile explosion programs** (M (50), medium (50)). The base programs
