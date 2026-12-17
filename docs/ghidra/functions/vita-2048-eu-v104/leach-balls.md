@@ -52,6 +52,29 @@ charge (`0x811fc07e`) takes its position from the same node and its direction fr
 (80). `+0x55e7` is taken for the internal view (**55**: the flag splits the same two placements in
 the Plasma's charge; its writer is unread).
 
+## The launch, the hits and the break
+
+`LeachBeam_Update` (`0x811e9984`) raises three more effects, none of them behind
+`GameMode_IsHdLineage`, so every mode has them. All go through `0x8128c3d2` with the fifth argument
+`1`, which keeps the matrix by pointer: the emitters ride it. Scale 1.
+
+| Effect | Raised by | When | Rides |
+| --- | --- | --- | --- |
+| `WO_LEACHBEAM_LAUNCH` | `0x811ec6c8`, tag `LBLE` | state 1, one update long: once a beam | `shooter + 0x73a8`, the held ball's matrix (above) |
+| `WO_LEACHBEAM_HIT_TARGET` | `0x811ec7c6`, tag `LBHT` | leaving state 2, clock `>= 0.4` | the **target's** body, `*(craft + 0x5f84) + 8` |
+| the same | the same | leaving state 3, clock `>= 0.3` | the **shooter's** body |
+| `WO_LEACHBEAM_BREAK` | `0x811ec6fc`, tag `LBBE` | leaving state 4 | nothing: the strip's point at the drain trip's fraction (`+0x24`), identity rotation |
+
+Confidence 85 (the calls, their arguments and the switch's states; no live run).
+
+- **The end flags are read in state 4 alone.** `+0xb729` (broken: range, a craft out of state 1, the
+  line of sight `0x811ef54e`) and `+0xb72a` (expired) are tested in no other case, so a beam cut while
+  its ball still flies goes on to both hits and breaks 0.7 s after the launch. Confidence 85.
+- The break is skipped when the beam is broken with `+0xb728` set. Only `0x811e9876` sets it, on a beam
+  that starts in state 4 already broken: the press with no target (75). That beam raises none of the
+  three.
+- The break is also skipped when the strip has no point to give (`0x811ef50a` returns 0).
+
 ## Wired
 
 `oag_title::Trigger::LeachbeamBall`, named by 2048 alone; `crates/raceplay/src/leach_balls.rs`
@@ -64,11 +87,24 @@ state on the disc's own file.
 every mode this project launches there is below `0x17`, so it shows the model
 ([hd-unlit-programs.md](../../../rendering/hd-unlit-programs.md#the-weapon-glows-on-omega)).
 
+The launch, the hits and the break are `Trigger::LeachbeamLaunch`, `LeachbeamHitTarget` and
+`LeachbeamBreak`, named by 2048 and Omega; `crates/raceplay/src/leach_bursts.rs`. The simulation
+retires a cut beam 0.5 s after the cut (Pulse's linger), so the view follows a copy of each beam to
+its own break. Pinned by `leach_bursts::tests` (order, times, a beam cut in flight, a press with no
+target) and, on the discs' own files, by the disc test above and by
+`a_craft_over_a_magstrip_draws_the_arc_wake` on Omega.
+
+**Omega: ported.** Its update (`0x0136a490`) has the same states and clocks and raises the launch
+(`0x0136ea80`), both hits (`0x0136dba0`) and the break (`0x0136df30`) with no mode test on the way
+(85).
+
+**HD: open.** Its three spawners are named and nothing is known to call them
+([particle-triggers.md](../ps3-hdfury-eu/particle-triggers.md)), so HD raises none here.
+
 ## Read and not wired
 
-- `WO_LEACHBEAM_LAUNCH` (`0x811ec6c8`, state 1), `WO_LEACHBEAM_HIT_TARGET` (`0x811ec7c6`, entering
-  state 3 on the target and state 4 on the shooter), `WO_LEACHBEAM_BREAK` (`0x811ec6fc`, leaving
-  state 4, at the drain ball's fraction). Confidence 80 each.
+- The balls and the strip of a beam cut in flight stay until its break on 2048; ours go at the cut.
+- `WO_LEACHBEAM_CHARGING` rides the held ball's matrix (`0x811ead6e`); ours rides the craft's body.
 - HD builds four ball models the same way where this engine draws the one drain ball.
 
 ## Names
@@ -79,3 +115,15 @@ every mode this project launches there is below `0x17`, so it shows the model
 | `0x811ebbf0` | `LeachBall_Update` | 85 |
 | `0x811ec7fc` | `LeachBeam_Construct` | 85 |
 | `0x811eacf0` | `LeachBall_SetHeld` | 85 |
+| `0x811ec6c8` | `LeachBeam_SpawnLaunchEffect` | 88 |
+| `0x811ec7c6` | `LeachBeam_SpawnHitTargetEffect` | 88 |
+| `0x811ec6fc` | `LeachBeam_SpawnBreakEffect` | 88 |
+
+Omega's twins, in `eboot.bin` v1.07:
+
+| Address | Name | Confidence |
+| --- | --- | --- |
+| `0x0136a490` | `LeachBeam_Update` | 85 |
+| `0x0136ea80` | `LeachBeam_SpawnLaunchEffect` | 85 |
+| `0x0136dba0` | `LeachBeam_SpawnHitTargetEffect` | 85 |
+| `0x0136df30` | `LeachBeam_SpawnBreakEffect` | 85 |

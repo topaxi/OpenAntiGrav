@@ -181,7 +181,7 @@ impl RaceView {
     /// [`INTERNAL_OFFSET`] up the frame for the craft the internal view sits in
     /// (`0x811eae66`). The frame faces the way a Plasma bolt leaves it (`0x811fc07e`), which is
     /// this engine's `-Z`. The rows are the model matrix's, so they carry the craft scale.
-    fn held_leach_ball_point(&self, core: &super::SimRace, slot: usize) -> Option<Vec3> {
+    pub(super) fn held_leach_ball_point(&self, core: &super::SimRace, slot: usize) -> Option<Vec3> {
         let model = self.ship_model_matrix_of(core, slot);
         let inside = slot == 0 && self.camera_view == oag_display::display::CameraView::Internal;
         let up = if inside { INTERNAL_OFFSET } else { 0.0 };

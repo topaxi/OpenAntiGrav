@@ -86,7 +86,10 @@ fn exposure(trigger: Trigger) -> (u8, &'static str) {
         | T::LeachbeamEnergy
         | T::LeachbeamCharging
         | T::LeachbeamAbsorb
-        | T::LeachbeamBall => (2, "a weapon in flight or detonating"),
+        | T::LeachbeamBall
+        | T::LeachbeamLaunch
+        | T::LeachbeamHitTarget
+        | T::LeachbeamBreak => (2, "a weapon in flight or detonating"),
     }
 }
 

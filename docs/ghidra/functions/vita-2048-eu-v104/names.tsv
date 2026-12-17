@@ -746,3 +746,6 @@
 0x8120a79c	function	WeaponExplosions_Construct	85	weapon-models.md
 0x8120af60	function	WeaponExplosions_Start	88	weapon-models.md
 0x8120ada0	function	WeaponExplosions_Update	88	weapon-models.md
+0x811ec6c8	function	LeachBeam_SpawnLaunchEffect	88	leach-balls.md
+0x811ec7c6	function	LeachBeam_SpawnHitTargetEffect	88	leach-balls.md
+0x811ec6fc	function	LeachBeam_SpawnBreakEffect	88	leach-balls.md

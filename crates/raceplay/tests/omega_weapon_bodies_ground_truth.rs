@@ -171,4 +171,42 @@ fn a_craft_over_a_magstrip_draws_the_arc_wake() {
     }
     println!("first tick a craft is over a strip with the wake drawn: {drawn:?}");
     assert!(drawn.is_some(), "no craft drew an arc within 2400 ticks");
+    check_a_beam_raises_its_bursts(&mut race);
+}
+
+/// `LeachBeam_Update` (`0x0136a490`) raises the launch, both hits and the break in an HD-lineage
+/// mode too, and each plays Omega's own file.
+fn check_a_beam_raises_its_bursts(race: &mut oag_raceplay::Race) {
+    use oag_title::Trigger;
+    race.core.sim.world.leach_beams = Default::default();
+    for _ in 0..60 {
+        race.tick(&PlayerInputs::none());
+    }
+    let before = race.leach_bursts_for_tests();
+    assert!(race.core.sim.force_leach_lock(0, 1), "a locked beam arms");
+    let triggers = [
+        Trigger::LeachbeamLaunch,
+        Trigger::LeachbeamHitTarget,
+        Trigger::LeachbeamBreak,
+    ];
+    let mut particles = [0; 3];
+    for tick in 0..80 {
+        if tick == 60 {
+            race.core.sim.world.leach_beams = Default::default();
+        }
+        race.tick(&PlayerInputs::none());
+        for (most, trigger) in particles.iter_mut().zip(triggers) {
+            *most = race.effect_places_for_tests(trigger).1.max(*most);
+        }
+    }
+    let after = race.leach_bursts_for_tests();
+    assert!(
+        after
+            .iter()
+            .zip(before)
+            .zip([1, 2, 1])
+            .all(|((now, then), due)| now - then >= due),
+        "{before:?} to {after:?}"
+    );
+    assert!(particles.iter().all(|most| *most > 0), "{particles:?}");
 }

@@ -721,6 +721,21 @@ const EFFECTS: oag_title::Effects = {
             Trigger::LeachbeamBall,
             EffectSpec::new(engine_effects::LEACHBEAM_BALL_EFFECT, Origin::Measured),
         )
+        .with(
+            Trigger::LeachbeamLaunch,
+            EffectSpec::new(engine_effects::LEACHBEAM_LAUNCH_EFFECT, Origin::Measured),
+        )
+        .with(
+            Trigger::LeachbeamHitTarget,
+            EffectSpec::new(
+                engine_effects::LEACHBEAM_HIT_TARGET_EFFECT,
+                Origin::Measured,
+            ),
+        )
+        .with(
+            Trigger::LeachbeamBreak,
+            EffectSpec::new(engine_effects::LEACHBEAM_BREAK_EFFECT, Origin::Measured),
+        )
         // `Ship_PlayDestroyExplosion` names `WO_SHIP_EXPLOSION` on entering state 4, and
         // `ShipDamageFx_Update`'s death branch the plume on state 5; the twins name both
         // (`ship-destroy.md`, rows 2 and 10). Pulse's two per-locator wreck effects are not

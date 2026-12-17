@@ -462,6 +462,8 @@ pub struct RaceView {
     pub(super) leach_ball_elapsed: [f32; oag_weapons::projectile::leach_beam::POOL_SIZE],
     /// The LeachBeam ball effects - see [`crate::leach_balls`].
     pub(super) leach_balls: crate::leach_balls::Balls,
+    /// The LeachBeam launch, hit and break effects - see [`crate::leach_bursts`].
+    pub(super) leach_bursts: crate::leach_bursts::Bursts,
     /// The Rocket's smoke ribbons - see [`crate::rocket_smoke`].
     pub(super) rocket_smoke: crate::rocket_smoke::Smoke,
     /// The Missile's ribbons, `None` where the title draws none - see

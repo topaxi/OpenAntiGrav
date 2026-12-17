@@ -13,8 +13,11 @@ const ALL: [&Title; 5] = [
 ];
 
 /// The triggers a title answers for itself; the rest are the engine's.
-const OWN: [Trigger; 28] = [
+const OWN: [Trigger; 31] = [
     Trigger::LeachbeamBall,
+    Trigger::LeachbeamLaunch,
+    Trigger::LeachbeamHitTarget,
+    Trigger::LeachbeamBreak,
     Trigger::PlasmaCharging,
     Trigger::PlasmaLaunch,
     Trigger::BombGlow,
@@ -113,6 +116,15 @@ fn each_trigger_is_answered_by_exactly_the_titles_that_read_it() {
         has(Trigger::LeachbeamBall),
         [false, false, false, true, false]
     );
+    // `LeachBeam_Update` raises them on 2048 (`0x811e9984`) and Omega (`0x0136a490`) in every
+    // mode; HD's spawners are read and nothing is known to call them.
+    for leach in [
+        Trigger::LeachbeamLaunch,
+        Trigger::LeachbeamHitTarget,
+        Trigger::LeachbeamBreak,
+    ] {
+        assert_eq!(has(leach), [false, false, false, true, true], "{leach:?}");
+    }
     assert_eq!(
         has(Trigger::LeachHitSpark),
         [true, false, true, false, false]
@@ -438,8 +450,8 @@ fn a_race_loads_each_name_of_its_own_table_once_and_the_superset_covers_every_ti
     // big-blast names; 50 with Pure's Bomb glow and Disruptor head and explosion; 51 with its
     // Disruptor launch; 53 with HD's Plasma wind-up and release; 54 with HD's death plume; 58 with
     // HD's four Detonator names; 59 with HD's thrown-piece fire; 60 with HD's EMP wave; 62 with Pure's track-hit debris and VR Quake;
-    // 63 with 2048's Zone blast; 64 with its LeachBeam ball.
-    assert_eq!(crate::RACE_EFFECTS.len(), 64);
+    // 63 with 2048's Zone blast; 64 with its LeachBeam ball; 67 with the beam's launch, hit and break.
+    assert_eq!(crate::RACE_EFFECTS.len(), 67);
 }
 
 #[test]

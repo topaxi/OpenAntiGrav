@@ -406,6 +406,17 @@ pub const LEACHBEAM_ABSORB_EFFECT: &str = "WO_LEACHBEAM_ABSORB";
 /// model (`0x811ebda8`, `docs/ghidra/functions/vita-2048-eu-v104/leach-balls.md`).
 pub const LEACHBEAM_BALL_EFFECT: &str = "WO_LEACHBEAM_BALL";
 
+/// What a LeachBeam raises at the firing craft's muzzle on its first update, riding the held
+/// ball's place (`0x811ec6c8`, same page).
+pub const LEACHBEAM_LAUNCH_EFFECT: &str = "WO_LEACHBEAM_LAUNCH";
+
+/// What its ball raises on the target when it lands and on the firing craft when it is back,
+/// riding the body (`0x811ec7c6`, same page).
+pub const LEACHBEAM_HIT_TARGET_EFFECT: &str = "WO_LEACHBEAM_HIT_TARGET";
+
+/// What the beam raises on its strip when it lets go (`0x811ec6fc`, same page).
+pub const LEACHBEAM_BREAK_EFFECT: &str = "WO_LEACHBEAM_BREAK";
+
 /// What HD's Cannon throws on the craft it hits: a one-shot spark burst on the
 /// hull's `Ship Collision Fx` locator nearest the contact.
 ///

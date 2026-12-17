@@ -154,6 +154,12 @@ pub enum Trigger {
     /// Each ball of a LeachBeam, held, flying, at the strip's two ends and on a drain trip, where
     /// the title raises an effect for it and no model (2048).
     LeachbeamBall,
+    /// A LeachBeam leaving the firing craft's muzzle (2048, Omega).
+    LeachbeamLaunch,
+    /// A LeachBeam's ball landing: on the target, then back on the firing craft (2048, Omega).
+    LeachbeamHitTarget,
+    /// A LeachBeam letting go, on its strip where the drain ball was (2048, Omega).
+    LeachbeamBreak,
     /// A weapon's own hit spark on the craft it strikes, thrown from the
     /// weapon's side rather than the craft's.
     WeaponSpark,
@@ -197,7 +203,7 @@ pub enum Trigger {
 
 impl Trigger {
     /// Every trigger, in load order.
-    pub const ALL: [Self; 59] = [
+    pub const ALL: [Self; 62] = [
         Self::CollisionSpark,
         Self::CollisionSparkNoDamage,
         Self::HitSpark,
@@ -240,6 +246,9 @@ impl Trigger {
         Self::LeachbeamCharging,
         Self::LeachbeamAbsorb,
         Self::LeachbeamBall,
+        Self::LeachbeamLaunch,
+        Self::LeachbeamHitTarget,
+        Self::LeachbeamBreak,
         Self::WeaponSpark,
         Self::ShieldAbsorb,
         Self::LeachHitSpark,

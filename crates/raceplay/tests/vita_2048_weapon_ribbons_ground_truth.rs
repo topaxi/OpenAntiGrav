@@ -182,11 +182,13 @@ fn a_2048_leach_beam_lays_its_launch_element_while_the_ball_flies() {
     assert!(race.core.sim.force_leach_lock(0, 1), "a locked beam arms");
     let (mut laid_ticks, mut after_ball) = (0, false);
     let mut balls = std::collections::BTreeMap::new();
+    let mut bursts = LeachBursts::default();
     for _ in 0..120 {
         // The grid is longer than the beam's range: the target is held ahead of the shooter.
         let body = race.core.sim.world.ships[0].physics.body;
         race.core.sim.world.ships[1].physics.body.position = body.position + body.forward() * 40.0;
         race.tick(&PlayerInputs::single(InputSnapshot::EMPTY));
+        bursts.check(&race);
         let (on_beams, _, particles) = race.leach_balls_for_tests();
         let Some(beam) = race.core.sim.world.leach_beams.iter().flatten().next() else {
             continue;
@@ -224,6 +226,16 @@ fn a_2048_leach_beam_lays_its_launch_element_while_the_ball_flies() {
     race.tick(&PlayerInputs::single(InputSnapshot::EMPTY));
     let (on_beams, _, particles) = race.leach_balls_for_tests();
     assert_eq!((on_beams, particles), (0, 0), "the balls die with the beam");
+    for _ in 0..10 {
+        bursts.check(&race);
+        race.tick(&PlayerInputs::single(InputSnapshot::EMPTY));
+    }
+    assert_eq!(race.leach_bursts_for_tests(), [1, 2, 1]);
+    assert!(
+        bursts.particles.iter().all(|most| *most > 0),
+        "a burst with no particles: {:?}",
+        bursts.particles
+    );
 }
 
 /// A craft that takes a LeachBeam carries a ball until 0.6 s after the weapon is gone
@@ -245,4 +257,56 @@ fn check_a_held_ball_grows_and_goes(race: &mut race::Race) {
     assert_eq!(held(race), others + 1, "still shrinking at 0.5 s");
     step(race, 10);
     assert_eq!(held(race), others, "gone after 0.6 s");
+}
+
+/// Where each LeachBeam burst is the tick it is raised: the launch at the firing craft's muzzle,
+/// the first hit on the target, the second back on the shooter, the break on the strip between
+/// them (`LeachBeam_Update`, `0x811e9984`).
+#[derive(Default)]
+struct LeachBursts {
+    raised: [u32; 3],
+    /// The most live particles of each seen at once.
+    particles: [usize; 3],
+}
+
+impl LeachBursts {
+    fn check(&mut self, race: &race::Race) {
+        use oag_title::Trigger;
+        let raised = race.leach_bursts_for_tests();
+        let ships = &race.core.sim.world.ships;
+        let (shooter, target) = (
+            ships[0].physics.body.position,
+            ships[1].physics.body.position,
+        );
+        let near = |trigger, at: oag_core::math::Vec3, within: f32| {
+            let (places, _) = race.effect_places_for_tests(trigger);
+            assert!(
+                places.iter().any(|place| place.distance(at) < within),
+                "{trigger:?}: {places:?}, due within {within} of {at}"
+            );
+        };
+        if raised[0] != self.raised[0] {
+            near(Trigger::LeachbeamLaunch, shooter, 10.0);
+        }
+        if raised[1] != self.raised[1] {
+            let on = if raised[1] == 1 { target } else { shooter };
+            near(Trigger::LeachbeamHitTarget, on, 0.01);
+        }
+        if raised[2] != self.raised[2] {
+            let middle = (shooter + target) * 0.5;
+            near(
+                Trigger::LeachbeamBreak,
+                middle,
+                shooter.distance(target) * 0.5 + 10.0,
+            );
+        }
+        self.raised = raised;
+        for (most, trigger) in self.particles.iter_mut().zip([
+            Trigger::LeachbeamLaunch,
+            Trigger::LeachbeamHitTarget,
+            Trigger::LeachbeamBreak,
+        ]) {
+            *most = race.effect_places_for_tests(trigger).1.max(*most);
+        }
+    }
 }
