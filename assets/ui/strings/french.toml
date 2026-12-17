@@ -147,6 +147,7 @@ OAG_ONLINE_HOST_NOTICE_YES = { text = "HÉBERGER", human = false }
 OAG_ONLINE_HOST_NOTICE_NO = { text = "ANNULER", human = false }
 OAG_ONLINE_HOST_PORT_TAKEN = { text = "LE PORT UDP %s EST DÉJÀ UTILISÉ", human = false }
 OAG_ONLINE_HOST_PORT_CLOSED = { text = "LE SALON NE PEUT PAS JOINDRE LE PORT UDP %s : OUVREZ-LE OU REDIRIGEZ-LE", human = false }
+OAG_ONLINE_HOST_NO_ROUTE = { text = "IMPOSSIBLE DE JOINDRE CET HÔTE DEPUIS VOTRE RÉSEAU", human = false }
 OAG_MP_LAN_SUBTITLE = { text = "Jeu sur le réseau local", human = false }
 OAG_LAN_HOST = { text = "HÉBERGER", human = false }
 OAG_LAN_HOST_SUBTITLE = { text = "Créer une course", human = false }

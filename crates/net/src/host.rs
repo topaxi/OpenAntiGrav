@@ -856,7 +856,12 @@ impl Host {
     /// Retires every seat nothing has arrived from for `after` while the race runs: a vanished
     /// player (no close frame) would otherwise hold the seat until QUIC's 30 s idle timeout.
     /// Returns how many were retired. Chosen, not measured.
+    ///
+    /// **A seat a lobby gave a token is retired without a word**: its person redials once the
+    /// silence reaches them ([`crate::redial::REDIAL_AFTER`]) and takes it back. A seat with no
+    /// token cannot be taken back, so its person is told the race is over for them.
     pub fn drop_silent(&mut self, after: Duration) -> usize {
+        let told = self.expected.is_empty();
         let mut dropped = 0;
         for (slot, seat) in self.seats.iter_mut().enumerate() {
             let Some(seat) = seat.as_mut() else { continue };
@@ -874,10 +879,12 @@ impl Host {
                 log::warn!("net: seat {slot} ({}) left: {why}", seat.name);
                 // Told, so a player who only stalled is taken back to the menus rather than left
                 // watching a race that no longer moves for them.
-                seat.link.send_control(&Control::End {
-                    reason: format!("you were dropped from the race: {why}"),
-                    board: Board::default(),
-                });
+                if told {
+                    seat.link.send_control(&Control::End {
+                        reason: format!("you were dropped from the race: {why}"),
+                        board: Board::default(),
+                    });
+                }
                 seat.leave(why);
                 dropped += 1;
             }

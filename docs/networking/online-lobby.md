@@ -876,7 +876,7 @@ fixed.
    counts the remaining people only. The owner (seat 0) and a joiner both tested. A seat that sends
    nothing for 8 s while racing is dropped the same way (`Host::drop_silent`): a vanished player sends
    no close frame, and QUIC's idle timeout alone is 30 s; the dropped seat is sent an `End` with the
-   reason (a player who only stalled is taken back to the menus). The retired craft **is flown by
+   reason where it has no lobby token (part 18). The retired craft **is flown by
    the AI driver** (`net_ground_truth::a_retired_person_s_craft_is_flown_by_the_ai`: an unretired
    person who sends nothing sits at speed 0, the same craft retired at tick 300 is at 137 u/s 600
    ticks later). The client applies the newest mask to its present simulation too, because the game
@@ -1982,11 +1982,85 @@ The server sends every tick, so a running race that hears nothing for 3 s (chose
 `oag_net::client::SILENT_AFTER`) draws RECONNECTING over the frozen picture, with no countdown and no
 BACK hint: nothing is being dialled and no timeout of the protocol moved. The overlay goes when data
 returns. A link declared gone takes over with its countdown as before. The server drops a player it
-has heard no input from for 8 s, so a loss much longer than that ends the race for them whatever the
-overlay says.
+has heard no input from for 8 s. Since part 18 a lobby race's player can take the seat back.
 
 A room whose race a player has come back from reads `THE RACE IS RUNNING`; `THE RACE IS STARTING`
 stays for a race still loading. The room was not stale: it stays `Racing` until everybody has
 finished, and `rooms::tests::after_race::the_board_reaches_every_member_with_the_room_afterwards`
 pins it `Open` once the race is reported over.
 
+## 18. Either address family, and a silent seat that comes back (2026-12-17)
+
+### Which family a link uses
+
+A server name may have an A and an AAAA record. `web_transport_quinn` dials only the first address a
+lookup lists (`::1` for `localhost` on this machine), so `oag_net::wt` now resolves the name itself:
+IPv4 first, the other family 400 ms later (chosen) or at once when IPv4 fails, the first handshake
+wins, and the certificate is judged against the name whichever address answered. An address with no
+route from this machine is not dialled; when none is left the error is `wt::NoRoute`, found at once
+with a UDP `connect`, which sends nothing. A lookup of one address behaves as before. Lobby, race
+hand-off, redial and rejoin dials all go through it.
+
+### Hosting over whichever family works
+
+A home router usually forwards IPv4 only, and the lobby checks the hosting port at the address the
+offer came from (part 12). That rule is unchanged: the lobby dials no address a client names.
+
+- The hosting port is `[::]` with `IPV6_V6ONLY` off (every `[::]` listener, the lobby's included), so
+  one port answers both families. A machine with no IPv6 binds `0.0.0.0`.
+- The host's lobby link is IPv4 where the name has both. When the port check answers `Unreachable`,
+  the client dials the lobby's other address, says hello on it under the same name and key (the
+  lobby drops the first session, which was in no room), and offers again. Only a second refusal
+  is shown, with the same words as before. Once per offer. The menus and `--online-host` do the same.
+- A guest with no route to the host's family is told `YOU CAN'T REACH THIS HOST FROM YOUR NETWORK`
+  at the hand-off.
+
+Measured with the menus inside a private network namespace (`unshare -rn`, its own `nft` rules), a
+lobby on `[::]` reached as `localhost`, the host's port 47800 dropped by family:
+
+| Dropped | Lobby log | Player sees |
+| --- | --- | --- |
+| IPv6 | hosts room at `127.0.0.1:47800` | the room |
+| IPv4 | refused at `127.0.0.1:47800`, then hosts room at `[::1]:47800` | the room, after about 5 s more |
+| both | refused at `127.0.0.1:47800`, then at `[::1]:47800` | the port message, once |
+
+Tests: `oag-net` `dial::` (either family alone, IPv4 preferred, the certificate by name on both),
+`wt::dial::tests` (order and no route), and `app::session::online::tests::hosting::
+a_port_that_answers_one_family_is_hosted_whichever_it_is` and
+`a_port_that_answers_neither_way_is_said_once` against a real lobby. They need Linux's
+`net.ipv6.bindv6only=0` only where they listen on `[::]`. Not run: two real networks, Windows.
+
+### A seat silent for 8 s can be taken back
+
+The host still retires a silent seat at 8 s (`serve::SILENCE`), so it holds up and steers nothing.
+It used to end the race for that person. A seat with a lobby token is now retired without a word;
+the client that has heard nothing for 9 s (`redial::REDIAL_AFTER`, chosen) takes the link for lost
+and redials with its token on the schedule of a lost link, giving up 30 s later. A seat with no
+token (LAN, a plain `oag-server`) cannot be taken back and is told it was dropped, as before. The
+server's own race, a player-hosted race and a lobby race child share this; LAN does not.
+
+With **every** seat away no craft is person-flown, so the race reads as finished and took a results
+board, which survived the return and was sent at the real end with no laps for anyone.
+`race::presence` now drops a board held over an unfinished race, and a client retakes its confirmed
+board.
+
+Measured with two Pulse clients through a UDP relay that drops the race port's datagrams both ways
+(QUIC's backoff keeps a link quiet past the dark itself, so even 5 s retired a seat in one run):
+
+| Dark | Outcome |
+| --- | --- |
+| 5 s | the race goes on, every person finishes, 0 bad hashes |
+| 10 s | both seats retired and taken back, 0 bad hashes |
+| 20 s | the same, server and client boards alike |
+| 40 s | ends with `the connection could not be restored in 30 s` |
+
+With the lobby link cut as well (the same relay dropping both ports), 10 s and 20 s come back the
+same way, the lobby link surviving under its 30 s idle timeout. At 40 s the race ends with the same
+reason and the lobby link is lost too.
+
+### Two small ones
+
+A room everyone left while its race runs is no longer listed; it keeps its slot until the race is
+reported over. A Join screen opens with its first row that a confirm answers highlighted, never
+BACK: a screen offering only the way out (CONNECTING..., a refusal) highlights nothing, so a second
+confirm cancels nothing. The local split-screen join screen has no cursor.

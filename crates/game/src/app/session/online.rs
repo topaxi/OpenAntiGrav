@@ -96,14 +96,17 @@ pub(crate) struct Online {
     /// An offer to host was backed out of while the lobby was still checking the port: the
     /// room it may yet make is left, and its refusal is not said.
     withdrawn: bool,
-    /// The lobby's address as the link reached it: its family is the hosting port's.
-    lobby_peer: Option<std::net::IpAddr>,
+    /// A hosting offer's second try, over the lobby's other address family.
+    families: host::Families,
     /// The certificate the lobby showed this link: what a hosting offer is signed for.
     lobby_hash: Option<[u8; 32]>,
     /// The profile's key (`crate::identity`): named in the lobby hello, it signs this
     /// player's inputs in a player-hosted race and a hosted race's checkpoints.
     key: Option<std::sync::Arc<oag_net::online::hostkey::PlayerKey>>,
 }
+
+/// A lobby link, and the other address family the lobby's name can be reached over.
+type Dialled = (oag_net::wt::WtLink, Option<oag_net::wt::OtherFamily>);
 
 enum Step {
     /// Dialling the race a record says this person was in, to see it is still there.
@@ -115,7 +118,7 @@ enum Step {
     /// The lobby was not reached, or CHANGE LOBBY asks which: rows with a line over them.
     Choosing(flow::Screen),
     /// Dialling the lobby (off the frame thread).
-    Connecting(Task<(Result<oag_net::wt::WtLink>, Edition)>),
+    Connecting(Task<(Result<Dialled>, Edition)>),
     /// Said hello, waiting for the lobby's welcome (or its refusal).
     Hello,
     /// A message on screen with only BACK: the lobby closed, a race could not start. It is

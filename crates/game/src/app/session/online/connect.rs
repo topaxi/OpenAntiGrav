@@ -11,7 +11,7 @@ use crate::app::overlay::{OnlineField as Field, Prompt, Purpose};
 use crate::settings::player::{MAX_NAME, NAME_KEYS};
 
 use super::flow::{Action, Effect, Failure, Flow, Screen};
-use super::{Online, Session, Step};
+use super::{Online, Session, Step, host};
 
 impl Session {
     /// ONLINE on the MULTIPLAYER page: starts the connect step.
@@ -43,7 +43,7 @@ impl Session {
             hosting: None,
             parted: None,
             withdrawn: false,
-            lobby_peer: None,
+            families: host::Families::default(),
             lobby_hash: None,
             key: None,
         });
@@ -295,7 +295,11 @@ impl Session {
         };
         online.step = Step::Connecting(Task::spawn("online-connect", move || {
             (
-                trust.and_then(|trust| oag_net::wt::connect_trusting(&addr, &trust)),
+                trust.and_then(|trust| {
+                    let link = oag_net::wt::connect_trusting(&addr, &trust)?;
+                    let other = oag_net::wt::OtherFamily::of(&link, &addr, &trust);
+                    Ok((link, other))
+                }),
                 edition(),
             )
         }));

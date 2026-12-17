@@ -9,7 +9,11 @@ fn a_login_name_is_suggested_as_a_player_name() {
 mod hosting {
     use oag_net::link::{Link, Loopback};
     use oag_net::online::client::LobbyClient;
-    use oag_net::wire::online::{Member, Message, Phase, Refusal, RoomSettings, Snapshot};
+    use oag_net::online::hostkey::PlayerKey;
+    use oag_net::online::race_proc::ThreadRunner;
+    use oag_net::online::server::{Config, Server};
+    use oag_net::wire::online::{Edition, Member, Message, Phase, Refusal, RoomSettings, Snapshot};
+    use oag_net::wt::Trust;
     use oag_ui_screens::prompt;
 
     use super::super::host::notice;
@@ -46,17 +50,11 @@ mod hosting {
             rejoined: false,
             host_wanted: true,
             hosting: Some(
-                crate::online::Hosting::open(
-                    "unused",
-                    0,
-                    std::net::Ipv4Addr::LOCALHOST.into(),
-                    Default::default(),
-                )
-                .expect("a port"),
+                crate::online::Hosting::open("unused", 0, Default::default()).expect("a port"),
             ),
             parted: None,
             withdrawn: false,
-            lobby_peer: None,
+            families: Default::default(),
             lobby_hash: None,
             key: None,
         };
@@ -90,6 +88,160 @@ mod hosting {
             assert!(matches!(online.step, Step::Hub), "{code:?}");
             assert!(online.hosting.is_none(), "{code:?}");
         }
+    }
+
+    /// A hosting port that answers one family only, against a real lobby on both: offered
+    /// over IPv4, and over IPv6 once more when the IPv4 check fails
+    /// (`docs/networking/online-lobby.md`, part 18).
+    #[test]
+    fn a_port_that_answers_one_family_is_hosted_whichever_it_is() {
+        for listen in ["127.0.0.1:0", "[::1]:0"] {
+            let (mut online, mut server) = on_a_lobby("[::]:0");
+            let hosted = crate::online::Hosting::open_on(
+                "unused",
+                listen.parse().expect("addr"),
+                Default::default(),
+            )
+            .expect("a port");
+            offer(&mut online, hosted);
+            let said = settle(&mut online, &mut server);
+            assert_eq!(said, None, "{listen}: nothing is said");
+            assert_eq!(server.hosted_races(), 0);
+            let lobby = online.lobby.as_ref().expect("a lobby");
+            assert!(
+                lobby.room.as_ref().is_some_and(|r| r.player_hosted),
+                "{listen}"
+            );
+        }
+    }
+
+    /// A port that answers neither way, and a lobby with one family: the refusal as before.
+    #[test]
+    fn a_port_that_answers_neither_way_is_said_once() {
+        for bound in ["[::]:0", "127.0.0.1:0"] {
+            let (mut online, mut server) = on_a_lobby(bound);
+            // Another loopback address: neither probe of the lobby's reaches it.
+            let hosted = crate::online::Hosting::open_on(
+                "unused",
+                "127.0.0.2:0".parse().expect("addr"),
+                Default::default(),
+            )
+            .expect("a port");
+            let port = hosted.port();
+            offer(&mut online, hosted);
+            assert_eq!(settle(&mut online, &mut server), Some(port), "{bound}");
+            assert!(matches!(online.step, Step::Hub), "{bound}");
+            assert!(online.hosting.is_none(), "{bound}");
+        }
+    }
+
+    /// A lobby listening on `bound`, joined over IPv4 by a name that also has `::1`.
+    fn on_a_lobby(bound: &str) -> (Online, Server) {
+        let server = lobby_server(bound);
+        let port = server.local_addr().port();
+        let addrs = [
+            std::net::SocketAddr::from((std::net::Ipv6Addr::LOCALHOST, port)),
+            std::net::SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, port)),
+        ];
+        let trust = Trust::Pinned(server.cert_hash());
+        let mut server = server;
+        let link = oag_net::wt::connect_to("localhost", &addrs, &trust).expect("connects");
+        let (mut online, _) = in_a_room();
+        online.hosting = None;
+        online.address = format!("localhost:{port}");
+        online.editions = vec![edition()];
+        online.families = super::super::host::Families::of(oag_net::wt::OtherFamily::of(
+            &link,
+            &online.address,
+            &trust,
+        ));
+        online.lobby_hash = link.peer_cert_hash();
+        let key = std::sync::Arc::new(PlayerKey::generate().expect("a key"));
+        let (lobby, _) =
+            crate::online::join_again(link, "ada", &online.editions, &key).expect("says hello");
+        online.lobby = Some(lobby);
+        online.key = Some(key);
+        let started = std::time::Instant::now();
+        while !online.lobby.as_ref().is_some_and(LobbyClient::welcomed) {
+            assert!(started.elapsed().as_secs() < 10, "no welcome");
+            server.poll();
+            let _ = online.lobby.as_mut().expect("a lobby").poll();
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        (online, server)
+    }
+
+    fn offer(online: &mut Online, hosting: crate::online::Hosting) {
+        let settings = room_settings("Wipeout Test");
+        let lobby = online.lobby.as_mut().expect("a lobby");
+        hosting
+            .offer(
+                lobby,
+                &online.lobby_hash.expect("a hash"),
+                online.key.as_ref().expect("a key"),
+                settings.clone(),
+            )
+            .expect("offers");
+        online.hosting = Some(hosting);
+        online.families.offered(settings);
+    }
+
+    /// Runs lobby and client until the room is there (`None`) or the player would be told
+    /// the port is closed (the port).
+    fn settle(online: &mut Online, server: &mut Server) -> Option<u16> {
+        let started = std::time::Instant::now();
+        loop {
+            assert!(
+                started.elapsed().as_secs() < 30,
+                "neither a room nor a refusal"
+            );
+            server.poll();
+            let _ = online.lobby.as_mut().expect("a lobby").poll();
+            if let Some((_, _, port)) = online.take_refusal() {
+                online.settle_refusal();
+                return port;
+            }
+            if let Some(port) = online.offer_again_step() {
+                online.settle_refusal();
+                return Some(port);
+            }
+            if online.lobby.as_ref().is_some_and(|l| l.room.is_some()) {
+                return None;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+    }
+
+    fn edition() -> Edition {
+        Edition {
+            mods: Vec::new(),
+            installed: Vec::new(),
+            runs_code: Vec::new(),
+            title: "Wipeout Test".into(),
+            platform: "PSP".into(),
+            content: 0,
+            build: "0.1 (abc)".into(),
+        }
+    }
+
+    fn lobby_server(bound: &str) -> Server {
+        let config = Config {
+            listen: bound.parse().expect("addr"),
+            cert_names: Vec::new(),
+            rooms: oag_net::online::rooms::Config {
+                titles: vec![edition()],
+                ..Default::default()
+            },
+            max_connections: oag_net::online::server::MAX_CONNECTIONS,
+            max_per_address: oag_net::online::server::MAX_PER_ADDRESS,
+            ban_file: None,
+        };
+        let runner = ThreadRunner {
+            load: std::sync::Arc::new(|_| Err(anyhow::anyhow!("no race is run here"))),
+            listen: "127.0.0.1:0".parse().expect("addr"),
+            limits: Default::default(),
+        };
+        Server::bind(config, Box::new(runner)).expect("binds")
     }
 
     #[test]
@@ -143,22 +295,7 @@ mod hosting {
     fn room() -> Message {
         Message::Room(Snapshot {
             id: 3,
-            settings: RoomSettings {
-                title: "t".into(),
-                track: String::new(),
-                class: "venom".into(),
-                mode: "single_race".into(),
-                max_players: 8,
-                opponents: false,
-                laps: 0,
-                no_barrel_rolls: false,
-                pilot_assist: true,
-                weapons: true,
-                zone_target: 0,
-                eliminator_rules: String::new(),
-                eliminator_score_target: 0,
-                eliminator_kill_target: 0,
-            },
+            settings: room_settings("t"),
             members: vec![Member {
                 name: "ada".into(),
                 team: String::new(),
@@ -171,6 +308,25 @@ mod hosting {
             player_hosted: true,
             rematch: false,
         })
+    }
+
+    fn room_settings(title: &str) -> RoomSettings {
+        RoomSettings {
+            title: title.into(),
+            track: String::new(),
+            class: "venom".into(),
+            mode: "single_race".into(),
+            max_players: 8,
+            opponents: false,
+            laps: 0,
+            no_barrel_rolls: false,
+            pilot_assist: true,
+            weapons: true,
+            zone_target: 0,
+            eliminator_rules: String::new(),
+            eliminator_score_target: 0,
+            eliminator_kill_target: 0,
+        }
     }
 
     fn welcome() -> Message {

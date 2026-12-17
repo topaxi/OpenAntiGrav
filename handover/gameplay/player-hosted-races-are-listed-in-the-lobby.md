@@ -54,12 +54,9 @@ it: [online-lobby.md](../../docs/networking/online-lobby.md), part 12; the roadm
    live (`online-lobby.md` part 16). A player
    who leaves before the last finisher keeps their time on the result and loses their name
    (`online-lobby.md`, the menus' host path); LAN and lobby races do the same.
-2a. **Host over either address family** (wanted before the first release; the lobby's name will have an IPv4 and an IPv6
-   address). Measured: a host with a correct IPv4 port rule is refused when its lobby link is IPv6
-   (`online-lobby.md` part 16). Keep the lobby's rule that it checks only the address an offer came from, and let the
-   client try: reach the lobby over IPv4 first where its name has both, and when the port check fails, offer once more
-   over the other family before saying anything. A guest whose machine has no address of the host's family needs a
-   plain refusal, not a dial that runs out.
+2a. **Either address family** landed (`online-lobby.md` part 18). Left: not run between two real
+   networks or on Windows, and a guest learns it cannot reach a host only at the hand-off, after
+   the countdown (the room list could say it if `RoomInfo` carried the host's family).
 3. **Reachability beyond an opened port** (ADR-0092 decision 2): UPnP/NAT-PMP/PCP first, then
    hole punching (client and listener on one `quinn` endpoint each), then a capped relay.
    Today a host behind a router gets a refusal that names the port and nothing more.
@@ -76,8 +73,7 @@ it: [online-lobby.md](../../docs/networking/online-lobby.md), part 12; the roadm
 8. **Not checked** (the unreachable refusal was walked live from a desktop and a phone, and a
    phone-hosted Pulse race with a desktop guest ran to its result inside one network, both on
    2026-12-17, [online-lobby.md](../../docs/networking/online-lobby.md) part 16; a desktop host
-   with a phone guest was not run): IPv6 hosts (the code binds the lobby link's family; only IPv4 localhost
-   was run), a real forwarded port over the internet, Windows, titles other than Pulse in the
+   with a phone guest was not run): IPv6 hosts beyond loopback, a real forwarded port over the internet, Windows, titles other than Pulse in the
    real-process test (the path is title-blind; the stills were read on Pulse, Pure, HD and
    Omega).
 

@@ -158,6 +158,7 @@ OAG_ONLINE_HOST_NOTICE_YES = { text = "HOST", human = true }
 OAG_ONLINE_HOST_NOTICE_NO = { text = "CANCEL", human = true }
 OAG_ONLINE_HOST_PORT_TAKEN = { text = "UDP PORT %s IS IN USE ON THIS MACHINE", human = true }
 OAG_ONLINE_HOST_PORT_CLOSED = { text = "THE LOBBY CANNOT REACH UDP PORT %s: OPEN OR FORWARD IT", human = true }
+OAG_ONLINE_HOST_NO_ROUTE = { text = "YOU CAN'T REACH THIS HOST FROM YOUR NETWORK", human = true }
 OAG_MP_LAN_SUBTITLE = { text = "Local network play", human = false }
 OAG_LAN_HOST = { text = "HOST GAME", human = false }
 OAG_LAN_HOST_SUBTITLE = { text = "Create a race", human = false }

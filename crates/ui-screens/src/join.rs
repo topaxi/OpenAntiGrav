@@ -236,6 +236,9 @@ pub struct Join {
     needs: usize,
     /// The row the pointer last moved onto, or the cursor a pad or key moved.
     hover: Option<Row>,
+    /// No row is highlighted until a pointer picks one: a screen whose devices join by
+    /// pressing has no cursor to walk.
+    cursorless: bool,
     /// The screen as a list to choose from rather than a lobby (LAN's host list): no START
     /// row, a seat row says its own label instead of "PLAYER n", and a confirm on a row
     /// answers [`Event::Leave`] with that row's index, which the caller reads as "chosen".
@@ -412,6 +415,7 @@ impl Join {
             capacity,
             needs: 1,
             hover: None,
+            cursorless: false,
             listing: false,
             row_labels: Vec::new(),
             notes: Vec::new(),
@@ -430,6 +434,28 @@ impl Join {
         self.actions = actions;
         self.hover = Some(self.rows()[0]);
         self
+    }
+
+    /// This screen with no row highlighted until a pointer picks one.
+    #[must_use]
+    pub fn without_cursor(mut self) -> Self {
+        self.cursorless = true;
+        self
+    }
+
+    /// The highlighted row: the one moved to, else the first that answers a confirm, never
+    /// BACK. So a screen opens with a row highlighted for a pad and a keyboard, and follows
+    /// its rows until the player moves. A screen that offers only the way out (CONNECTING...,
+    /// a refusal) has none, so a second press of the confirm that opened it cancels nothing.
+    fn cursor(&self) -> Option<Row> {
+        self.hover.or_else(|| {
+            if self.cursorless {
+                return None;
+            }
+            self.rows()
+                .into_iter()
+                .find(|row| *row != Row::Back && self.answer(*row).is_some())
+        })
     }
 
     /// Shows the room owner's two rows, MAX PLAYERS saying `max`; `None` hides them.
@@ -464,7 +490,7 @@ impl Join {
     /// The pad's left (`-1`) and right (`1`) on the highlighted row: the owner steps MAX PLAYERS.
     #[must_use]
     pub fn adjust(&self, by: i32) -> Option<Event> {
-        match self.hover {
+        match self.cursor() {
             Some(Row::MaxPlayers) => Some(Event::MaxPlayers(by)),
             Some(Row::Setting(setting)) => Some(Event::Setting(setting, by)),
             _ => None,
@@ -528,7 +554,7 @@ impl Join {
     pub fn step(&mut self, by: i32) {
         let rows = self.rows();
         let at = self
-            .hover
+            .cursor()
             .and_then(|row| rows.iter().position(|r| *r == row))
             .unwrap_or(if by > 0 { rows.len() - 1 } else { 0 });
         let len = rows.len() as i32;
@@ -539,7 +565,7 @@ impl Join {
     /// What confirming the highlighted row asks for, the same answer a click on it gives.
     #[must_use]
     pub fn confirm(&self) -> Option<Event> {
-        self.hover.and_then(|row| self.answer(row))
+        self.cursor().and_then(|row| self.answer(row))
     }
 
     fn answer(&self, row: Row) -> Option<Event> {
@@ -634,7 +660,7 @@ impl Join {
     /// The row the pointer is over, if it has moved onto one.
     #[must_use]
     pub fn hover(&self) -> Option<Row> {
-        self.hover
+        self.cursor()
     }
 
     /// Consumes a tick of pointer input. The secondary button backs out.
@@ -656,9 +682,11 @@ impl Join {
         else {
             return out;
         };
-        if (pointer.moved || pointer.clicked) && self.hover != Some(row) {
+        if pointer.moved || pointer.clicked {
+            if self.cursor() != Some(row) {
+                out.push(Event::Moved);
+            }
             self.hover = Some(row);
-            out.push(Event::Moved);
         }
         if pointer.clicked {
             out.extend(self.answer(row));
@@ -676,7 +704,7 @@ impl Join {
             .iter()
             .map(|row| {
                 (
-                    self.hover == Some(*row),
+                    self.cursor() == Some(*row),
                     // A list's TYPE AN ADDRESS row, like START and BACK, has no value.
                     !matches!(row, Row::Start | Row::Back | Row::Settings | Row::Action(_))
                         && !(self.listing && *row == Row::Empty),
@@ -716,7 +744,7 @@ impl Join {
             },
             hint_ink.unwrap_or_else(|| skin.normal()),
             Align::Left,
-            match self.hover {
+            match self.cursor() {
                 Some(Row::Seat(n)) => self.note(n).unwrap_or(&self.labels.hint).to_string(),
                 _ => self.labels.hint.clone(),
             },
@@ -729,14 +757,14 @@ impl Join {
         let mut out = vec![hint];
         for (index, row) in rows.into_iter().enumerate() {
             let y = layout.text_y(index);
-            let mut ink = if self.hover == Some(row) {
+            let mut ink = if self.cursor() == Some(row) {
                 skin.selected()
             } else {
                 skin.normal()
             };
             if matches!(row, Row::Seat(n) if self.is_blocked(n)) {
                 // The row the cursor is on stays readable, so the help line is plainly its own.
-                ink = if self.hover == Some(row) {
+                ink = if self.cursor() == Some(row) {
                     let mut lit = ink;
                     lit[3] *= 0.75;
                     lit

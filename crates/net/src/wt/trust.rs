@@ -198,10 +198,13 @@ impl ServerCertVerifier for Verifier {
     }
 }
 
-/// A WebTransport client that accepts what `trust` says, and where it says why it did not.
+/// A client configuration that accepts what `trust` says, and where it says why it did not.
 pub(super) fn client(
     trust: &Trust,
-) -> Result<(web_transport_quinn::Client, Arc<Mutex<Option<CertRefusal>>>)> {
+) -> Result<(
+    web_transport_quinn::quinn::ClientConfig,
+    Arc<Mutex<Option<CertRefusal>>>,
+)> {
     let provider = web_transport_quinn::crypto::default_provider()?;
     let refused = Arc::new(Mutex::new(None));
     let check = match trust {
@@ -235,5 +238,5 @@ pub(super) fn client(
     tls.alpn_protocols = vec![web_transport_quinn::ALPN.as_bytes().to_vec()];
     let tls = web_transport_quinn::crypto::QuicClientConfig::try_from(tls)?;
     let config = web_transport_quinn::quinn::ClientConfig::new(Arc::new(tls));
-    Ok((web_transport_quinn::Client::from(config), refused))
+    Ok((config, refused))
 }

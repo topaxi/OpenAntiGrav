@@ -25,6 +25,10 @@ pub const BACKOFF: [Duration; 5] = [
     Duration::from_secs(4),
 ];
 
+/// How long a running race hears nothing before its link is taken for lost and redialled.
+/// Chosen: past [`crate::serve::SILENCE`], at which a lobby race's host has retired the seat.
+pub const REDIAL_AFTER: Duration = Duration::from_secs(9);
+
 /// How long the redial lasts before the client gives up: [`crate::host::SEAT_GRACE`].
 pub const GIVE_UP: Duration = crate::host::SEAT_GRACE;
 
@@ -63,6 +67,7 @@ pub struct Redial {
     identity: Identity,
     backoff: &'static [Duration],
     give_up: Duration,
+    redial_after: Duration,
     lost_at: Option<Instant>,
     next_at: Option<Instant>,
     dialing: bool,
@@ -83,11 +88,19 @@ impl Redial {
             identity,
             backoff,
             give_up,
+            redial_after: REDIAL_AFTER,
             lost_at: None,
             next_at: None,
             dialing: false,
             attempts: 0,
         }
+    }
+
+    /// The same schedule, taking `quiet` of silence for a lost link.
+    #[must_use]
+    pub fn redialling_after(mut self, quiet: Duration) -> Self {
+        self.redial_after = quiet;
+        self
     }
 
     /// How many dials have been begun since the link was lost.
@@ -112,10 +125,16 @@ impl Redial {
     /// One frame: starts a dial when one is due, hands a connected link to `client`, and gives
     /// up when the seat can no longer be held.
     pub fn step(&mut self, client: &mut Client, dialer: &mut dyn Dialer, now: Instant) {
+        if *client.phase() == Phase::Racing && client.quiet() >= self.redial_after {
+            let why = format!("nothing heard from the race in {:?}", self.redial_after);
+            log::debug!("net: {why}, redialling");
+            client.lose(&why);
+        }
         match client.phase() {
             Phase::Lost(_) => {}
             Phase::Racing => {
-                *self = Self::with(self.identity.clone(), self.backoff, self.give_up);
+                *self = Self::with(self.identity.clone(), self.backoff, self.give_up)
+                    .redialling_after(self.redial_after);
                 return;
             }
             _ => return,

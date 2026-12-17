@@ -100,7 +100,7 @@ Each line says what it would become once accepted.
 | Event | What happens today | Where |
 | --- | --- | --- |
 | A player's link drops mid-race | The seat is away (`Controller::Away`: the opponent driver at half thrust, pickup kept); the client's race is over until it reconnects (V1, landed) | `Host::poll`, `race::retire`, `Client::reconnect` |
-| A player is silent for 8 s | Same, with a message | `crates/net/src/serve.rs:21`, `host.rs:461-479` |
+| A player is silent for 8 s | The seat is away; a lobby race's player redials and takes it back (2026-12-17, [online-lobby.md](online-lobby.md) part 18), any other is told it was dropped | `serve::SILENCE`, `Host::drop_silent`, `redial::REDIAL_AFTER` |
 | The player comes back | Seated again by token and handed the craft back through the Autopilot countdown (V1, landed) | `Host::reseat`, `Race::hand_back` |
 | The race process crashes | The room returns with the exit status; the race is lost | `race_proc.rs:311-313` |
 | The race process hangs | Nothing noticed at the review; landed in V1: a child silent for `QUIET_TIMEOUT` is stopped and its slot freed | `race_proc.rs`, `ChildHandle::poll` |

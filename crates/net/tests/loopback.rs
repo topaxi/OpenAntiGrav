@@ -753,6 +753,10 @@ fn a_seat_that_returns_within_the_grace_after_all_went_silent_resumes_the_race()
     assert_eq!(host.drop_silent(web_time::Duration::from_millis(1)), 1);
     host.tick();
     assert!(!host.finished());
+    assert!(
+        !host.board().is_empty(),
+        "with every craft AI-flown the simulation reads as finished and takes a board"
+    );
     let (client, race, _) = &mut clients[0];
     let (server_end, client_end) = Loopback::pair();
     host.join(Box::new(server_end));
@@ -765,6 +769,12 @@ fn a_seat_that_returns_within_the_grace_after_all_went_silent_resumes_the_race()
     host.tick();
     assert_eq!(host.history().last().unwrap().retired, 0, "flown again");
     assert!(!host.finished() && !host.deserted());
+    host.tick();
+    assert!(
+        host.board().is_empty(),
+        "the board taken while everyone was away does not survive the return: {:?}",
+        host.board()
+    );
 }
 
 /// The weapon digest tells two shots of one weapon and owner apart by the tick each was fired
@@ -1027,4 +1037,22 @@ fn a_link_joined_after_the_slow_work_is_welcomed() {
     let pace = Pace::Virtual(clock, std::time::Duration::from_micros(16_667));
     ready_all(&mut host, &mut clients, &pace);
     assert!(host.all_ready());
+}
+
+/// A client presents its confirmed state, which trails its prediction, to `race::presence`:
+/// a board the prediction has just taken stays, with nobody returning.
+#[test]
+fn a_board_stays_while_the_confirmed_state_still_trails_the_finish() {
+    let params = params(1);
+    let mut race = headless(&params);
+    race.set_seat(Some(0));
+    let confirmed = race.snapshot_sim();
+    for progress in &mut race.core.sim.world.race {
+        progress.finished = true;
+    }
+    race.core.recapture_results();
+    assert!(race.core.results().is_some(), "finished, with a board");
+    race.restore_sim(&confirmed);
+    oag_net::race::presence(&mut race, 0);
+    assert!(race.core.results().is_some(), "the board went away");
 }

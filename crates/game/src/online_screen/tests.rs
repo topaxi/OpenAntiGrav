@@ -77,7 +77,6 @@ fn a_room_lacking_a_mod_is_dimmed_and_names_it() {
         screen.note(1),
         Some("YOU LACK THE MOD: REBALANCE (OAG.REBALANCE)")
     );
-    screen.step(1);
     assert_eq!(screen.confirm(), Some(Event::Leave(0)), "the first joins");
     screen.step(1);
     assert_eq!(screen.confirm(), None, "the dimmed one answers nothing");
@@ -110,8 +109,7 @@ fn a_room_names_the_other_version_before_the_lacking_mod() {
 fn every_room_is_a_row_and_a_closed_one_cannot_be_chosen() {
     let mut screen = list(&[room(1, "ada", 1, true), room(2, "bob", 8, false)]);
     assert_eq!(screen.count(), 2);
-    // Down starts on the first row; confirming a joinable room asks to join row 0.
-    screen.step(1);
+    // It opens on the first row; confirming a joinable room asks to join row 0.
     assert_eq!(screen.confirm(), Some(Event::Leave(0)));
     // The closed room answers nothing.
     screen.step(1);
@@ -644,6 +642,8 @@ fn a_room_on_a_circuit_this_install_lacks_is_dimmed_and_says_so() {
     let mut screen = Join::new(Labels::read_online_list(&strings()), 16).as_list();
     let rooms = [room(1, "ada", 1, true)];
     fill_list(&mut screen, &rooms, &strings(), &|_| None, Some(&held));
+    assert_eq!(screen.confirm(), Some(Event::Join), "past it, on CREATE");
+    screen.step(-1);
     assert_eq!(screen.confirm(), None, "not joinable");
     let said = format!("{screen:?}");
     assert!(said.contains("YOU DON'T HAVE THIS CIRCUIT"), "{said}");
