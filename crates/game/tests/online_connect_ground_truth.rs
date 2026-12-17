@@ -247,6 +247,10 @@ fn free_port() -> u16 {
         .port()
 }
 
+/// Ends a walk that stands on the ONLINE page: left before quitting, or the lobby holds the
+/// name for the next walk of the same profile.
+const LEAVE: &str = "press circle; until screen=page page=multiplayer within 600; ticks 120";
+
 /// Starts `who`'s game on `script`, with the host thread's lines in its log.
 fn drive(lab: &Lab, root: &Path, who: &str, log: &str, script: &str) -> Proc {
     let state = lab.dir.join(format!("{log}.jsonl")).display().to_string();
@@ -376,7 +380,7 @@ fn hosting_says_who_learns_the_address_and_why_it_cannot_go_on() {
              ticks 5; click; until page=race within 600; press circle; \
              until screen=page page=online within 600; \
              {HOST_PAGES}; until screen=join within 600; ticks 30; expect rows!=seat(0); \
-             press circle; until screen=page page=online within 600"
+             press circle; until screen=page page=online within 600; {LEAVE}"
         ),
     );
     finished(&lab, "held", refused);
@@ -399,7 +403,7 @@ fn hosting_says_who_learns_the_address_and_why_it_cannot_go_on() {
         "back",
         &format!(
             "{TO_ONLINE}; until screen=page page=online within 3000; {HOST_PAGES}; \
-             press circle; wait 6000; expect screen=page page=online"
+             press circle; wait 6000; expect screen=page page=online; {LEAVE}"
         ),
     );
     finished(&lab, "back", back);
@@ -426,7 +430,7 @@ fn hosting_says_who_learns_the_address_and_why_it_cannot_go_on() {
         &format!(
             "{TO_ONLINE}; until screen=page page=online within 3000; {HOST_PAGES}; \
              until screen=join within 600; wait 3000; expect rows!=seat(0); press circle; \
-             until screen=page page=online within 600"
+             until screen=page page=online within 600; {LEAVE}"
         ),
     );
     finished(&lab, "banned", banned);
@@ -449,7 +453,13 @@ fn hosting_says_who_learns_the_address_and_why_it_cannot_go_on() {
              wait 2000; press circle; until screen=page page=multiplayer within 600"
         ),
     );
+    let mut lost = lost;
     lab.wait("the room to be listed", 180, |lab| {
+        assert!(
+            lost.0.try_wait().expect("a child").is_none(),
+            "the walk ended early:\n{}",
+            lab.read("lost")
+        );
         lab.read("lost").contains("online: hosting on UDP port")
     });
     std::thread::sleep(std::time::Duration::from_secs(3));
