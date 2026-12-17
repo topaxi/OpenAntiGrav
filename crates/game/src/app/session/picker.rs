@@ -862,7 +862,8 @@ impl Session {
                 }
                 // Confirming what a room opened on picks no model for offline.
                 if !self.picks_for_a_room() {
-                    livery::confirmed(&mut self.settings.race, fixed);
+                    let fresh_row = self.has_fresh_variant();
+                    livery::confirmed(&mut self.settings.race, fixed, fresh_row);
                 }
                 // A campaign cell already built `self.race_options` in full
                 // (`Session::launch_campaign_cell`) - `launch_from_settings`

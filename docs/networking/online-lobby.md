@@ -1945,8 +1945,9 @@ share a room whose race their machine cannot load. The client answers this alone
   and confirming it saves no pick. A stored pick stands, unless this install does not ship it: that
   player flies the `HD` ship too. Proven by
   `online_connect_ground_truth::a_fresh_fury_player_and_a_plain_hd_player_race_without_picking_a_ship`.
-  A profile cannot tell a model confirmed unchanged on the offline Ship Select from a chosen one, so
-  such a Fury player still holds a plain HD one back.
+  On HD, confirming Ship Select on the model it opened on sets no pick (`race.variant_chosen`); stepping
+  the model does, on Ship Select or on the RACE page's VARIANT row. So a player who has only ever
+  confirmed still starts on `HD` in a room and on `_c1` offline.
 - A plain HD player's JOIN GAME goes to the room list with no Ship Select (seen).
 - **LAN.** The discovery reply also names the circuit's entry and the host's ship. A host row this
   install cannot load is dimmed with the reason. A host turns away a joiner whose ship it does not

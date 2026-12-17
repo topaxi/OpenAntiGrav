@@ -4137,8 +4137,9 @@ old save of 2026-09-21.
   locked row).
 - **This build**: `oag_game::settings::Race::opening_variant` opens Ship
   Select on `_c1` (`Fury Concept`) on HD while `race.variant` is empty and
-  `race.variant_chosen` is false; the flag is set by the first livery
-  change or any Confirm and persists in the config, so a deliberate classic
+  `race.variant_chosen` is false; the flag is set by stepping the model
+  (on Ship Select or the RACE page's VARIANT row), not by a Confirm that keeps what the screen
+  opened on, and persists in the config, so a deliberate classic
   hull sticks. "Never picked" as the definition of a fresh profile is
   **chosen, not measured**. Not done: the original's fresh profile also
   opens on **Feisar**, the first team; this build opens on

@@ -24,4 +24,11 @@ impl Session {
             held.lacks_ship(&team)
         })
     }
+
+    /// Whether the booted title opens an unpicked profile on a model of its own.
+    pub(crate) fn has_fresh_variant(&self) -> bool {
+        self.shell
+            .as_ref()
+            .is_some_and(|shell| shell.title.race.fresh_variant.is_some())
+    }
 }

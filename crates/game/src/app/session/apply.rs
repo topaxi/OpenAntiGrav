@@ -1053,7 +1053,11 @@ impl Session {
                 self.resupply_race_variant();
             }
             "race.track" => self.settings.race.track = text,
-            "race.variant" => self.settings.race.variant = text,
+            // The row is a pick where an unpicked profile would otherwise be moved off it.
+            "race.variant" => {
+                self.settings.race.variant = text;
+                self.settings.race.variant_chosen |= self.has_fresh_variant();
+            }
             "race.kill_target" => self.settings.race.kill_target = text,
             "race.score_target" => self.settings.race.score_target = text,
             "race.eliminator_rules" => {

@@ -537,8 +537,9 @@ fn hosting_says_who_learns_the_address_and_why_it_cannot_go_on() {
     );
 }
 
-/// A fresh Fury profile makes a room and a plain HD install joins it: the host confirms Ship
-/// Select as it opens, both ready and race. Fails if the Fury host is put on a Fury model.
+/// A Fury player who raced once offline, confirming Ship Select as it opened, makes a room and
+/// a plain HD install joins it: both ready and race without anybody picking a ship. Fails if
+/// the host is put on a Fury model online, or if offline moves off the Concept ship.
 #[test]
 #[ignore = "needs the HD Fury disc and the extracted PSN install"]
 fn a_fresh_fury_player_and_a_plain_hd_player_race_without_picking_a_ship() {
@@ -562,9 +563,27 @@ fn a_fresh_fury_player_and_a_plain_hd_player_race_without_picking_a_ship() {
         1200,
         &["--cert-chain", &chain, "--cert-key", &key],
     );
+    // Racebox to a race, confirming Ship Select as it opens.
+    let offline = "ticks 100; press right; ticks 40; press cross; ticks 60; \
+                   until page=race within 3000; set race.mode=single_race; \
+                   select launch_race; press cross; until screen=picker within 3000; ticks 60; \
+                   press cross; until screen.id=ship-select within 3000; ticks 30; press cross; \
+                   until stage=race within 12000";
     let start = |lab: &Lab, who: &str, rest: &str| {
+        // The Fury player has raced once offline first, in the same session.
+        let to_online = if who == "fury" {
+            format!(
+                "boot; until stage=menu within 3000; {offline}; ticks 400; press start; \
+                 until stage=menu within 3000; expect page=pause; ticks 40; select pause_quit; \
+                 press cross; until page=main within 3000; ticks 120; press right; ticks 40; \
+                 press right; ticks 40; press cross; ticks 60; \
+                 select multiplayer_online; press cross"
+            )
+        } else {
+            HD_TO_ONLINE.to_string()
+        };
         let script = format!(
-            "{HD_TO_ONLINE}; until screen=prompt within 3000; press start; \
+            "{to_online}; until screen=prompt within 3000; press start; \
              until screen=page page=online within 3000; {rest}; \
              until stage=race within 12000; quit"
         );
@@ -616,9 +635,28 @@ fn a_fresh_fury_player_and_a_plain_hd_player_race_without_picking_a_ship() {
             lab.read("lobby")
         );
     }
+    assert!(
+        lab.read("fury").contains("Assegai_c1"),
+        "offline flew the Concept ship first"
+    );
     let saved = settings(&lab, "fury");
     assert!(
         saved.contains("variant_chosen = false"),
-        "the room's ship is not the player's offline pick:\n{saved}"
+        "neither the bare confirms nor the room picked a model:\n{saved}"
+    );
+    lab.game_image = None;
+    let script = format!("boot; until stage=menu within 3000; {offline}; quit");
+    let status = lab
+        .game_env("fury", "after", &["--drive", &script], &[("USER", "fury")])
+        .finish(240);
+    assert!(
+        status.is_some_and(|status| status.success()),
+        "{}",
+        lab.read("after")
+    );
+    assert!(
+        lab.read("after").contains("Assegai_c1"),
+        "offline still flies the Concept ship:\n{}",
+        lab.read("after")
     );
 }
