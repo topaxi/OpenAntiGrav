@@ -30,11 +30,13 @@
 //! first thing to change if the brake reads wrong on real hardware, and
 //! changing them breaks nothing but the tests that pin them to each other.
 
-use log::warn;
+use log::{info, warn};
 use oag_gameplay::input::Button;
 
+mod rest;
 mod rumble;
 
+pub use rest::{STICK_REST, TRIGGER_REST};
 pub use rumble::{silence_on_panic, silence_registered};
 
 /// How far a trigger has to travel before it counts as a button press.
@@ -757,6 +759,10 @@ pub struct Pad {
     music_bindings: crate::music::MusicBindings,
     /// What the last [`Self::poll_players`] read for the screens that only look at a race.
     view: crate::view::ViewRaw,
+    /// Which analog channels have been seen at rest. See [`rest`].
+    rest: rest::RestGuard,
+    /// The pads already reported in the log.
+    announced: Vec<gilrs::GamepadId>,
 }
 
 impl std::fmt::Debug for Pad {
@@ -790,6 +796,8 @@ impl Pad {
                 music: crate::music::Tracker::default(),
                 music_bindings: crate::music::MusicBindings::default(),
                 view: crate::view::ViewRaw::default(),
+                rest: rest::RestGuard::default(),
+                announced: Vec::new(),
             },
             Err(e) => {
                 warn!("no gamepad support ({e}); keyboard only");
@@ -804,6 +812,8 @@ impl Pad {
                     music: crate::music::Tracker::default(),
                     music_bindings: crate::music::MusicBindings::default(),
                     view: crate::view::ViewRaw::default(),
+                    rest: rest::RestGuard::default(),
+                    announced: Vec::new(),
                 }
             }
         }
@@ -828,6 +838,8 @@ impl Pad {
             music: crate::music::Tracker::default(),
             music_bindings: crate::music::MusicBindings::default(),
             view: crate::view::ViewRaw::default(),
+            rest: rest::RestGuard::default(),
+            announced: Vec::new(),
         }
     }
 
@@ -864,7 +876,7 @@ impl Pad {
         self.triggers
     }
 
-    /// Names every connected pad, for the line the game prints at startup.
+    /// Names every connected pad.
     #[must_use]
     pub fn names(&self) -> Vec<String> {
         let Some(gilrs) = &self.gilrs else {
@@ -944,6 +956,20 @@ impl Pad {
                     self.rumble.forget(event.id);
                     self.music.release_all();
                 }
+                // A new pad can come back under an old id.
+                if matches!(
+                    event.event,
+                    gilrs::EventType::Connected | gilrs::EventType::Disconnected
+                ) {
+                    self.rest.forget(event.id);
+                    self.announced.retain(|id| *id != event.id);
+                }
+                if let Some((channel, value)) = reported(&gilrs.gamepad(event.id), &event.event)
+                    && is_real_pad(&gilrs.gamepad(event.id))
+                    && let Some(held) = self.rest.observe(event.id, channel, value)
+                {
+                    warn_held(gilrs.gamepad(event.id).name(), held);
+                }
                 if is_real_pad(&gilrs.gamepad(event.id)) {
                     match event.event {
                         gilrs::EventType::ButtonPressed(button, code) => {
@@ -983,6 +1009,12 @@ impl Pad {
                 .map(|(id, _)| id)
                 .collect();
             self.assignment.reconcile(&connected);
+            for id in &connected {
+                if !self.announced.contains(id) {
+                    self.announced.push(*id);
+                    announce(&gilrs.gamepad(*id), self.assignment.slot_of(*id));
+                }
+            }
 
             for (id, pad) in gilrs.gamepads() {
                 if !is_real_pad(&pad) {
@@ -1002,26 +1034,20 @@ impl Pad {
                         reading.buttons |= bits_of(bound_button, button, triggers.l1_is_flip);
                     }
                 }
-                let pushed = pad.value(gilrs::Axis::LeftStickX).abs() > ACTIVITY_STICK
-                    || pad.value(gilrs::Axis::LeftStickY).abs() > ACTIVITY_STICK;
+                for button in [gilrs::Button::LeftTrigger2, gilrs::Button::RightTrigger2] {
+                    if !is_analog(&pad, button) {
+                        self.rest.trust(id, trigger_channel(button));
+                    }
+                }
+                let ((left_x, left_y), held) =
+                    self.rest.add(id, sample(&pad), reading, &mut self.view);
+                for held in held {
+                    warn_held(pad.name(), held);
+                }
+                let pushed = left_x.abs() > ACTIVITY_STICK || left_y.abs() > ACTIVITY_STICK;
                 if pushed || reading.buttons != before {
                     self.active = Some(self.launch.family_of(&pad_info(&pad)));
                 }
-                reading.stick_x = larger(reading.stick_x, pad.value(gilrs::Axis::LeftStickX));
-                reading.stick_y = larger(reading.stick_y, pad.value(gilrs::Axis::LeftStickY));
-                reading.throttle = reading
-                    .throttle
-                    .max(analog(&pad, gilrs::Button::RightTrigger2));
-                reading.brake = reading.brake.max(analog(&pad, gilrs::Button::LeftTrigger2));
-                self.view = self.view.merge(crate::view::ViewRaw {
-                    right: (
-                        pad.value(gilrs::Axis::RightStickX),
-                        pad.value(gilrs::Axis::RightStickY),
-                    ),
-                    left: (0.0, 0.0),
-                    l2: analog(&pad, gilrs::Button::LeftTrigger2),
-                    r2: analog(&pad, gilrs::Button::RightTrigger2),
-                });
             }
         }
         readings.map(|reading| resolve(reading, triggers))
@@ -1145,6 +1171,90 @@ fn mapped(source: gilrs::MappingSource, browser: bool) -> bool {
 
 pub(crate) fn is_real_pad(pad: &gilrs::Gamepad<'_>) -> bool {
     crate::prompt::is_gamepad(&pad_info(pad), pad_caps(pad))
+}
+
+/// The line a pad gets the first time it is seen.
+fn announce(pad: &gilrs::Gamepad<'_>, slot: Option<usize>) {
+    info!(
+        "gamepad: {} (vendor {:04x}, product {:04x}, mapping {:?}, {})",
+        pad.name(),
+        pad.vendor_id().unwrap_or(0),
+        pad.product_id().unwrap_or(0),
+        pad.mapping_source(),
+        slot.map_or_else(|| "no slot".to_owned(), |slot| format!("slot {slot}")),
+    );
+}
+
+fn warn_held(name: &str, held: rest::Held) {
+    warn!(
+        "gamepad {name}: {} reads {:+.2} and has not been at rest yet; ignored until it has \
+         (--probe-pad shows what the pad reports)",
+        held.channel.name(),
+        held.value,
+    );
+}
+
+const fn trigger_channel(button: gilrs::Button) -> rest::Channel {
+    match button {
+        gilrs::Button::LeftTrigger2 => rest::Channel::L2,
+        _ => rest::Channel::R2,
+    }
+}
+
+/// Whether the backend reads `button` off an axis, which can rest part way. A digital button
+/// has no axis range.
+fn is_analog(pad: &gilrs::Gamepad<'_>, button: gilrs::Button) -> bool {
+    pad.button_code(button)
+        .is_some_and(|code| pad.deadzone(code).is_some())
+}
+
+/// The guarded channel an event reports, with its value.
+fn reported(pad: &gilrs::Gamepad<'_>, event: &gilrs::EventType) -> Option<(rest::Channel, f32)> {
+    match *event {
+        gilrs::EventType::AxisChanged(axis, value, _) => {
+            let channel = match axis {
+                gilrs::Axis::LeftStickX => rest::Channel::LeftX,
+                gilrs::Axis::LeftStickY => rest::Channel::LeftY,
+                gilrs::Axis::RightStickX => rest::Channel::RightX,
+                gilrs::Axis::RightStickY => rest::Channel::RightY,
+                _ => return None,
+            };
+            Some((channel, value))
+        }
+        gilrs::EventType::ButtonChanged(
+            button @ (gilrs::Button::LeftTrigger2 | gilrs::Button::RightTrigger2),
+            value,
+            _,
+        ) if is_analog(pad, button) => Some((trigger_channel(button), value)),
+        _ => None,
+    }
+}
+
+/// What `pad` reads on its analog channels, `None` where it has reported nothing yet.
+fn sample(pad: &gilrs::Gamepad<'_>) -> rest::Sample {
+    let state = pad.state();
+    let stick = |axis| {
+        let code = pad.axis_code(axis)?;
+        (state.axis_data(code).is_some() || state.button_data(code).is_some())
+            .then(|| pad.value(axis))
+    };
+    let trigger = |button| {
+        pad.button_data(button)
+            .is_some()
+            .then(|| analog(pad, button))
+    };
+    rest::Sample {
+        left: (
+            stick(gilrs::Axis::LeftStickX),
+            stick(gilrs::Axis::LeftStickY),
+        ),
+        right: (
+            stick(gilrs::Axis::RightStickX),
+            stick(gilrs::Axis::RightStickY),
+        ),
+        l2: trigger(gilrs::Button::LeftTrigger2),
+        r2: trigger(gilrs::Button::RightTrigger2),
+    }
 }
 
 /// A trigger's analog travel, falling back to its digital state on a pad whose
