@@ -944,8 +944,7 @@ eight craft. 2048's circuit is slow (a lap is about 4,000 ticks).
 
 Leavers, Pulse PSP, same setup (the leaver's seat is dropped by the server after the 8 s silence): the joiner killed (SIGKILL, no close frame) at tick 600 and, in
 another run, the owner killed: the race ended `every person has finished` when the remaining person
-crossed the line (tick ~2800), 0 bad hashes on the survivor, the leaver's craft on the board unfinished (`rooms::tests::after_race::the_board_reaches_every_member_with_the_room_afterwards`
-pins the room `Open` once the race is reported over).
+crossed the line (tick ~2800), 0 bad hashes on the survivor, the leaver's craft on the board unfinished.
 
 ### Tests
 
@@ -1970,5 +1969,6 @@ overlay says.
 
 A room whose race a player has come back from reads `THE RACE IS RUNNING`; `THE RACE IS STARTING`
 stays for a race still loading. The room was not stale: it stays `Racing` until everybody has
-finished.
+finished, and `rooms::tests::after_race::the_board_reaches_every_member_with_the_room_afterwards`
+pins it `Open` once the race is reported over.
 
