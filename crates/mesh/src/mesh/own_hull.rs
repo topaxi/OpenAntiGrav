@@ -447,6 +447,7 @@ impl Model {
             transparent_draws: Vec::new(),
             shine_draws: Vec::new(),
             node_vertex_ranges: Vec::new(),
+            pad_bars: Vec::new(),
             airbrakes: [None, None],
             ..self.clone()
         };

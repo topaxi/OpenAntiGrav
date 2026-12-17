@@ -1,15 +1,42 @@
-//! HD's weapon-pad light-bar colour, per pad. See [`Drawable::glow_weapon_pads`].
+//! The weapon pads' light-bar colour, per pad: HD's pads, which are a model of their own
+//! ([`Drawable::glow_weapon_pads`]), and 2048's and Omega's, which are part of their circuit
+//! ([`Drawable::glow_pad_bars`]).
 
 use super::*;
 
-/// One weapon pad's place in HD's colour cycle, per pad, plus the race clock
-/// it was last advanced at.
+/// Each weapon pad's place in its colour cycle, plus the race clock it was last advanced at.
 #[derive(Default)]
 pub(super) struct PadGlow {
-    /// Keyframes into the cycle, one per pad node, wrapped over the table.
+    /// Keyframes into the cycle, one per pad.
     pub(super) position: Vec<f32>,
     /// The `seconds` of the last advance, so the next one adds only the gap.
     pub(super) last: Option<f32>,
+    /// [`Drawable::glow_pad_bars`]' rows as last written, so a second view of the same frame
+    /// writes nothing.
+    written: Vec<[f32; 4]>,
+}
+
+impl PadGlow {
+    /// The clock's gap since the last call, which this one records.
+    ///
+    /// The first call covers the clock from zero: every pad is ready from the start of the
+    /// race, so a capture taken after N ticks sits N ticks into its cycle rather than on its
+    /// starting key. A clock that went back (a replay seek, a corrected race) rewinds the
+    /// ready pads with it.
+    fn gap(&mut self, seconds: f32) -> f32 {
+        let gap = self
+            .last
+            .map_or(seconds.max(0.0), |last| (seconds - last).min(0.1));
+        self.last = Some(seconds);
+        gap
+    }
+
+    /// Gives `pads` positions, pad `i` on keyframe `i % keys`, unless they are already held.
+    fn seed(&mut self, pads: usize, keys: usize) {
+        if self.position.len() != pads {
+            self.position = (0..pads).map(|i| (i % keys.max(1)) as f32).collect();
+        }
+    }
 }
 
 impl Drawable {
@@ -52,19 +79,8 @@ impl Drawable {
         ready: &[bool],
     ) {
         let mut state = super::lock(&self.pad_glow);
-        let pads = self.model.node_vertex_ranges.len();
-        if state.position.len() != pads {
-            state.position = (0..pads)
-                .map(|i| (i % cycle.keyframes.len().max(1)) as f32)
-                .collect();
-        }
-        // The first call covers the clock from zero: every pad is ready from the
-        // start of the race, so a capture taken after N ticks sits N ticks into
-        // its cycle rather than on its starting key.
-        let gap = state
-            .last
-            .map_or(seconds.max(0.0), |last| (seconds - last).clamp(0.0, 0.1));
-        state.last = Some(seconds);
+        state.seed(self.model.node_vertex_ranges.len(), cycle.keyframes.len());
+        let gap = state.gap(seconds);
         let mut table = mesh_render::Emissives::of(&self.model);
         for (i, range) in self.model.node_vertex_ranges.iter().enumerate() {
             let Some(vertex) = self.model.vertices.get(range.start as usize) else {
@@ -87,5 +103,75 @@ impl Drawable {
             self.offsets.emissive,
             bytemuck::bytes_of(&table),
         );
+    }
+
+    /// Retints the light bars of each of a 2048 or Omega circuit's weapon pads from that pad's
+    /// own cycle, the table of its class, in one write over the pads' consecutive glow entries.
+    ///
+    /// `ready` runs over the race's armed pads, which each `mesh::Model::pad_bars` entry names.
+    /// The start phase is chosen as [`Self::glow_weapon_pads`]' is, by the pad's authored place,
+    /// so a set the race leaves out shifts no other pad's.
+    pub(crate) fn glow_pad_bars(
+        &self,
+        queue: &dyn oag_gpu::writes::Writes,
+        seconds: f32,
+        classes: &oag_title::weapon_pad::ClassCycles,
+        ready: &[bool],
+    ) {
+        let bars = &self.model.pad_bars;
+        let Some(first) = bars.first().map(|bar| bar.slot) else {
+            return;
+        };
+        let cycles = classes.in_order();
+        let mut state = super::lock(&self.pad_glow);
+        let pads = bars
+            .iter()
+            .filter_map(|bar| bar.trigger)
+            .map(|trigger| trigger.authored as usize + 1)
+            .max()
+            .unwrap_or(0);
+        // The three tables are one length (`ClassCycles::LINEAGE`), so one seed serves them.
+        state.seed(pads, cycles[0].keyframes.len());
+        let gap = state.gap(seconds);
+        let mut rows = Vec::with_capacity(bars.len());
+        // A pad drawn on two materials has two entries and steps once.
+        let mut stepped: Vec<Option<[f32; 3]>> = vec![None; pads];
+        for bar in bars {
+            let Some(entry) = self.model.emissive.get(bar.slot as usize - 1) else {
+                return;
+            };
+            let cycle = mesh::PROGRAM_PAD_BARS
+                .iter()
+                .position(|&program| program == entry.program[0])
+                .map_or(cycles[2], |class| cycles[class]);
+            let colour = match bar.trigger {
+                Some(trigger) => {
+                    let at = trigger.authored as usize;
+                    match stepped[at] {
+                        Some(colour) => colour,
+                        None => {
+                            let (position, colour) = cycle.step(
+                                state.position[at],
+                                ready.get(trigger.armed as usize).copied().unwrap_or(true),
+                                gap,
+                            );
+                            state.position[at] = position;
+                            stepped[at] = Some(colour);
+                            colour
+                        }
+                    }
+                }
+                None => cycle.colour(seconds.max(0.0) * cycle.keys_per_second),
+            };
+            rows.push([colour[0], colour[1], colour[2], entry.offset]);
+        }
+        if rows != state.written {
+            queue.write_buffer(
+                &self.emissive,
+                self.offsets.emissive + u64::from(first) * std::mem::size_of::<[f32; 4]>() as u64,
+                bytemuck::cast_slice(&rows),
+            );
+            state.written = rows;
+        }
     }
 }

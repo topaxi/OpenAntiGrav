@@ -84,38 +84,67 @@ impl PadClass {
     }
 }
 
-/// The glow-table entry each (material, class) of weapon pad draws its bars from: the material's
-/// own emissive add, copied once per class so each class can be recoloured on its own.
+/// One glow-table entry a weapon pad's light bars draw from, and whose pad it is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PadBar {
+    /// The entry's glow-table slot (`Model::emissive[slot - 1]`), whose program lane names the
+    /// pad's [`PadClass`]. A model's bar entries are consecutive slots.
+    pub slot: u32,
+    /// The pad's shape name, lower case: the name its trigger node carries too.
+    pub shape: String,
+    /// The trigger this picture belongs to, matched by name at load; `None` until then.
+    pub trigger: Option<PadTrigger>,
+}
+
+/// A weapon pad's place in the race's trigger lists.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PadTrigger {
+    /// Index into the armed pads, the list the race's refresh timers run over.
+    pub armed: u32,
+    /// Index among the circuit's authored pads, which no weapon pad mask shifts.
+    pub authored: u32,
+}
+
+/// The glow-table entry each (material, pad) of weapon pad draws its bars from: the material's
+/// own emissive add, copied once per pad so each pad can be recoloured on its own.
 #[derive(Default)]
 pub(super) struct PadBars {
-    slots: Vec<(usize, PadClass, u32)>,
+    /// `(material, mesh object, slot)`.
+    slots: Vec<(usize, usize, u32)>,
 }
 
 impl PadBars {
-    /// Copies an entry per class for every weapon pad whose material draws an add. A full table
-    /// leaves the pad on the material's own entry and says so.
+    /// Copies an entry per pad for every drawn weapon pad whose material draws an add, and lists
+    /// them in `bars`. A full table leaves the pad on the material's own entry and says so.
+    ///
+    /// **Plan it last**: the pads take what the other planners leave, and their entries are
+    /// consecutive so one write a frame covers them.
     pub(super) fn plan(
         decoded: &psp2::Model,
         adds: &super::emissive_add::Plan,
+        hide_pads: HidePads,
         emissive: &mut Vec<Emissive>,
+        bars: &mut Vec<PadBar>,
         report: &mut Report,
     ) -> Self {
         let mut out = Self::default();
         for submesh in &decoded.submeshes {
-            if !is_weapon_pad(decoded, submesh) {
+            if !is_weapon_pad(decoded, submesh) || hide_pads.hides(decoded, submesh) {
                 continue;
             }
-            let (Some(material), Some(add)) = (submesh.material, adds.of(submesh.material)) else {
+            let (Some(material), Some(mesh), Some(add)) =
+                (submesh.material, submesh.mesh, adds.of(submesh.material))
+            else {
                 continue;
             };
-            let class = PadClass::of(&shape_of(decoded, submesh));
-            if out.slot(material, class).is_some() {
+            if out.slot(material, mesh).is_some() {
                 continue;
             }
             let Some(mut entry) = emissive.get(add.slot as usize - 1).copied() else {
                 continue;
             };
-            entry.program[0] = class.program();
+            let shape = shape_of(decoded, submesh);
+            entry.program[0] = PadClass::of(&shape).program();
             if emissive.len() + 1 >= crate::mesh::rcs::EMISSIVE_LIMIT {
                 report.pad_bars_unheld += 1;
                 continue;
@@ -127,25 +156,26 @@ impl PadBars {
                 crate::mesh::rcs::census::Outcome::Drawn,
             );
             let slot = u32::try_from(emissive.len()).unwrap_or(0);
-            out.slots.push((material, class, slot));
+            out.slots.push((material, mesh, slot));
+            bars.push(PadBar {
+                slot,
+                shape,
+                trigger: None,
+            });
         }
         out
     }
 
-    fn slot(&self, material: usize, class: PadClass) -> Option<u32> {
+    fn slot(&self, material: usize, mesh: usize) -> Option<u32> {
         self.slots
             .iter()
-            .find(|(m, c, _)| *m == material && *c == class)
+            .find(|(m, o, _)| *m == material && *o == mesh)
             .map(|&(_, _, slot)| slot)
     }
 
     /// The vertex bits for `submesh` where it is a weapon pad with an entry of its own.
-    pub(super) fn role(&self, decoded: &psp2::Model, submesh: &psp2::SubMesh) -> Option<u32> {
-        if !is_weapon_pad(decoded, submesh) {
-            return None;
-        }
-        let class = PadClass::of(&shape_of(decoded, submesh));
-        self.slot(submesh.material?, class)
+    pub(super) fn role(&self, submesh: &psp2::SubMesh) -> Option<u32> {
+        self.slot(submesh.material?, submesh.mesh?)
             .map(|slot| slot << crate::mesh::slots::MATERIAL_SHIFT)
     }
 }
