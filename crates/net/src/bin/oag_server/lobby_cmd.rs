@@ -26,6 +26,8 @@ use oag_net::wire::online::Edition;
 use oag_net::wt::CertificateFiles;
 use web_time::Duration;
 
+use crate::stop;
+
 #[derive(clap::Args, Debug)]
 pub struct Args {
     /// The address the lobby listens on (UDP). Port 60000 is chosen, not standard.
@@ -75,6 +77,12 @@ pub struct Args {
     /// A race is stopped after this many ticks (60 a second). Default 30 minutes.
     #[arg(long)]
     max_ticks: Option<u32>,
+    /// Seconds a lobby asked to stop (SIGTERM, Ctrl-C) waits for its races before ending
+    /// them; asking again ends them at once. By default the longest a race can still take:
+    /// `--load-timeout`, `--join-timeout`, `--max-ticks` at 60 a second and 30 more (2010
+    /// with the defaults).
+    #[arg(long, value_name = "SECONDS")]
+    drain_timeout: Option<u64>,
     /// Write the lobby's certificate hash to this file as well as printing it.
     #[arg(long)]
     hash_out: Option<std::path::PathBuf>,
@@ -219,6 +227,18 @@ pub fn run(args: &Args) -> Result<()> {
         _ => Server::bind(config, Box::new(runner))?,
     };
     server.set_referee(referee);
+    // Before the lines a supervisor or a test waits for: from them on a stop is orderly.
+    let asked = stop::watch()?;
+    let drain = args.drain_timeout.map_or_else(
+        || {
+            stop::default_drain(
+                Duration::from_secs(args.load_timeout),
+                limits.join_timeout,
+                limits.max_ticks,
+            )
+        },
+        Duration::from_secs,
+    );
     println!("lobby listening on {}", server.local_addr());
     let first = args.race_listen.port();
     match (first, args.race_slots) {
@@ -230,7 +250,11 @@ pub fn run(args: &Args) -> Result<()> {
         std::fs::write(path, format!("{}\n", server.cert_hash_hex()))
             .with_context(|| format!("writing {}", path.display()))?;
     }
-    server.serve(&|| false);
+    if !stop::serve(server, &asked, drain) {
+        // Races were cut: a supervisor should see that this was no clean stop.
+        log::logger().flush();
+        std::process::exit(1);
+    }
     Ok(())
 }
 

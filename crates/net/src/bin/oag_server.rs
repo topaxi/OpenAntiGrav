@@ -32,6 +32,8 @@ mod extract_cmd;
 mod lobby_cmd;
 #[path = "oag_server/race_cmd.rs"]
 mod race_cmd;
+#[path = "oag_server/stop.rs"]
+mod stop;
 
 // A server whose venue runs its mods' code must hold the module host, or every race with such a
 // mod would be refused at the first hash.

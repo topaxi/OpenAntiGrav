@@ -192,7 +192,7 @@ pub fn parse_hash(text: &str) -> Result<[u8; 32]> {
 const KEEP_ALIVE: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// How long a link being dropped waits for its peer to acknowledge what it sent last. Chosen.
-const FLUSH_ON_CLOSE: Duration = Duration::from_secs(1);
+pub(crate) const FLUSH_ON_CLOSE: Duration = Duration::from_secs(1);
 
 enum Out {
     Datagram(Vec<u8>),

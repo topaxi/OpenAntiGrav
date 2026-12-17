@@ -52,6 +52,8 @@ pub fn run(args: &Args) -> Result<()> {
 }
 
 fn race(args: &Args) -> Result<()> {
+    // Held, never read: the lobby decides when this race ends.
+    let _swallowed = crate::stop::watch()?;
     let mut line = String::new();
     std::io::stdin()
         .read_line(&mut line)
