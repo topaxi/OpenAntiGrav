@@ -209,13 +209,19 @@ constant at `0x018016d8` (`0x012e93d8`). Which pad button that slot defaults to 
 read; ours binds TRIANGLE on every title. 2048 and Omega also carry a `-lookback` string
 (`0x8141a72c`, `0x0182d881`), not followed.
 
-**The rig on the HD family is not read.** The tripods exist and are selected the same way,
-and the team files author `<BackwardCamera>`; the function that poses the backward tripod was
-not located in any of the three (the PPC TOC trap on HD). On Omega the `<BackwardCamera>`
-parser (`FUN_012d8e30`, branch `0x012df9ee`) stores four floats at stats `+0x20`, `+0x24`,
-`+0x28`, `+0x2c`; their reader was not traced. Ours poses it with the PSP law on every title:
-**inherited, chosen, not measured** there (a call of 2026-12-01). The read's
-start point is that parser.
+**The HD family's rig** (2026-12-17, static: 2048 85, HD and Omega 82) **is not the PSP's.** The tripods exist and are selected the same way,
+and the team files author `<BackwardCamera>`. 2048's `Ship_UpdateBackwardCamera` (`0x811be958`), HD's (`0x000d4310`) and
+Omega's inline copy (`0x012eca5b`..`0x012ecb41`) all pose it as:
+
+```text
+eye = body - forward * length + quakeOffset        ; length  +0x38, quakeOffset = normalize(craft up) * y
+aim = eye - forward * 10 + up * pitch              ; pitch   +0x3c
+fov = fov                                          ; fov     +0x30 (2048's parser 0x811acc18; height +0x34 not read)
+```
+
+Against the PSP law ours runs: **no literal `5.0` rise along the ship's up**, and the Quake's lift goes along the craft's up
+where Pulse's goes on world `y`. The Quake part differs only on a banked craft; the missing rise moves every look-back frame.
+**Not wired**: ours still poses it with the PSP law on every title. Not read: whether a speed widen is added to the fov.
 
 ## Ours
 
@@ -285,7 +291,7 @@ HD/Fury (PS3 EU), recorded in `ps3-hdfury-eu/names.tsv`:
   against `<BackwardCamera fov> + 0.075 * forward speed`, (3) break at `0x0883fa7c` and read
   the eye at `a1` against `shipPos - fwd * length + up * 5`. That would take the rig from
   88 (static, two binaries) to measured.
-- The HD-family backward rig's own update: not located; ours inherits the PSP law.
+- The HD-family backward rig's own law (above) is read and not wired; ours runs the PSP law there.
 - The reverse-track flag the marker test reads (`hud->+0x78->+0x54` on Omega): ours takes the
   forward case on every circuit.
 - The look-back layer's art and placement against a frame of the running HD: not compared.

@@ -280,8 +280,9 @@ no longer disagree.
 
 - **2026-11-16 (`zone-visual-2048-omega`): the Zone surface is wired on 2048's and Omega's HD-lineage
   circuits and reads Zone, but the road is the wrong colour.** The per-submesh Track/Scene bit is
-  bit 0 of the loaded `.rcsmaterial`'s `+0x60` word (`FUN_813b9670`, `0x813b9670`) and its source is
-  unread, so every chunk draws the `Scene` group. Also open: the Zone sky swap
+  read (2026-12-17): the shape's name contains `wohdtrack`, on both titles. Ours draws the Track group
+  on any name containing `track` (`psp2::is_track_shape`); moving it to `road::is_flagged_road` is a
+  few lines and needs the Zone pairs looked at. Also open: the Zone sky swap
   (`data/Tex/zoneSky.gxt`/`.gnf`), 2048's stage writer on these circuits (HD's ladder is inherited
   off one frame), lightmap shading left on the Zone surface (the original's is flat), Omega's
   `Environments2048` `trackZone` models. See

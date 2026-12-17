@@ -337,7 +337,7 @@ Two materials looked wrong against the `pad` pair (original: grey slab with whit
   road draws black on Vineta K in Detonator under `--zone-spectrum-test`, where the same flags in Zone mode draw
   its blue spectrum pattern on the road (shot, same circuit, tick 700): the cause is not separated. The thread notes a black
   floor on `zone_1`..`4` in every mode. A candidate is the Track/Scene bit ([zone-environment-fallback.md](../vita-2048-eu-v104/zone-environment-fallback.md),
-  "Open: the Track/Scene bit": every chunk draws from the Scene group, and Detonator's stage 1 authors its Scene colours
+  the Track/Scene bit: every chunk draws from the Scene group, and Detonator's stage 1 authors its Scene colours
   `0`), but Zone's pattern on the same chunks shows that the group alone does not explain it; the other is the EQ tint lookup on
   2048's path. No 2048 Detonator frame of the original exists to compare against. The sky: not checkable here; its Detonator reaches `<circuit>\ZoneMode2048.effectSettings` or HD's Detonator
   pair through `Environment_Load`'s Zone-family gate ([detonator-mode.md](detonator-mode.md)); whether its sky draw

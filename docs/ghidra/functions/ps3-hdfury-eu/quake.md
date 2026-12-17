@@ -136,7 +136,7 @@ frames read at the HUD clock, the wave leaving a craft that stands on the grid.
   not a measurement of HD. No confidence score.
 - **The road** - `GpuVertex::quake`, `Scene::quake` and `crates/mesh/shaders/quake.wesl`: the
   program above, for the surfaces of materials that ship a `StaticQuake` row (2048 and Omega:
-  road shapes only, "2048 and Omega"), fed the two edge
+  the shapes the original flags as road, "Which chunks lift"), fed the two edge
   points the particle wave already rides, the track's up there, `oag_render::ripple::amplitude(age)`
   and `A.w = 60`. Ground truth: `crates/mesh/tests/hd_quake_lift.rs` (the GPU against the
   program's own arithmetic, one marked and one unmarked triangle, amplitude zero the identity) and
@@ -211,8 +211,9 @@ else: clear the latch (ship + 0x6a64 bit 0x40)
   both hit runs). It is Pulse's gate, latch and shield rule over a different height.
 - **Who is moved by `offset`**: the drawn hull's matrix (`0x000ebc94`), both external rigs' eye
   and look-at (`Ship_UpdateCameraRigs`, `0x000d84d8`, `0x000d87f4`) (90, read and measured), and
-  the two other rig updates called beside it, `0x000d4310` and `0x000d6340` (70, read; neither
-  is named, and no internal or look-back view was watched live).
+  the two other rig updates called beside it, `0x000d4310` (the backward rig,
+  [camera.md](../vita-2048-eu-v104/camera.md), "Omega and HD") and `0x000d6340` (70, read; no internal or look-back view was
+  watched live).
 - **The simulated body is not moved**: no store to the rigid body in the block.
 
 ## The camera and the drawn hull ride the wave; the body does not (2026-12-01)
@@ -393,12 +394,13 @@ renamed.
 | `y = clamp(y + raw, 0, amp)` for a nonzero raw; `offset = normalize(up) * y`; then `y = clamp(y - 30 * dt, 0, amp)` for a nonzero `y` | per craft, `y` at `+0x60b4`, offset at `+0x6060` (`0x811c1246`..`0x811c1342`, `0x811c1e70`) | `y` at `+0x7204`, offset at `+0x71b0` (`0x012ec0d9`..`0x012ec27c`; `-30.0` at `0x01801790`) |
 | `y > 0.1`, the craft not the shooter, a running Shield clearing the latch | `0x811c13bc`..`0x811c1408` | `0x012ec330`..`0x012ec38e` (`0.1` at `0x0180179c`) |
 | The offset added to the translation of the craft's matrix | `0x811c15a4`..`0x811c15d4` | `0x012ec90b` |
-| The offset added to camera rig points | **not read** | `0x012f42d0` (two points, `+0x7130`/`+0x7140`) and `0x012f35d0` (`+0x7120`) |
+| The offset added to camera rig points | eye and look-at of all four rigs: `0x811be2b0` internal, `0x811be958` backward, `0x811bd89a` close and far | eye and look-at too: `0x012f35d0` internal, `0x012f42d0` close and far, `0x012eca5b`..`0x012ecb41` backward |
 
 Confidence **85** for the law and the gate on both (static, instruction level, the same constants
 and order as HD's measured one). The matrix: **75** (the craft's own 4x4 at its start on 2048;
-not confirmed live to be the drawn one). Omega's rig points: **65**, read as the external rigs'
-eye and look-at by their shape and HD's. 2048's camera ride is **inherited from Omega**.
+not confirmed live to be the drawn one). The rig points: **85** on 2048, **82** on Omega (2026-12-17, each from its own
+executable): world frame, the craft's up, after the spring and the craft scale, in the same tick. Addresses, order and eye
+heights per tick: [camera.md](../vita-2048-eu-v104/camera.md), "The Quake's offset in every rig".
 
 ### The road program and which chunks lift
 
@@ -409,17 +411,44 @@ eye and look-at by their shape and HD's. 2048's camera ride is **inherited from 
 - The uniforms are HD's: `0x81032b92` writes the two edge points, `60.0` into `A.w`, the amplitude
   into `B.w` and `B - A` with its length (confidence 80). The program's **arithmetic is not
   decoded** on either, so `quake.wesl` runs HD's: **inherited from HD**, no confidence.
-- **Which chunks each original draws as `StaticQuake` is unread**, as on HD. The material alone
-  does not select it here: every material of a 2048 circuit ships the program (2,817 of 2,817
-  draws on Altima), the ground under the road included. Lifting by material alone raised
-  `rift_grass_d_01`, a sheet about 3.7 units under the road with edges over 100 units long,
-  through the road in front of the craft.
-- So ours lifts only a **road shape**: Maya's `tracksurface:` namespace, or a name containing
-  `wohdtrack` (the road and the pads on it). **Chosen, not measured**
-  (`oag_mesh`'s `psp2::quake_lift`). Altima: 562 of 2,817 draws; Omega's default circuit: 197 of
-  4,720. Over every race circuit of both that loads (both directions; Zone circuits included), at
-  least 80 % of the AI line's samples have a lifting vertex within 25 units (Omega's `park`, the
-  lowest; most are 98 to 100 %).
+
+### Which chunks lift (2026-12-17)
+
+**A static mesh object whose name contains `wohdtrack`, in any case, and no other** (2048 85, Omega 82; static, instruction
+level, the two executables agree). Two steps:
+
+1. `Environment_Load` (2048 `0x8102f6d0`, Omega `0x015fb4c0`) sets bit `0x1` of the object's instance record (`+0x60`, Omega
+   `+0xa0`) on that name. 2048 holds the string (`0x81422694`); Omega compares the nine letters inline
+   (`0x01602190`..`0x01602203`, the bit at `0x01603205`), so no string search finds it.
+2. `TrackPass_FilterSubmesh` (2048 `0x813b9670`, Omega `0x01605760`) picks the vertex class of every track draw:
+
+| Object `+0x0b` (the high byte of its flags) | Record bit `0x1` | Class |
+| --- | --- | --- |
+| 2 (bound to a node) | any | `LocalTransform` |
+| 3 (skinned) | any | `Skinning` |
+| else | clear | `StaticTransform` (Omega: `LocalTransform` for 4 and 5) |
+| else | set | **`StaticQuake`** (2048 `0x813b9782`, Omega `0x016057e6`) |
+
+The material does not choose: every material of a 2048 circuit ships the program (2,817 of 2,817 draws on Altima), the
+ground under the road included. The class is picked once per draw list, whether or not a wave runs; with no wave the amplitude is zero. Nothing about the
+wave gates it: the active byte of a wave slot (`0x816a4e50`) has no reader that was found, and the uniforms are uploaded
+unconditionally (`0x81018c68`..`0x81018c92`). Each source file keeps its own copy of the class hashes; the track pass reads
+`0x815d15dc`, and the copy at `0x818ade28` is never read.
+
+- Omega sets the bit on five more names (an exact ending: `pSphere47Shape`, `pSphere47Shape49`, `polySurfaceShape1`,
+  `pasted__pSphere50Shape`, `pasted__pasted__pSphere50Shape`; `0x0160222c`..`0x01602333`), only in race modes 6, 13, 14 and
+  21 with the race's `+0x21c` set (`0x015fb5da`..`0x015fb66b`). Not wired: the Zone colours read that bit too, and no
+  race with a Quake runs there (70, the mode numbers are not all named).
+- **Ours** follows it (`oag_mesh`'s `psp2::quake_lift`) on both titles. It used to lift every shape in Maya's `tracksurface:`
+  namespace as well: the slots, the undersides, `nondriveable` pieces, gantries and lamps, up to 193 objects of a circuit
+  (`square`), none on the HD circuits 2048's DLC re-ships. On `mall` the dark structure under the gaps in the road rose with
+  it; now it stays. Altima lifts 63,432 triangles and leaves 15,897 it used to lift, `bridge` 66,557 and 16,341, Omega's
+  Amphiseum 123,340 and 14,396. 2048's default circuit: 450 of 2,801 draws; Omega's: 177 of 4,720.
+- Tests: `psp2::quake_lift`'s own and `psp2_circuit_pads_ground_truth` (the lifted triangles counted off the file). The old
+  rule turns all three red.
+- **Open, not a blocker**: a node-bound `wohdtrack` object exists on Omega's Ubermall alone (one), and stays still.
+- **HD: checked, differs.** `wohdtrack` is no string in HD's executable, and its materials ship the class on 381 of 1,632;
+  whether it compares inline as Omega does is unread.
 
 ### What ours draws, and the check
 
@@ -431,8 +460,7 @@ close and internal views, and the road's lifting draw count stays in the road's 
 lift law at Pulse's (the road lifted) the same test reads the eye `-3.5` and the hull `-6.5` to `-6.7`.
 Headless frames of that wave show the road and the camera rising together on both.
 
-**Ours differs:** scenery beside the road does not move (HD's original leans walls and pipes), so
-the raised camera sees overhead structure it passes near. The fire is not 2048's or Omega's own
+Scenery beside the road stays still, as both originals leave it ("Which chunks lift"). The fire is not 2048's or Omega's own
 treatment: neither lists `WO_QUAKE` in `Effects::extents`.
 
 ## Cross-title

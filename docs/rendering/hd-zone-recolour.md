@@ -563,7 +563,9 @@ chunk took the `Scene` group, so the road drew `Scene.Texture Colour` flat, a pa
 strip): [zone-glow-bake.md](../ghidra/functions/vita-2048-eu-v104/zone-glow-bake.md).
 
 The mesh object's `+0x0a` flags are `0x0101` or `0x0201` on the road and on everything else alike
-(DLC1 Vineta K, 1,822 mesh objects: no material correlates), so they are not the bit. **The shape name
+(DLC1 Vineta K, 1,822 mesh objects: no material correlates), so they are not the bit. **The bit is read
+since** (2026-12-17, 85): the loader sets it on a name containing `wohdtrack`
+([quake.md](../ghidra/functions/ps3-hdfury-eu/quake.md), "Which chunks lift"), narrower than ours below. **The shape name
 stands in: a mesh object whose Maya shape name contains `track` (`wohdtrackShape`, `TRACK_0Shape`,
 `TRACK_Shape`) takes the Track group** (`oag_mesh::mesh::rcs::psp2::is_track_shape`). **Chosen, not
 measured**: no confidence score. The result is the original's picture in structure: dark road, the
