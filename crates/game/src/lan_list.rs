@@ -262,7 +262,13 @@ pub fn fill(
             .zip(&states)
             .map(|(host, state)| {
                 let name: String = host.name.to_uppercase().chars().take(6).collect();
-                format!("{name}  {}", state_word(*state, strings))
+                // A row this install cannot load does not call itself joinable; the line
+                // under the title says why.
+                if *state == Compat::Joinable && lack_of(here, host, "").is_some() {
+                    name
+                } else {
+                    format!("{name}  {}", state_word(*state, strings))
+                }
             })
             .collect(),
     );
@@ -356,6 +362,11 @@ mod tests {
                 "{circuit} {ship}"
             );
             assert_eq!(screen.note(0), Some(said.unwrap_or("VINETA K")));
+            assert_eq!(
+                format!("{screen:?}").contains("ADA  JOINABLE"),
+                said.is_none(),
+                "{circuit} {ship}"
+            );
         }
     }
 }
