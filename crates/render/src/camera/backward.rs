@@ -26,7 +26,7 @@
 //!   rigs take; the caller adds that.
 //!
 //! HD, 2048 and Omega pose the same rig with no rise and lift it along the craft's
-//! up, so both are the caller's to pass (`look-back.md`, "Other titles"). Their up
+//! up, so both are the caller's to pass (`look-back.md`, "The rig's per-title terms"). Their up
 //! vector is **inherited from Pulse**, not read.
 
 use oag_core::math::{Mat4, Vec3, camera};
@@ -53,6 +53,10 @@ pub struct BackwardParams {
     pub rise: f32,
     /// Whether the field widens with forward speed, as the chase rigs' does.
     pub speed_widen: bool,
+    /// Whether the viewed craft's engine flame is left out of this view (the caller's draw).
+    pub hides_flame: bool,
+    /// Whether its absorb burst is (the caller's too).
+    pub hides_absorb: bool,
 }
 
 /// Where the eye sits: `length` behind the ship, moved by the Quake's `lift` and
@@ -109,6 +113,8 @@ mod tests {
             pitch: 1.0,
             rise: 5.0,
             speed_widen: true,
+            hides_flame: false,
+            hides_absorb: false,
         }
     }
 

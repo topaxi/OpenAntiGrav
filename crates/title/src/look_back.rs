@@ -14,15 +14,27 @@ pub struct LookBackRig {
     pub rise: Sourced<f32>,
     /// Whether the field widens with forward speed, as the chase rigs' does.
     pub speed_widen: Sourced<bool>,
+    /// Whether the viewed craft's own engine flame leaves the picture with its hull.
+    pub hides_flame: Sourced<bool>,
+    /// Whether the viewed craft's own absorb burst leaves it too.
+    pub hides_absorb: Sourced<bool>,
 }
 
 impl LookBackRig {
-    /// Both terms read off the title's own executable.
-    #[must_use]
-    pub const fn measured(rise: f32, speed_widen: bool) -> Self {
-        Self {
-            rise: Sourced::measured(rise),
-            speed_widen: Sourced::measured(speed_widen),
-        }
-    }
+    /// Pulse's and Pure's. Their eye stands above the nozzles, so what else of the craft
+    /// they hide was not read.
+    pub const PSP: Self = Self {
+        rise: Sourced::measured(5.0),
+        speed_widen: Sourced::measured(true),
+        hides_flame: Sourced::chosen(false),
+        hides_absorb: Sourced::chosen(false),
+    };
+
+    /// HD's and 2048's: no rise, and nothing of the craft left in front of the eye.
+    pub const HD_FAMILY: Self = Self {
+        rise: Sourced::measured(0.0),
+        speed_widen: Sourced::measured(true),
+        hides_flame: Sourced::measured(true),
+        hides_absorb: Sourced::measured(true),
+    };
 }

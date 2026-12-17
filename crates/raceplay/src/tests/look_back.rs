@@ -300,3 +300,81 @@ fn the_psp_look_back_rig_rises_five_and_lifts_in_world_y() {
         );
     }
 }
+
+/// How many particle quads the view being drawn gathers from the stage.
+fn burst_quads(race: &Race) -> usize {
+    let (mut additive, mut alpha) = (Vec::new(), Vec::new());
+    race.extend_stage_vertices(&mut additive, &mut alpha, Vec3::X, Vec3::Y);
+    additive.len() + alpha.len()
+}
+
+/// Two seats' craft mid absorb burst in a race flying `title`'s look-back rig.
+fn absorbing(title: &oag_title::Title, slot: usize) -> Race {
+    let mut race = banked(title);
+    let blob = super::respawn::one_emitter_pob(
+        super::respawn::trigger_name(oag_title::Trigger::ShieldAbsorb),
+        0,
+    );
+    let effect = oag_fx::psys::Effect::parse(&blob, oag_fx::psys::ColourScale::Full)
+        .expect("the hand-laid effect parses");
+    race.view
+        .handles
+        .insert(oag_title::Trigger::ShieldAbsorb, effect);
+    race.view.absorb_burst = crate::absorb::absorb_burst_for(title);
+    let pair = vec![Vec3::new(1.0, 0.0, 0.0), Vec3::new(-1.0, 0.0, 0.0)];
+    race.view.absorb_anchors = vec![pair.repeat(3), pair.repeat(3)];
+    let mut cues = Vec::new();
+    race.view.play_absorb_feedback(&mut cues, slot, true);
+    for _ in 0..5 {
+        race.tick(&PlayerInputs::default());
+    }
+    race
+}
+
+/// HD, 2048 and Omega: the view looking back from a craft draws neither its engine flame nor
+/// its absorb burst, the player's and a split seat's alike, and every other view draws both.
+#[test]
+fn the_hd_family_hides_the_looking_crafts_flame_and_burst_in_that_view_alone() {
+    for title in [oag_hd::TITLE, oag_2048::TITLE, oag_omega::TITLE] {
+        let name = title.name;
+        for seat in 0..2 {
+            let mut race = absorbing(title, seat);
+            race.view.set_viewpoint(&race.core, seat);
+            assert!(
+                race.flame_drawn(seat),
+                "{name} seat {seat}: looking forward"
+            );
+            assert!(
+                burst_quads(&race) > 0,
+                "{name} seat {seat}: looking forward"
+            );
+            race.view.reset_viewpoint();
+
+            race.set_seat_look_back(seat, true);
+            race.view.set_viewpoint(&race.core, seat);
+            assert!(!race.flame_drawn(seat), "{name} seat {seat}: own flame");
+            assert!(race.flame_drawn(1 - seat), "{name} seat {seat}: a rival's");
+            assert_eq!(burst_quads(&race), 0, "{name} seat {seat}: own burst");
+            race.view.reset_viewpoint();
+
+            race.view.set_viewpoint(&race.core, 1 - seat);
+            assert!(race.flame_drawn(seat), "{name} seat {seat}: the other view");
+            assert!(burst_quads(&race) > 0, "{name} seat {seat}: the other view");
+            race.view.reset_viewpoint();
+        }
+        let mut race = absorbing(title, 0);
+        race.set_camera_view(CameraView::Internal);
+        assert!(race.flame_drawn(0), "{name}: the cockpit keeps the flame");
+    }
+}
+
+/// Pulse and Pure draw both while looking back.
+#[test]
+fn the_psp_look_back_keeps_the_flame_and_burst() {
+    for title in [oag_pulse::TITLE, oag_pure::TITLE] {
+        let mut race = absorbing(title, 0);
+        race.set_look_back(true);
+        assert!(race.flame_drawn(0), "{}", title.name);
+        assert!(burst_quads(&race) > 0, "{}", title.name);
+    }
+}

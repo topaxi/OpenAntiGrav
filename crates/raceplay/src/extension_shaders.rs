@@ -135,8 +135,10 @@ impl Race {
     ) -> Vec<(usize, Vec<GpuVertex>)> {
         let mut surfaces = Vec::new();
         let guard = self.stage_guard_band();
+        let hidden = self.view.hidden_bursts(&self.core);
         let cull = oag_fx::psys::Cull {
             guard: guard.as_ref(),
+            hidden: &hidden,
             ..self.near_cull()
         };
         self.view

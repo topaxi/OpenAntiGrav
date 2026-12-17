@@ -308,6 +308,15 @@ impl Stage {
             .map(|i| i.up)
     }
 
+    /// Whether `playing`'s instance still has anything emitting or alive, attached or not.
+    #[must_use]
+    pub fn is_running(&self, playing: Playing) -> bool {
+        self.instances
+            .get(usize::from(playing.index))
+            .filter(|i| i.generation == playing.generation)
+            .is_some_and(|i| i.system.is_running())
+    }
+
     /// Where an attached instance sits, as [`Self::follow`] last put it.
     /// `None` on a stale handle.
     #[must_use]

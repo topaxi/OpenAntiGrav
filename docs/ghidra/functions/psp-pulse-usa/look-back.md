@@ -230,10 +230,29 @@ where Pulse's goes on world `y`.
 | --- | --- | --- | --- |
 | 2048 | `0x811be958` writes `+0x6078 = params+0x30 + ship+0x5f48` | the tail of `0x811bd89a` adds `+0x5f48` to `+0x6090` and `+0x608c` | 85 |
 | HD/Fury | `0x000d4448`..`0x000d4454` writes `+0x6a38 = params+0x30 + ship+0x6900` | `0x000d8834`..`0x000d8874` adds `+0x6900` to both | 82 |
-| Omega | not found in `0x012ec7e0`..`0x012ecd10` | not read | inherited from HD |
+| Omega | `0x012ecaf6` adds `[craft+0x7080]` to the block's `fov` (`+0x30`), stored `+0x71c8` and `+0x66f4` | `0x012f4b4b`..`0x012f4b57` add `+0x7080` to both | 82 |
 
 Which value the field holds was not read on either; ours widens by Pulse's speed term
 ([projection-vs-the-original.md](../../../rendering/projection-vs-the-original.md)), as it does for their chase views.
+
+Omega's addresses are the base v1.00 `eboot.bin`, disassembled from the file; the v1.07 program in
+Ghidra has them elsewhere.
+
+**What leaves the picture with the hull** (2026-12-17):
+
+| Part of the own craft | HD/Fury | 2048 | Omega |
+| --- | --- | --- | --- |
+| Hull | `PlayerStatus_Update` (`0x000cb928`) clears bit 4 on `craft+0x6adc` | `Player_UpdateHudData` (`0x811b2674`) on `ship+0x612c` | `0x012e5a6d` on `craft+0x7280` |
+| Engine flame | the same on `craft+0x6af4` | the same on `ship+0x6148`, the `engineflare.vex` node (`Ship_CreateEngineFlare`, `0x812c9630`) | the same on `craft+0x72b8`, the `engineflare.vex` node (`0x01303c24`) |
+| Absorb burst | not drawn, live | alpha 0 while `+0x55e8` is set (`0x81298362`) | not read, inherited from HD |
+| Shield and absorb shell | the cockpit shell while `+0x5f42` is set ([absorb-feedback.md](../ps3-hdfury-eu/absorb-feedback.md)) | the cockpit variant while `+0x55e7` is set ([shield.md](../vita-2048-eu-v104/shield.md)) | not read, inherited from HD |
+
+Confidence: HD 90 (live), 2048 80, Omega 82 for the flame node.
+
+**Live on HD** (2026-12-17, RPCS3, Talon's Junction, R1 held while thrusting): `+0x5f42`/`+0x5f43` read
+`01 01`, bit 4 of `+0x34` cleared on both nodes, and the frames show no own hull, flame, trail, glow or
+smoke, the eye low at the craft's height. A Missile absorbed there set the shell's timer (`+0x7a5c`) and
+drew no burst; the same absorb from the chase view did.
 
 **Up vector: inherited from Pulse.** 2048's tripod takes its up from a node at `ship+0x612c` `+0x34`, refreshed
 when `+0x30 & 0x1000` is set, the shape of Pulse's hull-node refresh, but what rolls that node was not read.
@@ -243,6 +262,10 @@ when `+0x30 & 0x1000` is set, the shape of Pulse's hull-node refresh, but what r
 - `oag_render::camera::backward`: the rig, the aim `AIM_DISTANCE` behind. The rise and the widen are
   `oag_title::look_back::LookBackRig` (Pulse and Pure `5.0`; HD, 2048, Omega `0`); the Quake's lift axis is
   `QuakeHit::rides_wave`, the one the chase views take.
+- The same data carries what else leaves with the hull: `hides_flame` and `hides_absorb` (HD, 2048, Omega;
+  Pulse and Pure draw both, not read). `RaceView::hides_flame_of` and `hidden_bursts` apply them to the
+  view looking back from that craft alone, so the cockpit view and the other seat of a split screen keep both.
+  The engine trails and the wingtip vortices are not gated (see "Open").
 - `oag_raceplay::Race::set_look_back`, `looks_back`, `hides_own_hull`;
   `RaceView::looking_back` gates it on no imposed camera, no destroy camera and the
   player's craft not finished. Each press and release counts in `camera_cuts`, so the
@@ -308,10 +331,9 @@ HD/Fury (PS3 EU), recorded in `ps3-hdfury-eu/names.tsv`:
   against `<BackwardCamera fov> + 0.075 * forward speed`, (3) break at `0x0883fa7c` and read
   the eye at `a1` against `shipPos - fwd * length + up * 5`. That would take the rig from
   88 (static, two binaries) to measured.
-- **The own engine flame in the HD family's view.** With no rise the eye is at the craft's height and our
-  always-on flare (`EF_Main` and the spike meshes) is in frame on 2048 while looking back: two large orange
-  shapes. The hull is hidden, the flare is not gated on that. Whether the original hides it is not read; 2048
-  clears bit 4 on two nodes and sets `+0x55e7`/`+0x55e8` (`Player_UpdateHudData` `0x811b2674`).
+- **Own engine trail and wingtip vortices in the HD family's view**: not read whether the original hides
+  them. HD's live frame shows no trail; ours is seen edge on (about 100 changed pixels on Omega, 3 on HD).
 - The reverse-track flag the marker test reads (`hud->+0x78->+0x54` on Omega): ours takes the
   forward case on every circuit.
-- The look-back layer's art and placement against a frame of the running HD: not compared.
+- The look-back layer's art and placement against the running HD: the live frame had no craft behind, so
+  it drew no marker.

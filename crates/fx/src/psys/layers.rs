@@ -6,8 +6,8 @@ use oag_core::math::Vec3;
 use oag_mesh::mesh::GpuVertex;
 
 use super::{
-    Blend, Cull, Effect, EmitterSpec, Particle, Render, Stage, System, billboard, channel_sample,
-    guard, near, streak,
+    Blend, Cull, Effect, EmitterSpec, Instance, Particle, Playing, Render, Stage, System,
+    billboard, channel_sample, guard, near, streak,
 };
 
 impl System {
@@ -179,6 +179,19 @@ impl System {
 }
 
 impl Stage {
+    /// The instances a view draws: all but `hidden`.
+    pub(super) fn shown<'a>(&'a self, hidden: &'a [Playing]) -> impl Iterator<Item = &'a Instance> {
+        self.instances
+            .iter()
+            .enumerate()
+            .filter_map(|(index, instance)| {
+                let left_out = hidden.iter().any(|playing| {
+                    usize::from(playing.index) == index && playing.generation == instance.generation
+                });
+                (!left_out).then_some(instance)
+            })
+    }
+
     /// Every playing instance's geometry, split by blend class the same way
     /// [`System::vertices`] splits one.
     #[must_use]
@@ -199,7 +212,7 @@ impl Stage {
         up: Vec3,
         cull: Cull<'_>,
     ) {
-        for instance in &self.instances {
+        for instance in self.shown(cull.hidden) {
             let Some(effect) = instance.effect.as_deref() else {
                 continue;
             };
@@ -217,7 +230,7 @@ impl Stage {
         up: Vec3,
         cull: Cull<'_>,
     ) {
-        for instance in &self.instances {
+        for instance in self.shown(cull.hidden) {
             let Some(effect) = instance.effect.as_deref() else {
                 continue;
             };
@@ -233,7 +246,7 @@ impl Stage {
         up: Vec3,
         cull: Cull<'_>,
     ) {
-        for instance in &self.instances {
+        for instance in self.shown(cull.hidden) {
             let Some(effect) = instance.effect.as_deref() else {
                 continue;
             };

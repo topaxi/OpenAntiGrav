@@ -79,6 +79,16 @@ pub(super) struct PendingAbsorb {
     playing: Option<psys::Playing>,
 }
 
+impl PendingAbsorb {
+    pub(super) fn slot(&self) -> usize {
+        self.slot
+    }
+
+    pub(super) fn playing(&self) -> Option<psys::Playing> {
+        self.playing
+    }
+}
+
 impl Race {
     /// The hull overlay's pulse on `slot` this tick - see
     /// [`oag_fx::hull_overlay::pulse`] - or `None` when it draws nothing.
@@ -228,10 +238,11 @@ impl RaceView {
                     true
                 }
                 // Done emitting: hand the slot back and let the last
-                // particles finish where they are.
+                // particles finish where they are. Kept while they live, so a view can
+                // still leave them out ([`Self::hidden_bursts`]).
                 Some(playing) => {
                     self.stage.detach(playing);
-                    false
+                    self.stage.is_running(playing)
                 }
             }
         });

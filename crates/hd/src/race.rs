@@ -62,7 +62,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     // the released phase; read in the executable and on RPCS3 (`hud-start-gate.md`).
     // Looking back the HUD swaps to its look-back layer and the rig does not rise: `look-back.md`.
     look_back_hides_hud: oag_title::pre_race::Sourced::measured(false),
-    look_back_rig: oag_title::look_back::LookBackRig::measured(0.0, true),
+    look_back_rig: oag_title::look_back::LookBackRig::HD_FAMILY,
     hud_waits_for_go: oag_title::pre_race::Sourced::measured(&["zone"]),
     // Read in the craft update and measured on three RPCS3 boots (2026-10-08): the hover target is
     // clamped low through the flyby and countdown and released after the green light. See

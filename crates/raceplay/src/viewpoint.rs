@@ -425,6 +425,33 @@ impl RaceView {
             && !core.sim.world.race[slot].finished
     }
 
+    /// Whether `slot` is the viewed seat's own craft and that view is looking back: what a
+    /// title hides there beyond the hull. The cockpit view hides the hull alone.
+    fn looks_back_at_own(&self, core: &SimRace, slot: usize) -> bool {
+        self.hides_hull_of(core, slot)
+            && (self.extra_viewpoint().is_some() || self.looking_back(core))
+    }
+
+    /// Whether this view leaves `slot`'s engine flame out
+    /// (`oag_title::look_back::LookBackRig::hides_flame`).
+    #[must_use]
+    pub fn hides_flame_of(&self, core: &SimRace, slot: usize) -> bool {
+        self.backward_params.hides_flame && self.looks_back_at_own(core, slot)
+    }
+
+    /// The absorb bursts this view leaves out
+    /// (`oag_title::look_back::LookBackRig::hides_absorb`).
+    pub(super) fn hidden_bursts(&self, core: &SimRace) -> Vec<psys::Playing> {
+        if !self.backward_params.hides_absorb {
+            return Vec::new();
+        }
+        self.absorb_bursts
+            .iter()
+            .filter(|burst| self.looks_back_at_own(core, burst.slot()))
+            .filter_map(crate::absorb::PendingAbsorb::playing)
+            .collect()
+    }
+
     /// The backward rig on the extra seat in `slot`'s craft while it looks back, rigid and
     /// at this tick, as the player's is ([`oag_render::camera::backward`]).
     pub(super) fn seat_look_back_view(&self, core: &SimRace, slot: usize) -> Option<Mat4> {

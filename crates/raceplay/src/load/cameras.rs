@@ -100,5 +100,7 @@ pub(crate) fn backward_params(
         pitch: camera.pitch,
         rise: rig.rise.value,
         speed_widen: rig.speed_widen.value,
+        hides_flame: rig.hides_flame.value,
+        hides_absorb: rig.hides_absorb.value,
     }
 }

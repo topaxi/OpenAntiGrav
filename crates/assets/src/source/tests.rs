@@ -112,10 +112,7 @@ const TITLE: &Title = &Title {
         eliminator_skin: None,
         countdown_voice: None,
         look_back_hides_hud: oag_title::pre_race::Sourced::chosen(true),
-        look_back_rig: oag_title::look_back::LookBackRig {
-            rise: oag_title::pre_race::Sourced::chosen(5.0),
-            speed_widen: oag_title::pre_race::Sourced::chosen(true),
-        },
+        look_back_rig: oag_title::look_back::LookBackRig::PSP,
         hud_waits_for_go: oag_title::pre_race::Sourced::chosen(&[]),
         launch_hover: None,
         hover_rig: None,
