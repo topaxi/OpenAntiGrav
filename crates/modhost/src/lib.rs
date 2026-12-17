@@ -267,15 +267,6 @@ pub struct Log {
 }
 
 impl Log {
-    /// Whether every line it keeps is taken.
-    fn is_full(&self) -> bool {
-        self.lines.len() >= MAX_LOG_LINES
-    }
-
-    fn drop_line(&mut self) {
-        self.dropped = self.dropped.saturating_add(1);
-    }
-
     /// Keeps `text`, at most [`MAX_LOG_BYTES`] of a line that was longer when `cut`.
     fn write(&mut self, level: i32, text: Option<&[u8]>, cut: bool) {
         let kept = u8::try_from(level)
@@ -283,11 +274,11 @@ impl Log {
             .filter(|level| (1..=5).contains(level))
             .zip(text.and_then(|bytes| readable(bytes, cut)));
         match kept {
-            Some((level, text)) if !self.is_full() => self.lines.push(LogLine {
+            Some((level, text)) if self.lines.len() < MAX_LOG_LINES => self.lines.push(LogLine {
                 level,
                 text: text.to_string(),
             }),
-            _ => self.drop_line(),
+            _ => self.dropped = self.dropped.saturating_add(1),
         }
     }
 }
@@ -426,9 +417,6 @@ fn host_functions(engine: &Engine) -> Result<Linker<HostData>, LoadError> {
             NAMESPACE,
             LOG,
             |mut caller: wasmtime::Caller<'_, HostData>, level: i32, ptr: i32, len: i32| {
-                if caller.data().log.is_full() {
-                    return caller.data_mut().log.drop_line();
-                }
                 let range = (ptr as u32 as usize).checked_add(len as u32 as usize);
                 // No more than a line keeps is copied: a call costs the guest the same fuel
                 // whatever length it names.
