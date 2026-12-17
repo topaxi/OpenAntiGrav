@@ -102,6 +102,13 @@ pub(crate) struct LanFacts {
 }
 
 impl LanFacts {
+    fn here(&self) -> crate::lan_list::Here<'_> {
+        crate::lan_list::Here {
+            local: self.local(),
+            cannot_run: &self.race.cannot_run,
+        }
+    }
+
     fn local(&self) -> oag_net::discovery::Local<'_> {
         oag_net::discovery::Local {
             protocol: oag_net::wire::PROTOCOL,
@@ -199,7 +206,7 @@ impl Session {
         let picks = self.settings.mod_settings.clone();
         Task::spawn("lan-facts", move || {
             let race = crate::mods::Mods::load(&switches)
-                .map(|mods| mods.race_facts(&title, &picks))
+                .map(|mods| mods.lan_facts(&title, &picks))
                 .unwrap_or_default();
             LanFacts {
                 content: race.content(),
@@ -263,7 +270,7 @@ impl Session {
         let name = player_name();
         let share::Prepared {
             facts,
-            layering,
+            mount,
             installed,
         } = prepared;
         params.mods = facts.race.mods.clone();
@@ -279,7 +286,7 @@ impl Session {
             platform: facts.platform.clone(),
             build: oag_net::BUILD_VERSION.to_string(),
             content: facts.content,
-            layering: Some(layering),
+            mount: Some(mount),
             port: oag_net::lan::DEFAULT_PORT,
             discovery_port: oag_net::discovery::PORT,
             share: Some(shelf),
@@ -306,7 +313,8 @@ impl Session {
             self.net_bot,
             "this machine",
             None,
-        );
+        )
+        .at(oag_net::venue::Venue::Lan);
         self.lan = Some(Lan {
             step: Step::Lobby {
                 hosted,
@@ -577,7 +585,11 @@ impl Session {
             .lan_facts
             .as_ref()
             .is_some_and(|facts| crate::lan_list::fetchable(&facts.local(), &host.advert));
-        if state != oag_net::discovery::Compat::Joinable && !fetchable {
+        let unrunnable = self.lan_facts.as_ref().and_then(|facts| {
+            let strings = &self.shell.as_ref()?.strings;
+            crate::lan_list::unrunnable(&facts.here(), &host.advert, strings)
+        });
+        if unrunnable.is_some() || (state != oag_net::discovery::Compat::Joinable && !fetchable) {
             // The row is unselectable already; this is the same answer for a stale list.
             let lacked = self
                 .lan_facts
@@ -585,10 +597,11 @@ impl Session {
                 .map_or_else(Default::default, |facts| {
                     lacking(&host.advert.mods, &facts.race.installed)
                 });
-            let hint = self
-                .shell
-                .as_ref()
-                .and_then(|shell| crate::lan_list::reason(state, &lacked, &shell.strings))
+            let hint = unrunnable
+                .or_else(|| {
+                    let strings = &self.shell.as_ref()?.strings;
+                    crate::lan_list::reason(state, &lacked, strings)
+                })
                 .unwrap_or_default();
             if let Some(screen) = self.stack.lan_screen_mut() {
                 screen.set_hint(hint);
@@ -809,7 +822,7 @@ impl Session {
                     if let (Some(facts), Some(shell)) = (&self.lan_facts, &self.shell) {
                         let adverts: Vec<_> =
                             found.iter().map(|host| host.advert.clone()).collect();
-                        crate::lan_list::fill(screen, &adverts, &facts.local(), &shell.strings);
+                        crate::lan_list::fill(screen, &adverts, &facts.here(), &shell.strings);
                     }
                 }
             }
@@ -1059,10 +1072,12 @@ mod tests {
                 .port();
             let (hosted, own_link) = Hosted::spawn(Config {
                 source: source.clone(),
-                layering: Some(
-                    mods.race_layering("Wipeout Pulse", &params.mods)
+                mount: Some(oag_raceplay::race_mods::mounting::Mount {
+                    layering: mods
+                        .race_layering("Wipeout Pulse", &params.mods)
                         .expect("the host has its own mods"),
-                ),
+                    modules: None,
+                }),
                 content: facts.content(),
                 params,
                 name: "ada".into(),
@@ -1096,7 +1111,9 @@ mod tests {
                         no_effects: true,
                         ..oag_raceplay::Options::default()
                     };
-                    let options = net.race_options(options, &mods).expect("the options");
+                    let options = net
+                        .race_options(options, &mods, &Default::default())
+                        .expect("the options");
                     assert_eq!(options.mode, mode);
                     assert_eq!(options.eliminator_rules, rules);
                     assert_eq!(options.eliminator_score_target, target);

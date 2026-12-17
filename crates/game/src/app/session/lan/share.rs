@@ -13,7 +13,9 @@ use std::sync::atomic::Ordering;
 use log::{info, warn};
 use oag_net::discovery::{Browser, Found};
 use oag_net::mod_share::{self, Offered, Progress, Shelf};
+use oag_net::venue::Venue;
 use oag_net::wt::WtLink;
+use oag_raceplay::race_mods::mounting::{Mount, has_rules_module};
 use oag_replay::RaceMod;
 use oag_thread::Task;
 use oag_ui_screens::prompt::{Confirm, ConfirmLabels};
@@ -21,6 +23,7 @@ use oag_ui_screens::prompt::{Confirm, ConfirmLabels};
 use super::{Lan, LanFacts, Step, player_name};
 use crate::app::overlay::{Prompt, Purpose};
 use crate::app::session::Session;
+use crate::mods::race_mods::NetMount;
 use crate::net_play::Pending;
 use oag_net::race_mods::lacking;
 
@@ -42,7 +45,7 @@ pub(super) struct Connected {
 pub(super) struct Prepared {
     pub(super) facts: LanFacts,
     /// What the hosted race mounts.
-    pub(super) layering: oag_source::layers::Layering,
+    pub(super) mount: Mount,
     /// Every installed race mod, to pack from.
     pub(super) installed: Vec<oag_mod::Mod>,
 }
@@ -55,8 +58,14 @@ pub(super) fn prepare(
     picks: &crate::settings::mod_settings::ModSettings,
 ) -> anyhow::Result<Prepared> {
     let mods = crate::mods::Mods::load(switches)?;
-    let race = mods.race_facts(&title, picks);
-    let layering = mods.race_layering(&title, &race.mods)?;
+    let race = mods.lan_facts(&title, picks);
+    let mount = mods.race_mount(&NetMount {
+        title: &title,
+        listed: &race.mods,
+        received: &[],
+        modules: Venue::Lan.modules(),
+        picks,
+    })?;
     let installed = mods.installed_race_mods(&title);
     Ok(Prepared {
         facts: LanFacts {
@@ -65,7 +74,7 @@ pub(super) fn prepare(
             platform,
             race,
         },
-        layering,
+        mount,
         installed,
     })
 }
@@ -154,6 +163,11 @@ impl Session {
             Some(Ok(Err(e))) => return self.back_to_browse(browser, &format!("{e:#}")),
             _ => return self.back_to_browse(browser, "the connection thread stopped"),
         };
+        // A build without the module host would race without the host's module: refused before
+        // the hello, so the host's start never waits on this machine.
+        if let Some(line) = self.lan_cannot_run(&connected) {
+            return self.back_to_browse(browser, &line);
+        }
         if let Some(refused) = self.lan_refusal(&connected.offers) {
             return self.back_to_browse(browser, &refused);
         }
@@ -178,6 +192,7 @@ impl Session {
                 &to.addr.to_string(),
                 None,
             )
+            .at(Venue::Lan)
             .with_received(connected.received),
         );
         self.lan = Some(Lan {
@@ -191,6 +206,28 @@ impl Session {
             "OAG_LAN_WAIT_HINT",
             "WAITING FOR THE HOST TO START THE RACE",
         ));
+    }
+
+    /// The line naming the host's mods that carry code a build with no module host cannot run,
+    /// `None` in a build that has one.
+    fn lan_cannot_run(&self, connected: &Connected) -> Option<String> {
+        if crate::mods::build_limits::BuildLimits::of_this_build().extensions {
+            return None;
+        }
+        let offered = connected.offers.iter();
+        let names: Vec<String> = offered
+            .filter(|offer| offer.package.is_ok_and(|p| p.code))
+            .map(|offer| shown(&offer.name))
+            .chain(
+                connected
+                    .received
+                    .iter()
+                    .filter(|m| has_rules_module(m))
+                    .map(|m| shown(&m.manifest.name)),
+            )
+            .collect();
+        let strings = &self.shell.as_ref()?.strings;
+        (!names.is_empty()).then(|| crate::lan_list::cannot_run_line(names.into_iter(), strings))
     }
 
     /// The line saying which mods the host will not send and why, `None` when it sends all.

@@ -49,6 +49,7 @@ pub mod redial;
 pub mod serve;
 pub mod server_mods;
 pub mod stats;
+pub mod venue;
 #[cfg(feature = "client")]
 pub mod weapon_sync;
 pub mod wire;

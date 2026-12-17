@@ -575,7 +575,7 @@ names resolves, so a mod that carries a title's Detonator data turns the mode on
 **`[mod] network-races`** (absent: `true`) says whether a LAN or online race may list the mod
 ("Network races" below). With it `false`, the mod serves single-player races only: it is never
 listed or mounted in a network race (`oag_raceplay::Options::network`), so a player with it on
-races one without it. A simulation module never runs in a network race in any case.
+races one without it.
 
 ## Saved picks: `mod_settings`
 
@@ -659,6 +659,12 @@ strings or pilots is not one.
   joiner's own copy is neither changed nor mounted. A server and online rooms send nothing.
 - **The race mounts the host's set** and the mods that are on and change no race, for that race
   only; the player's switches are not written.
+- **A LAN race runs the simulation modules of that set, an online race runs none**
+  ([ADR-0121](../architecture/adr/0121-a-network-race-runs-its-mods-code-and-online-play-leaves-it-out.md)),
+  a module the host sent included. They run under the host's `sim` picks; `view` rows are each
+  player's own. A build without the module host (the web page, iOS) cannot join a LAN race with
+  such a mod: the list says `THIS BUILD CANNOT RUN MOD CODE` and names it. There is no switch for
+  online races ([what the sandbox stops](../architecture/wasm-extensions/sandbox.md)).
 - **A recording of the race lists the same entries** and replays the same way on a machine that
   has them installed, on or off. A single-player recording lists the mods that change its load
   (`network-races = false` ones too) and those whose module ran, not a track or campaign it did not
@@ -846,7 +852,8 @@ mods on wasmtime's Pulley interpreter instead of Cranelift, to compare the two; 
 implies `extensions`, and the load logs the engine at `debug`. A build without it runs no module, and its boot log says so for
 each mod that ships one.
 The manifest is read with the others; the `.wasm` is opened only by the race that
-runs it. No module runs in an original campaign or a network race. A race running a
+runs it, and one over 1 MiB is refused. No module runs in an original campaign or an online
+race; a LAN race runs the host's. A race running a
 module is MODDED: it records its inputs, and the replay header names each module with its
 SHA-256, but sets no ghost. Every replay also lists each mod that was on, data-only ones included,
 and playing it with other mods on names the difference ([replay file](../formats/replay-file.md),

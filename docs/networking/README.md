@@ -72,7 +72,9 @@ model):
    "the player step still runs once" consequence no longer holds.
 6. **Mods may change anything**, simulation and race modes included. The
    server advertises its rules and content fingerprint and the client shows it
-   on join. Mod code arriving through a lobby is never auto-run.
+   on join. Mod code arriving through a lobby is never auto-run. Since 2026-12-17 a LAN race runs
+   its mods' simulation modules and an online race does not
+   ([ADR-0121](../architecture/adr/0121-a-network-race-runs-its-mods-code-and-online-play-leaves-it-out.md)).
 
 ## Open, gated on measurement: remote craft, rolled back or interpolated
 

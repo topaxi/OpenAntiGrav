@@ -291,7 +291,9 @@ fn a_server_folder_holds_off_mods_never_mounts_code_and_is_left_as_it_was() {
         write(&root.join(mod_dir), "ext/r.wasm", "not run");
     }
     let before = contents(&root);
-    let (server, left) = oag_net::server_mods::ServerMods::load(&root).unwrap();
+    let (server, left) =
+        oag_net::server_mods::ServerMods::load(&root, oag_net::venue::Venue::Online.modules())
+            .unwrap();
     assert_eq!(left.failed, Vec::<String>::new());
     assert_eq!(left.code, ["Test (test.code)"]);
     let ids: Vec<String> = server.race_mods(TITLE).into_iter().map(|m| m.id).collect();

@@ -49,7 +49,7 @@ fn held(stick_x: f32) -> oag_gameplay::InputSnapshot {
     }
 }
 
-/// The example mod's rules module, as `oag_game::mod_extensions::sources` builds it.
+/// The example mod's rules module, as `oag_raceplay::race_mods::modules::sources` builds it.
 fn wall_penalty() -> Option<race::extensions::Source> {
     let manifest = oag_testdata::exact(&format!("{MOD}/oag-mod.toml"))?;
     let module = oag_mod::Mod::open(manifest.parent().unwrap()).expect("the example mod opens");

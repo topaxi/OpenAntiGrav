@@ -14,11 +14,13 @@
 use std::sync::Arc;
 
 use oag_net::race_mods::{Installed, overall_hash};
+use oag_net::venue::Venue;
 use oag_net::wire::RaceParams;
 use oag_net::wire::online::Edition;
+use oag_raceplay::race_mods::modules::{listed_picks, options_of};
 use oag_raceplay::race_mods::mounting::{
-    Identity, Missing, changes_a_load, changes_a_race, changes_a_sim, entry, found, layering_of,
-    race_candidates, race_layering, whole_hash,
+    Identity, Missing, Modules, Mount, changes_a_load, changes_a_race, changes_a_sim, entry, found,
+    has_rules_module, layering_of, race_candidates, race_mount, whole_hash,
 };
 use oag_replay::{ActiveMod, ContentHash, Header, RaceMod};
 use oag_source::layers::{Layering, slug_of};
@@ -35,6 +37,8 @@ pub struct RaceFacts {
     pub installed: Vec<Installed>,
     /// The whole-mod hashes of those in [`Self::mods`] that run code.
     pub runs_code: Vec<ContentHash>,
+    /// The whole-mod hashes of the installed ones whose module this build cannot run.
+    pub cannot_run: Vec<ContentHash>,
 }
 
 impl RaceFacts {
@@ -45,13 +49,24 @@ impl RaceFacts {
     }
 }
 
+/// A network race as [`Mods::race_mount`] is asked for it.
+#[derive(Debug, Clone, Copy)]
+pub struct NetMount<'a> {
+    /// The title's name (`oag_title::Title::name`).
+    pub title: &'a str,
+    /// The mods the race lists.
+    pub listed: &'a [RaceMod],
+    /// The mods a LAN host sent for this race: further candidates.
+    pub received: &'a [oag_mod::Mod],
+    /// Whether the race runs their modules ([`Venue::modules`]).
+    pub modules: Modules,
+    /// This machine's own picks, for the rows only its picture reads.
+    pub picks: &'a ModSettings,
+}
+
 /// `m`'s entry, with the sim picks of `picks` that are not the default.
 fn entry_of(m: &oag_mod::Mod, picks: &ModSettings) -> RaceMod {
-    let picks = crate::mod_extensions::options_of(m, picks)
-        .identity()
-        .map(|(row, pick)| (u8::try_from(row).unwrap_or(u8::MAX), pick))
-        .collect();
-    entry(m, picks)
+    entry(m, listed_picks(&options_of(m, picks)))
 }
 
 impl Mods {
@@ -71,6 +86,9 @@ impl Mods {
                 id: m.manifest.id.clone(),
                 whole: whole_hash(m),
             });
+            if has_rules_module(m) && !self.limits.extensions {
+                facts.cannot_run.push(whole_hash(m));
+            }
             if self.is_disabled(&m.manifest.id) {
                 continue;
             }
@@ -80,6 +98,15 @@ impl Mods {
             }
             facts.mods.push(entry);
         }
+        facts
+    }
+
+    /// [`Self::race_facts`] for a race hosted on the LAN, which runs its mods' modules: a mod
+    /// whose module this build cannot run is not raced, so it is not listed.
+    #[must_use]
+    pub fn lan_facts(&self, title: &str, picks: &ModSettings) -> RaceFacts {
+        let mut facts = self.race_facts(title, picks);
+        facts.mods.retain(|m| !facts.cannot_run.contains(&m.whole));
         facts
     }
 
@@ -93,7 +120,11 @@ impl Mods {
             content: facts.content(),
             mods: facts.mods,
             installed: facts.installed,
-            runs_code: facts.runs_code,
+            // Those a lobby is to leave out of a room, and tell its creator of.
+            runs_code: match Venue::Online.modules() {
+                Modules::Run => Vec::new(),
+                Modules::LeaveOut => facts.runs_code,
+            },
             build: oag_net::BUILD_VERSION.to_string(),
         }
     }
@@ -106,30 +137,70 @@ impl Mods {
     ///
     /// [`Missing`], naming each listed mod that is not installed.
     pub fn race_layering(&self, title: &str, listed: &[RaceMod]) -> Result<Layering, Missing> {
-        self.race_layering_with(title, listed, &[])
+        let mount = NetMount {
+            title,
+            listed,
+            received: &[],
+            modules: Modules::LeaveOut,
+            picks: &ModSettings::new(),
+        };
+        self.race_mount(&mount).map(|mount| mount.layering)
     }
 
-    /// [`Self::race_layering`] with `received`, the mods a LAN host sent for this race, as
-    /// further candidates. They are no part of this machine's own set: nothing else here
-    /// ever sees them.
+    /// What this machine mounts for a network race: the layers of [`Self::race_layering`] and
+    /// the modules the race runs. The received mods are no part of this machine's own set:
+    /// nothing else here ever sees them.
     ///
     /// # Errors
     ///
     /// [`Missing`], naming each listed mod that is neither installed nor received.
-    pub fn race_layering_with(
+    pub fn race_mount(&self, race: &NetMount<'_>) -> Result<Mount, Missing> {
+        let slug = slug_of(race.title);
+        let mut candidates = self.race_candidates(&slug);
+        candidates.extend(race_candidates(race.received.iter(), &slug));
+        race_mount(
+            &candidates,
+            race.listed,
+            self.player().filter(|m| !changes_a_race(m)),
+            race.modules,
+            race.picks,
+        )
+    }
+
+    /// Refuses a race whose module this build cannot run: without it the race would be another
+    /// one than the host's.
+    ///
+    /// # Errors
+    ///
+    /// The mods of `listed` that carry a module, by name, in a build with no module host.
+    pub fn refuse_unrunnable(
         &self,
         title: &str,
         listed: &[RaceMod],
         received: &[oag_mod::Mod],
-    ) -> Result<Layering, Missing> {
+    ) -> anyhow::Result<()> {
+        if self.limits.extensions {
+            return Ok(());
+        }
         let slug = slug_of(title);
-        let mut candidates = self.race_candidates(&slug);
-        candidates.extend(race_candidates(received.iter(), &slug));
-        race_layering(
-            &candidates,
-            listed,
-            self.player().filter(|m| !changes_a_race(m)),
-        )
+        let coded: Vec<ContentHash> = self
+            .race_candidates(&slug)
+            .into_iter()
+            .chain(race_candidates(received.iter(), &slug))
+            .filter(|m| has_rules_module(m))
+            .map(whole_hash)
+            .collect();
+        let names: Vec<String> = listed
+            .iter()
+            .filter(|m| coded.contains(&m.whole))
+            .map(RaceMod::label)
+            .collect();
+        anyhow::ensure!(
+            names.is_empty(),
+            "this build cannot run mod code, which the race has: {}",
+            names.join(", ")
+        );
+        Ok(())
     }
 
     /// The installed race mods for the title named `title`, on or off: what a LAN host packs
@@ -275,12 +346,21 @@ pub fn mount_for_replay(
     Ok(())
 }
 
-/// [`Mods::race_layering`] of `params`' race over the mods `switches` see: what every machine
-/// of a network race loads with.
+/// What a race this machine hosts for a lobby's room mounts, out of the mods `switches` see.
 ///
 /// # Errors
 ///
 /// The mods will not open, or [`Missing`].
-pub fn layering_for(switches: &settings::Mods, params: &RaceParams) -> anyhow::Result<Layering> {
-    Ok(Mods::load(switches)?.race_layering(&params.title, &params.mods)?)
+pub fn hosted_mount(
+    switches: &settings::Mods,
+    params: &RaceParams,
+    modules: Modules,
+) -> anyhow::Result<Mount> {
+    Ok(Mods::load(switches)?.race_mount(&NetMount {
+        title: &params.title,
+        listed: &params.mods,
+        received: &[],
+        modules,
+        picks: &ModSettings::new(),
+    })?)
 }

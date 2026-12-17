@@ -49,6 +49,10 @@ mod reply;
 /// (`determinism-and-state.md`, "Fuel, not time").
 pub const FUEL_PER_TICK: u64 = 200_000;
 
+/// The largest module compiled: a LAN host can send one, and what a compile takes grows with
+/// it (`sandbox.md`, "Compiling"). Chosen: the largest module this project ships is 12 KB.
+pub const MAX_MODULE_BYTES: usize = 1 << 20;
+
 /// How many instances may be live at once across the process. One per running module
 /// call; a race has at most a handful. Chosen.
 const POOL_INSTANCES: u32 = 64;
@@ -127,6 +131,8 @@ fn build_engine(pulley: bool) -> Result<Engine, LoadError> {
 pub enum LoadError {
     /// wasmtime refused the configuration.
     Engine(String),
+    /// More bytes than [`MAX_MODULE_BYTES`].
+    TooLarge(usize),
     /// Not a valid module under the deterministic subset (SIMD, threads, ...).
     Compile(String),
     /// An import outside the `oag` namespace, or one the host does not provide.
@@ -158,6 +164,9 @@ impl std::fmt::Display for LoadError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Engine(e) => write!(f, "the wasm engine: {e}"),
+            Self::TooLarge(bytes) => {
+                write!(f, "is {bytes} bytes, over the limit of {MAX_MODULE_BYTES}")
+            }
             Self::Compile(e) => write!(f, "does not compile: {e}"),
             Self::Import(e) => write!(f, "imports {e}; only the `oag` namespace exists"),
             Self::Export(e) => write!(f, "export {e}"),
@@ -258,24 +267,31 @@ pub struct Log {
 }
 
 impl Log {
-    fn write(&mut self, level: i32, text: Option<&[u8]>) {
+    /// Keeps `text`, at most [`MAX_LOG_BYTES`] of a line that was longer when `cut`.
+    fn write(&mut self, level: i32, text: Option<&[u8]>, cut: bool) {
         let kept = u8::try_from(level)
             .ok()
             .filter(|level| (1..=5).contains(level))
-            .zip(text.and_then(|bytes| std::str::from_utf8(bytes).ok()));
+            .zip(text.and_then(|bytes| readable(bytes, cut)));
         match kept {
-            Some((level, text)) if self.lines.len() < MAX_LOG_LINES => {
-                let mut end = text.len().min(MAX_LOG_BYTES);
-                while !text.is_char_boundary(end) {
-                    end -= 1;
-                }
-                self.lines.push(LogLine {
-                    level,
-                    text: text[..end].to_string(),
-                });
-            }
+            Some((level, text)) if self.lines.len() < MAX_LOG_LINES => self.lines.push(LogLine {
+                level,
+                text: text.to_string(),
+            }),
             _ => self.dropped = self.dropped.saturating_add(1),
         }
+    }
+}
+
+/// `bytes` as text, `None` when they are not UTF-8. Of a line that was `cut`, a character the
+/// cut went through is left off.
+fn readable(bytes: &[u8], cut: bool) -> Option<&str> {
+    match std::str::from_utf8(bytes) {
+        Ok(text) => Some(text),
+        Err(e) if cut && e.error_len().is_none() => {
+            std::str::from_utf8(&bytes[..e.valid_up_to()]).ok()
+        }
+        Err(_) => None,
     }
 }
 
@@ -380,6 +396,46 @@ fn returns_a_word(name: &str, func: &wasmtime::FuncType) -> Result<(), LoadError
     }
 }
 
+/// The functions a guest can call, all of them: those of [`IMPORTS`]. None tells the time,
+/// starts a thread or reaches a file, so a guest has nothing to time itself or the host with.
+fn host_functions(engine: &Engine) -> Result<Linker<HostData>, LoadError> {
+    let mut linker: Linker<HostData> = Linker::new(engine);
+    linker
+        .func_wrap(
+            NAMESPACE,
+            RNG_NEXT,
+            |mut caller: wasmtime::Caller<'_, HostData>| match caller.data_mut().rng.as_mut() {
+                Some(rng) => Ok(rng.next_u32() as i32),
+                None => Err(wasmtime::Error::msg(
+                    "`oag.rng_next` has no stream in this call",
+                )),
+            },
+        )
+        .map_err(|e| LoadError::Start(format!("{e:#}")))?;
+    linker
+        .func_wrap(
+            NAMESPACE,
+            LOG,
+            |mut caller: wasmtime::Caller<'_, HostData>, level: i32, ptr: i32, len: i32| {
+                let range = (ptr as u32 as usize).checked_add(len as u32 as usize);
+                // No more than a line keeps is copied: a call costs the guest the same fuel
+                // whatever length it names.
+                let bytes = caller
+                    .get_export("memory")
+                    .and_then(wasmtime::Extern::into_memory)
+                    .zip(range)
+                    .and_then(|(memory, end)| {
+                        let line = memory.data(&caller).get(ptr as u32 as usize..end)?;
+                        Some(line[..line.len().min(MAX_LOG_BYTES)].to_vec())
+                    });
+                let cut = len as u32 as usize > MAX_LOG_BYTES;
+                caller.data_mut().log.write(level, bytes.as_deref(), cut);
+            },
+        )
+        .map_err(|e| LoadError::Start(format!("{e:#}")))?;
+    Ok(linker)
+}
+
 impl Module {
     /// Compiles and checks `wasm`. Builds the process's engine on the first call.
     ///
@@ -387,6 +443,10 @@ impl Module {
     ///
     /// Anything in [`LoadError`].
     pub fn compile(wasm: &[u8], limits: Limits) -> Result<Self, LoadError> {
+        // Before the engine sees a byte: what a compile costs grows with the module.
+        if wasm.len() > MAX_MODULE_BYTES {
+            return Err(LoadError::TooLarge(wasm.len()));
+        }
         if limits.memory_pages == 0 || limits.memory_pages > MAX_MEMORY_PAGES {
             return Err(LoadError::Limits(format!(
                 "memory_pages {} is not in 1..={MAX_MEMORY_PAGES}",
@@ -450,39 +510,7 @@ impl Module {
                 (None, _) => return Err(LoadError::Export(format!("`{name}` is missing"))),
             }
         }
-        let mut linker: Linker<HostData> = Linker::new(engine);
-        linker
-            .func_wrap(
-                NAMESPACE,
-                RNG_NEXT,
-                |mut caller: wasmtime::Caller<'_, HostData>| match caller.data_mut().rng.as_mut() {
-                    Some(rng) => Ok(rng.next_u32() as i32),
-                    None => Err(wasmtime::Error::msg(
-                        "`oag.rng_next` has no stream in this call",
-                    )),
-                },
-            )
-            .map_err(|e| LoadError::Start(format!("{e:#}")))?;
-        linker
-            .func_wrap(
-                NAMESPACE,
-                LOG,
-                |mut caller: wasmtime::Caller<'_, HostData>, level: i32, ptr: i32, len: i32| {
-                    let range = (ptr as u32 as usize).checked_add(len as u32 as usize);
-                    let bytes = caller
-                        .get_export("memory")
-                        .and_then(wasmtime::Extern::into_memory)
-                        .zip(range)
-                        .and_then(|(memory, end)| {
-                            memory
-                                .data(&caller)
-                                .get(ptr as u32 as usize..end)
-                                .map(<[u8]>::to_vec)
-                        });
-                    caller.data_mut().log.write(level, bytes.as_deref());
-                },
-            )
-            .map_err(|e| LoadError::Start(format!("{e:#}")))?;
+        let linker = host_functions(engine)?;
         let pre = linker
             .instantiate_pre(&module)
             .map_err(|e| LoadError::Start(format!("{e:#}")))?;

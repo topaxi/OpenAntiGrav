@@ -129,6 +129,7 @@ out to be wrong.
 | [0118](0118-a-lan-host-sends-its-race-mods.md) | A LAN host sends its race mods to a joiner that lacks them | **Accepted** (2026-12-16); asked first, licence-gated, kept outside the player's mods; servers and online rooms send nothing (ADR-0117 decision 5); decision 6 superseded by [ADR-0119](0119-a-network-race-takes-only-the-same-mod-and-keeps-none-it-was-sent.md) |
 | [0119](0119-a-network-race-takes-only-the-same-mod-and-keeps-none-it-was-sent.md) | A network race takes only the same mod, and keeps none it was sent | **Accepted** (2026-12-16); whole-mod hash for LAN, server and online rooms; a received mod is held in memory only |
 | [0120](0120-a-server-room-races-the-mods-its-creator-has-on.md) | A server room races the mods its creator has on | **Accepted** (2026-12-16); the server's `--mods` folder is what it can race, matched file for file, refused when missing or different; supersedes ADR-0117 decision 2 |
+| [0121](0121-a-network-race-runs-its-mods-code-and-online-play-leaves-it-out.md) | A network race runs its mods' code, and online play leaves it out | **Accepted** (2026-12-17); one path for every network race, on for LAN, off online by one constant that is no setting; supersedes ADR-0103 decision 6 |
 
 ## Format
 

@@ -18,6 +18,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use oag_game::mods::Mods;
+use oag_game::mods::race_mods::NetMount;
 use oag_game::net_play::{NetPlay, Pending};
 use oag_game::settings;
 use oag_gameplay::InputSnapshot;
@@ -25,6 +26,7 @@ use oag_net::discovery::{Browser, Compat, Local, compat};
 use oag_net::lan::{Config, Hosted, Phase};
 use oag_net::mod_share::{Progress, Shelf, ask, receive};
 use oag_net::race_mods::lacking;
+use oag_net::venue::Venue;
 use oag_net::wire::RaceParams;
 use oag_raceplay::Race;
 use oag_replay::verify::Desync;
@@ -32,8 +34,8 @@ use oag_replay::{Replay, Verifier};
 use oag_tables::weapons::Weapon;
 use oag_ui::language::StringTable;
 
-const IMAGE: &str = "pulse-psp-eu.chd";
-const TITLE: &str = "Wipeout Pulse";
+pub(crate) const IMAGE: &str = "pulse-psp-eu.chd";
+pub(crate) const TITLE: &str = "Wipeout Pulse";
 const TRACK: &str = "Data\\Environments\\01_Track\\track.vex";
 const ID: &str = "oag.rebalance";
 /// The least the race runs. Both seats are bot-flown from each client's own prediction, which
@@ -67,7 +69,7 @@ fn mods(base: &Path, on: bool) -> Mods {
     Mods::load_from(&[base.to_path_buf()], &switches).unwrap()
 }
 
-fn free_udp_port() -> u16 {
+pub(crate) fn free_udp_port() -> u16 {
     UdpSocket::bind(("127.0.0.1", 0))
         .expect("a free port")
         .local_addr()
@@ -76,7 +78,7 @@ fn free_udp_port() -> u16 {
 }
 
 /// What `lan.rs` hands `Hosted`, for an Eliminator.
-fn hosting(host_mods: &Mods, source: &str, discovery_port: u16) -> Config {
+pub(crate) fn hosting(host_mods: &Mods, source: &str, discovery_port: u16) -> Config {
     let facts = host_mods.race_facts(TITLE, &Default::default());
     let params = RaceParams {
         title: TITLE.to_string(),
@@ -95,8 +97,14 @@ fn hosting(host_mods: &Mods, source: &str, discovery_port: u16) -> Config {
         mods: facts.mods.clone(),
         ..RaceParams::default()
     };
-    let layering = host_mods
-        .race_layering(TITLE, &params.mods)
+    let mount = host_mods
+        .race_mount(&NetMount {
+            title: TITLE,
+            listed: &params.mods,
+            received: &[],
+            modules: Venue::Lan.modules(),
+            picks: &Default::default(),
+        })
         .expect("the host has its own mods");
     Config {
         source: source.to_string(),
@@ -107,13 +115,13 @@ fn hosting(host_mods: &Mods, source: &str, discovery_port: u16) -> Config {
         platform: "PSP".to_string(),
         build: oag_net::BUILD_VERSION.to_string(),
         content: facts.content(),
-        layering: Some(layering),
+        mount: Some(mount),
         discovery_port,
         share: None,
     }
 }
 
-fn found(browser: &mut Browser) -> oag_net::discovery::Found {
+pub(crate) fn found(browser: &mut Browser) -> oag_net::discovery::Found {
     let until = Instant::now() + Duration::from_secs(20);
     loop {
         if let Some(host) = browser.poll().into_iter().next() {
@@ -124,7 +132,7 @@ fn found(browser: &mut Browser) -> oag_net::discovery::Found {
     }
 }
 
-fn welcome(pending: &mut Pending, until: Instant) -> NetPlay {
+pub(crate) fn welcome(pending: &mut Pending, until: Instant) -> NetPlay {
     loop {
         if let Some(net) = pending.poll().expect("welcomed") {
             return net;
@@ -135,13 +143,15 @@ fn welcome(pending: &mut Pending, until: Instant) -> NetPlay {
 }
 
 /// Loads as the game's launch does (`NetPlay::race_options`) and says it is ready.
-fn load(net: &NetPlay, mods: &Mods, source: &str) -> Box<Race> {
+pub(crate) fn load(net: &NetPlay, mods: &Mods, source: &str) -> Box<Race> {
     let options = oag_raceplay::Options {
         source: source.to_string(),
         no_effects: true,
         ..oag_raceplay::Options::default()
     };
-    let options = net.race_options(options, mods).expect("the race's options");
+    let options = net
+        .race_options(options, mods, &Default::default())
+        .expect("the race's options");
     let loaded = oag_raceplay::load_sim(&options).expect("loads");
     let mut view = oag_raceplay::ViewSetup::headless_on(&options, &loaded.circuit);
     view.active_mods = loaded.active_mods;
@@ -185,7 +195,8 @@ fn a_joiner_with_the_hosts_mod_off_races_it_with_the_hosts_values_and_keeps_it_o
     let discovery = free_udp_port();
     let (hosted, own) =
         Hosted::spawn(hosting(&host_mods, &source, discovery)).expect("hosts the race");
-    let mut host_pending = Pending::new(Box::new(own), "ada", "", "", true, "host", None);
+    let mut host_pending =
+        Pending::new(Box::new(own), "ada", "", "", true, "host", None).at(Venue::Lan);
 
     // The LAN list's check, from the real advert.
     let mut browser = Browser::on(discovery).expect("browser");
@@ -213,7 +224,8 @@ fn a_joiner_with_the_hosts_mod_off_races_it_with_the_hosts_values_and_keeps_it_o
 
     let link = oag_net::wt::connect(&format!("127.0.0.1:{}", hosted.port()), advert.hash)
         .expect("connects");
-    let mut joiner_pending = Pending::new(Box::new(link), "bob", "", "", true, "joiner", None);
+    let mut joiner_pending =
+        Pending::new(Box::new(link), "bob", "", "", true, "joiner", None).at(Venue::Lan);
     let until = Instant::now() + Duration::from_secs(20);
     while hosted.status().names.len() < 2 {
         let _ = host_pending.poll();
@@ -387,7 +399,7 @@ fn run(replay: &Replay, options: &oag_raceplay::Options) -> (Box<Race>, Result<u
 /// list, and the path with no mods of its own (`oag-server`, the lobby's referee) refuses them.
 fn the_host_thread_loads_the_listed_mods_and_a_server_refuses_them(host_mods: &Mods, source: &str) {
     let config = hosting(host_mods, source, 0);
-    let (race, _) = oag_net::race::load_with(&config.params, source, config.layering)
+    let (race, _) = oag_net::race::load_with(&config.params, source, config.mount)
         .expect("the host thread's load");
     assert_eq!(four(&race), [0.2, 5.0, 0.6, 2.5]);
     let refused = oag_net::race::load(&config.params, source)
@@ -414,7 +426,8 @@ fn a_joiner_without_the_hosts_mod_is_told_its_name() {
     let discovery = free_udp_port();
     let (hosted, own) =
         Hosted::spawn(hosting(&host_mods, &source, discovery)).expect("hosts the race");
-    let mut host_pending = Pending::new(Box::new(own), "ada", "", "", true, "host", None);
+    let mut host_pending =
+        Pending::new(Box::new(own), "ada", "", "", true, "host", None).at(Venue::Lan);
     let mut browser = Browser::on(discovery).expect("browser");
     let advert = found(&mut browser).advert;
 
@@ -439,7 +452,8 @@ fn a_joiner_without_the_hosts_mod_is_told_its_name() {
     // A joiner that connects anyway (`--connect`) is refused by name at the welcome.
     let link = oag_net::wt::connect(&format!("127.0.0.1:{}", hosted.port()), advert.hash)
         .expect("connects");
-    let mut pending = Pending::new(Box::new(link), "bob", "", "", true, "joiner", None);
+    let mut pending =
+        Pending::new(Box::new(link), "bob", "", "", true, "joiner", None).at(Venue::Lan);
     let until = Instant::now() + Duration::from_secs(20);
     while hosted.status().names.len() < 2 {
         let _ = host_pending.poll();
@@ -450,7 +464,11 @@ fn a_joiner_without_the_hosts_mod_is_told_its_name() {
     hosted.start();
     let joiner = welcome(&mut pending, Instant::now() + Duration::from_secs(180));
     let why = joiner
-        .race_options(oag_raceplay::Options::default(), &joiner_mods)
+        .race_options(
+            oag_raceplay::Options::default(),
+            &joiner_mods,
+            &Default::default(),
+        )
         .expect_err("refused")
         .to_string();
     assert!(why.contains("(oag.rebalance)"), "{why}");
@@ -458,7 +476,7 @@ fn a_joiner_without_the_hosts_mod_is_told_its_name() {
 
 /// Asks the host for what `joiner_mods` cannot mount and takes it, as the JOIN GAME screen
 /// does once the player has said yes.
-fn take_the_hosts_mods(
+pub(crate) fn take_the_hosts_mods(
     hosted: &Hosted,
     advert: &oag_net::discovery::Advert,
     joiner_mods: &Mods,
@@ -543,7 +561,8 @@ fn race_with_the_hosts_copy(joiner_base: &Path, expected_line: &str) {
         host_mods.installed_race_mods(TITLE),
     ));
     let (hosted, own) = Hosted::spawn(config).expect("hosts the race");
-    let mut host_pending = Pending::new(Box::new(own), "ada", "", "", true, "host", None);
+    let mut host_pending =
+        Pending::new(Box::new(own), "ada", "", "", true, "host", None).at(Venue::Lan);
     let mut browser = Browser::on(discovery).expect("browser");
     let advert = found(&mut browser).advert;
 
@@ -567,8 +586,9 @@ fn race_with_the_hosts_copy(joiner_base: &Path, expected_line: &str) {
             .collect::<Vec<_>>(),
         [ID]
     );
-    let mut joiner_pending =
-        Pending::new(Box::new(link), "bob", "", "", true, "joiner", None).with_received(received);
+    let mut joiner_pending = Pending::new(Box::new(link), "bob", "", "", true, "joiner", None)
+        .at(Venue::Lan)
+        .with_received(received);
     let until = Instant::now() + Duration::from_secs(20);
     while hosted.status().names.len() < 2 {
         let _ = host_pending.poll();
@@ -605,7 +625,11 @@ fn race_with_the_hosts_copy(joiner_base: &Path, expected_line: &str) {
     }
     // A reload of this race, in this process, still has the received mod.
     let reloaded = joiner
-        .race_options(oag_raceplay::Options::default(), &joiner_mods)
+        .race_options(
+            oag_raceplay::Options::default(),
+            &joiner_mods,
+            &Default::default(),
+        )
         .expect("the connection still holds what it was sent");
     assert!(reloaded.race_layering.is_some());
     eprintln!(

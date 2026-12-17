@@ -32,7 +32,9 @@ use oag_gameplay::InputSnapshot;
 use oag_net::client::{Client, Phase, Stats, Welcome};
 use oag_net::redial::{Dialer, Identity, Redial};
 use oag_net::stats::{Collector, NetStats};
+use oag_net::venue::Venue;
 use oag_net::wire::RaceParams;
+use oag_raceplay::race_mods::mounting::Modules;
 use oag_raceplay::{Options, Race};
 use rejoin::Rejoin;
 use web_time::{Duration, Instant};
@@ -103,6 +105,8 @@ pub struct NetPlay {
     record: RefCell<Record>,
     /// The mods the LAN host sent for its races ([`Pending::with_received`]).
     received: Vec<oag_mod::Mod>,
+    /// How this machine came to the race ([`Pending::at`]).
+    venue: Venue,
     /// Confirmed ticks whose state hash matched the server's, and those whose did not, since
     /// the join.
     hashes: Cell<(u32, u32)>,
@@ -145,6 +149,7 @@ pub struct Pending {
     /// See [`Self::with_received`].
     received: Vec<oag_mod::Mod>,
     received_installed: Vec<oag_net::race_mods::Installed>,
+    venue: Venue,
 }
 
 impl Pending {
@@ -169,7 +174,16 @@ impl Pending {
             dialer: None,
             received: Vec::new(),
             received_installed: Vec::new(),
+            venue: Venue::Online,
         }
+    }
+
+    /// Says how this machine came to the race, which decides whether its mods' modules run
+    /// ([`Venue::modules`]). A connection nobody says it of is an online one.
+    #[must_use]
+    pub fn at(mut self, venue: Venue) -> Self {
+        self.venue = venue;
+        self
     }
 
     /// The mods the LAN host sent for this race: further candidates for the race this
@@ -282,6 +296,7 @@ impl Pending {
             rejoin,
             record: RefCell::new(Record::default()),
             received,
+            venue: self.venue,
             hashes: Cell::new((0, 0)),
             closed: RefCell::new(None),
             #[cfg(not(target_arch = "wasm32"))]
@@ -375,16 +390,33 @@ impl NetPlay {
     /// `options` with everything the simulation reads replaced by the server's:
     /// the presentation (`source`, the DLC, the render switches) stays this
     /// machine's own. The race mounts the mods the server's race lists, found among those
-    /// `mods` sees installed, on or off, for this race only.
+    /// `mods` sees installed, on or off, for this race only, and runs their modules where the
+    /// race's venue does, under the host's picks; `picks` are this machine's, for what only its
+    /// picture reads.
     ///
     /// # Errors
     ///
     /// A mode, difficulty or scheme this build does not know, or a listed mod that is not
-    /// installed, by name.
-    pub fn race_options(&self, options: Options, mods: &crate::mods::Mods) -> Result<Options> {
+    /// installed or whose module this build cannot run, by name.
+    pub fn race_options(
+        &self,
+        options: Options,
+        mods: &crate::mods::Mods,
+        picks: &crate::settings::mod_settings::ModSettings,
+    ) -> Result<Options> {
         let server = oag_net::race::options(&self.welcome.params, &options.source)?;
         let params = &self.welcome.params;
-        let layering = mods.race_layering_with(&params.title, &params.mods, &self.received)?;
+        let modules = self.venue.modules();
+        if modules == Modules::Run {
+            mods.refuse_unrunnable(&params.title, &params.mods, &self.received)?;
+        }
+        let mount = mods.race_mount(&crate::mods::race_mods::NetMount {
+            title: &params.title,
+            listed: &params.mods,
+            received: &self.received,
+            modules,
+            picks,
+        })?;
         // A recording of this room's race lists what the room listed, not what is on here.
         let listed = params.mods.clone();
         let find_race_mods =
@@ -420,7 +452,10 @@ impl NetPlay {
             eliminator_rules: server.eliminator_rules,
             zone_stage: None,
             network: true,
-            race_layering: Some(layering),
+            race_layering: Some(mount.layering),
+            find_extensions: mount.modules,
+            recorded_mods: None,
+            campaign: false,
             find_race_mods: Some(find_race_mods),
             ..options
         })

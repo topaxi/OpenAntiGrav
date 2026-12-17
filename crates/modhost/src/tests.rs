@@ -763,6 +763,7 @@ fn the_view_commands_for_a_craft_land_and_for_an_empty_slot_or_out_of_range_are_
 }
 
 mod engines;
+mod hostile;
 
 mod log;
 

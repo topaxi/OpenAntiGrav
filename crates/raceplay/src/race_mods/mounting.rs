@@ -13,7 +13,8 @@ use oag_replay::{ContentHash, RaceMod};
 use oag_source::layers::{Layering, overrides_search_path};
 use sha2::{Digest, Sha256};
 
-use crate::extensions::Files;
+use super::modules::{SavedPicks, network_sources};
+use crate::extensions::{Files, Finder};
 
 /// The platform a texture pack of `format` is made for: PPSSPP's keys are the PSP's guest
 /// memory and PCSX2's the PS2's GS memory, and Pulse PS2 and Pulse PSP are one title.
@@ -431,8 +432,70 @@ pub fn race_candidates<'a>(
     found
 }
 
-/// The layers a network race that lists `listed` mounts: those mods, each found among
-/// `candidates` by whole-mod hash, with `others` (the mods that change no race).
+/// Whether a race runs the simulation modules of its mods.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Modules {
+    /// Every machine of the race runs them.
+    Run,
+    /// None does; the rest of each mod is mounted as it is.
+    #[default]
+    LeaveOut,
+}
+
+/// Whether `m` carries a rules module: code that every machine of a network race with `m` runs.
+/// A track's module is not one, since a network race flies no custom track.
+#[must_use]
+pub fn has_rules_module(m: &oag_mod::Mod) -> bool {
+    m.manifest
+        .extension
+        .as_ref()
+        .is_some_and(|e| e.rules.is_some())
+}
+
+/// What a network race's load takes from the race's mods.
+#[derive(Debug, Clone, Default)]
+pub struct Mount {
+    /// The layers its archives open with.
+    pub layering: Layering,
+    /// The simulation modules it runs, `None` where it runs none: nothing of a module is then
+    /// read or compiled.
+    pub modules: Option<Finder>,
+}
+
+/// What every machine of a network race that lists `listed` mounts: those mods, each found
+/// among `candidates` by whole-mod hash, with `others` (the mods that change no race), and the
+/// modules of the listed ones as `modules` says. `settings` gives this machine's picks on rows
+/// that only its picture reads.
+///
+/// # Errors
+///
+/// [`Missing`], naming each listed mod that is not among `candidates`.
+pub fn race_mount<'a>(
+    candidates: &[&'a oag_mod::Mod],
+    listed: &[RaceMod],
+    others: impl Iterator<Item = &'a oag_mod::Mod>,
+    modules: Modules,
+    settings: &SavedPicks,
+) -> Result<Mount, Missing> {
+    let mounted = found(candidates, Identity::Whole, listed, others)?;
+    let modules = (modules == Modules::Run).then(|| {
+        let with_code: Vec<oag_mod::Mod> = mounted
+            .iter()
+            .filter(|m| m.manifest.extension.is_some())
+            .map(|&m| m.clone())
+            .collect();
+        let (listed, settings) = (listed.to_vec(), settings.clone());
+        Finder(Arc::new(move || {
+            Ok(network_sources(&with_code, &listed, &settings))
+        }))
+    });
+    Ok(Mount {
+        layering: layering_of(&mounted).for_network(),
+        modules,
+    })
+}
+
+/// The layers of [`race_mount`] alone.
 ///
 /// # Errors
 ///
@@ -442,6 +505,12 @@ pub fn race_layering<'a>(
     listed: &[RaceMod],
     others: impl Iterator<Item = &'a oag_mod::Mod>,
 ) -> Result<Layering, Missing> {
-    let mounted = found(candidates, Identity::Whole, listed, others)?;
-    Ok(layering_of(&mounted).for_network())
+    race_mount(
+        candidates,
+        listed,
+        others,
+        Modules::LeaveOut,
+        &SavedPicks::new(),
+    )
+    .map(|mount| mount.layering)
 }

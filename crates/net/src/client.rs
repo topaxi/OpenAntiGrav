@@ -772,8 +772,9 @@ impl Client {
                 self.stats.hash_mismatches += 1;
                 log::error!(
                     "net: state hash disagrees with the server's after tick {}: a determinism \
-                     bug or different content",
-                    self.confirmed_tick
+                     bug or different content{}",
+                    self.confirmed_tick,
+                    running_modules(race)
                 );
             }
             self.note_confirmed(self.confirmed_tick);
@@ -991,5 +992,24 @@ impl std::fmt::Debug for Client {
             .field("phase", &self.phase)
             .field("confirmed_tick", &self.confirmed_tick)
             .finish_non_exhaustive()
+    }
+}
+
+/// The mods whose modules the race runs, for a line about a race gone wrong; empty for none.
+fn running_modules(race: &Race) -> String {
+    let ids: Vec<String> = race
+        .core
+        .sim
+        .extension_reports()
+        .into_iter()
+        .map(|r| match r.faulted {
+            Some((tick, _)) => format!("{} (off since tick {tick})", r.mod_id),
+            None => r.mod_id,
+        })
+        .collect();
+    if ids.is_empty() {
+        String::new()
+    } else {
+        format!(" (running the code of {})", ids.join(", "))
     }
 }

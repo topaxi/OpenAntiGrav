@@ -15,6 +15,38 @@ use oag_replay::RaceMod;
 use oag_ui::language::StringTable;
 use oag_ui_screens::join::Join;
 
+/// What this machine is, as the list compares a host with it.
+#[derive(Debug, Clone, Copy)]
+pub struct Here<'a> {
+    /// What discovery compares.
+    pub local: Local<'a>,
+    /// The whole-mod hashes of its installed mods whose module this build cannot run.
+    pub cannot_run: &'a [oag_replay::ContentHash],
+}
+
+/// The reason line for a host whose race runs mod code this build cannot, `None` for any other.
+#[must_use]
+pub fn unrunnable(here: &Here<'_>, host: &Advert, strings: &StringTable) -> Option<String> {
+    let mods: Vec<String> = host
+        .mods
+        .iter()
+        .filter(|m| here.cannot_run.contains(&m.whole))
+        .map(|m| m.name.to_uppercase())
+        .collect();
+    (!mods.is_empty()).then(|| cannot_run_line(mods.into_iter(), strings))
+}
+
+/// What a build with no module host says of the `names` it would have to run.
+#[must_use]
+pub fn cannot_run_line(names: impl Iterator<Item = String>, strings: &StringTable) -> String {
+    let (id, english) = crate::mods::words::NO_EXTENSIONS;
+    format!(
+        "{}: {}",
+        strings.get_or_fallback(id, english),
+        names.collect::<Vec<_>>().join(", ")
+    )
+}
+
 /// The reason line for the mods a host lists that this machine cannot mount: first those it
 /// has another version of, each by name, id and the host's version, then those it lacks, by
 /// name and id.
@@ -171,10 +203,23 @@ pub fn state_word(state: Compat, strings: &StringTable) -> String {
 pub fn fill(
     screen: &mut Join,
     hosts: &[Advert],
-    local: &Local<'_>,
+    here: &Here<'_>,
     strings: &StringTable,
 ) -> Vec<Compat> {
-    let states: Vec<Compat> = hosts.iter().map(|host| compat(local, host)).collect();
+    let local = &here.local;
+    // A race this build cannot run is dimmed like any other difference in the mods.
+    let cannot: Vec<Option<String>> = hosts
+        .iter()
+        .map(|host| unrunnable(here, host, strings))
+        .collect();
+    let states: Vec<Compat> = hosts
+        .iter()
+        .zip(&cannot)
+        .map(|(host, cannot)| match cannot {
+            Some(_) => Compat::OtherContent,
+            None => compat(local, host),
+        })
+        .collect();
     screen.set_seats(
         hosts
             .iter()
@@ -203,17 +248,23 @@ pub fn fill(
         hosts
             .iter()
             .zip(&states)
-            .map(|(host, state)| {
+            .zip(&cannot)
+            .map(|((host, state), cannot)| {
                 // A joinable host says its circuit; the others, why they cannot be joined.
                 let lacked = lacking(&host.mods, local.installed);
-                reason(*state, &lacked, strings)
+                cannot
+                    .clone()
+                    .or_else(|| reason(*state, &lacked, strings))
                     .or_else(|| Some(host.track.to_uppercase()).filter(|t| !t.is_empty()))
             })
             .collect(),
         hosts
             .iter()
             .zip(&states)
-            .map(|(host, state)| *state != Compat::Joinable && !fetchable(local, host))
+            .zip(&cannot)
+            .map(|((host, state), cannot)| {
+                cannot.is_some() || (*state != Compat::Joinable && !fetchable(local, host))
+            })
             .collect(),
     );
     states
