@@ -177,6 +177,7 @@ characters) and that suffix, so a release's game and server report the same
 The `server` job runs `scripts/package-server.sh <version> dist`, which builds a
 static musl binary with `scripts/build-server-portable.sh musl` and stages
 `mods/`, the licences and `packaging/server/README.md` under one top directory.
+musl's notice, which the static binary owes, is copied from zig into `licences/`.
 `ring`'s C is compiled by zig, downloaded at a pinned version and checksum. The
 job checks `ldd`, the build string and `check-leakage.py --dir`. A manual run
 builds it too; a nightly does not.
