@@ -944,7 +944,8 @@ eight craft. 2048's circuit is slow (a lap is about 4,000 ticks).
 
 Leavers, Pulse PSP, same setup (the leaver's seat is dropped by the server after the 8 s silence): the joiner killed (SIGKILL, no close frame) at tick 600 and, in
 another run, the owner killed: the race ended `every person has finished` when the remaining person
-crossed the line (tick ~2800), 0 bad hashes on the survivor, the leaver's craft on the board unfinished.
+crossed the line (tick ~2800), 0 bad hashes on the survivor, the leaver's craft on the board unfinished (`rooms::tests::after_race::the_board_reaches_every_member_with_the_room_afterwards`
+pins the room `Open` once the race is reported over).
 
 ### Tests
 
@@ -1890,8 +1891,8 @@ reads a confirm time of 500 ms. Such figures are the harness's, not the network'
   (3 s after the kill, twice, and 33 s after it, once, the race still running). After the race had ended it read
   `YOUR RACE IS OVER` and went to the lobby. The other client did not stall.
 - **Phone Wi-Fi off for 14 s** (HD): the picture froze with no RECONNECTING overlay; 18 s after Wi-Fi returned the
-  client redialled by itself, took its craft back and finished 8th. Seen once. The overlay waits for the link to be
-  declared lost, which the QUIC idle timeout does at about 30 s.
+  client redialled by itself, took its craft back and finished 8th. Seen once. The overlay then waited for the link to
+  be declared lost, which the QUIC idle timeout does at about 30 s (part 17 shows it on silence).
 - **SIGTERM during a race** (Eliminator): `oag-server status` read `closing: no new race starts`, a new client read
   `this server is closing: no new race can start`, the race ran to its finish with both boards matching the server's,
   the players read `THE LOBBY CLOSED` and the lobby exited. `status` then read `stopped`.
@@ -1933,8 +1934,9 @@ share a room whose race their machine cannot load. The client answers this alone
   `waiting for: NAME`.
 - **Ship variant.** Plain HD loads a seat flying a Fury variant without complaint and races it
   differently: with `Triakis_c1` the state differs from the disc's at tick 0, with `Feisar_c1` not
-  until tick 272 (measured by `extract_ground_truth::plain_hd_and_fury_race_alike_on_the_circuits_they_share`
-  and one probe of each variant on the first circuit). The boot records the variants a source does not
+  until tick 272 (seen once, a one-off probe of each variant with two seats on the install's last
+  circuit; `extract_ground_truth::plain_hd_and_fury_race_alike_on_the_circuits_they_share` asserts
+  that a `_c1` seat diverges). The boot records the variants a source does not
   ship (`catalogue::Team::absent_variants`, all 24 on plain HD, none on the Fury disc, 2048, Omega,
   Pulse or Pure), and the same hold applies when anybody in the room flies one, this player included.
   The line is `DIFFERENT MODS OR CONTENT`. **A fresh Fury profile flies `Assegai_c1`** (the chosen
@@ -1944,6 +1946,13 @@ share a room whose race their machine cannot load. The client answers this alone
   install cannot load is dimmed with the reason. A host turns away a joiner whose ship it does not
   ship. A circuit or ship that shows only at START (another joiner's) sends that joiner back to the
   list, and the host's start then ends as it does for any player who fails to load.
+- A circuit a mod adds cannot be picked for a room: CREATE GAME's RACE page has no track title row,
+  and with the official mods on and a custom track directory set, Track Select offered no custom
+  circuit (run once on Pulse PS2).
+- A client whose install holds everything is not held back: a two-client room readied and raced on
+  Pulse (PSP and PS2), Pure, 2048, HD Fury against plain HD.
+- A dimmed list row answers neither a confirm nor a click (`Join`'s blocked rows), and the room
+  screen gained no rows.
 - Not covered: a whole team from an add-on pack flown by another player in a player-hosted room.
 
 Run live on one machine (2026-12-17): a Fury owner and a plain HD guest through a lobby serving the
