@@ -304,6 +304,25 @@ impl Race {
             _ => &self.variant,
         }
     }
+
+    /// These settings as a network room opens Ship Select on them and races them: the
+    /// classic hull where nobody has picked a model, so that a Fury player meets a plain HD
+    /// one, and where this install lacks the model the stored pick asks for (`lacked`, on a
+    /// [`Self::variant`]). A pick somebody made otherwise stands. Never saved.
+    #[must_use]
+    pub fn in_a_room(&self, title: &oag_title::Title, lacked: impl Fn(&str) -> bool) -> Self {
+        let mut race = self.clone();
+        let fresh = title.race.fresh_variant.map(|fresh| fresh.variant);
+        let unpicked = fresh.is_some_and(|fresh| !self.variant_chosen && self.variant == fresh);
+        if unpicked || lacked(&self.variant) {
+            race.variant = String::new();
+        }
+        // The empty id now means the classic hull, not "nobody chose".
+        if fresh.is_some() && race.variant.is_empty() {
+            race.variant_chosen = true;
+        }
+        race
+    }
 }
 
 #[cfg(test)]
@@ -394,5 +413,27 @@ mod tests {
         assert_eq!(picked.eliminator_score_target(Mode::Eliminator), Some(400));
         assert_eq!(picked.eliminator_score_target(Mode::SingleRace), None);
         assert_eq!(picked.eliminator_kill_target(Mode::Eliminator), None);
+    }
+
+    /// Online a Fury player nobody picked for flies the classic hull; a pick stands, unless
+    /// this install does not ship it.
+    #[test]
+    fn a_room_starts_an_unpicked_fury_player_on_the_classic_hull() {
+        let room = |variant: &str, chosen: bool, lacked: &str| {
+            let race = Race {
+                variant: variant.to_string(),
+                variant_chosen: chosen,
+                ..Race::default()
+            };
+            let room = race.in_a_room(oag_hd::TITLE, |v| v == lacked);
+            room.opening_variant(oag_hd::TITLE).to_string()
+        };
+        assert_eq!(room("", false, "-"), "");
+        assert_eq!(room("_c1", false, "-"), "", "opened on, never picked");
+        assert_eq!(room("_c1", true, "-"), "_c1");
+        assert_eq!(room("_n1", false, "-"), "_n1");
+        assert_eq!(room("_c1", true, "_c1"), "");
+        let offline = Race::default().opening_variant(oag_hd::TITLE).to_string();
+        assert_eq!(offline, "_c1", "offline is as it was");
     }
 }
