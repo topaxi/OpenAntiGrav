@@ -1038,3 +1038,21 @@ fn a_link_joined_after_the_slow_work_is_welcomed() {
     ready_all(&mut host, &mut clients, &pace);
     assert!(host.all_ready());
 }
+
+/// A client presents its confirmed state, which trails its prediction, to `race::presence`:
+/// a board the prediction has just taken stays, with nobody returning.
+#[test]
+fn a_board_stays_while_the_confirmed_state_still_trails_the_finish() {
+    let params = params(1);
+    let mut race = headless(&params);
+    race.set_seat(Some(0));
+    let confirmed = race.snapshot_sim();
+    for progress in &mut race.core.sim.world.race {
+        progress.finished = true;
+    }
+    race.core.recapture_results();
+    assert!(race.core.results().is_some(), "finished, with a board");
+    race.restore_sim(&confirmed);
+    oag_net::race::presence(&mut race, 0);
+    assert!(race.core.results().is_some(), "the board went away");
+}

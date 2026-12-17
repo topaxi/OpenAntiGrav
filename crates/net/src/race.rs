@@ -297,20 +297,25 @@ pub fn retire(race: &mut Race, away: u8) {
 
 /// Hands every away seat missing from `away` back to its person: the countdown of
 /// `Race::hand_back`, with the pickup held before the drop still held.
-pub fn return_seats(race: &mut Race, away: u8) {
+pub fn return_seats(race: &mut Race, away: u8) -> bool {
+    let mut returned = false;
     for slot in 0..oag_gameplay::MAX_PLAYERS.min(8) {
         if away >> slot & 1 == 0 {
-            race.hand_back(slot);
+            returned |= race.hand_back(slot);
         }
     }
+    returned
 }
 
 /// [`retire`] and [`return_seats`] for one tick's mask: the whole of a seat's presence, applied
 /// before the tick runs on the host and on a client's confirmed state alike.
 pub fn presence(race: &mut Race, away: u8) {
     retire(race, away);
-    return_seats(race, away);
-    race.core.discard_unfinished_results();
+    // Only on a return: a client presents its confirmed state here, unfinished for some
+    // ticks after its prediction finished and took the board the player is looking at.
+    if return_seats(race, away) {
+        race.core.discard_unfinished_results();
+    }
     #[cfg(feature = "test-cheats")]
     staged_wreck(race);
 }
