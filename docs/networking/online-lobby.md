@@ -1016,7 +1016,7 @@ mid-flow (the same), the race child failing to come up (the room's note after th
   NAME. It is one row because HD draws the page as a strip that holds five tabs.
 - **A refused name** asks for another, with the lobby's words under it. A lobby holds a name
   until it has seen the earlier connection go, so a game relaunched at once can meet this.
-- **A version refusal** says THE VERSIONS DIFFER and to use the lobby's build. The refusal
+- **A version refusal** says DIFFERENT VERSION and to use the lobby's. The refusal
   carries both build hashes, which do not order; saying which side is older needs a comparable
   number in `Rejected` (a build date or release ordinal).
 - **Developer flags**: `--default-lobby HOST:PORT` stands in for the default lobby and

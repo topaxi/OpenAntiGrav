@@ -132,7 +132,7 @@ pub fn refusal_line(
 pub fn versions_line(strings: Option<&StringTable>) -> String {
     strings
         .and_then(|strings| strings.get("OAG_ONLINE_VERSIONS_DIFFER"))
-        .unwrap_or("THE VERSIONS DIFFER: USE THE SAME BUILD AS THE LOBBY")
+        .unwrap_or("DIFFERENT VERSION: USE THE SAME ONE AS THE LOBBY")
         .to_string()
 }
 
