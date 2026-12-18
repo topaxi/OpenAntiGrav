@@ -102,17 +102,23 @@ impl Lab {
         }
     }
 
+    /// Where a person dials the lobby: on the loopback where it listens on every address.
+    pub(crate) fn addr(&self) -> String {
+        let mut at = self.server.local_addr();
+        if at.ip().is_unspecified() {
+            at.set_ip(std::net::Ipv4Addr::LOCALHOST.into());
+        }
+        at.to_string()
+    }
+
     pub(crate) fn join(&mut self, name: &str) -> usize {
         self.join_keyed(name, [0; 32])
     }
 
     /// [`Self::join`] naming the player's public `key` in the hello.
     pub(crate) fn join_keyed(&mut self, name: &str, key: [u8; 32]) -> usize {
-        let link = oag_net::wt::connect(
-            &self.server.local_addr().to_string(),
-            self.server.cert_hash(),
-        )
-        .expect("connects to the lobby");
+        let link = oag_net::wt::connect(&self.addr(), self.server.cert_hash())
+            .expect("connects to the lobby");
         self.people.push(LobbyClient::connect_keyed(
             Box::new(link) as Box<dyn Link>,
             name,

@@ -23,6 +23,11 @@ impl Session {
             self.online_say("OAG_ONLINE_LOST", "THE LOBBY CLOSED")
         });
         if let Some(lobby) = &mut online.lobby {
+            if lobby.through().is_none()
+                && let Some(way) = &online.lobby_way
+            {
+                lobby.set_through(way.clone());
+            }
             if let Some(hosting) = &mut online.hosting {
                 let _ = hosting.pump(lobby);
             }
@@ -141,6 +146,7 @@ impl Session {
                         team: online.team.clone(),
                         name: handoff.name.clone(),
                         token: handoff.token.clone(),
+                        through: online.through.clone(),
                     };
                     let mut pending = Pending::new(
                         Box::new(link),
@@ -156,7 +162,7 @@ impl Session {
                 }
                 other => {
                     let no_route = matches!(&other, Some(Ok(Err(e)))
-                        if e.downcast_ref::<oag_net::wt::NoRoute>().is_some());
+                        if handoff.punched || e.downcast_ref::<oag_net::wt::NoRoute>().is_some());
                     let why = match other {
                         Some(Ok(Err(e))) => format!("{e:#}"),
                         _ => "the connection thread stopped".to_string(),
@@ -269,12 +275,17 @@ impl Session {
                 online.hosting.as_ref(),
             );
             let hash = handoff.cert_hash;
+            online.through = online
+                .lobby
+                .as_ref()
+                .and_then(|lobby| lobby.way_to(&handoff));
+            let (through, token) = (online.through.clone(), handoff.token.clone());
             // A player host's address is not written where every guest keeps a log of it.
             info!("online: the race is on");
             log::debug!("online: the race is on {addr}");
             online.step = Step::Dialing(
                 Task::spawn("online-race-connect", move || {
-                    oag_net::wt::connect(&addr, hash)
+                    crate::net_play::rejoin::dial(&addr, hash, through.as_ref(), &token)
                 }),
                 handoff,
             );
@@ -319,14 +330,11 @@ impl Session {
         }
         online.leave_orphaned_room();
         // The lobby sent this person out of the room.
-        if matches!(online.step, Step::Room)
-            && let Some(lobby) = &mut online.lobby
-            && lobby.room.is_none()
-            && let Some(reason) = lobby.left.take()
-        {
-            online.notice = Some((reason.to_uppercase(), Instant::now()));
-            online.step = Step::Hub;
-        }
+        let no_route = self.online_say(
+            "OAG_ONLINE_HOST_NO_ROUTE",
+            "YOU CAN'T REACH THIS HOST FROM YOUR NETWORK",
+        );
+        online.sent_out(&no_route);
         // What the screen shows.
         if online
             .notice

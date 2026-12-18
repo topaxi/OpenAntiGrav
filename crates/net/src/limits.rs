@@ -73,6 +73,12 @@ impl Budget {
         self.tokens >= 1.0
     }
 
+    /// Whether the bucket is full at `now`: nothing taken from it shows.
+    pub fn full(&mut self, now: Instant) -> bool {
+        self.has(now);
+        self.tokens >= self.burst
+    }
+
     /// Takes one token at `now`; `false` when the bucket is empty.
     pub fn take(&mut self, now: Instant) -> bool {
         if self.has(now) {

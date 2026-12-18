@@ -28,6 +28,9 @@ pub struct Handoff {
     pub params: [u8; 32],
     /// A player host's public key, all zero for a server race.
     pub host_key: [u8; 32],
+    /// The host is reached through the lobby with [`Self::token`], not by dialling
+    /// [`Self::host`] ([`Message::Handoff`]).
+    pub punched: bool,
 }
 
 /// A connection to a lobby.
@@ -53,6 +56,14 @@ pub struct LobbyClient {
     pub room_mods: Option<RoomMods>,
     /// A race the lobby asked this machine to host; taken with [`Self::take_launch`].
     launch: Option<(u32, RaceJob)>,
+    /// The ticket the lobby wants said from the hosting socket; taken with [`Self::take_open_path`].
+    open_path: Option<String>,
+    /// The way to this lobby, from which a host behind a router is reached.
+    #[cfg(not(target_arch = "wasm32"))]
+    through: Option<crate::wt::Through>,
+    /// Whether the host of the room just joined answers here: the ticket, and the answer.
+    #[cfg(not(target_arch = "wasm32"))]
+    trial: Option<(String, std::sync::mpsc::Receiver<bool>)>,
     /// Inputs the lobby asked this machine, as a room's host, to show: `(room, seat, tick)`.
     challenges: Vec<(u32, u8, u32)>,
     /// Report parts still to send, one a poll, so a long proof never fills the link's queue.
@@ -155,6 +166,11 @@ impl LobbyClient {
             refused: None,
             room_mods: None,
             launch: None,
+            open_path: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            through: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            trial: None,
             challenges: Vec::new(),
             outgoing: std::collections::VecDeque::new(),
         }
@@ -179,6 +195,8 @@ impl LobbyClient {
         {
             self.link.send_lobby(&part);
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        self.answer_trial();
         while let Some(message) = self.link.recv_lobby() {
             match message {
                 Ok(Message::Welcome {
@@ -208,6 +226,7 @@ impl LobbyClient {
                     name,
                     params,
                     host_key,
+                    punched,
                 }) => {
                     self.handoff = Some(Handoff {
                         host,
@@ -217,6 +236,7 @@ impl LobbyClient {
                         name,
                         params,
                         host_key,
+                        punched,
                     });
                 }
                 Ok(Message::ShowInput { room, seat, tick }) => {
@@ -225,7 +245,15 @@ impl LobbyClient {
                     }
                     self.challenges.push((room, seat, tick));
                 }
-                Ok(Message::Rejected { code, text }) => self.refused = Some((code, text)),
+                Ok(Message::OpenPath { ticket }) => self.open_path = Some(ticket),
+                Ok(Message::TryPath { ticket }) => self.try_path(ticket),
+                Ok(Message::Rejected { code, text }) => {
+                    if code == Refusal::NoPath {
+                        // Said in place of the reason the room was left for.
+                        self.left = None;
+                    }
+                    self.refused = Some((code, text));
+                }
                 Ok(Message::RoomMods {
                     absent,
                     differing,
@@ -252,6 +280,80 @@ impl LobbyClient {
             Some(why) => Err(why),
             None => Ok(()),
         }
+    }
+
+    /// Says how this lobby was dialled, which is also the way to a host behind a router. Without
+    /// it this client can join no such host's room.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn set_through(&mut self, through: crate::wt::Through) {
+        self.through = Some(through);
+    }
+
+    /// The way to the host of `handoff`'s race, when that is through this lobby.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[must_use]
+    pub fn way_to(&self, handoff: &Handoff) -> Option<crate::wt::Through> {
+        self.through.clone().filter(|_| handoff.punched)
+    }
+
+    /// The way to this lobby ([`Self::set_through`]).
+    #[cfg(not(target_arch = "wasm32"))]
+    #[must_use]
+    pub fn through(&self) -> Option<&crate::wt::Through> {
+        self.through.as_ref()
+    }
+
+    /// The ticket the lobby wants said from the socket this machine hosts on, once
+    /// ([`Message::OpenPath`]).
+    pub fn take_open_path(&mut self) -> Option<String> {
+        self.open_path.take()
+    }
+
+    /// Finds out off this thread whether the host answers here. The answer goes with a later
+    /// [`Self::poll`].
+    #[cfg(not(target_arch = "wasm32"))]
+    fn try_path(&mut self, ticket: String) {
+        let (tx, answer) = std::sync::mpsc::channel();
+        if let Some(through) = self.through.clone() {
+            let ticket = ticket.clone();
+            let spawned = std::thread::Builder::new()
+                .name("oag-host-reach".into())
+                .spawn(move || {
+                    let reached = crate::wt::reach(&through, &ticket);
+                    if let Err(e) = &reached {
+                        log::debug!("lobby: the host is out of reach: {e:#}");
+                    }
+                    let _ = tx.send(reached.is_ok());
+                });
+            if let Err(e) = spawned {
+                log::warn!("lobby: cannot try the way to the host: {e}");
+            }
+        }
+        self.trial = Some((ticket, answer));
+    }
+
+    /// A browser cannot choose the socket it dials from, so it reaches no such host.
+    #[cfg(target_arch = "wasm32")]
+    fn try_path(&mut self, ticket: String) {
+        self.link.send_lobby(&Message::PathTried {
+            ticket,
+            reached: false,
+        });
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn answer_trial(&mut self) {
+        use std::sync::mpsc::TryRecvError;
+        let Some((ticket, answer)) = self.trial.take() else {
+            return;
+        };
+        let reached = match answer.try_recv() {
+            Ok(reached) => reached,
+            Err(TryRecvError::Empty) => return self.trial = Some((ticket, answer)),
+            Err(TryRecvError::Disconnected) => false,
+        };
+        self.link
+            .send_lobby(&Message::PathTried { ticket, reached });
     }
 
     /// Whether the lobby has welcomed this client.
@@ -281,9 +383,14 @@ impl LobbyClient {
         self.link.send_lobby(&Message::CreateRoom(settings));
     }
 
-    /// Opens a room whose race this machine hosts ([`Message::HostRoom`]).
-    pub fn host_room(&mut self, settings: RoomSettings, offer: HostOffer) {
-        self.link.send_lobby(&Message::HostRoom { settings, offer });
+    /// Opens a room whose race this machine hosts ([`Message::HostRoom`]); with `punch`, also
+    /// when its port does not answer.
+    pub fn host_room(&mut self, settings: RoomSettings, offer: HostOffer, punch: bool) {
+        self.link.send_lobby(&Message::HostRoom {
+            settings,
+            offer,
+            punch,
+        });
     }
 
     /// The race the lobby asked this machine to host, once; the room and its job.

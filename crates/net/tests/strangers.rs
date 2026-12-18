@@ -60,13 +60,13 @@ fn offering() -> Config {
 }
 
 /// A connection that says what it likes.
-struct Stranger {
+pub(crate) struct Stranger {
     link: Box<dyn Link>,
-    heard: Vec<Message>,
+    pub(crate) heard: Vec<Message>,
 }
 
 impl Stranger {
-    fn dial(lab: &Lab) -> Self {
+    pub(crate) fn dial(lab: &Lab) -> Self {
         let link =
             oag_net::wt::connect(&lab.server.local_addr().to_string(), lab.server.cert_hash())
                 .expect("connects");
@@ -80,7 +80,7 @@ impl Stranger {
         self.link.send_lobby(message);
     }
 
-    fn listen(&mut self) {
+    pub(crate) fn listen(&mut self) {
         while let Some(message) = self.link.recv_lobby() {
             self.heard.push(message.expect("the lobby speaks well"));
         }
@@ -90,6 +90,90 @@ impl Stranger {
         self.heard
             .iter()
             .any(|m| matches!(m, Message::Welcome { .. }))
+    }
+
+    fn until(&mut self, lab: &mut Lab, what: &str, done: impl Fn(&Message) -> bool) {
+        let started = std::time::Instant::now();
+        while !self.heard.iter().any(&done) {
+            assert!(started.elapsed() < Duration::from_secs(30), "no {what}");
+            lab.pump();
+            self.listen();
+        }
+    }
+
+    pub(crate) fn say_hello(&mut self, name: &str) {
+        self.say(&hello(name));
+    }
+
+    pub(crate) fn hello(&mut self, lab: &mut Lab, name: &str) {
+        self.say_hello(name);
+        self.until(lab, "welcome", |m| matches!(m, Message::Welcome { .. }));
+    }
+
+    pub(crate) fn join(&mut self, room: u32) {
+        self.say(&Message::JoinRoom { room });
+    }
+
+    pub(crate) fn joins(&mut self, lab: &mut Lab, name: &str, room: u32) {
+        self.hello(lab, name);
+        self.join(room);
+    }
+
+    pub(crate) fn leaves(&mut self) {
+        self.say(&Message::Leave);
+    }
+
+    pub(crate) fn ready(&mut self) {
+        self.say(&Message::Ready {
+            team: "Feisar".into(),
+            ready: true,
+            assist: 0,
+        });
+    }
+
+    pub(crate) fn lists(&mut self, lab: &mut Lab) {
+        self.say(&Message::ListRooms);
+        self.until(lab, "list", |m| matches!(m, Message::Rooms(_)));
+    }
+
+    pub(crate) fn tried(&mut self, ticket: &str, reached: bool) {
+        self.say(&Message::PathTried {
+            ticket: ticket.into(),
+            reached,
+        });
+    }
+
+    /// How often this client was told to try the way to a host.
+    pub(crate) fn trials(&self) -> usize {
+        let trial = |m: &&Message| matches!(m, Message::TryPath { .. });
+        self.heard.iter().filter(trial).count()
+    }
+
+    pub(crate) fn has_trial(&self) -> bool {
+        self.trials() > 0
+    }
+
+    pub(crate) fn trial_ticket(&mut self, lab: &mut Lab) -> String {
+        self.until(lab, "trial", |m| matches!(m, Message::TryPath { .. }));
+        let mut heard = self.heard.iter().rev();
+        heard
+            .find_map(|m| match m {
+                Message::TryPath { ticket } => Some(ticket.clone()),
+                _ => None,
+            })
+            .expect("just heard")
+    }
+
+    pub(crate) fn until_refused(&mut self, lab: &mut Lab, with: Refusal) {
+        self.until(
+            lab,
+            "refusal",
+            |m| matches!(m, Message::Rejected { code, .. } if *code == with),
+        );
+    }
+
+    pub(crate) fn until_left(&mut self, lab: &mut Lab) {
+        self.until(lab, "leave", |m| matches!(m, Message::Left { .. }));
     }
 }
 
@@ -188,6 +272,7 @@ fn hostile_messages(text: &str) -> Vec<Message> {
             Message::HostRoom {
                 settings: bad,
                 offer,
+                punch: true,
             },
             Message::HostUp { room: 1 },
             Message::HostOver {
@@ -213,7 +298,17 @@ fn hostile_messages(text: &str) -> Vec<Message> {
                 tick: u32::MAX,
                 datagram: vec![0xff; 70_000],
             },
+            Message::PathTried {
+                ticket: text.clone(),
+                reached: true,
+            },
             // What only the lobby says.
+            Message::OpenPath {
+                ticket: text.clone(),
+            },
+            Message::TryPath {
+                ticket: text.clone(),
+            },
             Message::Welcome {
                 token: text.clone(),
                 name: text.clone(),
@@ -244,6 +339,7 @@ fn hostile_messages(text: &str) -> Vec<Message> {
                 name: text.clone(),
                 params: [0; 32],
                 host_key: [0; 32],
+                punched: true,
             },
             Message::Rejected {
                 code: Refusal::Full,

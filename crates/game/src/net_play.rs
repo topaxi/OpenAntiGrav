@@ -58,6 +58,9 @@ pub struct Connect {
     /// The seat token an online lobby handed this person for this race ([`crate::online`]),
     /// empty for a plain `--connect`.
     pub token: String,
+    /// The lobby the race is dialled through ([`Rejoin::through`]).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub through: Option<oag_net::wt::Through>,
     /// Where the lobby's word arrives that the room closed under this race, for a race that
     /// came from a lobby.
     #[cfg(not(target_arch = "wasm32"))]
@@ -342,11 +345,6 @@ impl NetPlay {
     /// server refused, or no welcome came within ten seconds.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn connect(args: &Connect) -> Result<Self> {
-        let link = oag_net::wt::connect(&args.addr, args.cert_hash)?;
-        let link: Box<dyn oag_net::link::Link> = match args.shim {
-            Some(conditions) => Box::new(oag_net::link::Shim::new(link, conditions)),
-            None => Box::new(link),
-        };
         let rejoin = Rejoin {
             addr: args.addr.clone(),
             cert_hash: args.cert_hash,
@@ -354,6 +352,12 @@ impl NetPlay {
             team: String::new(),
             name: args.name.clone(),
             token: args.token.clone(),
+            through: args.through.clone(),
+        };
+        let link = rejoin.dial()?;
+        let link: Box<dyn oag_net::link::Link> = match args.shim {
+            Some(conditions) => Box::new(oag_net::link::Shim::new(link, conditions)),
+            None => Box::new(link),
         };
         let mut pending = Pending::new(
             link,

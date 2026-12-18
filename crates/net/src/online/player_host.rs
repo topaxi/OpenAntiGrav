@@ -21,7 +21,7 @@ use super::race_proc::{Ended, Limits, Loader, run_race};
 use crate::fair::{Ledger, SharedLedger};
 use crate::host::Host;
 use crate::wire::online::RaceJob;
-use crate::wt::{Identity, LinkLimits, Listener};
+use crate::wt::{HostPath, Identity, LinkLimits, Listener, Puncher, Through};
 
 /// What the seats are told when the host's player leaves a race it hosts.
 pub const HOST_LEFT: &str = "the host left: a player-hosted race ends with its host";
@@ -54,6 +54,10 @@ pub struct PlayerHost {
     stop: Arc<AtomicBool>,
     end_race: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
+    /// The hosting socket, as what opens a way through this machine's router.
+    puncher: Option<Puncher>,
+    /// The way opened ([`Self::open_path`]).
+    path: Option<HostPath>,
     /// The player's key, which signs each race's checkpoints ([`Self::sign_with`]).
     key: Option<Arc<PlayerKey>>,
     /// The signed datagram behind each input the race under way applied.
@@ -74,6 +78,7 @@ impl PlayerHost {
         let listener = Listener::bind(listen, &identity, LinkLimits::RACE)
             .with_context(|| format!("binding the hosting port {}", listen.port()))?;
         let port = listener.local_addr().port();
+        let puncher = listener.puncher();
         let (jobs, job_rx) = mpsc::channel();
         let (event_tx, events) = mpsc::channel();
         let stop = Arc::new(AtomicBool::new(false));
@@ -91,6 +96,8 @@ impl PlayerHost {
             stop,
             end_race,
             thread: Some(thread),
+            puncher: Some(puncher),
+            path: None,
             key: None,
             ledger: SharedLedger::default(),
             // A test arms a host in another process through the environment.
@@ -109,6 +116,12 @@ impl PlayerHost {
     #[must_use]
     pub fn hash(&self) -> [u8; 32] {
         self.hash
+    }
+
+    /// Opens a way through this machine's router, for the lobby `through` that gave `ticket`
+    /// ([`crate::wire::online::Message::OpenPath`]). It is held while this host lives.
+    pub fn open_path(&mut self, through: Through, ticket: String) {
+        self.path = self.puncher.as_ref().map(|p| p.open(through, ticket));
     }
 
     /// Signs every race's checkpoints with the player's `key` and takes each seat's inputs
@@ -175,6 +188,9 @@ impl Drop for PlayerHost {
     /// and the port is free again; a race that is still loading is left to notice by itself.
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
+        // Both hold the port.
+        self.path = None;
+        self.puncher = None;
         let waited = Instant::now();
         while let Some(thread) = self.thread.take() {
             if thread.is_finished() {

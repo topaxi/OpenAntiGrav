@@ -54,6 +54,8 @@ pub struct Hosting {
     up: Option<(u32, Instant)>,
     /// The port asked of the home router ([`Hosting::ask_router`]), closed with this.
     mapping: Option<oag_portmap::Mapping>,
+    /// The one address listened on, or unspecified for every address of this machine.
+    listen: IpAddr,
 }
 
 impl Hosting {
@@ -66,6 +68,9 @@ impl Hosting {
     ///
     /// The port could not be bound.
     pub fn open(source: &str, port: u16, mods: crate::settings::Mods) -> Result<Self> {
+        if let Some(only) = oag_net::wt::test_host_listen() {
+            return Self::open_on(source, SocketAddr::new(only, port), mods);
+        }
         let any: IpAddr = if UdpSocket::bind((Ipv6Addr::UNSPECIFIED, 0)).is_ok() {
             Ipv6Addr::UNSPECIFIED.into()
         } else {
@@ -91,6 +96,7 @@ impl Hosting {
             mods,
             up: None,
             mapping: None,
+            listen: listen.ip(),
         })
     }
 
@@ -104,6 +110,18 @@ impl Hosting {
     #[must_use]
     pub fn port(&self) -> u16 {
         self.host.port()
+    }
+
+    /// Where this machine's own seat dials the listener: the loopback, or the one address
+    /// listened on.
+    #[must_use]
+    pub fn own_addr(&self) -> SocketAddr {
+        let ip = if self.listen.is_unspecified() {
+            Ipv4Addr::LOCALHOST.into()
+        } else {
+            self.listen
+        };
+        SocketAddr::new(ip, self.port())
     }
 
     /// Asks the home router to forward the hosting port, where the lobby at `lobby` is out on
@@ -134,7 +152,8 @@ impl Hosting {
     }
 
     /// Offers this listener to `lobby` as the host of a new room with `settings`, signed with
-    /// the profile's key for the lobby whose certificate hashes to `lobby_hash`.
+    /// the profile's key for the lobby whose certificate hashes to `lobby_hash`. With `punch`,
+    /// the lobby tries a way through this machine's router when `port` does not answer.
     ///
     /// # Errors
     ///
@@ -146,13 +165,14 @@ impl Hosting {
         key: &oag_net::online::hostkey::PlayerKey,
         settings: RoomSettings,
         port: u16,
+        punch: bool,
     ) -> Result<()> {
         let token = lobby
             .token
             .clone()
             .ok_or_else(|| anyhow!("the lobby has not welcomed this machine"))?;
         let offer = key.offer(lobby_hash, &token, port, self.host.hash());
-        lobby.host_room(settings, offer);
+        lobby.host_room(settings, offer, punch);
         Ok(())
     }
 
@@ -161,6 +181,12 @@ impl Hosting {
     /// reported in this call.
     pub fn pump(&mut self, lobby: &mut LobbyClient) -> bool {
         let mut reported = false;
+        // This machine's port does not answer: show the lobby the way through the router.
+        if let Some(ticket) = lobby.take_open_path()
+            && let Some(through) = lobby.through().cloned()
+        {
+            self.host.open_path(through, ticket);
+        }
         if let Some((room, job)) = lobby.take_launch() {
             log::debug!("online: hosting room {room}'s race: {:?}", job.params);
             let source = self.source.clone();
@@ -233,7 +259,7 @@ pub fn hosting_port(setting: u16) -> u16 {
 pub fn race_addr(lobby_addr: &str, handoff: &Handoff, hosting: Option<&Hosting>) -> String {
     // The hand-off names the port that was offered, which a router may have made its own.
     if let Some(hosting) = hosting {
-        return SocketAddr::new(Ipv4Addr::LOCALHOST.into(), hosting.port()).to_string();
+        return hosting.own_addr().to_string();
     }
     let host = if handoff.host.is_empty() {
         lobby_addr
@@ -335,6 +361,12 @@ pub fn run(plan: &Plan) -> Result<Connect> {
     let mut pick_sent = false;
     let mut start_sent = false;
     loop {
+        if lobby.through().is_none() {
+            lobby.set_through(oag_net::wt::Through {
+                addr: plan.addr.clone(),
+                trust: plan.trust.clone(),
+            });
+        }
         lobby
             .poll()
             .map_err(|why| anyhow!("the lobby closed: {why}"))?;
@@ -387,6 +419,7 @@ pub fn run(plan: &Plan) -> Result<Connect> {
             let word = LobbyWord::default();
             word.unreported
                 .store(hosting.is_some(), std::sync::atomic::Ordering::Relaxed);
+            let through = lobby.way_to(&handoff);
             keep_lobby_open(lobby, hosting, word.clone());
             return Ok(Connect {
                 addr,
@@ -395,6 +428,7 @@ pub fn run(plan: &Plan) -> Result<Connect> {
                 bot: false,
                 name: handoff.name,
                 token: handoff.token,
+                through,
                 lobby: Some(word),
                 params: handoff.params,
                 host_key: handoff.host_key,
@@ -429,7 +463,15 @@ pub fn run(plan: &Plan) -> Result<Connect> {
                         "online: hosting on UDP port {}, asking the lobby to check port {offered}",
                         opened.port()
                     );
-                    opened.offer(&mut lobby, &lobby_hash, &key, settings.clone(), offered)?;
+                    let last = offers.punch(opened.port(), other.is_some());
+                    opened.offer(
+                        &mut lobby,
+                        &lobby_hash,
+                        &key,
+                        settings.clone(),
+                        offered,
+                        last,
+                    )?;
                     hosting = Some(opened);
                     stage = 2;
                 }
@@ -561,6 +603,7 @@ mod tests {
             name: String::new(),
             params: [0; 32],
             host_key: [0; 32],
+            punched: false,
         }
     }
 

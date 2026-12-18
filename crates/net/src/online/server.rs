@@ -20,7 +20,7 @@ use super::race_proc::{Handle, Runner, Status};
 use super::rooms::{ClientId, Config as RoomsConfig, Launch, Rooms, names};
 use crate::limits::{Budget, LogLimit};
 use crate::link::Link;
-use crate::wire::online::{Edition, Message, RaceJob, Refusal};
+use crate::wire::online::{Edition, Message, PathMessage, RaceJob, Refusal};
 use crate::wire::{Control, PROTOCOL};
 use crate::wt::{CertificateFiles, Identity, LinkLimits, Listener, WtLink};
 
@@ -47,9 +47,15 @@ pub const MESSAGE_BURST: u32 = 120;
 
 mod closing;
 mod hosting;
+mod paths;
 mod referee;
 mod report;
+use hosting::HostRec;
 pub use hosting::{HOST_ASK_INTERVAL, MAX_HOSTED_PER_ADDRESS, MAX_HOSTED_ROOMS, MAX_PROBES};
+pub use paths::{
+    JOIN_BURST, MAX_REHEARSALS, MAX_TRIES, PATH_RESERVE, PATH_RESERVE_PER_ADDRESS, ROOM_JOIN_BURST,
+    SEAT_BURST,
+};
 pub use referee::{CHALLENGE_TIMEOUT, JUDGE_TIME, MAX_ASSEMBLING, MAX_HELD_BYTES, Ruling};
 
 /// What the service is built from.
@@ -72,6 +78,19 @@ pub struct Config {
 struct Pending {
     link: WtLink,
     since: Instant,
+    /// The refusal of a connection past the lobby's limits ([`PATH_RESERVE`]): it may ask for
+    /// the way to a race and nothing else.
+    full: Option<String>,
+}
+
+impl Pending {
+    fn new(link: WtLink) -> Self {
+        Self {
+            link,
+            since: Instant::now(),
+            full: None,
+        }
+    }
 }
 
 struct Connected {
@@ -127,6 +146,9 @@ pub struct Server {
     started: Instant,
     max_connections: usize,
     max_per_address: usize,
+    /// Every offered port reads as closed, so a test on one machine hosts through the router.
+    #[cfg(feature = "test-cheats")]
+    ports_closed: bool,
     /// Each server race's seed is drawn at its launch ([`RoomsConfig::seed`] is `None`).
     draws_seeds: bool,
     /// One warning a second about refused connections.
@@ -135,6 +157,14 @@ pub struct Server {
     hosts: BTreeMap<ClientId, hosting::HostRec>,
     /// Offered ports being checked.
     probes: Vec<hosting::Probe>,
+    /// Hosts whose port did not answer, showing a way through their router.
+    openings: Vec<paths::Opening>,
+    /// Guests finding out whether they can reach the host of the room they joined.
+    trials: BTreeMap<ClientId, paths::Trial>,
+    /// How often each address or /64 may join a room whose host is reached through its router.
+    join_budgets: BTreeMap<IpAddr, Budget>,
+    /// Where hosts were reached through their router, and when.
+    punched: BTreeMap<SocketAddr, Instant>,
     /// The player-hosted races under way, by room.
     hosted: BTreeMap<u32, hosting::HostedRace>,
     bans: BanFile,
@@ -207,6 +237,12 @@ impl Server {
             refusals: LogLimit::default(),
             hosts: BTreeMap::new(),
             probes: Vec::new(),
+            openings: Vec::new(),
+            #[cfg(feature = "test-cheats")]
+            ports_closed: false,
+            trials: BTreeMap::new(),
+            punched: BTreeMap::new(),
+            join_budgets: BTreeMap::new(),
             hosted: BTreeMap::new(),
             bans: BanFile::new(config.ban_file),
             referee: referee::Referee::default(),
@@ -288,12 +324,14 @@ impl Server {
                 continue;
             }
             let net = subnet(ip);
-            let held = self.joining.len() + self.clients.len();
+            let (paths, paths_by_ip) = self.path_links(|peer| subnet(peer.ip()) == net);
+            let held = self.joining.len() + self.clients.len() + paths;
             let held_by_ip = self
                 .joining
                 .iter()
                 .filter(|p| subnet(p.link.peer().ip()) == net)
                 .count()
+                + paths_by_ip
                 + self
                     .clients
                     .values()
@@ -311,18 +349,22 @@ impl Server {
                         self.max_per_address
                     )
                 };
-                self.refusals
-                    .warn(|| format!("lobby: refused {ip}: {what}"));
-                link.send_lobby(&Message::Rejected {
-                    code: Refusal::Full,
-                    text: what,
+                let reserved = self.joining.iter().filter(|p| p.full.is_some());
+                let (all, here) = reserved.fold((0, 0), |(all, here), p| {
+                    let ours = subnet(p.link.peer().ip()) == net;
+                    (all + 1, here + usize::from(ours))
                 });
+                if all < PATH_RESERVE && here < PATH_RESERVE_PER_ADDRESS {
+                    self.joining.push(Pending {
+                        full: Some(what),
+                        ..Pending::new(link)
+                    });
+                } else {
+                    self.refuse_full(link, what);
+                }
                 continue;
             }
-            self.joining.push(Pending {
-                link,
-                since: Instant::now(),
-            });
+            self.joining.push(Pending::new(link));
         }
         for mut pending in std::mem::take(&mut self.joining) {
             let closed = pending.link.closed();
@@ -332,6 +374,14 @@ impl Server {
                 }
                 continue;
             };
+            if let Ok(PathMessage::Open { ticket }) = PathMessage::decode(&bytes) {
+                self.path_opened(pending, &ticket);
+                continue;
+            }
+            if let Some(what) = pending.full {
+                self.refuse_full(pending.link, what);
+                continue;
+            }
             match Message::decode(&bytes) {
                 Ok(Message::Hello {
                     protocol,
@@ -372,6 +422,16 @@ impl Server {
         }
     }
 
+    fn refuse_full(&mut self, mut link: WtLink, what: String) {
+        let ip = link.peer().ip();
+        self.refusals
+            .warn(|| format!("lobby: refused {ip}: {what}"));
+        link.send_lobby(&Message::Rejected {
+            code: Refusal::Full,
+            text: what,
+        });
+    }
+
     /// Puts out everyone whose address the ban file now names. A race already running in its
     /// own process is not cut.
     fn drop_banned(&mut self) {
@@ -387,6 +447,7 @@ impl Server {
             .collect();
         for (id, text) in banned {
             log::info!("lobby: client {id} put out: {text}");
+            self.seat_given_up(id);
             self.rooms.disconnect(id);
             if let Some(mut client) = self.clients.remove(&id) {
                 client.link.send_lobby(&Message::Rejected {
@@ -553,6 +614,7 @@ impl Server {
             name: name.clone(),
             params: running.params,
             host_key: [0; 32],
+            punched: false,
         };
         if let Some(client) = self.clients.get_mut(&id) {
             client.link.send_lobby(&message);
@@ -591,7 +653,15 @@ impl Server {
             }
             for message in incoming {
                 match message {
-                    Message::HostRoom { settings, offer } => self.host_room(id, settings, offer),
+                    Message::HostRoom {
+                        settings,
+                        offer,
+                        punch,
+                    } => self.host_room(id, settings, offer, punch),
+                    Message::JoinRoom { room } => self.join_room(id, room),
+                    Message::PathTried { ticket, reached } => {
+                        self.path_tried(id, &ticket, reached);
+                    }
                     Message::HostUp { room } => self.host_up(id, room),
                     Message::HostOver {
                         room,
@@ -610,6 +680,10 @@ impl Server {
                         tick,
                         datagram,
                     } => self.input_shown(id, room, seat, tick, &datagram),
+                    Message::Leave => {
+                        self.seat_given_up(id);
+                        self.rooms.handle(id, Message::Leave);
+                    }
                     other => self.rooms.handle(id, other),
                 }
             }
@@ -723,6 +797,7 @@ impl Server {
                                 name: name.clone(),
                                 params: running.params,
                                 host_key: [0; 32],
+                                punched: false,
                             });
                         }
                     }

@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-12-17
-summary: "ADR-0092 slice and the menus host path landed; open: server's second race slot, hole punching and a relay, the anti-cheat path"
+summary: "ADR-0092 slice, the menus host path, the router port and hole punching landed; open: server's second race slot, a relay, the anti-cheat path"
 categories: [tooling]
 ---
 
@@ -58,8 +58,9 @@ it: [online-lobby.md](../../docs/networking/online-lobby.md), part 12; the roadm
    networks or on Windows, and a guest learns it cannot reach a host only at the hand-off, after
    the countdown (the room list could say it if `RoomInfo` carried the host's family).
 3. **Reachability beyond an opened port** (ADR-0092 decision 2): the router is asked for the
-   port (PCP, NAT-PMP, UPnP; `online-lobby.md` part 19). Left: hole punching, then a capped
-   relay. Unmeasured: NAT-PMP on a real router, a port a hand-made rule already forwards, two
+   port (PCP, NAT-PMP, UPnP; `online-lobby.md` part 19), then hole punching through the lobby
+   (ADR-0125, part 20; measured with two routers in namespaces, not yet over the internet: the
+   commands are in part 20). Left: a capped relay for strict routers and carrier-grade NAT. Unmeasured: NAT-PMP on a real router, a port a hand-made rule already forwards, two
    routers, carrier-grade NAT, Windows, macOS, Android's gateway lookup, and a hosted race over
    the internet through a router-opened port. An IPv6 firewall pinhole is not asked for.
 4. **The host's lobby link dropping closes its room**, mid-race too. Re-registering with the

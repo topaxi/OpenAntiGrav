@@ -47,6 +47,17 @@ type = "string"
 [types.seat.token]
 type = "string"
 
+# The online lobby the race is dialled through, host:port, when its host is behind a router;
+# absent when `addr` is dialled.
+[types.seat.lobby]
+type = "string"
+optional = true
+
+# That lobby's certificate: its SHA-256 in hex, or empty for one a certificate authority issued.
+[types.seat.lobby_cert]
+type = "string"
+optional = true
+
 # Unix seconds after which the record is stale.
 [types.seat.expires]
 type = "integer"

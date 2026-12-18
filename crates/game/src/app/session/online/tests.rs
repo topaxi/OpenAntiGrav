@@ -55,6 +55,8 @@ mod hosting {
             parted: None,
             withdrawn: false,
             families: Default::default(),
+            lobby_way: None,
+            through: None,
             lobby_hash: None,
             key: None,
         };
@@ -135,6 +137,73 @@ mod hosting {
         }
     }
 
+    /// A port the lobby cannot reach is hosted through the router after the last offer, by the
+    /// game's own offer and pump, and a guest who can reach the host joins and reads as ready
+    /// (`docs/architecture/adr/0125-a-host-behind-a-router-is-reached-by-udp-hole-punching.md`).
+    #[test]
+    fn a_closed_port_is_hosted_through_the_router_and_a_guest_gets_in() {
+        let (mut online, mut server) = on_a_lobby("127.0.0.1:0");
+        server.close_offered_ports();
+        let hosted = crate::online::Hosting::open_on(
+            "unused",
+            "127.0.0.1:0".parse().expect("addr"),
+            Default::default(),
+        )
+        .expect("a port");
+        offer(&mut online, hosted);
+        let started = std::time::Instant::now();
+        let room = loop {
+            assert!(started.elapsed().as_secs() < 30, "no room");
+            server.poll();
+            let lobby = online.lobby.as_mut().expect("a lobby");
+            let _ = lobby.poll();
+            if let Some(hosting) = &mut online.hosting {
+                hosting.pump(lobby);
+            }
+            assert!(online.take_refusal().is_none(), "refused");
+            assert_eq!(online.offer_again_step(), None);
+            if let Some(room) = online.lobby.as_ref().and_then(|l| l.room.as_ref()) {
+                break room.id;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        };
+        let through = online
+            .lobby
+            .as_ref()
+            .and_then(|l| l.through().cloned())
+            .expect("the way to the lobby");
+        let link = oag_net::wt::connect_trusting(&through.addr, &through.trust).expect("dials");
+        let mut guest = LobbyClient::connect(Box::new(link), "bob", &[edition()], "");
+        guest.set_through(through);
+        let mut joined = false;
+        let ready = |online: &Online| {
+            online
+                .lobby
+                .as_ref()
+                .and_then(|l| l.room.as_ref())
+                .is_some_and(|r| r.members.iter().any(|m| m.name == "bob" && m.ready))
+        };
+        while !ready(&online) {
+            assert!(started.elapsed().as_secs() < 60, "bob never got in");
+            server.poll();
+            let lobby = online.lobby.as_mut().expect("a lobby");
+            let _ = lobby.poll();
+            if let Some(hosting) = &mut online.hosting {
+                hosting.pump(lobby);
+            }
+            let _ = guest.poll();
+            assert!(guest.refused.is_none(), "{:?}", guest.refused);
+            if guest.welcomed() && !joined {
+                guest.join(room);
+                joined = true;
+            }
+            if guest.room.is_some() {
+                guest.ready("Feisar", true, oag_physics::pilot_assist::Level::Off);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+    }
+
     /// A lobby listening on `bound`, joined over IPv4 by a name that also has `::1`.
     fn on_a_lobby(bound: &str) -> (Online, Server) {
         let server = lobby_server(bound);
@@ -159,6 +228,12 @@ mod hosting {
         let (lobby, _) =
             crate::online::join_again(link, "ada", &online.editions, &key).expect("says hello");
         online.lobby = Some(lobby);
+        if let Some(lobby) = &mut online.lobby {
+            lobby.set_through(oag_net::wt::Through {
+                addr: online.address.clone(),
+                trust,
+            });
+        }
         online.key = Some(key);
         let started = std::time::Instant::now();
         while !online.lobby.as_ref().is_some_and(LobbyClient::welcomed) {
@@ -232,6 +307,42 @@ mod hosting {
             limits: Default::default(),
         };
         Server::bind(config, Box::new(runner)).expect("binds")
+    }
+
+    /// A guest who cannot reach the room's host is put back on the room list with the line the
+    /// game says, whether the lobby's two messages come in one read or in two.
+    #[test]
+    fn a_guest_out_of_reach_of_the_host_is_back_on_the_list_with_the_line() {
+        let line = "YOU CAN'T REACH THIS HOST FROM YOUR NETWORK";
+        let left = Message::Left {
+            reason: oag_net::online::rooms::NO_PATH.into(),
+        };
+        let refused = Message::Rejected {
+            code: Refusal::NoPath,
+            text: oag_net::online::rooms::NO_PATH.into(),
+        };
+        for split in [false, true] {
+            let (mut online, mut server) = in_a_room();
+            online.hosting = None;
+            server.send_lobby(&room());
+            online.lobby.as_mut().expect("a lobby").poll().expect("up");
+            server.send_lobby(&left);
+            if split {
+                online.lobby.as_mut().expect("a lobby").poll().expect("up");
+                online.sent_out(line);
+            }
+            server.send_lobby(&refused);
+            online.lobby.as_mut().expect("a lobby").poll().expect("up");
+            if let Some((code, text, _)) = online.take_refusal() {
+                let said = crate::lan_list::refusal_line(code, text, None, None);
+                online.notice = Some((said.to_uppercase(), Instant::now()));
+                online.settle_refusal();
+            }
+            online.sent_out(line);
+            assert!(matches!(online.step, Step::List), "split {split}");
+            let notice = online.notice.as_ref().map(|(text, _)| text.as_str());
+            assert_eq!(notice, Some(line), "split {split}");
+        }
     }
 
     #[test]

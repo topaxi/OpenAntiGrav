@@ -9,7 +9,9 @@ use std::time::SystemTime;
 
 use web_time::{Duration, Instant};
 
+use super::paths::{self, PathSet};
 use super::{Server, random_seed, token};
+use crate::limits::Budget;
 use crate::online::hostkey;
 use crate::online::moderation::{canonical, subnet};
 use crate::online::race_proc::QUIET_TIMEOUT;
@@ -37,11 +39,15 @@ const HOST_LOAD_TIMEOUT: Duration = Duration::from_secs(120);
 /// Chosen: the 30 minutes a server race may run, and its join time.
 const HOSTED_RACE_LIMIT: Duration = Duration::from_secs(35 * 60);
 
-/// A player whose offer verified and whose port answered.
+/// A player whose offer verified and whom the lobby reached.
 pub(super) struct HostRec {
     pub(super) key: [u8; 32],
     pub(super) addr: SocketAddr,
-    cert_hash: [u8; 32],
+    pub(super) cert_hash: [u8; 32],
+    /// The way through the host's router, when its port does not answer by itself.
+    pub(super) paths: Option<PathSet>,
+    /// How often people may join by it.
+    pub(super) joins: Budget,
 }
 
 /// An offered port being dialled, off the serving thread.
@@ -50,6 +56,7 @@ pub(super) struct Probe {
     settings: RoomSettings,
     offer: HostOffer,
     addr: SocketAddr,
+    punch: bool,
     result: mpsc::Receiver<Result<(), String>>,
 }
 
@@ -60,7 +67,9 @@ pub(super) struct HostedRace {
     pub(super) seats: Vec<(ClientId, String, String)>,
     /// `crate::fair::params_hash` of the job: what the hand-off carries.
     pub(super) hash: [u8; 32],
-    up: bool,
+    /// How often each seat may ask for the way to the host; `None` once its person left.
+    pub(super) asks: Vec<Option<Budget>>,
+    pub(super) up: bool,
     pub(super) launched: Instant,
     /// When the host last said it is up: it says so once a second while the race runs.
     heard: Instant,
@@ -94,7 +103,13 @@ impl Server {
 
     /// A player asks to host a room's race: the signature, the ban list, the limits, then the
     /// probe. The room is made when the probe passes ([`Self::poll_probes`]).
-    pub(super) fn host_room(&mut self, id: ClientId, settings: RoomSettings, offer: HostOffer) {
+    pub(super) fn host_room(
+        &mut self,
+        id: ClientId,
+        settings: RoomSettings,
+        offer: HostOffer,
+        punch: bool,
+    ) {
         let Some(client) = self.clients.get_mut(&id) else {
             return;
         };
@@ -110,6 +125,8 @@ impl Server {
         if self.probes.iter().any(|probe| probe.client == id) {
             return self.refuse_host(id, Refusal::BadHost, "already checking your port".into());
         }
+        // A new offer takes the place of one whose way was still being looked for.
+        self.openings.retain(|opening| opening.client != id);
         // The offer names the certificate this person was shown, which may be one renewed since.
         let signed_for_us = self
             .listener
@@ -127,20 +144,26 @@ impl Server {
         if let Err((code, text)) = self.rooms.vet_hosted(id, &settings) {
             return self.refuse_host(id, code, text);
         }
-        if self.rooms.hosted_rooms() + self.probes.len() >= MAX_HOSTED_ROOMS {
+        let checking = self.probes.len() + self.openings.len();
+        if self.rooms.hosted_rooms() + checking >= MAX_HOSTED_ROOMS {
             let text = format!("this lobby lists {MAX_HOSTED_ROOMS} player-hosted games already");
             return self.refuse_host(id, Refusal::Full, text);
         }
         let net = subnet(ip);
         let hosted = self.hosts.values().map(|h| h.addr.ip());
         let probed = self.probes.iter().map(|p| p.addr.ip());
-        let from_here = hosted.chain(probed).filter(|ip| subnet(*ip) == net).count();
+        let opening = self.openings.iter().map(|o| o.addr.ip());
+        let from_here = hosted
+            .chain(probed)
+            .chain(opening)
+            .filter(|ip| subnet(*ip) == net)
+            .count();
         if from_here >= MAX_HOSTED_PER_ADDRESS {
             let text =
                 format!("{MAX_HOSTED_PER_ADDRESS} games are hosted from your address already");
             return self.refuse_host(id, Refusal::Full, text);
         }
-        if self.probes.len() >= MAX_PROBES {
+        if checking >= MAX_PROBES {
             let text = "the lobby is checking other hosts: try again in a moment".into();
             return self.refuse_host(id, Refusal::Full, text);
         }
@@ -148,6 +171,18 @@ impl Server {
         let addr = SocketAddr::new(ip, offer.port);
         let (tx, result) = mpsc::channel();
         let hash = offer.cert_hash;
+        let probe = Probe {
+            client: id,
+            settings,
+            offer,
+            addr,
+            punch,
+            result,
+        };
+        if self.punched_lately(addr) {
+            let _ = tx.send(Err("the port was reached through the router lately".into()));
+            return self.probes.push(probe);
+        }
         let spawned = std::thread::Builder::new()
             .name("oag-host-probe".into())
             .spawn(move || {
@@ -165,13 +200,7 @@ impl Server {
                 "the lobby could not check your port".into(),
             );
         }
-        self.probes.push(Probe {
-            client: id,
-            settings,
-            offer,
-            addr,
-            result,
-        });
+        self.probes.push(probe);
     }
 
     /// Probes that have answered: the room is made, or the host is told its port is closed.
@@ -190,35 +219,50 @@ impl Server {
                 continue;
             }
             match reached {
-                Ok(()) => {
-                    self.hosts.insert(
-                        id,
-                        HostRec {
-                            key: probe.offer.key,
-                            addr: probe.addr,
-                            cert_hash: probe.offer.cert_hash,
-                        },
-                    );
-                    self.rooms.create_hosted(id, probe.settings.clone());
-                    log::info!(
-                        "host-log: key {} addr {} name {:?} hosts room {:?}: {:?}",
-                        short(&probe.offer.key),
-                        probe.addr,
-                        self.rooms.name(id).unwrap_or_default(),
-                        self.rooms.hosted_by(id),
-                        probe.settings
-                    );
+                Ok(()) => self.list_host(
+                    id,
+                    probe.settings,
+                    HostRec {
+                        key: probe.offer.key,
+                        addr: probe.addr,
+                        cert_hash: probe.offer.cert_hash,
+                        paths: None,
+                        joins: paths::room_budget(),
+                    },
+                ),
+                Err(why) if probe.punch => {
+                    self.open_path(id, probe.settings, probe.offer, probe.addr, why);
                 }
-                Err(why) => {
-                    let text = format!(
-                        "the lobby could not reach you on UDP port {}: open or forward that port \
-                         to this machine ({why})",
-                        probe.addr.port()
-                    );
-                    self.refuse_host(id, Refusal::Unreachable, text);
-                }
+                Err(why) => self.refuse_unreachable(id, probe.addr.port(), &why),
             }
         }
+    }
+
+    pub(super) fn refuse_unreachable(&mut self, id: ClientId, port: u16, why: &str) {
+        let text = format!(
+            "the lobby could not reach you on UDP port {port}: open or forward that port to this \
+             machine ({why})"
+        );
+        self.refuse_host(id, Refusal::Unreachable, text);
+    }
+
+    /// The lobby reached `host`, so the room of `id` is made and listed.
+    pub(super) fn list_host(&mut self, id: ClientId, settings: RoomSettings, host: HostRec) {
+        let how = match &host.paths {
+            Some(paths) => {
+                let at: Vec<String> = paths.addresses().map(|a| a.to_string()).collect();
+                format!("through its router at {}", at.join(" and "))
+            }
+            None => "on its open port".to_string(),
+        };
+        let (key, addr) = (short(&host.key), host.addr);
+        self.hosts.insert(id, host);
+        self.rooms.create_hosted(id, settings.clone());
+        log::info!(
+            "host-log: key {key} addr {addr} name {:?} hosts room {:?} {how}: {settings:?}",
+            self.rooms.name(id).unwrap_or_default(),
+            self.rooms.hosted_by(id),
+        );
     }
 
     /// A player-hosted room's countdown ran out: its owner is sent the race to run.
@@ -286,6 +330,7 @@ impl Server {
             room,
             HostedRace {
                 host,
+                asks: seats.iter().map(|_| Some(paths::seat_budget())).collect(),
                 seats,
                 hash,
                 up: false,
@@ -300,14 +345,22 @@ impl Server {
         let race = self.hosted.get(&room).filter(|race| race.up)?;
         let host = self.hosts.get(&race.host)?;
         let (_, name, token) = race.seats.iter().find(|(id, _, _)| *id == seat)?;
+        let through = host.paths.as_ref();
+        let at = through
+            .and_then(|paths| paths.addresses().next())
+            .map_or(host.addr, |at| {
+                SocketAddr::new(canonical(at.ip()), at.port())
+            });
         Some(Message::Handoff {
-            host: host_part(host.addr.ip()),
-            port: host.addr.port(),
+            host: host_part(at.ip()),
+            port: at.port(),
             cert_hash: host.cert_hash,
             token: token.clone(),
             name: name.clone(),
             params: race.hash,
             host_key: host.key,
+            // The host's own seat dials its own machine.
+            punched: through.is_some() && seat != race.host,
         })
     }
 
@@ -379,6 +432,7 @@ impl Server {
     /// Every pass: probes, hosted races whose room or time is gone, and the ban list.
     pub(super) fn watch_hosted(&mut self) {
         self.poll_probes();
+        self.watch_paths();
         let rooms: Vec<u32> = self.hosted.keys().copied().collect();
         for room in rooms {
             let Some(race) = self.hosted.get(&room) else {

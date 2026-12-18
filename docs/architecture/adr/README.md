@@ -133,6 +133,7 @@ out to be wrong.
 | [0122](0122-a-lobby-may-present-a-certificate-authoritys-certificate.md) | A lobby may present a certificate authority's certificate | **Accepted** (2026-12-17); `lobby --cert-chain/--cert-key`, reloaded on change, clients check the name against bundled Mozilla roots; supersedes ADR-0070 decision 3 for such a lobby |
 | [0123](0123-the-engine-owns-what-is-drawn-and-wgpu-draws-it.md) | The engine owns what is drawn, and wgpu draws it | **Accepted for steps 1a and 1b only** (2026-12-17), the rest proposed; engine-owned materials and draw lists in four steps, then stop; no wgpu wrapper without a named second backend; would supersede ADR-0001's wgpu clause |
 | [0124](0124-an-address-ban-refuses-everything-and-ban-history-is-kept-for-90-days.md) | An address ban refuses everything, and ban history is kept for 90 days | **Accepted** (2026-12-17), the retention lengths **Proposed**; an `addr` ban refuses the connection, IPv6 by /64, spent lines are dropped; supersedes two clauses of ADR-0092 decision 6 |
+| [0125](0125-a-host-behind-a-router-is-reached-by-udp-hole-punching.md) | A host behind a router is reached by UDP hole punching | **Accepted** (2026-12-17); the lobby tries the way before it lists the room, each guest's is tried as they join, and only addresses the lobby has shaken hands with are handed out; builds ADR-0092's third reachability row |
 
 ## Format
 

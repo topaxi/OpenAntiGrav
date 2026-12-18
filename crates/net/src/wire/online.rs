@@ -7,6 +7,9 @@
 //! dials the wrong port is refused by name by either end. Chosen, not measured: the
 //! shapes follow Omega's lobby (`docs/networking/online-lobby.md`), the bytes are ours.
 
+mod path;
+pub use path::{NoWay, PathMessage};
+
 use super::board::Board;
 use super::{Malformed, PROTOCOL, RaceParams, ReaderExt, put_string};
 use oag_bytes::{Le, Reader};
@@ -251,10 +254,12 @@ pub enum Refusal {
     NotOffered,
     /// The lobby was asked to stop: it takes no new arrival and starts no race.
     Closing,
+    /// No way to the host's machine was found from this client's network.
+    NoPath,
 }
 
 impl Refusal {
-    const ALL: [Self; 18] = [
+    const ALL: [Self; 19] = [
         Self::Full,
         Self::Started,
         Self::Content,
@@ -273,6 +278,7 @@ impl Refusal {
         Self::BadHost,
         Self::NotOffered,
         Self::Closing,
+        Self::NoPath,
     ];
 
     fn from_byte(byte: u8) -> Result<Self, Malformed> {
@@ -354,6 +360,16 @@ pub enum Message {
         settings: RoomSettings,
         /// Where the host listens, signed.
         offer: HostOffer,
+        /// When the port does not answer, open a way through this host's router instead
+        /// ([`Self::OpenPath`]). A host asks for it on its last try.
+        punch: bool,
+    },
+    /// Client to lobby: the answer to [`Self::TryPath`], whether the host's machine answered.
+    PathTried {
+        /// The ticket tried.
+        ticket: String,
+        /// Whether it did.
+        reached: bool,
     },
     /// Host to lobby: the race of [`Self::Launch`] is loaded and its seats may dial. Sent again
     /// once a second while the race runs, as the host's sign of life.
@@ -430,6 +446,19 @@ pub enum Message {
         /// The tick.
         tick: u32,
     },
+    /// Lobby to a player host whose port does not answer: connect again from the hosting socket
+    /// and say `ticket` there ([`PathMessage::Open`]), so the lobby sees the address the host's
+    /// router gives it.
+    OpenPath {
+        /// The ticket.
+        ticket: String,
+    },
+    /// Lobby to a guest who joined such a host's room: find out whether the host can be reached
+    /// from here, with `ticket`, and say [`Self::PathTried`].
+    TryPath {
+        /// The ticket.
+        ticket: String,
+    },
     /// Lobby to client: the race is up. Reconnect to `host` on `port`, trusting only
     /// `cert_hash`, and say the seat `token` in the race hello. The lobby link stays open.
     Handoff {
@@ -449,6 +478,9 @@ pub enum Message {
         params: [u8; 32],
         /// A player host's public key, which signs its checkpoints; all zero for a server race.
         host_key: [u8; 32],
+        /// The host is behind a router that lets in only whom it has sent to: ask the lobby for
+        /// the way with the seat `token` ([`PathMessage::Open`]) rather than dial `host`.
+        punched: bool,
     },
     /// Lobby to the person making a server room: what of their mods it will not race. With
     /// `absent` or `differing` not empty the room was not made.
@@ -741,10 +773,15 @@ impl Message {
                 out.push(0x29);
                 put_string(&mut out, name);
             }
-            Self::HostRoom { settings, offer } => {
+            Self::HostRoom {
+                settings,
+                offer,
+                punch,
+            } => {
                 out.push(0x2A);
                 put_settings(&mut out, settings);
                 offer.put(&mut out);
+                out.push(u8::from(*punch));
             }
             Self::HostUp { room } => {
                 out.push(0x2B);
@@ -850,6 +887,7 @@ impl Message {
                 name,
                 params,
                 host_key,
+                punched,
             } => {
                 out.push(0x34);
                 put_string(&mut out, host);
@@ -859,6 +897,7 @@ impl Message {
                 put_string(&mut out, name);
                 out.extend_from_slice(params);
                 out.extend_from_slice(host_key);
+                out.push(u8::from(*punched));
             }
             Self::RoomMods {
                 absent,
@@ -869,6 +908,19 @@ impl Message {
                 crate::race_mods::put(&mut out, absent);
                 crate::race_mods::put(&mut out, differing);
                 crate::race_mods::put(&mut out, left_out);
+            }
+            Self::OpenPath { ticket } => {
+                out.push(0x39);
+                put_string(&mut out, ticket);
+            }
+            Self::TryPath { ticket } => {
+                out.push(0x3A);
+                put_string(&mut out, ticket);
+            }
+            Self::PathTried { ticket, reached } => {
+                out.push(0x2F);
+                put_string(&mut out, ticket);
+                out.push(u8::from(*reached));
             }
             Self::Rejected { code, text } => {
                 out.push(0x35);
@@ -917,6 +969,7 @@ impl Message {
             0x2A => Self::HostRoom {
                 settings: take_settings(&mut r)?,
                 offer: HostOffer::take(&mut r)?,
+                punch: r.u8()? != 0,
             },
             0x2B => Self::HostUp { room: r.u32()? },
             0x2C => Self::HostOver {
@@ -1007,12 +1060,23 @@ impl Message {
                     name: r.string()?,
                     params: take_key(&mut r)?,
                     host_key: take_key(&mut r)?,
+                    punched: r.u8()? != 0,
                 }
             }
             0x38 => Self::RoomMods {
                 absent: crate::race_mods::take(&mut r)?,
                 differing: crate::race_mods::take(&mut r)?,
                 left_out: crate::race_mods::take(&mut r)?,
+            },
+            0x39 => Self::OpenPath {
+                ticket: r.string()?,
+            },
+            0x3A => Self::TryPath {
+                ticket: r.string()?,
+            },
+            0x2F => Self::PathTried {
+                ticket: r.string()?,
+                reached: r.u8()? != 0,
             },
             0x35 => Self::Rejected {
                 code: Refusal::from_byte(r.u8()?)?,
@@ -1180,6 +1244,13 @@ mod tests {
                     key: [4; 32],
                     signature: [5; 64],
                 },
+                punch: true,
+            },
+            Message::OpenPath { ticket: "t".into() },
+            Message::TryPath { ticket: "t".into() },
+            Message::PathTried {
+                ticket: "t".into(),
+                reached: true,
             },
             Message::HostUp { room: 3 },
             Message::HostOver {
@@ -1198,6 +1269,7 @@ mod tests {
                 name: "ann".into(),
                 params: [8; 32],
                 host_key: [9; 32],
+                punched: true,
             },
         ];
         for message in messages {

@@ -98,6 +98,10 @@ pub(crate) struct Online {
     withdrawn: bool,
     /// A hosting offer's second try, over the lobby's other address family.
     families: host::Families,
+    /// How the lobby is dialled, which is also the way to a host behind a router.
+    lobby_way: Option<oag_net::wt::Through>,
+    /// The lobby the race in hand is dialled through, if it is.
+    through: Option<oag_net::wt::Through>,
     /// The certificate the lobby showed this link: what a hosting offer is signed for.
     lobby_hash: Option<[u8; 32]>,
     /// The profile's key (`crate::identity`): named in the lobby hello, it signs this

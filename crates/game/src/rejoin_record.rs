@@ -44,6 +44,12 @@ struct Seat {
     name: String,
     team: String,
     token: String,
+    /// The lobby the race is dialled through, and its certificate's field
+    /// (`oag_net::wt::Trust::from_field`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    lobby: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    lobby_cert: Option<String>,
     expires: u64,
 }
 
@@ -123,6 +129,14 @@ fn read(path: &Path) -> Option<Seat> {
 /// # Errors
 /// A directory or file that cannot be written.
 pub fn store_to(path: &Path, title: &str, rejoin: &Rejoin, now: u64) -> Result<()> {
+    #[cfg(not(target_arch = "wasm32"))]
+    let (lobby, lobby_cert) = rejoin
+        .through
+        .as_ref()
+        .map(|through| (through.addr.clone(), through.trust.to_field()))
+        .unzip();
+    #[cfg(target_arch = "wasm32")]
+    let (lobby, lobby_cert) = (None, None);
     let file = File {
         schema: None,
         seat: Some(Seat {
@@ -133,6 +147,8 @@ pub fn store_to(path: &Path, title: &str, rejoin: &Rejoin, now: u64) -> Result<(
             name: rejoin.name.clone(),
             team: rejoin.team.clone(),
             token: rejoin.token.clone(),
+            lobby,
+            lobby_cert,
             expires: now + HOLD_SECONDS,
         }),
     };
@@ -161,6 +177,18 @@ pub fn load_from(path: &Path, title: &str, now: u64) -> Option<Rejoin> {
         clear_at(path);
         return None;
     };
+    #[cfg(not(target_arch = "wasm32"))]
+    let through = match seat.lobby {
+        Some(addr) => {
+            let field = seat.lobby_cert.unwrap_or_default();
+            let Ok(trust) = oag_net::wt::Trust::from_field(&field) else {
+                clear_at(path);
+                return None;
+            };
+            Some(oag_net::wt::Through { addr, trust })
+        }
+        None => None,
+    };
     Some(Rejoin {
         addr: seat.addr,
         cert_hash,
@@ -168,6 +196,8 @@ pub fn load_from(path: &Path, title: &str, now: u64) -> Option<Rejoin> {
         name: seat.name,
         team: seat.team,
         token: seat.token,
+        #[cfg(not(target_arch = "wasm32"))]
+        through,
     })
 }
 

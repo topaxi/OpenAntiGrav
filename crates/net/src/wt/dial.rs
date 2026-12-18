@@ -35,24 +35,35 @@ pub struct NoRoute {
 /// refused certificate is a [`super::CertRefusal`] (find either with `downcast_ref`).
 pub fn connect_trusting(addr: &str, trust: &Trust) -> Result<WtLink> {
     let url = url_of(addr)?;
-    runtime().block_on(async {
-        within(addr, async {
-            let port = url.port().unwrap_or(443);
-            let (name, found) = match url.host() {
-                Some(url::Host::Domain(domain)) => {
-                    let found = tokio::net::lookup_host((domain, port))
-                        .await
-                        .with_context(|| format!("looking up {domain:?}"))?;
-                    (domain.to_string(), found.collect())
-                }
-                Some(url::Host::Ipv4(ip)) => (ip.to_string(), vec![(ip, port).into()]),
-                Some(url::Host::Ipv6(ip)) => (ip.to_string(), vec![(ip, port).into()]),
-                None => return Err(anyhow!("{addr:?} is not host:port")),
-            };
-            dial(&url, &name, &found, trust, routable).await
-        })
-        .await
+    runtime().block_on(within(addr, dial_named(&url, trust)))
+}
+
+/// Looks the server of `url` up and dials it.
+pub(super) async fn dial_named(url: &url::Url, trust: &Trust) -> Result<WtLink> {
+    let (name, found) = look_up(url).await?;
+    dial(url, &name, &found, trust, routable).await
+}
+
+/// The name a server's certificate is judged against, and its addresses.
+async fn look_up(url: &url::Url) -> Result<(String, Vec<SocketAddr>)> {
+    let port = url.port().unwrap_or(443);
+    Ok(match url.host() {
+        Some(url::Host::Domain(domain)) => {
+            let found = tokio::net::lookup_host((domain, port))
+                .await
+                .with_context(|| format!("looking up {domain:?}"))?;
+            (domain.to_string(), found.collect())
+        }
+        Some(url::Host::Ipv4(ip)) => (ip.to_string(), vec![(ip, port).into()]),
+        Some(url::Host::Ipv6(ip)) => (ip.to_string(), vec![(ip, port).into()]),
+        None => return Err(anyhow!("{url} names no host")),
     })
+}
+
+/// [`look_up`], keeping the one address of each family that this machine has a route to.
+pub(super) async fn look_up_routable(url: &url::Url) -> Result<(String, Vec<SocketAddr>)> {
+    let (name, found) = look_up(url).await?;
+    Ok((name, order(&found, routable)?))
 }
 
 /// [`connect_trusting`] with the addresses given rather than looked up: `name` is what the
@@ -120,12 +131,12 @@ fn family(v6: &bool) -> &'static str {
     if *v6 { "IPv6" } else { "IPv4" }
 }
 
-fn url_of(addr: &str) -> Result<url::Url> {
+pub(super) fn url_of(addr: &str) -> Result<url::Url> {
     url::Url::parse(&format!("https://{addr}/oag"))
         .with_context(|| format!("--connect {addr:?} is not host:port"))
 }
 
-async fn within<T>(what: &str, work: impl Future<Output = Result<T>>) -> Result<T> {
+pub(super) async fn within<T>(what: &str, work: impl Future<Output = Result<T>>) -> Result<T> {
     tokio::time::timeout(CONNECT_TIMEOUT, work)
         .await
         .map_err(|_| anyhow!("connecting to {what}: no answer in {CONNECT_TIMEOUT:?}"))?
@@ -139,7 +150,7 @@ fn routable(addr: SocketAddr) -> bool {
         .is_ok()
 }
 
-fn any_of(addr: SocketAddr) -> SocketAddr {
+pub(super) fn any_of(addr: SocketAddr) -> SocketAddr {
     let any: IpAddr = if addr.is_ipv4() {
         Ipv4Addr::UNSPECIFIED.into()
     } else {
@@ -172,7 +183,7 @@ fn order(found: &[SocketAddr], routable: impl Fn(SocketAddr) -> bool) -> Result<
     Ok(picked)
 }
 
-async fn dial(
+pub(super) async fn dial(
     url: &url::Url,
     name: &str,
     found: &[SocketAddr],
@@ -180,7 +191,7 @@ async fn dial(
     routable: fn(SocketAddr) -> bool,
 ) -> Result<WtLink> {
     let addrs = order(found, routable).with_context(|| format!("connecting to {name}"))?;
-    let (session, winner) = match addrs[..] {
+    let ((session, endpoint), winner) = match addrs[..] {
         [only] => (attempt(url, name, only, trust).await?, only),
         [first, second, ..] => either(url, name, (first, second), trust).await?,
         [] => return Err(anyhow!("the name has no address")),
@@ -189,6 +200,7 @@ async fn dial(
     let (send, recv) = session.open_bi().await?;
     let mut link = WtLink::spawn(session, send, recv, peer, LinkLimits::RACE);
     link.alternate = addrs.into_iter().find(|addr| *addr != winner);
+    link.endpoint = Some(endpoint);
     Ok(link)
 }
 
@@ -199,7 +211,7 @@ async fn either(
     name: &str,
     (first, second): (SocketAddr, SocketAddr),
     trust: &Trust,
-) -> Result<(Session, SocketAddr)> {
+) -> Result<(Dialled, SocketAddr)> {
     let refused = |e: &anyhow::Error| e.downcast_ref::<super::CertRefusal>().is_some();
     let mut one = std::pin::pin!(attempt(url, name, first, trust));
     let mut early = None;
@@ -232,16 +244,42 @@ async fn either(
     }
 }
 
-async fn attempt(url: &url::Url, name: &str, addr: SocketAddr, trust: &Trust) -> Result<Session> {
-    let at = || format!("connecting to {name} at {addr}");
-    let (config, refused) = trust::client(trust)?;
-    let endpoint = quinn::Endpoint::new(
+/// A session, and the socket it was dialled from.
+type Dialled = (Session, quinn::Endpoint);
+
+async fn attempt(url: &url::Url, name: &str, addr: SocketAddr, trust: &Trust) -> Result<Dialled> {
+    let endpoint =
+        client_endpoint(addr).with_context(|| format!("connecting to {name} at {addr}"))?;
+    let session = attempt_from(&endpoint, url, name, addr, trust, None).await?;
+    Ok((session, endpoint))
+}
+
+/// A socket of its own to dial `addr` from.
+pub(super) fn client_endpoint(addr: SocketAddr) -> Result<quinn::Endpoint> {
+    Ok(quinn::Endpoint::new(
         crypto::endpoint_config()?,
         None,
-        UdpSocket::bind(any_of(addr)).with_context(at)?,
+        UdpSocket::bind(any_of(addr))?,
         quinn::default_runtime().ok_or_else(|| anyhow!("no async runtime"))?,
-    )
-    .with_context(at)?;
+    )?)
+}
+
+/// One handshake from a socket that is already there. `rtt` is the round trip assumed until
+/// one is measured, which spaces the first retries; `None` leaves quinn's.
+pub(super) async fn attempt_from(
+    endpoint: &quinn::Endpoint,
+    url: &url::Url,
+    name: &str,
+    addr: SocketAddr,
+    trust: &Trust,
+    rtt: Option<Duration>,
+) -> Result<Session> {
+    let (mut config, refused) = trust::client(trust)?;
+    if let Some(rtt) = rtt {
+        let mut transport = quinn::TransportConfig::default();
+        transport.initial_rtt(rtt);
+        config.transport_config(std::sync::Arc::new(transport));
+    }
     let connected: Result<Session> = async {
         let conn = endpoint.connect_with(config, addr, name)?.await?;
         Ok(Session::connect(conn, url.clone()).await?)
@@ -251,7 +289,8 @@ async fn attempt(url: &url::Url, name: &str, addr: SocketAddr, trust: &Trust) ->
         let why = *refused
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        why.map_or(e, |why| anyhow!(why)).context(at())
+        why.map_or(e, |why| anyhow!(why))
+            .context(format!("connecting to {name} at {addr}"))
     })
 }
 

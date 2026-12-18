@@ -1672,8 +1672,8 @@ game steps its client every frame and was not affected.
   and the room shows no place for them. The 3 s hold covers only the prediction window at the
   end of a race everyone has finished. Read in the code, not run; lobby and LAN races have the
   same rule.
-- A router that will not open the port on request (part 19) leaves only the refusal: hole
-  punching and a relay are ADR-0092's later steps.
+- A host whose router neither opens the port on request (part 19) nor keeps one mapping per
+  socket (part 20) is refused as before; the relay is ADR-0092's last step and is not built.
 - A host whose lobby link drops loses its room; the host's own record of the race is not kept
   apart from a server race's (no records are shared yet either way).
 - Anti-cheat: a game that came back to its race in a new process (REJOIN RACE) signs its inputs
@@ -1737,7 +1737,9 @@ control stops the sender, so nothing is dropped.
 | `ListRooms` | the rate; the reply is cut to 192 KiB |
 | `CreateRoom`, `Edit`, `HostRoom.settings` | title among the served; circuit, class as above; mode and rule set by name; `max_players`, `laps`, `zone_target`, kill target clamped; bools |
 | `HostRoom.offer` | fixed size; signature, ban list, one a 5 s, the limits of part 12 |
-| `JoinRoom.room` | must exist |
+| `HostRoom.punch` | a bool; the host's path counts against the checks under way (`MAX_PROBES`) and the lobby dials it at most 4 times (`MAX_REHEARSALS`), part 20 |
+| `JoinRoom.room` | must exist; a room reached through its host's router: 4 joins at once then 1 a second an address or /64 (`JOIN_BURST`), 16 then 1 a second a room (`ROOM_JOIN_BURST`) |
+| `PathTried.ticket`, `.reached` | only the asker's own trial, while they are in its room; `reached` counts only if the ticket was asked for (part 20) |
 | `Ready.team`, `.assist` | the ship rule; assist clamped to the levels there are |
 | `Start`, `Rematch`, `Leave` | no fields; the room's own rules |
 | `Kick.name` | only compared with the room's members |
@@ -1745,6 +1747,7 @@ control stops the sender, so nothing is dropped.
 | `HostOver` | only the room's host; reason and board as above |
 | `Report` | one a seat a race, two assembling at once, a length the race can have run, 64 MiB held (`server/referee.rs`) |
 | `InputShown` | only while that host is challenged |
+| a path link's `Open.ticket` (part 20) | a connection's first message; a ticket the lobby issued and that is still good: a host's, a trial's (answered 3 times, `MAX_TRIES`) or a racing seat's (6 at once then 1 a second, `SEAT_BURST`, and never once its person left the room); else `No` and the link is dropped. 16 connections over the lobby's limits, 4 of them from one address or /64, are held for it alone (`PATH_RESERVE`, `PATH_RESERVE_PER_ADDRESS`); a seat's way closes on its person's LEAVE |
 | any lobby-to-client message | refused with a fixed sentence that does not echo it |
 | bytes that are no message | one warning a second a person |
 
@@ -2078,6 +2081,7 @@ Nothing, where the router allows it. HOST GAME asks the home router to forward t
 
 - **Router setting:** "UPnP" (often "UPnP IGD"), or "NAT-PMP" / "PCP", switched on for this
   network. With it off, forward the UDP port to this machine by hand, as before.
+- **Hole punching** (part 20) follows when the router does not do it, and needs no setting.
 - **Does not help:** a provider that shares one public address between customers
   (carrier-grade NAT, common on mobile and some cable and fibre plans), or two routers in a row.
   The router opens its own port and the next one still blocks it: the refusal is shown.
@@ -2152,3 +2156,105 @@ is found there is unverified, and a failure means no mapping).
   and menus drop the mapping, and on localhost its removal wins the race with the exit. The call
   itself is tested in the crate.
 
+## 20. Hole punching (2026-12-17)
+
+ADR-0092 decision 2, third row; the decisions and their reasons are
+[ADR-0125](../architecture/adr/0125-a-host-behind-a-router-is-reached-by-udp-hole-punching.md).
+**Ours, chosen.** Transport `oag_net::wt::path`, lobby `online/server/paths.rs`, the member's
+state `online/rooms/reach.rs`, the game's offer sequence `online::offers`.
+
+### What a player does
+
+Nothing. A host whose port the lobby cannot reach, after the router port (part 19) and the other
+address family (part 18), is reached through its router where the router keeps one outside port
+per socket, which most home routers do. Its room is listed as any other. A guest whose own
+router does not allow it is out of the room at once with `YOU CAN'T REACH THIS HOST FROM YOUR
+NETWORK`, and can join another. Both behind one router: it works where the router sends a packet
+for its own address back in, else the guest is told the same and LAN play is the way.
+
+### How
+
+1. The host's last offer says `punch`. When the port does not answer, the lobby sends
+   `OpenPath { ticket }`, and the host connects to the lobby **from its hosting socket**, once
+   per address family the two share, and says the ticket (`PathMessage::Open`). The link stays
+   open as long as the host hosts: its 5 s keep-alives hold the router's port.
+2. The lobby opens a new socket, has the host send to it (`Rehearse { port }`) and dials the
+   host's outside address from it, pinning the host's certificate. Only then is the room listed.
+   A router that gives each destination its own port fails here, and the host reads part 12's
+   refusal.
+3. A guest who joins is a member, shown not ready, and told `TryPath { ticket }`. Their game
+   opens a new socket, dials the lobby from it and says the ticket; the lobby has the host send
+   10 packets of 4 bytes to the address it sees (`Punch { to }`) and answers with the host's
+   (`To`). The guest dials the host from the same socket, hangs up, and says `PathTried`. Failure
+   or 22 s of silence is `Refusal::NoPath`.
+   **Waits**, computed from the limits: the host's way is given 12 s after its port check fails
+   (`OPEN_TIME`; a router that keeps no port per socket fails the lobby's dial after about 5 s),
+   so part 19's worst wait before a host's refusal, about 17 s, becomes about 29 s. A guest's
+   trial is given 22 s (`TRY_TIME`); measured, it took milliseconds where it worked.
+4. The hand-off says `punched`. The race, a redial after a lost link and REJOIN RACE from a new
+   process meet the same way with the seat token, so a guest whose router moved them is found at
+   the new address. The REJOIN record keeps the lobby's address and certificate field
+   (`rejoin.toml`'s `lobby`, `lobby_cert`).
+
+A browser chooses no socket, so a browser guest is told the same as a strict router's.
+
+### What the lobby needs
+
+Its public address on its own machine. Behind a translation of its own (a container with
+published ports) the socket of step 2 is seen at another port and every host is refused, so
+hosts are listed only on an open port. Its inbound rules stay the two ports: what comes back to
+step 2's socket is an answer to a packet it sent.
+
+### Measured (2026-12-17), two routers in network namespaces
+
+`scripts/net-nat-lab.sh HOST_ROUTER GUEST_ROUTER COMMAND` builds a lobby, a host behind one
+router and a guest behind another in user namespaces (no root, the machine's firewall untouched).
+`cone` is Linux `masquerade` to ports 30000 to 30999, so the outside port is never the inside
+one; `strict` is `masquerade fully-random`; `open` also forwards UDP 4435; a router lets in only
+whom its machine sent to; the lobby's own firewall drops what it did not ask for. Two `oag-game`
+processes (debug build, `--net-bot`) raced Pulse PSP's circuit 01, one lap, through
+`oag-server lobby`:
+
+| Host router | Guest router | Result | Hashes ok / bad (host, guest) |
+| --- | --- | --- | --- |
+| cone | cone | listed through the router, raced, boards equal | 2,519 / 0, 2,517 / 0 |
+| strict | cone | host refused: `the lobby could not reach you on UDP port 4435` | - |
+| cone | strict | listed; the guest refused at the join with `NoPath`, no countdown ran | - |
+| strict | strict | host refused | - |
+| open | strict | listed on its open port, raced directly | 2,463 / 0, 2,460 / 0 |
+| cone, routers forget after 10 s | cone, joined 40 s later | raced, boards equal | 2,340 / 0, 2,338 / 0 |
+| cone | cone, its outside address changed 8 s into the race | `nothing heard from the race in 9s, redialling`, the lobby asked the way a third time (join, race, redial), finished, boards equal | 3,005 / 0, 2,997 / 0 |
+| cone | the same router (no hairpin) | listed; the guest refused at the join with `NoPath` | - |
+| strict (IPv6, no translation) | strict (IPv6) | listed through both firewalls, raced | 2,464 / 0, 2,463 / 0 |
+
+Not measured: between two real networks over the internet, a carrier-grade NAT, a router that
+keeps one port per socket but filters by port, Windows, macOS, Android.
+
+**Over the internet** (an `oag-server lobby` on a public machine with its own address, two home
+networks without a port rule, no UPnP): start each game with `--online <lobby>:60000
+--lobby-hash <hash> --online-name a --online-team Feisar --net-bot`, the host adding
+`--online-create --online-track 'Data\Environments\01_Track\track.vex' --online-laps 1
+--online-start-at 2 --online-host`, then read the lobby's `host-log: ... hosts room ... through
+its router at` line and each game's `the server's board matches this client's`.
+
+### Tests
+
+- `oag-net`: `wt::path::tests` (each side meets the lobby and the other from one socket; 10
+  punches of 4 bytes from the hosting port; nothing answers one; where one may go; at most 16
+  under way; the lobby's rehearsal), `punch` (raced through the lobby's introduction and back
+  from a new socket; a host that shows no way, or did not ask; a guest who cannot reach the host;
+  START waiting; no address out of turn, after leaving or being removed; joins, seats and the
+  reserve counted; the port freed), `strangers` (the new messages in the hostile set),
+  `wire::online::path::tests`.
+- `oag-game`: `online::offers` (only the last offer asks, and asks once more after a failed dial
+  of the other family), `session::online::tests::hosting` (a closed port hosted through the
+  router by the game's own offer and pump, a guest let in), `rejoin_record::tests`.
+- `oag-game` `net_hosted_ground_truth::a_host_the_lobby_cannot_reach_is_listed_through_its_way_and_raced`:
+  two games and `oag-server lobby` on localhost, the host listening on `127.0.0.2` alone
+  (`OAG_TEST_HOST_LISTEN`, test builds only), so the lobby's dial of `127.0.0.1` finds nothing
+  and the race runs through the way; red without the host's `open_path`.
+- `session::online::tests::hosting::a_guest_out_of_reach_of_the_host_is_back_on_the_list_with_the_line`:
+  the refused guest lands on the room list with the game's line, whichever of the lobby's two
+  messages is read first.
+- The lobby's `Server::close_offered_ports` (feature `test-cheats`) makes every port read as
+  closed, so `oag-net`'s tests need no second address.
