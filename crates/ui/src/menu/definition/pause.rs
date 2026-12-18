@@ -98,7 +98,9 @@ impl Definition {
             subtitles: Vec::new(),
             meta: Vec::new(),
             parked: Vec::new(),
-            opens_on: None,
+            // A quick pause is left again with one press: the cursor starts on the way back. A
+            // compare shot keeps the original's first row.
+            opens_on: (!as_authored).then(|| row_id(PauseAction::Resume).to_string()),
             item_page: None,
         };
         let mut built = Pause {

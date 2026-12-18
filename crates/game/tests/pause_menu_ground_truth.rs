@@ -1464,7 +1464,10 @@ mod y2048_screens {
         let run = run_2048(
             "pad",
             &format!(
-                "{PAUSED} expect focus=pause_options; press right; until focus=photo_mode; press down; \
+                "{PAUSED} expect focus=pause_resume; press left; until focus=pause_restart; \
+                 press left; until focus=pause_quit; press up; until focus=photo_mode; \
+                 press left; until focus=pause_options; \
+                 press right; until focus=photo_mode; press down; \
                  until focus=pause_quit; press right; \
                  until focus=pause_restart; press right; \
                  until focus=pause_resume; press right; ticks 3; \

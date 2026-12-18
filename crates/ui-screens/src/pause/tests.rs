@@ -722,11 +722,11 @@ mod touch_tiles {
         assert_eq!(
             fills(&layers.body),
             [
-                ([92.0, 145.0, 95.0, 95.0], orange),
+                ([92.0, 145.0, 95.0, 95.0], blue),
                 ([560.0, 430.0, 120.0, 95.0], blue),
-                ([820.0, 430.0, 120.0, 95.0], blue),
+                ([820.0, 430.0, 120.0, 95.0], orange),
             ],
-            "no tile for GHOST, which this build has no row for; the first row has the cursor"
+            "no tile for GHOST, which this build has no row for; the continue tile has the cursor"
         );
         let icons: Vec<[f32; 4]> = layers
             .body
@@ -920,7 +920,8 @@ mod touch_tiles {
             row_of(&menu, "pause_resume"),
         );
         let go = |menu: &Menu, dir| tile_neighbour(&screen, TABLE, menu, &skin(), dir);
-        assert_eq!(menu.selected(), options);
+        assert_eq!(menu.selected(), resume, "a pause opens on its way back");
+        menu.move_to_row(options);
         assert_eq!(go(&menu, Dir::Left), None);
         assert_eq!(go(&menu, Dir::Up), None);
         assert_eq!(

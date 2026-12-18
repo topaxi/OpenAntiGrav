@@ -783,6 +783,17 @@ impl Menu {
         // A row that is on a page only while the host offers it starts off the page.
         menu.offer(Action::PhotoMode, false);
         menu.offer(Action::OpenModSettings, false);
+        // The root opens on the row it names, as a page entered from another does: the pause
+        // screen on its way back to the race.
+        let root_page = &menu.definition.pages[root];
+        if let Some(row) = root_page
+            .opens_on
+            .as_deref()
+            .and_then(|id| root_page.row_with_id(id))
+        {
+            menu.cursor[root] = row;
+            menu.focus[root] = focus::snapped(root_page.entries.len(), row);
+        }
         menu
     }
 

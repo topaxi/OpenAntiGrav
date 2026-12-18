@@ -600,3 +600,30 @@ fn pures_pause_rows_for_a_compare_shot_are_the_discs() {
         assert_eq!(page_ids(pure, mode, true), rows, "{mode}");
     }
 }
+
+/// A pause opens with the cursor on the way back to the race, wherever the disc puts that row
+/// (2048's continue tile is the last of its page).
+#[test]
+fn a_pause_screen_opens_on_its_resume_row() {
+    const LAST: &PauseMenu = &PauseMenu {
+        screens: &[PauseScreen {
+            name: "Pause",
+            rows: &[
+                row("OPT_GAME_OPT", Some(PauseAction::Options)),
+                row("IG_PAUSE_REST", Some(PauseAction::Restart)),
+                row("IG_PAUSE_CONT", Some(PauseAction::Resume)),
+            ],
+        }],
+        ..*SCREENS
+    };
+    let mut definition = built_in();
+    definition.open_on_pause_screen(LAST, "time_trial", &words());
+    let mut menu = Menu::new(definition);
+    menu.offer(Action::PhotoMode, true);
+    let page = menu.page();
+    assert_eq!(page.id, PAUSE_PAGE);
+    assert_eq!(
+        page.meta[menu.selected()].id.as_deref(),
+        Some(pause_row_id(PauseAction::Resume))
+    );
+}

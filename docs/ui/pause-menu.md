@@ -627,7 +627,9 @@ stands in `PauseMenuSpeedTop`), and draws one box and icon per tile through the 
 use (`oag_ui::frontend::label_under_tile`). Rows are keyed by the widget's `idstring`, else its `name`, else (the
 confirm screens' tick and cross) its `redirect` (`PauseRow::disc_id`; an icon-only tile is worded by the HD pause
 strings 2048 also ships, `PauseRow::word`). Pad (UP and DOWN in the file's order, CROSS), pointer and touch
-(`oag_ui_screens::pause::regions`, a tap is a click) drive the same menu rows as on the other titles: START and
+(`oag_ui_screens::pause::regions`, a tap is a click) drive the same menu rows as on the other titles. The pad's
+cursor starts on the continue tick (2026-12-18), the last tile, so a quick pause is left with one press; every
+title's pause page opens on its resume row (`Page::opens_on`), but for a compare shot. START and
 CONTINUE resume, RESTART starts the race again, QUIT leaves it; PHOTO MODE is the disc's own tile. **QUIT and
 RESTART ask first** (`PauseRow::opens`, `Definition` pages `pause_screen:<screen>`, opening on the way back,
 `Page::opens_on`): the page they ask on stays drawn under the dimming, a tap on the tick does the action, a tap on the
