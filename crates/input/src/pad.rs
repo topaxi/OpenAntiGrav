@@ -1134,7 +1134,7 @@ fn pad_caps(pad: &gilrs::Gamepad<'_>) -> crate::prompt::PadCaps {
     let count =
         |flags: &[bool]| u8::try_from(flags.iter().filter(|set| **set).count()).unwrap_or(0);
     crate::prompt::PadCaps {
-        sdl_mapped: mapped(pad.mapping_source(), cfg!(target_arch = "wasm32")),
+        sdl_mapped: mapped(pad.mapping_source(), pad.uuid(), Backend::of_this_build()),
         face_buttons: count(&[
             has_button(gilrs::Button::South),
             has_button(gilrs::Button::East),
@@ -1160,12 +1160,45 @@ fn pad_caps(pad: &gilrs::Gamepad<'_>) -> crate::prompt::PadCaps {
 /// Whether the OS's joystick is a gamepad at all, for the controls and the
 /// prompts alike. A keyboard's system-control interface is listed as a
 /// joystick and is neither.
-/// Whether a pad counts as mapped: it has an SDL mapping, or it came through a
-/// browser's Gamepad API, which lists game controllers only. gilrs's web backend holds
-/// no state for a button until it moves, so a browser pad's button and axis counts read
-/// zero until it is used (`docs/tools/web.md`, "Gamepads").
-fn mapped(source: gilrs::MappingSource, browser: bool) -> bool {
-    source == gilrs::MappingSource::SdlMappings || browser
+/// The gilrs backend a build reads pads through, where it decides what counts as mapped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Backend {
+    /// A browser's Gamepad API.
+    Web,
+    /// Windows Gaming Input.
+    Windows,
+    /// Every other platform's backend.
+    Other,
+}
+
+impl Backend {
+    const fn of_this_build() -> Self {
+        if cfg!(target_arch = "wasm32") {
+            Self::Web
+        } else if cfg!(target_os = "windows") {
+            Self::Windows
+        } else {
+            Self::Other
+        }
+    }
+}
+
+/// Whether a pad counts as mapped, so it is a gamepad before any of its buttons has moved.
+///
+/// - It has an SDL mapping.
+/// - It came through a browser's Gamepad API, which lists game controllers only (`docs/tools/web.md`,
+///   "Gamepads").
+/// - Windows Gaming Input classes it as a `Gamepad`, the XInput kind (Xbox pads, Steam Input's
+///   virtual pads): gilrs gives those a nil UUID and no SDL mapping (`docs/tools/gamepads.md`,
+///   "Windows").
+///
+/// The last two matter because those backends hold no state for a button until it moves, so the
+/// button and axis counts [`crate::prompt::is_gamepad`] otherwise reads are zero on an untouched
+/// pad, and the pad would count only after enough of its buttons had been pressed.
+fn mapped(source: gilrs::MappingSource, uuid: [u8; 16], backend: Backend) -> bool {
+    source == gilrs::MappingSource::SdlMappings
+        || backend == Backend::Web
+        || (backend == Backend::Windows && uuid == [0; 16])
 }
 
 pub(crate) fn is_real_pad(pad: &gilrs::Gamepad<'_>) -> bool {

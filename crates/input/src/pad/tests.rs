@@ -530,12 +530,28 @@ fn a_browser_pad_counts_before_it_is_touched() {
         uuid: None,
     };
     // What gilrs's web backend reports for a pad nothing has moved yet.
-    let untouched = |browser| PadCaps {
-        sdl_mapped: mapped(gilrs::MappingSource::None, browser),
+    let untouched = |backend| PadCaps {
+        sdl_mapped: mapped(gilrs::MappingSource::None, [1; 16], backend),
         face_buttons: 0,
         stick_axes: 0,
         dpad: false,
     };
-    assert!(is_gamepad(&info, untouched(true)));
-    assert!(!is_gamepad(&info, untouched(false)));
+    assert!(is_gamepad(&info, untouched(Backend::Web)));
+    assert!(!is_gamepad(&info, untouched(Backend::Other)));
+}
+
+#[test]
+fn a_windows_gaming_input_gamepad_counts_as_mapped_before_it_is_touched() {
+    let nil = [0; 16];
+    let hotas = [3, 0, 0, 0, 0x4f, 0x04, 0, 0, 0x08, 0xb1, 0, 0, 0, 0, 0, 0];
+    let driver = gilrs::MappingSource::Driver;
+    assert!(mapped(driver, nil, Backend::Windows));
+    assert!(!mapped(driver, hotas, Backend::Windows));
+    assert!(!mapped(driver, nil, Backend::Other));
+    assert!(mapped(driver, hotas, Backend::Web));
+    assert!(mapped(
+        gilrs::MappingSource::SdlMappings,
+        hotas,
+        Backend::Other
+    ));
 }

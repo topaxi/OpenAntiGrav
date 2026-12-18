@@ -74,3 +74,38 @@ A lead on the Wii U Pro Controller, read through a search summary only and not
 checked in the source: Linux's `hid-wiimote` takes its stick calibration from
 the first report (kernel commit 08072dde), so a stick moved while connecting
 would rest off centre until the pad reconnects.
+
+## Windows
+
+Windows Gaming Input sorts a controller into one of two kinds. A `Gamepad` is the
+XInput kind: Xbox pads, pads in XInput mode, and Steam Input's virtual pads. A
+`RawGameController` is everything else. gilrs gives a `Gamepad` a nil UUID, so
+no SDL mapping matches it, and its mapping source is `Driver`
+(`gilrs-core` 0.6.8, `windows_wgi/gamepad.rs`, `Gamepad::new`).
+
+gilrs holds no state for a button until it first moves, so an untouched pad has
+no face buttons or stick axes for `oag_input::prompt::is_gamepad` to count. A
+`Gamepad` therefore counts as mapped from the start (`mapped` in
+`crates/input/src/pad.rs`). Before that rule, such a pad was logged as
+`not a gamepad, ignored` and was read only once enough of its buttons had been
+pressed. On a Steam launch, every pad goes through Steam Input's virtual pads,
+so it felt like no input at all until buttons were mashed (issue #43). A
+`RawGameController` with a nil UUID does not exist, so a flight stick or an
+unmapped adapter still has to show its buttons first.
+
+## Steam Input on Linux
+
+Steam Input sends a game's controller configuration to its virtual pad only
+while it sees the game's window focused, and it cannot see a native Wayland
+window. Launched from Steam on a Wayland desktop, the virtual pad
+(`Steam Virtual Gamepad`, vendor `28de`, product `11ff`) is found but reports
+nothing, and the physical pad cannot be opened because Steam holds it
+(`Failed to open "/dev/input/eventN"`). Running the game through XWayland fixes
+it (measured 2026-12-18 with an 8BitDo Ultimate). Set the shortcut's launch
+options to:
+
+```
+env -u WAYLAND_DISPLAY %command%
+```
+
+or turn Steam Input off for the shortcut.
