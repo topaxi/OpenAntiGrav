@@ -115,6 +115,8 @@ pub(super) enum Carrier {
     CraftUnlessPlayer(Range),
     /// No emitter: posted straight to the manager, full level and centred.
     Manager,
+    /// [`Self::Manager`] for the local player's craft; another craft's is not posted.
+    PlayerManager,
     /// The projectile the cue launches.
     Shot(ShotRanges),
 }
@@ -152,7 +154,13 @@ impl Ranges {
             .chain(Cue::HD_CONTACT)
             .chain(Cue::HD_DESTROYED)
             .chain(Cue::DETONATOR)
-            .chain([Cue::CannonHeavy]);
+            .chain([
+                Cue::CannonHeavy,
+                Cue::SpeedupPadTeam,
+                Cue::WeaponPadActivate,
+                Cue::WeaponPadOffensive,
+                Cue::WeaponPadDefensive,
+            ]);
         let cues = cues.filter_map(|cue| {
             let (_, emitter) = table.cues.iter().find(|(name, _)| *name == cue.name())?;
             let carrier = match *emitter {
@@ -161,6 +169,7 @@ impl Ranges {
                 CueEmitter::Own(name) => Carrier::Point(named(name)),
                 CueEmitter::CraftOwn(name) => Carrier::Craft(named(name)),
                 CueEmitter::Manager => Carrier::Manager,
+                CueEmitter::PlayerManager => Carrier::PlayerManager,
                 CueEmitter::Shot(shot) => Carrier::Shot(ShotRanges {
                     charging: shot.charging.map_or_else(|| named(shot.flying), fixed),
                     flying: named(shot.flying),
@@ -193,7 +202,7 @@ impl Banks {
     #[must_use]
     pub fn range(&self, cue: Cue) -> Option<Range> {
         Some(match self.carrier(cue)? {
-            Carrier::Manager => return None,
+            Carrier::Manager | Carrier::PlayerManager => return None,
             Carrier::Craft(range) | Carrier::Point(range) | Carrier::CraftUnlessPlayer(range) => {
                 range
             }

@@ -80,7 +80,7 @@
 
 use super::child::{CHILD_INDEX_AT, CHILD_RECORD_LEN, MAX_CHILD_DEPTH};
 use super::modulator::Record as ModulatorRecord;
-use super::{Bank, COMMAND_LEN, Cue, KEY_ON_OPCODES, Sound};
+use super::{Bank, COMMAND_LEN, Cue, Sound};
 
 /// Master ticks per second of the PSP's SCREAM, `44100 * 3 / 512`.
 pub const TICKS_PER_SECOND: f64 = 44_100.0 * 3.0 / 512.0;
@@ -537,7 +537,7 @@ impl Bank<'_> {
                 gotos_this_tick = 0;
             }
 
-            if KEY_ON_OPCODES.contains(&opcode) {
+            if self.keys_on(opcode) {
                 if let Some(sound) = walk.sounds.iter().find(|s| s.command == command) {
                     own.push(walk.out.grains.len());
                     walk.out.grains.push(self.keyed(sound, tick, &frame));
@@ -757,9 +757,7 @@ impl Bank<'_> {
             self.commands
                 .get(at..at + COMMAND_LEN)
                 .map(|g| (self.order.u32(g, 0) >> 24) as u8)
-                .is_some_and(|op| {
-                    !KEY_ON_OPCODES.contains(&op) && op != PLAY_CHILD && op != REPLACE_WITH_CHILD
-                })
+                .is_some_and(|op| !self.keys_on(op) && op != PLAY_CHILD && op != REPLACE_WITH_CHILD)
         })
     }
 

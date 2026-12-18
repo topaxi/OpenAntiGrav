@@ -17,6 +17,8 @@ pub(super) struct BanksInputs {
     pub mode: Mode,
     pub track: String,
     pub slot_teams: Vec<String>,
+    /// The player's language, `Options::language`: the folder streamed announcer lines are read from.
+    pub language: Option<String>,
     pub no_effects: bool,
 }
 
@@ -99,6 +101,7 @@ impl BanksInputs {
             mode: self.mode,
             track: self.track.clone(),
             slot_teams: self.slot_teams.clone(),
+            language: self.language.clone(),
             no_effects: self.no_effects,
         }
     }
@@ -124,7 +127,7 @@ fn read_banks(archives: &mut oag_assets::Archives, inputs: &BanksInputs) -> Bank
             inputs.title,
             inputs.mode,
             vr_fx,
-            &inputs.slot_teams,
+            (&inputs.slot_teams, inputs.language.as_deref()),
             inputs.no_effects,
             &mut report,
         )
@@ -146,7 +149,7 @@ pub(super) fn banks_and_announcers(
     title: &oag_title::Title,
     mode: Mode,
     vr_fx: bool,
-    slot_teams: &[String],
+    (slot_teams, language): (&[String], Option<&str>),
     no_effects: bool,
     report: &mut Vec<String>,
 ) -> (
@@ -224,6 +227,21 @@ pub(super) fn banks_and_announcers(
     }
     if let Some(table) = race.sounds.hashed_cues {
         sounds.load_hashed_cues(archives, table);
+    }
+    if let Some(crossfade) = race.sounds.crossfade {
+        let table = race.sounds.hashed_cues;
+        sounds.load_speed_pad_team(
+            archives,
+            &crossfade,
+            (slot_teams.first().map(String::as_str), mode == Mode::Zone),
+            table.map_or(tick, |table| table.list_tick),
+            table.and_then(|table| table.emitters),
+        );
+    }
+    // Announcer lines kept as streamed files, in the player's voice and language.
+    if let Some(table) = race.sounds.streamed_speech {
+        let team = slot_teams.first().map(String::as_str);
+        sounds.load_streamed_speech(archives, table, team, language);
     }
     if let Some(table) = race.sounds.emitter_ranges {
         match archives.read_name(table.config) {

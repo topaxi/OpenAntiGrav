@@ -5,7 +5,7 @@
 
 use crate::endrace::touch::{Facts, summary, xp_result};
 use oag_gameplay::input::Button;
-use oag_ui_screens::endrace::touch::Hit;
+use oag_ui_screens::endrace::touch::{Hit, Tone};
 
 use crate::app::race_stage::endrace_touch::{Action, EndRace, Press, TouchRuntime};
 use crate::app::session::endrace::prefetch::EndRaceBuilt;
@@ -64,6 +64,17 @@ impl Session {
             return;
         };
         if let Stage::Race(stage) = self.stack.top_mut() {
+            // The announcer's verdict, once, as the summary writes its medal caption
+            // (`docs/ghidra/functions/vita-2048-eu-v104/pickup-voice.md`, "Pass and elite"). Silent
+            // where the race loaded no line.
+            let verdict = match model.tone {
+                Tone::Pass => Some(oag_gameplay::cue::Cue::PassVoice),
+                Tone::Elite => Some(oag_gameplay::cue::Cue::ElitePassVoice),
+                Tone::Fail | Tone::Unjudged => None,
+            };
+            if let Some(cue) = verdict {
+                stage.race.core.raise_cue(cue);
+            }
             stage.endrace = Some(EndRace::Touch(Box::new(TouchRuntime::new(*prep, model))));
         }
     }

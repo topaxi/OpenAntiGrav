@@ -814,14 +814,64 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
         ship: r"Data\audio\sound\Ship_NGP.bnk",
         ship_zone: r"Data\audio\sound\Ship_NGP_Zone.bnk",
         zone_infix: Some("ZONE_"),
+        speed_pad: Some(SPEED_PAD),
     }),
     wwise: None,
     vr: None,
     hashed_cues: Some(ngp_cues::WEAPON_CUES),
     hashed_contact_cues: Some(contact_cues::SHIP_CONTACT_CUES),
     pad_refused: None,
+    streamed_speech: Some(STREAMED_SPEECH),
     leach_attach: oag_title::LeachAttachEmitter::BeamMidpoint,
     emitter_ranges: Some(emitter_ranges::EMITTER_RANGES),
+};
+
+/// The announcer lines an event race plays out of `Speech_NGP.bnk` (the speech slot `0x8121bce2`
+/// fills for a non-Zone event), each a streamed ATRAC9 file in the team's voice
+/// (`docs/ghidra/functions/vita-2048-eu-v104/pickup-voice.md`). The voice is cue variable 0, which
+/// `WeaponPickup_DrawPerson_q` sets from the player's team.
+pub const STREAMED_SPEECH: &oag_title::StreamedSpeech = &oag_title::StreamedSpeech {
+    bank: r"Data\audio\sound\Speech_NGP.bnk",
+    streams: r"Data\audio\sound\streams\atrac",
+    fallback_language: "english",
+    cues: &[
+        ("PICKUP_ROCKETS", "NGP_PICKUP_Rockets"),
+        ("PICKUP_MISSILE", "NGP_PICKUP_Missile"),
+        ("PICKUP_MINES", "NGP_PICKUP_Mines"),
+        ("PICKUP_PLASMA", "NGP_PICKUP_Plasma"),
+        ("PICKUP_CANNON", "NGP_PICKUP_Canon"),
+        ("PICKUP_QUAKE", "NGP_PICKUP_Quake"),
+        ("PICKUP_LEACHBEAM", "NGP_PICKUP_Leechbeam"),
+        ("PICKUP_SHIELD", "NGP_PICKUP_Shield"),
+        ("PICKUP_TURBO", "NGP_PICKUP_Turbo"),
+        ("PICKUP_AUTOPILOT", "NGP_PICKUP_Autopilot"),
+        ("PICKUP_BOMB", "NGP_PICKUP_Bomb"),
+        // The race summary's verdict (`0x810cf5fe`).
+        ("PASS_VOICE", "RACE_Pass"),
+        ("ELITE_PASS_VOICE", "RACE_Elite_pass"),
+    ],
+    voices: &[
+        ("Feisar2048", 1),
+        ("Qirex2048", 2),
+        ("Piranha2048", 3),
+        ("Auricom2048", 4),
+        ("AG_Systems2048", 5),
+    ],
+};
+
+/// The speed pad's ship-bank posts: `0x8127296a` compares the player's team against the five
+/// names and posts its `Pad_<team>` after `Pad_General`; Zone posts `ZONE_Pads` alone
+/// (`docs/ghidra/functions/vita-2048-eu-v104/pad-sounds.md`). `Pad_AGsystems` is in no bank the
+/// disc ships, so an AG Systems craft hears `Pad_General` alone, as on the original.
+pub const SPEED_PAD: oag_title::SpeedPadTeam = oag_title::SpeedPadTeam {
+    teams: &[
+        ("Feisar2048", "Pad_Feisar"),
+        ("Qirex2048", "Pad_Qirex"),
+        ("AG_Systems2048", "Pad_AGsystems"),
+        ("Piranha2048", "Pad_Piranha"),
+        ("Auricom2048", "Pad_Auricom"),
+    ],
+    zone: Some("ZONE_Pads"),
 };
 
 /// The craft-body laws. The box mass, the wall point rate and the shield slot are read in this

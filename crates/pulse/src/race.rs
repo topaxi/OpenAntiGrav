@@ -241,6 +241,7 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     wwise: None,
     vr: None,
     pad_refused: None,
+    streamed_speech: None,
     hashed_cues: None,
     hashed_contact_cues: None,
     leach_attach: oag_title::LeachAttachEmitter::BeamMidpoint,

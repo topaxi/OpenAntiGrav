@@ -772,3 +772,5 @@
 0x811be958	function	Ship_UpdateBackwardCamera	85	camera.md
 0x8121d5b0	function	Tripod_SetLookAt	75	camera.md
 0x812cb0c4	function	Craft_UpdateQuakeLift	75	camera.md
+0x8127296a	function	ShipSound_PostSpeedPad	80	pad-sounds.md
+0x812678c0	function	SpeechManager_Post	75	pickup-voice.md

@@ -748,6 +748,35 @@ pub enum Cue {
     /// `oag_title::HashedCues` or Wwise table names it, and plays [`Self::Cannon`]'s own
     /// sound where it is not loaded.
     CannonHeavy,
+    /// The second post of a speed-pad crossing, the crossing team's own layer: 2048's
+    /// `Pad_<team>` out of its ship bank, posted beside [`Self::SpeedupPad`]'s `Pad_General`
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/pad-sounds.md`). Raised with every
+    /// [`Self::SpeedupPad`]; not in [`Self::ALL`]: it loads only where
+    /// `oag_title::Crossfade::speed_pad` names the team's cue.
+    SpeedupPadTeam,
+    /// A weapon pad answered the craft (its `<WeaponSet>` holds the pad's class and the pad is
+    /// not cooling down): 2048's `ActivateWPad`, posted with [`Self::WeaponPadOffensive`] or
+    /// [`Self::WeaponPadDefensive`]
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/pad-sounds.md`). Not in [`Self::ALL`]: it
+    /// loads only where a title's `oag_title::HashedCues` names it.
+    WeaponPadActivate,
+    /// An offensive weapon pad answered the craft: 2048's `WPickup_1`. See
+    /// [`Self::WeaponPadActivate`].
+    WeaponPadOffensive,
+    /// A defensive weapon pad answered the craft: 2048's `WPickup_2`. See
+    /// [`Self::WeaponPadActivate`].
+    WeaponPadDefensive,
+    /// The announcer naming the weapon a pad just handed the player: 2048's `NGP_PICKUP_<weapon>`,
+    /// a streamed line in the team's voice (`docs/ghidra/functions/vita-2048-eu-v104/pickup-voice.md`).
+    /// Raised for a person's grant only; not in [`Self::ALL`]: it loads only where
+    /// `oag_title::SoundBanks::streamed_speech` names it.
+    PickupVoice(PickupVoice),
+    /// The announcer's verdict on the race summary: 2048's `RACE_Pass`, posted once as the summary
+    /// writes `FE_PASS` (`docs/ghidra/functions/vita-2048-eu-v104/pickup-voice.md`). Raised by the
+    /// end-of-race pages, not the simulation; not in [`Self::ALL`].
+    PassVoice,
+    /// [`Self::PassVoice`] for an elite pass: `RACE_Elite_pass`.
+    ElitePassVoice,
     /// The player's left air brake was pressed: 2048's `flaps_l`, or `ZONE_Airbrake` on a
     /// Zone craft, posted dry (`docs/ghidra/functions/vita-2048-eu-v104/gearbox.md`,
     /// "The flap cues"). Raised only where the race loaded the cues; not in [`Self::ALL`].
@@ -758,6 +787,62 @@ pub enum Cue {
     /// `oag_sound::sfx::MenuSfx` under the name `oag_title::TouchCues` gives it.
     /// Not in [`Self::ALL`] or [`Self::FRONT_END`].
     Touch(TouchCue),
+}
+
+/// The weapon a [`Cue::PickupVoice`] names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum PickupVoice {
+    Rockets,
+    Missile,
+    Mines,
+    Plasma,
+    Cannon,
+    Quake,
+    LeachBeam,
+    Shield,
+    Turbo,
+    Autopilot,
+    Bomb,
+}
+
+impl PickupVoice {
+    /// Every weapon an announcer line names.
+    pub const ALL: [Self; 11] = [
+        Self::Rockets,
+        Self::Missile,
+        Self::Mines,
+        Self::Plasma,
+        Self::Cannon,
+        Self::Quake,
+        Self::LeachBeam,
+        Self::Shield,
+        Self::Turbo,
+        Self::Autopilot,
+        Self::Bomb,
+    ];
+
+    /// The line for `weapon`, or `None` for one no line names (the Repulser, the Shuriken, the
+    /// Disruptor, a mod's own).
+    #[must_use]
+    pub fn of(weapon: oag_tables::weapons::Weapon) -> Option<Self> {
+        use oag_tables::weapons::Weapon;
+        Some(match weapon {
+            Weapon::Rocket => Self::Rockets,
+            Weapon::Missile => Self::Missile,
+            Weapon::Mine => Self::Mines,
+            Weapon::Plasma => Self::Plasma,
+            Weapon::Cannon => Self::Cannon,
+            Weapon::Quake => Self::Quake,
+            Weapon::LeachBeam => Self::LeachBeam,
+            Weapon::Shield => Self::Shield,
+            Weapon::Turbo => Self::Turbo,
+            Weapon::Autopilot => Self::Autopilot,
+            Weapon::Bomb => Self::Bomb,
+            Weapon::Repulser | Weapon::Shuriken | Weapon::Disruptor | Weapon::Extension(_) => {
+                return None;
+            }
+        })
+    }
 }
 
 /// What happened on a touch front end, one role per cue name the title posts

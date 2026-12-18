@@ -3,7 +3,7 @@
 //! simulation's ([`oag_gameplay::cue`]); the evidence is on each variant's doc there.
 
 use oag_audio::Bus;
-use oag_gameplay::cue::{Cue, TouchCue};
+use oag_gameplay::cue::{Cue, PickupVoice, TouchCue};
 
 use crate::sfx::{BankName, Placement};
 
@@ -219,10 +219,15 @@ impl CueTables for Cue {
             | Self::ShipOnFireStop
             | Self::Turbo
             | Self::PadRefused
-            | Self::CannonHeavy => BankName::Weapons,
-            Self::ShipDestroy | Self::ShipExplosionSmall | Self::FlapLeft | Self::FlapRight => {
-                BankName::Ship
-            }
+            | Self::CannonHeavy
+            | Self::WeaponPadActivate
+            | Self::WeaponPadOffensive
+            | Self::WeaponPadDefensive => BankName::Weapons,
+            Self::ShipDestroy
+            | Self::ShipExplosionSmall
+            | Self::FlapLeft
+            | Self::FlapRight
+            | Self::SpeedupPadTeam => BankName::Ship,
             Self::ShieldActive
             | Self::Engaging
             | Self::Disengaging
@@ -233,7 +238,10 @@ impl CueTables for Cue {
             | Self::PerfectLap
             | Self::EmpReady
             | Self::EmpFull
-            | Self::NewLapRecord => BankName::Speech,
+            | Self::NewLapRecord
+            | Self::PickupVoice(_)
+            | Self::PassVoice
+            | Self::ElitePassVoice => BankName::Speech,
             Self::MenuUp
             | Self::MenuDown
             | Self::MenuLeft
@@ -284,6 +292,25 @@ impl CueTables for Cue {
             Self::StartBeat => "HBEAT",
             Self::PadRefused => "NGP_DenyWeapon",
             Self::CannonHeavy => "NGP_CannonHeavy",
+            Self::SpeedupPadTeam => "SPEEDUPPAD_TEAM",
+            Self::WeaponPadActivate => "WEAPONPAD_ACTIVATE",
+            Self::WeaponPadOffensive => "WEAPONPAD_OFFENSIVE",
+            Self::WeaponPadDefensive => "WEAPONPAD_DEFENSIVE",
+            Self::PickupVoice(voice) => match voice {
+                PickupVoice::Rockets => "PICKUP_ROCKETS",
+                PickupVoice::Missile => "PICKUP_MISSILE",
+                PickupVoice::Mines => "PICKUP_MINES",
+                PickupVoice::Plasma => "PICKUP_PLASMA",
+                PickupVoice::Cannon => "PICKUP_CANNON",
+                PickupVoice::Quake => "PICKUP_QUAKE",
+                PickupVoice::LeachBeam => "PICKUP_LEACHBEAM",
+                PickupVoice::Shield => "PICKUP_SHIELD",
+                PickupVoice::Turbo => "PICKUP_TURBO",
+                PickupVoice::Autopilot => "PICKUP_AUTOPILOT",
+                PickupVoice::Bomb => "PICKUP_BOMB",
+            },
+            Self::PassVoice => "PASS_VOICE",
+            Self::ElitePassVoice => "ELITE_PASS_VOICE",
             Self::FlapLeft => "flaps_l",
             Self::FlapRight => "flaps_r",
             Self::ContElim => "cont_elim",
@@ -475,6 +502,14 @@ impl CueTables for Cue {
             Self::PadRefused => Placement::Unplaced,
             // Posted through the system, with no emitter (`FUN_811b58cc`).
             Self::FlapLeft | Self::FlapRight => Placement::Unplaced,
+            // Posted to the manager with no emitter (`0x811b58cc`, `0x81263db8`), and for the
+            // player's craft alone; the title's emitter table drops another craft's.
+            Self::SpeedupPadTeam
+            | Self::WeaponPadActivate
+            | Self::WeaponPadOffensive
+            | Self::WeaponPadDefensive => Placement::Unplaced,
+            // The speech manager's post (`0x812678c0`): no emitter.
+            Self::PickupVoice(_) | Self::PassVoice | Self::ElitePassVoice => Placement::Unplaced,
             // `FUN_08829778` plays `PERFECT_LAP` through `Sound_PlayNamedInSlot` at
             // `0x400` with no emitter, as the start voice does.
             Self::PerfectLap | Self::NewLapRecord => Placement::Unplaced,

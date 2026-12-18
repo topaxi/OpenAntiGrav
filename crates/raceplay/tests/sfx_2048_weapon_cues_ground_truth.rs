@@ -54,10 +54,15 @@ fn only_the_cues_posted_without_an_emitter_have_no_range(sounds: &oag_sound::sfx
         .chain(Cue::DETONATOR)
         .filter(|&cue| sounds.voices_available(cue) && sounds.range(cue).is_none())
         .collect();
-    // The player's blast is posted to the manager, with no emitter.
+    // The player's blast and the pad sounds are posted to the manager, with no emitter.
     assert_eq!(
         unranged,
-        [Cue::Absorb, Cue::LockOn, Cue::ShipExplosionPlayer]
+        [
+            Cue::SpeedupPad,
+            Cue::Absorb,
+            Cue::LockOn,
+            Cue::ShipExplosionPlayer
+        ]
     );
 }
 
@@ -115,6 +120,120 @@ fn every_weapon_cue_plays_from_the_ngp_bank_or_is_named_silent() {
             .iter()
             .any(|l| l.contains("weapons.bnk") && l.contains("->")),
         "a cue still loads from HD's weapons.bnk"
+    );
+}
+
+/// A speed pad posts `Pad_General` and the player's `Pad_<team>` (none for AG Systems, whose
+/// cue no bank holds), a Zone race `ZONE_Pads` alone, and a weapon pad `ActivateWPad` with its
+/// class's `WPickup_<n>` (`docs/ghidra/functions/vita-2048-eu-v104/pad-sounds.md`).
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn the_pads_post_the_general_cue_the_teams_layer_and_the_weapon_pad_pair() {
+    let Some(loaded) = load(Some(r"Auricom2048\4")) else {
+        return;
+    };
+    let sounds = &loaded.view.sounds;
+    let line = |name: &str| {
+        loaded
+            .report
+            .iter()
+            .find(|l| l.starts_with(&format!("sfx: {name} -> ")))
+            .unwrap_or_else(|| panic!("no load line for {name}: {:#?}", loaded.report))
+            .clone()
+    };
+    assert!(line("Pad_General").contains(NGP));
+    assert!(line("Pad_Auricom").contains("Ship_NGP.bnk"));
+    for (cue, name) in [
+        (Cue::WeaponPadActivate, "ActivateWPad"),
+        (Cue::WeaponPadOffensive, "WPickup_1"),
+        (Cue::WeaponPadDefensive, "WPickup_2"),
+    ] {
+        assert!(sounds.voices_available(cue), "{name}");
+        assert!(line(name).contains(NGP));
+    }
+    for cue in [Cue::SpeedupPad, Cue::SpeedupPadTeam, Cue::WeaponPadActivate] {
+        assert!(sounds.voices_available(cue), "{cue:?}");
+        assert_eq!(sounds.range(cue), None, "{cue:?} is posted to the manager");
+    }
+
+    let Some(ag) = load(Some(r"AG_Systems2048\1")) else {
+        return;
+    };
+    assert!(ag.view.sounds.voices_available(Cue::SpeedupPad));
+    assert!(!ag.view.sounds.voices_available(Cue::SpeedupPadTeam));
+
+    let source = oag_testdata::exact(SOURCE).expect("found above");
+    let zone = oag_raceplay::load(&oag_raceplay::Options {
+        source: source.display().to_string(),
+        class: "VENOM".to_string(),
+        team: Some(r"Auricom2048\4".to_string()),
+        seed: Some(1),
+        mode: oag_race::Mode::Zone,
+        ..oag_raceplay::Options::default()
+    })
+    .expect("loading the Zone race");
+    assert!(
+        zone.report
+            .iter()
+            .any(|l| l.starts_with("sfx: ZONE_Pads -> ") && l.contains("Ship_NGP_Zone.bnk")),
+        "{:#?}",
+        zone.report
+    );
+    assert!(!zone.view.sounds.voices_available(Cue::SpeedupPadTeam));
+}
+
+/// A pad's grant is named by the announcer in the player's team's voice: every `NGP_PICKUP_*`
+/// line of `Speech_NGP.bnk` resolves to its team's streamed file and decodes
+/// (`docs/ghidra/functions/vita-2048-eu-v104/pickup-voice.md`).
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn every_pickup_line_plays_the_players_teams_streamed_voice() {
+    let Some(loaded) = load(Some(r"Auricom2048\4")) else {
+        return;
+    };
+    let mut rng = oag_core::Rng::new(1);
+    for voice in oag_gameplay::cue::PickupVoice::ALL {
+        let cue = Cue::PickupVoice(voice);
+        let voices = loaded
+            .view
+            .sounds
+            .voices(cue, &mut rng)
+            .unwrap_or_else(|| panic!("{voice:?} did not load: {:#?}", loaded.report));
+        assert_eq!(voices.len(), 1, "{voice:?}");
+        assert!(voices[0].sound.seconds() > 0.3, "{voice:?} is not a line");
+    }
+    let rockets = loaded
+        .report
+        .iter()
+        .find(|l| l.starts_with("sfx: NGP_PICKUP_Rockets -> "))
+        .expect("a load line");
+    assert!(
+        rockets.contains(r"english\WOVO_MR_01_01_AU.at9"),
+        "{rockets}"
+    );
+    for cue in [Cue::PassVoice, Cue::ElitePassVoice] {
+        assert!(loaded.view.sounds.voices_available(cue), "{cue:?}");
+    }
+
+    // The player's language picks the folder.
+    let source = oag_testdata::exact(SOURCE).expect("found above");
+    let german = oag_raceplay::load(&oag_raceplay::Options {
+        source: source.display().to_string(),
+        class: "VENOM".to_string(),
+        team: Some(r"Auricom2048\4".to_string()),
+        language: Some("German".to_string()),
+        seed: Some(1),
+        mode: oag_race::Mode::SingleRace,
+        ..oag_raceplay::Options::default()
+    })
+    .expect("loading the race");
+    assert!(
+        german
+            .report
+            .iter()
+            .any(|l| l.starts_with("sfx: RACE_Elite_pass -> ") && l.contains(r"german\WOVO_PR_53")),
+        "{:#?}",
+        german.report
     );
 }
 

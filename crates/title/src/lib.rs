@@ -127,10 +127,11 @@ pub use race::{
     DetonatorAmmoGauge, DetonatorCraft, DetonatorHullCharge, DetonatorLayouts, DetonatorObjects,
     DetonatorPads, DetonatorVoices, EmitterRange, EmitterRanges, GridSplit, GuestRoster, HashedCue,
     HashedCues, LeachAttachEmitter, RaceDefaults, SequenceTick, ShotEmitter, SoundBanks,
-    SpeedClasses, StartCue, TeamVariant, TeamVariants, TrackBanks, VariantJoin, VrBanks, WwiseBank,
-    WwiseCue, WwiseCues, WwiseKeyedSwitch, WwiseState, ZoneAnnouncer, ZoneCircuit,
-    ZoneClassAnnouncer, ZoneClassTone, ZoneCraft, ZoneFallback, ZoneFrame, ZonePalette, ZonePulse,
-    ZoneStageTextures, ZoneStages, ZoneTeamStep, ZoneTransition, ZoneWeight,
+    SpeedClasses, SpeedPadTeam, StartCue, StreamedSpeech, TeamVariant, TeamVariants, TrackBanks,
+    VariantJoin, VrBanks, WwiseBank, WwiseCue, WwiseCues, WwiseKeyedSwitch, WwiseState,
+    ZoneAnnouncer, ZoneCircuit, ZoneClassAnnouncer, ZoneClassTone, ZoneCraft, ZoneFallback,
+    ZoneFrame, ZonePalette, ZonePulse, ZoneStageTextures, ZoneStages, ZoneTeamStep, ZoneTransition,
+    ZoneWeight,
 };
 pub use touch::{TouchButton, TouchFrontEnd};
 pub use track_alias::TrackAlias;

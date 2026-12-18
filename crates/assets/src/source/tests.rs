@@ -102,6 +102,7 @@ const TITLE: &Title = &Title {
             wwise: None,
             vr: None,
             pad_refused: None,
+            streamed_speech: None,
             hashed_cues: None,
             hashed_contact_cues: None,
             leach_attach: oag_title::LeachAttachEmitter::BeamMidpoint,

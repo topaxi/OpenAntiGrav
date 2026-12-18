@@ -376,6 +376,7 @@ const SOUNDS: SoundBanks = SoundBanks {
     wwise: None,
     vr: None,
     pad_refused: None,
+    streamed_speech: None,
     hashed_cues: None,
     hashed_contact_cues: None,
     leach_attach: crate::LeachAttachEmitter::BeamMidpoint,
@@ -746,4 +747,15 @@ fn a_prefixed_zone_circuit_names_its_race_twin() {
     );
     assert_eq!(PULSE.race_of(r"Data\Environments\16_Track\track.vex"), None);
     assert_eq!(ZoneCircuit::SameCircuit.race_of("a/zone_track.vex"), None);
+}
+
+#[test]
+fn a_speed_pad_team_layer_matches_the_grid_team_without_its_livery_or_case() {
+    let layer = crate::SpeedPadTeam {
+        teams: &[("Feisar2048", "Pad_Feisar")],
+        zone: None,
+    };
+    assert_eq!(layer.cue_for(r"Feisar2048\3"), Some("Pad_Feisar"));
+    assert_eq!(layer.cue_for("feisar2048"), Some("Pad_Feisar"));
+    assert_eq!(layer.cue_for("Qirex2048"), None);
 }

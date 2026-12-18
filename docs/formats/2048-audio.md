@@ -84,9 +84,16 @@ exists there (24,676 bytes). `speech_zone_NGP` carries 1.2 MB of data after its
 names that is not PS-ADPCM either (not decoded here). So `Bank::parse` refuses
 them with `Error::StreamNames { size, names }` instead of
 `PartialAdpcmBlock`, naming the cause, and no ADPCM decoder is ever pointed at a
-name pool (that would play noise). Decoding the `.at9` streams needs an ATRAC9
-decoder this project does not have; open. Pinned by
+name pool (that would play noise). Pinned by
 `sblk_v5_hashed_names_ground_truth::a_speech_bank_refuses_as_a_pool_of_stream_names`.
+
+## Streamed speech (2026-12-18)
+
+`Bank::parse_streams` reads these banks: their lines key on opcode `0x2d` (`sblk::STREAM_KEY_ON`), whose
+descriptor's `+0x10` is the offset of the file's name in the pool (every key-on of the three banks), and the
+files decode with `oag_music::at9`. The pickup announcer plays from them, in the player's team voice and language:
+[pickup-voice.md](../ghidra/functions/vita-2048-eu-v104/pickup-voice.md), which also lists the lines not wired
+(pass and elite on the race summary, the unlock lines no code names).
 
 ## How many of a circuit's emitters resolve
 
@@ -195,8 +202,10 @@ has, `MISSILEEXPWALL` posts but the bank has no such cue, and `MISSILEEXPSHIP`, 
 gifted craft raises `Cue::CannonHeavy`, and a title that loads none plays `Cue::Cannon`'s sound.
 
 Not moved: `ship` stays at `shipHD.bnk` (`Ship_NGP.bnk` holds no `.COLLISIONS`; the contact cues play from `shipHD.bnk`, "Contact cues"), `speech` stays at `speech.bnk` (`Speech_NGP.bnk` does not parse), and the HUD-bank cues
-`MESSAGE`, `~BLOWUP`, `~AUTOPILOT` and `SPEEDUPPAD` and the mine and bomb explosions stay
-unwired (their triggers are unread). The craft's destruction is wired since 2026-12-16 (`EXPLBIG_PC`, `EXPLBIG`,
+`MESSAGE`, `~BLOWUP`, `~AUTOPILOT` and the mine and bomb explosions stay
+unwired (their triggers are unread). The speed pad plays `Pad_General` and the player's `Pad_<team>`
+(`ZONE_Pads` in Zone), and a weapon pad `ActivateWPad` with `WPickup_1` or `WPickup_2`, for the
+player's craft alone since 2026-12-18 ([pad-sounds.md](../ghidra/functions/vita-2048-eu-v104/pad-sounds.md)). The craft's destruction is wired since 2026-12-16 (`EXPLBIG_PC`, `EXPLBIG`,
 `~SHIP_ONFIRE`; `~NGP_ShipDeath` is in no bank), [destroyed-sound.md](../ghidra/functions/vita-2048-eu-v104/destroyed-sound.md); `~BLOWUP` is named by no code.
 
 **Checked against Omega: ported for the names, differs in three rows.** Omega posts the same strings

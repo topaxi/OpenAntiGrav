@@ -75,6 +75,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
             mode: options.mode,
             track: track.clone(),
             slot_teams: slot_teams.clone(),
+            language: options.language.clone(),
             no_effects: options.no_effects,
         },
     );

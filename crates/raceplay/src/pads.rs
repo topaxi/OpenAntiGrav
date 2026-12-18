@@ -207,10 +207,16 @@ impl Race {
                 // layer decides how to place it now. See
                 // `oag_sound::sfx::Placement::CraftUnlessPlayer`, which
                 // carries the one hypothesis that split rides on.
-                self.core.sim.cues.push(oag_gameplay::cue::CueEvent::new(
+                // 2048 posts a second cue on the same edge, the team's layer.
+                for cue in [
                     oag_gameplay::cue::Cue::SpeedupPad,
-                    slot,
-                ));
+                    oag_gameplay::cue::Cue::SpeedupPadTeam,
+                ] {
+                    self.core
+                        .sim
+                        .cues
+                        .push(oag_gameplay::cue::CueEvent::new(cue, slot));
+                }
             }
         }
 
@@ -352,6 +358,22 @@ impl SimRace {
             return;
         }
         self.sim.weapon_pad_refresh_left[index] = self.sim.weapon_pad_refresh;
+        // The pad answered: 2048 posts `ActivateWPad` and the class's `WPickup_<n>` here, on
+        // the stamp and before the grant's own gates
+        // (`docs/ghidra/functions/vita-2048-eu-v104/pad-sounds.md`, "Weapon pads"). Silent on a
+        // title whose banks do not name them.
+        let class = match self.sim.weapon_pads[index].set.class {
+            oag_vex::pads::PadClass::Offensive => Some(oag_gameplay::cue::Cue::WeaponPadOffensive),
+            oag_vex::pads::PadClass::Defensive => Some(oag_gameplay::cue::Cue::WeaponPadDefensive),
+            oag_vex::pads::PadClass::Other => None,
+        };
+        if let Some(class) = class {
+            for cue in [oag_gameplay::cue::Cue::WeaponPadActivate, class] {
+                self.sim
+                    .cues
+                    .push(oag_gameplay::cue::CueEvent::new(cue, slot));
+            }
+        }
 
         // **Nothing is granted to a craft whose Autopilot runs**, on any slot, an
         // opponent on this project's Autopilot included: `Ship_TestWeaponPads`
@@ -481,6 +503,18 @@ impl SimRace {
             // with `last` still the drawn weapon, so the title's repeat rule is unchanged.
             if let Some(kind) = self.sim.extensions.rolls(slot, weapon) {
                 pickup.weapon = Some(oag_tables::weapons::Weapon::Extension(kind));
+            }
+            // The announcer names what the person who drew it now holds (2048's
+            // `WeaponPickup_DrawPerson`, `vita-2048-eu-v104/pickup-voice.md`); silent for a mod's
+            // pickup and where the title loads no line.
+            let held = pickup.weapon.and_then(oag_gameplay::cue::PickupVoice::of);
+            if slot == self.sim.world.primary_slot()
+                && let Some(voice) = held
+            {
+                self.sim.cues.push(oag_gameplay::cue::CueEvent::new(
+                    oag_gameplay::cue::Cue::PickupVoice(voice),
+                    slot,
+                ));
             }
         }
     }

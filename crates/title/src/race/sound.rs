@@ -97,6 +97,8 @@ pub struct SoundBanks {
     /// The cue a weapon pad that refuses a person's craft plays, or [`None`] on a title whose
     /// craft author no `<WeaponSet>`. See [`PadRefusedCue`].
     pub pad_refused: Option<PadRefusedCue>,
+    /// Announcer lines kept as streamed files, where the title has them.
+    pub streamed_speech: Option<&'static StreamedSpeech>,
     /// Where a locked LeachBeam's `~LEACHATTACH` is heard from. See [`LeachAttachEmitter`].
     pub leach_attach: LeachAttachEmitter,
     /// How far the title's emitters are heard, where its one-shots are levelled from where their
@@ -147,6 +149,8 @@ pub enum CueEmitter {
     CraftOwn(&'static str),
     /// None: the cue is posted straight to the sound manager, at full level and centred.
     Manager,
+    /// [`Self::Manager`] for the local player's craft; another craft's posts nothing.
+    PlayerManager,
     /// The projectile's that the cue launches: it rides the shot and stays where the shot ended.
     Shot(ShotEmitter),
 }
@@ -160,6 +164,59 @@ pub struct ShotEmitter {
     pub flying: &'static str,
     /// The entry the shot's end sets, under which what still sounds rings on.
     pub ended: &'static str,
+}
+
+/// A speed pad's posts out of the ship banks: 2048 posts `Pad_General` and then `Pad_<team>`
+/// out of [`Crossfade::ship`], and in Zone [`Self::zone`] alone out of [`Crossfade::ship_zone`]
+/// (`docs/ghidra/functions/vita-2048-eu-v104/pad-sounds.md`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpeedPadTeam {
+    /// The player's team, as the grid spells it before any livery suffix (compared without
+    /// case), to the cue it posts; a team not listed posts a name no bank holds.
+    pub teams: &'static [(&'static str, &'static str)],
+    /// The cue a Zone race posts in place of both.
+    pub zone: Option<&'static str>,
+}
+
+impl SpeedPadTeam {
+    /// The cue `team` (a grid team, `Feisar2048\3` or `feisar2048`) posts.
+    #[must_use]
+    pub fn cue_for(&self, team: &str) -> Option<&'static str> {
+        let base = team.split(['\\', '/']).next().unwrap_or(team);
+        self.teams
+            .iter()
+            .find(|(name, _)| name.eq_ignore_ascii_case(base))
+            .map(|&(_, cue)| cue)
+    }
+}
+
+/// A bank of streamed announcer lines (2048's `Speech_NGP.bnk`): each key-on names an ATRAC9 file
+/// under `<streams>\<language>\` (`docs/formats/2048-audio.md`, "Streamed speech").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StreamedSpeech {
+    /// The bank (names hashed).
+    pub bank: &'static str,
+    /// The folder holding one folder per language, each named by the language's English name.
+    pub streams: &'static str,
+    /// The folder used when the player's language has none.
+    pub fallback_language: &'static str,
+    /// This port's cue, by the name `oag_sound::sfx` gives it, to the bank's cue.
+    pub cues: &'static [(&'static str, &'static str)],
+    /// The player's team (as [`SpeedPadTeam::teams`] spells it) to the value of the cue variable
+    /// the lines switch voice on.
+    pub voices: &'static [(&'static str, i8)],
+}
+
+impl StreamedSpeech {
+    /// The cue variable `team` hands the lines, `0` for a team not listed.
+    #[must_use]
+    pub fn voice_of(&self, team: &str) -> i8 {
+        let base = team.split(['\\', '/']).next().unwrap_or(team);
+        self.voices
+            .iter()
+            .find(|(name, _)| name.eq_ignore_ascii_case(base))
+            .map_or(0, |&(_, value)| value)
+    }
 }
 
 /// Where a title keeps its refused-pad cue, `NGP_DenyWeapon`.
@@ -389,6 +446,8 @@ pub struct Crossfade {
     /// The infix a Zone race's table names carry (`xfship_ZONE_<team>.xfx`),
     /// or [`None`] where Zone reads the same tables as any race.
     pub zone_infix: Option<&'static str>,
+    /// The speed pad's posts out of these two banks, where the title makes them.
+    pub speed_pad: Option<SpeedPadTeam>,
 }
 
 /// The front end's navigation sounds: where they are and which cue each menu

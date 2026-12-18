@@ -190,7 +190,7 @@ impl Shots {
                 Some((On::Craft(slot), range))
             }
             Carrier::Point(range) => Some((On::Point(event.point?), range)),
-            Carrier::Manager => None,
+            Carrier::Manager | Carrier::PlayerManager => None,
             Carrier::Shot(ranges) => {
                 let weapon = launched(event.cue)?;
                 let ridden = |at: usize, shot: &Projectile| {

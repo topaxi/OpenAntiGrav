@@ -86,7 +86,11 @@ cue still goes through the `SBlk` loader and is silent. The start is audible: `c
   (a relay into another bank, a dangling target or state actions alone: unread). The player's LeachEnergy
   is silent rather than the non-player event.
 - **Unread choices**: `.COLLISIONS` (`_COLLISIONS_1`/`_COLLSHIELD`/`_GRIND*`, `FUN_0130b100`), the missile's
-  ship hit (no `MISSILEEXPSHIP` post), the speed pad's per-team `Pad_<team>` layer on `Ship_NGP`.
+  ship hit (no `MISSILEEXPSHIP` post), the speed pad's per-team `Pad_<team>` layer on `Ship_NGP`, `ZONE_Pads`, and the weapon pad's
+  `ActivateWPad` + `WPickup_1`/`_2` (2048 plays all of these since 2026-12-18; Omega's executable carries
+  the same strings, [pad-sounds.md](../../docs/ghidra/functions/vita-2048-eu-v104/pad-sounds.md#omega)).
+- **The pickup announcer** (`NGP_PICKUP_*`, in Omega's executable too): 2048 plays it since 2026-12-18
+  ([pickup-voice.md](../../docs/ghidra/functions/vita-2048-eu-v104/pickup-voice.md)); Omega's post and Wwise events are unread.
 - **2048** shares the cue strings (7 of 8 probed in its executable) but plays `SBlk`; not wired. It has no
   `GAME_VR` or `Set_State` string: checked, differs.
 

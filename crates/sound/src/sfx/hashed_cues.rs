@@ -47,16 +47,64 @@ impl Banks {
         }
     }
 
+    /// Loads the speed pad's second post for the player's `team` out of the crossfade's ship
+    /// bank ([`Cue::SpeedupPadTeam`]), or in a `zone` race the Zone cue out of its Zone bank in
+    /// place of both. The lists count in `tick` and are posted on `emitters`. A team the table
+    /// does not list, or a cue its bank lacks, is a report line and silence.
+    pub fn load_speed_pad_team(
+        &mut self,
+        archives: &mut Archives,
+        banks: &oag_title::Crossfade,
+        (team, zone): (Option<&str>, bool),
+        tick: oag_title::SequenceTick,
+        emitters: Option<&EmitterRanges>,
+    ) {
+        let Some(layer) = banks.speed_pad else {
+            return;
+        };
+        let reading = (true, false, emitters);
+        if zone {
+            for cue in [Cue::SpeedupPad, Cue::SpeedupPadTeam] {
+                self.sounds.remove(&cue);
+                self.timelines.remove(&cue);
+                self.programs.remove(&cue);
+                self.player_timelines.remove(&cue);
+                self.cockpit_timelines.remove(&cue);
+                self.cockpit_programs.remove(&cue);
+            }
+            if let Some(cue) = layer.zone {
+                let named = [(Cue::SpeedupPad, cue)];
+                self.load_named_in(archives, banks.ship_zone, tick, reading, &named);
+            }
+            return;
+        }
+        let Some(name) = team.and_then(|team| layer.cue_for(team)) else {
+            self.report.push(format!(
+                "sfx: {} not played: the team {team:?} posts no cue of the table",
+                Cue::SpeedupPadTeam.name()
+            ));
+            return;
+        };
+        let named = [(Cue::SpeedupPadTeam, name)];
+        self.load_named_in(archives, banks.ship, tick, reading, &named);
+    }
+
     /// Whether `table` lists `cue`, one way or the other.
     pub(super) fn hashed_covers(table: Option<&oag_title::HashedCues>, cue: Cue) -> bool {
         table.is_some_and(|table| table.get(cue.name()).is_some())
     }
 
-    /// The cues a table may name: [`Cue::ALL`] and the two a title loads only where it names them.
+    /// The cues a table may name: [`Cue::ALL`] and those a title loads only where it names them.
     fn hashed_candidates() -> impl Iterator<Item = Cue> {
         Cue::ALL
             .into_iter()
-            .chain([Cue::PadRefused, Cue::CannonHeavy])
+            .chain([
+                Cue::PadRefused,
+                Cue::CannonHeavy,
+                Cue::WeaponPadActivate,
+                Cue::WeaponPadOffensive,
+                Cue::WeaponPadDefensive,
+            ])
             .chain(Cue::HD_DESTROYED)
     }
 }

@@ -631,9 +631,8 @@ pub const ZONE_CLASS_ANNOUNCER: &oag_title::ZoneClassAnnouncer = &oag_title::Zon
 
 /// Where each race cue lives, and the one title where two of them move.
 ///
-/// Measured off the disc rather than assumed from Pulse: the seven PSARCs hold
-/// 18 distinct `.bnk` names and **`hud.bnk` is not among them**. `SPEEDUPPAD`
-/// is in `weapons.bnk` here, and the ship bank is `shiphd.bnk`.
+/// Measured off the disc rather than assumed from Pulse: the seven PSARCs hold 18 distinct `.bnk`
+/// names and **`hud.bnk` is not among them**. `SPEEDUPPAD` is in `weapons.bnk`, the ship bank `shiphd.bnk`.
 ///
 /// Spelled `Data\Sound\...` even though a PSARC stores `/data/sound/...`,
 /// because [`oag_assets::psarc`] folds case and separators - so one spelling
@@ -716,6 +715,7 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     wwise: None,
     vr: None,
     pad_refused: None,
+    streamed_speech: None,
     hashed_cues: None,
     hashed_contact_cues: None,
     leach_attach: oag_title::LeachAttachEmitter::OwnerCraft,

@@ -99,6 +99,7 @@ mod ranges;
 mod repeating;
 mod shots;
 mod slot_held;
+mod streamed;
 mod track;
 mod travel;
 mod wwise_cues;
@@ -190,6 +191,8 @@ impl Parked {
 const SFX_SEED: u64 = 0x0aa9_5f10_0000_5f58;
 /// The seed of the gearboxes' own generator.
 const GEARBOX_SEED: u64 = SFX_SEED ^ 0x6ea5_b0c5;
+/// The trackside ambience's own draws: how many emitters open changes no race cue's pick.
+const AMBIENCE_SEED: u64 = SFX_SEED ^ 0x0a3b_1e5c;
 
 /// The race's held voices and the generator that chooses a cue's alternate.
 ///
@@ -212,6 +215,8 @@ pub(super) struct SfxVoices {
     gearbox_rng: Rng,
     /// The air-brake cues' alternate draws, apart for the same reason.
     flap_rng: Rng,
+    /// The trackside emitters' alternate draws, apart for the same reason.
+    ambience_rng: Rng,
     /// Where the ear was last tick (`mgr+0x70`): the doppler term is held off
     /// when the listener jumped more than `oag_audio::LISTENER_JUMP`, a camera
     /// cut and not a velocity.
@@ -378,6 +383,7 @@ impl Audio {
                     .take()
                     .unwrap_or_else(|| Rng::new(GEARBOX_SEED)),
                 flap_rng: Rng::new(GEARBOX_SEED),
+                ambience_rng: Rng::new(AMBIENCE_SEED),
                 last_listener: None,
                 repeating: repeating::Held::default(),
                 shield: Vec::new(),
@@ -463,8 +469,14 @@ impl Audio {
                     && (event.contact.is_some()
                         || event.cue.placement() == Placement::CraftUnlessPlayer);
                 let carrier = banks.carrier(event.cue);
-                let manager = matches!(carrier, Some(ranges::Carrier::Manager))
-                    || (player && matches!(carrier, Some(ranges::Carrier::CraftUnlessPlayer(_))));
+                // A cue the title posts for the player's craft alone.
+                if !player && matches!(carrier, Some(ranges::Carrier::PlayerManager)) {
+                    continue;
+                }
+                let manager = matches!(
+                    carrier,
+                    Some(ranges::Carrier::Manager | ranges::Carrier::PlayerManager)
+                ) || (player && matches!(carrier, Some(ranges::Carrier::CraftUnlessPlayer(_))));
                 if let Some(carrier) = carrier.filter(|_| !dry && !manager) {
                     let (started, volume) =
                         voices_of(event, player, internal_view, banks, &mut voices.rng);
@@ -903,7 +915,7 @@ impl Audio {
                 mixer,
                 emitters,
                 &listener,
-                &mut voices.rng,
+                &mut voices.ambience_rng,
                 doppler_enabled,
                 DT,
             );

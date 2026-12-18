@@ -138,6 +138,11 @@ pub const HAS_NAME_TABLE: u32 = 0x100;
 /// `Scream_OpKeyOn`. Any difference between them is in the command word.
 pub const KEY_ON_OPCODES: [u8; 2] = [0x01, 0x09];
 
+/// The key-on of a bank of streams (2048's `Speech_NGP.bnk` family): its descriptor's `+0x10` is
+/// the offset of a file name in the pool, `+0x01` its volume, on every one of the 197 such
+/// commands of the three banks (`docs/formats/2048-audio.md`, "Streamed speech").
+pub const STREAM_KEY_ON: u8 = 0x2d;
+
 /// How a streamed speech bank's file name ends in its waveform area: the
 /// extension and the NUL after it.
 const STREAM_NAME_END: &[u8] = b".at9\0";
@@ -268,6 +273,9 @@ pub struct Bank<'a> {
     /// where Pulse's squares them
     /// (`docs/ghidra/functions/vita-2048-eu-v104/handler-modulators.md`, "The level chain").
     pub linear_levels: bool,
+    /// Read by [`Bank::parse_streams`]: the waveform section is a pool of streamed file names
+    /// and [`STREAM_KEY_ON`] keys one on.
+    pub streams: bool,
 }
 
 /// Whether `data` looks like a sound bank, without parsing it.
@@ -350,6 +358,22 @@ impl<'a> Bank<'a> {
     ///
     /// The same set [`Bank::parse`] raises.
     pub fn parse_as(data: &'a [u8], order: ByteOrder) -> Result<Self> {
+        Self::parse_framed(data, order, false)
+    }
+
+    /// Parses a bank whose waveform section is a pool of streamed file names (2048's
+    /// `Speech_NGP.bnk` family, [`Error::StreamNames`]), which [`Bank::parse`] refuses. Each
+    /// key-on's descriptor offset is a name in the pool: [`Bank::stream_name`].
+    ///
+    /// # Errors
+    ///
+    /// The set [`Bank::parse`] raises, but for [`Error::StreamNames`].
+    pub fn parse_streams(data: &'a [u8]) -> Result<Self> {
+        let order = byte_order_of(data).unwrap_or_default();
+        Self::parse_framed(data, order, true)
+    }
+
+    fn parse_framed(data: &'a [u8], order: ByteOrder, streams: bool) -> Result<Self> {
         if data.len() < HEADER_LEN {
             return Err(Error::TooShort { got: data.len() });
         }
@@ -435,15 +459,17 @@ impl<'a> Bank<'a> {
                 .windows(STREAM_NAME_END.len())
                 .filter(|w| *w == STREAM_NAME_END)
                 .count();
-            if names > 0 {
+            if names > 0 && !streams {
                 return Err(Error::StreamNames {
                     size: waveforms.len(),
                     names,
                 });
             }
-            return Err(Error::PartialAdpcmBlock {
-                size: waveforms.len(),
-            });
+            if names == 0 {
+                return Err(Error::PartialAdpcmBlock {
+                    size: waveforms.len(),
+                });
+            }
         }
 
         let flags = order.u32(block, 0x08);
@@ -492,6 +518,7 @@ impl<'a> Bank<'a> {
             declared_waveform_len,
             order,
             linear_levels: false,
+            streams,
         };
         // A short file is only the stale size field this reads it as when no
         // waveform it binds is cut off; a truncated download still is refused.
@@ -504,6 +531,23 @@ impl<'a> Bank<'a> {
             return Err(Error::BadSections);
         }
         Ok(bank)
+    }
+
+    /// Whether `opcode` keys a voice on in this bank: [`KEY_ON_OPCODES`], and
+    /// [`STREAM_KEY_ON`] in a bank of streams.
+    #[must_use]
+    pub fn keys_on(&self, opcode: u8) -> bool {
+        KEY_ON_OPCODES.contains(&opcode) || (self.streams && opcode == STREAM_KEY_ON)
+    }
+
+    /// The streamed file a key-on of a [`Bank::parse_streams`] bank names: the NUL-terminated
+    /// string at its offset in the pool, or [`None`] where none is there.
+    #[must_use]
+    pub fn stream_name(&self, sound: &Sound) -> Option<&'a str> {
+        let tail = self.waveforms.get(sound.offset as usize..)?;
+        let end = tail.iter().position(|&b| b == 0)?;
+        let name = std::str::from_utf8(&tail[..end]).ok()?;
+        name.ends_with(".at9").then_some(name)
     }
 
     /// PS-ADPCM blocks in the waveform section.
@@ -533,7 +577,7 @@ impl<'a> Bank<'a> {
             // The opcode is the high byte of the first word (`cmd + 3`), as
             // `Scream_StepCommandList` reads it.
             let opcode = (first >> 24) as u8;
-            if !KEY_ON_OPCODES.contains(&opcode) {
+            if !self.keys_on(opcode) {
                 continue;
             }
             let Some(at) = self.parameter_offset.checked_add(first & 0x00ff_ffff) else {

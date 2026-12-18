@@ -77,5 +77,11 @@ pub const WEAPON_CUES: &HashedCues = &HashedCues {
         ("~SHURIKENTRAVEL", Plays("~SHURIKENTRAVEL")),
         ("REPULSOR", Plays("REPULSOR")),
         ("REPULSORHIT", OMEGA_NEVER_POSTS),
+        // The pads (`vita-2048-eu-v104/pad-sounds.md`): the speed pad's first post, and a weapon
+        // pad's two. The speed pad's team layer is `Crossfade::speed_pad`.
+        ("SPEEDUPPAD", Plays("Pad_General")),
+        ("WEAPONPAD_ACTIVATE", Plays("ActivateWPad")),
+        ("WEAPONPAD_OFFENSIVE", Plays("WPickup_1")),
+        ("WEAPONPAD_DEFENSIVE", Plays("WPickup_2")),
     ],
 };
