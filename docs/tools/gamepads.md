@@ -4,10 +4,17 @@ How `oag-input` reads a controller, and what to send when one misbehaves.
 
 ## Diagnosing a pad
 
-`oag-game --probe-pad --no-audio` opens no window. It prints one line for every
-joystick the OS lists (name, vendor and product id, how gilrs mapped it, and
-each axis, `no data` where the pad has reported nothing yet), then every button
-press and every axis that moves by 0.1 or comes to zero, until Ctrl-C.
+`oag-game --probe-pad --no-audio` opens no window. It prints a `present` line
+for every joystick (name, vendor and product id, how gilrs mapped it, whether
+the game counts it as a pad, and each axis, `no data` where the pad has
+reported nothing yet), then every button press and every axis that moves by 0.1
+or comes to zero, until Ctrl-C.
+
+A pad gets its `present` line when it is first seen: at start where the OS lists
+it then (Linux), or on its connection event where pads arrive after start
+(Windows). It gets a second one, marked `(after 1s)`, a second later, once the
+axis reports that follow a connection have come in. An axis held off centre sends
+no movement events, so those two lines are the only place a stuck axis shows.
 
 The game's own log has one line per pad when it is first read, and one warning
 for a channel it has held back for three seconds on end, each once per connection (a Bluetooth pad that slept

@@ -2,6 +2,7 @@
 //! events with the value `[controls.music]` takes, so a control can be found without a window.
 
 use std::io::Write;
+use std::time::{Duration, Instant};
 
 use crate::music::PadControl;
 use crate::pad::{is_real_pad, map_button};
@@ -101,13 +102,57 @@ fn worth_printing<D: Copy + PartialEq>(
     }
 }
 
+/// How long after a pad is first seen its readings are printed again: a backend that announces a
+/// pad with a `Connected` event (Windows) may fill its axes in only after that event.
+const SETTLE: Duration = Duration::from_secs(1);
+
+/// The pads the probe has printed a `present` line for, with when it first saw each and whether
+/// its settled line has been printed.
+struct Sightings<D> {
+    pads: Vec<(D, Instant, bool)>,
+}
+
+impl<D: Copy + PartialEq> Sightings<D> {
+    const fn new() -> Self {
+        Self { pads: Vec::new() }
+    }
+
+    /// Records `id` at `now`; true the first time, when its `present` line is due.
+    fn first(&mut self, id: D, now: Instant) -> bool {
+        if self.pads.iter().any(|(pad, _, _)| *pad == id) {
+            return false;
+        }
+        self.pads.push((id, now, false));
+        true
+    }
+
+    /// The pads seen [`SETTLE`] or longer before `now` whose settled line is not printed yet,
+    /// marked as printed.
+    fn settled(&mut self, now: Instant) -> Vec<D> {
+        self.pads
+            .iter_mut()
+            .filter(|(_, at, done)| !*done && now.duration_since(*at) >= SETTLE)
+            .map(|(pad, _, done)| {
+                *done = true;
+                *pad
+            })
+            .collect()
+    }
+}
+
 /// Prints pad events to `out` until `stop` returns true, polling every 5 ms.
+///
+/// Each pad gets a `present` line (ids and axis readings) when first seen, at start or on its
+/// `Connected` event, and another [`SETTLE`] later: an axis held off centre sends no events, so
+/// these lines are the only place a stuck axis shows.
 ///
 /// # Errors
 /// The pad subsystem cannot be opened, or `out` fails.
 pub fn run(out: &mut impl Write, mut stop: impl FnMut() -> bool) -> Result<(), String> {
     let mut gilrs = gilrs::Gilrs::new().map_err(|e| format!("no gamepad support: {e}"))?;
-    for (_, pad) in gilrs.gamepads() {
+    let mut seen = Sightings::new();
+    for (id, pad) in gilrs.gamepads() {
+        seen.first(id, Instant::now());
         writeln!(out, "{}", present_line(&pad)).map_err(|e| e.to_string())?;
     }
     let mut printed = Vec::new();
@@ -118,12 +163,26 @@ pub fn run(out: &mut impl Write, mut stop: impl FnMut() -> bool) -> Result<(), S
             if !worth_printing(&mut printed, event.id, &event.event) {
                 continue;
             }
-            if let Some(line) = describe(&name, &event.event) {
+            let line = if matches!(event.event, gilrs::EventType::Connected)
+                && seen.first(event.id, Instant::now())
+            {
+                Some(present_line(&pad))
+            } else {
+                describe(&name, &event.event)
+            };
+            if let Some(line) = line {
                 writeln!(out, "{line}").map_err(|e| e.to_string())?;
                 out.flush().map_err(|e| e.to_string())?;
             }
         }
-        std::thread::sleep(std::time::Duration::from_millis(5));
+        for id in seen.settled(Instant::now()) {
+            if let Some(pad) = gilrs.connected_gamepad(id) {
+                writeln!(out, "{} (after {}s)", present_line(&pad), SETTLE.as_secs())
+                    .map_err(|e| e.to_string())?;
+                out.flush().map_err(|e| e.to_string())?;
+            }
+        }
+        std::thread::sleep(Duration::from_millis(5));
     }
     Ok(())
 }
@@ -142,5 +201,16 @@ mod tests {
         let line = button_line("pad", "released", gilrs::Button::Unknown, 300);
         assert!(line.contains("released raw:300"), "{line}");
         assert!(describe("pad", &gilrs::EventType::Dropped).is_none());
+    }
+
+    #[test]
+    fn a_pad_is_presented_once_and_settled_once() {
+        let start = Instant::now();
+        let mut seen = Sightings::new();
+        assert!(seen.first(7_u8, start));
+        assert!(!seen.first(7_u8, start + SETTLE));
+        assert!(seen.settled(start).is_empty());
+        assert_eq!(seen.settled(start + SETTLE), vec![7]);
+        assert!(seen.settled(start + SETTLE * 2).is_empty());
     }
 }
