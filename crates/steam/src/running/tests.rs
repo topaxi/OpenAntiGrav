@@ -65,3 +65,45 @@ fn a_game_started_by_steam_knows_it() {
     assert!(!started_by_steam(|_| None));
     assert!(!started_by_steam(|_| Some(String::new())));
 }
+
+#[test]
+fn a_steam_launch_on_wayland_draws_through_x11_unless_kept() {
+    let env = |pairs: &'static [(&'static str, &'static str)]| {
+        move |name: &str| {
+            pairs
+                .iter()
+                .find(|(n, _)| *n == name)
+                .map(|(_, v)| (*v).to_string())
+        }
+    };
+    assert!(!x11_for_steam_input(env(&[
+        ("WAYLAND_DISPLAY", "wayland-1"),
+        ("DISPLAY", ":1"),
+    ])));
+    assert!(x11_for_steam_input(env(&[
+        ("SteamGameId", "1"),
+        ("WAYLAND_DISPLAY", "wayland-1"),
+        ("DISPLAY", ":1"),
+    ])));
+    assert!(!x11_for_steam_input(env(&[
+        ("SteamGameId", "1"),
+        ("WAYLAND_DISPLAY", "wayland-1"),
+        ("DISPLAY", ":1"),
+        ("OAG_WAYLAND", "1"),
+    ])));
+    assert!(!x11_for_steam_input(env(&[
+        ("SteamGameId", "1"),
+        ("WAYLAND_DISPLAY", "wayland-1"),
+    ])));
+    assert!(!x11_for_steam_input(env(&[
+        ("SteamGameId", "1"),
+        ("DISPLAY", ":1"),
+    ])));
+    assert!(!x11_for_steam_input(env(&[
+        ("SteamGameId", "1"),
+        ("SteamDeck", "1"),
+        ("WAYLAND_DISPLAY", "gamescope-0"),
+        ("GAMESCOPE_WAYLAND_DISPLAY", "gamescope-0"),
+        ("DISPLAY", ":0"),
+    ])));
+}

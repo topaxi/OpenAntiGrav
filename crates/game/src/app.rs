@@ -206,10 +206,18 @@ fn close_network() {
 }
 
 /// The window system's event loop: winit's default everywhere but Android,
-/// where it has to be handed the activity.
+/// where it has to be handed the activity, and a Steam launch on a Linux
+/// desktop, which draws through X11 so Steam Input sees the window focused
+/// (`oag_steam::running::x11_for_steam_input`).
 fn new_event_loop() -> Result<EventLoop<()>> {
     #[cfg(target_os = "android")]
     return oag_mobile::android::event_loop().map_err(anyhow::Error::msg);
+    #[cfg(target_os = "linux")]
+    if oag_steam::running::x11_for_steam_input(|name| std::env::var(name).ok()) {
+        use winit::platform::x11::EventLoopBuilderExtX11;
+        log::debug!("window system: X11 for Steam Input; OAG_WAYLAND=1 keeps Wayland");
+        return Ok(EventLoop::builder().with_x11().build()?);
+    }
     #[cfg(not(target_os = "android"))]
     Ok(EventLoop::new()?)
 }

@@ -100,12 +100,16 @@ while it sees the game's window focused, and it cannot see a native Wayland
 window. Launched from Steam on a Wayland desktop, the virtual pad
 (`Steam Virtual Gamepad`, vendor `28de`, product `11ff`) is found but reports
 nothing, and the physical pad cannot be opened because Steam holds it
-(`Failed to open "/dev/input/eventN"`). Running the game through XWayland fixes
-it (measured 2026-12-18 with an 8BitDo Ultimate). Set the shortcut's launch
-options to:
+(`Failed to open "/dev/input/eventN"`). Through XWayland it works (measured
+2026-12-18 with an 8BitDo Ultimate).
 
-```
-env -u WAYLAND_DISPLAY %command%
-```
-
-or turn Steam Input off for the shortcut.
+So a game Steam started (`SteamAppId` or `SteamGameId` set) on a session with
+both `WAYLAND_DISPLAY` and `DISPLAY` draws through X11
+(`oag_steam::running::x11_for_steam_input`), and logs
+`window system: X11 for Steam Input` at debug. Gamescope (Steam Deck game mode,
+`GAMESCOPE_WAYLAND_DISPLAY` set) has its own focus and keeps winit's default;
+the Deck's desktop mode is a Wayland desktop like any other. Set
+`OAG_WAYLAND=1` in the launch options (`OAG_WAYLAND=1 %command%`) to keep
+Wayland, for example once Steam sees Wayland focus. What X11 costs here: no idle
+inhibition (`docs/tools/oag-game.md`, "Idle inhibition", has only a Wayland
+backend), and a fractional desktop scale comes through XWayland's scaling.

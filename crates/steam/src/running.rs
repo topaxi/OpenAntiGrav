@@ -65,5 +65,23 @@ pub fn started_by_steam(var: impl Fn(&str) -> Option<String>) -> bool {
         .any(|name| var(name).is_some_and(|v| !v.is_empty()))
 }
 
+/// Whether a game Steam started on a Linux desktop should draw through X11 (XWayland) rather
+/// than Wayland. Steam Input feeds a game's controller configuration to its virtual pad only
+/// while it sees the game's window focused, and it cannot see a native Wayland window, so the pad
+/// reports nothing (`docs/tools/gamepads.md`, "Steam Input on Linux").
+///
+/// True when Steam started the process, the session has both a Wayland display and an X display
+/// to fall back to, it is not gamescope's (Steam Deck game mode, which sets
+/// `GAMESCOPE_WAYLAND_DISPLAY` and has its own focus), and `OAG_WAYLAND=1` does not keep Wayland.
+#[must_use]
+pub fn x11_for_steam_input(var: impl Fn(&str) -> Option<String>) -> bool {
+    let set = |name: &str| var(name).is_some_and(|v| !v.is_empty());
+    started_by_steam(&var)
+        && set("WAYLAND_DISPLAY")
+        && set("DISPLAY")
+        && !set("GAMESCOPE_WAYLAND_DISPLAY")
+        && var("OAG_WAYLAND").as_deref() != Some("1")
+}
+
 #[cfg(test)]
 mod tests;
