@@ -432,8 +432,9 @@ pub const TITLE: &Title = &Title {
         },
         // State bit 4 (back-face culling) of the material word, **inherited from HD**: the
         // Vita header's `+0x12` word is HD's, 22,483 of 22,994 materials carry the bit
-        // (`docs/ghidra/functions/ps3-hdfury-eu/chunk-cull.md`, "2048 / Omega"). Only the
-        // cull bit is honoured (`Model::honour_cull`); no 2048 draw list reads the rest.
+        // (`docs/ghidra/functions/ps3-hdfury-eu/chunk-cull.md`, "2048 / Omega"). The cull
+        // bit and the depth-write bit 2 are honoured (`Model::honour_cull`,
+        // `Model::honour_depth_write`); no 2048 draw list reads the rest.
         material_render_state: oag_title::Rule {
             on: oag_title::Platforms::Any,
             origin: oag_title::Origin::InheritedFrom("Wipeout HD"),

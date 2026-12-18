@@ -212,11 +212,15 @@ pub(super) fn track_model(
                             resolution: Default::default(),
                         };
                     }
-                    // 2048 and Omega take the cull bit alone: the rest of the
-                    // word has no draw list on either (`Model::honour_cull`).
+                    // Both take the cull bit; 2048 also its depth-write bit, which
+                    // its packet player is read to honour. Omega's reader is unread
+                    // (`Model::honour_depth_write`).
                     model.material_lod_bias = material_lod_bias;
                     if render_state {
                         model.honour_cull();
+                        if !oag_rcs::rcsmodel::psp2::is_ps4(geometry) {
+                            model.honour_depth_write();
+                        }
                     }
                     (Some(model), behind)
                 }

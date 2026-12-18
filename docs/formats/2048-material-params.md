@@ -1500,3 +1500,40 @@ panel):
 
 **Next (capture, not static):** list the original's draws near the line in Vita3K's GPU capture; same capture as the beam's blend
 factors. Not run here (the Vita3K grid captures belong to another lane).
+
+## A blended surface with state bit 2 writes depth (2026-12-19)
+
+**The defect.** On Capital Reach (`bridge`) the street trees beyond the grid ring drew over the ring: from a craft
+on the ring at `(3466, -9, 622)`, looking along -x, the crowns of `trackpart_trees:ATGI_3_tree_0Shape12`, `_0Shape41`,
+`_034Shape` and `_042Shape` sat on the grid. A line of sight from the camera to each crown crosses one surface only, the
+ring's grid shell (`tracksurface:wohdtrack_ballsack6Shape`/`7Shape`, `fc01_emissive_alpha_emistint`, state word 45).
+The trees are `bridge/materials/fc06_lambert_alpha`, state 61. Both are blended; ours drew both without a depth write,
+and the trees, later in the blended list, painted over the shell.
+
+**The law** (confidence 70). 2048's packet player (`0x812f32de`) reads bit `0x4` of the state word as the depth write
+([exhaust.md](../ghidra/functions/vita-2048-eu-v104/exhaust.md), "There is no depth test"); 45 (`0x2d`) and 61
+(`0x3d`) both carry it. 70 and not more: the exhaust's word reaches that reader through the mask `0xffe3`, which clears
+the bit, and the path a scenery material's word takes to it is not read, so that it arrives unmasked is inferred from
+HD, whose header word this is and whose live frame shows the bit writing depth
+([material-state.md](../ghidra/functions/ps3-hdfury-eu/material-state.md)). `Model::honour_depth_write` gives every blended draw whose material carries the bit a depth
+write, on Vita models only; the order of the blended list is unchanged. Of the blended states the census above lists,
+45, 61, 109, 125, 173 and 189 carry the bit; 41, 57, 105 and 121 do not.
+
+**No kill goes with it.** Neither `bridge/materials/fc06_lambert_alpha` nor the ring's material holds a fragment
+program that kills on the picture's alpha (`oag_rcs::gxp::alpha_kill::kills_on_diffuse_alpha`, every archive), and
+the Vita has no fixed-function alpha test, so the original writes depth for a tree's transparent texels too: a
+branch drawn after its own canopy is hidden where the canopy's quad lies over it. Ours does the same; a top-down
+frame over the courtyard planters (`--camera-pose 3340,250,560,0,-1,0,-1,0,0`) loses part of a branch under the
+canopy. A kill at 0.5 was tried and dropped: it thinned every canopy's soft edge, which the programs do not do.
+
+**What moved.** `oag-game --from-png` of the reported photo before and after: the four crowns are gone and the grid
+covers the street behind it. The capture of the original at that place is not taken. The 27 `2048-vita` pairs,
+re-rendered before and after on the same tree: 16 unchanged, the rest at most 238 pixels (Modesto Heights' crowd
+stands), RMSE against the original moving by at most 0.00008 either way.
+
+**Test.** `render_state::tests::depth_write_alone_keeps_the_lists_and_reads_bit_2`.
+
+**Omega: checked, applies, not wired.** Omega's `data/environments2048/bridge/track.final.rcsmodel` gives the ring's
+`fc01_emissive_alpha_emistint` the same state 45 (8 blocks); its trees' `fc06_lambert_alpha` are 57, without the bit
+(`psp2_material_dump`, 7 blocks). The loader keeps Omega on the cull bit alone until the reader that applies the word in
+Omega's executable is read; the open work is the handover thread on Omega's blended depth-write bit.

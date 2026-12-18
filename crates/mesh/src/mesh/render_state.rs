@@ -70,11 +70,8 @@ impl Model {
         let (coverage, blended): (Vec<_>, Vec<_>) = std::mem::take(&mut self.transparent_draws)
             .into_iter()
             .partition(|draw| self.state_of(draw.texture) & STATE_COVERAGE != 0);
-        let mut blended = blended;
-        for draw in &mut blended {
-            draw.writes_depth = self.state_of(draw.texture) & STATE_DEPTH_WRITE != 0;
-        }
         self.transparent_draws = blended;
+        self.honour_depth_write();
         let moved = coverage.len();
         self.alpha_tested_draws
             .extend(coverage.into_iter().map(|mut draw| {
@@ -86,11 +83,25 @@ impl Model {
         moved
     }
 
+    /// Every blended draw whose material carries [`STATE_DEPTH_WRITE`] writes
+    /// depth, the rest of the blended list does not. Wipeout 2048's packet
+    /// player reads the bit so (`docs/ghidra/functions/vita-2048-eu-v104/exhaust.md`,
+    /// "There is no depth test"): without it Capital Reach's grid ring
+    /// (`fc01_emissive_alpha_emistint`, state 45) lets the blended trees
+    /// behind it draw over it.
+    pub fn honour_depth_write(&mut self) {
+        let states = &self.material_state;
+        for draw in &mut self.transparent_draws {
+            let state = draw.texture.and_then(|slot| states.get(slot)).copied();
+            draw.writes_depth = state.is_some_and(|state| state & STATE_DEPTH_WRITE != 0);
+        }
+    }
+
     /// Only the cull half of [`Self::honour_render_state`]: every draw of a
     /// material carrying [`STATE_CULL`] is back-face culled, in all three
-    /// lists. Wipeout 2048 and Omega take this and nothing else of the word:
-    /// bit 4 is censused on their materials, the coverage and depth-write bits
-    /// have no draw list there to read.
+    /// lists. Omega takes this alone; Wipeout 2048 adds
+    /// [`Self::honour_depth_write`]. The coverage bit has no draw list on
+    /// either.
     pub fn honour_cull(&mut self) {
         let states = &self.material_state;
         for draw in self
@@ -181,6 +192,24 @@ mod tests {
             .map(|d| d.writes_depth)
             .collect();
         assert_eq!(writes, [false, true]);
+    }
+
+    /// Capital Reach's grid ring (45) and its trees (61) both write depth;
+    /// a blended state without bit 2 (57) does not, and nothing leaves the
+    /// blended list, coverage bit or not.
+    #[test]
+    fn depth_write_alone_keeps_the_lists_and_reads_bit_2() {
+        let mut model = Model::none("bridge");
+        model.material_state = vec![45, 61, 57, 0xbd];
+        model.transparent_draws = (0..4).map(|slot| blended(slot, 0)).collect();
+        model.honour_depth_write();
+        let writes: Vec<_> = model
+            .transparent_draws
+            .iter()
+            .map(|d| d.writes_depth)
+            .collect();
+        assert_eq!(writes, [true, true, false, true]);
+        assert!(model.alpha_tested_draws.is_empty());
     }
 
     /// State bit 4 culls back faces, in all three lists and on a tree moved
