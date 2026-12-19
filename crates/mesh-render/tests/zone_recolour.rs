@@ -1314,6 +1314,77 @@ fn a_2048_zone_colour_vertex_takes_the_stage_colour_and_light() {
     );
 }
 
+/// **2048's equaliser surface paints a bar's height gradient where the music reaches and the
+/// background gradient above it** (`docs/ghidra/functions/vita-2048-eu-v104/zone-equaliser.md`).
+///
+/// One texel of the original's 256 x 256 lookup is read per case through the vertex's
+/// coordinate: column 3 at level 0.5 is lit up to row height 127 and so shows the bar colours
+/// under it, the background colours over it; column 17 is the background strip and never lit.
+/// Dropping the tag, the level, either mid-band height or the three-way weight leaves a
+/// different colour.
+#[test]
+fn a_2048_equaliser_surface_lights_the_bar_and_leaves_the_background_above_it() {
+    let Some((device, queue)) = gpu() else {
+        return;
+    };
+    let at = |column: f32, row: f32| {
+        let mut quad = model(texture("white", [255, 255, 255, 255]), 0.0);
+        for v in &mut quad.vertices {
+            v.colour = [1.0, 1.0, 1.0, 11.0];
+            v.slots = slots::DEFAULT | slots::NO_AMBIENT | slots::NO_SUN;
+            v.texcoord = [(column + 0.5) / 256.0, (row + 0.5) / 256.0];
+        }
+        quad
+    };
+    let art = scene_art(&texture("stage", [0, 0, 0, 255]));
+    let mut scene = Scene::off();
+    scene.fog.camera = [0.0, 0.0, 100.5];
+    let mut zone = Zone::default();
+    // Bars: A red, B green, C blue. Background: A yellow, B cyan, C magenta. Mids 0.5 and 0.25.
+    zone.eq[0] = [1.0, 0.0, 0.0, 0.0];
+    zone.eq[1] = [0.0, 1.0, 0.0, 0.0];
+    zone.eq[2] = [0.0, 0.0, 1.0, 0.0];
+    zone.eq[3] = [1.0, 1.0, 0.0, 0.0];
+    zone.eq[4] = [0.0, 1.0, 1.0, 0.0];
+    zone.eq[5] = [1.0, 0.0, 1.0, 0.0];
+    zone.eq[6] = [0.5, 0.25, 0.0, 0.0];
+    // Band 3 at 0.5: lit while the height is under 128.
+    zone.eq[7][3] = 0.5;
+    zone.stage_light = [
+        [1.0, 1.0, 1.0, 1.0],
+        [0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0, 0.0],
+    ];
+    scene.zone = zone;
+    let near = |got: [u8; 4], want: [f32; 3], what: &str| {
+        for channel in 0..3 {
+            let want = (want[channel] * 255.0).round();
+            assert!(
+                (f32::from(got[channel]) - want).abs() <= 2.0,
+                "{what}, channel {channel}: {} against {want} ({got:?})",
+                got[channel]
+            );
+        }
+    };
+    // Height 64 is a quarter up the bar: `s = 64 / 255` under the mid 0.5, so the weight of B is
+    // `trunc(s / 0.5 * 255) = 128` and of C the rest.
+    let b = 128.0 / 255.0;
+    let lit = draw(&device, &queue, &at(3.0, 255.0 - 64.0), &art, scene, None);
+    near(lit, [0.0, b, 1.0 - b], "bar, a quarter up");
+    // Height 200 is over the bar. The background gradient takes the same column's weights (mid
+    // 0.5): above it, `trunc((s - 0.5) / 0.5 * 255) = 145` on A (yellow) and the rest on B (cyan).
+    let a = 145.0 / 255.0;
+    let over = draw(&device, &queue, &at(3.0, 255.0 - 200.0), &art, scene, None);
+    near(over, [a, 1.0, 1.0 - a], "above the bar");
+    // The background strip, column 17, reads its own mid 0.25: height 255 is full A.
+    let strip = draw(&device, &queue, &at(17.0, 0.0), &art, scene, None);
+    near(strip, [1.0, 1.0, 0.0], "background strip, top");
+    // The same pixel with the music at zero lights nothing in the bar's column.
+    scene.zone.eq[7][3] = 0.0;
+    let quiet = draw(&device, &queue, &at(3.0, 255.0 - 64.0), &art, scene, None);
+    assert_ne!(quiet, lit, "silence leaves the bar unlit");
+}
+
 /// **2048's growing paint: `light * palette^2`, the palette's first texel behind the front and
 /// its last ahead of it, and the road's rim over it**
 /// (`docs/rendering/2048-zone-growing.md`). Fails if the palette is taken once, if the front does

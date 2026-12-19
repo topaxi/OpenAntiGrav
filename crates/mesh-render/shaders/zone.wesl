@@ -287,3 +287,66 @@ fn zone_growing(uv: vec2<f32>, normal: vec3<f32>, slots: u32, world: vec3<f32>) 
     // Both programs take the ramp's texel twice.
     return light * paint * paint * select(1.0, q * q + q, track);
 }
+
+// **2048's equaliser surface** (`zonefc09_EQ_Gradient`,
+// `docs/ghidra/functions/vita-2048-eu-v104/zone-equaliser.md`): the original rebuilds a 256 x 256
+// lookup every frame, column `b` (0 to 15) a bar of band `b` and column 17 the background, a
+// row a height. A texel holds the weights of the stage's three colours in `.xyz` (A top, B
+// middle, C bottom) and whether the bar reaches that height in `.w`; the mesh's own coordinates
+// pick the texel. This evaluates the lookup where it is read instead of writing it:
+// `eq_weights` is one texel's weights, `zone_equaliser` the surface's two fetches (a nearest one
+// for the bar, a bilinear one for the background it shows through above the bar).
+fn eq_weights(column: i32, row: i32) -> vec3<f32> {
+    // Row 0 of the lookup is the top, the original writes height 0 at the bottom of memory.
+    let s = f32(255 - row) / 255.0;
+    var mid = 0.0;
+    if column < 16 {
+        mid = scene.zone.eq[6].x;
+    } else if column == 17 {
+        mid = scene.zone.eq[6].y;
+    } else {
+        return vec3<f32>(0.0);
+    }
+    if s <= mid {
+        // C to B: bytes truncate toward zero as the original's float-to-fixed does.
+        let b = floor(clamp(select(1.0, s / mid, mid > 0.0), 0.0, 1.0) * 255.0) / 255.0;
+        return vec3<f32>(0.0, b, 1.0 - b);
+    }
+    let a = floor(clamp((s - mid) / (1.0 - mid), 0.0, 1.0) * 255.0) / 255.0;
+    return vec3<f32>(a, 1.0 - a, 0.0);
+}
+
+fn eq_level(band: i32) -> f32 {
+    return scene.zone.eq[7 + band / 4][band % 4];
+}
+
+fn eq_mix(rows: array<vec3<f32>, 3>, weights: vec3<f32>) -> vec3<f32> {
+    return rows[0] * weights.x + rows[1] * weights.y + rows[2] * weights.z;
+}
+
+@diagnostic(off, derivative_uniformity)
+fn zone_equaliser(uv: vec2<f32>) -> vec3<f32> {
+    let bar = array<vec3<f32>, 3>(scene.zone.eq[0].xyz, scene.zone.eq[1].xyz, scene.zone.eq[2].xyz);
+    let back = array<vec3<f32>, 3>(scene.zone.eq[3].xyz, scene.zone.eq[4].xyz, scene.zone.eq[5].xyz);
+    // The lookup repeats, as a texture with no address mode set does.
+    let at = fract(uv) * 256.0;
+    let column = min(i32(at.x), 255);
+    let row = min(i32(at.y), 255);
+    // The bar's own texel: lit while the height is under `trunc(level * 256)`.
+    let height = f32(255 - row);
+    let lit = column < 16 && height < floor(clamp(eq_level(min(column, 15)), 0.0, 1.0) * 256.0);
+    if lit {
+        return eq_mix(bar, eq_weights(column, row));
+    }
+    // The background reads the same lookup bilinearly, texel centres at half a texel.
+    let tap = at - vec2<f32>(0.5);
+    let base = vec2<i32>(floor(tap));
+    let f = tap - floor(tap);
+    let c0 = (base.x + 256) % 256;
+    let c1 = (base.x + 257) % 256;
+    let r0 = (base.y + 256) % 256;
+    let r1 = (base.y + 257) % 256;
+    let top = mix(eq_weights(c0, r0), eq_weights(c1, r0), f.x);
+    let bottom = mix(eq_weights(c0, r1), eq_weights(c1, r1), f.x);
+    return eq_mix(back, mix(top, bottom, f.y));
+}

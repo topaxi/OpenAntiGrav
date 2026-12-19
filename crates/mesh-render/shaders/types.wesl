@@ -199,6 +199,10 @@ struct Zone {
     // factors. See `mesh_render::Zone::growing_palette` and `zone_growing` in `zone.wesl`.
     growing_palette: array<vec4<f32>, 64>,
     growing: vec4<f32>,
+    // 2048's equaliser surfaces: bar colours A, B, C, background colours A, B, C, the two
+    // mid-band heights in `.xy`, then the sixteen band levels. See `mesh_render::Zone::eq`
+    // and `zone_equaliser` in `zone.wesl`.
+    eq: array<vec4<f32>, 11>,
 };
 
 // Wipeout HD's SPU vertex lights, in the record layout `SpuLight_AddCandidate`

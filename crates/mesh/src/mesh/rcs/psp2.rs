@@ -55,6 +55,7 @@ mod crowd_rigs;
 mod decal_lerp;
 mod electricity;
 mod emissive_add;
+mod eq;
 mod flat_constant;
 mod glass_reflect_opacity;
 mod glow;
@@ -621,7 +622,9 @@ fn build_scanned(
         let twin_here = twin.of(submesh.material);
         let sign_glow = (submesh.material.and_then(|m| decoded.materials.get(m)))
             .is_some_and(vita_slots::is_sign_glow);
+        let is_eq = !ps4 && eq::is_surface(submesh.material.and_then(|m| decoded.materials.get(m)));
         let (colour, lit, role) = match zone {
+            None if is_eq => eq::paint(role),
             None if twin_here.is_some() => (
                 [1.0; 4],
                 0.0,
@@ -822,6 +825,7 @@ fn build_scanned(
                 }
                 _ => (texcoord, texcoord2),
             };
+            let (texcoord, texcoord2) = eq::coordinates(is_eq, submesh, i, (texcoord, texcoord2));
             // The road's decal pair rides `texcoord2` and its dirt pair `colour.xy`
             // (`psp2::tarmac`); the fragment stage reads the vertex colour as white there.
             let (texcoord2, colour) = match (

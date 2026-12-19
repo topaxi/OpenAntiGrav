@@ -1,7 +1,7 @@
 ---
 status: re-first
 titles: [2048, omega]
-updated: 2026-12-17
+updated: 2026-12-19
 summary: "2048 Zone against Vita3K: native circuits drawn; HD-port composite, hull light and pads, fins, cues open"
 size: M (50)
 difficulty: hard (50)
@@ -33,7 +33,7 @@ sits higher at speed than ours' posed rest rig.
 | 13 | Native circuits: the fins a wave raises out of the scenery are hidden | only at a wave's front | programs read (`2048-zone-growing.md`, "The fins") | wire: an additive displaced batch fed by `zone_growing::Front` |
 | 14 | `ZONE_Wave` and `ZONE_Pulse` do not sound | - | cue names and moments read (`Zone_UpdateStage`) | audio |
 | 15 | Native circuits, stage 5: hills brighter than the original's, `178 20 49` against `123 11 47` | upper | unread | the scenery program's fog order |
-| 16 | Native circuits: nothing reacts to the music (seen in play, 2026-12-17) | whole race | every stage of `ZoneMode2048.effectSettings` authors an equaliser: `EQ.Colour A/B/C`, `EQ.Mid-Band Position` (`0x8151c738`), `EQ.BG Colour A/B/C`, `EQ.BG Mid-Band Position` (`0x8151c73c`). No reader of them is traced, so what they paint is unread. The levels come from the disc's own `.fft` beside each song (`canvas-music-wave.md`, "The analyser"), which ours reads for the menu wave and not for a race | static: the readers of those two globals and of `MusicAnalysis_GetHistoryRow` (`0x8125f66c`) in a race, then the native Zone programs with an equaliser input; HD-port circuits are row 11 |
+| ~~16~~ | ~~Native circuits: nothing reacts to the music~~ | | wired 2026-12-19: the bar-meter windows (`zonefc09_EQ_Gradient`) light to the live analyser's 16 bands (`docs/ghidra/functions/vita-2048-eu-v104/zone-equaliser.md`). Open edges: the track's `.fft` row (12 bands, columns 12 to 15 dark) and the original's noise with no sidecar are stood in for by the analyser; Omega's writer unread | read Omega's `eboot.bin` writer; wire the sidecar in a race |
 | ~~2, 6~~ | ~~Native near road paint; outlines~~ | | wired 2026-12-16 with the hull light, the composite, the native HUD and the player's own craft | |
 | ~~1~~ | ~~HD-port frame dark~~ | | wired 2026-12-11: HD's `ZONE_FRAME` inherited; the residue is row 1 above | |
 | ~~2~~ | ~~Native far road~~ | | wired 2026-12-11: the stage's `Track Fog` on the road, `Environment Fog` on the rest | |

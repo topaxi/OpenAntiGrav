@@ -275,6 +275,32 @@ fn twok48_title_wide_keys_read_with_no_stage() {
     assert_eq!(effect.table.scalar("Sky Radius"), Some(4000.0));
 }
 
+/// **2048 authors an equaliser on all thirteen stages**: three bar colours, three background
+/// colours, and the two mid-band heights, which are `0.5` on every stage.
+#[test]
+#[ignore]
+fn twok48_every_stage_authors_its_equaliser() {
+    let Some(psarc) = twok48_psarc() else { return };
+    let mut archive = oag_assets::psarc::Archive::open(psarc.to_str().expect("utf-8 path"))
+        .expect("the archive opens");
+    let bytes = archive
+        .read_path("data/art/published/environments/altima/ZoneMode2048.effectSettings")
+        .expect("the entry reads");
+    let text = String::from_utf8(bytes).expect("UTF-8");
+    let effect = EffectSettings::parse(&text).expect("it parses");
+    for stage in 0..13 {
+        let eq = effect
+            .zone_equaliser(stage)
+            .unwrap_or_else(|| panic!("stage {stage} authors an equaliser"));
+        assert_eq!((eq.mid, eq.background_mid), (0.5, 0.5), "stage {stage}");
+    }
+    let start = effect.zone_equaliser(0).expect("stage 0");
+    assert_eq!(start.bar, [[1.0; 3]; 3]);
+    assert_eq!(start.background[0], [0.015_686; 3]);
+    let sub_rapier = effect.zone_equaliser(3).expect("stage 3");
+    assert_eq!(sub_rapier.bar[0], [2.0; 3], "Colour A is not clamped to 1");
+}
+
 /// **The stage table is a real colour grade, read off the disc**: `Start` and
 /// `Sub Venom` differ in every field that has somewhere to go, and both ends
 /// of the recovered cross-fade land on the file's own authored numbers.

@@ -16,3 +16,9 @@ pub const ZONE_COLOUR_ALPHA: f32 = 1.0;
 /// growing surface there (`mesh_render::Zone::growing_palette`). `oag_raceplay` writes it over
 /// [`FOG_FLAT`] where the stage table authors the paint.
 pub const ZONE_GROWING_ALPHA: f32 = 10.0;
+
+/// The `colour.a` of a `zonefc09_EQ_Gradient` vertex: the shader paints 2048's equaliser there
+/// (`mesh_render::Zone::eq`). The vertex's `texcoord` is the material's first coordinate pair
+/// (`Uv1_Uv2`'s first half), which picks the bar (the texel column, 0 to 15, 17 for the
+/// background strip) and the height in it.
+pub const ZONE_EQ_ALPHA: f32 = 11.0;
