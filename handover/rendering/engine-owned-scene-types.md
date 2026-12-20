@@ -64,6 +64,18 @@ ahead of the "not yet" on open choice 2:
   (`Model::mixed_material_draws`, asserted in `vertex_buffer_census_ground_truth` and
   `hd_water_ground_truth`). The walks pin `Model::shader_bytes_digest` per model in
   `crates/mesh-render/tests/model_digests.tsv`, taken from `05abf159bf`.
+- Stills (1280x720, debug build, `--seed 1 --autopilot --no-audio`) `compare -metric AE` 0 old against
+  new, and old against old, on HD, Pulse and Pure: single race at tick 240 and 600, Zone (HD, Pulse)
+  at 300, split screen (`--players 2`) at 300. `final_state_hash` equal old, new and a second old
+  run on all three (`scripts/bench-render.py run --profile debug --binary ...`). Load time
+  (`--ticks 0 --screenshot` wall clock, debug, interleaved, three runs each): HD 4228 ms old, 3770 ms
+  new; Pulse 2070 ms old, 2076 ms new (medians; the spread is larger than the difference).
+- **Not measured: frame time on the Deck and the S24.** Lowering runs at load, so none is expected. Deck
+  (build `old` and `new` AppImages, same recipe as ADR-0123 decision 4, load time is the line to read):
+  `OAG_RENDER_BENCH_RACE=hd-new ./OpenAntiGrav.AppImage IMAGE --race --mode single_race --seed 1
+  --autopilot --no-audio --size 1920x1080 --ticks 3000 --screenshot out.png`, old and new in turn,
+  at 1280x800, 1920x1080 and 3840x2160. S24: the in-game benchmark (`docs/tools/in-game-benchmark.md`)
+  on the old and new build, three runs each.
 - **Open:** `Glow` and `Lighting` are not Material fields (they live in per-slot tables and role
   bits written by `rcs/skin.rs`); lowering returns no typed row handle (loaders index the shared
   table by integer, and the race's seven `PROGRAM_` files are 2b's); `Model` holds rows, not
