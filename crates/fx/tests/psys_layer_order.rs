@@ -12,7 +12,7 @@ use oag_core::math::camera::perspective;
 use oag_fx::psys::Pipeline;
 use oag_fx::psys::sprite::{Sheet, Sprite};
 use oag_mesh::mesh::GpuVertex;
-use oag_mesh::mesh_render::Velocity;
+use oag_mesh_render::mesh_render::Velocity;
 
 const SIZE: u32 = 8;
 

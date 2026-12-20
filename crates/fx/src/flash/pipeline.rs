@@ -1,6 +1,6 @@
 //! The flash's draw: one full-screen quad, additive, colour only.
 
-use oag_mesh::mesh_render::{DEPTH_FORMAT, Velocity, fragment_options};
+use oag_mesh_render::mesh_render::{DEPTH_FORMAT, Velocity, fragment_options};
 
 /// What the last upload left to draw, as a value: a split screen records its views at once, so
 /// each view keeps its own while a later view's upload refills the pipeline. `draw` draws it.

@@ -156,7 +156,7 @@ impl super::super::Scene {
     #[cfg(test)]
     pub(crate) fn craft_shadows(
         &self,
-    ) -> [oag_mesh::mesh_render::CraftShadow; oag_render::shadow::map::MAX_CASTERS] {
+    ) -> [oag_mesh_render::mesh_render::CraftShadow; oag_render::shadow::map::MAX_CASTERS] {
         self.shadow_map.borrow().craft_shadows()
     }
 
@@ -267,24 +267,24 @@ impl super::super::Scene {
     pub(super) fn shadow_uniform(
         &self,
         shadows: oag_display::display::Shadows,
-    ) -> oag_mesh::mesh_render::ShadowMap {
+    ) -> oag_mesh_render::mesh_render::ShadowMap {
         let map = self.shadow_map.borrow();
         match shadows {
             oag_display::display::Shadows::Original if map.casters() > 0 => {
-                oag_mesh::mesh_render::ShadowMap {
+                oag_mesh_render::mesh_render::ShadowMap {
                     // Each craft's own matrix is in `craft_shadow`; this
                     // block's is the `mapped` tier's alone.
                     matrix: Mat4::IDENTITY.to_cols_array_2d(),
                     strength: MAP_STRENGTH,
-                    mode: oag_mesh::mesh_render::ShadowMap::COVERAGE,
-                    ..oag_mesh::mesh_render::ShadowMap::off()
+                    mode: oag_mesh_render::mesh_render::ShadowMap::COVERAGE,
+                    ..oag_mesh_render::mesh_render::ShadowMap::off()
                 }
             }
             oag_display::display::Shadows::Mapped if map.depth_casters() > 0 => {
-                oag_mesh::mesh_render::ShadowMap {
+                oag_mesh_render::mesh_render::ShadowMap {
                     matrix: map.depth_matrix().to_cols_array_2d(),
                     strength: MAPPED_STRENGTH,
-                    mode: oag_mesh::mesh_render::ShadowMap::DEPTH,
+                    mode: oag_mesh_render::mesh_render::ShadowMap::DEPTH,
                     depth_bias: MAPPED_DEPTH_BIAS,
                     far_depth_bias: far_depth_bias(),
                     far_matrix: map.far_matrix().to_cols_array_2d(),
@@ -292,7 +292,7 @@ impl super::super::Scene {
             }
             // Every other case, `off` included: a strength of zero is what
             // makes the sample every pipeline carries inert.
-            _ => oag_mesh::mesh_render::ShadowMap::off(),
+            _ => oag_mesh_render::mesh_render::ShadowMap::off(),
         }
     }
 
@@ -439,7 +439,7 @@ fn craft_shadow_seen(frustum: Option<&Frustum>, centre: Vec3) -> bool {
 /// (`docs/ghidra/functions/vita-2048-eu-v104/ship-shadows.md`).
 fn craft_fit(
     model: Mat4,
-    light: &oag_mesh::mesh_render::Light,
+    light: &oag_mesh_render::mesh_render::Light,
     ship_axis: Option<[f32; 3]>,
 ) -> oag_render::shadow::map::Fit {
     oag_render::shadow::map::Fit::craft(
@@ -508,7 +508,7 @@ impl super::super::Scene {
         self.sun_occlusion_shade.set(shade);
         let drawn = usize::from(race.core.sim.ship_count());
         let track = self.track.occlusion_track();
-        for slot in 0..(oag_mesh::mesh_render::OCCLUSION_LAYERS as usize) {
+        for slot in 0..(oag_mesh_render::mesh_render::OCCLUSION_LAYERS as usize) {
             if self.ships.get(slot).is_none()
                 || !active
                 || slot >= drawn
@@ -724,7 +724,7 @@ impl super::super::Scene {
     /// [`Self::render_sun_occlusion`] left them.
     pub(super) fn sun_occlusion_matrices(
         &self,
-    ) -> [[[f32; 4]; 4]; oag_mesh::mesh_render::OCCLUSION_LAYERS as usize] {
+    ) -> [[[f32; 4]; 4]; oag_mesh_render::mesh_render::OCCLUSION_LAYERS as usize] {
         let maps = self.sun_occlusion.borrow();
         std::array::from_fn(|layer| maps.matrix(layer).to_cols_array_2d())
     }
@@ -975,7 +975,7 @@ fn mapped_fit(
 /// it, where the craft itself hides it. That is what the first capture of this
 /// tier showed - a frame with shadows on the scenery and nothing under the
 /// ship.
-fn mapped_light(light: &oag_mesh::mesh_render::Light, track_sun: Option<[f32; 3]>) -> Vec3 {
+fn mapped_light(light: &oag_mesh_render::mesh_render::Light, track_sun: Option<[f32; 3]>) -> Vec3 {
     if let Some(sun) = track_sun {
         return Vec3::from_array(sun);
     }
@@ -1303,7 +1303,7 @@ mod tests {
     /// A track file's sun sets the direction; without one, Pulse's own axis.
     #[test]
     fn a_track_files_sun_points_the_mapped_light() {
-        let stand_in = oag_mesh::mesh_render::Light::stand_in();
+        let stand_in = oag_mesh_render::mesh_render::Light::stand_in();
         let sun = [0.6, 0.8, 0.0];
         assert_eq!(mapped_light(&stand_in, Some(sun)), Vec3::from_array(sun));
         assert_eq!(

@@ -4,7 +4,7 @@
 use std::ops::Range;
 
 use oag_mesh::mesh::GpuVertex;
-use oag_mesh::mesh_render::{DEPTH_FORMAT, Velocity, fragment_options};
+use oag_mesh_render::mesh_render::{DEPTH_FORMAT, Velocity, fragment_options};
 
 use super::{Blend, Compiled, MAX_PARAMS};
 

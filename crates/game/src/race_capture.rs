@@ -7,7 +7,7 @@
 use anyhow::{Context, Result};
 use log::warn;
 use oag_gameplay::ControlScheme;
-use oag_mesh::mesh_render::Anisotropy;
+use oag_mesh_render::mesh_render::Anisotropy;
 use oag_raceplay::*;
 mod accumulate;
 mod bench;
@@ -368,7 +368,7 @@ pub struct CaptureOptions {
     /// How far authored `LodGroup`s switch out: `[render_profiles.<title>] model_detail`, or `--lod`.
     pub model_detail: oag_mesh::mesh::ModelDetail,
     /// `[render_profiles.<title>] texture_detail`, or `--texture-detail`.
-    pub texture_detail: oag_mesh::mesh_render::TextureDetail,
+    pub texture_detail: oag_mesh_render::mesh_render::TextureDetail,
     /// `[render_profiles.<title>] trail_order`, or `--trail-order`.
     pub trail_order: oag_display::display::TrailOrder,
     /// `[render_profiles.<title>] scenery_sort`, or `--scenery-sort`.
@@ -1491,7 +1491,7 @@ pub fn capture(
         readback.unmap();
 
         // `shot_meta::encode` makes the frame opaque (the alpha is the bloom mask).
-        oag_mesh::capture::dump_glow_mask_if_asked(width, height, &pixels)?;
+        oag_mesh_render::capture::dump_glow_mask_if_asked(width, height, &pixels)?;
         let path = window_path(&options.path, window);
         shot_facts.write(&path, (width, height), &pixels, &race, &adapter.get_info())?;
     }

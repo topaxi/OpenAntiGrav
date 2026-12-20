@@ -901,7 +901,7 @@ pub(super) fn staging(
 /// set carries the art and is sampled by a chunk whose render-block flags
 /// carry the track bit; the general set, fifteen byte-identical flat whites,
 /// by every other chunk, whose surface is then its `Scene.Texture Colour`
-/// flat. See `oag_mesh::mesh_render::zone::StageArt` and
+/// flat. See `oag_mesh_render::mesh_render::zone::StageArt` and
 /// [`oag_title::ZoneStageTextures`] for the trap the general set used to be.
 /// A stage whose entry is missing or will not decode leaves its slot `None`
 /// and says so in the report rather than substituting a neighbour's.

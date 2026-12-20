@@ -360,7 +360,7 @@ impl Pipeline {
         store: oag_display::scene_store::SceneStore,
         texture: &FlareTexture,
         sample_count: u32,
-        velocity: oag_mesh::mesh_render::Velocity,
+        velocity: oag_mesh_render::mesh_render::Velocity,
     ) -> Self {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("cloud"),
@@ -442,7 +442,7 @@ impl Pipeline {
                     targets
                 },
                 compilation_options: wgpu::PipelineCompilationOptions {
-                    constants: oag_mesh::mesh_render::linear_constants(format, store),
+                    constants: oag_mesh_render::mesh_render::linear_constants(format, store),
                     ..Default::default()
                 },
             }),
@@ -454,7 +454,7 @@ impl Pipeline {
                 ..Default::default()
             },
             depth_stencil: Some(wgpu::DepthStencilState {
-                format: oag_mesh::mesh_render::DEPTH_FORMAT,
+                format: oag_mesh_render::mesh_render::DEPTH_FORMAT,
                 depth_write_enabled: Some(false),
                 depth_compare: Some(wgpu::CompareFunction::Less),
                 stencil: Default::default(),
@@ -470,7 +470,7 @@ impl Pipeline {
 
         let uniforms = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("cloud uniforms"),
-            size: oag_mesh::mesh_render::UNIFORMS_SIZE,
+            size: oag_mesh_render::mesh_render::UNIFORMS_SIZE,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });

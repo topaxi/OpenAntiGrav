@@ -1,6 +1,6 @@
 //! The foliage pair a race build left as a recipe (`mesh_render::Built::foliage_later`).
 
-use oag_mesh::mesh_render;
+use oag_mesh_render::mesh_render;
 
 use super::Drawable;
 

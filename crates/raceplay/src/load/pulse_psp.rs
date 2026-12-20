@@ -12,7 +12,7 @@
 //! `docs/rendering/glow-mask.md`.
 
 #[cfg(feature = "view")]
-use oag_mesh::mesh_render;
+use oag_mesh_render::mesh_render;
 
 #[cfg(feature = "view")]
 use super::Loaded;
@@ -99,8 +99,8 @@ const RIG_HELD_BACK: &[&str] = &["camflash", "cameraflash"];
 #[cfg(feature = "view")]
 /// Lights the hulls with the circuit's own light nodes, built at the bare
 /// colour bytes: the craft's own scale is applied in the shader. See
-/// `oag_mesh::mesh_render::HullLights`. With `shine_lit` the same nodes also
-/// colour the hull's extra pass (`oag_mesh::mesh_render::HullPassColour`).
+/// `oag_mesh_render::mesh_render::HullLights`. With `shine_lit` the same nodes also
+/// colour the hull's extra pass (`oag_mesh_render::mesh_render::HullPassColour`).
 fn light_hulls(
     loaded: &mut Loaded,
     track_blob: &[u8],

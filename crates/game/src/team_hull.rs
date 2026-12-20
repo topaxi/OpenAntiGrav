@@ -31,7 +31,7 @@ use std::path::PathBuf;
 use anyhow::{Context, Result};
 use oag_core::math::{Mat4, Vec3, camera};
 use oag_display::space::Space;
-use oag_mesh::mesh_render::{Anisotropy, KeptBuildCache};
+use oag_mesh_render::mesh_render::{Anisotropy, KeptBuildCache};
 use oag_thread::prepared::Prepared;
 
 use crate::preview::Preview;

@@ -78,7 +78,7 @@ impl Default for Equaliser {
 
 impl Equaliser {
     /// One frame of the stage pass. `held` is the sixteen held band levels
-    /// (`oag_mesh::mesh_render::zone::Hold`), `tint` the stage's cross-faded
+    /// (`oag_mesh_render::mesh_render::zone::Hold`), `tint` the stage's cross-faded
     /// `EQ colour tint` as RGBA, `style` [`style`] of the requested stage. Returns whether
     /// a texel changed.
     ///

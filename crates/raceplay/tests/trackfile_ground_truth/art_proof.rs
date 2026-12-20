@@ -21,7 +21,7 @@
 //! animation, the extra pass, depth points, glow.
 
 use oag_mesh::mesh::{self, DrawCall, GpuVertex, Model, ModelTexture, Texels};
-use oag_mesh::mesh_render::HullLights;
+use oag_mesh_render::mesh_render::HullLights;
 use oag_raceplay::foreign::art;
 use oag_trackfile::Track;
 use oag_trackfile::art::PadPlate;

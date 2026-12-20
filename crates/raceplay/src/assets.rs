@@ -460,7 +460,7 @@ fn authored_ribbon(
     let container = oag_texture::decode::Container::of_name(noise)
         .unwrap_or(oag_texture::decode::Container::Gtf)
         .extension();
-    let blend = mesh::rcs::blend_state(src, dst).wgpu();
+    let blend = oag_mesh_render::mesh_render::lower_blend_state(mesh::rcs::blend_state(src, dst));
     let mut notes = vec![
         format!(
             "{noise}: {width}x{height} {container} - the ribbon's noise, named by {model}'s own material"

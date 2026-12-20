@@ -7,7 +7,7 @@ use oag_display::display;
 use oag_gameplay::ControlScheme;
 use oag_input::Controls;
 use oag_input::pad::TriggerMode;
-use oag_mesh::mesh_render::Anisotropy;
+use oag_mesh_render::mesh_render::Anisotropy;
 use oag_present::drs;
 use oag_present::perf;
 use oag_ui::menu;
@@ -548,7 +548,7 @@ impl Session {
             // preset to `Race::set_texture_detail` every frame, which writes
             // it into the scene uniform the fragment stage reads.
             "graphics.texture_detail" => {
-                match text.parse::<oag_mesh::mesh_render::TextureDetail>() {
+                match text.parse::<oag_mesh_render::mesh_render::TextureDetail>() {
                     Ok(detail) => {
                         if let Some(profile) = self.render_profile_mut() {
                             profile.texture_detail = detail;

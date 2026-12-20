@@ -47,7 +47,7 @@ use std::path::Path;
 
 use oag_assets::Archive;
 use oag_mesh::mesh;
-use oag_mesh::mesh_render::{self, Anisotropy};
+use oag_mesh_render::mesh_render::{self, Anisotropy};
 
 /// `<image>:<archive-path>` for the Pure Data archive, or `None` if the disc
 /// image is not present.

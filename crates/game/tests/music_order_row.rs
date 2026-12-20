@@ -62,7 +62,7 @@ fn the_music_order_row_is_on_the_audio_page_for_every_title_and_round_trips() {
         settings.audio.music_order = order;
         let seeded = oag_game::settings::menu_seeds(
             &settings,
-            oag_mesh::mesh_render::Anisotropy::default(),
+            oag_mesh_render::mesh_render::Anisotropy::default(),
             oag_pulse::TITLE,
             oag_disc::Platform::Psp,
         )

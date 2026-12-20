@@ -144,7 +144,7 @@ impl PadsJob {
             (track.to_string(), track_blob.to_vec(), geometry.to_vec());
         // The sink's uploads reach the driver from this thread: it is a GPU worker until it ends
         // (`oag_thread::gpu_workers`).
-        let sink = oag_mesh::mesh_render::current_texture_sink();
+        let sink = oag_mesh_render::mesh_render::current_texture_sink();
         let guard = sink
             .as_ref()
             .map(|_| oag_thread::gpu_workers::Guard::enter("race-pads"));
@@ -157,7 +157,7 @@ impl PadsJob {
             let mut archives = super::second_handle::open(&options)?;
             oag_assets::load_trace::phase("pad models: read");
             let _scope = sink.as_ref().map(|(device, queue)| {
-                oag_mesh::mesh_render::TextureSinkScope::open(device, queue)
+                oag_mesh_render::mesh_render::TextureSinkScope::open(device, queue)
             });
             let mut report = Vec::new();
             let models = pictures.scoped(|| {

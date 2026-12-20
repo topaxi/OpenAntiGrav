@@ -14,7 +14,7 @@
 //! set; this plays every one, whatever the camera sees.
 
 use oag_fx::weapon_quads::geometry::FLASH_WINDOW_SECONDS;
-use oag_mesh::mesh_render::SpuLight;
+use oag_mesh_render::mesh_render::SpuLight;
 use oag_title::Trigger;
 use oag_weapons::detonator::cannon::Round;
 use oag_weapons::detonator::{Event, EventKind};

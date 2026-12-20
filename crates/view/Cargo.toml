@@ -19,6 +19,7 @@ oag-assets.workspace = true
 oag-formats.workspace = true
 oag-render.workspace = true
 oag-mesh.workspace = true
+oag-mesh-render.workspace = true
 anyhow.workspace = true
 clap.workspace = true
 oag-log.workspace = true

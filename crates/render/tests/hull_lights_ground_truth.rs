@@ -11,7 +11,7 @@
 //! L2 ( 0.965, 0.260,  0.024) diffuse (47,58,71)
 //! ```
 
-use oag_mesh::mesh_render::HullLights;
+use oag_mesh_render::mesh_render::HullLights;
 use oag_vex::vex;
 
 fn bytes(rgb: [f32; 4]) -> [u32; 3] {
@@ -99,14 +99,14 @@ fn point_slots(
     craft: [f32; 3],
     seconds: f32,
     scale: u8,
-) -> [oag_mesh::mesh_render::HullPoint; 2] {
+) -> [oag_mesh_render::mesh_render::HullPoint; 2] {
     let image = oag_testdata::image("pulse-psp-usa.chd").expect("image");
     let mut archives = oag_pulse::open(&image.display().to_string()).expect("archives");
     let blob = archives
         .read_name(&format!(r"Data\Environments\{track}.vex"))
         .expect("track vex");
     let nodes = vex::nodes(&blob).expect("nodes");
-    oag_mesh::mesh_render::HullPointLights::from_track(&blob, &nodes, directionals).at(
+    oag_mesh_render::mesh_render::HullPointLights::from_track(&blob, &nodes, directionals).at(
         craft,
         seconds,
         [scale, scale],
@@ -190,7 +190,7 @@ fn talons_junctions_grid_takes_no_point_light() {
     // The craft's grid position is the spline's first sample region; the live list had
     // LIGHT3=0 with the craft on the grid at (104.8, -48.4, -203.7), the probe's own
     // reference point.
-    let lights = oag_mesh::mesh_render::HullPointLights::from_track(&blob, &nodes, 3);
+    let lights = oag_mesh_render::mesh_render::HullPointLights::from_track(&blob, &nodes, 3);
     assert_eq!(
         lights.at([104.8, -48.4, -203.7], 0.0, [250, 250]),
         [[0.0; 4]; 2]
@@ -215,7 +215,7 @@ fn arc_primes_floor_light_lights_the_hull_where_the_sweep_has_put_it() {
         return;
     }
     let under_it_at_two = [-248.0, 14.9, -227.6];
-    let white = |slots: &[oag_mesh::mesh_render::HullPoint; 2]| {
+    let white = |slots: &[oag_mesh_render::mesh_render::HullPoint; 2]| {
         slots
             .iter()
             .map(|slot| unpack(slot[3]))
@@ -245,7 +245,7 @@ fn arc_primes_floor_light_lights_the_hull_where_the_sweep_has_put_it() {
 #[test]
 #[ignore = "needs a disc image in data/images/"]
 fn the_extra_pass_colour_is_the_material_word_the_ge_was_handed() {
-    use oag_mesh::mesh_render::HullPassColour;
+    use oag_mesh_render::mesh_render::HullPassColour;
     let Some(image) = oag_testdata::image("pulse-psp-usa.chd") else {
         return;
     };

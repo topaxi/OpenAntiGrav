@@ -378,7 +378,8 @@ pub struct Scene {
     /// lookups were last given, in that order, so a frame writes only texels that changed
     /// (`Drawable::write_zone_vis`). Here rather than on each drawable, which every view
     /// walks, to keep a kilobyte each out of them; reset by [`Self::rebind_zone_art`].
-    zone_vis_written: std::cell::RefCell<[Option<oag_mesh::mesh_render::zone::VisTexels>; 4]>,
+    zone_vis_written:
+        std::cell::RefCell<[Option<oag_mesh_render::mesh_render::zone::VisTexels>; 4]>,
     /// The Zone stage's equaliser target on billboard slots 1 to 7, stepped once a frame
     /// (`crate::zone_equaliser`). `None` outside an HD Zone race.
     zone_equaliser: Option<std::cell::RefCell<crate::zone_equaliser::Live>>,

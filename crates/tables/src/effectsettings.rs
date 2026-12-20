@@ -468,7 +468,7 @@ pub mod key {
     ///
     /// **Not confined to an untextured family**: 20,084 of the 20,214
     /// Zone-bearing fragment blocks consume it, 18,032 alongside a sampled
-    /// `zoneTex*`. See `oag_mesh::mesh_render::Zone` for the census.
+    /// `zoneTex*`. See `oag_mesh_render::mesh_render::Zone` for the census.
     pub const TRACK_BASE_COLOUR_HIGHLIGHT: &str = "Track.Base Colour Highlight";
     /// `zoneBaseAlt<Inner|Outer>` for the track group: the `rim^5` summand's
     /// colour, as [`TRACK_BASE_COLOUR_HIGHLIGHT`].

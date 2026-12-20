@@ -116,7 +116,7 @@ fn the_hull_pass_takes_the_titles_bias() {
 /// a white base then red, green, blue repeating down its chain.
 fn hull_pixel(lod_bias: f32) -> Option<[u8; 3]> {
     use oag_gpu::formats::VELOCITY_FORMAT;
-    use oag_mesh::mesh_render::{DEPTH_FORMAT, material_bind_group_layout};
+    use oag_mesh_render::mesh_render::{DEPTH_FORMAT, material_bind_group_layout};
     use wgpu::util::DeviceExt as _;
 
     let instance = wgpu::Instance::default();

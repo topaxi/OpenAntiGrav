@@ -17,7 +17,7 @@
 
 use oag_mesh::mesh::texlod_code::TEXLOD_CODE_OFFSET;
 use oag_mesh::mesh::{self, Model, Texels};
-use oag_mesh::mesh_render::texlod::{PSP_TEXLOD_FRAME, texlod_frame_shift};
+use oag_mesh_render::mesh_render::texlod::{PSP_TEXLOD_FRAME, texlod_frame_shift};
 
 #[test]
 #[ignore = "needs data/images/pulse-psp-usa.chd"]

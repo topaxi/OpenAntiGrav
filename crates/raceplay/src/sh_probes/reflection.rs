@@ -10,7 +10,7 @@
 use std::cell::RefCell;
 
 use oag_gpu::writes::Writes;
-use oag_mesh::mesh_render::ENV_PROBE_LAYERS;
+use oag_mesh_render::mesh_render::ENV_PROBE_LAYERS;
 use oag_vex::psp2_probes::{Psp2Probes, REFLECTION_HEIGHT, REFLECTION_WIDTH};
 
 use super::CRAFTS;

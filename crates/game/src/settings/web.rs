@@ -8,7 +8,7 @@
 //! written before this existed. The functions are plain data so a native test
 //! can hold them; only the call sites are `cfg(target_arch = "wasm32")`.
 
-use oag_mesh::mesh_render::Anisotropy;
+use oag_mesh_render::mesh_render::Anisotropy;
 
 use super::Settings;
 

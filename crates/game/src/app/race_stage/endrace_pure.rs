@@ -57,7 +57,7 @@ pub(crate) struct Build<'a> {
     pub(crate) device: &'a wgpu::Device,
     pub(crate) queue: &'a wgpu::Queue,
     pub(crate) format: wgpu::TextureFormat,
-    pub(crate) anisotropy: oag_mesh::mesh_render::Anisotropy,
+    pub(crate) anisotropy: oag_mesh_render::mesh_render::Anisotropy,
     pub(crate) screens: PureScreens,
     pub(crate) space: oag_display::space::Space,
     pub(crate) atlas: oag_ui::font::Atlas,

@@ -27,7 +27,7 @@ fn target(device: &wgpu::Device) -> wgpu::TextureView {
 }
 
 /// A craft's atlas side in texels, off its record's rectangle.
-fn side_of(record: &oag_mesh::mesh_render::CraftShadow) -> u32 {
+fn side_of(record: &oag_mesh_render::mesh_render::CraftShadow) -> u32 {
     (record.rect[2] * ATLAS_WIDTH as f32).round() as u32
 }
 

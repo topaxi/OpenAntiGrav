@@ -12,7 +12,7 @@
 
 use oag_core::math::{Mat4, Vec3};
 use oag_mesh::mesh::GpuVertex;
-use oag_mesh::mesh_render::Geometry;
+use oag_mesh_render::mesh_render::Geometry;
 use oag_render::shadow::map::{
     ATLAS_HEIGHT, ATLAS_WIDTH, Caster, CraftCaster, DEPTH_SIZE, Fit, Map, RANK_SIDES, Resolution,
 };

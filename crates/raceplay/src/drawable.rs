@@ -33,16 +33,16 @@ pub(crate) enum Rest {
 /// validation error waiting to happen.
 pub(super) struct Drawable {
     model: std::sync::Arc<Model>,
-    pipeline: oag_mesh::mesh_render::Pipeline,
+    pipeline: oag_mesh_render::mesh_render::Pipeline,
     /// `pipeline`'s groups 0 and 3, the uniforms and the animation blocks, read without
     /// waiting for a pipeline still compiling.
     uniform_layout: wgpu::BindGroupLayout,
     anim_layout: wgpu::BindGroupLayout,
-    alpha_test_pipeline: oag_mesh::mesh_render::Pipeline,
+    alpha_test_pipeline: oag_mesh_render::mesh_render::Pipeline,
     /// One per alpha-test reference this model's own batches ask for - see
     /// `oag_vex::vex::Batch::alpha_test_reference`. Empty on anything but a
     /// `.vex` model.
-    cutout_pipelines: Vec<(f32, oag_mesh::mesh_render::Pipeline)>,
+    cutout_pipelines: Vec<(f32, oag_mesh_render::mesh_render::Pipeline)>,
     /// The same four with back faces culled, for the draws that ask - see
     /// `mesh_render::Built::culled`.
     culled: Option<mesh_render::SolidSet>,
@@ -53,17 +53,17 @@ pub(super) struct Drawable {
     /// [`Self::set_velocity_read`]. `true` until told otherwise, so a drawable nobody
     /// gates writes velocity as it always did.
     velocity_read: std::sync::atomic::AtomicBool,
-    blend_pipeline: [oag_mesh::mesh_render::Pipeline; 2],
+    blend_pipeline: [oag_mesh_render::mesh_render::Pipeline; 2],
     /// The other two recovered transparent blend classes. Selected per draw
     /// call, because a single model mixes them - see
     /// `oag_vex::vex::Batch::blend_class`.
-    additive_pipeline: [oag_mesh::mesh_render::Pipeline; 2],
-    unblended_pipeline: [oag_mesh::mesh_render::Pipeline; 2],
+    additive_pipeline: [oag_mesh_render::mesh_render::Pipeline; 2],
+    unblended_pipeline: [oag_mesh_render::mesh_render::Pipeline; 2],
     /// One pair per equation this model's own file authors - see
     /// `mesh_render::Built::authored_pipelines`. Empty on a Pulse model.
     authored_pipelines: Vec<(
         (oag_mesh::mesh::Blend, bool),
-        [oag_mesh::mesh_render::Pipeline; 2],
+        [oag_mesh_render::mesh_render::Pipeline; 2],
     )>,
     /// `mesh_render::Built::plain_blend`.
     plain_blend: Option<mesh_render::PlainBlend>,
@@ -517,7 +517,7 @@ impl Drawable {
     }
 
     /// Rebuilds bind group 2 with `stage`'s four textures - see
-    /// `oag_mesh::mesh_render::zone::rebind`, which this forwards to.
+    /// `oag_mesh_render::mesh_render::zone::rebind`, which this forwards to.
     /// Everything else this drawable draws with (the pipeline, the
     /// geometry, the shadow map) is untouched.
     ///
@@ -642,7 +642,7 @@ impl Drawable {
     /// with no authored `EQ colour tint` gets. Writes nothing when the texels
     /// equal `last`, what this drawable's lookup was last given (`None`: never
     /// written), and leaves this frame's there. See
-    /// `oag_mesh::mesh_render::zone::write_vis_changed`, which this forwards to.
+    /// `oag_mesh_render::mesh_render::zone::write_vis_changed`, which this forwards to.
     ///
     /// Safe to skip because every view's writes land in the order the views were
     /// prepared (`oag_gpu::writes`): the texture holds the last texels written.
@@ -1101,7 +1101,7 @@ pub(crate) struct HullLayers {
 
 /// Uniforms shared with `oag-render`'s `mesh.wgsl`.
 ///
-/// Declared here rather than reused because `oag_mesh::mesh_render` only exposes
+/// Declared here rather than reused because `oag_mesh_render::mesh_render` only exposes
 /// a writer that computes an *orbit* camera from the model's bounding sphere, which
 /// is what a viewer wants and is not something a chase camera can use. The layout is
 /// the shader's own, and a test below asserts it against

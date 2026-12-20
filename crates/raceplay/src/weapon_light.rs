@@ -9,7 +9,7 @@
 //! `f1` to quad-2 `w` (the range), the colour vector's lanes to `r, g, b`
 //! (`0x0040da38`-`0x0040dab0`, read in full). There is no light slot. The SPU
 //! sums `max(0, 1 - |d| / D)^w * max(0, N.L) * colour` per vertex, which is
-//! `oag_mesh::mesh_render::SpuLights` and `spu_light_sum`; the weapons only
+//! `oag_mesh_render::mesh_render::SpuLights` and `spu_light_sum`; the weapons only
 //! add records to that list.
 //!
 //! # The Missile explosion (`0x00155420`, vtable slot 5; confidence 85)
@@ -85,7 +85,7 @@
 //!   object.
 
 use oag_core::math::Vec3;
-use oag_mesh::mesh_render::SpuLight;
+use oag_mesh_render::mesh_render::SpuLight;
 use oag_tables::weapons::Weapon;
 
 use super::Race;

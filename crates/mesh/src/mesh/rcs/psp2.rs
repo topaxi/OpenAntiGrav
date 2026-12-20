@@ -107,7 +107,7 @@ pub fn is_psp2(model_blob: &[u8]) -> bool {
 
 /// Decodes a material's diffuse texture in whichever container its path names.
 ///
-/// **Offered to the texture sink** ([`crate::mesh_render::TextureSinkScope`]),
+/// **Offered to the texture sink** (`oag_mesh_render::mesh_render::TextureSinkScope`),
 /// so a load that has a device uploads each texture as it is decoded.
 fn decode_material_texture(path: &str, blob: &[u8], report: &mut Report) -> Option<ModelTexture> {
     let (texture, form) = decode_texture_form(path, blob)?;

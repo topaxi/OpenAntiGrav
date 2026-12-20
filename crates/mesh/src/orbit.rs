@@ -7,7 +7,7 @@
 //! from a real keyboard to [`Held`] stay in the viewer.
 //!
 //! The framing itself - how far out the eye sits for a given zoom - lives with
-//! the pipeline in [`crate::mesh_render`], because it is derived from the model's
+//! the pipeline in `oag_mesh_render::mesh_render`, because it is derived from the model's
 //! own bounding sphere. [`Orbit::pan`] is in those same units for the same
 //! reason: this module has no idea how big the thing being looked at is, and
 //! keeping it that way is what lets every function here be tested without one.
@@ -32,7 +32,7 @@ pub const PAN_RATE: f32 = 0.9;
 pub const PITCH_LIMIT: f32 = 1.5;
 
 /// How close and how far the zoom multiplier is allowed to go. 1.0 is the
-/// bounding-sphere framing [`crate::mesh_render`] uses by default.
+/// bounding-sphere framing `oag_mesh_render::mesh_render` uses by default.
 pub const ZOOM_RANGE: std::ops::RangeInclusive<f32> = 0.3..=4.0;
 
 /// How far the look-at point may be dragged from the model's own centre, in
@@ -95,7 +95,7 @@ impl Orbit {
     ///
     /// The screen plane, in world space, which is what panning has to move
     /// along for a drag to go where the cursor went. Derived from the eye
-    /// direction [`crate::mesh_render`] builds, so the two cannot drift: `right`
+    /// direction `oag_mesh_render::mesh_render` builds, so the two cannot drift: `right`
     /// is the horizon-parallel axis and `up` completes the frame.
     ///
     /// Well defined for every pitch [`advance`] permits - `right` divides out a
@@ -134,7 +134,7 @@ impl Orbit {
 
 /// Advances `orbit` by `dt` seconds according to which keys are held.
 ///
-/// Pitch clamps short of straight down or up, where [`crate::mesh_render`]'s
+/// Pitch clamps short of straight down or up, where `oag_mesh_render::mesh_render`'s
 /// `look_at` up vector degenerates and the orbit flips. Zoom clamps to
 /// [`ZOOM_RANGE`]. Pure so the clamping can be tested without a window or a GPU.
 #[must_use]

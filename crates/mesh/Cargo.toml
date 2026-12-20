@@ -1,6 +1,6 @@
 [package]
 name = "oag-mesh"
-description = "The mesh pipeline: decodes a model into portable buffers and draws it, offscreen or into a surface, with the orbit camera and headless capture"
+description = "The data half of the mesh pipeline: decodes a model into portable buffers, with the orbit camera math; names no GPU API"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -17,30 +17,15 @@ oag-assets.workspace = true
 oag-core.workspace = true
 oag-bytes.workspace = true
 oag-formats.workspace = true
-oag-gpu.workspace = true
 oag-display.workspace = true
 oag-thread.workspace = true
 anyhow.workspace = true
 # The own hull file is a glb (`mesh::own_hull`); the version and features `oag-trackfile` uses.
 gltf = { version = "1.4", default-features = false, features = ["extras", "names", "utils"] }
 bytemuck = { workspace = true, features = ["derive"] }
-wgpu.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 log.workspace = true
-pollster.workspace = true
-
-# The opt-in ASTC re-encode's cache (`mesh_render::astc`); the encoder itself is injected by
-# `oag-game`, so this crate links no C++.
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-sha2 = "0.11"
-oag-io.workspace = true
-
-[build-dependencies]
-oag-shader-check.workspace = true
-
-[features]
-perf-probe = ["oag-gpu/perf-probe"]
 
 [lints]
 workspace = true

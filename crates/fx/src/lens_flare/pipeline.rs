@@ -6,7 +6,7 @@
 //! under MSAA), so nothing is read back to the CPU and the GPU never stalls.
 
 use super::{Atlas, Placement, RINGS};
-use oag_mesh::mesh_render::fragment_options;
+use oag_mesh_render::mesh_render::fragment_options;
 use wgpu::util::DeviceExt;
 
 /// Bytes of the frame uniform: one `vec4` and ten rings of three `vec4`s.

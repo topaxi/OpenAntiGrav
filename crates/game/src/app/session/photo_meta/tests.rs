@@ -26,7 +26,7 @@ fn textured() -> Vec<u8> {
 
 fn opaque() -> Vec<u8> {
     let mut pixels = textured();
-    oag_mesh::capture::make_opaque(&mut pixels);
+    oag_mesh_render::capture::make_opaque(&mut pixels);
     pixels
 }
 

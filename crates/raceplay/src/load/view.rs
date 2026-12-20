@@ -1215,7 +1215,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         nozzle_axes: liveries.iter().map(|livery| livery.nozzle_axis).collect(),
         engine_lights: engine_light::per_slot(&liveries, title, &track),
         spu_vertex_lights,
-        hull_points: oag_mesh::mesh_render::HullPointLights::none(),
+        hull_points: oag_mesh_render::mesh_render::HullPointLights::none(),
         hull_ambient_fixed: false,
         spark_anchors: liveries
             .iter()

@@ -65,7 +65,7 @@ use anyhow::{Context, Result};
 use log::warn;
 use serde::{Deserialize, Serialize};
 
-use oag_mesh::mesh_render::Anisotropy;
+use oag_mesh_render::mesh_render::Anisotropy;
 
 pub mod background;
 mod controls;
@@ -592,7 +592,7 @@ pub struct Graphics {
     /// `auto` (the default: `astc` where the device takes it).
     ///
     /// **Inert on a device with BC**, and its row is shown only on one that lacks BC and
-    /// samples ASTC (`oag_mesh::mesh_render::astc::offered`). Read by the next race load.
+    /// samples ASTC (`oag_mesh_render::mesh_render::astc::offered`). Read by the next race load.
     /// See [`oag_display::display::TextureCompression`] and
     /// `docs/rendering/texture-compression.md`.
     #[serde(default)]

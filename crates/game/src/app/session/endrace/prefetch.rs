@@ -66,7 +66,7 @@ pub(crate) struct EndRacePrepArgs {
     device: wgpu::Device,
     queue: wgpu::Queue,
     format: wgpu::TextureFormat,
-    anisotropy: oag_mesh::mesh_render::Anisotropy,
+    anisotropy: oag_mesh_render::mesh_render::Anisotropy,
     with_trophies: bool,
     cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }

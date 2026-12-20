@@ -1,6 +1,6 @@
 //! What a scene target stores of a draw's light, and the CPU twin of the curve it decodes with.
 
-/// What a target stores of a draw's linear-light output: a [`SCENE_FORMAT`] one keeps
+/// What a target stores of a draw's linear-light output: a `oag_gpu::formats::SCENE_FORMAT` one keeps
 /// it or its encoding, and a card keeps it rounded to its few bits.
 ///
 /// The format says the draws compute in linear light; this says whether the

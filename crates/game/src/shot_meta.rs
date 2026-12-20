@@ -624,7 +624,7 @@ pub fn encode(
     level: oag_texture::png::Level,
 ) -> Vec<u8> {
     let mut pixels = pixels.to_vec();
-    oag_mesh::capture::make_opaque(&mut pixels);
+    oag_mesh_render::capture::make_opaque(&mut pixels);
     let mut extra = vec![(
         oag_texture::png::ITXT,
         oag_texture::png::itxt(KEYWORD, &meta.to_text()),

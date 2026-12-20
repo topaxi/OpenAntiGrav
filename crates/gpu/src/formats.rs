@@ -26,7 +26,7 @@ pub const DISTORTION_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Floa
 
 /// The float scene target's format: linear, and wide enough for the bloom gate to
 /// see luminance above 1.0. HD's scene is in [`SCENE_FORMAT_8BIT`] by default. Drawing into it is what tells every mesh pipeline
-/// to output linear light - see `oag_mesh::mesh_render::is_linear_target`.
+/// to output linear light - see `oag_mesh_render::mesh_render::is_linear_target`.
 pub const SCENE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 
 /// The 8-bit scene target's format, as the race draws into it: Wipeout HD's own

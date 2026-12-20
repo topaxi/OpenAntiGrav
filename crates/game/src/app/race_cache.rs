@@ -18,7 +18,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use log::debug;
-use oag_mesh::mesh_render::KeptBuildCache;
+use oag_mesh_render::mesh_render::KeptBuildCache;
 
 /// What one kept race pipeline holds resident: 1,200 pipelines of `mesh.wesl` added 87 MB to
 /// the resident set on RADV (`docs/architecture/memory.md`, "Kept across races"). An HD race

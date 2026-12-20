@@ -83,6 +83,7 @@ oag-render.workspace = true
 oag-post.workspace = true
 oag-present.workspace = true
 oag-mesh.workspace = true
+oag-mesh-render.workspace = true
 oag-gpu.workspace = true
 # The front end: boot movies, menus, the HUD's font, the strings a screen
 # draws. `render.rs` rasterises the `Draw` list this crate emits.

@@ -125,7 +125,7 @@ use crate::RaceView;
 use oag_core::Rng;
 use oag_core::math::Vec3;
 use oag_gameplay::MAX_SHIPS;
-use oag_mesh::mesh_render::SpuLight;
+use oag_mesh_render::mesh_render::SpuLight;
 
 use super::Race;
 use oag_livery::engine_light::EngineLight;

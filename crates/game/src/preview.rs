@@ -13,7 +13,7 @@
 //! pipeline every mesh in this project draws through. The difference is the
 //! camera: the countdown's is orthographic over the HUD grid, `Team
 //! Selection`'s ship still frames the model from its own bounding sphere the
-//! way the asset viewer does (`oag_mesh::mesh_render::write_uniforms`) and
+//! way the asset viewer does (`oag_mesh_render::mesh_render::write_uniforms`) and
 //! confines the pass to a rectangle given in the screen's own grid, and
 //! `Track Creation`'s outline ribbon uses the disc's own fixed `<Mode3D>`
 //! camera instead - see [`mode3d_view_projection`].
@@ -22,12 +22,12 @@ use anyhow::{Context, Result};
 use oag_core::math::{Mat4, Vec3, camera};
 use oag_display::space::Space;
 use oag_mesh::mesh::Model;
-use oag_mesh::mesh_render::{
+use oag_mesh::orbit::Orbit;
+use oag_mesh_render::mesh_render::{
     Anisotropy, BuildOptions, Built, DEPTH_FORMAT, Light, NodeAnims, Scene, ShadowReceiver,
     TexAnims, UNIFORMS_SIZE, build, draw_cutout_then_transparent, write_uniforms,
     write_uniforms_raw,
 };
-use oag_mesh::orbit::Orbit;
 use oag_ui_screens::picker::slideshow::Slideshow;
 
 use crate::render::letterbox_in;
@@ -858,8 +858,8 @@ impl Preview {
             &model,
             BuildOptions {
                 anisotropy,
-                zone: &oag_mesh::mesh_render::zone::StageArt::NONE,
-                shadow_maps: oag_mesh::mesh_render::ShadowMaps::NONE,
+                zone: &oag_mesh_render::mesh_render::zone::StageArt::NONE,
+                shadow_maps: oag_mesh_render::mesh_render::ShadowMaps::NONE,
                 receives_shadow: ShadowReceiver::Never,
                 // No bloom behind a menu and one target, so no glow mask and no velocity; no Zone stage, shadow map or receiver.
                 ..BuildOptions::new(format)
@@ -913,7 +913,7 @@ impl Preview {
         queue: &wgpu::Queue,
         format: wgpu::TextureFormat,
         anisotropy: Anisotropy,
-        steps: Option<oag_mesh::mesh_render::stepped::Steps>,
+        steps: Option<oag_mesh_render::mesh_render::stepped::Steps>,
     ) -> Result<Self> {
         self.shine = hull_shine::HullShine::build(
             device,

@@ -23,8 +23,8 @@ use winit::keyboard::{Key, NamedKey};
 use winit::window::{Window, WindowId};
 
 use oag_mesh::mesh::Model;
-use oag_mesh::mesh_render::{self, Anisotropy, DEPTH_FORMAT, UNIFORMS_SIZE};
 use oag_mesh::orbit::{Held, Orbit, PITCH_LIMIT, ZOOM_RANGE, advance};
+use oag_mesh_render::mesh_render::{self, Anisotropy, DEPTH_FORMAT, UNIFORMS_SIZE};
 
 /// What a drag of one window height turns the camera through, in radians.
 ///
@@ -233,7 +233,7 @@ impl Session {
         }))
         .context("no suitable GPU adapter (is a Vulkan driver installed?)")?;
         let (device, queue) = pollster::block_on(adapter.request_device(
-            &oag_mesh::mesh_render::device_descriptor("oag-view orbit", &adapter),
+            &oag_mesh_render::mesh_render::device_descriptor("oag-view orbit", &adapter),
         ))
         .context("requesting the device")?;
 
@@ -415,19 +415,19 @@ impl Session {
 /// it. Nothing here knows a window: [`Session::frame`] hands it a target view,
 /// and a test hands it an offscreen one.
 struct Scene {
-    pipeline: oag_mesh::mesh_render::Pipeline,
-    alpha_test_pipeline: oag_mesh::mesh_render::Pipeline,
+    pipeline: oag_mesh_render::mesh_render::Pipeline,
+    alpha_test_pipeline: oag_mesh_render::mesh_render::Pipeline,
     /// One per alpha-test reference this model's own batches ask for - see
     /// `mesh_render::Built::cutout_pipelines`.
-    cutout_pipelines: Vec<(f32, oag_mesh::mesh_render::Pipeline)>,
-    blend_pipeline: [oag_mesh::mesh_render::Pipeline; 2],
-    additive_pipeline: [oag_mesh::mesh_render::Pipeline; 2],
-    unblended_pipeline: [oag_mesh::mesh_render::Pipeline; 2],
+    cutout_pipelines: Vec<(f32, oag_mesh_render::mesh_render::Pipeline)>,
+    blend_pipeline: [oag_mesh_render::mesh_render::Pipeline; 2],
+    additive_pipeline: [oag_mesh_render::mesh_render::Pipeline; 2],
+    unblended_pipeline: [oag_mesh_render::mesh_render::Pipeline; 2],
     /// One pair per equation this model's own file authors - see
     /// `mesh_render::Built::authored_pipelines`.
     authored_pipelines: Vec<(
         (oag_mesh::mesh::Blend, bool),
-        [oag_mesh::mesh_render::Pipeline; 2],
+        [oag_mesh_render::mesh_render::Pipeline; 2],
     )>,
     uniform_buffer: wgpu::Buffer,
     bind_group: wgpu::BindGroup,

@@ -102,7 +102,7 @@ pub enum Texels {
     /// The race load decodes every texture of every model before the scene
     /// builds a single `Drawable`; holding them all until then made the peak
     /// the sum of the whole circuit (Tech De Ra: 2.3 GiB of BC7 blocks).
-    /// [`crate::mesh_render`]'s uploader hands this handle's picture back instead of
+    /// `oag_mesh_render::mesh_render`'s uploader hands this handle's picture back instead of
     /// uploading, so a model decoded under a sink binds exactly the picture a
     /// model decoded without one would have uploaded.
     ///
@@ -602,7 +602,7 @@ impl ModelTexture {
     /// picture: `label` and the dimensions stay for anything that reports on the
     /// slot, and [`Self::cpu_bytes`] reads 0.
     #[must_use]
-    pub(crate) fn released(&self) -> Self {
+    pub fn released(&self) -> Self {
         Self {
             label: self.label.clone(),
             width: self.width,

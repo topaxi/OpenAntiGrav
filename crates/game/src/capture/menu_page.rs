@@ -4,7 +4,7 @@
 
 use super::preview_pass::PreviewRequest;
 use anyhow::{Context, Result};
-use oag_mesh::mesh_render::Anisotropy;
+use oag_mesh_render::mesh_render::Anisotropy;
 
 /// A draw's clip: its index in the flattened list, plus `(left, right)` in
 /// screen space - what [`menu_page`] returns for the footer ticker and

@@ -511,7 +511,7 @@ const TINT_SIZE: u64 = std::mem::size_of::<[f32; 4]>() as u64;
 /// differences, both because this is a 2D overlay:
 ///
 /// - **No depth.** `depth_stencil` is `None` here, where the world-space
-///   effects share [`oag_mesh::mesh_render::DEPTH_FORMAT`]. The overlay is drawn
+///   effects share [`oag_mesh_render::mesh_render::DEPTH_FORMAT`]. The overlay is drawn
 ///   over a finished frame and there is nothing for it to be occluded by. A
 ///   pass drawing it must therefore not attach a depth target either.
 /// - **No view-projection.** The vertices arrive in normalised screen space, so

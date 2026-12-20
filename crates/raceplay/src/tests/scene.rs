@@ -711,7 +711,7 @@ fn a_projectile_takes_a_flare_slot_and_hands_it_back() {
 /// nothing: `Race::ship_hull_points` is what `Scene` writes to every hull's uniform.
 #[test]
 fn a_hull_takes_the_point_light_standing_over_it() {
-    use oag_mesh::mesh_render::HullPointLights;
+    use oag_mesh_render::mesh_render::HullPointLights;
     use oag_vex::world_lights::{PlacedLight, WorldLight};
 
     let mut race = race_with_a_grid();

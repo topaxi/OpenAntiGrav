@@ -19,6 +19,7 @@ oag-core.workspace = true
 oag-gpu.workspace = true
 oag-fx.workspace = true
 oag-mesh.workspace = true
+oag-mesh-render.workspace = true
 oag-pulse.workspace = true
 oag-race.workspace = true
 oag-weapons.workspace = true
@@ -36,7 +37,7 @@ pollster.workspace = true
 # to nothing without this - the counters are behind `cfg!`, not `#[cfg]`, so
 # the code cannot rot while the flag is off, which is the failure a debug
 # affordance nobody builds actually has.
-perf-probe = ["oag-gpu/perf-probe", "oag-mesh/perf-probe"]
+perf-probe = ["oag-gpu/perf-probe", "oag-mesh-render/perf-probe"]
 
 [build-dependencies]
 oag-shader-check.workspace = true

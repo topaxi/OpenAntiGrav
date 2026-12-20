@@ -19,7 +19,7 @@ use log::debug;
 
 use crate::settings;
 use oag_gameplay::ControlScheme;
-use oag_mesh::mesh_render::Anisotropy;
+use oag_mesh_render::mesh_render::Anisotropy;
 use oag_raceplay as race;
 
 use crate::app::gpu::Handles;

@@ -42,7 +42,7 @@ use oag_core::math::Mat4;
 use super::layer_uniforms::LayerUniforms;
 use super::map::Caster;
 use oag_mesh::mesh::{DrawCall, GpuVertex};
-use oag_mesh::mesh_render::{OCCLUSION_LAYERS, SELF_SHADOW_FORMAT};
+use oag_mesh_render::mesh_render::{OCCLUSION_LAYERS, SELF_SHADOW_FORMAT};
 
 /// Each layer's resolution, square.
 ///

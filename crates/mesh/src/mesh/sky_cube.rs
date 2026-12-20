@@ -12,7 +12,7 @@
 //! RSX's own cubemap addressing would sample it.
 //!
 //! The model comes out shaped for the existing sky draw - `race::Scene` already
-//! draws a sky model camera-centred with [`crate::mesh_render::Depth::Sky`],
+//! draws a sky model camera-centred with `oag_mesh_render::mesh_render::Depth::Sky`,
 //! which is how Pulse's authored `Skycube` mesh has always been drawn. Nothing
 //! downstream tells the two apart.
 

@@ -541,7 +541,7 @@ fn the_hd_road_marks_the_surfaces_a_staticquake_program_reaches() {
 /// How far behind the player the wave leaves from, so it arrives near its peak.
 const BACK: f32 = 150.0;
 
-fn lift_at(wave: &oag_mesh::mesh_render::QuakeWave, p: Vec3) -> f32 {
+fn lift_at(wave: &oag_mesh_render::mesh_render::QuakeWave, p: Vec3) -> f32 {
     let xyz = |v: [f32; 4]| Vec3::new(v[0], v[1], v[2]);
     let (amplitude, radius, width) = (wave.point_b[3], wave.point_a[3], wave.offset[3]);
     if amplitude <= 0.0 || radius <= 0.0 || width <= 0.0 {
@@ -561,7 +561,7 @@ fn lift_at(wave: &oag_mesh::mesh_render::QuakeWave, p: Vec3) -> f32 {
 /// point.
 fn above_the_lifted_road(
     race: &race::Race,
-    wave: &oag_mesh::mesh_render::QuakeWave,
+    wave: &oag_mesh_render::mesh_render::QuakeWave,
     up: Vec3,
     p: Vec3,
 ) -> f32 {

@@ -69,7 +69,7 @@ fn pulses_own_asset_gives_pulses_measured_start_through_the_rule() {
 /// `hidden` names the draws the gantry leaves out at `seconds`
 /// (`gantry::PanelCull::hidden`): HD's model keeps its later states.
 fn lit_white(model: &mesh::Model, hidden: &[u32], seconds: f32) -> u32 {
-    let table = oag_mesh::mesh_render::TexAnims::sample(model, seconds);
+    let table = oag_mesh_render::mesh_render::TexAnims::sample(model, seconds);
     let mut total = 0;
     let lists: [&[mesh::DrawCall]; 3] = [
         &model.draws,
@@ -392,7 +392,7 @@ fn countdown_reads(model: &mesh::Model, clock: &gantry::Clock, cull: &gantry::Pa
 /// The drawn, texture-animated vertices that sample lit white at `seconds`:
 /// which glyph the board shows. See [`lit_white`].
 fn lit_vertices(model: &mesh::Model, hidden: &[u32], seconds: f32) -> Vec<u32> {
-    let table = oag_mesh::mesh_render::TexAnims::sample(model, seconds);
+    let table = oag_mesh_render::mesh_render::TexAnims::sample(model, seconds);
     let mut lit = Vec::new();
     let lists: [&[mesh::DrawCall]; 3] = [
         &model.draws,

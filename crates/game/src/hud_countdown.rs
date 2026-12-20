@@ -9,7 +9,7 @@
 
 use oag_core::math::{Mat4, Vec3, camera};
 use oag_mesh::mesh::{GpuVertex, Model};
-use oag_mesh::mesh_render::{
+use oag_mesh_render::mesh_render::{
     Anisotropy, BuildOptions, Built, DEPTH_FORMAT, NodeAnims, ShadowReceiver, TexAnims,
     UNIFORMS_SIZE, build, draw_cutout_then_transparent, write_uniforms_raw,
 };
@@ -194,8 +194,8 @@ impl Countdown {
             &model,
             BuildOptions {
                 anisotropy: Anisotropy::default(),
-                zone: &oag_mesh::mesh_render::zone::StageArt::NONE,
-                shadow_maps: oag_mesh::mesh_render::ShadowMaps::NONE,
+                zone: &oag_mesh_render::mesh_render::zone::StageArt::NONE,
+                shadow_maps: oag_mesh_render::mesh_render::ShadowMaps::NONE,
                 receives_shadow: ShadowReceiver::Never,
                 ..BuildOptions::new(format)
             },

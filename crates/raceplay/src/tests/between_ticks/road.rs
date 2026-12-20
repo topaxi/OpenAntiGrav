@@ -4,7 +4,7 @@
 //! sweep something that is not motion.
 
 use super::*;
-use oag_mesh::mesh_render::QuakeWave;
+use oag_mesh_render::mesh_render::QuakeWave;
 use oag_render::ripple::height;
 use oag_weapons::projectile::quake::Wave as SimWave;
 

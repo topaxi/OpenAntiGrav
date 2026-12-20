@@ -17,6 +17,7 @@ oag-core.workspace = true
 oag-bytes.workspace = true
 oag-texture.workspace = true
 oag-mesh.workspace = true
+oag-mesh-render.workspace = true
 oag-gpu.workspace = true
 oag-schema.workspace = true
 serde.workspace = true

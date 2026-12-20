@@ -13,7 +13,7 @@
 //! reader returns the tick's own value untouched.
 
 use super::*;
-use oag_mesh::mesh_render::QuakeWave;
+use oag_mesh_render::mesh_render::QuakeWave;
 use oag_render::ripple::Wave;
 use oag_weapons::projectile::quake::Wave as SimWave;
 

@@ -7,7 +7,7 @@ use crate::target::{self, Target};
 use oag_display::scene_store::SceneStore;
 use oag_fx::mod_shader::{self, Fill, Frame, Shader, Stage};
 use oag_mesh::mesh::GpuVertex;
-use oag_mesh::mesh_render::Velocity;
+use oag_mesh_render::mesh_render::Velocity;
 
 const SIZE: u32 = 64;
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;

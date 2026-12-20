@@ -14,7 +14,7 @@
 use std::cell::RefCell;
 
 use oag_gpu::writes::Writes;
-use oag_mesh::mesh_render::{SH_PROBE_BYTES, SH_PROBE_ROW, SH_PROBE_ROWS};
+use oag_mesh_render::mesh_render::{SH_PROBE_BYTES, SH_PROBE_ROW, SH_PROBE_ROWS};
 use oag_vex::psp2_probes::Psp2Probes;
 use oag_vex::shprobes::ShProbes;
 
@@ -86,9 +86,11 @@ fn parse_hull_shade_state(value: Option<String>) -> Option<HullShadeState> {
 /// zeroed light reaches every block built from the hull's scene, the Shine block (which also
 /// draws the circuit's shine passes) included.
 #[must_use]
-pub(crate) fn hull_light(light: oag_mesh::mesh_render::Light) -> oag_mesh::mesh_render::Light {
+pub(crate) fn hull_light(
+    light: oag_mesh_render::mesh_render::Light,
+) -> oag_mesh_render::mesh_render::Light {
     if hull_shade_state().is_some() {
-        oag_mesh::mesh_render::Light {
+        oag_mesh_render::mesh_render::Light {
             sun: [0.0; 3],
             ..light
         }
@@ -103,10 +105,10 @@ pub(crate) fn hull_light(light: oag_mesh::mesh_render::Light) -> oag_mesh::mesh_
 /// an added light in both states would pull their ratio toward one half.
 #[must_use]
 pub(crate) fn hull_spu_lights(
-    lights: oag_mesh::mesh_render::SpuLights,
-) -> oag_mesh::mesh_render::SpuLights {
+    lights: oag_mesh_render::mesh_render::SpuLights,
+) -> oag_mesh_render::mesh_render::SpuLights {
     if hull_shade_state().is_some() {
-        oag_mesh::mesh_render::SpuLights::none()
+        oag_mesh_render::mesh_render::SpuLights::none()
     } else {
         lights
     }

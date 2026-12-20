@@ -1,6 +1,6 @@
 //! A model whose vertex data outgrows the device's `max_buffer_size` draws the same
 //! pixels as one buffer does, through every path that writes or draws vertices
-//! (`oag_mesh::mesh_render::Geometry`).
+//! (`oag_mesh_render::mesh_render::Geometry`).
 //!
 //! The ceiling is lowered on the test device rather than the model raised: the code under
 //! test reads `Device::limits`, so a device that is small is the same case as a model that

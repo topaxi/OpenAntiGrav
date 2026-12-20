@@ -340,7 +340,7 @@ pub struct RaceView {
     /// The circuit's `"Lighting.Enable spu vertex lights"`, on by default.
     pub(super) spu_vertex_lights: bool,
     /// Pulse's point and spot lights for a hull, see [`ViewSetup::hull_points`].
-    pub(super) hull_points: oag_mesh::mesh_render::HullPointLights,
+    pub(super) hull_points: oag_mesh_render::mesh_render::HullPointLights,
     /// Whether the hull's ambient is fixed at the PS2's `0.5` floor (`127/255`).
     pub(super) hull_ambient_fixed: bool,
     /// Whether the weapons add their point lights; see `race::weapon_light`.
@@ -432,7 +432,7 @@ pub struct RaceView {
     pub(super) quake_point: Option<oag_core::math::Vec3>,
     /// The road's lift under that wave, for the surfaces the title's
     /// materials mark - see [`Race::quake_wave`]. `None` with no wave.
-    pub(super) quake_surface: Option<oag_mesh::mesh_render::QuakeWave>,
+    pub(super) quake_surface: Option<oag_mesh_render::mesh_render::QuakeWave>,
     /// The [`Trigger::LeachbeamEnergy`] instance riding the craft a beam is
     /// fastened to, or `None` when no link is connected: one per entry of
     /// [`oag_gameplay::World::leach_beams`], which it follows by index.
@@ -621,7 +621,7 @@ pub struct RaceView {
     pub(super) model_detail: oag_mesh::mesh::ModelDetail,
     /// How far out a PSP model keeps its finer texture levels.
     /// `[render_profiles.<title>] texture_detail`; see [`Race::texture_detail`].
-    pub(super) texture_detail: oag_mesh::mesh_render::TextureDetail,
+    pub(super) texture_detail: oag_mesh_render::mesh_render::TextureDetail,
     /// Where the PSP ribbons draw against the circuit's blended list.
     /// `[render_profiles.<title>] trail_order`; see [`Race::ribbons_first`].
     pub(super) trail_order: oag_display::display::TrailOrder,

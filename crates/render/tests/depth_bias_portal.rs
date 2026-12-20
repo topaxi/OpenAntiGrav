@@ -9,7 +9,7 @@
 
 use oag_core::math::{Mat4, Vec3, camera};
 use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model};
-use oag_mesh::mesh_render::{Anisotropy, capture_pixels_through};
+use oag_mesh_render::mesh_render::{Anisotropy, capture_pixels_through};
 use oag_render::camera::portal::oblique_near;
 
 const SIZE: u32 = 64;
