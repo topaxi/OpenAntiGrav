@@ -227,6 +227,11 @@ fn reach(circuit: &str) -> Option<Reach> {
             report.variants_unshipped,
             report.variant_chunks_missed
         );
+        assert_eq!(
+            model.mixed_material_draws(),
+            vec![],
+            "{path}: a draw carries more than one material"
+        );
         let faults = crate::track_albedo::faults(&model, true);
         assert!(
             faults.is_empty(),
