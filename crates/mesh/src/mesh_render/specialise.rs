@@ -153,28 +153,37 @@ fn glow_in(rows: &super::Emissives) -> bool {
         .any(|row| (row[2] - PROGRAM_WEAPON_GLOW).abs() < 0.5)
 }
 
-/// The values of `bindings.wesl`'s `program_codes` and `rate_codes` overrides for `model`: bit
-/// `k` where a row of its table as uploaded (`Emissives::of`) has a program (`scale.z`) or a rate
-/// (`scale.y`) nearest `k`, bit 31 for any from 30.5 up. Every kind test on a row asks the bit of
-/// the code it tests and a row's own bit is always set, so the masks draw the same picture as all
-/// bits; a kind no row carries compiles out. Nothing rewrites those lanes after the upload
-/// ([`programs_present`]).
-pub(super) fn row_codes(model: &Model) -> (u32, u32) {
+/// The values of `bindings.wesl`'s program mask (`program_codes`, low 32 bits, and
+/// `program_codes_hi`, high 32) and `rate_codes` overrides for `model`: bit `k` where a row of its
+/// table as uploaded (`Emissives::of`) has a program (`scale.z`) or a rate (`scale.y`) nearest `k`;
+/// the program mask's bit 63 stands for any from 62.5 up, the rate mask's bit 31 for any from 30.5
+/// up. Every kind test on a row asks the bit of the code it tests and a row's own bit is always
+/// set, so the masks draw the same picture as all bits; a kind no row carries compiles out.
+/// Nothing rewrites those lanes after the upload ([`programs_present`]).
+pub(super) fn row_codes(model: &Model) -> (u64, u32) {
     super::Emissives::of(model)
         .scale
         .iter()
         .fold((0, 0), |(programs, rates), row| {
-            (programs | code_bit(row[2]), rates | code_bit(row[1]))
+            (programs | program_bit(row[2]), rates | code_bit(row[1]))
         })
 }
 
-/// The bit of the code nearest `value` (`program_in`'s and `rate_in`'s ranges), 31 for any from
+/// The bit of the code nearest `value` (`rate_in`'s and `rate_from`'s ranges), 31 for any from
 /// 30.5 up; none for a value no test takes (below -0.5, or not a number).
 fn code_bit(value: f32) -> u32 {
     if value.is_nan() || value <= -0.5 {
         return 0;
     }
     1 << ((value + 0.5).floor() as u32).min(31)
+}
+
+/// [`code_bit`] for a program (`program_in`'s ranges): 64 codes, 63 for any from 62.5 up.
+fn program_bit(value: f32) -> u64 {
+    if value.is_nan() || value <= -0.5 {
+        return 0;
+    }
+    1 << ((value + 0.5).floor() as u32).min(63)
 }
 
 /// Whether every vertex of `model` has `lit` exactly 1.0: under a rig that is on, each pixel of
@@ -394,6 +403,76 @@ mod tests {
         assert_eq!(code_bit(-0.6), 0);
         assert_eq!(code_bit(f32::NAN), 0);
         assert_eq!(code_bit(2.49), 1 << 2);
+        assert_eq!(program_bit(-0.6), 0);
+        assert_eq!(program_bit(43.4), 1 << 43);
+        assert_eq!(program_bit(900.0), 1 << 63);
+    }
+
+    /// A table holding only program 41 keeps its bit and none of its neighbours' (40, 42, 43 are
+    /// bodies of their own in `shade.wesl`), and a program past bit 31 no longer shares one.
+    #[test]
+    fn a_table_of_one_late_program_clears_the_bits_of_its_neighbours() {
+        let mut model = Model::none("circuit");
+        model.emissive = vec![crate::mesh::Emissive {
+            rate: 0.0,
+            ..glow([41.0, 0.0])
+        }];
+        let (programs, _) = row_codes(&model);
+        assert_eq!(programs, 1 | 1 << 41);
+        for neighbour in [40, 42, 43, 44] {
+            assert_eq!(programs & (1 << neighbour), 0, "program {neighbour}");
+        }
+    }
+
+    /// Every test on a row's program in the mesh shaders goes through `program_in`, which asks
+    /// the mask: a plain float compare keeps its body in every circuit.
+    #[test]
+    fn program_tests_all_ask_the_mask() {
+        for (file, source) in [
+            ("shade.wesl", include_str!("../../shaders/shade.wesl")),
+            ("mesh.wesl", include_str!("../../shaders/mesh.wesl")),
+        ] {
+            for (n, line) in source.lines().enumerate() {
+                let code = line.split("//").next().unwrap_or("");
+                let mut rest = code.to_string();
+                while let Some(at) = rest.find("program_in(") {
+                    let mut depth = 0;
+                    let mut end = rest.len();
+                    for (i, c) in rest[at..].char_indices() {
+                        match c {
+                            '(' => depth += 1,
+                            ')' => {
+                                depth -= 1;
+                                if depth == 0 {
+                                    end = at + i + 1;
+                                    break;
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                    rest.replace_range(at..end, "");
+                }
+                for name in ["glow_program", "row_scale.z", "emissive_scale("] {
+                    let mut from = 0;
+                    while let Some(i) = rest[from..].find(name) {
+                        let after = &rest[from + i + name.len()..];
+                        let after = if name.ends_with('(') {
+                            after.split_once(").z").map_or("", |(_, tail)| tail)
+                        } else {
+                            after
+                        };
+                        let next = after.trim_start().chars().next();
+                        assert!(
+                            !matches!(next, Some('<' | '>')),
+                            "{file}:{}: a program compare outside `program_in`: {line}",
+                            n + 1
+                        );
+                        from += i + name.len();
+                    }
+                }
+            }
+        }
     }
 
     #[test]

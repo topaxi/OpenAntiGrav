@@ -431,7 +431,8 @@ fn build_or_request(
     // with every model whose other constants agree.
     if prepass {
         let (programs, rates) = specialise::row_codes(model);
-        constants.push(("program_codes", f64::from(programs)));
+        constants.push(("program_codes", f64::from(programs as u32)));
+        constants.push(("program_codes_hi", f64::from((programs >> 32) as u32)));
         constants.push(("rate_codes", f64::from(rates)));
     }
     constants.extend(specialise::scope_constants_for(model, prepass));

@@ -1507,8 +1507,13 @@ Nothing rewrites the `scale` lanes after the upload (the pad cycle and the progr
 bits** (2026-12-17). Adding Omega's weapon glows as program 44 grew 23 of a 2048 race's 199 compiled
 shaders by 3.4 KB each (RADV `shaderstats`: 1,120,344 to 1,198,376 bytes in all) for a branch 2048
 never takes. It has an override of its own, `weapon_glow_rows`, off for every model without such a
-row, and the total is 1,120,344 again. **Open:** programs 31 to 43 still share the bit, so a model
-with one of them compiles the rest.
+row, and the total is 1,120,344 again. **Closed 2026-12-20:** the program mask is 64 bits
+(`program_codes_hi` holds 32 to 63) and every program test goes through it, so programs 31 to 43
+fold apart. Pixels equal (`compare -metric AE` 0, HD, HD Zone, 2048, Omega, Pulse, Pure, ticks 150
+and 300). `scene` GPU on this desktop, debug build, minimum of four alternated per-run medians,
+old against new, us: HD Talon's Junction 2,115 / 2,081 at 800p, 2,434 / 2,503 at 1080p, 4,983 /
+4,932 at 4K (noise); 2048 Altima 1,847 / 1,687, 2,200 / 2,158, 6,313 / 5,809 (-8 % at 4K; `track
+solid, shaded` 2,481 / 1,942). Deck and S24 not measured.
 
 **Mali-G78 offline compiler** (Arm's `malioc` 2026.5, driver model r51p0; the S21 runs r38p0), the
 composed `mesh_bindless.wgsl` through naga 30.0.2 to SPIR-V with wgpu-hal's Vulkan options (index,

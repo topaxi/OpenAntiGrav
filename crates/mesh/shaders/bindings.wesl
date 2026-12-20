@@ -162,17 +162,20 @@ override programs_present: f32 = 1.0;
 
 // **Whether any row of `emissives` is a weapon glow's** (`weapon_glow.wesl`, program 44;
 // `mesh_render::specialise::weapon_glow_rows`). It has a constant of its own because the programs
-// from 31 up share one bit of `program_codes`, and a craft's pipelines keep every bit: without it
-// every circuit and hull that uses another late program would carry these too. 1.0 by default.
+// from 63 up share one bit of `program_codes_hi`, and a craft's pipelines keep every bit: without
+// it every hull that uses another late program would carry these too. 1.0 by default.
 override weapon_glow_rows: f32 = 1.0;
 
-// **Which row kinds the table holds** (`mesh_render::specialise::row_codes`): bit `k` of
-// `program_codes` is set where some row's program (`scale.z`) is nearest `k`, of `rate_codes`
-// where some row's rate (`scale.y`) is; bit 31 stands for every value from 30.5 up. A kind test
-// goes through [`program_in`], [`rate_in`] or [`rate_from`], which also ask the bit, so a kind no
-// row carries is a constant `false` and the driver drops its branch. All bits, the table
-// deciding, by default.
+// **Which row kinds the table holds** (`mesh_render::specialise::row_codes`): bit `k` of the 64-bit
+// mask `program_codes_hi:program_codes` is set where some row's program (`scale.z`) is nearest `k`,
+// bit `k` of `rate_codes` where some row's rate (`scale.y`) is; bit 63 of the program mask and
+// bit 31 of the rate mask stand for every value from there up. A kind test goes through
+// [`program_in`], [`rate_in`] or [`rate_from`], which also ask the bit, so a kind no row carries is
+// a constant `false` and the driver drops its branch. A plain float compare on a program skips
+// the mask and keeps its body in every circuit (`program_tests_all_ask_the_mask`). All bits, the
+// table deciding, by default.
 override program_codes: u32 = 4294967295u;
+override program_codes_hi: u32 = 4294967295u;
 override rate_codes: u32 = 4294967295u;
 
 // The bits `lo` to `hi` of a code mask.
@@ -181,9 +184,21 @@ fn code_bits(lo: u32, hi: u32) -> u32 {
     return (0xffffffffu >> (31u - min(hi, 31u))) & (0xffffffffu << min(lo, 31u));
 }
 
+// The bits of codes `lo` to `hi` that fall in the 32 codes from `base` (0 or 32).
+// Codes from 63 up share bit 63 (`specialise::program_bit`), so `lo` and `hi` clamp to it.
+fn program_window(lo: u32, hi: u32, base: u32) -> u32 {
+    let l = min(lo, 63u);
+    let h = min(hi, 63u);
+    if h < base || l > base + 31u {
+        return 0u;
+    }
+    return code_bits(max(l, base) - base, min(h, base + 31u) - base);
+}
+
 // Whether a row's program `v` is a code from `lo` to `hi`: `v > lo - 0.5 && v < hi + 0.5`.
 fn program_in(v: f32, lo: u32, hi: u32) -> bool {
-    return (program_codes & code_bits(lo, hi)) != 0u && v > f32(lo) - 0.5 && v < f32(hi) + 0.5;
+    let held = (program_codes & program_window(lo, hi, 0u)) | (program_codes_hi & program_window(lo, hi, 32u));
+    return held != 0u && v > f32(lo) - 0.5 && v < f32(hi) + 0.5;
 }
 
 // Whether a row's rate `v` is a code from `lo` to `hi`: `v > lo - 0.5 && v < hi + 0.5`.

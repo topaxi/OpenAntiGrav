@@ -822,7 +822,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     // third and decoded on fetch like the unit that holds it. The shifted texel is the colour and the cutout alpha, in every program, the Zone
     // ones included (`docs/formats/rcsmaterial.md`, "The crowd").
     var crowd_shift = vec2<f32>(0.0);
-    if material_row(in.slots) != 0u && row_scale.z > 35.5 && row_scale.z < 36.5 {
+    if material_row(in.slots) != 0u && program_in(row_scale.z, 36u, 36u) {
         let drift = row_scale.x * scene.time.x;
         let tap = material_sample(MATERIAL_PAD_MASK, in.texcoord * row_tint.w + vec2<f32>(drift));
         let noise = decode(tap.rgb).g;
@@ -1104,7 +1104,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     // (`docs/formats/rcsmaterial.md`, "The Anulpha tower's ribbons").
     // **Not on a Zone program**: its Zone variants declare no `time` and sample no ribbon
     // picture.
-    if material_row(in.slots) != 0u && row_scale.z > 33.5 && row_scale.z < 34.5 && zone_program == 0.0 {
+    if material_row(in.slots) != 0u && program_in(row_scale.z, 34u, 34u) && zone_program == 0.0 {
         let noise = material_sample(MATERIAL_ALBEDO, vec2<f32>(in.texcoord.x, row_tint.w * in.texcoord.y)).a;
         let scrolled = material_sample(
             MATERIAL_ALBEDO,
@@ -1218,7 +1218,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     // of the texture across it. See `oag_mesh::mesh::Emissive::rate`.
     // Mode 33's `k` is its curve's, which `mesh.wesl` laid in the second pair; its second lane
     // is the curve's table row, not a `u` scale.
-    let glow_keyed = row_scale.z > 32.5 && row_scale.z < 33.5;
+    let glow_keyed = program_in(row_scale.z, 33u, 33u);
     let glow_v = (in.texcoord.y + glow_tint_offset.w) * glow_scale.x
         + select(scene.time.x * glow_scale.y, in.lightmap_texcoord.z, glow_keyed);
     // Fetched only where `ADD_SECOND` is set: everywhere else `glow_gate`
@@ -1230,8 +1230,8 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     // billboard, whose glow tap's `u` is scaled too, and mode 2, Tech de Ra's stand glass,
     // which reads `bwgradient` at the chunk's second coordinate set.
     let glow_program = row_scale.z;
-    let glow_is_billboard = glow_program > 0.5 && glow_program < 1.5;
-    let glow_is_bw_glass = glow_program > 1.5 && glow_program < 2.5;
+    let glow_is_billboard = program_in(glow_program, 1u, 1u);
+    let glow_is_bw_glass = program_in(glow_program, 2u, 2u);
     let glow_u_scale = select(1.0, row_scale.w, row_scale.w > 0.0 && !glow_keyed);
     let glow_uv = select(
         vec2<f32>(in.texcoord.x * glow_u_scale, glow_v),
@@ -1250,7 +1250,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     // resolved `texel.a`: the microcode's `H0.wwww` is the unit-0 fetch's own
     // fourth channel, before any of the role bits above choose where the
     // output's alpha comes from.
-    let glow_gate = first.a * select(0.0, 1.0, (in.slots & 256u) != 0u && glow_program < 0.5);
+    let glow_gate = first.a * select(0.0, 1.0, (in.slots & 256u) != 0u && program_in(glow_program, 0u, 0u));
     let glow = glow_sample.rgb * glow_tint_offset.rgb * glow_gate;
     // **The same layer in the linear domain, for the authored path**, which
     // adds it below. The sample is sRGB-decoded and the tint is not, on the
@@ -1297,9 +1297,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         let e = material_sample_grad(MATERIAL_WAVE_MAP, panel_uv, uv_grad[0], uv_grad[1]);
         emissive_add = decode(e.rgb);
     }
-    if glow_program > 7.5 && glow_program < 9.5 {
+    if program_in(glow_program, 8u, 9u) {
         let mask = material_sample(MATERIAL_PAD_MASK, in.texcoord);
-        emissive_add = select(vec3<f32>(mask.a), decode(mask.rgb), glow_program < 8.5) * glow_tint_offset.rgb;
+        emissive_add = select(vec3<f32>(mask.a), decode(mask.rgb), program_in(glow_program, 8u, 8u)) * glow_tint_offset.rgb;
     }
     // **The emissive of a lightmapped HD slot** (modes 31 to 33,
     // `oag_mesh::mesh::rcs::lightmapped_emissive`): added after the light, on a plain program only
@@ -1308,41 +1308,41 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     // diffuse alpha, bound third (fourth where the second lane is set: the track's third is its
     // normal map). Modes 32 and 33 sample the third at the scrolled `glow_uv` and gate it by the
     // diffuse alpha. The tap is decoded like every colour unit (its gamma nibble was not read live).
-    if glow_program > 30.5 && glow_program < 31.5 {
+    if program_in(glow_program, 31u, 31u) {
         var tap = material_sample(MATERIAL_PAD_MASK, in.texcoord);
         if row_scale.w > 0.5 {
             tap = material_sample(MATERIAL_WAVE_MAP, in.texcoord);
         }
         emissive_add = decode(tap.rgb) * glow_tint_offset.rgb * (1.0 - zone_program);
     }
-    if glow_program > 31.5 && glow_program < 33.5 {
+    if program_in(glow_program, 32u, 33u) {
         emissive_add = decode(material_sample(MATERIAL_PAD_MASK, glow_uv).rgb) * glow_tint_offset.rgb
             * first.a * (1.0 - zone_program);
     }
     // **HD's laser-rail caps** (mode 39, `oag_mesh::mesh::rcs::cap_scroll`): the glow on the third
     // binding, read at the second coordinate set scrolled in `v` by `scale * time`, gated by the
     // diffuse alpha. The Zone variants declare no glow sampler.
-    if glow_program > 38.5 && glow_program < 39.5 {
+    if program_in(glow_program, 39u, 39u) {
         let cap_uv = in.lightmap_texcoord.zw + vec2<f32>(0.0, row_scale.x * scene.time.x);
         emissive_add = decode(material_sample(MATERIAL_PAD_MASK, cap_uv).rgb) * first.a * (1.0 - zone_program);
     }
     // **2048's `fc10_Lambert_2UV_Emissive`** (mode 19, `mesh::rcs::psp2::emissive_add`): `D.a * R^2`
     // after the light, `R` the third binding (`ReflectMap`) at `0.5 + 0.5 * reflect(-V, N).xy`.
-    if glow_program > 18.5 && glow_program < 19.5 {
+    if program_in(glow_program, 19u, 19u) {
         let r = reflect(-normalize(scene.fog.camera - in.world), n);
         let map = material_sample(MATERIAL_PAD_MASK, vec2<f32>(0.5) + 0.5 * r.xy);
         emissive_add = decode(map.rgb) * texel.a * glow_tint_offset.rgb;
     }
     // **2048's `dc_diffusetexturealphaemissive`** (mode 20): the lit picture's square joins the sum
     // (`mad light, D^2, D^2`), neither lit nor shadowed.
-    if glow_program > 19.5 && glow_program < 20.5 {
+    if program_in(glow_program, 20u, 20u) {
         emissive_add = decode(picture.rgb) * glow_tint_offset.rgb;
     }
     // **HD's emissive-in-alpha families** (`Emissive::program` mode 12, `mesh::rcs::alpha_emissive`):
     // `MAD H.xyz, T.wwww, C, lit`, `T` the picture's own fetch and `C` the material's emissive
     // colour in the entry's tint. The mask is the unit-0 alpha; a `dn_diffuse_specular_emiss` entry (second lane set) binds its SpecularTexture third, read in the specular below. The Zone
     // variants of these programs do not declare the colour, so a Zone race adds nothing.
-    if glow_program > 11.5 && glow_program < 12.5 {
+    if program_in(glow_program, 12u, 12u) {
         emissive_add = first.a * glow_tint_offset.rgb * (1.0 - zone_program);
     }
     // No Zone variant of an `_ne` program on the disc adds its light-bar colour (77 materials,
@@ -1401,8 +1401,8 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     // #75-#93) declares neither the emask nor the wave, as the magstrips' do not (`mag_glow`).
     // 2048's and Omega's centre lane (the entry's `program[1]` 2) lights its colour and takes the
     // same entry without `LIT_ALPHA`.
-    let chevron = ((in.slots & 2147483648u) != 0u || row_scale.w > 1.5) && glow_program > 2.5
-        && glow_program < 3.5 && zone_program == 0.0;
+    let chevron = ((in.slots & 2147483648u) != 0u || row_scale.w > 1.5) && program_in(glow_program, 3u, 3u)
+        && zone_program == 0.0;
     var chevron_surface = vec3<f32>(0.0);
     var chevron_glow = vec3<f32>(0.0);
     if chevron {
@@ -1574,7 +1574,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         // **A specular multiplied by a map** (`Emissive::program[1]` on a mode 12 entry,
         // `dn_diffuse_specular_emiss`): `spec * S.rgb`, `S` the third binding at the picture's
         // coordinate. No alpha gates it: the picture's alpha is the glow mask, not a gloss.
-        if glow_program > 11.5 && glow_program < 12.5 && row_scale.w > 0.5 {
+        if program_in(glow_program, 12u, 12u) && row_scale.w > 0.5 {
             specular_mask = 1.0;
             specular_tint = decode(material_sample(MATERIAL_PAD_MASK, in.texcoord).rgb);
         }
@@ -1708,7 +1708,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
             // **Omega's Fresnel glass** (mode 37, `mesh::rcs::psp2::glass_reflect_opacity`): the same
             // entry, read at the mapped normal and at the cube level of the next entry's
             // offset (`2 * ReflectivityBlur`), the weight times `Min + Scale (1 - N.V)^Power`.
-            let glass_fresnel = row_scale.z > 36.5 && row_scale.z < 37.5;
+            let glass_fresnel = program_in(row_scale.z, 37u, 37u);
             let r = reflect(-to_eye, select(n, n_lit, glass_fresnel));
             var level = 0.0;
             var sky = textureSampleLevel(sky_probe_tex, shadow_sampler, env_probe_uv(r), 0.0).rgb;
@@ -2583,7 +2583,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         let facing = pow(max(abs(dot(to_eye, n)), 1.0e-6), row_scale.w);
         return vec4<f32>(min(scene.light.output_scale * over * facing, vec3<f32>(HALF_MAX)), alpha_v * facing);
     }
-    let mine_rim_on = glow_program > 22.5 && glow_program < 23.5;
+    let mine_rim_on = program_in(glow_program, 23u, 23u);
     var mine_normal = n;
     var mine_alpha = 1.0;
     if mine_rim_on {
@@ -2607,7 +2607,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     // `/2` the fogged programs end in. **Chosen, not measured**: how the programs combine the
     // colour with their normal map and environment picture is unread; the brightness is their
     // last multiply.
-    if glow_program > 23.5 && glow_program < 24.5 {
+    if program_in(glow_program, 24u, 24u) {
         return vec4<f32>(
             min(scene.light.output_scale * glow_tint_offset.rgb * glow_tint_offset.w, vec3<f32>(HALF_MAX)),
             1.0,
@@ -2618,7 +2618,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     // its tint (`StandardColour`) where it is white, and the picture unshifted (`PowerBullets` is 0,
     // `PowerColour` white) where it is not. Unlit, through the fogged programs' `/2`
     // (`docs/ghidra/functions/ps3-hdfury-eu/detonator-ammo-gauge.md`, "The segment program").
-    if glow_program > 26.5 && glow_program < 27.5 {
+    if program_in(glow_program, 27u, 27u) {
         let gauge = material_sample(
             MATERIAL_ALBEDO,
             vec2<f32>(in.texcoord.x, in.texcoord.y + 0.5 * glow_tint_offset.w),
@@ -2642,7 +2642,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     // sRGB-typed). On HD it is decoded as the other weapon glows' (chosen, not measured: this
     // draw's unit-0 gamma nibble is unread). The alpha is held to `1` as an 8-bit target would
     // hold it (chosen, not measured).
-    if glow_program > 29.5 && glow_program < 30.5 {
+    if program_in(glow_program, 30u, 30u) {
         let bolt_noise = material_sample(MATERIAL_ALBEDO, in.texcoord).a;
         let bolt_tap = material_sample(
             MATERIAL_ALBEDO,
@@ -2690,7 +2690,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         // **HD's Detonator plasma shells** (`Emissive::program` modes 28 and 29,
         // `oag_mesh::mesh::rcs::hull_charge`): the program's alpha is `MOV H0.w, Charge`, so the
         // draw's alpha is the entry's offset (`Charge1`, `Charge2`).
-        if glow_program > 27.5 && glow_program < 29.5 {
+        if program_in(glow_program, 28u, 29u) {
             return vec4<f32>(composed.rgb, glow_tint_offset.w);
         }
         return composed;
