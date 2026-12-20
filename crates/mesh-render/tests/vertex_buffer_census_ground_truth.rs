@@ -34,27 +34,8 @@ struct Row {
     largest_chunk_mib: f64,
 }
 
-/// Every model this file builds is one material per draw, and `OAG_DIGEST_OUT=<file>` appends
-/// its `label digest` line, for comparing two builds of the loaders.
-fn one_material_per_draw(label: &str, model: &Model) {
-    assert_eq!(
-        model.mixed_material_draws(),
-        vec![],
-        "{label}: a draw carries more than one material"
-    );
-    if let Some(out) = std::env::var_os("OAG_DIGEST_OUT") {
-        use std::io::Write as _;
-        let mut file = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(out)
-            .expect("the digest file opens");
-        writeln!(file, "{label} {:016x}", model.shader_bytes_digest()).expect("digest line");
-    }
-}
-
 fn row(circuit: &str, model: &Model) -> Row {
-    one_material_per_draw(circuit, model);
+    crate::model_digest::check(circuit, model);
     let chunks =
         VertexChunks::plan(model, DEFAULT_MAX_BUFFER).unwrap_or_else(|e| panic!("{circuit}: {e}"));
     let stride = std::mem::size_of::<GpuVertex>();
@@ -413,7 +394,7 @@ fn psp_craft(image: &str) -> usize {
             }
             let blob = archive.read_name(&name).expect("the .vex reads");
             if let Ok(model) = mesh::build(&name, &blob) {
-                one_material_per_draw(&name, &model);
+                crate::model_digest::check(&name, &model);
                 built += 1;
             }
         }
@@ -479,7 +460,7 @@ fn every_wipeout_hd_craft_and_weapon_is_one_material_per_draw() {
             ) else {
                 continue;
             };
-            one_material_per_draw(&format!("{path}@{spec}"), &model);
+            crate::model_digest::check(&format!("{path}@{spec}"), &model);
             built += 1;
         }
     }

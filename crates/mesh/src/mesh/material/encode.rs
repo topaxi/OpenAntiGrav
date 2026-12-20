@@ -372,11 +372,110 @@ fn surface_row(surface: &Surface) -> Emissive {
         } => program([0.0; 3], uv_scale, rate, [PROGRAM_CROWD_BUSTLE, strength]),
         Surface::CapScroll { rate } => program([1.0; 3], 0.0, rate, [PROGRAM_CAP_SCROLL, 0.0]),
         Surface::ShineMask => program([1.0; 3], 0.0, 1.0, [PROGRAM_SHINE_MASK, 0.0]),
+        Surface::HoloRates { rates, single_pair } => {
+            plain(rates, if single_pair { 1.0 } else { 0.0 }, 1.0)
+        }
+        Surface::HoloLayer {
+            tint,
+            scan_scale,
+            layer_v,
+            alpha_boost,
+            desaturate,
+        } => program(tint, scan_scale, layer_v, [alpha_boost, desaturate]),
         Surface::Weapon(_) | Surface::HoloBillboard | Surface::Ice | Surface::FacingRampSheen => {
             plain([0.0; 3], 0.0, 0.0)
         }
         Surface::ShieldLightning { rate } => {
             program([0.0, rate, 0.0], 0.0, 1.0, [PROGRAM_SHIELD_LIGHTNING, 0.0])
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::mesh::{PROGRAM_CAP_SCROLL, PROGRAM_WATER};
+
+    #[test]
+    fn a_surface_lowers_to_the_row_its_loader_wrote() {
+        let cap = row(&Material::of(Surface::CapScroll { rate: 0.25 }));
+        assert_eq!(
+            cap,
+            Emissive {
+                tint: [1.0; 3],
+                offset: 0.0,
+                scale: 0.25,
+                rate: 0.0,
+                program: [PROGRAM_CAP_SCROLL, 0.0],
+            }
+        );
+        assert!(is_program(&cap, Program::CapScroll));
+        assert!(!is_program(&cap, Program::MineRim));
+    }
+
+    #[test]
+    fn a_rate_lane_code_wins_over_the_clock_and_a_surface_rate_survives_it() {
+        let probe = row(&Material::of(Surface::Lit)
+            .at(1.0)
+            .reflecting(Reflection::HullProbe {
+                reflectivity: 0.5,
+                fresnel_base: 0.1,
+            }));
+        assert_eq!((probe.rate, probe.tint), (REFLECTION_RATE, [0.5, 0.1, 0.0]));
+        let glass = row(&Material::of(Surface::Lit).reflecting(Reflection::Window {
+            weight: 0.3,
+            mode: [1.0, 0.0],
+            glow: true,
+            specular_bound: false,
+        }));
+        assert_eq!((glass.rate, glass.offset), (WINDOW_REFLECTION_RATE, 1.0));
+        assert!(is_window_with_glow(&glass));
+        let exempt = Material {
+            zone: ZoneRole::Exempt,
+            ..Material::of(Surface::AddPicture {
+                tint: [1.0; 3],
+                offset: 0.0,
+                scale: 1.0,
+            })
+        };
+        assert_eq!(row(&exempt).rate, ZONE_EXEMPT_RATE);
+        let gated = row(&Material::of(Surface::LightCone {
+            intensity: [1.0; 3],
+            scale: 2.0,
+            gated: true,
+        }));
+        assert_eq!(
+            gated.rate, 1.0,
+            "the surface's own rate stays without a clock"
+        );
+        assert_eq!(row(&Material::of(Surface::WaterFlag)).rate, WATER_FLAG_RATE);
+    }
+
+    #[test]
+    fn a_water_header_names_its_family() {
+        let header = row(&Material::of(Surface::Water {
+            tint: [0.1, 0.2, 0.3],
+            reflection: 0.4,
+            power: 5.0,
+            kind: 6.0,
+        }));
+        assert_eq!(header.program, [PROGRAM_WATER, 6.0]);
+        assert!(is_water_of_kind(&header, 6.0));
+        assert!(!is_water_of_kind(&header, 5.0));
+    }
+
+    #[test]
+    fn the_weapon_looks_set_the_role_bits_the_shader_decodes() {
+        let bits = |look| roles(&Material::of(Surface::Weapon(look)));
+        assert_eq!(
+            bits(WeaponLook::BombFire),
+            slots::RIM_GLOW | slots::RIM_EDGE
+        );
+        assert_eq!(
+            bits(WeaponLook::MissileCore),
+            slots::RIM_GLOW | slots::CLOCK_SCROLL_RING
+        );
+        assert_eq!(roles(&Material::of(Surface::Ice)), slots::ICE);
+        assert_eq!(roles(&Material::of(Surface::Lit)), 0);
     }
 }

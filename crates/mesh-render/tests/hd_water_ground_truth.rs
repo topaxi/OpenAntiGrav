@@ -227,21 +227,7 @@ fn reach(circuit: &str) -> Option<Reach> {
             report.variants_unshipped,
             report.variant_chunks_missed
         );
-        if let Some(out) = std::env::var_os("OAG_DIGEST_OUT") {
-            use std::io::Write as _;
-            let mut file = std::fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(out)
-                .expect("the digest file opens");
-            writeln!(file, "textured {path} {:016x}", model.shader_bytes_digest())
-                .expect("digest line");
-        }
-        assert_eq!(
-            model.mixed_material_draws(),
-            vec![],
-            "{path}: a draw carries more than one material"
-        );
+        crate::model_digest::check(&format!("textured {path}"), &model);
         let faults = crate::track_albedo::faults(&model, true);
         assert!(
             faults.is_empty(),

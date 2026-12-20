@@ -246,20 +246,17 @@ impl Shape {
     /// The two table entries, in order.
     fn entries(&self) -> [Emissive; 2] {
         [
-            Emissive {
-                tint: self.rates,
-                offset: if self.single_pair { 1.0 } else { 0.0 },
-                scale: 1.0,
-                rate: 0.0,
-                program: [0.0; 2],
-            },
-            Emissive {
+            encode::row(&Material::of(Surface::HoloRates {
+                rates: self.rates,
+                single_pair: self.single_pair,
+            })),
+            encode::row(&Material::of(Surface::HoloLayer {
                 tint: self.tint,
-                offset: self.scan_scale,
-                scale: self.layer_v,
-                rate: 0.0,
-                program: [self.alpha_boost, self.desaturate],
-            },
+                scan_scale: self.scan_scale,
+                layer_v: self.layer_v,
+                alpha_boost: self.alpha_boost,
+                desaturate: self.desaturate,
+            })),
         ]
     }
 }

@@ -191,6 +191,18 @@ pub enum Surface {
     /// HD's `nr_billboardholographicscanlines` in its inline-literal shape; its rows are
     /// [`Self::Constants`] (`mesh::rcs::holo_billboard`).
     HoloBillboard,
+    /// The first row of `nr_billboardholographicscanlines`: the two clock rates, and whether the
+    /// two layers share one coordinate pair (`mesh::rcs::holo_billboard`).
+    HoloRates { rates: [f32; 3], single_pair: bool },
+    /// The second row: the scanline tint and scale, the layer's `v` scale, the alpha boost and
+    /// the desaturation.
+    HoloLayer {
+        tint: [f32; 3],
+        scan_scale: f32,
+        layer_v: f32,
+        alpha_boost: f32,
+        desaturate: f32,
+    },
     /// The Sebenco ice pool; its three colours are [`Self::Constants`] rows (`mesh::rcs::ice`).
     Ice,
     /// The glass family's facing ramp, whose slot word carries the role and no row
