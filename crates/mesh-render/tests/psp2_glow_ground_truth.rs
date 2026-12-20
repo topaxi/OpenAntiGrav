@@ -416,3 +416,70 @@ fn omegas_altima_start_laser_is_additive_by_equivalence_with_hds_start_beam() {
     );
     assert_eq!(laser[0].blend_state, Some(additive));
 }
+
+/// Every glass vertex (`slots::REFRACTION`) takes the first picture's alpha as its own
+/// (`slots::alpha_channel(3)`), the `D.a` its grab is weighted by.
+fn assert_glass_reads_the_pictures_alpha(what: &str, model: &Model) {
+    let glass: Vec<u32> = model
+        .vertices
+        .iter()
+        .map(|v| v.slots)
+        .filter(|s| s & slots::REFRACTION != 0)
+        .collect();
+    assert!(
+        !glass.is_empty(),
+        "{what}: the tunnel glass reads the refraction target"
+    );
+    let alpha = slots::alpha_channel(3);
+    let wrong = glass.iter().filter(|&&s| s & alpha != alpha).count();
+    assert_eq!(
+        wrong,
+        0,
+        "{what}: {wrong} of {} glass vertices read another lane as alpha",
+        glass.len()
+    );
+}
+
+/// 2048's `mt_tunnelrefraction` weights its grab by the diffuse picture's alpha
+/// (`psp2::refraction`), so Vineta K's glass carries that alpha as its own: without
+/// `slots::DEFAULT` the shader reads the hex picture's dark red lane and the panes draw black.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn vineta_ks_glass_weights_its_grab_by_the_pictures_alpha() {
+    let Some((model, _)) = build_at("vineta", "DLC1/environments/Vineta_K") else {
+        return;
+    };
+    assert_glass_reads_the_pictures_alpha("2048 vineta", &model);
+}
+
+/// Omega's Vineta K: its builder gives every material the alpha lane, so its glass reads `D.a`
+/// as 2048's does (`docs/ghidra/functions/vita-2048-eu-v104/refraction-pass.md`, "`D.a` was the
+/// red lane until 2026-12-21").
+#[test]
+#[ignore = "needs data/extracted/ps4/omega-eu"]
+fn omegas_vineta_k_glass_weights_its_grab_by_the_pictures_alpha() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/extracted/ps4");
+    let entry = "Data/environments/01_vineta_k/track.final.rcsmodel";
+    let mut archives = Vec::new();
+    for dir in ["omega-eu", "omega-eu-patch"] {
+        for i in 0..10 {
+            let path = root.join(dir).join("uroot").join(format!("data0{i}.psarc"));
+            if let Ok(archive) = oag_assets::psarc::Archive::open_file(&path) {
+                archives.push(archive);
+            }
+        }
+    }
+    let Some(at) = archives.iter().position(|a| a.contains(entry)) else {
+        assert!(
+            std::env::var_os("OAG_REQUIRE_GAME_DATA").is_none(),
+            "OAG_REQUIRE_GAME_DATA is set but Omega's Vineta K is missing"
+        );
+        return;
+    };
+    let blob = archives[at].read_path(entry).expect("the model");
+    let (model, _) = psp2::build("omega vineta", &blob, None, &mut |p| {
+        archives.iter_mut().find_map(|a| a.read_path(p).ok())
+    })
+    .expect("builds");
+    assert_glass_reads_the_pictures_alpha("omega vineta", &model);
+}
