@@ -29,7 +29,8 @@ Junction race held 84 distinct ones ([render-bench.md](../tools/render-bench.md)
 About 4,300 references sit in tests, 1,631 of them in `oag-mesh`, so a lane that renames a type pays
 there too: 69 test files name `blend_state` alone.
 
-**`oag-mesh` by half.** `src/mesh/` has 18: `rcs.rs` 10 (blend states), `model_texture.rs` 7 (formats
+**`oag-mesh` by half.** *(Step 1b has landed: `src/mesh/` and `mesh.rs` now name wgpu nowhere, and
+`just check-wgpu-reach` holds them at zero; the paragraph is the count it started from.)* `src/mesh/` had 18: `rcs.rs` 10 (blend states), `model_texture.rs` 7 (formats
 and an uploaded `TextureView`), `draw_call.rs` 1 (`DrawCall::blend_state`). It also calls up into
 `mesh_render`: `offer_to_texture_sink`, `texlod::assign_lod_codes`, and the type
 `light_select::LightBound` on `Model`.

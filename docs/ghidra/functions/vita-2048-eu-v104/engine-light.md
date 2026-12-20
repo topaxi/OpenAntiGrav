@@ -315,7 +315,7 @@ all three waits on Omega's own check.
 
 ## The per-draw selection, wired (2026-12-08, lane `light-select-wire`)
 
-**Wired for 2048 and Omega.** A circuit's static submeshes each carry the box of their vertices (`Model::light_bounds`, `mesh_render::light_select::LightBound`); a vertex names its box in
+**Wired for 2048 and Omega.** A circuit's static submeshes each carry the box of their vertices (`Model::light_bounds`, `mesh::LightBound`); a vertex names its box in
 `GpuVertex::quake` (bit 0 the Quake lift, the rest the box index plus one: all sixteen vertex inputs were taken, so the lane is shared). Each frame `oag_raceplay::light_select` builds, from the
 frame's light list, a table of 8-bit masks, one per box: the first `draw_cap.count` (6) engine lights, in the order below, whose sphere reaches the box. The vertex stage reads the mask
 (`spu_light.wesl`, `light_select_mask`) and `spu_light_sum` skips an unselected light among the list's first eight. The count and the overlap test are `Title` data
