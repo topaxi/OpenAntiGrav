@@ -50,6 +50,55 @@ impl Model {
     }
 }
 
+impl Model {
+    /// A 64-bit FNV-1a digest of what the renderer reads of a built model: every vertex, the
+    /// indices, each draw's range and texture, the glow-table rows and the per-material
+    /// tables. Two builds with the same digest hand the GPU the same bytes.
+    #[must_use]
+    pub fn shader_bytes_digest(&self) -> u64 {
+        let mut hash = 0xcbf2_9ce4_8422_2325_u64;
+        let mut eat = |bytes: &[u8]| {
+            for &b in bytes {
+                hash ^= u64::from(b);
+                hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+            }
+        };
+        eat(bytemuck::cast_slice(&self.vertices));
+        eat(bytemuck::cast_slice(&self.indices));
+        for list in [
+            &self.draws,
+            &self.alpha_tested_draws,
+            &self.transparent_draws,
+        ] {
+            for draw in list {
+                eat(&draw.range.start.to_le_bytes());
+                eat(&draw.range.end.to_le_bytes());
+                eat(&draw.texture.map_or(u64::MAX, |t| t as u64).to_le_bytes());
+            }
+            eat(&[0xff]);
+        }
+        for row in &self.emissive {
+            for v in row
+                .tint
+                .iter()
+                .chain(&[row.offset, row.scale, row.rate])
+                .chain(&row.program)
+            {
+                eat(&v.to_bits().to_le_bytes());
+            }
+        }
+        eat(bytemuck::cast_slice(&self.material_slots));
+        for v in self
+            .material_specular_exponent
+            .iter()
+            .chain(&self.material_glow)
+        {
+            eat(&v.to_bits().to_le_bytes());
+        }
+        hash
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

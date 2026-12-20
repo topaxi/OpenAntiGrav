@@ -34,7 +34,27 @@ struct Row {
     largest_chunk_mib: f64,
 }
 
+/// Every model this file builds is one material per draw, and `OAG_DIGEST_OUT=<file>` appends
+/// its `label digest` line, for comparing two builds of the loaders.
+fn one_material_per_draw(label: &str, model: &Model) {
+    assert_eq!(
+        model.mixed_material_draws(),
+        vec![],
+        "{label}: a draw carries more than one material"
+    );
+    if let Some(out) = std::env::var_os("OAG_DIGEST_OUT") {
+        use std::io::Write as _;
+        let mut file = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(out)
+            .expect("the digest file opens");
+        writeln!(file, "{label} {:016x}", model.shader_bytes_digest()).expect("digest line");
+    }
+}
+
 fn row(circuit: &str, model: &Model) -> Row {
+    one_material_per_draw(circuit, model);
     let chunks =
         VertexChunks::plan(model, DEFAULT_MAX_BUFFER).unwrap_or_else(|e| panic!("{circuit}: {e}"));
     let stride = std::mem::size_of::<GpuVertex>();
@@ -355,4 +375,114 @@ fn omega_arena_and_square_build_on_a_device_with_a_256_mib_buffer_ceiling() {
         }
     }
     assert_eq!(built_circuits, 2, "arena and square");
+}
+
+/// Every craft hull and weapon of a PSP title, found by name like its circuits.
+fn psp_craft(image: &str) -> usize {
+    let Some(image) = oag_testdata::image(image) else {
+        return 0;
+    };
+    let mut archive =
+        oag_assets::Archive::open(&format!("{}:PSP_GAME/USRDIR/Data.wad", image.display()))
+            .expect("opening the archive");
+    const TEAMS: [&str; 16] = [
+        "Assegai",
+        "AG_Systems",
+        "Auricom",
+        "Feisar",
+        "Goteki_45",
+        "Piranha",
+        "Qirex",
+        "Triakis",
+        "Icaras",
+        "Harimau",
+        "Mirage",
+        "Pir_Hana",
+        "Tigron",
+        "Vector",
+        "Xios",
+        "Zolon",
+    ];
+    const FILES: [&str; 6] = ["Ship", "Wreck", "shipboost", "Pilot", "Ship_lod", "Shield"];
+    let mut built = 0;
+    for team in TEAMS {
+        for file in FILES {
+            let name = format!(r"Data\Ships\{team}\{file}.vex");
+            if !archive.contains(&name) {
+                continue;
+            }
+            let blob = archive.read_name(&name).expect("the .vex reads");
+            if let Ok(model) = mesh::build(&name, &blob) {
+                one_material_per_draw(&name, &model);
+                built += 1;
+            }
+        }
+    }
+    built
+}
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn the_pulse_hulls_are_one_material_per_draw() {
+    let built = psp_craft("pulse-psp-eu.chd");
+    println!("Pulse: {built} craft models");
+    assert!(built > 0 || oag_testdata::image("pulse-psp-eu.chd").is_none());
+}
+
+#[test]
+#[ignore = "needs data/images/pure-psp-eu.chd"]
+fn the_pure_hulls_are_one_material_per_draw() {
+    let built = psp_craft("pure-psp-eu.chd");
+    println!("Pure: {built} craft models");
+    assert!(built > 0 || oag_testdata::image("pure-psp-eu.chd").is_none());
+}
+
+/// Every craft and weapon model of HD, built with the textures the race reads.
+#[test]
+#[ignore = "needs a decrypted PS3 disc image in data/images"]
+fn every_wipeout_hd_craft_and_weapon_is_one_material_per_draw() {
+    let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let specs: Vec<String> = (0..7)
+        .map(|n| format!("{}:PS3_GAME/USRDIR/DATA0{n}.PSARC", image.display()))
+        .collect();
+    let reads = crate::archive_cache::Reads::new();
+    let mut built = 0;
+    for spec in &specs {
+        let archive = oag_assets::psarc::Archive::open(spec).expect("the archive opens");
+        let models: Vec<String> = archive
+            .paths()
+            .iter()
+            .filter(|p| {
+                let p = p.to_ascii_lowercase();
+                p.ends_with(".vex") && (p.contains("/weapons/") || p.contains("ships/"))
+            })
+            .cloned()
+            .collect();
+        for path in models {
+            let Some(data) = reads
+                .read_any(std::slice::from_ref(spec), &path)
+                .map(|(_, d)| d)
+            else {
+                continue;
+            };
+            let Some(geometry) = mesh::rcs::sibling_geometry(spec, &path, &data) else {
+                continue;
+            };
+            let Ok((model, _)) = mesh::rcs::build_scene(
+                &path,
+                &data,
+                &geometry,
+                &mut |name| reads.read_any(&specs, name).map(|(_, b)| b),
+                oag_display::scene_store::SceneStore::default(),
+            ) else {
+                continue;
+            };
+            one_material_per_draw(&format!("{path}@{spec}"), &model);
+            built += 1;
+        }
+    }
+    println!("HD: {built} craft and weapon models");
+    assert!(built > 20, "{built} models");
 }
