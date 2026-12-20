@@ -208,7 +208,7 @@ light of type 0 (directional) with the **unnormalised** vector `light - craft`.
 the live bytes. (2) Fort Gale's grid (the reversed layout, two directionals, scales 251),
 read live: `LDC2 (5, 19, 31)` at `(-34.6, 4.97, -8.64)` and `LDC3 (245, 245, 219)` at
 `(-0.147, 25.89, 9.27)` - both reproduced to the byte, vectors to 2e-3, slot order
-included, by `oag_mesh::mesh_render::HullPointLights` from the disc
+included, by `oag_mesh_render::mesh_render::HullPointLights` from the disc
 (`crates/render/tests/hull_lights_ground_truth.rs`). (3) Talon's Junction took none live
 and none reaches the grid in ours. **Normalised or not**: the reference renderer
 normalises the vector of a type-0 light. Rendered both ways against the original's

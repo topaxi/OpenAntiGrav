@@ -73,10 +73,10 @@ import package::types::{Emissives, NodeAnims, Scene, TexAnims, Uniforms};
 // why a band index wants this rather than `zone_sampler`.
 @group(2) @binding(3) var zone_nearest_sampler: sampler;
 
-// The visualiser lookup - `zoneTexVis` - a 256x1 strip `oag_mesh::mesh_render::zone::write_vis`
+// The visualiser lookup - `zoneTexVis` - a 256x1 strip `oag_mesh_render::mesh_render::zone::write_vis`
 // rewrites every frame from a real audio spectrum. All-black until the first
 // write, which is the identity on `zone_glow`'s own sum. See that function
-// and `crates/mesh/src/mesh_render/zone.rs`.
+// and `crates/mesh-render/src/mesh_render/zone.rs`.
 @group(2) @binding(4) var zone_vis_tex: texture_2d<f32>;
 
 @group(2) @binding(5) var zone_vis_sampler: sampler;

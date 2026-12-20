@@ -924,7 +924,7 @@ section):
   coordinate. The Bomb's and Missile's shockwave code reads the same field without it (out of this
   lane; recorded here).
 
-The full arithmetic is beside the code (`crates/mesh/shaders/shade.wesl`, "The Plasma blast's three
+The full arithmetic is beside the code (`crates/mesh-render/shaders/shade.wesl`, "The Plasma blast's three
 programs"). Carried as `slots::CLOCK_SCROLL_RING`, `_HALO` and `PLASMA_SPHERE`.
 `crates/game/tests/hd_weapon_scene_ground_truth.rs` holds the routing.
 

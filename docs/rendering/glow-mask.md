@@ -301,7 +301,7 @@ there and the arches, the laser and the tunnel's rim light drew with no glow.
 
 **How ours stamps it - chosen, not measured.** The original writes the stencil
 inside the blended draw. A blend state cannot write a constant alpha while its
-colour factors read the texel's own, so `oag_mesh::mesh_render::stamp` builds
+colour factors read the texel's own, so `oag_mesh_render::mesh_render::stamp` builds
 a second pipeline - colour write mask off, alpha only, no blend, the batch's own
 alpha test and the blended pipelines' depth state - and
 `race::Drawable::draw_stamps` submits every visible transparent draw through it

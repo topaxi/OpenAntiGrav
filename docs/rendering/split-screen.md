@@ -126,8 +126,8 @@ things make that more than a loop:
    whatever the viewport is. Later views load the colour, the velocity and the
    depth (2026-10-15, rule 3; the depth was cleared each time before, which is
    what kept a later view's blur from seeing an earlier view). Under MSAA the resolve rewrites the whole target
-   (`crates/mesh/tests/msaa_resolve_viewport.rs`), so the multisampled colour is
-   what is loaded, and `crates/mesh/tests/msaa_load_keeps_view.rs` pins that a
+   (`crates/mesh-render/tests/msaa_resolve_viewport.rs`), so the multisampled colour is
+   what is loaded, and `crates/mesh-render/tests/msaa_load_keeps_view.rs` pins that a
    loading pass keeps an earlier view.
 3. **Motion blur runs once per view, after the last view is drawn** (2026-10-15,
    `split-blur`); **camera jitter and the temporal upscaler per view too** (2026-10-16,
@@ -704,7 +704,7 @@ native only. Numbers, the iGPU and the Deck commands are in
 with `TEXTURE_BINDING_ARRAY`, `PARTIALLY_BOUND_BINDING_ARRAY` and `IMMEDIATES` (both GPUs of the
 notebook; the Deck unchecked) every race drawable binds group 1 once: its distinct textures and
 samplers as two binding arrays, and each draw pushes its slot's five indices as immediates when the
-slot changes (`oag_mesh::mesh_render::bindless`, the `bindless` feature of the one WESL source). The
+slot changes (`oag_mesh_render::mesh_render::bindless`, the `bindless` feature of the one WESL source). The
 web, GL and any device without the three keep the per-slot groups and the default shader byte for
 byte. NVIDIA, 2h, per-slot then arrays: the second view's `finish` Pulse 208 to 124 us, HD 283 to
 160, Pure 138 to 88 (53 to 70% of what the no-switch hack above removed), the frame's CPU 1,499 to

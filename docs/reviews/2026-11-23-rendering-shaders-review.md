@@ -57,7 +57,7 @@ is undefined and Tint/Dawn-style validators flag it. The mesh shaders hit this
 repeatedly and answer it with `@diagnostic(off, derivative_uniformity)` rather
 than restructuring:
 
-- `crates/mesh/shaders/texture_lod.wesl` - `material_sample` is a plain
+- `crates/mesh-render/shaders/texture_lod.wesl` - `material_sample` is a plain
   `textureSample` (implicit derivatives) and is called from
   `omega_snow_normal`/`omega_rock`/`water_normal` after early returns and inside
   per-fragment conditionals.
@@ -107,7 +107,7 @@ Name-pooled taint over `lit_colour` (any guard reading `in.tangent`, `in.texcoor
 `in.colour`, `in.normal`, a sampled texel or a variable derived from one, other than the stage tag) found
 the tangent test alone; its three false hits were shadowed names (`water`, `gate`, `w`), read by hand.
 
-**Counts.** 122 source-level sites in `crates/mesh/shaders` (a `textureSample*`, `dpdx`, `dpdy` or
+**Counts.** 122 source-level sites in `crates/mesh-render/shaders` (a `textureSample*`, `dpdx`, `dpdy` or
 `fwidth`, or a call of a helper that holds one, outside comments and function headers): `shade.wesl` 83,
 `texture_lod.wesl` 16, `zone.wesl` 5, `omega_snow.wesl` 4, `holo.wesl` 4, `pad.wesl` 4, `own_shield.wesl` 3,
 `omega_rock.wesl` 2, `water.wesl` 1. With the suppressions stripped Tint gave 86 errors before the module
@@ -166,7 +166,7 @@ entry in the last rows; no validation catches it.
 `emissive_tint`/`emissive_scale` index `emissives.tint_offset[entry]` and
 `emissives.scale[entry]` where the arrays are
 `EMISSIVE_LIMIT = 64` rows (`crates/mesh/src/mesh/rcs/emissive.rs:419`,
-`crates/mesh/src/mesh_render/tables.rs:169-172`). The shader-side `entry` is a
+`crates/mesh-render/src/mesh_render/tables.rs:169-172`). The shader-side `entry` is a
 6-bit field (`(in.slots >> 24u) & 63u` in `holo.wesl`), so it can name rows
 0-63. But consumers read *ahead* of the entry:
 
@@ -210,7 +210,7 @@ this codebase deliberately avoids.
 looks; the fields are load-bearing scalars riding in former padding.
 **Priority**: P3. **Confidence**: 95. **Faithfulness**: n.a. **Effort**: S.
 
-`crates/mesh/src/mesh_render/uniforms.rs` packs `sun_occlusion_layer`,
+`crates/mesh-render/src/mesh_render/uniforms.rs` packs `sun_occlusion_layer`,
 `model_clock`, `model_colour`, `hull_scale`, `env_layer`, `env_tint`,
 `sky_grey` into slots the comments describe as "Padding until 2026-10-05",
 "2026-10-07", "2026-10-17", "2026-10-30". All four dates are in the past
@@ -304,7 +304,7 @@ or bypasses silently zeroes the correction.
 **Priority**: P2. **Confidence**: 80. **Faithfulness**: yes (it exists to match
 the original's shadowed redraw). **Effort**: S.
 
-`crates/mesh/shaders/bindings.wesl` declares `var<private> sun_delta`,
+`crates/mesh-render/shaders/bindings.wesl` declares `var<private> sun_delta`,
 `sun_known`, `shadow_exempt` - per-invocation state written by `shade::lit_texel`
 and read by `shadow::shadowed` "within one fragment". The comments are clear
 about the contract, but nothing enforces it: any code path that calls
@@ -328,7 +328,7 @@ part of R9.
 against the clamp-to-edge border depth.
 **Priority**: P3. **Confidence**: 75. **Faithfulness**: n.a. **Effort**: S.
 
-`crates/mesh/shaders/shadow.wesl:176` - `texel = 1.0 / textureDimensions(
+`crates/mesh-render/shaders/shadow.wesl:176` - `texel = 1.0 / textureDimensions(
 shadow_depth_tex).x` uses only the width, and `coords.xy` is used directly as
 the sample coordinate, implicitly assuming the depth map is square and spans
 [0,1] in both axes. Both hold today; if the atlas ever becomes non-square or
@@ -346,7 +346,7 @@ per tap would close it; today it is a small, probably-invisible edge artifact.
 taps: a tap at half a texel (`1/4096` in `uv`) crosses the layer's edge exactly when `inside < 1/4096`, and there
 `near_weight = inside / CASCADE_RIM < (1/4096) / 0.1 = 0.00244` (the far layer's `far_weight` likewise). So a tap
 can cross while the weight is above zero. What it reads is not a border: `shadow_depth_sampler` is `ClampToEdge`
-with nearest filtering (`crates/mesh/src/mesh_render/shadow_map.rs`), so the crossing tap returns the layer's
+with nearest filtering (`crates/mesh-render/src/mesh_render/shadow_map.rs`), so the crossing tap returns the layer's
 own edge texel, a real depth. The most one wrong tap can move a pixel is a quarter of the shadow (four taps)
 times the weight: `0.25 * 0.00244 = 6.1e-4` of the shadow, a sixth of one 8-bit step (`1/255 = 3.9e-3`). It
 can cross, so `depth_layer_shadow` now tests each tap against `[0, 1]` and counts one outside the layer as lit,
@@ -388,7 +388,7 @@ risk.
 **Impact**: Unknown. **Priority**: P2 (as a follow-up task, not a defect).
 **Confidence**: n/a. **Faithfulness**: n.a. **Effort**: L.
 
-The host-side Rust in `crates/mesh/src/mesh_render*` (~4.6k lines),
+The host-side Rust in `crates/mesh-render/src/mesh_render*` (~4.6k lines),
 `crates/post/src` (~10k), `crates/render/src` (~5k), `crates/fx/src` (~4k),
 `crates/hud/src` (~5k) and `crates/present/src` (~3k) was reviewed by targeted
 inspection - bind-group caching, uniform `repr(C)`/`bytemuck` layout vs the WGSL
@@ -445,7 +445,7 @@ Each finding was checked against the code on `main` at `3d745b3ad` before any fi
 | R1 | Confirmed as a risk, needs an audit | The `derivative_uniformity` suppressions and the implicit-LOD `material_sample` are as described. Whether any call site actually runs in non-uniform flow on a shipped pipeline variant is not yet shown. **Audited (lane `mesh-shader-uniformity`):** six call sites sit behind the interpolated tangent's length and are converted or hoisted; every other site's guard is constant across a primitive and its suppression now says so (see "R1 resolution"). |
 | R2 | Not confirmed | Every allocator that hands out an entry read with lookahead reserves the rows it reads. Water's `lay` reserves the whole block (`table.len() + block.len() < EMISSIVE_LIMIT`, `crates/mesh/src/mesh/rcs/water.rs`). `holo_billboard.rs` and `window_glass.rs` reserve `+ 2`, and `psp2/snow.rs` reserves `count`. `MaterialTables::of` writes table index `i` to row `i + 1`. A shader-side clamp would be insurance only. |
 | R3 | Confirmed | `crates/post/src/bloom/stamps.rs` calls `create_bind_group` on every `stamp_glow`. The group depends only on `target`, the layout, the sampler and the lane's buffer. **Fixed in `e95c60c20`: `stamp_glow` keeps its bright-pass group per target view (`the_stamp_group_is_kept_until_the_target_view_changes`).** |
-| R4 | Confirmed | Four `Padding until <date>` doc comments in `crates/mesh/src/mesh_render/uniforms.rs` describe live fields. **Fixed in `48b0527e0`: each slot's comment says what it is; the `check-comment-history` ceiling for `mesh` lowered by four.** |
+| R4 | Confirmed | Four `Padding until <date>` doc comments in `crates/mesh-render/src/mesh_render/uniforms.rs` describe live fields. **Fixed in `48b0527e0`: each slot's comment says what it is; the `check-comment-history` ceiling for `mesh` lowered by four.** |
 | R5, R6 | Design hardening, not defects | No mismatched view or override combination was found. Assertions would pin conventions that currently hold. |
 | R7 | Confirmed | `engine_uv` in `crates/fx/shaders/mod_shader.wesl` divides by `clip.w` with no guard. **Fixed in `4944b538d`: `engine_uv` gives a point at or behind the camera's plane a coordinate far outside the picture and `engine_texture` reads it as transparent black (`a_point_behind_the_engine_camera_reads_transparent_black`).** |
 | R8 | Confirmed as documented cost | The three entries call `mod_fragment`. The fix is a note in `docs/architecture/wasm-extensions/mod-shaders.md`. **Fixed in `41f282d5f`: documented in `mod-shaders.md` and the mod author skill. A backdrop fill runs `mod_fragment` twice per pixel (`fs_backdrop`, then `fs_fringe`), an ordinary draw once; the three entries are alternatives, so "up to three" was too many.** |

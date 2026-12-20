@@ -75,7 +75,7 @@ import package::types::{ZoneSet};
 // stage being swept out's own `zoneTexInner`/`zoneTexOuter` publication,
 // rebuilt on the same stage-change edge `oag_raceplay::Scene::rebind_zone_art`
 // rebinds bind group 2 on rather than every frame - see
-// `oag_mesh::mesh_render::zone::rebind`.
+// `oag_mesh_render::mesh_render::zone::rebind`.
 fn zone_is_track(slots: u32) -> bool {
     return (slots & 512u) != 0u;
 }
@@ -197,7 +197,7 @@ struct ZoneGlow {
 // it needs an RPCS3 watchpoint on the value the comparison reads. See
 // `docs/ghidra/functions/ps3-hdfury-eu/zone-effectsettings-loader.md`'s
 // twenty-sixth pass. This samples `zone_vis_tex`, which
-// `oag_mesh::mesh_render::zone::write_vis` fills every frame from a genuine
+// `oag_mesh_render::mesh_render::zone::write_vis` fills every frame from a genuine
 // spectrum of this project's own mixer output - the honest reading of "feed
 // the shader audio data" while the original's own feed is unread, not a
 // transcription of anything on the disc. See that function's own doc

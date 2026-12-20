@@ -168,7 +168,7 @@ levels, at 2160 2.99, so a 4x pack picture, which `b` holds at the disc's
 density, is read at its own density from 1080 up.
 
 Under an upscaler `rows` is the internal render height, so textures do not
-outrun what was rendered. `crates/mesh/tests/psp_slope_lod.rs`
+outrun what was rendered. `crates/mesh-render/tests/psp_slope_lod.rs`
 (`a_taller_target_than_the_psps_screen_reads_a_finer_level`) pins it at 136, 272,
 544 and 1088 rows.
 
@@ -233,7 +233,7 @@ render. Over those 32, mean absolute luma error against the original goes from
 4.78 to 4.43 (better on 30, worse on 1) and the distance between the two
 pictures' Laplacian standard deviations from 3.03 to 1.37 (better on 30).
 
-**Proof.** `crates/mesh/tests/psp_slope_lod.rs` reads the level the shader picks
+**Proof.** `crates/mesh-render/tests/psp_slope_lod.rs` reads the level the shader picks
 for both branches (flat and per-texture, with the camera term and the
 sixteenths cut). `crates/render/tests/psp_texture_levels_ground_truth.rs` holds
 ten named Talon textures to the bytes the original wrote, at both recorded `K`.
@@ -303,7 +303,7 @@ walls by up to 16x the footprint; sizing it from `pmax / w` leaves everything a
 texel or narrower alone. The same pose, `--anisotropy off` against `16x`, now
 differs in 22156 of 130560 pixels at 480x272 (72975 of 921600 at 1280x720),
 concentrated on far edges and grazing floor; near surfaces are unchanged.
-`crates/mesh/tests/psp_slope_lod.rs` asserts the level under every anisotropy
+`crates/mesh-render/tests/psp_slope_lod.rs` asserts the level under every anisotropy
 setting with a stretched footprint (so a level that drifts fails), that 16x moves
 a foreshortened striped surface, and that it moves nothing when the footprint is
 under a texel.

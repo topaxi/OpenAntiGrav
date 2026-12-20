@@ -364,7 +364,7 @@ transpose too** (`mesh.wgsl`, the cofactor of its upper 3 by 3, since
 **51 of them, over the fourteen race circuits, carry a mesh and move** (none on
 Anulpha Pass, Chenghou Project, Moa Therma, Park or Sol; ten each on Bridge and
 Subway), and those 51 meshes used to be lit off a skewed normal.
-`crates/mesh/tests/moving_normal_inverse_transpose.rs` shades one oblique
+`crates/mesh-render/tests/moving_normal_inverse_transpose.rs` shades one oblique
 quad both ways - moved by the node table under `scale (0.5, 1, 1)`, and baked
 with the CPU inverse transpose - and the two differed by up to 8 in a channel
 (7,968 summed over the frame) before and by 0 after. Uniform scales and

@@ -398,7 +398,7 @@ original's chromaticity to 0.01.
   `m_diffuse_normal_constantspecular` 94. 29,049 chunks read `Colour`; 24,927
   carry no prelit or ambient patch (emissive, glass, hull families) and keep
   their own paths. Pinned by `rcsmaterial_ground_truth.rs` and
-  `crates/mesh/tests/hd_lit_alpha_ground_truth.rs` (Anulpha's slots by number).
+  `crates/mesh-render/tests/hd_lit_alpha_ground_truth.rs` (Anulpha's slots by number).
 
 ### Before and after
 
@@ -609,7 +609,7 @@ asks for `-1.5`, so our distant floor and wall textures are blurrier.
 -> `Model::material_lod_bias` on the track model and the models behind its glass
 (`oag_raceplay::load::geometry::track_model`) -> the `material_lod_bias`
 pipeline constant (`mesh_render::texlod::constants`) -> `material_sample` in
-`crates/mesh/shaders/texture_lod.wesl`, a `textureSampleBias` that the circuit
+`crates/mesh-render/shaders/texture_lod.wesl`, a `textureSampleBias` that the circuit
 material path in `shade.wesl` (albedo, lightmap, the emissive and mask units,
 the second-UV reads) uses in place of `textureSample`; the two `textureSampleGrad`
 reads scale their gradients by `exp2(bias)`, as `Grad` ignores a bias. Left

@@ -9,7 +9,7 @@ phone and WebGPU report. Both circuits now load and draw on such a device.
 
 ## What a circuit's vertex data is now
 
-`oag_mesh::mesh_render::Geometry` holds a model's vertex buffers: **one** buffer for every
+`oag_mesh_render::mesh_render::Geometry` holds a model's vertex buffers: **one** buffer for every
 circuit that fits `device.limits().max_buffer_size` (all of them but those two), cut into
 several for one that does not.
 
@@ -40,7 +40,7 @@ stays exercised.
 
 ## Census: the largest vertex buffer a circuit needs
 
-`crates/mesh/tests/vertex_buffer_census_ground_truth.rs` builds every circuit it can find with
+`crates/mesh-render/tests/vertex_buffer_census_ground_truth.rs` builds every circuit it can find with
 no textures (a vertex count does not depend on them) and prints the table. Vertex stride is
 `size_of::<GpuVertex>()` = 104 bytes (100 until the authored depth bias got its lane,
 [`depth-bias.md`](depth-bias.md); the MiB below were measured at 100, so scale them by 1.04: Omega `square` is

@@ -36,13 +36,13 @@ section below).
 
 2. ~~**Cutout and transparent draw loop is copied in four places.**~~
    **Landed** (branch `dedupe-gpu-mesh`). One definition,
-   `oag_mesh::mesh_render::draw_cutout_then_transparent`
-   (`crates/mesh/src/mesh_render/draw_groups.rs`): takes the pass, the model,
+   `oag_mesh_render::mesh_render::draw_cutout_then_transparent`
+   (`crates/mesh-render/src/mesh_render/draw_groups.rs`): takes the pass, the model,
    a `CutoutPipelines`, a `TransparentPipelines` and a `bind` closure, so each
    caller keeps its own out-of-range texture-slot rule (`capture.rs` and the two
    game files fall back to slot 0, `orbit.rs` clamps to the last bind). `Built::cutout_set`
    and `Built::transparent_set` build the two tables for the game callers. The
-   four copies are gone from `crates/mesh/src/capture.rs`, `crates/view/src/orbit.rs`,
+   four copies are gone from `crates/mesh-render/src/capture.rs`, `crates/view/src/orbit.rs`,
    `crates/game/src/hud_countdown.rs` and `crates/game/src/preview.rs`; the
    opaque `Model::draws` loop stays at each caller, which sets the opaque
    pipeline first.
@@ -109,7 +109,7 @@ section below).
    - **Left, differs:** `crates/game/src/render/resources.rs` `upload_rgba` creates
      the texture clamped but writes the unclamped extent (a 0-wide image is a
      zero-extent write there, an error here); `crates/fx/src/mod_shader/pipeline.rs`
-     `texture` has no clamp and `rows_per_image: None`; `crates/mesh/src/mesh_render/texture.rs`
+     `texture` has no clamp and `rows_per_image: None`; `crates/mesh-render/src/mesh_render/texture.rs`
      `upload_rgba` is the mip chain. The depth placeholders in `shadow_map`
      (`RENDER_ATTACHMENT`, nothing written) are not uploads.
    - **Left, `crates/post` was out of the lane:** `smaa::upload` (it also

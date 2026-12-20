@@ -23,7 +23,7 @@ source (the closing brace at the `fn`'s indent):
 | `crates/raceplay/src/scene/frame.rs:259` `prepare_view` | 259-1230 | 972 |
 | `crates/game/src/app/session/draw.rs:124` `draw` | 124-1070 | 947 |
 | `crates/raceplay/src/start.rs:30` `start` | 30-968 | 939 |
-| `crates/mesh/src/mesh_render.rs:338` `build_with` | 338-1220 | 883 |
+| `crates/mesh-render/src/mesh_render.rs:338` `build_with` | 338-1220 | 883 |
 
 Next tier (roughly 660 to 720 lines): `raceplay/src/tick.rs:58` `tick_body` (58-721),
 `game/src/app/session/apply.rs:172` `apply_setting` (172-830, see the settings thread).

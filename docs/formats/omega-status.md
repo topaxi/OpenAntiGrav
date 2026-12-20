@@ -1237,7 +1237,7 @@ read, see [2048-material-params.md](2048-material-params.md#what-scrolls-and-wha
 admitted by name and authored rate hashes, labelled inherited from HD in the load
 report (Omega's GCN is unread, so no program confirms `time` there); 11 materials
 on Anulpha Pass, up to 15 on Amphiseum, 0 on any `environments2048` circuit
-(`crates/mesh/tests/psp2_glow_ground_truth.rs`).
+(`crates/mesh-render/tests/psp2_glow_ground_truth.rs`).
 Frames at ticks 120, 180, 240 and 300, against a tick-300 frame from before the change (not kept). Before, the panels the glow layer lights are
 dull grey; after, they glow. The only pixels that differ from main's build at
 tick 300 are those surfaces (438 pixels over a threshold of 24, all inside one
@@ -1290,7 +1290,7 @@ circuit's parse costs about 380 MiB transient.
 them, so the peak (3,360 MiB) was all of them at once; after the uploads RSS
 fell to 2,585 MiB and stayed there because glibc keeps freed pages. A load
 given a device now uploads each texture as it is decoded
-(`race::TextureSink`, `oag_mesh::mesh_render::TextureSinkScope`,
+(`race::TextureSink`, `oag_mesh_render::mesh_render::TextureSinkScope`,
 `Texels::Uploaded`; the mechanism is in
 [`race-load-transition.md`](../architecture/race-load-transition.md)), so a
 `Model` never holds the blocks and glibc never has them to keep.
@@ -1343,7 +1343,7 @@ limit of 8192", reproduced on both). Every other circuit's largest side is 8,192
 Two changes, one commit:
 
 1. **The device asks for the adapter's own texture limits**
-   (`oag_mesh::mesh_render::required_limits`: wgpu's defaults with only the
+   (`oag_mesh_render::mesh_render::required_limits`: wgpu's defaults with only the
    1D/2D/3D dimension limits raised, `Limits::using_resolution`). RADV and
    lavapipe both report 16,384, so on this machine both circuits go up whole.
    It also raises the clamp `oag_present::upscale::target_size` reads from the same
@@ -3237,7 +3237,7 @@ distance where the shipped frame still resolves them). Metro Park's stored `thei
 filter on; Empire Climb's stored frame (0.383) is another pose and is not an A/B, so its evidence is the live boots and
 the decomposition `G` numbers below. Two boots agree to 0.005 (Metro Park), seen once on the other two circuits.
 
-**Ours.** `oag_mesh::mesh_render` builds its sampler with one `anisotropy_clamp` from the `--anisotropy` setting (`crates/mesh/src/mesh_render.rs:1082`),
+**Ours.** `oag_mesh_render::mesh_render` builds its sampler with one `anisotropy_clamp` from the `--anisotropy` setting (`crates/mesh-render/src/mesh_render.rs:1082`),
 a single level for the whole model, where the game asks 16x on 5 to 8 of its 16 to 19 sampler states (31 to 47 %) and 1x on the rest.
 The pairs' `omega` profile had it `off` (`compare-environment.toml` `[ours_defaults]`). Before and after, the same
 binary and pair, only `--anisotropy off` to `16x` in the recorded flags (`scripts/compare-decompose.py`, road family

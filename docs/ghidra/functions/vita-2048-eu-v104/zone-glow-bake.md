@@ -72,7 +72,7 @@ levels at `0x8151c0a8` decay by `0.1` a frame, raw levels at `0x8151c0e8`. Per b
 `level = min(10, trunc(held * 11))` bar segments are written at texels `1 + 10b ..= 10 + 10b` in the
 bar tint, and texel `161 + b` takes the smooth tint times `held * 255`. This is HD's layout texel for
 texel (`docs/ghidra/functions/ps3-hdfury-eu/zone-visualiser.md`); this engine's writer is
-`oag_mesh::mesh_render::zone::write_vis`.
+`oag_mesh_render::mesh_render::zone::write_vis`.
 
 **Read live** (Vita3K, EU v1.04, HD Campaign Vineta K Zone, three boots, `vita-2048-zone-run.py`):
 

@@ -550,7 +550,7 @@ is not modelled (PRIM 63 is alpha-tested). Commands: `scripts/psp-ge-depth-ties.
 
 **Wired (2026-12-04, `glint-wire`).** On Pulse PSP the craft is drawn in the original's order
 into the original's steps (`oag_game::preview::stepped_hull`, over
-`oag_mesh::mesh_render::stepped`; `Looks::menu_hull_depth` carries `ZSCALE` -240 and `ZCENTER`
+`oag_mesh_render::mesh_render::stepped`; `Looks::menu_hull_depth` carries `ZSCALE` -240 and `ZCENTER`
 65241 as Title data, PSP only): the alpha-tested batches; the extra pass of the opaque `0x2000`
 batches, replacing and writing; every other opaque batch; the `0x2000` batches' ordinary pass,
 added where it ties; the canopy's extra pass; the glass. Every pipeline of it runs a vertex entry

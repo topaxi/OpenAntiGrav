@@ -1106,7 +1106,7 @@ material's `& 0x10` flag.
 
 `oag_vex::vex::mesh_tex_transforms` parses the array and
 `TexTransform::sample` reproduces the evaluator;
-`oag_mesh::mesh_render::TexAnims` is what draws through it.
+`oag_mesh_render::mesh_render::TexAnims` is what draws through it.
 `crates/render/tests/authored_uv_ground_truth.rs` pins both against the disc.
 
 Read off `Data\Ships\Assegai\shipboost.vex` and Feisar's (byte-identical), on
@@ -1186,7 +1186,7 @@ batches get their own pipeline instead - see below.
 `oag_pulse::textures::Model` splits batches three ways: `draws` (opaque, neither
 flag set), `alpha_tested_draws` (`is_alpha_tested()`), `transparent_draws`
 (`is_transparent()`). Two more pipelines join the opaque one in
-`oag_mesh::mesh_render::Built`, all drawn in the same pass, in that order:
+`oag_mesh_render::mesh_render::Built`, all drawn in the same pass, in that order:
 
 - `alpha_test_pipeline` keeps depth write on and `discard`s pixels below a
   threshold in the shader (`fs_main_alpha_test` in `mesh.wgsl`) rather than

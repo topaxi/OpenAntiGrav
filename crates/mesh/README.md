@@ -1,8 +1,8 @@
 # oag-mesh
 
-The mesh pipeline: a `.vex` or `RCSMODEL` model decoded into one portable vertex
-and index buffer, the pipeline that draws it offscreen or into a surface, the
-orbit camera and the headless capture.
+The data half of the mesh pipeline: a `.vex` or `RCSMODEL` model decoded into one portable vertex
+and index buffer, and the orbit camera's math.
 
-Owns no window. Has no normal dependency on `oag-render`, `oag-post` or a title package, and
-the effects and the renderer are built above it.
+Links no `wgpu` and no `oag-gpu`, so a model is built, tested and compared without a device. The
+pipeline that draws it is `oag-mesh-render`, which depends on this crate. Has no dependency on
+`oag-render`, `oag-post` or a title package.

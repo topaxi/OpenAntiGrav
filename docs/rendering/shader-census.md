@@ -2,7 +2,7 @@
 
 Every material an ordinary race draws on HD/Fury, Omega and 2048, grouped by the fragment
 program it draws with. Read lanes are drawn from the ranked tables at the end. Measured
-2026-11-27 (`cf_fx350`, `cf_startbeam_glow`, `nr_crowd_bustle` and HD's `cf_laserrail_cap` claimed 2026-12-01) by `crates/mesh/tests/shader_census_ground_truth.rs`; Pulse and Pure are
+2026-11-27 (`cf_fx350`, `cf_startbeam_glow`, `nr_crowd_bustle` and HD's `cf_laserrail_cap` claimed 2026-12-01) by `crates/mesh-render/tests/shader_census_ground_truth.rs`; Pulse and Pure are
 fixed-function and out of scope.
 
 ## What each status means
@@ -92,13 +92,13 @@ censused by the same test.
 ## Regenerate
 
 ```sh
-OAG_CENSUS_OUT=<dir> OAG_REQUIRE_GAME_DATA=1 cargo nextest run -p oag-mesh \
+OAG_CENSUS_OUT=<dir> OAG_REQUIRE_GAME_DATA=1 cargo nextest run -p oag-mesh-render \
     --run-ignored all -E 'test(/^shader_census_ground_truth::/)' --no-fail-fast
 python3 scripts/shader-census-tables.py <dir>
 ```
 
 A change that moves a program's status fails the test naming the key; copy the new
-`<dir>/<name>.tsv` over `crates/mesh/tests/shader_census/` once the change is intended, and
+`<dir>/<name>.tsv` over `crates/mesh-render/tests/shader_census/` once the change is intended, and
 update this page.
 
 ## HD/Fury: unread (16 programs)

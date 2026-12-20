@@ -196,7 +196,7 @@ two boots); the picture in ours was not isolated (the flare blooms white over th
 gantry, the shadows, the hulls, `Draw::Ribbon`, `Draw::TrackBlended`, then wrecks, weapons, flares, plumes and
 `Draw::Effects`, whenever `Race::ribbons_first()` holds: a PSP-preset ribbon (not HD's tube) and `trail_order =
 original`, the default and the maintainer's own setting for every title. The blended pipeline tests `Less` and writes no
-depth (`crates/mesh/src/mesh_render.rs`). Where a tree overlaps a hull in a frame of ours the tree draws over it: a
+depth (`crates/mesh-render/src/mesh_render.rs`). Where a tree overlaps a hull in a frame of ours the tree draws over it: a
 synthetic pose on this circuit with the camera put by hand beside a tree (the craft 11.6 units ahead of the eye) differs
 by 98 of 130,560 pixels, all on the craft, between `--trail-order original` and `over-floors`, and at `original` the
 foliage lies over the craft's wing.
@@ -426,7 +426,7 @@ byte-identical to a build without the row (`scenery_sort_ground_truth::original_
 not measured**: a circuit's blended alpha-over mesh (a list-B mesh with a depth point, not additive, not one of HD's
 authored factor pairs) is submitted twice, `Foliage::depth` laying the depth of its texels with alpha at least one half
 down for the whole list first (`fs_blend_cutout_depth`), then the usual blend against it with `LessEqual` and no write
-(`oag_mesh::mesh_render::Foliage`, `Drawable::draw_lists_into`). Soft edges keep blending, translucent patches and glass
+(`oag_mesh_render::mesh_render::Foliage`, `Drawable::draw_lists_into`). Soft edges keep blending, translucent patches and glass
 fades below half alpha write no depth, additive meshes are untouched, and a flare keeps its queue slot (it tests depth
 against the trees, so a tree in front now hides it exactly). On the fly-by at 3360x1440 the tinted strips are stable
 through ticks 120 to 180 (the per-tree colours interlock in 3D instead of swapping), and reversing the list recolours

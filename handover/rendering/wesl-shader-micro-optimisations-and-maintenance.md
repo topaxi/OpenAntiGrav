@@ -43,7 +43,7 @@ The picture check is `cmp` of two `--screenshot` runs, as the folds above used.
    `docs/rendering/hires-gpu-levers.md`, "The present composite's two dead `pow`".
 
 4. **`lit_texel` fetches and computes things the plain track draw may not use; read the ISA first.**
-   `crates/mesh/shaders/shade.wesl:503`, `:665` to `:716`, `:828`, `:452`, `:878`, `:904`.
+   `crates/mesh-render/shaders/shade.wesl:503`, `:665` to `:716`, `:828`, `:452`, `:878`, `:904`.
    - What, four parts, each possibly already removed by the driver:
      (a) `second = material_sample(MATERIAL_LIGHTMAP, in.texcoord)` at line 503 is an anisotropic fetch of the
      lightmap *atlas* at the diffuse coordinate, read only under `slots` bits 1, 2, 4 and 1024 (and by
@@ -69,7 +69,7 @@ The picture check is `cmp` of two `--screenshot` runs, as the folds above used.
      8.66 ms at 800p / 1080p / 4K (1.00x overdraw). That is the base to read 0 to 3 % against on this circuit
      (0.3 ms at 4K is 3.5 %). The ISA was not dumped, so the estimate is neither confirmed nor refuted.
 
-5. **Fog computes both curves for every fragment.** `crates/mesh/shaders/fog.wesl:6` and `:13` to `:14`
+5. **Fog computes both curves for every fragment.** `crates/mesh-render/shaders/fog.wesl:6` and `:13` to `:14`
    (`fogged`).
    - What: `length(world - camera)` (a square root) and `exp(-s * s)` both run, then `mix(linear, authored,
      scene.fog.curve)` keeps one. `curve` is a uniform that `uniforms.rs:305` documents as 1.0 for HD's curve and
@@ -115,7 +115,7 @@ The picture check is `cmp` of two `--screenshot` runs, as the folds above used.
    `params.distortion` is zero (`uv = in.uv + distortion * d` is then `in.uv`). Both byte-identical. Estimate: one
    fetch of two to three on small passes, under 0.1 ms. Effort: 30 minutes for both.
 
-9. **The vertex stage does fixed work for every vertex.** `crates/mesh/shaders/mesh.wesl:55` to `:60` builds a
+9. **The vertex stage does fixed work for every vertex.** `crates/mesh-render/shaders/mesh.wesl:55` to `:60` builds a
    cofactor matrix (three cross products and a dot) and `spu_light.wesl:26` loops over every scene light, up to
    128, with a `length` and a divide each, for every vertex of every draw; the comment at `spu_light.wesl:16` says
    the per-chunk cull is not done. On the Deck after the folds HD's track solid shaded is 3.46 ms at 1080p and 10.5 ms at 4K (no 800p row

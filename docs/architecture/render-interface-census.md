@@ -51,7 +51,7 @@ every frame.
 
 ## Shaders
 
-WESL and WGSL together are 14,927 lines; `crates/mesh/shaders/shade.wesl` alone is 2,719. Counted
+WESL and WGSL together are 14,927 lines; `crates/mesh-render/shaders/shade.wesl` alone is 2,719. Counted
 with `rg '^override' crates -g '*.wesl' -g '*.wgsl'`: 64 override constants, 42 in the mesh shader.
 With `var<uniform>` in the same files: 48 uniform bindings.
 
@@ -71,8 +71,8 @@ Programs 1 to 3, 8, 9, 12, 19, 20, 23, 24, 27 to 37 and 39 were tested by a plai
 before ADR-0123 step 1a.
 
   ```sh
-  rg 'program_in\(' crates/mesh/shaders
-  rg 'glow_program [<>]|row_scale\.z [<>]|\.z > [0-9]+\.5' crates/mesh/shaders   # finds only weights.z and tints
+  rg 'program_in\(' crates/mesh-render/shaders
+  rg 'glow_program [<>]|row_scale\.z [<>]|\.z > [0-9]+\.5' crates/mesh-render/shaders   # finds only weights.z and tints
   ```
 
 The shared bit has already caused a wrong picture once: the first wiring of mode 42 never ran in a

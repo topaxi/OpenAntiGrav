@@ -40,7 +40,7 @@ beside `zoneMode<n>.gtf` with the `Scene.*` colours, and which pair a chunk
 reads is bit 0 of its own render-block flags in the `.rcsmodel` (85). The
 `10` and `5` are inline literals in every one of the 20,084 blocks that carry
 this shape; nothing per-stage drives them.
-[`oag_mesh::mesh_render::Zone`](../../crates/mesh/src/mesh_render/uniforms.rs)
+[`oag_mesh_render::mesh_render::Zone`](../../crates/mesh-render/src/mesh_render/uniforms.rs)
 is the uniform, with the census, the colour-space argument and the terms
 deliberately left out.
 
@@ -132,7 +132,7 @@ line, which is what settling gives.
   fills the Outer pair from the wavefront's previous stage, falling back to
   the Inner texture per slot when there is nothing to sweep out. The
   stage-change edge rebuilds bind group 2's four texture views alone
-  (`oag_mesh::mesh_render::zone::rebind`, called from
+  (`oag_mesh_render::mesh_render::zone::rebind`, called from
   `oag_raceplay::Scene::rebind_zone_art`) rather than rebuilding the whole
   drawable, gated on the same edge `sync_zone_grade`'s own log line already
   fires on - never every frame.
@@ -140,7 +140,7 @@ line, which is what settling gives.
   **Confirmed wired, not confirmed visible.** A live log at the rebind call
   site shows the exact right pair bound at Talon's Junction zone 2's step
   (`track=zonemodetrack2.gtf track_outer=zonemodetrack1.gtf`), and
-  `crates/mesh/tests/zone_recolour.rs`'s
+  `crates/mesh-render/tests/zone_recolour.rs`'s
   `the_transition_sphere_samples_the_inner_texture_inside_and_the_outer_outside`
   proves the shader selection on a real adapter with two solid-colour
   textures. But `hd_zone_wavefront_zone2_k150.png` and `..._k300.png`,

@@ -12,10 +12,10 @@ index e64fb8648..37d88cd4a 100644
          if let Some(open) = local.phase.take() {
              close(&open, local);
          }
-diff --git a/crates/mesh/src/mesh_render/pipeline_cache.rs b/crates/mesh/src/mesh_render/pipeline_cache.rs
+diff --git a/crates/mesh-render/src/mesh_render/pipeline_cache.rs b/crates/mesh-render/src/mesh_render/pipeline_cache.rs
 index 7248fb09a..a12321c96 100644
---- a/crates/mesh/src/mesh_render/pipeline_cache.rs
-+++ b/crates/mesh/src/mesh_render/pipeline_cache.rs
+--- a/crates/mesh-render/src/mesh_render/pipeline_cache.rs
++++ b/crates/mesh-render/src/mesh_render/pipeline_cache.rs
 @@ -663,6 +663,45 @@ pub(crate) fn cached_pipeline(
              };
              cache.pipeline_calls += 1;

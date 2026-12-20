@@ -240,7 +240,7 @@ struct Scene {
     // `refractProject`; read by the tunnel glass alone. See
     // `mesh_render::Scene::refraction`.
     refraction: mat4x4<f32>,
-    // The Quake's travelling displacement - `oag_mesh::mesh_render::QuakeWave`,
+    // The Quake's travelling displacement - `oag_mesh_render::mesh_render::QuakeWave`,
     // read by `quake.wesl` for the surfaces whose vertex carries `quake`.
     quake: QuakeWave,
     // `mesh_render::Scene::sea_reflection`: `x` the sea's `distortion`, `y` 1.0 where the planar

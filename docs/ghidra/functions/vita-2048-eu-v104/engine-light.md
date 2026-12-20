@@ -184,7 +184,7 @@ are still unread: `FUN_812707dc` and `FUN_81271e94` are not it (the second reads
 fourth component into the flare sprite's size and writes nothing there). Until it is read, 2048's
 flicker is Omega's `0.2` and `1.0` by inheritance.
 
-HD's SPU law at exponent `1.0` is the same expression (`crates/mesh/shaders/spu_light.wesl`), so the
+HD's SPU law at exponent `1.0` is the same expression (`crates/mesh-render/shaders/spu_light.wesl`), so the
 record and the falloff need no new term; what differs from HD is the colour, the range and the
 receivers.
 
