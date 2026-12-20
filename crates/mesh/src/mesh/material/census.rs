@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use super::Model;
+use crate::mesh::Model;
 
 /// A draw whose vertices carry more than one material.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -21,7 +21,7 @@ impl Model {
     /// empty when each draw is one material.
     #[must_use]
     pub fn mixed_material_draws(&self) -> Vec<MixedDraw> {
-        let lists: [(&'static str, &[super::DrawCall]); 3] = [
+        let lists: [(&'static str, &[crate::mesh::DrawCall]); 3] = [
             ("opaque", &self.draws),
             ("cutout", &self.alpha_tested_draws),
             ("transparent", &self.transparent_draws),
@@ -106,16 +106,16 @@ mod tests {
     fn model(slots: [u32; 2]) -> Model {
         let mut model = Model::none("two vertices");
         for word in slots {
-            model.vertices.push(super::super::GpuVertex {
+            model.vertices.push(crate::mesh::GpuVertex {
                 slots: word,
                 ..bytemuck::Zeroable::zeroed()
             });
         }
         model.indices = vec![0, 1];
-        model.draws.push(super::super::DrawCall {
+        model.draws.push(super::crate::mesh::DrawCall {
             range: 0..2,
             texture: None,
-            bounds: super::super::Bounds {
+            bounds: crate::mesh::Bounds {
                 centre: [0.0; 3],
                 radius: 0.0,
             },

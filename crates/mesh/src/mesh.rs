@@ -1273,8 +1273,8 @@ pub use light_bound::{LightBound, Overlap, pack_quake, unpack_quake};
 pub mod texlod_code;
 pub mod texture_offer;
 
-mod material_census;
-pub use material_census::MixedDraw;
+mod material;
+pub use material::{Material, MixedDraw, Reflection, Surface, ZoneRole};
 
 mod draw_call;
 pub use draw_call::{Bounds, DrawCall};

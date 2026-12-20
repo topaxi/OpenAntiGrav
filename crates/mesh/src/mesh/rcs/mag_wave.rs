@@ -24,6 +24,7 @@
 //! `k`, `Colour` and the rate (1, read) in the material's glow-table entry.
 //! The material's `ADD_SECOND` is cleared: its second texture is not a glow.
 
+use crate::mesh::material::{Material, Surface, encode};
 use std::sync::Arc;
 
 use oag_rcs::{rcsmaterial, rcsmodel};
@@ -144,13 +145,14 @@ pub(super) fn mag_wave(
         } else {
             None
         };
-        let layer = Emissive {
-            tint: [colour.value[0], colour.value[1], colour.value[2]],
-            offset: floor.as_ref().map_or(0.0, |f| f.2),
-            scale: scale.value[0],
-            rate: 1.0,
-            program: [0.0; 2],
-        };
+        let layer = encode::row(
+            &Material::of(Surface::MagWave {
+                colour: [colour.value[0], colour.value[1], colour.value[2]],
+                floor: floor.as_ref().map_or(0.0, |f| f.2),
+                scale: scale.value[0],
+            })
+            .at(1.0),
+        );
         let index = table.iter().position(|seen| *seen == layer).or_else(|| {
             (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
                 table.push(layer);

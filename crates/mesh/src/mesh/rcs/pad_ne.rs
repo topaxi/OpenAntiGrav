@@ -20,6 +20,7 @@
 //! hash (`diffuse_normal_specular`, 37 paths, `emissive`'s own table of
 //! normal-map samplers) is a different program and is not read here.
 
+use crate::mesh::material::{Material, Surface, encode};
 use std::sync::Arc;
 
 use oag_rcs::{rcsmaterial, rcsmodel};
@@ -124,13 +125,9 @@ pub(super) fn pad_ne(
             report.pad_ne_unread += 1;
             continue;
         };
-        let layer = Emissive {
-            tint: [colour.value[0], colour.value[1], colour.value[2]],
-            offset: 0.0,
-            scale: 1.0,
-            rate: 0.0,
-            program: [0.0; 2],
-        };
+        let layer = encode::row(&Material::of(Surface::PadNe {
+            colour: [colour.value[0], colour.value[1], colour.value[2]],
+        }));
         let index = table.iter().position(|seen| *seen == layer).or_else(|| {
             (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
                 table.push(layer);

@@ -58,6 +58,7 @@
 //! The hash is declared by six slots disc-wide, all Vineta K (both
 //! directions): `hd_refraction_census.rs @0x88a0df95`.
 
+use crate::mesh::material::{Material, Surface, encode};
 use oag_rcs::rcsmaterial::fragment::Program;
 use oag_rcs::{rcsmaterial, rcsmodel};
 
@@ -103,17 +104,12 @@ pub(super) fn layer(
     diffuse_colour: Option<f32>,
     picture_scale: f32,
 ) -> Emissive {
-    Emissive {
-        tint: weight,
-        offset: if picture {
-            1.0
-        } else {
-            diffuse_colour.unwrap_or(1.0)
-        },
-        scale: if picture { picture_scale } else { 2.0 },
-        rate: f32::from(u8::from(picture)),
-        program: [0.0; 2],
-    }
+    encode::row(&Material::of(Surface::Refraction {
+        weight,
+        picture,
+        diffuse_colour,
+        picture_scale,
+    }))
 }
 
 /// The entry's index in `table`, adding it when new; `None` when the table is full.

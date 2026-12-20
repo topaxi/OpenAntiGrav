@@ -227,6 +227,16 @@ fn reach(circuit: &str) -> Option<Reach> {
             report.variants_unshipped,
             report.variant_chunks_missed
         );
+        if let Some(out) = std::env::var_os("OAG_DIGEST_OUT") {
+            use std::io::Write as _;
+            let mut file = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(out)
+                .expect("the digest file opens");
+            writeln!(file, "textured {path} {:016x}", model.shader_bytes_digest())
+                .expect("digest line");
+        }
         assert_eq!(
             model.mixed_material_draws(),
             vec![],

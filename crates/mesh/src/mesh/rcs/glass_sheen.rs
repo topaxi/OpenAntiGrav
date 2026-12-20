@@ -97,6 +97,7 @@
 //! table, as the magstrip floor carries its own. The reflection tint
 //! (`paraboloidReflectionTex`) is still left out: no probe exists here.
 
+use crate::mesh::material::{Material, Surface, encode};
 use oag_rcs::rcsmodel;
 use oag_rcs::{rcsmaterial, rcsmaterial::fragment};
 
@@ -130,13 +131,9 @@ pub(super) fn bias(model: &rcsmodel::Model, packed: &mut [u32], table: &mut Vec<
         let Some(c) = material.parameters.iter().find(|p| p.hash == RAMP_BIAS) else {
             continue;
         };
-        let layer = Emissive {
-            tint: [0.0; 3],
-            offset: c.value[0],
-            scale: 1.0,
-            rate: 0.0,
-            program: [0.0; 2],
-        };
+        let layer = encode::row(&Material::of(Surface::GlassSheen {
+            constant: c.value[0],
+        }));
         let index = table.iter().position(|seen| *seen == layer).or_else(|| {
             (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
                 table.push(layer);

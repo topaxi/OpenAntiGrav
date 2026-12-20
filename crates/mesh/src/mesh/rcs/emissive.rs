@@ -28,6 +28,7 @@
 //! without a clock still has a glow to draw. What it does *not* do is scroll
 //! one it has no rate for; see the three populations below.
 
+use crate::mesh::material::{Material, Surface, encode};
 use oag_rcs::{rcsmaterial, rcsmodel};
 
 use crate::mesh::{Emissive, ModelTexture, slots};
@@ -384,13 +385,14 @@ pub(super) fn emissive(
             (Some(a), Some(b)) => (a.value[0], b.value[0], 1.0),
             _ => (0.0, 1.0, 0.0),
         };
-        let layer = Emissive {
-            tint,
-            offset,
-            scale,
-            rate,
-            program: [0.0; 2],
-        };
+        let layer = encode::row(
+            &Material::of(Surface::AddPicture {
+                tint,
+                offset,
+                scale,
+            })
+            .at(rate),
+        );
 
         let index = table.iter().position(|seen| *seen == layer).or_else(|| {
             // Past the shader's table the surface draws without its glow

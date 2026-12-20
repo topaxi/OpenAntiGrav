@@ -13,13 +13,14 @@
 //! coordinate built from the first UV set and admits lightmapped slots only, while the caps
 //! scroll `Uv2` and ship ambient, lightmapped and vertex-lit programs.
 
+use crate::mesh::material::{Material, Surface, encode};
 use std::sync::Arc;
 
 use oag_rcs::rcsmaterial::fragment::{Instruction, Program, Source};
 use oag_rcs::rcsmaterial::{self, vertex};
 use oag_rcs::rcsmodel;
 
-use crate::mesh::{Emissive, PROGRAM_CAP_SCROLL, TextureSlots, slots};
+use crate::mesh::{Emissive, TextureSlots, slots};
 
 use super::emissive::EMISSIVE_LIMIT;
 use super::skin::decode_texture;
@@ -129,13 +130,7 @@ pub(super) fn cap_scroll(
                 && thirds.get(slot).is_none_or(Option::is_none)
         };
         let word = packed.get_mut(slot).filter(|w| free(w));
-        let entry = rate.map(|rate| Emissive {
-            tint: [1.0; 3],
-            offset: 0.0,
-            scale: rate,
-            rate: 0.0,
-            program: [PROGRAM_CAP_SCROLL, 0.0],
-        });
+        let entry = rate.map(|rate| encode::row(&Material::of(Surface::CapScroll { rate })));
         let index = entry.filter(|_| word.is_some()).and_then(|entry| {
             table.iter().position(|e| *e == entry).or_else(|| {
                 (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
@@ -163,5 +158,5 @@ pub(super) fn is_cap(roles: u32, table: &[Emissive]) -> bool {
     slots::material_index(roles)
         .checked_sub(1)
         .and_then(|i| table.get(i as usize))
-        .is_some_and(|e| e.program[0] == PROGRAM_CAP_SCROLL)
+        .is_some_and(|e| encode::is_program(e, encode::Program::CapScroll))
 }

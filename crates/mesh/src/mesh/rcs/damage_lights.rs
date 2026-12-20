@@ -24,9 +24,10 @@
 //! it a cell reads, so this draws the undamaged blue the original shows.
 //!
 //! The textures ride in the bindings the magstrips use (`blue` third, the mask
-//! fourth); the role is [`slots::MAG_WAVE`] with [`DAMAGE_LIGHTS_RATE`] in the
+//! fourth); the role is [`slots::MAG_WAVE`] with the damage-lights rate code (`mesh::material::encode`) in the
 //! glow entry's rate, which no magstrip entry carries.
 
+use crate::mesh::material::{Material, Surface, encode};
 use std::sync::Arc;
 
 use oag_rcs::{rcsmaterial, rcsmodel};
@@ -48,9 +49,6 @@ const COLOUR: u32 = 0xef18_f362;
 /// `time`.
 const TIME: u32 = 0x906b_67ba;
 
-/// The glow entry's `rate` that tells the shader this is a damage-lights material.
-/// Between water's `2` and [`crate::mesh::ZONE_EXEMPT_RATE`], so no other test reads it.
-pub const DAMAGE_LIGHTS_RATE: f32 = 3.0;
 /// `K`, chosen (see the module doc).
 pub(super) const DAMAGE_STATE: f32 = 6.0;
 /// The coordinate shift per unit of `K`, a literal of the microcode.
@@ -115,13 +113,11 @@ pub(super) fn damage_lights(
             report.damage_lights_unread += 1;
             continue;
         };
-        let entry = Emissive {
-            tint: [colour.value[0], colour.value[1], colour.value[2]],
-            offset: SCROLL_RATE,
-            scale: STATE_STEP * DAMAGE_STATE,
-            rate: DAMAGE_LIGHTS_RATE,
-            program: [0.0; 2],
-        };
+        let entry = encode::row(&Material::of(Surface::DamageLights {
+            colour: [colour.value[0], colour.value[1], colour.value[2]],
+            scroll_rate: SCROLL_RATE,
+            state_scale: STATE_STEP * DAMAGE_STATE,
+        }));
         let index = table.iter().position(|seen| *seen == entry).or_else(|| {
             (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
                 table.push(entry);

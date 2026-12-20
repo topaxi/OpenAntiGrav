@@ -36,6 +36,7 @@
 //! linear domain the albedo textures are sampled in; the program's own specular
 //! term is left to the generic one.
 
+use crate::mesh::material::{Material, Surface, encode};
 use oag_rcs::rcsmaterial::fragment::Program;
 use oag_rcs::{rcsmaterial, rcsmodel};
 
@@ -129,17 +130,13 @@ pub(super) fn ice(
         let colours: Option<Vec<Emissive>> = COLOURS
             .iter()
             .map(|h| {
-                material
-                    .parameters
-                    .iter()
-                    .find(|p| p.hash == *h)
-                    .map(|p| Emissive {
+                material.parameters.iter().find(|p| p.hash == *h).map(|p| {
+                    encode::row(&Material::of(Surface::Constants {
                         tint: [p.value[0], p.value[1], p.value[2]],
                         offset: 0.0,
                         scale: 0.0,
-                        rate: 0.0,
-                        program: [0.0; 2],
-                    })
+                    }))
+                })
             })
             .collect();
         let (Some(colours), Some(snow), Some(mask)) = (
