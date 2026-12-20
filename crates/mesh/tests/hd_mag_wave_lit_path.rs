@@ -255,7 +255,7 @@ fn a_track_chunk_takes_the_stage_track_fog_and_a_scene_chunk_keeps_the_primary()
     let (device, queue) =
         pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
             .expect("requesting the device");
-    let at = |model: &Model, fog: mesh_render::TrackFog| {
+    let at = |model: &Model, fog: oag_mesh::mesh::TrackFog| {
         let mut scene = Scene::off();
         scene.light.enabled = 1.0;
         scene.fog = mesh_render::Fog::authored_exp2([0.0, 0.0, 1.0], 1000.0);
@@ -264,8 +264,8 @@ fn a_track_chunk_takes_the_stage_track_fog_and_a_scene_chunk_keeps_the_primary()
         scene.track_fog = fog;
         draw(&device, &queue, model, scene)
     };
-    let red = mesh_render::TrackFog::authored([1.0, 0.0, 0.0], 1000.0);
-    let primary = at(&model(false), mesh_render::TrackFog::NONE);
+    let red = oag_mesh::mesh::TrackFog::authored([1.0, 0.0, 0.0], 1000.0);
+    let primary = at(&model(false), oag_mesh::mesh::TrackFog::NONE);
     assert!(
         primary[2] > 200 && primary[0] < 40,
         "a scene chunk is the primary fog's blue: {primary:?}"
@@ -281,13 +281,13 @@ fn a_track_chunk_takes_the_stage_track_fog_and_a_scene_chunk_keeps_the_primary()
         "a scene chunk keeps the primary fog"
     );
     assert_eq!(
-        at(&track_model(), mesh_render::TrackFog::NONE),
+        at(&track_model(), oag_mesh::mesh::TrackFog::NONE),
         primary,
         "a track chunk with no Track fog authored keeps the primary fog"
     );
     let clear = at(
         &track_model(),
-        mesh_render::TrackFog::authored([0.0; 3], 0.0),
+        oag_mesh::mesh::TrackFog::authored([0.0; 3], 0.0),
     );
     assert!(
         clear[2] < 40 && clear != primary,

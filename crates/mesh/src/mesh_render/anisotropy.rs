@@ -5,7 +5,7 @@
 
 /// Anisotropic filtering level: the one texture-filtering knob modern
 /// renderers expose to a user. Mip generation itself always runs (see
-/// [`mip_chain`]) and is not a setting - every renderer just does it.
+/// [`crate::mesh::mip_chain`]) and is not a setting - every renderer just does it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Anisotropy {
     Off,

@@ -39,10 +39,11 @@
 
 use std::sync::Arc;
 
+use oag_mesh::mesh::texlod_code::TEXLOD_CODE_OFFSET;
 use oag_mesh::mesh::{
     BlockFormat, Bounds, DrawCall, GpuVertex, Model, ModelTexture, Ps2TextureSet, Texels, slots,
 };
-use oag_mesh::mesh_render::texlod::{PSP_TEXLOD_FRAME, TEXLOD_CODE_OFFSET};
+use oag_mesh::mesh_render::texlod::PSP_TEXLOD_FRAME;
 use oag_mesh::mesh_render::{self, Anisotropy, Scene, TextureDetail, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;

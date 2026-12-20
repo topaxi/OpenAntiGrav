@@ -1251,8 +1251,7 @@ pub fn embedded_texture_slots(data: &[u8]) -> Result<TextureSlots> {
                     )
                 };
                 let lod = lods.get(index).copied().flatten();
-                texture.lod_code =
-                    crate::mesh_render::texlod::texlod_vertex_code(lod, texture.width);
+                texture.lod_code = texlod_code::texlod_vertex_code(lod, texture.width);
                 std::sync::Arc::new(texture)
             })
         })
@@ -1265,9 +1264,13 @@ pub use ps2_textures::{Ps2TextureSet, resolve_texture_slots};
 mod blend;
 pub use blend::{Blend, BlendFactor, BlendTerm};
 
+mod track_fog;
+pub use track_fog::TrackFog;
+
 mod light_bound;
 pub use light_bound::{LightBound, pack_quake, unpack_quake};
 
+pub mod texlod_code;
 pub mod texture_offer;
 
 mod draw_call;
@@ -1278,6 +1281,7 @@ mod model_texture;
 pub use model_texture::UploadedTexture;
 pub use model_texture::{
     BlockFormat, GnfCounts, GnfForm, ModelTexture, Texels, TextureSlots, assign_lod_codes,
+    mip_chain,
 };
 
 mod flame;

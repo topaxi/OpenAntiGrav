@@ -760,10 +760,10 @@ fn a_zone_hull_tint_cross_fades_with_the_stage() {
 fn the_track_fog_reaches_a_chunk_only_where_the_title_asks_for_it() {
     let mut grade = grade();
     grade.show_stage(1);
-    assert_eq!(grade.track_fog(), mesh_render::TrackFog::NONE);
+    assert_eq!(grade.track_fog(), oag_mesh::mesh::TrackFog::NONE);
     let grade = grade.with_track_fog(true);
     assert_eq!(
         grade.track_fog(),
-        mesh_render::TrackFog::authored([1.8, 0.141_176, 0.007_059], 0.001_5)
+        oag_mesh::mesh::TrackFog::authored([1.8, 0.141_176, 0.007_059], 0.001_5)
     );
 }

@@ -45,7 +45,7 @@ pub struct Caustic {
     /// The second fog of the batches that take one (`slots::SECOND_FOG`), and, towards black,
     /// of their caustic pass: the underwater fog a loader reads off the title. `None` keeps the
     /// circuit's fog.
-    pub underwater_fog: Option<crate::mesh_render::TrackFog>,
+    pub underwater_fog: Option<crate::mesh::TrackFog>,
 }
 
 /// The frame drawn at world time `seconds`: `(int)(seconds * 30) & 0xf`.

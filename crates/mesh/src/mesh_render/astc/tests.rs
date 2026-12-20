@@ -189,7 +189,7 @@ fn a_miss_is_queued_encoded_and_found_by_the_next_load() {
         .decode_level(&source, 16, 16)
         .expect("BC1 decodes")
         .into_flattened();
-    let chain = crate::mesh_render::texture::mip_chain(16, 16, &rgba);
+    let chain = crate::mesh::mip_chain(16, 16, &rgba);
     for (level, (width, height, texels)) in chain.iter().take(levels).enumerate() {
         assert_eq!(
             entry[level],

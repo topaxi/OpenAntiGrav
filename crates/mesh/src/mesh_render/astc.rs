@@ -422,7 +422,7 @@ fn encode_job(job: &Job, encode: fn(u32, u32, &[u8]) -> Option<Vec<u8>>) -> Opti
         .format
         .decode_level(&job.source, job.width, job.height)?
         .into_flattened();
-    let mut chain = super::texture::mip_chain(job.width, job.height, &rgba);
+    let mut chain = crate::mesh::mip_chain(job.width, job.height, &rgba);
     chain.truncate(job.levels);
     let levels = chain
         .iter()

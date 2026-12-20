@@ -873,17 +873,17 @@ impl ZoneGrade {
 
     /// The Track fog this stage authors, taken by a track-flagged chunk
     /// (`docs/ghidra/functions/ps3-hdfury-eu/zone-plain-chunks.md`, "The fog pick").
-    /// [`mesh_render::TrackFog::NONE`] where the table names none or the title has no
+    /// [`oag_mesh::mesh::TrackFog::NONE`] where the table names none or the title has no
     /// [`oag_title::ZoneFrame::track_fog`], so those chunks keep [`Self::fog`].
     #[must_use]
-    pub fn track_fog(&self) -> mesh_render::TrackFog {
+    pub fn track_fog(&self) -> oag_mesh::mesh::TrackFog {
         if !self.track_fog {
-            return mesh_render::TrackFog::NONE;
+            return oag_mesh::mesh::TrackFog::NONE;
         }
         let palette = self.palette();
         match (palette.track_fog_colour, palette.track_fog_density) {
-            (Some(colour), Some(density)) => mesh_render::TrackFog::authored(colour, density),
-            _ => mesh_render::TrackFog::NONE,
+            (Some(colour), Some(density)) => oag_mesh::mesh::TrackFog::authored(colour, density),
+            _ => oag_mesh::mesh::TrackFog::NONE,
         }
     }
 

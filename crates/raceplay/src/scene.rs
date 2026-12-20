@@ -121,7 +121,7 @@ pub struct Scene {
     /// [`crate::Loaded::authored_fog`].
     authored_fog: Option<mesh_render::Fog>,
     /// The track model's second fog ([`oag_mesh::mesh::caustic_pass::Caustic::underwater_fog`]).
-    underwater_fog: mesh_render::TrackFog,
+    underwater_fog: oag_mesh::mesh::TrackFog,
     /// The Zone colour grade laid over the two above, stage by stage -
     /// `None` outside Zone and on a title shipping no stage table. Held here
     /// rather than in `oag_gameplay::World` deliberately: nothing in the
@@ -923,7 +923,7 @@ impl Scene {
         let underwater_fog = track_model
             .caustic
             .underwater_fog
-            .unwrap_or(mesh_render::TrackFog::NONE);
+            .unwrap_or(oag_mesh::mesh::TrackFog::NONE);
         oag_assets::load_trace::phase("scene: track drawable");
         let mut track = Drawable::new(
             device,
