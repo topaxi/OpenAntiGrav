@@ -112,8 +112,9 @@ fn vertex_keeps_own_light(carried: u32, rows: &super::Emissives) -> bool {
     }
     let row = (carried >> slots::MATERIAL_SHIFT) & slots::MATERIAL_MASK;
     let program = rows.scale[row as usize][2];
-    let relit = |code: f32| (program - code).abs() < 0.5;
-    carried & slots::ICE == 0 && !relit(Program::Billboard.lane()) && !relit(Program::Water.lane())
+    carried & slots::ICE == 0
+        && !Program::Billboard.reads(program)
+        && !Program::Water.reads(program)
 }
 
 /// Whether any vertex of `model` carries a tangent (`GpuVertex::tangent`'s `xyz` bytes not all
@@ -151,7 +152,7 @@ pub(super) fn weapon_glow_rows(model: &Model) -> bool {
 fn glow_in(rows: &super::Emissives) -> bool {
     rows.scale
         .iter()
-        .any(|row| (row[2] - Program::WeaponGlow.lane()).abs() < 0.5)
+        .any(|row| Program::WeaponGlow.reads(row[2]))
 }
 
 /// The values of `bindings.wesl`'s program mask (`program_codes`, low 32 bits, and
