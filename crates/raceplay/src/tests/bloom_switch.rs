@@ -80,22 +80,27 @@ fn draw(
     target: &wgpu::Texture,
 ) -> Vec<u8> {
     scene.render_viewports(
-        device,
-        queue,
-        &target.create_view(&Default::default()),
+        Gpu {
+            device,
+            queue,
+            view: &target.create_view(&Default::default()),
+        },
         race,
         AREA,
-        Fov::AUTHORED,
-        true,
-        true,
-        None,
-        Shadows::Off,
-        &[],
+        ViewSettings {
+            fov: Fov::AUTHORED,
+            cull: true,
+            pvs_cull: true,
+            anim_seconds: None,
+            shadows: Shadows::Off,
+            camera_jitter: None,
+            zone_spectrum: &[],
+            portal: None,
+        },
         WindowEffects {
             motion_blur: MotionBlur::Off,
             ..WindowEffects::default()
         },
-        &mut [],
     );
     pixels(device, queue, target)
 }

@@ -185,6 +185,7 @@ fn draw_window(
         window,
         shadows,
         shared,
+        None,
         WindowEffects::default(),
     );
 }
@@ -198,26 +199,36 @@ fn draw_window_with(
     window: usize,
     shadows: Shadows,
     shared: bool,
+    camera_jitter: Option<u32>,
     effects: WindowEffects<'_>,
 ) {
     let mut encoder = device.create_command_encoder(&Default::default());
     scene.render_window(
-        device,
-        queue,
-        &mut encoder,
-        target,
+        Encoding {
+            gpu: Gpu {
+                device,
+                queue,
+                view: target,
+            },
+            encoder: &mut encoder,
+        },
         race,
-        window,
-        (0.0, 0.0, 64.0, 64.0),
-        Fov::AUTHORED,
-        true,
-        true,
-        None,
-        shadows,
-        &[],
-        shared,
+        Placement {
+            window,
+            area: (0.0, 0.0, 64.0, 64.0),
+            shared,
+        },
+        ViewSettings {
+            fov: Fov::AUTHORED,
+            cull: true,
+            pvs_cull: true,
+            anim_seconds: None,
+            shadows,
+            camera_jitter,
+            zone_spectrum: &[],
+            portal: None,
+        },
         effects,
-        &mut [],
     );
     queue.submit(Some(encoder.finish()));
     assert_eq!(
@@ -406,9 +417,9 @@ fn each_window_keeps_the_history_of_its_own_camera() {
                 window,
                 Shadows::Original,
                 window > 0,
+                Some(phases),
                 WindowEffects {
                     motion_blur: oag_display::display::MotionBlur::Medium,
-                    camera_jitter: Some(phases),
                     ..Default::default()
                 },
             );

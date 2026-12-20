@@ -22,22 +22,27 @@ fn draw(
     // frame is what lets a split's commands wait for that one submission.
     let frame = oag_gpu::split_finish::Frame::open();
     scene.render_viewports(
-        device,
-        queue,
-        &target.create_view(&Default::default()),
+        Gpu {
+            device,
+            queue,
+            view: &target.create_view(&Default::default()),
+        },
         race,
         AREA,
-        Fov::AUTHORED,
-        true,
-        true,
-        None,
-        Shadows::Original,
-        &[],
+        ViewSettings {
+            fov: Fov::AUTHORED,
+            cull: true,
+            pvs_cull: true,
+            anim_seconds: None,
+            shadows: Shadows::Original,
+            camera_jitter: None,
+            zone_spectrum: &[],
+            portal: None,
+        },
         WindowEffects {
             motion_blur: blur,
             ..WindowEffects::default()
         },
-        &mut [],
     );
     let mut encoder = device.create_command_encoder(&Default::default());
     scene.composite_bloom(&mut encoder, &target.create_view(&Default::default()), AREA);

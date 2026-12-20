@@ -88,26 +88,35 @@ pub(super) fn run(probe: Probe<'_>) {
                     label: Some("race bench window"),
                 });
                 scene.render_window(
-                    device,
-                    queue,
-                    &mut encoder,
-                    view,
+                    oag_raceplay::Encoding {
+                        gpu: oag_raceplay::Gpu {
+                            device,
+                            queue,
+                            view,
+                        },
+                        encoder: &mut encoder,
+                    },
                     race,
-                    window,
-                    viewport,
-                    options.fov,
-                    options.frustum_culling,
-                    options.pvs_culling,
-                    options.anim_seconds,
-                    options.shadows,
-                    spectrum,
-                    shared,
+                    oag_raceplay::Placement {
+                        window,
+                        area: viewport,
+                        shared,
+                    },
+                    oag_raceplay::ViewSettings {
+                        fov: options.fov,
+                        cull: options.frustum_culling,
+                        pvs_cull: options.pvs_culling,
+                        anim_seconds: options.anim_seconds,
+                        shadows: options.shadows,
+                        camera_jitter,
+                        zone_spectrum: spectrum,
+                        portal: None,
+                    },
                     oag_raceplay::WindowEffects {
                         motion_blur: options.motion_blur,
-                        camera_jitter,
+                        view_timers: own,
                         ..Default::default()
                     },
-                    own,
                 );
                 shared |= count > 0;
                 queue.submit(Some(encoder.finish()));
@@ -116,23 +125,28 @@ pub(super) fn run(probe: Probe<'_>) {
         }
         if split {
             scene.render_viewports(
-                device,
-                queue,
-                view,
+                oag_raceplay::Gpu {
+                    device,
+                    queue,
+                    view,
+                },
                 race,
                 viewport,
-                options.fov,
-                options.frustum_culling,
-                options.pvs_culling,
-                options.anim_seconds,
-                options.shadows,
-                spectrum,
+                oag_raceplay::ViewSettings {
+                    fov: options.fov,
+                    cull: options.frustum_culling,
+                    pvs_cull: options.pvs_culling,
+                    anim_seconds: options.anim_seconds,
+                    shadows: options.shadows,
+                    camera_jitter,
+                    zone_spectrum: spectrum,
+                    portal: None,
+                },
                 oag_raceplay::WindowEffects {
                     motion_blur: options.motion_blur,
-                    camera_jitter,
+                    view_timers: timers,
                     ..Default::default()
                 },
-                timers,
             );
             return;
         }

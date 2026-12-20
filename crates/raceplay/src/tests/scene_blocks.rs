@@ -40,19 +40,24 @@ fn two_views_leave_a_block_each_holding_their_own_eye() {
     let mut race = race_with_a_grid();
     assert_eq!(race.set_viewport_count(2), 2, "the grid fields two craft");
     scene.render_viewports(
-        &device,
-        &queue,
-        &view,
+        Gpu {
+            device: &device,
+            queue: &queue,
+            view: &view,
+        },
         &race,
         (0.0, 0.0, 64.0, 64.0),
-        Fov::AUTHORED,
-        true,
-        true,
-        None,
-        Shadows::Off,
-        &[],
-        crate::scene::WindowEffects::default(),
-        &mut [],
+        ViewSettings {
+            fov: Fov::AUTHORED,
+            cull: true,
+            pvs_cull: true,
+            anim_seconds: None,
+            shadows: Shadows::Off,
+            camera_jitter: None,
+            zone_spectrum: &[],
+            portal: None,
+        },
+        WindowEffects::default(),
     );
     let eye_of = |slot| {
         race.view.set_viewpoint(&race.core, slot);
@@ -240,19 +245,24 @@ fn the_flame_surfaces_and_shields_read_each_views_eye() {
     let mut race = race_with_a_grid();
     assert_eq!(race.set_viewport_count(2), 2, "the grid fields two craft");
     scene.render_viewports(
-        &device,
-        &queue,
-        &view,
+        Gpu {
+            device: &device,
+            queue: &queue,
+            view: &view,
+        },
         &race,
         (0.0, 0.0, 64.0, 64.0),
-        Fov::AUTHORED,
-        true,
-        true,
-        None,
-        Shadows::Off,
-        &[],
-        crate::scene::WindowEffects::default(),
-        &mut [],
+        ViewSettings {
+            fov: Fov::AUTHORED,
+            cull: true,
+            pvs_cull: true,
+            anim_seconds: None,
+            shadows: Shadows::Off,
+            camera_jitter: None,
+            zone_spectrum: &[],
+            portal: None,
+        },
+        WindowEffects::default(),
     );
     for slot in 0..2 {
         race.view.set_viewpoint(&race.core, slot);
@@ -284,19 +294,24 @@ fn the_flame_surfaces_close_on_the_circuits_output_scale() {
     let view = target(&device);
     let race = race_with_a_grid();
     scene.render_viewports(
-        &device,
-        &queue,
-        &view,
+        Gpu {
+            device: &device,
+            queue: &queue,
+            view: &view,
+        },
         &race,
         (0.0, 0.0, 64.0, 64.0),
-        Fov::AUTHORED,
-        true,
-        true,
-        None,
-        Shadows::Off,
-        &[],
-        crate::scene::WindowEffects::default(),
-        &mut [],
+        ViewSettings {
+            fov: Fov::AUTHORED,
+            cull: true,
+            pvs_cull: true,
+            anim_seconds: None,
+            shadows: Shadows::Off,
+            camera_jitter: None,
+            zone_spectrum: &[],
+            portal: None,
+        },
+        WindowEffects::default(),
     );
     let flame = scene.scene_block(&device, &queue, 0, SceneKind::Flame);
     let circuit = scene.scene_block(&device, &queue, 0, SceneKind::Circuit);
@@ -325,19 +340,24 @@ fn an_imposed_flame_clock_reaches_the_flame_surfaces_alone() {
     let imposed = 122.472_f32;
     race.view.flame_seconds = Some(imposed);
     scene.render_viewports(
-        &device,
-        &queue,
-        &view,
+        Gpu {
+            device: &device,
+            queue: &queue,
+            view: &view,
+        },
         &race,
         (0.0, 0.0, 64.0, 64.0),
-        Fov::AUTHORED,
-        true,
-        true,
-        None,
-        Shadows::Off,
-        &[],
-        crate::scene::WindowEffects::default(),
-        &mut [],
+        ViewSettings {
+            fov: Fov::AUTHORED,
+            cull: true,
+            pvs_cull: true,
+            anim_seconds: None,
+            shadows: Shadows::Off,
+            camera_jitter: None,
+            zone_spectrum: &[],
+            portal: None,
+        },
+        WindowEffects::default(),
     );
     let flame = scene.scene_block(&device, &queue, 0, SceneKind::Flame);
     let circuit = scene.scene_block(&device, &queue, 0, SceneKind::Circuit);
@@ -374,19 +394,24 @@ fn a_lit_shield_shell_reads_the_crafts_light_with_the_flames_clock() {
     let view = target(&device);
     let race = race_with_a_grid();
     scene.render_viewports(
-        &device,
-        &queue,
-        &view,
+        Gpu {
+            device: &device,
+            queue: &queue,
+            view: &view,
+        },
         &race,
         (0.0, 0.0, 64.0, 64.0),
-        Fov::AUTHORED,
-        true,
-        true,
-        None,
-        Shadows::Off,
-        &[],
-        crate::scene::WindowEffects::default(),
-        &mut [],
+        ViewSettings {
+            fov: Fov::AUTHORED,
+            cull: true,
+            pvs_cull: true,
+            anim_seconds: None,
+            shadows: Shadows::Off,
+            camera_jitter: None,
+            zone_spectrum: &[],
+            portal: None,
+        },
+        WindowEffects::default(),
     );
     let shield = scene.scene_block(&device, &queue, 0, SceneKind::Shield);
     let craft = scene.scene_block(&device, &queue, 0, SceneKind::Ship);
@@ -419,19 +444,24 @@ fn a_lit_shield_shell_without_a_rig_reads_the_flames_block() {
     let view = target(&device);
     let race = race_with_a_grid();
     scene.render_viewports(
-        &device,
-        &queue,
-        &view,
+        Gpu {
+            device: &device,
+            queue: &queue,
+            view: &view,
+        },
         &race,
         (0.0, 0.0, 64.0, 64.0),
-        Fov::AUTHORED,
-        true,
-        true,
-        None,
-        Shadows::Off,
-        &[],
-        crate::scene::WindowEffects::default(),
-        &mut [],
+        ViewSettings {
+            fov: Fov::AUTHORED,
+            cull: true,
+            pvs_cull: true,
+            anim_seconds: None,
+            shadows: Shadows::Off,
+            camera_jitter: None,
+            zone_spectrum: &[],
+            portal: None,
+        },
+        WindowEffects::default(),
     );
     assert_eq!(
         bytemuck::bytes_of(&scene.scene_block(&device, &queue, 0, SceneKind::Shield)),

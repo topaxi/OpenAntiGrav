@@ -53,10 +53,11 @@ mod weapon_quads;
 mod wreck;
 mod zone_end;
 
+pub use frame::ViewSettings;
 use frame::{depth_texture, msaa_color_texture};
 use motion::Attachments;
 pub(super) use scratch::Scratch;
-pub use viewports::WindowEffects;
+pub use viewports::{Encoding, Gpu, Placement, WindowEffects};
 
 /// Counts of the frame's camera-independent work, one each per frame that
 /// did it: a split screen's first view does it and later views must not.

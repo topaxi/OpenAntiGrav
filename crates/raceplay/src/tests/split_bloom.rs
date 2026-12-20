@@ -30,19 +30,24 @@ fn target(device: &wgpu::Device) -> wgpu::TextureView {
 
 fn draw(gpu: &(wgpu::Device, wgpu::Queue), scene: &Scene, view: &wgpu::TextureView, race: &Race) {
     scene.render_viewports(
-        &gpu.0,
-        &gpu.1,
-        view,
+        Gpu {
+            device: &gpu.0,
+            queue: &gpu.1,
+            view,
+        },
         race,
         (0.0, 0.0, 64.0, 64.0),
-        Fov::AUTHORED,
-        true,
-        true,
-        None,
-        Shadows::Original,
-        &[],
+        ViewSettings {
+            fov: Fov::AUTHORED,
+            cull: true,
+            pvs_cull: true,
+            anim_seconds: None,
+            shadows: Shadows::Original,
+            camera_jitter: None,
+            zone_spectrum: &[],
+            portal: None,
+        },
         WindowEffects::default(),
-        &mut [],
     );
 }
 

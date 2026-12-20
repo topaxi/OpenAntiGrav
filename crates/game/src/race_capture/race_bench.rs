@@ -231,23 +231,28 @@ pub(super) fn run(stem: &std::path::Path, rig: Rig<'_>) -> Result<()> {
             // Records and submits inside the call; the empty submission below
             // only names the point the frame-in-flight window waits on.
             stats = scene.render_viewports(
-                device,
-                queue,
-                view,
+                oag_raceplay::Gpu {
+                    device,
+                    queue,
+                    view,
+                },
                 race,
                 viewport,
-                options.fov,
-                options.frustum_culling,
-                options.pvs_culling,
-                options.anim_seconds,
-                options.shadows,
-                &spectrum,
+                oag_raceplay::ViewSettings {
+                    fov: options.fov,
+                    cull: options.frustum_culling,
+                    pvs_cull: options.pvs_culling,
+                    anim_seconds: options.anim_seconds,
+                    shadows: options.shadows,
+                    camera_jitter,
+                    zone_spectrum: &spectrum,
+                    portal: None,
+                },
                 oag_raceplay::WindowEffects {
                     motion_blur: options.motion_blur,
-                    camera_jitter,
+                    view_timers: &mut timers,
                     ..Default::default()
                 },
-                &mut timers,
             );
         } else {
             let mut frame_encoder =

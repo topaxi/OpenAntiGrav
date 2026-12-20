@@ -32,22 +32,31 @@ fn frame((device, queue): (&wgpu::Device, &wgpu::Queue), scene: &Scene, race: &R
     for index in 0..race.windows().len() {
         let mut encoder = device.create_command_encoder(&Default::default());
         scene.render_window(
-            device,
-            queue,
-            &mut encoder,
-            &view,
+            Encoding {
+                gpu: Gpu {
+                    device,
+                    queue,
+                    view: &view,
+                },
+                encoder: &mut encoder,
+            },
             race,
-            index,
-            AREA,
-            Fov::AUTHORED,
-            true,
-            true,
-            None,
-            Shadows::Off,
-            &[],
-            index > 0,
+            Placement {
+                window: index,
+                area: AREA,
+                shared: index > 0,
+            },
+            ViewSettings {
+                fov: Fov::AUTHORED,
+                cull: true,
+                pvs_cull: true,
+                anim_seconds: None,
+                shadows: Shadows::Off,
+                camera_jitter: None,
+                zone_spectrum: &[],
+                portal: None,
+            },
             WindowEffects::default(),
-            &mut [],
         );
         queue.submit(Some(encoder.finish()));
     }
