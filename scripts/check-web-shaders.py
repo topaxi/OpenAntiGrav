@@ -136,7 +136,7 @@ def collect_modules(build: bool) -> dict[str, str]:
         if message.get("reason") != "build-script-executed":
             continue
         # `package_id` is `path+file:///...#oag-mesh-render@0.1.0` or `... oag-mesh-render 0.1.0 (...)`.
-        found = re.search(r"(oag-[a-z0-9]+)", message["package_id"].split("#")[-1])
+        found = re.search(r"(oag-[a-z0-9-]+?)(?:[@ ]|$)", message["package_id"].split("#")[-1])
         if not found or found.group(1) not in wanted:
             continue
         for artifact in sorted(Path(message["out_dir"]).glob("*.wgsl")):

@@ -41,7 +41,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-CRATES = ("game", "raceplay", "sound", "ui", "ui-screens", "hud", "mesh")
+CRATES = ("game", "raceplay", "sound", "ui", "ui-screens", "hud", "mesh", "mesh-render")
 
 TOKENS = (
     "open_source(",
