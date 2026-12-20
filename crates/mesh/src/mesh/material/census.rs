@@ -112,7 +112,7 @@ mod tests {
             });
         }
         model.indices = vec![0, 1];
-        model.draws.push(super::crate::mesh::DrawCall {
+        model.draws.push(crate::mesh::DrawCall {
             range: 0..2,
             texture: None,
             bounds: crate::mesh::Bounds {

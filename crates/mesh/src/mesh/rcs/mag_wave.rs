@@ -145,14 +145,14 @@ pub(super) fn mag_wave(
         } else {
             None
         };
-        let layer = encode::row(
-            &Material::of(Surface::MagWave {
-                colour: [colour.value[0], colour.value[1], colour.value[2]],
-                floor: floor.as_ref().map_or(0.0, |f| f.2),
-                scale: scale.value[0],
-            })
-            .at(1.0),
-        );
+        let looks = Material::of(Surface::MagWave {
+            colour: [colour.value[0], colour.value[1], colour.value[2]],
+            floor: floor.as_ref().map_or(0.0, |f| f.2),
+            scale: scale.value[0],
+            looped: is_loop,
+        })
+        .at(1.0);
+        let layer = encode::row(&looks);
         let index = table.iter().position(|seen| *seen == layer).or_else(|| {
             (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
                 table.push(layer);
@@ -172,10 +172,7 @@ pub(super) fn mag_wave(
         wave[slot] = Some(w_tex);
         if let Some(word) = packed.get_mut(slot) {
             *word &= slots::ROLE_MASK & !slots::ADD_SECOND;
-            *word |= slots::MAG_WAVE;
-            if is_loop {
-                *word |= slots::MAG_LOOP;
-            }
+            *word |= encode::roles(&looks);
             *word |= u32::try_from(index + 1).unwrap_or(0) << slots::MATERIAL_SHIFT;
         }
         super::census::claim(slot, "mag_wave", super::census::Outcome::Drawn);

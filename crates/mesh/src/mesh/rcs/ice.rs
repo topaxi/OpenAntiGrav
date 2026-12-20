@@ -166,7 +166,7 @@ pub(super) fn ice(
         masks[slot] = Some(mask);
         if let Some(word) = packed.get_mut(slot) {
             *word &= slots::ROLE_MASK & !slots::ADD_SECOND;
-            *word |= slots::ICE;
+            *word |= encode::roles(&Material::of(Surface::Ice));
             *word |= u32::try_from(first + 1).unwrap_or(0) << slots::MATERIAL_SHIFT;
         }
         super::census::claim(slot, "ice", super::census::Outcome::Drawn);

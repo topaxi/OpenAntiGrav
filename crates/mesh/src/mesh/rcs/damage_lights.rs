@@ -113,11 +113,12 @@ pub(super) fn damage_lights(
             report.damage_lights_unread += 1;
             continue;
         };
-        let entry = encode::row(&Material::of(Surface::DamageLights {
+        let looks = Material::of(Surface::DamageLights {
             colour: [colour.value[0], colour.value[1], colour.value[2]],
             scroll_rate: SCROLL_RATE,
             state_scale: STATE_STEP * DAMAGE_STATE,
-        }));
+        });
+        let entry = encode::row(&looks);
         let index = table.iter().position(|seen| *seen == entry).or_else(|| {
             (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
                 table.push(entry);
@@ -133,7 +134,7 @@ pub(super) fn damage_lights(
         masks[slot] = Some(mask);
         if let Some(word) = packed.get_mut(slot) {
             *word &= slots::ROLE_MASK & !slots::ADD_SECOND;
-            *word |= slots::MAG_WAVE;
+            *word |= encode::roles(&looks);
             *word |= u32::try_from(index + 1).unwrap_or(0) << slots::MATERIAL_SHIFT;
         }
         super::census::claim(slot, "damage_lights", super::census::Outcome::Drawn);

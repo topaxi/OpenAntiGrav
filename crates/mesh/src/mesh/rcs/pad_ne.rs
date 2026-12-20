@@ -125,9 +125,10 @@ pub(super) fn pad_ne(
             report.pad_ne_unread += 1;
             continue;
         };
-        let layer = encode::row(&Material::of(Surface::PadNe {
+        let looks = Material::of(Surface::PadNe {
             colour: [colour.value[0], colour.value[1], colour.value[2]],
-        }));
+        });
+        let layer = encode::row(&looks);
         let index = table.iter().position(|seen| *seen == layer).or_else(|| {
             (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
                 table.push(layer);
@@ -168,7 +169,7 @@ pub(super) fn pad_ne(
             // entry of its own; the pad's program does not add it, so it goes before the
             // pad's colour entry takes the index.
             *word &= slots::ROLE_MASK & !slots::ADD_SECOND;
-            *word |= slots::PAD_NE;
+            *word |= encode::roles(&looks);
             *word |= u32::try_from(index + 1).unwrap_or(0) << slots::MATERIAL_SHIFT;
         }
         super::census::claim(slot, "pad_ne", super::census::Outcome::Drawn);

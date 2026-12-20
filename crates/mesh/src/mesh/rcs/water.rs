@@ -756,7 +756,8 @@ pub(super) fn water(
             // authors no `constantAmbientColour`. The shader branch is
             // `slots::ICE` with the water rate code (`mesh::material::encode`) in the entry's rate.
             if let Some(word) = packed.get_mut(slot) {
-                let layer = encode::row(&Material::of(Surface::WaterFlag));
+                let looks = Material::of(Surface::WaterFlag);
+                let layer = encode::row(&looks);
                 let index = table.iter().position(|seen| *seen == layer).or_else(|| {
                     (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
                         table.push(layer);
@@ -765,7 +766,7 @@ pub(super) fn water(
                 });
                 if let Some(index) = index {
                     *word &= slots::ROLE_MASK & !slots::ADD_SECOND;
-                    *word |= slots::ICE;
+                    *word |= encode::roles(&looks);
                     *word |= u32::try_from(index + 1).unwrap_or(0) << slots::MATERIAL_SHIFT;
                 }
             }
@@ -782,6 +783,7 @@ pub(super) fn water(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mesh::PROGRAM_WATER;
 
     /// The sea's first tap scrolls `u` by `0.05` per second and leaves `v`: dropping the
     /// rate, or scrolling `v`, moves this point.

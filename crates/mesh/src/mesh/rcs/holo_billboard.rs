@@ -106,6 +106,7 @@
 //! which change nothing. Neither entry sets `rate`, whose bands other paths
 //! read off the same index.
 
+use crate::mesh::material::{Material, Surface, encode};
 use std::sync::Arc;
 
 use oag_rcs::rcsmaterial::fragment::{Instruction, Program, Source};
@@ -470,7 +471,7 @@ pub(super) fn holo_billboard(
         thirds[slot] = Some(second);
         if let Some(word) = packed.get_mut(slot) {
             *word &= slots::ROLE_MASK & !slots::ADD_SECOND;
-            *word |= slots::HOLO_BILLBOARD;
+            *word |= encode::roles(&Material::of(Surface::HoloBillboard));
             *word |= u32::try_from(index + 1).unwrap_or(0) << slots::MATERIAL_SHIFT;
         }
         super::census::claim(slot, "holo_billboard", super::census::Outcome::Drawn);

@@ -228,6 +228,7 @@ pub(super) fn second_uv(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mesh::PROGRAM_BILLBOARD;
 
     fn declared(parameters: &[u32]) -> rcsmaterial::Declared {
         rcsmaterial::Declared {

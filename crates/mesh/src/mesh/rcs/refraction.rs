@@ -158,12 +158,13 @@ pub(super) fn refraction(
         // alpha; one that does not takes the grab doubled and tints its own
         // lit term by `DiffuseColour` instead.
         let picture = declared.samplers.iter().any(|&(h, _)| h == DIFFUSE);
-        let entry = layer(
-            [weight.value[0], weight.value[1], weight.value[2]],
+        let looks = Material::of(Surface::Refraction {
+            weight: [weight.value[0], weight.value[1], weight.value[2]],
             picture,
-            value_of(DIFFUSE_COLOUR).map(|p| p.value[0]),
-            1.0,
-        );
+            diffuse_colour: value_of(DIFFUSE_COLOUR).map(|p| p.value[0]),
+            picture_scale: 1.0,
+        });
+        let entry = encode::row(&looks);
         let Some(index) = table_index(table, entry) else {
             super::census::claim(slot, "refraction", super::census::Outcome::NotDrawn);
             report.refraction_unread += 1;
@@ -175,7 +176,7 @@ pub(super) fn refraction(
         }
         if let Some(word) = packed.get_mut(slot) {
             *word &= slots::ROLE_MASK & !slots::ADD_SECOND;
-            *word |= slots::REFRACTION;
+            *word |= encode::roles(&looks);
             *word |= u32::try_from(index + 1).unwrap_or(0) << slots::MATERIAL_SHIFT;
         }
         super::census::claim(slot, "refraction", super::census::Outcome::Drawn);

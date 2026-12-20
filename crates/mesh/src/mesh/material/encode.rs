@@ -7,7 +7,8 @@
 //! siblings. Nothing else in this crate builds an [`Emissive`] of HD's or Pulse's, which
 //! `scripts/check-material-encoding.py` holds.
 
-use super::{Material, Reflection, Surface, ZoneRole};
+use super::{Material, Reflection, Surface, WeaponLook, ZoneRole};
+use crate::mesh::slots;
 use crate::mesh::{
     ALPHA_EMISSIVE_SPECULAR_MAP, Emissive, HULL_OVERLAY_RATE, PROGRAM_BILLBOARD, PROGRAM_BOMB_TINT,
     PROGRAM_BULLET_GAUGE, PROGRAM_BW_GLASS, PROGRAM_CANNON_BOLT, PROGRAM_CAP_SCROLL,
@@ -86,6 +87,37 @@ pub fn is_water_of_kind(row: &Emissive, kind: f32) -> bool {
     row.program == [PROGRAM_WATER, kind]
 }
 
+/// The role bits a [`Material`] sets in a vertex's slot word, beside the index of its row.
+#[must_use]
+pub fn roles(material: &Material) -> u32 {
+    match material.surface {
+        Surface::LightCone { .. } => slots::LIGHT_CONE,
+        Surface::PadNe { .. } => slots::PAD_NE,
+        Surface::Refraction { .. } => slots::REFRACTION,
+        Surface::MagWave { looped, .. } => {
+            slots::MAG_WAVE | if looped { slots::MAG_LOOP } else { 0 }
+        }
+        Surface::DamageLights { .. } => slots::MAG_WAVE,
+        Surface::WaterFlag | Surface::Ice => slots::ICE,
+        Surface::HoloBillboard => slots::HOLO_BILLBOARD,
+        Surface::FacingRampSheen => slots::FACING_RAMP_SHEEN,
+        Surface::Weapon(look) => match look {
+            WeaponLook::RimGlow => slots::RIM_GLOW,
+            WeaponLook::RimEdge => slots::RIM_EDGE,
+            WeaponLook::PlasmaRing => slots::CLOCK_SCROLL_RING,
+            WeaponLook::PlasmaHalo => slots::CLOCK_SCROLL_HALO,
+            WeaponLook::PlasmaSphere => slots::PLASMA_SPHERE,
+            WeaponLook::BombFire => slots::BOMB_FIRE,
+            WeaponLook::BombHalo => slots::BOMB_HALO,
+            WeaponLook::BombShock => slots::BOMB_SHOCK,
+            WeaponLook::MissileCore => slots::MISSILE_CORE,
+            WeaponLook::MissileRays => slots::MISSILE_RAYS,
+            WeaponLook::MissileShock => slots::MISSILE_SHOCK,
+        },
+        _ => 0,
+    }
+}
+
 /// The row a [`Material`] lowers to.
 #[must_use]
 pub fn row(material: &Material) -> Emissive {
@@ -160,6 +192,7 @@ fn surface_row(surface: &Surface) -> Emissive {
             colour,
             floor,
             scale,
+            ..
         } => plain(colour, floor, scale),
         Surface::GlassSheen { constant } => plain([0.0; 3], constant, 1.0),
         Surface::LightCone {
@@ -339,6 +372,9 @@ fn surface_row(surface: &Surface) -> Emissive {
         } => program([0.0; 3], uv_scale, rate, [PROGRAM_CROWD_BUSTLE, strength]),
         Surface::CapScroll { rate } => program([1.0; 3], 0.0, rate, [PROGRAM_CAP_SCROLL, 0.0]),
         Surface::ShineMask => program([1.0; 3], 0.0, 1.0, [PROGRAM_SHINE_MASK, 0.0]),
+        Surface::Weapon(_) | Surface::HoloBillboard | Surface::Ice | Surface::FacingRampSheen => {
+            plain([0.0; 3], 0.0, 0.0)
+        }
         Surface::ShieldLightning { rate } => {
             program([0.0, rate, 0.0], 0.0, 1.0, [PROGRAM_SHIELD_LIGHTNING, 0.0])
         }

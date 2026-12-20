@@ -32,6 +32,8 @@ pub enum Surface {
         colour: [f32; 3],
         floor: f32,
         scale: f32,
+        /// The strip-floor combine of `mag_effect_loop_opaque` and `mageffectloop`.
+        looped: bool,
     },
     /// The glass family's facing-ramp combine, whose row carries its constant
     /// (`mesh::rcs::glass_sheen`).
@@ -183,8 +185,47 @@ pub enum Surface {
     CapScroll { rate: f32 },
     /// The PSP hull's alpha-weighted extra pass (`mesh::shine_pass`).
     ShineMask,
+    /// One of the weapon effects whose look is chosen by role bits of the slot word and not by
+    /// a program row (`mesh::rcs::rim_glow`).
+    Weapon(WeaponLook),
+    /// HD's `nr_billboardholographicscanlines` in its inline-literal shape; its rows are
+    /// [`Self::Constants`] (`mesh::rcs::holo_billboard`).
+    HoloBillboard,
+    /// The Sebenco ice pool; its three colours are [`Self::Constants`] rows (`mesh::rcs::ice`).
+    Ice,
+    /// The glass family's facing ramp, whose slot word carries the role and no row
+    /// (`mesh::rcs::glass_sheen`).
+    FacingRampSheen,
     /// 2048's `2048_shipshield_old` shell on HD's scroll reading (`mesh::rcs::shield_scroll`).
     ShieldLightning { rate: f32 },
+}
+
+/// The weapon effects whose shell is picked by role bits and not by a program row: the rim
+/// shaded glows, the clock-scrolled explosion rings, and the shapes made of both.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WeaponLook {
+    /// The Leach ball's glow.
+    RimGlow,
+    /// The Plasma bolt's head.
+    RimEdge,
+    /// The Plasma explosion ring.
+    PlasmaRing,
+    /// The Plasma explosion halo.
+    PlasmaHalo,
+    /// The Plasma explosion's sphere.
+    PlasmaSphere,
+    /// The laid Bomb's fire.
+    BombFire,
+    /// The laid Bomb's halo.
+    BombHalo,
+    /// The Bomb's shock ring.
+    BombShock,
+    /// The Missile's core.
+    MissileCore,
+    /// The Missile's rays.
+    MissileRays,
+    /// The Missile's shock ring.
+    MissileShock,
 }
 
 /// A reflection a hull or a window takes, which the shader finds by the rate lane.

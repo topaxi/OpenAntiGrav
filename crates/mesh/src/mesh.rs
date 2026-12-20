@@ -1274,7 +1274,7 @@ pub mod texlod_code;
 pub mod texture_offer;
 
 mod material;
-pub use material::{Material, MixedDraw, Reflection, Surface, ZoneRole};
+pub use material::{Material, MixedDraw, Reflection, Surface, WeaponLook, ZoneRole};
 
 mod draw_call;
 pub use draw_call::{Bounds, DrawCall};
