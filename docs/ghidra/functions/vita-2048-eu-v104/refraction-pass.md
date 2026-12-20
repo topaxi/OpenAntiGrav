@@ -199,8 +199,8 @@ sampled at a sensible coordinate and only the weight wrong. The glass now carrie
 where its weight reads the picture (`psp2::refraction::Plan::reads_picture_alpha`), and the panes show
 the sea, the dunes and the sky behind them. Test:
 `psp2_glow_ground_truth::vineta_ks_glass_weights_its_grab_by_the_pictures_alpha`.
-**Omega: checked, already holds**: its builder gives every material the alpha lane, so its glass read
-`D.a` all along.
+**Omega: ported**: its builder gives every material the alpha lane, so its glass read `D.a` all
+along; test `psp2_glow_ground_truth::omegas_vineta_k_glass_weights_its_grab_by_the_pictures_alpha`.
 
 **Omega: ported with a gap.** Omega's `eboot` makes the same kind-0 and kind-1 tests
 ([the Omega page](../ps4-omega-eu/refraction-pass.md)), so the same split is drawn at 960x540 (half
