@@ -30,7 +30,7 @@ The decision, the sketch and the proof rules are in
 - Mesh owns `Blend` (four factors, add only, `Eq + Hash`, 256 combinations lowered injectively),
   `UploadedTexture` (an `Arc<dyn Any>` the renderer downcasts), `texture_offer` (one thread-local slot
   holding a `TextureUploader`), `LightBound`, `pack_quake`, `assign_lod_codes`. `BlockFormat` stayed the
-  texel format type (no second `TexelFormat`). `mesh_render` lowers with `Blend::wgpu`,
+  texel format type; it is ADR-0123's `TexelFormat` (no second enum). `mesh_render` lowers with `Blend::wgpu`,
   `BlockFormat::wgpu`, installs the uploader, and keys its authored pipelines by `Blend`.
 - `cargo nextest list -p oag-mesh`: 447 tests before, 452 after (4 blend, 1 block format, 1 moved
   GPU test).
