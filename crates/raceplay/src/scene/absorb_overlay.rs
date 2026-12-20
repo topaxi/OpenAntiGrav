@@ -91,20 +91,4 @@ impl Scene {
             }
         }
     }
-
-    /// Draws every live overlay, after the hulls so their depth is in the
-    /// buffer the overlay tests against.
-    pub(super) fn draw_absorb_overlays<'a>(
-        &'a self,
-        race: &'a Race,
-        frustum: Option<&Frustum>,
-        list: &mut super::record::DrawList<'a>,
-    ) {
-        self.draw_shine(race, frustum, list);
-        for which in [Overlay::Absorb, Overlay::LeachBeam] {
-            for (_, overlay, _) in self.hull_overlays(race, which) {
-                list.overlay(overlay);
-            }
-        }
-    }
 }

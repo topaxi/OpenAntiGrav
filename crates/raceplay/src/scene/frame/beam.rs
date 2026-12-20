@@ -70,16 +70,4 @@ impl super::super::Scene {
         }
         written
     }
-
-    /// Draws the first `written` LeachBall models, [`Self::write_leach_ball`]'s
-    /// own return.
-    pub(super) fn draw_leach_balls<'a>(
-        &'a self,
-        written: usize,
-        list: &mut super::super::record::DrawList<'a>,
-    ) {
-        for drawable in self.leach_ball.iter().take(written) {
-            list.mesh(drawable);
-        }
-    }
 }

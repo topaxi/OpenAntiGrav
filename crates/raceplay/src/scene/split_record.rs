@@ -53,7 +53,7 @@ use oag_gpu::split_finish::Closed;
 use oag_gpu::writes::Log;
 
 use super::lens_flare::OverScene;
-use super::record::{Recorder, ViewPass};
+use super::record::{PassTarget, Recorder, ViewHandles, ViewPass};
 use super::viewports::Layer;
 use super::*;
 
@@ -203,7 +203,7 @@ pub(super) fn folds(recording: Recording) -> bool {
 
 /// One view between its prepare and its recording: the encoder its prepare recorded the
 /// view's other passes into, and its scene pass.
-type Prepared<'a> = (wgpu::CommandEncoder, ViewPass<'a>);
+type Prepared<'a> = (wgpu::CommandEncoder, ViewPass, ViewHandles<'a>);
 
 /// One view recorded: its commands and what its scene pass drew.
 type Recorded = (Closed, SceneStats);
@@ -623,11 +623,13 @@ impl Views {
         let pass = scene.prepare_view(
             &uploads,
             &mut encoder,
-            gpu.view,
+            PassTarget {
+                view: gpu.view,
+                timestamps,
+            },
             race,
             rect,
             settings,
-            timestamps,
         );
         let (back, log) = uploads.into_parts();
         self.staging = back;
@@ -642,7 +644,7 @@ impl Views {
             let passes = std::mem::replace(&mut encoder, next);
             self.frame_passes = Some(oag_gpu::split_finish::close(passes));
         }
-        ((encoder, pass), log)
+        ((encoder, pass.0, pass.1), log)
     }
 
     fn end(self, scene: &Scene) {
@@ -655,10 +657,10 @@ impl Views {
 /// finishing thread.
 fn record_one(
     recorder: &Recorder<'_>,
-    (mut encoder, pass): Prepared<'_>,
+    (mut encoder, pass, handles): Prepared<'_>,
     hand_off: bool,
 ) -> Recorded {
-    let drawn = recorder.record(&pass, &mut encoder);
+    let drawn = recorder.record(&pass, &handles, &mut encoder);
     drop(pass);
     oag_gpu::perfprobe::mark("scene-pass");
     let commands = if hand_off {

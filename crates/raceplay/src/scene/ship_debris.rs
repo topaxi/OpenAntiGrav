@@ -13,6 +13,10 @@ pub(super) struct ShipDebrisDraws {
 }
 
 impl ShipDebrisDraws {
+    pub(super) fn debris(&self) -> Option<&Drawable> {
+        self.debris.as_ref()
+    }
+
     pub(super) fn share_uniforms(&mut self, device: &wgpu::Device, blocks: &mut UniformBlocks) {
         for drawable in self.debris.iter_mut() {
             drawable.share_uniforms(device, blocks);
@@ -81,16 +85,6 @@ impl Scene {
             debris.recolour_with(queue, &mut posed, |_, out| {
                 race.view.ship_debris_pose(out);
             });
-        }
-    }
-
-    pub(super) fn draw_ship_debris<'a>(
-        &'a self,
-        race: &'a Race,
-        list: &mut super::record::DrawList<'a>,
-    ) {
-        if let (Some(debris), true) = (&self.ship_debris.debris, race.view.ship_debris_thrown()) {
-            list.mesh(debris);
         }
     }
 }

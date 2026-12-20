@@ -81,7 +81,7 @@ impl Scene {
     }
 
     /// The ship drawable the ghost borrows: the first slot flying its team.
-    fn ghost_drawable(&self, team: &str) -> Option<&Drawable> {
+    fn ghost_slot(&self, team: &str) -> Option<usize> {
         let slot = self
             .ghost
             .teams
@@ -95,7 +95,7 @@ impl Scene {
                 }
                 0
             });
-        self.ships.get(slot)
+        (slot < self.ships.len()).then_some(slot)
     }
 
     /// Where the ghost is this frame and how faded, or `None` when nothing
@@ -147,15 +147,16 @@ impl Scene {
         &self,
         race: &Race,
         eye: oag_mesh::mesh::LodEye,
-    ) -> Option<(oag_render::ghost::Hull<'_>, oag_render::ghost::Fade)> {
+    ) -> Option<super::record::GhostDraw> {
         self.ghost.pipeline.as_ref()?;
         let ghost = race.ghost()?;
         let (now, before) = race.ghost_pose()?;
-        let drawable = self.ghost_drawable(&ghost.team)?;
+        let slot = self.ghost_slot(&ghost.team)?;
         let distance = (race.core.ship().physics.body.position - now.position).length();
-        Some((
-            drawable.ghost_hull(race.ghost_draw_matrix(&now, &before), eye),
-            oag_render::ghost::fade(distance),
-        ))
+        Some(super::record::GhostDraw {
+            slot,
+            batches: self.ships[slot].ghost_batches(race.ghost_draw_matrix(&now, &before), eye),
+            fade: oag_render::ghost::fade(distance),
+        })
     }
 }
