@@ -151,9 +151,9 @@ fn vertex(in: VertexInput) -> VertexOutput {
     }
     // **HD's keyed lightmapped emissive** (`PROGRAM_LIGHTMAPPED_KEYED`, mode 33): the `k` its
     // curve plays, from the animation-table row the entry's second lane names, in the second
-    // pair's first lane. Direct comparison: `program_codes` has no bit past 31.
+    // pair's first lane.
     let key_entry = material_row(in.slots);
-    if key_entry != 0u && emissive_scale(key_entry).z > 32.5 && emissive_scale(key_entry).z < 33.5 {
+    if key_entry != 0u && program_in(emissive_scale(key_entry).z, 33u, 33u) {
         let row = u32(emissive_scale(key_entry).w + 0.5);
         out.lightmap_texcoord = vec4<f32>(in.lightmap_texcoord, anims.transform[min(row, 63u)].z, 0.0);
     }
@@ -161,7 +161,7 @@ fn vertex(in: VertexInput) -> VertexOutput {
     // `oag_mesh::mesh::rcs::layer_opacity`): the program ends `MUL H0.w, H0, Constant1`, and
     // `Constant1` plays the material's curve, on the animation-table row the entry's second
     // lane names. The alpha it scales is the texel's times this colour's.
-    if key_entry != 0u && emissive_scale(key_entry).z > 34.5 && emissive_scale(key_entry).z < 35.5 {
+    if key_entry != 0u && program_in(emissive_scale(key_entry).z, 35u, 35u) {
         let row = u32(emissive_scale(key_entry).w + 0.5);
         out.colour.a *= anims.transform[min(row, 63u)].z;
     }
