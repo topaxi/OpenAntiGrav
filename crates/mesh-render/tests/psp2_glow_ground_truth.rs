@@ -12,14 +12,11 @@
 //! scroll draws carry a track that moves `v` by the authored speed per second.
 //! Remove `glow::plan`'s call and every assertion here fails.
 
+use oag_mesh::mesh::material::encode::{self, Program};
 use std::path::{Path, PathBuf};
 
 use oag_mesh::mesh::rcs::psp2::{self, Animation};
-use oag_mesh::mesh::{
-    Model, PROGRAM_EMISSIVE_ADD, PROGRAM_EMISSIVE_ALPHA_MASK, PROGRAM_PAD_BARS,
-    PROGRAM_PICTURE_ADD, PROGRAM_REFLECT_MAP, PROGRAM_SCREEN_CELL, PROGRAM_TARMAC,
-    PROGRAM_VERTEX_BLEND, PROGRAM_VITA_TINTED_EMISSIVE, slots,
-};
+use oag_mesh::mesh::{Model, slots};
 use oag_mesh_render::mesh_render::TexAnims;
 
 fn package() -> Option<PathBuf> {
@@ -76,8 +73,8 @@ fn first_vertices(
 }
 
 /// A weapon pad's bar mask: the material's own entry, or a class's copy of it.
-fn is_pad_bar(program: f32) -> bool {
-    program == PROGRAM_EMISSIVE_ALPHA_MASK || PROGRAM_PAD_BARS.contains(&program)
+fn is_pad_bar(row: &oag_mesh::mesh::Emissive) -> bool {
+    encode::is_program(row, Program::EmissiveAlphaMask) || encode::pad_bar_class(row).is_some()
 }
 
 #[test]
@@ -109,16 +106,16 @@ fn arenas_glow_layers_carry_their_authored_rates_and_a_bound_emissive_texture() 
         .iter()
         .filter(|e| {
             ![
-                PROGRAM_VERTEX_BLEND,
-                PROGRAM_EMISSIVE_ADD,
-                PROGRAM_REFLECT_MAP,
-                PROGRAM_PICTURE_ADD,
-                PROGRAM_TARMAC,
-                PROGRAM_VITA_TINTED_EMISSIVE,
-                PROGRAM_SCREEN_CELL,
+                Program::VertexBlend.lane(),
+                Program::EmissiveAdd.lane(),
+                Program::ReflectMap.lane(),
+                Program::PictureAdd.lane(),
+                Program::Tarmac.lane(),
+                Program::VitaTintedEmissive.lane(),
+                Program::ScreenCell.lane(),
             ]
             .contains(&e.program[0])
-                && !is_pad_bar(e.program[0])
+                && !is_pad_bar(e)
         })
         .map(|e| e.rate)
         .collect();
@@ -166,14 +163,14 @@ fn altima_scrolls_its_plain_materials_and_draws_the_rest_still() {
         model
             .emissive
             .iter()
-            .all(|e| e.program[0] == PROGRAM_VERTEX_BLEND
-                || e.program[0] == PROGRAM_EMISSIVE_ADD && e.tint == [1.0; 3]
-                || e.program[0] == PROGRAM_PICTURE_ADD
+            .all(|e| e.program[0] == Program::VertexBlend.lane()
+                || e.program[0] == Program::EmissiveAdd.lane() && e.tint == [1.0; 3]
+                || e.program[0] == Program::PictureAdd.lane()
                     && e.tint[0] == e.tint[1]
                     && e.tint[1] == e.tint[2]
-                || e.program[0] == PROGRAM_VITA_TINTED_EMISSIVE
-                || e.program[0] == PROGRAM_SCREEN_CELL
-                || is_pad_bar(e.program[0])),
+                || e.program[0] == Program::VitaTintedEmissive.lane()
+                || e.program[0] == Program::ScreenCell.lane()
+                || is_pad_bar(e)),
         "{:?}",
         model.emissive
     );

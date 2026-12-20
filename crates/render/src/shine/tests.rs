@@ -1,5 +1,6 @@
 use super::*;
 use oag_core::math::Vec3;
+use oag_mesh::mesh::material::encode::Program;
 use oag_mesh::mesh::shine_pass::build;
 use oag_mesh::mesh::{Bounds, DrawCall, slots};
 
@@ -500,10 +501,7 @@ fn a_weighted_circuit_batch_draws_weighted_by_its_own_textures_alpha() {
         &pass.model.draws[0]
     ));
     assert_eq!(pass.model.emissive.len(), 1);
-    assert_eq!(
-        pass.model.emissive[0].program[0],
-        oag_mesh::mesh::PROGRAM_SHINE_MASK
-    );
+    assert_eq!(pass.model.emissive[0].program[0], Program::ShineMask.lane());
 }
 
 /// A title whose circuit pass is unweighted (Pulse's) has the loader drop the

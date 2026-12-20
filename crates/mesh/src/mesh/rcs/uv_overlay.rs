@@ -34,7 +34,7 @@
 //! on this path is: **chosen, not measured**.
 //!
 //! Bound: the grille as the albedo, the clouds second, the logo third; the teal and `D` in a
-//! glow-table entry of mode [`PROGRAM_UV_OVERLAY`], and `A`, `S`, `B`, `R` in the entry after
+//! glow-table entry of mode `Program::UvOverlay`, and `A`, `S`, `B`, `R` in the entry after
 //! it.
 
 use crate::mesh::material::{Material, Surface, encode};
@@ -80,7 +80,7 @@ fn is_overlay(declared: &rcsmaterial::Declared, program: &Program) -> bool {
 }
 
 /// Binds each banner slot's three pictures and writes its two glow-table entries
-/// `[teal, D]` and `[A, S, B, R]`, both of mode [`PROGRAM_UV_OVERLAY`]. Returns the logo, which
+/// `[teal, D]` and `[A, S, B, R]`, both of mode `Program::UvOverlay`. Returns the logo, which
 /// rides the third binding.
 pub(super) fn uv_overlay(
     model: &rcsmodel::Model,

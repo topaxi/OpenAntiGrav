@@ -16,6 +16,7 @@
 //! not a body that draws.
 
 use oag_gameplay::PlayerInputs;
+use oag_mesh::mesh::material::encode::Program;
 
 fn source() -> Option<String> {
     Some(
@@ -113,7 +114,7 @@ fn the_glowing_bodies_load_with_their_own_programs() {
             model
                 .emissive
                 .iter()
-                .any(|e| e.program[0] == oag_mesh::mesh::PROGRAM_WEAPON_GLOW),
+                .any(|e| e.program[0] == Program::WeaponGlow.lane()),
             "{name} draws generically"
         );
     }

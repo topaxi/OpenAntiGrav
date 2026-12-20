@@ -11,6 +11,7 @@
 //! Sebenco Climb's load also carries the snow check (`snow_is_drawn_by_its_own_program`): the
 //! circuit is loaded once and both claims read it ("The snow program" in the same page).
 
+use oag_mesh::mesh::material::encode::Program;
 use oag_raceplay as race;
 use oag_tables::envsettings::{EnvSettings, SKY_BRIGHTNESS};
 
@@ -72,7 +73,6 @@ fn dome_gain_is_the_authored_brightness(
 /// with the material's own constants, and the snow submeshes' vertices name them and carry the
 /// baked light (`colour.a` 1, `sun_mask` a mask in 0..1, the drift mask in the second pair).
 fn snow_is_drawn_by_its_own_program(loaded: &race::Loaded) {
-    use oag_mesh::mesh::PROGRAM_OMEGA_SNOW;
     let source = source().expect("the source the load used");
     let mut archives = oag_omega::open(&source).expect("opening the Omega source");
     let blob = archives
@@ -96,7 +96,7 @@ fn snow_is_drawn_by_its_own_program(loaded: &race::Loaded) {
     let table = &loaded.track_model.emissive;
     let first = table
         .iter()
-        .position(|e| e.program[0] == PROGRAM_OMEGA_SNOW)
+        .position(|e| e.program[0] == Program::OmegaSnow.lane())
         .expect("a snow entry in the glow table");
     let [fresnel, spec, blend] = [&table[first], &table[first + 1], &table[first + 2]];
     let close =
@@ -165,7 +165,6 @@ fn snow_is_drawn_by_its_own_program(loaded: &race::Loaded) {
 /// `DC_Rocks` is drawn by its pixel program: the track model carries the mode's entry with the
 /// material's own constants (read back from the model), and more than 10,000 vertices name it.
 fn rock_is_drawn_by_its_own_program(loaded: &race::Loaded) {
-    use oag_mesh::mesh::PROGRAM_OMEGA_ROCK;
     let source = source().expect("the source the load used");
     let mut archives = oag_omega::open(&source).expect("opening the Omega source");
     let blob = archives
@@ -189,7 +188,7 @@ fn rock_is_drawn_by_its_own_program(loaded: &race::Loaded) {
     let table = &loaded.track_model.emissive;
     let first = table
         .iter()
-        .position(|e| e.program[0] == PROGRAM_OMEGA_ROCK)
+        .position(|e| e.program[0] == Program::OmegaRock.lane())
         .expect("a rock entry in the glow table");
     let entry = &table[first];
     let close =

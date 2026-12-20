@@ -17,6 +17,7 @@
 //! (`MOV H0.w, 0`). The loader carries each material's value per slot in
 //! `Model::material_glow`; dropping the reading leaves every slot at 0.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::path::{Path, PathBuf};
 
 use crate::archive_cache;
@@ -81,8 +82,8 @@ fn the_neon_rings_glow_by_their_pictures_alpha(
         assert_eq!(
             entry.program,
             [
-                mesh::PROGRAM_PICTURE_ALPHA_EMISSIVE,
-                mesh::ALPHA_EMISSIVE_SPECULAR_MAP
+                Program::PictureAlphaEmissive.lane(),
+                oag_mesh::mesh::material::encode::ALPHA_EMISSIVE_SPECULAR_MAP
             ],
             "ring slot {slot} is not read as a picture-alpha emissive with a specular map"
         );
@@ -143,8 +144,8 @@ fn the_specular_family_weights_its_specular_by_its_map(
         assert_eq!(
             entry.program,
             [
-                mesh::PROGRAM_PICTURE_ALPHA_EMISSIVE,
-                mesh::ALPHA_EMISSIVE_SPECULAR_MAP
+                Program::PictureAlphaEmissive.lane(),
+                oag_mesh::mesh::material::encode::ALPHA_EMISSIVE_SPECULAR_MAP
             ],
             "slot {slot}"
         );
@@ -251,7 +252,11 @@ fn the_gantry_boards_multiply_their_card_by_the_glow(
         // `k` 1 on every lane, the glow tap's `v` and `u` scales as authored (1 and 1).
         assert_eq!(entry.tint, [1.0; 3], "slot {slot}");
         assert_eq!(entry.scale, 1.0, "slot {slot}");
-        assert_eq!(entry.program, [mesh::PROGRAM_BILLBOARD, 1.0], "slot {slot}");
+        assert_eq!(
+            entry.program,
+            [Program::Billboard.lane(), 1.0],
+            "slot {slot}"
+        );
     }
     assert_eq!(report.billboard_multiplied, 2);
 }

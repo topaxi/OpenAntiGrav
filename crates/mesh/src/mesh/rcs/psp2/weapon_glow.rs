@@ -1,7 +1,7 @@
 //! Omega's glowing weapon bodies, drawn by the programs their materials hold.
 //!
 //! `oag_rcs::gcn::weapon_glow` says which program a material's file computes; this files one
-//! glow-table entry for it, [`PROGRAM_WEAPON_GLOW`] with the program's number beside it, and
+//! glow-table entry for it, the `WeaponGlow` row with the program's number beside it, and
 //! `shaders/weapon_glow.wesl` answers the pixel whole. The clocks are the draw's: `AlphaAnim`,
 //! `V_Anim`, `Shockwave_scalar` and `UV_offset` are the model's own clock, `time` the scene's.
 //! `docs/rendering/hd-unlit-programs.md`, "The weapon glows on Omega".
@@ -10,28 +10,14 @@
 //! events (`docs/ghidra/functions/vita-2048-eu-v104/weapon-models.md`, "The bodies only an
 //! HD-lineage mode builds"), so its programs are read on that page and not drawn.
 
-use oag_rcs::gcn::{RampClock, WeaponGlow};
+use oag_rcs::gcn::WeaponGlow;
 use oag_rcs::rcsmaterial::name_hash;
 use oag_rcs::rcsmodel::psp2::{self, SubMesh, material::Material};
 
 use super::Report;
+use crate::mesh::material::{Material as Described, Surface, encode};
 use crate::mesh::rcs::{EMISSIVE_LIMIT, Textures, census};
-use crate::mesh::{Emissive, PROGRAM_WEAPON_GLOW, slots};
-
-/// The entry's second lane: which program `shaders/weapon_glow.wesl` runs.
-fn number(glow: WeaponGlow) -> f32 {
-    match glow {
-        WeaponGlow::PlasmaHead => 1.0,
-        WeaponGlow::Ball => 2.0,
-        WeaponGlow::BombFire => 3.0,
-        WeaponGlow::BombShock => 4.0,
-        WeaponGlow::BombHalo => 5.0,
-        WeaponGlow::Ramp(RampClock::Model) => 6.0,
-        WeaponGlow::Ramp(RampClock::Scene) => 7.0,
-        WeaponGlow::PlasmaRing => 8.0,
-        WeaponGlow::PlasmaHalo => 9.0,
-    }
-}
+use crate::mesh::{Emissive, slots};
 
 /// The program's entry: `Constant1` in `scale` and `Speed` in `offset`, each where its program
 /// declares it. `None` where the material authors no value for one its program reads.
@@ -42,13 +28,11 @@ fn entry(glow: WeaponGlow, material: &Material) -> Option<Emissive> {
         WeaponGlow::BombHalo => (1.0, authored("Speed")?),
         _ => (1.0, 0.0),
     };
-    Some(Emissive {
-        tint: [1.0; 3],
-        offset: speed,
-        scale: constant,
-        rate: 0.0,
-        program: [PROGRAM_WEAPON_GLOW, number(glow)],
-    })
+    Some(encode::row(&Described::of(Surface::WeaponGlow {
+        glow,
+        constant,
+        speed,
+    })))
 }
 
 /// The weapon glow each material draws, and its glow-table slot.

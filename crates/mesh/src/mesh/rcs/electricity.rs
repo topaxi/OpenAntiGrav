@@ -28,7 +28,7 @@
 //! `MasterVolume`, `PitchOffset`, `PitchVolume`, `BassHit`, `TrebleHit` and `Tempo` per
 //! instance each tick (`docs/ghidra/functions/ps3-hdfury-eu/detonator-mine-material.md`); here
 //! they ride two glow-table entries, the values the caller rewrites each frame
-//! ([`PROGRAM_ELECTRICITY`] holds `E` and `MasterVolume`, [`PROGRAM_ELECTRICITY_AUDIO`] the
+//! (`Program::Electricity` holds `E` and `MasterVolume`, `Program::ElectricityAudio` the
 //! rest), and `shade.wesl` reads them.
 //!
 //! Matched by what the program reads, never by the model's name. **Read, not measured live:**
@@ -115,11 +115,12 @@ fn entries(parameters: &[rcsmodel::material::Parameter]) -> Option<[Emissive; 2]
                 value(TREBLE_HIT).unwrap_or(0.0),
             ],
             pitch_offset: value(PITCH_OFFSET)?,
+            squared_taps: false,
         })),
     ])
 }
 
-/// Whether `roles` names an entry of [`PROGRAM_ELECTRICITY`] in `table`: the vertices of such
+/// Whether `roles` names an entry of `Program::Electricity` in `table`: the vertices of such
 /// a chunk are read through [`route`].
 pub(super) fn is_bound(roles: u32, table: &[Emissive]) -> bool {
     slots::material_index(roles)

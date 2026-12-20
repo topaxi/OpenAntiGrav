@@ -14,7 +14,7 @@
 //! to the camera. A material is given that frame when its file reads so; one that does not keeps
 //! the vertex normal.
 //!
-//! Carried by a glow-table entry of mode [`PROGRAM_CROWD`]: `tint` is `Ambient`, `program[1]`
+//! Carried by a glow-table entry of mode `Program::Crowd`: `tint` is `Ambient`, `program[1]`
 //! is `Shadowed`, `offset` is `1` for the eye frame. The fragment stage replaces the light sum
 //! for the draw and multiplies the lit result by `Shadowed`. A `_shadow` twin is admitted by
 //! material name and by both parameters being authored, so a material of the same name that
@@ -24,8 +24,9 @@ use oag_rcs::gcn;
 use oag_rcs::rcsmodel::psp2::{self, material::Material};
 
 use super::Report;
+use crate::mesh::material::{Material as Described, Surface, encode};
 use crate::mesh::rcs::Textures;
-use crate::mesh::{Emissive, PROGRAM_CROWD, slots};
+use crate::mesh::{Emissive, slots};
 
 /// `~crc32("Shadowed")`.
 const SHADOWED: u32 = 0x3699_7860;
@@ -89,13 +90,11 @@ fn entry(material: &Material, eye_frame: bool) -> Option<Emissive> {
     } else {
         return None;
     };
-    Some(Emissive {
+    Some(encode::row(&Described::of(Surface::Crowd {
         tint,
-        offset: f32::from(u8::from(eye_frame)),
-        scale: 0.0,
-        rate: 0.0,
-        program: [PROGRAM_CROWD, shadowed],
-    })
+        eye_frame,
+        shadowed,
+    })))
 }
 
 /// Admits each crowd material, writing its entry into `emissive`. Empty on every model but
@@ -186,7 +185,13 @@ mod tests {
         );
         let e = entry(&m, false).expect("admitted");
         assert_eq!(e.tint, [0.777; 3]);
-        assert_eq!(e.program, [PROGRAM_CROWD, 0.121_78]);
+        assert_eq!(
+            e.program,
+            [
+                crate::mesh::material::encode::Program::Crowd.lane(),
+                0.121_78
+            ]
+        );
         assert_eq!(e.offset, 0.0);
     }
 
@@ -214,7 +219,10 @@ mod tests {
         for plain in PLAIN {
             let e = entry(&material(plain, &[]), true).expect("admitted");
             assert_eq!(e.tint, [0.0; 3]);
-            assert_eq!(e.program, [PROGRAM_CROWD, 1.0]);
+            assert_eq!(
+                e.program,
+                [crate::mesh::material::encode::Program::Crowd.lane(), 1.0]
+            );
             assert_eq!(e.offset, 1.0);
         }
         let twin = material(

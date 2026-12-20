@@ -11,12 +11,11 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::sync::Arc;
 
 use oag_mesh::mesh::rcs::Tap;
-use oag_mesh::mesh::{
-    Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, PROGRAM_WATER, Texels, slots,
-};
+use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -103,7 +102,7 @@ fn model(reflectivity: f32) -> Model {
             offset: reflectivity,
             scale: 250.0,
             rate: 0.0,
-            program: [PROGRAM_WATER, SEA_KIND],
+            program: [Program::Water.lane(), SEA_KIND],
         },
         entry(&first),
         entry(&second),

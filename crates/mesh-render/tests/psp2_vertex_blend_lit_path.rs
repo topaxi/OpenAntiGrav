@@ -15,11 +15,10 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::sync::Arc;
 
-use oag_mesh::mesh::{
-    Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, PROGRAM_VERTEX_BLEND, Texels, slots,
-};
+use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -167,7 +166,7 @@ fn the_second_picture_is_mixed_in_by_the_weight_the_vertices_carry() {
         draw(&device, &queue, model, scene)
     };
     let blend = |second: &[[u8; 4]], u: f32, pairs: [[f32; 2]; 3]| {
-        at(&model(PROGRAM_VERTEX_BLEND, second, u, pairs))
+        at(&model(Program::VertexBlend.lane(), second, u, pairs))
     };
     let all = |w: f32| [[w, 0.0]; 3];
 

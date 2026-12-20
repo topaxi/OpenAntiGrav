@@ -200,7 +200,7 @@ fn the_absorb_shell_reads_the_craft_scene_block() {
 }
 
 /// The shield shell's and cockpit sphere's shaders scroll on `scene.time`
-/// (`PROGRAM_SHIELD_LIGHTNING`, `own_shield.wesl`): left on their own block (`Scene::off`) the
+/// (`Program::ShieldLightning`, `own_shield.wesl`): left on their own block (`Scene::off`) the
 /// clock stands at zero and the lattice never moves. Drop the shield loop in
 /// `share_scene_blocks` and they keep no kind.
 #[test]

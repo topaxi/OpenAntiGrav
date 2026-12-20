@@ -12,7 +12,8 @@
 //! **`#[ignore]`d and never run in CI**: it needs `pulse-psp-eu.chd` and `pure-psp-eu.chd`.
 
 use oag_display::display::Water;
-use oag_mesh::mesh::{Model, PROGRAM_WATER, slots};
+use oag_mesh::mesh::material::encode::Program;
+use oag_mesh::mesh::{Model, slots};
 use oag_mesh::mesh::{vex_sea, vex_water};
 
 fn load(image: &str, class: &str, track: &str, water: Water) -> Option<oag_raceplay::Loaded> {
@@ -38,7 +39,7 @@ fn tagged(model: &Model) -> (usize, usize) {
             && model
                 .emissive
                 .get(entry as usize - 1)
-                .is_some_and(|e| e.program == [PROGRAM_WATER, vex_water::ENHANCED_KIND])
+                .is_some_and(|e| e.program == [Program::Water.lane(), vex_water::ENHANCED_KIND])
     };
     let tagged: Vec<_> = model
         .vertices
@@ -155,7 +156,7 @@ fn check(
 fn glints(model: &Model) -> (Vec<[f32; 3]>, Vec<[f32; 3]>) {
     let mut out = (Vec::new(), Vec::new());
     for (at, head) in model.emissive.iter().enumerate() {
-        if head.program != [PROGRAM_WATER, vex_water::ENHANCED_KIND] {
+        if head.program != [Program::Water.lane(), vex_water::ENHANCED_KIND] {
             continue;
         }
         let [r, g] = model.emissive[at + 1].program;
@@ -202,7 +203,7 @@ fn open_sea_sections(model: &Model, blob: &[u8], floor: f32) -> Vec<u8> {
                 let vertex = &model.vertices[i as usize];
                 let entry = (vertex.slots >> slots::MATERIAL_SHIFT) as usize;
                 let entry = &model.emissive[entry - 1];
-                assert_eq!(entry.program, [PROGRAM_WATER, vex_sea::SEA_KIND]);
+                assert_eq!(entry.program, [Program::Water.lane(), vex_sea::SEA_KIND]);
                 assert!((entry.tint[0] - floor).abs() < 1e-3, "{}", entry.tint[0]);
                 assert_eq!(vertex.glow, 4.0 / 255.0);
             }
@@ -305,7 +306,7 @@ fn check_sea_routing(
     assert!(
         enhanced.iter().all(|(program, _, rate)| {
             // The sea's own fog flag, which no sheet carries.
-            *program == [PROGRAM_WATER, vex_water::ENHANCED_KIND] && *rate == 1.0
+            *program == [Program::Water.lane(), vex_water::ENHANCED_KIND] && *rate == 1.0
         }),
         "{track}: enhanced draws the open sea as enhanced water, got {:?}",
         enhanced.first()
@@ -318,7 +319,7 @@ fn check_sea_routing(
         assert_eq!(sea.len(), enhanced.len(), "{track}: {law}");
         assert!(
             sea.iter().all(|(program, tint, _)| {
-                *program == [PROGRAM_WATER, vex_sea::SEA_KIND] && tint[1] == held
+                *program == [Program::Water.lane(), vex_sea::SEA_KIND] && tint[1] == held
             }),
             "{track}: {law} keeps the original's sea"
         );
@@ -440,10 +441,9 @@ fn vineta_k_s_two_seas_are_drawn_enhanced_and_its_open_sea_in_any_case() {
             "the sheets are the other 5795, as they were"
         );
         check_glint(&enhanced.track_model, 2);
-        let fogged_as_sea =
-            enhanced.track_model.emissive.iter().filter(|e| {
-                e.program == [PROGRAM_WATER, vex_water::ENHANCED_KIND] && e.rate == 1.0
-            });
+        let fogged_as_sea = enhanced.track_model.emissive.iter().filter(|e| {
+            e.program == [Program::Water.lane(), vex_water::ENHANCED_KIND] && e.rate == 1.0
+        });
         assert_eq!(
             fogged_as_sea.count(),
             1,

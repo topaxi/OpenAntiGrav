@@ -10,7 +10,7 @@
 //! material its own glow-table entry with a [`Emissive::program`] mode, which
 //! `shade.wesl` reads.
 //!
-//! # `cf_vex_billboard` ([`PROGRAM_BILLBOARD`])
+//! # `cf_vex_billboard` (`Program::Billboard`)
 //!
 //! Lit, fogged variant (Vineta K `@0x1b40`, block #3; `scripts/ps3-microcode.py
 //! fp-file`). With `t0` the unit-0 picture (`Texture1`), `g` the unit-1 glow
@@ -38,7 +38,7 @@
 //! [`slots::ADD_SECOND`]. It is the same program with `k = 1`, and takes the
 //! bit here.
 //!
-//! # `glasstest` ([`PROGRAM_BW_GLASS`])
+//! # `glasstest` (`Program::BwGlass`)
 //!
 //! Block #5 (Tech de Ra `@0x3150`), with `o` the unit-0 orange glass, `b` the
 //! unit-1 `bwgradient` at the **second** coordinate set (`TC5.xy = v[8].zw`,
@@ -228,7 +228,6 @@ pub(super) fn second_uv(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::mesh::PROGRAM_BILLBOARD;
 
     fn declared(parameters: &[u32]) -> rcsmaterial::Declared {
         rcsmaterial::Declared {
@@ -255,7 +254,13 @@ mod tests {
             .expect("the interface without k is still the billboard's");
         assert_eq!(layer.tint, [1.0; 3]);
         assert_eq!(layer.scale, 2.0);
-        assert_eq!(layer.program, [PROGRAM_BILLBOARD, 4.0]);
+        assert_eq!(
+            layer.program,
+            [
+                crate::mesh::material::encode::Program::Billboard.lane(),
+                4.0
+            ]
+        );
     }
 
     /// Where the program declares `k`, the material's own value multiplies the glow,

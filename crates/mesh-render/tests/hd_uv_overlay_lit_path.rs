@@ -9,11 +9,10 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::sync::Arc;
 
-use oag_mesh::mesh::{
-    Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, PROGRAM_UV_OVERLAY, Texels, slots,
-};
+use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -165,13 +164,13 @@ fn the_overlay_adds_two_a_b_below_a_half_and_the_screen_blend_above() {
         draw(&device, &queue, model, scene)
     };
     // a = 0.2, b = 1: 2ab = 0.4, which the gamma target holds as 0.4^(1/2.2) = 168 / 255.
-    let below = at(&model(0.2, 255, PROGRAM_UV_OVERLAY));
+    let below = at(&model(0.2, 255, Program::UvOverlay.lane()));
     assert!(
         below[..3].iter().all(|&c| (155..=180).contains(&c)),
         "a < 0.5 draws 2ab: {below:?}"
     );
     // a = 0.8, b = 0.5 (byte 186 decodes to a half): 1 - 2(0.2)(0.5) = 0.8, 230 / 255.
-    let above = at(&model(0.8, 186, PROGRAM_UV_OVERLAY));
+    let above = at(&model(0.8, 186, Program::UvOverlay.lane()));
     assert!(
         above[..3].iter().all(|&c| (218..=242).contains(&c)),
         "a >= 0.5 draws 1 - 2(1 - a)(1 - b): {above:?}"

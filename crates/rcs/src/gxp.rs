@@ -64,7 +64,7 @@
 //!   same lesson at file scale: the base `eboot.elf` embeds 111 programs and
 //!   the v1.04 patch's embeds 67, so both are swept.
 //!
-//! [`Program::parse`] therefore refuses anything that does not close, and
+//! `Program::parse` therefore refuses anything that does not close, and
 //! these are the checks, each of which held on every program in the corpus:
 //!
 //! - the secondary program's `offset + 8 * count` is exactly its declared end;
@@ -305,7 +305,7 @@ pub struct Region {
 /// One decoded `GXP` container.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Program {
-    /// `+0x08`, and the length of the slice [`Program::parse`] consumed.
+    /// `+0x08`, and the length of the slice `Program::parse` consumed.
     pub size: usize,
     /// `+0x04` and `+0x05`.
     pub version: (u8, u8),
@@ -321,9 +321,9 @@ pub struct Program {
     pub primary: Region,
     /// `+0x44`, `+0x48` and `+0x4c`: the secondary stream, likewise.
     pub secondary: Region,
-    /// Instructions in [`Program::primary`], each 8 bytes.
+    /// Instructions in `Program::primary`, each 8 bytes.
     pub primary_instructions: u32,
-    /// Instructions in [`Program::secondary`], each 8 bytes.
+    /// Instructions in `Program::secondary`, each 8 bytes.
     pub secondary_instructions: u32,
     /// `+0x70`: literal records, 8 bytes each.
     pub literal_count: u32,
@@ -369,7 +369,7 @@ impl Program {
     /// Reads the program starting at byte zero of `data`.
     ///
     /// `data` may be longer than the program; the declared size decides how
-    /// much is read, and [`Program::size`] reports it.
+    /// much is read, and `Program::size` reports it.
     ///
     /// # Errors
     ///

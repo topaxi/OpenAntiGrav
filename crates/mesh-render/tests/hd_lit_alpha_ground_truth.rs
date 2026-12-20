@@ -26,6 +26,7 @@
 //! (`oag_rcs::rcsmaterial::fragment::Program::lit_albedo`) or the resolver
 //! moved, and this is where it shows first.
 use crate::archive_cache;
+use oag_mesh::mesh::material::encode::Program;
 use oag_mesh::mesh::{self, slots};
 use std::path::PathBuf;
 
@@ -90,11 +91,11 @@ fn anulphas_reversed_walls_light_their_alpha_and_its_floor_lights_its_colour() {
             if alpha { "" } else { "not " }
         );
         // The chevron's own entry is its emask-and-outline program (`mesh::rcs::chevron_pulse`,
-        // mode `PROGRAM_CHEVRON`); no other slot here carries one.
+        // mode `Program::Chevron`); no other slot here carries one.
         let program = slots::material_index(word)
             .checked_sub(1)
             .map(|entry| model.emissive[entry as usize].program[0]);
-        let expected = (material == "cf_chevron_pulse").then_some(mesh::PROGRAM_CHEVRON);
+        let expected = (material == "cf_chevron_pulse").then_some(Program::Chevron.lane());
         assert_eq!(
             program, expected,
             "slot {slot} ({material}) carries a glow entry the flag must not be confused with"

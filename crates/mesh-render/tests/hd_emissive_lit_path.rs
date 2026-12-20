@@ -36,12 +36,10 @@
 //! Skips when there is no adapter, like `zone_recolour.rs` and
 //! `velocity_target.rs`. Needs no game content, so it runs in `just test`.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::sync::Arc;
 
-use oag_mesh::mesh::{
-    Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, PROGRAM_LIGHTMAPPED_KEYED, Texels,
-    slots,
-};
+use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -330,7 +328,7 @@ fn a_glow_entry_past_row_63_is_the_one_drawn() {
 }
 
 /// **A keyed lightmapped emissive reads the sample row its curve names**
-/// (`PROGRAM_LIGHTMAPPED_KEYED`): the animation table holds `k`, the entry's second lane its row,
+/// (`Program::LightmappedKeyed`): the animation table holds `k`, the entry's second lane its row,
 /// and the sample lands at `v = k` of a four-row picture.
 #[test]
 fn a_keyed_emissive_samples_at_its_curves_value() {
@@ -366,7 +364,7 @@ fn a_keyed_emissive_samples_at_its_curves_value() {
         offset: 0.0,
         scale: 1.0,
         rate: 0.0,
-        program: [PROGRAM_LIGHTMAPPED_KEYED, ROW as f32],
+        program: [Program::LightmappedKeyed.lane(), ROW as f32],
     }];
     for vertex in &mut keyed.vertices {
         vertex.slots = slots::DEFAULT | slots::EMISSIVE | GLOW_SLOT;

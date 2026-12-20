@@ -7,18 +7,30 @@
 //! siblings. Nothing else in this crate builds an [`Emissive`] of HD's or Pulse's, which
 //! `scripts/check-material-encoding.py` holds.
 
-use super::{Glow, GlowSource, Material, Reflection, Surface, WeaponLook, ZoneRole};
+pub use super::programs::ALPHA_EMISSIVE_SPECULAR_MAP;
+use super::programs::{
+    PROGRAM_BILLBOARD, PROGRAM_BOMB_TINT, PROGRAM_BULLET_GAUGE, PROGRAM_BW_GLASS,
+    PROGRAM_CANNON_BOLT, PROGRAM_CAP_SCROLL, PROGRAM_CHEVRON, PROGRAM_CROWD, PROGRAM_CROWD_BUSTLE,
+    PROGRAM_ELECTRICITY, PROGRAM_ELECTRICITY_AUDIO, PROGRAM_EMISSIVE_ADD,
+    PROGRAM_EMISSIVE_ALPHA_MASK, PROGRAM_HULL_CHARGE_1, PROGRAM_HULL_CHARGE_2, PROGRAM_ICE_GLASS,
+    PROGRAM_LAYER_OPACITY, PROGRAM_LIGHTMAPPED_ADD, PROGRAM_LIGHTMAPPED_KEYED,
+    PROGRAM_LIGHTMAPPED_SCROLL, PROGRAM_MINE_RIM, PROGRAM_OMEGA_GLASS_FRESNEL, PROGRAM_OMEGA_ROCK,
+    PROGRAM_OMEGA_SNOW, PROGRAM_PAD_BARS, PROGRAM_PANEL_MAP, PROGRAM_PICTURE_ADD,
+    PROGRAM_PICTURE_ALPHA_EMISSIVE, PROGRAM_PLASMA_RIBBON, PROGRAM_REFLECT_MAP,
+    PROGRAM_SCREEN_CELL, PROGRAM_SHIELD_LIGHTNING, PROGRAM_SHINE_MASK, PROGRAM_SNOW,
+    PROGRAM_STATIC_HOLOGRAM, PROGRAM_TARMAC, PROGRAM_TWIN_BLEND, PROGRAM_UV_OVERLAY,
+    PROGRAM_VERTEX_BLEND, PROGRAM_VITA_PHONG_SPEC_POW, PROGRAM_VITA_SHIP_PAINT,
+    PROGRAM_VITA_TINTED_EMISSIVE, PROGRAM_WATER, PROGRAM_WEAPON_GLOW,
+};
+use super::{
+    AddKind, ChevronCombine, Glow, GlowSource, Lighting, Material, Reflection, Surface, WeaponLook,
+    ZoneRole,
+};
 use crate::mesh::slots;
 use crate::mesh::{
-    ALPHA_EMISSIVE_SPECULAR_MAP, Emissive, HULL_OVERLAY_RATE, PROGRAM_BILLBOARD, PROGRAM_BOMB_TINT,
-    PROGRAM_BULLET_GAUGE, PROGRAM_BW_GLASS, PROGRAM_CANNON_BOLT, PROGRAM_CAP_SCROLL,
-    PROGRAM_CHEVRON, PROGRAM_CROWD_BUSTLE, PROGRAM_ELECTRICITY, PROGRAM_ELECTRICITY_AUDIO,
-    PROGRAM_HULL_CHARGE_1, PROGRAM_HULL_CHARGE_2, PROGRAM_LAYER_OPACITY, PROGRAM_LIGHTMAPPED_ADD,
-    PROGRAM_LIGHTMAPPED_KEYED, PROGRAM_LIGHTMAPPED_SCROLL, PROGRAM_MINE_RIM,
-    PROGRAM_PICTURE_ALPHA_EMISSIVE, PROGRAM_PLASMA_RIBBON, PROGRAM_SHIELD_LIGHTNING,
-    PROGRAM_SHINE_MASK, PROGRAM_SNOW, PROGRAM_STATIC_HOLOGRAM, PROGRAM_TWIN_BLEND,
-    PROGRAM_UV_OVERLAY, PROGRAM_WATER, REFLECTION_RATE, WINDOW_REFLECTION_RATE, ZONE_EXEMPT_RATE,
+    Emissive, HULL_OVERLAY_RATE, REFLECTION_RATE, WINDOW_REFLECTION_RATE, ZONE_EXEMPT_RATE,
 };
+use oag_vex::pads::PadClass;
 
 /// The rate-lane code that tells the shader a magstrip-role material is a damage-lights one.
 /// Between water's `2` and [`ZONE_EXEMPT_RATE`], so no other test reads it.
@@ -32,28 +44,178 @@ const WATER_FLAG_RATE: f32 = 2.0;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Program {
     Billboard,
-    TwinBlend,
-    Electricity,
-    CannonBolt,
-    CapScroll,
-    MineRim,
     BwGlass,
+    Chevron,
     Snow,
+    ShineMask,
+    TwinBlend,
+    StaticHologram,
+    EmissiveAdd,
+    EmissiveAlphaMask,
+    /// The light bars of a weapon pad of this class.
+    PadBars(PadClass),
+    IceGlass,
+    ShieldLightning,
+    PictureAlphaEmissive,
+    UvOverlay,
+    Tarmac,
+    PanelMap,
+    Crowd,
+    Water,
+    VertexBlend,
+    ReflectMap,
+    PictureAdd,
+    OmegaSnow,
+    OmegaRock,
+    MineRim,
+    BombTint,
+    Electricity,
+    ElectricityAudio,
+    BulletGauge,
+    HullCharge1,
+    HullCharge2,
+    CannonBolt,
+    LightmappedAdd,
+    LightmappedScroll,
+    LightmappedKeyed,
+    PlasmaRibbon,
+    LayerOpacity,
+    CrowdBustle,
+    OmegaGlassFresnel,
+    CapScroll,
+    VitaPhongSpecPow,
+    VitaShipPaint,
+    VitaTintedEmissive,
+    ScreenCell,
+    WeaponGlow,
 }
 
 impl Program {
+    /// The value of this program's float lane in the glow table: the shader-facing code. A loader
+    /// and the race never read it (they build a [`Surface`] and ask [`is_program`]); a fixture
+    /// that drives the shader with lane values no loader writes does.
+    #[must_use]
+    pub const fn lane(self) -> f32 {
+        self.code()
+    }
+
     const fn code(self) -> f32 {
         match self {
             Self::Billboard => PROGRAM_BILLBOARD,
-            Self::TwinBlend => PROGRAM_TWIN_BLEND,
-            Self::Electricity => PROGRAM_ELECTRICITY,
-            Self::CannonBolt => PROGRAM_CANNON_BOLT,
-            Self::CapScroll => PROGRAM_CAP_SCROLL,
-            Self::MineRim => PROGRAM_MINE_RIM,
             Self::BwGlass => PROGRAM_BW_GLASS,
+            Self::Chevron => PROGRAM_CHEVRON,
             Self::Snow => PROGRAM_SNOW,
+            Self::ShineMask => PROGRAM_SHINE_MASK,
+            Self::TwinBlend => PROGRAM_TWIN_BLEND,
+            Self::StaticHologram => PROGRAM_STATIC_HOLOGRAM,
+            Self::EmissiveAdd => PROGRAM_EMISSIVE_ADD,
+            Self::EmissiveAlphaMask => PROGRAM_EMISSIVE_ALPHA_MASK,
+            Self::PadBars(class) => PROGRAM_PAD_BARS[class as usize],
+            Self::IceGlass => PROGRAM_ICE_GLASS,
+            Self::ShieldLightning => PROGRAM_SHIELD_LIGHTNING,
+            Self::PictureAlphaEmissive => PROGRAM_PICTURE_ALPHA_EMISSIVE,
+            Self::UvOverlay => PROGRAM_UV_OVERLAY,
+            Self::Tarmac => PROGRAM_TARMAC,
+            Self::PanelMap => PROGRAM_PANEL_MAP,
+            Self::Crowd => PROGRAM_CROWD,
+            Self::Water => PROGRAM_WATER,
+            Self::VertexBlend => PROGRAM_VERTEX_BLEND,
+            Self::ReflectMap => PROGRAM_REFLECT_MAP,
+            Self::PictureAdd => PROGRAM_PICTURE_ADD,
+            Self::OmegaSnow => PROGRAM_OMEGA_SNOW,
+            Self::OmegaRock => PROGRAM_OMEGA_ROCK,
+            Self::MineRim => PROGRAM_MINE_RIM,
+            Self::BombTint => PROGRAM_BOMB_TINT,
+            Self::Electricity => PROGRAM_ELECTRICITY,
+            Self::ElectricityAudio => PROGRAM_ELECTRICITY_AUDIO,
+            Self::BulletGauge => PROGRAM_BULLET_GAUGE,
+            Self::HullCharge1 => PROGRAM_HULL_CHARGE_1,
+            Self::HullCharge2 => PROGRAM_HULL_CHARGE_2,
+            Self::CannonBolt => PROGRAM_CANNON_BOLT,
+            Self::LightmappedAdd => PROGRAM_LIGHTMAPPED_ADD,
+            Self::LightmappedScroll => PROGRAM_LIGHTMAPPED_SCROLL,
+            Self::LightmappedKeyed => PROGRAM_LIGHTMAPPED_KEYED,
+            Self::PlasmaRibbon => PROGRAM_PLASMA_RIBBON,
+            Self::LayerOpacity => PROGRAM_LAYER_OPACITY,
+            Self::CrowdBustle => PROGRAM_CROWD_BUSTLE,
+            Self::OmegaGlassFresnel => PROGRAM_OMEGA_GLASS_FRESNEL,
+            Self::CapScroll => PROGRAM_CAP_SCROLL,
+            Self::VitaPhongSpecPow => PROGRAM_VITA_PHONG_SPEC_POW,
+            Self::VitaShipPaint => PROGRAM_VITA_SHIP_PAINT,
+            Self::VitaTintedEmissive => PROGRAM_VITA_TINTED_EMISSIVE,
+            Self::ScreenCell => PROGRAM_SCREEN_CELL,
+            Self::WeaponGlow => PROGRAM_WEAPON_GLOW,
         }
     }
+
+    /// Whether `lane` is this program's code as the glow table's float lane carries it (the
+    /// renderer's rounding band, `0.5` either side).
+    #[must_use]
+    pub fn reads(self, lane: f32) -> bool {
+        (lane - self.code()).abs() < 0.5
+    }
+}
+
+/// The class of weapon pad whose light bars `row` draws, `None` for a row that is not one.
+#[must_use]
+pub fn pad_bar_class(row: &Emissive) -> Option<PadClass> {
+    [PadClass::Offensive, PadClass::Defensive, PadClass::Other]
+        .into_iter()
+        .find(|&class| is_program(row, Program::PadBars(class)))
+}
+
+/// `row` retargeted to draw the light bars of a pad of `class`.
+#[must_use]
+pub fn as_pad_bars(mut row: Emissive, class: PadClass) -> Emissive {
+    row.program[0] = Program::PadBars(class).code();
+    row
+}
+
+/// A row of a model's glow table that runs a program, the handle the race writes its live values
+/// through ([`live_row`]) without naming a program code.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ProgramRow {
+    index: u32,
+}
+
+impl ProgramRow {
+    /// The row's index in the table as the shader reads it: row 0 is "no row", so a model's
+    /// `emissive[i]` is row `i + 1`.
+    #[must_use]
+    pub const fn table_row(self) -> u32 {
+        self.index + 1
+    }
+
+    /// The row's index in [`Model::emissive`](crate::mesh::Model::emissive).
+    #[must_use]
+    pub const fn index(self) -> usize {
+        self.index as usize
+    }
+}
+
+/// The rows of `emissive` that run `program`, in table order.
+pub fn rows_of(emissive: &[Emissive], program: Program) -> impl Iterator<Item = ProgramRow> + '_ {
+    emissive
+        .iter()
+        .enumerate()
+        .filter(move |(_, row)| is_program(row, program))
+        .filter_map(|(index, _)| u32::try_from(index).ok().map(|index| ProgramRow { index }))
+}
+
+/// Whether any row of `emissive` runs one of `programs`.
+#[must_use]
+pub fn carries_any(emissive: &[Emissive], programs: &[Program]) -> bool {
+    emissive
+        .iter()
+        .any(|row| programs.iter().any(|&program| is_program(row, program)))
+}
+
+/// The four words a program row's live values (`tint`, `offset`) take in the uploaded table's
+/// `tint_offset` row, which the race rewrites per frame: the row's other lanes (scale, rate, the
+/// program) are the model's own and stay as uploaded.
+#[must_use]
+pub const fn live_row(tint: [f32; 3], offset: f32) -> [f32; 4] {
+    [tint[0], tint[1], tint[2], offset]
 }
 
 /// Whether `row` runs `program`.
@@ -122,7 +284,12 @@ pub fn roles(material: &Material) -> u32 {
 /// not fed.
 #[must_use]
 pub fn lighting_roles(material: &Material) -> u32 {
-    let lighting = material.lighting;
+    lighting_bits(material.lighting)
+}
+
+/// The slot-word bits of `lighting`, for a surface whose planner has no whole [`Material`].
+#[must_use]
+pub fn lighting_bits(lighting: Lighting) -> u32 {
     (if lighting.ambient {
         0
     } else {
@@ -174,6 +341,11 @@ pub fn row(material: &Material) -> Emissive {
     {
         row.tint = [reflectivity, fresnel_base, 0.0];
     }
+    if let Reflection::FresnelWindow { weight, mode } = material.reflection {
+        row.tint = [weight, mode[0], mode[1]];
+        row.offset = 0.0;
+        row.program = [PROGRAM_OMEGA_GLASS_FRESNEL, 0.0];
+    }
     if let Reflection::Window {
         weight,
         mode,
@@ -188,12 +360,30 @@ pub fn row(material: &Material) -> Emissive {
     row
 }
 
+/// The entry's second lane on an Omega weapon glow: which program `weapon_glow.wesl` runs.
+const fn weapon_glow_number(glow: oag_rcs::gcn::WeaponGlow) -> f32 {
+    use oag_rcs::gcn::{RampClock, WeaponGlow};
+    match glow {
+        WeaponGlow::PlasmaHead => 1.0,
+        WeaponGlow::Ball => 2.0,
+        WeaponGlow::BombFire => 3.0,
+        WeaponGlow::BombShock => 4.0,
+        WeaponGlow::BombHalo => 5.0,
+        WeaponGlow::Ramp(RampClock::Model) => 6.0,
+        WeaponGlow::Ramp(RampClock::Scene) => 7.0,
+        WeaponGlow::PlasmaRing => 8.0,
+        WeaponGlow::PlasmaHalo => 9.0,
+    }
+}
+
 /// The rate lane a code or a clock overrides; `None` keeps the one the surface's own lowering
 /// set.
 fn rate(material: &Material) -> Option<f32> {
     match (&material.reflection, &material.surface, material.zone) {
         (Reflection::HullProbe { .. }, ..) => Some(REFLECTION_RATE),
-        (Reflection::Window { .. }, ..) => Some(WINDOW_REFLECTION_RATE),
+        (Reflection::Window { .. } | Reflection::FresnelWindow { .. }, ..) => {
+            Some(WINDOW_REFLECTION_RATE)
+        }
         (_, Surface::WaterFlag, _) => Some(WATER_FLAG_RATE),
         (_, Surface::DamageLights { .. }, _) => Some(DAMAGE_LIGHTS_RATE),
         (_, Surface::HullOverlay { .. }, _) => Some(HULL_OVERLAY_RATE),
@@ -281,9 +471,24 @@ fn surface_row(surface: &Surface) -> Emissive {
             u_scale,
         } => program([k; 3], 0.0, v_scale, [PROGRAM_BILLBOARD, u_scale]),
         Surface::BwGlass => program([1.0; 3], 0.0, 1.0, [PROGRAM_BW_GLASS, 0.0]),
-        Surface::Chevron { colour, row, scale } => {
-            program(colour, row, scale, [PROGRAM_CHEVRON, 0.0])
-        }
+        Surface::Chevron {
+            colour,
+            row,
+            scale,
+            combine,
+        } => program(
+            colour,
+            row,
+            scale,
+            [
+                PROGRAM_CHEVRON,
+                match combine {
+                    ChevronCombine::Hd => 0.0,
+                    ChevronCombine::Lineage => 1.0,
+                    ChevronCombine::Centre => 2.0,
+                },
+            ],
+        ),
         Surface::Snow {
             pale,
             snow_exponent,
@@ -354,9 +559,16 @@ fn surface_row(surface: &Surface) -> Emissive {
             tempo,
             power,
         } => program(colour, volume, tempo, [PROGRAM_ELECTRICITY, power]),
-        Surface::ElectricityAudio { tint, pitch_offset } => {
-            program(tint, pitch_offset, 0.0, [PROGRAM_ELECTRICITY_AUDIO, 0.0])
-        }
+        Surface::ElectricityAudio {
+            tint,
+            pitch_offset,
+            squared_taps,
+        } => program(
+            tint,
+            pitch_offset,
+            if squared_taps { 1.0 } else { 0.0 },
+            [PROGRAM_ELECTRICITY_AUDIO, 0.0],
+        ),
         Surface::BulletGauge { colour, fill } => {
             program(colour, fill, 1.0, [PROGRAM_BULLET_GAUGE, 0.0])
         }
@@ -373,9 +585,16 @@ fn surface_row(surface: &Surface) -> Emissive {
                 0.0,
             ],
         ),
-        Surface::CannonBolt { tint, fresnel } => {
-            program(tint, fresnel, 0.0, [PROGRAM_CANNON_BOLT, 0.0])
-        }
+        Surface::CannonBolt {
+            tint,
+            fresnel,
+            colour_tap,
+        } => program(
+            tint,
+            fresnel,
+            0.0,
+            [PROGRAM_CANNON_BOLT, if colour_tap { 1.0 } else { 0.0 }],
+        ),
         Surface::LightmappedAdd { tint, fourth } => program(
             tint,
             0.0,
@@ -430,13 +649,116 @@ fn surface_row(surface: &Surface) -> Emissive {
         Surface::ShieldLightning { rate } => {
             program([0.0, rate, 0.0], 0.0, 1.0, [PROGRAM_SHIELD_LIGHTNING, 0.0])
         }
+        Surface::WeaponGlow {
+            glow,
+            constant,
+            speed,
+        } => program(
+            [1.0; 3],
+            speed,
+            constant,
+            [PROGRAM_WEAPON_GLOW, weapon_glow_number(glow)],
+        ),
+        Surface::VitaPhongSpecPow { exponent } => program(
+            [exponent, 0.0, 0.0],
+            0.0,
+            0.0,
+            [PROGRAM_VITA_PHONG_SPEC_POW, 0.0],
+        ),
+        Surface::VitaShipPaint { shiny, exponent } => program(
+            [if shiny { 1.0 } else { 0.0 }, exponent, 0.0],
+            0.0,
+            0.0,
+            [PROGRAM_VITA_SHIP_PAINT, 0.0],
+        ),
+        Surface::VitaTintedEmissive { tint } => {
+            program(tint, 0.0, 0.0, [PROGRAM_VITA_TINTED_EMISSIVE, 0.0])
+        }
+        Surface::VertexBlend => program([0.0; 3], 0.0, 0.0, [PROGRAM_VERTEX_BLEND, 0.0]),
+        Surface::Tarmac {
+            emissive_picture,
+            dirt_weight,
+        } => program(
+            [if emissive_picture { 1.0 } else { 0.0 }, dirt_weight, 0.0],
+            0.0,
+            0.0,
+            [PROGRAM_TARMAC, 0.0],
+        ),
+        Surface::OmegaSnow {
+            fresnel,
+            fresnel_min,
+            fresnel_scale,
+            diffuse_wrap,
+        } => program(
+            fresnel,
+            fresnel_min,
+            fresnel_scale,
+            [PROGRAM_OMEGA_SNOW, diffuse_wrap],
+        ),
+        Surface::OmegaRock {
+            tint,
+            spec_power,
+            blur,
+            wrap,
+        } => program(tint, spec_power, blur, [PROGRAM_OMEGA_ROCK, wrap]),
+        Surface::IceGlass {
+            constant1,
+            refraction,
+        } => program(constant1, 1.0, 2.0, [PROGRAM_ICE_GLASS, refraction]),
+        Surface::PanelMap {
+            reflectivity,
+            power,
+            blur,
+            mask,
+        } => program(
+            reflectivity,
+            power,
+            blur,
+            [PROGRAM_PANEL_MAP, if mask { 1.0 } else { 0.0 }],
+        ),
+        Surface::ShieldNoise {
+            weight,
+            diffuse_scroll,
+            noise_rate,
+            noise_scale,
+        } => program(
+            [weight, diffuse_scroll, noise_rate],
+            noise_scale,
+            1.0,
+            [PROGRAM_SHIELD_LIGHTNING, 0.0],
+        ),
+        Surface::EmissiveAdd { kind, tint, scroll } => program(
+            tint,
+            0.0,
+            scroll,
+            [
+                match kind {
+                    AddKind::EmissiveAdd => PROGRAM_EMISSIVE_ADD,
+                    AddKind::AlphaMask => PROGRAM_EMISSIVE_ALPHA_MASK,
+                    AddKind::PictureAdd => PROGRAM_PICTURE_ADD,
+                    AddKind::ReflectMap => PROGRAM_REFLECT_MAP,
+                    AddKind::ScreenCell => PROGRAM_SCREEN_CELL,
+                },
+                0.0,
+            ],
+        ),
+        Surface::Crowd {
+            tint,
+            eye_frame,
+            shadowed,
+        } => program(
+            tint,
+            if eye_frame { 1.0 } else { 0.0 },
+            0.0,
+            [PROGRAM_CROWD, shadowed],
+        ),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::mesh::{PROGRAM_CAP_SCROLL, PROGRAM_WATER};
+    use crate::mesh::material::programs::{PROGRAM_CAP_SCROLL, PROGRAM_WATER};
 
     #[test]
     fn a_surface_lowers_to_the_row_its_loader_wrote() {

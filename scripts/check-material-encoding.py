@@ -17,8 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SCANNED = ROOT / "crates/mesh/src/mesh"
-UNMOVED = ("rcs/psp2/", "rcs/psp2.rs")
-EXEMPT = {"material/encode.rs", "emissive.rs", "vertex.rs"}
+EXEMPT = {"material/encode.rs", "material/programs.rs", "emissive.rs", "vertex.rs"}
 FORBIDDEN = re.compile(
     r"(?<!-> )\bEmissive \{|\bprogram: \[|\bPROGRAM_[A-Z0-9_]+\b"
     r"|\b(?:ZONE_EXEMPT|REFLECTION|WINDOW_REFLECTION|HULL_OVERLAY)_RATE\b"
@@ -38,7 +37,7 @@ def main() -> int:
     bad = []
     for path in sorted(SCANNED.rglob("*.rs")):
         rel = path.relative_to(SCANNED).as_posix()
-        if rel in EXEMPT or rel.startswith(UNMOVED) or rel.endswith(("/tests.rs", "tests.rs")):
+        if rel in EXEMPT or rel.endswith(("/tests.rs", "tests.rs")):
             continue
         for number, line in code_lines(path):
             if FORBIDDEN.search(line):

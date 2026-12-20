@@ -1063,7 +1063,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         picture = vec4<f32>(picture.rgb + mask * (blue - flash_c) + flash_c, picture.a);
         cell_picture = picture.rgb;
     }
-    // **A PSP hull's alpha-weighted extra pass** (`PROGRAM_SHINE_MASK`, `oag_mesh::mesh::shine_pass`):
+    // **A PSP hull's alpha-weighted extra pass** (`Program::ShineMask`, `oag_mesh::mesh::shine_pass`):
     // the environment map times the batch's own texture's alpha, bound second and read at
     // the batch's authored coordinate - the `GU_SRC_ALPHA` the original's ordinary pass
     // blends this pass's result by (`BLENDMODE 0x2a`, read off a recorded GE list of Pure).

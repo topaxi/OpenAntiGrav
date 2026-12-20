@@ -15,8 +15,9 @@
 //! shipped copy reaches it with its four pictures, its rate and its three coordinate pairs.
 
 use crate::archive_cache;
+use oag_mesh::mesh::material::encode::Program;
 
-use oag_mesh::mesh::{self, PROGRAM_TWIN_BLEND, slots};
+use oag_mesh::mesh::{self, slots};
 
 fn build(archive: &str, path: &str) -> Option<(mesh::Model, mesh::rcs::Report)> {
     let image = oag_testdata::image("hdfury-ps3-eu-dec.iso")?;
@@ -55,7 +56,7 @@ fn bound(model: &mesh::Model) -> Vec<(usize, [String; 4], bool)> {
             .collect();
         let twin = vertices.iter().any(|v| {
             let index = slots::material_index(v.slots) as usize;
-            index != 0 && model.emissive[index - 1].program[0] == PROGRAM_TWIN_BLEND
+            index != 0 && model.emissive[index - 1].program[0] == Program::TwinBlend.lane()
         });
         if !twin || out.iter().any(|(s, ..)| *s == slot) {
             continue;

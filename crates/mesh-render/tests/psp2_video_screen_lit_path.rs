@@ -8,13 +8,12 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::sync::Arc;
 
 use crate::hd_holo_billboard_lit_path::draw;
 use crate::hd_hull_env_probe::gpu;
-use oag_mesh::mesh::{
-    Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, PROGRAM_SCREEN_CELL, Texels, slots,
-};
+use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::Scene;
 
 const ENTRY: u32 = 1 << slots::MATERIAL_SHIFT;
@@ -156,11 +155,11 @@ fn the_screen_is_the_picture_times_the_scrolled_cell() {
     };
     let near = |c: u8, v: i32| (i32::from(c) - v).abs() <= 3;
 
-    let still = at(&model(PROGRAM_SCREEN_CELL, 0.0), 0.25);
+    let still = at(&model(Program::ScreenCell.lane(), 0.0), 0.25);
     assert!(near(still[0], 128) && near(still[1], 128), "{still:?}");
 
     // A quarter second at rate 1 moves the cell's `v` one row up, onto the red row.
-    let scrolling = model(PROGRAM_SCREEN_CELL, 1.0);
+    let scrolling = model(Program::ScreenCell.lane(), 1.0);
     let start = at(&scrolling, 0.0);
     assert!(near(start[1], 128), "the second row is white: {start:?}");
     let later = at(&scrolling, 0.25);

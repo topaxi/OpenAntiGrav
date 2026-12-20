@@ -1,4 +1,4 @@
-//! Draws one triangle on `PROGRAM_VITA_SHIP_PAINT` (2048's hull families) with a mid-grey texel and
+//! Draws one triangle on `Program::VitaShipPaint` (2048's hull families) with a mid-grey texel and
 //! asserts `shade.wesl` lights the target's decoded texel, not the raw one: the race's hull programs
 //! square the texel (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`, "The race draws the
 //! patch's programs"), which is 2048's decode. On this gamma target a raw texel reads 0.73 of white
@@ -12,12 +12,10 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::sync::Arc;
 
-use oag_mesh::mesh::{
-    Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, PROGRAM_VITA_SHIP_PAINT, Texels,
-    slots,
-};
+use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{
     self, Anisotropy, SH_PROBE_BYTES, SH_PROBE_ROW, Scene, ShadowMaps, ShadowReceiver,
     UNIFORMS_SIZE,
@@ -153,7 +151,7 @@ fn hull(grey: u8, colour: f32, sun_mask: f32) -> Model {
             offset: 0.0,
             scale: 0.0,
             rate: 0.0,
-            program: [PROGRAM_VITA_SHIP_PAINT, 0.0],
+            program: [Program::VitaShipPaint.lane(), 0.0],
         }],
         vertices,
     }

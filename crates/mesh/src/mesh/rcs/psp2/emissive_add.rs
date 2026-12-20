@@ -9,21 +9,21 @@
 //! **The plain `diffuse_normal_specular_emmissive` is the same add with a different mask**
 //! (programs `a17f5c52...` vertex-lit and `419db654...` lightmapped, same walk, conf 70):
 //! `Texture2.a * Constant1`, `Texture2` being the normal map, whose alpha is the glow mask and is
-//! not squared. It is the family of Vineta K's floor panels. [`PROGRAM_EMISSIVE_ALPHA_MASK`]
+//! not squared. It is the family of Vineta K's floor panels. `AddKind::AlphaMask`
 //! selects it.
 //!
 //! **`fc10_Lambert_2UV_Emissive` is a window with a reflection map** (`docs/formats/2048-material-params.md`,
 //! "The reflective window and the awning"): every lit and ambient-only program of the file ends
 //! `fog(light * D^2 + D.a * R^2)`, `R` the `ReflectMap` read at `0.5 + 0.5 * reflect(-V, N).xy`
-//! with the view vector and the normal in world space ([`PROGRAM_REFLECT_MAP`]).
+//! with the view vector and the normal in world space (`AddKind::ReflectMap`).
 //!
 //! **`dc_diffusetexturealphaemissive` adds its own picture's square** (Moa Therma's Feisar
 //! awnings, `docs/formats/2048-material-params.md`, "The reflective window and the awning"): its lit programs end
 //! `mad light, D^2, D^2` before the fog and write the texel's alpha out, so `rgb = D^2 * (light + 1)`
-//! and the awning's alpha is the picture's ([`PROGRAM_PICTURE_ADD`]).
+//! and the awning's alpha is the picture's (`AddKind::PictureAdd`).
 //!
 //! The picture rides the third binding ([`crate::mesh::Model::pad_masks`]), the tint is one
-//! glow-table entry of [`PROGRAM_EMISSIVE_ADD`], and `shade.wesl` joins the term to the pad glow
+//! glow-table entry of `AddKind::EmissiveAdd`, and `shade.wesl` joins the term to the pad glow
 //! it already adds after the light.
 //!
 //! **The track's `fc16_phong_alphaspec_normal_emissive` adds its `EmissiveMap` squared, untinted**
@@ -45,11 +45,9 @@ use oag_rcs::rcsmaterial::name_hash;
 use oag_rcs::rcsmodel::psp2::{self, material::Material};
 
 use super::Report;
+use crate::mesh::material::{AddKind, Material as Described, Surface, encode};
 use crate::mesh::rcs::Textures;
-use crate::mesh::{
-    Emissive, ModelTexture, PROGRAM_EMISSIVE_ADD, PROGRAM_EMISSIVE_ALPHA_MASK, PROGRAM_PICTURE_ADD,
-    PROGRAM_REFLECT_MAP, PROGRAM_SCREEN_CELL, slots,
-};
+use crate::mesh::{Emissive, ModelTexture, slots};
 
 /// One admitted material: its glow-table slot (entry index plus one) and its mask map, which a
 /// term read off the picture's own alpha ([`super::alpha_emissive`]) does not have.
@@ -60,10 +58,10 @@ pub(super) struct Add {
     /// itself ([`Kind::colour`]).
     pub colour: Option<String>,
     /// Whether the family's program reads the picture's alpha as the surface's own
-    /// ([`PROGRAM_REFLECT_MAP`] gates by it, [`PROGRAM_PICTURE_ADD`] writes it out), which takes
+    /// ([`AddKind::ReflectMap`] gates by it, [`AddKind::PictureAdd`] writes it out), which takes
     /// the alpha lane of a Vita slot word.
     pub alpha_gated: bool,
-    /// Whether this is a screen's cell overlay ([`PROGRAM_SCREEN_CELL`]).
+    /// Whether this is a screen's cell overlay ([`AddKind::ScreenCell`]).
     pub screen_cell: bool,
 }
 
@@ -123,7 +121,7 @@ struct Kind {
     /// The sampler whose picture rides the third binding; `None` for a term of the first
     /// binding's own.
     mask: Option<&'static str>,
-    program: f32,
+    kind: AddKind,
     colour: Option<&'static str>,
     /// The uniform the tint is read from; `None` where the program multiplies by nothing (one).
     tint: Option<&'static str>,
@@ -171,7 +169,7 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
                 } else {
                     "EmissiveMap"
                 }),
-                program: PROGRAM_SCREEN_CELL,
+                kind: AddKind::ScreenCell,
                 colour: None,
                 tint: None,
                 ps4: false,
@@ -191,7 +189,7 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
         // reading, **inherited from Omega**: its own program is unread.
         Some(Kind {
             mask: Some("Texture2"),
-            program: PROGRAM_EMISSIVE_ALPHA_MASK,
+            kind: AddKind::AlphaMask,
             colour: None,
             tint: Some("Constant1"),
             ps4: true,
@@ -200,7 +198,7 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
     } else if stem.eq_ignore_ascii_case("diffuse_normal_specular_emmissive_alpha") {
         Some(Kind {
             mask: Some("Texture2Alpha"),
-            program: PROGRAM_EMISSIVE_ADD,
+            kind: AddKind::EmissiveAdd,
             colour: None,
             tint: Some("Constant1"),
             ps4: false,
@@ -209,7 +207,7 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
     } else if stem.eq_ignore_ascii_case("diffuse_normal_specular_emmissive") {
         Some(Kind {
             mask: Some("Texture2"),
-            program: PROGRAM_EMISSIVE_ALPHA_MASK,
+            kind: AddKind::AlphaMask,
             colour: None,
             tint: Some("Constant1"),
             ps4: true,
@@ -219,7 +217,7 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
         // Chenghou's: the mask is `Norm`'s alpha and the colour is `Texture1`, listed second.
         Some(Kind {
             mask: Some("Norm"),
-            program: PROGRAM_EMISSIVE_ALPHA_MASK,
+            kind: AddKind::AlphaMask,
             colour: Some("Texture1"),
             tint: Some("Constant1"),
             ps4: false,
@@ -231,7 +229,7 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
         // (`docs/rendering/pads.md`, "2048 and Omega").
         Some(Kind {
             mask: Some("Texture2"),
-            program: PROGRAM_EMISSIVE_ALPHA_MASK,
+            kind: AddKind::AlphaMask,
             colour: None,
             tint: Some("W_Cycle"),
             ps4: true,
@@ -243,7 +241,7 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
         // Omega speed pads").
         Some(Kind {
             mask: Some("Texture2"),
-            program: PROGRAM_EMISSIVE_ALPHA_MASK,
+            kind: AddKind::AlphaMask,
             colour: None,
             tint: Some(tint),
             ps4: true,
@@ -252,7 +250,7 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
     } else if stem.eq_ignore_ascii_case("fc16_phong_alphaspec_normal_emissive") {
         Some(Kind {
             mask: Some("EmissiveMap"),
-            program: PROGRAM_EMISSIVE_ADD,
+            kind: AddKind::EmissiveAdd,
             colour: None,
             tint: None,
             ps4: false,
@@ -262,7 +260,7 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
         // Moa Therma's glass facades; the file ships in the base circuits' packages too.
         Some(Kind {
             mask: Some("ReflectMap"),
-            program: PROGRAM_REFLECT_MAP,
+            kind: AddKind::ReflectMap,
             colour: None,
             tint: None,
             ps4: false,
@@ -274,7 +272,7 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
         // canopy's colour").
         Some(Kind {
             mask: None,
-            program: PROGRAM_PICTURE_ADD,
+            kind: AddKind::PictureAdd,
             colour: None,
             tint: Some("Constant1"),
             ps4: false,
@@ -284,7 +282,7 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
         // Moa Therma's Feisar awnings.
         Some(Kind {
             mask: None,
-            program: PROGRAM_PICTURE_ADD,
+            kind: AddKind::PictureAdd,
             colour: None,
             tint: None,
             ps4: false,
@@ -311,7 +309,7 @@ pub(super) fn plan(
         out.adds.push(None);
         let Some(Kind {
             mask: sampler,
-            program,
+            kind,
             colour,
             tint,
             scroll,
@@ -343,7 +341,7 @@ pub(super) fn plan(
             continue;
         };
         // A picture's add tinted by a name is a scalar: the first lane, splat.
-        let scalar = program == PROGRAM_PICTURE_ADD && tint_named;
+        let scalar = kind == AddKind::PictureAdd && tint_named;
         let channel = |i: usize| tint.get(if scalar { 0 } else { i }).copied().unwrap_or(0.0);
         let texture = match path {
             None => None,
@@ -364,16 +362,14 @@ pub(super) fn plan(
                 loaded
             }
         };
-        let entry = Emissive {
+        let entry = encode::row(&Described::of(Surface::EmissiveAdd {
+            kind,
             tint: [channel(0), channel(1), channel(2)],
-            offset: 0.0,
-            scale: scroll
+            scroll: scroll
                 .and_then(|name| material.param(name_hash(name)))
                 .and_then(|v| v.first().copied())
                 .unwrap_or(0.0),
-            rate: 0.0,
-            program: [program, 0.0],
-        };
+        }));
         let at = emissive.iter().position(|e| *e == entry).or_else(|| {
             (emissive.len() + 1 < crate::mesh::rcs::EMISSIVE_LIMIT).then(|| {
                 emissive.push(entry);
@@ -396,8 +392,8 @@ pub(super) fn plan(
                 .and_then(|name| material.sampler(name_hash(name)))
                 .filter(|p| !p.is_empty())
                 .map(str::to_string),
-            alpha_gated: program == PROGRAM_REFLECT_MAP || program == PROGRAM_PICTURE_ADD,
-            screen_cell: program == PROGRAM_SCREEN_CELL,
+            alpha_gated: kind == AddKind::ReflectMap || kind == AddKind::PictureAdd,
+            screen_cell: kind == AddKind::ScreenCell,
         });
         crate::mesh::rcs::census::claim(
             index,
@@ -449,7 +445,7 @@ mod tests {
         let road = kind_of(&named("data/art/published/environments/shared/objectlibrary/materials/fc16_phong_AlphaSpec_Normal_Emissive.rcsmaterial"), false)
         .expect("admitted");
         assert_eq!(road.mask, Some("EmissiveMap"));
-        assert_eq!(road.program, PROGRAM_EMISSIVE_ADD);
+        assert_eq!(road.kind, AddKind::EmissiveAdd);
         assert_eq!(
             road.tint, None,
             "the programs multiply the square by nothing"
@@ -468,7 +464,7 @@ mod tests {
     #[test]
     fn omega_takes_the_plain_member_only() {
         let plain = |n: &str| kind_of(&named(n), false).map(|k| (k.mask, k.ps4));
-        let omega = |n: &str| kind_of(&named(n), true).map(|k| (k.mask, k.program, k.ps4));
+        let omega = |n: &str| kind_of(&named(n), true).map(|k| (k.mask, k.kind, k.ps4));
         assert_eq!(
             plain("x/materials/diffuse_normal_specular_emmissive.rcsmaterial"),
             Some((Some("Texture2"), true))
@@ -480,7 +476,7 @@ mod tests {
         );
         assert_eq!(
             omega("x/materials/diffuse_normal_specular_emmissive_alpha.rcsmaterial"),
-            Some((Some("Texture2"), PROGRAM_EMISSIVE_ALPHA_MASK, true)),
+            Some((Some("Texture2"), AddKind::AlphaMask, true)),
             "Omega's pad program masks by the unsquared `_ne` alpha"
         );
         assert_eq!(

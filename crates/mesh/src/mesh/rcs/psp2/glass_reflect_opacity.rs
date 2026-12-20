@@ -16,7 +16,7 @@
 //!
 //! The sky is [`super::sky_reflection`]'s map on the scene's sky binding. The entry is the
 //! scenery-glass one HD's programs use ([`WINDOW_REFLECTION_RATE`]), and the two Fresnel
-//! families take two more behind it under [`PROGRAM_OMEGA_GLASS_FRESNEL`]:
+//! families take two more behind it under `Program::OmegaGlassFresnel`:
 //!
 //! | entry | tint | offset |
 //! | --- | --- | --- |
@@ -29,8 +29,9 @@
 use oag_rcs::rcsmodel::psp2::{self, material::Material};
 
 use super::{Report, normal_map};
+use crate::mesh::material::{Material as Described, Reflection, Surface, encode};
 use crate::mesh::rcs::window_glass::Mode;
-use crate::mesh::{Emissive, PROGRAM_OMEGA_GLASS_FRESNEL, WINDOW_REFLECTION_RATE, slots};
+use crate::mesh::{Emissive, slots};
 
 /// `~crc32("Texture1")`: the pane's picture and coverage.
 const TEXTURE1: u32 = 0x3bdc_0403;
@@ -106,23 +107,24 @@ fn kind(material: &Material) -> Option<Kind> {
 /// The glow-table entries of a material, `None` when a parameter it reads is missing.
 fn entries(material: &Material, kind: Kind) -> Option<Vec<Emissive>> {
     let p = |hash| material.param(hash)?.first().copied();
-    let row = |tint, offset, program| Emissive {
-        tint,
-        offset,
-        scale: 0.0,
-        rate: 0.0,
-        program,
+    let row = |tint, offset| {
+        encode::row(&Described::of(Surface::Constants {
+            tint,
+            offset,
+            scale: 0.0,
+        }))
     };
     let [pane, gate] = Mode::Reflective.flags();
-    let layer = |weight, program| Emissive {
-        tint: [weight, pane, gate],
-        offset: 0.0,
-        scale: 1.0,
-        rate: WINDOW_REFLECTION_RATE,
-        program,
+    let layer = |weight| {
+        encode::row(&Described::of(Surface::Lit).reflecting(Reflection::Window {
+            weight,
+            mode: [pane, gate],
+            glow: false,
+            specular_bound: false,
+        }))
     };
     if kind == Kind::Plain {
-        return Some(vec![layer(1.0, [0.0; 2])]);
+        return Some(vec![layer(1.0)]);
     }
     let specular = kind == Kind::FresnelSpecular;
     let strength = if specular {
@@ -136,7 +138,12 @@ fn entries(material: &Material, kind: Kind) -> Option<Vec<Emissive>> {
         [0.0; 3]
     };
     Some(vec![
-        layer(strength, [PROGRAM_OMEGA_GLASS_FRESNEL, 0.0]),
+        encode::row(
+            &Described::of(Surface::Lit).reflecting(Reflection::FresnelWindow {
+                weight: strength,
+                mode: [pane, gate],
+            }),
+        ),
         row(
             [
                 p(REFLECTIVITY_MIN)?,
@@ -144,9 +151,8 @@ fn entries(material: &Material, kind: Kind) -> Option<Vec<Emissive>> {
                 p(REFLECTIVITY_POWER)?,
             ],
             2.0 * p(REFLECTIVITY_BLUR)?,
-            [0.0; 2],
         ),
-        row(lobe, 0.0, [0.0; 2]),
+        row(lobe, 0.0),
     ])
 }
 

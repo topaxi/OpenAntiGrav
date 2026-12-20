@@ -1,4 +1,4 @@
-//! Draws one white triangle on `PROGRAM_VITA_TINTED_EMISSIVE` through the mesh pipeline and
+//! Draws one white triangle on `Program::VitaTintedEmissive` through the mesh pipeline and
 //! asserts `shade.wesl` multiplies the picture by the entry's tint (`docs/formats/2048-material-params.md`,
 //! "The etched glass floor"), on a fixture needing no game content.
 //!
@@ -9,12 +9,10 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::sync::Arc;
 
-use oag_mesh::mesh::{
-    Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, PROGRAM_VITA_TINTED_EMISSIVE,
-    Texels, slots,
-};
+use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -126,7 +124,7 @@ fn model(tint: [f32; 3]) -> Model {
             offset: 0.0,
             scale: 0.0,
             rate: 0.0,
-            program: [PROGRAM_VITA_TINTED_EMISSIVE, 0.0],
+            program: [Program::VitaTintedEmissive.lane(), 0.0],
         }],
         vertices,
     }

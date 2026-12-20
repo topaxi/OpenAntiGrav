@@ -15,8 +15,9 @@ use oag_rcs::rcsmodel::psp2::{self, SubMesh, material::Material};
 
 use super::twin_blend::{Plan, Twin};
 use super::{Report, picture_memo};
+use crate::mesh::material::{Material as Described, Surface, encode};
 use crate::mesh::rcs::Textures;
-use crate::mesh::{Emissive, ModelTexture, PROGRAM_CANNON_BOLT};
+use crate::mesh::{Emissive, ModelTexture};
 
 /// The material's samplers, as the program names them.
 const BAND: &str = "LightningTexture";
@@ -38,13 +39,11 @@ fn srgb_typed(path: &str, textures: Textures<'_>) -> bool {
 
 /// The glow-table entry: the program's tint, `fresnelBase`, and `1` for the decoded colour tap.
 fn entry(tint: [f32; 3], fresnel: f32) -> Emissive {
-    Emissive {
+    encode::row(&Described::of(Surface::CannonBolt {
         tint,
-        offset: fresnel,
-        scale: 0.0,
-        rate: 0.0,
-        program: [PROGRAM_CANNON_BOLT, 1.0],
-    }
+        fresnel,
+        colour_tap: true,
+    }))
 }
 
 /// Admits each material whose program reads as the bolt's and whose two pictures and
@@ -151,7 +150,7 @@ pub(super) fn vertex(
     i: usize,
 ) -> Option<super::electricity::RingVertex> {
     let slot = usize::try_from(twin?.slot).ok()?.checked_sub(1)?;
-    (emissive.get(slot)?.program[0] == PROGRAM_CANNON_BOLT).then_some(())?;
+    encode::is_program(emissive.get(slot)?, encode::Program::CannonBolt).then_some(())?;
     let &[a, b, c, d] = submesh.packed_texcoords.get(i)?;
     Some(([c, d], [a, b], [0.0, 0.0], 1.0))
 }

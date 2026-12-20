@@ -7,11 +7,10 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::sync::Arc;
 
-use oag_mesh::mesh::{
-    Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, PROGRAM_CAP_SCROLL, Texels, slots,
-};
+use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -172,7 +171,7 @@ fn the_glow_is_read_at_the_second_set_scrolled_by_the_clock_through_the_alpha() 
         c[channel] > 128 && (0..3).all(|n| n == channel || c[n] < c[channel] / 3)
     };
 
-    let cap = model(PROGRAM_CAP_SCROLL, 255);
+    let cap = model(Program::CapScroll.lane(), 255);
     let start = at(&cap, 0.0, false);
     assert!(dominates(start, 0), "the second set's row, red: {start:?}");
     // A quarter second at rate 1 moves `v` one row down.
@@ -185,7 +184,7 @@ fn the_glow_is_read_at_the_second_set_scrolled_by_the_clock_through_the_alpha() 
         dark(still),
         "without the mode the entry is inert: {still:?}"
     );
-    let masked = at(&model(PROGRAM_CAP_SCROLL, 0), 0.25, false);
+    let masked = at(&model(Program::CapScroll.lane(), 0), 0.25, false);
     assert!(dark(masked), "the diffuse alpha gates the glow: {masked:?}");
     assert_eq!(
         at(&cap, 0.25, true),

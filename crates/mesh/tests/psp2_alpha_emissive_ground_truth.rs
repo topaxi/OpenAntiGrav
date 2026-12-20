@@ -9,15 +9,16 @@
 //! `glowtinrt` ends `mad.f16 _, texel.wwww, glowtinrt.xyzw, lit`
 //! (`scripts/vita-alpha-emissive-sweep.py`: 171 of 171; `docs/formats/rcsmaterial.md`, "The
 //! picture's alpha times a colour"). The loader resolves such a material to a glow-table entry
-//! of `PROGRAM_PICTURE_ALPHA_EMISSIVE` carrying the authored colour, and a material that binds
+//! of `Program::PictureAlphaEmissive` carrying the authored colour, and a material that binds
 //! the sampler without authoring the colour (Sol 2's `dn_diffuse_specular_emiss_glow`) gets none.
 //! Drop `psp2::alpha_emissive::plan` and every assertion here fails.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use oag_mesh::mesh::rcs::psp2;
-use oag_mesh::mesh::{Model, PROGRAM_PICTURE_ALPHA_EMISSIVE, slots};
+use oag_mesh::mesh::{Model, slots};
 
 fn package(rel: &str) -> Option<PathBuf> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -74,7 +75,7 @@ fn queens_malls_alpha_emissive_materials_add_their_authored_colour() {
     let entries: BTreeSet<[u32; 3]> = model
         .emissive
         .iter()
-        .filter(|e| e.program[0] == PROGRAM_PICTURE_ALPHA_EMISSIVE)
+        .filter(|e| e.program[0] == Program::PictureAlphaEmissive.lane())
         .map(|e| e.tint.map(f32::to_bits))
         .collect();
     let want: BTreeSet<[u32; 3]> = MALL_TINTS.iter().map(|t| t.map(f32::to_bits)).collect();
@@ -86,7 +87,7 @@ fn queens_malls_alpha_emissive_materials_add_their_authored_colour() {
                 && model
                     .emissive
                     .get(index - 1)
-                    .is_some_and(|e| e.program[0] == PROGRAM_PICTURE_ALPHA_EMISSIVE)
+                    .is_some_and(|e| e.program[0] == Program::PictureAlphaEmissive.lane())
         })
         .count();
     assert_eq!(users, 8, "{}", report.describe());
@@ -112,7 +113,7 @@ fn a_lightmapped_alpha_emissive_submesh_carries_the_entry() {
                 && model
                     .emissive
                     .get(index - 1)
-                    .is_some_and(|e| e.program[0] == PROGRAM_PICTURE_ALPHA_EMISSIVE)
+                    .is_some_and(|e| e.program[0] == Program::PictureAlphaEmissive.lane())
         })
         .count();
     assert!(lightmapped > 0, "{}", report.describe());
@@ -133,7 +134,7 @@ fn a_material_that_authors_no_glowtinrt_adds_no_colour() {
     let entries: Vec<_> = model
         .emissive
         .iter()
-        .filter(|e| e.program[0] == PROGRAM_PICTURE_ALPHA_EMISSIVE)
+        .filter(|e| e.program[0] == Program::PictureAlphaEmissive.lane())
         .collect();
     assert!(!entries.is_empty(), "{}", report.describe());
     assert!(
@@ -192,7 +193,7 @@ fn omegas_metropia_alpha_emissive_materials_add_their_authored_colour() {
         model
             .emissive
             .iter()
-            .filter(|e| e.program[0] == PROGRAM_PICTURE_ALPHA_EMISSIVE)
+            .filter(|e| e.program[0] == Program::PictureAlphaEmissive.lane())
             .filter(|e| (e.program[1] > 0.5) == flag)
             .count()
     };
@@ -249,7 +250,7 @@ fn omegas_metropia_specular_family_draws_its_diffuse_and_weights_by_its_specular
         let index = slots::material_index(v.slots) as usize;
         let flagged = index != 0
             && model.emissive.get(index - 1).is_some_and(|e| {
-                e.program[0] == PROGRAM_PICTURE_ALPHA_EMISSIVE && e.program[1] > 0.5
+                e.program[0] == Program::PictureAlphaEmissive.lane() && e.program[1] > 0.5
             });
         if !flagged {
             continue;

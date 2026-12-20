@@ -9,11 +9,10 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::sync::Arc;
 
-use oag_mesh::mesh::{
-    Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, PROGRAM_SNOW, Texels, slots,
-};
+use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -167,8 +166,8 @@ fn the_mask_mixes_the_rock_into_the_snow() {
         scene.fog.camera = [0.0, 0.0, 100.5];
         draw(&device, &queue, model, scene)
     };
-    let snow = at(&model(0, PROGRAM_SNOW));
-    let rock = at(&model(255, PROGRAM_SNOW));
+    let snow = at(&model(0, Program::Snow.lane()));
+    let rock = at(&model(255, Program::Snow.lane()));
     assert!(
         snow[0] > rock[0] && snow[1] > rock[1] && snow[2] > rock[2],
         "a mask of 1 must draw the black rock where 0 draws the white snow: {snow:?} then {rock:?}"

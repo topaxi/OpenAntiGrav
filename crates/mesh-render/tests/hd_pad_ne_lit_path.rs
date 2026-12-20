@@ -15,6 +15,7 @@
 //! (a one-off tangent read). The sun leans toward `+x`, so a normal map that
 //! tilts the pad toward `+x` is lit more than a flat one.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::sync::Arc;
 
 use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
@@ -266,7 +267,7 @@ fn a_picture_alpha_emissive_entry_adds_the_pictures_alpha_times_its_colour() {
         }
         draw(&device, &queue, &model, scene)
     };
-    let mode = oag_mesh::mesh::PROGRAM_PICTURE_ALPHA_EMISSIVE;
+    let mode = Program::PictureAlphaEmissive.lane();
     let dark = lit(255, [0.0; 3], mode);
     let red = lit(255, [1.0, 0.0, 0.0], mode);
     println!("alpha 255: no colour {dark:?}, red {red:?}");
@@ -333,13 +334,13 @@ fn an_alpha_emissive_entry_with_a_specular_map_weights_the_specular_by_its_colou
         // A picture with no alpha: the generic gloss-in-alpha mask would kill the specular.
         model.textures = vec![Some(texture("albedo", [64, 64, 64, 0]))];
         model.pad_masks = vec![Some(texture("specular", map))];
-        model.emissive[0].program = [oag_mesh::mesh::PROGRAM_PICTURE_ALPHA_EMISSIVE, flag];
+        model.emissive[0].program = [Program::PictureAlphaEmissive.lane(), flag];
         for vertex in &mut model.vertices {
             vertex.slots = word;
         }
         draw(&device, &queue, &model, scene)
     };
-    let flag = oag_mesh::mesh::ALPHA_EMISSIVE_SPECULAR_MAP;
+    let flag = oag_mesh::mesh::material::encode::ALPHA_EMISSIVE_SPECULAR_MAP;
     let white = lit([255, 255, 255, 255], flag);
     let black = lit([0, 0, 0, 255], flag);
     let red = lit([255, 0, 0, 255], flag);

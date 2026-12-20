@@ -7,8 +7,11 @@
 
 use oag_rcs::rcsmodel::psp2;
 
+use oag_vex::pads::PadSet;
+
 use super::Report;
 use crate::mesh::Emissive;
+use crate::mesh::material::encode;
 
 /// Which of a circuit's own pad submeshes a build leaves out. A left-out submesh keeps its
 /// empty draw.
@@ -49,39 +52,6 @@ impl HidePads {
 fn is_unarmed(decoded: &psp2::Model, submesh: &psp2::SubMesh, mask: u8) -> bool {
     is_weapon_pad(decoded, submesh)
         && !oag_vex::pads::PadSet::of_name(&shape_of(decoded, submesh)).armed(mask)
-}
-
-/// Which colour a weapon pad's light bars take. Both executables read it off the pad's node name,
-/// in this order (`docs/rendering/pads.md`, "2048 and Omega").
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PadClass {
-    /// A name holding `offensive`, so `elim_offensive` too.
-    Offensive,
-    /// A name holding `defensive` and not `offensive`.
-    Defensive,
-    /// Every other name, which is what the HD-lineage circuits' `weapon_pad_*` are.
-    Other,
-}
-
-impl PadClass {
-    /// Every class, in [`crate::mesh::PROGRAM_PAD_BARS`] order.
-    pub const ALL: [Self; 3] = [Self::Offensive, Self::Defensive, Self::Other];
-
-    fn of(shape: &str) -> Self {
-        if shape.contains("offensive") {
-            Self::Offensive
-        } else if shape.contains("defensive") {
-            Self::Defensive
-        } else {
-            Self::Other
-        }
-    }
-
-    /// The glow-table mode of this class's entries.
-    #[must_use]
-    pub fn program(self) -> f32 {
-        crate::mesh::PROGRAM_PAD_BARS[self as usize]
-    }
 }
 
 /// One glow-table entry a weapon pad's light bars draw from, and whose pad it is.
@@ -158,11 +128,11 @@ impl PadBars {
                 grow(&mut bounds[at]);
                 continue;
             }
-            let Some(mut entry) = emissive.get(add.slot as usize - 1).copied() else {
+            let Some(entry) = emissive.get(add.slot as usize - 1).copied() else {
                 continue;
             };
             let shape = shape_of(decoded, submesh);
-            entry.program[0] = PadClass::of(&shape).program();
+            let entry = encode::as_pad_bars(entry, PadSet::of_name(&shape).class);
             if emissive.len() + 1 >= crate::mesh::rcs::EMISSIVE_LIMIT {
                 report.pad_bars_unheld += 1;
                 continue;
@@ -270,11 +240,12 @@ fn weapon_pad_by_name(material: &str, shape: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{PadClass, is_circuit_pad_material, weapon_pad_by_name};
+    use super::{is_circuit_pad_material, weapon_pad_by_name};
+    use oag_vex::pads::{PadClass, PadSet};
 
     #[test]
     fn the_class_is_read_offensive_first() {
-        let of = PadClass::of;
+        let of = |shape: &str| PadSet::of_name(shape).class;
         assert_eq!(
             of("wohdtrack_weapon_pad_offensive_2shape"),
             PadClass::Offensive

@@ -9,11 +9,10 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::sync::Arc;
 
-use oag_mesh::mesh::{
-    Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, PROGRAM_CHEVRON, Texels, slots,
-};
+use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -125,7 +124,7 @@ fn model(emask: [u8; 4], wave: u8) -> Model {
             offset: 0.0,
             scale: 1.0,
             rate: 0.0,
-            program: [PROGRAM_CHEVRON, 0.0],
+            program: [Program::Chevron.lane(), 0.0],
         }],
         vertices: vec![
             vertex([-0.9, -0.9, 0.5]),

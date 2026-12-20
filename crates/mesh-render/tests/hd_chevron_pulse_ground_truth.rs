@@ -14,10 +14,11 @@
 //! material's own curve, `fract(t / 3)`.
 
 use crate::archive_cache;
+use oag_mesh::mesh::material::encode::Program;
 
 use std::collections::BTreeSet;
 
-use oag_mesh::mesh::{self, AnimTrack, PROGRAM_CHEVRON, slots};
+use oag_mesh::mesh::{self, AnimTrack, slots};
 
 const TRACK: &str = "/data/environments/15_anulpha_pass/track.vex";
 
@@ -63,7 +64,7 @@ fn anulphas_chevron_binds_its_emask_wave_normal_and_offset_curve() {
         .filter(|&w| w & slots::LIT_ALPHA != 0 && slots::material_index(w) > 0)
         .filter_map(|w| {
             let entry = model.emissive[slots::material_index(w) as usize - 1];
-            (entry.program[0] == PROGRAM_CHEVRON).then_some(entry)
+            (entry.program[0] == Program::Chevron.lane()).then_some(entry)
         })
         .map(|entry| {
             assert_eq!(entry.tint, [0.0, 1.0, 0.0], "the record's `Colour`");

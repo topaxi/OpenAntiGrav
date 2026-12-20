@@ -19,7 +19,7 @@
 //! ```
 //!
 //! Matched by what the program declares and the literals it authors, never by the material's
-//! name. [`PROGRAM_CANNON_BOLT`] draws it; the entry's offset is `fB` and its tint the
+//! name. `Program::CannonBolt` draws it; the entry's offset is `fB` and its tint the
 //! program's. 2048's and Omega's programs are `super::psp2`'s `cannon_bolt`.
 
 use crate::mesh::material::{Material, Surface, encode};
@@ -74,7 +74,7 @@ fn is_cannon_bolt(declared: &rcsmaterial::Declared, program: &Program) -> bool {
             .all(|(got, want)| got.iter().zip(want).all(|(g, w)| (g - w).abs() < 1.0e-6))
 }
 
-/// Whether `roles` names an entry of [`PROGRAM_CANNON_BOLT`] in `table`.
+/// Whether `roles` names an entry of `Program::CannonBolt` in `table`.
 pub(super) fn is_bound(roles: u32, table: &[Emissive]) -> bool {
     slots::material_index(roles)
         .checked_sub(1)
@@ -100,7 +100,7 @@ pub(super) fn route(
 }
 
 /// Binds each bolt material's two pictures (unit 0 as the albedo, unit 1 second) and gives it an
-/// entry of [`PROGRAM_CANNON_BOLT`] holding its `fresnelBase`.
+/// entry of `Program::CannonBolt` holding its `fresnelBase`.
 pub(super) fn cannon_bolt(
     model: &rcsmodel::Model,
     variants: &[Option<rcsmaterial::Variant>],
@@ -153,6 +153,7 @@ pub(super) fn cannon_bolt(
         table.push(encode::row(&Material::of(Surface::CannonBolt {
             tint: [LITERALS[6][1], LITERALS[6][2], LITERALS[6][3]],
             fresnel,
+            colour_tap: false,
         })));
         let Ok(index) = u32::try_from(table.len()) else {
             continue;

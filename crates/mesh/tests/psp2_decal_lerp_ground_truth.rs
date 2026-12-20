@@ -14,14 +14,15 @@
 //!
 //! The same build holds the etched glass floor (`docs/formats/2048-material-params.md`, "The etched
 //! glass floor"): every vertex of an `fc01_emissive_Alpha_EmisTint` material names a
-//! `PROGRAM_VITA_TINTED_EMISSIVE` entry whose tint is the file's `emisiveTint` and draws unlit.
+//! `Program::VitaTintedEmissive` entry whose tint is the file's `emisiveTint` and draws unlit.
 //! Drop `vita_slots::vita_emistint_slots` and the count reads zero.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::collections::BTreeSet;
 use std::path::Path;
 
 use oag_mesh::mesh::rcs::psp2;
-use oag_mesh::mesh::{PROGRAM_SCREEN_CELL, PROGRAM_TARMAC, PROGRAM_VITA_TINTED_EMISSIVE, slots};
+use oag_mesh::mesh::slots;
 
 const ARCHIVES: [&str; 3] = [
     "vita/PCSF00007/patch-v104/PSP2/data2.psarc",
@@ -91,7 +92,7 @@ fn empire_climbs_decals_read_both_halves_of_the_packed_pair() {
     let (mut carried, mut apart) = (0usize, 0usize);
     for vertex in &model.vertices {
         let index = slots::material_index(vertex.slots) as usize;
-        if index == 0 || model.emissive[index - 1].program[0] != PROGRAM_TARMAC {
+        if index == 0 || model.emissive[index - 1].program[0] != Program::Tarmac.lane() {
             continue;
         }
         assert!(
@@ -120,7 +121,7 @@ fn empire_climbs_decals_read_both_halves_of_the_packed_pair() {
 }
 
 /// The `videoscreen_*` screens multiply by their `ScreenCellTexture`
-/// (`PROGRAM_SCREEN_CELL`): the picture's coordinate is the `.zw` of the file's
+/// (`Program::ScreenCell`): the picture's coordinate is the `.zw` of the file's
 /// `CellUVs_VideoScreenUVs`, the cell's the `.xy`, and the draws bind the cell third. The
 /// scrolling variant reads the same halves from `Uv2_uv1` and carries its `TimeScaler` as the
 /// entry's `scale`. Drop the family from `emissive_add`, the variant's arm or `Uv2_uv1` from the
@@ -141,7 +142,7 @@ fn check_screen_cell(model: &oag_mesh::mesh::Model, decoded: &oag_rcs::rcsmodel:
     let mut carried = 0usize;
     for vertex in &model.vertices {
         let index = slots::material_index(vertex.slots) as usize;
-        if index == 0 || model.emissive[index - 1].program[0] != PROGRAM_SCREEN_CELL {
+        if index == 0 || model.emissive[index - 1].program[0] != Program::ScreenCell.lane() {
             continue;
         }
         assert!(
@@ -210,7 +211,7 @@ fn check_scrolling_screens(
         let Some(entry) = index.checked_sub(1).map(|i| &model.emissive[i]) else {
             continue;
         };
-        if entry.program[0] != PROGRAM_SCREEN_CELL || entry.scale == 0.0 {
+        if entry.program[0] != Program::ScreenCell.lane() || entry.scale == 0.0 {
             continue;
         }
         drawn.insert(entry.scale.to_bits());
@@ -248,7 +249,7 @@ fn check_glass_floor(model: &oag_mesh::mesh::Model, decoded: &oag_rcs::rcsmodel:
     let rows: BTreeSet<[u32; 3]> = model
         .emissive
         .iter()
-        .filter(|e| e.program[0] == PROGRAM_VITA_TINTED_EMISSIVE)
+        .filter(|e| e.program[0] == Program::VitaTintedEmissive.lane())
         .map(|e| e.tint.map(f32::to_bits))
         .collect();
     assert_eq!(rows, authored);
@@ -259,7 +260,7 @@ fn check_glass_floor(model: &oag_mesh::mesh::Model, decoded: &oag_rcs::rcsmodel:
             continue;
         }
         let row = &model.emissive[index - 1];
-        if row.program[0] != PROGRAM_VITA_TINTED_EMISSIVE {
+        if row.program[0] != Program::VitaTintedEmissive.lane() {
             continue;
         }
         teal += usize::from(row.tint.map(f32::to_bits) == TEAL);
