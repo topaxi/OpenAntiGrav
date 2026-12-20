@@ -755,7 +755,7 @@ only where they win that by more than the rounds' spread.
 before the first view is prepared; it records view `k` while the calling thread prepares view
 `k + 1`, and the calling thread submits view `k` as soon as it comes back (the last view is
 recorded on the calling thread). What made it possible: each effect pipeline's draw handles are a
-cloneable `Drawer` a view's `ViewPass` keeps, so a recording no longer holds the pipelines'
+cloneable `Drawer` a view's `ViewHandles` keeps, so a recording no longer holds the pipelines'
 `RefCell` guards while the next view's upload needs them `&mut`.
 
 Same notebook and protocol as "Threaded views": release `perf-probe` build, 1280x800, `--mode

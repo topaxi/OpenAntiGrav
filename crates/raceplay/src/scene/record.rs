@@ -1,21 +1,25 @@
 //! A view's scene pass, split from what decides it: [`Scene::prepare_view`] (in `frame.rs`) makes
 //! every write and every choice a view needs - culling inputs, which craft, weapons and effects
-//! are live, the effect pipelines' counts - and hands back a [`ViewPass`]; a [`Recorder`] then
-//! records the pass from that value and from GPU objects nothing changes during a frame.
+//! are live, the effect pipelines' counts - and hands back a [`ViewPass`] (`view_pass.rs`, plain
+//! data that names no GPU type) and the [`ViewHandles`] it records with; a [`Recorder`] then
+//! records the pass from those and from GPU objects nothing changes during a frame.
 //!
 //! **Why the split.** A split screen's views can then be recorded at once
 //! (`Scene::render_slots`): a `ViewPass` is a value of its view, and the `Recorder` holds only
 //! shared references to `Sync` data, so a view's recording reads no `Cell`, no `Race` and no
 //! other view's state. The compiler checks the second half (the assertion at the end of this
 //! file); the first is what `tests::threaded_views` checks, by recording the views in reverse
-//! and comparing the pictures.
+//! and comparing the pictures. The draws are decided by `plan.rs` from a `Race` and plain counts,
+//! so a test lists a view's draws with no device (`plan/tests.rs`).
 //!
-//! **What a view keeps for itself**: the draws it decided ([`Draw`]), its culling sets, the
-//! counts each effect pipeline's upload left and the handles its draw binds ([`EffectsDrawn`]:
-//! a clone of each pipeline's `Drawer`, so no recording holds a pipeline a later view's upload
-//! writes, which is what lets a prepare run beside a recording) and the shadow's runs, its
-//! depth-prepass order (sorted while recording, from its own eye), and its `LodGroup` choice,
-//! which a drawable holds once per view ([`ViewBlock::index`]).
+//! **What a view keeps for itself**: the draws it decided ([`Draw`], each drawable a
+//! [`super::draw_ids::DrawId`] the recorder looks up), its culling sets, the counts each effect
+//! pipeline's upload left ([`EffectsDrawn`]) and the shadow's runs, its depth-prepass order
+//! (sorted while recording, from its own eye), and its `LodGroup` choice, which a drawable
+//! holds once per view ([`ViewBlock::index`]). The handles its draws bind ([`EffectDrawers`]: a
+//! clone of each pipeline's `Drawer`, so no recording holds a pipeline a later view's upload
+//! writes, which is what lets a prepare run beside a recording) travel beside the pass in
+//! [`ViewHandles`].
 
 use super::draw_ids::Drawables;
 use super::view_pass::{BEAMS, Draw, EffectsDrawn, ViewLists, ViewPass};
