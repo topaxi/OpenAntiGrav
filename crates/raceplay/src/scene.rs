@@ -49,6 +49,7 @@ mod split_record;
 pub use split_record::Recording;
 mod ship_debris;
 mod velocity_gate;
+mod view_pass;
 mod viewports;
 mod weapon_models;
 mod weapon_quads;
@@ -388,7 +389,7 @@ pub struct Scene {
     zone_equaliser: Option<std::cell::RefCell<crate::zone_equaliser::Live>>,
     /// The lists a view's pass carries, kept from frame to frame: see
     /// `Scene::keep_view_lists`.
-    view_lists: std::cell::RefCell<record::ViewLists>,
+    view_lists: std::cell::RefCell<view_pass::ViewLists>,
     /// What the craft shadow map's ranking works in, kept from frame to frame.
     shadow_rank: std::cell::RefCell<frame::ShadowRank>,
     /// The `original` tier's two per-craft maps: on Wipeout HD the track

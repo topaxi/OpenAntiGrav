@@ -10,7 +10,8 @@ use super::Scene;
 use super::lens_flare::OverScene;
 use super::motion::MotionState;
 use super::plan::{Live, ViewFacts, plan_draws};
-use super::record::{PassTarget, ViewHandles, ViewPass};
+use super::record::{PassTarget, ViewHandles};
+use super::view_pass::ViewPass;
 use super::viewports::{Encoding, Gpu, Layer, WindowEffects};
 
 pub(in crate::scene) mod craft;

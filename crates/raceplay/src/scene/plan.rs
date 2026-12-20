@@ -10,7 +10,7 @@
 use super::blast_models::PLASMA_BLAST_SLOTS;
 use super::draw_ids::{DrawId, Pool};
 use super::frame::craft::{cockpit_shield_visible, shell_visible, spike_boost_visible};
-use super::record::{Draw, DrawList};
+use super::view_pass::{Draw, DrawList};
 use super::weapon_models::BlastsActive;
 use super::*;
 use oag_gameplay::MAX_SHIPS;

@@ -147,13 +147,13 @@ impl Scene {
         &self,
         race: &Race,
         eye: oag_mesh::mesh::LodEye,
-    ) -> Option<super::record::GhostDraw> {
+    ) -> Option<super::view_pass::GhostDraw> {
         self.ghost.pipeline.as_ref()?;
         let ghost = race.ghost()?;
         let (now, before) = race.ghost_pose()?;
         let slot = self.ghost_slot(&ghost.team)?;
         let distance = (race.core.ship().physics.body.position - now.position).length();
-        Some(super::record::GhostDraw {
+        Some(super::view_pass::GhostDraw {
             slot,
             batches: self.ships[slot].ghost_batches(race.ghost_draw_matrix(&now, &before), eye),
             fade: oag_render::ghost::fade(distance),

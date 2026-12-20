@@ -53,7 +53,8 @@ use oag_gpu::split_finish::Closed;
 use oag_gpu::writes::Log;
 
 use super::lens_flare::OverScene;
-use super::record::{PassTarget, Recorder, ViewHandles, ViewPass};
+use super::record::{PassTarget, Recorder, ViewHandles};
+use super::view_pass::ViewPass;
 use super::viewports::Layer;
 use super::*;
 

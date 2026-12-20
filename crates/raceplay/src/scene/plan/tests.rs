@@ -126,6 +126,18 @@ fn started(image: &str, class: &str, track: Option<&str>) -> Option<Race> {
     Some(Race::start(loaded.setup, loaded.view, loaded.modules))
 }
 
+/// A view's pass names no GPU type: the file that defines it says `wgpu` nowhere, and the
+/// recorder's own handles live in `record.rs` (`ViewHandles`).
+#[test]
+fn the_view_pass_file_names_no_gpu_type() {
+    let source = include_str!("../view_pass.rs");
+    let code: String = source
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .collect();
+    assert!(!code.contains("wgpu"), "view_pass.rs names a wgpu type");
+}
+
 /// The busy frame's list: what each stretch of the pass draws, in order. `ribbons_after_hulls`
 /// is the PSP preset's queue order, which draws the ribbons and then the circuit's blended list
 /// once the hulls are down ([`Race::blended_after_craft`]); HD leaves the circuit whole.
