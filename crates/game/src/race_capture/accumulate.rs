@@ -191,23 +191,30 @@ impl Rig<'_> {
         });
         let options = self.options;
         let stats = self.scene.render(
-            device,
-            queue,
-            &mut encoder,
-            self.view,
+            oag_raceplay::Encoding {
+                gpu: oag_raceplay::Gpu {
+                    device,
+                    queue,
+                    view: self.view,
+                },
+                encoder: &mut encoder,
+            },
             self.race,
             self.viewport,
-            options.fov,
-            options.frustum_culling,
-            options.pvs_culling,
-            options.anim_seconds,
-            options.motion_blur,
-            options.shadows,
-            self.camera_jitter,
-            &spectrum,
-            None,
-            None,
-            None,
+            oag_raceplay::ViewSettings {
+                fov: options.fov,
+                cull: options.frustum_culling,
+                pvs_cull: options.pvs_culling,
+                anim_seconds: options.anim_seconds,
+                shadows: options.shadows,
+                camera_jitter: self.camera_jitter,
+                zone_spectrum: &spectrum,
+                portal: None,
+            },
+            oag_raceplay::WindowEffects {
+                motion_blur: options.motion_blur,
+                ..Default::default()
+            },
         );
         if let Some(resolve) = self.presented.as_mut() {
             let temporal = resolve

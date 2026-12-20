@@ -39,23 +39,33 @@ pub(super) fn run(probe: Probe<'_>) {
                 scene.forget_shadow_gathers();
             }
             scene.render(
-                device,
-                queue,
-                encoder,
-                view,
+                oag_raceplay::Encoding {
+                    gpu: oag_raceplay::Gpu {
+                        device,
+                        queue,
+                        view,
+                    },
+                    encoder,
+                },
                 race,
                 viewport,
-                options.fov,
-                options.frustum_culling,
-                options.pvs_culling,
-                options.anim_seconds,
-                options.motion_blur,
-                options.shadows,
-                camera_jitter,
-                spectrum,
-                timestamps.scene,
-                timestamps.blur,
-                timestamps.bloom,
+                oag_raceplay::ViewSettings {
+                    fov: options.fov,
+                    cull: options.frustum_culling,
+                    pvs_cull: options.pvs_culling,
+                    anim_seconds: options.anim_seconds,
+                    shadows: options.shadows,
+                    camera_jitter,
+                    zone_spectrum: spectrum,
+                    portal: None,
+                },
+                oag_raceplay::WindowEffects {
+                    motion_blur: options.motion_blur,
+                    timestamps: timestamps.scene,
+                    blur_timestamps: timestamps.blur,
+                    hd_bloom_timestamps: timestamps.bloom,
+                    ..Default::default()
+                },
             );
         });
     }
@@ -155,25 +165,33 @@ pub(super) fn run(probe: Probe<'_>) {
         });
         let timer = timers.first_mut().and_then(Option::as_mut);
         scene.render(
-            device,
-            queue,
-            &mut encoder,
-            view,
+            oag_raceplay::Encoding {
+                gpu: oag_raceplay::Gpu {
+                    device,
+                    queue,
+                    view,
+                },
+                encoder: &mut encoder,
+            },
             race,
             viewport,
-            options.fov,
-            options.frustum_culling,
-            options.pvs_culling,
-            options.anim_seconds,
-            options.motion_blur,
-            options.shadows,
-            camera_jitter,
-            spectrum,
-            timer
-                .as_deref()
-                .and_then(oag_gpu::timing::PassTimer::writes),
-            None,
-            None,
+            oag_raceplay::ViewSettings {
+                fov: options.fov,
+                cull: options.frustum_culling,
+                pvs_cull: options.pvs_culling,
+                anim_seconds: options.anim_seconds,
+                shadows: options.shadows,
+                camera_jitter,
+                zone_spectrum: spectrum,
+                portal: None,
+            },
+            oag_raceplay::WindowEffects {
+                motion_blur: options.motion_blur,
+                timestamps: timer
+                    .as_deref()
+                    .and_then(oag_gpu::timing::PassTimer::writes),
+                ..Default::default()
+            },
         );
         if let Some(timer) = timer {
             timer.resolve(&mut encoder);

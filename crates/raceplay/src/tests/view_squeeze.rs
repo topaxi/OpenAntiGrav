@@ -17,23 +17,30 @@ fn projection_at(width: f32, squeeze: f32) -> Option<Mat4> {
     scene.set_squeeze(squeeze);
     let mut encoder = device.create_command_encoder(&Default::default());
     scene.render(
-        &device,
-        &queue,
-        &mut encoder,
-        &view,
+        Encoding {
+            gpu: Gpu {
+                device: &device,
+                queue: &queue,
+                view: &view,
+            },
+            encoder: &mut encoder,
+        },
         &race,
         (0.0, 0.0, width, 64.0),
-        Fov::AUTHORED,
-        true,
-        true,
-        None,
-        MotionBlur::Off,
-        Shadows::Off,
-        None,
-        &[],
-        None,
-        None,
-        None,
+        ViewSettings {
+            fov: Fov::AUTHORED,
+            cull: true,
+            pvs_cull: true,
+            anim_seconds: None,
+            shadows: Shadows::Off,
+            camera_jitter: None,
+            zone_spectrum: &[],
+            portal: None,
+        },
+        WindowEffects {
+            motion_blur: MotionBlur::Off,
+            ..Default::default()
+        },
     );
     queue.submit([encoder.finish()]);
     scene.drawn_projection()

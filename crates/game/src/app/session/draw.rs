@@ -486,41 +486,53 @@ impl Session {
                         scene.set_music_level(self.audio.output().spectrum().total());
                     }
                     parked.render(
-                        &self.gpu,
-                        &mut encoder,
-                        scene_target,
+                        oag_raceplay::Encoding {
+                            gpu: oag_raceplay::Gpu {
+                                device: &self.gpu.device,
+                                queue: &self.gpu.queue,
+                                view: scene_target,
+                            },
+                            encoder: &mut encoder,
+                        },
                         // The tick it was parked on, exactly: it is not
                         // stepping, so a blend would rock the still picture
                         // between its last two ticks.
                         1.0,
                         inside,
-                        self.settings.graphics.fov,
-                        self.settings.graphics.frustum_culling,
-                        pvs_culling,
-                        self.anim_seconds,
-                        motion_blur,
-                        render_profile.shadows,
-                        // No jitter: `temporal` below stays `None` for this
-                        // stage, so there is no reconstruction pass to feed a
-                        // phase to, and a frozen picture has no motion for one
-                        // to reconstruct from anyway.
-                        None,
-                        &zone_spectrum,
-                        self.pass_timer
-                            .as_ref()
-                            .and_then(oag_gpu::timing::PassTimer::writes),
-                        self.blur_timer.as_ref().and_then(|timer| {
-                            Some(oag_post::motion_blur::ChainTimestamps {
-                                begin: Some(timer.half_writes(oag_gpu::timing::Half::Begin)?),
-                                end: Some(timer.half_writes(oag_gpu::timing::Half::End)?),
-                            })
-                        }),
-                        self.hd_bloom_timer.as_ref().and_then(|timer| {
-                            Some(oag_post::hd_bloom::ChainTimestamps {
-                                begin: timer.half_writes(oag_gpu::timing::Half::Begin)?,
-                                end: timer.half_writes(oag_gpu::timing::Half::End)?,
-                            })
-                        }),
+                        oag_raceplay::ViewSettings {
+                            fov: self.settings.graphics.fov,
+                            cull: self.settings.graphics.frustum_culling,
+                            pvs_cull: pvs_culling,
+                            anim_seconds: self.anim_seconds,
+                            shadows: render_profile.shadows,
+                            // No jitter: `temporal` below stays `None` for this
+                            // stage, so there is no reconstruction pass to feed a
+                            // phase to, and a frozen picture has no motion for one
+                            // to reconstruct from anyway.
+                            camera_jitter: None,
+                            zone_spectrum: &zone_spectrum,
+                            portal: None,
+                        },
+                        oag_raceplay::WindowEffects {
+                            motion_blur,
+                            timestamps: self
+                                .pass_timer
+                                .as_ref()
+                                .and_then(oag_gpu::timing::PassTimer::writes),
+                            blur_timestamps: self.blur_timer.as_ref().and_then(|timer| {
+                                Some(oag_post::motion_blur::ChainTimestamps {
+                                    begin: Some(timer.half_writes(oag_gpu::timing::Half::Begin)?),
+                                    end: Some(timer.half_writes(oag_gpu::timing::Half::End)?),
+                                })
+                            }),
+                            hd_bloom_timestamps: self.hd_bloom_timer.as_ref().and_then(|timer| {
+                                Some(oag_post::hd_bloom::ChainTimestamps {
+                                    begin: timer.half_writes(oag_gpu::timing::Half::Begin)?,
+                                    end: timer.half_writes(oag_gpu::timing::Half::End)?,
+                                })
+                            }),
+                            ..Default::default()
+                        },
                     )
                 });
                 (
@@ -597,9 +609,14 @@ impl Session {
                         .then_some(reflection_step),
                 );
                 let stats = stage.render(
-                    &self.gpu,
-                    &mut encoder,
-                    scene_target,
+                    oag_raceplay::Encoding {
+                        gpu: oag_raceplay::Gpu {
+                            device: &self.gpu.device,
+                            queue: &self.gpu.queue,
+                            view: scene_target,
+                        },
+                        encoder: &mut encoder,
+                    },
                     // **Between the last two ticks**, by how far the frame
                     // clock is into the next one, so motion is smooth at any
                     // frame rate - and the tick exactly while paused, when the
@@ -608,43 +625,50 @@ impl Session {
                         oag_raceplay::between_ticks::frame_alpha(&self.clock, stepping)
                     }),
                     inside,
-                    self.settings.graphics.fov,
-                    self.settings.graphics.frustum_culling,
-                    pvs_culling,
-                    self.anim_seconds,
-                    motion_blur,
-                    render_profile.shadows,
-                    // **Derived from the upscaler, not read from the flag**,
-                    // and computed here because this is the one place that
-                    // holds both sizes the count depends on: `size` is the
-                    // extent the scene is drawn at and `rect` the rectangle it
-                    // resolves into. See `upscale::jitter_phases`.
-                    upscale::jitter_phases(
-                        self.camera_jitter,
-                        render_profile.reconstruction,
-                        self.gpu.temporal,
-                        size,
-                        (rect.2 as u32, rect.3 as u32),
-                    ),
-                    &zone_spectrum,
-                    self.pass_timer
-                        .as_ref()
-                        .and_then(oag_gpu::timing::PassTimer::writes),
-                    // The two halves of one pair, for the chain's first and
-                    // last pass - see `PassTimer::half_writes`.
-                    self.blur_timer.as_ref().and_then(|timer| {
-                        Some(oag_post::motion_blur::ChainTimestamps {
-                            begin: Some(timer.half_writes(oag_gpu::timing::Half::Begin)?),
-                            end: Some(timer.half_writes(oag_gpu::timing::Half::End)?),
-                        })
-                    }),
-                    // The same split, for the HD/Fury bloom chain.
-                    self.hd_bloom_timer.as_ref().and_then(|timer| {
-                        Some(oag_post::hd_bloom::ChainTimestamps {
-                            begin: timer.half_writes(oag_gpu::timing::Half::Begin)?,
-                            end: timer.half_writes(oag_gpu::timing::Half::End)?,
-                        })
-                    }),
+                    oag_raceplay::ViewSettings {
+                        fov: self.settings.graphics.fov,
+                        cull: self.settings.graphics.frustum_culling,
+                        pvs_cull: pvs_culling,
+                        anim_seconds: self.anim_seconds,
+                        shadows: render_profile.shadows,
+                        // **Derived from the upscaler, not read from the flag**,
+                        // and computed here because this is the one place that
+                        // holds both sizes the count depends on: `size` is the
+                        // extent the scene is drawn at and `rect` the rectangle it
+                        // resolves into. See `upscale::jitter_phases`.
+                        camera_jitter: upscale::jitter_phases(
+                            self.camera_jitter,
+                            render_profile.reconstruction,
+                            self.gpu.temporal,
+                            size,
+                            (rect.2 as u32, rect.3 as u32),
+                        ),
+                        zone_spectrum: &zone_spectrum,
+                        portal: None,
+                    },
+                    oag_raceplay::WindowEffects {
+                        motion_blur,
+                        timestamps: self
+                            .pass_timer
+                            .as_ref()
+                            .and_then(oag_gpu::timing::PassTimer::writes),
+                        // The two halves of one pair, for the chain's first and
+                        // last pass - see `PassTimer::half_writes`.
+                        blur_timestamps: self.blur_timer.as_ref().and_then(|timer| {
+                            Some(oag_post::motion_blur::ChainTimestamps {
+                                begin: Some(timer.half_writes(oag_gpu::timing::Half::Begin)?),
+                                end: Some(timer.half_writes(oag_gpu::timing::Half::End)?),
+                            })
+                        }),
+                        // The same split, for the HD/Fury bloom chain.
+                        hd_bloom_timestamps: self.hd_bloom_timer.as_ref().and_then(|timer| {
+                            Some(oag_post::hd_bloom::ChainTimestamps {
+                                begin: timer.half_writes(oag_gpu::timing::Half::Begin)?,
+                                end: timer.half_writes(oag_gpu::timing::Half::End)?,
+                            })
+                        }),
+                        ..Default::default()
+                    },
                 );
                 if let Some(start) = start {
                     debug!("first race frame: encoded in {:?}", start.elapsed());

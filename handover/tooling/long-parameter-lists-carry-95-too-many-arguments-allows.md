@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-12-20
-summary: "169 too_many_arguments exemptions left (`just check-too-many-args`); the viewport render chain in raceplay is done (Gpu, Placement, ViewSettings)"
+summary: "166 too_many_arguments exemptions left (`just check-too-many-args`); the scene render chain is done; next RaceStage::warm_up"
 size: L (35)
 difficulty: medium (35)
 kind: debt
@@ -41,6 +41,13 @@ catch two swapped `bool`s; the same parameter group is re-decided in each functi
    `view_timers`). `RaceStage::render_window` followed. 169 exemptions remain in 109 files
    (`just check-too-many-args`); the next group is `Scene::render` itself (17 parameters, the
    same `ViewSettings` fits its first seven) and `RaceStage::render`.
+   Then `Scene::render`, `Scene::finish_view` and `RaceStage::render` (2026-12-20, `scene-params`):
+   `Scene::render` and `RaceStage::render` take `Encoding`, the viewport, `ViewSettings` and
+   `WindowEffects` (its `motion_blur` and three timestamp pairs); `RaceStage::render_window` takes
+   `Encoding` too; `finish_view` takes the `OverScene` the flare passes already used. 166 exemptions
+   remain in 109 files. The next group: `RaceStage::warm_up` (9 parameters: it would take a
+   `ViewSettings` its callers in `race_build.rs`, `race_again.rs` and `replays.rs` build), then
+   `scene/split_record.rs` (3), `scene/behind_glass.rs` (3) and `scene/weapon_models.rs` (4).
 2. Delete each `allow` as its signature falls under 8 arguments (`self` counts); the ratchet fails
    on slack, so lower its row in `scripts/check-too-many-args.py` in the same change.
 
