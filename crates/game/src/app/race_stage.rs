@@ -288,20 +288,27 @@ impl RaceStage {
                 gpu,
                 encoder,
                 view,
-                0,
-                viewport,
-                fov,
-                cull,
-                pvs_cull,
-                anim_seconds,
-                shadows,
-                zone_spectrum,
+                race::Placement {
+                    window: 0,
+                    area: viewport,
+                    shared: false,
+                },
+                race::ViewSettings {
+                    fov,
+                    cull,
+                    pvs_cull,
+                    anim_seconds,
+                    shadows,
+                    camera_jitter,
+                    zone_spectrum,
+                    portal: None,
+                },
                 race::WindowEffects {
                     motion_blur,
-                    camera_jitter,
                     timestamps,
                     blur_timestamps,
                     hd_bloom_timestamps,
+                    ..Default::default()
                 },
             );
         }
@@ -312,24 +319,28 @@ impl RaceStage {
         // seat's own sequence, and the upscaler resolves each view with a chain of its own.
         if self.race.view_state().viewport_count() > 1 {
             return scene.render_viewports(
-                gpu.device(),
-                gpu.queue(),
-                view,
+                race::Gpu {
+                    device: gpu.device(),
+                    queue: gpu.queue(),
+                    view,
+                },
                 &self.race,
                 viewport,
-                fov,
-                cull,
-                pvs_cull,
-                anim_seconds,
-                shadows,
-                zone_spectrum,
+                race::ViewSettings {
+                    fov,
+                    cull,
+                    pvs_cull,
+                    anim_seconds,
+                    shadows,
+                    camera_jitter,
+                    zone_spectrum,
+                    portal: None,
+                },
                 race::WindowEffects {
                     motion_blur,
-                    camera_jitter,
                     blur_timestamps,
                     ..Default::default()
                 },
-                &mut [],
             );
         }
         // The scene and nothing else. The HUD used to follow it here, into the
@@ -363,20 +374,13 @@ impl RaceStage {
     /// has set the draw alpha. `effects` is the window's blur, jitter and timers, for a window of
     /// one seat (a window of several is a split and draws the blur only). A window with no seats draws
     /// nothing.
-    #[allow(clippy::too_many_arguments)]
     pub(crate) fn render_window(
         &mut self,
         gpu: &impl GpuContext,
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
-        window: usize,
-        viewport: (f32, f32, f32, f32),
-        fov: display::Fov,
-        cull: bool,
-        pvs_cull: bool,
-        anim_seconds: Option<f32>,
-        shadows: display::Shadows,
-        zone_spectrum: &[f32],
+        place: race::Placement,
+        settings: race::ViewSettings<'_>,
         effects: race::WindowEffects<'_>,
     ) -> oag_present::perf::SceneStats {
         // Pointed at the zone the race has reached, as `Self::render` does; a second window
@@ -387,24 +391,24 @@ impl RaceStage {
         if scene.sync_zone_grade(&self.race) {
             scene.rebind_zone_art(gpu.device(), gpu.queue());
         }
+        let window = place.window;
         let drawn = !self.race.window_drawn(window).is_empty();
         let stats = scene.render_window(
-            gpu.device(),
-            gpu.queue(),
-            encoder,
-            view,
+            race::Encoding {
+                gpu: race::Gpu {
+                    device: gpu.device(),
+                    queue: gpu.queue(),
+                    view,
+                },
+                encoder,
+            },
             &self.race,
-            window,
-            viewport,
-            fov,
-            cull,
-            pvs_cull,
-            anim_seconds,
-            shadows,
-            zone_spectrum,
-            self.shared_frame_work,
+            race::Placement {
+                shared: place.shared || self.shared_frame_work,
+                ..place
+            },
+            settings,
             effects,
-            &mut [],
         );
         self.shared_frame_work |= drawn;
         stats

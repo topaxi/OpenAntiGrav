@@ -537,14 +537,6 @@ impl Scene {
     }
 }
 
-/// The device, the queue and the target every view of a frame draws with.
-#[derive(Clone, Copy)]
-struct Gpu<'a> {
-    device: &'a wgpu::Device,
-    queue: &'a wgpu::Queue,
-    view: &'a wgpu::TextureView,
-}
-
 /// A view's scene-pass timestamps, a clone of its timer's query set and the two indices: held
 /// apart from the timer, so a later view's pass can carry its timestamps while an earlier
 /// view's timer is resolved.

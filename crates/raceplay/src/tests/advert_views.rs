@@ -145,19 +145,24 @@ fn a_split_frame_encodes_every_card() {
     let scene = scene(&device, &queue, &race);
     let view = target(&device).create_view(&Default::default());
     scene.render_viewports(
-        &device,
-        &queue,
-        &view,
+        Gpu {
+            device: &device,
+            queue: &queue,
+            view: &view,
+        },
         &race,
         AREA,
-        Fov::AUTHORED,
-        true,
-        true,
-        None,
-        Shadows::Off,
-        &[],
+        ViewSettings {
+            fov: Fov::AUTHORED,
+            cull: true,
+            pvs_cull: true,
+            anim_seconds: None,
+            shadows: Shadows::Off,
+            camera_jitter: None,
+            zone_spectrum: &[],
+            portal: None,
+        },
         WindowEffects::default(),
-        &mut [],
     );
     assert_eq!(scene.adverts_encoded(), 2, "once per frame, both cards");
 }

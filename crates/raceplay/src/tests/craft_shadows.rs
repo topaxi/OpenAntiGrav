@@ -48,19 +48,24 @@ fn every_craft_takes_the_square_its_distance_rank_earns() {
     let craft = usize::from(race.core.sim.ship_count());
     assert!(craft >= 4, "the grid fields several craft: {craft}");
     scene.render_viewports(
-        &device,
-        &queue,
-        &view,
+        Gpu {
+            device: &device,
+            queue: &queue,
+            view: &view,
+        },
         &race,
         (0.0, 0.0, 64.0, 64.0),
-        Fov::AUTHORED,
-        true,
-        true,
-        None,
-        Shadows::Original,
-        &[],
+        ViewSettings {
+            fov: Fov::AUTHORED,
+            cull: true,
+            pvs_cull: true,
+            anim_seconds: None,
+            shadows: Shadows::Original,
+            camera_jitter: None,
+            zone_spectrum: &[],
+            portal: None,
+        },
         WindowEffects::default(),
-        &mut [],
     );
     let records = scene.craft_shadows();
     let eye = race.view.camera_position(&race.core);

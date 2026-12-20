@@ -20,21 +20,23 @@ use craft::{
 /// What a view is drawn with besides its camera and its rectangle: [`Scene::render`]'s
 /// arguments of that kind, read fresh off the settings each frame.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct ViewSettings<'a> {
-    pub(super) fov: oag_display::display::Fov,
-    pub(super) cull: bool,
-    pub(super) pvs_cull: bool,
-    pub(super) anim_seconds: Option<f32>,
-    pub(super) shadows: oag_display::display::Shadows,
-    pub(super) camera_jitter: Option<u32>,
-    pub(super) zone_spectrum: &'a [f32],
-    /// `Some` for the secondary view (`scene::portal_view`).
-    pub(super) portal: Option<PortalPass>,
+pub struct ViewSettings<'a> {
+    pub fov: oag_display::display::Fov,
+    pub cull: bool,
+    pub pvs_cull: bool,
+    pub anim_seconds: Option<f32>,
+    pub shadows: oag_display::display::Shadows,
+    /// The jitter sequence's length, `None` for no jitter. See [`Scene::render`].
+    pub camera_jitter: Option<u32>,
+    pub zone_spectrum: &'a [f32],
+    /// `Some` for the secondary view (`scene::portal_view`); a caller outside the crate
+    /// passes `None`.
+    pub portal: Option<PortalPass>,
 }
 
 /// What a view drawn through a portal takes from the view it stands in for.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct PortalPass {
+pub struct PortalPass {
     /// The aspect of that view, not of the texture: a point of the surface lands on the same
     /// texture coordinate as on the screen.
     pub(super) aspect: f32,

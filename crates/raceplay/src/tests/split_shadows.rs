@@ -46,19 +46,24 @@ fn four_views_do_the_shared_work_once() {
             race.tick(&oag_gameplay::PlayerInputs::none());
         }
         scene.render_viewports(
-            &device,
-            &queue,
-            &view,
+            Gpu {
+                device: &device,
+                queue: &queue,
+                view: &view,
+            },
             &race,
             (0.0, 0.0, 64.0, 64.0),
-            Fov::AUTHORED,
-            true,
-            true,
-            None,
-            Shadows::Original,
-            &[],
+            ViewSettings {
+                fov: Fov::AUTHORED,
+                cull: true,
+                pvs_cull: true,
+                anim_seconds: None,
+                shadows: Shadows::Original,
+                camera_jitter: None,
+                zone_spectrum: &[],
+                portal: None,
+            },
             WindowEffects::default(),
-            &mut [],
         );
         let work = scene.frame_work();
         for (what, count) in [
@@ -98,19 +103,24 @@ fn frame_with(
 ) {
     race.set_draw_alpha(alpha);
     scene.render_viewports(
-        &gpu.0,
-        &gpu.1,
-        view,
+        Gpu {
+            device: &gpu.0,
+            queue: &gpu.1,
+            view,
+        },
         race,
         (0.0, 0.0, 64.0, 64.0),
-        Fov::AUTHORED,
-        true,
-        true,
-        None,
-        shadows,
-        &[],
+        ViewSettings {
+            fov: Fov::AUTHORED,
+            cull: true,
+            pvs_cull: true,
+            anim_seconds: None,
+            shadows,
+            camera_jitter: None,
+            zone_spectrum: &[],
+            portal: None,
+        },
         WindowEffects::default(),
-        &mut [],
     );
     race.set_draw_alpha(1.0);
 }
