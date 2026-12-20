@@ -126,6 +126,15 @@ ALLOWED = {
         "sibling split moved `display` into its own crate and this scan "
         "covered it for the first time"
     ),
+    "crates/display/src/scene_store.rs": (
+        "`SceneStore::texel_decode` and `texel_encode` are the CPU twin of the "
+        "shaders' decode and encode curves (a power, for the titles that "
+        "light in gamma 2.2), used to bake a texel into a picture and to name "
+        "a render target. They reach a **pixel**, never a hash: none of "
+        "`oag-core`, `oag-physics`, `oag-gameplay`, `oag-race`, `oag-ai` or "
+        "`oag-formats` depends on `oag-display`, and the shader they mirror "
+        "runs on the GPU in the platform's own `pow`"
+    ),
     "crates/formats/src/entropy.rs": (
         "Shannon entropy over a byte histogram, and the decision it is: this "
         "is a *sniffing heuristic* - `oag-unpack sniff` is its only caller in "
