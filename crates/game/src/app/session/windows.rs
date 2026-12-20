@@ -830,9 +830,14 @@ impl Session {
         let frame = self.frame_index;
         screen.rings.claim(frame);
         let stats = stage.render_window(
-            &self.gpu,
-            encoder,
-            screen.framebuffer.view(),
+            oag_raceplay::Encoding {
+                gpu: oag_raceplay::Gpu {
+                    device: &self.gpu.device,
+                    queue: &self.gpu.queue,
+                    view: screen.framebuffer.view(),
+                },
+                encoder,
+            },
             oag_raceplay::Placement {
                 window,
                 area: inside,

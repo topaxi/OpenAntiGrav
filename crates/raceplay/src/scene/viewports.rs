@@ -202,25 +202,7 @@ impl Scene {
         self.begin_split_frame(shared);
         self.note_split_views(window, &[]);
         self.history.set(window);
-        let stats = self.render(
-            gpu.device,
-            gpu.queue,
-            encoder,
-            gpu.view,
-            race,
-            area,
-            settings.fov,
-            settings.cull,
-            settings.pvs_cull,
-            settings.anim_seconds,
-            effects.motion_blur,
-            settings.shadows,
-            settings.camera_jitter,
-            settings.zone_spectrum,
-            effects.timestamps,
-            effects.blur_timestamps,
-            effects.hd_bloom_timestamps,
-        );
+        let stats = self.render(Encoding { gpu, encoder }, race, area, settings, effects);
         self.layer.set(Layer::Whole);
         self.reuse_frame_work.set(false);
         self.history.set(0);
@@ -395,16 +377,7 @@ impl Scene {
         let view_timers = std::mem::take(&mut effects.view_timers);
         let mut stats = SceneStats::default();
         self.reuse_frame_work.set(shared);
-        let ViewSettings {
-            fov,
-            cull,
-            pvs_cull,
-            anim_seconds,
-            shadows,
-            zone_spectrum,
-            camera_jitter,
-            ..
-        } = settings;
+        let camera_jitter = settings.camera_jitter;
         if !shared {
             let views: Vec<_> = slots.iter().copied().zip(rects.iter().copied()).collect();
             self.draw_portal_view(device, queue, race, &views, &settings);
@@ -452,26 +425,25 @@ impl Scene {
                 let timer = view_timers.get_mut(index).and_then(Option::as_mut);
                 stats.add(
                     self.render(
-                        device,
-                        queue,
-                        &mut encoder,
-                        view,
+                        Encoding {
+                            gpu: Gpu {
+                                device,
+                                queue,
+                                view,
+                            },
+                            encoder: &mut encoder,
+                        },
                         race,
                         rect,
-                        fov,
-                        cull,
-                        pvs_cull,
-                        anim_seconds,
-                        // The blur runs after the last view: `Scene::blur_split_views`.
-                        oag_display::display::MotionBlur::Off,
-                        shadows,
-                        camera_jitter,
-                        zone_spectrum,
-                        timer
-                            .as_deref()
-                            .and_then(oag_gpu::timing::PassTimer::writes),
-                        None,
-                        None,
+                        settings,
+                        WindowEffects {
+                            // The blur runs after the last view: `Scene::blur_split_views`.
+                            motion_blur: oag_display::display::MotionBlur::Off,
+                            timestamps: timer
+                                .as_deref()
+                                .and_then(oag_gpu::timing::PassTimer::writes),
+                            ..Default::default()
+                        },
                     ),
                 );
                 if let Some(timer) = timer {

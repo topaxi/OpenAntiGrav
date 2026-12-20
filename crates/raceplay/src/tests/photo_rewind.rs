@@ -597,23 +597,30 @@ fn the_picture_controls_pass_is_freed_when_photo_mode_ends() {
     let frame = |race: &Race| {
         let mut encoder = device.create_command_encoder(&Default::default());
         scene.render(
-            &device,
-            &queue,
-            &mut encoder,
-            &target(&device).create_view(&Default::default()),
+            Encoding {
+                gpu: Gpu {
+                    device: &device,
+                    queue: &queue,
+                    view: &target(&device).create_view(&Default::default()),
+                },
+                encoder: &mut encoder,
+            },
             race,
             AREA,
-            oag_display::display::Fov::AUTHORED,
-            true,
-            true,
-            None,
-            oag_display::display::MotionBlur::Off,
-            oag_display::display::Shadows::Off,
-            None,
-            &[],
-            None,
-            None,
-            None,
+            ViewSettings {
+                fov: oag_display::display::Fov::AUTHORED,
+                cull: true,
+                pvs_cull: true,
+                anim_seconds: None,
+                shadows: oag_display::display::Shadows::Off,
+                camera_jitter: None,
+                zone_spectrum: &[],
+                portal: None,
+            },
+            WindowEffects {
+                motion_blur: oag_display::display::MotionBlur::Off,
+                ..Default::default()
+            },
         );
         queue.submit(Some(encoder.finish()));
     };

@@ -233,35 +233,19 @@ impl RaceStage {
     /// renderers own a growable instance buffer, the same reason
     /// [`Renderer::overlay`] takes `&mut self`. The scene stays immutable behind
     /// its own `RefCell`.
-    // The two culling flags are independent settings read from the same place,
-    // and a struct to carry them past one call site would name the grouping
-    // without clarifying it - the same call this file already makes for
-    // `Scene::new`.
     ///
     /// `alpha` is how far between the race's previous tick and its current
     /// one the poses are drawn, `1.0` being the current tick exactly - see
     /// [`race::between_ticks`]. It stays set for the HUD that follows, so the
     /// reticle sits on the craft as drawn, and the caller puts `1.0` back once
     /// the frame is drawn.
-    #[allow(clippy::too_many_arguments)]
     pub(crate) fn render(
         &mut self,
-        gpu: &impl GpuContext,
-        encoder: &mut wgpu::CommandEncoder,
-        view: &wgpu::TextureView,
+        recording: race::Encoding<'_>,
         alpha: f32,
         viewport: (f32, f32, f32, f32),
-        fov: display::Fov,
-        cull: bool,
-        pvs_cull: bool,
-        anim_seconds: Option<f32>,
-        motion_blur: display::MotionBlur,
-        shadows: display::Shadows,
-        camera_jitter: Option<u32>,
-        zone_spectrum: &[f32],
-        timestamps: Option<wgpu::RenderPassTimestampWrites<'_>>,
-        blur_timestamps: Option<oag_post::motion_blur::ChainTimestamps<'_>>,
-        hd_bloom_timestamps: Option<oag_post::hd_bloom::ChainTimestamps<'_>>,
+        settings: race::ViewSettings<'_>,
+        effects: race::WindowEffects<'_>,
     ) -> oag_present::perf::SceneStats {
         // The Zone stage grade, pointed at the zone the race has reached before
         // the frame is built - the same per-frame order `Zone_UpdateStage` runs
@@ -278,67 +262,37 @@ impl RaceStage {
             return oag_present::perf::SceneStats::default();
         };
         if scene.sync_zone_grade(&self.race) {
-            scene.rebind_zone_art(gpu.device(), gpu.queue());
+            scene.rebind_zone_art(recording.gpu.device, recording.gpu.queue);
         }
         self.race.set_draw_alpha(alpha);
         // A multi-window race deals its views across the windows: this is window 1's. See
         // `Self::render_window`, which the other windows call too.
         if self.race.windowed() {
             return self.render_window(
-                gpu,
-                encoder,
-                view,
+                recording,
                 race::Placement {
                     window: 0,
                     area: viewport,
                     shared: false,
                 },
-                race::ViewSettings {
-                    fov,
-                    cull,
-                    pvs_cull,
-                    anim_seconds,
-                    shadows,
-                    camera_jitter,
-                    zone_spectrum,
-                    portal: None,
-                },
-                race::WindowEffects {
-                    motion_blur,
-                    timestamps,
-                    blur_timestamps,
-                    hd_bloom_timestamps,
-                    ..Default::default()
-                },
+                settings,
+                effects,
             );
         }
         // A split screen draws one scene per view, in command buffers of its own, so
-        // `encoder` keeps only what the caller records after it: see
+        // the caller's encoder keeps only what the caller records after it: see
         // `Scene::render_viewports`. The blur runs once per view after the last, its
         // timestamp pair bracketing every chain; no scene timer. Each view jitters on its
         // seat's own sequence, and the upscaler resolves each view with a chain of its own.
         if self.race.view_state().viewport_count() > 1 {
             return scene.render_viewports(
-                race::Gpu {
-                    device: gpu.device(),
-                    queue: gpu.queue(),
-                    view,
-                },
+                recording.gpu,
                 &self.race,
                 viewport,
-                race::ViewSettings {
-                    fov,
-                    cull,
-                    pvs_cull,
-                    anim_seconds,
-                    shadows,
-                    camera_jitter,
-                    zone_spectrum,
-                    portal: None,
-                },
+                settings,
                 race::WindowEffects {
-                    motion_blur,
-                    blur_timestamps,
+                    motion_blur: effects.motion_blur,
+                    blur_timestamps: effects.blur_timestamps,
                     ..Default::default()
                 },
             );
@@ -346,25 +300,7 @@ impl RaceStage {
         // The scene and nothing else. The HUD used to follow it here, into the
         // same target; it composites at presentation resolution now - see
         // [`RaceStage::draw_hud`].
-        scene.render(
-            gpu.device(),
-            gpu.queue(),
-            encoder,
-            view,
-            &self.race,
-            viewport,
-            fov,
-            cull,
-            pvs_cull,
-            anim_seconds,
-            motion_blur,
-            shadows,
-            camera_jitter,
-            zone_spectrum,
-            timestamps,
-            blur_timestamps,
-            hd_bloom_timestamps,
-        )
+        scene.render(recording, &self.race, viewport, settings, effects)
     }
 
     /// Window `window`'s views of a multi-window race drawn into `view`: the one seat it holds
@@ -376,9 +312,7 @@ impl RaceStage {
     /// nothing.
     pub(crate) fn render_window(
         &mut self,
-        gpu: &impl GpuContext,
-        encoder: &mut wgpu::CommandEncoder,
-        view: &wgpu::TextureView,
+        recording: race::Encoding<'_>,
         place: race::Placement,
         settings: race::ViewSettings<'_>,
         effects: race::WindowEffects<'_>,
@@ -389,19 +323,12 @@ impl RaceStage {
             return oag_present::perf::SceneStats::default();
         };
         if scene.sync_zone_grade(&self.race) {
-            scene.rebind_zone_art(gpu.device(), gpu.queue());
+            scene.rebind_zone_art(recording.gpu.device, recording.gpu.queue);
         }
         let window = place.window;
         let drawn = !self.race.window_drawn(window).is_empty();
         let stats = scene.render_window(
-            race::Encoding {
-                gpu: race::Gpu {
-                    device: gpu.device(),
-                    queue: gpu.queue(),
-                    view,
-                },
-                encoder,
-            },
+            recording,
             &self.race,
             race::Placement {
                 shared: place.shared || self.shared_frame_work,
@@ -1066,44 +993,52 @@ impl RaceStage {
                 label: Some("race warmup"),
             });
         self.render(
-            gpu,
-            &mut encoder,
-            target,
+            oag_raceplay::Encoding {
+                gpu: oag_raceplay::Gpu {
+                    device: gpu.device(),
+                    queue: gpu.queue(),
+                    view: target,
+                },
+                encoder: &mut encoder,
+            },
             // The tick exactly: a warmup draws the grid pose once, to pay the
             // pipeline compiles, and there is no previous tick to blend from.
             1.0,
             viewport,
-            fov,
-            cull,
-            pvs_cull,
-            anim_seconds,
-            // Off: a warmup draws one frame of the grid pose, so there is no
-            // previous camera and nothing the blur pipelines add to warm -
-            // they are fullscreen passes with no per-scene variants.
-            display::MotionBlur::Off,
-            // **On, unlike the blur beside it**, and for the reason that
-            // decides every entry in this list: a warmup exists to pay the
-            // pipeline compiles, and the blob tier has a pipeline of its own.
-            // It costs one quad per craft on a frame that is discarded.
-            display::Shadows::Blob,
-            // Off for the same reason, and one more: jitter is a matrix, not a
-            // pipeline variant, so there is nothing here for it to warm. It
-            // still costs this frame a phase - `Scene::frame_index` advances on
-            // every render - so with jitter on, the first frame a player sees is
-            // phase one rather than phase zero. Deterministic, and noted in
-            // ADR-0039 so a shifted capture is not a mystery.
-            None,
-            // Empty: this frame is discarded, and the Zone visualiser
-            // pipeline variant it would warm is the same one every other
-            // Zone draw uses regardless of what the lookup holds.
-            &[],
-            // Untimed: a warmup frame is the pipeline compiles this call
-            // exists to pay, so its cost is the one measurement that would
-            // mislead a controller most. All three pairs, and the blur chain
-            // would encode nothing here anyway at `MotionBlur::Off`.
-            None,
-            None,
-            None,
+            oag_raceplay::ViewSettings {
+                fov,
+                cull,
+                pvs_cull,
+                anim_seconds,
+                // **On, unlike the blur beside it**, and for the reason that
+                // decides every entry in this list: a warmup exists to pay the
+                // pipeline compiles, and the blob tier has a pipeline of its own.
+                // It costs one quad per craft on a frame that is discarded.
+                shadows: display::Shadows::Blob,
+                // Off for the same reason, and one more: jitter is a matrix, not a
+                // pipeline variant, so there is nothing here for it to warm. It
+                // still costs this frame a phase - `Scene::frame_index` advances on
+                // every render - so with jitter on, the first frame a player sees is
+                // phase one rather than phase zero. Deterministic, and noted in
+                // ADR-0039 so a shifted capture is not a mystery.
+                camera_jitter: None,
+                // Empty: this frame is discarded, and the Zone visualiser
+                // pipeline variant it would warm is the same one every other
+                // Zone draw uses regardless of what the lookup holds.
+                zone_spectrum: &[],
+                portal: None,
+            },
+            oag_raceplay::WindowEffects {
+                // Off: a warmup draws one frame of the grid pose, so there is no
+                // previous camera and nothing the blur pipelines add to warm -
+                // they are fullscreen passes with no per-scene variants.
+                motion_blur: display::MotionBlur::Off,
+                // Untimed: a warmup frame is the pipeline compiles this call
+                // exists to pay, so its cost is the one measurement that would
+                // mislead a controller most. All three pairs, and the blur chain
+                // would encode nothing here anyway at `MotionBlur::Off`.
+                ..Default::default()
+            },
         );
         // The HUD's own pipelines still need warming, and still into `target`
         // even though the real frame now draws them into the presentation

@@ -88,23 +88,30 @@ fn one_view(gpu: &(wgpu::Device, wgpu::Queue), scene: &Scene, race: &Race, cull:
     let before = scene.adverts_encoded();
     let mut encoder = gpu.0.create_command_encoder(&Default::default());
     scene.render(
-        &gpu.0,
-        &gpu.1,
-        &mut encoder,
-        &view,
+        Encoding {
+            gpu: Gpu {
+                device: &gpu.0,
+                queue: &gpu.1,
+                view: &view,
+            },
+            encoder: &mut encoder,
+        },
         race,
         AREA,
-        Fov::AUTHORED,
-        cull,
-        true,
-        None,
-        MotionBlur::Off,
-        Shadows::Off,
-        None,
-        &[],
-        None,
-        None,
-        None,
+        ViewSettings {
+            fov: Fov::AUTHORED,
+            cull,
+            pvs_cull: true,
+            anim_seconds: None,
+            shadows: Shadows::Off,
+            camera_jitter: None,
+            zone_spectrum: &[],
+            portal: None,
+        },
+        WindowEffects {
+            motion_blur: MotionBlur::Off,
+            ..Default::default()
+        },
     );
     gpu.1.submit(Some(encoder.finish()));
     scene.adverts_encoded() - before

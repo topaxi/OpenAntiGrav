@@ -112,23 +112,30 @@ fn one_view_prepares_no_view_lane() {
     let race = race_with_a_grid();
     let mut encoder = gpu.0.create_command_encoder(&Default::default());
     scene.render(
-        &gpu.0,
-        &gpu.1,
-        &mut encoder,
-        &view,
+        Encoding {
+            gpu: Gpu {
+                device: &gpu.0,
+                queue: &gpu.1,
+                view: &view,
+            },
+            encoder: &mut encoder,
+        },
         &race,
         (0.0, 0.0, 64.0, 64.0),
-        Fov::AUTHORED,
-        true,
-        true,
-        None,
-        oag_display::display::MotionBlur::Off,
-        Shadows::Original,
-        None,
-        &[],
-        None,
-        None,
-        None,
+        ViewSettings {
+            fov: Fov::AUTHORED,
+            cull: true,
+            pvs_cull: true,
+            anim_seconds: None,
+            shadows: Shadows::Original,
+            camera_jitter: None,
+            zone_spectrum: &[],
+            portal: None,
+        },
+        WindowEffects {
+            motion_blur: oag_display::display::MotionBlur::Off,
+            ..Default::default()
+        },
     );
     gpu.1.submit(Some(encoder.finish()));
     composite(&gpu, &scene, &view);

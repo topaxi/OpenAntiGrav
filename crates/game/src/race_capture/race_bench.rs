@@ -263,33 +263,43 @@ pub(super) fn run(stem: &std::path::Path, rig: Rig<'_>) -> Result<()> {
                 unreachable!("three timers for one view");
             };
             stats = scene.render(
-                device,
-                queue,
-                &mut frame_encoder,
-                view,
+                oag_raceplay::Encoding {
+                    gpu: oag_raceplay::Gpu {
+                        device,
+                        queue,
+                        view,
+                    },
+                    encoder: &mut frame_encoder,
+                },
                 race,
                 viewport,
-                options.fov,
-                options.frustum_culling,
-                options.pvs_culling,
-                options.anim_seconds,
-                options.motion_blur,
-                options.shadows,
-                camera_jitter,
-                &spectrum,
-                scene_timer.as_ref().and_then(PassTimer::writes),
-                blur_timer.as_ref().and_then(|t| {
-                    Some(oag_post::motion_blur::ChainTimestamps {
-                        begin: Some(t.half_writes(Half::Begin)?),
-                        end: Some(t.half_writes(Half::End)?),
-                    })
-                }),
-                bloom_timer.as_ref().and_then(|t| {
-                    Some(oag_post::hd_bloom::ChainTimestamps {
-                        begin: t.half_writes(Half::Begin)?,
-                        end: t.half_writes(Half::End)?,
-                    })
-                }),
+                oag_raceplay::ViewSettings {
+                    fov: options.fov,
+                    cull: options.frustum_culling,
+                    pvs_cull: options.pvs_culling,
+                    anim_seconds: options.anim_seconds,
+                    shadows: options.shadows,
+                    camera_jitter,
+                    zone_spectrum: &spectrum,
+                    portal: None,
+                },
+                oag_raceplay::WindowEffects {
+                    motion_blur: options.motion_blur,
+                    timestamps: scene_timer.as_ref().and_then(PassTimer::writes),
+                    blur_timestamps: blur_timer.as_ref().and_then(|t| {
+                        Some(oag_post::motion_blur::ChainTimestamps {
+                            begin: Some(t.half_writes(Half::Begin)?),
+                            end: Some(t.half_writes(Half::End)?),
+                        })
+                    }),
+                    hd_bloom_timestamps: bloom_timer.as_ref().and_then(|t| {
+                        Some(oag_post::hd_bloom::ChainTimestamps {
+                            begin: t.half_writes(Half::Begin)?,
+                            end: t.half_writes(Half::End)?,
+                        })
+                    }),
+                    ..Default::default()
+                },
             );
             // A claim the chain did not write into is given back, never resolved:
             // four of those end every reading for the run (`PassTimer::abandon`).

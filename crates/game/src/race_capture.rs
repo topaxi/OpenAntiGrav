@@ -1000,29 +1000,27 @@ pub fn capture(
                 );
             } else {
                 scene.render(
-                    &device,
-                    &queue,
-                    &mut primer,
-                    &view,
+                    oag_raceplay::Encoding {
+                        gpu: oag_raceplay::Gpu {
+                            device: &device,
+                            queue: &queue,
+                            view: &view,
+                        },
+                        encoder: &mut primer,
+                    },
                     &race,
                     viewport,
-                    options.fov,
-                    options.frustum_culling,
-                    options.pvs_culling,
-                    options.anim_seconds,
-                    options.motion_blur,
-                    options.shadows,
-                    camera_jitter,
-                    &spectrum,
-                    // **No timestamps on any capture path**, deliberately: this
-                    // project compares captures byte for byte, and a measurement is
-                    // the input a resolution controller would eventually act on. See
-                    // `oag_gpu::timing::PassTimer` and `perf.rs`'s own argument for
-                    // why the overlay is window-only. All three pairs: the scene
-                    // pass's, the motion-blur chain's, and the HD/Fury bloom chain's.
-                    None,
-                    None,
-                    None,
+                    settings,
+                    oag_raceplay::WindowEffects {
+                        motion_blur: options.motion_blur,
+                        // **No timestamps on any capture path**, deliberately: this
+                        // project compares captures byte for byte, and a measurement is
+                        // the input a resolution controller would eventually act on. See
+                        // `oag_gpu::timing::PassTimer` and `perf.rs`'s own argument for
+                        // why the overlay is window-only. All three pairs: the scene
+                        // pass's, the motion-blur chain's, and the HD/Fury bloom chain's.
+                        ..Default::default()
+                    },
                 );
             }
             queue.submit(Some(primer.finish()));
@@ -1186,28 +1184,26 @@ pub fn capture(
             )
         } else {
             scene.render(
-                &device,
-                &queue,
-                &mut encoder,
-                &view,
+                oag_raceplay::Encoding {
+                    gpu: oag_raceplay::Gpu {
+                        device: &device,
+                        queue: &queue,
+                        view: &view,
+                    },
+                    encoder: &mut encoder,
+                },
                 &race,
                 viewport,
-                options.fov,
-                options.frustum_culling,
-                options.pvs_culling,
-                options.anim_seconds,
-                // Honoured, and honest since the primer render above exists: with the
-                // setting on, this render is the second of two distinct cameras, so
-                // the smear a player sees is the smear the PNG shows. Off, the pass
-                // never observed a previous camera and encodes nothing.
-                options.motion_blur,
-                options.shadows,
-                camera_jitter,
-                &spectrum,
-                // Untimed, as the primer above is and for the same reason.
-                None,
-                None,
-                None,
+                settings,
+                oag_raceplay::WindowEffects {
+                    // Honoured, and honest since the primer render above exists: with the
+                    // setting on, this render is the second of two distinct cameras, so
+                    // the smear a player sees is the smear the PNG shows. Off, the pass
+                    // never observed a previous camera and encodes nothing.
+                    motion_blur: options.motion_blur,
+                    // Untimed, as the primer above is and for the same reason.
+                    ..Default::default()
+                },
             )
         };
         oag_gpu::perfprobe::report_frame(race.core.sim.world.tick);

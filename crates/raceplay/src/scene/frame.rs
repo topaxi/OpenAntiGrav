@@ -7,9 +7,10 @@
 
 use super::super::*;
 use super::Scene;
+use super::lens_flare::OverScene;
 use super::motion::MotionState;
 use super::record::{Draw, DrawList, ViewPass};
-use super::viewports::Layer;
+use super::viewports::{Encoding, Gpu, Layer, WindowEffects};
 
 mod craft;
 use craft::{
@@ -104,37 +105,28 @@ impl Scene {
     /// a frame. Empty outside a Zone race or with nothing to draw it into is
     /// fine: [`oag_mesh_render::mesh_render::zone::write_vis`] is a no-op on an
     /// empty slice. See [`crate::zone_grade::ZoneGrade`] for the stage tint this is coloured by.
-    #[allow(clippy::too_many_arguments)]
     pub fn render(
         &self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        encoder: &mut wgpu::CommandEncoder,
-        view: &wgpu::TextureView,
+        recording: Encoding<'_>,
         race: &Race,
         viewport: (f32, f32, f32, f32),
-        fov: oag_display::display::Fov,
-        cull: bool,
-        pvs_cull: bool,
-        anim_seconds: Option<f32>,
-        motion_blur: oag_display::display::MotionBlur,
-        shadows: oag_display::display::Shadows,
-        camera_jitter: Option<u32>,
-        zone_spectrum: &[f32],
-        timestamps: Option<wgpu::RenderPassTimestampWrites<'_>>,
-        blur_timestamps: Option<oag_post::motion_blur::ChainTimestamps<'_>>,
-        hd_bloom_timestamps: Option<oag_post::hd_bloom::ChainTimestamps<'_>>,
+        settings: ViewSettings<'_>,
+        effects: WindowEffects<'_>,
     ) -> SceneStats {
-        let settings = ViewSettings {
-            fov,
-            cull,
-            pvs_cull,
-            anim_seconds,
-            shadows,
-            camera_jitter,
-            zone_spectrum,
-            portal: None,
-        };
+        let Encoding { gpu, encoder } = recording;
+        let Gpu {
+            device,
+            queue,
+            view,
+        } = gpu;
+        let WindowEffects {
+            motion_blur,
+            timestamps,
+            blur_timestamps,
+            hd_bloom_timestamps,
+            ..
+        } = effects;
+        let camera_jitter = settings.camera_jitter;
         // A view of a split asks before its first view (`Scene::render_slots`).
         if matches!(self.layer.get(), Layer::Whole | Layer::Window) && self.does_frame_work() {
             let drawn = [(race.view.viewed_slot(&race.core), viewport)];
@@ -164,10 +156,12 @@ impl Scene {
         let blur_lens = pass.blur_lens;
         self.keep_view_lists(pass);
         let (hd_bloom_encoded, blur_encoded) = self.finish_view(
-            device,
-            queue,
-            encoder,
-            view,
+            &mut OverScene {
+                device,
+                queue,
+                encoder,
+                view,
+            },
             race,
             viewport,
             (motion_blur, blur_lens),
@@ -185,13 +179,9 @@ impl Scene {
     /// PSP bloom's prepare for a whole picture, the borrowed boost zoom, and the motion blur
     /// (`blur` is its strength and the lens motion it takes out). Returns whether HD's chain
     /// and the blur were encoded.
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn finish_view(
         &self,
-        device: &wgpu::Device,
-        queue: &dyn oag_gpu::writes::Writes,
-        encoder: &mut wgpu::CommandEncoder,
-        view: &wgpu::TextureView,
+        over: &mut OverScene<'_>,
         race: &Race,
         viewport: (f32, f32, f32, f32),
         (motion_blur, blur_lens): (oag_display::display::MotionBlur, Mat4),
@@ -201,15 +191,16 @@ impl Scene {
         let mut hd_bloom_encoded = false;
         // The wakes bend the resolved scene, and the sun flare draws over it, ahead of every post
         // pass and the HUD.
-        let over = &mut super::lens_flare::OverScene {
-            device,
-            queue,
-            encoder,
-            view,
-        };
         self.encode_wakes(over);
         self.encode_lens_flare(over);
         self.encode_sun_flare(over);
+        let OverScene {
+            device,
+            queue,
+            view,
+            ..
+        } = *over;
+        let encoder = &mut *over.encoder;
         let depth_view = &self.attachment_views.depth;
         let velocity_view = &self.attachment_views.velocity;
 

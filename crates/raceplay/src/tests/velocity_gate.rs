@@ -16,23 +16,30 @@ fn gate_after(blur: MotionBlur, jitter: Option<u32>) -> Option<bool> {
     race.tick(&oag_gameplay::PlayerInputs::none());
     let mut encoder = device.create_command_encoder(&Default::default());
     scene.render(
-        &device,
-        &queue,
-        &mut encoder,
-        &view,
+        Encoding {
+            gpu: Gpu {
+                device: &device,
+                queue: &queue,
+                view: &view,
+            },
+            encoder: &mut encoder,
+        },
         &race,
         (0.0, 0.0, 64.0, 64.0),
-        Fov::AUTHORED,
-        true,
-        true,
-        None,
-        blur,
-        Shadows::Off,
-        jitter,
-        &[],
-        None,
-        None,
-        None,
+        ViewSettings {
+            fov: Fov::AUTHORED,
+            cull: true,
+            pvs_cull: true,
+            anim_seconds: None,
+            shadows: Shadows::Off,
+            camera_jitter: jitter,
+            zone_spectrum: &[],
+            portal: None,
+        },
+        WindowEffects {
+            motion_blur: blur,
+            ..Default::default()
+        },
     );
     queue.submit([encoder.finish()]);
     Some(scene.velocity_gate_open())

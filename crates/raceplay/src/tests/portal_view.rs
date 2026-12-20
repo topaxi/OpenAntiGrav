@@ -185,23 +185,30 @@ fn scene_for(gpu: &Gpu, race: &Race) -> Scene {
 fn draw(gpu: &Gpu, scene: &Scene, race: &Race, view: &wgpu::TextureView) {
     let mut encoder = gpu.0.create_command_encoder(&Default::default());
     scene.render(
-        &gpu.0,
-        &gpu.1,
-        &mut encoder,
-        view,
+        Encoding {
+            gpu: crate::Gpu {
+                device: &gpu.0,
+                queue: &gpu.1,
+                view,
+            },
+            encoder: &mut encoder,
+        },
         race,
         AREA,
-        Fov::AUTHORED,
-        true,
-        true,
-        None,
-        MotionBlur::Off,
-        Shadows::Off,
-        None,
-        &[],
-        None,
-        None,
-        None,
+        ViewSettings {
+            fov: Fov::AUTHORED,
+            cull: true,
+            pvs_cull: true,
+            anim_seconds: None,
+            shadows: Shadows::Off,
+            camera_jitter: None,
+            zone_spectrum: &[],
+            portal: None,
+        },
+        WindowEffects {
+            motion_blur: MotionBlur::Off,
+            ..Default::default()
+        },
     );
     gpu.1.submit(Some(encoder.finish()));
 }
