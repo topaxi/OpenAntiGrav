@@ -275,9 +275,10 @@ fn census(title: &str, mut archives: Archives, part: Part) -> (Rows, usize) {
             );
             materials
         } else {
-            census::psp2(&path, &blob, &mut |n| archives.read(n))
-                .unwrap_or_else(|e| panic!("{path}: {e:#}"))
-                .0
+            let (materials, _, model) = census::psp2(&path, &blob, &mut |n| archives.read(n))
+                .unwrap_or_else(|e| panic!("{path}: {e:#}"));
+            crate::model_digest::pin(&path, &model);
+            materials
         };
         let here = place(&path);
         for material in materials {
