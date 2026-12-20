@@ -62,21 +62,16 @@ The mesh shader uses all four bind groups and all 16 vertex attributes of WebGPU
 `crates/mesh/src/mesh/emissive.rs` defines 42 whole-number program codes (1 to 43 without 38) and
 three fractions of code 9 for pads. A code is a float in a row of 128; a vertex names its row in
 7 bits of a slot word, beside the role bits. `mesh_render::specialise::row_codes` turns the rows a
-model uses into a 32-bit mask (`program_codes`), and `program_in` tests a program through it, so a
-program no row uses compiles out. Two things limit that:
-
-- **22 codes have at least one test that skips the mask**: a plain compare such as
-  `glow_program > 30.5 && glow_program < 31.5`, where `glow_program` is the row's float
-  (`shade.wesl`), or the same on `row_scale.z` and, in `mesh.wesl`, `emissive_scale(key_entry).z`. They
-  are 1, 2, 3, 8, 9, 12, 19, 20, 23, 24, 27 to 37 and 39. The driver cannot fold them unless the model
-  uses no program at all (`programs_present`). 1 and 3 have masked tests as well. The comment over
-  `program_codes` in `bindings.wesl` says every kind test goes through the mask; it does not.
-- **Codes from 31 up share bit 31.** Of those only 40 to 43 are tested through the mask, so these four
-  fold together or not at all.
+model uses into a 64-bit mask (`program_codes` and `program_codes_hi`), and `program_in` tests a
+program through it, so a program no row uses compiles out. Every test on a row's program goes
+through it (`specialise::tests::program_tests_all_ask_the_mask` fails on a plain compare in
+`shade.wesl` or `mesh.wesl`). Codes from 63 up share bit 63; none is that high (the last is 44).
+Programs 1 to 3, 8, 9, 12, 19, 20, 23, 24, 27 to 37 and 39 were tested by a plain float compare
+before ADR-0123 step 1a.
 
   ```sh
   rg 'program_in\(' crates/mesh/shaders
-  rg 'glow_program [<>]|row_scale\.z [<>]|\.z > [0-9]+\.5' crates/mesh/shaders
+  rg 'glow_program [<>]|row_scale\.z [<>]|\.z > [0-9]+\.5' crates/mesh/shaders   # finds only weights.z and tints
   ```
 
 The shared bit has already caused a wrong picture once: the first wiring of mode 42 never ran in a

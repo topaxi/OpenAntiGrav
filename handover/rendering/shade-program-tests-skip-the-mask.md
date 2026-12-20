@@ -1,35 +1,30 @@
 ---
-status: ready-to-wire
+status: ready-to-measure
 titles: [hd, 2048, omega]
-updated: 2026-12-17
-summary: "22 material programs are tested by a float compare that skips program_codes, so every circuit with a program compiles them all; cost unmeasured"
+updated: 2026-12-20
+summary: "ADR-0123 step 1a is wired (every program test asks the 64-bit mask, pixels equal); only the Deck and S24 scene-GPU numbers are owed"
 categories: [rendering]
 size: S (65)
 difficulty: easy (65)
 ---
 
-# 22 program tests in the mesh shader skip the mask
+# Program tests ask the mask: the Deck and S24 numbers are owed
 
-`program_codes` lets the driver drop a material program no row of a circuit uses. It only works for
-tests written as `program_in(...)`. These codes have at least one plain compare instead: 1, 2, 3, 8,
-9, 12, 19, 20, 23, 24, 27 to 37, 39 (`docs/architecture/render-interface-census.md`, "Material
-programs"). Codes 31 and up also share one bit. This is step 1a of ADR-0123 and needs no decision on
-that ADR.
+Landed: every compare on a row's program in `shade.wesl` and `mesh.wesl` goes through `program_in`,
+and the mask is 64 codes (`program_codes`, `program_codes_hi`). Pixels are equal on every title and
+Zone; the desktop `scene` GPU numbers are in `docs/rendering/hires-gpu-levers.md` ("A program from 31
+up shares bit 31"): 2048 Altima -8 % at 4K, HD Talon's Junction inside noise.
 
 ## Open
 
-- What it costs on the Deck and the S24 is not measured. The earlier cut, for the masked programs, was
-  8 % of the Deck's frame at 1080p (`docs/rendering/hires-gpu-levers.md`, "A circuit's row kinds fold
-  where its table has none"). The 22 bodies are mostly smaller, so expect less (confidence 40).
+- The Steam Deck and S24 `scene` GPU span, old against new, at 800p, 1080p and 4K (ADR-0123,
+  decision 4).
 
 ## Next Steps
 
-1. Write every compare on a row's program in `shade.wesl` and `mesh.wesl` as `program_in`. Ranges stay:
-   `> 7.5 && < 9.5` is `program_in(v, 8u, 9u)`, and the pads' 9.1 to 9.3 stay inside it.
-2. Widen the mask to 64 codes: `code_bit` and `row_codes` in `specialise.rs`, `code_bits` and
-   `program_in` in `bindings.wesl`, the override table in `pipeline_cache.rs`.
-3. Tests: a table with only code 41 clears the bits of 40, 42 and 43; and a check that no plain
-   compare on a program is left.
-4. Pixels: `compare -metric AE` 0 on HD, 2048, Omega, Pulse and Pure, two ticks each, one in Zone.
-5. Speed: the `scene` GPU span on HD Talon's Junction (programs 12, 31, 36) and 2048 Altima (8, 9, 18,
-   20, 42, 43), old and new in turn, on the Deck at three sizes and on the S24.
+1. On the Deck, build `main` before the change (`c284286cd6`) and after (the commit that lands this),
+   each `cargo build --release -p oag-game --features perf-probe`, and alternate them at each size
+   with `OAG_RENDER_GPU_BENCH=100 <bin> <image> --race --no-audio --mode single_race --ticks 300
+   --size WxH --screenshot <png>`, reading the median of `Scene::render GPU` and `track solid,
+   shaded` (`docs/tools/render-bench.md`, "On the Steam Deck"). Same on the S24. Quote the
+   minimum of four medians each side, on HD Talon's Junction and 2048 Altima.
