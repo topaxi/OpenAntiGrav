@@ -298,7 +298,7 @@ impl Pipeline {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         format: wgpu::TextureFormat,
-        store: oag_gpu::formats::SceneStore,
+        store: oag_display::scene_store::SceneStore,
         texture: &FlareTexture,
         sample_count: u32,
         velocity: oag_mesh::mesh_render::Velocity,
@@ -321,7 +321,7 @@ impl Pipeline {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         format: wgpu::TextureFormat,
-        store: oag_gpu::formats::SceneStore,
+        store: oag_display::scene_store::SceneStore,
         texture: &FlareTexture,
         sample_count: u32,
         velocity: oag_mesh::mesh_render::Velocity,
@@ -348,8 +348,8 @@ impl Pipeline {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         format: wgpu::TextureFormat,
-        // What the scene target stores - see `oag_gpu::formats::SceneStore`.
-        store: oag_gpu::formats::SceneStore,
+        // What the scene target stores - see `oag_display::scene_store::SceneStore`.
+        store: oag_display::scene_store::SceneStore,
         texture: &FlareTexture,
         noise: Option<&FlareTexture>,
         sample_count: u32,

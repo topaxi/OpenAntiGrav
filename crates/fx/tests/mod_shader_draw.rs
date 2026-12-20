@@ -4,8 +4,8 @@
 //! **Skips when there is no adapter.**
 
 use crate::target::{self, Target};
+use oag_display::scene_store::SceneStore;
 use oag_fx::mod_shader::{self, Fill, Frame, Shader, Stage};
-use oag_gpu::formats::SceneStore;
 use oag_mesh::mesh::GpuVertex;
 use oag_mesh::mesh_render::Velocity;
 

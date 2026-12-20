@@ -49,7 +49,7 @@ fn anulphas_reversed_walls_light_their_alpha_and_its_floor_lights_its_colour() {
         &spec,
         TRACK,
         &data,
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
         Default::default(),
     )
     .expect("Anulpha Pass's track should build") else {

@@ -25,7 +25,7 @@ fn params() -> oag_post::hd_bloom::Params {
         eight_bit: false,
         adapt_srgb: false,
         zoom: None,
-        store: oag_gpu::formats::SceneStore::Computed,
+        store: oag_display::scene_store::SceneStore::Computed,
     }
 }
 
@@ -42,7 +42,7 @@ fn omega_params() -> oag_post::omega_tonemap::Params {
         start_angle: 10.0,
         end_angle: -20.0,
         composite: oag_post::omega_tonemap::Composite::NONE,
-        store: oag_gpu::formats::SceneStore::Computed,
+        store: oag_display::scene_store::SceneStore::Computed,
     }
 }
 
@@ -155,8 +155,8 @@ fn a_single_view_frame_resolves_through_its_chain() {
         let race = race_with_a_grid();
         let scene = scene_of(&device, &queue, &race, chain);
         let store = match chain {
-            Chain::Wo => oag_gpu::formats::SceneStore::Squared,
-            Chain::Hd | Chain::Omega => oag_gpu::formats::SceneStore::Computed,
+            Chain::Wo => oag_display::scene_store::SceneStore::Squared,
+            Chain::Hd | Chain::Omega => oag_display::scene_store::SceneStore::Computed,
         };
         assert_eq!(scene.store(), store, "{chain:?}");
         let target = target(&device);

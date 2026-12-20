@@ -66,7 +66,7 @@ fn draw(gpu: &Gpu, quads: &[Quad], occluder: f32) -> Vec<[f32; 2]> {
     let mut pipeline = Pipeline::new(
         device,
         wgpu::TextureFormat::Rgba8Unorm,
-        oag_gpu::formats::SceneStore::Computed,
+        oag_display::scene_store::SceneStore::Computed,
         1,
         Velocity::None,
     );

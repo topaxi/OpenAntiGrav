@@ -55,7 +55,7 @@ fn scene(archive: &str, track: &str) -> Option<mesh::Model> {
             &data,
             &geometry,
             &mut read,
-            oag_gpu::formats::SceneStore::default(),
+            oag_display::scene_store::SceneStore::default(),
         )
         .expect("the scene builds")
         .0,

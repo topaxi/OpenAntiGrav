@@ -28,7 +28,7 @@
 //! stay lined up one entry each.
 
 use anyhow::{Context, Result, bail};
-use oag_gpu::formats::SceneStore;
+use oag_display::scene_store::SceneStore;
 use oag_rcs::rcsmodel;
 use oag_vex::vex;
 

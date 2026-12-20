@@ -42,7 +42,7 @@ impl Pipeline {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         format: wgpu::TextureFormat,
-        store: oag_gpu::formats::SceneStore,
+        store: oag_display::scene_store::SceneStore,
         multisampled: bool,
         atlas: &Atlas,
     ) -> Option<Self> {

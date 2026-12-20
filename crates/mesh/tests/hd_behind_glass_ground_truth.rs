@@ -70,7 +70,7 @@ fn vineta_k_leaves_its_behind_the_glass_chunks_out_of_the_main_view() {
         &vex,
         &geometry,
         &mut |name| read(&image, name).map(|(_, d)| d),
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
         Default::default(),
         false,
     )

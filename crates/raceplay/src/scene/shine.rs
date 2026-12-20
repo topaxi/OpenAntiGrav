@@ -52,7 +52,7 @@ impl TrackShine {
         queue: &wgpu::Queue,
         track: &Model,
         format: wgpu::TextureFormat,
-        store: oag_gpu::formats::SceneStore,
+        store: oag_display::scene_store::SceneStore,
         anisotropy: Anisotropy,
         sample_count: u32,
         zone_art: &mesh_render::zone::StageArt,

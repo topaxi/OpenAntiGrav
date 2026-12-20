@@ -23,7 +23,7 @@
 
 use anyhow::{Context, Result};
 use oag_display::display::Water;
-use oag_gpu::formats::SceneStore;
+use oag_display::scene_store::SceneStore;
 use oag_rcs::rcsmodel;
 use oag_vex::vex;
 

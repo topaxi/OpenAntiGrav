@@ -23,7 +23,7 @@ pub struct ShipDebrisModels {
 pub fn load(
     archives: &mut oag_assets::Archives,
     ships: oag_title::race::ShipPaths,
-    store: oag_gpu::formats::SceneStore,
+    store: oag_display::scene_store::SceneStore,
     spec: oag_title::destroyed::ShipDebris,
     report: &mut Vec<String>,
 ) -> Option<ShipDebrisModels> {

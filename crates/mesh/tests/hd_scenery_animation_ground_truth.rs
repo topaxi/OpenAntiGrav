@@ -251,7 +251,7 @@ fn a_circuits_anchored_scenery_is_placed_and_moves() {
         &data,
         &geometry,
         &mut |name| archive_cache::read(&spec, name),
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
     )
     .expect("the scene builds");
     println!("{report:?}");
@@ -375,7 +375,7 @@ fn build_anywhere(image: &Path, path: &str) -> Option<(oag_mesh::mesh::Model, St
             &data,
             &geometry,
             &mut |name| archive_cache::read(&spec, name),
-            oag_gpu::formats::SceneStore::default(),
+            oag_display::scene_store::SceneStore::default(),
         )
         .expect("the scene builds");
         return Some((model, format!("DATA0{n} ")));

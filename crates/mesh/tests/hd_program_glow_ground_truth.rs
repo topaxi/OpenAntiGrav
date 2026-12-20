@@ -38,7 +38,7 @@ fn build(image: &Path) -> Option<(mesh::Model, mesh::rcs::Report, oag_rcs::rcsmo
         &data,
         &geometry,
         &mut |name| archive_cache::read(&spec, name),
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
     )
     .expect("the scene builds");
     let source = oag_rcs::rcsmodel::Model::parse(&geometry).expect("the model parses");

@@ -208,7 +208,7 @@ fn an_hd_speedup_pad_draws_visible_pixels() {
         &data,
         &geometry,
         &mut |path| archive_cache::read(&spec, path),
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
     )
     .expect("building 12_sol_2's Speedup Pad geometry");
     println!("{}", report.describe());

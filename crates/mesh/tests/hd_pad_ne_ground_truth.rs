@@ -66,7 +66,7 @@ fn pads(image: &str, archive: &str, track: &str) -> (Vec<(&'static str, Model)>,
         &data,
         &geometry,
         &mut read,
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
     )
     .expect("speedup");
     let (weapon, _) = mesh::rcs::build_weapon_pads(
@@ -74,7 +74,7 @@ fn pads(image: &str, archive: &str, track: &str) -> (Vec<(&'static str, Model)>,
         &data,
         &geometry,
         &mut read,
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
     )
     .expect("weapon");
     (

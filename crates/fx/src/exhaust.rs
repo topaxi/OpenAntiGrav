@@ -1110,8 +1110,8 @@ impl Pipeline {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         format: wgpu::TextureFormat,
-        // What the scene target stores - see `oag_gpu::formats::SceneStore`.
-        store: oag_gpu::formats::SceneStore,
+        // What the scene target stores - see `oag_display::scene_store::SceneStore`.
+        store: oag_display::scene_store::SceneStore,
         flare: &FlareTexture,
         noise: &FlareTexture,
         trail_shape: Option<&FlareTexture>,

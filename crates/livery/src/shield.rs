@@ -21,7 +21,7 @@ use super::*;
 pub(super) fn shield_model(
     archives: &mut oag_assets::Archives,
     name: &str,
-    store: oag_gpu::formats::SceneStore,
+    store: oag_display::scene_store::SceneStore,
     textures: &mut zone_livery::Reads,
 ) -> Result<(Model, String, Option<[f32; 4]>), String> {
     let blob = archives
@@ -214,7 +214,7 @@ pub(super) fn shell(
     team: &str,
     ship_dir: &str,
     team_model: Option<&str>,
-    store: oag_gpu::formats::SceneStore,
+    store: oag_display::scene_store::SceneStore,
     report: &mut Vec<String>,
 ) -> Option<(Model, Option<[f32; 4]>)> {
     let names =
@@ -258,7 +258,7 @@ pub(super) fn shell(
 pub fn cockpit_shield(
     archives: &mut oag_assets::Archives,
     entry: Option<&'static str>,
-    store: oag_gpu::formats::SceneStore,
+    store: oag_display::scene_store::SceneStore,
     report: &mut Vec<String>,
 ) -> (Option<Model>, f32) {
     let name = entry.unwrap_or(oag_pulse::race::COCKPIT_SHIELD);

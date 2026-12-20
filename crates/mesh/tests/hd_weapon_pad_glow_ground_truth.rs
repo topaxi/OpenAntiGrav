@@ -38,7 +38,7 @@ fn each_vineta_weapon_pad_has_an_entry_of_its_own_in_the_authored_colour() {
         &vex_data,
         &model_blob,
         &mut |path| archive_cache::read(&spec, path),
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
     )
     .expect("build_weapon_pads decodes 01_vineta_k");
 

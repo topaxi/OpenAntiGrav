@@ -64,7 +64,7 @@ fn build_ship(image: &Path, archive: &str, path: &str) -> Option<(mesh::Model, m
         &data,
         &geometry,
         &mut |name| archive_cache::read(&spec, name),
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
         |c| c.mesh,
     )
     .ok()
@@ -84,7 +84,7 @@ fn build_circuit(
         &data,
         &geometry,
         &mut |name| archive_cache::read(&spec, name),
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
     )
     .ok()?;
     Some((model, geometry_model, report))

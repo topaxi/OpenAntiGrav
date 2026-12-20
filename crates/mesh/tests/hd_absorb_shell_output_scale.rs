@@ -9,7 +9,8 @@
 //! (`docs/rendering/weapon-absorb-pairs.md`, "HD: the decoded tap, re-paired on the standard
 //! Feisar"). Skips when there is no adapter. Runs in `just test`.
 
-use oag_gpu::formats::{SCENE_FORMAT, SceneStore};
+use oag_display::scene_store::SceneStore;
+use oag_gpu::formats::SCENE_FORMAT;
 use oag_mesh::mesh_render::Scene;
 
 use crate::hd_flame_encoded_tap::model;

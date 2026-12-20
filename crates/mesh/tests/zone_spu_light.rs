@@ -16,7 +16,7 @@
 use std::sync::Arc;
 
 use oag_core::math::Mat4;
-use oag_gpu::formats::SceneStore;
+use oag_display::scene_store::SceneStore;
 use oag_mesh::mesh::{
     Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, PROGRAM_LIGHTMAPPED_ADD,
     PROGRAM_LIGHTMAPPED_SCROLL, Texels, ZONE_EXEMPT_RATE, slots,

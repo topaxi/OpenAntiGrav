@@ -5,7 +5,8 @@
 
 use std::sync::Arc;
 
-use oag_gpu::formats::{SCENE_FORMAT, SceneStore};
+use oag_display::scene_store::SceneStore;
+use oag_gpu::formats::SCENE_FORMAT;
 use oag_mesh::mesh::{Flame, Model, ModelTexture, Texels};
 use oag_mesh::mesh_render::Scene;
 use oag_rcs::rcsmodel::Factor;

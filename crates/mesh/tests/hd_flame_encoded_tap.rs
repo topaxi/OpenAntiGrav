@@ -9,7 +9,8 @@
 //! tap is decoded on fetch"). Everywhere else the flame draws as it did. Skips
 //! when there is no adapter. Runs in `just test`.
 
-use oag_gpu::formats::{SCENE_FORMAT, SceneStore};
+use oag_display::scene_store::SceneStore;
+use oag_gpu::formats::SCENE_FORMAT;
 use oag_mesh::mesh::{Bounds, DrawCall, Flame, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh::mesh_render::Scene;
 use std::sync::Arc;

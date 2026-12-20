@@ -265,7 +265,7 @@ fn a_model_screens_block_is_the_one_read_live_on_the_campaign_pages() {
     );
     let fade =
         1.0 - (adapted * models.adaption_boost * oag_post::hd_bloom::ADAPTION_FADE_SCALE).min(1.0);
-    let store = oag_gpu::formats::SceneStore::Encoded;
+    let store = oag_display::scene_store::SceneStore::Encoded;
     let card = store.texel_encode(
         store.texel_decode(63.0 / 255.0) * (exposure + models.frame_contribution * fade),
     ) * 255.0;

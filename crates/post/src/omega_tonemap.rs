@@ -531,7 +531,7 @@ impl Chain {
 
     /// The circuit's block, as the chain was built with it.
     #[must_use]
-    pub fn store(&self) -> oag_gpu::formats::SceneStore {
+    pub fn store(&self) -> oag_display::scene_store::SceneStore {
         self.params.store
     }
 

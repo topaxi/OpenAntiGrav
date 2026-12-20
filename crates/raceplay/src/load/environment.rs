@@ -31,7 +31,7 @@ pub(super) fn ps3_sky_model(
     (title, mode, store): (
         &'static oag_title::Title,
         oag_race::Mode,
-        oag_gpu::formats::SceneStore,
+        oag_display::scene_store::SceneStore,
     ),
     stage_sky: bool,
     report: &mut Vec<String>,
@@ -73,7 +73,7 @@ pub(super) fn hd_sky_model(
     track: &str,
     race: &'static oag_title::RaceDefaults,
     mode: oag_race::Mode,
-    store: oag_gpu::formats::SceneStore,
+    store: oag_display::scene_store::SceneStore,
     report: &mut Vec<String>,
 ) -> Option<mesh::Model> {
     let zone_sky = mode.on_zone_mask().then_some(race.zone_sky).flatten();
@@ -215,7 +215,7 @@ const PSP2_SKY_TARGET_RADIUS: f32 = 32.0;
 /// equal to the lighting object's authored key, and by nothing else
 /// (`docs/formats/omega-status.md`, "The sky dome's pixel program"). The dome's shading is a
 /// multiply of the encoded texel by its vertex colour, so the gain rides there as the factor
-/// [`oag_gpu::formats::SceneStore::texel_gain`] gives. 2048 (Vita) authors the key too and its
+/// [`oag_display::scene_store::SceneStore::texel_gain`] gives. 2048 (Vita) authors the key too and its
 /// program is unread, so its dome keeps the plain texture.
 ///
 /// **A native circuit's Zone race does not draw this**: it takes the stage's gradient dome
@@ -224,7 +224,10 @@ const PSP2_SKY_TARGET_RADIUS: f32 = 32.0;
 pub(super) fn psp2_sky_model(
     archives: &mut oag_assets::Archives,
     track: &str,
-    (title, store): (&'static oag_title::Title, oag_gpu::formats::SceneStore),
+    (title, store): (
+        &'static oag_title::Title,
+        oag_display::scene_store::SceneStore,
+    ),
     report: &mut Vec<String>,
 ) -> Option<mesh::Model> {
     let name = psp2_sky_sibling_name(track)?;

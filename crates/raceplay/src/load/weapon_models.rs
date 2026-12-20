@@ -39,7 +39,7 @@ pub(super) fn load(
     entry: &str,
     fallback: &str,
     cull: bool,
-    store: oag_gpu::formats::SceneStore,
+    store: oag_display::scene_store::SceneStore,
     report: &mut Vec<String>,
 ) -> Option<Model> {
     let blob = match archives.read_name(entry) {
@@ -222,7 +222,7 @@ pub(super) fn load_optional(
     entry: Option<&str>,
     fallback: &str,
     cull: bool,
-    store: oag_gpu::formats::SceneStore,
+    store: oag_display::scene_store::SceneStore,
     report: &mut Vec<String>,
 ) -> Option<Model> {
     load(archives, entry?, fallback, cull, store, report)
@@ -330,7 +330,7 @@ pub(super) fn cannon_quads(
 pub(super) fn load_bodies(
     archives: &mut oag_assets::Archives,
     models: &oag_title::weapons::WeaponModels,
-    store: oag_gpu::formats::SceneStore,
+    store: oag_display::scene_store::SceneStore,
     report: &mut Vec<String>,
 ) -> WeaponBodies {
     // `cull` is `true` for every model a rotation places - every HD body and
@@ -469,7 +469,7 @@ pub(super) fn load_detonator_objects(
     archives: &mut oag_assets::Archives,
     objects: &oag_title::DetonatorObjects,
     pads: Vec<Mat4>,
-    store: oag_gpu::formats::SceneStore,
+    store: oag_display::scene_store::SceneStore,
     report: &mut Vec<String>,
 ) -> crate::detonator_models::DetonatorModels {
     let mut part = |entry: &str, what| load(archives, entry, what, true, store, report);

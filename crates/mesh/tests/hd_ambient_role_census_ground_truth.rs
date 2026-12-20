@@ -55,7 +55,7 @@ fn amphiseums_no_ambient_slots_split_from_emissive_the_way_the_shader_assumes() 
         &spec,
         TRACK,
         &data,
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
         Default::default(),
     )
     .expect("Amphiseum's track should build") else {

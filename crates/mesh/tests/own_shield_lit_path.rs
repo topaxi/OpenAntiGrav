@@ -3,7 +3,7 @@
 //! reads no texture and no lighting but takes its eye from the scene block, where the same
 //! model without it is shaded by the ordinary path. Skips when there is no adapter. Runs in `just test`.
 
-use oag_gpu::formats::SceneStore;
+use oag_display::scene_store::SceneStore;
 use oag_mesh::mesh_render::Scene;
 
 use crate::hd_flame_encoded_tap::model;

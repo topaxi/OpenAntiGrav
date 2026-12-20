@@ -50,7 +50,7 @@ fn build_under(
         &data,
         &geometry,
         &mut |name| reads.read_any(&specs, name).map(|(_, bytes)| bytes),
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
         water,
     )
     .ok()

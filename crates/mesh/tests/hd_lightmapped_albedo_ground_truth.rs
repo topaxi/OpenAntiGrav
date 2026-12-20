@@ -34,7 +34,7 @@ fn vinetas_wet_floor_binds_its_floor_texture_not_the_paraboloid() {
         &data,
         &geometry,
         &mut |name| archive_cache::read(&spec, name),
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
     )
     .expect("Vineta K builds");
 
@@ -83,7 +83,7 @@ fn vinetas_lightmap_only_lambert_slot_draws_no_specular() {
         &data,
         &geometry,
         &mut |name| archive_cache::read(&spec, name),
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
     )
     .expect("Vineta K builds");
 
@@ -139,7 +139,7 @@ fn sebenco_slots(material: &str, ok: impl Fn(&str) -> bool, why: &str) {
             &data,
             &geometry,
             &mut |name| archive_cache::read(&spec, name),
-            oag_gpu::formats::SceneStore::default(),
+            oag_display::scene_store::SceneStore::default(),
         )
         .expect("Sebenco Climb builds");
         for (slot, m) in rcs.materials.iter().enumerate() {
@@ -202,7 +202,7 @@ fn sebencos_solar_wall_binds_its_picture_not_its_normal_map() {
             &data,
             &geometry,
             &mut |name| archive_cache::read(&spec, name),
-            oag_gpu::formats::SceneStore::default(),
+            oag_display::scene_store::SceneStore::default(),
         )
         .expect("Sebenco Climb builds");
         for (slot, material) in rcs.materials.iter().enumerate() {
@@ -250,7 +250,7 @@ fn vinetas_backdrop_terrain_binds_sand_and_rock_not_its_blend_mask() {
         &data,
         &geometry,
         &mut |name| archive_cache::read(&spec, name),
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
     )
     .expect("Vineta K builds");
     let mut checked = 0;
@@ -294,7 +294,7 @@ fn the_start_line_is_its_constant_diffuse_not_its_normal_map() {
         &data,
         &geometry,
         &mut |name| archive_cache::read(&spec, name),
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
     )
     .expect("Talon's Junction builds");
     let mut checked = 0;
@@ -351,7 +351,7 @@ fn the_booth_glass_is_its_constant_diffuse_not_its_normal_map() {
         &data,
         &geometry,
         &mut |name| archive_cache::read(&spec, name),
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
     )
     .expect("Sebenco Climb builds");
     let mut checked = 0;
@@ -406,7 +406,7 @@ fn the_pipe_diffuse_is_the_maps_alpha_times_its_constant() {
         &data,
         &geometry,
         &mut |name| archive_cache::read(&spec, name),
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
     )
     .expect("Sebenco Climb builds");
     let mut checked = 0;
@@ -495,7 +495,7 @@ fn constant_colour_families_bind_their_authored_constant() {
             &data,
             &geometry,
             &mut |name| archive_cache::read(&spec, name),
-            oag_gpu::formats::SceneStore::default(),
+            oag_display::scene_store::SceneStore::default(),
         )
         .expect("the circuit builds");
         for (slot, material) in rcs.materials.iter().enumerate() {
@@ -551,7 +551,7 @@ fn metropias_lattice_floor_keeps_its_maps_alpha_over_its_constant() {
         &data,
         &geometry,
         &mut |name| archive_cache::read(&spec, name),
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
     )
     .expect("Metropia builds");
     let mut checked = 0;

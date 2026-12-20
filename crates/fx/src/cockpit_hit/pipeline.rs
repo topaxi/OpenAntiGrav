@@ -39,8 +39,8 @@ impl Pipeline {
     pub fn new(
         device: &wgpu::Device,
         format: wgpu::TextureFormat,
-        // What the scene target stores - see `oag_gpu::formats::SceneStore`.
-        store: oag_gpu::formats::SceneStore,
+        // What the scene target stores - see `oag_display::scene_store::SceneStore`.
+        store: oag_display::scene_store::SceneStore,
         sample_count: u32,
         velocity: Velocity,
     ) -> Self {

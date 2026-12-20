@@ -132,7 +132,7 @@ pub(super) fn track_model(
     model_name: Option<&str>,
     looks: &oag_title::Looks,
     zone: bool,
-    store: oag_gpu::formats::SceneStore,
+    store: oag_display::scene_store::SceneStore,
     water: oag_display::display::Water,
     hide_pads: HidePads,
     report: &mut Vec<String>,

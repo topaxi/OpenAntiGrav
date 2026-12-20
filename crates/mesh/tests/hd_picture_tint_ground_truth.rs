@@ -34,7 +34,7 @@ fn a_tinted_lambert_spec_mult_binds_the_product_and_a_white_one_its_own_picture(
         &data,
         &geometry,
         &mut |name| archive_cache::read(&spec, name),
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
     )
     .expect("Tech de Ra builds");
 

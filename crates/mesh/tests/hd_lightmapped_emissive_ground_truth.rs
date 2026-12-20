@@ -93,7 +93,7 @@ fn census(archive: usize) -> Option<(BTreeMap<&'static str, usize>, Dark)> {
             &data,
             &geometry,
             &mut |name| read(name),
-            oag_gpu::formats::SceneStore::default(),
+            oag_display::scene_store::SceneStore::default(),
         )
         .expect("the circuit builds");
         // The glow table is shared with readers that run later: this pass must leave them room.

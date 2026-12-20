@@ -15,8 +15,8 @@ pub struct BuildOptions<'a> {
     /// The colour target's format; it is also the statement about colour space,
     /// see [`super::is_linear_target`].
     pub format: wgpu::TextureFormat,
-    /// What a scene-format target stores - see `oag_gpu::formats::SceneStore`.
-    pub store: oag_gpu::formats::SceneStore,
+    /// What a scene-format target stores - see `oag_display::scene_store::SceneStore`.
+    pub store: oag_display::scene_store::SceneStore,
     pub anisotropy: Anisotropy,
     /// Must match the render pass's colour and depth attachments - 1 outside a
     /// race, or the MSAA row's count inside one. See
@@ -71,7 +71,7 @@ impl BuildOptions<'static> {
     pub const fn new(format: wgpu::TextureFormat) -> Self {
         Self {
             format,
-            store: oag_gpu::formats::SceneStore::Computed,
+            store: oag_display::scene_store::SceneStore::Computed,
             anisotropy: Anisotropy::X16,
             sample_count: 1,
             depth: Depth::Scene,

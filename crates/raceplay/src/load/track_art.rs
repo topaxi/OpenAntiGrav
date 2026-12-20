@@ -155,7 +155,7 @@ pub(super) fn host_zone_sky(
     (title, mode, store): (
         &'static oag_title::Title,
         Mode,
-        oag_gpu::formats::SceneStore,
+        oag_display::scene_store::SceneStore,
     ),
     report: &mut Vec<String>,
 ) -> Option<Model> {

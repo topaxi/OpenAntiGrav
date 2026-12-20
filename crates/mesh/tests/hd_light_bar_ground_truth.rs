@@ -37,7 +37,7 @@ fn build(path: &str) -> Option<(mesh::Model, mesh::rcs::Report)> {
         &data,
         &geometry,
         &mut |name| (0..4).find_map(|n| archive_cache::read(&archive(&image, n), name)),
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
     )
     .ok()
 }

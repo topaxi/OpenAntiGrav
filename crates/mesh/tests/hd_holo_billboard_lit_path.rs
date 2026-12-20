@@ -18,7 +18,8 @@
 
 use std::sync::Arc;
 
-use oag_gpu::formats::{SCENE_FORMAT, SceneStore};
+use oag_display::scene_store::SceneStore;
+use oag_gpu::formats::SCENE_FORMAT;
 use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE, Zone, ZoneSet};
 

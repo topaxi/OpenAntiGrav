@@ -262,7 +262,7 @@ fn state(blend: Blend) -> wgpu::BlendState {
 #[derive(Debug, Clone, Copy)]
 struct Pass {
     format: wgpu::TextureFormat,
-    store: oag_gpu::formats::SceneStore,
+    store: oag_display::scene_store::SceneStore,
     sample_count: u32,
     velocity: Velocity,
 }
@@ -358,7 +358,7 @@ impl Stage {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         format: wgpu::TextureFormat,
-        store: oag_gpu::formats::SceneStore,
+        store: oag_display::scene_store::SceneStore,
         sample_count: u32,
         velocity: Velocity,
         shaders: &[Option<Shader>],

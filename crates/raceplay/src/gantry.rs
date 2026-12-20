@@ -776,7 +776,7 @@ fn build(
         &geometry,
         &mut |path| archives.read_name(path).ok(),
         // A board draws into its own 5-6-5 card, whose shaders decode with the plain power.
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
         |c| c.mesh,
     )?;
     Ok(model)
@@ -1032,7 +1032,7 @@ impl Gantry {
         queue: &wgpu::Queue,
         placed: Placed,
         format: wgpu::TextureFormat,
-        store: oag_gpu::formats::SceneStore,
+        store: oag_display::scene_store::SceneStore,
         anisotropy: Anisotropy,
         sample_count: u32,
         shadow_maps: mesh_render::ShadowMaps<'_>,

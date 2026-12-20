@@ -203,7 +203,7 @@ fn every_wipeout_hd_circuit_is_one_buffer() {
                 &data,
                 &geometry,
                 &mut |_| None,
-                oag_gpu::formats::SceneStore::default(),
+                oag_display::scene_store::SceneStore::default(),
             ) else {
                 continue;
             };

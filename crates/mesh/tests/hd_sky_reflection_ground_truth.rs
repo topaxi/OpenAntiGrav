@@ -45,7 +45,7 @@ fn moas_sky_rebuilds_the_original_reflection_target() {
         0.0,
         [1.0; 3],
         0.0,
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
     )
     .expect("a cubemap");
     let map = mesh::sky_paraboloid::from_sky(&sky).expect("six faces");
@@ -79,7 +79,7 @@ fn moas_window_glass_is_tagged_to_read_the_sky() {
         &data,
         &geometry,
         &mut |name| archive_cache::read(&spec, name),
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
     )
     .expect("Moa Therma builds");
     assert!(report.window_glass_bound > 0, "{}", report.describe());
@@ -154,7 +154,7 @@ fn modestos_glass_panes_bind_texture1_and_split_by_coverage() {
         &data,
         &geometry,
         &mut |name| archive_cache::read(&spec, name),
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
     )
     .expect("Modesto Heights builds");
     assert_eq!(report.window_glass_blocked, 0, "{}", report.describe());
@@ -217,7 +217,7 @@ fn chenghous_reflective_windows_bind_their_picture_and_reflect_through_its_alpha
         &data,
         &geometry,
         &mut |name| archive_cache::read(&spec, name),
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
     )
     .expect("Chenghou Project builds");
     assert_eq!(report.window_glass_blocked, 0, "{}", report.describe());
@@ -345,7 +345,7 @@ fn anulphas_windows_reflect_the_sky_by_their_own_weight() {
         &data,
         &geometry,
         &mut |name| archive_cache::read(&spec, name),
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
     )
     .expect("Anulpha Pass builds");
     assert_eq!(report.window_glass_blocked, 0, "{}", report.describe());
@@ -391,7 +391,7 @@ fn tech_de_ras_booth_glass_reflects_the_sky_through_its_normal_maps_alpha() {
         &data,
         &geometry,
         &mut |name| archive_cache::read(&spec, name),
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
     )
     .expect("Tech de Ra builds");
     assert_eq!(report.window_glass_blocked, 0, "{}", report.describe());
@@ -454,7 +454,7 @@ fn metropias_lattice_reflects_the_sky_through_its_normal_maps_alpha() {
         &data,
         &geometry,
         &mut |name| archive_cache::read(&spec, name),
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
     )
     .expect("Metropia builds");
     assert_eq!(report.window_glass_blocked, 0, "{}", report.describe());

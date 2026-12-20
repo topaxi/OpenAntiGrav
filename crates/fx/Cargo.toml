@@ -10,6 +10,7 @@ rust-version.workspace = true
 autotests = false
 
 [dependencies]
+oag-display.workspace = true
 oag-pob.workspace = true
 oag-vex.workspace = true
 oag-core.workspace = true

@@ -751,7 +751,7 @@ impl Scene {
         // why `format` comes back shadowed.
         let (hd, format, caller_format) = hd_chain::build(device, format, size, hd_bloom);
         // What the scene target stores, which every pipeline drawing into it is
-        // built for: HD's chain says (`oag_gpu::formats::SceneStore`).
+        // built for: HD's chain says (`oag_display::scene_store::SceneStore`).
         let (omega, format) = hd_chain::build_omega(
             device,
             format,
@@ -769,7 +769,7 @@ impl Scene {
             wo_composite,
         );
         // What the scene target stores, which every pipeline drawing into it is
-        // built for: HD's chain or 2048's says (`oag_gpu::formats::SceneStore`).
+        // built for: HD's chain or 2048's says (`oag_display::scene_store::SceneStore`).
         let store = hd_chain::store(hd.as_ref(), omega.as_ref(), wo.is_some());
         let targets = early::Targets {
             format,
@@ -1405,7 +1405,7 @@ impl Scene {
 /// HD's Zone sky dome's per-frame state - see [`Scene::sky_dome`].
 #[derive(Debug)]
 struct SkyDome {
-    store: oag_gpu::formats::SceneStore,
+    store: oag_display::scene_store::SceneStore,
     /// The `(horizon, zenith)` pair the dome's vertices hold.
     written: std::cell::Cell<Option<([f32; 3], [f32; 3])>>,
 }

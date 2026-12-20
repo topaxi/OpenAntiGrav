@@ -14,8 +14,9 @@
 
 use crate::target::{self, Target};
 use oag_core::math::Vec3;
+use oag_display::scene_store::SceneStore;
 use oag_fx::exhaust::{self, FlareTexture};
-use oag_gpu::formats::{SCENE_FORMAT, SceneStore};
+use oag_gpu::formats::SCENE_FORMAT;
 use oag_mesh::mesh_render::Velocity;
 
 /// 32 half-float texels are one 256-byte row, the copy's alignment.

@@ -28,7 +28,7 @@ fn main() -> anyhow::Result<()> {
         &spec,
         &name,
         &data,
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
         Default::default(),
     )?
     .ok_or_else(|| anyhow::anyhow!("{name}: not a PS3 model"))?;

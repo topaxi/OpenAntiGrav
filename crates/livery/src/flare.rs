@@ -99,7 +99,7 @@ pub(super) fn per_team(
     ship_dir: &str,
     authored: &oag_title::flare::Authored,
     nozzle: Option<Vec3>,
-    store: oag_gpu::formats::SceneStore,
+    store: oag_display::scene_store::SceneStore,
     report: &mut Vec<String>,
 ) -> Flare {
     let name = ship_entry_name_for(ship_dir, team, authored.stem);

@@ -19,7 +19,7 @@ pub(super) fn ps3_pad_models(
     archives: &mut oag_assets::Archives,
     track: &str,
     track_blob: &[u8],
-    (geometry, store): (&[u8], oag_gpu::formats::SceneStore),
+    (geometry, store): (&[u8], oag_display::scene_store::SceneStore),
     report: &mut Vec<String>,
 ) -> Result<(Option<mesh::Model>, Option<mesh::Model>)> {
     let (pads, built) = mesh::rcs::build_pads(
@@ -135,7 +135,7 @@ impl PadsJob {
         track: &str,
         track_blob: &[u8],
         geometry: &[u8],
-        store: oag_gpu::formats::SceneStore,
+        store: oag_display::scene_store::SceneStore,
         pictures: &mesh::rcs::shared_pictures::SharedPictures,
     ) -> Self {
         let options = options.clone();
@@ -184,7 +184,7 @@ impl PadsJob {
         _track: &str,
         _track_blob: &[u8],
         _geometry: &[u8],
-        _store: oag_gpu::formats::SceneStore,
+        _store: oag_display::scene_store::SceneStore,
         _pictures: &mesh::rcs::shared_pictures::SharedPictures,
     ) -> Self {
         Self {}
@@ -197,7 +197,7 @@ impl PadsJob {
         archives: &mut oag_assets::Archives,
         track: &str,
         track_blob: &[u8],
-        geometry: (&[u8], oag_gpu::formats::SceneStore),
+        geometry: (&[u8], oag_display::scene_store::SceneStore),
         report: &mut Vec<String>,
     ) -> Result<PadModels> {
         #[cfg(not(target_arch = "wasm32"))]

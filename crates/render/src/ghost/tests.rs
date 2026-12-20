@@ -81,7 +81,7 @@ fn the_three_passes_build_against_a_race_target() {
             &device,
             &queue,
             format,
-            oag_gpu::formats::SceneStore::Computed,
+            oag_display::scene_store::SceneStore::Computed,
             4,
             stamps,
             Some(&static_glow),
@@ -189,7 +189,7 @@ fn hull_pixel(lod_bias: f32) -> Option<[u8; 3]> {
         textures: std::slice::from_ref(&material),
         draws: vec![(0..6, None)],
     };
-    let store = oag_gpu::formats::SceneStore::Computed;
+    let store = oag_display::scene_store::SceneStore::Computed;
     let pipeline = Pipeline::new(&device, &queue, format, store, 1, false, None, lod_bias);
     let projection =
         oag_core::math::camera::perspective(std::f32::consts::FRAC_PI_2, 1.0, 0.1, 100.0);

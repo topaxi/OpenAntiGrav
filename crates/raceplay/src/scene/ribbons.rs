@@ -75,7 +75,7 @@ pub(super) fn build(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     format: wgpu::TextureFormat,
-    store: oag_gpu::formats::SceneStore,
+    store: oag_display::scene_store::SceneStore,
     textures: &RibbonTextures,
     sample_count: u32,
 ) -> Ribbons {

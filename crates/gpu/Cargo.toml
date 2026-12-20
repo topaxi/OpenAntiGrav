@@ -9,6 +9,7 @@ rust-version.workspace = true
 
 [dependencies]
 wgpu.workspace = true
+oag-display.workspace = true
 # `shader_file::validate`: see that module for why not `wgpu::naga`. The same version and
 # feature `oag-shader-check` pins.
 naga = { workspace = true, features = ["wgsl-in"] }

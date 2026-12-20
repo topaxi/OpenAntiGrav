@@ -35,7 +35,7 @@ fn amphiseums_start_gantry_board_scrolls_its_advert_and_static_under_the_scan_ma
         &data,
         &geometry,
         &mut |name| archive_cache::read(&spec, name),
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
     )
     .expect("the scene builds");
     assert_eq!(

@@ -17,7 +17,7 @@
 //! downstream tells the two apart.
 
 use anyhow::{Context, Result, bail};
-use oag_gpu::formats::SceneStore;
+use oag_display::scene_store::SceneStore;
 use oag_texture::gtf;
 use oag_vex::vex;
 

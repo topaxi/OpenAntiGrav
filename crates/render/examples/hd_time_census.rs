@@ -82,7 +82,7 @@ fn main() -> anyhow::Result<()> {
             &spec,
             &entry,
             &data,
-            oag_gpu::formats::SceneStore::default(),
+            oag_display::scene_store::SceneStore::default(),
             Default::default(),
         )?
         else {

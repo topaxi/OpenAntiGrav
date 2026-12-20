@@ -46,7 +46,7 @@ fn dome_gain_is_the_authored_brightness(
     })
     .unwrap_or_else(|e| panic!("{track}: {e:#}"));
     let sky = loaded.sky_model.as_ref().expect("the circuit's dome");
-    let want = oag_gpu::formats::SceneStore::SrgbTexels.texel_gain(authored);
+    let want = oag_display::scene_store::SceneStore::SrgbTexels.texel_gain(authored);
     assert!(want > 1.0, "{track}: {want}");
     for (k, v) in sky.vertices.iter().enumerate() {
         for channel in 0..3 {

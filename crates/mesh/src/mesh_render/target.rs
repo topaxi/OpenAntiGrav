@@ -3,7 +3,7 @@
 //! Split out of `mesh_render.rs` under the 1,000-line rule in
 //! `scripts/check-file-size.py`; a move, with no behaviour change.
 
-use oag_gpu::formats::SceneStore;
+use oag_display::scene_store::SceneStore;
 
 /// Whether a render target holds linear light rather than gamma-encoded colour.
 ///

@@ -36,7 +36,7 @@ fn build(image: &Path, archive: &str, circuit: &str) -> Option<(mesh::Model, mes
             &data,
             &geometry,
             &mut |name| archive_cache::read(&spec, name),
-            oag_gpu::formats::SceneStore::default(),
+            oag_display::scene_store::SceneStore::default(),
         )
         .expect("the scene builds");
         return Some((model, report));

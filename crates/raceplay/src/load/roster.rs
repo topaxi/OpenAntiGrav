@@ -468,7 +468,7 @@ pub(super) fn grid(
     (hull_variant, circuit_hull, store): (
         Option<&str>,
         Option<&'static str>,
-        oag_gpu::formats::SceneStore,
+        oag_display::scene_store::SceneStore,
     ),
     report: &mut Vec<String>,
 ) -> anyhow::Result<Grid> {
