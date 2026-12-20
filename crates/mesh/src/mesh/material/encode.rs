@@ -507,6 +507,41 @@ mod tests {
     }
 
     #[test]
+    fn glow_and_lighting_lower_to_the_words_the_shader_decodes() {
+        use crate::mesh::material::{Glow, GlowSource, Lighting};
+        let glow = |glow| glow_value(&Material::of(Surface::Lit).glowing(glow));
+        assert_eq!(glow(Glow::NONE), 0.0);
+        assert_eq!(glow(Glow::Constant(0.25)), 0.25);
+        assert_eq!(
+            glow(Glow::Texel {
+                source: GlowSource::Second,
+                channel: 3,
+                scale: 2.0
+            }),
+            -(2.0 + 8.0 * (4.0 + 3.0))
+        );
+        assert_eq!(
+            glow(Glow::Texel {
+                source: GlowSource::PadMask,
+                channel: 1,
+                scale: 1.0
+            }),
+            -(1.0 + 8.0 * (12.0 + 1.0))
+        );
+        let lit = |ambient, sun| {
+            lighting_roles(&Material::of(Surface::Lit).lit_by(Lighting {
+                ambient,
+                sun,
+                colour_factor: false,
+            }))
+        };
+        assert_eq!(lit(true, true), 0);
+        assert_eq!(lit(false, true), slots::NO_AMBIENT);
+        assert_eq!(lit(true, false), slots::NO_SUN);
+        assert_eq!(lit(false, false), slots::EMISSIVE);
+    }
+
+    #[test]
     fn the_weapon_looks_set_the_role_bits_the_shader_decodes() {
         let bits = |look| roles(&Material::of(Surface::Weapon(look)));
         assert_eq!(
