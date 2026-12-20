@@ -962,7 +962,7 @@ pub fn capture(
                 });
                 scene.render_window(
                     oag_raceplay::Encoding {
-                        gpu: gpu,
+                        gpu,
                         encoder: &mut primer,
                     },
                     &race,
@@ -1153,7 +1153,7 @@ pub fn capture(
             }
             let stats = scene.render_window(
                 oag_raceplay::Encoding {
-                    gpu: gpu,
+                    gpu,
                     encoder: &mut encoder,
                 },
                 &race,
