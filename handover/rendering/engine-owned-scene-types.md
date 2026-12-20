@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-12-20
-summary: "ADR-0123, accepted for steps 1a and 1b only: 1b landed and the crate split of its open choice 2 landed early (ADR-0126, oag-mesh links no wgpu); 2a to 4 need a new yes"
+summary: "ADR-0123 accepted for 1a and 1b only; 1b and the oag-mesh crate split (ADR-0126) landed; 2a to 4 need a new yes"
 categories: [rendering, tooling]
 kind: debt
 ---
