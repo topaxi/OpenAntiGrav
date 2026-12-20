@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-12-20
-summary: "ADR-0123, accepted for steps 1a and 1b only: 1b landed (the mesh data half names no wgpu, numbers below); 2a to 4 need a new yes"
+summary: "ADR-0123, accepted for steps 1a and 1b only: 1b landed and the crate split of its open choice 2 landed early (ADR-0126, oag-mesh links no wgpu); 2a to 4 need a new yes"
 categories: [rendering, tooling]
 kind: debt
 ---
@@ -24,7 +24,7 @@ The decision, the sketch and the proof rules are in
 **1b landed (2026-12-20)**, the numbers for the 2a decision:
 
 - `rg -c wgpu crates/mesh/src/mesh/ crates/mesh/src/mesh.rs`: 27 lines in 8 files (18 code references)
-  to 0, held by `ZERO_PATHS` in `scripts/check-wgpu-reach.py`. The `oag-mesh` ceiling fell 2,487 to
+  to 0, held by `ZERO_PATHS` in `scripts/check-wgpu-reach.py` (since replaced by the crate boundary, below). The `oag-mesh` ceiling fell 2,487 to
   2,479 (the lowering and its tests moved into `mesh_render/`, so the crate total fell by 8, not 18),
   `oag-raceplay` 822 to 819, `oag-view` 156 to 155.
 - Mesh owns `Blend` (four factors, add only, `Eq + Hash`, 256 combinations lowered injectively),
@@ -37,8 +37,19 @@ The decision, the sketch and the proof rules are in
 - Stills (1280x720, tick 240, five titles) `compare -metric AE` 0 old against new and old against old.
 - **Not measured: frame time.** Needs the Deck and the S24 (ADR decision 4); the lowering runs at
   pipeline build, not per draw, so none is expected.
-- Still calling into `mesh_render` from `mesh/` without naming wgpu: `texlod_vertex_code`,
-  `texture::mip_chain`, `TrackFog` (caustic_pass.rs). They are GPU-free; move them with 2a if wanted.
+**The crate split landed (2026-12-20), [ADR-0126](../../docs/architecture/adr/0126-oag-mesh-splits-into-a-data-crate-and-a-gpu-crate.md)**,
+ahead of the "not yet" on open choice 2:
+
+- `oag-mesh` (data) links no `wgpu`, `oag-gpu` or `pollster`; `oag-mesh-render` holds `mesh_render/`,
+  `capture`, the shaders and the tests that draw. The `oag-mesh` BASELINE row (2,479) is
+  `oag-mesh-render`'s; `oag-mesh` has none, and `ZERO_PATHS` is gone.
+- `texlod_vertex_code`, `mip_chain` and `TrackFog` moved down into `mesh/`; `SceneStore` moved from
+  `oag-gpu` to `oag-display`. Orphan rules turned `Blend::wgpu`, `BlendFactor::wgpu` and
+  `BlockFormat::wgpu` into `lower_blend_state`, `lower_blend_factor` and `lower_block_format`.
+  **Step 2a lowers through free functions in `oag-mesh-render`** for the same reason.
+- `cargo nextest list --workspace`: 16,870 tests before, 16,871 after (the new crate's
+  `every_test_file_is_listed`). `oag-mesh` keeps 274 of 694.
+- Stills, five titles, `compare -metric AE` 0 old against new.
 
 Each is one lane. Every lane proves stills at `compare -metric AE` 0 and no frame time lost on the
 Steam Deck and the S24 (ADR, decision 4). Numbers in brackets are confidence.
