@@ -24,8 +24,7 @@ and string literals dropped:
   does not hide its uses.
 
 - **The data half.** `oag-mesh` has no row, so its ceiling is zero: the scene-construction
-  half names wgpu nowhere, and a manifest dependency on it is refused (ADR-0123, decision 1;
-  the crate boundary replaced the folder ratchet that held `mesh/` at zero).
+  half names wgpu nowhere, and a manifest dependency on it is refused (ADR-0123, decision 1).
 
 Refused outright, since each would let code name wgpu uncounted: a glob import
 from wgpu, renaming or importing the crate itself (`use wgpu as x`,

@@ -48,7 +48,9 @@ ahead of the "not yet" on open choice 2:
   `BlockFormat::wgpu` into `lower_blend_state`, `lower_blend_factor` and `lower_block_format`.
   **Step 2a lowers through free functions in `oag-mesh-render`** for the same reason.
 - `cargo nextest list --workspace`: 16,870 tests before, 16,871 after (the new crate's
-  `every_test_file_is_listed`). `oag-mesh` keeps 274 of 694.
+  `every_test_file_is_listed`). `oag-mesh` keeps 274 of 694; five GPU-free test files moved with
+  the tests whose helper they share (`omega_crowd_shadowed_check`, `omega_glass_reflect_check`,
+  `archive_cache`), and could go back if the helpers are copied.
 - Stills, five titles, `compare -metric AE` 0 old against new.
 
 Each is one lane. Every lane proves stills at `compare -metric AE` 0 and no frame time lost on the

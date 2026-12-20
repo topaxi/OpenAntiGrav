@@ -43,11 +43,13 @@ dependency that itself exposes wgpu, adds nothing. `mesh/` in fact still reached
 
 ## Consequences
 
-- `cargo tree -p oag-mesh -e normal` reaches no `wgpu`, no `oag-gpu`, no `pollster`. A model is
-  decoded and compared without a device, and a leak of wgpu into the data half is a build error,
-  not a count.
+- `cargo tree -p oag-mesh -e normal` reaches no `wgpu`, no `oag-gpu`, no `pollster`. What now
+  stops a leak: naming `wgpu` in `oag-mesh` does not compile, because the manifest has no
+  dependency on it; `check-wgpu-reach` refuses adding one and holds the name count at zero. What
+  stops nothing: re-adding a crate that itself links wgpu (`oag-gpu`) and using its wgpu-typed
+  values, which `check-deps` would have to be taught.
 - A change to a shader, a pipeline or a drawing test no longer rebuilds or reselects the data half
-  (`oag-mesh` keeps 274 of its 694 tests, 207 unit and 67 decoder censuses; the 420 that draw, or call a helper that does, follow the pipeline).
+  (`oag-mesh` keeps 274 of its 694 tests, 207 unit and 67 decoder censuses; the 420 that draw follow the pipeline, with five GPU-free files that share a helper with one that draws: `hd_speed_pad_owner_ground_truth`, `omega_panel_map_ground_truth`, `omega_tarmac_markings_ground_truth`, `omega_glass_reflect_check` and `omega_crowd_shadowed_check`).
 - One more crate, one more `Cargo.toml`, and about 200 files re-pathed once. `oag-render`'s
   `perf-probe` feature forwards to `oag-mesh-render` now.
 - The orphan-rule fallout is a small API change: a call that was `blend.wgpu()` is
