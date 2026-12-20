@@ -132,7 +132,7 @@ mod tests {
             moving: false,
             culled: false,
             blend: None,
-            blend_state: Some(wgpu::BlendState::ALPHA_BLENDING),
+            blend_state: Some(crate::mesh::Blend::ALPHA_OVER),
             depth_point: None,
             layer: 0,
             alpha_test_ref: None,

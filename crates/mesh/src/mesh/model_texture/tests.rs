@@ -33,7 +33,6 @@ fn a_gnf_chain_keeps_its_blocks_and_its_levels() {
     assert_eq!(*format, BlockFormat::Bc7);
     assert_eq!(levels.iter().map(Vec::len).collect::<Vec<_>>(), [256, 64]);
     assert_eq!(texture.cpu_bytes(), 320);
-    assert_eq!(BlockFormat::Bc7.wgpu(), wgpu::TextureFormat::Bc7RgbaUnorm);
 }
 
 #[test]
@@ -100,28 +99,4 @@ fn releasing_a_model_keeps_its_slots_and_frees_its_texels() {
         320,
         "another owner's copy is untouched"
     );
-}
-
-/// An uploaded texture holds no texels to release, and `release_texels` must
-/// keep its view: the uploader hands that view to every drawable that binds it.
-#[test]
-fn releasing_texels_keeps_an_uploaded_texture_s_view() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        return;
-    };
-    let Ok((device, queue)) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-    else {
-        return;
-    };
-    let _scope = crate::mesh_render::TextureSinkScope::open(&device, &queue);
-    let texture = crate::mesh_render::offer_to_texture_sink(ModelTexture::rgba8(
-        "uploaded".into(),
-        2,
-        2,
-        vec![9; 16],
-        None,
-    ));
-    assert!(matches!(texture.released().texels, Texels::Uploaded { .. }));
 }

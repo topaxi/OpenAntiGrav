@@ -10,7 +10,7 @@
 //! twins and classes its draws name are known here.
 
 use super::blend::Pick;
-use crate::mesh::DrawCall;
+use crate::mesh::{Blend, DrawCall};
 
 /// Which twin of a pipeline pair some draw picks: `[0]` two-sided, `[1]` culled.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -67,7 +67,7 @@ pub(super) struct Blended {
     pub(super) alpha_over: Twins,
     pub(super) additive: Twins,
     pub(super) unblended: Twins,
-    pub(super) authored: Vec<((wgpu::BlendState, bool), Twins)>,
+    pub(super) authored: Vec<((Blend, bool), Twins)>,
 }
 
 impl Blended {
@@ -75,7 +75,7 @@ impl Blended {
     /// names, so a key none of `draws` picks keeps empty twins.
     pub(super) fn of<'a>(
         draws: impl IntoIterator<Item = &'a DrawCall>,
-        authored: &[(wgpu::BlendState, bool)],
+        authored: &[(Blend, bool)],
     ) -> Self {
         let mut reach = Self {
             authored: authored
@@ -100,7 +100,7 @@ impl Blended {
         reach
     }
 
-    pub(super) fn authored(&self, key: (wgpu::BlendState, bool)) -> Twins {
+    pub(super) fn authored(&self, key: (Blend, bool)) -> Twins {
         self.authored
             .iter()
             .find(|(seen, _)| *seen == key)
@@ -158,7 +158,7 @@ mod tests {
 
     #[test]
     fn a_transparent_list_reaches_the_sets_its_draws_select() {
-        let state = wgpu::BlendState::ALPHA_BLENDING;
+        let state = Blend::ALPHA_OVER;
         let authored = DrawCall {
             blend_state: Some(state),
             writes_depth: true,
@@ -254,7 +254,10 @@ mod tests {
             eprintln!("no GPU adapter: skipping");
             return;
         };
-        let state = wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING;
+        let state = Blend::same(
+            crate::mesh::BlendFactor::One,
+            crate::mesh::BlendFactor::OneMinusSrcAlpha,
+        );
         let mut model = two_triangles();
         model.per_batch_cull = true;
         let on = |draw: DrawCall, range: std::ops::Range<u32>| DrawCall { range, ..draw };

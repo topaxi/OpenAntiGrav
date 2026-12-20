@@ -96,13 +96,13 @@ pub enum Texels {
         levels: Vec<Vec<u8>>,
     },
     /// **Already on the GPU**, uploaded as the texture was decoded by an open
-    /// [`crate::mesh_render::TextureSinkScope`], so the decoded texels never
+    /// [`crate::mesh::texture_offer`] uploader, so the decoded texels never
     /// sat on the CPU beside every other texture of the circuit.
     ///
     /// The race load decodes every texture of every model before the scene
     /// builds a single `Drawable`; holding them all until then made the peak
     /// the sum of the whole circuit (Tech De Ra: 2.3 GiB of BC7 blocks).
-    /// [`crate::mesh_render`]'s uploader hands this view back instead of
+    /// [`crate::mesh_render`]'s uploader hands this handle's picture back instead of
     /// uploading, so a model decoded under a sink binds exactly the picture a
     /// model decoded without one would have uploaded.
     ///
@@ -110,11 +110,11 @@ pub enum Texels {
     /// caller that opens a scope builds the scene from the same device.
     ///
     /// **Not on the web**, where the load that decodes runs on a Web Worker
-    /// and wgpu's types may not leave the page's thread (docs/tools/web.md,
+    /// and the GPU's objects may not leave the page's thread (docs/tools/web.md,
     /// "Threads"); without it a [`ModelTexture`] stays `Send` there.
     #[cfg(not(target_arch = "wasm32"))]
     Uploaded {
-        view: wgpu::TextureView,
+        handle: UploadedTexture,
         /// What the upload occupies, mip chain included - see
         /// `mesh_render::texture::gpu_bytes`.
         gpu_bytes: u64,
@@ -126,6 +126,37 @@ pub enum Texels {
         /// holds it whole.
         dropped_levels: u32,
     },
+}
+
+/// A picture the renderer already holds, which only the renderer can open.
+///
+/// **Shared by `Arc`**, so a texture decoded on the load thread carries its
+/// picture to the thread that builds the scene, and the picture lives until the
+/// last [`ModelTexture`] naming it drops. `mesh_render` makes one and reads it
+/// back by type with [`Self::get`]; nothing in `mesh/` looks inside.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Clone)]
+pub struct UploadedTexture(std::sync::Arc<dyn std::any::Any + Send + Sync>);
+
+#[cfg(not(target_arch = "wasm32"))]
+impl UploadedTexture {
+    /// Wraps the renderer's own picture.
+    pub fn new<T: std::any::Any + Send + Sync>(picture: T) -> Self {
+        Self(std::sync::Arc::new(picture))
+    }
+
+    /// The picture as `T`, or `None` for a handle made from another type.
+    #[must_use]
+    pub fn get<T: std::any::Any>(&self) -> Option<&T> {
+        self.0.downcast_ref()
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl std::fmt::Debug for UploadedTexture {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("UploadedTexture")
+    }
 }
 
 /// Which way a `.gnf` went: kept as the disc's blocks, or one of the three
@@ -238,23 +269,6 @@ impl BlockFormat {
         // `linear` is inert: the decoder does not consult the flag for a
         // block-compressed format.
         oag_texture::gtf::decode_level(gtf, blocks, width, height, 0, true)
-    }
-
-    /// What the texture is bound as.
-    ///
-    /// **Unorm rather than `*Srgb`**, the same choice and the same reason as
-    /// the `Rgba8Unorm` every other upload uses: this pipeline works in gamma
-    /// space throughout and nothing linearises. See
-    /// [ADR-0020](../../../docs/architecture/adr/0020-gamma-authoritative-colour-space.md).
-    #[must_use]
-    pub const fn wgpu(self) -> wgpu::TextureFormat {
-        match self {
-            Self::Bc1 => wgpu::TextureFormat::Bc1RgbaUnorm,
-            Self::Bc2 => wgpu::TextureFormat::Bc2RgbaUnorm,
-            Self::Bc3 => wgpu::TextureFormat::Bc3RgbaUnorm,
-            Self::Bc7 => wgpu::TextureFormat::Bc7RgbaUnorm,
-            Self::R16Float => wgpu::TextureFormat::R16Float,
-        }
     }
 
     /// Bytes one 4x4 block occupies ([`Self::R16Float`]: one texel).
@@ -552,7 +566,7 @@ impl ModelTexture {
     /// picture: `label` and the dimensions stay for anything that reports on the
     /// slot, and [`Self::cpu_bytes`] reads 0.
     #[must_use]
-    fn released(&self) -> Self {
+    pub(crate) fn released(&self) -> Self {
         Self {
             label: self.label.clone(),
             width: self.width,
@@ -599,6 +613,35 @@ impl super::Model {
         release(&mut self.wave_maps);
         release(&mut self.fifth_maps);
         release(&mut self.sixth_maps);
+    }
+}
+
+/// Writes into every vertex the level selection of the texture `draws` of `model`
+/// bind over it ([`crate::mesh::ModelTexture::lod_code`], `GpuVertex::texcoord2.y`).
+///
+/// Per draw rather than per vertex at decode, because an extra pass redraws the
+/// same vertices under its own texture, which the GE selects by that texture's
+/// bind list.
+pub fn assign_lod_codes<'a>(
+    textures: &TextureSlots,
+    indices: &[u32],
+    vertices: &mut [super::GpuVertex],
+    draws: impl IntoIterator<Item = &'a super::DrawCall>,
+) {
+    for draw in draws {
+        let code = draw
+            .texture
+            .and_then(|slot| textures.get(slot))
+            .and_then(Option::as_ref)
+            .map_or(0.0, |texture| texture.lod_code);
+        for &index in indices
+            .get(draw.range.start as usize..draw.range.end as usize)
+            .unwrap_or_default()
+        {
+            if let Some(vertex) = vertices.get_mut(index as usize) {
+                vertex.texcoord2[1] = code;
+            }
+        }
     }
 }
 

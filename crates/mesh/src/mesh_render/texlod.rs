@@ -73,35 +73,6 @@ fn bias_term(density: f32) -> Option<f32> {
 /// collides with the two sentinels. `texture_lod.wesl` subtracts it again.
 pub const TEXLOD_CODE_OFFSET: f32 = 64.0;
 
-/// Writes into every vertex the level selection of the texture `draws` of `model`
-/// bind over it ([`crate::mesh::ModelTexture::lod_code`], `GpuVertex::texcoord2.y`).
-///
-/// Per draw rather than per vertex at decode, because an extra pass redraws the
-/// same vertices under its own texture, which the GE selects by that texture's
-/// bind list.
-pub fn assign_lod_codes<'a>(
-    textures: &crate::mesh::TextureSlots,
-    indices: &[u32],
-    vertices: &mut [crate::mesh::GpuVertex],
-    draws: impl IntoIterator<Item = &'a crate::mesh::DrawCall>,
-) {
-    for draw in draws {
-        let code = draw
-            .texture
-            .and_then(|slot| textures.get(slot))
-            .and_then(Option::as_ref)
-            .map_or(0.0, |texture| texture.lod_code);
-        for &index in indices
-            .get(draw.range.start as usize..draw.range.end as usize)
-            .unwrap_or_default()
-        {
-            if let Some(vertex) = vertices.get_mut(index as usize) {
-                vertex.texcoord2[1] = code;
-            }
-        }
-    }
-}
-
 /// How far out a PSP `.vex` model keeps its finer texture levels - one
 /// multiplier on the distance at which [`PSP_TEXLOD_SLOPE`]'s law steps to
 /// the next level, so the recovered rule stays the only rule.

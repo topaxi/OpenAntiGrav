@@ -58,15 +58,13 @@ pub(super) fn tinted(
         }
         out.push(texel[3]);
     }
-    Some(crate::mesh_render::offer_to_texture_sink(
-        ModelTexture::rgba8(
-            format!("picture tint {}", map.label),
-            map.width,
-            map.height,
-            out,
-            None,
-        ),
-    ))
+    Some(crate::mesh::texture_offer::offer(ModelTexture::rgba8(
+        format!("picture tint {}", map.label),
+        map.width,
+        map.height,
+        out,
+        None,
+    )))
 }
 
 #[cfg(test)]

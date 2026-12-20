@@ -81,10 +81,7 @@ pub fn merge(label: &str, models: Vec<Model>) -> Model {
             // before this bit existed, which is the honest degradation.
             v.slots &= crate::mesh::slots::ROLE_MASK;
             // The boxes are not merged either: a vertex keeps its lift and loses its bound.
-            v.quake = crate::mesh_render::light_select::pack_quake(
-                crate::mesh_render::light_select::unpack_quake(v.quake).0,
-                None,
-            );
+            v.quake = crate::mesh::pack_quake(crate::mesh::unpack_quake(v.quake).0, None);
             v
         }));
         out.indices

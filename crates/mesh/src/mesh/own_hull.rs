@@ -292,7 +292,7 @@ pub fn substitute(
     model.mesh_count = drawn;
     model.refit_bounds();
     model.sort_by_layer();
-    crate::mesh_render::texlod::assign_lod_codes(
+    crate::mesh::assign_lod_codes(
         &model.textures,
         &model.indices,
         &mut model.vertices,

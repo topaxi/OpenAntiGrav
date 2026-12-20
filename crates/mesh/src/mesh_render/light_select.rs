@@ -9,7 +9,7 @@
 //!
 //! The bound is static (a submesh's vertex box, [`LightBound`]) and the lights move, so the choice
 //! is made on the CPU each frame ([`table`]) and read by the vertex stage through a per-vertex
-//! index ([`pack_quake`]): `mesh.wesl` looks the draw's mask up in [`TABLE_VEC4S`] words of
+//! index ([`crate::mesh::pack_quake`]): `mesh.wesl` looks the draw's mask up in [`TABLE_VEC4S`] words of
 //! [`MASK_BITS`]-bit masks and `spu_light_sum` skips an unselected light.
 //!
 //! A mask covers the first [`MASK_BITS`] entries of the frame's light list; an entry past them, or
@@ -18,6 +18,7 @@
 //! light whose sphere misses the box is out of range of every vertex in it).
 
 use super::spu_light::SpuLight;
+use crate::mesh::LightBound;
 
 /// How many candidates the original keeps per draw, on 2048 and on Omega.
 pub const ORIGINAL_CAP: usize = 6;
@@ -45,13 +46,6 @@ pub const MAX_BOUNDS: usize = TABLE_WORDS * 4;
 
 /// The table's size in bytes.
 pub const TABLE_BYTES: u64 = (TABLE_WORDS * 4) as u64;
-
-/// The box a draw's vertices fill, in world space (a static submesh; a node-bound one has none).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct LightBound {
-    pub lo: [f32; 3],
-    pub hi: [f32; 3],
-}
 
 impl LightBound {
     /// Whether the light at `centre` of range `range` reaches the box, under `overlap`.
@@ -81,24 +75,6 @@ impl LightBound {
             }
         }
     }
-}
-
-/// [`crate::mesh::GpuVertex::quake`] of a vertex that is `lifted` by the Quake and whose draw's
-/// bound is the `bound`th of its model's [`crate::mesh::Model::light_bounds`] (`None` for no bound).
-///
-/// The lift is bit 0 and the bound index plus one the rest, so a vertex with neither is `0.0` as
-/// it is on every other title. Exact in an `f32` up to 2^24.
-#[must_use]
-pub fn pack_quake(lifted: bool, bound: Option<usize>) -> f32 {
-    let index = bound.map_or(0, |b| b + 1);
-    (index * 2 + usize::from(lifted)) as f32
-}
-
-/// The inverse of [`pack_quake`]: whether the Quake lifts the vertex, and its bound's index.
-#[must_use]
-pub fn unpack_quake(quake: f32) -> (bool, Option<usize>) {
-    let word = quake.max(0.0).round() as usize;
-    (word & 1 == 1, (word >> 1).checked_sub(1))
 }
 
 /// The per-bound masks for this frame, packed [`MASK_BITS`] bits to a mask and four masks to a

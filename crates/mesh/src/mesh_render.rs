@@ -6,7 +6,7 @@
 
 use anyhow::Result;
 
-use crate::mesh::Model;
+use crate::mesh::{Blend, Model};
 
 mod blend;
 mod build_options;
@@ -89,11 +89,8 @@ pub(crate) mod texture;
 #[cfg_attr(target_arch = "wasm32", path = "mesh_render/texture_sink/web.rs")]
 mod texture_sink;
 pub use texture_sink::Scope as TextureSinkScope;
-pub(crate) use texture_sink::offer as offer_to_texture_sink;
 
 pub use texture_sink::current as current_texture_sink;
-pub use texture_sink::is_open as texture_sink_is_open;
-pub use texture_sink::without_scope as without_texture_sink;
 pub mod zone;
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -200,7 +197,7 @@ pub struct Built {
     /// destination factor each drawn from four values, and Talon's Junction
     /// alone uses five of the pairs that makes. A Pulse model authors none and
     /// this is empty, so nothing is created for a title that does not use it.
-    pub authored_pipelines: Vec<((wgpu::BlendState, bool), [Pipeline; 2])>,
+    pub authored_pipelines: Vec<((Blend, bool), [Pipeline; 2])>,
     /// The blended pipelines for the plain draws of a prepassed model's transparent list.
     pub plain_blend: Option<PlainBlend>,
     /// Alpha-only pass that stamps a blended batch's glow byte into the mask,
@@ -903,7 +900,7 @@ fn build_or_request(
         (Some(plain), Some(_)) => Some(plain.draws.clone()),
         _ => None,
     };
-    let transparent_keys: Vec<(wgpu::BlendState, bool)> = model
+    let transparent_keys: Vec<(Blend, bool)> = model
         .transparent_draws
         .iter()
         .filter_map(|draw| draw.blend_state.map(|state| (state, draw.writes_depth)))
@@ -1011,10 +1008,9 @@ fn build_or_request(
     crate::not_exiting()?;
     // One pair per *distinct* state the model's transparent draws name, in
     // first-seen order. A linear scan over a handful of entries rather than a
-    // map: `wgpu::BlendState` is not `Hash`, the count is five on the widest
-    // circuit measured, and first-seen order keeps a rebuild of the same file
+    // map: the count is five on the widest circuit measured, and first-seen order keeps a rebuild of the same file
     // byte-identical - the same reason `Model::anim_tracks` is ordered that way.
-    let mut authored_pipelines: Vec<((wgpu::BlendState, bool), [Pipeline; 2])> = Vec::new();
+    let mut authored_pipelines: Vec<((Blend, bool), [Pipeline; 2])> = Vec::new();
     // **Keyed on the depth write too**: a Wipeout HD blended draw whose
     // material state carries bit 2 writes depth (`DrawCall::writes_depth`).
     let depth_writing_blend = wgpu::DepthStencilState {
@@ -1026,7 +1022,8 @@ fn build_or_request(
             continue;
         }
         crate::not_exiting()?;
-        let (state, writes_depth) = key;
+        let (authored_blend, writes_depth) = key;
+        let state = authored_blend.wgpu();
         let label = format!("mesh blend (authored {state:?}, depth write {writes_depth})");
         let depth = if writes_depth {
             &depth_writing_blend
@@ -1077,16 +1074,17 @@ fn build_or_request(
             crate::not_exiting()?;
             let authored = authored_pipelines
                 .iter()
-                .map(|&((state, writes_depth), _)| {
+                .map(|&((blend, writes_depth), _)| {
+                    let state = blend.wgpu();
                     let depth = if writes_depth {
                         &depth_writing_blend
                     } else {
                         &blend_depth_stencil
                     };
                     (
-                        (state, writes_depth),
+                        (blend, writes_depth),
                         pair(
-                            plain_reach.authored((state, writes_depth)),
+                            plain_reach.authored((blend, writes_depth)),
                             "mesh blend, plain (authored)",
                             Some(state),
                             depth,

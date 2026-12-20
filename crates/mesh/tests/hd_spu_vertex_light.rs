@@ -254,9 +254,8 @@ fn the_spu_light_sum_is_edgegeoms_formula() {
 /// first six alone, and as all eight where the vertex names no bound.
 #[test]
 fn a_draw_keeps_the_first_six_of_eight_lights_that_reach_its_bound() {
-    use oag_mesh::mesh_render::light_select::{
-        LightBound, ORIGINAL_CAP, Overlap, TABLE_BYTES, pack_quake, table,
-    };
+    use oag_mesh::mesh::{LightBound, pack_quake};
+    use oag_mesh::mesh_render::light_select::{ORIGINAL_CAP, Overlap, TABLE_BYTES, table};
     let instance = wgpu::Instance::default();
     let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
         eprintln!("no GPU adapter: skipping");

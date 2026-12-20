@@ -1,9 +1,8 @@
 //! The web build's texture sink: none. A race load runs on a Web Worker there,
 //! and wgpu's web types may not leave the page's thread, so every texture
 //! stays on the CPU until the scene uploads it (docs/tools/web.md, "Threads").
-//! The same API as the native module, so no caller branches.
-
-use crate::mesh::ModelTexture;
+//! The same API as the native module, so no caller branches; the slot a scope would
+//! install into ([`crate::mesh::texture_offer`]) stays empty.
 
 /// What a scope has uploaded so far: always nothing here.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -42,20 +41,4 @@ impl Scope {
 #[must_use]
 pub fn current() -> Option<(wgpu::Device, wgpu::Queue)> {
     None
-}
-
-/// Always `false`: there is no scope.
-#[must_use]
-pub fn is_open() -> bool {
-    false
-}
-
-/// Runs `f`: there is no scope to set aside.
-pub fn without_scope<T>(f: impl FnOnce() -> T) -> T {
-    f()
-}
-
-/// Hands `texture` back unchanged.
-pub(crate) fn offer(texture: ModelTexture) -> ModelTexture {
-    texture
 }

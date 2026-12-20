@@ -1,5 +1,5 @@
-//! The blend equations `Model::transparent_draws` is drawn with, and the choice
-//! between them.
+//! The blend equations `Model::transparent_draws` is drawn with, their lowering to the GPU, and
+//! the choice between them.
 //!
 //! Split out of [`super`] rather than living beside the pipelines it describes,
 //! because it is the one part of that module that is a *decode* - two of these
@@ -7,60 +7,47 @@
 //! third path exists because Wipeout HD's materials author a factor pair
 //! instead of naming a class.
 
-/// The blend for a transparent batch of class
-/// [`oag_vex::vex::BlendClass::AlphaOver`] - `pass_mask & 0x100`.
-///
-/// **Recovered.** `Gfx_BuildBatchStateList`'s `0x100` branch programs
-/// `Gu_Enable(GU_BLEND)` with `Gu_BlendFunc(GU_ADD, GU_SRC_ALPHA,
-/// GU_ONE_MINUS_SRC_ALPHA, 0, 0)` and disables the colour test. The colour
-/// factors here are that call. This constant's doc used to say the opposite -
-/// "not recovered ... a plausible reading" - and it happened to be right; what
-/// was wrong was applying it to **every** transparent batch. See
-/// [`ADDITIVE_BLEND`] and [`oag_vex::vex::BlendClass`].
-///
-/// **The alpha factors are still ours**, and deliberately unchanged: PSP
-/// blending is RGB-only, so the original's call says nothing about the alpha
-/// channel and there is nothing to copy.
-pub const TRANSPARENT_BLEND: wgpu::BlendState = wgpu::BlendState {
-    color: wgpu::BlendComponent {
-        src_factor: wgpu::BlendFactor::SrcAlpha,
-        dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
-        operation: wgpu::BlendOperation::Add,
-    },
-    alpha: wgpu::BlendComponent {
-        src_factor: wgpu::BlendFactor::One,
-        dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
-        operation: wgpu::BlendOperation::Add,
-    },
-};
+use crate::mesh::{Blend, BlendFactor, BlendTerm};
 
-/// The blend for a transparent batch of class [`oag_vex::vex::BlendClass::Additive`] -
-/// `pass_mask & 0x200`.
-///
-/// **Recovered, and identical to `oag_fx::exhaust::BLEND`.**
-/// `Gfx_BuildBatchStateList`'s `0x200` branch programs
-/// `Gu_BlendFunc(GU_ADD, GU_SRC_ALPHA, GU_FIX, 0x000000, 0xffffff)` - a fixed
-/// destination factor of white, i.e. `src * srcAlpha + dst`. That is the same
-/// equation `ExhaustFlare_BuildDisplayList` programs for the engine flare, so
-/// **the flare, the boost plume and every other `0x200` batch in the game
-/// share one blend**, which was not known until the `0x0700` class was split.
-///
-/// Alpha matches the colour factors here rather than following
-/// [`TRANSPARENT_BLEND`]'s split, for the same reason `exhaust::BLEND` does:
-/// a target later read as premultiplied should not disagree with its own
-/// colour channels.
-pub const ADDITIVE_BLEND: wgpu::BlendState = wgpu::BlendState {
-    color: wgpu::BlendComponent {
-        src_factor: wgpu::BlendFactor::SrcAlpha,
-        dst_factor: wgpu::BlendFactor::One,
-        operation: wgpu::BlendOperation::Add,
-    },
-    alpha: wgpu::BlendComponent {
-        src_factor: wgpu::BlendFactor::SrcAlpha,
-        dst_factor: wgpu::BlendFactor::One,
-        operation: wgpu::BlendOperation::Add,
-    },
-};
+/// [`Blend::ALPHA_OVER`] as the GPU states it.
+pub const TRANSPARENT_BLEND: wgpu::BlendState = Blend::ALPHA_OVER.wgpu();
+
+/// [`Blend::ADDITIVE`] as the GPU states it.
+pub const ADDITIVE_BLEND: wgpu::BlendState = Blend::ADDITIVE.wgpu();
+
+impl BlendFactor {
+    /// The GPU's factor of the same name.
+    #[must_use]
+    pub const fn wgpu(self) -> wgpu::BlendFactor {
+        match self {
+            Self::One => wgpu::BlendFactor::One,
+            Self::Src => wgpu::BlendFactor::Src,
+            Self::SrcAlpha => wgpu::BlendFactor::SrcAlpha,
+            Self::OneMinusSrcAlpha => wgpu::BlendFactor::OneMinusSrcAlpha,
+        }
+    }
+}
+
+impl Blend {
+    /// The state a pipeline is built with: both terms add.
+    #[must_use]
+    pub const fn wgpu(self) -> wgpu::BlendState {
+        const fn term(term: BlendTerm) -> wgpu::BlendComponent {
+            wgpu::BlendComponent {
+                src_factor: term.src.wgpu(),
+                dst_factor: term.dst.wgpu(),
+                operation: wgpu::BlendOperation::Add,
+            }
+        }
+        wgpu::BlendState {
+            color: term(self.colour),
+            alpha: term(self.alpha),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;
 
 /// The pipelines a [`crate::mesh::Model::transparent_draws`] loop chooses between, borrowed
 /// from wherever a caller keeps them.
@@ -80,7 +67,7 @@ pub struct TransparentPipelines<'a> {
     /// [`super::Built::unblended_pipeline`].
     pub unblended: &'a [super::Pipeline; 2],
     /// [`super::Built::authored_pipelines`].
-    pub authored: &'a [((wgpu::BlendState, bool), [super::Pipeline; 2])],
+    pub authored: &'a [((Blend, bool), [super::Pipeline; 2])],
 }
 
 impl<'a> TransparentPipelines<'a> {
@@ -119,7 +106,7 @@ impl<'a> TransparentPipelines<'a> {
 /// is drawn cannot drift apart.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum Pick {
-    Authored((wgpu::BlendState, bool)),
+    Authored((Blend, bool)),
     Additive,
     Unblended,
     AlphaOver,
@@ -149,7 +136,7 @@ pub struct PlainBlend {
     pub alpha_over: [super::Pipeline; 2],
     pub additive: [super::Pipeline; 2],
     pub unblended: [super::Pipeline; 2],
-    pub authored: Vec<((wgpu::BlendState, bool), [super::Pipeline; 2])>,
+    pub authored: Vec<((Blend, bool), [super::Pipeline; 2])>,
 }
 
 impl PlainBlend {

@@ -51,7 +51,7 @@ pub struct GpuVertex {
     /// binds a white lightmap, so the multiply in `mesh.wesl` is the identity.
     ///
     /// **Field order here is attribute order, and that is load-bearing.**
-    /// `wgpu::vertex_attr_array!` lays offsets out in the order the locations
+    /// the renderer's `vertex_attr_array!` lays offsets out in the order the locations
     /// are written, not in field order, so a field inserted *above* an existing
     /// one silently shifts every later attribute's offset - which is exactly
     /// what putting this after `texcoord` did: the diffuse coordinates stayed

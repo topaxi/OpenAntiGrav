@@ -35,7 +35,10 @@ use oag_gpu::formats::SceneStore;
 use oag_rcs::rcsmodel;
 use oag_vex::vex;
 
-use super::{Bounds, DrawCall, GpuVertex, Model, TangentFrame, TextureSlots, anim_node, slots};
+use super::{
+    Blend, BlendFactor, Bounds, DrawCall, GpuVertex, Model, TangentFrame, TextureSlots, anim_node,
+    slots,
+};
 
 /// How far a dequantised point may miss the authored box face by, in world
 /// units, before a stride is rejected.
@@ -342,33 +345,25 @@ fn surface(model: &rcsmodel::Model, mesh: &rcsmodel::Mesh, tables: &Model) -> Su
 ///
 /// **A translation, not a decision.** `oag_rcs::rcsmodel::Factor` is the
 /// disc's own four values under names, and each has exactly one counterpart in
-/// `wgpu`; the operation is `Add` because the RSX's blend equation register is a
+/// [`BlendFactor`]; the operation is `Add` because the RSX's blend equation register is a
 /// separate field this reading has not touched and `GL_FUNC_ADD` is what it
 /// holds at reset.
 ///
 /// **Alpha follows colour rather than splitting**, for the reason
-/// [`crate::mesh_render::ADDITIVE_BLEND`] gives: a target later read as
+/// [`Blend::ADDITIVE`] gives: a target later read as
 /// premultiplied should not disagree with its own colour channels. The disc says
 /// nothing about the alpha channel either way - a `CellGcmBlendFunc` pair is
 /// programmed for both and only the colour half is what these materials vary.
-pub fn blend_state(src: rcsmodel::Factor, dst: rcsmodel::Factor) -> wgpu::BlendState {
-    fn factor(f: rcsmodel::Factor) -> wgpu::BlendFactor {
+pub fn blend_state(src: rcsmodel::Factor, dst: rcsmodel::Factor) -> Blend {
+    fn factor(f: rcsmodel::Factor) -> BlendFactor {
         match f {
-            rcsmodel::Factor::One => wgpu::BlendFactor::One,
-            rcsmodel::Factor::SrcColour => wgpu::BlendFactor::Src,
-            rcsmodel::Factor::SrcAlpha => wgpu::BlendFactor::SrcAlpha,
-            rcsmodel::Factor::OneMinusSrcAlpha => wgpu::BlendFactor::OneMinusSrcAlpha,
+            rcsmodel::Factor::One => BlendFactor::One,
+            rcsmodel::Factor::SrcColour => BlendFactor::Src,
+            rcsmodel::Factor::SrcAlpha => BlendFactor::SrcAlpha,
+            rcsmodel::Factor::OneMinusSrcAlpha => BlendFactor::OneMinusSrcAlpha,
         }
     }
-    let component = wgpu::BlendComponent {
-        src_factor: factor(src),
-        dst_factor: factor(dst),
-        operation: wgpu::BlendOperation::Add,
-    };
-    wgpu::BlendState {
-        color: component,
-        alpha: component,
-    }
+    Blend::same(factor(src), factor(dst))
 }
 
 /// One submesh's decoded arrays, as [`emit`] takes them.
@@ -441,7 +436,7 @@ struct Surface {
     /// The state itself rather than a `vex::BlendClass`, because a PS3 material
     /// authors a factor *pair* and Pulse's three classes have no member for
     /// most of them - see `mesh::DrawCall::blend_state`.
-    blend: Option<wgpu::BlendState>,
+    blend: Option<Blend>,
     /// Whether this surface is an alpha-test cutout - `Transparency::Mode2`,
     /// see [`cutout`]. Never set together with [`Self::blend`]: mode 2 turns
     /// the alpha test on and blending off, and they are separate registers.

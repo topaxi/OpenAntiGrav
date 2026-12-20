@@ -161,7 +161,7 @@ fn quake_fx_on_and_off(label: &str, image: &str, ripples: bool) {
         .track_model
         .vertices
         .iter()
-        .filter(|v| oag_mesh::mesh_render::light_select::unpack_quake(v.quake).0)
+        .filter(|v| oag_mesh::mesh::unpack_quake(v.quake).0)
         .map(|v| Vec3::from_array(v.position))
         .collect();
     let race = race::Race::start(on.setup, on.view, on.modules);
@@ -268,7 +268,7 @@ fn marked_vertices(model: &oag_mesh::mesh::Model) -> usize {
     model
         .vertices
         .iter()
-        .filter(|v| oag_mesh::mesh_render::light_select::unpack_quake(v.quake).0)
+        .filter(|v| oag_mesh::mesh::unpack_quake(v.quake).0)
         .count()
 }
 
@@ -309,7 +309,7 @@ fn a_lifted_road_and_a_riding_craft(
         .track_model
         .vertices
         .iter()
-        .filter(|v| oag_mesh::mesh_render::light_select::unpack_quake(v.quake).0)
+        .filter(|v| oag_mesh::mesh::unpack_quake(v.quake).0)
         .map(|v| v.position)
         .collect();
     let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
@@ -498,7 +498,7 @@ fn quake_draws(model: &oag_mesh::mesh::Model) -> (usize, usize) {
         .flat_map(|list| list.iter())
         .filter(|draw| {
             let first = model.indices[draw.range.start as usize] as usize;
-            oag_mesh::mesh_render::light_select::unpack_quake(model.vertices[first].quake).0
+            oag_mesh::mesh::unpack_quake(model.vertices[first].quake).0
         })
         .count();
     (flagged, all)

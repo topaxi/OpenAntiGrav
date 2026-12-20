@@ -52,7 +52,7 @@ pub(super) fn route(decoded: &psp2::Model, model: &mut Model, report: &mut Repor
                 let inherited = material.and_then(|m| lineage_blend::inherited(&m.name));
                 draw.blend_state = Some(match inherited {
                     Some((src, dst)) => super::super::blend_state(src, dst),
-                    None => crate::mesh_render::TRANSPARENT_BLEND,
+                    None => crate::mesh::Blend::ALPHA_OVER,
                 });
                 report.inherited_blend_draws += usize::from(inherited.is_some());
                 report.blended_draws += 1;

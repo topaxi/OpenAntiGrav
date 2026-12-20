@@ -123,7 +123,7 @@ pub struct Model {
     /// Per static submesh of a circuit: the box its vertices fill, which the vertex stage
     /// selects engine lights by (`mesh_render::light_select`). A vertex names its box through
     /// [`GpuVertex::quake`]. Empty for every model a loader does not stamp.
-    pub light_bounds: Vec<crate::mesh_render::light_select::LightBound>,
+    pub light_bounds: Vec<LightBound>,
     /// Per material slot: whether its chunks carry the authored `tangent`
     /// ([`GpuVertex::tangent`]), because the material's program reads a normal
     /// map bound third - see `rcs::hull_normal` - and how its vertex program scales
@@ -1006,9 +1006,7 @@ fn build_class(
                         blend: batch.blend_class(),
                         // A batch names a class and no factor pair; the PS2 one that names
                         // neither carries its own state so that it writes depth.
-                        blend_state: batch
-                            .blends_by_its_tag()
-                            .then_some(crate::mesh_render::TRANSPARENT_BLEND),
+                        blend_state: batch.blends_by_its_tag().then_some(Blend::ALPHA_OVER),
                         // The reference the batch's own two flag bits ask for,
                         // recovered from `Gfx_BuildBatchStateList` - see
                         // `vex::Batch::alpha_test_reference`. Read for every
@@ -1170,7 +1168,7 @@ fn build_class(
     model.sort_by_layer();
     // A PS2 build's textures come from `external` and carry no code, so its
     // vertices keep the 0.0 they were made with.
-    crate::mesh_render::texlod::assign_lod_codes(
+    assign_lod_codes(
         &model.textures,
         &model.indices,
         &mut model.vertices,
@@ -1264,11 +1262,23 @@ pub fn embedded_texture_slots(data: &[u8]) -> Result<TextureSlots> {
 mod ps2_textures;
 pub use ps2_textures::{Ps2TextureSet, resolve_texture_slots};
 
+mod blend;
+pub use blend::{Blend, BlendFactor, BlendTerm};
+
+mod light_bound;
+pub use light_bound::{LightBound, pack_quake, unpack_quake};
+
+pub mod texture_offer;
+
 mod draw_call;
 pub use draw_call::{Bounds, DrawCall};
 
 mod model_texture;
-pub use model_texture::{BlockFormat, GnfCounts, GnfForm, ModelTexture, Texels, TextureSlots};
+#[cfg(not(target_arch = "wasm32"))]
+pub use model_texture::UploadedTexture;
+pub use model_texture::{
+    BlockFormat, GnfCounts, GnfForm, ModelTexture, Texels, TextureSlots, assign_lod_codes,
+};
 
 mod flame;
 pub mod groups;

@@ -309,7 +309,7 @@ fn solid_picture(
     };
     let solid = solid_texels(&texture) == Some(true);
     pictures.entry(path.to_string()).or_insert_with(|| {
-        let texture = crate::mesh_render::offer_to_texture_sink(texture);
+        let texture = crate::mesh::texture_offer::offer(texture);
         Ok((std::sync::Arc::new(texture), form))
     });
     solid
