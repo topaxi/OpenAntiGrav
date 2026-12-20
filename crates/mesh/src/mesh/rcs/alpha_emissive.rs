@@ -116,9 +116,7 @@ pub(super) fn alpha_emissive(
         let held = slots::material_index(*word) as usize;
         let generic = held == 0
             || (*word & slots::ADD_SECOND != 0
-                && table
-                    .get(held - 1)
-                    .is_some_and(|e| encode::has_no_program(e)));
+                && table.get(held - 1).is_some_and(encode::has_no_program));
         if !generic {
             super::census::claim(slot, "alpha_emissive", super::census::Outcome::NotDrawn);
             report.alpha_emissive_unread += 1;
