@@ -416,3 +416,31 @@ fn omegas_altima_start_laser_is_additive_by_equivalence_with_hds_start_beam() {
     );
     assert_eq!(laser[0].blend_state, Some(additive));
 }
+
+/// 2048's `mt_tunnelrefraction` weights its grab by the diffuse picture's alpha
+/// (`psp2::refraction`), so Vineta K's glass carries that alpha as its own: without
+/// `slots::DEFAULT` the shader reads the hex picture's dark red lane and the panes draw black.
+#[test]
+fn vineta_ks_glass_weights_its_grab_by_the_pictures_alpha() {
+    let Some((model, _)) = build_at("vineta", "DLC1/environments/Vineta_K") else {
+        return;
+    };
+    let glass: Vec<u32> = model
+        .vertices
+        .iter()
+        .map(|v| v.slots)
+        .filter(|s| s & slots::REFRACTION != 0)
+        .collect();
+    assert!(
+        !glass.is_empty(),
+        "Vineta K's tunnel glass reads the refraction target"
+    );
+    let alpha = slots::alpha_channel(3);
+    let wrong = glass.iter().filter(|&&s| s & alpha != alpha).count();
+    assert_eq!(
+        wrong,
+        0,
+        "{wrong} of {} glass vertices read another lane as alpha",
+        glass.len()
+    );
+}

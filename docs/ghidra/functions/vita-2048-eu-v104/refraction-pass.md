@@ -189,6 +189,19 @@ target, weighted by `W`, so the change is small; **no Vita3K frame of this tunne
 the original's panes are brighter**, so the claim is that the glass reads the target by the program's
 law, not that it matches a capture.
 
+**`D.a` was the red lane until 2026-12-21.** Those medians were measured with the weight reading the
+wrong channel: a Vita submesh takes the picture's alpha as its own only where `vita_alpha_lane_slots`
+asks for it (alpha test or blend), and the glass is opaque, so its slot word kept the default red lane.
+`mt_tunnelhex_d`'s red is the dark picture (about 0.1 on the panes, alpha about 1), so `W * D.a` was
+about a tenth of the law's and the panes drew near black. Probes at a photo pose on the DLC copy
+(`grab` alone, `grab * 4`, the shaded alpha against the raw texel alpha) showed the target picture
+sampled at a sensible coordinate and only the weight wrong. The glass now carries `slots::DEFAULT`
+where its weight reads the picture (`psp2::refraction::Plan::reads_picture_alpha`), and the panes show
+the sea, the dunes and the sky behind them. Test:
+`psp2_glow_ground_truth::vineta_ks_glass_weights_its_grab_by_the_pictures_alpha`.
+**Omega: checked, already holds**: its builder gives every material the alpha lane, so its glass read
+`D.a` all along.
+
 **Omega: ported with a gap.** Omega's `eboot` makes the same kind-0 and kind-1 tests
 ([the Omega page](../ps4-omega-eu/refraction-pass.md)), so the same split is drawn at 960x540 (half
 of 1920x1080, **inherited**: the Omega target's size is untraced). Its `mt_tunnelrefraction` records
