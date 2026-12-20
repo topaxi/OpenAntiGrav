@@ -7,7 +7,7 @@
 //! siblings. Nothing else in this crate builds an [`Emissive`] of HD's or Pulse's, which
 //! `scripts/check-material-encoding.py` holds.
 
-use super::{Material, Reflection, Surface, WeaponLook, ZoneRole};
+use super::{Glow, GlowSource, Material, Reflection, Surface, WeaponLook, ZoneRole};
 use crate::mesh::slots;
 use crate::mesh::{
     ALPHA_EMISSIVE_SPECULAR_MAP, Emissive, HULL_OVERLAY_RATE, PROGRAM_BILLBOARD, PROGRAM_BOMB_TINT,
@@ -115,6 +115,48 @@ pub fn roles(material: &Material) -> u32 {
             WeaponLook::MissileShock => slots::MISSILE_SHOCK,
         },
         _ => 0,
+    }
+}
+
+/// The slot-word bits a [`Material`]'s lighting sets: one for each light input its program is
+/// not fed.
+#[must_use]
+pub fn lighting_roles(material: &Material) -> u32 {
+    let lighting = material.lighting;
+    (if lighting.ambient {
+        0
+    } else {
+        slots::NO_AMBIENT
+    }) | (if lighting.sun { 0 } else { slots::NO_SUN })
+}
+
+/// Whether the chunk's `VertexColour1` is a factor on the light of `material`
+/// (`GpuVertex::sun_mask`'s negative mode).
+#[must_use]
+pub const fn vertex_colour_is_factor(material: &Material) -> bool {
+    material.lighting.colour_factor
+}
+
+/// The value `GpuVertex::glow` carries for `material`: `>= 0` a constant the program writes,
+/// `< 0` a texel's channel times a constant, `scale + 8 * (4 * source + channel)` negated, which
+/// `glow.wesl` decodes.
+#[must_use]
+pub fn glow_value(material: &Material) -> f32 {
+    match material.glow {
+        Glow::Constant(value) => value,
+        Glow::Texel {
+            source,
+            channel,
+            scale,
+        } => {
+            let source = match source {
+                GlowSource::Coverage => 0.0,
+                GlowSource::Second => 1.0,
+                GlowSource::First => 2.0,
+                GlowSource::PadMask => 3.0,
+            };
+            -(scale + 8.0 * (4.0 * source + f32::from(channel & 3)))
+        }
     }
 }
 
