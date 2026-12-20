@@ -63,11 +63,10 @@
 //! every material on the four PS3 archives that matches and which slot word it
 //! holds.
 
+use crate::mesh::material::{Material, Surface, encode};
 use oag_rcs::{rcsmaterial, rcsmodel};
 
-use crate::mesh::{
-    Emissive, PROGRAM_BILLBOARD, PROGRAM_BW_GLASS, PROGRAM_SNOW, TextureSlots, slots,
-};
+use crate::mesh::{Emissive, TextureSlots, slots};
 
 use super::emissive::EMISSIVE_LIMIT;
 use super::{Report, Textures};
@@ -118,22 +117,14 @@ fn classify(
     {
         // The compile with no `k` multiplies the glow by nothing.
         let k = if has(GLOW_K) { value(GLOW_K)? } else { 1.0 };
-        return Some(Emissive {
-            tint: [k; 3],
-            offset: 0.0,
-            scale: value(GLOW_V_SCALE)?,
-            rate: 0.0,
-            program: [PROGRAM_BILLBOARD, value(GLOW_U_SCALE)?],
-        });
+        return Some(encode::row(&Material::of(Surface::Billboard {
+            k,
+            v_scale: value(GLOW_V_SCALE)?,
+            u_scale: value(GLOW_U_SCALE)?,
+        })));
     }
     if samplers == glass && has(GLASS_REFLECTION_TINT) && has(GLASS_PROBE_TINT) {
-        return Some(Emissive {
-            tint: [1.0; 3],
-            offset: 0.0,
-            scale: 1.0,
-            rate: 0.0,
-            program: [PROGRAM_BW_GLASS, 0.0],
-        });
+        return Some(encode::row(&Material::of(Surface::BwGlass)));
     }
     None
 }
@@ -175,7 +166,9 @@ pub(super) fn billboard_glass(
         // The glass is taken only where the generic pass flagged its accumulate; the
         // billboard's compile without `k` is not flagged and takes the bit below.
         let flagged = *word & slots::ADD_SECOND != 0;
-        if !flagged && (layer.program[0] != PROGRAM_BILLBOARD || slots::material_index(*word) != 0)
+        if !flagged
+            && (!encode::is_program(&layer, encode::Program::Billboard)
+                || slots::material_index(*word) != 0)
         {
             continue;
         }
@@ -193,7 +186,7 @@ pub(super) fn billboard_glass(
         *word = (*word & slots::ROLE_MASK)
             | slots::ADD_SECOND
             | (u32::try_from(index + 1).unwrap_or(0) << slots::MATERIAL_SHIFT);
-        if layer.program[0] == PROGRAM_BILLBOARD {
+        if encode::is_program(&layer, encode::Program::Billboard) {
             super::census::claim(slot, "billboard_glass", super::census::Outcome::Drawn);
             report.billboard_multiplied += 1;
         } else {
@@ -219,16 +212,14 @@ pub(super) fn second_uv(
         let layer = slots::material_index(roles)
             .checked_sub(1)
             .and_then(|i| table.get(i as usize));
-        let program = layer.map_or(0.0, |layer| layer.program[0]);
+        let is = |program| layer.is_some_and(|layer| encode::is_program(layer, program));
         // The stand glass's `bwgradient` and `sebenco_snow`'s mask (`super::snow_rock`).
-        let glass = roles & slots::ADD_SECOND != 0 && program == PROGRAM_BW_GLASS;
+        let glass = roles & slots::ADD_SECOND != 0 && is(encode::Program::BwGlass);
         // A reflective window's glow mask (`super::window_glass`, `offset` 1).
-        let window = layer.is_some_and(|layer| {
-            layer.rate == crate::mesh::WINDOW_REFLECTION_RATE && layer.offset > 0.5
-        });
+        let window = layer.is_some_and(encode::is_window_with_glow);
         // The laser-rail cap's scrolling glow (`super::cap_scroll`).
         let cap = super::cap_scroll::is_cap(roles, table);
-        (glass || window || cap || program == PROGRAM_SNOW)
+        (glass || window || cap || is(encode::Program::Snow))
             .then(|| mesh.second_texcoords(model_blob, submesh, stride).ok())
             .flatten()
     })
@@ -237,6 +228,7 @@ pub(super) fn second_uv(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mesh::PROGRAM_BILLBOARD;
 
     fn declared(parameters: &[u32]) -> rcsmaterial::Declared {
         rcsmaterial::Declared {

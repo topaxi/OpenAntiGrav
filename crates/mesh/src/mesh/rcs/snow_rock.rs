@@ -31,11 +31,12 @@
 //! far: **chosen, not measured** for these units, whose address words were not read; the
 //! normal units are read raw, as the hulls' are.
 
+use crate::mesh::material::{Material, Surface, encode};
 use std::sync::Arc;
 
 use oag_rcs::{rcsmaterial, rcsmodel};
 
-use crate::mesh::{Emissive, ModelTexture, PROGRAM_SNOW, TextureSlots, slots};
+use crate::mesh::{Emissive, ModelTexture, TextureSlots, slots};
 
 use super::emissive::EMISSIVE_LIMIT;
 use super::skin::decode_texture;
@@ -187,21 +188,20 @@ pub(super) fn snow_rock(
             report.snow_rock_unread += 1;
             continue;
         };
-        let colour = |tint: [f32; 4]| Emissive {
-            tint: [tint[0], tint[1], tint[2]],
-            offset: 0.0,
-            scale: 0.0,
-            rate: 0.0,
-            program: [0.0; 2],
+        let colour = |tint: [f32; 4]| {
+            encode::row(&Material::of(Surface::Constants {
+                tint: [tint[0], tint[1], tint[2]],
+                offset: 0.0,
+                scale: 0.0,
+            }))
         };
         let entries = [
-            Emissive {
-                tint: [pale[0], pale[1], pale[2]],
-                offset: snow_exponent[0],
+            encode::row(&Material::of(Surface::Snow {
+                pale: [pale[0], pale[1], pale[2]],
+                snow_exponent: snow_exponent[0],
                 scale: scale[0],
-                rate: 0.0,
-                program: [PROGRAM_SNOW, rock_exponent[0]],
-            },
+                rock_exponent: rock_exponent[0],
+            })),
             colour(snow_specular),
             colour(rock_specular),
         ];

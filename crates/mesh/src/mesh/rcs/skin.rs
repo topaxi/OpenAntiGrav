@@ -7,6 +7,7 @@
 mod light_inputs;
 mod lightmapped;
 
+use crate::mesh::material::{Material, Surface, encode};
 use std::sync::Arc;
 
 use oag_display::scene_store::SceneStore;
@@ -886,7 +887,7 @@ pub(super) fn roles(
         if let Some((d, p)) = declared.as_ref().zip(program.as_ref())
             && glass_sheen::classify(material, d, p).is_some()
         {
-            packed |= slots::FACING_RAMP_SHEEN;
+            packed |= encode::roles(&Material::of(Surface::FacingRampSheen));
         }
         // **The two rim-shaded weapon glows**, off a fingerprint of the
         // resolved program itself - see `rim_glow`.

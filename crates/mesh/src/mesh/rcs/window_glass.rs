@@ -66,6 +66,7 @@
 //! this renderer, so the reflection reads the vertex normal. A slot that already holds a glow
 //! index keeps it and is counted, not overwritten.
 
+use crate::mesh::material::{Material, Reflection, Surface, encode};
 use std::sync::Arc;
 
 use oag_rcs::rcsmaterial;
@@ -262,8 +263,6 @@ pub(super) fn specular_map(
         .position(|(h, path)| *h == hash && path.is_some())
 }
 
-pub use crate::mesh::WINDOW_REFLECTION_RATE;
-
 /// Tags every slot of the families above, and returns the glow masks to bind third (`None`
 /// where a slot has none). A family with a glow takes two consecutive entries: the window's,
 /// with `offset` 1, and the glow colour's in the `tint` of the next.
@@ -345,23 +344,20 @@ pub(super) fn window_glass(
         // The specular map is the second binding only where no atlas took it.
         let specular_bound =
             *word & slots::SECOND_IS_LIGHTMAP == 0 && specular_map(material, &declared).is_some();
-        let layer = Emissive {
-            tint: [weight, row.mode.flags()[0], row.mode.flags()[1]],
-            offset: f32::from(u8::from(glow.is_some())),
-            scale: 1.0,
-            rate: WINDOW_REFLECTION_RATE,
-            program: [0.0, f32::from(u8::from(specular_bound))],
-        };
+        let layer = encode::row(&Material::of(Surface::Lit).reflecting(Reflection::Window {
+            weight,
+            mode: [row.mode.flags()[0], row.mode.flags()[1]],
+            glow: glow.is_some(),
+            specular_bound,
+        }));
         let index = match &glow {
             // Two entries, consecutive; a pair another slot already laid is shared.
             Some((_, colour)) => {
-                let second = Emissive {
+                let second = encode::row(&Material::of(Surface::Constants {
                     tint: *colour,
                     offset: 0.0,
                     scale: 0.0,
-                    rate: 0.0,
-                    program: [0.0; 2],
-                };
+                }));
                 table
                     .windows(2)
                     .position(|pair| pair[0] == layer && pair[1] == second)

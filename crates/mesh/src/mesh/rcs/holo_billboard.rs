@@ -106,6 +106,7 @@
 //! which change nothing. Neither entry sets `rate`, whose bands other paths
 //! read off the same index.
 
+use crate::mesh::material::{Material, Surface, encode};
 use std::sync::Arc;
 
 use oag_rcs::rcsmaterial::fragment::{Instruction, Program, Source};
@@ -245,20 +246,17 @@ impl Shape {
     /// The two table entries, in order.
     fn entries(&self) -> [Emissive; 2] {
         [
-            Emissive {
-                tint: self.rates,
-                offset: if self.single_pair { 1.0 } else { 0.0 },
-                scale: 1.0,
-                rate: 0.0,
-                program: [0.0; 2],
-            },
-            Emissive {
+            encode::row(&Material::of(Surface::HoloRates {
+                rates: self.rates,
+                single_pair: self.single_pair,
+            })),
+            encode::row(&Material::of(Surface::HoloLayer {
                 tint: self.tint,
-                offset: self.scan_scale,
-                scale: self.layer_v,
-                rate: 0.0,
-                program: [self.alpha_boost, self.desaturate],
-            },
+                scan_scale: self.scan_scale,
+                layer_v: self.layer_v,
+                alpha_boost: self.alpha_boost,
+                desaturate: self.desaturate,
+            })),
         ]
     }
 }
@@ -470,7 +468,7 @@ pub(super) fn holo_billboard(
         thirds[slot] = Some(second);
         if let Some(word) = packed.get_mut(slot) {
             *word &= slots::ROLE_MASK & !slots::ADD_SECOND;
-            *word |= slots::HOLO_BILLBOARD;
+            *word |= encode::roles(&Material::of(Surface::HoloBillboard));
             *word |= u32::try_from(index + 1).unwrap_or(0) << slots::MATERIAL_SHIFT;
         }
         super::census::claim(slot, "holo_billboard", super::census::Outcome::Drawn);

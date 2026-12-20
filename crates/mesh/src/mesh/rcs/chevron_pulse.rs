@@ -26,11 +26,12 @@
 //! (`super::hull_normal`). The clock is the scenery's animation clock: **chosen, not
 //! measured** (which clock a scenery material's curve runs on is unread).
 
+use crate::mesh::material::{Material, Surface, encode};
 use std::sync::Arc;
 
 use oag_rcs::{rcsmaterial, rcsmodel};
 
-use crate::mesh::{ANIM_TRACK_LIMIT, AnimTrack, Emissive, PROGRAM_CHEVRON, TextureSlots, slots};
+use crate::mesh::{ANIM_TRACK_LIMIT, AnimTrack, Emissive, TextureSlots, slots};
 
 use super::curve_track::ParamCurveTrack;
 use super::emissive::EMISSIVE_LIMIT;
@@ -147,14 +148,13 @@ pub(super) fn chevron_pulse(
                 continue;
             }
         };
-        let layer = Emissive {
-            tint: [colour.value[0], colour.value[1], colour.value[2]],
-            #[allow(clippy::cast_precision_loss)]
-            offset: row as f32,
+        #[allow(clippy::cast_precision_loss)]
+        let curve_row = row as f32;
+        let layer = encode::row(&Material::of(Surface::Chevron {
+            colour: [colour.value[0], colour.value[1], colour.value[2]],
+            row: curve_row,
             scale: scale.value[0],
-            rate: 0.0,
-            program: [PROGRAM_CHEVRON, 0.0],
-        };
+        }));
         let index = table.iter().position(|seen| *seen == layer).or_else(|| {
             (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
                 table.push(layer);

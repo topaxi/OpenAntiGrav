@@ -15,11 +15,12 @@
 //! Only this shader name with the fragment shape above is admitted: the vertex shape (`time`
 //! added straight to a coordinate) is shared by shaders whose fragment programs are unread.
 
+use crate::mesh::material::{Material, Surface, encode};
 use oag_rcs::rcsmaterial::fragment::{Instruction, Program, Source};
 use oag_rcs::rcsmaterial::vertex;
 use oag_rcs::{rcsmaterial, rcsmodel};
 
-use crate::mesh::{Emissive, PROGRAM_PLASMA_RIBBON, slots};
+use crate::mesh::{Emissive, slots};
 
 use super::emissive::EMISSIVE_LIMIT;
 use super::{Report, Textures};
@@ -144,13 +145,12 @@ pub(super) fn plasma_ribbon(
             report.plasma_ribbon_unread += 1;
             continue;
         };
-        let entry = Emissive {
+        let entry = encode::row(&Material::of(Surface::PlasmaRibbon {
             tint: read.tint,
-            offset: read.noise_scale,
-            scale: read.rate,
-            rate: 0.0,
-            program: [PROGRAM_PLASMA_RIBBON, read.threshold],
-        };
+            noise_scale: read.noise_scale,
+            rate: read.rate,
+            threshold: read.threshold,
+        }));
         let index = table.iter().position(|e| *e == entry).or_else(|| {
             (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
                 table.push(entry);

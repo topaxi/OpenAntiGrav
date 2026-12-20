@@ -24,12 +24,13 @@
 //! alpha it outputs: bound third, the chunk carrying its authored tangent, as a hull's normal
 //! map is (`super::hull_normal`).
 
+use crate::mesh::material::{Material, Surface, encode};
 use oag_rcs::rcsmaterial::{self, fragment::Program};
 use oag_rcs::rcsmodel;
 
 use std::sync::Arc;
 
-use crate::mesh::{Emissive, ModelTexture, PROGRAM_MINE_RIM, TangentFrame, TextureSlots, slots};
+use crate::mesh::{Emissive, ModelTexture, TangentFrame, TextureSlots, slots};
 
 use super::Report;
 use super::emissive::EMISSIVE_LIMIT;
@@ -106,13 +107,10 @@ pub(super) fn mine_rim(
                 };
             }
         }
-        table.push(Emissive {
-            tint: [colour.value[0], colour.value[1], colour.value[2]],
-            offset: brightness.value[0],
-            scale: 1.0,
-            rate: 0.0,
-            program: [PROGRAM_MINE_RIM, 0.0],
-        });
+        table.push(encode::row(&Material::of(Surface::MineRim {
+            colour: [colour.value[0], colour.value[1], colour.value[2]],
+            brightness: brightness.value[0],
+        })));
         let Ok(index) = u32::try_from(table.len()) else {
             continue;
         };
@@ -141,7 +139,7 @@ pub(super) fn draws_mine_rim(roles: u32, table: &[Emissive]) -> bool {
     index > 0
         && table
             .get(index - 1)
-            .is_some_and(|entry| entry.program[0] == PROGRAM_MINE_RIM)
+            .is_some_and(|entry| encode::is_program(entry, encode::Program::MineRim))
 }
 
 /// A chunk's authored tangent: the declared one, or on a mine surface the inline one at `+10`,

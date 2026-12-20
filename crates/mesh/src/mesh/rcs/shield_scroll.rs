@@ -10,10 +10,11 @@
 //! The scroll rides the glow table as [`PROGRAM_SHIELD_LIGHTNING`] with a zero lightning
 //! weight: that mode is Omega's recompile of the same tap, plus a lightning layer HD lacks.
 
+use crate::mesh::material::{Material, Surface, encode};
 use oag_rcs::rcsmaterial::fragment::Program;
 use oag_rcs::{rcsmaterial, rcsmodel};
 
-use crate::mesh::{Emissive, PROGRAM_SHIELD_LIGHTNING, slots};
+use crate::mesh::{Emissive, slots};
 
 use super::emissive::EMISSIVE_LIMIT;
 use super::{Report, Textures};
@@ -49,13 +50,7 @@ pub(super) fn shield_scroll(
             report.shield_scroll_unread += 1;
             continue;
         }
-        let entry = Emissive {
-            tint: [0.0, rate, 0.0],
-            offset: 0.0,
-            scale: 1.0,
-            rate: 0.0,
-            program: [PROGRAM_SHIELD_LIGHTNING, 0.0],
-        };
+        let entry = encode::row(&Material::of(Surface::ShieldLightning { rate }));
         let index = table.iter().position(|e| *e == entry).or_else(|| {
             (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
                 table.push(entry);

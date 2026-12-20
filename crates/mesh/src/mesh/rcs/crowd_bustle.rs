@@ -17,13 +17,14 @@
 //! The original's noise unit decodes sRGB (`SET_TEXTURE_ADDRESS` `0x60710101`, gamma
 //! nibble 7, read live on the crowd's draws), so `n` is the decoded green.
 
+use crate::mesh::material::{Material, Surface, encode};
 use std::sync::Arc;
 
 use oag_rcs::rcsmaterial::fragment::{Instruction, Program, Source};
 use oag_rcs::rcsmaterial::vertex;
 use oag_rcs::{rcsmaterial, rcsmodel};
 
-use crate::mesh::{Emissive, ModelTexture, PROGRAM_CROWD_BUSTLE, TextureSlots, slots};
+use crate::mesh::{Emissive, ModelTexture, TextureSlots, slots};
 
 use super::emissive::EMISSIVE_LIMIT;
 use super::skin::decode_texture;
@@ -174,13 +175,11 @@ pub(super) fn crowd_bustle(
             report.crowd_bustle_unread += 1;
             continue;
         };
-        let entry = Emissive {
-            tint: [0.0; 3],
-            offset: scale,
-            scale: rate,
-            rate: 0.0,
-            program: [PROGRAM_CROWD_BUSTLE, strength],
-        };
+        let entry = encode::row(&Material::of(Surface::CrowdBustle {
+            uv_scale: scale,
+            rate,
+            strength,
+        }));
         let index = table.iter().position(|e| *e == entry).or_else(|| {
             (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
                 table.push(entry);
