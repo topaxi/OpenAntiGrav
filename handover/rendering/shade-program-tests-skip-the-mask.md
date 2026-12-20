@@ -1,5 +1,5 @@
 ---
-status: ready-to-measure
+status: blocked-hardware
 titles: [hd, 2048, omega]
 updated: 2026-12-20
 summary: "ADR-0123 step 1a is wired (every program test asks the 64-bit mask, pixels equal); only the Deck and S24 scene-GPU numbers are owed"
