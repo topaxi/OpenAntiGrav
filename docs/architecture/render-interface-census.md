@@ -85,7 +85,7 @@ has none"). The cost of the 22 is not measured.
 
 Since ADR-0127 (step 2a) the HD and Pulse loaders do not write these codes: they build a
 `oag_mesh::mesh::Material` and `mesh/material/encode.rs` lowers it to the row (`just
-check-material-encoding`). 2048 and Omega (`rcs/psp2/`) still write them (step 2b).
+check-material-encoding`; it also covers the glow value and the `NO_AMBIENT`/`NO_SUN`/`EMISSIVE` lighting bits). 2048 and Omega (`rcs/psp2/`) still write them (step 2b).
 
 ## One material per draw
 

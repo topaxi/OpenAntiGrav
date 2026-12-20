@@ -20,7 +20,7 @@
 //! hash (`diffuse_normal_specular`, 37 paths, `emissive`'s own table of
 //! normal-map samplers) is a different program and is not read here.
 
-use crate::mesh::material::{Material, Surface, encode};
+use crate::mesh::material::{Glow, GlowSource, Material, Surface, encode};
 use std::sync::Arc;
 
 use oag_rcs::{rcsmaterial, rcsmodel};
@@ -162,7 +162,11 @@ pub(super) fn pad_ne(
             && scale > 0.0
             && scale < 8.0
         {
-            *value = super::glow::texel_glow(super::glow::Source::PadMask, channel, scale);
+            *value = encode::glow_value(&Material::of(Surface::Lit).glowing(Glow::Texel {
+                source: GlowSource::PadMask,
+                channel,
+                scale,
+            }));
         }
         if let Some(word) = packed.get_mut(slot) {
             // An object model's `emissive` reading gave the `_ne` picture an additive-second

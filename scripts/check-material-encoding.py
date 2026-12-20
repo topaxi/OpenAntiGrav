@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Only `mesh/material/encode.rs` writes a program code or a rate-lane code of a glow-table row.
+"""Only `mesh/material/encode.rs` writes a program code or a rate-lane code of a glow-table row,
+a texel-glow value, or the lighting bits (`NO_AMBIENT`, `NO_SUN`, `EMISSIVE`) of a slot word.
 
 ADR-0123 step 2a (ADR-0127): the loaders of Wipeout HD and Pulse describe a surface as a
 `Material` and `mesh::material::encode` lowers it, so a later move of that lowering behind the
@@ -16,11 +17,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SCANNED = ROOT / "crates/mesh/src/mesh"
-UNMOVED = ("rcs/psp2/",)
-EXEMPT = {"material/encode.rs", "emissive.rs"}
+UNMOVED = ("rcs/psp2/", "rcs/psp2.rs")
+EXEMPT = {"material/encode.rs", "emissive.rs", "vertex.rs"}
 FORBIDDEN = re.compile(
     r"(?<!-> )\bEmissive \{|\bprogram: \[|\bPROGRAM_[A-Z0-9_]+\b"
     r"|\b(?:ZONE_EXEMPT|REFLECTION|WINDOW_REFLECTION|HULL_OVERLAY)_RATE\b"
+    r"|\btexel_glow\b|\bslots::(?:NO_AMBIENT|NO_SUN|EMISSIVE)\b"
 )
 
 
@@ -42,7 +44,7 @@ def main() -> int:
             if FORBIDDEN.search(line):
                 bad.append(f"{rel}:{number}: {line.strip()}")
     if bad:
-        print("a program or rate-lane code outside mesh/material/encode.rs:")
+        print("a program, rate-lane, glow or lighting code outside mesh/material/encode.rs:")
         print("\n".join(bad))
         return 1
     print("material encoding: ok")

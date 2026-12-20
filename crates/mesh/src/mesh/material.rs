@@ -269,10 +269,77 @@ pub enum ZoneRole {
     Exempt,
 }
 
+/// Where a texel-sourced glow mask is read from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GlowSource {
+    /// The coverage alpha the shader already resolves for the surface.
+    Coverage,
+    /// The second texture's sample (the emissive picture, scrolled where the surface adds it).
+    Second,
+    /// The first texture's sample.
+    First,
+    /// The pad's third binding, the `_ne` mask.
+    PadMask,
+}
+
+/// What a surface writes into the scene target's alpha, which the bloom gates on
+/// (`docs/rendering/glow-mask.md`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Glow {
+    /// A constant in `0..=1` the program writes; `0` blooms nothing.
+    Constant(f32),
+    /// One channel of a texel times `scale`.
+    Texel {
+        source: GlowSource,
+        channel: u8,
+        scale: f32,
+    },
+}
+
+impl Glow {
+    /// Blooms nothing.
+    pub const NONE: Self = Self::Constant(0.0);
+}
+
+impl Default for Glow {
+    fn default() -> Self {
+        Self::NONE
+    }
+}
+
+/// Which of the light inputs a surface's program is fed. A program fed neither the constant
+/// ambient nor the sun is emissive (`slots::NO_AMBIENT`, `slots::NO_SUN`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Lighting {
+    /// The program takes `constantAmbientColour`.
+    pub ambient: bool,
+    /// The program takes the directional light.
+    pub sun: bool,
+    /// The chunk's `VertexColour1` is a factor on the light and not a sun mask.
+    pub colour_factor: bool,
+}
+
+impl Lighting {
+    /// Takes the ambient and the sun, with the vertex colour as the sun mask.
+    pub const LIT: Self = Self {
+        ambient: true,
+        sun: true,
+        colour_factor: false,
+    };
+}
+
+impl Default for Lighting {
+    fn default() -> Self {
+        Self::LIT
+    }
+}
+
 /// One surface.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Material {
     pub surface: Surface,
+    pub glow: Glow,
+    pub lighting: Lighting,
     /// The clock the row runs at, where its program takes one; `0` is still and `1` the
     /// scene's own clock.
     pub speed: f32,
@@ -286,6 +353,8 @@ impl Material {
     pub const fn of(surface: Surface) -> Self {
         Self {
             surface,
+            glow: Glow::NONE,
+            lighting: Lighting::LIT,
             speed: 0.0,
             reflection: Reflection::None,
             zone: ZoneRole::Graded,
@@ -303,6 +372,20 @@ impl Material {
     #[must_use]
     pub const fn reflecting(mut self, reflection: Reflection) -> Self {
         self.reflection = reflection;
+        self
+    }
+
+    /// The same surface writing `glow`.
+    #[must_use]
+    pub const fn glowing(mut self, glow: Glow) -> Self {
+        self.glow = glow;
+        self
+    }
+
+    /// The same surface fed `lighting`.
+    #[must_use]
+    pub const fn lit_by(mut self, lighting: Lighting) -> Self {
+        self.lighting = lighting;
         self
     }
 }
