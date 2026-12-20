@@ -460,7 +460,8 @@ fn every_wipeout_hd_craft_and_weapon_is_one_material_per_draw() {
             ) else {
                 continue;
             };
-            crate::model_digest::check(&format!("{path}@{spec}"), &model);
+            let archive = spec.rsplit('/').next().unwrap_or(spec);
+            crate::model_digest::check(&format!("{path}@{archive}"), &model);
             built += 1;
         }
     }

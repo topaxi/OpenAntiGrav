@@ -23,8 +23,22 @@ crate and a GPU crate. Step 2a is the next lane in ADR-0123's table.
    `ViewPlan` are untouched.
 3. **ADR-0123's rules for `Material` stand:** it lowers to exactly today's bytes, it has no
    per-title branch, and the shader does not change.
+4. **One deviation from ADR-0123 decision 2, which says "one function in `mesh_render/` turns it
+   into the slot word and table rows".** The lowering is one module in `oag-mesh`,
+   `mesh/material/encode.rs`, and `oag-mesh-render` keeps the upload. Why: the glow table is built
+   at load, shared by every family, deduplicated by row value and capped (`EMISSIVE_LIMIT`); a
+   family reads the rows laid so far back to route a vertex's coordinates while the model is still
+   being built; and `oag-render`'s start gantry and `oag-fx`'s hull overlay add to and clear the
+   same rows. A lowering in `oag-mesh-render` would need every caller that builds a `Model` to run
+   it, and those two to change. The rule it keeps: nothing but `encode.rs` writes a program code or a
+   rate-lane code in the HD and Pulse loaders (`just check-material-encoding`).
 
 ## Consequences
+
+`Model` still carries shader rows (`Model::emissive`) and slot words, not `Material`s. A second
+backend would need `Model` to hold the `Material`s and lower them itself: that is the open item
+for step 3 or later, not for 2a. Step 2b moves 2048 and Omega (`rcs/psp2/`, which the check does
+not scan yet) and the race's `PROGRAM_` lookups.
 
 Step 2a adds a `Material` vocabulary beside `Emissive` and the slot word, which the loaders write today. Until 2b, 2048 and Omega still write floats, so the engine has two ways of
 saying a program for a while; that is the cost of landing the steps one at a time.
