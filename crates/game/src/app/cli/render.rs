@@ -1,6 +1,6 @@
 //! Render settings for this run, over the saved profile.
 
-use oag_mesh::mesh_render::Anisotropy;
+use oag_mesh_render::mesh_render::Anisotropy;
 
 use super::extra;
 
@@ -25,9 +25,9 @@ pub(crate) struct RenderArgs {
     /// How far out a PSP `.vex` model keeps its finer texture levels:
     /// `original`, `high` or `maximum`, overriding
     /// `[render_profiles.<title>] texture_detail` for this run only (the file
-    /// on disk is not changed). See `oag_mesh::mesh_render::TextureDetail`.
+    /// on disk is not changed). See `oag_mesh_render::mesh_render::TextureDetail`.
     #[arg(long)]
-    pub(crate) texture_detail: Option<oag_mesh::mesh_render::TextureDetail>,
+    pub(crate) texture_detail: Option<oag_mesh_render::mesh_render::TextureDetail>,
 
     /// Where the PSP engine ribbons draw against the circuit's translucent
     /// surfaces: `original` or `over-floors`, overriding

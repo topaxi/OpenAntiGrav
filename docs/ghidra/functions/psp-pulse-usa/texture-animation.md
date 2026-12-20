@@ -403,7 +403,7 @@ it.
 authored blocks: `oag_vex::vex::mesh_tex_transforms` parses the
 per-material array, `TexTransform::sample` reproduces
 `TexAnim_UpdateTransform`'s wrap-divide-clamp-lerp, and
-`oag_mesh::mesh_render::TexAnims` samples every track of a model once a frame
+`oag_mesh_render::mesh_render::TexAnims` samples every track of a model once a frame
 into a uniform table that `mesh.wgsl` indexes per vertex. The name table stays
 as the record of the geometric survey and no longer draws anything - the two
 disagree, and the table was wrong: `col_display7_GLOW` is authored as a **U**

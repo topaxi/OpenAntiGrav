@@ -46,12 +46,13 @@ Older pages, and [`goals.md`](../overview/goals.md)'s scope table, use
 | `oag-bng-import` | `crates/bng-import` | Maps a BallisticNG Workshop track (`.wtrk`, read by `oag-ballisticng`) into `oag_trackfile::Track`: `read`, `header`, `workshop_id` and `choice`, the chosen mapping constants, each labelled chosen, not measured. Depends on `oag-ballisticng`, `oag-unity`, `oag-trackfile`, `oag-vex`, `oag-race` (one constant) and `oag-core`. `oag-raceplay` reaches the Unity layers only through it, behind its off-by-default `ballisticng` feature; `check-dependency-rules.py` lists it in `FORBIDDEN_FOR_GAMEPLAY`. [ADR-0062](adr/0062-unity-content-is-a-generic-reader-with-a-content-layer-on-top.md). |
 | `oag-trackfile` | `crates/trackfile` | This project's own custom-track format (glb plus TOML manifest) and the `Track` model every importer and exporter targets. Depends on `oag-vex` for the types, `gltf` (no `image`), `serde_json`, `serde`, `toml`. In the determinism scan; forbidden to gameplay crates. [ADR-0063](adr/0063-the-own-track-format-is-glb-plus-a-toml-manifest.md). |
 | `oag-tools` | `crates/tools` | Command line tools: `oag-unpack`, `oag-wad`. |
-| `oag-render` | `crates/render` | The wgpu renderer's scene: shadows, PVS placement, the track-ribbon builder, the gantry, the ghost and loading overlays and cameras. Owns no window, so the viewer and the game can each keep their own. Composes `oag-fx`, `oag-mesh`, `oag-post` and `oag-gpu`; callers import those directly, there are no re-exports. |
+| `oag-render` | `crates/render` | The wgpu renderer's scene: shadows, PVS placement, the track-ribbon builder, the gantry, the ghost and loading overlays and cameras. Owns no window, so the viewer and the game can each keep their own. Composes `oag-fx`, `oag-mesh-render`, `oag-post` and `oag-gpu`; callers import those directly, there are no re-exports. |
 | `oag-fx` | `crates/fx` | The renderer's visual effects: the `.pob` particle player (`psys`) and the collision-spark adapter, the exhaust, mist, clouds, the Leach beam, the screen flash, the cockpit view's hit static, the Cannon's quads and the hull overlays. Split out of `oag-render` on 2026-10-05; depends on `oag-mesh` for the vertex type and the format crates, never on `oag-render`, so the effects need no camera, shadow or PVS code (the one shared leaf, `hull_overlay::pulse`, moved with them). Nothing gameplay may depend on it. |
-| `oag-mesh` | `crates/mesh` | The mesh pipeline: `.vex` and `RCSMODEL` models decoded into one portable vertex and index buffer, the pipeline that draws them offscreen or into a surface, the orbit camera it frames them with, and the headless capture. Split out of `oag-render` on 2026-10-05; depends on `oag-gpu` and the format crates, never on `oag-render`, `oag-post` or a title package (dependency rule 3). Its `shine_pass` module holds the CPU half of the hull's extra pass, which `oag-livery` and `oag_render::shine` share. |
+| `oag-mesh` | `crates/mesh` | The data half of the mesh pipeline: `.vex` and `RCSMODEL` models decoded into one portable vertex and index buffer, and the orbit camera's math. Split out of `oag-render` on 2026-10-05; links no `wgpu` and no `oag-gpu` since 2026-12-20 ([ADR-0126](adr/0126-oag-mesh-splits-into-a-data-crate-and-a-gpu-crate.md)), and never depends on `oag-render`, `oag-post` or a title package (dependency rule 3). Its `shine_pass` module holds the CPU half of the hull's extra pass, which `oag-livery` and `oag_render::shine` share. |
+| `oag-mesh-render` | `crates/mesh-render` | The GPU half: the pipeline that draws an `oag-mesh` model offscreen or into a surface (`mesh_render`), the headless capture (`capture`), the mesh shaders (WESL, `build.rs`) and every test that draws. Depends on `oag-mesh` and `oag-gpu`, never on `oag-render`, `oag-post` or a title package (dependency rule 3). |
 | `oag-post` | `crates/post` | Post-processing between a scene and the surface: bloom (PSP, PS2, HD), the Omega tonemap, motion blur, SMAA, FXAA, FSR 1 and FSR 3, with the FSR 3 jitter sequence. Split out of `oag-render` on 2026-10-05; depends on `oag-gpu` only. |
 | `oag-shader-check` | `crates/shader-check` | A build-dependency only: links a crate's WESL, validates every final shader with `naga` (see "Shader validation at build time" below) and holds the WESL modules the render crates share under `shaders/` ([ADR-0060](adr/0060-every-render-crate-shader-is-wesl-with-one-shared-module-set.md)). Depends on `naga` and `wesl`, nothing in the workspace. |
-| `oag-gpu` | `crates/gpu` | The little the mesh pipeline and the post chain share and neither may own: the scene and velocity target formats, the `perf-probe` instrumentation, GPU timestamp timing and the persisted driver pipeline cache (`driver_cache`, `load-time.md`, "The persisted pipeline cache"; it depends on the `oag-io` leaf). It is what keeps `oag-mesh` and `oag-post` from depending on each other. |
+| `oag-gpu` | `crates/gpu` | The little the mesh pipeline's GPU half and the post chain share and neither may own: the scene and velocity target formats, the `perf-probe` instrumentation, GPU timestamp timing and the persisted driver pipeline cache (`driver_cache`, `load-time.md`, "The persisted pipeline cache"; it depends on the `oag-io` leaf). It is what keeps `oag-mesh-render` and `oag-post` from depending on each other. The scene store's curves (`SceneStore`) live in `oag-display`, which `oag-mesh`'s decoders can name without a GPU. |
 | `oag-view` | `crates/view` | wgpu asset viewer. The first crate with a window. |
 | `oag-assets` | `crates/assets` | Runtime asset access: a WAD read from a path or straight out of a disc image, by index, name or name hash. |
 | `oag-trace` | `crates/trace` | Trace capture and comparison against the original. |
@@ -80,7 +81,7 @@ Older pages, and [`goals.md`](../overview/goals.md)'s scope table, use
 | `oag-log` | `crates/log` | The binaries' log sink: the terminal as `env_logger` always built it, plus one appended, timestamped file with its own filter, pruned to seven days at startup. Plain data in; knows no game. `oag-game`, `oag-view` and `oag-trace` install it, the last two through `oag_log::tool`. |
 | `oag-music` | `crates/music` | Soundtrack reading and decoding: a title's music listing (declared, sniffed or Omega's Wwise states) and the ATRAC3+, ATRAC9, MP3 and Wwise decoders. `oag-sound` opens the source through its `Library` and calls it. |
 | `oag-sound` | `crates/sound` | What the game plays: soundtrack selection and the music playlist, the effect banks and cues, HD's authored mix, over the `oag-audio` mixer. Depends on neither `oag-game` nor a title package; the host supplies a `Library` (opens a source as a title, lists disc images) and, per tick, a plain-data `RaceFrame`. `oag-game` keeps `oag_game::sound`, which implements the first and builds the second from a `Race`. |
-| `oag-raceplay` | `crates/raceplay` | A race from load to finish line: `race::load`, the front-to-back tick (`Race`, `RaceSim`), the scene it draws, weapon visuals, scenery effects, the replay and ghost glue, what a race mod is and what a load mounts of it (`race_mods::mounting`, shared by the game and the server), plus what a race load reads with them (`catalogue`, `pilots`, `loader_log`, the `scoreboard` table and the track-panel assets). Renderer-coupled, so it sits above `oag-render`, `oag-fx`, `oag-mesh`, `oag-sound`, `oag-hud`, `oag-livery` and `oag-present` and below `oag-game`; classified in `NOT_TITLE_PACKAGES`, nothing gameplay-side may depend on it. It reaches nothing in `oag-game`: the host builds the loading screen's `Progress` from `LoadProgress`, and the headless capture path (`oag_game::race_capture`) stays behind because it composites the front end's overlays. |
+| `oag-raceplay` | `crates/raceplay` | A race from load to finish line: `race::load`, the front-to-back tick (`Race`, `RaceSim`), the scene it draws, weapon visuals, scenery effects, the replay and ghost glue, what a race mod is and what a load mounts of it (`race_mods::mounting`, shared by the game and the server), plus what a race load reads with them (`catalogue`, `pilots`, `loader_log`, the `scoreboard` table and the track-panel assets). Renderer-coupled, so it sits above `oag-render`, `oag-fx`, `oag-mesh-render`, `oag-mesh`, `oag-sound`, `oag-hud`, `oag-livery` and `oag-present` and below `oag-game`; classified in `NOT_TITLE_PACKAGES`, nothing gameplay-side may depend on it. It reaches nothing in `oag-game`: the host builds the loading screen's `Progress` from `LoadProgress`, and the headless capture path (`oag_game::race_capture`) stays behind because it composites the front end's overlays. |
 | `oag-source` | `crates/source` | Finding a title's disc image and opening it as whichever title it is: the image search path (`source`), `title::open_source`, downloadable content (`dlc`), a race's track and craft sources (`pair::SourcePair`) and the derived-cache directories (`cache`). Split out so the boot, `oag-sound`'s host and `oag-raceplay`'s load can all open a source without one depending on another. |
 | `oag-hud` | `crates/hud` | The in-race HUD and the sprite sheet: layout model, readouts, draw list. Extracted from `oag-game`; the two wgpu passes (`hud_overlay`, `hud_countdown`) stay behind because they need `oag-game`'s `Renderer`. Classified in `NOT_TITLE_PACKAGES` - it reads titles and depends on `oag-race`, and nothing gameplay-side may depend on it. |
 | `oag-ui` | `crates/ui` | The front end: boot movies, menus, the HUD's font, the strings a screen draws. Extracted from `oag-game` the same way `oag-display` was; `oag-game`'s own `render.rs` rasterises the `Draw` list it emits. Classified in `NOT_TITLE_PACKAGES` rather than `GAMEPLAY_CRATES` - menus draw, so it may link a renderer, which is exactly what nothing gameplay-side may ever do. |
@@ -213,14 +214,14 @@ Two rules, both enforceable:
 **wgpu coupling may only shrink** (decided 2026-12-13, ahead of an engine-owned
 render interface, proposed in [ADR-0123](adr/0123-the-engine-owns-what-is-drawn-and-wgpu-draws-it.md)). `just check-wgpu-reach` (`scripts/check-wgpu-reach.py`) holds
 a frozen count per crate in `BASELINE`. Only the crates with a row (`oag-gpu`,
-`oag-render`, `oag-mesh`, `oag-fx`, `oag-post`, `oag-present`, `oag-raceplay`,
+`oag-render`, `oag-mesh-render`, `oag-fx`, `oag-post`, `oag-present`, `oag-raceplay`,
 `oag-game`, `oag-view`) may declare a wgpu or `wgpu-*` dependency, never renamed.
 Counted, in every `.rs` file of a crate (tests, examples and `build.rs`
 included) with comments and strings dropped: each `wgpu::` path, each name a
 `use` takes from wgpu, and each later bare mention of that name in the file. A
 crate over its row fails, one under it fails until the row is lowered, and a
 crate with no row may have none. Glob imports from wgpu, aliases of the crate
-and `pub use` of wgpu are refused. The count is a proxy: a method call on a wgpu
+and `pub use` of wgpu are refused. `oag-mesh`, the data half of the mesh pipeline, has no row and so a ceiling of zero ([ADR-0126](adr/0126-oag-mesh-splits-into-a-data-crate-and-a-gpu-crate.md)). The count is a proxy: a method call on a wgpu
 value adds nothing.
 
 `oag-render` arrived early too, for the same kind of reason: the only 3D renderer
@@ -274,7 +275,7 @@ statistics), with no `RaceView` at all, and every tick runs the way
 `cfg!(feature = "view") && !quiet`). `Outcome` is the same struct in both builds
 and, like the speed-plan job beside it, is in neither `RaceSim::state_hash` nor
 `Race::snapshot_sim`. `oag-render`, `oag-fx`,
-`oag-gpu`, `oag-hud`, `oag-input`, `oag-livery`, `oag-mesh`, `oag-post`,
+`oag-gpu`, `oag-hud`, `oag-input`, `oag-livery`, `oag-mesh`, `oag-mesh-render`, `oag-post`,
 `oag-present`, `oag-sound`, `oag-ui`, `oag-ui-screens`, `wgpu`, `winit` and
 `bytemuck` are optional and come only with `view`.
 
@@ -378,7 +379,7 @@ before.
 Two kinds of test do not go through the helper and take the driver's default
 adapter, which on a laptop is the discrete GPU: a test that spawns `oag-game`
 (the binary's `adapter::choose` asks wgpu for its default pick) and a test that
-calls `capture_pixels_from`, `capture_pixels_through` or `capture_from` in `oag-mesh`. Those are the
+calls `capture_pixels_from`, `capture_pixels_through` or `capture_from` in `oag-mesh-render`. Those are the
 `gpu-vram` test group below.
 
 ## Test groups: the `gpu-vram` cap (2026-11-05)
@@ -1207,7 +1208,7 @@ never a normal one) now makes the build the first place a shader is checked.
   writes the artifact. `check_dir("src", &[..])` walks a directory for `*.wgsl`,
   so a new shader is covered without a list to forget. These crates call it,
   and keep every shader but the screen-filter presets as WESL under `shaders/`
-  (`link_each` for one artifact per module): `oag-mesh`, `oag-post`, `oag-fx`,
+  (`link_each` for one artifact per module): `oag-mesh-render`, `oag-post`, `oag-fx`,
   `oag-render`, `oag-present`, `oag-view` and `oag-game`.
 - **Shared modules** live in `crates/shader-check/shaders/` and are imported as
   the package `oag_shaders` (`import oag_shaders::fullscreen::fullscreen_triangle;`):

@@ -12,7 +12,7 @@ use oag_core::math::camera::perspective;
 use oag_fx::psys::Pipeline;
 use oag_fx::psys::sprite::{Sheet, Sprite};
 use oag_mesh::mesh::GpuVertex;
-use oag_mesh::mesh_render::Velocity;
+use oag_mesh_render::mesh_render::Velocity;
 
 const SIZE: u32 = 8;
 
@@ -52,7 +52,7 @@ fn centre_red(underlay: [f32; 4], alpha: [f32; 4], additive: [f32; 4]) -> Option
     let mut pipeline = Pipeline::new(
         &device,
         format,
-        oag_gpu::formats::SceneStore::Computed,
+        oag_display::scene_store::SceneStore::Computed,
         1,
         Velocity::None,
     );

@@ -298,7 +298,7 @@ against the race clock would blink it roughly 4.6 times through a 272-tick count
 duration nothing here measured.
 
 **Rendered through a new, dedicated pass** (`crates/game/src/hud_countdown.rs`,
-`oag_mesh::mesh_render::write_uniforms_raw` added for it), reusing the generic
+`oag_mesh_render::mesh_render::write_uniforms_raw` added for it), reusing the generic
 `TexAnims`/`NodeAnims` playback `start-gantry.md` already said needed no new mechanism -
 true here too, once the actual bug was found. **The bug, worth recording because it will
 recur**: an orthographic projection built by mirroring `top`/`bottom` to get "HUD-pixel

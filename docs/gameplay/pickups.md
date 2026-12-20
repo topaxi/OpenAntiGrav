@@ -186,7 +186,7 @@ wins because Omega's `zone_1` to `zone_4` draw their **speed** pads on
 `weapon_pads.rcsmaterial`. A census of every `track*.rcsmodel` of Omega and the
 2048 base package found no other case (Omega Vineta K's 7 weapon pad submeshes
 match its 7 trigger volumes). Ground truth:
-`crates/mesh/tests/psp2_circuit_pads_ground_truth.rs`,
+`crates/mesh-render/tests/psp2_circuit_pads_ground_truth.rs`,
 `crates/raceplay/tests/zone_weapon_pads_ground_truth.rs`.
 
 Neither 2048's nor Omega's executable was read for this: the rule is

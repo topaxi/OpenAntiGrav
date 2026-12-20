@@ -2,7 +2,7 @@
 //! and whether the machine offers the row at all.
 //!
 //! The row is hardware's, not a platform's: it is shown on a device that cannot
-//! sample BC and can sample ASTC (`oag_mesh::mesh_render::astc::takes_astc`), on
+//! sample BC and can sample ASTC (`oag_mesh_render::mesh_render::astc::takes_astc`), on
 //! any operating system, and hidden on every other device, where the setting is
 //! inert (`docs/rendering/texture-compression.md`, "The setting").
 
@@ -18,10 +18,10 @@ pub const SETTING: &str = "graphics.texture_compression";
 /// under the user's cache directory, `original` closes it.
 ///
 /// Runs before any device exists, so `auto` is not resolved here: an open cache is only used
-/// on a device that takes ASTC (`oag_mesh::mesh_render::astc::active_for`).
+/// on a device that takes ASTC (`oag_mesh_render::mesh_render::astc::active_for`).
 pub fn apply(compression: TextureCompression) {
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
-    oag_mesh::mesh_render::astc::configure(match compression {
+    oag_mesh_render::mesh_render::astc::configure(match compression {
         TextureCompression::Original => None,
         TextureCompression::Auto | TextureCompression::Astc => Some((
             oag_source::cache::default_texture_cache_dir(),
@@ -38,7 +38,7 @@ pub fn apply(compression: TextureCompression) {
 pub fn report_load() {
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
     {
-        let tally = oag_mesh::mesh_render::astc::take_tally();
+        let tally = oag_mesh_render::mesh_render::astc::take_tally();
         if tally.hits + tally.misses > 0 {
             log::debug!(
                 "astc: {} texture(s) uploaded as ASTC 4x4 from the cache ({:.1} MiB), {} as RGBA8 \
@@ -53,7 +53,7 @@ pub fn report_load() {
 }
 
 /// Whether the row is kept, from what the device said: `offered` is
-/// `oag_mesh::mesh_render::astc::offered`, `None` before any device was asked for.
+/// `oag_mesh_render::mesh_render::astc::offered`, `None` before any device was asked for.
 /// Kept while unknown, so a menu built before the device (a boot's) is trimmed once
 /// the device is up ([`trim_row`]).
 #[must_use]
@@ -65,7 +65,7 @@ pub fn row_kept(offered: Option<bool>) -> bool {
 #[must_use]
 pub fn offered() -> Option<bool> {
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
-    return oag_mesh::mesh_render::astc::offered();
+    return oag_mesh_render::mesh_render::astc::offered();
     #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
     Some(false)
 }
@@ -86,7 +86,7 @@ mod tests {
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
     #[test]
     fn auto_and_astc_re_encode_only_without_bc_and_original_never_does() {
-        use oag_mesh::mesh_render::astc::active_for;
+        use oag_mesh_render::mesh_render::astc::active_for;
         let bc = wgpu::Features::TEXTURE_COMPRESSION_BC;
         let astc = wgpu::Features::TEXTURE_COMPRESSION_ASTC;
         let devices = [wgpu::Features::empty(), bc, astc, bc | astc];

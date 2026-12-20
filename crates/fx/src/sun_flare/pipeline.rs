@@ -7,7 +7,7 @@
 //! own history.
 
 use super::{Atlas, Kind, MAX_QUADS, MAX_SPRITES, Occlusion, Placement, Setup, Texture};
-use oag_mesh::mesh_render::fragment_options;
+use oag_mesh_render::mesh_render::fragment_options;
 use wgpu::util::DeviceExt;
 
 /// Floats per vertex: position, stretch, uv, split, rgb, then kind and texture as bits.
@@ -171,7 +171,7 @@ impl Pipeline {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         format: wgpu::TextureFormat,
-        store: oag_gpu::formats::SceneStore,
+        store: oag_display::scene_store::SceneStore,
         multisampled: bool,
         setup: &Setup,
     ) -> Option<Self> {

@@ -2603,7 +2603,7 @@ under clamp and shows the banner's hexagon pattern under wrap (2,611 px of the f
 per-circuit because only some circuits' quads tile.
 
 **Implemented:** `oag_title::adverts::Adverts::wrap` (HD `true`, measured; Pulse `true` since the Pulse gantry-card lane, chosen, not measured; was `false`),
-carried on `Card`, `set_albedo` and `oag_mesh::mesh_render::card_material`. Tests: `hd_points_every_served_placeholder_at_its_card`
+carried on `Card`, `set_albedo` and `oag_mesh_render::mesh_render::card_material`. Tests: `hd_points_every_served_placeholder_at_its_card`
 asserts every served placeholder is bound wrapping, the two Pulse variants assert none is.
 
 **Blur from minification, not fixed (and not a difference).** The centre board is about 290-385 px wide for 512 texels at the far

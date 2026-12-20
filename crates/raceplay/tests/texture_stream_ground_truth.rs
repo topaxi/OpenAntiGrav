@@ -199,7 +199,7 @@ fn talons_junction_floor_goes_up_whole_on_the_renderers_own_device() {
         return;
     };
     let (device, queue) = pollster::block_on(adapter.request_device(
-        &oag_mesh::mesh_render::device_descriptor("talon floor", &adapter),
+        &oag_mesh_render::mesh_render::device_descriptor("talon floor", &adapter),
     ))
     .expect("requesting the device");
     let limit = device.limits().max_texture_dimension_2d;

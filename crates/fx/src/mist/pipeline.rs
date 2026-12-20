@@ -1,7 +1,7 @@
 //! The mist's draw: two textured screen quads, additive, colour only.
 
 use crate::exhaust::FlareTexture;
-use oag_mesh::mesh_render::{DEPTH_FORMAT, Velocity, fragment_options};
+use oag_mesh_render::mesh_render::{DEPTH_FORMAT, Velocity, fragment_options};
 
 /// Two quads of two triangles each.
 const VERTICES: usize = 12;
@@ -67,8 +67,8 @@ impl Pipeline {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         format: wgpu::TextureFormat,
-        // What the scene target stores - see `oag_gpu::formats::SceneStore`.
-        store: oag_gpu::formats::SceneStore,
+        // What the scene target stores - see `oag_display::scene_store::SceneStore`.
+        store: oag_display::scene_store::SceneStore,
         texture: &FlareTexture,
         sample_count: u32,
         velocity: Velocity,

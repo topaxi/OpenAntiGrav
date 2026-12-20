@@ -461,7 +461,7 @@ grid (15), which WebGPU refuses for a compressed texture. Cubemaps take the
 
 Implemented as `oag_mesh::mesh::Texels`, chosen in
 `oag_mesh::mesh::rcs::skin::blocks` and uploaded by
-`oag_mesh::mesh_render::texture::upload`.
+`oag_mesh_render::mesh_render::texture::upload`.
 
 ## What this was read for
 

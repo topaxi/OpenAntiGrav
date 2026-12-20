@@ -160,7 +160,7 @@ pub(super) fn shell(
     team: &str,
     ship_dir: &str,
     wanted: bool,
-    store: oag_gpu::formats::SceneStore,
+    store: oag_display::scene_store::SceneStore,
     report: &mut Vec<String>,
 ) -> Option<oag_mesh::mesh::Model> {
     if !wanted {

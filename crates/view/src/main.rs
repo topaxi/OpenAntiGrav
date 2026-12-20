@@ -31,8 +31,8 @@ use std::sync::Arc;
 // here is the viewer: the CLI, the window and the texture browser.
 use oag_assets::Archive;
 use oag_mesh::mesh;
-use oag_mesh::mesh_render;
-use oag_mesh::mesh_render::Anisotropy;
+use oag_mesh_render::mesh_render;
+use oag_mesh_render::mesh_render::Anisotropy;
 use oag_render::{collision, track};
 use oag_vex::vex;
 
@@ -928,7 +928,7 @@ impl Renderer {
         .context("no suitable GPU adapter (is a Vulkan driver installed?)")?;
 
         let (device, queue) = pollster::block_on(adapter.request_device(
-            &oag_mesh::mesh_render::device_descriptor("oag-view", &adapter),
+            &oag_mesh_render::mesh_render::device_descriptor("oag-view", &adapter),
         ))
         .context("requesting the device")?;
 

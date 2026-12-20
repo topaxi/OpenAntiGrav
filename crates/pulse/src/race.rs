@@ -313,7 +313,7 @@ pub const DEFAULT_TRACK: &str = r"Data\Environments\16_Track\track.vex";
 
 /// The circuits whose sea `enhanced` water draws on, and the embedded texture each draws it
 /// on (`oag_title::water`). By name, from a census of every circuit's batches
-/// (`crates/mesh/tests/enhanced_water_ground_truth.rs`) and each confirmed on a frame
+/// (`crates/mesh-render/tests/enhanced_water_ground_truth.rs`) and each confirmed on a frame
 /// (`docs/rendering/water.md`, "Enhanced"). Moa Therma (`03_Track`) and Fort Gale
 /// (`14_Track`) bind `NewSeaTest`, `06_Track` binds `sea`, `16_Track` binds `water`.
 pub const WATER_CIRCUITS: &[oag_title::water::Circuit] = &[

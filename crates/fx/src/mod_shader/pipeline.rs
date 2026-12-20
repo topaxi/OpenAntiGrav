@@ -4,7 +4,7 @@
 use std::ops::Range;
 
 use oag_mesh::mesh::GpuVertex;
-use oag_mesh::mesh_render::{DEPTH_FORMAT, Velocity, fragment_options};
+use oag_mesh_render::mesh_render::{DEPTH_FORMAT, Velocity, fragment_options};
 
 use super::{Blend, Compiled, MAX_PARAMS};
 
@@ -262,7 +262,7 @@ fn state(blend: Blend) -> wgpu::BlendState {
 #[derive(Debug, Clone, Copy)]
 struct Pass {
     format: wgpu::TextureFormat,
-    store: oag_gpu::formats::SceneStore,
+    store: oag_display::scene_store::SceneStore,
     sample_count: u32,
     velocity: Velocity,
 }
@@ -358,7 +358,7 @@ impl Stage {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         format: wgpu::TextureFormat,
-        store: oag_gpu::formats::SceneStore,
+        store: oag_display::scene_store::SceneStore,
         sample_count: u32,
         velocity: Velocity,
         shaders: &[Option<Shader>],

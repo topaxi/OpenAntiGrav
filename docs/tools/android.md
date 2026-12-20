@@ -893,7 +893,7 @@ pass on the GPU (4.8 to 2.1 ms) and moves the frame by 1 to 2 ms at most. **The 
 - **Memory.** HD holds 2.96 GB of GPU memory against Pulse's 0.47 GB, on a 7 GiB phone, while `dumpsys meminfo` shows
   1.2 GB PSS (the GPU's share is in neither the PSS nor the `Graphics` row, which read 21.5 to 51.6 MB). Mali has no
   `TEXTURE_COMPRESSION_BC`, so HD's DXT textures are decoded back to RGBA8 on upload
-  (`oag_mesh::mesh_render::texture::upload`, whose own comment prices block-compressed binding at about 250 MiB in a race on a
+  (`oag_mesh_render::mesh_render::texture::upload`, whose own comment prices block-compressed binding at about 250 MiB in a race on a
   desktop). That is the likely source and was not isolated.
 
 ### Thermal throttling (Pulse defaults, the run that began at thermal status 0: AP 37.5 C, skin 35.6 C)

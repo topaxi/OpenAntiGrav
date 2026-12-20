@@ -14,7 +14,7 @@
 //! Modules:
 //!
 //! - `oag_mesh::mesh` decodes a `.vex` model into one portable vertex and index
-//!   buffer, and `oag_mesh::mesh_render` is the pipeline that draws it; both live
+//!   buffer, and `oag_mesh_render::mesh_render` is the pipeline that draws it; both live
 //!   in `oag-mesh`, as `oag-post` holds the post-processing chain and `oag-gpu`
 //!   what the two share.
 //! - [`exhaust`] is the ship's engine flare: the recovered state machine, and the

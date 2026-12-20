@@ -183,7 +183,7 @@ fn the_zone_dome_takes_the_stages_horizon_and_zenith_colours() {
         .sky_zenith_colour
         .expect("Sub Venom authors a zenith");
     assert_ne!(horizon, zenith);
-    let store = oag_gpu::formats::SceneStore::Encoded;
+    let store = oag_display::scene_store::SceneStore::Encoded;
     let mut out = Vec::new();
     oag_mesh::mesh::sky_cube::shade_zone_dome(&sky.vertices, horizon, zenith, store, &mut out);
     let byte = |c: f32| store.texel_encode((c * 255.0).trunc() / 255.0);

@@ -117,7 +117,7 @@ fn yellow([r, g, b]: [u8; 3]) -> bool {
 // One test per frame: each claim reads one frame, and one `oag-game` run per
 // test lets the four runs share the `gpu-vram` group instead of queueing in one
 // test. Warm pixels (yellow to white) of 522,240, measured 2026-10-22 on HD's
-// encoded scene store (`oag_gpu::formats::SceneStore::Encoded`), where the
+// encoded scene store (`oag_display::scene_store::SceneStore::Encoded`), where the
 // stacked additive rings add encoded values and burn through to white, so a
 // yellow-only count no longer sees them. Before the blast: 4,920. The fireball
 // at 0.67 s: 20,582 drawn (26,688 before its taps were decoded, 2026-10-26),

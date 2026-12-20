@@ -332,7 +332,7 @@ Anulpha Pass 18 (2048) and 11 (Omega), Ubermall 10 and 11, Amphiseum 6 and 15,
 Modesto Heights 4 and 7, Tech de Ra 3 and 5, Moa Therma 3 and 7-9, Vineta K 2
 and 6, Sol 2 1 and 1, Chenghou 0 and 2; **0 on every 2048 circuit of its own** (and Altima's frames are byte-identical on main and this branch, on 2048 and on Omega),
 which is the guard that nothing switched on beyond the families checked.
-`crates/mesh/tests/psp2_glow_ground_truth.rs` pins Anulpha Pass on both titles.
+`crates/mesh-render/tests/psp2_glow_ground_truth.rs` pins Anulpha Pass on both titles.
 
 **Checked, differs:** 2048's `mr_uvanim_em_*`, `cf_chenghou_sign*`, `nr_twinblend`
 and the like declare `time` and author no HD rate hash, so their constants are
@@ -355,7 +355,7 @@ Both flipbook and `TimeScaler`-alone need a decoded instruction stream, which
 reach Omega through the same plan; Omega's `scrollingalpha` `V_Offset` is on no
 circuit material (weapons and muzzle flash only), as on HD.
 
-`crates/mesh/tests/psp2_glow_ground_truth.rs` holds what the build does with
+`crates/mesh-render/tests/psp2_glow_ground_truth.rs` holds what the build does with
 `arena`'s three glow layers (rates `0.05`, `1.0`, `3.0`) and two plain scrolls
 (`0.3`), and `altima`'s twelve plain scrolls.
 
@@ -545,7 +545,7 @@ act on the composite only; the floor's own normal map and `shadowMap`/`occlusion
 `>= 2` and `< 0` tests moved to `>= 1.5` and `< -0.5` in `shade.wesl`: a vertex-lit surface
 occluded to within a byte of `2.0` flipped between the two readings pixel by pixel and drew the
 sun at full strength (Altima's banners, shore and cliffs, Park's signs;
-`crates/mesh/tests/psp2_nova_sun_mask_smooth.rs`, `docs/rendering/water.md` Open 4a). Omega:
+`crates/mesh-render/tests/psp2_nova_sun_mask_smooth.rs`, `docs/rendering/water.md` Open 4a). Omega:
 pixel-identical on Altima, since the `2 + mask` marker is set by the Vita reader only.
 
 **Against Omega:** the lightmapped law is *ported* (shared `with_nova_prelit` path, power held at
@@ -1042,7 +1042,7 @@ one frame after it is written. Region means over frames 13-23 (before) and 26-31
   [engine-light.md](../ghidra/functions/vita-2048-eu-v104/engine-light.md) (`EngineFlare_SubmitVertexLight`: base `(40, 10, 4)` times `1 + gain * blend`,
   a red-orange of hue 1 : 0.25 : 0.1, the hue of the excess above). Ours already computes that light per vertex (`in.spu_light`, mean `(0.387, 0.066, 0.014)` over
   the 109,423 road pixels, hue 1 : 0.17 : 0.04) and adds it on the general path, but the program-40 branch of `shade.wesl` built `authored = prelit_road + sun_road` and
-  dropped it. **Wired:** `authored = prelit_road + sun_road + spu` (`crates/mesh/shaders/shade.wesl`).
+  dropped it. **Wired:** `authored = prelit_road + sun_road + spu` (`crates/mesh-render/shaders/shade.wesl`).
   Not shown: which permutation the engine selects per draw (the road takes #22 when a light is bound is the reading that fits, and the draw's program was not captured:
   RenderDoc is not installed on this machine, `scripts/vita3k-rdc-passes.py` could not run).
 

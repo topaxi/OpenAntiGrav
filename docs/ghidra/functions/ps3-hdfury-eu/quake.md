@@ -134,11 +134,11 @@ frames read at the HUD clock, the wave leaving a craft that stands on the grid.
   blob of grey puffs. **Inherited from Pulse, matched to the film by eye**: a band as wide as the
   road, as bright, at the same speed; HD's own `ParticleSystem_EmitLine` is not read, so the law is
   not a measurement of HD. No confidence score.
-- **The road** - `GpuVertex::quake`, `Scene::quake` and `crates/mesh/shaders/quake.wesl`: the
+- **The road** - `GpuVertex::quake`, `Scene::quake` and `crates/mesh-render/shaders/quake.wesl`: the
   program above, for the surfaces of materials that ship a `StaticQuake` row (2048 and Omega:
   the shapes the original flags as road, "Which chunks lift"), fed the two edge
   points the particle wave already rides, the track's up there, `oag_render::ripple::amplitude(age)`
-  and `A.w = 60`. Ground truth: `crates/mesh/tests/hd_quake_lift.rs` (the GPU against the
+  and `A.w = 60`. Ground truth: `crates/mesh-render/tests/hd_quake_lift.rs` (the GPU against the
   program's own arithmetic, one marked and one unmarked triangle, amplitude zero the identity) and
   `crates/raceplay/tests/quake_orientation_ground_truth.rs` (the flag on Talon's Junction's draws, and on
   none of Pulse's).

@@ -8,7 +8,7 @@ use std::time::Duration;
 use anyhow::{Context, Result};
 use log::{debug, warn};
 use oag_hud::sprite::Sheet;
-use oag_mesh::mesh_render::{Anisotropy, KeptBuildCache};
+use oag_mesh_render::mesh_render::{Anisotropy, KeptBuildCache};
 use oag_ui_screens::picker::slideshow::Slideshow;
 use oag_ui_screens::picker::{self, Picker};
 

@@ -237,7 +237,7 @@ the tone keys) and `ship_selects_hull_is_as_bright_as_the_original_on_both_paths
 `the_exposure_function_is_the_scale_the_resolve_applies` (`oag_post`) holds the function to the resolve pass.
 
 **Still open**, as in "The frame check": the left of the box and the darkest pixels read brighter in the original
-(the parameter 8 reflection, `Ambient false direction`, which `oag_mesh::mesh_render::Light` has no field for, or
+(the parameter 8 reflection, `Ambient false direction`, which `oag_mesh_render::mesh_render::Light` has no field for, or
 the front end's bloom); the `+ bloom` summand of the resolve is not exposure-scaled and the preview draws after the
 chain, so the hull gets none; `iblScalePower`'s value. The HD style's frame is unmeasured (adapted luma taken at the clamp, no HD-style disc frame seen).
 

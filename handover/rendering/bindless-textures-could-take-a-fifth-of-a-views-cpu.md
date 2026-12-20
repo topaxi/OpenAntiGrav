@@ -16,7 +16,7 @@ Related: [wgpu-levers-for-per-view-cpu-none-used-yet.md](wgpu-levers-for-per-vie
 
 Landed: on a device with `TEXTURE_BINDING_ARRAY`, `PARTIALLY_BOUND_BINDING_ARRAY` and `IMMEDIATES`,
 every race drawable binds group 1 once (its distinct textures and samplers as binding arrays) and
-each draw pushes its slot's five indices as immediates (`oag_mesh::mesh_render::bindless`). One WESL
+each draw pushes its slot's five indices as immediates (`oag_mesh_render::mesh_render::bindless`). One WESL
 source with a `bindless` feature; the default `mesh.wgsl` is byte-identical to before, and the web,
 GL and featureless devices draw exactly as before. `OAG_BINDLESS=0` selects the per-slot path on one
 binary. NVIDIA 2h: the second view's `finish` Pulse 208 to 124 us, HD 283 to 160, Pure 138 to 88;

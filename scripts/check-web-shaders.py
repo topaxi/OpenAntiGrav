@@ -14,7 +14,7 @@ on each module and fails on any `getCompilationInfo()` message of type `error`,
 printing the module, the line and the function it is in. See docs/tools/web.md,
 "Shaders".
 
-The modules are the build scripts' artifacts (`$OUT_DIR/*.wgsl` of oag-mesh,
+The modules are the build scripts' artifacts (`$OUT_DIR/*.wgsl` of oag-mesh-render,
 oag-fx, oag-post, oag-render, oag-present and oag-game, located through
 `cargo check --message-format=json`, so no stale build directory is read) plus
 the five built-in screen filters, which `oag-post` joins at run time
@@ -66,7 +66,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # web build never creates.
 NATIVE_ONLY = "enable wgpu_binding_array;"
 
-PACKAGES = ["oag-mesh", "oag-fx", "oag-post", "oag-render", "oag-present", "oag-game"]
+PACKAGES = ["oag-mesh-render", "oag-fx", "oag-post", "oag-render", "oag-present", "oag-game"]
 
 CHROMIUM_CANDIDATES = [
     "chromium",
@@ -135,13 +135,13 @@ def collect_modules(build: bool) -> dict[str, str]:
         message = json.loads(line)
         if message.get("reason") != "build-script-executed":
             continue
-        # `package_id` is `path+file:///...#oag-mesh@0.1.0` or `... oag-mesh 0.1.0 (...)`.
-        found = re.search(r"(oag-[a-z0-9]+)", message["package_id"].split("#")[-1])
+        # `package_id` is `path+file:///...#oag-mesh-render@0.1.0` or `... oag-mesh-render 0.1.0 (...)`.
+        found = re.search(r"(oag-[a-z0-9-]+?)(?:[@ ]|$)", message["package_id"].split("#")[-1])
         if not found or found.group(1) not in wanted:
             continue
         for artifact in sorted(Path(message["out_dir"]).glob("*.wgsl")):
             text = artifact.read_text()
-            # A native-only variant (oag-mesh's `mesh_bindless`, binding arrays): built for
+            # A native-only variant (oag-mesh-render's `mesh_bindless`, binding arrays): built for
             # a device feature WebGPU does not have, so never handed to the browser.
             if NATIVE_ONLY in text:
                 print(f"check-web-shaders: {found.group(1)}/{artifact.name} is native only, skipped")

@@ -123,12 +123,12 @@ pub(super) fn store(
     hd: Option<&oag_post::hd_bloom::Chain>,
     omega: Option<&oag_post::omega_tonemap::Chain>,
     wo: bool,
-) -> oag_gpu::formats::SceneStore {
+) -> oag_display::scene_store::SceneStore {
     match (hd, omega) {
         (Some(hd), _) => hd.store(),
         (None, Some(omega)) => omega.store(),
-        (None, None) if wo => oag_gpu::formats::SceneStore::Squared,
-        (None, None) => oag_gpu::formats::SceneStore::Computed,
+        (None, None) if wo => oag_display::scene_store::SceneStore::Squared,
+        (None, None) => oag_display::scene_store::SceneStore::Computed,
     }
 }
 
@@ -151,8 +151,8 @@ impl Scene {
         }
     }
 
-    /// What the scene target stores - see `oag_gpu::formats::SceneStore`.
-    pub(crate) fn store(&self) -> oag_gpu::formats::SceneStore {
+    /// What the scene target stores - see `oag_display::scene_store::SceneStore`.
+    pub(crate) fn store(&self) -> oag_display::scene_store::SceneStore {
         store(self.hd.as_ref(), self.omega.as_ref(), self.wo.is_some())
     }
 

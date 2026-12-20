@@ -93,7 +93,7 @@ fn weapon_pad_chunks_leave_the_circuit_model_and_land_in_their_own() {
         &vex_data,
         &model_blob,
         &mut |path| archive_cache::read(&spec, path),
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
     )
     .expect("build_scene decodes talons_junction");
     println!("{}", report.describe());
@@ -103,7 +103,7 @@ fn weapon_pad_chunks_leave_the_circuit_model_and_land_in_their_own() {
         &vex_data,
         &model_blob,
         &mut |path| archive_cache::read(&spec, path),
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
     )
     .expect("build_weapon_pads decodes talons_junction");
     println!("{}", pad_report.describe());
@@ -180,7 +180,7 @@ fn speedup_pads_with_no_addressed_chunk_report_the_world_pass_chunks() {
         &vex_data,
         &model_blob,
         &mut |path| archive_cache::read(&spec, path),
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
     )
     .expect("build_pads decodes talons_junction");
     println!("{}", report.describe());
@@ -199,7 +199,7 @@ fn speedup_pads_with_no_addressed_chunk_report_the_world_pass_chunks() {
         &vex_data,
         &model_blob,
         &mut |path| archive_cache::read(&spec, path),
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
     )
     .expect("build_scene decodes talons_junction");
     let drawn: std::collections::BTreeSet<u32> = [

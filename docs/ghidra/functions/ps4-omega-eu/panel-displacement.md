@@ -439,7 +439,7 @@ base name.
 2026-11-16. `oag_mesh::mesh::rcs::psp2::panel_map` admits both families by name and the four
 `Reflectivity*` parameters (PS4, with the material's normal map bound, since the march needs the
 tangent frame) and carries the law's numbers in three glow-table entries of mode 15
-(`PROGRAM_PANEL_MAP`); `crates/mesh/shaders/panel.wesl` is the march, `shade.wesl` the rest.
+(`PROGRAM_PANEL_MAP`); `crates/mesh-render/shaders/panel.wesl` is the march, `shade.wesl` the rest.
 Bindings: the normal map third, `EmissiveMap` fourth, the panel map fifth as one half-float
 channel (`BlockFormat::R16Float`, decoded by `oag_texture::gnf::Texture::half_floats`),
 `ReflectionMask` sixth on `_mask`. `psp2::sky_reflection` reads `skyCube.gnf` beside a PS4
@@ -519,9 +519,9 @@ what is left is the sheen's magnitude and colour (a missing weight on the sheen 
 the sheen is added to), not one of the three suspects.
 
 Tests: `crates/texture/tests/omega_gnf_ground_truth.rs` (the two decoders against the disc),
-`crates/mesh/tests/omega_panel_map_ground_truth.rs` (Sol's build: every panel vertex carries the
+`crates/mesh-render/tests/omega_panel_map_ground_truth.rs` (Sol's build: every panel vertex carries the
 entries with Sol's authored values, the panel map binds as a half float, the skycube carries the
-four-level map), `crates/mesh/tests/omega_panel_map_lit_path.rs` (a GPU pixel test that fails
+four-level map), `crates/mesh-render/tests/omega_panel_map_lit_path.rs` (a GPU pixel test that fails
 with the march, the reflection weight or the emissive dropped). HD and 2048 frames are unchanged
 to the pixel (`hd-race/talons-pack`, `2048-vita/anulpha-pass`).
 

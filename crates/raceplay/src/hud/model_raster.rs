@@ -89,7 +89,7 @@ pub(super) fn raster(model: &Model, seconds: f32) -> Option<Raster> {
     if tw == 0 || th == 0 || model.indices.len() < 3 {
         return None;
     }
-    let tracks = oag_mesh::mesh_render::TexAnims::sample(model, seconds);
+    let tracks = oag_mesh_render::mesh_render::TexAnims::sample(model, seconds);
 
     let mut min = [f32::MAX; 2];
     let mut max = [f32::MIN; 2];
@@ -141,7 +141,7 @@ pub(super) fn raster(model: &Model, seconds: f32) -> Option<Raster> {
 fn fill_draw(
     model: &Model,
     draw: &DrawCall,
-    tracks: &oag_mesh::mesh_render::TexAnims,
+    tracks: &oag_mesh_render::mesh_render::TexAnims,
     texels: &[u8],
     (tw, th): (usize, usize),
     origin: [i32; 2],

@@ -31,7 +31,7 @@
 //! The point light `(1 - p)^2` is `crate::weapon_light`'s.
 
 use super::*;
-use oag_mesh::mesh_render::SpuLight;
+use oag_mesh_render::mesh_render::SpuLight;
 
 pub(crate) mod streaks;
 

@@ -1,6 +1,6 @@
 //! Group 1 as binding arrays draws every material slot's own texture, from its own
 //! drawable's arrays: the same pixels as the per-slot groups, slot for slot
-//! (`oag_mesh::mesh_render::bindless`).
+//! (`oag_mesh_render::mesh_render::bindless`).
 
 use super::scene_build::{test_gpu, vertex};
 use super::*;

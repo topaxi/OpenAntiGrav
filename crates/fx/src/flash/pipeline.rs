@@ -1,6 +1,6 @@
 //! The flash's draw: one full-screen quad, additive, colour only.
 
-use oag_mesh::mesh_render::{DEPTH_FORMAT, Velocity, fragment_options};
+use oag_mesh_render::mesh_render::{DEPTH_FORMAT, Velocity, fragment_options};
 
 /// What the last upload left to draw, as a value: a split screen records its views at once, so
 /// each view keeps its own while a later view's upload refills the pipeline. `draw` draws it.
@@ -32,8 +32,8 @@ impl Pipeline {
     pub fn new(
         device: &wgpu::Device,
         format: wgpu::TextureFormat,
-        // What the scene target stores - see `oag_gpu::formats::SceneStore`.
-        store: oag_gpu::formats::SceneStore,
+        // What the scene target stores - see `oag_display::scene_store::SceneStore`.
+        store: oag_display::scene_store::SceneStore,
         sample_count: u32,
         velocity: Velocity,
     ) -> Self {

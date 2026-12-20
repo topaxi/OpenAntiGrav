@@ -12,7 +12,7 @@
 use anyhow::Result;
 use oag_core::math::Mat4;
 use oag_mesh::mesh::{GpuVertex, Model, shine_pass};
-use oag_mesh::mesh_render::{
+use oag_mesh_render::mesh_render::{
     Anisotropy, BuildOptions, Built, Depth, NodeAnims, ShadowReceiver, build,
 };
 
@@ -57,8 +57,8 @@ impl HullShine {
                 anisotropy,
                 depth: Depth::Overlay,
                 blend: oag_render::shine::BLEND,
-                zone: &oag_mesh::mesh_render::zone::StageArt::NONE,
-                shadow_maps: oag_mesh::mesh_render::ShadowMaps::NONE,
+                zone: &oag_mesh_render::mesh_render::zone::StageArt::NONE,
+                shadow_maps: oag_mesh_render::mesh_render::ShadowMaps::NONE,
                 receives_shadow: ShadowReceiver::Never,
                 ..BuildOptions::new(format)
             },

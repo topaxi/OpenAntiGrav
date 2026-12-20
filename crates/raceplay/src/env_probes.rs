@@ -15,7 +15,7 @@
 use std::cell::RefCell;
 
 use oag_gpu::writes::Writes;
-use oag_mesh::mesh_render::{ENV_PROBE_FORMAT, ENV_PROBE_LAYERS, ENV_PROBE_SIZE};
+use oag_mesh_render::mesh_render::{ENV_PROBE_FORMAT, ENV_PROBE_LAYERS, ENV_PROBE_SIZE};
 use oag_render::probe_blend::{self, Job, ProbeBlend};
 use oag_vex::probes::{self, IRRADIANCE_SIZE, Probes, REFLECTION_SIZE, Taps};
 

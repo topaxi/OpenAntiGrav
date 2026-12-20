@@ -70,7 +70,7 @@ pub fn load(
     team: &str,
     ships: oag_title::race::ShipPaths,
     mode: Mode,
-    store: oag_gpu::formats::SceneStore,
+    store: oag_display::scene_store::SceneStore,
     zone: Option<LiveryFolder>,
     report: &mut Vec<String>,
 ) -> Option<Wreck> {

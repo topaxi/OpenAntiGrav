@@ -9,6 +9,7 @@ rust-version.workspace = true
 
 [dependencies]
 wgpu.workspace = true
+oag-display.workspace = true
 # `shader_file::validate`: see that module for why not `wgpu::naga`. The same version and
 # feature `oag-shader-check` pins.
 naga = { workspace = true, features = ["wgsl-in"] }
@@ -17,7 +18,7 @@ log.workspace = true
 
 [features]
 # Off by default. Turns on `oag_gpu::perfprobe`'s counters, its `mark` and
-# `report_frame` printing; `oag-mesh` forwards it for its device probe, and
+# `report_frame` printing; `oag-mesh-render` forwards it for its device probe, and
 # `oag-render` forwards it to both, as `oag-game` does to `oag-render`.
 #
 # Every probe call site is compiled either way and every one of them collapses

@@ -5,7 +5,7 @@
 //! `scripts/check-file-size.py`; a move, with no behaviour change.
 
 use oag_display::display::Water;
-use oag_gpu::formats::SceneStore;
+use oag_display::scene_store::SceneStore;
 use oag_rcs::rcsmodel;
 
 use super::skin::{self, flips, picks, roles, skin, variants};

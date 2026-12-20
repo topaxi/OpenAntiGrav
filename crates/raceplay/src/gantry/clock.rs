@@ -62,7 +62,7 @@
 //! 229.8 (`GO` already lit) and then loops 86 ticks. [`HD_PRE_LAP_WINDOW`].
 
 use oag_mesh::mesh::{DrawCall, Model};
-use oag_mesh::mesh_render::TexAnims;
+use oag_mesh_render::mesh_render::TexAnims;
 
 use oag_race::COUNTDOWN_TICKS;
 

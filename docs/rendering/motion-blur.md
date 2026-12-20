@@ -199,7 +199,7 @@ an `Rg16Float` velocity target at the scene's sample count, `RENDER_ATTACHMENT |
 TEXTURE_BINDING`, resized alongside depth, cleared to zero each frame with no
 `resolve_target`. The race pass gains a second colour attachment.
 
-**Shader**, in `oag_mesh::mesh_render` and `mesh.wgsl`. `Uniforms` gains one
+**Shader**, in `oag_mesh_render::mesh_render` and `mesh.wgsl`. `Uniforms` gains one
 premultiplied `prev_mvp`; `VertexOutput` gains current and previous clip
 position; add a second fragment entry point returning `@location(0)` colour and
 `@location(1)` velocity as the NDC delta, halved and y-flipped into UV space.
@@ -788,7 +788,7 @@ after (no boost); with the forced boost, 907 before and 250 after. The crops
 read as the flame sharp again, no smear into the floor. Pulse's plume on a hard
 steer (tick 240, forced boost) changes by 6 pixels of 5356: its saturated white
 plume hides a smear that is already small, so that frame is not evidence either
-way. `crates/mesh/tests/velocity_target.rs` pins the mechanism: `Write` leaves
+way. `crates/mesh-render/tests/velocity_target.rs` pins the mechanism: `Write` leaves
 a blended draw masked, `Attached` writes its motion weighted by alpha.
 
 **Not checked**: both 2026-10-10 fixes were judged on headless captures, where

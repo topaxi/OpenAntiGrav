@@ -312,7 +312,7 @@ no longer disagree.
 The wiring itself was already complete and is confirmed end to end this pass:
 `oag_audio::spectrum::Analyzer::process` (render-ahead thread) ->
 `Output::spectrum()` -> `race::scene::frame::Scene::render`'s `zone_spectrum`
--> `Drawable::write_zone_vis` -> `oag_mesh::mesh_render::zone::write_vis` ->
+-> `Drawable::write_zone_vis` -> `oag_mesh_render::mesh_render::zone::write_vis` ->
 bind group 2 bindings 4/5 -> `mesh.wgsl`'s `zone_glow`, which applies the
 recovered term on **both** shading paths and carries the `(1 - windowDepth)`
 factor. Nothing in the chain was missing. What was missing was knowing **how
@@ -583,10 +583,10 @@ unblocks - see Next Steps below for what implementing it needs.
   render-side spectrum: `oag_audio::spectrum::Analyzer` runs a 32-band
   Goertzel transform on the render-ahead thread, `Output::spectrum()` hands
   the levels to `oag-game` once a frame, and
-  `oag_mesh::mesh_render::zone::write_vis` builds the 256-wide lookup from
+  `oag_mesh_render::mesh_render::zone::write_vis` builds the 256-wide lookup from
   them, tinted by the showing stage's own `EQ colour tint`. `mesh.wgsl`'s
   `zone_glow` draws the term end to end - pixel-tested in
-  `crates/mesh/tests/zone_recolour.rs`, and checked against real HD disc
+  `crates/mesh-render/tests/zone_recolour.rs`, and checked against real HD disc
   data with `--zone-spectrum-test` (`--screenshot`'s own audio device is
   null, so this is the only way a capture shows the glow at all): 476,000 of
   1,175,040 pixels move by more than a nudge against the same frame without

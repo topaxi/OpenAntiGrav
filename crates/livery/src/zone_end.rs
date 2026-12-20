@@ -41,7 +41,7 @@ fn entry_name(ships: oag_title::race::ShipPaths, stem: &str) -> Option<String> {
 pub(crate) fn model(
     archives: &mut oag_assets::Archives,
     name: &str,
-    store: oag_gpu::formats::SceneStore,
+    store: oag_display::scene_store::SceneStore,
     textures: &mut zone_livery::Reads,
 ) -> Result<(Model, String), String> {
     let blob = archives
@@ -90,7 +90,7 @@ pub fn load(
     archives: &mut oag_assets::Archives,
     ships: oag_title::race::ShipPaths,
     mode: Mode,
-    store: oag_gpu::formats::SceneStore,
+    store: oag_display::scene_store::SceneStore,
     end: oag_title::destroyed::ZoneEnd,
     report: &mut Vec<String>,
 ) -> Option<ZoneEndModels> {

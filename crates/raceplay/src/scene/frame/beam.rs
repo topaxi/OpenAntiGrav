@@ -4,7 +4,7 @@
 //! `write_leach_ball` and `draw_leach_ball` are a second LeachBeam drawable.
 
 use oag_core::math::Mat4;
-use oag_mesh::mesh_render;
+use oag_mesh_render::mesh_render;
 
 use crate::{Race, Uploads};
 

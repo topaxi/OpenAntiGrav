@@ -24,13 +24,13 @@ impl Drawable {
         shows: &super::Shows<'_>,
         transparent: &[u64],
         order: Option<&[u32]>,
-        cursor: &mut oag_mesh::mesh_render::Cursor<'_>,
+        cursor: &mut oag_mesh_render::mesh_render::Cursor<'_>,
         (set, chunks, frustum): (Option<&VisibleSet>, Option<&ChunkSet>, Option<&Frustum>),
     ) {
         let Some(stamp) = &self.stamp_pipeline else {
             return;
         };
-        let mut current: Option<&oag_mesh::mesh_render::Pipeline> = None;
+        let mut current: Option<&oag_mesh_render::mesh_render::Pipeline> = None;
         let mut last_bound: Option<usize> = None;
         for index in (0..self.model.transparent_draws.len())
             .map(|at| order.map_or(at, |order| order[at] as usize))

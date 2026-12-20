@@ -32,6 +32,7 @@ members = [
   "crates/modhost",
   "crates/net",
   "crates/mesh",
+  "crates/mesh-render",
   "crates/music",
   "crates/omega",
   "crates/physics",
@@ -103,6 +104,7 @@ oag-install = { path = "crates/install" }
 oag-steam = { path = "crates/steam" }
 oag-livery = { path = "crates/livery" }
 oag-mesh = { path = "crates/mesh" }
+oag-mesh-render = { path = "crates/mesh-render" }
 oag-music = { path = "crates/music" }
 oag-sound = { path = "crates/sound" }
 oag-source = { path = "crates/source" }
@@ -635,6 +637,8 @@ opt-level = 2
 # pass over it keep the same opt-level they had there.
 [profile.dev.package.oag-mesh]
 opt-level = 2
+[profile.dev.package.oag-mesh-render]
+opt-level = 2
 [profile.dev.package.oag-post]
 opt-level = 2
 
@@ -709,6 +713,8 @@ opt-level = 0
 [profile.quick.package.oag-fx]
 opt-level = 0
 [profile.quick.package.oag-mesh]
+opt-level = 0
+[profile.quick.package.oag-mesh-render]
 opt-level = 0
 [profile.quick.package.oag-post]
 opt-level = 0

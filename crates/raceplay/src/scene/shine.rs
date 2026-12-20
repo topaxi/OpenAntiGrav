@@ -52,7 +52,7 @@ impl TrackShine {
         queue: &wgpu::Queue,
         track: &Model,
         format: wgpu::TextureFormat,
-        store: oag_gpu::formats::SceneStore,
+        store: oag_display::scene_store::SceneStore,
         anisotropy: Anisotropy,
         sample_count: u32,
         zone_art: &mesh_render::zone::StageArt,
@@ -268,7 +268,7 @@ mod tests {
     #[test]
     fn the_shine_pass_takes_the_underwater_ramp_to_black() {
         let mut ship = mesh_render::Scene::off();
-        ship.track_fog = mesh_render::TrackFog::linear([0.0, 0.0, 0.125], 60.0, 370.0);
+        ship.track_fog = oag_mesh::mesh::TrackFog::linear([0.0, 0.0, 0.125], 60.0, 370.0);
         let shine = shine_scene(&ship);
         assert_eq!(shine.track_fog.colour, [0.0; 3]);
         assert_eq!(
@@ -279,7 +279,7 @@ mod tests {
             ),
             (60.0, 370.0, 1.0)
         );
-        ship.track_fog = mesh_render::TrackFog::authored([0.2, 0.3, 0.4], 0.001);
+        ship.track_fog = oag_mesh::mesh::TrackFog::authored([0.2, 0.3, 0.4], 0.001);
         assert_eq!(shine_scene(&ship).track_fog, ship.track_fog);
     }
 }

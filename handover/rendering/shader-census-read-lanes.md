@@ -9,7 +9,7 @@ categories: [rendering]
 # Read lanes from the shader census
 
 The census and its ranked tables are `docs/rendering/shader-census.md`. A lane reads a program,
-wires a matcher, and moves the baseline under `crates/mesh/tests/shader_census/` with the page.
+wires a matcher, and moves the baseline under `crates/mesh-render/tests/shader_census/` with the page.
 
 ## Open
 

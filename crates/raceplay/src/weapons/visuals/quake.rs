@@ -18,10 +18,15 @@ pub(crate) const SURFACE_RADIUS: f32 = 60.0;
 /// The amplitude is the Pulse ripple's own - `+0x380`, read live every 10 ms
 /// off a fired HD Quake, is `oag_render::ripple::amplitude` of the wave's age
 /// to within 0.005 (12 units at 0.3 s, none at 5 s).
-fn surface_wave(left: Vec3, right: Vec3, up: Vec3, age: f32) -> oag_mesh::mesh_render::QuakeWave {
+fn surface_wave(
+    left: Vec3,
+    right: Vec3,
+    up: Vec3,
+    age: f32,
+) -> oag_mesh_render::mesh_render::QuakeWave {
     let across = right - left;
     let point = |p: Vec3, w: f32| [p.x, p.y, p.z, w];
-    oag_mesh::mesh_render::QuakeWave {
+    oag_mesh_render::mesh_render::QuakeWave {
         point_b: point(right, oag_weapons::projectile::quake::amplitude(age)),
         point_a: point(left, SURFACE_RADIUS),
         offset: point(across, across.length()),

@@ -438,7 +438,7 @@ texture extent rather than a texel count.
 **Two format sets, one chosen per device (2026-10-16).** `oag_post::fsr3::Formats` is
 `BASELINE` (this section's table) or `NARROW` (upstream's own: `R16Float`, `Rg16Float`,
 `R8Unorm`). `Formats::probe(device)` picks `NARROW` when the device was created with
-`TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES` (which `oag_mesh::mesh_render::optional_features`
+`TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES` (which `oag_mesh_render::mesh_render::optional_features`
 now asks for wherever the adapter has it; native only) **and** it can create a storage texture
 in all three formats **and** its driver compiles a shader that stores to them. It asks the
 device itself rather than reading a feature name. The choice is logged once at `info` beside

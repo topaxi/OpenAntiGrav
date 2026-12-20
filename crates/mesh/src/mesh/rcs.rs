@@ -31,7 +31,7 @@
 use anyhow::{Context, Result, bail};
 use oag_core::math::{Mat4, Vec3};
 use oag_display::display::Water;
-use oag_gpu::formats::SceneStore;
+use oag_display::scene_store::SceneStore;
 use oag_rcs::rcsmodel;
 use oag_vex::vex;
 

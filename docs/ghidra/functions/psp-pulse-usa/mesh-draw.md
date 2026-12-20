@@ -1428,7 +1428,7 @@ RTTI type tokens rather than real functions.
   vertex-type read, and that is a disc read rather than an emulator one.
 - **Whether `mesh_render::TRANSPARENT_BLEND` should change project-wide.**
   Already self-documented as unconfirmed in
-  `crates/mesh/src/mesh_render.rs`; this page's measurement is evidence
+  `crates/mesh-render/src/mesh_render.rs`; this page's measurement is evidence
   against its `SrcAlpha`/`OneMinusSrcAlpha` lerp, in favour of the `GU_FIX`
   additive equation, but changing it touches every transparent batch on every
   track and ship and needs its own verification pass.
@@ -2666,7 +2666,7 @@ colours summing below 1.02 on a channel to leave it unsaturated. Metropia's grid
 points that author about half scale; De Konstruct and Outpost 7 author dim rigs. A craft in a
 tunnel that authors `127` loses about half the sheen with the rest of its light.
 
-**Wired.** `oag_mesh::mesh_render::HullPassColour` (the terms off the circuit's nodes),
+**Wired.** `oag_mesh_render::mesh_render::HullPassColour` (the terms off the circuit's nodes),
 `HullPointLights::accumulated` (the chosen point and spot lights' share), `Race::ship_shine_colour`
 (per craft, under its spline bytes) and `oag_render::shine::write`, which multiplies the pass's
 white vertices by it. Behind `Looks::hull_shine_lit`.

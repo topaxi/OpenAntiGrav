@@ -19,7 +19,7 @@ pub(super) fn ps3_pad_models(
     archives: &mut oag_assets::Archives,
     track: &str,
     track_blob: &[u8],
-    (geometry, store): (&[u8], oag_gpu::formats::SceneStore),
+    (geometry, store): (&[u8], oag_display::scene_store::SceneStore),
     report: &mut Vec<String>,
 ) -> Result<(Option<mesh::Model>, Option<mesh::Model>)> {
     let (pads, built) = mesh::rcs::build_pads(
@@ -135,7 +135,7 @@ impl PadsJob {
         track: &str,
         track_blob: &[u8],
         geometry: &[u8],
-        store: oag_gpu::formats::SceneStore,
+        store: oag_display::scene_store::SceneStore,
         pictures: &mesh::rcs::shared_pictures::SharedPictures,
     ) -> Self {
         let options = options.clone();
@@ -144,7 +144,7 @@ impl PadsJob {
             (track.to_string(), track_blob.to_vec(), geometry.to_vec());
         // The sink's uploads reach the driver from this thread: it is a GPU worker until it ends
         // (`oag_thread::gpu_workers`).
-        let sink = oag_mesh::mesh_render::current_texture_sink();
+        let sink = oag_mesh_render::mesh_render::current_texture_sink();
         let guard = sink
             .as_ref()
             .map(|_| oag_thread::gpu_workers::Guard::enter("race-pads"));
@@ -157,7 +157,7 @@ impl PadsJob {
             let mut archives = super::second_handle::open(&options)?;
             oag_assets::load_trace::phase("pad models: read");
             let _scope = sink.as_ref().map(|(device, queue)| {
-                oag_mesh::mesh_render::TextureSinkScope::open(device, queue)
+                oag_mesh_render::mesh_render::TextureSinkScope::open(device, queue)
             });
             let mut report = Vec::new();
             let models = pictures.scoped(|| {
@@ -184,7 +184,7 @@ impl PadsJob {
         _track: &str,
         _track_blob: &[u8],
         _geometry: &[u8],
-        _store: oag_gpu::formats::SceneStore,
+        _store: oag_display::scene_store::SceneStore,
         _pictures: &mesh::rcs::shared_pictures::SharedPictures,
     ) -> Self {
         Self {}
@@ -197,7 +197,7 @@ impl PadsJob {
         archives: &mut oag_assets::Archives,
         track: &str,
         track_blob: &[u8],
-        geometry: (&[u8], oag_gpu::formats::SceneStore),
+        geometry: (&[u8], oag_display::scene_store::SceneStore),
         report: &mut Vec<String>,
     ) -> Result<PadModels> {
         #[cfg(not(target_arch = "wasm32"))]

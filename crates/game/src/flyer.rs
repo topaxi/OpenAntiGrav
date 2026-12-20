@@ -54,7 +54,7 @@ use std::sync::Arc;
 use oag_core::math::{Mat4, Vec3, camera};
 use oag_display::space::Space;
 use oag_mesh::mesh::Model;
-use oag_mesh::mesh_render::Anisotropy;
+use oag_mesh_render::mesh_render::Anisotropy;
 use oag_ui::frontend::Draw;
 use oag_ui_screens::campaign::flyer::{self, FlyerWidget};
 

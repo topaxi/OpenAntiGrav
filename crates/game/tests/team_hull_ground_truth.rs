@@ -27,7 +27,7 @@ fn source() -> Option<PathBuf> {
 fn device() -> Option<(wgpu::Device, wgpu::Queue)> {
     let instance = wgpu::Instance::default();
     let adapter = oag_gpu::test_adapter::request(&instance)?;
-    let descriptor = oag_mesh::mesh_render::device_descriptor("team hull", &adapter);
+    let descriptor = oag_mesh_render::mesh_render::device_descriptor("team hull", &adapter);
     pollster::block_on(adapter.request_device(&descriptor)).ok()
 }
 

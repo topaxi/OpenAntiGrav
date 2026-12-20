@@ -353,7 +353,7 @@ pub mod slots {
     pub const ZONE_TRACK: u32 = 1 << 9;
 
     /// A vertex of a `.vex` batch that takes the scene's second fog
-    /// ([`crate::mesh_render::Scene::track_fog`]) in place of the circuit's:
+    /// (`oag_mesh_render::mesh_render::Scene::track_fog`) in place of the circuit's:
     /// `oag_vex::vex::Batch::takes_second_fog`. The bit is [`ZONE_TRACK`]'s, which no
     /// `.vex` vertex otherwise carries; `fog.wesl` picks the fog by it.
     pub const SECOND_FOG: u32 = ZONE_TRACK;

@@ -21,6 +21,11 @@
 //! how bright - never an answer that needs a GPU to express. That is what lets
 //! a settings file, a menu row and a headless test all name the same value
 //! without any of them linking a renderer.
+//!
+//! [`scene_store`] is what a scene target keeps of a draw's light: the CPU half of the encode
+//! and decode curves the shaders share, which `oag-mesh`'s decoders bake texels with and
+//! `oag-gpu` names a target format by.
 
 pub mod display;
+pub mod scene_store;
 pub mod space;

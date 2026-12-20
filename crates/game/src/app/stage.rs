@@ -13,7 +13,7 @@ use anyhow::{Context, Result};
 use crate::render::{Renderer, VideoFormat};
 use crate::{boot, loading, movie, settings};
 use oag_gameplay::ControlScheme;
-use oag_mesh::mesh_render::Anisotropy;
+use oag_mesh_render::mesh_render::Anisotropy;
 use oag_raceplay as race;
 
 use crate::app::frontend_stage::{FrontendStage, PendingMovie};

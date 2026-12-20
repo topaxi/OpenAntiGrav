@@ -1,6 +1,6 @@
 //! What the draw tests share: a device, a small scene to draw into, and its pixels back.
 
-use oag_mesh::mesh_render::DEPTH_FORMAT;
+use oag_mesh_render::mesh_render::DEPTH_FORMAT;
 
 /// A device with `features` that panics on a validation error; `None` where no adapter has them.
 pub fn device_with(features: wgpu::Features) -> Option<(wgpu::Device, wgpu::Queue)> {

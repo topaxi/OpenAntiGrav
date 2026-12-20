@@ -33,7 +33,7 @@ pub struct Params {
     /// The race composite's terms that follow the curve.
     pub composite: Composite,
     /// What the scene target the chain reads stores, which every draw into it is built for.
-    pub store: oag_gpu::formats::SceneStore,
+    pub store: oag_display::scene_store::SceneStore,
 }
 
 /// The output end of the curve under SDR video out. `ToneMap_ApplyEnvSettings`

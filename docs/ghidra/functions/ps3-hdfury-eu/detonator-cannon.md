@@ -768,7 +768,7 @@ A pane's clear part takes neither (weighted by its cover). The special combines 
 authored rig. `shadow.wesl`'s `shadowed` weights `after_fog` by the craft shadow's `1 - coverage` and adds
 `coverage * redraw`, so under a covered texel only `surface * spu` is left, as the original's blend of its
 redraw gives. `fog.wesl`'s `plus_after_fog` adds it after `fogged`, in linear light. A `zone_plain` chunk
-runs its plain `SVC1` program, which takes the light in its sum. Tests: `crates/mesh/tests/zone_spu_light.rs`,
+runs its plain `SVC1` program, which takes the light in its sum. Tests: `crates/mesh-render/tests/zone_spu_light.rs`,
 on HD's encoded race target:
 
 - With the authored fog on and a grey Zone surface, blue is `fogged + spu / 2` within 2, and the test

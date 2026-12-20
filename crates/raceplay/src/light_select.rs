@@ -1,5 +1,5 @@
 //! The per-draw engine-light selection a circuit's road takes
-//! (`oag_mesh::mesh_render::light_select`).
+//! (`oag_mesh_render::mesh_render::light_select`).
 //!
 //! The circuit's static submeshes each carry their box ([`oag_mesh::mesh::Model::light_bounds`]);
 //! the lights move, so the table of which lights each box keeps is rebuilt from the frame's list
@@ -10,8 +10,9 @@ use std::cell::RefCell;
 
 use oag_gpu::writes::Writes;
 use oag_mesh::mesh::LightBound;
-use oag_mesh::mesh_render::SpuLight;
-use oag_mesh::mesh_render::light_select::{Overlap, TABLE_BYTES, table};
+use oag_mesh::mesh::Overlap;
+use oag_mesh_render::mesh_render::SpuLight;
+use oag_mesh_render::mesh_render::light_select::{TABLE_BYTES, table};
 use oag_title::flare::{DrawCap, LightOverlap};
 
 /// A circuit's boxes and the buffer the vertex stage reads their masks from.

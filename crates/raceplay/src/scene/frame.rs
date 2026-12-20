@@ -100,7 +100,7 @@ impl Scene {
     /// `zone_spectrum` is a live audio spectrum, each band `0.0..=1.0` -
     /// `oag_audio::Output::spectrum`'s own snapshot, read by the caller once
     /// a frame. Empty outside a Zone race or with nothing to draw it into is
-    /// fine: [`oag_mesh::mesh_render::zone::write_vis`] is a no-op on an
+    /// fine: [`oag_mesh_render::mesh_render::zone::write_vis`] is a no-op on an
     /// empty slice. See [`crate::zone_grade::ZoneGrade`] for the stage tint this is coloured by.
     #[allow(clippy::too_many_arguments)]
     pub fn render(

@@ -23,7 +23,7 @@
 //! - **Lighting is off** and the vertices carry no colour, so the texture is
 //!   modulated by the GE's material colour: the model's own material list,
 //!   which `SceneLight_Rebuild` fills with the colour the hull's light list
-//!   builder returns ([`oag_mesh::mesh_render::HullPassColour`]; white at the
+//!   builder returns ([`oag_mesh_render::mesh_render::HullPassColour`]; white at the
 //!   usual light scale, dimmer and tinted where the craft's scale bytes are
 //!   low, as on Metropia's grid). [`write`] takes it per craft.
 //! - **Blending** is `Mesh_SetBatchDrawState`'s, chosen by header byte 3 bit
@@ -427,7 +427,7 @@ pub fn merge_spans(spans: &mut Vec<Range<usize>>) {
 /// **`colour` multiplies every vertex colour**: the pass is unlit and its
 /// vertices author none, so the GE's primary colour is the material colour
 /// `Mesh_BeginTransparentPass` replays, which for a hull is the light it stands
-/// in ([`oag_mesh::mesh_render::HullPassColour`]) and the texture is modulated
+/// in ([`oag_mesh_render::mesh_render::HullPassColour`]) and the texture is modulated
 /// by it. White leaves the texture as it is.
 pub fn write(
     model: &Model,

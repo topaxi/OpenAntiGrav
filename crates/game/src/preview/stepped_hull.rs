@@ -18,8 +18,8 @@
 //! 6. the transparent batches, blended, `GREATER`, not written.
 
 use oag_mesh::mesh::{DrawCall, Model};
-use oag_mesh::mesh_render::stepped::{Recipe, Role, Steps};
-use oag_mesh::mesh_render::{ADDITIVE_BLEND, Built, Pipeline, TRANSPARENT_BLEND};
+use oag_mesh_render::mesh_render::stepped::{Recipe, Role, Steps};
+use oag_mesh_render::mesh_render::{ADDITIVE_BLEND, Built, Pipeline, TRANSPARENT_BLEND};
 use oag_title::{MenuHullDepth, Platform};
 use oag_vex::vex::BlendClass;
 
@@ -150,7 +150,7 @@ fn blend_of(draw: &DrawCall) -> wgpu::BlendState {
             Some(BlendClass::None) => wgpu::BlendState::REPLACE,
             Some(BlendClass::AlphaOver) | None => TRANSPARENT_BLEND,
         },
-        oag_mesh::mesh::Blend::wgpu,
+        oag_mesh_render::mesh_render::lower_blend_state,
     )
 }
 

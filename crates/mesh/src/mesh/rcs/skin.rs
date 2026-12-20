@@ -9,7 +9,7 @@ mod lightmapped;
 
 use std::sync::Arc;
 
-use oag_gpu::formats::SceneStore;
+use oag_display::scene_store::SceneStore;
 
 use oag_rcs::{rcsmaterial, rcsmodel};
 

@@ -38,7 +38,7 @@ pub fn default_dlc_cache_dir() -> std::path::PathBuf {
 
 /// The default ASTC texture directory: `data/cache/textures` in a repository
 /// checkout, and `<cache dir>/oag/textures` anywhere else. Holds the opt-in ASTC
-/// re-encode of a disc's BC textures (`oag_mesh::mesh_render::astc`), one file
+/// re-encode of a disc's BC textures (`oag_mesh_render::mesh_render::astc`), one file
 /// per texture keyed by its content and the encoder settings; deleting it only
 /// costs the encodes again.
 #[must_use]

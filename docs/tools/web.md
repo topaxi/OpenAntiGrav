@@ -184,7 +184,7 @@ makes no request after loading itself.
   written on, and this Tint judges a callee's fetch against the callee. Tint
   stops at the first such error, so the next one showed only once that was
   silenced: `zone_sample` and `sample_at_slope_level` the same way. All three
-  carry the attribute now (`crates/mesh/shaders/zone.wesl`, `texture_lod.wesl`;
+  carry the attribute now (`crates/mesh-render/shaders/zone.wesl`, `texture_lod.wesl`;
   native stills of HD Zone, an HD single race, Pulse single race and Pulse Zone
   are byte-identical before and after). **A function that samples with implicit
   derivatives (`textureSample`, `dpdx`, `dpdy`) and is reached from `lit_texel`

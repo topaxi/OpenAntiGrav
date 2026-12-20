@@ -17,7 +17,7 @@
 //! ambient list, bar the hull's extra pass
 //! (`docs/ghidra/functions/psp-pure-usa/scene-light.md`, "The track takes the rig").
 
-use oag_mesh::mesh_render::HullLights;
+use oag_mesh_render::mesh_render::HullLights;
 use oag_raceplay as race;
 
 const STRIP: &str = "startline_laser_ADD_GLOW.tga";

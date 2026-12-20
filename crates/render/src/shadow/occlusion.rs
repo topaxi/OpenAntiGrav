@@ -57,7 +57,7 @@ use super::map::{CIRCUIT_SHADE_HALF_EXTENT, Caster, Fit};
 use super::self_shadow;
 use oag_mesh::mesh::sun_occlusion::SunOcclusionChunk;
 use oag_mesh::mesh::{DrawCall, GpuVertex};
-use oag_mesh::mesh_render::{OCCLUSION_FORMAT, OCCLUSION_LAYERS};
+use oag_mesh_render::mesh_render::{OCCLUSION_FORMAT, OCCLUSION_LAYERS};
 use std::f32::consts::SQRT_2;
 
 /// How a title's occlusion map is stored and what draws into it.
@@ -207,7 +207,7 @@ const UNIFORM_STRIDE: u64 = 256;
 #[derive(Debug, Clone, Copy)]
 pub struct Track<'a> {
     /// The track's vertex buffers, in [`GpuVertex`] layout.
-    pub geometry: &'a oag_mesh::mesh_render::Geometry,
+    pub geometry: &'a oag_mesh_render::mesh_render::Geometry,
     /// Its index buffer, `u32`.
     pub indices: &'a wgpu::Buffer,
     /// The opaque draw calls, and separately the cutout and the transparent
@@ -265,7 +265,7 @@ impl Maps {
     ///
     /// `material_layout` is `mesh_render`'s own "albedo" bind group layout,
     /// so the track drawable's material bind groups can be set on this
-    /// pipeline directly - see [`oag_mesh::mesh_render::material_bind_group_layout`].
+    /// pipeline directly - see [`oag_mesh_render::mesh_render::material_bind_group_layout`].
     #[must_use]
     pub fn new(
         device: &wgpu::Device,

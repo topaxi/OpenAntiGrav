@@ -97,8 +97,8 @@ fn the_2048_native_twenty_craft_author_distance_three_radius_thirty() {
 /// the craft's and the track's.
 struct Started {
     authored: Vec<Option<oag_livery::engine_light::EngineLight>>,
-    craft: Vec<oag_mesh::mesh_render::SpuLight>,
-    track: Vec<oag_mesh::mesh_render::SpuLight>,
+    craft: Vec<oag_mesh_render::mesh_render::SpuLight>,
+    track: Vec<oag_mesh_render::mesh_render::SpuLight>,
     /// The inner and outer distance the race hears a Cannon shot in, on a title that authors one.
     cannon_range: Option<(f32, f32)>,
 }
@@ -134,7 +134,7 @@ fn started(source: String, track: &str, team: &str) -> Started {
 
 /// The colour with its boost gain divided out is not needed at rest: a craft on the grid has
 /// `blend = 0`, so the record's colour is the base itself.
-fn colour(light: &oag_mesh::mesh_render::SpuLight) -> [f32; 3] {
+fn colour(light: &oag_mesh_render::mesh_render::SpuLight) -> [f32; 3] {
     [light.colour[0], light.colour[1], light.colour[2]]
 }
 

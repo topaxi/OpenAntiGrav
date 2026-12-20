@@ -229,7 +229,7 @@ blocks 7-19) computes its rim the same way (block 9: `@0x04 DP3 R0.w, R0,
 one turned towards it. Confidence 82. Ported in `shade.wesl` (`zone_rim`);
 headless it changes 133 pixels of a Talon's Junction frame and 21 of a
 `zone_1` one (ImageMagick AE at 2 % fuzz), so few Zone faces turn away.
-Ported in `crates/mesh/shaders/zone.wesl` (`zone_glow`).
+Ported in `crates/mesh-render/shaders/zone.wesl` (`zone_glow`).
 
 ## Two findings that change what the artists were doing
 

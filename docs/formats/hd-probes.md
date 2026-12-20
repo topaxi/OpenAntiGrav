@@ -7,7 +7,7 @@ consumed by the renderer.
 Reader: [`oag_vex::probes`](../../crates/vex/src/probes.rs). Ground truth:
 `crates/vex/tests/probes_ground_truth.rs` (every file on the disc, and 52 pauses of
 the original). Consumer: `oag_raceplay::env_probes`, bound in the scene group and read
-by `crates/mesh/shaders/shade.wesl`. Executable side:
+by `crates/mesh-render/shaders/shade.wesl`. Executable side:
 [env-probes.md](../ghidra/functions/ps3-hdfury-eu/env-probes.md).
 
 **This overturns the earlier reading** (`hd-ship-materials.md`, "Finding 4", 2026-10-20)

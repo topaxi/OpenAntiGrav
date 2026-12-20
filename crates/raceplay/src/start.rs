@@ -1194,7 +1194,7 @@ impl Race {
                 sight_aim: None,
                 sight_fov: oag_display::display::Fov::AUTHORED,
                 model_detail: oag_mesh::mesh::ModelDetail::default(),
-                texture_detail: oag_mesh::mesh_render::TextureDetail::default(),
+                texture_detail: oag_mesh_render::mesh_render::TextureDetail::default(),
                 trail_order: oag_display::display::TrailOrder::default(),
                 mine_poses: Default::default(),
                 mine_pins: Default::default(),

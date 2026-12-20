@@ -38,7 +38,7 @@ look-at point, so a corner can be brought into the middle of the frame and then
 looked at from any angle.
 
 Two properties it is built to have, both pinned by tests in
-`oag_mesh::orbit` and `oag_mesh::mesh_render::uniforms`:
+`oag_mesh::orbit` and `oag_mesh_render::mesh_render::uniforms`:
 
 - **The drag holds the model, not the camera.** Drag right and the model goes
   right, which means the camera goes left. Getting that backwards is the classic

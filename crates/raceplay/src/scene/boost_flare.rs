@@ -168,7 +168,7 @@ pub(super) fn build(
     queue: &wgpu::Queue,
     liveries: &[oag_livery::Livery],
     format: wgpu::TextureFormat,
-    store: oag_gpu::formats::SceneStore,
+    store: oag_display::scene_store::SceneStore,
     anisotropy: Anisotropy,
     sample_count: u32,
     scene_depth: mesh_render::Depth,

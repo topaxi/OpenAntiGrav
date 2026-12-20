@@ -287,7 +287,7 @@ build is untouched by the change.
 
 **To get the labels back:** `OAG_WGPU_DEBUG=1` keeps `InstanceFlags::DEBUG` in any build (`oag_game::adapter::DEBUG_LABELS_VAR`), for RenderDoc or a validation message read by label. It costs the load the quarter above and changes no picture.
 
-**To try a smaller device:** `OAG_MAX_TEXTURE_SIDE=<n>` makes the device with `max_texture_dimension_2d` at most `n` (`oag_mesh::mesh_render::required_limits`), so a Steam Deck's 16,384 or a phone's 8,192 is a desktop run away. Unset changes nothing.
+**To try a smaller device:** `OAG_MAX_TEXTURE_SIDE=<n>` makes the device with `max_texture_dimension_2d` at most `n` (`oag_mesh_render::mesh_render::required_limits`), so a Steam Deck's 16,384 or a phone's 8,192 is a desktop run away. Unset changes nothing.
 
 ## The player's path, and per-frame CPU
 
@@ -354,7 +354,7 @@ threads add up, the process has about fifteen):
 - **Pipeline compile in `race-build`: 31 to 35 %** of a launch that races
   (`create_render_pipeline` -> naga `process_overrides` and SPIR-V writing, 20
   % and 10 %). Untouched: the scene already shares modules and pipelines
-  across its drawables (`oag_mesh::mesh_render::pipeline_cache`), so what is
+  across its drawables (`oag_mesh_render::mesh_render::pipeline_cache`), so what is
   left is naga's cost per distinct override set.
 - **PS2 music, 36 % of a PS2 launch**: the menu and race songs are LZMA hunks
   of the CHD, decoded on `menu-music` and `race-music` also under `--no-audio`,
@@ -532,7 +532,7 @@ change, not a quiet one.
 ### Fourth round (2026-11-24): a model builds only the pipelines its draws can pick
 
 **What a race binds against what it builds.** Pulse PSP race, 400 ticks and again 3,000
-ticks of autopilot (`oag_mesh::mesh_render::pipeline_cache`'s scope, a counter at each
+ticks of autopilot (`oag_mesh_render::mesh_render::pipeline_cache`'s scope, a counter at each
 `create_render_pipeline` miss and a set of every pipeline passed to `set_pipeline`; the
 instrumentation was not kept): **158 distinct pipelines created, 31 bound**, the same 31 at
 both lengths. The rest are not drawn in a race that fires no weapon, absorbs nothing and
@@ -787,7 +787,7 @@ pads need the track model's geometry bytes and build nothing it uses.
 - `PadsJob` starts before `geometry::track_model` on an HD-shaped `.rcsmodel` and is collected
   where the pads were built; its result is dropped when the track model did not build, where the
   serial load never built the pads. The thread opens a texture sink of its own on the device the
-  load's is open on (`oag_mesh::mesh_render::current_texture_sink`), so the textures go up as they
+  load's is open on (`oag_mesh_render::mesh_render::current_texture_sink`), so the textures go up as they
   decode exactly as before, and it holds an `oag_thread::gpu_workers` guard until it ends.
 - Neither runs on the web (the load runs on a worker there that spawns none) or for a server
   extraction: `finish` then reads on the load's own handle, as it also does when the second one
@@ -1601,7 +1601,7 @@ thread id (the second race's `race-load` and `race-build` are the later threads 
 in every case (Pulse 6.8 to 7.5 G on its critical path, `race-load` then `race-build`; HD 14.9
 to 16.7 G). `race-build` was 83 % (Pulse) and 68 % (HD) `create_render_pipeline` (naga's
 override processing, revalidation and SPIR-V writing, 98 % of it from
-`oag_mesh::mesh_render::pipeline_cache`). HD's `race-load` was inflate 35 to 41 %, RCS model
+`oag_mesh_render::mesh_render::pipeline_cache`). HD's `race-load` was inflate 35 to 41 %, RCS model
 decode 15 to 23 %, GTF decode 18 %; Pulse's was CHD hunk decode, `.vex` decode and the
 simulation's setup. A whole HD race reads 220 MiB inflated, Pulse 4 MiB (its cost is the
 CHD), Omega 2.17 GB stored uncompressed.
@@ -1981,7 +1981,7 @@ driver; the frame's instructions, the race pass's GPU time and the frame's pixel
 price is CPU and memory: the driver does 23 % more work when it compiles concurrently, and the
 peak resident set during the build grows by 260 to 365 MB, given back once the race runs.**
 
-**What changed.** Every mesh pipeline (`oag_mesh::mesh_render`, 63 of Pulse's 108 race-build pipelines and
+**What changed.** Every mesh pipeline (`oag_mesh_render::mesh_render`, 63 of Pulse's 108 race-build pipelines and
 most of HD's) is described by one `pipeline_cache::Request`; inside `race::Scene::new`'s
 `BuildCacheScope` a cache miss is handed to a pool of worker threads (`pipeline_cache/compile.rs`) and
 the build gets a `mesh_render::Pipeline` back at once, a handle that reads as the

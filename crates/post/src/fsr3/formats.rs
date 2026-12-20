@@ -5,7 +5,7 @@
 //! guarantees none of the three a storage binding, so [`Formats::BASELINE`] widens them
 //! (`resources.rs`). A native adapter usually has them anyway, and wgpu validates against the
 //! adapter's own flags once the device was created with
-//! `Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES` (`oag_mesh::mesh_render::optional_features`
+//! `Features::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES` (`oag_mesh_render::mesh_render::optional_features`
 //! asks for it where the adapter has it). [`Formats::probe`] asks the device itself, rather than
 //! reading a feature name: a device with the feature and an adapter without storage on
 //! `R16Float` gets the baseline.

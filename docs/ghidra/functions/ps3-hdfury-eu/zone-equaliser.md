@@ -141,7 +141,7 @@ blend methods: `0` blend off, `4` `SRC_ALPHA/ONE_MINUS_SRC_ALPHA`, `5` `DST_ALPH
 ## In this engine
 
 `oag_raceplay::zone_equaliser::Equaliser::step` runs the pass once a frame (`Scene::does_frame_work`)
-on the held bands `oag_mesh::mesh_render::zone::Hold` already computes for `zoneTexVis` (one hold,
+on the held bands `oag_mesh_render::mesh_render::zone::Hold` already computes for `zoneTexVis` (one hold,
 two consumers, as in the original), the stage's cross-faded `EQ colour tint`
 (`ZoneGrade::equaliser_tint`) and the requested stage's style (`ZoneGrade::equaliser_style`). Style 0
 draws; every other style puts the target back to the bare grid and says so in the load report. The

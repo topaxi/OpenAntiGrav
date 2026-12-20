@@ -320,7 +320,7 @@ A frame on Anulpha opens about 54 render passes.
 ### What changed (pictures byte-identical: HD Anulpha, HD and Pulse defaults, five HD weapons and two Pulse weapons live)
 
 1. **A drawable's binding arrays hold only the slots its draws name**
-   (`oag_mesh::mesh_render::bindless::used_slots`). The speed pads and weapon pads are built over
+   (`oag_mesh_render::mesh_render::bindless::used_slots`). The speed pads and weapon pads are built over
    the circuit's 593-slot material table, and each bound its 269 distinct textures to draw a few
    pads. Elements bound per frame: 1,370 to 842.
 2. **Projectile pool slots sub-allocate one buffer per pool** (`Drawable::instances`). There are
@@ -1076,7 +1076,7 @@ or a driver update; the earlier section's "cache not identified" is this one.
 
 Fix, in two parts:
 
-1. **The previews keep their pipelines** (`oag_mesh::mesh_render::KeptBuildCache`, held on
+1. **The previews keep their pipelines** (`oag_mesh_render::mesh_render::KeptBuildCache`, held on
    `Gpu::preview_pipelines`). It opens a build scope on its shader module and pipelines for one
    `Preview::new` and takes them back afterwards; textures are not kept. Inside an already open
    scope it defers to that one. A Down step's `Preview::new` went from 57 ms to 0.8 to 1.3 ms.

@@ -12,8 +12,8 @@ pub(super) struct Build<'a> {
     pub(super) queue: &'a wgpu::Queue,
     pub(super) liveries: &'a [oag_livery::Livery],
     pub(super) format: wgpu::TextureFormat,
-    /// What the scene target stores - see `oag_gpu::formats::SceneStore`.
-    pub(super) store: oag_gpu::formats::SceneStore,
+    /// What the scene target stores - see `oag_display::scene_store::SceneStore`.
+    pub(super) store: oag_display::scene_store::SceneStore,
     pub(super) anisotropy: Anisotropy,
     pub(super) sample_count: u32,
     pub(super) zone_art: &'a mesh_render::zone::StageArt,

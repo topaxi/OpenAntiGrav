@@ -75,7 +75,7 @@ use std::sync::Arc;
 
 use oag_mesh::mesh::ModelTexture;
 
-use oag_mesh::mesh_render;
+use oag_mesh_render::mesh_render;
 use oag_tables::effectsettings::{EffectSettings, StagePalette};
 
 /// The two stage indices HD/Fury's own runtime keeps per entity, and the
@@ -515,7 +515,7 @@ impl ZoneGrade {
     /// byte-identical flat whites whose alpha is 255 everywhere, so a scene
     /// chunk's surface is its `Scene.Texture Colour` flat plus the rim terms.
     /// `mesh.wgsl`'s `zone_sample` picks per fragment; see
-    /// [`Self::zone_uniform`] and [`oag_mesh::mesh_render::Zone`].
+    /// [`Self::zone_uniform`] and [`oag_mesh_render::mesh_render::Zone`].
     ///
     /// `None` for a stage past the set, or one whose entry did not decode -
     /// the slots are positional, so a hole stays a hole.
@@ -545,7 +545,7 @@ impl ZoneGrade {
 
     /// All four of the showing stage's and the stage being swept out's own
     /// textures, as a drawable binds them - see
-    /// [`oag_mesh::mesh_render::zone::StageArt`].
+    /// [`oag_mesh_render::mesh_render::zone::StageArt`].
     ///
     /// **The Outer pair falls back to the Inner one, per slot** - the same
     /// fallback [`Self::zone_uniform`] already gives its own Outer palette,
@@ -873,17 +873,17 @@ impl ZoneGrade {
 
     /// The Track fog this stage authors, taken by a track-flagged chunk
     /// (`docs/ghidra/functions/ps3-hdfury-eu/zone-plain-chunks.md`, "The fog pick").
-    /// [`mesh_render::TrackFog::NONE`] where the table names none or the title has no
+    /// [`oag_mesh::mesh::TrackFog::NONE`] where the table names none or the title has no
     /// [`oag_title::ZoneFrame::track_fog`], so those chunks keep [`Self::fog`].
     #[must_use]
-    pub fn track_fog(&self) -> mesh_render::TrackFog {
+    pub fn track_fog(&self) -> oag_mesh::mesh::TrackFog {
         if !self.track_fog {
-            return mesh_render::TrackFog::NONE;
+            return oag_mesh::mesh::TrackFog::NONE;
         }
         let palette = self.palette();
         match (palette.track_fog_colour, palette.track_fog_density) {
-            (Some(colour), Some(density)) => mesh_render::TrackFog::authored(colour, density),
-            _ => mesh_render::TrackFog::NONE,
+            (Some(colour), Some(density)) => oag_mesh::mesh::TrackFog::authored(colour, density),
+            _ => oag_mesh::mesh::TrackFog::NONE,
         }
     }
 
@@ -975,7 +975,7 @@ impl ZoneGrade {
     ///
     /// # What is fed and what is not
     ///
-    /// [`oag_mesh::mesh_render::Zone`] carries the rule and the full list of
+    /// [`oag_mesh_render::mesh_render::Zone`] carries the rule and the full list of
     /// terms left out; the two values assembled here are:
     ///
     /// - `zoneColourTint.xy`, the file's own title-wide `Texture U scale` /
@@ -1040,7 +1040,7 @@ impl ZoneGrade {
         /// more than `zoneTexInner` is - and co-occur with a sampled
         /// `zoneTex*` in 18,032 of them. Every one of the twelve racing
         /// circuits carries this shape and nothing else. See
-        /// `oag_mesh::mesh_render::Zone` for the census and the second,
+        /// `oag_mesh_render::mesh_render::Zone` for the census and the second,
         /// arena-only shape it is not. Zero where the stage authors nothing,
         /// which is the identity on a summand.
         fn group(

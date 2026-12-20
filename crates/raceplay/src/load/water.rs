@@ -99,7 +99,7 @@ fn underwater_fog(
     if flagged == 0 {
         return;
     }
-    track_model.caustic.underwater_fog = Some(oag_mesh::mesh_render::TrackFog::linear(
+    track_model.caustic.underwater_fog = Some(oag_mesh::mesh::TrackFog::linear(
         fog.colour, fog.near, fog.far,
     ));
     report.push(format!(

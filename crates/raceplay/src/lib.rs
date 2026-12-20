@@ -134,9 +134,9 @@ use oag_mesh::mesh;
 #[cfg(feature = "view")]
 use oag_mesh::mesh::{DrawCall, Model};
 #[cfg(feature = "view")]
-use oag_mesh::mesh_render;
+use oag_mesh_render::mesh_render;
 #[cfg(feature = "view")]
-use oag_mesh::mesh_render::Anisotropy;
+use oag_mesh_render::mesh_render::Anisotropy;
 use oag_physics::{CollisionWorld, Environment, Evaluated, Handling};
 #[cfg(feature = "view")]
 use oag_present::perf::SceneStats;

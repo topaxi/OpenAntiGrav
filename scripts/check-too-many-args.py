@@ -5,7 +5,7 @@ A function with more than seven parameters is exempted by an `#[allow]` or
 `#[expect]` naming `clippy::too_many_arguments`. Each exemption is a call site
 that cannot say which argument is which, and several same-typed ones can swap
 without the compiler noticing. The cure is a parameter struct with named fields
-(`BuildOptions` in `crates/mesh/src/mesh_render/build_options.rs` is the worked
+(`BuildOptions` in `crates/mesh-render/src/mesh_render/build_options.rs` is the worked
 example), not another exemption.
 
 So the count per file may only shrink:
@@ -69,13 +69,13 @@ BASELINE: dict[str, int] = {
     "crates/game/src/team_hull.rs": 1,
     "crates/game/src/track_panel.rs": 1,
     "crates/game/tests/drive_ground_truth.rs": 2,
-    "crates/mesh/src/capture.rs": 1,
+    "crates/mesh-render/src/capture.rs": 1,
     "crates/mesh/src/mesh/rcs/chevron_pulse.rs": 1,
     "crates/mesh/src/mesh/rcs/lightmapped_emissive.rs": 1,
     "crates/mesh/src/mesh/rcs/pad_ne.rs": 1,
     "crates/mesh/src/mesh/rcs/water.rs": 1,
-    "crates/mesh/src/mesh_render/astc.rs": 1,
-    "crates/mesh/tests/zone_spu_light.rs": 1,
+    "crates/mesh-render/src/mesh_render/astc.rs": 1,
+    "crates/mesh-render/tests/zone_spu_light.rs": 1,
     "crates/post/src/bloom/stamps.rs": 1,
     "crates/post/src/hd_bloom.rs": 1,
     "crates/post/src/hd_zoom/host.rs": 1,

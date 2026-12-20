@@ -322,7 +322,7 @@ pub(crate) struct Gpu {
     pub(crate) temporal: bool,
     /// The menu previews' shader and pipelines, kept between one selection and the next so a
     /// step in a picker compiles nothing it compiled before - see
-    /// `oag_mesh::mesh_render::KeptBuildCache`. Built for [`Self::device`] and gone with it.
+    /// `oag_mesh_render::mesh_render::KeptBuildCache`. Built for [`Self::device`] and gone with it.
     pub(crate) preview_pipelines: crate::app::picker_stage::SharedPipelines,
     /// The race scenes' shader and pipelines, kept from one race to the next on this device
     /// (`crate::app::race_cache`). Gone with the device.
@@ -419,7 +419,7 @@ impl Gpu {
                 // over. `MemoryUsage` asks for 8-64 MiB instead, which costs
                 // some allocator churn and nothing anyone would see.
                 memory_hints: wgpu::MemoryHints::MemoryUsage,
-                ..oag_mesh::mesh_render::device_descriptor("oag-game", &chosen.adapter)
+                ..oag_mesh_render::mesh_render::device_descriptor("oag-game", &chosen.adapter)
             }))
             .context("requesting the device")?;
         #[cfg(not(target_arch = "wasm32"))]
@@ -1187,7 +1187,7 @@ pub(crate) mod web {
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 memory_hints: wgpu::MemoryHints::MemoryUsage,
-                ..oag_mesh::mesh_render::device_descriptor("oag-game", &adapter)
+                ..oag_mesh_render::mesh_render::device_descriptor("oag-game", &adapter)
             })
             .await
             .context(Failure::new(

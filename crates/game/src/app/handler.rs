@@ -11,7 +11,7 @@ use crate::render::Renderer;
 use crate::{boot, launcher, loading, prefetch, settings};
 use oag_gameplay::ControlScheme;
 use oag_input::Controls;
-use oag_mesh::mesh_render::Anisotropy;
+use oag_mesh_render::mesh_render::Anisotropy;
 use oag_present::perf;
 use oag_present::upscale;
 use oag_raceplay as race;
@@ -622,7 +622,7 @@ impl App {
             anim_seconds: self.anim_seconds,
             pvs_culling: self.pvs_culling,
             camera_jitter: self.camera_jitter,
-            zone_hold: oag_mesh::mesh_render::zone::Hold::default(),
+            zone_hold: oag_mesh_render::mesh_render::zone::Hold::default(),
             scheme: self.scheme,
             anisotropy: self.anisotropy,
             launched: false,

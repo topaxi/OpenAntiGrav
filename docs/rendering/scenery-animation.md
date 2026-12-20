@@ -325,7 +325,7 @@ geometric fallback never sees the new matrix - measured, not assumed
 `mesh::NODE_ANIM_LIMIT` was sized for this file (see "The node table's size" below). `mesh::rcs` now
 takes the same anchor split `mesh::build_class` already had, so the geometry
 moves rather than merely landing correctly.
-`crates/mesh/tests/hd_scenery_animation_ground_truth.rs` is the harness.
+`crates/mesh-render/tests/hd_scenery_animation_ground_truth.rs` is the harness.
 
 ### A widened key form, which Pulse never exercises
 

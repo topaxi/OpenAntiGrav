@@ -22,7 +22,7 @@ HD's own shell is the visual reference only (`weapon-absorb-pairs.md`, `shield.m
   the same shader, at its authored size.
   The grid's shells are built after its hulls, on a thread each (`own_shield::raise`; one after another in the
   browser; [load time](../architecture/load-time.md), "Fifteenth round"), and are byte-identical to building each alone.
-- **Shader** (`crates/mesh/shaders/own_shield.wesl`): selected by the `own_shield_shading` pipeline override, which
+- **Shader** (`crates/mesh-render/shaders/own_shield.wesl`): selected by the `own_shield_shading` pipeline override, which
   `oag_mesh::mesh::Model::own_shield` sets; fragment stage only, the vertex stage is untouched. Four terms: facets
   (the flat normal of the triangle under the fragment, from screen-space derivatives), a hexagon lattice in the craft's
   own frame (triplanar, so it rides the hull) with per-cell shimmer, a bright band travelling nose to tail, and a
@@ -77,7 +77,7 @@ file with `[graphics] own_shield = true` for "on".
   comparison pair turns `graphics.own_shield` on.
 - **A hit**: `--force-hit 400:0` on a raised shield flashes the shell amber with the swell, and it settles back to blue. A running Shield swallows the hit, so no hit burst or view wash is thrown, with the setting on or off.
 - Tests: `crates/livery/tests/own_shield_ground_truth.rs` (every slot of a grid wears the shell its own hull gives alone, repeated and fallback slots included), `own_shield::offset_surface::tests` (the surface is closed, the asked distance off every triangle, outside
-  only), `crates/mesh/tests/own_shield_lit_path.rs` (the flag reaches the pipeline, reads no texture and takes its eye from the
+  only), `crates/mesh-render/tests/own_shield_lit_path.rs` (the flag reaches the pipeline, reads no texture and takes its eye from the
   block), `tests::scene_blocks::our_own_shield_reads_each_views_eye` in `oag-raceplay` (each view of a split leaves its
   own eye in the shell's block),
   `crates/raceplay/tests/own_shield_ground_truth.rs` (Pulse PSP and PS2, Pure PSP: off keeps the disc's shell, palette

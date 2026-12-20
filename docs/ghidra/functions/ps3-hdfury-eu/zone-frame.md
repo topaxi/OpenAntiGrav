@@ -339,7 +339,7 @@ The rest of `g_ZoneBloomTable`, beyond the table above:
 - **Light**: `oag_title::ZoneFrame::lit_by_stage_alone`, carried to the mesh
   Zone uniform's `shape.w` by `ZoneGrade::with_stage_light`; `shade.wesl` gives
   a chunk on its Zone program `scene.light.ambient + sun * N.L`. Test:
-  `crates/mesh/tests/zone_recolour.rs`,
+  `crates/mesh-render/tests/zone_recolour.rs`,
   `a_zone_surface_is_lit_by_the_stage_ambient_and_no_lightmap`.
 - **Bloom block**: `oag_hd::race::ZONE_FRAME`, applied by
   `oag_raceplay`'s `load::environment::bloom::for_mode` in `Mode::Zone`. Test:

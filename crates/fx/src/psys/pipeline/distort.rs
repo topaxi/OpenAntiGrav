@@ -117,7 +117,7 @@ impl Distort {
                 ..Default::default()
             },
             depth_stencil: Some(wgpu::DepthStencilState {
-                format: oag_mesh::mesh_render::DEPTH_FORMAT,
+                format: oag_mesh_render::mesh_render::DEPTH_FORMAT,
                 depth_write_enabled: Some(false),
                 depth_compare: Some(wgpu::CompareFunction::LessEqual),
                 stencil: Default::default(),

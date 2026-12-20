@@ -121,7 +121,7 @@ pub struct Scene {
     /// [`crate::Loaded::authored_fog`].
     authored_fog: Option<mesh_render::Fog>,
     /// The track model's second fog ([`oag_mesh::mesh::caustic_pass::Caustic::underwater_fog`]).
-    underwater_fog: mesh_render::TrackFog,
+    underwater_fog: oag_mesh::mesh::TrackFog,
     /// The Zone colour grade laid over the two above, stage by stage -
     /// `None` outside Zone and on a title shipping no stage table. Held here
     /// rather than in `oag_gameplay::World` deliberately: nothing in the
@@ -378,7 +378,8 @@ pub struct Scene {
     /// lookups were last given, in that order, so a frame writes only texels that changed
     /// (`Drawable::write_zone_vis`). Here rather than on each drawable, which every view
     /// walks, to keep a kilobyte each out of them; reset by [`Self::rebind_zone_art`].
-    zone_vis_written: std::cell::RefCell<[Option<oag_mesh::mesh_render::zone::VisTexels>; 4]>,
+    zone_vis_written:
+        std::cell::RefCell<[Option<oag_mesh_render::mesh_render::zone::VisTexels>; 4]>,
     /// The Zone stage's equaliser target on billboard slots 1 to 7, stepped once a frame
     /// (`crate::zone_equaliser`). `None` outside an HD Zone race.
     zone_equaliser: Option<std::cell::RefCell<crate::zone_equaliser::Live>>,
@@ -751,7 +752,7 @@ impl Scene {
         // why `format` comes back shadowed.
         let (hd, format, caller_format) = hd_chain::build(device, format, size, hd_bloom);
         // What the scene target stores, which every pipeline drawing into it is
-        // built for: HD's chain says (`oag_gpu::formats::SceneStore`).
+        // built for: HD's chain says (`oag_display::scene_store::SceneStore`).
         let (omega, format) = hd_chain::build_omega(
             device,
             format,
@@ -769,7 +770,7 @@ impl Scene {
             wo_composite,
         );
         // What the scene target stores, which every pipeline drawing into it is
-        // built for: HD's chain or 2048's says (`oag_gpu::formats::SceneStore`).
+        // built for: HD's chain or 2048's says (`oag_display::scene_store::SceneStore`).
         let store = hd_chain::store(hd.as_ref(), omega.as_ref(), wo.is_some());
         let targets = early::Targets {
             format,
@@ -923,7 +924,7 @@ impl Scene {
         let underwater_fog = track_model
             .caustic
             .underwater_fog
-            .unwrap_or(mesh_render::TrackFog::NONE);
+            .unwrap_or(oag_mesh::mesh::TrackFog::NONE);
         oag_assets::load_trace::phase("scene: track drawable");
         let mut track = Drawable::new(
             device,
@@ -1405,7 +1406,7 @@ impl Scene {
 /// HD's Zone sky dome's per-frame state - see [`Scene::sky_dome`].
 #[derive(Debug)]
 struct SkyDome {
-    store: oag_gpu::formats::SceneStore,
+    store: oag_display::scene_store::SceneStore,
     /// The `(horizon, zenith)` pair the dome's vertices hold.
     written: std::cell::Cell<Option<([f32; 3], [f32; 3])>>,
 }

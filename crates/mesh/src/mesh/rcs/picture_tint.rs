@@ -21,7 +21,7 @@
 //! `startdarkline01`, whose brightest texel is `(132, 125, 132)`, so nothing clips.
 //! Of the 16 HD circuits only Tech de Ra carries the family.
 
-use oag_gpu::formats::SceneStore;
+use oag_display::scene_store::SceneStore;
 use oag_rcs::rcsmodel;
 
 use super::super::ModelTexture;

@@ -9,8 +9,8 @@
 
 use crate::target::{self, Target};
 use oag_core::math::{Vec3, camera};
+use oag_display::scene_store::SceneStore;
 use oag_fx::lens_flare::{Atlas, Placement, Random, pipeline::Pipeline};
-use oag_gpu::formats::SceneStore;
 
 /// 64 RGBA8 texels are one 256-byte row, the copy's alignment.
 const SIZE: u32 = 64;

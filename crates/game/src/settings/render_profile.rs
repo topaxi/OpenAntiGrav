@@ -275,10 +275,10 @@ pub struct RenderProfile {
     /// law, `Gu_TexLodSlope` at `1/256` with bias 1, over the mip levels the
     /// disc authors. `high` doubles the depth of every level step and `maximum`
     /// never steps; both are this project's own, chosen rather than measured.
-    /// One multiplier on the law - see [`oag_mesh::mesh_render::TextureDetail`].
+    /// One multiplier on the law - see [`oag_mesh_render::mesh_render::TextureDetail`].
     /// Read fresh every frame, so the row applies live.
     #[serde(default)]
-    pub texture_detail: oag_mesh::mesh_render::TextureDetail,
+    pub texture_detail: oag_mesh_render::mesh_render::TextureDetail,
     /// Where a craft's engine ribbon draws against the circuit's translucent
     /// surfaces: `original` or `over-floors`.
     ///
@@ -375,14 +375,14 @@ impl RenderProfile {
     #[must_use]
     pub fn msaa_here(&self) -> oag_display::display::Msaa {
         self.msaa
-            .within(&oag_mesh::mesh_render::msaa_sample_counts())
+            .within(&oag_mesh_render::mesh_render::msaa_sample_counts())
     }
 }
 
 /// The MSAA row's values: the levels this machine's device can multisample with.
 #[must_use]
 pub fn msaa_choices() -> Vec<oag_ui::menu::Choice> {
-    oag_display::display::Msaa::offered(&oag_mesh::mesh_render::msaa_sample_counts())
+    oag_display::display::Msaa::offered(&oag_mesh_render::mesh_render::msaa_sample_counts())
         .into_iter()
         .map(|level| oag_ui::menu::Choice::plain(level.name()))
         .collect()
@@ -575,7 +575,7 @@ impl Default for RenderProfile {
             screen_filter: default_screen_filter(),
             screen_filter_strength: oag_display::display::FilterStrength::default(),
             model_detail: oag_mesh::mesh::ModelDetail::default(),
-            texture_detail: oag_mesh::mesh_render::TextureDetail::default(),
+            texture_detail: oag_mesh_render::mesh_render::TextureDetail::default(),
             trail_order: oag_display::display::TrailOrder::default(),
             scenery_sort: oag_display::display::ScenerySort::default(),
             trail_length: oag_display::display::TrailLength::default(),

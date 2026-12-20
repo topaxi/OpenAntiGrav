@@ -23,9 +23,8 @@ and string literals dropped:
 - each later bare mention of such a name in the same file, so importing a type
   does not hide its uses.
 
-- **Zero paths.** The scene-construction half of `oag-mesh` (`ZERO_PATHS`) names wgpu
-  nowhere, whatever its crate's ceiling leaves over: a reference there is plain data
-  reaching for the GPU (ADR-0123, decision 1), and `mesh_render/` lowers it instead.
+- **The data half.** `oag-mesh` has no row, so its ceiling is zero: the scene-construction
+  half names wgpu nowhere, and a manifest dependency on it is refused (ADR-0123, decision 1).
 
 Refused outright, since each would let code name wgpu uncounted: a glob import
 from wgpu, renaming or importing the crate itself (`use wgpu as x`,
@@ -51,7 +50,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 BASELINE: dict[str, int] = {
     "oag-post": 2747,
-    "oag-mesh": 2479,
+    "oag-mesh-render": 2479,
     "oag-game": 1785,
     "oag-fx": 1261,
     "oag-render": 855,
@@ -60,11 +59,6 @@ BASELINE: dict[str, int] = {
     "oag-present": 241,
     "oag-view": 155,
 }
-
-
-# Paths (relative to the repository root, a directory with a trailing slash) that hold no
-# wgpu reference at all, whatever their crate's ceiling leaves over.
-ZERO_PATHS: tuple[str, ...] = ("crates/mesh/src/mesh/", "crates/mesh/src/mesh.rs")
 
 
 def _token_pattern() -> re.Pattern[str]:
@@ -208,16 +202,6 @@ def count_problems(measured: dict[str, int], baseline: dict[str, int]) -> list[s
     return problems
 
 
-def zero_problems(relative: str, count: int) -> list[str]:
-    """The refusal for a file under a `ZERO_PATHS` entry that names wgpu."""
-    if count and any(relative.startswith(zero) for zero in ZERO_PATHS):
-        return [
-            f"{relative}: {count} wgpu reference(s) in a path held at zero "
-            "(the scene-construction data half); lower them in mesh_render/ instead."
-        ]
-    return []
-
-
 def workspace_packages() -> list[dict]:
     result = subprocess.run(
         ["cargo", "metadata", "--format-version=1", "--no-deps"],
@@ -268,11 +252,6 @@ def selftest() -> None:
     ]
     assert len(dependency_problems(packages, {"oag-gpu"})) == 3
     assert not dependency_problems(packages[:1], {"oag-hud"})
-    assert zero_problems("crates/mesh/src/mesh/rcs.rs", 1)
-    assert zero_problems("crates/mesh/src/mesh.rs", 1)
-    assert not zero_problems("crates/mesh/src/mesh/rcs.rs", 0)
-    assert not zero_problems("crates/mesh/src/mesh_render/texture.rs", 5)
-    assert not zero_problems("crates/mesh/src/mesh_render.rs", 5)
     assert not count_problems({"a": 2, "b": 0}, {"a": 2})
     assert len(count_problems({"a": 3, "b": 1, "c": 1}, {"a": 2, "c": 2, "gone": 1})) == 4
     print("check-wgpu-reach: selftest ok")
@@ -293,7 +272,6 @@ def main() -> int:
                 continue
             count, refused = measure(path.read_text(encoding="utf-8"))
             total += count
-            problems += zero_problems(str(path.relative_to(ROOT)), count)
             problems += [f"{path.relative_to(ROOT)}: {why}" for why in refused]
         measured[package["name"]] = total
 

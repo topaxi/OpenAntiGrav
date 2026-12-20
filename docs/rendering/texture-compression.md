@@ -6,7 +6,7 @@ it was standardised in 2012, after both consoles' GPUs shipped.
 
 ## Three outcomes of one upload
 
-`oag_mesh::mesh_render::texture::upload` is the one place a `ModelTexture` reaches the GPU. For a
+`oag_mesh_render::mesh_render::texture::upload` is the one place a `ModelTexture` reaches the GPU. For a
 block texture it does one of three things, chosen by the device's features:
 
 | Device | Setting | Upload | Memory against RGBA8 |
@@ -57,7 +57,7 @@ crate (0.6.1; the binding is MIT OR Apache-2.0 OR Zlib, astcenc itself Apache-2.
 download and no `unsafe` in this tree: the crate builds the C++ with `cc`, selects an ISA variant
 at run time (SSE2/SSE4.1/AVX2, NEON on aarch64) and exposes a safe `compress`. Its build script
 supports x86_64 and aarch64 only. **The encoder lives in `oag-game`** (`texture_cache::astcenc`)
-and is injected into `oag_mesh::mesh_render::astc` (`astc::Encoder`, a name, a preset and a function
+and is injected into `oag_mesh_render::mesh_render::astc` (`astc::Encoder`, a name, a preset and a function
 per level), which holds the cache and the upload and links no C++: anything that links `oag-mesh`
 without the game, the server in the workspace's unified test build above all, would otherwise need
 the C++ runtime (`server_libs` caught it). The web build has neither; an architecture astcenc does

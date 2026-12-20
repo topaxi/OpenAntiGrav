@@ -491,7 +491,7 @@ impl ViewSetup {
             nozzle_axes: Vec::new(),
             engine_lights: Vec::new(),
             spu_vertex_lights: true,
-            hull_points: oag_mesh::mesh_render::HullPointLights::none(),
+            hull_points: oag_mesh_render::mesh_render::HullPointLights::none(),
             hull_ambient_fixed: false,
             spark_anchors: Vec::new(),
             collision_fx: Vec::new(),

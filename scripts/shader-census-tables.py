@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Render the shader census tables for docs/rendering/shader-census.md.
 
-  OAG_CENSUS_OUT=<dir> OAG_REQUIRE_GAME_DATA=1 cargo nextest run -p oag-mesh \
+  OAG_CENSUS_OUT=<dir> OAG_REQUIRE_GAME_DATA=1 cargo nextest run -p oag-mesh-render \
       --run-ignored all -E 'test(/^shader_census_ground_truth::/)' --no-fail-fast
   python3 scripts/shader-census-tables.py <dir>
 

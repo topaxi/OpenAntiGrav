@@ -17,7 +17,7 @@ use super::*;
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Targets {
     pub(super) format: wgpu::TextureFormat,
-    pub(super) store: oag_gpu::formats::SceneStore,
+    pub(super) store: oag_display::scene_store::SceneStore,
     pub(super) anisotropy: Anisotropy,
     pub(super) sample_count: u32,
 }
@@ -121,9 +121,9 @@ impl Targets {
             } => (oag_gpu::formats::SCENE_FORMAT, omega.store),
             Chains { wo: true, .. } => (
                 oag_gpu::formats::SCENE_FORMAT,
-                oag_gpu::formats::SceneStore::Squared,
+                oag_display::scene_store::SceneStore::Squared,
             ),
-            _ => (format, oag_gpu::formats::SceneStore::Computed),
+            _ => (format, oag_display::scene_store::SceneStore::Computed),
         };
         Self {
             format,

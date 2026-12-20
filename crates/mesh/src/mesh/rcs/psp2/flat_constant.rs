@@ -38,7 +38,7 @@ pub(super) fn diffuse(material: &Material) -> Option<ModelTexture> {
     Some(crate::mesh::rcs::skin::constant_picture(
         hash,
         [channel(0)?, channel(1)?, channel(2)?],
-        oag_gpu::formats::SceneStore::SrgbTexels,
+        oag_display::scene_store::SceneStore::SrgbTexels,
     ))
 }
 
@@ -54,7 +54,7 @@ pub(super) fn vita_diffuse(material: &Material) -> Option<ModelTexture> {
     Some(crate::mesh::rcs::skin::constant_picture(
         hash,
         [channel(0)?, channel(1)?, channel(2)?],
-        oag_gpu::formats::SceneStore::Squared,
+        oag_display::scene_store::SceneStore::Squared,
     ))
 }
 
@@ -105,7 +105,7 @@ mod tests {
         let picture = diffuse(&m).expect("bound");
         let texels = picture.to_rgba().expect("rgba");
         let encoded = |c: f32| {
-            (oag_gpu::formats::SceneStore::SrgbTexels.texel_encode(c) * 255.0).round() as u8
+            (oag_display::scene_store::SceneStore::SrgbTexels.texel_encode(c) * 255.0).round() as u8
         };
         assert_eq!(
             &texels[..3],

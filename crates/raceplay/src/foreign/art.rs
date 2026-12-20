@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 use oag_assets::Archives;
 use oag_mesh::mesh::{self, Bounds, DrawCall, GpuVertex, Model, ModelTexture, TextureSlots};
-use oag_mesh::mesh_render::{HULL_LIGHTS, HullLights, ge_byte};
+use oag_mesh_render::mesh_render::{HULL_LIGHTS, HullLights, ge_byte};
 use oag_trackfile::art::{
     Art, ArtMaterial, ArtMesh, Blend, LensFlare, Light, PadPlate, ShadowRole, Sun, TextureSource,
 };
@@ -1046,7 +1046,7 @@ pub fn weapon_pads(
 }
 
 /// The GE light list Pulse and Pure on the PSP light a hull with
-/// (`oag_mesh::mesh_render::HullLights`), from the track's light: the ambient,
+/// (`oag_mesh_render::mesh_render::HullLights`), from the track's light: the ambient,
 /// then the sun as directional 0 and the directional `[[art.light]]` rows after
 /// it, four at most. Each colour is linear times its intensity, converted to
 /// the gamma byte and clipped (`colour::gamma_byte`), and built at the bare

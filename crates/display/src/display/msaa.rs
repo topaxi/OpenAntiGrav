@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 /// See ADR-0041 for why greyed and not warned.
 ///
 /// Which levels exist is the adapter's answer
-/// (`oag_mesh::mesh_render::msaa_sample_counts`): off and 4x everywhere, the
+/// (`oag_mesh_render::mesh_render::msaa_sample_counts`): off and 4x everywhere, the
 /// others where every multisampled format takes them
 /// ([ADR-0114](../../../../docs/architecture/adr/0114-msaa-levels-are-the-adapters.md)).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]

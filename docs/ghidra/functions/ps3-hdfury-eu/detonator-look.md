@@ -357,7 +357,7 @@ difference was shading, not a node the original hides (nothing in the mode `0xe`
    (`Scene_GetZoneTrackFog`; live `fogColour` values on [zone-plain-chunks.md](zone-plain-chunks.md), "The fog pick",
    confidence 80). Detonator stage 1 authors `Lighting.Track Fog colour` `1.8 0.141176 0.007059` and `density` `0.0015`, and
    its primary `Fog density` is `0`, so a scene chunk is unfogged and a track chunk (road, walls) orange-red. Ours fogged every
-   chunk with the primary pair. Now `oag_mesh::mesh_render::TrackFog` (`Scene::track_fog`) carries the stage's pair and
+   chunk with the primary pair. Now `oag_mesh_render::mesh_render::TrackFog` (`Scene::track_fog`) carries the stage's pair and
    `fog.wesl`'s `fogged` takes it on `slots::ZONE_TRACK` chunks, `ZoneGrade::track_fog` reading it from the palette
    (`StagePalette::track_fog_colour`/`track_fog_density`). The pick is Title data (`oag_title::ZoneFrame::track_fog`, HD only): 2048 and Omega read the same
    HD tables for their HD-lineage circuits but mark a chunk track by a shape-name rule (`psp2::is_track_shape`) with no measured fog pick, so

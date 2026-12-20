@@ -52,7 +52,7 @@ impl Scene {
     /// `build` on these fills the slots the scene reads, and the scene notices on its next
     /// frame ([`Self::foliage_ready`]).
     #[must_use]
-    pub fn pending_foliage(&self) -> Vec<oag_mesh::mesh_render::FoliageRecipe> {
+    pub fn pending_foliage(&self) -> Vec<oag_mesh_render::mesh_render::FoliageRecipe> {
         self.foliage_recipes
             .iter()
             .filter(|recipe| recipe.get().is_none())
@@ -81,7 +81,7 @@ impl Scene {
                 .count(),
             self.foliage_recipes
                 .iter()
-                .map(oag_mesh::mesh_render::FoliageRecipe::missed)
+                .map(oag_mesh_render::mesh_render::FoliageRecipe::missed)
                 .sum(),
         )
     }
@@ -188,11 +188,11 @@ impl Scene {
     /// boost, flares, shields and weapon models are not among them: their
     /// materials carry no Zone block at all, so their stage art is never
     /// sampled and rebuilding it would be wasted uploads for no picture
-    /// change - see `oag_mesh::mesh_render::Zone`'s own census.
+    /// change - see `oag_mesh_render::mesh_render::Zone`'s own census.
     ///
     /// **Call this once, right after [`Self::sync_zone_grade`] answers
     /// `true`** - the stage-change edge, never every frame. See
-    /// `oag_mesh::mesh_render::zone::rebind`'s own doc comment for why a
+    /// `oag_mesh_render::mesh_render::zone::rebind`'s own doc comment for why a
     /// per-frame call would still draw correctly and why it would still be
     /// the wrong thing to do.
     pub fn rebind_zone_art(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {

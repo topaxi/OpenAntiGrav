@@ -96,14 +96,14 @@ fn a_synthetic_corridor_renders_through_the_capture_path() {
             "{}-{suffix}.png",
             stem.file_stem().unwrap_or_default().to_string_lossy()
         ));
-        oag_mesh::mesh_render::capture_from(
+        oag_mesh_render::mesh_render::capture_from(
             &model,
             &path,
             1280,
             960,
             0.9,
             0.85,
-            oag_mesh::mesh_render::Anisotropy::default(),
+            oag_mesh_render::mesh_render::Anisotropy::default(),
             0.0,
         )
         .expect("capturing the collision view");
@@ -149,14 +149,14 @@ fn an_empty_model_captures_a_frame_instead_of_panicking() {
 
     let scratch = oag_testdata::scratch::dir("empty-model");
     let path = scratch.join("model.png");
-    oag_mesh::capture::capture_from(
+    oag_mesh_render::capture::capture_from(
         &model,
         &path,
         64,
         64,
         0.9,
         0.85,
-        oag_mesh::mesh_render::Anisotropy::default(),
+        oag_mesh_render::mesh_render::Anisotropy::default(),
         0.0,
     )
     .expect("capturing an empty model");

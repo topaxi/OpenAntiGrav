@@ -20,8 +20,8 @@
 //! runs the resolve at all.
 
 use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model};
-use oag_mesh::mesh_render::{self, Anisotropy, UNIFORMS_SIZE, write_uniforms};
 use oag_mesh::orbit::Orbit;
+use oag_mesh_render::mesh_render::{self, Anisotropy, UNIFORMS_SIZE, write_uniforms};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const SIZE: u32 = 64;

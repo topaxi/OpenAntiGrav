@@ -15,8 +15,8 @@ use crate::preview::Preview;
 use anyhow::{Context, Result};
 use log::{debug, warn};
 use oag_hud::sprite::Sheet;
-use oag_mesh::mesh_render::Anisotropy;
 use oag_mesh::orbit::Orbit;
+use oag_mesh_render::mesh_render::Anisotropy;
 use oag_ui::frontend::{Draw, Placed};
 use oag_ui_screens::picker::slideshow::Slideshow;
 use oag_ui_screens::picker::{self, Picker};
@@ -759,7 +759,7 @@ pub(crate) struct PreviewData {
     model: oag_mesh::mesh::Model,
     ramp: Option<crate::preview::track_model::Ramp>,
     /// The front end's light for a craft, see [`crate::preview::model_light`].
-    light: Option<oag_mesh::mesh_render::Light>,
+    light: Option<oag_mesh_render::mesh_render::Light>,
     /// The craft is drawn into the Fury backdrop's scene ([`Previews::fury_scene`]), so it is
     /// built for that layer's format.
     in_scene: bool,
@@ -768,7 +768,7 @@ pub(crate) struct PreviewData {
     hull_shine: bool,
     /// The depth steps the title draws that craft into, where it reproduces the original's
     /// ([`crate::preview::stepped_hull`]).
-    hull_steps: Option<oag_mesh::mesh_render::stepped::Steps>,
+    hull_steps: Option<oag_mesh_render::mesh_render::stepped::Steps>,
 }
 
 /// The disc half of a preview.
@@ -899,7 +899,7 @@ pub(crate) fn read_preview(
 pub(crate) fn finish_preview(
     data: PreviewData,
     target: &PreviewTarget<'_>,
-    pipelines: &mut oag_mesh::mesh_render::KeptBuildCache,
+    pipelines: &mut oag_mesh_render::mesh_render::KeptBuildCache,
 ) -> Result<Preview> {
     let PreviewData {
         name,

@@ -77,5 +77,5 @@ circuit (probably held on the grid: ticks 0.06 ms, compose 0.01, so a floor): su
 5.3 ms, total 7.5 to 7.8, still 90; on `--race`'s default circuit submit
 is 2.5 and total 5.1. The present wait of about 6.6 ms under `smooth` is normal under gamescope
 and shows at a flat 90 too. A profile of the submit puts wgpu-core's per-element texture
-tracking of the binding-array group on top (`crates/mesh/src/mesh_render/bindless.rs`); see
+tracking of the binding-array group on top (`crates/mesh-render/src/mesh_render/bindless.rs`); see
 [`frame-thread-cpu.md`](frame-thread-cpu.md) for the Deck method.

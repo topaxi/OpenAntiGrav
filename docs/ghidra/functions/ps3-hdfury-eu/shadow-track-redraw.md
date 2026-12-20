@@ -227,7 +227,7 @@ made the 1024 map **2.2 texels per world unit**. Wiring: see below.
 
 ## What was wired
 
-- **Darkness.** `mesh`'s `shadowed` (`crates/mesh/shaders/shadow.wesl`) takes the
+- **Darkness.** `mesh`'s `shadowed` (`crates/mesh-render/shaders/shadow.wesl`) takes the
   sun back out of the lit colour in proportion to coverage (`colour - coverage *
   sun.delta`), where `shade.wesl` records the sun's share of what it returned
   (`surface * sun_diffuse + specular`, in the output's own space, linear or

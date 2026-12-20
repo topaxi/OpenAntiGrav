@@ -8,7 +8,7 @@
 
 use oag_game::texture_cache::astcenc;
 use oag_mesh::mesh::{Model, Texels};
-use oag_mesh::mesh_render::astc;
+use oag_mesh_render::mesh_render::astc;
 use oag_raceplay as race;
 use oag_raceplay::LoadWorker;
 

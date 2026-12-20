@@ -11,7 +11,7 @@ use crate::render::Renderer;
 use crate::{boot, loading, movie, prefetch, records, settings};
 use oag_gameplay::ControlScheme;
 use oag_input::Controls;
-use oag_mesh::mesh_render::Anisotropy;
+use oag_mesh_render::mesh_render::Anisotropy;
 use oag_present::{drs, perf, upscale};
 use oag_raceplay::{self as race, catalogue, pilots};
 use oag_ui::menu;
@@ -616,8 +616,8 @@ pub(crate) struct Session {
     /// over time: a hold rebuilt when a stage is is a hold that restarts from
     /// silence, and the original keeps its own sixteen floats in a struct
     /// that outlives a frame. See
-    /// `oag_mesh::mesh_render::zone::Hold` for the recovered rule.
-    pub(crate) zone_hold: oag_mesh::mesh_render::zone::Hold,
+    /// `oag_mesh_render::mesh_render::zone::Hold` for the recovered rule.
+    pub(crate) zone_hold: oag_mesh_render::mesh_render::zone::Hold,
     /// Where every stage draws, before it is stretched onto the surface.
     ///
     /// On the session rather than a stage because it outlives them: a race

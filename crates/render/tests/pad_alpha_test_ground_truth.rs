@@ -47,7 +47,7 @@ use std::path::Path;
 
 use oag_assets::Archive;
 use oag_mesh::mesh;
-use oag_mesh::mesh_render::{self, Anisotropy};
+use oag_mesh_render::mesh_render::{self, Anisotropy};
 
 /// `<image>:<archive-path>` for the Pure Data archive, or `None` if the disc
 /// image is not present.
@@ -208,7 +208,7 @@ fn an_hd_speedup_pad_draws_visible_pixels() {
         &data,
         &geometry,
         &mut |path| archive_cache::read(&spec, path),
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
     )
     .expect("building 12_sol_2's Speedup Pad geometry");
     println!("{}", report.describe());

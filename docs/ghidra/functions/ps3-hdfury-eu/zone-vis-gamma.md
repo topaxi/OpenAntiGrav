@@ -69,7 +69,7 @@ statically, the word layout is confirmed by live reads on other units, and a bin
 ruled out only indirectly (live words elsewhere carry bits the builder never writes). The strip's own word
 has not been read live at a Zone draw.
 
-**3. Ours, before the wiring.** `crates/mesh/shaders/zone.wesl` `zone_glow` sampled `zone_vis_tex`
+**3. Ours, before the wiring.** `crates/mesh-render/shaders/zone.wesl` `zone_glow` sampled `zone_vis_tex`
 (`Rgba8Unorm`) raw into `lit_linear`, HD's linear sum, where every other HD gamma-7 texel is decoded. See
 "Wired" below.
 

@@ -256,7 +256,7 @@ pub struct LoadContext<'a> {
     /// [`LiveryFolder`]. `None` keeps the hull's own.
     pub player_livery: Option<LiveryFolder<'a>>,
     /// What the race's scene target stores, which the hull's baked colours are encoded for.
-    pub store: oag_gpu::formats::SceneStore,
+    pub store: oag_display::scene_store::SceneStore,
 }
 
 /// A craft painted from another livery folder of its own directory: Wipeout HD/Fury's and

@@ -15,7 +15,7 @@ laptop is its discrete GPU:
 
 - a test that spawns the game (`CARGO_BIN_EXE_oag-game`, `CARGO_BIN_EXE_oag-view`):
   the binary's own `adapter::choose` takes wgpu's default pick;
-- a test that calls `capture_pixels_from` / `capture_pixels_through` / `capture_from` (`oag-mesh`), which
+- a test that calls `capture_pixels_from` / `capture_pixels_through` / `capture_from` (`oag-mesh-render`), which
   does the same in process.
 
 Every other in-process GPU test picks its adapter through
@@ -70,7 +70,7 @@ OPENERS = {
     "crates/game/src/adapter.rs": "the game's adapter choice, reached by spawning the game",
     "crates/game/src/app/gpu.rs": "the game's window renderer, reached by spawning the game",
     "crates/gpu/src/test_adapter.rs": "the test adapter policy itself",
-    "crates/mesh/src/capture.rs": "capture_pixels_from, the capture marker",
+    "crates/mesh-render/src/capture.rs": "capture_pixels_from, the capture marker",
     "crates/view/src/main.rs": "oag-view, spawned by no test",
     "crates/view/src/offscreen.rs": "oag-view, spawned by no test",
     "crates/view/src/orbit.rs": "oag-view, spawned by no test",

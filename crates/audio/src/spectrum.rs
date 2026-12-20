@@ -280,7 +280,7 @@ impl Analyzer {
     /// **No decay here.** The original's sound system publishes an
     /// *instantaneous* normalised level (see [`Range`]) and the ballistics
     /// live one layer out, in each reader's own per-frame hold:
-    /// `oag_mesh::mesh_render::zone::Hold` and `oag_ui::backdrop::Fury`.
+    /// `oag_mesh_render::mesh_render::zone::Hold` and `oag_ui::backdrop::Fury`.
     pub(crate) fn process(&mut self, mono: &[f32], sample_rate: u32) -> [f32; BANDS] {
         #[expect(
             clippy::cast_precision_loss,

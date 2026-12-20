@@ -12,7 +12,7 @@ use oag_core::math::camera::perspective;
 use oag_fx::psys::Pipeline;
 use oag_fx::psys::sprite::{Sheet, Sprite};
 use oag_mesh::mesh::GpuVertex;
-use oag_mesh::mesh_render::{DEPTH_FORMAT, Velocity};
+use oag_mesh_render::mesh_render::{DEPTH_FORMAT, Velocity};
 
 const SIZE: u32 = 16;
 const NEAR: f32 = 0.1;
@@ -66,7 +66,7 @@ fn draw(gpu: &Gpu, quads: &[Quad], occluder: f32) -> Vec<[f32; 2]> {
     let mut pipeline = Pipeline::new(
         device,
         wgpu::TextureFormat::Rgba8Unorm,
-        oag_gpu::formats::SceneStore::Computed,
+        oag_display::scene_store::SceneStore::Computed,
         1,
         Velocity::None,
     );

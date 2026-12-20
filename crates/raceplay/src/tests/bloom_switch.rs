@@ -31,7 +31,7 @@ fn build(device: &wgpu::Device, queue: &wgpu::Queue, race: &Race, chain: Chain) 
         eight_bit: false,
         adapt_srgb: false,
         zoom: None,
-        store: oag_gpu::formats::SceneStore::Computed,
+        store: oag_display::scene_store::SceneStore::Computed,
     };
     let omega = oag_post::omega_tonemap::Params {
         luminance_a: 0.18,
@@ -55,7 +55,7 @@ fn build(device: &wgpu::Device, queue: &wgpu::Queue, race: &Race, chain: Chain) 
             }),
             ..oag_post::omega_tonemap::Composite::NONE
         },
-        store: oag_gpu::formats::SceneStore::Computed,
+        store: oag_display::scene_store::SceneStore::Computed,
     };
     let wo = oag_post::wo_composite::Params {
         exposure_scale: 0.4,

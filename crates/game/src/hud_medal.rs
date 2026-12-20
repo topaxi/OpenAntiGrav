@@ -15,8 +15,8 @@
 
 use oag_hud::{DETONATOR_MEDAL_WIDGETS, ImageModel};
 use oag_mesh::mesh::Model;
-use oag_mesh::mesh_render::Anisotropy;
 use oag_mesh::orbit::Orbit;
+use oag_mesh_render::mesh_render::Anisotropy;
 use oag_tables::race_campaign::Medal;
 
 use crate::preview::Preview;

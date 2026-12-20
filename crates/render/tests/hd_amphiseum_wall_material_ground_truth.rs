@@ -60,7 +60,7 @@ fn every_track_wall_slot_binds_its_own_diffuse_not_its_glow_decal() {
         &spec,
         TRACK,
         &data,
-        oag_gpu::formats::SceneStore::default(),
+        oag_display::scene_store::SceneStore::default(),
         Default::default(),
     )
     .expect("Amphiseum's track should build") else {

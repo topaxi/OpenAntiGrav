@@ -38,6 +38,7 @@ oag-input = { workspace = true, optional = true }
 oag-mod.workspace = true
 oag-livery = { workspace = true, optional = true }
 oag-mesh = { workspace = true, optional = true }
+oag-mesh-render = { workspace = true, optional = true }
 oag-audio = { workspace = true, optional = true }
 oag-ext-abi.workspace = true
 oag-modhost = { workspace = true, optional = true }
@@ -96,6 +97,7 @@ view = [
     "dep:oag-input",
     "dep:oag-livery",
     "dep:oag-mesh",
+    "dep:oag-mesh-render",
     "dep:oag-post",
     "dep:oag-present",
     "dep:oag-render",

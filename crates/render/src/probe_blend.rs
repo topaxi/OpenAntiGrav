@@ -12,7 +12,7 @@
 //! always did, so nothing about a hull's picture moves.
 
 use oag_gpu::writes::Writes;
-use oag_mesh::mesh_render::{ENV_PROBE_FORMAT, ENV_PROBE_LAYERS, ENV_PROBE_SIZE};
+use oag_mesh_render::mesh_render::{ENV_PROBE_FORMAT, ENV_PROBE_LAYERS, ENV_PROBE_SIZE};
 
 /// How many decoded probes the source array holds: 8 crafts blend four each, and 64 are
 /// 4 MB.

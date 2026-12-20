@@ -197,7 +197,7 @@ fn params() -> Params {
         eight_bit: false,
         adapt_srgb: false,
         zoom: Some(tuning()),
-        store: oag_gpu::formats::SceneStore::Computed,
+        store: oag_display::scene_store::SceneStore::Computed,
     }
 }
 

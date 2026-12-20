@@ -248,10 +248,10 @@ Wired 2026-11-11 on HD.
   `oag_title::ZonePalette::on_zone_circuit` and `ZoneGrade::with_arena`.
 - **The ramps.** `oag_tables::effectsettings::aniso` reads the five points, curve
   and power per group and stage and applies the law of section 4;
-  `ZoneGrade::zone_uniform` fills `oag_mesh::mesh_render::Zone::aniso` with Scene
+  `ZoneGrade::zone_uniform` fills `oag_mesh_render::mesh_render::Zone::aniso` with Scene
   and Track at stage `n` and `max(n - 1, 0)`, and `aniso_power` with the four
   powers. A group missing any key carries a zero ramp (adds nothing).
-- **The shader.** `zone_aniso` (`crates/mesh/shaders/zone.wesl`) reads the ramp at
+- **The shader.** `zone_aniso` (`crates/mesh-render/shaders/zone.wesl`) reads the ramp at
   `pow(rim, power)` as a linear, clamp-to-edge lookup into 17 texels, from the
   uniform rather than a texture. `shade.wesl` adds `(zoneTex * zoneEffect + 2 *
   ramp) * (1 - blackMask)` to the albedo where `shape.x` is set, and keeps the
@@ -266,7 +266,7 @@ Wired 2026-11-11 on HD.
   material's UV indexes three texels is unread.
 - **Tests.** `effectsettings::aniso` unit tests (the law, the key order, a
   missing key); `zone_grade` unit tests (inner `n`, outer `n - 1`, the arena
-  flag); `crates/mesh/tests/zone_recolour.rs`
+  flag); `crates/mesh-render/tests/zone_recolour.rs`
   `the_arena_shape_adds_the_zone_colour_and_ramp_only_where_the_albedo_is_black`
   (red 245 with the ramp, 175 without); `effectsettings_ground_truth.rs`
   `check_aniso_ramps` (DLC3 authors all 15 stages for both groups, stage 4 Scene

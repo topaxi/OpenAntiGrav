@@ -36,7 +36,7 @@ fn track_triangles(source: &str, track: &str, mode: Mode, weapons: Option<bool>)
 }
 
 /// `weapon` is the circuit's weapon pad triangles, counted off the `.rcsmodel` by material and
-/// shape name (`crates/mesh/tests/psp2_circuit_pads_ground_truth.rs`).
+/// shape name (`crates/mesh-render/tests/psp2_circuit_pads_ground_truth.rs`).
 fn check(source: &str, track: &str, weapon: usize) {
     let armed = track_triangles(source, track, Mode::SingleRace, None);
     let unarmed = track_triangles(source, track, Mode::SingleRace, Some(false));

@@ -45,8 +45,8 @@ These were read because a plausible concern would have been one. None is a findi
 - **No blocking readback on the runtime path.** Every `wait_indefinitely` and `map_async` in the
   render crates is in a test, in a `read_back` helper that only a capture calls, or in the opt-in
   GPU timer (`crates/gpu/src/timing/timer.rs:461`).
-- **The shadow sample is gated per draw.** `crates/mesh/shaders/shadow.wesl:122` returns on
-  `scene.shadow.strength <= 0.0`, and `crates/mesh/shaders/shade.wesl:246` skips the occlusion
+- **The shadow sample is gated per draw.** `crates/mesh-render/shaders/shadow.wesl:122` returns on
+  `scene.shadow.strength <= 0.0`, and `crates/mesh-render/shaders/shade.wesl:246` skips the occlusion
   for `receives_shadow == 2`, the track's pipelines. `shade.wesl`'s per-slot branches read
   `in.slots`, which is constant per draw, so they do not diverge within a draw.
 - **Shadows are drawn once per frame in a split.** `shadow.rs:72` `render_shadow_passes` returns

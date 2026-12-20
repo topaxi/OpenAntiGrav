@@ -63,7 +63,7 @@ fn one_triangle_model(label: &str) -> Model {
         range: 0..3,
         // Untextured: `Built::texture_binds` always carries the white
         // placeholder at slot 0, which is what `None` binds to - see
-        // `oag_mesh::mesh_render::build`.
+        // `oag_mesh_render::mesh_render::build`.
         texture: None,
         bounds: Bounds {
             centre: [0.0, 0.0, 0.0],

@@ -41,7 +41,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-CRATES = ("game", "raceplay", "sound", "ui", "ui-screens", "hud", "mesh")
+CRATES = ("game", "raceplay", "sound", "ui", "ui-screens", "hud", "mesh", "mesh-render")
 
 TOKENS = (
     "open_source(",
@@ -180,7 +180,7 @@ BASELINE: dict[str, int] = {
     "crates/game/src/water_setting.rs": 2,
     "crates/mesh/src/mesh.rs": 1,
     "crates/mesh/src/mesh/rcs.rs": 2,
-    "crates/mesh/src/mesh_render/astc.rs": 1,
+    "crates/mesh-render/src/mesh_render/astc.rs": 1,
     "crates/raceplay/src/adverts.rs": 1,
     "crates/raceplay/src/assets.rs": 9,
     "crates/raceplay/src/breadcrumbs.rs": 2,

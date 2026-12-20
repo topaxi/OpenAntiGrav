@@ -189,7 +189,7 @@ programs, the evidence and the frames are in
 
 The ring (`hd_plasmaring_glow` `@0x1900`), the halo (`hd_plasmahalo_glow` `@0x1960`) and the
 sphere (`plasmasphere_glow` `@0x2690`) no longer go through the authored lit path. Each is its
-own program in `crates/mesh/shaders/shade.wesl` ("The Plasma blast's three programs"), `t` the
+own program in `crates/mesh-render/shaders/shade.wesl` ("The Plasma blast's three programs"), `t` the
 blast's age:
 
 - **Ring and halo, unlit.** The tap times the vertex colour, alpha the tap's channel sum. The

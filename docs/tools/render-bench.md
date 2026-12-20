@@ -519,7 +519,7 @@ asked-for features and limits cost the per-slot path nothing: on the final build
 Pulse 978 / 1,027, HD 1,958 / 1,960, Pure 569 / 507 us (two rounds); on the build before
 immediates, 2h, Pulse 2,042 / 1,989, HD 2,913 / 2,822, Pure 792 / 823.
 
-**What it is** (`oag_mesh::mesh_render::bindless`): on a device with `TEXTURE_BINDING_ARRAY`,
+**What it is** (`oag_mesh_render::mesh_render::bindless`): on a device with `TEXTURE_BINDING_ARRAY`,
 `PARTIALLY_BOUND_BINDING_ARRAY` and `IMMEDIATES`, every race drawable binds group 1 once: its
 distinct textures in one `binding_array` (at most 1,024), its distinct samplers in another (at most
 16), and each draw pushes its slot's row of five indices (albedo, lightmap, pad mask, wave map,
@@ -598,7 +598,7 @@ features and the limits under wgpu 30; the race log says which drawables took th
 git checkout main && cargo build --release -p oag-game --features perf-probe && cp target/release/oag-game /tmp/oag-game-bl
 mkdir -p /tmp/oag-bench
 XDG_CONFIG_HOME=/tmp/oag-bench/config XDG_DATA_HOME=/tmp/oag-bench/data XDG_STATE_HOME=/tmp/oag-bench/state \
-RUST_LOG=info,oag_mesh::mesh_render=debug /tmp/oag-game-bl data/images/hdfury-ps3-eu-dec.iso --race --no-audio \
+RUST_LOG=info,oag_mesh_render::mesh_render=debug /tmp/oag-game-bl data/images/hdfury-ps3-eu-dec.iso --race --no-audio \
   --mode single_race --ticks 60 --size 1280x800 --screenshot /tmp/oag-bench/shot.png 2>&1 | grep -E 'binding arrays|bindless:' | head
 vulkaninfo 2>/dev/null | grep -E 'descriptorBindingPartiallyBound|maxPushConstantsSize|maxPerStageDescriptorUpdateAfterBindSampledImages|maxPerStageDescriptorUpdateAfterBindSamplers'
 ```

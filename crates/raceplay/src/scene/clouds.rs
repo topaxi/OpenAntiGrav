@@ -31,7 +31,7 @@ impl Clouds {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         format: wgpu::TextureFormat,
-        store: oag_gpu::formats::SceneStore,
+        store: oag_display::scene_store::SceneStore,
         sample_count: u32,
         source: Option<(oag_fx::cloud::Layer, FlareTexture)>,
     ) -> std::cell::RefCell<Self> {

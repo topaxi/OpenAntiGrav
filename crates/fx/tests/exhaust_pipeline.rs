@@ -22,7 +22,7 @@
 use oag_core::Rng;
 use oag_core::math::Vec3;
 use oag_fx::exhaust::{self, Exhaust, FlareTexture};
-use oag_mesh::mesh_render::DEPTH_FORMAT;
+use oag_mesh_render::mesh_render::DEPTH_FORMAT;
 
 /// The colour format the headless capture path uses, so this matches it.
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -51,13 +51,13 @@ fn the_exhaust_pipeline_builds_and_draws_on_a_real_device() {
         &device,
         &queue,
         FORMAT,
-        oag_gpu::formats::SceneStore::Computed,
+        oag_display::scene_store::SceneStore::Computed,
         &flare,
         &noise,
         None,
         exhaust::TRAIL_BLEND,
         1,
-        oag_mesh::mesh_render::Velocity::None,
+        oag_mesh_render::mesh_render::Velocity::None,
         true,
     );
 

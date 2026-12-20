@@ -109,7 +109,7 @@ pub fn hd_bloom_params(
         eight_bit: false,
         adapt_srgb: false,
         zoom: None,
-        store: oag_gpu::formats::SceneStore::Computed,
+        store: oag_display::scene_store::SceneStore::Computed,
     })
 }
 
@@ -122,7 +122,7 @@ pub(in crate::load) fn scene_store(
     title: &oag_title::Title,
     track_blob: &[u8],
     ribbon: bool,
-) -> oag_gpu::formats::SceneStore {
+) -> oag_display::scene_store::SceneStore {
     store_of(
         title,
         oag_vex::vex::geometry_is_external(track_blob) && !ribbon,
@@ -132,8 +132,8 @@ pub(in crate::load) fn scene_store(
 pub(super) fn store_of(
     title: &oag_title::Title,
     has_rcsmodel: bool,
-) -> oag_gpu::formats::SceneStore {
-    use oag_gpu::formats::SceneStore;
+) -> oag_display::scene_store::SceneStore {
+    use oag_display::scene_store::SceneStore;
     if title.looks.wo_composite.applies_everywhere() {
         SceneStore::Squared
     } else if has_rcsmodel && title.looks.blends_encoded.applies_everywhere() {
@@ -216,7 +216,7 @@ mod tests {
             eight_bit: false,
             adapt_srgb: false,
             zoom: None,
-            store: oag_gpu::formats::SceneStore::Computed,
+            store: oag_display::scene_store::SceneStore::Computed,
         }
     }
 
@@ -232,7 +232,7 @@ mod tests {
     /// the value as computed, Pulse's the value as computed.
     #[test]
     fn the_scene_store_follows_the_titles_rules() {
-        use oag_gpu::formats::SceneStore;
+        use oag_display::scene_store::SceneStore;
         assert_eq!(store_of(oag_hd::TITLE, true), SceneStore::Encoded);
         assert_eq!(store_of(oag_2048::TITLE, true), SceneStore::Squared);
         assert_eq!(store_of(oag_omega::TITLE, true), SceneStore::SrgbTexels);

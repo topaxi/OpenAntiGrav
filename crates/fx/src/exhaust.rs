@@ -1048,9 +1048,9 @@ pub use length::{LONG_TRAIL_SAMPLES, TRAIL_CAPACITY, TRAIL_MAX_VERTICES_PER_CRAF
 ///
 /// Everything else matches `mesh_render`'s pipeline exactly, because the exhaust
 /// is a third `set_pipeline` inside that pass rather than a pass of its own:
-/// same target format, same [`oag_mesh::mesh_render::DEPTH_FORMAT`], sample count 1,
+/// same target format, same [`oag_mesh_render::mesh_render::DEPTH_FORMAT`], sample count 1,
 /// and the same 128-byte uniform block so
-/// [`oag_mesh::mesh_render::UNIFORMS_SIZE`] describes both.
+/// [`oag_mesh_render::mesh_render::UNIFORMS_SIZE`] describes both.
 pub mod hd;
 mod ribbon;
 pub mod wake;
@@ -1110,14 +1110,14 @@ impl Pipeline {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         format: wgpu::TextureFormat,
-        // What the scene target stores - see `oag_gpu::formats::SceneStore`.
-        store: oag_gpu::formats::SceneStore,
+        // What the scene target stores - see `oag_display::scene_store::SceneStore`.
+        store: oag_display::scene_store::SceneStore,
         flare: &FlareTexture,
         noise: &FlareTexture,
         trail_shape: Option<&FlareTexture>,
         trail_blend: wgpu::BlendState,
         sample_count: u32,
-        velocity: oag_mesh::mesh_render::Velocity,
+        velocity: oag_mesh_render::mesh_render::Velocity,
         trail_stamps_mask: bool,
     ) -> Self {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -1185,7 +1185,7 @@ impl Pipeline {
         // of the frame - the same shape as `linear_out` beside it. A pipeline
         // built without one never samples the view bound there.
         // `FlareTexture::lod_bias` of what each pipeline binds.
-        let linear = oag_mesh::mesh_render::linear_constants(format, store);
+        let linear = oag_mesh_render::mesh_render::linear_constants(format, store);
         let flare_constants = [linear, &[("disc_lod_bias", f64::from(flare.lod_bias))]].concat();
         let mut trail_constants =
             [linear, &[("disc_lod_bias", f64::from(noise.lod_bias))]].concat();
@@ -1244,7 +1244,7 @@ impl Pipeline {
                     ..Default::default()
                 },
                 depth_stencil: Some(wgpu::DepthStencilState {
-                    format: oag_mesh::mesh_render::DEPTH_FORMAT,
+                    format: oag_mesh_render::mesh_render::DEPTH_FORMAT,
                     depth_write_enabled: Some(false),
                     depth_compare: Some(wgpu::CompareFunction::Less),
                     stencil: Default::default(),
@@ -1297,7 +1297,7 @@ impl Pipeline {
 
         let uniforms = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("exhaust uniforms"),
-            size: oag_mesh::mesh_render::UNIFORMS_SIZE,
+            size: oag_mesh_render::mesh_render::UNIFORMS_SIZE,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });

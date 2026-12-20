@@ -144,7 +144,7 @@ impl EndRacePrep {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         format: wgpu::TextureFormat,
-        anisotropy: oag_mesh::mesh_render::Anisotropy,
+        anisotropy: oag_mesh_render::mesh_render::Anisotropy,
         atlas: oag_ui::font::Atlas,
         mut screens: crate::endrace::EndRaceScreens,
         style: crate::front_end_style::ScreenStyle,

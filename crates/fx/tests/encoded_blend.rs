@@ -9,9 +9,10 @@
 //! **Skips when there is no adapter.**
 
 use crate::target::{self, Target};
+use oag_display::scene_store::SceneStore;
 use oag_fx::flash::Pipeline;
-use oag_gpu::formats::{SCENE_FORMAT, SceneStore};
-use oag_mesh::mesh_render::Velocity;
+use oag_gpu::formats::SCENE_FORMAT;
+use oag_mesh_render::mesh_render::Velocity;
 
 /// 32 half-float texels are one 256-byte row, the copy's alignment.
 const WIDTH: u32 = 32;

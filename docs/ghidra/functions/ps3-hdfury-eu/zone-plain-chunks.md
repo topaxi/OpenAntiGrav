@@ -261,7 +261,7 @@ value exists: **inherited from HD** by lineage, no confidence of its own. The wi
 moot in play, since a Zone race draws none. 2048-native circuits (`altima` on both titles) are
 pixel-identical: their pads draw no Zone surface to begin with. HD's bit 11 (signs and screens) has
 no counterpart on this container and stays unmarked. Ground truth:
-`crates/mesh/tests/psp2_circuit_pads_ground_truth.rs`.
+`crates/mesh-render/tests/psp2_circuit_pads_ground_truth.rs`.
 
 ## Reproduce
 

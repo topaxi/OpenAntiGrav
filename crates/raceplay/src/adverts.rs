@@ -407,13 +407,13 @@ impl Cards {
                 mesh_render::BuildOptions {
                     store: match card.card_store {
                         oag_title::adverts::CardStore::Rgba8 => {
-                            oag_gpu::formats::SceneStore::Computed
+                            oag_display::scene_store::SceneStore::Computed
                         }
                         oag_title::adverts::CardStore::R5G6B5Linear => {
-                            oag_gpu::formats::SceneStore::Packed565
+                            oag_display::scene_store::SceneStore::Packed565
                         }
                         oag_title::adverts::CardStore::R5G6B5Gamma => {
-                            oag_gpu::formats::SceneStore::Packed565Gamma
+                            oag_display::scene_store::SceneStore::Packed565Gamma
                         }
                     },
                     anisotropy,

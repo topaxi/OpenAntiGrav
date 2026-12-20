@@ -119,7 +119,7 @@ pub fn build(faces: [&[u8]; 6], face_size: u32) -> Vec<u8> {
 }
 
 /// Bytes of a map whose levels `0..levels` are `SIZE` halved per level: what
-/// [`crate::mesh_render::upload_sky_probe`] reads a chain's level count back from.
+/// `oag_mesh_render::mesh_render::upload_sky_probe` reads a chain's level count back from.
 #[must_use]
 pub fn chain_bytes(levels: u32) -> usize {
     (0..levels)

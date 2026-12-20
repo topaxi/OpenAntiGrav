@@ -76,7 +76,7 @@ fn plain() -> hd_bloom::Params {
         eight_bit: false,
         adapt_srgb: false,
         zoom: None,
-        store: oag_gpu::formats::SceneStore::Computed,
+        store: oag_display::scene_store::SceneStore::Computed,
     }
 }
 
@@ -241,7 +241,7 @@ fn flat_card(stored: u8) -> impl FnMut(SceneLayer<'_>) {
 /// power, the exposure and the gate's fade follow it, and a flat field's bloom is the
 /// gate's own value.
 fn flat_card_resolved(stored: u8, block: &hd_bloom::Params) -> f32 {
-    let store = oag_gpu::formats::SceneStore::Encoded;
+    let store = oag_display::scene_store::SceneStore::Encoded;
     let light = store.texel_decode(f32::from(stored) / 255.0);
     let adapted = 0.3 * light.powf(1.0 / 2.2);
     let exposure = hd_bloom::exposure(

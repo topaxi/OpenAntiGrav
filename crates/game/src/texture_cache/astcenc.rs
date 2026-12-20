@@ -1,8 +1,8 @@
-//! Arm's astcenc (through `ctt-astcenc`) as the encoder `oag_mesh::mesh_render::astc` is given:
+//! Arm's astcenc (through `ctt-astcenc`) as the encoder `oag_mesh_render::mesh_render::astc` is given:
 //! 4x4 blocks, the linear LDR profile, the `medium` preset
 //! (`docs/rendering/texture-compression.md`, "The encoder", "Choosing the preset").
 
-use oag_mesh::mesh_render::astc::{BLOCK, level_len};
+use oag_mesh_render::mesh_render::astc::{BLOCK, level_len};
 
 /// The astcenc quality preset, on its 0 to 100 scale (`medium` is 60), chosen by measurement
 /// against `fast` and `thorough` on HD's Vineta K textures.
@@ -10,8 +10,8 @@ pub const QUALITY: f32 = ctt_astcenc::bindings::ASTCENC_PRE_MEDIUM;
 
 /// The encoder as the cache is configured with it.
 #[must_use]
-pub fn encoder() -> oag_mesh::mesh_render::astc::Encoder {
-    oag_mesh::mesh_render::astc::Encoder {
+pub fn encoder() -> oag_mesh_render::mesh_render::astc::Encoder {
+    oag_mesh_render::mesh_render::astc::Encoder {
         name: "ctt-astcenc 0.6.1",
         quality: QUALITY,
         encode: encode_level,

@@ -419,7 +419,7 @@ MODS switch reloads the shell), a race load restores what was active when it ret
 - **Whole-image `.mip`** (`oag_texture::replacer::mip`): the flare, cloud and mist textures the
   race load reads. Fractions of the picture are what they draw with, so a 4x picture needs no
   change.
-- **Level selection.** The slope rule (`texlod_slope`, `crates/mesh/shaders/shade.wesl`) picks a
+- **Level selection.** The slope rule (`texlod_slope`, `crates/mesh-render/shaders/shade.wesl`) picks a
   level from view depth. A texture with its own bias takes `log2` of the width ratio more
   (`texlod_vertex_code`), so a 4x picture is read two levels down, at the disc's texels per PSP
   pixel; the flat law has no such shift. A screen with more than 272 rows then reads finer by

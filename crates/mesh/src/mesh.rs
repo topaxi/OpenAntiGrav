@@ -23,7 +23,7 @@ pub const ANIM_TRACK_LIMIT: usize = 64;
 
 /// A model flattened into one vertex and one index buffer.
 ///
-/// `Clone` so that one mesh can back several [`crate::mesh_render::Drawable`]s -
+/// `Clone` so that one mesh can back several `oag_mesh_render::mesh_render::Drawable`s -
 /// eight craft on a starting grid are eight uniform buffers over the same
 /// geometry, and a `Drawable` owns its buffers. Real instancing would upload the
 /// vertices once instead; a ship is a few thousand triangles against a track's
@@ -238,7 +238,7 @@ pub struct Model {
     /// applied by [`Self::honour_render_state`].
     pub material_state: Vec<u32>,
     /// Whether each draw's own [`DrawCall::culled`] picks the culling twin of the
-    /// opaque and cutout pipelines ([`mesh_render::Built::culled`]) although the
+    /// opaque and cutout pipelines (`mesh_render::Built::culled`) although the
     /// model records no [`Self::material_state`].
     ///
     /// **A `.vex` circuit's batches author their own cull bit**
@@ -1251,8 +1251,7 @@ pub fn embedded_texture_slots(data: &[u8]) -> Result<TextureSlots> {
                     )
                 };
                 let lod = lods.get(index).copied().flatten();
-                texture.lod_code =
-                    crate::mesh_render::texlod::texlod_vertex_code(lod, texture.width);
+                texture.lod_code = texlod_code::texlod_vertex_code(lod, texture.width);
                 std::sync::Arc::new(texture)
             })
         })
@@ -1265,9 +1264,13 @@ pub use ps2_textures::{Ps2TextureSet, resolve_texture_slots};
 mod blend;
 pub use blend::{Blend, BlendFactor, BlendTerm};
 
-mod light_bound;
-pub use light_bound::{LightBound, pack_quake, unpack_quake};
+mod track_fog;
+pub use track_fog::TrackFog;
 
+mod light_bound;
+pub use light_bound::{LightBound, Overlap, pack_quake, unpack_quake};
+
+pub mod texlod_code;
 pub mod texture_offer;
 
 mod draw_call;
@@ -1278,6 +1281,7 @@ mod model_texture;
 pub use model_texture::UploadedTexture;
 pub use model_texture::{
     BlockFormat, GnfCounts, GnfForm, ModelTexture, Texels, TextureSlots, assign_lod_codes,
+    mip_chain,
 };
 
 mod flame;

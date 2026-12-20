@@ -85,7 +85,8 @@
 //! 8 bits of *linear* light band in the darks.
 
 use anyhow::Result;
-use oag_gpu::formats::{SCENE_FORMAT, SceneStore};
+use oag_display::scene_store::SceneStore;
+use oag_gpu::formats::SCENE_FORMAT;
 
 use super::{sampler_entry, texture_entry, uniform_entry};
 

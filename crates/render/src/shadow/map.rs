@@ -7,7 +7,7 @@
 //! holds is settled by the receiving side rather than by either job's name:
 //! the track material samples it projectively and uses the sample as
 //! `1 - shadow` with no compare, so it is **coverage**, not depth. See
-//! [`oag_mesh::mesh_render::ShadowMap`].
+//! [`oag_mesh_render::mesh_render::ShadowMap`].
 //!
 //! # What is the original's and what is ours
 //!
@@ -34,7 +34,7 @@
 use oag_core::math::{Mat4, Vec3, camera};
 
 use oag_mesh::mesh::GpuVertex;
-use oag_mesh::mesh_render::{COVERAGE_FORMAT, CraftShadow, SHADOW_DEPTH_FORMAT};
+use oag_mesh_render::mesh_render::{COVERAGE_FORMAT, CraftShadow, SHADOW_DEPTH_FORMAT};
 
 /// The side of each craft's map, in texels, by the craft's rank in distance
 /// from the reference point, nearest first.
@@ -204,7 +204,7 @@ pub struct Fit {
     /// Radius of the same, in world units.
     pub radius: f32,
     /// Unit vector **towards** the light, matching
-    /// [`oag_mesh::mesh_render::Light::direction`].
+    /// [`oag_mesh_render::mesh_render::Light::direction`].
     pub towards_light: Vec3,
 }
 
@@ -398,7 +398,7 @@ impl Fit {
 #[derive(Debug, Clone, Copy)]
 pub struct Caster<'a> {
     /// The caster's vertex buffers, in [`GpuVertex`] layout.
-    pub geometry: &'a oag_mesh::mesh_render::Geometry,
+    pub geometry: &'a oag_mesh_render::mesh_render::Geometry,
     /// Its index buffer, `u32`.
     pub indices: &'a wgpu::Buffer,
     /// Which index ranges to draw - a model's opaque draw calls, so a hull

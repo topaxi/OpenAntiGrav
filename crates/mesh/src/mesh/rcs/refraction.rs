@@ -31,7 +31,7 @@
 //! flagged `rcsmodel::RENDER_BEHIND_GLASS`, drawn under a projection 4/3 wider
 //! in tangent than the main view's (`oag_raceplay`'s `scene::behind_glass`,
 //! `mesh::rcs::View`). The program projects a point through that target's own
-//! matrix (`refractProject`, `0x590bc10e`, [`crate::mesh_render::Scene::refraction`])
+//! matrix (`refractProject`, `0x590bc10e`, `oag_mesh_render::mesh_render::Scene::refraction`)
 //! and reads it there; `mesh.wesl`'s `refraction::opaque_colour` is the
 //! equation. Read off the live programs of the capture
 //! (`scripts/ps3-fp-live.py`), confidence 85:

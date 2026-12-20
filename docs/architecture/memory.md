@@ -602,7 +602,7 @@ A race keeps two things for the next one (`oag_game::app::race_cache`), so a sec
 starts in a fraction of the first's time ([load time](load-time.md), "Twelfth round"):
 
 - **The race scene's pipelines and shader modules**, for the life of the GPU device
-  (`Gpu::race_pipelines`, an `oag_mesh::mesh_render::KeptBuildCache`). The scene's build
+  (`Gpu::race_pipelines`, an `oag_mesh_render::mesh_render::KeptBuildCache`). The scene's build
   cache (`pipeline_cache::Scope`) starts from the kept set and hands it back when the scene
   is built; the least recently asked for go first. The foliage pipelines a race compiles later on a worker
   (the switch to depth sort) build through the same set (`Kept::build_more`), counted as

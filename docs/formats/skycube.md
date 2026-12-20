@@ -187,7 +187,7 @@ obvious and is wrong:
 
 Fog **is** implemented. `oag_vex::fog` decodes the volumes and reimplements
 `FogCube_Sample`; `race::Scene` samples them at the camera each frame and writes
-`oag_mesh::mesh_render::Fog` into bind group 2, which `mesh.wgsl` applies as
+`oag_mesh_render::mesh_render::Fog` into bind group 2, which `mesh.wgsl` applies as
 the same linear ramp `Gu_Fog` sends. The sky is deliberately left unfogged - it
 rides on the camera at a radius of 18 to 62 units while fog starts at 30 to 250,
 so fogging it would drown it, and the original's sky geometry is authored

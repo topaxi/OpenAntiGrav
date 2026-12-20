@@ -54,7 +54,7 @@ pub struct ModelTexture {
     pub mip_count: Option<u32>,
     /// Pulse's per-texture level selection, as the value a vertex of a draw under
     /// this texture carries in `GpuVertex::texcoord2.y` -
-    /// [`crate::mesh_render::texlod::texlod_vertex_code`] builds it from the `.vex`
+    /// [`super::texlod_code::texlod_vertex_code`] builds it from the `.vex`
     /// header. `0.0` for every other texture, which keeps the flat slope law.
     pub lod_code: f32,
 }
@@ -102,7 +102,7 @@ pub enum Texels {
     /// The race load decodes every texture of every model before the scene
     /// builds a single `Drawable`; holding them all until then made the peak
     /// the sum of the whole circuit (Tech De Ra: 2.3 GiB of BC7 blocks).
-    /// [`crate::mesh_render`]'s uploader hands this handle's picture back instead of
+    /// `oag_mesh_render::mesh_render`'s uploader hands this handle's picture back instead of
     /// uploading, so a model decoded under a sink binds exactly the picture a
     /// model decoded without one would have uploaded.
     ///
@@ -280,6 +280,42 @@ impl BlockFormat {
             Self::Bc2 | Self::Bc3 | Self::Bc7 => 16,
         }
     }
+}
+
+/// Downsamples `rgba` into a full mip chain by repeated 2x2 box filtering,
+/// down to a 1x1 level.
+///
+/// Track and ship textures are seen at every distance and grazing angle a
+/// chase camera produces; without mips, minification aliases into shimmer
+/// that a single sample can't fix. Filtering happens on `Rgba8UnormSrgb`
+/// sample data, matching what the sampler itself blends between levels.
+pub fn mip_chain(width: u32, height: u32, rgba: &[u8]) -> Vec<(u32, u32, Vec<u8>)> {
+    let mut levels: Vec<(u32, u32, Vec<u8>)> = vec![(width, height, rgba.to_vec())];
+    loop {
+        let (w, h, data) = levels.last().expect("levels is never empty");
+        let (w, h) = (*w, *h);
+        if w == 1 && h == 1 {
+            break;
+        }
+        let next_width = (w / 2).max(1);
+        let next_height = (h / 2).max(1);
+        let mut next = vec![0u8; (next_width * next_height * 4) as usize];
+        for y in 0..next_height {
+            let y0 = (y * 2).min(h - 1);
+            let y1 = (y * 2 + 1).min(h - 1);
+            for x in 0..next_width {
+                let x0 = (x * 2).min(w - 1);
+                let x1 = (x * 2 + 1).min(w - 1);
+                for c in 0..4usize {
+                    let texel = |sx: u32, sy: u32| data[((sy * w + sx) * 4) as usize + c] as u32;
+                    let sum = texel(x0, y0) + texel(x1, y0) + texel(x0, y1) + texel(x1, y1);
+                    next[((y * next_width + x) * 4) as usize + c] = ((sum + 2) / 4) as u8;
+                }
+            }
+        }
+        levels.push((next_width, next_height, next));
+    }
+    levels
 }
 
 impl ModelTexture {
@@ -496,7 +532,7 @@ impl ModelTexture {
                 Some(levels),
             );
         }
-        let chain = crate::mesh_render::texture::mip_chain(image.width, image.height, &image.rgba)
+        let chain = mip_chain(image.width, image.height, &image.rgba)
             .into_iter()
             .take(levels as usize)
             .map(|(_, _, rgba)| rgba)
@@ -566,7 +602,7 @@ impl ModelTexture {
     /// picture: `label` and the dimensions stay for anything that reports on the
     /// slot, and [`Self::cpu_bytes`] reads 0.
     #[must_use]
-    pub(crate) fn released(&self) -> Self {
+    pub fn released(&self) -> Self {
         Self {
             label: self.label.clone(),
             width: self.width,

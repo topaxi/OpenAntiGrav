@@ -116,7 +116,7 @@ pub fn static_offsets(rng: &mut Rng) -> [f32; 2] {
 ///
 /// Borrowed rather than rebuilt, so a ghost costs no second upload of the
 /// hull. The bind groups must be built against
-/// [`oag_mesh::mesh_render::material_bind_group_layout`], which every mesh drawable's
+/// [`oag_mesh_render::mesh_render::material_bind_group_layout`], which every mesh drawable's
 /// are.
 #[derive(Debug)]
 pub struct Hull<'a> {
