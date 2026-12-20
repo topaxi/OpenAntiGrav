@@ -29,7 +29,7 @@ use super::{Report, Textures, glass_sheen, picture_tint};
 /// the file authors, and [`blocks`] says exactly when. Decoding those to RGBA8
 /// was costing 4.5x the memory for the same picture.
 pub(super) fn decode_texture(label: &str, blob: &[u8]) -> Option<ModelTexture> {
-    ModelTexture::from_gtf(label, blob).map(crate::mesh_render::offer_to_texture_sink)
+    ModelTexture::from_gtf(label, blob).map(crate::mesh::texture_offer::offer)
 }
 
 /// One texture slot per material, in material-table order.
@@ -279,7 +279,7 @@ pub(super) fn diffuse_hash(family: &str, listed_only: bool) -> Option<u32> {
 /// multiplied by: encoded with [`raw_to_texel`] for `store`.
 pub(super) fn constant_picture(hash: u32, value: [f32; 3], store: SceneStore) -> ModelTexture {
     let byte = |c| raw_to_texel(c, store);
-    crate::mesh_render::offer_to_texture_sink(ModelTexture::rgba8(
+    crate::mesh::texture_offer::offer(ModelTexture::rgba8(
         format!("constant diffuse {hash:08x}"),
         1,
         1,
@@ -399,15 +399,13 @@ fn scale_alpha(
             }
         }
     }
-    Some(crate::mesh_render::offer_to_texture_sink(
-        ModelTexture::rgba8(
-            format!("alpha diffuse {}", map.label),
-            map.width,
-            map.height,
-            out,
-            None,
-        ),
-    ))
+    Some(crate::mesh::texture_offer::offer(ModelTexture::rgba8(
+        format!("alpha diffuse {}", map.label),
+        map.width,
+        map.height,
+        out,
+        None,
+    )))
 }
 
 /// Whether a sampler hash can bind a surface's picture: not a lookup

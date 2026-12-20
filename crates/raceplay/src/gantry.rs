@@ -214,7 +214,8 @@ pub(super) fn place(
     // Built with the texture sink set aside: `clock::go_edge` reads this
     // model's texels, and a sunk texture has none. One 64x128 texture, so the
     // peak the sink exists to keep down does not move.
-    let model = match oag_mesh::mesh_render::without_texture_sink(|| load(archives, name, report)) {
+    let model = match oag_mesh::mesh::texture_offer::without_scope(|| load(archives, name, report))
+    {
         Ok(model) => model,
         Err(e) => {
             report.push(format!("no start gantry: {name} did not load ({e})"));
@@ -344,7 +345,7 @@ pub(super) fn place_card(
         return None;
     };
     let loaded =
-        oag_mesh::mesh_render::without_texture_sink(|| load_with_blob(archives, name, report));
+        oag_mesh::mesh::texture_offer::without_scope(|| load_with_blob(archives, name, report));
     let (model, blob) = match loaded {
         Ok(loaded) => loaded,
         Err(e) => {

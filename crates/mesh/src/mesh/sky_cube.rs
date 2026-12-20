@@ -70,7 +70,7 @@ pub const SKY_COLOUR_FULL: f32 = 255.0;
 /// `(sc, tc) ∈ {-1, +1}²` the world position is
 /// `major * H + s_axis * sc * H + t_axis * tc * H` and the texture coordinate
 /// is `((sc + 1) / 2, (tc + 1) / 2)` - `t` grows towards the image's last row,
-/// which is wgpu's `v` sense too, so no flip appears anywhere.
+/// which is the GPU's `v` sense too, so no flip appears anywhere.
 const FACES: [([f32; 3], [f32; 3], [f32; 3]); 6] = [
     ([1.0, 0.0, 0.0], [0.0, 0.0, -1.0], [0.0, -1.0, 0.0]),
     ([-1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0]),

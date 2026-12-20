@@ -314,12 +314,14 @@ fn upload_with(
     // is the one place that would otherwise put it there a second time.
     #[cfg(not(target_arch = "wasm32"))]
     if let Texels::Uploaded {
-        view,
+        handle,
         gpu_bytes,
         dropped_levels,
         ..
     } = &texture.texels
     {
+        // A handle made by anything but this module's sink holds no view of ours.
+        let view = handle.get::<wgpu::TextureView>()?;
         return Some(Placed {
             view: view.clone(),
             gpu_bytes: *gpu_bytes,
@@ -650,6 +652,25 @@ pub(super) fn log_census(model: &crate::mesh::Model, blocks: bool, limit: u32) {
             refused.len(),
             refused.join(", "),
         );
+    }
+}
+
+impl BlockFormat {
+    /// What the texture is bound as.
+    ///
+    /// **Unorm rather than `*Srgb`**, the same choice and the same reason as
+    /// the `Rgba8Unorm` every other upload uses: this pipeline works in gamma
+    /// space throughout and nothing linearises. See
+    /// [ADR-0020](../../../../docs/architecture/adr/0020-gamma-authoritative-colour-space.md).
+    #[must_use]
+    pub const fn wgpu(self) -> wgpu::TextureFormat {
+        match self {
+            Self::Bc1 => wgpu::TextureFormat::Bc1RgbaUnorm,
+            Self::Bc2 => wgpu::TextureFormat::Bc2RgbaUnorm,
+            Self::Bc3 => wgpu::TextureFormat::Bc3RgbaUnorm,
+            Self::Bc7 => wgpu::TextureFormat::Bc7RgbaUnorm,
+            Self::R16Float => wgpu::TextureFormat::R16Float,
+        }
     }
 }
 

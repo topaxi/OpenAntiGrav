@@ -134,8 +134,11 @@ fn amphiseums_board_binds_hds_mode_7_with_the_records_own_rates() {
                 .unwrap_or_else(|| panic!("{path}: the board is not on the blended list"));
             let state = draw.blend_state.expect("a blended draw states its blend");
             assert_eq!(
-                (state.color.src_factor, state.color.dst_factor),
-                (wgpu::BlendFactor::SrcAlpha, wgpu::BlendFactor::One),
+                (state.colour.src, state.colour.dst),
+                (
+                    oag_mesh::mesh::BlendFactor::SrcAlpha,
+                    oag_mesh::mesh::BlendFactor::One
+                ),
                 "{path}"
             );
         }

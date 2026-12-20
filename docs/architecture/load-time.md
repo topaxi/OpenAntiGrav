@@ -1411,7 +1411,7 @@ decode alone is 12 % of the launch; pipelines 18 %; the `race-pads` thread 13 %.
 | `oag_sound::sfx::pcm_memo`: a waveform decoded once per bank load, keyed on its exact bytes and codec; `oag_audio::Sound` holds `Arc<Vec<i16>>`, so the cues share one copy | **27.552 G** | **-10.6 %** |
 
 The memo's key carries the decode and whether a texture sink was open, because a picture decoded
-under a sink holds a view and no texels (`without_texture_sink`'s caller reads texels). A second
+under a sink holds a view and no texels (`texture_offer::without_scope`'s caller reads texels). A second
 thread asking for a path in flight waits for the first decode (`OnceLock`). It is opened only
 around the track model and the pads, which read through `stages::reader` on one source; the
 livery's reader rewrites paths, so it does not share one.

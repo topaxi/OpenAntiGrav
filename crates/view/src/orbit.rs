@@ -426,7 +426,7 @@ struct Scene {
     /// One pair per equation this model's own file authors - see
     /// `mesh_render::Built::authored_pipelines`.
     authored_pipelines: Vec<(
-        (wgpu::BlendState, bool),
+        (oag_mesh::mesh::Blend, bool),
         [oag_mesh::mesh_render::Pipeline; 2],
     )>,
     uniform_buffer: wgpu::Buffer,

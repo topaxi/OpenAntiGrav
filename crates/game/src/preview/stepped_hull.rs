@@ -144,11 +144,14 @@ impl Order {
 /// The blend a transparent draw takes, as `TransparentPipelines::select` picks it for a model
 /// built over [`TRANSPARENT_BLEND`].
 fn blend_of(draw: &DrawCall) -> wgpu::BlendState {
-    draw.blend_state.unwrap_or(match draw.blend {
-        Some(BlendClass::Additive) => ADDITIVE_BLEND,
-        Some(BlendClass::None) => wgpu::BlendState::REPLACE,
-        Some(BlendClass::AlphaOver) | None => TRANSPARENT_BLEND,
-    })
+    draw.blend_state.map_or(
+        match draw.blend {
+            Some(BlendClass::Additive) => ADDITIVE_BLEND,
+            Some(BlendClass::None) => wgpu::BlendState::REPLACE,
+            Some(BlendClass::AlphaOver) | None => TRANSPARENT_BLEND,
+        },
+        oag_mesh::mesh::Blend::wgpu,
+    )
 }
 
 /// Binds `side` and draws `draws` through their pipelines.

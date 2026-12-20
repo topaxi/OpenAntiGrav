@@ -15,7 +15,7 @@ use super::*;
 /// `modesto_heights` at 537 moving nodes (`docs/rendering/scenery-animation.md`,
 /// "The node table's size"). The table is a uniform of 64 bytes a slot, so 768
 /// is 48 KiB, inside the 64 KiB `max_uniform_buffer_binding_size` of
-/// `wgpu::Limits::default`, which every device is requested with
+/// the default limits every device is requested with
 /// (`mesh_render::required_limits`). A skinned vertex packs a slot in 10 bits
 /// ([`super::node_blend`]), so this stays at 1,024 or under.
 ///

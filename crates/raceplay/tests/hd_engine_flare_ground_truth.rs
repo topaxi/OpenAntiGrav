@@ -119,14 +119,14 @@ fn every_craft_on_the_grid_carries_both_halves_of_its_flare(loaded: &race::Loade
             .and_then(|draw| draw.blend_state)
             .unwrap_or_else(|| panic!("{}: the flame authors no blend", livery.team));
         assert_eq!(
-            blend.color.src_factor,
-            wgpu::BlendFactor::SrcAlpha,
+            blend.colour.src,
+            oag_mesh::mesh::BlendFactor::SrcAlpha,
             "{}: src factor",
             livery.team
         );
         assert_eq!(
-            blend.color.dst_factor,
-            wgpu::BlendFactor::One,
+            blend.colour.dst,
+            oag_mesh::mesh::BlendFactor::One,
             "{}: dst factor",
             livery.team
         );

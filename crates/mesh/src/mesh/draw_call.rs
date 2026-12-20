@@ -82,7 +82,7 @@ pub struct DrawCall {
     /// field exists to stop, so when it is `Some` it **overrides**
     /// [`Self::blend`] as the equation, while `blend` still says the draw is
     /// transparent at all.
-    pub blend_state: Option<wgpu::BlendState>,
+    pub blend_state: Option<super::Blend>,
     /// The **render layer** this draw's mesh is in - the top twelve bits of the
     /// sort key the original submits it to its one render queue with.
     ///

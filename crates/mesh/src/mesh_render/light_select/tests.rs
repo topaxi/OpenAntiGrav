@@ -1,4 +1,5 @@
 use super::*;
+use crate::mesh::{pack_quake, unpack_quake};
 
 fn light(x: f32, range: f32) -> SpuLight {
     SpuLight {

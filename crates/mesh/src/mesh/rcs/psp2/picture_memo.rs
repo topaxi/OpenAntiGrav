@@ -55,7 +55,7 @@ pub(super) fn picture(
             let found = textures(path)
                 .and_then(|blob| decode_texture_form(path, &blob))
                 .map(|(texture, form)| {
-                    let texture = crate::mesh_render::offer_to_texture_sink(texture);
+                    let texture = crate::mesh::texture_offer::offer(texture);
                     (Arc::new(texture), form)
                 });
             if open.is_some() {

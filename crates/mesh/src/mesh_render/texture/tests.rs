@@ -242,3 +242,25 @@ fn a_device_without_astc_keeps_its_rgba8_upload_with_the_setting_on() {
     );
     assert!(!dir.exists(), "and never starts the encoder");
 }
+
+#[test]
+fn every_block_format_is_bound_as_its_unorm_gpu_format() {
+    let table = [
+        (BlockFormat::Bc1, wgpu::TextureFormat::Bc1RgbaUnorm),
+        (BlockFormat::Bc2, wgpu::TextureFormat::Bc2RgbaUnorm),
+        (BlockFormat::Bc3, wgpu::TextureFormat::Bc3RgbaUnorm),
+        (BlockFormat::Bc7, wgpu::TextureFormat::Bc7RgbaUnorm),
+        (BlockFormat::R16Float, wgpu::TextureFormat::R16Float),
+    ];
+    for (format, expected) in table {
+        // No wildcard: a new variant stops compiling here until it is listed above.
+        match format {
+            BlockFormat::Bc1
+            | BlockFormat::Bc2
+            | BlockFormat::Bc3
+            | BlockFormat::Bc7
+            | BlockFormat::R16Float => {}
+        }
+        assert_eq!(format.wgpu(), expected, "{format:?}");
+    }
+}

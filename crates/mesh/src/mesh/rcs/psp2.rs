@@ -39,7 +39,7 @@ use oag_rcs::rcsmodel::psp2;
 
 use super::Textures;
 use crate::mesh::{Bounds, DrawCall, Flap, GnfForm, GpuVertex, Model, ModelTexture};
-use crate::mesh_render::light_select::{LightBound, pack_quake};
+use crate::mesh::{LightBound, pack_quake};
 use oag_rcs::gxp::sampler_use;
 use oag_rcs::rcsmaterial::name_hash;
 use oag_rcs::rcsmodel::psp2::lighting_only;
@@ -114,16 +114,16 @@ fn decode_material_texture(path: &str, blob: &[u8], report: &mut Report) -> Opti
     if let Some(form) = form {
         report.gnf.record(form);
     }
-    Some(crate::mesh_render::offer_to_texture_sink(texture))
+    Some(crate::mesh::texture_offer::offer(texture))
 }
 
 /// A `.gxt` or `.gnf` decoded and offered to the texture sink, shared; `None` when it will not decode.
 #[must_use]
 pub fn decode_shared(path: &str, blob: &[u8]) -> Option<std::sync::Arc<ModelTexture>> {
     let (texture, _) = decode_texture_form(path, blob)?;
-    Some(std::sync::Arc::new(
-        crate::mesh_render::offer_to_texture_sink(texture),
-    ))
+    Some(std::sync::Arc::new(crate::mesh::texture_offer::offer(
+        texture,
+    )))
 }
 
 /// [`decode_material_texture`]'s decode alone: the texture, and the form a
@@ -150,7 +150,7 @@ type Pictures = std::collections::HashMap<String, Result<Decoded, Unbound>>;
 fn decode_picture(path: &str, textures: Textures<'_>) -> Result<Decoded, Unbound> {
     let blob = textures(path).ok_or(Unbound::ArchiveMiss)?;
     let (texture, form) = decode_texture_form(path, &blob).ok_or(Unbound::DecodeRefused)?;
-    let texture = crate::mesh_render::offer_to_texture_sink(texture);
+    let texture = crate::mesh::texture_offer::offer(texture);
     Ok((std::sync::Arc::new(texture), form))
 }
 
@@ -1141,9 +1141,9 @@ fn bind_textures(
                         .or_insert_with(|| {
                             let (texture, _) = decode_texture_form(map, &textures(map)?)?;
                             let picture = alpha_product::picture(&texture, colour)?;
-                            Some(std::sync::Arc::new(
-                                crate::mesh_render::offer_to_texture_sink(picture),
-                            ))
+                            Some(std::sync::Arc::new(crate::mesh::texture_offer::offer(
+                                picture,
+                            )))
                         })
                         .clone()
                 });
@@ -1457,15 +1457,13 @@ fn constant_colour(material: &psp2::material::Material, colour: u32) -> Option<M
     let value = material.param(colour)?;
     let byte = |c: f32| (c.clamp(0.0, 1.0) * 255.0).round() as u8;
     let channel = |i: usize| byte(value.get(i).copied().unwrap_or(1.0));
-    Some(crate::mesh_render::offer_to_texture_sink(
-        ModelTexture::rgba8(
-            format!("constant colour {name}"),
-            1,
-            1,
-            vec![channel(0), channel(1), channel(2), 255],
-            None,
-        ),
-    ))
+    Some(crate::mesh::texture_offer::offer(ModelTexture::rgba8(
+        format!("constant colour {name}"),
+        1,
+        1,
+        vec![channel(0), channel(1), channel(2), 255],
+        None,
+    )))
 }
 
 /// Assigns `PROGRAM_VITA_PHONG_SPEC_POW` glow-table slots to 2048's

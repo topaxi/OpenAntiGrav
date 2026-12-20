@@ -10,20 +10,20 @@
 //! it exists and is replaced by [`Texels::Uploaded`], which holds the view and
 //! no texels.
 //!
-//! **A thread-local scope, like [`super::pipeline_cache::Scope`].** The decode
-//! sits behind about fifteen `Textures<'_>` callbacks, none of which takes a
-//! device, and the load runs on the `race-load` thread while the scene is built
-//! on `race-build`, so [`super::pipeline_cache`]'s own cache - opened inside
-//! `Scene::new` - cannot carry a view from one to the other. The view travels in
-//! the texture instead.
+//! **A thread-local scope, like [`super::pipeline_cache::Scope`].** The slot
+//! itself is `mesh`'s ([`crate::mesh::texture_offer`]); this module is the
+//! uploader a [`Scope`] installs in it. The decode sits behind about fifteen
+//! `Textures<'_>` callbacks, none of which takes a device, and the load runs on
+//! the `race-load` thread while the scene is built on `race-build`, so
+//! [`super::pipeline_cache`]'s own cache - opened inside `Scene::new` - cannot
+//! carry a view from one to the other. The view travels in the texture instead.
 //!
 //! **Open it around a load whose scene will be built from the same device**,
 //! and nowhere else: a texture decoded under a scope is bound to that device and
 //! has no texels to fall back on.
 
-use std::cell::RefCell;
-
-use crate::mesh::{ModelTexture, Texels};
+use crate::mesh::texture_offer::{self, TextureUploader};
+use crate::mesh::{ModelTexture, Texels, UploadedTexture};
 
 use super::texture;
 
@@ -55,10 +55,6 @@ pub struct Stats {
     pub cpu_bytes_streamed: u64,
 }
 
-thread_local! {
-    static SINK: RefCell<Option<Sink>> = const { RefCell::new(None) };
-}
-
 /// Opens the sink for the current thread until dropped.
 ///
 /// **Scopes do not nest**: the sink is one thread-local slot, so a second scope
@@ -76,33 +72,26 @@ impl Scope {
         let blocks = device
             .features()
             .contains(wgpu::Features::TEXTURE_COMPRESSION_BC);
-        SINK.with(|cell| {
-            *cell.borrow_mut() = Some(Sink {
-                device: device.clone(),
-                queue: queue.clone(),
-                blocks,
-                since_flush: 0,
-                stats: Stats::default(),
-            });
-        });
+        texture_offer::install(Box::new(Sink {
+            device: device.clone(),
+            queue: queue.clone(),
+            blocks,
+            since_flush: 0,
+            stats: Stats::default(),
+        }));
         Self { _private: () }
     }
 
     /// What has gone up under this scope so far.
     #[must_use]
     pub fn stats(&self) -> Stats {
-        SINK.with(|cell| {
-            cell.borrow()
-                .as_ref()
-                .map(|sink| sink.stats)
-                .unwrap_or_default()
-        })
+        texture_offer::inspect(|sink: &Sink| sink.stats).unwrap_or_default()
     }
 }
 
 impl Drop for Scope {
     fn drop(&mut self) {
-        SINK.with(|cell| *cell.borrow_mut() = None);
+        texture_offer::remove();
     }
 }
 
@@ -110,53 +99,13 @@ impl Drop for Scope {
 /// for the same load to open a scope of its own on. `None` with no scope open here.
 #[must_use]
 pub fn current() -> Option<(wgpu::Device, wgpu::Queue)> {
-    SINK.with(|cell| {
-        cell.borrow()
-            .as_ref()
-            .map(|sink| (sink.device.clone(), sink.queue.clone()))
-    })
+    texture_offer::inspect(|sink: &Sink| (sink.device.clone(), sink.queue.clone()))
 }
 
-/// Whether a [`Scope`] is open on this thread.
-#[must_use]
-pub fn is_open() -> bool {
-    SINK.with(|cell| cell.borrow().is_some())
-}
-
-/// Runs `f` with this thread's [`Scope`] set aside, so a texture it decodes
-/// stays on the CPU, and puts the scope back afterwards.
-///
-/// For a caller that has to *read* a model's texels at load - the start gantry
-/// looks for the frame its board turns green - and builds one small model to
-/// do it. A texture decoded under a scope is replaced by [`Texels::Uploaded`]
-/// and has no texels to read.
-pub fn without_scope<T>(f: impl FnOnce() -> T) -> T {
-    struct Restore(Option<Sink>);
-    impl Drop for Restore {
-        fn drop(&mut self) {
-            let held = self.0.take();
-            SINK.with(|cell| *cell.borrow_mut() = held);
-        }
-    }
-    let _restore = Restore(SINK.with(|cell| cell.borrow_mut().take()));
-    f()
-}
-
-/// Uploads `texture` if a [`Scope`] is open on this thread, and returns it with
-/// its texels replaced by the view; otherwise returns it unchanged.
-///
-/// A texture already [`Texels::Uploaded`] passes through.
-pub(crate) fn offer(texture: ModelTexture) -> ModelTexture {
-    SINK.with(|cell| {
-        let mut slot = cell.borrow_mut();
-        let Some(sink) = slot.as_mut() else {
-            return texture;
-        };
-        if matches!(texture.texels, Texels::Uploaded { .. }) {
-            return texture;
-        }
+impl TextureUploader for Sink {
+    fn upload(&mut self, texture: ModelTexture) -> ModelTexture {
         let cpu_bytes = texture.cpu_bytes();
-        let block_compressed = matches!(texture.texels, Texels::Blocks { .. }) && sink.blocks;
+        let block_compressed = matches!(texture.texels, Texels::Blocks { .. }) && self.blocks;
         // A texture no level of which fits the device is handed back as it came,
         // texels and all: the build's own upload refuses it again and the loader
         // line names it. Counted in none of the stats.
@@ -164,32 +113,36 @@ pub(crate) fn offer(texture: ModelTexture) -> ModelTexture {
             view,
             gpu_bytes,
             dropped_levels,
-        }) = texture::upload(&sink.device, &sink.queue, &texture, sink.blocks)
+        }) = texture::upload(&self.device, &self.queue, &texture, self.blocks)
         else {
             return texture;
         };
-        sink.stats.textures += 1;
-        sink.stats.block_compressed += usize::from(block_compressed);
-        sink.stats.gpu_bytes += gpu_bytes;
-        sink.stats.cpu_bytes_streamed += cpu_bytes;
-        sink.since_flush += gpu_bytes;
-        if sink.since_flush >= FLUSH_EVERY {
-            sink.since_flush = 0;
-            sink.queue.submit(std::iter::empty());
+        self.stats.textures += 1;
+        self.stats.block_compressed += usize::from(block_compressed);
+        self.stats.gpu_bytes += gpu_bytes;
+        self.stats.cpu_bytes_streamed += cpu_bytes;
+        self.since_flush += gpu_bytes;
+        if self.since_flush >= FLUSH_EVERY {
+            self.since_flush = 0;
+            self.queue.submit(std::iter::empty());
             // A poll that does not wait: it lets the driver retire the
             // staging the submit just released.
-            let _ = sink.device.poll(wgpu::PollType::Poll);
+            let _ = self.device.poll(wgpu::PollType::Poll);
         }
         ModelTexture {
             texels: Texels::Uploaded {
-                view,
+                handle: UploadedTexture::new(view),
                 gpu_bytes,
                 block_compressed,
                 dropped_levels,
             },
             ..texture
         }
-    })
+    }
+
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
 }
 
 #[cfg(test)]

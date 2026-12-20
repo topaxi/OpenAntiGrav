@@ -51,7 +51,7 @@ pub struct GpuVertex {
     /// binds a white lightmap, so the multiply in `mesh.wesl` is the identity.
     ///
     /// **Field order here is attribute order, and that is load-bearing.**
-    /// `wgpu::vertex_attr_array!` lays offsets out in the order the locations
+    /// the renderer's `vertex_attr_array!` lays offsets out in the order the locations
     /// are written, not in field order, so a field inserted *above* an existing
     /// one silently shifts every later attribute's offset - which is exactly
     /// what putting this after `texcoord` did: the diffuse coordinates stayed
@@ -159,7 +159,7 @@ pub struct GpuVertex {
     ///
     /// **A circuit's static road vertex also names its draw's light bound here**: the value is
     /// `2 * (bound + 1) + lift`, so bit 0 is the lift above and the rest is the index plus one into
-    /// [`crate::mesh::Model::light_bounds`] (`mesh_render::light_select::pack_quake`), `0` for
+    /// [`crate::mesh::Model::light_bounds`] ([`crate::mesh::pack_quake`]), `0` for
     /// none. A vertex input is the sixteenth and last, so the lane is shared rather than widened.
     /// Last, for the reason [`Self::lightmap_texcoord`] gives.
     pub quake: f32,

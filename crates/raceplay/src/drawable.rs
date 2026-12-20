@@ -62,7 +62,7 @@ pub(super) struct Drawable {
     /// One pair per equation this model's own file authors - see
     /// `mesh_render::Built::authored_pipelines`. Empty on a Pulse model.
     authored_pipelines: Vec<(
-        (wgpu::BlendState, bool),
+        (oag_mesh::mesh::Blend, bool),
         [oag_mesh::mesh_render::Pipeline; 2],
     )>,
     /// `mesh_render::Built::plain_blend`.

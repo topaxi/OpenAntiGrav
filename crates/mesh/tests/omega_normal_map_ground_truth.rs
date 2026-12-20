@@ -47,7 +47,7 @@ fn tech_de_ras_glass_and_cutouts_leave_the_opaque_list(
     );
     // The blend is HD's authored pair where HD has one for the name: some draws
     // are not alpha-over, and the count in the report is the draws that are not.
-    let default = Some(oag_mesh::mesh_render::TRANSPARENT_BLEND);
+    let default = Some(oag_mesh::mesh::Blend::ALPHA_OVER);
     let off_default = model
         .transparent_draws
         .iter()

@@ -13,7 +13,7 @@
 //! **Uploaded and CPU textures are kept apart**: the key also carries whether a texture sink was
 //! open when the picture decoded, because a picture decoded under a sink holds a view and no
 //! texels, and a build run with the sink set aside reads texels
-//! ([`crate::mesh_render::without_texture_sink`]).
+//! ([`crate::mesh::texture_offer::without_scope`]).
 //!
 //! Two threads that ask for one path at once decode it once: the second waits for the first.
 
@@ -88,7 +88,7 @@ pub(super) fn picture(
     let key = (
         kind,
         path.to_string(),
-        crate::mesh_render::texture_sink_is_open(),
+        crate::mesh::texture_offer::is_open(),
     );
     let slot = {
         let Ok(mut map) = shared.0.lock() else {

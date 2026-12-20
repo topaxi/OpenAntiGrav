@@ -9,8 +9,9 @@
 use std::cell::RefCell;
 
 use oag_gpu::writes::Writes;
+use oag_mesh::mesh::LightBound;
 use oag_mesh::mesh_render::SpuLight;
-use oag_mesh::mesh_render::light_select::{LightBound, Overlap, TABLE_BYTES, table};
+use oag_mesh::mesh_render::light_select::{Overlap, TABLE_BYTES, table};
 use oag_title::flare::{DrawCap, LightOverlap};
 
 /// A circuit's boxes and the buffer the vertex stage reads their masks from.

@@ -241,7 +241,7 @@ fn one_draw(
             ("vertex_colour_range", light),
             (
                 "blend",
-                text(&format!("{:?}", draw.blend_state.map(|b| b.color))),
+                text(&format!("{:?}", draw.blend_state.map(|b| b.colour))),
             ),
             (
                 "rcsmaterial",

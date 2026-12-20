@@ -25,8 +25,8 @@ use oag_mesh::mesh::rcs::psp2::{
     self,
     circuit_pads::{HidePads, PadClass},
 };
+use oag_mesh::mesh::unpack_quake;
 use oag_mesh::mesh::{Model, PROGRAM_EMISSIVE_ALPHA_MASK, slots};
-use oag_mesh::mesh_render::light_select::unpack_quake;
 
 const OMEGA: [&str; 9] = [
     "ps4/omega-eu/uroot/data00.psarc",

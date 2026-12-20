@@ -175,15 +175,13 @@ fn unpacked(map: &ModelTexture) -> Option<ModelTexture> {
             0xff,
         ]);
     }
-    Some(crate::mesh_render::offer_to_texture_sink(
-        ModelTexture::rgba8(
-            format!("unpacked normal {}", map.label),
-            map.width,
-            map.height,
-            out,
-            None,
-        ),
-    ))
+    Some(crate::mesh::texture_offer::offer(ModelTexture::rgba8(
+        format!("unpacked normal {}", map.label),
+        map.width,
+        map.height,
+        out,
+        None,
+    )))
 }
 
 #[cfg(test)]

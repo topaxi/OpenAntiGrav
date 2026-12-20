@@ -106,7 +106,7 @@ pub fn apply(hull: &mut Model, skin: &ship_skin::Skin) -> usize {
     }
     // The vertices carry the code of the picture they were built under, which a texture pack
     // may have drawn several times the skin's width.
-    crate::mesh_render::texlod::assign_lod_codes(
+    crate::mesh::assign_lod_codes(
         &hull.textures,
         &hull.indices,
         &mut hull.vertices,
