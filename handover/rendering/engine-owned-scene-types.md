@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-12-20
-summary: "ADR-0123 accepted for 1a and 1b only; 1b and the oag-mesh crate split (ADR-0126) landed; 2a to 4 need a new yes"
+summary: "ADR-0123 steps 1a, 1b and 2a landed (ADR-0127); Glow, Lighting and typed row handles open; 2b to 4 need a new yes"
 categories: [rendering, tooling]
 kind: debt
 ---
@@ -52,6 +52,22 @@ ahead of the "not yet" on open choice 2:
   the tests whose helper they share (`omega_crowd_shadowed_check`, `omega_glass_reflect_check`,
   `archive_cache`), and could go back if the helpers are copied.
 - Stills, five titles, `compare -metric AE` 0 old against new.
+
+**2a landed (2026-12-20), [ADR-0127](../../docs/architecture/adr/0127-adr-0123-step-2a-is-accepted.md)**:
+
+- `Material`, `Surface` (one variant per HD program, the Pulse sea and shine mask, the weapon
+  looks), `Reflection`, `ZoneRole` and `WeaponLook` are in `crates/mesh/src/mesh/material.rs`;
+  `mesh/material/encode.rs` is the one place that writes a program code or rate-lane code, held by
+  `just check-material-encoding`. The lowering is in `oag-mesh`, not `oag-mesh-render`
+  (ADR-0127 decision 4). `rcs/psp2/` (2048, Omega) is not scanned yet: that is 2b.
+- One material per draw held on every HD, Pulse and Pure circuit, hull and weapon
+  (`Model::mixed_material_draws`, asserted in `vertex_buffer_census_ground_truth` and
+  `hd_water_ground_truth`). The walks pin `Model::shader_bytes_digest` per model in
+  `crates/mesh-render/tests/model_digests.tsv`, taken from `05abf159bf`.
+- **Open:** `Glow` and `Lighting` are not Material fields (they live in per-slot tables and role
+  bits written by `rcs/skin.rs`); lowering returns no typed row handle (loaders index the shared
+  table by integer, and the race's seven `PROGRAM_` files are 2b's); `Model` holds rows, not
+  `Material`s, so a second backend needs `Model` to hold them first (step 3 or later).
 
 Each is one lane. Every lane proves stills at `compare -metric AE` 0 and no frame time lost on the
 Steam Deck and the S24 (ADR, decision 4). Numbers in brackets are confidence.

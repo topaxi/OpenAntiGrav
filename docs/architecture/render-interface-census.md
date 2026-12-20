@@ -83,6 +83,10 @@ at 4K, flat at 800p, 1.6 ms at best on the S21
 ([hires-gpu-levers.md](../rendering/hires-gpu-levers.md), "A circuit's row kinds fold where its table
 has none"). The cost of the 22 is not measured.
 
+Since ADR-0127 (step 2a) the HD and Pulse loaders do not write these codes: they build a
+`oag_mesh::mesh::Material` and `mesh/material/encode.rs` lowers it to the row (`just
+check-material-encoding`). 2048 and Omega (`rcs/psp2/`) still write them (step 2b).
+
 ## One material per draw
 
 Built with the race's own loaders, then for each `DrawCall` the distinct material rows, and the
@@ -100,7 +104,10 @@ distinct (slot word, specular exponent, glow) triples, over the vertices its ind
 | Pulse `01_Track` | 1,359 | 233 | 142 | 0 | none |
 | Pulse `16_Track` | 1,555 | 270 | 254 | 0 | none |
 
-20,112 draws, none mixed. **All six HD and 2048 circuits use programs, all six one from 31 up**, so each
+20,112 draws, none mixed. Step 2a asserted the rest: every HD circuit (both directions, built with
+the race's textures), every HD craft and weapon model, and every Pulse and Pure circuit and hull,
+plus 2048's and Omega's circuits, have no draw with two `(slot word, specular exponent, glow)`
+triples (`Model::mixed_material_draws`). **All six HD and 2048 circuits use programs, all six one from 31 up**, so each
 keeps the 22 unmasked tests and all four of 40 to 43. Omega, Pure and the
 weapon models were not counted; the vertex layout allows a mixed draw, so step 2a must assert it.
 
