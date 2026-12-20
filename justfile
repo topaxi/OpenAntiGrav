@@ -1478,7 +1478,7 @@ check-size:
 check-too-many-args:
     python3 scripts/check-too-many-args.py
 
-# Only `mesh/material/encode.rs` writes a glow-table row's program code or rate-lane code (ADR-0123 step 2a; `rcs/psp2/` is step 2b and not scanned yet)
+# Only `mesh/material/encode.rs` writes a glow-table row's program code or rate-lane code, in every title's loaders, and no `PROGRAM_` constant is named outside `mesh/material/` (ADR-0123 steps 2a and 2b)
 check-material-encoding:
     python3 -I scripts/check-material-encoding.py
 

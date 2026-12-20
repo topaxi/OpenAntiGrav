@@ -758,7 +758,10 @@ fn surface_row(surface: &Surface) -> Emissive {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::mesh::material::programs::{PROGRAM_CAP_SCROLL, PROGRAM_WATER};
+    use crate::mesh::material::programs::{
+        PROGRAM_CAP_SCROLL, PROGRAM_OMEGA_GLASS_FRESNEL, PROGRAM_SCREEN_CELL, PROGRAM_WATER,
+        PROGRAM_WEAPON_GLOW,
+    };
 
     #[test]
     fn a_surface_lowers_to_the_row_its_loader_wrote() {
@@ -861,6 +864,112 @@ mod tests {
         assert_eq!(lit(false, true), slots::NO_AMBIENT);
         assert_eq!(lit(true, false), slots::NO_SUN);
         assert_eq!(lit(false, false), slots::EMISSIVE);
+    }
+
+    #[test]
+    fn a_laid_row_is_found_by_the_program_it_runs() {
+        let mine = |brightness| {
+            row(&Material::of(Surface::MineRim {
+                colour: [1.0; 3],
+                brightness,
+            }))
+        };
+        let rows = [
+            mine(0.5),
+            row(&Material::of(Surface::BombTint {
+                colour: [0.0; 3],
+                brightness: 1.0,
+            })),
+            mine(0.25),
+        ];
+        let found: Vec<u32> = rows_of(&rows, Program::MineRim)
+            .map(ProgramRow::table_row)
+            .collect();
+        assert_eq!(found, [1, 3], "row 0 is the shader's `no row`");
+        assert!(carries_any(
+            &rows,
+            &[Program::Electricity, Program::BombTint]
+        ));
+        assert!(!carries_any(&rows, &[Program::Electricity]));
+        assert_eq!(live_row([1.0, 2.0, 3.0], 4.0), [1.0, 2.0, 3.0, 4.0]);
+    }
+
+    #[test]
+    fn a_pad_bar_row_keeps_its_class_and_stops_being_the_plain_mask() {
+        let mask = row(&Material::of(Surface::EmissiveAdd {
+            kind: AddKind::AlphaMask,
+            tint: [0.5; 3],
+            scroll: 0.0,
+        }));
+        assert_eq!(pad_bar_class(&mask), None);
+        for class in [PadClass::Offensive, PadClass::Defensive, PadClass::Other] {
+            let bars = as_pad_bars(mask, class);
+            assert_eq!(pad_bar_class(&bars), Some(class));
+            assert!(!is_program(&bars, Program::EmissiveAlphaMask));
+            assert_eq!((bars.tint, bars.scale), (mask.tint, mask.scale));
+        }
+    }
+
+    #[test]
+    fn the_2048_and_omega_programs_lower_to_the_lanes_their_loaders_wrote() {
+        use oag_rcs::gcn::WeaponGlow;
+        let glow = row(&Material::of(Surface::WeaponGlow {
+            glow: WeaponGlow::BombHalo,
+            constant: 1.0,
+            speed: 0.5,
+        }));
+        assert_eq!(
+            (glow.tint, glow.offset, glow.scale, glow.program),
+            ([1.0; 3], 0.5, 1.0, [PROGRAM_WEAPON_GLOW, 5.0])
+        );
+        let fresnel = row(
+            &Material::of(Surface::Lit).reflecting(Reflection::FresnelWindow {
+                weight: 0.4,
+                mode: [1.0, 0.0],
+            }),
+        );
+        assert_eq!(
+            (fresnel.tint, fresnel.scale, fresnel.rate, fresnel.program),
+            (
+                [0.4, 1.0, 0.0],
+                1.0,
+                WINDOW_REFLECTION_RATE,
+                [PROGRAM_OMEGA_GLASS_FRESNEL, 0.0]
+            )
+        );
+        let screen = row(&Material::of(Surface::EmissiveAdd {
+            kind: AddKind::ScreenCell,
+            tint: [1.0; 3],
+            scroll: 0.25,
+        }));
+        assert_eq!(
+            (screen.scale, screen.program),
+            (0.25, [PROGRAM_SCREEN_CELL, 0.0])
+        );
+        let snow_spec = row(&Material::of(Surface::Constants {
+            tint: [0.1; 3],
+            offset: 2.0,
+            scale: 3.0,
+        })
+        .at(4.0));
+        assert_eq!((snow_spec.rate, snow_spec.program), (4.0, [0.0; 2]));
+        let centre = |combine| {
+            row(&Material::of(Surface::Chevron {
+                colour: [0.0; 3],
+                row: 0.0,
+                scale: 1.0,
+                combine,
+            }))
+            .program[1]
+        };
+        assert_eq!(
+            [
+                centre(ChevronCombine::Hd),
+                centre(ChevronCombine::Lineage),
+                centre(ChevronCombine::Centre)
+            ],
+            [0.0, 1.0, 2.0]
+        );
     }
 
     #[test]
