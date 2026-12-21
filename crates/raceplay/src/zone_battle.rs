@@ -325,3 +325,42 @@ impl Race {
     }
 }
 
+impl crate::SimRace {
+    #[cfg(feature = "view")]
+    /// What `slot`'s Zone Battle HUD shows ([`oag_hud::zone_battle`]); `None` off the mode.
+    pub(crate) fn zone_battle_readout(
+        &self,
+        slot: usize,
+    ) -> Option<oag_hud::zone_battle::ZoneBattle> {
+        let setup = self.sim.zone_battle_setup?;
+        let field = self.sim.world.zone_battle.as_ref()?;
+        let rules = &field.rules;
+        let stats = &setup.stats;
+        let zone = rules.racers[slot].zone;
+        let frac = rules.frac(slot, stats);
+        let rows = rules.order[..usize::from(rules.count)]
+            .iter()
+            .filter_map(|&racer| {
+                let racer = usize::from(racer);
+                Some(oag_hud::zone_battle::Row {
+                    team: self.outcome.row_teams.get(racer)?.clone(),
+                    zone: rules.racers[racer].zone,
+                    player: racer == slot,
+                })
+            })
+            .collect();
+        Some(oag_hud::zone_battle::ZoneBattle {
+            zone,
+            target: rules.target,
+            started: !oag_race::RaceState::thrust_gated(self.sim.world.tick),
+            bar: frac,
+            boost: rules.boost_label(slot, stats),
+            absorb: frac * 100.0,
+            class_id: self
+                .sim
+                .zone_stages
+                .and_then(|stages| stages.class_for(zone.max(0.0) as u16)),
+            rows,
+        })
+    }
+}
