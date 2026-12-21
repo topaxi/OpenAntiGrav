@@ -72,9 +72,36 @@ before the screenshot, so a pair shows `5.00`.
 | --- | --- | --- |
 | HD/Fury | `0x000cb928` (`PlayerStatus_Update`, [autopilot.md](../ps3-hdfury-eu/autopilot.md)) | **ported**. Timer `%1.2f` at `pickup+0x158` (`0x000cca84`), running bit `pickup+0x200 & 0x800`; Cannon `pickup+0x204 == 3`, `"%d"` of `pickup+0x164` (`0x000cca40..0x000cca50`, strings `0x00781b40`, `0x00781b48`); text written with `FUN_00202d28(widget, buf, 0, 0)` at `0x000cc124`, the widget `hud+0x2a4`. Authored in every pickup layout (`hud_pickups.xml`: `HUDSmall` scale `0.9`, centred, `y=22` under the icon). Wired and drawn |
 | Omega | `FUN_012e5470` | **ported**, read in the PS4 executable. Timer `%1.2f` at `pickup+0x158` (`0x012e665f`), Cannon `pickup+0x218 == 3`, `"%d"` (`0x0183cb92`) of `pickup+0x164` (`0x012e66d4..0x012e66f1`), text write `0x014d2ff0(widget=hud+0x418, buf, 0)` at `0x012e67ea`. The `"SubWeapon"` string (`0x01814c84`) has no resolved reference, so the widget's identity is inferred from the neighbouring strings (the same three as Pulse's cluster) - confidence 78 |
-| 2048 | `FUN_811b1ee2` (v1.04, `Player_UpdateHudData`) | **checked, applies, not wired**. The same writer: `%1.2f` of `pickup+0x148`, `pickup+0x1f8 == 3` then `"%d"` (`0x814925ec`) of `pickup+0x154`, `FUN_810e33d4(widget, buf, 0, 0)`; the `0x800` bit and `g_game_mode != 0xc` as on Pulse. The layout is the difference: `SubWeapon` sits in `HUD_pickups.xml`'s top-centre cluster (`OffsetX=480 OffsetY=60`) beside the grant announcement (`PickupText`, the big `PickupIcon`, `GiftCannon`), while the icon the player carries is `PickupBgFrame` bottom-left in `HUD_damage_indicator.xml`. Whether that cluster is up outside the announcement is not read (`oag_title::HudArt::sub_weapon_line` is `false`) |
+| 2048 | `FUN_811b1ee2` (v1.04, `Player_UpdateHudData`) | **ported** (2026-12-21, confidence 85, static). The same writer: `%1.2f` of `pickup+0x148`, `pickup+0x1f8 == 3` then `"%d"` (`0x814925ec`) of `pickup+0x154`, `FUN_810e33d4(widget, buf, 0, 0)`; the `0x800` bit and `g_game_mode != 0xc` as on Pulse. Where it sits: "2048's line rides `PickupParent`", below |
 | Pure | around `0x08921a18..0x089224c8` (`PlayerStatus_Update`'s twin, unnamed) | **Autopilot half only**. The running flag (`lbu +0x154` of the status block's pickup object) selects `sprintf(buf, "%1.2f", pickup+0x15c)` (`0x08922340..0x0892236c`) and `SubWeapon` is looked up by name after it (`0x08922484..0x089224c8`). **No Cannon**: no `"%d"` in the function's string cluster (Pulse has `"%1.2f\0%d"`; Pure has `"%1.2f"` then `"SubWeapon"`), and the roster has none ([weapon-stats.md](../../../formats/weapon-stats.md)). Drawn. **The forced icon id differs in the number only**: Pure writes `7` (`0x089223f4`) where Pulse writes `6`, after its own switch on the held id (`pickup+0x1d8`, eleven cases, `0x08922170..0x08922288`); which held id Pure's Autopilot is, and so that `7` is its Autopilot icon, is unread |
 | Pulse PS2 | - | **not investigated** beyond the strings: the PS2 executable carries `SubWeapon` in its layout-name pool and is open in Ghidra, but nobody has looked for its writer. Ours is shared across the two pressings |
+
+## 2048's line rides `PickupParent`
+
+2026-12-21, WipEout 2048 EU v1.04, static (`Hud_BindWidgets` `0x81192cd0`,
+`Hud_UpdatePickupIcon` `0x81194f9c`), confidence 85. `SubWeapon` is a child of
+`HUD_pickups.xml`'s `PickupParent` (`OffsetX=480 OffsetY=60`, the line at `(0, 63)`), which the
+binder caches at `hud+0xa0`; `PickupIcon` is `+0xa4`, `PickupText` `+0xac`.
+
+- **Ungifted craft.** The held branch sets the parent visible on every frame and moves it (its
+  `+0x3c`/`+0x40`): authored position during the grant announcement, then the 1800 px/s fly, then
+  the slot (`PickupBgFrame`'s centre, 2 px right). The not-held branch hides it once the icon has
+  collapsed. So the count is under the icon for as long as a Cannon is held.
+- **Gifted craft** (the Qirex prototype). The binder moves the parent to the slot at bind and the
+  gifted arm never moves or hides it, so the count sits under the ring at once. `(144, 510.5)`
+  in 960x544, where the original's grid frame reads `10`
+  (`data/reference/2048-proto-hud/theirs-qirex-grid.png`): **seen**.
+- **Not prototype-specific**: the writer tests only the held weapon (`3`) and the Autopilot bit.
+  No frame of an ungifted 2048 craft holding a Cannon was taken on the original; the ungifted
+  path rests on the reads above.
+
+The DLC campaign's `Elimination_HUD_HD.xml` and `TimeTrial_HUD_HD.xml` include the same
+`HUD_pickups.xml`, so they draw it too. **Omega: ported** (`FUN_012e5470` writes, `FUN_012bba20`
+moves the parent, both already read; `gift_cannon_ground_truth.rs` draws the Omega prototype's
+count; no PS4 frame).
+
+Ours: `oag_hud::dialect_2048::placed_sub_weapon`. In a split screen `SubWeapon` is in the icon's
+group of `SplitHud_2048.toml`, since the placement is read off the icon's rect.
 
 ## What ours does not do
 
