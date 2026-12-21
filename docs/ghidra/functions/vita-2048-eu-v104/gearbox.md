@@ -299,6 +299,7 @@ points: two loops, `~ZONE_<team>_LowAcc` and `_LowAcc_G`, held for as long as th
 | Address | Name | Reading | Confidence |
 | --- | --- | --- | --- |
 | `0x812d3876` | `ShipZone_UpdateSound` | Posts the pair, writes its gains and pitch; `ZONE_Airbrake`, `ZONE_Land` for the player | 80 |
+| `0x812c901e` | `Ship_RaiseZonePitch` | Vtable slot `0x84`: multiplies `ship + 0x7ac4` by 1.5 | 80 |
 | `0x812d3fb0` | `ShipZone_Update` | The Zone craft's update (slot 3 of vtable `0x81516a04`); calls the above in race phases 1 to 3, else stops the pair | 75 |
 
 `<team>` is `Feisar`, `Qirex`, `AGsystems`, `Auricom` or `Piranha` by the team record's name. Each cue
@@ -307,16 +308,26 @@ for every craft (no player gate). A `~` cue's instance stays on the emitter when
 (`SoundEmitter_ServiceRequests`, `0x81260fd4`), so a loop an instance limit cuts is not posted again.
 
 Gain is the craft's plain (`+0x7648`) or `_G` (`+0x764c`) lean gain times the race phase
-(`race + 0x11d50`, [xp-award.md](xp-award.md)):
+(`race + 0x11d50`, [xp-award.md](xp-award.md); `RaceManager_Construct` writes `4`, the managers set `0`
+to `4` through `0x811743e4`):
 
 | Phase | Plain | `_G` |
 | --- | --- | --- |
 | 1, before the start | 0.3 | 0.2 |
 | 2, racing | 1.0 | 1.0 |
-| 3, over | 0.1 | 0.2 |
+| 3, finished | 0.1 | 0.2 |
 
-The pitch word is `+0x7650 * +0x7ac4`. `+0x7ac4` is `1.0` from the constructor (`0x812c80a4`); one
-vtable method (`0x812c901e`) multiplies it by 1.5, its caller unread and not ported.
+Phases `0` and `4` stop the pair. When a finished race leaves `3` for `4` is not read, so this port
+holds `3` for as long as the finished race is stepped (**chosen, not measured**).
+
+The pitch word is `+0x7650 * +0x7ac4`. `+0x7ac4` is `1.0` from the constructor (`0x812c80a4`), and
+**every Zone speed-class change multiplies it by 1.5**: `GameModeZoneRace_Update` (`0x812c4052`) walks
+the 12-byte records at `0x81524efc` (`{zone, milestone line, class line}`), and at each record whose
+zone is reached and whose class line is not `BLANKEVENT` (`Z_C_Class` to `Z_MX`) posts that line,
+`Ship_Gear_up_PirProto`, and calls slot `0x84` on the Zone craft (80). Those zones are 2, 9, 17, 33,
+40, 45, 50, 55, 60, 65, 70, 75, 80, 85 and 90, the boundaries of the stage ladder, so the word is
+`1.5^(changes so far)`, clamped to `-1..1` (`FUN_81352dac`): from zone 33 a full lean bends the pair
+all twelve semitones. The one-shot and the class line are not posted by this port at a class change.
 
 **The lean law is the team box's.** `ShipZone_Update` calls the pair first and then `Craft_Update_q`
 (`0x812cb4da`), which updates the lean (`Ship_UpdateLean`) and calls vtable slot `0xcc`, which the
@@ -336,9 +347,10 @@ about 3 semitones. Read from `Ship_NGP_Zone.bnk` for all five teams
 phase 3 is our finished race. Law and limit tests: `sfx::gearbox::zone::tests`.
 
 **Offline**, `--race --event "2048 - Event 3-2" --autopilot --seed 1 --ticks 3600`, without and with
-the pair: left RMS 0.2423 to 0.2452, right 0.2404 to 0.2433, peak 0.950 both (the limiter's
-ceiling), pre-limiter peak 2.31 to 2.33, deepest limiter gain 0.411 to 0.408, limited frames 607,288
-to 622,558 of 2,880,000. Not heard against a running original.
+the pair (a solo craft, so no limit binds): left RMS 0.2423 to 0.2450, right 0.2404 to 0.2431, peak
+0.950 both (the limiter's ceiling), pre-limiter peak 2.31 to 2.33, deepest limiter gain 0.411 to
+0.408, limited frames 607,288 to 640,051 of 2,880,000; the two files differ by 0.0496 RMS. The same
+run of the non-Zone `2048 - Event 1` is byte-identical. Not heard against a running original.
 
 **Omega: checked, applies, not wired.** The 1.07 executable holds all ten `~ZONE_` names
 (`0x018a0c25` onward) beside `ZONE_Airbrake`; its law was not read, its banks are Wwise, and this
