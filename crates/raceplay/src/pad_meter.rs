@@ -6,6 +6,7 @@
 //! ([`oag_weapons::armament::CraftArmament::pad_meter`]). Nothing in the simulation reads the
 //! count, so it is presentation state and not hashed.
 
+#[cfg(feature = "view")]
 use oag_gameplay::MAX_SHIPS;
 
 use super::sim::RaceSim;
@@ -71,6 +72,7 @@ impl RaceSim {
     }
 
     /// The pads the meter shows for `slot`, `None` for a craft with no meter.
+    #[cfg(feature = "view")]
     pub(super) fn pad_meter_lit(&self, slot: usize) -> Option<u8> {
         (slot < MAX_SHIPS && self.world.ships[slot].armament.pad_meter.is_some())
             .then(|| self.pad_meters[slot].count)
