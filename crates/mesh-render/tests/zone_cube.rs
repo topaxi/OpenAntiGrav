@@ -23,18 +23,19 @@ fn pixel(coordinate: f32, ambient: f32, emissive: f32) -> Option<[u8; 3]> {
     };
     let mut scene = Scene::off();
     scene.fog.camera = [0.0, 0.0, 100.5];
-    let mut zone = Zone::default();
-    zone.stage_light = [
-        [ambient, ambient, ambient, 2.0],
-        [1.0, 1.0, 1.0, 0.0],
-        [0.0, 0.0, 1.0, 0.0],
-    ];
-    zone.cube = [
-        [1.0, 0.0, 0.0, emissive],
-        [0.0, 1.0, 0.0, 0.0],
-        [0.0, 0.0, 1.0, 0.0],
-    ];
-    scene.zone = zone;
+    scene.zone = Zone {
+        stage_light: [
+            [ambient, ambient, ambient, 2.0],
+            [1.0, 1.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+        ],
+        cube: [
+            [1.0, 0.0, 0.0, emissive],
+            [0.0, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+        ],
+        ..Zone::default()
+    };
     let frame = draw_frame_scaled(&device, &queue, &quad, &art, scene, None, 1.0);
     let at = (((SIZE / 2) * SIZE + SIZE / 2) * 4) as usize;
     Some([frame[at], frame[at + 1], frame[at + 2]])
