@@ -154,7 +154,7 @@ impl Session {
                 .stack
                 .campaign()
                 .is_some_and(|campaign| match &campaign.screen {
-                    Screen::Grid(model) => !campaign.grid_is_unlocked(model.index()),
+                    Screen::Grid(model) => !campaign.grid_slot_is_unlocked(model.index()),
                     Screen::Cell { model, .. } => model.selected_is_locked(),
                     Screen::Selection(_) => false,
                 });

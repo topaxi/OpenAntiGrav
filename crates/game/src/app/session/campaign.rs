@@ -279,7 +279,7 @@ impl Session {
                 }
                 (Screen::Grid(model), Event::Confirmed) => {
                     // The gate itself is the recovered `Unlock_GridPointsMet`
-                    // law (`CampaignStage::grid_is_unlocked`), not the
+                    // law (`CampaignStage::grid_slot_is_unlocked`), not the
                     // display-only lock-glyph shortcut `model.selected_is_locked`
                     // still draws with. **Chosen, not measured** is narrower
                     // than it used to be: no PI001 function this project has
@@ -290,7 +290,7 @@ impl Session {
                     // `docs/ghidra/functions/psp-pulse-usa/race-campaign.md`'s
                     // "Unlock rules, cell and tier".
                     let index = model.index();
-                    if !campaign.grid_is_unlocked(index) {
+                    if !campaign.grid_slot_is_unlocked(index) {
                         log::debug!(
                             "grid {index} is locked - Confirm does nothing, chosen not measured"
                         );

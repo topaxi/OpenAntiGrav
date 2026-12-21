@@ -97,7 +97,7 @@ literal string a caller's own currently-selected grid, rather than a name -
 since no `<Unlock Grid="...">` row on any of the sixteen shipped grids
 authors it. See that function's own doc comment.
 
-`oag_game::main::campaign_stage::CampaignStage::grid_is_unlocked` is the
+`oag_game::main::campaign_stage::CampaignStage::grid_slot_is_unlocked` is the
 caller: it is what `Session::handle_campaign` gates `Grid Selection`'s own
 Confirm on, in place of the display-only lock-glyph shortcut
 (`GridSelection::tier_shows_lock`, `GridSelection_PopulateTiles`'s own
@@ -401,6 +401,6 @@ either bar against.
   **`Locked`, on both `PI_Cell` and `PI_Grid`, is no longer in this list** -
   the parent page's "Unlock rules, cell and tier" section settled a real
   consumer for each (the lock glyph, and this engine's own Confirm gate,
-  `grid_points_met`/`CampaignStage::grid_is_unlocked`), at confidence 82-85.
+  `grid_points_met`/`CampaignStage::grid_slot_is_unlocked`), at confidence 82-85.
 - **Only the USA PSP pressing and the EU PS3 Fury pressing are validated.**
   EU PSP, PS2 and Pure were not checked for `Data\Plugins\grids` at all.

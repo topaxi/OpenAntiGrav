@@ -449,7 +449,7 @@ pub(super) fn card_textures(tiers: &[Tier]) -> Vec<&str> {
 /// points the grid before it asks, or this build cannot race its mode.
 ///
 /// The grid law is the one HD's own campaign screens apply
-/// (`CampaignStage::grid_is_unlocked`): a grid is open when it authors no lock,
+/// (`CampaignStage::grid_slot_is_unlocked`): a grid is open when it authors no lock,
 /// when it has earned any points, or when the grid it names in its
 /// `<Unlock Grid>` has earned its `RequiredPoints`. **Inherited, not measured on
 /// 2048**: the executable's own gate on these nodes is unread. A cell whose mode
