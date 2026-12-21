@@ -807,3 +807,5 @@
 0x81182bd4	function	ZoneBattle_UpdateRacing	80	zone-battle-rules.md
 0x81181872	function	ZoneBattle_UpdateCraftSpend	80	zone-battle-rules.md
 0x81181ba6	function	ZoneBattle_UpdateCraftScore	80	zone-battle-rules.md
+0x811813bc	function	ZoneBattleState_Construct	80	zone-battle-rules.md
+0x811a6e50	function	DuelStats_Load	78	zone-battle-rules.md

@@ -33,9 +33,12 @@ damage rows match 2048):
    and empties the bar; also drops a barrier when `frac >= LightBarrierTriggerPercent`
    and steps the palette stage (85, barrier 80).
 4. ABSORB: energy `+frac * max`, shield for `ShieldTime` s, bar emptied (80).
-5. Barriers: 16-slot pool, `BarriersPerShip[ships]` per owner (oldest retired), hit
-   costs `EnergyDamageBarrier` energy, `BarrierNitroBarDecrease` bar,
-   `LightBarrierPenalty[place]` zones (80).
+5. Barriers: a 16-entry swap-remove pool, `BarriersPerShip[ships]` per owner (oldest
+   consumed), no age limit; a sphere of `trigger_radius` 5 (Fury's race weapon table)
+   around the barrier; the first ship inside consumes it (owner immune for 0.5 s),
+   takes `slowdown_time` 1.0 s, `EnergyDamageBarrier` energy, `BarrierNitroBarDecrease`
+   bar, `LightBarrierPenalty[place]` zones; a shielded ship passes and the barrier stays.
+   AI drops and is hit as a human is (78-82).
 6. Damage replacement in this mode: wall 0.15, ship 0.1, barrier 40 (78).
 7. Death: `zone -= DeathPenalty[place]` floored at 0, bar emptied (82). Respawn energy
    `RespawnInitialShield[place] * max` (80).
@@ -46,9 +49,10 @@ damage rows match 2048):
 
 **Still unread.**
 
-- **Blocking the barrier half of 1c:** what frees a slot in the 16-barrier pool (the
-  drop only counts up), a barrier's lifetime, and its hit extent (`0x00126b78`).
-- The shield's effect (what ABSORB's shield blocks).
+- The barrier's first 0.5 s (spawn-in path `0x0013f290`) and where the slot's drop
+  point `slot+0xd0` sits relative to the craft. The pool, hit sphere (radius 5),
+  consumption, shield pass-through, lifetime and AI drops are read (evidence page,
+  "The barrier").
 - The global `0x009389b4` that gates the human barrier-hit bar loss (`0x0001c978`).
 
 - `craft+0x6960`: turns a wall hit into a barrier-sized hit.

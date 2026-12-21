@@ -1359,3 +1359,11 @@
 0x00119a70	function	LightBarrier_Drop	80	zone-battle-rules.md
 0x00118120	function	LightBarrier_ApplyHit	70	zone-battle-rules.md
 0x00676fe8	function	Math_ComputeCos	88	zone-battle-rules.md
+# 2026-12-21 zone-battle-rules-re (second pass): the light barrier
+0x00119918	function	LightBarrierManager_Update	82	zone-battle-rules.md
+0x00119458	function	LightBarrier_TestHits	80	zone-battle-rules.md
+0x0013ed48	function	LightBarrier_Update	72	zone-battle-rules.md
+0x0013e450	function	LightBarrier_Place	78	zone-battle-rules.md
+0x0013f988	function	LightBarrier_Construct	82	zone-battle-rules.md
+0x0013e288	function	LightBarrier_IsOwnerImmune	78	zone-battle-rules.md
+0x0002ba28	function	WeaponStats_ParseLightBarrier	88	zone-battle-rules.md
