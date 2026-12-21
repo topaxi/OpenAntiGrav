@@ -9,7 +9,9 @@
 //! caller to apply with [`oag_physics::rail::apply`].
 
 use super::track::{Pose, TrackPoint};
+use oag_core::Rng;
 use oag_core::math::Vec3;
+use oag_tables::duel_stats::Skill;
 
 /// The body write the rail asks for.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -76,6 +78,46 @@ impl Rail {
             velocity,
             position: pose.position - lateral * (d.dot(lateral) * f),
         })
+    }
+}
+
+/// A Zone Battle opponent's leave from the rail (`driver+0x2c`, `+0x30`): every
+/// `TurnOffSplineClampSecs` on it, a chance to fly off it for `TurnOffSplineClampDuration`
+/// (`docs/ghidra/functions/ps3-hdfury-eu/zone-battle-rules.md`, "The rail switch", 85).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RailSwitch {
+    /// Seconds on the rail since the last try.
+    pub wait: f32,
+    /// Seconds left off the rail; the wait runs only while this is negative.
+    pub off_for: f32,
+}
+
+impl Default for RailSwitch {
+    fn default() -> Self {
+        Self {
+            wait: 0.0,
+            off_for: -1.0,
+        }
+    }
+}
+
+impl RailSwitch {
+    /// One tick of a craft still racing: whether the rail holds it.
+    pub fn step(&mut self, skill: &Skill, dt: f32, rng: &mut Rng) -> bool {
+        if self.off_for < 0.0 {
+            self.wait += dt;
+        }
+        if self.wait >= skill.clamp_off_after as f32 {
+            self.wait = 0.0;
+            if rng.next_f32() <= skill.clamp_off_chance {
+                self.off_for = skill.clamp_off_for;
+            }
+        }
+        if self.off_for > 0.0 {
+            self.off_for -= dt;
+            return false;
+        }
+        true
     }
 }
 

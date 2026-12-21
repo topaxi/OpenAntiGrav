@@ -81,8 +81,12 @@ impl RaceSim {
         let grid: [u8; MAX_SHIPS] = std::array::from_fn(|slot| {
             grid_row(self.grid_ranks[slot], count, self.front_anchored).clamp(1, MAX_SHIPS) as u8
         });
+        let mut field = tables.field(skill, level.min(2), grid, self.race_seed);
+        if let Some(setup) = &self.zone_battle_setup {
+            field.set_zone_battle(setup.skill);
+        }
         self.original_ai = Some(Box::new(OriginalAi {
-            field: tables.field(skill, level.min(2), grid, self.race_seed),
+            field,
             contacts: [(0, false); MAX_SHIPS],
             pack_reference: None,
         }));
@@ -334,6 +338,8 @@ impl RaceSim {
             finished,
             race_fraction,
             lap_distance,
+            zone: (self.world.zone_battle.as_ref())
+                .map_or(0.0, |battle| battle.rules.racers[slot].zone),
         };
         Some((tick, progress, fraction, lap_length))
     }

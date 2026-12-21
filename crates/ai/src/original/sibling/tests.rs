@@ -138,6 +138,7 @@ fn tick(z: f32) -> Tick {
         finished: false,
         race_fraction: 0.1,
         lap_distance: 520.0,
+        zone: 0.0,
     }
 }
 

@@ -438,6 +438,28 @@ fn check_barrier_ahead(loaded: &race::Loaded) {
     assert_eq!(count(false, false), 0, "one behind");
 }
 
+/// Opponents the original's driver flies leave the rail now and then, each on its own roll.
+fn check_rail_switch(loaded: &race::Loaded) {
+    let mut race = start(loaded);
+    assert!(race.core.sim.use_original_ai(None, 2));
+    past_the_grid(&mut race);
+    let mut off = [0; 8];
+    for _ in 0..(40 * 60) {
+        race.tick(&PlayerInputs::none());
+        let drivers = &race.core.sim.original_ai_field().unwrap().drivers;
+        for (ticks, driver) in off.iter_mut().zip(drivers) {
+            *ticks += u32::from(driver.rail_switch.off_for > 0.0);
+        }
+    }
+    println!("ticks off the rail in 40 s: {off:?}");
+    assert_eq!(
+        off[0], 0,
+        "the player's driver is not the original's opponent"
+    );
+    let left = off[1..].iter().filter(|&&ticks| ticks > 0).count();
+    assert!(left >= 4, "even odds every seven seconds: {off:?}");
+}
+
 /// The target falls by one, 5 s after `target * 8` s of racing.
 fn check_target_count_down(loaded: &race::Loaded) {
     let mut race = start(loaded);
@@ -669,6 +691,7 @@ fn hd_zone_battle_rules_on_the_disc() {
     check_ai_spends(&loaded);
     check_bar_multiplier(&loaded);
     check_barrier_ahead(&loaded);
+    check_rail_switch(&loaded);
     check_target_count_down(&loaded);
 }
 
