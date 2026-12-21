@@ -86,6 +86,11 @@ pub struct Race {
     /// Read only in an Eliminator; see [`Self::eliminator_score_target`].
     #[serde(default)]
     pub score_target: String,
+    /// The zone target the `ZONE TARGET` row holds, as the disc's `NitroTarget` slider steps
+    /// spell it (`"15"` to `"55"`), or empty for "untouched", which races the title's default.
+    /// Read only in a Zone Battle; see [`Self::zone_battle_target`].
+    #[serde(default)]
+    pub zone_target: String,
     /// The Eliminator rule set the `RULES` row holds, as `oag_title::eliminator::RuleSet::name`
     /// spells it, or empty for "untouched", which races the title's own. Read only in an
     /// Eliminator; see [`Self::eliminator_rules`].
@@ -145,6 +150,7 @@ impl Default for Race {
             skin: String::new(),
             kill_target: String::new(),
             score_target: String::new(),
+            zone_target: String::new(),
             eliminator_rules: String::new(),
             weapons: String::new(),
             window_seats: String::new(),
@@ -191,6 +197,16 @@ impl Race {
     pub fn eliminator_score_target(&self, mode: oag_race::Mode) -> Option<u32> {
         (mode == oag_race::Mode::Eliminator)
             .then(|| self.score_target.parse().ok())
+            .flatten()
+    }
+
+    /// The zone target a launch in `mode` carries: the `ZONE TARGET` row's pick in a Zone
+    /// Battle, and `None` in every other mode or while the row is untouched, which leaves the
+    /// title's default (`oag_title::zone_battle::ZoneBattle::default_target`).
+    #[must_use]
+    pub fn zone_battle_target(&self, mode: oag_race::Mode) -> Option<u16> {
+        (mode == oag_race::Mode::ZoneBattle)
+            .then(|| self.zone_target.parse().ok())
             .flatten()
     }
 
@@ -413,6 +429,38 @@ mod tests {
         assert_eq!(picked.eliminator_score_target(Mode::Eliminator), Some(400));
         assert_eq!(picked.eliminator_score_target(Mode::SingleRace), None);
         assert_eq!(picked.eliminator_kill_target(Mode::Eliminator), None);
+    }
+
+    #[test]
+    fn the_zone_target_pick_is_a_zone_battle_launch_option_only() {
+        let untouched = Race::default();
+        assert_eq!(untouched.zone_battle_target(Mode::ZoneBattle), None);
+        let picked = Race {
+            zone_target: "45".to_string(),
+            ..Race::default()
+        };
+        assert_eq!(picked.zone_battle_target(Mode::ZoneBattle), Some(45));
+        assert_eq!(picked.zone_battle_target(Mode::Zone), None);
+        assert_eq!(picked.eliminator_score_target(Mode::Eliminator), None);
+    }
+
+    /// Both launch routes hand the pick to the race: `--race` through `prepare.rs`, a RACE-page
+    /// START through `launch_race`, which also clears a campaign cell's target.
+    #[test]
+    fn both_launch_routes_carry_the_zone_target_pick() {
+        let prepare = include_str!("../app/prepare.rs");
+        assert!(
+            prepare
+                .contains("zone_battle_target: self.settings.race.zone_battle_target(self.mode)"),
+            "--race must race the stored ZONE TARGET"
+        );
+        let menus = include_str!("../app/session/menus.rs");
+        assert!(
+            menus.contains(
+                "race_options.zone_battle_target = self.settings.race.zone_battle_target("
+            ),
+            "a RACE-page launch must race the ZONE TARGET row's pick"
+        );
     }
 
     /// Online a Fury player nobody picked for flies the classic hull; a pick stands, unless

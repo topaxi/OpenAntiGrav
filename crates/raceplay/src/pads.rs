@@ -175,6 +175,8 @@ impl Race {
                 {
                     self.core.sim.world.race[slot].score += oag_race::zone::SPEEDUP_PAD_SCORE;
                 }
+                // Zone Battle: `ScoreSpeedPad` on any racer's bar (craft bit `0x4000000`).
+                self.core.sim.zone_battle_pad(slot);
                 // The visual, on the same edge and with the same **fixed**
                 // duration the original uses. `ExhaustFlare_OnSpeedupPad`
                 // (`0x08904f10`) is called from exactly here in

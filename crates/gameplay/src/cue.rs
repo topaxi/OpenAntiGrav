@@ -789,6 +789,12 @@ pub enum Cue {
     ZoneWave,
     /// The wave's shorter sibling starting: `ZONE_Pulse`. See [`Self::ZoneWave`].
     ZonePulse,
+    /// The gear-up 2048 posts beside `go` when a Zone race's countdown ends:
+    /// `Ship_Gear_up_PirProto`, through the plain sound manager
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/countdown-voice.md`, "The gear-up beside Go_NGP").
+    /// Raised on every Zone race's GO tick and loaded only by an event's start; not in
+    /// [`Self::ALL`].
+    ZoneGearUp,
     /// A sound of a touch front end (2048's `newGUI_*` family), loaded by
     /// `oag_sound::sfx::MenuSfx` under the name `oag_title::TouchCues` gives it.
     /// Not in [`Self::ALL`] or [`Self::FRONT_END`].

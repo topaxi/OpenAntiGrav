@@ -313,4 +313,6 @@ pub struct ImageModel {
     pub colour: [f32; 4],
     /// `StartEnabled`: whether the widget is up before anything switches it.
     pub start_enabled: bool,
+    /// `BlendMode="add"`: the model is drawn added over what is under it, unlit, in `colour`.
+    pub additive: bool,
 }

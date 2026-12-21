@@ -153,6 +153,7 @@ const BASE: oag_title::HudLayouts = oag_title::HudLayouts {
     zone: layouts::ZONE,
     elimination: layouts::ELIMINATION,
     detonator: layouts::DETONATOR,
+    zone_battle: layouts::DUEL,
     split: Some(SPLIT),
     split_layout: Some(r"Data\XML\SplitHud_HD.toml"),
     player_tags: None,
@@ -757,13 +758,15 @@ pub mod layouts {
     pub const TIME_TRIAL: &str = "/data/xml/timetrial_hud.xml";
     /// Speed lap.
     pub const SPEED_LAP: &str = "/data/xml/speedlap_hud.xml";
-    /// Zone and Zone Battle.
+    /// Zone.
     pub const ZONE: &str = "/data/xml/zone_hud.xml";
     /// Detonator, the Fury mode. **No skinned variant.**
     pub const DETONATOR: &str = "/data/xml/detonator_hud.xml";
     /// Multiplayer tag. **No skinned variant.**
     pub const MP_TAG: &str = "/data/xml/mptag_hud.xml";
-    /// Duel, the Fury head-to-head mode. **No skinned variant**, and the only
+    /// Zone Battle's single-screen layout (the originals' `Duel`/`Nitro` names): the BOOST and
+    /// ABSORB bar, the standings board and the energy badge the original's frames show
+    /// (`docs/formats/hd-hud.md`, "Zone Battle's layout"). **No skinned variant**, and the only
     /// root that is not directly under `/data/xml/`.
     pub const DUEL: &str = "/data/xml/duel_hud/duel_hud.xml";
 }

@@ -243,11 +243,13 @@ OAG_RACE_PAGE_TITLE = { text = "RACE", human = false }
 OAG_RACE_MODE = { text = "MODE", human = false }
 OAG_RACE_SPEED_CLASS = { text = "SPEED CLASS", human = false }
 OAG_RACE_CLASS_ZONE = { text = "ZONE", human = false }
+OAG_RACE_CLASS_NONE = { text = "NONE", human = false }
 OAG_RACE_WEAPONS = { text = "WEAPONS", human = false }
 OAG_RACE_AI_DIFFICULTY = { text = "AI DIFFICULTY", human = false }
 OAG_RACE_KILLS = { text = "KILLS", human = false }
 OAG_RACE_ELIMINATOR_RULES = { text = "RULES", human = false }
 OAG_RACE_TARGET = { text = "TARGET", human = false }
+OAG_RACE_ZONE_TARGET = { text = "ZONE TARGET", human = false }
 OAG_RACE_TEAM = { text = "TEAM", human = false }
 OAG_RACE_VARIANT = { text = "VARIANT", human = false }
 OAG_RACE_TRACK = { text = "TRACK", human = false }

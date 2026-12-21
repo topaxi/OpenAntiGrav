@@ -661,6 +661,15 @@ impl Definition {
         if !scores && let Some(page) = self.pages.iter_mut().find(|page| page.id == "race") {
             page.retain_rows(|entry| entry.setting() != Some("race.score_target"));
         }
+        // The ZONE TARGET row steps a Zone Battle's own `NitroTarget` slider: a title with no
+        // Racebox for the mode has nothing to step.
+        let zone_slider = title
+            .race
+            .zone_battle
+            .is_some_and(|zone_battle| zone_battle.target_slider.is_some());
+        if !zone_slider && let Some(page) = self.pages.iter_mut().find(|page| page.id == "race") {
+            page.retain_rows(|entry| entry.setting() != Some("race.zone_target"));
+        }
         // Both screens, for a title that authors them in files of its own
         // (Wipeout HD/Fury): with only one of the two, the other pick would
         // have no screen to be made on and its row stays.

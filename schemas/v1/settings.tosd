@@ -433,6 +433,10 @@ optional = true
 type = "string"
 optional = true
 
+[types.race.zone_target]
+type = "string"
+optional = true
+
 [types.race.eliminator_rules]
 type = "string"
 optional = true

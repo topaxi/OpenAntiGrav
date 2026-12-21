@@ -14,7 +14,7 @@ use oag_weapons::Craft as _;
 
 mod disruptor;
 mod gift_cannon;
-mod regeneration;
+pub(crate) mod regeneration;
 mod repulser;
 mod reticle;
 mod single_instance;

@@ -452,6 +452,9 @@ values_from = "speed_classes"
 # class `oag_race::Mode::fixed_class` names; the player's pick is untouched.
 pinned = [
     { setting = "race.mode", values = ["zone", "detonator"], label = "ZONE", string_id = "OAG_RACE_CLASS_ZONE", disc_string_id = "Zone" },
+    # Zone Battle's Racebox reads `NONE` here (`docs/reverse-engineering/rpcs3-capture.md`, "Zone
+    # Battle: the walk").
+    { setting = "race.mode", value = "zone_battle", label = "NONE", string_id = "OAG_RACE_CLASS_NONE", disc_string_id = "MSC_NONE" },
 ]
 
 # **TEAM, VARIANT and TRACK are dropped on a title whose front end authors its
@@ -490,7 +493,7 @@ string_id = "OAG_RACE_WEAPONS"
 setting = "race.weapons"
 values_from = "weapons"
 pinned = [
-    { setting = "race.mode", values = ["time_trial", "speed_lap", "zone", "head_to_head", "detonator"], shows = "Off" },
+    { setting = "race.mode", values = ["time_trial", "speed_lap", "zone", "head_to_head", "detonator", "zone_battle"], shows = "Off" },
     { setting = "race.mode", value = "eliminator", shows = "On" },
 ]
 
@@ -514,7 +517,7 @@ label = "KILLS"
 string_id = "OAG_RACE_KILLS"
 setting = "race.kill_target"
 values_from = "kill_targets"
-disabled_by = { setting = "race.mode", values = ["time_trial", "speed_lap", "zone", "single_race", "head_to_head", "detonator"] }
+disabled_by = { setting = "race.mode", values = ["time_trial", "speed_lap", "zone", "single_race", "head_to_head", "detonator", "zone_battle"] }
 # Left out of the page, not greyed, while FURY is picked: its Eliminator ends on a score, so the
 # row offers no choice (`oag_game::rules_row::kill_targets`).
 
@@ -528,7 +531,19 @@ label = "TARGET"
 string_id = "OAG_RACE_TARGET"
 setting = "race.score_target"
 values_from = "score_targets"
-disabled_by = { setting = "race.mode", values = ["time_trial", "speed_lap", "zone", "single_race", "head_to_head", "detonator"] }
+disabled_by = { setting = "race.mode", values = ["time_trial", "speed_lap", "zone", "single_race", "head_to_head", "detonator", "zone_battle"] }
+
+# The race box's `ZONE TARGET` row, the zone a Zone Battle races to: the steps of the disc's own
+# `NitroTarget` slider (`oag_game::boot::RaceSetup::zone_targets`, `15` to `55` by `5`), opening on
+# `30`. A title with no Racebox for the mode has the row dropped; the original enables it in a
+# Zone Battle alone.
+[[page.entry]]
+kind = "choice"
+label = "ZONE TARGET"
+string_id = "OAG_RACE_ZONE_TARGET"
+setting = "race.zone_target"
+values_from = "zone_targets"
+disabled_by = { setting = "race.mode", values = ["time_trial", "speed_lap", "zone", "single_race", "head_to_head", "detonator", "eliminator"] }
 
 # Live in Zone too: every craft flies the one Zone hull, but the team is the one the race and
 # its loyalty credit use, and on some titles the paint on that hull

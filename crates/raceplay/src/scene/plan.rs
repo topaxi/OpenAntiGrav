@@ -294,7 +294,8 @@ fn zone_end(draws: &mut DrawList, race: &Race) {
     }
 }
 
-/// What the detonator's parts wrote: the parts of the laid mines and bombs, and every pad.
+/// What the detonator's parts wrote: the parts of the laid mines and bombs, every pad, and Zone
+/// Battle's Light Barriers.
 fn detonator_parts(draws: &mut DrawList, facts: &ViewFacts<'_>) {
     let (race, live) = (facts.race, &facts.live);
     first(draws, Pool::MineSpike, live.mines);
@@ -311,6 +312,9 @@ fn detonator_parts(draws: &mut DrawList, facts: &ViewFacts<'_>) {
     );
     first(draws, Pool::DetonatorFlash, live.detonator_flashes);
     first(draws, Pool::DetonatorPad, live.detonator_pads);
+    let (standing, blasting) = race.light_barrier_matrices();
+    first(draws, Pool::LightBarrier, standing.len());
+    first(draws, Pool::LightBarrierShockwave, blasting.len());
 }
 
 /// Every live Plasma blast's three models, sparse by slot.

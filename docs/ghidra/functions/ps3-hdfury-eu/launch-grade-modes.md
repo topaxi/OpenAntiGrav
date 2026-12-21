@@ -62,5 +62,5 @@ and the grader's body from the decompile; no Zone launch was run on the emulator
   censused**: the recipe is `overallDuration` string, its reader, the settings block's `+0x14`
   slot, the grader and its flagged caller, as above (about 20 minutes); Omega inherits HD's law
   ([`omega-status.md`](../../../formats/omega-status.md)) and the mode rule applies to it.
-  Checked, applies; the Zone Battle mode of HD/Omega/2048 is not a mode of this engine's race
-  layer, so nothing is wired for it.
+  Checked, applies; Zone Battle (`Mode::ZoneBattle`, 2026-12-21) does not grade the launch
+  (`Mode::grades_launch` is `false`).

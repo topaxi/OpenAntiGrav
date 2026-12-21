@@ -156,6 +156,22 @@ impl Scene {
             }
             return stepped;
         }
+        if let Some(field) = race.core.sim.zone_battle() {
+            // Zone Battle's stage is the player's boost counter (`rm+0x2dfc`), swept from the
+            // tick it stepped.
+            let stepped = grade.follow_boosts(
+                &field.rules,
+                1.0 / race.core.sim.dt(),
+                race.core.ship().physics.body.position.to_array(),
+            );
+            if stepped {
+                debug!(
+                    "zone battle boost: the colour grade steps to stage {}",
+                    grade.blend().current
+                );
+            }
+            return stepped;
+        }
         let stepped = grade.show_zone(zone);
         if stepped {
             // Once per stage change, which is at most fifteen times a race -
@@ -177,6 +193,7 @@ impl Scene {
             zone,
             race.core.sim.world.primary_race().zone_timer,
             race.core.sim.dt(),
+            race.core.sim.world.tick,
             race.core.ship().physics.body.position.to_array(),
         );
         stepped

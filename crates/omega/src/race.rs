@@ -150,6 +150,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     // ones, whose primary-branch table is unwired, stay held back
     // (`docs/ghidra/functions/ps3-hdfury-eu/detonator-look.md`, "Cross-title"). The camera scale
     // is HD's, **inherited from HD**: Omega's craft constructor was not read for it.
+    zone_battle: Some(ZONE_BATTLE),
     detonator: Some(&oag_title::Detonator {
         palette: None,
         fallback_palette: Some(oag_title::ZonePalette::TitleWide {
@@ -955,4 +956,27 @@ pub const SUN_FLARE: oag_title::sun_flare::SunFlare = oag_title::sun_flare::SunF
     authored_scale: true,
     reads_h_ray: false,
     origin: oag_title::Origin::Measured,
+};
+
+/// Omega's Zone Battle, inherited from HD and 2048: `NitroRaceManager_ConstructTuning` names the
+/// same `Data\XML\DuelStats.xml` and attributes (`zone-battle-rules.md`, "2048 and Omega"); the
+/// handling file and the barrier models are the HD-lineage ones under `hdships` and `Weapons`.
+/// The stage wrap is HD's, not read on Omega.
+pub const ZONE_BATTLE: &oag_title::zone_battle::ZoneBattle = &oag_title::zone_battle::ZoneBattle {
+    duel_stats: r"Data\XML\DuelStats.xml",
+    handling: Some(oag_title::zone_handling::ZoneHandling {
+        entry: oag_title::pre_race::Sourced::measured(
+            r"Data\art\published\hdships\Zone Battle\handlingstats.xml",
+        ),
+        landing_rebound: DETONATOR_HANDLING.landing_rebound,
+        rebound_jump_time: DETONATOR_HANDLING.rebound_jump_time,
+    }),
+    barrier_models: [
+        r"Data\Weapons\LightBarrier_New.vex",
+        r"Data\Weapons\LightBarrier_New_Shockwave.vex",
+    ],
+    stage_wrap_to: 0,
+    default_target: 30,
+    // HD's Racebox, which Omega ships (`NitroTarget`, `default="30"`).
+    target_slider: Some(r"Data\Plugins\Frontend\Gui\racebox_definition.xml"),
 };

@@ -75,7 +75,7 @@ fn the_hd_family_offers_detonator_off_its_own_disc_with_no_mod() {
         assert_eq!(
             modes,
             oag_race::Mode::ALL,
-            "{image} ({}): every mode, Detonator's data from the disc",
+            "{image} ({}): every mode, Detonator's and Zone Battle's data from the disc",
             title.name
         );
     }

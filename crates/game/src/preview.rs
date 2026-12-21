@@ -839,6 +839,21 @@ pub fn pixel_rect(
     (left, top, (right - left).max(1.0), (bottom - top).max(1.0))
 }
 
+/// How [`Preview::draw`] sees its model: framed by the orbit camera, or through a camera and
+/// pose the caller built.
+#[derive(Debug, Clone, Copy)]
+pub enum Pose {
+    Orbit(Orbit),
+    /// `(view_projection, model_matrix)`.
+    Matrices(Mat4, Mat4),
+}
+
+impl From<Orbit> for Pose {
+    fn from(orbit: Orbit) -> Self {
+        Self::Orbit(orbit)
+    }
+}
+
 impl Preview {
     /// Builds the pipelines for an already-loaded model.
     ///
@@ -1030,8 +1045,9 @@ impl Preview {
     /// `viewport` is the aspect rectangle the UI is drawn into and
     /// `target_size` is `view`'s own full size - the two differ on a
     /// pillarboxed window, and the depth attachment has to match the latter
-    /// or the pass is invalid. `orbit` frames the model the asset viewer's
-    /// way, and `seconds` places its authored texture and node animations.
+    /// or the pass is invalid. `pose` frames the model the asset viewer's
+    /// way (an [`Orbit`]) or through the caller's own matrices ([`Pose`]), and
+    /// `seconds` places its authored texture and node animations.
     #[allow(clippy::too_many_arguments)]
     pub fn draw(
         &mut self,
@@ -1043,7 +1059,7 @@ impl Preview {
         target_size: (u32, u32),
         space: Space,
         rect: [f32; 4],
-        orbit: Orbit,
+        pose: impl Into<Pose>,
         seconds: f32,
     ) {
         if self.model.vertices.is_empty() || self.model.indices.is_empty() {
@@ -1062,13 +1078,20 @@ impl Preview {
             return;
         }
 
-        write_uniforms(
-            queue,
-            &self.uniform_buffer,
-            &self.model,
-            width / height,
-            orbit,
-        );
+        match pose.into() {
+            Pose::Orbit(orbit) => {
+                write_uniforms(
+                    queue,
+                    &self.uniform_buffer,
+                    &self.model,
+                    width / height,
+                    orbit,
+                );
+            }
+            Pose::Matrices(view_projection, model_matrix) => {
+                write_uniforms_raw(queue, &self.uniform_buffer, view_projection, model_matrix);
+            }
+        }
         self.shine_posed = false;
         self.render(
             device,

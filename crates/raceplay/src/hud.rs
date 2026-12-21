@@ -164,6 +164,7 @@ pub const fn hud_layout(hud: &oag_title::HudLayouts, mode: Mode) -> &'static str
         Mode::SingleRace | Mode::Tournament | Mode::Head2Head => hud.arcade,
         Mode::Eliminator => hud.elimination,
         Mode::Detonator => hud.detonator,
+        Mode::ZoneBattle => hud.zone_battle,
     }
 }
 
@@ -745,7 +746,10 @@ fn split_assets(
             Mode::Eliminator => Some(elimination),
             // The Multiplayer Time Trial draws the arcade HUD, so its split is the arcade one.
             Mode::TimeTrial if mode.is_multiplayer_time_trial(people) => Some(arcade),
-            Mode::TimeTrial | Mode::SpeedLap | Mode::Zone | Mode::Detonator => None,
+            // Zone Battle's split layouts (`duel_hud/duel_splitscreen_hud`) are not wired.
+            Mode::TimeTrial | Mode::SpeedLap | Mode::Zone | Mode::Detonator | Mode::ZoneBattle => {
+                None
+            }
         }
     };
     let rows = pick((authored.arcade, authored.elimination)).and_then(|roots| {

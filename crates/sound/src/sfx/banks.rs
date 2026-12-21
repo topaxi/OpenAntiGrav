@@ -95,6 +95,8 @@ pub struct Banks {
     pub(super) mix: Option<Arc<crate::hd_mix::Maps>>,
     /// The sounds the race's mods ship, loaded by the race (`oag_raceplay::extension_sounds`).
     pub mod_sounds: super::ModSounds,
+    /// The title's Zone speed-class zones ([`oag_title::Crossfade::zone_gear_up`]).
+    pub(super) zone_gear_up: &'static [u16],
     /// The start a title's own events play, decoded beside the named pair and
     /// held until [`Banks::use_event_start`].
     pub(super) event_start: Option<Box<StagedStart>>,
@@ -122,8 +124,8 @@ pub struct Banks {
 /// [`Cue::Ready`] and [`Cue::Go`] as a title's own events play them.
 #[derive(Debug, Default, Clone)]
 pub(super) struct StagedStart {
-    sounds: BTreeMap<Cue, Loaded>,
-    timelines: BTreeMap<Cue, Vec<Timeline>>,
+    pub(super) sounds: BTreeMap<Cue, Loaded>,
+    pub(super) timelines: BTreeMap<Cue, Vec<Timeline>>,
     programs: BTreeMap<Cue, Program>,
 }
 
@@ -167,6 +169,7 @@ impl Banks {
             &|cue| cue.name(),
         );
         loaded.leach_attach = banks.leach_attach;
+        loaded.zone_gear_up = banks.crossfade.map_or(&[], |c| c.zone_gear_up);
         loaded
     }
 
@@ -659,7 +662,7 @@ impl Banks {
         let (xfade, gearbox, flaps) =
             super::xfade::load(archives, source, slot_teams, self.levels, report);
         self.xfade = xfade;
-        self.gearbox = Arc::new(gearbox);
+        self.gearbox = Arc::new(gearbox.with_gear_ups(self.zone_gear_up));
         self.flaps = Arc::new(flaps);
         // Only where tables loaded: the mix is HD's, and a title that reads no
         // `.xfx` keeps its own buses.

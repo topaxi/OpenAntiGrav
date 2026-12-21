@@ -87,30 +87,25 @@ pub(crate) fn surface(
     })
 }
 
-/// The scale of a fin's rise, `zoneFinDisplaceParams.w`: **chosen, not measured**, no program
-/// holds it as a literal (`docs/rendering/2048-zone-growing.md`, "The fins").
+/// `zoneFinDisplaceParams.w` (`docs/ghidra/functions/vita-2048-eu-v104/zone-paint.md`,
+/// "`zoneFinDisplaceParams`").
 const FIN_SCALE: f32 = 0.005;
 
-/// The fins' amplitude with all of a front left: a fin's far edge is pulled back by its dataset's
-/// lift, `10` on Altima's, and stands out where `amplitude * scale * b * d` passes it.
-const FIN_AMPLITUDE: f32 = 20.0;
+/// `zoneFinDisplaceParams.x` while a wave runs, and a pulse's amplitude at full strength.
+const FIN_AMPLITUDE: f32 = 50.0;
 
-/// The distance a front's strength fades over, a pulse's `fade_radius`.
-const FIN_FADE: f32 = 1000.0;
-
-/// What lifts the fins ([`mesh_render::Zone::fin`]): the amplitude, the front's radius, and one
-/// over its half width, **chosen, not measured**: the program takes all of them as the uniform
-/// `zoneFinDisplaceParams`, whose writer is unread (`docs/rendering/2048-zone-growing.md`, "The
-/// fins"). The amplitude fades with what is left of the front's first 1,000 units, as a pulse's
-/// strength does; at rest it is zero and the front infinitely far away.
+/// What lifts the fins ([`mesh_render::Zone::fin`]): the amplitude, the tent's centre (the
+/// front's radius less its width), one over its half width and the rise's scale, as
+/// `Zone_BuildGrowingPalettes` writes them (`zone-paint.md`, "`zoneFinDisplaceParams`"). A wave
+/// holds the amplitude; a pulse's falls with its strength; at rest it is zero and the tent
+/// infinitely far away.
 fn fins(front: Front) -> [f32; 4] {
-    let left = |radius: f32| ((FIN_FADE - radius) / FIN_FADE).clamp(0.0, 1.0);
-    let (amplitude, radius) = match front {
+    let (amplitude, centre) = match front {
         Front::Rest => (0.0, -1.0e6),
-        Front::Pulse { radius, strength } => (FIN_AMPLITUDE * strength, radius),
-        Front::Wave { radius, .. } => (FIN_AMPLITUDE * left(radius), radius),
+        Front::Pulse { radius, strength } => (FIN_AMPLITUDE * strength, radius - FRONT_WIDTH),
+        Front::Wave { radius, .. } => (FIN_AMPLITUDE, radius - FRONT_WIDTH),
     };
-    [amplitude, radius, 1.0 / FRONT_WIDTH, FIN_SCALE]
+    [amplitude, centre, 1.0 / FRONT_WIDTH, FIN_SCALE]
 }
 
 type Ramp = [[f32; 3]; TEXELS];
@@ -163,6 +158,26 @@ mod tests {
         assert_eq!(ramp[16], B);
         assert_eq!(ramp[8], mix(A, B, 0.5));
         assert_eq!(pulse(A, B, 0.0)[16], A);
+    }
+
+    /// The read law, not a fade: a wave keeps 50 past the 1,000 units a pulse dies over, and
+    /// the tent sits on the front's trailing edge.
+    #[test]
+    fn a_fins_tent_and_amplitude_are_the_originals() {
+        let wave = |radius| {
+            fins(Front::Wave {
+                radius,
+                previous: 0,
+            })
+        };
+        assert_eq!(wave(300.0), [50.0, 200.0, 0.01, 0.005]);
+        assert_eq!(wave(2000.0), [50.0, 1900.0, 0.01, 0.005]);
+        let pulse = fins(Front::Pulse {
+            radius: 300.0,
+            strength: 0.5,
+        });
+        assert_eq!(pulse, [25.0, 200.0, 0.01, 0.005]);
+        assert_eq!(fins(Front::Rest)[0], 0.0);
     }
 
     #[test]

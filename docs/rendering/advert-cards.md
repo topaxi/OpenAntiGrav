@@ -58,8 +58,8 @@ Idle is the panel before `3`, which the original shows too, so the first draw is
 A three-lap race past its first line crossing redraws it for Board, `FINAL LAP` and the
 chequered flag: seven changes after the idle draw. Pulse's finish selects the Board window again
 (`gantry-clock.md`), one more redraw after the last lap. A board no list names is redrawn every
-frame and the load report says so. Zone Battle is not a mode this engine runs, so its board has
-no list.
+frame and the load report says so. Zone Battle's board has no list, so its board is redrawn every
+frame (the HD gantry boards for Zone Battle and Detonator are an open thread).
 
 ## The video screens
 

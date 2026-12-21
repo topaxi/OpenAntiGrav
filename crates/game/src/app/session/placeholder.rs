@@ -216,6 +216,8 @@ impl Session {
             kill_targets: Vec::new(),
             score_targets: Vec::new(),
             score_target_default: None,
+            zone_targets: Vec::new(),
+            zone_target_default: None,
             weapons: Vec::new(),
             entries: None,
             map_reads: None,

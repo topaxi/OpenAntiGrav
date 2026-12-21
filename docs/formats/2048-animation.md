@@ -397,7 +397,8 @@ never shown by the clip. The load report says `zone: ...trackZone.rcsmodel is
 this circuit's Zone model`. The Omega Collection's Zone models are passed over
 (their racing is out of scope), and so is a title with no such file.
 
-**The cube field stays hidden (2026-12-21, confidence 88).** Census of `zonefc07_cube_animation_1` over
+**The cube field stays hidden (2026-12-21, confidence 88; the visible cubes' colour and Tower's blink are
+wired the same day, [2048-material-params.md](2048-material-params.md)).** Census of `zonefc07_cube_animation_1` over
 the ten native `trackZone` models, a submesh counted hidden when its node or an ancestor is hidden at bind,
 and shown when a visibility key of its own track or an ancestor's would show it:
 

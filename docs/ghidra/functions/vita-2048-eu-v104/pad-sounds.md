@@ -104,11 +104,9 @@ left only. In two seeded 60 s autopilot races per mode (`--race --autopilot --se
 bursts from 13.5 s on, and a single race's in 43, from 36 s on; every window before the first burst is
 identical.
 
-Listed, not changed: `ZONE_Turbo` (90 and 270; the executable holds no such string, so nothing posts it)
-and `Ship_Gear_up_PirProto` (90 and 270; posted at the countdown's end in the Zone family, not wired).
-The bank's looping engine layers (`~n*`, `~jet*`, `~Jet_*`, `~ZONE_<team>_*`, `~ABRes*`) key pairs too,
-and the crossfade and gearbox players take a layer's first waveform: a separate mechanism, not changed
-here.
+Listed, not changed: `ZONE_Turbo` (90 and 270; the executable holds no such string, so nothing posts it).
+The looping engine layers are on [crossfader.md](crossfader.md), "A layer keys every voice", and
+`Ship_Gear_up_PirProto` on [countdown-voice.md](countdown-voice.md), "The gear-up beside Go_NGP".
 
 ## Omega
 

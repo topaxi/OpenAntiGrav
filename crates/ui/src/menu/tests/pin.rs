@@ -51,14 +51,20 @@ fn speed_class_reads_zone_and_is_inert_in_zone_and_detonator() {
     let stored = Some(Value::Text("phantom".to_string()));
     for mode in Mode::ALL {
         let (inert, shown, held) = in_mode(&mut menu, mode);
-        let fixed = matches!(mode, Mode::Zone | Mode::Detonator);
+        let fixed = matches!(mode, Mode::Zone | Mode::Detonator | Mode::ZoneBattle);
         assert_eq!(
             fixed,
             mode.fixed_class().is_some(),
             "{mode:?}: row and race agree"
         );
         assert_eq!(inert, fixed, "{mode:?}");
-        assert_eq!(shown, if fixed { "ZONE" } else { "PHANTOM" }, "{mode:?}");
+        // Zone Battle's Racebox reads `NONE` there, the others `ZONE`.
+        let word = match mode {
+            Mode::ZoneBattle => "NONE",
+            _ if fixed => "ZONE",
+            _ => "PHANTOM",
+        };
+        assert_eq!(shown, word, "{mode:?}");
         assert_eq!(held, stored, "{mode:?}: the pick is untouched");
     }
 }

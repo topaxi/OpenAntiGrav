@@ -391,6 +391,7 @@ pub(super) fn load_bodies(
                     mag_floor: [None, None],
                     hd: [None, None, None, None, None, None],
                     detonator: crate::detonator_models::DetonatorModels::default(),
+                    light_barrier: crate::light_barrier_models::LightBarrierModels::default(),
                 }
             });
     // HD's blast set rides the same container - `BombBlastModels::hd`.
@@ -501,6 +502,25 @@ pub(super) fn load_detonator_objects(
         muzzle_flash,
         pad,
         pads,
+    }
+}
+
+/// Zone Battle's two Light Barrier models, `Default` for a title that names none. A model the
+/// source lacks is reported and not drawn.
+pub(super) fn load_light_barrier(
+    archives: &mut oag_assets::Archives,
+    zone_battle: Option<&oag_title::zone_battle::ZoneBattle>,
+    store: oag_display::scene_store::SceneStore,
+    report: &mut Vec<String>,
+) -> crate::light_barrier_models::LightBarrierModels {
+    let Some(zone_battle) = zone_battle else {
+        return crate::light_barrier_models::LightBarrierModels::default();
+    };
+    let [barrier, shockwave] = zone_battle.barrier_models;
+    let mut part = |entry, what| load(archives, entry, what, false, store, report);
+    crate::light_barrier_models::LightBarrierModels {
+        barrier: part(barrier, "a Light Barrier (none is drawn)"),
+        shockwave: part(shockwave, "a Light Barrier's shockwave (none is drawn)"),
     }
 }
 

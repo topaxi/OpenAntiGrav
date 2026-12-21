@@ -72,6 +72,7 @@ pub fn write_world(hasher: &mut StateHasher, world: &World) {
         leach_beams,
         repulsers,
         detonator,
+        zone_battle,
     } = world;
 
     hasher.write_u64(*tick);
@@ -126,6 +127,29 @@ pub fn write_world(hasher: &mut StateHasher, world: &World) {
     // Only a race that laid something: every other mode keeps the hash it always had.
     if !detonator.is_empty() {
         write_detonator(hasher, detonator);
+    }
+    // Only a Zone Battle: every other mode keeps the hash it always had.
+    if let Some(field) = zone_battle {
+        write_zone_battle(hasher, field);
+    }
+}
+
+fn write_zone_battle(hasher: &mut StateHasher, field: &crate::world::ZoneBattleField) {
+    let crate::world::ZoneBattleField {
+        rules,
+        barriers,
+        energy,
+        lap_dirty,
+        lap,
+        down,
+    } = field;
+    rules.write_state(hasher);
+    barriers.write_state(hasher);
+    for slot in 0..energy.len() {
+        hasher.write_f32(energy[slot]);
+        hasher.write_u8(u8::from(lap_dirty[slot]));
+        hasher.write_u32(lap[slot]);
+        hasher.write_u8(u8::from(down[slot]));
     }
 }
 
@@ -739,6 +763,7 @@ fn write_race(hasher: &mut StateHasher, race: &RaceState) {
         Mode::Tournament => 5,
         Mode::Head2Head => 6,
         Mode::Detonator => 7,
+        Mode::ZoneBattle => 8,
     });
     hasher.write_u32(*lap);
     write_option_u32(hasher, *laps_target);

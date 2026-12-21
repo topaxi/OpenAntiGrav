@@ -389,14 +389,11 @@ fn every_cell_plans_onto_a_held_circuit_or_is_refused_for_its_mode() {
         }
     }
     assert!(stranded.is_empty(), "{stranded:#?}");
-    assert_eq!((planned, detonator), (142 + 12, 12));
+    assert_eq!((planned, detonator), (142 + 12 + 13, 12));
     assert_eq!(rungs, 12 * 3);
-    assert_eq!(refused.len(), 13);
     assert!(
-        refused
-            .iter()
-            .all(|(campaign, mode)| *campaign == "Fury" && mode == "NitroBattle"),
-        "only Fury authors the one mode this engine cannot run: {refused:?}"
+        refused.is_empty(),
+        "every cell launches, Fury's NitroBattle as Zone Battle: {refused:?}"
     );
 }
 
@@ -490,7 +487,7 @@ fn the_first_hd_cell_races_vineta_k_from_the_pack() {
 /// save holds, and `unlock_all` opens grids but not those.
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
-fn a_node_is_closed_by_an_unearned_grid_or_a_mode_this_build_cannot_race() {
+fn a_node_is_closed_by_an_unearned_grid_and_every_mode_races() {
     let Some(eu) = package("PCSF00007") else {
         return;
     };
@@ -516,13 +513,8 @@ fn a_node_is_closed_by_an_unearned_grid_or_a_mode_this_build_cannot_race() {
     assert!(closed(false, &shut), "{shut} waits on points not earned");
     assert!(!closed(true, &shut), "--unlock-all opens it");
 
-    let unraceable = named(&|_, cell| campaigns.plan(cell).is_err())
-        .expect("a cell of a mode this build cannot race");
-    assert!(closed(false, &unraceable));
-    assert!(
-        closed(true, &unraceable),
-        "unlocking does not make it raceable"
-    );
+    // Every mode a cell names races, Zone Battle included.
+    assert_eq!(named(&|_, cell| campaigns.plan(cell).is_err()), None);
 }
 
 /// Progress is reachable: a medal recorded under the campaign's own title key,

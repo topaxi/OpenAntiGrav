@@ -195,11 +195,13 @@ OAG_RACE_PAGE_TITLE = { text = "CORRIDA", human = false }
 OAG_RACE_MODE = { text = "MODO", human = false }
 OAG_RACE_SPEED_CLASS = { text = "CLASSE", human = false }
 OAG_RACE_CLASS_ZONE = { text = "ZONA", human = false }
+OAG_RACE_CLASS_NONE = { text = "NENHUMA", human = false }
 OAG_RACE_WEAPONS = { text = "ARMAS", human = false }
 OAG_RACE_AI_DIFFICULTY = { text = "DIFICULDADE DA IA", human = false }
 OAG_RACE_KILLS = { text = "ABATES", human = false }
 OAG_RACE_ELIMINATOR_RULES = { text = "REGRAS", human = false }
 OAG_RACE_TARGET = { text = "ALVO", human = false }
+OAG_RACE_ZONE_TARGET = { text = "ALVO DE ZONA", human = false }
 OAG_RACE_TEAM = { text = "EQUIPE", human = false }
 OAG_RACE_VARIANT = { text = "VARIANTE", human = false }
 OAG_RACE_TRACK = { text = "PISTA", human = false }

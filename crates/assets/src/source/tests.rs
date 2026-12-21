@@ -140,6 +140,7 @@ const TITLE: &Title = &Title {
         zone_fallback: None,
         zone_sky: None,
         detonator: None,
+        zone_battle: None,
         // Unread here too: nothing in this crate resolves a team's variant.
         team_variants: None,
         guest_roster: None,
@@ -159,6 +160,7 @@ const TITLE: &Title = &Title {
         zone: r"Data\XML\Nothing_HUD.xml",
         elimination: r"Data\XML\Nothing_HUD.xml",
         detonator: r"Data\XML\Nothing_HUD.xml",
+        zone_battle: r"Data\XML\Nothing_HUD.xml",
         split: None,
         split_layout: None,
         player_tags: None,

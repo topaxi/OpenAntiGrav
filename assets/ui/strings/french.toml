@@ -226,6 +226,7 @@ OAG_RACE_PAGE_TITLE = { text = "COURSE", human = false }
 OAG_RACE_MODE = { text = "MODE", human = false }
 OAG_RACE_SPEED_CLASS = { text = "CLASSE DE VITESSE", human = false }
 OAG_RACE_CLASS_ZONE = { text = "ZONE", human = false }
+OAG_RACE_CLASS_NONE = { text = "AUCUNE", human = false }
 OAG_RACE_AI_DIFFICULTY = { text = "DIFFICULTÉ DE L'IA", human = false }
 OAG_RACE_TEAM = { text = "ÉQUIPE", human = false }
 OAG_RACE_VARIANT = { text = "VARIANTE", human = false }
@@ -608,6 +609,8 @@ ids = [
     "OAG_RACE_ELIMINATOR_RULES",
     # The TARGET row, new with HD's score Eliminator; no translation pass yet.
     "OAG_RACE_TARGET",
+    # The ZONE TARGET row, new with Zone Battle; no translation pass yet.
+    "OAG_RACE_ZONE_TARGET",
     # The WEAPONS row, new with the race box's Weapons list; no translation pass yet.
     "OAG_RACE_WEAPONS",
     # RECORDS is new since this file's own translation pass and has not been

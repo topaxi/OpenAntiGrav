@@ -116,6 +116,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     // read here.
     zone_sky: None,
     detonator: Some(DETONATOR),
+    zone_battle: Some(ZONE_BATTLE),
     team_variants: Some(&TEAM_VARIANTS),
     guest_roster: Some(&GUEST_ROSTER),
     // 2048's own reskins are `team_variants`' own measured shape too - a
@@ -640,6 +641,11 @@ pub const ZONE_TRANSITION: &oag_title::ZoneTransition = &oag_title::ZoneTransiti
         fade_radius: 1_000.0,
         wave_cue: "ZONE_Wave",
         pulse_cue: "ZONE_Pulse",
+        // Read, not timed: the original's front runs on the process clock, so its length
+        // past a boot's first Zone race is not read, and ours runs the full 9.9 s from the
+        // race's first tick (`docs/ghidra/functions/vita-2048-eu-v104/zone-paint.md`,
+        // "The race start").
+        opens_with_wave: true,
     }),
 };
 
@@ -818,6 +824,9 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
         zone_infix: Some("ZONE_"),
         speed_pad: Some(SPEED_PAD),
         zone_turbo: ZONE_TURBO,
+        // `0x81175d12`, the event branch: after `Go_NGP`, on the Zone-family test.
+        zone_event_go: Some("Ship_Gear_up_PirProto"),
+        zone_gear_up: ZONE_GEAR_UP,
     }),
     wwise: None,
     vr: None,
@@ -828,6 +837,10 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     leach_attach: oag_title::LeachAttachEmitter::BeamMidpoint,
     emitter_ranges: Some(emitter_ranges::EMITTER_RANGES),
 };
+
+/// The zones `GameModeZoneRace_Update` changes speed class at, from its milestone table at
+/// `0x81524efc` (`docs/ghidra/functions/vita-2048-eu-v104/gearbox.md`, "The Zone pair").
+const ZONE_GEAR_UP: &[u16] = &[2, 9, 17, 33, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90];
 
 /// The announcer lines an event race plays out of `Speech_NGP.bnk` (the speech slot `0x8121bce2`
 /// fills for a non-Zone event), each a streamed ATRAC9 file in the team's voice
@@ -940,7 +953,20 @@ pub const CRAFT_LAWS: oag_title::craft_laws::CraftLaws = oag_title::craft_laws::
 
 #[cfg(test)]
 mod zone_stage_tests {
-    use super::ZONE_STAGES;
+    use super::{ZONE_GEAR_UP, ZONE_STAGES};
+
+    /// The class changes the Zone mode makes are the ones its stage ladder steps at.
+    #[test]
+    fn the_zone_gear_ups_are_the_stage_boundaries() {
+        let mut boundaries: Vec<u16> = ZONE_STAGES
+            .records
+            .iter()
+            .map(|&(zone, _)| zone)
+            .filter(|&zone| zone != 0 && zone != 9999)
+            .collect();
+        boundaries.sort_unstable();
+        assert_eq!(ZONE_GEAR_UP, boundaries);
+    }
 
     /// The table as the executable stores it: seventeen records, the first a
     /// sentinel, the last matching zone `0` so the walk can never fall off the
@@ -1211,4 +1237,28 @@ pub const SUN_FLARE: oag_title::sun_flare::SunFlare = oag_title::sun_flare::SunF
     authored_scale: false,
     reads_h_ray: true,
     origin: oag_title::Origin::Measured,
+};
+
+/// 2048's Zone Battle: the same `DuelStats.xml` (byte-identical to HD's) and the same laws on the
+/// same offsets, except that the player's boost stage wraps to 1 (`0x81181872`;
+/// `docs/ghidra/functions/vita-2048-eu-v104/zone-battle-rules.md`). The handling file and the
+/// barrier models are the HD-lineage ones 2048 ships under its own directories; that its loader
+/// takes the `Zone Battle` file on mode `0xd` is inherited from HD (the three-way test reads the
+/// same at `0x810bfd54`).
+pub const ZONE_BATTLE: &oag_title::zone_battle::ZoneBattle = &oag_title::zone_battle::ZoneBattle {
+    duel_stats: r"Data\XML\DuelStats.xml",
+    handling: Some(oag_title::zone_handling::ZoneHandling {
+        entry: oag_title::pre_race::Sourced::measured(
+            r"Data\art\published\hdships\Zone Battle\handlingstats.xml",
+        ),
+        landing_rebound: DETONATOR_HANDLING.landing_rebound,
+        rebound_jump_time: DETONATOR_HANDLING.rebound_jump_time,
+    }),
+    barrier_models: [
+        r"Data\Weapons\LightBarrier_New.vex",
+        r"Data\Weapons\LightBarrier_New_Shockwave.vex",
+    ],
+    stage_wrap_to: 1,
+    default_target: 30,
+    target_slider: None,
 };

@@ -215,16 +215,16 @@ fn entry(hd: &Hd, mode: oag_race::Mode, id: &str) -> Option<String> {
         .map(oag_raceplay::catalogue::Track::entry_name)
 }
 
-/// Every cell launches, or is refused for `NitroBattle`, the one mode with no rules here; none
-/// names a circuit the disc does not resolve. Every `Detonator` cell plans as Detonator and awards
-/// its medal from a score (`check_detonator_medal`).
+/// Every cell launches; none names a circuit the disc does not resolve. Every `Detonator` cell
+/// plans as Detonator and awards its medal from a score (`check_detonator_medal`), and every
+/// `NitroBattle` cell plans as Zone Battle at Venom, its target the cell's `NitroElim*` per rung.
 #[test]
 #[ignore = "needs a decrypted PS3 disc image in data/images"]
-fn every_cell_launches_or_is_refused_for_a_mode_with_no_rules() {
+fn every_cell_launches() {
     let Some(hd) = open() else { return };
     let mut planned = 0;
-    let mut refused = 0;
     let mut detonator = 0;
+    let mut zone_battle = 0;
     let mut rungs = 0;
     let counting = oag_hd::TITLE.campaign.counting_modes;
     for cell in hd.grids.iter().flat_map(|grid| &grid.cells) {
@@ -237,15 +237,25 @@ fn every_cell_launches_or_is_refused_for_a_mode_with_no_rules() {
                     assert_eq!(plan.ai_count.unwrap_or(0), 0, "{}", cell.name);
                     rungs += check_detonator_medal(cell, counting);
                 }
+                if cell.mode.as_str() == oag_game::campaign::ZONE_BATTLE_CELL_MODE {
+                    zone_battle += 1;
+                    assert_eq!(plan.mode, oag_race::Mode::ZoneBattle, "{}", cell.name);
+                    assert!(plan.class.eq_ignore_ascii_case("venom"), "{}", cell.name);
+                    let targets = cell.nitro_elimination_targets.expect("a NitroElim triple");
+                    assert!(
+                        targets.0 > 0 && targets.1 > 0 && targets.2 > 0,
+                        "{}",
+                        cell.name
+                    );
+                }
             }
             Err(Refusal::Mode(mode)) => {
-                assert_eq!(mode, "NitroBattle");
-                refused += 1;
+                panic!("{}: {mode} refused", cell.name);
             }
             Err(other) => panic!("{}: {other}", cell.name),
         }
     }
-    assert_eq!((planned, refused, detonator), (142 + 12, 13, 12));
+    assert_eq!((planned, detonator, zone_battle), (142 + 12 + 13, 12, 13));
     assert_eq!(rungs, 12 * 3);
 }
 

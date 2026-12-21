@@ -93,6 +93,7 @@ pub mod time_gap;
 mod time_trial_pace;
 mod widget;
 pub mod xp_popup;
+pub mod zone_battle;
 pub mod zone_medal;
 mod zone_score;
 
@@ -540,6 +541,9 @@ impl Layout {
             rotation: [at("RotX"), at("RotY")],
             colour: colour(&self.constants, node.value("Colour")),
             start_enabled: node.flag("StartEnabled").unwrap_or(true),
+            additive: node
+                .value("BlendMode")
+                .is_some_and(|mode| mode.eq_ignore_ascii_case("add")),
         })
     }
 
@@ -755,6 +759,8 @@ pub struct Readout {
     pub sub_weapon: Option<SubWeapon>,
     /// What a Detonator race's HUD shows; `None` in every other mode ([`detonator`]).
     pub detonator: Option<Detonator>,
+    /// What a Zone Battle race's HUD shows; `None` in every other mode ([`zone_battle`]).
+    pub zone_battle: Option<zone_battle::ZoneBattle>,
     /// The campaign cell's medal targets and the difficulty it is raced at, for the Zone
     /// medal badge; `None` in a race with no cell.
     pub cell_medals: Option<(

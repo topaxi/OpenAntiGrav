@@ -27,6 +27,25 @@ holds. Priority argument `2` on all four.
 instance names in `SP.xml` and `MP.xml` is in the table, so **2048's own events take the `321_NGP` / `Go_NGP`
 side**, and only a free-play named mode takes `ready` / `go`.
 
+## The gear-up beside Go_NGP (2026-12-21)
+
+The end's event branch (`0x81175f6a` to `0x81175fbe`, inside `FUN_81175d12`) posts `Go_NGP` to the
+speech manager, then, when `FUN_8100188e` (the Zone family) holds, `Ship_Gear_up_PirProto` through
+`FUN_81263db8`: out of the ship bank (`DAT_818c4de0`), volume `1.0`, no emitter and no variables.
+So a free-play named mode never posts it, and neither does the attract mode (`FUN_810016e8`).
+Confidence 85, static. The cue is a pair at 90 and 270 degrees keyed at once.
+
+The port raises `Cue::ZoneGearUp` on every `Mode::Zone` race's GO tick, on the effects bus, and
+loads its sound into the held-back event start (`Crossfade::zone_event_go`,
+`Banks::load_zone_event_go`), so an event alone hears it. An event of another kind on a Zone-list
+circuit, and any other Zone-family mode, would have to join that gate. Pinned by
+`vita_2048_countdown_ground_truth::a_zone_event_posts_the_gear_up_beside_go`,
+`an_event_that_is_not_zone_posts_no_gear_up` and
+`countdown::only_a_zone_race_raises_the_gear_up_and_on_the_go_tick`.
+A free-play Zone race plays no `go` at all here: `speech_zone_NGP.bnk` does not parse.
+
+**Omega: checked, applies, not wired** (see "Omega" below: the same condition posts it there).
+
 ## Which cue a name is: the `+0xc` field, not the bucket (2026-11-02, lane `countdown-voice`)
 
 **Every table below used to name the wrong cues.** A v5 bank's name record is 16 bytes,

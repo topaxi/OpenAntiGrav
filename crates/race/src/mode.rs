@@ -143,6 +143,15 @@ pub enum Mode {
     /// address. Offered only on a title whose data names it
     /// (`oag_title::RaceDefaults::detonator`).
     Detonator,
+    /// HD/Fury's Zone Battle (the originals' `NitroBattle`, HD mode 13): a full grid racing to a
+    /// zone target on Zone's escalating engine, each racer banking a bar it spends on a BOOST
+    /// (zones, and a barrier dropped behind it) or an ABSORB (energy and a shield).
+    ///
+    /// The rules are [`crate::zone_battle`], read off HD's `SPNitro` race manager with 2048
+    /// agreeing (`docs/ghidra/functions/ps3-hdfury-eu/zone-battle-rules.md`). There are no laps
+    /// to count and no times kept: the race ends when a racer reaches the live target. Offered
+    /// only on a title whose data names it (`oag_title::RaceDefaults::zone_battle`).
+    ZoneBattle,
 }
 
 impl Mode {
@@ -166,13 +175,14 @@ impl Mode {
     /// why a tournament needs a leg list rather than a single track and
     /// cannot be reached from this array's own consumer, the RACE page's
     /// mode row.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::TimeTrial,
         Self::SpeedLap,
         Self::Zone,
         Self::SingleRace,
         Self::Eliminator,
         Self::Head2Head,
+        Self::ZoneBattle,
         Self::Detonator,
     ];
 
@@ -189,21 +199,23 @@ impl Mode {
     /// `Craft_UpdateHover` and `Team_LoadHandlingStats` test to read the Zone handling file,
     /// fly the Zone hover rig with its trailing ray and no brakes, and wait on the grid at
     /// the ray's height (`docs/ghidra/functions/ps3-hdfury-eu/hover-four-point.md`, "Zone,
-    /// read live"; mode 6 read live, the mask static). Zone and Detonator here. A title's own
+    /// read live"; mode 6 read live, the mask static). Zone, Zone Battle and Detonator here. A title's own
     /// Zone data decides what each law is; this is only which modes reach it.
     #[must_use]
     pub const fn on_zone_mask(self) -> bool {
-        matches!(self, Self::Zone | Self::Detonator)
+        matches!(self, Self::Zone | Self::ZoneBattle | Self::Detonator)
     }
 
     /// Whether the launch grader runs in this mode: a first thrust inside the perfect window is
     /// graded, plays the perfect-start cue and plume and pays the `Boost start` award.
-    /// `false` in Zone and Detonator: their race managers call the shared racing update with its
+    /// `false` in Zone, Zone Battle and Detonator: their race managers call the shared racing update with its
     /// grade flag cleared, so a craft's first thrust is never graded and only the base
-    /// multiplier opens (`docs/gameplay/race-modes.md`, "Zone and the launch grade").
+    /// multiplier opens (`docs/gameplay/race-modes.md`, "Zone and the launch grade"). Zone
+    /// Battle's phase-2 update is its own `ZoneBattle_UpdateRacing`, which calls no grader among
+    /// the calls read (`zone-battle-rules.md`, "Function notes").
     #[must_use]
     pub const fn grades_launch(self) -> bool {
-        !matches!(self, Self::Zone | Self::Detonator)
+        !matches!(self, Self::Zone | Self::ZoneBattle | Self::Detonator)
     }
 
     /// The Detonator stage after `laps_completed` laps: one per completed lap from
@@ -321,7 +333,10 @@ impl Mode {
     /// run records"). Detonator is HD's own and has no Pulse slot to read; it keeps its times.
     #[must_use]
     pub const fn keeps_times(self) -> bool {
-        !matches!(self, Self::Zone | Self::Eliminator | Self::Head2Head)
+        !matches!(
+            self,
+            Self::Zone | Self::Eliminator | Self::Head2Head | Self::ZoneBattle
+        )
     }
 
     /// The token this mode is stored and configured as.
@@ -340,6 +355,7 @@ impl Mode {
             Self::Tournament => "tournament",
             Self::Head2Head => "head_to_head",
             Self::Detonator => "detonator",
+            Self::ZoneBattle => "zone_battle",
         }
     }
 
@@ -443,7 +459,7 @@ impl Mode {
             // Fourteen stages, one per lap: the race is over when the stage
             // counter reaches fifteen. Every class alike.
             Self::Detonator => Some(Self::DETONATOR_END_STAGE - Self::DETONATOR_FIRST_STAGE),
-            Self::SpeedLap | Self::Zone | Self::Eliminator => None,
+            Self::SpeedLap | Self::Zone | Self::Eliminator | Self::ZoneBattle => None,
         }
     }
 
@@ -473,6 +489,8 @@ impl Mode {
             // HD's own name for the mode (`DATA06` English entries); it has no
             // `MSC_EVENT_` text.
             Self::Detonator => "Detonator",
+            // HD's own id for the mode's name (`DATA06` English entries: `ZONE BATTLE`).
+            Self::ZoneBattle => "NitroBattle",
         }
     }
 
@@ -492,6 +510,7 @@ impl Mode {
             Self::Tournament => "TOURNAMENT",
             Self::Head2Head => "HEAD TO HEAD",
             Self::Detonator => "DETONATOR",
+            Self::ZoneBattle => "ZONE BATTLE",
         }
     }
 
@@ -502,7 +521,7 @@ impl Mode {
     /// `docs/ghidra/functions/psp-pulse-usa/engine.md`.
     #[must_use]
     pub const fn is_auto_throttle(self) -> bool {
-        matches!(self, Self::Zone)
+        matches!(self, Self::Zone | Self::ZoneBattle)
     }
 
     /// Whether *this build* races this mode with other craft on the grid.
@@ -557,7 +576,7 @@ impl Mode {
     #[must_use]
     pub const fn opponent_count(self) -> u8 {
         match self {
-            Self::SingleRace | Self::Eliminator | Self::Tournament => 7,
+            Self::SingleRace | Self::Eliminator | Self::Tournament | Self::ZoneBattle => 7,
             Self::Head2Head => 1,
             Self::TimeTrial | Self::SpeedLap | Self::Zone | Self::Detonator => 0,
         }
@@ -683,7 +702,7 @@ impl Mode {
     #[must_use]
     pub const fn fixed_class(self) -> Option<SpeedClass> {
         match self {
-            Self::Zone | Self::Detonator => Some(SpeedClass::VENOM),
+            Self::Zone | Self::ZoneBattle | Self::Detonator => Some(SpeedClass::VENOM),
             _ => None,
         }
     }

@@ -27,6 +27,7 @@ fn rules() -> DamageRules {
     DamageRules {
         weapons: true,
         damage: true,
+        fixed: None,
     }
 }
 

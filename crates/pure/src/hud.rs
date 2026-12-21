@@ -114,6 +114,7 @@ const BASE: oag_title::HudLayouts = oag_title::HudLayouts {
     // above). See `oag_title::HudLayouts::elimination`.
     elimination: layouts::ARCADE,
     detonator: layouts::TIME_TRIAL,
+    zone_battle: layouts::TIME_TRIAL,
     split: None,
     split_layout: Some(r"Data\XML\SplitHud_Pure.toml"),
     player_tags: None,

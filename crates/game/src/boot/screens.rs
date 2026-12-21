@@ -608,6 +608,13 @@ pub struct RaceSetup {
     /// Where that slider opens ([`oag_tables::race_setup::Slider::opens_on`]): `200` on Omega
     /// by its own `default`, the minimum on HD, which authors none.
     pub score_target_default: Option<String>,
+    /// The `ZONE TARGET` row's values: the `NitroTarget` slider's steps (`15` to `55` by `5` on
+    /// HD and Omega), read off the file the title's Zone Battle names
+    /// ([`oag_title::zone_battle::ZoneBattle::target_slider`]). Empty elsewhere.
+    pub zone_targets: Vec<String>,
+    /// Where the `ZONE TARGET` row opens: the slider's own `default` where it authors one, else
+    /// the title's [`oag_title::zone_battle::ZoneBattle::default_target`].
+    pub zone_target_default: Option<String>,
     /// The `Weapons` list as `(string id, value)`: `("FE_ON", "On")` then
     /// `("FE_OFF", "Off")` on Pulse. The value is what the original's
     /// `Race_ReadSetupOptions` compares against `"On"`; the string id is the
@@ -668,6 +675,22 @@ pub(super) fn read_race_setup(
             .collect();
         setup.score_target_default = slider.map(|slider| slider.opens_on().to_string());
     }
+    if let Some(zone_battle) = title.race.zone_battle
+        && let Some(path) = zone_battle.target_slider
+    {
+        let slider = read_slider(archives, path, ("NitroTarget", "ZONE TARGET"), report);
+        setup.zone_targets = (slider.iter())
+            .flat_map(oag_tables::race_setup::Slider::values)
+            .map(|step| step.to_string())
+            .collect();
+        let default = u32::from(zone_battle.default_target);
+        setup.zone_target_default = slider.map(|slider| {
+            (slider.default)
+                .filter(|authored| slider.values().contains(authored))
+                .unwrap_or(default)
+                .to_string()
+        });
+    }
     setup
 }
 
@@ -706,6 +729,17 @@ fn read_score_slider(
     name: &str,
     report: &mut Vec<String>,
 ) -> Option<oag_tables::race_setup::Slider> {
+    read_slider(archives, name, ("Eliminations", "TARGET"), report)
+}
+
+/// The slider `slider` off the front-end file `name`, reported by the `row` it fills when the
+/// file or the slider will not read.
+fn read_slider(
+    archives: &mut oag_assets::Archives,
+    name: &str,
+    (slider_name, row): (&str, &str),
+    report: &mut Vec<String>,
+) -> Option<oag_tables::race_setup::Slider> {
     let xml = archives
         .read_name(name)
         .map_err(anyhow::Error::from)
@@ -713,15 +747,15 @@ fn read_score_slider(
             fexml::text(&blob).map_err(|e| anyhow::anyhow!("reading the front-end XML: {e}"))
         });
     let slider = match xml {
-        Ok(xml) => oag_tables::race_setup::slider(&xml, "Eliminations"),
+        Ok(xml) => oag_tables::race_setup::slider(&xml, slider_name),
         Err(error) => {
-            report.push(format!("{name}: {error:#} - no TARGET row values"));
+            report.push(format!("{name}: {error:#} - no {row} row values"));
             return None;
         }
     };
     if slider.is_none() {
         report.push(format!(
-            "{name}: no Eliminations slider - no TARGET row values"
+            "{name}: no {slider_name} slider - no {row} row values"
         ));
     }
     slider
@@ -750,6 +784,8 @@ fn read_setup_lists(
                 .collect(),
             score_targets: Vec::new(),
             score_target_default: None,
+            zone_targets: Vec::new(),
+            zone_target_default: None,
             weapons: list_entries(&xml, "Weapons")
                 .into_iter()
                 .filter_map(|(string, value)| Some((string, value?)))

@@ -6,8 +6,8 @@
 //! how Wipeout Pure's `Vector` races as Vector. The census, taken 2026-10-12
 //! over Pulse (PSP USA and EU, PS2 EU), Wipeout HD/Fury and Omega, is what says
 //! the four-rung titles' behaviour is unchanged: every grid cell's class is one
-//! of the four or `Zone`, bar the `NitroBattle` cells of HD and Omega (every one of them a mode the engine refuses), whose class slot
-//! holds a mode name the mode refuses before the class is read.
+//! of the four or `Zone`, bar the `NitroBattle` cells of HD and Omega, whose class slot holds the
+//! mode's name: Zone Battle fixes its class, so the slot is never read as one.
 //!
 //! **`#[ignore]`d and never run in CI**: it needs disc images.
 
@@ -24,8 +24,10 @@ fn classes(archives: &mut Archives, entry: &str, grid_archive: Option<&str>) -> 
         .inspect(|cell| {
             if cell.class == "NitroBattle" {
                 assert!(
-                    oag_game::campaign::race_mode_for_cell(cell.mode.clone()).is_none(),
-                    "{}: a NitroBattle-class cell whose mode launches, so its class would be read",
+                    oag_game::campaign::race_mode_for_cell(cell.mode.clone())
+                        .and_then(oag_race::Mode::fixed_class)
+                        .is_some(),
+                    "{}: a NitroBattle-class cell whose mode does not fix its class, so the                      mode name would be read as a class",
                     cell.name
                 );
             }

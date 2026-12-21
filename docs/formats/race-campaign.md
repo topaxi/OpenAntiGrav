@@ -254,8 +254,10 @@ What ours does (`Cell::evaluate_medal_for_difficulty(value, difficulty, counting
   was kept (2026-11-13).
 - `Cell::ends_on_nitro_score` is what is left of `medal_law_is_unmeasured`: it only stops the
   cell's dummy `gold = 1` becoming a one-kill target (`plan_cell`).
-- `NitroBattle` cells are still refused by `race_mode_for_cell` (`Detonator`'s launch is below), so no one launches one; the
-  evaluator already reads their `1`/`2`/`3` as places the day they race.
+- `NitroBattle` cells launch Zone Battle (2026-12-21,
+  [race-modes.md](../gameplay/race-modes.md#zone-battle)); the evaluator reads their `1`/`2`/`3`
+  as places, and their `NitroElim*` triple is the race's target per rung (chosen: the HD cell
+  screen heads one `TARGET 15 (SKILLED)`; the cell-to-target path is unread).
 
 Omega: ported (same evaluator and flip set, `omega_campaign_launch_ground_truth.rs`: 31 cells).
 
@@ -266,8 +268,8 @@ A `mode="Detonator"` cell (mode 14, `PI_Cell_ModeNameTable`) launches `oag_race:
 `campaign::DETONATOR_CELL_MODE`). The disc authors **12** of them (HD/Fury's `grid8`..`grid15`,
 Omega's re-shipped copies and 2048's Fury pack: the same 12 on each), every one resolving to an
 ordinary circuit and carrying real per-rung `Gold`/`Silver`/`Bronze` score targets (descending
-ladders, the nitro triple a dummy `1`/`1`/`1`). `NitroBattle` (13 cells) stays refused: 154 of
-167 cells launch on each of HD, Omega and 2048's two Fury/HD packs.
+ladders, the nitro triple a dummy `1`/`1`/`1`). Since 2026-12-21 the 13 `NitroBattle` cells launch
+too, as Zone Battle: all 167 cells launch on each of HD, Omega and 2048's two Fury/HD packs.
 
 - **The value is the Detonator score** (`SimRace::detonator_score`, `World::detonator.cannon.score`,
   the int `rm+0x2df0`), read by `RaceStage::campaign_tier` through `medal_watch::detonator_value`,

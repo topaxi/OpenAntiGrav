@@ -75,6 +75,7 @@ mod track_stats;
 mod trail_hits;
 #[cfg(feature = "view")]
 mod view;
+mod zone_battle;
 pub use track_stats::authored_length;
 #[cfg(feature = "view")]
 pub use view::load_view;

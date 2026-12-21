@@ -112,11 +112,11 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     zone_fallback: None,
     zone_sky: Some(ZONE_SKY),
     detonator: Some(DETONATOR),
+    zone_battle: Some(crate::zone_battle::ZONE_BATTLE),
     team_variants: Some(&TEAM_VARIANTS),
     guest_roster: None,
-    // HD/Fury's own reskins are `team_variants`' own measured shape - a
-    // second directory, not a second file inside one - so there is nothing
-    // for this third axis to add. See `oag_title::race::HullVariant`.
+    // HD/Fury's own reskins are `team_variants`' own measured shape (a second directory, not a
+    // second file inside one), so this third axis adds nothing (`oag_title::race::HullVariant`).
     hull_variants: None,
     // Four, the same shape Pulse has and for the same reason. HD's global
     // `handlingstats.xml` authors five `<GlobalClass>` rungs with `VECTOR`

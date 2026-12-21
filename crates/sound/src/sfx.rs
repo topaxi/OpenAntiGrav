@@ -124,6 +124,7 @@ pub use cue::CueTables;
 pub use engine::Engine;
 pub use flaps::Set as FlapSet;
 pub use gearbox::landing as gearbox_landing;
+pub use gearbox::zone::{Cue as GearboxZoneCue, Phase as GearboxZonePhase};
 pub use gearbox::{
     Action as GearboxAction, Band as GearboxBand, Craft as GearboxCraft, Inputs as GearboxInputs,
     Machine as GearboxMachine, Place as GearboxPlace, REVERSE_SPEED, Set as GearboxSet,
@@ -321,6 +322,7 @@ impl Audio {
             throttle,
             thrusts,
             leans,
+            zones,
             reversing,
             ground_heights,
             landing_cue,
@@ -868,6 +870,8 @@ impl Audio {
                         lean: leans[slot],
                         player,
                         racing: running && !thrust_gated,
+                        finished: !running,
+                        zone: zones[slot],
                         internal: player && internal_view,
                         reversing: player && reversing,
                         height: ground_heights[slot],

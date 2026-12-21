@@ -70,6 +70,16 @@ pub(super) fn supply(
         model.seed("race.score_target", &value);
     }
     model.supply(
+        oag_ui::menu::ValueSource::ZoneTargets,
+        &plain(&race_setup.zone_targets),
+    );
+    if race.zone_target.is_empty()
+        && let Some(opens_on) = &race_setup.zone_target_default
+    {
+        let value = oag_ui::menu::Value::Text(opens_on.clone());
+        model.seed("race.zone_target", &value);
+    }
+    model.supply(
         oag_ui::menu::ValueSource::EliminatorRules,
         &crate::rules_row::choices(title, mode),
     );
@@ -116,6 +126,8 @@ mod tests {
             kill_targets: ["5", "10", "15", "20", "25"].map(String::from).to_vec(),
             score_targets: Vec::new(),
             score_target_default: None,
+            zone_targets: Vec::new(),
+            zone_target_default: None,
             weapons: vec![
                 ("FE_ON".into(), "On".into()),
                 ("FE_OFF".into(), "Off".into()),

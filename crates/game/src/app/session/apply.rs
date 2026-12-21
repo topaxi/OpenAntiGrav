@@ -1060,6 +1060,7 @@ impl Session {
             }
             "race.kill_target" => self.settings.race.kill_target = text,
             "race.score_target" => self.settings.race.score_target = text,
+            "race.zone_target" => self.settings.race.zone_target = text,
             "race.eliminator_rules" => {
                 self.settings.race.eliminator_rules = text;
                 // KILLS and TARGET follow the rule set.

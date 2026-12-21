@@ -1118,12 +1118,39 @@ fn a_zone_race_raises_the_wave_at_a_stage_step_and_a_pulse_every_five_seconds() 
             fade_radius: 1_000.0,
             wave_cue: "ZONE_Wave",
             pulse_cue: "ZONE_Pulse",
+            opens_with_wave: false,
         },
+        opening: None,
     });
     assert_eq!(
         wave_cues_heard(race),
         vec![
             (0, 300, Cue::ZonePulse),
+            (1, 0, Cue::ZonePulse),
+            (1, 300, Cue::ZonePulse),
+            (2, 0, Cue::ZoneWave),
+            (3, 0, Cue::ZonePulse),
+            (3, 300, Cue::ZonePulse),
+        ]
+    );
+}
+
+/// A law that opens with a wave posts `ZONE_Wave` on the race's first tick and no pulse while it
+/// runs: the five-second step of zone 0 falls inside it. 2048's own ladder, zone 0 on stage 1.
+#[test]
+fn a_2048_zone_race_opens_with_the_wave_cue_and_absorbs_the_first_pulse() {
+    let mut race = zone_race();
+    let law = oag_2048::race::ZONE_TRANSITION;
+    race.core.sim.zone_waves = Some(crate::zone_waves::ZoneWaves {
+        stages: oag_2048::race::ZONE_STAGES,
+        last_stage: 12,
+        pulse: law.pulse.expect("2048 pulses"),
+        opening: Some(*law),
+    });
+    assert_eq!(
+        wave_cues_heard(race),
+        vec![
+            (0, 0, Cue::ZoneWave),
             (1, 0, Cue::ZonePulse),
             (1, 300, Cue::ZonePulse),
             (2, 0, Cue::ZoneWave),

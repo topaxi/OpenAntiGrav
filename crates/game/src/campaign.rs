@@ -1200,8 +1200,10 @@ pub fn race_mode_for_cell(mode: race_campaign::Mode) -> Option<oag_race::Mode> {
         race_campaign::Mode::Other(name) if name == DETONATOR_CELL_MODE => {
             Some(oag_race::Mode::Detonator)
         }
-        // `NitroBattle` is the other `Other` spelling and has no rules here, so it refuses the
-        // same way the two unimplemented Pulse modes do.
+        // HD's spelling of mode 13, Zone Battle (`docs/ghidra/functions/ps3-hdfury-eu/zone-battle-rules.md`).
+        race_campaign::Mode::Other(name) if name == ZONE_BATTLE_CELL_MODE => {
+            Some(oag_race::Mode::ZoneBattle)
+        }
         race_campaign::Mode::CustomGrid
         | race_campaign::Mode::AiRace
         | race_campaign::Mode::Other(_) => None,
@@ -1212,6 +1214,10 @@ pub fn race_mode_for_cell(mode: race_campaign::Mode) -> Option<oag_race::Mode> {
 /// (`docs/formats/race-campaign.md`, "Two new mode spellings, kept raw"); the same text a title's
 /// [`oag_title::Campaign::counting_modes`] names.
 pub const DETONATOR_CELL_MODE: &str = "Detonator";
+
+/// The `mode=` spelling a Zone Battle campaign cell carries on HD/Fury, Omega and 2048's Fury pack
+/// (the originals' own name for the mode).
+pub const ZONE_BATTLE_CELL_MODE: &str = "NitroBattle";
 
 /// The rung a `Cell Selection` opens on: the rung the player last browsed to
 /// on this title's campaign if there is one, else the title's fresh-profile
@@ -1356,16 +1362,16 @@ mod tests {
     }
 
     /// A Detonator cell launches Detonator, and its spelling is the one the title's flip set
-    /// names, so the medal compare is `>=`; `NitroBattle` still refuses.
+    /// names, so the medal compare is `>=`; a `NitroBattle` cell launches Zone Battle.
     #[test]
-    fn a_detonator_cell_maps_to_detonator_and_a_nitro_battle_cell_does_not() {
+    fn a_detonator_cell_maps_to_detonator_and_a_nitro_battle_cell_to_zone_battle() {
         assert_eq!(
             race_mode_for_cell(CampaignMode::Other("Detonator".to_string())),
             Some(oag_race::Mode::Detonator)
         );
         assert_eq!(
             race_mode_for_cell(CampaignMode::Other("NitroBattle".to_string())),
-            None
+            Some(oag_race::Mode::ZoneBattle)
         );
         for title in [&oag_hd::TITLE, &oag_omega::TITLE, &oag_2048::TITLE] {
             assert!(

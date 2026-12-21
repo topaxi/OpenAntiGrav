@@ -54,14 +54,16 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use oag_assets::source::Archives;
-use oag_audio::{Bus, Mixer, Play, Sound, VoiceId};
+use oag_audio::{Bus, CopyLimit, Mixer, Play, Sound, VoiceId};
 use oag_formats::sblk;
 use oag_formats::xfx::Xfx;
 use oag_tables::handling::SpeedClass;
 
 use super::Cue;
 use super::CueTables;
-use super::banks::{load_cue_record, load_indexed_cue};
+use super::banks::{Loaded, load_cue_record, load_indexed_cue};
+use super::copies::{Admission, Limits};
+use super::layers::{self, RearPan, Where, pan_for};
 
 /// Channel 0's term `X`, held. The two grid readings of the first boot were
 /// 2.173 and 2.167 and of the second 2.156 and 2.160. Chosen, not measured:
@@ -310,12 +312,25 @@ pub fn bend_ratio(bend: i32, down: i8, up: i8) -> f32 {
     (semitones / 12.0).exp2()
 }
 
-/// One layer's decoded cue and the descriptor it was read from.
+/// One waveform a layer's cue keys, and the descriptor it was read from.
 #[derive(Debug, Clone)]
-struct LayerSound {
+struct LoopVoice {
     sound: Arc<Sound>,
     down: i8,
     up: i8,
+    /// The descriptor's pan angle in degrees, `0` for a centred voice.
+    angle: i32,
+    /// Seconds after the layer opens.
+    delay: f64,
+    /// The cue's instance limit, empty where the bank names none.
+    limits: Limits,
+}
+
+/// One layer's decoded cue: the voices it holds together. One for a PS3 layer; a 2048 cue keys
+/// up to two, mostly a pair panned apart.
+#[derive(Debug, Clone)]
+struct LayerSound {
+    voices: Vec<LoopVoice>,
 }
 
 /// Which ship class writes a table's channels. The tables do not say: HD's
@@ -347,6 +362,28 @@ impl Team {
     #[must_use]
     pub fn playable(&self) -> usize {
         self.sounds.iter().flatten().count()
+    }
+
+    /// The pan angle in degrees and start delay in seconds of each voice layer `n` holds, empty
+    /// for a layer with no sound.
+    #[must_use]
+    pub fn layer_voices(&self, n: usize) -> Vec<(i32, f64)> {
+        let layer = self.sounds.get(n).and_then(Option::as_ref);
+        layer.map_or_else(Vec::new, |l| {
+            l.voices.iter().map(|v| (v.angle, v.delay)).collect()
+        })
+    }
+
+    /// The instance limits of each voice layer `n` holds.
+    #[must_use]
+    pub fn layer_limits(&self, n: usize) -> Vec<Vec<CopyLimit>> {
+        let layer = self.sounds.get(n).and_then(Option::as_ref);
+        layer.map_or_else(Vec::new, |l| {
+            l.voices
+                .iter()
+                .map(|v| super::copies::limits_of(&v.limits))
+                .collect()
+        })
     }
 
     /// The team's table.
@@ -539,22 +576,71 @@ fn resolve(
                     }
                 }
             };
-            let descriptor = bank.cue_tree_sounds(&record).into_iter().next()?;
-            let (sound, looping) = loaded.waveforms.first()?.clone();
-            if !looping {
-                report.push(format!(
-                    "xfade: {entry} layer {label} is not marked looping; not held"
-                ));
-                return None;
-            }
-            Some(LayerSound {
-                sound,
-                down: descriptor.bend_down,
-                up: descriptor.bend_up,
-            })
+            let voices = loop_voices(bank, &record, &loaded, &label, entry, report)?;
+            Some(LayerSound { voices })
         })
         .collect();
     Team { law, table, sounds }
+}
+
+/// The voices a layer's cue holds.
+///
+/// A 2048 (`SBlk` version 5) bank's cue keys every voice its list reaches
+/// ([`layers::loop_grains`]); the PS3's layer is read as its first waveform alone. `None`, with a
+/// report line, when a voice is not looping.
+fn loop_voices(
+    bank: &sblk::Bank,
+    record: &sblk::Cue,
+    loaded: &Loaded,
+    label: &str,
+    entry: &str,
+    report: &mut Vec<String>,
+) -> Option<Vec<LoopVoice>> {
+    let mut keyed = Vec::new();
+    if bank.is_hashed() {
+        match layers::loop_grains(bank, record, label, [0; 4]) {
+            Ok(Some(grains)) => keyed = grains,
+            Ok(None) => report.push(format!(
+                "xfade: {entry} layer {label}: its list is not walked; playing its first waveform"
+            )),
+            Err(e) => report.push(format!("xfade: {entry} layer {label} not walked: {e:#}")),
+        }
+    }
+    let voices: Vec<(LoopVoice, bool)> = if keyed.is_empty() {
+        let descriptor = bank.cue_tree_sounds(record).into_iter().next()?;
+        let (sound, looping) = loaded.waveforms.first()?.clone();
+        let voice = LoopVoice {
+            sound,
+            down: descriptor.bend_down,
+            up: descriptor.bend_up,
+            angle: 0,
+            delay: 0.0,
+            limits: Limits::default(),
+        };
+        vec![(voice, looping)]
+    } else {
+        keyed
+            .into_iter()
+            .map(|(layer, down, up)| {
+                let voice = LoopVoice {
+                    sound: layer.sound,
+                    down,
+                    up,
+                    angle: layer.angle,
+                    delay: layer.delay,
+                    limits: layer.limits,
+                };
+                (voice, layer.looping)
+            })
+            .collect()
+    };
+    if voices.iter().any(|(_, looping)| !looping) {
+        report.push(format!(
+            "xfade: {entry} layer {label} is not marked looping; not held"
+        ));
+        return None;
+    }
+    Some(voices.into_iter().map(|(voice, _)| voice).collect())
 }
 
 /// What the craft feeds the crossfade this tick.
@@ -581,7 +667,11 @@ pub struct Craft {
     /// Per layer, what a kind-2 layer last wrote into it: the gain it
     /// multiplies by and the bend it adds. Neutral until a modulator runs.
     modulation: Vec<(f32, i32)>,
-    voices: Vec<Option<VoiceId>>,
+    /// Per layer, one handle per voice of its cue.
+    voices: Vec<Vec<Option<VoiceId>>>,
+    /// Per layer and voice, whether an instance limit cut it: it stays down while the
+    /// cue is full.
+    cut: Vec<Vec<bool>>,
     doppler: oag_audio::Doppler,
     clock_ms: i64,
     last_ms: Option<i64>,
@@ -597,12 +687,22 @@ impl Craft {
     /// A craft playing `team`'s table.
     #[must_use]
     pub fn new(team: Arc<Team>) -> Self {
-        let voices = vec![None; team.table.layers.len()];
+        let voices: Vec<Vec<Option<VoiceId>>> = (0..team.table.layers.len())
+            .map(|n| {
+                let count = team.sounds.get(n).and_then(Option::as_ref);
+                vec![None; count.map_or(0, |l| l.voices.len())]
+            })
+            .collect();
+        let cut = voices
+            .iter()
+            .map(|v: &Vec<_>| vec![false; v.len()])
+            .collect();
         Self {
             modulation: vec![(1.0, 0); team.table.layers.len()],
             team,
             smoothers: [Smoother::default(); CHANNELS],
             voices,
+            cut,
             doppler: oag_audio::Doppler::default(),
             clock_ms: 0,
             last_ms: None,
@@ -738,33 +838,68 @@ impl Craft {
                 distance = Some(p.distance);
             }
             let audible = gain > AUDIBLE;
-            let slot = &mut self.voices[n];
-            match *slot {
-                Some(id) if mixer.is_playing(id) => {
-                    if audible {
-                        mixer.set_gain(id, gain);
-                        mixer.set_pan(id, pan);
-                        mixer.set_front(id, placed.map_or(1.0, |p| p.front));
-                    } else {
-                        mixer.stop(id);
+            let at = Where {
+                gain,
+                pan,
+                front: placed.map_or(1.0, |p| p.front),
+            };
+            let any_off_centre = sound.voices.iter().any(|v| v.angle != 0);
+            let pitch_bus = self.bus.unwrap_or_else(|| Cue::Engine.bus());
+            let mut admission = Admission::default();
+            for ((voice, slot), cut) in sound
+                .voices
+                .iter()
+                .zip(&mut self.voices[n])
+                .zip(&mut self.cut[n])
+            {
+                let pan = pan_for(at, voice.angle, any_off_centre, RearPan::Fold);
+                match *slot {
+                    Some(id) if mixer.is_playing(id) => {
+                        if audible {
+                            mixer.set_gain(id, gain);
+                            mixer.set_pan(id, pan);
+                            mixer.set_front(id, at.front);
+                        } else {
+                            mixer.stop(id);
+                            *slot = None;
+                        }
+                    }
+                    Some(_) => {
                         *slot = None;
+                        *cut = !voice.limits.is_empty();
+                    }
+                    None => {}
+                }
+                // Starting again into a full cue would cut the other craft's copy, which
+                // starts again, and so on every tick.
+                *cut &= audible
+                    && voice.limits.iter().any(|own| {
+                        let limit = own.limit();
+                        mixer.copies_of(limit.cue) >= usize::from(limit.copies.unsigned_abs())
+                    });
+                if slot.is_none()
+                    && audible
+                    && !*cut
+                    && let Some(copies) = admission.admit(mixer, &voice.limits, gain)
+                {
+                    *slot = mixer.play(Play {
+                        gain,
+                        pitch: bend_ratio(level.bend, voice.down, voice.up),
+                        pan,
+                        front: at.front,
+                        ..Play::looping(Arc::clone(&voice.sound), pitch_bus)
+                    });
+                    if let Some(id) = *slot {
+                        for copy in copies {
+                            mixer.join_copy(copy, id);
+                        }
+                        if voice.delay > 0.0 {
+                            mixer.delay_start(id, voice.delay);
+                        }
                     }
                 }
-                Some(_) => *slot = None,
-                None => {}
             }
-            if slot.is_none() && audible {
-                *slot = mixer.play(Play {
-                    gain,
-                    pitch: bend_ratio(level.bend, sound.down, sound.up),
-                    pan,
-                    front: placed.map_or(1.0, |p| p.front),
-                    ..Play::looping(
-                        Arc::clone(&sound.sound),
-                        self.bus.unwrap_or_else(|| Cue::Engine.bus()),
-                    )
-                });
-            }
+            admission.settle(mixer);
         }
         let doppler = match distance {
             Some(d) => self.doppler.ratio(d, dt, doppler_enabled),
@@ -774,11 +909,15 @@ impl Craft {
             }
         };
         for n in 0..table.layers.len() {
-            let (Some(id), Some(sound)) = (self.voices[n], &self.team.sounds[n]) else {
+            let Some(sound) = &self.team.sounds[n] else {
                 continue;
             };
             let level = self.level_of(n);
-            mixer.set_pitch(id, bend_ratio(level.bend, sound.down, sound.up) * doppler);
+            for (voice, id) in sound.voices.iter().zip(&self.voices[n]) {
+                if let Some(id) = *id {
+                    mixer.set_pitch(id, bend_ratio(level.bend, voice.down, voice.up) * doppler);
+                }
+            }
         }
     }
 
@@ -807,11 +946,12 @@ impl Craft {
 
     /// Releases every layer's voice.
     pub fn stop(&mut self, mixer: &mut Mixer) {
-        for slot in &mut self.voices {
+        for slot in self.voices.iter_mut().flatten() {
             if let Some(id) = slot.take() {
                 mixer.stop(id);
             }
         }
+        self.cut.iter_mut().flatten().for_each(|c| *c = false);
         self.last_ms = None;
         self.elapsed = 0.0;
         self.started = false;
@@ -822,7 +962,7 @@ impl Craft {
     /// How many layer voices are open.
     #[must_use]
     pub fn open_voices(&self) -> usize {
-        self.voices.iter().flatten().count()
+        self.voices.iter().flatten().flatten().count()
     }
 }
 

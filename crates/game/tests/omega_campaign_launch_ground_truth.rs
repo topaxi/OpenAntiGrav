@@ -154,12 +154,11 @@ fn every_parsed_cell_resolves_its_circuits_or_is_refused_for_its_mode() {
         }
     }
     assert!(unresolved.is_empty(), "{unresolved:#?}");
-    assert_eq!((planned, detonator), (142 + 12, 12));
+    assert_eq!((planned, detonator), (142 + 12 + 13, 12));
     assert_eq!(rungs, 12 * 3);
-    assert_eq!(refused.len(), 13);
     assert!(
-        refused.iter().all(|mode| mode == "NitroBattle"),
-        "{refused:?}"
+        refused.is_empty(),
+        "every cell launches, NitroBattle as Zone Battle: {refused:?}"
     );
 }
 

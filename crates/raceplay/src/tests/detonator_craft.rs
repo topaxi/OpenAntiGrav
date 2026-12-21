@@ -25,7 +25,19 @@ fn a_detonator_craft_flies_its_own_handling_file_and_zone_keeps_its_own() {
         Some("/data/ships/zone/handlingstats.xml")
     );
     assert!(crate::load::sim::mode_handling(hd, Mode::TimeTrial).is_none());
+    // Mode 13 reads `Data\Ships\Zone Battle\handlingstats.xml` (`detonator-hull.md`).
+    assert_eq!(
+        crate::load::sim::mode_handling(hd, Mode::ZoneBattle).map(|file| file.entry.value),
+        Some("/data/ships/zone battle/handlingstats.xml")
+    );
     for title in [oag_2048::TITLE, oag_omega::TITLE] {
+        assert_eq!(
+            crate::load::sim::mode_handling(title.race, Mode::ZoneBattle)
+                .map(|file| file.entry.value),
+            Some(r"Data\art\published\hdships\Zone Battle\handlingstats.xml"),
+            "{}",
+            title.name
+        );
         assert_eq!(
             crate::load::sim::mode_handling(title.race, Mode::Detonator)
                 .map(|file| file.entry.value),
