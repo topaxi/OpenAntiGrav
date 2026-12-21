@@ -116,6 +116,7 @@ impl Session {
                     TouchPhase::Cancelled => self.gestures.cancel(touch.id),
                 }
                 let racing = self.racing();
+                let setup = self.touch_setup();
                 let overlay = &mut self.touch_overlay;
                 if touch.phase == TouchPhase::Started && overlay.enabled {
                     overlay.shown = true;
@@ -145,6 +146,7 @@ impl Session {
         }
         let size = self.window_size();
         let racing = self.racing();
+        let setup = self.touch_setup();
         let overlay = &mut self.touch_overlay;
         if !overlay.active() || !racing {
             overlay.touches.release_all();
@@ -152,7 +154,6 @@ impl Session {
             return;
         }
         let paused = self.pause.frozen();
-        let setup = Self::touch_setup(&self.settings);
         overlay.touches.set_setup(setup, size);
         let taps = overlay.touches.take_taps();
         let mut reading = overlay.touches.reading(size);
@@ -179,7 +180,7 @@ impl Session {
                 size,
                 scale,
                 self.paused(),
-                Self::touch_setup(&self.settings),
+                self.touch_setup(),
                 self.settings.controls.touch_alpha(),
             )
         } else {
@@ -187,8 +188,11 @@ impl Session {
         }
     }
 
-    fn touch_setup(settings: &crate::settings::Settings) -> oag_input::touch::Setup {
-        settings.controls.touch_setup()
+    /// The settings' overlay, with FIRE as BOOST in a Zone Battle.
+    fn touch_setup(&self) -> oag_input::touch::Setup {
+        let zone_battle = matches!(self.stack.top(), Stage::Race(stage)
+            if stage.race.core.sim.world.mode() == oag_race::Mode::ZoneBattle);
+        self.settings.controls.touch_setup().with_boost(zone_battle)
     }
 
     /// Whether the race is on the glass: not through the flyby, which draws
