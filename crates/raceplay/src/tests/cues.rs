@@ -1079,11 +1079,13 @@ fn raising_a_cue_does_not_move_the_race_hash() {
 
 /// Each cue of [`crate::zone_waves`] the race raises, with the zone it was raised in, over the
 /// first four zones of a ladder whose one stage step is at zone 2.
-fn wave_cues_heard(mut race: Race) -> Vec<(u16, Cue)> {
+fn wave_cues_heard(mut race: Race) -> Vec<(u16, u32, Cue)> {
     let mut heard = Vec::new();
     for _ in 0..oag_race::COUNTDOWN_TICKS + 2500 {
         race.tick(&PlayerInputs::none());
         let zone = race.core.sim.world.primary_race().zone;
+        // Ticks into the zone.
+        let into = (race.core.sim.world.primary_race().zone_timer * 60.0).round() as u32;
         if zone >= 4 {
             break;
         }
@@ -1093,7 +1095,7 @@ fn wave_cues_heard(mut race: Race) -> Vec<(u16, Cue)> {
                 .drain_cues()
                 .iter()
                 .filter(|e| matches!(e.cue, Cue::ZoneWave | Cue::ZonePulse))
-                .map(|e| (zone, e.cue)),
+                .map(|e| (zone, into, e.cue)),
         );
     }
     assert!(
@@ -1121,12 +1123,12 @@ fn a_zone_race_raises_the_wave_at_a_stage_step_and_a_pulse_every_five_seconds() 
     assert_eq!(
         wave_cues_heard(race),
         vec![
-            (0, Cue::ZonePulse),
-            (1, Cue::ZonePulse),
-            (1, Cue::ZonePulse),
-            (2, Cue::ZoneWave),
-            (3, Cue::ZonePulse),
-            (3, Cue::ZonePulse),
+            (0, 300, Cue::ZonePulse),
+            (1, 0, Cue::ZonePulse),
+            (1, 300, Cue::ZonePulse),
+            (2, 0, Cue::ZoneWave),
+            (3, 0, Cue::ZonePulse),
+            (3, 300, Cue::ZonePulse),
         ]
     );
 }

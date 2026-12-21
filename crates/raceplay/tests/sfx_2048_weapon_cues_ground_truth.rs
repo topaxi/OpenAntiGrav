@@ -194,6 +194,15 @@ fn the_pads_post_the_general_cue_the_teams_layer_and_the_weapon_pad_pair() {
         let voices = zone.view.sounds.voices(cue, &mut rng).expect(name);
         let angles: Vec<i32> = voices.iter().map(|v| v.angle).collect();
         assert_eq!(angles, [90, 270], "{name}");
+        assert!(voices.iter().all(|v| !v.looping), "{name} is one-shot");
+        // The bank's flags: the wave allows two copies and cuts the quietest, the pulse none.
+        let limited = |v: &oag_sound::sfx::CueVoice| {
+            format!("{:?}", v.limits).contains("copies: 2, cut_quietest: true")
+        };
+        match cue {
+            Cue::ZoneWave => assert!(voices.iter().all(limited), "{name}"),
+            _ => assert!(voices.iter().all(|v| v.limits.is_empty()), "{name}"),
+        }
     }
 }
 
