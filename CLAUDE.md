@@ -26,7 +26,7 @@ just fmt | lint | build | docs
 just test         # nextest, quick profile (our crates opt-level 0, examples not built)
 just test-data    # also the #[ignore]d ground-truth tests; needs data/images/; skips binaries that passed unchanged, --full runs all
 just lead-test-data [-n M]   # the lead's full test-data as M (4) slices, each under its own gate lock; never inside `flock`
-just gate-affected / test-data-affected   # same checks in full, only the tests the branch can reach (scripts/affected.py); a drive member's gate
+just gate-affected / test-data-affected   # same checks in full, only the tests the branch can reach (scripts/affected.py); a drive member runs only gate-affected
 scripts/gate-run.sh RECIPE   # a gate recipe under the shared gate lock, prebuilt while it waits (docs/architecture/gate-wall-time.md); never inside `flock`
 just check-docs   # internal links in docs/ (not CLAUDE.md, .claude/ or HANDOVER.md)
 just check-deps | check-unused-deps (cargo shear) | check-determinism | check-size | check-too-many-args | check-comment-history   # the rules below
@@ -101,7 +101,7 @@ if it names `oag_game` or spawns the binary: a race test needing only
 
 ### Gates by change
 
-- **Affected-only gating**: `scripts/affected.py` selects the tests that link the change. A docs-only or comments-only change selects no tests; the root `Cargo.toml`, the toolchain or `.cargo/` selects the full suite. Rules and misses: [`docs/architecture/affected-gate.md`](docs/architecture/affected-gate.md). Drive members use `gate-affected`; the lead runs the full `just` and `test-data` once per merge batch (CI has no images). See `.claude/skills/oag-drive/SKILL.md`.
+- **Affected-only gating**: `scripts/affected.py` selects the tests that link the change. A docs-only or comments-only change selects no tests; the root `Cargo.toml`, the toolchain or `.cargo/` selects the full suite. Rules and misses: [`docs/architecture/affected-gate.md`](docs/architecture/affected-gate.md). Drive members use `gate-affected` plus their own new or changed disc tests, never `test-data-affected`; the lead runs the full `just` and `test-data` once per merge batch (CI has no images). See `.claude/skills/oag-drive/SKILL.md`.
 - **Docs-only** (`docs/`, `handover/`, `HANDOVER.md`, `.claude/`, or doc comments in a `.rs` file): run `just check-docs`, plus `just check-handover` if `HANDOVER.md` changed. If any `.rs` file changed, also `just fmt-check` and `just lint`. If the change turns out to touch code logic, run the full `just`.
 
 ### Data and images
