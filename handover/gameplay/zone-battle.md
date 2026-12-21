@@ -25,8 +25,8 @@ damage rows match 2048):
 
 1. Zone gain: 0.1 zone every `SecondsPerZone * 0.1` s while thrust > 10 (85).
 2. Bar fill: `Score * cos((zone/target) * (1 - IncreaseAttackBarScale) * pi/2) * m` for
-   a passively crossed whole zone (perfect zone), perfect lap, barrel roll, zone pad;
-   clamp 3500 (82). Which craft events set the three flag bits (`craft+0x6a64`
+   a passively crossed whole zone (perfect zone: voided if the craft boosted or took
+   any damage in that zone), perfect lap, barrel roll, zone pad; clamp 3500 (82). Which craft events set the three flag bits (`craft+0x6a64`
    `0x200000`, `0x800000`, `0x4000000`) is not on that page: map them to our
    existing perfect-lap, barrel-roll and pad events, and check each before trusting it.
 3. BOOST: any fill at or above `ZoneTriggerPercent` adds `frac^2 * MaxZoneIncrease`
@@ -45,6 +45,11 @@ damage rows match 2048):
    This explains race 2's winner at 29.0 (70: race 2's GO clock is not pinned).
 
 **Still unread.**
+
+- **Blocking the barrier half of 1c:** what frees a slot in the 16-barrier pool (the
+  drop only counts up), a barrier's lifetime, and its hit extent (`0x00126b78`).
+- The shield's effect (what ABSORB's shield blocks).
+- The global `0x009389b4` that gates the human barrier-hit bar loss (`0x0001c978`).
 
 - `craft+0x6960`: turns a wall hit into a barrier-sized hit.
 - The barrier's model and draw (`LightBarrierManager` names no model; Omega's
