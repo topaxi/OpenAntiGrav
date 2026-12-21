@@ -321,7 +321,8 @@ fn caption(ink: &mut Ink, card: &CardView, rect: Rect, light: Rgba) {
     if let Some(steam) = &card.in_steam {
         line = format!("{line}  {steam}");
     }
-    ink.small([x + 5.0, y], Align::Left, light, &line, w - 54.0);
+    let taken = if card.variants > 1 { 54.0 } else { 10.0 };
+    ink.small([x + 5.0, y], Align::Left, light, &line, w - taken);
     if card.variants > 1 {
         let count = format!("{}/{}", card.variant + 1, card.variants);
         ink.text([x + w - 5.0, y], SMALL, Align::Right, light, &count);

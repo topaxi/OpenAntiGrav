@@ -458,8 +458,12 @@ fn label(ink: &mut Ink, card: &CardView, [x, _, w, _]: Rect, levels: &Levels, fo
                 .filter(|&(_, c)| c == ' ')
                 .last()
                 .map_or(0, |(at, _)| at);
-            ink.small([x, y], Align::Left, INK, &name[..cut], room);
-            ink.small([x, y + 9.0], Align::Left, INK, name[cut..].trim(), room);
+            // Too narrow for both halves: the struck-out building says it alone.
+            let rest = name[cut..].trim();
+            if cut > 0 && text_width(rest, SMALL) <= room {
+                ink.small([x, y], Align::Left, INK, &name[..cut], room);
+                ink.small([x, y + 9.0], Align::Left, INK, rest, room);
+            }
         } else {
             ink.small([x, y], Align::Left, INK, name, room);
         }
