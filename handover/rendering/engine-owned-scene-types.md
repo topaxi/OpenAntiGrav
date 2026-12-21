@@ -17,12 +17,19 @@ The decision, the sketch and the proof rules are in
 
 - ADR-0123 steps 1a to 4 landed, 2b included, and `Model` holds `Material`s (ADR-0128, landed
   2026-12-21, below). Steps 5 to 8 wait for a second backend.
-- Two slot-word inputs stay with the loader, by design: the material index (the row) and the
-  colour factor's sign in `sun_mask` (`factor_sun_mask` in `crates/mesh/src/mesh/rcs.rs`, read off
-  `look.lighting.colour_factor`), which turns on whether the chunk has baked vertex light, a fact
-  of the chunk, not the material. Pulse and Pure write their texel glow from the `.vex` batch's
-  pass mask (`glow::batch_value`), the sky dome and the `.vex` sea theirs; none of those is a
-  `Material` look today.
+- Two slot-word inputs stay with the loader: the material index (the row) and the colour factor's
+  sign in `sun_mask` (`crates/mesh/src/mesh/rcs.rs:625`, `factor_sun_mask`, read off
+  `look.lighting.colour_factor`), which turns on whether the chunk has baked vertex light, a fact of
+  the chunk, not the material.
+- **Open, the lead's call: three `.vex` glow writers are still in `oag-mesh`**. Pulse's and Pure's
+  batch glow (`crates/mesh/src/mesh.rs:931`, `glow::batch_value` from the batch's pass mask and the
+  texture's glow byte), the sky dome's mask (`mesh/sky_cube.rs:393`) and the `.vex` sea's stencil
+  value (`mesh/vex_sea.rs:99`). None is a `Material` look today; moving them means a `.vex` batch
+  look per draw. `check-material-encoding` matches the identifier `texel_glow`, not a `glow:` write,
+  so it does not hold these.
+- `crates/game/src/preview/psp2_scene.rs:203` (the selection screen's PS4 scene) ORs
+  `NO_AMBIENT`/`NO_SUN` into a lightmapped slot's vertices itself, outside `oag-mesh` and outside a
+  look; lowering ORs on top, so it draws the same.
 - `Program::lane` stays public for tests that inspect a lowered row's lanes (the ground-truth
   walks); the loaders, the race and the lit-path fixtures never call it.
 

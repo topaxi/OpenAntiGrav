@@ -106,7 +106,8 @@ role bits into those vertices and writes its glow value; the race lowers in plac
 becomes drawable, because it re-uploads the vertices every frame, and the mesh path lowers a copy
 at upload. Two things stay with the loader: the material index in the slot word (the row, from
 `Model::materials`), and the colour factor's sign in `sun_mask`, which turns on whether the chunk
-has baked vertex light.
+has baked vertex light. The `.vex` loaders' glow (Pulse's and Pure's batch glow from the pass mask,
+the sky dome, the sea) is not yet a look and is still written at load.
 
 ## One material per draw
 
