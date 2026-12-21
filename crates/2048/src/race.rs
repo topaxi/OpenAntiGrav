@@ -638,6 +638,8 @@ pub const ZONE_TRANSITION: &oag_title::ZoneTransition = &oag_title::ZoneTransiti
     pulse: Some(oag_title::ZonePulse {
         every_seconds: 5.0,
         fade_radius: 1_000.0,
+        wave_cue: "ZONE_Wave",
+        pulse_cue: "ZONE_Pulse",
     }),
 };
 

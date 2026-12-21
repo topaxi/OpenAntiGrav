@@ -64,6 +64,10 @@ fn load(source: &Path, track: &str, mode: oag_race::Mode) -> race::Loaded {
 fn a_2048_zone_race_on_an_hd_circuit_draws_hds_zone_surface() {
     let Some(source) = vita() else { return };
     let loaded = load(&source, VINETA_K, oag_race::Mode::Zone);
+    assert!(
+        loaded.setup.zone_waves.is_none(),
+        "HD's law has no pulse, so a ported circuit posts no wave cue"
+    );
     let mut grade = loaded
         .zone_grade
         .expect("the title-wide table grades the circuit");
@@ -113,6 +117,14 @@ fn a_2048_zone_arena_takes_the_dlc3_table() {
 fn a_native_2048_circuit_paints_its_zone_model_off_its_own_table() {
     let Some(source) = vita() else { return };
     let loaded = load(&source, ALTIMA, oag_race::Mode::Zone);
+    let waves = loaded
+        .setup
+        .zone_waves
+        .expect("its own law posts the wave and pulse cues");
+    assert_eq!(
+        (waves.pulse.wave_cue, waves.pulse.pulse_cue),
+        ("ZONE_Wave", "ZONE_Pulse")
+    );
     let grade = loaded.zone_grade.expect("its own ZoneMode2048 table");
     assert!(
         loaded

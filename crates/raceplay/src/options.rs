@@ -705,6 +705,9 @@ pub struct SimSetup {
     /// [`ViewSetup::class_announcer`] can be triggered off the same edge without reaching into the
     /// render-facing scene state to get it. `None` on every title but HD/Fury.
     pub zone_stages: Option<&'static oag_title::ZoneStages>,
+    /// The law a Zone race's wave and pulse cues follow ([`crate::zone_waves`]), set from the
+    /// circuit's grade; `None` where its law has no pulse.
+    pub zone_waves: Option<crate::zone_waves::ZoneWaves>,
     /// Whether this title's `ready` and `go` voice has been measured, so the race raises
     /// [`oag_gameplay::cue::Cue::Ready`] and [`oag_gameplay::cue::Cue::Go`] at the ticks
     /// [`crate::countdown`] pins: `oag_title::RaceDefaults::countdown_voice` being `Some`. A flag

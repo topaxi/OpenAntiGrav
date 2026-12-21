@@ -5,7 +5,7 @@
 //! out); one it does not list stays silent. Nothing falls back to another bank.
 
 use oag_assets::source::Archives;
-use oag_title::{CueEmitter, EmitterRanges, HashedCue};
+use oag_title::{CueEmitter, EmitterRanges, HashedCue, HashedCues};
 
 use super::{BankName, Banks, Cue, CueTables};
 
@@ -89,6 +89,27 @@ impl Banks {
         self.load_named_in(archives, banks.ship, tick, reading, &named);
     }
 
+    /// Loads the Zone stage wave's and pulse's cues ([`Cue::ZoneWave`], [`Cue::ZonePulse`])
+    /// by the names `pulse` gives, out of the crossfade's Zone ship bank, posted as the
+    /// title's `table` posts its cues (`tick` without one). A cue the bank lacks is a report
+    /// line and silence.
+    pub fn load_zone_waves(
+        &mut self,
+        archives: &mut Archives,
+        banks: &oag_title::Crossfade,
+        pulse: &oag_title::ZonePulse,
+        tick: oag_title::SequenceTick,
+        table: Option<&HashedCues>,
+    ) {
+        let tick = table.map_or(tick, |table| table.list_tick);
+        let reading = (true, false, table.and_then(|table| table.emitters));
+        let named = [
+            (Cue::ZoneWave, pulse.wave_cue),
+            (Cue::ZonePulse, pulse.pulse_cue),
+        ];
+        self.load_named_in(archives, banks.ship_zone, tick, reading, &named);
+    }
+
     /// Whether `table` lists `cue`, one way or the other.
     pub(super) fn hashed_covers(table: Option<&oag_title::HashedCues>, cue: Cue) -> bool {
         table.is_some_and(|table| table.get(cue.name()).is_some())
@@ -110,9 +131,12 @@ impl Banks {
 }
 
 /// 2048's weapon cues, whose lists branch on the cue variables to key the voices that sound
-/// together (`docs/formats/2048-audio.md`, "Weapon cues' voices").
+/// together (`docs/formats/2048-audio.md`, "Weapon cues' voices"), and the Zone wave's and
+/// pulse's, each a pair at 90 and 270 degrees keyed at once, which the front-half pan law would
+/// refuse (`docs/rendering/2048-zone-growing.md`, "The cues").
 pub(super) fn switches_on_perspective(cue: Cue) -> bool {
-    cue.bank() == BankName::Weapons || cue == Cue::PadRefused
+    cue.bank() == BankName::Weapons
+        || matches!(cue, Cue::PadRefused | Cue::ZoneWave | Cue::ZonePulse)
 }
 
 /// The cue variables 2048 hands `cue`'s list: `craft`'s, but none for the absorb, which goes to

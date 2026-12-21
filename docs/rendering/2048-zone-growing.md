@@ -57,9 +57,42 @@ everything nearer than the front, texel 31 everything past it; the front is 100 
   ([pickup-icon-uv-table.md](../ghidra/functions/vita-2048-eu-v104/pickup-icon-uv-table.md)). It ends at 1000;
   what is left of it is `clamp((1000 - r) / 1000, 0, 1)`. A running wave holds it off. Unread: whether the zone
   step right after a wave starts one, since the wave ends at 9.95 s and the step comes at 10; ours does.
-- The wave takes 9.9 seconds, the pulse 4.4. Their cues `ZONE_Wave` and `ZONE_Pulse` are not played by ours.
+- The wave takes 9.9 seconds, the pulse 4.4. Their cues are [below](#the-cues).
 - The thirteen textures `data/Tex/zone2048_GrowingTexture_NN.gxt` (`0x81043b1c`) roughen the front's edge.
   At rest the texture moves nothing, since both ends of the ramp are one colour.
+
+## The cues
+
+`Zone_UpdateStage` posts `ZONE_Wave` as a wave starts and `ZONE_Pulse` as a pulse starts, each at volume
+`1.0` to the sound manager with the ship bank (`Ship_NGP_Zone.bnk` in Zone), no emitter and no variables
+(decompile of `0x81044cfc`, 2026-12-21, confidence 85). Ours raises `Cue::ZoneWave` and `Cue::ZonePulse`
+(`oag_raceplay::zone_waves`) on the ticks the front starts: a wave at each stage step, a pulse at every five
+seconds of a zone and at each zone step that is not a stage step, none through a wave's zone. They load only
+from the grade's own law, so only 2048's own circuits (the law with a pulse) post them.
+
+The bank's records, read off `Ship_NGP_Zone.bnk` (both key two waveforms at tick `0`, at `90` and `270`
+degrees, one-shot):
+
+| Cue | Flags | Instance limit | Cue volume |
+| --- | --- | --- | --- |
+| `ZONE_Wave` | `0x1d` | 2 copies, cuts the quietest | 126 |
+| `ZONE_Pulse` | `0x04` | none | 127 |
+
+Ours plays both voices, one hard right and one hard left. Level: in a headless Altima Zone race
+(`--seed 1 --autopilot`, `--no-soundtrack`, `--dump-audio`) the difference against the same run with the
+cues removed starts on ticks 571, 871, 1171, 1470 (the wave, raised on 1471), 2071 and 2371, peak `0.85`
+and RMS about `0.40` over the first half second, well above the engine there. Nothing was compared with the
+original by ear.
+
+**Open: a wave at the race's start.** `Zone_InitStageState` (`0x81044202`) zeroes the current stage word
+`0x816c6bac` (decompile, 2026-12-21), and the grid at zone 0 is already on stage 1
+([2048-zone-frame.md](2048-zone-frame.md)), so the first `Zone_UpdateStage` that sees the racer should start
+a wave and post `ZONE_Wave`, probably under the loading card. Ours posts none and draws none. Whether it is
+heard wants a capture of the original that times the post.
+
+**Omega: checked, applies, not wired.** Its stage update posts both names
+([zone-speed-class-ladder.md](../ghidra/functions/ps4-omega-eu/zone-speed-class-ladder.md)), but Omega's
+race has no `zone_transition` law and whether its Wwise banks hold either event is unread.
 
 ## The fins (drawn; the front's parameters chosen)
 

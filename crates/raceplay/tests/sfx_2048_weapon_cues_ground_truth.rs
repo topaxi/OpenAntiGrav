@@ -180,6 +180,30 @@ fn the_pads_post_the_general_cue_the_teams_layer_and_the_weapon_pad_pair() {
         zone.report
     );
     assert!(!zone.view.sounds.voices_available(Cue::SpeedupPadTeam));
+    // The stage wave's and pulse's cues, each a pair keyed together at 90 and 270 degrees.
+    let mut rng = oag_core::Rng::new(1);
+    for (cue, name) in [(Cue::ZoneWave, "ZONE_Wave"), (Cue::ZonePulse, "ZONE_Pulse")] {
+        assert!(
+            zone.report
+                .iter()
+                .any(|l| l.starts_with(&format!("sfx: {name} -> "))
+                    && l.contains("Ship_NGP_Zone.bnk")),
+            "{:#?}",
+            zone.report
+        );
+        let voices = zone.view.sounds.voices(cue, &mut rng).expect(name);
+        let angles: Vec<i32> = voices.iter().map(|v| v.angle).collect();
+        assert_eq!(angles, [90, 270], "{name}");
+        assert!(voices.iter().all(|v| !v.looping), "{name} is one-shot");
+        // The bank's flags: the wave allows two copies and cuts the quietest, the pulse none.
+        let limited = |v: &oag_sound::sfx::CueVoice| {
+            format!("{:?}", v.limits).contains("copies: 2, cut_quietest: true")
+        };
+        match cue {
+            Cue::ZoneWave => assert!(voices.iter().all(limited), "{name}"),
+            _ => assert!(voices.iter().all(|v| v.limits.is_empty()), "{name}"),
+        }
+    }
 }
 
 /// A pad's grant is named by the announcer in the player's team's voice: every `NGP_PICKUP_*`

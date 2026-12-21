@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [2048]
-updated: 2026-12-18
+updated: 2026-12-21
 summary: "2048: the hardcore verdict, the lap and place lines, the speech queue, and Zone's roll/turbo cue"
 size: M (60)
 difficulty: medium (55)
@@ -28,6 +28,11 @@ reader plays the pickup lines (`oag_sound::sfx::Banks::load_streamed_speech`).
   port matches the static read: one 4.46 s `NGP_Turbo` pair, not stopped. Reported 2026-12-18 as sounding too
   long and "a bit off"; nothing found statically. Next checks: how many `Cue::Turbo` one roll raises on 2048, the
   player branch's unread opcodes, then a capture of the original.
+
+- **`ZONE_Pads` plays one voice of its pair.** Its list keys two waveforms at once, at 90 and 270
+  degrees, like `ZONE_Wave`; the front-half pan law refuses it and ours picks one at random. Fix as
+  `switches_on_perspective` does for the wave cues (`oag_sound::sfx::hashed_cues`), after checking
+  `Pad_<team>` and the other Zone ship-bank cues for the same shape.
 
 ## Next Steps
 
