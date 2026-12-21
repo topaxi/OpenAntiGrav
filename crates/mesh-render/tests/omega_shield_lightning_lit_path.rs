@@ -13,12 +13,10 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::sync::Arc;
 
-use oag_mesh::mesh::{
-    Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, PROGRAM_SHIELD_LIGHTNING, Texels,
-    slots,
-};
+use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -166,13 +164,13 @@ fn the_diffuse_scrolls_at_the_programs_rate_and_the_lightning_is_added() {
     let off = [0, 0, 0, 0];
     // `u = 0.25` is the red texel; the program moves it by `3 * time`, so a sixth of a second
     // later it is on the green one. The blend list draws into a black target.
-    let before = at(&model(PROGRAM_SHIELD_LIGHTNING, 0.0, off), 0.0);
+    let before = at(&model(Program::ShieldLightning.lane(), 0.0, off), 0.0);
     assert!(
         before[0] > 64 && before[1] < 8,
         "at time 0 the diffuse reads its red texel: {before:?}"
     );
     let after = at(
-        &model(PROGRAM_SHIELD_LIGHTNING, 0.0, off),
+        &model(Program::ShieldLightning.lane(), 0.0, off),
         0.5 / DIFFUSE_SCROLL,
     );
     assert!(
@@ -181,8 +179,8 @@ fn the_diffuse_scrolls_at_the_programs_rate_and_the_lightning_is_added() {
     );
     // The lightning picture is added, weighted by the entry's tint `x`; nothing else reads it.
     let blue = [0, 0, 255, 255];
-    let weighted = at(&model(PROGRAM_SHIELD_LIGHTNING, 1.0, blue), 0.0);
-    let unweighted = at(&model(PROGRAM_SHIELD_LIGHTNING, 0.0, blue), 0.0);
+    let weighted = at(&model(Program::ShieldLightning.lane(), 1.0, blue), 0.0);
+    let unweighted = at(&model(Program::ShieldLightning.lane(), 0.0, blue), 0.0);
     assert!(
         weighted[2] > 64 && unweighted[2] < 8,
         "the weight scales the lightning term: {weighted:?} against {unweighted:?}"
@@ -208,7 +206,7 @@ fn the_lit_shell_takes_ambient_and_the_sun_by_its_normal() {
         &mesh_render::device_descriptor("lit shield shell", &adapter),
     ))
     .expect("requesting the device");
-    let mut shell = model(PROGRAM_SHIELD_LIGHTNING, 0.0, [0, 0, 0, 0]);
+    let mut shell = model(Program::ShieldLightning.lane(), 0.0, [0, 0, 0, 0]);
     shell.shield_shell = true;
     shell.shield_lit = true;
     for vertex in &mut shell.vertices {

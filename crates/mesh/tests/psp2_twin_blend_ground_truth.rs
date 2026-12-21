@@ -16,10 +16,11 @@
 //! circuit here carries the flag; their chevrons bind the emissive mask and the wave
 //! (`chevron`).
 
+use oag_mesh::mesh::material::encode::Program;
 use std::path::Path;
 
 use oag_mesh::mesh::rcs::psp2;
-use oag_mesh::mesh::{Model, PROGRAM_CHEVRON, PROGRAM_PICTURE_ADD, PROGRAM_TWIN_BLEND, slots};
+use oag_mesh::mesh::{Model, slots};
 
 const VITA: [&str; 3] = [
     "vita/PCSF00007/base/PSP2/data.psarc",
@@ -175,7 +176,7 @@ fn found(model: &Model) -> Found {
             .collect();
         let twin = vertices.iter().any(|v| {
             let index = slots::material_index(v.slots) as usize;
-            index != 0 && model.emissive[index - 1].program[0] == PROGRAM_TWIN_BLEND
+            index != 0 && model.emissive[index - 1].program[0] == Program::TwinBlend.lane()
         });
         if !twin || seen.contains(&texture) {
             continue;
@@ -272,8 +273,7 @@ fn check_alpha_lane(name: &str, model: &Model, omega: bool) {
         let ship = |v: &oag_mesh::mesh::GpuVertex| {
             let entry = slots::material_index(v.slots) as usize;
             entry != 0
-                && (model.emissive[entry - 1].program[0] - oag_mesh::mesh::PROGRAM_VITA_SHIP_PAINT)
-                    .abs()
+                && (model.emissive[entry - 1].program[0] - Program::VitaShipPaint.lane()).abs()
                     < 0.1
         };
         let lit = model
@@ -322,8 +322,7 @@ fn check_lit_alpha(name: &str, model: &Model, report: &psp2::Report) {
             .iter()
             .filter(|v| {
                 let index = slots::material_index(v.slots) as usize;
-                index != 0
-                    && model.emissive[index - 1].program == [PROGRAM_CHEVRON, psp2::PLASMA_COMBINE]
+                index != 0 && model.emissive[index - 1].program == centre_chevron_program()
             })
             .map(|v| v.texcoord)
             .collect();
@@ -473,7 +472,7 @@ fn queens_malls_tree_canopies_read_the_alpha_lane() {
 
 /// A canopy's picture is added again outside the light, scaled by the material's scalar
 /// `Constant1` (`fc06_lambert_scalar_emissive_alpha`, every permutation ends `D^2 * Constant1 +
-/// light * D^2`): a glow entry of `PROGRAM_PICTURE_ADD` whose tint is that scalar on every channel.
+/// light * D^2`): a glow entry of `Program::PictureAdd` whose tint is that scalar on every channel.
 /// Queens Mall's `ol_treef` canopies author 1.0. Dropping the family from `emissive_add::kind_of`
 /// leaves them lit lamberts without the add.
 #[test]
@@ -500,7 +499,7 @@ fn queens_malls_canopies_add_their_own_square_by_constant1() {
         let slot = slots::material_index(model.vertices[first].slots) as usize;
         assert_ne!(slot, 0, "{label}: no glow entry");
         let entry = &model.emissive[slot - 1];
-        assert_eq!(entry.program[0], PROGRAM_PICTURE_ADD, "{label}");
+        assert_eq!(entry.program[0], Program::PictureAdd.lane(), "{label}");
         assert!(
             entry.tint[0] == entry.tint[1] && entry.tint[1] == entry.tint[2],
             "{entry:?}"
@@ -559,6 +558,57 @@ fn rockways_graffiti_covers_by_its_own_alpha() {
     }
 }
 
+/// Park's team flags are blended quads whose programs `smp` the flipbook sheet and output that
+/// texel's alpha (`gxp::output_alpha`, the dependent form): on the red lane each flag is a flat
+/// translucent panel. Dropping the flipbook arm of `vita_alpha_lane_slots` turns this red. Omega's
+/// builder gives its own flag quads (alpha-tested, on one shared `flags.gnf`) the lane itself.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007 and data/extracted/ps4/omega-eu"]
+fn parks_flags_cover_by_their_own_alpha() {
+    let Some(root) = root() else { return };
+    let mut vita = open(&root, &VITA);
+    for path in [
+        "data/art/published/environments/park/track.rcsmodel",
+        "data/art/published/environments/park/trackZone.rcsmodel",
+    ] {
+        let (model, _) = build(&mut vita, 0, path);
+        for team in ["feisar", "auricom", "qirex", "pirhana"] {
+            let on = blended_on_lane(&model, &format!("flag{team}"));
+            assert!(
+                !on.is_empty() && on.iter().all(|&o| o),
+                "{path} flag{team}: {} of {} vertices read the alpha lane",
+                on.iter().filter(|&&o| o).count(),
+                on.len()
+            );
+        }
+    }
+    let mut omega = open(&root, &OMEGA);
+    let path = "Data/environments2048/park/track.final.rcsmodel";
+    let index = (0..omega.len())
+        .find(|&i| omega[i].contains(path))
+        .expect("an archive holds Omega's Park");
+    let (model, _) = build(&mut omega, index, path);
+    let lane = slots::alpha_channel(3);
+    let on: Vec<bool> = model
+        .alpha_tested_draws
+        .iter()
+        .filter(|draw| {
+            draw.texture
+                .and_then(|t| model.textures.get(t))
+                .and_then(Option::as_ref)
+                .is_some_and(|t| t.label.ends_with("flags/flags.gnf"))
+        })
+        .flat_map(|draw| &model.indices[draw.range.start as usize..draw.range.end as usize])
+        .map(|&i| model.vertices[i as usize].slots & lane == lane)
+        .collect();
+    assert!(
+        !on.is_empty() && on.iter().all(|&o| o),
+        "Omega flags: {} of {} vertices read the alpha lane",
+        on.iter().filter(|&&o| o).count(),
+        on.len()
+    );
+}
+
 /// A picture authored solid on our chosen alpha-over keeps the red lane: the equation the
 /// original blends it with is unread. Modesto Heights' `mr_battleship` hangs on a
 /// `fc06_lambert_alpha` whose programs output its alpha, 255 on every texel.
@@ -581,3 +631,15 @@ fn a_solid_picture_on_the_chosen_equation_keeps_the_red_lane() {
 }
 
 const MODESTO: &str = "data/art/published/DLC1/environments/modesto_heights/track.rcsmodel";
+
+/// The program lanes of a chevron entry on the centre lane's combine.
+fn centre_chevron_program() -> [f32; 2] {
+    use oag_mesh::mesh::material::{ChevronCombine, Material, Surface, encode};
+    encode::row(&Material::of(Surface::Chevron {
+        colour: [0.0; 3],
+        row: 0.0,
+        scale: 0.0,
+        combine: ChevronCombine::Centre,
+    }))
+    .program
+}

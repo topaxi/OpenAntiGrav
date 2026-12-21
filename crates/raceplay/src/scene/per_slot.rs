@@ -27,7 +27,7 @@ impl Build<'_> {
     pub(super) fn absorb_overlays(&self) -> Result<Vec<Option<Drawable>>> {
         self.drawables(
             |l| l.absorb_overlay.clone(),
-            oag_fx::hull_overlay::BLEND,
+            mesh_render::lower_blend_state(oag_fx::hull_overlay::BLEND),
             mesh_render::Depth::Overlay,
             mesh_render::ShadowReceiver::Never,
         )
@@ -39,7 +39,7 @@ impl Build<'_> {
     pub(super) fn leach_overlays(&self) -> Result<Vec<Option<Drawable>>> {
         self.drawables(
             |l| l.leach_overlay.clone(),
-            oag_fx::hull_overlay::BLEND,
+            mesh_render::lower_blend_state(oag_fx::hull_overlay::BLEND),
             mesh_render::Depth::Overlay,
             mesh_render::ShadowReceiver::Never,
         )
@@ -150,7 +150,11 @@ pub(super) fn requested<'a>(
         targets,
         maps,
         model,
-        (exhaust::BLEND, mesh_render::Depth::Scene, receiver),
+        (
+            mesh_render::lower_blend_state(exhaust::BLEND),
+            mesh_render::Depth::Scene,
+            receiver,
+        ),
     )
 }
 

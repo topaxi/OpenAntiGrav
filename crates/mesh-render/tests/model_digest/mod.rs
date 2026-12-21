@@ -17,6 +17,11 @@ pub fn check(label: &str, model: &Model) {
         vec![],
         "{label}: a draw carries more than one material"
     );
+    pin(label, model);
+}
+
+/// The digest alone, for a walk whose models are not all one material per draw.
+pub fn pin(label: &str, model: &Model) {
     let test = std::thread::current().name().unwrap_or("?").to_string();
     let key = format!("{test}::{label}");
     let digest = format!("{:016x}", model.shader_bytes_digest());

@@ -9,10 +9,11 @@
 //! every assertion here fails: Tech De Ra's glass tubes and road panels are
 //! 100 % opaque draws again.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::path::{Path, PathBuf};
 
 use oag_mesh::mesh::rcs::psp2;
-use oag_mesh::mesh::{Model, PROGRAM_EMISSIVE_ADD, PROGRAM_VERTEX_BLEND, slots};
+use oag_mesh::mesh::{Model, slots};
 use oag_rcs::rcsmodel::psp2::vertex_blend;
 
 const ARCHIVES: [&str; 5] = [
@@ -116,25 +117,13 @@ fn altimas_sea_draws_its_law_under_original_and_nothing_under_off() {
     let sea = on
         .emissive
         .iter()
-        .find(|e| {
-            e.program
-                == [
-                    oag_mesh::mesh::PROGRAM_WATER,
-                    oag_mesh::mesh::rcs::VITA_SEA_KIND,
-                ]
-        })
+        .find(|e| e.program == [Program::Water.lane(), oag_mesh::mesh::rcs::VITA_SEA_KIND])
         .expect("the sea's header entry");
     assert_eq!(sea.scale, 250.0, "Altima's SpecularPower");
     let edge = on
         .emissive
         .iter()
-        .find(|e| {
-            e.program
-                == [
-                    oag_mesh::mesh::PROGRAM_WATER,
-                    oag_mesh::mesh::rcs::VITA_EDGE_KIND,
-                ]
-        })
+        .find(|e| e.program == [Program::Water.lane(), oag_mesh::mesh::rcs::VITA_EDGE_KIND])
         .expect("the edge's header entry");
     assert_eq!(
         edge.offset, 1.0,
@@ -272,7 +261,7 @@ fn the_2048_start_grid_surfaces_bind_their_constant(constants: &[(String, Consta
 
 /// What one model's `fc16_phong_alphaspec_normal_emissive` materials built to: the
 /// `EmissiveMap` paths the file authors on them, and the third-binding pictures of the draws
-/// whose vertices take a unit-tint [`PROGRAM_EMISSIVE_ADD`] entry, lower case, sorted.
+/// whose vertices take a unit-tint `Program::EmissiveAdd` entry, lower case, sorted.
 struct TrackEmissive {
     authored: Vec<String>,
     bound: Vec<String>,
@@ -295,7 +284,7 @@ impl TrackEmissive {
         let unit = |v: &oag_mesh::mesh::GpuVertex| {
             let index = slots::material_index(v.slots) as usize;
             index != 0
-                && model.emissive[index - 1].program[0] == PROGRAM_EMISSIVE_ADD
+                && model.emissive[index - 1].program[0] == Program::EmissiveAdd.lane()
                 && model.emissive[index - 1].tint == [1.0; 3]
         };
         let mut bound = Vec::new();
@@ -407,7 +396,7 @@ impl Blend {
         }
         let blended = |v: &oag_mesh::mesh::GpuVertex| {
             let index = slots::material_index(v.slots) as usize;
-            index != 0 && model.emissive[index - 1].program[0] == PROGRAM_VERTEX_BLEND
+            index != 0 && model.emissive[index - 1].program[0] == Program::VertexBlend.lane()
         };
         for v in model.vertices.iter().filter(|v| blended(v)) {
             out.reds_drawn[(v.texcoord2[0] * 255.0).round() as usize] += 1;

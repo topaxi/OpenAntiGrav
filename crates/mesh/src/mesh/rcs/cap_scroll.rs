@@ -5,11 +5,11 @@
 //! colour = D(uv1) * light + D.a * E(uv2.x, uv2.y + rate time)
 //! ```
 //!
-//! `rate` comes off the vertex block, never typed here. The entry is [`PROGRAM_CAP_SCROLL`]:
+//! `rate` comes off the vertex block, never typed here. The entry is `Program::CapScroll`:
 //! scale `rate`, `E` on the third binding, the second UV set in the chunk's second pair. Its
 //! `rate` lane stays zero, which the Zone exemption and the water family read bands of.
 //!
-//! Not [`super::lightmapped_emissive`]'s `PROGRAM_LIGHTMAPPED_SCROLL`: that one scrolls a
+//! Not [`super::lightmapped_emissive`]'s `Program::LightmappedScroll`: that one scrolls a
 //! coordinate built from the first UV set and admits lightmapped slots only, while the caps
 //! scroll `Uv2` and ship ambient, lightmapped and vertex-lit programs.
 
@@ -153,7 +153,7 @@ pub(super) fn cap_scroll(
     bound
 }
 
-/// The second UV set of a chunk whose entry is [`PROGRAM_CAP_SCROLL`].
+/// The second UV set of a chunk whose entry is `Program::CapScroll`.
 pub(super) fn is_cap(roles: u32, table: &[Emissive]) -> bool {
     slots::material_index(roles)
         .checked_sub(1)

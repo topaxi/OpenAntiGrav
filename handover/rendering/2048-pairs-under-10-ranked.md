@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [2048, omega]
-updated: 2026-12-17
+updated: 2026-12-21
 summary: "2048 pairs under 10 mean grey: fresh baseline, error by region and cause, one lane per cause; scenery shading is the big term"
 size: L (50)
 difficulty: hard (60)
@@ -137,7 +137,8 @@ fit. Every lane also checks Omega (named pair) and says which of the four outcom
    **Open:** `dlc-vineta-k`'s red advert bands draw without logos (box above, 2.07, target below 0.8). No DLC circuit has
    a skinned mesh, so it is another cause; step 1 is the draw census at that box. Falsifier: the draws exist and already
    sample the logo texture. `fc07_lambert_alpha_uvanim_5x5colume` (Mall's flipbook flags, two-triangle quads far down the
-   straight) now plays one frame at a time at its `frameRate` (`2048-material-params.md`, "The flipbook"). Omega: `vineta-k`. (status re-first; sonnet census, opus if a program must be decoded; size S (40).)
+   straight) now plays one frame at a time at its `frameRate` (`2048-material-params.md`, "The flipbook") and cuts out by its sheet's alpha ("The flags cover by their own
+   alpha"; `fc08_effects_crowd` and four weapon or tube families sample the same way and are not wired). Omega: `vineta-k`. (status re-first; sonnet census, opus if a program must be decoded; size S (40).)
 3. **Scenery shading, one circuit at a time: two laws landed (2026-12-14, `2048-scenery-shading`), Moa short of its
    target.** (a) 2048 writes `Lighting.Nova prelit scale bias power` as four numbers and ours dropped the line on every
    circuit, so no 2048 circuit had its authored lightmap scale and bias: this was the per-circuit sign (Moa `+0.2`,

@@ -14,7 +14,7 @@
 //! the 4.5 s loop and 0 from 3.7 s, so the logo is gone for the end of every loop
 //! (`docs/rendering/start-gantry.md`, "The FX-350 card's logo fades out"). `constantAmbientColour`
 //! is taken as `{1, 1, 1}` (same section), and the card draws the texel as it is. The entry is
-//! [`PROGRAM_LAYER_OPACITY`] and its second lane names the
+//! `Program::LayerOpacity` and its second lane names the
 //! [`AnimTrack::Param`] row.
 //!
 //! Only this shader name is admitted, and only a material whose curve carries the `Constant1`

@@ -35,6 +35,7 @@ pub mod lens_flare;
 pub mod magstrip;
 pub mod mist;
 pub mod mod_shader;
+pub mod pipeline;
 pub mod psys;
 pub mod ranrot;
 pub mod rocket_smoke;

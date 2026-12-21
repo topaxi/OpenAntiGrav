@@ -19,6 +19,7 @@ pub const ADDITIVE_BLEND: wgpu::BlendState = lower_blend_state(Blend::ADDITIVE);
 #[must_use]
 pub const fn lower_blend_factor(factor: BlendFactor) -> wgpu::BlendFactor {
     match factor {
+        BlendFactor::Zero => wgpu::BlendFactor::Zero,
         BlendFactor::One => wgpu::BlendFactor::One,
         BlendFactor::Src => wgpu::BlendFactor::Src,
         BlendFactor::SrcAlpha => wgpu::BlendFactor::SrcAlpha,

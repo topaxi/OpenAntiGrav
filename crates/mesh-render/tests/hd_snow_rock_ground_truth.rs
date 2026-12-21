@@ -14,10 +14,11 @@
 //! and its constants ride three consecutive glow-table entries.
 
 use crate::archive_cache;
+use oag_mesh::mesh::material::encode::Program;
 
 use std::collections::BTreeSet;
 
-use oag_mesh::mesh::{self, PROGRAM_SNOW, slots};
+use oag_mesh::mesh::{self, slots};
 
 const TRACK: &str = "/data/environments/10_sebenco_climb/track.vex";
 
@@ -66,7 +67,7 @@ fn sebencos_rock_binds_its_snow_mask_rock_and_both_normals() {
         for &i in &model.indices[draw.range.start as usize..draw.range.end as usize] {
             let v = &model.vertices[i as usize];
             let index = slots::material_index(v.slots) as usize;
-            if index == 0 || model.emissive[index - 1].program[0] != PROGRAM_SNOW {
+            if index == 0 || model.emissive[index - 1].program[0] != Program::Snow.lane() {
                 continue;
             }
             drawn.insert(slot);

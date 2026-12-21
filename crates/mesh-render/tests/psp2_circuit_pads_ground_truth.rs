@@ -19,14 +19,12 @@
 //! the weapon pads alone (`docs/gameplay/pickups.md`). Remove the skip in
 //! `psp2::build_scanned` and every difference here reads zero.
 
+use oag_mesh::mesh::material::encode::{self, Program};
 use std::path::Path;
 
-use oag_mesh::mesh::rcs::psp2::{
-    self,
-    circuit_pads::{HidePads, PadClass},
-};
+use oag_mesh::mesh::rcs::psp2::{self, circuit_pads::HidePads};
 use oag_mesh::mesh::unpack_quake;
-use oag_mesh::mesh::{Model, PROGRAM_EMISSIVE_ALPHA_MASK, slots};
+use oag_mesh::mesh::{Model, slots};
 
 const OMEGA: [&str; 9] = [
     "ps4/omega-eu/uroot/data00.psarc",
@@ -65,13 +63,13 @@ const BRIDGE_QUAKE: (usize, usize) = (66_557, 16_341);
 const VINETA_QUAKE: (usize, usize) = (21_560, 0);
 const AMPHISEUM_QUAKE: (usize, usize) = (123_340, 14_396);
 
-/// The triangles drawing their light bars from each class's glow entry, in [`PadClass::ALL`]
-/// order.
+/// The triangles drawing their light bars from each class's glow entry, in (offensive,
+/// defensive, other) order.
 fn bar_triangles(model: &Model) -> [usize; 3] {
     let class_of = |index: u32| {
         let entry = slots::material_index(model.vertices[index as usize].slots) as usize;
-        let program = model.emissive.get(entry.checked_sub(1)?)?.program[0];
-        PadClass::ALL.iter().position(|c| c.program() == program)
+        encode::pad_bar_class(model.emissive.get(entry.checked_sub(1)?)?)
+            .map(|class| class as usize)
     };
     let mut out = [0; 3];
     for triangle in model.indices.as_chunks::<3>().0 {
@@ -116,7 +114,7 @@ fn check_speed_glow(name: &str, model: &Model, colour: [f32; 3], speed: usize) {
                 .checked_sub(1)
                 .and_then(|e| model.emissive.get(e))
                 .is_some_and(|e| {
-                    e.program[0] == PROGRAM_EMISSIVE_ALPHA_MASK
+                    e.program[0] == Program::EmissiveAlphaMask.lane()
                         && (0..3).all(|c| (e.tint[c] - colour[c]).abs() < 1e-3)
                 })
         })

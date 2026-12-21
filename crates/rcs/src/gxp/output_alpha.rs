@@ -8,9 +8,14 @@
 //! first sampler's texel, the picture's alpha is the surface's coverage
 //! (`docs/formats/2048-material-params.md`, "A blended surface covers by its own output alpha").
 //!
+//! A program that reads its picture through coordinates it computes (the flipbook's cell) has no
+//! prefetched texel: it `smp`s the picture itself and copies that result's fourth lane the same
+//! way. [`output_alpha_sampler_dependent`] reads that form, and is a separate reader so that only a
+//! caller that measured a family opts into it.
+//!
 //! Anything else (a constant, a vertex alpha, a product, a second picture) is not this.
 
-use super::operands::{Bank, doubled, dst_bank, field, src12_bank, texels};
+use super::operands::{Bank, Word, doubled, dst_bank, field, sample, src12_bank, tables, texels};
 use super::usse::{self, Class};
 use super::{Category, Program, programs};
 
@@ -23,9 +28,9 @@ const W_MASK: u32 = 0b1000;
 /// The `swz` code of `wwww` in the `vec4` swizzle table.
 const WWWW: u32 = 3;
 
-/// The primary register word whose `.w` lane `word` copies into an output alpha, where `word` is
-/// `pck.f16.f16 pa<o>.---w, pa<s>.---w`.
-fn copied_from(word: u64) -> Option<u32> {
+/// The register whose `.w` lane `word` copies into an output alpha, where `word` is
+/// `pck.f16.f16 pa<o>.---w, <s>.---w`.
+fn copied_from(word: u64) -> Option<Word> {
     let bank = src12_bank(field(word, 30, 2), field(word, 49, 1));
     // The fourth destination lane's selector names the source lane it reads.
     (usse::classify(word) == Some(Class::Pck)
@@ -33,8 +38,8 @@ fn copied_from(word: u64) -> Option<u32> {
         && field(word, 38, 3) == PCK_F16
         && field(word, 34, 4) == W_MASK
         && field(word, 19, 2) == 3
-        && bank == Bank::Primary)
-        .then(|| doubled(bank, field(word, 8, 6)))?
+        && matches!(bank, Bank::Primary | Bank::Temp))
+    .then(|| doubled(bank, field(word, 8, 6)).map(|n| Word(bank, n)))?
 }
 
 /// Whether `word` is `mov.f16 pa0.xyzw, pa0.wwww`, the whole body of the one permutation per file
@@ -48,9 +53,9 @@ fn shows_alpha(word: u64) -> bool {
         && field(word, 18, 6) == 0
 }
 
-/// Whether `word` writes the `.w` lane of the `vec4` that starts at primary register `register`.
-/// Reads the destination of the classes that write a vector there (`nmad`, `mad2`, `mov`, `pck`).
-fn writes_w(word: u64, register: u32) -> bool {
+/// Whether `word` writes the `.w` lane of the `vec4` that starts at `register`. Reads the
+/// destination of the classes that write a vector there (`nmad`, `mad2`, `mov`, `pck`).
+fn writes_w(word: u64, register: Word) -> bool {
     let Some(class) = usse::classify(word) else {
         return false;
     };
@@ -94,7 +99,7 @@ fn writes_w(word: u64, register: u32) -> bool {
         }
         _ => return false,
     };
-    bank == Bank::Primary && num == Some(register) && reaches
+    bank == register.0 && num == Some(register.1) && reaches
 }
 
 /// The body of a fragment program, `nop` and `phase` words left out.
@@ -114,17 +119,45 @@ fn outputs_first_alpha(b: &[u8], words: &[u64]) -> bool {
         return false;
     };
     copied_from(last).is_some_and(|register| {
-        texels.iter().any(|t| t.word == register && t.resource == 0)
+        register.0 == Bank::Primary
+            && texels
+                .iter()
+                .any(|t| t.word == register.1 && t.resource == 0)
             && !before.iter().any(|&w| writes_w(w, register))
     })
 }
 
-/// The name of the sampler at resource 0 where every fragment program of `data`, a whole
-/// `.rcsmaterial`, outputs that texel's alpha. `None` for a file with no such program, one this
+/// The resource of the dependent sampler whose `smp` result's alpha one fragment program leaves in
+/// its output alpha: the last write to the copied register is that `smp`.
+fn dependent_alpha_resource(b: &[u8], words: &[u64]) -> Option<u32> {
+    let t = tables(b)?;
+    let (&last, before) = words.split_last()?;
+    let register = copied_from(last)?;
+    for &w in before.iter().rev() {
+        if let Some((dst, _, state)) = sample(w)
+            && dst == register
+        {
+            return t
+                .samplers
+                .iter()
+                .find(|&&(_, sa)| t.base + sa == state)
+                .map(|&(resource, _)| resource);
+        }
+        if writes_w(w, register) {
+            return None;
+        }
+    }
+    None
+}
+
+/// The sampler name every fragment program of `data` agrees on, `resource_of` naming the
+/// resource one program outputs the alpha of. `None` for a file with no such program, one this
 /// cannot read, or one whose programs disagree on the name. The permutation that only shows a
 /// texel's alpha ([`shows_alpha`]) is not counted.
-#[must_use]
-pub fn output_alpha_sampler(data: &[u8]) -> Option<String> {
+fn agreed_sampler(
+    data: &[u8],
+    resource_of: impl Fn(&[u8], &[u64]) -> Option<u32>,
+) -> Option<String> {
     let mut name: Option<String> = None;
     for (start, program) in programs(data) {
         let program = program.ok()?;
@@ -136,17 +169,31 @@ pub fn output_alpha_sampler(data: &[u8]) -> Option<String> {
         if matches!(words[..], [only] if shows_alpha(only)) {
             continue;
         }
-        if !outputs_first_alpha(own, &words) {
-            return None;
-        }
+        let resource = resource_of(own, &words)?;
         let sampler = program
             .parameters
             .iter()
-            .find(|p| p.category == Category::Sampler && p.resource == 0)?;
+            .find(|p| p.category == Category::Sampler && p.resource == resource)?;
         if name.as_deref().is_some_and(|n| n != sampler.name) {
             return None;
         }
         name = Some(sampler.name.clone());
     }
     name
+}
+
+/// The name of the sampler at resource 0 where every fragment program of `data`, a whole
+/// `.rcsmaterial`, outputs the alpha of that sampler's prefetched texel.
+#[must_use]
+pub fn output_alpha_sampler(data: &[u8]) -> Option<String> {
+    agreed_sampler(data, |own, words| {
+        outputs_first_alpha(own, words).then_some(0)
+    })
+}
+
+/// The name of the sampler where every fragment program of `data` outputs the alpha of its own
+/// `smp` of it.
+#[must_use]
+pub fn output_alpha_sampler_dependent(data: &[u8]) -> Option<String> {
+    agreed_sampler(data, dependent_alpha_resource)
 }

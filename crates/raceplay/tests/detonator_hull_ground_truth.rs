@@ -12,6 +12,7 @@
 //! The evidence is `docs/ghidra/functions/ps3-hdfury-eu/detonator-hull.md`. Zone's own numbers
 //! are the control: the same load in `Mode::Zone` must keep flying Zone's hull and file.
 
+use oag_mesh::mesh::material::encode::Program;
 use oag_raceplay as race;
 
 const HD: &str = "data/images/hdfury-ps3-eu-dec.iso";
@@ -261,18 +262,18 @@ fn an_hd_detonator_race_draws_its_own_mine_bomb_and_pad_models() {
         .expect("the visualiser loaded");
     let programs: Vec<f32> = ring.emissive.iter().map(|entry| entry.program[0]).collect();
     assert!(
-        programs.contains(&oag_mesh::mesh::PROGRAM_ELECTRICITY)
-            && programs.contains(&oag_mesh::mesh::PROGRAM_ELECTRICITY_AUDIO),
+        programs.contains(&Program::Electricity.lane())
+            && programs.contains(&Program::ElectricityAudio.lane()),
         "the ring is drawn by its own program, not the generic path: {programs:?}"
     );
     // `shade.wesl` reads the audio row as the entry after the electricity row.
     let at = programs
         .iter()
-        .position(|&p| p == oag_mesh::mesh::PROGRAM_ELECTRICITY)
+        .position(|&p| p == Program::Electricity.lane())
         .expect("electricity row");
     assert_eq!(
         programs.get(at + 1),
-        Some(&oag_mesh::mesh::PROGRAM_ELECTRICITY_AUDIO),
+        Some(&Program::ElectricityAudio.lane()),
         "the audio row follows the electricity row"
     );
     // The control: a Zone race on the same circuit keeps the ordinary bodies.

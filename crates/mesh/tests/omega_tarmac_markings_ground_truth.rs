@@ -4,16 +4,17 @@
 //! **`#[ignore]`d and never run in CI.** It needs game content; run with `just test-data`.
 //!
 //! Builds two `environments2048` circuits and holds, for every vertex of a road material, that
-//! it carries the glow-table entry of [`PROGRAM_TARMAC`], that `texcoord2` is the file's
+//! it carries the glow-table entry of `Program::Tarmac`, that `texcoord2` is the file's
 //! `uvMarkings` and `colour.xy` the dirt pair of `uv1_uvDirt` (both read straight from the
 //! `.rcsmodel` here, not through the builder), and that the draw's fifth binding is the decal
 //! atlas and its sixth the dirt splat. Remove the builder's `tarmac::plan` call and every count
 //! here reads zero.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::path::Path;
 
 use oag_mesh::mesh::rcs::psp2;
-use oag_mesh::mesh::{Model, PROGRAM_TARMAC, slots};
+use oag_mesh::mesh::{Model, slots};
 
 const ARCHIVES: [&str; 9] = [
     "ps4/omega-eu/uroot/data00.psarc",
@@ -78,7 +79,7 @@ fn roads(model: &Model, decoded: &oag_rcs::rcsmodel::psp2::Model) -> Roads {
         let range = draw.range.start as usize..draw.range.end as usize;
         let tarmac = model.indices[range.clone()].iter().any(|&i| {
             let index = slots::material_index(model.vertices[i as usize].slots) as usize;
-            index != 0 && model.emissive[index - 1].program[0] == PROGRAM_TARMAC
+            index != 0 && model.emissive[index - 1].program[0] == Program::Tarmac.lane()
         });
         if !tarmac {
             continue;
@@ -110,7 +111,7 @@ fn roads(model: &Model, decoded: &oag_rcs::rcsmodel::psp2::Model) -> Roads {
     let mut carried = 0usize;
     for vertex in &model.vertices {
         let index = slots::material_index(vertex.slots) as usize;
-        if index == 0 || model.emissive[index - 1].program[0] != PROGRAM_TARMAC {
+        if index == 0 || model.emissive[index - 1].program[0] != Program::Tarmac.lane() {
             continue;
         }
         assert!(

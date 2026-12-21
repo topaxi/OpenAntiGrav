@@ -3,7 +3,7 @@
 //! (`omega_tarmac_markings_ground_truth.rs`, `omega_panel_map_ground_truth.rs`).
 //!
 //! Holds that every vertex of a crowd material (the two plain families and their `_shadow`
-//! twins; the skinned `_bonecount4` twins the bind-pose rigs add are counted by the report) carries the glow-table entry of [`PROGRAM_CROWD`]
+//! twins; the skinned `_bonecount4` twins the bind-pose rigs add are counted by the report) carries the glow-table entry of `Program::Crowd`
 //! with the material's authored `Ambient` as its tint and `Shadowed` as its second program lane
 //! (both read straight from the `.rcsmodel` here, not through the builder; the plain ones author
 //! neither and read `0` and `1`), and `offset` `1`, the eye frame their programs read; and that
@@ -17,8 +17,9 @@
 //! the shapes' vertices fewer and the rigs' more than the file holds (nothing else lost where the
 //! file hides no node). Drop the builder's crowd-entity hiding and the count reads zero.
 
+use oag_mesh::mesh::material::encode::Program;
 use oag_mesh::mesh::rcs::psp2;
-use oag_mesh::mesh::{Model, PROGRAM_CROWD, slots};
+use oag_mesh::mesh::{Model, slots};
 use oag_rcs::rcsmaterial::name_hash;
 
 pub fn check(
@@ -67,7 +68,7 @@ pub fn check(
     let mut rig_entries = 0usize;
     for vertex in &model.vertices {
         let index = slots::material_index(vertex.slots) as usize;
-        if index == 0 || model.emissive[index - 1].program[0] != PROGRAM_CROWD {
+        if index == 0 || model.emissive[index - 1].program[0] != Program::Crowd.lane() {
             continue;
         }
         let entry = &model.emissive[index - 1];

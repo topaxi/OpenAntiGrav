@@ -11,6 +11,7 @@
 //! `hull_colour::VITA_FAMILIES` from `psp2::build` and every colour is white again, no vertex
 //! carries the factor marker and the census names no material.
 
+use oag_mesh::mesh::material::encode::Program;
 use oag_mesh::mesh::rcs::psp2;
 
 const PACKAGE: &str = "data/extracted/vita/PCSF00007/base/PSP2/data.psarc";
@@ -138,7 +139,7 @@ fn the_raced_2048_craft_gives_tech_and_plastic_their_own_specular_exponent() {
     let rows: Vec<[f32; 3]> = model
         .emissive
         .iter()
-        .filter(|e| (e.program[0] - oag_mesh::mesh::PROGRAM_VITA_SHIP_PAINT).abs() < 0.1)
+        .filter(|e| (e.program[0] - Program::VitaShipPaint.lane()).abs() < 0.1)
         .map(|e| e.tint)
         .collect();
     assert!(rows.contains(&[1.0, 0.0, 0.0]), "paint row: {rows:?}");
@@ -206,8 +207,7 @@ fn the_hd_lineage_hull_draws_its_own_programs() {
             .emissive
             .iter()
             .position(|e| {
-                (e.program[0] - oag_mesh::mesh::PROGRAM_VITA_SHIP_PAINT).abs() < 0.1
-                    && e.tint == tint
+                (e.program[0] - Program::VitaShipPaint.lane()).abs() < 0.1 && e.tint == tint
             })
             .unwrap_or_else(|| panic!("no hull row {tint:?} in {:?}", model.emissive));
         let packed = u32::try_from(at + 1).unwrap();
@@ -274,8 +274,7 @@ fn the_matt_paint_and_the_detonator_hull_are_the_dull_program() {
             .emissive
             .iter()
             .position(|e| {
-                (e.program[0] - oag_mesh::mesh::PROGRAM_VITA_SHIP_PAINT).abs() < 0.1
-                    && e.tint == [0.0; 3]
+                (e.program[0] - Program::VitaShipPaint.lane()).abs() < 0.1 && e.tint == [0.0; 3]
             })
             .unwrap_or_else(|| panic!("{craft}: no dull row in {:?}", model.emissive));
         let packed = u32::try_from(dull + 1).unwrap();

@@ -74,7 +74,7 @@ pub fn is_masked(model: &Model, draw: &super::DrawCall) -> bool {
 /// base bound as the second picture, each such draw's vertices carrying their
 /// authored coordinate in `lightmap_texcoord` (the environment map overwrites
 /// `texcoord` every frame) and the glow-table entry whose
-/// [`super::PROGRAM_SHINE_MASK`] mode `shade.wesl` multiplies the picture by
+/// `Program::ShineMask` mode `shade.wesl` multiplies the picture by
 /// that texture's alpha under.
 pub fn mask(model: &mut Model, lightmaps: TextureSlots) {
     let masked = |slot: Option<usize>| {

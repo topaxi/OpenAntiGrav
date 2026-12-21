@@ -33,6 +33,7 @@ use oag_rcs::rcsmaterial::name_hash;
 use oag_rcs::rcsmodel::psp2::material::Material;
 
 use super::Report;
+use crate::mesh::material::{Material as Described, Surface, encode};
 use crate::mesh::rcs::{Textures, vertex_scroll};
 use crate::mesh::{AnimTrack, Emissive, ModelTexture, slots};
 
@@ -209,13 +210,14 @@ fn layer_of(material: &Material) -> Option<(Emissive, String, String)> {
     // `1.1448` and `19992.0` on the same shader.
     let rate = scalar(material, TIME_SCALER).unwrap_or(1.0);
     Some((
-        Emissive {
-            tint,
-            offset,
-            scale,
-            rate,
-            program: [0.0; 2],
-        },
+        encode::row(
+            &Described::of(Surface::AddPicture {
+                tint,
+                offset,
+                scale,
+            })
+            .at(rate),
+        ),
         emissive.to_string(),
         diffuse.to_string(),
     ))
@@ -259,6 +261,14 @@ fn scroll_of(material: &Material) -> Option<f32> {
     scalar(material, SPEED).filter(|r| r.is_finite() && *r != 0.0)
 }
 
+/// Whether the material file at `name` is the 5 by 5 flipbook's.
+pub(super) fn is_flipbook(name: &str) -> bool {
+    name.rsplit(['/', '\\']).next().is_some_and(|stem| {
+        stem.trim_suffix(".rcsmaterial")
+            .eq_ignore_ascii_case("fc07_lambert_alpha_uvanim_5x5colume")
+    })
+}
+
 /// The frame rate of a 5 by 5 flipbook: `fc07_lambert_alpha_uvanim_5x5colume` and its authored
 /// `frameRate`. Every fragment program of the file steps the sheet the same way
 /// (`docs/formats/2048-material-params.md`, "The flipbook"), so the stem names the law and the
@@ -266,9 +276,7 @@ fn scroll_of(material: &Material) -> Option<f32> {
 /// `frameRate`**: Omega ships the same names as GCN programs this reader does not decode, and its
 /// flipbook stays still.
 fn flipbook_of(material: &Material, textures: Textures<'_>) -> Option<f32> {
-    let stem = material.name.rsplit(['/', '\\']).next()?;
-    let stem = stem.trim_suffix(".rcsmaterial");
-    if !stem.eq_ignore_ascii_case("fc07_lambert_alpha_uvanim_5x5colume") {
+    if !is_flipbook(&material.name) {
         return None;
     }
     let rate = scalar(material, FRAME_RATE).filter(|r| r.is_finite() && *r != 0.0)?;

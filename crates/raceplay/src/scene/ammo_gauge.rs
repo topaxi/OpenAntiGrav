@@ -2,6 +2,7 @@
 //! [`crate::ammo_gauge`]'s.
 
 use super::*;
+use oag_mesh::mesh::material::encode::Program;
 
 impl super::Scene {
     /// Gives the player's hull this frame's `StandardColour` and `StandardBullets`.
@@ -10,12 +11,7 @@ impl super::Scene {
             return;
         };
         if let Some(hull) = self.ships.get(race.core.player_slot()) {
-            hull.write_program_glow(
-                queue,
-                oag_mesh::mesh::PROGRAM_BULLET_GAUGE,
-                shown.colour,
-                shown.fill,
-            );
+            hull.write_program_glow(queue, Program::BulletGauge, shown.colour, shown.fill);
         }
     }
 
@@ -26,12 +22,9 @@ impl super::Scene {
             return;
         };
         if let Some(hull) = self.ships.get(race.core.player_slot()) {
-            for (program, charge) in [
-                oag_mesh::mesh::PROGRAM_HULL_CHARGE_1,
-                oag_mesh::mesh::PROGRAM_HULL_CHARGE_2,
-            ]
-            .into_iter()
-            .zip(shown.charge)
+            for (program, charge) in [Program::HullCharge1, Program::HullCharge2]
+                .into_iter()
+                .zip(shown.charge)
             {
                 hull.write_program_glow(queue, program, [0.0; 3], charge);
             }

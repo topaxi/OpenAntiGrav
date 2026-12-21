@@ -18,7 +18,9 @@
 //!   its `R16F` (planar `w` or a radial distance) is unread.
 //! - **Sized like the scene**, and drawn over the same viewport rectangle.
 
+use crate::pipeline::{self, PassShape, desc::*};
 use oag_mesh::mesh::GpuVertex;
+use oag_mesh::mesh::{Blend, BlendFactor};
 
 /// The offset target's format: see the module doc.
 use oag_gpu::formats::DISTORTION_FORMAT as FORMAT;
@@ -60,76 +62,36 @@ impl Distort {
                 include_str!(concat!(env!("OUT_DIR"), "/distort.wgsl")).into(),
             ),
         });
-        let one = wgpu::BlendComponent {
-            src_factor: wgpu::BlendFactor::One,
-            dst_factor: wgpu::BlendFactor::One,
-            operation: wgpu::BlendOperation::Add,
-        };
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("psys distort"),
-            layout: Some(layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: std::mem::size_of::<GpuVertex>() as u64,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &[
-                        wgpu::VertexAttribute {
-                            format: wgpu::VertexFormat::Float32x3,
-                            offset: std::mem::offset_of!(GpuVertex, position) as u64,
-                            shader_location: 0,
-                        },
-                        wgpu::VertexAttribute {
-                            format: wgpu::VertexFormat::Float32x4,
-                            offset: std::mem::offset_of!(GpuVertex, colour) as u64,
-                            shader_location: 2,
-                        },
-                        wgpu::VertexAttribute {
-                            format: wgpu::VertexFormat::Float32x2,
-                            offset: std::mem::offset_of!(GpuVertex, texcoord) as u64,
-                            shader_location: 3,
-                        },
-                        super::SHIFT_ATTRIBUTES[0],
-                        super::SHIFT_ATTRIBUTES[1],
-                    ],
-                })],
-                compilation_options: Default::default(),
+        let constants = [("disc_lod_bias", f64::from(lod_bias))];
+        let pipeline = pipeline::lower(
+            PassShape {
+                sample_count,
+                ..PassShape::single(device, FORMAT)
             },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: FORMAT,
-                    blend: Some(wgpu::BlendState {
-                        color: one,
-                        alpha: one,
-                    }),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: wgpu::PipelineCompilationOptions {
-                    constants: &[("disc_lod_bias", f64::from(lod_bias))],
-                    ..Default::default()
+            layout,
+            &shader,
+            &Description {
+                label: "psys distort",
+                vertex: "vs_main",
+                fragment: "fs_main",
+                constants: &constants,
+                buffers: &[VertexBuffer {
+                    stride: std::mem::size_of::<GpuVertex>() as u64,
+                    attributes: &super::SURFACE_ATTRIBUTES,
+                }],
+                topology: Topology::TriangleList,
+                cull: Cull::None,
+                depth: Some(Depth::read(Compare::LessEqual)),
+                colour: Colour {
+                    format: ColourFormat::Distortion,
+                    // Offsets add up; see the module doc.
+                    blend: Some(Blend::same(BlendFactor::One, BlendFactor::One)),
+                    writes: Writes::Rgba,
                 },
-            }),
-            primitive: wgpu::PrimitiveState {
-                cull_mode: None,
-                ..Default::default()
+                velocity: pipeline::desc::Velocity::Absent,
+                multisampled: true,
             },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: oag_mesh_render::mesh_render::DEPTH_FORMAT,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: wgpu::MultisampleState {
-                count: sample_count,
-                ..Default::default()
-            },
-            multiview_mask: None,
-            cache: oag_gpu::driver_cache::handle(device).as_ref(),
-        });
+        );
         let vertices = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("psys distort vertices"),
             size: (MAX_VERTICES * std::mem::size_of::<GpuVertex>()) as u64,

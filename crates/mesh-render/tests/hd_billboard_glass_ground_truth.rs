@@ -11,8 +11,9 @@
 //! ```
 
 use crate::archive_cache;
+use oag_mesh::mesh::material::encode::Program;
 
-use oag_mesh::mesh::{self, PROGRAM_BILLBOARD, PROGRAM_BW_GLASS, slots};
+use oag_mesh::mesh::{self, slots};
 
 fn build(archive: &str, path: &str) -> Option<(mesh::Model, mesh::rcs::Report)> {
     let image = oag_testdata::image("hdfury-ps3-eu-dec.iso")?;
@@ -55,7 +56,7 @@ fn vineta_ks_billboards_multiply_their_glow_with_the_authored_scales() {
         return;
     };
     assert!(report.billboard_multiplied > 0, "{}", report.describe());
-    let layers = entries(&model, PROGRAM_BILLBOARD);
+    let layers = entries(&model, Program::Billboard.lane());
     // The harimau card (slot 330): u scale 1.5, v scale 1.0095, k 1.
     assert!(
         layers
@@ -76,7 +77,7 @@ fn tech_de_ras_stand_glass_multiplies_bwgradient_read_at_the_second_uvs() {
         return;
     };
     assert!(report.glass_bw_multiplied > 0, "{}", report.describe());
-    assert_eq!(entries(&model, PROGRAM_BW_GLASS).len(), 1);
+    assert_eq!(entries(&model, Program::BwGlass.lane()).len(), 1);
     let glass: Vec<_> = model
         .vertices
         .iter()
@@ -84,7 +85,7 @@ fn tech_de_ras_stand_glass_multiplies_bwgradient_read_at_the_second_uvs() {
             let i = slots::material_index(v.slots) as usize;
             v.slots & slots::ADD_SECOND != 0
                 && i > 0
-                && model.emissive[i - 1].program[0] == PROGRAM_BW_GLASS
+                && model.emissive[i - 1].program[0] == Program::BwGlass.lane()
         })
         .collect();
     assert!(!glass.is_empty());

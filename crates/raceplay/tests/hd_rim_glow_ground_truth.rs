@@ -15,6 +15,7 @@
 //! and the inline sphere these three share now reads a real, varying `Uv1`
 //! rather than the colour bytes behind it.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::path::{Path, PathBuf};
 
 use oag_mesh::mesh::{self, slots};
@@ -396,7 +397,7 @@ fn program_row(model: &mesh::Model, program: f32) -> Option<(usize, bool)> {
 
 /// The Detonator mine's two models run `detonator_mine_normal_alpha`, an unlit rim over
 /// `MineColour` and `MineBrightness` (`detonator-mine-material.md`, "The mine's fragment program"):
-/// each earns a `PROGRAM_MINE_RIM` entry its slot names, holding the authored colour and
+/// each earns a `Program::MineRim` entry its slot names, holding the authored colour and
 /// brightness, with the normal map bound third, the tangent frame carried and the draw naming
 /// its slot (a draw with no picture reads the shared row, which holds no normal map).
 #[test]
@@ -408,7 +409,7 @@ fn the_mine_models_earn_their_rim_program_with_a_bound_normal_map() {
         ("/data/weapons/mine_rita_spikes.vex", [0.329, 0.7275, 1.0]),
     ] {
         let model = build(&image, path);
-        let (row, named) = program_row(&model, mesh::PROGRAM_MINE_RIM)
+        let (row, named) = program_row(&model, Program::MineRim.lane())
             .unwrap_or_else(|| panic!("{path}: no mine rim entry"));
         assert!(named, "{path}: no slot names row {row}");
         let entry = model.emissive[row - 1];
@@ -442,7 +443,7 @@ fn the_mine_models_earn_their_rim_program_with_a_bound_normal_map() {
 }
 
 /// The bomb body and its equalisers run programs that patch a named colour and brightness pair:
-/// each earns a `PROGRAM_BOMB_TINT` entry holding the authored values.
+/// each earns a `Program::BombTint` entry holding the authored values.
 #[test]
 #[ignore = "needs a decrypted PS3 disc image in data/images"]
 fn the_bomb_body_and_equalisers_earn_their_tint_program() {
@@ -460,7 +461,7 @@ fn the_bomb_body_and_equalisers_earn_their_tint_program() {
         ),
     ] {
         let model = build(&image, path);
-        let (row, named) = program_row(&model, mesh::PROGRAM_BOMB_TINT)
+        let (row, named) = program_row(&model, Program::BombTint.lane())
             .unwrap_or_else(|| panic!("{path}: no bomb tint entry"));
         assert!(named, "{path}: no slot names row {row}");
         let entry = model.emissive[row - 1];
@@ -478,7 +479,7 @@ fn the_bomb_body_and_equalisers_earn_their_tint_program() {
 /// The Detonator hull's `detonator_bulletgaugesegments` declares `StandardBullets` in its vertex
 /// programs and `StandardColour`, `PowerBullets` and `PowerColour` in its fragment ones
 /// (`detonator-ammo-gauge.md`, "The segment program"): it, and nothing else on the hull, earns a
-/// `PROGRAM_BULLET_GAUGE` entry its slot names, holding the bind-time block (full, red), never the
+/// `Program::BulletGauge` entry its slot names, holding the bind-time block (full, red), never the
 /// material's authored `StandardColour`.
 #[test]
 #[ignore = "needs a decrypted PS3 disc image in data/images"]
@@ -488,10 +489,10 @@ fn the_detonator_hull_gauge_earns_its_segment_program() {
     let gauges = model
         .emissive
         .iter()
-        .filter(|e| e.program[0] == mesh::PROGRAM_BULLET_GAUGE)
+        .filter(|e| e.program[0] == Program::BulletGauge.lane())
         .count();
     assert_eq!(gauges, 1, "one gauge material on the hull");
-    let (row, named) = program_row(&model, mesh::PROGRAM_BULLET_GAUGE).expect("a gauge entry");
+    let (row, named) = program_row(&model, Program::BulletGauge.lane()).expect("a gauge entry");
     assert!(named, "no slot names row {row}");
     let entry = model.emissive[row - 1];
     assert_eq!(entry.tint, [1.0, 0.0, 0.0]);
@@ -507,7 +508,7 @@ fn the_detonator_hull_gauge_earns_its_segment_program() {
 fn the_detonator_hull_plasma_shells_earn_their_charge() {
     let Some(image) = image() else { return };
     let model = build(&image, "/data/ships/detonator/ship.vex");
-    for program in [mesh::PROGRAM_HULL_CHARGE_1, mesh::PROGRAM_HULL_CHARGE_2] {
+    for program in [Program::HullCharge1.lane(), Program::HullCharge2.lane()] {
         let shells = model
             .emissive
             .iter()
@@ -522,7 +523,7 @@ fn the_detonator_hull_plasma_shells_earn_their_charge() {
 
 /// The Detonator cannon bolt's `hd_detonator_cannonbolt_halo` runs its own program, block `@0x1b70`
 /// (`docs/rendering/hd-unlit-programs.md`, "The Detonator cannon bolt"): it earns a
-/// `PROGRAM_CANNON_BOLT` entry its slot names, holding the model's `fresnelBase` (`0.49874`), binds
+/// `Program::CannonBolt` entry its slot names, holding the model's `fresnelBase` (`0.49874`), binds
 /// the ring strip second, and its vertices carry both halves of the one `float4` attribute: `uv1`
 /// (`+0x0e`, unit 0's) as the coordinate and `uv0` (`+0x0a`, the ring strip's) as the second set.
 /// Vertex 0 of the chunk reads `uv0 (0.529, 0.990)`, `uv1 (0.500, -0.522)`.
@@ -531,7 +532,7 @@ fn the_detonator_hull_plasma_shells_earn_their_charge() {
 fn the_cannon_bolt_earns_its_ring_program_with_both_coordinate_pairs() {
     let Some(image) = image() else { return };
     let model = build(&image, "/data/weapons/detonator_cannonbolt.vex");
-    let (row, named) = program_row(&model, mesh::PROGRAM_CANNON_BOLT).expect("a bolt entry");
+    let (row, named) = program_row(&model, Program::CannonBolt.lane()).expect("a bolt entry");
     assert!(named, "no slot names row {row}");
     assert!((model.emissive[row - 1].offset - 0.49874).abs() < 1e-4);
     let slot = model

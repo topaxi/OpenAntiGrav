@@ -14,6 +14,7 @@ use oag_rcs::rcsmodel::{self, psp2};
 use oag_rcs::{program_key, rcsmaterial};
 
 use super::{Report, Textures, setup};
+use crate::mesh::Model;
 
 /// What a matcher did with a material it recognised.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -145,7 +146,8 @@ pub fn hd(blob: &[u8], textures: Textures<'_>) -> Result<(Vec<Material>, Report)
 
 /// 2048 and Omega: one `.rcsmodel` built as a race builds a circuit.
 ///
-/// Weighted by the submeshes shown: neither hidden nor a replaced crowd entity.
+/// Weighted by the submeshes shown: neither hidden nor a replaced crowd entity. The built
+/// [`Model`] comes back too, for a walk that pins what the build hands the renderer.
 ///
 /// # Errors
 ///
@@ -154,7 +156,7 @@ pub fn psp2(
     label: &str,
     blob: &[u8],
     textures: Textures<'_>,
-) -> Result<(Vec<Material>, super::psp2::Report)> {
+) -> Result<(Vec<Material>, super::psp2::Report, Model)> {
     let ps4 = psp2::is_ps4(blob);
     let (built, claims) = recorded(|| {
         super::psp2::build_circuit(
@@ -166,7 +168,7 @@ pub fn psp2(
             super::psp2::circuit_pads::HidePads::None,
         )
     });
-    let (_, report) = built?;
+    let (model, report) = built?;
     let decoded = psp2::parse(blob).map_err(|e| anyhow::anyhow!("{label}: {e}"))?;
     let materials = decoded
         .materials
@@ -191,5 +193,5 @@ pub fn psp2(
             }
         })
         .collect();
-    Ok((materials, report))
+    Ok((materials, report, model))
 }

@@ -15,12 +15,11 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::sync::Arc;
 
 use oag_mesh::mesh::rcs::{Tap, VITA_EDGE_KIND, VITA_SEA_KIND, VITA_WATER_KIND};
-use oag_mesh::mesh::{
-    Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, PROGRAM_WATER, Texels, slots,
-};
+use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -110,7 +109,7 @@ fn model(kind: f32, colour: f32, opacity: f32, map_alpha: u8, chain: [f32; 2]) -
             offset: opacity,
             scale: 250.0,
             rate: 0.0,
-            program: [PROGRAM_WATER, kind],
+            program: [Program::Water.lane(), kind],
         },
         entry(&tap, [0.0, 0.0]),
         entry(&none, [0.0, 0.0]),

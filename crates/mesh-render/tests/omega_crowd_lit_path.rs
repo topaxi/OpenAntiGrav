@@ -8,11 +8,10 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::sync::Arc;
 
-use oag_mesh::mesh::{
-    Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, PROGRAM_CROWD, Texels, slots,
-};
+use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -168,7 +167,7 @@ fn the_crowd_is_lit_by_shadowed_times_ambient_plus_light() {
     let encode = |linear: f32| (linear.clamp(0.0, 1.0).powf(1.0 / 2.2) * 255.0).round() as u8;
 
     let want = encode(albedo * SHADOWED * (AMBIENT + AMBIENT_COLOUR + SUN));
-    let crowd = at(&model(PROGRAM_CROWD, AMBIENT, SHADOWED));
+    let crowd = at(&model(Program::Crowd.lane(), AMBIENT, SHADOWED));
     for channel in &crowd[..3] {
         assert!(
             channel.abs_diff(want) <= 2,
@@ -183,13 +182,13 @@ fn the_crowd_is_lit_by_shadowed_times_ambient_plus_light() {
         "the generic reading {generic:?} is far brighter than the crowd's {crowd:?}"
     );
     // The factor is linear in `Shadowed` and `Ambient` is a term inside the bracket.
-    let double = at(&model(PROGRAM_CROWD, AMBIENT, 2.0 * SHADOWED));
+    let double = at(&model(Program::Crowd.lane(), AMBIENT, 2.0 * SHADOWED));
     let want_double = encode(albedo * 2.0 * SHADOWED * (AMBIENT + AMBIENT_COLOUR + SUN));
     assert!(
         double[0].abs_diff(want_double) <= 2,
         "{double:?} want {want_double}"
     );
-    let no_ambient = at(&model(PROGRAM_CROWD, 0.0, SHADOWED));
+    let no_ambient = at(&model(Program::Crowd.lane(), 0.0, SHADOWED));
     let want_none = encode(albedo * SHADOWED * (AMBIENT_COLOUR + SUN));
     assert!(
         no_ambient[0].abs_diff(want_none) <= 2,
@@ -200,7 +199,7 @@ fn the_crowd_is_lit_by_shadowed_times_ambient_plus_light() {
 /// A crowd sprite facing away from the sun (`N0 = -z`, the sun along `+z`) with a flat normal map
 /// and a tangent, its entry's `offset` `eye` (the eye frame).
 fn framed_model(eye: f32) -> Model {
-    let mut model = model(PROGRAM_CROWD, 0.0, 1.0);
+    let mut model = model(Program::Crowd.lane(), 0.0, 1.0);
     model.emissive[0].offset = eye;
     // Tangent `+x`, bitangent scale `+1`: bytes `2b - 1` give `(1, 0, 0)` and `w = 255`.
     let tangent = u32::from_le_bytes([255, 128, 128, 255]);

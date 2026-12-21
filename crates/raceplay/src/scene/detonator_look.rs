@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::detonator_look::{MinePart, bomb_constants, mine_constants, visualiser_constants};
+use oag_mesh::mesh::material::encode::Program;
 
 impl super::Scene {
     /// Steps every laid mine's music envelope for the race clock `seconds` (a clock already stepped is left as
@@ -62,12 +63,7 @@ impl super::Scene {
             ),
         ] {
             for drawable in pool.iter().take(bombs) {
-                drawable.write_program_glow(
-                    queue,
-                    oag_mesh::mesh::PROGRAM_BOMB_TINT,
-                    tint,
-                    brightness,
-                );
+                drawable.write_program_glow(queue, Program::BombTint, tint, brightness);
             }
         }
         let (ordinary, laid) = race.detonator_mine_looks();
@@ -78,15 +74,10 @@ impl super::Scene {
         for (index, (mine, envelope)) in laid.iter().zip(&envelopes).enumerate() {
             if let Some(drawable) = parts.mine_visualiser.get(index) {
                 let v = visualiser_constants(mine.live, &stage, envelope, self.music_level.get());
+                drawable.write_program_glow(queue, Program::Electricity, v.colour, v.master_volume);
                 drawable.write_program_glow(
                     queue,
-                    oag_mesh::mesh::PROGRAM_ELECTRICITY,
-                    v.colour,
-                    v.master_volume,
-                );
-                drawable.write_program_glow(
-                    queue,
-                    oag_mesh::mesh::PROGRAM_ELECTRICITY_AUDIO,
+                    Program::ElectricityAudio,
                     [v.pitch_volume, v.bass_hit, v.treble_hit],
                     v.pitch_offset,
                 );
@@ -101,7 +92,7 @@ impl super::Scene {
                 let constants = mine_constants(mine.live, part, &stage, envelope);
                 drawable.write_program_glow(
                     queue,
-                    oag_mesh::mesh::PROGRAM_MINE_RIM,
+                    Program::MineRim,
                     constants.colour,
                     constants.brightness,
                 );

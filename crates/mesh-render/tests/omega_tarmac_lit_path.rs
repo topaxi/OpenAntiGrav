@@ -9,11 +9,10 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::sync::Arc;
 
-use oag_mesh::mesh::{
-    Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, PROGRAM_TARMAC, Texels, slots,
-};
+use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Light, Scene, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -163,7 +162,7 @@ fn dirt_then_markings_are_laid_over_the_diffuse_by_their_own_alpha() {
     let blue = [0, 0, 255, 255];
     let clear = [0, 0, 0, 0];
     let road = |markings: &[[u8; 4]], dirt: &[[u8; 4]], mu: f32, du: f32| {
-        at(&model(PROGRAM_TARMAC, markings, dirt, mu, du))
+        at(&model(Program::Tarmac.lane(), markings, dirt, mu, du))
     };
     let asphalt = road(&[clear], &[clear], 0.5, 0.5);
     assert!(
@@ -193,10 +192,10 @@ fn dirt_then_markings_are_laid_over_the_diffuse_by_their_own_alpha() {
         "markings read the second texel at texcoord2.x = 0.75: {markings_second:?}"
     );
     // The entry's tint `y` is the dirt switch: at 0 the dirt is not drawn, the markings still are.
-    let mut no_dirt = model(PROGRAM_TARMAC, &[clear], &[red], 0.5, 0.5);
+    let mut no_dirt = model(Program::Tarmac.lane(), &[clear], &[red], 0.5, 0.5);
     no_dirt.emissive[0].tint = [0.0; 3];
     assert_eq!(at(&no_dirt), asphalt, "a dirt weight of 0 draws no dirt");
-    let mut marks_only = model(PROGRAM_TARMAC, &[blue], &[red], 0.5, 0.5);
+    let mut marks_only = model(Program::Tarmac.lane(), &[blue], &[red], 0.5, 0.5);
     marks_only.emissive[0].tint = [0.0; 3];
     let kept = at(&marks_only);
     assert!(
@@ -204,7 +203,7 @@ fn dirt_then_markings_are_laid_over_the_diffuse_by_their_own_alpha() {
         "the markings stay on: {kept:?}"
     );
     // The fourth binding is the road's `EmissiveTexture`, added after the light.
-    let mut glowing = model(PROGRAM_TARMAC, &[clear], &[clear], 0.5, 0.5);
+    let mut glowing = model(Program::Tarmac.lane(), &[clear], &[clear], 0.5, 0.5);
     glowing.wave_maps = vec![texture("emissive", &[blue])];
     glowing.emissive[0].tint = [1.0, 1.0, 0.0];
     let glow = at(&glowing);
@@ -237,7 +236,7 @@ fn the_shadow_light_factor_scales_the_prelit_term() {
     )
     .expect("requesting the device");
     let clear = [0, 0, 0, 0];
-    let mut road = model(PROGRAM_TARMAC, &[clear], &[clear], 0.5, 0.5);
+    let mut road = model(Program::Tarmac.lane(), &[clear], &[clear], 0.5, 0.5);
     road.lightmaps = vec![texture("atlas", &[[128, 128, 128, 255]])];
     for v in &mut road.vertices {
         v.slots |= slots::SECOND_IS_LIGHTMAP;

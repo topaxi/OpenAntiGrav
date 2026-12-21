@@ -16,6 +16,7 @@
 //! the three authored water colours.
 
 use crate::archive_cache;
+use oag_mesh::mesh::material::encode::Program as MeshProgram;
 
 use archive_cache::Reads;
 use oag_assets::Container;
@@ -117,7 +118,7 @@ fn the_sea_entry_carries_its_materials_reflectivity() {
         let seas: Vec<f32> = model
             .emissive
             .iter()
-            .filter(|entry| entry.program == [mesh::PROGRAM_WATER, 1.0])
+            .filter(|entry| entry.program == [MeshProgram::Water.lane(), 1.0])
             .map(|entry| entry.offset)
             .collect();
         assert!(!seas.is_empty(), "{circuit}: no sea entry");
