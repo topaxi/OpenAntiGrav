@@ -19,6 +19,10 @@ pub struct ZoneBattle {
     pub barrier_models: [&'static str; 2],
     /// What the player's boost stage counter wraps to past fourteen: `0` on HD, `1` on 2048.
     pub stage_wrap_to: u8,
+    /// The team-variant suffix every craft flies, whatever the pick ([`crate::TeamVariant`]):
+    /// Fury's nitro hull, the one that carries the outline material
+    /// (`docs/gameplay/race-modes.md`, "Zone Battle"). A team with no such variant keeps its own.
+    pub hull_variant: &'static str,
     /// The zone target a Racebox race runs to, the `ZONE TARGET` row's default.
     pub default_target: u16,
     /// The front-end file whose `NitroTarget` slider the `ZONE TARGET` row steps through, or

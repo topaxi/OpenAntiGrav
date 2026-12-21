@@ -39,12 +39,66 @@ pub struct Livery {
 #[must_use]
 pub fn fixed_row(title: &oag_title::Title, team: &str, mode: oag_race::Mode) -> bool {
     mode_fixes_the_hull(title, team, mode)
+        || mode_variant(title, team, mode).is_some()
         || (mode == oag_race::Mode::Eliminator && title.race.eliminator_skin.is_some())
 }
 
 fn mode_fixes_the_hull(title: &oag_title::Title, team: &str, mode: oag_race::Mode) -> bool {
     oag_livery::entry::own_craft(title.race.ships_for(team), mode)
         .is_some_and(|craft| !craft.flies_the_pick())
+}
+
+/// The one variant every craft of a `mode` race flies, where the mode narrows the row to it: a
+/// Zone Battle's, when `team`'s table has it. The original's Team Selection lists that model
+/// alone, unlocked whatever its `<Unlock>` rows say (`docs/gameplay/race-modes.md`,
+/// "Zone Battle").
+fn mode_variant(
+    title: &oag_title::Title,
+    team: &str,
+    mode: oag_race::Mode,
+) -> Option<&'static oag_title::TeamVariant> {
+    if mode != oag_race::Mode::ZoneBattle {
+        return None;
+    }
+    let suffix = title.race.zone_battle?.hull_variant;
+    title
+        .race
+        .team_variants_for(team)?
+        .variants
+        .iter()
+        .find(|variant| variant.suffix == suffix)
+}
+
+/// The RACE page's VARIANT choices for a `mode` race: `choices`, or the one the mode narrows
+/// them to, which hides the row.
+#[must_use]
+pub fn mode_choices(
+    title: &oag_title::Title,
+    team: &str,
+    mode: oag_race::Mode,
+    choices: Vec<menu::Choice>,
+) -> Vec<menu::Choice> {
+    match mode_variant(title, team, mode) {
+        Some(variant) => vec![menu::Choice::labelled(variant.suffix, variant.label)],
+        None => choices,
+    }
+}
+
+/// The hex grid's model cells for a `mode` race over the offered `variants`: the team's whole
+/// column with the rest padlocked, or in a mode that narrows the row, the offered cell alone.
+#[must_use]
+pub fn model_cells(
+    title: &oag_title::Title,
+    team: &Team,
+    variants: &[(String, String)],
+    mode: oag_race::Mode,
+) -> Vec<oag_ui_screens::picker::hd::hex::ModelCell> {
+    let join = title.race.join_for(&team.id);
+    let mut cells = team.hex_cells(join, variants.iter().map(|(id, _)| id.as_str()));
+    if mode_variant(title, &team.id, mode).is_some() {
+        cells.retain(|cell| cell.open);
+    }
+    cells
 }
 
 /// The rating bars Ship Select draws for a team in `mode`: the team's own, except where the title
@@ -190,6 +244,13 @@ pub fn ship_livery(
                     .get_or_id(oag_livery::entry::craft_label(mode))
                     .to_string(),
             )],
+        };
+    }
+    if let Some(variant) = mode_variant(title, team, mode) {
+        return Livery {
+            skinned: false,
+            skins: Vec::new(),
+            variants: vec![(variant.suffix.to_string(), variant.label.to_string())],
         };
     }
     let declared = details.map_or(&[][..], |team| team.skins.as_slice());

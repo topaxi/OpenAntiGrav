@@ -175,7 +175,8 @@ team's models by the screen's mode at `+0xf0`:
 
 - mode `0xe`: the model named `detonator` (`0x00252750`, then `0x00252bec`);
 - mode 6: `zone`;
-- modes 13 and 21: `nitro`;
+- modes 13 and 21: `nitro`, and the row's lock byte (`this+0xad4`) is stored `0` whatever the
+  `<Unlock>` check answered (**70**, decompile only);
 - otherwise: every model except `zone` and `detonator` (`0x00252760`-`0x0025278c`).
 
 The AI's variant draw in `Race_CreateAiRacer` (`0x00058e38`) skips `detonator` and `zone` too. So

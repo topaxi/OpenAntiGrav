@@ -2008,6 +2008,21 @@ disc's `DuelStats.xml`, parsed (`oag_tables::duel_stats`).
 
 - Eight craft fly the Zone Battle hull's handling at Venom on auto throttle. Each racer's zone
   grows by a tenth every 2 s of thrust; its engine target is the Zone ladder at its whole zones.
+- **Every craft flies its team's nitro hull (`<team>_n1`)** (2026-12-21). The original's Team
+  Selection keeps only the `nitro` model in modes 13 and 21 and clears its padlock:
+  `TeamSelection_CollectModelsForMode` (HD `0x002524e8`,
+  [detonator-hull.md](../ghidra/functions/ps3-hdfury-eu/detonator-hull.md), "Which craft entry, and
+  so which livery", confidence 80 for the filter, static), and an original Zone Battle on an empty
+  savedata flew `Feisar_n1`, a model locked there (the third Zone Battle capture,
+  [rpcs3-capture.md](../reverse-engineering/rpcs3-capture.md)). The same function keeps `zone`
+  alone in mode 6 and `detonator` alone in mode 14. Ours narrows Ship Select and the
+  RACE page's VARIANT row the same way, and applies the variant at load for a launch that skips
+  them (`--team`, a campaign cell). The disc's `Ships\Zone Battle` directory holds only
+  `handlingstats.xml`. **Omega: ported** (`an_omega_zone_battle_loads_its_own_files`: its grid
+  flies `_n1` but `Tigron`, which ships none); its own picker filter was not read. **2048: checked,
+  differs for its own craft** (`a_2048_zone_battle_loads_the_fury_packs_files`: a 2048-era grid
+  has no nitro variant and keeps its own); an HD-derived pick takes `_n1` by the same rule, its
+  picker filter not read.
 - A bar fills from perfect zones (550), perfect laps (700), barrel rolls (450) and speed pads
   (325), to 3,500. BOOST (`frac^2 * 8` zones, a Light Barrier dropped behind) is on the **fire
   binding** and ABSORB (`frac` of the energy back and a 5 s shield) on the absorb binding

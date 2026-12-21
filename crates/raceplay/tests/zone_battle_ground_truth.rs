@@ -321,6 +321,20 @@ fn check_spends_by_key(loaded: &race::Loaded) {
     assert_eq!(absorbed.bar, 0, "the absorb key spends the bar");
     assert!(absorbed.zone - before < 1.0, "and adds no zones");
     assert!(race.core.sim.world.ships[0].physics.shield_pickup_timer > 0.0);
+    let shell = race.shield_of(0);
+    assert!(shell.visible(), "ABSORB raises the hex shell");
+}
+
+/// Every craft, the player's included, flies its team's nitro hull.
+fn check_hulls(loaded: &race::Loaded) {
+    let teams = &loaded.setup.slot_teams;
+    // Omega's `Tigron` ships no `_n1` directory.
+    assert!(
+        teams
+            .iter()
+            .all(|team| team == "Tigron" || team.ends_with("_n1")),
+        "{teams:?}"
+    );
 }
 
 /// The names of the HUD models up now.
@@ -466,6 +480,7 @@ fn hd_zone_battle_rules_on_the_disc() {
     check_bar_effects(&loaded);
     check_bar_draws(&loaded);
     check_spends_by_key(&loaded);
+    check_hulls(&loaded);
     check_barrier_models(&loaded);
     check_zone_look(&loaded);
     check_the_load(&start(&loaded));
@@ -550,6 +565,11 @@ fn check_loads_elsewhere(name: &str, source: &std::path::Path, track: Option<&st
     assert!(models.shockwave.is_some(), "{name}: the shockwave");
     let race = start(&loaded);
     assert!(race.core.sim.zone_battle().is_some(), "{name}");
+    println!("{name}: grid {:?}", loaded.setup.slot_teams);
+    // Omega's default team is HD-era and ships a nitro hull; 2048's own craft has none.
+    if name == "Omega" {
+        check_hulls(&loaded);
+    }
     // Every bar effect the layout authors is loaded or named as absent, never silently lost.
     for widget in loaded.hud.layout.iter().flat_map(|l| &l.image_models) {
         let built = loaded

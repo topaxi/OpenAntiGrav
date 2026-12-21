@@ -3,7 +3,7 @@
 use anyhow::{Context, Result};
 use log::{error, info, warn};
 
-use crate::livery_row::gated_variant_choices;
+use crate::livery_row::{gated_variant_choices, mode_choices};
 use crate::render::{Renderer, VideoFormat};
 use crate::{boot, movie, settings};
 use oag_display::display;
@@ -590,25 +590,6 @@ impl Session {
     /// The Eliminator rule set the RULES row holds for the race now picked.
     fn rules_picked(&self) -> oag_title::eliminator::RuleSet {
         self.settings.race.eliminator_rules(self.race_mode())
-    }
-
-    /// Re-supplies the RACE page's own VARIANT row from the booted title's
-    /// [`oag_title::RaceDefaults::team_variants`], scoped to whichever team
-    /// `race.team` currently names. A no-op when the menus are not open or
-    /// nothing has loaded a shell yet - see [`Self::resupply_tracks_for_mode`].
-    pub(crate) fn resupply_race_variant(&mut self) {
-        let Some(shell) = &self.shell else { return };
-        let choices = gated_variant_choices(
-            shell.title,
-            &self.settings.race.team,
-            &shell.team_details,
-            &self.records,
-            &shell.model_gate,
-        );
-        queries::settle(&mut self.settings.race.variant, &choices);
-        if let Some(stage) = self.stack.menus_mut() {
-            stage.menu.supply(menu::ValueSource::RaceVariant, &choices);
-        }
     }
 
     /// The RACE page's START, and the join screen's: through the race box's own
@@ -1305,7 +1286,15 @@ impl Session {
             &shell.model_gate,
         );
         queries::settle(&mut self.settings.race.variant, &race_variants);
-        model.supply(menu::ValueSource::RaceVariant, &race_variants);
+        model.supply(
+            menu::ValueSource::RaceVariant,
+            &mode_choices(
+                shell.title,
+                &self.settings.race.team,
+                self.race_mode(),
+                race_variants,
+            ),
+        );
         // The booted title's own ladder, filtered to the rungs this build can
         // put a ship on. `None` means the title's per-team handling files have
         // not been read - Wipeout 2048 - and the caller keeps its own list
