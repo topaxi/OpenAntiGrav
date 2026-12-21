@@ -2,6 +2,7 @@ use super::super::draw::draw_list;
 use super::super::tests::{SAMPLE, context, strings};
 use super::*;
 use crate::Layout;
+use crate::Readout;
 
 const LEAN: f32 = 1.5;
 
@@ -84,7 +85,7 @@ fn the_y_term_is_drawn_as_zero() {
         steer_lean_follower: -0.7,
         ..Readout::blank()
     };
-    let [x, y] = offset(&swaying(), &readout);
+    let [x, y] = offset(&swaying(), readout.steer_lean_follower);
     assert_eq!(x, 10.5);
     assert_eq!(y, 0.0);
 }

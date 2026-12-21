@@ -132,6 +132,7 @@ fn the_report_names_both_kinds_of_absence() {
         bomb_tint_bound: 0,
         bullet_gauge_bound: 0,
         cannon_bolt_bound: 0,
+        hud_glow_bound: 0,
         hull_charge_bound: 0,
         mag_wave_bound: 0,
         mag_wave_unread: 0,

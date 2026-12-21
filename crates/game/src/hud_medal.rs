@@ -9,15 +9,15 @@
 //! sprite sheet: a trophy is a lit 3-D model that turns on its own `Anim Transform` (a spin
 //! about Y), which a baked quad cannot show.
 //!
-//! **Chosen, not measured:** the camera. The widget authors `ModelZ -87`, `RotX 0` and
-//! `RotY -0.5`, but the projection they sit in is unread, so the model is framed by the
-//! preview's orbit camera in the widget's rectangle, with `RotX` and `RotY` as its pitch and
-//! yaw. The spin is the file's own. Every other model sits at its own `ModelX/Y/Z`, turned by
-//! `RotX`/`RotY`, before a camera at the origin with the one-radian vertical field of view a
-//! menu's `<Mode3D>` takes (`crate::preview::mode3d_view_projection`), over the widget's
-//! rectangle.
+//! **Chosen, not measured:** the medals' framing. The widget authors `ModelZ -87`, `RotX 0` and
+//! `RotY -0.5`; a medal is framed by the preview's orbit camera in the widget's rectangle, with
+//! `RotX` and `RotY` as its pitch and yaw. The spin is the file's own. Every other model sits at
+//! its own `ModelX/Y/Z`, turned by `RotX`/`RotY`, before the widget's own camera: at the origin,
+//! one radian of vertical field of view over the widget's rectangle
+//! (`docs/ghidra/functions/ps3-hdfury-eu/zone-battle-hud-effects.md`, "The widget").
 
 use oag_core::math::{Mat4, Vec3, camera};
+use oag_hud::zone_battle::effects::ModelShown;
 use oag_hud::{DETONATOR_MEDAL_WIDGETS, ImageModel};
 use oag_mesh::mesh::Model;
 use oag_mesh::orbit::Orbit;
@@ -80,16 +80,25 @@ impl Medals {
         queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
-        shown: &[(&str, f32)],
+        shown: &[ModelShown],
         space: oag_display::space::Space,
         place: &dyn Fn([f32; 4]) -> [f32; 4],
         viewport: (f32, f32, f32, f32),
         target_size: (u32, u32),
     ) {
         for (widget, preview) in &mut self.shown {
-            let Some(&(_, seconds)) = shown.iter().find(|(name, _)| *name == widget.name) else {
+            let Some(model) = shown.iter().find(|model| model.name == widget.name) else {
                 continue;
             };
+            if let Some(look) = model.look {
+                let live = oag_mesh::mesh::rcs::hud_glow::Live {
+                    colour: look.colour,
+                    flow: look.flow,
+                    brightness: look.brightness,
+                    opacity: look.opacity,
+                };
+                preview.write_hud_glow(queue, &live, model.seconds);
+            }
             let rect = place(widget.rect);
             let medal = DETONATOR_MEDAL_WIDGETS
                 .iter()
@@ -114,7 +123,7 @@ impl Medals {
                 space,
                 rect,
                 pose,
-                seconds,
+                model.seconds,
             );
         }
     }

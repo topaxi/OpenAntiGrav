@@ -557,7 +557,7 @@ fn check_hulls(loaded: &race::Loaded) {
 fn shown(race: &race::Race) -> Vec<&'static str> {
     race.hud_models_shown()
         .into_iter()
-        .map(|(name, _)| name)
+        .map(|model| model.name)
         .collect()
 }
 
@@ -584,7 +584,34 @@ fn check_bar_effects(loaded: &race::Loaded) {
             "only the ABSORB end is mirrored: {}",
             widget.name
         );
+        use oag_mesh::mesh::material::Surface;
+        let gauges = model
+            .materials
+            .iter()
+            .filter(|m| matches!(m.surface, Surface::HudGauge { .. }))
+            .count();
+        let rays = model
+            .materials
+            .iter()
+            .filter(|m| matches!(m.surface, Surface::HudRays { .. }))
+            .count();
+        // The hex has a body and a rim of the rays' material.
+        let own_rays = widget.name.ends_with("Rays");
+        assert_eq!(
+            (gauges > 0, rays > 0),
+            (!own_rays, own_rays || widget.name == TRIGGER_MODEL),
+            "{}",
+            widget.name
+        );
         if !widget.additive {
+            // No `BlendMode`: the body lies over the HUD by its mask.
+            assert!(model.draws.is_empty());
+            assert!(model.transparent_draws.iter().all(|draw| {
+                draw.blend_state.is_some_and(|blend| {
+                    blend.colour.src == BlendFactor::SrcAlpha
+                        && blend.colour.dst == BlendFactor::OneMinusSrcAlpha
+                })
+            }));
             continue;
         }
         // Every batch adds, the glow body's at full weight and the ray material's by its alpha.
@@ -625,15 +652,38 @@ fn check_bar_effects(loaded: &race::Loaded) {
         shown(&race),
         [TRIGGER_MODEL, FULL_MODELS[0], FULL_MODELS[1]]
     );
-    for (button, effect) in [
-        (oag_gameplay::input::Button::Square, BOOST_MODELS),
-        (oag_gameplay::input::Button::Circle, ABSORB_MODELS),
+    use oag_hud::zone_battle::effects::{ABSORB_COLOUR, BOOST_COLOUR, FULL_COLOUR};
+    let look = race.hud_models_shown()[1].look.expect("the strip's look");
+    assert_eq!((look.colour, look.flow), (FULL_COLOUR, 2.0));
+    for (button, effect, colour) in [
+        (
+            oag_gameplay::input::Button::Square,
+            BOOST_MODELS,
+            BOOST_COLOUR,
+        ),
+        (
+            oag_gameplay::input::Button::Circle,
+            ABSORB_MODELS,
+            ABSORB_COLOUR,
+        ),
     ] {
         let mut race = start(loaded);
         past_the_grid(&mut race);
         set_bar(&mut race, 0, 1.0);
+        // The bar's drawn length eases up to a full one first.
+        for _ in 0..(3 * 60) {
+            set_bar(&mut race, 0, 1.0);
+            race.tick(&PlayerInputs::none());
+        }
         race.tick(&press(button));
+        race.tick(&PlayerInputs::none());
         assert_eq!(shown(&race), effect, "the spend's end lights");
+        assert!(
+            race.hud_models_shown()
+                .iter()
+                .all(|model| model.look.is_some_and(|look| look.colour == colour)),
+            "in its own colour"
+        );
         for _ in 0..(2 * 60) {
             race.tick(&PlayerInputs::none());
         }

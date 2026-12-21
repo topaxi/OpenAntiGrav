@@ -41,7 +41,7 @@ fn vertex(position: [f32; 3]) -> GpuVertex {
     }
 }
 
-fn texture(label: &str, rgba: [u8; 4]) -> Option<Arc<ModelTexture>> {
+pub(crate) fn texture(label: &str, rgba: [u8; 4]) -> Option<Arc<ModelTexture>> {
     Some(Arc::new(ModelTexture {
         label: label.into(),
         width: 1,
@@ -52,7 +52,7 @@ fn texture(label: &str, rgba: [u8; 4]) -> Option<Arc<ModelTexture>> {
     }))
 }
 
-fn model(wipe: u8, bars: u8, program: bool) -> Model {
+pub(crate) fn model(wipe: u8, bars: u8, program: bool) -> Model {
     Model {
         stray_looks: Vec::new(),
         looks: Vec::new(),
@@ -193,7 +193,12 @@ fn uniforms() -> Vec<u8> {
 }
 
 /// Draws the model once into a `SIZE`x`SIZE` target and reads the centre back.
-fn draw(device: &wgpu::Device, queue: &wgpu::Queue, model: &Model, scene: Scene) -> [u8; 4] {
+pub(crate) fn draw(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    model: &Model,
+    scene: Scene,
+) -> [u8; 4] {
     let built = mesh_render::build(
         device,
         queue,

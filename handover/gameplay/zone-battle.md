@@ -1,10 +1,10 @@
 ---
 status: ready-to-wire
 titles: [hd, 2048, omega]
-updated: 2026-12-21
-summary: "Zone Battle races on HD, Omega and 2048; AI bar law wired; open: effect colours, which shield shell, the gantry board"
-size: M (60)
-difficulty: medium (60)
+updated: 2026-12-22
+summary: "Zone Battle races on HD, Omega and 2048; effect colours and shell settled; open: the bar strip's slide and tint, the gantry board"
+size: S (70)
+difficulty: easy (70)
 ---
 
 # Zone Battle: wired, the look left
@@ -29,17 +29,14 @@ and the Racebox `ZONE TARGET` row. The AI's bar law, the rail switch and the `In
 
 **Chosen, not measured (each named in code):**
 - a cell's target is its `NitroElim*` per rung (cell to `g_GameState+0xee` unread);
-- the BOOST/ABSORB bar's fill shape and the board's per-row bars.
+- the board's per-row bars.
 
 **Not drawn or not wired, seen against `data/reference/hd-zone-battle/`:**
-- The HUD effects' material law (`nitrogauge_new`: `Colour`, `time`): the BOOST effect is cyan
-  and the ABSORB effect green in the frames, ours white; the full bar is flatter than frame 06
-  ([hd-hud.md](../../docs/formats/hd-hud.md#zone-battle)).
-- Which shell mode 13 raises. Ours raises the team's `shipshield` (`hexagonalshield_rich`),
-  teal and hexed as frame 11. `Data\Ships\Zone\shipshield` (`zonebattle_shield`, textures
-  under `ships/zone/zonebattletextures/`) has no located loader: the executable names only
-  `%s\%sshield.vex`, and which directory the craft carries in mode 13 is unread. The purple
-  arcs round the craft (frames 04 and 11) are not traced either.
+- The BOOST/ABSORB strip's own motion: read, ready to wire (Next Steps 1). Ours grows by the
+  fill with no easing, slide or tint.
+- The violet wash the magstrip arcs cast on the floor (frames 04 and 11) is fainter in ours. Those
+  arcs are the magstrip's, not this mode's, and ours draws them
+  ([magstrip-wake.md](../../docs/ghidra/functions/ps3-hdfury-eu/magstrip-wake.md)).
 - The end board's team badges.
 - Whether the original feeds `HUD_time_diff.xml` in this mode: ours draws it at a lap line.
 - 2048's Zone pad and Turbo posts (`ZONE_Pads`, `ZONE_Land`) are gated on `Mode::Zone` in
@@ -65,11 +62,10 @@ its pool slot about 1 s.
 
 ## Next Steps
 
-1. **Effect colour lane (opus).** `nitrogauge_new.rcsmaterial` fragment blocks
-   (`scripts/ps3-microcode.py fp-file`): #2 and #5 take `Colour` (`0x02ab9f07`), `time`
-   (`0x906b67ba`) and `0x0bccf172`/`0xe09f52a1`, take `RCP` of each `Colour` channel, and write
-   output alpha from the unit-0 mask's **first channel** (#1 and #2: `TEX H0.x/H1.x` then
-   `MOV H0.w`). Unread: which block the effect draws, the full law, and the CPU that binds
-   `Colour` and `time`. Check our draw uses that channel as alpha.
+1. **Bar strip (ready to wire).** Law, constants and tints:
+   [zone-battle-hud-effects.md](../../docs/ghidra/functions/ps3-hdfury-eu/zone-battle-hud-effects.md#the-update).
+   `oag_hud::zone_battle::effects::Effects` already steps the length and the slide, so what is left
+   is to hand them to `bar_halves` (`crates/hud/src/zone_battle.rs`) through the readout, with the
+   tint. Check against film 28 and frame 30.
 2. **Gantry board (ready to wire).** See the HD gantry thread. A shielded pass was measured
    2026-12-21 (`rpcs3-capture.md`, "A third look"): the law holds, the barrier stays, nothing charged.

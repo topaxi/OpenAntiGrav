@@ -38,6 +38,17 @@ pub fn safe_area_frame(frame: Frame, scale: f32, size: (f32, f32)) -> Frame {
     frame.into_placed(&placement)
 }
 
+/// `rect` slid by `slide`, then drawn at `scale` about the centre of a `size` grid
+/// ([`safe_area_frame`]).
+fn placed_rect(rect: [f32; 4], slide: [f32; 2], scale: f32, size: (f32, f32)) -> [f32; 4] {
+    [
+        (rect[0] + slide[0]) * scale + (1.0 - scale) * size.0 * 0.5,
+        (rect[1] + slide[1]) * scale + (1.0 - scale) * size.1 * 0.5,
+        rect[2] * scale,
+        rect[3] * scale,
+    ]
+}
+
 /// What `choice` does to a title's HUD in a camera view (`cockpit`: the internal one): whether
 /// the HUD is drawn, and whether bent (`oag_hud::concave`). `off` hides only where the title's
 /// options list it; `concave` bends on every title; `default` bends where the title's own default
@@ -442,17 +453,13 @@ impl Overlay {
         safe_area_frame(frame, self.safe_area_scale, self.space.size)
     }
 
-    /// `rect` (`[x, y, width, height]` of the layout's grid) where the safe area puts it.
+    /// `rect` (`[x, y, width, height]` of the layout's grid) where the drawn lean's sway
+    /// ([`oag_hud::sway`]) and the safe area put it: a model of the HUD is a widget of the
+    /// screen the sway moves, like every sprite.
     #[must_use]
-    pub fn place_rect(&self, rect: [f32; 4]) -> [f32; 4] {
-        let scale = self.safe_area_scale;
-        let size = self.space.size;
-        [
-            rect[0] * scale + (1.0 - scale) * size.0 * 0.5,
-            rect[1] * scale + (1.0 - scale) * size.1 * 0.5,
-            rect[2] * scale,
-            rect[3] * scale,
-        ]
+    pub fn place_rect(&self, rect: [f32; 4], lean_follower: f32) -> [f32; 4] {
+        let slide = oag_hud::sway::offset(self.art, lean_follower);
+        placed_rect(rect, slide, self.safe_area_scale, self.space.size)
     }
 
     /// The grid this HUD is authored in: the title's own, per `Assets::space`.
@@ -821,6 +828,23 @@ impl Overlay {
             self.skin
                 .overlay(device, queue, encoder, view, &frame.skin_text, viewport);
         }
+    }
+}
+
+#[cfg(test)]
+mod placed_rect_tests {
+    /// A HUD model slides with the drawn lean as the sprites under it do: HD's `-15` a unit,
+    /// inside its 90 % safe area.
+    #[test]
+    fn a_model_slides_with_the_hud() {
+        let hud = oag_hd::hud::ART;
+        let slide = oag_hud::sway::offset(hud, 1.0);
+        assert_eq!(slide, [-15.0, 0.0]);
+        let at =
+            |slide| super::placed_rect([100.0, 200.0, 40.0, 20.0], slide, 0.9, (1920.0, 1080.0));
+        let (still, slid) = (at([0.0; 2]), at(slide));
+        assert_eq!(slid[0], still[0] - 13.5);
+        assert_eq!(slid[1..], still[1..]);
     }
 }
 
