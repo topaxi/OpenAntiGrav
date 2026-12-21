@@ -463,8 +463,11 @@ copy per circuit, only submeshes whose authored rate is non-zero: Talon's Juncti
 Metropia, Modesto Heights and Ubermall 1 each, the four DLC Zone circuits 1 each: 273.
 
 **Shown moving (2026-12-21).** One frame pair per family at `--anim-seconds` 10.0 and 10.5, in the
-game and with `OAG_ONLY_MATERIAL=/<stem>.rcsmaterial` so that the change is the family's own (the
-same pose on the build without the clocks does not change). Command:
+game and with `OAG_ONLY_MATERIAL=/<stem>.rcsmaterial` so that the change is the family's own.
+Control: on the build without these 13 clocks the isolated pair is pixel-identical for every stem
+in the table but `mr_uvanimdiffusealphaemissive`, which already changed there (2,349 pixels, some
+other track it carries, not identified); its clock shows as a different picture at the same time
+(2,838 pixels at 10.0 s). Command:
 `oag-game data/extracted/vita/PCSF00007 --race --mode single_race --track 'Data\art\published\<circuit>.vex' --camera-pose=<pose> --camera-fov=45 --pvs false --anim-seconds=<t> --no-hud --ticks 0 --size 960x544 --screenshot out.png`
 (`--mode zone` for a Zone model). `--pvs false` because several poses are off the track.
 
@@ -474,7 +477,7 @@ same pose on the build without the clocks does not change). Command:
 | `outerstripeseffect` | as above | `665.107,-101.374,-387.510,-0.553,0.184,0.813,0.104,0.983,-0.152` | thin rails change brightness (faint) |
 | `scanlinetext` | as above | `93.021,22.063,-307.278,0.719,-0.243,0.651,0.180,0.970,0.163` | the lettering slides |
 | `cf_startbeam_glow` | as above | `-6.104,-43.724,-186.000,0.970,-0.243,0.000,0.243,0.970,0.000` | a glow moves along the thin beam (faint) |
-| `mr_uvanimdiffusealphaemissive` | `DLC1/environments/Moa_Therma/track` | `-3579.319,123.337,-2010.948,-0.211,-0.976,-0.060,0.977,-0.211,-0.013` | the stripe's edge streaks move (0.04 of a tile; faint) |
+| `mr_uvanimdiffusealphaemissive` | `DLC1/environments/Moa_Therma/track` | `-3579.319,123.337,-2010.948,-0.211,-0.976,-0.060,0.977,-0.211,-0.013` | the stripe's edge streaks move (0.04 of a tile; faint, and part of the change predates the clock) |
 | `dc_hologramsigns` | as above | `-618.298,37.991,-353.561,0.877,-0.466,0.119,0.462,0.885,0.063` | the chevrons sweep |
 | `dc_hologramstars` | as above | `596.480,140.546,23.592,0.384,-0.718,0.580,0.396,0.696,0.599` | the dots move (dim; best seen isolated) |
 | `fc01_emissive_simple_uscroll` | as above | `-647.539,537.276,918.641,-0.915,-0.243,-0.321,-0.229,0.970,-0.080` | the beam goes from lit to dark |
