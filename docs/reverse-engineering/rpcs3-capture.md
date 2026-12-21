@@ -1616,24 +1616,27 @@ PNGs that fail their CRC: check before indexing them (six grabs of one race were
 
 ### A third look: the gantry boards and a shielded pass (2026-12-21, `zone-battle-capture-3`)
 
-Talon's Junction, `hd-fury` profile (1920x1080, scale 100), private empty savedata, AI Novice; the player flew a `Feisar_n1`.
+Talon's Junction, `hd-fury` profile (1920x1080, scale 100, `Write Color Buffers` on: `rpcs3-used-config.txt` beside the frames), private
+empty savedata; Zone Battle with AI Novice (Zone has no AI), the player flew a `Feisar_n1`. PNGs 43 to 61 are cut from yuv420p x264 films
+(timing and shape, not colour); frame 62 is a lossless `grab_with_clock` still, taken with the HUD patch below.
 Frames 43 to 62, films, `clock.json` sidecars and four pass CSVs are in `data/reference/hd-zone-battle/`.
 Falsifiers were written before the first boot.
 
 **Shielded pass.** The bar is written to 2000, energy to 80, Circle absorbs (energy 100, bar 0, slot `+0x200` shield bit `0x10`), the two
 values are written again, and the craft is placed 40 units behind a live AI barrier (owner 0, not the player's index 7) at 150 units/s
-with cross held. Read through the pool at `*(*(S+0x3e4)+0x14)` (`S` as above) without pausing.
+with cross held (slot `+0x200` read `0x10` or `0x0` on every sample, never `0x800`, so the Autopilot was off). Read through the pool at `*(*(S+0x3e4)+0x14)` (`S` as above) without pausing.
 
 | Run | Closest sample | Energy | Bar | Zone | Barrier flags `+0x40` |
 | --- | ---: | --- | --- | --- | --- |
 | shielded 1 / 2 | 0.44 / 1.43 units | 80 to 80 | 2000 to 2000 | only the passive count | `0x9` on every sample, entry stays |
 | unshielded 1 / 2 | 3.20 / 1.44 units | 80 to 40 | 2000 to 980 | only the passive count | `0x9` to `0x89`, entry leaves the pool |
 
-**Verdict: the barrier stays and costs nothing (confirmed, two passes, two controls, one boot, confidence 90).** The flag `0x20` the
-disassembly reads on a shielded pass was never observed (samples are ~30 ms apart, so a flag cleared within a frame would be missed).
+**Verdict: the barrier stays and no energy, bar or zone is charged (seen on one boot: two passes, two controls, confidence 90).** The flag
+`0x20` the disassembly reads on a shielded pass was not seen; why is unread.
 Slot `+0x21c` read 5.0 on every sample while the HUD timer counted down (4.6, 4.4, 4.1), so it is not the countdown.
 Speed: the unshielded runs fall to 83 and, later, 80 units/s (the 1.0 s slow); shielded run 2 decays smoothly from 139 to 126 over the
-second after contact. Shielded run 1 has a sharp dip 0.9 s after contact with energy unchanged, cause unread (a wall is one reading).
+second after contact, so **no slow is seen on one clean run** (confidence 75). Shielded run 1 has a sharp dip 0.9 s after contact with
+energy unchanged, cause unread.
 
 **Gantry boards.** Method: a 30 fps x11grab film, a 12 Hz poll of the race phase (`manager+0x1970`, 1 countdown, 2 racing) and the frame
 clock (`*0x00936fd4+0xc4`, seconds of game time, which runs as slow as 0.4x wall time here), and the craft's pose held on the grid after
@@ -1645,15 +1648,19 @@ board after GO, so the clean takes stub `Hud_PrepareDraw` (`0x00084e08`: `li r3,
 | --- | --- | --- | ---: |
 | First board piece, ticks before release | **178** (one HUD-anchored take; a second, anchored on the poll, gives 182 to 194) | **139 to 145** (two HUD-anchored takes, one poll-anchored: 139) | 75 / 85 |
 | Board whole | 0 to 16 ticks before release | chevrons and side triangles animate through the countdown | 70 |
-| After GO | **the loop icon is held, no fade**, watched 20 game s; side triangles flash about every 88 ticks | **the chevrons stay**, side triangles keep flashing, watched 14 game s with the craft held | 80 (period 70, one take) |
+| After GO | **the loop icon is held, no fade**, watched 20 game s; side triangles recur every 87 +- 2 ticks (film autocorrelation peaks at 44, 87, 131, 174 frames at 1 game s per wall s) | **the chevrons stay**, side triangles keep flashing, watched 14 game s with the craft held | 80 (period 70, one take) |
 | Design | loop outline with a ship icon at the top | three chevrons between side triangles, its own board | 95 |
 
 Zone's 210-tick reading (an earlier thread) is **contradicted**; the measured onset is the countdown's own length (180).
+Both Zone numbers agree with what ours runs (`assembly_ticks` 180, `race_windows` in `crates/hd/src/lib.rs`, the 86-tick pre-lap loop):
+**hypothesis, confidence 60, the Zone board runs on the race manager's window like the circuit's board.** Not compared: ours was not
+rendered beside these frames, and the loop's brightness is original only.
 The loop's pixels read about `(98,148,157)` on a `(0,29,35)` face (frame 62, one still).
 Neither board is the circuit's 3-2-1-GO strip, and neither shows digits.
 
 **Traps.** `ZONE TARGET` and `RACE TYPE` survive a quit but not a reboot. The pause menu's cursor wraps: Restart Race is `up up`,
-Quit Race is `up`. `grab_with_clock`'s first world-clock read scans memory for about 20 s; a poll thread sharing the serve socket with a
+Quit Race is `up`. The mode 6 and 13 pause menus have no
+Pilot Assist row, so `session.restart_race()`'s five `down`s land on Quit Race. `grab_with_clock`'s first world-clock read scans memory for about 20 s; a poll thread sharing the serve socket with a
 pose-hold loop starves, so keep both light.
 
 ## The HD capture profile: 1920x1080 at scale 100, and no native overlays (2026-10-21, `hd-capture-profile`)

@@ -61,6 +61,7 @@ its pool slot about 1 s.
   stage off the boost counter there as on HD and 2048.
 - `craft+0x6960`, which turns a wall hit into a barrier-sized hit.
 - The global `0x009389b4` that gates the human barrier-hit bar loss.
+- The `0x20` flag a shielded pass should set on a barrier: not seen live (2026-12-21, sampled at about 30 ms).
 - `Zone_UpdateCraftClass` (`0x0006c600`) is Zone Battle's spend function. Rename it together
   with `crates/title/src/race/announcer.rs` and the five docs that cite it.
 

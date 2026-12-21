@@ -1319,8 +1319,8 @@ Player=right,right,right,right,right,cross"`, then `scripts/hd-countdown-frames.
 
 **Captured 2026-12-21** (`zone-battle-capture-3`,
 [rpcs3-capture.md](../reverse-engineering/rpcs3-capture.md), "A third look: the gantry boards and a shielded pass"): the Zone board's first
-piece shows 178 ticks before the release (180 is what ours runs), the loop is **held after GO with no fade** (ours fades to the arrow by about
-6 s), and side triangles flash about every 88 ticks. Zone Battle's board is three chevrons between side triangles, first seen 139 to 145 ticks
+piece shows 178 ticks before the release (180 is what ours runs), the loop is **held after GO with no fade** and side triangles recur every 87 +- 2
+ticks, which fits the race manager's 86-tick pre-lap window ours already applies to this board (hypothesis, 60; ours not rendered beside it). Zone Battle's board is three chevrons between side triangles, first seen 139 to 145 ticks
 before the release, and it too stays after GO. Omega and 2048: not measured live (HD only).
 
 **Zone Battle and Detonator: what their boards need.** The same chooser (`Adverts::mode_gantries` is a table by mode, selected only for `Mode::Zone`

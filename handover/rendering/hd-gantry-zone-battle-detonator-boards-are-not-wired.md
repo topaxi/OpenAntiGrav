@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd]
 updated: 2026-12-21
-summary: "Zone board onset and post-GO hold measured (ours fades, original holds); Zone Battle board measured, ready to wire"
+summary: "Zone board measured, agrees with ours on paper; Zone Battle board measured and ready to wire"
 categories: [rendering, gameplay]
 difficulty: medium (30)
 ---
@@ -23,11 +23,12 @@ panel was the Zone grade replacing the quad's albedo, not the model. See `docs/r
   `Mode::Zone` rule today and would become a table by mode id. Files: `321Go_HD_Zone_Battle.vex`,
   `321Go_HD_Detonator.vex`; both are loaded as a card the same way, and each probably needs its own check
   of which `DATA0N` copy is live (the game's own load order is last-wins, `data00` last).
-- **The Zone board's post-release behaviour is measured and ours differs**: the original holds the loop with side
-  triangles flashing (about every 88 ticks, one take) and never fades; ours runs on and fades to the arrow by about 6 s.
-  Ready to wire. Evidence: `docs/reverse-engineering/rpcs3-capture.md`, "A third look".
-- **Onset measured**: Zone's first piece 178 ticks before release (ours 180, fine); the 210-tick reading is gone.
-  Zone Battle's board (three chevrons, side triangles) starts 139 to 145 ticks before release and stays after GO.
+- **The Zone board's onset and after-GO behaviour are measured and agree with ours on paper**: first piece 178 ticks
+  before release (ours 180), loop held with side triangles every 87 +- 2 ticks (ours: `race_windows`, the 86-tick
+  pre-lap loop). Not compared by picture. Evidence: `docs/reverse-engineering/rpcs3-capture.md`, "A third look".
+- **Zone Battle's board is measured**: three chevrons and side triangles, first piece 139 to 145 ticks before release
+  (prediction: its first key sits about 35 to 41 frames into the asset's own timeline, unchecked), stays after GO;
+  its loop period is unmeasured (the craft drives away, only 14 game s held behind HUD or moving scenery).
 - **How the original keeps the board in a Zone race**: the Zone variant of the quad's material
   (`sign_emissive_glow`, block #7) samples no albedo. Ours switches the grade off for that quad (chosen,
   not measured, `ZONE_EXEMPT_RATE`). If the original selects the variant per chunk, the same per-material
@@ -38,7 +39,7 @@ panel was the Zone grade replacing the quad's albedo, not the model. See `docs/r
 
 ## Next Steps
 
-1. Wire the Zone board's post-release hold and side-triangle flashes (ready-to-wire; reference frames
-   `data/reference/hd-zone-battle/43` to `47`, `62`).
+1. Picture check only: render ours `--mode zone` at about 2.5 and 0.9 s before the release, at it and 14 s after,
+   against `data/reference/hd-zone-battle/43` to `46` and `62` (nothing to wire unless it differs).
 2. `Mode::ZoneBattle` exists: add its row to the chooser, check which `DATA0N` copy of
    `321Go_HD_Zone_Battle.vex` is live, and compare with frames `49` to `52`.
