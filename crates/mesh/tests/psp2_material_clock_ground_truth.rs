@@ -521,7 +521,10 @@ fn check_scroller(stem: &str, hexagon: bool) {
         }
         let at = draw.texture.expect("the multiply picture is bound");
         assert!(model.pad_masks[at].is_some(), "{stem}: no colour picture");
-        assert_eq!(model.wave_maps.get(at).is_some_and(Option::is_some), hexagon);
+        assert_eq!(
+            model.wave_maps.get(at).is_some_and(Option::is_some),
+            hexagon
+        );
     }
 }
 
