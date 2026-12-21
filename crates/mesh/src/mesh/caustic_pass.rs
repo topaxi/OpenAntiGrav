@@ -150,6 +150,8 @@ pub fn build(track: &Model) -> Option<Pass> {
         draws.push(DrawCall {
             range: first..indices.len() as u32,
             texture: None,
+            // The copied vertices carry the track's looks already written in.
+            look: Default::default(),
             ..flagged.draw.clone()
         });
         sources.push(source);

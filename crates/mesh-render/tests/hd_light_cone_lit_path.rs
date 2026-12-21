@@ -56,6 +56,7 @@ fn texture(label: &str, value: u8) -> Arc<ModelTexture> {
 /// A cone quad: `ramp` bound as the albedo, `noise` as the second texture.
 fn model(noise: u8, ramp: u8, entry: Material) -> Model {
     Model {
+        stray_looks: Vec::new(),
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),

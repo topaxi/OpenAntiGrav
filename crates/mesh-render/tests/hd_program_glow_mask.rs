@@ -77,6 +77,7 @@ fn texture(label: &str, rgba: [u8; 4]) -> Arc<ModelTexture> {
 /// the summand by itself on either path.
 fn model(glow: f32) -> Model {
     Model {
+        stray_looks: Vec::new(),
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),

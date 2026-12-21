@@ -22,17 +22,38 @@ pub fn lower(model: &mut Model) {
         transparent_draws,
         looks,
         material_slots,
+        stray_looks,
+        indices: model_indices,
         ..
     } = model;
     for (word, look) in material_slots.iter_mut().zip(looks.iter()) {
         *word |= look_bits(look);
     }
     let lists = [draws, alpha_tested_draws, transparent_draws];
-    for draw in lists.into_iter().flat_map(|list| list.iter_mut()) {
-        let Look {
-            index,
-            vertices: span,
-        } = std::mem::take(&mut draw.look);
+    let drawn = lists
+        .into_iter()
+        .flat_map(|list| list.iter_mut())
+        .map(|draw| {
+            // A pass that rebuilt the vertices or indices after the loader named the span
+            // leaves it on other vertices: such a pass lowers first.
+            debug_assert!(
+                draw.look.index == 0
+                    || usize::from(draw.look.index) <= looks.len()
+                        && model_indices[draw.range.start as usize..draw.range.end as usize]
+                            .iter()
+                            .all(|i| draw.look.vertices.contains(i)),
+                "a stale look: {:?} over indices {:?}",
+                draw.look,
+                draw.range
+            );
+            std::mem::take(&mut draw.look)
+        });
+    let taken: Vec<Look> = drawn.chain(std::mem::take(stray_looks)).collect();
+    for Look {
+        index,
+        vertices: span,
+    } in taken
+    {
         let Some(look) = index.checked_sub(1).and_then(|k| looks.get(usize::from(k))) else {
             continue;
         };
@@ -55,6 +76,7 @@ pub fn lowered(model: &Model) -> std::borrow::Cow<'_, Model> {
     ]
     .iter()
     .any(|list| list.iter().any(|d| d.look.index != 0))
+        || !model.stray_looks.is_empty()
     {
         let mut owned = model.clone();
         lower(&mut owned);

@@ -713,6 +713,9 @@ impl Scene {
             disc_lod_bias,
             early,
         } = args;
+        // The shine and caustic passes and the gantry copy the track's vertices before it is a
+        // drawable, so its looks go in first.
+        mesh_render::encode::lower(&mut track_model);
 
         // **Opened here, not by the caller.** Every drawable below shares this
         // `device`, so `mesh_render::build` parses `mesh.wgsl` once and reuses

@@ -108,7 +108,7 @@ fn the_sky_writes_its_fourth_byte_as_the_glow_mask() {
         coverage_draws_are_cutouts(&loaded.track_model);
         let sky = loaded.sky_model.as_ref().expect("the circuit's sky loads");
         assert!(sky.glow_from_program, "the sky's mask is its own program's");
-        sky.vertices[0].glow
+        oag_mesh_render::mesh_render::encode::lowered(sky).vertices[0].glow
     };
     assert_eq!(
         mask(

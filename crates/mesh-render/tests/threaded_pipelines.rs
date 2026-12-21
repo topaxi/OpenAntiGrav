@@ -27,6 +27,7 @@ fn quad() -> Model {
         depth_bias: 0.0,
     };
     Model {
+        stray_looks: Vec::new(),
         looks: Vec::new(),
         label: "threaded pipelines quad".to_string(),
         vertices: vec![

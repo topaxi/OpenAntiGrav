@@ -62,6 +62,7 @@ fn picture() -> Option<Arc<ModelTexture>> {
 
 fn model(program: bool, tint: [f32; 3], normal: [f32; 3]) -> Model {
     Model {
+        stray_looks: Vec::new(),
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),

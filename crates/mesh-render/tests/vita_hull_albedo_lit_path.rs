@@ -74,6 +74,7 @@ fn hull(grey: u8, colour: f32, sun_mask: f32) -> Model {
         vertex([0.0, 0.9, 0.5], colour, sun_mask),
     ];
     Model {
+        stray_looks: Vec::new(),
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),

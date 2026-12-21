@@ -65,6 +65,7 @@ fn vertex(position: [f32; 3]) -> GpuVertex {
 /// model's own alpha test.
 fn model(albedo: Arc<ModelTexture>, reference: Option<f32>) -> Model {
     Model {
+        stray_looks: Vec::new(),
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),

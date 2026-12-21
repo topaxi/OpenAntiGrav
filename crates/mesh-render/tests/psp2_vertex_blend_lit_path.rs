@@ -70,6 +70,7 @@ fn model(program: bool, second: &[[u8; 4]], u: f32, pairs: [[f32; 2]; 3]) -> Mod
         vertex([0.0, 0.9, 0.5], u, pairs[2]),
     ];
     Model {
+        stray_looks: Vec::new(),
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),

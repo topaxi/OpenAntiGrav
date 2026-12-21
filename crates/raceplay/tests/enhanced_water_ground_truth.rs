@@ -188,6 +188,7 @@ fn check_glint(model: &Model, sheets: usize) {
 /// The sea draws of `model`, each as the `section` that governs its node, after checking every
 /// one is laid as the open sea: its entry, its glow mask value and its three pictures.
 fn open_sea_sections(model: &Model, blob: &[u8], floor: f32) -> Vec<u8> {
+    let lowered = oag_mesh_render::mesh_render::encode::lowered(model);
     let nodes = oag_vex::vex::nodes(blob).expect("the node tree");
     let governing = oag_vex::pvs::governing_sections(blob, &nodes).expect("the sections");
     let size = |texture: Option<&std::sync::Arc<oag_mesh::mesh::ModelTexture>>| {
@@ -206,7 +207,7 @@ fn open_sea_sections(model: &Model, blob: &[u8], floor: f32) -> Vec<u8> {
             assert_eq!(size(model.pad_masks[slot].as_ref()), Some((64, 64)));
             assert_eq!(size(model.wave_maps[slot].as_ref()), Some((64, 64)));
             for &i in &model.indices[draw.range.start as usize..draw.range.end as usize] {
-                let vertex = &model.vertices[i as usize];
+                let vertex = &lowered.vertices[i as usize];
                 let entry = (vertex.slots >> slots::MATERIAL_SHIFT) as usize;
                 let entry = oag_mesh_render::mesh_render::encode::row(&model.materials[entry - 1]);
                 assert_eq!(entry.program, [Program::Water.lane(), vex_sea::SEA_KIND]);

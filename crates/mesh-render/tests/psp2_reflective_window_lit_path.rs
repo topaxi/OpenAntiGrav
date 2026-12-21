@@ -68,6 +68,7 @@ fn model(kind: Option<AddKind>, picture: [u8; 4], third: &[[u8; 4]], normal: [f3
         vertex([0.0, 0.9, 0.5], normal),
     ];
     Model {
+        stray_looks: Vec::new(),
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),

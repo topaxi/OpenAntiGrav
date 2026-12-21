@@ -123,11 +123,19 @@ pub fn split_refraction_target(model: &mut Model, model_blob: &[u8]) -> Split {
             part
         }),
     };
-    let leave = |d: &crate::mesh::DrawCall| !flag(&out, d);
-    model.draws.retain(leave);
-    model.alpha_tested_draws.retain(leave);
-    model.transparent_draws.retain(leave);
-    model.shine_draws.retain(leave);
+    let gone = |d: &mut crate::mesh::DrawCall| flag(&out, d);
+    // The meshes' vertices stay in the buffer, so their looks do too (`Model::stray_looks`).
+    for list in [
+        &mut model.draws,
+        &mut model.alpha_tested_draws,
+        &mut model.transparent_draws,
+    ] {
+        let looks: Vec<_> = list.extract_if(.., gone).map(|d| d.look).collect();
+        model
+            .stray_looks
+            .extend(looks.into_iter().filter(|look| look.index != 0));
+    }
+    model.shine_draws.retain(|d| !flag(&out, d));
     Split {
         out: out.iter().filter(|o| **o).count(),
         in_target: target.iter().filter(|o| **o).count(),
@@ -166,6 +174,18 @@ fn compact(model: &mut Model) {
             indices.push(*slot);
         }
         draw.range = first..u32::try_from(indices.len()).unwrap_or(u32::MAX);
+        // A draw's look names the vertices it emitted; a submesh shares none with another, so
+        // the kept ones are one block of the new buffer.
+        let span = draw.look.vertices.start as usize..draw.look.vertices.end as usize;
+        let kept = remap
+            .get(span)
+            .unwrap_or_default()
+            .iter()
+            .filter(|&&at| at != u32::MAX);
+        let (low, high) = kept.fold((u32::MAX, 0), |(low, high), &at| {
+            (low.min(at), high.max(at + 1))
+        });
+        draw.look.vertices = if low < high { low..high } else { 0..0 };
     }
     model.vertices = vertices;
     model.indices = indices;

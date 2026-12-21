@@ -21,15 +21,6 @@ The decision, the sketch and the proof rules are in
   sign in `sun_mask` (`crates/mesh/src/mesh/rcs.rs:625`, `factor_sun_mask`, read off
   `look.lighting.colour_factor`), which turns on whether the chunk has baked vertex light, a fact of
   the chunk, not the material.
-- **Open, the lead's call: three `.vex` glow writers are still in `oag-mesh`**. Pulse's and Pure's
-  batch glow (`crates/mesh/src/mesh.rs:931`, `glow::batch_value` from the batch's pass mask and the
-  texture's glow byte), the sky dome's mask (`mesh/sky_cube.rs:393`) and the `.vex` sea's stencil
-  value (`mesh/vex_sea.rs:99`). None is a `Material` look today; moving them means a `.vex` batch
-  look per draw. `check-material-encoding` matches the identifier `texel_glow`, not a `glow:` write,
-  so it does not hold these.
-- `crates/game/src/preview/psp2_scene.rs:203` (the selection screen's PS4 scene) ORs
-  `NO_AMBIENT`/`NO_SUN` into a lightmapped slot's vertices itself, outside `oag-mesh` and outside a
-  look; lowering ORs on top, so it draws the same.
 - `Program::lane` stays public for tests that inspect a lowered row's lanes (the ground-truth
   walks); the loaders, the race and the lit-path fixtures never call it.
 
@@ -159,6 +150,20 @@ ahead of the "not yet" on open choice 2:
   `psp2::refraction::clear` turns the glass's looks plain. Every pinned digest is unchanged; the
   rule in `check-material-encoding` now refuses any lighting bit, role bit or texel glow written in
   `oag-mesh`'s code.
+- **The `.vex` glow and the preview's light followed (2026-12-21)**: a Pulse or Pure batch's glow,
+  the sky dome's mask and the `.vex` sea's value are each a draw's look (`Glow::Constant`), and
+  `oag-game`'s PS4 card preview gives its atlas draws an unlit look instead of writing
+  `NO_AMBIENT`/`NO_SUN`. `check-material-encoding` scans `crates/game/src` too and refuses a
+  non-zero vertex glow written in `oag-mesh`. Draws a pass drops (`keep_nearest`, a merge's far
+  tiers, the refraction meshes left out of the main view) leave their looks in
+  `Model::stray_looks`, so the vertex buffer is the same whichever draws remain. Pulse's and
+  Pure's pinned digests are unchanged.
+- **A stale-span bug on main, fixed here**: `psp2::refraction_only::compact` rebuilt the
+  refraction target group's vertices after the loader named its looks' spans, so 2048's Vineta K
+  target lost its light bits (5,807 pixels at tick 900). `compact` now remaps each span; the
+  track lowers at the top of `Scene::new`, before the shine and caustic copies; the flyer's
+  `rebuild`/`reflect` and the card preview lower before they cut. `encode::lower` asserts in
+  debug builds that every index a draw names lies in its look's span.
 
 **3 landed (2026-12-21), ADR-0123 decision 1's line for a view**, branch `viewpass-3`:
 

@@ -107,7 +107,9 @@ becomes drawable, because it re-uploads the vertices every frame, and the mesh p
 at upload. Two things stay with the loader: the material index in the slot word (the row, from
 `Model::materials`), and the colour factor's sign in `sun_mask`, which turns on whether the chunk
 has baked vertex light. The `.vex` loaders' glow (Pulse's and Pure's batch glow from the pass mask,
-the sky dome, the sea) is not yet a look and is still written at load.
+the sky dome, the sea) is a look too. A pass that drops draws keeps their looks in
+`Model::stray_looks`, and a pass that rebuilds vertices lowers first: a look's span names vertices
+by position.
 
 ## One material per draw
 

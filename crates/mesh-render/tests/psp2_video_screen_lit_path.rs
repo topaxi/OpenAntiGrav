@@ -56,6 +56,7 @@ fn picture(label: &str, rows: &[[u8; 4]]) -> Option<Arc<ModelTexture>> {
 /// others. `scale` is the scroll rate.
 fn model(program: bool, scale: f32) -> Model {
     Model {
+        stray_looks: Vec::new(),
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),

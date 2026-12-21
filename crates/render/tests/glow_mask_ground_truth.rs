@@ -21,7 +21,8 @@ fn talons_junction_stamps_the_values_the_original_s_mask_holds() {
     let mut archives = oag_pulse::open(&image.display().to_string()).expect("archives");
     let name = r"Data\Environments\16_Track\track.vex";
     let blob = archives.read_name(name).expect("track.vex");
-    let model = mesh::build(name, &blob).expect("build");
+    let mut model = mesh::build(name, &blob).expect("build");
+    oag_mesh_render::mesh_render::encode::lower(&mut model);
 
     let stamps = |draws: &[mesh::DrawCall]| -> BTreeSet<u8> {
         draws
@@ -71,7 +72,8 @@ fn moa_therma_blended_meshes_are_ordered_by_view_depth_as_the_original_drew_them
     let mut archives = oag_pulse::open(&image.display().to_string()).expect("archives");
     let name = r"Data\Environments\03_Track\track.vex";
     let blob = archives.read_name(name).expect("track.vex");
-    let model = mesh::build(name, &blob).expect("build");
+    let mut model = mesh::build(name, &blob).expect("build");
+    oag_mesh_render::mesh_render::encode::lower(&mut model);
 
     let plane = [0.015_162_944, -0.107_353_21, -0.994_094_85, -161.343_75];
     let order = model

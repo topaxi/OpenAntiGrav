@@ -190,6 +190,8 @@ fn lerp_vertex(from: &GpuVertex, to: &GpuVertex, t: f32) -> GpuVertex {
 /// Rebuilds every draw's triangles through `cut`, which turns one triangle's
 /// polygon into the polygons that replace it.
 fn rebuild(model: &mut Model, cut: impl Fn(&Vec<GpuVertex>, &mut Vec<Vec<GpuVertex>>)) {
+    // A draw's look names the vertices it emitted, which the cut replaces: write it in first.
+    oag_mesh_render::mesh_render::encode::lower(model);
     let mut vertices = Vec::with_capacity(model.vertices.len());
     let mut indices = Vec::with_capacity(model.indices.len());
     let source = std::mem::take(&mut model.vertices);
@@ -246,6 +248,8 @@ pub struct Fade {
 /// One new alpha-blended draw per draw of the picture that has any triangle in
 /// the band, with the source draw's texture and (reversed) winding.
 pub fn reflect(model: &mut Model, fade: Fade) {
+    // The mirrored copies carry their source's look only once it is written in.
+    oag_mesh_render::mesh_render::encode::lower(model);
     let bottom = fade.edge_y - fade.depth;
     let mirrored = |v: &GpuVertex| {
         let mut out = *v;

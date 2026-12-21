@@ -68,6 +68,7 @@ fn model(
         vertex([0.0, 0.9, 0.5], [dirt_u, 0.5], [markings_u, 0.5]),
     ];
     Model {
+        stray_looks: Vec::new(),
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),

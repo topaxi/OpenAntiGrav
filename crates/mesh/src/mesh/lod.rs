@@ -440,7 +440,11 @@ impl super::Model {
             &mut self.alpha_tested_draws,
             &mut self.transparent_draws,
         ] {
-            list.retain(|draw| groups.shows_nearest(draw));
+            for draw in list.extract_if(.., |draw| !groups.shows_nearest(draw)) {
+                if draw.look.index != 0 {
+                    self.stray_looks.push(draw.look);
+                }
+            }
         }
     }
 }

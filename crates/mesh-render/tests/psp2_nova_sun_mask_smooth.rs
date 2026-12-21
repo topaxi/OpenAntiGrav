@@ -52,6 +52,7 @@ fn texture(label: &str, rgba: [u8; 4]) -> Arc<ModelTexture> {
 /// One large triangle at `z = 0.5`, a white albedo and no lightmap, each vertex carrying its `sun_mask`.
 fn model(sun_mask: [f32; 3], depth: [f32; 3]) -> Model {
     Model {
+        stray_looks: Vec::new(),
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),

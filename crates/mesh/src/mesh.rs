@@ -321,6 +321,10 @@ pub struct Model {
     /// vertex can carry a row from `materials` and bits from its look at once. Folding the looks
     /// into `materials` would add rows, spend the index range and change every digest.
     pub looks: Vec<material::Material>,
+    /// The looks of draws a pass dropped whose vertices stay in the buffer (a coarser LOD tier,
+    /// [`Self::keep_nearest`]): written in like a draw's, so the vertex buffer is the same
+    /// whichever draws remain.
+    pub stray_looks: Vec<Look>,
     /// The authored `LodGroup`s and which child each node sits under, for the
     /// per-frame switch - see [`LodGroups`]. Empty after
     /// [`Model::keep_nearest`].
@@ -362,6 +366,7 @@ impl Model {
         mesh_count: usize,
     ) -> Self {
         Self {
+            stray_looks: Vec::new(),
             label: label.to_string(),
             vertices,
             indices,
@@ -732,6 +737,7 @@ fn build_class(
     let mut vertices: Vec<GpuVertex> = Vec::new();
     let mut indices: Vec<u32> = Vec::new();
     let mut draws: Vec<DrawCall> = Vec::new();
+    let mut looks: Vec<material::Material> = Vec::new();
     let mut alpha_tested_draws: Vec<DrawCall> = Vec::new();
     let mut transparent_draws: Vec<DrawCall> = Vec::new();
     let mut shine_draws: Vec<DrawCall> = Vec::new();
@@ -934,7 +940,7 @@ fn build_class(
                         sun_mask: 1.0,
                         slots: crate::mesh::slots::batch(&batch),
                         specular_exponent: crate::mesh::DEFAULT_SPECULAR_EXPONENT,
-                        glow: glow::batch_value(&batch, material_texture, &glow_bytes),
+                        glow: 0.0,
                         texcoord2: [if road { ROAD_MARK } else { 0.0 }, 0.0],
                         tangent: 0,
                         depth_bias: f32::from(batch.depth_bias),
@@ -982,7 +988,18 @@ fn build_class(
                         // setter was not read.
                         .map(|c| bounds_matrix.map_or(c, |m| vex::transform_point(&m, c)));
                     let draw = DrawCall {
-                        look: Default::default(),
+                        // The batch's glow, one value for every vertex it emitted.
+                        look: Look::of(
+                            &mut looks,
+                            material::Material::of(material::Surface::Lit).glowing(
+                                material::Glow::Constant(glow::batch_value(
+                                    &batch,
+                                    material_texture,
+                                    &glow_bytes,
+                                )),
+                            ),
+                            base..vertices.len() as u32,
+                        ),
                         writes_depth: batch.blends_by_its_tag(),
                         range: first_index..last_index,
                         texture,
@@ -1089,12 +1106,13 @@ fn build_class(
         .max(0.001);
 
     let mut model = Model {
+        stray_looks: Vec::new(),
         anim_nodes,
         skin_binds: Vec::new(),
         // A PSP or PS2 material selects its textures and never adds one; the
         // additive glow is Wipeout HD's, and `mesh::rcs` fills this in.
         materials: Vec::new(),
-        looks: Vec::new(),
+        looks,
         label: label.to_string(),
         vertices,
         indices,
