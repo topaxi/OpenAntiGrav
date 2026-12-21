@@ -339,15 +339,10 @@ the green channel goes `231 -> 161` in the frame and `230 -> 192` in ours, so
 at 0) raises the six-cell sum, and one tile's shade at a vertex shared with a
 neighbouring tile is taken from an isolated tile; neither was separated.
 
-**The downloadable tiers share the picture and are not measured with it.** Their
-step is `(3, 2)` plus a grid offset, so `col + row` is even only when
-`dx + dy + x` is (grid 0's offset `(1, 1)` alternates with `x`). A 3 x 2 block of
-odd parity is not the hexagon around a lattice vertex, and the HD/Fury button
-class (`TouchCampaignHD_Item`) was not read, so its footprint is unknown. Ours
-draws the same hexagonal prism at the block's centre, as the flat art did: a
-stand-in for those tiers, not a measurement. A step of 3 columns also makes
-neighbouring tiles overlap (a hexagon is 4 columns wide); they are drawn far to
-near by row.
+**The downloadable tiers share the picture.** Their step is `(3, 2)` plus a grid offset and one row for an odd
+column ([frontend-campaign-map.md](frontend-campaign-map.md), "The odd-column row"), so every node has `col + row`
+even and a 3 x 2 block is the hexagon around a lattice vertex. A step of 3 columns makes neighbouring hexagons
+(4 columns wide) interlock, one row apart; ours draws them far to near by row.
 
 The glyph is drawn through the cells' shift on the `SP.xml` map ("The button's
 shape"); the downloadable tiers keep the disc's mode icon sprite over the face. The ring cells and
