@@ -270,7 +270,10 @@ impl RaceStage {
         viewport: (f32, f32, f32, f32),
         settings: race::ViewSettings<'_>,
         effects: race::WindowEffects<'_>,
+        // The right eye's target, when the frame is drawn in stereo ([`Self::stereo_wanted`]).
+        right_eye: Option<&wgpu::TextureView>,
     ) -> oag_present::perf::SceneStats {
+        let eyes = self.stereo_eyes();
         // The Zone stage grade, pointed at the zone the race has reached before
         // the frame is built - the same per-frame order `Zone_UpdateStage` runs
         // in on 2048, where it is called from the render update rather than the
@@ -304,22 +307,20 @@ impl RaceStage {
             );
         }
         // Stereo draws both eyes in command buffers of their own, as a split draws its views,
-        // and lays them into the scene target in the caller's encoder; the resolve and the HUD
-        // after it run once over the laid picture (`docs/rendering/stereo.md`, "Wired").
-        let views = (self.race.view_state().viewport_count(), false);
-        if let Some(eyes) = self.stereo.eyes(self.title, views) {
+        // each into a target of its own; the caller resolves and draws the HUD per eye
+        // (`docs/rendering/stereo.md`, "Wired").
+        if let Some((eyes, right)) = eyes.zip(right_eye) {
             let settings = race::ViewSettings {
                 camera_jitter: None,
                 ..settings
             };
-            let stats = eyes.render(
+            return eyes.render(
                 (scene, &self.race),
                 recording.gpu,
+                right,
                 viewport,
                 (settings, effects),
             );
-            eyes.lay(recording);
-            return stats;
         }
         // A split screen draws one scene per view, in command buffers of its own, so
         // the caller's encoder keeps only what the caller records after it: see
@@ -343,6 +344,18 @@ impl RaceStage {
         // same target; it composites at presentation resolution now - see
         // [`RaceStage::draw_hud`].
         scene.render(recording, &self.race, viewport, settings, effects)
+    }
+
+    /// Whether this frame draws the race as two eyes, so the caller needs a second target and
+    /// must call [`Self::render`] with it.
+    pub(crate) fn stereo_wanted(&mut self) -> bool {
+        self.stereo_eyes().is_some()
+    }
+
+    fn stereo_eyes(&mut self) -> Option<crate::stereo::Eyes> {
+        let windowed = self.race.windowed();
+        let views = (self.race.view_state().viewport_count(), windowed);
+        self.stereo.eyes(self.title, views)
     }
 
     /// Window `window`'s views of a multi-window race drawn into `view`: the one seat it holds
@@ -1080,6 +1093,8 @@ impl RaceStage {
                 // would encode nothing here anyway at `MotionBlur::Off`.
                 ..Default::default()
             },
+            // A warmup compiles pipelines, which stereo shares with mono.
+            None,
         );
         // The HUD's own pipelines still need warming, and still into `target`
         // even though the real frame now draws them into the presentation

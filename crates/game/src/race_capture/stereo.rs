@@ -5,21 +5,24 @@
 //! The capture loop takes the left eye as its first shot and the right eye as its second.
 
 use crate::stereo::{Eyes, Stereo};
+use oag_post::anaglyph::Anaglyph;
 use oag_present::perf::SceneStats;
-use oag_raceplay::{Encoding, Gpu, Race, Scene, ViewSettings, WindowEffects};
+use oag_raceplay::{Gpu, Race, Scene, ViewSettings, WindowEffects};
 use std::cell::{Cell, RefCell};
 
 /// A stereo capture's eyes, and what the left shot drew for the right shot that draws nothing
 /// new.
 pub(super) struct Shots {
-    eyes: RefCell<Eyes>,
+    eyes: Eyes,
+    anaglyph: RefCell<Option<Anaglyph>>,
     stats: Cell<SceneStats>,
 }
 
 impl Shots {
     pub(super) fn new(stereo: Stereo) -> Self {
         Self {
-            eyes: RefCell::new(Eyes::new(stereo)),
+            eyes: Eyes::new(stereo),
+            anaglyph: RefCell::new(None),
             stats: Cell::new(SceneStats::default()),
         }
     }
@@ -38,10 +41,13 @@ impl Shots {
                 motion_blur,
                 ..Default::default()
             };
-            let stats =
-                self.eyes
-                    .borrow_mut()
-                    .render((scene, race), left, viewport, (settings, effects));
+            let mut anaglyph = self.anaglyph.borrow_mut();
+            let anaglyph = anaglyph
+                .get_or_insert_with(|| Anaglyph::new(left.device, left.view.texture().format()));
+            let right = anaglyph.right_eye(left.device, left.view.texture());
+            let stats = self
+                .eyes
+                .render((scene, race), left, right, viewport, (settings, effects));
             self.stats.set(stats);
         }
         self.stats.get()
@@ -49,9 +55,10 @@ impl Shots {
 
     /// The right eye's target and view, for the second shot.
     pub(super) fn right(&self) -> oag_post::anaglyph::Eye {
-        self.eyes
+        self.anaglyph
             .borrow()
-            .right()
+            .as_ref()
+            .and_then(Anaglyph::right)
             .cloned()
             .expect("drawn at the first shot")
     }
@@ -78,10 +85,11 @@ impl Shots {
         (width, height): (u32, u32),
     ) -> anyhow::Result<Vec<u8>> {
         let mut encoder = left.device.create_command_encoder(&Default::default());
-        self.eyes.borrow().lay(Encoding {
-            gpu: left,
-            encoder: &mut encoder,
-        });
+        if let Some(anaglyph) = self.anaglyph.borrow().as_ref()
+            && let Some((_, right)) = anaglyph.right()
+        {
+            anaglyph.lay(left.device, &mut encoder, right, left.view, (width, height));
+        }
         crate::capture::read_back(left.device, left.queue, encoder, left_target, width, height)
     }
 }
