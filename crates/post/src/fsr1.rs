@@ -213,31 +213,14 @@ impl Fsr1 {
         });
         let target = format.remove_srgb_suffix();
         let pipeline = |label: &str, entry: &str| {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some(label),
-                layout: Some(&pipeline_layout),
-                vertex: wgpu::VertexState {
-                    module: &shader,
-                    entry_point: Some("vs_main"),
-                    buffers: &[],
-                    compilation_options: Default::default(),
-                },
-                fragment: Some(wgpu::FragmentState {
-                    module: &shader,
-                    entry_point: Some(entry),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: target,
-                        blend: None,
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })],
-                    compilation_options: Default::default(),
-                }),
-                primitive: wgpu::PrimitiveState::default(),
-                depth_stencil: None,
-                multisample: wgpu::MultisampleState::default(),
-                multiview_mask: None,
-                cache: oag_gpu::driver_cache::handle(device).as_ref(),
-            })
+            crate::pass::fullscreen_pipeline(
+                device,
+                &shader,
+                &pipeline_layout,
+                label,
+                entry,
+                crate::pass::replacing(target),
+            )
         };
 
         let constants = device.create_buffer(&wgpu::BufferDescriptor {

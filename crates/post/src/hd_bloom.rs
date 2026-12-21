@@ -1024,35 +1024,43 @@ impl Chain {
         );
     }
 
+    /// Builds the right stereo eye's adaptation lane, unless it is built: before the first
+    /// [`Self::run_eye`] for the right eye.
+    pub fn prepare_right_eye(&self, device: &wgpu::Device) {
+        let mut lane = self.right_eye.borrow_mut();
+        if lane.is_none() {
+            *lane = Some(Lane::new(
+                device,
+                &self.layout,
+                &self.sampler,
+                &self.sized.inputs,
+                None,
+            ));
+        }
+    }
+
     /// [`Self::run`] for a stereo eye: the left eye adapts in the window's lane, the right
-    /// in one of its own, so each eye keeps its exposure from frame to frame and neither steps
-    /// the other's (ADR-0129 decision 2). Call it once per eye per frame, each with its own
-    /// submission, as [`Self::run_view`] is.
-    #[allow(clippy::too_many_arguments)]
+    /// in one of its own ([`Self::prepare_right_eye`]), so each eye keeps its exposure from
+    /// frame to frame and neither steps the other's (ADR-0129 decision 2). Call it once per eye
+    /// per frame, each with its own submission, as [`Self::run_view`] is.
     pub fn run_eye(
         &self,
         queue: &dyn oag_gpu::writes::Writes,
-        device: &wgpu::Device,
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
         (origin, viewport): ((f32, f32), (u32, u32)),
         right: bool,
         timestamps: Option<ChainTimestamps<'_>>,
     ) {
-        if !right {
-            self.run(queue, encoder, view, origin, viewport, timestamps);
-            return;
-        }
-        let mut lane = self.right_eye.borrow_mut();
-        let lane = lane.get_or_insert_with(|| {
-            Lane::new(
-                device,
-                &self.layout,
-                &self.sampler,
-                &self.sized.inputs,
-                None,
-            )
-        });
+        let lane = self.right_eye.borrow();
+        let lane = match lane.as_ref() {
+            Some(lane) if right => lane,
+            _ => {
+                debug_assert!(!right, "the right eye's lane is prepared before it runs");
+                self.run(queue, encoder, view, origin, viewport, timestamps);
+                return;
+            }
+        };
         self.run_placed(
             queue,
             encoder,
