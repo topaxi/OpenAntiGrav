@@ -1332,6 +1332,43 @@ the sampler's address mode and LOD in the draw (the RenderDoc read above).
 - Omega, brightness: **checked, differs** (no movie ships).
 
 
+## The Zone screens (2026-12-21)
+
+A native circuit's `trackZone` model draws its video screens with
+`environments/shared/objectlibrary/materials/ZoneMaterials/zonefc01_video_emissive.rcsmaterial`,
+not the race model's `Fc01_video_emissive`. Read from the two files' technique tables in the v1.04
+patch `data2.psarc` (confidence 90, static; no Zone frame of the original). A technique record is
+`(name hash, ?, variant, vertex record, fragment record, ?)`, and each program record names its
+`GXP` at `+0x0c`:
+
+| Technique | Race screen's fragment | Zone screen's fragment |
+| --- | --- | --- |
+| `Directional` | #3: `t^2` under fog, reads `Texture1` and `fogColour` | #3, the same |
+| `ZoneMode2048` (scenery) | #33 / #59: the growing Scene paint, lit | **#35 / #62: word for word the race screen's #3** |
+| `ZoneTrack2048` (road) | #35 / #61: the growing Track paint, lit | #37 / #64: the growing Track paint, lit |
+
+`ZoneMode2048` is the slot every instance that is not `wohdtrack` draws with: `fc01_dummy`'s
+`ZoneMode2048` points at its #33, the growing Scene paint ([2048-zone-growing.md](../rendering/2048-zone-growing.md)).
+So a Zone screen is unlit, like the race one. `scripts/vita-usse.py disasm` of the Zone #35 is four
+words (`mad` pairs for the fog, one `mul`), identical to #3.
+
+Of the eighteen `zonematerials/` names on the Vita packages only this one is the counterpart of a
+material the unlit matcher names; the others are Zone families of their own (`Zone_Colour`, window
+gradients, pixel cubes), which this match does not touch.
+
+**Ours** (`is_vita_unlit_emissive`, `crates/mesh/src/mesh/rcs/psp2/vita_slots.rs`) matches the file
+name. Seen headless (960x544, `--mode zone --autopilot`): Mall tick 900, the window wall's changed
+pixels' mean RGB goes from 175,56,163 to 97,47,95; Tower tick 1500, a screen at `531,101` to
+`608,153` from 138,106,113 to 99,83,89. No original Zone frame: a native Zone event does not load in
+Vita3K ([2048-zone-composite.md](../rendering/2048-zone-composite.md), "Reaching a native Zone event
+in Vita3K").
+
+**Omega: checked, applies, not wired.** Its `zonefc01_video_emissive` (`data08.psarc`, `gcn_dump
+--summary`) has the same shape: the screen's pixel programs read `Texture1` and `fogColour` only,
+beside one growing Track program and no Scene one, where its race screen has both. Ours gates this
+law off on PS4 (so Omega's race screens take ambient and sun too) and passes Omega's `trackZone`
+over.
+
 ## The start beam is unlit (2026-12-16, `2048-start-beam`)
 
 **Claim (from play):** Queens Mall's start beam draws a one-pixel saturated red line with a white-pink core where the
