@@ -11,7 +11,7 @@ difficulty: hard (30)
 
 Naming: the originals call this mode `NitroBattle` and `NitroElim*`. In prose it is Zone Battle.
 
-Scout read, 2026-12-21. No code changed. No build run. Disc data read from
+Scout read and capture, 2026-12-21. No code changed. No build run. Disc data read from
 `data/extracted` only where stated.
 
 ## Open
@@ -78,13 +78,22 @@ Scout read, 2026-12-21. No code changed. No build run. Disc data read from
    - Cross-read 2048's `SPNitroRaceManager_Construct` `0x81182148` and `MPNitroRaceManager_Construct` `0x81161c74` (both named at 90 in `vita-2048-eu-v104/names.tsv`). Omega's `NitroRaceManager_ConstructTuning` is the third.
    - Confidence on the first split: 60.
 2. **Lane 2, wire (after lane 1).** Add `oag_race::Mode::ZoneBattle`, then the chooser and `campaign_tier` arm. Bound by determinism: `oag-race` and `oag-gameplay` are simulation crates (`docs/architecture/determinism.md`). Any change to order or arithmetic is a sim change, not a tweak.
-3. **Lane 3, capture.** RPCS3 only (shadPS4 race shots are untrusted). The menu path is in rpcs3-capture.md lines 1488-1491.
+3. ~~**Lane 3, capture.**~~ Done 2026-12-21: frames in `data/reference/hd-zone-battle/`, method and findings in [rpcs3-capture.md](../../docs/reverse-engineering/rpcs3-capture.md), "Zone Battle: the walk, the buttons and what a race shows".
 4. **Acceptance for lane 1:** each rule row (bar fill, spend, barrier drop, death, respawn) cites an address and a reader, with confidence on each row.
 5. **Acceptance for lane 2:** one race of `Mode::ZoneBattle` on HD in the front end, and the medal cell read as a place.
 
 Keep the AI bar behaviour (`AttackPercentage` and friends) as a separate opus lane.
 
-**Lane 3 acceptance (capture).** An RPCS3 frame set of a Zone Battle race on a named circuit, plus a `TTY.log` line `GetMode()==13`, both stored under `data/reference/`. Ours must show the same nitro bar and barrier draw at the same track position.
+**For lane 1 to explain** (one boot of HD, [rpcs3-capture.md](../../docs/reverse-engineering/rpcs3-capture.md), "Zone Battle: the walk..."; 2048's `DuelStats.xml` values in brackets, not yet tied by a reader):
+
+- BOOST (Triangle) at a full bar reads +8.0 and jumps the count by it (`MaxZoneIncrease` 8). ABSORB (Circle) reads +100.0 and gives a timed shield.
+- The count rises on its own, about 20 s per zone (`SecondsPerZone` 20).
+- A death costs 5.0 zones (`ZoneDecrease`) and the energy badge reads 0.
+- A hex barrier stands on the track (light barrier?). Its owner, trigger and damage are unread.
+- The winner ended at 30.0 in one race and at 29.0 in the next with target 30: the end condition needs reading.
+- The speed-class name and track palette climb with the count; standings carry a `PERFECT` column and loyalty.
+
+Lane 2 comparison shots: ours at the same track position still needs a craft pose per frame (none recorded).
 
 ## Shortest path per title
 
