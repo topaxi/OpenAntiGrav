@@ -26,6 +26,7 @@ impl Banks {
         team: Option<&str>,
         language: Option<&str>,
     ) {
+        self.speech_queue = Some(table.queue_ticks);
         let blob = match archives.read_name(table.bank) {
             Ok(blob) => blob,
             Err(e) => {
