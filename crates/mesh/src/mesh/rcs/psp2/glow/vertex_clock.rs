@@ -63,10 +63,7 @@ const LAWS: &[Law] = &[
     ),
     law(&["fc01_emissive_simple_uscroll"], Rate::One, Rate::Still),
     law(
-        &[
-            "mr_uvanim_em_alpha",
-            "jd_uvanim_emissivealphamultiply",
-        ],
+        &["mr_uvanim_em_alpha", "jd_uvanim_emissivealphamultiply"],
         Rate::Of(U_OFFSET),
         Rate::Of(V_OFFSET),
     ),

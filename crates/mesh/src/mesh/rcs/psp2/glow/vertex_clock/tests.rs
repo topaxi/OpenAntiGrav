@@ -40,10 +40,7 @@ fn a_literal_clock_scrolls_one_tile_a_second_on_the_axis_its_program_adds_it_to(
 #[test]
 fn a_uniform_clock_takes_the_material_s_own_rates() {
     let two = [("U_offest_per_second", -1.0), ("V_offest_per_second", 0.5)];
-    for stem in [
-        "mr_uvanim_em_alpha",
-        "jd_uvanim_emissivealphamultiply",
-    ] {
+    for stem in ["mr_uvanim_em_alpha", "jd_uvanim_emissivealphamultiply"] {
         assert_eq!(of(stem, &two), Some([-1.0, 0.5]), "{stem}");
     }
     assert_eq!(
