@@ -288,17 +288,26 @@ screen.
 
 ## Wired
 
-What the engine draws today (ADR-0129, lane 5b). Off by default; the menu rows
-and the other outputs are lane 5c's.
+What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
 
-- **Switch.** `OAG_STEREO=anaglyph` on `oag-game` (`crates/game/src/stereo.rs`),
-  with `OAG_STEREO_POWER` (`3D Power`, 0 to 100, default 100) and
-  `OAG_STEREO_SCREEN_MM` (default 900). It is read once, the first frame a race
-  is drawn, and logged at `info` with the pair it gives.
+- **Rows.** The DISPLAY page holds `3D MODE` (off), `3D POWER` (0 to 100 in steps
+  of 5, default 100), `3D OUTPUT` and `3D EYE ORDER`
+  (`settings::Stereo3d`, `[stereo]` in `settings.toml`), offered only where
+  `oag_title::Looks::stereo` holds a law (HD/Fury). On HD 02.30 or later the
+  first two take the disc's strings `3D` and `3D_STRENGTH`; before it they keep
+  ours, a departure. The range and defaults of the first two are 02.30's; the
+  other two are ours. A change applies on the next frame. The screen width has no
+  row: below 1.95 m the law's width factor is 1.
+- **Developer switches.** `OAG_STEREO` (`side-by-side`/`sbs`, `top-bottom`/`tb`,
+  `frame-packed`, `anaglyph`), `OAG_STEREO_POWER`, `OAG_STEREO_SCREEN_MM`
+  (default 900) and `OAG_STEREO_SWAP` each win over their row; `OAG_STEREO`
+  turns stereo on by itself. A headless capture reads the switches alone, so a
+  saved setting never changes a picture.
 - **Which titles.** The race camera's `base_a` and `base_b` are
   `oag_title::Looks::stereo` (`StereoLaw`), set on HD/Fury only. Pulse, Pure,
-  2048 and Omega carry `None`: a race there draws mono with a warning. An
-  opt-in law for them is open (chosen values, not measured).
+  2048 and Omega carry `None`: they get no row, draw mono, and a developer
+  switch warns. An opt-in law for them is open (chosen values, not measured).
+  2048 and Omega: checked, the same answer for both (no law, no row).
 - **The law.** `oag_raceplay::stereo::pair` is the 02.51 law above;
   `Eye::view` left-multiplies the view by a translation of `+A` (left eye) and
   `Eye::projection` the projection by a clip-space translation of `-B` (left
@@ -308,38 +317,52 @@ and the other outputs are lane 5c's.
   views in eye order, each with its own reflection, behind-glass and scene
   passes; the portal view, drawn before both, is the one target the plan shares
   (`FramePlan::eyes_keep_apart`). `Scene::render_stereo` records and submits
-  each eye apart, as a split records its views, so a buffer the left eye
-  writes is read before the right eye overwrites it. The view, projection and
-  camera position every pass reads see the eye through `RaceView::set_eye`; the
-  craft shadow ranking stays once a frame, as it is for a split.
+  each eye apart, as a split records its views. The view, projection and camera
+  position every pass reads see the eye through `RaceView::set_eye`; the craft
+  shadow ranking stays once a frame, as it is for a split.
 - **Per-eye state.** Each eye has its own camera history (motion blur, jitter
   phase: `motion::RIGHT_EYE_HISTORY`) and its own HD exposure lane
-  (`hd_bloom::Chain::run_eye`). The simulation steps once per frame; the
-  second eye advances nothing (`tests::stereo_eyes`, which holds the eyes equal
-  at power 0 with the blur and jitter on, and a mono capture equal to the left
-  eye at power 0 on HD's disc, AE 0).
-- **Anaglyph** (ours, chosen; HD 02.00's developer anaglyph mix is unread):
-  the left eye's red, the right eye's green and blue (`oag_post::anaglyph`),
-  laid over the left eye's picture.
+  (`hd_bloom::Chain::run_eye`). The right lane starts as a copy of the left one
+  (`Chain::prepare_right_eye`), so two equal eyes are equal from the first
+  stereo frame. The simulation steps once per frame (`tests::stereo_eyes`).
+- **Per-eye resolve.** The window draws the right eye into its own scene and
+  presentation targets (`oag_present::upscale`, `eyes.rs`), so FXAA, SMAA and
+  FSR 1 see one eye at a time (`upscale::eyes_tests`), then the HUD and menus
+  are drawn into each eye at the same place. No temporal upscaler and no jitter
+  run: each eye's depth and velocity are drawn over the other's, so `fsr3`
+  draws as FSR 1 and the `RECONSTRUCTION` row says so. The frame is not timed
+  for dynamic resolution.
+- **Outputs.** Anaglyph lays the right eye over the left (left eye red, right
+  eye green and blue, `oag_post::anaglyph`; ours, HD 02.00's developer mix is
+  unread). The packed outputs are only composed by the last pass
+  (`oag_display::stereo::Layout`): each eye is drawn at the full picture's size,
+  so its field of view and HUD layout are the mono ones, and squeezed into its
+  half. Frame-packed is two 1280x720 eyes with a 30-line gap (second eye at
+  line 750), letterboxed into any other window; whether it drives a real frame-packed
+  display is untested. A screen filter is skipped while packed (chosen: its
+  history would mix the eyes).
+- **Every other screen** (front end, loading, pause, results, movies) is one
+  picture drawn to both halves. The pointer and fingers map back through the
+  packing (`Session::to_canvas`; outside both halves they point at nothing).
+  Scripted touch steps in `--drive` are canvas coordinates. The `--race` load
+  screen is not packed, since no title is known yet.
 - **Capture.** `--screenshot` writes `<shot>-left.png` and `<shot>-right.png`,
-  each with the HUD at the same place, and the anaglyph as the shot.
-- **Window.** The eyes are laid into the scene target before the resolve, and
-  the resolve and HUD run once over the laid picture. For the HUD this equals
-  drawing it into each eye then laying, since alpha blending works per channel.
-  For the resolve it does not: FXAA, SMAA and FSR 1 detect edges on a luma that
-  mixes the left eye's red with the right eye's green and blue, so with one of
-  them on the window's picture differs from two eyes resolved apart (open, 5c's
-  per-eye resolve). The capture has no resolve and lays the eyes as drawn. In
-  stereo the window resolves spatially (no temporal upscaler and no jitter,
-  since each eye's depth and velocity are drawn over the other's) and the frame
-  is not timed for dynamic resolution.
-- **Refused.** A split screen, a race dealt across windows, a presented or
-  averaged capture: mono, with a warning.
-- **Open.** A temporal upscaler per eye; the window's anti-aliasing and
-  spatial upscale per eye; the side-by-side, top-bottom and
-  frame-packed outputs and the menu rows (5c); sights at depth (5d); Pulse and
-  Pure's glow over the HUD (`Scene::composite_bloom`) is one buffer the right
-  eye's frame overwrites, which matters only once those titles take a law.
+  each with the HUD at the same place, and the anaglyph as the shot, whatever
+  output is named. A photo mode shot keeps the left eye.
+- **Refused.** A split screen and a race dealt across windows draw mono with a
+  warning; a presented or averaged capture too.
+- **Checked** (2026-12-22, EU HD disc, pre-02.30): at `3D Power` 0 the two
+  halves of side-by-side, top-bottom and frame-packed are equal pixel for pixel
+  in the menu, race and pause, and differ at 100
+  (`drive_ground_truth::stereo`). With stereo off, window pictures of Pulse,
+  Pure, HD/Fury, Omega, 2048 and a split race equal the previous build's, and
+  the window's state hash equals the headless one with stereo off,
+  side-by-side and anaglyph.
+- **Open.** A temporal upscaler per eye; dynamic resolution under stereo;
+  sights at depth and the front end's own eye offset (5d); an opt-in law for
+  the other titles; stereo with split screen; Pulse and Pure's glow over the
+  HUD (`Scene::composite_bloom`) is one buffer the right eye's frame
+  overwrites, which matters only once those titles take a law.
 
 ## 02.51's eye law (read 2026-12-21)
 
