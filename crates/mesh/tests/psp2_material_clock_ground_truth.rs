@@ -14,7 +14,7 @@
 
 use std::path::Path;
 
-use oag_mesh::mesh::material::encode::{Program, is_program};
+use oag_mesh::mesh::material::{AddKind, Surface};
 use oag_mesh::mesh::rcs::psp2;
 use oag_mesh::mesh::{AnimTrack, slots};
 
@@ -131,11 +131,17 @@ fn cathedrals_scanline_sheets_scroll_at_their_authored_time_scaler() {
     let mut carried = 0usize;
     for vertex in &model.vertices {
         let index = slots::material_index(vertex.slots) as usize;
-        let Some(entry) = index.checked_sub(1).map(|i| &model.emissive[i]) else {
+        let Some(entry) = index.checked_sub(1).map(|i| &model.materials[i]) else {
             continue;
         };
-        if is_program(entry, Program::ScreenCell) && entry.scale != 0.0 {
-            played.insert(entry.scale.to_bits());
+        if let Surface::EmissiveAdd {
+            kind: AddKind::ScreenCell,
+            scroll,
+            ..
+        } = entry.surface
+            && scroll != 0.0
+        {
+            played.insert(scroll.to_bits());
             carried += 1;
         }
     }
