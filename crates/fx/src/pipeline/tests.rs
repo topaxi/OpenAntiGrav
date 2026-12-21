@@ -4,12 +4,16 @@ use oag_mesh::mesh::GpuVertex;
 
 use super::desc::{AttributeFormat, MESH_ATTRIBUTES, packed};
 
-/// The description names no GPU type, so a second backend could read it.
+/// The description names no GPU type, so a second backend could read it. Comments are left out:
+/// the ADR it cites has the backend's name in its file name.
 #[test]
 fn the_description_file_names_no_gpu_type() {
-    let source = include_str!("desc.rs");
-    assert!(source.contains("pub struct Description"));
-    assert!(!source.contains("wgpu"));
+    let code: String = include_str!("desc.rs")
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .collect();
+    assert!(code.contains("pub struct Description"));
+    assert!(!code.contains("wgpu"));
 }
 
 /// Every effect pipeline is made by [`super::lower`]: no other file in the crate asks the
