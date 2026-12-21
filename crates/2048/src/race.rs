@@ -215,32 +215,28 @@ pub const ZONE_STAGES: &oag_title::ZoneStages = &oag_title::ZoneStages {
 
 /// Wipeout 2048's Zone milestone announcer.
 ///
-/// **The bank-path gate was read, and settled on `speech_zone_NGP.bnk`.** The
-/// track-construction function's dispatch (`FUN_812b5890`, `FUN_812b0880` -
-/// `docs/ghidra/functions/vita-2048-eu-v104/zone-audio.md`) turns out to
-/// check which numbered *pack* the current circuit belongs to, `0` through
-/// `4`; `data/audio/sound/speech_zone_NGP.bnk` is what pack `0`'s branch
-/// opens, and [`DEFAULT_TRACK`] carries no DLC path prefix, so pack `0` -
-/// "no expansion pack" - is what a base-package circuit like Altima resolves
-/// to. `data/audio/DLC1/speech_zone.bnk` is the other live path this same
-/// dispatch reaches, for a track that does belong to a pack; this port does
-/// not select between the two per-circuit yet, the same one-value-per-title
-/// simplification [`SOUND_BANKS`]' own doc comment already accepts for
-/// `shipHD.bnk`.
-///
-/// **The milestone ladder is the same string-table evidence it always was.**
-/// Fifteen `zone_N` cues sit in the executable, `5` through `100`, the same
-/// numbers Wipeout HD's own `speech_zone.bnk` carries - and despite an
-/// exhaustive sweep of every reader of the Zone speech bank handle
-/// (`DAT_818c4df4`) in this pass, none of them turned out to be the function
-/// that walks this specific table. So this is on the same footing Pure's and
-/// HD's own ladders are: real data, no traced call site on *this* title's
-/// executable - not a step below them, a step *above* 2048's bank path used
-/// to be, which had no decompiled dispatch behind it at all until this pass.
+/// The bank is the one the track-load dispatch opens for a base circuit
+/// (`docs/ghidra/functions/vita-2048-eu-v104/zone-audio.md`; a pack circuit's
+/// `DLC1/speech_zone.bnk` is not selected, chosen). The lines are posted by
+/// `GameModeZoneRace_Update` (`0x812c4052`) off the table at `0x81524efc`, one
+/// zone after the number they name
+/// (`docs/ghidra/functions/vita-2048-eu-v104/gearbox.md`, "The class step's two
+/// sounds").
 pub const ZONE_ANNOUNCER: &oag_title::ZoneAnnouncer = &oag_title::ZoneAnnouncer {
     bank: r"Data\audio\sound\speech_zone_NGP.bnk",
     milestones: &[5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100],
+    // Also the tick every other cue of a 2048 race is walked on, which is unread
+    // for them: the streamed lines walk on the Vita's own.
     tick: oag_title::SequenceTick::Unknown,
+    // `zone_5` sits at record zone 6 of the table, through `zone_100` at 101.
+    post_offset: 1,
+    streams: Some(LINE_STREAMS),
+};
+
+/// The streamed files `speech_zone_NGP.bnk` names.
+const LINE_STREAMS: oag_title::LineStreams = oag_title::LineStreams {
+    folder: r"Data\audio\sound\streams\atrac",
+    fallback_language: "english",
 };
 
 /// Wipeout 2048's Zone speed-class step: the line and the one-shot
@@ -276,10 +272,7 @@ pub const ZONE_CLASS_ANNOUNCER: &oag_title::ZoneClassAnnouncer = &oag_title::Zon
         cue: "Ship_Gear_up_PirProto",
         tick: oag_title::SequenceTick::Vita,
     }),
-    streams: Some(oag_title::ZoneLineStreams {
-        folder: r"Data\audio\sound\streams\atrac",
-        fallback_language: "english",
-    }),
+    streams: Some(LINE_STREAMS),
 };
 
 /// Where this title keeps the **tuning** for the roster [`SHIP_DIR`] holds the
@@ -889,6 +882,8 @@ pub const STREAMED_SPEECH: &oag_title::StreamedSpeech = &oag_title::StreamedSpee
     bank: r"Data\audio\sound\Speech_NGP.bnk",
     streams: r"Data\audio\sound\streams\atrac",
     fallback_language: "english",
+    // 1.5 s and 5.0 s (`0x814c5ee4`).
+    queue_ticks: [90, 300],
     cues: &[
         ("PICKUP_ROCKETS", "NGP_PICKUP_Rockets"),
         ("PICKUP_MISSILE", "NGP_PICKUP_Missile"),
@@ -1221,6 +1216,7 @@ mod team_identity_tests {
 pub const COUNTDOWN_VOICE: &oag_title::CountdownVoice = &oag_title::CountdownVoice {
     eliminator_bank: r"Data\audio\sound\speech.bnk",
     zone_bank: ZONE_ANNOUNCER.bank,
+    zone_streams: Some(LINE_STREAMS),
     origin: oag_title::Origin::Chosen,
     tick: oag_title::SequenceTick::Vita,
     hashed: true,
@@ -1298,6 +1294,7 @@ pub const ZONE_BATTLE: &oag_title::zone_battle::ZoneBattle = &oag_title::zone_ba
         r"Data\Weapons\LightBarrier_New_Shockwave.vex",
     ],
     stage_wrap_to: 1,
+    hull_variant: "_n1",
     default_target: 30,
     target_slider: None,
 };

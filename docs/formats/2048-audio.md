@@ -80,8 +80,10 @@ pool of NUL-terminated ATRAC9 stream file names (`WOVO_FE_01.at9`, 61 of them in
 `speech_fe_NGP`, 83 in `Speech_NGP`, 52 in `speech_zone_NGP`) after a zero
 prefix. The speech is streamed from
 `data/audio/sound/streams/atrac/<language>/<name>.at9`, and `WOVO_FE_01.at9`
-exists there (24,676 bytes). `speech_zone_NGP` carries 1.2 MB of data after its
-names that is not PS-ADPCM either (not decoded here). So `Bank::parse` refuses
+exists there (24,676 bytes). `speech_zone_NGP` also carries 1.2 MB of 16-bit
+PCM after its names: the waveforms of its own `ready`, `go` and `HBEAT`, keyed
+by the ordinary key-on (`0x01`) with the descriptor's `0x80` flag, beside the
+`0x2d` stream key-ons. So `Bank::parse` refuses
 them with `Error::StreamNames { size, names }` instead of
 `PartialAdpcmBlock`, naming the cause, and no ADPCM decoder is ever pointed at a
 name pool (that would play noise). Pinned by

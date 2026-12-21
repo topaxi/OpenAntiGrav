@@ -478,6 +478,10 @@ pub const TITLE: &Title = &Title {
                 states: oag_title::adverts::MODE_BOARD_STATES,
             },
             oag_title::adverts::BoardStates {
+                board: "321Go_HD_Zone_Battle.vex",
+                states: oag_title::adverts::MODE_BOARD_STATES,
+            },
+            oag_title::adverts::BoardStates {
                 board: "321go_hd_detonator.vex",
                 states: oag_title::adverts::MODE_BOARD_STATES,
             },
@@ -486,6 +490,18 @@ pub const TITLE: &Title = &Title {
             oag_title::adverts::ModeGantry {
                 mode: oag_title::adverts::GantryMode::Zone,
                 entry: "/Data/Billboards/HD_Adverts/321Go/321Go_Zone.vex",
+                assembly_ticks: 180,
+                race_windows: true,
+            },
+            // Zone Battle's update runs `RaceManager_Update`
+            // (`docs/ghidra/functions/ps3-hdfury-eu/zone-battle-rules.md`,
+            // `SPZoneBattle_Update`), so its board is windowed like the others'; the
+            // asset's own keys put the first chevron 139 to 145 ticks before the
+            // release, as captured (`docs/rendering/start-gantry.md`, "Wipeout HD: the
+            // Zone Battle board"). Only `DATA00` ships it.
+            oag_title::adverts::ModeGantry {
+                mode: oag_title::adverts::GantryMode::ZoneBattle,
+                entry: "/Data/Billboards/HD_Adverts/321Go/321Go_HD_Zone_Battle.vex",
                 assembly_ticks: 180,
                 race_windows: true,
             },

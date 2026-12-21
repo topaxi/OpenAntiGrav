@@ -109,9 +109,9 @@ WORKER_FNS: dict[str, tuple[str, ...]] = {
     "crates/game/src/title_lists.rs": ("catalogue", "catalogue_of", "plugin_xml"),
     # `fetch_track`: the body of the `RaceJob::spawn` task.
     "crates/sound/src/race_music.rs": ("fetch_track",),
-    # `load_streamed_speech` and `read_stream`: from `banks_and_announcers`, inside the
-    # `race-banks` job (`raceplay/src/load/audio.rs`; the web's load already runs on a worker).
-    "crates/sound/src/sfx/streamed.rs": ("load_streamed_speech", "read_stream"),
+    # `load_streamed_speech`, `read_lines` and `read_stream`: from `banks_and_announcers`, inside
+    # the `race-banks` job (`raceplay/src/load/audio.rs`; the web's load already runs on a worker).
+    "crates/sound/src/sfx/streamed.rs": ("load_streamed_speech", "read_lines", "read_stream"),
 }
 
 BASELINE: dict[str, int] = {

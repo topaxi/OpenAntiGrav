@@ -186,6 +186,8 @@ pub const ZONE_ANNOUNCER: &oag_title::ZoneAnnouncer = &oag_title::ZoneAnnouncer 
     bank: r"Data\Sound\speech_zone.bnk",
     milestones: &[5, 10, 15, 20, 25, 30, 40, 50, 75, 100],
     tick: oag_title::SequenceTick::Unknown,
+    post_offset: 0,
+    streams: None,
 };
 
 /// The five models a Pure craft is built from, as leaf names under a team's own
@@ -587,6 +589,7 @@ pub const TEAM_IDENTITIES: oag_title::team::Roster = &[
 pub const COUNTDOWN_VOICE: &oag_title::CountdownVoice = &oag_title::CountdownVoice {
     eliminator_bank: r"Data\Sound\speech.bnk",
     zone_bank: ZONE_ANNOUNCER.bank,
+    zone_streams: None,
     origin: oag_title::Origin::Measured,
     tick: oag_title::SequenceTick::Unknown,
     hashed: false,

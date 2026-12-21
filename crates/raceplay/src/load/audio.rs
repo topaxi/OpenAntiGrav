@@ -297,7 +297,7 @@ pub(super) fn banks_and_announcers(
         None => race.sounds.speech,
     };
     if let Some(voice) = race.countdown_voice {
-        sounds.load_countdown(archives, speech, voice);
+        sounds.load_countdown(archives, speech, voice, language);
     }
     // What an event's Zone start adds beside its `go`, into the start `load_countdown` holds back.
     if mode == Mode::Zone
@@ -358,8 +358,12 @@ pub(super) fn banks_and_announcers(
     // Loaded regardless of mode, on the same terms `sounds` is: an announcer
     // with nothing to say (not Zone, or a title with no recovered ladder) is
     // an empty map.
-    let announcer =
-        oag_sound::sfx::Announcer::load(archives, race.zone_announcer, banks.cue_level_law.value);
+    let announcer = oag_sound::sfx::Announcer::load(
+        archives,
+        race.zone_announcer,
+        banks.cue_level_law.value,
+        language,
+    );
     report.extend(announcer.report.iter().cloned());
 
     // `announcer`'s sibling, keyed by stage instead of milestone.

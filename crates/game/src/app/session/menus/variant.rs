@@ -4,6 +4,11 @@
 //! Split out of `menus.rs` under the 1,000-line rule in
 //! `scripts/check-file-size.py`; a move, with no behaviour change.
 
+use oag_ui::menu;
+
+use super::super::queries;
+use crate::livery_row::{gated_variant_choices, mode_choices};
+
 /// Combines `team` with whichever variant `stored` names, for launching.
 ///
 /// Two different things a title's own axis can mean, so two different halves
@@ -55,6 +60,35 @@ pub(crate) fn combine_variant(
         ),
     };
     (team.to_string(), Some(stem), warning)
+}
+
+impl super::super::Session {
+    /// Re-supplies the RACE page's own VARIANT row from the booted title's
+    /// [`oag_title::RaceDefaults::team_variants`], scoped to whichever team
+    /// `race.team` currently names. A no-op when the menus are not open or
+    /// nothing has loaded a shell yet - see [`Self::resupply_tracks_for_mode`].
+    pub(crate) fn resupply_race_variant(&mut self) {
+        let Some(shell) = &self.shell else { return };
+        let choices = gated_variant_choices(
+            shell.title,
+            &self.settings.race.team,
+            &shell.team_details,
+            &self.records,
+            &shell.model_gate,
+        );
+        let offered = mode_choices(
+            shell.title,
+            &self.settings.race.team,
+            self.race_mode(),
+            choices.clone(),
+        );
+        // Not settled against the narrowed list: the stored pick stays the player's for the
+        // next mode.
+        queries::settle(&mut self.settings.race.variant, &choices);
+        if let Some(stage) = self.stack.menus_mut() {
+            stage.menu.supply(menu::ValueSource::RaceVariant, &offered);
+        }
+    }
 }
 
 #[cfg(test)]

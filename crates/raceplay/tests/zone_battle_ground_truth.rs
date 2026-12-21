@@ -154,7 +154,7 @@ fn check_boost(loaded: &race::Loaded) {
     past_the_grid(&mut race);
     set_bar(&mut race, 0, 0.894);
     let before = field(&race).rules.racers[0].zone;
-    race.tick(&press(oag_gameplay::input::Button::Triangle));
+    race.tick(&press(oag_gameplay::input::Button::Square));
     let after = field(&race);
     let gained = after.rules.racers[0].zone - before;
     assert!(
@@ -287,13 +287,56 @@ fn check_barrier_models(loaded: &race::Loaded) {
     past_the_grid(&mut race);
     assert_eq!(race.light_barrier_matrices().0.len(), 0);
     set_bar(&mut race, 0, 1.0);
-    race.tick(&press(oag_gameplay::input::Button::Triangle));
+    race.tick(&press(oag_gameplay::input::Button::Square));
     let (standing, blasting) = race.light_barrier_matrices();
     assert_eq!((standing.len(), blasting.len()), (1, 0));
 }
 
 /// Zone Battle wears Zone's look: Talon's Junction graded by `zonemode.effectsettings`, the
 /// stage starting at 1 and stepping with each of the player's boosts.
+/// BOOST and ABSORB through the path a window takes: the fire and absorb keys, `Controls`' own
+/// tick, the race. A pad's buttons reach the same snapshot bits (`oag_input::pad::map_button`).
+fn check_spends_by_key(loaded: &race::Loaded) {
+    use oag_input::Controls;
+    use winit::keyboard::Key;
+    let press_key = |race: &mut race::Race, key: &str| {
+        set_bar(race, 0, 1.0);
+        let mut controls = Controls::without_pad();
+        let idle = controls.player_snapshots();
+        race.tick(&idle);
+        controls.set_key(&Key::Character(key.into()), true);
+        let pressed = controls.player_snapshots();
+        let before = field(race).rules.racers[0].zone;
+        race.tick(&pressed);
+        (before, field(race).rules.racers[0])
+    };
+    let mut race = start(loaded);
+    past_the_grid(&mut race);
+    let (before, boosted) = press_key(&mut race, "c");
+    assert_eq!(boosted.bar, 0, "the fire key spends the bar");
+    assert!(boosted.zone - before >= 7.9, "{before} -> {}", boosted.zone);
+    let mut race = start(loaded);
+    past_the_grid(&mut race);
+    let (before, absorbed) = press_key(&mut race, "z");
+    assert_eq!(absorbed.bar, 0, "the absorb key spends the bar");
+    assert!(absorbed.zone - before < 1.0, "and adds no zones");
+    assert!(race.core.sim.world.ships[0].physics.shield_pickup_timer > 0.0);
+    let shell = race.shield_of(0);
+    assert!(shell.visible(), "ABSORB raises the hex shell");
+}
+
+/// Every craft, the player's included, flies its team's nitro hull.
+fn check_hulls(loaded: &race::Loaded) {
+    let teams = &loaded.setup.slot_teams;
+    // Omega's `Tigron` ships no `_n1` directory.
+    assert!(
+        teams
+            .iter()
+            .all(|team| team == "Tigron" || team.ends_with("_n1")),
+        "{teams:?}"
+    );
+}
+
 /// The names of the HUD models up now.
 fn shown(race: &race::Race) -> Vec<&'static str> {
     race.hud_models_shown()
@@ -367,7 +410,7 @@ fn check_bar_effects(loaded: &race::Loaded) {
         [TRIGGER_MODEL, FULL_MODELS[0], FULL_MODELS[1]]
     );
     for (button, effect) in [
-        (oag_gameplay::input::Button::Triangle, BOOST_MODELS),
+        (oag_gameplay::input::Button::Square, BOOST_MODELS),
         (oag_gameplay::input::Button::Circle, ABSORB_MODELS),
     ] {
         let mut race = start(loaded);
@@ -419,7 +462,7 @@ fn check_zone_look(loaded: &race::Loaded) {
     grade.follow_boosts(&field(&race).rules, 60.0, origin);
     assert_eq!(grade.blend().current, 1, "the counter starts at 1");
     set_bar(&mut race, 0, 1.0);
-    race.tick(&press(oag_gameplay::input::Button::Triangle));
+    race.tick(&press(oag_gameplay::input::Button::Square));
     assert!(
         grade.follow_boosts(&field(&race).rules, 60.0, origin),
         "a boost steps it"
@@ -436,6 +479,8 @@ fn hd_zone_battle_rules_on_the_disc() {
     };
     check_bar_effects(&loaded);
     check_bar_draws(&loaded);
+    check_spends_by_key(&loaded);
+    check_hulls(&loaded);
     check_barrier_models(&loaded);
     check_zone_look(&loaded);
     check_the_load(&start(&loaded));
@@ -520,6 +565,11 @@ fn check_loads_elsewhere(name: &str, source: &std::path::Path, track: Option<&st
     assert!(models.shockwave.is_some(), "{name}: the shockwave");
     let race = start(&loaded);
     assert!(race.core.sim.zone_battle().is_some(), "{name}");
+    println!("{name}: grid {:?}", loaded.setup.slot_teams);
+    // Omega's default team is HD-era and ships a nitro hull; 2048's own craft has none.
+    if name == "Omega" {
+        check_hulls(&loaded);
+    }
     // Every bar effect the layout authors is loaded or named as absent, never silently lost.
     for widget in loaded.hud.layout.iter().flat_map(|l| &l.image_models) {
         let built = loaded

@@ -82,7 +82,7 @@ fn the_start_plays_its_wwise_events_as_timelines() {
     let voice = race.countdown_voice.expect("Omega voices its start");
     assert!(voice.event_every_mode, "every mode plays the event pair");
     let mut banks = oag_sound::sfx::Banks::default();
-    banks.load_countdown(&mut archives, race.sounds.speech, voice);
+    banks.load_countdown(&mut archives, race.sounds.speech, voice, None);
     let line = |name: &str| {
         banks
             .report

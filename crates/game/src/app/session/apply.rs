@@ -1044,6 +1044,7 @@ impl Session {
                 // menu. See `Session::resupply_tracks_for_mode`.
                 self.resupply_tracks_for_mode();
                 self.resupply_eliminator_rules();
+                self.resupply_race_variant();
             }
             "race.class" => self.settings.race.class = text,
             // VARIANT's own list depends on which team this names - the

@@ -159,3 +159,42 @@ fn unlock_all_opens_all_seven() {
         ]
     );
 }
+
+/// A Zone Battle's row is `nitro` alone, unlocked on a fresh profile, drawn as fixed with its one
+/// open hex cell, and the RACE page's VARIANT row is narrowed to it. Other modes keep theirs.
+#[test]
+fn a_zone_battle_offers_nitro_alone_whatever_the_profile_has() {
+    let teams = catalogue::teams(XML);
+    let livery = |mode| {
+        ship_livery(
+            T,
+            "Feisar",
+            teams.first(),
+            &oag_ui::language::StringTable::default(),
+            &Store::default(),
+            &gate(),
+            mode,
+        )
+    };
+    let zone_battle = livery(oag_race::Mode::ZoneBattle);
+    assert_eq!(
+        zone_battle.variants,
+        [("_n1".to_string(), "Fury Nitro".to_string())]
+    );
+    assert!(fixed_row(T, "Feisar", oag_race::Mode::ZoneBattle));
+    let cells = model_cells(
+        T,
+        &teams[0],
+        &zone_battle.variants,
+        oag_race::Mode::ZoneBattle,
+    );
+    assert_eq!(cells.len(), 1);
+    assert!(cells[0].open);
+    let narrowed = mode_choices(T, "Feisar", oag_race::Mode::ZoneBattle, Vec::new());
+    assert_eq!(narrowed.len(), 1);
+    assert_eq!(narrowed[0].value, "_n1");
+
+    let race = livery(oag_race::Mode::TimeTrial);
+    assert_eq!(race.variants.len(), 2, "concept1 and normal");
+    assert!(!fixed_row(T, "Feisar", oag_race::Mode::TimeTrial));
+}

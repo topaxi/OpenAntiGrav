@@ -597,17 +597,16 @@ pub const DETONATOR_HANDLING: oag_title::zone_handling::ZoneHandling =
 
 /// Wipeout HD/Fury's Zone milestone announcer.
 ///
-/// `Data\Sound\speech_zone.bnk` names fifteen numbered cues -
-/// every five zones to 50, then every ten to 100 - a third ladder, not Pulse's
-/// or Pure's re-read. It also carries a `ready`/`321_GO`/`go` countdown set and
-/// the fourteen `MR_*` speed-class lines [`ZONE_CLASS_ANNOUNCER`] wires - see
+/// `Data\Sound\speech_zone.bnk` names fifteen numbered cues, every five zones to
+/// 50, then every ten to 100: a third ladder, no call site read. It has `ready`/`go` and
+/// the `MR_*` lines [`ZONE_CLASS_ANNOUNCER`] wires, see
 /// `docs/formats/psp-audio.md#speech_zonebnk-names-the-zone-announcer-one-ladder-per-title`.
-/// No call site is read on this executable, the same standing
-/// [`oag_title::ZoneCraft`] and [`oag_title::ZoneCircuit`] have here.
 pub const ZONE_ANNOUNCER: &oag_title::ZoneAnnouncer = &oag_title::ZoneAnnouncer {
     bank: r"Data\Sound\speech_zone.bnk",
     milestones: &[5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100],
     tick: oag_title::SequenceTick::Ps3,
+    post_offset: 0,
+    streams: None,
 };
 
 /// Wipeout HD/Fury's Zone **speed-class** announcer - the voice line called
@@ -1346,6 +1345,7 @@ pub const TEAM_IDENTITIES: oag_title::team::Roster = &[
 pub const COUNTDOWN_VOICE: &oag_title::CountdownVoice = &oag_title::CountdownVoice {
     eliminator_bank: r"Data\Sound\speech.bnk",
     zone_bank: ZONE_ANNOUNCER.bank,
+    zone_streams: None,
     origin: oag_title::Origin::InheritedFrom("Wipeout Pulse"),
     tick: oag_title::SequenceTick::Ps3,
     hashed: false,

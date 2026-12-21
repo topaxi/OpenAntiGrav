@@ -904,6 +904,7 @@ mod team_identity_tests {
 pub const COUNTDOWN_VOICE: &oag_title::CountdownVoice = &oag_title::CountdownVoice {
     eliminator_bank: r"Data\audio\sound\speech.bnk",
     zone_bank: r"Data\audio\sound\speech.bnk",
+    zone_streams: None,
     origin: oag_title::Origin::Chosen,
     tick: oag_title::SequenceTick::Unknown,
     hashed: false,
@@ -976,6 +977,7 @@ pub const ZONE_BATTLE: &oag_title::zone_battle::ZoneBattle = &oag_title::zone_ba
         r"Data\Weapons\LightBarrier_New_Shockwave.vex",
     ],
     stage_wrap_to: 0,
+    hull_variant: "_n1",
     default_target: 30,
     // HD's Racebox, which Omega ships (`NitroTarget`, `default="30"`).
     target_slider: Some(r"Data\Plugins\Frontend\Gui\racebox_definition.xml"),

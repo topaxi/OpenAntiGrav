@@ -227,6 +227,31 @@ pub(super) fn follow_player(
     ));
 }
 
+/// Moves every slot, the player's and a seated person's included, onto its team's `suffix`
+/// variant, where the roster it is from ships one.
+pub(super) fn fly_variant(
+    race: &oag_title::RaceDefaults,
+    slot_teams: &mut [String],
+    suffix: &str,
+    report: &mut Vec<String>,
+) {
+    for team in slot_teams.iter_mut() {
+        let Some(variants) = own_table(race, team) else {
+            continue;
+        };
+        // Any case: a title's default team id is lowercase where its table is not.
+        if let Some((base, _)) = variants.split_ignore_case(team)
+            && variants.variants.iter().any(|v| v.suffix == suffix)
+        {
+            *team = variants.join.combine(base, suffix);
+        }
+    }
+    report.push(format!(
+        "every craft flies the {suffix:?} variant of its team: {}",
+        slot_teams.join(", ")
+    ));
+}
+
 /// The shield slot every craft of the race starts on: [`Options::skill_level`] where the title
 /// reads the difficulty into the slot (`CraftLaws::shield_by_skill`), else the Medium slot, said
 /// in the report when the difficulty would have moved it.

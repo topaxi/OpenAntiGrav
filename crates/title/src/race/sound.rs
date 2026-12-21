@@ -205,6 +205,9 @@ pub struct StreamedSpeech {
     /// The player's team (as [`SpeedPadTeam::teams`] spells it) to the value of the cue variable
     /// the lines switch voice on.
     pub voices: &'static [(&'static str, i8)],
+    /// The speech manager these lines go through: the ticks a waiting line of
+    /// priority 0 and of priority 1 lives for.
+    pub queue_ticks: [u16; 2],
 }
 
 impl StreamedSpeech {

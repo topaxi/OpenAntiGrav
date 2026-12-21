@@ -1382,3 +1382,6 @@
 0x008c1430	data	g_StereoEyeParams	72	stereo.md
 0x00c86829	data	g_StereoEnabled	66	stereo.md
 
+0x0006b3e0	function	ZoneBattle_ComputeBarFraction	88	zone-battle-rules.md
+0x0006bee8	function	ZoneBattle_FindBarrierAhead	84	zone-battle-rules.md
+0x000d2a30	function	Ship_ComputeTrackGap	78	zone-battle-rules.md

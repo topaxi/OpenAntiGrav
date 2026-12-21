@@ -950,5 +950,5 @@ impl Craft {
 
 pub mod landing;
 #[cfg(test)]
-mod tests;
+pub(in crate::sfx) mod tests;
 pub mod zone;

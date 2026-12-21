@@ -10,7 +10,7 @@ difficulty: medium (35)
 # 2048's combat craft do not clear `sol`'s lip
 
 Our driver's defect, exposed by lane `2048-grid-field` (2026-12-04) when 2048-era grids began
-flying each rival's own hull. **AI behaviour: spawn on opus or stronger.** Deferred to a
+flying each rival's own hull. Deferred to a
 later drive.
 
 The failing gap is the second diving lip: ring samples 3556-3622 (101 units), after the speed
