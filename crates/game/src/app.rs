@@ -387,7 +387,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
     let mode = oag_race::Mode::from_name(&cli.race_setup.mode).with_context(|| {
         format!(
             "{:?} is not a race mode; try time_trial, speed_lap, zone, single_race, eliminator, \
-             head_to_head or detonator",
+             head_to_head, zone_battle or detonator",
             cli.race_setup.mode
         )
     })?;

@@ -1235,8 +1235,7 @@ The Zone icon was read off video as starting about 3.5 s before the release and 
 it (`zcd2`, release at video frame 1066 of 30 fps); the executable puts the start at 3.0 s
 ([gantry-clock.md](../ghidra/functions/ps3-hdfury-eu/gantry-clock.md), "What zeroes it in the countdown").
 
-**Wired for Zone on 2026-10-12 (`hd-zone-board`); Zone Battle and Detonator still are not.** `oag_race::Mode` has
-Zone but no Zone Battle or Detonator, so only Zone could choose its file. The paragraph this replaces said
+**Wired for Zone on 2026-10-12 (`hd-zone-board`), Detonator on 2026-11-13 and Zone Battle on 2026-12-21** ([below](#wipeout-hd-the-zone-battle-board-2026-12-21)). The paragraph this replaces said
 `321Go_Zone.vex` "draws blank white on both archive copies" and that `DATA00`'s textures "cannot make" the
 picture. **Both claims were wrong, and the blank panel was not the model:** see
 ["The Zone board", below](#wipeout-hd-the-zone-board---the-model-was-fine-the-zone-grade-was-covering-it-2026-10-12-hd-zone-board).
@@ -1321,13 +1320,7 @@ Player=right,right,right,right,right,cross"`, then `scripts/hd-countdown-frames.
 [rpcs3-capture.md](../reverse-engineering/rpcs3-capture.md), "A third look: the gantry boards and a shielded pass"): the Zone board's first
 piece shows 178 ticks before the release (180 is what ours runs), the loop is **held after GO with no fade** and side triangles recur every 87 +- 2
 ticks, which fits the race manager's 86-tick pre-lap window ours already applies to this board (hypothesis, 60; ours not rendered beside it). Zone Battle's board is three chevrons between side triangles, first seen 139 to 145 ticks
-before the release, and it too stays after GO. Omega and 2048: not measured live (HD only).
-
-**Zone Battle and Detonator: what their boards need.** The same chooser (`Adverts::mode_gantries` is a table by mode, selected only for `Mode::Zone`
-today; it would become a table by mode id, `13`/`21` Zone Battle, `14` Detonator, per the PS4 branch) and two
-new `oag_race::Mode`s, which is not this lane. Their files are `321Go_HD_Zone_Battle.vex` and
-`321Go_HD_Detonator.vex`; `DATA00`'s `321Go_Zone.vex` already references `detonator_scroll.gtf`, so some of the
-Detonator board's art is on the disc under another file's name.
+before the release, and it too stays after GO (wired, see below). Omega and 2048: not measured live (HD only).
 
 **Per title (2026-10-12).** **2048:** checked, applies, not wired - its `base/PSP2/data.psarc` ships a
 `321Go_Zone.vex` (8,448 bytes, not HD's 8,368) but 2048 draws no card and no manifest names it. **Omega:** checked,
@@ -1337,6 +1330,40 @@ and the copy was there) - `data00.psarc` ships `Data/billboards/HD_Adverts/321Go
 `321Go_HD_Zone_Battle.vex` (9,744), each byte-identical to the 2048 copy (MD5 compared), and the
 binary names them in its mode table (`ps4-omega-eu/billboards.md`); no PS4 capture path exists to
 say which a mode loads. **Pulse:** differs - one gantry file, no chooser.
+
+## Wipeout HD: the Zone Battle board (2026-12-21)
+
+A Zone Battle race (`GetMode()` 13) shows `321Go_HD_Zone_Battle.vex` on slot 8: three chevrons between side triangles. It ships in `DATA00.PSARC`
+alone (10,304 bytes; `DATA01` to `DATA06` have no entry at that path), so there is no copy to choose.
+
+**The lead is the Zone and Detonator one, 180 ticks, and the capture's onset follows from the asset.** `polySurface3` keys at 35 to 40,
+`polySurface2` and `polySurface4` rest off panel through key 35 and move from 36, so with frame 0 on tick 93 (release on 273) the first chevron shows
+about 142 to 144 ticks out; the capture reads 139 to 145 (`rpcs3-capture.md`, "A third look", confidence 85).
+
+**The clock is the race manager's windows, not a free run.** `SPZoneBattle_Update` calls `RaceManager_Update`
+([zone-battle-rules.md](../ghidra/functions/ps3-hdfury-eu/zone-battle-rules.md)), so the windows act on slot 8 as for the other boards (read,
+confidence 85), and after GO the node is held in `[3.83, 5.25)` on an 86-tick loop. The asset authors no `LoopEnd` (every node reads 6000 s) and
+its last key is near frame 500, so a free run would freeze the board a few seconds after GO, while the capture's side triangles keep flashing.
+The original's loop period is unmeasured, and our after-crossing window (`[6.017, 9.3)`, the race has no lap count) is not compared: the capture
+held the craft on the grid. The Zone grade is switched off for the card's quad as on the Zone board (chosen, not measured).
+
+**Picture check** (Talon's Junction, Feisar, `--no-hud`, 1920x1080, `--mode zone_battle`), against frames 49 to 51: nothing on the board at tick 129, the
+first chevron at 131 (142 before release), two chevrons and a left triangle by 213, both side triangles at 243 to 272, all three chevrons at the release
+and after it (ticks 285 to 393). After GO the film's side triangles are faint blips, mostly on the right; ours shows a faint right-hand shade near
+ticks 359 to 366 (once per loop) and none at 276 to 353. Compared by eye, not quantified, not by colour.
+
+```sh
+oag-game data/images/hdfury-ps3-eu-dec.iso --race --mode zone_battle --track /data/environments/talons_junction/track.vex \
+    --team feisar --no-audio --no-hud --size 1920x1080 --ticks 273 --screenshot out.png
+```
+
+**Omega and 2048: ported.** Both list the board in `mode_gantries`, both `.vex` copies hold the same key times as HD's (Omega's read by hand: same first and
+last translation key on every animated node; 2048's copy is byte-identical to Omega's), and both now select it and draw it (`--mode zone_battle`, checked by
+screenshot at tick 273). Their Zone Battle rows keep 210 ticks and no lap windows (chosen, their own code unread), so their first chevron shows
+about 30 ticks earlier than HD's. Not measured live on either.
+
+**Detonator** (`Mode::Detonator`, `321go_hd_detonator.vex`) is wired on the same rule; `DATA00`'s `321Go_Zone.vex` already references
+`detonator_scroll.gtf`, so some of the Detonator board's art is on the disc under another file's name.
 
 ## Wipeout 2048: eight files plus `fx350`, two reached by any of 26 manifests, a third countdown mechanism
 
@@ -3164,14 +3191,15 @@ shows a stippled triangle across one half of the quad, as other 2048 surfaces in
 **Zone (`321Go_Zone.vex`).** The board is each title's own substitution in a Zone race, read from both executables
 (Omega `TrackStartup_Load` `0x01391130`, confidence 85; 2048 `TrackStartup_Read` `0x8121b688`, confidence 80,
 [`vita-2048-eu-v104/track-startup-sound-bank.md`](../ghidra/functions/vita-2048-eu-v104/track-startup-sound-bank.md)). Its
-`assembly_ticks` (210) were HD's when written; HD's are 180 since 2026-11-27 and these titles' stay 210, chosen. Tech De Ra in `--mode zone` at ticks 100, 200 and 280 on both titles: a dark
+`assembly_ticks` are 180, inherited from HD and not measured on either title (HD's board shows its first piece 178 ticks out,
+[rpcs3-capture.md](../reverse-engineering/rpcs3-capture.md), "A third look", confidence 75); they were 210 until 2026-12-21. Tech De Ra in `--mode zone` at ticks 100, 200 and 280 on both titles: a dark
 panel on which the loop icon's light pieces assemble, as HD's Zone board is described above. Eight of its meshes ride UV keys.
 
 **Per title.** **Omega: ported. 2048: ported**, each on its own `.vex` and `.rcsmodel`
 (`start_gantry_clock_inherit_ground_truth.rs`: the clock line and that `3`, `2`, `1` and `GO` light different vertices, on
-Omega's default circuit and Tech De Ra and on 2048's thirteen HD-ported circuits). **Open:** the Zone Battle, Detonator and
-2048 Combat boards (`321Go_HD_Zone_Battle.vex`, `321go_hd_detonator.vex`, `321Go_2048_Combat.vex`): their files build and
-the substitution is read, and `Adverts::mode_gantries` lists each (`every_omega_mode_board_resolves_to_an_authored_vex`, `every_2048_mode_board_resolves_to_an_authored_vex` read them off the disc), but this engine has no `Mode` for Zone Battle or Combat, so only Zone and (since 2026-11-13, on HD too) Detonator are selected (`gantry_mode`); the digits' phase
+Omega's default circuit and Tech De Ra and on 2048's thirteen HD-ported circuits). **Open:** the
+2048 Combat board (`321Go_2048_Combat.vex`): its file builds and
+the substitution is read, and `Adverts::mode_gantries` lists each (`every_omega_mode_board_resolves_to_an_authored_vex`, `every_2048_mode_board_resolves_to_an_authored_vex` read them off the disc), but this engine has no `Mode` for Combat, so Zone, Zone Battle and Detonator are selected (`gantry_mode`); the digits' phase
 against the original on either title; FINAL LAP and the chequered flag on the node-driven `321Go_2048.vex`.
 
 ## HD's `GO` at 0:26.8 in the Shield pairs is the pulse phase (2026-11-27, `hd-gantry-weaponbox`)
