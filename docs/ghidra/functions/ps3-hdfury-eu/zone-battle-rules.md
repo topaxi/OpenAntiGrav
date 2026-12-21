@@ -215,6 +215,12 @@ entry with flag 4 is cleared (`+0x4c = 0xff`, `&= ~8`), the count drops by one a
 the last live entry is swapped into its place. So the pool is a swap-remove list,
 reused as barriers finish. Confidence 82.
 
+**Live, 2026-12-21** (two cold boots, [rpcs3-capture.md](../../../reverse-engineering/rpcs3-capture.md),
+"A second look, with the state read from memory"): the player's barrier sits 5.15 to 5.19 units
+behind the craft and follows it until its age reaches 0.5 s, then stays; a hit took exactly 40
+energy, 1020 bar and no zone, with a 1.0 s slow. Boost, absorb, count-down, win and death rows of
+the table above read as written. Confidence 90.
+
 **Placement** (`LightBarrier_Place`, `0x0013e450`): serial `+0x70` from a global
 counter, owner `+0x4c`, age `+0xc8 = 0`, flags `|= 9` (alive and armed), position
 `+0xb0` from the weapon slot's drop point (`*(slot+4) + 0x30`, the slot pointer

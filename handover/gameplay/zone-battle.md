@@ -47,12 +47,16 @@ damage rows match 2048):
    the live target ends the race; standings by zone, ties by perfect zones (85).
    This explains race 2's winner at 29.0 (70: race 2's GO clock is not pinned).
 
+**Checked live 2026-12-21** (`zone-battle-capture-2`, `rpcs3-capture.md`, "A second
+look, with the state read from memory"): absorb, partial boost (`frac^2 * 8`), barrier
+hit (-40 energy, -1020 bar, 1.0 s slow), count-down (240 s then 1 per 5.0 s), win on the
+live target and death all match the law. For the wire: a fresh barrier sits about 5.2
+units behind the craft and **follows it for 0.5 s**, then stays put; a consumed one holds
+its pool slot about 1 s.
+
 **Still unread.**
 
-- The barrier's first 0.5 s (spawn-in path `0x0013f290`) and where the slot's drop
-  point `slot+0xd0` sits relative to the craft. The pool, hit sphere (radius 5),
-  consumption, shield pass-through, lifetime and AI drops are read (evidence page,
-  "The barrier").
+- A shielded craft passing a barrier (the law says it stays): not seen live.
 - The global `0x009389b4` that gates the human barrier-hit bar loss (`0x0001c978`).
 
 - `craft+0x6960`: turns a wall hit into a barrier-sized hit.
@@ -87,9 +91,8 @@ The hover rig's mask `0x206040` in `crates/hd/src/race.rs` already includes 13.
    end, with tests that fail if the boost square, the count-down or the death
    penalty is dropped.
 2. **AI bar lane (opus)**, after or beside 1c.
-3. **Capture (cheap).** Race 2's GO clock, or `g_GameState+0xee` past 245 s
-   of a live race, to lift the 29.0 reading; a watch on the zone during a
-   boost to lift the boost and gain rows past 90.
+3. **Capture (cheap).** A shielded pass through a barrier (absorb, then drive into
+   one within 5 s).
 
 ## Shortest path per title
 
