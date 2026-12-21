@@ -2,37 +2,19 @@
 
 use std::cell::RefCell;
 
-use oag_gpu::writes::Writes;
+use oag_gpu::writes::Log;
 use oag_mesh::mesh::material::encode::{self, Program};
 use oag_mesh::mesh::material::{Material, Surface};
 
 use super::bindless::{drawable_of, strips};
 use super::scene_build::test_gpu;
 
-/// Every buffer write, as `(offset, bytes)`, in order.
-#[derive(Default)]
-struct Recorded(RefCell<Vec<(u64, Vec<u8>)>>);
-
-impl Writes for Recorded {
-    fn write_buffer(&self, _: &wgpu::Buffer, offset: wgpu::BufferAddress, data: &[u8]) {
-        self.0.borrow_mut().push((offset, data.to_vec()));
-    }
-
-    fn write_texture(
-        &self,
-        _: wgpu::TexelCopyTextureInfo<'_>,
-        _: &[u8],
-        _: wgpu::TexelCopyBufferLayout,
-        _: wgpu::Extent3d,
-    ) {
-        unreachable!("a glow write is a buffer write");
-    }
-}
-
-impl Recorded {
-    fn taken(&self) -> Vec<(u64, Vec<u8>)> {
-        self.0.take()
-    }
+/// Every buffer write logged so far, as `(offset, bytes)`, in order, emptying the log.
+fn taken(writes: &RefCell<Log>) -> Vec<(u64, Vec<u8>)> {
+    let log = writes.take();
+    log.buffer_writes()
+        .map(|(offset, bytes)| (offset, bytes.to_vec()))
+        .collect()
 }
 
 #[test]
@@ -56,13 +38,13 @@ fn a_program_write_reaches_the_tint_and_offset_of_each_row_that_runs_it_and_no_o
         mine(0.25),
     ];
     let drawable = drawable_of(&device, &queue, model, false);
-    let writes = Recorded::default();
+    let writes = RefCell::new(Log::default());
     let words = bytemuck::bytes_of(&[0.1_f32, 0.2, 0.3, 0.4]).to_vec();
 
     drawable.write_program_glow(&writes, Program::BombTint, [0.1, 0.2, 0.3], 0.4);
-    let bomb = writes.taken();
+    let bomb = taken(&writes);
     drawable.write_program_glow(&writes, Program::MineRim, [0.1, 0.2, 0.3], 0.4);
-    let mines = writes.taken();
+    let mines = taken(&writes);
     drawable.write_program_glow(&writes, Program::Electricity, [0.1, 0.2, 0.3], 0.4);
 
     let [(bomb_at, _)] = bomb[..] else {
@@ -74,7 +56,7 @@ fn a_program_write_reaches_the_tint_and_offset_of_each_row_that_runs_it_and_no_o
         [(bomb_at + row, words.clone()), (bomb_at + 2 * row, words)]
     );
     assert!(
-        writes.taken().is_empty(),
+        taken(&writes).is_empty(),
         "no row runs the electricity program"
     );
 }
