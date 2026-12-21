@@ -518,6 +518,8 @@ pub struct ZoneBattleField {
     pub lap: [u32; MAX_SHIPS],
     /// Whether each craft was down at the end of the last tick, to see a death once.
     pub down: [bool; MAX_SHIPS],
+    /// Each AI craft's wait and wanted fill, by slot; idle on a person's.
+    pub ai: [oag_race::zone_battle::ai::AiBar; MAX_SHIPS],
 }
 
 impl World {
@@ -721,7 +723,8 @@ mod tests {
         // the aim, 352 bytes per ship.
         // +1048: `World::zone_battle`, Zone Battle's eight racers' zones and bars, its standings
         // its count-down and boost stage clock, and the sixteen-barrier pool.
-        const LIMIT: usize = 27_624;
+        // +96: `ZoneBattleField::ai`, when each AI craft next spends its bar, 12 bytes per ship.
+        const LIMIT: usize = 27_720;
         let size = std::mem::size_of::<World>();
         assert!(
             size <= LIMIT,

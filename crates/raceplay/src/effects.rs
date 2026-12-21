@@ -1356,7 +1356,7 @@ impl RaceView {
         for slot in 0..MAX_SHIPS {
             // A Zone Battle's ABSORB shield comes up in the sim alone; this raises its shell.
             if core
-                .zone_battle_spend_age(slot, crate::zone_battle::Spend::Absorb)
+                .zone_battle_spend_age(slot, oag_race::zone_battle::ai::Spend::Absorb)
                 .is_some_and(|age| age <= core.sim.dt * 1.5)
             {
                 self.shield[slot].activate();

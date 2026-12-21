@@ -9,13 +9,15 @@
 //!
 //! [`ZoneBattle`] is plain data with fixed arrays, so it lives in the world and hashes like the
 //! rest of it. Racers are indexed by grid slot (the original's `craft+0x6284`); a place index
-//! (0 = first) picks a row of the per-place tables.
+//! (0 = first) picks a row of the per-place tables. When an AI craft spends its bar is [`ai`].
 //!
 //! **Chosen, not measured:** what a death or a barrier hit does to the last whole zone the perfect
 //! zone counts from (it is set to the zone the penalty leaves, so a racer climbing back does not
 //! score zones it already scored).
 
 use oag_tables::duel_stats::GamePlay;
+
+pub mod ai;
 
 /// Racers a Zone Battle state tracks: the grid's slots.
 pub const RACERS: usize = 8;
