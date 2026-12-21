@@ -2,7 +2,7 @@
 status: measure
 titles: [2048]
 updated: 2026-12-21
-summary: "2048 Zone census: pixel cube field (2,406 submeshes) never shows; Zone screens lit not unlit; pit-bot clip unproven"
+summary: "2048 Zone census: pixel cube field (2,406 submeshes) never shows; pit-bot clip unproven"
 ---
 
 # What still does not move in a 2048 Zone race, ranked
@@ -21,12 +21,9 @@ Ranked by how much a player would notice. Each has an estimate, not a measuremen
    Zone circuit is made of"). What shows them in the original is unread. High if they show, nothing if not.
    Measure: a native Zone frame (blocked, the load stops at 56 %) or a read of the visibility writer in
    `vita-2048-eu-v104`.
-2. **Zone screens are lit, not unlit (read in code).** `is_vita_unlit_emissive`
-   (`crates/mesh/src/mesh/rcs/psp2/vita_slots.rs`) matches the file name exactly. The Zone screen is
-   `zonematerials/zonefc01_video_emissive.rcsmaterial`, so it misses and takes ambient and sun. Brightness,
-   not absence. Medium. Measure: `oag-game --race` with `--autopilot` at Mall tick 900 and Tower tick 1500,
-   before and after a suffix match; compare with the original's screen (`docs/formats/2048-material-params.md`,
-   "The video screens' brightness").
+2. ~~Zone screens are lit, not unlit.~~ Fixed 2026-12-21 (`docs/formats/2048-material-params.md`, "The Zone
+   screens"). Left: no original Zone frame to compare. Omega applies, not wired (the match is
+   gated off on PS4 and ours skips its `trackZone`; other PS4 lighting paths unchecked).
 3. **`zonefc09_pixelated`** (six circuits, two more as `pixelatedracification`). Unread; a sibling of the
    EQ gradient that now reads the analyser. Medium if music-driven. Measure: uniform names against `ZoneEQ_*`.
 4. **Zone scroll families.** `fc01`/`fc06`/`fc02` `vscroll` glow strips and the `fc17` water edge are in
@@ -46,5 +43,4 @@ Ranked by how much a player would notice. Each has an estimate, not a measuremen
 
 1. Run the Ghidra xref read for the pit-bot strings (`0x425dd8`, `0x425e00` in `eboot.elf`): name the caller
    and check its Zone gate. A few minutes, read only.
-2. Fix the screen-material match (item 2) in a wire lane, with the before and after frames at Mall 900 and Tower 1500.
-3. Find the visibility writer for `zone_trackpart_animations` pixel nodes (item 1), then judge the cubes on a native frame when the Zone load is reachable.
+2. Find the visibility writer for `zone_trackpart_animations` pixel nodes (item 1), then judge the cubes on a native frame when the Zone load is reachable.
