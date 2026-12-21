@@ -136,9 +136,13 @@ pub(super) fn plan(materials: &[Material], textures: Textures<'_>, report: &mut 
             continue;
         }
 
-        let plain = vertex_clock::rate(material, &mut *textures)
-            .or_else(|| scroll_of(material).map(|rate| [0.0, rate]))
-            .or_else(|| super::shield_lightning::magnetic_scroll(material));
+        let clocked = vertex_clock::track(material, &mut *textures);
+        let plain = clocked.or_else(|| {
+            scroll_of(material)
+                .map(|rate| [0.0, rate])
+                .or_else(|| super::shield_lightning::magnetic_scroll(material))
+                .map(AnimTrack::Scroll)
+        });
         let inherited = plain
             .is_none()
             .then(|| inherited_scroll(material, &mut *textures))
@@ -146,8 +150,8 @@ pub(super) fn plan(materials: &[Material], textures: Textures<'_>, report: &mut 
         report.inherited_unread += usize::from(inherited.is_some_and(|(_, read)| !read));
         let (plain_set, inherited_set) = (plain.is_some(), inherited.is_some());
         let scroll = plain
-            .or_else(|| inherited.map(|(rate, _)| rate))
-            .and_then(|rate| slot_for(&mut out.tracks, AnimTrack::Scroll(rate)));
+            .or_else(|| inherited.map(|(rate, _)| AnimTrack::Scroll(rate)))
+            .and_then(|track| slot_for(&mut out.tracks, track));
         report.scrolling_materials += usize::from(plain_set && scroll.is_some());
         report.inherited_scrolls += usize::from(inherited_set && scroll.is_some());
         out.scroll.push(scroll.unwrap_or(0));
@@ -160,6 +164,16 @@ pub(super) fn plan(materials: &[Material], textures: Textures<'_>, report: &mut 
 fn slot_for(tracks: &mut Vec<AnimTrack>, track: AnimTrack) -> Option<u32> {
     let same = |seen: &AnimTrack| match (seen, &track) {
         (AnimTrack::Scroll(a), AnimTrack::Scroll(b)) => a == b,
+        (
+            AnimTrack::ScaledScroll {
+                v_scale: s,
+                rate: a,
+            },
+            AnimTrack::ScaledScroll {
+                v_scale: t,
+                rate: b,
+            },
+        ) => s == t && a == b,
         (AnimTrack::Flipbook { frame_rate: a }, AnimTrack::Flipbook { frame_rate: b }) => {
             a.to_bits() == b.to_bits()
         }

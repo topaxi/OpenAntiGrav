@@ -23,9 +23,9 @@ clocks"). These are not.
   `V_offest_per_second`; the drawn base picture does not.
 - Second coordinate pair scrolls (`cf_laserrail_cap` 210 and four more) and rates in unnamed `sa`
   words (`cf_chenghou_sign`, `nr_twinblend`): see the doc's "Left still".
-- **Omega** ships 14 of the wired stems; its GCN clock arithmetic is unread.
-- `animating_traffic_cheaper`, stripes and Altima's Zone lasers have no screenshot pair: their draws
-  ride animated nodes and the camera aim used missed them. The disc test covers the wiring.
+- `mr_uvanim_em_glow` (1 submesh, Anulpha Pass): the law is read, not wired, because its picture is
+  uniform along the axis it moves. Nothing to do unless the original shows it moving.
+- **Omega** ships 14 of the 17 vertex-clocked stems; its GCN clock arithmetic is unread.
 
 ## Next Steps
 
