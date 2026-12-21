@@ -453,6 +453,7 @@ fn setup(handling: Handling) -> SimSetup {
         weapon_ai: None,
         detonator: None,
         detonator_pads: None,
+        zone_battle: None,
         allowed_weapons: Vec::new(),
         pickup_roster: None,
         weapon_pad_sets: None,

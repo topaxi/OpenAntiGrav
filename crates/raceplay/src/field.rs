@@ -902,6 +902,7 @@ impl Race {
             let env = Environment {
                 track_sample,
                 track_sample_next,
+                auto_speed: self.core.sim.zone_battle_auto_speed(slot),
                 thrust_scale,
                 extension_thrust,
                 // **The same pads the player crosses.** Measured from the
@@ -938,6 +939,11 @@ impl Race {
                 &env,
                 &*self.core.sim.collision,
                 self.core.sim.dt,
+            );
+            self.core.sim.note_zone_battle_step(
+                slot,
+                evaluated.engine.thrust,
+                evaluated.roll_armed,
             );
             #[cfg(feature = "view")]
             if self.draws() {

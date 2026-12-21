@@ -130,7 +130,7 @@ impl RaceSim {
     /// than staying a wreck (state 6): the Eliminator, or [`Self::set_respawn_destroyed`].
     #[must_use]
     pub fn eliminator_route(&self) -> bool {
-        self.world.mode() == Mode::Eliminator || self.respawn_destroyed
+        matches!(self.world.mode(), Mode::Eliminator | Mode::ZoneBattle) || self.respawn_destroyed
     }
 }
 

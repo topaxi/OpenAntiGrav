@@ -174,6 +174,7 @@ impl Race {
                 self.core.tick_autopilot(slot);
             } else if self.core.sim.world.person_flown(slot) {
                 self.spend_pickup(slot, inputs.get(slot));
+                self.spend_zone_battle(slot, inputs.get(slot));
                 self.core.tick_autopilot(slot);
             } else if self.core.sim.opponent_autopilot {
                 self.core.tick_autopilot(slot);
@@ -563,6 +564,8 @@ impl Race {
         // counted a second time - see `Ship::standing`. Outside the borrow above
         // rather than inside it because this walks the whole ship array.
         self.core.sim.update_standings();
+        // After the lap counter too, so a perfect lap pays on its crossing.
+        self.core.sim.advance_zone_battle();
         // After the lap counter, so a stage steps on the tick its crossing counts.
         self.core.sim.advance_detonator(inputs);
         #[cfg(feature = "view")]

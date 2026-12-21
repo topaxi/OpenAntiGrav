@@ -599,6 +599,18 @@ impl Session {
                 .filter(|target| *target > 0)
                 .or(race_options.eliminator_score_target);
         }
+        // A Zone Battle cell's target is the same per-rung triple: the HD cell screen heads a
+        // `NitroBattle` cell `TARGET 15 (SKILLED)` over `NitroElimSkilled Target="15"`
+        // (`docs/ui/campaign-screens.md`). The cell-to-`g_GameState+0xee` path is unread.
+        race_options.zone_battle_target = (plan.mode == oag_race::Mode::ZoneBattle)
+            .then(|| {
+                cell.nitro_elimination_target_for_difficulty(
+                    difficulty.unwrap_or(oag_tables::race_campaign::Difficulty::Easy),
+                )
+            })
+            .flatten()
+            .and_then(|target| u16::try_from(target).ok())
+            .filter(|target| *target > 0);
         race_options.laps_override = plan.laps_override;
         let leg_entries = plan.leg_entries;
         // `AI_ResolveSkillScale`'s campaign-cell branch

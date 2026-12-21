@@ -66,6 +66,12 @@ pub fn mode_handling(
     if mode == Mode::Detonator {
         return race.detonator.and_then(|detonator| detonator.handling);
     }
+    // Mode `0xd` is tested before the mask too (`detonator-hull.md`, "The handling file").
+    if mode == Mode::ZoneBattle {
+        return race
+            .zone_battle
+            .and_then(|zone_battle| zone_battle.handling);
+    }
     race.zone_handling.copied().filter(|_| mode.on_zone_mask())
 }
 
@@ -495,6 +501,14 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         options.mode,
         &mut report,
     );
+    let zone_battle = assets::load_zone_battle(
+        craft_of(&mut craft, &mut archives),
+        craft_title,
+        options.mode,
+        options.zone_battle_target,
+        weapons.as_ref(),
+        &mut report,
+    );
     let rule = crate::score_law::of(options, title, &weapon_ai, &mut archives, &mut report);
     if options.weapons_on() && weapons.is_none() {
         // Only worth saying on a mode that would otherwise hand something out.
@@ -860,6 +874,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         weapon_ai,
         detonator,
         detonator_pads: craft_title.race.detonator.map(|d| d.pads),
+        zone_battle,
         // A 2048 campaign event replaces this on the `Loaded` this returns. See
         // `SimSetup::allowed_weapons`'s own doc comment.
         allowed_weapons: craft_title.pickup_roster.map_or_else(Vec::new, |roster| {

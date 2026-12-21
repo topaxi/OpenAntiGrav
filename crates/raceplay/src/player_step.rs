@@ -237,15 +237,21 @@ impl Race {
         // order the original runs in: `Zone_Update` assigns the counter into the
         // craft and `Ship_UpdateEngine` reads it on the following craft update.
         // Detonator runs the same branch with its stage as the count, and a ramp.
-        let auto_speed = self.core.sim.detonator_auto_speed(slot).or_else(|| {
-            self.core.sim.zone.map(|zone| {
-                oag_race::zone::thrust(
-                    zone.start,
-                    zone.increment,
-                    self.core.sim.world.race[slot].zone,
-                )
-            })
-        });
+        let zone_battle_speed = self.core.sim.zone_battle_auto_speed(slot);
+        let auto_speed = self
+            .core
+            .sim
+            .detonator_auto_speed(slot)
+            .or(zone_battle_speed)
+            .or_else(|| {
+                self.core.sim.zone.map(|zone| {
+                    oag_race::zone::thrust(
+                        zone.start,
+                        zone.increment,
+                        self.core.sim.world.race[slot].zone,
+                    )
+                })
+            });
         let before = self.core.sim.world.ships[slot].physics.body.position;
         // Step 15's input, measured before the step because that is when the
         // original measures it: `Ship_ApplySpeedupPad` runs inside the same craft
@@ -322,6 +328,9 @@ impl Race {
             &*self.core.sim.collision,
             self.core.sim.dt,
         );
+        self.core
+            .sim
+            .note_zone_battle_step(slot, evaluated.engine.thrust, evaluated.roll_armed);
         let reset_hit = self.core.sim.reset_zone_contact(slot, &env, before);
         let reset_contact = reset_hit.is_some();
         #[cfg(feature = "view")]

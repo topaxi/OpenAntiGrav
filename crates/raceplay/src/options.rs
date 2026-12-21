@@ -335,6 +335,9 @@ pub struct Options {
     /// A campaign cell's score target. A score Eliminator takes this and never the `KILLS`
     /// pick above, which another title's kill count may have stored.
     pub eliminator_score_target: Option<u32>,
+    /// The zone a Zone Battle races to: a campaign cell's `NitroElim*` for its rung, or the
+    /// title's Racebox default when `None` ([`oag_title::zone_battle::ZoneBattle::default_target`]).
+    pub zone_battle_target: Option<u16>,
     /// Which Eliminator rule set the race plays, read only in an Eliminator on a title that
     /// offers [`oag_title::Title::eliminator_fury`].
     pub eliminator_rules: oag_title::eliminator::RuleSet,
@@ -842,6 +845,10 @@ pub struct SimSetup {
     /// What Detonator's pads do on this title ([`oag_title::Detonator::pads`]); `None` keeps
     /// every pad on its race behaviour.
     pub detonator_pads: Option<oag_title::DetonatorPads>,
+    /// Zone Battle's tuning and target, `None` off the mode and where the title's
+    /// `DuelStats.xml` is absent or unreadable (the race then runs no Zone Battle rules, and the
+    /// load report says so).
+    pub zone_battle: Option<crate::zone_battle::Setup>,
     /// Restricts which weapons a `Weapon Pad` may hand out to exactly this
     /// list, or does not restrict at all when empty - the same "empty is no
     /// override" convention [`Options::grid_teams`] uses.

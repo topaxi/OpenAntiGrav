@@ -249,6 +249,7 @@ pub mod foreign;
 #[cfg(feature = "view")]
 pub mod gantry;
 mod ground_height;
+pub mod zone_battle;
 pub use ground_height::GROUND_REACH;
 #[cfg(feature = "view")]
 pub mod hand;

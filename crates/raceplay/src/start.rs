@@ -99,6 +99,7 @@ impl Race {
             weapon_ai,
             detonator,
             detonator_pads,
+            zone_battle,
             allowed_weapons,
             pickup_roster,
             weapon_pad_sets,
@@ -674,6 +675,24 @@ impl Race {
             ship.muzzle = muzzles.get(slot).copied().flatten();
         }
 
+        // Zone Battle's state, for the grid as laid.
+        let zone_battle = zone_battle.filter(|_| mode == Mode::ZoneBattle);
+        if let Some(setup) = zone_battle {
+            let mut field = oag_gameplay::ZoneBattleField {
+                rules: oag_race::zone_battle::ZoneBattle::new(
+                    usize::from(world.ship_count),
+                    setup.target,
+                    &setup.stats,
+                ),
+                ..oag_gameplay::ZoneBattleField::default()
+            };
+            for (slot, ship) in world.ships.iter().enumerate() {
+                field.energy[slot] = ship.physics.shield;
+                field.lap[slot] = ship.standing.lap;
+            }
+            world.zone_battle = Some(field);
+        }
+
         if let Some(zone) = capture_zone {
             // A Zone capture's counters, so the readout, the grade and the sphere read the
             // original's zone (`CaptureZone`).
@@ -920,6 +939,8 @@ impl Race {
                     weapon_ai: weapon_ai.map(Arc::new),
                     detonator,
                     detonator_events: Vec::new(),
+                    zone_battle_setup: zone_battle,
+                    engine_thrust: [0.0; oag_gameplay::MAX_SHIPS],
                     score_awards: Vec::new(),
                     weapons: weapons.map(Arc::new),
                     allowed_weapons: allowed_weapons.into(),

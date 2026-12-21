@@ -233,6 +233,8 @@ impl Pending {
             eliminator_kill_target: self.settings.race.eliminator_kill_target(self.mode),
             // The saved TARGET row, for an Eliminator only; the campaign's cell overwrites it.
             eliminator_score_target: self.settings.race.eliminator_score_target(self.mode),
+            // The Racebox's target is the title's default; a campaign cell writes its own.
+            zone_battle_target: None,
             // The saved RULES row, for an Eliminator only.
             eliminator_rules: self.settings.race.eliminator_rules(self.mode),
             // `None` for the same reason - the campaign is the only writer

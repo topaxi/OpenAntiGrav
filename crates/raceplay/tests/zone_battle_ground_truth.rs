@@ -1,0 +1,261 @@
+//! Zone Battle on Wipeout HD/Fury's own disc: the rules load from `DuelStats.xml`, a full grid
+//! races, and each rule row does what `docs/ghidra/functions/ps3-hdfury-eu/zone-battle-rules.md`
+//! reads, with the numbers the original's frames showed (`rpcs3-capture.md`, "Zone Battle").
+//!
+//! One load serves every row: each check is a function over a race of its own started from the
+//! one `Loaded`'s setup.
+
+use oag_gameplay::{InputSnapshot, PlayerInputs};
+use oag_raceplay as race;
+
+fn load(target: Option<u16>) -> Option<race::Loaded> {
+    let path = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso")?;
+    Some(
+        race::load(&race::Options {
+            source: path.display().to_string(),
+            class: "VENOM".to_string(),
+            mode: oag_race::Mode::ZoneBattle,
+            track: Some(oag_hd::race::DEFAULT_TRACK.to_string()),
+            zone_battle_target: target,
+            ..race::Options::default()
+        })
+        .expect("loading an HD Zone Battle race"),
+    )
+}
+
+fn start(loaded: &race::Loaded) -> race::Race {
+    let mut race = race::Race::start(
+        loaded.setup.clone(),
+        loaded.view.clone(),
+        loaded.modules.clone(),
+    );
+    race.core.sim.set_autopilot(true);
+    race
+}
+
+fn press(button: oag_gameplay::input::Button) -> PlayerInputs {
+    let mut snapshot = InputSnapshot::new();
+    snapshot.buttons.begin_frame(button.bit());
+    PlayerInputs::single(snapshot)
+}
+
+/// Ticks past the countdown with nothing pressed.
+fn past_the_grid(race: &mut race::Race) {
+    while oag_race::RaceState::thrust_gated(race.core.sim.world.tick) {
+        race.tick(&PlayerInputs::none());
+    }
+}
+
+fn field(race: &race::Race) -> oag_gameplay::ZoneBattleField {
+    *race.core.sim.zone_battle().expect("a Zone Battle field")
+}
+
+fn stats(race: &race::Race) -> oag_tables::duel_stats::GamePlay {
+    *race.core.sim.zone_battle_stats().expect("DuelStats loaded")
+}
+
+fn set_bar(race: &mut race::Race, slot: usize, frac: f32) {
+    let max = stats(race).max_bar as f32;
+    let field = race.core.sim.world.zone_battle.as_mut().unwrap();
+    field.rules.racers[slot].bar = (frac * max).round() as u32;
+}
+
+fn check_the_load(race: &race::Race) {
+    let s = stats(race);
+    assert_eq!(s.max_bar, 3500);
+    assert_eq!(s.seconds_per_zone, 20.0);
+    assert_eq!(race.core.sim.world.ship_count, 8, "a full grid");
+    let f = field(race);
+    assert_eq!(f.rules.target, 30, "the Racebox's default target");
+    assert_eq!(f.rules.count, 8);
+}
+
+/// Passive: a racing craft gains a tenth every 2 s of thrust, so about one zone in 20 s.
+fn check_passive_gain(loaded: &race::Loaded) {
+    let mut race = start(loaded);
+    past_the_grid(&mut race);
+    for _ in 0..(21 * 60) {
+        race.tick(&PlayerInputs::none());
+    }
+    let f = field(&race);
+    let gained: Vec<f32> = (0..8).map(|slot| f.rules.racers[slot].zone).collect();
+    let near_one = gained.iter().filter(|z| (0.9..=1.3).contains(*z)).count();
+    assert!(
+        near_one >= 6,
+        "most of the grid is at about one zone after 21 s: {gained:?}"
+    );
+}
+
+/// BOOST on Triangle: `frac^2 * 8` zones, the bar emptied, a barrier dropped behind.
+fn check_boost(loaded: &race::Loaded) {
+    let mut race = start(loaded);
+    past_the_grid(&mut race);
+    set_bar(&mut race, 0, 0.894);
+    let before = field(&race).rules.racers[0].zone;
+    race.tick(&press(oag_gameplay::input::Button::Triangle));
+    let after = field(&race);
+    let gained = after.rules.racers[0].zone - before;
+    assert!(
+        (gained - 6.4).abs() < 0.05,
+        "the +6.4 label at 89.4 %: gained {gained}"
+    );
+    assert_eq!(after.rules.racers[0].bar, 0);
+    assert_eq!(after.barriers.count, 1, "a barrier dropped");
+    assert_eq!(after.barriers.barriers[0].owner, 0);
+}
+
+/// ABSORB on Circle: energy `+frac * max`, the shield for `ShieldTime`.
+fn check_absorb(loaded: &race::Loaded) {
+    let mut race = start(loaded);
+    past_the_grid(&mut race);
+    let max = race.core.sim.world.ships[0].handling.dimensions.shield;
+    race.core.sim.world.ships[0].physics.shield = 0.57 * max;
+    set_bar(&mut race, 0, 0.894);
+    race.tick(&press(oag_gameplay::input::Button::Circle));
+    let ship = &race.core.sim.world.ships[0];
+    assert_eq!(ship.physics.shield, max, "57 + 89.4 clamps to full");
+    assert!(
+        ship.physics.shield_pickup_timer > 4.9,
+        "a 5 s shield: {}",
+        ship.physics.shield_pickup_timer
+    );
+    assert_eq!(field(&race).rules.racers[0].bar, 0);
+}
+
+/// A death takes five zones and empties the bar (7.6 -> 2.6 captured).
+fn check_death(loaded: &race::Loaded) {
+    let mut race = start(loaded);
+    past_the_grid(&mut race);
+    {
+        let f = race.core.sim.world.zone_battle.as_mut().unwrap();
+        f.rules.racers[0].zone = 7.6;
+    }
+    set_bar(&mut race, 0, 0.5);
+    oag_physics::damage::destroy(&mut race.core.sim.world.ships[0].physics);
+    race.tick(&PlayerInputs::none());
+    let f = field(&race);
+    assert!(
+        (f.rules.racers[0].zone - 2.6).abs() < 0.01,
+        "7.6 -> 2.6: {}",
+        f.rules.racers[0].zone
+    );
+    assert_eq!(f.rules.racers[0].bar, 0);
+    // It comes back, as the Eliminator's craft does.
+    for _ in 0..(4 * 60) {
+        race.tick(&PlayerInputs::none());
+    }
+    assert_eq!(
+        race.core.sim.world.ships[0].physics.craft_state,
+        oag_physics::CraftState::Racing,
+        "respawned"
+    );
+    let ship = &race.core.sim.world.ships[0];
+    assert_eq!(
+        ship.physics.shield, ship.handling.dimensions.shield,
+        "RespawnInitialShield 1.0"
+    );
+}
+
+/// A barrier hit: 40 energy, 1,020 bar points, a second of slowdown, the barrier consumed.
+fn check_barrier_hit(loaded: &race::Loaded) {
+    let mut race = start(loaded);
+    past_the_grid(&mut race);
+    let body = race.core.sim.world.ships[0].physics.body;
+    let max = race.core.sim.world.ships[0].handling.dimensions.shield;
+    race.core.sim.world.ships[0].physics.shield = max;
+    set_bar(&mut race, 0, 0.5);
+    let f = race.core.sim.world.zone_battle.as_mut().unwrap();
+    f.barriers
+        .drop_at(3, body.position, body.forward(), body.up(), 2);
+    f.energy[0] = max;
+    race.tick(&PlayerInputs::none());
+    let f = field(&race);
+    let ship = &race.core.sim.world.ships[0];
+    assert!(f.barriers.barriers[0].consumed, "the barrier is consumed");
+    assert!(
+        (max - ship.physics.shield - 40.0).abs() < 1.0,
+        "40 energy: {} -> {}",
+        max,
+        ship.physics.shield
+    );
+    assert_eq!(f.rules.racers[0].bar, 1750 - 1020);
+    assert!(
+        ship.physics.slowdown_timer > 0.0 || ship.pending_slowdown > 0.0,
+        "a second of slowdown queued"
+    );
+}
+
+/// The target falls by one, 5 s after `target * 8` s of racing.
+fn check_target_count_down(loaded: &race::Loaded) {
+    let mut race = start(loaded);
+    past_the_grid(&mut race);
+    {
+        let f = race.core.sim.world.zone_battle.as_mut().unwrap();
+        f.rules.race_time = 239.9;
+    }
+    for _ in 0..(5 * 60 + 10) {
+        race.tick(&PlayerInputs::none());
+    }
+    assert_eq!(field(&race).rules.target, 29, "30 -> 29 at 245 s");
+}
+
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn hd_zone_battle_rules_on_the_disc() {
+    let Some(loaded) = load(None) else {
+        return;
+    };
+    check_the_load(&start(&loaded));
+    check_passive_gain(&loaded);
+    check_boost(&loaded);
+    check_absorb(&loaded);
+    check_death(&loaded);
+    check_barrier_hit(&loaded);
+    check_target_count_down(&loaded);
+}
+
+/// A race to a low target ends with a winner at the live target, and runs the same twice.
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn an_hd_zone_battle_races_to_a_result_and_repeats_itself() {
+    let Some(loaded) = load(Some(2)) else {
+        return;
+    };
+    let run = || {
+        let mut race = start(&loaded);
+        let mut hashes = Vec::new();
+        for tick in 0..(80 * 60) {
+            race.tick(&PlayerInputs::none());
+            if tick % 600 == 0 {
+                hashes.push(race.core.sim.state_hash());
+            }
+            if race.core.sim.finished() {
+                break;
+            }
+        }
+        (race, hashes)
+    };
+    let (race, first) = run();
+    assert!(race.core.sim.finished(), "the race ended");
+    let f = field(&race);
+    let ended = f.rules.winner().expect("a racer at the target ended it");
+    assert!(f.rules.racers[ended].zone >= f32::from(f.rules.target));
+    let zones: Vec<f32> = (0..8).map(|slot| f.rules.racers[slot].zone).collect();
+    println!(
+        "ended at {:.1} s by slot {ended}, standings {:?}, zones {zones:?}",
+        f.rules.race_time, f.rules.order
+    );
+    // The board leads with the highest zone, which need not be the racer that ended it.
+    let leader = usize::from(f.rules.order[0]);
+    assert!(zones.iter().all(|&z| z <= zones[leader]), "{zones:?}");
+    // Target 2: the count-down starts at 2 * 8 = 16 s and drops it to 1 at 21 s, which the field
+    // reaches by passive gain alone at about 20.2 s: the falling target ends this race.
+    assert_eq!(f.rules.target, 1, "the count-down lowered the target");
+    assert!(
+        (20.0..=22.0).contains(&f.rules.race_time),
+        "{}",
+        f.rules.race_time
+    );
+    let (_, second) = run();
+    assert_eq!(first, second, "the same race twice hashes the same");
+}

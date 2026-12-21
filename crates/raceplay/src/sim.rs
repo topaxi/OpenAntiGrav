@@ -623,6 +623,12 @@ pub struct RaceSim {
     /// Detonator's layout files and the lap's survey, `None` off Detonator - see
     /// [`SimSetup::detonator`] and [`crate::detonator`].
     pub(super) detonator: Option<crate::detonator::Detonator>,
+    /// Zone Battle's tuning, `None` off the mode - see [`SimSetup::zone_battle`]. A constant of
+    /// the load, not hashed; the state it drives is `World::zone_battle`.
+    pub(super) zone_battle_setup: Option<crate::zone_battle::Setup>,
+    /// Each craft's engine thrust this tick, Zone Battle's passive gate
+    /// (`oag_race::zone_battle::THRUST_GATE`). Per-tick output, cleared as it is read.
+    pub(super) engine_thrust: [f32; oag_gameplay::MAX_SHIPS],
     /// What Detonator's last tick did (mines and bombs set off, volleys, rounds on walls), for
     /// the effects and sounds. Output, never read back by the simulation.
     pub(super) detonator_events: Vec<oag_weapons::detonator::Event>,
@@ -798,6 +804,9 @@ impl RaceSim {
     /// HUD, the results and a mod's observation read. Everyone is first on a track with
     /// no closed ring.
     pub(super) fn places(&self) -> [u8; oag_gameplay::MAX_SHIPS] {
+        if let Some(places) = self.zone_battle_places() {
+            return places;
+        }
         let Some(course) = &self.course else {
             return [1; oag_gameplay::MAX_SHIPS];
         };
@@ -868,6 +877,7 @@ impl RaceSim {
     pub(super) fn damage_rules(&self) -> oag_physics::DamageRules {
         oag_physics::DamageRules {
             weapons: self.weapons_on,
+            fixed: self.zone_battle_fixed_damage(),
             ..oag_gameplay::damage_rules(self.world.mode())
         }
     }
