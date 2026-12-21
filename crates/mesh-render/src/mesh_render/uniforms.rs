@@ -707,13 +707,19 @@ pub struct Zone {
     /// in lane `b % 4` of entry `7 + b / 4`. All zero outside a native 2048 Zone race.
     pub eq: [[f32; 4]; 11],
     /// What lifts a 2048 fin ([`oag_mesh::mesh::rcs::psp2::zone_tags::ZONE_FIN_LANE`]): the
-    /// amplitude, the front's radius, one over its half width and the rise's scale. All zero where
+    /// amplitude, the tent's centre, one over its half width and the rise's scale. All zero where
     /// no front runs (`docs/rendering/2048-zone-growing.md`, "The fins").
     pub fin: [f32; 4],
     /// The showing stage's `Background.Diffuse Colour` in `.rgb`, `Zone_Background`: what a
     /// vertex tagged [`crate::mesh::rcs::psp2::zone_tags::ZONE_PIXEL_ALPHA`] shows where its
     /// texture's alpha is 0. Not cross-faded, the original writes the showing stage's record.
     pub background: [f32; 4],
+    /// What a vertex tagged [`crate::mesh::rcs::psp2::zone_tags::ZONE_CUBE_ALPHA`] samples
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/zone-paint.md`, "The cube field's colour"):
+    /// the three stops of the showing stage's `Zone_CubeAnim_GradientTex_1` ramp in `.rgb`,
+    /// cross-faded with the outgoing stage's and clamped to 0..1 as the 8-bit texture holds
+    /// them, and `Zone_CubeAnim_Emissive_1` in `[0].w`.
+    pub cube: [[f32; 4]; 3],
 }
 
 impl Zone {
@@ -1103,8 +1109,8 @@ impl Scene {
 
 const _: () = assert!(
     std::mem::size_of::<Zone>()
-        == 224 + 32 + 4 * 17 * 16 + 8 * 16 + 3 * 16 + 65 * 16 + 11 * 16 + 2 * 16,
-    "shaders/types.wesl's Zone is two vec4s, four three-vec4 sets, two vec4s, four 17-vec4 ramps, eight stage colours, three lights, two 32-vec4 palettes and their factors, the equaliser, fins and background"
+        == 224 + 32 + 4 * 17 * 16 + 8 * 16 + 3 * 16 + 65 * 16 + 11 * 16 + 2 * 16 + 3 * 16,
+    "shaders/types.wesl's Zone is two vec4s, four three-vec4 sets, two vec4s, four 17-vec4 ramps, eight stage colours, three lights, two 32-vec4 palettes and their factors, the equaliser, fins, background and cube ramp"
 );
 const _: () = assert!(
     std::mem::offset_of!(Scene, zone).is_multiple_of(16),

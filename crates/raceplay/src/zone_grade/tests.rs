@@ -662,6 +662,10 @@ fn a_2048_stage_publishes_its_zone_colours_and_an_hd_one_does_not() {
         "\"Zone 0 Start.Colour 7.Emissive\"=0.5\n",
         "\"Zone 1 Sub Flash.Colour 7.Colour\"=1.0 0.0 0.5\n",
         "\"Zone 1 Sub Flash.Colour 7.Emissive\"=0.1\n",
+        "\"Zone 0 Start.Cube Animation Colour 1.Gradient 1\"=0.1 0.2 0.3\n",
+        "\"Zone 0 Start.Cube Animation Colour 1.Gradient 2\"=0.4 0.5 0.6\n",
+        "\"Zone 0 Start.Cube Animation Colour 1.Gradient 3\"=2.0 0.5 0.0\n",
+        "\"Zone 0 Start.Cube Animation Colour 1.Emissive\"=1.0\n",
     );
     let table = EffectSettings::parse(text).expect("it parses");
     let mut grade = ZoneGrade::new(
@@ -677,6 +681,16 @@ fn a_2048_stage_publishes_its_zone_colours_and_an_hd_one_does_not() {
     assert_eq!(start.stage_colours[6], [1.0, 1.0, 0.0, 0.5]);
     assert_eq!(start.stage_light[0], [0.6, 0.6, 0.6, 1.0]);
     assert_eq!(start.stage_light[2][..3], [0.0, 1.0, 0.0]);
+    // The cube field's ramp, clamped as the original's 8-bit texture holds it, with the
+    // emissive beside it.
+    assert_eq!(
+        start.cube,
+        [
+            [0.1, 0.2, 0.3, 1.0],
+            [0.4, 0.5, 0.6, 0.0],
+            [1.0, 0.5, 0.0, 0.0],
+        ]
+    );
     grade.pin_stage(1);
     assert_eq!(grade.zone_uniform().stage_colours[6], [1.0, 0.0, 0.5, 0.1]);
 

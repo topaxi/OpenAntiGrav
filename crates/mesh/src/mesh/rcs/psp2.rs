@@ -58,6 +58,7 @@ mod crowd_rigs;
 mod decal_lerp;
 mod electricity;
 mod emissive_add;
+mod cube;
 mod eq;
 mod flat_constant;
 mod fragment_clock;
@@ -632,7 +633,14 @@ fn build_scanned(
         let sign_glow = (submesh.material.and_then(|m| decoded.materials.get(m)))
             .is_some_and(vita_slots::is_sign_glow);
         let is_eq = !ps4 && eq::is_surface(submesh.material.and_then(|m| decoded.materials.get(m)));
+        let is_cube = zone_model
+            && !ps4
+            && cube::is_surface(submesh.material.and_then(|m| decoded.materials.get(m)));
+        if is_cube {
+            super::census::drawn(submesh.material, "zone_cube");
+        }
         let (colour, lit, role) = match zone {
+            None if is_cube => cube::paint(role),
             None if is_eq => eq::paint(role),
             None if twin_here.is_some() => (
                 [1.0; 4],
@@ -907,6 +915,7 @@ fn build_scanned(
                 Some(&[_, _, _, a]) if engine_additive => [1.0, 1.0, 1.0, f32::from(a) / 255.0],
                 _ => colour,
             };
+            let colour = cube::coordinate(is_cube, submesh.vita_vertex_colour1.get(i), colour);
             let (colour, sun_mask) = weapon_glow.vertex(submesh, i).unwrap_or((colour, sun_mask));
             let (lightmap_texcoord, texcoord2) = clocked
                 .pairs(submesh.material, texcoord)

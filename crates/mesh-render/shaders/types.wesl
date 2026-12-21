@@ -203,11 +203,14 @@ struct Zone {
     // mid-band heights in `.xy`, then the sixteen band levels. See `mesh_render::Zone::eq`
     // and `zone_equaliser` in `zone.wesl`.
     eq: array<vec4<f32>, 11>,
-    // 2048's fins: amplitude, the front's radius, one over its half width, the rise's scale.
+    // 2048's fins: amplitude, the tent's centre, one over its half width, the rise's scale.
     // See `mesh_render::Zone::fin` and `zone_fin` in `zone.wesl`.
     fin: vec4<f32>,
     // 2048's `Zone_Background` (rgb), the showing stage's, for the pixelated surfaces.
     background: vec4<f32>,
+    // 2048's cube field: the ramp's three stops and the emissive in `[0].w`. See
+    // `mesh_render::Zone::cube`.
+    cube: array<vec4<f32>, 3>,
 };
 
 // Wipeout HD's SPU vertex lights, in the record layout `SpuLight_AddCandidate`

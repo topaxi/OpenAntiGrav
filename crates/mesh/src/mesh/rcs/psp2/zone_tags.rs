@@ -29,6 +29,11 @@ pub const ZONE_EQ_ALPHA: f32 = 11.0;
 /// (`docs/formats/2048-material-params.md`, "The pixelated surfaces").
 pub const ZONE_PIXEL_ALPHA: f32 = 12.0;
 
+/// The `colour.a` of a `zonefc07_cube_animation_1` vertex of a Zone model: the shader draws the
+/// cube field's program there (`mesh_render::Zone::cube`). The vertex's `colour.r` is
+/// `VertexColour1.r`, its coordinate into the stage's ramp.
+pub const ZONE_CUBE_ALPHA: f32 = 22.0;
+
 /// Added to a fin vertex's `texcoord2.y` (the dataset's height ramp, `0..=1`): the shader treats
 /// a vertex at or above it as a fin and lifts it by the growing front (`mesh::Model`'s
 /// additive fin draws, `docs/rendering/2048-zone-growing.md`, "The fins"). No other 2048 lane

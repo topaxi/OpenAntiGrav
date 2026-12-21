@@ -1166,6 +1166,16 @@ impl ZoneGrade {
         let [dx, dy, dz] = light.direction;
         // `w` 1 switches the term on.
         zone.stage_light = [[ar, ag, ab, 1.0], [sr, sg, sb, 0.0], [dx, dy, dz, 0.0]];
+        if let Some(cube) = self.table.zone_cube(self.blend.current) {
+            let old = self.table.zone_cube(self.wavefront.previous).unwrap_or(cube);
+            for (slot, (new, old)) in zone.cube.iter_mut().zip(cube.stops.iter().zip(old.stops)) {
+                let [r, g, b] = std::array::from_fn(|i| {
+                    (new[i] * weight + old[i] * (1.0 - weight)).clamp(0.0, 1.0)
+                });
+                *slot = [r, g, b, 0.0];
+            }
+            zone.cube[0][3] = cube.emissive * weight + old.emissive * (1.0 - weight);
+        }
         if let Some(paint) = self.table.zone_paint(self.blend.current) {
             let [r, g, b] = paint.scene;
             zone.background = [r, g, b, 0.0];

@@ -390,6 +390,51 @@ fn arenas_zone_model_tags_both_pixelated_variants_with_their_colour_slot() {
     assert_eq!(tags, std::collections::BTreeSet::from([13, 19]));
 }
 
+/// The cube field (`zonefc07_cube_animation_1`) takes the program's tag with `VertexColour1.r`
+/// as its ramp coordinate, and Tower's blinking nodes draw through the clip: collapsed at some
+/// times and not at others.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn towers_zone_model_tags_its_cubes_and_blinks_them() {
+    let Some(mut archive) = open(ARCHIVE) else {
+        return;
+    };
+    let stem = "data/art/published/environments/tower/trackZone";
+    let read = |archive: &mut oag_assets::psarc::Archive, ext: &str| {
+        archive.read_path(&format!("{stem}.{ext}")).expect("ships")
+    };
+    let blob = read(&mut archive, "rcsmodel");
+    let skeleton = read(&mut archive, "rcsskeleton");
+    let clip = read(&mut archive, "rcsanimclip");
+    let animation = psp2::Animation::parse(&skeleton, Some(&clip)).expect("the rig parses");
+    let decoded = oag_rcs::rcsmodel::psp2::parse(&blob).expect("parses");
+    let frozen = psp2::placement::plan(&decoded.scene, Some(&animation)).frozen;
+    assert_eq!(frozen, 0, "a node past the table would stand still and never blink");
+    let (model, _) =
+        psp2::build(stem, &blob, Some(&animation), &mut |p| archive.read_path(p).ok())
+            .expect("builds");
+    let cubes: Vec<_> = model.vertices.iter().filter(|v| v.colour[3] == 22.0).collect();
+    assert!(cubes.iter().all(|v| (0.0..=1.0).contains(&v.colour[0])));
+    let ramp: std::collections::BTreeSet<u32> =
+        cubes.iter().map(|v| (v.colour[0] * 255.0).round() as u32).collect();
+    assert!(ramp.contains(&0) && ramp.contains(&254) && ramp.len() > 10, "{ramp:?}");
+    let slots: std::collections::BTreeSet<usize> = cubes
+        .iter()
+        .filter_map(|v| (v.xform as usize).checked_sub(1))
+        .collect();
+    let hidden: Vec<Vec<bool>> = (0..400)
+        .map(|i| {
+            let world = model.sample_anim_nodes(i as f32 / 30.0);
+            slots.iter().map(|&s| world[s] == [0.0; 16]).collect()
+        })
+        .collect();
+    let blinking = (0..slots.len())
+        .filter(|&i| hidden.iter().any(|t| t[i]) && hidden.iter().any(|t| !t[i]))
+        .count();
+    println!("{} cube vertices, {} nodes, {blinking} blinking", cubes.len(), slots.len());
+    assert_eq!(blinking, 100);
+}
+
 /// Every vertex of a `stem` submesh carries the magstrip role and an entry with `combine`, and
 /// the draws carrying the role hold the emissive picture and the wave on the third and fourth
 /// bindings.

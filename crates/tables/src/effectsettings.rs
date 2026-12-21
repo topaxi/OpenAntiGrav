@@ -77,6 +77,15 @@ pub struct ZoneColour {
     pub emissive: f32,
 }
 
+/// One stage's `Cube Animation Colour 1`, as [`EffectSettings::zone_cube`] reads it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ZoneCube {
+    /// `Gradient 1..3`, the ramp's ends and middle.
+    pub stops: [[f32; 3]; 3],
+    /// `Emissive`, a scalar added to the ambient light.
+    pub emissive: f32,
+}
+
 /// One stage's paint for the surfaces a 2048 native Zone circuit leaves to `fc01_dummy`,
 /// [`EffectSettings::zone_paint`] (`docs/rendering/2048-zone-growing.md`).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -368,6 +377,17 @@ impl EffectSettings {
         })
     }
 
+    /// What the cube fields of a 2048 native circuit are painted with at `stage`, or `None`
+    /// unless the stage authors every key (no HD table does).
+    #[must_use]
+    pub fn zone_cube(&self, stage: u32) -> Option<ZoneCube> {
+        let stop = |n: &str| self.stage_rgb(stage, &key::CUBE_GRADIENT_2048.replace("{}", n));
+        Some(ZoneCube {
+            stops: [stop("1")?, stop("2")?, stop("3")?],
+            emissive: self.stage_scalar(stage, key::CUBE_EMISSIVE_2048)?,
+        })
+    }
+
     /// `Edge Colour`, what the composite outlines `stage` in. Unclamped: it passes 1.
     #[must_use]
     pub fn zone_edge(&self, stage: u32) -> Option<[f32; 3]> {
@@ -613,6 +633,11 @@ pub mod key {
     /// The scenery's paint: the rest colour behind `zoneGrowingPaletteScene`, which
     /// `Zone_UpdateStage` builds from this key and not from `Growing Texture.Colour`.
     pub const BACKGROUND_DIFFUSE_2048: &str = "Background.Diffuse Colour";
+    /// The three stops of the ramp the cube fields sample
+    /// (`Zone_CubeAnim_GradientTex_1`), `{}` in `1..=3`.
+    pub const CUBE_GRADIENT_2048: &str = "Cube Animation Colour 1.Gradient {}";
+    /// `Zone_CubeAnim_Emissive_1`.
+    pub const CUBE_EMISSIVE_2048: &str = "Cube Animation Colour 1.Emissive";
     /// The equaliser's bar colours on 2048, top, middle, bottom.
     pub const EQ_COLOUR_A_2048: &str = "EQ.Colour A (Top)";
     /// See [`EQ_COLOUR_A_2048`].
