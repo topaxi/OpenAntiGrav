@@ -47,6 +47,7 @@ fn psp(track: &AnimTrack) -> Option<&vex::TexTransform> {
         AnimTrack::Psp(t) => Some(t),
         AnimTrack::Rcs(_)
         | AnimTrack::Scroll(_)
+        | AnimTrack::ScaledScroll { .. }
         | AnimTrack::Flipbook { .. }
         | AnimTrack::Param(_)
         | AnimTrack::Held(_) => None,
