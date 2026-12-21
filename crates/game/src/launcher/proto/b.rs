@@ -6,7 +6,6 @@
 use oag_hud::sprite::{DecodedImage, Sheet};
 use oag_ui::frontend::{Align, Draw};
 
-use super::burst;
 use super::kit::{self, Ink, Rect, Rgba, SMALL, ease, mix, rgb, text_width};
 use super::{CardHit, CardView, HintLine, Layout, Picture, View, face, luma_key, shapes};
 
@@ -34,18 +33,23 @@ const FADE: f32 = 0.3;
 
 /// A stop's outline: its height as a share of the tallest, how far its foot stands above the
 /// lowest, and its corners `[top left, top right, bottom right, bottom left]` as shares of the
-/// largest radius that fits.
+/// largest radius that fits, or [`CUT`].
 struct Outline {
     high: f32,
     foot: f32,
     corners: [f32; 4],
 }
 
+/// A corner cut off straight, as the blocks of the labels are.
+const CUT: f32 = -1.0;
+/// How much of each side it takes, on a closed stop and on the open one.
+const CUTS: [f32; 2] = [8.0, 15.0];
+
 const OUTLINES: [Outline; 6] = [
     Outline {
         high: 0.74,
         foot: 0.0,
-        corners: [0.0, 1.0, 0.0, 0.0],
+        corners: [CUT, 1.0, 0.0, 0.0],
     },
     Outline {
         high: 1.0,
@@ -55,12 +59,12 @@ const OUTLINES: [Outline; 6] = [
     Outline {
         high: 0.62,
         foot: 0.0,
-        corners: [1.0, 0.0, 1.0, 0.0],
+        corners: [1.0, CUT, 1.0, 0.0],
     },
     Outline {
         high: 0.86,
         foot: 0.0,
-        corners: [1.0, 0.0, 0.0, 0.0],
+        corners: [1.0, CUT, 0.0, 0.0],
     },
     Outline {
         high: 0.7,
@@ -70,7 +74,7 @@ const OUTLINES: [Outline; 6] = [
     Outline {
         high: 0.92,
         foot: 0.0,
-        corners: [0.0, 1.0, 0.0, 1.0],
+        corners: [CUT, 1.0, 0.0, 1.0],
     },
 ];
 
@@ -189,12 +193,8 @@ pub(super) fn layout(view: &View) -> Layout {
 pub(super) fn draw(view: &View, layout: &Layout, sheet: &Sheet) -> Vec<Draw> {
     let mut ink = Ink::new(sheet);
     let levels = levels(view);
-    let visible @ [left, top, wide, _] = view.visible();
-    ink.fill(visible, PAPER);
+    ink.fill(view.visible(), PAPER);
     let stops = stops(view);
-    let foot = levels.ground + TRACK / 2.0;
-    let follow = (signal(view, &stops) - left) / wide;
-    burst::draw(&mut ink, [left, top, wide, foot - top], follow);
     header(&mut ink, view, layout);
     title(&mut ink, view, &levels);
 
@@ -287,17 +287,27 @@ fn title(ink: &mut Ink, view: &View, levels: &Levels) {
     face::turn(ink, &view.title_before, &view.title, room, INK, turned);
 }
 
-/// The corner radii of stop `i` on `rect`.
+/// The corner radii of stop `i` on `rect`, a cut one negative.
 fn radii(i: usize, [_, _, w, h]: Rect) -> [f32; 4] {
     let corners = outline(i).corners;
-    // Two round corners on one side share it; a lone one may take all of it.
-    let shared = |a: f32, b: f32, side: f32| if a > 0.0 && b > 0.0 { side / 2.0 } else { side };
+    let cut = mix(CUTS[0], CUTS[1], ((w - 66.0) / 120.0).clamp(0.0, 1.0));
+    // Two round corners on one side share it; a lone one takes what a cut leaves.
+    let shared = |other: f32, side: f32| {
+        if other > 0.0 {
+            side / 2.0
+        } else if other < 0.0 {
+            side - cut
+        } else {
+            side
+        }
+    };
     std::array::from_fn(|c| {
+        if corners[c] < 0.0 {
+            return -cut;
+        }
         let across = corners[[1, 0, 3, 2][c]];
         let down = corners[[3, 2, 1, 0][c]];
-        let most = shared(corners[c], across, w)
-            .min(shared(corners[c], down, h))
-            .min(66.0);
+        let most = shared(across, w).min(shared(down, h)).min(66.0);
         corners[c] * most
     })
 }
@@ -527,6 +537,5 @@ fn label(ink: &mut Ink, card: &CardView, [x, _, w, _]: Rect, levels: &Levels, fo
 pub(super) fn artwork() -> Vec<DecodedImage> {
     let mut out = kit::artwork();
     out.extend(face::artwork());
-    out.extend(burst::artwork());
     out
 }

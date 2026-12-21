@@ -83,27 +83,15 @@ fn key(name: &str, size: u32) -> String {
     format!("proto:{name}:{size}")
 }
 
-/// One white shape, for a tint to colour.
 pub(super) fn raster(src: String, svg: &str, width: u32, height: u32) -> Option<DecodedImage> {
-    let mut image = raster_color(src, svg, width, height)?;
-    // White under the clear texels too: the sampler blends across an edge.
-    for texel in image.rgba.as_chunks_mut::<4>().0 {
-        texel[..3].fill(255);
-    }
-    Some(image)
-}
-
-/// A drawing in its own colours.
-pub(super) fn raster_color(
-    src: String,
-    svg: &str,
-    width: u32,
-    height: u32,
-) -> Option<DecodedImage> {
-    let rgba = VectorIcon::parse(src.clone(), svg.as_bytes())
+    let mut rgba = VectorIcon::parse(src.clone(), svg.as_bytes())
         .inspect_err(|e| log::warn!("launcher prototype art {src}: {e}"))
         .ok()?
         .rasterise(width, height)?;
+    // White under the clear texels too: the sampler blends across an edge.
+    for texel in rgba.as_chunks_mut::<4>().0 {
+        texel[..3].fill(255);
+    }
     Some(DecodedImage {
         src,
         width,
@@ -230,8 +218,8 @@ impl<'a> Ink<'a> {
         self.slope([x, y, cut, cut], Corner::BottomRight, [cut; 2], color);
     }
 
-    /// `rect` with its corners rounded by `radii` (in [`Corner::ALL`]'s order), filled with
-    /// `color`, or with the part `uv` of the sheet tinted by it. Cut into rows, each with a soft
+    /// `rect` with its corners `[top left, top right, bottom right, bottom left]` rounded by
+    /// `radii`, or cut off straight by a negative one, filled with `color`, or with the part `uv` of the sheet tinted by it. Cut into rows, each with a soft
     /// end, so what is behind shows in the corners.
     pub fn rounded(&mut self, rect: Rect, radii: [f32; 4], uv: Option<Rect>, color: Rgba) {
         let [x, y, w, h] = rect;
@@ -258,11 +246,14 @@ impl<'a> Ink<'a> {
         };
         // How far a corner of `radius` stands in `depth` from its edge.
         let inset = |radius: f32, depth: f32| {
+            if radius < 0.0 {
+                return (-radius - depth).max(0.0);
+            }
             let up = (radius - depth).max(0.0);
             radius - (radius * radius - up * up).max(0.0).sqrt()
         };
         let [tl, tr, br, bl] = radii;
-        let (upper, lower) = (tl.max(tr), bl.max(br));
+        let (upper, lower) = (tl.abs().max(tr.abs()), bl.abs().max(br.abs()));
         let mut rows = |from: f32, to: f32| {
             let count = ((to - from) * PIXELS).ceil() as usize;
             let high = (to - from) / count.max(1) as f32;

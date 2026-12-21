@@ -5,7 +5,6 @@
 
 pub mod a;
 pub mod b;
-mod burst;
 mod face;
 mod kit;
 pub mod shapes;
