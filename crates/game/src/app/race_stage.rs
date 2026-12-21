@@ -305,8 +305,7 @@ impl RaceStage {
         }
         // Stereo draws both eyes in command buffers of their own, as a split draws its views,
         // and lays them into the scene target in the caller's encoder; the resolve and the HUD
-        // after it run once over the laid picture, the same as each eye's then laid, since
-        // both blend per channel (`docs/rendering/stereo.md`, "Wired").
+        // after it run once over the laid picture (`docs/rendering/stereo.md`, "Wired").
         let views = (self.race.view_state().viewport_count(), false);
         if let Some(eyes) = self.stereo.eyes(self.title, views) {
             let settings = race::ViewSettings {

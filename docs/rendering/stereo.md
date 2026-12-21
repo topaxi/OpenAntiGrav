@@ -324,15 +324,19 @@ and the other outputs are lane 5c's.
 - **Capture.** `--screenshot` writes `<shot>-left.png` and `<shot>-right.png`,
   each with the HUD at the same place, and the anaglyph as the shot.
 - **Window.** The eyes are laid into the scene target before the resolve, and
-  the resolve and HUD run once over the laid picture. A HUD drawn over both
-  eyes then laid equals a HUD drawn over the laid picture, since alpha blending
-  and the resolve's filters work per channel. In stereo the window resolves
-  spatially (no temporal upscaler and no jitter, since each eye's depth and
-  velocity are drawn over the other's) and the frame is not timed for dynamic
-  resolution.
+  the resolve and HUD run once over the laid picture. For the HUD this equals
+  drawing it into each eye then laying, since alpha blending works per channel.
+  For the resolve it does not: FXAA, SMAA and FSR 1 detect edges on a luma that
+  mixes the left eye's red with the right eye's green and blue, so with one of
+  them on the window's picture differs from two eyes resolved apart (open, 5c's
+  per-eye resolve). The capture has no resolve and lays the eyes as drawn. In
+  stereo the window resolves spatially (no temporal upscaler and no jitter,
+  since each eye's depth and velocity are drawn over the other's) and the frame
+  is not timed for dynamic resolution.
 - **Refused.** A split screen, a race dealt across windows, a presented or
   averaged capture: mono, with a warning.
-- **Open.** A temporal upscaler per eye; the side-by-side, top-bottom and
+- **Open.** A temporal upscaler per eye; the window's anti-aliasing and
+  spatial upscale per eye; the side-by-side, top-bottom and
   frame-packed outputs and the menu rows (5c); sights at depth (5d); Pulse and
   Pure's glow over the HUD (`Scene::composite_bloom`) is one buffer the right
   eye's frame overwrites, which matters only once those titles take a law.

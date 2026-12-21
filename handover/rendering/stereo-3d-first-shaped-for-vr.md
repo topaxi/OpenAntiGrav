@@ -134,8 +134,9 @@ player-set size in inches.
      its resolve inside `render_stereo`'s per-eye hook (`after_eye`), before the
      right eye overwrites depth and velocity. Half a day.
    - **The window's eyes are laid before the resolve**, so the window has one
-     framebuffer; per-eye framebuffers are 5c's, since side-by-side and
-     frame-packed outputs need each eye resolved to its own rectangle.
+     framebuffer, and FXAA, SMAA or FSR 1 run on the laid picture, whose luma
+     mixes both eyes; per-eye framebuffers are 5c's, since side-by-side and
+     frame-packed outputs need each eye resolved to its own rectangle anyway.
    - **Dynamic resolution holds its scale** in stereo (the frame is not timed,
      as for a split); timing both eyes is open.
    - **Pulse, Pure, 2048, Omega** have no law; an opt-in law is chosen values
