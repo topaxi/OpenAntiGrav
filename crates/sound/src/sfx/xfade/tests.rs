@@ -186,9 +186,13 @@ fn team_with_two_layers() -> Arc<Team> {
     let sound = Arc::new(Sound::new(vec![8000; 2205], 1, 22_050).expect("a sound"));
     let layer = || {
         Some(LayerSound {
-            sound: Arc::clone(&sound),
-            down: 12,
-            up: 12,
+            voices: vec![LoopVoice {
+                sound: Arc::clone(&sound),
+                down: 12,
+                up: 12,
+                angle: 0,
+                delay: 0.0,
+            }],
         })
     };
     Arc::new(Team {
