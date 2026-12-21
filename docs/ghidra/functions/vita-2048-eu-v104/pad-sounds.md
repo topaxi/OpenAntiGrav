@@ -7,6 +7,8 @@ the banks with `Bank::cue_named_or_hashed`. **Nothing was heard on a running ori
 | Address | Name | Confidence |
 | --- | --- | --- |
 | `0x8127296a` | `ShipSound_PostSpeedPad` | 80 |
+| `0x81272bd4` | `ShipSound_PostLaunchTurbo` | 80 |
+| `0x81272ee8` | `ShipSound_PostTurbo` | 80 |
 
 ## The speed pad (`ShipSound_PostSpeedPad`, `0x8127296a`)
 
@@ -62,9 +64,55 @@ replaces both in a Zone race. The emitter table posts all five for the player's 
 stamp, before the grant's own gates, as the original does. Pinned by
 `sfx_2048_weapon_cues_ground_truth::the_pads_post_the_general_cue_the_teams_layer_and_the_weapon_pad_pair`.
 
+## Zone's Turbo posts (2026-12-21)
+
+`ShipSound_PostLaunchTurbo` (`0x81272bd4`, called by `Race_UpdateLaunchGrade`, `0x811760b4`: the perfect
+start) and `ShipSound_PostTurbo` (`0x81272ee8`, called by `0x811bf7aa`, the barrel roll's payout, and at
+`0x8120ebbc` in the weapon slot update `0x8120e608`, the fired Turbo: the pending bit `0x400` of
+`slot+0x1f4`) branch the same way for the local player (`+0x58dc == 0`, `this+0x1ac == 0`): an HD-lineage
+mode posts `TURBO`; otherwise `GameMode_IsZoneFamily` (`0x8100188e`) posts `ZONE_Pads` at `1.0` and
+`ZONE_Land` at `0.7` out of the ship bank, and any other mode posts `NGP_Turbo` out of `Weapons_NGP.bnk`.
+Another craft (the `+0x5580` emitter branch) posts `NGP_Turbo` (or `TURBO`) in every mode, Zone
+included. Confidence 80, static: nothing was heard on a running original.
+
+`oag_2048::race::ZONE_TURBO` carries the two posts; `Banks::load_zone_turbo` makes a Zone race's
+`Cue::Turbo` both, started together. A Zone race has no rivals and no weapons here, so the rival branch is
+not modelled: a future Zone Battle must post `NGP_Turbo` for another craft. Pinned by
+`sfx_2048_weapon_cues_ground_truth::a_zone_turbo_posts_zone_pads_and_zone_land_at_seven_tenths`.
+
+## Voices (2026-12-21)
+
+A walk of every cue of `Ship_NGP_Zone.bnk` and the `Pad_*` cues (Vita list, cue variable 2 = 0, 1, 2).
+The cues this port posts that key two waveforms, at 90 and 270 degrees:
+
+| Cue | Ticks (240 Hz) | In the port before | Now |
+| --- | --- | --- | --- |
+| `ZONE_Pads` (speed pad and Turbo in Zone) | 0, 0 | one at random | both |
+| `ZONE_Land` (Turbo in Zone) | 0, 0 | not posted | both |
+| `Pad_General` (speed pad) | 0, 5; 30/330 at 1, one centred at 2 | one at random | both |
+| `Pad_Qirex`, `Pad_Auricom`, `Pad_Feisar`, `Pad_Piranha` | 30, 38 | one at random | both |
+| `ZONE_Wave`, `ZONE_Pulse` | 0, 0 | both | both |
+| `ZONE_Airbrake` | 0, 3 | both (`sfx::flaps`) | both |
+
+The front-half pan law refuses 90 and 270; `hashed_cues::switches_on_perspective` now lists the speed
+pad's cues, which fold them to the two ears. An offline mix of the `ZONE_Pads` post at centre: the pair
+reads RMS 0.260 left and 0.256 right, the 90 degree voice alone is right only, the 270 degree voice alone
+left only.
+
+Listed, not changed: `ZONE_Turbo` (90 and 270; the executable holds no such string, so nothing posts it)
+and `Ship_Gear_up_PirProto` (90 and 270; posted at the countdown's end in the Zone family, not wired).
+The bank's looping engine layers (`~n*`, `~jet*`, `~Jet_*`, `~ZONE_<team>_*`, `~ABRes*`) key pairs too,
+and the crossfade and gearbox players take a layer's first waveform: a separate mechanism, not changed
+here.
+
 ## Omega
 
 **Checked, applies, not wired.** Omega's executable carries every one of these strings (`Pad_General`,
 the five `Pad_<team>`, `ZONE_Pads`, `ActivateWPad`, `WPickup_1`, `WPickup_2`, `FeisarProtoSpeedPad`);
 its table posts `Pad_General` alone (`oag_omega::race::WWISE_CUES`). The team layer and the weapon-pad
 pair need Omega's own call sites and Wwise event names read; open in the Omega SFX handover thread.
+
+The Zone Turbo posts and the two voices: **checked, applies, not wired.** Omega's executable holds
+`ZONE_Pads`, `ZONE_Land` and `NGP_Turbo`; its Turbo posting function is unread, and its `TURBO` plays the
+`NGP_Turbo` event in every mode. The voice defect is the Vita bank walk's, which Omega's Wwise events do not
+use.
