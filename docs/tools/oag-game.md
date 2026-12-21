@@ -347,6 +347,41 @@ giving it rows is one more arm in `drive::screen`, and `select` and `set` work o
 The tests are `crates/game/tests/drive_ground_truth.rs` (disc-backed, `#[ignore]`d) and the unit
 tests of `oag_game::drive`.
 
+## Proving the window by hash
+
+`--hash-at-tick N` (`dev-cli` builds) steps a window's race to tick `N`, prints
+`tick N final_state_hash <hex>` and quits. A `--race --screenshot --ticks N` run prints the same
+line, so a change to the window's own path (`Session::frame`, the stages, the surface) is proved
+by running both with the same `--seed`, `N` and other race flags:
+
+```sh
+oag-game <image> --race --seed 7 --hold cross --no-audio --ticks 900 --screenshot <png>
+oag-game <image> --race --seed 7 --hold cross --no-audio --hash-at-tick 900
+```
+
+While the option is armed:
+
+- the race's input comes from `--hold`, `--press` and `--input-script`, as in the headless run,
+  and the devices do not reach the craft (a pad's START would still pause it);
+- the pre-race flyby is left out, and losing focus does not pause;
+- a race that finishes before tick `N` ends the run with an error and no line, because a
+  window stops stepping a finished race differently from a capture. Keep `N` before the finish.
+
+One view and no network only. Tick 272 ends the countdown, so a smaller `N` compares a craft
+that has not moved. It also works under `--drive`, whose script then ends with "the game quit".
+`drive_ground_truth::hash_stop` holds that path to the capture's hash.
+
+Measured 2026-12-22 on a bare Xvfb with lavapipe (member rules, "Display"), `--seed 7 --hold
+cross`, EU Pulse PSP and EU HD/Fury, window equal to headless at both ticks:
+
+| Title | Tick 400 | Tick 900 |
+| --- | --- | --- |
+| Pulse | `715f7cf5dc8b7bd9` | `32b0a018c1720ddc` |
+| HD/Fury | `7f9fa976af52be8b` | `6c00954df7900c3c` |
+
+The hashes move with the simulation; the table records that the two paths agreed, not a
+reference to hold.
+
 ## Either disc
 
 The first positional argument is any Pulse source, and that now includes the PS2
