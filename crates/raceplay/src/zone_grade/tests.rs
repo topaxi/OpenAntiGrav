@@ -481,6 +481,8 @@ fn a_2048_race_opens_with_a_wave_from_stage_zero() {
     use crate::zone_growing::Front;
     let mut grade = hd_grade();
     grade.transition = Some(oag_2048::race::ZONE_TRANSITION);
+    let cues = grade.wave_cues().expect("2048's law posts cues");
+    assert!(cues.opening.is_some());
     grade.show_zone(0);
     grade.follow(0, 0.0, DT, 60, [0.0; 3]);
     assert_eq!(grade.wavefront.previous, 0);
