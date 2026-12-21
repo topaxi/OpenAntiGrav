@@ -91,6 +91,7 @@ Keep the AI bar behaviour (`AttackPercentage` and friends) as a separate opus la
 - A death costs 5.0 zones (`ZoneDecrease`) and the energy badge reads 0.
 - A hex barrier stands on the track (light barrier?). Its owner, trigger and damage are unread.
 - The winner ended at 30.0 in one race and at 29.0 in the next with target 30: the end condition needs reading.
+- BOOST reads +0.3, +2.2 and +6.4 at partial bars; whether a partial-bar boost spends what its label shows is unread.
 - The speed-class name and track palette climb with the count; standings carry a `PERFECT` column and loyalty.
 
 Lane 2 comparison shots: ours at the same track position still needs a craft pose per frame (none recorded).
