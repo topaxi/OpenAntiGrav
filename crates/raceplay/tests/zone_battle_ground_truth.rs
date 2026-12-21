@@ -334,6 +334,13 @@ fn check_bar_effects(loaded: &race::Loaded) {
             draw.blend_state
                 .is_some_and(|blend| blend.colour.dst == BlendFactor::One)
         }));
+        // The rays' material adds by its alpha, which the widget's `add` must not replace.
+        if widget.name.ends_with("Rays") {
+            assert!(model.transparent_draws.iter().all(|draw| {
+                draw.blend_state
+                    .is_some_and(|blend| blend.colour.src == BlendFactor::SrcAlpha)
+            }));
+        }
         assert!(
             model
                 .vertices
