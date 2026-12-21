@@ -304,6 +304,8 @@ pub struct CampaignMap {
     /// Which map is on screen: the `GameModeChoice` tile that opened it, `None`
     /// for the single-player map. See [`super::campaign_tiers`].
     pub(super) tile: Option<String>,
+    /// The label names a downloadable map draws; empty on the single-player one.
+    pub(super) labels: Vec<String>,
     /// Events a caller has closed, indexed the same as `events` - a
     /// downloadable campaign's grids stay shut until the one before them has
     /// earned its points (`oag_tables::race_campaign::grid_points_met`). Empty
@@ -1176,11 +1178,12 @@ impl Frontend {
             .collect()
     }
 
-    /// The season cards the map shows: a label with no linked event is always
-    /// shown, one with a linked event once that event is open or passed
+    /// The canvas labels the map on screen shows: the single-player map's season
+    /// cards, or a downloadable campaign's own wordmarks. A label with no linked
+    /// event is always shown, one with a linked event once that event is open or passed
     /// (`0x81074da4` shows a label whose event's progress is above 1). A linked
     /// event this map does not carry hides the label.
-    pub(super) fn season_cards(&self) -> Vec<Card> {
+    pub(super) fn map_cards(&self) -> Vec<Card> {
         let Some(screen) = self
             .screens
             .screens
@@ -1189,7 +1192,11 @@ impl Frontend {
         else {
             return Vec::new();
         };
-        canvas_cells::season_cards(&screen.canvas_labels)
+        let cards = match self.campaign.tile {
+            None => canvas_cells::season_cards(&screen.canvas_labels),
+            Some(_) => canvas_cells::named_cards(&screen.canvas_labels, &self.campaign.labels),
+        };
+        cards
             .into_iter()
             .filter(|card| {
                 card.linked_event.as_deref().is_none_or(|name| {
@@ -1214,7 +1221,7 @@ impl Frontend {
             height / canvas_camera::VIEWPORT.1,
         );
         let buttons = self.canvas_buttons();
-        let cards = self.season_cards();
+        let cards = self.map_cards();
         for painted in canvas_cells::resolve(&buttons, &cards) {
             let up = canvas_cells::is_up(painted.cell);
             let Some(picture) = self.placed(canvas_cells::name(painted.fill, up)) else {

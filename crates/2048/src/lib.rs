@@ -1066,6 +1066,40 @@ const PACK_CIRCUITS: &str = "data/art/published/dlc1/environments/";
 /// two packages open: every circuit the `HD` grids race is in `dlc1.psarc` or
 /// the base, every one the `Fury` grids race is in `dlc2.psarc`
 /// (`docs/formats/2048-dlc.md`).
+/// The atlas the HD and Fury maps' labels index
+/// (`docs/ghidra/functions/vita-2048-eu-v104/frontend-campaign-map.md`): the
+/// one the executable loads when either page is shown.
+const DLC_LABEL_ATLAS: &str = r"Data\FE\NewImages\canvasTextureHD.gxt";
+
+/// The nine `<CanvasLabel>`s the HD page shows, in the order the executable's
+/// table at `0x8151eb44` lists them
+/// (`docs/ghidra/functions/vita-2048-eu-v104/campaign-map-projection.md`,
+/// "The downloadable campaigns' labels").
+const HD_LABELS: &[&str] = &[
+    "UpliftLabel",
+    "WarpedLabel",
+    "FrenzyLabel",
+    "VertigoLabel",
+    "HeadRushLabel",
+    "SpeedFreakLabel",
+    "DropzoneLabel",
+    "MeltdownLabel",
+    "HDCampaignTitle",
+];
+
+/// The Fury page's nine, from the table at `0x8151eb1c`.
+const FURY_LABELS: &[&str] = &[
+    "BlitzedLabel",
+    "ImpactLabel",
+    "VoltageLabel",
+    "TurbulenceLabel",
+    "VortexLabel",
+    "CorruptionLabel",
+    "NukedLabel",
+    "AftermathLabel",
+    "FuryCampaignTitle",
+];
+
 const ADD_ONS: &[oag_title::AddOn] = &[
     oag_title::AddOn {
         network_modes: &[],
@@ -1079,6 +1113,8 @@ const ADD_ONS: &[oag_title::AddOn] = &[
         default_difficulty: oag_tables::race_campaign::Difficulty::Easy,
         hud: hud::HD_CAMPAIGN,
         nodes: campaign::tier::NODES,
+        label_atlas: DLC_LABEL_ATLAS,
+        labels: HD_LABELS,
     },
     oag_title::AddOn {
         network_modes: &["eliminator"],
@@ -1092,6 +1128,8 @@ const ADD_ONS: &[oag_title::AddOn] = &[
         default_difficulty: oag_tables::race_campaign::Difficulty::Easy,
         hud: hud::HD_CAMPAIGN,
         nodes: campaign::tier::NODES,
+        label_atlas: DLC_LABEL_ATLAS,
+        labels: FURY_LABELS,
     },
 ];
 

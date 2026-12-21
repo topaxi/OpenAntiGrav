@@ -52,6 +52,7 @@ fn cell(name: &str, x: f32, y: f32) -> MapEvent {
 fn hd() -> Tier {
     Tier {
         tile: "FE_RC_HD".to_string(),
+        labels: Vec::new(),
         events: vec![cell("grid0_3_1", 1.0, 1.0), cell("grid0_1_2", 2.5, 2.0)],
     }
 }
