@@ -228,7 +228,9 @@ table[*(0x009389a4+0xc)] + 0x1d4`, the mode's weapon table, whose `LightBarrier`
 block `WeaponStats_ParseLightBarrier` (`0x0002ba28`) fills: `damage` -> `+0x1cc`,
 `slowdown_time` -> `+0x1d0`, `trigger_radius` -> `+0x1d4`. Fury's
 `weaponstats_race.xml` (`DATA00`) authors `damage="15" slowdown_time="1.0"
-trigger_radius="5"`; base HD's copy has no block. For every ship whose slot's
+trigger_radius="5"`; base HD's copy has no block. Which table mode 0xd selects (the index at
+`0x009389a4+0xc`) is unread; Fury's race table is the one that authors the block
+([weapon-stats.md](../../../formats/weapon-stats.md)), so radius 5 assumes it. For every ship whose slot's
 craft is local (`+0x628c` 0, human) or AI (2), remote ships skipped:
 `d = ship(slot+0x90) - barrier(+0xb0)`, hit when `|dx|, |dy|, |dz| < R` and
 `|d| < R` (a sphere of radius 5). The owner is skipped while the barrier's age is
