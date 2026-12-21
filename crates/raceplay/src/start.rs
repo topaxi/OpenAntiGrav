@@ -1200,6 +1200,7 @@ impl Race {
                 damage_fx: Default::default(),
                 absorb_overlay: [None; MAX_SHIPS],
                 absorb_shell: Default::default(),
+                zone_absorbs_seen: [None; MAX_SHIPS],
                 stage_rng: Rng::new(STAGE_SEED),
                 shield_was_up: false,
                 // Every bar starts at `0.0`, not `1.0`: the pool is `0.0` until

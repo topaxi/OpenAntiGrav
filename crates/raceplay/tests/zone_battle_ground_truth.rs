@@ -539,6 +539,21 @@ fn check_spends_by_key(loaded: &race::Loaded) {
     assert!(race.core.sim.world.ships[0].physics.shield_pickup_timer > 0.0);
     let shell = race.shield_of(0);
     assert!(shell.visible(), "ABSORB raises the hex shell");
+    // `ZoneBattle_ApplyAbsorb` plays the absorb feedback: the cue, the hull's own shell and the
+    // six bursts, once.
+    assert!(race.absorb_shell_fader(0).is_some(), "the absorb shell");
+    for _ in 0..60 {
+        race.tick(&PlayerInputs::none());
+    }
+    let cues = race
+        .core
+        .sim
+        .drain_cues()
+        .into_iter()
+        .filter(|event| event.cue == oag_gameplay::cue::Cue::Absorb && event.slot == 0)
+        .count();
+    assert_eq!(cues, 1, "one absorb cue for one press");
+    assert_eq!(race.absorb_started_for_tests(), 6, "three mirrored pairs");
 }
 
 /// Every craft, the player's included, flies its team's nitro hull.
