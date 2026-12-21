@@ -66,6 +66,25 @@ against 6.139 in the first round, then 6.366 against 6.094 and 6.234 against 6.0
 that moved the same way in every round go both ways, all within 1 %. fps differs by at most 1.7.
 Raw: `data/bench/deck-adr0123-slots/all.out`. **Still owed:** the S24.
 
+**Deck frame time, ADR-0129 5a's checkpoint (2026-12-21), the last Deck run.** `bebcc3d8dd` against
+`4476ec8538` (a plan per view, not yet per frame), same harness in `~/oag-perf/adr0129-5a/`. Median
+`total` ms, base / new; `*` marks a cell where all three rounds moved the same way:
+
+| case | 800p | 1080p | 4K |
+| --- | --- | --- | --- |
+| Pure 1v | 3.685 / 3.686 | 4.319 / 4.489 | 5.455 / 5.374 |
+| Pure 2v | 5.294 / 5.275 | 5.831 / 5.783 | 7.601 / 7.545 |
+| Pulse 1v | 4.128 / 4.164 | 5.303 / 5.359 | 6.437 / 6.530 |
+| Pulse 2v | 6.871 / 6.912 | 7.588 / 8.088 * | 10.609 / 10.751 |
+| HD 1v | 7.052 / 7.049 | 7.914 / 7.526 * | 10.442 / 10.374 |
+| HD 2v | 11.202 / 11.149 | 11.358 / 11.253 | 16.189 / 16.099 |
+
+Pulse 2v at 1080p is slower in every round (7.588 / 8.088, 7.572 / 7.778, 7.997 / 8.433: +0.2 to
++0.5 ms), the one consistent loss; HD 1v at 1080p is faster in every round (-0.2 to -0.4 ms). Pure 1v
+at 1080p (+3.9 %) reverses in round 3. The final 5a head (`b8bef5fba0`) reworks the split path this
+cell runs, so it is unmeasured on the Deck; **open:** the Pulse 2v cell old against new on one machine
+before 5b. Raw: `data/bench/deck-adr0129-5a/all.out`. The maintainer ended Deck runs here.
+
 **1b landed (2026-12-20)**, the numbers for the 2a decision:
 
 - `rg -c wgpu crates/mesh/src/mesh/ crates/mesh/src/mesh.rs`: 27 lines in 8 files (18 code references)
