@@ -2,7 +2,9 @@
 
 use oag_rcs::rcsmodel::psp2::{self, lineage_blend};
 
-/// The specular exponent of a Vita material drawn by `PROGRAM_VITA_PHONG_SPEC_POW`, or `None` for
+use crate::mesh::material::{Material as Described, Surface, encode};
+
+/// The specular exponent of a Vita material drawn by `Program::VitaPhongSpecPow`, or `None` for
 /// a material of another program.
 ///
 /// Two families run the one lightmapped program (#16, the same instructions but for register
@@ -26,7 +28,7 @@ pub(super) fn phong_spec_pow_exponent(material: &psp2::material::Material) -> Op
     }
 }
 
-/// Assigns `PROGRAM_VITA_PHONG_SPEC_POW` glow-table slots to the materials
+/// Assigns `Program::VitaPhongSpecPow` glow-table slots to the materials
 /// [`phong_spec_pow_exponent`] admits, deduplicated by exponent.
 pub(super) fn vita_phong_spec_pow_slots(
     decoded: &psp2::Model,
@@ -44,18 +46,14 @@ pub(super) fn vita_phong_spec_pow_slots(
                 return 0;
             };
             let slot = if let Some(idx) = emissive.iter().position(|e| {
-                (e.program[0] - crate::mesh::emissive::PROGRAM_VITA_PHONG_SPEC_POW).abs() < 0.1
+                encode::is_program(e, encode::Program::VitaPhongSpecPow)
                     && (e.tint[0] - spec_power).abs() < 1e-3
             }) {
                 idx + 1
             } else if emissive.len() + 1 < crate::mesh::rcs::EMISSIVE_LIMIT {
-                emissive.push(crate::mesh::Emissive {
-                    tint: [spec_power, 0.0, 0.0],
-                    offset: 0.0,
-                    scale: 0.0,
-                    rate: 0.0,
-                    program: [crate::mesh::emissive::PROGRAM_VITA_PHONG_SPEC_POW, 0.0],
-                });
+                emissive.push(encode::row(&Described::of(Surface::VitaPhongSpecPow {
+                    exponent: spec_power,
+                })));
                 emissive.len()
             } else {
                 return 0;
@@ -103,7 +101,7 @@ fn hull_program(file: &str) -> Option<HullProgram> {
         .map(|&(_, program)| program)
 }
 
-/// Assigns `PROGRAM_VITA_SHIP_PAINT` glow-table slots to 2048's hull materials: `tint.x` 1 adds
+/// Assigns `Program::VitaShipPaint` glow-table slots to 2048's hull materials: `tint.x` 1 adds
 /// the probes' reflection, `tint.y` is the material's own exponent (parameter `0x4232e459`, which
 /// the programs take as `SpecScale`), 0 where the circuit's applies or the program has no lobe
 /// (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`, "The race draws the patch's
@@ -145,13 +143,10 @@ pub(super) fn vita_ship_paint_slots(
             if emissive.len() + 1 >= crate::mesh::rcs::EMISSIVE_LIMIT {
                 return 0;
             }
-            emissive.push(crate::mesh::Emissive {
-                tint: [if shiny { 1.0 } else { 0.0 }, exponent, 0.0],
-                offset: 0.0,
-                scale: 0.0,
-                rate: 0.0,
-                program: [crate::mesh::emissive::PROGRAM_VITA_SHIP_PAINT, 0.0],
-            });
+            emissive.push(encode::row(&Described::of(Surface::VitaShipPaint {
+                shiny,
+                exponent,
+            })));
             let packed = u32::try_from(emissive.len()).unwrap_or(0)
                 << crate::mesh::slots::MATERIAL_SHIFT
                 | crate::mesh::slots::DEFAULT;
@@ -172,7 +167,7 @@ fn is_emistint(material: &psp2::material::Material) -> bool {
         .is_some_and(|f| f.eq_ignore_ascii_case("fc01_emissive_alpha_emistint.rcsmaterial"))
 }
 
-/// Assigns `PROGRAM_VITA_TINTED_EMISSIVE` glow-table slots to 2048's `fc01_emissive_Alpha_EmisTint`
+/// Assigns `Program::VitaTintedEmissive` glow-table slots to 2048's `fc01_emissive_Alpha_EmisTint`
 /// materials, deduplicated by `emisiveTint`. A material that authors no tint gets no slot.
 pub(super) fn vita_emistint_slots(
     decoded: &psp2::Model,
@@ -195,18 +190,14 @@ pub(super) fn vita_emistint_slots(
             };
             let tint = [tint[0], tint[1], tint[2]];
             let slot = if let Some(idx) = emissive.iter().position(|e| {
-                (e.program[0] - crate::mesh::emissive::PROGRAM_VITA_TINTED_EMISSIVE).abs() < 0.1
+                encode::is_program(e, encode::Program::VitaTintedEmissive)
                     && e.tint.map(f32::to_bits) == tint.map(f32::to_bits)
             }) {
                 idx + 1
             } else if emissive.len() + 1 < crate::mesh::rcs::EMISSIVE_LIMIT {
-                emissive.push(crate::mesh::Emissive {
+                emissive.push(encode::row(&Described::of(Surface::VitaTintedEmissive {
                     tint,
-                    offset: 0.0,
-                    scale: 0.0,
-                    rate: 0.0,
-                    program: [crate::mesh::emissive::PROGRAM_VITA_TINTED_EMISSIVE, 0.0],
-                });
+                })));
                 emissive.len()
             } else {
                 return 0;

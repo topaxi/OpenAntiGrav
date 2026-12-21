@@ -13,6 +13,7 @@
 //! One test per archive: DATA00 holds the DLC circuits, DATA02 the base circuits and DATA03
 //! their reversed layouts.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::collections::BTreeMap;
 
 use oag_mesh::mesh::{self, slots};
@@ -46,7 +47,7 @@ const FAMILIES: &[(&str, u32, bool)] = &[
     ("uvanim_diffuse_emissive", 0xb1f2_a176, false),
     ("mt_uvanim_diffuse_emissive", 0xb1f2_a176, false),
     ("mt_uvanim_diffuse_emissive2", 0xb1f2_a176, false),
-    // Scrolls by its material's own curve (`PROGRAM_LIGHTMAPPED_KEYED`).
+    // Scrolls by its material's own curve (`Program::LightmappedKeyed`).
     ("mt_uvanim_diffuse_emissive3tokey", 0xb1f2_a176, false),
     ("track_surface", 0xb1f2_a176, true),
     ("track_wall", 0xb1f2_a176, true),
@@ -138,9 +139,9 @@ fn census(archive: usize) -> Option<(BTreeMap<&'static str, usize>, Dark)> {
                 .find(|(hash, _)| *hash == sampler)
                 .and_then(|(_, p)| p.clone());
             let circuit = path.split('/').nth(3).unwrap_or_default();
-            let add = entry == Some(mesh::PROGRAM_LIGHTMAPPED_ADD);
-            let scrolled = entry == Some(mesh::PROGRAM_LIGHTMAPPED_SCROLL);
-            let keyed = entry == Some(mesh::PROGRAM_LIGHTMAPPED_KEYED);
+            let add = entry == Some(Program::LightmappedAdd.lane());
+            let scrolled = entry == Some(Program::LightmappedScroll.lane());
+            let keyed = entry == Some(Program::LightmappedKeyed.lane());
             if keyed {
                 let row = layer.expect("a keyed slot has its entry").program[1] as usize;
                 assert_own_curve(&model, &geometry, material, row, &path);

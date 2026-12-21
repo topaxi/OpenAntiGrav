@@ -5,8 +5,8 @@
 //! checks the shader reads them (`mesh::rcs::psp2::emissive_add`):
 //!
 //! ```text
-//! PROGRAM_REFLECT_MAP   rgb += decode(third(0.5 + 0.5 * reflect(-V, N).xy)) * picture.a
-//! PROGRAM_PICTURE_ADD   rgb += decode(picture)
+//! Program::ReflectMap   rgb += decode(third(0.5 + 0.5 * reflect(-V, N).xy)) * picture.a
+//! Program::PictureAdd   rgb += decode(picture)
 //! ```
 //!
 //! Drop either mode's block, read the gate off another lane, flip an axis of the lookup or add
@@ -14,12 +14,10 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::sync::Arc;
 
-use oag_mesh::mesh::{
-    Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, PROGRAM_PICTURE_ADD,
-    PROGRAM_REFLECT_MAP, Texels, slots,
-};
+use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -166,7 +164,7 @@ fn the_reflect_map_is_read_at_the_world_reflection_and_gated_by_the_pictures_alp
         draw(&device, &queue, model, scene)
     };
     let window = |picture: [u8; 4], third: &[[u8; 4]], normal: [f32; 3]| {
-        at(&model(PROGRAM_REFLECT_MAP, picture, third, normal))
+        at(&model(Program::ReflectMap.lane(), picture, third, normal))
     };
     let facing = [0.0, 0.0, 1.0];
 
@@ -227,7 +225,7 @@ fn the_awning_adds_its_pictures_square_after_the_light() {
         )
     };
     let lit = at(0.0);
-    let awning = at(PROGRAM_PICTURE_ADD);
+    let awning = at(Program::PictureAdd.lane());
     assert!(
         lit[1] > 24 && lit[1] < 230,
         "the plain family is lit only: {lit:?}"

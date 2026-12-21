@@ -39,9 +39,9 @@
 //!
 //! A program is held to the code marker pointing exactly at `OrbShdr`, the header's span
 //! agreeing with it, and the code decoding to `s_endpgm` at exactly the footer's length
-//! ([`Program::parse`]). The reflection is held separately to every name, an `i32` relative to
+//! (`Program::parse`). The reflection is held separately to every name, an `i32` relative to
 //! its own field, landing inside the string table; a reflection that does not close is a named
-//! [`Error`] in [`Program::reflection`], not a refused program. The layout and
+//! [`Error`] in `Program::reflection`, not a refused program. The layout and
 //! its census are on `docs/formats/gcn.md`; the instruction set is [`isa`].
 
 mod cannon_bolt;

@@ -6,16 +6,16 @@
 //! program (Omega's GCN through `oag_rcs::gcn::electricity`, 2048's USSE through
 //! `oag_rcs::gxp::electricity`) and binds its three pictures and two glow-table entries. Both
 //! copies of `electric_visualiser` (`weapons/` and `weapons2048/`) on each title must reach
-//! `PROGRAM_ELECTRICITY` and `PROGRAM_ELECTRICITY_AUDIO` with the material's authored values,
+//! `Program::Electricity` and `Program::ElectricityAudio` with the material's authored values,
 //! the ring's vertices carrying `VertexColour1.w` as the alpha; on 2048 the second entry says the
 //! program squares its taps, and the model's vertex declaration carries every attribute the
 //! material's vertex programs read. Remove the builder's `electricity::plan` call and the bound
 //! count reads zero.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::path::Path;
 
 use oag_mesh::mesh::rcs::psp2;
-use oag_mesh::mesh::{PROGRAM_ELECTRICITY, PROGRAM_ELECTRICITY_AUDIO};
 
 const ARCHIVES: [&str; 2] = [
     "ps4/omega-eu-patch/uroot/data05.psarc",
@@ -94,11 +94,11 @@ fn binds_the_ring(archives: &mut [oag_assets::psarc::Archive], path: &str, squar
     let programs: Vec<f32> = model.emissive.iter().map(|e| e.program[0]).collect();
     let at = programs
         .iter()
-        .position(|&p| p == PROGRAM_ELECTRICITY)
+        .position(|&p| p == Program::Electricity.lane())
         .unwrap_or_else(|| panic!("{path}: no electricity entry"));
     assert_eq!(
         programs.get(at + 1),
-        Some(&PROGRAM_ELECTRICITY_AUDIO),
+        Some(&Program::ElectricityAudio.lane()),
         "{path}"
     );
     let entry = model.emissive[at];

@@ -33,6 +33,7 @@ use oag_rcs::rcsmaterial::name_hash;
 use oag_rcs::rcsmodel::psp2::material::Material;
 
 use super::Report;
+use crate::mesh::material::{Material as Described, Surface, encode};
 use crate::mesh::rcs::{Textures, vertex_scroll};
 use crate::mesh::{AnimTrack, Emissive, ModelTexture, slots};
 
@@ -195,13 +196,14 @@ fn layer_of(material: &Material) -> Option<(Emissive, String, String)> {
     // `1.1448` and `19992.0` on the same shader.
     let rate = scalar(material, TIME_SCALER).unwrap_or(1.0);
     Some((
-        Emissive {
-            tint,
-            offset,
-            scale,
-            rate,
-            program: [0.0; 2],
-        },
+        encode::row(
+            &Described::of(Surface::AddPicture {
+                tint,
+                offset,
+                scale,
+            })
+            .at(rate),
+        ),
         emissive.to_string(),
         diffuse.to_string(),
     ))

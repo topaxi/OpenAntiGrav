@@ -1,6 +1,8 @@
 //! The static's draw: two textured triangle strips, alpha-over, no depth.
 
-use oag_mesh_render::mesh_render::{DEPTH_FORMAT, Velocity, fragment_options};
+use crate::pipeline::{self, PassShape, desc::*};
+use oag_mesh_render::mesh_render::Velocity;
+use oag_mesh_render::mesh_render::linear_constants;
 
 use super::{TEXELS, VERTICES, Vertex};
 use crate::exhaust::FlareTexture;
@@ -11,6 +13,12 @@ use crate::exhaust::FlareTexture;
 pub struct Drawn {
     visible: bool,
 }
+
+const ATTRIBUTES: [Attribute; 3] = packed([
+    (0, AttributeFormat::Float32x2),
+    (1, AttributeFormat::Float32x2),
+    (2, AttributeFormat::Float32x4),
+]);
 
 /// What [`Pipeline::draw`] binds, cloned into a view's recording (`crate::exhaust::Drawer`).
 #[derive(Clone, Debug)]
@@ -50,82 +58,47 @@ impl Pipeline {
                 include_str!(concat!(env!("OUT_DIR"), "/cockpit_hit.wgsl")).into(),
             ),
         });
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("cockpit hit"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
+        let layout = pipeline::bind_group_layout(
+            device,
+            "cockpit hit",
+            &[Binding::texture(0), Binding::sampler(1)],
+        );
+        let pipeline = pipeline::lower(
+            PassShape {
+                device,
+                format,
+                sample_count,
+                velocity,
+            },
+            &pipeline::pipeline_layout(device, "cockpit hit", &[&layout]),
+            &shader,
+            &Description {
+                label: "cockpit hit",
+                vertex: "vs_main",
+                fragment: "fs_main",
+                constants: linear_constants(format, store),
+                buffers: &[VertexBuffer {
+                    stride: std::mem::size_of::<Vertex>() as u64,
+                    attributes: &ATTRIBUTES,
+                }],
+                topology: Topology::TriangleStrip,
+                cull: Cull::None,
+                // Depth test off, as the draw sets it; the attachment is still
+                // bound, so the state names it.
+                depth: Some(Depth::read(Compare::Always)),
+                colour: Colour {
+                    format: ColourFormat::Scene,
+                    // `BlendFunc(ADD, SRC_ALPHA, ONE_MINUS_SRC_ALPHA)`: the
+                    // smoke's blend class.
+                    blend: Some(crate::psys::BLEND_ALPHA_OVER),
+                    // The static writes no glow mask, as the screen flash's draw
+                    // clears it.
+                    writes: Writes::Rgb,
                 },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
-            ],
-        });
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("cockpit hit"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
-        let mut targets = vec![Some(wgpu::ColorTargetState {
-            format,
-            // `BlendFunc(ADD, SRC_ALPHA, ONE_MINUS_SRC_ALPHA)`: the smoke's blend class.
-            blend: Some(crate::psys::BLEND_ALPHA_OVER),
-            // The static writes no glow mask, as the screen flash's draw clears it.
-            write_mask: wgpu::ColorWrites::COLOR,
-        })];
-        targets.extend(velocity.target(true));
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("cockpit hit"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: std::mem::size_of::<Vertex>() as u64,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![
-                        0 => Float32x2, 1 => Float32x2, 2 => Float32x4
-                    ],
-                })],
-                compilation_options: Default::default(),
+                velocity: pipeline::desc::Velocity::Masked,
+                multisampled: true,
             },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                targets: &targets,
-                compilation_options: fragment_options(format, store),
-            }),
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleStrip,
-                cull_mode: None,
-                ..Default::default()
-            },
-            // Depth test off, as the draw sets it; the attachment is still
-            // bound, so the state names it.
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::Always),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: wgpu::MultisampleState {
-                count: sample_count,
-                ..Default::default()
-            },
-            multiview_mask: None,
-            cache: oag_gpu::driver_cache::handle(device).as_ref(),
-        });
+        );
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("cockpit hit noise"),
             size: wgpu::Extent3d {

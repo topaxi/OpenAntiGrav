@@ -319,9 +319,8 @@ mod hd_ball {
         // reads). The LeachBeam replaces alpha with its constant stamp instead.
         let arc = super::pipeline::Style::magstrip(8);
         assert!(arc.alpha_is_fragment);
-        assert_eq!(arc.blend.alpha.src_factor, ::wgpu::BlendFactor::One);
-        assert_eq!(arc.blend.alpha.dst_factor, ::wgpu::BlendFactor::One);
-        assert_eq!(arc.blend.alpha.operation, ::wgpu::BlendOperation::Add);
+        assert_eq!(arc.blend.alpha.src, oag_mesh::mesh::BlendFactor::One);
+        assert_eq!(arc.blend.alpha.dst, oag_mesh::mesh::BlendFactor::One);
         let ribbon = super::pipeline::Style::BEAM;
         assert_ne!(ribbon.alpha_is_fragment, arc.alpha_is_fragment);
     }

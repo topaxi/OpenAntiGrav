@@ -1125,7 +1125,7 @@ pub struct Loaded {
     /// its own factor pair - `SrcAlpha`/`One`, which is the same additive
     /// equation the PSP preset and the PS2's GS register write both land on,
     /// from a third independent source.
-    pub trail_blend: Option<wgpu::BlendState>,
+    pub trail_blend: Option<oag_mesh::mesh::Blend>,
     /// The ribbon's own coverage texture, for a title whose material names two.
     ///
     /// `None` on Pulse, Pure and the PS2 port, which name one - and on a

@@ -29,6 +29,7 @@
 //! 3. **It reaches the frame**, and it moves: two clocks are two pictures.
 
 use crate::archive_cache;
+use oag_mesh::mesh::material::encode::Program;
 
 use std::path::{Path, PathBuf};
 
@@ -383,7 +384,7 @@ fn the_mine_football_shows_its_normal_map_relief() {
         return;
     };
     for entry in &mut model.emissive {
-        if entry.program[0] == mesh::PROGRAM_MINE_RIM {
+        if entry.program[0] == Program::MineRim.lane() {
             entry.offset = 1.0;
             entry.tint = [0.478, 0.098, 1.0];
         }

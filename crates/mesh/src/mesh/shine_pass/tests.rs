@@ -124,7 +124,7 @@ fn an_alpha_weighted_batch_binds_its_own_texture_second_at_its_authored_coordina
     assert_eq!(model.emissive.len(), 1);
     assert_eq!(
         model.emissive[0].program[0],
-        crate::mesh::PROGRAM_SHINE_MASK
+        crate::mesh::material::encode::Program::ShineMask.lane()
     );
     for v in &model.vertices[3..6] {
         assert_eq!(

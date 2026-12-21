@@ -537,7 +537,8 @@ fn ear_clip(points: &[[f32; 2]], out: &mut Vec<[usize; 3]>, remaining: &mut Vec<
 /// [`oag_fx::psys::BLEND_ALPHA_OVER`] by another name, and deliberately that
 /// one rather than a second copy of the same equation: `src.a * src.rgb +
 /// (1 - src.a) * dst.rgb` with `src.rgb` black is exactly `dst * (1 - a)`.
-pub const BLEND: wgpu::BlendState = oag_fx::psys::BLEND_ALPHA_OVER;
+pub const BLEND: wgpu::BlendState =
+    oag_mesh_render::mesh_render::lower_blend_state(oag_fx::psys::BLEND_ALPHA_OVER);
 
 /// One craft's silhouette, as pixels.
 ///

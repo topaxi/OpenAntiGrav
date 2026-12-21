@@ -141,7 +141,7 @@ fn vertex(in: VertexInput) -> VertexOutput {
     // surface scrolls its diffuse across itself, while its patch in the
     // circuit's lightmap atlas stays where the bake put it.
     out.lightmap_texcoord = vec4<f32>(in.lightmap_texcoord, in.texcoord2);
-    // **HD's chevron pulse** (`slots::LIT_ALPHA` with a `PROGRAM_CHEVRON` entry,
+    // **HD's chevron pulse** (`slots::LIT_ALPHA` with a `Program::Chevron` entry,
     // `oag_mesh::mesh::rcs::chevron_pulse`): the wave's coordinate `uv * k + offset`, `k`
     // the entry's scale and `offset` the animation-table row its offset names, which plays
     // the material's own curve. Laid here into the chunk's unused second pair because the
@@ -158,7 +158,7 @@ fn vertex(in: VertexInput) -> VertexOutput {
             in.texcoord * emissive_scale(chevron_entry).x + vec2<f32>(offset),
         );
     }
-    // **HD's keyed lightmapped emissive** (`PROGRAM_LIGHTMAPPED_KEYED`, mode 33): the `k` its
+    // **HD's keyed lightmapped emissive** (`Program::LightmappedKeyed`, mode 33): the `k` its
     // curve plays, from the animation-table row the entry's second lane names, in the second
     // pair's first lane.
     let key_entry = material_row(in.slots);
@@ -166,7 +166,7 @@ fn vertex(in: VertexInput) -> VertexOutput {
         let row = u32(emissive_scale(key_entry).w + 0.5);
         out.lightmap_texcoord = vec4<f32>(in.lightmap_texcoord, anims.transform[min(row, 63u)].z, 0.0);
     }
-    // **HD's billboard layer opacity** (`PROGRAM_LAYER_OPACITY`, mode 35,
+    // **HD's billboard layer opacity** (`Program::LayerOpacity`, mode 35,
     // `oag_mesh::mesh::rcs::layer_opacity`): the program ends `MUL H0.w, H0, Constant1`, and
     // `Constant1` plays the material's curve, on the animation-table row the entry's second
     // lane names. The alpha it scales is the texel's times this colour's.

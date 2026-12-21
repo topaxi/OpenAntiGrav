@@ -7,6 +7,7 @@ use super::*;
 use crate::drawable::Uploads;
 use crate::scene::Scene;
 use oag_gameplay::PlayerInputs;
+use oag_mesh::mesh::material::encode;
 use oag_title::weapon_pad::{ClassCycles, Cycle, WeaponPadGlow};
 use oag_vex::pads::PadClass;
 
@@ -85,13 +86,12 @@ fn check_match(source: &std::path::Path, track: &str, mask: Option<u8>) {
         let armed = trigger.armed as usize;
         pictured[armed] = true;
         assert!(pads[armed].contains(bar.centre), "{track}: {}", bar.shape);
-        let program = loaded.track_model.emissive[bar.slot as usize - 1].program[0];
-        let class = match pads[armed].set.class {
-            PadClass::Offensive => 0,
-            PadClass::Defensive => 1,
-            PadClass::Other => 2,
-        };
-        assert_eq!(program, oag_mesh::mesh::PROGRAM_PAD_BARS[class], "{track}");
+        let row = &loaded.track_model.emissive[bar.slot as usize - 1];
+        assert_eq!(
+            encode::pad_bar_class(row),
+            Some(pads[armed].set.class),
+            "{track}"
+        );
     }
     assert!(
         pictured.iter().all(|&p| p),

@@ -8,7 +8,7 @@
 //! ```
 //!
 //! `k` and `rate` come off the vertex block, `t` and `tint` off the fragment block, never typed
-//! here. The entry is [`PROGRAM_PLASMA_RIBBON`]: tint `tint`, offset `k`, scale `rate`, the
+//! here. The entry is `Program::PlasmaRibbon`: tint `tint`, offset `k`, scale `rate`, the
 //! program's second lane `t`. Its `rate` stays zero, which the Zone exemption and the water
 //! family read bands of.
 //!

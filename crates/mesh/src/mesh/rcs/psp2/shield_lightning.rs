@@ -13,7 +13,7 @@
 //! The picture rides the third binding (the same carrier as [`super::emissive_add`], whose
 //! [`Plan`] this fills in), the first pair of the packed `Uv1_Uv2` is the diffuse and the second
 //! rides `texcoord2`, and the four numbers are one glow-table entry of
-//! [`PROGRAM_SHIELD_LIGHTNING`]: tint `(multiplier, A, C)`, offset `B`. `shade.wesl` adds the
+//! `Program::ShieldLightning`: tint `(multiplier, A, C)`, offset `B`. `shade.wesl` adds the
 //! term after the shell's colour multiply, so the lightning is not tinted by `ShieldColour`.
 //!
 //! The magnetic shell's **vertex** program adds `time * Speed_multiplier` to `u`, so it rides
@@ -26,8 +26,9 @@ use oag_rcs::rcsmodel::psp2::{self, material::Material};
 
 use super::emissive_add::{Add, Plan};
 use super::{Report, decode_material_texture};
+use crate::mesh::Emissive;
+use crate::mesh::material::{Material as Described, Surface, encode};
 use crate::mesh::rcs::Textures;
-use crate::mesh::{Emissive, PROGRAM_SHIELD_LIGHTNING};
 
 /// `LightningTexture`, the second picture.
 const SAMPLER: &str = "LightningTexture";
@@ -93,13 +94,12 @@ pub(super) fn plan(
             report.shield_lightning_unread += 1;
             continue;
         };
-        let entry = Emissive {
-            tint: [weight, rates.diffuse_scroll, rates.noise_rate],
-            offset: rates.noise_scale,
-            scale: 1.0,
-            rate: 0.0,
-            program: [PROGRAM_SHIELD_LIGHTNING, 0.0],
-        };
+        let entry = encode::row(&Described::of(Surface::ShieldNoise {
+            weight,
+            diffuse_scroll: rates.diffuse_scroll,
+            noise_rate: rates.noise_rate,
+            noise_scale: rates.noise_scale,
+        }));
         let at = emissive.iter().position(|e| *e == entry).or_else(|| {
             (emissive.len() + 1 < crate::mesh::rcs::EMISSIVE_LIMIT).then(|| {
                 emissive.push(entry);

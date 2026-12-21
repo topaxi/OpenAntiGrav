@@ -11,7 +11,7 @@
 //! ```
 //!
 //! The two layers ride the fifth (markings) and sixth (dirt) bindings and a glow-table entry of
-//! mode [`PROGRAM_TARMAC`]. The coordinates: the markings pair in `texcoord2` (the shader's
+//! mode `Program::Tarmac`. The coordinates: the markings pair in `texcoord2` (the shader's
 //! `lightmap_texcoord.zw`), the dirt pair in `colour.xy` with `colour.zw` left at `1`, because
 //! the road has no authored vertex colour and the vertex format has no room for a fourth pair.
 //! The fragment stage treats the vertex colour as white on this mode.
@@ -27,8 +27,9 @@ use std::sync::Arc;
 use oag_rcs::rcsmodel::psp2::{self, material::Material};
 
 use super::Report;
+use crate::mesh::material::{Material as Described, Surface, encode};
 use crate::mesh::rcs::Textures;
-use crate::mesh::{Emissive, ModelTexture, PROGRAM_TARMAC, slots};
+use crate::mesh::{Emissive, ModelTexture, slots};
 
 /// The `Markings` sampler's hash: `~crc32("Markings")`.
 const MARKINGS: u32 = 0x4a5b_d928;
@@ -150,13 +151,10 @@ pub(super) fn plan(
             continue;
         };
         let has_emissive = matches!(emissive_picture, Some(Some(_)));
-        let entry = Emissive {
-            tint: [if has_emissive { 1.0 } else { 0.0 }, dirt_weight, 0.0],
-            offset: 0.0,
-            scale: 0.0,
-            rate: 0.0,
-            program: [PROGRAM_TARMAC, 0.0],
-        };
+        let entry = encode::row(&Described::of(Surface::Tarmac {
+            emissive_picture: has_emissive,
+            dirt_weight,
+        }));
         let at = emissive.iter().position(|e| *e == entry).or_else(|| {
             (emissive.len() + 1 < crate::mesh::rcs::EMISSIVE_LIMIT).then(|| {
                 emissive.push(entry);

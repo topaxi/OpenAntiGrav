@@ -16,7 +16,7 @@
 //! `StandardColour` (blue, red while locked) each frame
 //! (`docs/ghidra/functions/ps3-hdfury-eu/detonator-ammo-gauge.md`). The entry made here holds the
 //! bind-time state (full, red) as its tint and offset, which the caller rewrites per frame;
-//! [`PROGRAM_BULLET_GAUGE`] draws it.
+//! `Program::BulletGauge` draws it.
 //!
 //! Matched by what the programs declare, never by the material's name.
 
@@ -39,7 +39,7 @@ pub const BIND_TIME_COLOUR: [f32; 3] = [1.0, 0.0, 0.0];
 /// The bind-time fill, `StandardBullets = 1.0`.
 pub const BIND_TIME_FILL: f32 = 1.0;
 
-/// Gives each gauge material an entry of [`PROGRAM_BULLET_GAUGE`] holding the bind-time state, and
+/// Gives each gauge material an entry of `Program::BulletGauge` holding the bind-time state, and
 /// its index in `packed`.
 pub(super) fn bullet_gauge(
     model: &rcsmodel::Model,

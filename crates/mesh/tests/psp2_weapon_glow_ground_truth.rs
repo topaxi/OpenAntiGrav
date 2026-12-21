@@ -7,13 +7,14 @@
 //! `weapon_glow::plan` call and every row reads no entry.
 //! `docs/rendering/hd-unlit-programs.md`, "The weapon glows on Omega".
 
+use oag_mesh::mesh::material::encode::Program;
 use std::collections::BTreeSet;
 use std::path::Path;
 
 use oag_assets::psarc::Archive;
 use oag_core::hash::StateHasher;
 use oag_mesh::mesh::rcs::psp2;
-use oag_mesh::mesh::{PROGRAM_WEAPON_GLOW, slots};
+use oag_mesh::mesh::slots;
 use oag_rcs::rcsmodel::psp2 as container;
 
 /// Archives newest first, so a patch's material wins as it does on the console.
@@ -126,7 +127,7 @@ fn each_omega_glow_body_draws_its_own_programs() {
                 let program = (entry as usize)
                     .checked_sub(1)
                     .and_then(|i| model.emissive.get(i))
-                    .filter(|e| e.program[0] == PROGRAM_WEAPON_GLOW)
+                    .filter(|e| e.program[0] == Program::WeaponGlow.lane())
                     .map(|e| e.program[1] as u32);
                 if let (Some(material), Some(program)) = (submesh.material, program) {
                     rows.insert((material, program));

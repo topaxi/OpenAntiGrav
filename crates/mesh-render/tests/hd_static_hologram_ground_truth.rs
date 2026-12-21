@@ -15,8 +15,9 @@
 //! `dc_hologramwithstatic2`, a different program, is left to the generic reading.
 
 use crate::archive_cache;
+use oag_mesh::mesh::material::encode::Program;
 
-use oag_mesh::mesh::{self, PROGRAM_STATIC_HOLOGRAM, slots};
+use oag_mesh::mesh::{self, slots};
 
 #[test]
 #[ignore = "needs a decrypted PS3 disc image in data/images"]
@@ -48,7 +49,7 @@ fn amphiseums_start_gantry_board_scrolls_its_advert_and_static_under_the_scan_ma
         let Some(slot) = draw.texture else { continue };
         let first = model.indices[draw.range.start as usize] as usize;
         let index = slots::material_index(model.vertices[first].slots) as usize;
-        if index != 0 && model.emissive[index - 1].program[0] == PROGRAM_STATIC_HOLOGRAM {
+        if index != 0 && model.emissive[index - 1].program[0] == Program::StaticHologram.lane() {
             bound.push((slot, model.emissive[index - 1].tint));
         }
     }

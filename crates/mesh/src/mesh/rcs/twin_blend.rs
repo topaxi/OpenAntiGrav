@@ -37,7 +37,7 @@
 //!
 //! Bound: the first picture as the albedo, the second where the generic reading put the
 //! second texture, the wipe third (at `lightmap_texcoord`), the bars fourth (at
-//! `texcoord2`); the rate in a glow-table entry of mode [`PROGRAM_TWIN_BLEND`].
+//! `texcoord2`); the rate in a glow-table entry of mode `Program::TwinBlend`.
 
 use crate::mesh::material::{Material, Surface, encode};
 use std::sync::Arc;
@@ -124,7 +124,7 @@ pub(super) struct Bound {
 }
 
 /// Binds each `nr_twinblend` slot's four pictures, clears the generic additive second
-/// texture, and writes its glow-table entry `[rate, 0, 0]` of mode [`PROGRAM_TWIN_BLEND`].
+/// texture, and writes its glow-table entry `[rate, 0, 0]` of mode `Program::TwinBlend`.
 pub(super) fn twin_blend(
     model: &rcsmodel::Model,
     variants: &[Option<rcsmaterial::Variant>],

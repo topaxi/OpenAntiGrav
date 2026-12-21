@@ -66,7 +66,7 @@ fn opaque_colour(in: VertexOutput, lit_pixel: Lit) -> vec3<f32> {
     // `mt_tunnelrefraction` weights the grab by its picture's alpha (rate 1),
     // `cl_tunnelrefraction` by a constant 2 (scale) and its lit term by
     // `DiffuseColour` (offset).
-    // Omega's `rt_icetunnel` (`PROGRAM_ICE_GLASS`, mode 10) weights the grab by the vertex
+    // Omega's `rt_icetunnel` (`Program::IceGlass`, mode 10) weights the grab by the vertex
     // colour's red (carried in `colour.a`) instead, and pushes the sample point
     // `Refraction * a` along the normal (`weight.w`) rather than one unit.
     let ice = program_in(weight.z, 10u, 10u);

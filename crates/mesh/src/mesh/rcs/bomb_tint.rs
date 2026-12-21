@@ -7,7 +7,7 @@
 //! (`docs/ghidra/functions/ps3-hdfury-eu/detonator-mine-material.md`, "The bomb's programs").
 //! How the colour enters beyond that (a normal-mapped facing term, an environment picture's
 //! overlay) is unread, so a material that patches one of the pairs draws as its colour times its
-//! brightness, unlit ([`PROGRAM_BOMB_TINT`], **chosen, not measured**), on a glow-table entry
+//! brightness, unlit (`Program::BombTint`, **chosen, not measured**), on a glow-table entry
 //! holding the authored values that the caller rewrites per instance.
 //!
 //! Matched by what the program patches, never by the model's name. The generic `Colour`,
@@ -26,7 +26,7 @@ use super::emissive::EMISSIVE_LIMIT;
 /// `(~crc32("BombColour"), ~crc32("BombBrightness"))` and the equalisers' pair.
 const PAIRS: [(u32, u32); 2] = [(0x1eb1_279c, 0x6cf4_4555), (0x659b_bb32, 0x9df5_0e6b)];
 
-/// Gives each bomb material its own entry of [`PROGRAM_BOMB_TINT`], holding the authored colour and
+/// Gives each bomb material its own entry of `Program::BombTint`, holding the authored colour and
 /// brightness, and its index in `packed`.
 pub(super) fn bomb_tint(
     model: &rcsmodel::Model,

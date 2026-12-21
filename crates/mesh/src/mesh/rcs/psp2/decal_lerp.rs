@@ -8,7 +8,7 @@
 //! lerps `DiffuseAlphaMap` to `DecalMap` by `DecalMap.a`.
 //!
 //! That is the tarmac roads' combine with no dirt layer (`psp2::tarmac`, mode
-//! [`PROGRAM_TARMAC`], dirt weight 0), so the family rides that plan's bindings: the decal atlas
+//! `Program::Tarmac`, dirt weight 0), so the family rides that plan's bindings: the decal atlas
 //! on the fifth, its pair on `texcoord2`. The diffuse pair is the packed attribute's first half,
 //! not the `uv1` entry the declaration lists at the second half's offset, which is what the
 //! generic reading takes. Admitted per material by its `DecalMap` sampler, and only where every
@@ -19,8 +19,9 @@ use std::sync::Arc;
 use oag_rcs::rcsmodel::psp2;
 
 use super::{Report, picture_memo, tarmac};
+use crate::mesh::material::{Material as Described, Surface, encode};
 use crate::mesh::rcs::Textures;
-use crate::mesh::{Emissive, ModelTexture, PROGRAM_TARMAC};
+use crate::mesh::{Emissive, ModelTexture};
 
 /// `~crc32("DecalMap")`.
 const DECAL_MAP: u32 = 0xe1e7_d138;
@@ -60,13 +61,10 @@ pub(super) fn plan(
                 .or_insert_with(|| picture_memo::picture(path, textures, report))
                 .clone()
         });
-        let entry = Emissive {
-            tint: [0.0; 3],
-            offset: 0.0,
-            scale: 0.0,
-            rate: 0.0,
-            program: [PROGRAM_TARMAC, 0.0],
-        };
+        let entry = encode::row(&Described::of(Surface::Tarmac {
+            emissive_picture: false,
+            dirt_weight: 0.0,
+        }));
         let slot = emissive
             .iter()
             .position(|e| *e == entry)

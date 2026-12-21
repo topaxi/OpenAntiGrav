@@ -598,11 +598,13 @@ impl Drawable {
 
     /// Whether a weapon body's programs read the circuit's scene block (its eye, its clock and its
     /// fog): HD's, which are all a shipped PS3 program's, and Omega's glows
-    /// (`oag_mesh::mesh::PROGRAM_WEAPON_GLOW`).
+    /// (`Program::WeaponGlow`).
     pub(super) fn reads_weapon_scene(&self) -> bool {
-        let glow =
-            |e: &oag_mesh::mesh::Emissive| e.program[0] == oag_mesh::mesh::PROGRAM_WEAPON_GLOW;
-        self.is_ps3_shaded() || self.model.emissive.iter().any(glow)
+        self.is_ps3_shaded()
+            || oag_mesh::mesh::material::encode::carries_any(
+                &self.model.emissive,
+                &[oag_mesh::mesh::material::encode::Program::WeaponGlow],
+            )
     }
 
     /// This model's animated nodes, for the `mapped` tier's casters.

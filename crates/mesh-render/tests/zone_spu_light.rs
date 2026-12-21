@@ -13,13 +13,13 @@
 //! runs in linear light and the byte read back is its sRGB encode. Skips when there is no
 //! adapter, like `zone_recolour.rs`.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::sync::Arc;
 
 use oag_core::math::Mat4;
 use oag_display::scene_store::SceneStore;
 use oag_mesh::mesh::{
-    Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, PROGRAM_LIGHTMAPPED_ADD,
-    PROGRAM_LIGHTMAPPED_SCROLL, Texels, ZONE_EXEMPT_RATE, slots,
+    Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, ZONE_EXEMPT_RATE, slots,
 };
 use oag_mesh_render::mesh_render::{
     self, Anisotropy, CraftShadow, Scene, ShadowMap, ShadowMaps, ShadowReceiver, SpuLight,
@@ -413,7 +413,7 @@ fn a_black_zone_surface_turns_the_lights_colour_and_a_plain_chunk_multiplies_it(
     assert_near(pixel[2], 0, "no marker", pixel);
 }
 
-/// **`tunnel_fx_noalpha`'s window lights** (`PROGRAM_LIGHTMAPPED_ADD`, `mesh::rcs::lightmapped_emissive`):
+/// **`tunnel_fx_noalpha`'s window lights** (`Program::LightmappedAdd`, `mesh::rcs::lightmapped_emissive`):
 /// on a plain chunk in a Zone frame the emissive bound third is added after the light, decoded and
 /// unlit, so a black albedo under a black stage shows it at half (the program's `/2`); the same
 /// chunk on its Zone program, whose variants declare no emissive, shows nothing
@@ -439,7 +439,7 @@ fn a_plain_tunnel_chunk_adds_its_window_lights_and_its_zone_program_does_not() {
             offset: 0.0,
             scale: 1.0,
             rate: 0.0,
-            program: [PROGRAM_LIGHTMAPPED_ADD, 0.0],
+            program: [Program::LightmappedAdd.lane(), 0.0],
         }];
         m.pad_masks = vec![Some(texture(
             "window lights",
@@ -505,7 +505,7 @@ fn the_fourth_binding_and_the_scrolled_emissive_reach_a_plain_chunk() {
 
     // Fourth binding: the third holds another picture, which must not be the one added.
     let mut fourth = model([0, 0, 0, 255], plain_bits | EXEMPT_SLOT);
-    fourth.emissive = vec![entry(0.0, [PROGRAM_LIGHTMAPPED_ADD, 1.0], 1.0)];
+    fourth.emissive = vec![entry(0.0, [Program::LightmappedAdd.lane(), 1.0], 1.0)];
     fourth.pad_masks = vec![Some(texture("normal map", [40, 40, 40, 255]))];
     fourth.wave_maps = vec![Some(texture("track lights", [200, 200, 200, 255]))];
     let got = draw(&device, &queue, &fourth, &art, frame, None);
@@ -532,7 +532,7 @@ fn the_fourth_binding_and_the_scrolled_emissive_reach_a_plain_chunk() {
     });
     let scrolled = |alpha: u8, offset: f32, bits: u32| {
         let mut m = model([0, 0, 0, alpha], bits | EXEMPT_SLOT);
-        m.emissive = vec![entry(offset, [PROGRAM_LIGHTMAPPED_SCROLL, 1.0], 0.5)];
+        m.emissive = vec![entry(offset, [Program::LightmappedScroll.lane(), 1.0], 0.5)];
         m.pad_masks = vec![Some(rows.clone())];
         draw(&device, &queue, &m, &art, frame, None)
     };

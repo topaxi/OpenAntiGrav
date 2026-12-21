@@ -6,7 +6,8 @@
 //! under MSAA), so nothing is read back to the CPU and the GPU never stalls.
 
 use super::{Atlas, Placement, RINGS};
-use oag_mesh_render::mesh_render::fragment_options;
+use crate::pipeline::{self, PassShape, desc::*};
+use oag_mesh_render::mesh_render::linear_constants;
 use wgpu::util::DeviceExt;
 
 /// Bytes of the frame uniform: one `vec4` and ten rings of three `vec4`s.
@@ -69,80 +70,46 @@ impl Pipeline {
             label: Some("lens flare"),
             source: wgpu::ShaderSource::Wgsl(source.into()),
         });
-        let entry = |binding: u32, visibility, ty| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility,
-            ty,
-            count: None,
-        };
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("lens flare"),
-            entries: &[
-                entry(
-                    0,
-                    wgpu::ShaderStages::VERTEX,
-                    wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                ),
-                entry(
-                    1,
-                    wgpu::ShaderStages::FRAGMENT,
-                    wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                ),
-                entry(
-                    2,
-                    wgpu::ShaderStages::FRAGMENT,
-                    wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                ),
-                entry(
+        let layout = pipeline::bind_group_layout(
+            device,
+            "lens flare",
+            &[
+                Binding::uniform(0, Stages::Vertex),
+                Binding::texture(1),
+                Binding::sampler(2),
+                Binding::new(
                     3,
-                    wgpu::ShaderStages::VERTEX,
-                    wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                        view_dimension: wgpu::TextureViewDimension::D2,
+                    Stages::Vertex,
+                    BindingKind::Texture {
+                        filterable: false,
                         multisampled,
                     },
                 ),
             ],
-        });
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("lens flare"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("lens flare"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
+        );
+        let pipeline = pipeline::lower(
+            PassShape::single(device, format),
+            &pipeline::pipeline_layout(device, "lens flare", &[&layout]),
+            &shader,
+            &Description {
+                label: "lens flare",
+                vertex: "vs_main",
+                fragment: "fs_main",
+                constants: linear_constants(format, store),
                 buffers: &[],
-                compilation_options: Default::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format,
+                topology: Topology::TriangleList,
+                cull: Cull::None,
+                depth: None,
+                colour: Colour {
+                    format: ColourFormat::Scene,
                     // `BLENDMODE 0xA2`, `FIXB 0xFFFFFF`: `src.rgb * src.a + dst`.
                     blend: Some(crate::psys::BLEND),
-                    write_mask: wgpu::ColorWrites::COLOR,
-                })],
-                compilation_options: fragment_options(format, store),
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: oag_gpu::driver_cache::handle(device).as_ref(),
-        });
+                    writes: Writes::Rgb,
+                },
+                velocity: pipeline::desc::Velocity::Absent,
+                multisampled: false,
+            },
+        );
         let texture = device.create_texture_with_data(
             queue,
             &wgpu::TextureDescriptor {

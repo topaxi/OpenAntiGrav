@@ -7,7 +7,9 @@
 //! own history.
 
 use super::{Atlas, Kind, MAX_QUADS, MAX_SPRITES, Occlusion, Placement, Setup, Texture};
-use oag_mesh_render::mesh_render::fragment_options;
+use crate::pipeline::{self, PassShape, desc::*};
+use oag_mesh::mesh::{Blend, BlendFactor, BlendTerm};
+use oag_mesh_render::mesh_render::linear_constants;
 use wgpu::util::DeviceExt;
 
 /// Floats per vertex: position, stretch, uv, split, rgb, then kind and texture as bits.
@@ -21,8 +23,6 @@ const OCCLUSION_WIDTH: u32 = 1 + MAX_SPRITES as u32;
 const OCCLUSION_PARAM_BYTES: u64 = 48 + 32 + MAX_SPRITES as u64 * 32;
 /// The flare pass's uniform: the mode, the sprite matrix and axes, and the sprite law.
 const FLARE_PARAM_BYTES: u64 = 16 + 64 + 16 * 4;
-const FRAGMENT: wgpu::ShaderStages = wgpu::ShaderStages::FRAGMENT;
-const VERTEX: wgpu::ShaderStages = wgpu::ShaderStages::VERTEX;
 const OCCLUSION_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R32Float;
 
 /// One view's occlusion history: two 1x1 targets, the one written last, and the bind groups
@@ -115,32 +115,21 @@ fn upload(
     Some(texture.create_view(&wgpu::TextureViewDescriptor::default()))
 }
 
-fn entry(
-    binding: u32,
-    visibility: wgpu::ShaderStages,
-    ty: wgpu::BindingType,
-) -> wgpu::BindGroupLayoutEntry {
-    wgpu::BindGroupLayoutEntry {
-        binding,
-        visibility,
-        ty,
-        count: None,
-    }
-}
+const ATTRIBUTES: [Attribute; 6] = packed([
+    (0, AttributeFormat::Float32x2),
+    (1, AttributeFormat::Float32x2),
+    (2, AttributeFormat::Float32x2),
+    (3, AttributeFormat::Float32),
+    (4, AttributeFormat::Float32x3),
+    (5, AttributeFormat::Uint32x2),
+]);
 
-fn texture(multisampled: bool, filterable: bool) -> wgpu::BindingType {
-    wgpu::BindingType::Texture {
-        sample_type: wgpu::TextureSampleType::Float { filterable },
-        view_dimension: wgpu::TextureViewDimension::D2,
+const fn texture(multisampled: bool, filterable: bool) -> BindingKind {
+    BindingKind::Texture {
+        filterable,
         multisampled,
     }
 }
-
-const UNIFORM: wgpu::BindingType = wgpu::BindingType::Buffer {
-    ty: wgpu::BufferBindingType::Uniform,
-    has_dynamic_offset: false,
-    min_binding_size: None,
-};
 
 fn shader(
     device: &wgpu::Device,
@@ -233,33 +222,30 @@ impl Pipeline {
                 upload(device, queue, "sun mask", &blank, TEXTURE_FORMAT, false)?,
             ),
         };
-        let vertex_fragment = wgpu::ShaderStages::VERTEX | FRAGMENT;
-        let flare_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("sun flare"),
-            entries: &[
-                entry(0, vertex_fragment, UNIFORM),
-                entry(1, FRAGMENT, texture(false, true)),
-                entry(2, FRAGMENT, texture(false, true)),
-                entry(3, FRAGMENT, texture(false, true)),
-                entry(
-                    4,
-                    FRAGMENT,
-                    wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                ),
-                entry(5, VERTEX, texture(false, false)),
-                entry(6, FRAGMENT, texture(multisampled, false)),
-                entry(7, FRAGMENT, texture(false, true)),
+        let flare_layout = pipeline::bind_group_layout(
+            device,
+            "sun flare",
+            &[
+                Binding::uniform(0, Stages::VertexFragment),
+                Binding::texture(1),
+                Binding::texture(2),
+                Binding::texture(3),
+                Binding::sampler(4),
+                Binding::new(5, Stages::Vertex, texture(false, false)),
+                Binding::new(6, Stages::Fragment, texture(multisampled, false)),
+                Binding::texture(7),
             ],
-        });
-        let occlusion_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("sun occlusion"),
-            entries: &[
-                entry(0, FRAGMENT, UNIFORM),
-                entry(1, FRAGMENT, texture(multisampled, false)),
-                entry(2, FRAGMENT, texture(false, false)),
-                entry(3, FRAGMENT, texture(false, false)),
+        );
+        let occlusion_layout = pipeline::bind_group_layout(
+            device,
+            "sun occlusion",
+            &[
+                Binding::uniform(0, Stages::Fragment),
+                Binding::new(1, Stages::Fragment, texture(multisampled, false)),
+                Binding::new(2, Stages::Fragment, texture(false, false)),
+                Binding::new(3, Stages::Fragment, texture(false, false)),
             ],
-        });
+        );
         let flare_shader = shader(
             device,
             "sun flare",
@@ -272,79 +258,66 @@ impl Pipeline {
             include_str!(concat!(env!("OUT_DIR"), "/sun_occlusion.wgsl")),
             multisampled,
         );
-        let layout = |label, group: &wgpu::BindGroupLayout| {
-            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some(label),
-                bind_group_layouts: &[Some(group)],
-                immediate_size: 0,
-            })
-        };
-        let attributes = wgpu::vertex_attr_array![
-            0 => Float32x2, 1 => Float32x2, 2 => Float32x2, 3 => Float32, 4 => Float32x3, 5 => Uint32x2
-        ];
-        let flare = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("sun flare"),
-            layout: Some(&layout("sun flare", &flare_layout)),
-            vertex: wgpu::VertexState {
-                module: &flare_shader,
-                entry_point: Some("vs_main"),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: VERTEX_BYTES as u64,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &attributes,
-                })],
-                compilation_options: Default::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &flare_shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format,
-                    // Additive: every texel's alpha is 255 and every vertex alpha 1.0, so the
-                    // source factor (2048's `SceGxmBlendInfo`, `0x8127df26`) does not change the sum.
-                    blend: Some(wgpu::BlendState {
-                        color: wgpu::BlendComponent {
-                            src_factor: wgpu::BlendFactor::One,
-                            dst_factor: wgpu::BlendFactor::One,
-                            operation: wgpu::BlendOperation::Add,
+        let linear = linear_constants(format, store);
+        let flare = pipeline::lower(
+            PassShape::single(device, format),
+            &pipeline::pipeline_layout(device, "sun flare", &[&flare_layout]),
+            &flare_shader,
+            &Description {
+                label: "sun flare",
+                vertex: "vs_main",
+                fragment: "fs_main",
+                constants: linear,
+                buffers: &[VertexBuffer {
+                    stride: VERTEX_BYTES as u64,
+                    attributes: &ATTRIBUTES,
+                }],
+                topology: Topology::TriangleList,
+                cull: Cull::None,
+                depth: None,
+                colour: Colour {
+                    format: ColourFormat::Scene,
+                    // Additive: every texel's alpha is 255 and every vertex alpha
+                    // 1.0, so the source factor (2048's `SceGxmBlendInfo`,
+                    // `0x8127df26`) does not change the sum.
+                    blend: Some(Blend {
+                        colour: BlendTerm {
+                            src: BlendFactor::One,
+                            dst: BlendFactor::One,
                         },
-                        alpha: wgpu::BlendComponent::REPLACE,
+                        alpha: BlendTerm {
+                            src: BlendFactor::One,
+                            dst: BlendFactor::Zero,
+                        },
                     }),
-                    write_mask: wgpu::ColorWrites::COLOR,
-                })],
-                compilation_options: fragment_options(format, store),
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: oag_gpu::driver_cache::handle(device).as_ref(),
-        });
-        let occlusion = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("sun occlusion"),
-            layout: Some(&layout("sun occlusion", &occlusion_layout)),
-            vertex: wgpu::VertexState {
-                module: &occlusion_shader,
-                entry_point: Some("vs_main"),
-                buffers: &[],
-                compilation_options: Default::default(),
+                    writes: Writes::Rgb,
+                },
+                velocity: pipeline::desc::Velocity::Absent,
+                multisampled: false,
             },
-            fragment: Some(wgpu::FragmentState {
-                module: &occlusion_shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: OCCLUSION_FORMAT,
+        );
+        let occlusion = pipeline::lower(
+            PassShape::single(device, format),
+            &pipeline::pipeline_layout(device, "sun occlusion", &[&occlusion_layout]),
+            &occlusion_shader,
+            &Description {
+                label: "sun occlusion",
+                vertex: "vs_main",
+                fragment: "fs_main",
+                constants: &[],
+                buffers: &[],
+                topology: Topology::TriangleList,
+                cull: Cull::None,
+                depth: None,
+                colour: Colour {
+                    format: ColourFormat::R32Float,
                     blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: oag_gpu::driver_cache::handle(device).as_ref(),
-        });
+                    writes: Writes::Rgba,
+                },
+                velocity: pipeline::desc::Velocity::Absent,
+                multisampled: false,
+            },
+        );
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("sun flare"),
             address_mode_u: wgpu::AddressMode::ClampToEdge,

@@ -6,6 +6,7 @@
 //! ("The `ShieldColour` value, per team"). They live here and nowhere in the
 //! engine.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::path::{Path, PathBuf};
 
 const OMEGA: &[(&str, [f32; 3])] = &[
@@ -93,7 +94,7 @@ fn lightning_of(model: &oag_mesh::mesh::Model) -> Option<Lightning> {
     let entry = model
         .emissive
         .iter()
-        .find(|e| e.program[0] == oag_mesh::mesh::PROGRAM_SHIELD_LIGHTNING)?;
+        .find(|e| e.program[0] == Program::ShieldLightning.lane())?;
     Some(Lightning {
         weight: entry.tint[0],
         diffuse_scroll: entry.tint[1],

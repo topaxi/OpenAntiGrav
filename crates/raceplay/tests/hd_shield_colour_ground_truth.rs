@@ -9,6 +9,7 @@
 //! Each shell and the cockpit sphere also carry the colour scroll the program's own literal
 //! states, `u + 3 * time` ("The lattice scrolls").
 
+use oag_mesh::mesh::material::encode::Program;
 use oag_render::shield::{HD_PALETTE, Palette, ShipShield};
 
 const TABLE: &[(&str, [f32; 4])] = &[
@@ -38,7 +39,7 @@ fn assert_scrolls(model: Option<&oag_mesh::mesh::Model>, what: &str) {
     let entry = model
         .emissive
         .iter()
-        .find(|e| e.program[0] == oag_mesh::mesh::PROGRAM_SHIELD_LIGHTNING)
+        .find(|e| e.program[0] == Program::ShieldLightning.lane())
         .unwrap_or_else(|| panic!("{what}: the shell does not scroll"));
     assert_eq!(entry.tint, [0.0, 3.0, 0.0], "{what}: weight, scroll rate");
 }
@@ -116,7 +117,7 @@ fn every_hd_team_shield_settles_to_its_authored_shield_colour() {
                 liveries[0].shield.as_ref().is_some_and(|m| m
                     .emissive
                     .iter()
-                    .all(|e| e.program[0] != oag_mesh::mesh::PROGRAM_SHIELD_LIGHTNING)),
+                    .all(|e| e.program[0] != Program::ShieldLightning.lane())),
                 "zone: another program"
             );
             // Its chunk declares no stream, so the alpha stays flat.

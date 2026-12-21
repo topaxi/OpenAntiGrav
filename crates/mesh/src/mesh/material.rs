@@ -5,11 +5,12 @@
 //! its lane layout and the rate-lane codes are written once. Every program here was recovered
 //! whole from an original shader; a title that runs the same program shares the variant and
 //! keeps its own numbers in the fields (`docs/architecture/adr/0123-the-engine-owns-what-is-drawn-and-wgpu-draws-it.md`,
-//! decision 2). Wipeout HD's and Pulse's loaders build these; 2048 and Omega still write rows
-//! directly (ADR-0123 step 2b).
+//! decision 2). Every title's loader builds these, and [`encode::Program`] is how the race asks a
+//! laid row what it runs.
 
 mod census;
 pub mod encode;
+mod programs;
 
 pub use census::MixedDraw;
 
@@ -83,6 +84,7 @@ pub enum Surface {
         colour: [f32; 3],
         row: f32,
         scale: f32,
+        combine: ChevronCombine,
     },
     /// `sebenco_snow`'s first row; its two specular colours follow as [`Self::Constants`].
     Snow {
@@ -140,13 +142,23 @@ pub enum Surface {
         power: f32,
     },
     /// The second row of the electricity ring.
-    ElectricityAudio { tint: [f32; 3], pitch_offset: f32 },
+    ElectricityAudio {
+        tint: [f32; 3],
+        pitch_offset: f32,
+        /// The visualiser reads its taps squared (2048's and Omega's ring).
+        squared_taps: bool,
+    },
     /// The cannon's gauge segments (`mesh::rcs::bullet_gauge`).
     BulletGauge { colour: [f32; 3], fill: f32 },
     /// The Detonator plasma shells; `second` picks `Charge2` (`mesh::rcs::hull_charge`).
     HullCharge { second: bool },
     /// The Detonator cannon bolt (`mesh::rcs::cannon_bolt`).
-    CannonBolt { tint: [f32; 3], fresnel: f32 },
+    CannonBolt {
+        tint: [f32; 3],
+        fresnel: f32,
+        /// The decoded colour tap is bound (2048's and Omega's bolt).
+        colour_tap: bool,
+    },
     /// A lightmapped slot's emissive added after the light; `fourth` says the picture is
     /// bound fourth (`mesh::rcs::lightmapped_emissive`).
     LightmappedAdd { tint: [f32; 3], fourth: bool },
@@ -210,6 +222,104 @@ pub enum Surface {
     FacingRampSheen,
     /// 2048's `2048_shipshield_old` shell on HD's scroll reading (`mesh::rcs::shield_scroll`).
     ShieldLightning { rate: f32 },
+    /// Omega's glowing weapon bodies, drawn whole by the program their material holds
+    /// (`mesh::rcs::psp2::weapon_glow`): `constant` is the material's `Constant1`, `speed` the
+    /// bomb halo's `Speed`.
+    WeaponGlow {
+        glow: oag_rcs::gcn::WeaponGlow,
+        constant: f32,
+        speed: f32,
+    },
+    /// 2048's `fc16_phong_Alpha_normal_SpecPow`: the specular lobe's power.
+    VitaPhongSpecPow { exponent: f32 },
+    /// 2048's `2048_Ship_Paint_Shiny_FINAL` (or its matte sibling): the ship paint's specular power.
+    VitaShipPaint { shiny: bool, exponent: f32 },
+    /// 2048's `fc01_emissive_Alpha_EmisTint`: the picture times `emisiveTint`.
+    VitaTintedEmissive { tint: [f32; 3] },
+    /// The vertex-blended family of 2048 and Omega (`mesh::rcs::psp2::vertex_blend`).
+    VertexBlend,
+    /// 2048's and Omega's tarmac and decal-lerp programs (`mesh::rcs::psp2::tarmac`): whether an
+    /// emissive picture is bound, and the dirt weight.
+    Tarmac {
+        emissive_picture: bool,
+        dirt_weight: f32,
+    },
+    /// Omega's snow: the Fresnel tint (strength times colour), its minimum and scale, and the
+    /// diffuse wrap. Its two specular and detail rows follow as [`Self::Constants`].
+    OmegaSnow {
+        fresnel: [f32; 3],
+        fresnel_min: f32,
+        fresnel_scale: f32,
+        diffuse_wrap: f32,
+    },
+    /// Omega's rock: one row of its own constants.
+    OmegaRock {
+        tint: [f32; 3],
+        spec_power: f32,
+        blur: f32,
+        wrap: f32,
+    },
+    /// 2048's and Omega's tunnel glass (`mesh::rcs::psp2::refraction`): the glass's own
+    /// `Constant1` and refraction.
+    IceGlass {
+        constant1: [f32; 3],
+        refraction: f32,
+    },
+    /// Omega's panel map: the reflectivity triple, its power, twice the blur, and whether the
+    /// mask is bound. Its two constant rows follow as [`Self::Constants`].
+    PanelMap {
+        reflectivity: [f32; 3],
+        power: f32,
+        blur: f32,
+        mask: bool,
+    },
+    /// 2048's and Omega's own shield shell on the noise-scrolled lightning program
+    /// (`mesh::rcs::psp2::shield_lightning`).
+    ShieldNoise {
+        weight: f32,
+        diffuse_scroll: f32,
+        noise_rate: f32,
+        noise_scale: f32,
+    },
+    /// The picture-add families of 2048 and Omega (`mesh::rcs::psp2::emissive_add`): `scroll` is
+    /// the scale lane, where the program has one.
+    EmissiveAdd {
+        kind: AddKind,
+        tint: [f32; 3],
+        scroll: f32,
+    },
+    /// Omega's crowd (`mesh::rcs::psp2::crowd`): `shadowed` is the program's shadow lane.
+    Crowd {
+        tint: [f32; 3],
+        eye_frame: bool,
+        shadowed: f32,
+    },
+}
+
+/// How `cf_chevron_pulse`'s emask and wave combine after the light.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChevronCombine {
+    /// HD's combine.
+    Hd,
+    /// 2048's and Omega's: `max(E, Colour * mix(E, W, E.a))` with no emask inside the light.
+    Lineage,
+    /// The centre lane: `E.a * tint * W` after the light, the surface lit by its colour.
+    Centre,
+}
+
+/// Which of the picture-add programs an [`Surface::EmissiveAdd`] runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AddKind {
+    /// The picture added to the albedo.
+    EmissiveAdd,
+    /// The picture added, masked by its own alpha.
+    AlphaMask,
+    /// A picture scaled by the tint and added, gated by the diffuse alpha.
+    PictureAdd,
+    /// The reflection map's add, gated by the diffuse alpha.
+    ReflectMap,
+    /// The video screen times its cell overlay.
+    ScreenCell,
 }
 
 /// The weapon effects whose shell is picked by role bits and not by a program row: the rim
@@ -250,6 +360,10 @@ pub enum Reflection {
         reflectivity: f32,
         fresnel_base: f32,
     },
+    /// Omega's Fresnel scenery glass: the layer of the same sky reflection as [`Self::Window`],
+    /// run by the Fresnel program (`mesh::rcs::psp2::glass_reflect_opacity`). `mode` is the
+    /// pane and gate flags.
+    FresnelWindow { weight: f32, mode: [f32; 2] },
     /// Scenery glass reading the circuit's sky map (`mesh::rcs::window_glass`). `glow` says a
     /// second row of colour follows; `specular_bound` that the specular map is bound second.
     Window {
@@ -323,6 +437,21 @@ impl Lighting {
     /// Takes the ambient and the sun, with the vertex colour as the sun mask.
     pub const LIT: Self = Self {
         ambient: true,
+        sun: true,
+        colour_factor: false,
+    };
+}
+
+impl Lighting {
+    /// Takes neither the ambient nor the sun: emissive.
+    pub const UNLIT: Self = Self {
+        ambient: false,
+        sun: false,
+        colour_factor: false,
+    };
+    /// Takes the sun but not the constant ambient (a vertex-lit surface).
+    pub const SUN_ONLY: Self = Self {
+        ambient: false,
         sun: true,
         colour_factor: false,
     };

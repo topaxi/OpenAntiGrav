@@ -38,6 +38,7 @@ use oag_core::math::{Mat4, Vec3};
 use oag_rcs::rcsmodel::psp2;
 
 use super::Textures;
+use crate::mesh::material::{Lighting, encode};
 use crate::mesh::{Bounds, DrawCall, Flap, GnfForm, GpuVertex, Model, ModelTexture};
 use crate::mesh::{LightBound, pack_quake};
 use oag_rcs::gxp::sampler_use;
@@ -85,7 +86,6 @@ pub mod water;
 mod weapon_glow;
 pub mod zone_tags;
 
-pub use chevron::PLASMA_COMBINE;
 pub use hull_colour::Census as HullColourCensus;
 pub use hull_colour::VITA_FAMILIES as HULL_COLOUR_VITA_FAMILIES;
 pub use normal_map::Census as NormalMapCensus;
@@ -626,17 +626,16 @@ fn build_scanned(
             None if twin_here.is_some() => (
                 [1.0; 4],
                 0.0,
-                crate::mesh::slots::NO_AMBIENT
-                    | crate::mesh::slots::NO_SUN
+                encode::lighting_bits(Lighting::UNLIT)
                     | twin_here.map_or(0, |t| t.slot << crate::mesh::slots::MATERIAL_SHIFT),
             ),
-            None if sign_glow => ([1.0; 4], 0.0, role | crate::mesh::slots::EMISSIVE),
+            None if sign_glow => ([1.0; 4], 0.0, role | encode::lighting_bits(Lighting::UNLIT)),
             None if placeholder => {
                 super::census::drawn(submesh.material, "fc01_placeholder");
                 (
                     zone_tags::FOG_FLAT,
                     0.0,
-                    role | crate::mesh::slots::NO_AMBIENT | crate::mesh::slots::NO_SUN,
+                    role | encode::lighting_bits(Lighting::UNLIT),
                 )
             }
             Some([r, g, b]) => {
@@ -652,7 +651,7 @@ fn build_scanned(
                         },
                     ],
                     0.0,
-                    role | crate::mesh::slots::NO_AMBIENT | crate::mesh::slots::NO_SUN,
+                    role | encode::lighting_bits(Lighting::UNLIT),
                 )
             }
             None => ([1.0; 4], 1.0, role),
@@ -687,7 +686,7 @@ fn build_scanned(
                 .and_then(|m| decoded.materials.get(m))
                 .is_some_and(vita_slots::is_vita_unlit_emissive)
         {
-            role | crate::mesh::slots::NO_AMBIENT | crate::mesh::slots::NO_SUN
+            role | encode::lighting_bits(Lighting::UNLIT)
         } else {
             role
         };
@@ -704,7 +703,7 @@ fn build_scanned(
             && !submesh.colours.is_empty()
             && submesh.lightmap_texcoords.is_empty();
         let role = if nova_vertex {
-            role | crate::mesh::slots::NO_AMBIENT
+            role | encode::lighting_bits(Lighting::SUN_ONLY)
         } else {
             role
         };
@@ -1472,7 +1471,7 @@ fn constant_colour(material: &psp2::material::Material, colour: u32) -> Option<M
     )))
 }
 
-/// Assigns `PROGRAM_VITA_PHONG_SPEC_POW` glow-table slots to 2048's
+/// Assigns `Program::VitaPhongSpecPow` glow-table slots to 2048's
 /// The model's own centre and radius, from every vertex it ended up with.
 fn finish_bounds(model: &mut Model) {
     let mut lo = [f32::MAX; 3];

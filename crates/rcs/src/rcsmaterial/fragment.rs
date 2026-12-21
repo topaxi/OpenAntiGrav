@@ -172,7 +172,7 @@ pub struct Instruction {
     /// The constant's own 16-byte code slot, when [`Self::constant`] is
     /// `Some` - always this instruction's own slot plus one, since the
     /// constant occupies the 16 bytes immediately after it. This is the slot
-    /// number [`Program::patches`]'s parameter-patch table names, so a caller
+    /// number `Program::patches`'s parameter-patch table names, so a caller
     /// can tell a real file-authored literal from one the engine overwrites
     /// at draw time.
     pub const_slot: Option<u16>,

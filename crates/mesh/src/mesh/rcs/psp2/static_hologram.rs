@@ -19,7 +19,7 @@
 //!
 //! The material rides the bindings `twin_blend` already gives a two-picture material: the scan
 //! mask is the diffuse, the advert the second, the static the third, the three rates one
-//! glow-table entry of [`PROGRAM_STATIC_HOLOGRAM`].
+//! glow-table entry of `Program::StaticHologram`.
 
 use std::sync::Arc;
 
@@ -27,11 +27,12 @@ use oag_rcs::rcsmodel::psp2;
 
 use super::Report;
 use super::twin_blend::{Plan, Twin};
+use crate::mesh::material::{Material as Described, Surface, encode};
 use crate::mesh::rcs::Textures;
 use crate::mesh::rcs::static_hologram::{
     ADVERT, ADVERT_RATE, ALPHA_SCALE, SCAN, STATIC, STATIC_RATE,
 };
-use crate::mesh::{Emissive, ModelTexture, PROGRAM_STATIC_HOLOGRAM};
+use crate::mesh::{Emissive, ModelTexture};
 
 /// Whether a material is the plain `dc_hologramwithstatic` by file name.
 fn is_static_hologram(name: &str) -> bool {
@@ -93,13 +94,11 @@ pub(super) fn plan(
             report.static_hologram_unread += 1;
             continue;
         };
-        let entry = Emissive {
-            tint: [advert_rate, static_rate, alpha],
-            offset: 0.0,
-            scale: 0.0,
-            rate: 0.0,
-            program: [PROGRAM_STATIC_HOLOGRAM, 0.0],
-        };
+        let entry = encode::row(&Described::of(Surface::StaticHologram {
+            advert_rate,
+            static_rate,
+            alpha,
+        }));
         let at = emissive.iter().position(|e| *e == entry).or_else(|| {
             (emissive.len() + 1 < crate::mesh::rcs::EMISSIVE_LIMIT).then(|| {
                 emissive.push(entry);

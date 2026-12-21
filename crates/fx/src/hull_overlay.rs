@@ -95,6 +95,7 @@
 //! which the race was not seen to take. Meshes left out stay in the model,
 //! coloured transparent black, which adds nothing and writes no glow.
 
+use oag_mesh::mesh::{Blend, BlendFactor, BlendTerm};
 use std::sync::Arc;
 
 use oag_core::math::Vec3;
@@ -246,16 +247,14 @@ pub fn overlaid_meshes(hull: &Model, blob: &[u8]) -> Option<Vec<std::ops::Range<
 /// way its stencil writes it: colour `src + dst` (the `SRC_ALPHA` factor is
 /// already in the texel, see [`glow_texels`]), and alpha `REPLACE` where the
 /// fragment's alpha is 1, `KEEP` where it is 0.
-pub const BLEND: wgpu::BlendState = wgpu::BlendState {
-    color: wgpu::BlendComponent {
-        src_factor: wgpu::BlendFactor::One,
-        dst_factor: wgpu::BlendFactor::One,
-        operation: wgpu::BlendOperation::Add,
+pub const BLEND: Blend = Blend {
+    colour: BlendTerm {
+        src: BlendFactor::One,
+        dst: BlendFactor::One,
     },
-    alpha: wgpu::BlendComponent {
-        src_factor: wgpu::BlendFactor::One,
-        dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
-        operation: wgpu::BlendOperation::Add,
+    alpha: BlendTerm {
+        src: BlendFactor::One,
+        dst: BlendFactor::OneMinusSrcAlpha,
     },
 };
 

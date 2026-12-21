@@ -8,11 +8,10 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::sync::Arc;
 
-use oag_mesh::mesh::{
-    Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, PROGRAM_CROWD_BUSTLE, Texels, slots,
-};
+use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Scene};
 
 use crate::hd_plasma_ribbon_lit_path::{Pass, draw};
@@ -174,7 +173,7 @@ fn the_sprite_is_shifted_by_the_noise_scrolled_by_the_clock() {
     };
     let red = |c: [u8; 4]| c[0] > 128 && c[1] < c[0] / 3 && c[2] < c[0] / 3;
     let blue = |c: [u8; 4]| c[2] > 128 && c[0] < c[2] / 2 && c[1] < c[2] / 2;
-    let crowd = model(PROGRAM_CROWD_BUSTLE, 255);
+    let crowd = model(Program::CrowdBustle.lane(), 255);
 
     // Without the mode the entry is inert, whatever the clock says.
     for seconds in [0.0, 10.0] {
@@ -193,7 +192,7 @@ fn the_sprite_is_shifted_by_the_noise_scrolled_by_the_clock() {
 
     // The shifted texel's alpha is the cutout's too: a hole there discards.
     // The pipelines are specialised off the lists the draws sit in.
-    let mut holed = model(PROGRAM_CROWD_BUSTLE, 0);
+    let mut holed = model(Program::CrowdBustle.lane(), 0);
     holed.alpha_tested_draws = std::mem::take(&mut holed.draws);
     assert!(red(at(&holed, 0.0, false, Pass::AlphaTest)));
     assert_eq!(

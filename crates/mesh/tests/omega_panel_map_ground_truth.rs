@@ -5,18 +5,17 @@
 //! **`#[ignore]`d and never run in CI.** It needs game content; run with `just test-data`.
 //!
 //! Builds Sol's `track.final.rcsmodel` and holds that every vertex of a panel-map material names
-//! a glow-table entry of [`PROGRAM_PANEL_MAP`] whose next two entries carry the material's
+//! a glow-table entry of `Program::PanelMap` whose next two entries carry the material's
 //! authored `SpecStrength`/`SpecPower` and `Depth`/`SlopeWidth`/`Aspect`, and that its draws bind
 //! the panel map fifth as one half-float channel; then builds `skycube.rcsmodel` and holds that
 //! it carries a four-level sky map. Remove the builder's `panel_map::plan` or
 //! `sky_reflection::load` call and it fails.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::path::Path;
 
 use oag_mesh::mesh::rcs::psp2;
-use oag_mesh::mesh::{
-    BlockFormat, PROGRAM_CROWD, PROGRAM_PANEL_MAP, Texels, sky_paraboloid, slots,
-};
+use oag_mesh::mesh::{BlockFormat, Texels, sky_paraboloid, slots};
 
 const ARCHIVES: [&str; 9] = [
     "ps4/omega-eu/uroot/data00.psarc",
@@ -106,7 +105,7 @@ fn sols_panel_map_road_marches_and_its_sky_is_the_reflection_map() {
         model
             .emissive
             .iter()
-            .any(|e| { e.program == [PROGRAM_CROWD, shadowed] && e.offset == 1.0 }),
+            .any(|e| { e.program == [Program::Crowd.lane(), shadowed] && e.offset == 1.0 }),
         "a crowd entry carries the shadow rig's Shadowed {shadowed} and the eye frame"
     );
     assert!(report.panel.materials > 0, "{}", report.describe());
@@ -114,7 +113,7 @@ fn sols_panel_map_road_marches_and_its_sky_is_the_reflection_map() {
     let mut carried = 0usize;
     for vertex in &model.vertices {
         let entry = ((vertex.slots >> slots::MATERIAL_SHIFT) & slots::MATERIAL_MASK) as usize;
-        if entry == 0 || model.emissive[entry - 1].program[0] != PROGRAM_PANEL_MAP {
+        if entry == 0 || model.emissive[entry - 1].program[0] != Program::PanelMap.lane() {
             continue;
         }
         let rows = &model.emissive[entry - 1..entry + 2];
