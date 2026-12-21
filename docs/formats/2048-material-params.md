@@ -548,8 +548,12 @@ all three red.
 `--camera-pose=-60,6,472,-0.827,-0.444,-0.344,0,1,0` at 10.0 and 10.5 s, the wall strip on the left
 goes from dark to lit (3,171 pixels differ; 60 without the planner, distant other motion); Talon's
 Junction floor, `-306.7,69,189.8,0,-0.832,-0.555,0,1,0` at 10.1 and 10.6 s; Ubermall,
-`278,128,-187.5,-0.98,0,0.198,0,1,0` at 10.1 and 10.6 s. The floor and `_modded` pairs read
-identical at 10.0 and 10.5 s: the wave repeats within the half tile the shift covers.
+`278,128,-187.5,-0.98,0,0.198,0,1,0` at 10.1 and 10.6 s. With the planner removed, both pairs are
+pixel-identical at 10.0, 10.1 and 10.6 s, so the motion is the wave. **Open:** the floor and
+`_modded` frames are identical at 10.0, 10.25 and 10.5 s but differ at 10.1 s; not explained
+(likely the clamp saturating at those phases). A 10.0/10.5 pair therefore does not show them.
+Coverage: all 209 magstrip draws of the 40 track and Zone models bind (201 `mageffect08`, 4
+`_floor`, 4 `_modded`).
 
 ## The scrolling glow (2026-12-21, `fragment-clocked-2048`)
 
@@ -571,7 +575,11 @@ colour = c * (light + 2), then the fog
 multiply sampler). The `0.1` and `2` are literals. Wired as `Surface::ScrollerGlow`
 (`mesh::rcs::psp2::fragment_clock`, `Program` mode 45 in `shade.wesl`).
 
-**Omega: not checkable here without a read of its GCN**; not wired (the planner skips PS4 models).
+**Omega: checked, applies, not wired.** `gcn_dump` of Talon's Junction `scroller_glow_v4`
+(`data02`, pixel shader `@0x3244`) reads the same scroll (`Streak * (0.1 u + U * time)`,
+`v + V * time`) and `B * M * (ambient + 2)`, unsquared because the sampler decodes; confidence 80,
+one variant, and its `_v3` was not read. The planner skips PS4 models. Coverage on 2048: all 52
+submeshes bind (47 `_v3`, 5 `_v4`).
 
 **Test.** `psp2_material_clock_ground_truth::talons_junctions_v{3_glow_scrolls_its_colour_under_the_hexagons,4_glow_scrolls_its_colour}`;
 removing `scroller` from the planner turns both red.
