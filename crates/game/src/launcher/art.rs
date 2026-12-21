@@ -171,7 +171,7 @@ fn figure_range(mut lights: Vec<f32>) -> (f32, f32) {
     (low, high.max(low + 0.05))
 }
 
-/// White for the picture's ground and clear for its figure, with little in between: one flat ink
+/// White for the picture's figure and clear for its ground, with little in between: one flat ink
 /// over another. A dark picture is turned over, so the figure is the dark ink either way.
 fn flat_mask(picture: &Picture) -> Picture {
     let mut mask = luma_mask(picture);
@@ -184,7 +184,7 @@ fn flat_mask(picture: &Picture) -> Picture {
         let l = ((f32::from(p[3]) / 255.0 - low) / (high - low)).clamp(0.0, 1.0);
         let edge = if dark { 0.3 } else { 0.45 };
         let steep = ((l - edge) * 7.0 + 0.5).clamp(0.0, 1.0);
-        p[3] = (if dark { 1.0 - steep } else { steep } * 255.0) as u8;
+        p[3] = (if dark { steep } else { 1.0 - steep } * 255.0) as u8;
     }
     mask
 }

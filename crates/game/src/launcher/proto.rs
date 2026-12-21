@@ -67,9 +67,8 @@ impl Proto {
     }
 }
 
-/// The sheet key of the luminance mask of the picture at `key`: white, its alpha the picture's
-/// luminance. A dark [`Draw::Fill`] with this drawn over it in a light tint is a duotone. Packed
-/// only for the prototypes.
+/// The sheet key of the figure of the picture at `key`: white where it stands, clear elsewhere.
+/// Drawn dark over a light fill it is a print in two inks. Packed only for the prototypes.
 #[must_use]
 pub fn luma_key(key: &str) -> String {
     format!("{key}:luma")

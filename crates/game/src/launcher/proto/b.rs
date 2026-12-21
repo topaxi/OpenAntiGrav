@@ -32,49 +32,54 @@ const TRAVEL: f32 = 0.34;
 const FADE: f32 = 0.3;
 
 /// A stop's outline: its height as a share of the tallest, how far its foot stands above the
-/// lowest, and its corners `[top left, top right, bottom right, bottom left]` as shares of the
-/// largest radius that fits, or [`CUT`].
+/// lowest, and its corners `[top left, top right, bottom right, bottom left]`: 1 a round one, as
+/// large as fits, [`CUT`] one cut off straight. A closed stop is shaped at one end and in one of
+/// the two ways; `open` is what an open one has besides.
 struct Outline {
     high: f32,
     foot: f32,
     corners: [f32; 4],
+    open: [f32; 4],
 }
 
-/// A corner cut off straight, as the blocks of the labels are.
 const CUT: f32 = -1.0;
-/// How much of each side it takes, on a closed stop and on the open one.
-const CUTS: [f32; 2] = [8.0, 15.0];
 
 const OUTLINES: [Outline; 6] = [
     Outline {
         high: 0.74,
         foot: 0.0,
-        corners: [CUT, 1.0, 0.0, 0.0],
+        corners: [CUT, 0.0, 0.0, 0.0],
+        open: [0.0, 1.0, 0.0, 0.0],
     },
     Outline {
         high: 1.0,
         foot: 1.0,
         corners: [1.0, 1.0, 0.0, 0.0],
+        open: [0.0; 4],
     },
     Outline {
         high: 0.62,
         foot: 0.0,
-        corners: [1.0, CUT, 1.0, 0.0],
+        corners: [0.0, 0.0, CUT, 0.0],
+        open: [1.0, 0.0, 0.0, 0.0],
     },
     Outline {
         high: 0.86,
         foot: 0.0,
-        corners: [1.0, CUT, 0.0, 0.0],
+        corners: [1.0, 0.0, 0.0, 0.0],
+        open: [0.0, CUT, 0.0, 0.0],
     },
     Outline {
         high: 0.7,
         foot: 1.0,
-        corners: [1.0, 1.0, 1.0, 1.0],
+        corners: [0.0, 0.0, 1.0, 1.0],
+        open: [CUT, 0.0, 0.0, 0.0],
     },
     Outline {
         high: 0.92,
         foot: 0.0,
-        corners: [CUT, 1.0, 0.0, 1.0],
+        corners: [0.0, CUT, 0.0, 0.0],
+        open: [0.0, 0.0, 0.0, 1.0],
     },
 ];
 
@@ -287,28 +292,29 @@ fn title(ink: &mut Ink, view: &View, levels: &Levels) {
     face::turn(ink, &view.title_before, &view.title, room, INK, turned);
 }
 
-/// The corner radii of stop `i` on `rect`, a cut one negative.
-fn radii(i: usize, [_, _, w, h]: Rect) -> [f32; 4] {
-    let corners = outline(i).corners;
-    let cut = mix(CUTS[0], CUTS[1], ((w - 66.0) / 120.0).clamp(0.0, 1.0));
-    // Two round corners on one side share it; a lone one takes what a cut leaves.
-    let shared = |other: f32, side: f32| {
+/// The corners of stop `i` on `rect`, as [`Ink::rounded`] takes them.
+fn corners(i: usize, [_, _, w, h]: Rect) -> [f32; 4] {
+    let outline = outline(i);
+    // How far the stop has opened. The open one is shaped less, to keep its picture's lettering.
+    let open = ((w - 66.0) / 120.0).clamp(0.0, 1.0);
+    let cut = mix((w * 0.5).min(26.0), 18.0, open);
+    let round = mix(66.0, 44.0, open);
+    let shapes: [f32; 4] = std::array::from_fn(|c| outline.corners[c] + outline.open[c] * open);
+    // What the corner at the other end of a side leaves of it.
+    let left = |other: f32, side: f32| {
         if other > 0.0 {
-            side / 2.0
-        } else if other < 0.0 {
-            side - cut
+            side / (1.0 + other)
         } else {
-            side
+            side + cut * other
         }
     };
     std::array::from_fn(|c| {
-        if corners[c] < 0.0 {
-            return -cut;
+        if shapes[c] <= 0.0 {
+            return shapes[c] * cut;
         }
-        let across = corners[[1, 0, 3, 2][c]];
-        let down = corners[[3, 2, 1, 0][c]];
-        let most = shared(across, w).min(shared(down, h)).min(66.0);
-        corners[c] * most
+        let across = left(shapes[[1, 0, 3, 2][c]], w);
+        let down = left(shapes[[3, 2, 1, 0][c]], h);
+        shapes[c] * across.min(down).min(round)
     })
 }
 
@@ -324,25 +330,21 @@ fn building(ink: &mut Ink, card: &CardView, i: usize, rect: Rect, focused: bool,
         }
         return;
     }
-    ink.rounded(rect, corners(i, rect), None, INK);
+    if !focused {
+        ink.rounded(rect, corners(i, rect), None, tint(i));
+    }
     match card.before.as_ref().filter(|_| faded < 1.0) {
         Some(before) if focused => {
             facade(ink, before, i, rect, focused, 1.0);
             facade(ink, &card.picture, i, rect, focused, faded);
         }
-        // Two masks of ink on one tint: each takes its share.
+        // Two figures in ink on one tint: each takes its share.
         Some(before) => {
             facade(ink, before, i, rect, focused, 1.0 - faded);
             facade(ink, &card.picture, i, rect, focused, faded);
         }
         None => facade(ink, &card.picture, i, rect, focused, 1.0),
     }
-}
-
-/// [`radii`], tighter as the building opens, so the picture keeps the lettering in its corners.
-fn corners(i: usize, rect: Rect) -> [f32; 4] {
-    let most = mix(66.0, 44.0, ((rect[2] - 66.0) / 120.0).clamp(0.0, 1.0));
-    radii(i, rect).map(|radius| radius.min(most))
 }
 
 /// One picture on a building's front, `alpha` of it: in full colour on the focused stop.
@@ -355,6 +357,12 @@ fn facade(ink: &mut Ink, picture: &Picture, i: usize, rect: Rect, focused: bool,
     };
     if let Some((placed, key, logo)) = picture {
         if focused {
+            if alpha >= 1.0 {
+                // Behind a picture with clear parts, and clear of its soft edge: under that it
+                // would show as a dark rim.
+                let back = [x + 1.0, y + 1.0, w - 2.0, h - 2.0];
+                ink.rounded(back, corners(i, rect), None, INK);
+            }
             let uv = shapes::cover_uv(placed, rect);
             ink.rounded(rect, corners(i, rect), Some(uv), faint([1.0; 4]));
             if let Some(logo) = ink.sheet.get(logo) {
@@ -373,7 +381,7 @@ fn facade(ink: &mut Ink, picture: &Picture, i: usize, rect: Rect, focused: bool,
             }
         } else if let Some(mask) = ink.sheet.get(&luma_key(key)) {
             let uv = shapes::cover_uv(mask, rect);
-            ink.rounded(rect, corners(i, rect), Some(uv), faint(tint(i)));
+            ink.rounded(rect, corners(i, rect), Some(uv), faint(INK));
         }
     } else {
         let front = if focused { INK } else { tint(i) };
