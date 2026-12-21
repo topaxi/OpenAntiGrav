@@ -348,6 +348,7 @@ pub mod ships {
 /// shipped no `SBlk` bank at all, on the strength of a magic scan run at the
 /// wrong offset. See `docs/formats/pure-status.md`.
 pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
+    group_mix: None,
     cue_level_law: oag_title::pre_race::Sourced::inherited(
         oag_title::group_volume::GroupVolumeLaw::Squared,
         "Pulse",

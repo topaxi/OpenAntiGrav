@@ -573,7 +573,7 @@ fn every_bus_has_its_own_gain_slot() {
     let mut seen = [false; Bus::COUNT];
     let all = [Bus::Music, Bus::Sfx, Bus::Speech]
         .into_iter()
-        .chain((1..=12).map(Bus::Group));
+        .chain((1..=GROUPS as u8).map(Bus::Group));
     for bus in all {
         let at = bus.index();
         assert!(at < Bus::COUNT, "{bus:?} indexes past Bus::COUNT");
@@ -1273,4 +1273,27 @@ fn a_stopped_held_group_gives_its_slot_back_after_its_tail() {
         mixer.groups.iter().all(|g| !g.open),
         "the slot is free after the loop ends"
     );
+}
+
+/// A sound's group byte moves it to `userN` (byte `N + 2`) only once routing is on, and the
+/// bytes below that keep the caller's bus.
+#[test]
+fn a_tagged_sound_plays_on_its_group_only_while_routing_is_on() {
+    let heard = |routing: bool, group: u8| {
+        let mut mixer = Mixer::new(48_000);
+        mixer.set_volume_group_routing(routing);
+        mixer.set_bus_gain(Bus::Group(7), 0.0);
+        let sound = Sound::new(vec![8_000; 4_800], 1, 48_000)
+            .expect("a sound")
+            .with_volume_group(group);
+        mixer.play(Play::once(std::sync::Arc::new(sound), Bus::Sfx));
+        let mut out = vec![0.0; 2 * 4_800];
+        mixer.render(&mut out);
+        out.iter().any(|s| *s != 0.0)
+    };
+    assert!(!heard(true, 9), "byte 9 is user7, which is silent");
+    assert!(heard(false, 9), "routing off keeps the caller's bus");
+    for below in [0, 1, 2] {
+        assert!(heard(true, below), "byte {below} keeps the caller's bus");
+    }
 }

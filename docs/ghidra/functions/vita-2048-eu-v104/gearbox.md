@@ -97,7 +97,8 @@ their pitch (counted over the shipped bank).
 
 The port takes both. **Chosen, not measured:** the gain step is half of `0.05` a 60 Hz tick, for
 the 30 updates a second 2048 draws at; the level of a voice is the crossfade engine's
-(`ENGINE_BUS_RATIO` times the per-craft distance factor) times these gains. The doppler term on
+(the per-craft distance factor, under the cue's own volume group,
+[group-volumes.md](group-volumes.md)) times these gains. The doppler term on
 the band voices is not ported.
 
 ## One-shots

@@ -69,18 +69,17 @@ pub enum Bus {
     /// Voice lines - the announcer, and anything else the original keeps in
     /// `speech.bnk` rather than beside the effects.
     Speech,
-    /// One of HD's twelve authored SCREAM volume groups, `1..=12` (`user1` to
-    /// `user12` in `GlobalAudioConfig.xml`'s `GroupVolumes`).
+    /// An authored SCREAM volume group, `userN` in `GlobalAudioConfig.xml`'s
+    /// `GroupVolumes`: HD's twelve and 2048's sixteen.
     ///
-    /// **HD only.** Pulse and Pure never play on one, so their mix is the
-    /// three buses above and nothing else. HD's own mix is a per-state row of
-    /// group volumes, and a sound's group decides which of them scales it; see
-    /// `docs/formats/hd-xfx.md`, "The authored mix".
+    /// Pulse and Pure never play on one. A group's per-state row is read by
+    /// `docs/formats/hd-xfx.md`, "The authored mix" and
+    /// `docs/ghidra/functions/vita-2048-eu-v104/group-volumes.md`.
     Group(u8),
 }
 
-/// How many [`Bus::Group`] buses there are, `user1` to `user12`.
-pub const GROUPS: usize = 12;
+/// How many [`Bus::Group`] buses there are, `user1` to `user16`.
+pub const GROUPS: usize = 16;
 
 /// The original's own fixed trim on the music bus alone, applied after the
 /// `"Music Volume"` slider and independent of it.
@@ -184,6 +183,7 @@ pub struct Sound {
     sample_rate: u32,
     pan_volume_gain: f32,
     group_limited: bool,
+    volume_group: u8,
 }
 
 impl Sound {
@@ -221,6 +221,7 @@ impl Sound {
             sample_rate,
             pan_volume_gain: 1.0,
             group_limited: false,
+            volume_group: 0,
         })
     }
 
@@ -505,6 +506,7 @@ pub struct Mixer {
     /// `max_frequency` of the original's rear low-pass, or `None` where the
     /// title has none. See [`Self::set_rear_occlusion`].
     rear_occlusion: Option<f32>,
+    route_volume_groups: bool,
     /// The shared HRTF convolver, once built. See [`Self::set_binaural`].
     binaural: Option<Binaural>,
     binaural_requested: bool,
@@ -557,6 +559,7 @@ impl Mixer {
             sample_rate: sample_rate.max(1),
             spatial: SpatialMode::Original,
             rear_occlusion: None,
+            route_volume_groups: false,
             binaural: None,
             binaural_requested: false,
             hrtf_cap: HRTF_VOICES,
@@ -730,9 +733,10 @@ impl Mixer {
         let generation = self.generation;
         // Read before `play.sound` moves into the voice below.
         let pan_volume_gain = play.sound.pan_volume_gain();
+        let bus = self.routed(&play.sound, play.bus);
         self.voices[slot] = Voice {
             sound: Some(play.sound),
-            bus: Some(play.bus),
+            bus: Some(bus),
             position: 0.0,
             pitch: play.pitch,
             gain: (play.gain * pan_volume_gain).max(0.0),

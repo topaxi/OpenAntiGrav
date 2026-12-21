@@ -511,7 +511,7 @@ pub(super) struct Decoder {
     /// Every sound built is one of a group the mixer limits together ([`Sound::with_group_limit`]).
     pub(super) group_limited: bool,
     pub(super) pcm: BTreeMap<u32, Arc<Vec<i16>>>,
-    pub(super) sounds: BTreeMap<(u32, u32), Arc<Sound>>,
+    pub(super) sounds: BTreeMap<(u32, u32, u8), Arc<Sound>>,
 }
 
 impl Decoder {
@@ -534,12 +534,13 @@ impl Decoder {
             return Ok(None);
         }
         let gain = grain.scale * voice_level(bank, grain.cue_volume, grain.sound.volume);
-        let key = (grain.sound.offset, gain.to_bits());
+        let key = (grain.sound.offset, gain.to_bits(), grain.cue_group);
         let sound = match self.sounds.get(&key) {
             Some(sound) => Arc::clone(sound),
             None => {
                 let mut sound = Sound::shared(Arc::clone(samples), 1, grain.sound.sample_rate())?
-                    .with_pan_volume_gain(gain);
+                    .with_pan_volume_gain(gain)
+                    .with_volume_group(grain.cue_group);
                 if self.group_limited {
                     sound = sound.with_group_limit();
                 }
