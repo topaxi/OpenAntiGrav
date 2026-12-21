@@ -33,7 +33,7 @@ fn hd() -> Option<Title> {
     Some(Title {
         tag: "hd",
         to_fury: "",
-        title: &oag_hd::TITLE,
+        title: oag_hd::TITLE,
         image,
         grids,
     })
@@ -51,7 +51,7 @@ fn omega() -> Option<Title> {
     Some(Title {
         tag: "omega",
         to_fury: "press right; ticks 3; press right; ticks 3; ",
-        title: &oag_omega::TITLE,
+        title: oag_omega::TITLE,
         image,
         grids,
     })
