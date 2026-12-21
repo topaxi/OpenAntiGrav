@@ -259,7 +259,7 @@ Census over every race and Zone circuit's model, in submeshes:
 | `TimeScaler` alone | `fc02_effects_uscroll_scanlines_emissive` 85, `videoscreen_..._scrolling` 66 | 151 | yes ("The scanline sheet", "The scrolling variant") |
 | flipbook | `frameRate`, `fc07_lambert_alpha_uvanim_5x5colume` | 167 | yes ("The flipbook") |
 | vertex clocks | 17 families whose vertex program adds `time` to a diffuse coordinate, with a literal or a named uniform as the rate | 436 | 16 families, 435 submeshes; `mr_uvanim_em_glow` (1) stays still ("The vertex clocks") |
-| fragment `time` | `mageffect08` 115, `fc08_effects_crowd` 98, `scanlinebillboard` 60, `scroller_glow_v3` 47, ... | | `mageffect*` yes ("The magstrip wave"); `scroller_glow_v3`/`_v4` yes ("The scrolling glow"); the crowd and billboard programs are not read |
+| fragment `time` | `mageffect08` 115, `fc08_effects_crowd` 98, `scanlinebillboard` 60, `scroller_glow_v3` 47, ... | | `mageffect*` yes ("The magstrip wave"); `scroller_glow_v3`/`_v4` yes ("The scrolling glow"); `scanlinebillboard` yes ("The scanline billboards"); the crowd program is not read |
 
 **The glow layer is Wipeout HD's**, and the uniforms are HD's own hashes: the
 same three (`Emissive_UV_Offset` `0x78256a45`, `Emissive_UV_Scale`
@@ -588,6 +588,42 @@ Talon's Junction, `scroller_glow_v3` at `--camera-pose=792.7,129.7,-288,0,-0.707
 from blue to cyan; `_v4` at `-501.4,54,-700,0,0,-1,0,1,0` dims from bright to dark orange and at
 `-557,182,-100,0,-0.707,0.707,0,1,0` goes from blue to white.
 
+## The scanline billboards (2026-12-21, `fragment-clocked-2048`)
+
+`scanlinebillboard` (Talon's Junction, Tech de Ra), `_alphaboost` and `_desaturate` (Tech de Ra).
+Fragment program #1 of each, `scripts/vita-usse.py disasm`, confidence **85**. **It is HD's
+`scanlinebillboard` shape term for term** (`mesh::rcs::holo_billboard`, "the fourth shape"), with
+the taps squared:
+
+```text
+A     = smoke(uv * SmokeScale)
+base  = D^2 * cell(u, v * ScanlineScale - time * ScanlineRate)^2        ; D the advert
+B     = smoke(uv * SmokeScale + time * SmokeRate + (0, A.g^2))^2
+colour = fog(overlay(base, B) * EmissiveMult)                           ; unlit
+alpha = A.b^2 (+ Alphaboost)
+_desaturate: D^2 is mix(D.r^2, D^2, Desaturate)
+```
+
+So it takes HD's role, table pair, shader (`holo.wesl`, whose decode squares on 2048) and
+coordinate pairs; only the planner is new (`mesh::rcs::psp2::fragment_clock`). The draws blend,
+`ONE`/`ONE` for `scanlinebillboard` and `_desaturate` (HD's pair, inherited by name,
+`lineage_blend`), alpha-over for `_alphaboost` (chosen). Dim adverts are the law: a `base` under
+0.5 is `2 * base * B`.
+
+**Omega: checked, applies, not wired.** `gcn_dump` of Tech de Ra `scanlinebillboard_2` (`data02`)
+declares the same uniforms and samplers and ends in the same overlay select; not traced term by
+term.
+
+**Test.** `psp2_material_clock_ground_truth::{talons_junctions_billboards_run_hds_scanline_program,
+tech_de_ras_boosted_and_desaturated_billboards_bind}`; dropping `billboard` from the planner turns
+both red.
+
+**Frames** (`--pvs false --camera-fov=60`): Talon's Junction,
+`--camera-pose=429.7,-70.6,530,0.047,0,0.999,0,1,0`, 10.0 against 10.5 s: scanlines and smoke
+drift over an orange advert. Without the planner the panel is a washed-out, still sheet.
+**Open:** no frame of the `_alphaboost` or `_desaturate` boards on their own; the isolated poses
+tried were black. No original frame compared.
+
 ## The flags cover by their own alpha (2026-12-21, `flag-blend-2048`)
 
 **The defect.** Park's flags (state word 61, blended) drew as flat translucent yellow and red panels: the surface
@@ -665,7 +701,8 @@ loader tags Vita models only.
 - **Bytecode of the glow layer.** How a Zone colour, the light and the emissive scalar
   combine is not read (`fc01_dummy`'s output is read, above).
 - **The fragment-clocked families** in the table above, `mageffect*` excepted ("The magstrip
-  wave") and `scroller_glow` ("The scrolling glow").
+  wave"), `scroller_glow` ("The scrolling glow") and `scanlinebillboard` ("The scanline
+  billboards").
 - **The name of `mt_uvanim_diffuse_emissive3tokey`'s uniform** `0xef18f362`.
   (`0x87d769dc` and `0x2481ef75` are `U_offest_per_second` and `V_offest_per_second`.)
 
