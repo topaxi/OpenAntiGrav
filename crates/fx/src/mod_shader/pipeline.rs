@@ -1,10 +1,12 @@
 //! [`Stage`]: the GPU half of [`super`]. One pipeline pair per shader, one vertex buffer the
 //! frame's surfaces share, drawn in the race pass with the view's own [`Drawn`].
 
+use oag_mesh_render::mesh_render::linear_constants;
+use crate::pipeline::{self, PassShape, desc::*};
 use std::ops::Range;
 
 use oag_mesh::mesh::GpuVertex;
-use oag_mesh_render::mesh_render::{DEPTH_FORMAT, Velocity, fragment_options};
+use oag_mesh_render::mesh_render::Velocity;
 
 use super::{Blend, Compiled, MAX_PARAMS};
 
@@ -216,136 +218,91 @@ fn texture(
 }
 
 fn binding_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
-    let texture_entry = |binding| wgpu::BindGroupLayoutEntry {
-        binding,
-        visibility: wgpu::ShaderStages::FRAGMENT,
-        ty: wgpu::BindingType::Texture {
-            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-            view_dimension: wgpu::TextureViewDimension::D2,
-            multisampled: false,
-        },
-        count: None,
-    };
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("mod shader"),
-        entries: &[
-            wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
-            texture_entry(1),
-            texture_entry(2),
-            wgpu::BindGroupLayoutEntry {
-                binding: 3,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                count: None,
-            },
+    pipeline::bind_group_layout(
+        device,
+        "mod shader",
+        &[
+            Binding::uniform(0, Stages::VertexFragment),
+            Binding::texture(1),
+            Binding::texture(2),
+            Binding::sampler(3),
         ],
-    })
+    )
 }
 
-fn state(blend: Blend) -> wgpu::BlendState {
+fn state(blend: Blend) -> oag_mesh::mesh::Blend {
     match blend {
         Blend::Alpha => crate::psys::BLEND_ALPHA_OVER,
         Blend::Add => crate::psys::BLEND,
     }
 }
 
-/// What a pipeline of a [`Stage`] targets: the race pass.
-#[derive(Debug, Clone, Copy)]
-struct Pass {
-    format: wgpu::TextureFormat,
-    store: oag_display::scene_store::SceneStore,
-    sample_count: u32,
-    velocity: Velocity,
-}
-
 fn pipelines(
-    device: &wgpu::Device,
+    target: PassShape<'_>,
+    store: oag_display::scene_store::SceneStore,
     layout: &wgpu::PipelineLayout,
     shader: &wgpu::ShaderModule,
     blend: Blend,
-    target: Pass,
 ) -> [wgpu::RenderPipeline; 4] {
-    let mut targets = vec![Some(wgpu::ColorTargetState {
-        format: target.format,
-        blend: Some(state(blend)),
-        // The glow mask stays the surface's behind, as a particle leaves it.
-        write_mask: wgpu::ColorWrites::COLOR,
-    })];
-    targets.extend(target.velocity.target(true));
-    let build = |label,
-                 (entry, fragment): (&str, &str),
-                 buffers: &[Option<wgpu::VertexBufferLayout<'_>>],
-                 (compare, write)| {
-        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some(label),
-            layout: Some(layout),
-            vertex: wgpu::VertexState {
-                module: shader,
-                entry_point: Some(entry),
+    let build = |label: &'static str,
+                 (vertex, fragment): (&'static str, &'static str),
+                 buffers: &[VertexBuffer<'_>],
+                 (test, write): (Compare, bool)| {
+        pipeline::lower(
+            target,
+            layout,
+            shader,
+            &Description {
+                label,
+                vertex,
+                fragment,
+                constants: linear_constants(target.format, store),
                 buffers,
-                compilation_options: Default::default(),
+                topology: Topology::TriangleList,
+                cull: Cull::None,
+                depth: Some(Depth {
+                    test,
+                    write,
+                    bias: DepthBias::NONE,
+                }),
+                colour: Colour {
+                    format: ColourFormat::Scene,
+                    blend: Some(state(blend)),
+                    // The glow mask stays the surface's behind, as a particle
+                    // leaves it.
+                    writes: Writes::Rgb,
+                },
+                velocity: pipeline::desc::Velocity::Masked,
+                multisampled: true,
             },
-            fragment: Some(wgpu::FragmentState {
-                module: shader,
-                entry_point: Some(fragment),
-                targets: &targets,
-                compilation_options: fragment_options(target.format, target.store),
-            }),
-            primitive: wgpu::PrimitiveState {
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(write),
-                depth_compare: Some(compare),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: wgpu::MultisampleState {
-                count: target.sample_count,
-                ..Default::default()
-            },
-            multiview_mask: None,
-            cache: oag_gpu::driver_cache::handle(device).as_ref(),
-        })
+        )
     };
     let surface = build(
         "mod shader surface",
         ("vs_surface", "fs_main"),
-        &[Some(wgpu::VertexBufferLayout {
-            array_stride: size_of::<GpuVertex>() as wgpu::BufferAddress,
-            step_mode: wgpu::VertexStepMode::Vertex,
+        &[VertexBuffer {
+            stride: size_of::<GpuVertex>() as u64,
             attributes: &crate::psys::SURFACE_ATTRIBUTES,
-        })],
-        (wgpu::CompareFunction::Less, false),
+        }],
+        (Compare::Less, false),
     );
     let fill = build(
         "mod shader fill",
         ("vs_fill", "fs_main"),
         &[],
-        (wgpu::CompareFunction::Always, false),
+        (Compare::Always, false),
     );
     let backdrop = build(
         "mod shader backdrop",
         ("vs_fill", "fs_backdrop"),
         &[],
-        (wgpu::CompareFunction::Always, true),
+        (Compare::Always, true),
     );
     let fringe = build(
         "mod shader backdrop fringe",
         ("vs_fill", "fs_fringe"),
         &[],
-        (wgpu::CompareFunction::Always, false),
+        (Compare::Always, false),
     );
     [surface, fill, backdrop, fringe]
 }
@@ -364,11 +321,7 @@ impl Stage {
         shaders: &[Option<Shader>],
     ) -> Self {
         let layout = binding_layout(device);
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("mod shader"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
+        let pipeline_layout = pipeline::pipeline_layout(device, "mod shader", &[&layout]);
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("mod shader"),
             address_mode_u: wgpu::AddressMode::Repeat,
@@ -378,9 +331,9 @@ impl Stage {
             ..Default::default()
         });
         let fallback = one_pixel(device, queue, [0; 4]);
-        let target = Pass {
+        let target = PassShape {
+            device,
             format,
-            store,
             sample_count,
             velocity,
         };
@@ -399,11 +352,11 @@ impl Stage {
                     source: wgpu::ShaderSource::Wgsl(shader.compiled.wgsl.as_str().into()),
                 });
                 pipelines(
-                    device,
+                    target,
+                    store,
                     &pipeline_layout,
                     &module,
                     shader.compiled.blend,
-                    target,
                 )
             });
             let [surface, fill, backdrop, fringe] = match made {

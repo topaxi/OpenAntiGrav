@@ -3,6 +3,8 @@
 //! Split out of `psys.rs`, which is past the 1,000-line rule and ratcheted;
 //! a move, plus the sprite sheet binding that arrived with it.
 
+use crate::pipeline::{self, PassShape, desc::*};
+use oag_mesh::mesh::{Blend, BlendFactor};
 use super::sprite::{SHEET_SIZE, Sheet};
 use super::{MAX_INSTANCES, PARTICLE_SLOTS};
 use oag_mesh::mesh::GpuVertex;
@@ -11,22 +13,10 @@ mod distort;
 
 /// A mod shader's surface (`mod_shader.wesl`'s `SurfaceVertex`): the vertices a particle
 /// pipeline draws, read by a stage that wants position, colour, texcoord and the tick move.
-pub(crate) const SURFACE_ATTRIBUTES: [wgpu::VertexAttribute; 5] = [
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Float32x3,
-        offset: std::mem::offset_of!(GpuVertex, position) as u64,
-        shader_location: 0,
-    },
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Float32x4,
-        offset: std::mem::offset_of!(GpuVertex, colour) as u64,
-        shader_location: 2,
-    },
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Float32x2,
-        offset: std::mem::offset_of!(GpuVertex, texcoord) as u64,
-        shader_location: 3,
-    },
+pub(crate) const SURFACE_ATTRIBUTES: [Attribute; 5] = [
+    MESH_ATTRIBUTES[0],
+    MESH_ATTRIBUTES[2],
+    MESH_ATTRIBUTES[3],
     SHIFT_ATTRIBUTES[0],
     SHIFT_ATTRIBUTES[1],
 ];
@@ -36,35 +26,14 @@ pub(crate) const SURFACE_ATTRIBUTES: [wgpu::VertexAttribute; 5] = [
 /// shape [`crate::exhaust::BLEND`] uses, and for the same reason: additive
 /// keeps overlapping sparks reading as *brighter* rather than as one
 /// occluding another.
-pub const BLEND: wgpu::BlendState = wgpu::BlendState {
-    color: wgpu::BlendComponent {
-        src_factor: wgpu::BlendFactor::SrcAlpha,
-        dst_factor: wgpu::BlendFactor::One,
-        operation: wgpu::BlendOperation::Add,
-    },
-    alpha: wgpu::BlendComponent {
-        src_factor: wgpu::BlendFactor::SrcAlpha,
-        dst_factor: wgpu::BlendFactor::One,
-        operation: wgpu::BlendOperation::Add,
-    },
-};
+pub const BLEND: Blend = Blend::ADDITIVE;
 
 /// The over blend - the original's blend class 3, `BlendFunc(ADD, SRC_ALPHA,
 /// ONE_MINUS_SRC_ALPHA)`, used by the smoke. This is what lets a *dark*
 /// smoke colour darken the scene behind it; drawn additively it would be
 /// nearly invisible, which is exactly how the missing smoke bug looked.
-pub const BLEND_ALPHA_OVER: wgpu::BlendState = wgpu::BlendState {
-    color: wgpu::BlendComponent {
-        src_factor: wgpu::BlendFactor::SrcAlpha,
-        dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
-        operation: wgpu::BlendOperation::Add,
-    },
-    alpha: wgpu::BlendComponent {
-        src_factor: wgpu::BlendFactor::SrcAlpha,
-        dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
-        operation: wgpu::BlendOperation::Add,
-    },
-};
+pub const BLEND_ALPHA_OVER: Blend =
+    Blend::same(BlendFactor::SrcAlpha, BlendFactor::OneMinusSrcAlpha);
 
 /// The maximum vertices [`Pipeline`]'s buffer holds: one quad for every
 /// particle a full [`super::Stage`] can hold.
@@ -78,16 +47,16 @@ pub const MAX_VERTICES: usize = MAX_INSTANCES * PARTICLE_SLOTS * 6;
 /// The particle's tick move, `psys.wesl`'s locations 5 and 6: the bytes of
 /// `GpuVertex::lightmap_texcoord` and `sun_mask`, which carry it on this
 /// pipeline alone (`super::between_ticks`).
-const SHIFT_ATTRIBUTES: [wgpu::VertexAttribute; 2] = [
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Float32x2,
+const SHIFT_ATTRIBUTES: [Attribute; 2] = [
+    Attribute {
+        location: 5,
+        format: AttributeFormat::Float32x2,
         offset: std::mem::offset_of!(GpuVertex, lightmap_texcoord) as u64,
-        shader_location: 5,
     },
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Float32,
+    Attribute {
+        location: 6,
+        format: AttributeFormat::Float32,
         offset: std::mem::offset_of!(GpuVertex, sun_mask) as u64,
-        shader_location: 6,
     },
 ];
 
@@ -192,117 +161,67 @@ impl Pipeline {
             ),
         });
 
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("psys uniforms"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::VERTEX,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
+        let layout = pipeline::bind_group_layout(
+            device,
+            "psys uniforms",
+            &[
+                Binding::uniform(0, Stages::Vertex),
+                Binding::texture(1),
+                Binding::sampler(2),
             ],
-        });
-
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("psys"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
-
+        );
+        let pipeline_layout = pipeline::pipeline_layout(device, "psys", &[&layout]);
         let constants = [
             oag_mesh_render::mesh_render::linear_constants(format, store),
             &[("disc_lod_bias", f64::from(lod_bias))],
         ]
         .concat();
-        let build = |label: &str, blend: wgpu::BlendState| {
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some(label),
-                layout: Some(&pipeline_layout),
-                vertex: wgpu::VertexState {
-                    module: &shader,
-                    entry_point: Some("vs_main"),
-                    buffers: &[Some(wgpu::VertexBufferLayout {
-                        array_stride: std::mem::size_of::<GpuVertex>() as u64,
-                        step_mode: wgpu::VertexStepMode::Vertex,
-                        attributes: &{
-                            let mut attributes = wgpu::vertex_attr_array![
-                                0 => Float32x3, 1 => Float32x3, 2 => Float32x4, 3 => Float32x2,
-                                4 => Float32
-                            ]
-                            .to_vec();
-                            attributes.extend(SHIFT_ATTRIBUTES);
-                            attributes
-                        },
-                    })],
-                    compilation_options: Default::default(),
-                },
-                fragment: Some(wgpu::FragmentState {
-                    module: &shader,
-                    entry_point: Some("fs_main"),
-                    // The velocity target, when the race adds one, rides
-                    // along **write-masked empty** for the reason the
-                    // exhaust's does: a particle quad is rebuilt from scratch
-                    // every draw and writes no depth, so the velocity at its
-                    // pixels stays the surface's behind it. See
-                    // `mesh_render::Velocity`.
-                    targets: &{
-                        let mut targets = vec![Some(wgpu::ColorTargetState {
-                            format,
-                            blend: Some(blend),
-                            // Colour only - the original's particle draw path
-                            // (`FUN_08915fd0`) calls `Bloom_SetPixelMask(g_bloom, 0)`,
-                            // protecting the glow mask. See `oag_post::bloom`.
-                            write_mask: wgpu::ColorWrites::COLOR,
-                        })];
-                        targets.extend(velocity.target(true));
-                        targets
-                    },
-                    compilation_options: wgpu::PipelineCompilationOptions {
-                        constants: &constants,
-                        ..Default::default()
-                    },
-                }),
-                primitive: wgpu::PrimitiveState {
+        // The mesh shader's five attributes, then the tick move.
+        let attributes: Vec<_> = MESH_ATTRIBUTES
+            .into_iter()
+            .chain(SHIFT_ATTRIBUTES)
+            .collect();
+        let target = PassShape {
+            device,
+            format,
+            sample_count,
+            velocity,
+        };
+        let build = |label: &'static str, blend: Blend| {
+            pipeline::lower(
+                target,
+                &pipeline_layout,
+                &shader,
+                &Description {
+                    label,
+                    vertex: "vs_main",
+                    fragment: "fs_main",
+                    constants: &constants,
+                    buffers: &[VertexBuffer {
+                        stride: std::mem::size_of::<GpuVertex>() as u64,
+                        attributes: &attributes,
+                    }],
+                    topology: Topology::TriangleList,
                     // A camera-facing quad has no meaningful winding: the
                     // basis it is built from flips as the camera orbits.
-                    cull_mode: None,
-                    ..Default::default()
+                    cull: Cull::None,
+                    depth: Some(Depth::read(Compare::Less)),
+                    colour: Colour {
+                        format: ColourFormat::Scene,
+                        blend: Some(blend),
+                        // Colour only - the original's particle draw path
+                        // (`FUN_08915fd0`) calls `Bloom_SetPixelMask(g_bloom, 0)`,
+                        // protecting the glow mask. See `oag_post::bloom`.
+                        writes: Writes::Rgb,
+                    },
+                    // Write-masked empty for the reason the exhaust's is: a
+                    // particle quad is rebuilt from scratch every draw and
+                    // writes no depth, so the velocity at its pixels stays the
+                    // surface's behind it. See `mesh_render::Velocity`.
+                    velocity: pipeline::desc::Velocity::Masked,
+                    multisampled: true,
                 },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: oag_mesh_render::mesh_render::DEPTH_FORMAT,
-                    depth_write_enabled: Some(false),
-                    depth_compare: Some(wgpu::CompareFunction::Less),
-                    stencil: Default::default(),
-                    bias: Default::default(),
-                }),
-                multisample: wgpu::MultisampleState {
-                    count: sample_count,
-                    ..Default::default()
-                },
-                multiview_mask: None,
-                cache: oag_gpu::driver_cache::handle(device).as_ref(),
-            })
+            )
         };
         let additive = build("psys additive", BLEND);
         let alpha_over = build("psys alpha-over", BLEND_ALPHA_OVER);

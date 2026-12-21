@@ -10,6 +10,8 @@
 //! is not worth the merge risk while another lane is also touching
 //! `crates/render/src/`.
 
+use crate::pipeline::{self, PassShape, desc::*};
+use oag_mesh::mesh::{Blend, BlendFactor, BlendTerm};
 use crate::exhaust::FlareTexture;
 use oag_mesh::mesh::GpuVertex;
 
@@ -19,16 +21,14 @@ use super::MAX_VERTICES;
 /// alpha already folded into the colour by `beam.wesl`, and the glow mask
 /// written the way `Gu_StencilOp(KEEP, KEEP, REPLACE)` writes it: the
 /// fragment's alpha replaces what is there. See [`super::GLOW_MASK`].
-pub const BLEND: wgpu::BlendState = wgpu::BlendState {
-    color: wgpu::BlendComponent {
-        src_factor: wgpu::BlendFactor::One,
-        dst_factor: wgpu::BlendFactor::One,
-        operation: wgpu::BlendOperation::Add,
+pub const BLEND: Blend = Blend {
+    colour: BlendTerm {
+        src: BlendFactor::One,
+        dst: BlendFactor::One,
     },
-    alpha: wgpu::BlendComponent {
-        src_factor: wgpu::BlendFactor::One,
-        dst_factor: wgpu::BlendFactor::Zero,
-        operation: wgpu::BlendOperation::Add,
+    alpha: BlendTerm {
+        src: BlendFactor::One,
+        dst: BlendFactor::Zero,
     },
 };
 
@@ -38,7 +38,7 @@ pub const BLEND: wgpu::BlendState = wgpu::BlendState {
 #[derive(Debug, Clone, Copy)]
 pub struct Style {
     pub label: &'static str,
-    pub blend: wgpu::BlendState,
+    pub blend: Blend,
     /// What the fragment writes to alpha, which is the glow mask: see
     /// [`super::GLOW_MASK`].
     pub glow_mask: f32,
@@ -54,7 +54,7 @@ pub struct Style {
     /// `ONE, ONE` blend adds it into the frame's alpha, which is the glow mask
     /// HD's bloom gate reads.
     pub alpha_is_fragment: bool,
-    pub topology: wgpu::PrimitiveTopology,
+    pub topology: Topology,
     /// Vertices the buffer holds; an upload past it is cut off.
     pub capacity: usize,
     /// Whether the fragment is HD's Rocket smoke program - see
@@ -79,7 +79,7 @@ impl Style {
         vertex_alpha_weights_colour: true,
         decodes_source: true,
         alpha_is_fragment: false,
-        topology: wgpu::PrimitiveTopology::TriangleStrip,
+        topology: Topology::TriangleStrip,
         capacity: MAX_VERTICES,
         smoke: false,
         leach: false,
@@ -105,23 +105,21 @@ impl Style {
     pub const fn magstrip(capacity: usize) -> Self {
         Self {
             label: "magstrip wake",
-            blend: wgpu::BlendState {
-                color: wgpu::BlendComponent {
-                    src_factor: wgpu::BlendFactor::One,
-                    dst_factor: wgpu::BlendFactor::One,
-                    operation: wgpu::BlendOperation::Add,
+            blend: Blend {
+                colour: BlendTerm {
+                    src: BlendFactor::One,
+                    dst: BlendFactor::One,
                 },
-                alpha: wgpu::BlendComponent {
-                    src_factor: wgpu::BlendFactor::One,
-                    dst_factor: wgpu::BlendFactor::One,
-                    operation: wgpu::BlendOperation::Add,
+                alpha: BlendTerm {
+                    src: BlendFactor::One,
+                    dst: BlendFactor::One,
                 },
             },
             glow_mask: 0.0,
             vertex_alpha_weights_colour: false,
             decodes_source: false,
             alpha_is_fragment: true,
-            topology: wgpu::PrimitiveTopology::TriangleList,
+            topology: Topology::TriangleList,
             capacity,
             smoke: false,
             leach: false,
@@ -150,23 +148,21 @@ impl Style {
     pub const fn rocket_smoke(capacity: usize) -> Self {
         Self {
             label: "rocket smoke",
-            blend: wgpu::BlendState {
-                color: wgpu::BlendComponent {
-                    src_factor: wgpu::BlendFactor::SrcAlpha,
-                    dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
-                    operation: wgpu::BlendOperation::Add,
+            blend: Blend {
+                colour: BlendTerm {
+                    src: BlendFactor::SrcAlpha,
+                    dst: BlendFactor::OneMinusSrcAlpha,
                 },
-                alpha: wgpu::BlendComponent {
-                    src_factor: wgpu::BlendFactor::Zero,
-                    dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
-                    operation: wgpu::BlendOperation::Add,
+                alpha: BlendTerm {
+                    src: BlendFactor::Zero,
+                    dst: BlendFactor::OneMinusSrcAlpha,
                 },
             },
             glow_mask: 0.0,
             vertex_alpha_weights_colour: false,
             decodes_source: false,
             alpha_is_fragment: false,
-            topology: wgpu::PrimitiveTopology::TriangleList,
+            topology: Topology::TriangleList,
             capacity,
             smoke: true,
             leach: false,
@@ -190,16 +186,14 @@ impl Style {
     pub const fn leach_strip(capacity: usize, alpha_gain: Option<f32>) -> Self {
         let mut style = Self::rocket_smoke(capacity);
         style.label = "leach strip";
-        style.blend = wgpu::BlendState {
-            color: wgpu::BlendComponent {
-                src_factor: wgpu::BlendFactor::SrcAlpha,
-                dst_factor: wgpu::BlendFactor::One,
-                operation: wgpu::BlendOperation::Add,
+        style.blend = Blend {
+            colour: BlendTerm {
+                src: BlendFactor::SrcAlpha,
+                dst: BlendFactor::One,
             },
-            alpha: wgpu::BlendComponent {
-                src_factor: wgpu::BlendFactor::SrcAlpha,
-                dst_factor: wgpu::BlendFactor::One,
-                operation: wgpu::BlendOperation::Add,
+            alpha: BlendTerm {
+                src: BlendFactor::SrcAlpha,
+                dst: BlendFactor::One,
             },
         };
         style.smoke = false;
@@ -235,10 +229,9 @@ impl Style {
         style.label = "fat line";
         style.leach = false;
         style.fat = true;
-        style.blend.alpha = wgpu::BlendComponent {
-            src_factor: wgpu::BlendFactor::Zero,
-            dst_factor: wgpu::BlendFactor::One,
-            operation: wgpu::BlendOperation::Add,
+        style.blend.alpha = BlendTerm {
+            src: BlendFactor::Zero,
+            dst: BlendFactor::One,
         };
         style
     }
@@ -363,57 +356,16 @@ impl Pipeline {
             ),
         });
 
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("beam uniforms"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            }],
-        });
-
-        let texture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("beam texture"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-            ],
-        });
-
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("beam"),
-            bind_group_layouts: &[Some(&layout), Some(&texture_layout)],
-            immediate_size: 0,
-        });
+        let layout = pipeline::bind_group_layout(
+            device,
+            "beam uniforms",
+            &[Binding::uniform(0, Stages::Vertex)],
+        );
+        let texture_layout = pipeline::bind_group_layout(
+            device,
+            "beam texture",
+            &[Binding::texture(0), Binding::sampler(1), Binding::texture(2)],
+        );
 
         let constants: Vec<(&str, f64)> =
             oag_mesh_render::mesh_render::linear_constants(format, store)
@@ -437,72 +389,50 @@ impl Pipeline {
                     ("fat", f64::from(u8::from(style.fat))),
                 ])
                 .collect();
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("beam"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: std::mem::size_of::<GpuVertex>() as u64,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![
-                        0 => Float32x3, 1 => Float32x3, 2 => Float32x4, 3 => Float32x2,
-                        4 => Float32
-                    ],
-                })],
-                compilation_options: Default::default(),
+        let pipeline = pipeline::lower(
+            PassShape {
+                device,
+                format,
+                sample_count,
+                velocity,
             },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                // No frame-to-frame vertex correspondence - rebuilt from
-                // scratch every draw - so the velocity target, when present,
-                // is write-masked empty, the same as `exhaust`'s flare quad.
-                targets: &{
-                    let mut targets = vec![Some(wgpu::ColorTargetState {
-                        format,
-                        blend: Some(style.blend),
-                        // Alpha open: `Gu_PixelMask(0)` and
-                        // `Bloom_SetGlowMaskWritable(g_bloom, 1)` right before
-                        // the stencil write.
-                        write_mask: wgpu::ColorWrites::ALL,
-                    })];
-                    targets.extend(velocity.target(true));
-                    targets
-                },
-                compilation_options: wgpu::PipelineCompilationOptions {
-                    constants: &constants,
-                    ..Default::default()
-                },
-            }),
-            primitive: wgpu::PrimitiveState {
+            &pipeline::pipeline_layout(device, "beam", &[&layout, &texture_layout]),
+            &shader,
+            &Description {
+                label: "beam",
+                vertex: "vs_main",
+                fragment: "fs_main",
+                constants: &constants,
+                buffers: &[VertexBuffer {
+                    stride: std::mem::size_of::<GpuVertex>() as u64,
+                    attributes: &MESH_ATTRIBUTES,
+                }],
                 // The ribbon's recovered draw is one `GU_TRIANGLE_STRIP`.
                 topology: style.topology,
-                // The ribbon has no meaningful winding - it crosses two
-                // strips through each other and is meant to read from any
-                // angle, the same reasoning `exhaust`'s camera-facing quad
-                // uses for its own cull-off.
-                cull_mode: None,
-                ..Default::default()
+                // The ribbon has no meaningful winding - it crosses two strips
+                // through each other and is meant to read from any angle, the
+                // same reasoning `exhaust`'s camera-facing quad uses for its own
+                // cull-off.
+                cull: Cull::None,
+                // `Gu_DepthMask(1)` masks depth writes off, and `Gu_DepthFunc(6)`
+                // is the PSP's reversed-depth spelling of an ordinary
+                // less-or-equal test.
+                depth: Some(Depth::read(Compare::LessEqual)),
+                colour: Colour {
+                    format: ColourFormat::Scene,
+                    blend: Some(style.blend),
+                    // Alpha open: `Gu_PixelMask(0)` and
+                    // `Bloom_SetGlowMaskWritable(g_bloom, 1)` right before the
+                    // stencil write.
+                    writes: Writes::Rgba,
+                },
+                // No frame-to-frame vertex correspondence - rebuilt from scratch
+                // every draw - so the velocity target, when present, is
+                // write-masked empty, the same as `exhaust`'s flare quad.
+                velocity: pipeline::desc::Velocity::Masked,
+                multisampled: true,
             },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: oag_mesh_render::mesh_render::DEPTH_FORMAT,
-                // `Gu_DepthMask(1)` masks depth writes off, and
-                // `Gu_DepthFunc(6)` is the PSP's reversed-depth spelling of an
-                // ordinary less-or-equal test.
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: wgpu::MultisampleState {
-                count: sample_count,
-                ..Default::default()
-            },
-            multiview_mask: None,
-            cache: oag_gpu::driver_cache::handle(device).as_ref(),
-        });
+        );
 
         let uniforms = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("beam uniforms"),

@@ -25,6 +25,7 @@ pub mod random;
 #[cfg(test)]
 mod tests;
 
+use crate::pipeline::{self, PassShape, desc::*};
 use oag_mesh::mesh::GpuVertex;
 
 /// How many live rounds this pipeline's buffers are sized for.
@@ -146,111 +147,62 @@ impl Pipeline {
             ),
         });
 
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("weapon quads uniforms"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            }],
-        });
-
-        let texture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("weapon quads texture"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
-            ],
-        });
-
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("weapon quads"),
-            bind_group_layouts: &[Some(&layout), Some(&texture_layout)],
-            immediate_size: 0,
-        });
-
+        let layout = pipeline::bind_group_layout(
+            device,
+            "weapon quads uniforms",
+            &[Binding::uniform(0, Stages::Vertex)],
+        );
+        let texture_layout = pipeline::bind_group_layout(
+            device,
+            "weapon quads texture",
+            &[Binding::texture(0), Binding::sampler(1)],
+        );
         let constants = [
             oag_mesh_render::mesh_render::linear_constants(format, store),
             &[("disc_lod_bias", f64::from(bolt.lod_bias))],
         ]
         .concat();
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("weapon quads"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: std::mem::size_of::<GpuVertex>() as u64,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![
-                        0 => Float32x3, 1 => Float32x3, 2 => Float32x4, 3 => Float32x2,
-                        4 => Float32
-                    ],
-                })],
-                compilation_options: Default::default(),
+        let pipeline = pipeline::lower(
+            PassShape {
+                device,
+                format,
+                sample_count,
+                velocity,
             },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                targets: &{
-                    let mut targets = vec![Some(wgpu::ColorTargetState {
-                        format,
-                        blend: Some(crate::exhaust::BLEND),
-                        write_mask: wgpu::ColorWrites::COLOR,
-                    })];
-                    // Both quads are rebuilt from scratch every draw with no
-                    // frame-to-frame vertex correspondence - the same reason
-                    // `exhaust::Pipeline`'s flare masks its own velocity
-                    // write - so even though this pipeline writes depth
-                    // (see the module doc comment), it has no meaningful
-                    // motion vector to write either; masked keeps the
-                    // velocity buffer describing the surface behind it.
-                    targets.extend(velocity.target(true));
-                    targets
+            &pipeline::pipeline_layout(device, "weapon quads", &[&layout, &texture_layout]),
+            &shader,
+            &Description {
+                label: "weapon quads",
+                vertex: "vs_main",
+                fragment: "fs_main",
+                constants: &constants,
+                buffers: &[VertexBuffer {
+                    stride: std::mem::size_of::<GpuVertex>() as u64,
+                    attributes: &MESH_ATTRIBUTES,
+                }],
+                topology: Topology::TriangleList,
+                cull: Cull::None,
+                depth: Some(Depth {
+                    test: Compare::Less,
+                    write: true,
+                    bias: DepthBias::NONE,
+                }),
+                colour: Colour {
+                    format: ColourFormat::Scene,
+                    blend: Some(crate::exhaust::BLEND),
+                    writes: Writes::Rgb,
                 },
-                compilation_options: wgpu::PipelineCompilationOptions {
-                    constants: &constants,
-                    ..Default::default()
-                },
-            }),
-            primitive: wgpu::PrimitiveState {
-                cull_mode: None,
-                ..Default::default()
+                // Both quads are rebuilt from scratch every draw with no
+                // frame-to-frame vertex correspondence - the same reason
+                // `exhaust::Pipeline`'s flare masks its own velocity write - so
+                // even though this pipeline writes depth (see the module doc
+                // comment), it has no meaningful motion vector to write either;
+                // masked keeps the velocity buffer describing the surface behind
+                // it.
+                velocity: pipeline::desc::Velocity::Masked,
+                multisampled: true,
             },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: oag_mesh_render::mesh_render::DEPTH_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::Less),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: wgpu::MultisampleState {
-                count: sample_count,
-                ..Default::default()
-            },
-            multiview_mask: None,
-            cache: oag_gpu::driver_cache::handle(device).as_ref(),
-        });
+        );
 
         let uniforms = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("weapon quads uniforms"),

@@ -1,7 +1,9 @@
 //! The mist's draw: two textured screen quads, additive, colour only.
 
+use oag_mesh_render::mesh_render::linear_constants;
+use crate::pipeline::{self, PassShape, desc::*};
 use crate::exhaust::FlareTexture;
-use oag_mesh_render::mesh_render::{DEPTH_FORMAT, Velocity, fragment_options};
+use oag_mesh_render::mesh_render::Velocity;
 
 /// Two quads of two triangles each.
 const VERTICES: usize = 12;
@@ -14,6 +16,12 @@ pub struct Vertex {
     pub texcoord: [f32; 2],
     pub alpha: f32,
 }
+
+const ATTRIBUTES: [Attribute; 3] = packed([
+    (0, AttributeFormat::Float32x2),
+    (1, AttributeFormat::Float32x2),
+    (2, AttributeFormat::Float32),
+]);
 
 /// The two quads as triangles, from [`super::Layers::quads`] and
 /// [`super::Layers::alphas`]: strip order `0 1 2 3` is the triangles
@@ -79,79 +87,46 @@ impl Pipeline {
                 include_str!(concat!(env!("OUT_DIR"), "/mist.wgsl")).into(),
             ),
         });
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("mist"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
-            ],
-        });
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("mist"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
-        let mut targets = vec![Some(wgpu::ColorTargetState {
-            format,
-            // `Gu_BlendFunc(ADD, SRC_ALPHA, FIX, 0, 0xffffff)`: additive.
-            blend: Some(crate::psys::BLEND),
-            // `Bloom_SetGlowMaskWritable(g_bloom, 0)` before the draw.
-            write_mask: wgpu::ColorWrites::COLOR,
-        })];
-        targets.extend(velocity.target(true));
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("mist"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: std::mem::size_of::<Vertex>() as u64,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![
-                        0 => Float32x2, 1 => Float32x2, 2 => Float32
-                    ],
-                })],
-                compilation_options: Default::default(),
+        let layout = pipeline::bind_group_layout(
+            device,
+            "mist",
+            &[Binding::texture(0), Binding::sampler(1)],
+        );
+        let pipeline = pipeline::lower(
+            PassShape {
+                device,
+                format,
+                sample_count,
+                velocity,
             },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                targets: &targets,
-                compilation_options: fragment_options(format, store),
-            }),
-            // Culling off (`Gu_Disable(GU_CULL_FACE)`).
-            primitive: wgpu::PrimitiveState::default(),
-            // Depth test off; the attachment is still bound, so the state
-            // names it.
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::Always),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: wgpu::MultisampleState {
-                count: sample_count,
-                ..Default::default()
+            &pipeline::pipeline_layout(device, "mist", &[&layout]),
+            &shader,
+            &Description {
+                label: "mist",
+                vertex: "vs_main",
+                fragment: "fs_main",
+                constants: linear_constants(format, store),
+                buffers: &[VertexBuffer {
+                    stride: std::mem::size_of::<Vertex>() as u64,
+                    attributes: &ATTRIBUTES,
+                }],
+                topology: Topology::TriangleList,
+                // Culling off (`Gu_Disable(GU_CULL_FACE)`).
+                cull: Cull::None,
+                // Depth test off; the attachment is still bound, so the state
+                // names it.
+                depth: Some(Depth::read(Compare::Always)),
+                colour: Colour {
+                    format: ColourFormat::Scene,
+                    // `Gu_BlendFunc(ADD, SRC_ALPHA, FIX, 0, 0xffffff)`: additive.
+                    blend: Some(crate::psys::BLEND),
+                    // `Bloom_SetGlowMaskWritable(g_bloom, 0)` before the draw.
+                    writes: Writes::Rgb,
+                },
+                velocity: pipeline::desc::Velocity::Masked,
+                multisampled: true,
             },
-            multiview_mask: None,
-            cache: oag_gpu::driver_cache::handle(device).as_ref(),
-        });
+        );
         let bind_group = bind_texture(device, queue, &layout, texture);
         let vertices = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("mist vertices"),

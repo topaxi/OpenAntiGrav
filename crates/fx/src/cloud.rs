@@ -63,6 +63,8 @@
 
 pub mod field;
 
+use crate::pipeline::{self, PassShape, desc::*};
+use oag_mesh::mesh::{Blend, BlendFactor};
 use oag_core::math::Vec3;
 
 use crate::exhaust::FlareTexture;
@@ -303,18 +305,7 @@ pub const MAX_VERTICES: usize = MAX_SPRITES * 6;
 /// `Gu_BlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0)` - a
 /// standard alpha lerp, **not** `exhaust::BLEND`'s additive one. See
 /// `docs/ghidra/functions/psp-pulse-usa/clouds.md`.
-pub const BLEND: wgpu::BlendState = wgpu::BlendState {
-    color: wgpu::BlendComponent {
-        src_factor: wgpu::BlendFactor::SrcAlpha,
-        dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
-        operation: wgpu::BlendOperation::Add,
-    },
-    alpha: wgpu::BlendComponent {
-        src_factor: wgpu::BlendFactor::SrcAlpha,
-        dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
-        operation: wgpu::BlendOperation::Add,
-    },
-};
+pub const BLEND: Blend = Blend::same(BlendFactor::SrcAlpha, BlendFactor::OneMinusSrcAlpha);
 
 /// What the last upload left to draw, as a value: a split screen records its views at once, so
 /// each view keeps its own while a later view's upload refills the pipeline. `draw` draws it.
@@ -369,105 +360,51 @@ impl Pipeline {
             ),
         });
 
-        let uniform_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("cloud uniforms"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            }],
-        });
-
-        let texture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("cloud texture"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
-            ],
-        });
-
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("cloud"),
-            bind_group_layouts: &[Some(&uniform_layout), Some(&texture_layout)],
-            immediate_size: 0,
-        });
-
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("cloud"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: std::mem::size_of::<GpuVertex>() as u64,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![
-                        0 => Float32x3, 1 => Float32x3, 2 => Float32x4, 3 => Float32x2,
-                        4 => Float32
-                    ],
-                })],
-                compilation_options: Default::default(),
+        let uniform_layout = pipeline::bind_group_layout(
+            device,
+            "cloud uniforms",
+            &[Binding::uniform(0, Stages::Vertex)],
+        );
+        let texture_layout = pipeline::bind_group_layout(
+            device,
+            "cloud texture",
+            &[Binding::texture(0), Binding::sampler(1)],
+        );
+        let pipeline = pipeline::lower(
+            PassShape {
+                device,
+                format,
+                sample_count,
+                velocity,
             },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                targets: &{
-                    let mut targets = vec![Some(wgpu::ColorTargetState {
-                        format,
-                        blend: Some(BLEND),
-                        // Colour only - `Gu_PixelMask(0xff000000)` masks the
-                        // alpha channel out of every write; see clouds.md.
-                        write_mask: wgpu::ColorWrites::COLOR,
-                    })];
-                    targets.extend(velocity.target(true));
-                    targets
-                },
-                compilation_options: wgpu::PipelineCompilationOptions {
-                    constants: oag_mesh_render::mesh_render::linear_constants(format, store),
-                    ..Default::default()
-                },
-            }),
-            primitive: wgpu::PrimitiveState {
+            &pipeline::pipeline_layout(device, "cloud", &[&uniform_layout, &texture_layout]),
+            &shader,
+            &Description {
+                label: "cloud",
+                vertex: "vs_main",
+                fragment: "fs_main",
+                constants: oag_mesh_render::mesh_render::linear_constants(format, store),
+                buffers: &[VertexBuffer {
+                    stride: std::mem::size_of::<GpuVertex>() as u64,
+                    attributes: &MESH_ATTRIBUTES,
+                }],
+                topology: Topology::TriangleList,
                 // A camera-facing quad has no meaningful winding - measured
                 // off (`Gu_Disable(GU_CULL_FACE)`) as well as structurally
                 // necessary.
-                cull_mode: None,
-                ..Default::default()
+                cull: Cull::None,
+                depth: Some(Depth::read(Compare::Less)),
+                colour: Colour {
+                    format: ColourFormat::Scene,
+                    blend: Some(BLEND),
+                    // Colour only - `Gu_PixelMask(0xff000000)` masks the alpha
+                    // channel out of every write; see clouds.md.
+                    writes: Writes::Rgb,
+                },
+                velocity: pipeline::desc::Velocity::Masked,
+                multisampled: true,
             },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: oag_mesh_render::mesh_render::DEPTH_FORMAT,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::Less),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: wgpu::MultisampleState {
-                count: sample_count,
-                ..Default::default()
-            },
-            multiview_mask: None,
-            cache: oag_gpu::driver_cache::handle(device).as_ref(),
-        });
-
+        );
         let uniforms = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("cloud uniforms"),
             size: oag_mesh_render::mesh_render::UNIFORMS_SIZE,
