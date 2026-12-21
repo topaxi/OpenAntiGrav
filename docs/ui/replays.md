@@ -55,8 +55,14 @@ MULTIPLAYER) opens `assets/ui/menu.toml`'s `replays` page: REPLAY (a stepper ove
 BACK. KEEP copies an `auto/` file into `saved/` and puts the row on the copy; DELETE removes the
 file. The list reads each file's `HEAD` only (`Replay::read_head`, a few hundred bytes).
 
-- **The row** is the day of the month and the time the file was written, `*` first for a kept one
-  (`07 22:16`): ten letters is what 2048's face has room for.
+- **The row** is the day of the month and the time the recording started, `*` first for a kept one
+  (`07 22:16`): ten letters is what 2048's face has room for. The start time is the header's
+  (`started_unix_ms`), so the row and the DATE line say when the race was flown; a file without it
+  shows the seconds in its name, which are when it was written. The order of the list is still the
+  names'.
+- **A `!` before the time** marks a file whose start and end time do not fit its length
+  ([the replay file](../formats/replay-file.md), "Start and end time"), and the NOTE line says
+  TIMES DO NOT MATCH where the title has room for it. The row is not dimmed and WATCH plays it.
 - **The detail lines** under the rows are CIRCUIT, FINISH, RACE (mode and class), NOTE, DATE (UTC:
   there is no time-zone source) and SIZE, in that order, cut from the end to the room the title's
   skin leaves (Pulse two lines, Pure one, HD and Omega all). The REPLAYS page draws a dark band
