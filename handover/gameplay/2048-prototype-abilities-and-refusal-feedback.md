@@ -42,8 +42,6 @@ refusal cue and flash, and the [gift Cannon](../../docs/ghidra/functions/vita-20
   ([proto-hud.md](../../docs/ghidra/functions/vita-2048-eu-v104/proto-hud.md), "Omega"). Wiring
   needs Omega's `Hud_UpdateWidgets` read, then `state_widgets_2048` and `ship_logos` on
   `oag_omega::hud::ART_2048`.
-- **A lit pad segment has not been seen on the original** (the empty meter and the Qirex badge
-  have). Drive the Feisar prototype over a speed pad in Vita3K, or write `craft+0x5e0`.
 
 ## Next Steps
 

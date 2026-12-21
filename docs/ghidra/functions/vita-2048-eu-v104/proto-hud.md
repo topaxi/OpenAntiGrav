@@ -31,7 +31,7 @@ Empire Climb, `data/reference/2048-proto-hud/`).
   265, `Qirex2048` 310, anything else (**Feisar**) hidden. So the four other prototypes show a
   team badge above the bars and Feisar's shows the meter instead.
 
-## What drives the meter (confidence 85)
+## What drives the meter (confidence 92)
 
 `Hud_UpdateWidgets` (bit `1` of the dirty word, the same as the speed bars) lights
 `SpeedPadBar i` while `i < craft+0x5e0`, `i` in `0..10`. `SpeedPadBar10` is authored and never
@@ -64,7 +64,18 @@ bx lr` in the running Vita3K's memory; the save was not edited.
 - **Feisar prototype, grid:** the meter's backdrop, ten empty segments and `FEISAR` where the
   thrust and speed bars are, no badge. Ours matches it at the same pixels.
 - **Feisar prototype, thrusting:** the upper bar (`SpeedPadThrustBar`) crops with the thrust as
-  ours does. No pad was crossed, so **no lit segment has been seen on the original**.
+  ours does.
+- **Feisar prototype, lit meter** (same day, one boot; the craft was put on speed pads by writing
+  its body position, so the original's own pad code counted): the count read at `craft+0x5e0` and
+  the yellow segments agreed in every frame looked at (7, 8, 10, then 8, 6, 5 and 4). Ours at a
+  count of 4 draws the same segments and shapes.
+- **Lap line:** the count went from 10 to 0 on the crossing into lap 2 and the meter emptied; it
+  then lit again from the next pad.
+- **Damage:** driving into walls, the count fell 10, 9, 8, 6, 5, 4 as the shield fell from 94 to
+  92 %. So wall damage takes pads back (which `source` value it carries is still read by lineage).
+  Weapon damage was not seen: the event has no weapons.
+- The original's HUD shifts sideways while steering (its HUD sway), which moves the meter with
+  everything else.
 - **Qirex prototype, grid:** the `QIREX` badge above the ordinary bars, at the same pixels as ours.
 - **Control** (the event's own Feisar, `data/reference/compare-page/2048-vita/empire-climb`):
   neither addition, on both sides.
