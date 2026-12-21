@@ -90,6 +90,9 @@ pub struct ZoneBattle {
     pub start_target: u16,
     /// The player's boost stage counter (`rm+0x2dfc`): steps on each of the player's boosts.
     pub stage: u8,
+    /// [`Self::race_time`] when [`Self::stage`] last stepped, `None` before the first step: how
+    /// far a stage change's sweep has run.
+    pub stage_at: Option<f32>,
 }
 
 impl Default for ZoneBattle {
@@ -114,6 +117,7 @@ impl ZoneBattle {
             start_target: target,
             // `ZoneBattleState_Construct` initialises it to 1.
             stage: 1,
+            stage_at: None,
         }
     }
 
@@ -213,6 +217,7 @@ impl ZoneBattle {
             } else {
                 self.stage + 1
             };
+            self.stage_at = Some(self.race_time);
         }
         Some(Boost {
             frac,
@@ -339,6 +344,14 @@ impl ZoneBattle {
         h.write_f32(self.step_timer);
         h.write_u32(u32::from(self.target));
         h.write_u32(u32::from(self.stage));
+        h.write_f32(self.stage_at.unwrap_or(-1.0));
+    }
+
+    /// Whole ticks of `tick_rate` since the stage last stepped, `None` before the first step.
+    #[must_use]
+    pub fn ticks_since_stage(&self, tick_rate: f32) -> Option<u32> {
+        self.stage_at
+            .map(|at| ((self.race_time - at).max(0.0) * tick_rate) as u32)
     }
 }
 

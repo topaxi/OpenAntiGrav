@@ -275,6 +275,25 @@ fn check_barrier_models(loaded: &race::Loaded) {
     assert_eq!((standing.len(), blasting.len()), (1, 0));
 }
 
+/// Zone Battle wears Zone's look: Talon's Junction graded by `zonemode.effectsettings`, the
+/// stage starting at 1 and stepping with each of the player's boosts.
+fn check_zone_look(loaded: &race::Loaded) {
+    let mut grade = loaded.zone_grade.clone().expect("Zone's stage grade loads");
+    let mut race = start(loaded);
+    past_the_grid(&mut race);
+    let origin = [0.0; 3];
+    grade.follow_boosts(&field(&race).rules, 60.0, origin);
+    assert_eq!(grade.blend().current, 1, "the counter starts at 1");
+    set_bar(&mut race, 0, 1.0);
+    race.tick(&press(oag_gameplay::input::Button::Triangle));
+    assert!(
+        grade.follow_boosts(&field(&race).rules, 60.0, origin),
+        "a boost steps it"
+    );
+    assert_eq!(grade.blend().current, 2);
+    assert!(grade.blend().weight < 1.0, "the step sweeps in");
+}
+
 #[test]
 #[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
 fn hd_zone_battle_rules_on_the_disc() {
@@ -282,6 +301,7 @@ fn hd_zone_battle_rules_on_the_disc() {
         return;
     };
     check_barrier_models(&loaded);
+    check_zone_look(&loaded);
     check_the_load(&start(&loaded));
     check_fixed_damage(&start(&loaded));
     check_engine_target(&loaded);

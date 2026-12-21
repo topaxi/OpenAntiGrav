@@ -571,10 +571,12 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     // The ribbon build draws an invented surface rather than the disc's art, so
     // it gets no sky either: the two belong to the same "show what shipped" mode.
     let sky_scene = (title, options.mode, store);
-    let stage_sky = options.mode == oag_race::Mode::Zone
-        && zone_grade
-            .as_ref()
-            .is_some_and(crate::zone_grade::ZoneGrade::draws_stage_sky);
+    let stage_sky = matches!(
+        options.mode,
+        oag_race::Mode::Zone | oag_race::Mode::ZoneBattle
+    ) && zone_grade
+        .as_ref()
+        .is_some_and(crate::zone_grade::ZoneGrade::draws_stage_sky);
     let mut sky_model = if let Some(geometry) = &ps3_geometry {
         environment::ps3_sky_model(
             &mut archives,

@@ -703,6 +703,20 @@ impl ZoneGrade {
         stepped
     }
 
+    /// Drives a Zone Battle grade for one frame: the stage is the player's boost counter
+    /// (`rm+0x2dfc`, `Environment_UpdateStageBlend`'s mode `0xd` source), swept from the tick it
+    /// stepped. Answers whether the stage changed.
+    pub fn follow_boosts(
+        &mut self,
+        rules: &oag_race::zone_battle::ZoneBattle,
+        tick_rate: f32,
+        origin: [f32; 3],
+    ) -> bool {
+        let stepped = self.show_stage(u32::from(rules.stage));
+        self.follow_step(rules.ticks_since_stage(tick_rate), origin);
+        stepped
+    }
+
     /// Which stage is showing, which is asked for, and at what weight.
     #[must_use]
     pub fn blend(&self) -> StageBlend {

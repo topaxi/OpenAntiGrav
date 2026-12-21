@@ -999,9 +999,12 @@ pub(super) fn zone_grade(
 
     // Zone's table and ladder, or Detonator's own table and texture sets, which the
     // original picks against Zone's on the same mode test; a Detonator stage is its lap
-    // counter, so it carries no zone ladder (`crate::Scene::sync_zone_grade`).
+    // counter, so it carries no zone ladder (`crate::Scene::sync_zone_grade`). Zone Battle
+    // (mode 13) is in the Zone effects mask and takes Zone's file and textures, its stage the
+    // boost counter `rm+0x2dfc` (`docs/ghidra/functions/ps3-hdfury-eu/zone-palette-select.md`,
+    // section 2; `zone-effectsettings-loader.md`, "a tenth pass").
     let (palette, fallback, stage_textures, zone_stages) = match mode {
-        oag_race::Mode::Zone => (
+        oag_race::Mode::Zone | oag_race::Mode::ZoneBattle => (
             race.zone_palette,
             race.zone_fallback.map(|f| Fallback {
                 palette: f.palette,
