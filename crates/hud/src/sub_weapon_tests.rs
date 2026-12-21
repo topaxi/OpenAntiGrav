@@ -75,10 +75,10 @@ const SUB_WEAPON_2048: &str = r#"
 <Screen name="HUD">
 <Text name="PickupParent" OffsetX="480" OffsetY="60">
 <Image name="PickupIcon">
-<Values x="0" y="0" Centred="true" width="85" height="86" src="Data\XML\2048_hud\Texture\hud_2048.gxt"/>
+<Values x="0" y="0" Centred="true" width="85" height="86" src="fixture.gxt"/>
 </Image>
 <Image name="GiftCannon">
-<Values x="0" y="0" Centred="true" width="154" height="134" src="Data\XML\2048_hud\Texture\proto_HUD.gxt"/>
+<Values x="0" y="0" Centred="true" width="154" height="134" src="fixture.gxt"/>
 </Image>
 <Text name="SubWeapon">
 <Values scale="0.6" font="2048HUD" align="centre" vertalign="middle" x="0" y="63"/>
@@ -86,7 +86,7 @@ const SUB_WEAPON_2048: &str = r#"
 </Text>
 <Text name="DamageBarParent" OffsetX="51" OffsetY="427">
 <Image name="PickupBgFrame">
-<Values x="36" y="-27" Centred="false" width="110" height="95" src="Data\XML\2048_hud\Texture\hud_2048.gxt"/>
+<Values x="36" y="-27" Centred="false" width="110" height="95" src="fixture.gxt"/>
 </Image>
 </Text>
 </Screen>
