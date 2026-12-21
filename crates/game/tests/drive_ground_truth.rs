@@ -23,6 +23,7 @@ mod between_steps;
 mod cross_disc_campaign;
 mod destroyed_race;
 mod frame_reads;
+mod hash_stop;
 mod hd_campaign_return;
 mod licences;
 mod load_trace;
