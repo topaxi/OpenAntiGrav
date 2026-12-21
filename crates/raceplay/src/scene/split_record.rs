@@ -202,6 +202,22 @@ pub(super) fn folds(recording: Recording) -> bool {
             .get_or_init(|| std::env::var("OAG_SPLIT_SUBMIT").is_ok_and(|value| value == "views"))
 }
 
+/// The views of a split to record: `slots[i]` into `rects[i]`, each with `settings`.
+#[derive(Clone, Copy)]
+pub(super) struct SplitViews<'a> {
+    pub(super) race: &'a Race,
+    pub(super) slots: &'a [usize],
+    pub(super) rects: &'a [(f32, f32, f32, f32)],
+    pub(super) settings: &'a frame::ViewSettings<'a>,
+}
+
+impl SplitViews<'_> {
+    /// View `index`'s number, seat and rectangle.
+    fn view(&self, index: usize) -> (usize, usize, (f32, f32, f32, f32)) {
+        (index, self.slots[index], self.rects[index])
+    }
+}
+
 /// One view between its prepare and its recording: the encoder its prepare recorded the
 /// view's other passes into, and its scene pass.
 type Prepared<'a> = (wgpu::CommandEncoder, ViewPass, ViewHandles<'a>);
@@ -223,43 +239,29 @@ impl Scene {
     /// `slots[i]`'s view drawn into `rects[i]`, every view prepared before any is recorded: see
     /// the module doc. What [`Scene::render_slots`] does for every [`Recording`] but
     /// [`Recording::Interleaved`]; the caller has set the frame's work and histories up.
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn render_slots_batched(
         &self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        view: &wgpu::TextureView,
-        race: &Race,
-        slots: &[usize],
-        rects: &[(f32, f32, f32, f32)],
-        settings: &frame::ViewSettings<'_>,
+        gpu: Gpu<'_>,
+        split: SplitViews<'_>,
         view_timers: &mut [Option<oag_gpu::timing::PassTimer>],
         recording: Recording,
-        folded: &mut Option<Folded>,
+        folded: Option<&mut Folded>,
     ) -> SceneStats {
+        let SplitViews {
+            race,
+            slots,
+            rects,
+            settings,
+        } = split;
         let stamps = timestamp_clones(view_timers, slots.len());
-        let gpu = Gpu {
-            device,
-            queue,
-            view,
-        };
-        let mut views = Views::begin(self, folded.is_some());
+        let mut views = Views::begin(self, view_timers, folded);
         // The draw dump appends a line a draw to one file, which two threads would interleave.
         #[cfg(not(target_arch = "wasm32"))]
         if recording == Recording::Overlapped
             && slots.len() > 1
             && std::env::var_os("OAG_DRAW_DUMP").is_none()
         {
-            let stats = self.render_slots_overlapped(
-                gpu,
-                &mut views,
-                race,
-                slots,
-                rects,
-                settings,
-                &stamps,
-                view_timers,
-            );
+            let stats = self.render_slots_overlapped(gpu, &mut views, split, &stamps);
             views.end(self);
             return stats;
         }
@@ -280,25 +282,11 @@ impl Scene {
         oag_gpu::perfprobe::mark("views-prepared");
         // Under one submission nothing waits for a view's commands until that submission, so
         // their `finish`, by far the larger part of a view, overlaps what follows the views.
-        let hand_off = folded.is_some() && oag_gpu::split_finish::frame_open();
+        let hand_off = views.folded.is_some() && oag_gpu::split_finish::frame_open();
         let recorded = record_views(&self.recorder(), prepared, recording, hand_off);
         let mut stats = SceneStats::default();
-        for (index, ((recorded, log), (&slot, &rect))) in recorded
-            .into_iter()
-            .zip(logs)
-            .zip(slots.iter().zip(rects))
-            .enumerate()
-        {
-            stats.add(self.submit_view(
-                gpu,
-                &mut views,
-                race,
-                (index, slot, rect),
-                recorded,
-                log,
-                view_timers,
-                folded.as_mut(),
-            ));
+        for (index, (recorded, log)) in recorded.into_iter().zip(logs).enumerate() {
+            stats.add(self.submit_view(gpu, &mut views, split, index, recorded, log));
         }
         views.end(self);
         stats
@@ -310,18 +298,19 @@ impl Scene {
     /// [`Recording::Interleaved`] has it. The last view is recorded here: nothing is left to
     /// prepare beside it. What lands before each submission is what lands in the batched path.
     #[cfg(not(target_arch = "wasm32"))]
-    #[allow(clippy::too_many_arguments)]
     fn render_slots_overlapped<'a>(
         &'a self,
         gpu: Gpu<'a>,
-        views: &mut Views,
-        race: &'a Race,
-        slots: &[usize],
-        rects: &[(f32, f32, f32, f32)],
-        settings: &frame::ViewSettings<'_>,
+        views: &mut Views<'_>,
+        split: SplitViews<'a>,
         stamps: &'a [Stamp],
-        view_timers: &mut [Option<oag_gpu::timing::PassTimer>],
     ) -> SceneStats {
+        let SplitViews {
+            race,
+            slots,
+            rects,
+            settings,
+        } = split;
         // The recorder names the caustic frame by the animation clock, which a view's prepare
         // sets; this frame's, not the last one's, is what the first view's recording reads.
         self.anim_clock.set(
@@ -370,28 +359,17 @@ impl Scene {
                     stats.add(self.submit_view(
                         gpu,
                         views,
-                        race,
-                        (index - 1, slots[index - 1], rects[index - 1]),
+                        split,
+                        index - 1,
                         previous,
                         previous_log,
-                        view_timers,
-                        None,
                     ));
                 }
                 match mine {
                     None => owed = Some(log),
                     Some(prepared) => {
                         let commands = record_one(recorder, prepared, false);
-                        stats.add(self.submit_view(
-                            gpu,
-                            views,
-                            race,
-                            (index, slot, rect),
-                            commands,
-                            log,
-                            view_timers,
-                            None,
-                        ));
+                        stats.add(self.submit_view(gpu, views, split, index, commands, log));
                     }
                 }
             }
@@ -404,21 +382,20 @@ impl Scene {
     }
 
     /// View `index`'s post passes (the borrowed boost zoom, its GPU timer's resolve) encoded,
-    /// their writes behind the rest of the view's, and all of it handed to `folded`, or the
+    /// their writes behind the rest of the view's, and all of it handed to `views.folded`, or the
     /// log replayed and submitted when there is none. In view order on the calling thread: the
     /// post passes read the scene's cells.
-    #[allow(clippy::too_many_arguments)]
     fn submit_view(
         &self,
         gpu: Gpu<'_>,
-        views: &mut Views,
-        race: &Race,
-        (index, slot, rect): (usize, usize, (f32, f32, f32, f32)),
+        views: &mut Views<'_>,
+        split: SplitViews<'_>,
+        index: usize,
         (commands, drawn): Recorded,
         log: Option<Log>,
-        view_timers: &mut [Option<oag_gpu::timing::PassTimer>],
-        folded: Option<&mut Folded>,
     ) -> SceneStats {
+        let race = split.race;
+        let (index, slot, rect) = split.view(index);
         // What follows the view's scene pass, recorded here because it reads the scene's
         // cells: the post chains of a split view (only the borrowed boost zoom draws; the
         // chains and the blur run after the last view) and the view's timer.
@@ -447,7 +424,7 @@ impl Scene {
             None,
             None,
         );
-        let timed = match view_timers.get_mut(index).and_then(Option::as_mut) {
+        let timed = match views.view_timers.get_mut(index).and_then(Option::as_mut) {
             Some(timer) => {
                 timer.resolve(&mut post);
                 true
@@ -455,7 +432,7 @@ impl Scene {
             None => false,
         };
         let mut log = log.map(std::cell::RefCell::into_inner);
-        match folded {
+        match views.folded.as_deref_mut() {
             Some(folded) => {
                 if let Some(log) = &mut log {
                     folded.copies((gpu.device, gpu.queue), log);
@@ -564,21 +541,29 @@ fn timestamp_clones(timers: &[Option<oag_gpu::timing::PassTimer>], views: usize)
         .collect()
 }
 
-/// The upload staging and the later views' logs, out of the scene for one frame's views.
-struct Views {
+/// One frame's views while they are recorded: the upload staging and the later views' logs out
+/// of the scene, the views' GPU timers, and the one submission their commands are held for.
+struct Views<'f> {
     staging: Staging,
     spare: Vec<Log>,
-    folding: bool,
+    view_timers: &'f mut [Option<oag_gpu::timing::PassTimer>],
+    /// `None` where each view is submitted on its own.
+    folded: Option<&'f mut Folded>,
     /// The first view's passes into other targets, closed ahead of its scene pass.
     frame_passes: Option<Closed>,
 }
 
-impl Views {
-    fn begin(scene: &Scene, folding: bool) -> Self {
+impl<'f> Views<'f> {
+    fn begin(
+        scene: &Scene,
+        view_timers: &'f mut [Option<oag_gpu::timing::PassTimer>],
+        folded: Option<&'f mut Folded>,
+    ) -> Self {
         Self {
             staging: std::mem::take(&mut *scene.upload_staging.borrow_mut()),
             spare: std::mem::take(&mut *scene.split_logs.borrow_mut()),
-            folding,
+            view_timers,
+            folded,
             frame_passes: None,
         }
     }
@@ -636,7 +621,7 @@ impl Views {
         self.staging = back;
         // The first view's shadow maps and advert cards, closed now: they finish while the
         // views after it are prepared, and do not wait behind its scene pass.
-        if self.folding && index == 0 && oag_gpu::split_finish::frame_open() {
+        if self.folded.is_some() && index == 0 && oag_gpu::split_finish::frame_open() {
             let next = gpu
                 .device
                 .create_command_encoder(&wgpu::CommandEncoderDescriptor {

@@ -48,6 +48,10 @@ catch two swapped `bool`s; the same parameter group is re-decided in each functi
    remain in 109 files. The next group: `RaceStage::warm_up` (9 parameters: it would take a
    `ViewSettings` its callers in `race_build.rs`, `race_again.rs` and `replays.rs` build), then
    `scene/split_record.rs` (3), `scene/behind_glass.rs` (3) and `scene/weapon_models.rs` (4).
+   `scene/split_record.rs`, `scene/behind_glass.rs` and `scene/weapon_models.rs` followed
+   (2026-12-21, `args-scene`): `SplitViews`, `WeaponSources` and `WeaponWrite` are new;
+   the glass and weapon builders take a base `mesh_render::BuildOptions` (`early::Targets`) and
+   the glass cull is `drawable::TrackCull`. Those 10 exemptions are gone, 155 remain.
 2. Delete each `allow` as its signature falls under 8 arguments (`self` counts); the ratchet fails
    on slack, so lower its row in `scripts/check-too-many-args.py` in the same change.
 

@@ -287,35 +287,21 @@ impl Target {
     /// The target for a circuit's `models`, or `None` when it has no chunk to
     /// draw into one. `sky` is the circuit's sky model, the one the main view
     /// draws.
-    #[allow(clippy::too_many_arguments)]
+    ///
+    /// `options` is what every drawable here is built against, before each one's own
+    /// depth, shadow receiver and cull.
     pub(super) fn build(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         models: BehindGlassModels,
         sky: Option<&Model>,
-        format: wgpu::TextureFormat,
-        store: oag_display::scene_store::SceneStore,
-        anisotropy: Anisotropy,
-        zone_art: &mesh_render::zone::StageArt,
-        shadow_maps: mesh_render::ShadowMaps<'_>,
+        options: mesh_render::BuildOptions<'_>,
     ) -> Result<Option<Self>> {
-        let Some(texture) = colour_texture(device, &models, format) else {
+        let Some(texture) = colour_texture(device, &models, options.format) else {
             return Ok(None);
         };
         let sky = sky.cloned();
-        Self::new(
-            device,
-            queue,
-            texture,
-            models,
-            sky,
-            format,
-            store,
-            anisotropy,
-            zone_art,
-            shadow_maps,
-        )
-        .map(Some)
+        Self::new(device, queue, texture, models, sky, options).map(Some)
     }
 
     /// The colour texture the circuit's glass reads.
@@ -329,18 +315,13 @@ impl Target {
     }
 
     /// Builds the drawables that fill `texture`.
-    #[allow(clippy::too_many_arguments)]
     fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         texture: wgpu::Texture,
         models: BehindGlassModels,
         sky: Option<Model>,
-        format: wgpu::TextureFormat,
-        store: oag_display::scene_store::SceneStore,
-        anisotropy: Anisotropy,
-        zone_art: &mesh_render::zone::StageArt,
-        shadow_maps: mesh_render::ShadowMaps<'_>,
+        options: mesh_render::BuildOptions<'_>,
     ) -> Result<Self> {
         let (depth, velocity) = attachments(device, models.size);
         // Single-sided, as every chunk draw into the original's target is
@@ -353,16 +334,10 @@ impl Target {
                 queue,
                 model,
                 mesh_render::BuildOptions {
-                    store,
-                    anisotropy,
                     depth,
-                    zone: zone_art,
-                    shadow_maps,
                     receives_shadow: receiver,
                     cull_back,
-                    velocity: mesh_render::Velocity::Write,
-                    bindless: true,
-                    ..mesh_render::BuildOptions::new(format)
+                    ..options.clone()
                 },
             )
         };
@@ -591,7 +566,6 @@ impl Scene {
     /// Writes and draws the behind-the-glass target ahead of the main view,
     /// when the circuit has one: `matrix` is the main view's unjittered
     /// view-projection, the culling is the main view's. Returns what it drew.
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn render_behind_glass(
         &self,
         queue: &Uploads<'_>,
@@ -599,10 +573,14 @@ impl Scene {
         block: ViewBlock,
         scene: &mesh_render::Scene,
         (matrix, eye, seconds): (Mat4, Vec3, f32),
-        set: Option<&VisibleSet>,
-        chunks: Option<&ChunkSet>,
-        frustum: Option<&Frustum>,
+        cull: crate::drawable::TrackCull<'_>,
     ) -> SceneStats {
+        let crate::drawable::TrackCull {
+            set,
+            chunks,
+            frustum,
+            ..
+        } = cull;
         let Some(target) = &self.behind_glass else {
             return SceneStats::default();
         };
