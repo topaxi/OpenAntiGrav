@@ -1366,8 +1366,8 @@ in Vita3K").
 **Omega: checked, applies, not wired.** Its `zonefc01_video_emissive` (`data08.psarc`, `gcn_dump
 --summary`) has the same shape: the screen's pixel programs read `Texture1` and `fogColour` only,
 beside one growing Track program and no Scene one, where its race screen has both. Ours gates this
-law off on PS4 (so Omega's race screens take ambient and sun too) and passes Omega's `trackZone`
-over.
+match off on PS4 and passes Omega's `trackZone` over; whether another PS4 path draws its race screens
+unlit was not checked.
 
 ## The start beam is unlit (2026-12-16, `2048-start-beam`)
 

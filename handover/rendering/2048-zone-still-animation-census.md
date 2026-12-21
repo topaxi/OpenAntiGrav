@@ -22,8 +22,8 @@ Ranked by how much a player would notice. Each has an estimate, not a measuremen
    Measure: a native Zone frame (blocked, the load stops at 56 %) or a read of the visibility writer in
    `vita-2048-eu-v104`.
 2. ~~Zone screens are lit, not unlit.~~ Fixed 2026-12-21 (`docs/formats/2048-material-params.md`, "The Zone
-   screens"). Left: no original Zone frame to compare. Omega applies, not wired (its screens, race and Zone, take
-   ambient and sun in ours).
+   screens"). Left: no original Zone frame to compare. Omega applies, not wired (the match is
+   gated off on PS4 and ours skips its `trackZone`; other PS4 lighting paths unchecked).
 3. **`zonefc09_pixelated`** (six circuits, two more as `pixelatedracification`). Unread; a sibling of the
    EQ gradient that now reads the analyser. Medium if music-driven. Measure: uniform names against `ZoneEQ_*`.
 4. **Zone scroll families.** `fc01`/`fc06`/`fc02` `vscroll` glow strips and the `fc17` water edge are in
