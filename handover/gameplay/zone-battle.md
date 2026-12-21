@@ -43,7 +43,7 @@ and the Racebox `ZONE TARGET` row.
 - 2048's Zone pad and Turbo posts (`ZONE_Pads`, `ZONE_Land`) are gated on `Mode::Zone` in
   `load/audio.rs`; whether mode 13 posts them on 2048 is unread.
 - The HD gantry board for Zone Battle (measured: three chevrons, side triangles, stays after GO; ready to wire):
-  `hd-gantry-zone-battle-detonator-boards-are-not-wired.md`.
+  `hd-gantry-mode-boards-picture-checks.md`.
 
 **Checked live 2026-12-21** (`zone-battle-capture-2`, `rpcs3-capture.md`, "A second
 look, with the state read from memory"): absorb, partial boost (`frac^2 * 8`), barrier

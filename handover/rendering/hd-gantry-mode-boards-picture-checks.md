@@ -1,5 +1,5 @@
 ---
-status: open
+status: measure
 titles: [hd]
 updated: 2026-12-21
 summary: "Zone, Zone Battle and Detonator boards draw; the Zone picture check and the blended-list order are open"
