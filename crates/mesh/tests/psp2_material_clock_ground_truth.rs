@@ -41,6 +41,26 @@ fn open(name: &str) -> Option<oag_assets::psarc::Archive> {
 }
 
 /// Every draw of the built model, whichever list the transparency routing put it in.
+/// Per vertex, whether a draw whose look `keep` admits wrote it: the role bits a vertex's draw
+/// carries travel on its look, not on the vertex.
+fn look_mask(model: &oag_mesh::mesh::Model, keep: impl Fn(&Surface) -> bool) -> Vec<bool> {
+    let mut mask = vec![false; model.vertices.len()];
+    for draw in all_draws(model) {
+        let admitted = draw
+            .look
+            .index
+            .checked_sub(1)
+            .and_then(|at| model.looks.get(usize::from(at)))
+            .is_some_and(|m| keep(&m.surface));
+        if admitted {
+            for at in draw.look.vertices.clone() {
+                mask[at as usize] = true;
+            }
+        }
+    }
+    mask
+}
+
 fn all_draws(model: &oag_mesh::mesh::Model) -> impl Iterator<Item = &oag_mesh::mesh::DrawCall> {
     model
         .draws
@@ -469,12 +489,13 @@ fn check_magstrip(archive: &str, entry: &str, stem: &str, combine: WaveCombine) 
         })
         .map(|s| s.positions.len())
         .sum();
+    let wave = look_mask(&model, |s| matches!(s, Surface::MagWave { .. }));
     let carried = model
         .vertices
         .iter()
-        .filter(|v| {
-            v.slots & slots::MAG_WAVE != 0
-                && matches!(
+        .zip(&wave)
+        .filter(|(v, w)| {
+            **w && matches!(
                     slots::material_index(v.slots).checked_sub(1).map(|i| &model.materials[i as usize].surface),
                     Some(Surface::MagWave { combine: c, .. }) if *c == combine
                 )
@@ -492,7 +513,7 @@ fn check_magstrip(archive: &str, entry: &str, stem: &str, combine: WaveCombine) 
         else {
             continue;
         };
-        if model.vertices[first as usize].slots & slots::MAG_WAVE == 0 {
+        if !wave[first as usize] {
             continue;
         }
         checked += 1;
@@ -671,11 +692,9 @@ fn check_billboard(entry: &str, stem: &str) {
             _ => None,
         }
     };
+    let billboard = look_mask(&model, |s| *s == Surface::HoloBillboard);
     let mut carried = 0;
-    for v in &model.vertices {
-        if v.slots & slots::HOLO_BILLBOARD == 0 {
-            continue;
-        }
+    for (v, _) in model.vertices.iter().zip(&billboard).filter(|(_, b)| **b) {
         let Some((k, w, scroll)) = entries(v.slots) else {
             continue;
         };
@@ -698,7 +717,7 @@ fn check_billboard(entry: &str, stem: &str) {
         else {
             continue;
         };
-        if model.vertices[first as usize].slots & slots::HOLO_BILLBOARD == 0 {
+        if !billboard[first as usize] {
             continue;
         }
         checked += 1;

@@ -46,6 +46,7 @@ fn quad(z0: f32, z1: f32, first: u32) -> ([GpuVertex; 4], [u32; 6]) {
 
 fn draw(range: std::ops::Range<u32>) -> DrawCall {
     DrawCall {
+        look: Default::default(),
         writes_depth: false,
         range,
         texture: None,

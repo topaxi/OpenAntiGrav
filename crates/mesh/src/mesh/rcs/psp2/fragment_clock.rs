@@ -32,7 +32,7 @@ use oag_rcs::rcsmaterial::name_hash;
 use oag_rcs::rcsmodel::psp2::{self, material::Material};
 
 use super::Report;
-use crate::mesh::material::{Material as Described, Surface, WaveCombine, slot_word};
+use crate::mesh::material::{Material as Described, Surface, WaveCombine};
 use crate::mesh::rcs::Textures;
 use crate::mesh::rcs::mag_wave::{COLOUR, EMISSIVE_SAMPLER, SCALE, WAVE_SAMPLER};
 use crate::mesh::{ModelTexture, slots};
@@ -44,6 +44,8 @@ const MODDED_TINT: [f32; 3] = [1.0, 1.0, 0.0];
 /// One admitted material: its vertex bits and what it binds beside (or instead of) its picture.
 struct Admitted {
     role: u32,
+    /// The surface whose role bits the draw's look carries.
+    surface: Surface,
     picture: Option<String>,
     second: Option<Arc<ModelTexture>>,
     /// `(k, w)`: the vertex's two coordinate pairs are `(u, w v)` and `k (u, v)`.
@@ -67,9 +69,14 @@ impl Plan {
         self.admitted.iter().any(Option::is_some)
     }
 
-    /// The vertex bits: the role and the glow-table entry; `0` for any other material.
+    /// The vertex bits: the glow-table entry; `0` for any other material.
     pub fn role(&self, material: Option<usize>) -> u32 {
         self.of(material).map_or(0, |a| a.role)
+    }
+
+    /// The surface the draw's look takes, for an admitted material.
+    pub fn surface(&self, material: Option<usize>) -> Option<Surface> {
+        self.of(material).map(|a| a.surface)
     }
 
     /// The picture the draw binds in place of the material's own choice.
@@ -335,8 +342,8 @@ pub(super) fn plan(
                     })
                 })?;
             Some(Admitted {
-                role: slot_word::roles(&Described::of(r.role))
-                    | (u32::try_from(index + 1).ok()? << slots::MATERIAL_SHIFT),
+                role: u32::try_from(index + 1).ok()? << slots::MATERIAL_SHIFT,
+                surface: r.role,
                 picture: r.picture.map(str::to_string),
                 second,
                 pairs: r.pairs,

@@ -24,7 +24,7 @@ use oag_raceplay as race;
 
 use crate::app::gpu::Handles;
 use crate::app::loading_stage::RaceBuildError;
-use crate::app::race_stage::RaceStage;
+use crate::app::race_stage::{RaceStage, WarmUp};
 use crate::app::stage::{RaceStageArgs, Stage};
 
 /// Everything [`Stage::build_race_stage`] and [`RaceStage::warm_up`] read,
@@ -297,13 +297,15 @@ fn warm(staged: Staged) -> Built {
     {
         race_stage.warm_up(
             &gpu,
-            &warm_target,
-            allocation,
-            (0.0, 0.0, extent.0 as f32, extent.1 as f32),
-            fov,
-            frustum_culling,
-            pvs_culling,
-            anim_seconds,
+            WarmUp {
+                target: &warm_target,
+                target_size: allocation,
+                viewport: (0.0, 0.0, extent.0 as f32, extent.1 as f32),
+                fov,
+                cull: frustum_culling,
+                pvs_cull: pvs_culling,
+                anim_seconds,
+            },
         );
     }
     let warm_up = warm_start.elapsed();

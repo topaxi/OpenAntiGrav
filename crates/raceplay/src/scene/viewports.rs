@@ -64,7 +64,7 @@
 //!   every view's and could be wired. Both open.
 
 use super::frame::ViewSettings;
-use super::split_record::{Folded, folds};
+use super::split_record::{Folded, SplitViews, folds};
 use super::*;
 
 /// Which split-screen view a [`Scene::render`] call is.
@@ -459,16 +459,16 @@ impl Scene {
         } else {
             folded = folds(recording).then(|| Folded::begin(self));
             stats = self.render_slots_batched(
-                device,
-                queue,
-                view,
-                race,
-                slots,
-                rects,
-                &settings,
+                gpu,
+                SplitViews {
+                    race,
+                    slots,
+                    rects,
+                    settings: &settings,
+                },
                 view_timers,
                 recording,
-                &mut folded,
+                folded.as_mut(),
             );
         }
         self.layer.set(Layer::Whole);

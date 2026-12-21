@@ -8,11 +8,14 @@
 //! Nothing else builds an [`Emissive`], which `scripts/check-material-encoding.py` holds.
 
 mod emissive;
+mod looks;
 mod programs;
+pub mod slot_word;
 
 pub use emissive::{
     Emissive, HULL_OVERLAY_RATE, REFLECTION_RATE, WINDOW_REFLECTION_RATE, ZONE_EXEMPT_RATE,
 };
+pub use looks::{look_bits, lower, lowered};
 use oag_mesh::mesh::Model;
 use oag_mesh::mesh::material::{
     AddKind, ChevronCombine, Material, Reflection, Surface, WaveCombine, ZoneRole,
@@ -695,6 +698,7 @@ fn surface_row(surface: &Surface) -> Emissive {
 /// tables. Two builds with the same digest hand the GPU the same bytes.
 #[must_use]
 pub fn shader_bytes_digest(model: &Model) -> u64 {
+    let model = &*lowered(model);
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;
     let mut eat = |bytes: &[u8]| {
         for &b in bytes {
@@ -727,12 +731,14 @@ pub fn shader_bytes_digest(model: &Model) -> u64 {
         }
     }
     eat(bytemuck::cast_slice(&model.material_slots));
-    for v in model
-        .material_specular_exponent
-        .iter()
-        .chain(&model.material_glow)
-    {
+    for v in &model.material_specular_exponent {
         eat(&v.to_bits().to_le_bytes());
+    }
+    // A per-slot model's looks, one glow value a slot (`Model::looks`).
+    if !model.material_slots.is_empty() {
+        for look in &model.looks {
+            eat(&slot_word::glow_value(look).to_bits().to_le_bytes());
+        }
     }
     hash
 }

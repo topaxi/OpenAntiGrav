@@ -418,6 +418,11 @@ fn emit(model: &mut Model, transform: Mat4, node: u32, surface: &Surface, templa
         .sqrt();
     let draw = DrawCall {
         range: first_index..last_index,
+        // The host draw's look, over the vertices this surface emitted.
+        look: crate::mesh::Look {
+            index: template.draw.look.index,
+            vertices: base..model.vertices.len() as u32,
+        },
         bounds: Bounds { centre, radius },
         depth_point: template.draw.depth_point.map(|_| centre),
         node: Some(node),
@@ -449,6 +454,7 @@ impl Model {
             node_vertex_ranges: Vec::new(),
             pad_bars: Vec::new(),
             airbrakes: [None, None],
+            stray_looks: Vec::new(),
             ..self.clone()
         };
         model.caustic.draws.clear();

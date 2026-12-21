@@ -91,6 +91,8 @@ pub fn model_named(
             model.keep_nearest();
             alpha_from_the_picture(&mut model);
             coverage_from_the_atlas(archives, &geometry, &mut model);
+            // The flyer cuts and mirrors these vertices, so the looks go in first.
+            oag_mesh_render::mesh_render::encode::lower(&mut model);
             return Ok((model, textures));
         }
     }
@@ -188,21 +190,33 @@ fn coverage_from_the_atlas(
         model.lightmaps.resize(model.textures.len(), None);
         model.textures[slot] = Some(picture_texture);
         model.lightmaps[slot] = Some(atlas_texture);
-        for draw in model
-            .draws
-            .iter()
-            .chain(&model.alpha_tested_draws)
-            .chain(&model.transparent_draws)
-            .filter(|draw| draw.texture == Some(slot))
-        {
-            let range = draw.range.start as usize..draw.range.end as usize;
-            for &i in &model.indices[range] {
-                let vertex = &mut model.vertices[i as usize];
-                vertex.slots = (vertex.slots & !slots::alpha_channel(3))
-                    | slots::ALPHA_FROM_SECOND
-                    | slots::NO_AMBIENT
-                    | slots::NO_SUN;
+        let Model {
+            draws,
+            alpha_tested_draws,
+            transparent_draws,
+            looks,
+            indices,
+            vertices,
+            ..
+        } = &mut *model;
+        let lists = [draws, alpha_tested_draws, transparent_draws];
+        for draw in lists.into_iter().flatten() {
+            if draw.texture != Some(slot) {
+                continue;
             }
+            let range = draw.range.start as usize..draw.range.end as usize;
+            for &i in &indices[range] {
+                let vertex = &mut vertices[i as usize];
+                vertex.slots = (vertex.slots & !slots::alpha_channel(3)) | slots::ALPHA_FROM_SECOND;
+            }
+            // The picture is the light: the card takes no ambient and no sun.
+            let mut look = usize::from(draw.look.index)
+                .checked_sub(1)
+                .and_then(|k| looks.get(k).cloned())
+                .unwrap_or(mesh::material::Material::of(mesh::material::Surface::Lit));
+            look.lighting.ambient = false;
+            look.lighting.sun = false;
+            draw.look = mesh::Look::of(looks, look, draw.look.vertices.clone());
         }
     }
 }

@@ -307,6 +307,7 @@ fn build_or_request(
     options: BuildOptions<'_>,
     pipelines_only: bool,
 ) -> Result<Option<Built>> {
+    let model = &*encode::lowered(model);
     let BuildOptions {
         format,
         store,

@@ -226,9 +226,11 @@ impl Drawable {
     pub(super) fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        model: Model,
+        mut model: Model,
         options: mesh_render::BuildOptions<'_>,
     ) -> Result<Self> {
+        // The race rewrites copies of these vertices every frame, so the looks go in once here.
+        mesh_render::encode::lower(&mut model);
         let mesh_render::BuildOptions { texcoords, .. } = options;
         let mesh_render::Built {
             pipeline,

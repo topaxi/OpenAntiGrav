@@ -290,6 +290,7 @@ fn piece(
     let start = indices.len() as u32;
     face(vertices, indices, centre, Vec3::X * half, Vec3::Z * half);
     DrawCall {
+        look: Default::default(),
         range: start..indices.len() as u32,
         texture: None,
         bounds: Bounds {

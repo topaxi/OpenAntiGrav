@@ -713,6 +713,9 @@ impl Scene {
             disc_lod_bias,
             early,
         } = args;
+        // The shine and caustic passes and the gantry copy the track's vertices before it is a
+        // drawable, so its looks go in first.
+        mesh_render::encode::lower(&mut track_model);
 
         // **Opened here, not by the caller.** Every drawable below shares this
         // `device`, so `mesh_render::build` parses `mesh.wgsl` once and reuses
@@ -868,16 +871,16 @@ impl Scene {
             sky_probe: sky_probe.as_ref(),
         };
         crate::stages::checkpoint()?;
+        // Single-sampled whatever the race draws at: the target is its own attachment.
         let behind_glass = behind_glass::Target::build(
             device,
             queue,
             behind_glass,
             sky_model.as_ref(),
-            format,
-            store,
-            anisotropy,
-            zone_art,
-            shadow_maps,
+            mesh_render::BuildOptions {
+                sample_count: 1,
+                ..targets.written(zone_art, shadow_maps)
+            },
         )?;
         crate::stages::checkpoint()?;
         oag_assets::load_trace::phase("scene: sky, track shine, caustics");
@@ -1129,19 +1132,15 @@ impl Scene {
             weapon_models::build_all(
                 device,
                 queue,
-                rocket_model,
-                mine_model,
-                bomb_model,
-                cannon_model,
-                plasma_blast_models,
-                bomb_blast_models,
-                format,
-                store,
-                anisotropy,
-                sample_count,
-                scene_depth,
-                zone_art,
-                shadow_maps,
+                weapon_models::WeaponSources {
+                    rocket: rocket_model,
+                    mine: mine_model,
+                    bomb: bomb_model,
+                    cannon: cannon_model,
+                    plasma_blast: plasma_blast_models,
+                    bomb_blast: bomb_blast_models,
+                },
+                targets.written(zone_art, shadow_maps),
             )?;
         // The LeachBeam's own ball, HD only: one drawable per pool entry, since each
         // live locked beam carries its own ball (`Race::leach_ball_model_matrix`).

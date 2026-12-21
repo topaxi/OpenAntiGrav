@@ -24,38 +24,16 @@ use oag_weapons::projectile::repulser::POOL_SIZE;
 /// A mine's hull is opaque - a painted shell, not a glow - which is why this
 /// takes the same transparent blend and protected glow mask the Rocket's
 /// drawables do; nothing here is Rocket-specific.
-#[allow(clippy::too_many_arguments)]
 pub(super) fn build(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     model: Option<Model>,
-    format: wgpu::TextureFormat,
-    store: oag_display::scene_store::SceneStore,
-    anisotropy: Anisotropy,
-    sample_count: u32,
-    scene_depth: mesh_render::Depth,
-    zone_art: &mesh_render::zone::StageArt,
-    shadow_maps: mesh_render::ShadowMaps<'_>,
+    options: mesh_render::BuildOptions<'_>,
     slots: usize,
 ) -> Result<Vec<Drawable>> {
     let mut drawables: Vec<Drawable> = Vec::new();
     if let Some(model) = model.filter(|model| !model.indices.is_empty()) {
-        let first = Drawable::new(
-            device,
-            queue,
-            model,
-            mesh_render::BuildOptions {
-                store,
-                anisotropy,
-                sample_count,
-                depth: scene_depth,
-                zone: zone_art,
-                shadow_maps,
-                velocity: mesh_render::Velocity::Write,
-                bindless: true,
-                ..mesh_render::BuildOptions::new(format)
-            },
-        )?;
+        let first = Drawable::new(device, queue, model, options)?;
         // Every slot but the first is another name for the first's GPU resources - see
         // `Drawable::instances` for what it shares.
         let rest = first.instances(device, slots - 1);
@@ -63,6 +41,16 @@ pub(super) fn build(
         drawables.extend(rest);
     }
     Ok(drawables)
+}
+
+/// The decoded models [`build_all`] makes a pool of each from.
+pub(super) struct WeaponSources {
+    pub(super) rocket: Option<Model>,
+    pub(super) mine: Option<Model>,
+    pub(super) bomb: Option<Model>,
+    pub(super) cannon: Option<Model>,
+    pub(super) plasma_blast: blast_models::PlasmaBlastModels,
+    pub(super) bomb_blast: bomb_blast::BombBlastModels,
 }
 
 /// Builds every weapon's own drawable pool in one call - the Rocket's, the
@@ -89,49 +77,32 @@ type WeaponBodies = (
 /// the same order [`WeaponBodies`] builds its drawable pools.
 type WeaponMatrices = (Vec<Mat4>, Vec<Mat4>, Vec<Mat4>, Vec<Mat4>, Vec<Mat4>);
 
-#[allow(clippy::too_many_arguments)]
 pub(super) fn build_all(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
-    rocket_model: Option<Model>,
-    mine_model: Option<Model>,
-    bomb_model: Option<Model>,
-    cannon_model: Option<Model>,
-    plasma_blast_models: blast_models::PlasmaBlastModels,
-    bomb_blast_models: bomb_blast::BombBlastModels,
-    format: wgpu::TextureFormat,
-    store: oag_display::scene_store::SceneStore,
-    anisotropy: Anisotropy,
-    sample_count: u32,
-    scene_depth: mesh_render::Depth,
-    zone_art: &mesh_render::zone::StageArt,
-    shadow_maps: mesh_render::ShadowMaps<'_>,
+    models: WeaponSources,
+    options: mesh_render::BuildOptions<'_>,
 ) -> Result<WeaponBodies> {
-    let sized = |model, slots| {
-        build(
-            device,
-            queue,
-            model,
-            format,
-            store,
-            anisotropy,
-            sample_count,
-            scene_depth,
-            zone_art,
-            shadow_maps,
-            slots,
-        )
-    };
+    let sized = |model, slots| build(device, queue, model, options.clone(), slots);
     let one = |model| sized(model, oag_weapons::projectile::MAX_PROJECTILES);
     Ok((
-        one(rocket_model)?,
+        one(models.rocket)?,
         // A Detonator field lays more mines than a race can have in the air.
-        sized(mine_model, crate::detonator_models::MINE_POOL)?,
-        one(bomb_model)?,
-        one(cannon_model)?,
-        blast_models::PlasmaBlastDrawables::build(plasma_blast_models, one)?,
-        bomb_blast::BombBlastDrawables::build(bomb_blast_models, one, sized)?,
+        sized(models.mine, crate::detonator_models::MINE_POOL)?,
+        one(models.bomb)?,
+        one(models.cannon)?,
+        blast_models::PlasmaBlastDrawables::build(models.plasma_blast, one)?,
+        bomb_blast::BombBlastDrawables::build(models.bomb_blast, one, sized)?,
     ))
+}
+
+/// What every weapon drawable is written with this frame: where the writes go, this view's
+/// matrix and the last one's, and [`Scene::weapon_scene`].
+pub(super) struct WeaponWrite<'a, 'q> {
+    pub(super) queue: &'a Uploads<'q>,
+    pub(super) view_projection: Mat4,
+    pub(super) prev_vp: Mat4,
+    pub(super) scene: &'a mesh_render::Scene,
 }
 
 impl super::Scene {
@@ -165,92 +136,62 @@ impl super::Scene {
     /// drift for one frame when a mid-list projectile despawns - bounded by
     /// the pass's own reach cap and accepted, same as the Rocket's own
     /// [ADR-0030](../../../../../docs/architecture/adr/0030-a-bounded-drift-in-motion-vectors-is-accepted.md).
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn write_weapon_models(
         &self,
         race: &Race,
         prev: &Snapshot,
-        queue: &Uploads<'_>,
-        view_projection: Mat4,
-        prev_vp: Mat4,
         seconds: f32,
-        weapon_scene: &mesh_render::Scene,
+        frame: &WeaponWrite<'_, '_>,
     ) -> WeaponMatrices {
+        let queue = frame.queue;
         let rocket_matrices = race.rocket_model_matrices();
         let plasma_ball_matrices = race.plasma_ball_model_matrices();
         let mine_matrices = race.mine_model_matrices();
         let bomb_matrices = race.bomb_model_matrices();
         let cannon_matrices = race.cannon_model_matrices(&self.weapon_quads.draw);
+        write_one_kind(frame, &self.rockets, &rocket_matrices, &prev.rockets, None);
         write_one_kind(
-            &self.rockets,
-            weapon_scene,
-            &rocket_matrices,
-            &prev.rockets,
-            queue,
-            view_projection,
-            prev_vp,
-            None,
-        );
-        write_one_kind(
+            frame,
             &self.plasma_blast.ball,
-            weapon_scene,
             &plasma_ball_matrices,
             &prev.plasma_balls,
-            queue,
-            view_projection,
-            prev_vp,
             None,
         );
         write_one_kind(
+            frame,
             &self.plasma_blast.shuriken,
-            weapon_scene,
             &race.shuriken_model_matrices(),
             &prev.shurikens,
-            queue,
-            view_projection,
-            prev_vp,
             // `Shuriken_Init` pins the node's anim time to 0 and nothing
             // advances it: the blade does not spin.
             None,
         );
         write_one_kind(
+            frame,
             &self.plasma_blast.missile_head,
-            weapon_scene,
             &race.missile_head_model_matrices(),
             &prev.missile_heads,
-            queue,
-            view_projection,
-            prev_vp,
             None,
         );
         write_one_kind(
+            frame,
             &self.mines,
-            weapon_scene,
             &mine_matrices,
             &prev.mines,
-            queue,
-            view_projection,
-            prev_vp,
             Some(seconds),
         );
         write_one_kind(
+            frame,
             &self.bombs,
-            weapon_scene,
             &bomb_matrices,
             &prev.bombs,
-            queue,
-            view_projection,
-            prev_vp,
             Some(seconds),
         );
         write_one_kind(
+            frame,
             &self.cannon_rounds,
-            weapon_scene,
             &cannon_matrices,
             &prev.cannon_rounds,
-            queue,
-            view_projection,
-            prev_vp,
             None,
         );
         self.write_detonator_looks(race, queue, seconds, bomb_matrices.len());
@@ -259,10 +200,8 @@ impl super::Scene {
         self.write_detonator_parts(
             (race, &race.mine_spike_matrices(), &bomb_matrices),
             prev,
-            queue,
-            (view_projection, prev_vp),
             seconds,
-            weapon_scene,
+            frame,
         );
         (
             rocket_matrices,
@@ -283,10 +222,8 @@ impl super::Scene {
         &self,
         (race, mines, bombs): (&Race, &[Mat4], &[Mat4]),
         prev: &Snapshot,
-        queue: &Uploads<'_>,
-        (view_projection, prev_vp): (Mat4, Mat4),
         seconds: f32,
-        weapon_scene: &mesh_render::Scene,
+        frame: &WeaponWrite<'_, '_>,
     ) {
         let parts = &self.bomb_blast.detonator;
         let (rounds, flashes) = (
@@ -310,16 +247,7 @@ impl super::Scene {
             (&barriers.barrier, &standing[..], &standing),
             (&barriers.shockwave, &blasting[..], &none),
         ] {
-            write_one_kind(
-                pool,
-                weapon_scene,
-                matrices,
-                previous,
-                queue,
-                view_projection,
-                prev_vp,
-                Some(seconds),
-            );
+            write_one_kind(frame, pool, matrices, previous, Some(seconds));
         }
     }
 
@@ -724,21 +652,23 @@ impl super::Scene {
 /// Mine and the Bomb pass it: the Bomb's `orbit` ring tumbles about its own `X`
 /// and its `bomb` body about `Y`, driven by the same clock. Their texture-offset tracks ride it
 /// (`Drawable::write_anims`).
-#[allow(clippy::too_many_arguments)]
 fn write_one_kind(
+    frame: &WeaponWrite<'_, '_>,
     drawables: &[Drawable],
-    weapon_scene: &mesh_render::Scene,
     matrices: &[Mat4],
     previous: &[Mat4],
-    queue: &Uploads<'_>,
-    view_projection: Mat4,
-    prev_vp: Mat4,
     anim_seconds: Option<f32>,
 ) {
+    let queue = frame.queue;
     for (index, (drawable, matrix)) in drawables.iter().zip(matrices).enumerate() {
         let previous = previous.get(index).copied().unwrap_or(*matrix);
-        drawable.write(queue, view_projection, *matrix, prev_vp * previous);
-        write_fog(drawable, queue, weapon_scene);
+        drawable.write(
+            queue,
+            frame.view_projection,
+            *matrix,
+            frame.prev_vp * previous,
+        );
+        write_fog(drawable, queue, frame.scene);
         if let Some(seconds) = anim_seconds {
             drawable.write_node_anims(queue, seconds);
             drawable.write_anims(queue, seconds);

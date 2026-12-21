@@ -1367,3 +1367,18 @@
 0x0013f988	function	LightBarrier_Construct	82	zone-battle-rules.md
 0x0013e288	function	LightBarrier_IsOwnerImmune	78	zone-battle-rules.md
 0x0002ba28	function	WeaponStats_ParseLightBarrier	88	zone-battle-rules.md
+
+
+# hd-stereo, 2026-12-21: stereo eye state, eye offset, capture prefix
+0x00182358	function	Stereo_ApplyEyeOffset	74	stereo.md
+0x003de250	function	Render_SetEyeShiftWorld	80	stereo.md
+0x003de270	function	Render_SetEyeShiftScreen	80	stereo.md
+0x003de280	function	Render_SetEyeIndex	76	stereo.md
+0x003de240	function	Render_GetEyeShiftWorld	80	stereo.md
+0x003de260	function	Render_GetEyeShiftScreen	80	stereo.md
+0x003de290	function	Render_GetEyeIndex	62	stereo.md
+0x005cdc50	function	Capture_SetFramePrefix	78	stereo.md
+0x005ce3e0	function	Capture_WriteFrameTga	72	stereo.md
+0x008c1430	data	g_StereoEyeParams	72	stereo.md
+0x00c86829	data	g_StereoEnabled	66	stereo.md
+

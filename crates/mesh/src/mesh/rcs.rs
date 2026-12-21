@@ -143,21 +143,20 @@ pub fn scene_from(
 /// archive does not have, which [`Report::untextured`] counts.
 pub type Textures<'a> = &'a mut dyn FnMut(&str) -> Option<Vec<u8>>;
 
-/// The [`super::slots::RIM_GLOW`]/[`super::slots::RIM_EDGE`] bit a resolved
-/// fragment program earns, or `0` - `rim_glow`'s own classifier, public so a
-/// disc-wide census (`crates/render/examples/hd_unlit_census.rs`) asks the
-/// same question the loader does rather than a copy of it.
+/// The weapon look a resolved fragment program earns, if any - `rim_glow`'s own classifier,
+/// public so a disc-wide census (`crates/render/examples/hd_unlit_census.rs`) asks the same
+/// question the loader does rather than a copy of it.
 #[must_use]
-pub fn rim_glow_bit(
+pub fn rim_glow_look(
     declared: &oag_rcs::rcsmaterial::Declared,
     program: &oag_rcs::rcsmaterial::fragment::Program,
     authored_alpha: Option<f32>,
-) -> u32 {
+) -> Option<super::material::WeaponLook> {
     rim_glow::classify(declared, program, authored_alpha)
 }
 
 /// The Plasma head's per-material alpha parameter hash - see
-/// [`rim_glow_bit`].
+/// [`rim_glow_look`].
 pub const RIM_EDGE_ALPHA: u32 = rim_glow::RIM_EDGE_ALPHA;
 
 /// A loader that finds nothing, for a caller with no archive in hand.
@@ -279,9 +278,7 @@ fn surface(model: &rcsmodel::Model, mesh: &rcsmodel::Mesh, tables: &Model) -> Su
     let skin = &tables.textures;
     let material_slots = &tables.material_slots;
     let material_specular_exponent = &tables.material_specular_exponent;
-    let material_colour_factor = &tables.material_colour_factor;
     let material_flip_v = &tables.material_flip_v;
-    let material_glow = &tables.material_glow;
     let material_quake = &tables.material_quake;
     let material_tangent = &tables.material_tangent;
     let material_anim = &tables.material_anim;
@@ -332,8 +329,12 @@ fn surface(model: &rcsmodel::Model, mesh: &rcsmodel::Mesh, tables: &Model) -> Su
         cutout,
         roles,
         specular_exponent,
-        glow: material_glow.get(slot).copied().unwrap_or(0.0),
-        colour_factor: material_colour_factor.get(slot).copied().unwrap_or(false),
+        look: tables.looks.get(slot).copied(),
+        look_index: if slot < tables.looks.len() {
+            u16::try_from(slot + 1).unwrap_or(0)
+        } else {
+            0
+        },
         flip_v: material_flip_v.get(slot).copied().unwrap_or(false),
         quake: material_quake.get(slot).copied().unwrap_or(false),
         tangent: material_tangent.get(slot).copied().unwrap_or_default(),
@@ -415,13 +416,12 @@ struct Surface {
     /// This material's specular exponent, handed to every vertex this
     /// surface emits - see `mesh::vertex::GpuVertex::specular_exponent`.
     specular_exponent: f32,
-    /// The glow mask this material's program writes, `GpuVertex::glow`'s
-    /// encoding - see [`glow`].
-    glow: f32,
-    /// Whether the material's program takes `VertexColour1` as a factor on its
-    /// light - see `skin::light_inputs`. Marks the chunk's vertices through
-    /// `GpuVertex::sun_mask`.
-    colour_factor: bool,
+    /// The material's look (`Model::looks`): its role, light inputs and the glow its program
+    /// writes. Its colour-factor mode marks the chunk's vertices through `GpuVertex::sun_mask`
+    /// (`skin::light_inputs`).
+    look: Option<crate::mesh::material::Material>,
+    /// [`Self::look`]'s `DrawCall::look`: the slot plus one, `0` for none.
+    look_index: u16,
     /// Whether the material's vertex program flips `v` - see
     /// [`Model::material_flip_v`].
     flip_v: bool,
@@ -621,12 +621,14 @@ fn emit(
             // fourth byte, so the mask it would carry is not one, and the
             // sign is what `shade.wesl` reads the mode from.
             sun_mask: match light {
-                Some(&[.., m]) if surface.colour_factor => crate::mesh::factor_sun_mask(finite(m)),
+                Some(&[.., m]) if surface.look.is_some_and(|l| l.lighting.colour_factor) => {
+                    crate::mesh::factor_sun_mask(finite(m))
+                }
                 Some(&[.., m]) => finite(m),
                 None => 1.0,
             },
             specular_exponent: surface.specular_exponent,
-            glow: surface.glow,
+            glow: 0.0,
             quake: f32::from(u8::from(surface.quake)),
             tangent: tangents
                 .and_then(|t| t.get(k))
@@ -661,6 +663,10 @@ fn emit(
         (None, false) => &mut out.draws,
     };
     list.push(DrawCall {
+        look: crate::mesh::Look {
+            index: surface.look_index,
+            vertices: first_vertex..u32::try_from(out.vertices.len()).unwrap_or(u32::MAX),
+        },
         writes_depth: false,
         moving: place.xform != 0,
         range: first_index..u32::try_from(out.indices.len()).unwrap_or(u32::MAX),
@@ -793,8 +799,7 @@ fn build_with_options(
         lightmaps: seconds,
         material_slots,
         material_specular_exponent,
-        material_glow,
-        material_colour_factor,
+        looks,
         material_flip_v,
         material_variants,
         material_quake,
@@ -840,9 +845,8 @@ fn build_with_options(
     out.material_slots = material_slots;
     out.material_specular_exponent = material_specular_exponent;
     // Wipeout HD's mask is what each program writes - see `glow`.
-    out.material_glow = material_glow;
+    out.looks = looks;
     out.glow_from_program = true;
-    out.material_colour_factor = material_colour_factor;
     out.material_flip_v = material_flip_v;
     out.material_quake = material_quake;
     out.material_state = model.materials.iter().map(|m| m.state).collect();
@@ -945,7 +949,12 @@ fn build_with_options(
                 // **The halo's vertex program adds an authored `Speed` to `v`**
                 // (`ADD o[TC1].w, v[2].y, c[208].x`, no clock in it): the
                 // ramp's row is picked by that sum under a repeat sampler.
-                if surface.roles & slots::BOMB_HALO != 0 {
+                if surface.look.is_some_and(|look| {
+                    matches!(
+                        look.surface,
+                        super::material::Surface::Weapon(super::material::WeaponLook::BombHalo)
+                    )
+                }) {
                     let offset = model
                         .material_of(mesh)
                         .and_then(|m| {
@@ -965,16 +974,16 @@ fn build_with_options(
                     mesh.vertex_light(model_blob, submesh, stride)
                         .ok()
                         .or_else(|| {
-                            rim_glow::inline_light(surface.roles, mesh, model_blob, submesh, stride)
+                            rim_glow::inline_light(surface.look, mesh, model_blob, submesh, stride)
                         });
                 let (lightmap_texcoords, texcoords2) = holo_billboard::route(
-                    surface.roles,
+                    (surface.roles, surface.look),
                     &out.materials,
                     (mesh, model_blob, submesh, stride),
                     (
                         lightmap_texcoords,
                         billboard_glass::second_uv(
-                            surface.roles,
+                            (surface.roles, surface.look),
                             &out.materials,
                             mesh,
                             model_blob,

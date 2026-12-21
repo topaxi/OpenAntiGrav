@@ -87,8 +87,9 @@ fn an_hd_detonator_craft_flies_the_detonator_hull_in_its_teams_livery() {
             })
         })
         .expect("the hull binds detonator_glass");
+    let hull = oag_mesh_render::mesh_render::encode::lowered(&livery.hull);
     assert_eq!(
-        livery.hull.material_slots[glass] & oag_mesh::mesh::slots::EMISSIVE,
+        hull.material_slots[glass] & oag_mesh::mesh::slots::EMISSIVE,
         oag_mesh::mesh::slots::EMISSIVE,
         "the glass is drawn unlit"
     );
@@ -195,6 +196,7 @@ fn an_hd_detonator_race_draws_its_own_mine_bomb_and_pad_models() {
     // (`0x7611a2d8` = 0.59568) as its colour: a plain slab with red squares, not the `_ne`
     // picture added as a glow. The walls' depth below the model origin is lifted out of the road.
     let pad = parts.pad.as_ref().expect("the pad model loaded");
+    let pad = oag_mesh_render::mesh_render::encode::lowered(pad);
     let bound: Vec<u32> = pad
         .vertices
         .iter()

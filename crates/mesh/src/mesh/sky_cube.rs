@@ -355,6 +355,9 @@ fn cube(
     let mut vertices = Vec::with_capacity(36);
     let mut indices = Vec::with_capacity(72);
     let mut draws = Vec::with_capacity(6);
+    let mut looks = Vec::new();
+    let look = crate::mesh::material::Material::of(crate::mesh::material::Surface::Lit)
+        .glowing(crate::mesh::material::Glow::Constant(mask));
     for (face, (major, s_axis, t_axis)) in FACES.iter().enumerate() {
         let textured = textures.get(face).is_some_and(Option::is_some);
         // A textured face is one quad; a gradient face a grid fine enough that
@@ -390,7 +393,7 @@ fn cube(
                     sun_mask: 1.0,
                     slots: crate::mesh::slots::DEFAULT,
                     specular_exponent: crate::mesh::DEFAULT_SPECULAR_EXPONENT,
-                    glow: mask,
+                    glow: 0.0,
                     // A gradient vertex keeps its zenith weight, which is what
                     // [`shade_zone_dome`] recolours from.
                     texcoord2: [if textured { 0.0 } else { weight(unit) }, 0.0],
@@ -411,6 +414,7 @@ fn cube(
             }
         }
         draws.push(DrawCall {
+            look: crate::mesh::Look::of(&mut looks, look, base..vertices.len() as u32),
             writes_depth: false,
             range: start..indices.len() as u32,
             texture: textured.then_some(face),
@@ -447,6 +451,7 @@ fn cube(
     );
     model.textures = textures;
     model.lightmaps = lightmaps;
+    model.looks = looks;
     model.glow_from_program = true;
     model
 }

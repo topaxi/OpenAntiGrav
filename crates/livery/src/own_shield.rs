@@ -94,6 +94,7 @@ pub fn shell(hull: &Model, blob: &[u8], report: &mut Vec<String>) -> Option<Mode
     // One batch through the blended list, so the shell adds to the hull it wraps; two-sided, as
     // the far wall of the shell shows through the near one.
     model.transparent_draws = vec![DrawCall {
+        look: Default::default(),
         writes_depth: false,
         range: 0..model.indices.len() as u32,
         texture: None,

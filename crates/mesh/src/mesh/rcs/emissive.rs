@@ -254,7 +254,7 @@ pub(super) fn emissive(
     variants: &[Option<rcsmaterial::Variant>],
     picks: &[Pick],
     seconds: &[Option<std::sync::Arc<ModelTexture>>],
-    roles: &mut [u32],
+    (roles, looks): (&mut [u32], &[Material]),
     textures: Textures<'_>,
     report: &mut Report,
 ) -> Vec<Material> {
@@ -281,7 +281,10 @@ pub(super) fn emissive(
         // Ra's road (slot 449, and 436 and 463) a `tint 1, offset 0` entry that
         // `glass_sheen::bias` then would not overwrite, so the road ran with `c = 0`
         // (2026-10-21, `hd-glass-fable`; `rpcs3-capture.md`, "What the sweep found").
-        if *packed & slots::FACING_RAMP_SHEEN != 0 {
+        if looks
+            .get(slot)
+            .is_some_and(|look| matches!(look.surface, Surface::FacingRampSheen))
+        {
             continue;
         }
         // Nor is a sky-reflecting glass family's: what its program adds is

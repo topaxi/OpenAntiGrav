@@ -27,7 +27,7 @@
 //! fourth); the role is [`slots::MAG_WAVE`] with the damage-lights rate code (`oag_mesh_render::mesh_render::encode`) in the
 //! glow entry's rate, which no magstrip entry carries.
 
-use crate::mesh::material::{Material, Surface, slot_word};
+use crate::mesh::material::{Material, Surface};
 use std::sync::Arc;
 
 use oag_rcs::{rcsmaterial, rcsmodel};
@@ -72,7 +72,7 @@ pub(super) fn damage_lights(
     model: &rcsmodel::Model,
     variants: &[Option<rcsmaterial::Variant>],
     textures: Textures<'_>,
-    packed: &mut [u32],
+    (packed, slot_looks): (&mut [u32], &mut [Material]),
     table: &mut Vec<Material>,
     report: &mut Report,
 ) -> (TextureSlots, TextureSlots) {
@@ -134,8 +134,10 @@ pub(super) fn damage_lights(
         masks[slot] = Some(mask);
         if let Some(word) = packed.get_mut(slot) {
             *word &= slots::ROLE_MASK & !slots::ADD_SECOND;
-            *word |= slot_word::roles(&looks);
             *word |= u32::try_from(index + 1).unwrap_or(0) << slots::MATERIAL_SHIFT;
+        }
+        if let Some(look) = slot_looks.get_mut(slot) {
+            look.surface = looks.surface;
         }
         super::census::claim(slot, "damage_lights", super::census::Outcome::Drawn);
         report.damage_lights_bound += 1;

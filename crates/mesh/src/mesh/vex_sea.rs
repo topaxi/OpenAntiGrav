@@ -96,9 +96,15 @@ pub(super) fn append(model: &mut Model, label: &str, data: &[u8]) {
             anim: 0,
             xform: 0,
             slots: slots::DEFAULT | (entry << slots::MATERIAL_SHIFT),
-            glow: GLOW,
+            glow: 0.0,
             ..vertex
         }));
+    let vertices = vertex_base..u32::try_from(model.vertices.len()).unwrap_or(u32::MAX);
+    let look = crate::mesh::Look::of(
+        &mut model.looks,
+        Material::of(Surface::Lit).glowing(crate::mesh::material::Glow::Constant(GLOW)),
+        vertices,
+    );
     model
         .indices
         .extend(part.indices.iter().map(|i| i + vertex_base));
@@ -116,6 +122,8 @@ pub(super) fn append(model: &mut Model, label: &str, data: &[u8]) {
         alpha_test_ref: None,
         depth_point: None,
         layer: oag_vex::vex::LAYER_DEFAULT,
+        // Every sea vertex leaves the same glow, so each batch takes the one look.
+        look: look.clone(),
         ..draw
     }));
     model.sort_by_layer();

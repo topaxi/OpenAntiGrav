@@ -720,9 +720,12 @@ impl Scene {
             block,
             &scene,
             glass,
-            set,
-            chunks,
-            frustum.as_ref(),
+            crate::drawable::TrackCull {
+                sections: self.visibility.as_ref().map(|v| &v.sections),
+                set,
+                chunks,
+                frustum: frustum.as_ref(),
+            },
         );
         oag_gpu::perfprobe::mark("scenery-anims");
         // The craft always animate. Their blink lights are the one animation
@@ -924,11 +927,13 @@ impl Scene {
             .write_weapon_models(
                 race,
                 &prev,
-                queue,
-                view_projection,
-                prev_vp,
                 seconds,
-                &weapon_scene,
+                &super::weapon_models::WeaponWrite {
+                    queue,
+                    view_projection,
+                    prev_vp,
+                    scene: &weapon_scene,
+                },
             );
         let plasma_blast_active =
             self.write_plasma_blasts(race, queue, view_projection, &weapon_scene);

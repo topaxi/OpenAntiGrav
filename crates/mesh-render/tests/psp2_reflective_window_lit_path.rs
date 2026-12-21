@@ -68,6 +68,8 @@ fn model(kind: Option<AddKind>, picture: [u8; 4], third: &[[u8; 4]], normal: [f3
         vertex([0.0, 0.9, 0.5], normal),
     ];
     Model {
+        stray_looks: Vec::new(),
+        looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
         pad_bars: Vec::new(),
@@ -77,6 +79,7 @@ fn model(kind: Option<AddKind>, picture: [u8; 4], third: &[[u8; 4]], normal: [f3
         label: "2048 reflective window".into(),
         indices: vec![0, 1, 2],
         draws: vec![DrawCall {
+            look: Default::default(),
             writes_depth: true,
             moving: false,
             blend: None,
@@ -104,8 +107,6 @@ fn model(kind: Option<AddKind>, picture: [u8; 4], third: &[[u8; 4]], normal: [f3
         sixth_maps: Vec::new(),
         material_slots: Vec::new(),
         material_specular_exponent: Vec::new(),
-        material_glow: Vec::new(),
-        material_colour_factor: Vec::new(),
         material_flip_v: Vec::new(),
         material_quake: Vec::new(),
         light_bounds: Vec::new(),

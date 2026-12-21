@@ -823,6 +823,7 @@ mod tests {
 
     fn draw(centre: [f32; 3], radius: f32, moving: bool) -> DrawCall {
         DrawCall {
+            look: Default::default(),
             range: 0..3,
             texture: None,
             bounds: Bounds { centre, radius },

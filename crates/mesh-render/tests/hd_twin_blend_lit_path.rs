@@ -54,6 +54,8 @@ fn texture(label: &str, rgba: [u8; 4]) -> Option<Arc<ModelTexture>> {
 
 fn model(wipe: u8, bars: u8, program: bool) -> Model {
     Model {
+        stray_looks: Vec::new(),
+        looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
         pad_bars: Vec::new(),
@@ -63,6 +65,7 @@ fn model(wipe: u8, bars: u8, program: bool) -> Model {
         label: "hd twin blend quad".into(),
         indices: vec![0, 1, 2],
         draws: vec![DrawCall {
+            look: Default::default(),
             writes_depth: false,
             moving: false,
             blend: None,
@@ -90,8 +93,6 @@ fn model(wipe: u8, bars: u8, program: bool) -> Model {
         sixth_maps: Vec::new(),
         material_slots: Vec::new(),
         material_specular_exponent: Vec::new(),
-        material_glow: Vec::new(),
-        material_colour_factor: Vec::new(),
         material_flip_v: Vec::new(),
         material_quake: Vec::new(),
         light_bounds: Vec::new(),

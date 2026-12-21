@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-12-21
-summary: "ADR-0123 steps 1a to 4 and Model-holds-Materials landed; the per-vertex slot-word writer is still in oag-mesh; Deck and S24 frame time owed"
+summary: "ADR-0123 steps 1a to 4 and Model-holds-Materials landed, slot words included; Deck and S24 frame time owed"
 categories: [rendering, tooling]
 kind: debt
 ---
@@ -17,19 +17,54 @@ The decision, the sketch and the proof rules are in
 
 - ADR-0123 steps 1a to 4 landed, 2b included, and `Model` holds `Material`s (ADR-0128, landed
   2026-12-21, below). Steps 5 to 8 wait for a second backend.
-- **The per-vertex slot word is still written in `oag-mesh`**: `mesh/material/slot_word.rs`
-  (`roles`, `lighting_bits`, `lighting_roles`, `glow_value`, `vertex_colour_is_factor`) stamps each
-  vertex's role bits, `NO_AMBIENT`/`NO_SUN` and texel glow at load, from 22 call sites
-  (`rcs/skin.rs`, `rcs/psp2.rs`, `rcs/pad_ne.rs`, `rcs/rim_glow.rs`, `rcs/psp2/eq.rs` and the
-  `*word |= roles(..)` passes of ice, holo, water, light cone, mag wave, refraction, damage lights).
-  Moving it behind `oag-mesh-render` means a vertex carries a material id and the renderer stamps the
-  bits at upload; many role-only vertices (facing ramp sheen, ice, holographic billboards, the weapon
-  looks, 2048's unlit planners) have no row, so giving them a `Material` adds rows and moves every
-  digest. `just check-material-encoding` holds it to that one file.
+- Two slot-word inputs stay with the loader: the material index (the row) and the colour factor's
+  sign in `sun_mask` (`crates/mesh/src/mesh/rcs.rs:625`, `factor_sun_mask`, read off
+  `look.lighting.colour_factor`), which turns on whether the chunk has baked vertex light, a fact of
+  the chunk, not the material.
 - `Program::lane` stays public for tests that inspect a lowered row's lanes (the ground-truth
   walks); the loaders, the race and the lit-path fixtures never call it.
 
 ## Next Steps
+
+**Deck frame time, steps 1a to 4 plus the row half (2026-12-21): flat.** Base `c284286cd6` (before
+1a) against `a7fc1dab47` (1a, 1b, the split, 2a, 2b, 3, 4 and `Model` holding `Material`s; the
+slot-word half is not in it). Release builds in the bookworm container (`-C target-cpu=znver2`), on the
+Deck through `~/oag-perf/adr0123/` (the `batch2` harness: a short warm-up per case, then three
+rounds of headless gamescope, `--seed 1 --autopilot --no-audio --frame-log --render-scale 100`,
+26 s, first 6 frame-log lines dropped, n = 19 per run). Median of three rounds, `total` ms per frame:
+
+| case | 800p base / new | 1080p base / new | 4K base / new |
+| --- | --- | --- | --- |
+| Pure 1v | 3.597 / 3.615 | 4.645 / 4.645 | 5.642 / 5.641 |
+| Pure 2v | 5.166 / 5.191 | 6.247 / 6.267 | 7.792 / 7.900 |
+| Pulse 1v | 3.963 / 3.963 | 5.411 / 5.409 | 6.633 / 6.723 |
+| Pulse 2v | 6.366 / 6.344 | 7.938 / 7.928 | 10.877 / 10.909 |
+| HD 1v | 6.629 / 6.576 | 7.518 / 7.501 | 10.316 / 10.376 |
+| HD 2v | 10.582 / 10.445 | 11.229 / 11.275 | 16.188 / 16.260 |
+
+Every cell is within 1.5 %, and fps and p99 move by less than the rounds differ. The one direction
+that held in all three rounds is Pure 2v at 4K, where new is 0.03 to 0.16 ms slower (7.746, 7.792,
+7.823 against 7.907, 7.900, 7.849). Pulse 1v at 4K was +0.09 ms in two rounds and -0.03 ms in the
+third. The raw output is `data/bench/deck-adr0123/all.out`, which is not tracked.
+
+**Deck frame time, the slot-word half (2026-12-21): flat.** `a7fc1dab47` against `1e23816913` (looks,
+slot words lowered in `oag-mesh-render`, the `.vex` glow and the stale-span fix), with the same harness
+in `~/oag-perf/adr0123-slots/`. Median `total` ms, base / new; `*` marks a cell where all three
+rounds moved the same way:
+
+| case | 800p | 1080p | 4K |
+| --- | --- | --- | --- |
+| Pure 1v | 3.618 / 3.611 | 4.675 / 4.672 | 5.631 / 5.640 |
+| Pure 2v | 5.166 / 5.162 | 6.095 / 6.234 | 7.794 / 7.832 * |
+| Pulse 1v | 3.984 / 3.979 | 5.445 / 5.427 | 6.717 / 6.693 * |
+| Pulse 2v | 6.388 / 6.366 | 7.983 / 8.042 | 10.905 / 10.955 * |
+| HD 1v | 6.582 / 6.487 | 7.547 / 7.541 | 10.316 / 10.422 |
+| HD 2v | 10.585 / 10.622 | 11.213 / 11.154 | 16.391 / 16.235 * |
+
+The largest gap is Pure 2v at 1080p (+2.3 %), and it is not consistent: the new build was 6.114 ms
+against 6.139 in the first round, then 6.366 against 6.094 and 6.234 against 6.095. The four cells
+that moved the same way in every round go both ways, all within 1 %. fps differs by at most 1.7.
+Raw: `data/bench/deck-adr0123-slots/all.out`. **Still owed:** the S24.
 
 **1b landed (2026-12-20)**, the numbers for the 2a decision:
 
@@ -144,6 +179,31 @@ ahead of the "not yet" on open choice 2:
   2048 and Omega with lit pad bars (1470, 870), Pulse's absorb overlay (730). `final_state_hash` equal
   on Pulse and HD. Load time (debug, interleaved): HD 2787 ms old, 2793 ms new; 2048 8159 old, 8151
   new (medians of five, new run first).
+- **The slot words followed (2026-12-21)**: a loader names each draw's look, a whole `Material`,
+  in `Model::looks`, and `DrawCall::look` (`Look { index, vertices }`) names the entry and the
+  vertices the draw emitted (a span, since Talon's Junction carries chunk vertices no index names,
+  and the digests pin their bits). HD's `material_slots` take their look from `Model::looks` entry
+  for entry; `Model::material_glow` and `material_colour_factor` are gone. `encode/slot_word.rs`
+  (moved from `oag-mesh`) and `encode::lower` write the role, lighting and glow bits; the race
+  lowers in place in `Drawable::new` (it re-uploads the vertices each frame), the mesh path and the
+  digests lower a copy. 2048's and Omega's light inputs and the refraction role are looks too;
+  `psp2::refraction::clear` turns the glass's looks plain. Every pinned digest is unchanged; the
+  rule in `check-material-encoding` now refuses any lighting bit, role bit or texel glow written in
+  `oag-mesh`'s code.
+- **The `.vex` glow and the preview's light followed (2026-12-21)**: a Pulse or Pure batch's glow,
+  the sky dome's mask and the `.vex` sea's value are each a draw's look (`Glow::Constant`), and
+  `oag-game`'s PS4 card preview gives its atlas draws an unlit look instead of writing
+  `NO_AMBIENT`/`NO_SUN`. `check-material-encoding` scans `crates/game/src` too and refuses a
+  non-zero vertex glow written in `oag-mesh`. Draws a pass drops (`keep_nearest`, a merge's far
+  tiers, the refraction meshes left out of the main view) leave their looks in
+  `Model::stray_looks`, so the vertex buffer is the same whichever draws remain. Pulse's and
+  Pure's pinned digests are unchanged.
+- **A stale-span bug on main, fixed here**: `psp2::refraction_only::compact` rebuilt the
+  refraction target group's vertices after the loader named its looks' spans, so 2048's Vineta K
+  target lost its light bits (5,807 pixels at tick 900). `compact` now remaps each span; the
+  track lowers at the top of `Scene::new`, before the shine and caustic copies; the flyer's
+  `rebuild`/`reflect` and the card preview lower before they cut. `encode::lower` asserts in
+  debug builds that every index a draw names lies in its look's span.
 
 **3 landed (2026-12-21), ADR-0123 decision 1's line for a view**, branch `viewpass-3`:
 
@@ -223,3 +283,7 @@ Steam Deck and the S24 (ADR, decision 4). Numbers in brackets are confidence.
 6. ~~**4, size L (45), medium (50).**~~ Landed (2026-12-21), see "4 landed" below.
 
 Steps 5 to 8 of the ADR get no lane until a second backend has a named milestone.
+
+Next: [ADR-0129](../../docs/architecture/adr/0129-adr-0123-step-5-the-frame-as-data-with-stereo-3d.md)
+accepts step 5 with stereo 3D as its milestone (2026-12-21). Next lane: 5a, `FramePlan` in mono;
+take an S24 baseline first, since steps 1a to 4 never got one.

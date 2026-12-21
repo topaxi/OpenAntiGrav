@@ -20,7 +20,7 @@
 //! hash (`diffuse_normal_specular`, 37 paths, `emissive`'s own table of
 //! normal-map samplers) is a different program and is not read here.
 
-use crate::mesh::material::{Glow, GlowSource, Material, Surface, slot_word};
+use crate::mesh::material::{Glow, GlowSource, Material, Surface};
 use std::sync::Arc;
 
 use oag_rcs::{rcsmaterial, rcsmodel};
@@ -55,9 +55,8 @@ pub(super) fn pad_ne(
     model: &rcsmodel::Model,
     variants: &[Option<rcsmaterial::Variant>],
     textures: Textures<'_>,
-    packed: &mut [u32],
+    (packed, slot_looks): (&mut [u32], &mut [Material]),
     table: &mut Vec<Material>,
-    glow: &mut [f32],
     only: Option<&[bool]>,
     report: &mut Report,
 ) -> TextureSlots {
@@ -145,7 +144,7 @@ pub(super) fn pad_ne(
         // programs end `MOV H0.w, <_ne>.w`, so the bloom's gate sees the light
         // bars as the same mask that gates their colour. Read off the program,
         // and only where it is exactly that.
-        if let Some(value) = glow.get_mut(slot)
+        if let Some(look) = slot_looks.get_mut(slot)
             && let oag_rcs::rcsmaterial::fragment::Lane::Texel {
                 unit: lane_unit,
                 channel,
@@ -162,19 +161,21 @@ pub(super) fn pad_ne(
             && scale > 0.0
             && scale < 8.0
         {
-            *value = slot_word::glow_value(&Material::of(Surface::Lit).glowing(Glow::Texel {
+            look.glow = Glow::Texel {
                 source: GlowSource::PadMask,
                 channel,
                 scale,
-            }));
+            };
         }
         if let Some(word) = packed.get_mut(slot) {
             // An object model's `emissive` reading gave the `_ne` picture an additive-second
             // entry of its own; the pad's program does not add it, so it goes before the
             // pad's colour entry takes the index.
             *word &= slots::ROLE_MASK & !slots::ADD_SECOND;
-            *word |= slot_word::roles(&looks);
             *word |= u32::try_from(index + 1).unwrap_or(0) << slots::MATERIAL_SHIFT;
+        }
+        if let Some(look) = slot_looks.get_mut(slot) {
+            look.surface = looks.surface;
         }
         super::census::claim(slot, "pad_ne", super::census::Outcome::Drawn);
         report.pad_ne_bound += 1;

@@ -42,7 +42,7 @@ fn hull() -> Option<mesh::Model> {
 fn the_hulls_vertex_colour_materials_are_factors_and_the_unlit_ones_are_not() {
     let Some(model) = hull() else { return };
     assert!(
-        model.material_colour_factor.iter().any(|&f| f),
+        model.looks.iter().any(|look| look.lighting.colour_factor),
         "no material of feisar_c1 reads VertexColour1 as a factor"
     );
     let marked = model.vertices.iter().filter(|v| v.sun_mask < 0.0).count();

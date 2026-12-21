@@ -64,6 +64,7 @@ mod tests {
         }
         model.indices = vec![0, 1];
         model.draws.push(crate::mesh::DrawCall {
+            look: Default::default(),
             range: 0..2,
             texture: None,
             bounds: crate::mesh::Bounds {

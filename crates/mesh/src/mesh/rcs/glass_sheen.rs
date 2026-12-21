@@ -117,15 +117,22 @@ const RAMP_BIAS: u32 = 0x512f_8e65;
 ///
 /// A material that already has a table entry keeps it and is left without
 /// `c`; none of Talon's Junction's does.
-pub(super) fn bias(model: &rcsmodel::Model, packed: &mut [u32], table: &mut Vec<Material>) {
+pub(super) fn bias(
+    model: &rcsmodel::Model,
+    (packed, looks): (&mut [u32], &[Material]),
+    table: &mut Vec<Material>,
+) {
     for (slot, material) in model.materials.iter().enumerate() {
         let Some(word) = packed.get_mut(slot) else {
             continue;
         };
-        if *word & slots::FACING_RAMP_SHEEN != 0 {
+        let sheen = looks
+            .get(slot)
+            .is_some_and(|look| matches!(look.surface, Surface::FacingRampSheen));
+        if sheen {
             super::census::claim(slot, "glass_sheen", super::census::Outcome::Drawn);
         }
-        if *word & slots::FACING_RAMP_SHEEN == 0 || slots::material_index(*word) != 0 {
+        if !sheen || slots::material_index(*word) != 0 {
             continue;
         }
         let Some(c) = material.parameters.iter().find(|p| p.hash == RAMP_BIAS) else {

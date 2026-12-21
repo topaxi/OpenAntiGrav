@@ -57,7 +57,7 @@
 //! the fragment stage and so does the shader. The fog lerp is the fog the
 //! shader applies after every material (`fogged`), not a second one.
 
-use crate::mesh::material::{Material, Surface, slot_word};
+use crate::mesh::material::{Material, Surface};
 use oag_rcs::rcsmaterial::fragment::{Program, Texel};
 use oag_rcs::{rcsmaterial, rcsmodel};
 
@@ -112,7 +112,7 @@ pub(super) fn light_cone(
     model: &rcsmodel::Model,
     variants: &[Option<rcsmaterial::Variant>],
     textures: Textures<'_>,
-    packed: &mut [u32],
+    (packed, slot_looks): (&mut [u32], &mut [Material]),
     (skins, seconds): (&mut TextureSlots, &mut TextureSlots),
     table: &mut Vec<Material>,
     report: &mut Report,
@@ -187,8 +187,10 @@ pub(super) fn light_cone(
         seconds[slot] = Some(noise);
         if let Some(word) = packed.get_mut(slot) {
             *word &= slots::ROLE_MASK & !slots::ADD_SECOND;
-            *word |= slot_word::roles(&looks);
             *word |= u32::try_from(index + 1).unwrap_or(0) << slots::MATERIAL_SHIFT;
+        }
+        if let Some(look) = slot_looks.get_mut(slot) {
+            look.surface = looks.surface;
         }
         super::census::claim(slot, "light_cone", super::census::Outcome::Drawn);
         report.light_cone_bound += 1;

@@ -31,7 +31,7 @@ use crate::app::hints;
 use crate::app::prepare;
 use crate::app::session::lifecycle::Away;
 use crate::app::session::{Session, Shell};
-use crate::app::stage::Stage;
+use crate::app::stage::{RaceStageArgs, Stage};
 use crate::app::windows;
 
 /// One application handler for both ways in, because there is one window.
@@ -332,29 +332,32 @@ impl App {
             let mut staged = Stage::race(
                 &gpu,
                 loaded,
-                framebuffer.allocation(),
-                self.anisotropy,
-                &self.settings,
-                // **The title's own profile**, and it has to be *this* one
-                // rather than the per-frame value `Session::render_profile`
-                // hands out: `msaa` is baked into every scene pipeline here,
-                // at `race::Scene::new`, and never read again for the life of
-                // the race. Passing a default here left `--race` rasterizing
-                // at one sample whatever the row or `--msaa` said, with the
-                // per-frame rows all correct around it - a half-applied
-                // profile, which reads as "MSAA costs nothing" rather than as
-                // a bug.
-                &render_profile,
-                self.scheme,
-                self.autopilot,
-                self.autopilot_pilot,
-                self.autopilot_skill,
-                // `self.race_options` is this same load's own request - see
-                // `race_launch` in `headless.rs`, the only place that builds
-                // both `self.race` and `self.race_options` together.
-                self.race_options
-                    .as_ref()
-                    .and_then(|options| options.track.as_deref()),
+                RaceStageArgs {
+                    size: framebuffer.allocation(),
+                    anisotropy: self.anisotropy,
+                    settings: &self.settings,
+                    // **The title's own profile**, and it has to be *this* one
+                    // rather than the per-frame value `Session::render_profile`
+                    // hands out: `msaa` is baked into every scene pipeline here,
+                    // at `race::Scene::new`, and never read again for the life of
+                    // the race. Passing a default here left `--race` rasterizing
+                    // at one sample whatever the row or `--msaa` said, with the
+                    // per-frame rows all correct around it - a half-applied
+                    // profile, which reads as "MSAA costs nothing" rather than as
+                    // a bug.
+                    render_profile: &render_profile,
+                    scheme: self.scheme,
+                    autopilot: self.autopilot,
+                    autopilot_pilot: self.autopilot_pilot,
+                    autopilot_skill: self.autopilot_skill,
+                    // `self.race_options` is this same load's own request - see
+                    // `race_launch` in `headless.rs`, the only place that builds
+                    // both `self.race` and `self.race_options` together.
+                    track_entry: self
+                        .race_options
+                        .as_ref()
+                        .and_then(|options| options.track.as_deref()),
+                },
             )?;
             // A direct `--race` is never a campaign launch, so this is the
             // free case: the original driver unless `--ai ours`.

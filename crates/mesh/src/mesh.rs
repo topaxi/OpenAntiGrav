@@ -101,15 +101,6 @@ pub struct Model {
     /// table to read this from. See `mesh::rcs::skin::roles` and
     /// `oag_rcs::rcsmaterial::fragment::Program::specular_exponent`.
     pub material_specular_exponent: Vec<f32>,
-    /// Per material slot: the glow mask its fragment program writes - `>= 0`
-    /// a constant, `< 0` the picture's alpha times `-value` - see
-    /// `mesh::rcs::skin::glow_of` and `mesh_render::GlowMask::StampedByProgram`.
-    /// Empty for every title but Wipeout HD.
-    pub material_glow: Vec<f32>,
-    /// Per material slot: whether its program takes `VertexColour1` as a factor
-    /// on the light rather than a baked light to add - see
-    /// `mesh::rcs::skin::light_inputs`. Empty for every title but Wipeout HD.
-    pub material_colour_factor: Vec<bool>,
     /// Per material slot: whether the material's vertex program writes `1 - v`
     /// into the diffuse coordinate it hands the fragment program, so the build
     /// flips it once per vertex. Read per material off the vertex microcode
@@ -317,6 +308,23 @@ pub struct Model {
     /// stays small. A program of several rows takes consecutive entries. At most
     /// [`rcs::EMISSIVE_LIMIT`] minus one, the slot word's index range.
     pub materials: Vec<material::Material>,
+    /// The whole [`material::Material`]s the draws name by [`DrawCall::look`]: what a vertex's
+    /// role bits, light inputs, glow and colour-factor mode are. Written into the vertices by
+    /// `oag-mesh-render` (`encode::lower`), never by a loader.
+    ///
+    /// For a model with [`Self::material_slots`] (Wipeout HD's), entry `i` is material slot `i`'s,
+    /// and its role and light bits go into that slot's word too.
+    ///
+    /// Not [`Self::materials`]: that list is the glow table, whose entries the slot word's 7-bit
+    /// index names and which only surfaces with a row join. A look is often role or light bits
+    /// alone (ice, a billboard, a weapon look, an unlit 2048 planner) with no row, and a
+    /// vertex can carry a row from `materials` and bits from its look at once. Folding the looks
+    /// into `materials` would add rows, spend the index range and change every digest.
+    pub looks: Vec<material::Material>,
+    /// The looks of draws a pass dropped whose vertices stay in the buffer (a coarser LOD tier,
+    /// [`Self::keep_nearest`]): written in like a draw's, so the vertex buffer is the same
+    /// whichever draws remain.
+    pub stray_looks: Vec<Look>,
     /// The authored `LodGroup`s and which child each node sits under, for the
     /// per-frame switch - see [`LodGroups`]. Empty after
     /// [`Model::keep_nearest`].
@@ -358,6 +366,7 @@ impl Model {
         mesh_count: usize,
     ) -> Self {
         Self {
+            stray_looks: Vec::new(),
             label: label.to_string(),
             vertices,
             indices,
@@ -372,8 +381,6 @@ impl Model {
             sixth_maps: Vec::new(),
             material_slots: Vec::new(),
             material_specular_exponent: Vec::new(),
-            material_glow: Vec::new(),
-            material_colour_factor: Vec::new(),
             material_flip_v: Vec::new(),
             material_quake: Vec::new(),
             light_bounds: Vec::new(),
@@ -408,6 +415,7 @@ impl Model {
             anim_nodes: Vec::new(),
             skin_binds: Vec::new(),
             materials: Vec::new(),
+            looks: Vec::new(),
             lod_groups: LodGroups::default(),
             sun_occlusion_chunks: Vec::new(),
         }
@@ -729,6 +737,7 @@ fn build_class(
     let mut vertices: Vec<GpuVertex> = Vec::new();
     let mut indices: Vec<u32> = Vec::new();
     let mut draws: Vec<DrawCall> = Vec::new();
+    let mut looks: Vec<material::Material> = Vec::new();
     let mut alpha_tested_draws: Vec<DrawCall> = Vec::new();
     let mut transparent_draws: Vec<DrawCall> = Vec::new();
     let mut shine_draws: Vec<DrawCall> = Vec::new();
@@ -931,7 +940,7 @@ fn build_class(
                         sun_mask: 1.0,
                         slots: crate::mesh::slots::batch(&batch),
                         specular_exponent: crate::mesh::DEFAULT_SPECULAR_EXPONENT,
-                        glow: glow::batch_value(&batch, material_texture, &glow_bytes),
+                        glow: 0.0,
                         texcoord2: [if road { ROAD_MARK } else { 0.0 }, 0.0],
                         tangent: 0,
                         depth_bias: f32::from(batch.depth_bias),
@@ -979,6 +988,18 @@ fn build_class(
                         // setter was not read.
                         .map(|c| bounds_matrix.map_or(c, |m| vex::transform_point(&m, c)));
                     let draw = DrawCall {
+                        // The batch's glow, one value for every vertex it emitted.
+                        look: Look::of(
+                            &mut looks,
+                            material::Material::of(material::Surface::Lit).glowing(
+                                material::Glow::Constant(glow::batch_value(
+                                    &batch,
+                                    material_texture,
+                                    &glow_bytes,
+                                )),
+                            ),
+                            base..vertices.len() as u32,
+                        ),
                         writes_depth: batch.blends_by_its_tag(),
                         range: first_index..last_index,
                         texture,
@@ -1085,11 +1106,13 @@ fn build_class(
         .max(0.001);
 
     let mut model = Model {
+        stray_looks: Vec::new(),
         anim_nodes,
         skin_binds: Vec::new(),
         // A PSP or PS2 material selects its textures and never adds one; the
         // additive glow is Wipeout HD's, and `mesh::rcs` fills this in.
         materials: Vec::new(),
+        looks,
         label: label.to_string(),
         vertices,
         indices,
@@ -1110,8 +1133,6 @@ fn build_class(
         sixth_maps: Vec::new(),
         material_slots: Vec::new(),
         material_specular_exponent: Vec::new(),
-        material_glow: Vec::new(),
-        material_colour_factor: Vec::new(),
         material_flip_v: Vec::new(),
         material_quake: Vec::new(),
         light_bounds: Vec::new(),
@@ -1259,7 +1280,7 @@ pub mod material;
 pub use material::{Material, MixedDraw, Reflection, Surface, WeaponLook, ZoneRole};
 
 mod draw_call;
-pub use draw_call::{Bounds, DrawCall};
+pub use draw_call::{Bounds, DrawCall, Look};
 
 mod model_texture;
 #[cfg(not(target_arch = "wasm32"))]
@@ -1311,6 +1332,7 @@ mod tests {
     #[test]
     fn from_draws_places_each_argument_and_leaves_the_rest_empty() {
         let draw = DrawCall {
+            look: Default::default(),
             writes_depth: false,
             moving: false,
             blend: None,
