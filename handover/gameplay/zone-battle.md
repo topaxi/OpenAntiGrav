@@ -48,11 +48,19 @@ and replay carriage of the cell target. Test: `zone_battle_ground_truth.rs`.
   `load/audio.rs`; whether mode 13 posts them on 2048 is unread.
 - The HD gantry boards for Zone Battle: `hd-gantry-zone-battle-detonator-boards-are-not-wired.md`.
 
+**Checked live 2026-12-21** (`zone-battle-capture-2`, `rpcs3-capture.md`, "A second
+look, with the state read from memory"): absorb, partial boost (`frac^2 * 8`), barrier
+hit (-40 energy, -1020 bar, 1.0 s slow on held throttle), count-down (240 s then 1 per 5.0
+s), win on the live target (tie-break not exercised) and death all match the law. For the wire: a fresh barrier sits about 5.2
+units behind the craft and **follows it for 0.5 s**, then stays put; a consumed one holds
+its pool slot about 1 s.
+
 **Still unread:**
 - `craft+0x6960`, which turns a wall hit into a barrier-sized hit.
 - The global `0x009389b4` that gates the human barrier-hit bar loss.
 - `Zone_UpdateCraftClass` (`0x0006c600`) is Zone Battle's spend function. Rename it together
   with `crates/title/src/race/announcer.rs` and the five docs that cite it.
+- A shielded craft passing a barrier (the law says it stays): not seen live.
 
 ## Next Steps
 
@@ -64,4 +72,6 @@ and replay carriage of the cell target. Test: `zone_battle_ground_truth.rs`.
    HUD models.
 3. **ZONE TARGET row.** Copy the `TARGET` row's plumbing: `score_targets` becomes a second
    slider read off `NitroTarget`, then `Options::zone_battle_target`.
+3. **Capture (cheap).** A shielded pass through a barrier (absorb, then drive into
+   one within 5 s).
 4. **End board.** ZONE and PERFECT columns off `ZoneBattle::racers`.
