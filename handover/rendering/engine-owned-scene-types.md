@@ -35,6 +35,28 @@ The decision, the sketch and the proof rules are in
 
 ## Next Steps
 
+**Deck frame time, steps 1a to 4 plus the row half (2026-12-21): flat.** Base `c284286cd6` (before
+1a) against `a7fc1dab47` (1a, 1b, the split, 2a, 2b, 3, 4 and `Model` holding `Material`s; the
+slot-word half is not in it). Release builds in the bookworm container (`-C target-cpu=znver2`), on the
+Deck through `~/oag-perf/adr0123/` (the `batch2` harness: a short warm-up per case, then three
+rounds of headless gamescope, `--seed 1 --autopilot --no-audio --frame-log --render-scale 100`,
+26 s, first 6 frame-log lines dropped, n = 19 per run). Median of three rounds, `total` ms per frame:
+
+| case | 800p base / new | 1080p base / new | 4K base / new |
+| --- | --- | --- | --- |
+| Pure 1v | 3.597 / 3.615 | 4.645 / 4.645 | 5.642 / 5.641 |
+| Pure 2v | 5.166 / 5.191 | 6.247 / 6.267 | 7.792 / 7.900 |
+| Pulse 1v | 3.963 / 3.963 | 5.411 / 5.409 | 6.633 / 6.723 |
+| Pulse 2v | 6.366 / 6.344 | 7.938 / 7.928 | 10.877 / 10.909 |
+| HD 1v | 6.629 / 6.576 | 7.518 / 7.501 | 10.316 / 10.376 |
+| HD 2v | 10.582 / 10.445 | 11.229 / 11.275 | 16.188 / 16.260 |
+
+Every cell is within 1.5 %, and fps and p99 move by less than the rounds differ. The one direction
+that held in all three rounds is Pure 2v at 4K, where new is 0.03 to 0.16 ms slower (7.746, 7.792,
+7.823 against 7.907, 7.900, 7.849). Pulse 1v at 4K was +0.09 ms in two rounds and -0.03 ms in the
+third. The raw output is `data/bench/deck-adr0123/all.out`, which is not tracked. **Still owed:** the
+S24, and a Deck run of the slot-word half once its stale-span fix lands.
+
 **1b landed (2026-12-20)**, the numbers for the 2a decision:
 
 - `rg -c wgpu crates/mesh/src/mesh/ crates/mesh/src/mesh.rs`: 27 lines in 8 files (18 code references)
