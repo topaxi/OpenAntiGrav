@@ -16,19 +16,19 @@ Two builds matter, and they differ:
 
 ## Summary for `FramePlan`
 
-| Question | Answer | Confidence |
-| --- | --- | --- |
-| Output | 720p frame packing, `CELL_VIDEO_OUT_RESOLUTION_720_3D_FRAME_PACKING` (`0x81`): two 1280x720 eyes in one 1280x1470 buffer | 90 |
-| Switch | Options row `3D Mode` (default off) plus `3D Power` slider, added by update 02.30; needs a 3D display at 720p | 85 |
-| Scene update | once per frame, before both eyes | 74 |
-| Scene build and draw | per eye: the draw list is rebuilt and flushed twice | 74 |
-| Second eye | built and flushed with `g_GamePaused` forced to 1, so nothing advances twice | 74 |
-| Eye law | parallel cameras: view x offset +-A and projection `m02` image shift +-B (asymmetric frustum, not toe-in) | 74 |
-| Defaults (02.00 data) | A = 0.1, B = 0.045, from sliders 10 x 0.01 and 45 x 0.001 | 80 |
-| Measured far-field disparity (02.51) | about 51 px of 1280 between the eyes, uncrossed | 85 |
-| HUD and front-end text | zero parallax: same x in both eyes | 85 |
-| Shadows, water reflection, probes, bloom per eye or shared | unread; no pass reads the eye index, so all queued passes likely run per eye | 55 |
-| Per-eye render resolution and frame rate | unread | - |
+| Question | Answer | Confidence | Read from |
+| --- | --- | --- | --- |
+| Output | 720p frame packing, `CELL_VIDEO_OUT_RESOLUTION_720_3D_FRAME_PACKING` (`0x81`): two 1280x720 eyes in one 1280x1470 buffer | 90 | 02.51, RPCS3 log |
+| Switch | Options row `3D Mode` (default off) plus `3D Power` slider, added by update 02.30; needs a 3D display at 720p | 85 | 02.30/02.51 XML; 02.51 RPCS3 log |
+| Scene update | once per frame, before both eyes | 74 | 02.00, Ghidra |
+| Scene build and draw | per eye: the draw list is rebuilt and flushed twice | 74 | 02.00, Ghidra |
+| Second eye | built and flushed with `g_GamePaused` forced to 1, so nothing advances twice | 74 | 02.00, Ghidra |
+| Eye law | parallel cameras: view x offset +-A and projection `m02` image shift +-B (asymmetric frustum, not toe-in) | 74 | 02.00, Ghidra (two sites) |
+| Defaults (02.00 data) | A = 0.1, B = 0.045, from sliders 10 x 0.01 and 45 x 0.001 | 80 | 02.00 XML and statics |
+| Measured far-field disparity (02.51) | about 51 px of 1280 between the eyes, uncrossed | 85 | 02.51, RPCS3 grabs |
+| HUD and front-end text | zero parallax: same x in both eyes | 85 | 02.51, RPCS3 grabs (OU and SBS) |
+| Shadows, water reflection, probes, bloom per eye or shared | unread; no pass reads the eye index, so all queued passes likely run per eye | 55 | 02.00, Ghidra; runtime count not obtained |
+| Per-eye render resolution and frame rate | unread | - | needs 02.51 in Ghidra |
 
 ## The switch
 
@@ -138,6 +138,22 @@ flip runs once per two eyes is also unread: `Gcm_Flip` (`0x005cb7b8`) is
 called from `0x005ccee8` and `0x0063b180`, `Render_FinishFrame` from
 `0x003bf310` and trampoline `0x00676298`; neither chain was followed to the
 present loop.
+
+**Runtime count attempted, not obtained (2026-12-21).** Plan: 02.00 under
+`rpcs3-drive.py --interpreter serve`, the demo race, `g_StereoEnabled` written
+to 1 over GDB, and `Z0` breakpoints on the scene update (`0x000118f0`), the
+per-eye build (`0x000115b0`) and the three shadow passes
+(`Shadow_RenderModelShadowMaps` `0x003ed810`, `Shadow_RenderShipSunOcclusionMaps`
+`0x003f0950`, `Shadow_DrawOccluderStencilVolumes` `0x003e6918`; all three run
+from job thunks, `Job_RenderShips_Run` among them), counted per scene update
+with the eye index read at each stop. On both boots the GDB proxy's first
+interrupt timed out after the demo race had loaded with the stub attached, and
+the proxy died; this is the stub fragility `docs/reverse-engineering/rpcs3-debugger.md`
+records (about one stop per restore). Next recipe: the same breakpoints one at a
+time from a save state restored with `--interpreter`, one stop each, reading
+the eye index at the stop (a hit with eye 1 proves that pass runs for the
+second eye); or an RSX frame capture counting shadow-target surface binds
+between two flips.
 
 ## The eye law
 
