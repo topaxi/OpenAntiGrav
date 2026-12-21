@@ -253,6 +253,39 @@ elements read A through `Render_GetEyeShiftWorld` (`0x003de240`): the
 world-to-screen helper `0x00083f48`, `Hud_UpdateMissileSight` and
 `Hud_UpdateLeachBeamSight` (74), so target sights follow the object's depth.
 
+## The law lane 5b implements
+
+Maintainer decision, 2026-12-21: HD/Fury uses **02.51's law**, not 02.00's
+B = 0.045, which stays recorded as that build's development value. This
+supersedes ADR-0129's earlier "Default B is 0.045" setting (the ADR now says
+the same). Per camera kind, each frame:
+
+```text
+p  = 3D Power / 100                  ; option 0..100
+s  = min(1, 1950 / screen_width_mm)
+A  = s * min(1, max(0, 4p/3)) * base_a        ; view x offset, +A left eye
+B  = s * min(1, max(0, p)) * (65/900) * base_b ; projection shift, image left for the left eye
+```
+
+| Camera | base_a | base_b | A at 100 % | B at 100 % | Confidence |
+| --- | --- | --- | --- | --- | --- |
+| Race camera and world-to-screen (mode 2) | 0.12 | 0.5625 | 0.12 | 0.040625 | 84 (B checked against the capture, 86) |
+| Front-end backdrop (mode 1) | 0.01 | 0.2 | 0.01 | 0.014444 | 80 (mode by call site; values from the static block) |
+| Mode 0, `FUN_000f5d54`, caller unidentified | 0.01 | 0.2 | 0.01 | 0.014444 | 72 (values read; which camera it serves unknown) |
+| HUD and flat 2D | 0 | 0 | 0 | 0 | 85 |
+
+Evidence: [02.51's eye law](#0251s-eye-law-read-2026-12-21). Signs (74) as
+written there.
+
+**Screen width on a desktop (chosen, not measured).** The original asks the
+PS3 through `cellVideoOutGetScreenSize` and falls back to 900 mm. A desktop
+has no such call. We use the original's own fallback, 900 mm, unless the
+player sets a screen size in inches, converted as the original does
+(`25.4 * sqrt(inches^2 / (1 + (9/16)^2))`, 16:9). Any width up to 1950 mm
+(about 88 inches) gives s = 1, so the default matches every monitor and
+almost every TV; the setting matters only on a projector or a very large
+screen.
+
 ## 02.51's eye law (read 2026-12-21)
 
 Read in `/hdfury/EBOOT-ps3-hdfury-eu-0251` (TOC `0x00727408`; a second TOC at

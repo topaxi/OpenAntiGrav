@@ -113,8 +113,16 @@ in their executables and front-end data.
 ## Next Steps
 
 Next: [ADR-0129](../../docs/architecture/adr/0129-adr-0123-step-5-the-frame-as-data-with-stereo-3d.md)
-(**Accepted** 2026-12-21: B 0.045, side-by-side default, own rows on HD before 02.30) puts the
+(**Accepted** 2026-12-21: side-by-side default, own rows on HD before 02.30) puts the
 steps below into `FramePlan` lanes 5a to 5e; 5a first.
+
+**HD's law is 02.51's (maintainer, 2026-12-21), superseding B = 0.045.** Lane 5b
+implements `docs/rendering/stereo.md`, "The law lane 5b implements": per-camera
+(A, B) pairs scaled by `3D Power` and `min(1, 1950 / screen width mm)`. Race
+camera A 0.12, B 0.040625 at 100 % (84); front-end backdrop A 0.01, B 0.014444
+(80); mode 0 (`FUN_000f5d54`, unidentified) A 0.01, B 0.014444 (72); HUD 0.
+Desktop screen width (chosen): 900 mm, the original's fallback, or a
+player-set size in inches.
 
 1. Multi-view camera plus anaglyph output, honouring constraints 1-4. About a
    day; testable on any screen.

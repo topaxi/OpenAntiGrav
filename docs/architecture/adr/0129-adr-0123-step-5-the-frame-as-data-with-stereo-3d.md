@@ -27,9 +27,10 @@ HD/Fury shipped stereoscopic 3D, so the law is measured and not invented. Eviden
 | The scene updates once per frame, before both eyes | 74 | 02.00 |
 | Each eye rebuilds and flushes the whole draw list, the second with the game forced to paused | 74 | 02.00 |
 | Parallel cameras: view x offset +-A and projection `m02` shift +-B, not toe-in. Zero parallax at `-z = m00 * A / B` | 74 | 02.00, two sites |
-| A = 0.1, B = 0.045 | 80 | 02.00 data |
-| About 51 px of 1280 far-field disparity, uncrossed | 85 | 02.51 grabs |
-| Effective B near 0.040 at `3D Power` 100 %, derived from the row above | 60 | 02.51 grabs |
+| 02.00: A = 0.1, B = 0.045, a development value the shipped mode replaced | 80 | 02.00 data |
+| 02.51: per-camera (A, B) pairs scaled by `3D Power` and `min(1, 1950 / screen width mm)`; race camera A 0.12, B 0.040625 at 100 % | 84 | 02.51 Ghidra, RPCS3 memory read |
+| About 51 px of 1280 far-field disparity, uncrossed; 02.51's law predicts 52 | 86 | 02.51 grabs |
+| Each eye's scene target is 1280x720; one display swap per 3D frame, so both eyes run at the game's frame rate | 88 | 02.51, RPCS3 memory read |
 | Flat HUD and front-end text at zero parallax | 85 | 02.51 grabs |
 | Missile and Leach sights project with the eye offset | 74 | 02.00 |
 | No pass is shown to branch on the eye; which passes run per eye is unread | 55 | 02.00 |
@@ -98,8 +99,9 @@ Off by default. An eye order switch is offered, as HD 02.00's `3D Eye Order` set
 In the half-size modes each eye keeps the full picture's field of view and is squeezed into its
 half (chosen): the narrow-view widening of split screen does not apply.
 
-**HD/Fury** gets the measured law, with its rows `3D Mode` and `3D Power`. How `3D Power` scales A
-and B is unread, so a linear scale with 100 % at the default is chosen.
+**HD/Fury** gets 02.51's measured law, with its rows `3D Mode` and `3D Power`
+([stereo.md, "The law lane 5b implements"](../../rendering/stereo.md#the-law-lane-5b-implements)).
+The screen width a desktop feeds it is chosen, not measured.
 
 **Pulse, Pure and 2048** ship no stereo 3D, and **Omega** ships no 3D TV mode (its PS VR path is
 untraced). There it is an opt-in departure of
@@ -147,17 +149,19 @@ Sizes are the handover scale (S, M half a day, L a day), with a confidence. They
 
 - **Which passes HD runs per eye.** A 02.00 read under RPCS3 (one breakpoint per restored save
   state) or a capture of one 3D frame. It does not block any lane, since per eye is the default.
-- **Three 02.51 reads:** how `3D Power` scales A and B, the per-eye scene resolution, and the frame
-  rate. They need a decrypted 02.51 ELF from the maintainer, since the project decrypts nothing
-  ([legal.md](../../overview/legal.md#no-circumvention)).
+- **Three 02.51 reads: done (2026-12-21).** `3D Power` scales B linearly and A as `min(1, 4p/3)`,
+  with a screen-width factor (84); each eye draws at 1280x720 (88); the display swaps once per 3D
+  frame (88). Still open on 02.51: the mode-0 camera `FUN_000f5d54`. Evidence:
+  [stereo.md](../../rendering/stereo.md#0251s-eye-law-read-2026-12-21).
 - **Stereo with split screen.** HD's present loop takes split screen and stereo as separate
   branches. The first lanes refuse the combination; the plan's list of views does not forbid it
   later.
 
 ## Settled on acceptance
 
-- **Default B is 0.045**, the value in the disc's data (80). The 0.040 derived from 02.51 grabs
-  (60) stays a check for lane 5d.
+- **HD uses 02.51's law** (maintainer, 2026-12-21): per-camera (A, B) pairs scaled by `3D Power`
+  and `min(1, 1950 / screen width mm)`; the race camera is A 0.12, B 0.040625 at 100 % (84).
+  02.00's B = 0.045 is kept only as that build's development value.
 - **The desktop default output mode is side-by-side** (ours, chosen). Frame-packed, top-bottom and
   anaglyph are offered beside it.
 - **HD without update 02.30 gets our own `3D Mode` and `3D Power` rows**, with `string_id`s,
@@ -182,5 +186,5 @@ views, and VR a second source for it.
 - Lane 5a adds nothing a player sees.
 - Per eye by default draws nearly the whole frame twice. The cost is not measured.
 - Per-eye targets and histories cost video memory.
-- The defaults for four titles are ours, and HD's strength scale is ours until 02.51 is read.
+- The defaults for four titles are ours; HD's law is 02.51's, and only the screen width a desktop feeds it is ours.
 - wgpu references mostly remain: this is still not "wgpu behind an interface".
