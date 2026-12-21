@@ -84,6 +84,12 @@ cues removed starts on ticks 571, 871, 1171, 1470 (the wave, raised on 1471), 20
 and RMS about `0.40` over the first half second, well above the engine there. Nothing was compared with the
 original by ear.
 
+**Open: a wave at the race's start.** `Zone_InitStageState` (`0x81044202`) zeroes the current stage word
+`0x816c6bac` (decompile, 2026-12-21), and the grid at zone 0 is already on stage 1
+([2048-zone-frame.md](2048-zone-frame.md)), so the first `Zone_UpdateStage` that sees the racer should start
+a wave and post `ZONE_Wave`, probably under the loading card. Ours posts none and draws none. Whether it is
+heard wants a capture of the original that times the post.
+
 **Omega: checked, applies, not wired.** Its stage update posts both names
 ([zone-speed-class-ladder.md](../ghidra/functions/ps4-omega-eu/zone-speed-class-ladder.md)), but Omega's
 race has no `zone_transition` law and whether its Wwise banks hold either event is unread.
