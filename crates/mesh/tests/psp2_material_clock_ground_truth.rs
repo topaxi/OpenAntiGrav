@@ -157,9 +157,11 @@ fn cathedrals_scanline_sheets_scroll_at_their_authored_time_scaler() {
 /// material authors (read here by name, not through the mesh crate's table).
 struct Family {
     stem: &'static str,
-    /// `(u, v)` rate per second and the `v` scale, from the material.
-    law: fn(&dyn Fn(&str) -> f32) -> ([f32; 2], f32),
+    law: LawOf,
 }
+
+/// `(u, v)` rate per second and the `v` scale, read from the material.
+type LawOf = fn(&dyn Fn(&str) -> f32) -> ([f32; 2], f32);
 
 fn check_families(archive: &str, entry: &str, families: &[Family]) {
     let Some((model, decoded)) = build_from(archive, entry) else {
@@ -262,7 +264,7 @@ fn moa_thermas_signs_and_strips_play_the_clocks_their_programs_add() {
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
 fn talons_junctions_traffic_and_stripes_run_in_u_at_time_mult() {
-    let time_mult: fn(&dyn Fn(&str) -> f32) -> ([f32; 2], f32) = |p| ([p("Time_Mult"), 0.0], 1.0);
+    let time_mult: LawOf = |p| ([p("Time_Mult"), 0.0], 1.0);
     check_families(
         DLC2,
         "data/art/published/DLC1/environments/talons_junction/track.rcsmodel",
