@@ -239,6 +239,7 @@ pub const TOUCH: &oag_title::TouchFrontEnd = &oag_title::TouchFrontEnd {
         scale: (4, 2),
         bias: (55, 25),
         group_offsets: &[(0, 0)],
+        odd_column_drop: 0,
     },
     // 2048's button classes: the events carry the same `M_BUTTONSHAPE` values
     // (`omega_2048_map_ground_truth`).

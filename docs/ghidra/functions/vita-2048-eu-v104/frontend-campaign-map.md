@@ -408,6 +408,29 @@ the base tier keeps no cached position. Every use recomputes the event's lattice
 through the canvas camera; the tile is six painted cells of the canvas. `m_canvasTweak` is a nudge
 in cells, as guessed; `m_buttonShape` was not needed for the position.
 
+## The odd-column row (2026-12-21, confidence 92)
+
+After the scale, bias and per-grid offset, both tier functions add **one row to a node whose authored `x` is odd**:
+`ldr r0, [r6, #0x168]; add r1, r0, r0, lsr #31; asrs #1; lsls #1; subs r0, r0, r1; beq; adds r7, #1` at
+`0x810f839a..0x810f83aa` (HD) and `0x810f5224..0x810f5234` (Fury), the same instructions in both, read with a Thumb
+disassembly of the v1.04 `eboot.elf`. `r7` is the row the button stores at `+0x20`; `+0x24/+0x28` are 3 and 2, the
+base hexagon's six cells. All sixteen grid offsets have an even coordinate sum, so with this row every node has
+`col + row` even: a hexagon centred on a lattice vertex, and neighbouring columns 3 units apart interlock as a
+honeycomb.
+
+**On screen** (Vita3K v0.2.1, EU v1.04, both packs, 960x544, a fresh campaign; the HD map on two boots, the Fury map on one): the flat top
+edge of a face is 62 to 64 px (ours 63), so the face is about 120 px wide; adjacent columns are 91 px apart and
+offset 47 px (half a face), same-column nodes 95 px apart. Width over column pitch is 1.31, over same-column
+pitch 1.25, the same in ours before and after. Uplift (`grid0`)
+face centres: (329.5, 437) (420.5, 390) (514.5, 344) (509, 437) (599.5, 390) (693.5, 344); Blitzed (`grid8`):
+(514, 296) (507.5, 390) (599.5, 343) (595.5, 437) (693, 296) (686.5, 390) (682, 485). Ours before had the
+same width and pitch with no offset, so neighbours overlapped. Wired as `oag_title::NodeMap::odd_column_drop`
+(1 for the downloadable campaigns, 0 for the native map, whose 4-column step keeps every cell even); pinned by
+`the_first_grid_of_each_campaign_is_the_originals_honeycomb` and `every_downloadable_node_is_centred_on_a_lattice_vertex`.
+
+**Omega: checked, differs.** Omega reaches HD's and Fury's campaigns through HD's `PI001` list front end, not
+through this map ([omega-frontend.md](../../../formats/omega-frontend.md)), so it has no node to drop a row.
+
 ## A tap on a mode tile leaves on one tap (measured 2026-10-26, confidence 90)
 
 Vita3K v0.2.1 4095, EU `PCSF00007` v1.04 with both packs mounted, a

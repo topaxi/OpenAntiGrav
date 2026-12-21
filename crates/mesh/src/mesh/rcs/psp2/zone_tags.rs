@@ -22,3 +22,9 @@ pub const ZONE_GROWING_ALPHA: f32 = 10.0;
 /// (`Uv1_Uv2`'s first half), which picks the bar (the texel column, 0 to 15, 17 for the
 /// background strip) and the height in it.
 pub const ZONE_EQ_ALPHA: f32 = 11.0;
+
+/// Added to a fin vertex's `texcoord2.y` (the dataset's height ramp, `0..=1`): the shader treats
+/// a vertex at or above it as a fin and lifts it by the growing front (`mesh::Model`'s
+/// additive fin draws, `docs/rendering/2048-zone-growing.md`, "The fins"). No other 2048 lane
+/// writes a `texcoord2.y` this high on a Zone circuit.
+pub const ZONE_FIN_LANE: f32 = 16.0;

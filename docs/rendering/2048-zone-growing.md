@@ -14,7 +14,9 @@ the `trackZone` model ours draws, and only the road, the hills and the sky compa
 
 `Environment_Load` (`0x8102f5d8`) sets bit `0x1` on every mesh instance whose name contains `wohdtrack`,
 in any case. Those draw with the technique `ZoneTrack2048`, the rest with `ZoneScene2048`
-(`fc01_dummy.rcsmaterial`, fragment programs #35 and #33):
+(`fc01_dummy.rcsmaterial`, fragment programs #35 and #33; the file's technique table names the
+second slot `ZoneMode2048`,
+[2048-material-params.md](../formats/2048-material-params.md), "The Zone screens"):
 
 ```text
 u     = zoneGrowingTexture(uv * zoneGrowingTextureScale).r
@@ -59,14 +61,59 @@ everything nearer than the front, texel 31 everything past it; the front is 100 
 - The thirteen textures `data/Tex/zone2048_GrowingTexture_NN.gxt` (`0x81043b1c`) roughen the front's edge.
   At rest the texture moves nothing, since both ends of the ramp are one colour.
 
-## The fins (read, not drawn)
+## The fins (drawn; the front's parameters chosen)
 
 `Environment_Load` sets bit `0x800` on every instance whose name contains `shellgeometry`: quads standing on
-the scenery (1,317 submeshes on Altima), drawn with `ZoneFin2048`. The vertex program raises them by
-`amplitude * b * distance * 0.005 * (1 - y)` and the fragment program adds `(y * b)^2`, with `b` the front's
-strength at the vertex, so they show **only where a wave's front passes** and draw nothing at rest
-(confidence 75, read from the programs alone). Ours hides them. Wiring them needs an additive vertex-displaced batch fed by the same front; the
-arrays are `user_zone2048_dataset`'s.
+the scenery (1,317 submeshes on Altima), drawn with `ZoneFin2048` over each material's own colour. Read from
+the vertex program of `zonefc06_colour_emissive_scalar_01` (program #32, the `world` permutation; #60 is
+the same with the model baked and #87 adds the Quake) and its fragment program #33, by
+`scripts/vita-usse.py disasm` (confidence 85, the listing read instruction by instruction):
+
+```text
+d    = distance(world position, eyePositionWorldSpace)      the camera, before the rise
+b    = 1 - min(1, abs(d - P.y) * P.z)                       a tent round the front's radius
+rise = P.x * P.w * b * d * (1 - y) - lift
+out  = world position + world normal * rise                 (the normal is not renormalised)
+fog  = min(c, exp2(-(density * clip depth)^2 * k))          scales the add; no fog colour is mixed in
+frag = lit colour * (y * b)^2, alpha 0                      added to the frame
+```
+
+`P` is the uniform `zoneFinDisplaceParams`, all four lanes read from it (`sa36` to `sa39`; #32's three
+literals are a fog constant and two ones, so the `0.005` of the first reading is not a literal); `y` and `lift` are lanes of the per-vertex `user_zone2048_dataset`: three
+`f32` at `+16` (stride 36) or `+20` (stride 32), `(lift, y, 0)`. The fragment light is the material's own
+(`Zone_Colour * (ambient + sun * max(N.L, 0)) + emissive * Zone_Colour`). A fin is a quad whose far edge
+(`y = 0`) carries the lift, `10` on Altima's, and sits **that far along its normal from the near edge**: at
+rest the rise is `-lift` and the quad folds flat onto its near edge, so a fin draws nothing at rest by its
+shape as well as by `(y * b)^2`, and stands up only where `amplitude * scale * b * d` passes the lift.
+
+**Ours** (`crates/mesh/src/mesh/rcs/psp2/road.rs`, `crates/mesh-render/shaders/zone.wesl`'s `zone_fin`):
+`oag_rcs` decodes the dataset, the loader marks a fin vertex with `texcoord2 = (lift, 16 + y)`
+(`zone_tags::ZONE_FIN_LANE`), and the fin submeshes are routed into the blended list as additive draws that
+write no depth (no shadow, prepass or glow stamp reaches the list). The vertex shader lifts them from
+`scene.zone.fin` (`Zone::fin`, written each frame from `zone_growing::Front`) and hands `y * b` on; the
+fragment adds `lit * (y * b)^2` times the fog's clear fraction.
+
+**Chosen, not measured:** `P`. The program takes `P.x` (amplitude), `P.y` (radius), `P.z` (one over the
+tent's half width) and `P.w` from `zoneFinDisplaceParams`, whose writer is not read (Ghidra was not up for
+this lane; the next step is the write beside `zoneGrowingTextureFactors` in `Zone_UpdateStage`,
+`0x81044a4a`'s tail). Ours uses `P.y` = the front's radius, a half width of 100 (the front's width), `P.w =
+0.005`, and an amplitude of `20` times what is left of the front's first 1,000 units (a pulse's own
+`strength`; a wave's falls the same way), zero at rest with the radius far away. The amplitude is the one
+that matters: below `lift / (0.005 * d)` a fin stays folded. A pulse or a wave far from the craft sets the
+height, so amplitude 20 stands a fin about 6 units at 200 units out.
+
+Checked against Omega: **checked, applies, not wired.** Omega's executable carries the uniform name
+`zoneFinDisplaceParams` (`eboot.bin`, file offset `0x82fb01`, one string) and its own `Environment_Load` page lists the
+same name-to-bit loop for `wohdsecondaryfog`, but a plain string search finds neither `shellgeometry` nor
+`wohdtrack` in it (so where it holds those names is unread), and ours passes its `trackZone` over, so no
+fin loads there. Its programs are recompiled and unread.
+
+Seen (`oag-game ... --race --mode zone --autopilot`, Altima, 1440x816): at rest (tick 120) the frame is
+**pixel-identical** to the build without this change. The first stage wave starts near tick 1470 (zone 2);
+at tick 1560 (front 118 units) the buildings' window rows and wall tops ahead stand out as streaks, localised
+to the front's distance (487,526 pixels differ from the build without fins, bloom included). At ticks 1620
+and 1680 (321 and 625 units) the tunnel's scenery carries the glow of the same fins farther off. There is
+no frame of the original to set beside them.
 
 Also unread: the sparks' white streaks beside the craft in the z2 and z7 originals.
 

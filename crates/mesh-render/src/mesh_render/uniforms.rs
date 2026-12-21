@@ -706,6 +706,10 @@ pub struct Zone {
     /// `.y` the background's, and the sixteen band levels in `0.0..=1.0` in 7 to 10, band `b`
     /// in lane `b % 4` of entry `7 + b / 4`. All zero outside a native 2048 Zone race.
     pub eq: [[f32; 4]; 11],
+    /// What lifts a 2048 fin ([`oag_mesh::mesh::rcs::psp2::zone_tags::ZONE_FIN_LANE`]): the
+    /// amplitude, the front's radius, one over its half width and the rise's scale. All zero where
+    /// no front runs (`docs/rendering/2048-zone-growing.md`, "The fins").
+    pub fin: [f32; 4],
 }
 
 impl Zone {
@@ -1094,7 +1098,8 @@ impl Scene {
 }
 
 const _: () = assert!(
-    std::mem::size_of::<Zone>() == 224 + 32 + 4 * 17 * 16 + 8 * 16 + 3 * 16 + 65 * 16 + 11 * 16,
+    std::mem::size_of::<Zone>()
+        == 224 + 32 + 4 * 17 * 16 + 8 * 16 + 3 * 16 + 65 * 16 + 11 * 16 + 16,
     "shaders/types.wesl's Zone is two vec4s, four three-vec4 sets, two vec4s, four 17-vec4 ramps, eight stage colours, three lights, two 32-vec4 palettes and their factors"
 );
 const _: () = assert!(

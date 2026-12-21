@@ -325,8 +325,10 @@ pub(super) fn is_sign_glow(material: &psp2::material::Material) -> bool {
 
 /// Whether a Vita material is an unlit emissive surface (`fc01_emissive_simple`,
 /// `fc01_video_emissive`, `fc01_emissive_Alpha_EmisTint`,
-/// `fc01_effects_vscroll_emissive_alpha_glow`, `2048_Ship_Lights` or `videoscreen_*`) whose
-/// fragment program skips ambient and sun.
+/// `fc01_effects_vscroll_emissive_alpha_glow`, `2048_Ship_Lights`, `videoscreen_*` or
+/// `zonefc01_video_emissive`) whose fragment program skips ambient and sun. The Zone screen's
+/// `ZoneMode2048` program is the race screen's word for word
+/// (`docs/formats/2048-material-params.md`, "The Zone screens").
 pub(super) fn is_vita_unlit_emissive(material: &psp2::material::Material) -> bool {
     let Some(file) = material.name.rsplit(['/', '\\']).next() else {
         return false;
@@ -334,6 +336,7 @@ pub(super) fn is_vita_unlit_emissive(material: &psp2::material::Material) -> boo
     let lower = file.to_ascii_lowercase();
     lower == "fc01_emissive_simple.rcsmaterial"
         || lower == "fc01_video_emissive.rcsmaterial"
+        || lower == "zonefc01_video_emissive.rcsmaterial"
         || lower == "fc01_emissive_alpha_emistint.rcsmaterial"
         || lower == "2048_ship_lights.rcsmaterial"
         || lower == "fc01_effects_vscroll_emissive_alpha_glow.rcsmaterial"
@@ -363,6 +366,19 @@ mod tests {
             samplers: Vec::new(),
             state: Some(124),
         }
+    }
+
+    #[test]
+    fn a_zone_circuits_screen_is_unlit_like_the_race_screen() {
+        let screen = Material {
+            name: "data/art/published/environments/shared/objectlibrary/materials/ZoneMaterials/\
+                   zonefc01_video_emissive.rcsmaterial"
+                .to_string(),
+            ..material("", &[])
+        };
+        assert!(is_vita_unlit_emissive(&screen));
+        let lambert = material("zonefc06_lambert_emissive.rcsmaterial", &[]);
+        assert!(!is_vita_unlit_emissive(&lambert));
     }
 
     #[test]
