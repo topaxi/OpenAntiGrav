@@ -208,10 +208,7 @@ fn a_recorded_race_is_watched_and_a_mismatch_is_shown() {
         replay.header.started_unix_ms.expect("a start time"),
         replay.header.ended_unix_ms.expect("an end time"),
     );
-    assert!(
-        start >= launched,
-        "started {start}, the game at {launched}"
-    );
+    assert!(start >= launched, "started {start}, the game at {launched}");
     assert!(start <= end, "{start} to {end}");
 
     // 2. One tick of the throttle is flipped, and the file written back as the newest.
