@@ -1277,7 +1277,17 @@ impl SimRace {
     /// The player's own race position, `1`-based.
     #[must_use]
     pub fn player_place(&self) -> u8 {
-        self.places()[self.player_slot()]
+        self.board_places()[self.player_slot()]
+    }
+
+    /// The places the results board, the HUD's place and a campaign medal read: a Zone Battle's
+    /// standings by zone, every other mode's [`Self::places`] by track position. The drivers keep
+    /// reading the track order.
+    #[must_use]
+    pub fn board_places(&self) -> [u8; MAX_SHIPS] {
+        self.sim
+            .zone_battle_places()
+            .unwrap_or_else(|| self.places())
     }
 }
 

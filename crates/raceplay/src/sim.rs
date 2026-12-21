@@ -804,9 +804,6 @@ impl RaceSim {
     /// HUD, the results and a mod's observation read. Everyone is first on a track with
     /// no closed ring.
     pub(super) fn places(&self) -> [u8; oag_gameplay::MAX_SHIPS] {
-        if let Some(places) = self.zone_battle_places() {
-            return places;
-        }
         let Some(course) = &self.course else {
             return [1; oag_gameplay::MAX_SHIPS];
         };

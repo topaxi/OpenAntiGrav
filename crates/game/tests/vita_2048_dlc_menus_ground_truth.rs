@@ -513,7 +513,7 @@ fn a_node_is_closed_by_an_unearned_grid_and_every_mode_races() {
     assert!(closed(false, &shut), "{shut} waits on points not earned");
     assert!(!closed(true, &shut), "--unlock-all opens it");
 
-    // Zone Battle was the last mode a cell named that this build could not race.
+    // Every mode a cell names races, Zone Battle included.
     assert_eq!(named(&|_, cell| campaigns.plan(cell).is_err()), None);
 }
 
