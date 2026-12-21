@@ -26,7 +26,7 @@ fn on_the_map() -> Frontend {
 
 fn names(frontend: &Frontend) -> Vec<String> {
     frontend
-        .season_cards()
+        .map_cards()
         .into_iter()
         .map(|card| card.name)
         .collect()
@@ -53,7 +53,7 @@ fn a_card_with_no_linked_event_shows_and_one_waits_for_its_event_to_be_open() {
 #[test]
 fn a_shown_card_draws_as_its_baked_picture_and_holds_cells_above_the_wave() {
     let mut frontend = on_the_map();
-    let card = frontend.season_cards().remove(0);
+    let card = frontend.map_cards().remove(0);
     let size = canvas_cells::card_size(&card);
     frontend.placements.push((
         canvas_cells::card_name(&card),
@@ -89,7 +89,7 @@ fn a_shown_card_draws_as_its_baked_picture_and_holds_cells_above_the_wave() {
             .count()
     };
     assert_eq!(drawn(&frontend), 1, "one sprite for the whole card");
-    let priorities = canvas_cells::priorities(&frontend.canvas_buttons(), &frontend.season_cards());
+    let priorities = canvas_cells::priorities(&frontend.canvas_buttons(), &frontend.map_cards());
     assert_eq!(
         priorities.get(&(60, 30)),
         Some(&canvas_cells::CARD_PRIORITY),

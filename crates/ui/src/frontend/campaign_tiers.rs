@@ -32,6 +32,9 @@ pub struct Tier {
     pub tile: String,
     /// Its cells, one node each.
     pub events: Vec<MapEvent>,
+    /// The `<CanvasLabel>`s, by name, this map draws in place of the season
+    /// cards (`oag_title::AddOn::labels`).
+    pub labels: Vec<String>,
 }
 
 /// A map that is not on screen, with what the map on screen would hold.
@@ -40,6 +43,7 @@ pub(super) struct Parked {
     /// The tile that opens it, `None` for the single-player map.
     pub(super) tile: Option<String>,
     pub(super) events: Vec<MapEvent>,
+    pub(super) labels: Vec<String>,
     pub(super) earned: Vec<Option<EarnedTier>>,
     pub(super) closed: Vec<bool>,
     pub(super) selected: usize,
@@ -68,6 +72,7 @@ impl Frontend {
             self.campaign.parked.push(Parked {
                 tile: Some(tier.tile),
                 events: tier.events,
+                labels: tier.labels,
                 earned,
                 closed: Vec::new(),
                 selected: 0,
@@ -112,6 +117,7 @@ impl Frontend {
         let outgoing = Parked {
             tile: self.campaign.tile.take(),
             events: std::mem::take(&mut self.campaign.events),
+            labels: std::mem::take(&mut self.campaign.labels),
             earned: std::mem::take(&mut self.campaign.earned),
             closed: std::mem::take(&mut self.campaign.closed),
             selected: self.campaign.selected,
@@ -119,6 +125,7 @@ impl Frontend {
         self.campaign.parked.push(outgoing);
         self.campaign.tile = incoming.tile;
         self.campaign.events = incoming.events;
+        self.campaign.labels = incoming.labels;
         self.campaign.earned = incoming.earned;
         self.campaign.closed = incoming.closed;
         self.campaign.selected = incoming.selected;

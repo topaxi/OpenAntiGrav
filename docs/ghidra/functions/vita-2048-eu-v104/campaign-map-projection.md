@@ -468,9 +468,9 @@ The measured save had one live because a label's item exists only once it is sho
 each. `CanvasLabel_SetShown(label, show)`: a label whose `+200` event pointer is null (no `linkedevent`) or whose
 progress word `+0x2d8` is above 1 (open or passed; the state table above) gets its item and state 2; any
 other is state 0. So 2048's card is always there and 2049's and 2050's wait for their season's first event.
-The other 45 names (the trophies, the HD and Fury group wordmarks) go through the same code; their own
-show conditions are unread and **they are not drawn** (the Fury list at `0x8151eb1c` is the nine names
-`FUN_810f665e` shows on its own page).
+The other 45 names (the trophies, the HD and Fury group wordmarks) go through the same code. The HD and
+Fury ones are the downloadable pages' own lists ("The downloadable campaigns' labels", below); the trophies'
+show conditions are unread and they are not drawn.
 
 **The paint** (`CanvasLabel_Paint` `0x81070670`, confidence 85; this slot replaces `CanvasItem_Paint`, so the label
 writes no colour and no height): `CanvasButton_PaintIconCells` (`0x81072702`) over the label's cell list
@@ -500,10 +500,46 @@ a shift of (+26, 0) px, and Event 1's hexagon in the same capture needs (+27, -1
 the capture's scroll (`--until map:...` stops near, not on, the reference scroll), not a card error; the card
 against its own tile is **(-1, +1) px**. Not measured at the exact reference scroll.
 
-**Open**: the 45 other labels and their show conditions; whether `CanvasLabel_BuildCellList`'s slant override
+**Open**: the trophies and other native labels and their show conditions; whether `CanvasLabel_BuildCellList`'s slant override
 (`+0xc0`, written when the owner is set up) applies to a season card (read as the plain rectangle: the
 three entries author no such attribute, confidence 70); the half-pixel rounding of the block's per-cell
 offsets (cells are put at whole pixels).
+
+
+## The downloadable campaigns' labels (2026-12-21, lane `dlc-season-card-2048`)
+
+**The two lists** (confidence 90, the tables read out of the binary; Vita3K for the screen): the HD page's nine
+names are the pointer table at `0x8151eb44` and the Fury page's the one at `0x8151eb1c`, each ending at a
+`2000` sentinel.
+
+| Page | Labels |
+| --- | --- |
+| HD (`0x8151eb44`) | `UpliftLabel`, `WarpedLabel`, `FrenzyLabel`, `VertigoLabel`, `HeadRushLabel`, `SpeedFreakLabel`, `DropzoneLabel`, `MeltdownLabel`, `HDCampaignTitle` |
+| Fury (`0x8151eb1c`) | `BlitzedLabel`, `ImpactLabel`, `VoltageLabel`, `TurbulenceLabel`, `VortexLabel`, `CorruptionLabel`, `NukedLabel`, `AftermathLabel`, `FuryCampaignTitle` |
+
+`FUN_810f665e` walks the Fury table: it finds each name among the screen's labels, calls `CanvasLabel_SetShown`
+with the page's own show flag and loads `Data/FE/NewImages/canvasTextureHD.gxt`. None of the eighteen authors a
+`linkedevent`, so each shows whenever its page does, **locked grids included**. The HD table's reader was not
+located; the HD page's screen is the evidence for it.
+
+**On screen** (Vita3K v0.2.1, EU v1.04, both packs, 960x544, a fresh campaign, one boot per frame):
+`data/reference/vita-2048-map/dlc-hd-map.png` (`UPLIFT` and the locked `WARPED`),
+`dlc-hd-map-title.png` (`wipEout HD` above, the locked `DROPZONE`), `dlc-fury-map.png` (`BLITZED`),
+`dlc-fury-map-title.png` (`AFTERMATH` and the `wipEout HD FURY` title). No season card on either page.
+
+**Wired**: `oag_title::AddOn::labels` and `label_atlas` (2048's data), baked through the season card's own
+path (`canvas_cells::named_cards`, `bake_card`) and drawn in place of the season cards while a downloadable map
+is on screen. The show rule for the nine is "with the page". `AftermathLabel`'s last triangle ends at 1.023 of
+the atlas width; ours clamps there (**chosen**: the original's address mode is unread, and the overrun holds no
+ink). Evidence: `the_downloadable_maps_labels_bake_off_their_atlas` and
+`the_downloadable_maps_draw_their_wordmarks_and_no_season_card`.
+
+**Omega: checked, differs.** It has no downloadable map here: it reaches HD's and Fury's campaigns through HD's
+`PI001` front end ([omega-frontend.md](../../../formats/omega-frontend.md)).
+
+**Seen in the same frames, not wired**: the original raises a locked grid's nodes as grey tiles with striped
+ring cells, where ours draws a flat tint and no rings; and it may draw the whole canvas off
+`canvasTextureHD.gxt` on these pages (ours takes only the labels from it).
 
 ## The button's shape: `m_buttonShape` picks the class (2026-12-16)
 

@@ -82,24 +82,38 @@ pub struct Card {
     pub linked_event: Option<String>,
 }
 
-/// The labels the map shows as season cards: the first three of the 48 widgets
-/// `TouchCampaign_SetMapActive` `0x810efff6` shows, `2048SeasonText`,
-/// `2049SeasonText` and `2050SeasonText`. The other 45 (the trophies and the
-/// downloadable campaigns' wordmarks) go through the same paint, but their show
-/// conditions are unread.
+/// The labels the single-player map shows as season cards: the first three of
+/// the 48 widgets `TouchCampaign_SetMapActive` `0x810efff6` shows,
+/// `2048SeasonText`, `2049SeasonText` and `2050SeasonText`. The show conditions
+/// of the trophies among the other 45 are unread.
 #[must_use]
 pub fn season_cards(labels: &[crate::screen::CanvasLabel]) -> Vec<Card> {
     labels
         .iter()
         .filter(|label| label.name.ends_with("SeasonText"))
-        .map(|label| Card {
-            name: label.name.clone(),
-            cell: label.cell,
-            size: label.size,
-            origin: label.origin,
-            linked_event: label.linked_event.clone(),
-        })
+        .map(card_of)
         .collect()
+}
+
+/// The labels `names` picks out of the file's, in the file's order: a
+/// downloadable campaign's wordmarks (`oag_title::AddOn::labels`).
+#[must_use]
+pub fn named_cards<S: AsRef<str>>(labels: &[crate::screen::CanvasLabel], names: &[S]) -> Vec<Card> {
+    labels
+        .iter()
+        .filter(|label| names.iter().any(|name| name.as_ref() == label.name))
+        .map(card_of)
+        .collect()
+}
+
+fn card_of(label: &crate::screen::CanvasLabel) -> Card {
+    Card {
+        name: label.name.clone(),
+        cell: label.cell,
+        size: label.size,
+        origin: label.origin,
+        linked_event: label.linked_event.clone(),
+    }
 }
 
 /// A shift as the half float the cell's texture coordinate stores
@@ -527,8 +541,27 @@ fn crop_is_held(atlas: &[u8], width: u32, height: u32, shifts: &[((i32, i32), [f
         && reach[1] <= height as f32
 }
 
+/// Whether every cell's shift starts inside the atlas. A cell's triangle may
+/// then run past the far edge, where the sampler clamps: the Fury map's
+/// `AftermathLabel` is authored to (its last triangle ends at 1.023 of the
+/// width), and the original draws it
+/// (`docs/ghidra/functions/vita-2048-eu-v104/campaign-map-projection.md`,
+/// "The downloadable campaigns' labels").
+fn crop_starts_inside(
+    atlas: &[u8],
+    width: u32,
+    height: u32,
+    shifts: &[((i32, i32), [f32; 2])],
+) -> bool {
+    atlas.len() >= (width * height * 4) as usize
+        && !shifts.is_empty()
+        && shifts
+            .iter()
+            .all(|(_, shift)| shift[0] < 1.0 && shift[1] < 1.0)
+}
+
 /// Each cell's pixels with the cell's own shift, put where the cell lies.
-/// `None` when the atlas does not hold the crop.
+/// `None` when a cell starts outside the atlas.
 fn bake_block(
     atlas: &[u8],
     width: u32,
@@ -536,7 +569,7 @@ fn bake_block(
     first: (i32, i32),
     shifts: &[((i32, i32), [f32; 2])],
 ) -> Option<((u32, u32), Vec<u8>)> {
-    if !crop_is_held(atlas, width, height, shifts) {
+    if !crop_starts_inside(atlas, width, height, shifts) {
         return None;
     }
     let block = block_layout(first, shifts);

@@ -118,6 +118,7 @@ pub fn tiers(
         .iter()
         .map(|tier| Tier {
             tile: tier.add_on.tile.to_string(),
+            labels: tier.add_on.labels.iter().map(|&l| l.to_string()).collect(),
             events: tier
                 .grids
                 .iter()

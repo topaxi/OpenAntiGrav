@@ -76,6 +76,7 @@ fn a_downloadable_map_draws_neither() {
     let (mut frontend, _) = on_map(1, 2);
     frontend.set_tiers(vec![Tier {
         tile: "FE_RC_HD".to_string(),
+        labels: Vec::new(),
         events: three_events(),
     }]);
     assert!(frontend.show_campaign_map(Some("FE_RC_HD")));
