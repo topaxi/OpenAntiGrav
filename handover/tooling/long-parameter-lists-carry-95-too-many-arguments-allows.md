@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-12-21
-summary: "153 too_many_arguments exemptions left; scene chain, warm_up, Stage::race, split, glass and weapon builders done; next Stage::race_loading"
+summary: "152 too_many_arguments exemptions left; scene chain, Stage and weapon builders done; next game/src/app/menu_stage/screens.rs renders"
 size: L (35)
 difficulty: medium (35)
 kind: debt
@@ -53,9 +53,13 @@ catch two swapped `bool`s; the same parameter group is re-decided in each functi
    (2026-12-21, `args-scene`): `SplitViews`, `WeaponSources` and `WeaponWrite` are new;
    the glass and weapon builders take a base `mesh_render::BuildOptions` (`early::Targets`) and
    the glass cull is `drawable::TrackCull`. 154 exemptions remained.
-   `Stage::race` then took the `RaceStageArgs` of `build_race_stage` (`args-stage-race`).
-   153 exemptions remain in 104 files. The next group: `Stage::race_loading` (14 parameters,
-   `game/src/app/stage.rs`), whose inputs are the loading screen's and need their own struct.
+   `Stage::race` then took the `RaceStageArgs` of `build_race_stage` (`args-stage-race`), and
+   `Stage::race_loading` a `RaceLoadingArgs` (`args-race-loading`; it shares no field with
+   `RaceStageArgs`). 152 exemptions remain in 103 files. The next group: the four page renders
+   of `game/src/app/menu_stage/screens.rs` (`render_pure_chain`, `render_join`,
+   `render_window_layout`, `render_seat_assign`), which share `gpu`, `encoder`, `view`,
+   `viewport`, `shown`, `frozen_race` and `ticker_tips`; `scene/viewports.rs`'s `Encoding` may
+   fit the middle three.
 2. Delete each `allow` as its signature falls under 8 arguments (`self` counts); the ratchet fails
    on slack, so lower its row in `scripts/check-too-many-args.py` in the same change.
 

@@ -11,7 +11,7 @@ use oag_ui::strings;
 
 use crate::app::hints;
 use crate::app::loading_stage::RaceBuildError;
-use crate::app::stage::Stage;
+use crate::app::stage::{RaceLoadingArgs, Stage};
 
 use super::{BackdropShape, Session};
 
@@ -830,21 +830,23 @@ impl Session {
         let loading = Stage::race_loading(
             &self.gpu,
             worker,
-            music,
-            &shell.font,
-            &shell.sprites,
-            &self.loading_assets,
-            self.races_launched,
-            crate::loading::executable_mode(options_mode),
-            self.trace,
-            self.settings.language.as_deref(),
-            shell.title_font.as_ref(),
-            shell
-                .title
-                .hud_art
-                .safe_area_scale(self.settings.graphics.hud_safe_area),
-            track_loading.as_ref(),
-            backdrop,
+            RaceLoadingArgs {
+                music,
+                font: &shell.font,
+                sprites: &shell.sprites,
+                assets: &self.loading_assets,
+                draw: self.races_launched,
+                mode: crate::loading::executable_mode(options_mode),
+                trace: self.trace,
+                language: self.settings.language.as_deref(),
+                title_font: shell.title_font.as_ref(),
+                safe_area: shell
+                    .title
+                    .hud_art
+                    .safe_area_scale(self.settings.graphics.hud_safe_area),
+                track: track_loading.as_ref(),
+                backdrop,
+            },
         )?;
         let run = self.run.as_ref().map(|run| run.id);
         if over {
