@@ -399,7 +399,7 @@ fn a_stage_step_starts_the_sphere_and_the_zone_clock_drives_it() {
     // Zone 0 opens on Sub Venom, whole: no sphere in flight, the outer stage
     // is the showing one, the radius parked at the cap.
     assert!(grade.show_zone(0));
-    grade.follow(0, 3.0, DT, craft);
+    grade.follow(0, 3.0, DT, 0, craft);
     let opening = grade.wavefront();
     assert_eq!((grade.blend().current, opening.previous), (1, 1));
     assert_eq!(opening.radius, 20_000.0);
@@ -410,7 +410,7 @@ fn a_stage_step_starts_the_sphere_and_the_zone_clock_drives_it() {
     // radius, the old stage is outside it, and the palette is all the old
     // stage's.
     assert!(grade.show_zone(2));
-    grade.follow(2, 0.0, DT, craft);
+    grade.follow(2, 0.0, DT, 0, craft);
     let step = grade.wavefront();
     assert_eq!((grade.blend().current, step.previous), (2, 1));
     assert_eq!(step.frames, 0);
@@ -423,7 +423,7 @@ fn a_stage_step_starts_the_sphere_and_the_zone_clock_drives_it() {
     );
 
     // 53 ticks into the zone: the live read's own frame.
-    grade.follow(2, 53.0 * DT, DT, craft);
+    grade.follow(2, 53.0 * DT, DT, 0, craft);
     let live = grade.wavefront();
     assert_eq!(live.frames, 53);
     assert!((live.radius - 164.4).abs() < 0.05);
@@ -431,21 +431,21 @@ fn a_stage_step_starts_the_sphere_and_the_zone_clock_drives_it() {
 
     // The same inputs again read the same - a paused race stops the clock and
     // the sphere with it, with no catch-up.
-    grade.follow(2, 53.0 * DT, DT, craft);
+    grade.follow(2, 53.0 * DT, DT, 0, craft);
     assert_eq!(grade.wavefront(), live);
 
     // Zone 3 is Sub Flash on the ladder but this file ends at Venom, so the
     // stage clamps and does not step - and the sphere keeps growing from the
     // zone-2 crossing rather than restarting: 600 ticks in.
     assert!(!grade.show_zone(3));
-    grade.follow(3, 0.0, DT, craft);
+    grade.follow(3, 0.0, DT, 0, craft);
     let clamped = grade.wavefront();
     assert_eq!(clamped.frames, 600);
     assert!((clamped.radius - 18_270.1).abs() < 0.5);
     assert_eq!(grade.blend().weight, 1.0);
 
     // And well past the ceiling it parks there.
-    grade.follow(4, 5.0, DT, craft);
+    grade.follow(4, 5.0, DT, 0, craft);
     assert_eq!(grade.wavefront().radius, 20_000.0);
 }
 
@@ -454,10 +454,16 @@ fn a_stage_step_starts_the_sphere_and_the_zone_clock_drives_it() {
 #[test]
 fn a_2048_pulse_starts_every_five_seconds_unless_a_wave_runs() {
     let mut grade = hd_grade();
-    grade.transition = Some(oag_2048::race::ZONE_TRANSITION);
+    // 2048's law without the wave it opens a race with, which the next test covers.
+    let mut law = *oag_2048::race::ZONE_TRANSITION;
+    law.pulse = law.pulse.map(|pulse| oag_title::ZonePulse {
+        opens_with_wave: false,
+        ..pulse
+    });
+    grade.transition = Some(Box::leak(Box::new(law)));
     let mut at = |zone: u16, seconds: f32| {
         grade.show_zone(zone);
-        grade.follow(zone, seconds, DT, [0.0; 3]);
+        grade.follow(zone, seconds, DT, 0, [0.0; 3]);
         (grade.pulse, grade.burst.map(|b| (b.energy, b.ticks)))
     };
     assert_eq!(at(0, 4.0), (None, None), "none is due at the race's start");
@@ -468,6 +474,33 @@ fn a_2048_pulse_starts_every_five_seconds_unless_a_wave_runs() {
     assert_eq!(at(3, 5.5), (Some(30), Some((0.5, 30))), "the wave is over");
 }
 
+/// 2048's race opens with a wave from stage 0 into the grid's stage, on the race's ticks
+/// through the countdown, and the five-second step inside it draws no pulse. HD settles.
+#[test]
+fn a_2048_race_opens_with_a_wave_from_stage_zero() {
+    use crate::zone_growing::Front;
+    let mut grade = hd_grade();
+    grade.transition = Some(oag_2048::race::ZONE_TRANSITION);
+    grade.show_zone(0);
+    grade.follow(0, 0.0, DT, 60, [0.0; 3]);
+    assert_eq!(grade.wavefront.previous, 0);
+    assert!(matches!(grade.front(), Front::Wave { previous: 0, .. }));
+    assert_eq!(grade.burst.map(|b| (b.energy, b.ticks)), Some((1.0, 60)));
+    // Past the wave (5,000 units at 9.9 s), the step five seconds into the zone (tick 572,
+    // the wave still running) is absorbed.
+    grade.follow(0, 6.0, DT, 632, [0.0; 3]);
+    assert_eq!(grade.front(), Front::Rest);
+    assert_eq!(grade.pulse, None);
+    // The next one, ten seconds in, is not.
+    grade.follow(1, 0.5, DT, 902, [0.0; 3]);
+    assert_eq!(grade.pulse, Some(30));
+
+    let mut hd = hd_grade();
+    hd.show_zone(0);
+    hd.follow(0, 0.0, DT, 60, [0.0; 3]);
+    assert_eq!(hd.wavefront.previous, hd.blend.current);
+}
+
 /// The uniform carries both stages and the sphere: the showing stage as the
 /// Inner pair, the one being swept out as the Outer, the craft as the origin
 /// and the law's radius.
@@ -475,14 +508,14 @@ fn a_2048_pulse_starts_every_five_seconds_unless_a_wave_runs() {
 fn the_uniform_binds_the_inner_and_outer_pairs_around_the_sphere() {
     let mut grade = hd_grade();
     grade.show_zone(0);
-    grade.follow(0, 0.0, DT, [0.0; 3]);
+    grade.follow(0, 0.0, DT, 0, [0.0; 3]);
     let settled = grade.zone_uniform();
     assert_eq!(settled.enabled, 1.0);
     assert_eq!(settled.track, settled.track_outer, "nothing in flight");
     assert_eq!(settled.scene, settled.scene_outer);
 
     grade.show_zone(2);
-    grade.follow(2, 10.0 * DT, DT, [1.0, 2.0, 3.0]);
+    grade.follow(2, 10.0 * DT, DT, 0, [1.0, 2.0, 3.0]);
     let sweeping = grade.zone_uniform();
     assert_eq!(sweeping.track.effect[..3], [1.0, 2.0, 3.0], "Venom inside");
     assert_eq!(
@@ -504,7 +537,7 @@ fn a_title_with_no_transition_law_steps_whole() {
     // a step with the request/commit pair and watch `follow` leave it whole.
     grade.request_stage(0);
     grade.commit();
-    grade.follow(9, 1.0, DT, [5.0; 3]);
+    grade.follow(9, 1.0, DT, 0, [5.0; 3]);
     let front = grade.wavefront();
     assert_eq!(front.previous, grade.blend().current);
     assert_eq!(front.radius, 0.0);
@@ -531,7 +564,7 @@ fn a_commit_starts_the_sphere_and_show_whole_settles_it() {
 
     // A pinned stage is shown whole too, and `follow` leaves it so.
     grade.pin_stage(0);
-    grade.follow(40, 2.0, DT, [0.0; 3]);
+    grade.follow(40, 2.0, DT, 0, [0.0; 3]);
     assert_eq!(grade.wavefront().previous, 0);
     assert_eq!(grade.blend().weight, 1.0);
 }

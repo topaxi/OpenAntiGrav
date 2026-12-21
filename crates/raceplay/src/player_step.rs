@@ -563,7 +563,7 @@ impl Race {
         // The stage wave's and the pulse's cues, on a title whose law posts them.
         if primary && let Some(waves) = self.core.sim.zone_waves {
             let after = zone_clock(&self.core.sim.world.race[slot]);
-            if let Some(cue) = waves.started(clock_before, after) {
+            if let Some(cue) = waves.started(self.core.sim.world.tick, clock_before, after) {
                 self.core
                     .sim
                     .cues

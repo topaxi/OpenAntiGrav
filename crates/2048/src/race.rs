@@ -640,6 +640,11 @@ pub const ZONE_TRANSITION: &oag_title::ZoneTransition = &oag_title::ZoneTransiti
         fade_radius: 1_000.0,
         wave_cue: "ZONE_Wave",
         pulse_cue: "ZONE_Pulse",
+        // Read, not timed: the original's front runs on the process clock, so its length
+        // past a boot's first Zone race is not read, and ours runs the full 9.9 s from the
+        // race's first tick (`docs/ghidra/functions/vita-2048-eu-v104/zone-paint.md`,
+        // "The race start").
+        opens_with_wave: true,
     }),
 };
 
