@@ -1,6 +1,6 @@
 //! The HUD's `<ImageModel>`s: Detonator's medal models (`DetonatorGoldMedal`,
 //! `DetonatorSilverMedal` and `DetonatorBronzeMedal`, `Data\FE\Trophies\hd_*.vex`) and Zone
-//! Battle's full-bar glow (`oag_hud::zone_battle::FULL_BAR_MODEL`).
+//! Battle's bar effects (`oag_hud::zone_battle::MODELS`).
 //!
 //! Each is a model drawn in a rectangle of the HUD (`ImageX/Y/Width/Height`), switched on by
 //! the mode's HUD controller: a medal as the score passes the campaign cell's targets
@@ -80,17 +80,16 @@ impl Medals {
         queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
-        shown: &[&str],
-        seconds: f32,
+        shown: &[(&str, f32)],
         space: oag_display::space::Space,
         place: &dyn Fn([f32; 4]) -> [f32; 4],
         viewport: (f32, f32, f32, f32),
         target_size: (u32, u32),
     ) {
         for (widget, preview) in &mut self.shown {
-            if !shown.contains(&widget.name.as_str()) {
+            let Some(&(_, seconds)) = shown.iter().find(|(name, _)| *name == widget.name) else {
                 continue;
-            }
+            };
             let rect = place(widget.rect);
             let medal = DETONATOR_MEDAL_WIDGETS
                 .iter()
@@ -129,7 +128,9 @@ fn posed(widget: &ImageModel, rect: [f32; 4]) -> (Mat4, Mat4) {
     } else {
         1.0
     };
-    let projection = camera::perspective(1.0, aspect, 0.01, 100.0);
+    let flip = if widget.flip { -1.0 } else { 1.0 };
+    let projection =
+        Mat4::from_scale(Vec3::new(flip, 1.0, 1.0)) * camera::perspective(1.0, aspect, 0.01, 100.0);
     let [x, y, z] = widget.model;
     let model = Mat4::from_translation(Vec3::new(x, y, z))
         * Mat4::from_rotation_x(widget.rotation[0])

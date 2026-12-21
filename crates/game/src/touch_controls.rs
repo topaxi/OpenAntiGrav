@@ -561,7 +561,16 @@ pub fn draw(
             scaled(fill_colour, opacity),
             &mut out,
         );
-        glyph(art, control, rect, paused, opacity, &mut out);
+        if setup.boost && control == Control::Fire {
+            out.push(text(
+                rect[0] + rect[2] / 2.0,
+                rect[1] + rect[3] / 2.0 - LABEL_HEIGHT / 2.0,
+                "BOOST",
+                opacity,
+            ));
+        } else {
+            glyph(art, control, rect, paused, opacity, &mut out);
+        }
         if control == Control::Accelerate {
             let at = if zones && easy {
                 GO_WORD_AT.0

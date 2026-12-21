@@ -1205,20 +1205,50 @@ original never meets one).
 | `DuelZoneAttackIncrease`, `DuelShieldAbsorbIncrease` | `+%.1f`: the zones a BOOST would add (`frac^2 * 8`), the energy an ABSORB would add (`frac * 100`) |
 | `PosTag0`-`7`, `ZoneString0`-`7`, `PlaceString0`-`7` | the board, leader first: team name, zone `%.1f`, the authored place digit |
 | `NitroBarLeft`/`Right`, `ZoneTargetBG`, `ZoneBarBg0`-`7`, `HighlightBar` | drawn as authored; `HighlightBar` on the player's row |
-| `AttackBarLeft`/`Right`, `ZoneBar0`-`7` | the bar's halves grow out from the middle by the fill; a row's bar is its zone over the target (both chosen: the writers are unread) |
+| `AttackBarLeft`/`Right` with their `End` caps, `ZoneBar0`-`7` | the bar's halves grow out from the middle by the fill; a row's bar is its zone over the target (chosen: the writers are unread) |
 
-The full bar's glow (2026-12-21): `AttackBarFullEffect` (`zone_battle_hud_bars_full.vex`,
-`BlendMode="add"`, white `Colour`) is drawn while the player's bar is full, by the HUD's model
-drawer the Detonator medals use (`oag_game::hud_medal`), at its own `ModelX/Y/Z` before a
-one-radian camera over the widget's rectangle. `add` is read as `One, One` with the model
-emissive in the widget's colour (`oag_raceplay`'s `load::countdown::unlit_additive`): its
-texture, `nitro_gauge_glow.gtf`, carries an alpha of about zero, so an alpha-weighted add draws
-nothing. Against the reference's frame 06 ours sits on the bar the same way but reads blue and
-dimmer where the original's is overbright white; the gain behind that is unread.
+**The bar fill and the row bars (2026-12-21).** The fill is `AttackBarLeft`/`Right` (white,
+`nitro_hud.gtf` `U=824`) closed at each tip by its `AttackBar*End` cap (`U=904`, a pointed cell),
+flush against the body; the frames 04, 05 and 10 show the pointed strip at the widths that
+gives. A cropped sprite loses its `src`, so both the halves and the row `ZoneBar`s were never
+drawn before this date.
 
-Not drawn: the `AttackBar*End` caps (where the runtime puts them is unread), the other three
-`<ImageModel>` effects (the rays child, the trigger hex and the boost icon), `VoiceCom0`-`7`. A row's name sits 20 units
-left of its zone box, where the frames show it (the runtime moves it; unread).
+**The seven `<ImageModel>`s of `Duel_HUD_AttackBar.xml`** (`oag_hud::zone_battle::MODELS`; each
+effect's rays are nested inside it, `HorizonalFlip` mirrors the ABSORB end) are drawn by the HUD's
+model drawer. When each is up, read off the frames (the runtime's own gates are unread):
+
+| Model | Up | Evidence |
+| --- | --- | --- |
+| `AttackBarTriggerEffect` (mid-bar hex) | while the bar holds anything | 04 (18 %), 05, 09 (bar refilling); absent on the empty bar of 11 and 12 |
+| `AttackBarFullEffect`, `...Rays` | a full bar | 06, 07 |
+| `AttackBarBoostEffect`, `...Rays` (BOOST end) | 3 s after a boost | film 28: present through about 2.7 to 2.9 s after the press |
+| `AttackBarAbsorbEffect`, `...Rays` (ABSORB end) | 3 s after an absorb | 11 and 30/31 show it, 32 (about 3.5 s on) does not |
+
+The 3 s is **chosen** to the frames; the `.vex` files carry one constant key, so no authored
+length. A material that adds by its alpha (`lightbarrierframeglow`, the rays) keeps that blend
+under the widget's `add`; `nitrogauge_new` (the glow bodies) is added at full weight, because its
+texture's alpha is about zero. `add` draws the model emissive in the widget's white.
+
+**Unread, drawn neutral:** `nitrogauge_new`'s fragment program takes `Colour` and `time`
+(`SHO` block names, `scripts/ps3-microcode.py`); the runtime writes them per widget, unread. The
+frames show the BOOST effect cyan and the ABSORB effect green, the two loading the same `.vex`
+with the same white widget `Colour`: ours are white.
+
+**Omega (checked, differs):** its `Duel_HUD.xml` authors all seven widgets, none of the
+`zone_battle_hud_*` models ship at those paths, so they draw nothing and the loader report names
+them. **2048 (checked, differs):** its Zone Battle loads `ZoneBattle_HUD_HD.xml`, which authors
+no `<ImageModel>`.
+
+**The end board** (frame 19): `FINAL STANDINGS`, the player's zone place, `POS`, `PLAYER`,
+`ZONE` (`%.1f`) and `PERFECT` (perfect zones) at grid-relative x 40, 210, 445 and 608. Positions
+and header ids are measured off the frame, not read from a filler. The team badges of the frame
+are not drawn. Omega shares HD's grid code (same `Field` dialect), checked, applies; 2048's end
+screen is its own, not checked.
+
+Not drawn: `VoiceCom0`-`7`. A row's name sits 20 units left of its zone box, where the frames
+show it (the runtime moves it; unread). No reference frame shows a lap time-gap popup, though the
+layout includes `HUD_time_diff.xml` and ours draws it as authored; whether the original feeds it
+in this mode is unread (a frame at a second lap's line would settle it).
 
 ## What is not done
 

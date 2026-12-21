@@ -369,9 +369,8 @@ pub fn hd_results_draw_list(
         // readable at all. `GridHead3`/`GridHead4` are `width="0"` with the
         // placeholder label `X`, and `0x0022c068` hides both on a race.
         if let Some(race) = &race
-            && race.scored
             && let Some(&(_, x, width, caption)) =
-                SCORED_HEADS.iter().find(|(head, ..)| *head == name)
+                race.heads().iter().find(|(head, ..)| *head == name)
         {
             if let Some(block) = find_block(screen, name) {
                 let mut moved = block.clone();
@@ -433,6 +432,11 @@ pub fn hd_results_draw_list(
             continue;
         }
         let content = match name {
+            // A Zone Battle's board is headed `FINAL STANDINGS` in the original's frame.
+            "ResultsTitle" if model.zone_battle() => strings
+                .get("ER_FIN_STAN")
+                .map(str::to_owned)
+                .or_else(|| text.string.clone()),
             "Line1" if model.scored() && model.headline != Headline::Several => {
                 scored_headline(model, strings)
             }
@@ -514,6 +518,8 @@ struct RaceGrid {
     origin: (f32, f32),
     /// An Eliminator's points table: the columns and headers of `0x00229bf0`.
     scored: bool,
+    /// A Zone Battle's table: `ZONE` and `PERFECT` columns.
+    zones: bool,
 }
 
 /// `0x0022b688`'s three row columns: `Grid0.r` at `x = 40` (`0x42200000`),
@@ -534,6 +540,17 @@ const SCORED_HEADS: [(&str, f32, f32, Option<&str>); 3] = [
     ("GridHead1", 0.0, 152.0, None),
     ("GridHead2", 160.0, 348.0, Some("ER_TEAM")),
     ("GridHead3", 516.0, 275.0, Some("ER_POINTS")),
+];
+/// A Zone Battle's four columns and headers, **measured off the original's frame** rather than
+/// read from a filler (`data/reference/hd-zone-battle/19-final-standings.png`,
+/// `docs/formats/hd-hud.md`, "Zone Battle"): `POS`, `PLAYER`, `ZONE`, `PERFECT`. The header
+/// ids are chosen: the strings the original draws there are those of these ids.
+const ZONE_COLUMN_X: [f32; 4] = [40.0, 210.0, 445.0, 608.0];
+const ZONE_HEADS: [(&str, f32, f32, Option<&str>); 4] = [
+    ("GridHead1", 0.0, 143.0, None),
+    ("GridHead2", 153.0, 235.0, Some("ONL_CRJ_PLAYER")),
+    ("GridHead3", 400.0, 156.0, Some("IG_HUD_ZONE")),
+    ("GridHead4", 568.0, 188.0, Some("ER_PERFECT")),
 ];
 const RACE_ROW_TOP: f32 = 96.0;
 const RACE_ROW_PITCH: f32 = 45.0;
@@ -560,12 +577,26 @@ impl RaceGrid {
         Some(Self {
             origin: (head.x, head.y - GRID_HEAD_Y),
             scored: model.scored(),
+            zones: model.zone_battle(),
         })
+    }
+
+    /// The header blocks this layout moves and relabels.
+    fn heads(&self) -> &'static [(&'static str, f32, f32, Option<&'static str>)] {
+        if self.zones {
+            &ZONE_HEADS
+        } else if self.scored {
+            &SCORED_HEADS
+        } else {
+            &[]
+        }
     }
 
     /// Column `col`'s `x` inside the grid.
     fn column_x(&self, col: usize) -> f32 {
-        if self.scored {
+        if self.zones {
+            ZONE_COLUMN_X[col]
+        } else if self.scored {
             SCORED_COLUMN_X[col]
         } else {
             RACE_COLUMN_X[col]
@@ -602,6 +633,24 @@ impl RaceGrid {
 /// `GridHead1`'s own `y` inside the grid's `Item`, as the file authors it.
 const GRID_HEAD_Y: f32 = 24.0;
 
+/// A row's name column: the person's name, else their team, else their seat.
+fn person_or_team(entry: &super::FieldRow, strings: &StringTable) -> Option<String> {
+    entry
+        .name
+        .clone()
+        .or_else(|| {
+            entry
+                .team
+                .as_deref()
+                .map(|team| strings.get_or_id(team).to_string())
+        })
+        .or_else(|| {
+            entry
+                .seat
+                .map(|seat| format!("{} {seat}", strings.get_or_id("OAG_JOIN_PLAYER")))
+        })
+}
+
 /// A race-layout cell's content: column 0 the place (`0x0022b688` formats
 /// the entry's `+0x168` position), column 2 the finish time. **Column 1 is
 /// drawn only for a person of a race several people flew**: `0x0022b688` fills
@@ -618,23 +667,19 @@ fn race_cell_text(
     strings: &StringTable,
 ) -> Option<String> {
     let entry = model.rows.get(row)?;
+    if let Some(zone) = entry.zone {
+        return match col {
+            0 => Some(entry.place.to_string()),
+            1 => person_or_team(entry, strings),
+            2 => Some(format!("{}.{}", zone.tenths / 10, zone.tenths % 10)),
+            3 => Some(zone.perfect.to_string()),
+            _ => None,
+        };
+    }
     if let Some(score) = entry.score {
         return match col {
             0 => Some(shown_rank(model, row).to_string()),
-            1 => entry
-                .name
-                .clone()
-                .or_else(|| {
-                    entry
-                        .team
-                        .as_deref()
-                        .map(|team| strings.get_or_id(team).to_string())
-                })
-                .or_else(|| {
-                    entry
-                        .seat
-                        .map(|seat| format!("{} {seat}", strings.get_or_id("OAG_JOIN_PLAYER")))
-                }),
+            1 => person_or_team(entry, strings),
             2 => Some(score.points.to_string()),
             _ => None,
         };

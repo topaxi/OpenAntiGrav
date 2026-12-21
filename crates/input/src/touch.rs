@@ -159,13 +159,26 @@ pub struct Setup {
     pub scheme: Scheme,
     /// `[controls] touch_go_zones`.
     pub zones: bool,
+    /// A Zone Battle: the FIRE button is BOOST, [`Button::Triangle`], the mode's one other
+    /// spend beside ABSORB (it has no weapons to fire).
+    pub boost: bool,
 }
 
 impl Setup {
     /// A setup.
     #[must_use]
     pub const fn new(scheme: Scheme, zones: bool) -> Self {
-        Self { scheme, zones }
+        Self {
+            scheme,
+            zones,
+            boost: false,
+        }
+    }
+
+    /// This setup with the FIRE button as BOOST when `boost`.
+    #[must_use]
+    pub const fn with_boost(self, boost: bool) -> Self {
+        Self { boost, ..self }
     }
 
     /// The stick's full-lock distance, as a fraction of the window's height.
@@ -334,6 +347,15 @@ impl Control {
             Self::Camera => Button::Select,
             Self::Brake => return None,
         })
+    }
+
+    /// [`Self::button`] under `setup`: a Zone Battle's FIRE is BOOST.
+    #[must_use]
+    pub fn button_in(self, setup: Setup) -> Option<Button> {
+        match self {
+            Self::Fire if setup.boost => Some(Button::Triangle),
+            _ => self.button(),
+        }
     }
 
     /// The short label the renderer draws on it. Chosen, plain words.
@@ -645,7 +667,7 @@ impl Touches {
         Control::ALL
             .into_iter()
             .filter(|c| tapped & (1 << c.index()) != 0)
-            .filter_map(Control::button)
+            .filter_map(|c| c.button_in(self.setup))
             .collect()
     }
 
@@ -657,7 +679,7 @@ impl Touches {
         for control in Control::ALL {
             if self.is_down(control)
                 && !control.is_momentary()
-                && let Some(button) = control.button()
+                && let Some(button) = control.button_in(self.setup)
             {
                 reading.buttons |= button.bit();
             }

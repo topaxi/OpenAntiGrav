@@ -7,6 +7,8 @@ const XML: &str = r#"
 <Block name="GridHead1"><Values x="0" y="24" IDString="IG_HUD_POS"></Values></Block>
 <Block name="GridHead2"><Values x="505" y="24" IDString="IG_HUD_TIME"></Values></Block>
 <Block name="GridHead3"><Values x="0" y="24" width="0" IDString="X"></Values></Block>
+<Block name="GridHead4"><Values x="0" y="24" width="0" IDString="X"></Values></Block>
+<Text name="Grid3.0"><Values x="0" y="0"></Values></Text>
 <Text name="Grid0.0"><Values x="0" y="0"></Values></Text>
 <Text name="Grid1.0"><Values x="0" y="0"></Values></Text>
 <Text name="Grid2.0"><Values x="0" y="0"></Values></Text>
@@ -16,6 +18,7 @@ const XML: &str = r#"
 <Text name="Grid0.2"><Values x="0" y="0"></Values></Text>
 <Text name="Grid2.2"><Values x="0" y="0"></Values></Text>
 </Item>
+<Text name="ResultsTitle"><Values string="RESULTS" x="1" y="1"></Values></Text>
 <Text name="Line1"><Values string="race complete!" x="586" y="50"></Values></Text>
 </Screen>
 "#;
@@ -27,6 +30,10 @@ fn strings() -> StringTable {
 <Entry ID="ER_TEAM" String="TEAM"></Entry>
 <Entry ID="ER_POINTS" String="POINTS"></Entry>
 <Entry ID="IG_HUD_KILLS" String="KILLS"></Entry>
+<Entry ID="IG_HUD_ZONE" String="ZONE"></Entry>
+<Entry ID="ONL_CRJ_PLAYER" String="PLAYER"></Entry>
+<Entry ID="ER_PERFECT" String="PERFECT"></Entry>
+<Entry ID="ER_FIN_STAN" String="FINAL STANDINGS"></Entry>
 <Entry ID="ER_DEATHS" String="DEATHS:"></Entry>
 <Entry ID="ER_2PLACE" String="2ND PLACE"></Entry>
 <Entry ID="Feisar" String="FEISAR"></Entry>
@@ -50,6 +57,7 @@ fn layout() -> Layout {
 
 fn row(index: u8, team: &str, points: u32, kills: u32, player: bool) -> FieldRow {
     FieldRow {
+        zone: None,
         place: index + 1,
         time_ticks: None,
         player,
@@ -171,5 +179,38 @@ fn several_people_have_no_one_persons_kills_line() {
         !draws.iter().any(|draw| matches!(draw,
             Draw::Text { text, .. } if text.contains("KILLS"))),
         "{draws:?}"
+    );
+}
+
+/// Frame 19 of the reference walk: `POS`, `PLAYER`, `ZONE`, `PERFECT` under `FINAL STANDINGS`,
+/// with each craft's zone to one decimal.
+#[test]
+fn a_zone_battle_board_reads_zone_and_perfect() {
+    let mut board = model([0, 0, 0]);
+    for row in &mut board.rows {
+        row.score = None;
+        row.zone = Some(crate::endrace::FieldZone {
+            tenths: 300 - u32::from(row.place) * 7,
+            perfect: u16::from(row.place) + 8,
+        });
+    }
+    let draws = draw(&board);
+    for wanted in [
+        "FINAL STANDINGS",
+        "PLAYER",
+        "ZONE",
+        "PERFECT",
+        "29.3",
+        "9",
+        "HARIMAU",
+    ] {
+        assert!(text_at(&draws, wanted).is_some(), "{wanted}: {draws:?}");
+    }
+    assert!(text_at(&draws, "TIME").is_none(), "no TIME header");
+    let zone = text_at(&draws, "29.3").unwrap();
+    let perfect = text_at(&draws, "9").unwrap();
+    assert!(
+        (zone.0 - (375.0 + 445.0)).abs() < 1.0 && (perfect.0 - (375.0 + 608.0)).abs() < 1.0,
+        "{zone:?} {perfect:?}"
     );
 }
