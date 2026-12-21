@@ -592,33 +592,6 @@ impl Session {
         self.settings.race.eliminator_rules(self.race_mode())
     }
 
-    /// Re-supplies the RACE page's own VARIANT row from the booted title's
-    /// [`oag_title::RaceDefaults::team_variants`], scoped to whichever team
-    /// `race.team` currently names. A no-op when the menus are not open or
-    /// nothing has loaded a shell yet - see [`Self::resupply_tracks_for_mode`].
-    pub(crate) fn resupply_race_variant(&mut self) {
-        let Some(shell) = &self.shell else { return };
-        let choices = gated_variant_choices(
-            shell.title,
-            &self.settings.race.team,
-            &shell.team_details,
-            &self.records,
-            &shell.model_gate,
-        );
-        let offered = mode_choices(
-            shell.title,
-            &self.settings.race.team,
-            self.race_mode(),
-            choices.clone(),
-        );
-        // Not settled against the narrowed list: the stored pick stays the player's for the
-        // next mode.
-        queries::settle(&mut self.settings.race.variant, &choices);
-        if let Some(stage) = self.stack.menus_mut() {
-            stage.menu.supply(menu::ValueSource::RaceVariant, &offered);
-        }
-    }
-
     /// The RACE page's START, and the join screen's: through the race box's own
     /// screens first - Track Select, then Ship Select - and only straight to
     /// the race on a title that authors neither. See `session::picker`. Wipeout
