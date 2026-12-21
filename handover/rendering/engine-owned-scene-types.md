@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-12-21
-summary: "ADR-0123 steps 1a to 4 and Model-holds-Materials landed, slot words included; Deck and S24 frame time owed"
+summary: "ADR-0123 steps 1a to 4, Model-holds-Materials and a 5a checkpoint (FramePlan, mono) landed; split frame passes and Deck/S24 frame time owed"
 categories: [rendering, tooling]
 kind: debt
 ---
@@ -16,7 +16,13 @@ The decision, the sketch and the proof rules are in
 ## Open
 
 - ADR-0123 steps 1a to 4 landed, 2b included, and `Model` holds `Material`s (ADR-0128, landed
-  2026-12-21, below). Steps 5 to 8 wait for a second backend.
+  2026-12-21, below). Step 5 is accepted with stereo 3D as its milestone (ADR-0129); its lane 5a
+  landed as a checkpoint (below, "5a, checkpoint"). Steps 6 to 8 wait for a second backend.
+- **What remains of 5a** (each named under "5a, checkpoint"): a split's frame-level passes in the
+  plan (one plan holding every view, then the per-view post chains, the split bloom and blur, and
+  the split's portal view), the caller's HUD and bloom composite followed through the plan in
+  `oag-game`, target sizes beyond the glass and portal, and the recorder dispatching from the plan
+  in a loop rather than stepping it at the existing sites.
 - Two slot-word inputs stay with the loader: the material index (the row) and the colour factor's
   sign in `sun_mask` (`crates/mesh/src/mesh/rcs.rs:625`, `factor_sun_mask`, read off
   `look.lighting.colour_factor`), which turns on whether the chunk has baked vertex light, a fact of
@@ -282,8 +288,55 @@ Steam Deck and the S24 (ADR, decision 4). Numbers in brackets are confidence.
 5. ~~**3, size M (45), medium (45).**~~ Landed (2026-12-21), see "3 landed" below.
 6. ~~**4, size L (45), medium (50).**~~ Landed (2026-12-21), see "4 landed" below.
 
-Steps 5 to 8 of the ADR get no lane until a second backend has a named milestone.
+Steps 6 to 8 of the ADR get no lane until a second backend has a named milestone; step 5 has stereo 3D as its milestone (ADR-0129).
 
 Next: [ADR-0129](../../docs/architecture/adr/0129-adr-0123-step-5-the-frame-as-data-with-stereo-3d.md)
-accepts step 5 with stereo 3D as its milestone (2026-12-21). Next lane: 5a, `FramePlan` in mono;
-take an S24 baseline first, since steps 1a to 4 never got one.
+accepts step 5 with stereo 3D as its milestone (2026-12-21). 5a landed as a checkpoint (below);
+5b (two eye views) builds on it. Take an S24 baseline first, since steps 1a to 4 never got one.
+
+**5a, checkpoint (2026-12-21)**, branch `frameplan-5a`:
+
+- `crates/raceplay/src/scene/frame_plan.rs` (no GPU type; `tests::the_frame_plan_file_names_no_gpu_type`)
+  holds `FramePlan { targets, passes }`. `plan_frame(&FrameFacts)` decides it from plain values
+  (`Scene::frame_facts` reads them off the scene and the race): `PortalView`, `ShadowMaps
+  { mapped_only }`, `AdvertCards`, `Glass(ViewPlan)` (HD's behind-the-glass view, narrowed, or the
+  planar mirror, `view * mirror`, `flip_x * projection`, `drawn` false below the floor, which still
+  clears), `ProbeBlend`, `View(ViewPlan)`, `OverScene` (wakes, lens and sun flare), `Post(PostChain)`
+  (`Hd`, `Omega`, `Wo`, `Bloom`), `BoostZoom`, `MotionBlur`, `PhotoFx`, then the caller's `Hud` and
+  `BloomComposite`. A `ViewPlan` holds `role`, `view`, `projection` (unjittered), `viewport`,
+  `writes` and `reads` (`TargetId`).
+- **How the recorder follows it**: every pass site calls `FramePlan::step`/`runs` and encodes
+  nothing the plan does not hold; a site out of the plan's order, or a planned pass no site took
+  (`FramePlan::finish`), fails a debug assertion, and every target a view names must be one the plan
+  declares. `prepare_view` and `finish_view` take the plan in place of the viewport, and the main
+  view's matrices come from it. A split view's plan travels with its log from `Views::prepare` to
+  `submit_view`; the portal view builds its own, ending at its scene pass.
+- **One plan is one view's frame.** A whole picture's plan is the frame; a split's views each have
+  their own, and the split's frame-level passes stay where they were (see Open).
+- Unit tests (`frame_plan/tests.rs`, no device): the reflection's `writes` precede the view that
+  `reads` it, above and below the water; the glass likewise; a whole picture's full order; a later
+  split view's (mapped shadows only, no chain); the portal's; the cursor's skips and both debug
+  failures. Moving the glass entry after the view in `plan_frame` turns
+  `a_planar_reflection_is_written_before_the_view_that_reads_it` red. The `declares_its_targets`
+  assertion caught a portal plan that named an undeclared target before any race ran.
+- `check-wgpu-reach`: `oag-raceplay` 784 before and after (no pass setup left the crate; the plan
+  adds no reference). `check-too-many-args`: 154 exemptions, none added. `check-size`: `frame.rs`
+  1,345 to 1,365.
+- **Proof (debug builds of `bebcc3d8dd` and the branch, 1280x720, `--seed 1 --autopilot --no-audio`):**
+  a temporary `eprintln!` at each of the 49 non-test `begin_render_pass`/`begin_compute_pass` sites
+  (file, site index, label; `OAG_WGPU_DEBUG=1`), not committed. With `OAG_RENDER_BENCH_RACE` set
+  every tick draws a frame, so a 600-tick run logs every pass of 600 frames. Sixteen cases: Pulse
+  240, 600, Zone 300 (`--zone-spectrum-test`), split 300 (`--players 2`); Pure 240, 600; HD
+  (Talon's Junction) 240, 600, Zone 300, split 300; HD Moa Therma (`/data/environments/03_track/track.vex`,
+  planar reflection) 240; HD Vineta K (`/data/environments/01_vineta_k/track.vex`, behind the glass)
+  240; 2048 240, 600; Omega 240, 600. Old against old and old against new: every pass log
+  byte-identical (1,203 to 22,779 passes a run; HD's probe blend and the glass pass among them),
+  every still `compare -metric AE` 0, every `final_state_hash` equal. Moa Therma and Vineta K
+  again at ticks 1200 and 2100 (in Vineta K's glass tunnel at 1200), still and the target itself
+  (`OAG_DUMP_BEHIND_GLASS`): AE 0 old against old and old against new, the mirrored Moa Therma
+  scene and the tunnel's picture in the dumps. No 2048 or Omega circuit in the set blends hull
+  probes; the probe entry is proven on HD, whose hulls run the same compute pass.
+- **Not measured: frame time.** The plan is a few small allocations per view per frame. Deck
+  (ADR-0129 section 5): base `bebcc3d8dd`, head the branch, headless gamescope, `--seed 1
+  --autopilot --no-audio --frame-log --render-scale 100`, 26 s, first 6 lines dropped, three rounds,
+  median `total` ms, one and two views at 800p, 1080p and 4K.
