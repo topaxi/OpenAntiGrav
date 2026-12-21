@@ -116,7 +116,6 @@ impl Session {
                     TouchPhase::Cancelled => self.gestures.cancel(touch.id),
                 }
                 let racing = self.racing();
-                let setup = self.touch_setup();
                 let overlay = &mut self.touch_overlay;
                 if touch.phase == TouchPhase::Started && overlay.enabled {
                     overlay.shown = true;
