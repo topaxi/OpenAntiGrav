@@ -221,11 +221,24 @@ fn every_team_has_its_48_band_cues_and_every_one_shot() {
         }
     }
 
-    // The Zone bank authors no band cue, so a Zone race has no gearbox.
+    // The Zone bank authors no band cue: a Zone craft holds a `~ZONE_` pair instead.
     let Some((zone, report)) = load(true) else {
         return;
     };
-    assert!(zone.gearbox().is_empty(), "{report:#?}");
+    let gearbox = zone.gearbox();
+    for team in TEAMS {
+        let n = gearbox_ship_number(team).expect("a 2048 team");
+        assert_eq!(gearbox.band_cues(n), 0, "{team}");
+        let pair = gearbox
+            .zone_pair(n)
+            .unwrap_or_else(|| panic!("{team}: no Zone pair: {report:#?}"));
+        for cue in pair {
+            let shape = cue.shape();
+            assert_eq!(shape.len(), 2, "{team}: {shape:?}");
+            assert_eq!((shape[0].0, shape[1].0), (90, 270), "{team}: {shape:?}");
+            assert!(shape[0].1 < shape[1].1, "{team}: {shape:?}");
+        }
+    }
 }
 
 /// A craft held on the pedal past cruise, crossfade alone or with its gearbox,
@@ -278,6 +291,7 @@ fn cruise(banks: &Banks, with_gearbox: bool) -> (f32, Vec<GearboxAction>) {
                     lean: 0.0,
                     player: true,
                     racing: true,
+                    finished: false,
                     internal: false,
                     reversing: false,
                     height: 4.0,
@@ -350,6 +364,7 @@ fn lift_off(gearbox: &Arc<oag_sound::sfx::GearboxSet>) -> (Vec<f32>, usize) {
                 lean: 0.0,
                 player: true,
                 racing: true,
+                finished: false,
                 internal: false,
                 reversing: false,
                 height: 4.0,

@@ -177,6 +177,8 @@ pub struct Inputs {
     pub player: bool,
     /// Whether the countdown is over and the race still running.
     pub racing: bool,
+    /// Whether the race is over.
+    pub finished: bool,
     /// Whether the player's view is the internal one.
     pub internal: bool,
     /// Whether the player's craft moves backwards faster than [`REVERSE_SPEED`].
@@ -452,6 +454,8 @@ type Bands = BTreeMap<(&'static str, bool, bool, u8), BandSound>;
 pub struct Set {
     /// By ship number.
     ships: BTreeMap<u8, Arc<Bands>>,
+    /// A Zone race's held pair, by ship number ([`zone`]).
+    zone: BTreeMap<u8, Arc<zone::Pair>>,
     /// The one-shots, as every alternate a play can start.
     shots: BTreeMap<Shot, Vec<Vec<CueVoice>>>,
 }
@@ -460,7 +464,13 @@ impl Set {
     /// Whether any ship's band cues loaded.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.ships.is_empty()
+        self.ships.is_empty() && self.zone.is_empty()
+    }
+
+    /// Ship `n`'s Zone pair, plain then `_G`.
+    #[must_use]
+    pub fn zone_pair(&self, n: u8) -> Option<&zone::Pair> {
+        self.zone.get(&n).map(Arc::as_ref)
     }
 
     /// How many band cues loaded for ship number `n`.
@@ -533,6 +543,10 @@ pub(super) fn load(
             }
         }
         if bands.is_empty() {
+            if let Some(pair) = zone::load(bank, n, report) {
+                set.zone.insert(n, Arc::new(pair));
+                continue;
+            }
             report.push(format!(
                 "gearbox: {entry} names no ~Ship{n}_ cue; no gearbox for that ship"
             ));
@@ -636,6 +650,8 @@ pub struct Craft {
     ship: u8,
     machine: Machine,
     voices: [Option<VoiceId>; 4],
+    /// The Zone pair, for a ship that has one in place of band cues.
+    zone: zone::Held,
     /// The semitones a full bend down and up moves each of `voices`.
     ranges: [(i8, i8); 4],
     /// Where in its waveform each voice was when a pause ended it, to start the resumed pair from.
@@ -687,11 +703,12 @@ impl Craft {
     /// A craft with ship number `n`, or `None` when `set` holds no cues for it.
     #[must_use]
     pub fn new(set: Arc<Set>, n: u8) -> Option<Self> {
-        set.ships.contains_key(&n).then(|| Self {
+        (set.ships.contains_key(&n) || set.zone.contains_key(&n)).then(|| Self {
             set,
             ship: n,
             machine: Machine::default(),
             voices: [None; 4],
+            zone: zone::Held::default(),
             ranges: [(0, 0); 4],
             playheads: [None; 4],
             ringing: Vec::new(),
@@ -732,10 +749,12 @@ impl Craft {
             .flatten()
             .filter(|&&id| mixer.is_playing(id))
             .count()
+            + self.zone.open(mixer)
     }
 
     /// Releases every band voice.
     pub fn stop(&mut self, mixer: &mut Mixer) {
+        self.zone.stop(mixer);
         for slot in &mut self.voices {
             if let Some(id) = slot.take() {
                 mixer.stop(id);
@@ -754,7 +773,9 @@ impl Craft {
         place: Place,
         listener: &oag_audio::Listener,
     ) -> Vec<Action> {
-        if !on {
+        // A finished race still holds a Zone craft's pair, at its own gain.
+        let zone = self.set.zone.get(&self.ship).map(Arc::clone);
+        if !on && (zone.is_none() || !inputs.finished) {
             self.stop(mixer);
             return Vec::new();
         }
@@ -782,6 +803,18 @@ impl Craft {
         // cues, and the original's per-craft factor: chosen, not measured, for
         // these voices.
         let level = ENGINE_BUS_RATIO * distance;
+        if let Some(pair) = zone {
+            self.machine.voice_step(inputs.lean.abs());
+            let phase = match (inputs.finished, inputs.racing) {
+                (true, _) => zone::Phase::Finished,
+                (_, true) => zone::Phase::Racing,
+                _ => zone::Phase::Countdown,
+            };
+            let at = zone::Placed { level, pan, front };
+            self.zone
+                .tick(mixer, &pair, &self.machine, phase, at, place);
+            return Vec::new();
+        }
         for action in &actions {
             match *action {
                 Action::StopAll => self.stop(mixer),
@@ -896,3 +929,4 @@ impl Craft {
 pub mod landing;
 #[cfg(test)]
 mod tests;
+pub mod zone;

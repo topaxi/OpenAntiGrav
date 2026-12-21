@@ -187,6 +187,7 @@ fn team_with_two_layers() -> Arc<Team> {
     let layer = || {
         Some(LayerSound {
             voices: vec![LoopVoice {
+                limits: Default::default(),
                 sound: Arc::clone(&sound),
                 down: 12,
                 up: 12,
@@ -413,6 +414,7 @@ fn a_kind_two_layer_scales_and_bends_the_layer_it_links_to_and_plays_nothing_its
 #[test]
 fn a_paired_layer_plays_both_voices_each_on_its_own_side() {
     let voice = |level: i16, angle: i32, delay: f64| LoopVoice {
+        limits: Default::default(),
         sound: Arc::new(Sound::new(vec![level; 2205], 1, 22_050).expect("a sound")),
         down: 12,
         up: 12,
@@ -466,4 +468,62 @@ fn a_paired_layer_plays_both_voices_each_on_its_own_side() {
         (ratio - 2.0).abs() < 0.05,
         "90 right, 270 left: {left} {right}"
     );
+}
+
+/// Two layers that play one cue with two copies allowed (AG Systems' Zone table): a
+/// second craft takes both, the first stays down while the cue is full, and it comes
+/// back once there is room.
+#[test]
+fn a_second_craft_cannot_pass_the_cue_limit_of_its_crossfade_layers() {
+    let sound = Arc::new(Sound::new(vec![4_000; 4_800], 1, 48_000).expect("a sound"));
+    let layer = || {
+        Some(LayerSound {
+            voices: vec![LoopVoice {
+                sound: Arc::clone(&sound),
+                down: 0,
+                up: 0,
+                angle: 0,
+                delay: 0.0,
+                limits: crate::sfx::copies::one(17, 2, true, false),
+            }],
+        })
+    };
+    let team = Arc::new(Team {
+        law: Law::Vita2048,
+        table: Table {
+            channels: vec![channel([0; 4], [0; 4]); CHANNELS],
+            layers: vec![
+                flat_layer(0, -1, 0, 0x400, 0x200),
+                flat_layer(0, -1, 0, 0x400, 0x200),
+            ],
+        },
+        sounds: vec![layer(), layer()],
+    });
+    let mut mixer = oag_audio::Mixer::new(48_000);
+    let (mut first, mut second) = (Craft::new(Arc::clone(&team)), Craft::new(team));
+    let tick = |c: &mut Craft, m: &mut oag_audio::Mixer| {
+        c.tick(
+            m,
+            Inputs::default(),
+            true,
+            [0.0, 0.0, -5.0],
+            &ears(),
+            false,
+            1.0 / 60.0,
+        );
+    };
+    for _ in 0..30 {
+        tick(&mut first, &mut mixer);
+        tick(&mut second, &mut mixer);
+        mixer.render(&mut vec![0.0; 2 * 800]);
+    }
+    assert_eq!(mixer.copies_of(17), 2);
+    assert_eq!((first.open_voices(), second.open_voices()), (0, 2));
+    second.stop(&mut mixer);
+    for _ in 0..3 {
+        mixer.render(&mut vec![0.0; 2 * 800]);
+        tick(&mut first, &mut mixer);
+    }
+    assert_eq!(first.open_voices(), 2);
+    assert_eq!(mixer.copies_of(17), 2);
 }
