@@ -133,6 +133,7 @@ mod ours_weapon_use;
 mod pack_band;
 mod pad_classes;
 mod pad_glow;
+mod pad_meter;
 mod pads;
 mod particle_pool;
 mod people_grid;
