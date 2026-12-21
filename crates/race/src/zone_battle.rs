@@ -321,7 +321,7 @@ impl ZoneBattle {
     }
 
     /// Feeds every number into a state hasher.
-    pub fn hash(&self, h: &mut oag_core::StateHasher) {
+    pub fn write_state(&self, h: &mut oag_core::StateHasher) {
         for racer in &self.racers {
             h.write_f32(racer.zone);
             h.write_u32(racer.bar);
