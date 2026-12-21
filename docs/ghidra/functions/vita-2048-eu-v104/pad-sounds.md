@@ -75,9 +75,11 @@ mode posts `TURBO`; otherwise `GameMode_IsZoneFamily` (`0x8100188e`) posts `ZONE
 Another craft (the `+0x5580` emitter branch) posts `NGP_Turbo` (or `TURBO`) in every mode, Zone
 included. Confidence 80, static: nothing was heard on a running original.
 
-`oag_2048::race::ZONE_TURBO` carries the two posts; `Banks::load_zone_turbo` makes a Zone race's
-`Cue::Turbo` both, started together. A Zone race has no rivals and no weapons here, so the rival branch is
-not modelled: a future Zone Battle must post `NGP_Turbo` for another craft. Pinned by
+`oag_2048::race::ZONE_TURBO` carries the two posts; `Banks::load_zone_turbo` makes the player's Zone
+`Cue::Turbo` both, started together, and another craft keeps `NGP_Turbo`. The port gates on
+`Mode::Zone`, as its speed-pad post does; the original tests `GameMode_IsZoneFamily`, which is also true on a
+circuit named in the Zone list and on the other Zone-family modes, so a new Zone-family mode (Zone Battle)
+has to join the gate. Pinned by
 `sfx_2048_weapon_cues_ground_truth::a_zone_turbo_posts_zone_pads_and_zone_land_at_seven_tenths`.
 
 ## Voices (2026-12-21)
@@ -112,7 +114,8 @@ the five `Pad_<team>`, `ZONE_Pads`, `ActivateWPad`, `WPickup_1`, `WPickup_2`, `F
 its table posts `Pad_General` alone (`oag_omega::race::WWISE_CUES`). The team layer and the weapon-pad
 pair need Omega's own call sites and Wwise event names read; open in the Omega SFX handover thread.
 
-The Zone Turbo posts and the two voices: **checked, applies, not wired.** Omega's executable holds
-`ZONE_Pads`, `ZONE_Land` and `NGP_Turbo`; its Turbo posting function is unread, and its `TURBO` plays the
-`NGP_Turbo` event in every mode. The voice defect is the Vita bank walk's, which Omega's Wwise events do not
-use.
+The Zone Turbo posts and the two voices: **checked, applies, not wired.** Omega's launch posting function
+(`0x012afea0`, inlined) posts `ZONE_Pads` at `1.0` and `ZONE_Land` at `0.7` on a Zone-family test and
+`NGP_Turbo` otherwise and for another craft, as 2048's does (decompile, confidence 70). Its `TURBO` plays the
+`NGP_Turbo` event in every mode here. The voice defect is the Vita bank walk's, which Omega's Wwise events
+do not use.

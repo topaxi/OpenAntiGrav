@@ -97,6 +97,10 @@ cue still goes through the `SBlk` loader and is silent. The start is audible: `c
   ([zone-speed-class-ladder.md](../../docs/ghidra/functions/ps4-omega-eu/zone-speed-class-ladder.md)) and ours plays
   2048's ([2048-zone-growing.md](../../docs/rendering/2048-zone-growing.md), "The cues"). Omega's race has no
   `zone_transition` law; whether its Wwise bank holds the two events is unread.
+- **Zone's launch turbo posts** `ZONE_Pads` and `ZONE_Land` (0.7) for the player in place of `NGP_Turbo`
+  (`0x012afea0`), as 2048 does ([pad-sounds.md](../../docs/ghidra/functions/vita-2048-eu-v104/pad-sounds.md),
+  "Zone's Turbo posts"); the port plays `NGP_Turbo` in every mode. The roll's and fired Turbo's own
+  Omega posting is unread.
 
 ## Next Steps
 

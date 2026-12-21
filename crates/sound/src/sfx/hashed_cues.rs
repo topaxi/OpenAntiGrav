@@ -84,9 +84,9 @@ impl Banks {
         self.load_named_in(archives, banks.ship, tick, reading, &named);
     }
 
-    /// Makes a Zone race's [`Cue::Turbo`] the posts `banks` names for it in place of the
-    /// Turbo cue, out of its Zone bank, each at its own level and started together. A cue
-    /// the bank lacks is a report line and silence.
+    /// Makes the player's [`Cue::Turbo`] in a Zone race the posts `banks` names for it, out
+    /// of its Zone bank, each at its own level and started together. Another craft keeps the
+    /// Turbo cue. A cue the bank lacks is a report line and silence.
     pub fn load_zone_turbo(
         &mut self,
         archives: &mut Archives,
@@ -98,38 +98,25 @@ impl Banks {
             return;
         }
         let reading = (true, false, emitters);
-        // Each post is loaded as the Turbo cue and taken out again, by view.
-        let mut posts = Vec::new();
+        // These cues walk to one timeline each, the same from inside the craft and outside.
+        let mut combined = Timeline::default();
         for &(cue, level) in banks.zone_turbo {
-            self.forget(Cue::Turbo);
+            // Each post is loaded beside the race's own banks, so none replaces another.
+            let mut post = Banks {
+                levels: self.levels,
+                ..Banks::default()
+            };
             let named = [(Cue::Turbo, cue)];
-            self.load_named_in(archives, banks.ship_zone, tick, reading, &named);
-            let views = [
-                self.timelines.remove(&Cue::Turbo),
-                self.player_timelines.remove(&Cue::Turbo),
-                self.cockpit_timelines.remove(&Cue::Turbo),
-            ];
-            posts.push((level, views));
-        }
-        let maps = [
-            &mut self.timelines,
-            &mut self.player_timelines,
-            &mut self.cockpit_timelines,
-        ];
-        for (view, map) in maps.into_iter().enumerate() {
-            if posts.iter().all(|(_, views)| views[view].is_none()) {
-                continue;
+            post.load_named_in(archives, banks.ship_zone, tick, reading, &named);
+            self.report.append(&mut post.report);
+            let variants = (post.player_timelines.get(&Cue::Turbo))
+                .or_else(|| post.timelines.get(&Cue::Turbo));
+            if let Some(timeline) = variants.and_then(|variants| variants.first()) {
+                combined.append(timeline, f32::from(level) / 100.0);
             }
-            // These cues walk to one timeline each; a view a post lacks hears its own list.
-            let mut combined = Timeline::default();
-            for (level, views) in &posts {
-                let variants = views[view].as_ref().or(views[0].as_ref());
-                if let Some(timeline) = variants.and_then(|t| t.first()) {
-                    combined.append(timeline, f32::from(*level) / 100.0);
-                }
-            }
-            map.insert(Cue::Turbo, vec![combined]);
         }
+        self.cockpit_timelines.remove(&Cue::Turbo);
+        self.player_timelines.insert(Cue::Turbo, vec![combined]);
     }
 
     /// Drops everything loaded for `cue`.

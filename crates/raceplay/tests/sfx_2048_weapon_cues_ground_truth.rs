@@ -1367,13 +1367,12 @@ fn a_zone_turbo_posts_zone_pads_and_zone_land_at_seven_tenths() {
         first_level(&bank, "ZONE_Land"),
     );
 
+    let sounds = &zone.view.sounds;
     let mut rng = oag_core::Rng::new(1);
-    for player in [true, false] {
-        let voices = zone
-            .view
-            .sounds
-            .voices_for(Cue::Turbo, player, &mut rng)
-            .expect("the Zone Turbo plays");
+    let outside = sounds.voices_for(Cue::Turbo, true, &mut rng);
+    let inside = sounds.cockpit_voices(Cue::Turbo, &mut rng);
+    for voices in [outside, inside] {
+        let voices = voices.expect("the Zone Turbo plays");
         let got: Vec<(i32, f32)> = voices
             .iter()
             .map(|v| (v.angle, v.sound.pan_volume_gain()))
@@ -1385,7 +1384,24 @@ fn a_zone_turbo_posts_zone_pads_and_zone_land_at_seven_tenths() {
             assert!((gain - want_gain).abs() < 1e-6, "{got:?} against {want:?}");
         }
         assert!(voices.iter().all(|v| !v.looping && v.delay == 0.0));
+        // One record, one count: a roll's `ZONE_Pads` joins the speed pad's.
+        let pad = sounds.voices_for(Cue::SpeedupPad, true, &mut rng);
+        let limits = |v: &oag_sound::sfx::CueVoice| format!("{:?}", v.limits);
+        assert_eq!(
+            voices[..2].iter().map(limits).collect::<Vec<_>>(),
+            pad.expect("the pad plays")
+                .iter()
+                .map(limits)
+                .collect::<Vec<_>>()
+        );
+        // `ZONE_Pads`' record allows two copies and cuts the quietest, `ZONE_Land`'s none.
+        assert!(limits(&voices[0]).contains("copies: 2, cut_quietest: true"));
+        assert!(voices[2..].iter().all(|v| v.limits.is_empty()));
     }
+    // Another craft keeps the Turbo cue.
+    let rival = sounds.voices_for(Cue::Turbo, false, &mut rng);
+    let rival: Vec<i32> = rival.expect("loaded").iter().map(|v| v.angle).collect();
+    assert_eq!(rival, [0]);
 
     // An event race keeps the Turbo cue.
     let turbo = loaded
