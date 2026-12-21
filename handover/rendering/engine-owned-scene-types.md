@@ -45,8 +45,26 @@ rounds of headless gamescope, `--seed 1 --autopilot --no-audio --frame-log --ren
 Every cell is within 1.5 %, and fps and p99 move by less than the rounds differ. The one direction
 that held in all three rounds is Pure 2v at 4K, where new is 0.03 to 0.16 ms slower (7.746, 7.792,
 7.823 against 7.907, 7.900, 7.849). Pulse 1v at 4K was +0.09 ms in two rounds and -0.03 ms in the
-third. The raw output is `data/bench/deck-adr0123/all.out`, which is not tracked. **Still owed:** the
-S24, and a Deck run of the slot-word half once its stale-span fix lands.
+third. The raw output is `data/bench/deck-adr0123/all.out`, which is not tracked.
+
+**Deck frame time, the slot-word half (2026-12-21): flat.** `a7fc1dab47` against `1e23816913` (looks,
+slot words lowered in `oag-mesh-render`, the `.vex` glow and the stale-span fix), with the same harness
+in `~/oag-perf/adr0123-slots/`. Median `total` ms, base / new; `*` marks a cell where all three
+rounds moved the same way:
+
+| case | 800p | 1080p | 4K |
+| --- | --- | --- | --- |
+| Pure 1v | 3.618 / 3.611 | 4.675 / 4.672 | 5.631 / 5.640 |
+| Pure 2v | 5.166 / 5.162 | 6.095 / 6.234 | 7.794 / 7.832 * |
+| Pulse 1v | 3.984 / 3.979 | 5.445 / 5.427 | 6.717 / 6.693 * |
+| Pulse 2v | 6.388 / 6.366 | 7.983 / 8.042 | 10.905 / 10.955 * |
+| HD 1v | 6.582 / 6.487 | 7.547 / 7.541 | 10.316 / 10.422 |
+| HD 2v | 10.585 / 10.622 | 11.213 / 11.154 | 16.391 / 16.235 * |
+
+The largest gap is Pure 2v at 1080p (+2.3 %), and it is not consistent: the new build was 6.114 ms
+against 6.139 in the first round, then 6.366 against 6.094 and 6.234 against 6.095. The four cells
+that moved the same way in every round go both ways, all within 1 %. fps differs by at most 1.7.
+Raw: `data/bench/deck-adr0123-slots/all.out`. **Still owed:** the S24.
 
 **1b landed (2026-12-20)**, the numbers for the 2a decision:
 
