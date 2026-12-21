@@ -547,11 +547,10 @@ all three red.
 `OAG_ONLY_MATERIAL=<stem>` for the isolated ones): Moa Therma,
 `--camera-pose=-60,6,472,-0.827,-0.444,-0.344,0,1,0` at 10.0 and 10.5 s, the wall strip on the left
 goes from dark to lit (3,171 pixels differ; 60 without the planner, distant other motion); Talon's
-Junction floor, `-306.7,69,189.8,0,-0.832,-0.555,0,1,0` at 10.1 and 10.6 s; Ubermall,
-`278,128,-187.5,-0.98,0,0.198,0,1,0` at 10.1 and 10.6 s. With the planner removed, both pairs are
-pixel-identical at 10.0, 10.1 and 10.6 s, so the motion is the wave. **Open:** the floor and
-`_modded` frames are identical at 10.0, 10.25 and 10.5 s but differ at 10.1 s; not explained
-(likely the clamp saturating at those phases). A 10.0/10.5 pair therefore does not show them.
+Junction floor, `-306.7,69,189.8,0,-0.832,-0.555,0,1,0` at 10.0 and 10.5 s (up to 96 of 255
+levels move); Ubermall, `278,128,-187.5,-0.98,0,0.198,0,1,0` at 10.0 and 10.5 s (up to 207). With
+the planner removed, both are pixel-identical at 10.0, 10.1 and 10.6 s, so the motion is the wave,
+and it repeats every second (0.0, 1.0 and 10.0 s match to rounding).
 Coverage: all 209 magstrip draws of the 40 track and Zone models bind (201 `mageffect08`, 4
 `_floor`, 4 `_modded`).
 
