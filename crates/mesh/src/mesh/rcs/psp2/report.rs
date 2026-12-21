@@ -106,6 +106,9 @@ pub struct Report {
     /// Of those, the ones admitted without a readable shader program to
     /// confirm the vertex stage declares `time` (every Omega one: GCN).
     pub inherited_unread: usize,
+    /// Materials that step a 5 by 5 sheet at their authored `frameRate`
+    /// (`fc07_lambert_alpha_uvanim_5x5colume`), read off the fragment program.
+    pub flipbook_materials: usize,
     /// `nr_twinblend` materials drawn by HD's law - **inherited from HD**, no 2048 or Omega
     /// instruction read - see `twin_blend`.
     pub twin_blend_materials: usize,
@@ -311,6 +314,14 @@ impl Report {
                  (rates chosen, not measured), {} scroll(s) inherited from HD's vertex law by \
                  shader name and authored rate (no instruction read here)",
                 self.glow_layers, self.scrolling_materials, self.inherited_scrolls
+            )
+        };
+        let flipbooks = if self.flipbook_materials == 0 {
+            String::new()
+        } else {
+            format!(
+                "; {} flipbook material(s) stepping their 5 by 5 sheet at the authored frameRate",
+                self.flipbook_materials
             )
         };
         let twins = if self.twin_blend_materials + self.twin_blend_unread == 0 {
@@ -612,7 +623,7 @@ impl Report {
         let hull_colour = self.hull_colour.describe();
         format!(
             "{} triangle(s) over {} submesh(es), {texture}, {} authored \
-             normal(s) (rest off face normals); {} unaccounted GPU pointer(s){poisoned}{placeholders}{zone_colours}{track_shapes}{scrolls}{twins}{holograms}{electricity}{bolts}{weapon_glows}{tangents}{flipped}{quake}{lightmaps}{see_through}{nodes}{gnf}{lighting_only}{alpha_product}{flat_constants}{emissive_add}{pad_bars}{tarmac}{decal_lerp}{crowd}{snow}{rock}{vertex_blend}{alpha_emissive}{lightning}{refraction}{uv_keys}{panel}{panes}{hull_colour}",
+             normal(s) (rest off face normals); {} unaccounted GPU pointer(s){poisoned}{placeholders}{zone_colours}{track_shapes}{scrolls}{flipbooks}{twins}{holograms}{electricity}{bolts}{weapon_glows}{tangents}{flipped}{quake}{lightmaps}{see_through}{nodes}{gnf}{lighting_only}{alpha_product}{flat_constants}{emissive_add}{pad_bars}{tarmac}{decal_lerp}{crowd}{snow}{rock}{vertex_blend}{alpha_emissive}{lightning}{refraction}{uv_keys}{panel}{panes}{hull_colour}",
             self.triangles, self.submeshes, self.authored_normals, self.unpaired
         )
     }

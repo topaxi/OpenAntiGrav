@@ -79,6 +79,7 @@ const TIME_SCALER: &str = "TimeScaler";
 const OFFSET: &str = "Emissive_UV_Offset";
 const SCALE: &str = "Emissive_UV_Scale";
 const TINT: &str = "GlowTint";
+const FRAME_RATE: &str = "frameRate";
 const EMISSIVE_SAMPLERS: [&str; 2] = ["EmissiveTexture", "EmissiveMap"];
 
 fn scalar(material: &Material, name: &str) -> Option<f32> {
@@ -125,6 +126,24 @@ pub(super) fn plan(materials: &[Material], textures: Textures<'_>, report: &mut 
         }
         report.glow_layers += usize::from(layer.is_some());
         out.layers.push(layer);
+
+        if let Some(frame_rate) = flipbook_of(material, &mut *textures) {
+            let track = AnimTrack::Flipbook { frame_rate };
+            let at = out
+                .tracks
+                .iter()
+                .position(|seen| matches!(seen, AnimTrack::Flipbook { frame_rate: r } if r.to_bits() == frame_rate.to_bits()))
+                .or_else(|| {
+                    (out.tracks.len() + 1 < crate::mesh::ANIM_TRACK_LIMIT).then(|| {
+                        out.tracks.push(track);
+                        out.tracks.len() - 1
+                    })
+                });
+            let slot = at.and_then(|at| u32::try_from(at + 1).ok());
+            report.flipbook_materials += usize::from(slot.is_some());
+            out.scroll.push(slot.unwrap_or(0));
+            continue;
+        }
 
         let plain = scroll_of(material)
             .map(|rate| [0.0, rate])
@@ -227,4 +246,25 @@ fn scroll_of(material: &Material) -> Option<f32> {
         return None;
     }
     scalar(material, SPEED).filter(|r| r.is_finite() && *r != 0.0)
+}
+
+/// The frame rate of a 5 by 5 flipbook: `fc07_lambert_alpha_uvanim_5x5colume` and its authored
+/// `frameRate`. Every fragment program of the file steps the sheet the same way
+/// (`docs/formats/2048-material-params.md`, "The flipbook"), so the stem names the law and the
+/// uniform its rate. **Only where the file's programs can be listed and one declares
+/// `frameRate`**: Omega ships the same names as GCN programs this reader does not decode, and its
+/// flipbook stays still.
+fn flipbook_of(material: &Material, textures: Textures<'_>) -> Option<f32> {
+    let stem = material.name.rsplit(['/', '\\']).next()?;
+    let stem = stem.trim_suffix(".rcsmaterial");
+    if !stem.eq_ignore_ascii_case("fc07_lambert_alpha_uvanim_5x5colume") {
+        return None;
+    }
+    let rate = scalar(material, FRAME_RATE).filter(|r| r.is_finite() && *r != 0.0)?;
+    let blob = textures(&material.name)?;
+    oag_rcs::gxp::programs(&blob)
+        .into_iter()
+        .filter_map(|(_, p)| p.ok())
+        .any(|p| p.is_fragment() && p.parameter(FRAME_RATE).is_some())
+        .then_some(rate)
 }

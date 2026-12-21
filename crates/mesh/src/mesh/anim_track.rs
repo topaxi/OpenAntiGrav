@@ -29,6 +29,10 @@ pub enum AnimTrack {
     /// per second, wrapping at one - see [`rcs::psp2`]'s `glow` module for
     /// which materials get one and what is chosen about it.
     Scroll([f32; 2]),
+    /// A Wipeout 2048 `fc07_lambert_alpha_uvanim_5x5colume` material's flipbook: a 5 by 5 sheet
+    /// stepped through at `frame_rate` frames per second, a column a frame and a row every five
+    /// (`docs/formats/2048-material-params.md`, "The flipbook").
+    Flipbook { frame_rate: f32 },
     /// A Wipeout HD material's curve driving one scalar parameter rather than
     /// its UV, carried as `offset = (v, v)` with scale 1. No vertex's `anim`
     /// names it; a material's glow-table entry does (`rcs::chevron_pulse`).
@@ -52,6 +56,7 @@ impl AnimTrack {
                 ([1.0, 1.0], [v, v])
             }
             Self::Held(v) => ([1.0, 1.0], [*v, *v]),
+            Self::Flipbook { frame_rate } => flipbook(*frame_rate, seconds),
             Self::Scroll(rate) => (
                 [1.0, 1.0],
                 [
@@ -61,4 +66,18 @@ impl AnimTrack {
             ),
         }
     }
+}
+
+/// The sheet's edge in frames; the program's `0.2` scale and row step.
+const FLIPBOOK_EDGE: f32 = 5.0;
+
+/// The flipbook's `(scale, offset)` at `seconds`: the program takes `n = frameRate * time`,
+/// the pair `floor(n, n / 5)`, and samples `(uv + pair) / 5`; the sampler wraps, so only the
+/// column and row modulo 5 reach the picture.
+fn flipbook(frame_rate: f32, seconds: f32) -> ([f32; 2], [f32; 2]) {
+    let n = frame_rate * seconds;
+    let column = n.floor().rem_euclid(FLIPBOOK_EDGE);
+    let row = (n / FLIPBOOK_EDGE).floor().rem_euclid(FLIPBOOK_EDGE);
+    let step = 1.0 / FLIPBOOK_EDGE;
+    ([step; 2], [column * step, row * step])
 }
