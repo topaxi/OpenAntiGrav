@@ -445,6 +445,37 @@ impl Course {
         })
     }
 
+    /// [`Self::locate`]'s progress, carried on from the ring point along the segment `position`
+    /// projects onto, for a caller comparing gaps finer than the ring's spacing.
+    ///
+    /// On a route off the ring it is the route sample's own progress, no finer: the ring's
+    /// segment there does not run along the route.
+    #[must_use]
+    pub fn progress_between(&self, position: Vec3, hint: Option<usize>) -> Option<f32> {
+        let located = self.locate(position, hint)?;
+        let count = self.positions.len();
+        let from = position - self.positions[located.index];
+        if from.length() > located.offset {
+            return Some(located.progress);
+        }
+        let along = |segment: usize| {
+            let step = self.positions[(segment + 1) % count] - self.positions[segment];
+            let span = step.length();
+            if span > 0.0 {
+                (from.dot(step) / span).clamp(-span, span)
+            } else {
+                0.0
+            }
+        };
+        let ahead = along(located.index);
+        let offset = if ahead >= 0.0 {
+            ahead
+        } else {
+            along((located.index + count - 1) % count).min(0.0)
+        };
+        Some((located.progress + offset).rem_euclid(self.length))
+    }
+
     /// The nearest sample on any route whose stretch `around` is in, located
     /// as a point on the ring.
     ///

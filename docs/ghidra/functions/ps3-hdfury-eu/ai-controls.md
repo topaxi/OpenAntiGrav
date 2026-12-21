@@ -157,7 +157,8 @@ draws from the skill row's `Input` table (`RM + 0x2f2c`, stride `0x20` per skill
 when `driver+0x2c` reaches the row's period, `rand() * 2^-30 <= ` the row's chance
 sets `driver+0x30` to the row's duration (`0x00104668..0x001046a4`); while `+0x30 > 0`
 it counts down by `dt` and the rail is skipped (`r27 = 0`, `0x00103218..0x00103230`).
-Only a Duel. Confidence 70 for the reading; not ported (no Duel opponent is wired).
+Only a Duel. Confidence 70 for the reading; ported
+([zone-battle-rules.md](zone-battle-rules.md), "The rail switch", 85).
 
 ## The steering controller
 

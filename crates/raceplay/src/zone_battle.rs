@@ -4,21 +4,22 @@
 //! Evidence for every rule: `docs/ghidra/functions/ps3-hdfury-eu/zone-battle-rules.md`. What is
 //! this project's and not the original's:
 //!
-//! - **The AI's spends** are chosen, not measured: an AI craft boosts when its bar is full and
-//!   never absorbs. The original's AI reads `AttackPercentage`/`AbsorbPercentage` rows that are
-//!   another lane's to read; until then the field's bar use is the simplest that races, and the
-//!   AI flies the player's physics throughout.
-//! - **An AI craft's bar fill** takes multiplier 1, a human's: the original scales the AI's by
-//!   its skill's `AttackBarMultiplier`, unread here.
 //! - **Damage is seen as a drop in energy over a tick**, which is the original's "any damage
 //!   above 0" (`Ship_ApplyDamage`) read off the pool rather than off each call.
 //! - **The perfect lap** is a completed lap with no damage, on the lap counter every craft
 //!   carries (`Standing`), the first crossing excluded.
 //! - **The barrel-roll award** pays on the roll's arm; the original's bit `0x800000` writer is
 //!   unread.
+//! - **A seat whose person is away** neither spends its bar nor takes the AI's multiplier: the
+//!   craft is a person's ([`oag_gameplay::Controller::Away`]).
+//!
+//! An AI craft spends its bar by the original's law ([`oag_race::zone_battle::ai`]), through the
+//! same boost and absorb a person's press takes.
 
-use oag_gameplay::MAX_SHIPS;
-use oag_race::Mode;
+use oag_gameplay::{Controller, MAX_SHIPS, Ship};
+use oag_race::zone_battle::ai::{BARRIER_RANGE, Sight, Spend};
+use oag_race::{Course, Mode};
+use oag_weapons::light_barrier::Pool;
 
 use crate::{Race, RaceSim};
 
@@ -27,6 +28,8 @@ use crate::{Race, RaceSim};
 pub struct Setup {
     /// `DuelStats.xml`'s gameplay block.
     pub stats: oag_tables::duel_stats::GamePlay,
+    /// The race's skill row of the same file: how the AI spends and earns its bar.
+    pub skill: oag_tables::duel_stats::Skill,
     /// The race table's `LightBarrier` block, `None` where the table authors none (no barrier
     /// is dropped then, and the load report says so).
     pub barrier: Option<oag_tables::weapons::LightBarrierStats>,
@@ -81,10 +84,14 @@ impl RaceSim {
             return;
         };
         self.engine_thrust[slot] = thrust;
+        let multiplier = self.zone_battle_multiplier(slot);
         if roll_armed && let Some(field) = self.world.zone_battle.as_mut() {
-            field
-                .rules
-                .award(slot, setup.stats.score_barrel_roll, 1.0, &setup.stats);
+            field.rules.award(
+                slot,
+                setup.stats.score_barrel_roll,
+                multiplier,
+                &setup.stats,
+            );
         }
     }
 
@@ -93,10 +100,11 @@ impl RaceSim {
         let Some(setup) = self.zone_battle_setup else {
             return;
         };
+        let multiplier = self.zone_battle_multiplier(slot);
         if let Some(field) = self.world.zone_battle.as_mut() {
             field
                 .rules
-                .award(slot, setup.stats.score_speed_pad, 1.0, &setup.stats);
+                .award(slot, setup.stats.score_speed_pad, multiplier, &setup.stats);
         }
     }
 
@@ -151,6 +159,48 @@ impl RaceSim {
         field.energy[slot] = ship.physics.shield;
     }
 
+    /// Whether the AI plays `slot`'s bar: not a person's craft, one whose person is away
+    /// included.
+    fn zone_battle_ai(&self, slot: usize) -> bool {
+        !self.world.person_flown(slot)
+            && self.world.controllers.get(slot) != Some(&Controller::Away)
+    }
+
+    /// The factor on `slot`'s bar awards: its skill's `AttackBarMultiplier` for an AI craft, 1
+    /// for a person's.
+    fn zone_battle_multiplier(&self, slot: usize) -> f32 {
+        match &self.zone_battle_setup {
+            Some(setup) if self.zone_battle_ai(slot) => setup.skill.bar_multiplier,
+            _ => 1.0,
+        }
+    }
+
+    /// What an AI craft spends its bar on this tick ([`oag_race::zone_battle::ai`]).
+    fn zone_battle_decide(&mut self, slot: usize, setup: &Setup) -> Option<Spend> {
+        if !self.zone_battle_ai(slot) {
+            return None;
+        }
+        let ship = &self.world.ships[slot];
+        if !ship.active || ship.physics.craft_state != oag_physics::CraftState::Racing {
+            return None;
+        }
+        let field = self.world.zone_battle.as_mut()?;
+        let sight = Sight {
+            bar: field.rules.frac(slot, &setup.stats),
+            energy: ship.physics.shield,
+            skill: &setup.skill,
+            zone_trigger: setup.stats.zone_trigger,
+            dt: self.dt,
+        };
+        let course = self.course.as_deref();
+        let barriers = &field.barriers;
+        field.ai[slot].decide(
+            &sight,
+            || course.is_some_and(|course| barrier_ahead(course, ship, barriers)),
+            &mut self.world.rng,
+        )
+    }
+
     /// The field's half of a Zone Battle tick, after the standings: damage, deaths and
     /// respawns, laps, passive gain, the AI's spends, the barriers, the count-down and the win.
     pub(super) fn advance_zone_battle(&mut self) {
@@ -165,6 +215,7 @@ impl RaceSim {
             return;
         };
         for slot in 0..count {
+            let multiplier = self.zone_battle_multiplier(slot);
             let ship = &mut self.world.ships[slot];
             if !ship.active {
                 continue;
@@ -193,7 +244,7 @@ impl RaceSim {
                 if field.lap[slot] >= 1 && !field.lap_dirty[slot] {
                     field
                         .rules
-                        .award(slot, stats.score_perfect_lap, 1.0, &stats);
+                        .award(slot, stats.score_perfect_lap, multiplier, &stats);
                 }
                 field.lap_dirty[slot] = false;
             }
@@ -202,26 +253,17 @@ impl RaceSim {
             if released && racing {
                 field
                     .rules
-                    .passive(slot, self.engine_thrust[slot], dt, 1.0, &stats);
+                    .passive(slot, self.engine_thrust[slot], dt, multiplier, &stats);
             }
             self.engine_thrust[slot] = 0.0;
         }
         self.world.zone_battle = Some(field);
 
-        // The AI's spend (chosen, module doc): a full bar boosts.
         for slot in 0..count {
-            if self.world.person_flown(slot)
-                || !self.world.ships[slot].active
-                || self.world.ships[slot].physics.craft_state != oag_physics::CraftState::Racing
-            {
-                continue;
-            }
-            if self
-                .world
-                .zone_battle
-                .is_some_and(|f| f.rules.racers[slot].bar >= stats.max_bar && stats.max_bar > 0)
-            {
-                self.zone_battle_boost(slot);
+            match self.zone_battle_decide(slot, &setup) {
+                Some(Spend::Boost) => self.zone_battle_boost(slot),
+                Some(Spend::Absorb) => self.zone_battle_absorb(slot),
+                None => {}
             }
         }
 
@@ -299,11 +341,33 @@ impl RaceSim {
     }
 }
 
-/// Which of a craft's two spends.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Spend {
-    Boost,
-    Absorb,
+/// Whether a standing barrier, `ship`'s own included, is within [`BARRIER_RANGE`] ahead of it
+/// (`ZoneBattle_FindBarrierAhead`, `0x0006bee8`): the gap along the track in `0..=range`, and
+/// the straight line no longer than that gap, which drops a barrier off to the side.
+///
+/// The gap is taken between the two craft-fine track positions
+/// ([`Course::progress_between`]): the straight-line test turns on fractions of a unit.
+fn barrier_ahead(course: &Course, ship: &Ship, barriers: &Pool) -> bool {
+    let from = ship.physics.body.position;
+    let index = ship.standing.course_index.map(|index| index as usize);
+    let mut own = None;
+    barriers.live().iter().any(|barrier| {
+        let straight = (barrier.position - from).length();
+        if barrier.consumed || straight > BARRIER_RANGE {
+            return false;
+        }
+        let Some(own) = *own.get_or_insert_with(|| course.progress_between(from, index)) else {
+            return false;
+        };
+        // Searched from the middle of the range, so the window holds all of it.
+        let hint = index.map(|index| course.advance(index, BARRIER_RANGE * 0.5));
+        course
+            .progress_between(barrier.position, hint)
+            .is_some_and(|at| {
+                let gap = crate::field::fold(at - own, course.length());
+                (0.0..=BARRIER_RANGE).contains(&gap) && straight <= gap
+            })
+    })
 }
 
 impl crate::SimRace {
@@ -311,7 +375,8 @@ impl crate::SimRace {
     #[cfg(feature = "view")]
     pub(crate) fn zone_battle_spend_age(&self, slot: usize, spend: Spend) -> Option<f32> {
         let at = self.sim.zone_spends[slot][spend as usize]?;
-        Some((self.sim.world.tick - at) as f32 * self.sim.dt)
+        // A world put back to before the spend has not made it.
+        Some(self.sim.world.tick.checked_sub(at)? as f32 * self.sim.dt)
     }
 }
 
