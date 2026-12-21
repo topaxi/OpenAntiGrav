@@ -541,6 +541,9 @@ impl Layout {
             rotation: [at("RotX"), at("RotY")],
             colour: colour(&self.constants, node.value("Colour")),
             start_enabled: node.flag("StartEnabled").unwrap_or(true),
+            additive: node
+                .value("BlendMode")
+                .is_some_and(|mode| mode.eq_ignore_ascii_case("add")),
         })
     }
 

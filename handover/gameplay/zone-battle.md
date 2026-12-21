@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd, 2048, omega]
 updated: 2026-12-21
-summary: "Zone Battle races on HD, Omega and 2048 with Zone's stage render and ZONE TARGET row; open: AI spends, full-bar glow, hull look, end board"
+summary: "Zone Battle races on HD, Omega and 2048 with Zone's stage render and ZONE TARGET row; open: AI spends, glow gain, hull look, end board"
 size: L (60)
 difficulty: medium (60)
 ---
@@ -32,16 +32,10 @@ and the Racebox `ZONE TARGET` row.
 - the BOOST/ABSORB bar's fill shape and the board's per-row bars.
 
 **Not drawn or not wired, seen against `data/reference/hd-zone-battle/`:**
-- The full bar's white glow (frame 06): `Duel_HUD_AttackBar.xml`'s `AttackBarFullEffect`
-  (`zone_battle_hud_bars_full.vex`, a flat strip 2.3 by 0.18 units at `ModelZ -0.297`, one
-  alpha-over batch, black vertex colours) and its `AttackBarFullEffectRays` child, with
-  `BlendMode="add"` and a white `Colour`. Tried 2026-12-21 through the HUD's model drawer
-  (`hud_medal.rs`, which the Detonator medals use) under both the medal's orbit camera and a
-  fixed one-radian camera: nothing visible, because the HD model path lights the strip and the
-  black vertex colour leaves it black. Needs an unlit additive path for a HUD `<ImageModel>`
-  (the widget's `Colour` times the texture, `BlendMode` honoured) in `oag-mesh-render`; then
-  the drawer shows it while `ZoneBattle::bar >= 1.0` (the readout's bar). The rays child is
-  nested in the widget and was not parsed as a model of its own.
+- The full bar's glow (frame 06) is drawn (`AttackBarFullEffect`, `docs/formats/hd-hud.md`,
+  Zone Battle) but blue and dimmer than the original's overbright white: the gain (an HDR
+  scale, a bloom on the HUD, or the `AttackBarFullEffectRays` child, nested in the widget and
+  not parsed) is unread.
 - The Zone Battle hull look: the emissive outline craft of frames 04 to 09
   (`nitro_emissive_outlines`, unread). Ours flies the team's ordinary hull.
 - ABSORB's hex shield material (`zonebattle_shield`, frame 11): ours shows the ordinary shield.
@@ -67,6 +61,6 @@ and the Racebox `ZONE TARGET` row.
 1. **AI bar lane (opus).** The original's `AttackPercentage`/`AbsorbPercentage`/
    `UseBarMinPercentage` and HD's `aiduelstats.xml` replace the full-bar rule in
    `RaceSim::advance_zone_battle` (entry points on the evidence page).
-2. **Look lane.** The unlit additive HUD `<ImageModel>` path in `oag-mesh-render`, then the
-   full-bar glow and the other HUD models; then the hull and the shield material.
+2. **Look lane.** The glow's gain and the other HUD `<ImageModel>`s (rays, trigger hex, boost
+   icon) on the same drawer; then the hull and the shield material.
 3. **End board.** ZONE and PERFECT columns off `ZoneBattle::racers`.

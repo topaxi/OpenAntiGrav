@@ -1207,8 +1207,17 @@ original never meets one).
 | `NitroBarLeft`/`Right`, `ZoneTargetBG`, `ZoneBarBg0`-`7`, `HighlightBar` | drawn as authored; `HighlightBar` on the player's row |
 | `AttackBarLeft`/`Right`, `ZoneBar0`-`7` | the bar's halves grow out from the middle by the fill; a row's bar is its zone over the target (both chosen: the writers are unread) |
 
-Not drawn: the `AttackBar*End` caps (where the runtime puts them is unread), the four
-`<ImageModel>` effects (`zone_battle_hud_*.vex`), `VoiceCom0`-`7`. A row's name sits 20 units
+The full bar's glow (2026-12-21): `AttackBarFullEffect` (`zone_battle_hud_bars_full.vex`,
+`BlendMode="add"`, white `Colour`) is drawn while the player's bar is full, by the HUD's model
+drawer the Detonator medals use (`oag_game::hud_medal`), at its own `ModelX/Y/Z` before a
+one-radian camera over the widget's rectangle. `add` is read as `One, One` with the model
+emissive in the widget's colour (`oag_raceplay`'s `load::countdown::unlit_additive`): its
+texture, `nitro_gauge_glow.gtf`, carries an alpha of about zero, so an alpha-weighted add draws
+nothing. Against the reference's frame 06 ours sits on the bar the same way but reads blue and
+dimmer where the original's is overbright white; the gain behind that is unread.
+
+Not drawn: the `AttackBar*End` caps (where the runtime puts them is unread), the other three
+`<ImageModel>` effects (the rays child, the trigger hex and the boost icon), `VoiceCom0`-`7`. A row's name sits 20 units
 left of its zone box, where the frames show it (the runtime moves it; unread).
 
 ## What is not done

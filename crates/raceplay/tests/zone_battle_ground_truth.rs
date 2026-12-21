@@ -294,6 +294,31 @@ fn check_barrier_models(loaded: &race::Loaded) {
 
 /// Zone Battle wears Zone's look: Talon's Junction graded by `zonemode.effectsettings`, the
 /// stage starting at 1 and stepping with each of the player's boosts.
+/// `Duel_HUD_AttackBar.xml`'s `AttackBarFullEffect` loads as an additive, emissive model in the
+/// widget's white, and the HUD shows it while the player's bar is full and not otherwise.
+fn check_full_bar_glow(loaded: &race::Loaded) {
+    let (widget, model) = loaded
+        .medal_models
+        .iter()
+        .find(|(widget, _)| widget.name == oag_hud::zone_battle::FULL_BAR_MODEL)
+        .expect("the full-bar glow loads");
+    assert!(widget.additive, "BlendMode=\"add\"");
+    assert!(!model.transparent_draws.is_empty() && model.draws.is_empty());
+    assert!(model.vertices.iter().all(|v| v.colour == widget.colour
+        && v.slots & oag_mesh::mesh::slots::EMISSIVE == oag_mesh::mesh::slots::EMISSIVE));
+    let mut race = start(loaded);
+    past_the_grid(&mut race);
+    set_bar(&mut race, 0, 0.5);
+    race.tick(&PlayerInputs::none());
+    assert!(race.hud_models_shown().is_empty(), "no glow on a half bar");
+    set_bar(&mut race, 0, 1.0);
+    race.tick(&PlayerInputs::none());
+    assert_eq!(
+        race.hud_models_shown(),
+        [oag_hud::zone_battle::FULL_BAR_MODEL]
+    );
+}
+
 fn check_zone_look(loaded: &race::Loaded) {
     let mut grade = loaded.zone_grade.clone().expect("Zone's stage grade loads");
     let mut race = start(loaded);
@@ -317,6 +342,7 @@ fn hd_zone_battle_rules_on_the_disc() {
     let Some(loaded) = load(None) else {
         return;
     };
+    check_full_bar_glow(&loaded);
     check_barrier_models(&loaded);
     check_zone_look(&loaded);
     check_the_load(&start(&loaded));

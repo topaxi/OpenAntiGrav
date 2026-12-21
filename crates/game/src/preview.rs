@@ -1082,6 +1082,48 @@ impl Preview {
         );
     }
 
+    /// [`Self::draw`] under a camera the caller built rather than the orbit: the model in
+    /// `rect` of `space`, posed by `model_matrix` and seen through `view_projection`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_posed_in_rect(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        view: &wgpu::TextureView,
+        viewport: (f32, f32, f32, f32),
+        target_size: (u32, u32),
+        space: Space,
+        rect: [f32; 4],
+        (view_projection, model_matrix): (Mat4, Mat4),
+        seconds: f32,
+    ) {
+        if self.model.vertices.is_empty() || self.model.indices.is_empty() {
+            return;
+        }
+        let (x, y, width, height) = pixel_rect(space, viewport, rect);
+        let (max_w, max_h) = (target_size.0 as f32, target_size.1 as f32);
+        let x0 = x.clamp(0.0, max_w);
+        let y0 = y.clamp(0.0, max_h);
+        let x1 = (x + width).clamp(0.0, max_w);
+        let y1 = (y + height).clamp(0.0, max_h);
+        if x1 - x0 < 1.0 || y1 - y0 < 1.0 {
+            return;
+        }
+        write_uniforms_raw(queue, &self.uniform_buffer, view_projection, model_matrix);
+        self.shine_posed = false;
+        self.render(
+            device,
+            queue,
+            encoder,
+            view,
+            target_size,
+            seconds,
+            (x, y, width, height),
+            (x0, y0, x1, y1),
+        );
+    }
+
     /// [`Self::draw_mode3d`], falling back to [`Self::draw`] when `mode3d` is
     /// `None` or its own `screen.xml` authors no usable `<Mode3D>` - the one
     /// call both selection screens' draw sites make (live and `--menu-page`).
