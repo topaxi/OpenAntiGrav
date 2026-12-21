@@ -518,6 +518,9 @@ pub struct SubMesh {
     /// declaration names none. The vertex program decodes `.rgb` by the Nova triple and passes
     /// `.a` on as the sun's mask.
     pub ps4_nova_colour: Vec<[u8; 4]>,
+    /// `user_zone2048_dataset`, one `[x, y, z]` per vertex ([`vertex_decl::ZONE_DATASET_HASH`]):
+    /// a Zone fin's lift and height ramp. Empty where the declaration names none.
+    pub zone_dataset: Vec<[f32; 3]>,
     /// Four skin weights per vertex on a skinned record ([`vertex_decl::SKIN_WEIGHTS_HASH`]):
     /// `u16 / 65535` on the PS4, `u8 / 255` on the Vita; empty elsewhere.
     pub skin_weights: Vec<[f32; 4]>,
@@ -1045,6 +1048,21 @@ fn one(
             colours.push([file[at], file[at + 1], file[at + 2], file[at + 3]]);
         }
     }
+    let mut zone_dataset = Vec::new();
+    if let Some(off) = own
+        .filter(|_| !ps4)
+        .and_then(|decl| decl.attribute(vertex_decl::ZONE_DATASET_HASH))
+        .filter(|a| a.components == 3 && a.gxm_type == vertex_decl::FLOAT2)
+        .map(|attr| usize::from(attr.offset))
+        && stride >= off + 12
+    {
+        let float =
+            |at: usize| f32::from_le_bytes([file[at], file[at + 1], file[at + 2], file[at + 3]]);
+        zone_dataset.extend((0..vertex_count).map(|v| {
+            let at = vertex_at + v * stride + off;
+            [float(at), float(at + 4), float(at + 8)].map(|c| if c.is_finite() { c } else { 0.0 })
+        }));
+    }
     let mut vita_vertex_colour1 = Vec::new();
     if let Some(off) = own
         .filter(|_| !ps4)
@@ -1096,6 +1114,7 @@ fn one(
         non_finite_texcoords,
         tangents,
         colours,
+        zone_dataset,
         vita_vertex_colour1,
         ps4_vertex_colour2,
         ps4_nova_colour,
