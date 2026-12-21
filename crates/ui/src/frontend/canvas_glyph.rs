@@ -5,7 +5,7 @@
 //! (`docs/ghidra/functions/vita-2048-eu-v104/campaign-map-projection.md`, "The
 //! button's shape").
 
-use oag_title::canvas_shape::{CanvasArt, CanvasIcon, CanvasShape, HEXAGON, TierGlyph};
+use oag_title::canvas_shape::{CanvasArt, CanvasIcon, CanvasShape, HEXAGON, TierGlyph, TierMedal};
 
 use super::campaign_map::EventIcon;
 use super::canvas_camera::{Camera, TILE_HEIGHT};
@@ -108,6 +108,12 @@ pub fn tier_shape(origin: [f32; 2]) -> CanvasShape {
 #[must_use]
 pub fn tier_name(glyph: TierGlyph) -> String {
     format!("oag:2048-canvas-glyph-tier-{}", glyph as u8)
+}
+
+/// The sheet key of a medalled node's hexagon.
+#[must_use]
+pub fn medal_name(medal: TierMedal) -> String {
+    format!("oag:2048-canvas-glyph-medal-{}-{}", medal.grade, medal.rung)
 }
 
 /// Where the glyph of the event at `first` goes, on its raised face: the top

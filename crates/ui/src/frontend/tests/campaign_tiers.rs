@@ -11,7 +11,7 @@ use super::*;
 use crate::frontend::canvas_cells::{self, Tile};
 use crate::frontend::{Placed, TierLook, canvas_glyph, canvas_prism};
 use crate::pointer::Pointer;
-use oag_title::canvas_shape::{self, TierGlyph};
+use oag_title::canvas_shape::{self, TierGlyph, TierMedal};
 
 use oag_2048::frontend::states as w2048;
 
@@ -315,6 +315,8 @@ fn adhoc_is_as_blue_as_single_player_and_multiplayer_is_grey() {
     assert_ne!(tile_fill(&frontend, [228.0, 320.0, 140.0, 140.0]), sp);
 }
 
+const GOLD_HARD: TierMedal = TierMedal { grade: 0, rung: 2 };
+
 const TIER_EMBLEMS: [&str; 2] = ["hd-team.gtf", "hd-class.gtf"];
 
 /// A frontend on the HD map with a locked first node, the sheet holding the
@@ -351,6 +353,7 @@ fn on_a_locked_tier() -> (Frontend, Input) {
         canvas_glyph::tier_name(TierGlyph::SpeedLap),
         TIER_EMBLEMS[0].to_string(),
         TIER_EMBLEMS[1].to_string(),
+        canvas_glyph::medal_name(GOLD_HARD),
     ];
     names.extend(
         (0..=4_u8)
@@ -432,4 +435,33 @@ fn a_tier_map_shows_the_emblems_of_the_craft_it_flies() {
     for name in TIER_EMBLEMS {
         assert_eq!(drawn(&frontend, &draws, name).len(), 1, "{name}");
     }
+}
+
+/// A medalled node is a white tile carrying its medal's hexagon in place of the mode
+/// glyph, open or not (`0x810f7d68`).
+#[test]
+fn a_medalled_tier_node_is_white_with_its_medals_hexagon() {
+    let (mut frontend, _) = on_a_locked_tier();
+    frontend.set_tier_medals([("grid0_3_1".to_string(), GOLD_HARD)]);
+    let draws = frontend.draw_list();
+    let medals = drawn(&frontend, &draws, &canvas_glyph::medal_name(GOLD_HARD));
+    assert_eq!(medals.len(), 1, "the medalled node's hexagon");
+    let glyphs = drawn(
+        &frontend,
+        &draws,
+        &canvas_glyph::tier_name(TierGlyph::SpeedLap),
+    );
+    assert_eq!(glyphs.len(), 1, "only the other node keeps its mode glyph");
+    let white = canvas_prism::tint([1.0; 3]);
+    let prisms = drawn(
+        &frontend,
+        &draws,
+        &canvas_prism::name(&canvas_shape::HEXAGON),
+    );
+    assert!(
+        prisms
+            .iter()
+            .any(|draw| matches!(draw, Draw::Sprite { color, .. } if *color == white)),
+        "the medalled node's prism is white"
+    );
 }

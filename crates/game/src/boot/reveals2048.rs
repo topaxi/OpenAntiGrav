@@ -9,9 +9,11 @@
 //! change, so the boot reads them once ([`MapReads`]) and folding the profile into the map
 //! reads nothing.
 
+use crate::records::{Difficulty, Medal};
 use oag_tables::mjolnir::campaign::unlocks::{
     Announcement, CardRules, LockedBy, ShipUnlock, Standing, announcements,
 };
+use oag_title::canvas_shape::TierMedal;
 use oag_ui::frontend::{Frontend, ProfileRank, Reveal, TeamLock, UnlockCardView};
 
 /// What the disc says about the campaign map and Select Team, read once by the boot.
@@ -80,6 +82,7 @@ pub fn refresh(
         .map(|event| event.name.clone())
         .collect::<Vec<_>>();
     frontend.set_recorded_events(recorded);
+    frontend.set_tier_medals(tier_medals(&reads.grids, records, campaign_title));
     if let Some(ranks) = ranks {
         frontend.set_profile_rank(profile_rank(ranks, records.xp()));
     }
@@ -104,6 +107,31 @@ pub fn refresh(
     frontend.refresh_campaign_ranks(|event| {
         unlock_all || ranks.is_some_and(|ranks| records.rank_reveals(ranks, event.rank_required))
     });
+}
+
+/// The medals the profile holds on downloadable campaign cells, as the map
+/// paints them. A medal saved with no difficulty counts as the middle rung.
+#[must_use]
+pub fn tier_medals(
+    grids: &[super::tiers2048::TierGrids],
+    records: &crate::records::Store,
+    campaign_title: &str,
+) -> Vec<(String, TierMedal)> {
+    grids
+        .iter()
+        .flat_map(|tier| &tier.grids)
+        .flat_map(|grid| &grid.cells)
+        .filter_map(|cell| {
+            let row = records.campaign_medal(campaign_title, &cell.name)?;
+            let grade = match row.best_medal? {
+                Medal::Gold => 0,
+                Medal::Silver => 1,
+                Medal::Bronze => 2,
+            };
+            let rung = row.best_difficulty.unwrap_or(Difficulty::Medium).index();
+            Some((cell.name.clone(), TierMedal { grade, rung }))
+        })
+        .collect()
 }
 
 /// The badge strip's rank and XP bar, `Profile_GetXPRank` and the two thresholds around it.

@@ -176,9 +176,14 @@ fn the_season_2048_card_is_drawn_on_the_map() {
 
 /// A still of `until` at 960 x 544 on a fresh profile, as RGBA bytes.
 fn shoot(source: &Path, until: &str) -> Vec<u8> {
+    shoot_with(source, until, "")
+}
+
+fn shoot_with(source: &Path, until: &str, saved: &str) -> Vec<u8> {
     let scratch = oag_testdata::scratch::dir("season-card");
     let records = scratch.join("config/oag");
     std::fs::create_dir_all(&records).expect("creating the scratch directory");
+    std::fs::write(records.join("records.toml"), saved).expect("writing the records");
     std::fs::write(
         records.join("settings.toml"),
         "[dev]\nunlock_everything = false\n",
@@ -282,6 +287,81 @@ fn saturated(p: &[u8]) -> bool {
     let low = p[..3].iter().min().copied().unwrap_or(0);
     let high = p[..3].iter().max().copied().unwrap_or(0);
     high - low > 80
+}
+
+/// The nine medal hexagons, gold, silver, bronze by easy, medium, hard, sit at the
+/// crops `Canvas3D_InitStaticConstants` (`0x81072a32`) writes and hold the metal's
+/// colour: gold and bronze warm, silver neutral.
+#[test]
+#[ignore = "needs the extracted package under data/extracted/vita/"]
+fn the_medal_crops_bake_their_metal_off_the_hd_atlas() {
+    let Some(source) = source() else { return };
+    let (_, mut archives, title) = boot::load_shell(&options(&source)).expect("the shell");
+    let add_on = &title.archives.add_ons[0];
+    let expected: [[[f32; 2]; 3]; 3] = [
+        [[0.11572, 0.43896], [0.32275, 0.39844], [0.53027, 0.43896]],
+        [[0.0, 0.47803], [0.23096, 0.47803], [0.41504, 0.47803]],
+        [[0.02344, 0.35889], [0.20752, 0.35889], [0.43848, 0.35889]],
+    ];
+    let blob = archives.read_name(add_on.label_atlas).expect("the atlas");
+    let gxt = oag_texture::gxt::Gxt::parse(&blob).expect("a .gxt");
+    let texture = gxt.only().expect("one texture");
+    let rgba: Vec<u8> = texture
+        .to_rgba(&blob)
+        .expect("decodes")
+        .into_iter()
+        .flatten()
+        .collect();
+    let (width, height) = (u32::from(texture.width), u32::from(texture.height));
+    for (grade, (rungs, want)) in add_on.tier_map.medals.iter().zip(expected).enumerate() {
+        for (rung, (bits, want)) in rungs.iter().zip(want).enumerate() {
+            let origin = bits.map(f32::from_bits);
+            assert!(
+                (origin[0] - want[0]).abs() < 1e-4 && (origin[1] - want[1]).abs() < 1e-4,
+                "{grade} {rung}: {origin:?}"
+            );
+            let shape = oag_ui::frontend::canvas_glyph::tier_shape(origin);
+            let picture = oag_ui::frontend::canvas_glyph::bake(&rgba, width, height, &shape, 0)
+                .expect("an inked crop");
+            let (mut red, mut blue, mut solid) = (0_u64, 0_u64, 0_u64);
+            for p in picture.rgba.as_chunks::<4>().0 {
+                if p[3] > 128 {
+                    solid += 1;
+                    red += u64::from(p[0]);
+                    blue += u64::from(p[2]);
+                }
+            }
+            assert!(solid > 5_000, "{grade} {rung}: {solid} opaque pixels");
+            let warmth = (red as i64 - blue as i64) / solid as i64;
+            match grade {
+                1 => assert!(warmth.abs() < 10, "silver {rung}: {warmth}"),
+                _ => assert!(warmth > 25, "grade {grade} {rung}: {warmth}"),
+            }
+        }
+    }
+}
+
+/// A medal the profile holds on a cell reaches its node: the HD map draws the gold
+/// hexagon over the first node, warm where an unmedalled one is grey.
+#[test]
+#[ignore = "needs the extracted package under data/extracted/vita/ and a GPU adapter"]
+fn a_saved_medal_paints_its_node_on_the_downloadable_map() {
+    let Some(source) = source() else { return };
+    let records = "[[campaign]]\ntitle = \"wipeout 2048\"\ncell = \"grid0_3_1\"\n\
+                   best_medal = \"gold\"\nbest_points = 1\nbest_difficulty = \"hard\"\n";
+    let warm = |records: &str| {
+        let pixels = shoot_with(&source, "map:grid0_3_1", records);
+        (240..300_usize)
+            .flat_map(|y| (490..560_usize).map(move |x| (x, y)))
+            .filter(|&(x, y)| {
+                let p = &pixels[(y * 960 + x) * 4..][..3];
+                i32::from(p[0]) - i32::from(p[2]) > 25 && p[2] > 90
+            })
+            .count()
+    };
+    let (bare, medalled) = (warm(""), warm(records));
+    assert!(bare < 100, "an unmedalled node is grey: {bare} warm pixels");
+    assert!(medalled > 1000, "the gold hexagon: {medalled} warm pixels");
 }
 
 /// A card's picture leaves no clear hole inside it and no black clear texel
