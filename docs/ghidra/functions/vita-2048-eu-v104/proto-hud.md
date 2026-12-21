@@ -3,7 +3,8 @@
 WipEout 2048 EU v1.04 `eboot.elf` (image base `0x81000000`), static, 2026-12-21. Widgets
 `SpeedPad*` and `ProtoTypeShipLogo`, all of `proto_HUD.gxt`, authored in
 `Data\XML\2048_hud\HUD_speed_bars.xml` beside the ordinary thrust and speed bars.
-Read from the disassembly and Ghidra's decompile; no live original frame confirms them yet.
+Read from the disassembly and Ghidra's decompile, then seen on the original (Vita3K, 2026-12-21,
+Empire Climb, `data/reference/2048-proto-hud/`).
 
 | Address | Name | Confidence |
 | --- | --- | --- |
@@ -54,6 +55,19 @@ bound, so it is never hidden. The thrust crop is the ordinary one, on `SpeedPadT
 The same function at `0x811cf69c` also moves the engine amount by
 `(count - cap / 2) * (2 * range / cap)`, the Feisar prototype's ability. Not part of the HUD and
 not wired.
+
+## Seen on the original (2026-12-21)
+
+The craft were opened by overwriting `ShipModelData_IsUnlocked` (`0x812d16f6`) with `movs r0, #1;
+bx lr` in the running Vita3K's memory; the save was not edited.
+
+- **Feisar prototype, grid:** the meter's backdrop, ten empty segments and `FEISAR` where the
+  thrust and speed bars are, no badge. Ours matches it at the same pixels.
+- **Feisar prototype, thrusting:** the upper bar (`SpeedPadThrustBar`) crops with the thrust as
+  ours does. No pad was crossed, so **no lit segment has been seen on the original**.
+- **Qirex prototype, grid:** the `QIREX` badge above the ordinary bars, at the same pixels as ours.
+- **Control** (the event's own Feisar, `data/reference/compare-page/2048-vita/empire-climb`):
+  neither addition, on both sides.
 
 ## Ours
 

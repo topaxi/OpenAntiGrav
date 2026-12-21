@@ -37,8 +37,8 @@ refusal cue and flash, and the [gift Cannon](../../docs/ghidra/functions/vita-20
   the HUD meter, [proto-hud.md](../../docs/ghidra/functions/vita-2048-eu-v104/proto-hud.md))
   also moves the engine amount by `(count - cap / 2) * (2 * range / cap)` (`0x811cf69c`), and
   `FeisarProtoSpeedPad` plays per counted pad (`pad-sounds.md`). Neither is wired. Same on Omega.
-- **The HUD additions have no original frame yet.** Feisar's prototype meter and the other four
-  prototypes' badges are read statically; a Vita3K frame of each is owed.
+- **A lit pad segment has not been seen on the original** (the empty meter and the Qirex badge
+  have). Drive the Feisar prototype over a speed pad in Vita3K, or write `craft+0x5e0`.
 
 ## Next Steps
 
