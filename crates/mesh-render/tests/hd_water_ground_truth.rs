@@ -16,7 +16,7 @@
 //! the three authored water colours.
 
 use crate::archive_cache;
-use oag_mesh::mesh::material::encode::Program as MeshProgram;
+use oag_mesh_render::mesh_render::encode::Program as MeshProgram;
 
 use archive_cache::Reads;
 use oag_assets::Container;
@@ -115,8 +115,7 @@ fn the_sea_entry_carries_its_materials_reflectivity() {
     for (circuit, authored) in [("03_track", 0.3_f32), ("05_ubermall", 0.36)] {
         let path = format!("/data/environments/{circuit}/track.vex");
         let (model, _) = build(&reads, &image, &path).expect("the circuit builds");
-        let seas: Vec<f32> = model
-            .emissive
+        let seas: Vec<f32> = oag_mesh_render::mesh_render::encode::rows(&model.materials)
             .iter()
             .filter(|entry| entry.program == [MeshProgram::Water.lane(), 1.0])
             .map(|entry| entry.offset)

@@ -97,7 +97,7 @@ fn quad() -> Model {
         lod_groups: Default::default(),
         sun_occlusion_chunks: Vec::new(),
         skin_binds: Vec::new(),
-        emissive: Vec::new(),
+        materials: Vec::new(),
         anim_nodes: Vec::new(),
     }
 }

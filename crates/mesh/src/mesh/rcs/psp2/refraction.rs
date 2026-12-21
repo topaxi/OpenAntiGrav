@@ -29,11 +29,11 @@
 use oag_rcs::rcsmodel::psp2::material::Material;
 
 use super::Report;
-use crate::mesh::material::{Material as Described, Surface, encode};
+use crate::mesh::material::{Material as Described, Surface};
 #[cfg(test)]
 use crate::mesh::rcs::refraction::SCREEN_GRAB;
 use crate::mesh::rcs::refraction::{DIFFUSE, DIFFUSE_COLOUR, WEIGHT, layer, table_index};
-use crate::mesh::{Emissive, slots};
+use crate::mesh::slots;
 
 /// `Constant1`, the colour `rt_icetunnel`'s program multiplies its grab by.
 const CONSTANT1: u32 = 0x7611_a2d8;
@@ -107,11 +107,11 @@ fn is_ice(material: &Material) -> bool {
 }
 
 /// The glass's own glow-table entry: `2 * Constant1 * a * grab` (see [`ice_glass`]).
-fn ice_layer(constant1: [f32; 3], refraction: f32) -> Emissive {
-    encode::row(&Described::of(Surface::IceGlass {
+fn ice_layer(constant1: [f32; 3], refraction: f32) -> Described {
+    Described::of(Surface::IceGlass {
         constant1,
         refraction,
-    }))
+    })
 }
 
 /// Whether the material is glass whose program samples no diffuse picture
@@ -136,7 +136,7 @@ pub fn clear(model: &mut crate::mesh::Model) {
 /// Admits each glass material, writing its glow-table entry into `emissive`.
 pub(super) fn plan(
     materials: &[Material],
-    emissive: &mut Vec<Emissive>,
+    emissive: &mut Vec<Described>,
     report: &mut Report,
 ) -> Plan {
     let mut out = Plan::default();

@@ -19,9 +19,9 @@ use std::sync::Arc;
 use oag_rcs::rcsmodel::psp2;
 
 use super::{Report, picture_memo, tarmac};
-use crate::mesh::material::{Material as Described, Surface, encode};
+use crate::mesh::ModelTexture;
+use crate::mesh::material::{Material as Described, Surface};
 use crate::mesh::rcs::Textures;
-use crate::mesh::{Emissive, ModelTexture};
 
 /// `~crc32("DecalMap")`.
 const DECAL_MAP: u32 = 0xe1e7_d138;
@@ -32,7 +32,7 @@ pub(super) fn plan(
     decoded: &psp2::Model,
     ps4: bool,
     layers: &mut tarmac::Plan,
-    emissive: &mut Vec<Emissive>,
+    emissive: &mut Vec<Described>,
     textures: Textures<'_>,
     report: &mut Report,
 ) {
@@ -61,10 +61,10 @@ pub(super) fn plan(
                 .or_insert_with(|| picture_memo::picture(path, textures, report))
                 .clone()
         });
-        let entry = encode::row(&Described::of(Surface::Tarmac {
+        let entry = Described::of(Surface::Tarmac {
             emissive_picture: false,
             dirt_weight: 0.0,
-        }));
+        });
         let slot = emissive
             .iter()
             .position(|e| *e == entry)

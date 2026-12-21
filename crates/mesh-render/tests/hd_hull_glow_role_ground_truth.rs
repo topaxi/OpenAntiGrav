@@ -43,7 +43,7 @@
 //!    `ADD_SECOND` on Talon's Junction after this fix.
 
 use crate::archive_cache;
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 
 use std::path::{Path, PathBuf};
 
@@ -199,10 +199,12 @@ fn detonators_hull_paints_no_glow_from_its_ramp_or_its_own_picture() {
 
     // The ramp is not dropped: `dg_iridescent` carries its overlay, `Colour` `0.10948`, and the
     // body (no ramp) carries none.
-    let overlays: Vec<_> = model
-        .emissive
-        .iter()
-        .filter(|entry| (entry.rate - mesh::HULL_OVERLAY_RATE).abs() < f32::EPSILON)
+    let overlays: Vec<_> = oag_mesh_render::mesh_render::encode::rows(&model.materials)
+        .into_iter()
+        .filter(|entry| {
+            (entry.rate - oag_mesh_render::mesh_render::encode::HULL_OVERLAY_RATE).abs()
+                < f32::EPSILON
+        })
         .collect();
     assert_eq!(overlays.len(), 1, "one overlay entry: {overlays:?}");
     assert!(
@@ -261,7 +263,12 @@ fn lightmapped_tunnel_slots_bind_their_window_lights_third(
         }
         let entry = mesh::slots::material_index(word)
             .checked_sub(1)
-            .and_then(|i| model.emissive.get(i as usize));
+            .and_then(|i| {
+                model
+                    .materials
+                    .get(i as usize)
+                    .map(oag_mesh_render::mesh_render::encode::row)
+            });
         assert_eq!(
             entry.map(|e| e.program[0]),
             Some(Program::LightmappedAdd.lane()),

@@ -63,7 +63,7 @@ fn the_tangent_is_world_x_made_perpendicular() {
     assert!(leaning[0] < 255 && leaning[1] < 128, "{leaning:?}");
 }
 
-use super::super::{AnimTrack, Bounds, Emissive, GpuVertex};
+use super::super::{AnimTrack, Bounds, GpuVertex};
 
 /// A level sheet of two triangles over `[0, 200]` on `x` and `z`, one texture `"sea"`, whose
 /// texture coordinate is `uv(x, z)` and whose batch carries `track` (or none).
@@ -141,12 +141,23 @@ fn ramp(end: (i16, i16), frames: u16) -> oag_vex::vex::TexTransform {
 fn laid_taps(model: &Model) -> [Tap; 2] {
     let entry = (model.vertices[0].slots >> slots::MATERIAL_SHIFT) as usize;
     assert_ne!(entry, 0, "the sheet is tagged");
-    let tap = |e: &Emissive| Tap {
-        scale: [e.tint[0], e.tint[1]],
-        scroll: [e.tint[2], e.offset],
-        weight: e.scale,
+    let tap = |e: &crate::mesh::material::Material| match e.surface {
+        crate::mesh::material::Surface::WaterTap {
+            scale,
+            scroll,
+            weight,
+            ..
+        } => Tap {
+            scale,
+            scroll,
+            weight,
+        },
+        other => panic!("not a tap: {other:?}"),
     };
-    [tap(&model.emissive[entry]), tap(&model.emissive[entry + 1])]
+    [
+        tap(&model.materials[entry]),
+        tap(&model.materials[entry + 1]),
+    ]
 }
 
 /// The wave pattern moves by what the original's own texture does. The expectation is worked

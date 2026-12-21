@@ -9,10 +9,10 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
-use oag_mesh::mesh::material::encode::Program;
 use std::sync::Arc;
 
-use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
+use oag_mesh::mesh::material::{Material, Surface};
+use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -53,7 +53,7 @@ fn texture(label: &str, rgba: [u8; 4]) -> Option<Arc<ModelTexture>> {
 
 /// A one-triangle model: a black grille, white clouds, a logo of grey `logo`, and an entry pair
 /// whose overlay colour is a grey of `teal`. Scrolls are zero and both scales one.
-fn model(teal: f32, logo: u8, mode: f32) -> Model {
+fn model(teal: f32, logo: u8, program: bool) -> Model {
     Model {
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
@@ -120,22 +120,33 @@ fn model(teal: f32, logo: u8, mode: f32) -> Model {
         mesh_count: 1,
         anim_tracks: Vec::new(),
         anim_nodes: Vec::new(),
-        emissive: vec![
-            Emissive {
-                tint: [teal, teal, teal],
-                offset: 0.0,
-                scale: 0.0,
-                rate: 0.0,
-                program: [mode, 0.0],
-            },
-            Emissive {
-                tint: [0.0, 1.0, 0.0],
-                offset: 1.0,
-                scale: 0.0,
-                rate: 0.0,
-                program: [mode, 0.0],
-            },
-        ],
+        materials: if program {
+            vec![
+                Material::of(Surface::UvOverlayColour {
+                    teal: [teal; 3],
+                    distortion: 0.0,
+                }),
+                Material::of(Surface::UvOverlayLayers {
+                    cloud_scroll: 0.0,
+                    cloud_scale: 1.0,
+                    logo_scroll: 0.0,
+                    logo_scale: 1.0,
+                }),
+            ]
+        } else {
+            vec![
+                Material::of(Surface::Constants {
+                    tint: [teal; 3],
+                    offset: 0.0,
+                    scale: 0.0,
+                }),
+                Material::of(Surface::Constants {
+                    tint: [0.0, 1.0, 0.0],
+                    offset: 1.0,
+                    scale: 0.0,
+                }),
+            ]
+        },
         vertices: vec![
             vertex([-0.9, -0.9, 0.5]),
             vertex([0.9, -0.9, 0.5]),
@@ -164,18 +175,18 @@ fn the_overlay_adds_two_a_b_below_a_half_and_the_screen_blend_above() {
         draw(&device, &queue, model, scene)
     };
     // a = 0.2, b = 1: 2ab = 0.4, which the gamma target holds as 0.4^(1/2.2) = 168 / 255.
-    let below = at(&model(0.2, 255, Program::UvOverlay.lane()));
+    let below = at(&model(0.2, 255, true));
     assert!(
         below[..3].iter().all(|&c| (155..=180).contains(&c)),
         "a < 0.5 draws 2ab: {below:?}"
     );
     // a = 0.8, b = 0.5 (byte 186 decodes to a half): 1 - 2(0.2)(0.5) = 0.8, 230 / 255.
-    let above = at(&model(0.8, 186, Program::UvOverlay.lane()));
+    let above = at(&model(0.8, 186, true));
     assert!(
         above[..3].iter().all(|&c| (218..=242).contains(&c)),
         "a >= 0.5 draws 1 - 2(1 - a)(1 - b): {above:?}"
     );
-    let off = at(&model(0.2, 255, 0.0));
+    let off = at(&model(0.2, 255, false));
     assert!(
         off[..3].iter().all(|&c| c < 4),
         "without the mode only the black grille draws: {off:?}"

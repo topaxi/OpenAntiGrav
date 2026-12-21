@@ -5,7 +5,7 @@
 //! `DetonatorMine_AnimateToMusic` and `DetonatorBomb_AnimateToMusic` rewrite every update
 //! (`docs/ghidra/functions/ps3-hdfury-eu/detonator-mine-material.md`); the draw takes them as
 //! per-instance values of the material's named `float4`s, which here are the entry a drawable's
-//! glow table holds ([`oag_mesh::mesh::Emissive`], `Program::MineRim`).
+//! glow table holds ([`oag_mesh_render::mesh_render::encode::Emissive`], `Program::MineRim`).
 
 use oag_tables::effectsettings::DetonatorColours;
 

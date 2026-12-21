@@ -15,7 +15,7 @@
 //! dark; this checks each shipped copy binds the grille and carries the record's own values.
 
 use crate::archive_cache;
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 
 use oag_mesh::mesh::{self, slots};
 
@@ -38,7 +38,11 @@ fn build(path: &str) -> Option<(mesh::Model, mesh::rcs::Report)> {
 
 /// Every drawn slot whose vertices name an entry of the mode: the slot, its three pictures'
 /// labels (albedo, second, third) and the two entries.
-type Bound = (usize, [String; 3], [mesh::Emissive; 2]);
+type Bound = (
+    usize,
+    [String; 3],
+    [oag_mesh_render::mesh_render::encode::Emissive; 2],
+);
 
 fn bound(model: &mesh::Model) -> Vec<Bound> {
     let label = |slots: &mesh::TextureSlots, slot: usize| {
@@ -55,7 +59,8 @@ fn bound(model: &mesh::Model) -> Vec<Bound> {
             let v = &model.vertices[i as usize];
             let index = slots::material_index(v.slots) as usize;
             if index == 0
-                || model.emissive[index - 1].program[0] != Program::UvOverlay.lane()
+                || oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]).program[0]
+                    != Program::UvOverlay.lane()
                 || out.iter().any(|(s, ..)| *s == slot)
             {
                 continue;
@@ -77,7 +82,10 @@ fn bound(model: &mesh::Model) -> Vec<Bound> {
                     label(&model.lightmaps, slot),
                     label(&model.pad_masks, slot),
                 ],
-                [model.emissive[index - 1], model.emissive[index]],
+                [
+                    oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]),
+                    oag_mesh_render::mesh_render::encode::row(&model.materials[index]),
+                ],
             ));
         }
     }

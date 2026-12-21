@@ -184,15 +184,16 @@ pub fn flip_served_placeholder_v(model: &mut Model, served: &[u32]) -> usize {
 /// the stage's own surface: how many vertices were switched off, and how many
 /// were left alone.
 ///
-/// Rides a glow-table entry carrying [`oag_mesh::mesh::ZONE_EXEMPT_RATE`], named
+/// Rides a glow-table entry of [`ZoneRole::Exempt`](oag_mesh::mesh::material::ZoneRole::Exempt), named
 /// by the vertex's material index (`slots::MATERIAL_SHIFT`). **A vertex that
 /// already names an entry is left alone** and counted, and so is every vertex
 /// once the table is full: the caller reports them, since a quad still graded
 /// reads as a card that did not draw.
 ///
-/// **Chosen, not measured**: see [`oag_mesh::mesh::ZONE_EXEMPT_RATE`].
+/// **Chosen, not measured**: see `oag_mesh_render::mesh_render::encode::ZONE_EXEMPT_RATE`.
 pub fn exempt_served_placeholders_from_zone(model: &mut Model, served: &[u32]) -> (usize, usize) {
-    use oag_mesh::mesh::{Emissive, ZONE_EXEMPT_RATE, rcs::EMISSIVE_LIMIT, slots};
+    use oag_mesh::mesh::material::{Material, Surface, ZoneRole};
+    use oag_mesh::mesh::{rcs::EMISSIVE_LIMIT, slots};
     let slots_of_served: Vec<usize> = model
         .textures
         .iter()
@@ -207,18 +208,15 @@ pub fn exempt_served_placeholders_from_zone(model: &mut Model, served: &[u32]) -
     if slots_of_served.is_empty() {
         return (0, 0);
     }
-    let entry = Emissive {
-        tint: [0.0; 3],
-        offset: 0.0,
-        scale: 1.0,
-        rate: ZONE_EXEMPT_RATE,
-        program: [0.0; 2],
+    let entry = Material {
+        zone: ZoneRole::Exempt,
+        ..Material::of(Surface::Lit)
     };
-    let index = match model.emissive.iter().position(|seen| *seen == entry) {
+    let index = match model.materials.iter().position(|seen| *seen == entry) {
         Some(index) => Some(index),
-        None if model.emissive.len() + 1 < EMISSIVE_LIMIT => {
-            model.emissive.push(entry);
-            Some(model.emissive.len() - 1)
+        None if model.materials.len() + 1 < EMISSIVE_LIMIT => {
+            model.materials.push(entry);
+            Some(model.materials.len() - 1)
         }
         None => None,
     };

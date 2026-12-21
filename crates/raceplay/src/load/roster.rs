@@ -279,12 +279,10 @@ pub(crate) fn lit_shield_shell(
 /// Whether the model's shell program is the hexagon lattice's, which alone binds the scroll
 /// entry on HD (`oag_mesh::mesh::rcs::shield_scroll`).
 fn scrolls_hexagons(shell: &oag_mesh::mesh::Model) -> bool {
-    shell.emissive.iter().any(|entry| {
-        oag_mesh::mesh::material::encode::is_program(
-            entry,
-            oag_mesh::mesh::material::encode::Program::ShieldLightning,
-        )
-    })
+    oag_mesh_render::mesh_render::encode::carries_any(
+        &shell.materials,
+        &[oag_mesh_render::mesh_render::encode::Program::ShieldLightning],
+    )
 }
 
 #[cfg(feature = "view")]

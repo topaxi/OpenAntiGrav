@@ -17,9 +17,9 @@
 //! the shapes' vertices fewer and the rigs' more than the file holds (nothing else lost where the
 //! file hides no node). Drop the builder's crowd-entity hiding and the count reads zero.
 
-use oag_mesh::mesh::material::encode::Program;
 use oag_mesh::mesh::rcs::psp2;
 use oag_mesh::mesh::{Model, slots};
+use oag_mesh_render::mesh_render::encode::Program;
 use oag_rcs::rcsmaterial::name_hash;
 
 pub fn check(
@@ -68,10 +68,13 @@ pub fn check(
     let mut rig_entries = 0usize;
     for vertex in &model.vertices {
         let index = slots::material_index(vertex.slots) as usize;
-        if index == 0 || model.emissive[index - 1].program[0] != Program::Crowd.lane() {
+        if index == 0
+            || oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]).program[0]
+                != Program::Crowd.lane()
+        {
             continue;
         }
-        let entry = &model.emissive[index - 1];
+        let entry = oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]);
         assert_eq!(entry.offset, 1.0, "{name}: {entry:?} lacks the eye frame");
         let carried = (entry.program[1].to_bits(), entry.tint.map(f32::to_bits));
         // A rig's skinned twin is not in the file; its vertices are the report's.

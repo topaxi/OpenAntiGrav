@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::detonator_look::{MinePart, bomb_constants, mine_constants, visualiser_constants};
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 
 impl super::Scene {
     /// Steps every laid mine's music envelope for the race clock `seconds` (a clock already stepped is left as

@@ -57,11 +57,11 @@
 //! the fragment stage and so does the shader. The fog lerp is the fog the
 //! shader applies after every material (`fogged`), not a second one.
 
-use crate::mesh::material::{Material, Surface, encode};
+use crate::mesh::material::{Material, Surface, slot_word};
 use oag_rcs::rcsmaterial::fragment::{Program, Texel};
 use oag_rcs::{rcsmaterial, rcsmodel};
 
-use crate::mesh::{Emissive, TextureSlots, slots};
+use crate::mesh::{TextureSlots, slots};
 
 use super::emissive::EMISSIVE_LIMIT;
 use super::skin::decode_texture;
@@ -114,7 +114,7 @@ pub(super) fn light_cone(
     textures: Textures<'_>,
     packed: &mut [u32],
     (skins, seconds): (&mut TextureSlots, &mut TextureSlots),
-    table: &mut Vec<Emissive>,
+    table: &mut Vec<Material>,
     report: &mut Report,
 ) {
     for (slot, material) in model.materials.iter().enumerate() {
@@ -173,7 +173,7 @@ pub(super) fn light_cone(
             scale: scale.value[0],
             gated,
         });
-        let layer = encode::row(&looks);
+        let layer = looks;
         let index = table.iter().position(|seen| *seen == layer).or_else(|| {
             (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
                 table.push(layer);
@@ -187,7 +187,7 @@ pub(super) fn light_cone(
         seconds[slot] = Some(noise);
         if let Some(word) = packed.get_mut(slot) {
             *word &= slots::ROLE_MASK & !slots::ADD_SECOND;
-            *word |= encode::roles(&looks);
+            *word |= slot_word::roles(&looks);
             *word |= u32::try_from(index + 1).unwrap_or(0) << slots::MATERIAL_SHIFT;
         }
         super::census::claim(slot, "light_cone", super::census::Outcome::Drawn);

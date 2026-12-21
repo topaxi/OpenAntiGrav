@@ -51,7 +51,6 @@ use oag_rcs::rcsmaterial::name_hash;
 use oag_rcs::rcsmodel::psp2;
 
 use super::{Report, glow, normal_map, twin_blend};
-use crate::mesh::Emissive;
 use crate::mesh::rcs::Textures;
 use crate::mesh::rcs::{
     Fresnel, OMEGA_EDGE_KIND, OMEGA_SEA_KIND, Tap, VITA_EDGE_KIND, VITA_SEA_KIND, VITA_WATER_KIND,
@@ -324,7 +323,10 @@ pub(super) fn plan(
 
 /// The glow-table entries of one sea material, or `None` where it does not author what its
 /// programs read.
-fn block(law: &Law, material: &psp2::material::Material) -> Option<Vec<Emissive>> {
+fn block(
+    law: &Law,
+    material: &psp2::material::Material,
+) -> Option<Vec<crate::mesh::material::Material>> {
     let scalar = |hash| material.param(hash).and_then(|v| v.first().copied());
     let rgb = |hash| {
         let value = material.param(hash)?;

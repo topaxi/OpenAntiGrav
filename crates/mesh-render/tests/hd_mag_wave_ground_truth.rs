@@ -80,7 +80,8 @@ fn talons_junctions_strip_binds_its_wave_and_its_floor_loop() {
     );
     // Every entry the wave materials index carries the authored rate 1.
     for word in &words {
-        let entry = model.emissive[slots::material_index(*word) as usize - 1];
+        let entry = oag_mesh_render::mesh_render::encode::rows(&model.materials)
+            [slots::material_index(*word) as usize - 1];
         assert_eq!(entry.rate, 1.0);
         assert!(entry.scale > 0.0);
     }

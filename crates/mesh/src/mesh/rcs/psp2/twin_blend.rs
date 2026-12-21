@@ -20,10 +20,10 @@ use std::sync::Arc;
 use oag_rcs::rcsmodel::psp2::{self, material::Material};
 
 use super::{Report, cannon_bolt, electricity, static_hologram};
-use crate::mesh::material::{Material as Described, Surface, encode};
+use crate::mesh::ModelTexture;
+use crate::mesh::material::{Material as Described, Surface};
 use crate::mesh::rcs::Textures;
 use crate::mesh::rcs::twin_blend::{BARS, BLEND, FIRST, SECOND};
-use crate::mesh::{Emissive, ModelTexture};
 
 /// The wipe's scroll rate, per second of the engine clock: the literal `c[207].y` of HD's
 /// vertex block (`oag_rcs::rcsmaterial::vertex::Program::clock_rate` reads `1.875` from it).
@@ -77,7 +77,7 @@ fn paths(material: &Material) -> Option<[&str; 4]> {
 /// pair attribute, writing its one glow-table entry into `emissive`.
 pub(super) fn plan(
     decoded: &psp2::Model,
-    emissive: &mut Vec<Emissive>,
+    emissive: &mut Vec<Described>,
     textures: Textures<'_>,
     report: &mut Report,
 ) -> Plan {
@@ -119,9 +119,9 @@ pub(super) fn plan(
             report.twin_blend_unread += 1;
             continue;
         };
-        let entry = encode::row(&Described::of(Surface::TwinBlend {
+        let entry = Described::of(Surface::TwinBlend {
             rate: INHERITED_RATE,
-        }));
+        });
         let at = emissive.iter().position(|e| *e == entry).or_else(|| {
             (emissive.len() + 1 < crate::mesh::rcs::EMISSIVE_LIMIT).then(|| {
                 emissive.push(entry);
@@ -159,7 +159,7 @@ pub(super) fn plan(
 pub(super) fn plan_riders(
     decoded: &psp2::Model,
     ps4: bool,
-    (twin, emissive): (&mut Plan, &mut Vec<Emissive>),
+    (twin, emissive): (&mut Plan, &mut Vec<Described>),
     textures: Textures<'_>,
     report: &mut Report,
 ) {

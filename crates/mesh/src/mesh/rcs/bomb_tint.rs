@@ -14,11 +14,11 @@
 //! `Brightness` and `RainbowColour` the rays and the glow edges patch are other families' names
 //! and are left as they draw.
 
-use crate::mesh::material::{Material, Surface, encode};
+use crate::mesh::material::{Material, Surface};
 use oag_rcs::rcsmaterial::{self, fragment::Program};
 use oag_rcs::rcsmodel;
 
-use crate::mesh::{Emissive, slots};
+use crate::mesh::slots;
 
 use super::Report;
 use super::emissive::EMISSIVE_LIMIT;
@@ -33,7 +33,7 @@ pub(super) fn bomb_tint(
     variants: &[Option<rcsmaterial::Variant>],
     textures: super::Textures<'_>,
     packed: &mut [u32],
-    table: &mut Vec<Emissive>,
+    table: &mut Vec<Material>,
     report: &mut Report,
 ) {
     for (slot, material) in model.materials.iter().enumerate() {
@@ -60,10 +60,10 @@ pub(super) fn bomb_tint(
         if table.len() + 1 >= EMISSIVE_LIMIT {
             continue;
         }
-        table.push(encode::row(&Material::of(Surface::BombTint {
+        table.push(Material::of(Surface::BombTint {
             colour: [colour.value[0], colour.value[1], colour.value[2]],
             brightness: brightness.value[0],
-        })));
+        }));
         let Ok(index) = u32::try_from(table.len()) else {
             continue;
         };

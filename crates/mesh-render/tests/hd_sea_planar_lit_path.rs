@@ -11,11 +11,11 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
-use oag_mesh::mesh::material::encode::Program;
 use std::sync::Arc;
 
+use oag_mesh::mesh::material::{Material, Surface};
 use oag_mesh::mesh::rcs::Tap;
-use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
+use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -88,22 +88,22 @@ fn model(reflectivity: f32) -> Model {
         vertex([0.9, -0.9, 0.5]),
         vertex([0.0, 0.9, 0.5]),
     ];
-    let entry = |tap: &Tap| Emissive {
-        tint: [tap.scale[0], tap.scale[1], tap.scroll[0]],
-        offset: tap.scroll[1],
-        scale: tap.weight,
-        rate: 0.0,
-        program: [0.0, 0.0],
+    let entry = |tap: &Tap| {
+        Material::of(Surface::WaterTap {
+            scale: tap.scale,
+            scroll: tap.scroll,
+            weight: tap.weight,
+            specular: [0.0; 2],
+        })
     };
     let [first, second] = Tap::sea();
-    model.emissive = vec![
-        Emissive {
+    model.materials = vec![
+        Material::of(Surface::Water {
             tint: [0.2; 3],
-            offset: reflectivity,
-            scale: 250.0,
-            rate: 0.0,
-            program: [Program::Water.lane(), SEA_KIND],
-        },
+            reflection: reflectivity,
+            power: 250.0,
+            kind: SEA_KIND,
+        }),
         entry(&first),
         entry(&second),
     ];
@@ -219,7 +219,7 @@ fn without_the_flag_the_target_is_not_read() {
 fn enhanced_model() -> Model {
     let mut model = model(0.0);
     model.label = "enhanced water lit-path triangle".into();
-    model.emissive.clear();
+    model.materials.clear();
     model.textures = vec![texture("sea", [64, 64, 64, 255])];
     let level = |x: f32, z: f32| GpuVertex {
         slots: slots::DEFAULT,

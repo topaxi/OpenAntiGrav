@@ -137,9 +137,12 @@ fn main() -> anyhow::Result<()> {
                 .copied()
                 .unwrap_or(slots::DEFAULT);
             let index = slots::material_index(packed);
-            let emissive = index
-                .checked_sub(1)
-                .and_then(|i| model.emissive.get(i as usize));
+            let emissive = index.checked_sub(1).and_then(|i| {
+                model
+                    .materials
+                    .get(i as usize)
+                    .map(oag_mesh_render::mesh_render::encode::row)
+            });
             println!(
                 "{environment}\t{slot}\t{}\t{tris}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:#x}\t{:#x}\t{}",
                 material

@@ -14,7 +14,7 @@
 //! and its constants ride three consecutive glow-table entries.
 
 use crate::archive_cache;
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 
 use std::collections::BTreeSet;
 
@@ -67,7 +67,10 @@ fn sebencos_rock_binds_its_snow_mask_rock_and_both_normals() {
         for &i in &model.indices[draw.range.start as usize..draw.range.end as usize] {
             let v = &model.vertices[i as usize];
             let index = slots::material_index(v.slots) as usize;
-            if index == 0 || model.emissive[index - 1].program[0] != Program::Snow.lane() {
+            if index == 0
+                || oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]).program[0]
+                    != Program::Snow.lane()
+            {
                 continue;
             }
             drawn.insert(slot);
@@ -83,7 +86,8 @@ fn sebencos_rock_binds_its_snow_mask_rock_and_both_normals() {
         "the mask's coordinate pair reaches no snow vertex"
     );
     for first in entries {
-        let [lead, snow, rock] = [0, 1, 2].map(|i| model.emissive[first + i]);
+        let [lead, snow, rock] = [0, 1, 2]
+            .map(|i| oag_mesh_render::mesh_render::encode::row(&model.materials[first + i]));
         assert!(
             (lead.tint[0] - 0.663).abs() < 1e-3 && (lead.tint[2] - 1.0).abs() < 1e-3,
             "pale {:?}",

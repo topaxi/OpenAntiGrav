@@ -2,7 +2,7 @@
 
 use oag_rcs::rcsmodel::psp2::{self, lineage_blend};
 
-use crate::mesh::material::{Material as Described, Surface, encode};
+use crate::mesh::material::{Material as Described, Surface};
 
 /// The specular exponent of a Vita material drawn by `Program::VitaPhongSpecPow`, or `None` for
 /// a material of another program.
@@ -33,7 +33,7 @@ pub(super) fn phong_spec_pow_exponent(material: &psp2::material::Material) -> Op
 pub(super) fn vita_phong_spec_pow_slots(
     decoded: &psp2::Model,
     ps4: bool,
-    emissive: &mut Vec<crate::mesh::Emissive>,
+    emissive: &mut Vec<crate::mesh::material::Material>,
 ) -> Vec<u32> {
     if ps4 {
         return Vec::new();
@@ -46,14 +46,14 @@ pub(super) fn vita_phong_spec_pow_slots(
                 return 0;
             };
             let slot = if let Some(idx) = emissive.iter().position(|e| {
-                encode::is_program(e, encode::Program::VitaPhongSpecPow)
-                    && (e.tint[0] - spec_power).abs() < 1e-3
+                matches!(e.surface, Surface::VitaPhongSpecPow { exponent }
+                    if (exponent - spec_power).abs() < 1e-3)
             }) {
                 idx + 1
             } else if emissive.len() + 1 < crate::mesh::rcs::EMISSIVE_LIMIT {
-                emissive.push(encode::row(&Described::of(Surface::VitaPhongSpecPow {
+                emissive.push(Described::of(Surface::VitaPhongSpecPow {
                     exponent: spec_power,
-                })));
+                }));
                 emissive.len()
             } else {
                 return 0;
@@ -111,7 +111,7 @@ fn hull_program(file: &str) -> Option<HullProgram> {
 pub(super) fn vita_ship_paint_slots(
     decoded: &psp2::Model,
     ps4: bool,
-    emissive: &mut Vec<crate::mesh::Emissive>,
+    emissive: &mut Vec<crate::mesh::material::Material>,
 ) -> Vec<u32> {
     if ps4 {
         return Vec::new();
@@ -143,10 +143,7 @@ pub(super) fn vita_ship_paint_slots(
             if emissive.len() + 1 >= crate::mesh::rcs::EMISSIVE_LIMIT {
                 return 0;
             }
-            emissive.push(encode::row(&Described::of(Surface::VitaShipPaint {
-                shiny,
-                exponent,
-            })));
+            emissive.push(Described::of(Surface::VitaShipPaint { shiny, exponent }));
             let packed = u32::try_from(emissive.len()).unwrap_or(0)
                 << crate::mesh::slots::MATERIAL_SHIFT
                 | crate::mesh::slots::DEFAULT;
@@ -172,7 +169,7 @@ fn is_emistint(material: &psp2::material::Material) -> bool {
 pub(super) fn vita_emistint_slots(
     decoded: &psp2::Model,
     ps4: bool,
-    emissive: &mut Vec<crate::mesh::Emissive>,
+    emissive: &mut Vec<crate::mesh::material::Material>,
 ) -> Vec<u32> {
     if ps4 {
         return Vec::new();
@@ -190,14 +187,12 @@ pub(super) fn vita_emistint_slots(
             };
             let tint = [tint[0], tint[1], tint[2]];
             let slot = if let Some(idx) = emissive.iter().position(|e| {
-                encode::is_program(e, encode::Program::VitaTintedEmissive)
-                    && e.tint.map(f32::to_bits) == tint.map(f32::to_bits)
+                matches!(e.surface, Surface::VitaTintedEmissive { tint: seen }
+                    if seen.map(f32::to_bits) == tint.map(f32::to_bits))
             }) {
                 idx + 1
             } else if emissive.len() + 1 < crate::mesh::rcs::EMISSIVE_LIMIT {
-                emissive.push(encode::row(&Described::of(Surface::VitaTintedEmissive {
-                    tint,
-                })));
+                emissive.push(Described::of(Surface::VitaTintedEmissive { tint }));
                 emissive.len()
             } else {
                 return 0;

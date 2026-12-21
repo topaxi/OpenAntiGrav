@@ -47,9 +47,9 @@ and an uploaded `TextureView`), `draw_call.rs` 1 (`DrawCall::blend_state`). It a
 No simulation crate names wgpu (`just check-deps`, rule 1). Before ADR-0123 step 2b, seven source files
 of `oag-raceplay` named a `PROGRAM_` constant (`drawable/program_glow.rs`, `detonator_look.rs`,
 `load/roster.rs` and four under `scene/`), finding a model's rows by their float. They ask
-`oag_mesh::mesh::material::encode::Program` now, through `rows_of`, `carries_any` and `pad_bar_class`,
-and write a row's live values as `live_row(tint, offset)`; the constants are private to
-`mesh/material/programs.rs`.
+`oag_mesh_render::mesh_render::encode::Program` now, through `rows_of` and `carries_any` over a
+model's `Material`s, read a pad's class from `Material::pad_bars`, and write a row's live values as
+`live_row(tint, offset)`; the constants are private to `oag-mesh-render`'s `mesh_render/encode/`.
 
 ## Shaders
 
@@ -62,7 +62,7 @@ The mesh shader uses all four bind groups and all 16 vertex attributes of WebGPU
 
 ## Material programs
 
-`crates/mesh/src/mesh/emissive.rs` defines 42 whole-number program codes (1 to 43 without 38) and
+`crates/mesh-render/src/mesh_render/encode/programs.rs` defines 42 whole-number program codes (1 to 43 without 38) and
 three fractions of code 9 for pads. A code is a float in a row of 128; a vertex names its row in
 7 bits of a slot word, beside the role bits. `mesh_render::specialise::row_codes` turns the rows a
 model uses into a 64-bit mask (`program_codes` and `program_codes_hi`), and `program_in` tests a
@@ -85,9 +85,17 @@ at 4K, flat at 800p, 1.6 ms at best on the S21
 ([hires-gpu-levers.md](../rendering/hires-gpu-levers.md), "A circuit's row kinds fold where its table
 has none"). The cost of the 22 is not measured.
 
-Since ADR-0127 (step 2a) the HD and Pulse loaders do not write these codes: they build a
-`oag_mesh::mesh::Material` and `mesh/material/encode.rs` lowers it to the row (`just
-check-material-encoding`; it also covers the glow value and the `NO_AMBIENT`/`NO_SUN`/`EMISSIVE` lighting bits). Since step 2b 2048 and Omega (`rcs/psp2/`) build `Material`s too, and the check scans them and refuses a `PROGRAM_` name anywhere outside `mesh/material/`.
+No loader writes these codes. Every title's loaders build `oag_mesh::mesh::Material`s, and
+`oag_mesh::mesh::Model` holds those (`Model::materials`), not rows: `oag-mesh-render`'s
+`mesh_render::encode` lowers each to its row when the table is uploaded (`Emissives::of`), and
+the per-model digest walk (`crates/mesh-render/tests/model_digests.tsv`) pins the lowered bytes.
+The row table stays shared, deduplicated and capped at `rcs::EMISSIVE_LIMIT`; the loaders
+deduplicate by `Material` value, which the digests show is the same table as deduplicating by row.
+A loader that reads its table back mid-load (a holographic slot's routing, a water block's
+lanes) reads the `Material`. `just check-material-encoding` refuses a row (`Emissive`,
+`program: [`, a `PROGRAM_` or rate code) anywhere in `crates/mesh/`, a `PROGRAM_` name outside
+`mesh_render/encode`, and a glow value or `NO_AMBIENT`/`NO_SUN`/`EMISSIVE` lighting bit outside
+`mesh/material/slot_word.rs`, which still stamps each vertex's slot word in `oag-mesh`.
 
 ## One material per draw
 

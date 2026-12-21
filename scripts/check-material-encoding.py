@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Only `mesh/material/encode.rs` writes a program code or a rate-lane code of a glow-table row,
-a texel-glow value, or the lighting bits (`NO_AMBIENT`, `NO_SUN`, `EMISSIVE`) of a slot word.
+"""`oag-mesh` holds no glow-table row: its `Model` carries `Material`s, and `oag-mesh-render`'s
+`mesh_render::encode` lowers them (ADR-0123 step 2, ADR-0127 decision 4).
 
-ADR-0123 step 2a (ADR-0127): the loaders of Wipeout HD and Pulse describe a surface as a
-`Material` and `mesh::material::encode` lowers it, so a later move of that lowering behind the
-renderer's backend stays mechanical. This fails on a `PROGRAM_*` or `*_RATE` code, an `Emissive`
-literal or a `program: [` lane written anywhere else in `crates/mesh/src/mesh/` outside test code.
-
-Every title's loaders are scanned (ADR-0123 step 2b), and no file of any crate, test, comment or
-shader included, names a `PROGRAM_` constant outside `crates/mesh/src/mesh/material/`: the race and
-the tests ask a row what it runs through `encode::Program`.
+1. No line of `crates/mesh/` (source and tests, comments aside) names a row: an `Emissive` type
+   or literal, a `program: [` lane, a `PROGRAM_*` code or a `*_RATE` rate-lane code.
+2. No file of any crate, test, comment or shader included, names a `PROGRAM_` constant outside
+   `oag-mesh-render`'s `mesh_render/encode.rs` and `mesh_render/encode/`: everything else asks a
+   row or a `Material` what it runs through `encode::Program`.
+3. Inside `crates/mesh/src/mesh/`, only `material/slot_word.rs` (and `vertex.rs`, which defines
+   them) writes a texel-glow value or a slot word's lighting bits (`NO_AMBIENT`, `NO_SUN`,
+   `EMISSIVE`), outside test code.
 """
 
 import re
@@ -17,50 +17,69 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCANNED = ROOT / "crates/mesh/src/mesh"
-EXEMPT = {"material/encode.rs", "material/programs.rs", "emissive.rs", "vertex.rs"}
-FORBIDDEN = re.compile(
-    r"(?<!-> )\bEmissive \{|\bprogram: \[|\bPROGRAM_[A-Z0-9_]+\b"
-    r"|\b(?:ZONE_EXEMPT|REFLECTION|WINDOW_REFLECTION|HULL_OVERLAY)_RATE\b"
-    r"|\btexel_glow\b|\bslots::(?:NO_AMBIENT|NO_SUN|EMISSIVE)\b"
+MESH = ROOT / "crates/mesh"
+ROW = re.compile(
+    r"\bEmissive\b|\bprogram: \[|\bPROGRAM_[A-Z0-9_]+\b"
+    r"|\b(?:ZONE_EXEMPT|REFLECTION|WINDOW_REFLECTION|HULL_OVERLAY|WATER_FLAG|DAMAGE_LIGHTS)_RATE\b"
 )
+SLOT_WORD_ROOT = MESH / "src/mesh"
+SLOT_WORD_HOME = {"material/slot_word.rs", "vertex.rs"}
+SLOT_WORD = re.compile(r"\btexel_glow\b|\bslots::(?:NO_AMBIENT|NO_SUN|EMISSIVE)\b")
+PROGRAM = re.compile(r"\bPROGRAM_[A-Z0-9_]+\b")
+ENCODE = ROOT / "crates/mesh-render/src/mesh_render/encode.rs"
+PROGRAM_HOME = ENCODE.with_suffix("")
 
 
-def code_lines(path: Path):
+def code_lines(path: Path, *, stop_at_tests: bool):
     for number, line in enumerate(path.read_text().splitlines(), 1):
-        if line.strip() == "#[cfg(test)]":
+        if stop_at_tests and line.strip() == "#[cfg(test)]":
             return
         if not line.lstrip().startswith("//"):
             yield number, line
-
-
-PROGRAM = re.compile(r"\bPROGRAM_[A-Z0-9_]+\b")
-PRIVATE_TO = ROOT / "crates/mesh/src/mesh/material"
 
 
 def program_names():
     for path in sorted((ROOT / "crates").rglob("*")):
         if path.suffix not in (".rs", ".wesl") or "target" in path.parts:
             continue
-        if PRIVATE_TO in path.parents:
+        if path == ENCODE or PROGRAM_HOME in path.parents:
             continue
         for number, line in enumerate(path.read_text().splitlines(), 1):
             if PROGRAM.search(line):
                 yield f"{path.relative_to(ROOT)}:{number}: {line.strip()}"
 
 
-def main() -> int:
-    bad = list(program_names())
-    for path in sorted(SCANNED.rglob("*.rs")):
-        rel = path.relative_to(SCANNED).as_posix()
-        if rel in EXEMPT or rel.endswith(("/tests.rs", "tests.rs")):
+def rows_in_mesh():
+    for path in sorted(MESH.rglob("*.rs")):
+        for number, line in code_lines(path, stop_at_tests=False):
+            if ROW.search(line):
+                yield f"{path.relative_to(ROOT)}:{number}: {line.strip()}"
+
+
+def slot_words_outside_home():
+    for path in sorted(SLOT_WORD_ROOT.rglob("*.rs")):
+        rel = path.relative_to(SLOT_WORD_ROOT).as_posix()
+        if rel in SLOT_WORD_HOME or rel.endswith("tests.rs"):
             continue
-        for number, line in code_lines(path):
-            if FORBIDDEN.search(line):
-                bad.append(f"{rel}:{number}: {line.strip()}")
-    if bad:
-        print("a program, rate-lane, glow or lighting code outside mesh/material/ (PROGRAM_* anywhere):")
-        print("\n".join(bad))
+        for number, line in code_lines(path, stop_at_tests=True):
+            if SLOT_WORD.search(line):
+                yield f"{path.relative_to(ROOT)}:{number}: {line.strip()}"
+
+
+def main() -> int:
+    checks = [
+        ("a PROGRAM_ code named outside oag-mesh-render's encode", program_names()),
+        ("a glow-table row in oag-mesh", rows_in_mesh()),
+        ("a texel-glow value or lighting bit outside material/slot_word.rs", slot_words_outside_home()),
+    ]
+    failed = False
+    for what, found in checks:
+        found = list(found)
+        if found:
+            failed = True
+            print(f"{what}:")
+            print("\n".join(found))
+    if failed:
         return 1
     print("material encoding: ok")
     return 0

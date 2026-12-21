@@ -16,7 +16,7 @@
 //! `psp2::transparency::route` and those assertions fail: the glass tubes and road panels are
 //! 100 % opaque draws again. The model is the one the game boots, the patch's where it ships one.
 
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 use std::path::Path;
 
 use oag_mesh::mesh::rcs::psp2;
@@ -193,7 +193,7 @@ fn a_2048_circuit_stays_unbound() {
     let blended = |v: &oag_mesh::mesh::GpuVertex| {
         let index = oag_mesh::mesh::slots::material_index(v.slots) as usize;
         index != 0 && {
-            let e = &model.emissive[index - 1];
+            let e = oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]);
             e.program[0] == Program::VertexBlend.lane()
                 || e.program[0] == Program::EmissiveAdd.lane() && e.tint == [1.0; 3]
                 // A screen's cell overlay.
@@ -201,7 +201,7 @@ fn a_2048_circuit_stays_unbound() {
                 // A speed pad's glow mask.
                 || e.program[0] == Program::EmissiveAlphaMask.lane()
                 // A weapon pad's bar mask, one entry per class of pad.
-                || oag_mesh::mesh::material::encode::pad_bar_class(e).is_some()
+                || oag_mesh_render::mesh_render::encode::pad_bar_class(&e).is_some()
         }
     };
     let blended_textures: Vec<usize> = model

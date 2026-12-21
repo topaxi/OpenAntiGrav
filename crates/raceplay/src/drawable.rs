@@ -601,9 +601,9 @@ impl Drawable {
     /// (`Program::WeaponGlow`).
     pub(super) fn reads_weapon_scene(&self) -> bool {
         self.is_ps3_shaded()
-            || oag_mesh::mesh::material::encode::carries_any(
-                &self.model.emissive,
-                &[oag_mesh::mesh::material::encode::Program::WeaponGlow],
+            || oag_mesh_render::mesh_render::encode::carries_any(
+                &self.model.materials,
+                &[oag_mesh_render::mesh_render::encode::Program::WeaponGlow],
             )
     }
 

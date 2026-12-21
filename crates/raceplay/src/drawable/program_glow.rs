@@ -2,15 +2,15 @@
 //! See [`Drawable::write_program_glow`].
 
 use super::*;
-use oag_mesh::mesh::material::encode::{self, Program};
+use oag_mesh_render::mesh_render::encode::{self, Program};
 
 impl Drawable {
     /// Whether this drawable's model carries an entry of a per-instance glow-table program (an
-    /// [`oag_mesh::mesh::Emissive::program`] mode whose tint and offset the engine writes per object). A pool of such a model gives every slot a
+    /// `Emissive::program` mode whose tint and offset the engine writes per object). A pool of such a model gives every slot a
     /// glow table of its own ([`Self::instances`]), because each instance has its own values.
     pub(super) fn carries_per_instance_program(model: &Model) -> bool {
         encode::carries_any(
-            &model.emissive,
+            &model.materials,
             &[
                 Program::MineRim,
                 Program::BombTint,
@@ -33,7 +33,7 @@ impl Drawable {
     ) {
         let table = mesh_render::Emissives::of(&self.model);
         let words = std::mem::size_of::<[f32; 4]>() as u64;
-        for entry in encode::rows_of(&self.model.emissive, program) {
+        for entry in encode::rows_of(&self.model.materials, program) {
             if entry.table_row() as usize >= table.tint_offset.len() {
                 continue;
             }
@@ -51,20 +51,12 @@ impl Drawable {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use oag_mesh::mesh::material::{Material, Surface};
 
-    fn model_with(programs: &[Program]) -> Model {
+    fn model_with(surfaces: &[Surface]) -> Model {
         let mut model =
             Model::from_draws("test", Vec::new(), Vec::new(), Vec::new(), [0.0; 3], 1.0, 0);
-        model.emissive = programs
-            .iter()
-            .map(|&program| oag_mesh::mesh::Emissive {
-                tint: [0.0; 3],
-                offset: 0.0,
-                scale: 0.0,
-                rate: 0.0,
-                program: [program.lane(), 0.0],
-            })
-            .collect();
+        model.materials = surfaces.iter().map(|&s| Material::of(s)).collect();
         model
     }
 
@@ -73,8 +65,17 @@ mod tests {
     #[test]
     fn the_visualiser_ring_gets_a_glow_table_per_instance() {
         assert!(Drawable::carries_per_instance_program(&model_with(&[
-            Program::Electricity,
-            Program::ElectricityAudio
+            Surface::Electricity {
+                colour: [0.0; 3],
+                volume: 0.0,
+                tempo: 0.0,
+                power: 0.0,
+            },
+            Surface::ElectricityAudio {
+                tint: [0.0; 3],
+                pitch_offset: 0.0,
+                squared_taps: false,
+            },
         ])));
         assert!(!Drawable::carries_per_instance_program(&model_with(&[])));
     }

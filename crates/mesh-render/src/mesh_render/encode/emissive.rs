@@ -1,8 +1,5 @@
-//! [`Emissive`]: the additive glow one Wipeout HD material carries.
-//!
-//! Split out of [`super`] under the 1,000-line rule in
-//! `scripts/check-file-size.py`; a move, with no behaviour change. What decides
-//! *which* materials get one is `super::rcs::emissive`, and the shader half is
+//! [`Emissive`]: one row of the glow table the shader reads, and the rate-lane codes. What decides
+//! *which* materials get one is `oag_mesh::mesh::rcs::emissive`, and the shader half is
 //! `mesh_render::Emissives`.
 
 /// One material's additive glow layer: what Wipeout HD's emissive family
@@ -10,7 +7,7 @@
 ///
 /// The fragment programs compute `unit1(u, (v + a) * b + time) * tint` and add
 /// it to the albedo, gated by the diffuse alpha - see
-/// [`slots::ADD_SECOND`](slots::ADD_SECOND) and, for the microcode,
+/// [`slots::ADD_SECOND`](oag_mesh::mesh::slots::ADD_SECOND) and, for the microcode,
 /// `docs/formats/rcsmaterial.md`. All four numbers are authored per material
 /// and none can be defaulted away: over 311 records the disc carries **37
 /// distinct tints** (only 108 of them white) and **34 distinct rates**.
@@ -53,22 +50,22 @@ pub struct Emissive {
     pub program: [f32; 2],
 }
 
-/// The `rate` an entry of [`Model::emissive`](super::Model::emissive) carries
+/// The `rate` an entry of `Model::materials`, lowered, carries
 /// to say "this surface takes no Zone grade": a value no material's own entry
 /// reaches (rates are `0`, `1` and the water family's `2`), read by
 /// `shade.wesl` off the entry the vertex's material index names.
 ///
 /// **Chosen, not measured.** Wipeout HD's Zone variant of the start gantry's
 /// quad material (`sign_emissive_glow`, block #7) samples no albedo at all, yet
-/// the original's Zone races show the gantry's board on that quad (RPCS3,
-/// 2026-10-08), so the blanket Zone recolour `shade.wesl` applies to every
-/// surface is switched off for the quad that shows a card. How the original
-/// keeps the board is unread; see `docs/rendering/start-gantry.md`.
+/// the original's Zone races show the gantry's board on that quad, so the
+/// blanket Zone recolour `shade.wesl` applies to every surface is switched off
+/// for the quad that shows a card. How the original keeps the board is unread;
+/// see `docs/rendering/start-gantry.md`.
 pub const ZONE_EXEMPT_RATE: f32 = 4.0;
 
 /// The `rate` of an entry that marks a hull material reading the reflection probe, with
 /// the material's own reflectivity in `tint.x`: read by `shade.wesl` off the entry the
-/// vertex's material index names. See `super::rcs::probe_lit`.
+/// vertex's material index names. See `oag_mesh::mesh::rcs::probe_lit`.
 ///
 /// **A value above [`ZONE_EXEMPT_RATE`]**, so the Zone-exemption test is a band
 /// (`3.5 < rate < 7.5`) and a reflective hull still takes the Zone grade.
@@ -76,11 +73,11 @@ pub const REFLECTION_RATE: f32 = 8.0;
 
 /// The `rate` of an entry that marks scenery glass reading the circuit's sky reflection map
 /// (`dc_windows_a`'s block #3), the material's own weight (`0x5e5b1937`) in `tint.x`: read by
-/// `shade.wesl` off the entry the vertex's material index names. See `super::rcs::window_glass`.
+/// `shade.wesl` off the entry the vertex's material index names. See `oag_mesh::mesh::rcs::window_glass`.
 pub const WINDOW_REFLECTION_RATE: f32 = 9.0;
 
 /// The `rate` of an entry that marks a hull material carrying the iridescent overlay
 /// `2 * Colour * picture * ramp(N.V)`, the material's own `Colour` in `tint.x` and the ramp
 /// bound second: read by `shade.wesl` off the entry the vertex's material index names. See
-/// `super::rcs::hull_overlay`.
+/// `oag_mesh::mesh::rcs::hull_overlay`.
 pub const HULL_OVERLAY_RATE: f32 = 10.0;

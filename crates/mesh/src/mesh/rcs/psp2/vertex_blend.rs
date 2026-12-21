@@ -20,9 +20,9 @@ use std::sync::Arc;
 use oag_rcs::rcsmodel::psp2::{self, vertex_blend};
 
 use super::{Pictures, Report, decode_picture};
-use crate::mesh::material::{Material as Described, Surface, encode};
+use crate::mesh::material::{Material as Described, Surface};
 use crate::mesh::rcs::Textures;
-use crate::mesh::{Emissive, ModelTexture, slots};
+use crate::mesh::{ModelTexture, slots};
 
 /// One admitted material: its glow-table slot (entry index plus one) and its second picture.
 pub(super) struct Blend {
@@ -69,8 +69,8 @@ impl Plan {
 }
 
 /// The family's one glow-table entry: the mode alone, nothing authored rides it.
-fn entry() -> Emissive {
-    encode::row(&Described::of(Surface::VertexBlend))
+fn entry() -> Described {
+    Described::of(Surface::VertexBlend)
 }
 
 /// Admits each family material whose every submesh carries `VertexColour1` and whose second
@@ -83,7 +83,7 @@ pub(super) fn plan(
     decoded: &psp2::Model,
     ps4: bool,
     taken: &[bool],
-    emissive: &mut Vec<Emissive>,
+    emissive: &mut Vec<Described>,
     pictures: &mut Pictures,
     textures: Textures<'_>,
     report: &mut Report,

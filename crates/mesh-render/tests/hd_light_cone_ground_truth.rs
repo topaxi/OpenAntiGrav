@@ -35,7 +35,7 @@ fn build(archive: &str, path: &str) -> Option<(mesh::Model, mesh::rcs::Report)> 
 
 /// The one glow-table entry the cone vertices of `model` index, with how many
 /// vertices carry the bit.
-fn cone_entry(model: &mesh::Model) -> (mesh::Emissive, usize) {
+fn cone_entry(model: &mesh::Model) -> (oag_mesh_render::mesh_render::encode::Emissive, usize) {
     let words: Vec<u32> = model
         .vertices
         .iter()
@@ -49,7 +49,10 @@ fn cone_entry(model: &mesh::Model) -> (mesh::Emissive, usize) {
         assert_eq!(slots::material_index(*w) as usize, index);
         assert_eq!(w & slots::ADD_SECOND, 0, "its second texture is the noise");
     }
-    (model.emissive[index - 1], words.len())
+    (
+        oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]),
+        words.len(),
+    )
 }
 
 #[test]

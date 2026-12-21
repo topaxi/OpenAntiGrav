@@ -106,13 +106,13 @@
 //! which change nothing. Neither entry sets `rate`, whose bands other paths
 //! read off the same index.
 
-use crate::mesh::material::{Material, Surface, encode};
+use crate::mesh::material::{Material, Surface, slot_word};
 use std::sync::Arc;
 
 use oag_rcs::rcsmaterial::fragment::{Instruction, Program, Source};
 use oag_rcs::{rcsmaterial, rcsmodel};
 
-use crate::mesh::{Emissive, ModelTexture, TextureSlots, slots};
+use crate::mesh::{ModelTexture, TextureSlots, slots};
 
 use super::emissive::EMISSIVE_LIMIT;
 use super::skin::decode_texture;
@@ -244,19 +244,19 @@ impl Shape {
     }
 
     /// The two table entries, in order.
-    fn entries(&self) -> [Emissive; 2] {
+    fn entries(&self) -> [Material; 2] {
         [
-            encode::row(&Material::of(Surface::HoloRates {
+            Material::of(Surface::HoloRates {
                 rates: self.rates,
                 single_pair: self.single_pair,
-            })),
-            encode::row(&Material::of(Surface::HoloLayer {
+            }),
+            Material::of(Surface::HoloLayer {
                 tint: self.tint,
                 scan_scale: self.scan_scale,
                 layer_v: self.layer_v,
                 alpha_boost: self.alpha_boost,
                 desaturate: self.desaturate,
-            })),
+            }),
         ]
     }
 }
@@ -356,7 +356,7 @@ type Pairs = Option<Vec<[f32; 2]>>;
 /// the pairs, passes through unchanged.
 pub(super) fn route(
     roles: u32,
-    table: &[Emissive],
+    table: &[Material],
     (mesh, model_blob, submesh, stride): (&rcsmodel::Mesh, &[u8], &rcsmodel::SubMesh, usize),
     (lightmap, second): (Pairs, Pairs),
 ) -> (Pairs, Pairs) {
@@ -370,12 +370,30 @@ pub(super) fn route(
     let entries = slots::material_index(roles)
         .checked_sub(1)
         .and_then(|i| table.get(i as usize..i as usize + 2));
-    if let Some([first, finish]) = entries
-        && first.offset == 1.0
+    if let Some(
+        [
+            Material {
+                surface:
+                    Surface::HoloRates {
+                        single_pair: true, ..
+                    },
+                ..
+            },
+            Material {
+                surface:
+                    Surface::HoloLayer {
+                        scan_scale: k,
+                        layer_v: w,
+                        ..
+                    },
+                ..
+            },
+        ],
+    ) = entries
     {
+        let (k, w) = (*k, *w);
         return match pair(ADVERT_UV) {
             Some(uv) => {
-                let (k, w) = (finish.offset, finish.scale);
                 let layer = uv.iter().map(|&[u, v]| [u, w * v]).collect();
                 let scan = uv.iter().map(|&[u, v]| [k * u, k * v]).collect();
                 (Some(layer), Some(scan))
@@ -399,7 +417,7 @@ pub(super) fn holo_billboard(
     textures: Textures<'_>,
     packed: &mut [u32],
     (skins, seconds): (&mut TextureSlots, &mut TextureSlots),
-    table: &mut Vec<Emissive>,
+    table: &mut Vec<Material>,
     report: &mut Report,
 ) -> TextureSlots {
     let mut thirds: TextureSlots = vec![None; model.materials.len()];
@@ -468,7 +486,7 @@ pub(super) fn holo_billboard(
         thirds[slot] = Some(second);
         if let Some(word) = packed.get_mut(slot) {
             *word &= slots::ROLE_MASK & !slots::ADD_SECOND;
-            *word |= encode::roles(&Material::of(Surface::HoloBillboard));
+            *word |= slot_word::roles(&Material::of(Surface::HoloBillboard));
             *word |= u32::try_from(index + 1).unwrap_or(0) << slots::MATERIAL_SHIFT;
         }
         super::census::claim(slot, "holo_billboard", super::census::Outcome::Drawn);

@@ -117,7 +117,7 @@ fn model(sun_mask: [f32; 3], depth: [f32; 3]) -> Model {
         mesh_count: 1,
         anim_tracks: Vec::new(),
         anim_nodes: Vec::new(),
-        emissive: Vec::new(),
+        materials: Vec::new(),
         vertices: vec![
             vertex([-3.0, -3.0, depth[0]], sun_mask[0]),
             vertex([3.0, -3.0, depth[1]], sun_mask[1]),

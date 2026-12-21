@@ -133,7 +133,7 @@ fn model(sea: Sea) -> Model {
     ];
     let mut taps = Tap::reflective(RATE, sea.signs, sea.speed);
     taps[1].weight = sea.second;
-    model.emissive = reflective_block(
+    model.materials = reflective_block(
         sea.kind,
         [sea.colour; 3],
         sea.opacity,

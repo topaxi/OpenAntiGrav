@@ -1,8 +1,8 @@
 //! One material per draw, and the bytes a build hands the renderer pinned per model.
 //!
-//! `model_digests.tsv` holds `<test>::<model>\t<digest>` per model the walks build, taken from
-//! the loaders before `Material` lowered their rows (`Model::shader_bytes_digest`), so a change
-//! to what a surface lowers to turns the walk red. `OAG_DIGEST_OUT=<file>` appends the lines to
+//! `model_digests.tsv` holds `<test>::<model>\t<digest>` per model the walks build: the bytes
+//! the renderer is handed, with `Model::materials` lowered to their glow-table rows
+//! (`encode::shader_bytes_digest`), so a change to what a surface lowers to turns the walk red. `OAG_DIGEST_OUT=<file>` appends the lines to
 //! regenerate it; a model with no line fails rather than passing unchecked.
 
 #![allow(dead_code)]
@@ -24,7 +24,10 @@ pub fn check(label: &str, model: &Model) {
 pub fn pin(label: &str, model: &Model) {
     let test = std::thread::current().name().unwrap_or("?").to_string();
     let key = format!("{test}::{label}");
-    let digest = format!("{:016x}", model.shader_bytes_digest());
+    let digest = format!(
+        "{:016x}",
+        oag_mesh_render::mesh_render::encode::shader_bytes_digest(model)
+    );
     if let Some(out) = std::env::var_os("OAG_DIGEST_OUT") {
         use std::io::Write as _;
         let mut file = std::fs::OpenOptions::new()

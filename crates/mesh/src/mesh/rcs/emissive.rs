@@ -28,10 +28,10 @@
 //! without a clock still has a glow to draw. What it does *not* do is scroll
 //! one it has no rate for; see the three populations below.
 
-use crate::mesh::material::{Material, Surface, encode};
+use crate::mesh::material::{Material, Surface};
 use oag_rcs::{rcsmaterial, rcsmodel};
 
-use crate::mesh::{Emissive, ModelTexture, slots};
+use crate::mesh::{ModelTexture, slots};
 
 use super::{Report, Textures, skin::Pick};
 
@@ -201,7 +201,7 @@ const CIRCUIT_SURFACE_MAP_SAMPLERS: &[(&str, u32)] = &[
 /// [`emissive`] already refuses on a separate, earlier check.
 const NAMED_GLOW: &[u32] = &[
     0xb1f2_a176, // EmissiveTexture
-    0xfa79_b1cd, // Emissive
+    0xfa79_b1cd, // Material
     0x030f_d39b, // emissive
     0xb160_0426, // ReflectionMap
     0x2d5f_c6a6, // EnvMap
@@ -257,8 +257,8 @@ pub(super) fn emissive(
     roles: &mut [u32],
     textures: Textures<'_>,
     report: &mut Report,
-) -> Vec<Emissive> {
-    let mut table: Vec<Emissive> = Vec::new();
+) -> Vec<Material> {
+    let mut table: Vec<Material> = Vec::new();
     let mut cache: std::collections::HashMap<String, Option<Vec<u8>>> = Default::default();
 
     for (slot, material) in model.materials.iter().enumerate() {
@@ -385,14 +385,12 @@ pub(super) fn emissive(
             (Some(a), Some(b)) => (a.value[0], b.value[0], 1.0),
             _ => (0.0, 1.0, 0.0),
         };
-        let layer = encode::row(
-            &Material::of(Surface::AddPicture {
-                tint,
-                offset,
-                scale,
-            })
-            .at(rate),
-        );
+        let layer = Material::of(Surface::AddPicture {
+            tint,
+            offset,
+            scale,
+        })
+        .at(rate);
 
         let index = table.iter().position(|seen| *seen == layer).or_else(|| {
             // Past the shader's table the surface draws without its glow

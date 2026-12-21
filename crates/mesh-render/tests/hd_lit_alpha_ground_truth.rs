@@ -26,8 +26,8 @@
 //! (`oag_rcs::rcsmaterial::fragment::Program::lit_albedo`) or the resolver
 //! moved, and this is where it shows first.
 use crate::archive_cache;
-use oag_mesh::mesh::material::encode::Program;
 use oag_mesh::mesh::{self, slots};
+use oag_mesh_render::mesh_render::encode::Program;
 use std::path::PathBuf;
 
 /// The decrypted PS3 image.
@@ -92,9 +92,9 @@ fn anulphas_reversed_walls_light_their_alpha_and_its_floor_lights_its_colour() {
         );
         // The chevron's own entry is its emask-and-outline program (`mesh::rcs::chevron_pulse`,
         // mode `Program::Chevron`); no other slot here carries one.
-        let program = slots::material_index(word)
-            .checked_sub(1)
-            .map(|entry| model.emissive[entry as usize].program[0]);
+        let program = slots::material_index(word).checked_sub(1).map(|entry| {
+            oag_mesh_render::mesh_render::encode::row(&model.materials[entry as usize]).program[0]
+        });
         let expected = (material == "cf_chevron_pulse").then_some(Program::Chevron.lane());
         assert_eq!(
             program, expected,

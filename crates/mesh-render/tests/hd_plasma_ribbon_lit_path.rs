@@ -8,10 +8,10 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
-use oag_mesh::mesh::material::encode::Program;
 use std::sync::Arc;
 
-use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
+use oag_mesh::mesh::material::{Material, Surface};
+use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -60,7 +60,7 @@ fn picture() -> Option<Arc<ModelTexture>> {
     }))
 }
 
-fn model(mode: f32, tint: [f32; 3], normal: [f32; 3]) -> Model {
+fn model(program: bool, tint: [f32; 3], normal: [f32; 3]) -> Model {
     Model {
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
@@ -127,13 +127,20 @@ fn model(mode: f32, tint: [f32; 3], normal: [f32; 3]) -> Model {
         mesh_count: 1,
         anim_tracks: Vec::new(),
         anim_nodes: Vec::new(),
-        emissive: vec![Emissive {
-            tint,
-            offset: 0.3,
-            scale: -1.0,
-            rate: 0.0,
-            program: [mode, 0.75],
-        }],
+        materials: vec![Material::of(if program {
+            Surface::PlasmaRibbon {
+                tint,
+                noise_scale: 0.3,
+                rate: -1.0,
+                threshold: 0.75,
+            }
+        } else {
+            Surface::Constants {
+                tint,
+                offset: 0.3,
+                scale: -1.0,
+            }
+        })],
         vertices: vec![
             vertex([-0.9, -0.9, 0.5], normal),
             vertex([0.9, -0.9, 0.5], normal),
@@ -172,11 +179,11 @@ fn the_picture_is_warped_by_its_alpha_scrolled_by_the_clock_and_rimmed_by_the_vi
 
     // Without the mode the entry is inert: the vertex's own row, red, whatever the clock says.
     for seconds in [0.0, 0.25] {
-        let plain = at(&model(0.0, none, head_on), seconds);
+        let plain = at(&model(false, none, head_on), seconds);
         assert!(red(plain), "not the mode, {seconds} s: {plain:?}");
     }
     // The noise (alpha 0.25) pushes the read one row down at time 0.
-    let ribbon = model(Program::PlasmaRibbon.lane(), none, head_on);
+    let ribbon = model(true, none, head_on);
     let start = at(&ribbon, 0.0);
     assert!(green(start), "the alpha warps the read: {start:?}");
     // A quarter second at rate -1 takes it back one row.
@@ -185,15 +192,12 @@ fn the_picture_is_warped_by_its_alpha_scrolled_by_the_clock_and_rimmed_by_the_vi
 
     // The view term adds the tint where the surface faces the eye, and nothing edge-on.
     let tint = [0.0, 0.0, 0.5];
-    let facing = at(&model(Program::PlasmaRibbon.lane(), tint, head_on), 0.25);
+    let facing = at(&model(true, tint, head_on), 0.25);
     assert!(
         facing[2] > 64 && facing[0] > 64,
         "the tint is added over the picture: {facing:?}"
     );
-    let edge = at(
-        &model(Program::PlasmaRibbon.lane(), tint, [0.8, 0.0, 0.6]),
-        0.25,
-    );
+    let edge = at(&model(true, tint, [0.8, 0.0, 0.6]), 0.25);
     assert!(edge[2] < 8, "N.V of 0.6 is under the gate: {edge:?}");
 
     // A Zone frame runs the material's Zone variant instead: neither the scroll nor the view term.
@@ -209,13 +213,13 @@ fn the_picture_is_warped_by_its_alpha_scrolled_by_the_clock_and_rimmed_by_the_vi
         draw(&device, &queue, model, scene, Pass::Blend)
     };
     assert_eq!(
-        zone(&model(Program::PlasmaRibbon.lane(), tint, head_on), 0.25),
-        zone(&model(0.0, tint, head_on), 0.25),
+        zone(&model(true, tint, head_on), 0.25),
+        zone(&model(false, tint, head_on), 0.25),
         "a Zone frame draws the surface as if the entry had no mode"
     );
     assert_eq!(
-        zone(&model(Program::PlasmaRibbon.lane(), tint, head_on), 0.0),
-        zone(&model(Program::PlasmaRibbon.lane(), none, head_on), 0.0),
+        zone(&model(true, tint, head_on), 0.0),
+        zone(&model(true, none, head_on), 0.0),
         "a Zone frame adds no view term"
     );
 }

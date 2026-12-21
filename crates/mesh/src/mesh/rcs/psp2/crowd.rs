@@ -24,9 +24,9 @@ use oag_rcs::gcn;
 use oag_rcs::rcsmodel::psp2::{self, material::Material};
 
 use super::Report;
-use crate::mesh::material::{Material as Described, Surface, encode};
+use crate::mesh::material::{Material as Described, Surface};
 use crate::mesh::rcs::Textures;
-use crate::mesh::{Emissive, slots};
+use crate::mesh::slots;
 
 /// `~crc32("Shadowed")`.
 const SHADOWED: u32 = 0x3699_7860;
@@ -74,7 +74,7 @@ impl Plan {
 /// The entry of a crowd material: `Ambient` as the tint, `Shadowed` in the program's second lane,
 /// `offset` `1` where the material's programs take the eye frame. A plain material is admitted
 /// only with that frame, since it is the only thing the entry changes for it.
-fn entry(material: &Material, eye_frame: bool) -> Option<Emissive> {
+fn entry(material: &Material, eye_frame: bool) -> Option<Described> {
     let stem = material.name.rsplit(['/', '\\']).next()?;
     let stem = stem.trim_suffix(".rcsmaterial");
     let named = |list: &[&str]| list.iter().any(|f| stem.eq_ignore_ascii_case(f));
@@ -90,11 +90,11 @@ fn entry(material: &Material, eye_frame: bool) -> Option<Emissive> {
     } else {
         return None;
     };
-    Some(encode::row(&Described::of(Surface::Crowd {
+    Some(Described::of(Surface::Crowd {
         tint,
         eye_frame,
         shadowed,
-    })))
+    }))
 }
 
 /// Admits each crowd material, writing its entry into `emissive`. Empty on every model but
@@ -102,7 +102,7 @@ fn entry(material: &Material, eye_frame: bool) -> Option<Emissive> {
 pub(super) fn plan(
     decoded: &psp2::Model,
     ps4: bool,
-    emissive: &mut Vec<Emissive>,
+    emissive: &mut Vec<Described>,
     textures: Textures<'_>,
     report: &mut Report,
 ) -> Plan {
@@ -130,7 +130,13 @@ pub(super) fn plan(
                     crate::mesh::rcs::census::Outcome::Drawn,
                 );
                 report.crowd_materials += 1;
-                report.crowd_eye_frames += usize::from(entry.offset > 0.5);
+                report.crowd_eye_frames += usize::from(matches!(
+                    entry.surface,
+                    Surface::Crowd {
+                        eye_frame: true,
+                        ..
+                    }
+                ));
             }
             (Some(_), None) => {
                 crate::mesh::rcs::census::claim(
@@ -184,15 +190,14 @@ mod tests {
             &[(SHADOWED, vec![0.121_78]), (AMBIENT, vec![0.777; 3])],
         );
         let e = entry(&m, false).expect("admitted");
-        assert_eq!(e.tint, [0.777; 3]);
         assert_eq!(
-            e.program,
-            [
-                crate::mesh::material::encode::Program::Crowd.lane(),
-                0.121_78
-            ]
+            e.surface,
+            Surface::Crowd {
+                tint: [0.777; 3],
+                eye_frame: false,
+                shadowed: 0.121_78,
+            }
         );
-        assert_eq!(e.offset, 0.0);
     }
 
     #[test]
@@ -218,17 +223,25 @@ mod tests {
     fn a_plain_crowd_material_with_the_eye_frame_is_the_twin_with_shadowed_one_and_no_ambient() {
         for plain in PLAIN {
             let e = entry(&material(plain, &[]), true).expect("admitted");
-            assert_eq!(e.tint, [0.0; 3]);
             assert_eq!(
-                e.program,
-                [crate::mesh::material::encode::Program::Crowd.lane(), 1.0]
+                e.surface,
+                Surface::Crowd {
+                    tint: [0.0; 3],
+                    eye_frame: true,
+                    shadowed: 1.0,
+                }
             );
-            assert_eq!(e.offset, 1.0);
         }
         let twin = material(
             FAMILIES[0],
             &[(SHADOWED, vec![0.1]), (AMBIENT, vec![0.7; 3])],
         );
-        assert_eq!(entry(&twin, true).expect("admitted").offset, 1.0);
+        assert!(matches!(
+            entry(&twin, true).expect("admitted").surface,
+            Surface::Crowd {
+                eye_frame: true,
+                ..
+            }
+        ));
     }
 }

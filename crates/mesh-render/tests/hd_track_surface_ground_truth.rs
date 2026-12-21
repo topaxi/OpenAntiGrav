@@ -108,7 +108,7 @@ fn every_glass_sheen_slot_carries_its_c() {
                 index > 0,
                 "{track} slot {slot}: no glow entry carries its c"
             );
-            let entry = &model.emissive[index - 1];
+            let entry = oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]);
             assert!(
                 (entry.offset - c).abs() < 1e-4 && entry.tint == [0.0; 3],
                 "{track} slot {slot}: entry {entry:?} is not the sheen's c ({c}, tint 0)"

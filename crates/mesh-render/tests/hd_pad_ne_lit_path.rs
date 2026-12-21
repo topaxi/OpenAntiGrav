@@ -15,10 +15,10 @@
 //! (a one-off tangent read). The sun leans toward `+x`, so a normal map that
 //! tilts the pad toward `+x` is lit more than a flat one.
 
-use oag_mesh::mesh::material::encode::Program;
 use std::sync::Arc;
 
-use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
+use oag_mesh::mesh::material::{Material, Reflection, Surface};
+use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -99,13 +99,7 @@ fn model(pad: &Pad) -> Model {
     model.textures = vec![Some(texture("albedo", [128, 128, 128, 255]))];
     model.lightmaps = vec![pad.lightmap.map(|t| texture("lightmap", t))];
     model.pad_masks = vec![Some(texture("_ne", pad.mask))];
-    model.emissive = vec![Emissive {
-        tint: pad.tint,
-        offset: 0.0,
-        scale: 1.0,
-        rate: 0.0,
-        program: [0.0; 2],
-    }];
+    model.materials = vec![Material::of(Surface::PadNe { colour: pad.tint })];
     model.vertices = vec![
         vertex([-0.9, -0.9, 0.5], slots),
         vertex([0.9, -0.9, 0.5], slots),
@@ -251,7 +245,7 @@ fn a_picture_alpha_emissive_entry_adds_the_pictures_alpha_times_its_colour() {
     scene.light.sun = [0.6, 0.6, 0.6];
     scene.fog.camera = [0.0, 0.0, 100.5];
 
-    let lit = |alpha: u8, tint: [f32; 3], mode: f32| {
+    let lit = |alpha: u8, tint: [f32; 3], program: bool| {
         let word = slots::DEFAULT | slots::NO_AMBIENT | GLOW_SLOT;
         let mut model = model(&Pad {
             lightmap: None,
@@ -261,13 +255,18 @@ fn a_picture_alpha_emissive_entry_adds_the_pictures_alpha_times_its_colour() {
         });
         model.textures = vec![Some(texture("albedo", [128, 128, 128, alpha]))];
         model.pad_masks = vec![None];
-        model.emissive[0].program = [mode, 0.0];
+        if program {
+            model.materials[0] = Material::of(Surface::PictureAlphaEmissive {
+                tint,
+                specular_map: false,
+            });
+        }
         for vertex in &mut model.vertices {
             vertex.slots = word;
         }
         draw(&device, &queue, &model, scene)
     };
-    let mode = Program::PictureAlphaEmissive.lane();
+    let mode = true;
     let dark = lit(255, [0.0; 3], mode);
     let red = lit(255, [1.0, 0.0, 0.0], mode);
     println!("alpha 255: no colour {dark:?}, red {red:?}");
@@ -295,7 +294,7 @@ fn a_picture_alpha_emissive_entry_adds_the_pictures_alpha_times_its_colour() {
     // And the term belongs to the mode: the same entry as a plain glow layer
     // on a slot with no `ADD_SECOND` draws nothing extra.
     assert_eq!(
-        lit(255, [1.0, 0.0, 0.0], 0.0),
+        lit(255, [1.0, 0.0, 0.0], false),
         dark,
         "an entry of mode 0 must not take the picture-alpha term"
     );
@@ -323,7 +322,7 @@ fn an_alpha_emissive_entry_with_a_specular_map_weights_the_specular_by_its_colou
     scene.light.specular_scale = 1.0;
     scene.fog.camera = [0.0, 0.0, 100.5];
 
-    let lit = |map: [u8; 4], flag: f32| {
+    let lit = |map: [u8; 4], specular_map: bool| {
         let word = slots::DEFAULT | slots::NO_AMBIENT | GLOW_SLOT;
         let mut model = model(&Pad {
             lightmap: None,
@@ -334,13 +333,16 @@ fn an_alpha_emissive_entry_with_a_specular_map_weights_the_specular_by_its_colou
         // A picture with no alpha: the generic gloss-in-alpha mask would kill the specular.
         model.textures = vec![Some(texture("albedo", [64, 64, 64, 0]))];
         model.pad_masks = vec![Some(texture("specular", map))];
-        model.emissive[0].program = [Program::PictureAlphaEmissive.lane(), flag];
+        model.materials[0] = Material::of(Surface::PictureAlphaEmissive {
+            tint: [0.0; 3],
+            specular_map,
+        });
         for vertex in &mut model.vertices {
             vertex.slots = word;
         }
         draw(&device, &queue, &model, scene)
     };
-    let flag = oag_mesh::mesh::material::encode::ALPHA_EMISSIVE_SPECULAR_MAP;
+    let flag = true;
     let white = lit([255, 255, 255, 255], flag);
     let black = lit([0, 0, 0, 255], flag);
     let red = lit([255, 0, 0, 255], flag);
@@ -358,8 +360,8 @@ fn an_alpha_emissive_entry_with_a_specular_map_weights_the_specular_by_its_colou
     // Without the flag the third binding is not a specular map, and the picture's alpha
     // (zero here) weights the specular as it does everywhere else.
     assert_eq!(
-        lit([255, 255, 255, 255], 0.0),
-        lit([0, 0, 0, 255], 0.0),
+        lit([255, 255, 255, 255], false),
+        lit([0, 0, 0, 255], false),
         "an unflagged entry must not read its third binding into the specular"
     );
 }
@@ -397,8 +399,12 @@ fn a_windows_specular_map_tints_its_specular() {
         // A picture with no alpha: the generic gloss-in-alpha mask would kill the specular.
         model.textures = vec![Some(texture("albedo", [64, 64, 64, 0]))];
         model.pad_masks = vec![None];
-        model.emissive[0].rate = oag_mesh::mesh::WINDOW_REFLECTION_RATE;
-        model.emissive[0].program = [0.0, f32::from(u8::from(flagged))];
+        model.materials[0] = Material::of(Surface::Lit).reflecting(Reflection::Window {
+            weight: 1.0,
+            mode: [0.0, 1.0],
+            glow: false,
+            specular_bound: flagged,
+        });
         for vertex in &mut model.vertices {
             vertex.slots = word;
         }
