@@ -15,6 +15,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
+mod fury_grid;
 mod pure_chain;
 
 /// A profile directory; the game's config, data and state live under it.
