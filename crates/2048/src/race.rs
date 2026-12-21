@@ -822,6 +822,11 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     // Straight, `docs/ghidra/functions/vita-2048-eu-v104/handler-modulators.md`, "The level chain".
     group_mix: Some(oag_title::group_volume::GroupMix {
         config: r"Data\audio\sound\GlobalAudioConfig.xml",
+        // `FUN_8115dc4c` (`group-volumes.md`, "Which state is active").
+        critical: oag_title::group_volume::CriticalEnergy {
+            from: 10.0,
+            below: 20.0,
+        },
     }),
     cue_level_law: oag_title::pre_race::Sourced::measured(
         oag_title::group_volume::GroupVolumeLaw::Linear,

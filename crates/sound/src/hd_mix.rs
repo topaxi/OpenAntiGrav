@@ -290,6 +290,27 @@ pub struct Hd {
     /// The layout child the title reads, or `None` where it has no rear low-pass.
     pub(super) rear_layout: Option<&'static str>,
     pub(super) circuit_low_pass_off: bool,
+    /// The critical-energy alarm, held from tick to tick.
+    pub(super) alarm: Alarm,
+}
+
+/// Whether the alarm is running, and whether it took the mix to the critical row when it
+/// started ([`oag_title::group_volume::CriticalEnergy`]).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Alarm {
+    running: bool,
+    pub(crate) critical: bool,
+}
+
+impl Alarm {
+    pub(crate) fn update(&mut self, energy: f32, band: oag_title::group_volume::CriticalEnergy) {
+        if energy >= band.below {
+            *self = Self::default();
+        } else if !self.running {
+            self.running = true;
+            self.critical = energy >= band.from;
+        }
+    }
 }
 
 impl Default for Hd {
@@ -301,6 +322,7 @@ impl Default for Hd {
             rear: Rear::default(),
             rear_layout: None,
             circuit_low_pass_off: false,
+            alarm: Alarm::default(),
         }
     }
 }
@@ -418,6 +440,12 @@ impl Audio {
     /// race's own tick takes over. A no-op where no mix was read.
     pub fn enter_race_mix(&mut self) {
         self.hd.state = State::PreRace;
+    }
+
+    /// The state the mix is chasing.
+    #[must_use]
+    pub fn mix_state(&self) -> State {
+        self.hd.state
     }
 
     /// Installs HD's mix, read off the frame thread by [`read_maps`]. The

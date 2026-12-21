@@ -230,3 +230,71 @@ fn every_2048_race_bank_files_its_cues_in_the_authored_groups() {
         assert_eq!(found, want, "{name}");
     }
 }
+
+/// Critical energy (`[10, 20)` percent, never in Zone) and the finish take the rows
+/// `FUN_8115dc4c` and `FUN_811743e4` set.
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn critical_energy_and_the_finish_take_their_own_rows() {
+    use oag_sound::hd_mix::State;
+    let Some(named) = options(oag_race::Mode::SingleRace) else {
+        return;
+    };
+    let zone = options(oag_race::Mode::Zone).expect("the same package");
+    for (what, load, base) in [
+        (
+            "single race",
+            (&|| race::load(&named)) as &dyn Fn() -> _,
+            State::RaceNormalCrossPlay,
+        ),
+        ("zone", &|| race::load(&zone), State::RaceNormalZone),
+        (
+            "event",
+            &|| race::load_event(&named, "2048 - Event 4"),
+            State::RaceNormal,
+        ),
+    ] {
+        let loaded = Box::new(load().expect("loads"));
+        let loaded = *loaded;
+        let mut race = race::Race::start(loaded.setup, loaded.view, loaded.modules);
+        // Past the countdown's release.
+        for _ in 0..600 {
+            race.tick(&PlayerInputs::single(InputSnapshot::EMPTY));
+        }
+        let slot = race.core.player_slot();
+        let max = race.core.sim.world.ships[slot].handling.dimensions.shield;
+        let mut states = |energies: &[f32], finished: bool| {
+            let settings = oag_sound::settings::Settings::default();
+            let mut audio =
+                oag_sound::Audio::open(&settings, None, None, std::time::Duration::ZERO, true);
+            race.core.sim.world.race[slot].finished = finished;
+            for &percent in energies {
+                race.core.sim.world.ships[slot].physics.shield = max * percent / 100.0;
+                oag_game::sound::race_tick(&mut audio, &mut race);
+            }
+            audio.mix_state()
+        };
+        let critical = if base == State::RaceNormalZone {
+            base
+        } else {
+            State::CriticalEnergy
+        };
+        for (energies, expected) in [
+            (&[20.0][..], base),
+            (&[19.9], critical),
+            (&[10.0], critical),
+            (&[9.9], base),
+            (&[15.0, 5.0], critical),
+            (&[15.0, 20.0], base),
+        ] {
+            assert_eq!(states(energies, false), expected, "{what}: {energies:?}");
+        }
+        assert_eq!(states(&[50.0], true), State::PostRace, "{what}: finished");
+        assert_eq!(
+            states(&[15.0], true),
+            State::PostRace,
+            "{what}: finished low"
+        );
+        assert_eq!(states(&[0.0], true), base, "{what}: a wreck");
+    }
+}

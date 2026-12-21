@@ -338,6 +338,15 @@ pub fn frame_of<'a>(
         running: !race.core.sim.finished(),
         shielded: std::array::from_fn(|slot| race.core.shield_is_up(slot)),
         exploding: race.core.craft_is_exploding(),
+        energy: race
+            .core
+            .sim
+            .world
+            .ships
+            .get(race.core.player_slot())
+            .map_or(0.0, |ship| {
+                ship.physics.shield * 100.0 / ship.handling.dimensions.shield.max(f32::MIN_POSITIVE)
+            }),
         autopilot_active: race.core.autopilot_is_active(),
         thrust_gated: oag_race::RaceState::thrust_gated(race.core.sim.world.tick),
         sight: race.sight_state(),

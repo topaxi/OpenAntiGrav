@@ -100,6 +100,8 @@ pub struct Banks {
     /// what picks 2048's mix row.
     pub(super) zone: bool,
     pub(super) event: bool,
+    /// [`oag_title::GroupMix::critical`].
+    pub(super) critical: Option<oag_title::group_volume::CriticalEnergy>,
     /// The sounds the race's mods ship, loaded by the race (`oag_raceplay::extension_sounds`).
     pub mod_sounds: super::ModSounds,
     /// The title's Zone speed-class zones ([`oag_title::Crossfade::zone_gear_up`]).
@@ -178,6 +180,7 @@ impl Banks {
         loaded.leach_attach = banks.leach_attach;
         loaded.zone_gear_up = banks.crossfade.map_or(&[], |c| c.zone_gear_up);
         loaded.zone = zone;
+        loaded.critical = banks.group_mix.map(|mix| mix.critical);
         loaded.mix = banks
             .group_mix
             .and_then(|mix| crate::hd_mix::Maps::load_linear(archives, mix.config))
