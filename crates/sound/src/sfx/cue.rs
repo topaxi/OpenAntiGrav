@@ -229,7 +229,8 @@ impl CueTables for Cue {
             | Self::FlapRight
             | Self::SpeedupPadTeam
             | Self::ZoneWave
-            | Self::ZonePulse => BankName::Ship,
+            | Self::ZonePulse
+            | Self::ZoneGearUp => BankName::Ship,
             Self::ShieldActive
             | Self::Engaging
             | Self::Disengaging
@@ -297,6 +298,7 @@ impl CueTables for Cue {
             Self::SpeedupPadTeam => "SPEEDUPPAD_TEAM",
             Self::ZoneWave => "ZONE_Wave",
             Self::ZonePulse => "ZONE_Pulse",
+            Self::ZoneGearUp => "Ship_Gear_up_PirProto",
             Self::WeaponPadActivate => "WEAPONPAD_ACTIVATE",
             Self::WeaponPadOffensive => "WEAPONPAD_OFFENSIVE",
             Self::WeaponPadDefensive => "WEAPONPAD_DEFENSIVE",
@@ -513,7 +515,7 @@ impl CueTables for Cue {
             | Self::WeaponPadOffensive
             | Self::WeaponPadDefensive => Placement::Unplaced,
             // Posted to the manager with no emitter (`Zone_UpdateStage`, `0x81263db8`).
-            Self::ZoneWave | Self::ZonePulse => Placement::Unplaced,
+            Self::ZoneWave | Self::ZonePulse | Self::ZoneGearUp => Placement::Unplaced,
             // The speech manager's post (`0x812678c0`): no emitter.
             Self::PickupVoice(_) | Self::PassVoice | Self::ElitePassVoice => Placement::Unplaced,
             // `FUN_08829778` plays `PERFECT_LAP` through `Sound_PlayNamedInSlot` at

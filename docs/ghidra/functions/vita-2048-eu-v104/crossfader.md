@@ -100,14 +100,25 @@ A walk of every kind-0 layer of the 23 tables at variables zero, by bank:
 | `Ship_NGP_Zone.bnk`, every layer | a pair: 270/90 (some 1 or 2 ticks apart), 120/240, or `~afterburner` 150/210 |
 | the 240 gearbox band cues ([gearbox.md](gearbox.md)) | one |
 
-The Zone layers guard on variable 2: at `1` they key 30/330, at `2` one centred voice. Instance
-limits ([cue-instance-limit.md](cue-instance-limit.md)) allow 8 copies of an ordinary layer and 2 of
-most Zone layers, which a grid of 8 and a solo Zone craft do not reach; the port ignores them here.
+The Zone layers guard on variable 2: at `1` they key 30/330, at `2` one centred voice.
+
+**Instance limits** ([cue-instance-limit.md](cue-instance-limit.md)) are counted per play of a cue,
+not per voice, so a pair adds no copy. Ordinary layers allow 8, which a grid of `MAX_SHIPS` (8) does
+not pass (`~stress_1` has no limit). Most Zone layers allow 2 (`~afterburner` 8), and AG Systems'
+Zone table plays cue 17 on two layers: a solo Zone craft stays within it, a second Zone craft would
+not. The port's crossfade does not apply the limits (open).
+
+**The `~ZONE_<team>_*` pairs are a gearbox, not a crossfade layer, and the port has none.** The
+Zone ship class's update (`FUN_812d3876`) formats and posts `~ZONE_<team>_LowAcc` and `_G`; in
+`Ship_NGP_Zone.bnk` each keys one waveform pair at 90 and 270 degrees, the second 3 ticks late.
+Read no further than the strings, the bank walk and the callee list. No 2048 crossfade table
+reaches `~ABRes*` (which key pairs in the Zone bank) or a `~Jet_*` name.
 
 **Two ordinary layers are silent whatever the voice count.** `~ShipWind`'s gain is `0` at channel 1
 `0`, and the original writes channels 1 to 3 as `0`. `~stress_1`'s gain is `0` below channel 4
-`288`, a lean of 4.1; the port's lean does not get there (inferred from the filter's targets, not
-logged). A 60 s single race renders byte-identical with and without this.
+`288`, a lean of 4.1. The filter's target is the stick (times the title's `shipAmount`, about 1 to
+1.4) plus at most 0.5 of air brake, so the port's lean stays near 2 (read off the law, not logged);
+whether the original's channel 4 reaches 288 is unmeasured. A 60 s single race renders byte-identical with and without this.
 
 In the port: `oag_sound::sfx`'s `xfade.rs` (`loop_voices`) holds every voice of a version 5 bank's
 layer, each panned by its angle folded to the two ears (as the other 2048 cues are) and started

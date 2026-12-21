@@ -119,11 +119,10 @@ impl Banks {
         self.player_timelines.insert(Cue::Turbo, vec![combined]);
     }
 
-    /// Adds the post a Zone race makes beside an event's `go` to the event start held back by
-    /// [`Self::load_countdown`], so a named mode's start never plays it and an event's does once
-    /// [`Self::use_event_start`] swaps it in. It goes to the manager with no emitter, centred and
-    /// at full level. A title with no event start or no such cue loads nothing; a cue the bank
-    /// lacks is a report line and silence.
+    /// Loads the post a Zone race makes beside an event's `go` ([`Cue::ZoneGearUp`]) into the
+    /// event start held back by [`Self::load_countdown`], so a named mode never has it and an
+    /// event does once [`Self::use_event_start`] swaps it in. A title with no event start or no
+    /// such cue loads nothing; a cue the bank lacks is a report line and silence.
     pub fn load_zone_event_go(
         &mut self,
         archives: &mut Archives,
@@ -143,20 +142,11 @@ impl Banks {
             ..Banks::default()
         };
         let reading = (true, false, emitters);
-        post.load_named_in(
-            archives,
-            banks.ship_zone,
-            tick,
-            reading,
-            &[(Cue::Turbo, cue)],
-        );
+        let named = [(Cue::ZoneGearUp, cue)];
+        post.load_named_in(archives, banks.ship_zone, tick, reading, &named);
         self.report.append(&mut post.report);
-        let Some(posted) = post.timelines.get(&Cue::Turbo).and_then(|v| v.first()) else {
-            return;
-        };
-        for go in staged.timelines.entry(Cue::Go).or_default() {
-            go.append(posted, 1.0);
-        }
+        staged.sounds.append(&mut post.sounds);
+        staged.timelines.append(&mut post.timelines);
     }
 
     /// Drops everything loaded for `cue`.
@@ -222,6 +212,7 @@ pub(super) fn switches_on_perspective(cue: Cue) -> bool {
             Cue::PadRefused
                 | Cue::ZoneWave
                 | Cue::ZonePulse
+                | Cue::ZoneGearUp
                 | Cue::SpeedupPad
                 | Cue::SpeedupPadTeam
         )

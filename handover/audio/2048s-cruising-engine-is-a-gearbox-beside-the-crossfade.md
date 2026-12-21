@@ -13,6 +13,8 @@ The crossfade ([2048-xfx.md](../../docs/formats/2048-xfx.md)) and, since 2026-12
 ## Open
 
 - **After a resume the circuit's ambience and the crossfade's loops start from sample zero** (the ambience by design, the loops by the rebuild); with the ambience on the post-resume level reads 0.943 to 1.018 of the unpaused one in 40 to 100 tick windows, with it off 1.000. Only the gearbox's pair and draws are kept. `SfxVoices::rng`, which draws the cues' alternates, is reseeded on every resume on every title (the gearbox's own is kept now); carrying it moves Pulse and HD's alternates after a pause, so it was left.
+- **A Zone race has no gearbox in ours, and the original has one**: `FUN_812d3876` posts `~ZONE_<team>_LowAcc` and `_G` (pairs at 90 and 270). Its law is unread. The crossfade also ignores the bank's instance limits, which a second Zone craft would pass ([crossfader.md](../../docs/ghidra/functions/vita-2048-eu-v104/crossfader.md), "A layer keys every voice").
+- **Two authored ordinary layers never sound**: `~ShipWind` (channel 1, written 0) and `~stress_1` (needs channel 4 at 288). Measure whether the original's channel 4 gets there.
 - **A seek starts every box in gear 1** (chosen, not measured). The real gear comes from the time since the craft last stood still; a better seed would replay the box over the authored pair lengths from the race's start, which needs the craft's speed history, not a state frame.
 
 - **`ZONE_Land` is read and not wired**, and which bumps post `Land_antigrav` follows our two-point hover, not the original's: 2048's loop is HD's four-point rig, read on its own executable and not wired ([hover-four-point.md](../../docs/ghidra/functions/vita-2048-eu-v104/hover-four-point.md); simulation work).

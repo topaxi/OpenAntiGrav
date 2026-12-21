@@ -35,9 +35,13 @@ speech manager, then, when `FUN_8100188e` (the Zone family) holds, `Ship_Gear_up
 So a free-play named mode never posts it, and neither does the attract mode (`FUN_810016e8`).
 Confidence 85, static. The cue is a pair at 90 and 270 degrees keyed at once.
 
-The port adds it to the held-back event `go` of a `Mode::Zone` race (`Crossfade::zone_event_go`,
-`Banks::load_zone_event_go`); another Zone-family mode has to join that gate. Pinned by
-`vita_2048_countdown_ground_truth::a_zone_event_posts_the_gear_up_beside_go` and its two negatives.
+The port raises `Cue::ZoneGearUp` on every `Mode::Zone` race's GO tick, on the effects bus, and
+loads its sound into the held-back event start (`Crossfade::zone_event_go`,
+`Banks::load_zone_event_go`), so an event alone hears it. An event of another kind on a Zone-list
+circuit, and any other Zone-family mode, would have to join that gate. Pinned by
+`vita_2048_countdown_ground_truth::a_zone_event_posts_the_gear_up_beside_go`,
+`an_event_that_is_not_zone_posts_no_gear_up` and
+`countdown::only_a_zone_race_raises_the_gear_up_and_on_the_go_tick`.
 A free-play Zone race plays no `go` at all here: `speech_zone_NGP.bnk` does not parse.
 
 **Omega: checked, applies, not wired** (see "Omega" below: the same condition posts it there).

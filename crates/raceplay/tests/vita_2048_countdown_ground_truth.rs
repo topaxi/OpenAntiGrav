@@ -221,11 +221,11 @@ fn a_campaign_event_plays_its_pair_panned_as_the_original_pans_it() {
     );
 }
 
-/// The angle and delay of every voice the player's `go` starts.
-fn go_voices(banks: &oag_sound::sfx::Banks) -> Vec<(i32, f64)> {
+/// The angle and delay of every voice `cue` starts.
+fn voices_of(banks: &oag_sound::sfx::Banks, cue: Cue) -> Vec<(i32, f64)> {
     let mut voices: Vec<(i32, f64)> = banks
-        .voices(Cue::Go, &mut Rng::new(7))
-        .expect("go plays")
+        .voices(cue, &mut Rng::new(7))
+        .expect("the cue plays")
         .iter()
         .map(|v| (v.angle.rem_euclid(360), v.delay))
         .collect();
@@ -234,8 +234,7 @@ fn go_voices(banks: &oag_sound::sfx::Banks) -> Vec<(i32, f64)> {
 }
 
 /// `Ship_Gear_up_PirProto` (a pair at 90 and 270, keyed at once) is posted beside `Go_NGP` at the
-/// countdown's end by an event's Zone race alone (`0x81175d12`). `Cue::Go` is raised on the GO
-/// tick, so this is its tick.
+/// countdown's end by an event's Zone race alone (`0x81175d12`), on the effects bus.
 #[test]
 #[ignore = "needs the extracted Vita package in data/extracted/vita/"]
 fn a_zone_event_posts_the_gear_up_beside_go() {
@@ -244,11 +243,10 @@ fn a_zone_event_posts_the_gear_up_beside_go() {
     };
     let event = oag_raceplay::load_event(&options(&source), "2048 - Event 3-2").expect("loads");
     assert_eq!(event.setup.mode, oag_race::Mode::Zone);
+    let banks = &event.view.sounds;
+    assert_eq!(voices_of(banks, Cue::ZoneGearUp), [(90, 0.0), (270, 0.0)]);
     let go = 100.0 / 240.0;
-    assert_eq!(
-        go_voices(&event.view.sounds),
-        [(90, 0.0), (90, go), (270, 0.0), (270, go)]
-    );
+    assert_eq!(voices_of(banks, Cue::Go), [(90, go), (270, go)]);
 }
 
 #[test]
@@ -258,12 +256,11 @@ fn an_event_that_is_not_zone_posts_no_gear_up() {
         return;
     };
     let other = oag_raceplay::load_event(&options(&source), "2048 - Event 4").expect("loads");
-    let go = 100.0 / 240.0;
-    assert_eq!(go_voices(&other.view.sounds), [(90, go), (270, go)]);
+    assert!(!other.view.sounds.voices_available(Cue::ZoneGearUp));
 }
 
 /// A free-play Zone race is a named mode: it has no event start, and its speech bank holds only
-/// streamed file names, so it plays no `go` and the post with it.
+/// streamed file names, so it plays no `go` either.
 #[test]
 #[ignore = "needs the extracted Vita package in data/extracted/vita/"]
 fn a_named_zone_race_posts_no_gear_up() {
@@ -276,5 +273,5 @@ fn a_named_zone_race_posts_no_gear_up() {
         ..options(&source)
     })
     .expect("loads");
-    assert!(!named.view.sounds.voices_available(Cue::Go));
+    assert!(!named.view.sounds.voices_available(Cue::ZoneGearUp));
 }
