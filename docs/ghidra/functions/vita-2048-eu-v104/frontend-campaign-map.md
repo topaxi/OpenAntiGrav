@@ -418,10 +418,12 @@ base hexagon's six cells. All sixteen grid offsets have an even coordinate sum, 
 `col + row` even: a hexagon centred on a lattice vertex, and neighbouring columns 3 units apart interlock as a
 honeycomb.
 
-**On screen** (Vita3K v0.2.1, EU v1.04, both packs, 960x544, a fresh campaign, one boot): a face is 119 px wide,
-adjacent columns are 91 px apart and offset 47 px (half a face), same-column nodes 95 px apart. Uplift (`grid0`)
-face centres: (329.5, 437) (420.5, 390) (513.5, 345) (509, 437) (599.5, 390) (690, 345); Blitzed (`grid8`):
-(511.5, 295) (507.5, 390) (599.5, 343) (595.5, 437) (691.5, 295) (686.5, 390) (682, 485). Ours before had the
+**On screen** (Vita3K v0.2.1, EU v1.04, both packs, 960x544, a fresh campaign, one boot, two maps): the flat top
+edge of a face is 62 to 64 px (ours 63), so the face is about 120 px wide; adjacent columns are 91 px apart and
+offset 47 px (half a face), same-column nodes 95 px apart. Width over column pitch is 1.31, over same-column
+pitch 1.25, the same in ours before and after. Uplift (`grid0`)
+face centres: (329.5, 437) (420.5, 390) (514.5, 344) (509, 437) (599.5, 390) (693.5, 344); Blitzed (`grid8`):
+(514, 296) (507.5, 390) (599.5, 343) (595.5, 437) (693, 296) (686.5, 390) (682, 485). Ours before had the
 same width and pitch with no offset, so neighbours overlapped. Wired as `oag_title::NodeMap::odd_column_drop`
 (1 for the downloadable campaigns, 0 for the native map, whose 4-column step keeps every cell even); pinned by
 `the_first_grid_of_each_campaign_is_the_originals_honeycomb` and `every_downloadable_node_is_centred_on_a_lattice_vertex`.

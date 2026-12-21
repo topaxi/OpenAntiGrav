@@ -635,7 +635,8 @@ fn each_groups_label_sits_over_the_first_row_of_its_grids_nodes() {
 
 /// The first grid of each campaign, against the original's frame (Vita3K, EU
 /// v1.04, both packs, 960x544; `docs/formats/2048-dlc.md`, "The honeycomb"):
-/// the face centres it drew (left vertex plus half of the 119 px face), and a hexagon 119 px wide at a 91 px column pitch.
+/// the face centres it drew (flat top edge midpoint where nothing covers it,
+/// else the left vertex plus half of the face), and a hexagon 119 px wide at a 91 px column pitch.
 /// The map's scroll is not part of the claim, so the two sets are compared
 /// about their means.
 #[test]
@@ -648,17 +649,17 @@ fn the_first_grid_of_each_campaign_is_the_originals_honeycomb() {
     let uplift: Faces = &[
         (329.5, 437.0),
         (420.5, 390.0),
-        (513.5, 345.0),
+        (514.5, 344.0),
         (509.0, 437.0),
         (599.5, 390.0),
-        (690.0, 345.0),
+        (693.5, 344.0),
     ];
     let blitzed: Faces = &[
-        (511.5, 295.0),
+        (514.0, 296.0),
         (507.5, 390.0),
         (599.5, 343.0),
         (595.5, 437.0),
-        (691.5, 295.0),
+        (693.0, 296.0),
         (686.5, 390.0),
         (682.0, 485.0),
     ];
