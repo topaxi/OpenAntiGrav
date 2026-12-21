@@ -458,7 +458,8 @@ is barely visible on screen.
 
 **Submeshes newly animated by the second wiring** (12 stems; the Zone laser pair, the unscaled
 `fc02` banner and `mr_uvanim_em_alpha` were already on), counted over the 40 track models with one
-copy per circuit, only submeshes whose authored rate is non-zero: Talon's Junction 117, Moa Therma
+copy per circuit, only submeshes whose authored rate is non-zero (counted off the parsed models;
+the ground truths check the built tracks on six of these circuits, not all): Talon's Junction 117, Moa Therma
 75, Altima 35, Amphiseum 17, Tech de Ra 8, Anulpha Pass 7, Sebenco Climb 4, Chenghou 2, Sol 2,
 Metropia, Modesto Heights and Ubermall 1 each, the four DLC Zone circuits 1 each: 273.
 
@@ -484,8 +485,11 @@ other track it carries, not identified); its clock shows as a different picture 
 | `jd_uvanim_emissivealphamultiply` | `DLC1/environments/Sebenco_Climb/track` | `-371.611,396.403,-416.000,0.970,-0.243,0.000,0.243,0.970,0.000` | the dim panel pattern shifts |
 | `aimi_text` | `DLC1/environments/tech_de_ra/track` | `-543.472,127.898,-426.964,-0.651,-0.297,0.699,-0.202,0.955,0.217` | the lettering slides |
 | `fc02_effects_vscroll_emissive_alpha_vertexcol` | as above | `499.504,67.071,-1631.931,0.010,-0.987,0.160,1.000,0.010,-0.002` | the floor cloud drifts (0.02 of a tile; faint) |
-| `fc02_effects_uscroll_vscroll_colour_emissive_alpha` | `environments/altima/track` | `331.136,65.063,559.454,-0.445,-0.243,0.862,-0.111,0.970,0.215` | the triangle colours run |
-| same stem, `ScaledScroll` | `DLC1/environments/amphiseum/track`, `--camera-fov=75` | `143.671,45.425,-119.226,-0.967,-0.243,-0.077,-0.242,0.970,-0.019` | a lit band runs along the arrows |
+| `fc02_effects_uscroll_vscroll_colour_emissive_alpha`, `ScaledScroll` | `environments/altima/track` | `331.136,65.063,559.454,-0.445,-0.243,0.862,-0.111,0.970,0.215` | the triangle colours run |
+| same stem, unscaled (`arrow_da2`) | `DLC1/environments/amphiseum/track`, `--camera-fov=75` | `143.671,45.425,-119.226,-0.967,-0.243,-0.077,-0.242,0.970,-0.019` | a lit band runs along the arrows |
+
+Amphiseum's `ScaledScroll` draws of the same stem (`dc_gradient_c`, `v_scale` 0.522) were not
+caught moving from any pose tried (11 pixels differ at the pose above with `arrow_da2` skipped).
 
 `mr_uvanim_em_glow` is read and **not wired**: its one draw (Anulpha Pass, 512 triangles) samples
 `and_powerstreak2_glow` (64 x 32), which is uniform along `u`, the axis it moves, over a vertex
