@@ -155,10 +155,16 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
     // programs, `docs/formats/2048-material-params.md`, "The video screens' cell overlay"). The
     // scrolling variant names the cell `EmissiveMap` and its vertex program moves the cell's `v`
     // by `-time * TimeScaler` ("The scrolling variant").
+    // `fc02_effects_uscroll_scanlines_emissive` is the scrolling variant's program under another
+    // name: the same vertex lines moving the first pair's `v` by `-time * TimeScaler`, the same
+    // `fog(D^2 * E^2)` fragment, its `EmissiveMap` the scanlines ("The scrolling variant", "The
+    // scanline sheet").
+    let scanlines = stem.eq_ignore_ascii_case("fc02_effects_uscroll_scanlines_emissive");
     if !ps4
-        && stem
-            .get(..12)
-            .is_some_and(|p| p.eq_ignore_ascii_case("videoscreen_"))
+        && (scanlines
+            || stem
+                .get(..12)
+                .is_some_and(|p| p.eq_ignore_ascii_case("videoscreen_")))
     {
         let still = material.sampler(name_hash("ScreenCellTexture")).is_some();
         let scrolling = !still

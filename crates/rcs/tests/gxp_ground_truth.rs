@@ -209,6 +209,9 @@ struct Collected {
     fully_classified: usize,
     /// Of those, the ones embedded in either executable.
     eboot_classified: usize,
+    /// The fragment programs declaring `frameRate`: each one's secondary-block classes and
+    /// whether its literal table carries `0.2` twice (the sheet's scale and its row step).
+    flipbooks: Vec<(Vec<usse::Class>, bool)>,
 }
 
 /// Every claim below over **one** walk of the corpus, which reads every entry
@@ -241,6 +244,17 @@ fn the_gxp_corpus_decodes_closes_and_declares_what_it_binds() {
             seen.disagreed
                 .push(format!("{label}: flags {:#010x}", program.flags));
         }
+        if program.is_fragment() && program.parameter("frameRate").is_some() {
+            let classes = usse::words(bytes, &program.secondary)
+                .filter_map(usse::classify)
+                .collect();
+            let fifths = program
+                .literals
+                .iter()
+                .filter(|&&(_, bits)| bits == 0.2_f32.to_bits())
+                .count();
+            seen.flipbooks.push((classes, fifths == 2));
+        }
         if program.parameter("zoneColourTint").is_some() {
             let key = label.rsplit_once('/').map_or(label, |(d, _)| d).to_string();
             *seen.zone_dirs.entry(key).or_default() += 1;
@@ -260,6 +274,27 @@ fn the_gxp_corpus_decodes_closes_and_declares_what_it_binds() {
     the_shadow_term_is_a_single_channel_sampler_beside_the_lightmap(&survey, &seen);
     every_instruction_word_belongs_to_a_class(&seen);
     hds_zone_variant_is_declared_by_the_hd_lineage_circuits_alone(&seen);
+    every_flipbook_program_steps_the_sheet_the_same_way(&seen);
+}
+
+/// The flipbook's law (`docs/formats/2048-material-params.md`, "The flipbook"): every fragment
+/// program naming `frameRate` runs the same eight secondary instructions, which build
+/// `n = frameRate * time`, `floor(n, 0.2 n)` through `frc`, and carry `0.2` as two literals for
+/// the row step and the sheet's scale. The registers differ per permutation (13 listings over
+/// 78 programs, six circuits' copies each); the shape does not. `scripts/vita-usse.py disasm` lists
+/// each.
+fn every_flipbook_program_steps_the_sheet_the_same_way(seen: &Collected) {
+    use usse::Class::{Bw, Mad2, Mov, Nmad32, Nop};
+    const FLIPBOOK_PROGRAMS: usize = 78;
+    assert_eq!(seen.flipbooks.len(), FLIPBOOK_PROGRAMS);
+    for (classes, fifths) in &seen.flipbooks {
+        assert_eq!(
+            classes,
+            &[Bw, Nmad32, Bw, Mov, Nmad32, Nmad32, Mad2, Nop],
+            "a flipbook program's secondary is not the stepping shape"
+        );
+        assert!(fifths, "a flipbook program does not carry 0.2 twice");
+    }
 }
 
 /// HD's Zone variant (`zoneColourTint`) is declared by the materials of HD's ported circuits and

@@ -23,6 +23,7 @@ mod psp2_cannon_bolt_ground_truth;
 mod psp2_decal_lerp_ground_truth;
 mod psp2_electricity_ground_truth;
 mod psp2_hull_vertex_colour_ground_truth;
+mod psp2_material_clock_ground_truth;
 mod psp2_nitro_hull_ground_truth;
 mod psp2_reflective_window_ground_truth;
 mod psp2_scenery_animation_ground_truth;
