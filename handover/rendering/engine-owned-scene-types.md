@@ -384,4 +384,10 @@ accepts step 5 with stereo 3D as its milestone (2026-12-21). 5a landed as a chec
   and Vineta K at 1200 and 2100 with the target dumped. Old against old and old against new: every
   pass log byte-identical (up to 60,713 passes a run), every still and dumped target AE 0, every
   `final_state_hash` equal; no debug assertion fired in any new run.
+- The session's own race path, the frame loop a window runs: a windowed `--race` prints no state
+  hash and does not stop at a tick, so each title's race went through `--drive` (the real
+  `Session`, `Stage::race` and `Session::frame`, one tick a frame, menus walked; 2048 through
+  the race its front end starts after `boot`), hash at tick 600, `bebcc3d8dd` against
+  `c1a65bfac7`: equal on all five titles. The window itself: each title's `--race` in an Xvfb
+  window on lavapipe for 90 s with the branch's debug build, no panic, the race drawn in the window.
 
