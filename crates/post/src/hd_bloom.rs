@@ -310,7 +310,8 @@ impl Target {
             format: SCENE_FORMAT,
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT
                 | wgpu::TextureUsages::TEXTURE_BINDING
-                | wgpu::TextureUsages::COPY_SRC,
+                | wgpu::TextureUsages::COPY_SRC
+                | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
             texture_binding_view_dimension: None,
         });
@@ -1023,19 +1024,23 @@ impl Chain {
         );
     }
 
-    /// Builds the right stereo eye's adaptation lane, unless it is built: before the first
+    /// Builds the right stereo eye's adaptation lane, unless it is built, starting it from
+    /// where the window's lane stands, so two equal eyes keep equal exposures. Before the first
     /// [`Self::run_eye`] for the right eye.
-    pub fn prepare_right_eye(&self, device: &wgpu::Device) {
+    pub fn prepare_right_eye(&self, device: &wgpu::Device, queue: &wgpu::Queue) {
         let mut lane = self.right_eye.borrow_mut();
-        if lane.is_none() {
-            *lane = Some(Lane::new(
-                device,
-                &self.layout,
-                &self.sampler,
-                &self.sized.inputs,
-                None,
-            ));
+        if lane.is_some() {
+            return;
         }
+        let new = Lane::new(
+            device,
+            &self.layout,
+            &self.sampler,
+            &self.sized.inputs,
+            None,
+        );
+        new.copy_from(device, queue, &self.sized.window);
+        *lane = Some(new);
     }
 
     /// [`Self::run`] for a stereo eye: the left eye adapts in the window's lane, the right

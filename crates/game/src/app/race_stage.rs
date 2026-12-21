@@ -119,7 +119,7 @@ pub(crate) struct RaceStage {
     /// The title this race runs, for the law its campaign cell's medal is read with
     /// ([`oag_title::Campaign::counting_modes`]).
     pub(crate) title: &'static oag_title::Title,
-    /// Whether the race is drawn as two eyes (`crate::stereo`), read the first frame.
+    /// Whether the race is drawn as two eyes (`crate::stereo`), as last asked.
     pub(crate) stereo: crate::stereo::Window,
     /// The final standings rank this leg earns against its run's tournament
     /// (`RunContext::tournament`), or `None` on every leg but a Tournament
@@ -273,7 +273,7 @@ impl RaceStage {
         // The right eye's target, when the frame is drawn in stereo ([`Self::stereo_wanted`]).
         right_eye: Option<&wgpu::TextureView>,
     ) -> oag_present::perf::SceneStats {
-        let eyes = self.stereo_eyes();
+        let eyes = self.stereo.eyes();
         // The Zone stage grade, pointed at the zone the race has reached before
         // the frame is built - the same per-frame order `Zone_UpdateStage` runs
         // in on 2048, where it is called from the render update rather than the
@@ -346,16 +346,14 @@ impl RaceStage {
         scene.render(recording, &self.race, viewport, settings, effects)
     }
 
-    /// Whether this frame draws the race as two eyes, so the caller needs a second target and
-    /// must call [`Self::render`] with it.
-    pub(crate) fn stereo_wanted(&mut self) -> bool {
-        self.stereo_eyes().is_some()
-    }
-
-    fn stereo_eyes(&mut self) -> Option<crate::stereo::Eyes> {
-        let windowed = self.race.windowed();
-        let views = (self.race.view_state().viewport_count(), windowed);
-        self.stereo.eyes(self.title, views)
+    /// Sets what stereo is asked for this frame. Whether the race draws as two eyes, so the
+    /// caller needs a second target and must call [`Self::render`] with it.
+    pub(crate) fn set_stereo(&mut self, config: Option<crate::stereo::Config>) -> bool {
+        let views = (
+            self.race.view_state().viewport_count(),
+            self.race.windowed(),
+        );
+        self.stereo.set(config, self.title, views).is_some()
     }
 
     /// Window `window`'s views of a multi-window race drawn into `view`: the one seat it holds

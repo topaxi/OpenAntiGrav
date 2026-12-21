@@ -88,7 +88,14 @@ impl Shots {
         if let Some(anaglyph) = self.anaglyph.borrow().as_ref()
             && let Some((_, right)) = anaglyph.right()
         {
-            anaglyph.lay(left.device, &mut encoder, right, left.view, (width, height));
+            anaglyph.lay(
+                left.device,
+                &mut encoder,
+                right,
+                left.view,
+                (width, height),
+                false,
+            );
         }
         crate::capture::read_back(left.device, left.queue, encoder, left_target, width, height)
     }

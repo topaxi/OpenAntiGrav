@@ -287,7 +287,7 @@ impl super::Session {
         if open.message.as_ref().is_some_and(|(_, left)| *left == 0) {
             open.message = None;
         }
-        let surface = self.gpu.output.size();
+        let surface = self.canvas_size();
         let space = oag_present::perf::grid(surface);
         let rect = (0.0, 0.0, surface.0 as f32, surface.1 as f32);
         let grid = super::pointer::in_grid(*pointer, space, rect, 1.0);
@@ -811,7 +811,7 @@ impl super::Session {
             return None;
         }
         let index = photo.effects().rows().iter().position(|&r| r == row)?;
-        let surface = self.gpu.output.size();
+        let surface = self.canvas_size();
         let space = oag_present::perf::grid(surface);
         let [x, y, w, h] = photo::row_rect(index, space.size);
         Some(crate::render::from_grid(

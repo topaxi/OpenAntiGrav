@@ -84,7 +84,7 @@ impl Session {
     }
 
     fn drs_limits(&self) -> drs::Limits {
-        let surface = self.gpu.output.size();
+        let surface = self.canvas_size();
         // A multi-window race shares one scene allocation, the largest any window wants, so
         // window 1's ceiling is its own target rather than that allocation.
         let ceiling = if self.windowed_race() {
@@ -195,16 +195,16 @@ impl Session {
         // Where the game goes on the surface, and how many pixels it is drawn
         // with. One rectangle for every stage, so a change moves the whole game
         // rather than only what happens to be on screen.
-        let rect = display::viewport(self.gpu.output.size(), self.aspect());
+        let canvas = self.canvas_size();
+        let rect = display::viewport(canvas, self.aspect());
         let pose_view = self.pose_view_shown();
         let viewer_hud_off = self.race_hud_hidden();
         // The presentation target follows the *surface*, not the render scale -
         // it is where the resolved frame and the UI meet, so it is sized in the
         // pixels a player actually has. Cheap when nothing moved; a window
         // resize is the only thing that reallocates it.
-        self.framebuffer
-            .resize_output(&self.gpu.device, self.gpu.output.size());
-        let scene_rect = self.scene_rect(self.gpu.output.size());
+        self.framebuffer.resize_output(&self.gpu.device, canvas);
+        let scene_rect = self.scene_rect(canvas);
         let own_wanted = crate::settings::web::render_target(
             scene_rect,
             self.render_scale_for(scene_rect),
@@ -224,8 +224,8 @@ impl Session {
                 "render target {}x{} for a {}x{} surface",
                 wanted.0,
                 wanted.1,
-                self.gpu.output.size().0,
-                self.gpu.output.size().1
+                canvas.0,
+                canvas.1
             );
             // A depth attachment whose size does not match the colour one is a
             // validation error, so the race's has to follow - and now that is
@@ -930,8 +930,10 @@ impl Session {
             self.framebuffer.swap_eyes();
             self.draw_ui(&mut encoder, ui)?;
             self.framebuffer.swap_eyes();
-            self.framebuffer
-                .lay_anaglyph(&self.gpu.device, &mut encoder);
+            if self.packing().is_none() {
+                self.framebuffer
+                    .lay_anaglyph(&self.gpu.device, &mut encoder, self.eyes_swapped());
+            }
         }
         // The scene and the HUD were drawn between ticks; whatever reads
         // the race before the next draw - the next tick, the listener -
@@ -967,11 +969,10 @@ impl Session {
         // run has one; the `--race` route has none, so a race's HUD answers
         // instead, and a run with neither reads as the PSP's.
         let native = self.native_size();
-        self.framebuffer.composite(
-            &self.gpu.device,
-            &self.gpu.queue,
+        self.composite_frame(
             &mut encoder,
             &view,
+            right_eye.is_some(),
             upscale::Composite {
                 brightness: self.settings.display.brightness,
                 gamma: self.settings.display.gamma,
@@ -1012,7 +1013,7 @@ impl Session {
         // **The whole window, not `rect`**: the panels belong on the glass's
         // own corners, so the overlay gets a full-surface viewport and a grid
         // as wide as the window's aspect (`perf::grid`), with no letterbox.
-        let surface = self.gpu.output.size();
+        let surface = self.canvas_size();
         self.phases.mark(super::phases::Phase::Compose);
         let overlay_space = perf::grid(surface);
         let overlay_rect = (0.0, 0.0, surface.0 as f32, surface.1 as f32);
@@ -1153,14 +1154,17 @@ impl Session {
             list.extend(crate::cursor::draw(&self.cursor_sheet, at));
         }
         if !list.is_empty() {
-            self.overlay.overlay(
-                &self.gpu.device,
-                &self.gpu.queue,
-                &mut encoder,
-                &view,
-                &list,
-                overlay_rect,
-            );
+            // A TV in a 3D mode splits the whole signal, so each half gets the overlay.
+            for rect in self.screen_slots(overlay_rect) {
+                self.overlay.overlay(
+                    &self.gpu.device,
+                    &self.gpu.queue,
+                    &mut encoder,
+                    &view,
+                    &list,
+                    rect,
+                );
+            }
         }
 
         // Last thing into the encoder, and only when this frame claimed a pair:

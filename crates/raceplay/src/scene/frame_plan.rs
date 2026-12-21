@@ -146,7 +146,7 @@ pub(super) enum Pass {
     /// The PSP or PS2 bloom's composite after the HUD, drawn by the caller.
     BloomComposite,
     /// A stereo frame's last pass, drawn by the caller: the eyes laid into the output.
-    EyeOutput(crate::stereo::Output),
+    EyeOutput(oag_display::stereo::Layout),
 }
 
 /// A [`Pass`] without its data, what a site asks [`FramePlan::step`] for.

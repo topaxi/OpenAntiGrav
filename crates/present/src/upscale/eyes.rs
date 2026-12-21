@@ -11,7 +11,8 @@
 use oag_post::anaglyph::Anaglyph;
 
 use super::targets::{output, target};
-use super::{Framebuffer, Output, Presentation};
+use super::{Framebuffer, Grade, Output, Presentation};
+use oag_display::display::{Brightness, Gamma};
 
 /// The second eye's targets, the first eye's twins.
 pub(super) struct Eye {
@@ -96,7 +97,12 @@ impl Framebuffer {
 
     /// Lays the second eye's finished picture over the first's as a red and cyan anaglyph, in the
     /// presentation target. Call it after everything each eye shows has been drawn into both.
-    pub fn lay_anaglyph(&mut self, device: &wgpu::Device, encoder: &mut wgpu::CommandEncoder) {
+    pub fn lay_anaglyph(
+        &mut self,
+        device: &wgpu::Device,
+        encoder: &mut wgpu::CommandEncoder,
+        swapped: bool,
+    ) {
         let Some(eye) = &self.right_eye else {
             return;
         };
@@ -109,6 +115,52 @@ impl Framebuffer {
             &eye.output.view,
             &self.output.view,
             self.output.size,
+            swapped,
         );
+    }
+
+    /// [`Framebuffer::composite`] for a packed stereo output: the presentation target is drawn
+    /// into `slots[0]` and the second eye's into `slots[1]`, or the same picture into both when
+    /// the frame has one (`right` false), the rest of `surface` black. The screen filter does not
+    /// run: one that keeps a history would mix the eyes (chosen).
+    pub fn composite_packed(
+        &mut self,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        surface: &wgpu::TextureView,
+        (brightness, gamma): (Brightness, Gamma),
+        slots: [(f32, f32, f32, f32); 2],
+        right: bool,
+    ) {
+        if oag_gpu::skip::skipped("composite") {
+            return;
+        }
+        let wanted = Grade::new(brightness, gamma, false);
+        let eyes = [
+            Some(&mut self.output),
+            self.right_eye
+                .as_mut()
+                .filter(|_| right)
+                .map(|eye| &mut eye.output),
+        ];
+        for output in eyes.into_iter().flatten() {
+            if wanted != output.graded {
+                queue.write_buffer(&output.grade, 0, bytemuck::bytes_of(&wanted));
+                output.graded = wanted;
+            }
+        }
+        let second = self
+            .right_eye
+            .as_ref()
+            .filter(|_| right)
+            .map_or(&self.output.bind_group, |eye| &eye.output.bind_group);
+        self.present_view(
+            encoder,
+            surface,
+            slots[0],
+            Some(&self.output.bind_group),
+            true,
+        );
+        self.present_view(encoder, surface, slots[1], Some(second), false);
     }
 }

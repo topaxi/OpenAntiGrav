@@ -29,3 +29,4 @@
 pub mod display;
 pub mod scene_store;
 pub mod space;
+pub mod stereo;

@@ -170,7 +170,7 @@ fn each_eye_is_resolved_alone(reconstruction: Reconstruction, output: (u32, u32)
         rect,
         &presentation(reconstruction),
     );
-    framebuffer.lay_anaglyph(&device, &mut encoder);
+    framebuffer.lay_anaglyph(&device, &mut encoder, false);
     let laid = read_output(&framebuffer, &device, &queue, encoder);
 
     for (i, pixel) in laid.as_chunks::<4>().0.iter().enumerate() {

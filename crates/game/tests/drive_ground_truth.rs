@@ -38,6 +38,7 @@ mod screens;
 mod ship_picker;
 mod split_ship;
 mod start_countdown;
+mod stereo;
 mod texture_pack_preview;
 mod tournament;
 mod zone_craft_2048;
