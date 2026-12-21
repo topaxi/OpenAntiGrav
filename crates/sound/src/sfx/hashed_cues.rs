@@ -131,9 +131,12 @@ impl Banks {
 }
 
 /// 2048's weapon cues, whose lists branch on the cue variables to key the voices that sound
-/// together (`docs/formats/2048-audio.md`, "Weapon cues' voices").
+/// together (`docs/formats/2048-audio.md`, "Weapon cues' voices"), and the Zone wave's and
+/// pulse's, each a pair at 90 and 270 degrees keyed at once, which the front-half pan law would
+/// refuse (`docs/rendering/2048-zone-growing.md`, "The cues").
 pub(super) fn switches_on_perspective(cue: Cue) -> bool {
-    cue.bank() == BankName::Weapons || cue == Cue::PadRefused
+    cue.bank() == BankName::Weapons
+        || matches!(cue, Cue::PadRefused | Cue::ZoneWave | Cue::ZonePulse)
 }
 
 /// The cue variables 2048 hands `cue`'s list: `craft`'s, but none for the absorb, which goes to
