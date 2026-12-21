@@ -818,6 +818,8 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
         zone_infix: Some("ZONE_"),
         speed_pad: Some(SPEED_PAD),
         zone_turbo: ZONE_TURBO,
+        // `0x81175d12`, the event branch: after `Go_NGP`, on the Zone-family test.
+        zone_event_go: Some("Ship_Gear_up_PirProto"),
     }),
     wwise: None,
     vr: None,

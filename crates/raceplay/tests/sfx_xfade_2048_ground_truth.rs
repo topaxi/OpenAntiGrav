@@ -104,6 +104,31 @@ fn tick(
     mixer.render_tick(TICK_HZ, out);
 }
 
+/// The layers hold every voice their cue keys: on an ordinary table the wind (90 and 270
+/// degrees, the second 6 sequence ticks late) and the stress loop twice over, on a Zone table a
+/// pair panned apart on every layer that plays.
+fn every_voice_its_cue_keys(table: &oag_sound::sfx::XfadeTeam, zone: bool, team: &str) {
+    let layers: Vec<Vec<(i32, f64)>> = (0..table.table().layer_count())
+        .map(|n| table.layer_voices(n))
+        .filter(|voices| !voices.is_empty())
+        .collect();
+    if zone {
+        for voices in &layers {
+            let angles: Vec<i32> = voices.iter().map(|v| v.0.rem_euclid(360)).collect();
+            assert_eq!(angles.len(), 2, "{team}: {voices:?}");
+            assert_eq!(
+                angles[0] + angles[1],
+                360,
+                "{team}: a mirrored pair {voices:?}"
+            );
+        }
+    } else {
+        let wind = vec![(90, 0.0), (270, 6.0 / 240.0)];
+        assert!(layers.contains(&wind), "{team}: {layers:?}");
+        assert!(layers.contains(&vec![(0, 0.0); 2]), "{team}: {layers:?}");
+    }
+}
+
 #[test]
 #[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
 fn every_team_table_loads_with_its_looping_layers_in_both_modes() {
@@ -119,6 +144,7 @@ fn every_team_table_loads_with_its_looping_layers_in_both_modes() {
                 .xfade_team(team)
                 .unwrap_or_else(|| panic!("{team} (zone {zone}): no table loaded"));
             assert_eq!(table.playable(), playable, "{team} (zone {zone})");
+            every_voice_its_cue_keys(&table, zone, team);
         }
     }
 }

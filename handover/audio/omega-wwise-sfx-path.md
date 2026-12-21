@@ -75,6 +75,7 @@ cue still goes through the `SBlk` loader and is silent. The start is audible: `c
 - **The player's cannon is silent**: `NGP_Cannonfire_PC__Weapons_NGP` starts no sound this loader reads.
   The `Game_MODE` containers also sit in `Ship_NGP` and `generaltrack` events no race cue posts yet.
 - **Head to head takes `SingleRace`'s state** (chosen): the executable's mode switch has no case of its own.
+- **The Zone gear-up** (`Ship_Gear_up_PirProto`, `Cue::ZoneGearUp` on 2048) is not wired: Omega posts it after `Go_NGP` on every non-demo Zone-family race, where 2048 does only in its own events ([countdown-voice.md](../../docs/ghidra/functions/vita-2048-eu-v104/countdown-voice.md), "Omega").
 - **The engine** is `~Ship<n>_<band>` (`FUN_0130b8c0`: team to `Ship1`..`Ship5`, bands `LowAcc_%d`,
   `HighDec_G_%d`, ..., `CONTROLLERID_*` game parameters), not `xpress`/`xrelease`. Unread: how the band
   and `%d` are chosen, and the RTPC curves. A lane of its own.

@@ -186,9 +186,13 @@ fn team_with_two_layers() -> Arc<Team> {
     let sound = Arc::new(Sound::new(vec![8000; 2205], 1, 22_050).expect("a sound"));
     let layer = || {
         Some(LayerSound {
-            sound: Arc::clone(&sound),
-            down: 12,
-            up: 12,
+            voices: vec![LoopVoice {
+                sound: Arc::clone(&sound),
+                down: 12,
+                up: 12,
+                angle: 0,
+                delay: 0.0,
+            }],
         })
     };
     Arc::new(Team {
@@ -402,4 +406,64 @@ fn a_kind_two_layer_scales_and_bends_the_layer_it_links_to_and_plays_nothing_its
     assert_eq!(after.gain, 0.5, "0x200 over unity");
     assert_eq!(after.bend, ((0x300 - 0x200) * 0x7fff) >> 9);
     assert_eq!(craft.open_voices(), 0, "a modulator owns no voice");
+}
+
+/// A layer keyed as a pair sounds both voices at once, each on its own side, and a voice with a
+/// start delay stays silent until it. Keeping one waveform, or one pan for both, turns it red.
+#[test]
+fn a_paired_layer_plays_both_voices_each_on_its_own_side() {
+    let voice = |level: i16, angle: i32, delay: f64| LoopVoice {
+        sound: Arc::new(Sound::new(vec![level; 2205], 1, 22_050).expect("a sound")),
+        down: 12,
+        up: 12,
+        angle,
+        delay,
+    };
+    let team = Arc::new(Team {
+        law: Law::Vita2048,
+        table: Table {
+            channels: vec![channel([0; 4], [0; 4]); CHANNELS],
+            layers: vec![flat_layer(0, -1, 0, 0x400, 0x200)],
+        },
+        sounds: vec![Some(LayerSound {
+            voices: vec![voice(8000, 90, 0.0), voice(4000, 270, 0.5)],
+        })],
+    });
+    let mut mixer = oag_audio::Mixer::new(48_000);
+    let mut craft = Craft::new(team);
+    let mut rms = |ticks: usize, mixer: &mut oag_audio::Mixer| {
+        let mut out = Vec::new();
+        let (mut left, mut right) = (0.0_f64, 0.0_f64);
+        for _ in 0..ticks {
+            craft.tick(
+                mixer,
+                Inputs::default(),
+                true,
+                [0.0, 0.0, -5.0],
+                &ears(),
+                false,
+                1.0 / 60.0,
+            );
+            mixer.render_tick(60, &mut out);
+            for frame in out.chunks(2) {
+                left += f64::from(frame[0]).powi(2);
+                right += f64::from(frame[1]).powi(2);
+            }
+            out.clear();
+        }
+        assert_eq!(craft.open_voices(), 2);
+        (left.sqrt(), right.sqrt())
+    };
+    let (left, right) = rms(24, &mut mixer);
+    assert!(
+        right > 0.0 && left < right * 1e-6,
+        "before 0.5 s: {left} {right}"
+    );
+    let _ = rms(12, &mut mixer);
+    let (left, right) = rms(24, &mut mixer);
+    let ratio = right / left;
+    assert!(
+        (ratio - 2.0).abs() < 0.05,
+        "90 right, 270 left: {left} {right}"
+    );
 }

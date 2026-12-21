@@ -50,7 +50,7 @@
 //! field's `origin` says. See
 //! `docs/ghidra/functions/psp-pulse-usa/countdown-voice.md`.
 
-use oag_race::COUNTDOWN_TICKS;
+use oag_race::{COUNTDOWN_TICKS, Mode};
 
 use super::SimRace;
 use oag_gameplay::cue::{Cue, CueEvent};
@@ -100,6 +100,9 @@ impl SimRace {
         // HD plays `HBEAT` beside `ready`, 8 audio ticks (33 ms) after it: the same tick here.
         if cue == Cue::Ready && self.sim.countdown_beat {
             self.sim.cues.push(CueEvent::new(Cue::StartBeat, player));
+        }
+        if cue == Cue::Go && self.sim.world.mode() == Mode::Zone {
+            self.sim.cues.push(CueEvent::new(Cue::ZoneGearUp, player));
         }
     }
 }

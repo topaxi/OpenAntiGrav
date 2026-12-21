@@ -122,8 +122,8 @@ pub struct Banks {
 /// [`Cue::Ready`] and [`Cue::Go`] as a title's own events play them.
 #[derive(Debug, Default, Clone)]
 pub(super) struct StagedStart {
-    sounds: BTreeMap<Cue, Loaded>,
-    timelines: BTreeMap<Cue, Vec<Timeline>>,
+    pub(super) sounds: BTreeMap<Cue, Loaded>,
+    pub(super) timelines: BTreeMap<Cue, Vec<Timeline>>,
     programs: BTreeMap<Cue, Program>,
 }
 

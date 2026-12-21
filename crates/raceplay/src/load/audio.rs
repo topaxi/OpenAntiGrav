@@ -299,6 +299,18 @@ pub(super) fn banks_and_announcers(
     if let Some(voice) = race.countdown_voice {
         sounds.load_countdown(archives, speech, voice);
     }
+    // What an event's Zone start adds beside its `go`, into the start `load_countdown` holds back.
+    if mode == Mode::Zone
+        && let Some(crossfade) = race.sounds.crossfade
+    {
+        let table = race.sounds.hashed_cues;
+        sounds.load_zone_event_go(
+            archives,
+            &crossfade,
+            table.map_or(tick, |table| table.list_tick),
+            table.and_then(|table| table.emitters),
+        );
+    }
     // The lap announcer shares the mode's speech slot on Pulse
     // (`DAT_08ac1dfc`, `FUN_08829778`) and is the title's `speech.bnk` on HD.
     if let Some(lap) = lap_hud {

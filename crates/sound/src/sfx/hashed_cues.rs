@@ -119,6 +119,36 @@ impl Banks {
         self.player_timelines.insert(Cue::Turbo, vec![combined]);
     }
 
+    /// Loads the post a Zone race makes beside an event's `go` ([`Cue::ZoneGearUp`]) into the
+    /// event start held back by [`Self::load_countdown`], so a named mode never has it and an
+    /// event does once [`Self::use_event_start`] swaps it in. A title with no event start or no
+    /// such cue loads nothing; a cue the bank lacks is a report line and silence.
+    pub fn load_zone_event_go(
+        &mut self,
+        archives: &mut Archives,
+        banks: &oag_title::Crossfade,
+        tick: oag_title::SequenceTick,
+        emitters: Option<&EmitterRanges>,
+    ) {
+        let Some(cue) = banks.zone_event_go else {
+            return;
+        };
+        let Some(staged) = self.event_start.as_mut() else {
+            return;
+        };
+        // Loaded beside the race's own banks, so it replaces none of them.
+        let mut post = Banks {
+            levels: self.levels,
+            ..Banks::default()
+        };
+        let reading = (true, false, emitters);
+        let named = [(Cue::ZoneGearUp, cue)];
+        post.load_named_in(archives, banks.ship_zone, tick, reading, &named);
+        self.report.append(&mut post.report);
+        staged.sounds.append(&mut post.sounds);
+        staged.timelines.append(&mut post.timelines);
+    }
+
     /// Drops everything loaded for `cue`.
     fn forget(&mut self, cue: Cue) {
         self.sounds.remove(&cue);
@@ -182,6 +212,7 @@ pub(super) fn switches_on_perspective(cue: Cue) -> bool {
             Cue::PadRefused
                 | Cue::ZoneWave
                 | Cue::ZonePulse
+                | Cue::ZoneGearUp
                 | Cue::SpeedupPad
                 | Cue::SpeedupPadTeam
         )

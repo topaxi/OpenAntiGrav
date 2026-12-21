@@ -104,11 +104,11 @@ fn opponents_are_held_at_the_line_through_the_gated_span() {
     }
 }
 
-/// Every `ready` and `go` a race raises across its first 400 ticks, with the
-/// tick each was raised on.
-fn voiced_start(countdown_voice: bool) -> Vec<(u64, oag_gameplay::cue::Cue)> {
+/// Every cue a `mode` race raises across its first 400 ticks, with the tick each was raised on.
+fn raised_in(mode: Mode, countdown_voice: bool) -> Vec<(u64, oag_gameplay::cue::Cue)> {
     let mut setup = setup(hulled_handling());
     setup.countdown_voice = countdown_voice;
+    setup.mode = mode;
     let mut race = without_player_rescue(Race::start(
         setup,
         crate::tests::fixture_view(),
@@ -119,15 +119,35 @@ fn voiced_start(countdown_voice: bool) -> Vec<(u64, oag_gameplay::cue::Cue)> {
         race.tick(&PlayerInputs::none());
         let stepped = race.core.sim.world.tick - 1;
         for event in race.core.sim.drain_cues() {
-            if matches!(
-                event.cue,
-                oag_gameplay::cue::Cue::Ready | oag_gameplay::cue::Cue::Go
-            ) {
-                raised.push((stepped, event.cue));
-            }
+            raised.push((stepped, event.cue));
         }
     }
     raised
+}
+
+/// The `ready` and `go` a single race raises.
+fn voiced_start(countdown_voice: bool) -> Vec<(u64, oag_gameplay::cue::Cue)> {
+    use oag_gameplay::cue::Cue;
+    raised_in(Mode::SingleRace, countdown_voice)
+        .into_iter()
+        .filter(|(_, cue)| matches!(cue, Cue::Ready | Cue::Go))
+        .collect()
+}
+
+/// The gear-up beside `go` (`Cue::ZoneGearUp`) goes out on a Zone race's GO tick and on no
+/// other mode's; a title with no start voice raises neither.
+#[test]
+fn only_a_zone_race_raises_the_gear_up_and_on_the_go_tick() {
+    use oag_gameplay::cue::Cue;
+    let gear_up = |mode, countdown_voice| {
+        raised_in(mode, countdown_voice)
+            .into_iter()
+            .filter(|(_, cue)| *cue == Cue::ZoneGearUp)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(gear_up(Mode::Zone, true), vec![(271, Cue::ZoneGearUp)]);
+    assert_eq!(gear_up(Mode::SingleRace, true), vec![]);
+    assert_eq!(gear_up(Mode::Zone, false), vec![]);
 }
 
 /// The measured shape, as literals so `race::countdown`'s own constants cannot
