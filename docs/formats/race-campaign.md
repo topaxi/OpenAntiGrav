@@ -103,7 +103,9 @@ Confirm on, in place of the display-only lock-glyph shortcut
 (`GridSelection::tier_shows_lock`, `GridSelection_PopulateTiles`'s own
 "previous tile" comparison) that mechanism used to reuse. The two predicates
 cannot disagree on the shipped disc - every grid from `grid1` on names
-exactly the tile before it - but `grid_points_met` is the recovered law
+exactly the tile before it (except HD's `grid8`, which names the literal `None` and
+ships unlocked: `docs/ghidra/functions/ps3-hdfury-eu/race-campaign.md`, "Fury's
+grid gate") - but `grid_points_met` is the recovered law
 itself, not a shortcut that happens to reproduce it; see
 `docs/ghidra/functions/psp-pulse-usa/race-campaign.md`'s "the tier unlock
 rule" for why the two are only equivalent by construction on this data.

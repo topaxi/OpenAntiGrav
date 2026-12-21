@@ -734,8 +734,8 @@ impl CampaignStage {
     /// `grid.points_earned(medal_of) > 0` is included alongside `!grid.locked`
     /// for the identical reason `GridSelection_PopulateTiles` clears the
     /// glyph unconditionally once a grid has scored any points of its own.
-    /// A grid with no `<Unlock Grid="...">` row at all (`grid0`, the one
-    /// grid shipped `Locked="false"`) is always unlocked.
+    /// A grid authored `Locked="false"` (`grid0`, and HD's `grid8`) or with
+    /// no `<Unlock Grid="...">` row at all is always unlocked.
     #[must_use]
     pub(crate) fn grid_slot_is_unlocked(&self, slot: usize) -> bool {
         let shown = self.grids.get(self.grid_range.clone()).unwrap_or(&[]);

@@ -249,7 +249,8 @@ pub struct Grid {
     /// `Group="1"` marks `grid12`..`grid15`; consumer not traced.
     pub group: Option<u32>,
     /// The `<Unlock Grid="..."/>` child, the `target` for [`grid_points_met`].
-    /// `grid1` onwards name the previous grid; `grid0` names none.
+    /// `grid1` onwards name the previous grid and `grid0` names none, except
+    /// HD's `grid8`, which names the literal `None`.
     pub unlock_grid: Option<String>,
     /// This grid's cells, in document order.
     pub cells: Vec<Cell>,
