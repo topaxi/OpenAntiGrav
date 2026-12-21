@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-12-20
-summary: "166 too_many_arguments exemptions left (`just check-too-many-args`); the scene render chain is done; next RaceStage::warm_up"
+updated: 2026-12-21
+summary: "164 too_many_arguments exemptions left; the scene chain and warm_up are done; next split_record, behind_glass, weapon_models"
 size: L (35)
 difficulty: medium (35)
 kind: debt
@@ -45,9 +45,13 @@ catch two swapped `bool`s; the same parameter group is re-decided in each functi
    `Scene::render` and `RaceStage::render` take `Encoding`, the viewport, `ViewSettings` and
    `WindowEffects` (its `motion_blur` and three timestamp pairs); `RaceStage::render_window` takes
    `Encoding` too; `finish_view` takes the `OverScene` the flare passes already used. 166 exemptions
-   remain in 109 files. The next group: `RaceStage::warm_up` (9 parameters: it would take a
-   `ViewSettings` its callers in `race_build.rs`, `race_again.rs` and `replays.rs` build), then
-   `scene/split_record.rs` (3), `scene/behind_glass.rs` (3) and `scene/weapon_models.rs` (4).
+   remain in 109 files.
+   Then `RaceStage::warm_up` (2026-12-21) takes `WarmUp` (target, size, viewport and the four
+   view settings a caller decides; not a `ViewSettings`, whose other four fields it forces), and
+   the RACE AGAIN and Watch callers share `Session::warm_up_kept`. 164 exemptions remain in 107
+   files. The next group: `scene/split_record.rs` (3), `scene/behind_glass.rs` (3) and
+   `scene/weapon_models.rs` (4). Then `Stage::race` (11 parameters), which can take the
+   `RaceStageArgs` its `build_race_stage` already takes.
 2. Delete each `allow` as its signature falls under 8 arguments (`self` counts); the ratchet fails
    on slack, so lower its row in `scripts/check-too-many-args.py` in the same change.
 
