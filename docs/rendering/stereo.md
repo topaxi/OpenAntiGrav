@@ -286,6 +286,57 @@ player sets a screen size in inches, converted as the original does
 almost every TV; the setting matters only on a projector or a very large
 screen.
 
+## Wired
+
+What the engine draws today (ADR-0129, lane 5b). Off by default; the menu rows
+and the other outputs are lane 5c's.
+
+- **Switch.** `OAG_STEREO=anaglyph` on `oag-game` (`crates/game/src/stereo.rs`),
+  with `OAG_STEREO_POWER` (`3D Power`, 0 to 100, default 100) and
+  `OAG_STEREO_SCREEN_MM` (default 900). It is read once, the first frame a race
+  is drawn, and logged at `info` with the pair it gives.
+- **Which titles.** The race camera's `base_a` and `base_b` are
+  `oag_title::Looks::stereo` (`StereoLaw`), set on HD/Fury only. Pulse, Pure,
+  2048 and Omega carry `None`: a race there draws mono with a warning. An
+  opt-in law for them is open (chosen values, not measured).
+- **The law.** `oag_raceplay::stereo::pair` is the 02.51 law above;
+  `Eye::view` left-multiplies the view by a translation of `+A` (left eye) and
+  `Eye::projection` the projection by a clip-space translation of `-B` (left
+  eye), so a point at infinity lands `2 * B * 640` pixels apart at 1280 wide,
+  uncrossed (`stereo::tests`).
+- **One plan, two eyes.** `plan_stereo` builds one `FramePlan` holding two
+  views in eye order, each with its own reflection, behind-glass and scene
+  passes; the portal view, drawn before both, is the one target the plan shares
+  (`FramePlan::eyes_keep_apart`). `Scene::render_stereo` records and submits
+  each eye apart, as a split records its views, so a buffer the left eye
+  writes is read before the right eye overwrites it. The view, projection and
+  camera position every pass reads see the eye through `RaceView::set_eye`; the
+  craft shadow ranking stays once a frame, as it is for a split.
+- **Per-eye state.** Each eye has its own camera history (motion blur, jitter
+  phase: `motion::RIGHT_EYE_HISTORY`) and its own HD exposure lane
+  (`hd_bloom::Chain::run_eye`). The simulation steps once per frame; the
+  second eye advances nothing (`tests::stereo_eyes`, which holds the eyes equal
+  at power 0 with the blur and jitter on, and a mono capture equal to the left
+  eye at power 0 on HD's disc, AE 0).
+- **Anaglyph** (ours, chosen; HD 02.00's developer anaglyph mix is unread):
+  the left eye's red, the right eye's green and blue (`oag_post::anaglyph`),
+  laid over the left eye's picture.
+- **Capture.** `--screenshot` writes `<shot>-left.png` and `<shot>-right.png`,
+  each with the HUD at the same place, and the anaglyph as the shot.
+- **Window.** The eyes are laid into the scene target before the resolve, and
+  the resolve and HUD run once over the laid picture. A HUD drawn over both
+  eyes then laid equals a HUD drawn over the laid picture, since alpha blending
+  and the resolve's filters work per channel. In stereo the window resolves
+  spatially (no temporal upscaler and no jitter, since each eye's depth and
+  velocity are drawn over the other's) and the frame is not timed for dynamic
+  resolution.
+- **Refused.** A split screen, a race dealt across windows, a presented or
+  averaged capture: mono, with a warning.
+- **Open.** A temporal upscaler per eye; the side-by-side, top-bottom and
+  frame-packed outputs and the menu rows (5c); sights at depth (5d); Pulse and
+  Pure's glow over the HUD (`Scene::composite_bloom`) is one buffer the right
+  eye's frame overwrites, which matters only once those titles take a law.
+
 ## 02.51's eye law (read 2026-12-21)
 
 Read in `/hdfury/EBOOT-ps3-hdfury-eu-0251` (TOC `0x00727408`; a second TOC at
@@ -397,3 +448,6 @@ and turns off the width throttle. The string `3D display detected, Switch to
   headset, not a 3D TV, so HD's law would not carry over unread. Whether Omega
   uses `libSceHmd` for more than a presence query is open: read recipe, the
   callers of its `sceHmd*` imports.
+
+Neither carries an eye law in `Looks::stereo`, so neither draws in stereo
+today ([Wired](#wired)).
