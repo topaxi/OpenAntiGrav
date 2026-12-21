@@ -339,3 +339,61 @@ fn an_hd_zone_battle_races_to_a_result_and_repeats_itself() {
     let (_, second) = run();
     assert_eq!(first, second, "the same race twice hashes the same");
 }
+
+/// A Zone Battle race on `source` (and `track`, else the title's default) loads the mode's
+/// rules, handling and barrier models off that title's own files.
+fn check_loads_elsewhere(name: &str, source: &std::path::Path, track: Option<&str>) {
+    let loaded = race::load(&race::Options {
+        no_effects: true,
+        source: source.display().to_string(),
+        class: "VENOM".to_string(),
+        mode: oag_race::Mode::ZoneBattle,
+        track: track.map(str::to_string),
+        ..race::Options::default()
+    })
+    .unwrap_or_else(|e| panic!("{name}: loading a Zone Battle race: {e:#}"));
+    let setup = loaded
+        .setup
+        .zone_battle
+        .unwrap_or_else(|| panic!("{name}: DuelStats.xml loads"));
+    assert_eq!(setup.stats.max_bar, 3500, "{name}");
+    assert_eq!(setup.target, 30, "{name}");
+    println!("{name}: barrier table {:?}", setup.barrier);
+    let models = &loaded.bomb_blast_models.light_barrier;
+    assert!(models.barrier.is_some(), "{name}: LightBarrier_New.vex");
+    assert!(models.shockwave.is_some(), "{name}: the shockwave");
+    let race = start(&loaded);
+    assert!(race.core.sim.zone_battle().is_some(), "{name}");
+}
+
+/// Omega ships Zone Battle's files in its base package: the race loads off them.
+#[test]
+#[ignore = "needs data/images/omega-ps4-eu.pkg"]
+fn an_omega_zone_battle_loads_its_own_files() {
+    let Some(path) = oag_testdata::image("data/images/omega-ps4-eu.pkg") else {
+        return;
+    };
+    check_loads_elsewhere("Omega", &path, None);
+}
+
+/// 2048 ships Zone Battle's files with its Fury pack (`patch-v104`): a race on one of the pack's
+/// HD circuits loads off them.
+#[test]
+#[ignore = "needs the unpacked 2048 packages in data/extracted/"]
+fn a_2048_zone_battle_loads_the_fury_packs_files() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../data/extracted/vita/PCSF00007");
+    if !path.join("patch-v104").exists() {
+        assert!(
+            std::env::var_os("OAG_REQUIRE_GAME_DATA").is_none(),
+            "OAG_REQUIRE_GAME_DATA is set but {} is missing",
+            path.display()
+        );
+        return;
+    }
+    check_loads_elsewhere(
+        "2048",
+        &path,
+        Some(r"Data\art\published\DLC1\environments\Vineta_K\track.vex"),
+    );
+}
