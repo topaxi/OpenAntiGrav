@@ -260,7 +260,7 @@ const LEFT: f32 = -0.1;
 const ROWS: usize = 184;
 const ROW: f32 = (1.0 + ABOVE + BELOW) / ROWS as f32;
 /// How far inside the thickest stroke lies: what a letter is thinned by to be gone.
-const DEEP: f32 = 0.19;
+const DEEP: f32 = 0.24;
 
 /// How deep inside a letter each sample is, negative outside: two letters' fields mixed are a
 /// shape between the two.
