@@ -90,7 +90,7 @@ fn key(name: &str, size: u32) -> String {
     format!("proto:{name}:{size}")
 }
 
-fn raster(src: String, svg: &str, width: u32, height: u32) -> Option<DecodedImage> {
+pub(super) fn raster(src: String, svg: &str, width: u32, height: u32) -> Option<DecodedImage> {
     let mut rgba = VectorIcon::parse(src.clone(), svg.as_bytes())
         .inspect_err(|e| log::warn!("launcher prototype art {src}: {e}"))
         .ok()?

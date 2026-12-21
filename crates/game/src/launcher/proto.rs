@@ -5,8 +5,8 @@
 
 pub mod a;
 pub mod b;
+mod face;
 mod kit;
-mod pill;
 pub mod shapes;
 mod slab;
 

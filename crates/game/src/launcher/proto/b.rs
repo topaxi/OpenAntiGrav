@@ -7,11 +7,11 @@ use oag_hud::sprite::{DecodedImage, Sheet};
 use oag_ui::frontend::{Align, Draw};
 
 use super::kit::{self, Corner, Ink, Rect, Rgba, SMALL, ease, mix, rgb, text_width};
-use super::{CardHit, CardView, HintLine, Layout, Picture, View, luma_key, pill, shapes};
+use super::{CardHit, CardView, HintLine, Layout, Picture, View, face, luma_key, shapes};
 
 const PAPER: Rgba = rgb(0xdde1e1);
 const INK: Rgba = rgb(0x14161c);
-const LINE: Rgba = rgb(0xff4a1a);
+const LINE: Rgba = rgb(0x8a2be8);
 /// The flat inks the closed stops are printed in, one after another.
 const TINTS: [Rgba; 4] = [rgb(0xffc400), rgb(0x5876ff), rgb(0x2bcf94), rgb(0xff8fbc)];
 const FAINT: Rgba = rgb(0x9ba2a3);
@@ -25,7 +25,7 @@ const SLICE: f32 = 33.0;
 /// The scale a closed stop's name is set at where it fits.
 const NAME: f32 = 1.125;
 /// The title's height, and that of the row it stands in.
-const TITLE: f32 = 35.0;
+const TITLE: f32 = 33.0;
 /// How long the focus takes from stop to stop, in seconds.
 const TRAVEL: f32 = 0.34;
 
@@ -191,14 +191,7 @@ pub(super) fn draw(view: &View, layout: &Layout, sheet: &Sheet) -> Vec<Draw> {
     title(&mut ink, view, &levels);
 
     let stops = stops(view);
-    if let [[x, y, w, h]] = stops[..] {
-        let side = (x - MARGIN) / 2.0;
-        for (i, cx) in [(0, MARGIN + side - 3.0), (1, x + w + side + 3.0)] {
-            sign(&mut ink, i, [cx, y + h * 0.5], 14.0);
-        }
-    }
     for (i, (card, &rect)) in view.cards.iter().zip(&stops).enumerate() {
-        figure(&mut ink, i, rect, levels.sky);
         building(
             &mut ink,
             card,
@@ -242,7 +235,7 @@ pub(super) fn draw(view: &View, layout: &Layout, sheet: &Sheet) -> Vec<Draw> {
                 [rect[0] + rect[2] / 2.0, rect[1] + 4.0],
                 SMALL,
                 Align::Centre,
-                if on { INK } else { PAPER },
+                PAPER,
                 label,
             );
         }
@@ -250,7 +243,13 @@ pub(super) fn draw(view: &View, layout: &Layout, sheet: &Sheet) -> Vec<Draw> {
     if let Some(note) = &view.drop_note {
         let y = (levels.sky + levels.ground) / 2.0;
         ink.pill([MARGIN, y - 16.0, view.size.0 - 2.0 * MARGIN, 32.0], LINE);
-        ink.text([view.size.0 / 2.0, y - 4.0], 1.0, Align::Centre, INK, note);
+        ink.text(
+            [view.size.0 / 2.0, y - 4.0],
+            1.0,
+            Align::Centre,
+            PAPER,
+            note,
+        );
     }
     ink.out
 }
@@ -275,14 +274,14 @@ fn title(ink: &mut Ink, view: &View, levels: &Levels) {
         (_, Some(card)) => &card.title,
         _ => return,
     };
-    let pitch = pill::pitch(text, width, TITLE);
-    let y = levels.title + (TITLE - pitch * 5.0) / 2.0;
+    let high = face::height(text, width, TITLE);
+    let y = levels.title + (TITLE - high) / 2.0;
     let grown = if view.add_focused || view.previous == view.focus {
         1.0
     } else {
         0.25 + 0.75 * ease(view.seconds, TRAVEL)
     };
-    pill::set(ink, text, [MARGIN, y], pitch, INK, grown);
+    face::set(ink, text, [MARGIN, y], high, INK, grown);
 }
 
 /// The corner radii of stop `i` on `rect`.
@@ -485,58 +484,8 @@ fn label(ink: &mut Ink, card: &CardView, [x, _, w, _]: Rect, levels: &Levels, fo
     }
 }
 
-/// A thin sign in the sky over a low stop: a boost pad's chevrons, a hairpin, the start lights.
-fn figure(ink: &mut Ink, i: usize, [x, y, w, _]: Rect, sky: f32) {
-    let room = y - sky;
-    if room < 26.0 || w > 70.0 {
-        return;
-    }
-    sign(
-        ink,
-        i,
-        [x + w / 2.0, sky + room * 0.45],
-        (w * 0.32).min(room * 0.32),
-    );
-}
-
-fn sign(ink: &mut Ink, i: usize, [cx, cy]: [f32; 2], r: f32) {
-    let thin = 1.2;
-    match i % 3 {
-        0 => {
-            for row in [-0.9, -0.3, 0.3] {
-                let y = cy + row * r;
-                ink.line(
-                    &[[cx - r, y + r * 0.6], [cx, y], [cx + r, y + r * 0.6]],
-                    thin,
-                    INK,
-                );
-            }
-        }
-        1 => {
-            for turn in [r, r * 0.45] {
-                let mut bend = vec![[cx - turn, cy + r]];
-                bend.extend(shapes::arc_points(
-                    [cx, cy],
-                    turn,
-                    std::f32::consts::PI,
-                    std::f32::consts::TAU,
-                ));
-                bend.push([cx + turn, cy + r]);
-                ink.line(&bend, thin, INK);
-            }
-        }
-        _ => {
-            for light in 0..3 {
-                let centre = [cx + (light as f32 - 1.0) * r * 0.85, cy];
-                ink.disc(centre, r * 0.36, INK);
-                if light < 2 {
-                    ink.disc(centre, r * 0.36 - thin, PAPER);
-                }
-            }
-        }
-    }
-}
-
 pub(super) fn artwork() -> Vec<DecodedImage> {
-    kit::artwork()
+    let mut out = kit::artwork();
+    out.extend(face::artwork());
+    out
 }
