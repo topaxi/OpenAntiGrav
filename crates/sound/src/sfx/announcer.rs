@@ -14,9 +14,9 @@
 //! order agree ordinally, but the final dispatch is outside this project's
 //! Ghidra database).
 //!
-//! A title with no [`oag_title::ZoneAnnouncer`] (2048 today, whose `data.psarc`
-//! is not extracted here) loads an empty announcer and plays nothing, as
-//! [`super::Banks`] does for an unresolved cue.
+//! A title with no [`oag_title::ZoneAnnouncer`], or one whose bank is refused
+//! (2048's streamed `speech_zone_NGP.bnk`), loads an empty announcer and plays
+//! nothing, as [`super::Banks`] does for an unresolved cue.
 //!
 //! [`ClassAnnouncer`] is the sibling keyed by speed-class stage, see
 //! [`oag_title::ZoneClassAnnouncer`].
