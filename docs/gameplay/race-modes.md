@@ -2038,6 +2038,16 @@ disc's `DuelStats.xml`, parsed (`oag_tables::duel_stats`).
   live target ends the race; the board ranks by zone, then perfect zones. A campaign cell's
   medal is the place.
 
+- **The AI spends its bar by the original's law** (2026-12-21), the same on HD, 2048 and Omega
+  (`oag_race::zone_battle::ai`): it draws the fill its next boost waits for, uniform on 0.3 to 1.0
+  with the rest capped at a full bar; at 20 energy or less, or with a barrier close ahead, it tries to
+  absorb instead, four times in ten; it tries at most every 2 s. The skill sets how fast its bar fills
+  (0.5, 1.0 and 1.5 for Novice, Skilled and Elite), which is all the shipped file has between them,
+  so a Novice field takes about twice as long to a target of 30 as an Elite one
+  ([zone-battle-rules.md](../ghidra/functions/ps3-hdfury-eu/zone-battle-rules.md), "The AI's bar
+  law"; the before and after table is under "What this engine runs"). An opponent the original's
+  driver flies also leaves its rail for 15 s now and then, and from zone 30 looks further ahead and
+  turns less.
 - The race wears Zone's stage render (2026-12-21): `Environment_LoadRaceScene` raises the Zone
   effects flag for modes 6, 13, 14 and 21 and only Detonator loads a file of its own
   ([zone-palette-select.md](../ghidra/functions/ps3-hdfury-eu/zone-palette-select.md), section 2,
@@ -2053,8 +2063,8 @@ disc's `DuelStats.xml`, parsed (`oag_tables::duel_stats`).
   mode (2048, whose Zone Battle is a campaign cell) has the row dropped.
 
 The HUD is the disc's `Duel_HUD.xml` (zone counter, target board, BOOST/ABSORB bar,
-`oag_hud::zone_battle`). What is chosen rather than read (the drop point, the AI's spends, the
-bar's fill shape) is listed on the evidence page, "What this engine runs". Tests:
+`oag_hud::zone_battle`). What is chosen rather than read (the
+bar's fill shape among it) is listed on the evidence page, "What this engine runs". Tests:
 [zone_battle_ground_truth.rs](../../crates/raceplay/tests/zone_battle_ground_truth.rs).
 
 ## What happens when a race ends

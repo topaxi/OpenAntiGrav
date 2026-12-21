@@ -1964,8 +1964,9 @@ every opponent. What HD adds, each carried as data in
 | The round robin's first racer | `1` | `0` | read |
 | The lookahead time, near the line | halved on Ubermall forward (Phantom) outside lap distance `[250, 4600]` and on Amphiseum reversed outside `[400, 5400]` | never | the lap distance is measured; the gate read |
 
-Not ported, named: the Eliminator spin block, the Duel override and rail gap,
-the split-screen multiplier, several humans' reference craft. HD's campaign
+The Zone Battle override (`Input` rows) and rail gap are ported
+(`oag_ai::original::Field::set_zone_battle`). Not ported, named: the Eliminator spin block, the
+split-screen multiplier, several humans' reference craft. HD's campaign
 skill comes off the circuit's own `stats.xml` in HD's archives, as the
 executable's `AI_ResolveSkillScale` reads it: the Fury cell `grid8_3_1` gives
 `-0.07` at Easy and `3.48` at Hard, the values the capture logged. On the

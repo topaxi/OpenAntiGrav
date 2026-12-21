@@ -36,6 +36,7 @@ fn tick(x: f32, touching: bool, contact_sides: i32) -> Tick {
         finished: false,
         race_fraction: 0.1,
         lap_distance: 520.0,
+        zone: 0.0,
     }
 }
 

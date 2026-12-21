@@ -64,11 +64,11 @@ Recipes and tools: `docs/reverse-engineering/emulator-recipes.md`.
 
   ```sh
   scripts/gate-run.sh gate-affected
-  scripts/gate-run.sh test-data-affected 2>&1 \
-    | tee /home/topaxi/projects/OpenAntiGrav/data/scratch/<lane>/test-data.log
   ```
 
-  `scripts/gate-run.sh` is the shared `flock -o` gate lock with the build moved out of it; it sets `OAG_REQUIRE_GAME_DATA=1` for `test-data-affected` and logs every run (`docs/architecture/gate-wall-time.md`). Both gates run every check in full and the tests that link your change (`docs/architecture/affected-gate.md`). **Quote the printed `affected:` selection in your report.** The root `Cargo.toml`, the toolchain or `.cargo/` selects the full suite, and a change to `oag-core` or a simulation crate selects most of it. The lead runs the full pair per merge batch.
+  **Do not run `test-data` or `test-data-affected`: the disc suite is the lead's**, once per merge batch. Run only the ground-truth tests you added or changed, by name, with `OAG_REQUIRE_GAME_DATA=1` and `--run-ignored all`, under the memory cap above, and name them in your report.
+
+  `scripts/gate-run.sh` is the shared `flock -o` gate lock with the build moved out of it; it logs every run (`docs/architecture/gate-wall-time.md`). The gate runs every check in full and the tests that link your change (`docs/architecture/affected-gate.md`). **Quote the printed `affected:` selection in your report.** The root `Cargo.toml`, the toolchain or `.cargo/` selects the full suite, and a change to `oag-core` or a simulation crate selects most of it. The lead runs the full pair per merge batch.
 
   **Which GPU.** The discrete GPU by default; the `gpu-vram` group caps game-spawning tests at 4. A SIGSEGV at exit means a GPU-touching thread outlived `main`: register it with `oag_thread::gpu_workers`, do not switch GPU. Time ceilings are judged on the full-size machine: on a smaller one, a red that is only `check-test-budget` time is green.
 

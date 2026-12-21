@@ -2,8 +2,8 @@
 
 2026-12-21, `zone-battle-rules-re`. Program `/hdfury/EBOOT-ps3-hdfury-eu.elf`
 (TOC `r2 = 0x008ad4d8` for every function below `0x32d5e0`), cross-read on
-`/2048/eboot-vita-2048-eu-v104.elf` and Omega's v1.07 image. RE only: nothing
-here is wired.
+`/2048/eboot-vita-2048-eu-v104.elf` and Omega's v1.07 image. What is wired:
+"What this engine runs".
 
 Naming: the originals call this mode `NitroBattle` (`SPNitro`, `MPNitro`,
 `NitroElim*`). In this engine it is **Zone Battle**; the original identifiers are
@@ -110,8 +110,8 @@ attribute name was read off the TOC (`-0x50c4`..`-0x5014`):
 | `0x268` | `BarrierNitroBarDecrease` | float | 0 | 1020 |
 | `0x26c` | `ShieldTime` | float | 5 | 5 |
 | `0x26c + Ships*4` | `BarriersPerShip Ships/Barriers` | int | 2 | 2, 8, 5, 4, 3, 2, 2, 2 |
-| `0x160 + s*0x20 + 8..0x14` | `TurnOffSplineClampSecs`, `...Percentage`, `...Duration`, `UseBarMinPercentage` | | | AI lane |
-| `0x170 + s*0x20 + 8..0x14` | `AttackPercentage`, `AbsorbPercentage`, `AttackBarMultiplier`, `UseBarWaitTime` | | | AI lane |
+| `0x160 + s*0x20 + 8..0x14` | `TurnOffSplineClampSecs`, `...Percentage`, `...Duration`, `UseBarMinPercentage` | | "For the wire" | "The AI's bar law" |
+| `0x170 + s*0x20 + 8..0x14` | `AttackPercentage`, `AbsorbPercentage`, `AttackBarMultiplier`, `UseBarWaitTime` | | "For the wire" | "The AI's bar law" |
 
 `Pos` is 1-based in the file and the readers index with place `p` 0-based, so
 `DeathPenalty Pos="1"` lands at `T+0x1ec` and is what place 0 (first) reads. The
@@ -182,16 +182,17 @@ calls above were read with a pseudo-disassembler; the database was not changed.
   difference: the boost stage counter wraps past 14 to **1** on 2048, to 0 on HD.
   2048 also posts a `POINTS_%d` cue on each lap. The 2048 constructors
   `SPNitroRaceManager_Construct`/`MPNitroRaceManager_Construct` were not re-read.
-  Outcome: **checked, applies, not wired**. Names in
+  Outcome: **ported** ("What this engine runs"). Names in
   [../vita-2048-eu-v104/zone-battle-rules.md](../vita-2048-eu-v104/zone-battle-rules.md).
-- **Omega: checked, applies, not wired.** `NitroRaceManager_ConstructTuning`
+- **Omega: ported** ("What this engine runs"). `NitroRaceManager_ConstructTuning`
   (base `0x012ac060`) is v1.07's `FUN_012c2090`
   ([../ps4-omega-eu/patch-v107-addresses.md](../ps4-omega-eu/patch-v107-addresses.md)),
   and in the v1.07 image (`eboot-ps4-omega-eu-v107.bin`) that function names
   `Data\XML\DuelStats.xml` and the same attribute names: it is HD's
   `DuelStats_Construct`/`DuelStats_Load`/`DuelStats_ParseGamePlayStats` inlined.
   `ZONEREDUCED` is used by `FUN_012bfce0` and `FUN_0128d6f0` (SP and MP updates by
-  shape). The laws were not re-read on Omega, and its `DuelStats.xml` was not extracted.
+  shape). The rule table's laws were not re-read on Omega; its `DuelStats.xml` is HD's byte for
+  byte ("The AI's bar law", "2048 and Omega").
 
 ## The engine target
 
@@ -237,12 +238,48 @@ from `lightbarrier_new.vex`/`_shockwave.vex`. Tests:
 The barrier stands 5.2 units behind its craft along the craft's forward and follows it for
 0.5 s, then stands (`Pool::drop_behind`, `Pool::follow`; measured on RPCS3, 90:
 [rpcs3-capture.md](../../../reverse-engineering/rpcs3-capture.md), Zone Battle, "Fresh
-barrier"). Chosen, not measured (each named where it is coded): an AI craft boosts
-on a full bar and never absorbs, with bar multiplier 1; damage is seen as a drop in energy over a
+barrier"). Chosen, not measured (each named where it is coded): damage is seen as a drop in energy over a
 tick; the perfect lap is a completed lap with no damage; the barrel-roll award pays on the
 roll's arm; a campaign cell's target is its `NitroElim*` number for the rung (the HD cell screen
 heads a `NitroBattle` cell `TARGET 15 (SKILLED)`); the BOOST/ABSORB bar's halves grow out from
 the middle and the board's per-row bars are the zone over the target.
+
+**The AI's bar (2026-12-21):** "The AI's bar law" below runs as written on HD, 2048 and Omega
+(`oag_race::zone_battle::ai::AiBar::decide`, called per slot by
+`RaceSim::advance_zone_battle`), through the boost and absorb a person's press takes, on the
+race's one skill row: a campaign cell's rung, else the difficulty's. It draws from the world's
+generator and its state is in the state hash. Only AI craft are decided for or take
+`AttackBarMultiplier`: a remote person's craft is a person's, and so is one whose person is away
+(ours: the original has no such seat). Three things differ from the original's barrier test, none of
+them a number: the gap is between two positions projected onto our ring's segments
+(`Course::progress_between`), where the original subtracts its own two track positions; on a
+detour off the ring a position is read to the nearest sample only, so the straight-line term can
+go either way within a sample's spacing there; and a track with no closed lap sees no barrier.
+On Talon's Junction a barrier half a second ahead on a craft's own path is seen at 21 of 58 points:
+on a straight the sideways offset makes the straight line the longer of the two, as "The barrier
+test" says. Checked by `check_ai_spends`, `check_bar_multiplier` and `check_barrier_ahead`, and on
+2048 and Omega by `check_loads_elsewhere`.
+
+**The rail switch and the `Input` rows (2026-12-21)** run for opponents the original's driver flies
+(`oag_ai::original::Field::set_zone_battle`, `RailSwitch`), on all three titles; this project's own
+driver has no rail. `check_rail_switch`.
+
+What it did to a race: Talon's Junction, Venom, eight AI craft, target 30, the original's driver,
+the mean of seeds 1 to 3. Before, an AI boosted on a full bar only, never absorbed and earned at 1.
+
+| Skill | | Boosts | Absorbs | Barriers hit | Deaths | Race, s | Winner's zone | Mean zone |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Novice | before | 14.0 | 0 | 12.3 | 2.3 | 122 | 30.1 | 18.4 |
+| | now | 14.7 | 8.3 | 13.7 | 3.7 | 250 | 27.2 | 19.0 |
+| Skilled | before | 15.3 | 0 | 11.7 | 3.7 | 123 | 32.8 | 19.4 |
+| | now | 20.3 | 15.3 | 16.0 | 5.0 | 175 | 31.4 | 18.0 |
+| Elite | before | 15.3 | 0 | 11.7 | 3.7 | 123 | 32.8 | 19.4 |
+| | now | 21.3 | 12.3 | 13.7 | 4.7 | 121 | 32.4 | 16.2 |
+
+`OAG_SWEEP=1 cargo nextest run -p oag-raceplay --run-ignored all --no-capture -E
+'test(zone_battle_bar_sweep)'` prints each race, and the same on this project's own driver.
+Skilled and Elite were one race before because both fly the original's driver at level 1
+(`oag_ai::Difficulty::level`); the bar's row follows the other mapping, Elite on 2.
 
 **The Zone look (2026-12-21):** the race loads Zone's grade and stage art
 (`load/environment.rs::zone_grade`, `Mode::Zone | Mode::ZoneBattle`) and steps the stage off the
@@ -443,13 +480,13 @@ It also lacks `UseBarWaitTime`, which the reader needs, and its comments are an 
 Both ship HD's `duelstats.xml` byte for byte (Omega's `data00.psarc` copy has the same sha256,
 checked 2026-12-21).
 
-- **2048: checked, applies, not wired.** `WeaponAi_Update` (`0x811d664a`) opens with the same
+- **2048: ported.** `WeaponAi_Update` (`0x811d664a`) opens with the same
   branch: same three fields at the same offsets, same constants, same compares, `rand` scaled by
   `2^-31`. Its helpers are `0x81181532` (bar) and `0x81181644` (barrier ahead, 100.0, same three
   tests); the boost bit comes from `0x811c20b8`..`0x811c20d2` (weapon id 14) and `Weapon_FireFromSlot`
   (`0x8120f7f8`, `0x8120f898`). `AI_UpdateCraft` (`0x8119dda4`) has the rail switch and the `Input`
   walk. Confidence 85.
-- **Omega: checked, applies, not wired.** v1.07 `WeaponAi_Update` (`0x0134a720`) and `AI_UpdateCraft`
+- **Omega: ported.** v1.07 `WeaponAi_Update` (`0x0134a720`) and `AI_UpdateCraft`
   (`0x012d9190`) carry both laws unchanged, with the barrier lookup at `0x012c3450`. How Omega turns
   the button into the spend was not traced. Confidence 84.
 
@@ -540,7 +577,7 @@ spawn-in path and the shield-pass branch `0x0013f0d0`).
 **AI.** The drop needs only slot bit `0x80000`, which `Zone_UpdateCraftClass`
 sets for any racer that boosts at `frac >= 0.1`, and `WeaponManager_DispatchFire`
 walks every ship's slot. AI ships are hit-tested like humans. So an AI drops and
-meets barriers as a human does; when it boosts is the AI lane's. Confidence 78.
+meets barriers as a human does; when it boosts is "The AI's bar law". Confidence 78.
 
 **2048's constructors** (brief step 4). `SPNitroRaceManager_Construct`
 (`0x81182148`) and `MPNitroRaceManager_Construct` (`0x81161c74`) build the state at

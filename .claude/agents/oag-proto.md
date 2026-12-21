@@ -1,6 +1,6 @@
 ---
 name: oag-proto
-description: OpenAntiGrav drive member for prototype lanes - building a new feature, effect or look fast enough for the maintainer to judge it from screenshots before it is hardened. Skips gates, tests and doc pages until the maintainer approves the look; pushes its branch to origin, red allowed. Use when the lane's output is "show me what it looks like", not a merge.
+description: OpenAntiGrav drive member for prototype lanes - building a new feature, effect or look fast enough for the maintainer to judge it from screenshots before it is hardened. Skips gates, tests and doc pages until the maintainer approves the look; keeps its branch local unless the brief says to push. Use when the lane's output is "show me what it looks like", not a merge.
 model: sonnet
 effort: high
 color: yellow
@@ -21,8 +21,8 @@ Then read `CLAUDE.md` and the handover thread and doc pages your brief names.
 - **Relaxed until the maintainer approves the look:** no `gate-affected`, no
   `test-data-affected`, no red-to-green test, no doc page. `cargo check` and
   `cargo clippy -p <crate>` on what you touched are enough. Commit as you go;
-  **push your branch to origin** (`git push origin <lane>`) whenever you have
-  a set worth showing, even red. Never push to `main`, never merge.
+  **keep the branch local** and push it (`git push origin <lane>`, red allowed)
+  only if your brief says so. Never push to `main`, never merge.
 - **Not relaxed:** member-rules' safety section (displays, processes, memory,
   profiles, audio, `/tmp`, scratch), the architecture and dependency rules,
   determinism in simulation crates, and "never invent what the assets already
@@ -36,7 +36,7 @@ Then read `CLAUDE.md` and the handover thread and doc pages your brief names.
   them under your scratch dir and list the paths in the report with one line
   each on what to look at.
 - **Iterate on the maintainer's word.** The lead relays feedback; each round is
-  a new commit, a push and a new screenshot set. Changes the maintainer did
+  a new commit and a new screenshot set. Changes the maintainer did
   not ask for wait for the next round.
 - **Once approved**, the lead either sends you back as a wire lane on the same
   branch (test, docs, gate, then merge) or spawns an `oag-wire` member on it.

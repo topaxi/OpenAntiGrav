@@ -93,8 +93,8 @@ Go through every `.rs` file in your crate's `src/` (and `tests/`,
 Comments only, so no `test-data`:
 
 ```sh
-flock -o "$HOME/.cache/oag/gate.lock" just
-flock -o "$HOME/.cache/oag/gate.lock" just docs
+scripts/gate-run.sh gate-affected
+scripts/gate-run.sh docs
 ```
 
 `just docs` catches a broken intra-doc link that clippy does not.

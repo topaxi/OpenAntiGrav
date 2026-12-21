@@ -111,3 +111,36 @@ fn a_position_only_rail_moves_the_craft_and_leaves_its_velocity() {
     assert_eq!(a.position, b.position);
     assert_eq!(b.velocity, None);
 }
+
+/// Seven seconds on the rail, then a try; `chance` passes always or never.
+fn switch_skill(chance: f32) -> Skill {
+    Skill {
+        clamp_off_after: 7,
+        clamp_off_chance: chance,
+        clamp_off_for: 15.0,
+        ..Skill::default()
+    }
+}
+
+/// Whether the rail holds the craft at each of `ticks` ticks of a sixteenth of a second.
+fn held(chance: f32, ticks: usize) -> Vec<bool> {
+    let mut switch = RailSwitch::default();
+    let mut rng = Rng::new(3);
+    (0..ticks)
+        .map(|_| switch.step(&switch_skill(chance), 0.0625, &mut rng))
+        .collect()
+}
+
+#[test]
+fn a_zone_battle_craft_leaves_the_rail_for_its_duration_and_comes_back() {
+    let held = held(1.0, 16 * 30);
+    let off = held.iter().position(|&held| !held).unwrap();
+    assert_eq!(off, 16 * 7 - 1, "after seven seconds on it");
+    let back = held[off..].iter().position(|&held| held).unwrap();
+    assert_eq!(back, 16 * 15, "for fifteen");
+}
+
+#[test]
+fn a_try_that_fails_waits_as_long_again() {
+    assert!(held(-1.0, 16 * 30).iter().all(|&held| held));
+}

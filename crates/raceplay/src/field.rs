@@ -14,7 +14,7 @@ mod opponent_weapons;
 mod pad_seek;
 
 pub use fire_law::FireLaw;
-pub(crate) use fire_law::fire_terms;
+pub(crate) use fire_law::{fire_terms, fold};
 pub use pad_seek::PadSeeking;
 pub(super) use pad_seek::line_positions as pad_seek_positions;
 
@@ -1220,7 +1220,7 @@ impl RaceSim {
             // (`oag_race::Standing::update`), so a gap with one in it is taken the
             // short way round the lap.
             if mine.standing.finished() || them.standing.finished() {
-                gap = crate::field::fire_law::fold(gap, course.length());
+                gap = crate::field::fold(gap, course.length());
             }
             if gap.abs() >= self.ai_tuning.awareness_range {
                 continue;

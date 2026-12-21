@@ -142,6 +142,7 @@ fn write_zone_battle(hasher: &mut StateHasher, field: &crate::world::ZoneBattleF
         lap_dirty,
         lap,
         down,
+        ai,
     } = field;
     rules.write_state(hasher);
     barriers.write_state(hasher);
@@ -150,6 +151,7 @@ fn write_zone_battle(hasher: &mut StateHasher, field: &crate::world::ZoneBattleF
         hasher.write_u8(u8::from(lap_dirty[slot]));
         hasher.write_u32(lap[slot]);
         hasher.write_u8(u8::from(down[slot]));
+        ai[slot].write_state(hasher);
     }
 }
 
