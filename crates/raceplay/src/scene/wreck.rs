@@ -54,6 +54,11 @@ pub(super) struct Wrecks {
 }
 
 impl Wrecks {
+    /// Every slot's wreck, `None` where its source ships none.
+    pub(super) fn hulls(&self) -> &[Option<Drawable>] {
+        &self.hull
+    }
+
     /// The wreck drawn for `slot`, if its team has one.
     pub(super) fn hull(&self, slot: usize) -> Option<&Drawable> {
         self.hull.get(slot).and_then(Option::as_ref)
@@ -113,16 +118,26 @@ impl Wrecks {
     }
 }
 
+/// Whether `slot` shows its wreck this frame: the craft is in the race, out of it, and has a
+/// wreck (`present`) to show.
+pub(super) fn wrecked(present: bool, race: &Race, slot: usize) -> bool {
+    present
+        && race.core.sim.ship_active(slot)
+        && live_model_for(
+            race.core.sim.world.ships[slot].physics.craft_state,
+            race.core.sim.destroyed.wreck_from,
+        ) == Live::Wreck
+}
+
 impl Scene {
     /// Whether this slot draws its wreck this frame: the craft is in the race,
     /// out of it, and has a wreck to show.
     pub(super) fn is_wrecked(&self, race: &Race, slot: usize) -> bool {
-        self.wrecks.hull.get(slot).is_some_and(Option::is_some)
-            && race.core.sim.ship_active(slot)
-            && live_model_for(
-                race.core.sim.world.ships[slot].physics.craft_state,
-                race.core.sim.destroyed.wreck_from,
-            ) == Live::Wreck
+        wrecked(
+            self.wrecks.hull.get(slot).is_some_and(Option::is_some),
+            race,
+            slot,
+        )
     }
 
     /// Whether the wreck is gone from view: from the big blast on, on a title whose blast
@@ -183,25 +198,6 @@ impl Scene {
                 && let Some(wreck) = &self.wrecks.hull[slot]
             {
                 wreck.select_lod(view, race.view.ship_model_matrix_of(&race.core, slot), eye);
-            }
-        }
-    }
-
-    /// Draws every live wreck, where the hulls are drawn.
-    pub(super) fn draw_wrecks<'a>(
-        &'a self,
-        race: &'a Race,
-        list: &mut super::record::DrawList<'a>,
-    ) {
-        for slot in 0..usize::from(race.core.sim.ship_count()) {
-            if !self.is_wrecked(race, slot)
-                || self.wreck_hidden(race, slot)
-                || race.view.hides_hull_of(&race.core, slot)
-            {
-                continue;
-            }
-            if let Some(wreck) = &self.wrecks.hull[slot] {
-                list.mesh(wreck);
             }
         }
     }

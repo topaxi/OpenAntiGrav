@@ -19,6 +19,28 @@ use super::*;
 /// that is a hull's length outside the picture.
 const MARGIN: f32 = 1.5;
 
+/// Whether craft `slot`'s hull can be seen: always with no frustum or while it shows its wreck,
+/// and a slot with no hull (`bound` of `None`) counts as seen.
+pub(super) fn hull_seen(
+    frustum: Option<&Frustum>,
+    race: &Race,
+    slot: usize,
+    wrecked: bool,
+    bound: Option<(Vec3, f32)>,
+) -> bool {
+    if frustum.is_none() || wrecked {
+        return true;
+    }
+    bound.is_none_or(|(centre, radius)| {
+        hull_in_view(
+            frustum,
+            race.view.ship_model_matrix_of(&race.core, slot),
+            centre,
+            radius,
+        )
+    })
+}
+
 /// Whether a hull placed by `matrix`, whose model-space bounding sphere is
 /// `centre` and `radius`, can touch the picture. With no frustum (the
 /// `frustum_culling` setting is off) every hull is in view.

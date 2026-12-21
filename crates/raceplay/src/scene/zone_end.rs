@@ -18,6 +18,14 @@ pub(super) struct ZoneEndDraws {
 }
 
 impl ZoneEndDraws {
+    pub(super) fn shell(&self) -> Option<&Drawable> {
+        self.shell.as_ref()
+    }
+
+    pub(super) fn debris(&self) -> Option<&Drawable> {
+        self.debris.as_ref()
+    }
+
     pub(super) fn share_uniforms(&mut self, device: &wgpu::Device, blocks: &mut UniformBlocks) {
         for drawable in self.shell.iter_mut().chain(&mut self.debris) {
             drawable.share_uniforms(device, blocks);
@@ -113,23 +121,6 @@ impl Scene {
             debris.recolour_with(queue, &mut posed, |_, out| {
                 race.view.zone_end_debris(out);
             });
-        }
-    }
-
-    /// Draws the shell while it plays and the debris once it is thrown, where the wrecks are.
-    pub(super) fn draw_zone_end<'a>(
-        &'a self,
-        race: &'a Race,
-        list: &mut super::record::DrawList<'a>,
-    ) {
-        if let (Some(shell), true) = (
-            &self.zone_end.shell,
-            race.view.zone_end_draws_shell(&race.core),
-        ) {
-            list.mesh(shell);
-        }
-        if let (Some(debris), true) = (&self.zone_end.debris, race.view.zone_end_thrown()) {
-            list.mesh(debris);
         }
     }
 }

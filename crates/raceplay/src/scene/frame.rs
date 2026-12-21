@@ -9,10 +9,12 @@ use super::super::*;
 use super::Scene;
 use super::lens_flare::OverScene;
 use super::motion::MotionState;
-use super::record::{Draw, DrawList, ViewPass};
+use super::plan::{Live, ViewFacts, plan_draws};
+use super::record::{PassTarget, ViewHandles};
+use super::view_pass::ViewPass;
 use super::viewports::{Encoding, Gpu, Layer, WindowEffects};
 
-mod craft;
+pub(in crate::scene) mod craft;
 use craft::{
     cockpit_shield_visible, hd_flame_transform, shell_visible, spike_boost_visible,
     spike_part_transform,
@@ -143,14 +145,19 @@ impl Scene {
             SceneBlocks::view(race.view.viewed_slot(&race.core)),
             std::mem::take(&mut *self.upload_staging.borrow_mut()),
         );
-        let pass = self.prepare_view(
-            &uploads, encoder, view, race, viewport, &settings, timestamps,
+        let (pass, handles) = self.prepare_view(
+            &uploads,
+            encoder,
+            PassTarget { view, timestamps },
+            race,
+            viewport,
+            &settings,
         );
         // The passes so far (shadow maps, sun occlusion, adverts) are finished on another
         // thread while the race pass records, and the race pass while the post chain does,
         // when the frame loop opened a split frame (`oag_gpu::split_finish`).
         oag_gpu::split_finish::split(device, encoder);
-        let mut stats = self.recorder().record(&pass, encoder);
+        let mut stats = self.recorder().record(&pass, &handles, encoder);
         oag_gpu::split_finish::split(device, encoder);
         oag_gpu::perfprobe::mark("scene-pass");
         let blur_lens = pass.blur_lens;
@@ -335,17 +342,15 @@ impl Scene {
     /// everything [`Scene::render`] does before the pass. Its writes go through `uploads` (the
     /// queue, or the view's log under a split); its passes of other targets (the shadow maps,
     /// the advert cards, the behind-the-glass target) are recorded into `encoder`.
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn prepare_view<'a>(
         &'a self,
         uploads: &Uploads<'_>,
         encoder: &mut wgpu::CommandEncoder,
-        view: &'a wgpu::TextureView,
+        PassTarget { view, timestamps }: PassTarget<'a>,
         race: &'a Race,
         viewport: (f32, f32, f32, f32),
         settings: &ViewSettings<'_>,
-        timestamps: Option<wgpu::RenderPassTimestampWrites<'a>>,
-    ) -> ViewPass<'a> {
+    ) -> (ViewPass, ViewHandles<'a>) {
         let ViewSettings {
             fov,
             cull,
@@ -1263,195 +1268,36 @@ impl Scene {
             None => self.linear_scene_view().unwrap_or(view),
         };
         uploads.flush();
-        // What the pass draws, in its order. The sky draws inside the track, between the
-        // circuit's solid and blended lists - see `Recorder::draw_track` for why there.
-        let mut draws = DrawList(Vec::with_capacity(64));
-        draws.push(Draw::Track);
-        // After the track, so a pad sitting flush on the surface wins the depth
-        // test rather than z-fighting whatever it was authored on top of.
-        // Frustum culling applies; the PVS does not, because a pad carries no
-        // `section` id to look up - the same exemption the sky takes, for a
-        // different reason.
-        draws.mark("pads, gantry, shadow");
-        if let Some(pads) = &self.pads {
-            draws.culled(pads);
-        }
-        if let Some(pads) = &self.weapon_pads {
-            draws.culled(pads);
-        }
-        // With the track and before the hulls: scenery a craft passes under.
-        if let Some(gantry) = &self.gantry {
-            draws.culled(gantry.drawable());
-        }
-        // After the track and the pads, before the hulls: the road's depth has
-        // to be in the buffer for the quad to be occluded by the geometry in
-        // front of it, and the hulls are opaque and write depth, so a craft
-        // drawn afterwards covers its own shadow where the two overlap. Draws
-        // nothing at all while `graphics.shadows` is `off` - the upload above
-        // gave it no placements. **Where in the frame this sits is ours**: the
-        // original's own draw-order key has no layer for a blob, because no
-        // title in the lineage draws one. See `docs/rendering/draw-order.md`.
-        draws.push(Draw::Shadow);
-        // A mod's backdrop: over the circuit and before the hulls, so the view's own craft is
-        // drawn in front of it. Nothing with no such fill.
-        draws.push(Draw::Backdrop);
-        // Skipped outright in the cockpit view rather than moved or scaled away:
-        // the original sets one flag on the craft and draws no hull, and a draw
-        // call not issued is the only version of that with no chance of a stray
-        // polygon across the middle of the screen. See `RaceView::draws_own_ship`.
-        // Only the *player's* hull is skipped in the cockpit view. The opponents
-        // in front are exactly what a cockpit view is for.
-        draws.mark("craft, weapons, shields");
-        for (index, drawable) in self.ships.iter().take(drawn).enumerate() {
-            if self.hull_skipped(race, index) || !race.ship_drawn(index) {
-                continue;
-            }
-            let (centre, radius) = drawable.bound();
-            if super::craft_cull::hull_in_view(
-                frustum.as_ref(),
-                race.view.ship_model_matrix_of(&race.core, index),
-                centre,
-                radius,
-            ) {
-                draws.flown(race.ship_flown_in_view(index), |draws| draws.mesh(drawable));
-            }
-        }
-        // The circuit's blended list after the pads and the hulls: a list-B mesh (a tree) writes
-        // no depth, so what is drawn after it lies over it whatever the distance, and the
-        // original draws the pads and hulls first (`docs/rendering/draw-order.md`). With the
-        // ribbons first they go down before it: the original's queue order
-        // (`Recorder::draw_ribbons`), after the hulls so their depth is in the buffer for the
-        // ribbon to be occluded by; the weapon bodies, wrecks and flares keep their place after
-        // the blended list, as before. `trail_order = "over-floors"` moves the ribbons alone, to
-        // the effects after the list (chosen, not measured). HD's tube keeps the circuit whole:
-        // its queue key is unread.
-        draws.blended_after_craft(ribbon_first, blended_after_craft);
-        draws.mark("wrecks, weapon bodies");
-        self.draw_wrecks(race, &mut draws);
-        self.draw_zone_end(race, &mut draws);
-        self.draw_ship_debris(race, &mut draws);
-        // Every weapon's own body: opaque painted models, bounded by how many
-        // matrices were written this frame, same as the plumes below.
-        for drawable in self.rockets.iter().take(rocket_matrices.len()) {
-            draws.mesh(drawable);
-        }
-        for drawable in self.mines.iter().take(mine_matrices.len()) {
-            draws.mesh(drawable);
-        }
-        for drawable in self.bombs.iter().take(bomb_matrices.len()) {
-            draws.mesh(drawable);
-        }
-        self.draw_detonator_parts(race, (mine_matrices.len(), bomb_matrices.len()), &mut draws);
-        for drawable in self.cannon_rounds.iter().take(cannon_matrices.len()) {
-            draws.mesh(drawable);
-        }
-        for drawable in self.plasma_blast.ball.iter().take(ball_matrices.len()) {
-            draws.mesh(drawable);
-        }
-        self.draw_shurikens(race.shuriken_model_matrices().len(), &mut draws);
-        self.draw_missile_heads(race.missile_head_model_matrices().len(), &mut draws);
-        self.draw_plasma_blasts(&plasma_blast_active, &mut draws);
-        self.draw_disruptor_halos(&disruptor_halo_active, &mut draws);
-        self.draw_disruptor_craft_fx(&disruptor_craft_active, &mut draws);
-        self.draw_bomb_blasts(&blasts_active, &mut draws);
-        self.draw_leach_balls(leach_balls, &mut draws);
-        // After the ships, so the hulls' depth is already in the buffer: a
-        // plume's own blend pipeline writes no depth, the same reasoning as
-        // the flares below. One draw per boosting craft, gated on the same
-        // craft's plume the write above was gated on - a plume drawn from a
-        // uniform buffer that was not written this frame would be last frame's
-        // pose.
-        // With the plumes and for the same reason: the hulls' depth is in the
-        // buffer, and this model's own material blend writes none of its own.
-        //
-        // **Gated on the craft being in the race and nothing else.** The flame
-        // is authored as a permanent part of the craft - `EF_Main` carries no
-        // reveal condition and the file's every transform is the identity - so
-        // a throttle or speed gate here would be this project's invention
-        // rather than the asset's. What the original *does* animate on it is
-        // unread: `EF_Main` carries one attribute, `AnimEnd = 1.0`, and
-        // nothing here plays it. See docs/rendering/trail-ribbon.md.
-        draws.mark("engine flares");
-        for (slot, flare) in self.flares.iter().enumerate().take(drawn) {
-            let Some(flare) = flare else {
-                continue;
-            };
-            if !race.flame_drawn(slot) {
-                continue;
-            }
-            // `draw`, not `draw_additive`: every batch of this model already
-            // carries its material's own factor pair, so the ordinary path
-            // routes it through the authored pipeline. The override the plume
-            // needs is for a model that authors none.
-            draws.flown(race.ship_flown_in_view(slot), |draws| draws.mesh(flare));
-        }
-        for (slot, spikes) in self.flare_spikes.iter().enumerate().take(drawn) {
-            if !race.flame_drawn(slot) {
-                continue;
-            }
-            draws.flown(race.ship_flown_in_view(slot), |draws| {
-                for spike in spikes {
-                    if spike.boost && !spike_boost_visible(race, slot) {
-                        continue;
-                    }
-                    draws.mesh(&spike.drawable);
-                }
-            });
-        }
-        draws.mark("boost plumes");
-        for (slot, boost) in self.boost.iter().enumerate().take(drawn) {
-            let Some(boost) = boost else {
-                continue;
-            };
-            if !race.core.sim.ship_active(slot) {
-                continue;
-            }
-            if !race.exhaust_of(slot).plume_visible() {
-                continue;
-            }
-            // Additive for every list, not just the transparent one - see
-            // `Drawable::draw_additive`, which carries the reference frame
-            // that settled it and the PS2 dispatch that has not been followed.
-            draws.additive(boost);
-        }
-        // With the plumes, and after the hulls for the same reason: the shell
-        // wraps a craft whose depth has to already be in the buffer, or the far
-        // side of the shell draws over the near side of the ship inside it.
-        //
-        // Gated on exactly what the write above was gated on, for the reason the
-        // plume's loop gives - a shell drawn from a uniform buffer that was not
-        // written this frame would sit at last frame's pose *and* at last
-        // frame's swell.
-        draws.mark("shield shells");
-        for (slot, shell) in self.shield.iter().enumerate().take(drawn) {
-            let Some(shell) = shell else {
-                continue;
-            };
-            if !race.core.sim.ship_active(slot) || !shell_visible(race, slot) {
-                continue;
-            }
-            draws.mesh(shell);
-        }
-        if let Some(sphere) = &self.shield_cockpit
-            && cockpit_shield_visible(race)
-        {
-            draws.mesh(sphere);
-        }
-        self.draw_absorb_overlays(race, frustum.as_ref(), &mut draws);
-        self.draw_absorb_shells(race, &mut draws);
-        if let Some(collision) = &self.collision {
-            draws.mesh(collision);
-        }
-        // Last, and that ordering is load-bearing: the flare tests depth but does
-        // not write it, so the hull's depth has to already be in the buffer for the
-        // flare to be occluded by it. Sparks are the same kind of blended,
-        // depth-tested-not-written geometry, so they follow right after for the
-        // same reason.
-        draws.push(Draw::Effects);
+        // What the pass draws, in its order: `plan_draws` decides it from the race and what the
+        // frame's uploads wrote, and the recorder looks each draw up.
+        let draws = plan_draws(&ViewFacts {
+            race,
+            frustum: frustum.as_ref(),
+            roster: &self.roster(),
+            live: Live {
+                rockets: rocket_matrices.len(),
+                mines: mine_matrices.len(),
+                bombs: bomb_matrices.len(),
+                cannon_rounds: cannon_matrices.len(),
+                plasma_balls: ball_matrices.len(),
+                shurikens: race.shuriken_model_matrices().len(),
+                missile_heads: race.missile_head_model_matrices().len(),
+                leach_balls,
+                detonator_flashes: race.detonator_flash_matrices(&self.weapon_quads.draw).len(),
+                detonator_pads: self.bomb_blast.detonator.pad.len(),
+                plasma_blasts: &plasma_blast_active,
+                disruptor_halos: &disruptor_halo_active,
+                disruptor_craft: &disruptor_craft_active,
+                bomb_blasts: &blasts_active,
+            },
+            ribbon_first,
+            blended_after_craft,
+        });
         let lists = self.take_view_lists();
         let mut shadow_runs = lists.shadow_runs;
         self.shadow_runs(&mut shadow_runs);
-        ViewPass {
+        let (effects, drawers) = self.effects_drawn();
+        let pass = ViewPass {
             layer: self.layer.get(),
             block,
             viewport,
@@ -1462,10 +1308,8 @@ impl Scene {
             frustum,
             visible_set,
             chunk_set,
-            target,
-            timestamps,
             draws,
-            effects: self.effects_drawn(),
+            effects,
             ribbon_first,
             blended_after_craft,
             shadow_runs,
@@ -1473,7 +1317,13 @@ impl Scene {
             ghost: self.ghost_draw(race, lod_eye),
             stats: behind_glass,
             blur_lens,
-        }
+        };
+        let handles = ViewHandles {
+            target,
+            timestamps,
+            drawers,
+        };
+        (pass, handles)
     }
 }
 

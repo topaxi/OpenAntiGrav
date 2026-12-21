@@ -29,6 +29,7 @@
 use oag_ext_abi::ViewUpdate;
 
 use super::frame::{PortalPass, ViewSettings};
+use super::record::PassTarget;
 use super::viewports::Layer;
 use super::*;
 use crate::extensions::PortalRequest;
@@ -234,20 +235,21 @@ impl Scene {
             ..*settings
         };
         let rect = (0.0, 0.0, SIZE.0 as f32, SIZE.1 as f32);
-        let view_pass = self
-            .prepare_view(
-                &uploads,
-                &mut encoder,
-                &target.colour,
-                race,
-                rect,
-                &pass_settings,
-                None,
-            )
-            .without_view_surfaces();
+        let (view_pass, handles) = self.prepare_view(
+            &uploads,
+            &mut encoder,
+            PassTarget {
+                view: &target.colour,
+                timestamps: None,
+            },
+            race,
+            rect,
+            &pass_settings,
+        );
+        let view_pass = view_pass.without_view_surfaces();
         self.recorder()
             .into_attachments(&target.attachments)
-            .record(&view_pass, &mut encoder);
+            .record(&view_pass, &handles, &mut encoder);
         drop(view_pass);
         race.set_portal_camera(None);
         self.layer.set(layer);

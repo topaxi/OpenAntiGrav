@@ -1020,29 +1020,38 @@ impl Drawable {
         hidden.extend_from_slice(keys);
     }
 
-    /// This hull's geometry and materials, for the ghost ship's pipeline to
-    /// draw through - every list, since the original's ghost state overrides
-    /// every batch's own. See `oag_render::ghost`.
+    /// The batches the ghost shows: every list, since the original's ghost state overrides
+    /// every batch's own, each as an index range and the texture ordinal its material names.
+    /// See `oag_render::ghost`.
     ///
     /// The `LodGroup` child is the ghost's own, from `model` and `eye`, not
     /// the grid slot's whose hull this borrows: the ghost is its own craft
     /// at its own distance.
-    pub(super) fn ghost_hull(
+    pub(super) fn ghost_batches(
         &self,
         at: Mat4,
         eye: oag_mesh::mesh::LodEye,
-    ) -> oag_render::ghost::Hull<'_> {
+    ) -> Vec<(std::ops::Range<u32>, Option<usize>)> {
         let model = &self.model;
+        (model.draws.iter())
+            .chain(&model.alpha_tested_draws)
+            .chain(&model.transparent_draws)
+            .filter(|draw| model.lod_groups.shows_at(draw, at, eye))
+            .map(|draw| (draw.range.clone(), draw.texture))
+            .collect()
+    }
+
+    /// This hull's geometry and materials with `draws` (from [`Self::ghost_batches`]), for the
+    /// ghost ship's pipeline to draw through.
+    pub(super) fn ghost_hull(
+        &self,
+        draws: Vec<(std::ops::Range<u32>, Option<usize>)>,
+    ) -> oag_render::ghost::Hull<'_> {
         oag_render::ghost::Hull {
             vertices: self.geometry.sole(),
             indices: &self.indices,
             textures: &self.textures,
-            draws: (model.draws.iter())
-                .chain(&model.alpha_tested_draws)
-                .chain(&model.transparent_draws)
-                .filter(|draw| model.lod_groups.shows_at(draw, at, eye))
-                .map(|draw| (draw.range.clone(), draw.texture))
-                .collect(),
+            draws,
         }
     }
 }

@@ -317,64 +317,6 @@ impl super::Scene {
         }
     }
 
-    /// Draws what [`Self::write_detonator_parts`] wrote: the parts of `mines` laid mines and
-    /// `bombs` laid bombs, and every pad.
-    pub(super) fn draw_detonator_parts<'a>(
-        &'a self,
-        race: &Race,
-        (mines, bombs): (usize, usize),
-        list: &mut super::record::DrawList<'a>,
-    ) {
-        let parts = &self.bomb_blast.detonator;
-        for drawable in parts.mine_spikes.iter().take(mines) {
-            list.mesh(drawable);
-        }
-        let rings = race
-            .mine_visualiser_matrices(race.view.camera_position(&race.core))
-            .len();
-        for drawable in parts.mine_visualiser.iter().take(rings) {
-            list.mesh(drawable);
-        }
-        for pool in [&parts.bomb_equalisers, &parts.bomb_glow_edges] {
-            for drawable in pool.iter().take(bombs) {
-                list.mesh(drawable);
-            }
-        }
-        let rounds = race.detonator_round_matrices().len();
-        for drawable in parts.cannon_bolt.iter().take(rounds) {
-            list.mesh(drawable);
-        }
-        let flashes = race.detonator_flash_matrices(&self.weapon_quads.draw).len();
-        for drawable in parts.muzzle_flash.iter().take(flashes) {
-            list.mesh(drawable);
-        }
-        for drawable in &parts.pad {
-            list.mesh(drawable);
-        }
-    }
-
-    /// Draws the `live` Shuriken blades [`Self::write_weapon_models`] wrote.
-    pub(super) fn draw_shurikens<'a>(
-        &'a self,
-        live: usize,
-        list: &mut super::record::DrawList<'a>,
-    ) {
-        for drawable in self.plasma_blast.shuriken.iter().take(live) {
-            list.mesh(drawable);
-        }
-    }
-
-    /// Draws the `live` Missile heads [`Self::write_weapon_models`] wrote.
-    pub(super) fn draw_missile_heads<'a>(
-        &'a self,
-        live: usize,
-        list: &mut super::record::DrawList<'a>,
-    ) {
-        for drawable in self.plasma_blast.missile_head.iter().take(live) {
-            list.mesh(drawable);
-        }
-    }
-
     /// Writes this tick's transform and anim-time scrub onto every live
     /// Plasma blast's three drawables, and hands back which slots are live
     /// so the caller knows which to draw.
@@ -502,54 +444,6 @@ impl super::Scene {
         }
         active
     }
-
-    /// Draws the on-craft effects [`Self::write_disruptor_craft_fx`] wrote.
-    pub(super) fn draw_disruptor_craft_fx<'a>(
-        &'a self,
-        active: &[bool; oag_gameplay::MAX_SHIPS],
-        list: &mut super::record::DrawList<'a>,
-    ) {
-        for (slot, _) in active.iter().enumerate().filter(|(_, live)| **live) {
-            if let Some(drawable) = self.plasma_blast.disruptor_craft.get(slot) {
-                list.mesh(drawable);
-            }
-        }
-    }
-
-    /// Draws the live Disruptor halos [`Self::write_disruptor_halos`] wrote.
-    pub(super) fn draw_disruptor_halos<'a>(
-        &'a self,
-        active: &[bool; blast_models::PLASMA_BLAST_SLOTS],
-        list: &mut super::record::DrawList<'a>,
-    ) {
-        for (slot, _) in active.iter().enumerate().filter(|(_, live)| **live) {
-            if let Some(drawable) = self.plasma_blast.disruptor_halo.get(slot) {
-                list.mesh(drawable);
-            }
-        }
-    }
-
-    /// Draws every live blast's three models - `active` is
-    /// [`Self::write_plasma_blasts`]'s own return, sparse rather than a
-    /// leading count the way the four kinds above are bounded.
-    pub(super) fn draw_plasma_blasts<'a>(
-        &'a self,
-        active: &[bool; blast_models::PLASMA_BLAST_SLOTS],
-        list: &mut super::record::DrawList<'a>,
-    ) {
-        let pools = [
-            &self.plasma_blast.halo,
-            &self.plasma_blast.hemisphere2,
-            &self.plasma_blast.hemisphere1,
-        ];
-        for (slot, _) in active.iter().enumerate().filter(|(_, live)| **live) {
-            for pool in pools {
-                if let Some(drawable) = pool.get(slot) {
-                    list.mesh(drawable);
-                }
-            }
-        }
-    }
 }
 
 impl super::Scene {
@@ -649,90 +543,25 @@ impl super::Scene {
             mag_floor: self.write_mag_floor_fx(race, queue, view_projection, seconds),
         }
     }
-
-    /// Draws every live Bomb blast's two models - the two arrays are
-    /// [`Self::write_bomb_blasts`]'s own return.
-    pub(super) fn draw_bomb_blasts<'a>(
-        &'a self,
-        active: &BlastsActive,
-        list: &mut super::record::DrawList<'a>,
-    ) {
-        self.draw_hd_bomb_blasts(&active.hd, list);
-        for drawable in self.bomb_blast.hd.halo.iter().take(active.halos) {
-            list.mesh(drawable);
-        }
-        for (drawable, _) in self
-            .bomb_blast
-            .hd
-            .missile
-            .iter()
-            .zip(&active.missiles)
-            .filter(|(_, live)| **live)
-        {
-            list.mesh(drawable);
-        }
-        for (slot, _) in active.mag_floor.iter().enumerate().filter(|(_, l)| **l) {
-            for pool in &self.bomb_blast.mag_floor {
-                if let Some(drawable) = pool.get(slot) {
-                    list.mesh(drawable);
-                }
-            }
-        }
-        for (slot, _) in active
-            .repulser_field
-            .iter()
-            .enumerate()
-            .filter(|(_, live)| **live)
-        {
-            if let Some(drawable) = self.bomb_blast.repulser_field.get(slot) {
-                list.mesh(drawable);
-            }
-        }
-        for (slot, _) in active
-            .hemisphere
-            .iter()
-            .enumerate()
-            .filter(|(_, live)| **live)
-        {
-            if let Some(drawable) = self.bomb_blast.hemisphere.get(slot) {
-                list.mesh(drawable);
-            }
-        }
-        for (slot, _) in active.gaseous.iter().enumerate().filter(|(_, live)| **live) {
-            if let Some(drawable) = self.bomb_blast.gaseous.get(slot) {
-                list.mesh(drawable);
-            }
-        }
-        for (slot, _) in active
-            .shockwave
-            .iter()
-            .enumerate()
-            .filter(|(_, live)| **live)
-        {
-            if let Some(drawable) = self.bomb_blast.shockwave.get(slot) {
-                list.mesh(drawable);
-            }
-        }
-    }
 }
 
 /// [`super::Scene::write_bomb_blasts`]'s return: which slots of each eased
 /// view-side model are live and visible this frame.
 pub(super) struct BlastsActive {
     /// What each live HD blast shows - see `bomb_blast::hd`.
-    hd: [Option<bomb_blast::hd::Pieces>; bomb_blast::hd::SLOTS],
+    pub(super) hd: [Option<bomb_blast::hd::Pieces>; bomb_blast::hd::SLOTS],
     /// How many laid-bomb halos were written, from the pool's first slot.
-    halos: usize,
+    pub(super) halos: usize,
     /// Which of `missile_blast::SLOTS` wrote an HD Missile explosion.
-    missiles: [bool; crate::missile_blast::SLOTS],
-    hemisphere: [bool; bomb_blast::BOMB_BLAST_SLOTS],
-    shockwave: [bool; bomb_blast::BOMB_BLAST_SLOTS],
+    pub(super) missiles: [bool; crate::missile_blast::SLOTS],
+    pub(super) hemisphere: [bool; bomb_blast::BOMB_BLAST_SLOTS],
+    pub(super) shockwave: [bool; bomb_blast::BOMB_BLAST_SLOTS],
     /// Per pool slot - see `BombBlastModels::gaseous`.
-    gaseous: [bool; bomb_blast::BOMB_BLAST_SLOTS],
+    pub(super) gaseous: [bool; bomb_blast::BOMB_BLAST_SLOTS],
     /// Per Repulser pool slot - see `repulser_field`.
-    repulser_field: [bool; POOL_SIZE],
+    pub(super) repulser_field: [bool; POOL_SIZE],
     /// Per ship slot - see `mag_floor_fx`.
-    mag_floor: [bool; oag_weapons::MAX_SHIPS],
+    pub(super) mag_floor: [bool; oag_weapons::MAX_SHIPS],
 }
 
 impl super::Scene {
@@ -844,32 +673,6 @@ impl super::Scene {
             live[slot] = true;
         }
         live
-    }
-
-    /// Draws what [`Self::write_hd_bomb_blasts`] wrote: the cut-out fireball
-    /// and its core first, then the additive disc and rings.
-    fn draw_hd_bomb_blasts<'a>(
-        &'a self,
-        shown: &[Option<bomb_blast::hd::Pieces>; bomb_blast::hd::SLOTS],
-        list: &mut super::record::DrawList<'a>,
-    ) {
-        let pools = &self.bomb_blast.hd;
-        let mut draw = |drawable: Option<&'a Drawable>, shown: bool| {
-            if let (Some(drawable), true) = (drawable, shown) {
-                list.mesh(drawable);
-            }
-        };
-        for (slot, pieces) in shown.iter().enumerate() {
-            let Some(pieces) = pieces else { continue };
-            draw(pools.fireball.get(slot), pieces.fireball.is_some());
-            draw(pools.core.get(slot), pieces.core.is_some());
-            draw(pools.bloom.get(slot), pieces.bloom.is_some());
-            let first = slot * (bomb_blast::hd::RIPPLES + 1);
-            draw(pools.rings.get(first), pieces.ring.is_some());
-            for (k, ripple) in pieces.ripples.iter().enumerate() {
-                draw(pools.rings.get(first + 1 + k), ripple.is_some());
-            }
-        }
     }
 }
 
