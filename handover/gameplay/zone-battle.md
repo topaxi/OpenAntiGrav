@@ -2,102 +2,66 @@
 status: ready-to-wire
 titles: [hd, 2048, omega]
 updated: 2026-12-21
-summary: "Zone Battle (HD mode 13, NitroBattle cells): every race rule read to an address with confidence; wire Mode::ZoneBattle next"
-size: XL (30)
-difficulty: hard (40)
+summary: "Zone Battle races on HD, Omega and 2048 (rules, HUD, barriers, cells); open: AI spends, palette grade, hull look, end board, ZONE TARGET row"
+size: L (60)
+difficulty: medium (60)
 ---
 
-# Zone Battle: rules read, no Mode yet
+# Zone Battle: wired, the look and the AI law left
 
 Naming: the originals call this mode `NitroBattle` and `NitroElim*`. In prose it is Zone Battle.
 
-The rules lane (2026-12-21, `zone-battle-rules-re`) read every rule a race needs to
-its reader. The law table, the tuning-block map, the 2048 and Omega checks and the
-evidence are on [zone-battle-rules.md](../../docs/ghidra/functions/ps3-hdfury-eu/zone-battle-rules.md)
-(2048's functions: [zone-battle-rules.md](../../docs/ghidra/functions/vita-2048-eu-v104/zone-battle-rules.md)).
-The tuning is data: parse `Data\XML\DuelStats.xml` (HD `DATA00.PSARC`
-`/data/xml/duelstats.xml`, byte-identical on 2048), never transcribe it.
+Rules and evidence: [zone-battle-rules.md](../../docs/ghidra/functions/ps3-hdfury-eu/zone-battle-rules.md)
+(2048: [zone-battle-rules.md](../../docs/ghidra/functions/vita-2048-eu-v104/zone-battle-rules.md)).
+What the engine runs: [race-modes.md](../../docs/gameplay/race-modes.md#zone-battle) and the
+evidence page's "What this engine runs". The HUD: [hd-hud.md](../../docs/formats/hd-hud.md#zone-battle).
+
+The wire lane (2026-12-21, `zone-battle-wire`) landed `Mode::ZoneBattle`. It covers every rule
+row: passive gain, bar fill, BOOST and ABSORB, the barriers, fixed contact damage, death and
+respawn, the count-down and the win. It also landed the Racebox mode row, the 13 campaign cells
+on HD, Omega and 2048's Fury pack, the `Duel_HUD.xml` HUD, the barrier and shockwave models,
+and replay carriage of the cell target. Test: `zone_battle_ground_truth.rs`.
 
 ## Open
 
-**For lane 1c (wire), the rules in one list** (HD confidence; all but the
-damage rows match 2048):
+**Chosen, not measured (each named in code):**
+- the barrier's drop point (the craft's position) and its first 0.5 s;
+- the AI's spends: boost on a full bar, never absorb, bar multiplier 1;
+- a cell's target is its `NitroElim*` per rung (cell to `g_GameState+0xee` unread);
+- the BOOST/ABSORB bar's fill shape and the board's per-row bars.
 
-1. Zone gain: 0.1 zone every `SecondsPerZone * 0.1` s while thrust > 10 (85).
-2. Bar fill: `Score * cos((zone/target) * (1 - IncreaseAttackBarScale) * pi/2) * m` for
-   a passively crossed whole zone (perfect zone: voided if the craft boosted or took
-   any damage in that zone), perfect lap, barrel roll, zone pad; clamp 3500 (82). Which craft events set the three flag bits (`craft+0x6a64`
-   `0x200000`, `0x800000`, `0x4000000`) is not on that page: map them to our
-   existing perfect-lap, barrel-roll and pad events, and check each before trusting it.
-3. BOOST: any fill at or above `ZoneTriggerPercent` adds `frac^2 * MaxZoneIncrease`
-   and empties the bar; also drops a barrier when `frac >= LightBarrierTriggerPercent`
-   and steps the palette stage (85, barrier 80).
-4. ABSORB: energy `+frac * max`, shield for `ShieldTime` s, bar emptied (80).
-5. Barriers: a 16-entry swap-remove pool, `BarriersPerShip[ships]` per owner (oldest
-   consumed), no age limit; a sphere of `trigger_radius` 5 (Fury's race weapon table)
-   around the barrier; the first ship inside consumes it (owner immune for 0.5 s),
-   takes `slowdown_time` 1.0 s, `EnergyDamageBarrier` energy, `BarrierNitroBarDecrease`
-   bar, `LightBarrierPenalty[place]` zones; a shielded ship passes and the barrier stays.
-   AI drops and is hit as a human is (78-82).
-6. Damage replacement in this mode: wall 0.15, ship 0.1, barrier 40 (78).
-7. Death: `zone -= DeathPenalty[place]` floored at 0, bar emptied (82). Respawn energy
-   `RespawnInitialShield[place] * max` (80).
-8. Target count-down: after `target * SecondsPerZoneCountDown` s of racing, the
-   target drops by 1 every 5.0 s, floor 1 (85). Win: first racer whose zone reaches
-   the live target ends the race; standings by zone, ties by perfect zones (85).
-   This explains race 2's winner at 29.0 (70: race 2's GO clock is not pinned).
+**Not drawn or not wired, seen against `data/reference/hd-zone-battle/`:**
+- The palette grade per boost stage: the frames change palette after a boost (09). The stage
+  counter is `ZoneBattle::stage`. Ours keeps the circuit's own grade (`load/environment.rs`
+  loads the Zone grade for `Mode::Zone` only).
+- The Zone Battle hull look: the emissive outline craft of frames 04 to 09
+  (`nitro_emissive_outlines`, unread). Ours flies the team's ordinary hull.
+- ABSORB's hex shield material (`zonebattle_shield`, frame 11): ours shows the ordinary shield.
+- The HUD's four `<ImageModel>` effects (`zone_battle_hud_*.vex`: the trigger hex, the
+  full-bar rays) and the `AttackBar*End` caps.
+- The end-of-race board's ZONE and PERFECT columns (frame 19): the board takes the zone
+  standings' places, but its columns are the ordinary race's.
+- The Racebox `ZONE TARGET` row (frame 00, `FE_ZONE_TARGET`, the disc's `NitroTarget` slider
+  15 to 55 by 5). The Racebox races at the title's default 30.
+- Touch controls carry no BOOST or ABSORB button.
+- 2048's Zone pad and Turbo posts (`ZONE_Pads`, `ZONE_Land`) are gated on `Mode::Zone` in
+  `load/audio.rs`; whether mode 13 posts them on 2048 is unread.
+- The HD gantry boards for Zone Battle: `hd-gantry-zone-battle-detonator-boards-are-not-wired.md`.
 
-**Still unread.**
-
-- The barrier's first 0.5 s (spawn-in path `0x0013f290`) and where the slot's drop
-  point `slot+0xd0` sits relative to the craft. The pool, hit sphere (radius 5),
-  consumption, shield pass-through, lifetime and AI drops are read (evidence page,
-  "The barrier").
-- The global `0x009389b4` that gates the human barrier-hit bar loss (`0x0001c978`).
-
-- `craft+0x6960`: turns a wall hit into a barrier-sized hit.
-- The barrier's model and draw (`LightBarrierManager` names no model; Omega's
-  `lightbarrier_new.vex` pool of 16 is the lead), its size and its collision.
-- The `NitroElim*` triple (20/15/12 on a `NitroBattle` cell): not read by the rule
-  readers here; likely the cell's target. Read the cell-to-`g_GameState+0xee` path
-  before wiring it as the target.
-- On 2048: death, barrier hit, respawn, damage replacement and the drop function
-  were not re-read (the readers that were match HD field for field). On Omega: strings
-  and parser only.
-- The AI's bar use (`AttackPercentage`, `AbsorbPercentage`, `UseBarMinPercentage`,
-  HD's separate `aiduelstats.xml`): its own lane. Entry points are listed on the
-  evidence page, "Entry points for the AI lane".
-- `Zone_UpdateCraftClass` (`0x0006c600`) is Zone Battle's spend function; rename it
-  together with the comment in `crates/title/src/race/announcer.rs` and the five
-  docs that cite it.
-
-**What our engine has.** `oag_race::Mode` has no Zone Battle variant;
-`Mode::Other("NitroBattle")` is refused in `race_mode_for_cell`
-(`crates/game/src/campaign.rs`). `RaceStage::campaign_tier` needs a value arm for it
-(the medal is the place, `cell-medal-award.md`, confidence 70). The gantry boards
-are listed for Omega and 2048, not HD ([hd-gantry-zone-battle-detonator-boards-are-not-wired.md](../rendering/hd-gantry-zone-battle-detonator-boards-are-not-wired.md)).
-The hover rig's mask `0x206040` in `crates/hd/src/race.rs` already includes 13.
+**Still unread:**
+- `craft+0x6960`, which turns a wall hit into a barrier-sized hit.
+- The global `0x009389b4` that gates the human barrier-hit bar loss.
+- `Zone_UpdateCraftClass` (`0x0006c600`) is Zone Battle's spend function. Rename it together
+  with `crates/title/src/race/announcer.rs` and the five docs that cite it.
 
 ## Next Steps
 
-1. **Lane 1c, wire (opus).** `oag_race::Mode::ZoneBattle` with the rules above, the
-   tuning parsed from `DuelStats.xml` into `oag-tables`, the Racebox RACE TYPE row
-   and the 13 campaign cells per title. Bound by determinism (`oag-race`,
-   `oag-gameplay`). Acceptance: one HD Racebox race and one campaign cell to the
-   end, with tests that fail if the boost square, the count-down or the death
-   penalty is dropped.
-2. **AI bar lane (opus)**, after or beside 1c.
-3. **Capture (cheap).** Race 2's GO clock, or `g_GameState+0xee` past 245 s
-   of a live race, to lift the 29.0 reading; a watch on the zone during a
-   boost to lift the boost and gain rows past 90.
-
-## Shortest path per title
-
-1. **HD / Fury (origin).** The Racebox RACE TYPE row offers Zone Battle in the
-   original with no unlock (`rpcs3-capture.md`, "Zone Battle: the walk").
-2. **2048 (Fury pack, 13 cells).** Same 13 `NitroBattle` cells and the same law;
-   the stage wrap differs (to 1, not 0).
-3. **Omega.** Follows 2048's wiring (the 2026-12-14 ruling).
-
-Lane 2 comparison shots still need a craft pose per frame (none recorded in
-`data/reference/hd-zone-battle/`).
+1. **AI bar lane (opus).** The original's `AttackPercentage`/`AbsorbPercentage`/
+   `UseBarMinPercentage` and HD's `aiduelstats.xml` replace the full-bar rule in
+   `RaceSim::advance_zone_battle` (entry points on the evidence page).
+2. **Look lane.** Wire the grade per stage first: one Zone-family gate in
+   `load/environment.rs`, plus a stage feed. Then the hull and the shield material, then the
+   HUD models.
+3. **ZONE TARGET row.** Copy the `TARGET` row's plumbing: `score_targets` becomes a second
+   slider read off `NitroTarget`, then `Options::zone_battle_target`.
+4. **End board.** ZONE and PERFECT columns off `ZoneBattle::racers`.

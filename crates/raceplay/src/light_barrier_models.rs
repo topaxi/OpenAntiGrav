@@ -8,7 +8,7 @@
 //!
 //! **Chosen, not measured:** a barrier stands where it was dropped, facing the dropping craft's
 //! forward with its up (`oag_weapons::light_barrier`), and the shockwave takes the same pose
-//! (`docs/ghidra/functions/ps3-hdfury-eu/zone-battle-rules.md`, "Light Barriers").
+//! (`docs/ghidra/functions/ps3-hdfury-eu/zone-battle-rules.md`, "The barrier").
 
 use super::*;
 

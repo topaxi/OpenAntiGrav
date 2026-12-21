@@ -93,7 +93,7 @@ pub fn plan_cell(
 /// `ladder` (case-insensitively) races in it, where `plan_cell` would fall back.
 /// Wipeout Pure's `Vector` is the one case (`Title::race.speed_classes`); no
 /// other title's cells name a class outside the four but `Zone`, bar HD's
-/// `NitroBattle`, a mode name in the class slot that the mode refuses first
+/// `NitroBattle`, a mode name in the class slot of a mode that fixes its class
 /// (`campaign_cell_class_census_ground_truth`).
 ///
 /// # Errors
