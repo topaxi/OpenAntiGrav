@@ -14,9 +14,9 @@ the `trackZone` model ours draws, and only the road, the hills and the sky compa
 
 `Environment_Load` (`0x8102f5d8`) sets bit `0x1` on every mesh instance whose name contains `wohdtrack`,
 in any case. Those draw with the technique `ZoneTrack2048`, the rest with `ZoneScene2048`
-(the material files' technique table names that slot `ZoneMode2048`,
-[2048-material-params.md](../formats/2048-material-params.md), "The Zone screens")
-(`fc01_dummy.rcsmaterial`, fragment programs #35 and #33):
+(`fc01_dummy.rcsmaterial`, fragment programs #35 and #33; the file's technique table names the
+second slot `ZoneMode2048`,
+[2048-material-params.md](../formats/2048-material-params.md), "The Zone screens"):
 
 ```text
 u     = zoneGrowingTexture(uv * zoneGrowingTextureScale).r
