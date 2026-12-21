@@ -27,7 +27,6 @@ and the Racebox `ZONE TARGET` row.
 ## Open
 
 **Chosen, not measured (each named in code):**
-- the barrier's drop point (the craft's position) and its first 0.5 s;
 - the AI's spends: boost on a full bar, never absorb, bar multiplier 1;
 - a cell's target is its `NitroElim*` per rung (cell to `g_GameState+0xee` unread);
 - the BOOST/ABSORB bar's fill shape and the board's per-row bars.

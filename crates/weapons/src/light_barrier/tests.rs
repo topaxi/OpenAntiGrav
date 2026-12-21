@@ -134,3 +134,31 @@ fn an_unhit_barrier_never_expires() {
     }
     assert_eq!(pool.count, 1);
 }
+
+#[test]
+fn a_fresh_barrier_stands_behind_its_craft_and_follows_it_for_half_a_second() {
+    let mut pool = Pool::default();
+    let mut ships = field();
+    let forward = ships[0].physics.body.forward();
+    assert!(pool.drop_behind(0, &ships[0], 4));
+    let at = |pool: &Pool| pool.live()[0].position;
+    assert!((at(&pool) - (ships[0].physics.body.position - forward * DROP_BEHIND)).length() < 1e-4);
+    // Still young: it follows.
+    ships[0].physics.body.position += forward * 3.0;
+    pool.update(0.25);
+    pool.follow(&ships);
+    let behind = ships[0].physics.body.position - forward * DROP_BEHIND;
+    assert!(
+        (at(&pool) - behind).length() < 1e-4,
+        "{:?} != {behind:?}",
+        at(&pool)
+    );
+    // Past half a second: it stands.
+    pool.update(0.25);
+    ships[0].physics.body.position += forward * 50.0;
+    pool.follow(&ships);
+    assert!(
+        (at(&pool) - behind).length() < 1e-4,
+        "a barrier of 0.5 s stands"
+    );
+}

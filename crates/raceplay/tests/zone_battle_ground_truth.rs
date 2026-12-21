@@ -164,6 +164,21 @@ fn check_boost(loaded: &race::Loaded) {
     assert_eq!(after.rules.racers[0].bar, 0);
     assert_eq!(after.barriers.count, 1, "a barrier dropped");
     assert_eq!(after.barriers.barriers[0].owner, 0);
+    // 5.2 units behind the craft, following it for 0.5 s, then standing (measured on RPCS3).
+    let behind = |race: &race::Race| {
+        let body = race.core.sim.world.ships[0].physics.body;
+        body.position - body.forward() * oag_weapons::light_barrier::DROP_BEHIND
+    };
+    let gap =
+        |race: &race::Race| (field(race).barriers.barriers[0].position - behind(race)).length();
+    for _ in 0..20 {
+        race.tick(&PlayerInputs::none());
+    }
+    assert!(gap(&race) < 0.01, "follows at 5.2 behind: {}", gap(&race));
+    for _ in 0..40 {
+        race.tick(&PlayerInputs::none());
+    }
+    assert!(gap(&race) > 5.0, "stands after 0.5 s: {}", gap(&race));
 }
 
 /// ABSORB on Circle: energy `+frac * max`, the shield for `ShieldTime`.
@@ -229,6 +244,8 @@ fn check_barrier_hit(loaded: &race::Loaded) {
     let f = race.core.sim.world.zone_battle.as_mut().unwrap();
     f.barriers
         .drop_at(3, body.position, body.forward(), body.up(), 2);
+    // Past its follow, so it stands where it was put rather than behind slot 3.
+    f.barriers.barriers[0].age = oag_weapons::light_barrier::FOLLOW_SECONDS;
     f.energy[0] = max;
     race.tick(&PlayerInputs::none());
     let f = field(&race);

@@ -234,8 +234,10 @@ from `lightbarrier_new.vex`/`_shockwave.vex`. Tests:
 [zone_battle_ground_truth.rs](../../../../crates/raceplay/tests/zone_battle_ground_truth.rs)
 (one check per rule row, the captured numbers) and the crates' unit tests.
 
-Chosen, not measured (each named where it is coded): the barrier's drop point is the craft's
-position and its pose the craft's basis, with no spawn-in for the first 0.5 s; an AI craft boosts
+The barrier stands 5.2 units behind its craft along the craft's forward and follows it for
+0.5 s, then stands (`Pool::drop_behind`, `Pool::follow`; measured on RPCS3, 90:
+[rpcs3-capture.md](../../../reverse-engineering/rpcs3-capture.md), Zone Battle, "Fresh
+barrier"). Chosen, not measured (each named where it is coded): an AI craft boosts
 on a full bar and never absorbs, with bar multiplier 1; damage is seen as a drop in energy over a
 tick; the perfect lap is a completed lap with no damage; the barrel-roll award pays on the
 roll's arm; a campaign cell's target is its `NitroElim*` number for the rung (the HD cell screen
