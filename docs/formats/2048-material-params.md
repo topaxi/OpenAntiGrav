@@ -437,9 +437,11 @@ flags cut out by their alpha, rippling frame to frame. They are soft at that ran
 so a cell is 51 px. No original frame was obtained: Vita3K froze on the intro movie on three boots at a load average
 of about 35.
 
-**Omega: checked, applies, already wired.** Omega's builder gives every material the alpha lane
-([omega-status.md](omega-status.md), "The alpha lane"); its Park at the same pose draws cut-out flags, each showing
-the whole sheet because its flipbook is unwired ("The flipbook"). Its GCN programs are not read here.
+**Omega: ported.** Omega's builder gives every material the alpha lane already ([omega-status.md](omega-status.md),
+"The alpha lane"), so nothing in it changed; the test below holds its Park flags (alpha-tested there, on one shared
+`flags.gnf`) on that lane, and its Park at the same
+pose draws cut-out flags, each showing the whole sheet because its flipbook is unwired ("The flipbook"). Its GCN
+programs are not read here.
 
 **Test.** `psp2_twin_blend_ground_truth::parks_flags_cover_by_their_own_alpha` (dropping the flipbook arm of
 `vita_alpha_lane_slots` turns it red: 0 of 114 Feisar flag vertices on the alpha lane).
