@@ -71,7 +71,7 @@ was renamed in the Ghidra database either.
 | `0x00066320` | not named | 45 | Applies both helpers to a (view, projection) pair with a mode argument; the backdrop calls it with mode 1 (`0x000a6c10`, `0x000a77c4`) |
 | `0x0006abac` | `Render_FinishFrame` | 76 | The width controller (`cmplwi r31, 0x3eef` at `0x0006acd4`, levels at globals `+0xa8`, targets at `+0x28`); level reset when the target is under 1080 lines or `0x007a7c24` is set; in 3D video mode places the eye as `(0, 0 or 750, 1280, 720)` via `FUN_000685a0`. Direct callers: `FUN_00011c30` (scene update) and `0x0004cdd0`, `0x0004d518`, `0x0004d520` |
 | `0x00069aa8` | `Render_PresentFlip` | 66 | Outside 3D video mode just calls the flip with its flag; in it, fills the 34-line gap at y = 718 and flips; toggles the display-buffer index at globals `+0x3bc` |
-| `0x003ac704` | `Gcm_Flip` | 74 | Same on-time test as 02.00 (`< 29999` ticks); flag set: `FUN_00452a18` (swaps display buffers `+0x90`/`+0x94`), clear: `FUN_004527a0` (submits only) |
+| `0x003ac704` | `Gcm_Flip` | 78 | Same on-time test as 02.00 (`< 29999` ticks); flag set: `FUN_00452a18` (swaps display buffers `+0x90`/`+0x94`), clear: `FUN_004527a0` (submits only) |
 | `0x00368484` | `RenderManager_PrepareEye` | 60 | Reached through `0x0051caf4` from the present loop with (rm, 1) then (rm, 0), as 02.00's; stores its flag to eye state `+4` at `0x003686b0` through trampoline `0x00521c54` |
 
 ### Data
@@ -82,6 +82,7 @@ was renamed in the Ghidra database either.
 | `0x0075f10c` | `g_StereoBaseParams` | 72 | Three (a, b) pairs and a zero pair, see the function above; read only by the present loop |
 | `0x007a3388` | `g_StereoScaledParams` | 72 | Present-loop output, render globals `+0x608` |
 | `0x007a7c20` | `g_Stereo3dVideoMode` | 76 | Word, 1 after the `0x81` configure; tested by the present loop, `Render_FinishFrame`, `FUN_00069aa8` |
+| `0x01369838` | `g_GcmDevice` | 70 | Second-TOC slot `-0x3854`; `+0x98` the last flip number (stored by both `FUN_00452a18` and `FUN_004527a0`), `+0xa8` a 64-bit display-swap count (`FUN_00452a18` only). Read live: two flip numbers per swap in 3D |
 | `0x007a7c24` | `g_StereoEnabled` | 74 | Byte, 1 after the configure or when `3D Mode == "FE_ON"`; gates the two-eye branch and turns off the width throttle |
 
 ### Not found

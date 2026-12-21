@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd, omega]
 updated: 2026-12-21
-summary: "HD's eye law is read, 02.51's 3D Power and screen-size scaling included; per-eye pass split and 02.51 flips per frame unread"
+summary: "HD's eye law is read, 02.51's 3D Power and screen-size scaling included; 02.51 per-eye target and frame rate measured; per-eye pass split unread"
 size: XL (45)
 difficulty: hard (40)
 ---
@@ -55,19 +55,15 @@ Evidence and scores: `docs/rendering/stereo.md`; names:
   world-anchored sights project with the eye offset (74).
 - **Target**: 720p frame packing, `0x81`, two 1280x720 eyes (90); 02.51
   composites each eye as a 1280x720 rectangle, forces the 1080p width
-  throttle off (80) and flips in VSYNC mode (85). The scene target an eye draws
-  into (1280x1470 level-0 target or a 1280x720 surface) is unread.
+  throttle off (80) and flips in VSYNC mode (85). Measured on RPCS3: each eye's
+  scene target is 1280x720 (88), and the display swaps once per 3D frame
+  (two flip calls, one swap), so each eye runs at the game's frame rate (88).
 
 Still unread (measure; recipes in `docs/rendering/stereo.md`):
 
 - Which passes are shared and which per eye: shadow map, planar water
   reflection, probe blend, bloom and post. 02.00 `0x00325430` (called per eye
   from `FUN_000115b0`) and any reader of `Render_GetEyeIndex` (`0x003de290`).
-- Whether 02.51 swaps display buffers once per 3D frame or once per eye
-  (frame rate per eye): the flip and its flag are read
-  (`docs/rendering/stereo.md`, "Resolution and rate"); the count needs an
-  RPCS3 run of 02.51 in 3D with breakpoints on `FUN_00452a18` and
-  `FUN_00011c30`.
 - 02.51's mode-0 camera (`FUN_000f5d54`) is unidentified; wiring needs only
   modes 2 (race) and 1 (front end).
 - Omega imports `libSceHmd`; its VR path is not traced (callers of `sceHmd*`).

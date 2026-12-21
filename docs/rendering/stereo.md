@@ -33,8 +33,8 @@ Two builds matter, and they differ:
 | Shadows, water reflection, probes, bloom per eye or shared | unread; no pass reads the eye index, so all queued passes likely run per eye | 55 | 02.00, Ghidra; runtime count not obtained |
 | Per-eye output (02.51) | each eye composited as a 1280x720 rectangle of the packed buffer | 90 | 02.51, Ghidra; RPCS3 log |
 | Width throttle in 3D (02.51) | forced off | 80 | 02.51, Ghidra |
-| Per-eye scene target size (02.51) | unread: targets are built after the switch from the display buffer's size (1280x1470 in 3D), plus two 1280x720 surfaces | - | 02.51, Ghidra |
-| Flip (02.51) | VSYNC flip mode (`cellGcmSetFlipMode(2)`) set with the `0x81` mode; whether one flip covers both eyes is unread | 85 / - | 02.51, Ghidra; RPCS3 source |
+| Per-eye scene target (02.51) | 1280x720, as 2D 720p | 88 | 02.51, RPCS3 memory read |
+| Flip (02.51) | VSYNC flip mode (`cellGcmSetFlipMode(2)`) set with the `0x81` mode; one display swap per two flip calls, so both eyes run at the game's frame rate | 85 / 88 | 02.51, Ghidra; RPCS3 source and memory read |
 
 ## The switch
 
@@ -98,20 +98,20 @@ call above). What 02.51 renders into, read 2026-12-21:
   matters for a target of 1080 lines or more, so the scene targets need not be
   720 lines in 3D. 2D 1080p keeps the throttle
   ([scene-width-throttle](../ghidra/functions/ps3-hdfury-eu/scene-width-throttle.md)).
-- **The scene targets are built after the switch, at the display buffer's
-  size.** The boot function probes and switches to `0x81` at `0x0006bdd4`, then
+- **The scene targets are built after the switch.** The boot function probes and switches to `0x81` at `0x0006bdd4`, then
   at `0x0006bf34` tests the 3D-mode word: in 3D (`0x0006d3d0..0x0006d658`) it
   keeps the two display buffers at render globals `+0x3d0`/`+0x3d4` and creates
   two **1280x720** surfaces (`li r4,0x500; li r5,0x2d0` at `0x0006d510` and
   `0x0006d5b0`) at `+0x3b4`/`+0x3b8`; both paths then build the level-0 target
-  (`+0x28`) and its companions from the current display buffer's `+0x1c`/`+0x20`
-  (`0x0006bf50..0x0006bfc4`). The display buffers in 3D are `FUN_00018eb0`'s
-  1280x1470 surfaces, so the level-0 target may be 1280x1470 with each eye drawn
-  through a 1280x720 viewport, or the eye may draw into the 1280x720 surfaces.
-  **Unread**; recipe: in an RPCS3 02.51 3D run, read the width and height words
-  at `*(0x007a2da8) + 0x1c` and `+0x20` (level-0 target) and at
-  `*(0x007a3134) + 0x1c` (`+0x3b4`), and the surface block a frame dump shows
-  for the scene pass.
+  (`+0x28`) and its companions from a size block's `+0x1c`/`+0x20`
+  (`0x0006bf50..0x0006bfc4`); which block was not read statically.
+  **Measured: the level-0 scene target is 1280x720 (88).** RPCS3, 02.51 in
+  3D (see "Measured live" below), read at Main Menu: `*(0x007a2da8)` width
+  1280, height 720; the throttle ladder's next targets (`+0x2c`, `+0x30`) are
+  1260x720 and 1240x720 with the level held at 0; the two surfaces at
+  `+0x3b4`/`+0x3b8` are 1280x720 and the display buffers at `+0x3d0`/`+0x3d4`
+  are 1280x1470. So each eye's scene is drawn at 1280x720, the same as 2D
+  720p; it differs from 2D 1080p, which draws at 1300 to 1920 wide.
 - **Each eye is placed as a 1280x720 rectangle.** In 3D video mode
   (`*0x007a7c20 == 1`) the same function hands `FUN_000685a0` the rectangle
   `(0, y, 0x500, 0x2d0)` with `y = 0x2ee` (750, below the first eye and the
@@ -124,20 +124,26 @@ call above). What 02.51 renders into, read 2026-12-21:
   takes a flag: set, it swaps the display buffers (`FUN_00452a18`); clear, it
   only submits the command buffer (`FUN_004527a0`). The flag is the eye-state
   byte `+4`, which `RenderManager_PrepareEye`'s 02.51 counterpart
-  (`0x00368484`) stores from its second argument. **How many flips a 3D frame
-  makes is unread.** The direct calls to `Render_FinishFrame` are from
-  `FUN_00011c30` (the shared scene update, run with eye index -1, which can only
-  place y = 0) and three other sites (`0x0004cdd0`, `0x0004d518`,
-  `0x0004d520`); an indirect call from the flush or a job would not show in a
-  branch scan. Hypothesis (60): the present loop sets eye index 1 and flag 1
-  before the first eye's `PrepareEye`, and eye index 0 and flag 0 before the
-  second's, which are exactly the inputs that place the bottom eye and swap,
-  then place the top eye and submit; that would be one display swap per 3D
-  frame. Read recipe: an RPCS3 run of 02.51 in 3D with breakpoints on
-  `FUN_00452a18` (display swap), `FUN_00011c30` (frame) and `0x0006abac`
-  (reading the eye index at `0x0073bb34` at each hit), counting swaps per
-  frame; one per frame means each eye runs at the game's frame rate, one per
-  eye would halve it.
+  (`0x00368484`) stores from its second argument. **Measured: one display
+  swap per two flip calls (88).** Both paths store the flip number
+  (`Gcm_Flip`'s argument, the old one plus 1) to the GCM device block
+  `0x01369838 + 0x98`; the swap path also adds 1 to the 64-bit count at
+  `+0xa8` (`0x00452a40..0x00452a8c`). In 3D at Main Menu the flip number rose
+  105 and the swap count 52 over 5 s, then 225 and 112 over 10 s, two to one
+  in every 1 s sample. With the flag pattern above (first eye 1, second eye 0),
+  that is one swap per 3D frame: both eyes reach the display together, each at
+  the game's frame rate, and the second eye's flush only submits. Not checked
+  in a race (the present loop is the same path).
+
+**Measured live (2026-12-21).** RPCS3 0.0.42-19980, firmware 4.93, the 02.51
+update copied into a private `dev_hdd0/game/BCES00664`, `Video: Resolution
+1280x720`, `3D Display Enabled`, `3D Display Mode: Over-Under`, Null audio;
+memory read through `rpcs3-drive.py serve`'s socket with no pause and no GDB
+stub. The same read gave `0x007a7c20` = 1, `0x007a7c24` = 1, the eye state's
+screen width 531.31 mm (RPCS3's 24-inch default through
+`cellVideoOutGetScreenSize`, as predicted), and the scaled block equal to the
+base at the default `3D Power` (0.12, 0.5625, 0.01, 0.2, 0.01, 0.2, 0, 0),
+which is p = 1 and s = 1 in the law below.
 
 ## The two-eye loop (02.00)
 
