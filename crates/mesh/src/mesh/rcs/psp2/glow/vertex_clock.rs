@@ -49,6 +49,8 @@ const fn law(stems: &'static [&'static str], u: Rate, v: Rate) -> Law {
     }
 }
 
+// `mr_uvanim_em_glow` has the same law and is not listed: its one draw's picture is uniform
+// along the axis it moves (`docs/formats/2048-material-params.md`, "The vertex clocks").
 const LAWS: &[Law] = &[
     law(
         &[
@@ -63,7 +65,6 @@ const LAWS: &[Law] = &[
     law(
         &[
             "mr_uvanim_em_alpha",
-            "mr_uvanim_em_glow",
             "jd_uvanim_emissivealphamultiply",
         ],
         Rate::Of(U_OFFSET),

@@ -352,12 +352,4 @@ fn the_remaining_clocked_families_scroll_where_they_ship() {
             law: |p| ([p("U_offest_per_second"), p("V_offest_per_second")], 1.0),
         }],
     );
-    check_families(
-        ARCHIVE,
-        "data/art/published/DLC1/environments/Anulpha_Pass/track.rcsmodel",
-        &[Family {
-            stem: "mr_uvanim_em_glow",
-            law: |p| ([p("U_offest_per_second"), p("V_offest_per_second")], 1.0),
-        }],
-    );
 }

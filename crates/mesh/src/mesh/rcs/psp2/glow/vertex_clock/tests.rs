@@ -42,7 +42,6 @@ fn a_uniform_clock_takes_the_material_s_own_rates() {
     let two = [("U_offest_per_second", -1.0), ("V_offest_per_second", 0.5)];
     for stem in [
         "mr_uvanim_em_alpha",
-        "mr_uvanim_em_glow",
         "jd_uvanim_emissivealphamultiply",
     ] {
         assert_eq!(of(stem, &two), Some([-1.0, 0.5]), "{stem}");
@@ -101,6 +100,8 @@ fn a_time_scaler_scroll_carries_the_program_s_v_scale() {
 #[test]
 fn a_family_outside_the_table_a_missing_uniform_and_a_zero_rate_stay_still() {
     assert_eq!(of("cf_laserrail_cap", &[]), None);
+    let authored = [("U_offest_per_second", 1.0), ("V_offest_per_second", 1.0)];
+    assert_eq!(of("mr_uvanim_em_glow", &authored), None);
     assert_eq!(
         of("mr_uvanim_em_alpha", &[("U_offest_per_second", 1.0)]),
         None
