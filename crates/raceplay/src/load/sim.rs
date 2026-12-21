@@ -501,7 +501,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         options.mode,
         &mut report,
     );
-    let zone_battle = assets::load_zone_battle(
+    let zone_battle = super::zone_battle::load_zone_battle(
         craft_of(&mut craft, &mut archives),
         craft_title,
         options.mode,

@@ -326,6 +326,16 @@ impl Race {
 }
 
 impl crate::SimRace {
+    /// The places the results board, the HUD's place and a campaign medal read: a Zone Battle's
+    /// standings by zone, every other mode's [`Self::places`] by track position. The drivers keep
+    /// reading the track order.
+    #[must_use]
+    pub fn board_places(&self) -> [u8; oag_gameplay::MAX_SHIPS] {
+        self.sim
+            .zone_battle_places()
+            .unwrap_or_else(|| self.places())
+    }
+
     #[cfg(feature = "view")]
     /// What `slot`'s Zone Battle HUD shows ([`oag_hud::zone_battle`]); `None` off the mode.
     pub(crate) fn zone_battle_readout(
