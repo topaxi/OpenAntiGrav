@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-12-20
-summary: "ADR-0123 steps 1a, 1b and 2a landed (ADR-0127); Glow, Lighting and typed row handles open; 2b to 4 need a new yes"
+updated: 2026-12-21
+summary: "ADR-0123 steps 1a, 1b, 2a and 3 landed; Glow, Lighting, typed row handles, 2b and 4 open; Deck and S24 frame time unmeasured for 3"
 categories: [rendering, tooling]
 kind: debt
 ---
@@ -81,6 +81,41 @@ ahead of the "not yet" on open choice 2:
   table by integer, and the race's seven `PROGRAM_` files are 2b's); `Model` holds rows, not
   `Material`s, so a second backend needs `Model` to hold them first (step 3 or later).
 
+**3 landed (2026-12-21), ADR-0123 decision 1's line for a view**, branch `viewpass-3`:
+
+- `ViewPass` (`crates/raceplay/src/scene/view_pass.rs`) holds no wgpu type and borrows nothing (no
+  lifetime; `owned::<ViewPass>()` is a compile-time check in `record.rs`, and
+  `plan::tests::the_view_pass_file_names_no_gpu_type` reads the file for `wgpu`). Its draws are
+  `Draw` values; a drawable is a `DrawId { pool, index }` (`draw_ids.rs`), looked up by the
+  `Recorder`'s `Drawables`, a table of slices `Scene::draw_pools` builds per frame. A pool with
+  nothing at an id is skipped by the recorder, so the decision names a draw without asking the pool.
+- What was in the way, each turned: the target view and the timestamps go in `PassTarget`, and come
+  back in `ViewHandles` beside the pass; `EffectsDrawn` is split into plain counts (`EffectsDrawn`, in
+  the pass) and the `Drawer` clones (`EffectDrawers`, in `ViewHandles`); the ghost's hull is
+  `GhostDraw { slot, batches, fade }`, the recorder builds the `Hull` from `ships[slot]`
+  (`Drawable::ghost_batches`, `ghost_hull`); `&Drawable` is a `DrawId`. **`Interleave::draw` needed no
+  change:** the pass holds only `flare_keys: Vec<u32>`, and the callback is made inside
+  `Recorder::draw_track` from the exhaust drawer, so it was already on the recorder's side (the thread
+  lagged the code).
+- The decision is `plan::plan_draws`, a function of a `Race`, a `Roster` (which hull bounds, wrecks,
+  flares, plumes and shells the scene holds) and `Live` (how many of each weapon the uploads wrote), so
+  a test lists a view's draws with no device: `plan::tests` (fixture race, runs everywhere) and
+  `pulse_and_hd_lists_differ_only_in_the_ribbons` (Pulse and HD off the discs). Eight `draw_*` helpers in
+  `wreck`, `zone_end`, `ship_debris`, `shine`, `absorb_*`, `weapon_models` and `frame/beam` moved into it.
+- `prepare_view` takes a `PassTarget` and returns `(ViewPass, ViewHandles)`; its
+  `too_many_arguments` allow is gone (`check-too-many-args`: 166 exemptions to 165).
+- **`check-wgpu-reach` did not fall for `oag-raceplay` (795 before and after).** The handles and the
+  recorder are still in `oag-raceplay`; the count falls when the recorder moves behind a backend
+  crate (steps 5 to 8), not here.
+- Not built, as briefed: `ViewPlan` fields past what `ViewPass` needed (`projection`, `view`, `lighting`,
+  `writes`/`reads` are still the pass's own scalars and the scene's targets), `FramePlan`, `Backend`.
+- **Not measured: frame time on the Deck and the S24.** Deck (AppImages of `main` and the branch, same
+  recipe as step 1b; read `cpu_us` of the split case, `record_us` is the whole call):
+  `OAG_RENDER_BENCH_RACE=hd-new ./OpenAntiGrav.AppImage IMAGE --race --mode single_race --seed 1 --autopilot
+  --no-audio --size 1920x1080 --players 2 --split-cut vertical --ticks 3000 --screenshot out.png`, old and
+  new in turn, three each, at 1280x800, 1920x1080 and 3840x2160. S24: the in-game benchmark
+  (`docs/tools/in-game-benchmark.md`) on the old and the new build, three runs each.
+
 Each is one lane. Every lane proves stills at `compare -metric AE` 0 and no frame time lost on the
 Steam Deck and the S24 (ADR, decision 4). Numbers in brackets are confidence.
 
@@ -97,9 +132,7 @@ Steam Deck and the S24 (ADR, decision 4). Numbers in brackets are confidence.
    `PROGRAM_` constants private to the lowering; seven files of `oag-raceplay` look rows up by them
    (`drawable/program_glow.rs`, `detonator_look.rs`, `load/roster.rs`, four under `scene/`) and need a
    typed handle.
-5. **3, size M (45), medium (45).** `ViewPass` without wgpu (`crates/raceplay/src/scene/record.rs`).
-   In the way: the target view, the timestamps, `&Drawable`, `EffectsDrawn`, the ghost's hull and
-   `Interleave::draw`. Measure `render_viewports` CPU, pinned and interleaved.
+5. ~~**3, size M (45), medium (45).**~~ Landed (2026-12-21), see "3 landed" below.
 6. **4, size L (45), medium (50). Weakest case, last.** One pipeline description for `oag-fx`'s 14
    sites; `beam::Style` is the closest start.
 
