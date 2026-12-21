@@ -182,3 +182,55 @@ fn a_2048_races_sounds_carry_their_cues_group() {
         );
     }
 }
+
+/// Each cue's group byte across the race banks, streamed speech included: the census the
+/// doc page's table is read from.
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn every_2048_race_bank_files_its_cues_in_the_authored_groups() {
+    let Some(root) = oag_testdata::exact(SOURCE) else {
+        return;
+    };
+    let mut archives = oag_2048::open(&root.display().to_string()).expect("open 2048");
+    let mut census = Vec::new();
+    for bank_name in [
+        "Ship_NGP",
+        "Ship_NGP_Zone",
+        "shipHD",
+        "Weapons_NGP",
+        "speech",
+        "speech_zone_NGP",
+        "Speech_NGP",
+        "frontend",
+        "crowd_NGP",
+        "generaltrack",
+    ] {
+        let path = format!(r"Data\audio\sound\{bank_name}.bnk");
+        let blob = archives.read_name(&path).expect("the bank reads");
+        let bank = oag_formats::sblk::Bank::parse(&blob)
+            .or_else(|_| oag_formats::sblk::Bank::parse_streams(&blob))
+            .expect("the bank parses");
+        let mut counts = std::collections::BTreeMap::<u8, usize>::new();
+        for cue in bank.cues() {
+            *counts.entry(cue.group).or_default() += 1;
+        }
+        println!("{bank_name}: {counts:?}");
+        census.push((bank_name, counts.into_keys().collect::<Vec<_>>()));
+    }
+    let expected: [(&str, &[u8]); 10] = [
+        ("Ship_NGP", &[0, 6, 8, 9, 12]),
+        ("Ship_NGP_Zone", &[0, 3, 4, 8, 9, 12]),
+        ("shipHD", &[0, 3, 4, 8, 9, 12]),
+        ("Weapons_NGP", &[0, 4, 5, 6, 7, 11]),
+        ("speech", &[3, 11]),
+        ("speech_zone_NGP", &[0, 3]),
+        ("Speech_NGP", &[3, 15]),
+        ("frontend", &[16]),
+        ("crowd_NGP", &[12]),
+        ("generaltrack", &[10]),
+    ];
+    for ((name, found), (want_name, want)) in census.iter().zip(expected) {
+        assert_eq!(*name, want_name);
+        assert_eq!(found, want, "{name}");
+    }
+}
