@@ -231,9 +231,7 @@ pub(super) fn build(
         Vec::new()
     };
     let served: Vec<u32> = adverts.iter().map(|card| card.slot).collect();
-    if matches!(mode, Mode::Zone | Mode::ZoneBattle)
-        && gantry_card.is_some()
-        && served.contains(&8)
+    if matches!(mode, Mode::Zone | Mode::ZoneBattle) && gantry_card.is_some() && served.contains(&8)
     {
         let (exempted, skipped) =
             oag_render::gantry::exempt_served_placeholders_from_zone(track_model, &[8]);
