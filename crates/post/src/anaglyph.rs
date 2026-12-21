@@ -1,23 +1,27 @@
 //! Stereo 3D's anaglyph output: the left eye keeps its red, the right eye's green and blue are
 //! drawn over it (ADR-0129 decision 4, "Anaglyph": ours, chosen; HD 02.00's developer anaglyph
-//! mix is unread). No target of its own: the left eye's picture becomes the anaglyph.
+//! mix is unread). The left eye's picture becomes the anaglyph; the right eye is drawn into a
+//! target the pass keeps, its twin.
 
 /// The pass, built once for the format both eyes are drawn in.
 #[derive(Debug)]
 pub struct Anaglyph {
     pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
+    right: Option<Eye>,
 }
+
+/// An eye's target and its view.
+pub type Eye = (wgpu::Texture, wgpu::TextureView);
 
 impl Anaglyph {
     #[must_use]
     pub fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("anaglyph"),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!(concat!(env!("OUT_DIR"), "/anaglyph.wgsl")).into(),
-            ),
-        });
+        let shader = crate::pass::shader(
+            device,
+            "anaglyph",
+            include_str!(concat!(env!("OUT_DIR"), "/anaglyph.wgsl")),
+        );
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("anaglyph"),
             entries: &[crate::pass::texture_entry(
@@ -42,7 +46,51 @@ impl Anaglyph {
             "fs_main",
             target,
         );
-        Self { pipeline, layout }
+        Self {
+            pipeline,
+            layout,
+            right: None,
+        }
+    }
+
+    /// The right eye's target, `left`'s twin (its size, format and use), made again when
+    /// `left` changes.
+    pub fn right_eye(&mut self, device: &wgpu::Device, left: &wgpu::Texture) -> &wgpu::TextureView {
+        let stale = self.right.as_ref().is_none_or(|(texture, _)| {
+            (
+                texture.size(),
+                texture.format(),
+                texture.usage(),
+                texture.sample_count(),
+            ) != (
+                left.size(),
+                left.format(),
+                left.usage(),
+                left.sample_count(),
+            )
+        });
+        if stale {
+            let texture = device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("right eye"),
+                size: left.size(),
+                mip_level_count: left.mip_level_count(),
+                sample_count: left.sample_count(),
+                dimension: left.dimension(),
+                format: left.format(),
+                usage: left.usage(),
+                view_formats: &[],
+                texture_binding_view_dimension: None,
+            });
+            let view = texture.create_view(&Default::default());
+            self.right = Some((texture, view));
+        }
+        &self.right.as_ref().expect("made above").1
+    }
+
+    /// The right eye's target and its view as [`Self::right_eye`] last made them.
+    #[must_use]
+    pub fn right(&self) -> Option<&Eye> {
+        self.right.as_ref()
     }
 
     /// Lays `right`'s green and blue over `left`, over the whole of `size`; `left`'s red stays.

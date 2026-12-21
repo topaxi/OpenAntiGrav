@@ -439,12 +439,11 @@ impl Zoom {
         format: wgpu::TextureFormat,
         ring_writes: wgpu::ColorWrites,
     ) -> Result<Self> {
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("hd zoom"),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!(concat!(env!("OUT_DIR"), "/hd_zoom.wgsl")).into(),
-            ),
-        });
+        let shader = crate::pass::shader(
+            device,
+            "hd zoom",
+            include_str!(concat!(env!("OUT_DIR"), "/hd_zoom.wgsl")),
+        );
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("hd zoom"),
             entries: &[

@@ -183,12 +183,11 @@ impl Fsr1 {
     /// Propagates a shader that will not compile, which is a build-time mistake
     /// rather than anything a player can cause.
     pub fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Result<Self> {
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("fsr1"),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!(concat!(env!("OUT_DIR"), "/fsr1.wgsl")).into(),
-            ),
-        });
+        let shader = crate::pass::shader(
+            device,
+            "fsr1",
+            include_str!(concat!(env!("OUT_DIR"), "/fsr1.wgsl")),
+        );
 
         let layout = super::fullscreen_layout(device, "fsr1");
 

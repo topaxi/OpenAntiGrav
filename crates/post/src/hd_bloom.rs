@@ -549,12 +549,11 @@ impl Chain {
         params: Params,
         glow: Glow,
     ) -> Result<Self> {
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("hd bloom"),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!(concat!(env!("OUT_DIR"), "/hd_bloom.wgsl")).into(),
-            ),
-        });
+        let shader = crate::pass::shader(
+            device,
+            "hd bloom",
+            include_str!(concat!(env!("OUT_DIR"), "/hd_bloom.wgsl")),
+        );
         // The fullscreen triple at 0..2, then the two extra source textures
         // this pass alone reads - so it composes the entries rather than
         // calling `fullscreen_layout`, which stops at binding 2.

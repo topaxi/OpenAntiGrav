@@ -801,7 +801,7 @@ pub fn capture(
 
     oag_assets::load_trace::end_phase();
     oag_assets::load_trace::finish();
-    let target_desc = wgpu::TextureDescriptor {
+    let target = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("race capture"),
         size: wgpu::Extent3d {
             width,
@@ -821,8 +821,7 @@ pub fn capture(
             | wgpu::TextureUsages::TEXTURE_BINDING,
         view_formats: &[],
         texture_binding_view_dimension: None,
-    };
-    let target = device.create_texture(&target_desc);
+    });
     let surface = target.create_view(&wgpu::TextureViewDescriptor::default());
     // Where the scene is drawn. Presented, that is an offscreen target at the
     // render scale which the blit later stretches into the aspect rectangle -
@@ -848,7 +847,7 @@ pub fn capture(
     let views = (race.view_state().viewport_count(), race.windowed());
     let eyes = crate::stereo::from_env(title_name, title.looks.stereo, views)
         .filter(|_| presented.is_none() && accumulated.is_none())
-        .map(|on| stereo::Eyes::new(on, device.create_texture(&target_desc), gpu));
+        .map(stereo::Shots::new);
 
     let encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("race capture"),
@@ -1137,10 +1136,11 @@ pub fn capture(
     let mut shared_work = false;
     for (shot, window) in windows.into_iter().enumerate() {
         // A stereo shot's second picture is the right eye.
-        let (target, view) = match &eyes {
-            Some(eyes) if shot == 1 => (&eyes.right_target, &eyes.right_view),
-            _ => (&target, &view),
-        };
+        let right = eyes
+            .as_ref()
+            .filter(|_| shot == 1)
+            .map(stereo::Shots::right);
+        let (target, view) = right.as_ref().map_or((&target, &view), |(t, v)| (t, v));
         // The frame's work as the session's frame loop holds it, so a capture draws what a
         // player sees whatever a split does with its submissions.
         let frame_work = oag_gpu::split_finish::Frame::begin();
@@ -1476,7 +1476,7 @@ pub fn capture(
         // `shot_meta::encode` makes the frame opaque (the alpha is the bloom mask).
         oag_mesh_render::capture::dump_glow_mask_if_asked(width, height, &pixels)?;
         let path = match eyes {
-            Some(_) => stereo::Eyes::eye_path(&options.path, shot),
+            Some(_) => stereo::Shots::eye_path(&options.path, shot),
             None => window_path(&options.path, window),
         };
         shot_facts.write(&path, (width, height), &pixels, &race, &adapter.get_info())?;

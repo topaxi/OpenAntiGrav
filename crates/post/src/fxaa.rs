@@ -117,12 +117,11 @@ impl Fxaa {
     /// Propagates a shader that will not compile, which is a build-time
     /// mistake rather than anything a player can cause.
     pub fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Result<Self> {
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("fxaa"),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!(concat!(env!("OUT_DIR"), "/fxaa.wgsl")).into(),
-            ),
-        });
+        let shader = crate::pass::shader(
+            device,
+            "fxaa",
+            include_str!(concat!(env!("OUT_DIR"), "/fxaa.wgsl")),
+        );
 
         let layout = super::fullscreen_layout(device, "fxaa");
 
