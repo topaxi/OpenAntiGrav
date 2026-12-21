@@ -260,6 +260,10 @@
   race, `N` views of it (layout for 1 to 8, a chase camera per view, one scene draw
   per view). Layout and the camera rig are chosen, not measured; HUD hidden while
   split.
+- [Stereo 3D](stereo.md) - **measured** 2026-12-21, not built: HD/Fury 02.51 outputs
+  720p frame packing; parallel eyes with a projection image shift, the scene
+  update shared, the draw list rebuilt per eye, HUD at zero parallax. Per-eye
+  pass split, `3D Power` and frame rate unread.
 - [Multi-window local play](multi-window.md) - **first cut** 2026-10-14: `--windows N` and
   `--window-seats 4,2v`, one process, one race, the people dealt across OS windows; a window holds a
   list of seats (one is a whole-screen view, several are cut up like a split screen), on one shared

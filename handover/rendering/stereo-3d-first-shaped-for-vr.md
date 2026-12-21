@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [hd, omega]
-updated: 2026-10-13
-summary: "Build the multi-view camera and anaglyph output first, then side-by-side packing; five VR-ready design constraints"
+updated: 2026-12-21
+summary: "HD's eye law is read (parallel eyes, projection shift, HUD at zero parallax, 720p frame packing); per-eye pass split unread"
 size: XL (45)
 difficulty: hard (40)
 ---
@@ -26,12 +26,41 @@ included, behind the opt-in rule for later-title features on earlier titles.
 | | HD/Fury stereo 3D (PS3, 3D TV) | Omega VR (PS4, PSVR) |
 | --- | --- | --- |
 | View source | The game camera, offset per eye | Head-tracked eye poses |
-| Projection | Symmetric, with a convergence distance | Asymmetric (off-axis) per eye, from the runtime |
-| Output | Frame-packed stereo to the TV | Per-eye images, lens warp and reprojection by the headset's runtime |
+| Projection | Parallel eyes plus a projection image shift (measured 2026-12-21, below) | Asymmetric (off-axis) per eye, from the runtime |
+| Output | 720p frame packing, two 1280x720 eyes (measured) | Per-eye images, lens warp and reprojection by the headset's runtime |
 | Rate | The display's | 90-120 Hz, low latency |
 | Comfort | Depth strength, HUD depth | Horizon lock against roll, cockpit view, HUD in the world |
 
-That table is general knowledge of how the two shipped, not a measurement.
+The HD column's projection and output rows are measured (next section); the rest is general knowledge, not a measurement.
+
+## HD/Fury measured (2026-12-21)
+
+Evidence and scores: `docs/rendering/stereo.md`; names:
+`docs/ghidra/functions/ps3-hdfury-eu/stereo.md`. What step 5's `FramePlan`
+(ADR-0123) must carry for two eyes:
+
+- **Shared pre-pass**: the scene update runs once per frame, before both eyes (74).
+- **Per-eye views**: each eye rebuilds and flushes the whole draw list (74).
+  The second eye runs with the game paused, so nothing advances twice.
+- **Per-eye projection**: view translation += `+-A` along the camera's right
+  axis, projection `m02` = `+-B`: an asymmetric frustum, not toe-in (74).
+  02.00 defaults A = 0.1, B = 0.045 (80); 02.51 at `3D Power 100%` shows about
+  51 px of 1280 far-field disparity (B near 0.040, derived, 60). Eye order is a
+  setting in 02.00.
+- **HUD depth**: flat HUD and front-end text at zero parallax (85);
+  world-anchored sights project with the eye offset (74).
+- **Target**: 720p frame packing, `0x81`, two 1280x720 eyes (90).
+
+Still unread (measure; recipes in `docs/rendering/stereo.md`):
+
+- Which passes are shared and which per eye: shadow map, planar water
+  reflection, probe blend, bloom and post. 02.00 `0x00325430` (called per eye
+  from `FUN_000115b0`) and any reader of `Render_GetEyeIndex` (`0x003de290`).
+- How 02.51's `3D Power` scales A and B, its per-eye scene resolution and its
+  frame rate: needs `/hdfury/EBOOT-ps3-hdfury-eu-0251` open in Ghidra; start at
+  the `0x81` configure caller (LR `0x000198f4`) and the present loop's 02.51
+  counterpart (`docs/ghidra/functions/ps3-hdfury-eu/update-0251.md`).
+- Omega imports `libSceHmd`; its VR path is not traced (callers of `sceHmd*`).
 
 ## Open
 
@@ -81,7 +110,7 @@ in their executables and front-end data.
    day; testable on any screen.
 2. Side-by-side and top-bottom packing for 3D TVs and a settings entry, with a
    `string_id` for each new menu row. An hour or two on top of step 1.
-3. RE pass on HD/Fury's stereo settings and Omega's VR settings, so the
-   defaults are the originals' rather than chosen. Half a day each for a census.
+3. RE pass on Omega's VR settings, and the HD reads still listed above; HD's
+   eye law and defaults are read (2026-12-21).
 4. VR through OpenXR: render interpolation (constraint 5, landed), runtime submission,
    comfort camera. A week or more; needs a headset to verify.

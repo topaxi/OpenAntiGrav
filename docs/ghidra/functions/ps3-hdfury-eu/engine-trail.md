@@ -167,7 +167,8 @@ on the respawn.
   render calls; that loop is `Game_PresentLoop` (confidence 65, `_q`): it
   calls `cellSysutilCheckCallback` once per iteration - the call a PS3 title
   must make once per frame - runs a mirrored two-pass draw sequence for the
-  stereo path, and loops until an exit flag. The context's `+0xc0`/`+0xc4`
+  stereo path, and loops until an exit flag (the stereo branch is read on
+  [stereo](stereo.md), 2026-12-21). The context's `+0xc0`/`+0xc4`
   carry the **same monotonically increasing seconds value** - read live at
   nine pauses across one session it marched 48.97 to 119.37, advancing at
   game-time rate, one global value while the eight trails' `+0x1210` phase

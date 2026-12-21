@@ -256,6 +256,9 @@ for `proj` (`RadioHead2_Update` copies them to the block `RadioHead2_Upload` rea
 at `+0x10` and `+0x50`; the parameter order there is `worldView`, `proj`,
 `particleColour`, `spriteSizeMultiplier`, then the seven float4s).
 
+> 2026-12-21: named `Stereo_ApplyEyeOffset` (74) on [stereo](stereo.md); the
+> two floats are the stereo eye shifts, 0 and 0 because the present loop runs mono.
+
 ## `RadioHead2` - what a static path draws
 
 Mode 2 draws the current cloud as **quads** (the mode's bit in `PointCloud_Submit`'s
