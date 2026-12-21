@@ -8,7 +8,7 @@ use oag_race::Mode;
 /// Whether the race reads `regenerate_health` at all. The executable's reader stores `0` in the
 /// Zone family (`GameMode_IsZoneFamily`, `0x810018d4`: Zone, Nitro Battle, Detonator).
 pub(crate) fn mode_regenerates(mode: Mode) -> bool {
-    !matches!(mode, Mode::Zone | Mode::Detonator)
+    !matches!(mode, Mode::Zone | Mode::Detonator | Mode::ZoneBattle)
 }
 
 impl RaceSim {

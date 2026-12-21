@@ -78,6 +78,10 @@ fn the_zone_family_reads_no_regeneration() {
         pool_after_a_second(Mode::Zone, 5.0),
         pool_after_a_second(Mode::Zone, 0.0)
     );
+    for mode in [Mode::Zone, Mode::Detonator, Mode::ZoneBattle] {
+        assert!(!crate::weapons::regeneration::mode_regenerates(mode), "{mode:?}");
+    }
+    assert!(crate::weapons::regeneration::mode_regenerates(Mode::SingleRace));
 }
 
 #[test]
