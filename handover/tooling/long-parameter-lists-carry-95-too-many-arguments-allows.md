@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-12-21
-summary: "164 too_many_arguments exemptions left (`just check-too-many-args`); the scene render chain and RaceStage::warm_up are done; next split_record, behind_glass, weapon_models, then Stage::race"
+summary: "164 too_many_arguments exemptions left; the scene chain and warm_up are done; next split_record, behind_glass, weapon_models"
 size: L (35)
 difficulty: medium (35)
 kind: debt
