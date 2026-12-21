@@ -411,3 +411,19 @@ fn a_wait_on_the_races_own_state_needs_no_pace_and_one_on_a_worker_does() {
     assert!(!waits("replay=playing"));
     assert!(!waits_on_the_race_alone(&[]));
 }
+
+#[test]
+fn a_counter_that_stepped_past_the_tick_still_satisfies_at_least() {
+    let script = Script::parse("until sim_tick>=600").expect("parses");
+    let Step::Until { conds, .. } = &script.steps[0].1 else {
+        panic!("an until step");
+    };
+    let held = |tick: &str| conds[0].holds(&[tick.to_string()]);
+    assert!(!held("599"));
+    assert!(held("600"));
+    assert!(held("602"));
+    assert!(!conds[0].holds(&[]));
+    assert_eq!(conds[0].to_string(), "sim_tick>=600");
+    assert!(waits_on_the_race_alone(conds));
+    assert!(Script::parse("until stage>=race").is_err());
+}

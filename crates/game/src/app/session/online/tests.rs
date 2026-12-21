@@ -54,6 +54,7 @@ mod hosting {
             ),
             parted: None,
             withdrawn: false,
+            leaving: None,
             families: Default::default(),
             lobby_way: None,
             through: None,
@@ -473,6 +474,14 @@ mod hosting {
         online.leave_room();
         assert!(matches!(sent(&mut server)[..], [Message::Leave]));
         assert!(!online.withdrawn);
+        // The lobby's answer is a round trip away: the frames until then still read the room,
+        // as does a snapshot it sent before it got the `Leave`. A second one is refused as
+        // "you are not in a room", on the player's screen.
+        online.leave_orphaned_room();
+        server.send_lobby(&room());
+        online.lobby.as_mut().expect("a lobby").poll().expect("up");
+        online.leave_orphaned_room();
+        assert!(sent(&mut server).is_empty());
     }
 
     /// A room on `track` as `ada`, not the owner, reads it.

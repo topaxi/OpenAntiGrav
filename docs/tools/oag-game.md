@@ -277,7 +277,7 @@ by 0.04 of the width against a 0.01 tolerance.
 | `lose-device` | Destroy the GPU device, as a driver reset would. The run ends with an error naming the loss, after the session saved what it could ([device loss](../architecture/device-loss.md)); the `--script` flag takes the same entry as `SECONDS:lose-device`. |
 | `quit` | End the run. Reaching the end of the script does too. |
 
-Conditions are `key=value` or `key!=value`, case-insensitive: `stage` (`launcher`, `loading`,
+Conditions are `key=value`, `key!=value` or `key>=number` (a number at least that large: a wait on `sim_tick` in a networked race needs it, because a client that falls behind steps several ticks in one frame and never reports the exact one), case-insensitive: `stage` (`launcher`, `loading`,
 `frontend`, `menu`, `race`), `frontend` (the disc's state name), `page` (the menu page, under
 whatever is open over it; `launcher-cards` or `launcher-list` on `stage=launcher`), `screen` (`page`, `picker`, `campaign`, `prompt`, `launcher`, ...), `screen.id`
 (the page id, or `track-select`/`ship-select`; on a `prompt`, what it is for: `rejoinrace` for the online REJOIN RACE offer, `hostnotice` for HOST GAME's address notice, `online` for a lobby question), `screen.help` (`open` or `closed`, on a selection screen that authors a Help), `screen.preview` (the entry whose preview mesh a selection screen is drawing, `none` while it draws none) and `screen.partner_preview` (the same for the second half of the shared two-person ship page), `title`, `focus` (the focused row's id, setting

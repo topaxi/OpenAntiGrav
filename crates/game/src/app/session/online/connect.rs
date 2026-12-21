@@ -43,6 +43,7 @@ impl Session {
             hosting: None,
             parted: None,
             withdrawn: false,
+            leaving: None,
             families: host::Families::default(),
             lobby_way: None,
             through: None,
@@ -282,6 +283,7 @@ impl Session {
         // A lobby already joined is left, with its page.
         online.lobby = None;
         online.hosting = None;
+        online.leaving = None;
         online.address.clone_from(&addr);
         let trust = self.lobby.trust(&hash);
         let edition = self.online_edition();
