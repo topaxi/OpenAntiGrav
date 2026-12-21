@@ -83,3 +83,16 @@ environment (`0`/`1`).
 - `targetObj`'s own type (`*(param_2+iVar5+0x134)`, checkpoint-indexed) - it
   gets a `+0x21c` write, `+0x200`/`+0x4` flag and pointer writes, but nothing
   here names the struct.
+
+## 2026-12-21 correction: this is Zone Battle's bar spend, not Zone mode's ladder
+
+Both callers are Zone Battle managers (`ZoneBattle_UpdateRacing` `0x0006d958`
+for `SPNitro`, `0x0003f6d8` for `MPNitro`), and `zoneState` is the Zone Battle
+state at `rm+0x2dd8` (SP) or `rm+0x34f8` (MP). Read against the `DuelStats`
+tuning block at `zoneState+0x154`, step 1's ratio is the bar (`+0x54+i*4`) over
+`MaxZoneAttackBarLevel` (`+0x31c`), `+0x334` is `ZoneTriggerPercent`, the
+first branch is ABSORB and the second BOOST (`zone += frac^2 * MaxZoneIncrease`,
+`+0x338`), and the `0`-`14` counter at `+0x24` is the per-viewport stage
+(`rm+0x2dfc`). Full law and evidence:
+[zone-battle-rules.md](zone-battle-rules.md). The name is kept until a pass
+renames it together with the code comment that cites it.

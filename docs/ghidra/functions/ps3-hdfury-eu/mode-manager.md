@@ -166,6 +166,16 @@ for mode `6`, and builds exactly one (`LightBarrierManager`, not a weapon)
 for modes `0xd` and `0x15` - consistent with `6` being single-player Zone and
 `0xd`/`0x15` a Zone Battle pair, but it does not assign which id is which.
 
+**Settled 2026-12-21: `0xd` (13) is single-player Zone Battle, `6` is Zone.**
+A live `TTY.log` printed `BackendRoot has g_GameState.GetMode()==13` for the
+Racebox's ZONE BATTLE row and `==6` for ZONE
+([rpcs3-capture.md](../../../reverse-engineering/rpcs3-capture.md), "Single
+Player", and "Zone Battle: the walk, the buttons and what a race shows").
+The code agrees: `SPNitro`'s rules run on mode `0xd` and `MPNitro`'s on `0x15`
+([zone-battle-rules.md](zone-battle-rules.md): the death penalty branches on
+`mode == 0xd` at `0x000e2170` and on `0x15` at `0x000e29e8`). So "unassigned"
+above is superseded: `0x15` is the multiplayer Zone Battle id. Confidence 88.
+
 ## Two ways this differs from RaceManager
 
 **There is no intermediate multiplayer base.** All five `MP*` mode managers call
