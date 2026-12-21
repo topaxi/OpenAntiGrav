@@ -127,8 +127,8 @@ after its ticks. PS3 layers keep their first waveform, unread here. Pinned by
 `sfx::xfade::tests::a_paired_layer_plays_both_voices_each_on_its_own_side`.
 
 Offline, a seeded 60 s Zone event (`--event "2048 - Event 3-2" --autopilot --seed 1`) before and
-after: left RMS 0.2015 to 0.2049, right 0.2084 to 0.2083, peak 0.950 both (the limiter's ceiling),
-deepest limiter gain 0.449 to 0.441, limited frames 285,688 to 315,608 of 2,880,000. Not heard
+after: left RMS 0.2015 to 0.2049, right 0.2084 to 0.2084, peak 0.950 both (the limiter's ceiling),
+deepest limiter gain 0.449 to 0.441, limited frames 285,688 to 323,923 of 2,880,000. Not heard
 against a running original.
 
 **Omega: checked, differs.** Its engine crossfade is Wwise game parameters
