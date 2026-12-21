@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [2048]
 updated: 2026-12-21
-summary: "2048 front end: map tiles, prism, rings and season cards wired; glyph shift, trophy labels, locked DLC tiles, ground relief open"
+summary: "2048 front end: map tiles, prism, rings and season cards wired; glyph shift, trophy labels, DLC medalled nodes, ground relief open"
 difficulty: hard (30)
 ---
 
@@ -137,9 +137,8 @@ shape, not by screen, and would have mis-fired on `Team`'s own
      `icon_u`/`icon_v` are the unread input, 0.415 flag and 0.507 stopwatch
      being the two live `u`). Reading those would draw the glyph from the
      canvas and is the natural next step with item 2. The downloadable
-     tiers draw the same hexagonal prism as a stand-in (their `(3, 2)` step
-     gives mixed `col + row` parity and `TouchCampaignHD_Item`'s footprint is
-     unread).
+     tiers are the same hexagon item with their own crops
+     (`campaign-map-projection.md`, "The downloadable campaigns' nodes").
   2. **Resolved 2026-11-12 (`w2048-map-rings`): the ring cells.** The four fill
      types are atlas shifts (modes 1 to 4: light dots, dark dots, light stripes,
      dark stripes), `Canvas3D_WriteRingCell` `0x81073aee` writes a mode by the

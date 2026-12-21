@@ -562,7 +562,7 @@ node's own `+0xe9` byte is 0 and the grid before it has the points it asks (`+0x
 | 6 | Zone | (0.692, 0) | rounded rectangle |
 | 8 | Elimination | (0.598, 0) | crossed X |
 | 10 | Speed Lap | (0.692, 0.080) | infinity |
-| 0xd | NitroBattle | (0.831, 0) | chevrons |
+| 0xd | Zone Battle (`NitroBattle`) | (0.831, 0) | chevrons |
 | 0xe | Detonator | (0.831, 0.080) | gauge |
 
 The crops are the ones `Canvas3D_InitStaticConstants` writes (`0x817326bc` and on), and `canvasTextureHD.gxt` holds
