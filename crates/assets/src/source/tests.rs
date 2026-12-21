@@ -287,7 +287,6 @@ const TITLE: &Title = &Title {
         zone_score: oag_title::ZoneScore::Authored,
         zone_medal_badge: None,
         shield_percent: true,
-        sub_weapon_line: true,
         speed_full_kmh: 600,
         // Unread here too - this fixture is about archive discovery, not
         // about any language plugin's own font roles.

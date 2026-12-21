@@ -1175,11 +1175,11 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
     for label in &cx.layout.labels {
         if !is_screen_positioned(&label.name)
             || (head_to_head && super::head_to_head::owns(&label.name))
-            || (label.name == "SubWeapon" && !cx.art.sub_weapon_line)
         {
             continue;
         }
-        let placed = super::retro::placed(cx, readout, label);
+        let placed = super::retro::placed(cx, readout, label)
+            .or_else(|| super::dialect_2048::placed_sub_weapon(cx, readout, label));
         let label = placed.as_ref().unwrap_or(label);
         let tipped = super::retro::text(cx, readout, label)
             .or_else(|| super::bar_tip::text(cx.art, readout, &label.name, speed_unit))

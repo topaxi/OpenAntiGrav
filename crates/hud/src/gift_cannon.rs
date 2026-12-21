@@ -32,7 +32,7 @@ const BLINK_HZ: f32 = 8.0;
 
 /// The bar a readout asks this layout to draw, or `None` for an ungifted craft or a layout
 /// without the widget.
-fn bar(layout: &Layout, readout: &Readout) -> Option<GiftBar> {
+pub(super) fn bar(layout: &Layout, readout: &Readout) -> Option<GiftBar> {
     readout
         .gift_cannon
         .filter(|_| layout.sprite(WIDGET).is_some())
