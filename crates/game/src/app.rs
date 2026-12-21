@@ -997,7 +997,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
         give,
         no_intro: cli.intro.no_intro,
         original_menu: cli.original_menu,
-        dev: cli.dev.dev(cli.driver.people())?,
+        dev: cli.session_dev()?,
         net: None,
         net_bot: cli.net.net_bot,
         lobby: crate::online_screen::LobbyFlags {

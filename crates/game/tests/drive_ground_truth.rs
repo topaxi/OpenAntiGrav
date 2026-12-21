@@ -23,6 +23,7 @@ mod between_steps;
 mod cross_disc_campaign;
 mod destroyed_race;
 mod frame_reads;
+mod hash_stop;
 mod hd_campaign_return;
 mod licences;
 mod load_trace;
@@ -43,6 +44,11 @@ mod tournament;
 mod zone_craft_2048;
 
 use run::Run;
+
+/// The binary under test.
+fn game_binary() -> std::process::Command {
+    std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"))
+}
 
 /// Runs the game on `image` with `script` and no window, in a profile of its own.
 fn drive(image: &Path, tag: &str, script: &str, tracks: Option<&Path>) -> Run {
@@ -151,7 +157,7 @@ fn drive_in(
     soundtrack: bool,
 ) -> Run {
     let log = scratch.join(log_name);
-    let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"));
+    let mut command = game_binary();
     command
         .arg(image)
         .args(flags)

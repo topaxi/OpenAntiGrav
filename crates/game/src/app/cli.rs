@@ -307,6 +307,29 @@ impl Cli {
         None
     }
 
+    /// The developer switches a session carries.
+    pub(crate) fn session_dev(&self) -> anyhow::Result<crate::devrun::Dev> {
+        Ok(crate::devrun::Dev {
+            hash_stop: self.hash_stop()?,
+            ..self.dev.dev(self.driver.people())?
+        })
+    }
+
+    /// `--hash-at-tick`, armed with the headless run's input switches; always `None` in a
+    /// build without `dev-cli`.
+    fn hash_stop(&self) -> anyhow::Result<Option<crate::devrun::hash_stop::HashStop>> {
+        #[cfg(feature = "dev-cli")]
+        if let Some(at) = self.dev.hash_at_tick {
+            return Ok(Some(crate::devrun::hash_stop::HashStop::new(
+                at,
+                crate::app::args::button_mask(self.capture.hold.as_deref()),
+                crate::app::args::button_mask(self.capture.press.as_deref()),
+                crate::app::args::input_script(self.input_script.as_deref())?,
+            )));
+        }
+        Ok(None)
+    }
+
     /// `--force-rocket-hit-velocity`; always `None` in a build without `dev-cli`.
     pub(crate) fn force_rocket_hit_velocity(&self) -> Option<&str> {
         #[cfg(feature = "dev-cli")]
