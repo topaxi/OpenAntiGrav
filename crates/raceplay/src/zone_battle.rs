@@ -62,7 +62,8 @@ impl RaceSim {
     /// `n` the racer's whole zones (`ZoneBattle_UpdateCraftScore` stores `fctidz(zone)` to
     /// `craft+0x2d0` at `0x0006d364`, which `Craft_UpdateThrottle`'s Zone branch reads;
     /// `zone-battle-rules.md`, "The engine target"). `None` off the mode.
-    pub(crate) fn zone_battle_auto_speed(&self, slot: usize) -> Option<f32> {
+    #[must_use]
+    pub fn zone_battle_auto_speed(&self, slot: usize) -> Option<f32> {
         let field = self.world.zone_battle.as_ref()?;
         let zone = self.zone?;
         let whole = field.rules.racers[slot].zone.max(0.0) as u32;
@@ -324,5 +325,3 @@ impl Race {
     }
 }
 
-#[cfg(test)]
-mod tests;

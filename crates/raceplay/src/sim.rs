@@ -871,7 +871,8 @@ impl RaceSim {
     /// The mode's damage rules with this race's own weapons switch applied -
     /// what every damage and weapon-hit site asks instead of
     /// `oag_gameplay::damage_rules(mode)` alone, which knows only the mode.
-    pub(super) fn damage_rules(&self) -> oag_physics::DamageRules {
+    #[must_use]
+    pub fn damage_rules(&self) -> oag_physics::DamageRules {
         oag_physics::DamageRules {
             weapons: self.weapons_on,
             fixed: self.zone_battle_fixed_damage(),

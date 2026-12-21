@@ -86,6 +86,68 @@ fn check_passive_gain(loaded: &race::Loaded) {
     );
 }
 
+/// A racer's engine target is the Zone ladder at its whole zones (`start + increment * n`,
+/// `<Zone start=34 increment=4.4>`), for the player and an opponent alike.
+fn check_engine_target(loaded: &race::Loaded) {
+    let mut race = start(loaded);
+    past_the_grid(&mut race);
+    {
+        let f = race.core.sim.world.zone_battle.as_mut().unwrap();
+        f.rules.racers[0].zone = 8.7;
+        f.rules.racers[5].zone = 21.2;
+    }
+    let target = |slot| race.core.sim.zone_battle_auto_speed(slot).unwrap();
+    assert_eq!(
+        target(0),
+        oag_race::zone::thrust(34.0, 4.4, 8),
+        "n = trunc(8.7)"
+    );
+    assert_eq!(target(5), oag_race::zone::thrust(34.0, 4.4, 21));
+}
+
+/// A wall or a craft contact costs a fixed figure (`EnergyDamageWall` 0.15, `EnergyDamageShip`
+/// 0.1), not the impulse law.
+fn check_fixed_damage(race: &race::Race) {
+    let fixed = race
+        .core
+        .sim
+        .damage_rules()
+        .fixed
+        .expect("Zone Battle fixes contact damage");
+    assert_eq!((fixed.wall, fixed.ship), (0.15, 0.1));
+}
+
+/// A zone crossed with no damage since the last is perfect: `ScorePerfectZone` on the bar.
+fn check_perfect_zone(loaded: &race::Loaded) {
+    let mut race = start(loaded);
+    past_the_grid(&mut race);
+    let mut energy = [0.0_f32; 8];
+    let mut clean = [true; 8];
+    for slot in 0..8 {
+        energy[slot] = race.core.sim.world.ships[slot].physics.shield;
+    }
+    for _ in 0..(21 * 60) {
+        race.tick(&PlayerInputs::none());
+        for slot in 0..8 {
+            let now = race.core.sim.world.ships[slot].physics.shield;
+            clean[slot] &= now >= energy[slot];
+            energy[slot] = now;
+        }
+    }
+    let f = field(&race);
+    let s = stats(&race);
+    let mut seen = 0;
+    for slot in (0..8).filter(|&slot| clean[slot] && f.rules.racers[slot].zone >= 1.0) {
+        seen += 1;
+        assert_eq!(f.rules.racers[slot].perfect_zones, 1, "slot {slot}");
+        assert!(
+            f.rules.racers[slot].bar >= s.score_perfect_zone,
+            "slot {slot}"
+        );
+    }
+    assert!(seen > 0, "a craft crossed its first zone undamaged");
+}
+
 /// BOOST on Triangle: `frac^2 * 8` zones, the bar emptied, a barrier dropped behind.
 fn check_boost(loaded: &race::Loaded) {
     let mut race = start(loaded);
@@ -206,7 +268,10 @@ fn hd_zone_battle_rules_on_the_disc() {
         return;
     };
     check_the_load(&start(&loaded));
+    check_fixed_damage(&start(&loaded));
+    check_engine_target(&loaded);
     check_passive_gain(&loaded);
+    check_perfect_zone(&loaded);
     check_boost(&loaded);
     check_absorb(&loaded);
     check_death(&loaded);
