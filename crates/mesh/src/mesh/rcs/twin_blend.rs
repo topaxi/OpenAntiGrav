@@ -39,14 +39,14 @@
 //! second texture, the wipe third (at `lightmap_texcoord`), the bars fourth (at
 //! `texcoord2`); the rate in a glow-table entry of mode `Program::TwinBlend`.
 
-use crate::mesh::material::{Material, Surface, encode};
+use crate::mesh::material::{Material, Surface};
 use std::sync::Arc;
 
 use oag_rcs::rcsmaterial::fragment::Program;
 use oag_rcs::rcsmaterial::vertex;
 use oag_rcs::{rcsmaterial, rcsmodel};
 
-use crate::mesh::{Emissive, ModelTexture, TextureSlots, slots};
+use crate::mesh::{ModelTexture, TextureSlots, slots};
 
 use super::emissive::EMISSIVE_LIMIT;
 use super::skin::decode_texture;
@@ -131,7 +131,7 @@ pub(super) fn twin_blend(
     textures: Textures<'_>,
     packed: &mut [u32],
     (skins, seconds): (&mut TextureSlots, &mut TextureSlots),
-    table: &mut Vec<Emissive>,
+    table: &mut Vec<Material>,
     report: &mut Report,
 ) -> Bound {
     let count = model.materials.len();
@@ -198,7 +198,7 @@ pub(super) fn twin_blend(
             report.twin_blend_unread += 1;
             continue;
         };
-        let entry = encode::row(&Material::of(Surface::TwinBlend { rate }));
+        let entry = Material::of(Surface::TwinBlend { rate });
         let index = table.iter().position(|e| *e == entry).or_else(|| {
             (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
                 table.push(entry);
@@ -233,7 +233,7 @@ type Pairs = Option<Vec<[f32; 2]>>;
 /// its declaration gives them; every other surface, or a chunk missing one, passes through.
 pub(super) fn route(
     roles: u32,
-    table: &[Emissive],
+    table: &[Material],
     (mesh, model_blob, submesh, stride): (&rcsmodel::Mesh, &[u8], &rcsmodel::SubMesh, usize),
     (texcoords, lightmap, second): (Pairs, Pairs, Pairs),
 ) -> (Pairs, Pairs, Pairs) {
@@ -241,7 +241,7 @@ pub(super) fn route(
     let is_twin = index != 0
         && table
             .get(index as usize - 1)
-            .is_some_and(|e| encode::is_program(e, encode::Program::TwinBlend));
+            .is_some_and(|e| matches!(e.surface, Surface::TwinBlend { .. }));
     if !is_twin {
         return (texcoords, lightmap, second);
     }

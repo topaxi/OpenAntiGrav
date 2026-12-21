@@ -22,12 +22,11 @@
 //! (`docs/ghidra/functions/ps3-hdfury-eu/zone-hull-light.md`, "The rim term"). Zero on a
 //! material whose program has no such term.
 
-use crate::mesh::material::{Material, Reflection, Surface, encode};
+use crate::mesh::material::{Material, Reflection, Surface};
 use oag_rcs::rcsmaterial::{self, Features};
 use oag_rcs::rcsmodel;
 
 use super::{Report, Textures, slots};
-use crate::mesh::Emissive;
 
 /// `~crc32("paraboloidReflectionTex")`.
 const REFLECTION_SAMPLER: u32 = 0x9edd_3243;
@@ -45,7 +44,7 @@ pub(super) fn probe_lit(
     variants: &[Option<rcsmaterial::Variant>],
     textures: Textures<'_>,
     packed: &mut [u32],
-    table: &mut Vec<Emissive>,
+    table: &mut Vec<Material>,
     report: &mut Report,
 ) {
     let key = Features::from_pass_word(IBL_PASS);
@@ -102,12 +101,10 @@ pub(super) fn probe_lit(
             .then(|| material.parameters.iter().find(|p| p.hash == FRESNEL_BASE))
             .flatten()
             .map_or(0.0, |p| p.value[0]);
-        let layer = encode::row(
-            &Material::of(Surface::Lit).reflecting(Reflection::HullProbe {
-                reflectivity,
-                fresnel_base,
-            }),
-        );
+        let layer = Material::of(Surface::Lit).reflecting(Reflection::HullProbe {
+            reflectivity,
+            fresnel_base,
+        });
         let index = table.iter().position(|seen| *seen == layer).or_else(|| {
             (table.len() + 1 < super::EMISSIVE_LIMIT).then(|| {
                 table.push(layer);

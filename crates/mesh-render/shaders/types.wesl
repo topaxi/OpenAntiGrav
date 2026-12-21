@@ -327,7 +327,7 @@ struct NodeAnims {
     transform: array<mat4x4<f32>, 768>,
 };
 
-// Wipeout HD's additive glow, per material - see `oag_mesh::mesh::Emissive`
+// Wipeout HD's additive glow, per material - see `oag_mesh_render::mesh_render::encode::Emissive`
 // and `mesh::slots::ADD_SECOND`. The disc's emissive family samples unit 1 at
 // `(u, (v + a) * b + time)`, multiplies by a tint and **adds** the result to
 // the albedo gated by the diffuse alpha, where everything below *selects*

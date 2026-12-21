@@ -10,10 +10,10 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
-use oag_mesh::mesh::material::encode::Program;
 use std::sync::Arc;
 
-use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
+use oag_mesh::mesh::material::{Material, Surface};
+use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -52,7 +52,7 @@ fn texture(label: &str, rgba: [u8; 4]) -> Option<Arc<ModelTexture>> {
     }))
 }
 
-fn model(wipe: u8, bars: u8, mode: f32) -> Model {
+fn model(wipe: u8, bars: u8, program: bool) -> Model {
     Model {
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
@@ -119,13 +119,15 @@ fn model(wipe: u8, bars: u8, mode: f32) -> Model {
         mesh_count: 1,
         anim_tracks: Vec::new(),
         anim_nodes: Vec::new(),
-        emissive: vec![Emissive {
-            tint: [1.875, 0.0, 0.0],
-            offset: 0.0,
-            scale: 0.0,
-            rate: 0.0,
-            program: [mode, 0.0],
-        }],
+        materials: vec![Material::of(if program {
+            Surface::TwinBlend { rate: 1.875 }
+        } else {
+            Surface::Constants {
+                tint: [1.875, 0.0, 0.0],
+                offset: 0.0,
+                scale: 0.0,
+            }
+        })],
         vertices: vec![
             vertex([-0.9, -0.9, 0.5]),
             vertex([0.9, -0.9, 0.5]),
@@ -153,18 +155,18 @@ fn the_wipe_cross_fades_the_two_pictures_under_the_bars() {
         scene.fog.camera = [0.0, 0.0, 100.5];
         draw(&device, &queue, model, scene)
     };
-    let first = at(&model(255, 255, Program::TwinBlend.lane()));
-    let second = at(&model(0, 255, Program::TwinBlend.lane()));
+    let first = at(&model(255, 255, true));
+    let second = at(&model(0, 255, true));
     assert!(
         first[0] > first[1] && second[1] > second[0],
         "a wipe of 1 draws the first picture, 0 the second: {first:?} then {second:?}"
     );
-    let dark = at(&model(0, 0, Program::TwinBlend.lane()));
+    let dark = at(&model(0, 0, true));
     assert!(
         dark[1] < second[1] / 4,
         "black bars multiply the picture out: {dark:?} against {second:?}"
     );
-    let plain = at(&model(0, 0, 0.0));
+    let plain = at(&model(0, 0, false));
     assert!(
         plain[0] > plain[1],
         "without the twin-blend mode the first picture draws, wipe and bars unread: {plain:?}"

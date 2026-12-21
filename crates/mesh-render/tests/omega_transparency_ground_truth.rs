@@ -9,7 +9,7 @@
 //! every assertion here fails: Tech De Ra's glass tubes and road panels are
 //! 100 % opaque draws again.
 
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 use std::path::{Path, PathBuf};
 
 use oag_mesh::mesh::rcs::psp2;
@@ -110,19 +110,17 @@ fn altimas_sea_draws_its_law_under_original_and_nothing_under_off() {
         "the blended edge's five batches"
     );
     assert_eq!(
-        on.emissive.len(),
-        off.emissive.len() + 6,
+        oag_mesh_render::mesh_render::encode::rows(&on.materials).len(),
+        oag_mesh_render::mesh_render::encode::rows(&off.materials).len() + 6,
         "two blocks of three"
     );
-    let sea = on
-        .emissive
-        .iter()
+    let sea = oag_mesh_render::mesh_render::encode::rows(&on.materials)
+        .into_iter()
         .find(|e| e.program == [Program::Water.lane(), oag_mesh::mesh::rcs::VITA_SEA_KIND])
         .expect("the sea's header entry");
     assert_eq!(sea.scale, 250.0, "Altima's SpecularPower");
-    let edge = on
-        .emissive
-        .iter()
+    let edge = oag_mesh_render::mesh_render::encode::rows(&on.materials)
+        .into_iter()
         .find(|e| e.program == [Program::Water.lane(), oag_mesh::mesh::rcs::VITA_EDGE_KIND])
         .expect("the edge's header entry");
     assert_eq!(
@@ -284,8 +282,10 @@ impl TrackEmissive {
         let unit = |v: &oag_mesh::mesh::GpuVertex| {
             let index = slots::material_index(v.slots) as usize;
             index != 0
-                && model.emissive[index - 1].program[0] == Program::EmissiveAdd.lane()
-                && model.emissive[index - 1].tint == [1.0; 3]
+                && oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]).program[0]
+                    == Program::EmissiveAdd.lane()
+                && oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]).tint
+                    == [1.0; 3]
         };
         let mut bound = Vec::new();
         let mut draws = 0;
@@ -396,7 +396,9 @@ impl Blend {
         }
         let blended = |v: &oag_mesh::mesh::GpuVertex| {
             let index = slots::material_index(v.slots) as usize;
-            index != 0 && model.emissive[index - 1].program[0] == Program::VertexBlend.lane()
+            index != 0
+                && oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]).program[0]
+                    == Program::VertexBlend.lane()
         };
         for v in model.vertices.iter().filter(|v| blended(v)) {
             out.reds_drawn[(v.texcoord2[0] * 255.0).round() as usize] += 1;

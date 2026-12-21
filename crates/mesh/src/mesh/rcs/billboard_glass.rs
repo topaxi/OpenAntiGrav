@@ -7,7 +7,7 @@
 //! sees a `MAD` whose addend is its own destination in each (one compile of the
 //! billboard aside, below). Neither adds its second texture to the picture.
 //! This module leaves the textures as the skin pass bound them and gives each
-//! material its own glow-table entry with a [`Emissive::program`] mode, which
+//! material its own glow-table entry with a program mode its `Surface` names, which
 //! `shade.wesl` reads.
 //!
 //! # `cf_vex_billboard` (`Program::Billboard`)
@@ -63,10 +63,10 @@
 //! every material on the four PS3 archives that matches and which slot word it
 //! holds.
 
-use crate::mesh::material::{Material, Surface, encode};
+use crate::mesh::material::{Material, Reflection, Surface};
 use oag_rcs::{rcsmaterial, rcsmodel};
 
-use crate::mesh::{Emissive, TextureSlots, slots};
+use crate::mesh::{TextureSlots, slots};
 
 use super::emissive::EMISSIVE_LIMIT;
 use super::{Report, Textures};
@@ -96,7 +96,7 @@ const GLASS_PROBE_TINT: u32 = 0x7480_de6d;
 fn classify(
     declared: &rcsmaterial::Declared,
     parameters: &[rcsmodel::material::Parameter],
-) -> Option<Emissive> {
+) -> Option<Material> {
     let mut samplers: Vec<u32> = declared.samplers.iter().map(|s| s.0).collect();
     samplers.sort_unstable();
     let has = |hash: u32| declared.parameters.contains(&hash);
@@ -117,14 +117,14 @@ fn classify(
     {
         // The compile with no `k` multiplies the glow by nothing.
         let k = if has(GLOW_K) { value(GLOW_K)? } else { 1.0 };
-        return Some(encode::row(&Material::of(Surface::Billboard {
+        return Some(Material::of(Surface::Billboard {
             k,
             v_scale: value(GLOW_V_SCALE)?,
             u_scale: value(GLOW_U_SCALE)?,
-        })));
+        }));
     }
     if samplers == glass && has(GLASS_REFLECTION_TINT) && has(GLASS_PROBE_TINT) {
-        return Some(encode::row(&Material::of(Surface::BwGlass)));
+        return Some(Material::of(Surface::BwGlass));
     }
     None
 }
@@ -137,7 +137,7 @@ pub(super) fn billboard_glass(
     textures: Textures<'_>,
     packed: &mut [u32],
     seconds: &TextureSlots,
-    table: &mut Vec<Emissive>,
+    table: &mut Vec<Material>,
     report: &mut Report,
 ) {
     for (slot, material) in model.materials.iter().enumerate() {
@@ -167,7 +167,7 @@ pub(super) fn billboard_glass(
         // billboard's compile without `k` is not flagged and takes the bit below.
         let flagged = *word & slots::ADD_SECOND != 0;
         if !flagged
-            && (!encode::is_program(&layer, encode::Program::Billboard)
+            && (!matches!(layer.surface, Surface::Billboard { .. })
                 || slots::material_index(*word) != 0)
         {
             continue;
@@ -186,7 +186,7 @@ pub(super) fn billboard_glass(
         *word = (*word & slots::ROLE_MASK)
             | slots::ADD_SECOND
             | (u32::try_from(index + 1).unwrap_or(0) << slots::MATERIAL_SHIFT);
-        if encode::is_program(&layer, encode::Program::Billboard) {
+        if matches!(layer.surface, Surface::Billboard { .. }) {
             super::census::claim(slot, "billboard_glass", super::census::Outcome::Drawn);
             report.billboard_multiplied += 1;
         } else {
@@ -202,7 +202,7 @@ pub(super) fn billboard_glass(
 /// surface.
 pub(super) fn second_uv(
     roles: u32,
-    table: &[Emissive],
+    table: &[Material],
     mesh: &rcsmodel::Mesh,
     model_blob: &[u8],
     submesh: &rcsmodel::SubMesh,
@@ -212,14 +212,16 @@ pub(super) fn second_uv(
         let layer = slots::material_index(roles)
             .checked_sub(1)
             .and_then(|i| table.get(i as usize));
-        let is = |program| layer.is_some_and(|layer| encode::is_program(layer, program));
+        let surface = layer.map(|layer| layer.surface);
         // The stand glass's `bwgradient` and `sebenco_snow`'s mask (`super::snow_rock`).
-        let glass = roles & slots::ADD_SECOND != 0 && is(encode::Program::BwGlass);
-        // A reflective window's glow mask (`super::window_glass`, `offset` 1).
-        let window = layer.is_some_and(encode::is_window_with_glow);
+        let glass = roles & slots::ADD_SECOND != 0 && matches!(surface, Some(Surface::BwGlass));
+        let snow = matches!(surface, Some(Surface::Snow { .. }));
+        // A reflective window's glow mask (`super::window_glass`).
+        let window = layer
+            .is_some_and(|layer| matches!(layer.reflection, Reflection::Window { glow: true, .. }));
         // The laser-rail cap's scrolling glow (`super::cap_scroll`).
         let cap = super::cap_scroll::is_cap(roles, table);
-        (glass || window || cap || is(encode::Program::Snow))
+        (glass || window || cap || snow)
             .then(|| mesh.second_texcoords(model_blob, submesh, stride).ok())
             .flatten()
     })
@@ -252,14 +254,13 @@ mod tests {
         let scales = [parameter(GLOW_U_SCALE, 4.0), parameter(GLOW_V_SCALE, 2.0)];
         let layer = classify(&declared(&[GLOW_U_SCALE, GLOW_V_SCALE, AMBIENT]), &scales)
             .expect("the interface without k is still the billboard's");
-        assert_eq!(layer.tint, [1.0; 3]);
-        assert_eq!(layer.scale, 2.0);
         assert_eq!(
-            layer.program,
-            [
-                crate::mesh::material::encode::Program::Billboard.lane(),
-                4.0
-            ]
+            layer.surface,
+            Surface::Billboard {
+                k: 1.0,
+                v_scale: 2.0,
+                u_scale: 4.0,
+            }
         );
     }
 
@@ -272,7 +273,7 @@ mod tests {
         assert!(classify(&with_k, &parameters).is_none());
         parameters.push(parameter(GLOW_K, 0.5));
         let layer = classify(&with_k, &parameters).expect("the billboard");
-        assert_eq!(layer.tint, [0.5; 3]);
+        assert!(matches!(layer.surface, Surface::Billboard { k: 0.5, .. }));
     }
 
     /// Without the ambient the interface is another program's.

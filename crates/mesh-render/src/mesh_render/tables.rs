@@ -150,7 +150,8 @@ impl NodeAnims {
 pub const NODE_ANIMS_SIZE: u64 = std::mem::size_of::<NodeAnims>() as u64;
 
 /// The additive glow table `mesh.wesl` reads from bind group 3: one entry per
-/// [`Model::emissive`], indexed by [`oag_mesh::mesh::slots::material_index`].
+/// [`Model::materials`] entry, lowered by [`super::encode::row`], indexed by
+/// [`oag_mesh::mesh::slots::material_index`].
 ///
 /// **Written once at build, not per frame.** Every number in it is an authored
 /// constant - the tint the sample is multiplied by, and the two floats that
@@ -171,7 +172,7 @@ pub struct Emissives {
     /// `rgb` the tint, `w` the coordinate offset `a`.
     pub tint_offset: [[f32; 4]; oag_mesh::mesh::rcs::EMISSIVE_LIMIT],
     /// `x` the coordinate scale `b`, `y` whether the clock moves this layer,
-    /// `z` and `w` [`Emissive::program`](oag_mesh::mesh::Emissive::program).
+    /// `z` and `w` [`Emissive::program`](oag_mesh_render::mesh_render::encode::Emissive::program).
     pub scale: [[f32; 4]; oag_mesh::mesh::rcs::EMISSIVE_LIMIT],
 }
 
@@ -185,13 +186,18 @@ impl Default for Emissives {
 }
 
 impl Emissives {
-    /// Packs a model's glow table. Slot 0 stays zero, which adds nothing.
+    /// Lowers a model's materials into its glow table (`super::encode::row`). Slot 0 stays
+    /// zero, which adds nothing.
     #[must_use]
     pub fn of(model: &Model) -> Self {
+        Self::from_rows(model.materials.iter().map(super::encode::row))
+    }
+
+    /// Packs lowered rows, the first at slot 1.
+    pub(super) fn from_rows(rows: impl IntoIterator<Item = super::encode::Emissive>) -> Self {
         let mut out = Self::default();
-        for (slot, layer) in model
-            .emissive
-            .iter()
+        for (slot, layer) in rows
+            .into_iter()
             .take(oag_mesh::mesh::rcs::EMISSIVE_LIMIT - 1)
             .enumerate()
         {

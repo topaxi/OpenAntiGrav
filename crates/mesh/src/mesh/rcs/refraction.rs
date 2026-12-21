@@ -58,11 +58,11 @@
 //! The hash is declared by six slots disc-wide, all Vineta K (both
 //! directions): `hd_refraction_census.rs @0x88a0df95`.
 
-use crate::mesh::material::{Material, Surface, encode};
+use crate::mesh::material::{Material, Surface, slot_word};
 use oag_rcs::rcsmaterial::fragment::Program;
 use oag_rcs::{rcsmaterial, rcsmodel};
 
-use crate::mesh::{Emissive, TextureSlots, slots};
+use crate::mesh::{TextureSlots, slots};
 
 use super::emissive::EMISSIVE_LIMIT;
 use super::{Report, Textures};
@@ -103,17 +103,17 @@ pub(super) fn layer(
     picture: bool,
     diffuse_colour: Option<f32>,
     picture_scale: f32,
-) -> Emissive {
-    encode::row(&Material::of(Surface::Refraction {
+) -> Material {
+    Material::of(Surface::Refraction {
         weight,
         picture,
         diffuse_colour,
         picture_scale,
-    }))
+    })
 }
 
 /// The entry's index in `table`, adding it when new; `None` when the table is full.
-pub(super) fn table_index(table: &mut Vec<Emissive>, layer: Emissive) -> Option<usize> {
+pub(super) fn table_index(table: &mut Vec<Material>, layer: Material) -> Option<usize> {
     table.iter().position(|seen| *seen == layer).or_else(|| {
         (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
             table.push(layer);
@@ -129,7 +129,7 @@ pub(super) fn refraction(
     textures: Textures<'_>,
     packed: &mut [u32],
     (skins, seconds): (&mut TextureSlots, &mut TextureSlots),
-    table: &mut Vec<Emissive>,
+    table: &mut Vec<Material>,
     report: &mut Report,
 ) {
     for (slot, material) in model.materials.iter().enumerate() {
@@ -164,7 +164,7 @@ pub(super) fn refraction(
             diffuse_colour: value_of(DIFFUSE_COLOUR).map(|p| p.value[0]),
             picture_scale: 1.0,
         });
-        let entry = encode::row(&looks);
+        let entry = looks;
         let Some(index) = table_index(table, entry) else {
             super::census::claim(slot, "refraction", super::census::Outcome::NotDrawn);
             report.refraction_unread += 1;
@@ -176,7 +176,7 @@ pub(super) fn refraction(
         }
         if let Some(word) = packed.get_mut(slot) {
             *word &= slots::ROLE_MASK & !slots::ADD_SECOND;
-            *word |= encode::roles(&looks);
+            *word |= slot_word::roles(&looks);
             *word |= u32::try_from(index + 1).unwrap_or(0) << slots::MATERIAL_SHIFT;
         }
         super::census::claim(slot, "refraction", super::census::Outcome::Drawn);

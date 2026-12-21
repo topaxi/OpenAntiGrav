@@ -20,11 +20,11 @@
 //!
 //! Matched by what the programs declare, never by the material's name.
 
-use crate::mesh::material::{Material, Surface, encode};
+use crate::mesh::material::{Material, Surface};
 use oag_rcs::rcsmaterial;
 use oag_rcs::rcsmodel;
 
-use crate::mesh::{Emissive, slots};
+use crate::mesh::slots;
 
 use super::Report;
 use super::emissive::EMISSIVE_LIMIT;
@@ -46,7 +46,7 @@ pub(super) fn bullet_gauge(
     variants: &[Option<rcsmaterial::Variant>],
     textures: super::Textures<'_>,
     packed: &mut [u32],
-    table: &mut Vec<Emissive>,
+    table: &mut Vec<Material>,
     report: &mut Report,
 ) {
     for (slot, material) in model.materials.iter().enumerate() {
@@ -71,10 +71,10 @@ pub(super) fn bullet_gauge(
         if table.len() + 1 >= EMISSIVE_LIMIT {
             continue;
         }
-        table.push(encode::row(&Material::of(Surface::BulletGauge {
+        table.push(Material::of(Surface::BulletGauge {
             colour: BIND_TIME_COLOUR,
             fill: BIND_TIME_FILL,
-        })));
+        }));
         let Ok(index) = u32::try_from(table.len()) else {
             continue;
         };

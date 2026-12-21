@@ -2,7 +2,7 @@
 //! [`crate::ammo_gauge`]'s.
 
 use super::*;
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 
 impl super::Scene {
     /// Gives the player's hull this frame's `StandardColour` and `StandardBullets`.

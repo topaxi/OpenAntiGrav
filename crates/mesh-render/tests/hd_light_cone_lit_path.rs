@@ -13,7 +13,8 @@
 
 use std::sync::Arc;
 
-use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
+use oag_mesh::mesh::material::{Material, Surface};
+use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -53,7 +54,7 @@ fn texture(label: &str, value: u8) -> Arc<ModelTexture> {
 }
 
 /// A cone quad: `ramp` bound as the albedo, `noise` as the second texture.
-fn model(noise: u8, ramp: u8, entry: Emissive) -> Model {
+fn model(noise: u8, ramp: u8, entry: Material) -> Model {
     Model {
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
@@ -120,7 +121,7 @@ fn model(noise: u8, ramp: u8, entry: Emissive) -> Model {
         mesh_count: 1,
         anim_tracks: Vec::new(),
         anim_nodes: Vec::new(),
-        emissive: vec![entry],
+        materials: vec![entry],
         vertices: vec![
             vertex([-0.9, -0.9, 0.5]),
             vertex([0.9, -0.9, 0.5]),
@@ -129,14 +130,12 @@ fn model(noise: u8, ramp: u8, entry: Emissive) -> Model {
     }
 }
 
-fn entry(k: f32, rate: f32) -> Emissive {
-    Emissive {
-        tint: [k; 3],
-        offset: 0.0,
+fn entry(k: f32, gated: bool) -> Material {
+    Material::of(Surface::LightCone {
+        intensity: [k; 3],
         scale: 1.0,
-        rate,
-        program: [0.0; 2],
-    }
+        gated,
+    })
 }
 
 #[test]
@@ -163,7 +162,7 @@ fn the_cone_saturates_its_colour_and_skips_a_predicated_ramp() {
     // nibble 7), so a noise byte of 188 reads 0.5. Noise 0.5, ramp 1.0. K = 100
     // saturates the colour to 1, and the ramp tap runs on the ungated variant, so alpha
     // is 0.5 * 1.0 * 1.0: red is 128.
-    let ungated = at(&model(188, 255, entry(100.0, 0.0)));
+    let ungated = at(&model(188, 255, entry(100.0, false)));
     assert!(
         (i32::from(ungated[0]) - 128).abs() <= 3,
         "saturated white at alpha noise * ramp = 0.5: {ungated:?}"
@@ -172,17 +171,17 @@ fn the_cone_saturates_its_colour_and_skips_a_predicated_ramp() {
     // The gated variant (the normal's y is 0) leaves the noise in the register
     // the ramp would have overwritten: alpha is noise * noise = 0.25, whatever
     // the ramp holds.
-    let gated = at(&model(188, 255, entry(100.0, 1.0)));
+    let gated = at(&model(188, 255, entry(100.0, true)));
     assert!(
         (i32::from(gated[0]) - 64).abs() <= 3,
         "a predicated-away ramp leaves alpha at noise^2 = 0.25: {gated:?}"
     );
-    let gated_dark_ramp = at(&model(188, 0, entry(100.0, 1.0)));
+    let gated_dark_ramp = at(&model(188, 0, entry(100.0, true)));
     assert_eq!(gated, gated_dark_ramp, "the skipped ramp is never read");
 
     // K = 1 does not saturate: the colour is the noise's own 0.5, so the red is
     // 0.5 * alpha 0.5.
-    let plain = at(&model(188, 255, entry(1.0, 0.0)));
+    let plain = at(&model(188, 255, entry(1.0, false)));
     assert!(
         (i32::from(plain[0]) - 64).abs() <= 3,
         "K = 1 leaves the noise's mid grey: {plain:?}"
@@ -191,12 +190,12 @@ fn the_cone_saturates_its_colour_and_skips_a_predicated_ramp() {
     // The decode itself: a raw byte of 128 is 0.2158 linear, so the same saturated cone
     // at alpha 0.2158 * 1.0 reads 55, not the 128 an undecoded tap would give. Dropping
     // the shader's `decode` on either tap fails here.
-    let decoded = at(&model(128, 255, entry(100.0, 0.0)));
+    let decoded = at(&model(128, 255, entry(100.0, false)));
     assert!(
         (i32::from(decoded[0]) - 55).abs() <= 3,
         "an sRGB-decoded noise byte of 128 is 0.2158: {decoded:?}"
     );
-    let dark_ramp = at(&model(188, 188, entry(100.0, 0.0)));
+    let dark_ramp = at(&model(188, 188, entry(100.0, false)));
     assert!(
         (i32::from(dark_ramp[0]) - 64).abs() <= 3,
         "a ramp byte of 188 reads 0.5 decoded, so alpha 0.5 * 0.5 = 0.25: {dark_ramp:?}"

@@ -21,12 +21,11 @@
 //! `Colour` takes is wired (`Colour < 0.5`, which is `0.10948` on this material); the overlay
 //! blend above it is not read from a material that authors it.
 
-use crate::mesh::material::{Material, Surface, encode};
+use crate::mesh::material::{Material, Surface};
 use oag_rcs::rcsmodel;
 
 use super::skin::Pick;
 use super::{Report, slots};
-use crate::mesh::Emissive;
 
 /// `Colour`, the overlay's weight.
 const COLOUR: u32 = 0x02ab_9f07;
@@ -36,7 +35,7 @@ pub(super) fn hull_overlay(
     picks: &[Pick],
     seconds: &[Option<std::sync::Arc<crate::mesh::ModelTexture>>],
     packed: &mut [u32],
-    table: &mut Vec<Emissive>,
+    table: &mut Vec<Material>,
     report: &mut Report,
 ) {
     for (slot, material) in model.materials.iter().enumerate() {
@@ -63,7 +62,7 @@ pub(super) fn hull_overlay(
         if slots::material_index(*word) != 0 {
             continue;
         }
-        let layer = encode::row(&Material::of(Surface::HullOverlay { colour }));
+        let layer = Material::of(Surface::HullOverlay { colour });
         let index = table.iter().position(|seen| *seen == layer).or_else(|| {
             (table.len() + 1 < super::EMISSIVE_LIMIT).then(|| {
                 table.push(layer);

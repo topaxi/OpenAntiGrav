@@ -39,7 +39,7 @@ pub(super) struct MaterialSetup {
     /// Per material slot: whether the hull's chunks carry their tangent - see
     /// [`super::hull_normal`].
     pub(super) material_tangent: Vec<crate::mesh::TangentFrame>,
-    pub(super) emissive: Vec<crate::mesh::Emissive>,
+    pub(super) emissive: Vec<crate::mesh::material::Material>,
     pub(super) alpha_test_ref: Option<f32>,
     /// The magstrip emissive pictures and waves - see [`super::mag_wave`].
     pub(super) mag_emissive: TextureSlots,
@@ -73,7 +73,7 @@ impl MaterialSetup {
             material_variants: model.material_variants.clone(),
             material_quake: model.material_quake.clone(),
             material_tangent: model.material_tangent.clone(),
-            emissive: model.emissive.clone(),
+            emissive: model.materials.clone(),
             alpha_test_ref: model.alpha_test_ref,
             mag_emissive: model.pad_masks.clone(),
             wave_maps: model.wave_maps.clone(),

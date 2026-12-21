@@ -29,10 +29,10 @@
 //! 3. **It reaches the frame**, and it moves: two clocks are two pictures.
 
 use crate::archive_cache;
-use oag_mesh::mesh::material::encode::Program;
 
 use std::path::{Path, PathBuf};
 
+use oag_mesh::mesh::material::Surface;
 use oag_mesh::mesh::{self, slots};
 
 /// The decrypted PS3 image.
@@ -96,11 +96,11 @@ fn a_circuit_authors_a_glow_table_and_never_over_its_lightmap() {
             .collect();
         println!(
             "{path}: {} distinct glow layers over {} material slots",
-            model.emissive.len(),
+            oag_mesh_render::mesh_render::encode::rows(&model.materials).len(),
             carrying.len()
         );
         assert!(
-            !model.emissive.is_empty(),
+            !oag_mesh_render::mesh_render::encode::rows(&model.materials).is_empty(),
             "{path} builds no glow table at all"
         );
         assert!(
@@ -120,10 +120,12 @@ fn a_circuit_authors_a_glow_table_and_never_over_its_lightmap() {
             // and adds nothing - or worse, reads a neighbour's colour.
             let index = slots::material_index(packed);
             assert!(
-                index > 0 && (index as usize) <= model.emissive.len(),
+                index > 0
+                    && (index as usize)
+                        <= oag_mesh_render::mesh_render::encode::rows(&model.materials).len(),
                 "{path} slot {slot} carries ADD_SECOND with index {index} against \
                  a table of {}",
-                model.emissive.len()
+                oag_mesh_render::mesh_render::encode::rows(&model.materials).len()
             );
             // There has to be something to add.
             assert!(
@@ -187,7 +189,8 @@ fn a_circuit_authors_a_glow_table_and_never_over_its_lightmap() {
             );
         }
         assert!(
-            model.emissive.len() < mesh::rcs::EMISSIVE_LIMIT,
+            oag_mesh_render::mesh_render::encode::rows(&model.materials).len()
+                < mesh::rcs::EMISSIVE_LIMIT,
             "{path} needs more glow slots than the shader's table holds"
         );
         println!("  {alpha_from_second} of them also take their coverage from unit 1");
@@ -358,7 +361,8 @@ fn moa_therma_marks_the_zone_plain_chunks_and_only_them() {
             "the bit is per chunk, never per material"
         );
         assert!(
-            slots::material_index(*slot) as usize <= model.emissive.len(),
+            slots::material_index(*slot) as usize
+                <= oag_mesh_render::mesh_render::encode::rows(&model.materials).len(),
             "the index bits stay inside the table"
         );
     }
@@ -383,10 +387,10 @@ fn the_mine_football_shows_its_normal_map_relief() {
     ) else {
         return;
     };
-    for entry in &mut model.emissive {
-        if entry.program[0] == Program::MineRim.lane() {
-            entry.offset = 1.0;
-            entry.tint = [0.478, 0.098, 1.0];
+    for entry in &mut model.materials {
+        if let Surface::MineRim { colour, brightness } = &mut entry.surface {
+            *brightness = 1.0;
+            *colour = [0.478, 0.098, 1.0];
         }
     }
     let (w, h) = (320usize, 320usize);

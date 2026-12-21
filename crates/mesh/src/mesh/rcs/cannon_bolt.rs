@@ -22,13 +22,13 @@
 //! name. `Program::CannonBolt` draws it; the entry's offset is `fB` and its tint the
 //! program's. 2048's and Omega's programs are `super::psp2`'s `cannon_bolt`.
 
-use crate::mesh::material::{Material, Surface, encode};
+use crate::mesh::material::{Material, Surface};
 use std::sync::Arc;
 
 use oag_rcs::rcsmaterial::{self, fragment::Program};
 use oag_rcs::rcsmodel;
 
-use crate::mesh::{Emissive, ModelTexture, TextureSlots, slots};
+use crate::mesh::{ModelTexture, TextureSlots, slots};
 
 use super::emissive::EMISSIVE_LIMIT;
 use super::skin::decode_texture;
@@ -75,11 +75,11 @@ fn is_cannon_bolt(declared: &rcsmaterial::Declared, program: &Program) -> bool {
 }
 
 /// Whether `roles` names an entry of `Program::CannonBolt` in `table`.
-pub(super) fn is_bound(roles: u32, table: &[Emissive]) -> bool {
+pub(super) fn is_bound(roles: u32, table: &[Material]) -> bool {
     slots::material_index(roles)
         .checked_sub(1)
         .and_then(|i| table.get(i as usize))
-        .is_some_and(|entry| encode::is_program(entry, encode::Program::CannonBolt))
+        .is_some_and(|entry| matches!(entry.surface, Surface::CannonBolt { .. }))
 }
 
 /// One coordinate pair per vertex.
@@ -89,7 +89,7 @@ type Coordinates = Vec<[f32; 2]>;
 /// `None` for a chunk not bound to this program.
 pub(super) fn route(
     roles: u32,
-    table: &[Emissive],
+    table: &[Material],
     (mesh, model_blob, submesh, stride): (&rcsmodel::Mesh, &[u8], &rcsmodel::SubMesh, usize),
 ) -> Option<(Coordinates, Coordinates)> {
     if !is_bound(roles, table) {
@@ -107,7 +107,7 @@ pub(super) fn cannon_bolt(
     textures: Textures<'_>,
     packed: &mut [u32],
     (skins, seconds): (&mut TextureSlots, &mut TextureSlots),
-    table: &mut Vec<Emissive>,
+    table: &mut Vec<Material>,
     report: &mut Report,
 ) {
     for (slot, material) in model.materials.iter().enumerate() {
@@ -150,11 +150,11 @@ pub(super) fn cannon_bolt(
         if table.len() + 1 >= EMISSIVE_LIMIT {
             continue;
         }
-        table.push(encode::row(&Material::of(Surface::CannonBolt {
+        table.push(Material::of(Surface::CannonBolt {
             tint: [LITERALS[6][1], LITERALS[6][2], LITERALS[6][3]],
             fresnel,
             colour_tap: false,
-        })));
+        }));
         let Ok(index) = u32::try_from(table.len()) else {
             continue;
         };

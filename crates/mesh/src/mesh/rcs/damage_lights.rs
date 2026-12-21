@@ -24,15 +24,15 @@
 //! it a cell reads, so this draws the undamaged blue the original shows.
 //!
 //! The textures ride in the bindings the magstrips use (`blue` third, the mask
-//! fourth); the role is [`slots::MAG_WAVE`] with the damage-lights rate code (`mesh::material::encode`) in the
+//! fourth); the role is [`slots::MAG_WAVE`] with the damage-lights rate code (`oag_mesh_render::mesh_render::encode`) in the
 //! glow entry's rate, which no magstrip entry carries.
 
-use crate::mesh::material::{Material, Surface, encode};
+use crate::mesh::material::{Material, Surface, slot_word};
 use std::sync::Arc;
 
 use oag_rcs::{rcsmaterial, rcsmodel};
 
-use crate::mesh::{Emissive, ModelTexture, TextureSlots, slots};
+use crate::mesh::{ModelTexture, TextureSlots, slots};
 
 use super::emissive::EMISSIVE_LIMIT;
 use super::skin::decode_texture;
@@ -73,7 +73,7 @@ pub(super) fn damage_lights(
     variants: &[Option<rcsmaterial::Variant>],
     textures: Textures<'_>,
     packed: &mut [u32],
-    table: &mut Vec<Emissive>,
+    table: &mut Vec<Material>,
     report: &mut Report,
 ) -> (TextureSlots, TextureSlots) {
     let mut blues: TextureSlots = vec![None; model.materials.len()];
@@ -118,7 +118,7 @@ pub(super) fn damage_lights(
             scroll_rate: SCROLL_RATE,
             state_scale: STATE_STEP * DAMAGE_STATE,
         });
-        let entry = encode::row(&looks);
+        let entry = looks;
         let index = table.iter().position(|seen| *seen == entry).or_else(|| {
             (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
                 table.push(entry);
@@ -134,7 +134,7 @@ pub(super) fn damage_lights(
         masks[slot] = Some(mask);
         if let Some(word) = packed.get_mut(slot) {
             *word &= slots::ROLE_MASK & !slots::ADD_SECOND;
-            *word |= encode::roles(&looks);
+            *word |= slot_word::roles(&looks);
             *word |= u32::try_from(index + 1).unwrap_or(0) << slots::MATERIAL_SHIFT;
         }
         super::census::claim(slot, "damage_lights", super::census::Outcome::Drawn);

@@ -26,12 +26,12 @@
 //! (`super::hull_normal`). The clock is the scenery's animation clock: **chosen, not
 //! measured** (which clock a scenery material's curve runs on is unread).
 
-use crate::mesh::material::{ChevronCombine, Material, Surface, encode};
+use crate::mesh::material::{ChevronCombine, Material, Surface};
 use std::sync::Arc;
 
 use oag_rcs::{rcsmaterial, rcsmodel};
 
-use crate::mesh::{ANIM_TRACK_LIMIT, AnimTrack, Emissive, TextureSlots, slots};
+use crate::mesh::{ANIM_TRACK_LIMIT, AnimTrack, TextureSlots, slots};
 
 use super::curve_track::ParamCurveTrack;
 use super::emissive::EMISSIVE_LIMIT;
@@ -70,7 +70,7 @@ pub(super) fn chevron_pulse(
     variants: &[Option<rcsmaterial::Variant>],
     textures: Textures<'_>,
     packed: &mut [u32],
-    table: &mut Vec<Emissive>,
+    table: &mut Vec<Material>,
     tracks: &mut Vec<AnimTrack>,
     report: &mut Report,
 ) -> (TextureSlots, TextureSlots) {
@@ -150,12 +150,12 @@ pub(super) fn chevron_pulse(
         };
         #[allow(clippy::cast_precision_loss)]
         let curve_row = row as f32;
-        let layer = encode::row(&Material::of(Surface::Chevron {
+        let layer = Material::of(Surface::Chevron {
             colour: [colour.value[0], colour.value[1], colour.value[2]],
             row: curve_row,
             scale: scale.value[0],
             combine: ChevronCombine::Hd,
-        }));
+        });
         let index = table.iter().position(|seen| *seen == layer).or_else(|| {
             (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
                 table.push(layer);

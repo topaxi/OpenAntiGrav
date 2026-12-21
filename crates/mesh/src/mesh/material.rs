@@ -9,8 +9,7 @@
 //! laid row what it runs.
 
 mod census;
-pub mod encode;
-mod programs;
+pub mod slot_word;
 
 pub use census::MixedDraw;
 
@@ -474,6 +473,9 @@ pub struct Material {
     pub speed: f32,
     pub reflection: Reflection,
     pub zone: ZoneRole,
+    /// The light bars of a weapon pad of this class, drawn through this surface's row: each pad
+    /// of a 2048 or Omega circuit gets its own copy so the race can recolour it alone.
+    pub pad_bars: Option<oag_vex::pads::PadClass>,
 }
 
 impl Material {
@@ -487,6 +489,7 @@ impl Material {
             speed: 0.0,
             reflection: Reflection::None,
             zone: ZoneRole::Graded,
+            pad_bars: None,
         }
     }
 
@@ -509,6 +512,22 @@ impl Material {
     pub const fn glowing(mut self, glow: Glow) -> Self {
         self.glow = glow;
         self
+    }
+
+    /// Whether this is a water header of family `kind`.
+    #[must_use]
+    pub fn is_water_of_kind(&self, kind: f32) -> bool {
+        matches!(self.surface, Surface::Water { kind: k, .. } if k == kind)
+    }
+
+    /// Whether this is the plain glow layer: the second picture added to the albedo, at the
+    /// scene's clock or still.
+    #[must_use]
+    pub fn is_picture_add(&self) -> bool {
+        matches!(self.surface, Surface::AddPicture { .. })
+            && self.reflection == Reflection::None
+            && self.zone == ZoneRole::Graded
+            && self.speed <= 1.0
     }
 
     /// The same surface fed `lighting`.

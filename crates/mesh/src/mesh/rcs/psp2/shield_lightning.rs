@@ -26,8 +26,7 @@ use oag_rcs::rcsmodel::psp2::{self, material::Material};
 
 use super::emissive_add::{Add, Plan};
 use super::{Report, decode_material_texture};
-use crate::mesh::Emissive;
-use crate::mesh::material::{Material as Described, Surface, encode};
+use crate::mesh::material::{Material as Described, Surface};
 use crate::mesh::rcs::Textures;
 
 /// `LightningTexture`, the second picture.
@@ -63,7 +62,7 @@ pub(super) fn plan(
     decoded: &psp2::Model,
     ps4: bool,
     plan: &mut Plan,
-    emissive: &mut Vec<Emissive>,
+    emissive: &mut Vec<Described>,
     textures: Textures<'_>,
     report: &mut Report,
 ) {
@@ -94,12 +93,12 @@ pub(super) fn plan(
             report.shield_lightning_unread += 1;
             continue;
         };
-        let entry = encode::row(&Described::of(Surface::ShieldNoise {
+        let entry = Described::of(Surface::ShieldNoise {
             weight,
             diffuse_scroll: rates.diffuse_scroll,
             noise_rate: rates.noise_rate,
             noise_scale: rates.noise_scale,
-        }));
+        });
         let at = emissive.iter().position(|e| *e == entry).or_else(|| {
             (emissive.len() + 1 < crate::mesh::rcs::EMISSIVE_LIMIT).then(|| {
                 emissive.push(entry);

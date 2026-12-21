@@ -744,7 +744,7 @@ The intake panels' red (`192,92,60` on the plastic submesh 18's pixels, `237,116
 (pixel history on both sides, the program identified by hash).
 **Next (about 1.5 h, no boot):** read `2048_Engine_Additive` `#3` and its vertex program (`vita-gxp.py dump`, `vita-usse.py disasm`) for what
 the colour and the alpha are (a texel times a uniform, the 32 x 32 texture is not the picture: `SaveTexture` returned a blurred copy of
-the scene, so it may be sampled with the screen coordinate), then ours' engine-additive path (`mesh::emissive`, `flame.wesl`,
+the scene, so it may be sampled with the screen coordinate), then ours' engine-additive path (`oag_mesh_render::mesh_render::encode`, `flame.wesl`,
 `oag_fx` exhaust) at event 1574: what geometry the original draws (180 to 864 indices, 12 draws) that ours draws smaller. Owner of that
 path: the lane that wired the flare (`flare-wire`); the engine additive lines are in `hull-colour.md`, "What is left, and the capture that
 settles it".

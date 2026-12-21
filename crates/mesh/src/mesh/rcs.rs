@@ -823,7 +823,7 @@ fn build_with_options(
     out.wave_maps = wave_maps;
     out.fifth_maps = fifth_maps;
     out.sixth_maps = sixth_maps;
-    out.emissive = emissive;
+    out.materials = emissive;
     out.textures = skins;
     out.lightmaps = seconds;
     // Every vertex this module writes carries HD's baked per-vertex light in
@@ -969,13 +969,13 @@ fn build_with_options(
                         });
                 let (lightmap_texcoords, texcoords2) = holo_billboard::route(
                     surface.roles,
-                    &out.emissive,
+                    &out.materials,
                     (mesh, model_blob, submesh, stride),
                     (
                         lightmap_texcoords,
                         billboard_glass::second_uv(
                             surface.roles,
-                            &out.emissive,
+                            &out.materials,
                             mesh,
                             model_blob,
                             submesh,
@@ -985,7 +985,7 @@ fn build_with_options(
                 );
                 let (texcoords, lightmap_texcoords, texcoords2) = twin_blend::route(
                     surface.roles,
-                    &out.emissive,
+                    &out.materials,
                     (mesh, model_blob, submesh, stride),
                     (texcoords, lightmap_texcoords, texcoords2),
                 );
@@ -993,7 +993,7 @@ fn build_with_options(
                 // colour's alpha off an undeclared vertex.
                 let electric = electricity::route(
                     surface.roles,
-                    &out.emissive,
+                    &out.materials,
                     (mesh, model_blob, submesh, stride),
                 );
                 let (texcoords, lightmap_texcoords, texcoords2, vertex_light) = match electric {
@@ -1005,14 +1005,14 @@ fn build_with_options(
                 // The cannon bolt's program reads both pairs of its one `float4` attribute.
                 let (texcoords, lightmap_texcoords) = match cannon_bolt::route(
                     surface.roles,
-                    &out.emissive,
+                    &out.materials,
                     (mesh, model_blob, submesh, stride),
                 ) {
                     Some((uv1, uv0)) => (Some(uv1), Some(uv0)),
                     None => (texcoords, lightmap_texcoords),
                 };
                 let tangents = if surface.tangent.carried() {
-                    let inline = mine_rim::draws_mine_rim(surface.roles, &out.emissive);
+                    let inline = mine_rim::draws_mine_rim(surface.roles, &out.materials);
                     mine_rim::tangents(inline, mesh, model_blob, submesh, stride)
                 } else {
                     None

@@ -1035,7 +1035,7 @@ Everything in it except the normal and the `_ne.a * W` term is what `mesh.wgsl`'
 
 - `_ne` bound as a **third** texture, `Model::pad_masks`, bind group 1 binding 3. The lightmap keeps binding 2. `slots::PAD_NE` (bit 14) is set by `mesh::rcs::pad_ne`, called from `mesh::rcs::pads` only.
 - The `_ne` texel is decoded `x * 2 - 1` into the normal for `N.L` and `N.H`: `N = nx*T + nz*N0`.
-- `_ne.a * W` is added after the light, ungated by the diffuse alpha. `W` is the parameter the program's inline constant is patched by, found by `Program::alpha_gated_parameter` (the `MAD dst, T.wwww, C, acc` after the `_ne` fetch), read per material instance: red on `talons_junction`'s `Weapon Pad`, cyan on `12_sol_2`'s both (`hd_pad_ne_census`). It rides in the material's `Model::emissive` tint.
+- `_ne.a * W` is added after the light, ungated by the diffuse alpha. `W` is the parameter the program's inline constant is patched by, found by `Program::alpha_gated_parameter` (the `MAD dst, T.wwww, C, acc` after the `_ne` fetch), read per material instance: red on `talons_junction`'s `Weapon Pad`, cyan on `12_sol_2`'s both (`hd_pad_ne_census`). It rides in the material's `Surface::PadNe` colour (`Model::materials`).
 
 **Corrected 2026-10-27 (`tech-de-ra-wash`): the bitangent-is-zero reading below holds for Sol 2's compile only.** The four original circuits' `weapon_pads` and `diffuse_normal_specular_emmissive` vertex programs scale `B` by `2w - 1`, so `w = 0` gives -1 and `ny` does reach `N`; census and effect in [hd-track-tone.md](hd-track-tone.md), "Tech de Ra's near-left wall". Talon's pads (above) take the signed reading.
 

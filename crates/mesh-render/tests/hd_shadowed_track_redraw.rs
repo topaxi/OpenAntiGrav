@@ -16,7 +16,7 @@
 //! Skips when there is no adapter, like `hd_spu_vertex_light.rs`. Needs no game
 //! content, so it runs in `just test`.
 
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh::mesh::material::{Material, Reflection, Surface};
 use std::sync::Arc;
 
 use oag_core::math::{Mat4, Vec3};
@@ -136,7 +136,7 @@ fn model(slot_bits: u32) -> Model {
         mesh_count: 1,
         anim_tracks: Vec::new(),
         anim_nodes: Vec::new(),
-        emissive: Vec::new(),
+        materials: Vec::new(),
         vertices: vec![
             vertex([-0.9, -0.9, 0.5], slot_bits),
             vertex([0.9, -0.9, 0.5], slot_bits),
@@ -636,13 +636,12 @@ fn the_booth_glass_reflects_the_sky_by_its_alpha_not_its_complement() {
     let glass = |gate: f32| {
         let mut model = model(slots::DEFAULT | (1 << slots::MATERIAL_SHIFT));
         model.textures = vec![Some(texture("black, a quarter alpha", [0, 0, 0, 64]))];
-        model.emissive = vec![oag_mesh::mesh::Emissive {
-            tint: [1.0, 0.0, gate],
-            offset: 0.0,
-            scale: 1.0,
-            rate: oag_mesh::mesh::WINDOW_REFLECTION_RATE,
-            program: [0.0; 2],
-        }];
+        model.materials = vec![Material::of(Surface::Lit).reflecting(Reflection::Window {
+            weight: 1.0,
+            mode: [0.0, gate],
+            glow: false,
+            specular_bound: false,
+        })];
         model
     };
     let by_alpha = draw_with_sky(&device, &queue, &glass(2.0), rig(SUN), None, Some(&sky));
@@ -682,13 +681,12 @@ fn the_rgb_window_reflects_the_sky_by_one_minus_its_masks_red() {
         model.textures = vec![Some(texture("black, opaque", [0, 0, 0, 255]))];
         // Alpha 255: the mask adds no glow, whatever the entry's `offset`.
         model.pad_masks = vec![Some(texture("glow mask", [mask_red, 0, 0, 255]))];
-        model.emissive = vec![oag_mesh::mesh::Emissive {
-            tint: [1.0, 0.0, gate],
-            offset: 0.0,
-            scale: 1.0,
-            rate: oag_mesh::mesh::WINDOW_REFLECTION_RATE,
-            program: [0.0; 2],
-        }];
+        model.materials = vec![Material::of(Surface::Lit).reflecting(Reflection::Window {
+            weight: 1.0,
+            mode: [0.0, gate],
+            glow: false,
+            specular_bound: false,
+        })];
         model
     };
     let lit = |gate: f32, mask_red: u8| {
@@ -797,12 +795,12 @@ fn omegas_fresnel_glass_weights_the_sky_by_its_fresnel_and_adds_its_lobe() {
     let (width, height) = oag_mesh::mesh::sky_paraboloid::SIZE;
     let grey = vec![160u8; (width * height * 4) as usize];
     let sky = mesh_render::upload_sky_probe(&device, &queue, &grey);
-    let row = |tint, offset, program| oag_mesh::mesh::Emissive {
-        tint,
-        offset,
-        scale: 0.0,
-        rate: 0.0,
-        program,
+    let row = |tint| {
+        Material::of(Surface::Constants {
+            tint,
+            offset: 0.0,
+            scale: 0.0,
+        })
     };
     // `strength`, the Fresnel `[Min, Scale, Power]` and the lobe `[strength, power]`, drawn on a
     // black picture with a quarter alpha, with the vertex normal turned `tilt` from the eye.
@@ -812,16 +810,13 @@ fn omegas_fresnel_glass_weights_the_sky_by_its_fresnel_and_adds_its_lobe() {
         for vertex in &mut model.vertices {
             vertex.normal = [tilt.sin(), 0.0, tilt.cos()];
         }
-        model.emissive = vec![
-            oag_mesh::mesh::Emissive {
-                tint: [strength, 0.0, 1.0],
-                offset: 0.0,
-                scale: 1.0,
-                rate: oag_mesh::mesh::WINDOW_REFLECTION_RATE,
-                program: [Program::OmegaGlassFresnel.lane(), 0.0],
-            },
-            row(numbers, 0.0, [0.0; 2]),
-            row([lobe[0], lobe[1], 0.0], 0.0, [0.0; 2]),
+        model.materials = vec![
+            Material::of(Surface::Lit).reflecting(Reflection::FresnelWindow {
+                weight: strength,
+                mode: [0.0, 1.0],
+            }),
+            row(numbers),
+            row([lobe[0], lobe[1], 0.0]),
         ];
         let mut scene = rig(SUN);
         scene.light = scene.light.with_sun_specular([1.0; 3]);

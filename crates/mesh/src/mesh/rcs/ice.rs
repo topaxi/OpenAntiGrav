@@ -36,11 +36,11 @@
 //! linear domain the albedo textures are sampled in; the program's own specular
 //! term is left to the generic one.
 
-use crate::mesh::material::{Material, Surface, encode};
+use crate::mesh::material::{Material, Surface, slot_word};
 use oag_rcs::rcsmaterial::fragment::Program;
 use oag_rcs::{rcsmaterial, rcsmodel};
 
-use crate::mesh::{Emissive, TextureSlots, slots};
+use crate::mesh::{TextureSlots, slots};
 
 use super::emissive::EMISSIVE_LIMIT;
 use super::skin::decode_texture;
@@ -92,7 +92,7 @@ pub(super) fn ice(
     textures: Textures<'_>,
     packed: &mut [u32],
     skins: &mut TextureSlots,
-    table: &mut Vec<Emissive>,
+    table: &mut Vec<Material>,
     report: &mut Report,
 ) -> TextureSlots {
     if super::isolate::water_off() {
@@ -127,15 +127,15 @@ pub(super) fn ice(
                 .and_then(|bytes| decode_texture(path, &bytes))
                 .map(std::sync::Arc::new)
         };
-        let colours: Option<Vec<Emissive>> = COLOURS
+        let colours: Option<Vec<Material>> = COLOURS
             .iter()
             .map(|h| {
                 material.parameters.iter().find(|p| p.hash == *h).map(|p| {
-                    encode::row(&Material::of(Surface::Constants {
+                    Material::of(Surface::Constants {
                         tint: [p.value[0], p.value[1], p.value[2]],
                         offset: 0.0,
                         scale: 0.0,
-                    }))
+                    })
                 })
             })
             .collect();
@@ -166,7 +166,7 @@ pub(super) fn ice(
         masks[slot] = Some(mask);
         if let Some(word) = packed.get_mut(slot) {
             *word &= slots::ROLE_MASK & !slots::ADD_SECOND;
-            *word |= encode::roles(&Material::of(Surface::Ice));
+            *word |= slot_word::roles(&Material::of(Surface::Ice));
             *word |= u32::try_from(first + 1).unwrap_or(0) << slots::MATERIAL_SHIFT;
         }
         super::census::claim(slot, "ice", super::census::Outcome::Drawn);

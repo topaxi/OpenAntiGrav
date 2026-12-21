@@ -20,7 +20,8 @@ use std::sync::Arc;
 
 use oag_display::scene_store::SceneStore;
 use oag_gpu::formats::SCENE_FORMAT;
-use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
+use oag_mesh::mesh::material::{Material, Surface};
+use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE, Zone, ZoneSet};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -147,17 +148,14 @@ fn model_with(
         mesh_count: 1,
         anim_tracks: Vec::new(),
         anim_nodes: Vec::new(),
-        emissive: vec![
-            Emissive {
-                tint,
-                offset: 0.0,
-                scale: 1.0,
-                rate: 0.0,
-                program: [0.0; 2],
-            },
+        materials: vec![
+            Material::of(Surface::HoloRates {
+                rates: tint,
+                single_pair: false,
+            }),
             // The second entry the holographic shapes write: no tint, no boost,
             // the advert as it is.
-            holo_finish(),
+            Material::of(holo_finish()),
         ],
         vertices: vec![
             vertex([-0.9, -0.9, 0.5], layer_uv, role),
@@ -253,13 +251,18 @@ fn on_the_race_target_the_taps_are_decoded_before_the_overlay() {
 
 /// The second entry of a holographic slot: tint 1, scales 1, no boost, no
 /// desaturation (`mesh::rcs::holo_billboard`'s module doc).
-fn holo_finish() -> Emissive {
-    Emissive {
-        tint: [1.0; 3],
-        offset: 1.0,
-        scale: 1.0,
-        rate: 0.0,
-        program: [0.0, 1.0],
+fn holo_finish() -> Surface {
+    finish([1.0; 3], 0.0, 1.0)
+}
+
+/// A second entry of `tint`, alpha boost `boost` and desaturation weight `weight`.
+fn finish(tint: [f32; 3], boost: f32, weight: f32) -> Surface {
+    Surface::HoloLayer {
+        tint,
+        scan_scale: 1.0,
+        layer_v: 1.0,
+        alpha_boost: boost,
+        desaturate: weight,
     }
 }
 
@@ -281,20 +284,14 @@ fn scanlinebillboards_tint_desaturation_and_alpha_boost_reach_the_colour() {
     };
     let encoded = |v: f32| (v.powf(1.0 / 2.2) * 255.0).round() as i32;
     let lines = [128, 128, 255];
-    let with = |finish: Emissive, lines: [u8; 3]| {
+    let with = |finish: Surface, lines: [u8; 3]| {
         let mut m = model(128, lines, 128, slots::HOLO_BILLBOARD);
-        m.emissive[1] = finish;
+        m.materials[1] = Material::of(finish);
         m
     };
 
     // The tint multiplies the overlay: 0.252 (the low case above) times 0.5.
-    let tinted = at(&with(
-        Emissive {
-            tint: [0.5, 0.5, 0.5],
-            ..holo_finish()
-        },
-        lines,
-    ));
+    let tinted = at(&with(finish([0.5, 0.5, 0.5], 0.0, 1.0), lines));
     assert!(
         (i32::from(tinted[0]) - encoded(0.126)).abs() <= 3,
         "the overlay times the tint: {tinted:?}"
@@ -303,13 +300,7 @@ fn scanlinebillboards_tint_desaturation_and_alpha_boost_reach_the_colour() {
     // A red advert desaturated with weight 0 reads its red in every channel,
     // so green comes up from 0 to red's level; weight 1 leaves it red.
     let red = |weight: f32| {
-        let mut m = with(
-            Emissive {
-                program: [0.0, weight],
-                ..holo_finish()
-            },
-            lines,
-        );
+        let mut m = with(finish([1.0; 3], 0.0, weight), lines);
         m.textures[0] = Some(texture("red advert", [128, 0, 0]));
         at(&m)
     };
@@ -324,13 +315,7 @@ fn scanlinebillboards_tint_desaturation_and_alpha_boost_reach_the_colour() {
     // and the target's alpha-over shows it in the colour.
     let half = [128, 128, 128];
     let plain = at(&with(holo_finish(), half));
-    let boosted = at(&with(
-        Emissive {
-            program: [0.25, 1.0],
-            ..holo_finish()
-        },
-        half,
-    ));
+    let boosted = at(&with(finish([1.0; 3], 0.25, 1.0), half));
     assert!(
         boosted[0] > plain[0] + 10,
         "the boost raises the alpha: {plain:?} vs {boosted:?}"

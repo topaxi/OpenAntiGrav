@@ -4,8 +4,8 @@
 //! A check over the Chenghou build `omega_transparency_ground_truth` already pays for. Drop the
 //! builder's `glass_reflect_opacity::plan` call (or its `role`) and it fails.
 
-use oag_mesh::mesh::material::encode::Program;
-use oag_mesh::mesh::{Model, WINDOW_REFLECTION_RATE, slots};
+use oag_mesh::mesh::{Model, slots};
+use oag_mesh_render::mesh_render::encode::{Program, WINDOW_REFLECTION_RATE};
 use oag_rcs::rcsmodel::psp2;
 
 /// The vertices of every submesh whose material file is `stem`.
@@ -42,7 +42,12 @@ pub(crate) fn check(
     let mut nocull = 0usize;
     for vertex in &model.vertices {
         let entry = ((vertex.slots >> slots::MATERIAL_SHIFT) & slots::MATERIAL_MASK) as usize;
-        let Some(row) = entry.checked_sub(1).and_then(|e| model.emissive.get(e)) else {
+        let Some(row) = entry.checked_sub(1).and_then(|e| {
+            model
+                .materials
+                .get(e)
+                .map(oag_mesh_render::mesh_render::encode::row)
+        }) else {
             continue;
         };
         if row.rate != WINDOW_REFLECTION_RATE {
@@ -58,8 +63,8 @@ pub(crate) fn check(
             plain += 1;
             continue;
         }
-        let numbers = &model.emissive[entry];
-        let lobe = &model.emissive[entry + 1];
+        let numbers = oag_mesh_render::mesh_render::encode::row(&model.materials[entry]);
+        let lobe = oag_mesh_render::mesh_render::encode::row(&model.materials[entry + 1]);
         if row.tint[0] == 1.0 {
             assert!((numbers.tint[0] - 0.3).abs() < 1e-5, "ReflectivityMin");
             assert!(

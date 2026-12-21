@@ -14,7 +14,7 @@
 //! stops on the tick the race finishes.
 
 use oag_gameplay::PlayerInputs;
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 use oag_raceplay as race;
 
 fn load() -> Option<race::Loaded> {
@@ -519,14 +519,14 @@ fn assert_the_pad_is_red_squares_on_a_slab_that_rests(loaded: &race::Loaded) {
     let parts = &loaded.bomb_blast_models.detonator;
     let pad = parts.pad.as_ref().expect("the pad model loaded");
     assert!(
-        pad.emissive
+        oag_mesh_render::mesh_render::encode::rows(&pad.materials)
             .iter()
             .any(|e| e.program[0] == Program::EmissiveAlphaMask.lane()
                 && (e.tint[0] - 0.5957).abs() < 1e-3
                 && e.tint[1] == 0.0
                 && e.tint[2] == 0.0),
         "a red unsquared-alpha entry: {:?}",
-        pad.emissive
+        oag_mesh_render::mesh_render::encode::rows(&pad.materials)
     );
     assert!(
         pad.pad_masks.iter().any(Option::is_some),

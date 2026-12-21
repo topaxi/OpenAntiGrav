@@ -36,10 +36,10 @@
 //! Skips when there is no adapter, like `zone_recolour.rs` and
 //! `velocity_target.rs`. Needs no game content, so it runs in `just test`.
 
-use oag_mesh::mesh::material::encode::Program;
 use std::sync::Arc;
 
-use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
+use oag_mesh::mesh::material::{Material, Surface};
+use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -178,18 +178,10 @@ fn model(lit: f32) -> Model {
         mesh_count: 1,
         anim_tracks: Vec::new(),
         anim_nodes: Vec::new(),
-        emissive: vec![Emissive {
-            tint: TINT,
-            // `a = 0`, `b = 1` and a still clock, so the sample lands on the
-            // texel this test bound rather than on whatever a scroll reached.
-            // `rate` is `0.0` for the same reason `Emissive::rate` exists at
-            // all: a material that accumulates is not necessarily one that
-            // scrolls.
-            offset: 0.0,
-            scale: 1.0,
-            rate: 0.0,
-            program: [0.0; 2],
-        }],
+        // `a = 0`, `b = 1` and a still clock, so the sample lands on the texel this test bound
+        // rather than on whatever a scroll reached: a material that accumulates is not
+        // necessarily one that scrolls.
+        materials: vec![glow(TINT)],
         vertices: vec![
             vertex(lit, [-0.9, -0.9, 0.5]),
             vertex(lit, [0.9, -0.9, 0.5]),
@@ -301,20 +293,10 @@ fn a_glow_entry_past_row_63_is_the_one_drawn() {
 
     const ROW: u32 = 100;
     let mut wide = model(1.0);
-    let layer = wide.emissive[0];
-    let mut table = vec![
-        Emissive {
-            tint: [0.0; 3],
-            ..layer
-        };
-        ROW as usize
-    ];
-    table[ROW as usize - 1] = layer;
-    table[(ROW & 63) as usize - 1] = Emissive {
-        tint: [0.0, 0.0, 2.0],
-        ..layer
-    };
-    wide.emissive = table;
+    let mut table = vec![glow([0.0; 3]); ROW as usize];
+    table[ROW as usize - 1] = glow(TINT);
+    table[(ROW & 63) as usize - 1] = glow([0.0, 0.0, 2.0]);
+    wide.materials = table;
     for vertex in &mut wide.vertices {
         vertex.slots = (vertex.slots & slots::ROLE_MASK) | (ROW << slots::MATERIAL_SHIFT);
         assert_eq!(slots::material_index(vertex.slots), ROW);
@@ -359,13 +341,12 @@ fn a_keyed_emissive_samples_at_its_curves_value() {
         mip_count: Some(1),
         lod_code: 0.0,
     }))];
-    keyed.emissive = vec![Emissive {
+    keyed.materials = vec![Material::of(Surface::LightmappedKeyed {
         tint: [1.0; 3],
         offset: 0.0,
         scale: 1.0,
-        rate: 0.0,
-        program: [Program::LightmappedKeyed.lane(), ROW as f32],
-    }];
+        row: ROW as f32,
+    })];
     for vertex in &mut keyed.vertices {
         vertex.slots = slots::DEFAULT | slots::EMISSIVE | GLOW_SLOT;
     }
@@ -377,6 +358,15 @@ fn a_keyed_emissive_samples_at_its_curves_value() {
             "k = {k} must sample the row of value {row}, drew {drawn:?}"
         );
     }
+}
+
+/// A plain glow layer of `tint`, `a = 0`, `b = 1`, no scroll.
+fn glow(tint: [f32; 3]) -> Material {
+    Material::of(Surface::AddPicture {
+        tint,
+        offset: 0.0,
+        scale: 1.0,
+    })
 }
 
 /// Identity camera and model, so clip space is model space.

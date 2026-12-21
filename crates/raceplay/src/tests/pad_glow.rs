@@ -7,7 +7,7 @@ use super::*;
 use crate::drawable::Uploads;
 use crate::scene::Scene;
 use oag_gameplay::PlayerInputs;
-use oag_mesh::mesh::material::encode;
+use oag_mesh_render::mesh_render::encode;
 use oag_title::weapon_pad::{ClassCycles, Cycle, WeaponPadGlow};
 use oag_vex::pads::PadClass;
 
@@ -86,7 +86,8 @@ fn check_match(source: &std::path::Path, track: &str, mask: Option<u8>) {
         let armed = trigger.armed as usize;
         pictured[armed] = true;
         assert!(pads[armed].contains(bar.centre), "{track}: {}", bar.shape);
-        let row = &loaded.track_model.emissive[bar.slot as usize - 1];
+        let row = &oag_mesh_render::mesh_render::encode::rows(&loaded.track_model.materials)
+            [bar.slot as usize - 1];
         assert_eq!(
             encode::pad_bar_class(row),
             Some(pads[armed].set.class),
@@ -108,7 +109,7 @@ fn check_match(source: &std::path::Path, track: &str, mask: Option<u8>) {
     );
     println!(
         "{track} mask {mask:?}: {} of {} glow entries used, {} for pads",
-        loaded.track_model.emissive.len(),
+        oag_mesh_render::mesh_render::encode::rows(&loaded.track_model.materials).len(),
         oag_mesh::mesh::rcs::EMISSIVE_LIMIT - 1,
         loaded.track_model.pad_bars.len()
     );

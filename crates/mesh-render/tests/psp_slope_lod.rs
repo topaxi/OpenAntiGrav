@@ -208,7 +208,7 @@ fn model(albedo: Arc<ModelTexture>, depth: f32, texcoords: Texcoords) -> Model {
         mesh_count: 1,
         anim_tracks: Vec::new(),
         anim_nodes: Vec::new(),
-        emissive: Vec::new(),
+        materials: Vec::new(),
         vertices: vec![
             vertex([-0.9 * depth, -0.9 * depth, 0.5], a),
             vertex([0.9 * depth, -0.9 * depth, 0.5], b),

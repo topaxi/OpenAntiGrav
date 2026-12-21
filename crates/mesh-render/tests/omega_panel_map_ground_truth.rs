@@ -11,7 +11,7 @@
 //! it carries a four-level sky map. Remove the builder's `panel_map::plan` or
 //! `sky_reflection::load` call and it fails.
 
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 use std::path::Path;
 
 use oag_mesh::mesh::rcs::psp2;
@@ -102,8 +102,7 @@ fn sols_panel_map_road_marches_and_its_sky_is_the_reflection_map() {
         .param(oag_rcs::rcsmaterial::name_hash("Shadowed"))
         .expect("Shadowed")[0];
     assert!(
-        model
-            .emissive
+        oag_mesh_render::mesh_render::encode::rows(&model.materials)
             .iter()
             .any(|e| { e.program == [Program::Crowd.lane(), shadowed] && e.offset == 1.0 }),
         "a crowd entry carries the shadow rig's Shadowed {shadowed} and the eye frame"
@@ -113,10 +112,14 @@ fn sols_panel_map_road_marches_and_its_sky_is_the_reflection_map() {
     let mut carried = 0usize;
     for vertex in &model.vertices {
         let entry = ((vertex.slots >> slots::MATERIAL_SHIFT) & slots::MATERIAL_MASK) as usize;
-        if entry == 0 || model.emissive[entry - 1].program[0] != Program::PanelMap.lane() {
+        if entry == 0
+            || oag_mesh_render::mesh_render::encode::row(&model.materials[entry - 1]).program[0]
+                != Program::PanelMap.lane()
+        {
             continue;
         }
-        let rows = &model.emissive[entry - 1..entry + 2];
+        let rows =
+            oag_mesh_render::mesh_render::encode::rows(&model.materials[entry - 1..entry + 2]);
         assert_eq!(
             rows[0].tint,
             [0.5, 0.6, 10.0],

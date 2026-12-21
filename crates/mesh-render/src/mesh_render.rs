@@ -10,6 +10,7 @@ use oag_mesh::mesh::{Blend, Model};
 
 mod blend;
 mod build_options;
+pub mod encode;
 mod foliage;
 mod glow_mask;
 mod hull_lights;

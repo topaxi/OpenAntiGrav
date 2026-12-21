@@ -2,13 +2,22 @@
 //! float program codes and rate-lane codes, and reads them back.
 //!
 //! `mesh.wesl` and `shade.wesl` find a surface's program by the row's `program` lanes and its
-//! `rate` lane (`mesh::PROGRAM_*` and the `*_RATE` codes). Loaders describe a surface as a
-//! [`Material`] and call [`row`]; they ask a laid row what it is through [`is_program`] and its
-//! siblings. Nothing else in this crate builds an [`Emissive`] of HD's or Pulse's, which
-//! `scripts/check-material-encoding.py` holds.
+//! `rate` lane (the `PROGRAM_*` and `*_RATE` codes). A loader describes a surface as a
+//! [`Material`] in `Model::materials`; [`rows`] lowers that list to the table the shader reads,
+//! entry `i` to row `i + 1`, and the race asks a lowered row what it runs through [`Program`].
+//! Nothing else builds an [`Emissive`], which `scripts/check-material-encoding.py` holds.
 
-pub use super::programs::ALPHA_EMISSIVE_SPECULAR_MAP;
-use super::programs::{
+mod emissive;
+mod programs;
+
+pub use emissive::{
+    Emissive, HULL_OVERLAY_RATE, REFLECTION_RATE, WINDOW_REFLECTION_RATE, ZONE_EXEMPT_RATE,
+};
+use oag_mesh::mesh::Model;
+use oag_mesh::mesh::material::{AddKind, ChevronCombine, Material, Reflection, Surface, ZoneRole};
+use oag_vex::pads::PadClass;
+pub use programs::ALPHA_EMISSIVE_SPECULAR_MAP;
+use programs::{
     PROGRAM_BILLBOARD, PROGRAM_BOMB_TINT, PROGRAM_BULLET_GAUGE, PROGRAM_BW_GLASS,
     PROGRAM_CANNON_BOLT, PROGRAM_CAP_SCROLL, PROGRAM_CHEVRON, PROGRAM_CROWD, PROGRAM_CROWD_BUSTLE,
     PROGRAM_ELECTRICITY, PROGRAM_ELECTRICITY_AUDIO, PROGRAM_EMISSIVE_ADD,
@@ -22,15 +31,6 @@ use super::programs::{
     PROGRAM_VERTEX_BLEND, PROGRAM_VITA_PHONG_SPEC_POW, PROGRAM_VITA_SHIP_PAINT,
     PROGRAM_VITA_TINTED_EMISSIVE, PROGRAM_WATER, PROGRAM_WEAPON_GLOW,
 };
-use super::{
-    AddKind, ChevronCombine, Glow, GlowSource, Lighting, Material, Reflection, Surface, WeaponLook,
-    ZoneRole,
-};
-use crate::mesh::slots;
-use crate::mesh::{
-    Emissive, HULL_OVERLAY_RATE, REFLECTION_RATE, WINDOW_REFLECTION_RATE, ZONE_EXEMPT_RATE,
-};
-use oag_vex::pads::PadClass;
 
 /// The rate-lane code that tells the shader a magstrip-role material is a damage-lights one.
 /// Between water's `2` and [`ZONE_EXEMPT_RATE`], so no other test reads it.
@@ -156,21 +156,6 @@ impl Program {
     }
 }
 
-/// The class of weapon pad whose light bars `row` draws, `None` for a row that is not one.
-#[must_use]
-pub fn pad_bar_class(row: &Emissive) -> Option<PadClass> {
-    [PadClass::Offensive, PadClass::Defensive, PadClass::Other]
-        .into_iter()
-        .find(|&class| is_program(row, Program::PadBars(class)))
-}
-
-/// `row` retargeted to draw the light bars of a pad of `class`.
-#[must_use]
-pub fn as_pad_bars(mut row: Emissive, class: PadClass) -> Emissive {
-    row.program[0] = Program::PadBars(class).code();
-    row
-}
-
 /// A row of a model's glow table that runs a program, the handle the race writes its live values
 /// through ([`live_row`]) without naming a program code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -180,34 +165,41 @@ pub struct ProgramRow {
 
 impl ProgramRow {
     /// The row's index in the table as the shader reads it: row 0 is "no row", so a model's
-    /// `emissive[i]` is row `i + 1`.
+    /// `materials[i]` is row `i + 1`.
     #[must_use]
     pub const fn table_row(self) -> u32 {
         self.index + 1
     }
 
-    /// The row's index in [`Model::emissive`](crate::mesh::Model::emissive).
+    /// The index of the [`Material`] the row is lowered from, in
+    /// [`Model::materials`](oag_mesh::mesh::Model::materials).
     #[must_use]
     pub const fn index(self) -> usize {
         self.index as usize
     }
 }
 
-/// The rows of `emissive` that run `program`, in table order.
-pub fn rows_of(emissive: &[Emissive], program: Program) -> impl Iterator<Item = ProgramRow> + '_ {
-    emissive
+/// The rows `materials` lower to that run `program`, in table order.
+pub fn rows_of(materials: &[Material], program: Program) -> impl Iterator<Item = ProgramRow> + '_ {
+    materials
         .iter()
         .enumerate()
-        .filter(move |(_, row)| is_program(row, program))
+        .filter(move |(_, material)| runs(material, program))
         .filter_map(|(index, _)| u32::try_from(index).ok().map(|index| ProgramRow { index }))
 }
 
-/// Whether any row of `emissive` runs one of `programs`.
+/// Whether any row `materials` lower to runs one of `programs`.
 #[must_use]
-pub fn carries_any(emissive: &[Emissive], programs: &[Program]) -> bool {
-    emissive
+pub fn carries_any(materials: &[Material], programs: &[Program]) -> bool {
+    materials
         .iter()
-        .any(|row| programs.iter().any(|&program| is_program(row, program)))
+        .any(|material| programs.iter().any(|&program| runs(material, program)))
+}
+
+/// Whether the row `material` lowers to runs `program`.
+#[must_use]
+pub fn runs(material: &Material, program: Program) -> bool {
+    is_program(&row(material), program)
 }
 
 /// The four words a program row's live values (`tint`, `offset`) take in the uploaded table's
@@ -224,23 +216,12 @@ pub fn is_program(row: &Emissive, program: Program) -> bool {
     row.program[0] == program.code()
 }
 
-/// Whether `row` is a plain additive glow layer at the scene's clock or still: no program and
-/// no rate-lane code.
+/// The class of weapon pad whose light bars `row` draws, if it draws any.
 #[must_use]
-pub fn is_glow_layer(row: &Emissive) -> bool {
-    row.program[0] == 0.0 && row.rate <= 1.0
-}
-
-/// Whether `row` carries no program lane at all.
-#[must_use]
-pub fn has_no_program(row: &Emissive) -> bool {
-    row.program == [0.0; 2]
-}
-
-/// Whether `row` is a scenery window that takes a glow row after it.
-#[must_use]
-pub fn is_window_with_glow(row: &Emissive) -> bool {
-    row.rate == WINDOW_REFLECTION_RATE && row.offset > 0.5
+pub fn pad_bar_class(row: &Emissive) -> Option<PadClass> {
+    [PadClass::Offensive, PadClass::Defensive, PadClass::Other]
+        .into_iter()
+        .find(|&class| is_program(row, Program::PadBars(class)))
 }
 
 /// Whether `row` is a header of the water family `kind`.
@@ -249,82 +230,10 @@ pub fn is_water_of_kind(row: &Emissive, kind: f32) -> bool {
     row.program == [PROGRAM_WATER, kind]
 }
 
-/// The role bits a [`Material`] sets in a vertex's slot word, beside the index of its row.
+/// The glow table `materials` lowers to: entry `i` is the shader's row `i + 1`.
 #[must_use]
-pub fn roles(material: &Material) -> u32 {
-    match material.surface {
-        Surface::LightCone { .. } => slots::LIGHT_CONE,
-        Surface::PadNe { .. } => slots::PAD_NE,
-        Surface::Refraction { .. } => slots::REFRACTION,
-        Surface::MagWave { looped, .. } => {
-            slots::MAG_WAVE | if looped { slots::MAG_LOOP } else { 0 }
-        }
-        Surface::DamageLights { .. } => slots::MAG_WAVE,
-        Surface::WaterFlag | Surface::Ice => slots::ICE,
-        Surface::HoloBillboard => slots::HOLO_BILLBOARD,
-        Surface::FacingRampSheen => slots::FACING_RAMP_SHEEN,
-        Surface::Weapon(look) => match look {
-            WeaponLook::RimGlow => slots::RIM_GLOW,
-            WeaponLook::RimEdge => slots::RIM_EDGE,
-            WeaponLook::PlasmaRing => slots::CLOCK_SCROLL_RING,
-            WeaponLook::PlasmaHalo => slots::CLOCK_SCROLL_HALO,
-            WeaponLook::PlasmaSphere => slots::PLASMA_SPHERE,
-            WeaponLook::BombFire => slots::BOMB_FIRE,
-            WeaponLook::BombHalo => slots::BOMB_HALO,
-            WeaponLook::BombShock => slots::BOMB_SHOCK,
-            WeaponLook::MissileCore => slots::MISSILE_CORE,
-            WeaponLook::MissileRays => slots::MISSILE_RAYS,
-            WeaponLook::MissileShock => slots::MISSILE_SHOCK,
-        },
-        _ => 0,
-    }
-}
-
-/// The slot-word bits a [`Material`]'s lighting sets: one for each light input its program is
-/// not fed.
-#[must_use]
-pub fn lighting_roles(material: &Material) -> u32 {
-    lighting_bits(material.lighting)
-}
-
-/// The slot-word bits of `lighting`, for a surface whose planner has no whole [`Material`].
-#[must_use]
-pub fn lighting_bits(lighting: Lighting) -> u32 {
-    (if lighting.ambient {
-        0
-    } else {
-        slots::NO_AMBIENT
-    }) | (if lighting.sun { 0 } else { slots::NO_SUN })
-}
-
-/// Whether the chunk's `VertexColour1` is a factor on the light of `material`
-/// (`GpuVertex::sun_mask`'s negative mode).
-#[must_use]
-pub const fn vertex_colour_is_factor(material: &Material) -> bool {
-    material.lighting.colour_factor
-}
-
-/// The value `GpuVertex::glow` carries for `material`: `>= 0` a constant the program writes,
-/// `< 0` a texel's channel times a constant, `scale + 8 * (4 * source + channel)` negated, which
-/// `glow.wesl` decodes.
-#[must_use]
-pub fn glow_value(material: &Material) -> f32 {
-    match material.glow {
-        Glow::Constant(value) => value,
-        Glow::Texel {
-            source,
-            channel,
-            scale,
-        } => {
-            let source = match source {
-                GlowSource::Coverage => 0.0,
-                GlowSource::Second => 1.0,
-                GlowSource::First => 2.0,
-                GlowSource::PadMask => 3.0,
-            };
-            -(scale + 8.0 * (4.0 * source + f32::from(channel & 3)))
-        }
-    }
+pub fn rows(materials: &[Material]) -> Vec<Emissive> {
+    materials.iter().map(row).collect()
 }
 
 /// The row a [`Material`] lowers to.
@@ -356,6 +265,9 @@ pub fn row(material: &Material) -> Emissive {
         row.tint = [weight, mode[0], mode[1]];
         row.offset = f32::from(u8::from(glow));
         row.program = [0.0, f32::from(u8::from(specular_bound))];
+    }
+    if let Some(class) = material.pad_bars {
+        row.program[0] = Program::PadBars(class).code();
     }
     row
 }
@@ -755,13 +667,60 @@ fn surface_row(surface: &Surface) -> Emissive {
     }
 }
 
+/// A 64-bit FNV-1a digest of what the renderer reads of a built model: every vertex, the
+/// indices, each draw's range and texture, the lowered glow-table rows and the per-material
+/// tables. Two builds with the same digest hand the GPU the same bytes.
+#[must_use]
+pub fn shader_bytes_digest(model: &Model) -> u64 {
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
+    let mut eat = |bytes: &[u8]| {
+        for &b in bytes {
+            hash ^= u64::from(b);
+            hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+    };
+    eat(bytemuck::cast_slice(&model.vertices));
+    eat(bytemuck::cast_slice(&model.indices));
+    for list in [
+        &model.draws,
+        &model.alpha_tested_draws,
+        &model.transparent_draws,
+    ] {
+        for draw in list {
+            eat(&draw.range.start.to_le_bytes());
+            eat(&draw.range.end.to_le_bytes());
+            eat(&draw.texture.map_or(u64::MAX, |t| t as u64).to_le_bytes());
+        }
+        eat(&[0xff]);
+    }
+    for row in model.materials.iter().map(row) {
+        for v in row
+            .tint
+            .iter()
+            .chain(&[row.offset, row.scale, row.rate])
+            .chain(&row.program)
+        {
+            eat(&v.to_bits().to_le_bytes());
+        }
+    }
+    eat(bytemuck::cast_slice(&model.material_slots));
+    for v in model
+        .material_specular_exponent
+        .iter()
+        .chain(&model.material_glow)
+    {
+        eat(&v.to_bits().to_le_bytes());
+    }
+    hash
+}
+
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::mesh::material::programs::{
+    use super::programs::{
         PROGRAM_CAP_SCROLL, PROGRAM_OMEGA_GLASS_FRESNEL, PROGRAM_SCREEN_CELL, PROGRAM_WATER,
         PROGRAM_WEAPON_GLOW,
     };
+    use super::*;
 
     #[test]
     fn a_surface_lowers_to_the_row_its_loader_wrote() {
@@ -796,7 +755,6 @@ mod tests {
             specular_bound: false,
         }));
         assert_eq!((glass.rate, glass.offset), (WINDOW_REFLECTION_RATE, 1.0));
-        assert!(is_window_with_glow(&glass));
         let exempt = Material {
             zone: ZoneRole::Exempt,
             ..Material::of(Surface::AddPicture {
@@ -832,54 +790,19 @@ mod tests {
     }
 
     #[test]
-    fn glow_and_lighting_lower_to_the_words_the_shader_decodes() {
-        use crate::mesh::material::{Glow, GlowSource, Lighting};
-        let glow = |glow| glow_value(&Material::of(Surface::Lit).glowing(glow));
-        assert_eq!(glow(Glow::NONE), 0.0);
-        assert_eq!(glow(Glow::Constant(0.25)), 0.25);
-        assert_eq!(
-            glow(Glow::Texel {
-                source: GlowSource::Second,
-                channel: 3,
-                scale: 2.0
-            }),
-            -(2.0 + 8.0 * (4.0 + 3.0))
-        );
-        assert_eq!(
-            glow(Glow::Texel {
-                source: GlowSource::PadMask,
-                channel: 1,
-                scale: 1.0
-            }),
-            -(1.0 + 8.0 * (12.0 + 1.0))
-        );
-        let lit = |ambient, sun| {
-            lighting_roles(&Material::of(Surface::Lit).lit_by(Lighting {
-                ambient,
-                sun,
-                colour_factor: false,
-            }))
-        };
-        assert_eq!(lit(true, true), 0);
-        assert_eq!(lit(false, true), slots::NO_AMBIENT);
-        assert_eq!(lit(true, false), slots::NO_SUN);
-        assert_eq!(lit(false, false), slots::EMISSIVE);
-    }
-
-    #[test]
     fn a_laid_row_is_found_by_the_program_it_runs() {
         let mine = |brightness| {
-            row(&Material::of(Surface::MineRim {
+            Material::of(Surface::MineRim {
                 colour: [1.0; 3],
                 brightness,
-            }))
+            })
         };
         let rows = [
             mine(0.5),
-            row(&Material::of(Surface::BombTint {
+            Material::of(Surface::BombTint {
                 colour: [0.0; 3],
                 brightness: 1.0,
-            })),
+            }),
             mine(0.25),
         ];
         let found: Vec<u32> = rows_of(&rows, Program::MineRim)
@@ -896,15 +819,19 @@ mod tests {
 
     #[test]
     fn a_pad_bar_row_keeps_its_class_and_stops_being_the_plain_mask() {
-        let mask = row(&Material::of(Surface::EmissiveAdd {
+        let material = Material::of(Surface::EmissiveAdd {
             kind: AddKind::AlphaMask,
             tint: [0.5; 3],
             scroll: 0.0,
-        }));
-        assert_eq!(pad_bar_class(&mask), None);
+        });
+        let mask = row(&material);
+        assert!(is_program(&mask, Program::EmissiveAlphaMask));
         for class in [PadClass::Offensive, PadClass::Defensive, PadClass::Other] {
-            let bars = as_pad_bars(mask, class);
-            assert_eq!(pad_bar_class(&bars), Some(class));
+            let bars = row(&Material {
+                pad_bars: Some(class),
+                ..material
+            });
+            assert!(is_program(&bars, Program::PadBars(class)));
             assert!(!is_program(&bars, Program::EmissiveAlphaMask));
             assert_eq!((bars.tint, bars.scale), (mask.tint, mask.scale));
         }
@@ -970,20 +897,5 @@ mod tests {
             ],
             [0.0, 1.0, 2.0]
         );
-    }
-
-    #[test]
-    fn the_weapon_looks_set_the_role_bits_the_shader_decodes() {
-        let bits = |look| roles(&Material::of(Surface::Weapon(look)));
-        assert_eq!(
-            bits(WeaponLook::BombFire),
-            slots::RIM_GLOW | slots::RIM_EDGE
-        );
-        assert_eq!(
-            bits(WeaponLook::MissileCore),
-            slots::RIM_GLOW | slots::CLOCK_SCROLL_RING
-        );
-        assert_eq!(roles(&Material::of(Surface::Ice)), slots::ICE);
-        assert_eq!(roles(&Material::of(Surface::Lit)), 0);
     }
 }

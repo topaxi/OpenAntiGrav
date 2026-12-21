@@ -8,10 +8,10 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
-use oag_mesh::mesh::material::encode::Program;
 use std::sync::Arc;
 
-use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
+use oag_mesh::mesh::material::{Material, Surface};
+use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Scene};
 
 use crate::hd_plasma_ribbon_lit_path::{Pass, draw};
@@ -54,7 +54,7 @@ fn row(label: &str, texels: &[[u8; 4]]) -> Option<Arc<ModelTexture>> {
 
 /// Four sprite texels, red, green, blue, white; the third's alpha is `third_alpha`. The noise
 /// is two texels, green 0 then green 188 (half after the sRGB decode, 0.737 stored).
-fn model(mode: f32, third_alpha: u8) -> Model {
+fn model(program: bool, third_alpha: u8) -> Model {
     Model {
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
@@ -131,13 +131,19 @@ fn model(mode: f32, third_alpha: u8) -> Model {
         anim_tracks: Vec::new(),
         anim_nodes: Vec::new(),
         // `k` 2 puts the noise read on its first texel at time 0; `rate` 0.05, `s` 1.
-        emissive: vec![Emissive {
-            tint: [0.0; 3],
-            offset: 2.0,
-            scale: 0.05,
-            rate: 0.0,
-            program: [mode, 1.0],
-        }],
+        materials: vec![Material::of(if program {
+            Surface::CrowdBustle {
+                uv_scale: 2.0,
+                rate: 0.05,
+                strength: 1.0,
+            }
+        } else {
+            Surface::Constants {
+                tint: [0.0; 3],
+                offset: 2.0,
+                scale: 0.05,
+            }
+        })],
         vertices: vec![
             vertex([-0.9, -0.9, 0.5]),
             vertex([0.9, -0.9, 0.5]),
@@ -173,11 +179,11 @@ fn the_sprite_is_shifted_by_the_noise_scrolled_by_the_clock() {
     };
     let red = |c: [u8; 4]| c[0] > 128 && c[1] < c[0] / 3 && c[2] < c[0] / 3;
     let blue = |c: [u8; 4]| c[2] > 128 && c[0] < c[2] / 2 && c[1] < c[2] / 2;
-    let crowd = model(Program::CrowdBustle.lane(), 255);
+    let crowd = model(true, 255);
 
     // Without the mode the entry is inert, whatever the clock says.
     for seconds in [0.0, 10.0] {
-        let plain = at(&model(0.0, 255), seconds, false, Pass::Opaque);
+        let plain = at(&model(false, 255), seconds, false, Pass::Opaque);
         assert!(red(plain), "not the mode, {seconds} s: {plain:?}");
     }
     // The noise reads zero at time 0.
@@ -192,7 +198,7 @@ fn the_sprite_is_shifted_by_the_noise_scrolled_by_the_clock() {
 
     // The shifted texel's alpha is the cutout's too: a hole there discards.
     // The pipelines are specialised off the lists the draws sit in.
-    let mut holed = model(Program::CrowdBustle.lane(), 0);
+    let mut holed = model(true, 0);
     holed.alpha_tested_draws = std::mem::take(&mut holed.draws);
     assert!(red(at(&holed, 0.0, false, Pass::AlphaTest)));
     assert_eq!(

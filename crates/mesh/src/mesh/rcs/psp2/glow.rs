@@ -11,7 +11,7 @@
 //!   beside an emissive sampler and a diffuse one. These are the very uniforms
 //!   and the very hashes HD's `uvanim_diffuse_emissive` reads
 //!   (`docs/formats/rcsmaterial.md`, "A surface scrolls off an engine
-//!   `time`"), so the layer is HD's: [`crate::mesh::Emissive`] and
+//!   `time`"), so the layer is HD's: [`crate::mesh::material::Material`] and
 //!   [`crate::mesh::slots::ADD_SECOND`], sampled at `(u, (v + offset) * scale +
 //!   time * rate)` and added to the albedo, gated by the diffuse alpha, tinted
 //!   by `GlowTint`.
@@ -33,9 +33,9 @@ use oag_rcs::rcsmaterial::name_hash;
 use oag_rcs::rcsmodel::psp2::material::Material;
 
 use super::Report;
-use crate::mesh::material::{Material as Described, Surface, encode};
+use crate::mesh::material::{Material as Described, Surface};
 use crate::mesh::rcs::{Textures, vertex_scroll};
-use crate::mesh::{AnimTrack, Emissive, ModelTexture, slots};
+use crate::mesh::{AnimTrack, ModelTexture, slots};
 
 mod vertex_clock;
 
@@ -50,7 +50,7 @@ pub(super) struct Layer {
 /// Every material's scroll, resolved once before any vertex is written.
 #[derive(Default)]
 pub(super) struct Plan {
-    pub emissive: Vec<Emissive>,
+    pub emissive: Vec<Described>,
     pub layers: Vec<Option<Layer>>,
     pub tracks: Vec<AnimTrack>,
     /// Per material: the index into [`Self::tracks`], plus one; `0` for none.
@@ -189,7 +189,7 @@ fn slot_for(tracks: &mut Vec<AnimTrack>, track: AnimTrack) -> Option<u32> {
 }
 
 /// The glow layer a material authors, with its emissive and diffuse paths.
-fn layer_of(material: &Material) -> Option<(Emissive, String, String)> {
+fn layer_of(material: &Material) -> Option<(Described, String, String)> {
     let offset = scalar(material, OFFSET)?;
     let scale = scalar(material, SCALE)?;
     let emissive = sampler(material, &EMISSIVE_SAMPLERS)?;
@@ -210,14 +210,12 @@ fn layer_of(material: &Material) -> Option<(Emissive, String, String)> {
     // `1.1448` and `19992.0` on the same shader.
     let rate = scalar(material, TIME_SCALER).unwrap_or(1.0);
     Some((
-        encode::row(
-            &Described::of(Surface::AddPicture {
-                tint,
-                offset,
-                scale,
-            })
-            .at(rate),
-        ),
+        Described::of(Surface::AddPicture {
+            tint,
+            offset,
+            scale,
+        })
+        .at(rate),
         emissive.to_string(),
         diffuse.to_string(),
     ))

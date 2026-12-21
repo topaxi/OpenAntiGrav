@@ -24,12 +24,12 @@
 //! `k`, `Colour` and the rate (1, read) in the material's glow-table entry.
 //! The material's `ADD_SECOND` is cleared: its second texture is not a glow.
 
-use crate::mesh::material::{Material, Surface, encode};
+use crate::mesh::material::{Material, Surface, slot_word};
 use std::sync::Arc;
 
 use oag_rcs::{rcsmaterial, rcsmodel};
 
-use crate::mesh::{Emissive, ModelTexture, TextureSlots, slots};
+use crate::mesh::{ModelTexture, TextureSlots, slots};
 
 use super::emissive::EMISSIVE_LIMIT;
 use super::skin::decode_texture;
@@ -72,7 +72,7 @@ pub(super) fn mag_wave(
     textures: Textures<'_>,
     packed: &mut [u32],
     (skins, seconds): (&mut TextureSlots, &mut TextureSlots),
-    table: &mut Vec<Emissive>,
+    table: &mut Vec<Material>,
     report: &mut Report,
 ) -> (TextureSlots, TextureSlots) {
     let mut emissive: TextureSlots = vec![None; model.materials.len()];
@@ -152,7 +152,7 @@ pub(super) fn mag_wave(
             looped: is_loop,
         })
         .at(1.0);
-        let layer = encode::row(&looks);
+        let layer = looks;
         let index = table.iter().position(|seen| *seen == layer).or_else(|| {
             (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
                 table.push(layer);
@@ -172,7 +172,7 @@ pub(super) fn mag_wave(
         wave[slot] = Some(w_tex);
         if let Some(word) = packed.get_mut(slot) {
             *word &= slots::ROLE_MASK & !slots::ADD_SECOND;
-            *word |= encode::roles(&looks);
+            *word |= slot_word::roles(&looks);
             *word |= u32::try_from(index + 1).unwrap_or(0) << slots::MATERIAL_SHIFT;
         }
         super::census::claim(slot, "mag_wave", super::census::Outcome::Drawn);

@@ -354,7 +354,7 @@ pub fn build(
     model.material_variants.clear();
     model.material_anim.clear();
     model.anim_tracks.clear();
-    model.emissive.clear();
+    model.materials.clear();
     model.vertex_colour_is_light = false;
     // The overlay's own stencil stamp is `BLEND`'s, not the hull's batches'.
     model.stamps_glow = false;

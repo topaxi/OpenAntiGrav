@@ -12,7 +12,8 @@
 
 use std::sync::Arc;
 
-use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
+use oag_mesh::mesh::material::{Material, Surface};
+use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -128,13 +129,15 @@ fn model(wave: bool) -> Model {
         mesh_count: 1,
         anim_tracks: Vec::new(),
         anim_nodes: Vec::new(),
-        emissive: vec![Emissive {
-            tint: TINT,
-            offset: 0.0,
-            scale: 1.0,
-            rate: 1.0,
-            program: [0.0; 2],
-        }],
+        materials: vec![
+            Material::of(Surface::MagWave {
+                colour: TINT,
+                floor: 0.0,
+                scale: 1.0,
+                looped: false,
+            })
+            .at(1.0),
+        ],
         vertices: vec![
             vertex([-0.9, -0.9, 0.5], wave),
             vertex([0.9, -0.9, 0.5], wave),

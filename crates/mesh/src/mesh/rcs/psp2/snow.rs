@@ -44,9 +44,9 @@ use oag_rcs::rcsmodel::psp2::{self, material::Material};
 
 use super::Report;
 use super::normal_map;
-use crate::mesh::material::{Material as Described, Surface, encode};
+use crate::mesh::material::{Material as Described, Surface};
 use crate::mesh::rcs::Textures;
-use crate::mesh::{Emissive, ModelTexture, slots};
+use crate::mesh::{ModelTexture, slots};
 
 /// The five samplers' pictures, by `~crc32` of the program's sampler names less `Sampler`.
 const TEXTURE1: u32 = 0x3bdc_0403;
@@ -229,7 +229,7 @@ fn declares(file: &[u8], shape: &Shape) -> bool {
 }
 
 /// The snow material's constants as the three glow-table entries, `None` where one is unauthored.
-fn entries(material: &Material) -> Option<Vec<Emissive>> {
+fn entries(material: &Material) -> Option<Vec<Described>> {
     let value = |hash: u32| material.param(hash).and_then(|v| v.first().copied());
     let triple = |hash: u32| -> Option<[f32; 3]> {
         let v = material.param(hash)?;
@@ -239,21 +239,19 @@ fn entries(material: &Material) -> Option<Vec<Emissive>> {
     let (spec_strength, spec_colour) = (value(SPEC_STRENGTH)?, triple(SPEC_COLOUR)?);
     let product = |k: f32, c: [f32; 3]| [k * c[0], k * c[1], k * c[2]];
     Some(vec![
-        encode::row(&Described::of(Surface::OmegaSnow {
+        Described::of(Surface::OmegaSnow {
             fresnel: product(strength, colour),
             fresnel_min: value(FRESNEL_MIN)?,
             fresnel_scale: value(FRESNEL_SCALE)?,
             diffuse_wrap: value(DIFFUSE_WRAP)?,
-        })),
-        encode::row(
-            &Described::of(Surface::Constants {
-                tint: product(spec_strength, spec_colour),
-                offset: value(SPEC_POWER)?,
-                scale: value(SPEC_TWINKLE)?,
-            })
-            .at(value(FRESNEL_POWER)?),
-        ),
-        encode::row(&Described::of(Surface::Constants {
+        }),
+        Described::of(Surface::Constants {
+            tint: product(spec_strength, spec_colour),
+            offset: value(SPEC_POWER)?,
+            scale: value(SPEC_TWINKLE)?,
+        })
+        .at(value(FRESNEL_POWER)?),
+        Described::of(Surface::Constants {
             tint: [
                 value(DETAIL_STRENGTH)?,
                 value(DETAIL_SCALE)?,
@@ -261,14 +259,14 @@ fn entries(material: &Material) -> Option<Vec<Emissive>> {
             ],
             offset: 0.0,
             scale: 0.0,
-        })),
+        }),
     ])
 }
 
 /// The rock material's constants as one glow-table entry, `None` where one is unauthored.
-fn rock_entries(material: &Material) -> Option<Vec<Emissive>> {
+fn rock_entries(material: &Material) -> Option<Vec<Described>> {
     let value = |hash: u32| material.param(hash).and_then(|v| v.first().copied());
-    Some(vec![encode::row(&Described::of(Surface::OmegaRock {
+    Some(vec![Described::of(Surface::OmegaRock {
         tint: [
             value(ROCK_DETAIL_STRENGTH)?,
             value(ROCK_DETAIL_SCALE)?,
@@ -277,7 +275,7 @@ fn rock_entries(material: &Material) -> Option<Vec<Emissive>> {
         spec_power: value(SPEC_POWER)?,
         blur: value(ROCK_BLUR)?,
         wrap: value(ROCK_WRAP)?,
-    }))])
+    })])
 }
 
 /// Admits each snow or rock material whose pictures decode and whose submeshes all carry the
@@ -286,7 +284,7 @@ fn rock_entries(material: &Material) -> Option<Vec<Emissive>> {
 pub(super) fn plan(
     decoded: &psp2::Model,
     ps4: bool,
-    (normals, emissive): (&mut normal_map::Plan, &mut Vec<Emissive>),
+    (normals, emissive): (&mut normal_map::Plan, &mut Vec<Described>),
     textures: Textures<'_>,
     report: &mut Report,
 ) -> Plan {

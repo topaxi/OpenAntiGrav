@@ -8,7 +8,7 @@
 //! `cannon_bolt::plan` call and the bound count reads zero (and the ring strip is the diffuse).
 //! `docs/rendering/hd-unlit-programs.md`, "The Detonator cannon bolt on 2048 and Omega".
 
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 use std::path::Path;
 
 use oag_mesh::mesh::rcs::psp2;
@@ -55,9 +55,8 @@ fn check(archives: [&str; 3], models: [&str; 2], tint: [f32; 3]) {
             "{path}: {}",
             report.describe()
         );
-        let entry = model
-            .emissive
-            .iter()
+        let entry = oag_mesh_render::mesh_render::encode::rows(&model.materials)
+            .into_iter()
             .find(|e| e.program[0] == Program::CannonBolt.lane())
             .unwrap_or_else(|| panic!("{path}: no bolt entry"));
         assert_eq!(entry.program[1], 1.0, "the colour tap is decoded: {path}");

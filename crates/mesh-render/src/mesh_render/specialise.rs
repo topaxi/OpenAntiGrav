@@ -2,10 +2,10 @@
 //! `shade.wesl` none of them takes. Everything here keeps the picture exact: the values are
 //! supersets of what the vertices carry, and a read they rule out is a read of zero.
 
-use oag_mesh::mesh::material::encode::Program;
+use super::encode::Program;
 use oag_mesh::mesh::{Model, slots};
 
-/// The `slots` bits of a vertex's index into [`Model::emissive`].
+/// The `slots` bits of a vertex's index into [`Model::materials`].
 const MATERIAL_BITS: u32 = slots::MATERIAL_MASK << slots::MATERIAL_SHIFT;
 
 /// The bits every pipeline keeps whatever its vertices carry: the alpha channel,
@@ -136,10 +136,12 @@ pub(super) fn nova_vertices(model: &Model) -> bool {
 /// row's `zw` as the zero they all are, so every program test on the table folds. Nothing
 /// rewrites those lanes after the upload (the pad cycle writes tints alone).
 pub(super) fn programs_present(model: &Model) -> bool {
-    super::Emissives::of(model)
-        .scale
-        .iter()
-        .any(|row| row[2] != 0.0 || row[3] != 0.0)
+    programs_in(&super::Emissives::of(model))
+}
+
+/// [`programs_present`] for a table as uploaded.
+fn programs_in(rows: &super::Emissives) -> bool {
+    rows.scale.iter().any(|row| row[2] != 0.0 || row[3] != 0.0)
 }
 
 /// Whether any row of `model`'s emissive table is a weapon glow's (`Program::WeaponGlow`):
@@ -163,12 +165,14 @@ fn glow_in(rows: &super::Emissives) -> bool {
 /// set, so the masks draw the same picture as all bits; a kind no row carries compiles out.
 /// Nothing rewrites those lanes after the upload ([`programs_present`]).
 pub(super) fn row_codes(model: &Model) -> (u64, u32) {
-    super::Emissives::of(model)
-        .scale
-        .iter()
-        .fold((0, 0), |(programs, rates), row| {
-            (programs | program_bit(row[2]), rates | code_bit(row[1]))
-        })
+    codes_in(&super::Emissives::of(model))
+}
+
+/// [`row_codes`] for a table as uploaded.
+fn codes_in(rows: &super::Emissives) -> (u64, u32) {
+    rows.scale.iter().fold((0, 0), |(programs, rates), row| {
+        (programs | program_bit(row[2]), rates | code_bit(row[1]))
+    })
 }
 
 /// The bit of the code nearest `value` (`rate_in`'s and `rate_from`'s ranges), 31 for any from
@@ -290,6 +294,8 @@ fn split_plain(carried: impl Iterator<Item = u32>) -> Option<PlainDraws> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mesh_render::Emissives;
+    use crate::mesh_render::encode::Emissive;
 
     #[test]
     fn the_stage_light_refuses_a_plain_emissive_vertex_an_earlier_branch_relights() {
@@ -392,14 +398,12 @@ mod tests {
     /// them as: the nearest whole number, every value from 30.5 up as 31, and row 0's zeros.
     #[test]
     fn a_table_sets_the_bit_of_each_code_its_rows_carry() {
-        let mut model = Model::none("circuit");
-        assert_eq!(row_codes(&model), (1, 1));
-        let row = |rate: f32, program: f32| oag_mesh::mesh::Emissive {
+        assert_eq!(row_codes(&Model::none("circuit")), (1, 1));
+        let row = |rate: f32, program: f32| Emissive {
             rate,
             ..glow([program, 0.0])
         };
-        model.emissive = vec![row(9.0, 12.0), row(1.0, 17.2), row(40.0, 0.6)];
-        let (programs, rates) = row_codes(&model);
+        let (programs, rates) = codes_in(&table([row(9.0, 12.0), row(1.0, 17.2), row(40.0, 0.6)]));
         assert_eq!(programs, 1 | 1 << 12 | 1 << 17 | 1 << 1);
         assert_eq!(rates, 1 | 1 << 9 | 1 << 1 | 1 << 31);
         assert_eq!(code_bit(-0.6), 0);
@@ -414,12 +418,10 @@ mod tests {
     /// bodies of their own in `shade.wesl`), and a program past bit 31 no longer shares one.
     #[test]
     fn a_table_of_one_late_program_clears_the_bits_of_its_neighbours() {
-        let mut model = Model::none("circuit");
-        model.emissive = vec![oag_mesh::mesh::Emissive {
+        let (programs, _) = codes_in(&table([Emissive {
             rate: 0.0,
             ..glow([41.0, 0.0])
-        }];
-        let (programs, _) = row_codes(&model);
+        }]));
         assert_eq!(programs, 1 | 1 << 41);
         for neighbour in [40, 42, 43, 44] {
             assert_eq!(programs & (1 << neighbour), 0, "program {neighbour}");
@@ -484,8 +486,12 @@ mod tests {
         assert_eq!(emissive_rows(present), 1);
     }
 
-    fn glow(program: [f32; 2]) -> oag_mesh::mesh::Emissive {
-        oag_mesh::mesh::Emissive {
+    fn table<const N: usize>(rows: [Emissive; N]) -> Emissives {
+        Emissives::from_rows(rows)
+    }
+
+    fn glow(program: [f32; 2]) -> Emissive {
+        Emissive {
             tint: [1.0, 0.5, 0.25],
             offset: 0.5,
             scale: 2.0,
@@ -498,14 +504,14 @@ mod tests {
     /// so the table's program lanes are all zero and fold; one program anywhere keeps them.
     #[test]
     fn a_table_of_plain_glows_carries_no_program() {
-        let mut model = Model::none("hull");
-        assert!(!programs_present(&model));
-        model.emissive = vec![glow([0.0, 0.0]), glow([0.0, 0.0])];
-        assert!(!programs_present(&model));
-        model.emissive.push(glow([Program::Water.lane(), 0.0]));
-        assert!(programs_present(&model));
-        model.emissive = vec![glow([0.0, 2.0])];
-        assert!(programs_present(&model));
+        assert!(!programs_present(&Model::none("hull")));
+        assert!(!programs_in(&table([glow([0.0, 0.0]), glow([0.0, 0.0])])));
+        assert!(programs_in(&table([
+            glow([0.0, 0.0]),
+            glow([0.0, 0.0]),
+            glow([Program::Water.lane(), 0.0])
+        ])));
+        assert!(programs_in(&table([glow([0.0, 2.0])])));
     }
 
     #[test]

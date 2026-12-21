@@ -27,9 +27,9 @@ use std::sync::Arc;
 use oag_rcs::rcsmodel::psp2::{self, material::Material};
 
 use super::Report;
-use crate::mesh::material::{Material as Described, Surface, encode};
+use crate::mesh::material::{Material as Described, Surface};
 use crate::mesh::rcs::Textures;
-use crate::mesh::{Emissive, ModelTexture, slots};
+use crate::mesh::{ModelTexture, slots};
 
 /// The `Markings` sampler's hash: `~crc32("Markings")`.
 const MARKINGS: u32 = 0x4a5b_d928;
@@ -97,7 +97,7 @@ fn paths(material: &Material) -> Option<[&str; 2]> {
 /// `uvMarkings` and `uv1_uvDirt`, which is every Vita model.
 pub(super) fn plan(
     decoded: &psp2::Model,
-    emissive: &mut Vec<Emissive>,
+    emissive: &mut Vec<Described>,
     textures: Textures<'_>,
     report: &mut Report,
 ) -> Plan {
@@ -151,10 +151,10 @@ pub(super) fn plan(
             continue;
         };
         let has_emissive = matches!(emissive_picture, Some(Some(_)));
-        let entry = encode::row(&Described::of(Surface::Tarmac {
+        let entry = Described::of(Surface::Tarmac {
             emissive_picture: has_emissive,
             dirt_weight,
-        }));
+        });
         let at = emissive.iter().position(|e| *e == entry).or_else(|| {
             (emissive.len() + 1 < crate::mesh::rcs::EMISSIVE_LIMIT).then(|| {
                 emissive.push(entry);

@@ -35,11 +35,11 @@ use std::sync::Arc;
 use oag_rcs::rcsmodel::psp2::{self, material::Material};
 
 use super::Report;
-use crate::mesh::material::{ChevronCombine, Material as Described, Surface, encode};
+use crate::mesh::material::{ChevronCombine, Material as Described, Surface};
 use crate::mesh::rcs::Textures;
 use crate::mesh::rcs::chevron_pulse::{COLOUR, OFFSET, SCALE};
 use crate::mesh::rcs::mag_wave::{EMISSIVE_SAMPLER, WAVE_SAMPLER};
-use crate::mesh::{ANIM_TRACK_LIMIT, AnimTrack, Emissive, ModelTexture, slots};
+use crate::mesh::{ANIM_TRACK_LIMIT, AnimTrack, ModelTexture, slots};
 
 /// `Colour` as drawn: held at zero (see the module's doc).
 const HELD_COLOUR: [f32; 3] = [0.0; 3];
@@ -117,7 +117,7 @@ fn reads(material: &Material) -> Option<Reads<'_>> {
 /// `emissive` and its held offset into `tracks`.
 pub(super) fn plan(
     decoded: &psp2::Model,
-    emissive: &mut Vec<Emissive>,
+    emissive: &mut Vec<Described>,
     tracks: &mut Vec<AnimTrack>,
     textures: Textures<'_>,
     report: &mut Report,
@@ -177,12 +177,12 @@ pub(super) fn plan(
             }
         };
         #[allow(clippy::cast_precision_loss)]
-        let entry = encode::row(&Described::of(Surface::Chevron {
+        let entry = Described::of(Surface::Chevron {
             colour: tint,
             row: row as f32,
             scale,
             combine,
-        }));
+        });
         let index = emissive.iter().position(|e| *e == entry).or_else(|| {
             (emissive.len() + 1 < crate::mesh::rcs::EMISSIVE_LIMIT).then(|| {
                 emissive.push(entry);

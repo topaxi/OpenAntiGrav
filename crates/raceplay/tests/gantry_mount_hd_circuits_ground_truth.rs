@@ -209,7 +209,11 @@ fn survey_billboard8_materials() {
                         .iter()
                         .map(|w| (*w >> 24) as usize)
                         .filter(|&i| i > 0)
-                        .map(|i| model.emissive.get(i - 1).copied())
+                        .map(
+                            |i| oag_mesh_render::mesh_render::encode::rows(&model.materials)
+                                .get(i - 1)
+                                .copied()
+                        )
                         .collect::<Vec<_>>()
                 );
             }

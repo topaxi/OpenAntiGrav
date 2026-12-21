@@ -14,7 +14,8 @@
 
 use std::sync::Arc;
 
-use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
+use oag_mesh::mesh::material::{Material, Surface};
+use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -149,18 +150,14 @@ fn model(glow: f32) -> Model {
         mesh_count: 1,
         anim_tracks: Vec::new(),
         anim_nodes: Vec::new(),
-        emissive: vec![Emissive {
+        // `a = 0`, `b = 1` and a still clock, so the sample lands on the texel this test bound
+        // rather than on whatever a scroll reached: a material that accumulates is not
+        // necessarily one that scrolls.
+        materials: vec![Material::of(Surface::AddPicture {
             tint: TINT,
-            // `a = 0`, `b = 1` and a still clock, so the sample lands on the
-            // texel this test bound rather than on whatever a scroll reached.
-            // `rate` is `0.0` for the same reason `Emissive::rate` exists at
-            // all: a material that accumulates is not necessarily one that
-            // scrolls.
             offset: 0.0,
             scale: 1.0,
-            rate: 0.0,
-            program: [0.0; 2],
-        }],
+        })],
         vertices: vec![
             vertex(glow, [-0.9, -0.9, 0.5]),
             vertex(glow, [0.9, -0.9, 0.5]),

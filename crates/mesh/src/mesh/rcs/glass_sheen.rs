@@ -97,11 +97,11 @@
 //! table, as the magstrip floor carries its own. The reflection tint
 //! (`paraboloidReflectionTex`) is still left out: no probe exists here.
 
-use crate::mesh::material::{Material, Surface, encode};
+use crate::mesh::material::{Material, Surface};
 use oag_rcs::rcsmodel;
 use oag_rcs::{rcsmaterial, rcsmaterial::fragment};
 
-use crate::mesh::{Emissive, TextureSlots, slots};
+use crate::mesh::{TextureSlots, slots};
 
 use super::emissive::EMISSIVE_LIMIT;
 use super::skin::decode_texture;
@@ -117,7 +117,7 @@ const RAMP_BIAS: u32 = 0x512f_8e65;
 ///
 /// A material that already has a table entry keeps it and is left without
 /// `c`; none of Talon's Junction's does.
-pub(super) fn bias(model: &rcsmodel::Model, packed: &mut [u32], table: &mut Vec<Emissive>) {
+pub(super) fn bias(model: &rcsmodel::Model, packed: &mut [u32], table: &mut Vec<Material>) {
     for (slot, material) in model.materials.iter().enumerate() {
         let Some(word) = packed.get_mut(slot) else {
             continue;
@@ -131,9 +131,9 @@ pub(super) fn bias(model: &rcsmodel::Model, packed: &mut [u32], table: &mut Vec<
         let Some(c) = material.parameters.iter().find(|p| p.hash == RAMP_BIAS) else {
             continue;
         };
-        let layer = encode::row(&Material::of(Surface::GlassSheen {
+        let layer = Material::of(Surface::GlassSheen {
             constant: c.value[0],
-        }));
+        });
         let index = table.iter().position(|seen| *seen == layer).or_else(|| {
             (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
                 table.push(layer);

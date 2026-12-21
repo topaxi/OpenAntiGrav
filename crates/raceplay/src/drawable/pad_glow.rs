@@ -3,7 +3,7 @@
 //! ([`Drawable::glow_pad_bars`]).
 
 use super::*;
-use oag_mesh::mesh::material::encode;
+use oag_mesh_render::mesh_render::encode;
 
 /// Each weapon pad's place in its colour cycle, plus the race clock it was last advanced at.
 #[derive(Default)]
@@ -165,11 +165,12 @@ impl Drawable {
         stepped.clear();
         stepped.resize(pads, None);
         for bar in bars {
-            let Some(entry) = self.model.emissive.get(bar.slot as usize - 1) else {
+            let Some(entry) = self.model.materials.get(bar.slot as usize - 1) else {
                 return;
             };
-            let cycle =
-                encode::pad_bar_class(entry).map_or(cycles[2], |class| cycles[class as usize]);
+            let cycle = entry
+                .pad_bars
+                .map_or(cycles[2], |class| cycles[class as usize]);
             let colour = match bar.trigger {
                 Some(trigger) => {
                     let at = trigger.authored as usize;
@@ -189,7 +190,7 @@ impl Drawable {
                 }
                 None => cycle.colour(seconds.max(0.0) * cycle.keys_per_second),
             };
-            rows.push(encode::live_row(colour, entry.offset));
+            rows.push(encode::live_row(colour, encode::row(entry).offset));
         }
         if rows != written {
             queue.write_buffer(

@@ -13,7 +13,7 @@
 //! One test per archive: DATA00 holds the DLC circuits, DATA02 the base circuits and DATA03
 //! their reversed layouts.
 
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 use std::collections::BTreeMap;
 
 use oag_mesh::mesh::{self, slots};
@@ -123,9 +123,12 @@ fn census(archive: usize) -> Option<(BTreeMap<&'static str, usize>, Dark)> {
             if !(declares(sampler) && declares(LIGHTMAP)) {
                 continue;
             }
-            let layer = slots::material_index(word)
-                .checked_sub(1)
-                .and_then(|i| model.emissive.get(i as usize));
+            let layer = slots::material_index(word).checked_sub(1).and_then(|i| {
+                model
+                    .materials
+                    .get(i as usize)
+                    .map(oag_mesh_render::mesh_render::encode::row)
+            });
             let entry = layer.map(|e| e.program[0]);
             let table = if fourth {
                 &model.wave_maps

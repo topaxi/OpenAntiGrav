@@ -27,9 +27,9 @@ use oag_rcs::rcsmodel::psp2::{self, SubMesh, material::Material};
 
 use super::twin_blend::{Plan, Twin};
 use super::{Report, picture_memo};
-use crate::mesh::material::{Material as Described, Surface, encode};
+use crate::mesh::ModelTexture;
+use crate::mesh::material::{Material as Described, Surface};
 use crate::mesh::rcs::Textures;
-use crate::mesh::{Emissive, ModelTexture};
 
 /// The material parameters the program's constant buffer names.
 const COLOUR: &str = "ElectricityColour";
@@ -50,7 +50,7 @@ fn is_electricity(material: &Material) -> bool {
 }
 
 /// The two glow-table entries from the material's authored values.
-fn entries(material: &Material, squared_taps: bool) -> Option<[Emissive; 2]> {
+fn entries(material: &Material, squared_taps: bool) -> Option<[Described; 2]> {
     let value = |name: &str| {
         material
             .param(name_hash(name))
@@ -61,13 +61,13 @@ fn entries(material: &Material, squared_taps: bool) -> Option<[Emissive; 2]> {
         return None;
     };
     Some([
-        encode::row(&Described::of(Surface::Electricity {
+        Described::of(Surface::Electricity {
             colour: [r, g, b],
             volume: value(MASTER_VOLUME)?,
             tempo: MINE_TEMPO,
             power: value(FACING_POWER)?,
-        })),
-        encode::row(&Described::of(Surface::ElectricityAudio {
+        }),
+        Described::of(Surface::ElectricityAudio {
             tint: [
                 value(PITCH_VOLUME)?,
                 value(BASS_HIT).unwrap_or(0.0),
@@ -75,7 +75,7 @@ fn entries(material: &Material, squared_taps: bool) -> Option<[Emissive; 2]> {
             ],
             pitch_offset: value(PITCH_OFFSET)?,
             squared_taps,
-        })),
+        }),
     ])
 }
 
@@ -84,7 +84,7 @@ fn entries(material: &Material, squared_taps: bool) -> Option<[Emissive; 2]> {
 /// filing it in `twin` and writing its two glow-table entries. Counted, never guessed past.
 pub(super) fn plan(
     decoded: &psp2::Model,
-    (twin, emissive): (&mut Plan, &mut Vec<Emissive>),
+    (twin, emissive): (&mut Plan, &mut Vec<Described>),
     textures: Textures<'_>,
     report: &mut Report,
 ) {
@@ -202,12 +202,12 @@ pub(super) type RingVertex = ([f32; 2], [f32; 2], [f32; 2], f32);
 /// admitted (its first entry is in `emissive` at `slot`).
 pub(super) fn vertex(
     twin: Option<&Twin>,
-    emissive: &[Emissive],
+    emissive: &[Described],
     submesh: &SubMesh,
     i: usize,
 ) -> Option<RingVertex> {
     let slot = usize::try_from(twin?.slot).ok()?.checked_sub(1)?;
-    encode::is_program(emissive.get(slot)?, encode::Program::Electricity).then_some(())?;
+    matches!(emissive.get(slot)?.surface, Surface::Electricity { .. }).then_some(())?;
     let &[a, b, c, d] = submesh.packed_texcoords.get(i)?;
     let &[.., alpha] = vertex_colour1(submesh).get(i)?;
     Some((

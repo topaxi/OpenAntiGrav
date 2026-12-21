@@ -33,9 +33,9 @@ use std::sync::Arc;
 use oag_rcs::rcsmodel::psp2::{self, material::Material};
 
 use super::{Report, decode_material_texture, normal_map, tarmac};
-use crate::mesh::material::{Material as Described, Surface, encode};
+use crate::mesh::material::{Material as Described, Surface};
 use crate::mesh::rcs::Textures;
-use crate::mesh::{BlockFormat, Emissive, ModelTexture, Texels};
+use crate::mesh::{BlockFormat, ModelTexture, Texels};
 
 /// `~crc32("Cg_PanelDisplacement_1In1panel_map")`: the panel map's sampler.
 const PANEL_MAP: u32 = 0x4736_b3bf;
@@ -99,18 +99,18 @@ fn family(material: &Material) -> Option<bool> {
 }
 
 /// The three glow-table entries of an admitted material, `None` when a parameter is missing.
-fn entries(material: &Material, mask: bool, emissive: bool) -> Option<[Emissive; 3]> {
+fn entries(material: &Material, mask: bool, emissive: bool) -> Option<[Described; 3]> {
     let p = |hash| material.param(hash)?.first().copied();
     let flag = |on: bool| if on { 1.0 } else { 0.0 };
     let row = |tint, offset, scale| {
-        encode::row(&Described::of(Surface::Constants {
+        Described::of(Surface::Constants {
             tint,
             offset,
             scale,
-        }))
+        })
     };
     Some([
-        encode::row(&Described::of(Surface::PanelMap {
+        Described::of(Surface::PanelMap {
             reflectivity: [
                 p(REFLECTIVITY_AMOUNT)?,
                 p(REFLECTIVITY_MIN)?,
@@ -119,7 +119,7 @@ fn entries(material: &Material, mask: bool, emissive: bool) -> Option<[Emissive;
             power: p(REFLECTIVITY_POWER)?,
             blur: 2.0 * p(BLURRINES)?,
             mask,
-        })),
+        }),
         row(
             [p(SPEC_STRENGTH)?, p(SPEC_POWER)?, flag(emissive)],
             0.0,
@@ -153,7 +153,7 @@ pub(super) fn plan(
     decoded: &psp2::Model,
     (ps4, normals): (bool, &normal_map::Plan),
     layers: &mut tarmac::Plan,
-    emissive: &mut Vec<Emissive>,
+    emissive: &mut Vec<Described>,
     textures: Textures<'_>,
     report: &mut Report,
 ) {
@@ -312,16 +312,24 @@ mod tests {
     #[test]
     fn sols_numbers_land_in_their_lanes() {
         let rows = entries(&material("road", &SOL), false, true).expect("all authored");
-        assert_eq!(rows[0].tint, [0.5, 0.6, 10.0]);
-        assert_eq!(rows[0].offset, 4.0);
-        assert!((rows[0].scale - 0.6).abs() < 1e-6, "lod is 2 * Blurrines");
-        assert_eq!(
-            rows[0].program,
-            [crate::mesh::material::encode::Program::PanelMap.lane(), 0.0]
-        );
-        assert_eq!(rows[1].tint, [5.0, 100.0, 1.0]);
-        assert_eq!(rows[2].tint, [3.5, 1.8, 4.0]);
-        assert!(rows.iter().all(|r| r.rate == 0.0), "no clock");
+        let Surface::PanelMap {
+            reflectivity,
+            power,
+            blur,
+            mask,
+        } = rows[0].surface
+        else {
+            panic!("{:?}", rows[0].surface);
+        };
+        assert_eq!((reflectivity, power, mask), ([0.5, 0.6, 10.0], 4.0, false));
+        assert!((blur - 0.6).abs() < 1e-6, "lod is 2 * Blurrines");
+        let tint = |m: &Described| match m.surface {
+            Surface::Constants { tint, .. } => tint,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(tint(&rows[1]), [5.0, 100.0, 1.0]);
+        assert_eq!(tint(&rows[2]), [3.5, 1.8, 4.0]);
+        assert!(rows.iter().all(|r| r.speed == 0.0), "no clock");
     }
 
     #[test]

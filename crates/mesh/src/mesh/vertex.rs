@@ -337,7 +337,7 @@ pub mod slots {
     /// albedo and coverage.
     ///
     /// The tint and the scroll this layer needs are floats rather than bits,
-    /// and travel in [`super::Emissive`] through the index bits below.
+    /// and travel in the material's `Model::materials` entry, named by the index bits below.
     pub const ADD_SECOND: u32 = 1 << 8;
 
     /// This chunk is track surface, so an HD Zone race publishes the `Track`
@@ -393,8 +393,8 @@ pub mod slots {
     /// `_ne` mask (bound third, [`Model::pad_masks`](super::Model::pad_masks))
     /// as a tangent-space normal for its own `N.L`/`N.H` and adds
     /// `_ne.a * W_Cycle` after the light - see `mesh::rcs::pad_ne`. The
-    /// colour `W_Cycle` is this material's [`Model::emissive`](super::Model::emissive)
-    /// tint, which a pad material has no other use for (it never carries
+    /// colour `W_Cycle` is this material's `Surface::PadNe` colour in
+    /// [`Model::materials`](super::Model::materials) (a pad material never carries
     /// [`ADD_SECOND`]).
     pub const PAD_NE: u32 = 1 << 14;
 
@@ -420,7 +420,7 @@ pub mod slots {
     /// texture (bound fourth, [`Model::wave_maps`](super::Model::wave_maps)),
     /// `e / (1 - lerp(e, wave(uv * k + time), e.a) * Colour)`. The tint is
     /// `Colour`, the scale `k` and the rate 1 ride in this material's
-    /// [`Model::emissive`](super::Model::emissive) entry. See
+    /// [`Model::materials`](super::Model::materials) entry. See
     /// `mesh::rcs::mag_wave`.
     pub const MAG_WAVE: u32 = 1 << 17;
 
@@ -516,7 +516,7 @@ pub mod slots {
     pub const WEAPON_PROGRAM_BITS: u32 =
         RIM_GLOW | RIM_EDGE | CLOCK_SCROLL_RING | CLOCK_SCROLL_HALO;
 
-    /// Where a material's index into [`Model::emissive`](super::Model::emissive)
+    /// Where a material's index into [`Model::materials`](super::Model::materials)
     /// sits in this word, plus one; `0` is "this material has none".
     ///
     /// **The high byte, because the roles are bit flags and the index is a
@@ -563,7 +563,7 @@ pub mod slots {
         word
     }
 
-    /// This material's [`Model::emissive`](super::Model::emissive) index plus
+    /// This material's [`Model::materials`](super::Model::materials) index plus
     /// one, or `0` where it has no entry.
     #[must_use]
     pub const fn material_index(packed: u32) -> u32 {

@@ -7,7 +7,7 @@
 //! `weapon_glow::plan` call and every row reads no entry.
 //! `docs/rendering/hd-unlit-programs.md`, "The weapon glows on Omega".
 
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -126,7 +126,12 @@ fn each_omega_glow_body_draws_its_own_programs() {
                 let entry = slots::material_index(vertex.slots);
                 let program = (entry as usize)
                     .checked_sub(1)
-                    .and_then(|i| model.emissive.get(i))
+                    .and_then(|i| {
+                        model
+                            .materials
+                            .get(i)
+                            .map(oag_mesh_render::mesh_render::encode::row)
+                    })
                     .filter(|e| e.program[0] == Program::WeaponGlow.lane())
                     .map(|e| e.program[1] as u32);
                 if let (Some(material), Some(program)) = (submesh.material, program) {

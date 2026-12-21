@@ -85,10 +85,13 @@ fn moas_window_glass_is_tagged_to_read_the_sky() {
     assert!(report.window_glass_bound > 0, "{}", report.describe());
     // The window mode's entries (`tint.y` and `tint.z` 0); Moa's `ds_booth_glass` reflects
     // unweighted through its normal map's alpha (`tint.z` 2) beside them.
-    let weights: Vec<f32> = model
-        .emissive
+    let weights: Vec<f32> = oag_mesh_render::mesh_render::encode::rows(&model.materials)
         .iter()
-        .filter(|e| e.rate == mesh::WINDOW_REFLECTION_RATE && e.tint[1] == 0.0 && e.tint[2] == 0.0)
+        .filter(|e| {
+            e.rate == oag_mesh_render::mesh_render::encode::WINDOW_REFLECTION_RATE
+                && e.tint[1] == 0.0
+                && e.tint[2] == 0.0
+        })
         .map(|e| e.tint[0])
         .collect();
     assert!(
@@ -182,14 +185,18 @@ fn modestos_glass_panes_bind_texture1_and_split_by_coverage() {
         );
         let index = (model.material_slots[slot] >> mesh::slots::MATERIAL_SHIFT) & 127;
         assert!(index > 0, "slot {slot} carries no glow-table entry");
-        let entry = model.emissive[index as usize - 1];
+        let entry = oag_mesh_render::mesh_render::encode::row(&model.materials[index as usize - 1]);
         let refbrightness = material
             .parameters
             .iter()
             .find(|p| p.hash == 0xab31_c2b1)
             .map(|p| p.value[0])
             .expect("Refbrightness");
-        assert_eq!(entry.rate, mesh::WINDOW_REFLECTION_RATE, "slot {slot}");
+        assert_eq!(
+            entry.rate,
+            oag_mesh_render::mesh_render::encode::WINDOW_REFLECTION_RATE,
+            "slot {slot}"
+        );
         assert_eq!(entry.tint, [refbrightness, 1.0, 1.0], "slot {slot}");
         checked += 1;
     }
@@ -246,8 +253,12 @@ fn chenghous_reflective_windows_bind_their_picture_and_reflect_through_its_alpha
         );
         let index = (model.material_slots[slot] >> mesh::slots::MATERIAL_SHIFT) & 127;
         assert!(index > 0, "slot {slot} carries no glow-table entry");
-        let entry = model.emissive[index as usize - 1];
-        assert_eq!(entry.rate, mesh::WINDOW_REFLECTION_RATE, "slot {slot}");
+        let entry = oag_mesh_render::mesh_render::encode::row(&model.materials[index as usize - 1]);
+        assert_eq!(
+            entry.rate,
+            oag_mesh_render::mesh_render::encode::WINDOW_REFLECTION_RATE,
+            "slot {slot}"
+        );
         assert_eq!(entry.tint, [1.0, 0.0, 1.0], "slot {slot}");
         // The glow: `offset` 1, its colour in the next entry, its mask bound third.
         assert_eq!(entry.offset, 1.0, "slot {slot}");
@@ -258,7 +269,7 @@ fn chenghous_reflective_windows_bind_their_picture_and_reflect_through_its_alpha
             .map(|p| p.value)
             .expect("a glow colour");
         assert_eq!(
-            model.emissive[index as usize].tint,
+            oag_mesh_render::mesh_render::encode::row(&model.materials[index as usize]).tint,
             [colour[0], colour[1], colour[2]],
             "slot {slot}"
         );
@@ -316,8 +327,12 @@ fn check_opacity_glass(rcs: &oag_rcs::rcsmodel::Model, model: &mesh::Model) {
         );
         let index = (model.material_slots[slot] >> mesh::slots::MATERIAL_SHIFT) & 127;
         assert!(index > 0, "slot {slot} carries no glow-table entry");
-        let entry = model.emissive[index as usize - 1];
-        assert_eq!(entry.rate, mesh::WINDOW_REFLECTION_RATE, "slot {slot}");
+        let entry = oag_mesh_render::mesh_render::encode::row(&model.materials[index as usize - 1]);
+        assert_eq!(
+            entry.rate,
+            oag_mesh_render::mesh_render::encode::WINDOW_REFLECTION_RATE,
+            "slot {slot}"
+        );
         assert_eq!(entry.tint, [1.0, 0.0, 1.0], "slot {slot}");
         assert_eq!(entry.offset, 0.0, "slot {slot}");
         checked.push(slot);
@@ -356,14 +371,18 @@ fn anulphas_windows_reflect_the_sky_by_their_own_weight() {
         }
         let index = (model.material_slots[slot] >> mesh::slots::MATERIAL_SHIFT) & 127;
         assert!(index > 0, "slot {slot} carries no glow-table entry");
-        let entry = model.emissive[index as usize - 1];
+        let entry = oag_mesh_render::mesh_render::encode::row(&model.materials[index as usize - 1]);
         let weight = material
             .parameters
             .iter()
             .find(|p| p.hash == 0x5e5b_1937)
             .map(|p| p.value[0])
             .expect("a weight");
-        assert_eq!(entry.rate, mesh::WINDOW_REFLECTION_RATE, "slot {slot}");
+        assert_eq!(
+            entry.rate,
+            oag_mesh_render::mesh_render::encode::WINDOW_REFLECTION_RATE,
+            "slot {slot}"
+        );
         assert_eq!(entry.tint, [weight, 0.0, 0.0], "slot {slot}");
         checked += 1;
     }
@@ -402,8 +421,12 @@ fn tech_de_ras_booth_glass_reflects_the_sky_through_its_normal_maps_alpha() {
         }
         let index = (model.material_slots[slot] >> mesh::slots::MATERIAL_SHIFT) & 127;
         assert!(index > 0, "slot {slot} carries no glow-table entry");
-        let entry = model.emissive[index as usize - 1];
-        assert_eq!(entry.rate, mesh::WINDOW_REFLECTION_RATE, "slot {slot}");
+        let entry = oag_mesh_render::mesh_render::encode::row(&model.materials[index as usize - 1]);
+        assert_eq!(
+            entry.rate,
+            oag_mesh_render::mesh_render::encode::WINDOW_REFLECTION_RATE,
+            "slot {slot}"
+        );
         assert_eq!(entry.tint, [1.0, 0.0, 2.0], "slot {slot}");
         let normal_path = material
             .samplers
@@ -465,8 +488,12 @@ fn metropias_lattice_reflects_the_sky_through_its_normal_maps_alpha() {
         }
         let index = (model.material_slots[slot] >> mesh::slots::MATERIAL_SHIFT) & 127;
         assert!(index > 0, "slot {slot} carries no glow-table entry");
-        let entry = model.emissive[index as usize - 1];
-        assert_eq!(entry.rate, mesh::WINDOW_REFLECTION_RATE, "slot {slot}");
+        let entry = oag_mesh_render::mesh_render::encode::row(&model.materials[index as usize - 1]);
+        assert_eq!(
+            entry.rate,
+            oag_mesh_render::mesh_render::encode::WINDOW_REFLECTION_RATE,
+            "slot {slot}"
+        );
         assert_eq!(entry.tint, [1.0, 0.0, 2.0], "slot {slot}");
         checked += 1;
     }

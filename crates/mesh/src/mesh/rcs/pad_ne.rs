@@ -20,12 +20,12 @@
 //! hash (`diffuse_normal_specular`, 37 paths, `emissive`'s own table of
 //! normal-map samplers) is a different program and is not read here.
 
-use crate::mesh::material::{Glow, GlowSource, Material, Surface, encode};
+use crate::mesh::material::{Glow, GlowSource, Material, Surface, slot_word};
 use std::sync::Arc;
 
 use oag_rcs::{rcsmaterial, rcsmodel};
 
-use crate::mesh::{Emissive, ModelTexture, TextureSlots, slots};
+use crate::mesh::{ModelTexture, TextureSlots, slots};
 
 use super::emissive::EMISSIVE_LIMIT;
 use super::skin::decode_texture;
@@ -36,7 +36,7 @@ use super::{Report, Textures};
 pub(super) const NE_SAMPLER: u32 = 0xa2d5_55b9;
 
 /// Binds each pad material's `_ne` mask and writes [`slots::PAD_NE`] and its
-/// colour's [`Emissive`] index into `packed`.
+/// colour's [`Material`] index into `packed`.
 ///
 /// `table` is the model's own glow table; a pad colour is deduplicated into
 /// it by value beside whatever [`super::emissive::emissive`] put there.
@@ -56,7 +56,7 @@ pub(super) fn pad_ne(
     variants: &[Option<rcsmaterial::Variant>],
     textures: Textures<'_>,
     packed: &mut [u32],
-    table: &mut Vec<Emissive>,
+    table: &mut Vec<Material>,
     glow: &mut [f32],
     only: Option<&[bool]>,
     report: &mut Report,
@@ -128,7 +128,7 @@ pub(super) fn pad_ne(
         let looks = Material::of(Surface::PadNe {
             colour: [colour.value[0], colour.value[1], colour.value[2]],
         });
-        let layer = encode::row(&looks);
+        let layer = looks;
         let index = table.iter().position(|seen| *seen == layer).or_else(|| {
             (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
                 table.push(layer);
@@ -162,7 +162,7 @@ pub(super) fn pad_ne(
             && scale > 0.0
             && scale < 8.0
         {
-            *value = encode::glow_value(&Material::of(Surface::Lit).glowing(Glow::Texel {
+            *value = slot_word::glow_value(&Material::of(Surface::Lit).glowing(Glow::Texel {
                 source: GlowSource::PadMask,
                 channel,
                 scale,
@@ -173,7 +173,7 @@ pub(super) fn pad_ne(
             // entry of its own; the pad's program does not add it, so it goes before the
             // pad's colour entry takes the index.
             *word &= slots::ROLE_MASK & !slots::ADD_SECOND;
-            *word |= encode::roles(&looks);
+            *word |= slot_word::roles(&looks);
             *word |= u32::try_from(index + 1).unwrap_or(0) << slots::MATERIAL_SHIFT;
         }
         super::census::claim(slot, "pad_ne", super::census::Outcome::Drawn);

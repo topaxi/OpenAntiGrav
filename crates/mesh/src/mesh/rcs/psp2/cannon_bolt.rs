@@ -15,9 +15,9 @@ use oag_rcs::rcsmodel::psp2::{self, SubMesh, material::Material};
 
 use super::twin_blend::{Plan, Twin};
 use super::{Report, picture_memo};
-use crate::mesh::material::{Material as Described, Surface, encode};
+use crate::mesh::ModelTexture;
+use crate::mesh::material::{Material as Described, Surface};
 use crate::mesh::rcs::Textures;
-use crate::mesh::{Emissive, ModelTexture};
 
 /// The material's samplers, as the program names them.
 const BAND: &str = "LightningTexture";
@@ -38,12 +38,12 @@ fn srgb_typed(path: &str, textures: Textures<'_>) -> bool {
 }
 
 /// The glow-table entry: the program's tint, `fresnelBase`, and `1` for the decoded colour tap.
-fn entry(tint: [f32; 3], fresnel: f32) -> Emissive {
-    encode::row(&Described::of(Surface::CannonBolt {
+fn entry(tint: [f32; 3], fresnel: f32) -> Described {
+    Described::of(Surface::CannonBolt {
         tint,
         fresnel,
         colour_tap: true,
-    }))
+    })
 }
 
 /// Admits each material whose program reads as the bolt's and whose two pictures and
@@ -52,7 +52,7 @@ fn entry(tint: [f32; 3], fresnel: f32) -> Emissive {
 pub(super) fn plan(
     decoded: &psp2::Model,
     ps4: bool,
-    (twin, emissive): (&mut Plan, &mut Vec<Emissive>),
+    (twin, emissive): (&mut Plan, &mut Vec<Described>),
     textures: Textures<'_>,
     report: &mut Report,
 ) {
@@ -145,12 +145,12 @@ fn candidate(material: &Material) -> Option<(String, String, f32)> {
 /// material this module admitted, `Uv1_Uv2`'s second pair first.
 pub(super) fn vertex(
     twin: Option<&Twin>,
-    emissive: &[Emissive],
+    emissive: &[Described],
     submesh: &SubMesh,
     i: usize,
 ) -> Option<super::electricity::RingVertex> {
     let slot = usize::try_from(twin?.slot).ok()?.checked_sub(1)?;
-    encode::is_program(emissive.get(slot)?, encode::Program::CannonBolt).then_some(())?;
+    matches!(emissive.get(slot)?.surface, Surface::CannonBolt { .. }).then_some(())?;
     let &[a, b, c, d] = submesh.packed_texcoords.get(i)?;
     Some(([c, d], [a, b], [0.0, 0.0], 1.0))
 }
