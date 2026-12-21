@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd, omega]
 updated: 2026-12-21
-summary: "HD's eye law is read (parallel eyes, projection shift, HUD at zero parallax, 720p frame packing); per-eye pass split unread"
+summary: "HD's eye law is read, 02.51's 3D Power and screen-size scaling included; per-eye pass split and 02.51 flips per frame unread"
 size: XL (45)
 difficulty: hard (40)
 ---
@@ -44,22 +44,31 @@ Evidence and scores: `docs/rendering/stereo.md`; names:
   The second eye runs with the game paused, so nothing advances twice.
 - **Per-eye projection**: view translation += `+-A` along the camera's right
   axis, projection `m02` = `+-B`: an asymmetric frustum, not toe-in (74).
-  02.00 defaults A = 0.1, B = 0.045 (80); 02.51 at `3D Power 100%` shows about
-  51 px of 1280 far-field disparity (B near 0.040, derived, 60). Eye order is a
-  setting in 02.00.
+  02.00 defaults A = 0.1, B = 0.045 (80). **02.51 (read 2026-12-21, 84)**: three
+  (A, B) pairs, one per camera mode; the race camera's is A = 0.12 x s x
+  min(1, 4p/3), B = (65/900) x 0.5625 x s x min(1, p), with p = `3D Power`/100 and
+  s = min(1, 1950 / screen width in mm) from `cellVideoOutGetScreenSize`
+  (default 900 mm). At 100% that is B = 0.040625, 52 px of far disparity,
+  matching the 51 px capture (86). Front-end backdrop: A 0.01, B (65/900) x 0.2.
+  Eye order is a setting in 02.00; 02.51 forces it to normal.
 - **HUD depth**: flat HUD and front-end text at zero parallax (85);
   world-anchored sights project with the eye offset (74).
-- **Target**: 720p frame packing, `0x81`, two 1280x720 eyes (90).
+- **Target**: 720p frame packing, `0x81`, two 1280x720 eyes (90); 02.51
+  renders each eye at 1280x720 with the 1080p width throttle forced off (78)
+  and flips in VSYNC mode (85).
 
 Still unread (measure; recipes in `docs/rendering/stereo.md`):
 
 - Which passes are shared and which per eye: shadow map, planar water
   reflection, probe blend, bloom and post. 02.00 `0x00325430` (called per eye
   from `FUN_000115b0`) and any reader of `Render_GetEyeIndex` (`0x003de290`).
-- How 02.51's `3D Power` scales A and B, its per-eye scene resolution and its
-  frame rate: needs `/hdfury/EBOOT-ps3-hdfury-eu-0251` open in Ghidra; start at
-  the `0x81` configure caller (LR `0x000198f4`) and the present loop's 02.51
-  counterpart (`docs/ghidra/functions/ps3-hdfury-eu/update-0251.md`).
+- Whether 02.51 swaps display buffers once per 3D frame or once per eye
+  (frame rate per eye): the flip and its flag are read
+  (`docs/rendering/stereo.md`, "Resolution and rate"); the count needs an
+  RPCS3 run of 02.51 in 3D with breakpoints on `FUN_00452a18` and
+  `FUN_00011c30`.
+- 02.51's mode-0 camera (`FUN_000f5d54`) is unidentified; wiring needs only
+  modes 2 (race) and 1 (front end).
 - Omega imports `libSceHmd`; its VR path is not traced (callers of `sceHmd*`).
 
 ## Open

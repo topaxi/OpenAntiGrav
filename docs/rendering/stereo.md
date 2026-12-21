@@ -11,8 +11,10 @@ Two builds matter, and they differ:
 - **02.00** (the disc, `/hdfury/EBOOT-ps3-hdfury-eu.elf` in Ghidra) carries a
   complete two-eye render path but never asks the system for a 3D video mode.
 - **02.51** (the last update, [`hd-updates.md`](../formats/hd-updates.md)) does,
-  and is the build that drives a 3D TV. It is not yet open in Ghidra, so its
-  laws are read off 02.00 plus a live 02.51 capture.
+  and is the build that drives a 3D TV. Its two-eye loop matches 02.00's, but
+  its eye law is rebuilt around the TV's size and the `3D Power` option
+  ([02.51's eye law](#0251s-eye-law-read-2026-12-21)), read in
+  `/hdfury/EBOOT-ps3-hdfury-eu-0251` and checked against a live capture.
 
 ## Summary for `FramePlan`
 
@@ -25,10 +27,12 @@ Two builds matter, and they differ:
 | Second eye | built and flushed with `g_GamePaused` forced to 1, so nothing advances twice | 74 | 02.00, Ghidra |
 | Eye law | parallel cameras: view x offset +-A and projection `m02` image shift +-B (asymmetric frustum, not toe-in) | 74 | 02.00, Ghidra (two sites) |
 | Defaults (02.00 data) | A = 0.1, B = 0.045, from sliders 10 x 0.01 and 45 x 0.001 | 80 | 02.00 XML and statics |
-| Measured far-field disparity (02.51) | about 51 px of 1280 between the eyes, uncrossed | 85 | 02.51, RPCS3 grabs |
+| Eye values (02.51, race camera) | A = 0.12 x s x min(1, 4p/3), B = (65/900) x 0.5625 x s x min(1, p) = 0.040625 x s x min(1, p); p = `3D Power` / 100, s = min(1, 1950 / screen width in mm) | 84 | 02.51, Ghidra; B agrees with the capture |
+| Measured far-field disparity (02.51) | about 51 px of 1280 between the eyes, uncrossed; the law above predicts 52 | 86 | 02.51, RPCS3 grabs |
 | HUD and front-end text | zero parallax: same x in both eyes | 85 | 02.51, RPCS3 grabs (OU and SBS) |
 | Shadows, water reflection, probes, bloom per eye or shared | unread; no pass reads the eye index, so all queued passes likely run per eye | 55 | 02.00, Ghidra; runtime count not obtained |
-| Per-eye render resolution and frame rate | unread | - | needs 02.51 in Ghidra |
+| Per-eye scene resolution (02.51) | 1280x720 per eye, the 1080p width throttle forced off in 3D | 78 | 02.51, Ghidra |
+| Flip (02.51) | VSYNC flip mode (`cellGcmSetFlipMode(2)`) set with the `0x81` mode; whether one flip covers both eyes is unread | 85 / - | 02.51, Ghidra; RPCS3 source |
 
 ## The switch
 
@@ -46,7 +50,10 @@ log shows, in order, on two runs (side-by-side and over-under presentation):
    from LR `0x00019e44`.
 
 So the game boots in 2D and switches to 3D after probing the mode. The LRs are
-02.51 addresses, unread statically until 02.51 is opened in Ghidra.
+02.51 addresses, read in [02.51's eye law](#0251s-eye-law-read-2026-12-21):
+`0x0006bdd4` is the `0x81` probe in the boot function `FUN_0006bb7c`,
+`0x000198f0` the configure in `FUN_00018eb0`, `0x00019e40` the screen-size read
+in `FUN_00019c18`.
 
 **02.00 never configures a 3D mode (78).** In the disc executable,
 `cellVideoOutConfigure` and `cellVideoOutGetResolutionAvailability` are called
@@ -65,7 +72,8 @@ label idstring `3D`) and `3D Power` (slider 0..100 step 5, default 100%, label
 idstring `3D_STRENGTH`), and the in-game 3D screen is gone
 ([`hd-updates.md`](../formats/hd-updates.md)). 02.51's `PARAM.SFO` raises
 `PS3_SYSTEM_VER` to 04.00; the PS3 system's 3D TV output arrived with firmware
-3.30. How `3D Power` scales A and B is unread (it lives in 02.51).
+3.30. How `3D Power` scales A and B is read in
+[02.51's eye law](#0251s-eye-law-read-2026-12-21).
 
 **RPCS3 exposes it (90, read off RPCS3's source and confirmed by the log).**
 `Video: 3D Display Enabled: true` and `3D Display Mode` (`Side-by-Side`,
@@ -77,18 +85,36 @@ on `scripts/rpcs3-drive.py serve`, the 02.51 update installed in the profile.
 
 ## Resolution and rate
 
-Each eye is a **1280x720** display buffer (90, the configure call above). The
-lead's hypothesis "720p per eye, frame-packed" holds for the output. What it
-does not settle:
+Each eye is a **1280x720** display buffer (90, the configure call above), and
+02.51 renders each eye at that size (78, read 2026-12-21):
 
-- **Scene render resolution per eye is unread.** 2D HD renders up to 1080p with
-  a throttled scene width ([scene-width-throttle](../ghidra/functions/ps3-hdfury-eu/scene-width-throttle.md));
-  whether 3D renders each eye at 1280x720 or narrower is not measured. Read
-  recipe: in 02.51, the surface setup after the `0x81` configure (LR `0x000198f4`
-  onwards) and `Render_SetSceneWidthThrottle`'s 02.51 counterpart.
-- **Frame rate is unread.** An emulator's fps is not the game's. Read recipe:
-  the flip interval in 02.51's `Gcm_FlipOnTime` counterpart, and whether the
-  present loop flips once per two eyes.
+- **The width throttle is off in 3D.** 02.51's `Render_FinishFrame` counterpart
+  (`FUN_0006abac`) keeps 02.00's controller (`cmplwi r31, 0x3eef` at
+  `0x0006acd4`, one level a frame, the 32 targets at render globals `+0x28`, the
+  level at `+0xa8`) and resets the level to 0 when the target is under 1080
+  lines **or** the 3D byte `0x007a7c24` is set. At 720p both hold, so every eye
+  is the full-width target. 2D 1080p keeps the throttle
+  ([scene-width-throttle](../ghidra/functions/ps3-hdfury-eu/scene-width-throttle.md)).
+- **Each eye is placed as a 1280x720 rectangle.** In 3D video mode
+  (`*0x007a7c20 == 1`) the same function hands `FUN_000685a0` the rectangle
+  `(0, y, 0x500, 0x2d0)` with `y = 0x2ee` (750, below the first eye and the
+  30-line gap) when the eye index (eye state `+0x14`) is 1 or more, else 0;
+  outside 3D mode the size comes from the current target (`+0x1c`, `+0x20`).
+  `FUN_00069aa8` fills the gap (a 1280x34 draw at y = 718) before the flip.
+- **Flip.** The `0x81` configure is followed by `cellGcmSetFlipMode(2)`,
+  `CELL_GCM_DISPLAY_VSYNC` in RPCS3's `gcm_enums.h` (85). The flip routine
+  (`FUN_003ac704`, 02.00's `Gcm_Flip` with the same 29999-tick on-time test)
+  takes a flag: set, it swaps the display buffers (`FUN_00452a18`); clear, it
+  only submits the command buffer (`FUN_004527a0`). The flag is the eye-state
+  byte `+4`, which `RenderManager_PrepareEye`'s 02.51 counterpart
+  (`0x00368484`) stores from its second argument: 1 for the first eye, 0 for
+  the second, as in 02.00. **How many flips a 3D frame makes is unread**: the
+  flip runs from `Render_FinishFrame`, which `FUN_00011c30` (the shared scene
+  update, once a frame) calls, but also from three other sites (`0x0004cdd0`,
+  `0x0004d518`, `0x0004d520`). Read recipe: an RPCS3 run of 02.51 in 3D with a
+  breakpoint on `FUN_00452a18` (display swap) and one on `FUN_00011c30`
+  (frame), counting swaps per frame; one per frame means each eye runs at the
+  game's frame rate, one per eye would halve it.
 
 ## The two-eye loop (02.00)
 
@@ -184,7 +210,9 @@ of 50-51 px between eyes, the right eye's content to the right (uncrossed:
 behind the screen), assuming RPCS3's top image is the left eye. A pure image
 shift of B per eye gives `2 * B * 640` px at infinity, so 51 px means an
 effective B near 0.040 at `3D Power 100%`, against 57.6 px for 02.00's 0.045.
-Treat the 0.040 as a derived value (60) until 02.51's writer is read.
+02.51's law gives B = 0.040625 at 100% on RPCS3's default 24-inch screen
+(s = 1), so 52 px: the capture and the static read agree
+([02.51's eye law](#0251s-eye-law-read-2026-12-21)).
 
 **HUD depth (85).** "PRESS ANY BUTTON TO START" starts at the same pixel column
 (x = 76 of 1280) in both eyes in over-under grabs 1 and 3 (grab 2's bottom eye
@@ -195,6 +223,99 @@ front-end text sit at zero parallax. World-anchored HUD
 elements read A through `Render_GetEyeShiftWorld` (`0x003de240`): the
 world-to-screen helper `0x00083f48`, `Hud_UpdateMissileSight` and
 `Hud_UpdateLeachBeamSight` (74), so target sights follow the object's depth.
+
+## 02.51's eye law (read 2026-12-21)
+
+Read in `/hdfury/EBOOT-ps3-hdfury-eu-0251` (TOC `0x00727408`; a second TOC at
+`0x0073732c` is reached through trampolines at `0x00521bd4`..`0x00522030`).
+Function evidence: [`ps3-hdfury-eu/stereo.md`](../ghidra/functions/ps3-hdfury-eu/stereo.md),
+"02.51". 02.51 keeps 02.00's present-loop shape (one scene update, two eye
+builds and flushes, the second with the game paused) but replaces the two
+values A and B with three pairs, one per camera kind, and scales them by the
+TV's size and the `3D Power` option.
+
+**The per-frame computation (84).** Each frame in 3D (`*0x007a7c20` non-zero),
+the present loop `FUN_000160b0` (`0x000165dc..0x000166a0`) does:
+
+```text
+p  = 3D Power * 0.01                 ; option read as an integer, fcfid, fmuls by 0.01
+                                     ; (settings screen: FUN_00088d08("3D Power");
+                                     ;  elsewhere: strtol of the saved option string)
+if p < 0: skip                       ; values keep their last state
+w  = eye_state.screen_width_mm       ; +0x18, default 900.0
+s  = 1
+if w / 30 >= 65: s = 65 / (w / 30)   ; 0.0333 and 65.0 are TOC constants
+c  = min(1, max(0, p))               ; fsel pair
+c4 = min(1, max(0, 4p/3))            ; 1.3333 constant
+pairs[k].a = s * c4 * base[k].a      ; k = 0, 1, 2
+pairs[k].b = s * c  * base[k].b
+extra      = s * p  * (base[3].a, base[3].b)
+```
+
+`base` is a static block at `0x0075f10c`, set once by a static initialiser
+(`0x00016cbc`):
+
+| k | Used by | base a | base b |
+| --- | --- | --- | --- |
+| 2 | race camera and world-to-screen (mode 2) | 0.12 | 0.5625 |
+| 0 | mode 0, `FUN_000f5d54` (caller unidentified) | 0.01 | 0.2 |
+| 1 | front-end backdrop (mode 1, `BackgroundAnimFury_Render`'s 02.51 body) | 0.01 | 0.2 |
+| 3 | the 02.00-style getters `+0x20`/`+0x24` (HUD sights, one 2D item) | 0 | 0 |
+
+The result block (`0x007a3388`) is copied into the eye values at render
+globals `+8..+0x24` before the eye builds (`FUN_00064da8`); in 2D the copy
+comes from an all-zero block at `0x0075f130`.
+
+**How a camera uses a pair (80).** Two matrix helpers take a camera mode
+(0, 1, 2) and the eye sign `e` (eye state `+0x10`: +1 for eye index 0 or
+below, -1 above; times the eye-order sign `+8`, forced to +1 by the present
+loop):
+
+- `FUN_0006503c` (view): multiplies by a translation `(e * |a|, 0, 0)`: the
+  world offset, 02.00's A.
+- `FUN_00065c98` (projection): multiplies by a translation
+  `(-e * (65 / 900) * |b|, 0, 0)`, `65 / 900` read as `S+0xc` (65.0) times a
+  TOC constant 0.0011111: the image shift, 02.00's B.
+
+The race path (`FUN_0029633c`) calls both with mode 2; world-to-screen
+(`FUN_001ae784`) and two more view-only sites (`0x001bb8ac`, `0x001bd198`)
+use mode 2 for the view; the backdrop helper `FUN_00066320` is called with
+mode 1. The race-camera identity of `FUN_0029633c` is by mode and size (70);
+the backdrop's is by the vtable pair recorded in
+[`update-0251.md`](../ghidra/functions/ps3-hdfury-eu/update-0251.md).
+
+So in a race at `3D Power` 100% on a screen up to 1950 mm wide (about 88
+inches at 16:9): **A = 0.12** (02.00: 0.1) and **B = 0.040625** (02.00:
+0.045). Lower power shrinks B linearly and A only below 75%
+(`4p/3` saturates). A screen wider than 1950 mm scales both by
+`1950 / width`, so the on-screen far parallax never exceeds 65 mm, the
+interocular distance the constant encodes. Signs: the sign of A relative to B
+is the opposite of 02.00's as written; whether the helpers pre- or
+post-multiply was not read, so the eye order is taken from the capture
+(uncrossed far field), not from these signs.
+
+**The check against the capture (86).** RPCS3 reports its `Screen size in
+inches` setting (default 24) through `cellVideoOutGetScreenSize` when 3D is
+enabled (`cellAvconfExt.cpp`). At 24 inches and 16:9, w = 531 mm, s = 1, so B =
+0.040625 and the far-field disparity is `2 * 0.040625 * 640` = 52 px. The
+three over-under grabs measured 50-51 px.
+
+**Screen width (84).** `FUN_00019c18`, after the `0x81` configure, calls
+`cellVideoOutGetScreenSize`; on success it computes
+`w = 25.4 * sqrt(size^2 / k)` with `k = 1 + (9/16)^2` (0.316406 + 1) or, when
+the display word `+0x11c` is 0, `k = 1 + (3/4)^2` (1.5625), prints
+`screenWidth is being reported as %f millimeters`, and stores `w` with
+`FUN_00064d98` (eye state `+0x18`). On failure the default 900 mm stays.
+
+**What decides 3D (84).** At boot (`FUN_0006bb7c`, `0x0006bdc4`)
+`cellVideoOutGetResolutionAvailability(0, 0x81, 0, 0)`; if available and the
+byte `0x007a7c24` is still 0, `FUN_00019c18(0)` configures `0x81` (1280x1470,
+`FUN_00018eb0`), sets the 3D-mode word `0x007a7c20` and the byte `0x007a7c24`
+to 1, and reads the screen size. On the options and `InGame 3D Settings`
+screens the present loop sets `0x007a7c24` from `3D Mode == "FE_ON"`. The word
+`0x007a7c20` selects frame-packed output; the byte selects the two-eye branch
+and turns off the width throttle. The string `3D display detected, Switch to
+3D mode?` (`0x006126d8`) was not traced to its dialog.
 
 ## 2048 and Omega
 
