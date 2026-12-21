@@ -366,4 +366,17 @@ mod tests {
         );
         assert!(gantry_mode(Mode::SingleRace).is_none());
     }
+
+    /// Omega and 2048 take HD's measured Zone board lead
+    /// (`docs/rendering/start-gantry.md`, "Wipeout HD: the Zone board").
+    #[test]
+    fn omega_and_2048_zone_boards_inherit_hds_lead() {
+        for title in [oag_omega::TITLE, oag_2048::TITLE] {
+            let board = title
+                .adverts
+                .and_then(|a| a.mode_gantry(oag_title::adverts::GantryMode::Zone))
+                .expect("a Zone board");
+            assert_eq!(board.assembly_ticks, 180);
+        }
+    }
 }

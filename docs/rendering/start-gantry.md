@@ -1359,8 +1359,8 @@ oag-game data/images/hdfury-ps3-eu-dec.iso --race --mode zone_battle --track /da
 
 **Omega and 2048: ported.** Both list the board in `mode_gantries`, both `.vex` copies hold the same key times as HD's (Omega's read by hand: same first and
 last translation key on every animated node; 2048's copy is byte-identical to Omega's), and both now select it and draw it (`--mode zone_battle`, checked by
-screenshot at tick 273). Their rows keep 210 ticks and no lap windows (chosen, their own code unread), so their first chevron shows about 30 ticks
-earlier than HD's. Not measured live on either.
+screenshot at tick 273). Their Zone Battle rows keep 210 ticks and no lap windows (chosen, their own code unread), so their first chevron shows
+about 30 ticks earlier than HD's. Not measured live on either.
 
 **Detonator** (`Mode::Detonator`, `321go_hd_detonator.vex`) is wired on the same rule; `DATA00`'s `321Go_Zone.vex` already references
 `detonator_scroll.gtf`, so some of the Detonator board's art is on the disc under another file's name.
@@ -3191,7 +3191,8 @@ shows a stippled triangle across one half of the quad, as other 2048 surfaces in
 **Zone (`321Go_Zone.vex`).** The board is each title's own substitution in a Zone race, read from both executables
 (Omega `TrackStartup_Load` `0x01391130`, confidence 85; 2048 `TrackStartup_Read` `0x8121b688`, confidence 80,
 [`vita-2048-eu-v104/track-startup-sound-bank.md`](../ghidra/functions/vita-2048-eu-v104/track-startup-sound-bank.md)). Its
-`assembly_ticks` (210) were HD's when written; HD's are 180 since 2026-11-27 and these titles' stay 210, chosen. Tech De Ra in `--mode zone` at ticks 100, 200 and 280 on both titles: a dark
+`assembly_ticks` are 180, inherited from HD and not measured on either title (HD's board shows its first piece 178 ticks out,
+[rpcs3-capture.md](../reverse-engineering/rpcs3-capture.md), "A third look", confidence 75); they were 210 until 2026-12-21. Tech De Ra in `--mode zone` at ticks 100, 200 and 280 on both titles: a dark
 panel on which the loop icon's light pieces assemble, as HD's Zone board is described above. Eight of its meshes ride UV keys.
 
 **Per title.** **Omega: ported. 2048: ported**, each on its own `.vex` and `.rcsmodel`

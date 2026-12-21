@@ -27,7 +27,8 @@ Omega and 2048 draw the Zone Battle board too.
 - HD's own code site (which function fills the name) is unread; the only references to the four names are the hash
   registration loop at `0x003f1300`.
 - Ours shows only a faint right-hand shade after GO where the film shows faint triangle blips; not quantified.
-- Omega's and 2048's mode rows keep 210 ticks and no lap windows (chosen; their own code is unread).
+- Omega's and 2048's Zone rows take HD's 180 (inherited); their Zone Battle, Detonator and Combat rows keep 210, and all
+  their mode rows run without lap windows (chosen; their own code is unread).
 
 ## Next Steps
 

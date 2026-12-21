@@ -542,7 +542,7 @@ pub const TITLE: &Title = &Title {
         }]),
         // Each mode's board is this title's own substitution
         // (`TrackStartup_Read`, `docs/ghidra/functions/vita-2048-eu-v104/track-startup-sound-bank.md`);
-        // the assembly ticks (210) are chosen, not measured: HD's own boards are read at 180
+        // the other boards' assembly ticks (210) are chosen, not measured: HD's own boards are read at 180
         // (`docs/ghidra/functions/ps3-hdfury-eu/gantry-clock.md`) and this title's code
         // for it is unread.
         gantry_states: &[
@@ -637,7 +637,11 @@ pub const TITLE: &Title = &Title {
             oag_title::adverts::ModeGantry {
                 mode: oag_title::adverts::GantryMode::Zone,
                 entry: "/Data/Billboards/HD_Adverts/321Go/321Go_Zone.vex",
-                assembly_ticks: 210,
+                // Inherited from HD, not measured on this title: HD's board shows its
+                // first piece 178 ticks before the release on RPCS3 and its countdown
+                // entry zeroes it 180 out (`docs/reverse-engineering/rpcs3-capture.md`,
+                // "A third look", confidence 75).
+                assembly_ticks: 180,
                 race_windows: false,
             },
             oag_title::adverts::ModeGantry {
