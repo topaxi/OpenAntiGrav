@@ -41,6 +41,7 @@ pub mod standing;
 pub mod state;
 pub mod tournament;
 pub mod zone;
+pub mod zone_battle;
 
 #[cfg(test)]
 pub(crate) mod testing;
