@@ -51,8 +51,10 @@ rgb = Brightness * (c < 0.5 ? 1 - (1 - C) / (2 c) : C / (2 (1 - c)))
 a   = Brightness * c.r * |N.V| * T(uv1).a                 blended SRC_ALPHA, ONE
 ```
 
-The Amphiseum's scenery ships another `lightbarrierframeglow` that declares neither `Colour` nor
-`Brightness`; the two are told apart by what they declare.
+The Amphiseum's scenery ships another file of this name whose block `#2` declares the same
+parameters and picture. **Checked, applies, not wired**: this engine draws the law only on a model
+made of these two programs alone, which is every HUD effect file and no circuit. That chunk keeps
+its present draw until it is paired against the original on its own.
 
 ## The widget
 

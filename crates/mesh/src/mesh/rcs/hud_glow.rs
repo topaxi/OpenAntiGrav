@@ -29,8 +29,10 @@
 //! frame ([`Live::write`]).
 //!
 //! Matched by the parameters and samplers each fragment program declares, never by the
-//! material's name: the Amphiseum's scenery ships another `lightbarrierframeglow` without
-//! `Colour` or `Brightness`, which this does not claim.
+//! material's name, and only in a model whose **every** material is one of the two: what the HUD
+//! writes, it writes to a whole model. The Amphiseum's scenery resolves its own
+//! `lightbarrierframeglow` to the same unlit program among a circuit's other materials; nothing
+//! binds that one, and it keeps the draw it has.
 
 use std::sync::Arc;
 
@@ -120,19 +122,21 @@ pub(super) fn hud_glow(
     table: &mut Vec<Material>,
     report: &mut Report,
 ) {
-    for (slot, material) in model.materials.iter().enumerate() {
-        let Some(variant) = variants.get(slot).copied().flatten() else {
-            continue;
-        };
-        let Some(blob) = textures(&format!("/{}", material.name)) else {
-            continue;
-        };
-        let Some(kind) = rcsmaterial::Declared::parse(&blob, variant.fragment.offset)
-            .as_ref()
-            .and_then(kind)
-        else {
-            continue;
-        };
+    // Stops at the first other program, which on a circuit is the first material.
+    let kinds: Option<Vec<Kind>> = model
+        .materials
+        .iter()
+        .zip(variants)
+        .map(|(material, variant)| {
+            let blob = textures(&format!("/{}", material.name))?;
+            let declared = rcsmaterial::Declared::parse(&blob, variant.as_ref()?.fragment.offset)?;
+            kind(&declared)
+        })
+        .collect();
+    let Some(kinds) = kinds else {
+        return;
+    };
+    for ((slot, material), kind) in model.materials.iter().enumerate().zip(kinds) {
         let parameter = |hash: u32| {
             material
                 .parameters
@@ -268,13 +272,13 @@ mod tests {
         );
     }
 
-    /// The Amphiseum's material of the same name declares neither `Colour` nor `Brightness`.
+    /// The lit blocks of the same files declare a light rig besides, and are not these.
     #[test]
-    fn the_scenery_revision_is_left_alone() {
-        let older = [SPEED, FOG_COLOUR, TIME];
-        assert_eq!(kind(&declared(&older, &[(RAYS_SAMPLER, 0)])), None);
+    fn a_lit_block_is_not_matched() {
+        let unlit = [COLOUR, SPEED, BRIGHTNESS, TIME];
         let lit = [(RAYS_SAMPLER, 0), (0xd5e0_00d1, 1)];
-        let rays = [COLOUR, SPEED, BRIGHTNESS, TIME];
-        assert_eq!(kind(&declared(&rays, &lit)), None);
+        assert_eq!(kind(&declared(&unlit, &lit)), None);
+        let rig = [COLOUR, SPEED, BRIGHTNESS, TIME, 0x81db_67ea];
+        assert_eq!(kind(&declared(&rig, &[(RAYS_SAMPLER, 0)])), None);
     }
 }

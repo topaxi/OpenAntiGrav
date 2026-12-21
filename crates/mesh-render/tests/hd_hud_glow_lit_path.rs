@@ -8,9 +8,9 @@ use std::sync::Arc;
 
 use oag_mesh::mesh::material::{Material, Surface};
 use oag_mesh::mesh::{Model, ModelTexture, Texels};
-use oag_mesh_render::mesh_render::{self, Scene};
+use oag_mesh_render::mesh_render::Scene;
 
-use crate::hd_twin_blend_lit_path::{draw, model, texture};
+use crate::hd_twin_blend_lit_path::{drawer, model, texture};
 
 fn surface(surface: Surface, first: Option<Arc<ModelTexture>>) -> Model {
     let mut quad = model(0, 0, true);
@@ -33,20 +33,14 @@ fn near(got: [u8; 4], want: [f32; 3]) {
 
 #[test]
 fn each_effect_draws_its_own_colour_law() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some(draw) = drawer() else {
         return;
     };
-    let (device, queue) = pollster::block_on(
-        adapter.request_device(&mesh_render::device_descriptor("hud glow", &adapter)),
-    )
-    .expect("requesting the device");
     let at = |model: &Model, seconds: f32| {
         let mut scene = Scene::off();
         scene.fog.camera = [0.0, 0.0, 100.5];
         scene.time[0] = seconds;
-        draw(&device, &queue, model, scene)
+        draw(model, scene)
     };
 
     // The body: the texel's green under `Colour`, a different side of one half per channel.

@@ -137,24 +137,32 @@ pub(crate) fn model(wipe: u8, bars: u8, program: bool) -> Model {
     }
 }
 
-#[test]
-fn the_wipe_cross_fades_the_two_pictures_under_the_bars() {
+/// What draws a model under a scene and reads its centre back, or `None` with no adapter.
+pub(crate) fn drawer() -> Option<impl Fn(&Model, Scene) -> [u8; 4]> {
     let instance = wgpu::Instance::default();
     let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
         eprintln!("no GPU adapter: skipping");
-        return;
+        return None;
     };
     let (device, queue) = pollster::block_on(
-        adapter.request_device(&mesh_render::device_descriptor("twin blend", &adapter)),
+        adapter.request_device(&mesh_render::device_descriptor("one surface", &adapter)),
     )
     .expect("requesting the device");
+    Some(move |model: &Model, scene| draw(&device, &queue, model, scene))
+}
+
+#[test]
+fn the_wipe_cross_fades_the_two_pictures_under_the_bars() {
+    let Some(draw) = drawer() else {
+        return;
+    };
     let at = |model: &Model| {
         let mut scene = Scene::off();
         scene.light.enabled = 1.0;
         scene.light.direction = [0.0, 0.0, 1.0];
         scene.light.sun = [0.6, 0.6, 0.6];
         scene.fog.camera = [0.0, 0.0, 100.5];
-        draw(&device, &queue, model, scene)
+        draw(model, scene)
     };
     let first = at(&model(255, 255, true));
     let second = at(&model(0, 255, true));
@@ -193,12 +201,7 @@ fn uniforms() -> Vec<u8> {
 }
 
 /// Draws the model once into a `SIZE`x`SIZE` target and reads the centre back.
-pub(crate) fn draw(
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-    model: &Model,
-    scene: Scene,
-) -> [u8; 4] {
+fn draw(device: &wgpu::Device, queue: &wgpu::Queue, model: &Model, scene: Scene) -> [u8; 4] {
     let built = mesh_render::build(
         device,
         queue,

@@ -992,7 +992,7 @@ impl Preview {
     /// scroll by.
     pub fn write_hud_glow(
         &mut self,
-        queue: &wgpu::Queue,
+        queue: &dyn oag_gpu::writes::Writes,
         live: &oag_mesh::mesh::rcs::hud_glow::Live,
         seconds: f32,
     ) {
