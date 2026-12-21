@@ -2,7 +2,7 @@
 status: re-first
 titles: [2048, omega]
 updated: 2026-12-21
-summary: "2048 Zone against Vita3K: native circuits drawn; HD-port composite, hull light and pads, fins, cues open"
+summary: "2048 Zone against Vita3K: native circuits drawn; HD-port composite, hull light and pads, cues open"
 size: M (50)
 difficulty: hard (50)
 ---
@@ -30,9 +30,9 @@ sits higher at speed than ours' posed rest rig.
 | 9 | Small white lamp glyphs along the walls and beside the hull (they show in a Time Trial too) | under 0.5 | not Zone specific; the original's Zone frame shows none | census the chunk at the z6 pose |
 | 5 | HD-port circuits: the sweep is shorter: ours is gone in about 70 ticks, the original's in about 2 s | not measurable on a still | HD's `ZONE_TRANSITION`, inherited there; a native circuit runs 2048's own (9.9 s) | read |
 | 12 | HD-port circuits end in their own composite, `wo_composite_zone_hdfury_fp` (#40); ours draws the ordinary one | whole frame | read but for three constants (`2048-zone-composite.md`, "The HD lineage's composite") | read the writers of `w`, `tint` and the second tap beside `0x810387b4` in `/2048/eboot-vita-2048-eu-v104.elf`, then wire beside `set_zone` |
-| 13 | Native circuits: fins drawn additive and lifted at a front (2026-12-21); ours runs chosen front parameters (amplitude 20 falling through a wave, tent at `r`) where the original's are read: amplitude 50 (flat through a wave), tent at `r - 100`, `P.z = 0.01`, `P.w = 0.005` | only at a front | read 2026-12-21, confidence 88 (`2048-zone-growing.md`, "The fins"); natural wave frames read (tick 1560 and on) | wire the read values, then set the frames against an original |
 | 14 | `ZONE_Wave` and `ZONE_Pulse` do not sound | - | cue names and moments read (`Zone_UpdateStage`) | audio |
 | 15 | Native circuits, stage 5: hills brighter than the original's, `178 20 49` against `123 11 47` | upper | unread | the scenery program's fog order |
+| ~~13~~ | ~~Native fins run chosen front parameters~~ | | wired 2026-12-21: the read amplitude 50 (flat through a wave), tent at `r - 100` (`2048-zone-growing.md`, "The fins"). No original frame to set beside them | |
 | ~~16~~ | ~~Native circuits: nothing reacts to the music~~ | | wired 2026-12-19: the bar-meter windows (`zonefc09_EQ_Gradient`) light to the live analyser's 16 bands (`docs/ghidra/functions/vita-2048-eu-v104/zone-equaliser.md`). Open edges: the track's `.fft` row (12 bands, columns 12 to 15 dark) and the original's noise with no sidecar are stood in for by the analyser; Omega's writer unread | read Omega's `eboot.bin` writer; wire the sidecar in a race |
 | ~~2, 6~~ | ~~Native near road paint; outlines~~ | | wired 2026-12-16 with the hull light, the composite, the native HUD and the player's own craft | |
 | ~~1~~ | ~~HD-port frame dark~~ | | wired 2026-12-11: HD's `ZONE_FRAME` inherited; the residue is row 1 above | |
@@ -60,5 +60,5 @@ Also open:
 
 1. Row 11: read what fills `0x815d2d48` (loader `Environment_LoadHDFuryContent` `0x8102493c`), then the road program's non-glow term and the `d` vertex source (static, then wire both with the glow law as one change).
 2. Row 4: compare the probe cube ours binds at the pose in `2048-zone-frame.md` with the live one, then read which `ibl` the hull draw binds.
-3. Row 12, then 13 and 14.
+3. Row 12, then 14.
 4. Rows 8 and 1.

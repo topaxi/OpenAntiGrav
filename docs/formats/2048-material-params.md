@@ -139,7 +139,8 @@ and probes. Its 6,349 submeshes:
   visibility pass, the draw's mask test, triggers and name flags read, confidence 88); the visible
   ones take the stage's `Cube Animation Colour 1` gradient and emissive, with no
   clock or music ([2048-animation.md](2048-animation.md), "A Zone race";
-  [zone-paint.md](../ghidra/functions/vita-2048-eu-v104/zone-paint.md), "The cube field's colour").
+  [zone-paint.md](../ghidra/functions/vita-2048-eu-v104/zone-paint.md), "The cube field's colour"). Wired 2026-12-21: the visible cubes draw that program and Tower's 100 blinking
+  nodes play on the clip. Omega: checked, applies, not wired (ours passes its `trackZone` over).
 
 Every 2048 material also declares `zoneGrowingPaletteScene`,
 `zoneGrowingPaletteTrack` and `zoneGrowingTexture` samplers and

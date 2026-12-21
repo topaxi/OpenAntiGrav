@@ -84,17 +84,22 @@ cues removed starts on ticks 571, 871, 1171, 1470 (the wave, raised on 1471), 20
 and RMS about `0.40` over the first half second, well above the engine there. Nothing was compared with the
 original by ear.
 
-**A wave at the race's start: read 2026-12-21 (confidence 75), not timed.** `Environment_Load` resets the
-current stage to `0` (`Zone_ResetStageState`, `0x81043524`), and the grid at zone 0 shows stage 1
+**A wave at the race's start: read 2026-12-21 (confidence 75), not timed; wired 2026-12-21.** `Environment_Load`
+resets the current stage to `0` (`Zone_ResetStageState`, `0x81043524`), and the grid at zone 0 shows stage 1
 ([2048-zone-frame.md](2048-zone-frame.md)). So the first `Zone_UpdateStage` that finds the HUD's stage word
 at `1` starts a wave and posts `ZONE_Wave`; the shown stage becomes `1` only when that wave passes 5,000
 units. The front's clock is real time with a stamp nothing resets, so on a boot's first Zone race the wave
 runs its 9.9 s, and on a later one it may end one frame after it starts. The one live start (after a Retry)
-had stage 1 by the grid; whether a first race's wave finishes before the grid is shown is not read. Details and the live watch list:
-[zone-paint.md](../ghidra/functions/vita-2048-eu-v104/zone-paint.md), "The race start". Ours posts none and
-draws none. Read and ready to wire: a `ZONE_Wave` post and a wave from stage 0 to the grid's stage at the race's
-start. When on our tick line it runs (under the loading card or on the grid) would be **chosen, not
-measured**; unread: whether the original's cue is heard under the loading card.
+had stage 1 by the grid; whether a first race's wave finishes before the grid is shown is not read. Details
+and the live watch list: [zone-paint.md](../ghidra/functions/vita-2048-eu-v104/zone-paint.md), "The race
+start".
+
+Ours runs the first-race reading on the race's own tick count, through the countdown, and posts `ZONE_Wave`
+on the first tick (`oag_title::ZonePulse::opens_with_wave`; where it sits on our tick line and the full 9.9 s
+run are **chosen, not measured**). The five-second step of zone 0 falls inside the wave and pulses nothing.
+Unread: whether the original's cue is heard under the loading card. Seen on Altima
+(`--race --mode zone --autopilot --seed 1`): a white band beside the craft at tick 30, the roughened front
+ahead of the grid at tick 120, gone by tick 200.
 
 **The zone step after a wave** (read 2026-12-21): a five-second step during a wave's last 5.5 s is
 absorbed without a pulse, and the step at 10 s, after the wave ends at 9.95 s, starts one (confidence 75,
@@ -104,7 +109,7 @@ same page). Ours does the same.
 ([zone-speed-class-ladder.md](../ghidra/functions/ps4-omega-eu/zone-speed-class-ladder.md)), but Omega's
 race has no `zone_transition` law and whether its Wwise banks hold either event is unread.
 
-## The fins (drawn; the front's parameters read 2026-12-21, ours still chosen)
+## The fins (wired with the read front, 2026-12-21)
 
 `Environment_Load` sets bit `0x800` on every instance whose name contains `shellgeometry`: quads standing on
 the scenery (1,317 submeshes on Altima), drawn with `ZoneFin2048` over each material's own colour. Read from
@@ -147,13 +152,11 @@ fragment adds `lit * (y * b)^2` times the fog's clear fraction.
 `r` is the front's radius and `100` its width, so the tent is centred on the front's trailing edge, not on
 `r`. At rest `r` is past 1,000 and the amplitude is `0`.
 
-**Ours still runs the chosen values** (this lane measures, it does not wire): `P.y = r`, a half width of
-100, `P.w = 0.005`, and an amplitude of `20` times the pulse's `strength`, falling the same way through a
-wave. What wiring the read changes, with
-lift `10` (Altima), one state checked through both laws, `r = 300` (strength `0.7`), at the far edge
-(`y = 0`) of a fin at its tent's peak (`b = 1`): the original's peak is at `d = 200`, where a pulse stands
-it `50 * 0.7 * 0.005 * 200 - 10 = 25` units and a wave `50 * 0.005 * 200 - 10 = 40`; ours peaks at
-`d = 300`, standing `20 * 0.7 * 0.005 * 300 - 10 = 11` for both.
+**Ours runs the read values** (wired 2026-12-21, `oag_raceplay::zone_growing::fins`). Before, it used a tent
+at `r` and an amplitude of `20` falling through a wave. With lift `10` (Altima), at `r = 300` (strength `0.7`),
+at the far edge (`y = 0`) of a fin at its tent's peak (`b = 1`), the peak is at `d = 200`: a pulse stands it
+`50 * 0.7 * 0.005 * 200 - 10 = 25` units and a wave `50 * 0.005 * 200 - 10 = 40`. At Altima tick 1560 the
+wave's fins and window streaks stand out more than before. No frame of the original to set beside it.
 
 Checked against Omega: **checked, applies, not wired.** Omega's executable carries the uniform name
 `zoneFinDisplaceParams` (`eboot.bin`, file offset `0x82fb01`, one string) and its own `Environment_Load` page lists the
