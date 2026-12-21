@@ -256,7 +256,14 @@ pub(super) fn vita_alpha_lane_slots(
                 }),
                 Some(Mode::Blended) => {
                     let sampler = *outputs.entry(name).or_insert_with(|| {
-                        oag_rcs::gxp::output_alpha::output_alpha_sampler(&textures(name)?)
+                        use oag_rcs::gxp::output_alpha as alpha;
+                        let file = textures(name)?;
+                        // The flipbook reads its sheet through coordinates it computes.
+                        alpha::output_alpha_sampler(&file)
+                            .or_else(|| {
+                                super::glow::is_flipbook(name)
+                                    .then(|| alpha::output_alpha_sampler_dependent(&file))?
+                            })
                             .map(|s| oag_rcs::rcsmaterial::name_hash(&s))
                     });
                     // Only where that sampler is the picture this draw binds.

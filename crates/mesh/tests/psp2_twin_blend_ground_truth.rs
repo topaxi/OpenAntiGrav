@@ -559,6 +559,31 @@ fn rockways_graffiti_covers_by_its_own_alpha() {
     }
 }
 
+/// Park's team flags are blended quads whose programs `smp` the flipbook sheet and output that
+/// texel's alpha (`gxp::output_alpha`, the dependent form): on the red lane each flag is a flat
+/// translucent panel. Dropping the flipbook arm of `vita_alpha_lane_slots` turns this red.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn parks_flags_cover_by_their_own_alpha() {
+    let Some(root) = root() else { return };
+    let mut vita = open(&root, &VITA);
+    for path in [
+        "data/art/published/environments/park/track.rcsmodel",
+        "data/art/published/environments/park/trackZone.rcsmodel",
+    ] {
+        let (model, _) = build(&mut vita, 0, path);
+        for team in ["feisar", "auricom", "qirex", "pirhana"] {
+            let on = blended_on_lane(&model, &format!("flag{team}"));
+            assert!(
+                !on.is_empty() && on.iter().all(|&o| o),
+                "{path} flag{team}: {} of {} vertices read the alpha lane",
+                on.iter().filter(|&&o| o).count(),
+                on.len()
+            );
+        }
+    }
+}
+
 /// A picture authored solid on our chosen alpha-over keeps the red lane: the equation the
 /// original blends it with is unread. Modesto Heights' `mr_battleship` hangs on a
 /// `fc06_lambert_alpha` whose programs output its alpha, 255 on every texel.
