@@ -6,15 +6,16 @@
 use oag_hud::sprite::{DecodedImage, Sheet};
 use oag_ui::frontend::{Align, Draw};
 
-use super::kit::{self, Corner, Ink, Rect, Rgba, SMALL, ease, mix, rgb, text_width};
+use super::burst;
+use super::kit::{self, Ink, Rect, Rgba, SMALL, ease, mix, rgb, text_width};
 use super::{CardHit, CardView, HintLine, Layout, Picture, View, face, luma_key, shapes};
 
-const PAPER: Rgba = rgb(0xdde1e1);
+const PAPER: Rgba = rgb(0xe8e5e6);
 const INK: Rgba = rgb(0x14161c);
 const LINE: Rgba = rgb(0x8a2be8);
 /// The flat inks the closed stops are printed in, one after another.
-const TINTS: [Rgba; 4] = [rgb(0xffc400), rgb(0x5876ff), rgb(0x2bcf94), rgb(0xff8fbc)];
-const FAINT: Rgba = rgb(0x9ba2a3);
+const TINTS: [Rgba; 4] = [rgb(0xf6b31b), rgb(0x79cbec), rgb(0xe0304a), rgb(0xc7aeb6)];
+const FAINT: Rgba = rgb(0xb9b2ba);
 
 const MARGIN: f32 = 12.0;
 const GAP: f32 = 7.0;
@@ -188,11 +189,15 @@ pub(super) fn layout(view: &View) -> Layout {
 pub(super) fn draw(view: &View, layout: &Layout, sheet: &Sheet) -> Vec<Draw> {
     let mut ink = Ink::new(sheet);
     let levels = levels(view);
-    ink.fill(view.visible(), PAPER);
+    let visible @ [left, top, wide, _] = view.visible();
+    ink.fill(visible, PAPER);
+    let stops = stops(view);
+    let foot = levels.ground + TRACK / 2.0;
+    let follow = (signal(view, &stops) - left) / wide;
+    burst::draw(&mut ink, [left, top, wide, foot - top], follow);
     header(&mut ink, view, layout);
     title(&mut ink, view, &levels);
 
-    let stops = stops(view);
     for (i, (card, &rect)) in view.cards.iter().zip(&stops).enumerate() {
         building(
             &mut ink,
@@ -215,7 +220,7 @@ pub(super) fn draw(view: &View, layout: &Layout, sheet: &Sheet) -> Vec<Draw> {
     }
     for (line, note) in view.notes.iter().enumerate() {
         let y = levels.notes + line as f32 * NOTE;
-        ink.pill([MARGIN, y + 0.5, 6.0, 6.0], LINE);
+        ink.tag([MARGIN, y + 0.5, 6.0, 6.0], 2.0, LINE);
         ink.small([MARGIN + 10.0, y + 1.0], Align::Left, INK, note, 440.0);
     }
 
@@ -233,7 +238,7 @@ pub(super) fn draw(view: &View, layout: &Layout, sheet: &Sheet) -> Vec<Draw> {
     ] {
         if let Some(label) = label {
             let color = if on { LINE } else { INK };
-            ink.pill(rect, color);
+            ink.tag(rect, 5.0, color);
             ink.text(
                 [rect[0] + rect[2] / 2.0, rect[1] + 4.0],
                 SMALL,
@@ -245,7 +250,11 @@ pub(super) fn draw(view: &View, layout: &Layout, sheet: &Sheet) -> Vec<Draw> {
     }
     if let Some(note) = &view.drop_note {
         let y = (levels.sky + levels.ground) / 2.0;
-        ink.pill([MARGIN, y - 16.0, view.size.0 - 2.0 * MARGIN, 32.0], LINE);
+        ink.tag(
+            [MARGIN, y - 16.0, view.size.0 - 2.0 * MARGIN, 32.0],
+            9.0,
+            LINE,
+        );
         ink.text(
             [view.size.0 / 2.0, y - 4.0],
             1.0,
@@ -259,8 +268,10 @@ pub(super) fn draw(view: &View, layout: &Layout, sheet: &Sheet) -> Vec<Draw> {
 
 fn header(ink: &mut Ink, view: &View, layout: &Layout) {
     let y = 8.0 - view.extra;
-    ink.text([MARGIN, y], SMALL, Align::Left, INK, view.heading);
-    let after = MARGIN + text_width(view.heading, SMALL) + 14.0;
+    ink.tag([MARGIN, y, 5.5, 5.5], 2.0, INK);
+    let start = MARGIN + 9.0;
+    ink.text([start, y], SMALL, Align::Left, INK, view.heading);
+    let after = start + text_width(view.heading, SMALL) + 14.0;
     ink.text([after, y], SMALL, Align::Left, INK, &view.choose);
     let right = view.size.0 - MARGIN;
     ink.text([right, y], SMALL, Align::Right, INK, &view.build);
@@ -294,8 +305,8 @@ fn radii(i: usize, [_, _, w, h]: Rect) -> [f32; 4] {
 /// `faded` is how far the picture has come from [`CardView::before`].
 fn building(ink: &mut Ink, card: &CardView, i: usize, rect: Rect, focused: bool, faded: f32) {
     let [x, y, w, h] = rect;
-    ink.fill(rect, INK);
     if !card.selectable {
+        ink.fill(rect, INK);
         ink.fill([x + 1.5, y + 1.5, w - 3.0, h - 3.0], PAPER);
         let (cx, cy, arm) = (x + w / 2.0, y + h / 2.0, w * 0.22);
         for side in [arm, -arm] {
@@ -303,6 +314,7 @@ fn building(ink: &mut Ink, card: &CardView, i: usize, rect: Rect, focused: bool,
         }
         return;
     }
+    ink.rounded(rect, corners(i, rect), None, INK);
     match card.before.as_ref().filter(|_| faded < 1.0) {
         Some(before) if focused => {
             facade(ink, before, i, rect, focused, 1.0);
@@ -315,13 +327,12 @@ fn building(ink: &mut Ink, card: &CardView, i: usize, rect: Rect, focused: bool,
         }
         None => facade(ink, &card.picture, i, rect, focused, 1.0),
     }
-    for (corner, radius) in Corner::ALL.into_iter().zip(radii(i, rect)) {
-        // Tighter as the building opens, so the picture keeps the lettering in its corners.
-        let radius = radius.min(mix(66.0, 44.0, ((w - 66.0) / 120.0).clamp(0.0, 1.0)));
-        if radius > 0.5 {
-            ink.round(rect, corner, [radius; 2], PAPER);
-        }
-    }
+}
+
+/// [`radii`], tighter as the building opens, so the picture keeps the lettering in its corners.
+fn corners(i: usize, rect: Rect) -> [f32; 4] {
+    let most = mix(66.0, 44.0, ((rect[2] - 66.0) / 120.0).clamp(0.0, 1.0));
+    radii(i, rect).map(|radius| radius.min(most))
 }
 
 /// One picture on a building's front, `alpha` of it: in full colour on the focused stop.
@@ -334,11 +345,8 @@ fn facade(ink: &mut Ink, picture: &Picture, i: usize, rect: Rect, focused: bool,
     };
     if let Some((placed, key, logo)) = picture {
         if focused {
-            ink.out.push(Draw::Sprite {
-                rect,
-                uv: shapes::cover_uv(placed, rect),
-                color: faint([1.0; 4]),
-            });
+            let uv = shapes::cover_uv(placed, rect);
+            ink.rounded(rect, corners(i, rect), Some(uv), faint([1.0; 4]));
             if let Some(logo) = ink.sheet.get(logo) {
                 let wide = w * super::cards::LOGO_WIDTH;
                 let high = wide * logo.height as f32 / logo.width as f32;
@@ -354,14 +362,12 @@ fn facade(ink: &mut Ink, picture: &Picture, i: usize, rect: Rect, focused: bool,
                 });
             }
         } else if let Some(mask) = ink.sheet.get(&luma_key(key)) {
-            ink.out.push(Draw::Sprite {
-                rect,
-                uv: shapes::cover_uv(mask, rect),
-                color: faint(tint(i)),
-            });
+            let uv = shapes::cover_uv(mask, rect);
+            ink.rounded(rect, corners(i, rect), Some(uv), faint(tint(i)));
         }
     } else {
-        ink.fill(rect, faint(if focused { INK } else { tint(i) }));
+        let front = if focused { INK } else { tint(i) };
+        ink.rounded(rect, corners(i, rect), None, faint(front));
         let r = w.min(h) * 0.25;
         let centre = [x + w / 2.0, y + h / 2.0];
         let (disc, hole) = if focused {
@@ -406,14 +412,23 @@ fn route(ink: &mut Ink, view: &View, stops: &[Rect], levels: &Levels) {
         }
     }
     if !view.add_focused && view.focus < stops.len() {
-        let t = ease(view.seconds, TRAVEL);
-        let from = view.previous.min(stops.len() - 1);
-        let x = mix(centre(from), centre(view.focus), t);
+        let x = signal(view, stops);
         let at = [x, along(&points, x)];
         ink.disc(at, 10.5, INK);
         ink.disc(at, 7.0, LINE);
         ink.disc(at, 3.0, PAPER);
     }
+}
+
+/// Where along the line the signal is.
+fn signal(view: &View, stops: &[Rect]) -> f32 {
+    let centre = |i: usize| {
+        stops
+            .get(i)
+            .map_or(view.size.0 / 2.0, |s| s[0] + s[2] / 2.0)
+    };
+    let from = view.previous.min(stops.len().saturating_sub(1));
+    mix(centre(from), centre(view.focus), ease(view.seconds, TRAVEL))
 }
 
 /// The line's height at `x`.
@@ -446,8 +461,22 @@ fn label(ink: &mut Ink, card: &CardView, [x, _, w, _]: Rect, levels: &Levels, fo
             line = format!("{line}  {steam}");
         }
         let line = kit::fit(&line, SMALL, w - 14.0);
-        ink.pill([x, y - 2.0, text_width(&line, SMALL) + 13.0, 11.0], INK);
+        let wide = text_width(&line, SMALL) + 13.0;
+        ink.tag([x, y - 2.0, wide, 11.0], 4.0, INK);
         ink.small([x + 7.0, y + 0.8], Align::Left, PAPER, &line, w);
+        if card.variants > 1 {
+            // Which image of how many, as a lap counter: the one, then the many on a pale block.
+            let mut at = x + wide + 3.0;
+            for (count, block, digits) in
+                [(card.variant + 1, INK, PAPER), (card.variants, FAINT, INK)]
+            {
+                let count = count.to_string();
+                let wide = text_width(&count, SMALL) + 6.5;
+                ink.fill([at, y - 2.0, wide, 11.0], block);
+                ink.small([at + 3.6, y + 0.8], Align::Left, digits, &count, wide);
+                at += wide;
+            }
+        }
     } else {
         let name = if card.selectable {
             short(&card.title)
@@ -478,17 +507,19 @@ fn label(ink: &mut Ink, card: &CardView, [x, _, w, _]: Rect, levels: &Levels, fo
     }
     let y = y + 11.0;
     if card.variants > 1 {
+        // A segment an image, the shown one filled in.
         for i in 0..card.variants.min(5) {
-            let centre = [second + 3.0, y + 3.0];
-            ink.disc(centre, 3.0, if i == card.variant { INK } else { FAINT });
-            second += 8.0;
+            let color = if i == card.variant { INK } else { FAINT };
+            if i == 0 {
+                ink.tag([second, y + 1.0, 8.0, 4.5], 2.0, color);
+            } else {
+                ink.fill([second, y + 1.0, 8.0, 4.5], color);
+            }
+            second += 9.0;
         }
         second += 2.0;
     }
-    if focused && card.variants > 1 {
-        let count = format!("{}/{}", card.variant + 1, card.variants);
-        ink.small([second, y], Align::Left, INK, &count, w);
-    } else if card.platform_badge && !focused {
+    if card.platform_badge && !focused {
         ink.small([second, y], Align::Left, INK, &card.platform, w);
     }
 }
@@ -496,5 +527,6 @@ fn label(ink: &mut Ink, card: &CardView, [x, _, w, _]: Rect, levels: &Levels, fo
 pub(super) fn artwork() -> Vec<DecodedImage> {
     let mut out = kit::artwork();
     out.extend(face::artwork());
+    out.extend(burst::artwork());
     out
 }

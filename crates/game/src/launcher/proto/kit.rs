@@ -31,13 +31,6 @@ pub enum Corner {
 }
 
 impl Corner {
-    pub const ALL: [Self; 4] = [
-        Self::TopLeft,
-        Self::TopRight,
-        Self::BottomRight,
-        Self::BottomLeft,
-    ];
-
     fn right(self) -> bool {
         matches!(self, Self::TopRight | Self::BottomRight)
     }
@@ -90,15 +83,27 @@ fn key(name: &str, size: u32) -> String {
     format!("proto:{name}:{size}")
 }
 
+/// One white shape, for a tint to colour.
 pub(super) fn raster(src: String, svg: &str, width: u32, height: u32) -> Option<DecodedImage> {
-    let mut rgba = VectorIcon::parse(src.clone(), svg.as_bytes())
+    let mut image = raster_color(src, svg, width, height)?;
+    // White under the clear texels too: the sampler blends across an edge.
+    for texel in image.rgba.as_chunks_mut::<4>().0 {
+        texel[..3].fill(255);
+    }
+    Some(image)
+}
+
+/// A drawing in its own colours.
+pub(super) fn raster_color(
+    src: String,
+    svg: &str,
+    width: u32,
+    height: u32,
+) -> Option<DecodedImage> {
+    let rgba = VectorIcon::parse(src.clone(), svg.as_bytes())
         .inspect_err(|e| log::warn!("launcher prototype art {src}: {e}"))
         .ok()?
         .rasterise(width, height)?;
-    // White under the clear texels too: the sampler blends across an edge.
-    for texel in rgba.as_chunks_mut::<4>().0 {
-        texel[..3].fill(255);
-    }
     Some(DecodedImage {
         src,
         width,
@@ -218,13 +223,73 @@ impl<'a> Ink<'a> {
         });
     }
 
-    /// A horizontal capsule filling `rect`.
-    pub fn pill(&mut self, [x, y, w, h]: Rect, color: Rgba) {
-        let r = h / 2.0;
-        self.disc([x + r, y + r], r, color);
-        if w > h {
-            self.disc([x + w - r, y + r], r, color);
-            self.fill([x + r, y, w - h, h], color);
+    /// A block with its top left corner cut off, `cut` along each side.
+    pub fn tag(&mut self, [x, y, w, h]: Rect, cut: f32, color: Rgba) {
+        self.fill([x + cut, y, w - cut, cut], color);
+        self.fill([x, y + cut, w, h - cut], color);
+        self.slope([x, y, cut, cut], Corner::BottomRight, [cut; 2], color);
+    }
+
+    /// `rect` with its corners rounded by `radii` (in [`Corner::ALL`]'s order), filled with
+    /// `color`, or with the part `uv` of the sheet tinted by it. Cut into rows, each with a soft
+    /// end, so what is behind shows in the corners.
+    pub fn rounded(&mut self, rect: Rect, radii: [f32; 4], uv: Option<Rect>, color: Rgba) {
+        let [x, y, w, h] = rect;
+        let clear = [color[0], color[1], color[2], 0.0];
+        let mut piece = |[px, py, pw, ph]: Rect, left: Rgba, right: Rgba| {
+            if pw <= 0.0 || ph <= 0.0 {
+                return;
+            }
+            let rect = [px, py, pw, ph];
+            self.out.push(match uv {
+                Some([u, v, uw, vh]) => Draw::GradientSprite {
+                    rect,
+                    uv: [
+                        u + (px - x) / w * uw,
+                        v + (py - y) / h * vh,
+                        pw / w * uw,
+                        ph / h * vh,
+                    ],
+                    left,
+                    right,
+                },
+                None => Draw::GradientFill { rect, left, right },
+            });
+        };
+        // How far a corner of `radius` stands in `depth` from its edge.
+        let inset = |radius: f32, depth: f32| {
+            let up = (radius - depth).max(0.0);
+            radius - (radius * radius - up * up).max(0.0).sqrt()
+        };
+        let [tl, tr, br, bl] = radii;
+        let (upper, lower) = (tl.max(tr), bl.max(br));
+        let mut rows = |from: f32, to: f32| {
+            let count = ((to - from) * PIXELS).ceil() as usize;
+            let high = (to - from) / count.max(1) as f32;
+            // A side between its top corner and its bottom one: where ink starts, and is full.
+            let side = |top: f32, bottom: f32, a: f32, b: f32| {
+                let at = |depth: f32| inset(top, depth).max(inset(bottom, h - depth));
+                let (one, other) = (at(a), at(b));
+                match (one.min(other), one.max(other)) {
+                    (_, full) if full <= 0.0 => (0.0, 0.0),
+                    // At least a pixel to soften the edge over.
+                    (start, full) => (start, full.max(start + 1.0 / PIXELS)),
+                }
+            };
+            for row in 0..count {
+                let a = from + row as f32 * high;
+                let ((l0, l1), (r0, r1)) = (side(tl, bl, a, a + high), side(tr, br, a, a + high));
+                piece([x + l0, y + a, l1 - l0, high], clear, color);
+                piece([x + l1, y + a, w - l1 - r1, high], color, color);
+                piece([x + w - r1, y + a, r1 - r0, high], color, clear);
+            }
+        };
+        if upper + lower >= h {
+            rows(0.0, h);
+        } else {
+            rows(0.0, upper);
+            rows(h - lower, h);
+            piece([x, y + upper, w, h - upper - lower], color, color);
         }
     }
 
