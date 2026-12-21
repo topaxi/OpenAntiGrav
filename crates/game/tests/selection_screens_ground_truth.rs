@@ -1220,7 +1220,9 @@ fn the_kills_row_offers_the_discs_own_eliminations_list() {
 }
 
 /// HD's `Eliminations` is a `Slider` (`minSlide` 200, `maxSlide` 600, `incSlide` 20), and the
-/// TARGET row offers its steps. Fails if the file is not read or the steps are a const here.
+/// TARGET row offers its steps; its `NitroTarget` slider (15 to 55 by 5, no `default`) is the
+/// ZONE TARGET row's, opening on the title's 30. Fails if the file is not read or the steps are
+/// a const here.
 #[test]
 #[ignore = "needs an HD disc image in data/images/"]
 fn the_target_row_offers_the_steps_of_hds_eliminations_slider() {
@@ -1240,26 +1242,14 @@ fn the_target_row_offers_the_steps_of_hds_eliminations_slider() {
         .map(u32::to_string)
         .collect();
     assert_eq!(pulse, want, "Pulse's FURY TARGET steps are HD's slider");
+    let zones: Vec<String> = (15..=55).step_by(5).map(|n| n.to_string()).collect();
+    assert_eq!(setup.zone_targets, zones);
+    assert_eq!(setup.zone_target_default.as_deref(), Some("30"));
     assert!(
         setup.kill_targets.is_empty(),
         "a slider is not the KILLS list: {:?}",
         setup.kill_targets
     );
-}
-
-/// HD's Racebox authors a `NitroTarget` slider (`minSlide` 15, `maxSlide` 55, `incSlide` 5, no
-/// `default`), and the ZONE TARGET row offers its steps, opening on the title's `30`. Fails if
-/// the file is not read or the steps are a const here.
-#[test]
-#[ignore = "needs an HD disc image in data/images/"]
-fn the_zone_target_row_offers_the_steps_of_hds_nitro_target_slider() {
-    let Some(path) = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso") else {
-        return;
-    };
-    let setup = shell(&path).race_setup;
-    let want: Vec<String> = (15..=55).step_by(5).map(|n| n.to_string()).collect();
-    assert_eq!(setup.zone_targets, want);
-    assert_eq!(setup.zone_target_default.as_deref(), Some("30"));
 }
 
 /// Omega's `racebox_definition.xml` authors an `Eliminations` slider of its own (50 to 600 by 25,
