@@ -30,14 +30,14 @@ use oag_mesh_render::mesh_render::{
 };
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
-const SIZE: u32 = 64;
+pub(crate) const SIZE: u32 = 64;
 
 /// The zone texture's one texel, and the multiplier bound beside it.
 const ZONE_TEXEL: u8 = 128;
 const ZONE_EFFECT: [f32; 4] = [2.0, 1.0, 0.0, 0.0];
 
 /// A device to draw on, or `None` with a printed reason where there is no adapter.
-fn gpu() -> Option<(wgpu::Device, wgpu::Queue)> {
+pub(crate) fn gpu() -> Option<(wgpu::Device, wgpu::Queue)> {
     let instance = wgpu::Instance::default();
     let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
         eprintln!("no GPU adapter: skipping");
@@ -75,7 +75,7 @@ fn vertex(position: [f32; 3], lit: f32) -> GpuVertex {
     }
 }
 
-fn model(albedo: Arc<ModelTexture>, lit: f32) -> Model {
+pub(crate) fn model(albedo: Arc<ModelTexture>, lit: f32) -> Model {
     Model {
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
@@ -151,7 +151,7 @@ fn model(albedo: Arc<ModelTexture>, lit: f32) -> Model {
     }
 }
 
-fn texture(label: &str, rgba: [u8; 4]) -> Arc<ModelTexture> {
+pub(crate) fn texture(label: &str, rgba: [u8; 4]) -> Arc<ModelTexture> {
     Arc::new(ModelTexture {
         label: label.into(),
         width: 1,
@@ -1117,7 +1117,7 @@ fn draw_frame(
 /// [`draw_frame`] with the quad `world_scale` times larger in world space and
 /// the same on screen, for a test whose world distances must clear the
 /// wavefront ring's ten-unit band.
-fn draw_frame_scaled(
+pub(crate) fn draw_frame_scaled(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     model: &Model,
@@ -1221,7 +1221,12 @@ fn draw_frame_scaled(
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        pass.set_pipeline(&built.pipeline);
+        // A model of blended draws only is drawn through the additive pipeline (the fins' test).
+        pass.set_pipeline(if model.transparent_draws.is_empty() {
+            &built.pipeline
+        } else {
+            &built.additive_pipeline[0]
+        });
         pass.set_bind_group(0, &bind_group, &[0]);
         // Slot 1: the model's own first texture. Slot 0 is `build`'s white 1x1.
         pass.set_bind_group(1, &built.texture_binds[1], &[]);
