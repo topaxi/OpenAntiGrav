@@ -54,7 +54,7 @@ pub(super) fn draw_hud(
             queue,
             encoder,
             shot.view,
-            shot.race.detonator_medal(),
+            &shot.race.hud_models_shown(),
             shot.race.clock_seconds(),
             overlay.space(),
             &|rect| overlay.place_rect(rect),

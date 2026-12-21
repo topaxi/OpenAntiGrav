@@ -14,6 +14,11 @@
 use super::draw::{Context, crop_geometry, lit_draw, sprite_draw};
 use super::{Draw, Readout, Sprite};
 
+/// The `<ImageModel>` `Duel_HUD_AttackBar.xml` lays over a full bar: the white glow
+/// (`zone_battle_hud_bars_full.vex`, `BlendMode="add"`), up while the player's bar is full
+/// (frame 06 of the reference walk).
+pub const FULL_BAR_MODEL: &str = "AttackBarFullEffect";
+
 /// One row of the target board, in standings order.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Row {

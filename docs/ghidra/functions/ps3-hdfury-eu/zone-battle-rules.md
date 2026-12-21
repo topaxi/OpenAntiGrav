@@ -234,13 +234,34 @@ from `lightbarrier_new.vex`/`_shockwave.vex`. Tests:
 [zone_battle_ground_truth.rs](../../../../crates/raceplay/tests/zone_battle_ground_truth.rs)
 (one check per rule row, the captured numbers) and the crates' unit tests.
 
-Chosen, not measured (each named where it is coded): the barrier's drop point is the craft's
-position and its pose the craft's basis, with no spawn-in for the first 0.5 s; an AI craft boosts
+The barrier stands 5.2 units behind its craft along the craft's forward and follows it for
+0.5 s, then stands (`Pool::drop_behind`, `Pool::follow`; measured on RPCS3, 90:
+[rpcs3-capture.md](../../../reverse-engineering/rpcs3-capture.md), Zone Battle, "Fresh
+barrier"). Chosen, not measured (each named where it is coded): an AI craft boosts
 on a full bar and never absorbs, with bar multiplier 1; damage is seen as a drop in energy over a
 tick; the perfect lap is a completed lap with no damage; the barrel-roll award pays on the
 roll's arm; a campaign cell's target is its `NitroElim*` number for the rung (the HD cell screen
 heads a `NitroBattle` cell `TARGET 15 (SKILLED)`); the BOOST/ABSORB bar's halves grow out from
 the middle and the board's per-row bars are the zone over the target.
+
+**The Zone look (2026-12-21):** the race loads Zone's grade and stage art
+(`load/environment.rs::zone_grade`, `Mode::Zone | Mode::ZoneBattle`) and steps the stage off the
+player's boost counter (`ZoneGrade::follow_boosts`, from `ZoneBattle::stage` and the boost's
+tick): [zone-palette-select.md](zone-palette-select.md), section 2, and
+[zone-effectsettings-loader.md](zone-effectsettings-loader.md), "a tenth pass". Checked by
+`check_zone_look` (stage 1 at the start, stage 2 blending in after a full-bar boost). Against
+2048: its fallback loader picks Zone's file for every mode but `0xe`
+([zone-environment-fallback.md](../vita-2048-eu-v104/zone-environment-fallback.md)), so mode 13
+takes Zone's there too: **checked, applies**, and the same wiring runs on the 2048 and Omega
+loads, which have a Zone grade, with 2048's wrap to 1. Omega's own stage source for mode 13 is
+not read: **not checkable** here without its `Environment_UpdateStageBlend`, named open on the
+Zone Battle thread.
+
+**The `ZONE TARGET` row (2026-12-21):** the steps of the Racebox's `NitroTarget` slider
+(`racebox_definition.xml`, 15 to 55 by 5), opening on 30 (HD authors no `default`, Omega
+`default="30"`); `oag_title::zone_battle::ZoneBattle::target_slider`. **Ported** to Omega (its
+own file, `the_target_row_offers_the_steps_of_omegas_own_eliminations_slider`); 2048 has no
+Racebox for the mode (its Zone Battle is a campaign cell): **checked, differs**.
 
 **2048 and Omega:** both resolve every file the mode loads (`DuelStats.xml`, the Zone Battle
 handling file, the two barrier models, the race table's `LightBarrier` block) and load a race

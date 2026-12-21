@@ -100,15 +100,14 @@ impl RaceSim {
         }
     }
 
-    /// BOOST for `slot`: the zones, and a barrier dropped where the craft is (the drop point is
-    /// chosen, not measured: `oag_weapons::light_barrier`).
+    /// BOOST for `slot`: the zones, and a barrier dropped behind the craft
+    /// (`oag_weapons::light_barrier::Pool::drop_behind`).
     fn zone_battle_boost(&mut self, slot: usize) {
         let Some(setup) = self.zone_battle_setup else {
             return;
         };
         let player = slot == self.world.primary_slot();
         let ships = self.world.ship_count as usize;
-        let body = self.world.ships[slot].physics.body;
         let Some(field) = self.world.zone_battle.as_mut() else {
             return;
         };
@@ -119,11 +118,9 @@ impl RaceSim {
             return;
         };
         if boost.drops_barrier && setup.barrier.is_some() {
-            field.barriers.drop_at(
+            field.barriers.drop_behind(
                 slot as u8,
-                body.position,
-                body.forward(),
-                body.up(),
+                &self.world.ships[slot],
                 setup.stats.barriers_for_field(ships),
             );
         }
@@ -252,6 +249,7 @@ impl RaceSim {
         let Some(mut field) = self.world.zone_battle else {
             return;
         };
+        field.barriers.follow(&self.world.ships[..count]);
         let hits = field
             .barriers
             .test_hits(&self.world.ships[..count], barrier.trigger_radius);

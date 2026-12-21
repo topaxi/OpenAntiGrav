@@ -719,9 +719,9 @@ mod tests {
         // 8 bytes per ship.
         // +2816: `Driver::contact_lane`, the original's 80-slot lane ring carrying that push to
         // the aim, 352 bytes per ship.
-        // +1040: `World::zone_battle`, Zone Battle's eight racers' zones and bars, its standings
-        // and count-down, and the sixteen-barrier pool.
-        const LIMIT: usize = 27_616;
+        // +1048: `World::zone_battle`, Zone Battle's eight racers' zones and bars, its standings
+        // its count-down and boost stage clock, and the sixteen-barrier pool.
+        const LIMIT: usize = 27_624;
         let size = std::mem::size_of::<World>();
         assert!(
             size <= LIMIT,

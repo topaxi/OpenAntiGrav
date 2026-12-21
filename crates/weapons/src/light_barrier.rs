@@ -16,10 +16,12 @@
 //! - **The end**: a consumed barrier's shockwave runs [`BLAST_SECONDS`], then the entry is freed
 //!   (`LightBarrier_Update`).
 //!
-//! **Chosen, not measured:** where a barrier stands. The original places it at the weapon slot's
-//! drop point, whose relation to the craft is unread; here it is the craft's own position, facing
-//! the craft's way, at the tick of the boost. The spawn-in of a barrier's first half second
-//! (`0x0013f290`) is unread and not modelled.
+//! - **Where it stands**, [`Pool::drop_behind`] and [`Pool::follow`]: [`DROP_BEHIND`] units behind
+//!   its craft along the craft's forward, following the craft while younger than
+//!   [`FOLLOW_SECONDS`], then standing where it was (`docs/reverse-engineering/rpcs3-capture.md`,
+//!   Zone Battle, "Fresh barrier": 5.15 to 5.21 units on two drops, held while speed rose, 90).
+//!
+//! The spawn-in's look over the first half second (`0x0013f290`) is unread and not drawn.
 //!
 //! What a hit costs is the caller's (Zone Battle's rules); this module says only who hit what.
 
@@ -36,6 +38,13 @@ pub const OWNER_IMMUNE_SECONDS: f32 = 0.5;
 /// Seconds a consumed barrier's shockwave runs before its entry is freed
 /// (`LightBarrier_Update`, `+0xec` against 0.95).
 pub const BLAST_SECONDS: f32 = 0.95;
+
+/// Units behind its craft a fresh barrier stands, along the craft's forward (measured 5.15 to
+/// 5.21).
+pub const DROP_BEHIND: f32 = 5.2;
+
+/// Seconds a fresh barrier follows its craft before it stands where it is.
+pub const FOLLOW_SECONDS: f32 = 0.5;
 
 /// One barrier.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -117,6 +126,38 @@ impl Pool {
         };
         self.count += 1;
         true
+    }
+
+    /// Drops a barrier for `owner` [`DROP_BEHIND`] units behind `ship`, facing its way
+    /// ([`Self::drop_at`]).
+    pub fn drop_behind<C: Craft>(&mut self, owner: u8, ship: &C, cap: u32) -> bool {
+        let body = &ship.physics().body;
+        let (forward, up) = (body.forward(), body.up());
+        self.drop_at(
+            owner,
+            body.position - forward * DROP_BEHIND,
+            forward,
+            up,
+            cap,
+        )
+    }
+
+    /// Moves every barrier younger than [`FOLLOW_SECONDS`] to [`DROP_BEHIND`] behind its owner,
+    /// as the original's does; an older one stands.
+    pub fn follow<C: Craft>(&mut self, ships: &[C]) {
+        let count = usize::from(self.count);
+        for barrier in &mut self.barriers[..count] {
+            if barrier.consumed || barrier.age >= FOLLOW_SECONDS {
+                continue;
+            }
+            let Some(ship) = ships.get(usize::from(barrier.owner)) else {
+                continue;
+            };
+            let body = &ship.physics().body;
+            barrier.forward = body.forward();
+            barrier.up = body.up();
+            barrier.position = body.position - barrier.forward * DROP_BEHIND;
+        }
     }
 
     /// Tests every standing barrier against every racing craft and consumes the ones hit.

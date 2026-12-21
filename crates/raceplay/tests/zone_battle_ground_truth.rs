@@ -164,6 +164,21 @@ fn check_boost(loaded: &race::Loaded) {
     assert_eq!(after.rules.racers[0].bar, 0);
     assert_eq!(after.barriers.count, 1, "a barrier dropped");
     assert_eq!(after.barriers.barriers[0].owner, 0);
+    // 5.2 units behind the craft, following it for 0.5 s, then standing (measured on RPCS3).
+    let behind = |race: &race::Race| {
+        let body = race.core.sim.world.ships[0].physics.body;
+        body.position - body.forward() * oag_weapons::light_barrier::DROP_BEHIND
+    };
+    let gap =
+        |race: &race::Race| (field(race).barriers.barriers[0].position - behind(race)).length();
+    for _ in 0..20 {
+        race.tick(&PlayerInputs::none());
+    }
+    assert!(gap(&race) < 0.01, "follows at 5.2 behind: {}", gap(&race));
+    for _ in 0..40 {
+        race.tick(&PlayerInputs::none());
+    }
+    assert!(gap(&race) > 5.0, "stands after 0.5 s: {}", gap(&race));
 }
 
 /// ABSORB on Circle: energy `+frac * max`, the shield for `ShieldTime`.
@@ -229,6 +244,8 @@ fn check_barrier_hit(loaded: &race::Loaded) {
     let f = race.core.sim.world.zone_battle.as_mut().unwrap();
     f.barriers
         .drop_at(3, body.position, body.forward(), body.up(), 2);
+    // Past its follow, so it stands where it was put rather than behind slot 3.
+    f.barriers.barriers[0].age = oag_weapons::light_barrier::FOLLOW_SECONDS;
     f.energy[0] = max;
     race.tick(&PlayerInputs::none());
     let f = field(&race);
@@ -275,13 +292,59 @@ fn check_barrier_models(loaded: &race::Loaded) {
     assert_eq!((standing.len(), blasting.len()), (1, 0));
 }
 
+/// Zone Battle wears Zone's look: Talon's Junction graded by `zonemode.effectsettings`, the
+/// stage starting at 1 and stepping with each of the player's boosts.
+/// `Duel_HUD_AttackBar.xml`'s `AttackBarFullEffect` loads as an additive, emissive model in the
+/// widget's white, and the HUD shows it while the player's bar is full and not otherwise.
+fn check_full_bar_glow(loaded: &race::Loaded) {
+    let (widget, model) = loaded
+        .medal_models
+        .iter()
+        .find(|(widget, _)| widget.name == oag_hud::zone_battle::FULL_BAR_MODEL)
+        .expect("the full-bar glow loads");
+    assert!(widget.additive, "BlendMode=\"add\"");
+    assert!(!model.transparent_draws.is_empty() && model.draws.is_empty());
+    assert!(model.vertices.iter().all(|v| v.colour == widget.colour
+        && v.slots & oag_mesh::mesh::slots::EMISSIVE == oag_mesh::mesh::slots::EMISSIVE));
+    let mut race = start(loaded);
+    past_the_grid(&mut race);
+    set_bar(&mut race, 0, 0.5);
+    race.tick(&PlayerInputs::none());
+    assert!(race.hud_models_shown().is_empty(), "no glow on a half bar");
+    set_bar(&mut race, 0, 1.0);
+    race.tick(&PlayerInputs::none());
+    assert_eq!(
+        race.hud_models_shown(),
+        [oag_hud::zone_battle::FULL_BAR_MODEL]
+    );
+}
+
+fn check_zone_look(loaded: &race::Loaded) {
+    let mut grade = loaded.zone_grade.clone().expect("Zone's stage grade loads");
+    let mut race = start(loaded);
+    past_the_grid(&mut race);
+    let origin = [0.0; 3];
+    grade.follow_boosts(&field(&race).rules, 60.0, origin);
+    assert_eq!(grade.blend().current, 1, "the counter starts at 1");
+    set_bar(&mut race, 0, 1.0);
+    race.tick(&press(oag_gameplay::input::Button::Triangle));
+    assert!(
+        grade.follow_boosts(&field(&race).rules, 60.0, origin),
+        "a boost steps it"
+    );
+    assert_eq!(grade.blend().current, 2);
+    assert!(grade.blend().weight < 1.0, "the step sweeps in");
+}
+
 #[test]
 #[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
 fn hd_zone_battle_rules_on_the_disc() {
     let Some(loaded) = load(None) else {
         return;
     };
+    check_full_bar_glow(&loaded);
     check_barrier_models(&loaded);
+    check_zone_look(&loaded);
     check_the_load(&start(&loaded));
     check_fixed_damage(&start(&loaded));
     check_engine_target(&loaded);

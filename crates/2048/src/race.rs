@@ -1260,4 +1260,5 @@ pub const ZONE_BATTLE: &oag_title::zone_battle::ZoneBattle = &oag_title::zone_ba
     ],
     stage_wrap_to: 1,
     default_target: 30,
+    target_slider: None,
 };

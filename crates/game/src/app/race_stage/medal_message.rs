@@ -82,7 +82,7 @@ mod tests {
         );
         let capture = include_str!("../../race_capture/overlays.rs");
         assert!(
-            capture.contains("race.detonator_medal()"),
+            capture.contains("race.hud_models_shown()"),
             "the headless capture must draw the medal"
         );
     }

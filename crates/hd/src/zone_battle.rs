@@ -18,5 +18,7 @@ pub const ZONE_BATTLE: &oag_title::zone_battle::ZoneBattle = &oag_title::zone_ba
         r"Data\Weapons\lightbarrier_new_shockwave.vex",
     ],
     stage_wrap_to: 0,
+    // The default the original's Racebox opens on (`rpcs3-capture.md`, "Zone Battle: the walk").
     default_target: 30,
+    target_slider: Some(r"Data\Plugins\Frontend\Gui\racebox_definition.xml"),
 };

@@ -387,6 +387,26 @@ impl Race {
         self.view.huds[slot].messages.set_standing(id);
     }
 
+    /// The HUD `<ImageModel>`s up now, by widget name: Detonator's medal the score has reached,
+    /// and Zone Battle's full-bar glow while the player's bar is full.
+    #[must_use]
+    pub fn hud_models_shown(&self) -> Vec<&'static str> {
+        let medal = self.detonator_medal().and_then(|medal| {
+            oag_hud::DETONATOR_MEDAL_WIDGETS
+                .iter()
+                .find(|(m, _)| *m == medal)
+                .map(|(_, name)| *name)
+        });
+        let full_bar = self
+            .core
+            .zone_battle_readout(self.core.player_slot())
+            .is_some_and(|shown| shown.bar >= 1.0);
+        medal
+            .into_iter()
+            .chain(full_bar.then_some(oag_hud::zone_battle::FULL_BAR_MODEL))
+            .collect()
+    }
+
     /// The Detonator medal the HUD shows now: the best the score has reached against
     /// [`Self::set_medal_targets`]. The same answer the readout carries.
     #[must_use]

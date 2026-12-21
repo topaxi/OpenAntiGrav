@@ -1278,6 +1278,14 @@ fn the_rows_the_selection_screens_pick_are_dropped_on_a_title_that_has_them() {
         !kept.contains(&"race.kill_target".to_string()),
         "KILLS goes on HD, whose Eliminations is a slider: {kept:?}"
     );
+    // ZONE TARGET is Zone Battle's, stepped on HD's own Racebox slider; Pulse, Pure and 2048
+    // have no Racebox for the mode.
+    assert!(
+        kept.contains(&"race.zone_target".to_string()),
+        "ZONE TARGET stays on HD: {kept:?}"
+    );
+    assert!(!settings_on_race(&pure).contains(&"race.zone_target".to_string()));
+    assert!(!settings_on_race(&pulse).contains(&"race.zone_target".to_string()));
     for gone in ["race.team", "race.track", "race.variant"] {
         assert!(
             !kept.contains(&gone.to_string()),

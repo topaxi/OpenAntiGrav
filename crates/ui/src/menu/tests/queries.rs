@@ -54,6 +54,7 @@ fn every_fixed_name_still_parses_to_its_own_source() {
         "screen_filters",
         "kill_targets",
         "score_targets",
+        "zone_targets",
         "weapons",
         "mods",
         "mod_switch",

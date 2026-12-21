@@ -468,6 +468,12 @@ impl Session {
                     .as_ref()
                     .and_then(|shell| shell.score_target_default.clone())
                     .map_or(value, menu::Value::Text),
+                // An untouched ZONE TARGET reads the target a Zone Battle races to.
+                ("race.zone_target", menu::Value::Text(text)) if text.is_empty() => self
+                    .shell
+                    .as_ref()
+                    .and_then(|shell| shell.zone_target_default.clone())
+                    .map_or(value, menu::Value::Text),
                 _ => value,
             };
             // Rows this platform drops (`prepare.rs`) are not a gap.
@@ -572,6 +578,7 @@ impl Session {
                 menu::ValueSource::ScoreTargets,
                 crate::rules_row::score_targets(title, mode, rules, &shell.score_targets),
             ),
+            (menu::ValueSource::ZoneTargets, shell.zone_targets.clone()),
         ];
         if let Some(stage) = self.stack.menus_mut() {
             for (source, choices) in rows {
@@ -797,6 +804,8 @@ impl Session {
         // the KILLS and TARGET rows below.
         race_options.eliminator_kill_target = None;
         race_options.eliminator_score_target = None;
+        // The ZONE TARGET row's pick, for a Zone Battle only; untouched races the title's default.
+        race_options.zone_battle_target = self.settings.race.zone_battle_target(race_options.mode);
         race_options.eliminator_rules = oag_title::eliminator::RuleSet::Native;
         race_options.laps_override = None;
         // Resolved before the circuit below, and out of its usual
@@ -1323,6 +1332,7 @@ impl Session {
             menu::ValueSource::ScoreTargets,
             &crate::rules_row::score_targets(shell.title, mode, rules, &shell.score_targets),
         );
+        model.supply(menu::ValueSource::ZoneTargets, &shell.zone_targets);
         model.supply(
             menu::ValueSource::EliminatorRules,
             &crate::rules_row::choices(shell.title, self.race_mode()),

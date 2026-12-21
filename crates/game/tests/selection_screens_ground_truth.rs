@@ -1220,7 +1220,9 @@ fn the_kills_row_offers_the_discs_own_eliminations_list() {
 }
 
 /// HD's `Eliminations` is a `Slider` (`minSlide` 200, `maxSlide` 600, `incSlide` 20), and the
-/// TARGET row offers its steps. Fails if the file is not read or the steps are a const here.
+/// TARGET row offers its steps; its `NitroTarget` slider (15 to 55 by 5, no `default`) is the
+/// ZONE TARGET row's, opening on the title's 30. Fails if the file is not read or the steps are
+/// a const here.
 #[test]
 #[ignore = "needs an HD disc image in data/images/"]
 fn the_target_row_offers_the_steps_of_hds_eliminations_slider() {
@@ -1240,6 +1242,9 @@ fn the_target_row_offers_the_steps_of_hds_eliminations_slider() {
         .map(u32::to_string)
         .collect();
     assert_eq!(pulse, want, "Pulse's FURY TARGET steps are HD's slider");
+    let zones: Vec<String> = (15..=55).step_by(5).map(|n| n.to_string()).collect();
+    assert_eq!(setup.zone_targets, zones);
+    assert_eq!(setup.zone_target_default.as_deref(), Some("30"));
     assert!(
         setup.kill_targets.is_empty(),
         "a slider is not the KILLS list: {:?}",
@@ -1260,6 +1265,10 @@ fn the_target_row_offers_the_steps_of_omegas_own_eliminations_slider() {
     let want: Vec<String> = (50..=600).step_by(25).map(|n| n.to_string()).collect();
     assert_eq!(setup.score_targets, want);
     assert_eq!(setup.score_target_default.as_deref(), Some("200"));
+    // Its `NitroTarget` slider is HD's, with the `default="30"` HD leaves out.
+    let zones: Vec<String> = (15..=55).step_by(5).map(|n| n.to_string()).collect();
+    assert_eq!(setup.zone_targets, zones);
+    assert_eq!(setup.zone_target_default.as_deref(), Some("30"));
     assert!(
         setup.kill_targets.is_empty(),
         "a slider is not the KILLS list: {:?}",
