@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-12-21
-summary: "153 too_many_arguments exemptions left; the scene chain, warm_up, Stage::race and the split, glass and weapon builders are done; next Stage::race_loading"
+summary: "153 too_many_arguments exemptions left; scene chain, warm_up, Stage::race, split, glass and weapon builders done; next Stage::race_loading"
 size: L (35)
 difficulty: medium (35)
 kind: debt
