@@ -161,8 +161,8 @@ fn altima_scrolls_its_plain_materials_and_draws_the_rest_still() {
         return;
     };
     assert_eq!(report.glow_layers, 0, "{}", report.describe());
-    // Twelve `speed_multipliaer` materials and four vertex clocks (`glow::vertex_clock`).
-    assert_eq!(report.scrolling_materials, 16, "{}", report.describe());
+    // Twelve `speed_multipliaer` materials and five vertex clocks (`glow::vertex_clock`).
+    assert_eq!(report.scrolling_materials, 17, "{}", report.describe());
     // The vertex-red blend's entry, the track surface's unit-tint emissive add and the weapon
     // pads' bars (`psp2::emissive_add`), the canopies' scalar picture add, the etched glass floor's
     // tinted unlit picture and the screens' cell overlay are the entries Altima carries: none is a
