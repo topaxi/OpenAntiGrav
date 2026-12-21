@@ -103,7 +103,10 @@ fn poster(title: &str, [x, y, w, h]: Rect) -> Poster {
     let body = y + if top.is_some() { head + GAP } else { 0.0 };
     let high = y + h - body;
     let caption = 13.0;
-    let wide = ((high - caption) * 16.0 / 9.0).min(w * 0.52);
+    // A short word leaves the picture the room to be whole.
+    let letters = word.chars().count().min(7) as f32;
+    let most = (w - letters * 42.0).clamp(w * 0.4, w * 0.7);
+    let wide = ((high - caption) * 16.0 / 9.0).min(most);
     let picture = [x + w - wide, body, wide, high - caption];
     let left = w - wide - GAP;
     let foot = if rest.is_empty() { 0.0 } else { high * 0.23 };
