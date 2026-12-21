@@ -2009,9 +2009,14 @@ disc's `DuelStats.xml`, parsed (`oag_tables::duel_stats`).
 - Eight craft fly the Zone Battle hull's handling at Venom on auto throttle. Each racer's zone
   grows by a tenth every 2 s of thrust; its engine target is the Zone ladder at its whole zones.
 - A bar fills from perfect zones (550), perfect laps (700), barrel rolls (450) and speed pads
-  (325), to 3,500. TRIANGLE spends it on BOOST (`frac^2 * 8` zones, a Light Barrier dropped
-  behind); CIRCLE on ABSORB (`frac` of the energy back and a 5 s shield). TRIANGLE never looks
-  back in this mode.
+  (325), to 3,500. BOOST (`frac^2 * 8` zones, a Light Barrier dropped behind) is on the **fire
+  binding** and ABSORB (`frac` of the energy back and a 5 s shield) on the absorb binding
+  (2026-12-21). On HD the original's fire button is TRIANGLE
+  ([rpcs3-capture.md](../reverse-engineering/rpcs3-capture.md), "Buttons" under the weapon
+  states, "triangle fires", confidence 85), so its "Triangle boosts" row (same page, "Zone
+  Battle: the walk, the buttons", confidence 80) reads as the fire binding. Ours fires on SQUARE
+  (Pulse's layout), so SQUARE, `C`, or a pad's left face button boosts, and CIRCLE absorbs.
+  Keyboard, pad, rebinding and touch follow the two bindings.
 - A barrier hit costs 40 energy, 1,020 bar points and a second of slowdown; a wall contact costs
   0.15 energy and a craft contact 0.1. A destroyed craft loses five zones and respawns full.
 - From `target * 8` s the target falls by one every 5 s. The first racer in grid order at the

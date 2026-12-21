@@ -150,7 +150,7 @@ pub(crate) fn key_for_button(button: Button) -> Option<winit::keyboard::Key> {
         // skip this function documents swallowed it.
         Button::Square => Key::Character("c".into()),
         Button::Circle => Key::Character("z".into()),
-        // Zone Battle's BOOST, the one other button a race reads.
+        // The look-back.
         Button::Triangle => Key::Character("v".into()),
         Button::L => Key::Character("q".into()),
         Button::R => Key::Character("e".into()),
@@ -164,8 +164,7 @@ pub(crate) fn key_for_button(button: Button) -> Option<winit::keyboard::Key> {
 mod tests {
     use super::*;
 
-    /// Every button a race reads off a person reaches the snapshot: a capture's `--press
-    /// triangle` is Zone Battle's BOOST.
+    /// Every button a race reads off a person reaches the snapshot.
     #[test]
     fn every_button_a_race_reads_reaches_the_snapshot() {
         for button in [

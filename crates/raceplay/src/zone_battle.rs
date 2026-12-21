@@ -316,8 +316,9 @@ impl crate::SimRace {
 }
 
 impl Race {
-    /// A person's spends: Triangle boosts and Circle absorbs, each on its press
-    /// (`rpcs3-capture.md`, "Zone Battle: the buttons").
+    /// A person's spends on their weapon buttons, each on its press: BOOST is fire and ABSORB
+    /// is absorb, as [`Self::spend_pickup`] reads them (`docs/gameplay/race-modes.md`,
+    /// "Zone Battle").
     pub(super) fn spend_zone_battle(
         &mut self,
         slot: usize,
@@ -332,7 +333,7 @@ impl Race {
         }
         if snapshot
             .buttons
-            .is_pressed(oag_gameplay::input::Button::Triangle)
+            .is_pressed(oag_gameplay::input::Button::Square)
         {
             self.core.sim.zone_battle_boost(slot);
         } else if snapshot

@@ -187,7 +187,7 @@ impl Session {
         }
     }
 
-    /// The settings' overlay, with FIRE as BOOST in a Zone Battle.
+    /// The settings' overlay, with FIRE labelled BOOST in a Zone Battle.
     fn touch_setup(&self) -> oag_input::touch::Setup {
         let zone_battle = matches!(self.stack.top(), Stage::Race(stage)
             if stage.race.core.sim.world.mode() == oag_race::Mode::ZoneBattle);

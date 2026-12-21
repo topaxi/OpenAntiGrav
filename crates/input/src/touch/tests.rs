@@ -736,16 +736,3 @@ fn the_easy_bar_halves_are_thumb_sized_and_clear_of_go() {
     touches.down(1, spot(EASY_OFF, Control::Brake), SIZE);
     assert!(touches.is_down(Control::Brake) && !touches.is_down(Control::Accelerate));
 }
-
-#[test]
-fn in_a_zone_battle_the_fire_button_is_boost_and_absorb_stays() {
-    let zone_battle = STANDARD.with_boost(true);
-    let mut touches = Touches::default();
-    touches.set_setup(zone_battle, SIZE);
-    touches.down(1, spot(zone_battle, Control::Fire), SIZE);
-    assert_eq!(touches.reading(SIZE).buttons, Button::Triangle.bit());
-    assert_eq!(touches.take_taps(), [Button::Triangle]);
-    touches.up(1, SIZE);
-    touches.down(2, spot(zone_battle, Control::Absorb), SIZE);
-    assert_eq!(touches.reading(SIZE).buttons, Button::Circle.bit());
-}
