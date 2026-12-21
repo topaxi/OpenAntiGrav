@@ -16,6 +16,7 @@ pub mod armament;
 pub mod craft;
 pub mod detonator;
 pub mod disruption;
+pub mod light_barrier;
 pub mod pickup;
 pub mod projectile;
 pub mod slowdown;

@@ -142,7 +142,7 @@ impl Default for DestroySequence {
 ///
 /// Two of the three globals `Race_ReadSetupOptions` (`0x08896b84`) lowers; `g_skill_level`
 /// is consumed earlier (it picks which `<Misc>` slot becomes [`Dimensions::shield`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DamageRules {
     /// `g_weapons_enabled` (`0x08b30fa8`). With weapons off every amount is scaled by
     /// [`NO_WEAPONS_DAMAGE_SCALE`].
@@ -154,6 +154,22 @@ pub struct DamageRules {
     /// of [`REGENERATION_FLOOR`]. A craft cannot be destroyed because the floor is above
     /// zero, not because nothing hurts it ([`regenerate`]).
     pub damage: bool,
+    /// A mode that replaces what a contact costs with its own figure, `None` everywhere but
+    /// Zone Battle ([`FixedContactDamage`]).
+    pub fixed: Option<FixedContactDamage>,
+}
+
+/// What a contact costs in a mode that names its own figures: HD's `Ship_ApplyDamage` replaces
+/// the amount in modes `0xd`/`0x15` with `EnergyDamageWall` for a wall (kind 0) and
+/// `EnergyDamageShip` for a craft (kind 1)
+/// (`docs/ghidra/functions/ps3-hdfury-eu/zone-battle-rules.md`, "Energy damage", 78). The
+/// replaced amount is not halved for weapons off: the replacement is written over the amount.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FixedContactDamage {
+    /// A tick of wall contact.
+    pub wall: f32,
+    /// A craft-to-craft contact.
+    pub ship: f32,
 }
 
 impl Default for DamageRules {
@@ -163,6 +179,7 @@ impl Default for DamageRules {
         Self {
             weapons: true,
             damage: true,
+            fixed: None,
         }
     }
 }
@@ -311,6 +328,9 @@ pub fn reset(state: &mut ShipState, dimensions: &Dimensions) {
 /// [`apply_contact`] so a test can assert the law without a `ShipState`.
 #[must_use]
 pub fn contact_damage(impulse_sum: f32, rules: DamageRules) -> f32 {
+    if let Some(fixed) = rules.fixed {
+        return if impulse_sum > 0.0 { fixed.wall } else { 0.0 };
+    }
     let amount = impulse_sum * CONTACT_DAMAGE_SCALE;
     if rules.weapons {
         amount
@@ -354,7 +374,12 @@ pub fn apply_pair(
     impulse: f32,
     rules: DamageRules,
 ) -> Shield {
-    subtract(state, dimensions, contact_damage(impulse, rules))
+    let lost = match rules.fixed {
+        Some(fixed) if impulse > 0.0 => fixed.ship,
+        Some(_) => 0.0,
+        None => contact_damage(impulse, rules),
+    };
+    subtract(state, dimensions, lost)
 }
 
 /// Apply one weapon's damage to the pool, `Ship_Damage` with `source == 2`.

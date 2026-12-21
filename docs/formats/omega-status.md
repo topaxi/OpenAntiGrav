@@ -878,8 +878,9 @@ now `oag_game::campaign::launch::plan_cell`, a pure function the session applies
 and `crates/game/tests/omega_campaign_launch_ground_truth.rs` holds it to the
 disc: of the 167 cells in the 16 grids that parse, **154 launch onto a circuit
 the catalogue resolves (12 of them `Detonator` cells, launched as `Mode::Detonator` and
-medalled on the cannon's score) and 13 (`NitroBattle`) are refused for their mode** - never a
-circuit id that resolves to nothing. Grids 16-18 lack
+medalled on the cannon's score) and 13 (`NitroBattle`) were refused for their mode** - never a
+circuit id that resolves to nothing. Since 2026-12-21 those 13 launch as Zone Battle
+([race-modes.md](../gameplay/race-modes.md#zone-battle)): 167 of 167. Grids 16-18 lack
 `RequiredPoints` and are skipped by the grid reader (logged).
 
 - **The cell's class reaches Omega's handling.** `--race --class venom` and

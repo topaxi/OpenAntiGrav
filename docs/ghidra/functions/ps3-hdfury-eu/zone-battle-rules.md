@@ -193,6 +193,60 @@ calls above were read with a pseudo-disassembler; the database was not changed.
   `ZONEREDUCED` is used by `FUN_012bfce0` and `FUN_0128d6f0` (SP and MP updates by
   shape). The laws were not re-read on Omega, and its `DuelStats.xml` was not extracted.
 
+## The engine target
+
+A Zone Battle craft's engine runs the Zone modes' auto-speed branch, `start + increment * n`
+(`<Zone start="34" increment="4.4">`, the same block a Zone race reads), with **`n` the racer's
+whole zones**: `ZoneBattle_UpdateCraftScore` loads the racer's zone `S+0xd4+i*0xc`
+(`0x0006d354`), converts it with `fctidz` (truncation toward zero) and stores the integer with
+`stw` to `craft(+0x5fac)+0x2d0` at `0x0006d364`, the field `Craft_UpdateThrottle`'s Zone branch
+reads as the zone count ([detonator-speed.md](detonator-speed.md) lists `0x0006d364` among the
+`+0x2d0` writers). Read with `llvm-objdump` on the EU `EBOOT.elf` (2026-12-21). Confidence 75:
+the store is direct, but the throttle's read of `+0x2d0` in mode 13 was taken from the Zone
+reading, not re-traced for this mode. The captured frames agree: the class name follows the
+zone (`23.4 PHANTOM` to `18.4 SUB-PHANTOM` after a death).
+
+Mode 13 reads `Data\Ships\Zone Battle\handlingstats.xml` before the Zone mask
+([detonator-hull.md](detonator-hull.md), `Team_LoadHandlingStats`, 82).
+
+## The HUD files
+
+`Duel_HUD.xml` (`/data/xml/duel_hud/duel_hud.xml`, `0x0077b4a0`) is the Zone Battle layout:
+`Duel_HUD_Damage.xml` (the zone counter in the energy hexagon: `Score`, `ShieldZoneTarget`,
+`SpeedClass`, `ShieldBarText`), `Duel_HUD_AttackBar.xml` (`NitroBarLeft`/`Right`, the
+`AttackBar*` halves, `DuelZoneAttackIncrease`/`DuelShieldAbsorbIncrease`) and
+`Duel_HUD_positions.xml` (`ZoneTarget`, eight `PosTag`/`ZoneString`/`PlaceString`/`ZoneBar`
+rows, `HighlightBar`). `scripts/ps3-toc.py attrib` puts its literal in two MP functions
+(`0x00040560`, `0x000409e8`); the SPNitro constructor (`0x0006e738`) names only the four
+`Duel_SplitScreen_HUD` files. Which function loads `Duel_HUD.xml` for a single-screen SP race is
+not traced (confidence 70 that it is this file: it is the only single-screen layout with these
+widgets, and the captured frames match it widget for widget). 2048 names
+`Data\XML\2048_hud\ZoneBattle_HUD_HD.xml` (in `patch-v104`); Omega ships HD's
+`Data/xml/duel_hud/duel_hud.xml`.
+
+## What this engine runs (2026-12-21)
+
+`oag_race::Mode::ZoneBattle`: the laws are `oag_race::zone_battle`, the tuning is
+`oag_tables::duel_stats` parsed from the disc's `DuelStats.xml`, the barriers are
+`oag_weapons::light_barrier`, the race wiring is `oag_raceplay::zone_battle`, the HUD is
+`oag_hud::zone_battle` over the layouts above, and the barrier and shockwave models are drawn
+from `lightbarrier_new.vex`/`_shockwave.vex`. Tests:
+[zone_battle_ground_truth.rs](../../../../crates/raceplay/tests/zone_battle_ground_truth.rs)
+(one check per rule row, the captured numbers) and the crates' unit tests.
+
+Chosen, not measured (each named where it is coded): the barrier's drop point is the craft's
+position and its pose the craft's basis, with no spawn-in for the first 0.5 s; an AI craft boosts
+on a full bar and never absorbs, with bar multiplier 1; damage is seen as a drop in energy over a
+tick; the perfect lap is a completed lap with no damage; the barrel-roll award pays on the
+roll's arm; a campaign cell's target is its `NitroElim*` number for the rung (the HD cell screen
+heads a `NitroBattle` cell `TARGET 15 (SKILLED)`); the BOOST/ABSORB bar's halves grow out from
+the middle and the board's per-row bars are the zone over the target.
+
+**2048 and Omega:** both resolve every file the mode loads (`DuelStats.xml`, the Zone Battle
+handling file, the two barrier models, the race table's `LightBarrier` block) and load a race
+(`a_2048_zone_battle_loads_the_fury_packs_files`, `an_omega_zone_battle_loads_its_own_files`):
+**ported**, on HD's laws, with 2048's stage wrap to 1. Their 13 `NitroBattle` cells launch.
+
 ## Entry points for the AI lane (not read here)
 
 `DuelStats_ParseSkillStats` (`0x000bedf0`) and its block `T+0x160 + s*0x20`;
@@ -287,9 +341,10 @@ single-player grid (racers `0`..`n-2` AI, the human last) and the player's
 - The barrier's spawn-in for its first 0.5 s (`0x0013f290`: it re-reads the owner craft and the weapon table) and the slot drop point `slot+0xd0` relative to the craft.
 - What `craft+0x6960` is (it turns a wall hit into a barrier-sized hit).
 - Race 2's GO clock, to pin the 29.0 reading (above).
-- The barrier's model and its draw: `LightBarrierManager_Construct` loads no
-  model by name here (its TOC strings are `WEAPON SYSTEM %d` and `AI track data`);
-  Omega's pool of 16 `lightbarrier_new.vex` is the lead.
+- Which code loads the barrier's model: `LightBarrierManager_Construct` loads no
+  model by name here (its TOC strings are `WEAPON SYSTEM %d` and `AI track data`).
+  This engine draws `lightbarrier_new.vex` and `_shockwave.vex`, the models every title
+  ships under that name.
 - The speed-class name and palette steps are the stage counter `S+0x24` read by
   `Hud_UpdateZoneSpeedClass` and the environment; that half is
   [zone-effectsettings-loader.md](zone-effectsettings-loader.md)'s.

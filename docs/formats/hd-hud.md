@@ -101,7 +101,8 @@ Zone is not a mode HD has. The files themselves are a Zone HUD (`Zone Txt`, `Zon
 Zone-Battle-specific; Zone Battle is the Nitro manager, whose HUD literals are
 `Data\XML\MPTag_HUD.xml` (4 sites near `0x0077b408`). 75 not higher: a path assembled at run
 time is not excluded (the only format strings are `%s\screen_zone.xml` and
-`InGame->Redirect SplitScreen %i`). Unwired; the port has no Zone Battle `Mode` either.
+`InGame->Redirect SplitScreen %i`). Unwired. The single-screen Zone Battle HUD is
+`Duel_HUD.xml` ("Zone Battle", below).
 Omega and 2048 ship the same directory (16 files each): **checked, not checkable** without
 their executables' path tables here.
 The one to know
@@ -1187,6 +1188,28 @@ fill and the number blink over a white bracket.
 
 **Still chosen, not read:** that a place of zero draws no place arc (the
 original never meets one).
+
+## Zone Battle
+
+`Duel_HUD.xml` is the Zone Battle layout (which code loads it for a single-screen race:
+[zone-battle-rules.md](../ghidra/functions/ps3-hdfury-eu/zone-battle-rules.md#the-hud-files)).
+`oag_hud::zone_battle` writes its widgets in the formats the original's frames show
+(`docs/reverse-engineering/rpcs3-capture.md`, "Zone Battle"):
+
+| Widget | Shows |
+| --- | --- |
+| `Score` | the player's zone, `%.1f`; the authored `0` before GO |
+| `ShieldZoneTarget` | `/` and the live target |
+| `SpeedClass` | the class name at the zone's whole number (`oag_hd::race::ZONE_STAGES`) |
+| `ZoneTarget` | `TARGET ( n )` (`IG_HUD_TARGET`) over the layout's `IG_HUD_POS` |
+| `DuelZoneAttackIncrease`, `DuelShieldAbsorbIncrease` | `+%.1f`: the zones a BOOST would add (`frac^2 * 8`), the energy an ABSORB would add (`frac * 100`) |
+| `PosTag0`-`7`, `ZoneString0`-`7`, `PlaceString0`-`7` | the board, leader first: team name, zone `%.1f`, the authored place digit |
+| `NitroBarLeft`/`Right`, `ZoneTargetBG`, `ZoneBarBg0`-`7`, `HighlightBar` | drawn as authored; `HighlightBar` on the player's row |
+| `AttackBarLeft`/`Right`, `ZoneBar0`-`7` | the bar's halves grow out from the middle by the fill; a row's bar is its zone over the target (both chosen: the writers are unread) |
+
+Not drawn: the `AttackBar*End` caps (where the runtime puts them is unread), the four
+`<ImageModel>` effects (`zone_battle_hud_*.vex`), `VoiceCom0`-`7`. A row's name sits 20 units
+left of its zone box, where the frames show it (the runtime moves it; unread).
 
 ## What is not done
 

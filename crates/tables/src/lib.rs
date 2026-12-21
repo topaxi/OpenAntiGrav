@@ -31,6 +31,7 @@ pub mod audio_config;
 pub mod billboard_pool;
 pub mod demo_config;
 pub mod detonator_layout;
+pub mod duel_stats;
 pub mod effectsettings;
 pub mod enginelight;
 pub mod envsettings;

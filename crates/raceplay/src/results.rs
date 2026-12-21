@@ -388,7 +388,7 @@ impl SimRace {
 impl SimRace {
     /// The board off the world as it is now, ended on `tick`.
     fn take_board(&self, tick: u64) -> Board {
-        let places = self.places();
+        let places = self.board_places();
         // Every slot the grid has, whether or not the mode fielded a full one:
         // `ship_count` is 8 for a single race and 1 for the three single-ship
         // modes, and a slot beyond it holds no craft at all.

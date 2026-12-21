@@ -209,7 +209,7 @@ flag with three zero call sites, tied to Zone only by position (55). What stays 
 carries too, so a Zone craft still leaves the line at 1.4x for a second whatever its thrust does;
 it is not a boost a player triggers. Ours: `Mode::grades_launch` (`false` for Zone and
 Detonator) sets `StartBoost::graded`, and the same press on an ordinary race still grades.
-Zone Battle is not a mode of this engine's race layer, so nothing is wired for it. Test:
+Zone Battle (below) does not grade the launch either (`Mode::grades_launch` is `false`). Test:
 `launch_boost_ground_truth::a_zone_start_has_no_perfect_start_and_an_ordinary_race_does`.
 
 ### The colour grade escalates too, on the two HD-lineage titles
@@ -1996,6 +1996,32 @@ and `--mode detonator` there refuses).
   60): the separate pad models and, on the four original circuits, the pad-material chunks of the
   track's world-space pass are left out where the title's Detonator pad loads.
 - **Not here, each named on the evidence page**: the EMP wave's own effect and sound.
+
+## Zone Battle
+
+HD/Fury's mode 13 (the originals' `NitroBattle`), on HD, Omega and 2048's Fury pack:
+`oag_race::Mode::ZoneBattle`, offered on the RACE page's mode row wherever its files resolve and
+launched by the 13 `NitroBattle` campaign cells on each of the three. The rules, each read to an
+address with a confidence, are
+[zone-battle-rules.md](../ghidra/functions/ps3-hdfury-eu/zone-battle-rules.md); the tuning is the
+disc's `DuelStats.xml`, parsed (`oag_tables::duel_stats`).
+
+- Eight craft fly the Zone Battle hull's handling at Venom on auto throttle. Each racer's zone
+  grows by a tenth every 2 s of thrust; its engine target is the Zone ladder at its whole zones.
+- A bar fills from perfect zones (550), perfect laps (700), barrel rolls (450) and speed pads
+  (325), to 3,500. TRIANGLE spends it on BOOST (`frac^2 * 8` zones, a Light Barrier dropped
+  behind); CIRCLE on ABSORB (`frac` of the energy back and a 5 s shield). TRIANGLE never looks
+  back in this mode.
+- A barrier hit costs 40 energy, 1,020 bar points and a second of slowdown; a wall contact costs
+  0.15 energy and a craft contact 0.1. A destroyed craft loses five zones and respawns full.
+- From `target * 8` s the target falls by one every 5 s. The first racer in grid order at the
+  live target ends the race; the board ranks by zone, then perfect zones. A campaign cell's
+  medal is the place.
+
+The HUD is the disc's `Duel_HUD.xml` (zone counter, target board, BOOST/ABSORB bar,
+`oag_hud::zone_battle`). What is chosen rather than read (the drop point, the AI's spends, the
+bar's fill shape) is listed on the evidence page, "What this engine runs". Tests:
+[zone_battle_ground_truth.rs](../../crates/raceplay/tests/zone_battle_ground_truth.rs).
 
 ## What happens when a race ends
 

@@ -347,6 +347,7 @@ impl Race {
             time_trial_pace: None,
             head_to_head: self.core.head_to_head(slot),
             kill_tags: self.core.kill_tags(slot),
+            zone_battle: self.core.zone_battle_readout(slot),
             score_rows: self.core.sim.score_law.is_some()
                 && self.core.sim.world.mode() == oag_race::Mode::Eliminator,
             race_line: self.core.sim.race_line(slot),

@@ -116,6 +116,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     // read here.
     zone_sky: None,
     detonator: Some(DETONATOR),
+    zone_battle: Some(ZONE_BATTLE),
     team_variants: Some(&TEAM_VARIANTS),
     guest_roster: Some(&GUEST_ROSTER),
     // 2048's own reskins are `team_variants`' own measured shape too - a
@@ -1218,4 +1219,27 @@ pub const SUN_FLARE: oag_title::sun_flare::SunFlare = oag_title::sun_flare::SunF
     authored_scale: false,
     reads_h_ray: true,
     origin: oag_title::Origin::Measured,
+};
+
+/// 2048's Zone Battle: the same `DuelStats.xml` (byte-identical to HD's) and the same laws on the
+/// same offsets, except that the player's boost stage wraps to 1 (`0x81181872`;
+/// `docs/ghidra/functions/vita-2048-eu-v104/zone-battle-rules.md`). The handling file and the
+/// barrier models are the HD-lineage ones 2048 ships under its own directories; that its loader
+/// takes the `Zone Battle` file on mode `0xd` is inherited from HD (the three-way test reads the
+/// same at `0x810bfd54`).
+pub const ZONE_BATTLE: &oag_title::zone_battle::ZoneBattle = &oag_title::zone_battle::ZoneBattle {
+    duel_stats: r"Data\XML\DuelStats.xml",
+    handling: Some(oag_title::zone_handling::ZoneHandling {
+        entry: oag_title::pre_race::Sourced::measured(
+            r"Data\art\published\hdships\Zone Battle\handlingstats.xml",
+        ),
+        landing_rebound: DETONATOR_HANDLING.landing_rebound,
+        rebound_jump_time: DETONATOR_HANDLING.rebound_jump_time,
+    }),
+    barrier_models: [
+        r"Data\Weapons\LightBarrier_New.vex",
+        r"Data\Weapons\LightBarrier_New_Shockwave.vex",
+    ],
+    stage_wrap_to: 1,
+    default_target: 30,
 };

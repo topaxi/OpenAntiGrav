@@ -248,7 +248,8 @@ fn hud_style_off_hides_the_hud_only_where_the_title_offers_it() {
     );
 }
 
-/// 2048's retro sets cover five modes; a Detonator race draws its own HUD whole and says so.
+/// 2048's retro sets cover five modes; a Detonator or Zone Battle race draws its own HUD whole
+/// and says so.
 #[test]
 fn a_2048_retro_style_loads_its_roots_and_falls_back_where_the_set_has_none() {
     for (style, dir) in [
@@ -267,14 +268,14 @@ fn a_2048_retro_style_loads_its_roots_and_falls_back_where_the_set_has_none() {
             );
             let skin = roots.skin.expect("a skin");
             let root = hud_layout(roots.layouts, mode);
-            if mode == Mode::Detonator {
+            if matches!(mode, Mode::Detonator | Mode::ZoneBattle) {
                 assert_eq!(skin.name, "2048", "{style}: the whole 2048 skin is drawn");
                 assert_eq!(skin.art, None, "{style}");
                 assert_eq!(root, hud_layout(oag_2048::TITLE.hud, mode), "{style}");
                 assert!(
                     report
                         .iter()
-                        .any(|line| line.contains("has no Detonator layout")),
+                        .any(|line| line.contains(&format!("has no {mode:?} layout"))),
                     "{report:?}"
                 );
             } else {
@@ -321,12 +322,13 @@ fn a_hud_style_picks_the_skins_roots_by_mode() {
     ] {
         let hud = hud_roots(oag_omega::TITLE, Some(style), None, None, RACE, &mut report).layouts;
         for mode in Mode::ALL {
-            if mode == Mode::Detonator {
-                // The executable names one Detonator layout, and no skinned one.
+            if matches!(mode, Mode::Detonator | Mode::ZoneBattle) {
+                // The executable names one Detonator layout and no skinned one; Zone Battle's
+                // `Duel_HUD.xml` has no skinned twin read either.
                 assert_eq!(
                     hud_layout(hud, mode),
                     hud_layout(oag_omega::TITLE.hud, mode),
-                    "Omega {style} Detonator"
+                    "Omega {style} {mode:?}"
                 );
                 continue;
             }

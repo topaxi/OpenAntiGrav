@@ -550,6 +550,10 @@ impl Session {
             // demo and a benchmark are nobody's to look back from.
             let may_look_back = self.photo.is_none() && !self.in_demo() && !self.on_benchmark();
             if let Stage::Race(stage) = self.stack.top_mut() {
+                // Zone Battle spends TRIANGLE on BOOST, so it never looks back
+                // (`docs/reverse-engineering/rpcs3-capture.md`, "Zone Battle").
+                let may_look_back =
+                    may_look_back && stage.race.core.sim.world.mode() != oag_race::Mode::ZoneBattle;
                 let held = |slot: usize| {
                     may_look_back && inputs.get(slot).buttons.is_held(Button::Triangle)
                 };

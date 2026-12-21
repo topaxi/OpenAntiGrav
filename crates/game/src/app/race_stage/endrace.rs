@@ -697,7 +697,9 @@ pub(crate) fn headline(mode: oag_race::Mode, place: Option<u8>) -> Headline {
         // own with its own `Line1` (`ZoneResults`, `EliminationResults`). What
         // reaches here is HD's field grid, whose own populate for those modes is
         // not read - see `oag_ui_screens::endrace::Headline::Unresolved`'s own doc.
-        oag_race::Mode::Zone | oag_race::Mode::Eliminator => Headline::Unresolved,
+        oag_race::Mode::Zone | oag_race::Mode::Eliminator | oag_race::Mode::ZoneBattle => {
+            Headline::Unresolved
+        }
         // HD's results grid writes `ER_ZDETONATOR_COM` into `Line1` for mode `0xe`
         // (`docs/ghidra/functions/ps3-hdfury-eu/endrace-results-grid.md`); the rows beneath
         // it are `FieldResults::detonator` (`crate::results_tables::detonator_results`).
@@ -936,7 +938,11 @@ pub(crate) fn loyalty_award(inputs: LoyaltyInputs) -> u32 {
         }
         oag_race::Mode::TimeTrial | oag_race::Mode::SpeedLap => (30, 50),
         // Pulse has no Detonator; a title that offers it pays HD's law instead.
-        oag_race::Mode::Zone | oag_race::Mode::Eliminator | oag_race::Mode::Detonator => (10, 20),
+        // Zone Battle: HD's own law, through `hd_loyalty`; this Pulse table is not read for it.
+        oag_race::Mode::Zone
+        | oag_race::Mode::Eliminator
+        | oag_race::Mode::Detonator
+        | oag_race::Mode::ZoneBattle => (10, 20),
     };
     let lap_term = inputs.laps * lap_rate + inputs.perfect_laps * perfect_lap_rate;
     let kill_rate = if inputs.mode == oag_race::Mode::Eliminator {

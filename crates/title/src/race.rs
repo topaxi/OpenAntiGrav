@@ -399,6 +399,9 @@ pub struct RaceDefaults {
     /// This title's Detonator mode, or `None` where the title offers none: the menu
     /// lists `oag_race::Mode::Detonator` only where this is `Some`. See [`Detonator`].
     pub detonator: Option<&'static Detonator>,
+    /// This title's Zone Battle, or `None` where the title offers none: the menu lists
+    /// `oag_race::Mode::ZoneBattle` only where this is `Some`.
+    pub zone_battle: Option<&'static crate::zone_battle::ZoneBattle>,
     /// Team ids that carry more than one selectable directory, and what each is
     /// called and how it combines with the team's own id. See [`TeamVariants`].
     ///

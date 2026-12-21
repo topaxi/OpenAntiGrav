@@ -189,6 +189,7 @@ const BASE: oag_title::HudLayouts = oag_title::HudLayouts {
     zone: skins::played::ZONE,
     elimination: skins::played::ELIMINATION,
     detonator: skins::played::DETONATOR,
+    zone_battle: skins::played::ZONE_BATTLE,
     split: None,
     split_layout: Some(r"Data\XML\SplitHud_2048.toml"),
     player_tags: None,
@@ -266,7 +267,7 @@ pub const ZONE_SPEED_CLASSES: &oag_title::ZoneSpeedClasses = &oag_title::ZoneSpe
 /// `Zone_HUD_HD.xml` and `SPElimination` `Elimination_HUD_HD.xml`. **A Race keeps the native
 /// `Arcade_HUD.xml`**: only `SPTournament` loads `Arcade_HUD_HD.xml` (one extra include, the
 /// multiplayer weapon icons), which [`oag_title::HudLayouts`] cannot say apart from a Race, so a
-/// campaign Tournament draws the Race file here. Zone Battle has no [`oag_race::Mode`].
+/// campaign Tournament draws the Race file here.
 pub const HD_CAMPAIGN: &oag_title::HudLayouts = &oag_title::HudLayouts {
     arcade: skins::played::ARCADE,
     time_trial: skins::campaign::TIME_TRIAL,
@@ -274,6 +275,7 @@ pub const HD_CAMPAIGN: &oag_title::HudLayouts = &oag_title::HudLayouts {
     zone: skins::campaign::ZONE,
     elimination: skins::campaign::ELIMINATION,
     detonator: skins::played::DETONATOR,
+    zone_battle: skins::played::ZONE_BATTLE,
     split: None,
     split_layout: Some(r"Data\XML\SplitHud_2048.toml"),
     player_tags: None,
@@ -724,6 +726,9 @@ pub mod skins {
         /// stage skin on `2048_hud\DetonatorWeapons.xml`
         /// (`docs/ghidra/functions/ps3-hdfury-eu/detonator-hud.md`, "2048 and Omega").
         pub const DETONATOR: &str = r"Data\XML\2048_hud\Detonator_HUD_HD.xml";
+        /// Zone Battle: `SPNitroRaceManager_Construct` and its multiplayer twin load it
+        /// (`docs/ghidra/functions/vita-2048-eu-v104/race-hud-selection.md`).
+        pub const ZONE_BATTLE: &str = r"Data\XML\2048_hud\ZoneBattle_HUD_HD.xml";
     }
 }
 

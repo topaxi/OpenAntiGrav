@@ -31,6 +31,7 @@ fn wall_and_weapon_damage_each_take_a_counted_pad_back() {
     let rules = oag_physics::damage::DamageRules {
         weapons: true,
         damage: true,
+        fixed: None,
     };
     let wall = oag_physics::wall::WallResponse {
         contacts: 1,

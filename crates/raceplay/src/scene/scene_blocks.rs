@@ -180,6 +180,9 @@ impl Scene {
         for pool in self.bomb_blast.detonator.pools_mut() {
             share_all(device, blocks, pool.iter_mut());
         }
+        for pool in self.bomb_blast.light_barrier.pools_mut() {
+            share_all(device, blocks, pool.iter_mut());
+        }
         share_all(device, blocks, self.leach_ball.iter_mut());
     }
 

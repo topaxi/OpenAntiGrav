@@ -170,6 +170,11 @@ pub(super) fn text_for(
     if let Some(text) = super::detonator::text(&label.name, readout, strings) {
         return text;
     }
+    if let Some(text) =
+        super::zone_battle::text(&label.name, label.string.as_deref(), readout, strings)
+    {
+        return text;
+    }
 
     match label.name.as_str() {
         // Values.
@@ -1134,6 +1139,9 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
             .unwrap_or_else(|| lap_split_sprites(cx, readout)),
     );
     frame.sprites.extend(super::detonator::sprites(cx, readout));
+    frame
+        .sprites
+        .extend(super::zone_battle::sprites(cx, readout));
     frame.sprites.extend(super::zone_medal::sprite(cx, readout));
 
     // The time gap's icon, tinted as its text is. Up only with a line.
@@ -1250,6 +1258,7 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
                     + lap_one_dx(cx, readout, &label.name)
                     + super::time_trial_pace::trailing_one_dx(cx.art, &label.name, &text)
                     + super::bar_tip::dx(cx, readout, &label.name)
+                    + super::zone_battle::dx(cx, readout, label)
                     + score_dx,
                 |(_, text)| text[0],
             ),

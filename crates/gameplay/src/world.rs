@@ -381,6 +381,8 @@ pub fn damage_rules(mode: Mode) -> DamageRules {
         // `g_damage_enabled` is cleared for modes `{5, 7, 10}`: time trial and
         // speed lap, of the four this engine runs.
         damage: !matches!(mode, Mode::TimeTrial | Mode::SpeedLap),
+        // Zone Battle's own figures are its tuning file's, which the race adds.
+        fixed: None,
     }
 }
 
@@ -495,6 +497,27 @@ pub struct World {
     /// covers it, **only when something was laid**: a race that never lays one keeps its hash.
     /// See `oag_weapons::detonator`.
     pub detonator: oag_weapons::detonator::Field,
+    /// Zone Battle's zones, bars, count-down and barriers; `None` in every other mode, which
+    /// keeps them out of [`crate::hash::hash_world`].
+    pub zone_battle: Option<ZoneBattleField>,
+}
+
+/// Zone Battle's simulation state: the rules' numbers per racer and the barrier pool.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct ZoneBattleField {
+    /// The zones, bars, standings and live target (`oag_race::zone_battle`).
+    pub rules: oag_race::zone_battle::ZoneBattle,
+    /// The light barriers (`oag_weapons::light_barrier`).
+    pub barriers: oag_weapons::light_barrier::Pool,
+    /// Each craft's energy at the end of the last tick: a drop means it took damage, which voids
+    /// its zone and its lap.
+    pub energy: [f32; MAX_SHIPS],
+    /// Whether each craft's current lap has been spoiled by damage.
+    pub lap_dirty: [bool; MAX_SHIPS],
+    /// Each craft's lap at the end of the last tick, to see a lap completed.
+    pub lap: [u32; MAX_SHIPS],
+    /// Whether each craft was down at the end of the last tick, to see a death once.
+    pub down: [bool; MAX_SHIPS],
 }
 
 impl World {
@@ -526,6 +549,7 @@ impl World {
             leach_beams: [None; oag_weapons::projectile::leach_beam::POOL_SIZE],
             repulsers: [None; oag_weapons::projectile::repulser::POOL_SIZE],
             detonator: oag_weapons::detonator::Field::new(),
+            zone_battle: None,
         }
     }
 
@@ -695,7 +719,9 @@ mod tests {
         // 8 bytes per ship.
         // +2816: `Driver::contact_lane`, the original's 80-slot lane ring carrying that push to
         // the aim, 352 bytes per ship.
-        const LIMIT: usize = 26_576;
+        // +1040: `World::zone_battle`, Zone Battle's eight racers' zones and bars, its standings
+        // and count-down, and the sixteen-barrier pool.
+        const LIMIT: usize = 27_616;
         let size = std::mem::size_of::<World>();
         assert!(
             size <= LIMIT,

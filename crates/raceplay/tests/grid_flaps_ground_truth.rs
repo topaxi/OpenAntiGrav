@@ -8,14 +8,18 @@ use oag_raceplay as race;
 
 fn single_race(team: &str) -> Option<race::Race> {
     let image = oag_testdata::image("data/images/pulse-psp-usa.chd")?;
-    let loaded = race::load(&race::Options {
+    let options = race::Options {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
         team: Some(team.to_string()),
         mode: oag_race::Mode::SingleRace,
         ..race::Options::default()
-    })
-    .expect("loading the race");
+    };
+    // On the big stack a race load runs on in the game (`oag_thread::on_big_stack`): a test
+    // thread's 2 MiB is too close to what an unoptimised load takes.
+    let loaded = oag_thread::on_big_stack("flaps-load", || race::load(&options))
+        .expect("a load thread")
+        .expect("loading the race");
     Some(race::Race::start(loaded.setup, loaded.view, loaded.modules))
 }
 
