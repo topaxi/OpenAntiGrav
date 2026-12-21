@@ -119,6 +119,46 @@ impl Banks {
         self.player_timelines.insert(Cue::Turbo, vec![combined]);
     }
 
+    /// Adds the post a Zone race makes beside an event's `go` to the event start held back by
+    /// [`Self::load_countdown`], so a named mode's start never plays it and an event's does once
+    /// [`Self::use_event_start`] swaps it in. It goes to the manager with no emitter, centred and
+    /// at full level. A title with no event start or no such cue loads nothing; a cue the bank
+    /// lacks is a report line and silence.
+    pub fn load_zone_event_go(
+        &mut self,
+        archives: &mut Archives,
+        banks: &oag_title::Crossfade,
+        tick: oag_title::SequenceTick,
+        emitters: Option<&EmitterRanges>,
+    ) {
+        let Some(cue) = banks.zone_event_go else {
+            return;
+        };
+        let Some(staged) = self.event_start.as_mut() else {
+            return;
+        };
+        // Loaded beside the race's own banks, so it replaces none of them.
+        let mut post = Banks {
+            levels: self.levels,
+            ..Banks::default()
+        };
+        let reading = (true, false, emitters);
+        post.load_named_in(
+            archives,
+            banks.ship_zone,
+            tick,
+            reading,
+            &[(Cue::Turbo, cue)],
+        );
+        self.report.append(&mut post.report);
+        let Some(posted) = post.timelines.get(&Cue::Turbo).and_then(|v| v.first()) else {
+            return;
+        };
+        for go in staged.timelines.entry(Cue::Go).or_default() {
+            go.append(posted, 1.0);
+        }
+    }
+
     /// Drops everything loaded for `cue`.
     fn forget(&mut self, cue: Cue) {
         self.sounds.remove(&cue);

@@ -452,6 +452,9 @@ pub struct Crossfade {
     /// a perfect start, a fired Turbo), as `(cue, level in percent)` out of [`Self::ship_zone`]; empty
     /// where the title keeps the Turbo cue.
     pub zone_turbo: &'static [(&'static str, u8)],
+    /// The cue out of [`Self::ship_zone`] one of the title's own events in a Zone race posts
+    /// beside its `go`, at the countdown's end; `None` where the title posts none.
+    pub zone_event_go: Option<&'static str>,
 }
 
 /// The front end's navigation sounds: where they are and which cue each menu

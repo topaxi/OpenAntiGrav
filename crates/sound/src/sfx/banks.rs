@@ -123,7 +123,7 @@ pub struct Banks {
 #[derive(Debug, Default, Clone)]
 pub(super) struct StagedStart {
     sounds: BTreeMap<Cue, Loaded>,
-    timelines: BTreeMap<Cue, Vec<Timeline>>,
+    pub(super) timelines: BTreeMap<Cue, Vec<Timeline>>,
     programs: BTreeMap<Cue, Program>,
 }
 

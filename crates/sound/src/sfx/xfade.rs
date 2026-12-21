@@ -361,6 +361,16 @@ impl Team {
         self.sounds.iter().flatten().count()
     }
 
+    /// The pan angle in degrees and start delay in seconds of each voice layer `n` holds, empty
+    /// for a layer with no sound.
+    #[must_use]
+    pub fn layer_voices(&self, n: usize) -> Vec<(i32, f64)> {
+        let layer = self.sounds.get(n).and_then(Option::as_ref);
+        layer.map_or_else(Vec::new, |l| {
+            l.voices.iter().map(|v| (v.angle, v.delay)).collect()
+        })
+    }
+
     /// The team's table.
     #[must_use]
     pub fn table(&self) -> &Table {
