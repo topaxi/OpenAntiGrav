@@ -65,4 +65,10 @@ fn a_windows_race_stopped_at_a_tick_hashes_as_the_headless_one_does() {
     let stopped = hash_line(&run.output.stdout)
         .unwrap_or_else(|| panic!("no hash: {}", run.why_not_success()));
     assert_eq!(stopped, headless(&image, &mods));
+    // It quit there, well short of the ticks the script goes on to ask for.
+    assert!(
+        run.stderr().contains("the game quit"),
+        "the run went on past tick {TICK}: {}",
+        run.why_not_success()
+    );
 }
