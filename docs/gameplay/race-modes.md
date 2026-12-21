@@ -2018,9 +2018,11 @@ disc's `DuelStats.xml`, parsed (`oag_tables::duel_stats`).
   alone in mode 6 and `detonator` alone in mode 14. Ours narrows Ship Select and the
   RACE page's VARIANT row the same way, and applies the variant at load for a launch that skips
   them (`--team`, a campaign cell). The disc's `Ships\Zone Battle` directory holds only
-  `handlingstats.xml`. **Omega**: ships `_n1` directories, wired, its picker not read. **2048**:
-  wired for its HD-derived teams, inherited, not read; a 2048-era craft has no nitro variant and
-  keeps its own.
+  `handlingstats.xml`. **Omega: ported** (`an_omega_zone_battle_loads_its_own_files`: its grid
+  flies `_n1` but `Tigron`, which ships none); its own picker filter was not read. **2048: checked,
+  differs for its own craft** (`a_2048_zone_battle_loads_the_fury_packs_files`: a 2048-era grid
+  has no nitro variant and keeps its own); an HD-derived pick takes `_n1` by the same rule, its
+  picker filter not read.
 - A bar fills from perfect zones (550), perfect laps (700), barrel rolls (450) and speed pads
   (325), to 3,500. BOOST (`frac^2 * 8` zones, a Light Barrier dropped behind) is on the **fire
   binding** and ABSORB (`frac` of the energy back and a 5 s shield) on the absorb binding
