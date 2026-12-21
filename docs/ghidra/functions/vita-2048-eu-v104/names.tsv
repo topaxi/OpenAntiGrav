@@ -809,3 +809,5 @@
 0x81181ba6	function	ZoneBattle_UpdateCraftScore	80	zone-battle-rules.md
 0x811813bc	function	ZoneBattleState_Construct	80	zone-battle-rules.md
 0x811a6e50	function	DuelStats_Load	78	zone-battle-rules.md
+0x812d3876	function	ShipZone_UpdateSound	80	gearbox.md
+0x812d3fb0	function	ShipZone_Update	75	gearbox.md

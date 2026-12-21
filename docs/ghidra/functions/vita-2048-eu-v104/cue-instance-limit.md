@@ -119,8 +119,10 @@ A loop out of range is stopped and leaves the count, as the original's emitter e
 - **The end of a boost has no sound of its own.** `NGP_Turbo` is one 4.46 s shot, started at
   `0x81272bd4` and `0x81272ee8`, whose handle is not kept for a stop. `INT_boostrecover` (2.47 s) is in the
   bank; no string in the executable contains `recover`, so no start by name was found.
-- The crossfade's looping layers allow 8 copies, a full grid, so their limit never binds
-  (`crates/raceplay/tests/cue_copies_2048_ground_truth.rs`); the crossfade does not ask for it.
+- The crossfade's ordinary looping layers allow 8 copies, a full grid, so their limit never binds
+  (`crates/raceplay/tests/cue_copies_2048_ground_truth.rs`). The Zone layers and the Zone pair allow 2
+  and bind with a third Zone craft; see [crossfader.md](crossfader.md) and
+  [gearbox.md](gearbox.md#the-zone-pair).
 - `~Ignition_<team>` (`0x812cea76`, stopped above a speed of 5) and `~Postrace_<team>` (`0x812cec3e`) are not
   played by the port.
 

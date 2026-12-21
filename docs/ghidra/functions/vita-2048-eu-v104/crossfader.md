@@ -112,13 +112,15 @@ handler). So `~stress_1`'s two identical commands (207, 208) sound together, 6 d
 not per voice, so a pair adds no copy. Ordinary layers allow 8, which a grid of `MAX_SHIPS` (8) does
 not pass (`~stress_1` has no limit). Most Zone layers allow 2 (`~afterburner` 8), and AG Systems'
 Zone table plays cue 17 on two layers: a solo Zone craft stays within it, a second Zone craft would
-not. The port's crossfade does not apply the limits (open).
+not. The port's crossfade asks them. **A cut layer restarts in the original** (confidence 70, static):
+every Zone layer carries flag bit `0x80000`, and `XFadeSystem_UpdateLayers` zeroes a finished handle
+and starts it again, which with more than two Zone craft would cut and restart every update. The
+original races Zone alone; this port's multiplayer Zone does not, so here a cut layer stays down
+while its cue is full (**chosen, not measured**).
 
-**The `~ZONE_<team>_*` pairs are a gearbox, not a crossfade layer, and the port has none.** The
-Zone ship class's update (`FUN_812d3876`) formats and posts `~ZONE_<team>_LowAcc` and `_G`; in
-`Ship_NGP_Zone.bnk` each keys one waveform pair at 90 and 270 degrees, the second 3 ticks late.
-Read no further than the strings, the bank walk and the callee list. No 2048 crossfade table
-reaches `~ABRes*` (which key pairs in the Zone bank) or a `~Jet_*` name.
+**The `~ZONE_<team>_*` pairs are not a crossfade layer.** The Zone ship class posts them
+([gearbox.md](gearbox.md#the-zone-pair)). No 2048 crossfade table reaches `~ABRes*` (which key pairs
+in the Zone bank) or a `~Jet_*` name.
 
 **Two ordinary layers are silent whatever the voice count.** `~ShipWind`'s gain is `0` at channel 1
 `0`, and the original writes channels 1 to 3 as `0`. `~stress_1`'s gain is `0` below channel 4

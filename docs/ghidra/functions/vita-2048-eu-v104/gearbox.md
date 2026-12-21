@@ -113,6 +113,7 @@ the band voices is not ported.
 | `ZONE_Airbrake` | the same press, on a Zone craft | yes | yes |
 | `Land_antigrav` | a height window ([below](#the-landing-cues)) | yes | yes |
 | `ZONE_Land` | the same window, on a Zone craft | yes | no |
+| `~ZONE_<team>_LowAcc`, `_G` | a Zone craft, race phases 1 to 3 | no | yes ([below](#the-zone-pair)) |
 | `c_AfterburnerIg` | not called from this function | | no |
 | `BLANKEVENT` | follows each press and release | | authored nowhere |
 
@@ -288,3 +289,58 @@ function; its control table was not re-read.
 
 **Nothing is heard or captured from a running 2048.** A Vita3K read of
 `*(*(ship + 0x5640) + 0x260)` over a race would confirm the rest height and the Zone one.
+
+## The Zone pair
+
+2026-12-21, static reading. **Law: 80. Effective pitch and gains: 70** (they rest on the call
+order below). Wired (`oag_sound::sfx`'s `gearbox/zone.rs`). There are no bands, gears or crossfade
+points: two loops, `~ZONE_<team>_LowAcc` and `_LowAcc_G`, held for as long as the race runs.
+
+| Address | Name | Reading | Confidence |
+| --- | --- | --- | --- |
+| `0x812d3876` | `ShipZone_UpdateSound` | Posts the pair, writes its gains and pitch; `ZONE_Airbrake`, `ZONE_Land` for the player | 80 |
+| `0x812d3fb0` | `ShipZone_Update` | The Zone craft's update (slot 3 of vtable `0x81516a04`); calls the above in race phases 1 to 3, else stops the pair | 75 |
+
+`<team>` is `Feisar`, `Qirex`, `AGsystems`, `Auricom` or `Piranha` by the team record's name. Each cue
+is posted while its handle (`ship + 0x11c98`, `+0x11c9c`) is zero, on the box emitter `ship + 0x7634`,
+for every craft (no player gate). A `~` cue's instance stays on the emitter when its voices end
+(`SoundEmitter_ServiceRequests`, `0x81260fd4`), so a loop an instance limit cuts is not posted again.
+
+Gain is the craft's plain (`+0x7648`) or `_G` (`+0x764c`) lean gain times the race phase
+(`race + 0x11d50`, [xp-award.md](xp-award.md)):
+
+| Phase | Plain | `_G` |
+| --- | --- | --- |
+| 1, before the start | 0.3 | 0.2 |
+| 2, racing | 1.0 | 1.0 |
+| 3, over | 0.1 | 0.2 |
+
+The pitch word is `+0x7650 * +0x7ac4`. `+0x7ac4` is `1.0` from the constructor (`0x812c80a4`); one
+vtable method (`0x812c901e`) multiplies it by 1.5, its caller unread and not ported.
+
+**The lean law is the team box's.** `ShipZone_Update` calls the pair first and then `Craft_Update_q`
+(`0x812cb4da`), which updates the lean (`Ship_UpdateLean`) and calls vtable slot `0xcc`, which the
+Zone vtable fills with `ShipTeam_UpdateEngineCrossfade`. That function steps the same
+`+0x7648`/`+0x764c` and writes `+0x7650 = -0.2 * |lean|`. It sees each new lean first, so the pair's
+own `+/-0.05` step and `-0.1` factor, gated on the lean having changed, do not run. The port steps
+the pair with the box's law.
+
+**The voices.** The box emitter holds variable 2 = `2` (`NativeShip_Init` copies `ship + 0x55b4`, and
+the Zone class's override `0x812d424e` calls it). Each cue keys one waveform twice, at 90 and 270
+degrees, the second 3 ticks late, at variables `0` and `2` alike (no guard), with a bend range of 12
+semitones each way and a limit of 2 copies, cutting the quietest, so a full lean of 1.3 lowers the pair
+about 3 semitones. Read from `Ship_NGP_Zone.bnk` for all five teams
+(`sfx_xfade_2048_ground_truth`).
+
+**This port's choices:** the band level and distance factor are the gearbox voices'; a Zone craft's
+phase 3 is our finished race. Law and limit tests: `sfx::gearbox::zone::tests`.
+
+**Offline**, `--race --event "2048 - Event 3-2" --autopilot --seed 1 --ticks 3600`, without and with
+the pair: left RMS 0.2423 to 0.2452, right 0.2404 to 0.2433, peak 0.950 both (the limiter's
+ceiling), pre-limiter peak 2.31 to 2.33, deepest limiter gain 0.411 to 0.408, limited frames 607,288
+to 622,558 of 2,880,000. Not heard against a running original.
+
+**Omega: checked, applies, not wired.** The 1.07 executable holds all ten `~ZONE_` names
+(`0x018a0c25` onward) beside `ZONE_Airbrake`; its law was not read, its banks are Wwise, and this
+port plays no engine on Omega.
+
