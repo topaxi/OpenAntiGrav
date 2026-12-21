@@ -74,6 +74,7 @@ pub mod rumble;
 pub mod shadow;
 pub mod shockwave;
 pub mod speed;
+pub mod stereo;
 pub mod sun_flare;
 pub mod takeover;
 pub mod team;
@@ -134,6 +135,7 @@ pub use race::{
     ZoneFrame, ZoneLineStreams, ZonePalette, ZonePulse, ZoneStageTextures, ZoneStages,
     ZoneTeamStep, ZoneTransition, ZoneWeight,
 };
+pub use stereo::{EyeBase, StereoLaw};
 pub use touch::{TouchButton, TouchFrontEnd};
 pub use track_alias::TrackAlias;
 pub use zoom::ZoomRing;

@@ -54,6 +54,8 @@ pub(super) enum TargetId {
     Portal,
     /// The PSP and PS2 bloom's lanes, prepared before the HUD and added after it.
     BloomLanes,
+    /// The picture a stereo frame's eyes are laid into ([`Pass::EyeOutput`]).
+    Output,
 }
 
 /// A target the plan names, and its size where the plan decides it.
@@ -62,6 +64,9 @@ pub(super) struct TargetDesc {
     pub(super) id: TargetId,
     /// `None` where the target's owner sizes it (the scene's attachments, the shadow maps).
     pub(super) size: Option<(u32, u32)>,
+    /// The stereo eye whose own target this is; `None` in mono, and for a target a stereo
+    /// plan lists as [`FramePlan::shared`] or [`FramePlan::reused`].
+    pub(super) eye: Option<usize>,
 }
 
 /// What a view draws.
@@ -140,6 +145,8 @@ pub(super) enum Pass {
     Hud,
     /// The PSP or PS2 bloom's composite after the HUD, drawn by the caller.
     BloomComposite,
+    /// A stereo frame's last pass, drawn by the caller: the eyes laid into the output.
+    EyeOutput(crate::stereo::Output),
 }
 
 /// A [`Pass`] without its data, what a site asks [`FramePlan::step`] for.
@@ -161,6 +168,7 @@ pub(super) enum PassKind {
     SplitBlur,
     Hud,
     BloomComposite,
+    EyeOutput,
 }
 
 impl Pass {
@@ -182,6 +190,7 @@ impl Pass {
             Self::SplitBlur => PassKind::SplitBlur,
             Self::Hud => PassKind::Hud,
             Self::BloomComposite => PassKind::BloomComposite,
+            Self::EyeOutput(_) => PassKind::EyeOutput,
         }
     }
 
@@ -203,6 +212,7 @@ impl Pass {
             Self::ProbeBlend => vec![ProbeMaps],
             Self::Glass(view) | Self::View(view) => view.writes.clone(),
             Self::Post(PostChain::Bloom) | Self::SplitBloom => vec![BloomLanes],
+            Self::EyeOutput(_) => vec![Output],
             Self::Post(_)
             | Self::SplitPost(_)
             | Self::MotionBlur
@@ -225,7 +235,7 @@ impl Pass {
             Self::MotionBlur | Self::SplitBlur => vec![Scene, Velocity, Depth],
             Self::BloomComposite => vec![BloomLanes],
             Self::OverScene => vec![Depth],
-            Self::PhotoFx => vec![Scene],
+            Self::PhotoFx | Self::EyeOutput(_) => vec![Scene],
             Self::PortalView
             | Self::ShadowMaps { .. }
             | Self::AdvertCards
@@ -237,7 +247,7 @@ impl Pass {
 
     /// Whether the caller draws this pass after the race's own.
     fn caller_draws(&self) -> bool {
-        matches!(self, Self::Hud | Self::BloomComposite)
+        matches!(self, Self::Hud | Self::BloomComposite | Self::EyeOutput(_))
     }
 }
 
@@ -308,6 +318,12 @@ pub(super) struct FramePlan {
     pub(super) before: Steps,
     pub(super) views: Vec<Steps>,
     pub(super) after: Steps,
+    /// In a stereo plan, the targets `before` writes and both eyes read (a mod's portal view).
+    pub(super) shared: Vec<TargetId>,
+    /// In a stereo plan, the targets both eyes write and read through one allocation, in order:
+    /// each eye rewrites it before it reads it, so neither reads the other's (ADR-0129
+    /// decision 3).
+    pub(super) reused: Vec<TargetId>,
 }
 
 /// The plan of a frame of one view (a whole picture, a window or a portal), in the order its
@@ -396,7 +412,11 @@ fn caller_passes(composite: bool, under_hud: bool) -> Vec<Pass> {
 /// Adds `target` to `targets` once.
 fn declare(targets: &mut Vec<TargetDesc>, id: TargetId, size: Option<(u32, u32)>) {
     if !targets.iter().any(|target| target.id == id) {
-        targets.push(TargetDesc { id, size });
+        targets.push(TargetDesc {
+            id,
+            size,
+            eye: None,
+        });
     }
 }
 
@@ -519,6 +539,8 @@ impl FramePlan {
             before: Steps::new(before),
             views: views.into_iter().map(Steps::new).collect(),
             after: Steps::new(after),
+            shared: Vec::new(),
+            reused: Vec::new(),
         };
         debug_assert!(
             plan.declares_its_targets(),
@@ -726,6 +748,9 @@ impl Scene {
         plan_frame(&self.frame_facts(race, viewport, settings, motion_blur))
     }
 }
+
+mod stereo;
+pub(super) use stereo::plan_stereo;
 
 #[cfg(test)]
 mod tests;

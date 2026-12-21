@@ -754,6 +754,7 @@ impl Stage {
         });
         crate::texture_cache::report_load();
         Ok(Box::new(RaceStage {
+            stereo: Default::default(),
             scene: Some(scene),
             race,
             keeper,

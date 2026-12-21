@@ -311,4 +311,5 @@ pub const LOOKS: &Looks = &Looks {
     wo_composite: Rule::UNREAD,
     sky_brightness: Rule::UNREAD,
     reduced_bloom: false,
+    stereo: None,
 };

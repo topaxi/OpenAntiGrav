@@ -71,6 +71,9 @@ pub(super) struct Viewpoints {
     /// The camera through a portal pair while the secondary view draws, over every other
     /// camera. Set through `&Race`, so a [`Cell`].
     portal: Cell<Option<Mat4>>,
+    /// The stereo eye being drawn, applied over whichever camera is live; `None` draws mono.
+    /// Set through `&Race`, so a [`Cell`].
+    eye: Cell<Option<crate::stereo::Eye>>,
     /// Indexed by slot. Slot 0 stays `None`: the player's camera is
     /// `RaceView::camera`.
     cams: [Option<Cam>; MAX_SHIPS],
@@ -98,6 +101,22 @@ impl Viewpoints {
     /// See [`Race::set_portal_camera`](crate::Race::set_portal_camera).
     pub(super) fn set_portal(&self, view: Option<Mat4>) {
         self.portal.set(view);
+    }
+
+    /// `view` as the stereo eye being drawn sees it, `view` itself in mono.
+    pub(super) fn eye_view(&self, view: Mat4) -> Mat4 {
+        match self.eye.get() {
+            Some(eye) => eye.view(view),
+            None => view,
+        }
+    }
+
+    /// `projection` as the stereo eye being drawn sees it, `projection` itself in mono.
+    pub(super) fn eye_projection(&self, projection: Mat4) -> Mat4 {
+        match self.eye.get() {
+            Some(eye) => eye.projection(projection),
+            None => projection,
+        }
     }
 
     /// Whether the view being drawn is the one through a portal pair: the world at the
@@ -618,6 +637,14 @@ impl RaceView {
             .iter()
             .flatten()
             .map(|cam| cam.current.inverse().w_axis.truncate())
+    }
+
+    /// Draws the next views as stereo eye `eye` sees them: [`Self::view`] and
+    /// [`Self::projection`] offset by the eye's law ([`crate::stereo::Eye`]). **Put back with
+    /// `None`** once the eyes are drawn, as [`Self::reset_viewpoint`] is: the HUD's reticle and
+    /// the listener mean the mono camera.
+    pub fn set_eye(&self, eye: Option<crate::stereo::Eye>) {
+        self.viewpoints.eye.set(eye);
     }
 
     /// The player's own view again. See [`Self::set_viewpoint`].

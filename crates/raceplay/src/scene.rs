@@ -47,6 +47,7 @@ mod shine;
 mod split_blur;
 mod split_exposure;
 mod split_record;
+mod stereo;
 pub use split_record::Recording;
 mod ship_debris;
 mod velocity_gate;
@@ -535,6 +536,9 @@ pub struct Scene {
     /// The history the draw in progress reads and writes: the window's, set by
     /// [`Scene::render_window`] and put back to 0 after.
     history: std::cell::Cell<usize>,
+    /// The stereo eye being drawn ([`Scene::render_stereo`]), `None` in mono: picks HD's
+    /// exposure lane.
+    stereo_eye: std::cell::Cell<Option<crate::stereo::Side>>,
     /// Whether the split-screen seats' histories hold a frame the last split drew, so the
     /// first single-view frame after it forgets them ([`Scene::retire_split_histories`]).
     split_live: std::cell::Cell<bool>,
@@ -1314,6 +1318,7 @@ impl Scene {
                 .map(|_| motion::History::default())
                 .collect(),
             history: std::cell::Cell::new(0),
+            stereo_eye: std::cell::Cell::new(None),
             split_live: std::cell::Cell::new(false),
             split_blur_reads: std::cell::Cell::new(false),
             split_views: std::cell::RefCell::default(),

@@ -328,12 +328,11 @@ impl Chain {
         size: (u32, u32),
         params: Params,
     ) -> Result<Self> {
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("omega tonemap"),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!(concat!(env!("OUT_DIR"), "/omega_tonemap.wgsl")).into(),
-            ),
-        });
+        let shader = crate::pass::shader(
+            device,
+            "omega tonemap",
+            include_str!(concat!(env!("OUT_DIR"), "/omega_tonemap.wgsl")),
+        );
         let both = wgpu::ShaderStages::FRAGMENT | wgpu::ShaderStages::COMPUTE;
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("omega tonemap"),

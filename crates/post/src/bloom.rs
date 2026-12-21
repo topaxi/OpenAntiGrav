@@ -461,12 +461,11 @@ impl Bloom {
     /// Propagates a scratch buffer that will not allocate.
     pub fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Result<Self> {
         let format = format.remove_srgb_suffix();
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("bloom"),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!(concat!(env!("OUT_DIR"), "/bloom.wgsl")).into(),
-            ),
-        });
+        let shader = crate::pass::shader(
+            device,
+            "bloom",
+            include_str!(concat!(env!("OUT_DIR"), "/bloom.wgsl")),
+        );
 
         let layout = super::fullscreen_layout(device, "bloom");
 

@@ -520,6 +520,9 @@ pub struct Chain {
     sized: Sized,
     /// Each split seat's adaptation, built when a split first draws it. See `lanes.rs`.
     seats: crate::seat_lanes::SeatLanes<Lane>,
+    /// The right stereo eye's adaptation, built when stereo first draws it
+    /// ([`Self::run_eye`]); the left eye's is the window's.
+    right_eye: std::cell::RefCell<Option<Lane>>,
     /// The luma every adaptation pass writes, in place of the lerp. See [`Self::pin_adapted`].
     pinned: Option<f32>,
     /// What the four uniform buffers last held, so a frame that moved nothing writes nothing.
@@ -546,12 +549,11 @@ impl Chain {
         params: Params,
         glow: Glow,
     ) -> Result<Self> {
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("hd bloom"),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!(concat!(env!("OUT_DIR"), "/hd_bloom.wgsl")).into(),
-            ),
-        });
+        let shader = crate::pass::shader(
+            device,
+            "hd bloom",
+            include_str!(concat!(env!("OUT_DIR"), "/hd_bloom.wgsl")),
+        );
         // The fullscreen triple at 0..2, then the two extra source textures
         // this pass alone reads - so it composes the entries rather than
         // calling `fullscreen_layout`, which stops at binding 2.
@@ -683,6 +685,7 @@ impl Chain {
             sampler,
             sized,
             seats: crate::seat_lanes::SeatLanes::default(),
+            right_eye: std::cell::RefCell::new(None),
             pinned: None,
             written: std::cell::Cell::new(None),
             zoom,
@@ -766,6 +769,11 @@ impl Chain {
         // The window's adaptation is the picture's, not the targets': it is kept, so a
         // reallocation does not seed it again from one frame.
         let adaptation = self.sized.window.adaptation();
+        let right_eye = self
+            .right_eye
+            .get_mut()
+            .take()
+            .map(|lane| lane.adaptation());
         self.sized = Self::sized(
             device,
             &self.layout,
@@ -784,6 +792,15 @@ impl Chain {
         // levels.
         self.written.set(None);
         self.seats.clear();
+        *self.right_eye.get_mut() = right_eye.map(|kept| {
+            Lane::new(
+                device,
+                &self.layout,
+                &self.sampler,
+                &self.sized.inputs,
+                Some(kept),
+            )
+        });
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1001,15 +1018,54 @@ impl Chain {
             encoder,
             view,
             &self.sized.window,
-            Placement {
-                source: (0, 0),
-                dest: origin,
-                viewport,
-                reference: viewport,
-                reach: (1.0, 1.0),
-                load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-                zoom: true,
-            },
+            Placement::whole(origin, viewport),
+            timestamps,
+        );
+    }
+
+    /// Builds the right stereo eye's adaptation lane, unless it is built: before the first
+    /// [`Self::run_eye`] for the right eye.
+    pub fn prepare_right_eye(&self, device: &wgpu::Device) {
+        let mut lane = self.right_eye.borrow_mut();
+        if lane.is_none() {
+            *lane = Some(Lane::new(
+                device,
+                &self.layout,
+                &self.sampler,
+                &self.sized.inputs,
+                None,
+            ));
+        }
+    }
+
+    /// [`Self::run`] for a stereo eye: the left eye adapts in the window's lane, the right
+    /// in one of its own ([`Self::prepare_right_eye`]), so each eye keeps its exposure from
+    /// frame to frame and neither steps the other's (ADR-0129 decision 2). Call it once per eye
+    /// per frame, each with its own submission, as [`Self::run_view`] is.
+    pub fn run_eye(
+        &self,
+        queue: &dyn oag_gpu::writes::Writes,
+        encoder: &mut wgpu::CommandEncoder,
+        view: &wgpu::TextureView,
+        (origin, viewport): ((f32, f32), (u32, u32)),
+        right: bool,
+        timestamps: Option<ChainTimestamps<'_>>,
+    ) {
+        let lane = self.right_eye.borrow();
+        let lane = match lane.as_ref() {
+            Some(lane) if right => lane,
+            _ => {
+                debug_assert!(!right, "the right eye's lane is prepared before it runs");
+                self.run(queue, encoder, view, origin, viewport, timestamps);
+                return;
+            }
+        };
+        self.run_placed(
+            queue,
+            encoder,
+            view,
+            lane,
+            Placement::whole(origin, viewport),
             timestamps,
         );
     }
@@ -1284,6 +1340,22 @@ struct Placement {
     load: wgpu::LoadOp<wgpu::Color>,
     /// Whether the zoom streak draws. A split's views draw none.
     zoom: bool,
+}
+
+impl Placement {
+    /// A whole picture: its rectangle at `origin` of the frame, every bit the chain ever drew,
+    /// clearing the frame and drawing the zoom streak.
+    fn whole(origin: (f32, f32), viewport: (u32, u32)) -> Self {
+        Self {
+            source: (0, 0),
+            dest: origin,
+            viewport,
+            reference: viewport,
+            reach: (1.0, 1.0),
+            load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+            zoom: true,
+        }
+    }
 }
 
 /// One pass's bindings: its source, the adapted-luminance state, the blurred bloom, the

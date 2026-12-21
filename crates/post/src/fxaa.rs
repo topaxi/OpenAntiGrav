@@ -117,12 +117,11 @@ impl Fxaa {
     /// Propagates a shader that will not compile, which is a build-time
     /// mistake rather than anything a player can cause.
     pub fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Result<Self> {
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("fxaa"),
-            source: wgpu::ShaderSource::Wgsl(
-                include_str!(concat!(env!("OUT_DIR"), "/fxaa.wgsl")).into(),
-            ),
-        });
+        let shader = crate::pass::shader(
+            device,
+            "fxaa",
+            include_str!(concat!(env!("OUT_DIR"), "/fxaa.wgsl")),
+        );
 
         let layout = super::fullscreen_layout(device, "fxaa");
 
@@ -144,31 +143,14 @@ impl Fxaa {
             immediate_size: 0,
         });
         let target_format = format.remove_srgb_suffix();
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("fxaa"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                buffers: &[],
-                compilation_options: Default::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: target_format,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: oag_gpu::driver_cache::handle(device).as_ref(),
-        });
+        let pipeline = crate::pass::fullscreen_pipeline(
+            device,
+            &shader,
+            &pipeline_layout,
+            "fxaa",
+            "fs_main",
+            crate::pass::replacing(target_format),
+        );
 
         let constants = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("fxaa constants"),
