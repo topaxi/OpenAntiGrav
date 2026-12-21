@@ -397,7 +397,7 @@ never shown by the clip. The load report says `zone: ...trackZone.rcsmodel is
 this circuit's Zone model`. The Omega Collection's Zone models are passed over
 (their racing is out of scope), and so is a title with no such file.
 
-**The cube field stays hidden (2026-12-21, confidence 80).** Census of `zonefc07_cube_animation_1` over
+**The cube field stays hidden (2026-12-21, confidence 88).** Census of `zonefc07_cube_animation_1` over
 the ten native `trackZone` models, a submesh counted hidden when its node or an ancestor is hidden at bind,
 and shown when a visibility key of its own track or an ancestor's would show it:
 
@@ -417,8 +417,8 @@ and shown when a visibility key of its own track or an ancestor's would show it:
 (Altima's 2,302 hidden "at bind" in the earlier census counted the node's own value; 2,392 includes
 inherited hiding.) Nothing else shows them: an `animationTrigger` only retimes clip tracks, no mesh-name
 flag in `Environment_Load` names them, and no writer of the visibility bits but the animator was found
-([track-animation.md](../ghidra/functions/vita-2048-eu-v104/track-animation.md)). What is not traced is the
-draw that tests the bit. **Tower is the one circuit whose cubes animate by visibility**: 100 of its visible
+([track-animation.md](../ghidra/functions/vita-2048-eu-v104/track-animation.md)). The track draw skips a mesh whose bit is
+clear (`FUN_8101bc7a`, `0x8101ca6c`). **Tower is the one circuit whose cubes animate by visibility**: 100 of its visible
 cube nodes carry their own visibility channel with both values, blinking on the 13.3 s clip (on the race
 clock, unless an `animationTrigger` claims them). On every circuit the visible cubes' colour follows the
 stage, with no clock ([zone-paint.md](../ghidra/functions/vita-2048-eu-v104/zone-paint.md), "The cube

@@ -18,8 +18,8 @@ Ranked by how much a player would notice. Each has an estimate, not a measuremen
 
 1. **Pixel cube field: `zonefc07_cube_animation_1`.** Read 2026-12-21 (`docs/formats/2048-animation.md`,
    "A Zone race"; `docs/ghidra/functions/vita-2048-eu-v104/track-animation.md`): the hidden ones (Altima
-   2,392 with inheritance) **stay hidden in the original too** (confidence 80; the draw that tests the
-   animator's bit is not traced). Ready to wire, two parts:
+   2,392 with inheritance) **stay hidden in the original too** (confidence 88: the track draw skips a mesh
+   whose animator bit is clear, `0x8101ca6c`). Ready to wire, two parts:
    - **The visible cubes' colour** (Sol 1,056, Tower 1,832, a few dozen to a hundred elsewhere): the
      fragment samples engine texture `Zone_CubeAnim_GradientTex_1`, a three-stop ramp of the stage's
      `Cube Animation Colour 1.Gradient 1..3`, at a `VertexColour1` coordinate, plus
@@ -46,6 +46,12 @@ Ranked by how much a player would notice. Each has an estimate, not a measuremen
    (confidence 85; it loads for Elimination and Speed Lap events only, `track-animation.md`, "The pit bots
    never load in a Zone event"). Nothing to wire for Zone.
 7. **`zonefc06_lambert_emissive_scalar_1/2/3`** (`Zone_WindowGradient`): static or time-driven, unread. Low.
+10. **Race-start `ZONE_Wave` and wave.** Read 2026-12-21 (confidence 75,
+   `docs/ghidra/functions/vita-2048-eu-v104/zone-paint.md`, "The race start"): the original posts
+   `ZONE_Wave` and runs a wave from stage 0 to the grid's stage 1 at the start; ours does neither. Its timing
+   is not measured: on a boot's first Zone race the wave takes 9.9 s of real time, on a later one it may snap
+   in a frame, and whether the cue is heard under the loading card is unread. Where on our tick line it runs
+   is a choice. Ready to wire, low to medium (one cue, one wave at the start).
 8. **Speed streaks and contact sparks** beside the craft: unread, not a material. Low; not measurable on a still.
 9. **EQ `.fft` sidecar**: the track's 12 bands, with the analyser standing in. Moves differently, not absent. Low.
 

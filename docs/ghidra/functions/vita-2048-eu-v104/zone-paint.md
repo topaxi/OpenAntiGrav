@@ -74,9 +74,11 @@ The front's clock is real time: `dt` is the process clock (`FUN_812e7d54`, micro
 minus a function-static stamp `0x816c765c`, set the first time the block runs in a boot and updated only
 while `r <= 5000`. Nothing resets the stamp. Consequences, read, not run:
 
-- On the **first race of a boot** the start wave takes its 9.9 seconds of real time. The live reading puts the
-  stage at `1` by the time the grid is shown, so it ran under the loading card.
-- On **any later race** the stamp is as old as the end of the last front in the previous race, and
+- On the **first Zone race of a boot** (the per-frame call is gated on the Zone flag `0x816a4d80`, so only a
+  Zone environment advances the stamp) the start wave takes its 9.9 seconds of real time; whether it finishes
+  before the grid is shown is not read. The one live reading of the start (Altima, after a Retry, so not a
+  boot's first Zone race) had stage `1` by the grid, which fits either branch below.
+- On **any later Zone race** the stamp is as old as the end of the last front in the previous race, and
   `Zone_ResetStageState` has set `r = 0`, so the first frame's integration step is minutes long. If
   `hud+0x634` already reads `1` on that frame, the wave ends one frame after it starts: the cue posts and the
   picture snaps to stage 1. If it reads `0` first, that step only carries `r` past `5000` and refreshes the

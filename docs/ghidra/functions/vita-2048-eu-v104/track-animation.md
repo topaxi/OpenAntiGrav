@@ -7,15 +7,15 @@ on [2048-animation.md](../../../formats/2048-animation.md) and
 
 | Address | Name | Confidence | What it does |
 | --- | --- | --- | --- |
-| `0x8102f0a2` | `TrackAnim_Load` | 85 | Loads `\track.rcsskeleton` and `track.rcsanimclip`, or `\trackZone.rcsskeleton` and `trackZone.rcsanimclip` when both `0x816a4d80` and `0x816a4d84` are set, builds the circuit's animator (`0x816a3ef8`, output `0x816a3f04`), and fills one `f32` per clip track at `0x816a3efc` (count `0x816a3f00`) with `-1.0` |
+| `0x8102f0a2` | `TrackAnim_Load` | 85 | Loads `\track.rcsskeleton` and `track.rcsanimclip`, or `\trackZone.rcsskeleton` and `trackZone.rcsanimclip` when both `0x816a4d80` and `0x816a4d84` are set, builds the circuit's animator (`0x816a3f04`, its skeleton at `+4` = `0x816a3f08`) and its heap `AnimationOutput` (`0x816a3ef8`, the mesh visibility mask at `+8`), and fills one `f32` per clip track at `0x816a3efc` (count `0x816a3f00`) with `-1.0` |
 | `0x8102ec74` | `TrackAnim_ResetTrackTimes` | 80 | Writes `-1.0` into every per-track time |
 | `0x812fd44e` | `Animator_DoSimpleAnimation` | 90 | `(animator, times, output, passes)`: pass bit 1 samples the clip (`0x812fc59a`), bit 2 computes visibility (`0x812fbfbe`), bit 4 a third pass (`0x812fbbd6`, unread). Its own error string: `"AnimationOutput object doesn't match with Animator, failed to DoSimpleAnimation."` |
-| `0x812fbfbe` | `Animator_ComputeVisibility` | 90 | Per node: its visibility channel sampled at its track's time if the clip has one, else the skeleton's bind value; then hidden inherits down the hierarchy; then one bit per mesh in the output. Error string `"ERROR: Failed to ComputeVisibility, found unmatched AnimationOutput."` |
+| `0x812fbfbe` | `Animator_ComputeVisibility` | 90 | Per node: its visibility channel sampled at its track's time if the clip has one, else the skeleton's bind value; then hidden inherits down the hierarchy; then one bit per mesh in the output's mask (`+8`), and `+0x11` set. Error string `"ERROR: Failed to ComputeVisibility, found unmatched AnimationOutput."` |
 | `0x813e5b88` | `AnimationTrigger_Create` | 85 | Allocates a `0x300`-byte object with vtable `0x815149e0` and the tag `"System/Render/AnimationTrigger_Importer.cpp"`; clears the track list, `+0xe8 = 0`, `+0x2f0 = 1` |
 | `0x81268d6e` | `AnimationTrigger_Import` | 75 | Reads a 40-byte payload: `f32` radius (kept squared at `+0xe4`), a byte at `+4` (kept at `+0x2f0`), and up to eight node ids from `+8`; collects the clip tracks of those nodes and their descendants |
 | `0x81268cfc` | `AnimationTrigger_CollectTracks` | 75 | Recursive: appends to `+0xec..` (count `+0x2ec`) the track index of a node and of every child |
 | `0x81268e00` | `AnimationTrigger_Update` | 80 | The vtable's `+0xc`. Writes its clock `+0xc0` into each collected track's time; until triggered, tests each craft's distance squared against the radius and latches `+0xe8` (with `+0x2f0` set, only a craft whose `+0x58dc` is 0 counts); once latched, `+0xc0 += dt` |
-| `0x81040d98` | `StartGrid_LoadPitBots` | 80 | `(link, circuit path, sp)`: loads `\trackpart_startgridanims.rcsmodel`, or `_SP` when `sp`, with its `.rcsskeleton` and `.rcsanimclip`, builds its own animator (`0x816c423c`), and links it into the scene |
+| `0x81040d98` | `StartGrid_LoadPitBots` | 80 | `(link, circuit path, sp)`: loads `\trackpart_startgridanims.rcsmodel`, or `_SP` when `sp`, with its `.rcsskeleton` and `.rcsanimclip`, builds its own animator (`0x816c4240`) and output (`0x816c423c`), and links it into the scene |
 | `0x8121e4a8` | `TrackAudio_LoadEmitters` | 75 | Reads `%s\track.audio`: per record a node id, an `f32` (kept at emitter `+0x40`, `0.3` times it at `+0x44`), 8 bytes and a 16-byte cue name; finds the node's index in the circuit's skeleton and posts the cue on an emitter |
 
 ## Each frame
@@ -44,9 +44,13 @@ its own value and every ancestor's are set; the result is one bit per mesh (`out
 visibility reading of [2048-animation.md](../../../formats/2048-animation.md) to 88: it is now read out of
 the executable.
 
-Neither the trigger code nor the other reader of the animator's output (`TrackAudio_LoadEmitters`) writes a
-visibility bit. Which draw tests the bit is not traced (the next read is `FUN_8101bc7a` after
-`0x8101bf1e`); nothing found writes it but this function.
+**The track draw honours the mask** (confidence 88). In `FUN_8101bc7a`, `FUN_812fb1ec(output, 1)`
+(`0x8101c9b6`) returns the mask at `output + 8` once `+0x11` is set, and the loop over the model's mesh
+objects (count `model + 0x28`) skips one whose bit is clear (`0x8101ca6c`..`0x8101ca7c`: `byte[i >> 3] &
+1 << (i & 7)`, else on to the next mesh) before it looks at the vertex class. The output's other readers
+(`FUN_813b21c0`, `0x813b289c`, `0x813b32ac`, `0x813b3990`, `0x813b3fb0`, `0x813b53f8`, `0x813b6b74`,
+`0x813b7fc4`, `FUN_8121f5d4`) take its matrix table (`FUN_812fb1ec(output, 0)`), not the mask; whether one of
+them draws a mesh the mask hides is not read. No writer of the mask but `Animator_ComputeVisibility` was found.
 
 ## The pit bots never load in a Zone event
 

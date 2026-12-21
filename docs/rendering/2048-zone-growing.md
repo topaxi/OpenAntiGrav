@@ -88,15 +88,15 @@ original by ear.
 current stage to `0` (`Zone_ResetStageState`, `0x81043524`), and the grid at zone 0 shows stage 1
 ([2048-zone-frame.md](2048-zone-frame.md)). So the first `Zone_UpdateStage` that finds the HUD's stage word
 at `1` starts a wave and posts `ZONE_Wave`; the shown stage becomes `1` only when that wave passes 5,000
-units. The front's clock is real time with a stamp nothing resets, so on a boot's first race the wave runs
-its 9.9 s (the live reading puts stage 1 on screen by the grid, so under the loading card), and on a later
-race it may end one frame after it starts. Details and the live watch list:
+units. The front's clock is real time with a stamp nothing resets, so on a boot's first Zone race the wave
+runs its 9.9 s, and on a later one it may end one frame after it starts. The one live start (after a Retry)
+had stage 1 by the grid; whether a first race's wave finishes before the grid is shown is not read. Details and the live watch list:
 [zone-paint.md](../ghidra/functions/vita-2048-eu-v104/zone-paint.md), "The race start". Ours posts none and
-draws none. Ready to wire: a `Cue::ZoneWave` on the race's first tick, with a wave from stage 0 to the
-grid's stage that has finished before the grid is shown; unread: whether the original's cue is heard under
-the loading card.
+draws none. Read and ready to wire: a `ZONE_Wave` post and a wave from stage 0 to the grid's stage at the race's
+start. When on our tick line it runs (under the loading card or on the grid) would be **chosen, not
+measured**; unread: whether the original's cue is heard under the loading card.
 
-**The zone step after a wave** (the "unread" above): a five-second step during a wave's last 5.5 s is
+**The zone step after a wave** (read 2026-12-21): a five-second step during a wave's last 5.5 s is
 absorbed without a pulse, and the step at 10 s, after the wave ends at 9.95 s, starts one (confidence 75,
 same page). Ours does the same.
 
@@ -149,10 +149,11 @@ fragment adds `lit * (y * b)^2` times the fog's clear fraction.
 
 **Ours still runs the chosen values** (this lane measures, it does not wire): `P.y = r`, a half width of
 100, `P.w = 0.005`, and an amplitude of `20` times the pulse's `strength`, falling the same way through a
-wave. What wiring the read changes, at a fin's far edge (`y = 0`) at the tent's peak (`b = 1`), 200 units out,
-lift `10` (Altima): a pulse's first frame stands the original's fin `50 * 0.005 * 200 - 10 = 40` units and
-ours `20 * 0.005 * 200 - 10 = 10`; through a wave the original's stays at `40` while ours falls with
-`strength`, and the original's tent sits 100 units nearer the craft than ours.
+wave. What wiring the read changes, with
+lift `10` (Altima), one state checked through both laws, `r = 300` (strength `0.7`), at the far edge
+(`y = 0`) of a fin at its tent's peak (`b = 1`): the original's peak is at `d = 200`, where a pulse stands
+it `50 * 0.7 * 0.005 * 200 - 10 = 25` units and a wave `50 * 0.005 * 200 - 10 = 40`; ours peaks at
+`d = 300`, standing `20 * 0.7 * 0.005 * 300 - 10 = 11` for both.
 
 Checked against Omega: **checked, applies, not wired.** Omega's executable carries the uniform name
 `zoneFinDisplaceParams` (`eboot.bin`, file offset `0x82fb01`, one string) and its own `Environment_Load` page lists the
