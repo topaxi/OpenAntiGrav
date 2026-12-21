@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-12-21
-summary: "ADR-0123 steps 1a to 4, Model-holds-Materials and 5a (one FramePlan per frame, mono) landed; HUD through the plan and Deck/S24 frame time owed"
+summary: "ADR-0123 steps 1a to 4, Model-holds-Materials, 5a (one plan per frame) and 5b (two eyes) landed; HUD through the plan and Deck/S24 frame time owed"
 categories: [rendering, tooling]
 kind: debt
 ---
@@ -19,6 +19,14 @@ The decision, the sketch and the proof rules are in
   2026-12-21, below). Step 5 is accepted with stereo 3D as its milestone (ADR-0129); its lane 5a
   landed (below, "5a, checkpoint" and "5a, one plan per frame"). Steps 6 to 8 wait for a second
   backend.
+- **5b, two eyes (2026-12-21)**, branch `stereo-5b`: `plan_stereo` holds two eye views in one
+  `FramePlan` (each eye's own reflection, behind glass and scene; the portal view shared, the
+  only target the plan says so for, `FramePlan::eyes_keep_apart`), and `Scene::render_stereo`
+  records and submits each eye apart. HD only, anaglyph only, `OAG_STEREO=anaglyph`
+  (`docs/rendering/stereo.md`, "Wired"). Mono proof as 5a's (pass log, AE, hashes, five titles
+  plus a split, old against old and old against new). Left for 5c and later: a temporal upscaler
+  per eye, per-eye framebuffers in the window (it lays the eyes before one resolve), packed
+  outputs and the menu rows; the HUD still decides its own order outside the plan, as in 5a.
 - **What remains of 5a**: `oag-game`'s HUD and bloom composite do not read the plan (the plan
   orders them, Pure's composite before the HUD, but the three caller sites in
   `crates/game/src/app/session/` and `race_capture.rs` still decide for themselves; reading it needs
