@@ -23,7 +23,7 @@ use oag_mesh::mesh::Model;
 use oag_mesh::orbit::Orbit;
 use oag_mesh_render::mesh_render::Anisotropy;
 
-use crate::preview::Preview;
+use crate::preview::{Pose, Preview};
 
 /// A race's HUD models, built for the GPU.
 pub struct Medals {
@@ -95,42 +95,28 @@ impl Medals {
             let medal = DETONATOR_MEDAL_WIDGETS
                 .iter()
                 .any(|(_, name)| *name == widget.name);
-            if medal {
-                let orbit = Orbit {
+            let pose = if medal {
+                Pose::Orbit(Orbit {
                     yaw: widget.rotation[1],
                     pitch: widget.rotation[0],
                     ..Orbit::default()
-                };
-                preview.draw(
-                    device,
-                    queue,
-                    encoder,
-                    view,
-                    viewport,
-                    target_size,
-                    space,
-                    rect,
-                    orbit,
-                    seconds,
-                );
+                })
             } else {
                 let (view_projection, model_matrix) = posed(widget, rect);
-                preview.draw_posed_in_rect(
-                    device,
-                    queue,
-                    encoder,
-                    view,
-                    &crate::preview::PosedInRect {
-                        viewport,
-                        target_size,
-                        space,
-                        rect,
-                        view_projection,
-                        model_matrix,
-                        seconds,
-                    },
-                );
-            }
+                Pose::Matrices(view_projection, model_matrix)
+            };
+            preview.draw(
+                device,
+                queue,
+                encoder,
+                view,
+                viewport,
+                target_size,
+                space,
+                rect,
+                pose,
+                seconds,
+            );
         }
     }
 }

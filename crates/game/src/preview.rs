@@ -839,17 +839,19 @@ pub fn pixel_rect(
     (left, top, (right - left).max(1.0), (bottom - top).max(1.0))
 }
 
-/// Where and how [`Preview::draw_posed_in_rect`] draws: the target's viewport and size, the
-/// layout space, the rectangle in it, the camera and pose, and the animation clock.
+/// How [`Preview::draw`] sees its model: framed by the orbit camera, or through a camera and
+/// pose the caller built.
 #[derive(Debug, Clone, Copy)]
-pub struct PosedInRect {
-    pub viewport: (f32, f32, f32, f32),
-    pub target_size: (u32, u32),
-    pub space: Space,
-    pub rect: [f32; 4],
-    pub view_projection: Mat4,
-    pub model_matrix: Mat4,
-    pub seconds: f32,
+pub enum Pose {
+    Orbit(Orbit),
+    /// `(view_projection, model_matrix)`.
+    Matrices(Mat4, Mat4),
+}
+
+impl From<Orbit> for Pose {
+    fn from(orbit: Orbit) -> Self {
+        Self::Orbit(orbit)
+    }
 }
 
 impl Preview {
@@ -1043,8 +1045,9 @@ impl Preview {
     /// `viewport` is the aspect rectangle the UI is drawn into and
     /// `target_size` is `view`'s own full size - the two differ on a
     /// pillarboxed window, and the depth attachment has to match the latter
-    /// or the pass is invalid. `orbit` frames the model the asset viewer's
-    /// way, and `seconds` places its authored texture and node animations.
+    /// or the pass is invalid. `pose` frames the model the asset viewer's
+    /// way (an [`Orbit`]) or through the caller's own matrices ([`Pose`]), and
+    /// `seconds` places its authored texture and node animations.
     #[allow(clippy::too_many_arguments)]
     pub fn draw(
         &mut self,
@@ -1056,7 +1059,7 @@ impl Preview {
         target_size: (u32, u32),
         space: Space,
         rect: [f32; 4],
-        orbit: Orbit,
+        pose: impl Into<Pose>,
         seconds: f32,
     ) {
         if self.model.vertices.is_empty() || self.model.indices.is_empty() {
@@ -1075,59 +1078,20 @@ impl Preview {
             return;
         }
 
-        write_uniforms(
-            queue,
-            &self.uniform_buffer,
-            &self.model,
-            width / height,
-            orbit,
-        );
-        self.shine_posed = false;
-        self.render(
-            device,
-            queue,
-            encoder,
-            view,
-            target_size,
-            seconds,
-            (x, y, width, height),
-            (x0, y0, x1, y1),
-        );
-    }
-
-    /// [`Self::draw`] under a camera the caller built rather than the orbit: the model in
-    /// `posed.rect` of `posed.space`, posed by `posed.model_matrix` and seen through
-    /// `posed.view_projection`.
-    pub fn draw_posed_in_rect(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        encoder: &mut wgpu::CommandEncoder,
-        view: &wgpu::TextureView,
-        posed: &PosedInRect,
-    ) {
-        let PosedInRect {
-            viewport,
-            target_size,
-            space,
-            rect,
-            view_projection,
-            model_matrix,
-            seconds,
-        } = *posed;
-        if self.model.vertices.is_empty() || self.model.indices.is_empty() {
-            return;
+        match pose.into() {
+            Pose::Orbit(orbit) => {
+                write_uniforms(
+                    queue,
+                    &self.uniform_buffer,
+                    &self.model,
+                    width / height,
+                    orbit,
+                );
+            }
+            Pose::Matrices(view_projection, model_matrix) => {
+                write_uniforms_raw(queue, &self.uniform_buffer, view_projection, model_matrix);
+            }
         }
-        let (x, y, width, height) = pixel_rect(space, viewport, rect);
-        let (max_w, max_h) = (target_size.0 as f32, target_size.1 as f32);
-        let x0 = x.clamp(0.0, max_w);
-        let y0 = y.clamp(0.0, max_h);
-        let x1 = (x + width).clamp(0.0, max_w);
-        let y1 = (y + height).clamp(0.0, max_h);
-        if x1 - x0 < 1.0 || y1 - y0 < 1.0 {
-            return;
-        }
-        write_uniforms_raw(queue, &self.uniform_buffer, view_projection, model_matrix);
         self.shine_posed = false;
         self.render(
             device,
