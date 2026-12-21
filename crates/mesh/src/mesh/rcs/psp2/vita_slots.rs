@@ -348,6 +348,22 @@ pub(super) fn is_vita_unlit_emissive(material: &psp2::material::Material) -> boo
         || (lower.starts_with("videoscreen_") && lower.ends_with(".rcsmaterial"))
 }
 
+/// The families whose programs sample their sheet at coordinates they compute and cover by that
+/// sample's alpha: the flipbook and the five more the reader pins
+/// (`docs/formats/2048-material-params.md`, "The flags cover by their own alpha").
+fn samples_own_alpha(name: &str) -> bool {
+    let stem = name.rsplit('/').next().unwrap_or(name).to_ascii_lowercase();
+    super::glow::is_flipbook(name)
+        || matches!(
+            stem.trim_end_matches(".rcsmaterial"),
+            "fc08_effects_crowd"
+                | "hd_bombfire_bloomring"
+                | "hd_leachbeam_bloomring"
+                | "hd_missile_explosion_lightrays_glow"
+                | "cf_glow_tube"
+        )
+}
+
 #[cfg(test)]
 mod tests {
     use oag_rcs::rcsmaterial::name_hash;
@@ -403,20 +419,4 @@ mod tests {
         let other = material("diffuse_normal_specular_emmissive.rcsmaterial", &[]);
         assert_eq!(phong_spec_pow_exponent(&other), None);
     }
-}
-
-/// The families whose programs sample their sheet at coordinates they compute and cover by that
-/// sample's alpha: the flipbook and the five more the reader pins
-/// (`docs/formats/2048-material-params.md`, "The flags cover by their own alpha").
-fn samples_own_alpha(name: &str) -> bool {
-    let stem = name.rsplit('/').next().unwrap_or(name).to_ascii_lowercase();
-    super::glow::is_flipbook(name)
-        || matches!(
-            stem.trim_end_matches(".rcsmaterial"),
-            "fc08_effects_crowd"
-                | "hd_bombfire_bloomring"
-                | "hd_leachbeam_bloomring"
-                | "hd_missile_explosion_lightrays_glow"
-                | "cf_glow_tube"
-        )
 }

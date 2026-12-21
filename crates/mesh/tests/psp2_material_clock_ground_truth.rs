@@ -540,6 +540,7 @@ fn check_scroller(stem: &str, hexagon: bool) {
             hexagon
         );
     }
+    assert!(checked > 0, "{stem}: no draw scrolls");
 }
 
 #[test]
@@ -670,12 +671,17 @@ fn check_alpha_lane(entry: &str, stem: &str) {
     };
     let wanted: Vec<usize> = (0..decoded.submeshes.len())
         .filter(|&i| {
-            let m = decoded.submeshes[i].material.and_then(|m| decoded.materials.get(m));
+            let m = decoded.submeshes[i]
+                .material
+                .and_then(|m| decoded.materials.get(m));
             m.is_some_and(|m| stem_is(m, stem))
         })
         .collect();
     assert!(!wanted.is_empty(), "{stem} is not on {entry}");
-    let total: usize = wanted.iter().map(|&i| decoded.submeshes[i].positions.len()).sum();
+    let total: usize = wanted
+        .iter()
+        .map(|&i| decoded.submeshes[i].positions.len())
+        .sum();
     // Vertices are pushed in submesh order, one per position.
     let mut at = 0;
     let mut covered = 0;
@@ -733,7 +739,9 @@ fn altimas_crowd_bustles_on_the_clock() {
         return;
     };
     let read = |m: &oag_rcs::rcsmodel::psp2::material::Material, n: &str| {
-        m.param(oag_rcs::rcsmaterial::name_hash(n)).expect("authored")[0].to_bits()
+        m.param(oag_rcs::rcsmaterial::name_hash(n))
+            .expect("authored")[0]
+            .to_bits()
     };
     let wanted: Vec<_> = decoded
         .materials
@@ -754,9 +762,7 @@ fn altimas_crowd_bustles_on_the_clock() {
             continue;
         };
         let Surface::CrowdBustle {
-            uv_scale,
-            strength,
-            ..
+            uv_scale, strength, ..
         } = entry.surface
         else {
             continue;
