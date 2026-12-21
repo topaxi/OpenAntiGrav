@@ -19,8 +19,8 @@
 //! - **Sized like the scene**, and drawn over the same viewport rectangle.
 
 use crate::pipeline::{self, PassShape, desc::*};
-use oag_mesh::mesh::{Blend, BlendFactor};
 use oag_mesh::mesh::GpuVertex;
+use oag_mesh::mesh::{Blend, BlendFactor};
 
 /// The offset target's format: see the module doc.
 use oag_gpu::formats::DISTORTION_FORMAT as FORMAT;

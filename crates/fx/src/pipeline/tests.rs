@@ -30,7 +30,10 @@ fn only_the_lowering_creates_a_render_pipeline() {
         }
     }
     let mut found = Vec::new();
-    walk(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut found);
+    walk(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+        &mut found,
+    );
     assert_eq!(found, ["pipeline.rs"]);
 }
 
@@ -58,5 +61,8 @@ fn packed_lays_attributes_end_to_end() {
         (3, AttributeFormat::Float32),
         (5, AttributeFormat::Uint32x2),
     ]);
-    assert_eq!(attributes.map(|a| (a.location, a.offset)), [(0, 0), (3, 8), (5, 12)]);
+    assert_eq!(
+        attributes.map(|a| (a.location, a.offset)),
+        [(0, 0), (3, 8), (5, 12)]
+    );
 }

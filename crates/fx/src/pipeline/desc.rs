@@ -192,9 +192,14 @@ pub enum Stages {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BindingKind {
-    Uniform { min_size: Option<u64> },
+    Uniform {
+        min_size: Option<u64>,
+    },
     /// A 2D float texture.
-    Texture { filterable: bool, multisampled: bool },
+    Texture {
+        filterable: bool,
+        multisampled: bool,
+    },
     /// A filtering sampler.
     Sampler,
 }

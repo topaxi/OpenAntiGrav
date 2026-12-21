@@ -5,9 +5,9 @@
 //! it is attached. The 16 samples are `textureLoad`s in the vertex stage (sample 0
 //! under MSAA), so nothing is read back to the CPU and the GPU never stalls.
 
-use oag_mesh_render::mesh_render::linear_constants;
-use crate::pipeline::{self, PassShape, desc::*};
 use super::{Atlas, Placement, RINGS};
+use crate::pipeline::{self, PassShape, desc::*};
+use oag_mesh_render::mesh_render::linear_constants;
 use wgpu::util::DeviceExt;
 
 /// Bytes of the frame uniform: one `vec4` and ten rings of three `vec4`s.

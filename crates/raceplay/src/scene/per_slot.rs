@@ -150,7 +150,11 @@ pub(super) fn requested<'a>(
         targets,
         maps,
         model,
-        (mesh_render::lower_blend_state(exhaust::BLEND), mesh_render::Depth::Scene, receiver),
+        (
+            mesh_render::lower_blend_state(exhaust::BLEND),
+            mesh_render::Depth::Scene,
+            receiver,
+        ),
     )
 }
 

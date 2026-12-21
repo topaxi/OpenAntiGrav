@@ -1113,7 +1113,12 @@ impl Scene {
         let ship_debris = ship_debris::ShipDebrisDraws::build(&slots, scene_depth, zone_art)?;
         let shell = |l: &oag_livery::Livery| l.absorb_shell.clone();
         let never = mesh_render::ShadowReceiver::Never;
-        let absorb_shell = slots.drawables(shell, mesh_render::lower_blend_state(exhaust::BLEND), scene_depth, never)?;
+        let absorb_shell = slots.drawables(
+            shell,
+            mesh_render::lower_blend_state(exhaust::BLEND),
+            scene_depth,
+            never,
+        )?;
         // One per projectile slot - the Rocket's, the Mine's, the Bomb's,
         // the Cannon round's, the Plasma blast's and the Bomb blast's -
         // built the same way, see `weapon_models::build_all`. A laid mine's

@@ -10,10 +10,10 @@
 //! is not worth the merge risk while another lane is also touching
 //! `crates/render/src/`.
 
-use crate::pipeline::{self, PassShape, desc::*};
-use oag_mesh::mesh::{Blend, BlendFactor, BlendTerm};
 use crate::exhaust::FlareTexture;
+use crate::pipeline::{self, PassShape, desc::*};
 use oag_mesh::mesh::GpuVertex;
+use oag_mesh::mesh::{Blend, BlendFactor, BlendTerm};
 
 use super::MAX_VERTICES;
 
@@ -364,7 +364,11 @@ impl Pipeline {
         let texture_layout = pipeline::bind_group_layout(
             device,
             "beam texture",
-            &[Binding::texture(0), Binding::sampler(1), Binding::texture(2)],
+            &[
+                Binding::texture(0),
+                Binding::sampler(1),
+                Binding::texture(2),
+            ],
         );
 
         let constants: Vec<(&str, f64)> =

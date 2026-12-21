@@ -1,8 +1,8 @@
 //! [`Stage`]: the GPU half of [`super`]. One pipeline pair per shader, one vertex buffer the
 //! frame's surfaces share, drawn in the race pass with the view's own [`Drawn`].
 
-use oag_mesh_render::mesh_render::linear_constants;
 use crate::pipeline::{self, PassShape, desc::*};
+use oag_mesh_render::mesh_render::linear_constants;
 use std::ops::Range;
 
 use oag_mesh::mesh::GpuVertex;

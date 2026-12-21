@@ -3,11 +3,11 @@
 //! Split out of `psys.rs`, which is past the 1,000-line rule and ratcheted;
 //! a move, plus the sprite sheet binding that arrived with it.
 
-use crate::pipeline::{self, PassShape, desc::*};
-use oag_mesh::mesh::{Blend, BlendFactor};
 use super::sprite::{SHEET_SIZE, Sheet};
 use super::{MAX_INSTANCES, PARTICLE_SLOTS};
+use crate::pipeline::{self, PassShape, desc::*};
 use oag_mesh::mesh::GpuVertex;
+use oag_mesh::mesh::{Blend, BlendFactor};
 
 mod distort;
 

@@ -2,10 +2,10 @@
 //! ahead of the post chain. No depth attachment: the fragment stage reads the scene's depth, for
 //! what stands in front and for the soft edge.
 
-use crate::pipeline::{self, PassShape, desc::*};
-use oag_mesh::mesh::{Blend, BlendFactor, BlendTerm};
 use super::{MAX_STREAM_VERTICES, STREAMS, WakeVertex};
+use crate::pipeline::{self, PassShape, desc::*};
 use oag_core::math::Mat4;
+use oag_mesh::mesh::{Blend, BlendFactor, BlendTerm};
 use wgpu::util::DeviceExt;
 
 /// Streams one view can draw: a full grid's.

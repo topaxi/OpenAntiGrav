@@ -1,8 +1,8 @@
 //! The static's draw: two textured triangle strips, alpha-over, no depth.
 
-use oag_mesh_render::mesh_render::linear_constants;
 use crate::pipeline::{self, PassShape, desc::*};
 use oag_mesh_render::mesh_render::Velocity;
+use oag_mesh_render::mesh_render::linear_constants;
 
 use super::{TEXELS, VERTICES, Vertex};
 use crate::exhaust::FlareTexture;

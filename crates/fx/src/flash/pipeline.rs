@@ -1,8 +1,8 @@
 //! The flash's draw: one full-screen quad, additive, colour only.
 
-use oag_mesh_render::mesh_render::linear_constants;
 use crate::pipeline::{self, PassShape, desc::*};
 use oag_mesh_render::mesh_render::Velocity;
+use oag_mesh_render::mesh_render::linear_constants;
 
 /// What the last upload left to draw, as a value: a split screen records its views at once, so
 /// each view keeps its own while a later view's upload refills the pipeline. `draw` draws it.

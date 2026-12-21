@@ -202,9 +202,7 @@ fn entry(binding: &Binding) -> wgpu::BindGroupLayoutEntry {
                 view_dimension: wgpu::TextureViewDimension::D2,
                 multisampled,
             },
-            BindingKind::Sampler => {
-                wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering)
-            }
+            BindingKind::Sampler => wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
         },
         count: None,
     }

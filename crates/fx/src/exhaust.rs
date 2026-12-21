@@ -61,8 +61,8 @@
 //! `trail_con_right_wing`); the wreck is out of scope here.
 
 use crate::pipeline::{self, PassShape, desc::*};
-use oag_mesh::mesh::{Blend, BlendFactor, BlendTerm};
 use oag_core::{Rng, math::Vec3};
+use oag_mesh::mesh::{Blend, BlendFactor, BlendTerm};
 
 use oag_mesh::mesh::GpuVertex;
 
@@ -1124,7 +1124,11 @@ impl Pipeline {
         let texture_layout = pipeline::bind_group_layout(
             device,
             "exhaust flare",
-            &[Binding::texture(0), Binding::sampler(1), Binding::texture(2)],
+            &[
+                Binding::texture(0),
+                Binding::sampler(1),
+                Binding::texture(2),
+            ],
         );
         let pipeline_layout =
             pipeline::pipeline_layout(device, "exhaust", &[&layout, &texture_layout]);

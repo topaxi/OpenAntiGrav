@@ -1,9 +1,9 @@
 //! The mist's draw: two textured screen quads, additive, colour only.
 
-use oag_mesh_render::mesh_render::linear_constants;
-use crate::pipeline::{self, PassShape, desc::*};
 use crate::exhaust::FlareTexture;
+use crate::pipeline::{self, PassShape, desc::*};
 use oag_mesh_render::mesh_render::Velocity;
+use oag_mesh_render::mesh_render::linear_constants;
 
 /// Two quads of two triangles each.
 const VERTICES: usize = 12;

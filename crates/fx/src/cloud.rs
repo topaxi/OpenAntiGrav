@@ -64,8 +64,8 @@
 pub mod field;
 
 use crate::pipeline::{self, PassShape, desc::*};
-use oag_mesh::mesh::{Blend, BlendFactor};
 use oag_core::math::Vec3;
+use oag_mesh::mesh::{Blend, BlendFactor};
 
 use crate::exhaust::FlareTexture;
 use crate::psys::field::Frame;
