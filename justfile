@@ -1478,7 +1478,7 @@ check-size:
 check-too-many-args:
     python3 scripts/check-too-many-args.py
 
-# Only `mesh/material/encode.rs` writes a glow-table row's program code or rate-lane code, in every title's loaders, and no `PROGRAM_` constant is named outside `mesh/material/` (ADR-0123 steps 2a and 2b)
+# `oag-mesh` holds no glow-table row (its `Model` carries `Material`s), no `PROGRAM_` constant is named outside `oag-mesh-render`'s `mesh_render::encode`, and only `material/slot_word.rs` writes a slot word's lighting bits (ADR-0123 step 2, ADR-0127)
 check-material-encoding:
     python3 -I scripts/check-material-encoding.py
 

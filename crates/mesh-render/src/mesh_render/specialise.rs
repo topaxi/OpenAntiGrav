@@ -5,7 +5,7 @@
 use super::encode::Program;
 use oag_mesh::mesh::{Model, slots};
 
-/// The `slots` bits of a vertex's index into [`Model::emissive`].
+/// The `slots` bits of a vertex's index into [`Model::materials`].
 const MATERIAL_BITS: u32 = slots::MATERIAL_MASK << slots::MATERIAL_SHIFT;
 
 /// The bits every pipeline keeps whatever its vertices carry: the alpha channel,

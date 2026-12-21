@@ -165,13 +165,14 @@ pub struct ProgramRow {
 
 impl ProgramRow {
     /// The row's index in the table as the shader reads it: row 0 is "no row", so a model's
-    /// `emissive[i]` is row `i + 1`.
+    /// `materials[i]` is row `i + 1`.
     #[must_use]
     pub const fn table_row(self) -> u32 {
         self.index + 1
     }
 
-    /// The row's index in [`Model::emissive`](oag_mesh::mesh::Model::materials).
+    /// The index of the [`Material`] the row is lowered from, in
+    /// [`Model::materials`](oag_mesh::mesh::Model::materials).
     #[must_use]
     pub const fn index(self) -> usize {
         self.index as usize

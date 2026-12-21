@@ -24,7 +24,7 @@
 //! it a cell reads, so this draws the undamaged blue the original shows.
 //!
 //! The textures ride in the bindings the magstrips use (`blue` third, the mask
-//! fourth); the role is [`slots::MAG_WAVE`] with the damage-lights rate code (`mesh::material::encode`) in the
+//! fourth); the role is [`slots::MAG_WAVE`] with the damage-lights rate code (`oag_mesh_render::mesh_render::encode`) in the
 //! glow entry's rate, which no magstrip entry carries.
 
 use crate::mesh::material::{Material, Surface, slot_word};

@@ -270,7 +270,7 @@ pub fn build_weapon_pads(
     Ok((model, report))
 }
 
-/// Gives every node's `_ne` glow its own [`Model::emissive`] entry, a copy of
+/// Gives every node's `_ne` glow its own [`Model::materials`] entry, a copy of
 /// the one the node's material resolved to.
 ///
 /// A weapon pad's bar colour is **per pad** at run time: HD's own pad object

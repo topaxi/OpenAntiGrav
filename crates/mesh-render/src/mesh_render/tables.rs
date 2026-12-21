@@ -150,7 +150,8 @@ impl NodeAnims {
 pub const NODE_ANIMS_SIZE: u64 = std::mem::size_of::<NodeAnims>() as u64;
 
 /// The additive glow table `mesh.wesl` reads from bind group 3: one entry per
-/// [`Model::emissive`], indexed by [`oag_mesh::mesh::slots::material_index`].
+/// [`Model::materials`] entry, lowered by [`super::encode::row`], indexed by
+/// [`oag_mesh::mesh::slots::material_index`].
 ///
 /// **Written once at build, not per frame.** Every number in it is an authored
 /// constant - the tint the sample is multiplied by, and the two floats that

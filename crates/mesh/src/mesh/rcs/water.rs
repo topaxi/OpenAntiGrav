@@ -756,7 +756,7 @@ pub(super) fn water(
             // the authored teal. The ambient is the scene's own (`0.4` in the
             // capture, the circuit's `Constant ambient colour`): the material
             // authors no `constantAmbientColour`. The shader branch is
-            // `slots::ICE` with the water rate code (`mesh::material::encode`) in the entry's rate.
+            // `slots::ICE` with the water rate code (`oag_mesh_render::mesh_render::encode`) in the entry's rate.
             if let Some(word) = packed.get_mut(slot) {
                 let looks = Material::of(Surface::WaterFlag);
                 let layer = looks;

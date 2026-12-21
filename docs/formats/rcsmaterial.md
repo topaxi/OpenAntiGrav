@@ -2335,7 +2335,7 @@ established, for a slot that used to be skipped outright.
 
 **Measured, not just built.** `mag_effect_loop_opaque` now resolves to
 `fragment@0x6ae0`, decoding to `ADD_SECOND | NO_AMBIENT`, `alpha_channel=3`,
-`material_index=1` into `Model::emissive` - the second texture (the
+`material_index=1` into `Model::materials` - the second texture (the
 iridescent ramp) is a tinted glow **added** to the albedo, un-ambient-lit,
 still sun-lit. Disc-wide on this one circuit the fix moves Talon's Junction's
 own report line from **286 of 302** drawn materials resolved (929 of 983

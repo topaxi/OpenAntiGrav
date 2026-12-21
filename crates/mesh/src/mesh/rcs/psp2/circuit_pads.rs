@@ -55,7 +55,7 @@ fn is_unarmed(decoded: &psp2::Model, submesh: &psp2::SubMesh, mask: u8) -> bool 
 /// One glow-table entry a weapon pad's light bars draw from, and whose pad it is.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PadBar {
-    /// The entry's glow-table slot (`Model::emissive[slot - 1]`), whose program lane names the
+    /// The entry's glow-table slot (`Model::materials[slot - 1]`), whose `pad_bars` names the
     /// pad's [`PadClass`]. A model's bar entries are consecutive slots.
     pub slot: u32,
     /// The pad's shape name, lower case.
