@@ -9,11 +9,12 @@
 use super::super::*;
 
 /// The start-board mode of a race mode, for the modes this engine runs that a title
-/// gives a board of their own. Zone Battle and Combat have no `Mode` yet, so their
-/// boards stay listed in the title's table and nothing selects them.
+/// gives a board of their own. Combat has no `Mode` yet, so its board stays listed in
+/// the title's table and nothing selects it.
 fn gantry_mode(mode: Mode) -> Option<oag_title::adverts::GantryMode> {
     match mode {
         Mode::Zone => Some(oag_title::adverts::GantryMode::Zone),
+        Mode::ZoneBattle => Some(oag_title::adverts::GantryMode::ZoneBattle),
         Mode::Detonator => Some(oag_title::adverts::GantryMode::Detonator),
         _ => None,
     }
@@ -230,7 +231,10 @@ pub(super) fn build(
         Vec::new()
     };
     let served: Vec<u32> = adverts.iter().map(|card| card.slot).collect();
-    if mode == Mode::Zone && gantry_card.is_some() && served.contains(&8) {
+    if matches!(mode, Mode::Zone | Mode::ZoneBattle)
+        && gantry_card.is_some()
+        && served.contains(&8)
+    {
         let (exempted, skipped) =
             oag_render::gantry::exempt_served_placeholders_from_zone(track_model, &[8]);
         if exempted + skipped > 0 {
@@ -347,5 +351,21 @@ mod tests {
             assert!(zone_shares_texture(title, Mode::Zone));
             assert!(!zone_shares_texture(title, Mode::Detonator));
         }
+    }
+
+    /// HD's mode picks the start board: Zone Battle shows its own, not the circuit's
+    /// `3 2 1 GO` (`docs/rendering/start-gantry.md`, "Wipeout HD: the Zone Battle board").
+    #[test]
+    fn a_zone_battle_race_picks_the_zone_battle_board_on_hd() {
+        let spec = oag_hd::TITLE.adverts.expect("HD measured its advert pass");
+        let board = gantry_mode(Mode::ZoneBattle)
+            .and_then(|m| spec.mode_gantry(m))
+            .expect("Zone Battle has a board of its own");
+        assert!(
+            board.entry.ends_with("321Go_HD_Zone_Battle.vex"),
+            "{}",
+            board.entry
+        );
+        assert!(gantry_mode(Mode::SingleRace).is_none());
     }
 }
