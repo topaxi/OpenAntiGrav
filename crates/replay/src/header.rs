@@ -77,6 +77,16 @@ pub struct Header {
     /// header alone, so a length has to be in it; `0` in a file written before the key.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub ticks: u64,
+    /// When the recording's first tick ran, in milliseconds since the Unix epoch, UTC. `None` in
+    /// a file written before the key, and in a ghost cut from a run ([`Self::check_times`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub started_unix_ms: Option<u64>,
+    /// When its last tick ran, as [`Self::started_unix_ms`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended_unix_ms: Option<u64>,
+    /// The time between the two in which the race was not running: paused, away, or held back.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub stopped_ms: u64,
     /// How the player's craft finished, when the race ended with a result. Written with
     /// [`Self::ticks`], for the same reason.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -320,6 +330,9 @@ impl Header {
             setup: None,
             fork: None,
             ticks: 0,
+            started_unix_ms: None,
+            ended_unix_ms: None,
+            stopped_ms: 0,
             finish: None,
             mods: Vec::new(),
             active_mods: Vec::new(),

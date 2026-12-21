@@ -547,6 +547,7 @@ OAG_REPLAYS_SAVED = { text = "GUARDADO", human = false }
 OAG_REPLAYS_TAKEN_OVER = { text = "ASSUMIDO EM %s", human = false }
 OAG_REPLAYS_NOT_FINISHED = { text = "NÃO TERMINADA", human = false }
 OAG_REPLAYS_NOT_VERIFIED = { text = "MODO NÃO VERIFICADO", human = false }
+OAG_REPLAYS_TIMES = { text = "HORÁRIOS NÃO BATEM", human = false }
 OAG_REPLAYS_OTHER_TITLE = { text = "GRAVADO EM %s: ABRA ESSE DISCO", human = false }
 OAG_REPLAYS_NEWER = { text = "GRAVADO POR UMA VERSÃO MAIS NOVA", human = false }
 OAG_REPLAYS_DAMAGED = { text = "ARQUIVO DANIFICADO", human = false }

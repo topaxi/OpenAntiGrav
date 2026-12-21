@@ -314,6 +314,20 @@ optional = true
 type = "integer"
 optional = true
 
+# The recording's start and end time, Unix milliseconds UTC, and the time between them in which
+# the race was not running (docs/formats/replay-file.md, "Start and end time").
+[elements.started_unix_ms]
+type = "integer"
+optional = true
+
+[elements.ended_unix_ms]
+type = "integer"
+optional = true
+
+[elements.stopped_ms]
+type = "integer"
+optional = true
+
 [elements.finish]
 type = "types.finish"
 optional = true

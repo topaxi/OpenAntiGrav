@@ -197,6 +197,13 @@ fn a_recorded_race_is_watched_and_a_mismatch_is_shown() {
         replay.ticks(),
         "the length is in the header the list reads"
     );
+    // The session takes a start and an end time for what it keeps. A driven run does not run in
+    // real time, so only their presence and order are asserted here.
+    let (start, end) = (
+        replay.header.started_unix_ms.expect("a start time"),
+        replay.header.ended_unix_ms.expect("an end time"),
+    );
+    assert!(start <= end, "{start} to {end}");
 
     // 2. One tick of the throttle is flipped, and the file written back as the newest.
     let mut perturbed = replay.clone();

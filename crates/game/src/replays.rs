@@ -24,6 +24,7 @@ use oag_replay::{Header, ReadError, Replay};
 
 pub use crate::ghosts::EXTENSION;
 
+pub mod clock;
 pub mod page;
 
 /// The directory under the user's data directory replays are kept in.

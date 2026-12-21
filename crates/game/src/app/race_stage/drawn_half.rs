@@ -259,6 +259,7 @@ impl RaceStage {
             earned_medal: None,
             replay_header,
             auto_replay: false,
+            recording_clock: Default::default(),
             recorded: None,
             watching: false,
             demo: None,
