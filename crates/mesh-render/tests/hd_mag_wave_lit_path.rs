@@ -23,6 +23,19 @@ const SIZE: u32 = 64;
 const TINT: [f32; 3] = [0.0, 1.0, 0.0];
 const GLOW_SLOT: u32 = 1 << slots::MATERIAL_SHIFT;
 
+/// The test adapter's device, or `None` (and a line saying so) without one.
+fn gpu() -> Option<(wgpu::Device, wgpu::Queue)> {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return None;
+    };
+    Some(
+        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
+            .expect("requesting the device"),
+    )
+}
+
 fn vertex(position: [f32; 3], wave: bool) -> GpuVertex {
     GpuVertex {
         quake: 0.0,
@@ -149,14 +162,9 @@ fn model(wave: bool) -> Model {
 
 #[test]
 fn the_wave_moves_with_the_clock_and_repeats_each_second() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some((device, queue)) = gpu() else {
         return;
     };
-    let (device, queue) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-            .expect("requesting the device");
 
     let at = |model: &Model, seconds: f32| {
         let mut scene = Scene::off();
@@ -201,14 +209,9 @@ fn the_wave_moves_with_the_clock_and_repeats_each_second() {
 /// showed on Talon's Junction (the strip drew as it does in Time Trial).
 #[test]
 fn a_zone_race_draws_the_strip_without_its_wave() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some((device, queue)) = gpu() else {
         return;
     };
-    let (device, queue) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-            .expect("requesting the device");
 
     let at = |model: &Model, seconds: f32, zone: bool| {
         let mut scene = Scene::off();
@@ -251,14 +254,9 @@ fn track_model() -> Model {
 /// stage's cyan fog), and a track chunk with no Track fog authored keeps the primary.
 #[test]
 fn a_track_chunk_takes_the_stage_track_fog_and_a_scene_chunk_keeps_the_primary() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some((device, queue)) = gpu() else {
         return;
     };
-    let (device, queue) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-            .expect("requesting the device");
     let at = |model: &Model, fog: oag_mesh::mesh::TrackFog| {
         let mut scene = Scene::off();
         scene.light.enabled = 1.0;
@@ -312,14 +310,9 @@ fn surface_model(surface: Surface, wave: bool, alpha: u8) -> Model {
 /// and the added wave leaves the channel its tint zeroes at the emissive picture.
 #[test]
 fn the_2048_magstrip_combines_differ_from_hds_dodge() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some((device, queue)) = gpu() else {
         return;
     };
-    let (device, queue) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-            .expect("requesting the device");
     let at = |combine: WaveCombine, colour: [f32; 3], seconds: f32| {
         let surface = Surface::MagWave {
             colour,
@@ -358,14 +351,9 @@ fn the_2048_magstrip_combines_differ_from_hds_dodge() {
 /// where the surface says so.**
 #[test]
 fn the_scrolling_glow_moves_with_the_clock() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some((device, queue)) = gpu() else {
         return;
     };
-    let (device, queue) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-            .expect("requesting the device");
     let at = |hexagon: bool, seconds: f32| {
         let surface = Surface::ScrollerGlow {
             rate: [0.25, 0.0],
