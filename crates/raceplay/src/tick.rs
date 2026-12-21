@@ -197,6 +197,7 @@ impl Race {
         self.core.sim.tick_gift_cannons();
         self.core.sim.tick_regeneration();
         self.core.sim.tick_pad_refusals();
+        self.core.sim.tick_pad_meters();
         // Phase C: each simulation mod's one call, its commands into the steps below.
         self.tick_extensions(inputs, transited);
 

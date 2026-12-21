@@ -373,6 +373,14 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
     pickup_icon_uv: Some(PICKUP_ICON_UV),
     pad_refused_uv: Some(PAD_REFUSED_UV),
     state_widgets_2048: true,
+    // `Hud_BindWidgets`'s team compares (`0x81192cd0`): no row for Feisar, whose prototype
+    // wears the pad meter instead.
+    ship_logos: &[
+        (r"AG_Systems2048\4", 176),
+        (r"Auricom2048\4", 221),
+        (r"Piranha2048\4", 265),
+        (r"Qirex2048\4", 310),
+    ],
     // See `oag_title::HudArt::shield_drain_widget`.
     shield_drain_widget: Some("ManualShield"),
     // The class name above `ZONE`, off the zone: see [`ZONE_SPEED_CLASSES`].
@@ -573,9 +581,12 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
 /// - `RadarDot0`-`7`: the opponents behind the craft on the radar, placed and faded per tick by
 ///   `oag_hud::radar` (`docs/ghidra/functions/ps4-omega-eu/hud-radar.md`).
 /// - `ManualShield`: the running Shield's drain, off [`ART`]'s `shield_drain_widget`.
+/// - `ProtoTypeShipLogo` and `SpeedPad*`: the prototypes' two families, drawn by
+///   `oag_hud::dialect_2048::state_sprites` for the craft that have them
+///   (`docs/ghidra/functions/vita-2048-eu-v104/proto-hud.md`).
 /// - `GiftCannon*`, `TargetShip*`, `TargetReticule*`,
 ///   `ReverseShipPos*`, `VoiceCom*`, `ObjectivePoint*`, `GloryMoment*`,
-///   `ProtoTypeShipLogo`, `SpeedPad*`, `RaceMedal`, `MissileSight*`,
+///   `RaceMedal`, `MissileSight*`,
 ///   `LeachBeamSight*`: never seen in any state reached.
 ///
 /// The countdown, the `SCORE` readout in Zone and the `ZONE`/number/class

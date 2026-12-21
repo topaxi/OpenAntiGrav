@@ -624,3 +624,74 @@ fn a_native_zone_event_and_a_race_box_zone_draw_the_same_race() {
     assert!(boxed.1.iter().any(|t| t == "0"), "{:?}", boxed.1);
     assert!(!boxed.1.iter().any(|t| t.contains('/')), "{:?}", boxed.1);
 }
+
+/// Every sprite's source rectangle of the race's HUD as it stands.
+fn source_rects(race: &oag_raceplay::Race, hud: &oag_hud::Assets) -> Vec<[f32; 4]> {
+    let context = hud.context().expect("the layout parses");
+    oag_hud::draw_list(&context, &race.readout())
+        .sprites
+        .iter()
+        .filter_map(|draw| match draw.unstretched() {
+            Draw::Sprite { uv, .. } => Some(*uv),
+            _ => None,
+        })
+        .collect()
+}
+
+fn mall(source: &Path, team: &str) -> (oag_raceplay::Race, oag_hud::Assets) {
+    let loaded = oag_raceplay::load(&oag_raceplay::Options {
+        track: Some(r"Data\art\published\environments\mall\track.vex".to_string()),
+        team: Some(team.to_string()),
+        mode: oag_race::Mode::SingleRace,
+        ..options(source)
+    })
+    .expect("Queens Mall loads");
+    let hud = loaded.hud;
+    let race = oag_raceplay::Race::start(loaded.setup, loaded.view, loaded.modules);
+    (race, hud)
+}
+
+/// The prototypes' two HUD additions on the disc's own craft and sheet: Feisar's draws the pad
+/// meter in the thrust bar's place and counts the pads it crosses, Qirex's wears its badge
+/// above the ordinary bars (`docs/ghidra/functions/vita-2048-eu-v104/proto-hud.md`). Fails if the
+/// loader drops `CraftArmament::pad_meter`, the pad edge stops counting, the meter stops
+/// replacing `ThrustBarBG` or the logo rows are dropped.
+#[test]
+#[ignore = "needs the extracted package under data/extracted/vita/"]
+fn the_prototypes_draw_their_own_hud_additions() {
+    let Some(source) = source() else { return };
+    // Authored rects of `proto_HUD.gxt` and `hud_2048.gxt`, matched on `U` and size: the
+    // HUD's atlas shifts each sheet's `V`, so the badge's row is read against the meter's.
+    let find = |drawn: &[[f32; 4]], u: f32, size: [f32; 2]| {
+        drawn
+            .iter()
+            .find(|uv| uv[0] == u && [uv[2], uv[3]] == size)
+            .map(|uv| uv[1])
+    };
+    let meter = |drawn: &[[f32; 4]]| find(drawn, 11.0, [270.0, 60.0]);
+    let thrust_bg = |drawn: &[[f32; 4]]| find(drawn, 434.0, [271.0, 50.0]);
+    let logo = |drawn: &[[f32; 4]]| find(drawn, 11.0, [222.0, 31.0]);
+
+    let (mut race, hud) = mall(&source, r"Feisar2048\4");
+    assert_eq!(race.readout().pad_meter, Some(0));
+    let drawn = source_rects(&race, &hud);
+    // `SpeedPadThrustBarBG` is authored at `V = 10`.
+    let sheet = meter(&drawn).expect("the meter's backdrop draws") - 10.0;
+    assert_eq!(thrust_bg(&drawn), None, "the meter takes its place");
+    assert_eq!(logo(&drawn), None, "Feisar wears no badge");
+    race.core.sim.set_autopilot(true);
+    let parked = oag_gameplay::PlayerInputs::single(oag_gameplay::InputSnapshot::new());
+    let mut most = 0;
+    for _ in 0..1500 {
+        race.tick(&parked);
+        most = most.max(race.readout().pad_meter.unwrap_or(0));
+    }
+    assert!(most >= 1, "no pad counted in 25 s of the circuit");
+
+    let (race, hud) = mall(&source, r"Qirex2048\4");
+    assert_eq!(race.readout().pad_meter, None);
+    let drawn = source_rects(&race, &hud);
+    assert_eq!(logo(&drawn), Some(sheet + 310.0), "{drawn:?}");
+    assert!(thrust_bg(&drawn).is_some(), "{drawn:?}");
+    assert_eq!(meter(&drawn), None);
+}

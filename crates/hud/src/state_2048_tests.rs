@@ -316,3 +316,76 @@ fn the_refused_pad_flash_takes_its_class_rect_and_blinks_in_eighths() {
     assert_eq!(at(true, 0.9).1, 100.0 / 255.0);
     assert!(dialect_2048::refused_pad(&layout, oag_2048::hud::ART, &Readout::blank()).is_none());
 }
+
+/// The meter's widgets, the thrust and speed bars it replaces, and the logo.
+fn prototype_layout() -> Layout {
+    let mut xml = String::from("<Screen>");
+    for i in 0..5 {
+        xml += &image(&format!("SpeedBar{i}"), 0.0, 10.0);
+    }
+    xml += &image("ThrustBar", 0.0, 200.0);
+    xml += &image("SpeedPadThrustBarBG", 0.0, 270.0);
+    xml += &image("SpeedPadThrustBar", 0.0, 270.0);
+    for i in 0..11 {
+        xml += &image(&format!("SpeedPadBar{i}"), 0.0, 10.0);
+    }
+    xml += &image("ProtoTypeShipLogo", 0.0, 222.0);
+    Layout::from_xml(&(xml + "</Screen>"))
+}
+
+/// Reverting either wiring turns this red: the meter replaces both ordinary bars and lights
+/// one segment per counted pad, plus the never-bound eleventh.
+#[test]
+fn a_craft_with_a_pad_meter_draws_it_in_place_of_the_thrust_and_speed_bars() {
+    let readout = Readout {
+        pad_meter: Some(3),
+        craft: Some(r"Feisar2048\4".to_string()),
+        speed_kmh: 700.0,
+        thrust_chase_percent: 100.0,
+        ..Readout::blank()
+    };
+    assert_eq!(
+        names(&prototype_layout(), &readout, oag_2048::hud::ART),
+        [
+            "SpeedPadThrustBarBG",
+            "SpeedPadThrustBar",
+            "SpeedPadBar0",
+            "SpeedPadBar1",
+            "SpeedPadBar2",
+            "SpeedPadBar10",
+        ]
+    );
+    let art = oag_2048::hud::ART;
+    assert!(dialect_2048::replaced_by_pad_meter(
+        art,
+        "ThrustBarBG",
+        &readout
+    ));
+    assert!(!dialect_2048::replaced_by_pad_meter(
+        art,
+        "ThrustBarBG",
+        &Readout::blank()
+    ));
+}
+
+/// The four other prototypes wear their team's badge and fly the ordinary bars; Feisar's and
+/// every non-prototype wear none.
+#[test]
+fn only_the_four_other_prototypes_wear_a_logo_each_off_its_own_sheet_row() {
+    let row = |craft: &str| {
+        let readout = Readout {
+            craft: Some(craft.to_string()),
+            ..Readout::blank()
+        };
+        dialect_2048::state_sprites(&prototype_layout(), oag_2048::hud::ART, &readout)
+            .into_iter()
+            .find(|sprite| sprite.name == "ProtoTypeShipLogo")
+            .map(|sprite| sprite.uv[1])
+    };
+    assert_eq!(row(r"AG_Systems2048\4"), Some(176.0));
+    assert_eq!(row(r"auricom2048\4"), Some(221.0));
+    assert_eq!(row(r"Piranha2048\4"), Some(265.0));
+    assert_eq!(row(r"Qirex2048\4"), Some(310.0));
+    assert_eq!(row(r"Feisar2048\4"), None);
+    assert_eq!(row(r"Qirex2048\1"), None);
+}

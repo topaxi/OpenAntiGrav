@@ -905,6 +905,7 @@ impl Race {
                     weapon_pads: weapon_pads.into(),
                     weapon_pad_current: [None; MAX_SHIPS],
                     pad_refusals: Default::default(),
+                    pad_meters: Default::default(),
                     weapon_pad_refresh,
                     weapon_pad_line: weapon_pad_line.into(),
                     // A score Eliminator steers for no pad (`crate::score_pace`).

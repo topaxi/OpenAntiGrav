@@ -912,6 +912,7 @@ fn list(cx: &Context<'_>, readout: &Readout, sight: Sight) -> Frame {
     let hide_panel = super::head_to_head::hides_place_panel(cx, readout);
     for sprite in &cx.layout.sprites {
         if (hide_panel && sprite.name == "PositionPanel")
+            || super::dialect_2048::replaced_by_pad_meter(cx.art, &sprite.name, readout)
             || !(cx.art.always_on.contains(&sprite.name.as_str())
                 || super::retro::shows(cx, sprite))
             || drawn_once.contains(&sprite.name.as_str())

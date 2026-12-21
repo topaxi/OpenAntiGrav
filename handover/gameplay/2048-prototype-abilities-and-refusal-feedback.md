@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [2048, omega]
-updated: 2026-12-13
+updated: 2026-12-21
 summary: "2048 prototypes: Omega's refused-pad flash, the absorb share and the damage-off recovery rate are not wired"
 size: M (50)
 difficulty: medium (45)
@@ -32,6 +32,13 @@ refusal cue and flash, and the [gift Cannon](../../docs/ghidra/functions/vita-20
     floor of 20.
 - An ungifted Cannon's absorb pays the share of the magazine left on 2048 and Omega
   (`Craft_AbsorbHeldWeapon`, `+0xac * rounds / +0xa8`); ours pays the whole figure.
+
+- **Feisar prototype's engine ability.** `craft+0x5e0` (counted by ours since 2026-12-21 for
+  the HUD meter, [proto-hud.md](../../docs/ghidra/functions/vita-2048-eu-v104/proto-hud.md))
+  also moves the engine amount by `(count - cap / 2) * (2 * range / cap)` (`0x811cf69c`), and
+  `FeisarProtoSpeedPad` plays per counted pad (`pad-sounds.md`). Neither is wired. Same on Omega.
+- **The HUD additions have no original frame yet.** Feisar's prototype meter and the other four
+  prototypes' badges are read statically; a Vita3K frame of each is owed.
 
 ## Next Steps
 
