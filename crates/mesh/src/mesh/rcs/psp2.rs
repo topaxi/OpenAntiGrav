@@ -999,8 +999,12 @@ fn build_scanned(
         model.draws.push(DrawCall {
             look: crate::mesh::Look::of(
                 &mut model.looks,
-                crate::mesh::material::Material::of(glass.surface(submesh.material))
-                    .lit_by(lighting),
+                crate::mesh::material::Material::of(
+                    clocked
+                        .surface(submesh.material)
+                        .unwrap_or_else(|| glass.surface(submesh.material)),
+                )
+                .lit_by(lighting),
                 base..u32::try_from(model.vertices.len()).unwrap_or(u32::MAX),
             ),
             writes_depth: false,
