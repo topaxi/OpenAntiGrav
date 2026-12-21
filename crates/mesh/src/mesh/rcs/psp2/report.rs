@@ -79,9 +79,9 @@ pub struct Report {
     pub chevron_materials: usize,
     /// Chevron materials whose mask or wave would not decode, or found no table row.
     pub chevron_unread: usize,
-    /// Magstrip materials bound, and ones that are not (`psp2::magstrip`).
-    pub magstrip_bound: usize,
-    pub magstrip_unread: usize,
+    /// Fragment-clocked materials bound, and ones that are not (`psp2::fragment_clock`).
+    pub fragment_clock_bound: usize,
+    pub fragment_clock_unread: usize,
     /// Textured draws routed to the blended list by their material's state word
     /// (alpha-over, chosen) - see [`transparency`].
     pub blended_draws: usize,

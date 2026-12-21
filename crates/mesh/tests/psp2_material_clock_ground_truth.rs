@@ -460,3 +460,79 @@ fn ubermalls_modded_magstrip_adds_the_tinted_wave() {
         WaveCombine::SquaredAdd,
     );
 }
+
+/// Every `stem` submesh's vertices carry a scrolling-glow entry at the material's authored rate,
+/// and their draws bind the colour picture third and, where `hexagon`, the hexagon fourth.
+fn check_scroller(stem: &str, hexagon: bool) {
+    let Some((model, decoded)) = build_from(
+        DLC2,
+        "data/art/published/DLC1/environments/talons_junction/track.rcsmodel",
+    ) else {
+        return;
+    };
+    let rates: Vec<[u32; 2]> = decoded
+        .materials
+        .iter()
+        .filter(|m| stem_is(m, stem))
+        .map(|m| {
+            ["U_offest_per_second", "V_offest_per_second"].map(|n| {
+                m.param(oag_rcs::rcsmaterial::name_hash(n))
+                    .expect("authors a rate")[0]
+                    .to_bits()
+            })
+        })
+        .collect();
+    let wanted: usize = decoded
+        .submeshes
+        .iter()
+        .filter(|s| {
+            let material = s.material.and_then(|i| decoded.materials.get(i));
+            material.is_some_and(|m| stem_is(m, stem))
+        })
+        .map(|s| s.positions.len())
+        .sum();
+    assert!(wanted > 0, "{stem} is not on Talon's Junction");
+    let scrolls = |slots_word: u32| {
+        let index = slots::material_index(slots_word).checked_sub(1)?;
+        match model.materials[index as usize].surface {
+            Surface::ScrollerGlow {
+                rate, hexagon: h, ..
+            } if h == hexagon => Some(rate.map(f32::to_bits)),
+            _ => None,
+        }
+    };
+    let carried = model
+        .vertices
+        .iter()
+        .filter(|v| scrolls(v.slots).is_some_and(|r| rates.contains(&r)))
+        .count();
+    assert!(
+        carried >= wanted,
+        "{stem}: {carried} of {wanted} vertices scroll"
+    );
+    for draw in &model.draws {
+        let Some(&first) =
+            model.indices[draw.range.start as usize..draw.range.end as usize].first()
+        else {
+            continue;
+        };
+        if scrolls(model.vertices[first as usize].slots).is_none() {
+            continue;
+        }
+        let at = draw.texture.expect("the multiply picture is bound");
+        assert!(model.pad_masks[at].is_some(), "{stem}: no colour picture");
+        assert_eq!(model.wave_maps.get(at).is_some_and(Option::is_some), hexagon);
+    }
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn talons_junctions_v3_glow_scrolls_its_colour_under_the_hexagons() {
+    check_scroller("scroller_glow_v3", true);
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn talons_junctions_v4_glow_scrolls_its_colour() {
+    check_scroller("scroller_glow_v4", false);
+}

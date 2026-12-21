@@ -10,7 +10,7 @@ pub(super) type Plans<'a> = (
     &'a emissive_add::Plan,
     &'a tarmac::Plan,
     &'a chevron::Plan,
-    &'a magstrip::Plan,
+    &'a fragment_clock::Plan,
     &'a vertex_blend::Plan,
     &'a snow::Plan,
 );
@@ -25,7 +25,7 @@ pub(super) type Plans<'a> = (
 /// missing archive entry costs one lookup rather than one per submesh.
 pub(super) fn bind_textures(
     decoded: &psp2::Model,
-    (glow, twin, normals, emissive_add, tarmac, chevron, magstrip, blend, snow): Plans<'_>,
+    (glow, twin, normals, emissive_add, tarmac, chevron, clocked, blend, snow): Plans<'_>,
     mut diffuses: Pictures,
     model: &mut Model,
     report: &mut Report,
@@ -72,8 +72,9 @@ pub(super) fn bind_textures(
                 _ if twin_here.is_some() => twin_here.map(|t| t.first.as_str()),
                 _ if refraction::is_pictureless(material) => None,
                 Some(layer) => Some(layer.diffuse.as_str()),
-                None => emissive_add
-                    .colour(Some(index))
+                None => clocked
+                    .picture(Some(index))
+                    .or_else(|| emissive_add.colour(Some(index)))
                     .or_else(|| alpha_emissive::specular_picture(material).map(|s| s.picture))
                     .or_else(|| {
                         let mut not_pictures = refused.clone();
@@ -169,14 +170,14 @@ pub(super) fn bind_textures(
             // Positionally beside the diffuse, as `Model::lightmaps` is
             // defined; left empty for a model no material of which names one,
             // which is every Vita model.
-            if twin.any() || normals.any() || emissive_add.any() || blend.any() || magstrip.any() {
+            if twin.any() || normals.any() || emissive_add.any() || blend.any() || clocked.any() {
                 debug_assert_eq!(model.pad_masks.len(), at);
                 model.pad_masks.push(
                     twin_here
                         .map(|t| t.wipe.clone())
                         .or_else(|| emissive_add.mask(Some(index)).cloned())
                         .or_else(|| normals.of(Some(index)).cloned())
-                        .or_else(|| magstrip.emissive(Some(index)).cloned())
+                        .or_else(|| clocked.third(Some(index)).cloned())
                         .or_else(|| blend.second(Some(index)).cloned()),
                 );
             }
@@ -197,14 +198,14 @@ pub(super) fn bind_textures(
                         .or_else(|| pulse.map(|p| p.wave.clone())),
                 );
             }
-            if twin.any() || tarmac.any() || snow.any() || magstrip.any() {
+            if twin.any() || tarmac.any() || snow.any() || clocked.any() {
                 debug_assert_eq!(model.wave_maps.len(), at);
                 model.wave_maps.push(
                     twin_here
                         .and_then(|t| t.bars.clone())
                         .or_else(|| tarmac.of(Some(index)).and_then(|l| l.emissive.clone()))
                         .or_else(|| snow.small(Some(index)))
-                        .or_else(|| magstrip.wave(Some(index)).cloned()),
+                        .or_else(|| clocked.fourth(Some(index)).cloned()),
                 );
             }
             if glow.has_layers()

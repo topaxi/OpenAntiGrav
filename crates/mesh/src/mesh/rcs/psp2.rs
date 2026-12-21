@@ -60,11 +60,11 @@ mod electricity;
 mod emissive_add;
 mod eq;
 mod flat_constant;
+mod fragment_clock;
 mod glass_reflect_opacity;
 mod glow;
 mod hull_colour;
 mod lit_alpha;
-mod magstrip;
 mod normal_map;
 mod panel_map;
 mod picture_memo;
@@ -448,8 +448,8 @@ fn build_scanned(
         &mut *textures,
         &mut report,
     );
-    // The magstrips' wave (`mageffect*`), HD's dodge with both pictures squared.
-    let magstrip = magstrip::plan(
+    // The materials whose fragment program moves a picture (`psp2::fragment_clock`).
+    let clocked = fragment_clock::plan(
         &decoded,
         ps4,
         &mut glow.emissive,
@@ -466,7 +466,7 @@ fn build_scanned(
                     || emissive_add.of(m).is_some()
                     || tarmac.of(m).is_some()
                     || chevron.of(m).is_some()
-                    || magstrip.role(m) != 0
+                    || clocked.role(m) != 0
                     || (crowd.role(m) | glass.role(m) | sea.role(m)) != 0
             })
             .collect();
@@ -490,7 +490,7 @@ fn build_scanned(
                     || normals.of(m).is_some()
                     || tarmac.of(m).is_some()
                     || chevron.of(m).is_some()
-                    || magstrip.role(m) != 0
+                    || clocked.role(m) != 0
                     || (crowd.role(m) | glass.role(m) | sea.role(m) | window.role(m)) != 0
             })
             .collect();
@@ -932,7 +932,7 @@ fn build_scanned(
                     | tarmac.role(submesh.material)
                     | crowd.role(submesh.material)
                     | chevron.role(submesh.material)
-                    | magstrip.role(submesh.material)
+                    | clocked.role(submesh.material)
                     | glass.role(submesh.material)
                     | window.role(submesh.material)
                     | sea.role(submesh.material)
@@ -1047,7 +1047,7 @@ fn build_scanned(
             &emissive_add,
             &tarmac,
             &chevron,
-            &magstrip,
+            &clocked,
             &blend,
             &snow,
         ),

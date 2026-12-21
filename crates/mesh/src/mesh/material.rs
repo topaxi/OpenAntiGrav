@@ -48,6 +48,15 @@ pub enum Surface {
         /// How the two pictures are combined.
         combine: WaveCombine,
     },
+    /// 2048's `scroller_glow_v3`/`_v4` (`mesh::rcs::psp2::fragment_clock`): the colour picture
+    /// scrolled at `rate` a second, its `u` squeezed by `streak`; `hexagon` screens in a second
+    /// picture at `uv * tile`.
+    ScrollerGlow {
+        rate: [f32; 2],
+        streak: f32,
+        tile: [f32; 2],
+        hexagon: bool,
+    },
     /// The glass family's facing-ramp combine, whose row carries its constant
     /// (`mesh::rcs::glass_sheen`).
     GlassSheen { constant: f32 },
