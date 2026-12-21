@@ -416,7 +416,75 @@ fn cell_pixels(atlas: &[u8], width: u32, height: u32, up: bool, shift: [f32; 2])
             }
         }
     }
+    bleed(&mut rgba, (w, h));
     rgba
+}
+
+/// The eight neighbours of a pixel that have coverage, as `(count, colour sum)`.
+fn covered_around(rgba: &[u8], (w, h): (u32, u32), (x, y): (i32, i32)) -> (u32, [u32; 3]) {
+    let mut count = 0;
+    let mut sum = [0; 3];
+    for (dx, dy) in [-1, 0, 1]
+        .into_iter()
+        .flat_map(|dy| [-1, 0, 1].map(|dx| (dx, dy)))
+    {
+        let (nx, ny) = (x + dx, y + dy);
+        if (dx, dy) == (0, 0) || nx < 0 || ny < 0 || nx >= w as i32 || ny >= h as i32 {
+            continue;
+        }
+        let at = ((ny as u32 * w + nx as u32) * 4) as usize;
+        if rgba[at + 3] > 0 {
+            count += 1;
+            for (total, &channel) in sum.iter_mut().zip(&rgba[at..at + 3]) {
+                *total += u32::from(channel);
+            }
+        }
+    }
+    (count, sum)
+}
+
+/// Gives every clear pixel beside a covered one its neighbours' colour, so a
+/// draw filtered above 1:1 does not darken the edge with a clear black texel.
+pub(super) fn bleed(rgba: &mut [u8], size: (u32, u32)) {
+    let mut coloured = Vec::new();
+    for y in 0..size.1 as i32 {
+        for x in 0..size.0 as i32 {
+            let at = ((y as u32 * size.0 + x as u32) * 4) as usize;
+            if rgba[at + 3] > 0 {
+                continue;
+            }
+            let (count, sum) = covered_around(rgba, size, (x, y));
+            if count > 0 {
+                coloured.push((at, sum.map(|total| (total / count) as u8)));
+            }
+        }
+    }
+    for (at, colour) in coloured {
+        rgba[at..at + 3].copy_from_slice(&colour);
+    }
+}
+
+/// Covers the clear pixels inside a block that no cell claimed: the cells sit at
+/// whole pixels, so their shared edges can leave single pixels clear, which show
+/// through to the lattice as a dotted line.
+fn fill_seams(rgba: &mut [u8], size: (u32, u32)) {
+    let mut filled = Vec::new();
+    for y in 0..size.1 as i32 {
+        for x in 0..size.0 as i32 {
+            let at = ((y as u32 * size.0 + x as u32) * 4) as usize;
+            if rgba[at + 3] > 0 {
+                continue;
+            }
+            let (count, sum) = covered_around(rgba, size, (x, y));
+            if count >= 6 {
+                filled.push((at, sum.map(|total| (total / count) as u8)));
+            }
+        }
+    }
+    for (at, colour) in filled {
+        rgba[at..at + 3].copy_from_slice(&colour);
+        rgba[at + 3] = 255;
+    }
 }
 
 /// The ten cell pictures (five fills, two parities), off the atlas's RGBA at mip
@@ -597,6 +665,8 @@ fn bake_block(
             }
         }
     }
+    fill_seams(&mut rgba, block.size);
+    bleed(&mut rgba, block.size);
     Some((block.size, rgba))
 }
 

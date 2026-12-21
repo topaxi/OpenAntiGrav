@@ -75,6 +75,7 @@ fn two_craft_nobody_looked_at_keep_the_callout() {
 fn a_downloadable_map_draws_neither() {
     let (mut frontend, _) = on_map(1, 2);
     frontend.set_tiers(vec![Tier {
+        emblems: None,
         tile: "FE_RC_HD".to_string(),
         labels: Vec::new(),
         events: three_events(),

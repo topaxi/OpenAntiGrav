@@ -1100,6 +1100,27 @@ const FURY_LABELS: &[&str] = &[
     "FuryCampaignTitle",
 ];
 
+/// The downloadable campaigns' node paint, shared by both: the crops the tier painter
+/// picks by mode (`0x817326bc` and on, written by `0x81072a32`), ring fill 4
+/// (`0x810f817c`) and the badge strip's HD Feisar emblems.
+const TIER_MAP: oag_title::canvas_shape::TierMap = oag_title::canvas_shape::TierMap {
+    glyphs: [
+        [0x3ed4_999a, 0],
+        [0x3f42_e000, 0x3d24_0000],
+        [0x3f01_e666, 0],
+        [0x3f31_2000, 0x3da4_0000],
+        [0x3f31_199a, 0],
+        [0x3f19_8000, 0],
+        [0x3f54_a000, 0],
+        [0x3f54_a000, 0x3da4_0000],
+    ],
+    ring: 4,
+    emblems: [
+        r"Data\FE\NewImages\Team_Logos\Icon_Team_HD_Feisar.gtf",
+        r"Data\FE\NewImages\Team_Logos\Icon_Ship_HD.gtf",
+    ],
+};
+
 const ADD_ONS: &[oag_title::AddOn] = &[
     oag_title::AddOn {
         network_modes: &[],
@@ -1113,6 +1134,7 @@ const ADD_ONS: &[oag_title::AddOn] = &[
         default_difficulty: oag_tables::race_campaign::Difficulty::Easy,
         hud: hud::HD_CAMPAIGN,
         nodes: campaign::tier::NODES,
+        tier_map: TIER_MAP,
         label_atlas: DLC_LABEL_ATLAS,
         labels: HD_LABELS,
     },
@@ -1128,6 +1150,7 @@ const ADD_ONS: &[oag_title::AddOn] = &[
         default_difficulty: oag_tables::race_campaign::Difficulty::Easy,
         hud: hud::HD_CAMPAIGN,
         nodes: campaign::tier::NODES,
+        tier_map: TIER_MAP,
         label_atlas: DLC_LABEL_ATLAS,
         labels: FURY_LABELS,
     },

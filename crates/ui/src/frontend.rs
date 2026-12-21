@@ -124,6 +124,7 @@ mod touch;
 mod wipeout2048;
 pub use campaign_map::{
     CampaignMap, EarnedTier, EventIcon, HEX_SELECT, HOME_ICON, MODE_ICONS, MapEvent, ProgressState,
+    TierLook,
 };
 pub use campaign_reveal::Reveal;
 pub use campaign_tiers::Tier;

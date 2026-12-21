@@ -187,7 +187,7 @@ fn shoot(source: &Path, until: &str) -> Vec<u8> {
     let out = scratch.join("map.png");
     let status = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"))
         .arg(source)
-        .args(["--until", until, "--press", "cross", "--ticks", "1"])
+        .args(["--until", until, "--press", "cross", "--ticks", "150"])
         .args([
             "--no-audio",
             "--no-soundtrack",
@@ -284,6 +284,48 @@ fn saturated(p: &[u8]) -> bool {
     high - low > 80
 }
 
+/// A card's picture leaves no clear hole inside it and no black clear texel
+/// beside it: filtered above 1:1, either shows as an outline round the block.
+#[test]
+#[ignore = "needs the extracted package under data/extracted/vita/"]
+fn a_baked_card_draws_no_outline_above_the_native_size() {
+    let Some((rgba, width, height, cards)) = disc() else {
+        return;
+    };
+    assert_eq!(cards.len(), 3, "the three season cards");
+    for card in &cards {
+        let picture = canvas_cells::bake_card(&rgba, width, height, card).expect("a crop");
+        let (w, h) = (picture.size.0 as i64, picture.size.1 as i64);
+        let at = |x: i64, y: i64| {
+            let i = ((y * w + x) * 4) as usize;
+            &picture.rgba[i..i + 4]
+        };
+        for y in 0..h {
+            for x in 0..w {
+                if at(x, y)[3] > 0 {
+                    continue;
+                }
+                let around: Vec<&[u8]> = [-1, 0, 1]
+                    .into_iter()
+                    .flat_map(|dy| [-1, 0, 1].map(|dx| (x + dx, y + dy)))
+                    .filter(|&(nx, ny)| nx >= 0 && ny >= 0 && nx < w && ny < h)
+                    .map(|(nx, ny)| at(nx, ny))
+                    .filter(|p| p[3] > 0)
+                    .collect();
+                assert!(around.len() < 6, "{}: a clear hole at {x},{y}", card.name);
+                if !around.is_empty() && around.iter().all(|p| p[..3] != [0, 0, 0]) {
+                    assert_ne!(
+                        at(x, y)[..3],
+                        [0, 0, 0],
+                        "{}: a black clear texel at {x},{y}",
+                        card.name
+                    );
+                }
+            }
+        }
+    }
+}
+
 /// The HD and Fury maps, opened on their first cells, show their group's
 /// wordmark over it (`UPLIFT` in cyan, `BLITZED` in dark red) and no season
 /// card (the navy `A-G-R 2048` the single-player map draws).
@@ -295,9 +337,21 @@ fn the_downloadable_maps_draw_their_wordmarks_and_no_season_card() {
     type Ink = fn(&[u8]) -> bool;
     let cyan: Ink = |p| p[1] > 170 && i32::from(p[2]) > i32::from(p[0]) + 50;
     let red: Ink = |p| i32::from(p[0]) > i32::from(p[1]) + 60 && p[1] < 120;
-    for (cell, (xs, ys), ink) in [
-        ("grid0_3_1", (240..470_usize, 175..225_usize), cyan),
-        ("grid8_3_1", (325..520, 80..130), red),
+    for (cell, (xs, ys), ink, glyph, stripes) in [
+        (
+            "grid0_3_1",
+            (240..470_usize, 175..225_usize),
+            cyan,
+            (299..309_usize, 343..383_usize),
+            (245..295_usize, 380..420_usize),
+        ),
+        (
+            "grid8_3_1",
+            (325..520, 80..130),
+            red,
+            (390..400, 296..336),
+            (335..375, 325..365),
+        ),
     ] {
         let pixels = shoot(&source, &format!("map:{cell}"));
         let count = |xs: std::ops::Range<usize>, ys: std::ops::Range<usize>, ink: Ink| {
@@ -314,5 +368,23 @@ fn the_downloadable_maps_draw_their_wordmarks_and_no_season_card() {
         let navy: Ink = |p| p[1] < 140 && i32::from(p[2]) > i32::from(p[0]) + 40;
         let card = count(60..270, 240..390, navy);
         assert!(card < 200, "{cell}: {card} pixels of the season card");
+        // The first node's mode glyph is the HD infinity, which reaches further
+        // left than the stopwatch the native art has at the same place.
+        let white: Ink = |p| p[0] > 249 && p[1] > 249 && p[2] > 249;
+        let (xs, ys) = glyph;
+        let glyph = count(xs, ys, white);
+        assert!(
+            glyph > 100,
+            "{cell}: the node's glyph: {glyph} white pixels"
+        );
+        // The striped ring cells left of it.
+        let stripe: Ink = |p| i32::from(p[2]) - i32::from(p[0]) > 25 && p[0] > 60 && p[0] < 200;
+        let (xs, ys) = stripes;
+        let stripes = count(xs, ys, stripe);
+        assert!(stripes > 300, "{cell}: {stripes} striped ring pixels");
+        // The badge strip's HD class emblem: cyan lettering on navy.
+        let lettering: Ink = |p| p[1] > 170 && p[2] > 200 && p[0] < 130;
+        let badge = count(764..800, 24..52, lettering);
+        assert!(badge > 100, "{cell}: {badge} pixels of the HD emblem");
     }
 }

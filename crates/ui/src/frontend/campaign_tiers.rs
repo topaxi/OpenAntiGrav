@@ -35,6 +35,9 @@ pub struct Tier {
     /// The `<CanvasLabel>`s, by name, this map draws in place of the season
     /// cards (`oag_title::AddOn::labels`).
     pub labels: Vec<String>,
+    /// The team and class emblems the badge strip shows over this map
+    /// (`oag_title::canvas_shape::TierMap::emblems`).
+    pub emblems: Option<[&'static str; 2]>,
 }
 
 /// A map that is not on screen, with what the map on screen would hold.
@@ -44,6 +47,7 @@ pub(super) struct Parked {
     pub(super) tile: Option<String>,
     pub(super) events: Vec<MapEvent>,
     pub(super) labels: Vec<String>,
+    pub(super) emblems: Option<[&'static str; 2]>,
     pub(super) earned: Vec<Option<EarnedTier>>,
     pub(super) closed: Vec<bool>,
     pub(super) selected: usize,
@@ -73,6 +77,7 @@ impl Frontend {
                 tile: Some(tier.tile),
                 events: tier.events,
                 labels: tier.labels,
+                emblems: tier.emblems,
                 earned,
                 closed: Vec::new(),
                 selected: 0,
@@ -118,6 +123,7 @@ impl Frontend {
             tile: self.campaign.tile.take(),
             events: std::mem::take(&mut self.campaign.events),
             labels: std::mem::take(&mut self.campaign.labels),
+            emblems: self.campaign.emblems.take(),
             earned: std::mem::take(&mut self.campaign.earned),
             closed: std::mem::take(&mut self.campaign.closed),
             selected: self.campaign.selected,
@@ -126,6 +132,7 @@ impl Frontend {
         self.campaign.tile = incoming.tile;
         self.campaign.events = incoming.events;
         self.campaign.labels = incoming.labels;
+        self.campaign.emblems = incoming.emblems;
         self.campaign.earned = incoming.earned;
         self.campaign.closed = incoming.closed;
         self.campaign.selected = incoming.selected;

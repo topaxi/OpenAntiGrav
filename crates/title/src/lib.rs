@@ -1226,6 +1226,8 @@ pub struct AddOn {
     pub hud: &'static HudLayouts,
     /// Where the campaign's cells sit on the campaign map.
     pub nodes: NodeMap,
+    /// How the campaign map paints those cells.
+    pub tier_map: canvas_shape::TierMap,
     /// The atlas the campaign map's [`Self::labels`] are cut from.
     pub label_atlas: &'static str,
     /// The `<CanvasLabel>`s, by name, the campaign's map shows in place of the

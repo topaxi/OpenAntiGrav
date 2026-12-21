@@ -581,6 +581,7 @@ pub(super) fn three_events() -> Vec<MapEvent> {
         role: oag_title::MapRole::default(),
         rank_gated: false,
         rank_required: None,
+        tier: None,
     })
     .collect()
 }
@@ -610,6 +611,7 @@ fn a_gated_event() -> Vec<MapEvent> {
             role: oag_title::MapRole::default(),
             rank_gated: false,
             rank_required: None,
+            tier: None,
         },
         MapEvent {
             name: "2048 - Event 2".to_string(),
@@ -625,6 +627,7 @@ fn a_gated_event() -> Vec<MapEvent> {
             role: oag_title::MapRole::default(),
             rank_gated: false,
             rank_required: None,
+            tier: None,
         },
     ]
 }
@@ -893,6 +896,7 @@ pub(super) fn a_restricted_event() -> Vec<MapEvent> {
         role: oag_title::MapRole::default(),
         rank_gated: false,
         rank_required: None,
+        tier: None,
     }]
 }
 
@@ -916,6 +920,7 @@ pub(super) fn a_forced_event() -> Vec<MapEvent> {
         role: oag_title::MapRole::default(),
         rank_gated: false,
         rank_required: None,
+        tier: None,
     }]
 }
 
@@ -1194,6 +1199,7 @@ fn a_branch_is_flat_in_its_own_tint_with_light_dots_until_reached_then_dark_dots
         role,
         rank_gated: false,
         rank_required: None,
+        tier: None,
     };
     let mut frontend = boot(0);
     frontend.set_campaign(vec![

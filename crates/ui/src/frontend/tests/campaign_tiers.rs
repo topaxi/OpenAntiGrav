@@ -8,7 +8,10 @@ use super::wipeout2048::{
 };
 use super::*;
 
+use crate::frontend::canvas_cells::{self, Tile};
+use crate::frontend::{Placed, TierLook, canvas_glyph, canvas_prism};
 use crate::pointer::Pointer;
+use oag_title::canvas_shape::{self, TierGlyph};
 
 use oag_2048::frontend::states as w2048;
 
@@ -46,11 +49,13 @@ fn cell(name: &str, x: f32, y: f32) -> MapEvent {
         role: oag_title::MapRole::default(),
         rank_gated: false,
         rank_required: None,
+        tier: None,
     }
 }
 
 fn hd() -> Tier {
     Tier {
+        emblems: None,
         tile: "FE_RC_HD".to_string(),
         labels: Vec::new(),
         events: vec![cell("grid0_3_1", 1.0, 1.0), cell("grid0_1_2", 2.5, 2.0)],
@@ -308,4 +313,123 @@ fn adhoc_is_as_blue_as_single_player_and_multiplayer_is_grey() {
     let sp = tile_fill(&frontend, [320.0, 95.0, 140.0, 140.0]);
     assert_eq!(tile_fill(&frontend, [410.0, 320.0, 140.0, 140.0]), sp);
     assert_ne!(tile_fill(&frontend, [228.0, 320.0, 140.0, 140.0]), sp);
+}
+
+const TIER_EMBLEMS: [&str; 2] = ["hd-team.gtf", "hd-class.gtf"];
+
+/// A frontend on the HD map with a locked first node, the sheet holding the
+/// cell, prism, glyph and emblem pictures, and a standing for the badge strip.
+fn on_a_locked_tier() -> (Frontend, Input) {
+    let xml = patched_xml().replace(
+        r#"<Screen name="Home" type="Home">"#,
+        r#"<Screen name="profile">
+        <TouchButton name="back"><Values redirect="PreviousScreen" x="20" y="200" width="64" height="64" Src="Data\FE\NewImages\Icon_Tick.gtf"></Values></TouchButton>
+      </Screen>
+      <Screen name="Home" type="Home">"#,
+    );
+    let mut tier = hd();
+    tier.emblems = Some(TIER_EMBLEMS);
+    for event in &mut tier.events {
+        event.tier = Some(TierLook {
+            glyph: TierGlyph::SpeedLap,
+            ring: 4,
+        });
+    }
+    let mut frontend = boot_on(&xml, 0);
+    frontend.set_campaign(three_events());
+    frontend.set_tiers(vec![tier]);
+    frontend.set_profile_rank(crate::frontend::ProfileRank {
+        rank: 0,
+        towards_next: 0.0,
+    });
+    frontend.refresh_campaign_locks(|name| name == "grid0_3_1");
+    let mut input = Input::new();
+    reach_the_grid(&mut frontend, &mut input);
+    choose(&mut frontend, &mut input, 1);
+    let mut names = vec![
+        canvas_prism::name(&canvas_shape::HEXAGON),
+        canvas_glyph::tier_name(TierGlyph::SpeedLap),
+        TIER_EMBLEMS[0].to_string(),
+        TIER_EMBLEMS[1].to_string(),
+    ];
+    names.extend(
+        (0..=4_u8)
+            .flat_map(|fill| [true, false].map(|up| canvas_cells::name(fill, up).to_string())),
+    );
+    for (at, name) in names.into_iter().enumerate() {
+        frontend.placements.push((
+            name,
+            Placed {
+                x: 1000 * u32::try_from(at + 1).expect("few pictures"),
+                y: 0,
+                width: 400,
+                height: 300,
+                quad_extent: None,
+                quad_centre: None,
+                blend: None,
+                scale: [1.0, 1.0],
+            },
+        ));
+    }
+    for _ in 0..180 {
+        tick(&mut frontend, &mut input, 0);
+    }
+    (frontend, input)
+}
+
+/// The sprites drawn off the picture keyed `name`.
+fn drawn<'a>(frontend: &Frontend, draws: &'a [Draw], name: &str) -> Vec<&'a Draw> {
+    let placed = frontend.placed(name).expect("a placed picture");
+    let [u, ..] = placed.sheet_rect([1.0, 1.0, 1.0, 1.0]);
+    draws
+        .iter()
+        .filter(|draw| matches!(draw, Draw::Sprite { uv, .. } if (uv[0] - u).abs() <= 1.5))
+        .collect()
+}
+
+/// A downloadable campaign's node is a raised prism with fill 4 around it
+/// whether or not its grid is open, in the locked grey.
+#[test]
+fn a_locked_tier_node_is_a_raised_grey_tile_with_striped_rings() {
+    let (frontend, _) = on_a_locked_tier();
+    let buttons = frontend.canvas_buttons();
+    assert!(!buttons.is_empty());
+    for button in &buttons {
+        assert_eq!(button.tile, Tile::Raised, "{:?}", button.cell);
+        assert_eq!(button.ring, 4, "{:?}", button.cell);
+    }
+    let draws = frontend.draw_list();
+    let prisms = drawn(
+        &frontend,
+        &draws,
+        &canvas_prism::name(&canvas_shape::HEXAGON),
+    );
+    let grey = canvas_prism::tint(canvas_prism::colours::TIER_LOCKED);
+    assert!(
+        prisms
+            .iter()
+            .any(|draw| matches!(draw, Draw::Sprite { color, .. } if *color == grey)),
+        "the locked node's prism is in the locked grey"
+    );
+}
+
+#[test]
+fn a_tier_node_carries_its_modes_glyph() {
+    let (frontend, _) = on_a_locked_tier();
+    let draws = frontend.draw_list();
+    let glyphs = drawn(
+        &frontend,
+        &draws,
+        &canvas_glyph::tier_name(TierGlyph::SpeedLap),
+    );
+    assert_eq!(glyphs.len(), 2, "one glyph a node");
+}
+
+#[test]
+fn a_tier_map_shows_the_emblems_of_the_craft_it_flies() {
+    let (frontend, _) = on_a_locked_tier();
+    let draws = frontend.draw_list();
+    for name in TIER_EMBLEMS {
+        assert_eq!(drawn(&frontend, &draws, name).len(), 1, "{name}");
+    }
 }

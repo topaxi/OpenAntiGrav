@@ -21,6 +21,7 @@ use oag_game::boot;
 use oag_game::campaign::launch::{self, CellPlan, Refusal};
 use oag_gameplay::input::{Button, Input};
 use oag_tables::race_campaign::{Cell, Difficulty, Grid, Medal, Mode};
+use oag_title::canvas_shape::TierGlyph;
 use oag_ui::frontend::canvas_camera::{Camera, tile_face, tile_top};
 use oag_ui::frontend::{self, Launch};
 use oag_ui::pointer::Pointer;
@@ -805,6 +806,7 @@ fn an_hd_event_card_titles_its_circuit_by_the_alias_key_per_direction() {
         "VINETA K"
     );
     every_cell_card_carries_its_target_page(&campaigns, &events);
+    every_cell_node_is_painted_as_the_tier_painter_does(&campaigns, &events);
     every_cell_emblem_has_a_clear_background(&mut campaigns.archives, &events);
     // The game list asks the same table by circuit id, and leaves 2048's own ten
     // to their picker names rather than answering for them.
@@ -838,6 +840,45 @@ fn an_hd_event_card_titles_its_circuit_by_the_alias_key_per_direction() {
         }
     }
     assert!(keyed > 100, "{keyed} cells race an HD-lineage circuit");
+}
+
+/// Every node is the original's hexagon button with fill 4 round it and its
+/// mode's glyph, and both campaigns' badge strips show the HD Feisar craft
+/// (`campaign-map-projection.md`, "The downloadable campaigns' nodes").
+fn every_cell_node_is_painted_as_the_tier_painter_does(
+    campaigns: &Campaigns,
+    events: &[&frontend::MapEvent],
+) {
+    let cells = campaigns.cells();
+    for event in events {
+        let (_, _, cell) = cells
+            .iter()
+            .find(|(_, _, cell)| cell.name == event.name)
+            .unwrap_or_else(|| panic!("{}: no cell", event.name));
+        let expected = match &cell.mode {
+            Mode::Race | Mode::Head2Head => TierGlyph::SingleRace,
+            Mode::Tournament => TierGlyph::Tournament,
+            Mode::TimeTrial => TierGlyph::TimeTrial,
+            Mode::SpeedLap => TierGlyph::SpeedLap,
+            Mode::Zone => TierGlyph::Zone,
+            Mode::Elimination => TierGlyph::Elimination,
+            Mode::Other(name) if name == "NitroBattle" => TierGlyph::ZoneBattle,
+            Mode::Other(name) if name == "Detonator" => TierGlyph::Detonator,
+            other => panic!("{}: {other} is not authored", event.name),
+        };
+        let look = event.tier.expect(&event.name);
+        assert_eq!((look.glyph, look.ring), (expected, 4), "{}", event.name);
+        assert_eq!(event.shape.name, "hexagon", "{}", event.name);
+    }
+    for tier in &campaigns.shell.tiers {
+        assert_eq!(
+            tier.emblems
+                .map(|names| names.map(|name| name.ends_with("HD_Feisar.gtf"))),
+            Some([true, false]),
+            "{}",
+            tier.tile
+        );
+    }
 }
 
 /// Every cell's card is a grid cell's: a target page and no line under the title

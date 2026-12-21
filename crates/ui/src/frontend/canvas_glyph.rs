@@ -5,7 +5,7 @@
 //! (`docs/ghidra/functions/vita-2048-eu-v104/campaign-map-projection.md`, "The
 //! button's shape").
 
-use oag_title::canvas_shape::{CanvasArt, CanvasShape};
+use oag_title::canvas_shape::{CanvasArt, CanvasIcon, CanvasShape, HEXAGON, TierGlyph};
 
 use super::campaign_map::EventIcon;
 use super::canvas_camera::{Camera, TILE_HEIGHT};
@@ -86,6 +86,28 @@ pub fn bake(
             size,
             rgba,
         })
+}
+
+/// The hexagon whose block shows the fixed crop at `origin`: a tier node's button.
+#[must_use]
+pub fn tier_shape(origin: [f32; 2]) -> CanvasShape {
+    CanvasShape {
+        name: "tier",
+        cells: HEXAGON.cells,
+        ring: HEXAGON.ring,
+        centre: HEXAGON.centre,
+        wave_radius: HEXAGON.wave_radius,
+        icon: HEXAGON.icon.map(|icon| CanvasIcon {
+            art: CanvasArt::Fixed(origin),
+            ..icon
+        }),
+    }
+}
+
+/// The sheet key of a tier node's glyph.
+#[must_use]
+pub fn tier_name(glyph: TierGlyph) -> String {
+    format!("oag:2048-canvas-glyph-tier-{}", glyph as u8)
 }
 
 /// Where the glyph of the event at `first` goes, on its raised face: the top

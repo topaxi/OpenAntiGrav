@@ -20,6 +20,7 @@ fn event(name: &str, col: f32, row: f32) -> MapEvent {
         role: oag_title::MapRole::default(),
         rank_gated: false,
         rank_required: None,
+        tier: None,
     }
 }
 

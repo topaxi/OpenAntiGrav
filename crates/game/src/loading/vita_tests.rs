@@ -186,6 +186,7 @@ fn event() -> oag_ui::frontend::MapEvent {
         role: oag_title::MapRole::default(),
         rank_gated: false,
         rank_required: None,
+        tier: None,
     }
 }
 

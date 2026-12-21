@@ -22,6 +22,7 @@ fn cell(kind: EventIcon) -> PauseCard {
             role: oag_title::MapRole::default(),
             rank_gated: false,
             rank_required: None,
+            tier: None,
         },
         2,
     ))
