@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd, omega]
 updated: 2026-12-21
-summary: "HD's eye law is read (parallel eyes, projection shift, HUD at zero parallax, 720p frame packing); per-eye pass split unread"
+summary: "HD's eye law is read, 02.51's 3D Power and screen-size scaling included; 02.51 per-eye target and frame rate measured; per-eye pass split unread"
 size: XL (45)
 difficulty: hard (40)
 ---
@@ -44,22 +44,28 @@ Evidence and scores: `docs/rendering/stereo.md`; names:
   The second eye runs with the game paused, so nothing advances twice.
 - **Per-eye projection**: view translation += `+-A` along the camera's right
   axis, projection `m02` = `+-B`: an asymmetric frustum, not toe-in (74).
-  02.00 defaults A = 0.1, B = 0.045 (80); 02.51 at `3D Power 100%` shows about
-  51 px of 1280 far-field disparity (B near 0.040, derived, 60). Eye order is a
-  setting in 02.00.
+  02.00 defaults A = 0.1, B = 0.045 (80). **02.51 (read 2026-12-21, 84)**: three
+  (A, B) pairs, one per camera mode; the race camera's is A = 0.12 x s x
+  min(1, 4p/3), B = (65/900) x 0.5625 x s x min(1, p), with p = `3D Power`/100 and
+  s = min(1, 1950 / screen width in mm) from `cellVideoOutGetScreenSize`
+  (default 900 mm). At 100% that is B = 0.040625, 52 px of far disparity,
+  matching the 51 px capture (86). Front-end backdrop: A 0.01, B (65/900) x 0.2.
+  Eye order is a setting in 02.00; 02.51 forces it to normal.
 - **HUD depth**: flat HUD and front-end text at zero parallax (85);
   world-anchored sights project with the eye offset (74).
-- **Target**: 720p frame packing, `0x81`, two 1280x720 eyes (90).
+- **Target**: 720p frame packing, `0x81`, two 1280x720 eyes (90); 02.51
+  composites each eye as a 1280x720 rectangle, forces the 1080p width
+  throttle off (80) and flips in VSYNC mode (85). Measured on RPCS3: each eye's
+  scene target is 1280x720 (88), and the display swaps once per 3D frame
+  (two flip calls, one swap), so each eye runs at the game's frame rate (88).
 
 Still unread (measure; recipes in `docs/rendering/stereo.md`):
 
 - Which passes are shared and which per eye: shadow map, planar water
   reflection, probe blend, bloom and post. 02.00 `0x00325430` (called per eye
   from `FUN_000115b0`) and any reader of `Render_GetEyeIndex` (`0x003de290`).
-- How 02.51's `3D Power` scales A and B, its per-eye scene resolution and its
-  frame rate: needs `/hdfury/EBOOT-ps3-hdfury-eu-0251` open in Ghidra; start at
-  the `0x81` configure caller (LR `0x000198f4`) and the present loop's 02.51
-  counterpart (`docs/ghidra/functions/ps3-hdfury-eu/update-0251.md`).
+- 02.51's mode-0 camera (`FUN_000f5d54`) is unidentified; wiring needs only
+  modes 2 (race) and 1 (front end).
 - Omega imports `libSceHmd`; its VR path is not traced (callers of `sceHmd*`).
 
 ## Open
@@ -107,8 +113,16 @@ in their executables and front-end data.
 ## Next Steps
 
 Next: [ADR-0129](../../docs/architecture/adr/0129-adr-0123-step-5-the-frame-as-data-with-stereo-3d.md)
-(**Accepted** 2026-12-21: B 0.045, side-by-side default, own rows on HD before 02.30) puts the
+(**Accepted** 2026-12-21: side-by-side default, own rows on HD before 02.30) puts the
 steps below into `FramePlan` lanes 5a to 5e; 5a first.
+
+**HD's law is 02.51's (maintainer, 2026-12-21), superseding B = 0.045.** Lane 5b
+implements `docs/rendering/stereo.md`, "The law lane 5b implements": per-camera
+(A, B) pairs scaled by `3D Power` and `min(1, 1950 / screen width mm)`. Race
+camera A 0.12, B 0.040625 at 100 % (84); front-end backdrop A 0.01, B 0.014444
+(80); mode 0 (`FUN_000f5d54`, unidentified) A 0.01, B 0.014444 (72); HUD 0.
+Desktop screen width (chosen): 900 mm, the original's fallback, or a
+player-set size in inches.
 
 1. Multi-view camera plus anaglyph output, honouring constraints 1-4. About a
    day; testable on any screen.
