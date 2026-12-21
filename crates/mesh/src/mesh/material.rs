@@ -13,6 +13,17 @@ pub mod slot_word;
 
 pub use census::MixedDraw;
 
+/// How a [`Surface::MagWave`] combines its emissive picture `e` and wave `w`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WaveCombine {
+    /// HD's: `e / (1 - mix(e, w, a) * Colour)` on the sampled texels.
+    Hd,
+    /// 2048's `mageffect08`: HD's dodge with `e` and `w` squared first.
+    Squared,
+    /// 2048's `mageffect_modded`: `e + mix(e, w * colour, a)`, both squared.
+    SquaredAdd,
+}
+
 /// A shader program, or the plain additive layer a row without one carries.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Surface {
@@ -34,6 +45,17 @@ pub enum Surface {
         scale: f32,
         /// The strip-floor combine of `mag_effect_loop_opaque` and `mageffectloop`.
         looped: bool,
+        /// How the two pictures are combined.
+        combine: WaveCombine,
+    },
+    /// 2048's `scroller_glow_v3`/`_v4` (`mesh::rcs::psp2::fragment_clock`): the colour picture
+    /// scrolled at `rate` a second, its `u` squeezed by `streak`; `hexagon` screens in a second
+    /// picture at `uv * tile`.
+    ScrollerGlow {
+        rate: [f32; 2],
+        streak: f32,
+        tile: [f32; 2],
+        hexagon: bool,
     },
     /// The glass family's facing-ramp combine, whose row carries its constant
     /// (`mesh::rcs::glass_sheen`).

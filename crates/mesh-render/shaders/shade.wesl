@@ -987,6 +987,33 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         let linear = mix(decode(first.rgb), decode(other.rgb), vec3<f32>(w));
         picture = vec4<f32>(encode(linear), first.a);
     }
+    // **2048's `scroller_glow_v3`/`_v4`** (`Emissive::program` mode 45,
+    // `oag_mesh::mesh::rcs::psp2::fragment_clock`), read off the fragment programs:
+    //
+    //     c = M^2 * B^2                                  (v4)
+    //     c = M^2 * H.a * (1 - (1 - H^2) * (1 - B^2))    (v3)
+    //     colour = c * (light + 2), then the fog
+    //
+    // `M` the draw's picture, `B` the third binding read at
+    // `(streak * (0.1 u + time * rate.u), v + time * rate.v)`, `H` the fourth at `uv * tile`. The
+    // `0.1` and `2` are the program's literals. `c` goes back into the domain `picture` is decoded
+    // from; the `2 c` joins the unlit add below.
+    let scroller = blend_entry != 0u && program_in(row_scale.z, 45u, 45u);
+    if scroller {
+        let t = scene.time.x;
+        let b_uv = vec2<f32>(
+            row_tint.z * (in.texcoord.x * 0.1 + t * row_tint.x),
+            in.texcoord.y + t * row_tint.y,
+        );
+        var c = decode(first.rgb) * decode(material_sample(MATERIAL_PAD_MASK, b_uv).rgb);
+        if row_scale.w > 0.5 {
+            let h = material_sample(MATERIAL_WAVE_MAP, in.texcoord * vec2<f32>(row_tint.w, row_scale.x));
+            let base = decode(material_sample(MATERIAL_PAD_MASK, b_uv).rgb);
+            let over = vec3<f32>(1.0) - (vec3<f32>(1.0) - decode(h.rgb)) * (vec3<f32>(1.0) - base);
+            c = decode(first.rgb) * h.a * over;
+        }
+        picture = vec4<f32>(encode(c), 1.0);
+    }
     // **2048's `videoscreen_*`** (`Emissive::program` mode 43,
     // `oag_mesh::mesh::rcs::psp2::emissive_add`): the fragment program is
     // `fog(screen^2 * cell^2)`, the cell third at the second coordinate pair, whose `v` the
@@ -1322,6 +1349,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         let e = material_sample_grad(MATERIAL_WAVE_MAP, panel_uv, uv_grad[0], uv_grad[1]);
         emissive_add = decode(e.rgb);
     }
+    if scroller {
+        emissive_add = 2.0 * decode(picture.rgb);
+    }
     if program_in(glow_program, 8u, 9u) {
         let mask = material_sample(MATERIAL_PAD_MASK, in.texcoord);
         emissive_add = select(vec3<f32>(mask.a), decode(mask.rgb), program_in(glow_program, 8u, 8u)) * glow_tint_offset.rgb;
@@ -1407,11 +1437,19 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         let e = material_sample(MATERIAL_PAD_MASK, in.texcoord);
         let w = material_sample(MATERIAL_WAVE_MAP, in.texcoord * glow_scale.x + vec2<f32>(scene.time.x * glow_scale.y),
         );
-        let m = mix(e.rgb, w.rgb, e.a);
+        // **2048's magstrips** (`row_scale.w` 1 and 2, `mesh::rcs::psp2::magstrip`): both
+        // pictures squared first; 2 adds the wave, tinted, to the picture instead of dodging.
+        let squared = row_scale.w > 0.5;
+        let e_in = select(e.rgb, decode(e.rgb), squared);
+        let w_in = select(w.rgb, decode(w.rgb), squared);
+        let m = mix(e_in, w_in, e.a);
         mag_glow = min(
-            e.rgb / max(vec3<f32>(1.0) - m * glow_tint_offset.rgb, vec3<f32>(0.05)),
+            e_in / max(vec3<f32>(1.0) - m * glow_tint_offset.rgb, vec3<f32>(0.05)),
             vec3<f32>(1.0),
         );
+        if row_scale.w > 1.5 {
+            mag_glow = min(e_in + mix(e_in, w_in * glow_tint_offset.rgb, e.a), vec3<f32>(1.0));
+        }
     }
     let mag_glow_gamma = encode(mag_glow);
 

@@ -14,7 +14,9 @@ pub use emissive::{
     Emissive, HULL_OVERLAY_RATE, REFLECTION_RATE, WINDOW_REFLECTION_RATE, ZONE_EXEMPT_RATE,
 };
 use oag_mesh::mesh::Model;
-use oag_mesh::mesh::material::{AddKind, ChevronCombine, Material, Reflection, Surface, ZoneRole};
+use oag_mesh::mesh::material::{
+    AddKind, ChevronCombine, Material, Reflection, Surface, WaveCombine, ZoneRole,
+};
 use oag_vex::pads::PadClass;
 pub use programs::ALPHA_EMISSIVE_SPECULAR_MAP;
 use programs::{
@@ -26,8 +28,8 @@ use programs::{
     PROGRAM_LIGHTMAPPED_SCROLL, PROGRAM_MINE_RIM, PROGRAM_OMEGA_GLASS_FRESNEL, PROGRAM_OMEGA_ROCK,
     PROGRAM_OMEGA_SNOW, PROGRAM_PAD_BARS, PROGRAM_PANEL_MAP, PROGRAM_PICTURE_ADD,
     PROGRAM_PICTURE_ALPHA_EMISSIVE, PROGRAM_PLASMA_RIBBON, PROGRAM_REFLECT_MAP,
-    PROGRAM_SCREEN_CELL, PROGRAM_SHIELD_LIGHTNING, PROGRAM_SHINE_MASK, PROGRAM_SNOW,
-    PROGRAM_STATIC_HOLOGRAM, PROGRAM_TARMAC, PROGRAM_TWIN_BLEND, PROGRAM_UV_OVERLAY,
+    PROGRAM_SCREEN_CELL, PROGRAM_SCROLLER_GLOW, PROGRAM_SHIELD_LIGHTNING, PROGRAM_SHINE_MASK,
+    PROGRAM_SNOW, PROGRAM_STATIC_HOLOGRAM, PROGRAM_TARMAC, PROGRAM_TWIN_BLEND, PROGRAM_UV_OVERLAY,
     PROGRAM_VERTEX_BLEND, PROGRAM_VITA_PHONG_SPEC_POW, PROGRAM_VITA_SHIP_PAINT,
     PROGRAM_VITA_TINTED_EMISSIVE, PROGRAM_WATER, PROGRAM_WEAPON_GLOW,
 };
@@ -272,6 +274,15 @@ pub fn row(material: &Material) -> Emissive {
     row
 }
 
+/// The entry's second lane on a magstrip: which combine `shade.wesl` runs.
+const fn wave_combine_number(combine: WaveCombine) -> f32 {
+    match combine {
+        WaveCombine::Hd => 0.0,
+        WaveCombine::Squared => 1.0,
+        WaveCombine::SquaredAdd => 2.0,
+    }
+}
+
 /// The entry's second lane on an Omega weapon glow: which program `weapon_glow.wesl` runs.
 const fn weapon_glow_number(glow: oag_rcs::gcn::WeaponGlow) -> f32 {
     use oag_rcs::gcn::{RampClock, WeaponGlow};
@@ -336,8 +347,20 @@ fn surface_row(surface: &Surface) -> Emissive {
             colour,
             floor,
             scale,
+            combine,
             ..
-        } => plain(colour, floor, scale),
+        } => program(colour, floor, scale, [0.0, wave_combine_number(combine)]),
+        Surface::ScrollerGlow {
+            rate,
+            streak,
+            tile,
+            hexagon,
+        } => program(
+            [rate[0], rate[1], streak],
+            tile[0],
+            tile[1],
+            [PROGRAM_SCROLLER_GLOW, f32::from(u8::from(hexagon))],
+        ),
         Surface::GlassSheen { constant } => plain([0.0; 3], constant, 1.0),
         Surface::LightCone {
             intensity,

@@ -259,7 +259,7 @@ Census over every race and Zone circuit's model, in submeshes:
 | `TimeScaler` alone | `fc02_effects_uscroll_scanlines_emissive` 85, `videoscreen_..._scrolling` 66 | 151 | yes ("The scanline sheet", "The scrolling variant") |
 | flipbook | `frameRate`, `fc07_lambert_alpha_uvanim_5x5colume` | 167 | yes ("The flipbook") |
 | vertex clocks | 17 families whose vertex program adds `time` to a diffuse coordinate, with a literal or a named uniform as the rate | 436 | 16 families, 435 submeshes; `mr_uvanim_em_glow` (1) stays still ("The vertex clocks") |
-| fragment `time` | `mageffect08` 115, `fc08_effects_crowd` 98, `scanlinebillboard` 60, `scroller_glow_v3` 47, ... | | no: each samples a second picture (`mageffect08`: HD's magstrip dodge, not wired; `scroller_glow_v3`: its multiply layer alone scrolls; the other two: fragment program not read) |
+| fragment `time` | `mageffect08` 115, `fc08_effects_crowd` 98, `scanlinebillboard` 60, `scroller_glow_v3` 47, ... | | `mageffect*` yes ("The magstrip wave"); `scroller_glow_v3`/`_v4` yes ("The scrolling glow"); the crowd and billboard programs are not read |
 
 **The glow layer is Wipeout HD's**, and the uniforms are HD's own hashes: the
 same three (`Emissive_UV_Offset` `0x78256a45`, `Emissive_UV_Scale`
@@ -508,6 +508,87 @@ colour of about 0.1. With the law wired, frames a quarter or half a second apart
   the moving pair is not the diffuse alone.
 - `fc17_*` and `fc15` water are `rcs::psp2`'s `water` ([water.md](../rendering/water.md)).
 
+## The magstrip wave (2026-12-21, `fragment-clocked-2048`)
+
+`mageffect08` (115 submeshes), `mageffect08_floor` (4, Talon's Junction) and `mageffect_modded` (3,
+Ubermall and Chenghou) declare HD's magstrip inputs under the same hashes (`Emiss_Mask`
+`0x1202d8df`, `Wave` `0x85c9fd48`, `UVScale` `0x220cf0e6`, `time`). Read with
+`scripts/vita-usse.py disasm` (Chenghou `mageffect08` #3, Talon's Junction `mageffect08_floor` #3,
+Ubermall `mageffect_modded` #1, #3 and #5), confidence **90** for the dodge and **85** for
+`_modded` (the constant tint is a literal read through the literal table, "The literal record
+resolved" in [gxp.md](gxp.md)). No frame of the original compared.
+
+```text
+wave coordinate  uv * UVScale + time            ; both axes
+e = Emiss_Mask(uv)^2,  w = Wave(coord)^2        ; both squared in the program, `a` is the raw alpha
+mageffect08, _floor    glow = e / (1 - mix(e, w, a) * Colour)
+mageffect_modded       glow = e + mix(e, w * (1, 1, 0), a)
+colour += glow                                  ; after the light, before the fog
+```
+
+This is HD's `mag_wave` with both pictures squared (`mesh::rcs::mag_wave`), so it rides the same
+shader branch; `mesh::rcs::psp2::magstrip` sets the glow entry's second lane to the combine. The
+denominator floor and the clamp to 1 are HD's (**chosen, not measured**; the Vita output is
+8 bits). With `Colour` near 1 and the wave mostly bright, parts of a strip sit saturated and only
+the darker parts visibly sweep.
+
+**Omega: checked, differs.** `gcn_dump` of Talon's Junction `mageffect08` (`data02`, pixel shader
+`@0x3244`): the same coordinate and `mix(e, w, e.a)` with no squaring (the sampler decodes), then
+`d = e / max(1 - m * Colour, 0.75 * e, 0.0001)`, so `d <= 4/3`; one variant read, confidence 80.
+Not wired: the planner skips PS4 models. Omega also ships `Mageffect08_Displacement*`
+variants, unread.
+
+**Test.** `psp2_material_clock_ground_truth::{moa_thermas_magstrip_dodges_with_the_squared_wave,
+talons_junctions_floor_magstrip_dodges_as_the_plain_one_does,
+ubermalls_modded_magstrip_adds_the_tinted_wave}`; dropping the role from the vertex build turns
+all three red.
+
+**Frames** (`--race --mode single_race --pvs false --camera-fov=60 --no-hud --ticks 0`,
+`OAG_ONLY_MATERIAL=<stem>` for the isolated ones): Moa Therma,
+`--camera-pose=-60,6,472,-0.827,-0.444,-0.344,0,1,0` at 10.0 and 10.5 s, the wall strip on the left
+goes from dark to lit (3,171 pixels differ; 60 without the planner, distant other motion); Talon's
+Junction floor, `-306.7,69,189.8,0,-0.832,-0.555,0,1,0` at 10.1 and 10.6 s; Ubermall,
+`278,128,-187.5,-0.98,0,0.198,0,1,0` at 10.1 and 10.6 s. With the planner removed, both pairs are
+pixel-identical at 10.0, 10.1 and 10.6 s, so the motion is the wave. **Open:** the floor and
+`_modded` frames are identical at 10.0, 10.25 and 10.5 s but differ at 10.1 s; not explained
+(likely the clamp saturating at those phases). A 10.0/10.5 pair therefore does not show them.
+Coverage: all 209 magstrip draws of the 40 track and Zone models bind (201 `mageffect08`, 4
+`_floor`, 4 `_modded`).
+
+## The scrolling glow (2026-12-21, `fragment-clocked-2048`)
+
+`scroller_glow_v3` and `_v4` (52 submeshes, Talon's Junction, DLC2). Fragment programs #1 (unlit) and
+#3 (sun) of each read with `scripts/vita-usse.py disasm`, confidence **85**: listed arithmetic, no
+frame of the original compared. Which sampler each dependent `smp` takes is the table at `+0x84`
+([gxp.md](gxp.md), "Container 19 and the dependent-sampler table"); `Multiply` is prefetched at the
+static coordinate.
+
+```text
+B = BaseColour(Streak * (0.1 * u + time * U_offest_per_second), v + time * V_offest_per_second)^2
+M = Multiply(uv)^2
+_v4   c = M * B
+_v3   H = Hexagon(uv * (UTileValue, VTileValue));  c = M * H.a * (1 - (1 - H^2) * (1 - B))
+colour = c * (light + 2), then the fog
+```
+
+**It is the colour picture that moves**, not `Multiply` (an earlier reading of this page said the
+multiply sampler). The `0.1` and `2` are literals. Wired as `Surface::ScrollerGlow`
+(`mesh::rcs::psp2::fragment_clock`, `Program` mode 45 in `shade.wesl`).
+
+**Omega: checked, applies, not wired.** `gcn_dump` of Talon's Junction `scroller_glow_v4`
+(`data02`, pixel shader `@0x3244`) reads the same scroll (`Streak * (0.1 u + U * time)`,
+`v + V * time`) and `B * M * (ambient + 2)`, unsquared because the sampler decodes; confidence 80,
+one variant, and its `_v3` was not read. The planner skips PS4 models. Coverage on 2048: all 52
+submeshes bind (47 `_v3`, 5 `_v4`).
+
+**Test.** `psp2_material_clock_ground_truth::talons_junctions_v{3_glow_scrolls_its_colour_under_the_hexagons,4_glow_scrolls_its_colour}`;
+removing `scroller` from the planner turns both red.
+
+**Frames** (10.0 s against 10.5 s, `--pvs false --camera-fov=60`, `OAG_ONLY_MATERIAL=<stem>`):
+Talon's Junction, `scroller_glow_v3` at `--camera-pose=792.7,129.7,-288,0,-0.707,-0.707,0,1,0` goes
+from blue to cyan; `_v4` at `-501.4,54,-700,0,0,-1,0,1,0` dims from bright to dark orange and at
+`-557,182,-100,0,-0.707,0.707,0,1,0` goes from blue to white.
+
 ## The flags cover by their own alpha (2026-12-21, `flag-blend-2048`)
 
 **The defect.** Park's flags (state word 61, blended) drew as flat translucent yellow and red panels: the surface
@@ -584,8 +665,8 @@ loader tags Vita models only.
 
 - **Bytecode of the glow layer.** How a Zone colour, the light and the emissive scalar
   combine is not read (`fc01_dummy`'s output is read, above).
-- **The fragment-clocked families** in the table above. `mageffect08`'s program reads as HD's
-  dodge (`uv * UVScale + time` into the wave, squared pictures), not yet wired.
+- **The fragment-clocked families** in the table above, `mageffect*` excepted ("The magstrip
+  wave") and `scroller_glow` ("The scrolling glow").
 - **The name of `mt_uvanim_diffuse_emissive3tokey`'s uniform** `0xef18f362`.
   (`0x87d769dc` and `0x2481ef75` are `U_offest_per_second` and `V_offest_per_second`.)
 

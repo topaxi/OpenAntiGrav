@@ -10,7 +10,7 @@
 06f84e8fa0d975b5	generic
 074df0106eab4ab0	generic
 07747dbcd033dd80	generic
-078356a87c966464	generic
+078356a87c966464	matcher:fragment_clock
 0794b798c8f2002e	generic
 07f6c4cfaaebc213	matcher:glow_layer
 0a34b81398a3aef4	generic
@@ -154,7 +154,7 @@
 66d002d6cf075a9c	matcher:electricity
 67547d1a93a08a0b	generic
 697252d6a089f1cc	generic
-6a3c206c4a62459c	generic
+6a3c206c4a62459c	matcher:fragment_clock
 6a5fc5248fbf0b28	matcher:hull_colour
 6a6467212f30c514	generic
 6a76acbf9c526eee	generic
@@ -238,7 +238,7 @@
 934c3099d6ea80ad	generic
 95d700670f169c53	generic
 972cefb0e4e42801	generic
-9884032bd7321f1a	generic
+9884032bd7321f1a	matcher:fragment_clock
 99aba4c7f5858d47	generic
 9a26c5d25cc0f449	generic
 9a43bc41d17d8491	generic
@@ -255,12 +255,12 @@
 9fb7f58936ecc6ba	generic
 9fc83d08c2fb9a17	generic
 a0030c75a15e4cf5	generic
-a0211a21f17ef03a	generic
+a0211a21f17ef03a	matcher:fragment_clock
 a06e91eda9ede80f	generic
 a2264fe8bcc2ba7d	generic
 a24580a7b0181485	generic
 a3b672f10c4ed1b7	generic
-a4d1c914fd09b6f7	generic
+a4d1c914fd09b6f7	matcher:fragment_clock
 a51515522f88c74d	generic
 a59dd0bb1a0bd3ce	matcher:decal_lerp
 a66b54c3ac34a45a	generic
@@ -288,7 +288,7 @@ b3b053d5c59b5b9d	generic
 b4678a41b0d12dee	generic
 b4d0ab6a965cda5d	generic
 b538c8d91d3e7e6f	generic
-b573e2c7f406fe50	generic
+b573e2c7f406fe50	matcher:fragment_clock
 b5ed6186ee12c61c	generic
 b60603e6343e45a2	generic
 b61b962f70ed944d	generic
@@ -348,7 +348,7 @@ d12148dded1223b2	generic
 d1b29f0614c43cb6	generic
 d2acb66cdfeacaea	generic
 d3888e5f9b125348	generic
-d4033eace34364f9	generic
+d4033eace34364f9	matcher:fragment_clock
 d4bbb14e0a8d2c8b	generic
 d61d8d637ac68796	matcher:decal_lerp
 d6853194b61c9ab4	generic
@@ -413,7 +413,7 @@ f2d5a69f404c9b12	generic
 f3c61de15a111b22	generic
 f3c9a73d8a6bedeb	matcher:cannon_bolt
 f4252382d00e3e8d	generic
-f52a83d5b6054156	generic
+f52a83d5b6054156	matcher:fragment_clock
 f6edb7966c5e6cb1	generic
 f74410566f21aaa9	generic
 f79d6282f6478d96	generic
