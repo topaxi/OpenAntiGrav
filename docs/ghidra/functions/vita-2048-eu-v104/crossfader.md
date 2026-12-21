@@ -82,6 +82,47 @@ base class, vtable `0x81511d00`, whose update slot is `Ship_UpdateEngineCrossfad
 `AG_Systems2048`, `Auricom2048`, `Piranha2048`. The laws are in
 [2048-xfx.md](../../../formats/2048-xfx.md#the-per-tick-law).
 
+## A layer keys every voice (2026-12-21)
+
+A kind-0 layer is one cue, so `XFadeSystem_StartLayer` starts every voice its list keys, not one
+waveform. **The cue variables are all zero (confidence 80, static):** `StartLayer` passes a zeroed
+`0xb8` parameter block; `XFadeSystem_UpdateLayers` writes variables (`FUN_8134b4a8`) only from the
+element bytes `+0x24` to `+0x2f`, which `XFadeSystem_AddCrossFader` sets to `-1`, and no 2048 table
+sets the layer's `+0x15` (channel into variable).
+
+A walk of every kind-0 layer of the 23 tables at variables zero, by bank:
+
+| Layers | Voices |
+| --- | --- |
+| `Ship_NGP.bnk` `~ShipWind` (cue 74, on channel 1) | one waveform twice, 90 and 270 degrees, the second 6 ticks late |
+| `Ship_NGP.bnk` `~stress_1` (cue 5, on channel 4) | one waveform twice, both at 0, the same tick (byte-identical descriptors) |
+| `Ship_NGP.bnk`, every other layer | one |
+| `Ship_NGP_Zone.bnk`, every layer | a pair: 270/90 (some 1 or 2 ticks apart), 120/240, or `~afterburner` 150/210 |
+| the 240 gearbox band cues ([gearbox.md](gearbox.md)) | one |
+
+The Zone layers guard on variable 2: at `1` they key 30/330, at `2` one centred voice. Instance
+limits ([cue-instance-limit.md](cue-instance-limit.md)) allow 8 copies of an ordinary layer and 2 of
+most Zone layers, which a grid of 8 and a solo Zone craft do not reach; the port ignores them here.
+
+**Two ordinary layers are silent whatever the voice count.** `~ShipWind`'s gain is `0` at channel 1
+`0`, and the original writes channels 1 to 3 as `0`. `~stress_1`'s gain is `0` below channel 4
+`288`, a lean of 4.1; the port's lean does not get there (inferred from the filter's targets, not
+logged). A 60 s single race renders byte-identical with and without this.
+
+In the port: `oag_sound::sfx`'s `xfade.rs` (`loop_voices`) holds every voice of a version 5 bank's
+layer, each panned by its angle folded to the two ears (as the other 2048 cues are) and started
+after its ticks. PS3 layers keep their first waveform, unread here. Pinned by
+`sfx_xfade_2048_ground_truth::every_team_table_loads_with_its_looping_layers_in_both_modes` and
+`sfx::xfade::tests::a_paired_layer_plays_both_voices_each_on_its_own_side`.
+
+Offline, a seeded 60 s Zone event (`--event "2048 - Event 3-2" --autopilot --seed 1`) before and
+after: left RMS 0.2015 to 0.2049, right 0.2084 to 0.2083, peak 0.950 both (the limiter's ceiling),
+deepest limiter gain 0.449 to 0.441, limited frames 285,688 to 315,608 of 2,880,000. Not heard
+against a running original.
+
+**Omega: checked, differs.** Its engine crossfade is Wwise game parameters
+([wwise-cues.md](../ps4-omega-eu/wwise-cues.md)), with no `SBlk` cue to walk.
+
 ## The bank loader (72)
 
 `FUN_8121bce2` (a race's audio setup) stores, in `DAT_818c4de0` (the ship bank

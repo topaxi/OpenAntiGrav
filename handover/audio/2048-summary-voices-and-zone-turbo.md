@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [2048]
 updated: 2026-12-21
-summary: "2048: the hardcore verdict, the lap and place lines, the speech queue, the roll's Turbo and the engine loops' second voice"
+summary: "2048: the hardcore verdict, the lap and place lines, the speech queue and the roll's Turbo"
 size: M (60)
 difficulty: medium (55)
 ---
@@ -25,10 +25,6 @@ reader plays the pickup lines (`oag_sound::sfx::Banks::load_streamed_speech`).
 - **The roll's `NGP_Turbo`** outside Zone matches the static read (one 4.46 s pair, not stopped).
   Reported 2026-12-18 as sounding too long and "a bit off"; nothing found statically. Next checks: how many
   `Cue::Turbo` one roll raises on 2048, the player branch's unread opcodes, then a capture of the original.
-- **Engine loops play one waveform of their pair.** The Zone bank's looping layers key two waveforms
-  (90/270 or 120/240), and the crossfade (`sfx::xfade`) and gearbox (`sfx::gearbox::band_sound`) take the
-  first. [pad-sounds.md](../../docs/ghidra/functions/vita-2048-eu-v104/pad-sounds.md), "Voices".
-- **`Ship_Gear_up_PirProto`** at the countdown's end in the Zone family is not wired.
 
 ## Next Steps
 
