@@ -843,17 +843,6 @@ pub fn capture(
         view: &view,
     };
 
-    // Texture copies want rows aligned to 256 bytes unless
-    // `UNRESTRICTED_BYTES_PER_ROW` is enabled, so the readback buffer may be
-    // wider than the image and need unpadding.
-    let unpadded = width as usize * 4;
-    let padded = oag_gpu::texture::padded_bytes_per_row(&device, unpadded as u32, 4) as usize;
-    let readback = device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("readback"),
-        size: (padded * height as usize) as u64,
-        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-        mapped_at_creation: false,
-    });
 
     let encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("race capture"),
@@ -1450,38 +1439,15 @@ pub fn capture(
             );
         }
 
-        encoder.copy_texture_to_buffer(
-            target.as_image_copy(),
-            wgpu::TexelCopyBufferInfo {
-                buffer: &readback,
-                layout: wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(padded as u32),
-                    rows_per_image: Some(height),
-                },
-            },
-            wgpu::Extent3d {
-                width,
-                height,
-                depth_or_array_layers: 1,
-            },
-        );
         frame_work.submit(&queue, encoder);
-
-        let slice = readback.slice(..);
-        slice.map_async(wgpu::MapMode::Read, |_| {});
-        device
-            .poll(wgpu::PollType::wait_indefinitely())
-            .context("waiting for the GPU")?;
-        let mapped = slice
-            .get_mapped_range()
-            .context("mapping the readback buffer")?;
-        let mut pixels = Vec::with_capacity(unpadded * height as usize);
-        for row in mapped.chunks(padded).take(height as usize) {
-            pixels.extend_from_slice(&row[..unpadded]);
-        }
-        drop(mapped);
-        readback.unmap();
+        let pixels = crate::capture::read_back(
+            &device,
+            &queue,
+            device.create_command_encoder(&Default::default()),
+            &target,
+            width,
+            height,
+        )?;
 
         // `shot_meta::encode` makes the frame opaque (the alpha is the bloom mask).
         oag_mesh_render::capture::dump_glow_mask_if_asked(width, height, &pixels)?;
