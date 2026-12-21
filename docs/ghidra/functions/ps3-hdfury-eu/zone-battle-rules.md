@@ -124,7 +124,7 @@ byte-identical to 2048's `data/xml/DuelStats.xml`. Reproduce with
 HD also ships `/data/xml/aiduelstats.xml` in `DATA05.PSARC` (2811 bytes,
 `<AIDuelStats>`, different skill rows: Novice `AttackBarMultiplier` 1.0, Skilled
 1.3, Elite 1.8). The EBOOT names only `Data\XML\DuelStats.xml`; who reads
-`aiduelstats.xml`, if anything, is unread (AI lane).
+`aiduelstats.xml`: nothing ("`aiduelstats.xml`: shipped, no reader found", below).
 
 ## Function notes
 
@@ -270,6 +270,8 @@ handling file, the two barrier models, the race table's `LightBarrier` block) an
 
 ## Entry points for the AI lane (not read here)
 
+Read 2026-12-21: the next section.
+
 `DuelStats_ParseSkillStats` (`0x000bedf0`) and its block `T+0x160 + s*0x20`;
 the `AttackBarMultiplier` read in `0x0006d0d0` (`S+0x2d4 + skill*0x20`);
 `AI_UpdateCraft` (`0x00102d70`, uses `rm+0x2dd8` at `0x0010319c`; the `Input`
@@ -277,6 +279,192 @@ rows in mode 0xd, [ai-stats.md](ai-stats.md)); `WeaponAi_Update` (`0x000fb928`,
 `rm+0x2dd8` at `0x000fbbbc`, calls the barrier lookup `0x0006bee8`); who sets
 the slot's boost bit `0x40000` and the absorb button `+0x84` `+0x1b` for an AI;
 and `aiduelstats.xml`.
+
+## The AI's bar law (2026-12-21, `zone-battle-ai-re`)
+
+Static: Ghidra's decompile of `0x000fb928`, every branch re-read in `llvm-objdump`, and
+the same function read on 2048 and Omega v1.07 (below). Nothing here was watched running.
+`T` is the tuning block (`rm+0x2f2c` on SPNitro), `s = g_GameState+0xdc` the race's skill
+level (0 Novice, 1 Skilled, 2 Elite, the rung every other AI table reads), one per race
+and not per craft (`lwz r0,0xdc(r30)` at `0x000fbbe8`).
+
+**The law is the mode-`0xd` branch at the top of `WeaponAi_Update`** (`0x000fb928`), taken
+when the byte at `0x009384e1` is 0 and the mode is 13 (`0x000fb968`..`0x000fb984`). It runs
+once per world step for each weapon AI ([weapon-ai-fire.md](weapon-ai-fire.md), "How it is
+called"). Mode 21 (multiplayer) does not take it.
+
+State per AI craft, in its `WeaponAi`: `timer` `+0x44` (seconds since the last try),
+`threshold` `+0x3c` (the fill it wants; `-1` = not drawn yet), `last_bar` `+0x40`. The
+constructor sets `timer = 0`, `threshold = -1` (`0x000fa580`..`0x000fa5b0`, the copy
+`AIManager` calls; `0x000fa390`..`0x000fa3c0` the other).
+
+```c
+timer += dt;  button.boost = 0;  button.absorb = 0;            // 0x000fbb98..0x000fbbac, every step
+bar = points / MaxZoneAttackBarLevel;                          // 0x0006b3e0, 0..1
+if (!(bar > ZoneTriggerPercent)) return;                       // 0x000fbbdc, strict, 0.1
+if (!(timer > UseBarWaitTime[s])) return;                      // 0x000fbc0c, strict, 2.0 s
+
+if (threshold == -1.0) {                                       // 0x000fbc2c
+    last_bar  = bar;                                           // 0x000fc230
+    threshold = min(1.0, UseBarMinPercentage[s] + rand01());   // 0x000fc234..0x000fc274
+} else if (last_bar > bar) {                                   // 0x000fbc38: the bar was knocked down
+    threshold = max(UseBarMinPercentage[s], threshold * 0.6);  // 0x000fbc40..0x000fbc64
+    last_bar  = bar;                                           // 0x000fbc58
+}
+
+if (energy <= 20.0 || barrier_ahead(craft, 100.0) >= 0) {      // 0x000fbc6c, 0x000fbc80..0x000fbc8c
+    if (rand01() <= AbsorbPercentage[s]) {                     // 0x000fbc90..0x000fbcc8
+        button.absorb = 1;  threshold = -1.0;                  // 0x000fbccc..0x000fbce0
+    }
+    timer = 0;                                                 // 0x000fbce4, pass or fail
+}
+if (!button.absorb && threshold <= bar) {                      // 0x000fbcf0..0x000fbd04
+    if (rand01() <= AttackPercentage[s]) {                     // 0x000fbd08..0x000fbd40
+        button.boost = 1;  threshold = -1.0;                   // 0x000fbd44..0x000fbd54
+    }
+    timer = 0;                                                 // 0x000fbd58, pass or fail
+}
+```
+
+`rand01()` is `Libc_Rand() * 2^-30` (TOC `-0x40a0`), so `[0, 1)`. `-1.0`, `0.6`, `20.0`,
+`100.0` and the `1.0` cap are TOC `-0x4038`, `-0x4050`, `-0x4084`, `-0x40fc`, `-0x4094`.
+
+What it means, where a quick reading goes wrong:
+
+- **Neither chance is per second.** A roll happens only once the wait has run out and its
+  condition holds, and any roll restarts the wait. A condition that never holds rolls nothing
+  and leaves the timer running, so the law is then evaluated every step.
+- **The threshold is random, not the bar's use.** With the file's `UseBarMinPercentage` 0.3 it
+  is uniform on 0.3 to 1.0 with the last 30 % of draws capped at a full bar. The file's
+  `AttackPercentage` is 1.0 on all three skills, so an AI boosts on the first step its bar
+  reaches the threshold with the wait over.
+- **A knock is seen only against the bar at the last draw or knock.** `last_bar` does not follow
+  a rising bar: drawn at 0.3, risen to 0.8 and hit down to 0.5 is not a knock.
+- **A failed absorb roll does not end the step.** The boost check runs in the same step and may
+  spend the bar.
+- **Absorb needs no threshold**, only `bar > 0.1`: at 20 energy or less, or with a barrier in
+  the way, 0.4 a try, one try per 2.0 s. The energy is absolute (`craft+0x5fa0`, read by
+  `Ship_Shield` `0x000d1940`), not a fraction of the maximum.
+- Position, place, the target, the player and any craft behind are not read. Low energy and a
+  barrier ahead are the only race facts in the law.
+- **The three skills differ only in `AttackBarMultiplier`** (0.5, 1.0, 1.5) in the shipped file.
+  It multiplies all four bar awards of an AI craft (`0x0006d6a8`..`0x0006d6d4`, same `s`), so it
+  sets how often the AI has a bar to spend.
+
+| Branch or field | Unit, compare | Conf. |
+| --- | --- | ---: |
+| `ZoneTriggerPercent` gate | fraction, `bar >` | 88 |
+| `UseBarWaitTime` | seconds, `timer >` | 88 |
+| `UseBarMinPercentage` draw and cap | fraction, uniform added, capped at 1 | 88 |
+| Knock: `* 0.6`, floored at `UseBarMinPercentage` | `last_bar > bar` | 86 |
+| Low energy | `energy <= 20.0`, absolute | 86 |
+| Barrier ahead | below | 82 |
+| `AbsorbPercentage` | chance per try, `rand01 <=` | 88 |
+| `AttackPercentage` | chance per try, `threshold <= bar`, `rand01 <=` | 88 |
+| `AttackBarMultiplier` | factor on each award | 84 |
+| `s` = `g_GameState+0xdc` | race-wide | 85 |
+
+These rest on three executables compiled for three instruction sets that agree term for term.
+They stay under 90 because none was watched.
+
+**The barrier test, `ZoneBattle_FindBarrierAhead` (`0x0006bee8`, `(range, S, craft)`).** It
+walks the live barriers in pool order and returns the first index that passes, else -1:
+not consumed (flag `0x80`, `0x00117b60`); track gap `d` from the craft to the barrier
+(`Ship_ComputeTrackGap`, `0x000d2a30`: the two track positions subtracted, folded into half a
+lap either way, positive ahead) with `0 <= d <= range` (`0x0006bfec`..`0x0006bffc`); and
+straight-line distance `<= d` (`0x0006c04c`). The last term drops a barrier off to the side:
+on a straight a sideways offset makes the straight line longer than the gap. The
+owner is not looked at. The same function with 500.0 drives the player's barrier warning.
+
+**From button to spend.** For every craft whose role is 0 (person) or 2 (AI),
+`Ship_UpdateEntity` in modes 13 and 21 (`0x000ebe24`..`0x000ebe34`, then `0x000ec164`..`0x000ec1b8`,
+role 2 through `0x000eccec`) turns controller byte `+0x19` into slot weapon id 14 and calls
+`Weapon_FireFromSlot`, whose case 14 (`0x0012dc28`) sets slot bit **`0x40000`**.
+`Zone_UpdateCraftClass` reads the absorb byte `+0x1b` directly off the same controller record.
+So an AI spends through the person's path, with the same `frac^2 * 8`, barrier drop and shield.
+Confidence 84. The order of the AI, ship and race-manager updates inside one step was not
+read; it can shift a spend by at most one step.
+
+### The rail switch: `TurnOffSplineClamp*`
+
+These three are the driver's, not the bar's. In `AI_UpdateCraft` (`0x00103110`..`0x00103234`,
+`0x00104668`..`0x001046a4`), mode 13 with the `0x009384e1` byte clear, `craft+0x5ed8` set
+(written by `Ship_Construct`, meaning unread) and the craft not finished (`craft+0x7002`):
+
+```c
+// driver+0x2c = wait (0 at construction), driver+0x30 = off_for (-1.0 at construction, 0x000ff1f8)
+if (off_for < 0.0) wait += dt;                                 // 0x0010314c, 0x0010464c
+if (wait >= (float)TurnOffSplineClampSecs[s]) {                // 0x00103210; an int in the block; 7
+    wait = 0;
+    if (rand01() <= TurnOffSplineClampPercentage[s])           // 0x00104694; 0.5
+        off_for = TurnOffSplineClampDuration[s];               // 0x0010469c; 15 s
+}
+snap = true;
+if (off_for > 0.0) { off_for -= dt; snap = false; }            // 0x00103220..0x00103230
+...
+if (snap) Ai_SnapToLane(driver, dt);                           // 0x00103ab8..0x001042c0
+```
+
+So on the shipped numbers an AI flies off the rail for 15 s with even odds every 7 s of being
+on it, steering as usual but without the pull that puts it back on the line. The rail's own
+blend state is not touched while it is off. `off_for` normally ends just below 0, which starts
+the wait again. Confidence 85 (HD's page [ai-controls.md](ai-controls.md), "The Duel gap", read
+the same at 70; the constructor's `-1.0` and the two other builds are what is new).
+
+**What else mode 13 changes in the driver:** only the `Input` rows. `LookAheadSecs` and `SteerMul`
+start as the class record's; then, for up to ten rows in file order, a row whose `Zone` is not 0
+and is at or below the craft's fractional zone replaces both, and the walk stops at the first
+row that fails (`0x00103234` on). `WeaponAi_Update` uses the race manager's state only for the bar and
+the barrier test. **No mode-13 code steers an AI round a barrier**: the barrier pool's
+position and liveness accessors (`0x00117b60`, `0x00117c70`) are called only by
+`ZoneBattle_FindBarrierAhead` and the warning, and that result reaches only the absorb roll.
+Confidence 78 (a `bl` scan of the text segment; an access that bypasses the accessors would be
+missed).
+
+### `aiduelstats.xml`: shipped, no reader found
+
+`/data/xml/aiduelstats.xml` (`DATA05.PSARC`) has no reader in HD/Fury, confidence 90:
+
+- No executable holds the text `aiduelstats` in any case: the HD/Fury disc, its 2.51 patch, 2048 1.04,
+  Omega 1.07. Each holds `DuelStats` twice, the tag and `Data\XML\DuelStats.xml`.
+- No executable holds a hash of the name: MD5 (what a PSARC entry is keyed by), CRC-32, its
+  complement, FNV-1, FNV-1a, djb2 and sdbm, in both byte orders, over 24 path spellings.
+- No other file names it: all 11,533 entries up to 4 MiB in HD's seven archives were decompressed and
+  searched. Only `DATA05`'s own manifest lists it.
+- The loader could not read it if pointed at it: `DuelStats_Load` walks a `DuelStats` element and
+  this file's root is `AIDuelStats`.
+
+It also lacks `UseBarWaitTime`, which the reader needs, and its comments are an earlier wording of
+`duelstats.xml`'s: it reads as a superseded draft. Omega ships the same bytes (sha256
+`ea10dfa0...17dfdf1`) in `data00.psarc`, with no reader either. Do not wire it.
+
+### 2048 and Omega
+
+Both ship HD's `duelstats.xml` byte for byte (Omega's `data00.psarc` copy has the same sha256,
+checked 2026-12-21).
+
+- **2048: checked, applies, not wired.** `WeaponAi_Update` (`0x811d664a`) opens with the same
+  branch: same three fields at the same offsets, same constants, same compares, `rand` scaled by
+  `2^-31`. Its helpers are `0x81181532` (bar) and `0x81181644` (barrier ahead, 100.0, same three
+  tests); the boost bit comes from `0x811c20b8`..`0x811c20d2` (weapon id 14) and `Weapon_FireFromSlot`
+  (`0x8120f7f8`, `0x8120f898`). `AI_UpdateCraft` (`0x8119dda4`) has the rail switch and the `Input`
+  walk. Confidence 85.
+- **Omega: checked, applies, not wired.** v1.07 `WeaponAi_Update` (`0x0134a720`) and `AI_UpdateCraft`
+  (`0x012d9190`) carry both laws unchanged, with the barrier lookup at `0x012c3450`. How Omega turns
+  the button into the spend was not traced. Confidence 84.
+
+| Address | Name | Confidence |
+| --- | --- | ---: |
+| `0x0006b3e0` | `ZoneBattle_ComputeBarFraction` | 88 |
+| `0x0006bee8` | `ZoneBattle_FindBarrierAhead` | 84 |
+| `0x000d2a30` | `Ship_ComputeTrackGap` | 78 |
+
+### For the wire
+
+- Every number is authored; only `-1`, `0.6`, `20.0`, `100.0` and the cap of 1 are code constants.
+- Defaults when an attribute is missing (`DuelStats_Construct`, `0x000bf3c0`): wait 1.0 s,
+  minimum 0.1, attack 0.5, absorb 0.0, multiplier 1.0; clamp 10 s, 0.5, 10.0 s; each `Input` row
+  `Zone` 0, `LookAheadSecs` 0.3, `TurnMul` 1.0.
 
 ## The barrier (second pass, 2026-12-21)
 
