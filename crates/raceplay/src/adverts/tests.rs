@@ -984,6 +984,56 @@ fn hd_zone_race_shows_the_zone_board_on_slot_8_and_starts_it_with_the_countdown(
     );
 }
 
+/// A Zone Battle race shows the Zone Battle board on slot 8, keeps its time on the countdown
+/// and the race manager's windows, and keeps the Zone grade off its quad
+/// (`docs/rendering/start-gantry.md`, "Wipeout HD: the Zone Battle board").
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn hd_zone_battle_race_shows_its_own_board_on_slot_8() {
+    let Some(source) = oag_testdata::exact("data/images/hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let loaded = crate::load(&crate::Options {
+        source: source.display().to_string(),
+        class: "VENOM".to_string(),
+        mode: oag_race::Mode::ZoneBattle,
+        ..crate::Options::default()
+    })
+    .expect("loading the race");
+    assert!(
+        loaded
+            .report
+            .iter()
+            .any(|line| line.contains("321Go_HD_Zone_Battle.vex is this title's ZoneBattle board")),
+        "{:#?}",
+        loaded.report
+    );
+    let card = loaded
+        .billboards
+        .adverts
+        .iter()
+        .find(|card| card.slot == 8)
+        .expect("slot 8 is a card");
+    let clock = card.timeline.as_ref().expect("a clocked card").clock();
+    assert_eq!(clock.start_tick, oag_race::COUNTDOWN_TICKS + 1 - 180);
+    assert_eq!(clock.window, Some(crate::gantry::HD_PRE_LAP_WINDOW));
+    assert!(
+        loaded
+            .report
+            .iter()
+            .any(|line| line.contains("Zone grade is switched off")),
+        "the exemption says so in the loader report"
+    );
+}
+
+/// The same board under `graphics.advert_cards=off` is drawn once.
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso and a GPU"]
+fn hd_zone_battle_board_under_off_redraws_once() {
+    let zone_battle = oag_race::Mode::ZoneBattle;
+    check_gantry_states("data/images/hdfury-ps3-eu-dec.iso", None, zone_battle, 1);
+}
+
 /// A Zone race keeps the circuit's slot 1-7 quads and shows the stage's shared target on
 /// them (`zone_equaliser`), where it stripped them before.
 #[test]
