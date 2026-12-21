@@ -34,7 +34,7 @@ pub(super) fn triangle() -> Model {
         ],
         indices: vec![0, 1, 2],
         draws: vec![DrawCall {
-            look: 0,
+            look: Default::default(),
             writes_depth: false,
             moving: false,
             blend: None,

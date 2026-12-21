@@ -40,6 +40,7 @@ fn build(path: &str) -> Option<(mesh::Model, mesh::rcs::Report)> {
         oag_display::scene_store::SceneStore::default(),
     )
     .ok()
+    .map(crate::lowered::pair)
 }
 
 #[test]

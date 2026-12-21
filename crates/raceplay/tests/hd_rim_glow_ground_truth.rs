@@ -38,7 +38,7 @@ fn build(image: &Path, path: &str) -> mesh::Model {
     let geometry = archives
         .read_name(&sibling)
         .expect("an .rcsmodel beside it");
-    let (model, _) = mesh::rcs::build_scene(
+    let (mut model, _) = mesh::rcs::build_scene(
         path,
         &data,
         &geometry,
@@ -46,6 +46,8 @@ fn build(image: &Path, path: &str) -> mesh::Model {
         Default::default(),
     )
     .expect("the scene builds");
+    // The role bits these tests read are the ones the renderer is handed.
+    oag_mesh_render::mesh_render::encode::lower(&mut model);
     model
 }
 

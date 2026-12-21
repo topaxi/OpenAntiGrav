@@ -122,9 +122,10 @@ pub fn plain(model: &mut Model) {
     model.lightmaps.clear();
     model.material_slots.clear();
     model.material_specular_exponent.clear();
-    model.material_glow.clear();
+    for look in &mut model.looks {
+        look.glow = crate::mesh::material::Glow::NONE;
+    }
     model.glow_from_program = false;
-    model.material_colour_factor.clear();
     model.material_flip_v.clear();
     model.material_quake.clear();
     model.material_variants.clear();

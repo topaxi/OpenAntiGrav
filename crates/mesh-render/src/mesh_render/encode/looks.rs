@@ -1,8 +1,8 @@
 //! A draw's look written into its vertices: the role bits, light inputs and glow its
 //! [`Material`] sets, which `mesh.wesl` and `shade.wesl` read off every vertex.
 
-use oag_mesh::mesh::Model;
 use oag_mesh::mesh::material::{Material, slot_word};
+use oag_mesh::mesh::{Look, Model};
 
 /// The slot-word bits `look` sets beside a loader's own texture-routing bits.
 #[must_use]
@@ -10,41 +10,36 @@ pub fn look_bits(look: &Material) -> u32 {
     slot_word::roles(look) | slot_word::lighting_roles(look)
 }
 
-/// Writes every draw's [`Model::looks`] entry into the vertices it indexes and clears the draw's
-/// `look`, so a second call writes nothing. A vertex two looks index takes the first.
+/// Writes every draw's [`Model::looks`] entry into the vertices it emitted and clears the draw's
+/// look, so a second call writes nothing; a per-slot model's looks go into its `material_slots`
+/// words too.
 pub fn lower(model: &mut Model) {
     let Model {
         vertices,
-        indices,
         draws,
         alpha_tested_draws,
         transparent_draws,
         looks,
+        material_slots,
         ..
     } = model;
-    let mut written: Vec<bool> = Vec::new();
+    for (word, look) in material_slots.iter_mut().zip(looks.iter()) {
+        *word |= look_bits(look);
+    }
     let lists = [draws, alpha_tested_draws, transparent_draws];
     for draw in lists.into_iter().flat_map(|list| list.iter_mut()) {
-        let look = std::mem::take(&mut draw.look);
-        let Some(look) = look.checked_sub(1).and_then(|k| looks.get(usize::from(k))) else {
+        let Look {
+            index,
+            vertices: span,
+        } = std::mem::take(&mut draw.look);
+        let Some(look) = index.checked_sub(1).and_then(|k| looks.get(usize::from(k))) else {
             continue;
         };
-        if written.is_empty() {
-            written.resize(vertices.len(), false);
-        }
         let (bits, glow) = (look_bits(look), slot_word::glow_value(look));
-        let range = draw.range.start as usize..draw.range.end as usize;
-        for &index in indices.get(range).unwrap_or_default() {
-            let index = index as usize;
-            let (Some(vertex), Some(done)) = (vertices.get_mut(index), written.get_mut(index))
-            else {
-                continue;
-            };
-            if !*done {
-                *done = true;
-                vertex.slots |= bits;
-                vertex.glow = glow;
-            }
+        let span = span.start as usize..span.end as usize;
+        for vertex in vertices.get_mut(span).unwrap_or_default() {
+            vertex.slots |= bits;
+            vertex.glow = glow;
         }
     }
 }
@@ -58,7 +53,7 @@ pub fn lowered(model: &Model) -> std::borrow::Cow<'_, Model> {
         &model.transparent_draws,
     ]
     .iter()
-    .any(|list| list.iter().any(|d| d.look != 0))
+    .any(|list| list.iter().any(|d| d.look.index != 0))
     {
         let mut owned = model.clone();
         lower(&mut owned);
@@ -84,7 +79,10 @@ mod tests {
         ];
         for (start, look) in [0u32, 2].into_iter().zip(looks) {
             model.draws.push(DrawCall {
-                look,
+                look: Look {
+                    index: look,
+                    vertices: start..start + 2,
+                },
                 range: start..start + 2,
                 texture: None,
                 bounds: Bounds {
@@ -107,14 +105,14 @@ mod tests {
     }
 
     #[test]
-    fn a_look_is_written_into_its_draw_and_only_once() {
+    fn a_look_is_written_into_the_vertices_its_draw_emitted_and_only_once() {
         let mut model = two_draws([1, 2]);
         lower(&mut model);
         assert_eq!(model.vertices[0].slots & slots::ICE, slots::ICE);
         assert_eq!(model.vertices[1].glow, 0.5);
         assert_eq!(model.vertices[2].slots & slots::EMISSIVE, slots::EMISSIVE);
         assert_eq!(model.vertices[2].slots & slots::ICE, 0);
-        assert!(model.draws.iter().all(|d| d.look == 0));
+        assert!(model.draws.iter().all(|d| d.look.index == 0));
         let once = model.vertices.clone();
         lower(&mut model);
         assert_eq!(model.vertices.len(), once.len());

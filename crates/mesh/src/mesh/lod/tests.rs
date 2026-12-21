@@ -24,7 +24,7 @@ fn two_tiers(distance: f32) -> LodGroups {
 
 fn draw(node: Option<u32>) -> DrawCall {
     DrawCall {
-        look: 0,
+        look: Default::default(),
         writes_depth: false,
         range: 0..3,
         texture: None,

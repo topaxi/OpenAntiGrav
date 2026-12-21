@@ -56,7 +56,7 @@ fn quad(centre: [f32; 3], half: f32, sun_mask: f32, slots: u32) -> ([GpuVertex; 
 
 fn draw(range: std::ops::Range<u32>, centre: [f32; 3], radius: f32, moving: bool) -> DrawCall {
     DrawCall {
-        look: 0,
+        look: Default::default(),
         range,
         texture: Some(0),
         bounds: Bounds { centre, radius },

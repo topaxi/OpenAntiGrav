@@ -991,7 +991,7 @@ fn build_scanned(
                 + skinned.map_or(0.0, |s| s.swing)
         };
         model.draws.push(DrawCall {
-            look: 0,
+            look: Default::default(),
             writes_depth: false,
             range: first..u32::try_from(model.indices.len()).unwrap_or(u32::MAX),
             texture: None,

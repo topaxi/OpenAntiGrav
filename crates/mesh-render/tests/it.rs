@@ -12,6 +12,7 @@ mod archive_cache;
 mod hd_cap_scroll_lit_path;
 mod hd_picture_tint_ground_truth;
 mod hd_sky_reflection_ground_truth;
+mod lowered;
 mod omega_crowd_shadowed_check;
 mod omega_glass_reflect_check;
 mod omega_normal_map_ground_truth;

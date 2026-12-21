@@ -7,7 +7,7 @@
 mod light_inputs;
 mod lightmapped;
 
-use crate::mesh::material::{Lighting, Material, Surface, slot_word};
+use crate::mesh::material::{Lighting, Material, Surface};
 use std::sync::Arc;
 
 use oag_display::scene_store::SceneStore;
@@ -830,8 +830,7 @@ pub(super) fn roles(
     let mut cache: std::collections::HashMap<String, Option<Vec<u8>>> = Default::default();
     let mut out = Vec::with_capacity(model.materials.len());
     let mut specular_exponent = Vec::with_capacity(model.materials.len());
-    let mut colour_factor = Vec::with_capacity(model.materials.len());
-    let mut glow = Vec::with_capacity(model.materials.len());
+    let mut looks = Vec::with_capacity(model.materials.len());
     for (slot, material) in model.materials.iter().enumerate() {
         let mut packed = slots::DEFAULT;
         if material.lightmap_entry().is_some() {
@@ -873,8 +872,6 @@ pub(super) fn roles(
                     .is_none_or(rcsmaterial::Declared::takes_directional_light),
             colour_factor: factor,
         });
-        packed |= slot_word::lighting_roles(&surface);
-        colour_factor.push(slot_word::vertex_colour_is_factor(&surface));
         // **The glass family's facing-ramp combine, off the same fact
         // `picks` already routed by.** See `glass_sheen`'s own doc for the
         // shape this catches. `units` below still runs unconditionally: with
@@ -885,7 +882,7 @@ pub(super) fn roles(
         if let Some((d, p)) = declared.as_ref().zip(program.as_ref())
             && glass_sheen::classify(material, d, p).is_some()
         {
-            packed |= slot_word::roles(&Material::of(Surface::FacingRampSheen));
+            surface.surface = Surface::FacingRampSheen;
         }
         // **The two rim-shaded weapon glows**, off a fingerprint of the
         // resolved program itself - see `rim_glow`.
@@ -895,11 +892,10 @@ pub(super) fn roles(
                 .iter()
                 .find(|p| p.hash == super::rim_glow::RIM_EDGE_ALPHA)
                 .map(|p| p.value[0]);
-            let rim = super::rim_glow::classify(d, p, alpha);
-            if rim != 0 {
+            if let Some(look) = super::rim_glow::classify(d, p, alpha) {
                 super::census::claim(slot, "rim_glow", super::census::Outcome::Drawn);
+                surface.surface = Surface::Weapon(look);
             }
-            packed |= rim;
         }
         let (first_unit, second_unit) = units(
             declared.as_ref(),
@@ -982,14 +978,13 @@ pub(super) fn roles(
             ),
             report,
         ));
-        glow.push(slot_word::glow_value(&surface));
+        looks.push(surface);
         out.push(packed);
     }
     Roles {
-        glow,
+        looks,
         packed: out,
         specular_exponent,
-        colour_factor,
     }
 }
 
@@ -1000,13 +995,12 @@ pub(super) fn roles(
 /// and a second pass to re-decode it for the exponent alone would parse
 /// every material's microcode twice for no reason.
 pub(super) struct Roles {
+    /// The texture-routing bits of each material's slot word.
     pub(super) packed: Vec<u32>,
-    /// The glow mask each material's program writes - see [`super::glow`].
-    pub(super) glow: Vec<f32>,
+    /// Each material's look: its light inputs, the glow its program writes (see
+    /// [`super::glow`]) and the role a later pass reads off its program.
+    pub(super) looks: Vec<Material>,
     pub(super) specular_exponent: Vec<f32>,
-    /// Whether each material's program takes `VertexColour1` as a factor on
-    /// its light - see `light_inputs`.
-    pub(super) colour_factor: Vec<bool>,
 }
 
 /// Which texture unit each of a material's two `.gtf` slots reaches, read from

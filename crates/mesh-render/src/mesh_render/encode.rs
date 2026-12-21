@@ -707,12 +707,16 @@ pub fn shader_bytes_digest(model: &Model) -> u64 {
         }
     }
     eat(bytemuck::cast_slice(&model.material_slots));
-    for v in model
-        .material_specular_exponent
-        .iter()
-        .chain(&model.material_glow)
-    {
+    for v in &model.material_specular_exponent {
         eat(&v.to_bits().to_le_bytes());
+    }
+    // A per-slot model's looks, one glow value a slot (`Model::looks`).
+    if !model.material_slots.is_empty() {
+        for look in &model.looks {
+            eat(&oag_mesh::mesh::material::slot_word::glow_value(look)
+                .to_bits()
+                .to_le_bytes());
+        }
     }
     hash
 }

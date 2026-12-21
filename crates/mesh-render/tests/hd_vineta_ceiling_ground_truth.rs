@@ -32,6 +32,7 @@ fn vineta() -> (mesh::Model, mesh::rcs::Report, oag_rcs::rcsmodel::Model) {
         &mut |name| archive_cache::read(&spec, name),
         oag_display::scene_store::SceneStore::default(),
     )
+    .map(crate::lowered::pair)
     .expect("Vineta K builds");
     (model, report, rcs)
 }

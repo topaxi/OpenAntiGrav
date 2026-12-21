@@ -95,7 +95,7 @@ fn sheet(uv: impl Fn(f32, f32) -> [f32; 2], track: Option<oag_vex::vex::TexTrans
     ];
     model.indices = vec![0, 1, 2, 0, 2, 3];
     model.draws = vec![DrawCall {
-        look: 0,
+        look: Default::default(),
         writes_depth: true,
         moving: false,
         blend: None,

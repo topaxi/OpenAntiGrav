@@ -43,10 +43,8 @@
 //! the LeachBall's material moves its `0.9` into a model parameter and is
 //! not matched (see the page for why that copy is not the one served).
 
-use crate::mesh::material::{Material, Surface, WeaponLook, slot_word};
+use crate::mesh::material::{Material, Surface, WeaponLook};
 use oag_rcs::rcsmaterial::{self, fragment};
-
-use crate::mesh::slots;
 
 /// `~crc32("fogColour")`.
 const FOG_COLOUR: u32 = 0x3dc3_1258;
@@ -358,7 +356,7 @@ pub(super) fn classify(
     declared: &rcsmaterial::Declared,
     program: &fragment::Program,
     authored_alpha: Option<f32>,
-) -> u32 {
+) -> Option<WeaponLook> {
     let mut parameters = declared.parameters.clone();
     parameters.sort_unstable();
     for shape in [
@@ -388,9 +386,9 @@ pub(super) fn classify(
         if shape.look == WeaponLook::RimEdge && authored_alpha != Some(1.0) {
             continue;
         }
-        return slot_word::roles(&Material::of(Surface::Weapon(shape.look)));
+        return Some(shape.look);
     }
-    0
+    None
 }
 
 /// The colours of an HD glow chunk whose vertices declare none, for the
@@ -404,23 +402,27 @@ pub(super) fn classify(
 ///   `A` the core's program multiplies into its alpha and the halo's vertex
 ///   program into the colour.
 pub(super) fn inline_light(
-    roles: u32,
+    look: Option<Material>,
     mesh: &oag_rcs::rcsmodel::Mesh,
     data: &[u8],
     submesh: &oag_rcs::rcsmodel::SubMesh,
     stride: usize,
 ) -> Option<Vec<[f32; 4]>> {
-    let has = |pair: u32| roles & pair == pair;
+    let weapon = match look.map(|look| look.surface) {
+        Some(Surface::Weapon(weapon)) => weapon,
+        _ => return None,
+    };
     // The Plasma ring's vertex program hands over the same two fields
     // (`MOV o[TC0].xyz, v[3]`, `MOV o[TC3].z, v[4].w`, block `@0x1770`).
-    let plasma_ring = roles & slots::WEAPON_PROGRAM_BITS == slots::CLOCK_SCROLL_RING;
-    if has(slots::BOMB_SHOCK) || has(slots::MISSILE_SHOCK) || plasma_ring {
+    if matches!(
+        weapon,
+        WeaponLook::BombShock | WeaponLook::MissileShock | WeaponLook::PlasmaRing
+    ) {
         return mesh.inline_two_colours(data, submesh, stride).ok();
     }
     // The Plasma halo's vertex program premultiplies the same single field
     // (`MUL o[TC0].xyz, v[3].xyzx, v[3].wwww`, block `@0x17e0`).
-    let plasma_halo = roles & slots::WEAPON_PROGRAM_BITS == slots::CLOCK_SCROLL_HALO;
-    if has(slots::MISSILE_CORE) || plasma_halo {
+    if matches!(weapon, WeaponLook::MissileCore | WeaponLook::PlasmaHalo) {
         let bytes = mesh.inline_colours(data, submesh).ok()?;
         return Some(
             bytes
@@ -463,6 +465,8 @@ pub(super) fn literals(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mesh::material::slot_word;
+    use crate::mesh::slots;
 
     #[test]
     fn the_two_shapes_earn_different_bits_and_neither_is_a_default_role() {
@@ -483,6 +487,6 @@ mod tests {
             parameter_patches: Vec::new(),
         };
         let program = fragment::Program::default();
-        assert_eq!(classify(&declared, &program, Some(1.0)), 0);
+        assert_eq!(classify(&declared, &program, Some(1.0)), None);
     }
 }

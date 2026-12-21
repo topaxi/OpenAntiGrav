@@ -102,7 +102,7 @@ fn model(sea: Sea) -> Model {
     let mut model = Model::none("omega sea lit-path triangle");
     model.indices = vec![0, 1, 2];
     model.transparent_draws = vec![DrawCall {
-        look: 0,
+        look: Default::default(),
         writes_depth: false,
         moving: false,
         blend: None,

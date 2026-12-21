@@ -28,6 +28,7 @@ fn build(archive: &str, path: &str) -> Option<mesh::Model> {
             &mut |name| archive_cache::read(&spec, name),
             oag_display::scene_store::SceneStore::default(),
         )
+        .map(crate::lowered::pair)
         .expect("the scene builds")
         .0,
     )

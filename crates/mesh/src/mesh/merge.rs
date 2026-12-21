@@ -89,10 +89,14 @@ pub fn merge(label: &str, models: Vec<Model>) -> Model {
         out.indices
             .extend(model.indices.iter().map(|i| i + vertex_base));
         let rebase = |d: DrawCall| DrawCall {
-            look: if d.look == 0 {
-                0
+            look: if d.look.index == 0 {
+                crate::mesh::Look::default()
             } else {
-                d.look.saturating_add(look_base)
+                crate::mesh::Look {
+                    index: d.look.index.saturating_add(look_base),
+                    vertices: (d.look.vertices.start + vertex_base)
+                        ..(d.look.vertices.end + vertex_base),
+                }
             },
             writes_depth: false,
             range: (d.range.start + index_base)..(d.range.end + index_base),
@@ -200,7 +204,7 @@ mod merge_tests {
                 .collect(),
             indices: (0..vertices as u32).collect(),
             draws: vec![DrawCall {
-                look: 0,
+                look: Default::default(),
                 writes_depth: false,
                 moving: false,
                 chunk: None,
@@ -228,8 +232,6 @@ mod merge_tests {
             sixth_maps: Vec::new(),
             material_slots: Vec::new(),
             material_specular_exponent: Vec::new(),
-            material_glow: Vec::new(),
-            material_colour_factor: Vec::new(),
             material_flip_v: Vec::new(),
             material_quake: Vec::new(),
             light_bounds: Vec::new(),

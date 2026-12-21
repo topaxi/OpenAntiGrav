@@ -228,6 +228,7 @@ fn reach(circuit: &str) -> Option<Reach> {
             report.variant_chunks_missed
         );
         crate::model_digest::check(&format!("textured {path}"), &model);
+        let model = oag_mesh_render::mesh_render::encode::lowered(&model).into_owned();
         let faults = crate::track_albedo::faults(&model, true);
         assert!(
             faults.is_empty(),

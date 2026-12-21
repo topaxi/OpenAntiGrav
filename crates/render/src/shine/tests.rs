@@ -27,7 +27,7 @@ fn vertex(normal: [f32; 3]) -> GpuVertex {
 
 fn draw(range: std::ops::Range<u32>, texture: usize) -> DrawCall {
     DrawCall {
-        look: 0,
+        look: Default::default(),
         writes_depth: false,
         range,
         texture: Some(texture),

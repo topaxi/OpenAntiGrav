@@ -37,7 +37,7 @@ fn quad() -> Model {
         ],
         indices: vec![0, 1, 2, 0, 2, 3, 2, 1, 0, 3, 2, 0],
         draws: vec![DrawCall {
-            look: 0,
+            look: Default::default(),
             writes_depth: false,
             range: 0..12,
             texture: None,
@@ -70,8 +70,6 @@ fn quad() -> Model {
         sixth_maps: Vec::new(),
         material_slots: Vec::new(),
         material_specular_exponent: Vec::new(),
-        material_glow: Vec::new(),
-        material_colour_factor: Vec::new(),
         material_flip_v: Vec::new(),
         material_quake: Vec::new(),
         light_bounds: Vec::new(),

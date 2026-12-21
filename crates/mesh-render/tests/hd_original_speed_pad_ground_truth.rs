@@ -57,6 +57,7 @@ fn scene(archive: &str, track: &str) -> Option<mesh::Model> {
             &mut read,
             oag_display::scene_store::SceneStore::default(),
         )
+        .map(crate::lowered::pair)
         .expect("the scene builds")
         .0,
     )

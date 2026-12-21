@@ -19,6 +19,15 @@ pub struct Bounds {
     pub radius: f32,
 }
 
+/// A draw's [`Model::looks`](super::Model::looks) entry and the vertices it is written into.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Look {
+    /// The entry's index plus one; `0` for none.
+    pub index: u16,
+    /// Every vertex the draw's geometry emitted, an index names it or not.
+    pub vertices: std::ops::Range<u32>,
+}
+
 /// A run of indices sharing one texture.
 #[derive(Debug, Clone)]
 pub struct DrawCall {
@@ -134,9 +143,8 @@ pub struct DrawCall {
     /// `false` everywhere else, where a blended draw writes no depth.
     pub writes_depth: bool,
     /// Which of [`Model::looks`](super::Model::looks) this draw's vertices take their role,
-    /// lighting and glow bits from, plus one; `0` for none. `oag-mesh-render` stamps them into the
-    /// vertices before they are drawn.
-    pub look: u16,
+    /// lighting and glow bits from; `oag-mesh-render` writes them in before they are drawn.
+    pub look: Look,
     /// Index of the scene-tree node this draw call came from, into the
     /// `vex::nodes` of the file the model was built from, or `None` for
     /// synthetic geometry (ribbons, collision overlays, fixtures).

@@ -63,7 +63,7 @@ fn model(reflectivity: f32) -> Model {
     let mut model = Model::none("hd sea planar lit-path triangle");
     model.indices = vec![0, 1, 2];
     model.draws = vec![DrawCall {
-        look: 0,
+        look: Default::default(),
         writes_depth: true,
         moving: false,
         blend: None,

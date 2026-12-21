@@ -26,8 +26,8 @@ pub(super) struct MaterialSetup {
     pub(super) lightmaps: TextureSlots,
     pub(super) material_slots: Vec<u32>,
     pub(super) material_specular_exponent: Vec<f32>,
-    pub(super) material_glow: Vec<f32>,
-    pub(super) material_colour_factor: Vec<bool>,
+    /// Per material slot: its look (`crate::mesh::Model::looks`).
+    pub(super) looks: Vec<crate::mesh::material::Material>,
     /// Per material slot: whether the vertex program flips `v` - see
     /// [`crate::mesh::Model::material_flip_v`].
     pub(super) material_flip_v: Vec<bool>,
@@ -67,8 +67,7 @@ impl MaterialSetup {
             lightmaps: model.lightmaps.clone(),
             material_slots: model.material_slots.clone(),
             material_specular_exponent: model.material_specular_exponent.clone(),
-            material_glow: model.material_glow.clone(),
-            material_colour_factor: model.material_colour_factor.clone(),
+            looks: model.looks.clone(),
             material_flip_v: model.material_flip_v.clone(),
             material_variants: model.material_variants.clone(),
             material_quake: model.material_quake.clone(),
@@ -107,8 +106,7 @@ pub(super) fn material_setup(
     let skin::Roles {
         packed: mut material_slots,
         specular_exponent: material_specular_exponent,
-        colour_factor: material_colour_factor,
-        glow: mut material_glow,
+        mut looks,
     } = roles(
         model,
         &material_variants,
@@ -127,7 +125,7 @@ pub(super) fn material_setup(
         &material_variants,
         &picks,
         &seconds,
-        &mut material_slots,
+        (&mut material_slots, &looks),
         textures,
         report,
     );
@@ -160,7 +158,7 @@ pub(super) fn material_setup(
         model,
         &material_variants,
         textures,
-        &mut material_slots,
+        (&mut material_slots, &mut looks),
         (&mut skins, &mut seconds),
         &mut emissive,
         report,
@@ -170,7 +168,7 @@ pub(super) fn material_setup(
         model,
         &material_variants,
         textures,
-        &mut material_slots,
+        (&mut material_slots, &mut looks),
         &mut emissive,
         report,
     );
@@ -190,9 +188,8 @@ pub(super) fn material_setup(
                 model,
                 &material_variants,
                 textures,
-                &mut material_slots,
+                (&mut material_slots, &mut looks),
                 &mut emissive,
-                &mut material_glow,
                 Some(&alpha_pads),
                 report,
             )
@@ -207,7 +204,7 @@ pub(super) fn material_setup(
         model,
         &material_variants,
         textures,
-        &mut material_slots,
+        (&mut material_slots, &mut looks),
         (&mut skins, &mut seconds),
         &mut emissive,
         report,
@@ -218,7 +215,7 @@ pub(super) fn material_setup(
         model,
         &material_variants,
         textures,
-        &mut material_slots,
+        (&mut material_slots, &mut looks),
         (&mut skins, &mut seconds),
         &mut emissive,
         report,
@@ -230,13 +227,13 @@ pub(super) fn material_setup(
         model,
         &material_variants,
         textures,
-        &mut material_slots,
+        (&mut material_slots, &mut looks),
         (&mut skins, &mut seconds),
         &mut emissive,
         report,
     );
     // The glass sheen's `c` rides in the table too.
-    super::glass_sheen::bias(model, &mut material_slots, &mut emissive);
+    super::glass_sheen::bias(model, (&mut material_slots, &looks), &mut emissive);
     // Its lightmapped variant binds the grid third, the atlas holding `lightmap`.
     let glass_grids =
         super::glass_sheen::lightmapped_grids(model, &material_variants, textures, report);
@@ -247,7 +244,7 @@ pub(super) fn material_setup(
         model,
         &material_variants,
         textures,
-        &mut material_slots,
+        (&mut material_slots, &mut looks),
         &mut skins,
         &mut emissive,
         report,
@@ -372,7 +369,7 @@ pub(super) fn material_setup(
         &material_variants,
         textures,
         &mut skins,
-        &mut material_slots,
+        (&mut material_slots, &mut looks),
         &mut emissive,
         &mut material_tangent,
         water_law,
@@ -515,8 +512,7 @@ pub(super) fn material_setup(
         lightmaps: seconds,
         material_slots,
         material_specular_exponent,
-        material_glow,
-        material_colour_factor,
+        looks,
         material_flip_v,
         material_variants,
         material_quake,
