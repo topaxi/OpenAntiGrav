@@ -538,3 +538,27 @@ fn pulses_wreck_does_not_settle_early() {
     let seconds = ticks as f32 / 60.0;
     assert!((1.95..2.1).contains(&seconds), "{seconds} s");
 }
+
+#[test]
+fn a_fixed_figure_replaces_what_a_contact_costs() {
+    let rules = DamageRules {
+        weapons: false,
+        fixed: Some(crate::damage::FixedContactDamage {
+            wall: 0.15,
+            ship: 0.1,
+        }),
+        ..DamageRules::default()
+    };
+    assert_eq!(crate::damage::contact_damage(500.0, rules), 0.15);
+    assert_eq!(crate::damage::contact_damage(0.0, rules), 0.0);
+    let dims = crate::params::Dimensions {
+        shield: 100.0,
+        ..crate::params::Dimensions::default()
+    };
+    let mut state = crate::ShipState {
+        shield: 100.0,
+        ..crate::ShipState::default()
+    };
+    crate::damage::apply_pair(&mut state, &dims, 800.0, rules);
+    assert_eq!(state.shield, 99.9);
+}

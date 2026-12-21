@@ -431,6 +431,7 @@ const DEFAULTS: RaceDefaults = RaceDefaults {
     zone_fallback: None,
     zone_sky: None,
     detonator: None,
+    zone_battle: None,
     team_variants: Some(&NATIVE),
     guest_roster: Some(&GUEST_ROSTER),
     // This fixture's own axis is `team_variants`' shape; nothing here

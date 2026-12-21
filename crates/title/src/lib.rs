@@ -86,6 +86,7 @@ pub mod weapons;
 pub mod weather;
 pub mod width_throttle;
 pub mod wingtip;
+pub mod zone_battle;
 pub mod zone_handling;
 pub mod zoom;
 
@@ -1331,6 +1332,20 @@ impl Title {
         entries.extend(self.weapons.detonator);
         entries.push(self.hud.detonator);
         entries.extend(detonator.ps2_hud);
+        entries
+    }
+
+    /// The entries a Zone Battle race loads beside the circuit: `DuelStats.xml`, the handling
+    /// file, the barrier models and the HUD layout. Empty where the title offers no Zone Battle.
+    #[must_use]
+    pub fn zone_battle_data(&self) -> Vec<&'static str> {
+        let Some(zone_battle) = self.race.zone_battle else {
+            return Vec::new();
+        };
+        let mut entries = vec![zone_battle.duel_stats];
+        entries.extend(zone_battle.handling.map(|h| h.entry.value));
+        entries.extend(zone_battle.barrier_models);
+        entries.push(self.hud.zone_battle);
         entries
     }
 

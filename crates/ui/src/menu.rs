@@ -115,12 +115,13 @@ pub fn mode_choices(
 }
 
 /// The entries `mode` loads of its own beside the circuit on `title`, `Some` only for a mode
-/// that has such data, empty where the title names none. Detonator is the one today
-/// ([`oag_title::Title::detonator_data`]).
+/// that has such data, empty where the title names none: Detonator
+/// ([`oag_title::Title::detonator_data`]) and Zone Battle ([`oag_title::Title::zone_battle_data`]).
 #[must_use]
 pub fn mode_data(mode: oag_race::Mode, title: &oag_title::Title) -> Option<Vec<&'static str>> {
     match mode {
         oag_race::Mode::Detonator => Some(title.detonator_data()),
+        oag_race::Mode::ZoneBattle => Some(title.zone_battle_data()),
         _ => None,
     }
 }

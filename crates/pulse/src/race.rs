@@ -94,6 +94,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     // effectSettings and no located Zone sky.
     zone_sky: None,
     detonator: Some(DETONATOR),
+    zone_battle: None,
     // Pulse authors one roster and no *second directory* for any team in it.
     team_variants: None,
     guest_roster: None,

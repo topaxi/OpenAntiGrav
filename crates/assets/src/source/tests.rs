@@ -140,6 +140,7 @@ const TITLE: &Title = &Title {
         zone_fallback: None,
         zone_sky: None,
         detonator: None,
+        zone_battle: None,
         // Unread here too: nothing in this crate resolves a team's variant.
         team_variants: None,
         guest_roster: None,

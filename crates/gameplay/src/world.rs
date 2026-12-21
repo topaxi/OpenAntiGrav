@@ -381,6 +381,8 @@ pub fn damage_rules(mode: Mode) -> DamageRules {
         // `g_damage_enabled` is cleared for modes `{5, 7, 10}`: time trial and
         // speed lap, of the four this engine runs.
         damage: !matches!(mode, Mode::TimeTrial | Mode::SpeedLap),
+        // Zone Battle's own figures are its tuning file's, which the race adds.
+        fixed: None,
     }
 }
 
