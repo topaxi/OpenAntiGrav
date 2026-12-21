@@ -13,3 +13,17 @@ pub fn model(mut model: Model) -> Model {
 pub fn pair<R>((built, rest): (Model, R)) -> (Model, R) {
     (model(built), rest)
 }
+
+/// `psp2` as the tests use it, with [`psp2::build`] handing back the lowered model.
+pub mod psp2 {
+    pub use oag_mesh::mesh::rcs::psp2::*;
+
+    pub fn build(
+        label: &str,
+        model_blob: &[u8],
+        animation: Option<&Animation>,
+        textures: oag_mesh::mesh::rcs::Textures<'_>,
+    ) -> anyhow::Result<(oag_mesh::mesh::Model, Report)> {
+        oag_mesh::mesh::rcs::psp2::build(label, model_blob, animation, textures).map(super::pair)
+    }
+}

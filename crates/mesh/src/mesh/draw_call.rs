@@ -28,6 +28,33 @@ pub struct Look {
     pub vertices: std::ops::Range<u32>,
 }
 
+impl Look {
+    /// `look`'s entry in `looks`, added if it is new, over `vertices`; none for a plain lit
+    /// surface, which sets no bit.
+    #[must_use]
+    pub fn of(
+        looks: &mut Vec<super::material::Material>,
+        look: super::material::Material,
+        vertices: std::ops::Range<u32>,
+    ) -> Self {
+        use super::material::{Material, Surface};
+        if look == Material::of(Surface::Lit) {
+            return Self::default();
+        }
+        let at = looks
+            .iter()
+            .position(|seen| *seen == look)
+            .unwrap_or_else(|| {
+                looks.push(look);
+                looks.len() - 1
+            });
+        Self {
+            index: u16::try_from(at + 1).unwrap_or(0),
+            vertices,
+        }
+    }
+}
+
 /// A run of indices sharing one texture.
 #[derive(Debug, Clone)]
 pub struct DrawCall {

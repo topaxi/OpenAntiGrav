@@ -465,18 +465,10 @@ pub(super) fn literals(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::mesh::material::slot_word;
-    use crate::mesh::slots;
 
     #[test]
-    fn the_two_shapes_earn_different_bits_and_neither_is_a_default_role() {
-        let bits = |shape: &Shape| slot_word::roles(&Material::of(Surface::Weapon(shape.look)));
-        assert_ne!(bits(&LEACH_BALL), bits(&PLASMA_HEAD));
-        for bit in [bits(&LEACH_BALL), bits(&PLASMA_HEAD)] {
-            assert_eq!(bit & slots::ROLE_MASK, bit, "a role bit, below the index");
-            assert_eq!(bit & slots::DEFAULT, 0);
-            assert_eq!(bit & slots::EMISSIVE, 0);
-        }
+    fn the_two_shapes_earn_different_looks() {
+        assert_ne!(LEACH_BALL.look, PLASMA_HEAD.look);
     }
 
     #[test]

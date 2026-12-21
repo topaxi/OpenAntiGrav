@@ -12,7 +12,7 @@
 use oag_mesh_render::mesh_render::encode::Program;
 use std::path::Path;
 
-use oag_mesh::mesh::rcs::psp2;
+use crate::lowered::psp2;
 use oag_mesh::mesh::{Model, slots};
 
 const ARCHIVES: [&str; 9] = [

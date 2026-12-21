@@ -11,7 +11,7 @@
 //! `hull_colour::VITA_FAMILIES` from `psp2::build` and every colour is white again, no vertex
 //! carries the factor marker and the census names no material.
 
-use oag_mesh::mesh::rcs::psp2;
+use crate::lowered::psp2;
 use oag_mesh_render::mesh_render::encode::Program;
 
 const PACKAGE: &str = "data/extracted/vita/PCSF00007/base/PSP2/data.psarc";

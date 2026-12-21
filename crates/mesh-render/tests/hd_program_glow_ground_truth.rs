@@ -343,7 +343,7 @@ fn metropia_carries_its_programs_glow_masks() {
         "HD's scene writes its mask by program"
     );
     let glow: Vec<f32> = (model.looks.iter())
-        .map(oag_mesh::mesh::material::slot_word::glow_value)
+        .map(oag_mesh_render::mesh_render::encode::slot_word::glow_value)
         .collect();
     assert_eq!(
         glow.len(),

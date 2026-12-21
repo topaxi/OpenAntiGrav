@@ -8,7 +8,7 @@
 
 use std::path::Path;
 
-use oag_mesh::mesh::rcs::psp2;
+use crate::lowered::psp2;
 use oag_mesh::mesh::slots;
 
 /// The `billboard7` and `billboard8` quads of the model at `entry`, as `(vertex colour, lit,

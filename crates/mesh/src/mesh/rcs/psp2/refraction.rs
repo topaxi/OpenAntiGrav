@@ -43,10 +43,12 @@ const REFRACTION: u32 = 0x2c1d_4018;
 /// The factor the Vita program multiplies a picture-weighted grab by.
 pub const PICTURE_SCALE: f32 = 2.003_906_3;
 
-/// Per material, the vertex bits that make its submeshes the glass.
+/// Per material, the glow-table index and the look that make its submeshes the glass.
 #[derive(Default)]
 pub(super) struct Plan {
     roles: Vec<u32>,
+    /// Per material, the glass's own surface, which its submeshes' look takes (`Model::looks`).
+    surfaces: Vec<Option<Surface>>,
     /// Per material, whether it is `rt_icetunnel`, whose weight `a` rides each vertex's
     /// `colour.a` (the baked colour's red).
     ice: Vec<bool>,
@@ -79,6 +81,14 @@ impl Plan {
             .and_then(|m| self.roles.get(m))
             .copied()
             .unwrap_or(0)
+    }
+
+    /// The surface a submesh's look takes: the glass's own for a bound glass material, plain
+    /// lit for any other.
+    pub fn surface(&self, material: Option<usize>) -> Surface {
+        material
+            .and_then(|m| self.surfaces.get(m).copied().flatten())
+            .unwrap_or(Surface::Lit)
     }
 }
 
@@ -121,15 +131,40 @@ pub(super) fn is_pictureless(material: &Material) -> bool {
     is_glass(material) && material.sampler(DIFFUSE).is_none_or(str::is_empty)
 }
 
-/// Takes the glass back to the generic reading: clears the refraction bit and the table index
-/// from every vertex. A circuit without a target (Zone mode, where nothing is left out of the
-/// main view) has nothing for the glass to sample.
+/// Takes the glass back to the generic reading: its looks become plain lit and its vertices lose
+/// the table index. A circuit without a target (Zone mode, where nothing is left out of the main
+/// view) has nothing for the glass to sample.
 pub fn clear(model: &mut crate::mesh::Model) {
-    let bits = slots::REFRACTION | (0x7f << slots::MATERIAL_SHIFT);
-    for vertex in &mut model.vertices {
-        if vertex.slots & slots::REFRACTION != 0 {
-            vertex.slots &= !bits;
+    let glass = |look: &Described| {
+        matches!(
+            look.surface,
+            Surface::Refraction { .. } | Surface::IceGlass { .. }
+        )
+    };
+    let crate::mesh::Model {
+        vertices,
+        draws,
+        alpha_tested_draws,
+        transparent_draws,
+        looks,
+        ..
+    } = model;
+    let lists = [&*draws, &*alpha_tested_draws, &*transparent_draws];
+    for draw in lists.into_iter().flatten() {
+        let index = usize::from(draw.look.index);
+        if index
+            .checked_sub(1)
+            .and_then(|k| looks.get(k))
+            .is_some_and(glass)
+        {
+            let span = draw.look.vertices.start as usize..draw.look.vertices.end as usize;
+            for vertex in vertices.get_mut(span).unwrap_or_default() {
+                vertex.slots &= !(0x7f << slots::MATERIAL_SHIFT);
+            }
         }
+    }
+    for look in looks.iter_mut().filter(|look| glass(look)) {
+        look.surface = Surface::Lit;
     }
 }
 
@@ -142,6 +177,7 @@ pub(super) fn plan(
     let mut out = Plan::default();
     for material in materials {
         out.roles.push(0);
+        out.surfaces.push(None);
         out.ice.push(false);
         out.picture_alpha.push(false);
         let at = out.roles.len() - 1;
@@ -168,7 +204,8 @@ pub(super) fn plan(
                 report.refraction_unread += 1;
                 continue;
             };
-            out.roles[at] = slots::REFRACTION | (index << slots::MATERIAL_SHIFT);
+            out.roles[at] = index << slots::MATERIAL_SHIFT;
+            out.surfaces[at] = Some(entry.surface);
             out.ice[at] = true;
             crate::mesh::rcs::census::claim(
                 at,
@@ -211,7 +248,8 @@ pub(super) fn plan(
             report.refraction_unread += 1;
             continue;
         };
-        out.roles[at] = slots::REFRACTION | (index << slots::MATERIAL_SHIFT);
+        out.roles[at] = index << slots::MATERIAL_SHIFT;
+        out.surfaces[at] = Some(entry.surface);
         out.picture_alpha[at] = picture;
         crate::mesh::rcs::census::claim(at, "refraction", crate::mesh::rcs::census::Outcome::Drawn);
         report.refraction_bound += 1;

@@ -9,7 +9,6 @@
 //! laid row what it runs.
 
 mod census;
-pub mod slot_word;
 
 pub use census::MixedDraw;
 

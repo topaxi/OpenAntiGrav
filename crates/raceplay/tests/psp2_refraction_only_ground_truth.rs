@@ -182,7 +182,7 @@ fn assert_target_is_the_left_out_set(
     assert_eq!(loads.main.behind_glass.size, size, "the target's size");
     let model = &loads.main.track_model;
     let glass = |model: &oag_mesh::mesh::Model| {
-        model
+        oag_mesh_render::mesh_render::encode::lowered(model)
             .vertices
             .iter()
             .filter(|v| v.slots & oag_mesh::mesh::slots::REFRACTION != 0)
@@ -375,7 +375,7 @@ fn omega_sebenco_climb_ice_tunnel_glass_reads_the_refraction_target() {
         .expect("loading the race")
     };
     let main = load(race::Options::default().mode);
-    let model = &main.track_model;
+    let model = oag_mesh_render::mesh_render::encode::lowered(&main.track_model);
     let glass: Vec<_> = model
         .vertices
         .iter()
@@ -417,8 +417,7 @@ fn omega_sebenco_climb_ice_tunnel_glass_reads_the_refraction_target() {
         "the target the glass reads is drawn"
     );
     assert_eq!(
-        load(oag_race::Mode::Zone)
-            .track_model
+        oag_mesh_render::mesh_render::encode::lowered(&load(oag_race::Mode::Zone).track_model)
             .vertices
             .iter()
             .filter(|v| v.slots & oag_mesh::mesh::slots::REFRACTION != 0)

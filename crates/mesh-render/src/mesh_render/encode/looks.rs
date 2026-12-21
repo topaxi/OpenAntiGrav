@@ -1,7 +1,8 @@
 //! A draw's look written into its vertices: the role bits, light inputs and glow its
 //! [`Material`] sets, which `mesh.wesl` and `shade.wesl` read off every vertex.
 
-use oag_mesh::mesh::material::{Material, slot_word};
+use super::slot_word;
+use oag_mesh::mesh::material::Material;
 use oag_mesh::mesh::{Look, Model};
 
 /// The slot-word bits `look` sets beside a loader's own texture-routing bits.
