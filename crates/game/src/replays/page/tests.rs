@@ -314,3 +314,33 @@ fn a_row_and_its_date_line_use_the_headers_start_time_over_the_names() {
         );
     });
 }
+
+#[test]
+fn times_that_do_not_fit_the_length_change_nothing_on_the_page() {
+    // 18 000 ticks is 300 s from the start; the second file says an hour.
+    let listed = |span_ms: u64| {
+        let mut header = header("single_race");
+        header.started_unix_ms = Some(1_794_084_439_000);
+        header.ended_unix_ms = Some(1_794_084_439_000 + span_ms);
+        entry(
+            "a.oagr",
+            Folder::Auto,
+            Head::Read(Box::new(header)),
+            1_794_088_039,
+        )
+    };
+    let (honest, tampered) = (listed(300_000), listed(3_600_000));
+    let flag = |entry: &Entry| match &entry.head {
+        Head::Read(header) => header.check_times(header.ticks),
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(flag(&honest), oag_replay::Times::Agrees);
+    assert!(
+        matches!(flag(&tampered), oag_replay::Times::Disagrees(_)),
+        "the fixture is flagged"
+    );
+    with(&BTreeMap::new(), |cx| {
+        assert_eq!(choice(&tampered, cx), choice(&honest, cx));
+        assert_eq!(lines(&tampered, cx), lines(&honest, cx));
+    });
+}
