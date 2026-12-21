@@ -69,7 +69,8 @@ impl crate::app::activity_stack::Activity for Stage {
     }
 }
 
-/// What [`Stage::build_race_stage`] builds a race from beyond the GPU and the loaded race.
+/// What [`Stage::race`] and [`Stage::build_race_stage`] build a race from beyond the GPU and
+/// the loaded race.
 pub(crate) struct RaceStageArgs<'a> {
     pub(crate) size: (u32, u32),
     pub(crate) anisotropy: Anisotropy,
@@ -451,27 +452,11 @@ impl Stage {
     /// would sit in `App::open_with`'s frame on every leg, the browser's front
     /// end included, which never takes this one (`docs/tools/web.md`, "The
     /// page's stack").
-    #[allow(clippy::too_many_arguments)]
     #[inline(never)]
     pub(crate) fn race(
         gpu: &Gpu,
         loaded: Box<race::Loaded>,
-        size: (u32, u32),
-        anisotropy: Anisotropy,
-        settings: &settings::Settings,
-        render_profile: &settings::RenderProfile,
-        scheme: ControlScheme,
-        autopilot: bool,
-        autopilot_pilot: Option<oag_ai::Pilot>,
-        autopilot_skill: Option<oag_ai::Difficulty>,
-        // The entry name `loaded` was actually built from, for
-        // `crate::records::Key` - see `build_race_stage`'s own parameter
-        // of the same name. Not on `race::Loaded` itself: that is the
-        // *result* of a load, and the request is what a record has to be
-        // keyed against, the same distinction `race::Options::track` and
-        // `race::Loaded::title` already draw for "what was asked" against
-        // "what came back".
-        track_entry: Option<&str>,
+        args: RaceStageArgs<'_>,
     ) -> Result<Self> {
         // The scene's shaders are compiled below this call, and `naga`'s parser recurses deeply
         // enough that the 2 MiB `android_main` thread overflowed under the frames already
@@ -480,23 +465,7 @@ impl Stage {
         let handles = gpu.handles();
         // Boxed all the way from `App::race`, so neither this frame, the closure nor the
         // copies of it the thread's start makes carry the 62 KB it points at.
-        let build = || {
-            Self::build_race_stage(
-                &handles,
-                *loaded,
-                RaceStageArgs {
-                    size,
-                    anisotropy,
-                    settings,
-                    render_profile,
-                    scheme,
-                    autopilot,
-                    autopilot_pilot,
-                    autopilot_skill,
-                    track_entry,
-                },
-            )
-        };
+        let build = || Self::build_race_stage(&handles, *loaded, args);
         #[cfg(not(target_arch = "wasm32"))]
         let built = oag_thread::on_big_stack("race-stage", build)
             .context("starting the race stage's thread")??;
