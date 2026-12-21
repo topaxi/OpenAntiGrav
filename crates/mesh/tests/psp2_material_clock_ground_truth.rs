@@ -539,3 +539,108 @@ fn talons_junctions_v3_glow_scrolls_its_colour_under_the_hexagons() {
 fn talons_junctions_v4_glow_scrolls_its_colour() {
     check_scroller("scroller_glow_v4", false);
 }
+
+/// Every `stem` submesh's vertices carry HD's billboard role, its two entries at the material's
+/// authored rates, and the two coordinate pairs `(u, w v)` and `k (u, v)`; its draws bind the
+/// smoke second and the cell tile third.
+fn check_billboard(entry: &str, stem: &str) {
+    let Some((model, decoded)) = build_from(DLC2, entry) else {
+        return;
+    };
+    let read = |m: &oag_rcs::rcsmodel::psp2::material::Material, n: &str| {
+        m.param(oag_rcs::rcsmaterial::name_hash(n))
+            .unwrap_or_else(|| panic!("{stem} authors {n}"))[0]
+    };
+    let wanted: Vec<_> = decoded
+        .materials
+        .iter()
+        .filter(|m| stem_is(m, stem))
+        .map(|m| {
+            (
+                read(m, "SmokeScale").to_bits(),
+                read(m, "ScanlineScale").to_bits(),
+                (-read(m, "ScanlineRate")).to_bits(),
+            )
+        })
+        .collect();
+    let total: usize = decoded
+        .submeshes
+        .iter()
+        .filter(|s| {
+            let material = s.material.and_then(|i| decoded.materials.get(i));
+            material.is_some_and(|m| stem_is(m, stem))
+        })
+        .map(|s| s.positions.len())
+        .sum();
+    assert!(total > 0, "{stem} is not on {entry}");
+    let entries = |slots_word: u32| {
+        let at = slots::material_index(slots_word).checked_sub(1)? as usize;
+        match (
+            model.materials.get(at)?.surface,
+            model.materials.get(at + 1)?.surface,
+        ) {
+            (
+                Surface::HoloRates {
+                    rates,
+                    single_pair: true,
+                },
+                Surface::HoloLayer {
+                    scan_scale,
+                    layer_v,
+                    ..
+                },
+            ) => Some((scan_scale, layer_v, rates[1])),
+            _ => None,
+        }
+    };
+    let mut carried = 0;
+    for v in &model.vertices {
+        if v.slots & slots::HOLO_BILLBOARD == 0 {
+            continue;
+        }
+        let Some((k, w, scroll)) = entries(v.slots) else {
+            continue;
+        };
+        if !wanted.contains(&(k.to_bits(), w.to_bits(), scroll.to_bits())) {
+            continue;
+        }
+        let [u, t] = v.texcoord;
+        assert_eq!(v.lightmap_texcoord, [u, w * t]);
+        assert_eq!(v.texcoord2, [k * u, k * t]);
+        carried += 1;
+    }
+    assert!(
+        carried >= total,
+        "{stem}: {carried} of {total} vertices carry the billboard"
+    );
+    for draw in &model.draws {
+        let Some(&first) =
+            model.indices[draw.range.start as usize..draw.range.end as usize].first()
+        else {
+            continue;
+        };
+        if model.vertices[first as usize].slots & slots::HOLO_BILLBOARD == 0 {
+            continue;
+        }
+        let at = draw.texture.expect("the advert is bound");
+        assert!(model.pad_masks[at].is_some(), "{stem}: no cell tile");
+        assert!(model.lightmaps[at].is_some(), "{stem}: no smoke");
+    }
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn talons_junctions_billboards_run_hds_scanline_program() {
+    check_billboard(
+        "data/art/published/DLC1/environments/talons_junction/track.rcsmodel",
+        "scanlinebillboard",
+    );
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn tech_de_ras_boosted_and_desaturated_billboards_bind() {
+    let track = "data/art/published/DLC1/environments/tech_de_ra/track.rcsmodel";
+    check_billboard(track, "scanlinebillboard_alphaboost");
+    check_billboard(track, "scanlinebillboard_desaturate");
+}

@@ -15,6 +15,11 @@
 //! picture is `Multiply`, and the output is `c * (light + 2)` with `c = Multiply^2 * B^2` (`_v4`)
 //! or `Multiply^2 * H.a * screen(H^2, B^2)`, `H` the `Hexagon` picture at `uv * (UTile, VTile)`
 //! (`_v3`).
+//!
+//! **The scanline billboards** (`scanlinebillboard`, `_alphaboost`, `_desaturate`): HD's
+//! `scanlinebillboard` program term for term (`mesh::rcs::holo_billboard`), the taps squared by
+//! the title's decode. They take HD's role, table pair and coordinate pairs; the advert is the
+//! draw's picture, `smokeTexture` the second binding and `cellTileTexture` the third.
 
 use std::sync::Arc;
 
@@ -35,6 +40,9 @@ const MODDED_TINT: [f32; 3] = [1.0, 1.0, 0.0];
 struct Admitted {
     role: u32,
     picture: Option<String>,
+    second: Option<Arc<ModelTexture>>,
+    /// `(k, w)`: the vertex's two coordinate pairs are `(u, w v)` and `k (u, v)`.
+    pairs: Option<[f32; 2]>,
     third: Arc<ModelTexture>,
     fourth: Option<Arc<ModelTexture>>,
 }
@@ -64,6 +72,21 @@ impl Plan {
         self.of(material)?.picture.as_deref()
     }
 
+    /// The picture bound second, in the lightmap's place.
+    pub fn second(&self, material: Option<usize>) -> Option<&Arc<ModelTexture>> {
+        self.of(material)?.second.as_ref()
+    }
+
+    pub fn any_second(&self) -> bool {
+        self.admitted.iter().flatten().any(|a| a.second.is_some())
+    }
+
+    /// The vertex's two coordinate pairs, from its picture's, where the program lays them.
+    pub fn pairs(&self, material: Option<usize>, [u, v]: [f32; 2]) -> Option<([f32; 2], [f32; 2])> {
+        let [k, w] = self.of(material)?.pairs?;
+        Some(([u, w * v], [k * u, k * v]))
+    }
+
     pub fn third(&self, material: Option<usize>) -> Option<&Arc<ModelTexture>> {
         self.of(material).map(|a| &a.third)
     }
@@ -75,8 +98,13 @@ impl Plan {
 
 /// What an admitted material reads before its pictures are decoded.
 struct Reads<'m> {
-    surface: Surface,
+    /// The table entries, consecutive; the vertex names the first.
+    surfaces: Vec<Surface>,
+    /// The surface whose role bits the vertex carries.
+    role: Surface,
     picture: Option<&'m str>,
+    second: Option<&'m str>,
+    pairs: Option<[f32; 2]>,
     third: &'m str,
     fourth: Option<&'m str>,
     speed: f32,
@@ -105,15 +133,19 @@ fn magstrip<'m>(material: &'m Material, stem: &str) -> Option<Option<Reads<'m>>>
             }
         };
         let path = |hash| material.sampler(hash).filter(|p| !p.is_empty());
+        let surface = Surface::MagWave {
+            colour,
+            floor: 0.0,
+            scale: *material.param(SCALE)?.first()?,
+            looped: false,
+            combine,
+        };
         Some(Reads {
-            surface: Surface::MagWave {
-                colour,
-                floor: 0.0,
-                scale: *material.param(SCALE)?.first()?,
-                looped: false,
-                combine,
-            },
+            surfaces: vec![surface],
+            role: surface,
             picture: None,
+            second: None,
+            pairs: None,
             third: path(EMISSIVE_SAMPLER)?,
             fourth: Some(path(WAVE_SAMPLER)?),
             speed: 1.0,
@@ -137,17 +169,21 @@ fn scroller<'m>(material: &'m Material, stem: &str) -> Option<Option<Reads<'m>>>
         } else {
             [1.0, 1.0]
         };
+        let surface = Surface::ScrollerGlow {
+            rate: [
+                scalar(material, "U_offest_per_second")?,
+                scalar(material, "V_offest_per_second")?,
+            ],
+            streak: scalar(material, "Streak")?,
+            tile,
+            hexagon,
+        };
         Some(Reads {
-            surface: Surface::ScrollerGlow {
-                rate: [
-                    scalar(material, "U_offest_per_second")?,
-                    scalar(material, "V_offest_per_second")?,
-                ],
-                streak: scalar(material, "Streak")?,
-                tile,
-                hexagon,
-            },
+            surfaces: vec![surface],
+            role: surface,
             picture: Some(sampler(material, "Multiply")?),
+            second: None,
+            pairs: None,
             third: sampler(material, "BaseColour")?,
             fourth: if hexagon {
                 Some(sampler(material, "Hexagon")?)
@@ -160,11 +196,58 @@ fn scroller<'m>(material: &'m Material, stem: &str) -> Option<Option<Reads<'m>>>
     Some(reads())
 }
 
+fn billboard<'m>(material: &'m Material, stem: &str) -> Option<Option<Reads<'m>>> {
+    if !matches!(
+        stem,
+        "scanlinebillboard" | "scanlinebillboard_alphaboost" | "scanlinebillboard_desaturate"
+    ) {
+        return None;
+    }
+    let reads = || {
+        let tint = material.param(name_hash("EmissiveMult"))?;
+        let optional = |name, absent| match material.param(name_hash(name)) {
+            Some(v) => v.first().copied(),
+            None => Some(absent),
+        };
+        let k = scalar(material, "SmokeScale")?;
+        let w = scalar(material, "ScanlineScale")?;
+        Some(Reads {
+            surfaces: vec![
+                Surface::HoloRates {
+                    rates: [
+                        scalar(material, "SmokeRate")?,
+                        -scalar(material, "ScanlineRate")?,
+                        1.0,
+                    ],
+                    single_pair: true,
+                },
+                Surface::HoloLayer {
+                    tint: [*tint.first()?, *tint.get(1)?, *tint.get(2)?],
+                    scan_scale: k,
+                    layer_v: w,
+                    alpha_boost: optional("Alphaboost", 0.0)?,
+                    desaturate: optional("Desaturate", 1.0)?,
+                },
+            ],
+            role: Surface::HoloBillboard,
+            picture: Some(sampler(material, "BillboardDiffuseImage")?),
+            third: sampler(material, "cellTileTexture")?,
+            fourth: None,
+            second: Some(sampler(material, "smokeTexture")?),
+            pairs: Some([k, w]),
+            speed: 0.0,
+        })
+    };
+    Some(reads())
+}
+
 /// `None` for a material no rule names; `Some(None)` for a named one that does not author what
 /// its program reads.
 fn reads(material: &Material) -> Option<Option<Reads<'_>>> {
     let stem = super::refraction::file_stem(material).to_ascii_lowercase();
-    magstrip(material, &stem).or_else(|| scroller(material, &stem))
+    magstrip(material, &stem)
+        .or_else(|| scroller(material, &stem))
+        .or_else(|| billboard(material, &stem))
 }
 
 /// Admits each material whose pictures decode. A file whose programs are GCN (`ps4`) keeps its
@@ -199,20 +282,31 @@ pub(super) fn plan(
                 Some(path) => Some(picture(path)?),
                 None => None,
             };
-            let entry = Described::of(r.surface).at(r.speed);
+            let second = match r.second {
+                Some(path) => Some(picture(path)?),
+                None => None,
+            };
+            let entries: Vec<Described> = r
+                .surfaces
+                .into_iter()
+                .map(|s| Described::of(s).at(r.speed))
+                .collect();
+            let n = entries.len();
             let index = emissive
-                .iter()
-                .position(|seen| *seen == entry)
+                .windows(n)
+                .position(|seen| seen == entries)
                 .or_else(|| {
-                    (emissive.len() + 1 < crate::mesh::rcs::EMISSIVE_LIMIT).then(|| {
-                        emissive.push(entry);
-                        emissive.len() - 1
+                    (emissive.len() + n < crate::mesh::rcs::EMISSIVE_LIMIT).then(|| {
+                        emissive.extend(entries);
+                        emissive.len() - n
                     })
                 })?;
             Some(Admitted {
-                role: slot_word::roles(&entry)
+                role: slot_word::roles(&Described::of(r.role))
                     | (u32::try_from(index + 1).ok()? << slots::MATERIAL_SHIFT),
                 picture: r.picture.map(str::to_string),
+                second,
+                pairs: r.pairs,
                 third,
                 fourth,
             })

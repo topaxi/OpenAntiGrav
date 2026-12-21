@@ -210,12 +210,14 @@ pub(super) fn bind_textures(
             }
             if glow.has_layers()
                 || twin.any()
+                || clocked.any_second()
                 || decoded.materials.iter().any(|m| m.lightmap.is_some())
             {
                 debug_assert_eq!(model.lightmaps.len(), at);
                 let atlas = twin_here
                     .map(|t| t.second.clone())
                     .or_else(|| layer.map(|l| l.texture.clone()))
+                    .or_else(|| clocked.second(Some(index)).cloned())
                     .or_else(|| {
                         decoded.materials[index]
                             .lightmap
