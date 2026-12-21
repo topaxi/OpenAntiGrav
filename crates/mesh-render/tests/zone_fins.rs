@@ -343,7 +343,11 @@ fn a_2048_fin_draws_only_where_the_front_passes() {
     let rest = [0.0, -1.0e6, 0.01, 0.005];
     let at_front = [1.0, 100.0, 0.01, 0.005];
     let past_front = [1.0, 200.0, 0.01, 0.005];
-    assert_eq!(&pixel(1.0, rest)[..3], &[0, 0, 0], "a fin at rest adds nothing");
+    assert_eq!(
+        &pixel(1.0, rest)[..3],
+        &[0, 0, 0],
+        "a fin at rest adds nothing"
+    );
     let lit = pixel(1.0, at_front);
     assert!(lit[..3].iter().all(|&c| c > 100), "{lit:?}");
     let half = pixel(0.5, at_front);
@@ -351,5 +355,9 @@ fn a_2048_fin_draws_only_where_the_front_passes() {
         half[0] > 0 && half[0] < lit[0],
         "a half ramp is dimmer: {half:?} against {lit:?}"
     );
-    assert_eq!(&pixel(1.0, past_front)[..3], &[0, 0, 0], "a fin past the front adds nothing");
+    assert_eq!(
+        &pixel(1.0, past_front)[..3],
+        &[0, 0, 0],
+        "a fin past the front adds nothing"
+    );
 }
