@@ -598,6 +598,11 @@ impl RaceStage {
             CampaignMode::Other(ref name) if name == crate::campaign::DETONATOR_CELL_MODE => {
                 crate::medal_watch::detonator_value(finished, self.race.core.sim.detonator_score())
             }
+            // A Zone Battle cell's medal is the place on the standings, compared as an
+            // Elimination cell's (`docs/ghidra/functions/ps3-hdfury-eu/cell-medal-award.md`, 70).
+            CampaignMode::Other(ref name) if name == crate::campaign::ZONE_BATTLE_CELL_MODE => {
+                finished.then(|| i64::from(self.race.core.player_place()))
+            }
             CampaignMode::CustomGrid | CampaignMode::AiRace | CampaignMode::Other(_) => None,
         }?;
         // Evaluated against whichever rung the cell was actually launched
