@@ -26,10 +26,8 @@ Ranked by how much a player would notice. Each has an estimate, not a measuremen
    gated off on PS4 and ours skips its `trackZone`; other PS4 lighting paths unchecked).
 3. **`zonefc09_pixelated`** (six circuits, two more as `pixelatedracification`). Unread; a sibling of the
    EQ gradient that now reads the analyser. Medium if music-driven. Measure: uniform names against `ZoneEQ_*`.
-4. **Zone scroll families.** `fc01`/`fc06`/`fc02` `vscroll` glow strips and the `fc17` water edge are in
-   trackZone. Whether the Zone technique (`ZoneScene2048`, `fc01_dummy`) overrides their programs is unread.
-   Medium. Measure: two `--autopilot` ticks on altima, diff the scroll pixels. The glow test pins the race
-   model, not trackZone (`crates/mesh-render/tests/psp2_glow_ground_truth.rs`).
+4. ~~Zone scroll families.~~ Wired 2026-12-21 (`docs/formats/2048-material-params.md`, "The vertex
+   clocks"). Left: whether the Zone technique overrides their programs is unread.
 5. **`zonefc06_start_line`** (eight circuits): its animation is unread. Low to medium.
 6. **Pit-bot clip `trackpart_startgridanims` in a Zone event.** No evidence it plays; no evidence it does not.
    Neither race model names the pit-bot material. The exe holds its load strings in the Zone-era string run

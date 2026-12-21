@@ -75,6 +75,7 @@ CLOCKED = (
     "dc_hologramsigns", "dc_hologramstars", "fc02_effects_vscroll_emissive_alpha_vertexcol",
     "fc02_effects_vscroll_colour_emissive_alpha",
     "fc02_effects_uscroll_vscroll_colour_emissive_alpha",
+    "fc01_effects_vscroll_emissive", "fc06_effects_vscroll_emissive_alpha",
 )
 
 

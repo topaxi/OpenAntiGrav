@@ -259,7 +259,7 @@ Census over every race and Zone circuit's model, in submeshes:
 | `TimeScaler` alone | `fc02_effects_uscroll_scanlines_emissive` 85, `videoscreen_..._scrolling` 66 | 151 | yes ("The scanline sheet", "The scrolling variant") |
 | flipbook | `frameRate`, `fc07_lambert_alpha_uvanim_5x5colume` | 167 | yes ("The flipbook") |
 | vertex clocks | 17 families whose vertex program adds `time` to a diffuse coordinate, with a literal or a named uniform as the rate | 436 | yes ("The vertex clocks") |
-| fragment `time` | `mageffect08` 115, `fc08_effects_crowd` 98, `scanlinebillboard` 60, `scroller_glow_v3` 47, ... | | no: each composes a second picture, which a scroll track cannot express |
+| fragment `time` | `mageffect08` 115, `fc08_effects_crowd` 98, `scanlinebillboard` 60, `scroller_glow_v3` 47, ... | | no: each samples a second picture (`mageffect08`: HD's magstrip dodge, not wired; `scroller_glow_v3`: its multiply layer alone scrolls; the other two: fragment program not read) |
 
 **The glow layer is Wipeout HD's**, and the uniforms are HD's own hashes: the
 same three (`Emissive_UV_Offset` `0x78256a45`, `Emissive_UV_Scale`
@@ -444,8 +444,16 @@ arrows), carried by `AnimTrack::ScaledScroll`. `fc02_effects_vscroll_emissive_al
 has 22 programs that declare `time` and write it to no output; which pass they are is not read.
 
 Wired in `rcs::psp2`'s `glow::vertex_clock`. It stays off where a file's programs cannot be
-listed, so Omega does not switch on: **not checkable** on Omega for each family above (its
-programs are GCN, whose arithmetic is not listed).
+listed, so Omega does not switch on (its circuit builds report no plain scroll).
+
+**Omega: checked, applies, not wired** for 14 of the 17 stems above: its circuits ship them with
+the same parameter names (census of the 37 circuit models). Its programs are GCN and the clock
+arithmetic is not read there. `animating_traffic_cheaper`, `fc01_emissive_simple_uscroll` and
+`fc02_effects_vscroll_emissive_alpha_vertexcol` are on none of its circuit models.
+
+`fc01_effects_vscroll_emissive_alpha` (and `_glow`) draw `start_grid_laser_da`, whose rows are
+close to uniform along `v` (row means within a few levels of each other, 64x64), so their scroll
+is barely visible on screen.
 
 **Left still.**
 

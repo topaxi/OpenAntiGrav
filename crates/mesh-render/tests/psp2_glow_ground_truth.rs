@@ -140,17 +140,18 @@ fn arenas_plain_scrolls_move_v_by_the_authored_speed() {
         .collect();
     assert!(!scrolling.is_empty());
     let at_zero = TexAnims::sample(&model, 0.0);
-    let at_one = TexAnims::sample(&model, 1.0);
+    let later = TexAnims::sample(&model, 0.25);
+    let mut offsets = std::collections::BTreeSet::new();
     for (_, vertex) in scrolling {
         let slot = vertex.anim as usize;
         assert_eq!(at_zero.transform[slot], [1.0, 1.0, 0.0, 0.0]);
-        let moved = at_one.transform[slot];
+        let moved = later.transform[slot];
         assert_eq!(&moved[..3], &[1.0, 1.0, 0.0]);
-        // `speed_multipliaer` is 0.3 on both of arena's scrolling materials; the laser adds
-        // `time` itself, which wraps to 0 after a whole second.
-        let authored = (moved[3] - 0.3).abs() < 1e-5;
-        assert!(authored || moved[3].abs() < 1e-5, "{moved:?}");
+        offsets.insert((moved[3] * 1000.0).round() as i32);
     }
+    // `speed_multipliaer` is 0.3 on both of arena's scrolling materials; the blended laser is
+    // not among these draws.
+    assert_eq!(offsets.into_iter().collect::<Vec<_>>(), [75]);
 }
 
 #[test]
