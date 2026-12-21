@@ -347,7 +347,7 @@ fn building(ink: &mut Ink, card: &CardView, i: usize, rect: Rect, focused: bool)
         }
     } else {
         ink.fill(rect, if focused { INK } else { tint(i) });
-        let r = w.min(h) * 0.34;
+        let r = w.min(h) * 0.25;
         let centre = [x + w / 2.0, y + h / 2.0];
         let (disc, hole) = if focused {
             (tint(i), INK)
@@ -359,8 +359,8 @@ fn building(ink: &mut Ink, card: &CardView, i: usize, rect: Rect, focused: bool)
         ink.disc(centre, r * 0.12, hole);
     }
     for (corner, radius) in Corner::ALL.into_iter().zip(radii(i, rect)) {
-        // The open picture keeps its corners' lettering.
-        let radius = if focused { radius.min(44.0) } else { radius };
+        // Tighter as the building opens, so the picture keeps the lettering in its corners.
+        let radius = radius.min(mix(66.0, 44.0, ((w - 66.0) / 120.0).clamp(0.0, 1.0)));
         if radius > 0.5 {
             ink.round(rect, corner, [radius; 2], PAPER);
         }
