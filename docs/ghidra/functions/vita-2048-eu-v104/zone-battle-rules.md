@@ -76,8 +76,8 @@ read at `rm + 0x2b4b8 + s*0x20` (`UseBarMinPercentage`, `AttackPercentage`, `Abs
 `+0x1d` (boost) and `+0x1f` (absorb); `rand` is scaled by `2^-31`. `0x811c20b8`..`0x811c20d2` turns
 the boost byte into weapon id 14 for `Weapon_FireFromSlot`, which sets slot bit `0x40000`
 (`0x8120f898`). `AI_UpdateCraft` (`0x8119dda4`) carries HD's `TurnOffSplineClamp*` switch round
-`Ai_SnapToLane`, with the same compares. Outcome: **checked, applies, not wired**. Confidence 85;
-read statically.
+`Ai_SnapToLane`, with the same compares. Outcome: **ported**: both run on 2048's Zone Battle
+(HD's page, "What this engine runs"). Confidence 85; read statically.
 
 | Address | Name | Confidence |
 | --- | --- | ---: |
