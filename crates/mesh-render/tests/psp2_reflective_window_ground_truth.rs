@@ -60,7 +60,7 @@ fn with_program(model: &Model, program: f32) -> Vec<(u32, Option<String>)> {
         let vertex = model.vertices[model.indices[draw.range.start as usize] as usize];
         let index = slots::material_index(vertex.slots) as usize;
         if index == 0
-            || oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1].program[0]
+            || oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]).program[0]
                 != program
         {
             continue;

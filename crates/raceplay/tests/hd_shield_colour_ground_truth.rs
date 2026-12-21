@@ -36,9 +36,8 @@ const TABLE: &[(&str, [f32; 4])] = &[
 /// lightning (weight zero).
 fn assert_scrolls(model: Option<&oag_mesh::mesh::Model>, what: &str) {
     let model = model.unwrap_or_else(|| panic!("{what}: no shell"));
-    let entry = model
-        .emissive
-        .iter()
+    let entry = oag_mesh_render::mesh_render::encode::rows(&model.materials)
+        .into_iter()
         .find(|e| e.program[0] == Program::ShieldLightning.lane())
         .unwrap_or_else(|| panic!("{what}: the shell does not scroll"));
     assert_eq!(entry.tint, [0.0, 3.0, 0.0], "{what}: weight, scroll rate");
@@ -114,10 +113,11 @@ fn every_hd_team_shield_settles_to_its_authored_shield_colour() {
         // no mode we launch raises it.
         if *team == "zone" {
             assert!(
-                liveries[0].shield.as_ref().is_some_and(|m| m
-                    .emissive
-                    .iter()
-                    .all(|e| e.program[0] != Program::ShieldLightning.lane())),
+                liveries[0].shield.as_ref().is_some_and(|m| {
+                    oag_mesh_render::mesh_render::encode::rows(&m.materials)
+                        .into_iter()
+                        .all(|e| e.program[0] != Program::ShieldLightning.lane())
+                }),
                 "zone: another program"
             );
             // Its chunk declares no stream, so the alpha stays flat.

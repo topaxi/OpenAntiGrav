@@ -76,7 +76,7 @@ fn the_scene_glows_only_where_a_speed_pad_chunk_is_unreferenced() {
             .collect();
         let cyan = |v: &&mesh::GpuVertex| {
             let index = slots::material_index(v.slots) as usize;
-            oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1].tint == CYAN
+            oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]).tint == CYAN
         };
         if !glows {
             assert!(

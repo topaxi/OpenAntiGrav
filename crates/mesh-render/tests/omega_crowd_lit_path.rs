@@ -8,10 +8,10 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
-use oag_mesh_render::mesh_render::encode::Program;
 use std::sync::Arc;
 
-use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
+use oag_mesh::mesh::material::{Material, Surface};
+use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -52,7 +52,7 @@ fn texture(label: &str, texels: &[[u8; 4]]) -> Option<Arc<ModelTexture>> {
 }
 
 /// A grey sprite whose glow-table entry is `mode` with `Ambient` `ambient` and `Shadowed` `shadowed`.
-fn model(mode: f32, ambient: f32, shadowed: f32) -> Model {
+fn model(program: bool, ambient: f32, shadowed: f32) -> Model {
     let vertices = vec![
         vertex([-0.9, -0.9, 0.5]),
         vertex([0.9, -0.9, 0.5]),
@@ -124,13 +124,19 @@ fn model(mode: f32, ambient: f32, shadowed: f32) -> Model {
         mesh_count: 1,
         anim_tracks: Vec::new(),
         anim_nodes: Vec::new(),
-        emissive: vec![Emissive {
-            tint: [ambient; 3],
-            offset: 0.0,
-            scale: 0.0,
-            rate: 0.0,
-            program: [mode, shadowed],
-        }],
+        materials: vec![Material::of(if program {
+            Surface::Crowd {
+                tint: [ambient; 3],
+                eye_frame: false,
+                shadowed,
+            }
+        } else {
+            Surface::Constants {
+                tint: [ambient; 3],
+                offset: 0.0,
+                scale: 0.0,
+            }
+        })],
         vertices,
     }
 }
@@ -167,7 +173,7 @@ fn the_crowd_is_lit_by_shadowed_times_ambient_plus_light() {
     let encode = |linear: f32| (linear.clamp(0.0, 1.0).powf(1.0 / 2.2) * 255.0).round() as u8;
 
     let want = encode(albedo * SHADOWED * (AMBIENT + AMBIENT_COLOUR + SUN));
-    let crowd = at(&model(Program::Crowd.lane(), AMBIENT, SHADOWED));
+    let crowd = at(&model(true, AMBIENT, SHADOWED));
     for channel in &crowd[..3] {
         assert!(
             channel.abs_diff(want) <= 2,
@@ -176,19 +182,19 @@ fn the_crowd_is_lit_by_shadowed_times_ambient_plus_light() {
     }
     // Without the mode the entry is inert and the generic sum, which saturates here, is drawn:
     // dropping the factor from the shader reads as this pixel.
-    let generic = at(&model(0.0, AMBIENT, SHADOWED));
+    let generic = at(&model(false, AMBIENT, SHADOWED));
     assert!(
         generic[0] > want + 60,
         "the generic reading {generic:?} is far brighter than the crowd's {crowd:?}"
     );
     // The factor is linear in `Shadowed` and `Ambient` is a term inside the bracket.
-    let double = at(&model(Program::Crowd.lane(), AMBIENT, 2.0 * SHADOWED));
+    let double = at(&model(true, AMBIENT, 2.0 * SHADOWED));
     let want_double = encode(albedo * 2.0 * SHADOWED * (AMBIENT + AMBIENT_COLOUR + SUN));
     assert!(
         double[0].abs_diff(want_double) <= 2,
         "{double:?} want {want_double}"
     );
-    let no_ambient = at(&model(Program::Crowd.lane(), 0.0, SHADOWED));
+    let no_ambient = at(&model(true, 0.0, SHADOWED));
     let want_none = encode(albedo * SHADOWED * (AMBIENT_COLOUR + SUN));
     assert!(
         no_ambient[0].abs_diff(want_none) <= 2,
@@ -198,9 +204,11 @@ fn the_crowd_is_lit_by_shadowed_times_ambient_plus_light() {
 
 /// A crowd sprite facing away from the sun (`N0 = -z`, the sun along `+z`) with a flat normal map
 /// and a tangent, its entry's `offset` `eye` (the eye frame).
-fn framed_model(eye: f32) -> Model {
-    let mut model = model(Program::Crowd.lane(), 0.0, 1.0);
-    oag_mesh_render::mesh_render::encode::rows(&model.materials)[0].offset = eye;
+fn framed_model(eye: bool) -> Model {
+    let mut model = model(true, 0.0, 1.0);
+    if let Surface::Crowd { eye_frame, .. } = &mut model.materials[0].surface {
+        *eye_frame = eye;
+    }
     // Tangent `+x`, bitangent scale `+1`: bytes `2b - 1` give `(1, 0, 0)` and `w = 255`.
     let tangent = u32::from_le_bytes([255, 128, 128, 255]);
     for vertex in &mut model.vertices {
@@ -245,8 +253,8 @@ fn the_eye_frame_lights_a_figure_turned_away_as_if_it_faced_the_camera() {
     let encode = |linear: f32| (linear.clamp(0.0, 1.0).powf(1.0 / 2.2) * 255.0).round() as u8;
     let lit = encode(albedo * (AMBIENT_COLOUR + SUN));
     let dark = encode(albedo * AMBIENT_COLOUR);
-    let eye = at(&framed_model(1.0));
-    let normal = at(&framed_model(0.0));
+    let eye = at(&framed_model(true));
+    let normal = at(&framed_model(false));
     assert!(
         eye[0].abs_diff(lit) <= 2,
         "with the eye frame {eye:?}, want {lit}: sun-lit as turned to the camera"

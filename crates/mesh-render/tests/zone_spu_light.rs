@@ -13,14 +13,12 @@
 //! runs in linear light and the byte read back is its sRGB encode. Skips when there is no
 //! adapter, like `zone_recolour.rs`.
 
-use oag_mesh_render::mesh_render::encode::Program;
 use std::sync::Arc;
 
 use oag_core::math::Mat4;
 use oag_display::scene_store::SceneStore;
-use oag_mesh::mesh::{
-    Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, ZONE_EXEMPT_RATE, slots,
-};
+use oag_mesh::mesh::material::{Material, Surface, ZoneRole};
+use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{
     self, Anisotropy, CraftShadow, Scene, ShadowMap, ShadowMaps, ShadowReceiver, SpuLight,
     SpuLights, UNIFORMS_SIZE, Zone, ZoneSet, zone,
@@ -143,13 +141,10 @@ fn model(albedo: [u8; 4], slot_bits: u32) -> Model {
         mesh_count: 1,
         anim_tracks: Vec::new(),
         anim_nodes: Vec::new(),
-        // Entry 1: the Zone grade switched off for the chunk (`ZONE_EXEMPT_RATE`).
-        emissive: vec![Emissive {
-            tint: [0.0; 3],
-            offset: 0.0,
-            scale: 1.0,
-            rate: ZONE_EXEMPT_RATE,
-            program: [0.0; 2],
+        // Entry 1: the Zone grade switched off for the chunk.
+        materials: vec![Material {
+            zone: ZoneRole::Exempt,
+            ..Material::of(Surface::Lit)
         }],
         vertices: vec![
             vertex([-0.9, -0.9, 0.5], slot_bits),
@@ -434,13 +429,10 @@ fn a_plain_tunnel_chunk_adds_its_window_lights_and_its_zone_program_does_not() {
     const WINDOW: u8 = 200;
     let quad = |bits: u32| {
         let mut m = model([0, 0, 0, 255], bits | EXEMPT_SLOT);
-        m.emissive = vec![Emissive {
+        m.materials = vec![Material::of(Surface::LightmappedAdd {
             tint: [1.0; 3],
-            offset: 0.0,
-            scale: 1.0,
-            rate: 0.0,
-            program: [Program::LightmappedAdd.lane(), 0.0],
-        }];
+            fourth: false,
+        })];
         m.pad_masks = vec![Some(texture(
             "window lights",
             [WINDOW, WINDOW, WINDOW, 255],
@@ -495,17 +487,13 @@ fn the_fourth_binding_and_the_scrolled_emissive_reach_a_plain_chunk() {
     frame.fog.enabled = 0.0;
     let plain_bits = slots::DEFAULT | slots::ZONE_PLAIN;
     let shown = |level: f32| srgb_encode(OUTPUT_SCALE * level);
-    let entry = |offset: f32, program: [f32; 2], tint: f32| Emissive {
-        tint: [tint; 3],
-        offset,
-        scale: 1.0,
-        rate: 0.0,
-        program,
-    };
 
     // Fourth binding: the third holds another picture, which must not be the one added.
     let mut fourth = model([0, 0, 0, 255], plain_bits | EXEMPT_SLOT);
-    fourth.emissive = vec![entry(0.0, [Program::LightmappedAdd.lane(), 1.0], 1.0)];
+    fourth.materials = vec![Material::of(Surface::LightmappedAdd {
+        tint: [1.0; 3],
+        fourth: true,
+    })];
     fourth.pad_masks = vec![Some(texture("normal map", [40, 40, 40, 255]))];
     fourth.wave_maps = vec![Some(texture("track lights", [200, 200, 200, 255]))];
     let got = draw(&device, &queue, &fourth, &art, frame, None);
@@ -532,7 +520,13 @@ fn the_fourth_binding_and_the_scrolled_emissive_reach_a_plain_chunk() {
     });
     let scrolled = |alpha: u8, offset: f32, bits: u32| {
         let mut m = model([0, 0, 0, alpha], bits | EXEMPT_SLOT);
-        m.emissive = vec![entry(offset, [Program::LightmappedScroll.lane(), 1.0], 0.5)];
+        m.materials = vec![Material::of(Surface::LightmappedScroll {
+            tint: [0.5; 3],
+            offset,
+            scale: 1.0,
+            speed: 0.0,
+            uv_scale: 1.0,
+        })];
         m.pad_masks = vec![Some(rows.clone())];
         draw(&device, &queue, &m, &art, frame, None)
     };

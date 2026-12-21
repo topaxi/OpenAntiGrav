@@ -68,11 +68,8 @@ const AMPHISEUM_QUAKE: (usize, usize) = (123_340, 14_396);
 fn bar_triangles(model: &Model) -> [usize; 3] {
     let class_of = |index: u32| {
         let entry = slots::material_index(model.vertices[index as usize].slots) as usize;
-        encode::pad_bar_class(
-            oag_mesh_render::mesh_render::encode::rows(&model.materials)
-                .get(entry.checked_sub(1)?)?,
-        )
-        .map(|class| class as usize)
+        encode::pad_bar_class(&encode::row(model.materials.get(entry.checked_sub(1)?)?))
+            .map(|class| class as usize)
     };
     let mut out = [0; 3];
     for triangle in model.indices.as_chunks::<3>().0 {
@@ -115,7 +112,12 @@ fn check_speed_glow(name: &str, model: &Model, colour: [f32; 3], speed: usize) {
             let entry = slots::material_index(model.vertices[t[0] as usize].slots) as usize;
             entry
                 .checked_sub(1)
-                .and_then(|e| oag_mesh_render::mesh_render::encode::rows(&model.materials).get(e))
+                .and_then(|e| {
+                    model
+                        .materials
+                        .get(e)
+                        .map(oag_mesh_render::mesh_render::encode::row)
+                })
                 .is_some_and(|e| {
                     e.program[0] == Program::EmissiveAlphaMask.lane()
                         && (0..3).all(|c| (e.tint[c] - colour[c]).abs() < 1e-3)

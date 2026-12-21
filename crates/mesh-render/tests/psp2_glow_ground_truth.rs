@@ -73,7 +73,7 @@ fn first_vertices(
 }
 
 /// A weapon pad's bar mask: the material's own entry, or a class's copy of it.
-fn is_pad_bar(row: &oag_mesh::mesh::Emissive) -> bool {
+fn is_pad_bar(row: &oag_mesh_render::mesh_render::encode::Emissive) -> bool {
     encode::is_program(row, Program::EmissiveAlphaMask) || encode::pad_bar_class(row).is_some()
 }
 
@@ -104,8 +104,7 @@ fn arenas_glow_layers_carry_their_authored_rates_and_a_bound_emissive_texture() 
     // layers (the vertex blend, the emissive add, the weapon pads' bars, and the window and
     // awning programs of `psp2::emissive_add`, which Arena's `fc10_Lambert_2UV_Emissive`
     // windows take, and the track-surface decals' mode of `psp2::decal_lerp`) carry no rate.
-    let mut rates: Vec<f32> = model
-        .emissive
+    let mut rates: Vec<f32> = oag_mesh_render::mesh_render::encode::rows(&model.materials)
         .iter()
         .filter(|e| {
             ![
@@ -168,8 +167,7 @@ fn altima_scrolls_its_plain_materials_and_draws_the_rest_still() {
     // tinted unlit picture and the screens' cell overlay are the entries Altima carries: none is a
     // glow layer.
     assert!(
-        model
-            .emissive
+        oag_mesh_render::mesh_render::encode::rows(&model.materials)
             .iter()
             .all(|e| e.program[0] == Program::VertexBlend.lane()
                 || e.program[0] == Program::EmissiveAdd.lane() && e.tint == [1.0; 3]
@@ -260,8 +258,7 @@ fn anulpha_pass_inherits_hds_clock_and_vertex_scroll() {
     };
     assert_eq!(report.glow_layers, 35, "{}", report.describe());
     assert!(
-        model
-            .emissive
+        oag_mesh_render::mesh_render::encode::rows(&model.materials)
             .iter()
             .filter(|e| e.program[0] == 0.0)
             .all(|e| e.rate == 1.0),
@@ -336,8 +333,7 @@ fn omegas_anulpha_pass_inherits_hds_clock_and_vertex_scroll() {
     .expect("builds");
     assert_eq!(report.glow_layers, 36, "{}", report.describe());
     assert!(
-        model
-            .emissive
+        oag_mesh_render::mesh_render::encode::rows(&model.materials)
             .iter()
             .filter(|e| e.program[0] == 0.0)
             .all(|e| e.rate == 1.0),
@@ -355,8 +351,7 @@ fn omegas_anulpha_pass_inherits_hds_clock_and_vertex_scroll() {
 /// authored `time` as the rate gave `{0.0, 1.0, 1.0144, 1.1448}`; HD's engine
 /// clock gives `{1.0}`.
 fn distinct_rates(model: &Model) -> Vec<f32> {
-    let mut rates: Vec<f32> = model
-        .emissive
+    let mut rates: Vec<f32> = oag_mesh_render::mesh_render::encode::rows(&model.materials)
         .iter()
         .filter(|e| e.program[0] == 0.0)
         .map(|e| e.rate)

@@ -93,7 +93,7 @@ fn empire_climbs_decals_read_both_halves_of_the_packed_pair() {
     for vertex in &model.vertices {
         let index = slots::material_index(vertex.slots) as usize;
         if index == 0
-            || oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1].program[0]
+            || oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]).program[0]
                 != Program::Tarmac.lane()
         {
             continue;
@@ -146,7 +146,7 @@ fn check_screen_cell(model: &oag_mesh::mesh::Model, decoded: &oag_rcs::rcsmodel:
     for vertex in &model.vertices {
         let index = slots::material_index(vertex.slots) as usize;
         if index == 0
-            || oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1].program[0]
+            || oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]).program[0]
                 != Program::ScreenCell.lane()
         {
             continue;
@@ -216,7 +216,7 @@ fn check_scrolling_screens(
         let index = slots::material_index(vertex.slots) as usize;
         let Some(entry) = index
             .checked_sub(1)
-            .map(|i| &oag_mesh_render::mesh_render::encode::rows(&model.materials)[i])
+            .map(|i| oag_mesh_render::mesh_render::encode::row(&model.materials[i]))
         else {
             continue;
         };
@@ -255,9 +255,8 @@ fn check_glass_floor(model: &oag_mesh::mesh::Model, decoded: &oag_rcs::rcsmodel:
         })
         .collect();
     assert!(authored.contains(&TEAL), "{authored:?}");
-    let rows: BTreeSet<[u32; 3]> = model
-        .emissive
-        .iter()
+    let rows: BTreeSet<[u32; 3]> = oag_mesh_render::mesh_render::encode::rows(&model.materials)
+        .into_iter()
         .filter(|e| e.program[0] == Program::VitaTintedEmissive.lane())
         .map(|e| e.tint.map(f32::to_bits))
         .collect();
@@ -268,7 +267,7 @@ fn check_glass_floor(model: &oag_mesh::mesh::Model, decoded: &oag_rcs::rcsmodel:
         if index == 0 {
             continue;
         }
-        let row = &oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1];
+        let row = oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]);
         if row.program[0] != Program::VitaTintedEmissive.lane() {
             continue;
         }

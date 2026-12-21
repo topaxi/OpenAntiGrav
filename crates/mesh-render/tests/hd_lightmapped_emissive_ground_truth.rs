@@ -124,7 +124,10 @@ fn census(archive: usize) -> Option<(BTreeMap<&'static str, usize>, Dark)> {
                 continue;
             }
             let layer = slots::material_index(word).checked_sub(1).and_then(|i| {
-                oag_mesh_render::mesh_render::encode::rows(&model.materials).get(i as usize)
+                model
+                    .materials
+                    .get(i as usize)
+                    .map(oag_mesh_render::mesh_render::encode::row)
             });
             let entry = layer.map(|e| e.program[0]);
             let table = if fourth {

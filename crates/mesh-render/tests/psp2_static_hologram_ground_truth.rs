@@ -48,12 +48,12 @@ fn bound(model: &Model) -> Vec<(usize, [f32; 3], u32)> {
         let v = model.vertices[model.indices[draw.range.start as usize] as usize];
         let index = slots::material_index(v.slots) as usize;
         if index != 0
-            && oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1].program[0]
+            && oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]).program[0]
                 == Program::StaticHologram.lane()
         {
             out.push((
                 texture,
-                oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1].tint,
+                oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]).tint,
                 v.slots,
             ));
         }

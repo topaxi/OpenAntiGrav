@@ -50,12 +50,12 @@ fn amphiseums_start_gantry_board_scrolls_its_advert_and_static_under_the_scan_ma
         let first = model.indices[draw.range.start as usize] as usize;
         let index = slots::material_index(model.vertices[first].slots) as usize;
         if index != 0
-            && oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1].program[0]
+            && oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]).program[0]
                 == Program::StaticHologram.lane()
         {
             bound.push((
                 slot,
-                oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1].tint,
+                oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]).tint,
             ));
         }
     }

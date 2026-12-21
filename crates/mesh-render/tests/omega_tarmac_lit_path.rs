@@ -9,10 +9,10 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
-use oag_mesh_render::mesh_render::encode::Program;
 use std::sync::Arc;
 
-use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
+use oag_mesh::mesh::material::{Material, Surface};
+use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Light, Scene, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -55,7 +55,13 @@ fn texture(label: &str, texels: &[[u8; 4]]) -> Option<Arc<ModelTexture>> {
 
 /// A road of grey asphalt with `markings` on the fifth binding and `dirt` on the sixth, the
 /// vertices carrying `dirt_u` in `colour.x` and `markings_u` in `texcoord2.x`.
-fn model(mode: f32, markings: &[[u8; 4]], dirt: &[[u8; 4]], markings_u: f32, dirt_u: f32) -> Model {
+fn model(
+    program: bool,
+    markings: &[[u8; 4]],
+    dirt: &[[u8; 4]],
+    markings_u: f32,
+    dirt_u: f32,
+) -> Model {
     let vertices = vec![
         vertex([-0.9, -0.9, 0.5], [dirt_u, 0.5], [markings_u, 0.5]),
         vertex([0.9, -0.9, 0.5], [dirt_u, 0.5], [markings_u, 0.5]),
@@ -127,13 +133,18 @@ fn model(mode: f32, markings: &[[u8; 4]], dirt: &[[u8; 4]], markings_u: f32, dir
         mesh_count: 1,
         anim_tracks: Vec::new(),
         anim_nodes: Vec::new(),
-        emissive: vec![Emissive {
-            tint: [0.0, 1.0, 0.0],
-            offset: 0.0,
-            scale: 0.0,
-            rate: 0.0,
-            program: [mode, 0.0],
-        }],
+        materials: vec![Material::of(if program {
+            Surface::Tarmac {
+                emissive_picture: false,
+                dirt_weight: 1.0,
+            }
+        } else {
+            Surface::Constants {
+                tint: [0.0, 1.0, 0.0],
+                offset: 0.0,
+                scale: 0.0,
+            }
+        })],
         vertices,
     }
 }
@@ -162,7 +173,7 @@ fn dirt_then_markings_are_laid_over_the_diffuse_by_their_own_alpha() {
     let blue = [0, 0, 255, 255];
     let clear = [0, 0, 0, 0];
     let road = |markings: &[[u8; 4]], dirt: &[[u8; 4]], mu: f32, du: f32| {
-        at(&model(Program::Tarmac.lane(), markings, dirt, mu, du))
+        at(&model(true, markings, dirt, mu, du))
     };
     let asphalt = road(&[clear], &[clear], 0.5, 0.5);
     assert!(
@@ -192,27 +203,36 @@ fn dirt_then_markings_are_laid_over_the_diffuse_by_their_own_alpha() {
         "markings read the second texel at texcoord2.x = 0.75: {markings_second:?}"
     );
     // The entry's tint `y` is the dirt switch: at 0 the dirt is not drawn, the markings still are.
-    let mut no_dirt = model(Program::Tarmac.lane(), &[clear], &[red], 0.5, 0.5);
-    oag_mesh_render::mesh_render::encode::rows(&no_dirt.materials)[0].tint = [0.0; 3];
+    let mut no_dirt = model(true, &[clear], &[red], 0.5, 0.5);
+    no_dirt.materials[0].surface = Surface::Tarmac {
+        emissive_picture: false,
+        dirt_weight: 0.0,
+    };
     assert_eq!(at(&no_dirt), asphalt, "a dirt weight of 0 draws no dirt");
-    let mut marks_only = model(Program::Tarmac.lane(), &[blue], &[red], 0.5, 0.5);
-    oag_mesh_render::mesh_render::encode::rows(&marks_only.materials)[0].tint = [0.0; 3];
+    let mut marks_only = model(true, &[blue], &[red], 0.5, 0.5);
+    marks_only.materials[0].surface = Surface::Tarmac {
+        emissive_picture: false,
+        dirt_weight: 0.0,
+    };
     let kept = at(&marks_only);
     assert!(
         kept[2] > 24 && kept[0] < 8,
         "the markings stay on: {kept:?}"
     );
     // The fourth binding is the road's `EmissiveTexture`, added after the light.
-    let mut glowing = model(Program::Tarmac.lane(), &[clear], &[clear], 0.5, 0.5);
+    let mut glowing = model(true, &[clear], &[clear], 0.5, 0.5);
     glowing.wave_maps = vec![texture("emissive", &[blue])];
-    oag_mesh_render::mesh_render::encode::rows(&glowing.materials)[0].tint = [1.0, 1.0, 0.0];
+    glowing.materials[0].surface = Surface::Tarmac {
+        emissive_picture: true,
+        dirt_weight: 1.0,
+    };
     let glow = at(&glowing);
     assert!(
         glow[2] > asphalt[2] + 24 && glow[0] <= asphalt[0] + 2,
         "the emissive picture is added: {glow:?} against {asphalt:?}"
     );
     // Without the mode the entry is inert: neither picture is read, whatever they hold.
-    let plain = at(&model(0.0, &[blue], &[red], 0.5, 0.5));
+    let plain = at(&model(false, &[blue], &[red], 0.5, 0.5));
     assert_eq!(
         plain, asphalt,
         "an entry that is not the mode draws no layers"
@@ -236,7 +256,7 @@ fn the_shadow_light_factor_scales_the_prelit_term() {
     )
     .expect("requesting the device");
     let clear = [0, 0, 0, 0];
-    let mut road = model(Program::Tarmac.lane(), &[clear], &[clear], 0.5, 0.5);
+    let mut road = model(true, &[clear], &[clear], 0.5, 0.5);
     road.lightmaps = vec![texture("atlas", &[[128, 128, 128, 255]])];
     for v in &mut road.vertices {
         v.slots |= slots::SECOND_IS_LIGHTMAP;

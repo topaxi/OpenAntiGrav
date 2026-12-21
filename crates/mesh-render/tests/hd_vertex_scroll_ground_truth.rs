@@ -192,9 +192,8 @@ fn crowds(model: &mesh::Model, report: &mesh::rcs::Report, circuit: &str) {
         (slots, 0),
         "{circuit}: crowd slots"
     );
-    let entries: Vec<_> = model
-        .emissive
-        .iter()
+    let entries: Vec<_> = oag_mesh_render::mesh_render::encode::rows(&model.materials)
+        .into_iter()
         .enumerate()
         .filter(|(_, e)| e.program[0] == Program::CrowdBustle.lane())
         .collect();
@@ -291,9 +290,8 @@ fn plasma_ribbons(model: &mesh::Model, report: &mesh::rcs::Report, circuit: &str
         (expected, 0),
         "{circuit}: plasma ribbons"
     );
-    let entries: Vec<_> = model
-        .emissive
-        .iter()
+    let entries: Vec<_> = oag_mesh_render::mesh_render::encode::rows(&model.materials)
+        .into_iter()
         .enumerate()
         .filter(|(_, e)| e.program[0] == Program::PlasmaRibbon.lane())
         .collect();
@@ -344,9 +342,8 @@ fn laser_rail_caps(model: &mesh::Model, report: &mesh::rcs::Report, circuit: &st
         (slots.len(), 0),
         "{circuit}: laser-rail caps"
     );
-    let entries: Vec<_> = model
-        .emissive
-        .iter()
+    let entries: Vec<_> = oag_mesh_render::mesh_render::encode::rows(&model.materials)
+        .into_iter()
         .enumerate()
         .filter(|(_, e)| e.program[0] == Program::CapScroll.lane())
         .collect();

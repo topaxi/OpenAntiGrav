@@ -204,7 +204,7 @@ fn an_hd_detonator_race_draws_its_own_mine_bomb_and_pad_models() {
     assert!(!bound.is_empty(), "the pad's slab binds its _ne mask");
     for index in bound {
         let tint =
-            oag_mesh_render::mesh_render::encode::rows(&pad.materials)[index as usize - 1].tint;
+            oag_mesh_render::mesh_render::encode::row(&pad.materials[index as usize - 1]).tint;
         assert!(
             (tint[0] - 0.59568).abs() < 1e-4 && tint[1] == 0.0 && tint[2] == 0.0,
             "the light bars are the material's own red: {tint:?}"

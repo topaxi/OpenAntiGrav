@@ -384,8 +384,7 @@ fn the_missile_head_loads_off_the_disc_and_glows_like_the_leach_ball() {
 /// The glow-table row index (1-based) of the first entry running `program`, and whether some
 /// slot of `model` names it.
 fn program_row(model: &mesh::Model, program: f32) -> Option<(usize, bool)> {
-    let at = model
-        .emissive
+    let at = oag_mesh_render::mesh_render::encode::rows(&model.materials)
         .iter()
         .position(|e| e.program[0] == program)?;
     let named = model
@@ -412,7 +411,7 @@ fn the_mine_models_earn_their_rim_program_with_a_bound_normal_map() {
         let (row, named) = program_row(&model, Program::MineRim.lane())
             .unwrap_or_else(|| panic!("{path}: no mine rim entry"));
         assert!(named, "{path}: no slot names row {row}");
-        let entry = oag_mesh_render::mesh_render::encode::rows(&model.materials)[row - 1];
+        let entry = oag_mesh_render::mesh_render::encode::row(&model.materials[row - 1]);
         for (got, want) in entry.tint.iter().zip(colour) {
             assert!((got - want).abs() < 1e-3, "{path}: {:?}", entry.tint);
         }
@@ -464,7 +463,7 @@ fn the_bomb_body_and_equalisers_earn_their_tint_program() {
         let (row, named) = program_row(&model, Program::BombTint.lane())
             .unwrap_or_else(|| panic!("{path}: no bomb tint entry"));
         assert!(named, "{path}: no slot names row {row}");
-        let entry = oag_mesh_render::mesh_render::encode::rows(&model.materials)[row - 1];
+        let entry = oag_mesh_render::mesh_render::encode::row(&model.materials[row - 1]);
         for (got, want) in entry.tint.iter().zip(colour) {
             assert!((got - want).abs() < 1e-3, "{path}: {:?}", entry.tint);
         }
@@ -486,15 +485,14 @@ fn the_bomb_body_and_equalisers_earn_their_tint_program() {
 fn the_detonator_hull_gauge_earns_its_segment_program() {
     let Some(image) = image() else { return };
     let model = build(&image, "/data/ships/detonator/ship.vex");
-    let gauges = model
-        .emissive
+    let gauges = oag_mesh_render::mesh_render::encode::rows(&model.materials)
         .iter()
         .filter(|e| e.program[0] == Program::BulletGauge.lane())
         .count();
     assert_eq!(gauges, 1, "one gauge material on the hull");
     let (row, named) = program_row(&model, Program::BulletGauge.lane()).expect("a gauge entry");
     assert!(named, "no slot names row {row}");
-    let entry = oag_mesh_render::mesh_render::encode::rows(&model.materials)[row - 1];
+    let entry = oag_mesh_render::mesh_render::encode::row(&model.materials[row - 1]);
     assert_eq!(entry.tint, [1.0, 0.0, 0.0]);
     assert_eq!(entry.offset, 1.0);
 }
@@ -509,8 +507,7 @@ fn the_detonator_hull_plasma_shells_earn_their_charge() {
     let Some(image) = image() else { return };
     let model = build(&image, "/data/ships/detonator/ship.vex");
     for program in [Program::HullCharge1.lane(), Program::HullCharge2.lane()] {
-        let shells = model
-            .emissive
+        let shells = oag_mesh_render::mesh_render::encode::rows(&model.materials)
             .iter()
             .filter(|e| e.program[0] == program)
             .count();
@@ -518,7 +515,7 @@ fn the_detonator_hull_plasma_shells_earn_their_charge() {
         let (row, named) = program_row(&model, program).expect("a charge entry");
         assert!(named, "no slot names row {row}");
         assert_eq!(
-            oag_mesh_render::mesh_render::encode::rows(&model.materials)[row - 1].offset,
+            oag_mesh_render::mesh_render::encode::row(&model.materials[row - 1]).offset,
             0.0
         );
     }
@@ -538,7 +535,7 @@ fn the_cannon_bolt_earns_its_ring_program_with_both_coordinate_pairs() {
     let (row, named) = program_row(&model, Program::CannonBolt.lane()).expect("a bolt entry");
     assert!(named, "no slot names row {row}");
     assert!(
-        (oag_mesh_render::mesh_render::encode::rows(&model.materials)[row - 1].offset - 0.49874)
+        (oag_mesh_render::mesh_render::encode::row(&model.materials[row - 1]).offset - 0.49874)
             .abs()
             < 1e-4
     );

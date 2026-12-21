@@ -62,8 +62,7 @@ fn vineta_k_start_line_binds_its_light_bars_in_the_authored_azure() {
     let azure = bars.iter().any(|v| {
         let index = slots::material_index(v.slots) as usize;
         index > 0
-            && model
-                .emissive
+            && oag_mesh_render::mesh_render::encode::rows(&model.materials)
                 .get(index - 1)
                 .is_some_and(|e| e.tint == [0.0, 0.25, 1.0])
     });

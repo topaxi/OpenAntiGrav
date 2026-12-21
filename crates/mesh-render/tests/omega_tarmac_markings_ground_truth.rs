@@ -80,8 +80,7 @@ fn roads(model: &Model, decoded: &oag_rcs::rcsmodel::psp2::Model) -> Roads {
         let tarmac = model.indices[range.clone()].iter().any(|&i| {
             let index = slots::material_index(model.vertices[i as usize].slots) as usize;
             index != 0
-                && oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1].program
-                    [0]
+                && oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]).program[0]
                     == Program::Tarmac.lane()
         });
         if !tarmac {
@@ -115,7 +114,7 @@ fn roads(model: &Model, decoded: &oag_rcs::rcsmodel::psp2::Model) -> Roads {
     for vertex in &model.vertices {
         let index = slots::material_index(vertex.slots) as usize;
         if index == 0
-            || oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1].program[0]
+            || oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]).program[0]
                 != Program::Tarmac.lane()
         {
             continue;

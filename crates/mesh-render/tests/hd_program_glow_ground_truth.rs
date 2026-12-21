@@ -77,7 +77,12 @@ fn the_neon_rings_glow_by_their_pictures_alpha(
         let index = slots::material_index(word) as usize;
         let entry = index
             .checked_sub(1)
-            .and_then(|i| oag_mesh_render::mesh_render::encode::rows(&model.materials).get(i))
+            .and_then(|i| {
+                model
+                    .materials
+                    .get(i)
+                    .map(oag_mesh_render::mesh_render::encode::row)
+            })
             .unwrap_or_else(|| panic!("ring slot {slot} names no glow entry"));
         assert_eq!(
             entry.program,
@@ -140,7 +145,7 @@ fn the_specular_family_weights_its_specular_by_its_map(
         assert_eq!(bound, want, "slot {slot}: the third binding");
         let word = model.material_slots[slot];
         let index = slots::material_index(word) as usize;
-        let entry = &oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1];
+        let entry = oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]);
         assert_eq!(
             entry.program,
             [
@@ -205,10 +210,13 @@ fn the_tower_binds_its_picture_its_glow_mask_and_its_specular_map(
     let index = slots::material_index(word) as usize;
     assert!(index > 0, "the tower names no glow entry");
     let (window, glow) = (
-        &oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1],
-        &oag_mesh_render::mesh_render::encode::rows(&model.materials)[index],
+        oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]),
+        oag_mesh_render::mesh_render::encode::row(&model.materials[index]),
     );
-    assert_eq!(window.rate, mesh::WINDOW_REFLECTION_RATE);
+    assert_eq!(
+        window.rate,
+        oag_mesh_render::mesh_render::encode::WINDOW_REFLECTION_RATE
+    );
     // Reflection through `1 - picture.a`, a glow pair, and the specular map bound second.
     assert_eq!(window.tint, [1.0, 0.0, 1.0]);
     assert_eq!(window.offset, 1.0);
@@ -250,7 +258,12 @@ fn the_gantry_boards_multiply_their_card_by_the_glow(
         let index = slots::material_index(word) as usize;
         let entry = index
             .checked_sub(1)
-            .and_then(|i| oag_mesh_render::mesh_render::encode::rows(&model.materials).get(i))
+            .and_then(|i| {
+                model
+                    .materials
+                    .get(i)
+                    .map(oag_mesh_render::mesh_render::encode::row)
+            })
             .unwrap_or_else(|| panic!("board slot {slot} names no glow entry"));
         // `k` 1 on every lane, the glow tap's `v` and `u` scales as authored (1 and 1).
         assert_eq!(entry.tint, [1.0; 3], "slot {slot}");
@@ -300,8 +313,12 @@ fn the_rgb_windows_bind_their_picture_and_gate_the_sky_by_their_mask(
         assert_eq!(label(&model.pad_masks), path_of(0x290a_5adb), "slot {slot}");
         let index = slots::material_index(model.material_slots[slot]) as usize;
         assert!(index > 0, "window slot {slot} names no entry");
-        let window = &oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1];
-        assert_eq!(window.rate, mesh::WINDOW_REFLECTION_RATE, "slot {slot}");
+        let window = oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]);
+        assert_eq!(
+            window.rate,
+            oag_mesh_render::mesh_render::encode::WINDOW_REFLECTION_RATE,
+            "slot {slot}"
+        );
         assert_eq!(window.tint, [1.0, 0.0, 3.0], "slot {slot}");
         assert_eq!(window.offset, 1.0, "slot {slot}");
     }

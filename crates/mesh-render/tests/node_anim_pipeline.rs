@@ -126,7 +126,7 @@ fn moving_quad(xform: u32) -> Model {
         lod_groups: Default::default(),
         sun_occlusion_chunks: Vec::new(),
         skin_binds: Vec::new(),
-        emissive: Vec::new(),
+        materials: Vec::new(),
         anim_nodes: vec![AnimNode {
             transform: Motion::Vex(Box::new(vex::AnimTransform {
                 translation,

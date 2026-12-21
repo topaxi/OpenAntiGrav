@@ -154,7 +154,10 @@ fn laid_taps(model: &Model) -> [Tap; 2] {
         },
         other => panic!("not a tap: {other:?}"),
     };
-    [tap(&model.materials[entry]), tap(&model.materials[entry + 1])]
+    [
+        tap(&model.materials[entry]),
+        tap(&model.materials[entry + 1]),
+    ]
 }
 
 /// The wave pattern moves by what the original's own texture does. The expectation is worked

@@ -11,11 +11,11 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
-use oag_mesh_render::mesh_render::encode::Program;
 use std::sync::Arc;
 
+use oag_mesh::mesh::material::{Material, Surface};
 use oag_mesh::mesh::{
-    BlockFormat, Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots,
+    BlockFormat, Bounds, DrawCall, GpuVertex, Model, ModelTexture, Texels, slots,
 };
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, TextureDetail, UNIFORMS_SIZE};
 
@@ -80,7 +80,7 @@ const GREEN: [u8; 4] = [0, 255, 0, 255];
 /// The road at vertex coordinate `u = 0.75` over a diffuse whose first half is red and second
 /// half green (alpha `gloss`), with a flat normal map and the panel map holding `depth_field`.
 /// `amount` is `ReflectivityAmount`, `depth` the authored `Depth` (in hundredths of a height).
-fn model(mode: f32, depth_field: f32, amount: f32, depth: f32, gloss: u8) -> Model {
+fn model(program: bool, depth_field: f32, amount: f32, depth: f32, gloss: u8) -> Model {
     let u = 0.75;
     let vertices = vec![
         vertex([-0.9, -0.9, 0.5], u),
@@ -90,27 +90,30 @@ fn model(mode: f32, depth_field: f32, amount: f32, depth: f32, gloss: u8) -> Mod
     let red = [RED[0], RED[1], RED[2], gloss];
     let green = [GREEN[0], GREEN[1], GREEN[2], gloss];
     let rows = [
-        Emissive {
-            tint: [amount, 1.0, 0.0],
-            offset: 1.0,
-            scale: 0.0,
-            rate: 0.0,
-            program: [mode, 0.0],
-        },
-        Emissive {
+        Material::of(if program {
+            Surface::PanelMap {
+                reflectivity: [amount, 1.0, 0.0],
+                power: 1.0,
+                blur: 0.0,
+                mask: false,
+            }
+        } else {
+            Surface::Constants {
+                tint: [amount, 1.0, 0.0],
+                offset: 1.0,
+                scale: 0.0,
+            }
+        }),
+        Material::of(Surface::Constants {
             tint: [0.0, 1.0, 0.0],
             offset: 0.0,
             scale: 0.0,
-            rate: 0.0,
-            program: [0.0; 2],
-        },
-        Emissive {
+        }),
+        Material::of(Surface::Constants {
             tint: [depth, 0.01, 1.0],
             offset: 0.0,
             scale: 0.0,
-            rate: 0.0,
-            program: [0.0; 2],
-        },
+        }),
     ];
     Model {
         airbrakes: [None, None],
@@ -178,7 +181,7 @@ fn model(mode: f32, depth_field: f32, amount: f32, depth: f32, gloss: u8) -> Mod
         mesh_count: 1,
         anim_tracks: Vec::new(),
         anim_nodes: Vec::new(),
-        emissive: rows.to_vec(),
+        materials: rows.to_vec(),
         vertices,
     }
 }
@@ -207,41 +210,45 @@ fn the_march_reads_the_floor_and_the_reflection_adds_the_sky() {
         draw(&device, &queue, model, scene, Some(&sky))
     };
     // A panel map below `-w` everywhere is solid at the top: no march, the green texel under `u`.
-    let flat = at(&model(Program::PanelMap.lane(), -0.25, 0.0, 50.0, 255));
+    let flat = at(&model(true, -0.25, 0.0, 50.0, 255));
     assert!(
         flat[1] > 24 && flat[0] < 8,
         "a solid panel map reads under u: {flat:?}"
     );
     // Recessed everywhere, the ray reaches the floor `0.5` along `-u`: the red half.
-    let marched = at(&model(Program::PanelMap.lane(), 0.25, 0.0, 50.0, 255));
+    let marched = at(&model(true, 0.25, 0.0, 50.0, 255));
     assert!(
         marched[0] > 24 && marched[1] < 8,
         "the march reads the diffuse at the floor: {marched:?} (unmarched {flat:?})"
     );
     // The sheen: `Amount * Dm.a * (Min + Scale (1 - N.V)^Power) * sky`, added after the light.
-    let sheen = at(&model(Program::PanelMap.lane(), -0.25, 1.0, 50.0, 255));
+    let sheen = at(&model(true, -0.25, 1.0, 50.0, 255));
     assert!(
         sheen[0] > flat[0] + 24 && sheen[2] > flat[2] + 24,
         "the reflection adds the grey sky: {sheen:?} against {flat:?}"
     );
     // The diffuse alpha gates it.
-    let matte = at(&model(Program::PanelMap.lane(), -0.25, 1.0, 50.0, 0));
+    let matte = at(&model(true, -0.25, 1.0, 50.0, 0));
     assert!(
         matte[2] <= flat[2] + 2,
         "a zero diffuse alpha reflects nothing: {matte:?} against {flat:?}"
     );
     // The `EmissiveMap` (fourth binding) is added after the light where the second entry's tint
     // `z` says the material has one.
-    let mut glowing = model(Program::PanelMap.lane(), -0.25, 0.0, 50.0, 255);
+    let mut glowing = model(true, -0.25, 0.0, 50.0, 255);
     glowing.wave_maps = vec![texture("emissive", &[[0, 0, 255, 255]])];
-    oag_mesh_render::mesh_render::encode::rows(&glowing.materials)[1].tint[2] = 1.0;
+    glowing.materials[1] = Material::of(Surface::Constants {
+        tint: [0.0, 1.0, 1.0],
+        offset: 0.0,
+        scale: 0.0,
+    });
     let glow = at(&glowing);
     assert!(
         glow[2] > flat[2] + 24 && glow[0] <= flat[0] + 2,
         "the emissive picture is added: {glow:?} against {flat:?}"
     );
     // Without the mode neither happens.
-    let plain = at(&model(0.0, 0.25, 1.0, 50.0, 255));
+    let plain = at(&model(false, 0.25, 1.0, 50.0, 255));
     assert!(
         plain[1] > 24 && plain[0] < 8 && plain[2] < 8,
         "an entry that is not the mode marches nothing and reflects nothing: {plain:?}"
@@ -268,7 +275,7 @@ fn the_sheen_is_gated_by_the_diffuse_alpha_not_its_red() {
     let grey = vec![160u8; (width * height * 4) as usize];
     let sky = mesh_render::upload_sky_probe(&device, &queue, &grey);
     let at = |diffuse: [u8; 4], amount: f32| {
-        let mut m = model(Program::PanelMap.lane(), -0.25, amount, 50.0, 255);
+        let mut m = model(true, -0.25, amount, 50.0, 255);
         m.textures = vec![texture("diffuse", &[diffuse; 4])];
         for v in &mut m.vertices {
             v.slots = ENTRY;
@@ -325,7 +332,7 @@ fn texture_detail_scales_the_explicit_gradients() {
         let [low, high] = rgb565.to_le_bytes();
         [low, high, low, high, 0, 0, 0, 0].repeat(blocks)
     };
-    let mut quad = model(Program::PanelMap.lane(), -0.25, 0.0, 50.0, 255);
+    let mut quad = model(true, -0.25, 0.0, 50.0, 255);
     quad.textures = vec![Some(Arc::new(ModelTexture {
         label: "red, green, blue blocks".into(),
         width: 16,

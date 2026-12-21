@@ -56,7 +56,7 @@ fn the_zone_hulls_light_cells_bind_their_flash_and_read_a_second_uv_set() {
     );
     let slot = cells[0];
     let entry = mesh::slots::material_index(model.material_slots[slot]) as usize;
-    let glow = oag_mesh_render::mesh_render::encode::rows(&model.materials)[entry - 1];
+    let glow = oag_mesh_render::mesh_render::encode::row(&model.materials[entry - 1]);
     assert!(
         (glow.rate - 3.0).abs() < f32::EPSILON,
         "the entry marks light cells: {glow:?}"
@@ -177,10 +177,12 @@ fn the_zone_hulls_paint_binds_its_normal_map_and_its_chunks_carry_the_tangent() 
 /// `diffuse_with_specular_from_alpha_n` (reflectivity `0.2532`), has none, because its block
 /// has no such term (`docs/ghidra/functions/ps3-hdfury-eu/zone-hull-light.md`, "The rim term").
 fn check_fresnel_base(model: &mesh::Model) {
-    let probe_lit: Vec<[f32; 3]> = model
-        .emissive
+    let probe_lit: Vec<[f32; 3]> = oag_mesh_render::mesh_render::encode::rows(&model.materials)
         .iter()
-        .filter(|entry| (entry.rate - mesh::REFLECTION_RATE).abs() < f32::EPSILON)
+        .filter(|entry| {
+            (entry.rate - oag_mesh_render::mesh_render::encode::REFLECTION_RATE).abs()
+                < f32::EPSILON
+        })
         .map(|entry| entry.tint)
         .collect();
     let rimmed: Vec<&[f32; 3]> = probe_lit.iter().filter(|tint| tint[1] != 0.0).collect();

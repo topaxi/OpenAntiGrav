@@ -136,7 +136,7 @@ fn model() -> Model {
         mesh_count: 1,
         anim_tracks: Vec::new(),
         anim_nodes: Vec::new(),
-        emissive: Vec::new(),
+        materials: Vec::new(),
         vertices: vec![
             vertex([-0.9, -0.9, 0.5]),
             vertex([0.9, -0.9, 0.5]),

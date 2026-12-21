@@ -9,10 +9,10 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
-use oag_mesh_render::mesh_render::encode::Program;
 use std::sync::Arc;
 
-use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
+use oag_mesh::mesh::material::{Material, Surface};
+use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -119,13 +119,7 @@ fn model(tint: [f32; 3]) -> Model {
         mesh_count: 1,
         anim_tracks: Vec::new(),
         anim_nodes: Vec::new(),
-        emissive: vec![Emissive {
-            tint,
-            offset: 0.0,
-            scale: 0.0,
-            rate: 0.0,
-            program: [Program::VitaTintedEmissive.lane(), 0.0],
-        }],
+        materials: vec![Material::of(Surface::VitaTintedEmissive { tint })],
         vertices,
     }
 }

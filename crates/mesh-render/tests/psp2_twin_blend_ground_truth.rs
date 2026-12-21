@@ -177,8 +177,7 @@ fn found(model: &Model) -> Found {
         let twin = vertices.iter().any(|v| {
             let index = slots::material_index(v.slots) as usize;
             index != 0
-                && oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1].program
-                    [0]
+                && oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]).program[0]
                     == Program::TwinBlend.lane()
         });
         if !twin || seen.contains(&texture) {
@@ -278,7 +277,7 @@ fn check_alpha_lane(name: &str, model: &Model, omega: bool) {
         let ship = |v: &oag_mesh::mesh::GpuVertex| {
             let entry = slots::material_index(v.slots) as usize;
             entry != 0
-                && (oag_mesh_render::mesh_render::encode::rows(&model.materials)[entry - 1].program
+                && (oag_mesh_render::mesh_render::encode::row(&model.materials[entry - 1]).program
                     [0]
                     - Program::VitaShipPaint.lane())
                 .abs()
@@ -331,7 +330,7 @@ fn check_lit_alpha(name: &str, model: &Model, report: &psp2::Report) {
             .filter(|v| {
                 let index = slots::material_index(v.slots) as usize;
                 index != 0
-                    && oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1]
+                    && oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1])
                         .program
                         == centre_chevron_program()
             })
@@ -509,7 +508,7 @@ fn queens_malls_canopies_add_their_own_square_by_constant1() {
         let first = model.indices[draw.range.start as usize] as usize;
         let slot = slots::material_index(model.vertices[first].slots) as usize;
         assert_ne!(slot, 0, "{label}: no glow entry");
-        let entry = &oag_mesh_render::mesh_render::encode::rows(&model.materials)[slot - 1];
+        let entry = oag_mesh_render::mesh_render::encode::row(&model.materials[slot - 1]);
         assert_eq!(entry.program[0], Program::PictureAdd.lane(), "{label}");
         assert!(
             entry.tint[0] == entry.tint[1] && entry.tint[1] == entry.tint[2],
@@ -594,7 +593,8 @@ const MODESTO: &str = "data/art/published/DLC1/environments/modesto_heights/trac
 
 /// The program lanes of a chevron entry on the centre lane's combine.
 fn centre_chevron_program() -> [f32; 2] {
-    use oag_mesh::mesh::material::{ChevronCombine, Material, Surface, encode};
+    use oag_mesh::mesh::material::{ChevronCombine, Material, Surface};
+    use oag_mesh_render::mesh_render::encode;
     encode::row(&Material::of(Surface::Chevron {
         colour: [0.0; 3],
         row: 0.0,

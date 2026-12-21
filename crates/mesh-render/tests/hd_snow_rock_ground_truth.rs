@@ -68,8 +68,7 @@ fn sebencos_rock_binds_its_snow_mask_rock_and_both_normals() {
             let v = &model.vertices[i as usize];
             let index = slots::material_index(v.slots) as usize;
             if index == 0
-                || oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1].program
-                    [0]
+                || oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]).program[0]
                     != Program::Snow.lane()
             {
                 continue;
@@ -88,7 +87,7 @@ fn sebencos_rock_binds_its_snow_mask_rock_and_both_normals() {
     );
     for first in entries {
         let [lead, snow, rock] = [0, 1, 2]
-            .map(|i| oag_mesh_render::mesh_render::encode::rows(&model.materials)[first + i]);
+            .map(|i| oag_mesh_render::mesh_render::encode::row(&model.materials[first + i]));
         assert!(
             (lead.tint[0] - 0.663).abs() < 1e-3 && (lead.tint[2] - 1.0).abs() < 1e-3,
             "pale {:?}",

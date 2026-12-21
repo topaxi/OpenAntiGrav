@@ -114,15 +114,13 @@ fn altimas_sea_draws_its_law_under_original_and_nothing_under_off() {
         oag_mesh_render::mesh_render::encode::rows(&off.materials).len() + 6,
         "two blocks of three"
     );
-    let sea = on
-        .emissive
-        .iter()
+    let sea = oag_mesh_render::mesh_render::encode::rows(&on.materials)
+        .into_iter()
         .find(|e| e.program == [Program::Water.lane(), oag_mesh::mesh::rcs::VITA_SEA_KIND])
         .expect("the sea's header entry");
     assert_eq!(sea.scale, 250.0, "Altima's SpecularPower");
-    let edge = on
-        .emissive
-        .iter()
+    let edge = oag_mesh_render::mesh_render::encode::rows(&on.materials)
+        .into_iter()
         .find(|e| e.program == [Program::Water.lane(), oag_mesh::mesh::rcs::VITA_EDGE_KIND])
         .expect("the edge's header entry");
     assert_eq!(
@@ -284,10 +282,9 @@ impl TrackEmissive {
         let unit = |v: &oag_mesh::mesh::GpuVertex| {
             let index = slots::material_index(v.slots) as usize;
             index != 0
-                && oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1].program
-                    [0]
+                && oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]).program[0]
                     == Program::EmissiveAdd.lane()
-                && oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1].tint
+                && oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]).tint
                     == [1.0; 3]
         };
         let mut bound = Vec::new();
@@ -400,8 +397,7 @@ impl Blend {
         let blended = |v: &oag_mesh::mesh::GpuVertex| {
             let index = slots::material_index(v.slots) as usize;
             index != 0
-                && oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1].program
-                    [0]
+                && oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]).program[0]
                     == Program::VertexBlend.lane()
         };
         for v in model.vertices.iter().filter(|v| blended(v)) {

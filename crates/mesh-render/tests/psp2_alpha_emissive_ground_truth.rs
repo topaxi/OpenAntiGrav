@@ -72,9 +72,8 @@ fn queens_malls_alpha_emissive_materials_add_their_authored_colour() {
     ) else {
         return;
     };
-    let entries: BTreeSet<[u32; 3]> = model
-        .emissive
-        .iter()
+    let entries: BTreeSet<[u32; 3]> = oag_mesh_render::mesh_render::encode::rows(&model.materials)
+        .into_iter()
         .filter(|e| e.program[0] == Program::PictureAlphaEmissive.lane())
         .map(|e| e.tint.map(f32::to_bits))
         .collect();
@@ -84,8 +83,7 @@ fn queens_malls_alpha_emissive_materials_add_their_authored_colour() {
         .filter(|v| {
             let index = slots::material_index(v.slots) as usize;
             index != 0
-                && model
-                    .emissive
+                && oag_mesh_render::mesh_render::encode::rows(&model.materials)
                     .get(index - 1)
                     .is_some_and(|e| e.program[0] == Program::PictureAlphaEmissive.lane())
         })
@@ -110,8 +108,7 @@ fn a_lightmapped_alpha_emissive_submesh_carries_the_entry() {
         .filter(|v| {
             let index = slots::material_index(v.slots) as usize;
             index != 0
-                && model
-                    .emissive
+                && oag_mesh_render::mesh_render::encode::rows(&model.materials)
                     .get(index - 1)
                     .is_some_and(|e| e.program[0] == Program::PictureAlphaEmissive.lane())
         })
@@ -131,9 +128,8 @@ fn a_material_that_authors_no_glowtinrt_adds_no_colour() {
     ) else {
         return;
     };
-    let entries: Vec<_> = model
-        .emissive
-        .iter()
+    let entries: Vec<_> = oag_mesh_render::mesh_render::encode::rows(&model.materials)
+        .into_iter()
         .filter(|e| e.program[0] == Program::PictureAlphaEmissive.lane())
         .collect();
     assert!(!entries.is_empty(), "{}", report.describe());
@@ -190,9 +186,8 @@ fn omegas_metropia_alpha_emissive_materials_add_their_authored_colour() {
         return;
     };
     let entries = |flag: bool| {
-        model
-            .emissive
-            .iter()
+        oag_mesh_render::mesh_render::encode::rows(&model.materials)
+            .into_iter()
             .filter(|e| e.program[0] == Program::PictureAlphaEmissive.lane())
             .filter(|e| (e.program[1] > 0.5) == flag)
             .count()

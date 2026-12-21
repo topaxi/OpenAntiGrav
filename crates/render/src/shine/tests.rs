@@ -505,7 +505,7 @@ fn a_weighted_circuit_batch_draws_weighted_by_its_own_textures_alpha() {
         1
     );
     assert_eq!(
-        oag_mesh_render::mesh_render::encode::rows(&pass.model.materials)[0].program[0],
+        oag_mesh_render::mesh_render::encode::row(&pass.model.materials[0]).program[0],
         Program::ShineMask.lane()
     );
 }

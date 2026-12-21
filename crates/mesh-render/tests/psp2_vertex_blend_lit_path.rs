@@ -15,10 +15,10 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
-use oag_mesh_render::mesh_render::encode::Program;
 use std::sync::Arc;
 
-use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
+use oag_mesh::mesh::material::{Material, Surface};
+use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -63,7 +63,7 @@ fn texture(label: &str, texels: &[[u8; 4]]) -> Option<Arc<ModelTexture>> {
 
 /// A red surface with `second` on the third binding, each vertex carrying its own second
 /// coordinate pair; the centre pixel sits a quarter, a quarter and a half between the three.
-fn model(mode: f32, second: &[[u8; 4]], u: f32, pairs: [[f32; 2]; 3]) -> Model {
+fn model(program: bool, second: &[[u8; 4]], u: f32, pairs: [[f32; 2]; 3]) -> Model {
     let vertices = vec![
         vertex([-0.9, -0.9, 0.5], u, pairs[0]),
         vertex([0.9, -0.9, 0.5], u, pairs[1]),
@@ -135,13 +135,15 @@ fn model(mode: f32, second: &[[u8; 4]], u: f32, pairs: [[f32; 2]; 3]) -> Model {
         mesh_count: 1,
         anim_tracks: Vec::new(),
         anim_nodes: Vec::new(),
-        emissive: vec![Emissive {
-            tint: [0.0; 3],
-            offset: 0.0,
-            scale: 0.0,
-            rate: 0.0,
-            program: [mode, 0.0],
-        }],
+        materials: vec![Material::of(if program {
+            Surface::VertexBlend
+        } else {
+            Surface::Constants {
+                tint: [0.0; 3],
+                offset: 0.0,
+                scale: 0.0,
+            }
+        })],
         vertices,
     }
 }
@@ -165,9 +167,8 @@ fn the_second_picture_is_mixed_in_by_the_weight_the_vertices_carry() {
         scene.fog.camera = [0.0, 0.0, 100.5];
         draw(&device, &queue, model, scene)
     };
-    let blend = |second: &[[u8; 4]], u: f32, pairs: [[f32; 2]; 3]| {
-        at(&model(Program::VertexBlend.lane(), second, u, pairs))
-    };
+    let blend =
+        |second: &[[u8; 4]], u: f32, pairs: [[f32; 2]; 3]| at(&model(true, second, u, pairs));
     let all = |w: f32| [[w, 0.0]; 3];
 
     let first = blend(&[GREEN], 0.5, all(0.0));
@@ -218,7 +219,7 @@ fn the_second_picture_is_mixed_in_by_the_weight_the_vertices_carry() {
     );
 
     // Without the mode the entry is inert: the third binding is not read, whatever the weight.
-    let plain = at(&model(0.0, &[GREEN], 0.5, all(1.0)));
+    let plain = at(&model(false, &[GREEN], 0.5, all(1.0)));
     assert_eq!(plain, first, "an entry that is not the mode mixes nothing");
 }
 

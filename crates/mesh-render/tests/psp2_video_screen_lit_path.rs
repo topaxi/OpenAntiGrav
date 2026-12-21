@@ -8,12 +8,12 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
-use oag_mesh_render::mesh_render::encode::Program;
 use std::sync::Arc;
 
 use crate::hd_holo_billboard_lit_path::draw;
 use crate::hd_hull_env_probe::gpu;
-use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
+use oag_mesh::mesh::material::{AddKind, Material, Surface};
+use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::Scene;
 
 const ENTRY: u32 = 1 << slots::MATERIAL_SHIFT;
@@ -54,7 +54,7 @@ fn picture(label: &str, rows: &[[u8; 4]]) -> Option<Arc<ModelTexture>> {
 
 /// A grey movie cell over a two-texel overlay: red on the first row of four, white on the
 /// others. `scale` is the scroll rate.
-fn model(mode: f32, scale: f32) -> Model {
+fn model(program: bool, scale: f32) -> Model {
     Model {
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
@@ -129,13 +129,19 @@ fn model(mode: f32, scale: f32) -> Model {
         mesh_count: 1,
         anim_tracks: Vec::new(),
         anim_nodes: Vec::new(),
-        emissive: vec![Emissive {
-            tint: [1.0; 3],
-            offset: 0.0,
-            scale,
-            rate: 0.0,
-            program: [mode, 0.0],
-        }],
+        materials: vec![Material::of(if program {
+            Surface::EmissiveAdd {
+                kind: AddKind::ScreenCell,
+                tint: [1.0; 3],
+                scroll: scale,
+            }
+        } else {
+            Surface::Constants {
+                tint: [1.0; 3],
+                offset: 0.0,
+                scale,
+            }
+        })],
         vertices: vec![
             vertex([-0.9, -0.9, 0.5]),
             vertex([0.9, -0.9, 0.5]),
@@ -155,17 +161,17 @@ fn the_screen_is_the_picture_times_the_scrolled_cell() {
     };
     let near = |c: u8, v: i32| (i32::from(c) - v).abs() <= 3;
 
-    let still = at(&model(Program::ScreenCell.lane(), 0.0), 0.25);
+    let still = at(&model(true, 0.0), 0.25);
     assert!(near(still[0], 128) && near(still[1], 128), "{still:?}");
 
     // A quarter second at rate 1 moves the cell's `v` one row up, onto the red row.
-    let scrolling = model(Program::ScreenCell.lane(), 1.0);
+    let scrolling = model(true, 1.0);
     let start = at(&scrolling, 0.0);
     assert!(near(start[1], 128), "the second row is white: {start:?}");
     let later = at(&scrolling, 0.25);
     assert!(near(later[0], 128) && later[1] < 8, "{later:?}");
 
-    let generic = at(&model(0.0, 1.0), 0.25);
+    let generic = at(&model(false, 1.0), 0.25);
     assert!(
         near(generic[1], 128),
         "without the mode no cell is laid: {generic:?}"

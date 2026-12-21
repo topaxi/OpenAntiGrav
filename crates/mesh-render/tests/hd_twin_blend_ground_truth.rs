@@ -57,8 +57,7 @@ fn bound(model: &mesh::Model) -> Vec<(usize, [String; 4], bool)> {
         let twin = vertices.iter().any(|v| {
             let index = slots::material_index(v.slots) as usize;
             index != 0
-                && oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1].program
-                    [0]
+                && oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]).program[0]
                     == Program::TwinBlend.lane()
         });
         if !twin || out.iter().any(|(s, ..)| *s == slot) {

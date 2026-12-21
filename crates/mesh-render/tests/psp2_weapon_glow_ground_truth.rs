@@ -127,7 +127,10 @@ fn each_omega_glow_body_draws_its_own_programs() {
                 let program = (entry as usize)
                     .checked_sub(1)
                     .and_then(|i| {
-                        oag_mesh_render::mesh_render::encode::rows(&model.materials).get(i)
+                        model
+                            .materials
+                            .get(i)
+                            .map(oag_mesh_render::mesh_render::encode::row)
                     })
                     .filter(|e| e.program[0] == Program::WeaponGlow.lane())
                     .map(|e| e.program[1] as u32);

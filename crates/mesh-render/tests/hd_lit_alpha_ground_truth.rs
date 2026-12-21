@@ -93,7 +93,7 @@ fn anulphas_reversed_walls_light_their_alpha_and_its_floor_lights_its_colour() {
         // The chevron's own entry is its emask-and-outline program (`mesh::rcs::chevron_pulse`,
         // mode `Program::Chevron`); no other slot here carries one.
         let program = slots::material_index(word).checked_sub(1).map(|entry| {
-            oag_mesh_render::mesh_render::encode::rows(&model.materials)[entry as usize].program[0]
+            oag_mesh_render::mesh_render::encode::row(&model.materials[entry as usize]).program[0]
         });
         let expected = (material == "cf_chevron_pulse").then_some(Program::Chevron.lane());
         assert_eq!(

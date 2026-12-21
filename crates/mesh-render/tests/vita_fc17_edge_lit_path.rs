@@ -15,11 +15,11 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
-use oag_mesh_render::mesh_render::encode::Program;
 use std::sync::Arc;
 
+use oag_mesh::mesh::material::{Material, Surface};
 use oag_mesh::mesh::rcs::{Tap, VITA_EDGE_KIND, VITA_SEA_KIND, VITA_WATER_KIND};
-use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
+use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -96,25 +96,24 @@ fn model(kind: f32, colour: f32, opacity: f32, map_alpha: u8, chain: [f32; 2]) -
     // The entry `sea_block` lays: the header, then one per tap (`tint` the scale and the `u`
     // scroll, `offset` the `v` scroll, `scale` the weight, the specular colour in `program`).
     let [tap, none] = Tap::vita_water(0.05);
-    let entry = |tap: &Tap, program: [f32; 2]| Emissive {
-        tint: [tap.scale[0], tap.scale[1], tap.scroll[0]],
-        offset: tap.scroll[1],
-        scale: tap.weight,
-        rate: 0.0,
-        program,
+    let entry = |tap: &Tap, specular: [f32; 2]| {
+        Material::of(Surface::WaterTap {
+            scale: tap.scale,
+            scroll: tap.scroll,
+            weight: tap.weight,
+            specular,
+        })
     };
-    let block = vec![
-        Emissive {
+    model.materials = vec![
+        Material::of(Surface::Water {
             tint: [colour; 3],
-            offset: opacity,
-            scale: 250.0,
-            rate: 0.0,
-            program: [Program::Water.lane(), kind],
-        },
+            reflection: opacity,
+            power: 250.0,
+            kind,
+        }),
         entry(&tap, [0.0, 0.0]),
         entry(&none, [0.0, 0.0]),
     ];
-    model.emissive = block;
     model
 }
 

@@ -9,10 +9,10 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
-use oag_mesh_render::mesh_render::encode::Program;
 use std::sync::Arc;
 
-use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
+use oag_mesh::mesh::material::{Material, Surface};
+use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -53,14 +53,14 @@ fn texture(label: &str, rgba: [u8; 4]) -> Option<Arc<ModelTexture>> {
     }))
 }
 
-fn model(mask: u8, mode: f32) -> Model {
+fn model(mask: u8, program: bool) -> Model {
     let flat = [128, 128, 255, 255];
-    let colour = |tint: [f32; 3]| Emissive {
-        tint,
-        offset: 0.0,
-        scale: 0.0,
-        rate: 0.0,
-        program: [0.0; 2],
+    let colour = |tint: [f32; 3]| {
+        Material::of(Surface::Constants {
+            tint,
+            offset: 0.0,
+            scale: 0.0,
+        })
     };
     Model {
         airbrakes: [None, None],
@@ -128,14 +128,21 @@ fn model(mask: u8, mode: f32) -> Model {
         mesh_count: 1,
         anim_tracks: Vec::new(),
         anim_nodes: Vec::new(),
-        emissive: vec![
-            Emissive {
-                tint: [0.663, 0.763, 1.0],
-                offset: 59.63,
-                scale: 1.0,
-                rate: 0.0,
-                program: [mode, 0.02],
-            },
+        materials: vec![
+            Material::of(if program {
+                Surface::Snow {
+                    pale: [0.663, 0.763, 1.0],
+                    snow_exponent: 59.63,
+                    scale: 1.0,
+                    rock_exponent: 0.02,
+                }
+            } else {
+                Surface::Constants {
+                    tint: [0.663, 0.763, 1.0],
+                    offset: 59.63,
+                    scale: 1.0,
+                }
+            }),
             colour([0.0; 3]),
             colour([0.0; 3]),
         ],
@@ -166,13 +173,13 @@ fn the_mask_mixes_the_rock_into_the_snow() {
         scene.fog.camera = [0.0, 0.0, 100.5];
         draw(&device, &queue, model, scene)
     };
-    let snow = at(&model(0, Program::Snow.lane()));
-    let rock = at(&model(255, Program::Snow.lane()));
+    let snow = at(&model(0, true));
+    let rock = at(&model(255, true));
     assert!(
         snow[0] > rock[0] && snow[1] > rock[1] && snow[2] > rock[2],
         "a mask of 1 must draw the black rock where 0 draws the white snow: {snow:?} then {rock:?}"
     );
-    let plain = at(&model(255, 0.0));
+    let plain = at(&model(255, false));
     assert!(
         plain[0] > rock[0],
         "without the snow mode the fifth picture is not drawn: {plain:?} against {rock:?}"

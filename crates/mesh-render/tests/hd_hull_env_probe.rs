@@ -9,10 +9,8 @@
 
 use std::sync::Arc;
 
-use oag_mesh::mesh::{
-    Bounds, DrawCall, Emissive, GpuVertex, HULL_OVERLAY_RATE, Model, ModelTexture, REFLECTION_RATE,
-    Texels, slots,
-};
+use oag_mesh::mesh::material::{Material, Reflection, Surface};
+use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{
     self, Anisotropy, ENV_PROBE_FORMAT, ENV_PROBE_LAYERS, ENV_PROBE_SIZE, Light, SH_PROBE_BYTES,
     SH_PROBE_ROW, Scene, ShadowMaps, UNIFORMS_SIZE,
@@ -54,7 +52,7 @@ fn texture(label: &str, rgba: [u8; 4]) -> Arc<ModelTexture> {
 }
 
 /// One triangle at `z = 0.5`, a white albedo, no second texture.
-fn model(slots: u32, emissive: Vec<Emissive>, normal: [f32; 3]) -> Model {
+fn model(slots: u32, materials: Vec<Material>, normal: [f32; 3]) -> Model {
     Model {
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
@@ -121,7 +119,7 @@ fn model(slots: u32, emissive: Vec<Emissive>, normal: [f32; 3]) -> Model {
         mesh_count: 1,
         anim_tracks: Vec::new(),
         anim_nodes: Vec::new(),
-        emissive,
+        materials,
         vertices: vec![
             vertex([-0.9, -0.9, 0.5], slots, normal),
             vertex([0.9, -0.9, 0.5], slots, normal),
@@ -221,14 +219,16 @@ fn fill(layer: u32, x: u32, y: u32) -> [u8; 4] {
     }
 }
 
-fn reflective() -> Vec<Emissive> {
-    vec![Emissive {
-        tint: [0.5, 0.0, 0.0],
-        offset: 0.0,
-        scale: 1.0,
-        rate: REFLECTION_RATE,
-        program: [0.0; 2],
-    }]
+fn reflective() -> Vec<Material> {
+    vec![probed(0.0)]
+}
+
+/// A hull reflecting the craft's probe at 0.5, with Fresnel base `base`.
+fn probed(base: f32) -> Material {
+    Material::of(Surface::Lit).reflecting(Reflection::HullProbe {
+        reflectivity: 0.5,
+        fresnel_base: base,
+    })
 }
 
 const UP: [f32; 3] = [0.0, 1.0, 0.0];
@@ -641,10 +641,7 @@ fn a_fresnel_base_adds_an_untinted_rim_to_the_hull() {
         ..ShadowMaps::NONE
     };
     let rimmed = |base: f32, normal| {
-        let table = vec![Emissive {
-            tint: [0.5, base, 0.0],
-            ..reflective()[0]
-        }];
+        let table = vec![probed(base)];
         let hull = model(slots::DEFAULT | (1 << slots::MATERIAL_SHIFT), table, normal);
         draw(&device, &queue, &hull, rig(), maps, 2.0)
     };
@@ -690,11 +687,7 @@ fn a_fresnel_base_adds_an_untinted_rim_to_the_hull() {
 fn a_tagged_hull_panel_adds_twice_colour_times_picture_times_its_ramp() {
     let Some((device, queue)) = gpu() else { return };
     let panel = |colour: f32, ramp: u8| {
-        let table = vec![Emissive {
-            tint: [colour, 0.0, 0.0],
-            rate: HULL_OVERLAY_RATE,
-            ..reflective()[0]
-        }];
+        let table = vec![Material::of(Surface::HullOverlay { colour })];
         let mut hull = model(
             slots::DEFAULT | (1 << slots::MATERIAL_SHIFT),
             table,

@@ -1225,7 +1225,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     // shader's own inline literals, which this reading has not recovered, and
     // some never read it at all. A `b` of 0 with the clock ungated is the
     // worst of both - it annihilates the surface's own `v` and marches one row
-    // of the texture across it. See `oag_mesh::mesh::Emissive::rate`.
+    // of the texture across it. See `oag_mesh_render::mesh_render::encode::Emissive::rate`.
     // Mode 33's `k` is its curve's, which `mesh.wesl` laid in the second pair; its second lane
     // is the curve's table row, not a `u` scale.
     let glow_keyed = program_in(row_scale.z, 33u, 33u);

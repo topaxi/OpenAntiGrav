@@ -14,10 +14,10 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
-use oag_mesh_render::mesh_render::encode::Program;
 use std::sync::Arc;
 
-use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
+use oag_mesh::mesh::material::{AddKind, Material, Surface};
+use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -61,7 +61,7 @@ fn texture(label: &str, texels: &[[u8; 4]]) -> Option<Arc<ModelTexture>> {
 }
 
 /// A triangle facing `normal` on `picture`, with `third` on the third binding.
-fn model(mode: f32, picture: [u8; 4], third: &[[u8; 4]], normal: [f32; 3]) -> Model {
+fn model(kind: Option<AddKind>, picture: [u8; 4], third: &[[u8; 4]], normal: [f32; 3]) -> Model {
     let vertices = vec![
         vertex([-0.9, -0.9, 0.5], normal),
         vertex([0.9, -0.9, 0.5], normal),
@@ -133,13 +133,18 @@ fn model(mode: f32, picture: [u8; 4], third: &[[u8; 4]], normal: [f32; 3]) -> Mo
         mesh_count: 1,
         anim_tracks: Vec::new(),
         anim_nodes: Vec::new(),
-        emissive: vec![Emissive {
-            tint: [1.0; 3],
-            offset: 0.0,
-            scale: 0.0,
-            rate: 0.0,
-            program: [mode, 0.0],
-        }],
+        materials: vec![Material::of(match kind {
+            Some(kind) => Surface::EmissiveAdd {
+                kind,
+                tint: [1.0; 3],
+                scroll: 0.0,
+            },
+            None => Surface::Constants {
+                tint: [1.0; 3],
+                offset: 0.0,
+                scale: 0.0,
+            },
+        })],
         vertices,
     }
 }
@@ -164,7 +169,7 @@ fn the_reflect_map_is_read_at_the_world_reflection_and_gated_by_the_pictures_alp
         draw(&device, &queue, model, scene)
     };
     let window = |picture: [u8; 4], third: &[[u8; 4]], normal: [f32; 3]| {
-        at(&model(Program::ReflectMap.lane(), picture, third, normal))
+        at(&model(Some(AddKind::ReflectMap), picture, third, normal))
     };
     let facing = [0.0, 0.0, 1.0];
 
@@ -193,7 +198,7 @@ fn the_reflect_map_is_read_at_the_world_reflection_and_gated_by_the_pictures_alp
     );
 
     // Without the mode the entry is inert.
-    let plain = at(&model(0.0, BLACK, &[GREEN], facing));
+    let plain = at(&model(None, BLACK, &[GREEN], facing));
     assert!(
         plain[1] < 8,
         "an entry that is not the mode reflects nothing: {plain:?}"
@@ -211,7 +216,7 @@ fn the_awning_adds_its_pictures_square_after_the_light() {
         adapter.request_device(&mesh_render::device_descriptor("awning", &adapter)),
     )
     .expect("requesting the device");
-    let at = |mode: f32| {
+    let at = |mode: Option<AddKind>| {
         let mut scene = Scene::off();
         scene.light.enabled = 1.0;
         scene.light.direction = [0.0, 0.0, 1.0];
@@ -224,8 +229,8 @@ fn the_awning_adds_its_pictures_square_after_the_light() {
             scene,
         )
     };
-    let lit = at(0.0);
-    let awning = at(Program::PictureAdd.lane());
+    let lit = at(None);
+    let awning = at(Some(AddKind::PictureAdd));
     assert!(
         lit[1] > 24 && lit[1] < 230,
         "the plain family is lit only: {lit:?}"

@@ -4,7 +4,7 @@ use std::cell::RefCell;
 
 use oag_gpu::writes::Log;
 use oag_mesh::mesh::material::{Material, Surface};
-use oag_mesh_render::mesh_render::encode::{self, Program};
+use oag_mesh_render::mesh_render::encode::Program;
 
 use super::bindless::{drawable_of, strips};
 use super::scene_build::test_gpu;
@@ -23,17 +23,17 @@ fn a_program_write_reaches_the_tint_and_offset_of_each_row_that_runs_it_and_no_o
         return;
     };
     let mine = |brightness| {
-        encode::row(&Material::of(Surface::MineRim {
+        Material::of(Surface::MineRim {
             colour: [1.0; 3],
             brightness,
-        }))
+        })
     };
     let mut model = strips(1);
-    model.emissive = vec![
-        encode::row(&Material::of(Surface::BombTint {
+    model.materials = vec![
+        Material::of(Surface::BombTint {
             colour: [1.0; 3],
             brightness: 1.0,
-        })),
+        }),
         mine(0.5),
         mine(0.25),
     ];

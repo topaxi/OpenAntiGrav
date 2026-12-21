@@ -104,11 +104,11 @@ fn binds_the_ring(archives: &mut [oag_assets::psarc::Archive], path: &str, squar
         Some(&Program::ElectricityAudio.lane()),
         "{path}"
     );
-    let entry = oag_mesh_render::mesh_render::encode::rows(&model.materials)[at];
+    let entry = oag_mesh_render::mesh_render::encode::row(&model.materials[at]);
     assert_eq!(entry.scale, 1.0, "Tempo: {path}");
     assert!(entry.program[1] > 0.0, "FacingPower is authored: {path}");
     assert_eq!(
-        oag_mesh_render::mesh_render::encode::rows(&model.materials)[at + 1].scale,
+        oag_mesh_render::mesh_render::encode::row(&model.materials[at + 1]).scale,
         squared,
         "squared taps: {path}"
     );

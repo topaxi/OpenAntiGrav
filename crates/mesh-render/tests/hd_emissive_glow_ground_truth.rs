@@ -29,10 +29,10 @@
 //! 3. **It reaches the frame**, and it moves: two clocks are two pictures.
 
 use crate::archive_cache;
-use oag_mesh_render::mesh_render::encode::Program;
 
 use std::path::{Path, PathBuf};
 
+use oag_mesh::mesh::material::Surface;
 use oag_mesh::mesh::{self, slots};
 
 /// The decrypted PS3 image.
@@ -387,10 +387,10 @@ fn the_mine_football_shows_its_normal_map_relief() {
     ) else {
         return;
     };
-    for entry in &mut oag_mesh_render::mesh_render::encode::rows(&model.materials) {
-        if entry.program[0] == Program::MineRim.lane() {
-            entry.offset = 1.0;
-            entry.tint = [0.478, 0.098, 1.0];
+    for entry in &mut model.materials {
+        if let Surface::MineRim { colour, brightness } = &mut entry.surface {
+            *brightness = 1.0;
+            *colour = [0.478, 0.098, 1.0];
         }
     }
     let (w, h) = (320usize, 320usize);

@@ -36,8 +36,7 @@ fn load(image: &str, class: &str, track: &str, water: Water) -> Option<oag_racep
 fn tagged(model: &Model) -> (usize, usize) {
     let water = |entry: u32| {
         entry != 0
-            && model
-                .emissive
+            && oag_mesh_render::mesh_render::encode::rows(&model.materials)
                 .get(entry as usize - 1)
                 .is_some_and(|e| e.program == [Program::Water.lane(), vex_water::ENHANCED_KIND])
     };
@@ -156,17 +155,17 @@ fn check(
 fn glints(model: &Model) -> (Vec<[f32; 3]>, Vec<[f32; 3]>) {
     let mut out = (Vec::new(), Vec::new());
     for (at, head) in oag_mesh_render::mesh_render::encode::rows(&model.materials)
-        .iter()
+        .into_iter()
         .enumerate()
     {
         if head.program != [Program::Water.lane(), vex_water::ENHANCED_KIND] {
             continue;
         }
-        let [r, g] = oag_mesh_render::mesh_render::encode::rows(&model.materials)[at + 1].program;
+        let [r, g] = oag_mesh_render::mesh_render::encode::row(&model.materials[at + 1]).program;
         let colour = [
             r,
             g,
-            oag_mesh_render::mesh_render::encode::rows(&model.materials)[at + 2].program[0],
+            oag_mesh_render::mesh_render::encode::row(&model.materials[at + 2]).program[0],
         ];
         if head.rate == 1.0 {
             out.0.push(colour);
@@ -209,8 +208,7 @@ fn open_sea_sections(model: &Model, blob: &[u8], floor: f32) -> Vec<u8> {
             for &i in &model.indices[draw.range.start as usize..draw.range.end as usize] {
                 let vertex = &model.vertices[i as usize];
                 let entry = (vertex.slots >> slots::MATERIAL_SHIFT) as usize;
-                let entry =
-                    &oag_mesh_render::mesh_render::encode::rows(&model.materials)[entry - 1];
+                let entry = oag_mesh_render::mesh_render::encode::row(&model.materials[entry - 1]);
                 assert_eq!(entry.program, [Program::Water.lane(), vex_sea::SEA_KIND]);
                 assert!((entry.tint[0] - floor).abs() < 1e-3, "{}", entry.tint[0]);
                 assert_eq!(vertex.glow, 4.0 / 255.0);
@@ -295,7 +293,7 @@ fn sea_vertex_entries(model: &Model) -> Vec<([f32; 2], [f32; 3], f32)> {
         .map(|i| {
             let entry = model.vertices[i as usize].slots >> slots::MATERIAL_SHIFT;
             let entry =
-                &oag_mesh_render::mesh_render::encode::rows(&model.materials)[entry as usize - 1];
+                oag_mesh_render::mesh_render::encode::row(&model.materials[entry as usize - 1]);
             (entry.program, entry.tint, entry.rate)
         })
         .collect()
@@ -452,7 +450,7 @@ fn vineta_k_s_two_seas_are_drawn_enhanced_and_its_open_sea_in_any_case() {
         check_glint(&enhanced.track_model, 2);
         let fogged_as_sea =
             oag_mesh_render::mesh_render::encode::rows(&enhanced.track_model.materials)
-                .iter()
+                .into_iter()
                 .filter(|e| {
                     e.program == [Program::Water.lane(), vex_water::ENHANCED_KIND] && e.rate == 1.0
                 });
@@ -565,7 +563,7 @@ fn the_waves_of_every_listed_surface_flow_as_its_authored_offset_does() {
             // less the scale times the flow.
             let entry = m.vertices[m.indices[ranges[0].start as usize] as usize].slots
                 >> slots::MATERIAL_SHIFT;
-            let tap = &oag_mesh_render::mesh_render::encode::rows(&m.materials)[entry as usize];
+            let tap = oag_mesh_render::mesh_render::encode::row(&m.materials[entry as usize]);
             let [sea, _] = oag_mesh::mesh::rcs::Tap::sea();
             let k = 1.0 / vex_water::WAVE_SIZE;
             let drift = [sea.scroll[0] - k * flow[0], sea.scroll[1] - k * flow[1]];

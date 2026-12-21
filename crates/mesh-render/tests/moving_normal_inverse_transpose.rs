@@ -19,8 +19,9 @@
 //!
 //! Skips when there is no adapter, like `zone_recolour.rs`.
 
+use oag_mesh::mesh::material::{Material, Surface};
 use oag_mesh::mesh::{
-    AnimNode, Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Motion, Texels, slots,
+    AnimNode, Bounds, DrawCall, GpuVertex, Model, ModelTexture, Motion, Texels, slots,
 };
 use oag_mesh_render::mesh_render::Anisotropy;
 use oag_rcs::rcsskeleton::{IDENTITY, Node};
@@ -144,7 +145,7 @@ fn model(vertices: Vec<GpuVertex>, moving: bool) -> Model {
         } else {
             Vec::new()
         },
-        emissive: Vec::new(),
+        materials: Vec::new(),
         vertices,
     }
 }
@@ -233,13 +234,11 @@ fn flat(diffuse_alpha: u8, layered: bool) -> Model {
             mip_count: None,
             lod_code: 0.0,
         }))];
-        m.emissive = vec![Emissive {
-            tint: [1.0, 1.0, 1.0],
+        m.materials = vec![Material::of(Surface::AddPicture {
+            tint: [1.0; 3],
             offset: 0.0,
             scale: 1.0,
-            rate: 0.0,
-            program: [0.0; 2],
-        }];
+        })];
     }
     m.vertices = vertices;
     m

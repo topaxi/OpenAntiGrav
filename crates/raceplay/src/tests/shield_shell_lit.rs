@@ -4,7 +4,7 @@
 use super::scene_build::triangle;
 use crate::load::roster::lit_shield_shell;
 use oag_mesh::mesh::Model;
-use oag_mesh::mesh::material::{Material, Surface, encode};
+use oag_mesh::mesh::material::{Material, Surface};
 
 /// A shell as HD's loader builds it: one blended batch under a material whose state word
 /// carries the cull bit (`0x39`, the Feisar shell's own).
@@ -15,9 +15,7 @@ fn shell() -> Model {
     model.transparent_draws = vec![draw];
     model.material_state = vec![0x39];
     model.shield_shell = true;
-    model.emissive = vec![encode::row(&Material::of(Surface::ShieldLightning {
-        rate: 3.0,
-    }))];
+    model.materials = vec![Material::of(Surface::ShieldLightning { rate: 3.0 })];
     model
 }
 
@@ -48,6 +46,6 @@ fn only_hd_takes_the_lit_culled_shell() {
     plain.shield_shell = false;
     assert_eq!(taken(plain, oag_hd::TITLE, false), (false, false));
     let mut another = shell();
-    another.emissive.clear();
+    another.materials.clear();
     assert_eq!(taken(another, oag_hd::TITLE, false), (false, false));
 }

@@ -215,6 +215,14 @@ pub fn is_program(row: &Emissive, program: Program) -> bool {
     row.program[0] == program.code()
 }
 
+/// The class of weapon pad whose light bars `row` draws, if it draws any.
+#[must_use]
+pub fn pad_bar_class(row: &Emissive) -> Option<PadClass> {
+    [PadClass::Offensive, PadClass::Defensive, PadClass::Other]
+        .into_iter()
+        .find(|&class| is_program(row, Program::PadBars(class)))
+}
+
 /// Whether `row` is a header of the water family `kind`.
 #[must_use]
 pub fn is_water_of_kind(row: &Emissive, kind: f32) -> bool {

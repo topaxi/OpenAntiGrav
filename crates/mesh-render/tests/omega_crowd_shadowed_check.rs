@@ -69,12 +69,12 @@ pub fn check(
     for vertex in &model.vertices {
         let index = slots::material_index(vertex.slots) as usize;
         if index == 0
-            || oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1].program[0]
+            || oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]).program[0]
                 != Program::Crowd.lane()
         {
             continue;
         }
-        let entry = &oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1];
+        let entry = oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]);
         assert_eq!(entry.offset, 1.0, "{name}: {entry:?} lacks the eye frame");
         let carried = (entry.program[1].to_bits(), entry.tint.map(f32::to_bits));
         // A rig's skinned twin is not in the file; its vertices are the report's.

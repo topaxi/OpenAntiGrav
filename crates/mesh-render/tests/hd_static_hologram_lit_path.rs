@@ -9,10 +9,10 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
-use oag_mesh_render::mesh_render::encode::Program;
 use std::sync::Arc;
 
-use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
+use oag_mesh::mesh::material::{Material, Surface};
+use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -51,7 +51,7 @@ fn texture(label: &str, rgba: [u8; 4]) -> Option<Arc<ModelTexture>> {
     }))
 }
 
-fn model(mask: u8, mode: f32) -> Model {
+fn model(mask: u8, program: bool) -> Model {
     Model {
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
@@ -118,13 +118,19 @@ fn model(mask: u8, mode: f32) -> Model {
         mesh_count: 1,
         anim_tracks: Vec::new(),
         anim_nodes: Vec::new(),
-        emissive: vec![Emissive {
-            tint: [0.0, 0.0, 1.0],
-            offset: 0.0,
-            scale: 0.0,
-            rate: 0.0,
-            program: [mode, 0.0],
-        }],
+        materials: vec![Material::of(if program {
+            Surface::StaticHologram {
+                advert_rate: 0.0,
+                static_rate: 0.0,
+                alpha: 1.0,
+            }
+        } else {
+            Surface::Constants {
+                tint: [0.0, 0.0, 1.0],
+                offset: 0.0,
+                scale: 0.0,
+            }
+        })],
         vertices: vec![
             vertex([-0.9, -0.9, 0.5]),
             vertex([0.9, -0.9, 0.5]),
@@ -153,12 +159,12 @@ fn the_advert_and_the_static_add_and_the_scan_mask_is_the_alpha() {
         draw(&device, &queue, model, scene)
     };
     // The blend list draws into a black target, so a channel is `colour * alpha * 255`.
-    let lit = at(&model(255, Program::StaticHologram.lane()));
+    let lit = at(&model(255, true));
     assert!(
         lit[0] > 128 && lit[1] > 128 && lit[2] < 4,
         "the static (red) and the advert (green) both draw, and nothing else: {lit:?}"
     );
-    let masked = at(&model(0, Program::StaticHologram.lane()));
+    let masked = at(&model(0, true));
     assert!(
         masked[0] < 4 && masked[1] < 4,
         "a black scan mask is an alpha of zero, so nothing draws: {masked:?}"
@@ -173,18 +179,13 @@ fn the_advert_and_the_static_add_and_the_scan_mask_is_the_alpha() {
         scene.light.sun = [0.6, 0.6, 0.6];
         scene.light = scene.light.with_output_scale(0.5);
         scene.fog.camera = [0.0, 0.0, 100.5];
-        draw(
-            &device,
-            &queue,
-            &model(255, Program::StaticHologram.lane()),
-            scene,
-        )
+        draw(&device, &queue, &model(255, true), scene)
     };
     assert!(
         halved[0] + 30 < lit[0] && halved[1] + 30 < lit[1] && halved[0] > 64 && halved[2] < 4,
         "a halved output scale darkens the board: {halved:?} against {lit:?}"
     );
-    let plain = at(&model(255, 0.0));
+    let plain = at(&model(255, false));
     assert!(
         plain[2] > 128 && plain[0] > 128 && plain[1] > 128,
         "without the mode the (white) first texture draws, the other two unread: {plain:?}"

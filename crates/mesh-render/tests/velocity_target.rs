@@ -112,7 +112,7 @@ fn triangle_model(blended: bool, alpha: f32) -> Model {
         mesh_count: 1,
         anim_tracks: Vec::new(),
         anim_nodes: Vec::new(),
-        emissive: Vec::new(),
+        materials: Vec::new(),
         vertices: vec![
             vertex([-0.8, -0.8, 0.5], alpha),
             vertex([0.8, -0.8, 0.5], alpha),

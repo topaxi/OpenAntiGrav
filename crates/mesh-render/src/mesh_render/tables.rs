@@ -171,7 +171,7 @@ pub struct Emissives {
     /// `rgb` the tint, `w` the coordinate offset `a`.
     pub tint_offset: [[f32; 4]; oag_mesh::mesh::rcs::EMISSIVE_LIMIT],
     /// `x` the coordinate scale `b`, `y` whether the clock moves this layer,
-    /// `z` and `w` [`Emissive::program`](oag_mesh::mesh::Emissive::program).
+    /// `z` and `w` [`Emissive::program`](oag_mesh_render::mesh_render::encode::Emissive::program).
     pub scale: [[f32; 4]; oag_mesh::mesh::rcs::EMISSIVE_LIMIT],
 }
 
@@ -189,12 +189,15 @@ impl Emissives {
     /// zero, which adds nothing.
     #[must_use]
     pub fn of(model: &Model) -> Self {
+        Self::from_rows(model.materials.iter().map(super::encode::row))
+    }
+
+    /// Packs lowered rows, the first at slot 1.
+    pub(super) fn from_rows(rows: impl IntoIterator<Item = super::encode::Emissive>) -> Self {
         let mut out = Self::default();
-        for (slot, layer) in model
-            .materials
-            .iter()
+        for (slot, layer) in rows
+            .into_iter()
             .take(oag_mesh::mesh::rcs::EMISSIVE_LIMIT - 1)
-            .map(super::encode::row)
             .enumerate()
         {
             out.tint_offset[slot + 1] = [layer.tint[0], layer.tint[1], layer.tint[2], layer.offset];

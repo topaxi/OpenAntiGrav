@@ -102,8 +102,7 @@ fn sols_panel_map_road_marches_and_its_sky_is_the_reflection_map() {
         .param(oag_rcs::rcsmaterial::name_hash("Shadowed"))
         .expect("Shadowed")[0];
     assert!(
-        model
-            .emissive
+        oag_mesh_render::mesh_render::encode::rows(&model.materials)
             .iter()
             .any(|e| { e.program == [Program::Crowd.lane(), shadowed] && e.offset == 1.0 }),
         "a crowd entry carries the shadow rig's Shadowed {shadowed} and the eye frame"
@@ -114,13 +113,13 @@ fn sols_panel_map_road_marches_and_its_sky_is_the_reflection_map() {
     for vertex in &model.vertices {
         let entry = ((vertex.slots >> slots::MATERIAL_SHIFT) & slots::MATERIAL_MASK) as usize;
         if entry == 0
-            || oag_mesh_render::mesh_render::encode::rows(&model.materials)[entry - 1].program[0]
+            || oag_mesh_render::mesh_render::encode::row(&model.materials[entry - 1]).program[0]
                 != Program::PanelMap.lane()
         {
             continue;
         }
         let rows =
-            &oag_mesh_render::mesh_render::encode::rows(&model.materials)[entry - 1..entry + 2];
+            oag_mesh_render::mesh_render::encode::rows(&model.materials[entry - 1..entry + 2]);
         assert_eq!(
             rows[0].tint,
             [0.5, 0.6, 10.0],

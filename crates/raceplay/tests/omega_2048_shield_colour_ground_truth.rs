@@ -91,9 +91,8 @@ fn shield_of(
 }
 
 fn lightning_of(model: &oag_mesh::mesh::Model) -> Option<Lightning> {
-    let entry = model
-        .emissive
-        .iter()
+    let entry = oag_mesh_render::mesh_render::encode::rows(&model.materials)
+        .into_iter()
         .find(|e| e.program[0] == Program::ShieldLightning.lane())?;
     Some(Lightning {
         weight: entry.tint[0],
