@@ -74,3 +74,41 @@ fn a_line_that_outlives_its_wait_is_dropped() {
     );
     assert!(queue.waiting.iter().all(Option::is_none));
 }
+
+/// A race's `go`, posted through the frame, cuts the `ready` that is playing;
+/// without a queue on the banks both sound.
+#[test]
+fn the_race_frame_posts_the_countdown_through_the_queue() {
+    use std::sync::Arc;
+
+    use crate::sfx::gearbox::tests::pause::frame;
+    use crate::sfx::{Banks, Cue, Loaded};
+    use crate::tests::psp_boot_fixture;
+    use oag_gameplay::cue::CueEvent;
+
+    let sounding = |queue: Option<[u16; 2]>| {
+        let long = Arc::new(Sound::new(vec![1000; 44_100 * 3], 1, 44_100).expect("a sound"));
+        let cue = |cue| {
+            let loaded = Loaded {
+                waveforms: vec![(Arc::clone(&long), false)],
+                limits: Default::default(),
+            };
+            (cue, loaded)
+        };
+        let banks = Banks {
+            sounds: [cue(Cue::Ready), cue(Cue::Go)].into_iter().collect(),
+            speech_queue: queue,
+            ..Default::default()
+        };
+        let (mut audio, ..) = psp_boot_fixture();
+        for posted in [Cue::Ready, Cue::Go] {
+            let mut frame = frame(&banks, 0.0, 0.0);
+            frame.cues = vec![CueEvent::new(posted, 0)];
+            audio.race_tick(frame);
+            audio.tick();
+        }
+        audio.output().with_mixer(|mixer| mixer.active_voices())
+    };
+    let cut = sounding(Some(TTL));
+    assert_eq!(sounding(None), cut + 1, "ready was not stopped by go");
+}

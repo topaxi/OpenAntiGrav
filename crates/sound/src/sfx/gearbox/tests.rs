@@ -472,7 +472,7 @@ fn a_shot_follows_its_craft_and_ends_out_of_the_engine_range() {
     }
 }
 
-mod pause {
+pub(in crate::sfx) mod pause {
     use super::*;
     use crate::sfx::{Banks, Cue, Loaded, RaceFrame};
     use crate::tests::psp_boot_fixture;
@@ -526,7 +526,7 @@ mod pause {
         }
     }
 
-    fn frame(banks: &Banks, kmh: f32, pedal: f32) -> RaceFrame<'_> {
+    pub(in crate::sfx) fn frame(banks: &Banks, kmh: f32, pedal: f32) -> RaceFrame<'_> {
         let mut craft = [None; oag_gameplay::MAX_SHIPS];
         craft[0] = Some((
             oag_core::math::Vec3::ZERO,
