@@ -11,7 +11,7 @@
 //! target, and `HighlightBar` sits on the player's row at its authored width. The writers of
 //! those three are unread; the frames agree with these readings.
 
-use super::draw::{Context, crop_geometry, lit_draw, sprite_draw};
+use super::draw::{Context, crop_geometry, lit_draw, sprite_draw_from};
 use super::{Draw, Readout, Sprite};
 
 /// The `<ImageModel>` `Duel_HUD_AttackBar.xml` lays over a full bar: the white glow
@@ -121,9 +121,12 @@ pub(super) fn sprites(cx: &Context<'_>, readout: &Readout) -> Vec<Draw> {
         return Vec::new();
     };
     let layout = cx.layout;
-    let mut out: Vec<Sprite> = Vec::new();
+    // A crop drops the widget's `src`, so each sprite travels with it.
+    let mut out: Vec<(&str, Sprite)> = Vec::new();
     for name in ["NitroBarLeft", "NitroBarRight", "ZoneTargetBG"] {
-        out.extend(layout.sprites.iter().find(|s| s.name == name).cloned());
+        if let Some(sprite) = layout.sprites.iter().find(|s| s.name == name) {
+            out.push((&sprite.src, sprite.clone()));
+        }
     }
     out.extend(bar_halves(layout, shown.bar.clamp(0.0, 1.0)));
     for (index, row) in shown.rows.iter().enumerate().take(8) {
@@ -132,7 +135,7 @@ pub(super) fn sprites(cx: &Context<'_>, readout: &Readout) -> Vec<Draw> {
             .iter()
             .find(|s| s.name == format!("ZoneBarBg{index}"))
         {
-            out.push(back.clone());
+            out.push((&back.src, back.clone()));
         }
         let share = if shown.target == 0 {
             1.0
@@ -145,7 +148,7 @@ pub(super) fn sprites(cx: &Context<'_>, readout: &Readout) -> Vec<Draw> {
                 .iter()
                 .find(|s| s.name == format!("ZoneBar{index}"))
         {
-            out.push(crop_geometry(bar, share));
+            out.push((&bar.src, crop_geometry(bar, share)));
         }
     }
     if let Some(row) = shown.rows.iter().position(|row| row.player)
@@ -160,38 +163,55 @@ pub(super) fn sprites(cx: &Context<'_>, readout: &Readout) -> Vec<Draw> {
             .find(|s| s.name == format!("ZoneBarBg{row}"))
             .map_or(label.x, |back| back.rect[0]);
         highlight.rect[0] = right - highlight.rect[2];
-        out.insert(0, highlight);
+        out.insert(0, (&bar.src, highlight));
     }
     out.iter()
-        .filter_map(|sprite| sprite_draw(sprite, cx.sheet))
+        .filter_map(|(src, sprite)| sprite_draw_from(src, sprite, cx.sheet))
         .map(|draw| lit_draw(cx, draw))
         .collect()
 }
 
 /// `AttackBarRight` grown right from the bar's middle and `AttackBarLeft` mirrored left, by
-/// `fill`. The two `End` caps are not drawn: where the runtime puts them is unread, and drawn at
-/// the tips they show as white blocks no frame has.
-fn bar_halves(layout: &super::Layout, fill: f32) -> Vec<Sprite> {
+/// `fill`, each closed at its tip by its `End` cap (the pointed cell beside the body in
+/// `nitro_hud.gtf`; the reference strip's ends are pointed). Where the runtime puts the caps is
+/// chosen: flush against the body's far edge, which matches the strip's width in the frames.
+fn bar_halves(layout: &super::Layout, fill: f32) -> Vec<(&str, Sprite)> {
     let find = |name: &str| layout.sprites.iter().find(|s| s.name == name);
     let (Some(right), Some(left)) = (find("AttackBarRight"), find("AttackBarLeft")) else {
         return Vec::new();
     };
+    if fill <= 0.0 {
+        return Vec::new();
+    }
     let middle = right.rect[0];
-    let mut out = Vec::new();
-    if fill > 0.0 {
-        out.push(crop_geometry(right, fill));
-        // `RotationTheta` pi: the same strip turned end over end, laid left of the middle.
-        let mut mirrored = crop_geometry(left, fill);
-        mirrored.rotation = 0.0;
-        mirrored.rect[0] = middle - mirrored.rect[2];
-        mirrored.rect[1] = right.rect[1];
-        mirrored.uv[0] += mirrored.uv[2];
-        mirrored.uv[2] = -mirrored.uv[2];
-        mirrored.uv[1] += mirrored.uv[3];
-        mirrored.uv[3] = -mirrored.uv[3];
-        out.push(mirrored);
+    let body = crop_geometry(right, fill);
+    let tip = body.rect[2];
+    let mut mirrored = turned(crop_geometry(left, fill), right.rect[1]);
+    mirrored.rect[0] = middle - mirrored.rect[2];
+    let mut out: Vec<(&str, Sprite)> = vec![(&right.src, body), (&left.src, mirrored)];
+    if let Some(cap) = find("AttackBarRightEnd") {
+        let mut end = cap.clone();
+        end.rect[0] = middle + tip;
+        out.push((&cap.src, end));
+    }
+    if let Some(cap) = find("AttackBarLeftEnd") {
+        let mut end = turned(cap.clone(), right.rect[1]);
+        end.rect[0] = middle - tip - end.rect[2];
+        out.push((&cap.src, end));
     }
     out
+}
+
+/// `sprite` at row `y`, with the pi turn it authors (`RotationTheta`) written as flipped
+/// texture coordinates.
+fn turned(mut sprite: Sprite, y: f32) -> Sprite {
+    sprite.rotation = 0.0;
+    sprite.rect[1] = y;
+    sprite.uv[0] += sprite.uv[2];
+    sprite.uv[2] = -sprite.uv[2];
+    sprite.uv[1] += sprite.uv[3];
+    sprite.uv[3] = -sprite.uv[3];
+    sprite
 }
 
 #[cfg(test)]
