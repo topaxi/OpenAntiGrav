@@ -337,7 +337,7 @@ pub mod slots {
     /// albedo and coverage.
     ///
     /// The tint and the scroll this layer needs are floats rather than bits,
-    /// and travel in [`super::Emissive`] through the index bits below.
+    /// and travel in the material's `Model::materials` entry, named by the index bits below.
     pub const ADD_SECOND: u32 = 1 << 8;
 
     /// This chunk is track surface, so an HD Zone race publishes the `Track`
