@@ -99,7 +99,10 @@ The cues this port posts that key two waveforms, at 90 and 270 degrees:
 The front-half pan law refuses 90 and 270; `hashed_cues::switches_on_perspective` now lists the speed
 pad's cues, which fold them to the two ears. An offline mix of the `ZONE_Pads` post at centre: the pair
 reads RMS 0.260 left and 0.256 right, the 90 degree voice alone is right only, the 270 degree voice alone
-left only.
+left only. In two seeded 60 s autopilot races per mode (`--race --autopilot --seed 1 --no-soundtrack
+--dump-audio`, with and without this change) the Zone mix differs in 29 of 120 half-second windows, in
+bursts from 13.5 s on, and a single race's in 43, from 36 s on; every window before the first burst is
+identical.
 
 Listed, not changed: `ZONE_Turbo` (90 and 270; the executable holds no such string, so nothing posts it)
 and `Ship_Gear_up_PirProto` (90 and 270; posted at the countdown's end in the Zone family, not wired).
