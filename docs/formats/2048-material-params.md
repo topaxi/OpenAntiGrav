@@ -521,14 +521,18 @@ the music does not drive it**. What moves it is the stage: the engine fills the 
 cross-faded stage colour the flat surfaces already read; `Zone_Background` (getter `0x81046166`,
 confidence 90) is the showing stage's record `+0x240` with no cross-fade, the offset
 `Environment_RegisterStageSchema` registers `Background.Diffuse Colour` at (`0x8104b5f6`,
-`0x8104bc3a`; confidence 85).
+`0x8104bc3a`; confidence 85). Which of our two stage indices `0x816c6bac` is (`blend.current`,
+the reading [zone-equaliser.md](../ghidra/functions/vita-2048-eu-v104/zone-equaliser.md) takes,
+or `wavefront.previous`, as the cross-fade weights suggest) is **not verified**; the two differ
+only during a fade.
 
 Before this they drew as a flat `Zone_Colour1` slab (`zone_colour_slot` matched), with no
 texture and no background: a white panel on Altima. Now `oag_mesh` tags their vertices
 `ZONE_PIXEL_ALPHA + k` and `shade.wesl` evaluates the law
 (`a_2048_pixelated_surface_lerps_the_background_to_the_squared_texel_by_alpha`,
 `arenas_zone_model_tags_both_pixelated_variants_with_their_colour_slot`). No original Zone frame
-was compared. The lit programs that add `DiffuseVertexLight*` and `NOVAColor` are not evaluated.
+was compared. In a player's view it shows as the ceiling panels on Subway (chase camera,
+ticks 700 and 1100); ten Altima and six Sol ticks showed little or nothing. The lit programs that add `DiffuseVertexLight*` and `NOVAColor` are not evaluated.
 
 **Omega: checked, applies, not wired.** `data/environments2048/*/trackzone.rcsmodel` carries the
 same materials, texture and parameters (altima read); Omega's GCN programs were not read, and our
