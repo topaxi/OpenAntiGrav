@@ -212,6 +212,7 @@ mod tests {
             scale: (4, 2),
             bias: (55, 25),
             group_offsets: &[(0, 0)],
+            odd_column_drop: 0,
         },
         canvas_shapes: &[&crate::canvas_shape::HEXAGON],
     };
