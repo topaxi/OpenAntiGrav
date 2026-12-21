@@ -210,6 +210,22 @@ fn locating_a_point_on_the_ring_returns_its_own_distance() {
 }
 
 #[test]
+fn progress_between_ring_points_runs_on_along_the_segment() {
+    let course = Course::from_track(&square_track(2), None).expect("a ring");
+    for index in [0, 3, 11, course.len() - 1] {
+        let at = course.position(index).unwrap();
+        let step = course.position((index + 1) % course.len()).unwrap() - at;
+        for part in [0.0, 0.25, 0.4, 0.75, 0.9] {
+            let read = course.progress_between(at + step * part, None).unwrap();
+            let want = course.progress_at(index).unwrap() + step.length() * part;
+            // The ring's own last segment carries on past the line.
+            let off = (read - want).abs() % course.length();
+            assert!(off < 1e-2, "point {index} + {part}: {read} against {want}");
+        }
+    }
+}
+
+#[test]
 fn a_hint_finds_the_same_point_a_full_scan_does() {
     let course = Course::from_track(&square_track(2), None).expect("a ring");
     for index in 0..course.len() {

@@ -77,6 +77,7 @@ mod weather_ground_truth;
 mod weather_splash_ground_truth;
 mod window_flyby_ground_truth;
 mod zone_announcer_ground_truth;
+mod zone_battle_bar_sweep;
 mod zone_battle_ground_truth;
 mod zone_class_2048_ground_truth;
 mod zone_craft_ground_truth;

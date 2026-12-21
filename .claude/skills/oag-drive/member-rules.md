@@ -19,7 +19,7 @@ with it.
 
 ## Safety on a shared machine
 
-- **Display.** Run `oag-game` headless (`--screenshot`, `--dry-run`, `--trace-out`) when you can; `oag-view` too (a probe flag like `--draws` without `--screenshot` still opens a window). Any windowed launch (emulators included) uses this literal prefix inside your own Xvfb: `env -u WAYLAND_DISPLAY WINIT_UNIX_BACKEND=x11 DISPLAY=:9N` (`DISPLAY` alone lets winit pick the inherited Wayland display and put the window on the maintainer's desktop). RADV cannot present on Xvfb, so a windowed `oag-game` there also needs `VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json` (5-7 fps).
+- **Display.** Run `oag-game` headless (`--screenshot`, `--dry-run`, `--trace-out`) when you can; `oag-view` too (a probe flag like `--draws` without `--screenshot` still opens a window). Any windowed launch (emulators included) uses this literal prefix inside your own Xvfb: `env -u WAYLAND_DISPLAY WINIT_UNIX_BACKEND=x11 DISPLAY=:9N` (`DISPLAY` alone lets winit pick the inherited Wayland display and put the window on the maintainer's desktop). RADV cannot present on Xvfb, so a windowed `oag-game` there also needs `VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json` (5-7 fps). **A change to the window's own path checks its simulation by hash** (it proves nothing about the picture; screenshots do that): `--race --hash-at-tick N` in that window against `--race --screenshot --ticks N`, same `--seed` and flags (`docs/tools/oag-game.md`, "Proving the window by hash").
   - Start a bare Xvfb only with `scripts/xvfb-own.sh start :9N <lane>` and stop it only with `scripts/xvfb-own.sh stop :9N <lane>`: it refuses a display whose socket or lock file exists (pick the next free number, tell the lead), records the pid under your scratch dir, and signals only that pid while it is still an Xvfb serving that `:N`. `scripts/xvfb-own.sh status` lists recorded and unrecorded live displays. A harness that starts its own display (`pcsx2-drive.py`, `rpcs3-drive.py`, `ppsspp-start.sh`) is stopped with its own stop command. Never touch `:0`. Stop your displays before you report.
   - **Never kill a display, Xvfb or emulator by guessing ownership** ("looks unused" once killed another member's `:92`). Signal only a pid you started or wrote into your own pid file, after checking `/proc/<pid>/comm` and that it descends from your launch.
   - xwayland-satellite answers any display number and `xdpyinfo` is not installed: stop if a tool says a display you did not start is "already up" (a retry loop relaunching Vita3K onto one preceded the maintainer's desktop session shutting down, 2026-11-18; cause unproven).
@@ -64,11 +64,11 @@ Recipes and tools: `docs/reverse-engineering/emulator-recipes.md`.
 
   ```sh
   scripts/gate-run.sh gate-affected
-  scripts/gate-run.sh test-data-affected 2>&1 \
-    | tee /home/topaxi/projects/OpenAntiGrav/data/scratch/<lane>/test-data.log
   ```
 
-  `scripts/gate-run.sh` is the shared `flock -o` gate lock with the build moved out of it; it sets `OAG_REQUIRE_GAME_DATA=1` for `test-data-affected` and logs every run (`docs/architecture/gate-wall-time.md`). Both gates run every check in full and the tests that link your change (`docs/architecture/affected-gate.md`). **Quote the printed `affected:` selection in your report.** The root `Cargo.toml`, the toolchain or `.cargo/` selects the full suite, and a change to `oag-core` or a simulation crate selects most of it. The lead runs the full pair per merge batch.
+  **Do not run `test-data` or `test-data-affected`: the disc suite is the lead's**, once per merge batch. Run only the ground-truth tests you added or changed, by name, with `OAG_REQUIRE_GAME_DATA=1` and `--run-ignored all`, under the memory cap above, and name them in your report.
+
+  `scripts/gate-run.sh` is the shared `flock -o` gate lock with the build moved out of it; it logs every run (`docs/architecture/gate-wall-time.md`). The gate runs every check in full and the tests that link your change (`docs/architecture/affected-gate.md`). **Quote the printed `affected:` selection in your report.** The root `Cargo.toml`, the toolchain or `.cargo/` selects the full suite, and a change to `oag-core` or a simulation crate selects most of it. The lead runs the full pair per merge batch.
 
   **Which GPU.** The discrete GPU by default; the `gpu-vram` group caps game-spawning tests at 4. A SIGSEGV at exit means a GPU-touching thread outlived `main`: register it with `oag_thread::gpu_workers`, do not switch GPU. Time ceilings are judged on the full-size machine: on a smaller one, a red that is only `check-test-budget` time is green.
 

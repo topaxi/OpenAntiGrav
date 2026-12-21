@@ -16,7 +16,7 @@ use oag_input::Keyboard;
 /// exactly one mapping from a device to a snapshot and the axes are derived in
 /// exactly one place - [`oag_input::Keyboard`]. Deriving them a second time here is
 /// how "left" ends up meaning two different things in two files.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct HeldButtons {
     keyboard: Keyboard,
     /// The script's analog axes for this tick (`stick_x`, `stick_y`, `airbrake_left`,

@@ -408,8 +408,8 @@ impl Race {
                 let age = |spend| self.core.zone_battle_spend_age(slot, spend);
                 oag_hud::zone_battle::models_shown(
                     shown.bar,
-                    age(crate::zone_battle::Spend::Boost),
-                    age(crate::zone_battle::Spend::Absorb),
+                    age(oag_race::zone_battle::ai::Spend::Boost),
+                    age(oag_race::zone_battle::ai::Spend::Absorb),
                     clock,
                 )
             })

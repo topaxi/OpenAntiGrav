@@ -484,8 +484,9 @@ fn only_furys_race_table_authors_the_light_barrier() {
 fn hd_duel_stats_parse_to_the_read_numbers() {
     let Some(image) = hd_image() else { return };
     let blob = hd_entry(&image, "DATA00", "/data/xml/duelstats.xml").expect("DATA00 ships it");
-    let stats = oag_tables::duel_stats::parse(&String::from_utf8_lossy(&blob))
+    let file = oag_tables::duel_stats::parse(&String::from_utf8_lossy(&blob))
         .expect("GamePlayStats present");
+    let stats = file.game_play;
     assert_eq!(stats.max_bar, 3500);
     assert_eq!(stats.score_perfect_zone, 550);
     assert_eq!(stats.score_speed_pad, 325);
@@ -503,4 +504,20 @@ fn hd_duel_stats_parse_to_the_read_numbers() {
     assert_eq!(stats.death_penalty, [5.0; 8]);
     assert_eq!(stats.light_barrier_penalty, [0.0; 8]);
     assert_eq!(stats.respawn_initial_shield, [1.0; 8]);
+    // The three skills differ in the multiplier alone.
+    assert_eq!(file.skills.map(|s| s.bar_multiplier), [0.5, 1.0, 1.5]);
+    for skill in file.skills {
+        assert_eq!((skill.use_bar_min, skill.use_bar_wait), (0.3, 2.0));
+        assert_eq!((skill.attack, skill.absorb), (1.0, 0.4));
+        assert_eq!(skill.clamp_off_after, 7);
+        assert_eq!((skill.clamp_off_chance, skill.clamp_off_for), (0.5, 15.0));
+        assert_eq!(
+            skill.input.map(|row| row.zone)[..7],
+            [20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 0.0]
+        );
+        assert_eq!(
+            (skill.input[5].look_ahead_secs, skill.input[5].turn_mul),
+            (0.4, 0.3)
+        );
+    }
 }

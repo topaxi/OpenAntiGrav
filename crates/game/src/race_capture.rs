@@ -1080,6 +1080,7 @@ pub fn capture(
         race.core.sim.world.tick,
         describe(&race.core.telemetry())
     );
+    println!("{}", crate::devrun::hash_stop::hash_line(&race));
 
     // Both tiers follow their settings, because two captures differing only by
     // one of them are how that tier gets validated - see

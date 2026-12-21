@@ -1077,6 +1077,23 @@ pub(crate) struct DevArgs {
     /// Where `--drive` writes its state, one JSON line per change. Stderr when absent.
     #[arg(long, value_name = "FILE")]
     pub(crate) state_log: Option<std::path::PathBuf>,
+
+    /// In a window (or under `--drive`), step the race to tick `N`, print
+    /// `tick N final_state_hash <hex>` and quit: the same line a `--race --screenshot
+    /// --ticks N` run prints, so the two can be compared.
+    ///
+    /// The race's input then comes from `--hold`, `--press` and `--input-script` as in a
+    /// headless run, not from the devices, and the pre-race flyby is left out. Pass the
+    /// same `--seed` to both runs. No line if the race finishes first. Dev only; see
+    /// docs/tools/oag-game.md, "Proving the window by hash".
+    #[cfg(feature = "dev-cli")]
+    #[arg(
+        long,
+        value_name = "N",
+        value_parser = clap::value_parser!(u32).range(1..),
+        conflicts_with_all = ["screenshot", "dry_run", "trace_out"]
+    )]
+    pub(crate) hash_at_tick: Option<u32>,
 }
 
 impl DevArgs {
@@ -1094,6 +1111,7 @@ impl DevArgs {
             lockstep: self.drive.is_some() || self.drive_file.is_some(),
             lockstep_fraction: None,
             waiting: false,
+            hash_stop: None,
         })
     }
 

@@ -606,7 +606,8 @@ impl App {
             trace: self.trace,
             log_every: self.log_every,
             give: self.give,
-            no_intro: self.no_intro,
+            // A `--hash-at-tick` run's flyby would take input a headless run never gives.
+            no_intro: self.no_intro || self.dev.hash_stop.is_some(),
             original_menu: self.original_menu,
             dev: std::mem::take(&mut self.dev),
             dev_clock: crate::app::session::devrun::Clock::default(),

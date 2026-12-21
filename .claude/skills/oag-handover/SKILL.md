@@ -18,8 +18,8 @@ live session's in-flight work (editing one as "leftovers" once collided). If
 `git log`, `Read`) and check for a live session:
 
 ```sh
-ls -la .claude/worktrees/          # threads already claimed by a worktree
-for p in $(pgrep -f '/opt/claude-code/bin/claude'); do
+git worktree list                   # threads already claimed by a worktree
+for p in $(pgrep -f '^claude|/claude/versions/'); do
   echo "$p: $(readlink /proc/$p/cwd 2>/dev/null)"
 done                                # any other PID with cwd == main checkout?
 ```
