@@ -166,7 +166,7 @@ fn the_ps2_card_carries_a_decoded_backdrop() {
         return;
     };
     let source = image.to_string_lossy().into_owned();
-    let loaded = oag_game::launcher::art::load(std::slice::from_ref(&source));
+    let loaded = oag_game::launcher::art::load(std::slice::from_ref(&source), None);
     assert_eq!(loaded.pictures, [(source.clone(), "title".to_string())]);
 
     let key = oag_game::launcher::cards::picture_key(&source, "title");

@@ -224,7 +224,10 @@ impl LauncherStage {
         if self.art.is_none() && self.wants_art() {
             self.requested = self.launcher.art_sources().map(str::to_string).collect();
             let sources = self.requested.clone();
-            self.art = Some(Task::spawn("launcher-art", move || art::load(&sources)));
+            let proto = self.launcher.proto();
+            self.art = Some(Task::spawn("launcher-art", move || {
+                art::load(&sources, proto)
+            }));
         }
     }
 
@@ -234,6 +237,13 @@ impl LauncherStage {
             return;
         }
         self.picked = self.launcher.update(input, back);
+    }
+
+    /// Tells a prototype screen how far the window reaches beyond the grid.
+    pub(crate) fn set_viewport(&mut self, viewport: (f32, f32, f32, f32)) {
+        let reach = reach(viewport);
+        let art_read = self.art.is_none() && !self.wants_art();
+        self.launcher.set_stage(reach.extra, reach.side, art_read);
     }
 
     /// The same tick's pointer, on the same terms as [`Self::update`].
@@ -256,9 +266,13 @@ impl LauncherStage {
             self.renderer
                 .set_sprites(&gpu.device, &gpu.queue, &self.sheet);
         }
+        self.set_viewport(viewport);
         let mut list = launcher::draw(&self.launcher, &self.sheet);
-        // The chooser's header and footer reach the edges of a window taller than its grid.
-        reach(viewport).appended(&mut list);
+        // The chooser's header and footer reach the edges of a window taller than its grid. A
+        // prototype places itself by the view's `extra` and `side`, so it is left where it drew.
+        if self.launcher.proto_screen().is_none() {
+            reach(viewport).appended(&mut list);
+        }
         self.renderer.render(
             &gpu.device,
             &gpu.queue,

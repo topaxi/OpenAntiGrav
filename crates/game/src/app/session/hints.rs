@@ -94,7 +94,11 @@ impl super::Session {
                     crate::launcher::hints(&stage.launcher)
                         .into_iter()
                         .map(|mut hint| {
-                            hint.rect = crate::app::launcher_stage::reach(picture).moved(hint.rect);
+                            // A prototype's layout already reaches the window's edges.
+                            if stage.launcher.proto_screen().is_none() {
+                                let reach = crate::app::launcher_stage::reach(picture);
+                                hint.rect = reach.moved(hint.rect);
+                            }
                             hint
                         })
                         .collect(),

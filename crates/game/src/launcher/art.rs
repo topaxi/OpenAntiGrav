@@ -5,6 +5,7 @@ use oag_hud::sprite::{DecodedImage, Sheet};
 use oag_source::art::{Art, Picture};
 
 use super::cards::{DISC_KEY, logo_key, picture_key};
+use super::proto::{Proto, luma_key};
 
 /// The widest a picture is kept. A card is at most about 600 pixels across on a
 /// 1080p screen; the 1920-wide ones are averaged down so the sheet's bilinear
@@ -28,14 +29,18 @@ pub struct Loaded {
 /// Reads every source's art and builds the sheet. Files and decoding: call it
 /// from a worker.
 #[must_use]
-pub fn load(sources: &[String]) -> Loaded {
-    load_with(sources, |source| {
+pub fn load(sources: &[String], proto: Option<Proto>) -> Loaded {
+    load_with(sources, proto, |source| {
         oag_source::art::read(source, super::backdrop::decode)
     })
 }
 
 /// [`load`] with the reader handed in.
-pub fn load_with(sources: &[String], read: impl Fn(&str) -> Option<Art>) -> Loaded {
+pub fn load_with(
+    sources: &[String],
+    proto: Option<Proto>,
+    read: impl Fn(&str) -> Option<Art>,
+) -> Loaded {
     let mut pictures = Vec::new();
     let mut images = Vec::new();
     for source in sources {
@@ -43,10 +48,12 @@ pub fn load_with(sources: &[String], read: impl Fn(&str) -> Option<Art>) -> Load
             continue;
         };
         pictures.push((source.clone(), art.name.to_string()));
-        images.push(decoded(
-            picture_key(source, art.name),
-            downscale(art.picture, ART_WIDTH),
-        ));
+        let key = picture_key(source, art.name);
+        let picture = downscale(art.picture, ART_WIDTH);
+        if proto.is_some() {
+            images.push(decoded(luma_key(&key), luma_mask(&picture)));
+        }
+        images.push(decoded(key, picture));
         if let Some(logo) = art.logo {
             images.push(decoded(
                 logo_key(source, art.name),
@@ -55,12 +62,32 @@ pub fn load_with(sources: &[String], read: impl Fn(&str) -> Option<Art>) -> Load
         }
     }
     images.extend(disc());
+    images.extend(proto.into_iter().flat_map(Proto::artwork));
     let mut report = Vec::new();
     let sheet = Sheet::build_with(&[], images, &mut report);
     for line in report {
         log::debug!("launcher art: {line}");
     }
     Loaded { pictures, sheet }
+}
+
+/// White, with the picture's luminance as its alpha.
+fn luma_mask(picture: &Picture) -> Picture {
+    let rgba = picture
+        .rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .flat_map(|p| {
+            let luma = (u32::from(p[0]) * 54 + u32::from(p[1]) * 183 + u32::from(p[2]) * 19) >> 8;
+            [255, 255, 255, (luma * u32::from(p[3]) / 255) as u8]
+        })
+        .collect();
+    Picture {
+        width: picture.width,
+        height: picture.height,
+        rgba,
+    }
 }
 
 fn decoded(src: String, picture: Picture) -> DecodedImage {

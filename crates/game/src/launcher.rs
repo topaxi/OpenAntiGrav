@@ -57,6 +57,7 @@ pub mod art;
 pub(crate) mod backdrop;
 pub mod cards;
 pub mod package;
+pub mod proto;
 pub mod steam;
 
 /// One disc image the chooser offers.
@@ -439,6 +440,15 @@ impl Launcher {
     /// and for the same reason: one press is one press whichever device saw it,
     /// and a held key must not walk the list.
     pub fn update(&mut self, input: &mut Input, back: Button) -> Option<String> {
+        if let Some(cards) = &mut self.cards {
+            cards.clock.step();
+        }
+        let picked = self.update_screen(input, back);
+        self.follow_clock();
+        picked
+    }
+
+    fn update_screen(&mut self, input: &mut Input, back: Button) -> Option<String> {
         if self.add_screen() {
             return self.update_add(input, back);
         }
@@ -486,6 +496,12 @@ impl Launcher {
     /// the d-pad refuses to. The rows are tested where [`draw_list`] puts
     /// them: [`row_at`] is the one place that arithmetic is written.
     pub fn pointer(&mut self, pointer: &oag_ui::pointer::Pointer) -> Option<String> {
+        let picked = self.pointer_screen(pointer);
+        self.follow_clock();
+        picked
+    }
+
+    fn pointer_screen(&mut self, pointer: &oag_ui::pointer::Pointer) -> Option<String> {
         if pointer.is_idle() {
             return None;
         }
@@ -634,7 +650,7 @@ pub fn draw_list(launcher: &Launcher) -> Vec<Draw> {
 /// one run, `[launcher] style = "list"` for every run.
 #[must_use]
 pub fn wants_cards(list_flag: bool, style: crate::settings::launcher::LauncherStyle) -> bool {
-    !list_flag && style == crate::settings::launcher::LauncherStyle::Cards
+    !list_flag && style != crate::settings::launcher::LauncherStyle::List
 }
 
 /// What the stage draws: the cards, or [`draw_list`]'s list. `sheet` is the one
@@ -644,6 +660,9 @@ pub fn wants_cards(list_flag: bool, style: crate::settings::launcher::LauncherSt
 pub fn draw(launcher: &Launcher, sheet: &oag_hud::sprite::Sheet) -> Vec<Draw> {
     if launcher.add_screen() {
         return draw_list(launcher);
+    }
+    if let Some(out) = proto::draw(launcher, sheet) {
+        return out;
     }
     if launcher.is_cards() && launcher.notice().is_none() {
         // Under the heading: the foot of the screen is the captions'.
@@ -864,23 +883,36 @@ pub fn hints(launcher: &Launcher) -> Vec<Hint> {
     let steam = launcher
         .steam_hint()
         .filter(|_| !launcher.steam_message_shown());
-    let mut lines = vec![Line {
-        entries: &entries,
-        x: MARGIN,
-        y: SCREEN.1 - 20.0,
-        align: Align::Left,
-        height: HINT_HEIGHT,
-    }];
-    if let Some(steam) = &steam {
-        lines.push(Line {
-            entries: steam,
-            x: SCREEN.0 - MARGIN,
-            y: 24.0,
-            align: Align::Right,
-            height: HINT_HEIGHT,
-        });
-    }
-    oag_ui::hints::legend(oag_ui::font::builtin(), 1.0, &lines)
+    let place = |x, y, align, scale| proto::HintLine { x, y, align, scale };
+    let (footer, offer) = match launcher.proto_screen() {
+        Some((_, _, layout)) => (layout.footer, layout.steam),
+        None => (
+            place(MARGIN, SCREEN.1 - 20.0, Align::Left, 1.0),
+            place(SCREEN.0 - MARGIN, 24.0, Align::Right, 1.0),
+        ),
+    };
+    let lines = [
+        (Some(entries.as_slice()), footer),
+        (steam.as_deref(), offer),
+    ];
+    lines
+        .into_iter()
+        .filter_map(|(entries, at)| {
+            let line = Line {
+                entries: entries?,
+                x: at.x,
+                y: at.y,
+                align: at.align,
+                height: HINT_HEIGHT * at.scale,
+            };
+            Some(oag_ui::hints::legend(
+                oag_ui::font::builtin(),
+                at.scale,
+                &[line],
+            ))
+        })
+        .flatten()
+        .collect()
 }
 
 #[cfg(test)]
