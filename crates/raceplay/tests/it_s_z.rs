@@ -78,6 +78,7 @@ mod weather_splash_ground_truth;
 mod window_flyby_ground_truth;
 mod zone_announcer_ground_truth;
 mod zone_battle_ground_truth;
+mod zone_class_2048_ground_truth;
 mod zone_craft_ground_truth;
 mod zone_fallback_ground_truth;
 mod zone_grade_ground_truth;

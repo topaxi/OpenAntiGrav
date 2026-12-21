@@ -327,7 +327,29 @@ zone is reached and whose class line is not `BLANKEVENT` (`Z_C_Class` to `Z_MX`)
 `Ship_Gear_up_PirProto`, and calls slot `0x84` on the Zone craft (80). Those zones are 2, 9, 17, 33,
 40, 45, 50, 55, 60, 65, 70, 75, 80, 85 and 90, the boundaries of the stage ladder, so the word is
 `1.5^(changes so far)`, clamped to `-1..1` (`FUN_81352dac`): from zone 33 a full lean bends the pair
-all twelve semitones. The one-shot and the class line are not posted by this port at a class change.
+all twelve semitones.
+
+### The class step's two sounds
+
+2026-12-21, static reading of `GameModeZoneRace_Update`. **Confidence 85** (the calls and the table are
+read, nothing heard or captured from a running 2048). Wired (`oag_2048::race::ZONE_CLASS_ANNOUNCER`,
+`zone_class_2048_ground_truth`).
+
+- On the update that reaches a class record: `SpeechManager_Post` (`0x812678c0`) queues the class line
+  (priority 1, speech bank `DAT_818c4df4`, `speech_zone_NGP.bnk` on a base circuit), then
+  `Sound_PlayByName` posts `Ship_Gear_up_PirProto` out of the ship bank (`DAT_818c4de0`,
+  `Ship_NGP_Zone.bnk`), with no emitter, then the pair's bend rises.
+- Lines are streamed (`Bank::parse_streams`, `WOVO_MR_*.at9`) and open on a `0x1a` 0, passed as adding no
+  wait (inherited from HD's handler, not read on the Vita).
+- **The milestone line is one zone later than the class line** on the same table: `zone_5` sits at zone 6,
+  `zone_40` at 41, so the two never share an update.
+- Chosen: the base-circuit bank also plays on a pack circuit (the original reads `DLC1/speech_zone.bnk`
+  there), and the original's speech queue is not modelled.
+- Not wired: the `zone_N` milestone lines. This port's milestone loader refuses the streamed bank
+  (silent), and it posts at zone `N` where the table posts at `N + 1`.
+- Omega: **checked, applies, not wired**. Its executable holds `Z_C_Class` and `Ship_Gear_up_PirProto`;
+  the function that posts the class line is unread, and the one-shot is known there only from the countdown
+  ([wwise-cues.md](../ps4-omega-eu/wwise-cues.md)).
 
 **The lean law is the team box's.** `ShipZone_Update` calls the pair first and then `Craft_Update_q`
 (`0x812cb4da`), which updates the lean (`Ship_UpdateLean`) and calls vtable slot `0xcc`, which the

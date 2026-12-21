@@ -200,6 +200,15 @@ impl ZoneAnnouncer {
 /// on the [`ZoneStages::stage_for`] edge the HUD text and colour grade already
 /// key off, so all three cannot disagree about when a class changed.
 ///
+/// # Wipeout 2048
+///
+/// `GameModeZoneRace_Update` posts the class line and then the one-shot on the
+/// same update (`docs/ghidra/functions/vita-2048-eu-v104/gearbox.md`, "The Zone
+/// pair"), from a table whose class records sit on [`ZoneStages`]'s own
+/// boundaries. Its `classes[0]` is stage `1`'s `Z_D_Class`, which the table
+/// never posts. The lines are streamed ([`Self::streams`]) and the tone is
+/// `Ship_Gear_up_PirProto`.
+///
 /// **Not this ladder's tone:** `ZONEBAR_TRANS` and `ZONEADVANCE` belong to
 /// Zone Battle's `Zone_UpdateCraftClass` and never play in plain Zone
 /// (confidence 80).
@@ -207,7 +216,7 @@ impl ZoneAnnouncer {
 pub struct ZoneClassAnnouncer {
     /// `Data\Sound\speech_zone.bnk` on HD/Fury, the bank a Zone race has loaded.
     pub bank: &'static str,
-    /// The fourteen cue names, in [`ZoneStages`]'s own stage order:
+    /// The cue names, in [`ZoneStages`]'s own stage order:
     /// `classes[0]` is stage `1`'s cue, not stage `0`'s - HD's speech bank
     /// names no cue for `Start` at all.
     pub classes: &'static [&'static str],
@@ -215,6 +224,20 @@ pub struct ZoneClassAnnouncer {
     pub tick: SequenceTick,
     /// The tone played with every class step. `None` where unread.
     pub tone: Option<ZoneClassTone>,
+    /// Where the lines' files are, for a bank whose key-ons name ATRAC9 streams
+    /// rather than holding waveforms (2048's). `None` for a bank of waveforms.
+    pub streams: Option<ZoneLineStreams>,
+}
+
+/// The streamed files behind a class-line bank, as
+/// [`StreamedSpeech`](crate::StreamedSpeech) keeps them for pickups.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ZoneLineStreams {
+    /// The folder holding one folder per language, each named by the language's
+    /// English name.
+    pub folder: &'static str,
+    /// The folder used when the player's language has none.
+    pub fallback_language: &'static str,
 }
 
 /// The non-verbal cue a Zone class step plays beside its voice line.
