@@ -242,6 +242,25 @@ roll's arm; a campaign cell's target is its `NitroElim*` number for the rung (th
 heads a `NitroBattle` cell `TARGET 15 (SKILLED)`); the BOOST/ABSORB bar's halves grow out from
 the middle and the board's per-row bars are the zone over the target.
 
+**The Zone look (2026-12-21):** the race loads Zone's grade and stage art
+(`load/environment.rs::zone_grade`, `Mode::Zone | Mode::ZoneBattle`) and steps the stage off the
+player's boost counter (`ZoneGrade::follow_boosts`, from `ZoneBattle::stage` and the boost's
+tick): [zone-palette-select.md](zone-palette-select.md), section 2, and
+[zone-effectsettings-loader.md](zone-effectsettings-loader.md), "a tenth pass". Checked by
+`check_zone_look` (stage 1 at the start, stage 2 blending in after a full-bar boost). Against
+2048: its fallback loader picks Zone's file for every mode but `0xe`
+([zone-environment-fallback.md](../vita-2048-eu-v104/zone-environment-fallback.md)), so mode 13
+takes Zone's there too: **checked, applies**, and the same wiring runs on the 2048 and Omega
+loads, which have a Zone grade, with 2048's wrap to 1. Omega's own stage source for mode 13 is
+not read: **not checkable** here without its `Environment_UpdateStageBlend`, named open on the
+Zone Battle thread.
+
+**The `ZONE TARGET` row (2026-12-21):** the steps of the Racebox's `NitroTarget` slider
+(`racebox_definition.xml`, 15 to 55 by 5), opening on 30 (HD authors no `default`, Omega
+`default="30"`); `oag_title::zone_battle::ZoneBattle::target_slider`. **Ported** to Omega (its
+own file, `the_target_row_offers_the_steps_of_omegas_own_eliminations_slider`); 2048 has no
+Racebox for the mode (its Zone Battle is a campaign cell): **checked, differs**.
+
 **2048 and Omega:** both resolve every file the mode loads (`DuelStats.xml`, the Zone Battle
 handling file, the two barrier models, the race table's `LightBarrier` block) and load a race
 (`a_2048_zone_battle_loads_the_fury_packs_files`, `an_omega_zone_battle_loads_its_own_files`):

@@ -2018,6 +2018,20 @@ disc's `DuelStats.xml`, parsed (`oag_tables::duel_stats`).
   live target ends the race; the board ranks by zone, then perfect zones. A campaign cell's
   medal is the place.
 
+- The race wears Zone's stage render (2026-12-21): `Environment_LoadRaceScene` raises the Zone
+  effects flag for modes 6, 13, 14 and 21 and only Detonator loads a file of its own
+  ([zone-palette-select.md](../ghidra/functions/ps3-hdfury-eu/zone-palette-select.md), section 2,
+  88), so Zone Battle takes `ZoneMode.effectSettings`, its grade and its stage art.
+  `Environment_UpdateStageBlend` reads mode 13's stage off the player's boost counter
+  (`rm+0x2dfc`, [zone-effectsettings-loader.md](../ghidra/functions/ps3-hdfury-eu/zone-effectsettings-loader.md),
+  "a tenth pass", 85), which starts at 1 and steps on each boost: `ZoneGrade::follow_boosts`
+  shows that stage and blends in from the boost's tick, as a Zone stage blends in from its
+  zone's start.
+- The RACE page's `ZONE TARGET` row (2026-12-21) steps the disc's own `NitroTarget` slider (15
+  to 55 by 5 on HD and Omega) and opens on 30; it is live in Zone Battle alone, as the
+  original's Racebox has it (frame 00 of the reference walk). A title with no Racebox for the
+  mode (2048, whose Zone Battle is a campaign cell) has the row dropped.
+
 The HUD is the disc's `Duel_HUD.xml` (zone counter, target board, BOOST/ABSORB bar,
 `oag_hud::zone_battle`). What is chosen rather than read (the drop point, the AI's spends, the
 bar's fill shape) is listed on the evidence page, "What this engine runs". Tests:
