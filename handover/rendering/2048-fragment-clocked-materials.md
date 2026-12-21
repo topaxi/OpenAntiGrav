@@ -12,10 +12,9 @@ clocks"). These are not.
 
 ## Open
 
-- **`mageffect08`** (115 submeshes, plus `_floor` 4 and `_modded` 3): the program samples the wave at
-  `uv * UVScale + time` and dodges the emissive picture by it, squared. That is HD's magstrip wave
-  (`rcs::mag_wave`, same parameter and sampler hashes, `Wave` = `0x85c9fd48`); the 2048 squaring
-  and the psp2 texture bindings need checking. Confidence 70 on the shape, one program read.
+- `mageffect*` is wired (`docs/formats/2048-material-params.md`, "The magstrip wave"). Omega's
+  compile differs (a `0.75 * e` floor, no squaring) and is not wired; its
+  `Mageffect08_Displacement*` variants are unread.
 - **`fc08_effects_crowd`** (98): fragment program not read (`lodScale`, `noiseScale`, atlas and noise).
 - **`scanlinebillboard*`** (70): fragment program not read; HD's holographic billboard path carries
   `ScanlineRate` and `SmokeRate` under the same names.
@@ -29,5 +28,4 @@ clocks"). These are not.
 
 ## Next Steps
 
-1. Wire `mageffect08` through `mag_wave` (about an hour).
-2. Read the crowd and billboard fragment programs.
+1. Read the crowd and billboard fragment programs.
