@@ -12,6 +12,7 @@ use oag_gameplay::PlayerInputs;
 
 use crate::event::Event;
 use crate::file::Replay;
+use crate::times::Times;
 
 /// Where a replay stopped reproducing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -49,6 +50,13 @@ impl<'a> Verifier<'a> {
             });
         }
         Ok(Self { replay, tick: 0 })
+    }
+
+    /// Whether the recording's start and end time fit its length. Beside the desync check, and
+    /// it stops nothing.
+    #[must_use]
+    pub fn times(&self) -> Times {
+        self.replay.header.check_times(self.replay.ticks())
     }
 
     /// The inputs for the next tick, or `None` once the recording is spent.

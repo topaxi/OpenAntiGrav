@@ -12,6 +12,7 @@ use super::*;
 use crate::event::{Event, Kind};
 use crate::header::{Fork, GhostInfo, Setup};
 use crate::pose::Pose;
+use crate::times::{Fault, Times};
 use crate::{Recorder, Verifier};
 
 /// A craft on a line: the stick moves it, cross spends a random boost.
@@ -544,4 +545,54 @@ fn a_pose_track_longer_than_the_recording_is_refused() {
         Replay::from_bytes(&replay.to_bytes()),
         Err(ReadError::Inconsistent(_))
     ));
+}
+
+/// A recording of `ticks` ticks whose header says it ran `span_ms`.
+fn timed(ticks: u32, span_ms: u64) -> Replay {
+    let mut replay = record(ticks);
+    replay.header.started_unix_ms = Some(1_800_000_000_000);
+    replay.header.ended_unix_ms = Some(1_800_000_000_000 + span_ms);
+    replay
+}
+
+#[test]
+fn the_start_and_end_time_round_trip_and_the_read_checks_them() {
+    let replay = timed(3_600, 60_000);
+    let read = Replay::read(&replay.to_bytes()).expect("reads");
+    assert_eq!(read.replay, replay);
+    assert_eq!(read.times, Times::Agrees);
+}
+
+#[test]
+fn a_file_with_no_times_reads_and_says_it_has_none() {
+    let bytes = record(600).to_bytes();
+    assert!(!String::from_utf8_lossy(&bytes).contains("unix_ms"));
+    let read = Replay::read(&bytes).expect("reads");
+    assert_eq!(read.times, Times::Absent);
+}
+
+#[test]
+fn a_read_flags_times_that_do_not_fit_the_recorded_ticks_and_still_reads() {
+    let long = Replay::read(&timed(3_600, 600_000).to_bytes()).expect("reads");
+    assert!(
+        matches!(long.times, Times::Disagrees(Fault::Length { .. })),
+        "{:?}",
+        long.times
+    );
+    let checked = Verifier::new(&long.replay, long.replay.initial_hash).expect("it still plays");
+    assert_eq!(checked.times(), long.times);
+    let mut backwards = timed(3_600, 60_000);
+    backwards.header.ended_unix_ms = Some(1);
+    let backwards = Replay::read(&backwards.to_bytes()).expect("reads");
+    assert_eq!(backwards.times, Times::Disagrees(Fault::EndsBeforeStart));
+}
+
+#[test]
+fn a_cut_recording_drops_the_whole_runs_times() {
+    let mut replay = timed(3_600, 60_000);
+    replay.header.stopped_ms = 5;
+    replay.truncate(1_200);
+    assert_eq!(replay.header.started_unix_ms, None);
+    assert_eq!(replay.header.ended_unix_ms, None);
+    assert_eq!(replay.header.stopped_ms, 0);
 }

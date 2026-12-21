@@ -20,10 +20,11 @@ use std::sync::Mutex;
 
 use anyhow::{Context, Result};
 use log::debug;
-use oag_replay::{Header, ReadError, Replay};
+use oag_replay::{Header, ReadError, Replay, Times};
 
 pub use crate::ghosts::EXTENSION;
 
+pub mod clock;
 pub mod page;
 
 /// The directory under the user's data directory replays are kept in.
@@ -263,7 +264,15 @@ pub fn read_in(path: &Path) -> std::result::Result<Replay, String> {
     oag_thread::frame::note_read("file read", format_args!("{}", path.display()));
     std::fs::read(path)
         .map_err(|e| e.to_string())
-        .and_then(|bytes| Replay::from_bytes(&bytes).map_err(|e| e.to_string()))
+        .and_then(|bytes| Replay::read(&bytes).map_err(|e| e.to_string()))
+        .map(|read| {
+            match read.times {
+                Times::Agrees => {}
+                Times::Absent => debug!("replays: {} carries no times", path.display()),
+                Times::Disagrees(why) => debug!("replays: {}: {why}", path.display()),
+            }
+            read.replay
+        })
 }
 
 /// The files of one folder, with sizes and the ages their names carry, oldest first. The head

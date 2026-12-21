@@ -290,3 +290,27 @@ fn ordinals_follow_the_english_rule() {
         ]
     );
 }
+
+#[test]
+fn a_row_and_its_date_line_use_the_headers_start_time_over_the_names() {
+    let mut header = header("single_race");
+    // 2026-11-07 20:47:19 UTC, five minutes before the name's time.
+    header.started_unix_ms = Some(1_794_084_439_000);
+    header.ended_unix_ms = Some(1_794_084_739_000);
+    let listed = entry(
+        "a.oagr",
+        Folder::Auto,
+        Head::Read(Box::new(header)),
+        1_794_084_739,
+    );
+    with(&BTreeMap::new(), |cx| {
+        assert_eq!(choice(&listed, cx).label, "07 20:47");
+        let lines = lines(&listed, cx);
+        assert!(
+            lines
+                .iter()
+                .any(|(_, value)| value == "2026-11-07 20:47 UTC"),
+            "{lines:?}"
+        );
+    });
+}

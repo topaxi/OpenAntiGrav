@@ -105,6 +105,10 @@ impl Race {
             .collect();
         header.tick_rate = TickRate::DEFAULT.hz();
         header.setup = self.replay.request.clone();
+        // A header copied from another recording brings that run's times with it.
+        header.started_unix_ms = None;
+        header.ended_unix_ms = None;
+        header.stopped_ms = 0;
         header.active_mods = self.replay.active_mods.clone();
         header.race_mods = self.replay.race_mods.clone();
         let recorder = Recorder::new(header, self.core.sim.state_hash());
@@ -146,6 +150,15 @@ impl Race {
     #[must_use]
     pub fn active_mods(&self) -> &[oag_replay::ActiveMod] {
         &self.replay.active_mods
+    }
+
+    /// How many ticks the recording holds, if there is one, without copying it.
+    #[must_use]
+    pub fn recorded_ticks(&self) -> Option<u64> {
+        self.replay
+            .recording
+            .as_ref()
+            .map(|recording| recording.recorder.ticks())
     }
 
     /// Whether this race is being recorded.

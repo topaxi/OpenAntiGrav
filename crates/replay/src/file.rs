@@ -12,6 +12,9 @@
 //!   END_  u64: FNV-1a over every byte before this chunk
 //! ```
 //!
+//! `HEAD` carries the recording's start and end time, which [`Replay::read`] checks against its
+//! length ([`Read::times`]).
+//!
 //! All integers little-endian. **A chunk this version does not know is
 //! skipped**, which is how a later version adds a section without making an
 //! older build refuse the whole file. The trailing checksum is there for the
@@ -26,6 +29,7 @@ use crate::codec::{Truncated, decode_inputs, encode_inputs, put_varint};
 use crate::event::Event;
 use crate::header::{Header, SCHEMA_KIND, SCHEMA_MAJOR};
 use crate::pose::GhostLap;
+use crate::times::Times;
 use crate::track::PoseTrack;
 use oag_bytes::Reader;
 
@@ -105,6 +109,9 @@ pub struct Read {
     /// Whether the header carried its `toml-schema` line. A file written before the line existed
     /// loads without it; the caller logs that at `debug`, nobody edits a machine-written chunk.
     pub schema_header: bool,
+    /// Whether the header's start and end time fit the recorded ticks. Informational: the file
+    /// reads and plays whatever it says.
+    pub times: Times,
 }
 
 impl Replay {
@@ -153,6 +160,10 @@ impl Replay {
         let hashes = usize::try_from(ticks / interval).unwrap_or(usize::MAX);
         self.hashes.truncate(hashes);
         self.events.retain(|event| event.tick < ticks);
+        // The start and end time are the whole run's, not the cut's.
+        self.header.started_unix_ms = None;
+        self.header.ended_unix_ms = None;
+        self.header.stopped_ms = 0;
         self.pose_track = self.pose_track.take().map(|track| track.truncated(ticks));
     }
 
@@ -328,9 +339,11 @@ impl Replay {
             events,
         };
         replay.check()?;
+        let times = replay.header.check_times(replay.ticks());
         Ok(Read {
             replay,
             schema_header,
+            times,
         })
     }
 

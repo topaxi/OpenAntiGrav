@@ -42,10 +42,24 @@ impl RaceStage {
     pub(crate) fn arm_auto_replay(&mut self) {
         self.race.start_recording(self.replay_header.clone());
         self.auto_replay = self.race.recording();
+        self.recording_clock = Default::default();
         debug!(
             "replays: recording this race for the REPLAYS page: {}",
             self.auto_replay
         );
+    }
+
+    /// Notes how far the recording has got, for its start and end time. Once a frame.
+    pub(crate) fn observe_recording(&mut self) {
+        if self.auto_replay
+            && let Some(ticks) = self.race.recorded_ticks()
+        {
+            self.recording_clock.observe(
+                crate::replays::clock::now_ms(),
+                ticks,
+                self.replay_header.tick_rate,
+            );
+        }
     }
 
     /// Adds who flies the opponents to the header a recording of this race is filed under: the
@@ -67,10 +81,12 @@ impl RaceStage {
     }
 
     /// The file this race leaves behind, if it is armed and long enough to be worth one.
-    fn finished_recording(&self) -> Option<oag_replay::Replay> {
+    fn finished_recording(&mut self) -> Option<oag_replay::Replay> {
         if !self.auto_replay {
             return None;
         }
+        // Ticks run since the last frame's look, when the stage is left the same frame.
+        self.observe_recording();
         let mut replay = self.race.recorded()?;
         let ticks = replay.ticks();
         if ticks < MIN_TICKS {
@@ -78,6 +94,7 @@ impl RaceStage {
             return None;
         }
         replay.header.ticks = ticks;
+        self.recording_clock.stamp(&mut replay.header);
         replay.header.finish =
             self.race
                 .core
@@ -96,9 +113,7 @@ impl RaceStage {
         let replay = std::sync::Arc::new(self.finished_recording()?);
         self.auto_replay = false;
         let root = crate::replays::dir()?;
-        let unix = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |since| since.as_secs());
+        let unix = crate::replays::clock::now_ms() / 1_000;
         let path = crate::replays::keep_in_background(
             root,
             &self.result_key.title,

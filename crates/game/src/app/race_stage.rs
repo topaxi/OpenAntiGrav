@@ -193,6 +193,8 @@ pub(crate) struct RaceStage {
     /// Whether this race is recorded for the REPLAYS page and not yet written
     /// ([`Self::arm_auto_replay`]).
     pub(crate) auto_replay: bool,
+    /// The recording's start, last tick and stopped time ([`Self::observe_recording`]).
+    pub(crate) recording_clock: crate::replays::clock::RecordingClock,
     /// The file [`Self::write_auto_replay`] wrote, kept for a finished race to be watched again.
     pub(crate) recorded: Option<auto_replay::Recorded>,
     /// Whether this race is a recording being watched: it is never parked behind the menus, and
