@@ -1322,23 +1322,35 @@ piece shows 178 ticks before the release (180 is what ours runs), the loop is **
 ticks, which fits the race manager's 86-tick pre-lap window ours already applies to this board (hypothesis, 60; ours not rendered beside it). Zone Battle's board is three chevrons between side triangles, first seen 139 to 145 ticks
 before the release, and it too stays after GO (wired, see below). Omega and 2048: not measured live (HD only).
 
+**Per title (2026-10-12).** **2048:** checked, applies, not wired - its `base/PSP2/data.psarc` ships a
+`321Go_Zone.vex` (8,448 bytes, not HD's 8,368) but 2048 draws no card and no manifest names it. **Omega:** checked,
+applies, not wired (corrected 2026-10-13: this said "not checkable, no extracted copy of its archives",
+and the copy was there) - `data00.psarc` ships `Data/billboards/HD_Adverts/321Go/321Go_Zone.vex`
+(8,448 bytes), `321Go_StartFinish.vex` (13,584), `321Go_HD_Detonator.vex` (11,392) and
+`321Go_HD_Zone_Battle.vex` (9,744), each byte-identical to the 2048 copy (MD5 compared), and the
+binary names them in its mode table (`ps4-omega-eu/billboards.md`); no PS4 capture path exists to
+say which a mode loads. **Pulse:** differs - one gantry file, no chooser.
+
 ## Wipeout HD: the Zone Battle board (2026-12-21)
 
 A Zone Battle race (`GetMode()` 13) shows `321Go_HD_Zone_Battle.vex` on slot 8: three chevrons between side triangles. It ships in `DATA00.PSARC`
 alone (10,304 bytes; `DATA01` to `DATA06` have no entry at that path), so there is no copy to choose.
 
-**The lead is the Zone and Detonator one, 180 ticks, and the capture's onset follows from the asset.** The translation keys of its chevron pieces
-(`polySurface3` 35 to 40, `polySurface2` and `polySurface4` resting off screen until key 32, then moving to 40) put the first visible motion about 32 to
-40 frames into the timeline, so with frame 0 on tick 93 (release on 273) the first chevron shows 141 to 148 ticks out; the capture reads 139 to 145
-(`rpcs3-capture.md`, "A third look", confidence 85). `SPZoneBattle_Update` calls `RaceManager_Update`
-([zone-battle-rules.md](../ghidra/functions/ps3-hdfury-eu/zone-battle-rules.md)), so the race manager's windows apply to the node as to the others
-(read, confidence 85). The board's loop period after GO is not measured; ours runs the asset's own clock inside those windows. The Zone grade is
-switched off for the card's quad as on the Zone board (chosen, not measured).
+**The lead is the Zone and Detonator one, 180 ticks, and the capture's onset follows from the asset.** `polySurface3` keys at 35 to 40,
+`polySurface2` and `polySurface4` rest off panel through key 35 and move from 36, so with frame 0 on tick 93 (release on 273) the first chevron shows
+about 142 to 144 ticks out; the capture reads 139 to 145 (`rpcs3-capture.md`, "A third look", confidence 85).
+
+**The clock is the race manager's windows, not a free run.** `SPZoneBattle_Update` calls `RaceManager_Update`
+([zone-battle-rules.md](../ghidra/functions/ps3-hdfury-eu/zone-battle-rules.md)), so the windows act on slot 8 as for the other boards (read,
+confidence 85), and after GO the node is held in `[3.83, 5.25)` on an 86-tick loop. The asset authors no `LoopEnd` (every node reads 6000 s) and
+its last key is near frame 500, so a free run would freeze the board a few seconds after GO, while the capture's side triangles keep flashing.
+The original's loop period is unmeasured, and our after-crossing window (`[6.017, 9.3)`, the race has no lap count) is not compared: the capture
+held the craft on the grid. The Zone grade is switched off for the card's quad as on the Zone board (chosen, not measured).
 
 **Picture check** (Talon's Junction, Feisar, `--no-hud`, 1920x1080, `--mode zone_battle`), against frames 49 to 51: nothing on the board at tick 129, the
-first chevron at 131 (142 before release), two chevrons and a left triangle by 213, both side triangles at 243 to 255, all three chevrons at the release
-and after it (ticks 285 to 333 and 393). Not compared by colour. Our after-crossing window (`[6.017, 9.3)`, the race has no lap count) is not rendered
-against the original: the capture held the craft on the grid.
+first chevron at 131 (142 before release), two chevrons and a left triangle by 213, both side triangles at 243 to 272, all three chevrons at the release
+and after it (ticks 285 to 393). After GO the film's side triangles are faint blips, mostly on the right; ours shows a faint right-hand shade near
+ticks 359 to 366 (once per loop) and none at 276 to 353. Compared by eye, not quantified, not by colour.
 
 ```sh
 oag-game data/images/hdfury-ps3-eu-dec.iso --race --mode zone_battle --track /data/environments/talons_junction/track.vex \
@@ -1350,16 +1362,8 @@ last translation key on every animated node; 2048's copy is byte-identical to Om
 screenshot at tick 273). Their rows keep 210 ticks and no lap windows (chosen, their own code unread), so their first chevron shows about 30 ticks
 earlier than HD's. Not measured live on either.
 
-**Detonator** (`Mode::Detonator`, `321go_hd_detonator.vex`) is wired on the same rule.
-
-**Per title (2026-10-12).** **2048:** checked, applies, not wired - its `base/PSP2/data.psarc` ships a
-`321Go_Zone.vex` (8,448 bytes, not HD's 8,368) but 2048 draws no card and no manifest names it. **Omega:** checked,
-applies, not wired (corrected 2026-10-13: this said "not checkable, no extracted copy of its archives",
-and the copy was there) - `data00.psarc` ships `Data/billboards/HD_Adverts/321Go/321Go_Zone.vex`
-(8,448 bytes), `321Go_StartFinish.vex` (13,584), `321Go_HD_Detonator.vex` (11,392) and
-`321Go_HD_Zone_Battle.vex` (9,744), each byte-identical to the 2048 copy (MD5 compared), and the
-binary names them in its mode table (`ps4-omega-eu/billboards.md`); no PS4 capture path exists to
-say which a mode loads. **Pulse:** differs - one gantry file, no chooser.
+**Detonator** (`Mode::Detonator`, `321go_hd_detonator.vex`) is wired on the same rule; `DATA00`'s `321Go_Zone.vex` already references
+`detonator_scroll.gtf`, so some of the Detonator board's art is on the disc under another file's name.
 
 ## Wipeout 2048: eight files plus `fx350`, two reached by any of 26 manifests, a third countdown mechanism
 
