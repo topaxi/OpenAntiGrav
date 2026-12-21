@@ -283,3 +283,7 @@ Steam Deck and the S24 (ADR, decision 4). Numbers in brackets are confidence.
 6. ~~**4, size L (45), medium (50).**~~ Landed (2026-12-21), see "4 landed" below.
 
 Steps 5 to 8 of the ADR get no lane until a second backend has a named milestone.
+
+Next: [ADR-0129](../../docs/architecture/adr/0129-adr-0123-step-5-the-frame-as-data-with-stereo-3d.md)
+proposes step 5 with stereo 3D as its milestone (lanes 5a to 5e). **Proposed**: no lane until the
+maintainer accepts it.
