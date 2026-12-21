@@ -27,6 +27,7 @@ pub(crate) fn is_render_bench() -> bool {
 }
 mod shot;
 pub mod spectrum;
+mod stereo;
 pub mod tick;
 use tick::advance_one_tick;
 
@@ -800,7 +801,7 @@ pub fn capture(
 
     oag_assets::load_trace::end_phase();
     oag_assets::load_trace::finish();
-    let target = device.create_texture(&wgpu::TextureDescriptor {
+    let target_desc = wgpu::TextureDescriptor {
         label: Some("race capture"),
         size: wgpu::Extent3d {
             width,
@@ -820,7 +821,8 @@ pub fn capture(
             | wgpu::TextureUsages::TEXTURE_BINDING,
         view_formats: &[],
         texture_binding_view_dimension: None,
-    });
+    };
+    let target = device.create_texture(&target_desc);
     let surface = target.create_view(&wgpu::TextureViewDescriptor::default());
     // Where the scene is drawn. Presented, that is an offscreen target at the
     // render scale which the blit later stretches into the aspect rectangle -
@@ -842,7 +844,11 @@ pub fn capture(
         queue: &queue,
         view: &view,
     };
-
+    // A presented or averaged shot draws mono: its upscaler and average are one picture's.
+    let views = (race.view_state().viewport_count(), race.windowed());
+    let eyes = crate::stereo::from_env(title_name, title.looks.stereo, views)
+        .filter(|_| presented.is_none() && accumulated.is_none())
+        .map(|on| stereo::Eyes::new(on, device.create_texture(&target_desc), gpu));
 
     let encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("race capture"),
@@ -974,7 +980,15 @@ pub fn capture(
             let mut primer = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("race capture primer"),
             });
-            if race.view_state().viewport_count() > 1 {
+            if let Some(eyes) = &eyes {
+                eyes.render(
+                    0,
+                    (&scene, &race),
+                    gpu,
+                    viewport,
+                    (settings, options.motion_blur),
+                );
+            } else if race.view_state().viewport_count() > 1 {
                 // A split primes every view's own camera history (it submits its own buffers;
                 // `primer` stays empty).
                 scene.render_viewports(
@@ -1112,6 +1126,8 @@ pub fn capture(
     // windows, and a race with none is the one pass it always was.
     let windows: Vec<Option<usize>> = if race.windowed() {
         (0..race.windows().len()).map(Some).collect()
+    } else if eyes.is_some() {
+        vec![None, None]
     } else {
         vec![None]
     };
@@ -1119,7 +1135,12 @@ pub fn capture(
     // Whether a window of this frame has drawn: the first does the camera-independent work,
     // the rest read it, as the window's frame loop has them.
     let mut shared_work = false;
-    for window in windows {
+    for (shot, window) in windows.into_iter().enumerate() {
+        // A stereo shot's second picture is the right eye.
+        let (target, view) = match &eyes {
+            Some(eyes) if shot == 1 => (&eyes.right_target, &eyes.right_view),
+            _ => (&target, &view),
+        };
         // The frame's work as the session's frame loop holds it, so a capture draws what a
         // player sees whatever a split does with its submissions.
         let frame_work = oag_gpu::split_finish::Frame::begin();
@@ -1159,6 +1180,9 @@ pub fn capture(
             );
             shared_work = true;
             stats
+        } else if let Some(eyes) = &eyes {
+            let mono = (settings, options.motion_blur);
+            eyes.render(shot, (&scene, &race), gpu, viewport, mono)
         } else if race.view_state().viewport_count() > 1 {
             scene.render_viewports(
                 gpu,
@@ -1177,7 +1201,7 @@ pub fn capture(
                     gpu: oag_raceplay::Gpu {
                         device: &device,
                         queue: &queue,
-                        view: &view,
+                        view,
                     },
                     encoder: &mut encoder,
                 },
@@ -1287,7 +1311,7 @@ pub fn capture(
         if let Some(average) = &averaged {
             let output = framebuffer
                 .as_ref()
-                .map_or(&target, oag_present::upscale::Framebuffer::output_texture);
+                .map_or(target, oag_present::upscale::Framebuffer::output_texture);
             average.encode((&device, &queue), &mut encoder, output);
         }
         // The HUD goes on the presentation target's aspect rectangle, else on the scene's texture.
@@ -1444,15 +1468,28 @@ pub fn capture(
             &device,
             &queue,
             device.create_command_encoder(&Default::default()),
-            &target,
+            target,
             width,
             height,
         )?;
 
         // `shot_meta::encode` makes the frame opaque (the alpha is the bloom mask).
         oag_mesh_render::capture::dump_glow_mask_if_asked(width, height, &pixels)?;
-        let path = window_path(&options.path, window);
+        let path = match eyes {
+            Some(_) => stereo::Eyes::eye_path(&options.path, shot),
+            None => window_path(&options.path, window),
+        };
         shot_facts.write(&path, (width, height), &pixels, &race, &adapter.get_info())?;
+    }
+    if let Some(eyes) = &eyes {
+        let pixels = eyes.lay(gpu, &target, (width, height))?;
+        shot_facts.write(
+            &options.path,
+            (width, height),
+            &pixels,
+            &race,
+            &adapter.get_info(),
+        )?;
     }
     scene.dump_offscreen_if_asked(&device, &queue)?;
     Ok(())
