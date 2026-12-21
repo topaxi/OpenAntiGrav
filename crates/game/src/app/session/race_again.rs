@@ -4,8 +4,8 @@
 
 use log::debug;
 
-use crate::app::race_stage::RaceStage;
 use crate::app::race_stage::drawn_half::{Flags, Next};
+use crate::app::race_stage::{RaceStage, WarmUp};
 use crate::app::stage::Stage;
 
 use super::Session;
@@ -236,18 +236,7 @@ impl Session {
                 self.framebuffer.allocation(),
             );
         }
-        // The frame a load draws behind its loading screen (`race_build::warm`).
-        let extent = self.framebuffer.extent();
-        race_stage.warm_up(
-            &self.gpu,
-            self.framebuffer.view(),
-            self.framebuffer.allocation(),
-            (0.0, 0.0, extent.0 as f32, extent.1 as f32),
-            self.settings.graphics.fov,
-            self.settings.graphics.frustum_culling,
-            self.pvs_culling(),
-            self.anim_seconds,
-        );
+        self.warm_up_kept(&mut race_stage);
         let warmed = started.elapsed() - built;
         // Only a network race or a watched recording can be refused here, and neither is run
         // again this way.
@@ -283,5 +272,23 @@ impl Session {
             started.elapsed()
         );
         Ok(())
+    }
+
+    /// The frame a load draws behind its loading screen (`race_build::warm`), for a race
+    /// that starts over a drawn half without one.
+    pub(super) fn warm_up_kept(&self, stage: &mut RaceStage) {
+        let extent = self.framebuffer.extent();
+        stage.warm_up(
+            &self.gpu,
+            WarmUp {
+                target: self.framebuffer.view(),
+                target_size: self.framebuffer.allocation(),
+                viewport: (0.0, 0.0, extent.0 as f32, extent.1 as f32),
+                fov: self.settings.graphics.fov,
+                cull: self.settings.graphics.frustum_culling,
+                pvs_cull: self.pvs_culling(),
+                anim_seconds: self.anim_seconds,
+            },
+        );
     }
 }

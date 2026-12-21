@@ -228,6 +228,26 @@ impl Drop for RaceStage {
     }
 }
 
+/// The frame [`RaceStage::warm_up`] draws. The rest of the view settings are
+/// its own choice, so this is not an `oag_raceplay::ViewSettings`.
+pub(crate) struct WarmUp<'a> {
+    pub(crate) target: &'a wgpu::TextureView,
+    /// `target`'s own full pixel dimensions - the caller's
+    /// `Framebuffer::allocation`, not `Gpu::size`. The two agree only when the
+    /// window is undecorated and exactly the configured aspect; anywhere else
+    /// the scene target is letterboxed smaller than the window, and passing
+    /// the window's own size on to [`RaceStage::draw_hud`] is the mismatch
+    /// that surfaced as a `depth attachment`/`color attachment` size
+    /// validation error - see `crate::hud_countdown::Countdown::draw`'s doc for why
+    /// that pass in particular is where it shows.
+    pub(crate) target_size: (u32, u32),
+    pub(crate) viewport: (f32, f32, f32, f32),
+    pub(crate) fov: display::Fov,
+    pub(crate) cull: bool,
+    pub(crate) pvs_cull: bool,
+    pub(crate) anim_seconds: Option<f32>,
+}
+
 impl RaceStage {
     /// `&mut self` rather than `&self`, unlike the other stages: the HUD's
     /// renderers own a growable instance buffer, the same reason
@@ -967,26 +987,16 @@ impl RaceStage {
     /// straight to the presentation target - so this target sits idle from the
     /// moment a race is being built until the first frame that draws one.
     ///
-    /// `target_size` is `target`'s own full pixel dimensions - the caller's
-    /// `Framebuffer::allocation`, not `Gpu::size`. The two agree only when the
-    /// window is undecorated and exactly the configured aspect; anywhere else
-    /// the scene target is letterboxed smaller than the window, and passing
-    /// the window's own size on to [`RaceStage::draw_hud`] is the mismatch
-    /// that surfaced as a `depth attachment`/`color attachment` size
-    /// validation error - see `crate::hud_countdown::Countdown::draw`'s doc for why
-    /// that pass in particular is where it shows.
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn warm_up(
-        &mut self,
-        gpu: &impl GpuContext,
-        target: &wgpu::TextureView,
-        target_size: (u32, u32),
-        viewport: (f32, f32, f32, f32),
-        fov: display::Fov,
-        cull: bool,
-        pvs_cull: bool,
-        anim_seconds: Option<f32>,
-    ) {
+    pub(crate) fn warm_up(&mut self, gpu: &impl GpuContext, frame: WarmUp<'_>) {
+        let WarmUp {
+            target,
+            target_size,
+            viewport,
+            fov,
+            cull,
+            pvs_cull,
+            anim_seconds,
+        } = frame;
         let mut encoder = gpu
             .device()
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -1048,7 +1058,7 @@ impl RaceStage {
         // still has to be `target`'s own size and not the presentation
         // target's, though: it is what the countdown's own depth attachment
         // is built from, and that one *is* sized against the attachment
-        // rather than only its format. See this function's own doc.
+        // rather than only its format. See [`WarmUp::target_size`].
         self.draw_hud(gpu, &mut encoder, target, viewport, target_size);
         gpu.queue().submit(Some(encoder.finish()));
         // WebGPU cannot block on a submit (`PollType::Wait` is always `CantWait` there), so the
