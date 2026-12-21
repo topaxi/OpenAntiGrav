@@ -177,6 +177,10 @@ fn a_recorded_race_is_watched_and_a_mismatch_is_shown() {
     let profile = Profile::new("mismatch");
 
     // 1. A race driven from the menus is recorded by the session: throttle for 24 s.
+    let launched = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("a clock")
+        .as_millis() as u64;
     let (status, _) = profile.drive(
         &image,
         &format!("{TO_THE_RACE} ticks 280; hold cross 1500; quit"),
@@ -197,11 +201,16 @@ fn a_recorded_race_is_watched_and_a_mismatch_is_shown() {
         replay.ticks(),
         "the length is in the header the list reads"
     );
-    // The session takes a start and an end time for what it keeps. A driven run does not run in
-    // real time, so only their presence and order are asserted here.
+    // The session takes a start and an end time for what it keeps. A driven run is faster than
+    // real time, so the start is after the launch only if it was taken as the race ran: worked
+    // out from the length when the file is written, it would fall before it.
     let (start, end) = (
         replay.header.started_unix_ms.expect("a start time"),
         replay.header.ended_unix_ms.expect("an end time"),
+    );
+    assert!(
+        start >= launched,
+        "started {start}, the game at {launched}"
     );
     assert!(start <= end, "{start} to {end}");
 
