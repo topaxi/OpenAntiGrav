@@ -1,4 +1,9 @@
-//! Which shapes are road surface, for the Zone recolour and the Zone stage's Track fog.
+//! Which shapes are road surface, for the Zone recolour and the Zone stage's Track fog, and which
+//! are fins.
+
+use super::zone_tags;
+use crate::mesh::Model;
+use oag_rcs::rcsmodel::psp2;
 
 /// Whether a mesh object's Maya shape name says it is track surface: `wohdtrackShape`,
 /// `TRACK_0Shape`, `TRACK_Shape`, any shape with `track` in its name.
@@ -33,11 +38,45 @@ pub(super) fn is_road(name: &str, zone_model: bool) -> bool {
 }
 
 /// Whether a shape is a `trackZone` model's fins: quads standing on the scenery that the
-/// original draws with `ZoneFin2048`, flat and unlit except where a wave's front passes
+/// original draws with `ZoneFin2048`, additive and lifted only where a wave's front passes
 /// (`Environment_Load` sets `0x800` on `shellgeometry`,
-/// `docs/rendering/2048-zone-growing.md`, "The fins"). Not drawn: their program is not ported.
+/// `docs/rendering/2048-zone-growing.md`, "The fins").
 pub(super) fn is_fin(name: &str) -> bool {
     name.to_ascii_lowercase().contains("shellgeometry")
+}
+
+/// Whether a submesh belongs to a fin shape.
+pub(super) fn is_fin_of(decoded: &psp2::Model, submesh: &psp2::SubMesh) -> bool {
+    submesh
+        .mesh
+        .and_then(|m| decoded.scene.meshes.get(m))
+        .is_some_and(|m| is_fin(&m.name))
+}
+
+/// A fin vertex's `texcoord2`: the dataset's lift in `x`, its height ramp in `y` offset by
+/// [`zone_tags::ZONE_FIN_LANE`], which is what marks the vertex a fin to the shader.
+pub(super) fn fin_texcoord2(fin: bool, submesh: &psp2::SubMesh, i: usize) -> Option<[f32; 2]> {
+    let [lift, ramp, _] = *submesh.zone_dataset.get(i).filter(|_| fin)?;
+    Some([lift, zone_tags::ZONE_FIN_LANE + ramp])
+}
+
+/// Moves a model's fin draws into the blended list as additive draws, which write no depth.
+/// Run after the other routing, so it finds a draw by its mesh object, not its position.
+pub(super) fn route_fins(decoded: &psp2::Model, model: &mut Model) {
+    let draws = std::mem::take(&mut model.draws);
+    for mut draw in draws {
+        let fin = draw
+            .chunk
+            .and_then(|c| decoded.scene.meshes.get(c as usize))
+            .is_some_and(|m| is_fin(&m.name));
+        if fin {
+            draw.blend = Some(oag_vex::vex::BlendClass::Additive);
+            draw.writes_depth = false;
+            model.transparent_draws.push(draw);
+        } else {
+            model.draws.push(draw);
+        }
+    }
 }
 
 #[cfg(test)]

@@ -43,6 +43,8 @@ pub(crate) struct Growing {
     pub(crate) palette: [[[f32; 4]; TEXELS]; 2],
     /// `mesh_render::Zone::growing`.
     pub(crate) factors: [f32; 4],
+    /// `mesh_render::Zone::fin`.
+    pub(crate) fin: [f32; 4],
 }
 
 /// The growing surface for the stage `current`, or `None` where the table
@@ -81,7 +83,24 @@ pub(crate) fn surface(
     Some(Growing {
         palette,
         factors: [u, v, radius - FRONT_WIDTH, 1.0 / FRONT_WIDTH],
+        fin: fins(front),
     })
+}
+
+/// The scale of a fin's rise: `0.005` is the literal in `ZoneFin2048`'s vertex program.
+const FIN_SCALE: f32 = 0.005;
+
+/// What lifts the fins ([`mesh_render::Zone::fin`]): the front's strength as the amplitude, its
+/// radius, and one over its half width, **chosen, not measured**: the program takes all three as
+/// the uniform `zoneFinDisplaceParams`, whose writer is unread
+/// (`docs/rendering/2048-zone-growing.md`, "The fins"). At rest the front is infinitely far away.
+fn fins(front: Front) -> [f32; 4] {
+    let (amplitude, radius) = match front {
+        Front::Rest => (0.0, -1.0e6),
+        Front::Pulse { radius, strength } => (strength, radius),
+        Front::Wave { radius, .. } => (1.0, radius),
+    };
+    [amplitude, radius, 1.0 / FRONT_WIDTH, FIN_SCALE]
 }
 
 type Ramp = [[f32; 3]; TEXELS];

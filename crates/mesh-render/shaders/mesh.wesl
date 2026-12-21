@@ -15,6 +15,7 @@ import package::refraction::{opaque_colour};
 import package::shade::{lit_texel};
 import package::shadow::{shadowed};
 import package::spu_light::{light_select_mask, spu_light_sum};
+import package::zone::{zone_fin};
 import package::types::{BlendMrtOutput, MrtOutput, VertexInput, VertexOutput};
 import package::velocity::{velocity_of};
 import oag_shaders::target::{target_out};
@@ -56,6 +57,14 @@ fn vertex(in: VertexInput) -> VertexOutput {
     if (quake_word & 1u) != 0u {
         world = vec4<f32>(quake_lifted(world.xyz), world.w);
     }
+    // A fin (`texcoord2.y` at the fin lane) rises with the growing front and hands `y * b` on.
+    var fin_weight = 0.0;
+    let is_fin = in.texcoord2.y >= 16.0 && scene.zone.fin.w > 0.0;
+    if is_fin {
+        let lifted = zone_fin(world.xyz, (uniforms.model * (node * vec4<f32>(in.normal, 0.0))).xyz, in.texcoord2);
+        world = vec4<f32>(lifted.xyz, world.w);
+        fin_weight = lifted.w;
+    }
     out.clip = biased_clip(uniforms.view_projection * world, in.depth_bias);
     // **The normal goes through the node matrix's inverse transpose**, not the
     // matrix itself: a per-axis scale skews a normal turned by the plain
@@ -84,7 +93,7 @@ fn vertex(in: VertexInput) -> VertexOutput {
     }
     out.colour = in.colour;
     out.lit_light.x = min(in.lit, 1.0);
-    out.glow = in.glow;
+    out.glow = select(in.glow, -1.0, is_fin);
     // **A PSP hull (Pulse, Pure), lit the way the GE lights it**: per vertex, the circuit's
     // own ambient plus each directional light's `N . L`, clamped to `0..1` and
     // carried to the fragment as the vertex colour the texel is modulated by.
@@ -174,6 +183,9 @@ fn vertex(in: VertexInput) -> VertexOutput {
     // 0 to +1, which runs the other way on purpose.
     let anim = anims.transform[in.anim];
     out.texcoord = in.texcoord * anim.xy + anim.zw;
+    if is_fin {
+        out.lightmap_texcoord = vec4<f32>(0.0, 0.0, fin_weight, 0.0);
+    }
     out.world = world.xyz;
     out.view_depth = out.clip.w;
     out.sun_mask = in.sun_mask;
@@ -217,6 +229,14 @@ fn blend_out(in: VertexOutput) -> vec4<f32> {
     let lit = lit_texel(in);
     let shaded = lit.colour;
     let shade_out = shadowed(shaded.rgb, lit.sun, in.world);
+    if in.glow < -0.5 {
+        // A fin adds its lit colour times `(y * b)^2`, faded by the fog rather than towards it
+        // (`zone_fin`).
+        let weight = in.lightmap_texcoord.z * in.lightmap_texcoord.z;
+        let clear = fogged(shade_out.colour, in.world, in.view_depth, in.slots)
+            - fogged(vec3<f32>(0.0), in.world, in.view_depth, in.slots);
+        return vec4<f32>(target_out(clear * weight), 1.0);
+    }
     return vec4<f32>(
         target_out(plus_after_fog(fogged(shade_out.colour, in.world, in.view_depth, in.slots), shade_out.after_fog)),
         shaded.a
