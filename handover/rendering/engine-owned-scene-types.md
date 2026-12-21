@@ -136,12 +136,13 @@ ahead of the "not yet" on open choice 2:
 - `check-wgpu-reach`: `oag-fx` 1261 to 814, `oag-raceplay` 795 to 791.
 - Proof: with a temporary log at every creation call, the pipeline and bind group layout
   descriptors of a race (handles stripped) are identical old and new on Pulse PSP and PS2, two
-  Pulse weather circuits, Pure, HD (one view and split), 2048 and Omega. 136 pixel readbacks of the
+  Pulse weather circuits, Pure, HD (one view and split), 2048 and Omega, at MSAA off and (without
+  the split and PS2) at 4x. 136 pixel readbacks of the
   crate's draw tests (flash, cloud and mist added by a temporary test) are identical, old against
-  old as control. 14 race stills `compare -metric AE` 0, `final_state_hash` equal.
-- **Not drawn in any race still:** the cloud field, screen flash, cockpit hit and heat haze (a
-  headless `--screenshot` run renders only its last tick); the draw tests above cover their
-  pipelines.
+  old as control. Race stills `compare -metric AE` 0, the cockpit hit and screen flash
+  (`--force-quake 300:1 --camera-view internal`) and the cloud field (`05_Track`, tick 1970) among
+  them; `final_state_hash` equal on Pulse and HD.
+- Heat haze and a mod's shader were drawn in no race still; the draw tests above cover them.
 - **Not measured: frame time on the Deck and the S24.** Lowering runs at pipeline build only, so
   none is expected.
 
