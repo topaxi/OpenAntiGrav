@@ -294,6 +294,25 @@ fn check_barrier_models(loaded: &race::Loaded) {
 
 /// Zone Battle wears Zone's look: Talon's Junction graded by `zonemode.effectsettings`, the
 /// stage starting at 1 and stepping with each of the player's boosts.
+/// BOOST through the path a window takes: the `V` key event, `Controls`' own tick, the race.
+/// A pad's top face button reaches the same snapshot bit (`oag_input::pad::map_button`).
+fn check_boost_by_key(loaded: &race::Loaded) {
+    use oag_input::Controls;
+    let mut race = start(loaded);
+    past_the_grid(&mut race);
+    set_bar(&mut race, 0, 1.0);
+    let mut controls = Controls::without_pad();
+    let idle = controls.player_snapshots();
+    race.tick(&idle);
+    let before = field(&race).rules.racers[0].zone;
+    controls.set_key(&winit::keyboard::Key::Character("v".into()), true);
+    let pressed = controls.player_snapshots();
+    race.tick(&pressed);
+    let after = field(&race).rules.racers[0];
+    assert_eq!(after.bar, 0, "the bar is spent");
+    assert!(after.zone - before >= 7.9, "{before} -> {}", after.zone);
+}
+
 /// The names of the HUD models up now.
 fn shown(race: &race::Race) -> Vec<&'static str> {
     race.hud_models_shown()
@@ -436,6 +455,7 @@ fn hd_zone_battle_rules_on_the_disc() {
     };
     check_bar_effects(&loaded);
     check_bar_draws(&loaded);
+    check_boost_by_key(&loaded);
     check_barrier_models(&loaded);
     check_zone_look(&loaded);
     check_the_load(&start(&loaded));
