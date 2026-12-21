@@ -239,7 +239,7 @@ pub(super) fn build(
             oag_render::gantry::exempt_served_placeholders_from_zone(track_model, &[8]);
         if exempted + skipped > 0 {
             report.push(format!(
-                "Zone race: the Zone grade is switched off for {exempted} vertice(s) of the slot 8 \
+                "{mode:?} race: the Zone grade is switched off for {exempted} vertice(s) of the slot 8 \
                  card's quad so the board shows (chosen, not measured: the original's Zone variant \
                  of that material samples no albedo, yet its Zone races show the board){}",
                 if skipped > 0 {

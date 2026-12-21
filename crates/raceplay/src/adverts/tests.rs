@@ -1034,6 +1034,20 @@ fn hd_zone_battle_board_under_off_redraws_once() {
     check_gantry_states("data/images/hdfury-ps3-eu-dec.iso", None, zone_battle, 1);
 }
 
+#[test]
+#[ignore = "needs data/extracted/ps4 and a GPU"]
+fn omega_zone_battle_board_under_off_redraws_once() {
+    let zone_battle = oag_race::Mode::ZoneBattle;
+    check_gantry_states("data/extracted/ps4", None, zone_battle, 1);
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007 and a GPU"]
+fn vita_2048_zone_battle_board_under_off_redraws_once() {
+    let zone_battle = oag_race::Mode::ZoneBattle;
+    check_gantry_states("data/extracted/vita/PCSF00007", None, zone_battle, 1);
+}
+
 /// A Zone race keeps the circuit's slot 1-7 quads and shows the stage's shared target on
 /// them (`zone_equaliser`), where it stripped them before.
 #[test]

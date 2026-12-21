@@ -581,6 +581,10 @@ pub const TITLE: &Title = &Title {
                 states: oag_title::adverts::MODE_BOARD_STATES,
             },
             oag_title::adverts::BoardStates {
+                board: "321Go_HD_Zone_Battle.vex",
+                states: oag_title::adverts::MODE_BOARD_STATES,
+            },
+            oag_title::adverts::BoardStates {
                 board: "321go_hd_detonator.vex",
                 states: oag_title::adverts::MODE_BOARD_STATES,
             },
