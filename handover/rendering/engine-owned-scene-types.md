@@ -336,6 +336,12 @@ accepts step 5 with stereo 3D as its milestone (2026-12-21). 5a landed as a chec
   (`OAG_DUMP_BEHIND_GLASS`): AE 0 old against old and old against new, the mirrored Moa Therma
   scene and the tunnel's picture in the dumps. No 2048 or Omega circuit in the set blends hull
   probes; the probe entry is proven on HD, whose hulls run the same compute pass.
+- Four more cases for the entries the sixteen never ran, the same way: motion blur (`--motion-blur
+  high`) on Pulse and HD at 600, and the `oag.window` example's portal view (`OAG_MODS` on
+  `assets/mods/examples`, `[mods] enabled = ["oag.window"]`) on Pulse at 548 with the blur and on
+  HD Time Trial at 1022, the ticks `mod_shader_frame_ground_truth` uses. The portal draws (its
+  `portal view from` debug line) in debug builds, so the plan's order assertions ran through it.
+  Pass logs byte-identical, AE 0, hashes equal, old against old and old against new.
 - **Not measured: frame time.** The plan is a few small allocations per view per frame. Deck
   (ADR-0129 section 5): base `bebcc3d8dd`, head the branch, headless gamescope, `--seed 1
   --autopilot --no-audio --frame-log --render-scale 100`, 26 s, first 6 lines dropped, three rounds,
