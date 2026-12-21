@@ -109,6 +109,12 @@ impl Mixer {
     /// Whether a sound plays on its cue's authored group, whatever bus the caller named: byte
     /// `N + 2` is [`Bus::Group`] `N`. Bytes `0` to `2` keep the caller's bus. Wipeout 2048's
     /// law, `docs/ghidra/functions/vita-2048-eu-v104/group-volumes.md`.
+    /// Whether a sound's group byte picks its bus (see [`Mixer::set_volume_group_routing`]).
+    #[must_use]
+    pub fn volume_group_routing(&self) -> bool {
+        self.route_volume_groups
+    }
+
     pub fn set_volume_group_routing(&mut self, on: bool) {
         self.route_volume_groups = on;
     }

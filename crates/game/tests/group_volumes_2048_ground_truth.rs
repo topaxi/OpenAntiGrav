@@ -61,6 +61,14 @@ fn run(loaded: Box<race::Loaded>) -> Run {
     for tick in 1..=TICKS {
         race.tick(&PlayerInputs::single(InputSnapshot::EMPTY));
         oag_game::sound::race_tick(&mut audio, &mut race);
+        if tick == 1 {
+            assert!(
+                audio
+                    .output()
+                    .with_mixer(|mixer| mixer.volume_group_routing()),
+                "the first tick's cues start on a plain bus and stay there"
+            );
+        }
         audio.tick();
         if tick == GRID {
             grid = Some(read(&audio));

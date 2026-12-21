@@ -28,6 +28,12 @@ impl Audio {
             .live
             .as_ref()
             .is_some_and(|live| live.law() == Law::Linear);
+        // Now, not at the next `tick`: a voice keeps the bus it was started on, and this
+        // tick's cues are posted before that.
+        if linear {
+            self.output
+                .with_mixer(|mixer| mixer.set_volume_group_routing(true));
+        }
         self.hd.state = if gated {
             State::Countdown
         } else if linear && banks.zone {
