@@ -1,6 +1,8 @@
 //! The flash's draw: one full-screen quad, additive, colour only.
 
-use oag_mesh_render::mesh_render::{DEPTH_FORMAT, Velocity, fragment_options};
+use crate::pipeline::{self, PassShape, desc::*};
+use oag_mesh_render::mesh_render::Velocity;
+use oag_mesh_render::mesh_render::linear_constants;
 
 /// What the last upload left to draw, as a value: a split screen records its views at once, so
 /// each view keeps its own while a later view's upload refills the pipeline. `draw` draws it.
@@ -43,65 +45,43 @@ impl Pipeline {
                 include_str!(concat!(env!("OUT_DIR"), "/flash.wgsl")).into(),
             ),
         });
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("screen flash"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            }],
-        });
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("screen flash"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
-        let mut targets = vec![Some(wgpu::ColorTargetState {
-            format,
-            // `BlendFunc(ADD, SRC_ALPHA, FIX 0xffffff)`, the same factors as
-            // the particles' additive class.
-            blend: Some(crate::psys::BLEND),
-            // `ScreenFlash_Draw` clears the bloom's glow-mask write first.
-            write_mask: wgpu::ColorWrites::COLOR,
-        })];
-        targets.extend(velocity.target(true));
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("screen flash"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
+        let layout = pipeline::bind_group_layout(
+            device,
+            "screen flash",
+            &[Binding::uniform(0, Stages::Fragment)],
+        );
+        let pipeline = pipeline::lower(
+            PassShape {
+                device,
+                format,
+                sample_count,
+                velocity,
+            },
+            &pipeline::pipeline_layout(device, "screen flash", &[&layout]),
+            &shader,
+            &Description {
+                label: "screen flash",
+                vertex: "vs_main",
+                fragment: "fs_main",
+                constants: linear_constants(format, store),
                 buffers: &[],
-                compilation_options: Default::default(),
+                topology: Topology::TriangleList,
+                cull: Cull::None,
+                // Depth test off, as `ScreenFlash_Draw` sets it; the attachment
+                // is still bound, so the state names it.
+                depth: Some(Depth::read(Compare::Always)),
+                colour: Colour {
+                    format: ColourFormat::Scene,
+                    // `BlendFunc(ADD, SRC_ALPHA, FIX 0xffffff)`, the same factors
+                    // as the particles' additive class.
+                    blend: Some(crate::psys::BLEND),
+                    // `ScreenFlash_Draw` clears the bloom's glow-mask write first.
+                    writes: Writes::Rgb,
+                },
+                velocity: pipeline::desc::Velocity::Masked,
+                multisampled: true,
             },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                targets: &targets,
-                compilation_options: fragment_options(format, store),
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            // Depth test off, as `ScreenFlash_Draw` sets it; the attachment
-            // is still bound, so the state names it.
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::Always),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: wgpu::MultisampleState {
-                count: sample_count,
-                ..Default::default()
-            },
-            multiview_mask: None,
-            cache: oag_gpu::driver_cache::handle(device).as_ref(),
-        });
+        );
         let uniforms = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("screen flash"),
             size: 16,

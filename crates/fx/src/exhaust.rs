@@ -60,7 +60,9 @@
 //! `Trail` is *also* authored twice on `shipwreck.vex` (`trail_con_left_wing`,
 //! `trail_con_right_wing`); the wreck is out of scope here.
 
+use crate::pipeline::{self, PassShape, desc::*};
 use oag_core::{Rng, math::Vec3};
+use oag_mesh::mesh::{Blend, BlendFactor, BlendTerm};
 
 use oag_mesh::mesh::GpuVertex;
 
@@ -862,18 +864,7 @@ pub fn trail_taper_at(age: f32) -> f32 {
 ///
 /// Alpha is written the same way so a target that is later read as premultiplied
 /// does not disagree with the colour channels.
-pub const BLEND: wgpu::BlendState = wgpu::BlendState {
-    color: wgpu::BlendComponent {
-        src_factor: wgpu::BlendFactor::SrcAlpha,
-        dst_factor: wgpu::BlendFactor::One,
-        operation: wgpu::BlendOperation::Add,
-    },
-    alpha: wgpu::BlendComponent {
-        src_factor: wgpu::BlendFactor::SrcAlpha,
-        dst_factor: wgpu::BlendFactor::One,
-        operation: wgpu::BlendOperation::Add,
-    },
-};
+pub const BLEND: Blend = Blend::ADDITIVE;
 
 /// The ribbon's blend, which is **not** the flare's.
 ///
@@ -884,11 +875,10 @@ pub const BLEND: wgpu::BlendState = wgpu::BlendState {
 /// ([`trail_fade`]); weighting by source alpha as well - which this module did
 /// while it assumed the flare's blend - double-counts every fade and was part
 /// of why no tuning of the old constants converged.
-pub const TRAIL_BLEND: wgpu::BlendState = wgpu::BlendState {
-    color: wgpu::BlendComponent {
-        src_factor: wgpu::BlendFactor::One,
-        dst_factor: wgpu::BlendFactor::One,
-        operation: wgpu::BlendOperation::Add,
+pub const TRAIL_BLEND: Blend = Blend {
+    colour: BlendTerm {
+        src: BlendFactor::One,
+        dst: BlendFactor::One,
     },
     // **Alpha replaces rather than accumulates, and that is not the colour
     // blend.** `Trail_BuildStateList` opens the alpha channel with
@@ -898,10 +888,9 @@ pub const TRAIL_BLEND: wgpu::BlendState = wgpu::BlendState {
     // what is there. Additive alpha would saturate the mask almost immediately -
     // twelve quads overlap at the nozzle - and the bloom reads that channel as
     // its bright-pass weight. See `oag_post::bloom`.
-    alpha: wgpu::BlendComponent {
-        src_factor: wgpu::BlendFactor::One,
-        dst_factor: wgpu::BlendFactor::Zero,
-        operation: wgpu::BlendOperation::Add,
+    alpha: BlendTerm {
+        src: BlendFactor::One,
+        dst: BlendFactor::Zero,
     },
 };
 
@@ -1115,7 +1104,7 @@ impl Pipeline {
         flare: &FlareTexture,
         noise: &FlareTexture,
         trail_shape: Option<&FlareTexture>,
-        trail_blend: wgpu::BlendState,
+        trail_blend: Blend,
         sample_count: u32,
         velocity: oag_mesh_render::mesh_render::Velocity,
         trail_stamps_mask: bool,
@@ -1127,57 +1116,28 @@ impl Pipeline {
             ),
         });
 
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("exhaust uniforms"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            }],
-        });
-
-        let texture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("exhaust flare"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
+        let layout = pipeline::bind_group_layout(
+            device,
+            "exhaust uniforms",
+            &[Binding::uniform(0, Stages::Vertex)],
+        );
+        let texture_layout = pipeline::bind_group_layout(
+            device,
+            "exhaust flare",
+            &[
+                Binding::texture(0),
+                Binding::sampler(1),
+                Binding::texture(2),
             ],
-        });
-
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("exhaust"),
-            bind_group_layouts: &[Some(&layout), Some(&texture_layout)],
-            immediate_size: 0,
-        });
+        );
+        let pipeline_layout =
+            pipeline::pipeline_layout(device, "exhaust", &[&layout, &texture_layout]);
+        let target = PassShape {
+            device,
+            format,
+            sample_count,
+            velocity,
+        };
 
         // **The ribbon's second texture is a pipeline constant, not a uniform.**
         // Only a title that authors its ribbon supplies one, and whether the
@@ -1192,71 +1152,50 @@ impl Pipeline {
         if trail_shape.is_some() {
             trail_constants.push(("trail_shape", 1.0));
         }
-        let build_pipeline = |label: &str,
+        let build_pipeline = |label: &'static str,
                               stride: usize,
-                              blend: wgpu::BlendState,
-                              write_mask: wgpu::ColorWrites,
+                              blend: Blend,
+                              writes: Writes,
                               constants: &[(&str, f64)]| {
             // HD's tube only; other titles keep the write-masked velocity.
             let hd_tube = constants.iter().any(|(name, _)| *name == "trail_shape");
-            let (entry, velocity_target) = velocity.blended("fs_main", "fs_main_velocity", hd_tube);
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some(label),
-                layout: Some(&pipeline_layout),
-                vertex: wgpu::VertexState {
-                    module: &shader,
-                    entry_point: Some("vs_main"),
-                    buffers: &[Some(wgpu::VertexBufferLayout {
-                        array_stride: stride as u64,
-                        step_mode: wgpu::VertexStepMode::Vertex,
-                        attributes: &wgpu::vertex_attr_array![
-                            0 => Float32x3, 1 => Float32x3, 2 => Float32x4, 3 => Float32x2,
-                            4 => Float32
-                        ],
-                    })],
-                    compilation_options: Default::default(),
-                },
-                fragment: Some(wgpu::FragmentState {
-                    module: &shader,
-                    entry_point: Some(entry),
+            pipeline::lower(
+                target,
+                &pipeline_layout,
+                &shader,
+                &Description {
+                    label,
+                    vertex: "vs_main",
+                    fragment: "fs_main",
+                    constants,
+                    buffers: &[VertexBuffer {
+                        stride: stride as u64,
+                        attributes: &MESH_ATTRIBUTES,
+                    }],
+                    topology: Topology::TriangleList,
+                    // A camera-facing quad has no meaningful winding: the basis
+                    // it is built from flips as the camera orbits. The original
+                    // disables cull for both the flare and the ribbon.
+                    cull: Cull::None,
+                    depth: Some(Depth::read(Compare::Less)),
+                    colour: Colour {
+                        format: ColourFormat::Scene,
+                        blend: Some(blend),
+                        writes,
+                    },
                     // Zero motion weighted by coverage rather than the surface
                     // behind: no previous vertices to difference, and that
                     // surface's motion smears the glow. Chosen, not measured.
-                    targets: &{
-                        let mut targets = vec![Some(wgpu::ColorTargetState {
-                            format,
-                            blend: Some(blend),
-                            write_mask,
-                        })];
-                        targets.extend(velocity_target);
-                        targets
+                    velocity: if hd_tube {
+                        pipeline::desc::Velocity::Coverage {
+                            entry: "fs_main_velocity",
+                        }
+                    } else {
+                        pipeline::desc::Velocity::Masked
                     },
-                    compilation_options: wgpu::PipelineCompilationOptions {
-                        constants,
-                        ..Default::default()
-                    },
-                }),
-                primitive: wgpu::PrimitiveState {
-                    // A camera-facing quad has no meaningful winding: the basis it
-                    // is built from flips as the camera orbits. The original
-                    // disables cull for both the flare and the ribbon.
-                    cull_mode: None,
-                    ..Default::default()
+                    multisampled: true,
                 },
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: oag_mesh_render::mesh_render::DEPTH_FORMAT,
-                    depth_write_enabled: Some(false),
-                    depth_compare: Some(wgpu::CompareFunction::Less),
-                    stencil: Default::default(),
-                    bias: Default::default(),
-                }),
-                multisample: wgpu::MultisampleState {
-                    count: sample_count,
-                    ..Default::default()
-                },
-                multiview_mask: None,
-                cache: oag_gpu::driver_cache::handle(device).as_ref(),
-            })
+            )
         };
         // **The flare writes colour only, and that is a deliberate limit on the
         // evidence rather than an oversight.** The ribbon's write to the bloom's
@@ -1276,16 +1215,16 @@ impl Pipeline {
             "exhaust",
             std::mem::size_of::<GpuVertex>(),
             BLEND,
-            wgpu::ColorWrites::COLOR,
+            Writes::Rgb,
             &flare_constants,
         );
         // The caller's, not [`TRAIL_BLEND`]: a title that authors its ribbon
         // passes its material's own pair - `race::Loaded::trail_blend`.
         // The PSP's ribbon stamps its ramp, the PS2's is in no mask.
         let trail_writes = if trail_stamps_mask {
-            wgpu::ColorWrites::ALL
+            Writes::Rgba
         } else {
-            wgpu::ColorWrites::COLOR
+            Writes::Rgb
         };
         let trail_pipeline = build_pipeline(
             "exhaust trail",

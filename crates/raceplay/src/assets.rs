@@ -339,7 +339,7 @@ pub(super) fn trail_texture(
     report: &mut Vec<String>,
 ) -> (
     Option<FlareTexture>,
-    Option<wgpu::BlendState>,
+    Option<oag_mesh::mesh::Blend>,
     Option<FlareTexture>,
 ) {
     match title.exhaust {
@@ -384,7 +384,7 @@ fn authored_ribbon(
 ) -> std::result::Result<
     (
         FlareTexture,
-        wgpu::BlendState,
+        oag_mesh::mesh::Blend,
         Option<FlareTexture>,
         Vec<String>,
     ),
@@ -460,7 +460,7 @@ fn authored_ribbon(
     let container = oag_texture::decode::Container::of_name(noise)
         .unwrap_or(oag_texture::decode::Container::Gtf)
         .extension();
-    let blend = oag_mesh_render::mesh_render::lower_blend_state(mesh::rcs::blend_state(src, dst));
+    let blend = mesh::rcs::blend_state(src, dst);
     let mut notes = vec![
         format!(
             "{noise}: {width}x{height} {container} - the ribbon's noise, named by {model}'s own material"

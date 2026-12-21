@@ -272,7 +272,7 @@ pub(super) fn build(
                     anisotropy,
                     sample_count,
                     depth: scene_depth,
-                    blend: exhaust::BLEND,
+                    blend: mesh_render::lower_blend_state(exhaust::BLEND),
                     // **`Written` reaches the PS2 plume alone**, whose `0xc0`
                     // batches stamp the stencil. A Pulse PSP plume stamps as
                     // measured instead (`Model::stamps_glow` overrides this):

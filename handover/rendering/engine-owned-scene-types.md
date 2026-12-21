@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-12-21
-summary: "ADR-0123 steps 1a, 1b, 2a (Glow and Lighting included) and 3 landed; 2b, the Model step and 4 accepted (ADR-0128); Deck and S24 frame time owed"
+summary: "ADR-0123 steps 1a, 1b, 2a, 3 and 4 landed; 2b and the Model step open (ADR-0128); Deck and S24 frame time owed"
 categories: [rendering, tooling]
 kind: debt
 ---
@@ -11,12 +11,11 @@ kind: debt
 
 The decision, the sketch and the proof rules are in
 `docs/architecture/adr/0123-the-engine-owns-what-is-drawn-and-wgpu-draws-it.md`; the counts are in
-`docs/architecture/render-interface-census.md`. Nothing is built.
+`docs/architecture/render-interface-census.md`.
 
 ## Open
 
-- The ADR is accepted for steps 1a and 1b only (2026-12-17). **Do not start 2a to 4**: they wait for a
-  decision with the numbers of 1a and 1b.
+- ADR-0128 accepts 2b, the step where `Model` holds `Material`s, and 4; steps 5 to 8 wait for a second backend.
 - One material per draw was counted on eight circuits and one hull, not on Omega, Pure or weapons.
 
 ## Next Steps
@@ -124,6 +123,29 @@ ahead of the "not yet" on open choice 2:
   new in turn, three each, at 1280x800, 1920x1080 and 3840x2160. S24: the in-game benchmark
   (`docs/tools/in-game-benchmark.md`) on the old and the new build, three runs each.
 
+**4 landed (2026-12-21)**, branch `fx-pipelines-4`:
+
+- `oag_fx::pipeline::desc` is the plain-data description (`Description`: entries, fragment
+  constants, vertex buffers, topology, cull, depth test/write/bias, colour format, `Blend`, write
+  mask, velocity role, sample count; `Binding` for textures, samplers and uniforms).
+  `pipeline::lower` is the only `create_render_pipeline` call in the crate (14 before, 1 after).
+  `pipeline::tests` reads `desc.rs` for `wgpu` and walks `src/` for any other creation call. No
+  site needed an escape hatch: mod shaders pass their own module to the same function.
+- The blend constants are `oag_mesh::mesh::Blend`, which gained `BlendFactor::Zero`.
+  `Scene`'s `trail_blend` is now a `Blend` too.
+- `check-wgpu-reach`: `oag-fx` 1261 to 814, `oag-raceplay` 795 to 791.
+- Proof: with a temporary log at every creation call, the pipeline and bind group layout
+  descriptors of a race (handles stripped) are identical old and new on Pulse PSP and PS2, two
+  Pulse weather circuits, Pure, HD (one view and split), 2048 and Omega, at MSAA off and (without
+  the split and PS2) at 4x. 136 pixel readbacks of the
+  crate's draw tests (flash, cloud and mist added by a temporary test) are identical, old against
+  old as control. Race stills `compare -metric AE` 0, the cockpit hit and screen flash
+  (`--force-quake 300:1 --camera-view internal`) and the cloud field (`05_Track`, tick 1970) among
+  them; `final_state_hash` equal on Pulse and HD.
+- Heat haze and a mod's shader were drawn in no race still; the draw tests above cover them.
+- **Not measured: frame time on the Deck and the S24.** Lowering runs at pipeline build only, so
+  none is expected.
+
 Each is one lane. Every lane proves stills at `compare -metric AE` 0 and no frame time lost on the
 Steam Deck and the S24 (ADR, decision 4). Numbers in brackets are confidence.
 
@@ -141,7 +163,6 @@ Steam Deck and the S24 (ADR, decision 4). Numbers in brackets are confidence.
    (`drawable/program_glow.rs`, `detonator_look.rs`, `load/roster.rs`, four under `scene/`) and need a
    typed handle.
 5. ~~**3, size M (45), medium (45).**~~ Landed (2026-12-21), see "3 landed" below.
-6. **4, size L (45), medium (50). Weakest case, last.** One pipeline description for `oag-fx`'s 14
-   sites; `beam::Style` is the closest start.
+6. ~~**4, size L (45), medium (50).**~~ Landed (2026-12-21), see "4 landed" below.
 
 Steps 5 to 8 of the ADR get no lane until a second backend has a named milestone.

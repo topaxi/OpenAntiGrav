@@ -76,7 +76,7 @@ impl Targets {
         shadow_maps: mesh_render::ShadowMaps<'a>,
     ) -> mesh_render::BuildOptions<'a> {
         mesh_render::BuildOptions {
-            blend: exhaust::BLEND,
+            blend: mesh_render::lower_blend_state(exhaust::BLEND),
             glow: mesh_render::GlowMask::Written,
             ..self.written(zone, shadow_maps)
         }
