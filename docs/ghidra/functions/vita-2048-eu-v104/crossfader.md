@@ -102,6 +102,12 @@ A walk of every kind-0 layer of the 23 tables at variables zero, by bank:
 
 The Zone layers guard on variable 2: at `1` they key 30/330, at `2` one centred voice.
 
+**An identical key is not merged (confidence 85, static).** The `0x01` handler (`FUN_8134e77e`)
+starts a voice for its own command and compares it with no voice already sounding. The allocator it
+calls (`FUN_81355594`) takes a free channel, or steals by priority and then age; it never matches on
+waveform, pitch or pan, and a handler cannot steal its own voices (`voice + 0x28` against the
+handler). So `~stress_1`'s two identical commands (207, 208) sound together, 6 dB above one.
+
 **Instance limits** ([cue-instance-limit.md](cue-instance-limit.md)) are counted per play of a cue,
 not per voice, so a pair adds no copy. Ordinary layers allow 8, which a grid of `MAX_SHIPS` (8) does
 not pass (`~stress_1` has no limit). Most Zone layers allow 2 (`~afterburner` 8), and AG Systems'
