@@ -193,6 +193,7 @@ fn mix(sounds: &Banks, scene: &Scene, name: &str) -> (Vec<f32>, usize) {
             throttle: 0.0,
             thrusts: Default::default(),
             leans: Default::default(),
+            zones: Default::default(),
             reversing: false,
             ground_heights: [4.0; oag_gameplay::MAX_SHIPS],
             landing_cue: true,

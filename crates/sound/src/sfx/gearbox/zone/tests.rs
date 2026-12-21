@@ -41,6 +41,7 @@ fn inputs(lean: f32, racing: bool, finished: bool) -> Inputs {
         player: false,
         racing,
         finished,
+        zone: 0,
         internal: false,
         reversing: false,
         height: 5.0,
@@ -135,4 +136,29 @@ fn a_third_zone_craft_cannot_pass_the_cue_limit_and_the_cut_one_stays_down() {
     let open: Vec<usize> = crafts.iter().map(|c| c.open_voices(&mixer)).collect();
     assert_eq!(open.iter().sum::<usize>(), 4, "{open:?}");
     assert!(open.contains(&0), "{open:?}");
+}
+
+/// Each speed-class change multiplies the pair's bend by 1.5, until the pitch word clamps.
+#[test]
+fn a_zone_speed_class_change_deepens_the_pairs_lean_bend() {
+    let set = Set {
+        zone: BTreeMap::from([(1, Arc::new(pair()))]),
+        gear_ups: &[2, 9, 17],
+        ..Set::default()
+    };
+    let mut c = Craft::new(Arc::new(set), 1).expect("a craft");
+    let mut m = Mixer::new(48_000);
+    let at = |zone| Inputs {
+        zone,
+        ..inputs(0.5, true, false)
+    };
+    let semitones = |c: &mut Craft, m: &mut Mixer, zone| {
+        tick(c, m, at(zone), true);
+        voices(c, m)[0].1.log2() * 12.0
+    };
+    for (zone, want) in [(1, -1.2), (2, -1.8), (9, -2.7), (17, -4.05)] {
+        let got = semitones(&mut c, &mut m, zone);
+        assert!((got - want).abs() < 1e-3, "zone {zone}: {got} for {want}");
+    }
+    assert!((super::bend_factor(&[2; 16], 90) - 1.5_f32.powi(16)).abs() < 1.0);
 }

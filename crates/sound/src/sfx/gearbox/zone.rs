@@ -2,7 +2,7 @@
 //! craft holds beside its crossfade in place of the team box's band cues
 //! (`docs/ghidra/functions/vita-2048-eu-v104/gearbox.md`, "The Zone pair").
 
-use oag_audio::{Mixer, VoiceId};
+use oag_audio::{CopyLimit, Mixer, VoiceId};
 use oag_formats::sblk::Bank;
 
 use super::super::layers::{self, CueVoice, Where};
@@ -20,6 +20,15 @@ fn cue_name(n: u8, shifted: bool) -> Option<String> {
     let team = INFIX.get(usize::from(n.checked_sub(1)?))?;
     let voice = if shifted { "_G" } else { "" };
     Some(format!("~ZONE_{team}_LowAcc{voice}"))
+}
+
+/// What the pair's pitch word is multiplied by in `zone`: `1.5` for every speed class
+/// the race has changed to (`+0x7ac4`, `0x812c901e`).
+pub(super) fn bend_factor(gear_ups: &[u16], zone: u16) -> f32 {
+    gear_ups
+        .iter()
+        .filter(|&&at| zone >= at)
+        .fold(1.0, |factor, _| factor * 1.5)
 }
 
 /// Where the race is, as the pair's gain reads it (race `+0x11d50`).
@@ -52,6 +61,15 @@ pub struct Cue {
 }
 
 impl Cue {
+    /// The instance limits of each voice.
+    #[must_use]
+    pub fn limits(&self) -> Vec<Vec<CopyLimit>> {
+        self.voices
+            .iter()
+            .map(|(v, ..)| super::super::copies::limits_of(&v.limits))
+            .collect()
+    }
+
     /// The pan angle and start delay in seconds of each voice.
     #[must_use]
     pub fn shape(&self) -> Vec<(i32, f64)> {
@@ -116,6 +134,7 @@ pub(super) struct Placed {
     pub level: f32,
     pub pan: Option<f32>,
     pub front: f32,
+    pub bend_factor: f32,
 }
 
 impl Held {
@@ -147,6 +166,7 @@ impl Held {
         place: Place,
     ) {
         let (plain, shifted) = machine.gains();
+        let bend = machine.bend_times(at.bend_factor);
         let (phase_plain, phase_shifted) = phase.gains();
         let gains = [plain * phase_plain, shifted * phase_shifted];
         for (cue, (voices, gain)) in pair.iter().zip(self.voices.iter_mut().zip(gains)) {
@@ -161,7 +181,7 @@ impl Held {
                     .voices
                     .iter()
                     .map(|(v, down, up)| CueVoice {
-                        pitch: bend_ratio(machine.bend(), *down, *up),
+                        pitch: bend_ratio(bend, *down, *up),
                         ..v.clone()
                     })
                     .collect();
@@ -170,7 +190,7 @@ impl Held {
             for (id, (voice, down, up)) in voices.iter().zip(&cue.voices) {
                 let Some(id) = *id else { continue };
                 mixer.set_gain(id, gain);
-                mixer.set_pitch(id, bend_ratio(machine.bend(), *down, *up));
+                mixer.set_pitch(id, bend_ratio(bend, *down, *up));
                 mixer.set_pan(id, layers::pan_for(here, voice.angle, true, voice.rear));
                 mixer.set_front(id, at.front);
             }

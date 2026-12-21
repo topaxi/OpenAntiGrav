@@ -116,6 +116,7 @@ fn lap() -> Option<Lap> {
                 player: true,
                 racing: !frame.thrust_gated,
                 finished: false,
+                zone: 0,
                 internal: frame.internal_view,
                 reversing: frame.reversing,
                 height: frame.ground_heights[slot],

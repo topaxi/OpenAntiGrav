@@ -54,7 +54,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use oag_assets::source::Archives;
-use oag_audio::{Bus, Mixer, Play, Sound, VoiceId};
+use oag_audio::{Bus, CopyLimit, Mixer, Play, Sound, VoiceId};
 use oag_formats::sblk;
 use oag_formats::xfx::Xfx;
 use oag_tables::handling::SpeedClass;
@@ -371,6 +371,18 @@ impl Team {
         let layer = self.sounds.get(n).and_then(Option::as_ref);
         layer.map_or_else(Vec::new, |l| {
             l.voices.iter().map(|v| (v.angle, v.delay)).collect()
+        })
+    }
+
+    /// The instance limits of each voice layer `n` holds.
+    #[must_use]
+    pub fn layer_limits(&self, n: usize) -> Vec<Vec<CopyLimit>> {
+        let layer = self.sounds.get(n).and_then(Option::as_ref);
+        layer.map_or_else(Vec::new, |l| {
+            l.voices
+                .iter()
+                .map(|v| super::copies::limits_of(&v.limits))
+                .collect()
         })
     }
 

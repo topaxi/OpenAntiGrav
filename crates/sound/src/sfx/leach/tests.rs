@@ -128,6 +128,7 @@ impl Race {
             throttle: 0.0,
             thrusts: Default::default(),
             leans: Default::default(),
+            zones: [0; oag_gameplay::MAX_SHIPS],
             reversing: false,
             ground_heights: [4.0; oag_gameplay::MAX_SHIPS],
             landing_cue: true,

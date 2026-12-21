@@ -179,6 +179,8 @@ pub struct Inputs {
     pub racing: bool,
     /// Whether the race is over.
     pub finished: bool,
+    /// The zone a Zone race's craft is in.
+    pub zone: u16,
     /// Whether the player's view is the internal one.
     pub internal: bool,
     /// Whether the player's craft moves backwards faster than [`REVERSE_SPEED`].
@@ -413,7 +415,12 @@ impl Machine {
 
     /// The bend word the band voices hold now: a lean of either side lowers them.
     fn bend(&self) -> i32 {
-        ((LEAN_BEND * self.last_lean).max(-1.0) * FULL_BEND) as i32
+        self.bend_times(1.0)
+    }
+
+    /// [`Self::bend`] scaled by `factor` before the word is clamped.
+    fn bend_times(&self, factor: f32) -> i32 {
+        ((LEAN_BEND * self.last_lean * factor).clamp(-1.0, 0.0) * FULL_BEND) as i32
     }
 
     fn pedal_shots(&mut self, i: Inputs, out: &mut Vec<Action>) {
@@ -456,6 +463,8 @@ pub struct Set {
     ships: BTreeMap<u8, Arc<Bands>>,
     /// A Zone race's held pair, by ship number ([`zone`]).
     zone: BTreeMap<u8, Arc<zone::Pair>>,
+    /// The zones a Zone pair's bend is multiplied at.
+    gear_ups: &'static [u16],
     /// The one-shots, as every alternate a play can start.
     shots: BTreeMap<Shot, Vec<Vec<CueVoice>>>,
 }
@@ -498,6 +507,14 @@ impl Set {
         let mut set = self.clone();
         set.shots.remove(&shot);
         set
+    }
+}
+
+impl Set {
+    /// This set with the title's Zone speed-class zones.
+    pub(super) fn with_gear_ups(mut self, gear_ups: &'static [u16]) -> Self {
+        self.gear_ups = gear_ups;
+        self
     }
 }
 
@@ -810,7 +827,12 @@ impl Craft {
                 (_, true) => zone::Phase::Racing,
                 _ => zone::Phase::Countdown,
             };
-            let at = zone::Placed { level, pan, front };
+            let at = zone::Placed {
+                level,
+                pan,
+                front,
+                bend_factor: zone::bend_factor(self.set.gear_ups, inputs.zone),
+            };
             self.zone
                 .tick(mixer, &pair, &self.machine, phase, at, place);
             return Vec::new();

@@ -630,6 +630,8 @@ mod authored_field_tests {
             field_opponents(oag_race::Mode::Zone, people, false, opponents, None)
         };
         assert_eq!(field(1, false), 0);
+        // Split screen alone fields one craft; only a room or `--opponents` fills it.
+        assert_eq!(field(2, false), 0);
         assert_eq!(field(2, true), 7);
     }
 
