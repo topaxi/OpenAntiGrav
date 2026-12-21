@@ -533,9 +533,15 @@ impl Scene {
             zone: self
                 .zone_grade
                 .as_ref()
-                .map_or_else(Default::default, |grade| match self.zone_composite() {
-                    Some(_) => grade.zone_uniform().with_display_values(),
-                    None => grade.zone_uniform(),
+                .map_or_else(Default::default, |grade| {
+                    let mut zone = match self.zone_composite() {
+                        Some(_) => grade.zone_uniform().with_display_values(),
+                        None => grade.zone_uniform(),
+                    };
+                    if let Some(eq) = grade.equaliser_uniform(zone_spectrum) {
+                        zone.eq = eq;
+                    }
+                    zone
                 }),
             // The shadow map's own projection and strength, or `off` where
             // nothing casts - see `Scene::shadow_uniform`.

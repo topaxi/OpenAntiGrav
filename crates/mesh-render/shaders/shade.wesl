@@ -20,7 +20,7 @@ import package::water::{enhanced_water, reflective_sea_weight, water_kind, water
 import package::texture_lod::{MATERIAL_ALBEDO, MATERIAL_FIFTH_MAP, MATERIAL_LIGHTMAP, MATERIAL_PAD_MASK, MATERIAL_SIXTH_MAP, MATERIAL_WAVE_MAP, detail_sample, ge_level, grad_scale, material_sample, material_sample_grad, sample_at_slope_level, screen_levels, texlod_slope, uv_gradients};
 import package::types::{Lit, SunTerms, VertexOutput};
 import package::weapon_glow::{weapon_glow};
-import package::zone::{zone_aniso, zone_base_term, zone_glow, zone_growing, zone_sample, zone_set};
+import package::zone::{zone_aniso, zone_base_term, zone_equaliser, zone_glow, zone_growing, zone_sample, zone_set};
 
 // The largest finite half-precision float. The original's half registers turn the
 // `RCP` of a zero divisor into an infinity; it is held here instead, rather than
@@ -222,6 +222,16 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         // 2048's own Zone composite reads the target as display values (`stage_light[0].w` 2).
         (*sun).exempt = 1.0;
         let linear_stage = select(linear_out, 0.0, scene.zone.stage_light[0].w > 1.5);
+        // `mesh::rcs::psp2::zone_tags::ZONE_EQ_ALPHA`: the equaliser's colour in the surface's
+        // own light, `colour * (ambient + sun * sat(N.L))` and no emissive term
+        // (`zonefc09_EQ_Gradient`'s lit programs).
+        if raw.colour.a > 10.5 {
+            let bars = zone_equaliser(raw.texcoord);
+            let up = normalize(raw.normal);
+            let sat_ndl = max(dot(up, normalize(scene.zone.stage_light[2].xyz)), 0.0);
+            let lit = bars * (scene.zone.stage_light[0].xyz + scene.zone.stage_light[1].xyz * sat_ndl);
+            return vec4<f32>(mix(lit, decode(lit), linear_stage), 1.0);
+        }
         // `mesh::rcs::psp2::zone_tags::ZONE_GROWING_ALPHA`.
         if raw.colour.a > 9.5 {
             let grown = zone_growing(raw.texcoord, raw.normal, in.slots, raw.world);
