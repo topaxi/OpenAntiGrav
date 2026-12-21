@@ -90,15 +90,24 @@ pub(crate) fn surface(
 /// The scale of a fin's rise: `0.005` is the literal in `ZoneFin2048`'s vertex program.
 const FIN_SCALE: f32 = 0.005;
 
-/// What lifts the fins ([`mesh_render::Zone::fin`]): the front's strength as the amplitude, its
-/// radius, and one over its half width, **chosen, not measured**: the program takes all three as
-/// the uniform `zoneFinDisplaceParams`, whose writer is unread
-/// (`docs/rendering/2048-zone-growing.md`, "The fins"). At rest the front is infinitely far away.
+/// The fins' amplitude with all of a front left: a fin's far edge is pulled back by its dataset's
+/// lift, `10` on Altima's, and stands out where `amplitude * scale * b * d` passes it.
+const FIN_AMPLITUDE: f32 = 20.0;
+
+/// The distance a front's strength fades over, a pulse's `fade_radius`.
+const FIN_FADE: f32 = 1000.0;
+
+/// What lifts the fins ([`mesh_render::Zone::fin`]): the amplitude, the front's radius, and one
+/// over its half width, **chosen, not measured**: the program takes all of them as the uniform
+/// `zoneFinDisplaceParams`, whose writer is unread (`docs/rendering/2048-zone-growing.md`, "The
+/// fins"). The amplitude fades with what is left of the front's first 1,000 units, as a pulse's
+/// strength does; at rest it is zero and the front infinitely far away.
 fn fins(front: Front) -> [f32; 4] {
+    let left = |radius: f32| ((FIN_FADE - radius) / FIN_FADE).clamp(0.0, 1.0);
     let (amplitude, radius) = match front {
         Front::Rest => (0.0, -1.0e6),
-        Front::Pulse { radius, strength } => (strength, radius),
-        Front::Wave { radius, .. } => (1.0, radius),
+        Front::Pulse { radius, strength } => (FIN_AMPLITUDE * strength, radius),
+        Front::Wave { radius, .. } => (FIN_AMPLITUDE * left(radius), radius),
     };
     [amplitude, radius, 1.0 / FRONT_WIDTH, FIN_SCALE]
 }
