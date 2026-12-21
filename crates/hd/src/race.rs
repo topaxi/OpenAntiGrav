@@ -648,6 +648,7 @@ pub const ZONE_CLASS_ANNOUNCER: &oag_title::ZoneClassAnnouncer = &oag_title::Zon
 /// and the loader reports the miss. See `docs/formats/psp-audio.md`.
 pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     // HD's hardware gain is `K * cue^2 * waveform^2` (`oag_sound::hd_mix::PSP_UNITY`).
+    group_mix: None,
     cue_level_law: oag_title::pre_race::Sourced::measured(
         oag_title::group_volume::GroupVolumeLaw::Squared,
     ),

@@ -1,7 +1,7 @@
 //! Voices summed apart and limited together: a cue that keys several hot voices at once cannot
 //! pull the rest of the mix down further than one voice would.
 
-use super::{Limiter, Mixer, VoiceId};
+use super::{Bus, GROUPS, Limiter, Mixer, Sound, VoiceId};
 
 /// How many voice groups sum and limit at once; a group a full pool refuses plays ungrouped.
 pub(super) const LIMIT_GROUPS: usize = 8;
@@ -85,6 +85,40 @@ impl Mixer {
             for (mixed, sample) in out.iter_mut().zip(&group.sum) {
                 *mixed += sample / to_unit;
             }
+        }
+    }
+}
+
+impl Sound {
+    /// Tags this sound with its cue record's volume group byte. It changes nothing until
+    /// [`Mixer::set_volume_group_routing`] is on.
+    #[must_use]
+    pub fn with_volume_group(mut self, group: u8) -> Self {
+        self.volume_group = group;
+        self
+    }
+
+    /// The byte [`Self::with_volume_group`] set, `0` for none.
+    #[must_use]
+    pub fn volume_group(&self) -> u8 {
+        self.volume_group
+    }
+}
+
+impl Mixer {
+    /// Whether a sound plays on its cue's authored group, whatever bus the caller named: byte
+    /// `N + 2` is [`Bus::Group`] `N`. Bytes `0` to `2` keep the caller's bus. Wipeout 2048's
+    /// law, `docs/ghidra/functions/vita-2048-eu-v104/group-volumes.md`.
+    pub fn set_volume_group_routing(&mut self, on: bool) {
+        self.route_volume_groups = on;
+    }
+
+    pub(super) fn routed(&self, sound: &Sound, bus: Bus) -> Bus {
+        match sound.volume_group.checked_sub(2) {
+            Some(n) if self.route_volume_groups && n >= 1 && usize::from(n) <= GROUPS => {
+                Bus::Group(n)
+            }
+            _ => bus,
         }
     }
 }

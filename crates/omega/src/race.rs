@@ -441,6 +441,7 @@ pub const ERA_2048_ROSTER: oag_title::GuestRoster = oag_title::GuestRoster {
 /// separate `hud.bnk`-named file was found.
 pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     // Omega's cues are Wwise events; only its stub SCREAM banks could read this.
+    group_mix: None,
     cue_level_law: oag_title::pre_race::Sourced::chosen(
         oag_title::group_volume::GroupVolumeLaw::Squared,
     ),

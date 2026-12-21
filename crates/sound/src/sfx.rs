@@ -342,7 +342,7 @@ impl Audio {
             leach_beams,
         } = frame;
         let player_shielded = shielded.get(player_slot).copied().unwrap_or(false);
-        self.hd_race_mix(banks.mix.as_deref(), thrust_gated);
+        self.hd_race_mix(banks, thrust_gated);
         // The step that voices `go` is the first the race is not gated: the held song starts on it.
         if !thrust_gated {
             self.release_race_song();

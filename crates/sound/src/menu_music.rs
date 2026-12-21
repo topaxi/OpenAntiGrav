@@ -37,7 +37,7 @@ impl MenuJob {
         Self(oag_thread::Task::spawn("menu-music", move || {
             discs.wait_surveyed();
             let maps = match discs.booted() {
-                Some(Platform::Ps3) => discs
+                Some(Platform::Ps3 | Platform::Vita) => discs
                     .pick(MusicSource::Auto)
                     .and_then(|(source, _)| hd_mix::read_maps(discs.library, source)),
                 _ => None,

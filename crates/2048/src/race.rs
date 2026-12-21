@@ -820,6 +820,9 @@ pub const FRONT_END_SOUNDS: oag_title::FrontEndSounds = oag_title::FrontEndSound
 /// [`oag_hd::race::SOUND_BANKS`]: https://github.com/topaxi/OpenAntiGrav/blob/main/crates/hd/src/race.rs
 pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     // Straight, `docs/ghidra/functions/vita-2048-eu-v104/handler-modulators.md`, "The level chain".
+    group_mix: Some(oag_title::group_volume::GroupMix {
+        config: r"Data\audio\sound\GlobalAudioConfig.xml",
+    }),
     cue_level_law: oag_title::pre_race::Sourced::measured(
         oag_title::group_volume::GroupVolumeLaw::Linear,
     ),

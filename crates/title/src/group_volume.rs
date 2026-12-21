@@ -28,3 +28,16 @@ impl GroupVolumeLaw {
         }
     }
 }
+
+/// A title whose `GlobalAudioConfig.xml` `ParameterMaps` are played as Wipeout 2048 plays
+/// them: every voice scaled by the group its cue record names, linearly, `userN` as group
+/// `N + 2`, under the sliders
+/// (`docs/ghidra/functions/vita-2048-eu-v104/group-volumes.md`).
+///
+/// HD's authored mix squares the group and assigns only two groups by hand
+/// (`oag_sound::hd_mix`), so it is not declared here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GroupMix {
+    /// The entry holding the file, in the title's archives.
+    pub config: &'static str,
+}
