@@ -79,6 +79,8 @@ mod quake_fx;
 mod race;
 mod render_profile;
 mod rescue;
+mod stereo;
+pub use stereo::{PREFIX as STEREO_PREFIX, Stereo3d};
 pub mod web;
 
 pub use controls::{Controls, TriggerSensitivity};
@@ -143,6 +145,8 @@ pub struct Settings {
     pub source: Source,
     #[serde(default)]
     pub race: Race,
+    #[serde(default)]
+    pub stereo: Stereo3d,
     /// How the title chooser looks (`crate::launcher`).
     #[serde(default)]
     pub launcher: launcher::Launcher,
@@ -1358,6 +1362,7 @@ pub fn menu_seeds(
         ("race.weapons", text(&settings.race.weapons)),
         ("ai.difficulty", text(&settings.ai.difficulty)),
     ];
+    out.extend(settings.stereo.seeds());
     // Offered only where the ribbon is the PSP preset; elsewhere the row is
     // dropped (`Definition::drop_unavailable_trail_order`, `drop_unavailable_trail_length`)
     // and nothing seeds it.

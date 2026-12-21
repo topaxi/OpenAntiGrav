@@ -459,6 +459,27 @@ type = "array"
 itemtype = "string"
 optional = true
 
+# [stereo]: stereo 3D, on a title with an eye law.
+[types.stereo]
+type = "table"
+
+[types.stereo.mode]
+type = "boolean"
+optional = true
+
+[types.stereo.power]
+type = "integer"
+optional = true
+
+[types.stereo.output]
+type = "string"
+allowedvalues = ["side-by-side", "top-bottom", "frame-packed", "anaglyph"]
+optional = true
+
+[types.stereo.swapped]
+type = "boolean"
+optional = true
+
 # [launcher]: the title chooser's look, and each card's remembered picture.
 [types.launcher]
 type = "table"
@@ -662,6 +683,10 @@ optional = true
 
 [elements.race]
 type = "types.race"
+optional = true
+
+[elements.stereo]
+type = "types.stereo"
 optional = true
 
 [elements.launcher]

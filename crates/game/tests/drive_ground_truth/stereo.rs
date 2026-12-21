@@ -37,11 +37,11 @@ fn a_side_by_side_race_is_readable_and_clickable_in_both_halves() {
     };
     let dir = oag_testdata::scratch::dir("drive-stereo-shots");
     let path = |name: &str| dir.join(name);
-    // The RACEBOX tab's place in the right half of a 1440x816 window, so the click only lands
+    // The RACEBOX tab's place in each half of a 1440x816 window, so either click lands only
     // through the packing.
-    for (power, tag) in [("0", "flat"), ("100", "deep")] {
+    for (power, tag, tab) in [("0", "flat", "268 148"), ("100", "deep", "988 148")] {
         let script = format!(
-            "boot; ticks 30; screenshot {menu}; mouse 988 148; click; until page=race; \
+            "boot; ticks 30; screenshot {menu}; mouse {tab}; click; until page=race; \
              ticks 20; set race.mode=single_race; select launch_race; press cross; \
              until screen=picker; press cross; until screen.id=ship-select; press cross; \
              until stage=race within 3000; ticks 320; screenshot {race}; escape; ticks 60; \
@@ -68,4 +68,42 @@ fn a_side_by_side_race_is_readable_and_clickable_in_both_halves() {
         let image = shot(&path(&format!("{name}.png")));
         assert!(halves_differ(&image) > 10_000, "{name}");
     }
+}
+
+/// The DISPLAY page's rows alone, with no environment switch, turn stereo on, change its output
+/// and turn it off again, each at once.
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn the_3d_rows_switch_the_output_while_the_game_runs() {
+    let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let dir = oag_testdata::scratch::dir("drive-stereo-rows");
+    let path = |name: &str| dir.join(format!("{name}.png")).display().to_string();
+    let script = format!(
+        "boot; ticks 30; mouse 952 150; click; until page=options; select display; \
+         press cross; until page=display; set stereo.mode=on; ticks 10; screenshot {on}; \
+         set stereo.output=frame-packed; ticks 10; screenshot {packed}; \
+         set stereo.mode=off; ticks 10; screenshot {off}",
+        on = path("on"),
+        packed = path("packed"),
+        off = path("off"),
+    );
+    let run = drive_with(&image, "stereo-rows", &script, None, &[]);
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+    let on = shot(&dir.join("on.png"));
+    assert_eq!(halves_differ(&on), 0, "side by side");
+    // Frame-packed: two 720-line eyes and a 30-line gap, letterboxed into the window.
+    let packed = shot(&dir.join("packed.png"));
+    let row = |y: u32| {
+        let at = (y * packed.width * 4) as usize;
+        &packed.rgba[at..at + packed.width as usize * 4]
+    };
+    for y in 0..400 {
+        assert_eq!(row(y), row(y + 416), "frame-packed row {y}");
+    }
+    assert!(
+        halves_differ(&shot(&dir.join("off.png"))) > 10_000,
+        "mono again"
+    );
 }

@@ -122,6 +122,7 @@ pub fn finish_definition(
     // And the OWN ROCKETS row, on the same titles.
     // And the HUD STYLE row, where the disc authors the list: HD and Omega.
     definition.drop_unavailable_hud_style(title);
+    definition.adapt_stereo(title, strings);
     // And the DYNAMIC HUD row, where the options list it: Pulse.
     definition.drop_unavailable_dynamic_hud(title);
     definition.drop_unavailable_game_options(title);

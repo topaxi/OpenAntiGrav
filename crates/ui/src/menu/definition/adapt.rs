@@ -125,6 +125,42 @@ impl Definition {
         self.drop_setting_row("graphics.own_shield");
     }
 
+    /// Drops the 3D rows on a title with no eye law (`oag_title::Looks::stereo`): every title
+    /// but HD. On HD 02.30 or later the on/off and power rows take the disc's own words
+    /// (`3D`, `3D_STRENGTH`); before it they keep ours.
+    pub fn adapt_stereo(&mut self, title: &oag_title::Title, strings: &StringTable) {
+        if title.looks.stereo.is_none() {
+            self.drop_settings(&[
+                "stereo.mode",
+                "stereo.power",
+                "stereo.output",
+                "stereo.swapped",
+            ]);
+            return;
+        }
+        for (setting, id) in [("stereo.mode", "3D"), ("stereo.power", "3D_STRENGTH")] {
+            if let Some(word) = strings.get(id) {
+                self.relabel_setting(setting, word);
+            }
+        }
+    }
+
+    fn relabel_setting(&mut self, setting: &str, word: &str) {
+        for page in &mut self.pages {
+            for entry in &mut page.entries {
+                if let Entry::Choice {
+                    setting: key,
+                    label,
+                    ..
+                } = entry
+                    && key == setting
+                {
+                    *label = word.to_string();
+                }
+            }
+        }
+    }
+
     /// Drops the HUD STYLE row on a title that lists no skin
     /// (`oag_title::HudLayouts::skins`): Pulse, whose DYNAMIC HUD already hides the HUD. Same once-before-read
     /// timing as [`Self::drop_unavailable_boost_zoom`].

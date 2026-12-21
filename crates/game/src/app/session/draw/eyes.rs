@@ -10,7 +10,7 @@ use super::super::Session;
 impl Session {
     /// What stereo 3D is asked for.
     pub(crate) fn stereo_config(&self) -> Option<crate::stereo::Config> {
-        crate::stereo::Config::from_env()
+        crate::stereo::Config::resolve(&self.settings.stereo)
     }
 
     /// The packed output every screen is drawn under, and whether the eyes are swapped: side by

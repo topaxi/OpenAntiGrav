@@ -1,5 +1,5 @@
-//! Stereo 3D as the game switches it on (ADR-0129). Off by default; for now the developer's
-//! switches alone turn it on, and the settings rows are lane 5c's:
+//! Stereo 3D as the game switches it on (ADR-0129). Off by default; the DISPLAY page's 3D rows
+//! (`settings::Stereo3d`) turn it on, and the developer's switches override them:
 //!
 //! - `OAG_STEREO`: the output, `side-by-side` (`sbs`), `top-bottom` (`tb`), `frame-packed` or
 //!   `anaglyph`;
@@ -18,6 +18,8 @@ use log::warn;
 use oag_display::stereo::Layout;
 use oag_raceplay::stereo::{EyePair, Strength};
 
+use crate::settings::Stereo3d;
+
 /// What the player asked for, whatever race or screen it ends up drawing.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Config {
@@ -28,36 +30,60 @@ pub struct Config {
 }
 
 impl Config {
-    /// The developer's switches, or `None` when `OAG_STEREO` is unset or names no output.
-    /// Read once: the environment does not change.
+    /// What `wanted` asks for under the developer's switches, each of which wins over its own
+    /// setting; `OAG_STEREO` switches stereo on by itself. `None` is mono.
+    #[must_use]
+    pub fn resolve(wanted: &Stereo3d) -> Option<Self> {
+        let over = Overrides::read();
+        let layout = over.layout.or(wanted.mode.then_some(wanted.output))?;
+        Some(Self {
+            layout,
+            swapped: over.swapped || wanted.swapped,
+            strength: Strength {
+                power_percent: over
+                    .power
+                    .unwrap_or(f32::from(wanted.power))
+                    .clamp(0.0, 100.0),
+                screen_width_mm: over
+                    .screen_mm
+                    .unwrap_or(oag_raceplay::stereo::DEFAULT_SCREEN_WIDTH_MM),
+            },
+        })
+    }
+
+    /// The developer's switches alone, for a capture a player's profile must not change.
     #[must_use]
     pub fn from_env() -> Option<Self> {
-        static ENV: OnceLock<Option<Config>> = OnceLock::new();
+        Self::resolve(&Stereo3d::default())
+    }
+}
+
+/// The developer's switches. Read once: the environment does not change.
+#[derive(Debug, Clone, Copy)]
+struct Overrides {
+    layout: Option<Layout>,
+    power: Option<f32>,
+    screen_mm: Option<f32>,
+    swapped: bool,
+}
+
+impl Overrides {
+    fn read() -> Self {
+        static ENV: OnceLock<Overrides> = OnceLock::new();
         *ENV.get_or_init(|| {
-            let layout = match std::env::var("OAG_STEREO").ok()?.parse::<Layout>() {
-                Ok(layout) => layout,
-                Err(why) => {
-                    warn!("OAG_STEREO: {why}; drawing mono");
-                    return None;
-                }
-            };
-            let number = |name: &str, default: f32| {
-                std::env::var(name)
+            let number = |name: &str| std::env::var(name).ok()?.parse::<f32>().ok();
+            let layout = std::env::var("OAG_STEREO").ok().and_then(|value| {
+                value
+                    .parse::<Layout>()
+                    .map_err(|why| warn!("OAG_STEREO: {why}"))
                     .ok()
-                    .and_then(|value| value.parse::<f32>().ok())
-                    .unwrap_or(default)
-            };
-            Some(Self {
+            });
+            Overrides {
                 layout,
+                power: number("OAG_STEREO_POWER"),
+                screen_mm: number("OAG_STEREO_SCREEN_MM"),
                 swapped: std::env::var_os("OAG_STEREO_SWAP").is_some(),
-                strength: Strength {
-                    power_percent: number("OAG_STEREO_POWER", 100.0).clamp(0.0, 100.0),
-                    screen_width_mm: number(
-                        "OAG_STEREO_SCREEN_MM",
-                        oag_raceplay::stereo::DEFAULT_SCREEN_WIDTH_MM,
-                    ),
-                },
-            })
+            }
         })
     }
 }
