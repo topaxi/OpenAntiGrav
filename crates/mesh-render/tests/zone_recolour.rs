@@ -1319,6 +1319,54 @@ fn a_2048_zone_colour_vertex_takes_the_stage_colour_and_light() {
     );
 }
 
+/// **2048's pixelated surface lerps `Zone_Background` to `tex^2 * Zone_ColourK` by the texel's
+/// alpha, lights that and adds the emissive term** (`docs/formats/2048-material-params.md`,
+/// "The pixelated surfaces"). Fails if the tag, the square, the lerp, the background or the
+/// emissive term is dropped.
+#[test]
+fn a_2048_pixelated_surface_lerps_the_background_to_the_squared_texel_by_alpha() {
+    let Some((device, queue)) = gpu() else {
+        return;
+    };
+    let quad = |alpha: u8, slot: u8| {
+        let mut quad = model(texture("pixels", [204, 255, 0, alpha]), 0.0);
+        for v in &mut quad.vertices {
+            v.colour = [0.0, 1.0, 0.0, 12.0 + f32::from(slot)];
+            v.slots = slots::DEFAULT | slots::NO_AMBIENT | slots::NO_SUN;
+        }
+        quad
+    };
+    let art = scene_art(&texture("stage", [0, 0, 0, 255]));
+    let mut scene = Scene::off();
+    scene.fog.camera = [0.0, 0.0, 100.5];
+    let mut zone = Zone::default();
+    zone.stage_colours[6] = [1.0, 0.5, 0.25, 0.2];
+    zone.background = [0.1, 0.2, 0.4, 0.0];
+    zone.stage_light = [
+        [0.3, 0.3, 0.3, 1.0],
+        [0.5, 0.5, 0.5, 0.0],
+        [0.0, 0.0, 1.0, 0.0],
+    ];
+    scene.zone = zone;
+    let near = |got: [u8; 4], want: [f32; 3]| {
+        for channel in 0..3 {
+            let want = (want[channel] * 255.0).round();
+            assert!(
+                (f32::from(got[channel]) - want).abs() <= 2.0,
+                "channel {channel}: {} against {want} ({got:?})",
+                got[channel]
+            );
+        }
+    };
+    // Slot 7, the `_Racification` variant's. Opaque texel: `(0.8, 1, 0)^2 * colour`, lit by 0.8,
+    // plus `colour * 0.2`.
+    let opaque = draw(&device, &queue, &quad(255, 7), &art, scene, None);
+    near(opaque, [0.712, 0.5, 0.05]);
+    // Clear texel: the background alone, lit, with no emissive.
+    let clear = draw(&device, &queue, &quad(0, 7), &art, scene, None);
+    near(clear, [0.08, 0.16, 0.32]);
+}
+
 /// **2048's equaliser surface paints a bar's height gradient where the music reaches and the
 /// background gradient above it** (`docs/ghidra/functions/vita-2048-eu-v104/zone-equaliser.md`).
 ///
