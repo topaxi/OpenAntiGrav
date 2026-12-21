@@ -59,7 +59,8 @@ names a time, `zoneShipPos` or the front. So the cube field's look moves only wi
 `0x816c6bc8`; it has no clock and no music term. The coordinate is `VertexColour1.r`: on Tower and Sol every
 cube vertex is grey (`0`, `25`, `51` .. `229`, `254`), Altima's carry other colours too, so the lane matters
 there. Program #1 has no sun term: `ramp(coordinate)^2 * (constantAmbientColour + Emissive)`, fogged by the
-vertex fog factor.
+vertex fog factor. Two instruction constants, `c1.y` (the coordinate scale) and `c15.y` (the final
+multiply), are taken as `1.0` and unread.
 
 Wired 2026-12-21 (`mesh::rcs::psp2::cube`, `shade.wesl`, `Zone::cube`), with each stop and the emissive
 cross-faded like the `Zone_Colour<k>` values and clamped to `0..1`. The gradient's three stops are read from the per-stage

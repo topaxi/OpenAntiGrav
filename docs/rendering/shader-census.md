@@ -71,7 +71,7 @@ row only. The HD PSN download edition (`data/extracted/ps3/hd-psn-eu`) is not ce
 
 - **HD/Fury**: hull_normal 5642, crowd_bustle 2246, alpha_emissive 1175, vertex_scroll 1145, window_glass 895, lightmapped_emissive 742, mag_wave 390, holo_billboard 301
 - **Omega**: fc01_placeholder 35498, zone_colour 28337, crowd 3372, hull_colour 2604, emissive_add 1919, emissive_add+pad_bars 1832, alpha_emissive 1333, glow_layer 1057, weapon_glow 35 (2026-12-17)
-- **2048**: fc01_placeholder 35498, zone_colour 28337, emissive_add 4748 (2026-12-16), emissive_add+pad_bars 1852, alpha_emissive 1849, hull_colour 2253 (2026-12-17, the matt paint and the Detonator hull with it), glow_layer 1101, vertex_blend 882
+- **2048**: fc01_placeholder 35498, zone_colour 28337, emissive_add 4833, hull_colour 2253, emissive_add+pad_bars 1852, alpha_emissive 1849, zone_cube 1259, glow_layer 1101
 
 Two simple readings make most of the matcher share on the 2048-lineage circuits:
 `fc01_placeholder` (35,498 submeshes drawn as the fog colour) and `zone_colour` (28,337 drawn
@@ -204,7 +204,7 @@ update this page.
 |---|---|---|---|---|---|
 | `nokey:fc06_lambert_simple` | unread:no-file | 1 | fc06_lambert_simple | startanim 1 | `?:data/startanim/materials/fc06_lambert_simple.rcsmaterial` |
 
-## 2048: generic, reading more than the standard inputs (307 programs, top 30)
+## 2048: generic, reading more than the standard inputs (292 programs, top 30)
 
 | program | status | chunks | material families | circuits (chunks) | file | reads beyond the standard inputs |
 |---|---|---|---|---|---|---|
@@ -224,7 +224,6 @@ update this page.
 | `89800f7e0b722605` | generic | 641 | dc_constantglow, fc01_colour_emissive | amphiseum 178, moa_therma 167, ubermall 162, +1 | `dlc2.psarc:data/art/published/dlc1/environments/amphiseum/materials/fc01_colour_emissive.rcsmaterial` | Colour |
 | `d720f7caa22a1370` | generic | 631 | fc16_phong_alpha_normal_specpow | tower 215, mall 121, bridge 109, +2 | `data2.psarc:data/art/published/environments/shared/objectlibrary/materials/fc16_phong_alpha_normal_specpow.rcsmaterial` | NormalMap, SpecPower |
 | `f2d5a69f404c9b12` | generic | 594 | diffuse_normal_specular, diffuse_normal_specularnew | chenghou_project 313, vineta_k 278, anulpha_pass 3 | `data1.psarc:data/art/published/dlc1/environments/anulpha_pass/materials/diffuse_normal_specular.rcsmaterial` | Texture2 |
-| `7f17dd0a9445790e` | generic | 589 | 2048_ship_carbon_fibre_shiny, 2048_ship_paint_shiny, detonator_diffuse_with_specular_from_alpha_n_vcol, +1 | craft 589 | `data2.psarc:data/art/published/materials/ships/diffuse_with_specular_from_alpha_n_vcol.rcsmaterial` | Normal_Map, Refbrightness, SpecScale, paraboloidReflectionTex |
 | `28d84f8cee90f020` | generic | 517 | 2048_engine_additive | craft 517 | `data2.psarc:data/art/published/ships/materials/2048_engine_additive.rcsmaterial` | Flame_Texture, Speed, facing_gradient, rgb_Scale, time |
 | `e0e4d7d0a2b916da` | generic | 505 | 01_normal_diffuse_specularonalpha, diffuse_normal_specular | sol_2 349, sebenco_climb 54, metropia 52, +2 | `dlc2.psarc:data/art/published/dlc1/environments/amphiseum/materials/01_normal_diffuse_specularonalpha.rcsmaterial` | Texture2 |
 | `fc2f5ff58082c9d2` | generic | 472 | j_alphascalar | modesto_heights 472 | `dlc2.psarc:data/art/published/dlc1/environments/modesto_heights/materials/j_alphascalar.rcsmaterial` | Emissive, Scaler |
@@ -237,3 +236,5 @@ update this page.
 | `d0f84e8568971733` | generic | 315 | cf_uvanim_emssive, dc_emissivetexture, fc01_emissive_simple, +1 | anulpha_pass 174, moa_therma 139, chenghou_project 2 | `data1.psarc:data/art/published/dlc1/environments/anulpha_pass/materials/fc01_emissive_simple.rcsmaterial` | EmissiveMap |
 | `89864df52fc0f2ca` | generic | 296 | d_s_n_r | ubermall 296 | `dlc1.psarc:data/art/published/dlc1/environments/ubermall/materials/d_s_n_r.rcsmaterial` | Colour, D_Specular_A_Reflection, Normal, paraboloidReflectionTex |
 | `8b0890a681b729a9` | generic | 286 | 2048_ship_lights, 2048_ship_lights_non_flashy, detonator_emissive_bloom, +1 | craft 286 | `data2.psarc:data/art/published/materials/ships/emissive_bloom.rcsmaterial` | Bloom, Emissive_Texture |
+| `0d4be60b8ec5f026` | generic | 260 | track_surface, track_surface_no_emissive, track_wall | modesto_heights 212, amphiseum 46, tech_de_ra 2 | `dlc2.psarc:data/art/published/dlc1/environments/amphiseum/materials/track_surface_no_emissive.rcsmaterial` | NormalTexture, SpecularColour, SpecularPower |
+| `dec12ea5171b8c2c` | generic | 241 | fc01_effects_vscroll_emissive_alpha, fc01_effects_vscroll_emissive_alpha_glow, fc01_emissive_simple_alpha | altima 218, subway 6, square 3, +7 | `data2.psarc:data/art/published/environments/altima/materials/fc01_emissive_simple_alpha.rcsmaterial` | EmissiveAlphaMap |

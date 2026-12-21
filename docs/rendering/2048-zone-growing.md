@@ -67,7 +67,8 @@ everything nearer than the front, texel 31 everything past it; the front is 100 
 `1.0` to the sound manager with the ship bank (`Ship_NGP_Zone.bnk` in Zone), no emitter and no variables
 (decompile of `0x81044cfc`, 2026-12-21, confidence 85). Ours raises `Cue::ZoneWave` and `Cue::ZonePulse`
 (`oag_raceplay::zone_waves`) on the ticks the front starts: a wave at each stage step, a pulse at every five
-seconds of a zone and at each zone step that is not a stage step, none through a wave's zone. They load only
+seconds of a zone and at each zone step that is not a stage step, none through a wave's zone, and a wave on the
+race's first tick with no pulse while it runs. They load only
 from the grade's own law, so only 2048's own circuits (the law with a pulse) post them.
 
 The bank's records, read off `Ship_NGP_Zone.bnk` (both key two waveforms at tick `0`, at `90` and `270`
@@ -80,8 +81,8 @@ degrees, one-shot):
 
 Ours plays both voices, one hard right and one hard left. Level: in a headless Altima Zone race
 (`--seed 1 --autopilot`, `--no-soundtrack`, `--dump-audio`) the difference against the same run with the
-cues removed starts on ticks 571, 871, 1171, 1470 (the wave, raised on 1471), 2071 and 2371, peak `0.85`
-and RMS about `0.40` over the first half second, well above the engine there. Nothing was compared with the
+cues removed (2026-12-21) starts on ticks 1 (the opening wave, heard to tick 188), 871, 1171, 1471 (the
+stage wave), 2071 and 2371, peak `0.85`, well above the engine there. Nothing was compared with the
 original by ear.
 
 **A wave at the race's start: read 2026-12-21 (confidence 75), not timed; wired 2026-12-21.** `Environment_Load`
