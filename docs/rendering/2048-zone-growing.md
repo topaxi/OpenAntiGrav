@@ -55,8 +55,8 @@ everything nearer than the front, texel 31 everything past it; the front is 100 
   that is not a stage step. `Zone_UpdateStage` (`0x81044cfc`) starts one when `(hud+0x638) / 5` changes, and
   that word is the whole seconds into the zone, off `GameModeZoneRace_Update`'s clock
   ([pickup-icon-uv-table.md](../ghidra/functions/vita-2048-eu-v104/pickup-icon-uv-table.md)). It ends at 1000;
-  what is left of it is `clamp((1000 - r) / 1000, 0, 1)`. A running wave holds it off. Unread: whether the zone
-  step right after a wave starts one, since the wave ends at 9.95 s and the step comes at 10; ours does.
+  what is left of it is `clamp((1000 - r) / 1000, 0, 1)`. A running wave holds it off. The zone
+  step right after a wave starts one ([below](#the-cues)); ours does.
 - The wave takes 9.9 seconds, the pulse 4.4. Their cues are [below](#the-cues).
 - The thirteen textures `data/Tex/zone2048_GrowingTexture_NN.gxt` (`0x81043b1c`) roughen the front's edge.
   At rest the texture moves nothing, since both ends of the ramp are one colour.
@@ -84,17 +84,27 @@ cues removed starts on ticks 571, 871, 1171, 1470 (the wave, raised on 1471), 20
 and RMS about `0.40` over the first half second, well above the engine there. Nothing was compared with the
 original by ear.
 
-**Open: a wave at the race's start.** `Zone_InitStageState` (`0x81044202`) zeroes the current stage word
-`0x816c6bac` (decompile, 2026-12-21), and the grid at zone 0 is already on stage 1
-([2048-zone-frame.md](2048-zone-frame.md)), so the first `Zone_UpdateStage` that sees the racer should start
-a wave and post `ZONE_Wave`, probably under the loading card. Ours posts none and draws none. Whether it is
-heard wants a capture of the original that times the post.
+**A wave at the race's start: read 2026-12-21 (confidence 75), not timed.** `Environment_Load` resets the
+current stage to `0` (`Zone_ResetStageState`, `0x81043524`), and the grid at zone 0 shows stage 1
+([2048-zone-frame.md](2048-zone-frame.md)). So the first `Zone_UpdateStage` that finds the HUD's stage word
+at `1` starts a wave and posts `ZONE_Wave`; the shown stage becomes `1` only when that wave passes 5,000
+units. The front's clock is real time with a stamp nothing resets, so on a boot's first Zone race the wave
+runs its 9.9 s, and on a later one it may end one frame after it starts. The one live start (after a Retry)
+had stage 1 by the grid; whether a first race's wave finishes before the grid is shown is not read. Details and the live watch list:
+[zone-paint.md](../ghidra/functions/vita-2048-eu-v104/zone-paint.md), "The race start". Ours posts none and
+draws none. Read and ready to wire: a `ZONE_Wave` post and a wave from stage 0 to the grid's stage at the race's
+start. When on our tick line it runs (under the loading card or on the grid) would be **chosen, not
+measured**; unread: whether the original's cue is heard under the loading card.
+
+**The zone step after a wave** (read 2026-12-21): a five-second step during a wave's last 5.5 s is
+absorbed without a pulse, and the step at 10 s, after the wave ends at 9.95 s, starts one (confidence 75,
+same page). Ours does the same.
 
 **Omega: checked, applies, not wired.** Its stage update posts both names
 ([zone-speed-class-ladder.md](../ghidra/functions/ps4-omega-eu/zone-speed-class-ladder.md)), but Omega's
 race has no `zone_transition` law and whether its Wwise banks hold either event is unread.
 
-## The fins (drawn; the front's parameters chosen)
+## The fins (drawn; the front's parameters read 2026-12-21, ours still chosen)
 
 `Environment_Load` sets bit `0x800` on every instance whose name contains `shellgeometry`: quads standing on
 the scenery (1,317 submeshes on Altima), drawn with `ZoneFin2048` over each material's own colour. Read from
@@ -126,14 +136,24 @@ write no depth (no shadow, prepass or glow stamp reaches the list). The vertex s
 `scene.zone.fin` (`Zone::fin`, written each frame from `zone_growing::Front`) and hands `y * b` on; the
 fragment adds `lit * (y * b)^2` times the fog's clear fraction.
 
-**Chosen, not measured:** `P`. The program takes `P.x` (amplitude), `P.y` (radius), `P.z` (one over the
-tent's half width) and `P.w` from `zoneFinDisplaceParams`, whose writer is not read (Ghidra was not up for
-this lane; the next step is the write beside `zoneGrowingTextureFactors` in `Zone_UpdateStage`,
-`0x81044a4a`'s tail). Ours uses `P.y` = the front's radius, a half width of 100 (the front's width), `P.w =
-0.005`, and an amplitude of `20` times what is left of the front's first 1,000 units (a pulse's own
-`strength`; a wave's falls the same way), zero at rest with the radius far away. The amplitude is the one
-that matters: below `lift / (0.005 * d)` a fin stays folded. A pulse or a wave far from the craft sets the
-height, so amplitude 20 stands a fin about 6 units at 200 units out.
+**`P`, read 2026-12-21 (confidence 88).** `Zone_BuildGrowingPalettes` writes it every frame and engine slot
+`0x65` uploads it ([zone-paint.md](../ghidra/functions/vita-2048-eu-v104/zone-paint.md), "`zoneFinDisplaceParams`"):
+
+| | `P.x` amplitude | `P.y` tent centre | `P.z` | `P.w` |
+| --- | --- | --- | --- | --- |
+| a wave | `50`, the whole wave | `r - 100` | `1 / 100` | `0.005` |
+| a pulse, or at rest | `50 * clamp((1000 - r) / 1000, 0, 1)` | `r - 100` | `1 / 100` | `0.005` |
+
+`r` is the front's radius and `100` its width, so the tent is centred on the front's trailing edge, not on
+`r`. At rest `r` is past 1,000 and the amplitude is `0`.
+
+**Ours still runs the chosen values** (this lane measures, it does not wire): `P.y = r`, a half width of
+100, `P.w = 0.005`, and an amplitude of `20` times the pulse's `strength`, falling the same way through a
+wave. What wiring the read changes, with
+lift `10` (Altima), one state checked through both laws, `r = 300` (strength `0.7`), at the far edge
+(`y = 0`) of a fin at its tent's peak (`b = 1`): the original's peak is at `d = 200`, where a pulse stands
+it `50 * 0.7 * 0.005 * 200 - 10 = 25` units and a wave `50 * 0.005 * 200 - 10 = 40`; ours peaks at
+`d = 300`, standing `20 * 0.7 * 0.005 * 300 - 10 = 11` for both.
 
 Checked against Omega: **checked, applies, not wired.** Omega's executable carries the uniform name
 `zoneFinDisplaceParams` (`eboot.bin`, file offset `0x82fb01`, one string) and its own `Environment_Load` page lists the

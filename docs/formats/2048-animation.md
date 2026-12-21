@@ -232,7 +232,7 @@ one property:
 | 0 | `0x01` | vec3 | scale | 90 - composes into the bind matrices |
 | 1 | `0x03` | quaternion `x, y, z, w` | rotation | 90 - same |
 | 2 | `0x01` | vec3 | translation | 90 - same |
-| 3 | `0x04` | bool, as a u32 | visibility, `1` visible | 75 - see below |
+| 3 | `0x04` | bool, as a u32 | visibility, `1` visible | 88 - see below |
 | 4 | `0x01` | vec3 | rotate/scale pivot | 88 - claim 3 |
 | 5 | `0x01` | vec3 | pivot translate | 85 - the 7 trains |
 | 6, 7, 8 | `0x00` | scalar | unread | - |
@@ -246,8 +246,10 @@ serves both.
 `1`; the 2 to 18 race-track nodes per circuit with `0` are the ones a clip
 later shows (Arena's `Ship_Futuristic0` is `1` at bind, its channel `0` for
 the first 66 s); and a `trackZone` skeleton hides 944 of `altima`'s 960
-mesh-bearing nodes, which is what Zone mode looks like. Not read out of the
-executable. A hidden node collapses to the zero matrix in the table, so its
+mesh-bearing nodes, which is what Zone mode looks like. **Read out of the
+executable 2026-12-21** (88): `Animator_ComputeVisibility` (`0x812fbfbe`) takes a node's visibility from
+its clip channel, else from slot 3 of its skeleton property table, and hides a node whose parent is hidden
+([track-animation.md](../ghidra/functions/vita-2048-eu-v104/track-animation.md)). A hidden node collapses to the zero matrix in the table, so its
 geometry draws nothing; a node authored hidden with nothing to show it is not
 emitted at all, and the hiding inherits down the hierarchy as Maya's does.
 
@@ -395,6 +397,34 @@ never shown by the clip. The load report says `zone: ...trackZone.rcsmodel is
 this circuit's Zone model`. The Omega Collection's Zone models are passed over
 (their racing is out of scope), and so is a title with no such file.
 
+**The cube field stays hidden (2026-12-21, confidence 88).** Census of `zonefc07_cube_animation_1` over
+the ten native `trackZone` models, a submesh counted hidden when its node or an ancestor is hidden at bind,
+and shown when a visibility key of its own track or an ancestor's would show it:
+
+| Circuit | Cube submeshes | Hidden at bind | Shown by a clip key | Clip tracks (with visibility) |
+| --- | ---: | ---: | ---: | --- |
+| altima | 2,406 | 2,392 | 0 | 7 (0), 6.7 s |
+| arena | 1,783 | 1,711 | 0 | 6 (1), 33.3 s |
+| bridge | 3,344 | 3,259 | 0 | 4 (0), 33.3 s |
+| cathedral | 219 | 205 | 0 | 7 (0), 6.7 s |
+| mall | 1,660 | 1,613 | 0 | 13 (0), 40.0 s |
+| park | 1,173 | 1,127 | 0 | 12 (0), 33.3 s |
+| sol | 1,350 | 294 | 0 | 11 (0), 40.0 s |
+| square | 564 | 544 | 0 | 46 (0), 50.0 s |
+| subway | 2,826 | 2,765 | 0 | 7 (0), 13.3 s |
+| tower | 1,952 | 120 | 0 | 120 (100), 13.3 s |
+
+(Altima's 2,302 hidden "at bind" in the earlier census counted the node's own value; 2,392 includes
+inherited hiding.) Nothing else shows them: an `animationTrigger` only retimes clip tracks, no mesh-name
+flag in `Environment_Load` names them, and no writer of the visibility bits but the animator was found
+([track-animation.md](../ghidra/functions/vita-2048-eu-v104/track-animation.md)). The track draw skips a mesh whose bit is
+clear (`FUN_8101bc7a`, `0x8101ca6c`). **Tower is the one circuit whose cubes animate by visibility**: 100 of its visible
+cube nodes carry their own visibility channel with both values, blinking on the 13.3 s clip (on the race
+clock, unless an `animationTrigger` claims them). On every circuit the visible cubes' colour follows the
+stage, with no clock ([zone-paint.md](../ghidra/functions/vita-2048-eu-v104/zone-paint.md), "The cube
+field's colour"). Reproduced with a throwaway `oag-rcs` example over the base `data.psarc` (`trackZone`'s
+model, skeleton and clip, material name containing `cube_animation`); it was not committed.
+
 **What the picture is** is in [2048-material-params.md](2048-material-params.md):
 the colours its materials author are drawn unlit and the road, a placeholder
 shader whose output is unread, is not drawn. No capture of the original
@@ -426,6 +456,12 @@ with its skeleton and clip (116 moving submeshes on 120 animated nodes), but
 already contains a start grid, so drawing it unconditionally would double the
 furniture, and an animation fired on a guess is exactly what this project
 refuses. A capture from the original's start, or the race-intro code, settles it.
+
+**Which events load it, read 2026-12-21 (confidence 85).** `StartGrid_LoadPitBots` (`0x81040d98`) runs only
+for an event of class Elimination (the full model) or Speed Lap (`_SP`), or a race class when the state
+block's first word is `8`, and only for a campaign-style mode id; a Zone event never loads it
+([track-animation.md](../ghidra/functions/vita-2048-eu-v104/track-animation.md), "The pit bots never load in
+a Zone event"). Where it is drawn and when its clip runs in those three is still unread.
 An attempt to look at it in this renderer from the camera of a posed capture
 showed sky only, so its picture has not been seen either.
 
@@ -443,7 +479,7 @@ showed sky only, so its picture has not been seen either.
 - **Property slots 6 to 8 and the high half of the tag word**, the clip
   header's `+0x0c`, and the skeleton's `+0x18` matrix for a child.
 - **`trackpart_startgridanims(_sp)`** is **not a camera and is not wired**:
-  see "The start-grid clip" below. What triggers it, and when, is not read.
+  see "The start-grid clip" below. Which events load it is read (2026-12-21); when its clip plays is not.
 - **The loader.** No function in `vita-2048-eu-v104` was named this pass;
   every claim above is measured against files and against Wipeout HD, which
   is why the layout confidences stop at 92 and the visibility reading at 75.
