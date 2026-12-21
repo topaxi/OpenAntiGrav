@@ -66,6 +66,7 @@ mod lit_alpha;
 mod normal_map;
 mod panel_map;
 mod picture_memo;
+mod pixelated;
 pub mod placement;
 mod quake_lift;
 pub mod refraction;
@@ -603,10 +604,7 @@ fn build_scanned(
         // them. The vertex keeps the material's authored colour as the fallback
         // and names its slot in `colour.a` ([`zone_tags::ZONE_COLOUR_ALPHA`]); the shader
         // does the rest.
-        let zone_slot = submesh
-            .material
-            .and_then(|m| decoded.materials.get(m))
-            .and_then(|m| m.zone_colour_slot());
+        let (zone_slot, tag) = pixelated::zone_slot(&decoded, submesh);
         let zone = zone_slot.map(|(_, colour)| colour);
         report.zone_colour_submeshes += usize::from(zone.is_some());
         let emissive = (submesh.material.and_then(|m| decoded.materials.get(m)))
@@ -647,7 +645,7 @@ fn build_scanned(
                         g,
                         b,
                         match zone_slot {
-                            Some((k, _)) if !ps4 => zone_tags::ZONE_COLOUR_ALPHA + f32::from(k),
+                            Some((k, _)) if !ps4 => tag + f32::from(k),
                             _ => 1.0,
                         },
                     ],

@@ -1152,6 +1152,10 @@ impl ZoneGrade {
         let [dx, dy, dz] = light.direction;
         // `w` 1 switches the term on.
         zone.stage_light = [[ar, ag, ab, 1.0], [sr, sg, sb, 0.0], [dx, dy, dz, 0.0]];
+        if let Some(paint) = self.table.zone_paint(self.blend.current) {
+            let [r, g, b] = paint.scene;
+            zone.background = [r, g, b, 0.0];
+        }
         let [x, y, z] = self.wavefront.origin;
         zone.origin = [x, y, z, 1.0];
         if let Some(grown) = crate::zone_growing::surface(

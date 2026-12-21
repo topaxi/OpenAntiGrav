@@ -434,6 +434,8 @@ fn a_2048_zone_race_publishes_the_flash_stages_zone_colours() {
     let zone = grade.zone_uniform();
     assert_eq!(zone.stage_colours[6], [1.0, 0.035_294, 0.125_49, 0.1]);
     assert_eq!(zone.stage_colours[0][3], 0.2, "Colour 1's emissive");
+    // `Zone 2 Flash.Background.Diffuse Colour`, `Zone_Background` of the pixelated surfaces.
+    assert_eq!(zone.background, [0.411_765, 0.403_922, 0.537_255, 0.0]);
     assert_eq!(zone.stage_light[0], [0.603_922, 0.588_235, 0.588_235, 1.0]);
     assert_eq!(zone.stage_light[1][..3], [0.984_314; 3]);
 }

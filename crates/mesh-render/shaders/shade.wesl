@@ -218,7 +218,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     // gamma domain they run in (`docs/formats/2048-material-params.md`, "The Zone
     // surface"). Fog is applied by the caller, as for every surface. No craft shadow falls here:
     // the Zone programs bind no occlusion map (`docs/rendering/2048-zone-composite.md`).
-    if scene.zone.stage_light[0].w > 0.5 && raw.colour.a > 1.5 {
+    if scene.zone.stage_light[0].w > 0.5 && raw.colour.a > 1.5 && raw.colour.a < 11.5 {
         // 2048's own Zone composite reads the target as display values (`stage_light[0].w` 2).
         (*sun).exempt = 1.0;
         let linear_stage = select(linear_out, 0.0, scene.zone.stage_light[0].w > 1.5);
@@ -263,6 +263,21 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         let wave_map = textures[material.wave_map];
         let fifth_map = textures[material.fifth_map];
         let sixth_map = textures[material.sixth_map];
+    }
+    // **2048's `zonefc09_Pixelated` surfaces** (`zone_tags::ZONE_PIXEL_ALPHA`): the program
+    // lerps `Zone_Background` to `tex.rgb^2 * Zone_ColourK` by the texel's alpha, lights that by
+    // ambient and sun, then adds `tex.a * Zone_ColourK * Emissive`
+    // (`docs/formats/2048-material-params.md`, "The pixelated surfaces").
+    if scene.zone.stage_light[0].w > 0.5 && raw.colour.a > 12.5 {
+        (*sun).exempt = 1.0;
+        let linear_stage = select(linear_out, 0.0, scene.zone.stage_light[0].w > 1.5);
+        let stage = scene.zone.stage_colours[clamp(i32(round(raw.colour.a)) - 13, 0, 7)];
+        let texel = material_sample(MATERIAL_ALBEDO, raw.texcoord);
+        let painted = mix(scene.zone.background.rgb, texel.rgb * texel.rgb * stage.rgb, texel.a);
+        let sat_ndl = max(dot(normalize(raw.normal), normalize(scene.zone.stage_light[2].xyz)), 0.0);
+        let light = scene.zone.stage_light[0].xyz + scene.zone.stage_light[1].xyz * sat_ndl;
+        let lit = painted * light + texel.a * stage.rgb * stage.w;
+        return vec4<f32>(mix(lit, decode(lit), linear_stage), 1.0);
     }
     // A holographic billboard's Zone variants drop the advert and draw the generic Zone surface
     // (`docs/rendering/hd-zone-recolour.md`, "Holographic billboards in a Zone frame").
