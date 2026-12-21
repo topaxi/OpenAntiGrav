@@ -458,6 +458,26 @@ fn check_rail_switch(loaded: &race::Loaded) {
     );
     let left = off[1..].iter().filter(|&&ticks| ticks > 0).count();
     assert!(left >= 4, "even odds every seven seconds: {off:?}");
+
+    // At zone 45 they steer by the file's last `<Input>` row: without it the race goes elsewhere
+    // (the rows below zone 30 repeat Venom's own controller).
+    let steered = |rows: bool| {
+        let mut setup = loaded.setup.clone();
+        if !rows {
+            setup.zone_battle.as_mut().unwrap().skill.input = Default::default();
+        }
+        let mut race = race::Race::start(setup, loaded.view.clone(), loaded.modules.clone());
+        assert!(race.core.sim.use_original_ai(None, 2));
+        past_the_grid(&mut race);
+        for racer in &mut (race.core.sim.world.zone_battle.as_mut().unwrap().rules).racers {
+            racer.zone = 45.0;
+        }
+        for _ in 0..60 {
+            race.tick(&PlayerInputs::none());
+        }
+        race.core.sim.world.ships[3].physics.body.position
+    };
+    assert_ne!(steered(true), steered(false), "the rows reach the driver");
 }
 
 /// The target falls by one, 5 s after `target * 8` s of racing.
