@@ -409,15 +409,28 @@ fn towers_zone_model_tags_its_cubes_and_blinks_them() {
     let animation = psp2::Animation::parse(&skeleton, Some(&clip)).expect("the rig parses");
     let decoded = oag_rcs::rcsmodel::psp2::parse(&blob).expect("parses");
     let frozen = psp2::placement::plan(&decoded.scene, Some(&animation)).frozen;
-    assert_eq!(frozen, 0, "a node past the table would stand still and never blink");
-    let (model, _) =
-        psp2::build(stem, &blob, Some(&animation), &mut |p| archive.read_path(p).ok())
-            .expect("builds");
-    let cubes: Vec<_> = model.vertices.iter().filter(|v| v.colour[3] == 22.0).collect();
+    assert_eq!(
+        frozen, 0,
+        "a node past the table would stand still and never blink"
+    );
+    let (model, _) = psp2::build(stem, &blob, Some(&animation), &mut |p| {
+        archive.read_path(p).ok()
+    })
+    .expect("builds");
+    let cubes: Vec<_> = model
+        .vertices
+        .iter()
+        .filter(|v| v.colour[3] == 22.0)
+        .collect();
     assert!(cubes.iter().all(|v| (0.0..=1.0).contains(&v.colour[0])));
-    let ramp: std::collections::BTreeSet<u32> =
-        cubes.iter().map(|v| (v.colour[0] * 255.0).round() as u32).collect();
-    assert!(ramp.contains(&0) && ramp.contains(&254) && ramp.len() > 10, "{ramp:?}");
+    let ramp: std::collections::BTreeSet<u32> = cubes
+        .iter()
+        .map(|v| (v.colour[0] * 255.0).round() as u32)
+        .collect();
+    assert!(
+        ramp.contains(&0) && ramp.contains(&254) && ramp.len() > 10,
+        "{ramp:?}"
+    );
     let slots: std::collections::BTreeSet<usize> = cubes
         .iter()
         .filter_map(|v| (v.xform as usize).checked_sub(1))
@@ -431,7 +444,11 @@ fn towers_zone_model_tags_its_cubes_and_blinks_them() {
     let blinking = (0..slots.len())
         .filter(|&i| hidden.iter().any(|t| t[i]) && hidden.iter().any(|t| !t[i]))
         .count();
-    println!("{} cube vertices, {} nodes, {blinking} blinking", cubes.len(), slots.len());
+    println!(
+        "{} cube vertices, {} nodes, {blinking} blinking",
+        cubes.len(),
+        slots.len()
+    );
     assert_eq!(blinking, 100);
 }
 

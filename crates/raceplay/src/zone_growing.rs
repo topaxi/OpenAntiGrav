@@ -164,10 +164,18 @@ mod tests {
     /// the tent sits on the front's trailing edge.
     #[test]
     fn a_fins_tent_and_amplitude_are_the_originals() {
-        let wave = |radius| fins(Front::Wave { radius, previous: 0 });
+        let wave = |radius| {
+            fins(Front::Wave {
+                radius,
+                previous: 0,
+            })
+        };
         assert_eq!(wave(300.0), [50.0, 200.0, 0.01, 0.005]);
         assert_eq!(wave(2000.0), [50.0, 1900.0, 0.01, 0.005]);
-        let pulse = fins(Front::Pulse { radius: 300.0, strength: 0.5 });
+        let pulse = fins(Front::Pulse {
+            radius: 300.0,
+            strength: 0.5,
+        });
         assert_eq!(pulse, [25.0, 200.0, 0.01, 0.005]);
         assert_eq!(fins(Front::Rest)[0], 0.0);
     }

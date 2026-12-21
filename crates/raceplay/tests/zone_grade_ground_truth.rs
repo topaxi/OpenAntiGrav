@@ -672,7 +672,10 @@ fn every_native_2048_circuit_authors_its_paint_its_edges_and_its_light() {
         for &stage in table.stages.keys() {
             assert!(table.zone_paint(stage).is_some(), "{name} {stage}: paint");
             assert!(table.zone_edge(stage).is_some(), "{name} {stage}: edge");
-            assert!(table.zone_cube(stage).is_some(), "{name} {stage}: cube ramp");
+            assert!(
+                table.zone_cube(stage).is_some(),
+                "{name} {stage}: cube ramp"
+            );
             if circuit == "tower" {
                 println!("{stage} {:?}", table.zone_cube(stage));
             }

@@ -519,8 +519,7 @@ impl ZoneGrade {
                 .then(|| (ticks_into_zone - (due / dt).round()).max(0.0) as u32)
                 // A step the opening wave was still running at is absorbed.
                 .filter(|&age| {
-                    !opening
-                        || law.radius_after(race_ticks.saturating_sub(age)) >= law.radius_cap
+                    !opening || law.radius_after(race_ticks.saturating_sub(age)) >= law.radius_cap
                 })
         });
         self.burst = law.pulse.and_then(|_| {
@@ -1192,7 +1191,10 @@ impl ZoneGrade {
         // `w` 1 switches the term on.
         zone.stage_light = [[ar, ag, ab, 1.0], [sr, sg, sb, 0.0], [dx, dy, dz, 0.0]];
         if let Some(cube) = self.table.zone_cube(self.blend.current) {
-            let old = self.table.zone_cube(self.wavefront.previous).unwrap_or(cube);
+            let old = self
+                .table
+                .zone_cube(self.wavefront.previous)
+                .unwrap_or(cube);
             for (slot, (new, old)) in zone.cube.iter_mut().zip(cube.stops.iter().zip(old.stops)) {
                 let [r, g, b] = std::array::from_fn(|i| {
                     (new[i] * weight + old[i] * (1.0 - weight)).clamp(0.0, 1.0)

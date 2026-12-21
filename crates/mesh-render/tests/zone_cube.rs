@@ -55,5 +55,9 @@ fn a_2048_cube_vertex_shows_the_stages_ramp_squared_under_ambient_plus_emissive(
     // Halfway between two stops is half of each, and the program squares it.
     near(pixel(0.25, 1.0, 0.0), [0.25, 0.25, 0.0], "a quarter in");
     // No sun term: the scene's sun is white and facing, and only ambient + emissive light it.
-    near(pixel(0.0, 0.25, 0.25), [0.5, 0.0, 0.0], "ambient plus emissive");
+    near(
+        pixel(0.0, 0.25, 0.25),
+        [0.5, 0.0, 0.0],
+        "ambient plus emissive",
+    );
 }
