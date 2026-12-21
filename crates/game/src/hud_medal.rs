@@ -114,17 +114,21 @@ impl Medals {
                     seconds,
                 );
             } else {
+                let (view_projection, model_matrix) = posed(widget, rect);
                 preview.draw_posed_in_rect(
                     device,
                     queue,
                     encoder,
                     view,
-                    viewport,
-                    target_size,
-                    space,
-                    rect,
-                    posed(widget, rect),
-                    seconds,
+                    &crate::preview::PosedInRect {
+                        viewport,
+                        target_size,
+                        space,
+                        rect,
+                        view_projection,
+                        model_matrix,
+                        seconds,
+                    },
                 );
             }
         }

@@ -839,6 +839,19 @@ pub fn pixel_rect(
     (left, top, (right - left).max(1.0), (bottom - top).max(1.0))
 }
 
+/// Where and how [`Preview::draw_posed_in_rect`] draws: the target's viewport and size, the
+/// layout space, the rectangle in it, the camera and pose, and the animation clock.
+#[derive(Debug, Clone, Copy)]
+pub struct PosedInRect {
+    pub viewport: (f32, f32, f32, f32),
+    pub target_size: (u32, u32),
+    pub space: Space,
+    pub rect: [f32; 4],
+    pub view_projection: Mat4,
+    pub model_matrix: Mat4,
+    pub seconds: f32,
+}
+
 impl Preview {
     /// Builds the pipelines for an already-loaded model.
     ///
@@ -1083,21 +1096,25 @@ impl Preview {
     }
 
     /// [`Self::draw`] under a camera the caller built rather than the orbit: the model in
-    /// `rect` of `space`, posed by `model_matrix` and seen through `view_projection`.
-    #[allow(clippy::too_many_arguments)]
+    /// `posed.rect` of `posed.space`, posed by `posed.model_matrix` and seen through
+    /// `posed.view_projection`.
     pub fn draw_posed_in_rect(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
-        viewport: (f32, f32, f32, f32),
-        target_size: (u32, u32),
-        space: Space,
-        rect: [f32; 4],
-        (view_projection, model_matrix): (Mat4, Mat4),
-        seconds: f32,
+        posed: &PosedInRect,
     ) {
+        let PosedInRect {
+            viewport,
+            target_size,
+            space,
+            rect,
+            view_projection,
+            model_matrix,
+            seconds,
+        } = *posed;
         if self.model.vertices.is_empty() || self.model.indices.is_empty() {
             return;
         }
