@@ -381,14 +381,15 @@ mod tests {
     /// A rebuilt board keeps the zones the table already showed, craft for craft.
     #[test]
     fn a_rebuilt_table_keeps_each_crafts_zones() {
-        let mut old = field_rows(Some(&two_people()), &[]);
+        let roster: Vec<String> = (0..8).map(|slot| format!("team{slot}")).collect();
+        let mut old = field_rows(Some(&two_people()), &roster);
         for (index, row) in old.iter_mut().enumerate() {
             row.zone = Some(FieldZone {
                 tenths: 100 + index as u32,
                 perfect: 3,
             });
         }
-        let mut rebuilt = field_rows(Some(&two_people()), &[]);
+        let mut rebuilt = field_rows(Some(&two_people()), &roster);
         keep_zones(&mut rebuilt, &old);
         assert_eq!(rebuilt, old);
     }
