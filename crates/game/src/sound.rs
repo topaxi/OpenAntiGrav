@@ -316,6 +316,7 @@ pub fn frame_of<'a>(
                 .get(slot)
                 .map_or(0.0, |ship| ship.physics.steer_lean_follower)
         }),
+        zones: std::array::from_fn(|slot| race.core.sim.world.race.get(slot).map_or(0, |r| r.zone)),
         reversing: race
             .core
             .sim

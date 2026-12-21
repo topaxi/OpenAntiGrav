@@ -826,6 +826,7 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
         zone_turbo: ZONE_TURBO,
         // `0x81175d12`, the event branch: after `Go_NGP`, on the Zone-family test.
         zone_event_go: Some("Ship_Gear_up_PirProto"),
+        zone_gear_up: ZONE_GEAR_UP,
     }),
     wwise: None,
     vr: None,
@@ -836,6 +837,10 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     leach_attach: oag_title::LeachAttachEmitter::BeamMidpoint,
     emitter_ranges: Some(emitter_ranges::EMITTER_RANGES),
 };
+
+/// The zones `GameModeZoneRace_Update` changes speed class at, from its milestone table at
+/// `0x81524efc` (`docs/ghidra/functions/vita-2048-eu-v104/gearbox.md`, "The Zone pair").
+const ZONE_GEAR_UP: &[u16] = &[2, 9, 17, 33, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90];
 
 /// The announcer lines an event race plays out of `Speech_NGP.bnk` (the speech slot `0x8121bce2`
 /// fills for a non-Zone event), each a streamed ATRAC9 file in the team's voice
@@ -948,7 +953,20 @@ pub const CRAFT_LAWS: oag_title::craft_laws::CraftLaws = oag_title::craft_laws::
 
 #[cfg(test)]
 mod zone_stage_tests {
-    use super::ZONE_STAGES;
+    use super::{ZONE_GEAR_UP, ZONE_STAGES};
+
+    /// The class changes the Zone mode makes are the ones its stage ladder steps at.
+    #[test]
+    fn the_zone_gear_ups_are_the_stage_boundaries() {
+        let mut boundaries: Vec<u16> = ZONE_STAGES
+            .records
+            .iter()
+            .map(|&(zone, _)| zone)
+            .filter(|&zone| zone != 0 && zone != 9999)
+            .collect();
+        boundaries.sort_unstable();
+        assert_eq!(ZONE_GEAR_UP, boundaries);
+    }
 
     /// The table as the executable stores it: seventeen records, the first a
     /// sentinel, the last matching zone `0` so the walk can never fall off the

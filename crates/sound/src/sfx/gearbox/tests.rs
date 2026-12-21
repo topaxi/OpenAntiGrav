@@ -12,6 +12,8 @@ fn inputs(speed_field: f32, pedal: f32) -> Inputs {
         lean: 0.0,
         player: false,
         racing: true,
+        finished: false,
+        zone: 0,
         internal: false,
         reversing: false,
         height: 4.0,
@@ -326,6 +328,8 @@ fn a_lean_lowers_both_band_voices_by_a_fifth_of_their_own_range() {
         }
     }
     let set = Set {
+        zone: Default::default(),
+        gear_ups: &[],
         ships: BTreeMap::from([(1, Arc::new(bands))]),
         shots: BTreeMap::new(),
     };
@@ -378,6 +382,8 @@ fn a_craft_plays_every_gear_down_alternate_before_repeating_one() {
     let sound = Arc::new(oag_audio::Sound::new(vec![8000; 2_205], 1, 22_050).expect("a sound"));
     let gear = vec![vec![CueVoice::plain(sound, false)]; 7];
     let set = Set {
+        zone: Default::default(),
+        gear_ups: &[],
         ships: BTreeMap::from([(1, Arc::new(Bands::new()))]),
         shots: BTreeMap::from([(Shot::Gear, gear)]),
     };
@@ -426,6 +432,8 @@ fn a_craft_plays_every_gear_down_alternate_before_repeating_one() {
 fn a_shot_follows_its_craft_and_ends_out_of_the_engine_range() {
     let sound = Arc::new(oag_audio::Sound::new(vec![8000; 88_200], 1, 22_050).expect("a sound"));
     let set = Set {
+        zone: Default::default(),
+        gear_ups: &[],
         ships: BTreeMap::from([(1, Arc::new(Bands::new()))]),
         shots: BTreeMap::from([(Shot::Gear, vec![vec![CueVoice::plain(sound, false)]])]),
     };
@@ -547,6 +555,7 @@ mod pause {
             throttle: pedal,
             thrusts,
             leans: Default::default(),
+            zones: [0; oag_gameplay::MAX_SHIPS],
             reversing: false,
             ground_heights: [4.0; oag_gameplay::MAX_SHIPS],
             landing_cue: true,
@@ -611,6 +620,8 @@ mod pause {
         machine.gear_bag.played.push(3);
 
         let set = Set {
+            zone: Default::default(),
+            gear_ups: &[],
             ships: BTreeMap::from([(1, Arc::new(Bands::new()))]),
             shots: BTreeMap::new(),
         };

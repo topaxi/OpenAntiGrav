@@ -54,7 +54,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use oag_assets::source::Archives;
-use oag_audio::{Bus, Mixer, Play, Sound, VoiceId};
+use oag_audio::{Bus, CopyLimit, Mixer, Play, Sound, VoiceId};
 use oag_formats::sblk;
 use oag_formats::xfx::Xfx;
 use oag_tables::handling::SpeedClass;
@@ -62,6 +62,7 @@ use oag_tables::handling::SpeedClass;
 use super::Cue;
 use super::CueTables;
 use super::banks::{Loaded, load_cue_record, load_indexed_cue};
+use super::copies::{Admission, Limits};
 use super::layers::{self, RearPan, Where, pan_for};
 
 /// Channel 0's term `X`, held. The two grid readings of the first boot were
@@ -321,6 +322,8 @@ struct LoopVoice {
     angle: i32,
     /// Seconds after the layer opens.
     delay: f64,
+    /// The cue's instance limit, empty where the bank names none.
+    limits: Limits,
 }
 
 /// One layer's decoded cue: the voices it holds together. One for a PS3 layer; a 2048 cue keys
@@ -368,6 +371,18 @@ impl Team {
         let layer = self.sounds.get(n).and_then(Option::as_ref);
         layer.map_or_else(Vec::new, |l| {
             l.voices.iter().map(|v| (v.angle, v.delay)).collect()
+        })
+    }
+
+    /// The instance limits of each voice layer `n` holds.
+    #[must_use]
+    pub fn layer_limits(&self, n: usize) -> Vec<Vec<CopyLimit>> {
+        let layer = self.sounds.get(n).and_then(Option::as_ref);
+        layer.map_or_else(Vec::new, |l| {
+            l.voices
+                .iter()
+                .map(|v| super::copies::limits_of(&v.limits))
+                .collect()
         })
     }
 
@@ -583,7 +598,7 @@ fn loop_voices(
 ) -> Option<Vec<LoopVoice>> {
     let mut keyed = Vec::new();
     if bank.is_hashed() {
-        match layers::loop_grains(bank, record, label) {
+        match layers::loop_grains(bank, record, label, [0; 4]) {
             Ok(Some(grains)) => keyed = grains,
             Ok(None) => report.push(format!(
                 "xfade: {entry} layer {label}: its list is not walked; playing its first waveform"
@@ -600,6 +615,7 @@ fn loop_voices(
             up: descriptor.bend_up,
             angle: 0,
             delay: 0.0,
+            limits: Limits::default(),
         };
         vec![(voice, looping)]
     } else {
@@ -612,6 +628,7 @@ fn loop_voices(
                     up,
                     angle: layer.angle,
                     delay: layer.delay,
+                    limits: layer.limits,
                 };
                 (voice, layer.looping)
             })
@@ -652,6 +669,9 @@ pub struct Craft {
     modulation: Vec<(f32, i32)>,
     /// Per layer, one handle per voice of its cue.
     voices: Vec<Vec<Option<VoiceId>>>,
+    /// Per layer and voice, whether an instance limit cut it: it stays down while the
+    /// cue is full.
+    cut: Vec<Vec<bool>>,
     doppler: oag_audio::Doppler,
     clock_ms: i64,
     last_ms: Option<i64>,
@@ -667,17 +687,22 @@ impl Craft {
     /// A craft playing `team`'s table.
     #[must_use]
     pub fn new(team: Arc<Team>) -> Self {
-        let voices = (0..team.table.layers.len())
+        let voices: Vec<Vec<Option<VoiceId>>> = (0..team.table.layers.len())
             .map(|n| {
                 let count = team.sounds.get(n).and_then(Option::as_ref);
                 vec![None; count.map_or(0, |l| l.voices.len())]
             })
+            .collect();
+        let cut = voices
+            .iter()
+            .map(|v: &Vec<_>| vec![false; v.len()])
             .collect();
         Self {
             modulation: vec![(1.0, 0); team.table.layers.len()],
             team,
             smoothers: [Smoother::default(); CHANNELS],
             voices,
+            cut,
             doppler: oag_audio::Doppler::default(),
             clock_ms: 0,
             last_ms: None,
@@ -820,7 +845,13 @@ impl Craft {
             };
             let any_off_centre = sound.voices.iter().any(|v| v.angle != 0);
             let pitch_bus = self.bus.unwrap_or_else(|| Cue::Engine.bus());
-            for (voice, slot) in sound.voices.iter().zip(&mut self.voices[n]) {
+            let mut admission = Admission::default();
+            for ((voice, slot), cut) in sound
+                .voices
+                .iter()
+                .zip(&mut self.voices[n])
+                .zip(&mut self.cut[n])
+            {
                 let pan = pan_for(at, voice.angle, any_off_centre, RearPan::Fold);
                 match *slot {
                     Some(id) if mixer.is_playing(id) => {
@@ -833,10 +864,24 @@ impl Craft {
                             *slot = None;
                         }
                     }
-                    Some(_) => *slot = None,
+                    Some(_) => {
+                        *slot = None;
+                        *cut = !voice.limits.is_empty();
+                    }
                     None => {}
                 }
-                if slot.is_none() && audible {
+                // Starting again into a full cue would cut the other craft's copy, which
+                // starts again, and so on every tick.
+                *cut &= audible
+                    && voice.limits.iter().any(|own| {
+                        let limit = own.limit();
+                        mixer.copies_of(limit.cue) >= usize::from(limit.copies.unsigned_abs())
+                    });
+                if slot.is_none()
+                    && audible
+                    && !*cut
+                    && let Some(copies) = admission.admit(mixer, &voice.limits, gain)
+                {
                     *slot = mixer.play(Play {
                         gain,
                         pitch: bend_ratio(level.bend, voice.down, voice.up),
@@ -844,13 +889,17 @@ impl Craft {
                         front: at.front,
                         ..Play::looping(Arc::clone(&voice.sound), pitch_bus)
                     });
-                    if let Some(id) = *slot
-                        && voice.delay > 0.0
-                    {
-                        mixer.delay_start(id, voice.delay);
+                    if let Some(id) = *slot {
+                        for copy in copies {
+                            mixer.join_copy(copy, id);
+                        }
+                        if voice.delay > 0.0 {
+                            mixer.delay_start(id, voice.delay);
+                        }
                     }
                 }
             }
+            admission.settle(mixer);
         }
         let doppler = match distance {
             Some(d) => self.doppler.ratio(d, dt, doppler_enabled),
@@ -902,6 +951,7 @@ impl Craft {
                 mixer.stop(id);
             }
         }
+        self.cut.iter_mut().flatten().for_each(|c| *c = false);
         self.last_ms = None;
         self.elapsed = 0.0;
         self.started = false;

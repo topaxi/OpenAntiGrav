@@ -29,6 +29,11 @@ impl HandlerLimit {
     }
 }
 
+/// The copy limits of the handlers a voice belongs to, outermost first.
+pub(super) fn limits_of(limits: &Limits) -> Vec<CopyLimit> {
+    limits.iter().map(HandlerLimit::limit).collect()
+}
+
 /// The limited handlers a voice belongs to, outermost first; empty where nothing limits it.
 pub type Limits = Arc<[HandlerLimit]>;
 

@@ -389,9 +389,9 @@ pub(super) fn timelines(
     Ok(Some(out))
 }
 
-/// The voices a 2048 looping engine layer holds: every grain of the cue's list with the cue
-/// variables at zero, each with its waveform's bend ranges `(down, up)`. The crossfade starts its
-/// cues with no variables set
+/// The voices a 2048 looping engine cue holds: every grain of its list walked with the cue
+/// `variables`, each with its waveform's bend ranges `(down, up)` and its handler's instance
+/// limits. The crossfade starts its cues with no variables set
 /// (`docs/ghidra/functions/vita-2048-eu-v104/crossfader.md`, "A layer keys every voice").
 ///
 /// `None` when the walk is not complete or a waveform does not decode to sound.
@@ -403,6 +403,7 @@ pub(super) fn loop_grains(
     bank: &Bank,
     cue: &oag_formats::sblk::Cue,
     name: &str,
+    variables: [i8; 4],
 ) -> anyhow::Result<Option<Vec<(Layer, i8, i8)>>> {
     let tick = SequenceTick::Vita;
     let Some(ticks_per_second) = tick.ticks_per_second() else {
@@ -411,6 +412,7 @@ pub(super) fn loop_grains(
     let model = WalkModel {
         goto_markers: tick.follows_gotos(),
         globals: Some([0; oag_formats::sblk::timeline::GLOBAL_SLOTS]),
+        parameters: variables,
         vita: true,
         ..WalkModel::default()
     };
@@ -425,11 +427,14 @@ pub(super) fn loop_grains(
         rear: RearPan::Fold,
         ..Decoder::default()
     };
+    let limits = copies::of_handlers(bank, &walked.handlers);
     let mut out = Vec::with_capacity(walked.grains.len());
     for grain in &walked.grains {
-        let Some(layer) = decoder.layer(bank, name, grain, ticks_per_second)? else {
+        let Some(mut layer) = decoder.layer(bank, name, grain, ticks_per_second)? else {
             return Ok(None);
         };
+        layer.limits = limits.get(grain.handler).cloned().unwrap_or_default();
+        layer.handler = grain.handler;
         out.push((layer, grain.sound.bend_down, grain.sound.bend_up));
     }
     Ok(Some(out))

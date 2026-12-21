@@ -619,7 +619,21 @@ pub(crate) fn field_opponents(
 
 #[cfg(test)]
 mod authored_field_tests {
-    use super::authored_rivals;
+    use super::{authored_rivals, field_opponents};
+
+    /// Zone is solo as authored, but a room or `--opponents` race fills the grid, so
+    /// more than one Zone craft can be on it (which is what a Zone engine cue's
+    /// two-copy limit has to hold against).
+    #[test]
+    fn a_zone_race_with_opponents_fields_a_grid_of_zone_craft() {
+        let field = |people, opponents| {
+            field_opponents(oag_race::Mode::Zone, people, false, opponents, None)
+        };
+        assert_eq!(field(1, false), 0);
+        // Split screen alone fields one craft; only a room or `--opponents` fills it.
+        assert_eq!(field(2, false), 0);
+        assert_eq!(field(2, true), 7);
+    }
 
     fn rivals(event: Option<&str>, grid: &[Option<&str>]) -> Option<u8> {
         authored_rivals(&crate::Options {
