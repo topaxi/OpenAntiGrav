@@ -418,7 +418,7 @@ base hexagon's six cells. All sixteen grid offsets have an even coordinate sum, 
 `col + row` even: a hexagon centred on a lattice vertex, and neighbouring columns 3 units apart interlock as a
 honeycomb.
 
-**On screen** (Vita3K v0.2.1, EU v1.04, both packs, 960x544, a fresh campaign, one boot, two maps): the flat top
+**On screen** (Vita3K v0.2.1, EU v1.04, both packs, 960x544, a fresh campaign; the HD map on two boots, the Fury map on one): the flat top
 edge of a face is 62 to 64 px (ours 63), so the face is about 120 px wide; adjacent columns are 91 px apart and
 offset 47 px (half a face), same-column nodes 95 px apart. Width over column pitch is 1.31, over same-column
 pitch 1.25, the same in ours before and after. Uplift (`grid0`)
