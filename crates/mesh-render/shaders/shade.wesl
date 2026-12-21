@@ -1407,11 +1407,19 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         let e = material_sample(MATERIAL_PAD_MASK, in.texcoord);
         let w = material_sample(MATERIAL_WAVE_MAP, in.texcoord * glow_scale.x + vec2<f32>(scene.time.x * glow_scale.y),
         );
-        let m = mix(e.rgb, w.rgb, e.a);
+        // **2048's magstrips** (`row_scale.w` 1 and 2, `mesh::rcs::psp2::magstrip`): both
+        // pictures squared first; 2 adds the wave, tinted, to the picture instead of dodging.
+        let squared = row_scale.w > 0.5;
+        let e_in = select(e.rgb, decode(e.rgb), squared);
+        let w_in = select(w.rgb, decode(w.rgb), squared);
+        let m = mix(e_in, w_in, e.a);
         mag_glow = min(
-            e.rgb / max(vec3<f32>(1.0) - m * glow_tint_offset.rgb, vec3<f32>(0.05)),
+            e_in / max(vec3<f32>(1.0) - m * glow_tint_offset.rgb, vec3<f32>(0.05)),
             vec3<f32>(1.0),
         );
+        if row_scale.w > 1.5 {
+            mag_glow = min(e_in + mix(e_in, w_in * glow_tint_offset.rgb, e.a), vec3<f32>(1.0));
+        }
     }
     let mag_glow_gamma = encode(mag_glow);
 

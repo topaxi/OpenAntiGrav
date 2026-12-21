@@ -14,7 +14,9 @@ pub use emissive::{
     Emissive, HULL_OVERLAY_RATE, REFLECTION_RATE, WINDOW_REFLECTION_RATE, ZONE_EXEMPT_RATE,
 };
 use oag_mesh::mesh::Model;
-use oag_mesh::mesh::material::{AddKind, ChevronCombine, Material, Reflection, Surface, ZoneRole};
+use oag_mesh::mesh::material::{
+    AddKind, ChevronCombine, Material, Reflection, Surface, WaveCombine, ZoneRole,
+};
 use oag_vex::pads::PadClass;
 pub use programs::ALPHA_EMISSIVE_SPECULAR_MAP;
 use programs::{
@@ -272,6 +274,15 @@ pub fn row(material: &Material) -> Emissive {
     row
 }
 
+/// The entry's second lane on a magstrip: which combine `shade.wesl` runs.
+const fn wave_combine_number(combine: WaveCombine) -> f32 {
+    match combine {
+        WaveCombine::Hd => 0.0,
+        WaveCombine::Squared => 1.0,
+        WaveCombine::SquaredAdd => 2.0,
+    }
+}
+
 /// The entry's second lane on an Omega weapon glow: which program `weapon_glow.wesl` runs.
 const fn weapon_glow_number(glow: oag_rcs::gcn::WeaponGlow) -> f32 {
     use oag_rcs::gcn::{RampClock, WeaponGlow};
@@ -336,8 +347,9 @@ fn surface_row(surface: &Surface) -> Emissive {
             colour,
             floor,
             scale,
+            combine,
             ..
-        } => plain(colour, floor, scale),
+        } => program(colour, floor, scale, [0.0, wave_combine_number(combine)]),
         Surface::GlassSheen { constant } => plain([0.0; 3], constant, 1.0),
         Surface::LightCone {
             intensity,

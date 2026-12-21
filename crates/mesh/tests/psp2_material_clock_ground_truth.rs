@@ -14,7 +14,7 @@
 
 use std::path::Path;
 
-use oag_mesh::mesh::material::{AddKind, Surface};
+use oag_mesh::mesh::material::{AddKind, Surface, WaveCombine};
 use oag_mesh::mesh::rcs::psp2;
 use oag_mesh::mesh::{AnimTrack, slots};
 
@@ -48,10 +48,13 @@ fn build(entry: &str) -> Option<Built> {
 
 fn build_from(name: &str, entry: &str) -> Option<Built> {
     let mut archive = open(name)?;
+    let mut base = open(ARCHIVE)?;
     let blob = archive.read_path(entry).expect("the model ships");
     let decoded = oag_rcs::rcsmodel::psp2::parse(&blob).expect("parses");
-    let (model, _) =
-        psp2::build(entry, &blob, None, &mut |p| archive.read_path(p).ok()).expect("builds");
+    let (model, _) = psp2::build(entry, &blob, None, &mut |p| {
+        archive.read_path(p).or_else(|_| base.read_path(p)).ok()
+    })
+    .expect("builds");
     Some((model, decoded))
 }
 
@@ -376,4 +379,84 @@ fn arenas_zone_model_tags_both_pixelated_variants_with_their_colour_slot() {
         .map(|v| v.colour[3] as u32)
         .collect();
     assert_eq!(tags, std::collections::BTreeSet::from([13, 19]));
+}
+
+/// Every vertex of a `stem` submesh carries the magstrip role and an entry with `combine`, and
+/// the draws carrying the role hold the emissive picture and the wave on the third and fourth
+/// bindings.
+fn check_magstrip(archive: &str, entry: &str, stem: &str, combine: WaveCombine) {
+    let Some((model, decoded)) = build_from(archive, entry) else {
+        return;
+    };
+    let wanted: usize = decoded
+        .submeshes
+        .iter()
+        .filter(|s| {
+            let material = s.material.and_then(|i| decoded.materials.get(i));
+            material.is_some_and(|m| stem_is(m, stem))
+        })
+        .map(|s| s.positions.len())
+        .sum();
+    let carried = model
+        .vertices
+        .iter()
+        .filter(|v| {
+            v.slots & slots::MAG_WAVE != 0
+                && matches!(
+                    slots::material_index(v.slots).checked_sub(1).map(|i| &model.materials[i as usize].surface),
+                    Some(Surface::MagWave { combine: c, .. }) if *c == combine
+                )
+        })
+        .count();
+    assert!(wanted > 0, "{stem} is not on {entry}");
+    assert!(
+        carried >= wanted,
+        "{stem}: {carried} of {wanted} vertices carry the wave"
+    );
+    for draw in &model.draws {
+        let Some(&first) =
+            model.indices[draw.range.start as usize..draw.range.end as usize].first()
+        else {
+            continue;
+        };
+        if model.vertices[first as usize].slots & slots::MAG_WAVE == 0 {
+            continue;
+        }
+        let at = draw.texture.expect("a diffuse is bound");
+        assert!(model.pad_masks[at].is_some(), "{stem}: no emissive");
+        assert!(model.wave_maps[at].is_some(), "{stem}: no wave");
+    }
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn moa_thermas_magstrip_dodges_with_the_squared_wave() {
+    check_magstrip(
+        DLC1,
+        "data/art/published/DLC1/environments/Moa_Therma/track.rcsmodel",
+        "mageffect08",
+        WaveCombine::Squared,
+    );
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn talons_junctions_floor_magstrip_dodges_as_the_plain_one_does() {
+    check_magstrip(
+        DLC2,
+        "data/art/published/DLC1/environments/talons_junction/track.rcsmodel",
+        "mageffect08_floor",
+        WaveCombine::Squared,
+    );
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn ubermalls_modded_magstrip_adds_the_tinted_wave() {
+    check_magstrip(
+        DLC1,
+        "data/art/published/DLC1/environments/Ubermall/track.rcsmodel",
+        "mageffect_modded",
+        WaveCombine::SquaredAdd,
+    );
 }
