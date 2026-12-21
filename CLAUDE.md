@@ -26,7 +26,7 @@ just fmt | lint | build | docs
 just test         # nextest, quick profile (our crates opt-level 0, examples not built)
 just test-data    # also the #[ignore]d ground-truth tests; needs data/images/; skips binaries that passed unchanged, --full runs all
 just lead-test-data [-n M]   # the lead's full test-data as M (4) slices, each under its own gate lock; never inside `flock`
-just gate-affected / test-data-affected   # same checks in full, only the tests the branch can reach (scripts/affected.py); a drive member's gate
+just gate-affected / test-data-affected   # same checks in full, only the tests the branch can reach (scripts/affected.py); gate-affected is a drive member's gate, the disc suite is the lead's
 scripts/gate-run.sh RECIPE   # a gate recipe under the shared gate lock, prebuilt while it waits (docs/architecture/gate-wall-time.md); never inside `flock`
 just check-docs   # internal links in docs/ (not CLAUDE.md, .claude/ or HANDOVER.md)
 just check-deps | check-unused-deps (cargo shear) | check-determinism | check-size | check-too-many-args | check-comment-history   # the rules below
