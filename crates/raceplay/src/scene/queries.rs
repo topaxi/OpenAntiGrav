@@ -177,6 +177,7 @@ impl Scene {
             zone,
             race.core.sim.world.primary_race().zone_timer,
             race.core.sim.dt(),
+            race.core.sim.world.tick,
             race.core.ship().physics.body.position.to_array(),
         );
         stepped

@@ -207,7 +207,7 @@ fn a_2048_zone_race_inherits_hds_frame_and_sweep_and_detonator_does_not() {
         .expect("HD's table");
     assert_eq!(zone.track_fog().authored, 1.0, "the frame's Track fog");
     zone.show_zone(2);
-    zone.follow(2, 0.0, 1.0 / 60.0, [0.0; 3]);
+    zone.follow(2, 0.0, 1.0 / 60.0, 1200, [0.0; 3]);
     assert_eq!(zone.wavefront().frames, 0, "the sweep starts at the commit");
     assert_eq!(zone.wavefront().previous, 1);
 

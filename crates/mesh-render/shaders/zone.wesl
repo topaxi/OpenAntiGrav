@@ -352,13 +352,13 @@ fn zone_equaliser(uv: vec2<f32>) -> vec3<f32> {
 }
 
 // **2048's fins** (`ZoneFin2048`, `docs/rendering/2048-zone-growing.md`, "The fins"), read off
-// the vertex program of `zonefc06_colour_emissive_scalar_01` (#32): `b` is a tent around the
-// front's radius in the distance from the eye, `1 - min(1, |d - radius| * inverse width)`, and
+// the vertex program of `zonefc06_colour_emissive_scalar_01` (#32): `b` is a tent around
+// `centre` in the distance from the eye, `1 - min(1, |d - centre| * inverse width)`, and
 // the vertex rises along its world normal by `amplitude * scale * b * d * (1 - y) - lift`, `d`
 // its distance from the eye before the rise. `y` is the dataset's height ramp and `lift` its
 // first lane (`dataset.x`); the vertex hands `y * b` on, which the fragment squares.
-// `scene.zone.fin` is `(amplitude, radius, inverse width, scale)`, zero outside a native 2048
-// Zone race (no vertex is a fin there); with no front running the amplitude is zero and the radius
+// `scene.zone.fin` is `(amplitude, centre, inverse width, scale)`, zero outside a native 2048
+// Zone race (no vertex is a fin there); with no front running the amplitude is zero and the centre
 // far away, which lifts nothing and weights every fin by zero.
 fn zone_fin(world: vec3<f32>, normal: vec3<f32>, dataset: vec2<f32>) -> vec4<f32> {
     let fin = scene.zone.fin;

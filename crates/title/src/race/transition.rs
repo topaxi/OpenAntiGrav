@@ -78,6 +78,9 @@ pub struct ZonePulse {
     pub wave_cue: &'static str,
     /// The cue it posts as a pulse starts.
     pub pulse_cue: &'static str,
+    /// Whether a race opens with a wave from stage `0` into the grid's stage, posting
+    /// [`Self::wave_cue`], with no pulse while it runs (`zone-paint.md`, "The race start").
+    pub opens_with_wave: bool,
 }
 
 impl ZonePulse {

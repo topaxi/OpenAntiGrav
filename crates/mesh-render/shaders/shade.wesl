@@ -264,11 +264,24 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         let fifth_map = textures[material.fifth_map];
         let sixth_map = textures[material.sixth_map];
     }
+    // **2048's cube field** (`zone_tags::ZONE_CUBE_ALPHA`, `zonefc07_cube_animation_1`): the
+    // ramp at `VertexColour1.r`, squared, times `ambient + Emissive`, no sun term and no shadow
+    // (`docs/ghidra/functions/vita-2048-eu-v104/zone-paint.md`, "The cube field's colour").
+    // Fog is the caller's.
+    if scene.zone.stage_light[0].w > 0.5 && raw.colour.a > 21.5 {
+        (*sun).exempt = 1.0;
+        let linear_stage = select(linear_out, 0.0, scene.zone.stage_light[0].w > 1.5);
+        let at = clamp(raw.colour.r, 0.0, 1.0) * 2.0;
+        let low = mix(scene.zone.cube[0].rgb, scene.zone.cube[1].rgb, min(at, 1.0));
+        let ramp = mix(low, scene.zone.cube[2].rgb, max(at - 1.0, 0.0));
+        let lit = ramp * ramp * (scene.zone.stage_light[0].xyz + scene.zone.cube[0].w);
+        return vec4<f32>(mix(lit, decode(lit), linear_stage), 1.0);
+    }
     // **2048's `zonefc09_Pixelated` surfaces** (`zone_tags::ZONE_PIXEL_ALPHA`): the program
     // lerps `Zone_Background` to `tex.rgb^2 * Zone_ColourK` by the texel's alpha, lights that by
     // ambient and sun, then adds `tex.a * Zone_ColourK * Emissive`
     // (`docs/formats/2048-material-params.md`, "The pixelated surfaces").
-    if scene.zone.stage_light[0].w > 0.5 && raw.colour.a > 12.5 {
+    if scene.zone.stage_light[0].w > 0.5 && raw.colour.a > 12.5 && raw.colour.a < 21.5 {
         (*sun).exempt = 1.0;
         let linear_stage = select(linear_out, 0.0, scene.zone.stage_light[0].w > 1.5);
         let stage = scene.zone.stage_colours[clamp(i32(round(raw.colour.a)) - 13, 0, 7)];

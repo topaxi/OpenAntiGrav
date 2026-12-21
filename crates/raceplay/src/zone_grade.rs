@@ -409,6 +409,10 @@ impl ZoneGrade {
             stages: self.stages?,
             last_stage: self.last_stage,
             pulse: self.transition?.pulse?,
+            opening: self
+                .transition
+                .filter(|t| t.pulse.is_some_and(|p| p.opens_with_wave))
+                .copied(),
         })
     }
 
@@ -468,16 +472,23 @@ impl ZoneGrade {
     /// measured. **That a PS3 frame and a tick here are the same length is
     /// the one substitution made**, stated rather than measured.
     ///
-    /// **The opening stage is shown whole, by this port's choice.** A race
-    /// opens on the ladder's zone-0 stage (`Sub Venom` on HD), and whether
-    /// the original runs a sphere out of `Start`'s black during the countdown
-    /// or has already settled by the time the player sees the track is
-    /// unmeasured; an observation of the original is the cyan already on
-    /// the start line, which is what settling gives. So a stage whose ladder
-    /// threshold is zone `0` carries no transition.
+    /// **The opening stage is shown whole**, except where the law
+    /// [`oag_title::ZonePulse::opens_with_wave`] (2048's native circuits): there a wave
+    /// runs from stage `0` into the grid's stage on the race's own tick count
+    /// (`race_ticks`, which runs through the countdown where the zone clock does not).
+    /// The original's front runs on the process clock, so its length past a boot's first
+    /// Zone race may be a single frame (`zone-paint.md`, "The race start"); the full
+    /// run is **chosen, not measured**. HD's start is unread and settles.
     ///
     /// [ADR-0007]: https://github.com/topaxi/OpenAntiGrav/blob/main/docs/architecture/adr/0007-fixed-timestep-vs-original.md
-    pub fn follow(&mut self, zone: u16, seconds_into_zone: f32, dt: f32, origin: [f32; 3]) {
+    pub fn follow(
+        &mut self,
+        zone: u16,
+        seconds_into_zone: f32,
+        dt: f32,
+        race_ticks: u64,
+        origin: [f32; 3],
+    ) {
         self.wavefront.origin = origin;
         // No law read on this title, or a `--zone-stage` pin: the showing
         // stage is whole.
@@ -494,7 +505,11 @@ impl ZoneGrade {
         let frames = f32::from(zone - start) * ticks_per_step + ticks_into_zone;
         // `as` saturates, and the count is non-negative by construction.
         let frames = frames.max(0.0) as u32;
-        let waved = start == 0 || law.radius_after(frames) >= law.radius_cap;
+        let opening =
+            start == 0 && self.blend.current != 0 && law.pulse.is_some_and(|p| p.opens_with_wave);
+        let race_ticks = u32::try_from(race_ticks).unwrap_or(u32::MAX);
+        let frames = if opening { race_ticks } else { frames };
+        let waved = (start == 0 && !opening) || law.radius_after(frames) >= law.radius_cap;
         // The last pulse due, held off by the wave of a stage step. None is due at the start of
         // the race.
         let pulse = law.pulse.and_then(|pulse| {
@@ -502,10 +517,15 @@ impl ZoneGrade {
             let held_off = zone == start && start != 0;
             (!held_off && (zone > 0 || due > 0.0))
                 .then(|| (ticks_into_zone - (due / dt).round()).max(0.0) as u32)
+                // A step the opening wave was still running at is absorbed.
+                .filter(|&age| {
+                    !opening || law.radius_after(race_ticks.saturating_sub(age)) >= law.radius_cap
+                })
         });
         self.burst = law.pulse.and_then(|_| {
             let burst = |energy, ticks| crate::zone_composite::Burst { energy, ticks };
-            (pulse.map(|ticks| burst(0.5, ticks))).or((start > 0).then(|| burst(1.0, frames)))
+            (pulse.map(|ticks| burst(0.5, ticks)))
+                .or((start > 0 || opening).then(|| burst(1.0, frames)))
         });
         if waved {
             self.settle();
@@ -513,7 +533,11 @@ impl ZoneGrade {
             return;
         }
         self.pulse = None;
-        self.wavefront.previous = self.stage_for_zone(start - 1).unwrap_or(self.blend.current);
+        self.wavefront.previous = if opening {
+            0
+        } else {
+            self.stage_for_zone(start - 1).unwrap_or(self.blend.current)
+        };
         self.wavefront.frames = frames;
         self.wavefront.radius = law.radius_after(frames);
         self.blend.weight = law.weight_after(frames);
@@ -1166,6 +1190,19 @@ impl ZoneGrade {
         let [dx, dy, dz] = light.direction;
         // `w` 1 switches the term on.
         zone.stage_light = [[ar, ag, ab, 1.0], [sr, sg, sb, 0.0], [dx, dy, dz, 0.0]];
+        if let Some(cube) = self.table.zone_cube(self.blend.current) {
+            let old = self
+                .table
+                .zone_cube(self.wavefront.previous)
+                .unwrap_or(cube);
+            for (slot, (new, old)) in zone.cube.iter_mut().zip(cube.stops.iter().zip(old.stops)) {
+                let [r, g, b] = std::array::from_fn(|i| {
+                    (new[i] * weight + old[i] * (1.0 - weight)).clamp(0.0, 1.0)
+                });
+                *slot = [r, g, b, 0.0];
+            }
+            zone.cube[0][3] = cube.emissive * weight + old.emissive * (1.0 - weight);
+        }
         if let Some(paint) = self.table.zone_paint(self.blend.current) {
             let [r, g, b] = paint.scene;
             zone.background = [r, g, b, 0.0];
