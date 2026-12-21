@@ -258,7 +258,8 @@ Census over every race and Zone circuit's model, in submeshes:
 | plain V scroll | `speed_multipliaer` on one sampler | 113 (`fc01_effects_vscroll_emissive` 41, `fc06_effects_vscroll_emissive_alpha` 72) | yes |
 | `TimeScaler` alone | `fc02_effects_uscroll_scanlines_emissive` 85, `videoscreen_..._scrolling` 66 | 151 | yes ("The scanline sheet", "The scrolling variant") |
 | flipbook | `frameRate`, `fc07_lambert_alpha_uvanim_5x5colume` | 167 | yes ("The flipbook") |
-| `time` and nothing else | some 60 materials (`mageffect08` 115, `fc08_effects_crowd` 98, `scanlinebillboard` 60, `mr_uvanim_em_alpha` 57, `scroller_glow_v3` 47, ...) | | no: the constants are inline literals in bytecode |
+| vertex clocks | 17 families whose vertex program adds `time` to a diffuse coordinate, with a literal or a named uniform as the rate | 436 | yes ("The vertex clocks") |
+| fragment `time` | `mageffect08` 115, `fc08_effects_crowd` 98, `scanlinebillboard` 60, `scroller_glow_v3` 47, ... | | no: each composes a second picture, which a scroll track cannot express |
 
 **The glow layer is Wipeout HD's**, and the uniforms are HD's own hashes: the
 same three (`Emissive_UV_Offset` `0x78256a45`, `Emissive_UV_Scale`
@@ -293,8 +294,9 @@ bound beside the diffuse the way HD binds its second one.
   **same stage** on every such shader (`crates/render/examples/psp2_scroll_stages.rs`: fragment for `fc09`/`fc10`, vertex for
   `fc01`, `fc02`, `fc06`), the shape of HD's `uv + time * rate`. At
   `TimeScaler 1.0` the choice equals HD's coefficient of one.
-- **The plain scroll runs `+v` at `speed_multipliaer` per second: chosen, not
-  measured.** The same-stage evidence above supports the shape (a rate times
+- **The plain scroll runs `+v` at `speed_multipliaer` per second** (measured,
+  confidence 85: the `fc01`/`fc06` vertex programs add it, "The vertex clocks"
+  below). The same-stage evidence above supports the shape (a rate times
   the clock added to the coordinate) and says nothing about the axis or the
   sign. The earlier note pointing at Talon's Junction's `-1` was a glow layer's
   `Emissive_UV_Scale`, not a plain-scroll sign, and is withdrawn.
@@ -415,15 +417,55 @@ plan arm off) and, over the 78 programs, `gxp_ground_truth`'s
 Omega ships the name with `_1` and `_2` copies; its programs are GCN and unread, so the gate that
 needs a listable `frameRate` program keeps it still.
 
+## The vertex clocks (2026-12-21, `inline-time-2048`)
+
+**Method.** `scripts/vita-material-clock-census.py` runs each vertex program's secondary and
+primary listing symbolically and keeps the terms of its outputs that carry `time`. Every program
+of a family that declares `time` agreed (base, DLC1 and DLC2 packages; 4,100-odd programs, the
+counts it prints). The anchor for axis and sign is that the same evaluation reproduces
+`v - TimeScaler * time` for the scanline sheet, read independently ("The scanline sheet").
+Confidence **85**: listed arithmetic, not compared with a running original.
+
+| Family | `u` per second | `v` per second |
+| --- | --- | --- |
+| `fc01_effects_vscroll_emissive_alpha` (+`_glow`), `cf_startbeam_glow` | | `1.0` |
+| `fc01_emissive_simple_uscroll` | `1.0` | |
+| `mr_uvanim_em_alpha`, `mr_uvanim_em_glow`, `jd_uvanim_emissivealphamultiply` | `U_offest_per_second` | `V_offest_per_second` |
+| `mr_uvanimdiffusealphaemissive` (diffuse pair; the emissive pair runs at `Emissive_*_offest_per_second1`) | `Diffuse_U_offest_per_second` | `Diffuse_V_offest_per_second` |
+| `animating_traffic_cheaper`, `outerstripeseffect`, `scanlinetext`, `aimi_text` | `Time_Mult` | |
+| `dc_hologramsigns` | `TymeConstant` | |
+| `dc_hologramstars` | | `-TymeConstant` |
+| `fc02_effects_vscroll_emissive_alpha_vertexcol` | | `Speed` |
+| `fc02_effects_vscroll_colour_emissive_alpha` | | `TimeScaler` |
+| `fc02_effects_uscroll_vscroll_colour_emissive_alpha` | `TimeScaler` | `TimeScaler` |
+
+The two `fc02` colour families also multiply `v` by `Emissive_UV_Scale` (`0.01` on Altima's
+arrows), carried by `AnimTrack::ScaledScroll`. `fc02_effects_vscroll_emissive_alpha_vertexcol`
+has 22 programs that declare `time` and write it to no output; which pass they are is not read.
+
+Wired in `rcs::psp2`'s `glow::vertex_clock`. It stays off where a file's programs cannot be
+listed, so Omega does not switch on: **not checkable** on Omega for each family above (its
+programs are GCN, whose arithmetic is not listed).
+
+**Left still.**
+
+- `cf_laserrail_cap`, `cf_blimplights_anim`, `jd_landinglights`, `animlights`,
+  `cf_offset_animated_lights`: the program scrolls the **second** coordinate pair
+  (`Uv1_Uv2.zw`), and a track moves the diffuse pair.
+- `cf_chenghou_sign` (and `_2uv`), `sign_emissive_glow2uv`, `nr_twinblend`,
+  `fc15_effects_vscroll_water`: the rate is an `sa` word no parameter names; not read.
+- `mr_waterfall` (three pairs at three rates) and `mr_2nduvanimdiffuseemissive` (emissive only):
+  the moving pair is not the diffuse alone.
+- `fc17_*` and `fc15` water are `rcs::psp2`'s `water` ([water.md](../rendering/water.md)).
+
 ## Not read
 
-- **Bytecode of the glow layer and the plain scroll.** Only the two families above and the
-  video screens were read off the instruction stream; how a Zone colour, the light and the
-  emissive scalar combine, and which sign a plain `speed_multipliaer` scroll takes, are not
-  (`fc01_dummy`'s output is read, above).
-- **The inline-`time` scroll shapes** in the table above.
-- **The names of 2 of `cf_uvanim_emssive_glowtint`'s uniforms** (`0x87d769dc`,
-  `0x2481ef75`) and of `mt_uvanim_diffuse_emissive3tokey`'s `0xef18f362`.
+- **Bytecode of the glow layer.** How a Zone colour, the light and the emissive scalar
+  combine is not read (`fc01_dummy`'s output is read, above).
+- **The fragment-clocked families** in the table above. `mageffect08`'s program reads as HD's
+  dodge (`uv * UVScale + time` into the wave, squared pictures), not yet wired.
+- **The name of `mt_uvanim_diffuse_emissive3tokey`'s uniform** `0xef18f362`.
+  (`0x87d769dc` and `0x2481ef75` are `U_offest_per_second` and `V_offest_per_second`.)
 
 ## Why a 2048 floor reads white (2026-10-05, fix-2048-particles-floor)
 

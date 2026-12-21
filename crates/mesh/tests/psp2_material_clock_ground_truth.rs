@@ -212,10 +212,16 @@ fn altimas_zone_laser_strips_scroll_one_tile_a_second_in_v() {
     check_families(
         ARCHIVE,
         "data/art/published/environments/altima/trackZone.rcsmodel",
-        &[Family {
-            stem: "fc01_effects_vscroll_emissive_alpha",
-            law: |_| ([0.0, 1.0], 1.0),
-        }],
+        &[
+            Family {
+                stem: "fc01_effects_vscroll_emissive_alpha",
+                law: |_| ([0.0, 1.0], 1.0),
+            },
+            Family {
+                stem: "fc01_effects_vscroll_emissive_alpha_glow",
+                law: |_| ([0.0, 1.0], 1.0),
+            },
+        ],
     );
 }
 

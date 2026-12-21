@@ -22,13 +22,10 @@
 //!   played as a texture-transform track.
 //!
 //! **Chosen, not measured**, and said so in the report: what `rate` is for the
-//! glow layer (`TimeScaler` where authored, else the authored `time` value,
-//! else `1.0` - the engine clock, which is HD's own default), and the
-//! **direction** of the plain scroll (`+v`), because no bytecode was read to
-//! settle either. Every material that names `time` and none of these (the bulk
-//! of the disc's 188 `uv_anim`/`uvanim` entries) is **drawn still**, the way
-//! HD's own reading draws a material whose constants it has not recovered:
-//! an invented rate would be a stand-in for a number nobody read.
+//! glow layer (`TimeScaler` where authored, else `1.0` - the engine clock,
+//! which is HD's own default). A material that names `time` and matches none of
+//! these is **drawn still**: an invented rate would be a stand-in for a number
+//! nobody read.
 
 use std::sync::Arc;
 
