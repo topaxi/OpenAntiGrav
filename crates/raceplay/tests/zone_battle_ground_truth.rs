@@ -323,6 +323,12 @@ fn check_spends_by_key(loaded: &race::Loaded) {
     assert!(race.core.sim.world.ships[0].physics.shield_pickup_timer > 0.0);
 }
 
+/// Every craft, the player's included, flies its team's nitro hull.
+fn check_hulls(loaded: &race::Loaded) {
+    let teams = &loaded.setup.slot_teams;
+    assert!(teams.iter().all(|team| team.ends_with("_n1")), "{teams:?}");
+}
+
 /// The names of the HUD models up now.
 fn shown(race: &race::Race) -> Vec<&'static str> {
     race.hud_models_shown()
@@ -466,6 +472,7 @@ fn hd_zone_battle_rules_on_the_disc() {
     check_bar_effects(&loaded);
     check_bar_draws(&loaded);
     check_spends_by_key(&loaded);
+    check_hulls(&loaded);
     check_barrier_models(&loaded);
     check_zone_look(&loaded);
     check_the_load(&start(&loaded));

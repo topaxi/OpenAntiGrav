@@ -387,6 +387,16 @@ pub(super) fn teams(
         options.seat_picks.len(),
         report,
     );
+    if options.mode == oag_race::Mode::ZoneBattle
+        && let Some(zone_battle) = craft_title.race.zone_battle
+    {
+        super::family::fly_variant(
+            craft_title.race,
+            &mut slot_teams,
+            zone_battle.hull_variant,
+            report,
+        );
+    }
     slot_teams
 }
 

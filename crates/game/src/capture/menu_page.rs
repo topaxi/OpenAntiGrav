@@ -1160,7 +1160,7 @@ pub(super) fn picker_page(
                     let models = if own_entry.is_some() {
                         crate::livery_row::own_craft_model_cells()
                     } else {
-                        team.hex_cells(join, variants.iter().map(|(id, _)| id.as_str()))
+                        crate::livery_row::model_cells(title, team, &variants, mode)
                     };
                     (
                         Entry {

@@ -3,7 +3,7 @@
 use anyhow::{Context, Result};
 use log::{error, info, warn};
 
-use crate::livery_row::gated_variant_choices;
+use crate::livery_row::{gated_variant_choices, mode_choices};
 use crate::render::{Renderer, VideoFormat};
 use crate::{boot, movie, settings};
 use oag_display::display;
@@ -605,9 +605,17 @@ impl Session {
             &self.records,
             &shell.model_gate,
         );
+        let offered = mode_choices(
+            shell.title,
+            &self.settings.race.team,
+            self.race_mode(),
+            choices.clone(),
+        );
+        // Not settled against the narrowed list: the stored pick stays the player's for the
+        // next mode.
         queries::settle(&mut self.settings.race.variant, &choices);
         if let Some(stage) = self.stack.menus_mut() {
-            stage.menu.supply(menu::ValueSource::RaceVariant, &choices);
+            stage.menu.supply(menu::ValueSource::RaceVariant, &offered);
         }
     }
 
@@ -1305,7 +1313,15 @@ impl Session {
             &shell.model_gate,
         );
         queries::settle(&mut self.settings.race.variant, &race_variants);
-        model.supply(menu::ValueSource::RaceVariant, &race_variants);
+        model.supply(
+            menu::ValueSource::RaceVariant,
+            &mode_choices(
+                shell.title,
+                &self.settings.race.team,
+                self.race_mode(),
+                race_variants,
+            ),
+        );
         // The booted title's own ladder, filtered to the rungs this build can
         // put a ship on. `None` means the title's per-team handling files have
         // not been read - Wipeout 2048 - and the caller keeps its own list

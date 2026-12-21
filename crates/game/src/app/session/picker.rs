@@ -403,9 +403,7 @@ impl Session {
                     crate::livery_row::own_craft_model_cells()
                 } else {
                     details
-                        .map(|team| {
-                            team.hex_cells(join, variants.iter().map(|(id, _)| id.as_str()))
-                        })
+                        .map(|team| crate::livery_row::model_cells(title, team, &variants, mode))
                         .unwrap_or_default()
                 };
                 (
