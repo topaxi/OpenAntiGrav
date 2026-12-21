@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-12-21
-summary: "ADR-0123 steps 1a to 2b landed; the race asks rows through encode::Program; steps 3, 4 and Materials held by Model are accepted and open"
+summary: "ADR-0123 steps 1a to 3 landed, 2b included; step 4 and Materials held by Model are accepted and open; Deck and S24 frame time owed"
 categories: [rendering, tooling]
 kind: debt
 ---
@@ -11,11 +11,11 @@ kind: debt
 
 The decision, the sketch and the proof rules are in
 `docs/architecture/adr/0123-the-engine-owns-what-is-drawn-and-wgpu-draws-it.md`; the counts are in
-`docs/architecture/render-interface-census.md`. Steps 1a to 2b are built; the rest is below.
+`docs/architecture/render-interface-census.md`. Steps 1a to 3 are built; the rest is below.
 
 ## Open
 
-- ADR-0123 steps 1a to 2b landed. Steps 3 and 4 and a `Model` that holds `Material`s are accepted
+- ADR-0123 steps 1a to 3 landed, 2b included. Step 4 and a `Model` that holds `Material`s are accepted
   (ADR-0128, 2026-12-20) and open.
 - `Model` holds rows, not `Material`s: `encode::row` lowers at load, and the race reads rows back
   through `encode::Program`. A second backend needs `Model` to hold the `Material`s first.
@@ -104,6 +104,8 @@ ahead of the "not yet" on open choice 2:
   `just check-material-encoding` scans every loader and refuses a `PROGRAM_` name in any `.rs` or
   `.wesl` outside `mesh/material/`. `WEAPON_PROGRAM_BITS` (`vertex.rs`) is the role-bit mask of the weapon
   looks, a different thing that happens to contain the letters.
+- 2048's equaliser surface (`rcs/psp2/eq.rs`) writes no row; it takes `Lighting::UNLIT` for its
+  slot bits.
 - Proof: `Model::shader_bytes_digest` of all 2,079 models `shader_census_ground_truth` builds with real
   textures (2048 975, Omega 1,104, one digest per model) is pinned in
   `crates/mesh-render/tests/model_digests.tsv`, taken from the loaders before this change and unchanged
@@ -112,6 +114,41 @@ ahead of the "not yet" on open choice 2:
   `--zone-spectrum-test`) on 2048, Omega, HD and Pulse: `compare -metric AE` 0 old against new and old
   against old. `final_state_hash` equal (`scripts/bench-render.py run --profile debug`).
 - **Not measured: frame time on the Deck and the S24**; lowering still runs at load.
+
+**3 landed (2026-12-21), ADR-0123 decision 1's line for a view**, branch `viewpass-3`:
+
+- `ViewPass` (`crates/raceplay/src/scene/view_pass.rs`) holds no wgpu type and borrows nothing (no
+  lifetime; `owned::<ViewPass>()` is a compile-time check in `record.rs`, and
+  `plan::tests::the_view_pass_file_names_no_gpu_type` reads the file for `wgpu`). Its draws are
+  `Draw` values; a drawable is a `DrawId { pool, index }` (`draw_ids.rs`), looked up by the
+  `Recorder`'s `Drawables`, a table of slices `Scene::draw_pools` builds per frame. A pool with
+  nothing at an id is skipped by the recorder, so the decision names a draw without asking the pool.
+- What was in the way, each turned: the target view and the timestamps go in `PassTarget`, and come
+  back in `ViewHandles` beside the pass; `EffectsDrawn` is split into plain counts (`EffectsDrawn`, in
+  the pass) and the `Drawer` clones (`EffectDrawers`, in `ViewHandles`); the ghost's hull is
+  `GhostDraw { slot, batches, fade }`, the recorder builds the `Hull` from `ships[slot]`
+  (`Drawable::ghost_batches`, `ghost_hull`); `&Drawable` is a `DrawId`. **`Interleave::draw` needed no
+  change:** the pass holds only `flare_keys: Vec<u32>`, and the callback is made inside
+  `Recorder::draw_track` from the exhaust drawer, so it was already on the recorder's side (the thread
+  lagged the code).
+- The decision is `plan::plan_draws`, a function of a `Race`, a `Roster` (which hull bounds, wrecks,
+  flares, plumes and shells the scene holds) and `Live` (how many of each weapon the uploads wrote), so
+  a test lists a view's draws with no device: `plan::tests` (fixture race, runs everywhere) and
+  `pulse_and_hd_lists_differ_only_in_the_ribbons` (Pulse and HD off the discs). Eight `draw_*` helpers in
+  `wreck`, `zone_end`, `ship_debris`, `shine`, `absorb_*`, `weapon_models` and `frame/beam` moved into it.
+- `prepare_view` takes a `PassTarget` and returns `(ViewPass, ViewHandles)`; its
+  `too_many_arguments` allow is gone (`check-too-many-args`: 166 exemptions to 165).
+- **`check-wgpu-reach` did not fall for `oag-raceplay` (795 before and after).** The handles and the
+  recorder are still in `oag-raceplay`; the count falls when the recorder moves behind a backend
+  crate (steps 5 to 8), not here.
+- Not built, as briefed: `ViewPlan` fields past what `ViewPass` needed (`projection`, `view`, `lighting`,
+  `writes`/`reads` are still the pass's own scalars and the scene's targets), `FramePlan`, `Backend`.
+- **Not measured: frame time on the Deck and the S24.** Deck (AppImages of `main` and the branch, same
+  recipe as step 1b; read `cpu_us` of the split case, `record_us` is the whole call):
+  `OAG_RENDER_BENCH_RACE=hd-new ./OpenAntiGrav.AppImage IMAGE --race --mode single_race --seed 1 --autopilot
+  --no-audio --size 1920x1080 --players 2 --split-cut vertical --ticks 3000 --screenshot out.png`, old and
+  new in turn, three each, at 1280x800, 1920x1080 and 3840x2160. S24: the in-game benchmark
+  (`docs/tools/in-game-benchmark.md`) on the old and the new build, three runs each.
 
 Each is one lane. Every lane proves stills at `compare -metric AE` 0 and no frame time lost on the
 Steam Deck and the S24 (ADR, decision 4). Numbers in brackets are confidence.
@@ -129,9 +166,7 @@ Steam Deck and the S24 (ADR, decision 4). Numbers in brackets are confidence.
    `PROGRAM_` constants private to the lowering; seven files of `oag-raceplay` look rows up by them
    (`drawable/program_glow.rs`, `detonator_look.rs`, `load/roster.rs`, four under `scene/`) and need a
    typed handle.
-5. **3, size M (45), medium (45).** `ViewPass` without wgpu (`crates/raceplay/src/scene/record.rs`).
-   In the way: the target view, the timestamps, `&Drawable`, `EffectsDrawn`, the ghost's hull and
-   `Interleave::draw`. Measure `render_viewports` CPU, pinned and interleaved.
+5. ~~**3, size M (45), medium (45).**~~ Landed (2026-12-21), see "3 landed" below.
 6. **4, size L (45), medium (50). Weakest case, last.** One pipeline description for `oag-fx`'s 14
    sites; `beam::Style` is the closest start.
 

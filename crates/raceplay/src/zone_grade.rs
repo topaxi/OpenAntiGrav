@@ -1166,6 +1166,28 @@ impl ZoneGrade {
         zone
     }
 
+    /// What the equaliser surfaces of a 2048 native circuit read this frame
+    /// ([`mesh_render::Zone::eq`]): the showing stage's bar and background colours and the
+    /// sixteen band levels, or `None` where the table authors no equaliser.
+    ///
+    /// The original lays the song's own `.fft` row there and noise where the song has none
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/zone-equaliser.md`); the live analyser's
+    /// bands stand in for both.
+    #[must_use]
+    pub fn equaliser_uniform(&self, spectrum: &[f32]) -> Option<[[f32; 4]; 11]> {
+        let eq = self.table.zone_equaliser(self.blend.current)?;
+        let colour = |c: [f32; 3]| [c[0], c[1], c[2], 0.0];
+        let mut out = [[0.0; 4]; 11];
+        for (slot, c) in out.iter_mut().zip(eq.bar.into_iter().chain(eq.background)) {
+            *slot = colour(c);
+        }
+        out[6] = [eq.mid, eq.background_mid, 0.0, 0.0];
+        for (band, level) in spectrum.iter().take(16).enumerate() {
+            out[7 + band / 4][band % 4] = level.clamp(0.0, 1.0);
+        }
+        Some(out)
+    }
+
     /// What 2048's composite draws a Zone frame on one of its own circuits with, or `None` where
     /// the table authors no outline.
     #[must_use]

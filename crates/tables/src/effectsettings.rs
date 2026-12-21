@@ -92,6 +92,21 @@ pub struct ZonePaint {
     pub uv_scale: [f32; 2],
 }
 
+/// One stage's equaliser colours, [`EffectSettings::zone_equaliser`]
+/// (`docs/ghidra/functions/vita-2048-eu-v104/zone-equaliser.md`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ZoneEqualiser {
+    /// `EQ.Colour A (Top)`, `B (Middle)`, `C (Bottom)`: a lit bar's gradient, top first.
+    pub bar: [[f32; 3]; 3],
+    /// `EQ.Mid-Band Position`: the height, 0 at the bottom and 1 at the top, where the bar's
+    /// middle colour is full.
+    pub mid: f32,
+    /// `EQ.BG Colour A`, `B`, `C`: the same gradient behind the bars.
+    pub background: [[f32; 3]; 3],
+    /// `EQ.BG Mid-Band Position`.
+    pub background_mid: f32,
+}
+
 /// The light a 2048 Zone surface takes, [`EffectSettings::zone_lighting`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ZoneLighting {
@@ -330,6 +345,26 @@ impl EffectSettings {
             track_secondary: self.stage_rgb(stage, key::TRACK_SECONDARY_2048)?,
             scene: self.stage_rgb(stage, key::BACKGROUND_DIFFUSE_2048)?,
             uv_scale: [u, v],
+        })
+    }
+
+    /// What the equaliser surfaces of a 2048 native circuit are painted with at `stage`, or
+    /// `None` unless the stage authors every key (no HD table does).
+    #[must_use]
+    pub fn zone_equaliser(&self, stage: u32) -> Option<ZoneEqualiser> {
+        Some(ZoneEqualiser {
+            bar: [
+                self.stage_rgb(stage, key::EQ_COLOUR_A_2048)?,
+                self.stage_rgb(stage, key::EQ_COLOUR_B_2048)?,
+                self.stage_rgb(stage, key::EQ_COLOUR_C_2048)?,
+            ],
+            mid: self.stage_scalar(stage, key::EQ_MID_BAND_2048)?,
+            background: [
+                self.stage_rgb(stage, key::EQ_BG_COLOUR_A_2048)?,
+                self.stage_rgb(stage, key::EQ_BG_COLOUR_B_2048)?,
+                self.stage_rgb(stage, key::EQ_BG_COLOUR_C_2048)?,
+            ],
+            background_mid: self.stage_scalar(stage, key::EQ_BG_MID_BAND_2048)?,
         })
     }
 
@@ -578,6 +613,22 @@ pub mod key {
     /// The scenery's paint: the rest colour behind `zoneGrowingPaletteScene`, which
     /// `Zone_UpdateStage` builds from this key and not from `Growing Texture.Colour`.
     pub const BACKGROUND_DIFFUSE_2048: &str = "Background.Diffuse Colour";
+    /// The equaliser's bar colours on 2048, top, middle, bottom.
+    pub const EQ_COLOUR_A_2048: &str = "EQ.Colour A (Top)";
+    /// See [`EQ_COLOUR_A_2048`].
+    pub const EQ_COLOUR_B_2048: &str = "EQ.Colour B (Middle)";
+    /// See [`EQ_COLOUR_A_2048`].
+    pub const EQ_COLOUR_C_2048: &str = "EQ.Colour C (Bottom)";
+    /// Where the bar's middle colour is full, 0 at the bottom.
+    pub const EQ_MID_BAND_2048: &str = "EQ.Mid-Band Position (from 0-bottom to 1-top)";
+    /// The equaliser's background colours on 2048, top, middle, bottom.
+    pub const EQ_BG_COLOUR_A_2048: &str = "EQ.BG Colour A (Top)";
+    /// See [`EQ_BG_COLOUR_A_2048`].
+    pub const EQ_BG_COLOUR_B_2048: &str = "EQ.BG Colour B (Middle)";
+    /// See [`EQ_BG_COLOUR_A_2048`].
+    pub const EQ_BG_COLOUR_C_2048: &str = "EQ.BG Colour C (Bottom)";
+    /// Where the background's middle colour is full, 0 at the bottom.
+    pub const EQ_BG_MID_BAND_2048: &str = "EQ.BG Mid-Band Position (from 0-bottom to 1-top)";
     /// `zoneEdgeColour`, the composite's outlines.
     pub const EDGE_COLOUR_2048: &str = "Edge Colour";
     /// The bloom gate's luminance weights. No stage prefix.

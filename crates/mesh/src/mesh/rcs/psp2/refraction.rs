@@ -50,6 +50,8 @@ pub(super) struct Plan {
     /// Per material, whether it is `rt_icetunnel`, whose weight `a` rides each vertex's
     /// `colour.a` (the baked colour's red).
     ice: Vec<bool>,
+    /// Per material, whether its grab is weighted by the diffuse picture's alpha (`D.a`).
+    picture_alpha: Vec<bool>,
 }
 
 impl Plan {
@@ -57,6 +59,16 @@ impl Plan {
     pub fn is_ice(&self, material: Option<usize>) -> bool {
         material
             .and_then(|m| self.ice.get(m))
+            .copied()
+            .unwrap_or(false)
+    }
+
+    /// Whether the material is bound glass whose grab the diffuse picture's alpha weights: its
+    /// submeshes need the picture's alpha as their own ([`slots::DEFAULT`]), which a Vita
+    /// submesh does not carry unless asked (`vita_slots::vita_alpha_lane_slots`).
+    pub fn reads_picture_alpha(&self, material: Option<usize>) -> bool {
+        material
+            .and_then(|m| self.picture_alpha.get(m))
             .copied()
             .unwrap_or(false)
     }
@@ -131,6 +143,7 @@ pub(super) fn plan(
     for material in materials {
         out.roles.push(0);
         out.ice.push(false);
+        out.picture_alpha.push(false);
         let at = out.roles.len() - 1;
         if is_ice(material) {
             let constant1 = material.param(CONSTANT1).filter(|c| c.len() >= 3);
@@ -199,6 +212,7 @@ pub(super) fn plan(
             continue;
         };
         out.roles[at] = slots::REFRACTION | (index << slots::MATERIAL_SHIFT);
+        out.picture_alpha[at] = picture;
         crate::mesh::rcs::census::claim(at, "refraction", crate::mesh::rcs::census::Outcome::Drawn);
         report.refraction_bound += 1;
     }

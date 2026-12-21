@@ -699,6 +699,13 @@ pub struct Zone {
     /// `.xy` is `zoneGrowingTextureScale`, `.z` the front's inner radius in world units
     /// (`zoneGrowingTextureFactors.x`), `.w` one over the units the palette spans.
     pub growing: [f32; 4],
+    /// What a vertex tagged [`crate::mesh::rcs::psp2::zone_tags::ZONE_EQ_ALPHA`] is painted
+    /// from (`docs/ghidra/functions/vita-2048-eu-v104/zone-equaliser.md`): the stage's bar
+    /// colours top, middle, bottom (`ZoneEQ_Colour_A`, `B`, `C`) in 0 to 2, its background
+    /// colours (`ZoneEQ_BGColour_A`, `B`, `C`) in 3 to 5, `.x` of 6 the bar mid-band height and
+    /// `.y` the background's, and the sixteen band levels in `0.0..=1.0` in 7 to 10, band `b`
+    /// in lane `b % 4` of entry `7 + b / 4`. All zero outside a native 2048 Zone race.
+    pub eq: [[f32; 4]; 11],
 }
 
 impl Zone {
@@ -1087,7 +1094,7 @@ impl Scene {
 }
 
 const _: () = assert!(
-    std::mem::size_of::<Zone>() == 224 + 32 + 4 * 17 * 16 + 8 * 16 + 3 * 16 + 65 * 16,
+    std::mem::size_of::<Zone>() == 224 + 32 + 4 * 17 * 16 + 8 * 16 + 3 * 16 + 65 * 16 + 11 * 16,
     "shaders/types.wesl's Zone is two vec4s, four three-vec4 sets, two vec4s, four 17-vec4 ramps, eight stage colours, three lights, two 32-vec4 palettes and their factors"
 );
 const _: () = assert!(

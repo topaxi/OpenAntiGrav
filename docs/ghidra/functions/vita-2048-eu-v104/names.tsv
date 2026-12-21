@@ -774,3 +774,10 @@
 0x812cb0c4	function	Craft_UpdateQuakeLift	75	camera.md
 0x8127296a	function	ShipSound_PostSpeedPad	80	pad-sounds.md
 0x812678c0	function	SpeechManager_Post	75	pickup-voice.md
+0x8104430c	function	Zone_WriteEqualiserLookup	90	zone-equaliser.md
+0x816c70a0	data	g_ZoneEqualiserLookup	90	zone-equaliser.md
+0x816c70e4	data	g_ZoneEqualiserBlockyTexture	85	zone-equaliser.md
+0x816c70f8	data	g_ZoneEqualiserSmoothTexture	85	zone-equaliser.md
+0x8151c738	data	g_ZoneEqMidBand	90	zone-equaliser.md
+0x8151c73c	data	g_ZoneEqBgMidBand	90	zone-equaliser.md
+0x816c710c	data	g_ZoneEqDisplayMode	85	zone-equaliser.md

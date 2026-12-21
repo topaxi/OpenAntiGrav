@@ -198,19 +198,6 @@ impl Scene {
             });
         }
     }
-
-    /// Draws the shine pass of every craft this view shows, after the hulls so their depth is
-    /// in the buffer it tests against.
-    pub(super) fn draw_shine<'a>(
-        &'a self,
-        race: &'a Race,
-        frustum: Option<&Frustum>,
-        list: &mut super::record::DrawList<'a>,
-    ) {
-        for (_, shine) in self.shines(race, frustum) {
-            list.overlay(shine);
-        }
-    }
 }
 
 /// The shine passes' scene block: `ship_scene` with the fog colour **black**.
