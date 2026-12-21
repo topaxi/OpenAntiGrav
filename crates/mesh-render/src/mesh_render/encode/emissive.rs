@@ -57,10 +57,10 @@ pub struct Emissive {
 ///
 /// **Chosen, not measured.** Wipeout HD's Zone variant of the start gantry's
 /// quad material (`sign_emissive_glow`, block #7) samples no albedo at all, yet
-/// the original's Zone races show the gantry's board on that quad (RPCS3,
-/// 2026-10-08), so the blanket Zone recolour `shade.wesl` applies to every
-/// surface is switched off for the quad that shows a card. How the original
-/// keeps the board is unread; see `docs/rendering/start-gantry.md`.
+/// the original's Zone races show the gantry's board on that quad, so the
+/// blanket Zone recolour `shade.wesl` applies to every surface is switched off
+/// for the quad that shows a card. How the original keeps the board is unread;
+/// see `docs/rendering/start-gantry.md`.
 pub const ZONE_EXEMPT_RATE: f32 = 4.0;
 
 /// The `rate` of an entry that marks a hull material reading the reflection probe, with
