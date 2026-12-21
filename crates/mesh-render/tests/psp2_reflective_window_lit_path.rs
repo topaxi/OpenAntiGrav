@@ -14,7 +14,7 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 use std::sync::Arc;
 
 use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};

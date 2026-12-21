@@ -16,7 +16,7 @@
 //! not a body that draws.
 
 use oag_gameplay::PlayerInputs;
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 
 fn source() -> Option<String> {
     Some(

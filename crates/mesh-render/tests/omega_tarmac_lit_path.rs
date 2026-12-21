@@ -9,7 +9,7 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 use std::sync::Arc;
 
 use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
@@ -193,10 +193,10 @@ fn dirt_then_markings_are_laid_over_the_diffuse_by_their_own_alpha() {
     );
     // The entry's tint `y` is the dirt switch: at 0 the dirt is not drawn, the markings still are.
     let mut no_dirt = model(Program::Tarmac.lane(), &[clear], &[red], 0.5, 0.5);
-    no_dirt.emissive[0].tint = [0.0; 3];
+    oag_mesh_render::mesh_render::encode::rows(&no_dirt.materials)[0].tint = [0.0; 3];
     assert_eq!(at(&no_dirt), asphalt, "a dirt weight of 0 draws no dirt");
     let mut marks_only = model(Program::Tarmac.lane(), &[blue], &[red], 0.5, 0.5);
-    marks_only.emissive[0].tint = [0.0; 3];
+    oag_mesh_render::mesh_render::encode::rows(&marks_only.materials)[0].tint = [0.0; 3];
     let kept = at(&marks_only);
     assert!(
         kept[2] > 24 && kept[0] < 8,
@@ -205,7 +205,7 @@ fn dirt_then_markings_are_laid_over_the_diffuse_by_their_own_alpha() {
     // The fourth binding is the road's `EmissiveTexture`, added after the light.
     let mut glowing = model(Program::Tarmac.lane(), &[clear], &[clear], 0.5, 0.5);
     glowing.wave_maps = vec![texture("emissive", &[blue])];
-    glowing.emissive[0].tint = [1.0, 1.0, 0.0];
+    oag_mesh_render::mesh_render::encode::rows(&glowing.materials)[0].tint = [1.0, 1.0, 0.0];
     let glow = at(&glowing);
     assert!(
         glow[2] > asphalt[2] + 24 && glow[0] <= asphalt[0] + 2,

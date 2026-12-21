@@ -12,7 +12,7 @@
 //! The evidence is `docs/ghidra/functions/ps3-hdfury-eu/detonator-hull.md`. Zone's own numbers
 //! are the control: the same load in `Mode::Zone` must keep flying Zone's hull and file.
 
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 use oag_raceplay as race;
 
 const HD: &str = "data/images/hdfury-ps3-eu-dec.iso";
@@ -203,7 +203,8 @@ fn an_hd_detonator_race_draws_its_own_mine_bomb_and_pad_models() {
         .collect();
     assert!(!bound.is_empty(), "the pad's slab binds its _ne mask");
     for index in bound {
-        let tint = pad.emissive[index as usize - 1].tint;
+        let tint =
+            oag_mesh_render::mesh_render::encode::rows(&pad.materials)[index as usize - 1].tint;
         assert!(
             (tint[0] - 0.59568).abs() < 1e-4 && tint[1] == 0.0 && tint[2] == 0.0,
             "the light bars are the material's own red: {tint:?}"
@@ -260,7 +261,10 @@ fn an_hd_detonator_race_draws_its_own_mine_bomb_and_pad_models() {
         .mine_visualiser
         .as_ref()
         .expect("the visualiser loaded");
-    let programs: Vec<f32> = ring.emissive.iter().map(|entry| entry.program[0]).collect();
+    let programs: Vec<f32> = oag_mesh_render::mesh_render::encode::rows(&ring.materials)
+        .iter()
+        .map(|entry| entry.program[0])
+        .collect();
     assert!(
         programs.contains(&Program::Electricity.lane())
             && programs.contains(&Program::ElectricityAudio.lane()),

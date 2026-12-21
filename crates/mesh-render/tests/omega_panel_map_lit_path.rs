@@ -11,7 +11,7 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 use std::sync::Arc;
 
 use oag_mesh::mesh::{
@@ -234,7 +234,7 @@ fn the_march_reads_the_floor_and_the_reflection_adds_the_sky() {
     // `z` says the material has one.
     let mut glowing = model(Program::PanelMap.lane(), -0.25, 0.0, 50.0, 255);
     glowing.wave_maps = vec![texture("emissive", &[[0, 0, 255, 255]])];
-    glowing.emissive[1].tint[2] = 1.0;
+    oag_mesh_render::mesh_render::encode::rows(&glowing.materials)[1].tint[2] = 1.0;
     let glow = at(&glowing);
     assert!(
         glow[2] > flat[2] + 24 && glow[0] <= flat[0] + 2,

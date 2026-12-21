@@ -19,7 +19,7 @@
 //! the weapon pads alone (`docs/gameplay/pickups.md`). Remove the skip in
 //! `psp2::build_scanned` and every difference here reads zero.
 
-use oag_mesh::mesh::material::encode::{self, Program};
+use oag_mesh_render::mesh_render::encode::{self, Program};
 use std::path::Path;
 
 use oag_mesh::mesh::rcs::psp2::{self, circuit_pads::HidePads};
@@ -68,8 +68,11 @@ const AMPHISEUM_QUAKE: (usize, usize) = (123_340, 14_396);
 fn bar_triangles(model: &Model) -> [usize; 3] {
     let class_of = |index: u32| {
         let entry = slots::material_index(model.vertices[index as usize].slots) as usize;
-        encode::pad_bar_class(model.emissive.get(entry.checked_sub(1)?)?)
-            .map(|class| class as usize)
+        encode::pad_bar_class(
+            oag_mesh_render::mesh_render::encode::rows(&model.materials)
+                .get(entry.checked_sub(1)?)?,
+        )
+        .map(|class| class as usize)
     };
     let mut out = [0; 3];
     for triangle in model.indices.as_chunks::<3>().0 {
@@ -112,7 +115,7 @@ fn check_speed_glow(name: &str, model: &Model, colour: [f32; 3], speed: usize) {
             let entry = slots::material_index(model.vertices[t[0] as usize].slots) as usize;
             entry
                 .checked_sub(1)
-                .and_then(|e| model.emissive.get(e))
+                .and_then(|e| oag_mesh_render::mesh_render::encode::rows(&model.materials).get(e))
                 .is_some_and(|e| {
                     e.program[0] == Program::EmissiveAlphaMask.lane()
                         && (0..3).all(|c| (e.tint[c] - colour[c]).abs() < 1e-3)

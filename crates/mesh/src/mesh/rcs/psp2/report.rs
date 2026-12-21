@@ -357,7 +357,7 @@ impl Report {
             String::new()
         } else {
             format!(
-                "; {} submesh(es) take a Zone_ColourN uniform as their colour (Colour * (ambient + sun * sat(N.L) + Emissive), the stage's own Colour k where the Zone table authors it)",
+                "; {} submesh(es) take a Zone_ColourN uniform as their colour (Colour * (ambient + sun * sat(N.L) + crate::mesh::material::Material), the stage's own Colour k where the Zone table authors it)",
                 self.zone_colour_submeshes
             )
         };

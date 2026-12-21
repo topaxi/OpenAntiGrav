@@ -309,15 +309,14 @@ pub struct Model {
     /// through: `(index into [`Self::anim_nodes`], matrix)`, multiplied in front of that entry
     /// once the chain has composed. See `rcs::psp2`'s `banner_skin`.
     pub skin_binds: Vec<(u32, [f32; 16])>,
-    /// The scrolling glow each material adds to its albedo, indexed by
-    /// [`slots::material_index`] minus one.
+    /// The surfaces the glow table describes, indexed by [`slots::material_index`] minus one:
+    /// `oag-mesh-render` lowers entry `i` to the table's row `i + 1`.
     ///
-    /// Empty on every title but Wipeout HD, whose materials are the only ones
-    /// that **add** their second texture rather than selecting it. Deduplicated
-    /// by value, like [`Self::anim_tracks`] and for the same reason: a
-    /// circuit's animated materials collapse to a handful of distinct
-    /// `(tint, rate)` pairs and the shader's table stays small.
-    pub emissive: Vec<Emissive>,
+    /// Deduplicated by value, like [`Self::anim_tracks`] and for the same reason: a circuit's
+    /// animated materials collapse to a handful of distinct surfaces and the shader's table
+    /// stays small. A program of several rows takes consecutive entries. At most
+    /// [`rcs::EMISSIVE_LIMIT`] minus one, the slot word's index range.
+    pub materials: Vec<material::Material>,
     /// The authored `LodGroup`s and which child each node sits under, for the
     /// per-frame switch - see [`LodGroups`]. Empty after
     /// [`Model::keep_nearest`].
@@ -408,7 +407,7 @@ impl Model {
             pad_bars: Vec::new(),
             anim_nodes: Vec::new(),
             skin_binds: Vec::new(),
-            emissive: Vec::new(),
+            materials: Vec::new(),
             lod_groups: LodGroups::default(),
             sun_occlusion_chunks: Vec::new(),
         }
@@ -433,11 +432,6 @@ pub use anim_node::{AnimNode, Motion, NODE_ANIM_LIMIT};
 
 pub mod keyed;
 pub use keyed::{KeyTrack, Keyed, Start, slerp};
-
-mod emissive;
-pub use emissive::{
-    Emissive, HULL_OVERLAY_RATE, REFLECTION_RATE, WINDOW_REFLECTION_RATE, ZONE_EXEMPT_RATE,
-};
 
 mod flap;
 pub use flap::Flap;
@@ -1095,7 +1089,7 @@ fn build_class(
         skin_binds: Vec::new(),
         // A PSP or PS2 material selects its textures and never adds one; the
         // additive glow is Wipeout HD's, and `mesh::rcs` fills this in.
-        emissive: Vec::new(),
+        materials: Vec::new(),
         label: label.to_string(),
         vertices,
         indices,

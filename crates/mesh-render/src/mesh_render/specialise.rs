@@ -2,7 +2,7 @@
 //! `shade.wesl` none of them takes. Everything here keeps the picture exact: the values are
 //! supersets of what the vertices carry, and a read they rule out is a read of zero.
 
-use oag_mesh::mesh::material::encode::Program;
+use super::encode::Program;
 use oag_mesh::mesh::{Model, slots};
 
 /// The `slots` bits of a vertex's index into [`Model::emissive`].

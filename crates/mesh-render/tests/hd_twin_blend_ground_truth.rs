@@ -15,7 +15,7 @@
 //! shipped copy reaches it with its four pictures, its rate and its three coordinate pairs.
 
 use crate::archive_cache;
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 
 use oag_mesh::mesh::{self, slots};
 
@@ -56,20 +56,27 @@ fn bound(model: &mesh::Model) -> Vec<(usize, [String; 4], bool)> {
             .collect();
         let twin = vertices.iter().any(|v| {
             let index = slots::material_index(v.slots) as usize;
-            index != 0 && model.emissive[index - 1].program[0] == Program::TwinBlend.lane()
+            index != 0
+                && oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1].program
+                    [0]
+                    == Program::TwinBlend.lane()
         });
         if !twin || out.iter().any(|(s, ..)| *s == slot) {
             continue;
         }
         assert_eq!(
-            model.emissive[slots::material_index(vertices[0].slots) as usize - 1].tint[0],
+            oag_mesh_render::mesh_render::encode::rows(&model.materials)
+                [slots::material_index(vertices[0].slots) as usize - 1]
+                .tint[0],
             1.875,
             "slot {slot}: the wipe's rate, the vertex block's literal"
         );
         // 2048 and Omega inherit this number rather than read it: it must stay HD's.
         assert_eq!(
             mesh::rcs::psp2::TWIN_BLEND_RATE,
-            model.emissive[slots::material_index(vertices[0].slots) as usize - 1].tint[0],
+            oag_mesh_render::mesh_render::encode::rows(&model.materials)
+                [slots::material_index(vertices[0].slots) as usize - 1]
+                .tint[0],
             "slot {slot}: the psp2 builder's inherited rate"
         );
         assert!(

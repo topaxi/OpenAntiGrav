@@ -27,12 +27,12 @@ use oag_rcs::rcsmodel::psp2;
 
 use super::Report;
 use super::twin_blend::{Plan, Twin};
-use crate::mesh::material::{Material as Described, Surface, encode};
+use crate::mesh::ModelTexture;
+use crate::mesh::material::{Material as Described, Surface};
 use crate::mesh::rcs::Textures;
 use crate::mesh::rcs::static_hologram::{
     ADVERT, ADVERT_RATE, ALPHA_SCALE, SCAN, STATIC, STATIC_RATE,
 };
-use crate::mesh::{Emissive, ModelTexture};
 
 /// Whether a material is the plain `dc_hologramwithstatic` by file name.
 fn is_static_hologram(name: &str) -> bool {
@@ -45,7 +45,7 @@ fn is_static_hologram(name: &str) -> bool {
 /// rates are authored, filing it in `twin` and writing its glow-table entry.
 pub(super) fn plan(
     decoded: &psp2::Model,
-    (twin, emissive): (&mut Plan, &mut Vec<Emissive>),
+    (twin, emissive): (&mut Plan, &mut Vec<Described>),
     textures: Textures<'_>,
     report: &mut Report,
 ) {
@@ -94,11 +94,11 @@ pub(super) fn plan(
             report.static_hologram_unread += 1;
             continue;
         };
-        let entry = encode::row(&Described::of(Surface::StaticHologram {
+        let entry = Described::of(Surface::StaticHologram {
             advert_rate,
             static_rate,
             alpha,
-        }));
+        });
         let at = emissive.iter().position(|e| *e == entry).or_else(|| {
             (emissive.len() + 1 < crate::mesh::rcs::EMISSIVE_LIMIT).then(|| {
                 emissive.push(entry);

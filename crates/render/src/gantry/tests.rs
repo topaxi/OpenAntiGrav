@@ -423,14 +423,20 @@ fn a_served_card_quad_is_exempted_from_the_zone_grade_and_nothing_else_is() {
         (0, 0),
         "a slot with no card stays graded"
     );
-    assert!(model.emissive.is_empty());
+    assert!(oag_mesh_render::mesh_render::encode::rows(&model.materials).is_empty());
 
     assert_eq!(
         exempt_served_placeholders_from_zone(&mut model, &[8]),
         (3, 0)
     );
-    assert_eq!(model.emissive.len(), 1);
-    assert_eq!(model.emissive[0].rate, ZONE_EXEMPT_RATE);
+    assert_eq!(
+        oag_mesh_render::mesh_render::encode::rows(&model.materials).len(),
+        1
+    );
+    assert_eq!(
+        oag_mesh_render::mesh_render::encode::rows(&model.materials)[0].rate,
+        ZONE_EXEMPT_RATE
+    );
     let index = |v: usize| slots::material_index(model.vertices[v].slots);
     assert_eq!([index(0), index(1), index(2)], [1, 1, 1]);
     assert_eq!(

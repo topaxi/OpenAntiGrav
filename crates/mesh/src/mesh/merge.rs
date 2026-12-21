@@ -249,7 +249,7 @@ mod merge_tests {
             radius: 1.0,
             anim_tracks: Vec::new(),
             anim_nodes: Vec::new(),
-            emissive: Vec::new(),
+            materials: Vec::new(),
             mesh_count: 1,
         }
     }

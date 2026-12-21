@@ -10,8 +10,6 @@ use oag_rcs::rcsmodel::psp2;
 use oag_vex::pads::PadSet;
 
 use super::Report;
-use crate::mesh::Emissive;
-use crate::mesh::material::encode;
 
 /// Which of a circuit's own pad submeshes a build leaves out. A left-out submesh keeps its
 /// empty draw.
@@ -95,7 +93,7 @@ impl PadBars {
         decoded: &psp2::Model,
         adds: &super::emissive_add::Plan,
         hide_pads: HidePads,
-        emissive: &mut Vec<Emissive>,
+        emissive: &mut Vec<crate::mesh::material::Material>,
         bars: &mut Vec<PadBar>,
         report: &mut Report,
     ) -> Self {
@@ -132,7 +130,10 @@ impl PadBars {
                 continue;
             };
             let shape = shape_of(decoded, submesh);
-            let entry = encode::as_pad_bars(entry, PadSet::of_name(&shape).class);
+            let entry = crate::mesh::material::Material {
+                pad_bars: Some(PadSet::of_name(&shape).class),
+                ..entry
+            };
             if emissive.len() + 1 >= crate::mesh::rcs::EMISSIVE_LIMIT {
                 report.pad_bars_unheld += 1;
                 continue;

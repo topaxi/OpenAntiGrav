@@ -11,7 +11,7 @@
 //! ```
 
 use crate::archive_cache;
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 
 use oag_mesh::mesh::{self, slots};
 
@@ -40,7 +40,7 @@ fn entries(model: &mesh::Model, mode: f32) -> Vec<mesh::Emissive> {
         if v.slots & slots::ADD_SECOND == 0 || index == 0 {
             continue;
         }
-        let entry = model.emissive[index - 1];
+        let entry = oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1];
         if entry.program[0] == mode && !out.contains(&entry) {
             out.push(entry);
         }
@@ -85,7 +85,8 @@ fn tech_de_ras_stand_glass_multiplies_bwgradient_read_at_the_second_uvs() {
             let i = slots::material_index(v.slots) as usize;
             v.slots & slots::ADD_SECOND != 0
                 && i > 0
-                && model.emissive[i - 1].program[0] == Program::BwGlass.lane()
+                && oag_mesh_render::mesh_render::encode::rows(&model.materials)[i - 1].program[0]
+                    == Program::BwGlass.lane()
         })
         .collect();
     assert!(!glass.is_empty());

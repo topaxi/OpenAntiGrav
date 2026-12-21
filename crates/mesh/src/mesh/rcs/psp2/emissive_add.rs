@@ -45,9 +45,9 @@ use oag_rcs::rcsmaterial::name_hash;
 use oag_rcs::rcsmodel::psp2::{self, material::Material};
 
 use super::Report;
-use crate::mesh::material::{AddKind, Material as Described, Surface, encode};
+use crate::mesh::material::{AddKind, Material as Described, Surface};
 use crate::mesh::rcs::Textures;
-use crate::mesh::{Emissive, ModelTexture, slots};
+use crate::mesh::{ModelTexture, slots};
 
 /// One admitted material: its glow-table slot (entry index plus one) and its mask map, which a
 /// term read off the picture's own alpha ([`super::alpha_emissive`]) does not have.
@@ -298,7 +298,7 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
 pub(super) fn plan(
     decoded: &psp2::Model,
     ps4: bool,
-    emissive: &mut Vec<Emissive>,
+    emissive: &mut Vec<Described>,
     textures: Textures<'_>,
     report: &mut Report,
 ) -> Plan {
@@ -362,14 +362,14 @@ pub(super) fn plan(
                 loaded
             }
         };
-        let entry = encode::row(&Described::of(Surface::EmissiveAdd {
+        let entry = Described::of(Surface::EmissiveAdd {
             kind,
             tint: [channel(0), channel(1), channel(2)],
             scroll: scroll
                 .and_then(|name| material.param(name_hash(name)))
                 .and_then(|v| v.first().copied())
                 .unwrap_or(0.0),
-        }));
+        });
         let at = emissive.iter().position(|e| *e == entry).or_else(|| {
             (emissive.len() + 1 < crate::mesh::rcs::EMISSIVE_LIMIT).then(|| {
                 emissive.push(entry);

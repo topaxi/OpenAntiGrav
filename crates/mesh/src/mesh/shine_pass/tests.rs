@@ -121,10 +121,11 @@ fn an_alpha_weighted_batch_binds_its_own_texture_second_at_its_authored_coordina
         model.textures[1].as_ref().unwrap()
     ));
     assert!(is_masked(&model, &model.draws[0]) && !is_masked(&model, &model.draws[1]));
-    assert_eq!(model.emissive.len(), 1);
     assert_eq!(
-        model.emissive[0].program[0],
-        crate::mesh::material::encode::Program::ShineMask.lane()
+        model.materials,
+        [crate::mesh::material::Material::of(
+            crate::mesh::material::Surface::ShineMask
+        )]
     );
     for v in &model.vertices[3..6] {
         assert_eq!(
@@ -150,5 +151,5 @@ fn an_alpha_weighted_batch_binds_its_own_texture_second_at_its_authored_coordina
 #[test]
 fn a_hull_with_no_weighted_batch_carries_no_mask_entry() {
     let model = build(&hull()).unwrap();
-    assert!(model.emissive.is_empty() && model.lightmaps.is_empty());
+    assert!(model.materials.is_empty() && model.lightmaps.is_empty());
 }

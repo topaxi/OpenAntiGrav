@@ -11,8 +11,8 @@
 //! `hull_colour::VITA_FAMILIES` from `psp2::build` and every colour is white again, no vertex
 //! carries the factor marker and the census names no material.
 
-use oag_mesh::mesh::material::encode::Program;
 use oag_mesh::mesh::rcs::psp2;
+use oag_mesh_render::mesh_render::encode::Program;
 
 const PACKAGE: &str = "data/extracted/vita/PCSF00007/base/PSP2/data.psarc";
 
@@ -209,7 +209,12 @@ fn the_hd_lineage_hull_draws_its_own_programs() {
             .position(|e| {
                 (e.program[0] - Program::VitaShipPaint.lane()).abs() < 0.1 && e.tint == tint
             })
-            .unwrap_or_else(|| panic!("no hull row {tint:?} in {:?}", model.emissive));
+            .unwrap_or_else(|| {
+                panic!(
+                    "no hull row {tint:?} in {:?}",
+                    oag_mesh_render::mesh_render::encode::rows(&model.materials)
+                )
+            });
         let packed = u32::try_from(at + 1).unwrap();
         model
             .vertices
@@ -276,7 +281,12 @@ fn the_matt_paint_and_the_detonator_hull_are_the_dull_program() {
             .position(|e| {
                 (e.program[0] - Program::VitaShipPaint.lane()).abs() < 0.1 && e.tint == [0.0; 3]
             })
-            .unwrap_or_else(|| panic!("{craft}: no dull row in {:?}", model.emissive));
+            .unwrap_or_else(|| {
+                panic!(
+                    "{craft}: no dull row in {:?}",
+                    oag_mesh_render::mesh_render::encode::rows(&model.materials)
+                )
+            });
         let packed = u32::try_from(dull + 1).unwrap();
         let count = model
             .vertices

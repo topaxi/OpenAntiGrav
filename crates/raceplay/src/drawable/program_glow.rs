@@ -2,15 +2,15 @@
 //! See [`Drawable::write_program_glow`].
 
 use super::*;
-use oag_mesh::mesh::material::encode::{self, Program};
+use oag_mesh_render::mesh_render::encode::{self, Program};
 
 impl Drawable {
     /// Whether this drawable's model carries an entry of a per-instance glow-table program (an
-    /// [`oag_mesh::mesh::Emissive::program`] mode whose tint and offset the engine writes per object). A pool of such a model gives every slot a
+    /// `Emissive::program` mode whose tint and offset the engine writes per object). A pool of such a model gives every slot a
     /// glow table of its own ([`Self::instances`]), because each instance has its own values.
     pub(super) fn carries_per_instance_program(model: &Model) -> bool {
         encode::carries_any(
-            &model.emissive,
+            &model.materials,
             &[
                 Program::MineRim,
                 Program::BombTint,
@@ -33,7 +33,7 @@ impl Drawable {
     ) {
         let table = mesh_render::Emissives::of(&self.model);
         let words = std::mem::size_of::<[f32; 4]>() as u64;
-        for entry in encode::rows_of(&self.model.emissive, program) {
+        for entry in encode::rows_of(&self.model.materials, program) {
             if entry.table_row() as usize >= table.tint_offset.len() {
                 continue;
             }

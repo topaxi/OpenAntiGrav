@@ -16,7 +16,7 @@
 //! Skips when there is no adapter, like `hd_spu_vertex_light.rs`. Needs no game
 //! content, so it runs in `just test`.
 
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 use std::sync::Arc;
 
 use oag_core::math::{Mat4, Vec3};

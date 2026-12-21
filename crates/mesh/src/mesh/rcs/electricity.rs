@@ -35,13 +35,13 @@
 //! the units' gamma nibbles; the colour tap is decoded as every colour tap on this path is
 //! (chosen, not measured).
 
-use crate::mesh::material::{Material, Surface, encode};
+use crate::mesh::material::{Material, Surface};
 use std::sync::Arc;
 
 use oag_rcs::rcsmaterial::{self, fragment::Program};
 use oag_rcs::rcsmodel;
 
-use crate::mesh::{Emissive, ModelTexture, TextureSlots, slots};
+use crate::mesh::{ModelTexture, TextureSlots, slots};
 
 use super::emissive::EMISSIVE_LIMIT;
 use super::skin::decode_texture;
@@ -93,7 +93,7 @@ fn is_electricity(declared: &rcsmaterial::Declared) -> bool {
 }
 
 /// The glow-table entries of a material with this program, from its authored values.
-fn entries(parameters: &[rcsmodel::material::Parameter]) -> Option<[Emissive; 2]> {
+fn entries(parameters: &[rcsmodel::material::Parameter]) -> Option<[Material; 2]> {
     let value = |hash: u32| {
         parameters
             .iter()
@@ -102,13 +102,13 @@ fn entries(parameters: &[rcsmodel::material::Parameter]) -> Option<[Emissive; 2]
     };
     let colour = parameters.iter().find(|p| p.hash == COLOUR)?.value;
     Some([
-        encode::row(&Material::of(Surface::Electricity {
+        Material::of(Surface::Electricity {
             colour: [colour[0], colour[1], colour[2]],
             volume: value(MASTER_VOLUME)?,
             tempo: MINE_TEMPO,
             power: value(POWER)?,
-        })),
-        encode::row(&Material::of(Surface::ElectricityAudio {
+        }),
+        Material::of(Surface::ElectricityAudio {
             tint: [
                 value(PITCH_VOLUME)?,
                 value(BASS_HIT).unwrap_or(0.0),
@@ -116,17 +116,17 @@ fn entries(parameters: &[rcsmodel::material::Parameter]) -> Option<[Emissive; 2]
             ],
             pitch_offset: value(PITCH_OFFSET)?,
             squared_taps: false,
-        })),
+        }),
     ])
 }
 
 /// Whether `roles` names an entry of `Program::Electricity` in `table`: the vertices of such
 /// a chunk are read through [`route`].
-pub(super) fn is_bound(roles: u32, table: &[Emissive]) -> bool {
+pub(super) fn is_bound(roles: u32, table: &[Material]) -> bool {
     slots::material_index(roles)
         .checked_sub(1)
         .and_then(|i| table.get(i as usize))
-        .is_some_and(|entry| encode::is_program(entry, encode::Program::Electricity))
+        .is_some_and(|entry| matches!(entry.surface, Surface::Electricity { .. }))
 }
 
 /// The vertex inputs of an electricity chunk in the pairs the shader reads: the diffuse pair is
@@ -137,7 +137,7 @@ pub(super) type Routed = (Vec<[f32; 2]>, Vec<[f32; 2]>, Vec<[f32; 2]>, Vec<[f32;
 /// [`Routed`] for a chunk that is bound to this program, else `None`.
 pub(super) fn route(
     roles: u32,
-    table: &[Emissive],
+    table: &[Material],
     (mesh, model_blob, submesh, stride): (&rcsmodel::Mesh, &[u8], &rcsmodel::SubMesh, usize),
 ) -> Option<Routed> {
     if !is_bound(roles, table) {
@@ -160,7 +160,7 @@ pub(super) fn electricity(
     textures: Textures<'_>,
     packed: &mut [u32],
     (skins, seconds): (&mut TextureSlots, &mut TextureSlots),
-    table: &mut Vec<Emissive>,
+    table: &mut Vec<Material>,
     report: &mut Report,
 ) -> TextureSlots {
     let mut thirds: TextureSlots = vec![None; model.materials.len()];

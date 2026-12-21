@@ -17,7 +17,7 @@
 //! `Program::VitaTintedEmissive` entry whose tint is the file's `emisiveTint` and draws unlit.
 //! Drop `vita_slots::vita_emistint_slots` and the count reads zero.
 
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -92,7 +92,10 @@ fn empire_climbs_decals_read_both_halves_of_the_packed_pair() {
     let (mut carried, mut apart) = (0usize, 0usize);
     for vertex in &model.vertices {
         let index = slots::material_index(vertex.slots) as usize;
-        if index == 0 || model.emissive[index - 1].program[0] != Program::Tarmac.lane() {
+        if index == 0
+            || oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1].program[0]
+                != Program::Tarmac.lane()
+        {
             continue;
         }
         assert!(
@@ -142,7 +145,10 @@ fn check_screen_cell(model: &oag_mesh::mesh::Model, decoded: &oag_rcs::rcsmodel:
     let mut carried = 0usize;
     for vertex in &model.vertices {
         let index = slots::material_index(vertex.slots) as usize;
-        if index == 0 || model.emissive[index - 1].program[0] != Program::ScreenCell.lane() {
+        if index == 0
+            || oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1].program[0]
+                != Program::ScreenCell.lane()
+        {
             continue;
         }
         assert!(
@@ -208,7 +214,10 @@ fn check_scrolling_screens(
     let mut carried = 0usize;
     for vertex in &model.vertices {
         let index = slots::material_index(vertex.slots) as usize;
-        let Some(entry) = index.checked_sub(1).map(|i| &model.emissive[i]) else {
+        let Some(entry) = index
+            .checked_sub(1)
+            .map(|i| &oag_mesh_render::mesh_render::encode::rows(&model.materials)[i])
+        else {
             continue;
         };
         if entry.program[0] != Program::ScreenCell.lane() || entry.scale == 0.0 {
@@ -259,7 +268,7 @@ fn check_glass_floor(model: &oag_mesh::mesh::Model, decoded: &oag_rcs::rcsmodel:
         if index == 0 {
             continue;
         }
-        let row = &model.emissive[index - 1];
+        let row = &oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1];
         if row.program[0] != Program::VitaTintedEmissive.lane() {
             continue;
         }

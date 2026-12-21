@@ -185,14 +185,16 @@ impl Default for Emissives {
 }
 
 impl Emissives {
-    /// Packs a model's glow table. Slot 0 stays zero, which adds nothing.
+    /// Lowers a model's materials into its glow table (`super::encode::row`). Slot 0 stays
+    /// zero, which adds nothing.
     #[must_use]
     pub fn of(model: &Model) -> Self {
         let mut out = Self::default();
         for (slot, layer) in model
-            .emissive
+            .materials
             .iter()
             .take(oag_mesh::mesh::rcs::EMISSIVE_LIMIT - 1)
+            .map(super::encode::row)
             .enumerate()
         {
             out.tint_offset[slot + 1] = [layer.tint[0], layer.tint[1], layer.tint[2], layer.offset];

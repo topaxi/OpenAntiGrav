@@ -161,7 +161,7 @@ fn the_glow_colour_is_each_pads_own_authored_value() {
         assert!(!weapon.vertices.is_empty(), "{track} authors no Weapon Pad");
         for v in &weapon.vertices {
             let index = slots::material_index(v.slots) as usize;
-            let layer = weapon.emissive[index - 1];
+            let layer = oag_mesh_render::mesh_render::encode::rows(&weapon.materials)[index - 1];
             assert_eq!(layer.tint, *expected, "{track}: Weapon Pad glow colour");
             assert_eq!(layer.rate, 0.0, "{track}: the pad glow does not scroll");
         }
@@ -264,7 +264,7 @@ fn the_bars_glow_and_the_rest_of_the_pad_is_lit_as_before() {
         // The wiring with its glow colour zeroed: the normal map's effect on
         // the light alone, which is what "the rest of the pad" means.
         let mut unlit_bars = with.clone();
-        for layer in &mut unlit_bars.emissive {
+        for layer in &mut oag_mesh_render::mesh_render::encode::rows(&unlit_bars.materials) {
             layer.tint = [0.0; 3];
         }
 

@@ -1,8 +1,8 @@
 use super::*;
 use oag_core::math::Vec3;
-use oag_mesh::mesh::material::encode::Program;
 use oag_mesh::mesh::shine_pass::build;
 use oag_mesh::mesh::{Bounds, DrawCall, slots};
+use oag_mesh_render::mesh_render::encode::Program;
 
 fn vertex(normal: [f32; 3]) -> GpuVertex {
     GpuVertex {
@@ -500,8 +500,14 @@ fn a_weighted_circuit_batch_draws_weighted_by_its_own_textures_alpha() {
         &pass.model,
         &pass.model.draws[0]
     ));
-    assert_eq!(pass.model.emissive.len(), 1);
-    assert_eq!(pass.model.emissive[0].program[0], Program::ShineMask.lane());
+    assert_eq!(
+        oag_mesh_render::mesh_render::encode::rows(&pass.model.materials).len(),
+        1
+    );
+    assert_eq!(
+        oag_mesh_render::mesh_render::encode::rows(&pass.model.materials)[0].program[0],
+        Program::ShineMask.lane()
+    );
 }
 
 /// A title whose circuit pass is unweighted (Pulse's) has the loader drop the
@@ -515,5 +521,5 @@ fn an_unweighted_circuit_pass_draws_the_plain_chrome_map() {
         &pass.model,
         &pass.model.draws[0]
     ));
-    assert!(pass.model.emissive.is_empty());
+    assert!(oag_mesh_render::mesh_render::encode::rows(&pass.model.materials).is_empty());
 }

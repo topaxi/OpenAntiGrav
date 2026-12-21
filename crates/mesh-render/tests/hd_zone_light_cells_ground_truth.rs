@@ -56,7 +56,7 @@ fn the_zone_hulls_light_cells_bind_their_flash_and_read_a_second_uv_set() {
     );
     let slot = cells[0];
     let entry = mesh::slots::material_index(model.material_slots[slot]) as usize;
-    let glow = model.emissive[entry - 1];
+    let glow = oag_mesh_render::mesh_render::encode::rows(&model.materials)[entry - 1];
     assert!(
         (glow.rate - 3.0).abs() < f32::EPSILON,
         "the entry marks light cells: {glow:?}"

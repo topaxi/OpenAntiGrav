@@ -8,7 +8,7 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 use std::sync::Arc;
 
 use crate::hd_holo_billboard_lit_path::draw;

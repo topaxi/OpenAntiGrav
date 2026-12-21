@@ -12,7 +12,7 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 use std::sync::Arc;
 
 use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
@@ -346,7 +346,7 @@ fn the_hull_specular_takes_the_circuits_power_the_vertex_colour_and_the_occlusio
 /// `bright` as a tech or plastic hull: no reflection, `exponent` as the material's own `SpecScale`.
 fn matte(exponent: f32) -> Model {
     let mut model = hull(255, 1.0, oag_mesh::mesh::factor_sun_mask(1.0));
-    model.emissive[0].tint = [0.0, exponent, 0.0];
+    oag_mesh_render::mesh_render::encode::rows(&model.materials)[0].tint = [0.0, exponent, 0.0];
     model
 }
 
@@ -390,7 +390,7 @@ fn an_hd_lineage_paint_takes_its_own_exponent_and_its_gloss_from_the_alpha() {
     };
     let paint = |exponent: f32, alpha: u8| {
         let mut model = hull(255, 1.0, oag_mesh::mesh::factor_sun_mask(1.0));
-        model.emissive[0].tint = [1.0, exponent, 0.0];
+        oag_mesh_render::mesh_render::encode::rows(&model.materials)[0].tint = [1.0, exponent, 0.0];
         let picture = Arc::get_mut(model.textures[0].as_mut().unwrap()).unwrap();
         picture.texels = Texels::Rgba8(vec![255, 255, 255, alpha]);
         model

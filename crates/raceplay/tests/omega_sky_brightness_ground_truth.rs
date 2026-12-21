@@ -11,7 +11,7 @@
 //! Sebenco Climb's load also carries the snow check (`snow_is_drawn_by_its_own_program`): the
 //! circuit is loaded once and both claims read it ("The snow program" in the same page).
 
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 use oag_raceplay as race;
 use oag_tables::envsettings::{EnvSettings, SKY_BRIGHTNESS};
 
@@ -93,7 +93,7 @@ fn snow_is_drawn_by_its_own_program(loaded: &race::Loaded) {
             .param(oag_rcs::rcsmaterial::name_hash(name))
             .unwrap_or_else(|| panic!("{name} is authored"))
     };
-    let table = &loaded.track_model.emissive;
+    let table = &oag_mesh_render::mesh_render::encode::rows(&loaded.track_model.materials);
     let first = table
         .iter()
         .position(|e| e.program[0] == Program::OmegaSnow.lane())
@@ -185,7 +185,7 @@ fn rock_is_drawn_by_its_own_program(loaded: &race::Loaded) {
             .param(oag_rcs::rcsmaterial::name_hash(name))
             .unwrap_or_else(|| panic!("{name} is authored"))[0]
     };
-    let table = &loaded.track_model.emissive;
+    let table = &oag_mesh_render::mesh_render::encode::rows(&loaded.track_model.materials);
     let first = table
         .iter()
         .position(|e| e.program[0] == Program::OmegaRock.lane())

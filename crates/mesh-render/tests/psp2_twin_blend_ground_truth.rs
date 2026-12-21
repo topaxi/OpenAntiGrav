@@ -16,7 +16,7 @@
 //! circuit here carries the flag; their chevrons bind the emissive mask and the wave
 //! (`chevron`).
 
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 use std::path::Path;
 
 use oag_mesh::mesh::rcs::psp2;
@@ -176,7 +176,10 @@ fn found(model: &Model) -> Found {
             .collect();
         let twin = vertices.iter().any(|v| {
             let index = slots::material_index(v.slots) as usize;
-            index != 0 && model.emissive[index - 1].program[0] == Program::TwinBlend.lane()
+            index != 0
+                && oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1].program
+                    [0]
+                    == Program::TwinBlend.lane()
         });
         if !twin || seen.contains(&texture) {
             continue;
@@ -189,7 +192,9 @@ fn found(model: &Model) -> Found {
         });
         out.pairs_differ |= vertices.iter().any(|v| v.lightmap_texcoord != v.texcoord)
             && vertices.iter().any(|v| v.texcoord2 != v.lightmap_texcoord);
-        let rate = model.emissive[slots::material_index(vertices[0].slots) as usize - 1].tint[0];
+        let rate = oag_mesh_render::mesh_render::encode::rows(&model.materials)
+            [slots::material_index(vertices[0].slots) as usize - 1]
+            .tint[0];
         assert_eq!(rate, psp2::TWIN_BLEND_RATE);
         out.labels.push([
             label(&model.textures, texture),
@@ -273,7 +278,10 @@ fn check_alpha_lane(name: &str, model: &Model, omega: bool) {
         let ship = |v: &oag_mesh::mesh::GpuVertex| {
             let entry = slots::material_index(v.slots) as usize;
             entry != 0
-                && (model.emissive[entry - 1].program[0] - Program::VitaShipPaint.lane()).abs()
+                && (oag_mesh_render::mesh_render::encode::rows(&model.materials)[entry - 1].program
+                    [0]
+                    - Program::VitaShipPaint.lane())
+                .abs()
                     < 0.1
         };
         let lit = model
@@ -322,7 +330,10 @@ fn check_lit_alpha(name: &str, model: &Model, report: &psp2::Report) {
             .iter()
             .filter(|v| {
                 let index = slots::material_index(v.slots) as usize;
-                index != 0 && model.emissive[index - 1].program == centre_chevron_program()
+                index != 0
+                    && oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1]
+                        .program
+                        == centre_chevron_program()
             })
             .map(|v| v.texcoord)
             .collect();
@@ -498,7 +509,7 @@ fn queens_malls_canopies_add_their_own_square_by_constant1() {
         let first = model.indices[draw.range.start as usize] as usize;
         let slot = slots::material_index(model.vertices[first].slots) as usize;
         assert_ne!(slot, 0, "{label}: no glow entry");
-        let entry = &model.emissive[slot - 1];
+        let entry = &oag_mesh_render::mesh_render::encode::rows(&model.materials)[slot - 1];
         assert_eq!(entry.program[0], Program::PictureAdd.lane(), "{label}");
         assert!(
             entry.tint[0] == entry.tint[1] && entry.tint[1] == entry.tint[2],

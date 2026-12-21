@@ -9,7 +9,7 @@
 //! the three pictures, unlit like HD's slot 637. Remove the builder's `static_hologram::plan`
 //! call and the count reads zero.
 
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 use std::path::Path;
 
 use oag_mesh::mesh::rcs::psp2;
@@ -47,8 +47,15 @@ fn bound(model: &Model) -> Vec<(usize, [f32; 3], u32)> {
         };
         let v = model.vertices[model.indices[draw.range.start as usize] as usize];
         let index = slots::material_index(v.slots) as usize;
-        if index != 0 && model.emissive[index - 1].program[0] == Program::StaticHologram.lane() {
-            out.push((texture, model.emissive[index - 1].tint, v.slots));
+        if index != 0
+            && oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1].program[0]
+                == Program::StaticHologram.lane()
+        {
+            out.push((
+                texture,
+                oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1].tint,
+                v.slots,
+            ));
         }
     }
     out.sort_by_key(|b| b.0);

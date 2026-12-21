@@ -43,7 +43,7 @@
 //!    `ADD_SECOND` on Talon's Junction after this fix.
 
 use crate::archive_cache;
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 
 use std::path::{Path, PathBuf};
 
@@ -261,7 +261,9 @@ fn lightmapped_tunnel_slots_bind_their_window_lights_third(
         }
         let entry = mesh::slots::material_index(word)
             .checked_sub(1)
-            .and_then(|i| model.emissive.get(i as usize));
+            .and_then(|i| {
+                oag_mesh_render::mesh_render::encode::rows(&model.materials).get(i as usize)
+            });
         assert_eq!(
             entry.map(|e| e.program[0]),
             Some(Program::LightmappedAdd.lane()),

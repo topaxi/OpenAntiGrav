@@ -200,7 +200,7 @@ pub(super) fn bind_scene_pad_masks(
             &out.material_variants,
             textures,
             &mut out.material_slots,
-            &mut out.emissive,
+            &mut out.materials,
             &mut out.material_glow,
             Some(&pad_slots),
             report,
@@ -292,14 +292,14 @@ fn each_node_its_own_glow(model: &mut Model) {
         if first.slots & slots::PAD_NE == 0 || shared == 0 {
             continue;
         }
-        let Some(layer) = model.emissive.get(shared - 1).copied() else {
+        let Some(layer) = model.materials.get(shared - 1).copied() else {
             continue;
         };
-        if model.emissive.len() + 1 >= EMISSIVE_LIMIT {
+        if model.materials.len() + 1 >= EMISSIVE_LIMIT {
             break;
         }
-        model.emissive.push(layer);
-        let own = u32::try_from(model.emissive.len()).unwrap_or(0);
+        model.materials.push(layer);
+        let own = u32::try_from(model.materials.len()).unwrap_or(0);
         // Only the vertices on the shared entry: a node's chunk may carry another
         // surface with a glow of its own, which must keep it.
         for vertex in &mut model.vertices[range.start as usize..range.end as usize] {
@@ -362,7 +362,7 @@ pub(super) fn build_pad_class(
     out.lightmaps = seconds;
     out.material_slots = material_slots;
     out.material_flip_v = material_flip_v;
-    out.emissive = emissive;
+    out.materials = emissive;
     out.material_glow = material_glow;
     // The `_ne` mask, third beside the lightmap - see `pad_ne`.
     // `material_setup` already bound the `_alpha` pad material's mask; the rest are bound here.
@@ -377,7 +377,7 @@ pub(super) fn build_pad_class(
         &material_variants,
         textures,
         &mut out.material_slots,
-        &mut out.emissive,
+        &mut out.materials,
         &mut out.material_glow,
         Some(&rest),
         &mut report,
@@ -518,13 +518,13 @@ pub(super) fn emit_chunk(
             let vertex_light = mesh.vertex_light(model_blob, submesh, stride).ok();
             let (lightmap_texcoords, texcoords2) = super::holo_billboard::route(
                 surface.roles,
-                &out.emissive,
+                &out.materials,
                 (mesh, model_blob, submesh, stride),
                 (
                     lightmap_texcoords,
                     super::billboard_glass::second_uv(
                         surface.roles,
-                        &out.emissive,
+                        &out.materials,
                         mesh,
                         model_blob,
                         submesh,
@@ -534,7 +534,7 @@ pub(super) fn emit_chunk(
             );
             let (texcoords, lightmap_texcoords, texcoords2) = super::twin_blend::route(
                 surface.roles,
-                &out.emissive,
+                &out.materials,
                 (mesh, model_blob, submesh, stride),
                 (texcoords, lightmap_texcoords, texcoords2),
             );

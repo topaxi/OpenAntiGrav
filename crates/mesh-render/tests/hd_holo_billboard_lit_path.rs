@@ -283,7 +283,7 @@ fn scanlinebillboards_tint_desaturation_and_alpha_boost_reach_the_colour() {
     let lines = [128, 128, 255];
     let with = |finish: Emissive, lines: [u8; 3]| {
         let mut m = model(128, lines, 128, slots::HOLO_BILLBOARD);
-        m.emissive[1] = finish;
+        oag_mesh_render::mesh_render::encode::rows(&m.materials)[1] = finish;
         m
     };
 

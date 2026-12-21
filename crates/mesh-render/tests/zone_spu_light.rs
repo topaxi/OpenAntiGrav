@@ -13,7 +13,7 @@
 //! runs in linear light and the byte read back is its sRGB encode. Skips when there is no
 //! adapter, like `zone_recolour.rs`.
 
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 use std::sync::Arc;
 
 use oag_core::math::Mat4;

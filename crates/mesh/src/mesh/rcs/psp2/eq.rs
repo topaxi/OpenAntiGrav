@@ -5,7 +5,7 @@
 use oag_rcs::rcsmodel::psp2;
 
 use super::zone_tags::ZONE_EQ_ALPHA;
-use crate::mesh::material::{Lighting, encode};
+use crate::mesh::material::{Lighting, slot_word};
 
 /// Whether `material` is the equaliser's: the shader that reads `ZoneEQ_Colour_A`.. and the
 /// two `ZoneVisPalette` samplers.
@@ -19,7 +19,7 @@ pub(super) fn paint(role: u32) -> ([f32; 4], f32, u32) {
     (
         [1.0, 1.0, 1.0, ZONE_EQ_ALPHA],
         0.0,
-        role | encode::lighting_bits(Lighting::UNLIT),
+        role | slot_word::lighting_bits(Lighting::UNLIT),
     )
 }
 

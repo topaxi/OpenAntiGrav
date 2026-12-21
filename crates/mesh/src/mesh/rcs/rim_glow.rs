@@ -43,7 +43,7 @@
 //! the LeachBall's material moves its `0.9` into a model parameter and is
 //! not matched (see the page for why that copy is not the one served).
 
-use crate::mesh::material::{Material, Surface, WeaponLook, encode};
+use crate::mesh::material::{Material, Surface, WeaponLook, slot_word};
 use oag_rcs::rcsmaterial::{self, fragment};
 
 use crate::mesh::slots;
@@ -388,7 +388,7 @@ pub(super) fn classify(
         if shape.look == WeaponLook::RimEdge && authored_alpha != Some(1.0) {
             continue;
         }
-        return encode::roles(&Material::of(Surface::Weapon(shape.look)));
+        return slot_word::roles(&Material::of(Surface::Weapon(shape.look)));
     }
     0
 }
@@ -466,7 +466,7 @@ mod tests {
 
     #[test]
     fn the_two_shapes_earn_different_bits_and_neither_is_a_default_role() {
-        let bits = |shape: &Shape| encode::roles(&Material::of(Surface::Weapon(shape.look)));
+        let bits = |shape: &Shape| slot_word::roles(&Material::of(Surface::Weapon(shape.look)));
         assert_ne!(bits(&LEACH_BALL), bits(&PLASMA_HEAD));
         for bit in [bits(&LEACH_BALL), bits(&PLASMA_HEAD)] {
             assert_eq!(bit & slots::ROLE_MASK, bit, "a role bit, below the index");

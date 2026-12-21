@@ -13,7 +13,7 @@
 //! the sampler without authoring the colour (Sol 2's `dn_diffuse_specular_emiss_glow`) gets none.
 //! Drop `psp2::alpha_emissive::plan` and every assertion here fails.
 
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
@@ -249,9 +249,11 @@ fn omegas_metropia_specular_family_draws_its_diffuse_and_weights_by_its_specular
         let v = model.vertices[model.indices[draw.range.start as usize] as usize];
         let index = slots::material_index(v.slots) as usize;
         let flagged = index != 0
-            && model.emissive.get(index - 1).is_some_and(|e| {
-                e.program[0] == Program::PictureAlphaEmissive.lane() && e.program[1] > 0.5
-            });
+            && oag_mesh_render::mesh_render::encode::rows(&model.materials)
+                .get(index - 1)
+                .is_some_and(|e| {
+                    e.program[0] == Program::PictureAlphaEmissive.lane() && e.program[1] > 0.5
+                });
         if !flagged {
             continue;
         }

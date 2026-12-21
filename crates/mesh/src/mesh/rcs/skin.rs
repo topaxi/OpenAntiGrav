@@ -7,7 +7,7 @@
 mod light_inputs;
 mod lightmapped;
 
-use crate::mesh::material::{Lighting, Material, Surface, encode};
+use crate::mesh::material::{Lighting, Material, Surface, slot_word};
 use std::sync::Arc;
 
 use oag_display::scene_store::SceneStore;
@@ -873,8 +873,8 @@ pub(super) fn roles(
                     .is_none_or(rcsmaterial::Declared::takes_directional_light),
             colour_factor: factor,
         });
-        packed |= encode::lighting_roles(&surface);
-        colour_factor.push(encode::vertex_colour_is_factor(&surface));
+        packed |= slot_word::lighting_roles(&surface);
+        colour_factor.push(slot_word::vertex_colour_is_factor(&surface));
         // **The glass family's facing-ramp combine, off the same fact
         // `picks` already routed by.** See `glass_sheen`'s own doc for the
         // shape this catches. `units` below still runs unconditionally: with
@@ -885,7 +885,7 @@ pub(super) fn roles(
         if let Some((d, p)) = declared.as_ref().zip(program.as_ref())
             && glass_sheen::classify(material, d, p).is_some()
         {
-            packed |= encode::roles(&Material::of(Surface::FacingRampSheen));
+            packed |= slot_word::roles(&Material::of(Surface::FacingRampSheen));
         }
         // **The two rim-shaded weapon glows**, off a fingerprint of the
         // resolved program itself - see `rim_glow`.
@@ -982,7 +982,7 @@ pub(super) fn roles(
             ),
             report,
         ));
-        glow.push(encode::glow_value(&surface));
+        glow.push(slot_word::glow_value(&surface));
         out.push(packed);
     }
     Roles {

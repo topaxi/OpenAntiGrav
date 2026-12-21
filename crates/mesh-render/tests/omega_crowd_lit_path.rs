@@ -8,7 +8,7 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 use std::sync::Arc;
 
 use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
@@ -200,7 +200,7 @@ fn the_crowd_is_lit_by_shadowed_times_ambient_plus_light() {
 /// and a tangent, its entry's `offset` `eye` (the eye frame).
 fn framed_model(eye: f32) -> Model {
     let mut model = model(Program::Crowd.lane(), 0.0, 1.0);
-    model.emissive[0].offset = eye;
+    oag_mesh_render::mesh_render::encode::rows(&model.materials)[0].offset = eye;
     // Tangent `+x`, bitangent scale `+1`: bytes `2b - 1` give `(1, 0, 0)` and `w = 255`.
     let tangent = u32::from_le_bytes([255, 128, 128, 255]);
     for vertex in &mut model.vertices {

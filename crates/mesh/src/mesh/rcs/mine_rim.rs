@@ -24,13 +24,13 @@
 //! alpha it outputs: bound third, the chunk carrying its authored tangent, as a hull's normal
 //! map is (`super::hull_normal`).
 
-use crate::mesh::material::{Material, Surface, encode};
+use crate::mesh::material::{Material, Surface};
 use oag_rcs::rcsmaterial::{self, fragment::Program};
 use oag_rcs::rcsmodel;
 
 use std::sync::Arc;
 
-use crate::mesh::{Emissive, ModelTexture, TangentFrame, TextureSlots, slots};
+use crate::mesh::{ModelTexture, TangentFrame, TextureSlots, slots};
 
 use super::Report;
 use super::emissive::EMISSIVE_LIMIT;
@@ -56,7 +56,7 @@ pub(super) fn mine_rim(
     variants: &[Option<rcsmaterial::Variant>],
     textures: super::Textures<'_>,
     (packed, skins): (&mut [u32], &mut TextureSlots),
-    (table, tangent): (&mut Vec<Emissive>, &mut [TangentFrame]),
+    (table, tangent): (&mut Vec<Material>, &mut [TangentFrame]),
     report: &mut Report,
 ) -> TextureSlots {
     let mut maps: TextureSlots = vec![None; model.materials.len()];
@@ -107,10 +107,10 @@ pub(super) fn mine_rim(
                 };
             }
         }
-        table.push(encode::row(&Material::of(Surface::MineRim {
+        table.push(Material::of(Surface::MineRim {
             colour: [colour.value[0], colour.value[1], colour.value[2]],
             brightness: brightness.value[0],
-        })));
+        }));
         let Ok(index) = u32::try_from(table.len()) else {
             continue;
         };
@@ -134,12 +134,12 @@ pub(super) fn mine_rim(
 }
 
 /// Whether a surface's packed word names a `Program::MineRim` entry of `table`.
-pub(super) fn draws_mine_rim(roles: u32, table: &[Emissive]) -> bool {
+pub(super) fn draws_mine_rim(roles: u32, table: &[Material]) -> bool {
     let index = slots::material_index(roles) as usize;
     index > 0
         && table
             .get(index - 1)
-            .is_some_and(|entry| encode::is_program(entry, encode::Program::MineRim))
+            .is_some_and(|entry| matches!(entry.surface, Surface::MineRim { .. }))
 }
 
 /// A chunk's authored tangent: the declared one, or on a mine surface the inline one at `+10`,

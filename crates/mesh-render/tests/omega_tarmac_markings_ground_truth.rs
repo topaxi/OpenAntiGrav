@@ -10,7 +10,7 @@
 //! atlas and its sixth the dirt splat. Remove the builder's `tarmac::plan` call and every count
 //! here reads zero.
 
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 use std::path::Path;
 
 use oag_mesh::mesh::rcs::psp2;
@@ -79,7 +79,10 @@ fn roads(model: &Model, decoded: &oag_rcs::rcsmodel::psp2::Model) -> Roads {
         let range = draw.range.start as usize..draw.range.end as usize;
         let tarmac = model.indices[range.clone()].iter().any(|&i| {
             let index = slots::material_index(model.vertices[i as usize].slots) as usize;
-            index != 0 && model.emissive[index - 1].program[0] == Program::Tarmac.lane()
+            index != 0
+                && oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1].program
+                    [0]
+                    == Program::Tarmac.lane()
         });
         if !tarmac {
             continue;
@@ -111,7 +114,10 @@ fn roads(model: &Model, decoded: &oag_rcs::rcsmodel::psp2::Model) -> Roads {
     let mut carried = 0usize;
     for vertex in &model.vertices {
         let index = slots::material_index(vertex.slots) as usize;
-        if index == 0 || model.emissive[index - 1].program[0] != Program::Tarmac.lane() {
+        if index == 0
+            || oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1].program[0]
+                != Program::Tarmac.lane()
+        {
             continue;
         }
         assert!(

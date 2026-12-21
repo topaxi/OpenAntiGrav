@@ -38,7 +38,7 @@ use oag_core::math::{Mat4, Vec3};
 use oag_rcs::rcsmodel::psp2;
 
 use super::Textures;
-use crate::mesh::material::{Lighting, encode};
+use crate::mesh::material::{Lighting, slot_word};
 use crate::mesh::{Bounds, DrawCall, Flap, GnfForm, GpuVertex, Model, ModelTexture};
 use crate::mesh::{LightBound, pack_quake};
 use oag_rcs::gxp::sampler_use;
@@ -504,7 +504,7 @@ fn build_scanned(
         &mut report,
     );
     let lanes = vita_slots::vita_alpha_lane_slots(&decoded, ps4, &mut pictures, &mut *textures);
-    model.emissive = glow.emissive.clone();
+    model.materials = glow.emissive.clone();
     model.anim_tracks = glow.tracks.clone();
     let uv_keys = billboard_vex.map_or_else(uv_keys::Plan::default, |vex_blob| {
         uv_keys::plan(&decoded, vex_blob, &mut model.anim_tracks, &mut report)
@@ -598,9 +598,9 @@ fn build_scanned(
             role
         };
         // A Zone material's surface is `Zone_Colour * (ambient + sun * max(N.L, 0) +
-        // Emissive)` under fog (its unlightmapped fragment programs,
+        // crate::mesh::material::Material)` under fog (its unlightmapped fragment programs,
         // `docs/formats/2048-material-params.md`, "The Zone surface"), with the
-        // stage's own `Colour <k>` and `Emissive` where the Zone table authors
+        // stage's own `Colour <k>` and `crate::mesh::material::Material` where the Zone table authors
         // them. The vertex keeps the material's authored colour as the fallback
         // and names its slot in `colour.a` ([`zone_tags::ZONE_COLOUR_ALPHA`]); the shader
         // does the rest.
@@ -628,16 +628,20 @@ fn build_scanned(
             None if twin_here.is_some() => (
                 [1.0; 4],
                 0.0,
-                encode::lighting_bits(Lighting::UNLIT)
+                slot_word::lighting_bits(Lighting::UNLIT)
                     | twin_here.map_or(0, |t| t.slot << crate::mesh::slots::MATERIAL_SHIFT),
             ),
-            None if sign_glow => ([1.0; 4], 0.0, role | encode::lighting_bits(Lighting::UNLIT)),
+            None if sign_glow => (
+                [1.0; 4],
+                0.0,
+                role | slot_word::lighting_bits(Lighting::UNLIT),
+            ),
             None if placeholder => {
                 super::census::drawn(submesh.material, "fc01_placeholder");
                 (
                     zone_tags::FOG_FLAT,
                     0.0,
-                    role | encode::lighting_bits(Lighting::UNLIT),
+                    role | slot_word::lighting_bits(Lighting::UNLIT),
                 )
             }
             Some([r, g, b]) => {
@@ -653,7 +657,7 @@ fn build_scanned(
                         },
                     ],
                     0.0,
-                    role | encode::lighting_bits(Lighting::UNLIT),
+                    role | slot_word::lighting_bits(Lighting::UNLIT),
                 )
             }
             None => ([1.0; 4], 1.0, role),
@@ -688,7 +692,7 @@ fn build_scanned(
                 .and_then(|m| decoded.materials.get(m))
                 .is_some_and(vita_slots::is_vita_unlit_emissive)
         {
-            role | encode::lighting_bits(Lighting::UNLIT)
+            role | slot_word::lighting_bits(Lighting::UNLIT)
         } else {
             role
         };
@@ -705,7 +709,7 @@ fn build_scanned(
             && !submesh.colours.is_empty()
             && submesh.lightmap_texcoords.is_empty();
         let role = if nova_vertex {
-            role | encode::lighting_bits(Lighting::SUN_ONLY)
+            role | slot_word::lighting_bits(Lighting::SUN_ONLY)
         } else {
             role
         };
@@ -881,8 +885,8 @@ fn build_scanned(
                 None => (colour, sun_mask, lightmap_texcoord, texcoord2),
             };
             // The visualiser ring's vertices carry `Uv3`, `uv1`, `uv2` and `VertexColour1.w`.
-            let ring = electricity::vertex(twin_here, &model.emissive, submesh, i)
-                .or_else(|| cannon_bolt::vertex(twin_here, &model.emissive, submesh, i));
+            let ring = electricity::vertex(twin_here, &model.materials, submesh, i)
+                .or_else(|| cannon_bolt::vertex(twin_here, &model.materials, submesh, i));
             let (texcoord, lightmap_texcoord, texcoord2, sun_mask) =
                 ring.unwrap_or((texcoord, lightmap_texcoord, texcoord2, sun_mask));
             // `rt_icetunnel` weights its grab by the baked colour's red (`refraction::is_ice`).

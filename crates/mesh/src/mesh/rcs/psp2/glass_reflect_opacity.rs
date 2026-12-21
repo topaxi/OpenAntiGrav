@@ -29,9 +29,9 @@
 use oag_rcs::rcsmodel::psp2::{self, material::Material};
 
 use super::{Report, normal_map};
-use crate::mesh::material::{Material as Described, Reflection, Surface, encode};
+use crate::mesh::material::{Material as Described, Reflection, Surface};
 use crate::mesh::rcs::window_glass::Mode;
-use crate::mesh::{Emissive, slots};
+use crate::mesh::slots;
 
 /// `~crc32("Texture1")`: the pane's picture and coverage.
 const TEXTURE1: u32 = 0x3bdc_0403;
@@ -105,23 +105,23 @@ fn kind(material: &Material) -> Option<Kind> {
 }
 
 /// The glow-table entries of a material, `None` when a parameter it reads is missing.
-fn entries(material: &Material, kind: Kind) -> Option<Vec<Emissive>> {
+fn entries(material: &Material, kind: Kind) -> Option<Vec<Described>> {
     let p = |hash| material.param(hash)?.first().copied();
     let row = |tint, offset| {
-        encode::row(&Described::of(Surface::Constants {
+        Described::of(Surface::Constants {
             tint,
             offset,
             scale: 0.0,
-        }))
+        })
     };
     let [pane, gate] = Mode::Reflective.flags();
     let layer = |weight| {
-        encode::row(&Described::of(Surface::Lit).reflecting(Reflection::Window {
+        Described::of(Surface::Lit).reflecting(Reflection::Window {
             weight,
             mode: [pane, gate],
             glow: false,
             specular_bound: false,
-        }))
+        })
     };
     if kind == Kind::Plain {
         return Some(vec![layer(1.0)]);
@@ -138,12 +138,10 @@ fn entries(material: &Material, kind: Kind) -> Option<Vec<Emissive>> {
         [0.0; 3]
     };
     Some(vec![
-        encode::row(
-            &Described::of(Surface::Lit).reflecting(Reflection::FresnelWindow {
-                weight: strength,
-                mode: [pane, gate],
-            }),
-        ),
+        Described::of(Surface::Lit).reflecting(Reflection::FresnelWindow {
+            weight: strength,
+            mode: [pane, gate],
+        }),
         row(
             [
                 p(REFLECTIVITY_MIN)?,
@@ -162,7 +160,7 @@ pub(super) fn plan(
     decoded: &psp2::Model,
     (ps4, normals): (bool, &normal_map::Plan),
     taken: &[bool],
-    emissive: &mut Vec<Emissive>,
+    emissive: &mut Vec<Described>,
     report: &mut Report,
 ) -> Plan {
     let mut out = Plan {

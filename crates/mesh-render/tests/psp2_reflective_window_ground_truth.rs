@@ -9,7 +9,7 @@
 //! glow-table entry of its own program, the `ReflectMap` on the third binding for the window, and
 //! the alpha lane for both. Drop `psp2::emissive_add`'s two rows and every assertion fails.
 
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 use std::path::Path;
 
 use oag_mesh::mesh::rcs::psp2;
@@ -59,7 +59,10 @@ fn with_program(model: &Model, program: f32) -> Vec<(u32, Option<String>)> {
     {
         let vertex = model.vertices[model.indices[draw.range.start as usize] as usize];
         let index = slots::material_index(vertex.slots) as usize;
-        if index == 0 || model.emissive[index - 1].program[0] != program {
+        if index == 0
+            || oag_mesh_render::mesh_render::encode::rows(&model.materials)[index - 1].program[0]
+                != program
+        {
             continue;
         }
         let third = draw

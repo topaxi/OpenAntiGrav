@@ -15,24 +15,24 @@ use oag_rcs::rcsmaterial::name_hash;
 use oag_rcs::rcsmodel::psp2::{self, SubMesh, material::Material};
 
 use super::Report;
-use crate::mesh::material::{Material as Described, Surface, encode};
+use crate::mesh::material::{Material as Described, Surface};
 use crate::mesh::rcs::{EMISSIVE_LIMIT, Textures, census};
-use crate::mesh::{Emissive, slots};
+use crate::mesh::slots;
 
 /// The program's entry: `Constant1` in `scale` and `Speed` in `offset`, each where its program
 /// declares it. `None` where the material authors no value for one its program reads.
-fn entry(glow: WeaponGlow, material: &Material) -> Option<Emissive> {
+fn entry(glow: WeaponGlow, material: &Material) -> Option<Described> {
     let authored = |name: &str| material.param(name_hash(name))?.first().copied();
     let (constant, speed) = match glow {
         WeaponGlow::PlasmaHead | WeaponGlow::BombFire => (authored("Constant1")?, 0.0),
         WeaponGlow::BombHalo => (1.0, authored("Speed")?),
         _ => (1.0, 0.0),
     };
-    Some(encode::row(&Described::of(Surface::WeaponGlow {
+    Some(Described::of(Surface::WeaponGlow {
         glow,
         constant,
         speed,
-    })))
+    }))
 }
 
 /// The weapon glow each material draws, and its glow-table slot.
@@ -43,7 +43,7 @@ pub(super) struct Plan(Vec<Option<(WeaponGlow, u32)>>);
 pub(super) fn plan(
     decoded: &psp2::Model,
     ps4: bool,
-    emissive: &mut Vec<Emissive>,
+    emissive: &mut Vec<Described>,
     textures: Textures<'_>,
     report: &mut Report,
 ) -> Plan {

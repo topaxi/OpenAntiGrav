@@ -100,7 +100,9 @@ fn bound(model: &mesh::Model) -> Vec<(usize, [f32; 3])> {
             }
             (
                 slot,
-                model.emissive[slots::material_index(word) as usize - 1].tint,
+                oag_mesh_render::mesh_render::encode::rows(&model.materials)
+                    [slots::material_index(word) as usize - 1]
+                    .tint,
             )
         })
         .collect()
@@ -215,8 +217,10 @@ fn talons_scanline_billboards_bind_with_their_own_parameters() {
     // `0x464ac094`, scan scale `0xd09c054d` and layer `v` scale `0x5895bced`.
     let word = model.material_slots[435];
     assert_ne!(word & slots::HOLO_BILLBOARD, 0);
-    let first = &model.emissive[slots::material_index(word) as usize - 1];
-    let finish = &model.emissive[slots::material_index(word) as usize];
+    let first = &oag_mesh_render::mesh_render::encode::rows(&model.materials)
+        [slots::material_index(word) as usize - 1];
+    let finish = &oag_mesh_render::mesh_render::encode::rows(&model.materials)
+        [slots::material_index(word) as usize];
     assert_eq!(first.tint, [0.25, -0.9108, 1.0]);
     assert_eq!(first.offset, 1.0, "every tap reads the advert's pair");
     assert_eq!(finish.tint, [0.2893, 0.2893, 0.2893]);
@@ -253,8 +257,10 @@ fn tech_de_ras_alphaboost_and_desaturate_siblings_bind() {
     let bound = bound(&model);
     // The census: `wes_` once, `scanlinebillboard` 6, `_alphaboost` 2, `_desaturate` 1.
     assert_eq!(bound.len(), 10, "{bound:?}");
-    let finish =
-        |slot: usize| model.emissive[slots::material_index(model.material_slots[slot]) as usize];
+    let finish = |slot: usize| {
+        oag_mesh_render::mesh_render::encode::rows(&model.materials)
+            [slots::material_index(model.material_slots[slot]) as usize]
+    };
     // `_alphaboost`'s two instances author a boost of 0.59876 and 0.2, both a
     // tint of 3; `_desaturate`'s one authors a weight of 1 (the advert as it is)
     // and a layer `v` scale of 3.

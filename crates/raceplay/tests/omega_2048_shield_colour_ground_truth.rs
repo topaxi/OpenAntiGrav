@@ -6,7 +6,7 @@
 //! ("The `ShieldColour` value, per team"). They live here and nowhere in the
 //! engine.
 
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 use std::path::{Path, PathBuf};
 
 const OMEGA: &[(&str, [f32; 3])] = &[

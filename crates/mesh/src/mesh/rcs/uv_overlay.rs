@@ -37,13 +37,13 @@
 //! glow-table entry of mode `Program::UvOverlay`, and `A`, `S`, `B`, `R` in the entry after
 //! it.
 
-use crate::mesh::material::{Material, Surface, encode};
+use crate::mesh::material::{Material, Surface};
 use std::sync::Arc;
 
 use oag_rcs::rcsmaterial::fragment::Program;
 use oag_rcs::{rcsmaterial, rcsmodel};
 
-use crate::mesh::{Emissive, ModelTexture, TextureSlots, slots};
+use crate::mesh::{ModelTexture, TextureSlots, slots};
 
 use super::emissive::EMISSIVE_LIMIT;
 use super::skin::decode_texture;
@@ -88,7 +88,7 @@ pub(super) fn uv_overlay(
     textures: Textures<'_>,
     packed: &mut [u32],
     (skins, seconds): (&mut TextureSlots, &mut TextureSlots),
-    table: &mut Vec<Emissive>,
+    table: &mut Vec<Material>,
     report: &mut Report,
 ) -> TextureSlots {
     let mut logos: TextureSlots = vec![None; model.materials.len()];
@@ -175,16 +175,16 @@ pub(super) fn uv_overlay(
             continue;
         };
         let entries = [
-            encode::row(&Material::of(Surface::UvOverlayColour {
+            Material::of(Surface::UvOverlayColour {
                 teal: [teal[0], teal[1], teal[2]],
                 distortion: distortion[0],
-            })),
-            encode::row(&Material::of(Surface::UvOverlayLayers {
+            }),
+            Material::of(Surface::UvOverlayLayers {
                 cloud_scroll: cloud_scroll[0],
                 cloud_scale: cloud_scale[0],
                 logo_scroll: logo_scroll[0],
                 logo_scale: logo_scale[0],
-            })),
+            }),
         ];
         let index = table
             .windows(2)

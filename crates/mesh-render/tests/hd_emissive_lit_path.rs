@@ -36,7 +36,7 @@
 //! Skips when there is no adapter, like `zone_recolour.rs` and
 //! `velocity_target.rs`. Needs no game content, so it runs in `just test`.
 
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 use std::sync::Arc;
 
 use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
@@ -301,7 +301,7 @@ fn a_glow_entry_past_row_63_is_the_one_drawn() {
 
     const ROW: u32 = 100;
     let mut wide = model(1.0);
-    let layer = wide.emissive[0];
+    let layer = oag_mesh_render::mesh_render::encode::rows(&wide.materials)[0];
     let mut table = vec![
         Emissive {
             tint: [0.0; 3],

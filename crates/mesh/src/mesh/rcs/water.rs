@@ -28,7 +28,7 @@
 //! sky paraboloid. Under `off` every
 //! family keeps the reading it had before the taps were drawn.
 
-use crate::mesh::material::{Material, Surface, encode};
+use crate::mesh::material::{Material, Surface, slot_word};
 use oag_display::display::Water;
 use oag_rcs::rcsmaterial::fragment::Program;
 use oag_rcs::{rcsmaterial, rcsmodel};
@@ -37,7 +37,7 @@ use crate::mesh::{ModelTexture, Texels};
 
 use super::skin::decode_texture;
 use super::{Report, TextureSlots, Textures};
-use crate::mesh::{Emissive, TangentFrame, slots};
+use crate::mesh::{TangentFrame, slots};
 
 use super::emissive::EMISSIVE_LIMIT;
 
@@ -168,12 +168,14 @@ pub fn reflective_block(
     specular: [f32; 3],
     taps: [&Tap; 2],
     fresnel: Fresnel,
-) -> Vec<Emissive> {
+) -> Vec<Material> {
     let mut block = sea_block(kind, colour, opacity, power, specular, taps);
     let [constant, facing, exponent] = fresnel.lanes();
-    block[1].rate = constant;
-    block[2].rate = facing;
-    block[2].program[1] = exponent;
+    block[1].speed = constant;
+    block[2].speed = facing;
+    if let Surface::WaterTap { specular, .. } = &mut block[2].surface {
+        specular[1] = exponent;
+    }
     block
 }
 
@@ -467,15 +469,15 @@ fn entries(
     family: Family,
     taps: &[Tap],
     lightmapped: bool,
-) -> Option<Vec<Emissive>> {
+) -> Option<Vec<Material>> {
     let rgb = |v: [f32; 4]| [v[0], v[1], v[2]];
     let header = |tint: [f32; 3], offset: f32, scale: f32| {
-        encode::row(&Material::of(Surface::Water {
+        Material::of(Surface::Water {
             tint,
             reflection: offset,
             power: scale,
             kind: family.kind(),
-        }))
+        })
     };
     match family {
         Family::Sea | Family::Sky => {
@@ -513,11 +515,11 @@ fn entries(
                 _ => 1.0,
             };
             let row = |tint: [f32; 3]| {
-                encode::row(&Material::of(Surface::Constants {
+                Material::of(Surface::Constants {
                     tint,
                     offset: 0.0,
                     scale: 0.0,
-                }))
+                })
             };
             Some(vec![
                 header([a.weight, b.weight, c.weight], reflection, 0.0),
@@ -540,20 +542,20 @@ pub(crate) fn sea_block(
     power: f32,
     specular: [f32; 3],
     taps: [&Tap; 2],
-) -> Vec<Emissive> {
-    let head = encode::row(&Material::of(Surface::Water {
+) -> Vec<Material> {
+    let head = Material::of(Surface::Water {
         tint: colour,
         reflection,
         power,
         kind,
-    }));
+    });
     let tap = |tap: &Tap, specular: [f32; 2]| {
-        encode::row(&Material::of(Surface::WaterTap {
+        Material::of(Surface::WaterTap {
             scale: tap.scale,
             scroll: tap.scroll,
             weight: tap.weight,
             specular,
-        }))
+        })
     };
     vec![
         head,
@@ -564,7 +566,7 @@ pub(crate) fn sea_block(
 
 /// Lays `block` into the table as consecutive entries (sharing an identical block
 /// already there) and returns its first index.
-pub(crate) fn lay(table: &mut Vec<Emissive>, block: &[Emissive]) -> Option<usize> {
+pub(crate) fn lay(table: &mut Vec<Material>, block: &[Material]) -> Option<usize> {
     table
         .windows(block.len())
         .position(|seen| seen == block)
@@ -605,7 +607,7 @@ pub(super) fn water(
     textures: Textures<'_>,
     skins: &mut TextureSlots,
     packed: &mut [u32],
-    table: &mut Vec<Emissive>,
+    table: &mut Vec<Material>,
     material_tangent: &mut [TangentFrame],
     law: Water,
     report: &mut Report,
@@ -715,7 +717,7 @@ pub(super) fn water(
                 continue;
             };
             let held = slots::material_index(*word) as usize;
-            let glow = held != 0 && table.get(held - 1).is_some_and(encode::is_glow_layer);
+            let glow = held != 0 && table.get(held - 1).is_some_and(Material::is_picture_add);
             let index = (held == 0 || glow).then(|| lay(table, &block)).flatten();
             let Some(index) = index else {
                 super::census::claim(slot, "water", super::census::Outcome::NotDrawn);
@@ -757,7 +759,7 @@ pub(super) fn water(
             // `slots::ICE` with the water rate code (`mesh::material::encode`) in the entry's rate.
             if let Some(word) = packed.get_mut(slot) {
                 let looks = Material::of(Surface::WaterFlag);
-                let layer = encode::row(&looks);
+                let layer = looks;
                 let index = table.iter().position(|seen| *seen == layer).or_else(|| {
                     (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
                         table.push(layer);
@@ -766,7 +768,7 @@ pub(super) fn water(
                 });
                 if let Some(index) = index {
                     *word &= slots::ROLE_MASK & !slots::ADD_SECOND;
-                    *word |= encode::roles(&looks);
+                    *word |= slot_word::roles(&looks);
                     *word |= u32::try_from(index + 1).unwrap_or(0) << slots::MATERIAL_SHIFT;
                 }
             }
@@ -875,16 +877,25 @@ mod tests {
         );
         assert_eq!(block[0], plain[0]);
         assert_eq!(
-            block[0].program,
-            [crate::mesh::material::encode::Program::Water.lane(), 10.0]
+            block[0].surface,
+            Surface::Water {
+                tint: [0.1, 0.2, 0.3],
+                reflection: 0.9,
+                power: 250.0,
+                kind: 10.0,
+            }
         );
-        assert_eq!((block[0].offset, block[0].scale), (0.9, 250.0));
-        assert_eq!(block[1].tint, [1.0, 1.0, 0.05 * 0.5]);
-        assert_eq!(block[2].tint, [-1.0, 1.0, 0.05 * 0.5]);
-        assert_eq!(block[1].rate, 0.7 * 0.15);
-        assert_eq!(block[2].rate, 0.7 * 2.0);
-        assert_eq!(block[1].program, [0.4, 0.5]);
-        assert_eq!(block[2].program, [0.6, 7.0]);
+        let tap = |tap: &Tap, specular| {
+            Material::of(Surface::WaterTap {
+                scale: tap.scale,
+                scroll: tap.scroll,
+                weight: tap.weight,
+                specular,
+            })
+        };
+        assert_eq!(block[1], tap(&first, [0.4, 0.5]).at(0.7 * 0.15));
+        assert_eq!(block[2], tap(&second, [0.6, 7.0]).at(0.7 * 2.0));
+        assert_eq!((first.scroll[0], second.scroll[0]), (0.05 * 0.5, 0.05 * 0.5));
     }
 
     /// A tap's entry carries its numbers in the order `water.wesl` reads them.
@@ -913,18 +924,30 @@ mod tests {
         let block = entries(&material, Family::Sea, &Tap::sea(), true).expect("authored");
         assert_eq!(block.len(), 3);
         assert_eq!(
-            block[0].program,
-            [crate::mesh::material::encode::Program::Water.lane(), 1.0]
-        );
-        assert_eq!((block[0].tint, block[0].scale), ([0.08, 0.12, 0.13], 75.0));
-        assert_eq!(
-            block[0].offset, 0.3,
+            block[0].surface,
+            Surface::Water {
+                tint: [0.08, 0.12, 0.13],
+                reflection: 0.3,
+                power: 75.0,
+                kind: 1.0,
+            },
             "the sea weights its reflection by Reflectivity"
         );
-        assert_eq!((block[1].program, block[2].program[0]), ([0.5, 0.5], 0.3));
+        assert!(matches!(
+            block[1].surface,
+            Surface::WaterTap {
+                specular: [0.5, 0.5],
+                ..
+            }
+        ));
         assert_eq!(
-            (block[2].tint, block[2].offset, block[2].scale),
-            ([-1.15, 1.15, 1.15 * 0.05], 0.0, 1.0)
+            block[2].surface,
+            Surface::WaterTap {
+                scale: [-1.15, 1.15],
+                scroll: [1.15 * 0.05, 0.0],
+                weight: 1.0,
+                specular: [0.3, 0.0],
+            }
         );
         let vineta = [
             Tap::vineta(1.0, 1.0, 0.5),
@@ -933,9 +956,13 @@ mod tests {
         ];
         let block = entries(&material, Family::LitColour, &vineta, false).expect("three taps");
         assert_eq!(block.len(), 3);
-        assert_eq!(block[0].tint, [0.5, 0.5, 1.0]);
-        assert_eq!(block[1].tint, [1.0, 2.0, 4.0]);
-        assert_eq!(block[2].tint, [0.05, 0.1, 0.05 * 1.2914]);
+        let tint = |m: &Material| match m.surface {
+            Surface::Water { tint, .. } | Surface::Constants { tint, .. } => tint,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(tint(&block[0]), [0.5, 0.5, 1.0]);
+        assert_eq!(tint(&block[1]), [1.0, 2.0, 4.0]);
+        assert_eq!(tint(&block[2]), [0.05, 0.1, 0.05 * 1.2914]);
     }
 
     /// 2048's sea scrolls `u` by `0.05 t` through one tap; a second of weight zero keeps the

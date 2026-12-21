@@ -5,7 +5,7 @@
 //! reaches it without depending on the renderer.
 
 use super::{Model, TextureSlots};
-use crate::mesh::material::{Material, Surface, encode};
+use crate::mesh::material::{Material, Surface};
 
 /// The extra pass's model for `hull`: only its [`Model::shine_draws`], on the
 /// hull's own vertices and indices, unlit and white, through the second
@@ -84,7 +84,7 @@ pub fn mask(model: &mut Model, lightmaps: TextureSlots) {
     if !model.draws.iter().any(|d| masked(d.texture)) {
         return;
     }
-    model.emissive = vec![encode::row(&Material::of(Surface::ShineMask))];
+    model.materials = vec![Material::of(Surface::ShineMask)];
     let packed = super::slots::DEFAULT | (1 << super::slots::MATERIAL_SHIFT);
     for draw in model.draws.iter().filter(|d| masked(d.texture)) {
         for &index in &model.indices[draw.range.start as usize..draw.range.end as usize] {
@@ -130,7 +130,7 @@ pub fn plain(model: &mut Model) {
     model.material_variants.clear();
     model.material_anim.clear();
     model.anim_tracks.clear();
-    model.emissive.clear();
+    model.materials.clear();
     model.vertex_colour_is_light = false;
     model.stamps_glow = false;
     model.flame = None;

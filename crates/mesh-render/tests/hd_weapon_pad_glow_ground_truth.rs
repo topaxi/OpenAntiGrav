@@ -58,7 +58,8 @@ fn each_vineta_weapon_pad_has_an_entry_of_its_own_in_the_authored_colour() {
             "two pads share glow entry {}",
             glow[0]
         );
-        let layer = model.emissive[glow[0] as usize - 1];
+        let layer =
+            oag_mesh_render::mesh_render::encode::rows(&model.materials)[glow[0] as usize - 1];
         // The authored `W_Cycle` of this circuit's weapon pad material.
         assert_eq!(layer.tint, [0.0, 0.768_628, 0.992_157], "entry {}", glow[0]);
     }

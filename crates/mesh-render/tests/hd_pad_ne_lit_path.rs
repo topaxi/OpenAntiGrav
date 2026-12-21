@@ -15,7 +15,7 @@
 //! (a one-off tangent read). The sun leans toward `+x`, so a normal map that
 //! tilts the pad toward `+x` is lit more than a flat one.
 
-use oag_mesh::mesh::material::encode::Program;
+use oag_mesh_render::mesh_render::encode::Program;
 use std::sync::Arc;
 
 use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
@@ -261,7 +261,7 @@ fn a_picture_alpha_emissive_entry_adds_the_pictures_alpha_times_its_colour() {
         });
         model.textures = vec![Some(texture("albedo", [128, 128, 128, alpha]))];
         model.pad_masks = vec![None];
-        model.emissive[0].program = [mode, 0.0];
+        oag_mesh_render::mesh_render::encode::rows(&model.materials)[0].program = [mode, 0.0];
         for vertex in &mut model.vertices {
             vertex.slots = word;
         }
@@ -334,13 +334,14 @@ fn an_alpha_emissive_entry_with_a_specular_map_weights_the_specular_by_its_colou
         // A picture with no alpha: the generic gloss-in-alpha mask would kill the specular.
         model.textures = vec![Some(texture("albedo", [64, 64, 64, 0]))];
         model.pad_masks = vec![Some(texture("specular", map))];
-        model.emissive[0].program = [Program::PictureAlphaEmissive.lane(), flag];
+        oag_mesh_render::mesh_render::encode::rows(&model.materials)[0].program =
+            [Program::PictureAlphaEmissive.lane(), flag];
         for vertex in &mut model.vertices {
             vertex.slots = word;
         }
         draw(&device, &queue, &model, scene)
     };
-    let flag = oag_mesh::mesh::material::encode::ALPHA_EMISSIVE_SPECULAR_MAP;
+    let flag = oag_mesh_render::mesh_render::encode::ALPHA_EMISSIVE_SPECULAR_MAP;
     let white = lit([255, 255, 255, 255], flag);
     let black = lit([0, 0, 0, 255], flag);
     let red = lit([255, 0, 0, 255], flag);
@@ -397,8 +398,10 @@ fn a_windows_specular_map_tints_its_specular() {
         // A picture with no alpha: the generic gloss-in-alpha mask would kill the specular.
         model.textures = vec![Some(texture("albedo", [64, 64, 64, 0]))];
         model.pad_masks = vec![None];
-        model.emissive[0].rate = oag_mesh::mesh::WINDOW_REFLECTION_RATE;
-        model.emissive[0].program = [0.0, f32::from(u8::from(flagged))];
+        oag_mesh_render::mesh_render::encode::rows(&model.materials)[0].rate =
+            oag_mesh::mesh::WINDOW_REFLECTION_RATE;
+        oag_mesh_render::mesh_render::encode::rows(&model.materials)[0].program =
+            [0.0, f32::from(u8::from(flagged))];
         for vertex in &mut model.vertices {
             vertex.slots = word;
         }
