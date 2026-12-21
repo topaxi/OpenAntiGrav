@@ -18,11 +18,13 @@ use oag_mesh::mesh::rcs::psp2;
 use oag_mesh::mesh::{AnimTrack, PROGRAM_SCREEN_CELL, slots};
 
 const ARCHIVE: &str = "vita/PCSF00007/base/PSP2/data.psarc";
+const DLC1: &str = "vita/PCSF00007/dlc1/PSP2/dlc1.psarc";
+const DLC2: &str = "vita/PCSF00007/dlc2/PSP2/dlc2.psarc";
 
-fn open() -> Option<oag_assets::psarc::Archive> {
+fn open(name: &str) -> Option<oag_assets::psarc::Archive> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../data/extracted")
-        .join(ARCHIVE);
+        .join(name);
     match oag_assets::psarc::Archive::open_file(&path) {
         Ok(archive) => Some(archive),
         Err(_) => {
@@ -37,8 +39,14 @@ fn open() -> Option<oag_assets::psarc::Archive> {
     }
 }
 
-fn build(entry: &str) -> Option<(oag_mesh::mesh::Model, oag_rcs::rcsmodel::psp2::Model)> {
-    let mut archive = open()?;
+type Built = (oag_mesh::mesh::Model, oag_rcs::rcsmodel::psp2::Model);
+
+fn build(entry: &str) -> Option<Built> {
+    build_from(ARCHIVE, entry)
+}
+
+fn build_from(name: &str, entry: &str) -> Option<Built> {
+    let mut archive = open(name)?;
     let blob = archive.read_path(entry).expect("the model ships");
     let decoded = oag_rcs::rcsmodel::psp2::parse(&blob).expect("parses");
     let (model, _) =
@@ -142,5 +150,214 @@ fn cathedrals_scanline_sheets_scroll_at_their_authored_time_scaler() {
     assert!(
         rates.is_superset(&played) && !played.is_empty(),
         "{played:?} vs {rates:?}"
+    );
+}
+
+/// The vertex clocks' wiring: per family, the track its program's law gives, from the values the
+/// material authors (read here by name, not through the mesh crate's table).
+struct Family {
+    stem: &'static str,
+    law: LawOf,
+}
+
+/// `(u, v)` rate per second and the `v` scale, read from the material.
+type LawOf = fn(&dyn Fn(&str) -> f32) -> ([f32; 2], f32);
+
+fn check_families(archive: &str, entry: &str, families: &[Family]) {
+    let Some((model, decoded)) = build_from(archive, entry) else {
+        return;
+    };
+    for family in families {
+        let wanted: Vec<_> = decoded
+            .materials
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| stem_is(m, family.stem))
+            .collect();
+        assert!(!wanted.is_empty(), "{} is not on {entry}", family.stem);
+        for (index, material) in wanted {
+            let vertices: usize = decoded
+                .submeshes
+                .iter()
+                .filter(|s| s.material == Some(index))
+                .map(|s| s.positions.len())
+                .sum();
+            let read = |name: &str| {
+                material
+                    .param(oag_rcs::rcsmaterial::name_hash(name))
+                    .unwrap_or_else(|| panic!("{} authors {name}", family.stem))[0]
+            };
+            let (rate, v_scale) = (family.law)(&read);
+            let want = if v_scale == 1.0 {
+                format!("{:?}", AnimTrack::Scroll(rate))
+            } else {
+                format!("{:?}", AnimTrack::ScaledScroll { v_scale, rate })
+            };
+            let carried = model
+                .vertices
+                .iter()
+                .filter_map(|v| model.anim_tracks.get((v.anim as usize).checked_sub(1)?))
+                .filter(|t| format!("{t:?}") == want)
+                .count();
+            assert!(
+                carried >= vertices && vertices > 0,
+                "{}: {carried} vertices carry {want}, the material draws {vertices}",
+                family.stem
+            );
+        }
+    }
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn altimas_zone_laser_strips_scroll_one_tile_a_second_in_v() {
+    check_families(
+        ARCHIVE,
+        "data/art/published/environments/altima/trackZone.rcsmodel",
+        &[
+            Family {
+                stem: "fc01_effects_vscroll_emissive_alpha",
+                law: |_| ([0.0, 1.0], 1.0),
+            },
+            Family {
+                stem: "fc01_effects_vscroll_emissive_alpha_glow",
+                law: |_| ([0.0, 1.0], 1.0),
+            },
+        ],
+    );
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn moa_thermas_signs_and_strips_play_the_clocks_their_programs_add() {
+    check_families(
+        DLC1,
+        "data/art/published/DLC1/environments/Moa_Therma/track.rcsmodel",
+        &[
+            Family {
+                stem: "mr_uvanim_em_alpha",
+                law: |p| ([p("U_offest_per_second"), p("V_offest_per_second")], 1.0),
+            },
+            Family {
+                stem: "mr_uvanimdiffusealphaemissive",
+                law: |p| {
+                    let u = p("Diffuse_U_offest_per_second");
+                    ([u, p("Diffuse_V_offest_per_second")], 1.0)
+                },
+            },
+            Family {
+                stem: "dc_hologramsigns",
+                law: |p| ([p("TymeConstant"), 0.0], 1.0),
+            },
+            Family {
+                stem: "dc_hologramstars",
+                law: |p| ([0.0, -p("TymeConstant")], 1.0),
+            },
+            Family {
+                stem: "fc01_emissive_simple_uscroll",
+                law: |_| ([1.0, 0.0], 1.0),
+            },
+        ],
+    );
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn talons_junctions_traffic_and_stripes_run_in_u_at_time_mult() {
+    let time_mult: LawOf = |p| ([p("Time_Mult"), 0.0], 1.0);
+    check_families(
+        DLC2,
+        "data/art/published/DLC1/environments/talons_junction/track.rcsmodel",
+        &[
+            Family {
+                stem: "animating_traffic_cheaper",
+                law: time_mult,
+            },
+            Family {
+                stem: "outerstripeseffect",
+                law: time_mult,
+            },
+            Family {
+                stem: "scanlinetext",
+                law: time_mult,
+            },
+            Family {
+                stem: "cf_startbeam_glow",
+                law: |_| ([0.0, 1.0], 1.0),
+            },
+        ],
+    );
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn amphiseums_arrows_keep_their_v_scale_while_both_axes_run_at_time_scaler() {
+    check_families(
+        DLC2,
+        "data/art/published/DLC1/environments/amphiseum/track.rcsmodel",
+        &[Family {
+            stem: "fc02_effects_uscroll_vscroll_colour_emissive_alpha",
+            law: |p| {
+                let t = p("TimeScaler");
+                ([t, t], p("Emissive_UV_Scale"))
+            },
+        }],
+    );
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn altimas_arrows_and_banner_scroll_at_their_scale() {
+    check_families(
+        ARCHIVE,
+        "data/art/published/environments/altima/track.rcsmodel",
+        &[
+            Family {
+                stem: "fc02_effects_uscroll_vscroll_colour_emissive_alpha",
+                law: |p| {
+                    let t = p("TimeScaler");
+                    ([t, t], p("Emissive_UV_Scale"))
+                },
+            },
+            Family {
+                stem: "fc02_effects_vscroll_colour_emissive_alpha",
+                law: |p| ([0.0, p("TimeScaler")], p("Emissive_UV_Scale")),
+            },
+        ],
+    );
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_remaining_clocked_families_scroll_where_they_ship() {
+    check_families(
+        DLC2,
+        "data/art/published/DLC1/environments/tech_de_ra/track.rcsmodel",
+        &[
+            Family {
+                stem: "aimi_text",
+                law: |p| ([p("Time_Mult"), 0.0], 1.0),
+            },
+            Family {
+                stem: "fc02_effects_vscroll_emissive_alpha_vertexcol",
+                law: |p| ([0.0, p("Speed")], 1.0),
+            },
+        ],
+    );
+    check_families(
+        DLC1,
+        "data/art/published/DLC1/environments/Sebenco_Climb/track.rcsmodel",
+        &[Family {
+            stem: "jd_uvanim_emissivealphamultiply",
+            law: |p| ([p("U_offest_per_second"), p("V_offest_per_second")], 1.0),
+        }],
+    );
+    check_families(
+        ARCHIVE,
+        "data/art/published/DLC1/environments/Anulpha_Pass/track.rcsmodel",
+        &[Family {
+            stem: "mr_uvanim_em_glow",
+            law: |p| ([p("U_offest_per_second"), p("V_offest_per_second")], 1.0),
+        }],
     );
 }

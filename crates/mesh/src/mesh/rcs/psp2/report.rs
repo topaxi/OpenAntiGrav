@@ -310,7 +310,7 @@ impl Report {
         } else {
             format!(
                 "; {} glow layer(s) and {} plain scroll(s) off the materials' own uniforms \
-                 (rates chosen, not measured), {} scroll(s) inherited from HD's vertex law by \
+                 (glow rates chosen, not measured; plain ones read off the programs), {} scroll(s) inherited from HD's vertex law by \
                  shader name and authored rate (no instruction read here)",
                 self.glow_layers, self.scrolling_materials, self.inherited_scrolls
             )

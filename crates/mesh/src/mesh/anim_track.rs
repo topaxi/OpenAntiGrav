@@ -29,6 +29,9 @@ pub enum AnimTrack {
     /// per second, wrapping at one - see [`rcs::psp2`]'s `glow` module for
     /// which materials get one and what is chosen about it.
     Scroll([f32; 2]),
+    /// [`Self::Scroll`] for a program that also multiplies `v` by the material's own scale:
+    /// `(u, v * v_scale)` plus the clock (`rcs::psp2`'s `glow::vertex_clock`).
+    ScaledScroll { v_scale: f32, rate: [f32; 2] },
     /// A Wipeout 2048 `fc07_lambert_alpha_uvanim_5x5colume` material's flipbook: a 5 by 5 sheet
     /// stepped through at `frame_rate` frames per second, a column a frame and a row every five
     /// (`docs/formats/2048-material-params.md`, "The flipbook").
@@ -57,15 +60,15 @@ impl AnimTrack {
             }
             Self::Held(v) => ([1.0, 1.0], [*v, *v]),
             Self::Flipbook { frame_rate } => flipbook(*frame_rate, seconds),
-            Self::Scroll(rate) => (
-                [1.0, 1.0],
-                [
-                    (rate[0] * seconds).rem_euclid(1.0),
-                    (rate[1] * seconds).rem_euclid(1.0),
-                ],
-            ),
+            Self::Scroll(rate) => ([1.0, 1.0], scrolled(*rate, seconds)),
+            Self::ScaledScroll { v_scale, rate } => ([1.0, *v_scale], scrolled(*rate, seconds)),
         }
     }
+}
+
+/// The offset of a `(u, v)` rate per second at `seconds`, wrapped to one tile.
+fn scrolled(rate: [f32; 2], seconds: f32) -> [f32; 2] {
+    rate.map(|r| (r * seconds).rem_euclid(1.0))
 }
 
 /// The sheet's edge in frames; the program's `0.2` scale and row step.

@@ -15,18 +15,17 @@
 //!   [`crate::mesh::slots::ADD_SECOND`], sampled at `(u, (v + offset) * scale +
 //!   time * rate)` and added to the albedo, gated by the diffuse alpha, tinted
 //!   by `GlowTint`.
+//! - **The vertex clocks** - the families [`vertex_clock`] reads off their vertex
+//!   programs, a rate per axis as a texture-transform track.
 //! - **The plain V scroll** - `speed_multipliaer` on a single-texture material
 //!   (`fc01_effects_vscroll_emissive`, `fc06_effects_vscroll_emissive_alpha`),
 //!   played as a texture-transform track.
 //!
 //! **Chosen, not measured**, and said so in the report: what `rate` is for the
-//! glow layer (`TimeScaler` where authored, else the authored `time` value,
-//! else `1.0` - the engine clock, which is HD's own default), and the
-//! **direction** of the plain scroll (`+v`), because no bytecode was read to
-//! settle either. Every material that names `time` and none of these (the bulk
-//! of the disc's 188 `uv_anim`/`uvanim` entries) is **drawn still**, the way
-//! HD's own reading draws a material whose constants it has not recovered:
-//! an invented rate would be a stand-in for a number nobody read.
+//! glow layer (`TimeScaler` where authored, else `1.0` - the engine clock,
+//! which is HD's own default). A material that names `time` and matches none of
+//! these is **drawn still**: an invented rate would be a stand-in for a number
+//! nobody read.
 
 use std::sync::Arc;
 
@@ -36,6 +35,8 @@ use oag_rcs::rcsmodel::psp2::material::Material;
 use super::Report;
 use crate::mesh::rcs::{Textures, vertex_scroll};
 use crate::mesh::{AnimTrack, Emissive, ModelTexture, slots};
+
+mod vertex_clock;
 
 /// One material's glow layer: its index into the model's table, plus one, the
 /// decoded emissive texture and the path of the diffuse it is added to.
@@ -128,52 +129,62 @@ pub(super) fn plan(materials: &[Material], textures: Textures<'_>, report: &mut 
         out.layers.push(layer);
 
         if let Some(frame_rate) = flipbook_of(material, &mut *textures) {
-            let track = AnimTrack::Flipbook { frame_rate };
-            let at = out
-                .tracks
-                .iter()
-                .position(|seen| matches!(seen, AnimTrack::Flipbook { frame_rate: r } if r.to_bits() == frame_rate.to_bits()))
-                .or_else(|| {
-                    (out.tracks.len() + 1 < crate::mesh::ANIM_TRACK_LIMIT).then(|| {
-                        out.tracks.push(track);
-                        out.tracks.len() - 1
-                    })
-                });
-            let slot = at.and_then(|at| u32::try_from(at + 1).ok());
+            let slot = slot_for(&mut out.tracks, AnimTrack::Flipbook { frame_rate });
             report.flipbook_materials += usize::from(slot.is_some());
             out.scroll.push(slot.unwrap_or(0));
             continue;
         }
 
-        let plain = scroll_of(material)
-            .map(|rate| [0.0, rate])
-            .or_else(|| super::shield_lightning::magnetic_scroll(material));
+        let clocked = vertex_clock::track(material, &mut *textures);
+        let plain = clocked.or_else(|| {
+            scroll_of(material)
+                .map(|rate| [0.0, rate])
+                .or_else(|| super::shield_lightning::magnetic_scroll(material))
+                .map(AnimTrack::Scroll)
+        });
         let inherited = plain
             .is_none()
             .then(|| inherited_scroll(material, &mut *textures))
             .flatten();
         report.inherited_unread += usize::from(inherited.is_some_and(|(_, read)| !read));
-        let inherited = inherited.map(|(rate, _)| rate);
         let (plain_set, inherited_set) = (plain.is_some(), inherited.is_some());
-        let scroll = plain.or(inherited).and_then(|rate| {
-            let track = AnimTrack::Scroll(rate);
-            let at = out
-                .tracks
-                .iter()
-                .position(|seen| matches!(seen, AnimTrack::Scroll(r) if *r == rate))
-                .or_else(|| {
-                    (out.tracks.len() + 1 < crate::mesh::ANIM_TRACK_LIMIT).then(|| {
-                        out.tracks.push(track);
-                        out.tracks.len() - 1
-                    })
-                })?;
-            u32::try_from(at + 1).ok()
-        });
+        let scroll = plain
+            .or_else(|| inherited.map(|(rate, _)| AnimTrack::Scroll(rate)))
+            .and_then(|track| slot_for(&mut out.tracks, track));
         report.scrolling_materials += usize::from(plain_set && scroll.is_some());
         report.inherited_scrolls += usize::from(inherited_set && scroll.is_some());
         out.scroll.push(scroll.unwrap_or(0));
     }
     out
+}
+
+/// The slot (index plus one) of `track` in `tracks`, appending it when no equal one is there;
+/// `None` when the table is full.
+fn slot_for(tracks: &mut Vec<AnimTrack>, track: AnimTrack) -> Option<u32> {
+    let same = |seen: &AnimTrack| match (seen, &track) {
+        (AnimTrack::Scroll(a), AnimTrack::Scroll(b)) => a == b,
+        (
+            AnimTrack::ScaledScroll {
+                v_scale: s,
+                rate: a,
+            },
+            AnimTrack::ScaledScroll {
+                v_scale: t,
+                rate: b,
+            },
+        ) => s == t && a == b,
+        (AnimTrack::Flipbook { frame_rate: a }, AnimTrack::Flipbook { frame_rate: b }) => {
+            a.to_bits() == b.to_bits()
+        }
+        _ => false,
+    };
+    let at = tracks.iter().position(same).or_else(|| {
+        (tracks.len() + 1 < crate::mesh::ANIM_TRACK_LIMIT).then(|| {
+            tracks.push(track.clone());
+            tracks.len() - 1
+        })
+    })?;
+    u32::try_from(at + 1).ok()
 }
 
 /// The glow layer a material authors, with its emissive and diffuse paths.
