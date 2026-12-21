@@ -387,24 +387,33 @@ impl Race {
         self.view.huds[slot].messages.set_standing(id);
     }
 
-    /// The HUD `<ImageModel>`s up now, by widget name: Detonator's medal the score has reached,
-    /// and Zone Battle's full-bar glow while the player's bar is full.
+    /// The HUD `<ImageModel>`s up now, by widget name, each with the time its animation is
+    /// at: Detonator's medal the score has reached, and Zone Battle's bar effects
+    /// ([`oag_hud::zone_battle::models_shown`]).
     #[must_use]
-    pub fn hud_models_shown(&self) -> Vec<&'static str> {
+    pub fn hud_models_shown(&self) -> Vec<(&'static str, f32)> {
+        let clock = self.clock_seconds();
         let medal = self.detonator_medal().and_then(|medal| {
             oag_hud::DETONATOR_MEDAL_WIDGETS
                 .iter()
                 .find(|(m, _)| *m == medal)
-                .map(|(_, name)| *name)
+                .map(|(_, name)| (*name, clock))
         });
-        let full_bar = self
+        let slot = self.core.player_slot();
+        let bar_effects = self
             .core
-            .zone_battle_readout(self.core.player_slot())
-            .is_some_and(|shown| shown.bar >= 1.0);
-        medal
-            .into_iter()
-            .chain(full_bar.then_some(oag_hud::zone_battle::FULL_BAR_MODEL))
-            .collect()
+            .zone_battle_readout(slot)
+            .map(|shown| {
+                let age = |spend| self.core.zone_battle_spend_age(slot, spend);
+                oag_hud::zone_battle::models_shown(
+                    shown.bar,
+                    age(crate::zone_battle::Spend::Boost),
+                    age(crate::zone_battle::Spend::Absorb),
+                    clock,
+                )
+            })
+            .unwrap_or_default();
+        medal.into_iter().chain(bar_effects).collect()
     }
 
     /// The Detonator medal the HUD shows now: the best the score has reached against

@@ -117,6 +117,10 @@ impl RaceSim {
         else {
             return;
         };
+        self.zone_spends[slot][Spend::Boost as usize] = Some(u64::from(self.world.tick));
+        let Some(field) = self.world.zone_battle.as_mut() else {
+            return;
+        };
         if boost.drops_barrier && setup.barrier.is_some() {
             field.barriers.drop_behind(
                 slot as u8,
@@ -138,6 +142,7 @@ impl RaceSim {
         let Some(frac) = field.rules.absorb(slot, &setup.stats) else {
             return;
         };
+        self.zone_spends[slot][Spend::Absorb as usize] = Some(u64::from(self.world.tick));
         let ship = &mut self.world.ships[slot];
         let dimensions = ship.handling.dimensions;
         oag_physics::damage::add(&mut ship.physics, &dimensions, frac * dimensions.shield);
@@ -291,6 +296,22 @@ impl RaceSim {
             places[usize::from(slot)] = place as u8 + 1;
         }
         Some(places)
+    }
+}
+
+/// Which of a craft's two spends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Spend {
+    Boost,
+    Absorb,
+}
+
+impl crate::SimRace {
+    /// Seconds since `slot`'s last `spend`, `None` before the first.
+    #[cfg(feature = "view")]
+    pub(crate) fn zone_battle_spend_age(&self, slot: usize, spend: Spend) -> Option<f32> {
+        let at = self.sim.zone_spends[slot][spend as usize]?;
+        Some((u64::from(self.sim.world.tick) - at) as f32 * self.sim.dt)
     }
 }
 

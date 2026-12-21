@@ -315,4 +315,6 @@ pub struct ImageModel {
     pub start_enabled: bool,
     /// `BlendMode="add"`: the model is drawn added over what is under it, unlit, in `colour`.
     pub additive: bool,
+    /// `HorizonalFlip="true"` (the disc's spelling): drawn mirrored left to right.
+    pub flip: bool,
 }

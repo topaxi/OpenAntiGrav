@@ -941,6 +941,7 @@ impl Race {
                     detonator_events: Vec::new(),
                     zone_battle_setup: zone_battle,
                     engine_thrust: [0.0; oag_gameplay::MAX_SHIPS],
+                    zone_spends: [[None; 2]; oag_gameplay::MAX_SHIPS],
                     score_awards: Vec::new(),
                     weapons: weapons.map(Arc::new),
                     allowed_weapons: allowed_weapons.into(),

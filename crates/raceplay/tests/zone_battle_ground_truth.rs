@@ -294,28 +294,113 @@ fn check_barrier_models(loaded: &race::Loaded) {
 
 /// Zone Battle wears Zone's look: Talon's Junction graded by `zonemode.effectsettings`, the
 /// stage starting at 1 and stepping with each of the player's boosts.
-/// `Duel_HUD_AttackBar.xml`'s `AttackBarFullEffect` loads as an additive, emissive model in the
-/// widget's white, and the HUD shows it while the player's bar is full and not otherwise.
-fn check_full_bar_glow(loaded: &race::Loaded) {
-    let (widget, model) = loaded
+/// The names of the HUD models up now.
+fn shown(race: &race::Race) -> Vec<&'static str> {
+    race.hud_models_shown()
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect()
+}
+
+/// `Duel_HUD_AttackBar.xml`'s seven `<ImageModel>`s load, rays nested in their parents
+/// included, and each is up exactly when the reference frames show it.
+fn check_bar_effects(loaded: &race::Loaded) {
+    use oag_hud::zone_battle::{ABSORB_MODELS, BOOST_MODELS, FULL_MODELS, MODELS, TRIGGER_MODEL};
+    use oag_mesh::mesh::{BlendFactor, slots};
+    let loaded_names: Vec<&str> = loaded
         .medal_models
         .iter()
-        .find(|(widget, _)| widget.name == oag_hud::zone_battle::FULL_BAR_MODEL)
-        .expect("the full-bar glow loads");
-    assert!(widget.additive, "BlendMode=\"add\"");
-    assert!(!model.transparent_draws.is_empty() && model.draws.is_empty());
-    assert!(model.vertices.iter().all(|v| v.colour == widget.colour
-        && v.slots & oag_mesh::mesh::slots::EMISSIVE == oag_mesh::mesh::slots::EMISSIVE));
+        .map(|(widget, _)| widget.name.as_str())
+        .collect();
+    for name in MODELS {
+        assert!(
+            loaded_names.contains(&name),
+            "{name} loads: {loaded_names:?}"
+        );
+    }
+    for (widget, model) in &loaded.medal_models {
+        assert_eq!(
+            widget.flip,
+            widget.name.contains("Absorb"),
+            "only the ABSORB end is mirrored: {}",
+            widget.name
+        );
+        if !widget.additive {
+            continue;
+        }
+        // Every batch adds, the glow body's at full weight and the ray material's by its alpha.
+        assert!(!model.transparent_draws.is_empty() && model.draws.is_empty());
+        assert!(model.transparent_draws.iter().all(|draw| {
+            draw.blend_state
+                .is_some_and(|blend| blend.colour.dst == BlendFactor::One)
+        }));
+        assert!(
+            model
+                .vertices
+                .iter()
+                .all(|v| v.colour == widget.colour && v.slots & slots::EMISSIVE == slots::EMISSIVE)
+        );
+    }
     let mut race = start(loaded);
     past_the_grid(&mut race);
+    set_bar(&mut race, 0, 0.0);
+    race.tick(&PlayerInputs::none());
+    assert_eq!(
+        shown(&race),
+        Vec::<&str>::new(),
+        "an empty bar draws nothing"
+    );
     set_bar(&mut race, 0, 0.5);
     race.tick(&PlayerInputs::none());
-    assert!(race.hud_models_shown().is_empty(), "no glow on a half bar");
+    assert_eq!(shown(&race), [TRIGGER_MODEL], "the hex alone on a part bar");
     set_bar(&mut race, 0, 1.0);
     race.tick(&PlayerInputs::none());
     assert_eq!(
-        race.hud_models_shown(),
-        [oag_hud::zone_battle::FULL_BAR_MODEL]
+        shown(&race),
+        [TRIGGER_MODEL, FULL_MODELS[0], FULL_MODELS[1]]
+    );
+    for (button, effect) in [
+        (oag_gameplay::input::Button::Triangle, BOOST_MODELS),
+        (oag_gameplay::input::Button::Circle, ABSORB_MODELS),
+    ] {
+        let mut race = start(loaded);
+        past_the_grid(&mut race);
+        set_bar(&mut race, 0, 1.0);
+        race.tick(&press(button));
+        assert_eq!(shown(&race), effect, "the spend's end lights");
+        for _ in 0..(2 * 60) {
+            race.tick(&PlayerInputs::none());
+        }
+        assert!(shown(&race).contains(&effect[0]), "still up after 2 s");
+        for _ in 0..(2 * 60) {
+            race.tick(&PlayerInputs::none());
+        }
+        assert!(!shown(&race).contains(&effect[0]), "gone after 4 s");
+    }
+}
+
+/// The bar's fill and each row's zone bar reach the draw list: a half bar is its two halves and
+/// their two end caps over an empty one.
+fn check_bar_draws(loaded: &race::Loaded) {
+    let context = loaded.hud.context().expect("the Zone Battle layout loads");
+    let mut race = start(loaded);
+    past_the_grid(&mut race);
+    let readout = race.readout();
+    let drawn = |bar: f32, zone: f32| {
+        let mut changed = readout.clone();
+        let shown = changed.zone_battle.as_mut().expect("a readout");
+        shown.bar = bar;
+        for row in &mut shown.rows {
+            row.zone = zone;
+        }
+        oag_hud::draw_list(&context, &changed).sprites.len()
+    };
+    let empty = drawn(0.0, 0.0);
+    assert_eq!(drawn(0.5, 0.0) - empty, 4, "two halves and two caps");
+    assert_eq!(
+        drawn(0.0, 10.0) - empty,
+        readout.zone_battle.as_ref().unwrap().rows.len(),
+        "one zone bar a row"
     );
 }
 
@@ -342,7 +427,8 @@ fn hd_zone_battle_rules_on_the_disc() {
     let Some(loaded) = load(None) else {
         return;
     };
-    check_full_bar_glow(&loaded);
+    check_bar_effects(&loaded);
+    check_bar_draws(&loaded);
     check_barrier_models(&loaded);
     check_zone_look(&loaded);
     check_the_load(&start(&loaded));
@@ -427,6 +513,18 @@ fn check_loads_elsewhere(name: &str, source: &std::path::Path, track: Option<&st
     assert!(models.shockwave.is_some(), "{name}: the shockwave");
     let race = start(&loaded);
     assert!(race.core.sim.zone_battle().is_some(), "{name}");
+    // Every bar effect the layout authors is loaded or named as absent, never silently lost.
+    for widget in loaded.hud.layout.iter().flat_map(|l| &l.image_models) {
+        let built = loaded
+            .medal_models
+            .iter()
+            .any(|(w, _)| w.name == widget.name);
+        let said = loaded
+            .report
+            .iter()
+            .any(|line| line.contains(&format!("{} draws nothing", widget.name)));
+        assert!(built || said, "{name}: {}", widget.name);
+    }
 }
 
 /// Omega ships Zone Battle's files in its base package: the race loads off them.

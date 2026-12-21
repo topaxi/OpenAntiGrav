@@ -50,7 +50,7 @@ pub(super) fn models(
 }
 
 /// Detonator's three medal `<ImageModel>`s (`DetonatorGoldMedal`, `Silver`, `Bronze`) and Zone
-/// Battle's full-bar glow ([`oag_hud::zone_battle::FULL_BAR_MODEL`]), decoded through the HUD's
+/// Battle's bar effects ([`oag_hud::zone_battle::MODELS`]), decoded through the HUD's
 /// own model builder, each with the widget that places it. A widget authored
 /// `BlendMode="add"` is made [`unlit_additive`]. A medal whose
 /// entry is absent or does not decode is reported and left out: that medal then draws nothing.
@@ -67,7 +67,7 @@ pub(super) fn medal_models(
         oag_hud::DETONATOR_MEDAL_WIDGETS
             .iter()
             .any(|(_, name)| *name == widget.name)
-            || widget.name == oag_hud::zone_battle::FULL_BAR_MODEL
+            || oag_hud::zone_battle::MODELS.contains(&widget.name.as_str())
     }) {
         match archives.read_name(&widget.src) {
             Ok(blob) => match crate::hud::build_model(archives, &widget.src, &blob) {
@@ -111,7 +111,8 @@ const ADD: oag_mesh::mesh::Blend = oag_mesh::mesh::Blend::same(
 
 /// A `BlendMode="add"` widget's model as the layout asks for it: every vertex in the widget's
 /// `Colour` and emissive (`slots::EMISSIVE`, out of every scene light, so the texel is modulated
-/// by that colour alone), and every batch drawn with [`ADD`].
+/// by that colour alone). A batch whose material already adds (`lightbarrierframeglow`, its
+/// alpha-weighted add) keeps that; every other one draws with [`ADD`].
 pub(crate) fn unlit_additive(model: &mut Model, colour: [f32; 4]) {
     for vertex in &mut model.vertices {
         vertex.colour = colour;
@@ -122,7 +123,12 @@ pub(crate) fn unlit_additive(model: &mut Model, colour: [f32; 4]) {
     draws.append(&mut model.alpha_tested_draws);
     model.transparent_draws.append(&mut draws);
     for draw in &mut model.transparent_draws {
-        draw.blend_state = Some(ADD);
+        if draw
+            .blend_state
+            .is_none_or(|b| b.colour.dst != oag_mesh::mesh::BlendFactor::One)
+        {
+            draw.blend_state = Some(ADD);
+        }
         draw.alpha_test_ref = None;
         draw.writes_depth = false;
     }

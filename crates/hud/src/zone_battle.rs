@@ -14,10 +14,58 @@
 use super::draw::{Context, crop_geometry, lit_draw, sprite_draw_from};
 use super::{Draw, Readout, Sprite};
 
-/// The `<ImageModel>` `Duel_HUD_AttackBar.xml` lays over a full bar: the white glow
-/// (`zone_battle_hud_bars_full.vex`, `BlendMode="add"`), up while the player's bar is full
-/// (frame 06 of the reference walk).
-pub const FULL_BAR_MODEL: &str = "AttackBarFullEffect";
+/// The hex emblem at the middle of the bar, up while there is something in it.
+pub const TRIGGER_MODEL: &str = "AttackBarTriggerEffect";
+
+/// The white glow over a full bar and its rays.
+pub const FULL_MODELS: [&str; 2] = ["AttackBarFullEffect", "AttackBarFullEffectRays"];
+
+/// The effect at the BOOST end after a boost, and its rays.
+pub const BOOST_MODELS: [&str; 2] = ["AttackBarBoostEffect", "AttackBarBoostEffectRays"];
+
+/// The effect at the ABSORB end after an absorb, and its rays.
+pub const ABSORB_MODELS: [&str; 2] = ["AttackBarAbsorbEffect", "AttackBarAbsorbEffectRays"];
+
+/// Every `<ImageModel>` `Duel_HUD_AttackBar.xml` authors.
+pub const MODELS: [&str; 7] = [
+    TRIGGER_MODEL,
+    FULL_MODELS[0],
+    FULL_MODELS[1],
+    BOOST_MODELS[0],
+    BOOST_MODELS[1],
+    ABSORB_MODELS[0],
+    ABSORB_MODELS[1],
+];
+
+/// How long a spend's effect stays up: read off the original's film of a boost
+/// (`docs/formats/hd-hud.md`, "Zone Battle"). Chosen to the frame.
+const EFFECT_SECONDS: f32 = 3.0;
+
+/// The `<ImageModel>`s up now and each one's animation time, in draw order. `bar` is the
+/// fill, `boosted` and `absorbed` the seconds since the player's last spend of each kind, and
+/// `clock` the race clock the lasting ones animate on. The gates are read off the reference
+/// frames (`docs/formats/hd-hud.md`, "Zone Battle").
+#[must_use]
+pub fn models_shown(
+    bar: f32,
+    boosted: Option<f32>,
+    absorbed: Option<f32>,
+    clock: f32,
+) -> Vec<(&'static str, f32)> {
+    let mut out = Vec::new();
+    if bar > 0.0 {
+        out.push((TRIGGER_MODEL, clock));
+    }
+    if bar >= 1.0 {
+        out.extend(FULL_MODELS.map(|name| (name, clock)));
+    }
+    for (names, age) in [(BOOST_MODELS, boosted), (ABSORB_MODELS, absorbed)] {
+        if let Some(age) = age.filter(|&age| age < EFFECT_SECONDS) {
+            out.extend(names.map(|name| (name, age)));
+        }
+    }
+    out
+}
 
 /// One row of the target board, in standings order.
 #[derive(Debug, Clone, PartialEq)]
