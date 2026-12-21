@@ -31,7 +31,9 @@ Two builds matter, and they differ:
 | Measured far-field disparity (02.51) | about 51 px of 1280 between the eyes, uncrossed; the law above predicts 52 | 86 | 02.51, RPCS3 grabs |
 | HUD and front-end text | zero parallax: same x in both eyes | 85 | 02.51, RPCS3 grabs (OU and SBS) |
 | Shadows, water reflection, probes, bloom per eye or shared | unread; no pass reads the eye index, so all queued passes likely run per eye | 55 | 02.00, Ghidra; runtime count not obtained |
-| Per-eye scene resolution (02.51) | 1280x720 per eye, the 1080p width throttle forced off in 3D | 78 | 02.51, Ghidra |
+| Per-eye output (02.51) | each eye composited as a 1280x720 rectangle of the packed buffer | 90 | 02.51, Ghidra; RPCS3 log |
+| Width throttle in 3D (02.51) | forced off | 80 | 02.51, Ghidra |
+| Per-eye scene target size (02.51) | unread: targets are built after the switch from the display buffer's size (1280x1470 in 3D), plus two 1280x720 surfaces | - | 02.51, Ghidra |
 | Flip (02.51) | VSYNC flip mode (`cellGcmSetFlipMode(2)`) set with the `0x81` mode; whether one flip covers both eyes is unread | 85 / - | 02.51, Ghidra; RPCS3 source |
 
 ## The switch
@@ -85,16 +87,31 @@ on `scripts/rpcs3-drive.py serve`, the 02.51 update installed in the profile.
 
 ## Resolution and rate
 
-Each eye is a **1280x720** display buffer (90, the configure call above), and
-02.51 renders each eye at that size (78, read 2026-12-21):
+Each eye is a **1280x720** region of the display buffer (90, the configure
+call above). What 02.51 renders into, read 2026-12-21:
 
 - **The width throttle is off in 3D.** 02.51's `Render_FinishFrame` counterpart
   (`FUN_0006abac`) keeps 02.00's controller (`cmplwi r31, 0x3eef` at
   `0x0006acd4`, one level a frame, the 32 targets at render globals `+0x28`, the
   level at `+0xa8`) and resets the level to 0 when the target is under 1080
-  lines **or** the 3D byte `0x007a7c24` is set. At 720p both hold, so every eye
-  is the full-width target. 2D 1080p keeps the throttle
+  lines **or** the 3D byte `0x007a7c24` is set (80). The byte clause only
+  matters for a target of 1080 lines or more, so the scene targets need not be
+  720 lines in 3D. 2D 1080p keeps the throttle
   ([scene-width-throttle](../ghidra/functions/ps3-hdfury-eu/scene-width-throttle.md)).
+- **The scene targets are built after the switch, at the display buffer's
+  size.** The boot function probes and switches to `0x81` at `0x0006bdd4`, then
+  at `0x0006bf34` tests the 3D-mode word: in 3D (`0x0006d3d0..0x0006d658`) it
+  keeps the two display buffers at render globals `+0x3d0`/`+0x3d4` and creates
+  two **1280x720** surfaces (`li r4,0x500; li r5,0x2d0` at `0x0006d510` and
+  `0x0006d5b0`) at `+0x3b4`/`+0x3b8`; both paths then build the level-0 target
+  (`+0x28`) and its companions from the current display buffer's `+0x1c`/`+0x20`
+  (`0x0006bf50..0x0006bfc4`). The display buffers in 3D are `FUN_00018eb0`'s
+  1280x1470 surfaces, so the level-0 target may be 1280x1470 with each eye drawn
+  through a 1280x720 viewport, or the eye may draw into the 1280x720 surfaces.
+  **Unread**; recipe: in an RPCS3 02.51 3D run, read the width and height words
+  at `*(0x007a2da8) + 0x1c` and `+0x20` (level-0 target) and at
+  `*(0x007a3134) + 0x1c` (`+0x3b4`), and the surface block a frame dump shows
+  for the scene pass.
 - **Each eye is placed as a 1280x720 rectangle.** In 3D video mode
   (`*0x007a7c20 == 1`) the same function hands `FUN_000685a0` the rectangle
   `(0, y, 0x500, 0x2d0)` with `y = 0x2ee` (750, below the first eye and the
@@ -107,14 +124,20 @@ Each eye is a **1280x720** display buffer (90, the configure call above), and
   takes a flag: set, it swaps the display buffers (`FUN_00452a18`); clear, it
   only submits the command buffer (`FUN_004527a0`). The flag is the eye-state
   byte `+4`, which `RenderManager_PrepareEye`'s 02.51 counterpart
-  (`0x00368484`) stores from its second argument: 1 for the first eye, 0 for
-  the second, as in 02.00. **How many flips a 3D frame makes is unread**: the
-  flip runs from `Render_FinishFrame`, which `FUN_00011c30` (the shared scene
-  update, once a frame) calls, but also from three other sites (`0x0004cdd0`,
-  `0x0004d518`, `0x0004d520`). Read recipe: an RPCS3 run of 02.51 in 3D with a
-  breakpoint on `FUN_00452a18` (display swap) and one on `FUN_00011c30`
-  (frame), counting swaps per frame; one per frame means each eye runs at the
-  game's frame rate, one per eye would halve it.
+  (`0x00368484`) stores from its second argument. **How many flips a 3D frame
+  makes is unread.** The direct calls to `Render_FinishFrame` are from
+  `FUN_00011c30` (the shared scene update, run with eye index -1, which can only
+  place y = 0) and three other sites (`0x0004cdd0`, `0x0004d518`,
+  `0x0004d520`); an indirect call from the flush or a job would not show in a
+  branch scan. Hypothesis (60): the present loop sets eye index 1 and flag 1
+  before the first eye's `PrepareEye`, and eye index 0 and flag 0 before the
+  second's, which are exactly the inputs that place the bottom eye and swap,
+  then place the top eye and submit; that would be one display swap per 3D
+  frame. Read recipe: an RPCS3 run of 02.51 in 3D with breakpoints on
+  `FUN_00452a18` (display swap), `FUN_00011c30` (frame) and `0x0006abac`
+  (reading the eye index at `0x0073bb34` at each hit), counting swaps per
+  frame; one per frame means each eye runs at the game's frame rate, one per
+  eye would halve it.
 
 ## The two-eye loop (02.00)
 
@@ -289,10 +312,16 @@ inches at 16:9): **A = 0.12** (02.00: 0.1) and **B = 0.040625** (02.00:
 0.045). Lower power shrinks B linearly and A only below 75%
 (`4p/3` saturates). A screen wider than 1950 mm scales both by
 `1950 / width`, so the on-screen far parallax never exceeds 65 mm, the
-interocular distance the constant encodes. Signs: the sign of A relative to B
-is the opposite of 02.00's as written; whether the helpers pre- or
-post-multiply was not read, so the eye order is taken from the capture
-(uncrossed far field), not from these signs.
+interocular distance the constant encodes.
+
+**Signs (74).** The `vmaddfp` chain is M x T with rows or T x M with columns;
+either way the translation `(value, 0, 0, 1)` applies after the view or the
+projection. Eye index 0 has e = +1 and is placed at y = 0, the top of the
+frame-packed buffer, which is the left eye under HDMI 1.4a frame packing (RPCS3
+presents the second eye from `(height + 30) * pitch`). So the left eye gets
+view x + |a| (the world moves right, the camera left) and clip x - |b| w (its
+image moves left): parallel cameras with an uncrossed far field, as the
+capture shows.
 
 **The check against the capture (86).** RPCS3 reports its `Screen size in
 inches` setting (default 24) through `cellVideoOutGetScreenSize` when 3D is

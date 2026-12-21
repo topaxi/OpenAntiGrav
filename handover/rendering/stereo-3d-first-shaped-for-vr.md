@@ -54,8 +54,9 @@ Evidence and scores: `docs/rendering/stereo.md`; names:
 - **HUD depth**: flat HUD and front-end text at zero parallax (85);
   world-anchored sights project with the eye offset (74).
 - **Target**: 720p frame packing, `0x81`, two 1280x720 eyes (90); 02.51
-  renders each eye at 1280x720 with the 1080p width throttle forced off (78)
-  and flips in VSYNC mode (85).
+  composites each eye as a 1280x720 rectangle, forces the 1080p width
+  throttle off (80) and flips in VSYNC mode (85). The scene target an eye draws
+  into (1280x1470 level-0 target or a 1280x720 surface) is unread.
 
 Still unread (measure; recipes in `docs/rendering/stereo.md`):
 
