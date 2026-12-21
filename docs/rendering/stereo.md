@@ -27,7 +27,7 @@ Two builds matter, and they differ:
 | Defaults (02.00 data) | A = 0.1, B = 0.045, from sliders 10 x 0.01 and 45 x 0.001 | 80 |
 | Measured far-field disparity (02.51) | about 51 px of 1280 between the eyes, uncrossed | 85 |
 | HUD and front-end text | zero parallax: same x in both eyes | 85 |
-| Shadows, water reflection, probes, bloom per eye or shared | unread | - |
+| Shadows, water reflection, probes, bloom per eye or shared | unread; no pass reads the eye index, so all queued passes likely run per eye | 55 |
 | Per-eye render resolution and frame rate | unread | - |
 
 ## The switch
@@ -116,9 +116,28 @@ A and B come from `g_StereoEyeParams` (`0x008c1430`: `+4` A, `+8` B, statics
 drawn by the flush runs twice; that includes the main scene. Whether the shadow
 map, the planar water reflection, probe blends, bloom and post sit inside that
 queue or are gated to eye 0 is not read. Read recipe: walk `0x00325430` and the
-RenderManager queue keys for the shadow and reflection passes, and look for a
-`Render_GetEyeIndex` (`0x003de290`) reader. That getter has no trampoline
-caller in 02.00, which weakly suggests no pass is skipped by eye index (40).
+RenderManager queue keys for the shadow and reflection passes.
+
+**No pass is shown to branch on the eye (55).** The eye state lives at
+`0x008c3520` (`+8` A, `+0xc` B, `+0x10` eye index). Every function that loads
+that struct's TOC slot (operand `-0x5788(r2)`, 22 sites) was scanned for
+accesses through the loaded register:
+
+- `+0x10` is read only by `Render_GetEyeIndex` (`0x003de290`), which has no
+  trampoline caller.
+- `+8` and `+0xc` are read as floats only by the two getters.
+- `Render_FinishFrame` (`0x003e3268`) reads `+4`, `+0x28` and `+0x2c`;
+  `Post_ScreenBlur_q` (`0x003e3e50`) and `0x003e0668` read `+0`. The integer
+  `lwz +8` hits in those two and in `0x003e29e0` sit hundreds of bytes after the
+  load and are most likely a reused register, not the eye shift.
+
+So bloom and post, the main users of this struct, do not consult the eye.
+A pass could still be gated another way (a frame-parity counter, a flag set
+only before the first flush); 55 until one 3D frame is captured. Whether the
+flip runs once per two eyes is also unread: `Gcm_Flip` (`0x005cb7b8`) is
+called from `0x005ccee8` and `0x0063b180`, `Render_FinishFrame` from
+`0x003bf310` and trampoline `0x00676298`; neither chain was followed to the
+present loop.
 
 ## The eye law
 
@@ -152,8 +171,11 @@ effective B near 0.040 at `3D Power 100%`, against 57.6 px for 02.00's 0.045.
 Treat the 0.040 as a derived value (60) until 02.51's writer is read.
 
 **HUD depth (85).** "PRESS ANY BUTTON TO START" starts at the same pixel column
-(x = 76 of 1280) in both eyes in two of three grabs (the third is threshold
-noise): flat HUD and front-end text sit at zero parallax. World-anchored HUD
+(x = 76 of 1280) in both eyes in over-under grabs 1 and 3 (grab 2's bottom eye
+read 102, a threshold artefact of the moving background). An independent
+side-by-side run agrees: the text starts at the same offset (about 37 px of a
+640-px half) in both halves, while the scene shifts 25 px of 640. Flat HUD and
+front-end text sit at zero parallax. World-anchored HUD
 elements read A through `Render_GetEyeShiftWorld` (`0x003de240`): the
 world-to-screen helper `0x00083f48`, `Hud_UpdateMissileSight` and
 `Hud_UpdateLeachBeamSight` (74), so target sights follow the object's depth.
