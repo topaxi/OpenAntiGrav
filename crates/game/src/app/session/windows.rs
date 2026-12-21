@@ -816,31 +816,43 @@ impl Session {
         }
         let effects = oag_raceplay::WindowEffects {
             motion_blur: profile.motion_blur,
-            camera_jitter: upscale::jitter_phases(
-                self.camera_jitter,
-                profile.reconstruction,
-                self.gpu.temporal,
-                extent,
-                (rect.2 as u32, rect.3 as u32),
-            ),
             ..Default::default()
         };
+        let camera_jitter = upscale::jitter_phases(
+            self.camera_jitter,
+            profile.reconstruction,
+            self.gpu.temporal,
+            extent,
+            (rect.2 as u32, rect.3 as u32),
+        );
         // This window's own timers, bracketing its own passes: its cost joins window 1's in the
         // controller's frame (`Session::feed_windows`).
         let frame = self.frame_index;
         screen.rings.claim(frame);
         let stats = stage.render_window(
-            &self.gpu,
-            encoder,
-            screen.framebuffer.view(),
-            window,
-            inside,
-            self.settings.graphics.fov,
-            self.settings.graphics.frustum_culling,
-            pvs_culling,
-            self.anim_seconds,
-            profile.shadows,
-            self.zone_hold.levels(),
+            oag_raceplay::Encoding {
+                gpu: oag_raceplay::Gpu {
+                    device: &self.gpu.device,
+                    queue: &self.gpu.queue,
+                    view: screen.framebuffer.view(),
+                },
+                encoder,
+            },
+            oag_raceplay::Placement {
+                window,
+                area: inside,
+                shared: false,
+            },
+            oag_raceplay::ViewSettings {
+                fov: self.settings.graphics.fov,
+                cull: self.settings.graphics.frustum_culling,
+                pvs_cull: pvs_culling,
+                anim_seconds: self.anim_seconds,
+                shadows: profile.shadows,
+                camera_jitter,
+                zone_spectrum: self.zone_hold.levels(),
+                portal: None,
+            },
             screen.rings.effects(effects),
         );
         screen

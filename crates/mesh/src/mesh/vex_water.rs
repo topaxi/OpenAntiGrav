@@ -16,9 +16,10 @@
 //! so the surface's own coordinates give no wave size), at [`WAVE_SIZE`] units a tile; the
 //! reflectivity and the glint are tuned for the picture. No other disc is read.
 
+use crate::mesh::material::encode;
 use std::sync::Arc;
 
-use super::{DrawCall, Model, ModelTexture, PROGRAM_WATER, Texels, slots, water_normal};
+use super::{DrawCall, Model, ModelTexture, Texels, slots, water_normal};
 use crate::mesh::rcs::{Tap, lay, sea_block};
 
 /// `program[1]` of an enhanced water entry: the family `shade.wesl` and `water.wesl` branch on.
@@ -262,7 +263,7 @@ pub fn is_tagged(model: &Model) -> bool {
     model
         .emissive
         .iter()
-        .any(|entry| entry.program == [PROGRAM_WATER, ENHANCED_KIND])
+        .any(|entry| encode::is_water_of_kind(entry, ENHANCED_KIND))
 }
 
 /// Draws every batch of `model` that binds one of `names` as enhanced water.
@@ -327,7 +328,7 @@ fn is_water_vertex(model: &Model, v: &crate::mesh::GpuVertex) -> bool {
         && model
             .emissive
             .get(entry as usize - 1)
-            .is_some_and(|e| e.program == [PROGRAM_WATER, ENHANCED_KIND])
+            .is_some_and(|e| encode::is_water_of_kind(e, ENHANCED_KIND))
 }
 
 /// The height of the tagged water, the plane a planar reflection mirrors about: the median of

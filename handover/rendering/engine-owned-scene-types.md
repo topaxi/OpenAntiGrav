@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-12-20
-summary: "ADR-0123 accepted for 1a and 1b only; 1b and the oag-mesh crate split (ADR-0126) landed; 2a to 4 need a new yes"
+summary: "ADR-0123 steps 1a, 1b and 2a landed (ADR-0127), Glow and Lighting included; typed row handles open; 2b to 4 need a new yes"
 categories: [rendering, tooling]
 kind: debt
 ---
@@ -52,6 +52,42 @@ ahead of the "not yet" on open choice 2:
   the tests whose helper they share (`omega_crowd_shadowed_check`, `omega_glass_reflect_check`,
   `archive_cache`), and could go back if the helpers are copied.
 - Stills, five titles, `compare -metric AE` 0 old against new.
+
+**2a landed (2026-12-20), [ADR-0127](../../docs/architecture/adr/0127-adr-0123-step-2a-is-accepted.md)**:
+
+- `Material`, `Surface` (one variant per HD program, the Pulse sea and shine mask, the weapon
+  looks), `Reflection`, `ZoneRole` and `WeaponLook` are in `crates/mesh/src/mesh/material.rs`;
+  `mesh/material/encode.rs` is the one place that writes a program code or rate-lane code, held by
+  `just check-material-encoding`. The lowering is in `oag-mesh`, not `oag-mesh-render`
+  (ADR-0127 decision 4). `rcs/psp2/` (2048, Omega) is not scanned yet: that is 2b.
+- One material per draw held on every HD, Pulse and Pure circuit, hull and weapon
+  (`Model::mixed_material_draws`, asserted in `vertex_buffer_census_ground_truth` and
+  `hd_water_ground_truth`). The walks pin `Model::shader_bytes_digest` per model in
+  `crates/mesh-render/tests/model_digests.tsv`, taken from `05abf159bf`.
+- Stills (1280x720, debug build, `--seed 1 --autopilot --no-audio`) `compare -metric AE` 0 old against
+  new, and old against old, on HD, Pulse and Pure: single race at tick 240 and 600, Zone (HD, Pulse)
+  at 300, split screen (`--players 2`) at 300. `final_state_hash` equal old, new and a second old
+  run on all three (`scripts/bench-render.py run --profile debug --binary ...`). Load time
+  (`--ticks 0 --screenshot` wall clock, debug, interleaved, three runs each): HD 4228 ms old, 3770 ms
+  new; Pulse 2070 ms old, 2076 ms new (medians; the spread is larger than the difference).
+- **Not measured: frame time on the Deck and the S24.** Lowering runs at load, so none is expected. Deck
+  (build `old` and `new` AppImages, same recipe as ADR-0123 decision 4, load time is the line to read):
+  `OAG_RENDER_BENCH_RACE=hd-new ./OpenAntiGrav.AppImage IMAGE --race --mode single_race --seed 1
+  --autopilot --no-audio --size 1920x1080 --ticks 3000 --screenshot out.png`, old and new in turn,
+  at 1280x800, 1920x1080 and 3840x2160. S24: the in-game benchmark (`docs/tools/in-game-benchmark.md`)
+  on the old and new build, three runs each.
+- **Glow and Lighting landed (2026-12-20)**: `Material` carries `glow: Glow` (`Constant`, or `Texel`
+  with a `GlowSource`) and `lighting: Lighting` (`ambient`, `sun`, `colour_factor`). `rcs/skin.rs`
+  and `rcs/pad_ne.rs` set them; `encode::glow_value`, `lighting_roles` and `vertex_colour_is_factor`
+  are the only writers of the table bytes, and `check-material-encoding` now also refuses
+  `texel_glow` and `slots::NO_AMBIENT`/`NO_SUN`/`EMISSIVE` outside `encode.rs` (`vertex.rs`, which
+  defines the bits, exempt). Every value mapped to a clean field. The 543 model digests are
+  unchanged; stills at `compare -metric AE` 0 on HD, Pulse and Pure, plus one Zone tick each.
+  Pulse's sea writes a per-vertex glow constant (`vex_sea.rs`), not a table value, and stays as
+  it is; 2048 and Omega (`rcs/psp2*`) are 2b.
+- **Open:** lowering returns no typed row handle (loaders index the shared
+  table by integer, and the race's seven `PROGRAM_` files are 2b's); `Model` holds rows, not
+  `Material`s, so a second backend needs `Model` to hold them first (step 3 or later).
 
 Each is one lane. Every lane proves stills at `compare -metric AE` 0 and no frame time lost on the
 Steam Deck and the S24 (ADR, decision 4). Numbers in brackets are confidence.

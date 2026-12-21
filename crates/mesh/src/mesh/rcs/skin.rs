@@ -7,6 +7,7 @@
 mod light_inputs;
 mod lightmapped;
 
+use crate::mesh::material::{Lighting, Material, Surface, encode};
 use std::sync::Arc;
 
 use oag_display::scene_store::SceneStore;
@@ -836,9 +837,7 @@ pub(super) fn roles(
         if material.lightmap_entry().is_some() {
             packed |= slots::SECOND_IS_LIGHTMAP;
         }
-        if super::emissive::family(material) == UNLIT_GLASS_FAMILY {
-            packed |= slots::EMISSIVE;
-        }
+        let unlit_glass = super::emissive::family(material) == UNLIT_GLASS_FAMILY;
         let variant = variants.get(slot).copied().flatten();
         let blob = variant.and_then(|_| {
             cache
@@ -855,27 +854,27 @@ pub(super) fn roles(
             material,
             report,
         ));
-        colour_factor.push(factor);
         let declared = variant.zip(blob.as_deref()).and_then(|(variant, blob)| {
             rcsmaterial::Declared::parse(blob, variant.fragment.offset)
         });
         // **The constant ambient is a declared input, not a global.** A
         // program that is not fed `constantAmbientColour` must not receive it;
         // see `slots::NO_AMBIENT` for what applying it to everything cost.
-        if declared
-            .as_ref()
-            .is_some_and(|d| !d.takes_constant_ambient())
-        {
-            packed |= slots::NO_AMBIENT;
-        }
         // And the sun is one too. The pair is the three-way lighting key, and
         // a program fed neither is emissive - see `slots::NO_SUN`.
-        if declared
-            .as_ref()
-            .is_some_and(|d| !d.takes_directional_light())
-        {
-            packed |= slots::NO_SUN;
-        }
+        let mut surface = Material::of(Surface::Lit).lit_by(Lighting {
+            ambient: !unlit_glass
+                && declared
+                    .as_ref()
+                    .is_none_or(rcsmaterial::Declared::takes_constant_ambient),
+            sun: !unlit_glass
+                && declared
+                    .as_ref()
+                    .is_none_or(rcsmaterial::Declared::takes_directional_light),
+            colour_factor: factor,
+        });
+        packed |= encode::lighting_roles(&surface);
+        colour_factor.push(encode::vertex_colour_is_factor(&surface));
         // **The glass family's facing-ramp combine, off the same fact
         // `picks` already routed by.** See `glass_sheen`'s own doc for the
         // shape this catches. `units` below still runs unconditionally: with
@@ -886,7 +885,7 @@ pub(super) fn roles(
         if let Some((d, p)) = declared.as_ref().zip(program.as_ref())
             && glass_sheen::classify(material, d, p).is_some()
         {
-            packed |= slots::FACING_RAMP_SHEEN;
+            packed |= encode::roles(&Material::of(Surface::FacingRampSheen));
         }
         // **The two rim-shaded weapon glows**, off a fingerprint of the
         // resolved program itself - see `rim_glow`.
@@ -967,7 +966,7 @@ pub(super) fn roles(
                 routed = (unit, channel);
             }
         }
-        glow.push(super::glow::glow_of(
+        surface = surface.glowing(super::glow::glow_of(
             program.as_ref(),
             material,
             routed,
@@ -983,6 +982,7 @@ pub(super) fn roles(
             ),
             report,
         ));
+        glow.push(encode::glow_value(&surface));
         out.push(packed);
     }
     Roles {

@@ -63,6 +63,7 @@
 //!   read from the depth attachment, which since the blur (a later view loads it) holds
 //!   every view's and could be wired. Both open.
 
+use super::frame::ViewSettings;
 use super::split_record::{Folded, folds};
 use super::*;
 
@@ -81,18 +82,60 @@ pub(super) enum Layer {
     Window,
 }
 
+/// What a view is drawn into: the device and queue every view of a frame draws with, and
+/// the target they draw into.
+#[derive(Clone, Copy)]
+pub struct Gpu<'a> {
+    pub device: &'a wgpu::Device,
+    pub queue: &'a wgpu::Queue,
+    pub view: &'a wgpu::TextureView,
+}
+
+impl std::fmt::Debug for Gpu<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Gpu").finish_non_exhaustive()
+    }
+}
+
+/// A [`Gpu`] and the caller's encoder: a window's scene is recorded into it and the caller
+/// submits it.
+pub struct Encoding<'a> {
+    pub gpu: Gpu<'a>,
+    pub encoder: &'a mut wgpu::CommandEncoder,
+}
+
+impl std::fmt::Debug for Encoding<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Encoding").finish_non_exhaustive()
+    }
+}
+
+/// Where a view or a window is drawn and what it shares with the window drawn before it.
+#[derive(Clone, Copy, Debug)]
+pub struct Placement {
+    /// The window; picks the camera history ([`Scene::history`]).
+    pub window: usize,
+    /// The rectangle of the target the view or the window's views are cut from.
+    pub area: (f32, f32, f32, f32),
+    /// Whether an earlier window of this frame already did the camera-independent work
+    /// ([`Scene::render_window`]).
+    pub shared: bool,
+}
+
 /// What a window draws on top of the scene itself, read fresh off the settings each
-/// frame as [`Scene::render`]'s arguments are: the motion blur, the camera jitter a temporal
-/// upscaler wants and the timestamp pairs a dynamic-resolution timer is read from. A one-seat
+/// frame as [`Scene::render`]'s arguments are: the motion blur and the timestamp pairs a
+/// dynamic-resolution timer is read from. A one-seat
 /// window uses all of them on the window's own history ([`Scene::render_window`]). A split
 /// (several views in one target) uses the blur and its timestamp pair only, once per view
-/// ([`Scene::blur_split_views`]); the jitter and the other timers are one camera's.
+/// ([`Scene::blur_split_views`]); the other timers are one camera's.
 #[derive(Default)]
 pub struct WindowEffects<'a> {
     /// The blur's strength; `Off` encodes nothing.
     pub motion_blur: oag_display::display::MotionBlur,
-    /// The jitter sequence's length, `None` for no jitter. See [`Scene::render`].
-    pub camera_jitter: Option<u32>,
+    /// Brackets each of the window's seats' scene passes, one claimed timer per view: empty
+    /// everywhere but the render bench, where it stands in for `timestamps`. A view past the
+    /// slice's end is untimed.
+    pub view_timers: &'a mut [Option<oag_gpu::timing::PassTimer>],
     /// Brackets the window's scene pass.
     pub timestamps: Option<wgpu::RenderPassTimestampWrites<'a>>,
     /// Brackets the motion-blur chain.
@@ -105,9 +148,15 @@ impl std::fmt::Debug for WindowEffects<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("WindowEffects")
             .field("motion_blur", &self.motion_blur)
-            .field("camera_jitter", &self.camera_jitter)
             .finish_non_exhaustive()
     }
+}
+
+/// The views [`Scene::render_slots`] draws: `slots[i]` into `rects[i]`.
+struct Cut<'a> {
+    slots: &'a [usize],
+    rects: &'a [(f32, f32, f32, f32)],
+    with_frame: bool,
 }
 
 impl Scene {
@@ -132,51 +181,28 @@ impl Scene {
     /// jitter phase and the temporal upscaler's frame record, and the cut watch, so the
     /// windows alternating cameras within a frame never read each other's. The viewpoint is
     /// put back to the player's own before returning.
-    #[allow(clippy::too_many_arguments)]
     pub fn render_view(
         &self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        encoder: &mut wgpu::CommandEncoder,
-        view: &wgpu::TextureView,
+        recording: Encoding<'_>,
         race: &Race,
-        window: usize,
         slot: usize,
-        area: (f32, f32, f32, f32),
-        fov: oag_display::display::Fov,
-        cull: bool,
-        pvs_cull: bool,
-        anim_seconds: Option<f32>,
-        shadows: oag_display::display::Shadows,
-        zone_spectrum: &[f32],
-        shared: bool,
+        place: Placement,
+        settings: ViewSettings<'_>,
         effects: WindowEffects<'_>,
     ) -> SceneStats {
+        let Encoding { gpu, encoder } = recording;
+        let Placement {
+            window,
+            area,
+            shared,
+        } = place;
         race.view.set_viewpoint(&race.core, slot);
         self.layer.set(Layer::Window);
         self.reuse_frame_work.set(shared);
         self.begin_split_frame(shared);
         self.note_split_views(window, &[]);
         self.history.set(window);
-        let stats = self.render(
-            device,
-            queue,
-            encoder,
-            view,
-            race,
-            area,
-            fov,
-            cull,
-            pvs_cull,
-            anim_seconds,
-            effects.motion_blur,
-            shadows,
-            effects.camera_jitter,
-            zone_spectrum,
-            effects.timestamps,
-            effects.blur_timestamps,
-            effects.hd_bloom_timestamps,
-        );
+        let stats = self.render(Encoding { gpu, encoder }, race, area, settings, effects);
         self.layer.set(Layer::Whole);
         self.reuse_frame_work.set(false);
         self.history.set(0);
@@ -200,48 +226,31 @@ impl Scene {
     /// For a race that was never split ([`crate::RaceView::viewport_count`] of one) this is
     /// not the call to make: use [`Scene::render`], which is what keeps a race
     /// without a split exactly as it was.
-    #[allow(clippy::too_many_arguments)]
     pub fn render_viewports(
         &self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        view: &wgpu::TextureView,
+        gpu: Gpu<'_>,
         race: &Race,
         area: (f32, f32, f32, f32),
-        fov: oag_display::display::Fov,
-        cull: bool,
-        pvs_cull: bool,
-        anim_seconds: Option<f32>,
-        shadows: oag_display::display::Shadows,
-        zone_spectrum: &[f32],
+        settings: ViewSettings<'_>,
         effects: WindowEffects<'_>,
-        view_timers: &mut [Option<oag_gpu::timing::PassTimer>],
     ) -> SceneStats {
         let rects = race.view_rects(area);
         let slots: Vec<usize> = (0..rects.len()).collect();
         self.render_slots(
-            device,
-            queue,
-            view,
+            gpu,
             race,
-            &slots,
-            &rects,
-            area,
-            super::frame::ViewSettings {
-                fov,
-                cull,
-                pvs_cull,
-                anim_seconds,
-                shadows,
-                camera_jitter: effects.camera_jitter,
-                zone_spectrum,
-                portal: None,
+            Cut {
+                slots: &slots,
+                rects: &rects,
+                with_frame: true,
             },
-            false,
-            0,
-            true,
+            Placement {
+                window: 0,
+                area,
+                shared: false,
+            },
+            settings,
             effects,
-            view_timers,
         )
     }
 
@@ -266,29 +275,18 @@ impl Scene {
     /// `mapped` tier's depth map is fitted on the craft each view follows, so every window
     /// still redraws that one. The caller says it: `false` for the first window that draws a
     /// frame (window 1 can draw nothing, and then window 2 is the first).
-    #[allow(clippy::too_many_arguments)]
     pub fn render_window(
         &self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        encoder: &mut wgpu::CommandEncoder,
-        view: &wgpu::TextureView,
+        recording: Encoding<'_>,
         race: &Race,
-        window: usize,
-        area: (f32, f32, f32, f32),
-        fov: oag_display::display::Fov,
-        cull: bool,
-        pvs_cull: bool,
-        anim_seconds: Option<f32>,
-        shadows: oag_display::display::Shadows,
-        zone_spectrum: &[f32],
-        shared: bool,
-        effects: WindowEffects<'_>,
-        view_timers: &mut [Option<oag_gpu::timing::PassTimer>],
+        place: Placement,
+        settings: ViewSettings<'_>,
+        mut effects: WindowEffects<'_>,
     ) -> SceneStats {
-        match race.window_drawn(window).as_slice() {
+        match race.window_drawn(place.window).as_slice() {
             [] => SceneStats::default(),
             &[slot] => {
+                let view_timers = std::mem::take(&mut effects.view_timers);
                 let timer = view_timers.first_mut().and_then(Option::as_mut);
                 let effects = WindowEffects {
                     timestamps: effects.timestamps.or_else(|| {
@@ -298,22 +296,16 @@ impl Scene {
                     }),
                     ..effects
                 };
+                let Encoding { gpu, encoder } = recording;
                 let stats = self.render_view(
-                    device,
-                    queue,
-                    encoder,
-                    view,
+                    Encoding {
+                        gpu,
+                        encoder: &mut *encoder,
+                    },
                     race,
-                    window,
                     slot,
-                    area,
-                    fov,
-                    cull,
-                    pvs_cull,
-                    anim_seconds,
-                    shadows,
-                    zone_spectrum,
-                    shared,
+                    place,
+                    settings,
                     effects,
                 );
                 if let Some(timer) = timer {
@@ -321,23 +313,7 @@ impl Scene {
                 }
                 stats
             }
-            _ => self.render_window_views(
-                device,
-                queue,
-                view,
-                race,
-                window,
-                area,
-                fov,
-                cull,
-                pvs_cull,
-                anim_seconds,
-                shadows,
-                zone_spectrum,
-                shared,
-                effects,
-                view_timers,
-            ),
+            _ => self.render_window_views(recording.gpu, race, place, settings, effects),
         }
     }
 
@@ -347,84 +323,61 @@ impl Scene {
     /// [`Scene::render_viewports`] - it submits its own command buffers, so the caller's
     /// encoder goes after it - for the slots the window holds instead of `0..n`. A window
     /// of one seat is [`Scene::render_view`] instead.
-    #[allow(clippy::too_many_arguments)]
     pub fn render_window_views(
         &self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        view: &wgpu::TextureView,
+        gpu: Gpu<'_>,
         race: &Race,
-        window: usize,
-        area: (f32, f32, f32, f32),
-        fov: oag_display::display::Fov,
-        cull: bool,
-        pvs_cull: bool,
-        anim_seconds: Option<f32>,
-        shadows: oag_display::display::Shadows,
-        zone_spectrum: &[f32],
-        shared: bool,
+        place: Placement,
+        settings: ViewSettings<'_>,
         effects: WindowEffects<'_>,
-        view_timers: &mut [Option<oag_gpu::timing::PassTimer>],
     ) -> SceneStats {
-        let slots = race.window_drawn(window);
-        let rects = race.window_rects(window, area);
+        let slots = race.window_drawn(place.window);
+        let rects = race.window_rects(place.window, place.area);
         self.render_slots(
-            device,
-            queue,
-            view,
+            gpu,
             race,
-            &slots,
-            &rects,
-            area,
-            super::frame::ViewSettings {
-                fov,
-                cull,
-                pvs_cull,
-                anim_seconds,
-                shadows,
-                camera_jitter: effects.camera_jitter,
-                zone_spectrum,
-                portal: None,
+            Cut {
+                slots: &slots,
+                rects: &rects,
+                with_frame: false,
             },
-            shared,
-            window,
-            false,
+            place,
+            settings,
             effects,
-            view_timers,
         )
     }
 
-    /// `slots[i]`'s view drawn into `rects[i]` of `area`, then the post chains once per view: what [`Scene::render_viewports`] and [`Scene::render_window_views`] are.
-    /// `with_frame` lets the commands wait for the frame's own submission; a window's may not,
-    /// since the caller submits what follows them on its own.
-    #[allow(clippy::too_many_arguments)]
+    /// `cut.slots[i]`'s view drawn into `cut.rects[i]` of `place.area`, then the post chains once per view: what [`Scene::render_viewports`] and [`Scene::render_window_views`] are.
+    /// `cut.with_frame` lets the commands wait for the frame's own submission; a window's may
+    /// not, since the caller submits what follows them on its own.
     fn render_slots(
         &self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        view: &wgpu::TextureView,
+        gpu: Gpu<'_>,
         race: &Race,
-        slots: &[usize],
-        rects: &[(f32, f32, f32, f32)],
-        area: (f32, f32, f32, f32),
-        settings: super::frame::ViewSettings<'_>,
-        shared: bool,
-        window: usize,
-        with_frame: bool,
-        effects: WindowEffects<'_>,
-        view_timers: &mut [Option<oag_gpu::timing::PassTimer>],
+        cut: Cut<'_>,
+        place: Placement,
+        settings: ViewSettings<'_>,
+        mut effects: WindowEffects<'_>,
     ) -> SceneStats {
+        let Gpu {
+            device,
+            queue,
+            view,
+        } = gpu;
+        let Cut {
+            slots,
+            rects,
+            with_frame,
+        } = cut;
+        let Placement {
+            window,
+            area,
+            shared,
+        } = place;
+        let view_timers = std::mem::take(&mut effects.view_timers);
         let mut stats = SceneStats::default();
         self.reuse_frame_work.set(shared);
-        let super::frame::ViewSettings {
-            fov,
-            cull,
-            pvs_cull,
-            anim_seconds,
-            shadows,
-            zone_spectrum,
-            ..
-        } = settings;
+        let camera_jitter = settings.camera_jitter;
         if !shared {
             let views: Vec<_> = slots.iter().copied().zip(rects.iter().copied()).collect();
             self.draw_portal_view(device, queue, race, &views, &settings);
@@ -433,7 +386,7 @@ impl Scene {
         // gate for every view (`Scene::render` is told `Off` for each).
         self.split_blur_reads
             .set(effects.motion_blur.shutter() > 0.0);
-        self.gate_velocity(self.velocity_readers(effects.motion_blur, effects.camera_jitter));
+        self.gate_velocity(self.velocity_readers(effects.motion_blur, camera_jitter));
         // Each view jitters and records its frame in its seat's history, and the upscaler
         // resolves each view from that (`Scene::temporal`); the window's own record is not
         // one of them, so it is cleared.
@@ -472,26 +425,25 @@ impl Scene {
                 let timer = view_timers.get_mut(index).and_then(Option::as_mut);
                 stats.add(
                     self.render(
-                        device,
-                        queue,
-                        &mut encoder,
-                        view,
+                        Encoding {
+                            gpu: Gpu {
+                                device,
+                                queue,
+                                view,
+                            },
+                            encoder: &mut encoder,
+                        },
                         race,
                         rect,
-                        fov,
-                        cull,
-                        pvs_cull,
-                        anim_seconds,
-                        // The blur runs after the last view: `Scene::blur_split_views`.
-                        oag_display::display::MotionBlur::Off,
-                        shadows,
-                        effects.camera_jitter,
-                        zone_spectrum,
-                        timer
-                            .as_deref()
-                            .and_then(oag_gpu::timing::PassTimer::writes),
-                        None,
-                        None,
+                        settings,
+                        WindowEffects {
+                            // The blur runs after the last view: `Scene::blur_split_views`.
+                            motion_blur: oag_display::display::MotionBlur::Off,
+                            timestamps: timer
+                                .as_deref()
+                                .and_then(oag_gpu::timing::PassTimer::writes),
+                            ..Default::default()
+                        },
                     ),
                 );
                 if let Some(timer) = timer {

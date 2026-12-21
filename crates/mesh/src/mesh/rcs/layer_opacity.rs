@@ -20,11 +20,12 @@
 //! Only this shader name is admitted, and only a material whose curve carries the `Constant1`
 //! channel: `Constant1` means other things in other programs.
 
+use crate::mesh::material::{Material, Surface, encode};
 use std::sync::Arc;
 
 use oag_rcs::rcsmodel;
 
-use crate::mesh::{ANIM_TRACK_LIMIT, AnimTrack, Emissive, PROGRAM_LAYER_OPACITY, slots};
+use crate::mesh::{ANIM_TRACK_LIMIT, AnimTrack, Emissive, slots};
 
 use super::Report;
 use super::curve_track::ParamCurveTrack;
@@ -67,13 +68,9 @@ pub(super) fn layer_opacity(
                     material, blob, OPACITY,
                 )));
                 #[allow(clippy::cast_precision_loss)]
-                table.push(Emissive {
-                    tint: [0.0; 3],
-                    offset: 0.0,
-                    scale: 1.0,
-                    rate: 0.0,
-                    program: [PROGRAM_LAYER_OPACITY, tracks.len() as f32],
-                });
+                table.push(encode::row(&Material::of(Surface::LayerOpacity {
+                    curve: tracks.len() as f32,
+                })));
                 *word |= u32::try_from(table.len()).unwrap_or(0) << slots::MATERIAL_SHIFT;
             })
         });

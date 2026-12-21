@@ -35,14 +35,13 @@
 //! the units' gamma nibbles; the colour tap is decoded as every colour tap on this path is
 //! (chosen, not measured).
 
+use crate::mesh::material::{Material, Surface, encode};
 use std::sync::Arc;
 
 use oag_rcs::rcsmaterial::{self, fragment::Program};
 use oag_rcs::rcsmodel;
 
-use crate::mesh::{
-    Emissive, ModelTexture, PROGRAM_ELECTRICITY, PROGRAM_ELECTRICITY_AUDIO, TextureSlots, slots,
-};
+use crate::mesh::{Emissive, ModelTexture, TextureSlots, slots};
 
 use super::emissive::EMISSIVE_LIMIT;
 use super::skin::decode_texture;
@@ -103,24 +102,20 @@ fn entries(parameters: &[rcsmodel::material::Parameter]) -> Option<[Emissive; 2]
     };
     let colour = parameters.iter().find(|p| p.hash == COLOUR)?.value;
     Some([
-        Emissive {
-            tint: [colour[0], colour[1], colour[2]],
-            offset: value(MASTER_VOLUME)?,
-            scale: MINE_TEMPO,
-            rate: 0.0,
-            program: [PROGRAM_ELECTRICITY, value(POWER)?],
-        },
-        Emissive {
+        encode::row(&Material::of(Surface::Electricity {
+            colour: [colour[0], colour[1], colour[2]],
+            volume: value(MASTER_VOLUME)?,
+            tempo: MINE_TEMPO,
+            power: value(POWER)?,
+        })),
+        encode::row(&Material::of(Surface::ElectricityAudio {
             tint: [
                 value(PITCH_VOLUME)?,
                 value(BASS_HIT).unwrap_or(0.0),
                 value(TREBLE_HIT).unwrap_or(0.0),
             ],
-            offset: value(PITCH_OFFSET)?,
-            scale: 0.0,
-            rate: 0.0,
-            program: [PROGRAM_ELECTRICITY_AUDIO, 0.0],
-        },
+            pitch_offset: value(PITCH_OFFSET)?,
+        })),
     ])
 }
 
@@ -130,7 +125,7 @@ pub(super) fn is_bound(roles: u32, table: &[Emissive]) -> bool {
     slots::material_index(roles)
         .checked_sub(1)
         .and_then(|i| table.get(i as usize))
-        .is_some_and(|entry| entry.program[0] == PROGRAM_ELECTRICITY)
+        .is_some_and(|entry| encode::is_program(entry, encode::Program::Electricity))
 }
 
 /// The vertex inputs of an electricity chunk in the pairs the shader reads: the diffuse pair is

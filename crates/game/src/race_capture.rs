@@ -837,6 +837,11 @@ pub fn capture(
         Some(framebuffer) => framebuffer.view().clone(),
         None => surface.clone(),
     };
+    let gpu = oag_raceplay::Gpu {
+        device: &device,
+        queue: &queue,
+        view: &view,
+    };
 
     // Texture copies want rows aligned to 256 bytes unless
     // `UNRESTRICTED_BYTES_PER_ROW` is enabled, so the readback buffer may be
@@ -934,6 +939,16 @@ pub fn capture(
         && !finished_early
     {
         let spectrum = spectrum::zone_spectrum(options, audio);
+        let settings = oag_raceplay::ViewSettings {
+            fov: options.fov,
+            cull: options.frustum_culling,
+            pvs_cull: options.pvs_culling,
+            anim_seconds: options.anim_seconds,
+            shadows: options.shadows,
+            camera_jitter,
+            zone_spectrum: &spectrum,
+            portal: None,
+        };
         if race.windowed() {
             // Each window of a multi-window race keeps a camera history of its own, so each is
             // primed with its own view at the tick-before-last pose.
@@ -946,26 +961,21 @@ pub fn capture(
                     label: Some("race capture window primer"),
                 });
                 scene.render_window(
-                    &device,
-                    &queue,
-                    &mut primer,
-                    &view,
+                    oag_raceplay::Encoding {
+                        gpu,
+                        encoder: &mut primer,
+                    },
                     &race,
-                    index,
-                    viewport,
-                    options.fov,
-                    options.frustum_culling,
-                    options.pvs_culling,
-                    options.anim_seconds,
-                    options.shadows,
-                    &spectrum,
-                    shared,
+                    oag_raceplay::Placement {
+                        window: index,
+                        area: viewport,
+                        shared,
+                    },
+                    settings,
                     oag_raceplay::WindowEffects {
                         motion_blur: options.motion_blur,
-                        camera_jitter,
                         ..Default::default()
                     },
-                    &mut [],
                 );
                 shared = true;
                 queue.submit(Some(primer.finish()));
@@ -979,49 +989,38 @@ pub fn capture(
                 // A split primes every view's own camera history (it submits its own buffers;
                 // `primer` stays empty).
                 scene.render_viewports(
-                    &device,
-                    &queue,
-                    &view,
+                    gpu,
                     &race,
                     viewport,
-                    options.fov,
-                    options.frustum_culling,
-                    options.pvs_culling,
-                    options.anim_seconds,
-                    options.shadows,
-                    &spectrum,
+                    settings,
                     oag_raceplay::WindowEffects {
                         motion_blur: options.motion_blur,
-                        camera_jitter,
                         ..Default::default()
                     },
-                    &mut [],
                 );
             } else {
                 scene.render(
-                    &device,
-                    &queue,
-                    &mut primer,
-                    &view,
+                    oag_raceplay::Encoding {
+                        gpu: oag_raceplay::Gpu {
+                            device: &device,
+                            queue: &queue,
+                            view: &view,
+                        },
+                        encoder: &mut primer,
+                    },
                     &race,
                     viewport,
-                    options.fov,
-                    options.frustum_culling,
-                    options.pvs_culling,
-                    options.anim_seconds,
-                    options.motion_blur,
-                    options.shadows,
-                    camera_jitter,
-                    &spectrum,
-                    // **No timestamps on any capture path**, deliberately: this
-                    // project compares captures byte for byte, and a measurement is
-                    // the input a resolution controller would eventually act on. See
-                    // `oag_gpu::timing::PassTimer` and `perf.rs`'s own argument for
-                    // why the overlay is window-only. All three pairs: the scene
-                    // pass's, the motion-blur chain's, and the HD/Fury bloom chain's.
-                    None,
-                    None,
-                    None,
+                    settings,
+                    oag_raceplay::WindowEffects {
+                        motion_blur: options.motion_blur,
+                        // **No timestamps on any capture path**, deliberately: this
+                        // project compares captures byte for byte, and a measurement is
+                        // the input a resolution controller would eventually act on. See
+                        // `oag_gpu::timing::PassTimer` and `perf.rs`'s own argument for
+                        // why the overlay is window-only. All three pairs: the scene
+                        // pass's, the motion-blur chain's, and the HD/Fury bloom chain's.
+                        ..Default::default()
+                    },
                 );
             }
             queue.submit(Some(primer.finish()));
@@ -1089,6 +1088,16 @@ pub fn capture(
         scene.rebind_zone_art(&device, &queue);
     }
     let spectrum = spectrum::feed(options, audio, &scene);
+    let settings = oag_raceplay::ViewSettings {
+        fov: options.fov,
+        cull: options.frustum_culling,
+        pvs_cull: options.pvs_culling,
+        anim_seconds: options.anim_seconds,
+        shadows: options.shadows,
+        camera_jitter,
+        zone_spectrum: &spectrum,
+        portal: None,
+    };
     // The captured frame alone at `--draw-alpha`, default 1.0.
     race.set_draw_alpha(options.draw_alpha);
     oag_gpu::perfprobe::reset();
@@ -1141,76 +1150,60 @@ pub fn capture(
                 continue;
             }
             let stats = scene.render_window(
-                &device,
-                &queue,
-                &mut encoder,
-                &view,
+                oag_raceplay::Encoding {
+                    gpu,
+                    encoder: &mut encoder,
+                },
                 &race,
-                index,
-                viewport,
-                options.fov,
-                options.frustum_culling,
-                options.pvs_culling,
-                options.anim_seconds,
-                options.shadows,
-                &spectrum,
-                shared_work,
+                oag_raceplay::Placement {
+                    window: index,
+                    area: viewport,
+                    shared: shared_work,
+                },
+                settings,
                 // Honoured per window, as the single frame's is: each window's history was
                 // primed above, so the smear a player sees is the one the PNG shows.
                 oag_raceplay::WindowEffects {
                     motion_blur: options.motion_blur,
-                    camera_jitter,
                     ..Default::default()
                 },
-                &mut [],
             );
             shared_work = true;
             stats
         } else if race.view_state().viewport_count() > 1 {
             scene.render_viewports(
-                &device,
-                &queue,
-                &view,
+                gpu,
                 &race,
                 viewport,
-                options.fov,
-                options.frustum_culling,
-                options.pvs_culling,
-                options.anim_seconds,
-                options.shadows,
-                &spectrum,
+                settings,
                 // The blur per view, as the primer above set it up.
                 oag_raceplay::WindowEffects {
                     motion_blur: options.motion_blur,
-                    camera_jitter,
                     ..Default::default()
                 },
-                &mut [],
             )
         } else {
             scene.render(
-                &device,
-                &queue,
-                &mut encoder,
-                &view,
+                oag_raceplay::Encoding {
+                    gpu: oag_raceplay::Gpu {
+                        device: &device,
+                        queue: &queue,
+                        view: &view,
+                    },
+                    encoder: &mut encoder,
+                },
                 &race,
                 viewport,
-                options.fov,
-                options.frustum_culling,
-                options.pvs_culling,
-                options.anim_seconds,
-                // Honoured, and honest since the primer render above exists: with the
-                // setting on, this render is the second of two distinct cameras, so
-                // the smear a player sees is the smear the PNG shows. Off, the pass
-                // never observed a previous camera and encodes nothing.
-                options.motion_blur,
-                options.shadows,
-                camera_jitter,
-                &spectrum,
-                // Untimed, as the primer above is and for the same reason.
-                None,
-                None,
-                None,
+                settings,
+                oag_raceplay::WindowEffects {
+                    // Honoured, and honest since the primer render above exists: with the
+                    // setting on, this render is the second of two distinct cameras, so
+                    // the smear a player sees is the smear the PNG shows. Off, the pass
+                    // never observed a previous camera and encodes nothing.
+                    motion_blur: options.motion_blur,
+                    // Untimed, as the primer above is and for the same reason.
+                    ..Default::default()
+                },
             )
         };
         oag_gpu::perfprobe::report_frame(race.core.sim.world.tick);

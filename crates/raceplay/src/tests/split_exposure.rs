@@ -89,19 +89,24 @@ fn draw_split(
     target: &wgpu::Texture,
 ) {
     scene.render_viewports(
-        device,
-        queue,
-        &target.create_view(&Default::default()),
+        Gpu {
+            device,
+            queue,
+            view: &target.create_view(&Default::default()),
+        },
         race,
         AREA,
-        Fov::AUTHORED,
-        true,
-        true,
-        None,
-        Shadows::Off,
-        &[],
+        ViewSettings {
+            fov: Fov::AUTHORED,
+            cull: true,
+            pvs_cull: true,
+            anim_seconds: None,
+            shadows: Shadows::Off,
+            camera_jitter: None,
+            zone_spectrum: &[],
+            portal: None,
+        },
         WindowEffects::default(),
-        &mut [],
     );
 }
 
@@ -162,23 +167,30 @@ fn a_single_view_frame_resolves_through_its_chain() {
         let target = target(&device);
         let mut encoder = device.create_command_encoder(&Default::default());
         scene.render(
-            &device,
-            &queue,
-            &mut encoder,
-            &target.create_view(&Default::default()),
+            Encoding {
+                gpu: Gpu {
+                    device: &device,
+                    queue: &queue,
+                    view: &target.create_view(&Default::default()),
+                },
+                encoder: &mut encoder,
+            },
             &race,
             AREA,
-            Fov::AUTHORED,
-            true,
-            true,
-            None,
-            MotionBlur::Off,
-            Shadows::Off,
-            None,
-            &[],
-            None,
-            None,
-            None,
+            ViewSettings {
+                fov: Fov::AUTHORED,
+                cull: true,
+                pvs_cull: true,
+                anim_seconds: None,
+                shadows: Shadows::Off,
+                camera_jitter: None,
+                zone_spectrum: &[],
+                portal: None,
+            },
+            WindowEffects {
+                motion_blur: MotionBlur::Off,
+                ..Default::default()
+            },
         );
         queue.submit(Some(encoder.finish()));
         assert!(
@@ -205,23 +217,30 @@ fn a_single_view_frame_forgets_the_seats_adaptation() {
         assert_eq!(race.set_viewport_count(1), 1);
         let mut encoder = device.create_command_encoder(&Default::default());
         scene.render(
-            &device,
-            &queue,
-            &mut encoder,
-            &target.create_view(&Default::default()),
+            Encoding {
+                gpu: Gpu {
+                    device: &device,
+                    queue: &queue,
+                    view: &target.create_view(&Default::default()),
+                },
+                encoder: &mut encoder,
+            },
             &race,
             AREA,
-            Fov::AUTHORED,
-            true,
-            true,
-            None,
-            MotionBlur::Off,
-            Shadows::Off,
-            None,
-            &[],
-            None,
-            None,
-            None,
+            ViewSettings {
+                fov: Fov::AUTHORED,
+                cull: true,
+                pvs_cull: true,
+                anim_seconds: None,
+                shadows: Shadows::Off,
+                camera_jitter: None,
+                zone_spectrum: &[],
+                portal: None,
+            },
+            WindowEffects {
+                motion_blur: MotionBlur::Off,
+                ..Default::default()
+            },
         );
         queue.submit(Some(encoder.finish()));
         assert_eq!(scene.split_exposure_seats(), 0, "{chain:?}");

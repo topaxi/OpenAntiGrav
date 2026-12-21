@@ -28,6 +28,7 @@
 //! sky paraboloid. Under `off` every
 //! family keeps the reading it had before the taps were drawn.
 
+use crate::mesh::material::{Material, Surface, encode};
 use oag_display::display::Water;
 use oag_rcs::rcsmaterial::fragment::Program;
 use oag_rcs::{rcsmaterial, rcsmodel};
@@ -36,7 +37,7 @@ use crate::mesh::{ModelTexture, Texels};
 
 use super::skin::decode_texture;
 use super::{Report, TextureSlots, Textures};
-use crate::mesh::{Emissive, PROGRAM_WATER, TangentFrame, slots};
+use crate::mesh::{Emissive, TangentFrame, slots};
 
 use super::emissive::EMISSIVE_LIMIT;
 
@@ -81,10 +82,6 @@ pub(super) fn is_water(declared: &rcsmaterial::Declared, program: &Program) -> b
 /// `~crc32("constantAmbientColour")`, which only the lit-vertex-colour variant
 /// declares.
 const CONSTANT_AMBIENT: u32 = rcsmaterial::CONSTANT_AMBIENT;
-
-/// The `rate` that marks a glow-table entry as `water_test_2`'s rather than the
-/// ice pool's: no glow entry scrolls at 2.0 (`mesh::Emissive::rate` is 0 or 1).
-pub(crate) const WATER_FLAG: f32 = 2.0;
 
 /// Whether `law` is drawn **on a title other than its own** yet: the WATER row offers a
 /// value only while this holds (`docs/rendering/water.md`, "Open"). A law is always drawn on
@@ -472,12 +469,13 @@ fn entries(
     lightmapped: bool,
 ) -> Option<Vec<Emissive>> {
     let rgb = |v: [f32; 4]| [v[0], v[1], v[2]];
-    let header = |tint: [f32; 3], offset: f32, scale: f32| Emissive {
-        tint,
-        offset,
-        scale,
-        rate: 0.0,
-        program: [PROGRAM_WATER, family.kind()],
+    let header = |tint: [f32; 3], offset: f32, scale: f32| {
+        encode::row(&Material::of(Surface::Water {
+            tint,
+            reflection: offset,
+            power: scale,
+            kind: family.kind(),
+        }))
     };
     match family {
         Family::Sea | Family::Sky => {
@@ -514,12 +512,12 @@ fn entries(
                 Family::Glint => f32::from(u8::from(!lightmapped)),
                 _ => 1.0,
             };
-            let row = |tint: [f32; 3]| Emissive {
-                tint,
-                offset: 0.0,
-                scale: 0.0,
-                rate: 0.0,
-                program: [0.0; 2],
+            let row = |tint: [f32; 3]| {
+                encode::row(&Material::of(Surface::Constants {
+                    tint,
+                    offset: 0.0,
+                    scale: 0.0,
+                }))
             };
             Some(vec![
                 header([a.weight, b.weight, c.weight], reflection, 0.0),
@@ -543,19 +541,19 @@ pub(crate) fn sea_block(
     specular: [f32; 3],
     taps: [&Tap; 2],
 ) -> Vec<Emissive> {
-    let head = Emissive {
+    let head = encode::row(&Material::of(Surface::Water {
         tint: colour,
-        offset: reflection,
-        scale: power,
-        rate: 0.0,
-        program: [PROGRAM_WATER, kind],
-    };
-    let tap = |tap: &Tap, program: [f32; 2]| Emissive {
-        tint: [tap.scale[0], tap.scale[1], tap.scroll[0]],
-        offset: tap.scroll[1],
-        scale: tap.weight,
-        rate: 0.0,
-        program,
+        reflection,
+        power,
+        kind,
+    }));
+    let tap = |tap: &Tap, specular: [f32; 2]| {
+        encode::row(&Material::of(Surface::WaterTap {
+            scale: tap.scale,
+            scroll: tap.scroll,
+            weight: tap.weight,
+            specular,
+        }))
     };
     vec![
         head,
@@ -717,10 +715,7 @@ pub(super) fn water(
                 continue;
             };
             let held = slots::material_index(*word) as usize;
-            let glow = held != 0
-                && table
-                    .get(held - 1)
-                    .is_some_and(|entry| entry.program[0] == 0.0 && entry.rate <= 1.0);
+            let glow = held != 0 && table.get(held - 1).is_some_and(encode::is_glow_layer);
             let index = (held == 0 || glow).then(|| lay(table, &block)).flatten();
             let Some(index) = index else {
                 super::census::claim(slot, "water", super::census::Outcome::NotDrawn);
@@ -759,15 +754,10 @@ pub(super) fn water(
             // the authored teal. The ambient is the scene's own (`0.4` in the
             // capture, the circuit's `Constant ambient colour`): the material
             // authors no `constantAmbientColour`. The shader branch is
-            // `slots::ICE` with [`WATER_FLAG`] in the entry's rate.
+            // `slots::ICE` with the water rate code (`mesh::material::encode`) in the entry's rate.
             if let Some(word) = packed.get_mut(slot) {
-                let layer = Emissive {
-                    tint: [0.0; 3],
-                    offset: 0.0,
-                    scale: 0.0,
-                    rate: WATER_FLAG,
-                    program: [0.0; 2],
-                };
+                let looks = Material::of(Surface::WaterFlag);
+                let layer = encode::row(&looks);
                 let index = table.iter().position(|seen| *seen == layer).or_else(|| {
                     (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
                         table.push(layer);
@@ -776,7 +766,7 @@ pub(super) fn water(
                 });
                 if let Some(index) = index {
                     *word &= slots::ROLE_MASK & !slots::ADD_SECOND;
-                    *word |= slots::ICE;
+                    *word |= encode::roles(&looks);
                     *word |= u32::try_from(index + 1).unwrap_or(0) << slots::MATERIAL_SHIFT;
                 }
             }
@@ -793,6 +783,7 @@ pub(super) fn water(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mesh::PROGRAM_WATER;
 
     /// The sea's first tap scrolls `u` by `0.05` per second and leaves `v`: dropping the
     /// rate, or scrolling `v`, moves this point.

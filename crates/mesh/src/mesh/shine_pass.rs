@@ -4,7 +4,8 @@
 //! pure mesh analysis, so the loader that builds a race's hulls (`oag-livery`)
 //! reaches it without depending on the renderer.
 
-use super::{Emissive, Model, TextureSlots};
+use super::{Model, TextureSlots};
+use crate::mesh::material::{Material, Surface, encode};
 
 /// The extra pass's model for `hull`: only its [`Model::shine_draws`], on the
 /// hull's own vertices and indices, unlit and white, through the second
@@ -83,13 +84,7 @@ pub fn mask(model: &mut Model, lightmaps: TextureSlots) {
     if !model.draws.iter().any(|d| masked(d.texture)) {
         return;
     }
-    model.emissive = vec![Emissive {
-        tint: [1.0; 3],
-        offset: 0.0,
-        scale: 1.0,
-        rate: 0.0,
-        program: [super::PROGRAM_SHINE_MASK, 0.0],
-    }];
+    model.emissive = vec![encode::row(&Material::of(Surface::ShineMask))];
     let packed = super::slots::DEFAULT | (1 << super::slots::MATERIAL_SHIFT);
     for draw in model.draws.iter().filter(|d| masked(d.texture)) {
         for &index in &model.indices[draw.range.start as usize..draw.range.end as usize] {

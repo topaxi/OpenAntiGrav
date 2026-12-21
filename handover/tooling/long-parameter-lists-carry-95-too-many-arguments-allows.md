@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-11-02
-summary: "95 allow(clippy::too_many_arguments) sites, 36 in raceplay and 25 in game; render_view takes 17 parameters with four bools"
+updated: 2026-12-20
+summary: "166 too_many_arguments exemptions left (`just check-too-many-args`); the scene render chain is done; next RaceStage::warm_up"
 size: L (35)
 difficulty: medium (35)
 kind: debt
@@ -34,10 +34,22 @@ catch two swapped `bool`s; the same parameter group is re-decided in each functi
 
 ## Next Steps
 
-1. Introduce a `ViewParams` struct (settings) and a `Gpu<'a>` borrow struct for the three handles in
-   `scene/viewports.rs`; turn the bools into named fields. One crate per lane, `raceplay` first.
-2. Delete each `allow` as its signature falls under 8 arguments; `just lint` fails if one is left
-   dead (`allow` stays legal), so also `rg` the count before and after.
+1. ~~`scene/viewports.rs`~~ (2026-12-20): `render_view`, `render_viewports`, `render_window`,
+   `render_window_views` and `render_slots` take `Gpu` (device, queue, target), `Encoding` (a `Gpu`
+   and the caller's encoder), `Placement` (window, area, shared), `ViewSettings` (`scene/frame.rs`,
+   now public, with `camera_jitter` kept only there) and `WindowEffects` (which now also carries
+   `view_timers`). `RaceStage::render_window` followed. 169 exemptions remain in 109 files
+   (`just check-too-many-args`); the next group is `Scene::render` itself (17 parameters, the
+   same `ViewSettings` fits its first seven) and `RaceStage::render`.
+   Then `Scene::render`, `Scene::finish_view` and `RaceStage::render` (2026-12-20, `scene-params`):
+   `Scene::render` and `RaceStage::render` take `Encoding`, the viewport, `ViewSettings` and
+   `WindowEffects` (its `motion_blur` and three timestamp pairs); `RaceStage::render_window` takes
+   `Encoding` too; `finish_view` takes the `OverScene` the flare passes already used. 166 exemptions
+   remain in 109 files. The next group: `RaceStage::warm_up` (9 parameters: it would take a
+   `ViewSettings` its callers in `race_build.rs`, `race_again.rs` and `replays.rs` build), then
+   `scene/split_record.rs` (3), `scene/behind_glass.rs` (3) and `scene/weapon_models.rs` (4).
+2. Delete each `allow` as its signature falls under 8 arguments (`self` counts); the ratchet fails
+   on slack, so lower its row in `scripts/check-too-many-args.py` in the same change.
 
 Verify: `just lint`, `just gate-affected`, and the render ground-truth tests of the touched crate.
 The numbers must be bit-identical: this is a signature change only.

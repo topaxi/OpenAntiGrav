@@ -52,6 +52,7 @@
 use oag_gpu::split_finish::Closed;
 use oag_gpu::writes::Log;
 
+use super::lens_flare::OverScene;
 use super::record::{Recorder, ViewPass};
 use super::viewports::Layer;
 use super::*;
@@ -433,10 +434,12 @@ impl Scene {
             None => gpu.queue,
         };
         let (hd_bloom_encoded, blur_encoded) = self.finish_view(
-            gpu.device,
-            writes,
-            &mut post,
-            gpu.view,
+            &mut OverScene {
+                device: gpu.device,
+                queue: writes,
+                encoder: &mut post,
+                view: gpu.view,
+            },
             race,
             rect,
             (oag_display::display::MotionBlur::Off, Mat4::IDENTITY),
@@ -535,14 +538,6 @@ impl Scene {
             Layer::Next
         });
     }
-}
-
-/// The device, the queue and the target every view of a frame draws with.
-#[derive(Clone, Copy)]
-struct Gpu<'a> {
-    device: &'a wgpu::Device,
-    queue: &'a wgpu::Queue,
-    view: &'a wgpu::TextureView,
 }
 
 /// A view's scene-pass timestamps, a clone of its timer's query set and the two indices: held

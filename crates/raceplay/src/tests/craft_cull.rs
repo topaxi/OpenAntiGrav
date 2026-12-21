@@ -41,23 +41,30 @@ fn triangles(cull: bool, offset: Vec3) -> u32 {
     race.core.sim.world.ships[1].physics.body.position = origin + offset;
     let mut encoder = device.create_command_encoder(&Default::default());
     let stats = scene.render(
-        &device,
-        &queue,
-        &mut encoder,
-        &view,
+        Encoding {
+            gpu: Gpu {
+                device: &device,
+                queue: &queue,
+                view: &view,
+            },
+            encoder: &mut encoder,
+        },
         &race,
         (0.0, 0.0, 64.0, 64.0),
-        Fov::AUTHORED,
-        cull,
-        true,
-        None,
-        MotionBlur::Off,
-        Shadows::Off,
-        None,
-        &[],
-        None,
-        None,
-        None,
+        ViewSettings {
+            fov: Fov::AUTHORED,
+            cull,
+            pvs_cull: true,
+            anim_seconds: None,
+            shadows: Shadows::Off,
+            camera_jitter: None,
+            zone_spectrum: &[],
+            portal: None,
+        },
+        WindowEffects {
+            motion_blur: MotionBlur::Off,
+            ..Default::default()
+        },
     );
     queue.submit([encoder.finish()]);
     stats.triangles

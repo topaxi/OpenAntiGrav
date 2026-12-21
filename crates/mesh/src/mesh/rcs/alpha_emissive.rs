@@ -43,15 +43,13 @@
 //! "The specular map of `dn_diffuse_specular_emiss`"). `OAG_SPECULAR_PICTURE_OFF=1` leaves the
 //! map unbound.
 
+use crate::mesh::material::{Material, Surface, encode};
 use oag_rcs::rcsmaterial::{self, fragment::Program};
 use oag_rcs::rcsmodel;
 
 use std::sync::Arc;
 
-use crate::mesh::{
-    ALPHA_EMISSIVE_SPECULAR_MAP, Emissive, ModelTexture, PROGRAM_PICTURE_ALPHA_EMISSIVE,
-    TextureSlots, slots,
-};
+use crate::mesh::{Emissive, ModelTexture, TextureSlots, slots};
 
 use super::emissive::EMISSIVE_LIMIT;
 use super::skin::{Pick, decode_texture};
@@ -118,7 +116,7 @@ pub(super) fn alpha_emissive(
         let held = slots::material_index(*word) as usize;
         let generic = held == 0
             || (*word & slots::ADD_SECOND != 0
-                && table.get(held - 1).is_some_and(|e| e.program == [0.0; 2]));
+                && table.get(held - 1).is_some_and(encode::has_no_program));
         if !generic {
             super::census::claim(slot, "alpha_emissive", super::census::Outcome::NotDrawn);
             report.alpha_emissive_unread += 1;
@@ -139,20 +137,10 @@ pub(super) fn alpha_emissive(
                 })
                 .clone()
         });
-        let layer = Emissive {
+        let layer = encode::row(&Material::of(Surface::PictureAlphaEmissive {
             tint: [value.value[0], value.value[1], value.value[2]],
-            offset: 0.0,
-            scale: 1.0,
-            rate: 0.0,
-            program: [
-                PROGRAM_PICTURE_ALPHA_EMISSIVE,
-                if specular.is_some() {
-                    ALPHA_EMISSIVE_SPECULAR_MAP
-                } else {
-                    0.0
-                },
-            ],
-        };
+            specular_map: specular.is_some(),
+        }));
         let index = table.iter().position(|seen| *seen == layer).or_else(|| {
             (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
                 table.push(layer);

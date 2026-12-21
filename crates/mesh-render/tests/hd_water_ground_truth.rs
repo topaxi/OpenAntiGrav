@@ -227,6 +227,7 @@ fn reach(circuit: &str) -> Option<Reach> {
             report.variants_unshipped,
             report.variant_chunks_missed
         );
+        crate::model_digest::check(&format!("textured {path}"), &model);
         let faults = crate::track_albedo::faults(&model, true);
         assert!(
             faults.is_empty(),

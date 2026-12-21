@@ -519,7 +519,7 @@ what is left is the sheen's magnitude and colour (a missing weight on the sheen 
 the sheen is added to), not one of the three suspects.
 
 Tests: `crates/texture/tests/omega_gnf_ground_truth.rs` (the two decoders against the disc),
-`crates/mesh-render/tests/omega_panel_map_ground_truth.rs` (Sol's build: every panel vertex carries the
+`crates/mesh/tests/omega_panel_map_ground_truth.rs` (Sol's build: every panel vertex carries the
 entries with Sol's authored values, the panel map binds as a half float, the skycube carries the
 four-level map), `crates/mesh-render/tests/omega_panel_map_lit_path.rs` (a GPU pixel test that fails
 with the march, the reflection weight or the emissive dropped). HD and 2048 frames are unchanged

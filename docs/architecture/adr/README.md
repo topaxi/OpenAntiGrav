@@ -135,6 +135,8 @@ out to be wrong.
 | [0124](0124-an-address-ban-refuses-everything-and-ban-history-is-kept-for-90-days.md) | An address ban refuses everything, and ban history is kept for 90 days | **Accepted** (2026-12-17), the retention lengths **Proposed**; an `addr` ban refuses the connection, IPv6 by /64, spent lines are dropped; supersedes two clauses of ADR-0092 decision 6 |
 | [0125](0125-a-host-behind-a-router-is-reached-by-udp-hole-punching.md) | A host behind a router is reached by UDP hole punching | **Accepted** (2026-12-17); the lobby tries the way before it lists the room, each guest's is tried as they join, and only addresses the lobby has shaken hands with are handed out; builds ADR-0092's third reachability row |
 | [0126](0126-oag-mesh-splits-into-a-data-crate-and-a-gpu-crate.md) | `oag-mesh` splits into a data crate and a GPU crate | **Accepted** (2026-12-20); resolves ADR-0123's open choice 2 early: `oag-mesh` links no wgpu, `oag-mesh-render` draws |
+| [0127](0127-adr-0123-step-2a-is-accepted.md) | ADR-0123 step 2a is accepted | **Accepted** (2026-12-20); `Material` and its lowering for the HD, Pulse and Pure loaders; steps 2b, 3 and 4 stay proposed |
+| [0128](0128-adr-0123-steps-2b-3-and-4-and-model-held-materials-are-accepted.md) | ADR-0123 steps 2b, 3 and 4, and a `Model` that holds `Material`s, are accepted | **Accepted** (2026-12-20); order 2b, 3, the `Model` step, 4; steps 5 to 8 stay unaccepted |
 
 ## Format
 

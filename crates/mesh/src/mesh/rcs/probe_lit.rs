@@ -22,6 +22,7 @@
 //! (`docs/ghidra/functions/ps3-hdfury-eu/zone-hull-light.md`, "The rim term"). Zero on a
 //! material whose program has no such term.
 
+use crate::mesh::material::{Material, Reflection, Surface, encode};
 use oag_rcs::rcsmaterial::{self, Features};
 use oag_rcs::rcsmodel;
 
@@ -38,10 +39,6 @@ const FRESNEL_BASE: u32 = 0x743e_a80b;
 /// The `IBL` permutation without the craft light, the shadow map or the SPU colours:
 /// `Sun`, field 3 (`IBL`), `Spot0`, `HalfBright`, `SVC0`.
 const IBL_PASS: u32 = 0b0000_0000_0111;
-
-/// The `rate` of a glow-table entry that marks a reflective hull material. A value
-/// no other entry reaches (`0`, `1`, `2` for water, [`crate::mesh::ZONE_EXEMPT_RATE`]).
-pub use crate::mesh::REFLECTION_RATE;
 
 pub(super) fn probe_lit(
     model: &rcsmodel::Model,
@@ -105,13 +102,12 @@ pub(super) fn probe_lit(
             .then(|| material.parameters.iter().find(|p| p.hash == FRESNEL_BASE))
             .flatten()
             .map_or(0.0, |p| p.value[0]);
-        let layer = Emissive {
-            tint: [reflectivity, fresnel_base, 0.0],
-            offset: 0.0,
-            scale: 1.0,
-            rate: REFLECTION_RATE,
-            program: [0.0; 2],
-        };
+        let layer = encode::row(
+            &Material::of(Surface::Lit).reflecting(Reflection::HullProbe {
+                reflectivity,
+                fresnel_base,
+            }),
+        );
         let index = table.iter().position(|seen| *seen == layer).or_else(|| {
             (table.len() + 1 < super::EMISSIVE_LIMIT).then(|| {
                 table.push(layer);

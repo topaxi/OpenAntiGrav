@@ -185,23 +185,30 @@ fn scene_for(gpu: &Gpu, race: &Race) -> Scene {
 fn draw(gpu: &Gpu, scene: &Scene, race: &Race, view: &wgpu::TextureView) {
     let mut encoder = gpu.0.create_command_encoder(&Default::default());
     scene.render(
-        &gpu.0,
-        &gpu.1,
-        &mut encoder,
-        view,
+        Encoding {
+            gpu: crate::Gpu {
+                device: &gpu.0,
+                queue: &gpu.1,
+                view,
+            },
+            encoder: &mut encoder,
+        },
         race,
         AREA,
-        Fov::AUTHORED,
-        true,
-        true,
-        None,
-        MotionBlur::Off,
-        Shadows::Off,
-        None,
-        &[],
-        None,
-        None,
-        None,
+        ViewSettings {
+            fov: Fov::AUTHORED,
+            cull: true,
+            pvs_cull: true,
+            anim_seconds: None,
+            shadows: Shadows::Off,
+            camera_jitter: None,
+            zone_spectrum: &[],
+            portal: None,
+        },
+        WindowEffects {
+            motion_blur: MotionBlur::Off,
+            ..Default::default()
+        },
     );
     gpu.1.submit(Some(encoder.finish()));
 }
@@ -811,19 +818,24 @@ fn a_split_screen_draws_one_extra_scene_a_frame_for_all_its_seats() {
     for frame in 1..=4 {
         race.tick(&PlayerInputs::none());
         scene.render_viewports(
-            &gpu.0,
-            &gpu.1,
-            &view,
+            crate::Gpu {
+                device: &gpu.0,
+                queue: &gpu.1,
+                view: &view,
+            },
             &race,
             AREA,
-            Fov::AUTHORED,
-            true,
-            true,
-            None,
-            Shadows::Off,
-            &[],
+            ViewSettings {
+                fov: Fov::AUTHORED,
+                cull: true,
+                pvs_cull: true,
+                anim_seconds: None,
+                shadows: Shadows::Off,
+                camera_jitter: None,
+                zone_spectrum: &[],
+                portal: None,
+            },
             WindowEffects::default(),
-            &mut [],
         );
         assert_eq!(scene.frame_work().portal_views, frame);
     }

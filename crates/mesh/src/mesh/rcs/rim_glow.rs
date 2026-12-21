@@ -43,6 +43,7 @@
 //! the LeachBall's material moves its `0.9` into a model parameter and is
 //! not matched (see the page for why that copy is not the one served).
 
+use crate::mesh::material::{Material, Surface, WeaponLook, encode};
 use oag_rcs::rcsmaterial::{self, fragment};
 
 use crate::mesh::slots;
@@ -61,7 +62,7 @@ pub(super) const RIM_EDGE_ALPHA: u32 = 0x7611_a2d8;
 
 /// One program shape: what it must look like, and the bit it earns.
 struct Shape {
-    bit: u32,
+    look: WeaponLook,
     mnemonics: &'static [&'static str],
     literals: &'static [[f32; 4]],
     parameters: &'static [u32],
@@ -74,7 +75,7 @@ struct Shape {
 /// explosion ring. Not a rim program - it earns [`slots::CLOCK_SCROLL_RING`]
 /// for the `UV_offset` clock it shares with the rest of this file's shapes.
 const PLASMA_RING: Shape = Shape {
-    bit: slots::CLOCK_SCROLL_RING,
+    look: WeaponLook::PlasmaRing,
     mnemonics: &[
         "MOV", "MOV", "MOV", "MAD", "TEX", "MAD", "MAD", "MUL", "MUL", "TEX", "ADD", "MUL", "ADD",
         "MAD", "EX2", "MAD", "MUL", "MAD",
@@ -92,7 +93,7 @@ const PLASMA_RING: Shape = Shape {
 /// `hd_plasmahalo_glow.rcsmaterial`, block `@0x1960` (`DATA02`): the
 /// explosion halo. See [`PLASMA_RING`].
 const PLASMA_HALO: Shape = Shape {
-    bit: slots::CLOCK_SCROLL_HALO,
+    look: WeaponLook::PlasmaHalo,
     mnemonics: &[
         "MOV", "MOV", "MAD", "MOV", "TEX", "MUL", "MOV", "MAD", "ADD", "MAD", "MUL", "MUL", "TEX",
         "ADD", "MUL", "ADD", "MAD", "EX2", "MUL", "MOV", "MAD", "MAD",
@@ -118,7 +119,7 @@ const IBL_SCALE_POWER: u32 = 0x7480_de6d;
 /// See `docs/ghidra/functions/ps3-hdfury-eu/plasma.md`, "The blast's three
 /// programs".
 const PLASMA_SPHERE: Shape = Shape {
-    bit: slots::PLASMA_SPHERE,
+    look: WeaponLook::PlasmaSphere,
     mnemonics: &[
         "MOV", "DP3", "DIVSQ", "ADD", "MOV", "DP3", "DIVSQ", "DP3", "DIVSQ", "DP3", "DP3", "ADD",
         "MOV", "MUL", "ADD", "MOV", "MOV", "SGT", "DP3", "MOV", "MOV", "MAD", "MOV", "TEX", "LG2",
@@ -174,7 +175,7 @@ const SHOCKWAVE_SCALAR: u32 = 0x3b5f_3bd7;
 /// `hd_bombfire_glow.rcsmaterial`, block `@0x1d90` (`DATA02`): the Bomb's
 /// fireball and its white core. Earns [`slots::BOMB_FIRE`].
 const BOMB_FIRE: Shape = Shape {
-    bit: slots::BOMB_FIRE,
+    look: WeaponLook::BombFire,
     mnemonics: &[
         "MOV", "MOV", "MOV", "MOV", "DP3", "MAD", "MOV", "MAD", "DP3", "MOV", "TEX", "ADD", "DP3",
         "MUL", "MUL", "MUL", "DIVSQ", "MOV", "MUL", "ADD", "TEX", "LG2", "ADD", "RCP", "MUL",
@@ -212,7 +213,7 @@ const BOMB_FIRE: Shape = Shape {
 /// `hd_bomb_halo.rcsmaterial`, block `@0x19c0` (`DATA02`): the laid Bomb's
 /// pulsing shell, a Fresnel rim over a 4x16 ramp. Earns [`slots::BOMB_HALO`].
 const BOMB_HALO: Shape = Shape {
-    bit: slots::BOMB_HALO,
+    look: WeaponLook::BombHalo,
     mnemonics: &[
         "MOV", "DP3", "MOV", "DP3", "DP3", "MUL", "MUL", "MOV", "DIVSQ", "MOV", "MUL", "ADD",
         "TEX", "MAD", "LG2", "MUL", "MUL", "EX2", "ADD", "MUL", "MUL", "EX2", "MUL", "MOV", "MUL",
@@ -232,7 +233,7 @@ const BOMB_HALO: Shape = Shape {
 /// `hd_bombfire_shockwaves_glow.rcsmaterial`, block `@0x1950` (`DATA02`): the
 /// Bomb's shockwave rings. Earns [`slots::BOMB_SHOCK`].
 const BOMB_SHOCK: Shape = Shape {
-    bit: slots::BOMB_SHOCK,
+    look: WeaponLook::BombShock,
     mnemonics: &[
         "MOV", "MOV", "MOV", "MAD", "MUL", "TEX", "MUL", "MOV", "ADD", "MAD", "MOV", "MOV", "TEX",
         "ADD", "ADD", "TEX", "MUL", "MUL", "MUL", "MAD", "EX2", "MAD", "MAD",
@@ -252,7 +253,7 @@ const BOMB_SHOCK: Shape = Shape {
 /// program (`docs/ghidra/functions/ps3-hdfury-eu/missile-explosion.md`, "Which node draws
 /// which material"). Earns [`slots::MISSILE_CORE`].
 const MISSILE_CORE: Shape = Shape {
-    bit: slots::MISSILE_CORE,
+    look: WeaponLook::MissileCore,
     mnemonics: &[
         "MOV", "TEX", "MUL", "MUL", "MUL", "MUL", "MAD", "MAD", "EX2", "MAD",
     ],
@@ -264,7 +265,7 @@ const MISSILE_CORE: Shape = Shape {
 /// `hd_missile_explosion_lightrays_glow.rcsmaterial`, block `@0x17f0`
 /// (`DATA02`): the Missile blast's rays. Earns [`slots::MISSILE_RAYS`].
 const MISSILE_RAYS: Shape = Shape {
-    bit: slots::MISSILE_RAYS,
+    look: WeaponLook::MissileRays,
     mnemonics: &[
         "MOV", "DP3", "MOV", "DP3", "DP3", "MUL", "MUL", "DIVSQ", "ADD", "MOV", "LG2", "MUL",
         "MUL", "EX2", "MAD", "LG2", "MUL", "MOV", "EX2", "MUL", "TEX", "MAD", "EX2", "MAD", "MAD",
@@ -283,7 +284,7 @@ const MISSILE_RAYS: Shape = Shape {
 /// `hd_missile_explosion_shockwaves_glow.rcsmaterial`, block `@0x19b0`
 /// (`DATA02`): the Missile blast's rings. Earns [`slots::MISSILE_SHOCK`].
 const MISSILE_SHOCK: Shape = Shape {
-    bit: slots::MISSILE_SHOCK,
+    look: WeaponLook::MissileShock,
     mnemonics: &[
         "MOV", "MOV", "MOV", "MAD", "TEX", "MUL", "MOV", "ADD", "MUL", "MUL", "MAD", "MOV", "TEX",
         "ADD", "MOV", "ADD", "TEX", "MUL", "MUL", "MAD", "MAD", "EX2", "MAD", "MAD",
@@ -300,7 +301,7 @@ const MISSILE_SHOCK: Shape = Shape {
 
 /// `hd_leachbeam_ball_glow.rcsmaterial`, block `@0x19b0` (`DATA00`).
 const LEACH_BALL: Shape = Shape {
-    bit: slots::RIM_GLOW,
+    look: WeaponLook::RimGlow,
     mnemonics: &[
         "MOV", "MOV", "MOV", "MOV", "MAD", "MOV", "TEX", "MOV", "DP3", "MUL", "MAD", "DP3", "MUL",
         "DP3", "DIVSQ", "ADD", "MAD", "TEX", "ADD", "LG2", "MUL", "MUL", "EX2", "ADD", "RCP",
@@ -325,7 +326,7 @@ const LEACH_BALL: Shape = Shape {
 
 /// `plasmasphere_subtractive_glow.rcsmaterial`, block `@0x18d0` (`DATA02`).
 const PLASMA_HEAD: Shape = Shape {
-    bit: slots::RIM_EDGE,
+    look: WeaponLook::RimEdge,
     mnemonics: &[
         "MOV", "MOV", "DP3", "DP3", "MOV", "DP3", "MUL", "DIVSQ", "MOV", "MAD", "ADD", "TEX",
         "MOV", "MAD", "MUL", "MAD", "MOV", "TEX", "LG2", "MUL", "MUL", "MUL", "EX2", "MUL", "MAD",
@@ -384,10 +385,10 @@ pub(super) fn classify(
         if literals(declared, program) != shape.literals {
             continue;
         }
-        if shape.bit == slots::RIM_EDGE && authored_alpha != Some(1.0) {
+        if shape.look == WeaponLook::RimEdge && authored_alpha != Some(1.0) {
             continue;
         }
-        return shape.bit;
+        return encode::roles(&Material::of(Surface::Weapon(shape.look)));
     }
     0
 }
@@ -465,8 +466,9 @@ mod tests {
 
     #[test]
     fn the_two_shapes_earn_different_bits_and_neither_is_a_default_role() {
-        assert_ne!(LEACH_BALL.bit, PLASMA_HEAD.bit);
-        for bit in [LEACH_BALL.bit, PLASMA_HEAD.bit] {
+        let bits = |shape: &Shape| encode::roles(&Material::of(Surface::Weapon(shape.look)));
+        assert_ne!(bits(&LEACH_BALL), bits(&PLASMA_HEAD));
+        for bit in [bits(&LEACH_BALL), bits(&PLASMA_HEAD)] {
             assert_eq!(bit & slots::ROLE_MASK, bit, "a role bit, below the index");
             assert_eq!(bit & slots::DEFAULT, 0);
             assert_eq!(bit & slots::EMISSIVE, 0);

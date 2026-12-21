@@ -22,15 +22,13 @@
 //! Left out, named: `tunnel_fx_noalpha`'s `X` term (facing ramp times specular map), so its
 //! screen blend reduces to the add.
 
+use crate::mesh::material::{Material, Surface, encode};
 use std::sync::Arc;
 
 use oag_rcs::rcsmaterial;
 use oag_rcs::rcsmodel;
 
-use crate::mesh::{
-    ANIM_TRACK_LIMIT, AnimTrack, Emissive, PROGRAM_LIGHTMAPPED_ADD, PROGRAM_LIGHTMAPPED_KEYED,
-    PROGRAM_LIGHTMAPPED_SCROLL, TextureSlots, slots,
-};
+use crate::mesh::{ANIM_TRACK_LIMIT, AnimTrack, Emissive, TextureSlots, slots};
 
 use super::curve_track::ParamCurveTrack;
 use super::emissive::{EMISSIVE_LIMIT, family};
@@ -206,23 +204,13 @@ fn entry(
     };
     let rgb = |hash: u32| value(hash).map(|v| [v[0], v[1], v[2]]);
     Some(match spec.law {
-        Law::Add { tint } => Emissive {
+        Law::Add { tint } => encode::row(&Material::of(Surface::LightmappedAdd {
             tint: match tint {
                 Some(hash) => rgb(hash)?,
                 None => [1.0, 1.0, 1.0],
             },
-            offset: 0.0,
-            scale: 1.0,
-            rate: 0.0,
-            program: [
-                PROGRAM_LIGHTMAPPED_ADD,
-                if spec.binding == Binding::Fourth {
-                    1.0
-                } else {
-                    0.0
-                },
-            ],
-        },
+            fourth: spec.binding == Binding::Fourth,
+        })),
         Law::Scroll => {
             let declares = |hash: u32| declared.parameters.contains(&hash);
             if !declares(TIME) {
@@ -233,13 +221,13 @@ fn entry(
             } else {
                 (1.0, 1.0)
             };
-            Emissive {
+            encode::row(&Material::of(Surface::LightmappedScroll {
                 tint: rgb(SCROLL_TINT)?,
                 offset: value(SCROLL_OFFSET)?[0],
                 scale: value(SCROLL_SCALE)?[0] * uv_scale,
-                rate: speed * uv_scale,
-                program: [PROGRAM_LIGHTMAPPED_SCROLL, uv_scale],
-            }
+                speed: speed * uv_scale,
+                uv_scale,
+            }))
         }
         Law::Keyed => {
             if !declared.parameters.contains(&KEY) {
@@ -247,13 +235,12 @@ fn entry(
             }
             #[allow(clippy::cast_precision_loss)]
             let row = keys.row(material)? as f32;
-            Emissive {
+            encode::row(&Material::of(Surface::LightmappedKeyed {
                 tint: rgb(SCROLL_TINT)?,
                 offset: value(SCROLL_OFFSET)?[0],
                 scale: value(SCROLL_SCALE)?[0],
-                rate: 0.0,
-                program: [PROGRAM_LIGHTMAPPED_KEYED, row],
-            }
+                row,
+            }))
         }
     })
 }

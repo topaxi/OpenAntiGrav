@@ -39,13 +39,14 @@
 //! second texture, the wipe third (at `lightmap_texcoord`), the bars fourth (at
 //! `texcoord2`); the rate in a glow-table entry of mode [`PROGRAM_TWIN_BLEND`].
 
+use crate::mesh::material::{Material, Surface, encode};
 use std::sync::Arc;
 
 use oag_rcs::rcsmaterial::fragment::Program;
 use oag_rcs::rcsmaterial::vertex;
 use oag_rcs::{rcsmaterial, rcsmodel};
 
-use crate::mesh::{Emissive, ModelTexture, PROGRAM_TWIN_BLEND, TextureSlots, slots};
+use crate::mesh::{Emissive, ModelTexture, TextureSlots, slots};
 
 use super::emissive::EMISSIVE_LIMIT;
 use super::skin::decode_texture;
@@ -197,13 +198,7 @@ pub(super) fn twin_blend(
             report.twin_blend_unread += 1;
             continue;
         };
-        let entry = Emissive {
-            tint: [rate, 0.0, 0.0],
-            offset: 0.0,
-            scale: 0.0,
-            rate: 0.0,
-            program: [PROGRAM_TWIN_BLEND, 0.0],
-        };
+        let entry = encode::row(&Material::of(Surface::TwinBlend { rate }));
         let index = table.iter().position(|e| *e == entry).or_else(|| {
             (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
                 table.push(entry);
@@ -246,7 +241,7 @@ pub(super) fn route(
     let is_twin = index != 0
         && table
             .get(index as usize - 1)
-            .is_some_and(|e| e.program[0] == PROGRAM_TWIN_BLEND);
+            .is_some_and(|e| encode::is_program(e, encode::Program::TwinBlend));
     if !is_twin {
         return (texcoords, lightmap, second);
     }

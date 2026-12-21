@@ -11,19 +11,17 @@
 //!
 //! Matched by the parameter the fragment program declares, never by the material's name.
 
+use crate::mesh::material::{Material, Surface, encode};
 use oag_rcs::rcsmaterial;
 use oag_rcs::rcsmodel;
 
-use crate::mesh::{Emissive, PROGRAM_HULL_CHARGE_1, PROGRAM_HULL_CHARGE_2, slots};
+use crate::mesh::{Emissive, slots};
 
 use super::Report;
 use super::emissive::EMISSIVE_LIMIT;
 
 /// `~crc32("Charge1")` and `~crc32("Charge2")`.
-const CHARGE: [(u32, f32); 2] = [
-    (0x927f_b6c5, PROGRAM_HULL_CHARGE_1),
-    (0x0b76_e77f, PROGRAM_HULL_CHARGE_2),
-];
+const CHARGE: [(u32, bool); 2] = [(0x927f_b6c5, false), (0x0b76_e77f, true)];
 
 /// Gives each plasma-shell material an entry holding the bind-time charge, `0`.
 pub(super) fn hull_charge(
@@ -44,7 +42,7 @@ pub(super) fn hull_charge(
         let Some(declared) = rcsmaterial::Declared::parse(&blob, variant.fragment.offset) else {
             continue;
         };
-        let Some(&(_, program)) = CHARGE
+        let Some(&(_, second)) = CHARGE
             .iter()
             .find(|(hash, _)| declared.parameters.contains(hash))
         else {
@@ -56,13 +54,7 @@ pub(super) fn hull_charge(
         if slots::material_index(*word) != 0 || table.len() + 1 >= EMISSIVE_LIMIT {
             continue;
         }
-        table.push(Emissive {
-            tint: [0.0; 3],
-            offset: 0.0,
-            scale: 1.0,
-            rate: 0.0,
-            program: [program, 0.0],
-        });
+        table.push(encode::row(&Material::of(Surface::HullCharge { second })));
         let Ok(index) = u32::try_from(table.len()) else {
             continue;
         };

@@ -20,6 +20,7 @@
 //! hash (`diffuse_normal_specular`, 37 paths, `emissive`'s own table of
 //! normal-map samplers) is a different program and is not read here.
 
+use crate::mesh::material::{Glow, GlowSource, Material, Surface, encode};
 use std::sync::Arc;
 
 use oag_rcs::{rcsmaterial, rcsmodel};
@@ -124,13 +125,10 @@ pub(super) fn pad_ne(
             report.pad_ne_unread += 1;
             continue;
         };
-        let layer = Emissive {
-            tint: [colour.value[0], colour.value[1], colour.value[2]],
-            offset: 0.0,
-            scale: 1.0,
-            rate: 0.0,
-            program: [0.0; 2],
-        };
+        let looks = Material::of(Surface::PadNe {
+            colour: [colour.value[0], colour.value[1], colour.value[2]],
+        });
+        let layer = encode::row(&looks);
         let index = table.iter().position(|seen| *seen == layer).or_else(|| {
             (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
                 table.push(layer);
@@ -164,14 +162,18 @@ pub(super) fn pad_ne(
             && scale > 0.0
             && scale < 8.0
         {
-            *value = super::glow::texel_glow(super::glow::Source::PadMask, channel, scale);
+            *value = encode::glow_value(&Material::of(Surface::Lit).glowing(Glow::Texel {
+                source: GlowSource::PadMask,
+                channel,
+                scale,
+            }));
         }
         if let Some(word) = packed.get_mut(slot) {
             // An object model's `emissive` reading gave the `_ne` picture an additive-second
             // entry of its own; the pad's program does not add it, so it goes before the
             // pad's colour entry takes the index.
             *word &= slots::ROLE_MASK & !slots::ADD_SECOND;
-            *word |= slots::PAD_NE;
+            *word |= encode::roles(&looks);
             *word |= u32::try_from(index + 1).unwrap_or(0) << slots::MATERIAL_SHIFT;
         }
         super::census::claim(slot, "pad_ne", super::census::Outcome::Drawn);

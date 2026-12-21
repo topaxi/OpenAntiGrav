@@ -31,12 +31,13 @@
 //! Bound: the scanlines as the albedo, the advert second, the static third; the three rates
 //! in a glow-table entry of mode [`PROGRAM_STATIC_HOLOGRAM`].
 
+use crate::mesh::material::{Material, Surface, encode};
 use std::sync::Arc;
 
 use oag_rcs::rcsmaterial::fragment::Program;
 use oag_rcs::{rcsmaterial, rcsmodel};
 
-use crate::mesh::{Emissive, ModelTexture, PROGRAM_STATIC_HOLOGRAM, TextureSlots, slots};
+use crate::mesh::{Emissive, ModelTexture, TextureSlots, slots};
 
 use super::emissive::EMISSIVE_LIMIT;
 use super::skin::decode_texture;
@@ -162,13 +163,11 @@ pub(super) fn static_hologram(
             report.static_hologram_unread += 1;
             continue;
         };
-        let entry = Emissive {
-            tint: [advert_rate, static_rate, alpha],
-            offset: 0.0,
-            scale: 0.0,
-            rate: 0.0,
-            program: [PROGRAM_STATIC_HOLOGRAM, 0.0],
-        };
+        let entry = encode::row(&Material::of(Surface::StaticHologram {
+            advert_rate,
+            static_rate,
+            alpha,
+        }));
         let index = table.iter().position(|e| *e == entry).or_else(|| {
             (table.len() + 1 < EMISSIVE_LIMIT).then(|| {
                 table.push(entry);

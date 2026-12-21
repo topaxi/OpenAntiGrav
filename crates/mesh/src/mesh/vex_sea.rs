@@ -6,6 +6,7 @@
 //! Appended after the track model's bounds are fixed: the camera's far plane and the shadow
 //! fit are set from those, and a sea kilometres across would move both.
 
+use crate::mesh::material::{Material, Surface, encode};
 use std::sync::Arc;
 
 use oag_vex::vex::EmbeddedTexture;
@@ -68,13 +69,12 @@ pub(super) fn append(model: &mut Model, label: &str, data: &[u8]) {
     };
     let entry = lay(
         &mut model.emissive,
-        &[Emissive {
+        &[encode::row(&Material::of(Surface::Water {
             tint: [sea.floor, 0.0, 0.0],
-            offset: 0.0,
-            scale: 0.0,
-            rate: 0.0,
-            program: [PROGRAM_WATER, SEA_KIND],
-        }],
+            reflection: 0.0,
+            power: 0.0,
+            kind: SEA_KIND,
+        }))],
     );
     let Some(entry) = entry.and_then(|at| u32::try_from(at + 1).ok()) else {
         log::warn!("{label}: the sea is not drawn (the emissive table is full)");
@@ -167,7 +167,7 @@ pub fn remove(model: &mut Model) -> usize {
 /// not measured**: the original has no such setting.
 pub fn still(model: &mut Model) {
     for entry in &mut model.emissive {
-        if entry.program == [PROGRAM_WATER, SEA_KIND] {
+        if encode::is_water_of_kind(entry, SEA_KIND) {
             entry.tint[1] = 1.0;
         }
     }
