@@ -204,7 +204,7 @@ update this page.
 |---|---|---|---|---|---|
 | `nokey:fc06_lambert_simple` | unread:no-file | 1 | fc06_lambert_simple | startanim 1 | `?:data/startanim/materials/fc06_lambert_simple.rcsmaterial` |
 
-## 2048: generic, reading more than the standard inputs (308 programs, top 30)
+## 2048: generic, reading more than the standard inputs (307 programs, top 30)
 
 | program | status | chunks | material families | circuits (chunks) | file | reads beyond the standard inputs |
 |---|---|---|---|---|---|---|
@@ -215,7 +215,6 @@ update this page.
 | `00b742c321dbfa6d` | generic | 1727 | startanim_fc07_lambert_emmisive | bridge 220, subway 181, arena 180, +7 | `data2.psarc:data/art/published/environments/altima/materials/startanim_fc07_lambert_emmisive.rcsmaterial` | EmissiveMap, Tint |
 | `873b61afea57c26e` | generic | 1605 | fc01_effects_vscroll_emissive, fc01_emissive_simple, fc01_video_emissive | mall 580, tower 328, altima 170, +7 | `data2.psarc:data/art/published/environments/shared/objectlibrary/materials/fc01_emissive_simple.rcsmaterial` | EmissiveMap |
 | `cbd4b95ad06dcd00` | generic | 1460 | pb_diffusealpha4spec | metropia 1450, sol_2 10 | `dlc1.psarc:data/art/published/dlc1/environments/metropia/materials/pb_diffusealpha4spec.rcsmaterial` | Constant1, DiffuseAlphaSpecularTexture |
-| `074df0106eab4ab0` | generic | 1259 | zonefc07_cube_animation_1 | tower 220, sol 202, park 186, +7 | `data2.psarc:data/art/published/environments/shared/objectlibrary/materials/zonematerials/zonefc07_cube_animation_1.rcsmaterial` | Zone_CubeAnim_Emissive_1, Zone_CubeAnim_GradientTex_1 |
 | `e6d1f521b74be851` | generic | 1200 | fc07_lambert_emmisive | talons_junction 1176, modesto_heights 24 | `dlc2.psarc:data/art/published/dlc1/environments/modesto_heights/materials/fc07_lambert_emmisive.rcsmaterial` | EmissiveMap, Tint |
 | `717d8402d5986711` | generic | 946 | zonefc09_eq_gradient | altima 318, bridge 296, square 77, +7 | `data2.psarc:data/art/published/environments/shared/objectlibrary/materials/zonematerials/zonefc09_eq_gradient.rcsmaterial` | ZoneEQ_BGColour_A, ZoneEQ_BGColour_B, ZoneEQ_BGColour_C, ZoneEQ_Colour_A, ZoneEQ_Colour_B, ZoneEQ_Colour_C, ZoneVisPalette_Blocky, ZoneVisPalette_Smooth |
 | `e5ba12b805b85407` | generic | 712 | glass_2nduv_reflect_glow | metropia 702, sebenco_climb 10 | `dlc1.psarc:data/art/published/dlc1/environments/metropia/materials/glass_2nduv_reflect_glow.rcsmaterial` | Glow_colour_strength2, Texture2_alpha_for_glow, paraboloidReflectionTex, texture1_alpha_for_reflect |

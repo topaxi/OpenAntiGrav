@@ -384,7 +384,8 @@ fn arenas_zone_model_tags_both_pixelated_variants_with_their_colour_slot() {
     let tags: std::collections::BTreeSet<u32> = model
         .vertices
         .iter()
-        .filter(|v| v.colour[3] > 11.5)
+        // Below the cube field's tag (22).
+        .filter(|v| v.colour[3] > 11.5 && v.colour[3] < 21.5)
         .map(|v| v.colour[3] as u32)
         .collect();
     assert_eq!(tags, std::collections::BTreeSet::from([13, 19]));
