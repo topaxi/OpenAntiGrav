@@ -357,3 +357,30 @@ fn the_schema_and_the_loading_loader_agree_on_every_example() {
         LoadingLayouts::parse(&shipped).unwrap();
     }
 }
+
+/// 2048's `SubWeapon` rides `PickupParent`, placed from the icon's own rect
+/// (`oag_hud::dialect_2048`), so in a split it has to be moved by the icon's group.
+#[test]
+fn the_2048_split_moves_the_sub_weapon_line_with_the_pickup_icon() {
+    let text = std::fs::read_to_string(format!(
+        "{}/../../assets/fallback/Data/XML/SplitHud_2048.toml",
+        env!("CARGO_MANIFEST_DIR")
+    ))
+    .unwrap();
+    for rule in &SplitHud::parse(&text).unwrap().rules {
+        let group_of = |name: &str| {
+            rule.groups
+                .iter()
+                .position(|group| group.widgets.iter().any(|widget| widget == name))
+        };
+        assert!(group_of("PickupIcon").is_some());
+        assert_eq!(group_of("SubWeapon"), group_of("PickupIcon"));
+        // The gifted craft's ring and segments are drawn there too.
+        assert!(
+            rule.groups
+                .iter()
+                .any(|group| group.widgets.iter().any(|widget| widget == "GiftCannon*")),
+        );
+        assert_eq!(group_of("GiftCannon*"), group_of("PickupIcon"));
+    }
+}

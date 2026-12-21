@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [2048]
-updated: 2026-12-11
+updated: 2026-12-21
 summary: "2048 HUD: layouts, class name, grant, pop-in, release collapse, Zone score centred, XP wired; Omega class table open"
 difficulty: easy (30)
 ---
@@ -47,16 +47,6 @@ PSP's grid, twice the size, right-hand column off screen.
   key-shaped icon left of the speed bar (matched as `PilotAssist`, see below); `TOTAL` ~~reads
   `0.00.00` in the original and `0.00.0` in ours~~ is hundredths since 2026-10-29 (`HudArt::total_time_hundredths`, formatter
   `FUN_8106f784`, `2048-hud.md`). The `XP` value is drawn since 2026-11-13 (`Readout::race_xp`, a plain integer, `race-hud-selection.md`); the `+N` `AwardXP` line is drawn since 2026-12-01 (`oag_hud::xp_popup`).
-- **2048's Cannon rounds line is written by the game and held back here (`cannon-ammo-hud`,
-  2026-10-26).** `FUN_811b1ee2` prints the Cannon's rounds (`"%d"` of `pickup+0x154`) and a running
-  Autopilot's seconds (`"%1.2f"`) into the `SubWeapon` text every frame, as Pulse, Pure, HD and
-  Omega do ([sub-weapon.md](../../docs/ghidra/functions/psp-pulse-usa/sub-weapon.md)), but the
-  widget is authored in `HUD_pickups.xml`'s top-centre cluster at `(480, 123)` with the grant
-  announcement, not under the carried icon (bottom-left, `HUD_damage_indicator.xml`).
-  `HudArt::sub_weapon_line` is `false` for 2048 until a Cannon held on Vita3K shows where the count
-  is and whether it persists; then flip it. The Rust side is ready: `Readout::sub_weapon` is
-  filled for every title.
-
 - **2026-12-07 (`hud-2048`): the HUD text is at the original's pixels on 11 of 15 race pairs, the shield fill is white.** See
   [2048-hud.md](../../docs/formats/2048-hud.md#the-text-builder-2026-12-07-hud-2048). **Open from it:** (1) four pairs
   (`moa-therma`, `modesto-heights`, `sebenco-climb`, `talons-junction`) have every string one pixel lower in the original
