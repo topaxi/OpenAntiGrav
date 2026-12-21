@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [2048]
-updated: 2026-12-11
-summary: "2048 front end: map tiles, prism, rings and season cards wired; glyph shift, 45 other canvas labels, ground relief open"
+updated: 2026-12-21
+summary: "2048 front end: map tiles, prism, rings and season cards wired; glyph shift, trophy labels, locked DLC tiles, ground relief open"
 difficulty: hard (30)
 ---
 
@@ -102,8 +102,9 @@ shape, not by screen, and would have mis-fired on `Team`'s own
   names them is unread (the pack's `trackNN` folder name is wrong for
   `Zone_1`..`4`); (2) Detonator (12) and Nitro Battle (13), Fury only, are
   drawn closed - modes this engine does not run; (3) the end of a cell's race
-  and its medal are untried; (4) `canvasTextureHD.gxt`'s group wordmarks are
-  not drawn; (5) the Fury craft is `Feisar`, chosen; (6) the unlock law is
+  and its medal are untried; (4) a locked grid's nodes are drawn flat, where
+  the original raises grey tiles with striped ring cells
+  (`2048-dlc.md`, "Left open"); (5) the Fury craft is `Feisar`, chosen; (6) the unlock law is
   HD's, unmeasured on 2048; (7) what `CP_TrackGrid` lists in the online game
   setup, the one circuit list the original keeps for a chosen race.
 
@@ -159,10 +160,11 @@ shape, not by screen, and would have mis-fired on `Team`'s own
      `the_season_cards_resolve_to_atlas_rectangles_decoded_from_the_disc` and
      `the_season_2048_card_is_drawn_on_the_map`; against frame `12` the card sits (-1, +1) px
      from where its tile's own offset puts it. Evidence: `campaign-map-projection.md`, "The
-     season cards". **Open: the other 45 names `TouchCampaign_SetMapActive` shows (the
-     trophies, the HD and Fury wordmarks) go through the same paint; their show conditions
-     are unread, so they are not drawn.** `oag_ui::frontend::canvas_cells::season_cards`
-     filters by name; widening it is one reader change plus each label's condition.
+     season cards". The HD and Fury wordmarks
+     are drawn (2026-12-21, `AddOn::labels`). **Open: the trophy and other native labels go
+     through the same paint; their show conditions are unread, so they are not drawn.**
+     Adding one is its name plus its condition (`canvas_cells::named_cards`). A card block's
+     edge shows as a faint outline at sizes above 960x544, on the season cards too.
   4. **Resolved 2026-11-12: which events get a tile.** Not "passed and open only":
      an event not reached yet (progress 0, `m_options & 0x10` clear: every event of
      the chains) is the flat state-1 tint, `e0e0e9` on the main chain and `f3f3fa`
