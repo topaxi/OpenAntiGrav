@@ -351,8 +351,12 @@ tests of `oag_game::drive`.
 
 `--hash-at-tick N` (`dev-cli` builds) steps a window's race to tick `N`, prints
 `tick N final_state_hash <hex>` and quits. A `--race --screenshot --ticks N` run prints the same
-line, so a change to the window's own path (`Session::frame`, the stages, the surface) is proved
-by running both with the same `--seed`, `N` and other race flags:
+line, so run both with the same `--seed`, `N` and other race flags to check a change to the
+window's own path (`Session::frame`, the stages).
+
+A matching hash shows the window path stepped the same race as the headless one and reached tick
+`N` without panicking. **It says nothing about what was drawn or presented** (the hash covers the
+simulation only): compare screenshots for that.
 
 ```sh
 oag-game <image> --race --seed 7 --hold cross --no-audio --ticks 900 --screenshot <png>
