@@ -176,22 +176,19 @@ impl Maps {
     /// which keeps a title with no authored mix on its three buses.
     #[must_use]
     pub fn load(archives: &mut oag_assets::source::Archives) -> Option<Self> {
-        let blob = archives
-            .read_name(r"Data\sound\GlobalAudioConfig.xml")
-            .ok()?;
-        let maps = Self::parse(&String::from_utf8_lossy(&blob));
-        maps.rows.iter().any(Option::is_some).then_some(maps)
+        Self::read(archives, r"Data\sound\GlobalAudioConfig.xml", Law::Hd)
     }
 
     /// Reads a [`Law::Linear`] title's file at `config`.
     #[must_use]
-    pub fn load_linear(
-        archives: &mut oag_assets::source::Archives,
-        config: &str,
-    ) -> Option<Self> {
-        let blob = archives.read_name(config).ok()?;
+    pub fn load_linear(archives: &mut oag_assets::source::Archives, config: &str) -> Option<Self> {
+        Self::read(archives, config, Law::Linear)
+    }
+
+    fn read(archives: &mut oag_assets::source::Archives, path: &str, law: Law) -> Option<Self> {
+        let blob = archives.read_name(path).ok()?;
         let mut maps = Self::parse(&String::from_utf8_lossy(&blob));
-        maps.law = Law::Linear;
+        maps.law = law;
         maps.rows.iter().any(Option::is_some).then_some(maps)
     }
 

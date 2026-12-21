@@ -629,7 +629,6 @@ pub const ZONE_CLASS_ANNOUNCER: &oag_title::ZoneClassAnnouncer = &oag_title::Zon
 };
 
 /// Where each race cue lives, and the one title where two of them move.
-///
 /// Measured off the disc rather than assumed from Pulse: the seven PSARCs hold 18 distinct `.bnk`
 /// names and **`hud.bnk` is not among them**. `SPEEDUPPAD` is in `weapons.bnk`, the ship bank `shiphd.bnk`.
 ///

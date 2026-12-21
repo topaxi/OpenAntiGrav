@@ -118,14 +118,7 @@ fn each_2048_race_plays_its_own_authored_row() {
             0.4,
             0.35,
         ),
-        (
-            "zone",
-            &|| race::load(&zone),
-            0.55,
-            0.42,
-            0.3,
-            0.0,
-        ),
+        ("zone", &|| race::load(&zone), 0.55, 0.42, 0.3, 0.0),
         (
             "event",
             &|| race::load_event(&named, "2048 - Event 4"),
@@ -182,12 +175,7 @@ fn a_2048_races_sounds_carry_their_cues_group() {
         (Cue::Absorb, 5),
         (Cue::Collision, 8),
     ] {
-        assert_eq!(
-            groups.get(cue.name()),
-            Some(&vec![group]),
-            "{}",
-            cue.name()
-        );
+        assert_eq!(groups.get(cue.name()), Some(&vec![group]), "{}", cue.name());
     }
 }
 

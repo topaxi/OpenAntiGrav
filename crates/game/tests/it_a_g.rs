@@ -42,13 +42,13 @@ mod endrace_trophy_ground_truth;
 mod endrace_voice_ground_truth;
 mod flaps_2048_ground_truth;
 mod flyby_pane_ground_truth;
-mod group_volumes_2048_ground_truth;
 mod flyby_voice_ground_truth;
 mod footer_hint_ground_truth;
 #[path = "support/front_end_seed.rs"]
 mod front_end_seed;
 mod ghost_options_ground_truth;
 mod glow_stamp_ground_truth;
+mod group_volumes_2048_ground_truth;
 
 /// A `tests/*.rs` file missing from every `tests/it*.rs` listing compiles into
 /// nothing, and its tests stop running without a word.
