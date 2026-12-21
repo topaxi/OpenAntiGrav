@@ -14,8 +14,9 @@
 
 use std::path::Path;
 
+use oag_mesh::mesh::material::encode::{Program, is_program};
 use oag_mesh::mesh::rcs::psp2;
-use oag_mesh::mesh::{AnimTrack, PROGRAM_SCREEN_CELL, slots};
+use oag_mesh::mesh::{AnimTrack, slots};
 
 const ARCHIVE: &str = "vita/PCSF00007/base/PSP2/data.psarc";
 
@@ -133,7 +134,7 @@ fn cathedrals_scanline_sheets_scroll_at_their_authored_time_scaler() {
         let Some(entry) = index.checked_sub(1).map(|i| &model.emissive[i]) else {
             continue;
         };
-        if entry.program[0] == PROGRAM_SCREEN_CELL && entry.scale != 0.0 {
+        if is_program(entry, Program::ScreenCell) && entry.scale != 0.0 {
             played.insert(entry.scale.to_bits());
             carried += 1;
         }
