@@ -23,7 +23,7 @@ in isolated worktrees.
 
    The budget caps *concurrent* members (3 is three sonnets, or one opus and one sonnet). You are excluded, as is a read-only haiku `oag-scout` (maintainer, 2026-10-26: no builds, writes only a handover file), which may be spawned on top.
 
-2. **Ask how many slots to drive** with `AskUserQuestion`: 2 (easy to supervise), 3 (usual), 4 (most ever driven). Wait for the answer.
+2. **Settle the slot count.** Use the number the user gave with the command. If they gave none, ask with `AskUserQuestion`: 2 (easy to supervise), 3 (usual), 4 (most ever driven). Wait for the answer.
 
 3. **Agent janitor.** Read `last-run:` in `.claude/skills/agent-janitor/SKILL.md`.
    If it is more than 14 days old, queue an `agent-janitor` lane (sonnet
@@ -68,7 +68,7 @@ The gate is the most expensive thing this skill does.
 
 - **A member runs the affected gate on its own tree** before reporting (`scripts/gate-run.sh gate-affected`), plus the ground-truth tests it added or changed, by name. **`test-data` and `test-data-affected` are the lead's**, never a member's. `scripts/affected.py` selects the tests that link what changed since the merge base with `main` (CLAUDE.md, "Gates by change"); every `check-*`, `fmt-check` and `lint` still run in full. The root `Cargo.toml`, the toolchain and `.cargo/` select the full suite; a change to `oag-core` or a simulation crate (`oag-physics`, `oag-gameplay`, `oag-ai`, `oag-race`, `oag-formats`) prints a `core or simulation` notice. What each rule could miss: `docs/architecture/affected-gate.md`.
 - **The lead runs the full gate once per merge batch**, on merged `main` in the `lead-gate` worktree: `scripts/gate-run.sh check`, then `just lead-test-data` (the full `test-data` as 4 slices, each under its own lock hold; it takes the lock itself, never wrap it in `flock`; `-n M` changes the count, `--full` goes to every slice). It is the only place the whole suite runs with disc images, so it is not skippable. Run it at once after merging a branch whose selection was `FULL` or printed the `core or simulation` notice.
-- **A batch is two or three merges, and the lead's gate yields to members** (maintainer, 2026-11-19). Before taking the lock, `pgrep -af 'flock -o .*gate.lock'`: if a member's gate is waiting or running, start yours after it. Gate at once only for the `FULL`/`core or simulation` case, or when the drive is about to end.
+- **A batch is two or three merges, and the lead's gate yields to members** (maintainer, 2026-11-19). Before taking the lock, `pgrep -af 'flock .*gate\.lock'`: if a member's gate is waiting or running, start yours after it. Gate at once only for the `FULL`/`core or simulation` case, or when the drive is about to end.
 - **A red batch gate is bisected by branch**, not by commit: re-gate `main` at the merge before the newest member's; the failure names its lane, which goes back as a fix lane.
 - **CI** (`.github/workflows/ci.yml`) runs `fmt`, `clippy`, the non-disc `cargo nextest run --workspace`, and the `docs`, `msrv`, `web-compile`, `web-shaders`, `determinism` and `leakage` jobs; `nightly.yml` builds binaries and runs no tests. **No CI job can run `test-data`** (no images).
 
