@@ -1430,6 +1430,9 @@ impl Session {
         // is not decoration: without it a source whose screens do not read
         // reopened its disc image once a frame and warned once a frame.
         self.count_heard_song();
+        if let Stage::Race(stage) = self.stack.top_mut() {
+            stage.observe_recording();
+        }
         self.phases.mark(super::phases::Phase::Ticks);
         self.start_endrace_prefetch();
         self.start_menu_source();

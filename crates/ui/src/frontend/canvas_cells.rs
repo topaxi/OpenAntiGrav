@@ -82,24 +82,38 @@ pub struct Card {
     pub linked_event: Option<String>,
 }
 
-/// The labels the map shows as season cards: the first three of the 48 widgets
-/// `TouchCampaign_SetMapActive` `0x810efff6` shows, `2048SeasonText`,
-/// `2049SeasonText` and `2050SeasonText`. The other 45 (the trophies and the
-/// downloadable campaigns' wordmarks) go through the same paint, but their show
-/// conditions are unread.
+/// The labels the single-player map shows as season cards: the first three of
+/// the 48 widgets `TouchCampaign_SetMapActive` `0x810efff6` shows,
+/// `2048SeasonText`, `2049SeasonText` and `2050SeasonText`. The show conditions
+/// of the trophies among the other 45 are unread.
 #[must_use]
 pub fn season_cards(labels: &[crate::screen::CanvasLabel]) -> Vec<Card> {
     labels
         .iter()
         .filter(|label| label.name.ends_with("SeasonText"))
-        .map(|label| Card {
-            name: label.name.clone(),
-            cell: label.cell,
-            size: label.size,
-            origin: label.origin,
-            linked_event: label.linked_event.clone(),
-        })
+        .map(card_of)
         .collect()
+}
+
+/// The labels `names` picks out of the file's, in the file's order: a
+/// downloadable campaign's wordmarks (`oag_title::AddOn::labels`).
+#[must_use]
+pub fn named_cards<S: AsRef<str>>(labels: &[crate::screen::CanvasLabel], names: &[S]) -> Vec<Card> {
+    labels
+        .iter()
+        .filter(|label| names.iter().any(|name| name.as_ref() == label.name))
+        .map(card_of)
+        .collect()
+}
+
+fn card_of(label: &crate::screen::CanvasLabel) -> Card {
+    Card {
+        name: label.name.clone(),
+        cell: label.cell,
+        size: label.size,
+        origin: label.origin,
+        linked_event: label.linked_event.clone(),
+    }
 }
 
 /// A shift as the half float the cell's texture coordinate stores
@@ -402,7 +416,75 @@ fn cell_pixels(atlas: &[u8], width: u32, height: u32, up: bool, shift: [f32; 2])
             }
         }
     }
+    bleed(&mut rgba, (w, h));
     rgba
+}
+
+/// The eight neighbours of a pixel that have coverage, as `(count, colour sum)`.
+fn covered_around(rgba: &[u8], (w, h): (u32, u32), (x, y): (i32, i32)) -> (u32, [u32; 3]) {
+    let mut count = 0;
+    let mut sum = [0; 3];
+    for (dx, dy) in [-1, 0, 1]
+        .into_iter()
+        .flat_map(|dy| [-1, 0, 1].map(|dx| (dx, dy)))
+    {
+        let (nx, ny) = (x + dx, y + dy);
+        if (dx, dy) == (0, 0) || nx < 0 || ny < 0 || nx >= w as i32 || ny >= h as i32 {
+            continue;
+        }
+        let at = ((ny as u32 * w + nx as u32) * 4) as usize;
+        if rgba[at + 3] > 0 {
+            count += 1;
+            for (total, &channel) in sum.iter_mut().zip(&rgba[at..at + 3]) {
+                *total += u32::from(channel);
+            }
+        }
+    }
+    (count, sum)
+}
+
+/// Gives every clear pixel beside a covered one its neighbours' colour, so a
+/// draw filtered above 1:1 does not darken the edge with a clear black texel.
+pub(super) fn bleed(rgba: &mut [u8], size: (u32, u32)) {
+    let mut coloured = Vec::new();
+    for y in 0..size.1 as i32 {
+        for x in 0..size.0 as i32 {
+            let at = ((y as u32 * size.0 + x as u32) * 4) as usize;
+            if rgba[at + 3] > 0 {
+                continue;
+            }
+            let (count, sum) = covered_around(rgba, size, (x, y));
+            if count > 0 {
+                coloured.push((at, sum.map(|total| (total / count) as u8)));
+            }
+        }
+    }
+    for (at, colour) in coloured {
+        rgba[at..at + 3].copy_from_slice(&colour);
+    }
+}
+
+/// Covers the clear pixels inside a block that no cell claimed: the cells sit at
+/// whole pixels, so their shared edges can leave single pixels clear, which show
+/// through to the lattice as a dotted line.
+fn fill_seams(rgba: &mut [u8], size: (u32, u32)) {
+    let mut filled = Vec::new();
+    for y in 0..size.1 as i32 {
+        for x in 0..size.0 as i32 {
+            let at = ((y as u32 * size.0 + x as u32) * 4) as usize;
+            if rgba[at + 3] > 0 {
+                continue;
+            }
+            let (count, sum) = covered_around(rgba, size, (x, y));
+            if count >= 6 {
+                filled.push((at, sum.map(|total| (total / count) as u8)));
+            }
+        }
+    }
+    for (at, colour) in filled {
+        rgba[at..at + 3].copy_from_slice(&colour);
+        rgba[at + 3] = 255;
+    }
 }
 
 /// The ten cell pictures (five fills, two parities), off the atlas's RGBA at mip
@@ -527,8 +609,27 @@ fn crop_is_held(atlas: &[u8], width: u32, height: u32, shifts: &[((i32, i32), [f
         && reach[1] <= height as f32
 }
 
+/// Whether every cell's shift starts inside the atlas. A cell's triangle may
+/// then run past the far edge, where the sampler clamps: the Fury map's
+/// `AftermathLabel` is authored to (its last triangle ends at 1.023 of the
+/// width), and the original draws it
+/// (`docs/ghidra/functions/vita-2048-eu-v104/campaign-map-projection.md`,
+/// "The downloadable campaigns' labels").
+fn crop_starts_inside(
+    atlas: &[u8],
+    width: u32,
+    height: u32,
+    shifts: &[((i32, i32), [f32; 2])],
+) -> bool {
+    atlas.len() >= (width * height * 4) as usize
+        && !shifts.is_empty()
+        && shifts
+            .iter()
+            .all(|(_, shift)| shift[0] < 1.0 && shift[1] < 1.0)
+}
+
 /// Each cell's pixels with the cell's own shift, put where the cell lies.
-/// `None` when the atlas does not hold the crop.
+/// `None` when a cell starts outside the atlas.
 fn bake_block(
     atlas: &[u8],
     width: u32,
@@ -536,7 +637,7 @@ fn bake_block(
     first: (i32, i32),
     shifts: &[((i32, i32), [f32; 2])],
 ) -> Option<((u32, u32), Vec<u8>)> {
-    if !crop_is_held(atlas, width, height, shifts) {
+    if !crop_starts_inside(atlas, width, height, shifts) {
         return None;
     }
     let block = block_layout(first, shifts);
@@ -564,6 +665,8 @@ fn bake_block(
             }
         }
     }
+    fill_seams(&mut rgba, block.size);
+    bleed(&mut rgba, block.size);
     Some((block.size, rgba))
 }
 

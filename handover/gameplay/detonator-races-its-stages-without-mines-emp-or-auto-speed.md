@@ -328,6 +328,10 @@ wall, the hull's lit strip; a cannon-volley grab at 2.7 s with the fit (the stor
 
 ## Zone Battle (HD mode `0xd`, Omega also `0x15`; 2048) is unread
 
+**Read 2026-12-21**: the rules, and the writer of `rm+0x2dfc` (the Zone Battle state's per-viewport
+stage counter, stepped by a human's boost), are on [zone-battle-rules.md](../../docs/ghidra/functions/ps3-hdfury-eu/zone-battle-rules.md);
+the wiring is [zone-battle.md](zone-battle.md). The rest of this section is history.
+
 The brief's second priority. Nothing in `docs/` recovers its rules: the stage source
 `*(rm + 0x2dfc + n*4)` (per viewport) has no recorded writer
 (`zone-effectsettings-loader.md`, tenth pass); `race-hud.md` names MPNitro as the Zone Battle

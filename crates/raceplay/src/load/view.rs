@@ -19,7 +19,7 @@ use environment::cloud_layer;
 /// failing to read or build.
 pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     let SimLoad {
-        setup,
+        mut setup,
         modules,
         title,
         craft_title,
@@ -304,6 +304,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         options.zone_stage,
         &mut staging_report,
     );
+    setup.zone_waves = zone_grade.as_ref().and_then(|grade| grade.wave_cues());
     // A comparison's held exposure over the circuit's adapting one.
     let wo_composite = wo_composite.map(|params| oag_post::wo_composite::Params {
         exposure: options.exposure_hold.map_or(

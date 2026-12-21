@@ -796,6 +796,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         // (`RaceView::spark_anchor_of`), which has no live hull orientation to aim along today
         // - see `collision_fx` below for the field that does.
         zone_stages: title.race.zone_stages,
+        zone_waves: None,
         countdown_voice: craft_title.race.countdown_voice.is_some(),
         countdown_beat: craft_title
             .race

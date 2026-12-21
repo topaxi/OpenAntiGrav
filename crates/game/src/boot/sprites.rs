@@ -182,6 +182,14 @@ pub(super) fn load(
             .map_or(&[][..], |touch| touch.canvas_shapes);
         reversed.extend(canvas_pictures(archives, atlas, (&cards, shapes), report));
     }
+    if let Some(touch) = &front_end.touch {
+        let labels: Vec<_> = sources
+            .iter()
+            .find_map(|screens| screens.by_name(touch.canvas_screen))
+            .map(|screen| screen.canvas_labels.clone())
+            .unwrap_or_default();
+        reversed.extend(add_on_label_pictures(archives, &labels, report));
+    }
 
     let sheet = oag_hud::sprite::Sheet::build_replaced(&blobs, reversed, report);
     report.push(format!(
@@ -313,29 +321,18 @@ pub(crate) fn is_bottom_up(src: &str, stems: &[&str]) -> bool {
     stems.iter().any(|known| known.eq_ignore_ascii_case(stem))
 }
 
-/// 2048's two canvas pictures, rendered off its atlas (`canvasTexture.gxt`, a
-/// 2048 x 2048 sheet that never goes into the sprite sheet whole): the
-/// backdrop lattice and a campaign tile's prism. Nothing, with a report line,
-/// when the atlas is missing or does not decode: the page then draws without
-/// them rather than with a stand-in.
-fn canvas_pictures(
+/// The canvas atlas `atlas` as RGBA rows and its size, or `None` with a report
+/// line when it is missing or does not decode.
+fn decode_canvas_atlas(
     archives: &mut oag_assets::Archives,
     atlas: &str,
-    (cards, shapes): (
-        &[oag_ui::frontend::canvas_cells::Card],
-        &[&oag_title::canvas_shape::CanvasShape],
-    ),
     report: &mut Vec<String>,
-) -> Vec<oag_hud::sprite::DecodedImage> {
-    use oag_ui::frontend::{
-        canvas_cells as cells, canvas_glyph as glyph, canvas_lattice as lattice,
-        canvas_prism as prism,
-    };
+) -> Option<(Vec<u8>, u32, u32)> {
     let (held, blob) = match read_front_end_texture(archives, atlas) {
         Ok(found) => found,
         Err(e) => {
-            report.push(format!("lattice atlas {atlas}: {e}"));
-            return Vec::new();
+            report.push(format!("canvas atlas {atlas}: {e}"));
+            return None;
         }
     };
     let decoded = if is_gnf(&held) {
@@ -358,13 +355,15 @@ fn canvas_pictures(
     };
     let Some((width, height, rgba)) = decoded else {
         report.push(format!(
-            "lattice atlas {atlas}: did not decode as {held}, drawing no lattice"
+            "canvas atlas {atlas}: did not decode as {held}, drawing nothing from it"
         ));
-        return Vec::new();
+        return None;
     };
-    let rgba: Vec<u8> = rgba.into_flattened();
-    let (width, height) = (u32::from(width), u32::from(height));
-    let image = |src: &str, size: (u32, u32), rgba: Vec<u8>| oag_hud::sprite::DecodedImage {
+    Some((rgba.into_flattened(), u32::from(width), u32::from(height)))
+}
+
+fn canvas_picture(src: &str, size: (u32, u32), rgba: Vec<u8>) -> oag_hud::sprite::DecodedImage {
+    oag_hud::sprite::DecodedImage {
         src: src.to_string(),
         width: size.0,
         height: size.1,
@@ -372,7 +371,140 @@ fn canvas_pictures(
         quad_extent: None,
         quad_centre: None,
         blend: None,
+    }
+}
+
+/// Each card's block baked off the atlas, with a report line either way.
+fn card_pictures(
+    rgba: &[u8],
+    (width, height): (u32, u32),
+    cards: &[oag_ui::frontend::canvas_cells::Card],
+    atlas: &str,
+    report: &mut Vec<String>,
+) -> Vec<oag_hud::sprite::DecodedImage> {
+    let mut pictures = Vec::new();
+    for card in cards {
+        match oag_ui::frontend::canvas_cells::bake_card(rgba, width, height, card) {
+            Some(picture) => {
+                report.push(format!(
+                    "canvas card {} baked off {atlas}: {}x{}",
+                    card.name, picture.size.0, picture.size.1
+                ));
+                pictures.push(canvas_picture(&picture.name, picture.size, picture.rgba));
+            }
+            None => report.push(format!(
+                "canvas card {}: the crop is not inside {atlas} ({width}x{height})",
+                card.name
+            )),
+        }
+    }
+    pictures
+}
+
+/// The wordmarks and node glyphs of each mounted package's campaign map, off the atlas the
+/// package's [`oag_title::AddOn`] names.
+fn add_on_label_pictures(
+    archives: &mut oag_assets::Archives,
+    labels: &[oag_ui::screen::CanvasLabel],
+    report: &mut Vec<String>,
+) -> Vec<oag_hud::sprite::DecodedImage> {
+    let mut pictures = Vec::new();
+    let mut glyphs_baked = false;
+    for add_on in archives.add_ons.clone() {
+        let cards = oag_ui::frontend::canvas_cells::named_cards(labels, add_on.labels);
+        let Some((rgba, width, height)) = decode_canvas_atlas(archives, add_on.label_atlas, report)
+        else {
+            continue;
+        };
+        // Both packages share one atlas and one table, so one bake serves both.
+        if !glyphs_baked {
+            pictures.extend(tier_glyph_pictures(&rgba, (width, height), add_on, report));
+            glyphs_baked = true;
+        }
+        pictures.extend(card_pictures(
+            &rgba,
+            (width, height),
+            &cards,
+            add_on.label_atlas,
+            report,
+        ));
+    }
+    pictures
+}
+
+/// The mode glyphs a downloadable campaign's nodes carry, off its canvas atlas.
+fn tier_glyph_pictures(
+    rgba: &[u8],
+    (width, height): (u32, u32),
+    add_on: &oag_title::AddOn,
+    report: &mut Vec<String>,
+) -> Vec<oag_hud::sprite::DecodedImage> {
+    use oag_ui::frontend::canvas_glyph;
+    let mut pictures = Vec::new();
+    for (glyph, origin) in oag_title::canvas_shape::TierGlyph::ALL
+        .into_iter()
+        .zip(add_on.tier_map.glyphs)
+    {
+        match canvas_glyph::bake(
+            rgba,
+            width,
+            height,
+            &canvas_glyph::tier_shape(origin.map(f32::from_bits)),
+            0,
+        ) {
+            Some(picture) => pictures.push(canvas_picture(
+                &canvas_glyph::tier_name(glyph),
+                picture.size,
+                picture.rgba,
+            )),
+            None => report.push(format!(
+                "campaign node glyph {glyph:?}: the crop of {} is clear, so the node shows none",
+                add_on.label_atlas
+            )),
+        }
+    }
+    for (grade, rungs) in (0..).zip(add_on.tier_map.medals) {
+        for (rung, origin) in (0..).zip(rungs) {
+            let shape = canvas_glyph::tier_shape(origin.map(f32::from_bits));
+            let medal = oag_title::canvas_shape::TierMedal { grade, rung };
+            match canvas_glyph::bake(rgba, width, height, &shape, 0) {
+                Some(picture) => pictures.push(canvas_picture(
+                    &canvas_glyph::medal_name(medal),
+                    picture.size,
+                    picture.rgba,
+                )),
+                None => report.push(format!(
+                    "campaign node medal {medal:?}: the crop of {} is clear, so the node shows none",
+                    add_on.label_atlas
+                )),
+            }
+        }
+    }
+    pictures
+}
+
+/// 2048's two canvas pictures, rendered off its atlas (`canvasTexture.gxt`, a
+/// 2048 x 2048 sheet that never goes into the sprite sheet whole): the
+/// backdrop lattice and a campaign tile's prism. Nothing, with a report line,
+/// when the atlas is missing or does not decode: the page then draws without
+/// them rather than with a stand-in.
+fn canvas_pictures(
+    archives: &mut oag_assets::Archives,
+    atlas: &str,
+    (cards, shapes): (
+        &[oag_ui::frontend::canvas_cells::Card],
+        &[&oag_title::canvas_shape::CanvasShape],
+    ),
+    report: &mut Vec<String>,
+) -> Vec<oag_hud::sprite::DecodedImage> {
+    use oag_ui::frontend::{
+        canvas_cells as cells, canvas_glyph as glyph, canvas_lattice as lattice,
+        canvas_prism as prism,
     };
+    let Some((rgba, width, height)) = decode_canvas_atlas(archives, atlas, report) else {
+        return Vec::new();
+    };
+    let image = canvas_picture;
     let mut pictures = Vec::new();
     match lattice::bake(&rgba, width, height) {
         Some(tile) => {
@@ -410,21 +542,7 @@ fn canvas_pictures(
             "lattice atlas {atlas}: {width}x{height} is too small for the ring cells"
         )),
     }
-    for card in cards {
-        match cells::bake_card(&rgba, width, height, card) {
-            Some(picture) => {
-                report.push(format!(
-                    "canvas card {} baked off {atlas}: {}x{}",
-                    card.name, picture.size.0, picture.size.1
-                ));
-                pictures.push(image(&picture.name, picture.size, picture.rgba));
-            }
-            None => report.push(format!(
-                "canvas card {}: the crop is not inside {atlas} ({width}x{height})",
-                card.name
-            )),
-        }
-    }
+    pictures.extend(card_pictures(&rgba, (width, height), cards, atlas, report));
     // Side by side: the big shapes are most of the sheet's time, and each is its own bake
     // (`docs/formats/2048-frontend.md`, "What baking the button shapes costs").
     let baked = oag_thread::par_map(shapes, |&shape| {

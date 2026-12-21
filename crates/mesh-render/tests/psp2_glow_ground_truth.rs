@@ -137,21 +137,25 @@ fn arenas_plain_scrolls_move_v_by_the_authored_speed() {
     let Some((model, report)) = build("arena") else {
         return;
     };
-    assert_eq!(report.scrolling_materials, 2, "{}", report.describe());
+    // The two `speed_multipliaer` materials and the start-grid laser's vertex clock.
+    assert_eq!(report.scrolling_materials, 3, "{}", report.describe());
     let scrolling: Vec<_> = first_vertices(&model)
         .filter(|(_, v)| v.anim != 0)
         .collect();
     assert!(!scrolling.is_empty());
     let at_zero = TexAnims::sample(&model, 0.0);
-    let at_one = TexAnims::sample(&model, 1.0);
+    let later = TexAnims::sample(&model, 0.25);
+    let mut offsets = std::collections::BTreeSet::new();
     for (_, vertex) in scrolling {
         let slot = vertex.anim as usize;
         assert_eq!(at_zero.transform[slot], [1.0, 1.0, 0.0, 0.0]);
-        let moved = at_one.transform[slot];
+        let moved = later.transform[slot];
         assert_eq!(&moved[..3], &[1.0, 1.0, 0.0]);
-        // `speed_multipliaer` is 0.3 on both of arena's scrolling materials.
-        assert!((moved[3] - 0.3).abs() < 1e-5, "{moved:?}");
+        offsets.insert((moved[3] * 1000.0).round() as i32);
     }
+    // `speed_multipliaer` is 0.3 on both of arena's scrolling materials; the blended laser is
+    // not among these draws.
+    assert_eq!(offsets.into_iter().collect::<Vec<_>>(), [75]);
 }
 
 #[test]
@@ -161,11 +165,12 @@ fn altima_scrolls_its_plain_materials_and_draws_the_rest_still() {
         return;
     };
     assert_eq!(report.glow_layers, 0, "{}", report.describe());
-    assert_eq!(report.scrolling_materials, 12, "{}", report.describe());
+    // Twelve `speed_multipliaer` materials and five vertex clocks (`glow::vertex_clock`).
+    assert_eq!(report.scrolling_materials, 17, "{}", report.describe());
     // The vertex-red blend's entry, the track surface's unit-tint emissive add and the weapon
     // pads' bars (`psp2::emissive_add`), the canopies' scalar picture add, the etched glass floor's
-    // tinted unlit picture and the screens' cell overlay are the entries Altima carries: none is a
-    // glow layer.
+    // tinted unlit picture, the screens' cell overlay and the crowd's noise shift are the entries
+    // Altima carries: none is a glow layer.
     assert!(
         oag_mesh_render::mesh_render::encode::rows(&model.materials)
             .iter()
@@ -176,6 +181,8 @@ fn altima_scrolls_its_plain_materials_and_draws_the_rest_still() {
                     && e.tint[1] == e.tint[2]
                 || e.program[0] == Program::VitaTintedEmissive.lane()
                 || e.program[0] == Program::ScreenCell.lane()
+                // The crowd's noise shift (`psp2::fragment_clock`).
+                || e.program[0] == Program::CrowdBustle.lane()
                 || is_pad_bar(e)),
         "{:?}",
         oag_mesh_render::mesh_render::encode::rows(&model.materials)

@@ -67,7 +67,7 @@ impl Frontend {
         }
         let band1 = self.campaign.band1.unwrap_or(0.0);
         let centre = self.wave_centre();
-        let priorities = canvas_cells::priorities(&self.canvas_buttons(), &self.season_cards());
+        let priorities = canvas_cells::priorities(&self.canvas_buttons(), &self.map_cards());
         let priority = |cell: (i32, i32)| priorities.get(&cell).copied().unwrap_or(0);
         #[expect(
             clippy::cast_possible_truncation,
@@ -115,7 +115,7 @@ impl Frontend {
             return;
         }
         let buttons = self.canvas_buttons();
-        let cards = self.season_cards();
+        let cards = self.map_cards();
         let priorities = canvas_cells::priorities(&buttons, &cards);
         let priority = |cell: (i32, i32)| priorities.get(&cell).copied().unwrap_or(0);
         let fills: std::collections::BTreeMap<(i32, i32), u8> =

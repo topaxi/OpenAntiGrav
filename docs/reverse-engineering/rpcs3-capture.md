@@ -1492,6 +1492,79 @@ off `TTY.log`'s `BackendRoot has g_GameState.GetMode()==N` (Zone 6, Zone Battle 
 counting. Naming a bound texture needs more than the first 64 bytes: a flat first DXT block matches several
 files, so compare the head and the samples at `+0x400`, `+0x1000`, `+0x4000`, `+0x10000`. The main surface word `0x3148` is A8R8G8B8 with 2x MSAA, not fp16.
 
+## Zone Battle: the walk, the buttons and what a race shows (2026-12-21, `zone-battle-capture`)
+
+A frame set of the original's Zone Battle (`GetMode()==13`) is in `data/reference/hd-zone-battle/`
+(gitignored, `README.md` indexes each frame by race, camera view and world clock). One boot's worth of
+races: Talon's Junction, AI Novice, zone target 30, Feisar (hull variant unread) on an empty savedata,
+1920x1080 at scale 100. Nothing here was read from the executable. **Every in-race number is one boot**;
+where "2" is given it is two sightings inside it.
+
+`GetMode()==13` was read on two boots (the first boot's `TTY.log` line was lost when the next `serve`
+truncated it); the second boot's prints once, and its races 2 and 3 came from `RACE AGAIN`.
+
+**The walk.** `serve`, then `press` one button at a time, 4 s apart: from Main Menu `right cross`
+(`Single Player`), then `right` five times to `ZONE BATTLE`, `cross`, `right` eight times on `Track
+Creation` (Talon's Junction, confirmed by `TTY.log`'s track-load line), `cross`, `cross`. **Qualified
+2026-12-21**: the "Zone Battle six" above did not hold here. On the first boot six landed on Detonator
+and one `left` stepped back to Zone Battle; on the second, five landed on it directly (no press swallowed). The row is offered on an empty savedata: no unlock. `WEAPONS` reads OFF
+and `SPEED CLASS` NONE for this type; `ZONE TARGET` is a row (30 by default).
+
+**Window size trap.** A copied `GuiConfigs/CurrentSettings.ini` carries `[GSFrame] geometry`, and the
+grab then comes out at that size (1668x938 here, not 1920x1080). Set it to `@Rect(0 0 1920 1080)` and
+`OAG_RPCS3_GEOMETRY=1920x1080x24`.
+
+**Getting round the track.** Hand driving scraped walls, so the race was flown on the original's own
+Autopilot (pickup slot `*(ship+0x5edc)`, bit `0x800` at `+0x200`, timer `+0x158`, as
+`scripts/rpcs3-hd-autopilot.py` does), set after GO. Each button test cleared the bit first,
+pressed, and set it again; whether the Autopilot blocks those buttons was not tested. **No physics claim is drawn from these runs.**
+
+**The buttons** (default controls):
+
+| Button | Does | Seen | Confidence |
+| --- | --- | --- | --- |
+| Triangle | BOOST: spends the bar | 2 | 80 |
+| Circle | ABSORB: spends the bar | 1 | 70 |
+| Square | cycles the camera: default, farther chase, cockpit | several | 80 |
+
+`SELECT` not tried here. R1 and L1 were pressed in the run where BOOST first fired (R1 first, with no
+change in the next two grabs, then Triangle), and Triangle alone fired it on the next try.
+
+**What the screen says.** The pre-race card (frame 01), verbatim: "Reach the Zone Target / Zone Pads
+build up your Zone Bar / Fire Zone Bar to boost through the indicated number of Zone levels / Boosting
+generates a Zone Barrier / Absorb your Zone Bar to activate a shield and regain energy / Whilst shielded
+you can pass through Zone Barriers unhindered" (confidence 95 as the game's text, not as verified law).
+
+**What the races showed.**
+
+| Observation | Seen | Confidence |
+| --- | --- | --- |
+| HUD: energy badge over `ZONE n.n /30`, speed-class name under it, `TARGET ( 30 )` with an 8-racer table (name, zone, place), a bar between `BOOST +x.x` and `ABSORB +x.x` | 3 races | 85 |
+| The bar fills from zone pads; full reads BOOST +8.0, ABSORB +100.0 and glows white | 3 races | 75 |
+| Passive count: 1.0 to 5.1 over 83.2 s of world clock on the Autopilot with no boost (20.3 s per zone); four rivals 0.9 to 2.4 over 29.7 s (19.8 s per zone) | 2 | 60 |
+| BOOST at full bar: zone 3.1 to 11.2 (+7.9 shown) and 13.0 to 21.2 (+8.0 shown); bar empties, white flash, palette changes | 2 | 80 |
+| Speed-class names climb with the count: SUB-VENOM, VENOM (2), SUB-FLASH (3), FLASH (5), SUB-RAPIER, RAPIER, SUB-PHANTOM, PHANTOM (bracketed: first reading seen, not the threshold) | 1 | 60 |
+| Track palette changes with the class (teal, green, then navy and orange) | 1 | 70 |
+| ABSORB at BOOST +6.4 / ABSORB +89.4: energy 57 (read at world clock 596.7, 12 s before; the badge is faded in frame 10) to 100, bar empty, hex shield on the craft, green countdown from at least 4.1 at about 1 per second | 1 | 70 |
+| Death: zone minus 5.0 (7.6 to 2.6, 23.4 to 18.4), energy badge reads 0 | 2 | 75 |
+| A barrier, a honeycomb hex panel with electric arcs standing on the track (frames 13 to 15) | 3 sightings, 2 races | 70 |
+| Race end: `Race End Photo`, `FINAL STANDINGS` with `ZONE` and `PERFECT` columns and loyalty (530 and 310 for 8th), then `RACE AGAIN / RETURN TO MENUS / VIEW RESULTS AGAIN` | 2 races | 85 |
+| Winner's zone at the end: 30.0 in race 1, **29.0 in race 2** with the target at 30 | 1 each | 65 |
+| `PERFECT LAP!` popup (frame 14) | 1 | 80 |
+
+**Open.** In race 1 the player's count fell from 0.9 to 0.5 between clocks 111.4 and 141.1 with the energy
+badge going 44 to 91, an unfilmed loss (a death clamped at zero is one reading, unverified). In race 3 the
+badge read 50 at clock 874.6 and 9 at 880.5 with a barrier in view; contact is one candidate, unread; a
+0.3 s film through a barrier pass would settle it. Who dropped each barrier, whether a boost causes it and what contact does are unread: the
+sightings are an object, not a law. Why race 2 ended with the winner at 29.0 is unread, so "first to the
+target" is not established. No frame carries a craft pose, so a same-track-position pair needs one
+(`find_player`, body `+0x200`).
+
+**Read 2026-12-21** (`zone-battle-rules-re`): every rule above now has a reader, and the
+numbers in this table are explained there (passive 0.1 per 2 s, boost `frac^2 * 8`, death 5.0
+floored at 0, barrier 40 energy, and the 29.0 as the live target counting down after 240 s):
+[zone-battle-rules.md](../ghidra/functions/ps3-hdfury-eu/zone-battle-rules.md).
+
 ## The HD capture profile: 1920x1080 at scale 100, and no native overlays (2026-10-21, `hd-capture-profile`)
 
 **Resolution.** `scripts/compare-environment.toml`'s `hd-fury` is now `Resolution 1920x1080`, `Resolution Scale 100` (it was 1280x720 at 150). The

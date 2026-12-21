@@ -85,6 +85,7 @@ impl SimSetup {
             muzzles: Vec::new(),
             cannon_flash: [None, None],
             zone_stages: None,
+            zone_waves: None,
             countdown_voice: false,
             countdown_beat: false,
             launch_hover: None,

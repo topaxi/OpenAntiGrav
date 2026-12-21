@@ -9,6 +9,8 @@
 //! `scripts/check-file-size.py`, the same seam [`super::shield_bar`] and
 //! [`super::lap_splits`] already used.
 
+use super::draw::Context;
+use super::widget::Label;
 use super::{Layout, Readout, Sprite, argb_to_rgba};
 
 /// One widget for the whole `1/3`, where Pulse/HD split lap and lap count
@@ -173,12 +175,8 @@ pub(super) fn pickup_sprites_uv_rewrite(
         let mut icon = icon.clone();
         icon.uv = uv.map(f32::from);
         if let Some(frame) = frame {
-            let from = [
-                icon.rect[0] + icon.rect[2] * 0.5,
-                icon.rect[1] + icon.rect[3] * 0.5,
-            ];
-            let to = slot_centre(frame);
-            let flight = pickup_flight(from, to, fly.unwrap_or(f32::INFINITY));
+            let from = centre_of(&icon);
+            let flight = pickup_flight(from, slot_centre(frame), fly.unwrap_or(f32::INFINITY));
             icon.rect[0] = flight.centre[0] - icon.rect[2] * 0.5;
             icon.rect[1] = flight.centre[1] - icon.rect[3] * 0.5;
             flown = Some(flight.progress);
@@ -305,12 +303,52 @@ const PICKUP_SLOT_NUDGE_X: f32 = 2.0;
 pub(super) fn pickup_slot_shift(layout: &Layout) -> Option<([f32; 2], &Sprite)> {
     let icon = layout.sprite(PICKUP_ICON_2048)?;
     let frame = layout.sprite(PICKUP_BG_FRAME_2048)?;
-    let from = [
-        icon.rect[0] + icon.rect[2] * 0.5,
-        icon.rect[1] + icon.rect[3] * 0.5,
-    ];
+    let from = centre_of(icon);
     let to = slot_centre(frame);
     Some(([to[0] - from[0], to[1] - from[1]], frame))
+}
+
+fn centre_of(sprite: &Sprite) -> [f32; 2] {
+    [
+        sprite.rect[0] + sprite.rect[2] * 0.5,
+        sprite.rect[1] + sprite.rect[3] * 0.5,
+    ]
+}
+
+/// The text widget under the pickup icon: the Cannon's rounds or the Autopilot's seconds.
+const SUB_WEAPON: &str = "SubWeapon";
+
+/// `SubWeapon` where `PickupParent`, its container, is this frame, on the uv-rewrite dialect;
+/// `None` leaves it at its authored top-centre rect.
+///
+/// `Hud_UpdatePickupIcon` moves the parent, not the icon alone, so the line rides it: at the
+/// authored rect during the grant announcement, along the fly, then at the slot, where a gifted
+/// craft's parent sits from the bind on (`docs/ghidra/functions/psp-pulse-usa/sub-weapon.md`,
+/// "2048's line rides `PickupParent`").
+pub(super) fn placed_sub_weapon(
+    cx: &Context<'_>,
+    readout: &Readout,
+    label: &Label,
+) -> Option<Label> {
+    cx.art.pickup_icon_uv?;
+    if label.name != SUB_WEAPON {
+        return None;
+    }
+    let shift = if super::gift_cannon::bar(cx.layout, readout).is_some() {
+        pickup_slot_shift(cx.layout)?.0
+    } else if readout.pickup_announcing {
+        return None;
+    } else {
+        let from = centre_of(cx.layout.sprite(PICKUP_ICON_2048)?);
+        let to = slot_centre(cx.layout.sprite(PICKUP_BG_FRAME_2048)?);
+        let centre = pickup_flight(from, to, readout.pickup_fly.unwrap_or(f32::INFINITY)).centre;
+        [centre[0] - from[0], centre[1] - from[1]]
+    };
+    Some(Label {
+        x: label.x + shift[0],
+        y: label.y + shift[1],
+        ..label.clone()
+    })
 }
 
 /// Where the held icon settles on `frame`.
@@ -463,6 +501,16 @@ pub(super) fn shield_drain(
     Some(super::draw::crop_vertically(bar, fraction))
 }
 
+/// Whether the pad meter takes `name`'s place: the original hides `ThrustBarBG`, and every
+/// bar under it, for a craft with the meter.
+pub(super) fn replaced_by_pad_meter(
+    art: &oag_title::HudArt,
+    name: &str,
+    readout: &Readout,
+) -> bool {
+    art.state_widgets_2048 && readout.pad_meter.is_some() && name == "ThrustBarBG"
+}
+
 /// The widgets 2048 draws off race state rather than always: the lit speed
 /// segments, the thrust swoosh, the Pilot Assist icon and the Zone arc's
 /// lit dashes. Empty on every other title and outside the layouts that
@@ -483,8 +531,9 @@ pub(super) fn shield_drain(
 /// - **`ZoneSpeedLogo`** is the cell of the speed class the zone has reached
 ///   ([`ZONE_CLASS_CELLS`]), faded out and back in when the class changes.
 ///
-/// The `SpeedPad*` family is not drawn: the original picks it **once at
-/// bind** from a ship-definition float, not from touching a pad.
+/// - **`SpeedPad*` and `ProtoTypeShipLogo`** (`proto_HUD.gxt`) are chosen once
+///   from the craft, not from touching a pad: [`Readout::pad_meter`] and
+///   [`Readout::craft`].
 pub(super) fn state_sprites(
     layout: &Layout,
     art: &oag_title::HudArt,
@@ -494,17 +543,51 @@ pub(super) fn state_sprites(
         return Vec::new();
     }
     let mut out = Vec::new();
-    for i in 0..5u32 {
-        let lit = readout.speed_kmh >= (i + 1) as f32 * SPEED_BAR_STEP_KMH;
-        if let (true, Some(bar)) = (lit, layout.sprite(&format!("SpeedBar{i}"))) {
-            out.push(bar.clone());
+    // A craft with a pad meter binds `SpeedPadThrustBar` in the thrust bar's place and lights
+    // the pad segments instead of the speed bars
+    // (`docs/ghidra/functions/vita-2048-eu-v104/proto-hud.md`).
+    let thrust_bar = match readout.pad_meter {
+        Some(_) => "SpeedPadThrustBar",
+        None => "ThrustBar",
+    };
+    if readout.pad_meter.is_some()
+        && let Some(backdrop) = layout.sprite("SpeedPadThrustBarBG")
+    {
+        out.push(backdrop.clone());
+    }
+    if readout.pad_meter.is_none() {
+        for i in 0..5u32 {
+            let lit = readout.speed_kmh >= (i + 1) as f32 * SPEED_BAR_STEP_KMH;
+            if let (true, Some(bar)) = (lit, layout.sprite(&format!("SpeedBar{i}"))) {
+                out.push(bar.clone());
+            }
         }
     }
     let thrust = (readout.thrust_chase_percent * 0.01).clamp(0.0, 1.0);
     if thrust > 0.0
-        && let Some(bar) = layout.sprite("ThrustBar")
+        && let Some(bar) = layout.sprite(thrust_bar)
     {
         out.push(super::draw::crop_horizontally(bar, thrust));
+    }
+    if let Some(lit) = readout.pad_meter {
+        // `SpeedPadBar10` is authored and never bound by the original, so it is never hidden.
+        for i in (0..lit.min(10)).chain([10]) {
+            if let Some(bar) = layout.sprite(&format!("SpeedPadBar{i}")) {
+                out.push(bar.clone());
+            }
+        }
+    }
+    let row = readout.craft.as_deref().and_then(|craft| {
+        art.ship_logos
+            .iter()
+            .find(|(id, _)| id.eq_ignore_ascii_case(craft))
+    });
+    if let Some(&(_, row)) = row
+        && let Some(logo) = layout.sprite("ProtoTypeShipLogo")
+    {
+        let mut logo = logo.clone();
+        logo.uv[1] = f32::from(row);
+        out.push(logo);
     }
     if readout.pilot_assist
         && let Some(icon) = layout.sprite("PilotAssist")

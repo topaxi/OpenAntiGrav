@@ -14,16 +14,18 @@
 
 use std::path::Path;
 
-use oag_mesh::mesh::material::{AddKind, Surface};
+use oag_mesh::mesh::material::{AddKind, Surface, WaveCombine};
 use oag_mesh::mesh::rcs::psp2;
 use oag_mesh::mesh::{AnimTrack, slots};
 
 const ARCHIVE: &str = "vita/PCSF00007/base/PSP2/data.psarc";
+const DLC1: &str = "vita/PCSF00007/dlc1/PSP2/dlc1.psarc";
+const DLC2: &str = "vita/PCSF00007/dlc2/PSP2/dlc2.psarc";
 
-fn open() -> Option<oag_assets::psarc::Archive> {
+fn open(name: &str) -> Option<oag_assets::psarc::Archive> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../data/extracted")
-        .join(ARCHIVE);
+        .join(name);
     match oag_assets::psarc::Archive::open_file(&path) {
         Ok(archive) => Some(archive),
         Err(_) => {
@@ -38,12 +40,30 @@ fn open() -> Option<oag_assets::psarc::Archive> {
     }
 }
 
-fn build(entry: &str) -> Option<(oag_mesh::mesh::Model, oag_rcs::rcsmodel::psp2::Model)> {
-    let mut archive = open()?;
+/// Every draw of the built model, whichever list the transparency routing put it in.
+fn all_draws(model: &oag_mesh::mesh::Model) -> impl Iterator<Item = &oag_mesh::mesh::DrawCall> {
+    model
+        .draws
+        .iter()
+        .chain(&model.alpha_tested_draws)
+        .chain(&model.transparent_draws)
+}
+
+type Built = (oag_mesh::mesh::Model, oag_rcs::rcsmodel::psp2::Model);
+
+fn build(entry: &str) -> Option<Built> {
+    build_from(ARCHIVE, entry)
+}
+
+fn build_from(name: &str, entry: &str) -> Option<Built> {
+    let mut archive = open(name)?;
+    let mut base = open(ARCHIVE)?;
     let blob = archive.read_path(entry).expect("the model ships");
     let decoded = oag_rcs::rcsmodel::psp2::parse(&blob).expect("parses");
-    let (model, _) =
-        psp2::build(entry, &blob, None, &mut |p| archive.read_path(p).ok()).expect("builds");
+    let (model, _) = psp2::build(entry, &blob, None, &mut |p| {
+        archive.read_path(p).or_else(|_| base.read_path(p)).ok()
+    })
+    .expect("builds");
     Some((model, decoded))
 }
 
@@ -150,4 +170,607 @@ fn cathedrals_scanline_sheets_scroll_at_their_authored_time_scaler() {
         rates.is_superset(&played) && !played.is_empty(),
         "{played:?} vs {rates:?}"
     );
+}
+
+/// The vertex clocks' wiring: per family, the track its program's law gives, from the values the
+/// material authors (read here by name, not through the mesh crate's table).
+struct Family {
+    stem: &'static str,
+    law: LawOf,
+}
+
+/// `(u, v)` rate per second and the `v` scale, read from the material.
+type LawOf = fn(&dyn Fn(&str) -> f32) -> ([f32; 2], f32);
+
+fn check_families(archive: &str, entry: &str, families: &[Family]) {
+    let Some((model, decoded)) = build_from(archive, entry) else {
+        return;
+    };
+    for family in families {
+        let wanted: Vec<_> = decoded
+            .materials
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| stem_is(m, family.stem))
+            .collect();
+        assert!(!wanted.is_empty(), "{} is not on {entry}", family.stem);
+        for (index, material) in wanted {
+            let vertices: usize = decoded
+                .submeshes
+                .iter()
+                .filter(|s| s.material == Some(index))
+                .map(|s| s.positions.len())
+                .sum();
+            let read = |name: &str| {
+                material
+                    .param(oag_rcs::rcsmaterial::name_hash(name))
+                    .unwrap_or_else(|| panic!("{} authors {name}", family.stem))[0]
+            };
+            let (rate, v_scale) = (family.law)(&read);
+            let want = if v_scale == 1.0 {
+                format!("{:?}", AnimTrack::Scroll(rate))
+            } else {
+                format!("{:?}", AnimTrack::ScaledScroll { v_scale, rate })
+            };
+            let carried = model
+                .vertices
+                .iter()
+                .filter_map(|v| model.anim_tracks.get((v.anim as usize).checked_sub(1)?))
+                .filter(|t| format!("{t:?}") == want)
+                .count();
+            assert!(
+                carried >= vertices && vertices > 0,
+                "{}: {carried} vertices carry {want}, the material draws {vertices}",
+                family.stem
+            );
+        }
+    }
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn altimas_zone_laser_strips_scroll_one_tile_a_second_in_v() {
+    check_families(
+        ARCHIVE,
+        "data/art/published/environments/altima/trackZone.rcsmodel",
+        &[
+            Family {
+                stem: "fc01_effects_vscroll_emissive_alpha",
+                law: |_| ([0.0, 1.0], 1.0),
+            },
+            Family {
+                stem: "fc01_effects_vscroll_emissive_alpha_glow",
+                law: |_| ([0.0, 1.0], 1.0),
+            },
+        ],
+    );
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn moa_thermas_signs_and_strips_play_the_clocks_their_programs_add() {
+    check_families(
+        DLC1,
+        "data/art/published/DLC1/environments/Moa_Therma/track.rcsmodel",
+        &[
+            Family {
+                stem: "mr_uvanim_em_alpha",
+                law: |p| ([p("U_offest_per_second"), p("V_offest_per_second")], 1.0),
+            },
+            Family {
+                stem: "mr_uvanimdiffusealphaemissive",
+                law: |p| {
+                    let u = p("Diffuse_U_offest_per_second");
+                    ([u, p("Diffuse_V_offest_per_second")], 1.0)
+                },
+            },
+            Family {
+                stem: "dc_hologramsigns",
+                law: |p| ([p("TymeConstant"), 0.0], 1.0),
+            },
+            Family {
+                stem: "dc_hologramstars",
+                law: |p| ([0.0, -p("TymeConstant")], 1.0),
+            },
+            Family {
+                stem: "fc01_emissive_simple_uscroll",
+                law: |_| ([1.0, 0.0], 1.0),
+            },
+        ],
+    );
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn talons_junctions_traffic_and_stripes_run_in_u_at_time_mult() {
+    let time_mult: LawOf = |p| ([p("Time_Mult"), 0.0], 1.0);
+    check_families(
+        DLC2,
+        "data/art/published/DLC1/environments/talons_junction/track.rcsmodel",
+        &[
+            Family {
+                stem: "animating_traffic_cheaper",
+                law: time_mult,
+            },
+            Family {
+                stem: "outerstripeseffect",
+                law: time_mult,
+            },
+            Family {
+                stem: "scanlinetext",
+                law: time_mult,
+            },
+            Family {
+                stem: "cf_startbeam_glow",
+                law: |_| ([0.0, 1.0], 1.0),
+            },
+        ],
+    );
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn amphiseums_arrows_keep_their_v_scale_while_both_axes_run_at_time_scaler() {
+    check_families(
+        DLC2,
+        "data/art/published/DLC1/environments/amphiseum/track.rcsmodel",
+        &[Family {
+            stem: "fc02_effects_uscroll_vscroll_colour_emissive_alpha",
+            law: |p| {
+                let t = p("TimeScaler");
+                ([t, t], p("Emissive_UV_Scale"))
+            },
+        }],
+    );
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn altimas_arrows_and_banner_scroll_at_their_scale() {
+    check_families(
+        ARCHIVE,
+        "data/art/published/environments/altima/track.rcsmodel",
+        &[
+            Family {
+                stem: "fc02_effects_uscroll_vscroll_colour_emissive_alpha",
+                law: |p| {
+                    let t = p("TimeScaler");
+                    ([t, t], p("Emissive_UV_Scale"))
+                },
+            },
+            Family {
+                stem: "fc02_effects_vscroll_colour_emissive_alpha",
+                law: |p| ([0.0, p("TimeScaler")], p("Emissive_UV_Scale")),
+            },
+        ],
+    );
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_remaining_clocked_families_scroll_where_they_ship() {
+    check_families(
+        DLC2,
+        "data/art/published/DLC1/environments/tech_de_ra/track.rcsmodel",
+        &[
+            Family {
+                stem: "aimi_text",
+                law: |p| ([p("Time_Mult"), 0.0], 1.0),
+            },
+            Family {
+                stem: "fc02_effects_vscroll_emissive_alpha_vertexcol",
+                law: |p| ([0.0, p("Speed")], 1.0),
+            },
+        ],
+    );
+    check_families(
+        DLC1,
+        "data/art/published/DLC1/environments/Sebenco_Climb/track.rcsmodel",
+        &[Family {
+            stem: "jd_uvanim_emissivealphamultiply",
+            law: |p| ([p("U_offest_per_second"), p("V_offest_per_second")], 1.0),
+        }],
+    );
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn arenas_zone_model_tags_both_pixelated_variants_with_their_colour_slot() {
+    let Some((model, _)) = build("data/art/published/environments/arena/trackZone.rcsmodel") else {
+        return;
+    };
+    // `zonefc09_pixelated` reads `Zone_Colour1` and `_pixelatedracification` `Zone_Colour7`:
+    // `ZONE_PIXEL_ALPHA + k`.
+    let tags: std::collections::BTreeSet<u32> = model
+        .vertices
+        .iter()
+        .filter(|v| v.colour[3] > 11.5)
+        .map(|v| v.colour[3] as u32)
+        .collect();
+    assert_eq!(tags, std::collections::BTreeSet::from([13, 19]));
+}
+
+/// Every vertex of a `stem` submesh carries the magstrip role and an entry with `combine`, and
+/// the draws carrying the role hold the emissive picture and the wave on the third and fourth
+/// bindings.
+fn check_magstrip(archive: &str, entry: &str, stem: &str, combine: WaveCombine) {
+    let Some((model, decoded)) = build_from(archive, entry) else {
+        return;
+    };
+    let wanted: usize = decoded
+        .submeshes
+        .iter()
+        .filter(|s| {
+            let material = s.material.and_then(|i| decoded.materials.get(i));
+            material.is_some_and(|m| stem_is(m, stem))
+        })
+        .map(|s| s.positions.len())
+        .sum();
+    let carried = model
+        .vertices
+        .iter()
+        .filter(|v| {
+            v.slots & slots::MAG_WAVE != 0
+                && matches!(
+                    slots::material_index(v.slots).checked_sub(1).map(|i| &model.materials[i as usize].surface),
+                    Some(Surface::MagWave { combine: c, .. }) if *c == combine
+                )
+        })
+        .count();
+    assert!(wanted > 0, "{stem} is not on {entry}");
+    assert!(
+        carried >= wanted,
+        "{stem}: {carried} of {wanted} vertices carry the wave"
+    );
+    let mut checked = 0;
+    for draw in all_draws(&model) {
+        let Some(&first) =
+            model.indices[draw.range.start as usize..draw.range.end as usize].first()
+        else {
+            continue;
+        };
+        if model.vertices[first as usize].slots & slots::MAG_WAVE == 0 {
+            continue;
+        }
+        checked += 1;
+        let at = draw.texture.expect("a diffuse is bound");
+        assert!(model.pad_masks[at].is_some(), "{stem}: no emissive");
+        assert!(model.wave_maps[at].is_some(), "{stem}: no wave");
+    }
+    assert!(checked > 0, "{stem}: no draw carries the wave");
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn moa_thermas_magstrip_dodges_with_the_squared_wave() {
+    check_magstrip(
+        DLC1,
+        "data/art/published/DLC1/environments/Moa_Therma/track.rcsmodel",
+        "mageffect08",
+        WaveCombine::Squared,
+    );
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn talons_junctions_floor_magstrip_dodges_as_the_plain_one_does() {
+    check_magstrip(
+        DLC2,
+        "data/art/published/DLC1/environments/talons_junction/track.rcsmodel",
+        "mageffect08_floor",
+        WaveCombine::Squared,
+    );
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn ubermalls_modded_magstrip_adds_the_tinted_wave() {
+    check_magstrip(
+        DLC1,
+        "data/art/published/DLC1/environments/Ubermall/track.rcsmodel",
+        "mageffect_modded",
+        WaveCombine::SquaredAdd,
+    );
+}
+
+/// Every `stem` submesh's vertices carry a scrolling-glow entry at the material's authored rate,
+/// and their draws bind the colour picture third and, where `hexagon`, the hexagon fourth.
+fn check_scroller(stem: &str, hexagon: bool) {
+    let Some((model, decoded)) = build_from(
+        DLC2,
+        "data/art/published/DLC1/environments/talons_junction/track.rcsmodel",
+    ) else {
+        return;
+    };
+    let rates: Vec<[u32; 2]> = decoded
+        .materials
+        .iter()
+        .filter(|m| stem_is(m, stem))
+        .map(|m| {
+            ["U_offest_per_second", "V_offest_per_second"].map(|n| {
+                m.param(oag_rcs::rcsmaterial::name_hash(n))
+                    .expect("authors a rate")[0]
+                    .to_bits()
+            })
+        })
+        .collect();
+    let wanted: usize = decoded
+        .submeshes
+        .iter()
+        .filter(|s| {
+            let material = s.material.and_then(|i| decoded.materials.get(i));
+            material.is_some_and(|m| stem_is(m, stem))
+        })
+        .map(|s| s.positions.len())
+        .sum();
+    assert!(wanted > 0, "{stem} is not on Talon's Junction");
+    let scrolls = |slots_word: u32| {
+        let index = slots::material_index(slots_word).checked_sub(1)?;
+        match model.materials[index as usize].surface {
+            Surface::ScrollerGlow {
+                rate, hexagon: h, ..
+            } if h == hexagon => Some(rate.map(f32::to_bits)),
+            _ => None,
+        }
+    };
+    let carried = model
+        .vertices
+        .iter()
+        .filter(|v| scrolls(v.slots).is_some_and(|r| rates.contains(&r)))
+        .count();
+    assert!(
+        carried >= wanted,
+        "{stem}: {carried} of {wanted} vertices scroll"
+    );
+    let mut checked = 0;
+    for draw in all_draws(&model) {
+        let Some(&first) =
+            model.indices[draw.range.start as usize..draw.range.end as usize].first()
+        else {
+            continue;
+        };
+        if scrolls(model.vertices[first as usize].slots).is_none() {
+            continue;
+        }
+        checked += 1;
+        let at = draw.texture.expect("the multiply picture is bound");
+        assert!(model.pad_masks[at].is_some(), "{stem}: no colour picture");
+        assert_eq!(
+            model.wave_maps.get(at).is_some_and(Option::is_some),
+            hexagon
+        );
+    }
+    assert!(checked > 0, "{stem}: no draw scrolls");
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn talons_junctions_v3_glow_scrolls_its_colour_under_the_hexagons() {
+    check_scroller("scroller_glow_v3", true);
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn talons_junctions_v4_glow_scrolls_its_colour() {
+    check_scroller("scroller_glow_v4", false);
+}
+
+/// Every `stem` submesh's vertices carry HD's billboard role, its two entries at the material's
+/// authored rates, and the two coordinate pairs `(u, w v)` and `k (u, v)`; its draws bind the
+/// smoke second and the cell tile third.
+fn check_billboard(entry: &str, stem: &str) {
+    let Some((model, decoded)) = build_from(DLC2, entry) else {
+        return;
+    };
+    let read = |m: &oag_rcs::rcsmodel::psp2::material::Material, n: &str| {
+        m.param(oag_rcs::rcsmaterial::name_hash(n))
+            .unwrap_or_else(|| panic!("{stem} authors {n}"))[0]
+    };
+    let wanted: Vec<_> = decoded
+        .materials
+        .iter()
+        .filter(|m| stem_is(m, stem))
+        .map(|m| {
+            (
+                read(m, "SmokeScale").to_bits(),
+                read(m, "ScanlineScale").to_bits(),
+                (-read(m, "ScanlineRate")).to_bits(),
+            )
+        })
+        .collect();
+    let total: usize = decoded
+        .submeshes
+        .iter()
+        .filter(|s| {
+            let material = s.material.and_then(|i| decoded.materials.get(i));
+            material.is_some_and(|m| stem_is(m, stem))
+        })
+        .map(|s| s.positions.len())
+        .sum();
+    assert!(total > 0, "{stem} is not on {entry}");
+    let entries = |slots_word: u32| {
+        let at = slots::material_index(slots_word).checked_sub(1)? as usize;
+        match (
+            model.materials.get(at)?.surface,
+            model.materials.get(at + 1)?.surface,
+        ) {
+            (
+                Surface::HoloRates {
+                    rates,
+                    single_pair: true,
+                },
+                Surface::HoloLayer {
+                    scan_scale,
+                    layer_v,
+                    ..
+                },
+            ) => Some((scan_scale, layer_v, rates[1])),
+            _ => None,
+        }
+    };
+    let mut carried = 0;
+    for v in &model.vertices {
+        if v.slots & slots::HOLO_BILLBOARD == 0 {
+            continue;
+        }
+        let Some((k, w, scroll)) = entries(v.slots) else {
+            continue;
+        };
+        if !wanted.contains(&(k.to_bits(), w.to_bits(), scroll.to_bits())) {
+            continue;
+        }
+        let [u, t] = v.texcoord;
+        assert_eq!(v.lightmap_texcoord, [u, w * t]);
+        assert_eq!(v.texcoord2, [k * u, k * t]);
+        carried += 1;
+    }
+    assert!(
+        carried >= total,
+        "{stem}: {carried} of {total} vertices carry the billboard"
+    );
+    let mut checked = 0;
+    for draw in all_draws(&model) {
+        let Some(&first) =
+            model.indices[draw.range.start as usize..draw.range.end as usize].first()
+        else {
+            continue;
+        };
+        if model.vertices[first as usize].slots & slots::HOLO_BILLBOARD == 0 {
+            continue;
+        }
+        checked += 1;
+        let at = draw.texture.expect("the advert is bound");
+        assert!(model.pad_masks[at].is_some(), "{stem}: no cell tile");
+        assert!(model.lightmaps[at].is_some(), "{stem}: no smoke");
+    }
+    assert!(checked > 0, "{stem}: no draw carries the billboard");
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn talons_junctions_billboards_run_hds_scanline_program() {
+    check_billboard(
+        "data/art/published/DLC1/environments/talons_junction/track.rcsmodel",
+        "scanlinebillboard",
+    );
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn tech_de_ras_boosted_and_desaturated_billboards_bind() {
+    let track = "data/art/published/DLC1/environments/tech_de_ra/track.rcsmodel";
+    check_billboard(track, "scanlinebillboard_alphaboost");
+    check_billboard(track, "scanlinebillboard_desaturate");
+}
+
+/// Every `stem` submesh's vertices take their draw's coverage from the picture's alpha
+/// (`slots::DEFAULT`), not its red.
+fn check_alpha_lane(entry: &str, stem: &str) {
+    let Some((model, decoded)) = build_from(ARCHIVE, entry) else {
+        return;
+    };
+    let wanted: Vec<usize> = (0..decoded.submeshes.len())
+        .filter(|&i| {
+            let m = decoded.submeshes[i]
+                .material
+                .and_then(|m| decoded.materials.get(m));
+            m.is_some_and(|m| stem_is(m, stem))
+        })
+        .collect();
+    assert!(!wanted.is_empty(), "{stem} is not on {entry}");
+    let total: usize = wanted
+        .iter()
+        .map(|&i| decoded.submeshes[i].positions.len())
+        .sum();
+    // Vertices are pushed in submesh order, one per position.
+    let mut at = 0;
+    let mut covered = 0;
+    for (i, submesh) in decoded.submeshes.iter().enumerate() {
+        let n = submesh.positions.len();
+        if wanted.contains(&i) {
+            covered += model.vertices[at..at + n]
+                .iter()
+                .filter(|v| v.slots & slots::DEFAULT != 0)
+                .count();
+        }
+        at += n;
+    }
+    assert_eq!(at, model.vertices.len(), "one vertex per position");
+    assert_eq!(covered, total, "{stem}: coverage by alpha");
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_crowd_cuts_out_by_its_own_alpha() {
+    check_alpha_lane(
+        "data/art/published/environments/altima/track.rcsmodel",
+        "fc08_effects_crowd",
+    );
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_sampled_weapon_rings_and_glow_tube_cover_by_their_own_alpha() {
+    check_alpha_lane(
+        "data/Weapons2048/hd_bomb_sphere_bloomring.rcsmodel",
+        "hd_bombfire_bloomring",
+    );
+    check_alpha_lane(
+        "data/Weapons2048/hd_leachbeam_bloomring.rcsmodel",
+        "hd_leachbeam_bloomring",
+    );
+    check_alpha_lane(
+        "data/Weapons2048/hd_missile_explosion.rcsmodel",
+        "hd_missile_explosion_lightrays_glow",
+    );
+    check_alpha_lane(
+        "data/art/published/DLC1/environments/Anulpha_Pass/track.rcsmodel",
+        "cf_glow_tube",
+    );
+}
+
+/// Every `fc08_Effects_Crowd` vertex carries HD's bustle entry at the material's own two
+/// parameters, and its draw binds the noise third.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn altimas_crowd_bustles_on_the_clock() {
+    let Some((model, decoded)) = build("data/art/published/environments/altima/track.rcsmodel")
+    else {
+        return;
+    };
+    let read = |m: &oag_rcs::rcsmodel::psp2::material::Material, n: &str| {
+        m.param(oag_rcs::rcsmaterial::name_hash(n))
+            .expect("authored")[0]
+            .to_bits()
+    };
+    let wanted: Vec<_> = decoded
+        .materials
+        .iter()
+        .filter(|m| stem_is(m, "fc08_effects_crowd"))
+        .map(|m| (read(m, "lodScale"), read(m, "noiseScale")))
+        .collect();
+    assert!(!wanted.is_empty());
+    let mut checked = 0;
+    for draw in all_draws(&model) {
+        let Some(&first) =
+            model.indices[draw.range.start as usize..draw.range.end as usize].first()
+        else {
+            continue;
+        };
+        let index = slots::material_index(model.vertices[first as usize].slots);
+        let Some(entry) = index.checked_sub(1).map(|i| &model.materials[i as usize]) else {
+            continue;
+        };
+        let Surface::CrowdBustle {
+            uv_scale, strength, ..
+        } = entry.surface
+        else {
+            continue;
+        };
+        assert!(wanted.contains(&(uv_scale.to_bits(), strength.to_bits())));
+        let at = draw.texture.expect("the sheet is bound");
+        assert!(model.pad_masks[at].is_some(), "no noise");
+        checked += 1;
+    }
+    assert!(checked > 0, "no draw bustles");
 }

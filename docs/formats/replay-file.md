@@ -48,7 +48,7 @@ table keeps its keys open (ADR-0087 decision 8).
 
 | Table | What it is |
 | --- | --- |
-| top level | the key (`title`, `track`, `mode`, `class`, `team`; the records key, so lower case), `seed` (**the 64 bits as an `i64`**: a TOML integer is signed and a seed is drawn over all of `u64`; a seed above `i64::MAX` written as it stood made the header unreadable), `tick_rate`, `build` (informational, never compared), `hash_interval`, `slots`, `ticks` (the length, written with the file so the REPLAYS list reads it from `HEAD`) |
+| top level | the key (`title`, `track`, `mode`, `class`, `team`; the records key, so lower case), `seed` (**the 64 bits as an `i64`**: a TOML integer is signed and a seed is drawn over all of `u64`; a seed above `i64::MAX` written as it stood made the header unreadable), `tick_rate`, `build` (informational, never compared), `hash_interval`, `slots`, `ticks` (the length, written with the file so the REPLAYS list reads it from `HEAD`), `started_unix_ms`, `ended_unix_ms`, `stopped_ms` (see "Start and end time") |
 | `[finish]` | how the player's craft finished, when the race ended with a result: `place`, `ticks` (written with `ticks`) |
 | `[options]` | the launch settings: `scheme`, `difficulty`, `autopilot`, `pilot_assist`, and the original driver's request `ai = "original"`, `ai_level`, `ai_skill` (`oag_raceplay::Launch`; the session flies a front-end race's opponents with it, so a rebuild must), `skill_level`, the rung a campaign cell raced at (`0` Easy to `2` Hard), which picks every craft's shield slot (`docs/formats/handling-stats.md`, "Which difficulty picks the shield slot"; absent: the rung `difficulty` stands for, `oag_ai::Difficulty::level`), and `campaign_skill`, a campaign cell's resolved skill scale (a float), written only for a campaign race, whichever driver flies it. It tunes the field (`oag_ai::Difficulty::tune_at_scale`) and the finished player's thrust, both simulation state, so `RaceSim::apply_launch` repeats it before the first tick (`RaceSim::apply_campaign_skill`); it is its own key because a campaign cell is tuned whichever driver flies it, and a 2048 event's driver skill tunes nothing. **Read back** by a rebuild; an absent key is the default, an unknown value is refused by name |
 | `[setup]` | the resolved launch request (`oag_replay::header::Setup`): mode, class, track, team, hull variant, skin, opponent teams, opponents, people, views, lap/weapon/Eliminator overrides, add-on campaign, `campaign_event` (the `SP.xml` event, whose terms a rebuild applies again; absent: not an event), Zone model, and `roster_seed`, what the grid's teams were drawn from (absent: the header's `seed`; a race run again keeps the field of the one before under a fresh `seed`, [endrace-screens](../ui/endrace-screens.md), "RACE AGAIN without a load"), and `tournament_grid`, the slots front to back where a Tournament's later leg re-gridded them (absent: slot order; [grid.md](../ghidra/functions/psp-pulse-usa/grid.md#a-tournament-keeps-its-field-measured-2026-11-30)), with `tournament_grid_places_people` where the list holds the person's craft too, which a mod's rule does ([mods.md](../tools/mods.md#tournament-grid-tournament); absent: opposing slots only, the person at the back). A build without the key rebuilds such a recording with the person at the back. Written by `Race::start_recording` from the request the race was loaded with, so no caller can forget it |
@@ -65,6 +65,40 @@ from a fresh recording and requires the same grid and every stored hash. Checked
 files (2026-11-30, a Single Race on Pulse PSP EU and HD/Fury EU recorded by build `f34ac8e`): the
 current build played both to their end with no fall back to the pose view, and its racing frames
 300 and 600 ticks in were byte-identical to the recording build's own playback.
+
+## Start and end time
+
+`HEAD` carries when the recording's first and last tick ran, so a reader can check them against
+its length. All three keys are optional; a file without them reads as it always did and is
+reported as carrying no times (`oag_replay::Times::Absent`).
+
+| Key | What it is |
+| --- | --- |
+| `started_unix_ms` | the first tick, Unix milliseconds UTC |
+| `ended_unix_ms` | the last recorded tick (the finish line, or where the race was left), not when the file was written |
+| `stopped_ms` | the time between the two in which the race was not running; absent when none |
+
+**The check** (`Header::check_times`, `crates/replay/src/times.rs`): with both times,
+`end - start - stopped` must be within 2 s plus 1 % of the length, `ticks / tick_rate`, either
+way. An end before the start, or one time without the other, disagrees too. `Replay::read` puts
+the answer in `Read::times` and `Verifier::times` gives the same one; the game logs it at `debug`
+when WATCH reads a file. **Nothing on screen says it** (decided 2026-12-21): a file that disagrees
+lists, opens and plays like any other.
+
+**Who writes them**: `oag_game::replays::clock::RecordingClock`, fed once a frame from the number
+of ticks recorded, and stamped on the file the race leaves in `auto/` (and so on a kept copy).
+`oag-replay` and the simulation read no clock, and the keys are in no state hash. A recording cut
+short (`Replay::truncate`: a ghost file, a screenshot's stream cut to its tick) drops them, and a
+headless `--record-ghost` writes none.
+
+**Stopped time** is found from the frames, not from a list of pause screens: a gap between two
+recorded ticks longer than eight ticks (133 ms, what the frame loop's `TickClock` will run for one
+frame) counts what the ticks do not cover. That is the pause menu, photo mode, a lost focus, a
+suspend, a load hitch and the time a machine too slow for 60 Hz has dropped. A batch of ticks
+arriving at once gives the time back. The 2 s and 1 % are **chosen, not measured**: they cover
+the frames under the 133 ms line and the clock's rounding.
+
+A driven or headless run (`--drive`) steps faster than real time, so its files disagree.
 
 ## Race mods
 

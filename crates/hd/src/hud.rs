@@ -359,6 +359,7 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
     pickup_icon_uv: None,
     pad_refused_uv: None,
     state_widgets_2048: false,
+    ship_logos: &[],
     shield_drain_widget: None,
     // The fifteen rungs' names. Which rung a zone is on is a different
     // question and an open one - see [`ZONE_SPEED_CLASSES`].
@@ -369,7 +370,6 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
     // `talons-matched/{00,01,03}.png` read a bare number - `100`, `100`, `98` -
     // with no `%` anywhere. See `oag_title::HudArt::shield_percent`.
     shield_percent: false,
-    sub_weapon_line: true,
     speed_full_kmh: 700,
     // lane/2048-hud-font: measured. Every language plugin's own
     // `definition.xml` (`DATA02`/`DATA03`) names

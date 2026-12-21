@@ -259,3 +259,9 @@ pub(super) const PROGRAM_SCREEN_CELL: f32 = 43.0;
 /// the second lane saying which. The entry's scale is the material's `Constant1` and its offset the
 /// bomb halo's `Speed`. See `oag_mesh::mesh::rcs::psp2`'s `weapon_glow`.
 pub(super) const PROGRAM_WEAPON_GLOW: f32 = 44.0;
+
+/// `Emissive::program`'s mode for 2048's `scroller_glow_v3`/`_v4`: the third binding scrolled
+/// (rate in the tint's `xy`, `u` squeezed by the tint's `z`), the fourth, where the second lane
+/// is 1, screened in at `uv * (offset, scale)`, the product lit and added twice more. See
+/// `oag_mesh::mesh::rcs::psp2`'s `fragment_clock`.
+pub(super) const PROGRAM_SCROLLER_GLOW: f32 = 45.0;

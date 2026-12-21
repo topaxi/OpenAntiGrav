@@ -1226,6 +1226,15 @@ pub struct AddOn {
     pub hud: &'static HudLayouts,
     /// Where the campaign's cells sit on the campaign map.
     pub nodes: NodeMap,
+    /// How the campaign map paints those cells.
+    pub tier_map: canvas_shape::TierMap,
+    /// The atlas the campaign map's [`Self::labels`] are cut from.
+    pub label_atlas: &'static str,
+    /// The `<CanvasLabel>`s, by name, the campaign's map shows in place of the
+    /// single-player map's: the group wordmarks and the campaign's title
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/campaign-map-projection.md`,
+    /// "The downloadable campaigns' labels").
+    pub labels: &'static [&'static str],
 }
 
 /// Where a downloadable campaign's cells land on the campaign map: a node's

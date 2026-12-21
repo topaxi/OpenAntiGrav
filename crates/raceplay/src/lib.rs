@@ -301,6 +301,7 @@ mod original_ai;
 mod original_tables;
 mod outcome;
 mod pack;
+mod pad_meter;
 mod pad_refusal;
 mod pads;
 #[cfg(feature = "view")]
@@ -416,6 +417,7 @@ pub mod zone_equaliser;
 pub mod zone_grade;
 #[cfg(feature = "view")]
 mod zone_growing;
+pub mod zone_waves;
 
 #[cfg(feature = "view")]
 pub use absorb::absorb_burst_for;

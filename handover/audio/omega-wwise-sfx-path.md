@@ -3,7 +3,7 @@ status: re-first
 titles: [omega]
 size: M (55)
 difficulty: medium (50)
-updated: 2026-12-04
+updated: 2026-12-21
 summary: "Omega: 32 of 43 race cues play; 3 unnamed switch groups, the lock-on HUD state and the engine bands are left"
 ---
 
@@ -93,6 +93,14 @@ cue still goes through the `SBlk` loader and is silent. The start is audible: `c
   ([pickup-voice.md](../../docs/ghidra/functions/vita-2048-eu-v104/pickup-voice.md)); Omega's post and Wwise events are unread.
 - **2048** shares the cue strings (7 of 8 probed in its executable) but plays `SBlk`; not wired. It has no
   `GAME_VR` or `Set_State` string: checked, differs.
+- **Zone's stage wave and pulse cues.** Omega's stage update posts `ZONE_Wave` and `ZONE_Pulse`
+  ([zone-speed-class-ladder.md](../../docs/ghidra/functions/ps4-omega-eu/zone-speed-class-ladder.md)) and ours plays
+  2048's ([2048-zone-growing.md](../../docs/rendering/2048-zone-growing.md), "The cues"). Omega's race has no
+  `zone_transition` law; whether its Wwise bank holds the two events is unread.
+- **Zone's launch turbo posts** `ZONE_Pads` and `ZONE_Land` (0.7) for the player in place of `NGP_Turbo`
+  (`0x012afea0`), as 2048 does ([pad-sounds.md](../../docs/ghidra/functions/vita-2048-eu-v104/pad-sounds.md),
+  "Zone's Turbo posts"); the port plays `NGP_Turbo` in every mode. The roll's and fired Turbo's own
+  Omega posting is unread.
 
 ## Next Steps
 

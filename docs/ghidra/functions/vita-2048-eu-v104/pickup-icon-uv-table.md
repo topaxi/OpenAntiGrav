@@ -306,7 +306,8 @@ The per-frame HUD dispatcher the sections above are called from, entered with
   `+0x46c` float is positive, and the update then lights pad bar `i` while
   `i < ship+0x5e0`. That float is part of the ship definition, not a
   speed-pad contact, so the purple swoosh seen on a pad is **not** explained
-  here and stays open.
+  here and stays open. The float, the meter's drivers and the logo are read in
+  [proto-hud.md](proto-hud.md).
 
 ## `Player_UpdateHudData` - `0x811b1ee2`
 

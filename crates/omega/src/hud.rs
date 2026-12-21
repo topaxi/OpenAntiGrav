@@ -181,7 +181,6 @@ pub const ART_2048: &oag_title::HudArt = &oag_title::HudArt {
     pickup_icon_uv: Some(PICKUP_ICON_UV_2048),
     pad_refused_uv: None,
     shield_percent: true,
-    sub_weapon_line: false,
     // Inherited from 2048, Omega's HUD update unread: its `2048_hud\` damage indicator
     // authors the same widget (`docs/ghidra/functions/vita-2048-eu-v104/shield.md`, "The HUD").
     shield_drain_widget: Some("ManualShield"),
@@ -443,12 +442,12 @@ pub const ART: &oag_title::HudArt = &oag_title::HudArt {
     pickup_icon_uv: None,
     pad_refused_uv: None,
     state_widgets_2048: false,
+    ship_logos: &[],
     shield_drain_widget: None,
     zone_speed_classes: Some(ZONE_SPEED_CLASSES),
     zone_score: oag_title::ZoneScore::CentredOnThrees,
     zone_medal_badge: None,
     shield_percent: false,
-    sub_weapon_line: true,
     speed_full_kmh: 700,
     hud_font_role: "HUD",
     hud_small_font_role: Some("HUDSmall"),

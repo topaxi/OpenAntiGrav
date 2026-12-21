@@ -23,6 +23,12 @@ pub const ZONE_GROWING_ALPHA: f32 = 10.0;
 /// background strip) and the height in it.
 pub const ZONE_EQ_ALPHA: f32 = 11.0;
 
+/// A `zonefc09_Pixelated[Racification]` vertex carries `colour.a = ZONE_PIXEL_ALPHA + k`
+/// (`k` the `Zone_Colour<k>` it reads, so `13.0..=20.0`): the shader draws the material's own
+/// `Zone_PixelatedTexture` over `Zone::background` and `Zone::stage_colours[k - 1]`
+/// (`docs/formats/2048-material-params.md`, "The pixelated surfaces").
+pub const ZONE_PIXEL_ALPHA: f32 = 12.0;
+
 /// Added to a fin vertex's `texcoord2.y` (the dataset's height ramp, `0..=1`): the shader treats
 /// a vertex at or above it as a fin and lifts it by the growing front (`mesh::Model`'s
 /// additive fin draws, `docs/rendering/2048-zone-growing.md`, "The fins"). No other 2048 lane

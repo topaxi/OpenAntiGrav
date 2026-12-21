@@ -97,13 +97,41 @@ pub struct Bend {
 }
 
 /// One alternate combination of a cue.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Timeline {
     pub layers: Vec<Layer>,
     /// Each `0x1b` execution's percentage operand.
     pub bends: Vec<i8>,
     /// Each handler's modulators; empty for a cue without any.
     pub modulated: Vec<Option<Modulated>>,
+}
+
+impl Timeline {
+    /// Adds `other`'s voices, keyed beside this timeline's at `level` times their authored
+    /// volume: a second cue posted on the same edge.
+    pub(super) fn append(&mut self, other: &Timeline, level: f32) {
+        let bends = self.bends.len();
+        let handlers = self
+            .layers
+            .iter()
+            .map(|layer| layer.handler + 1)
+            .chain([self.modulated.len()])
+            .max()
+            .unwrap_or(0);
+        self.modulated.resize(handlers, None);
+        self.modulated.extend(other.modulated.iter().cloned());
+        self.bends.extend_from_slice(&other.bends);
+        self.layers.extend(other.layers.iter().map(|layer| {
+            let mut layer = layer.clone();
+            let gain = layer.sound.pan_volume_gain() * level;
+            layer.sound = Arc::new((*layer.sound).clone().with_pan_volume_gain(gain));
+            layer.handler += handlers;
+            if let Some(bend) = &mut layer.bend {
+                bend.draw += bends;
+            }
+            layer
+        }));
+    }
 }
 
 /// A voice ready to hand to the mixer.

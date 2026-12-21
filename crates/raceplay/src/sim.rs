@@ -445,6 +445,8 @@ pub struct RaceSim {
     /// This title's own zone-to-speed-class ladder, straight out of
     /// [`SimSetup::zone_stages`] - what [`RaceView::class_announcer`] fires against.
     pub(super) zone_stages: Option<&'static oag_title::ZoneStages>,
+    /// [`SimSetup::zone_waves`].
+    pub(super) zone_waves: Option<crate::zone_waves::ZoneWaves>,
     /// Whether the race voices its start - see [`SimSetup::countdown_voice`].
     pub(super) countdown_voice: bool,
     /// Whether the start also raises the start beat - see [`SimSetup::countdown_beat`].
@@ -588,6 +590,8 @@ pub struct RaceSim {
     /// The refusal flash running on each craft's HUD. Presentation only: nothing in the
     /// simulation reads it, so it is not hashed.
     pub(super) pad_refusals: [crate::pad_refusal::PadRefusal; MAX_SHIPS],
+    /// Each craft's counted pads for 2048's prototype meter ([`crate::pad_meter`]). Not hashed.
+    pub(super) pad_meters: [crate::pad_meter::PadMeter; MAX_SHIPS],
     /// Seconds each weapon pad has left before it can be triggered again.
     ///
     /// The original's `pad+0x1a0`, stamped by `WeaponPads_TestCraft` with

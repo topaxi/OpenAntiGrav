@@ -158,6 +158,53 @@ fn check_no_caption(hud: &oag_hud::Assets, readout: &oag_hud::Readout, source: &
     assert_eq!(strings(&forced), strings(readout) + 1, "{source}");
 }
 
+/// The line under the ring reads `rounds`: one `SubWeapon` string, in the layout's own font and
+/// scale, at the slot (`Hud_BindWidgets` moves `PickupParent` there). The offset from the
+/// authored rect is the one from the icon's authored centre to the slot's.
+fn check_count(hud: &oag_hud::Assets, readout: &oag_hud::Readout, rounds: &str, source: &str) {
+    let context = hud.context().expect("the race has a HUD");
+    let label = context.layout.label("SubWeapon").expect("the line");
+    let icon = context.layout.sprite("PickupIcon").expect("the icon").rect;
+    let frame = context
+        .layout
+        .sprite("PickupBgFrame")
+        .expect("the frame")
+        .rect;
+    let shift = [
+        frame[0] + frame[2] * 0.5 + 2.0 - (icon[0] + icon[2] * 0.5),
+        frame[1] + frame[3] * 0.5 - (icon[1] + icon[3] * 0.5),
+    ];
+    assert!(shift[1] > 300.0, "{source}: {shift:?}");
+    let line = |readout: &oag_hud::Readout| {
+        let drawn = oag_hud::draw_list(&context, readout);
+        let list = match label.font {
+            oag_hud::Font::Small => drawn.small_text,
+            oag_hud::Font::Default => drawn.default_text,
+            oag_hud::Font::Skin => drawn.skin_text,
+            oag_hud::Font::Hud => drawn.hud_text,
+        };
+        list.into_iter()
+            .filter_map(|draw| match draw {
+                oag_ui::frontend::Draw::Text {
+                    x, y, scale, text, ..
+                } if text == rounds => Some((x, y, scale)),
+                _ => None,
+            })
+            .next_back()
+            .unwrap_or_else(|| panic!("{source}: no {rounds:?} drawn"))
+    };
+    let mut authored = readout.clone();
+    authored.gift_cannon = None;
+    authored.pickup_announcing = true;
+    let (from, at) = (line(&authored), line(readout));
+    assert_eq!(at.2, label.scale, "{source}");
+    assert!((at.0 - label.x - shift[0]).abs() < 0.01, "{source}: {at:?}");
+    assert!(
+        (at.1 - from.1 - shift[1]).abs() < 0.01,
+        "{source}: {at:?} {from:?}"
+    );
+}
+
 /// The HUD a gifted craft gets on 2048's own layouts, drawn whole: the cluster's segments follow
 /// the rounds, it sits on the pickup slot, and no pickup icon or caption is drawn beside it.
 /// Fails if `Readout::gift_cannon` stops being filled or `GiftCannon` stops being drawn.
@@ -184,6 +231,7 @@ fn check_gift_hud(source: &str, track: Option<&str>) {
         race.tick(&PlayerInputs::none());
     }
     check_no_caption(&hud, &race.readout(), source);
+    check_count(&hud, &race.readout(), "10", source);
     for _ in announcing..oag_race::COUNTDOWN_TICKS + 60 * 7 {
         race.tick(&PlayerInputs::none());
     }
@@ -191,6 +239,7 @@ fn check_gift_hud(source: &str, track: Option<&str>) {
     let gift = readout.gift_cannon.expect("the prototype's HUD");
     assert_eq!((gift.rounds, gift.full), (20, 30), "{source}");
     assert!(gift.held_for.is_some_and(|held| held > 1.0), "{source}");
+    check_count(&hud, &readout, "20", source);
 
     let context = hud.context().expect("the race has a HUD");
     let sprites = |readout: &oag_hud::Readout| oag_hud::draw_list(&context, readout).sprites;

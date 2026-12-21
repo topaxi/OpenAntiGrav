@@ -88,13 +88,17 @@ for this arm, confidence 85. Every reader tests the firer's `+0x4c0 > 0`.
   alpha is `0x64` and its blink timer is zero; with a weapon held it is `0xff`, dropping to
   `0x64` while `(t * 8)` truncated is odd for the first second (`t < 1`). Rgb is the authored
   one. A top-up of a magazine already held does not blink again.
+- **Count.** `SubWeapon`, a child of `PickupParent`, carries the rounds under the ring
+  ([sub-weapon.md](../psp-pulse-usa/sub-weapon.md), "2048's line rides `PickupParent`"), the
+  one part of this cluster with an original frame (`10` on the Qirex prototype's grid).
 - **Segments.** `GiftCannonBullet0`-`14` (children of `GiftCannon`, the first one lowest) are
   shown while something is held and `i < rounds * 15 / magazine`, an unsigned divide
   (`0x813b1320`) by the weapon stats' `+0xd0`. A 30-round magazine is two rounds a segment.
 
 Ours: `oag_hud`'s `gift_cannon` module, `Readout::gift_cannon` filled by `oag_raceplay`'s HUD
-telemetry, selected by the layout authoring `GiftCannon`. No original frame of the widget
-exists, so size and colour are the layout's and the law above, not a frame comparison.
+telemetry, selected by the layout authoring `GiftCannon`. No pair of the
+widget was measured; `data/reference/2048-proto-hud/theirs-qirex-grid.png` shows it lit beside
+the count. Size and colour are the layout's and the law above.
 
 **Checked against Omega: ported** (read, confidence 85). Omega's binder (`0x012b8e90`) caches
 `GiftCannonBullet0`-`14` at `+0x178`, `GiftCannon` at `+0x1f0` and, gated on `+0x4c0`, moves

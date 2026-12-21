@@ -59,6 +59,7 @@ Recipes and tools: `docs/reverse-engineering/emulator-recipes.md`.
 - Build once; avoid `--release` unless needed. On `No space left on device` or `rustc-LLVM ERROR: IO failure on output stream`, **stop and report**; do not retry.
 - **Run a new or changed test under a memory cap first**: `systemd-run --user --scope -q -p MemoryMax=8G -p MemorySwapMax=0 cargo nextest run -p <crate> <test>` (an unfinished test once hit 51 GB).
 - **Break it before you report** (reviews found a test that could not fail in four of seven lanes). For every new or changed test guarding a fix: commit the fix, revert it (or the guarded branch) in the working tree, see the test fail, restore with `git checkout HEAD -- <path>` (never `git stash`), see it pass. Say "reverting X turns Y red" in the report, or why it cannot be done (needs a real pad or window).
+- **A render change can move `crates/mesh-render/tests/model_digests.tsv`** (the bytes each model hands the renderer, `shader_census_ground_truth`). Regenerate with `OAG_DIGEST_OUT=<file>`, but that run never asserts (`pin` returns before the check), and parallel tests interleave its lines: re-pin only well-formed `key<TAB>16hex` lines for the models your change moves, say why in the commit, then re-run **without** the variable to see it pass. A model moving without your change is a bug to report.
 - Gate before reporting, always through the shared lock, with the **affected** gate:
 
   ```sh

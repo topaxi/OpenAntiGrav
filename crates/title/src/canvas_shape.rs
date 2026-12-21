@@ -44,10 +44,6 @@ pub struct CanvasShape {
     /// The wave's radius in lattice units while the button is the current one.
     pub wave_radius: f32,
     pub icon: Option<CanvasIcon>,
-    /// The button's footprint and crop were not read: it is drawn as a hexagon
-    /// at its block's centre under the disc's own mode icon, and hit by that
-    /// hexagon's box.
-    pub stand_in: bool,
 }
 
 impl Run {
@@ -101,18 +97,59 @@ pub static HEXAGON: CanvasShape = CanvasShape {
         size: (3, 2),
         art: CanvasArt::ByKind(SMALL_GLYPHS),
     }),
-    stand_in: false,
 };
 
-/// The downloadable campaigns' buttons. **Chosen, not measured**: their block
-/// is half the time of odd parity, where six cells are not the hexagon around a
-/// lattice vertex, and their classes' footprint and crop were not read.
-pub static TIER_STAND_IN: CanvasShape = CanvasShape {
-    name: "hexagon",
-    cells: HEXAGON.cells,
-    ring: HEXAGON.ring,
-    centre: HEXAGON.centre,
-    wave_radius: HEXAGON.wave_radius,
-    icon: None,
-    stand_in: true,
-};
+/// The mode glyphs a downloadable campaign's buttons carry: one per `+0x114`
+/// value the tier painter switches on (`0x810f7d68`, its Fury twin
+/// `0x810f4bec`), `docs/ghidra/functions/vita-2048-eu-v104/campaign-map-projection.md`,
+/// "The downloadable campaigns' nodes".
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TierGlyph {
+    SingleRace,
+    Tournament,
+    TimeTrial,
+    SpeedLap,
+    Zone,
+    Elimination,
+    ZoneBattle,
+    Detonator,
+}
+
+impl TierGlyph {
+    pub const ALL: [Self; 8] = [
+        Self::SingleRace,
+        Self::Tournament,
+        Self::TimeTrial,
+        Self::SpeedLap,
+        Self::Zone,
+        Self::Elimination,
+        Self::ZoneBattle,
+        Self::Detonator,
+    ];
+}
+
+/// The medal a node was earned with: its grade (`0` gold, `1` silver, `2`
+/// bronze, `0x810bca2a`) and the difficulty rung it was earned at (`0` easy to
+/// `2` hard, `0x810bcc06`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct TierMedal {
+    pub grade: u8,
+    pub rung: u8,
+}
+
+/// How a downloadable campaign's map paints its nodes. Every node is a raised
+/// [`HEXAGON`] in the state colour, with the ring cells of [`Self::ring`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TierMap {
+    /// The atlas crop of each [`TierGlyph`], in [`TierGlyph::ALL`]'s order, on
+    /// the campaign's own canvas atlas, as the `f32` bits of the fractions.
+    pub glyphs: [[u32; 2]; 8],
+    /// The ring fill every node's button takes.
+    pub ring: u8,
+    /// The atlas crop of a medalled node's hexagon, `[grade][rung]` with grade
+    /// gold, silver, bronze and rung easy, medium, hard, as the `f32` bits.
+    pub medals: [[[u32; 2]; 3]; 3],
+    /// The team and class emblems of the craft the campaign flies, as the map's
+    /// badge strip shows them.
+    pub emblems: [&'static str; 2],
+}

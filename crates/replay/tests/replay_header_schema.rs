@@ -61,6 +61,9 @@ fn populated() -> Replay {
     header.active_mods = vec![oag_replay::ActiveMod::new("oag.detonator-pulse", "1.0.0")];
     header.race_mods = vec![race_mod()];
     header.ticks = 7_200;
+    header.started_unix_ms = Some(1_800_000_000_000);
+    header.ended_unix_ms = Some(1_800_000_150_000);
+    header.stopped_ms = 30_000;
     header.finish = Some(oag_replay::header::Finish {
         place: 2,
         ticks: 7_100,

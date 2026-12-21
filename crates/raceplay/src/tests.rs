@@ -133,6 +133,7 @@ mod ours_weapon_use;
 mod pack_band;
 mod pad_classes;
 mod pad_glow;
+mod pad_meter;
 mod pads;
 mod particle_pool;
 mod people_grid;
@@ -402,6 +403,7 @@ fn setup(handling: Handling) -> SimSetup {
         // class announcer against - the same "not this title" reason `zone`
         // above is `None`.
         zone_stages: None,
+        zone_waves: None,
         countdown_voice: false,
         countdown_beat: false,
         launch_hover: None,

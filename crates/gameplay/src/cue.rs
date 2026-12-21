@@ -783,6 +783,12 @@ pub enum Cue {
     FlapLeft,
     /// The right air brake. See [`Self::FlapLeft`].
     FlapRight,
+    /// 2048's Zone stage wave starting: `ZONE_Wave` out of the Zone ship bank, posted dry
+    /// (`Zone_UpdateStage`, `0x81044cfc`; `docs/rendering/2048-zone-growing.md`, "When the
+    /// front runs"). Raised only where the circuit's law has a pulse; not in [`Self::ALL`].
+    ZoneWave,
+    /// The wave's shorter sibling starting: `ZONE_Pulse`. See [`Self::ZoneWave`].
+    ZonePulse,
     /// A sound of a touch front end (2048's `newGUI_*` family), loaded by
     /// `oag_sound::sfx::MenuSfx` under the name `oag_title::TouchCues` gives it.
     /// Not in [`Self::ALL`] or [`Self::FRONT_END`].

@@ -42,9 +42,9 @@ pub(super) const WAVE_SAMPLER: u32 = 0x85c9_fd48;
 /// `~crc32("time")`.
 const TIME: u32 = 0x906b_67ba;
 /// `Colour`: what the wave is multiplied by inside the dodge.
-const COLOUR: u32 = 0x02ab_9f07;
+pub(super) const COLOUR: u32 = 0x02ab_9f07;
 /// `k`: what the coordinate is scaled by before the clock is added.
-const SCALE: u32 = 0x220c_f0e6;
+pub(super) const SCALE: u32 = 0x220c_f0e6;
 /// The strip floor's grid sampler (`glass_etched_tech.gtf`) and its facing
 /// ramp (`dc_iridescent_gradient.gtf`): present together only on the two
 /// floor-loop materials, which pick [`slots::MAG_LOOP`].
@@ -150,6 +150,7 @@ pub(super) fn mag_wave(
             floor: floor.as_ref().map_or(0.0, |f| f.2),
             scale: scale.value[0],
             looped: is_loop,
+            combine: crate::mesh::material::WaveCombine::Hd,
         })
         .at(1.0);
         let layer = looks;

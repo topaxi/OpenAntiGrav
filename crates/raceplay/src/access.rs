@@ -593,6 +593,7 @@ impl RaceSim {
             let lost = before - self.world.ships[slot].physics.shield;
             if lost > 0.0 {
                 self.weapon_damage[slot] += lost;
+                self.meter_damage(slot, lost);
             }
         }
     }

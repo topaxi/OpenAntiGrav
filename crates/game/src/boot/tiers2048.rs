@@ -20,8 +20,9 @@
 
 use oag_raceplay::catalogue::Track;
 use oag_tables::race_campaign::{Cell, Difficulty, Grid, Medal, Mode};
+use oag_title::canvas_shape::TierGlyph;
 use oag_title::{AddOn, TrackAlias};
-use oag_ui::frontend::{CardTarget, CardTargets, EventCard, EventIcon, MapEvent, Tier};
+use oag_ui::frontend::{CardTarget, CardTargets, EventCard, EventIcon, MapEvent, Tier, TierLook};
 use oag_ui::language::{CircuitNames, StringTable};
 
 use super::campaign2048::{card_tabs, class_icon, class_label, class_ordinal, weapons_off};
@@ -118,6 +119,8 @@ pub fn tiers(
         .iter()
         .map(|tier| Tier {
             tile: tier.add_on.tile.to_string(),
+            labels: tier.add_on.labels.iter().map(|&l| l.to_string()).collect(),
+            emblems: Some(tier.add_on.tier_map.emblems),
             events: tier
                 .grids
                 .iter()
@@ -161,7 +164,11 @@ fn node(
         detail.push_str(&format!(" / {laps} laps"));
     }
     Some(MapEvent {
-        shape: &oag_title::canvas_shape::TIER_STAND_IN,
+        shape: &oag_title::canvas_shape::HEXAGON,
+        tier: Some(TierLook {
+            glyph: glyph(&cell.mode),
+            ring: add_on.tier_map.ring,
+        }),
         name: cell.name.clone(),
         #[expect(
             clippy::cast_precision_loss,
@@ -225,6 +232,22 @@ pub fn card_title(
         .as_deref()
         .and_then(|id| alias_title(aliases, id, strings))
         .unwrap_or_else(|| circuit.to_string())
+}
+
+/// The glyph the tier painter gives a cell's mode: its switch on the mode
+/// ordinal (`0x810f7d68`). `Head2Head`, `CustomGrid` and `AiRace` take the race
+/// glyph; no shipped downloadable grid authors the last two.
+fn glyph(mode: &Mode) -> TierGlyph {
+    match mode {
+        Mode::Race | Mode::Head2Head | Mode::CustomGrid | Mode::AiRace => TierGlyph::SingleRace,
+        Mode::Tournament => TierGlyph::Tournament,
+        Mode::TimeTrial => TierGlyph::TimeTrial,
+        Mode::SpeedLap => TierGlyph::SpeedLap,
+        Mode::Zone => TierGlyph::Zone,
+        Mode::Elimination => TierGlyph::Elimination,
+        Mode::Other(name) if name.eq_ignore_ascii_case("NitroBattle") => TierGlyph::ZoneBattle,
+        Mode::Other(_) => TierGlyph::Detonator,
+    }
 }
 
 /// The icon a cell's mode draws. **Chosen, not measured**: the four icons are
@@ -395,7 +418,12 @@ fn mode_glyph(mode: &Mode) -> &'static str {
 
 /// The textures the cards of `tiers` ask for beyond the fixed set.
 pub(super) fn card_textures(tiers: &[Tier]) -> Vec<&str> {
-    let mut names = Vec::new();
+    let mut names: Vec<&str> = tiers
+        .iter()
+        .filter_map(|tier| tier.emblems.as_ref())
+        .flatten()
+        .copied()
+        .collect();
     for card in tiers
         .iter()
         .flat_map(|tier| &tier.events)

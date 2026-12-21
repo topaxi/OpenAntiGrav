@@ -48,6 +48,7 @@ pub mod pose;
 pub mod race_mod;
 pub mod record;
 pub mod shot;
+pub mod times;
 pub mod track;
 pub mod verify;
 
@@ -59,5 +60,6 @@ pub use pose::{GhostLap, Pose};
 pub use race_mod::{ContentHash, RaceMod};
 pub use record::Recorder;
 pub use shot::ShotRecord;
+pub use times::Times;
 pub use track::{PoseRecorder, PoseTrack};
 pub use verify::{Desync, Verifier};

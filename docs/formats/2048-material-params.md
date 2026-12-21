@@ -134,8 +134,12 @@ and probes. Its 6,349 submeshes:
   colour** - see "The Zone surface" below. (The 2026-10-05 reading drew the material's static colour
   unlit, "chosen, not measured".)
 - **`zonefc07_cube_animation_1`'s 2,302 hidden nodes stay hidden.** Their
-  visibility is the skeleton's own, and the clip shows none of them; what shows
-  them in the original (the zone counter, the music) is not read.
+  visibility is the skeleton's own, and the clip shows none of them. Read
+  2026-12-21: nothing in the executable shows them either (the animator's
+  visibility pass, the draw's mask test, triggers and name flags read, confidence 88); the visible
+  ones take the stage's `Cube Animation Colour 1` gradient and emissive, with no
+  clock or music ([2048-animation.md](2048-animation.md), "A Zone race";
+  [zone-paint.md](../ghidra/functions/vita-2048-eu-v104/zone-paint.md), "The cube field's colour").
 
 Every 2048 material also declares `zoneGrowingPaletteScene`,
 `zoneGrowingPaletteTrack` and `zoneGrowingTexture` samplers and
@@ -258,7 +262,8 @@ Census over every race and Zone circuit's model, in submeshes:
 | plain V scroll | `speed_multipliaer` on one sampler | 113 (`fc01_effects_vscroll_emissive` 41, `fc06_effects_vscroll_emissive_alpha` 72) | yes |
 | `TimeScaler` alone | `fc02_effects_uscroll_scanlines_emissive` 85, `videoscreen_..._scrolling` 66 | 151 | yes ("The scanline sheet", "The scrolling variant") |
 | flipbook | `frameRate`, `fc07_lambert_alpha_uvanim_5x5colume` | 167 | yes ("The flipbook") |
-| `time` and nothing else | some 60 materials (`mageffect08` 115, `fc08_effects_crowd` 98, `scanlinebillboard` 60, `mr_uvanim_em_alpha` 57, `scroller_glow_v3` 47, ...) | | no: the constants are inline literals in bytecode |
+| vertex clocks | 17 families whose vertex program adds `time` to a diffuse coordinate, with a literal or a named uniform as the rate | 436 | 16 families, 435 submeshes; `mr_uvanim_em_glow` (1) stays still ("The vertex clocks") |
+| fragment `time` | `mageffect08` 115, `fc08_effects_crowd` 98, `scanlinebillboard` 60, `scroller_glow_v3` 47, ... | | `mageffect*` yes ("The magstrip wave"); `scroller_glow_v3`/`_v4` yes ("The scrolling glow"); `scanlinebillboard` yes ("The scanline billboards"); `fc08_effects_crowd` yes ("The crowd") |
 
 **The glow layer is Wipeout HD's**, and the uniforms are HD's own hashes: the
 same three (`Emissive_UV_Offset` `0x78256a45`, `Emissive_UV_Scale`
@@ -293,8 +298,9 @@ bound beside the diffuse the way HD binds its second one.
   **same stage** on every such shader (`crates/render/examples/psp2_scroll_stages.rs`: fragment for `fc09`/`fc10`, vertex for
   `fc01`, `fc02`, `fc06`), the shape of HD's `uv + time * rate`. At
   `TimeScaler 1.0` the choice equals HD's coefficient of one.
-- **The plain scroll runs `+v` at `speed_multipliaer` per second: chosen, not
-  measured.** The same-stage evidence above supports the shape (a rate times
+- **The plain scroll runs `+v` at `speed_multipliaer` per second** (measured,
+  confidence 85: the `fc01`/`fc06` vertex programs add it, "The vertex clocks"
+  below). The same-stage evidence above supports the shape (a rate times
   the clock added to the coordinate) and says nothing about the axis or the
   sign. The earlier note pointing at Talon's Junction's `-1` was a glow layer's
   `Emissive_UV_Scale`, not a plain-scroll sign, and is withdrawn.
@@ -415,15 +421,325 @@ plan arm off) and, over the 78 programs, `gxp_ground_truth`'s
 Omega ships the name with `_1` and `_2` copies; its programs are GCN and unread, so the gate that
 needs a listable `frameRate` program keeps it still.
 
+## The vertex clocks (2026-12-21, `inline-time-2048`)
+
+**Method.** `scripts/vita-material-clock-census.py` runs each vertex program's secondary and
+primary listing symbolically and keeps the terms of its outputs that carry `time`. Every program
+of a family that declares `time` agreed (base, DLC1 and DLC2 packages; 4,100-odd programs, the
+counts it prints). The anchor for axis and sign is that the same evaluation reproduces
+`v - TimeScaler * time` for the scanline sheet, read independently ("The scanline sheet").
+Confidence **85**: listed arithmetic, not compared with a running original.
+
+| Family | `u` per second | `v` per second |
+| --- | --- | --- |
+| `fc01_effects_vscroll_emissive_alpha` (+`_glow`), `cf_startbeam_glow` | | `1.0` |
+| `fc01_emissive_simple_uscroll` | `1.0` | |
+| `mr_uvanim_em_alpha`, `mr_uvanim_em_glow` (read, not wired), `jd_uvanim_emissivealphamultiply` | `U_offest_per_second` | `V_offest_per_second` |
+| `mr_uvanimdiffusealphaemissive` (diffuse pair; the emissive pair runs at `Emissive_*_offest_per_second1`) | `Diffuse_U_offest_per_second` | `Diffuse_V_offest_per_second` |
+| `animating_traffic_cheaper`, `outerstripeseffect`, `scanlinetext`, `aimi_text` | `Time_Mult` | |
+| `dc_hologramsigns` | `TymeConstant` | |
+| `dc_hologramstars` | | `-TymeConstant` |
+| `fc02_effects_vscroll_emissive_alpha_vertexcol` | | `Speed` |
+| `fc02_effects_vscroll_colour_emissive_alpha` | | `TimeScaler` |
+| `fc02_effects_uscroll_vscroll_colour_emissive_alpha` | `TimeScaler` | `TimeScaler` |
+
+The two `fc02` colour families also multiply `v` by `Emissive_UV_Scale` (`0.01` on Altima's
+arrows), carried by `AnimTrack::ScaledScroll`. `fc02_effects_vscroll_emissive_alpha_vertexcol`
+has 22 programs that declare `time` and write it to no output; which pass they are is not read.
+
+Wired in `rcs::psp2`'s `glow::vertex_clock`. It stays off where a file's programs cannot be
+listed, so Omega does not switch on (its circuit builds report no plain scroll).
+
+**Omega: checked, applies, not wired** for 14 of the 17 stems above (`mr_uvanim_em_glow`
+included, which 2048 leaves still): its circuits ship them with
+the same parameter names (census of the 37 circuit models). Its programs are GCN and the clock
+arithmetic is not read there. `animating_traffic_cheaper`, `fc01_emissive_simple_uscroll` and
+`fc02_effects_vscroll_emissive_alpha_vertexcol` are on none of its circuit models.
+
+`fc01_effects_vscroll_emissive_alpha` (and `_glow`) draw `start_grid_laser_da`, whose rows are
+close to uniform along `v` (row means within a few levels of each other, 64x64), so their scroll
+is barely visible on screen.
+
+**Submeshes newly animated by the second wiring** (12 stems; the Zone laser pair, the unscaled
+`fc02` banner and `mr_uvanim_em_alpha` were already on), counted over the 40 track models with one
+copy per circuit, only submeshes whose authored rate is non-zero (counted off the parsed models;
+the ground truths check the built tracks on six of these circuits, not all): Talon's Junction 117, Moa Therma
+75, Altima 35, Amphiseum 17, Tech de Ra 8, Anulpha Pass 7, Sebenco Climb 4, Chenghou 2, Sol 2,
+Metropia, Modesto Heights and Ubermall 1 each, the four DLC Zone circuits 1 each: 273.
+
+**Shown moving (2026-12-21).** One frame pair per family at `--anim-seconds` 10.0 and 10.5, in the
+game and with `OAG_ONLY_MATERIAL=/<stem>.rcsmaterial` so that the change is the family's own.
+Control: on the build without these 12 clocks the isolated pair is pixel-identical for every stem
+in the table but `mr_uvanimdiffusealphaemissive`, which already changed there (2,349 pixels, some
+other track it carries, not identified); its clock shows as a different picture at the same time
+(2,838 pixels at 10.0 s). Command:
+`oag-game data/extracted/vita/PCSF00007 --race --mode single_race --track 'Data\art\published\<circuit>.vex' --camera-pose=<pose> --camera-fov=45 --pvs false --anim-seconds=<t> --no-hud --ticks 0 --size 960x544 --screenshot out.png`
+(`--mode zone` for a Zone model). `--pvs false` because several poses are off the track.
+
+| Family | Circuit | Pose | Between the two frames |
+| --- | --- | --- | --- |
+| `animating_traffic_cheaper` | `DLC1/environments/talons_junction/track` | `-200.786,-7.979,-302.677,-0.060,-0.942,0.331,0.998,-0.057,0.020` | the cars drive on |
+| `outerstripeseffect` | as above | `665.107,-101.374,-387.510,-0.553,0.184,0.813,0.104,0.983,-0.152` | thin rails change brightness (faint) |
+| `scanlinetext` | as above | `93.021,22.063,-307.278,0.719,-0.243,0.651,0.180,0.970,0.163` | the lettering slides |
+| `cf_startbeam_glow` | as above | `-6.104,-43.724,-186.000,0.970,-0.243,0.000,0.243,0.970,0.000` | a glow moves along the thin beam (faint) |
+| `mr_uvanimdiffusealphaemissive` | `DLC1/environments/Moa_Therma/track` | `-3579.319,123.337,-2010.948,-0.211,-0.976,-0.060,0.977,-0.211,-0.013` | the stripe's edge streaks move (0.04 of a tile; faint, and part of the change predates the clock) |
+| `dc_hologramsigns` | as above | `-618.298,37.991,-353.561,0.877,-0.466,0.119,0.462,0.885,0.063` | the chevrons sweep |
+| `dc_hologramstars` | as above | `596.480,140.546,23.592,0.384,-0.718,0.580,0.396,0.696,0.599` | the dots move (dim; best seen isolated) |
+| `fc01_emissive_simple_uscroll` | as above | `-647.539,537.276,918.641,-0.915,-0.243,-0.321,-0.229,0.970,-0.080` | the beam goes from lit to dark |
+| `jd_uvanim_emissivealphamultiply` | `DLC1/environments/Sebenco_Climb/track` | `-371.611,396.403,-416.000,0.970,-0.243,0.000,0.243,0.970,0.000` | the dim panel pattern shifts |
+| `aimi_text` | `DLC1/environments/tech_de_ra/track` | `-543.472,127.898,-426.964,-0.651,-0.297,0.699,-0.202,0.955,0.217` | the lettering slides |
+| `fc02_effects_vscroll_emissive_alpha_vertexcol` | as above | `499.504,67.071,-1631.931,0.010,-0.987,0.160,1.000,0.010,-0.002` | the floor cloud drifts (0.02 of a tile; faint) |
+| `fc02_effects_uscroll_vscroll_colour_emissive_alpha`, `ScaledScroll` | `environments/altima/track` | `331.136,65.063,559.454,-0.445,-0.243,0.862,-0.111,0.970,0.215` | the triangle colours run |
+| same stem, unscaled (`arrow_da2`) | `DLC1/environments/amphiseum/track`, `--camera-fov=75` | `143.671,45.425,-119.226,-0.967,-0.243,-0.077,-0.242,0.970,-0.019` | a lit band runs along the arrows |
+
+Amphiseum's `ScaledScroll` draws of the same stem (`dc_gradient_c`, `v_scale` 0.522) were not
+caught moving from any pose tried (11 pixels differ at the pose above with `arrow_da2` skipped).
+
+`mr_uvanim_em_glow` is read and **not wired**: its one draw (Anulpha Pass, 512 triangles) samples
+`and_powerstreak2_glow` (64 x 32), which is uniform along `u`, the axis it moves, over a vertex
+colour of about 0.1. With the law wired, frames a quarter or half a second apart differ by at most
+2 grey levels of 255 on the isolated draw.
+
+**Left still.**
+
+- `mr_uvanim_em_glow`: above.
+- `cf_laserrail_cap`, `cf_blimplights_anim`, `jd_landinglights`, `animlights`,
+  `cf_offset_animated_lights`: the program scrolls the **second** coordinate pair
+  (`Uv1_Uv2.zw`), and a track moves the diffuse pair.
+- `cf_chenghou_sign` (and `_2uv`), `sign_emissive_glow2uv`, `nr_twinblend`,
+  `fc15_effects_vscroll_water`: the rate is an `sa` word no parameter names; not read.
+- `mr_waterfall` (three pairs at three rates) and `mr_2nduvanimdiffuseemissive` (emissive only):
+  the moving pair is not the diffuse alone.
+- `fc17_*` and `fc15` water are `rcs::psp2`'s `water` ([water.md](../rendering/water.md)).
+
+## The magstrip wave (2026-12-21, `fragment-clocked-2048`)
+
+`mageffect08` (115 submeshes), `mageffect08_floor` (4, Talon's Junction) and `mageffect_modded` (3,
+Ubermall and Chenghou) declare HD's magstrip inputs under the same hashes (`Emiss_Mask`
+`0x1202d8df`, `Wave` `0x85c9fd48`, `UVScale` `0x220cf0e6`, `time`). Read with
+`scripts/vita-usse.py disasm` (Chenghou `mageffect08` #3, Talon's Junction `mageffect08_floor` #3,
+Ubermall `mageffect_modded` #1, #3 and #5), confidence **90** for the dodge and **85** for
+`_modded` (the constant tint is a literal read through the literal table, "The literal record
+resolved" in [gxp.md](gxp.md)). No frame of the original compared.
+
+```text
+wave coordinate  uv * UVScale + time            ; both axes
+e = Emiss_Mask(uv)^2,  w = Wave(coord)^2        ; both squared in the program, `a` is the raw alpha
+mageffect08, _floor    glow = e / (1 - mix(e, w, a) * Colour)
+mageffect_modded       glow = e + mix(e, w * (1, 1, 0), a)
+colour += glow                                  ; after the light, before the fog
+```
+
+This is HD's `mag_wave` with both pictures squared (`mesh::rcs::mag_wave`), so it rides the same
+shader branch; `mesh::rcs::psp2::magstrip` sets the glow entry's second lane to the combine. The
+denominator floor and the clamp to 1 are HD's (**chosen, not measured**; the Vita output is
+8 bits). With `Colour` near 1 and the wave mostly bright, parts of a strip sit saturated and only
+the darker parts visibly sweep.
+
+**Omega: checked, differs.** `gcn_dump` of Talon's Junction `mageffect08` (`data02`, pixel shader
+`@0x3244`): the same coordinate and `mix(e, w, e.a)` with no squaring (the sampler decodes), then
+`d = e / max(1 - m * Colour, 0.75 * e, 0.0001)`, so `d <= 4/3`; one variant read, confidence 80.
+Not wired: the planner skips PS4 models. Omega also ships `Mageffect08_Displacement*`
+variants, unread.
+
+**Test.** `psp2_material_clock_ground_truth::{moa_thermas_magstrip_dodges_with_the_squared_wave,
+talons_junctions_floor_magstrip_dodges_as_the_plain_one_does,
+ubermalls_modded_magstrip_adds_the_tinted_wave}`; dropping the role from the vertex build turns
+all three red.
+
+**Frames** (`--race --mode single_race --pvs false --camera-fov=60 --no-hud --ticks 0`,
+`OAG_ONLY_MATERIAL=<stem>` for the isolated ones): Moa Therma,
+`--camera-pose=-60,6,472,-0.827,-0.444,-0.344,0,1,0` at 10.0 and 10.5 s, the wall strip on the left
+goes from dark to lit (3,171 pixels differ; 60 without the planner, distant other motion); Talon's
+Junction floor, `-306.7,69,189.8,0,-0.832,-0.555,0,1,0` at 10.0 and 10.5 s (up to 96 of 255
+levels move); Ubermall, `278,128,-187.5,-0.98,0,0.198,0,1,0` at 10.0 and 10.5 s (up to 207). With
+the planner removed, both are pixel-identical at 10.0, 10.1 and 10.6 s, so the motion is the wave,
+and it repeats every second (0.0, 1.0 and 10.0 s match to rounding).
+Coverage: all 209 magstrip draws of the 40 track and Zone models bind (201 `mageffect08`, 4
+`_floor`, 4 `_modded`).
+
+## The scrolling glow (2026-12-21, `fragment-clocked-2048`)
+
+`scroller_glow_v3` and `_v4` (52 submeshes, Talon's Junction, DLC2). Fragment programs #1 (unlit) and
+#3 (sun) of each read with `scripts/vita-usse.py disasm`, confidence **85**: listed arithmetic, no
+frame of the original compared. Which sampler each dependent `smp` takes is the table at `+0x84`
+([gxp.md](gxp.md), "Container 19 and the dependent-sampler table"); `Multiply` is prefetched at the
+static coordinate.
+
+```text
+B = BaseColour(Streak * (0.1 * u + time * U_offest_per_second), v + time * V_offest_per_second)^2
+M = Multiply(uv)^2
+_v4   c = M * B
+_v3   H = Hexagon(uv * (UTileValue, VTileValue));  c = M * H.a * (1 - (1 - H^2) * (1 - B))
+colour = c * (light + 2), then the fog
+```
+
+**It is the colour picture that moves**, not `Multiply` (an earlier reading of this page said the
+multiply sampler). The `0.1` and `2` are literals. Wired as `Surface::ScrollerGlow`
+(`mesh::rcs::psp2::fragment_clock`, `Program` mode 45 in `shade.wesl`).
+
+**Omega: checked, applies, not wired.** `gcn_dump` of Talon's Junction `scroller_glow_v4`
+(`data02`, pixel shader `@0x3244`) reads the same scroll (`Streak * (0.1 u + U * time)`,
+`v + V * time`) and `B * M * (ambient + 2)`, unsquared because the sampler decodes; confidence 80,
+one variant, and its `_v3` was not read. The planner skips PS4 models. Coverage on 2048: all 52
+submeshes bind (47 `_v3`, 5 `_v4`).
+
+**Test.** `psp2_material_clock_ground_truth::talons_junctions_v{3_glow_scrolls_its_colour_under_the_hexagons,4_glow_scrolls_its_colour}`;
+removing `scroller` from the planner turns both red.
+
+**Frames** (10.0 s against 10.5 s, `--pvs false --camera-fov=60`, `OAG_ONLY_MATERIAL=<stem>`):
+Talon's Junction, `scroller_glow_v3` at `--camera-pose=792.7,129.7,-288,0,-0.707,-0.707,0,1,0` goes
+from blue to cyan; `_v4` at `-501.4,54,-700,0,0,-1,0,1,0` dims from bright to dark orange and at
+`-557,182,-100,0,-0.707,0.707,0,1,0` goes from blue to white.
+
+## The scanline billboards (2026-12-21, `fragment-clocked-2048`)
+
+`scanlinebillboard` (Talon's Junction, Tech de Ra), `_alphaboost` and `_desaturate` (Tech de Ra).
+Fragment program #1 of each, `scripts/vita-usse.py disasm`, confidence **85**. **It is HD's
+`scanlinebillboard` shape term for term** (`mesh::rcs::holo_billboard`, "the fourth shape"), with
+the taps squared:
+
+```text
+A     = smoke(uv * SmokeScale)
+base  = D^2 * cell(u, v * ScanlineScale - time * ScanlineRate)^2        ; D the advert
+B     = smoke(uv * SmokeScale + time * SmokeRate + (0, A.g^2))^2
+colour = fog(overlay(base, B) * EmissiveMult)                           ; unlit
+alpha = A.b^2 (+ Alphaboost)
+_desaturate: D^2 is mix(D.r^2, D^2, Desaturate)
+```
+
+So it takes HD's role, table pair, shader (`holo.wesl`, whose decode squares on 2048) and
+coordinate pairs; only the planner is new (`mesh::rcs::psp2::fragment_clock`). The draws blend,
+`ONE`/`ONE` for `scanlinebillboard` and `_desaturate` (HD's pair, inherited by name,
+`lineage_blend`), alpha-over for `_alphaboost` (chosen). Dim adverts are the law: a `base` under
+0.5 is `2 * base * B`.
+
+**Omega: checked, applies, not wired.** `gcn_dump` of Tech de Ra `scanlinebillboard_2` (`data02`)
+declares the same uniforms and samplers and ends in the same overlay select; not traced term by
+term.
+
+**Test.** `psp2_material_clock_ground_truth::{talons_junctions_billboards_run_hds_scanline_program,
+tech_de_ras_boosted_and_desaturated_billboards_bind}`; dropping `billboard` from the planner turns
+both red.
+
+**Frames** (`--pvs false --camera-fov=60`): Talon's Junction,
+`--camera-pose=429.7,-70.6,530,0.047,0,0.999,0,1,0`, 10.0 against 10.5 s: scanlines and smoke
+drift over an orange advert. Without the planner the panel is a washed-out, still sheet.
+**Open:** no frame of the `_alphaboost` or `_desaturate` boards on their own; the isolated poses
+tried were black. No original frame compared.
+
+## The crowd (2026-12-21, `fragment-clocked-2048`)
+
+`fc08_Effects_Crowd` (98 submeshes). Fragment programs #1 (unlit) and #3 (sun) read with
+`scripts/vita-usse.py disasm`, confidence **90**:
+
+```text
+n      = throngNoiseMap(uv * lodScale + 0.05 * time).g^2
+sheet  = DiffuseMap(uv + n * noiseScale)        ; kill where sheet.a < 0.5
+colour = fog((ambient + sun * sat(N.L)) * sheet^2)
+alpha  = sheet.a
+```
+
+This is HD's `nr_crowd_bustle` shift (`Surface::CrowdBustle`), so it rides that mode with no new
+shader; `0.05` is the program's literal. The shift is small (`noiseScale` 0.007, about a pixel a
+sprite at 1080p distances). The cutout is the sheet's own alpha: before this the draws tested the
+red lane and the figures were holed. The stands also bob on their node tracks, which were already
+playing.
+
+**Omega: checked, applies, not wired** (the alpha lane there is already on). `gcn_dump` of
+`fc08_Effects_Crowd_1` (`data00`) declares the same uniforms and samplers, multiplies by `0.05`,
+samples the noise's green and tests alpha at `0.5`; not traced term by term.
+
+**Test.** `psp2_material_clock_ground_truth::{altimas_crowd_bustles_on_the_clock,
+the_crowd_cuts_out_by_its_own_alpha, the_sampled_weapon_rings_and_glow_tube_cover_by_their_own_alpha}`;
+dropping the new arms of `vita_alpha_lane_slots` turns the last two red.
+
+**Frames** (`OAG_ONLY_MATERIAL=fc08_effects_crowd`, Altima, `--camera-fov=45 --pvs false`,
+`--camera-pose=-173.09,333.1,606.25,-0.977,0,-0.215,0,1,0`, 10.0 and 10.5 s): whole figures where
+the control build (planner and alpha arms off) shows holes; at one instant the shift alone differs
+from that build in up to 140 of 255 levels on single pixels. No original frame compared.
+
+## The flags cover by their own alpha (2026-12-21, `flag-blend-2048`)
+
+**The defect.** Park's flags (state word 61, blended) drew as flat translucent yellow and red panels: the surface
+read the red lane of the sheet, as the census below recorded for this family ("output alpha not the sampler-0 copy").
+
+**The programs** (confidence 90, `scripts/vita-usse.py disasm` of every fragment program of Park's copy; the reader
+proves the shape over all 6 files of the family). The flipbook computes its own coordinates, so no texel of the
+sheet is prefetched: each colour permutation `smp`s the sheet (`smp2d.f16.f32 r0.x` or `paN.x`) and ends
+`pck.f16.f16 pa0.---w, <that result>.---w`, with no write to the lane in between. The same lane is copied as
+in "A blended surface covers by its own output alpha", from a sample instead of a fragment input.
+`oag_rcs::gxp::output_alpha::output_alpha_sampler_dependent` reads it, and `vita_alpha_lane_slots` takes it for
+the flipbook and the five more families it reads the same way (`fc08_effects_crowd` 6 of 6 files,
+`hd_bombfire_bloomring` 2, `hd_leachbeam_bloomring` 2, `hd_missile_explosion_lightrays_glow` 2, `cf_glow_tube` 1;
+`psp2_sampler_use_ground_truth` pins the six). The crowd is alpha-tested, not blended, and takes the lane for the
+same reason ("The crowd"). The five were not viewed one by one: the lane is the program's own output, and the
+solid-picture guard still holds a blended one with no inherited equation.
+
+**What draws.** At `--camera-pose 600,38,-2790,0,0,1,0,1,0 --camera-fov 30`, ticks 190 and 196, the panels are now
+flags cut out by their alpha, rippling frame to frame. They are soft at that range because each sheet is 256 by 256,
+so a cell is 51 px. No original frame was obtained: Vita3K froze on the intro movie on three boots at a load average
+of about 35.
+
+**Omega: ported.** Omega's builder gives every material the alpha lane already ([omega-status.md](omega-status.md),
+"The alpha lane"), so nothing in it changed; the test below holds its Park flags (alpha-tested there, on one shared
+`flags.gnf`) on that lane, and its Park at the same
+pose draws cut-out flags, each showing the whole sheet because its flipbook is unwired ("The flipbook"). Its GCN
+programs are not read here.
+
+**Test.** `psp2_twin_blend_ground_truth::parks_flags_cover_by_their_own_alpha` (dropping the flipbook arm of
+`vita_alpha_lane_slots` turns it red: 0 of 114 Feisar flag vertices on the alpha lane).
+
+## The pixelated surfaces (2026-12-21, `zone-pixelated-2048`)
+
+`zonefc09_Pixelated` and `zonefc09_PixelatedRacification`
+(altima, arena, cathedral, mall, sol, subway; racification on arena and subway) are the Zone
+circuits' checkerboard panels. Read off the programs with `scripts/vita-usse.py disasm
+<data2.psarc>:zonefc09_pixelated <n>`, `#1` (unlit) and `#3` (sun), confidence 90; the
+racification twin's `#1` is word for word the same and reads `Zone_Colour7` for
+`Zone_Colour1`:
+
+```text
+painted = mix(Zone_Background, tex.rgb^2 * Zone_ColourK, tex.a)
+colour  = painted * (ambient + sun * sat(N.L)) + tex.a * Zone_ColourK * Zone_ColourK_Emissive
+          then the fog lerp
+```
+
+`tex` is `Zone_PixelatedTexture`, the material's own `zone_pixelpattern_01.gxt` (the name is in no
+`eboot` string, so the engine does not replace it). The vertex program passes `UV` through and no
+program of either material reads a time, `ZoneEQ_*` or visualiser uniform: **nothing scrolls and
+the music does not drive it**. What moves it is the stage: the engine fills the parameters
+(`Render_RegisterEngineParams` `0x8101d068`, slots `0x45` `Zone_Colour1`, `0x50`
+`Zone_Colour1_Emissive`, `0x5a` `Zone_Background`) from `FUN_8101a56e`. `Zone_ColourK` is the
+cross-faded stage colour the flat surfaces already read; `Zone_Background` (getter `0x81046166`,
+confidence 90) is the showing stage's record `+0x240` with no cross-fade, the offset
+`Environment_RegisterStageSchema` registers `Background.Diffuse Colour` at (`0x8104b5f6`,
+`0x8104bc3a`; confidence 85). Which of our two stage indices `0x816c6bac` is (`blend.current`,
+the reading [zone-equaliser.md](../ghidra/functions/vita-2048-eu-v104/zone-equaliser.md) takes,
+or `wavefront.previous`, as the cross-fade weights suggest) is **not verified**; the two differ
+only during a fade.
+
+Before this they drew as a flat `Zone_Colour1` slab (`zone_colour_slot` matched), with no
+texture and no background: a white panel on Altima. Now `oag_mesh` tags their vertices
+`ZONE_PIXEL_ALPHA + k` and `shade.wesl` evaluates the law
+(`a_2048_pixelated_surface_lerps_the_background_to_the_squared_texel_by_alpha`,
+`arenas_zone_model_tags_both_pixelated_variants_with_their_colour_slot`). No original Zone frame
+was compared. In a player's view it shows as the ceiling panels on Subway (chase camera,
+ticks 700 and 1100); ten Altima and six Sol ticks showed little or nothing. The lit programs that add `DiffuseVertexLight*` and `NOVAColor` are not evaluated.
+
+**Omega: checked, applies, not wired.** `data/environments2048/*/trackzone.rcsmodel` carries the
+same materials, texture and parameters (altima read); Omega's GCN programs were not read, and our
+loader tags Vita models only.
+
 ## Not read
 
-- **Bytecode of the glow layer and the plain scroll.** Only the two families above and the
-  video screens were read off the instruction stream; how a Zone colour, the light and the
-  emissive scalar combine, and which sign a plain `speed_multipliaer` scroll takes, are not
-  (`fc01_dummy`'s output is read, above).
-- **The inline-`time` scroll shapes** in the table above.
-- **The names of 2 of `cf_uvanim_emssive_glowtint`'s uniforms** (`0x87d769dc`,
-  `0x2481ef75`) and of `mt_uvanim_diffuse_emissive3tokey`'s `0xef18f362`.
+- **Bytecode of the glow layer.** How a Zone colour, the light and the emissive scalar
+  combine is not read (`fc01_dummy`'s output is read, above).
+- **The fragment-clocked families** in the table above, `mageffect*` excepted ("The magstrip
+  wave"), `scroller_glow` ("The scrolling glow") and `scanlinebillboard` ("The scanline
+  billboards").
+- **The name of `mt_uvanim_diffuse_emissive3tokey`'s uniform** `0xef18f362`.
+  (`0x87d769dc` and `0x2481ef75` are `U_offest_per_second` and `V_offest_per_second`.)
 
 ## Why a 2048 floor reads white (2026-10-05, fix-2048-particles-floor)
 
@@ -1444,12 +1760,12 @@ programs do and its state word is an alpha test.
 | `fc06_lambert_alpha` | 2,015 | 77,099 | 18 | **per file**: the shared `objectlibrary` copy (the crowd avatars of Queens Mall and most circuits) and the DLC circuits' copies yes (13 to 17 of 14 to 18 programs), the copies in Queens Mall's, Metro Park's, Square's and Subway's own `materials` folders (Mall's `2fences_h`) have no `kill` in any program |
 | `fc06_lambert_scalar_emissive_alpha` | 724 | 51,167 | 10 | yes, every file |
 | `fc06_lambert_alphatest` | 589 | 12,048 | 4 | yes |
-| `fc08_effects_crowd` | 98 | 2,296 | 5 | **no**: the `tst` reads `pa4`/`pa6`/`pa8`, not the texel (the vertex alpha) |
+| `fc08_effects_crowd` | 98 | 2,296 | 5 | yes, on its own `smp` result ("The crowd"; the census read prefetched texels only) |
 | `emissive_alpha_heathaze_test` | 35 | 280 | 1 | **no**, likewise |
 | `jd_alphalambert_test`, `lambert_alpha(test)`, `fence_alpha`, `fc06_lambert_alpha_2sided`, `cf_alpha4glow` | 30 | 3,114 | 5 | yes |
 | `jd_alphalambert`, `lambert_alpha` | 13 | 186 | 2 | no `kill` |
 
-The `no` rows stay on the red lane (nothing changes for the crowd sprites of `fc08_effects_crowd`, the heat haze or the
+The `no` rows stay on the red lane (nothing changes for the heat haze or the
 four circuits' local `fc06_lambert_alpha`, whose coverage the program takes from elsewhere or whose alpha is not tested).
 The shared copy does `kill`, so Queens Mall's crowd avatars (47 cutout draws in the frame) now read the picture's alpha
 too; `queens_malls_tree_canopies_read_the_alpha_lane` pins both that and the fence staying on the red lane. `psp2_sampler_use_ground_truth` pins the reader over every `.rcsmaterial` of `data.psarc`
@@ -1499,7 +1815,7 @@ alpha (a constant, a vertex alpha, a product, a second picture, or an instructio
 
 Alpha lane: `cf_startbeam_glow` 14, `fc06_lambert_alpha` 11, `fc01_effects_vscroll_emissive_alpha_glow` 9, `cf_tree` 6, `fc01_emissive_simple_alpha` 6, `jd_alphalambert` 6, `fc06_lambert_alphablend` 5, `lambert_alpha` 5, `fc01_emissive_alpha_emistint` 4, `fc06_effects_vscroll_emissive_alpha` 4, `fc12_phong_alpha_emistint_spectint_specpow` 4, `fc01_effects_vscroll_emissive_alpha` 3, `mr_uvanim_em_alpha` 3, `cf_uvanim_emssive_alpha` 2, `emissive` 2, `fc06_lambert_scalar_emissive_alpha` 2, `glass_reflect_opacity` 2, `glass_texture` 2, `loopmaterial` 2, `uvanim_diffuse_emissivealpha` 2, `aa_glass_reflect_opacity_normal` 1, `aimi_text` 1, `alpha_emissive` 1, `animating_traffic_cheaper` 1, `animlights` 1, `base_diffusealphaemissive` 1, `cf_fx350_noalpha` 1, `cf_uvanim_emssive_glowtint_alpha` 1, `dc_diffusetexturealphaemissive` 1, `dc_hologramsigns` 1, `dc_hologramstars` 1, `diffuse_plus_alpha` 1, `diffuse_with_specular_oppos_alpha` 1, `emissivealphalights` 1, `fc02_effects_uscroll_vscroll_colour_emissive_alpha` 1, `fc02_effects_vscroll_colour_emissive_alpha` 1, `fc06_lamber_alphaemis_alpha_cutout` 1, `fc06_lambert_alphablend_colouremissive` 1, `fc06_lambert_emissive_scaler` 1, `glass_reflect_opacity_glow` 1, `glass_reflect_opacity_normal` 1, `grass_overlay` 1, `jd_lambertalpha` 1, `jd_uvanim_emissivealphamultiply` 1, `lambert_alpha_02` 1, `lambert_alpha_v02` 1, `mesh_colour_constant` 1, `pb_window_o` 1, `scanlinetext` 1, `simpletextureandtexturealpha` 1, `simpletextureandtexturealphauvoffsetscale` 1, `vertexcolourandtexturealpha` 1, `windowlight` 1, `wo2048_muzzleflash` 1.
 
-Red, output alpha not the sampler-0 copy: `fc07_lambert_alpha_uvanim_5x5colume` 6, `constantmaterial_vertalpha` 4, `emissive_bloom` 3, `emissive_lights` 3, `hd_absorbinternal` 3, `holographic_test` 3, `lightbarrierframeglow` 3, `nr_billboardholographicscanlines` 3, `2048_magnetic_shield` 2, `basicalpha` 2, `biodome_reflect` 2, `cf_plasma_glow` 2, `debris` 2, `detonator_bomb_equaliser` 2, `detonator_bomb_explosion_range` 2, `detonator_bomb_explosion_shockwave` 2, `detonator_bomb_lightrays` 2, `detonator_bomb_rays_plain` 2, `detonator_deathshell` 2, `detonator_emissive_bloom` 2, `detonator_shield_plasma` 2, `detonator_shield_plasma1` 2, `dg_zonelights1` 2, `electricity` 2, `explosion_kaleidoscopic` 2, `glass_texture` 2, `glassalpha` 2, `hd_bomb_halo` 2, `hd_bombfire_bloomring` 2, `hd_bombfire_residue_glow` 2, `hd_bombfire_shockwaves_glow` 2, `hd_detonator_cannonbolt_halo` 2, `hd_leachbeam_ball_glow` 2, `hd_leachbeam_bloomring` 2, `hd_mine_halo` 2, `hd_missile_explosion_lightrays_glow` 2, `hd_missile_explosion_shockwaves_glow` 2, `hd_muzzleflash` 2, `hd_plasmahalo_glow` 2, `hd_plasmaring_glow` 2, `hologram` 2, `lightbarrierpanel` 2, `lightbarrierpanel_new` 2, `lightbarrierpanel_new_additive` 2, `lightbarrierpanel_new_additive_rays` 2, `lightbarriershockwave` 2, `plasmasphere_glow` 2, `plasmasphere_subtractive_glow` 2, `rainbowribbon` 2, `reticule1` 2, `scanlinebillboard` 2, `2048_absorb_effect` 1, `2048_engine_additive` 1, `2048_glass` 1, `2048_leech_effect` 1, `2048_ship_glass_dg` 1, `2048_ship_lights` 1, `2048_ship_lights_non_flashy` 1, `2048_shipshield_old` 1, `2048_wire_pulse` 1, `and_arrowmaterial` 1, `and_waterfall` 1, `cf_add_point` 1, `cf_constantcolourglow_ramp_03` 1, `cf_glow_tube` 1, `cf_laserrail` 1, `cf_plasma_glow2` 1, `cf_plasma_glow3` 1, `cf_waterfall` 1, `detonator_hd_absorbinternal` 1, `emissive_constant` 1, `empgauge` 1, `empgauge_rays` 1, `etched_glass` 1, `fc02_effects_vscroll_emissive_alpha_vertexcol` 1, `fc16_phong_alpha_tintspec_normal_alpha_alpha_specpow` 1, `fc17_blend_tracksurface_decal_lerp_alpha` 1, `fc17_effects_vscroll_wateredge_vertexcol` 1, `flame_test` 1, `glass_colour_spec_trans` 1, `glass_texture_clamped` 1, `glass_texture_customr` 1, `glass_texture_n` 1, `glass_texture_wrecked` 1, `glasstest` 1, `hd_electricity` 1, `hd_enginetrail` 1, `hd_enginetrail_bluered` 1, `hd_enginetrail_red` 1, `hd_leachbeam` 1, `hd_mine_beacon_rays` 1, `hd_missile_explosion_core_glow` 1, `hd_rockettrail` 1, `hd_rockettrail_shadow` 1, `hd_shipshield_old` 1, `hd_waketrail` 1, `hexagonalshield` 1, `hexagonalshield_alpha` 1, `hexagonalshield_rich` 1, `hologram_strip` 1, `hologram_strip_spec` 1, `holographic_projector2` 1, `j_alphascalar` 1, `leacheffectmat` 1, `mr_diffuse_emissive_alpha_glow_specular` 1, `mr_uvanim_em_glow` 1, `mr_uvanimdiffusealphaemissive` 1, `mr_waterfall` 1, `mt_additive_glow_outline` 1, `mt_diffuse_alpha_invert` 1, `mt_windows_a` 1, `nitro_perspex_debris` 1, `nitro_perspex_debris_edit` 1, `nitro_perspex_new` 1, `nitrogauge` 1, `nitrogauge_new` 1, `nr_alphatransparentholo` 1, `reflectplane_dc_seawateredging` 1, `scanlinebillboard_alphaboost` 1, `scanlinebillboard_desaturate` 1, `screen_test` 1, `tech_de_ra_cloud_effect` 1, `temp_glass` 1, `tunnel_fx_glass` 1, `uv_distortion` 1, `wes_billboardholographicscanlines` 1, `zonebattle_shield` 1.
+Red, output alpha not the sampler-0 copy (`fc07_lambert_alpha_uvanim_5x5colume` 6 has since moved to the alpha lane, "The flags cover by their own alpha"): `constantmaterial_vertalpha` 4, `emissive_bloom` 3, `emissive_lights` 3, `hd_absorbinternal` 3, `holographic_test` 3, `lightbarrierframeglow` 3, `nr_billboardholographicscanlines` 3, `2048_magnetic_shield` 2, `basicalpha` 2, `biodome_reflect` 2, `cf_plasma_glow` 2, `debris` 2, `detonator_bomb_equaliser` 2, `detonator_bomb_explosion_range` 2, `detonator_bomb_explosion_shockwave` 2, `detonator_bomb_lightrays` 2, `detonator_bomb_rays_plain` 2, `detonator_deathshell` 2, `detonator_emissive_bloom` 2, `detonator_shield_plasma` 2, `detonator_shield_plasma1` 2, `dg_zonelights1` 2, `electricity` 2, `explosion_kaleidoscopic` 2, `glass_texture` 2, `glassalpha` 2, `hd_bomb_halo` 2, `hd_bombfire_bloomring` 2, `hd_bombfire_residue_glow` 2, `hd_bombfire_shockwaves_glow` 2, `hd_detonator_cannonbolt_halo` 2, `hd_leachbeam_ball_glow` 2, `hd_leachbeam_bloomring` 2, `hd_mine_halo` 2, `hd_missile_explosion_lightrays_glow` 2, `hd_missile_explosion_shockwaves_glow` 2, `hd_muzzleflash` 2, `hd_plasmahalo_glow` 2, `hd_plasmaring_glow` 2, `hologram` 2, `lightbarrierpanel` 2, `lightbarrierpanel_new` 2, `lightbarrierpanel_new_additive` 2, `lightbarrierpanel_new_additive_rays` 2, `lightbarriershockwave` 2, `plasmasphere_glow` 2, `plasmasphere_subtractive_glow` 2, `rainbowribbon` 2, `reticule1` 2, `scanlinebillboard` 2, `2048_absorb_effect` 1, `2048_engine_additive` 1, `2048_glass` 1, `2048_leech_effect` 1, `2048_ship_glass_dg` 1, `2048_ship_lights` 1, `2048_ship_lights_non_flashy` 1, `2048_shipshield_old` 1, `2048_wire_pulse` 1, `and_arrowmaterial` 1, `and_waterfall` 1, `cf_add_point` 1, `cf_constantcolourglow_ramp_03` 1, `cf_glow_tube` 1, `cf_laserrail` 1, `cf_plasma_glow2` 1, `cf_plasma_glow3` 1, `cf_waterfall` 1, `detonator_hd_absorbinternal` 1, `emissive_constant` 1, `empgauge` 1, `empgauge_rays` 1, `etched_glass` 1, `fc02_effects_vscroll_emissive_alpha_vertexcol` 1, `fc16_phong_alpha_tintspec_normal_alpha_alpha_specpow` 1, `fc17_blend_tracksurface_decal_lerp_alpha` 1, `fc17_effects_vscroll_wateredge_vertexcol` 1, `flame_test` 1, `glass_colour_spec_trans` 1, `glass_texture_clamped` 1, `glass_texture_customr` 1, `glass_texture_n` 1, `glass_texture_wrecked` 1, `glasstest` 1, `hd_electricity` 1, `hd_enginetrail` 1, `hd_enginetrail_bluered` 1, `hd_enginetrail_red` 1, `hd_leachbeam` 1, `hd_mine_beacon_rays` 1, `hd_missile_explosion_core_glow` 1, `hd_rockettrail` 1, `hd_rockettrail_shadow` 1, `hd_shipshield_old` 1, `hd_waketrail` 1, `hexagonalshield` 1, `hexagonalshield_alpha` 1, `hexagonalshield_rich` 1, `hologram_strip` 1, `hologram_strip_spec` 1, `holographic_projector2` 1, `j_alphascalar` 1, `leacheffectmat` 1, `mr_diffuse_emissive_alpha_glow_specular` 1, `mr_uvanim_em_glow` 1, `mr_uvanimdiffusealphaemissive` 1, `mr_waterfall` 1, `mt_additive_glow_outline` 1, `mt_diffuse_alpha_invert` 1, `mt_windows_a` 1, `nitro_perspex_debris` 1, `nitro_perspex_debris_edit` 1, `nitro_perspex_new` 1, `nitrogauge` 1, `nitrogauge_new` 1, `nr_alphatransparentholo` 1, `reflectplane_dc_seawateredging` 1, `scanlinebillboard_alphaboost` 1, `scanlinebillboard_desaturate` 1, `screen_test` 1, `tech_de_ra_cloud_effect` 1, `temp_glass` 1, `tunnel_fx_glass` 1, `uv_distortion` 1, `wes_billboardholographicscanlines` 1, `zonebattle_shield` 1.
 
 Red, solid picture on the chosen equation:
 

@@ -79,6 +79,9 @@ pub struct Report {
     pub chevron_materials: usize,
     /// Chevron materials whose mask or wave would not decode, or found no table row.
     pub chevron_unread: usize,
+    /// Fragment-clocked materials bound, and ones that are not (`psp2::fragment_clock`).
+    pub fragment_clock_bound: usize,
+    pub fragment_clock_unread: usize,
     /// Textured draws routed to the blended list by their material's state word
     /// (alpha-over, chosen) - see [`transparency`].
     pub blended_draws: usize,
@@ -310,7 +313,7 @@ impl Report {
         } else {
             format!(
                 "; {} glow layer(s) and {} plain scroll(s) off the materials' own uniforms \
-                 (rates chosen, not measured), {} scroll(s) inherited from HD's vertex law by \
+                 (glow rates chosen, not measured; plain ones read off the programs), {} scroll(s) inherited from HD's vertex law by \
                  shader name and authored rate (no instruction read here)",
                 self.glow_layers, self.scrolling_materials, self.inherited_scrolls
             )

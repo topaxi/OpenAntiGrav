@@ -74,7 +74,7 @@ pub fn waits_on_the_race_alone(conds: &[Cond]) -> bool {
     !conds.is_empty() && conds.iter().all(|c| RACE_KEYS.contains(&c.key.as_str()))
 }
 
-/// One `key=value` (or `key!=value`) test on the reported state. See [`State::get`](crate::drive::State::get).
+/// One `key=value` (or `key!=value`, or `key>=number`) test on the reported state. See [`State::get`](crate::drive::State::get).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cond {
     /// The state key: `stage`, `page`, `screen`, `focus`, `race.track`, and the rest `State::get` names.
@@ -83,19 +83,26 @@ pub struct Cond {
     pub value: String,
     /// `!=` rather than `=`.
     pub negated: bool,
+    /// `>=`: a held number at least `value`. A wait on a counter that a slow frame can step
+    /// past (`sim_tick` in a networked race) needs this.
+    pub at_least: bool,
 }
 
 impl Cond {
     fn parse(word: &str) -> Result<Self, String> {
-        let (key, value, negated) = match word.split_once("!=") {
-            Some((key, value)) => (key, value, true),
-            None => {
-                let (key, value) = word
-                    .split_once('=')
-                    .ok_or_else(|| format!("{word:?} is not key=value"))?;
-                (key, value, false)
-            }
+        let (key, value, negated, at_least) = if let Some((key, value)) = word.split_once("!=") {
+            (key, value, true, false)
+        } else if let Some((key, value)) = word.split_once(">=") {
+            (key, value, false, true)
+        } else {
+            let (key, value) = word
+                .split_once('=')
+                .ok_or_else(|| format!("{word:?} is not key=value"))?;
+            (key, value, false, false)
         };
+        if at_least && value.parse::<u64>().is_err() {
+            return Err(format!("{word:?}: >= compares numbers"));
+        }
         if !super::State::is_key(key) {
             return Err(format!(
                 "{key:?} is not a state key (stage, frontend, page, screen, screen.id, title, focus, opening_reads, race.*)"
@@ -105,13 +112,20 @@ impl Cond {
             key: key.to_string(),
             value: value.to_string(),
             negated,
+            at_least,
         })
     }
 
     /// Whether `held` (what the state says for [`Self::key`]) satisfies this: any of them equals
-    /// the value, or for `!=` none does.
+    /// the value, for `!=` none does, for `>=` any is a number no smaller.
     #[must_use]
     pub fn holds(&self, held: &[String]) -> bool {
+        if self.at_least {
+            let floor = self.value.parse::<u64>().unwrap_or(u64::MAX);
+            return held
+                .iter()
+                .any(|held| held.parse::<u64>().is_ok_and(|n| n >= floor));
+        }
         let equal = held
             .iter()
             .any(|held| held.eq_ignore_ascii_case(&self.value));
@@ -125,7 +139,11 @@ impl std::fmt::Display for Cond {
             f,
             "{}{}{}",
             self.key,
-            if self.negated { "!=" } else { "=" },
+            match (self.negated, self.at_least) {
+                (true, _) => "!=",
+                (_, true) => ">=",
+                _ => "=",
+            },
             self.value
         )
     }

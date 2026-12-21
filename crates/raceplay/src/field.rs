@@ -570,8 +570,11 @@ impl RaceSim {
             if wall.impact {
                 self.wall_inbound_ticks[slot] += 1;
             }
-            self.wall_damage[slot] +=
-                oag_physics::damage::contact_damage(wall.impulse_sum, damage_rules);
+            let damage = oag_physics::damage::contact_damage(wall.impulse_sum, damage_rules);
+            self.wall_damage[slot] += damage;
+            if self.world.ships[slot].physics.shield_pickup_timer <= 0.0 {
+                self.meter_damage(slot, damage);
+            }
         }
     }
 
@@ -1121,6 +1124,7 @@ impl RaceSim {
             let lap = self.world.ships[slot].standing.lap;
             if lap > before {
                 self.credit_lap_points(slot);
+                self.meter_lap(slot);
                 self.extensions.lap_completed(slot, lap - 1);
             }
         }
