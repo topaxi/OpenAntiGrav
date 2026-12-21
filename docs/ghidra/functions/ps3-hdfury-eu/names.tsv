@@ -1340,3 +1340,15 @@
 0x00142780	function	MissileManager_TestLaidCharges	82	../vita-2048-eu-v104/missile-endings.md
 # 2026-12-17 2048-quake-camera: the backward rig
 0x000d4310	function	Ship_UpdateBackwardCamera	82	../vita-2048-eu-v104/camera.md
+# hd-stereo, 2026-12-21: stereo eye state, eye offset, capture prefix
+0x00182358	function	Stereo_ApplyEyeOffset	74	stereo.md
+0x003de250	function	Render_SetEyeShiftWorld	80	stereo.md
+0x003de270	function	Render_SetEyeShiftScreen	80	stereo.md
+0x003de280	function	Render_SetEyeIndex	76	stereo.md
+0x003de240	function	Render_GetEyeShiftWorld	80	stereo.md
+0x003de260	function	Render_GetEyeShiftScreen	80	stereo.md
+0x003de290	function	Render_GetEyeIndex	62	stereo.md
+0x005cdc50	function	Capture_SetFramePrefix	78	stereo.md
+0x005ce3e0	function	Capture_WriteFrameTga	72	stereo.md
+0x008c1430	data	g_StereoEyeParams	72	stereo.md
+0x00c86829	data	g_StereoEnabled	66	stereo.md
