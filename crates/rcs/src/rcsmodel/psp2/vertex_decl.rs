@@ -122,6 +122,11 @@ pub const NOVA_COLOUR_HASH: u32 = 0x1aaf_7631;
 /// The type nibble of [`NOVA_COLOUR_HASH`] on the Vita: four unsigned normalised bytes.
 pub const VITA_UBYTE4_NORM: u8 = 4;
 
+/// `~crc32("user_zone2048_dataset")`: three `f32` per vertex (type `3x9`), the vertex input of
+/// `ZoneFin2048`'s programs: `x` is a lift taken off the displacement and `y` the fin's height
+/// ramp (`docs/rendering/2048-zone-growing.md`, "The fins").
+pub const ZONE_DATASET_HASH: u32 = 0x85eb_1613;
+
 /// `~crc32("barsUV_blendUV")`: one four-lane half attribute, the bars' pair in `.xy` and the
 /// wipe's in `.zw`. The same hash HD's `nr_twinblend` names its `v[8]` by.
 pub const BARS_BLEND_HASH: u32 = 0x0e7e_a5a8;

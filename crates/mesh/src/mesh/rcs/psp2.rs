@@ -541,11 +541,9 @@ fn build_scanned(
                 .and_then(|m| decoded.scene.meshes.get(m))
                 .is_some_and(|m| m.is_crowd_entity());
         let circuit_pad = hide_pads.hides(&decoded, submesh);
-        let fin = zone_model
-            && (submesh.mesh.and_then(|m| decoded.scene.meshes.get(m)))
-                .is_some_and(|m| road::is_fin(&m.name));
+        let fin = zone_model && road::is_fin_of(&decoded, submesh);
         report.fin_submeshes += usize::from(fin);
-        place.hidden |= filtered || crowd_entity || circuit_pad || fin;
+        place.hidden |= filtered || crowd_entity || circuit_pad;
         report.node_bound += usize::from(submesh.node.is_some());
         report.moving += usize::from(place.xform != 0);
         report.crowd_entities += usize::from(crowd_entity && !filtered);
@@ -831,6 +829,7 @@ fn build_scanned(
                 _ => (texcoord, texcoord2),
             };
             let (texcoord, texcoord2) = eq::coordinates(is_eq, submesh, i, (texcoord, texcoord2));
+            let texcoord2 = road::fin_texcoord2(fin, submesh, i).unwrap_or(texcoord2);
             // The road's decal pair rides `texcoord2` and its dirt pair `colour.xy`
             // (`psp2::tarmac`); the fragment stage reads the vertex colour as white there.
             let (texcoord2, colour) = match (
@@ -1050,6 +1049,7 @@ fn build_scanned(
         ps4,
     );
     transparency::route(&decoded, &mut model, &mut report);
+    road::route_fins(&decoded, &mut model);
     Ok((model, report))
 }
 

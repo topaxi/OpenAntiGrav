@@ -29,7 +29,10 @@ use oag_title::NodeMap;
 /// The projection both campaigns share, by grid index: HD's eight grids are
 /// `0..8` (the hotspot's node types `0..8`, table at `0x818808e4`), Fury's
 /// `8..16` (types `8..16`, table at `0x81880670`). A cell step is three canvas
-/// units across and two down.
+/// units across and two down, and a cell in an odd column sits one row lower
+/// (`0x810f839a`, `0x810f5224`), so neighbouring columns interlock
+/// (`docs/ghidra/functions/vita-2048-eu-v104/frontend-campaign-map.md`,
+/// "The odd-column row").
 pub const NODES: NodeMap = NodeMap {
     scale: (3, 2),
     bias: (55, 25),
@@ -51,6 +54,7 @@ pub const NODES: NodeMap = NodeMap {
         (28, 16),
         (5, 17),
     ],
+    odd_column_drop: 1,
 };
 
 /// The single-player map's projection: an event's `M_X`/`M_Y` step is four
@@ -61,6 +65,7 @@ pub const MAP: NodeMap = NodeMap {
     scale: (4, 2),
     bias: (55, 25),
     group_offsets: &[(0, 0)],
+    odd_column_drop: 0,
 };
 
 #[cfg(test)]
@@ -79,7 +84,22 @@ mod tests {
     #[test]
     fn a_node_is_the_bias_plus_the_grid_offset_plus_the_scaled_cell() {
         // `grid1_3_2`, Warped's third column and second row.
-        assert_eq!(NODES.node(1, (3, 2)), Some((55 + 20 + 9, 25 + 6 + 4)));
+        assert_eq!(NODES.node(1, (3, 2)), Some((55 + 20 + 9, 25 + 6 + 4 + 1)));
+        assert_eq!(NODES.node(1, (4, 2)), Some((55 + 20 + 12, 25 + 6 + 4)));
+    }
+
+    /// A hexagon is the six cells around a lattice vertex only where `col + row`
+    /// is even; the odd-column row is what keeps every node of every grid there.
+    #[test]
+    fn every_downloadable_node_is_centred_on_a_lattice_vertex() {
+        for grid in 0..NODES.group_offsets.len() {
+            for x in 1..=12 {
+                for y in 1..=8 {
+                    let (col, row) = NODES.node(grid, (x, y)).expect("sixteen grids");
+                    assert_eq!((col + row) % 2, 0, "grid{grid} cell {x},{y}: {col},{row}");
+                }
+            }
+        }
     }
 
     #[test]

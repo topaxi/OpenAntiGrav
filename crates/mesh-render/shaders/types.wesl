@@ -203,6 +203,9 @@ struct Zone {
     // mid-band heights in `.xy`, then the sixteen band levels. See `mesh_render::Zone::eq`
     // and `zone_equaliser` in `zone.wesl`.
     eq: array<vec4<f32>, 11>,
+    // 2048's fins: amplitude, the front's radius, one over its half width, the rise's scale.
+    // See `mesh_render::Zone::fin` and `zone_fin` in `zone.wesl`.
+    fin: vec4<f32>,
 };
 
 // Wipeout HD's SPU vertex lights, in the record layout `SpuLight_AddCandidate`

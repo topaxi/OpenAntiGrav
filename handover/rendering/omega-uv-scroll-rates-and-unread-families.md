@@ -34,7 +34,9 @@ camera diff, `sign_diff.png`).
   2048: no GCN microcode of a scroll shader has been read (the lightmap law was,
   `docs/ghidra/functions/ps4-omega-eu/lightmap-prelit.md`).
 - Families no consumer reads: `time` alone (`cf_uvanim_emssive*`,
-  `mr_uvanim_em_*`, `scroller_glow_v3`), `TimeScaler` alone (`videoscreen_*`),
+  `mr_uvanim_em_*`, `scroller_glow_v3`), `TimeScaler` alone (`videoscreen_*`; and the
+  `fc02_effects_uscroll_scanlines_emissive` and `fc07_..._5x5colume` names Omega ships beside 2048's,
+  whose Vita programs are read and play: checked, applies, not wired, the GCN programs unread),
   HD-named scrolls (`scrollingalpha` `V_Offset`, `basic_uv_scroll` `VSpeed`),
   `lambert_spec_mult_*scroll`. They draw still.
 - Vineta K's motion is subtle at race size on the panel inspected; no circuit

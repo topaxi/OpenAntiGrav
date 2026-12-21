@@ -84,9 +84,10 @@ fn a_zone_race_on_altima_draws_its_zone_model_through_its_zone_skeleton() {
         "{track}"
     );
     // The model's own hidden nodes and, Zone running weapons off, its 61 weapon pad submeshes
-    // (`docs/gameplay/pickups.md`, "A weapons-off race draws no weapon pad"), and its 1317 fins
-    // (`docs/rendering/2048-zone-growing.md`, "The fins").
-    assert!(track.contains("3680 hidden"), "{track}");
+    // (`docs/gameplay/pickups.md`, "A weapons-off race draws no weapon pad"). Its 1317 fins are
+    // drawn, additive (`docs/rendering/2048-zone-growing.md`, "The fins"): hiding them again
+    // makes this 3680.
+    assert!(track.contains("2363 hidden"), "{track}");
 }
 
 #[test]

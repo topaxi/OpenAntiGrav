@@ -21,6 +21,7 @@ use oag_game::boot;
 use oag_game::campaign::launch::{self, CellPlan, Refusal};
 use oag_gameplay::input::{Button, Input};
 use oag_tables::race_campaign::{Cell, Difficulty, Grid, Medal, Mode};
+use oag_ui::frontend::canvas_camera::{Camera, tile_face, tile_top};
 use oag_ui::frontend::{self, Launch};
 use oag_ui::pointer::Pointer;
 
@@ -629,6 +630,72 @@ fn each_groups_label_sits_over_the_first_row_of_its_grids_nodes() {
             "grid{index} {name}: label {x}..{} against columns {left}..{right}",
             x + width
         );
+    }
+}
+
+/// The first grid of each campaign, against the original's frame (Vita3K, EU
+/// v1.04, both packs, 960x544; `docs/formats/2048-dlc.md`, "The honeycomb"):
+/// the face centres it drew (flat top edge midpoint where nothing covers it,
+/// else the left vertex plus half of the face), and a hexagon 119 px wide at a 91 px column pitch.
+/// The map's scroll is not part of the claim, so the two sets are compared
+/// about their means.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_first_grid_of_each_campaign_is_the_originals_honeycomb() {
+    let Some(eu) = package("PCSF00007") else {
+        return;
+    };
+    type Faces = &'static [(f32, f32)];
+    let uplift: Faces = &[
+        (329.5, 437.0),
+        (420.5, 390.0),
+        (514.5, 344.0),
+        (509.0, 437.0),
+        (599.5, 390.0),
+        (693.5, 344.0),
+    ];
+    let blitzed: Faces = &[
+        (514.0, 296.0),
+        (507.5, 390.0),
+        (599.5, 343.0),
+        (595.5, 437.0),
+        (693.0, 296.0),
+        (686.5, 390.0),
+        (682.0, 485.0),
+    ];
+    for (steps, grid, theirs) in [(1, 0, uplift), (2, 8, blitzed)] {
+        let (mut frontend, mut input) = on_the_grid(&eu);
+        choose(&mut frontend, &mut input, steps);
+        let camera = Camera::scrolled((0.0, 0.0));
+        let mut ours: Vec<(f32, f32)> = frontend
+            .campaign_events()
+            .iter()
+            .filter(|event| grid_of(&event.name) == grid)
+            .map(|event| camera.project(tile_top((event.x, event.y))))
+            .collect();
+        assert_eq!(ours.len(), theirs.len(), "grid{grid}");
+        let mean = |points: &[(f32, f32)]| {
+            let n = points.len() as f32;
+            points
+                .iter()
+                .fold((0.0, 0.0), |sum, p| (sum.0 + p.0 / n, sum.1 + p.1 / n))
+        };
+        let (a, b) = (mean(&ours), mean(theirs));
+        for point in &mut ours {
+            *point = (point.0 - a.0 + b.0, point.1 - a.1 + b.1);
+        }
+        for want in theirs {
+            let near = ours
+                .iter()
+                .map(|p| (p.0 - want.0).hypot(p.1 - want.1))
+                .fold(f32::INFINITY, f32::min);
+            assert!(
+                near <= 3.0,
+                "grid{grid}: nothing within 5 px of {want:?}, nearest {near}: {ours:?}"
+            );
+        }
+        let ratio = tile_face().0 / 91.0;
+        assert!((ratio - 1.31).abs() < 0.02, "width over pitch {ratio}");
     }
 }
 

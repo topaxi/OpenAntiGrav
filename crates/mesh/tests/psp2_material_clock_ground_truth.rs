@@ -1,0 +1,147 @@
+//! 2048's two clocked material families whose programs are read: the 5 by 5 flipbook
+//! (`fc07_lambert_alpha_uvanim_5x5colume`, `frameRate`) and the scanline sheet that scrolls
+//! (`fc02_effects_uscroll_scanlines_emissive`, `TimeScaler`).
+//!
+//! **The disc-backed tests are `#[ignore]`d and never run in CI.** They need game content; run
+//! with `just test-data`. The law test needs none.
+//!
+//! The flipbook's program (`docs/formats/2048-material-params.md`, "The flipbook") takes
+//! `n = frameRate * time`, `floor(n, 0.2 n)` and samples `(uv + that) * 0.2`. The scanline
+//! sheet's vertex program adds `-time * TimeScaler` to the first coordinate pair's `v`, and its
+//! fragment is `fog(D^2 * E^2)`: the video screens' scrolling program. Drop the flipbook's
+//! track from `glow::plan` or the family from `emissive_add::kind_of` and the disc tests go red;
+//! change the stepping and the law test does.
+
+use std::path::Path;
+
+use oag_mesh::mesh::material::encode::{Program, is_program};
+use oag_mesh::mesh::rcs::psp2;
+use oag_mesh::mesh::{AnimTrack, slots};
+
+const ARCHIVE: &str = "vita/PCSF00007/base/PSP2/data.psarc";
+
+fn open() -> Option<oag_assets::psarc::Archive> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../data/extracted")
+        .join(ARCHIVE);
+    match oag_assets::psarc::Archive::open_file(&path) {
+        Ok(archive) => Some(archive),
+        Err(_) => {
+            assert!(
+                std::env::var_os("OAG_REQUIRE_GAME_DATA").is_none(),
+                "OAG_REQUIRE_GAME_DATA is set but {} is missing",
+                path.display()
+            );
+            println!("skipping: 2048 is not extracted");
+            None
+        }
+    }
+}
+
+fn build(entry: &str) -> Option<(oag_mesh::mesh::Model, oag_rcs::rcsmodel::psp2::Model)> {
+    let mut archive = open()?;
+    let blob = archive.read_path(entry).expect("the model ships");
+    let decoded = oag_rcs::rcsmodel::psp2::parse(&blob).expect("parses");
+    let (model, _) =
+        psp2::build(entry, &blob, None, &mut |p| archive.read_path(p).ok()).expect("builds");
+    Some((model, decoded))
+}
+
+fn stem_is(material: &oag_rcs::rcsmodel::psp2::material::Material, stem: &str) -> bool {
+    material
+        .name
+        .to_ascii_lowercase()
+        .ends_with(&format!("/{stem}.rcsmaterial"))
+}
+
+/// The flipbook's `(scale, offset)` at a frame rate of 8 a second.
+fn flipbook(seconds: f32) -> ([f32; 2], [f32; 2]) {
+    AnimTrack::Flipbook { frame_rate: 8.0 }.sample(seconds)
+}
+
+#[test]
+fn the_flipbook_steps_a_column_a_frame_and_a_row_every_five_and_wraps_at_twenty_five() {
+    // `(uv + floor(n, 0.2 n)) * 0.2`, the sampler wrapping: frame 0 is the first cell.
+    assert_eq!(flipbook(0.0), ([0.2; 2], [0.0, 0.0]));
+    // Held between frames: 0.124 s at 8 a second is still frame 0.
+    assert_eq!(flipbook(0.124).1, [0.0, 0.0]);
+    // Frame 1 is the next column, same row.
+    assert_eq!(flipbook(0.125).1, [0.2, 0.0]);
+    assert_eq!(flipbook(0.5).1, [0.8, 0.0]);
+    // Frame 5 wraps the column back and takes the next row.
+    assert_eq!(flipbook(0.625).1, [0.0, 0.2]);
+    assert_eq!(flipbook(0.75).1, [0.2, 0.2]);
+    // Frame 24 is the last cell; frame 25 is the first again.
+    assert_eq!(flipbook(3.0).1, [0.8, 0.8]);
+    assert_eq!(flipbook(3.125).1, [0.0, 0.0]);
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn parks_zone_model_steps_every_flipbook_submesh_at_its_authored_frame_rate() {
+    let Some((model, decoded)) = build("data/art/published/environments/park/trackZone.rcsmodel")
+    else {
+        return;
+    };
+    let rates: std::collections::BTreeSet<u32> = decoded
+        .materials
+        .iter()
+        .filter(|m| stem_is(m, "fc07_lambert_alpha_uvanim_5x5colume"))
+        .map(|m| {
+            m.param(oag_rcs::rcsmaterial::name_hash("frameRate"))
+                .expect("authors frameRate")[0]
+                .to_bits()
+        })
+        .collect();
+    assert!(!rates.is_empty());
+    let mut stepped = 0usize;
+    let mut played: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
+    for vertex in &model.vertices {
+        let Some(track) = (vertex.anim as usize).checked_sub(1) else {
+            continue;
+        };
+        if let Some(AnimTrack::Flipbook { frame_rate }) = model.anim_tracks.get(track) {
+            played.insert(frame_rate.to_bits());
+            stepped += 1;
+        }
+    }
+    assert!(stepped > 100, "{stepped} flipbook vertices");
+    assert_eq!(played, rates);
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn cathedrals_scanline_sheets_scroll_at_their_authored_time_scaler() {
+    let Some((model, decoded)) = build("data/art/published/environments/cathedral/track.rcsmodel")
+    else {
+        return;
+    };
+    let rates: std::collections::BTreeSet<u32> = decoded
+        .materials
+        .iter()
+        .filter(|m| stem_is(m, "fc02_effects_uscroll_scanlines_emissive"))
+        .map(|m| {
+            m.param(oag_rcs::rcsmaterial::name_hash("TimeScaler"))
+                .expect("authors TimeScaler")[0]
+                .to_bits()
+        })
+        .collect();
+    assert!(!rates.is_empty());
+    let mut played: std::collections::BTreeSet<u32> = std::collections::BTreeSet::new();
+    let mut carried = 0usize;
+    for vertex in &model.vertices {
+        let index = slots::material_index(vertex.slots) as usize;
+        let Some(entry) = index.checked_sub(1).map(|i| &model.emissive[i]) else {
+            continue;
+        };
+        if is_program(entry, Program::ScreenCell) && entry.scale != 0.0 {
+            played.insert(entry.scale.to_bits());
+            carried += 1;
+        }
+    }
+    assert!(carried > 50, "{carried} scanline vertices");
+    assert!(
+        rates.is_superset(&played) && !played.is_empty(),
+        "{played:?} vs {rates:?}"
+    );
+}

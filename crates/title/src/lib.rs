@@ -1240,6 +1240,9 @@ pub struct NodeMap {
     pub bias: (u32, u32),
     /// The offset of each grid, by the grid's index (`grid0`, `grid1`...).
     pub group_offsets: &'static [(u32, u32)],
+    /// Rows a cell whose authored `x` is odd drops below the others, which
+    /// staggers neighbouring columns into a honeycomb.
+    pub odd_column_drop: u32,
 }
 
 impl NodeMap {
@@ -1249,7 +1252,7 @@ impl NodeMap {
         let (dx, dy) = *self.group_offsets.get(group)?;
         Some((
             self.bias.0 + dx + self.scale.0 * cell.0,
-            self.bias.1 + dy + self.scale.1 * cell.1,
+            self.bias.1 + dy + self.scale.1 * cell.1 + self.odd_column_drop * (cell.0 % 2),
         ))
     }
 

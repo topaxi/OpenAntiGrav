@@ -1162,6 +1162,7 @@ impl ZoneGrade {
         ) {
             zone.growing_palette = grown.palette;
             zone.growing = grown.factors;
+            zone.fin = grown.fin;
         }
         zone
     }
