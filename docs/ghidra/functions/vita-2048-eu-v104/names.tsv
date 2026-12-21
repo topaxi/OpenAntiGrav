@@ -803,3 +803,7 @@
 0x81268e00	function	AnimationTrigger_Update	80	track-animation.md
 0x81040d98	function	StartGrid_LoadPitBots	80	track-animation.md
 0x8121e4a8	function	TrackAudio_LoadEmitters	75	track-animation.md
+# 2026-12-21 zone-battle-rules-re: Zone Battle readers
+0x81182bd4	function	ZoneBattle_UpdateRacing	80	zone-battle-rules.md
+0x81181872	function	ZoneBattle_UpdateCraftSpend	80	zone-battle-rules.md
+0x81181ba6	function	ZoneBattle_UpdateCraftScore	80	zone-battle-rules.md

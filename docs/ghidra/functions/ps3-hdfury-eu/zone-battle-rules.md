@@ -1,0 +1,242 @@
+# Zone Battle rules: `DuelStats` to the race manager's readers
+
+2026-12-21, `zone-battle-rules-re`. Program `/hdfury/EBOOT-ps3-hdfury-eu.elf`
+(TOC `r2 = 0x008ad4d8` for every function below `0x32d5e0`), cross-read on
+`/2048/eboot-vita-2048-eu-v104.elf` and Omega's v1.07 image. RE only: nothing
+here is wired.
+
+Naming: the originals call this mode `NitroBattle` (`SPNitro`, `MPNitro`,
+`NitroElim*`). In this engine it is **Zone Battle**; the original identifiers are
+quoted only as evidence. HD mode id `0xd` (13) is single-player Zone Battle
+(`GetMode()==13`, [rpcs3-capture.md](../../../reverse-engineering/rpcs3-capture.md),
+"Zone Battle: the walk, the buttons and what a race shows"); `0x15` (21) takes
+the same code with the multiplayer offsets.
+
+Captured numbers quoted below come from that page's one-boot frame set
+(Talon's Junction, AI Novice, target 30). Clocks are its `world_clock_s`.
+
+## The rule table
+
+Offsets are relative to the **Zone Battle state** `S` (below): `S = rm + 0x2dd8`
+on `SPNitro`, `S = rm + 0x34f8` on `MPNitro`. The tuning block is `T = S + 0x154`.
+Racer index `i = craft+0x6284`; place index `p` = the racer's slot in the
+standings array `S+0xb4..+0xd0` (0 = first).
+
+| Rule | Law | Reader | HD conf. | 2048 |
+| --- | --- | --- | ---: | --- |
+| Tuning | `Data\XML\DuelStats.xml`, `GamePlayStats/Values` and four tables, parsed into `T` (field map below) | `DuelStats_ParseGamePlayStats` `0x000be530` | 88 | same file, byte-identical (sha256 `99388ccc...de65f184`), same offsets |
+| Passive gain | While engine thrust `*(craft+0x6944)+0x4c4 > 10.0`, a per-racer timer `S+0x74+i*4` runs; every `S+0x10 = SecondsPerZone * 0.1` = **2.0 s** the zone `S+0xd4+i*0xc` gains `timer / SecondsPerZone` = **0.1** | `ZoneBattle_UpdateCraftScore` `0x0006d0d0`, gate in `ZoneBattle_UpdateRacing` `0x0006dabc` | 85 | match (`0x81181ba6`, gate `< 10.0` in `0x81182bd4`) |
+| Bar fill | Bar `S+0x54+i*4` (u32, clamped to `MaxZoneAttackBarLevel` 3500) gains `round(Score * cos((zone/target) * (1 - IncreaseAttackBarScale) * pi/2) * m)` for: crossing a whole zone by passive gain (`ScorePerfectZone` 550; a crossing caused by a boost, craft bit `0x1000000`, scores nothing), craft bit `0x200000` (`ScorePerfectLap` 700), `0x800000` (`ScoreBarrelRoll` 450), `0x4000000` (`ScoreSpeedPad` 325). `m` is 1 for a human, `AttackBarMultiplier` for the AI's skill. `IncreaseAttackBarScale` is 1.00, so the cosine is `cos(0) = 1` | `0x0006d0d0` | 82 | match |
+| Bar loss on damage | `bar -= min(bar, damage * AttackBarReductionMultiplier)` when craft bit `0x400000`; the multiplier is 0 in the file, so inert | `0x0006d0d0` | 80 | match |
+| Spend threshold | Either spend needs `frac = bar / 3500 >= ZoneTriggerPercent` (0.1) | `Zone_UpdateCraftClass` `0x0006c600` | 85 | match |
+| BOOST | Slot bit `0x40000` set: `zone += frac^2 * MaxZoneIncrease` (8), bar to 0; for a human, cues `ZONEBAR_TRANS` and `ZONEADVANCE` and steps the per-viewport stage counter `S+0x24+v*4` (`rm+0x2dfc` on SPNitro) by one, wrapping past 14 to 0. Not "full bar only": any fill past 0.1 spends | `0x0006c600` | 85 | match, except the stage wraps to **1**, not 0 (`0x81181872`) |
+| Barrier drop | On a boost with `frac >= LightBarrierTriggerPercent` (0.1): slot bit `0x80000`; `WeaponManager_DispatchFire` then calls `LightBarrier_Drop`, which spawns one barrier at the craft from the 16-slot pool, and if the owner already has `BarriersPerShip[ships]` (2 for 8 ships) alive, retires its oldest | `0x0006c600`, `0x0012b7dc`, `LightBarrier_Drop` `0x00119a70` | 80 | flag and offsets match (`0x81181872` sets `+500 \|= 0x80000`); drop function not read |
+| ABSORB | Absorb button and `frac >= 0.1`: energy `+= frac * maxEnergy` (clamped), slot `+0x204 = 5` and fired (the shield), shield timer `slot+0x21c = ShieldTime` (5 s), bar to 0, craft `+0x5f40 = 1` | `0x0006c600` -> `ZoneBattle_ApplyAbsorb` `0x000d9cf8` -> `Ship_AddEnergy` `0x000d9b18` | 80 | match (`+0x210 = ShieldTime`) |
+| Energy damage | In modes 0xd/0x15 the damage amount is replaced: ship contact (kind 1) `EnergyDamageShip` 0.1, weapon (kind 2, which is only the barrier here) `EnergyDamageBarrier` 40, wall (kind 0) `EnergyDamageWall` 0.15, or 40 when `craft+0x6960 > 0` (unread flag). Then `craft+0x7d20 = damage * cos((zone/target) * (1 - DecreaseDamageScale) * pi/2)`, inert at 1.00 | `Ship_ApplyDamage` `0x000e7760` (`0x000e79f0`..`0x000e7a48`, tail `0x000e7e78`) | 78 | not read on 2048 |
+| Barrier contact | A barrier hit tags the victim's weapon slot `+0x138 = 10` and credits the owner (`LightBarrier_ApplyHit`); damage source 10 then runs `ZoneBattle_ApplyBarrierHit`: `bar -= min(bar, BarrierNitroBarDecrease)` (1020), `zone -= LightBarrierPenalty[p]` (0.0) floored at 0, passive timer reset | `0x00118120`, `0x000e8af4` (human, jump-table case 10), `0x000e890c` (AI), `0x0006cbb0` | 80 | not read on 2048 |
+| Death | Energy at or below 0 sets ship state 4; `Ship_SetState`'s cold path compares the mode (`r30`, loaded at `0x000e1ec4`) with 0xd at `0x000e2170` and calls `ZoneBattle_ApplyDeathPenalty`: `zone -= DeathPenalty[p]` (5.0) floored at 0, bar to 0, timer reset. Mode 0x15 goes through `0x0003f548` | `0x000e2844`..`0x000e2858`, `0x0006c4d8` | 82 | not read on 2048 |
+| Respawn | Energy after reset `= min(maxEnergy, RespawnInitialShield[p] * maxEnergy)` (1.0, so full), guarded by mode 0xd/0x15 at `0x000e30c0` | `Ship_UpdateResetting` `0x000e3500`..`0x000e3548` | 80 | not read on 2048 |
+| Target count-down | Race time `S+0x8 += dt` in phase 2; once it reaches `S+0xc = target * SecondsPerZoneCountDown` (30 * 8 = **240 s**), a second timer `S+0x14` steps the live target `g_GameState+0xee` down by 1 every **5.0 s** (TOC `-0x65c0`), never below 1, with announcer cue `ZONEREDUCED` | `ZoneBattle_UpdateRacing` `0x0006d958` (`0x0006da1c`..`0x0006da90`) | 85 | match (`0x81182bd4`, literal `5.0`, `ZONEREDUCED`) |
+| Win | In phase 2 sub-state 1 (`rm+0x1974 == 1`), the first racer (in craft-array order) whose zone `>= g_GameState+0xee` (the live target) ends the race: `RaceManager_SetPhase(rm, 3)`, standings copied. Standings sort: zone descending, ties by perfect-zone count `S+0xd8+i*0xc` descending | `0x0006d958` | 85 | match (`+0x11d54 == 1`) |
+| Target in range | Announcer `TARGETINRANGE` (once, latched `rm+0x31ca`) when the local player's `target - (frac >= 0.1 ? frac^2 * 8 : 0) <= zone` | `0x0006d958` | 80 | match |
+| Barrier warning | The nearest barrier within 500.0 ahead raises HUD warning 8 and cue `LBARWARNING` once per barrier | `ZoneBattle_UpdateBarrierWarning` `0x0006c0b8` | 65 | match (`0x81182bd4` head, literal `"LBARWARNING"`) |
+
+### What the captured numbers say
+
+- **Passive 20 s per zone**: 0.1 per 2.0 s while thrusting is 20.0 s per zone; captured 20.3 and 19.8.
+- **BOOST labels at partial bars**: `frac^2 * 8` with `frac` = the ABSORB label / 100: 0.186 -> 0.28, 0.529 -> 2.24, 0.894 -> 6.39; the HUD read +0.3, +2.2, +6.4. A full bar reads +8.0, and two full boosts moved the zone by +7.9/+8.0 shown (3.1 to 11.2, 13.0 to 21.2), the extra tenth being passive gain during the climb.
+- **ABSORB**: energy 57 + 89.4 clamps to 100, as frame 12 shows; the shield timer read 4.1, 3.5, 0.4 against `ShieldTime` 5.
+- **Death**: 7.6 -> 2.6 and 23.4 -> 18.4 are `DeathPenalty` 5.0. Race 1's unfilmed 0.9 -> 0.5 fits a death floored at 0 followed by 0.5 of passive gain (10 s); not filmed.
+- **Barrier contact**: race 3's energy badge 50 at clock 874.6 and 9 at 880.5 with a barrier in view is a loss of 41 against `EnergyDamageBarrier` 40 (plus wall scrapes at 0.15 each). Consistent, not exact.
+- **Race 2 ended with the winner at 29.0** (confidence 70): the win compares against the *live* target, which the count-down lowers to 29 at 245 s of racing. Race 1's GO is at clock 90.5 (lap clock 2.27 at 92.79) and its end photo at 339.2, so it finished within 248.7 s, before or at the first step (the winner read 30.0). Race 2's GO is not in the frame set, so its length is not pinned. Settling read: `g_GameState+0xee` (`*0x008a6e90 + 0xee`, u16) in a live race past 245 s, or the race-2 GO clock.
+
+## The structure
+
+**`ZoneBattleState_Construct` (`0x0006ce58`)** builds the state both managers
+inherit as a secondary base: `SPNitro`'s constructors call it on `rm+0x2dd8`
+(`0x0006e79c`), `MPNitro`'s on `rm+0x34f8` (`0x000405b8`). Its vtable is the
+manager's own vtable `+0x50` (offset-to-top `-0x2dd8`), holding only the two
+destructor thunks. `0x0006e4c0` is the byte-identical twin with no callers (the
+other constructor of the pair, as in [race-manager.md](race-manager.md)).
+
+| `S+` | Field | Init |
+| --- | --- | --- |
+| `0x8` | race time in phase 2 | 0 |
+| `0xc` | count-down start, `target * SecondsPerZoneCountDown` | |
+| `0x10` | passive tick, `SecondsPerZone * 0.1` | |
+| `0x14` | count-down step timer | 0 |
+| `0x1a` | u16 target at construction (`g_GameState+0xee`) | |
+| `0x20` | HUD bar object (`+0x530`/`+0x53c`) | |
+| `0x24 + v*4` | per-viewport stage counter (`rm+0x2dfc` on SPNitro): the writer `rm+0x2dfc` lacked in [zone-effectsettings-loader.md](zone-effectsettings-loader.md) | 1 |
+| `0x2c..0x4c + v*4` | per-viewport HUD bar spring | 0 |
+| `0x54 + i*4` | bar points (u32) | 0 |
+| `0x74 + i*4` | passive timer | 0 |
+| `0x94 + i*4` | last whole zone | 0 |
+| `0xb4 + p*4` | standings order (racer ids) | `i` |
+| `0xd4 + i*0xc` | zone (f32), then u16 perfect zones, laps, perfect laps, speed pads | 0 |
+| `0x134 + i*4` | the racer's weapon slot | |
+| `0x154` | the tuning block `T` | `DuelStats_Construct` |
+| `0x3e4` | the `WeaponManager` (`0x0012cce8`, `0x14a0` bytes), whose mode-0xd/0x15 member is `LightBarrierManager` ([weapons.md](weapons.md)) | |
+| `0x3e8`, `0x3ec` | barrier-warning latch, last lap | -1, 0 |
+
+**`DuelStats_Construct` (`0x000bf3c0`)** fills `T` with defaults, then calls
+**`DuelStats_Load` (`0x000bf100`)** on `Data\XML\DuelStats.xml` (TOC `-0x5010`
+-> `0x00781048`). `DuelStats_Load` walks `<DuelStats>`; `NoviceStats`,
+`SkilledStats`, `EliteStats` go to `DuelStats_ParseSkillStats` (`0x000bedf0`,
+skill index 0/1/2), `GamePlayStats` to `DuelStats_ParseGamePlayStats`. Every
+attribute name was read off the TOC (`-0x50c4`..`-0x5014`):
+
+| `T+` | Attribute | Type | Default | File |
+| --- | --- | --- | --- | --- |
+| `0x1c8` | `MaxZoneAttackBarLevel` | int | 0 | 3500 |
+| `0x1cc` | `AttackBarReductionMultiplier` | float | 0 | 0 |
+| `0x1d0` | `ScoreSpeedPad` | int | 0 | 325 |
+| `0x1d4` | `ScoreBarrelRoll` | int | 0 | 450 |
+| `0x1d8` | `ScorePerfectLap` | int | 0 | 700 |
+| `0x1dc` | `ScorePerfectZone` | int | 0 | 550 |
+| `0x1e0` | `ZoneTriggerPercent` | float | 0.2 | 0.1 |
+| `0x1e4` | `MaxZoneIncrease` | float | 10 | 8 |
+| `0x1e8` | `LightBarrierTriggerPercent` | float | 1.0 | 0.1 |
+| `0x1e8 + Pos*4` | `DeathPenalty Pos/ZoneDecrease` (Pos 1..8) | float | 10 | 5.0 |
+| `0x208 + Pos*4` | `LightBarrierPenalty Pos/ZoneDecrease` | float | 5 | 0.0 |
+| `0x228 + Pos*4` | `RespawnInitialShield Pos/Shield` | float | 0.5 | 1.0 |
+| `0x24c` | `SecondsPerZone` | float | 10 | 20 |
+| `0x250` | `SecondsPerZoneCountDown` | float | 7 | 8 |
+| `0x254` | `IncreaseAttackBarScale` | float | 0.15 | 1.00 |
+| `0x258` | `DecreaseDamageScale` | float | 0.15 | 1.00 |
+| `0x25c` | `EnergyDamageWall` | float | 1 | 0.15 |
+| `0x260` | `EnergyDamageShip` | float | 1 | 0.1 |
+| `0x264` | `EnergyDamageBarrier` | float | 1 | 40 |
+| `0x268` | `BarrierNitroBarDecrease` | float | 0 | 1020 |
+| `0x26c` | `ShieldTime` | float | 5 | 5 |
+| `0x26c + Ships*4` | `BarriersPerShip Ships/Barriers` | int | 2 | 2, 8, 5, 4, 3, 2, 2, 2 |
+| `0x160 + s*0x20 + 8..0x14` | `TurnOffSplineClampSecs`, `...Percentage`, `...Duration`, `UseBarMinPercentage` | | | AI lane |
+| `0x170 + s*0x20 + 8..0x14` | `AttackPercentage`, `AbsorbPercentage`, `AttackBarMultiplier`, `UseBarWaitTime` | | | AI lane |
+
+`Pos` is 1-based in the file and the readers index with place `p` 0-based, so
+`DeathPenalty Pos="1"` lands at `T+0x1ec` and is what place 0 (first) reads. The
+same holds for the other three tables.
+
+**HD's file.** `/data/xml/duelstats.xml` in HD's `DATA00.PSARC` (7327 bytes,
+sha256 `99388ccce2d0354267c8536adc563d540ff2468b7a593cdd97a9f034de65f184`) is
+byte-identical to 2048's `data/xml/DuelStats.xml`. Reproduce with
+`python3 scripts/psarc.py cat <HD USRDIR>/DATA00.PSARC /data/xml/duelstats.xml`.
+HD also ships `/data/xml/aiduelstats.xml` in `DATA05.PSARC` (2811 bytes,
+`<AIDuelStats>`, different skill rows: Novice `AttackBarMultiplier` 1.0, Skilled
+1.3, Elite 1.8). The EBOOT names only `Data\XML\DuelStats.xml`; who reads
+`aiduelstats.xml`, if anything, is unread (AI lane).
+
+## Function notes
+
+- **`SPZoneBattle_Update` (`0x0006e220`)**, `SPNitro`'s vtable slot 3
+  (`0x00862af0 + 0xc`): `RaceManager_Update`, then a five-way jump on the phase
+  `rm+0x1970` (table `0x0006e2b4`): 0 -> `0x0005e2d8`, 1 -> `RaceManager_UpdateCountdown`,
+  2 -> `ZoneBattle_UpdateRacing`, 3 -> `0x0006b770`, 4 -> `0x0006b5f8`.
+- **`ZoneBattle_UpdateRacing` (`0x0006d958`)**: `ZoneBattle_UpdateBarrierWarning`,
+  `Zone_UpdateCraftClass` per racer, the count-down, `ZoneBattle_UpdateCraftScore`
+  per racer above the thrust gate (TOC `-0x65cc` = 10.0), the in-range cue, the
+  win, the standings bubble sort.
+- **`Zone_UpdateCraftClass` (`0x0006c600`)** is the spend function: both its
+  callers are Zone Battle managers (`0x0006d958` SP, `0x0003f6d8` MP), its
+  thresholds are `T+0x1e0`/`+0x1e8` and its increment `T+0x1e4`. The name and
+  [zone-advance.md](zone-advance.md)'s Zone-mode reading predate this page; the
+  rename is left for a pass that also updates the code comment citing it.
+- **`ZoneBattle_ApplyAbsorb` (`0x000d9cf8`)**: `Ship_AddEnergy(frac * maxEnergy)`,
+  `Ship_PlayAbsorbFeedback`, slot `+0x204 = 5`, `Weapon_FireFromSlot`.
+- **`Ship_AddEnergy` (`0x000d9b18`)**: energy `craft+0x5fa0 = min(energy + x,
+  maxEnergy)` (`maxEnergy` from the craft's speed-class table `+0x90`), plus the
+  HUD energy readout for a human. Confidence 72.
+- **`Math_ComputeCos` (`0x00676fe8`)**: a stub to `_FSin` (`0x0042fbf0`) with
+  `r4 = 1` (the quadrant offset), so cosine; every call site in `0x0006d0d0`
+  loads `li r4,0x1` (`0x0006d3d8`, `0x0006d4a4`, `0x0006d574`, `0x0006d844`).
+  The argument scale is TOC `-0x6608` = `0x3fc90fdb` = pi/2. Confidence 88.
+- **`LightBarrier_Drop` (`0x00119a70`)**: clears slot bit `0x80000`, returns
+  if the pool count `+0xa4` is 16, counts the owner's barriers and finds its
+  oldest (`+0xc8`), reads the cap at `rm + ships*4 + 0x3198` (mode 0xd) or
+  `+0x38b8` (0x15), marks the oldest `+0x40 |= 0x80` past the cap, then places
+  the next pool entry at the craft (`craft+0x7840`) with owner `+0x44`.
+- **`LightBarrier_ApplyHit` (`0x00118120`)**, a `LightBarrierManager` vtable
+  method: marks the barrier hit (`+0x40 |= 0x80`), and for an owned barrier sets
+  the victim's slot `+0x138 = 10`, `+0x13c` = owner. Confidence 70 (reached only
+  through the vtable).
+- **`ZoneBattle_ApplyDeathPenaltyMP` (`0x0003f548`) and
+  `ZoneBattle_ApplyBarrierHitMP` (`0x0003f490`)**: the same two penalties on
+  `rm+0x34f8`, then a network post. Called only from code Ghidra had not
+  disassembled (`0x000e2a00`, `0x000e87e8`), found by a raw `bl` scan of the
+  text segment.
+
+**Not disassembled by Ghidra.** `Ship_SetState`'s recorded body stops at
+`0x000e1fcf` but its code runs to `0x000e2ec8`, and `Ship_ApplyDamage`'s tail
+past `0x000e88d4` is likewise not code in the database. The death and barrier
+calls above were read with a pseudo-disassembler; the database was not changed.
+
+## 2048 and Omega
+
+- **2048: ported structure, checked per rule above.** `FUN_81182bd4`
+  (`ZoneBattle_UpdateRacing`), `FUN_81181872` (the spend, `Zone_UpdateCraftClass`'s
+  counterpart) and `FUN_81181ba6` (`ZoneBattle_UpdateCraftScore`) use the same
+  state offsets (`+0x31c`, `+0x334`, `+0x338`, `+0x33c`, `+0x3a0`, `+0x3a8`,
+  `+0x3c0`, `+0x2d4`) and the same constants (5.0, 10.0, 500.0, pi/2). One
+  difference: the boost stage counter wraps past 14 to **1** on 2048, to 0 on HD.
+  2048 also posts a `POINTS_%d` cue on each lap. The 2048 constructors
+  `SPNitroRaceManager_Construct`/`MPNitroRaceManager_Construct` were not re-read.
+  Outcome: **checked, applies, not wired**. Names in
+  [../vita-2048-eu-v104/zone-battle-rules.md](../vita-2048-eu-v104/zone-battle-rules.md).
+- **Omega: checked, applies, not wired, by strings only.** The v1.07 image
+  (`eboot-ps4-omega-eu-v107.bin`) carries `Data\XML\DuelStats.xml` and the same
+  attribute names, read by one parser `FUN_012c2090`; `ZONEREDUCED` is used by
+  `FUN_012bfce0` and `FUN_0128d6f0` (SP and MP updates by shape). The law itself
+  was not re-read there, and Omega's `DuelStats.xml` was not extracted. The
+  `NitroRaceManager_ConstructTuning` address in
+  [../ps4-omega-eu/names.tsv](../ps4-omega-eu/names.tsv) belongs to another
+  Omega image; at that address v1.07 holds a different function.
+
+## Entry points for the AI lane (not read here)
+
+`DuelStats_ParseSkillStats` (`0x000bedf0`) and its block `T+0x160 + s*0x20`;
+the `AttackBarMultiplier` read in `0x0006d0d0` (`S+0x2d4 + skill*0x20`);
+`AI_UpdateCraft` (`0x00102d70`, uses `rm+0x2dd8` at `0x0010319c`; the `Input`
+rows in mode 0xd, [ai-stats.md](ai-stats.md)); `WeaponAi_Update` (`0x000fb928`,
+`rm+0x2dd8` at `0x000fbbbc`, calls the barrier lookup `0x0006bee8`); who sets
+the slot's boost bit `0x40000` and the absorb button `+0x84` `+0x1b` for an AI;
+and `aiduelstats.xml`.
+
+## Open
+
+- What `craft+0x6960` is (it turns a wall hit into a barrier-sized hit).
+- Race 2's GO clock, to pin the 29.0 reading (above).
+- The barrier's model and its draw: `LightBarrierManager_Construct` loads no
+  model by name here (its TOC strings are `WEAPON SYSTEM %d` and `AI track data`);
+  Omega's pool of 16 `lightbarrier_new.vex` is the lead.
+- The speed-class name and palette steps are the stage counter `S+0x24` read by
+  `Hud_UpdateZoneSpeedClass` and the environment; that half is
+  [zone-effectsettings-loader.md](zone-effectsettings-loader.md)'s.
+
+## Names
+
+| Address | Name | Confidence |
+| --- | --- | ---: |
+| `0x000bf3c0` | `DuelStats_Construct` | 85 |
+| `0x000bf100` | `DuelStats_Load` | 85 |
+| `0x000be530` | `DuelStats_ParseGamePlayStats` | 88 |
+| `0x000bedf0` | `DuelStats_ParseSkillStats` | 80 |
+| `0x0006ce58` | `ZoneBattleState_Construct` | 82 |
+| `0x0006e220` | `SPZoneBattle_Update` | 82 |
+| `0x0006d958` | `ZoneBattle_UpdateRacing` | 84 |
+| `0x0006d0d0` | `ZoneBattle_UpdateCraftScore` | 82 |
+| `0x0006c4d8` | `ZoneBattle_ApplyDeathPenalty` | 82 |
+| `0x0006cbb0` | `ZoneBattle_ApplyBarrierHit` | 80 |
+| `0x0006c0b8` | `ZoneBattle_UpdateBarrierWarning` | 65 |
+| `0x000d9cf8` | `ZoneBattle_ApplyAbsorb` | 78 |
+| `0x000d9b18` | `Ship_AddEnergy` | 72 |
+| `0x0003f548` | `ZoneBattle_ApplyDeathPenaltyMP` | 72 |
+| `0x0003f490` | `ZoneBattle_ApplyBarrierHitMP` | 72 |
+| `0x00119a70` | `LightBarrier_Drop` | 80 |
+| `0x00118120` | `LightBarrier_ApplyHit` | 70 |
+| `0x00676fe8` | `Math_ComputeCos` | 88 |
+
+Why not higher: no line here is runtime-verified; the frame arithmetic agrees
+with five laws (passive rate, three partial boosts, absorb clamp, death 5.0,
+barrier 40), which supports the reading but is one boot. 2048 agreeing on the
+same offsets is a second binary for the law's shape, not a trace. A watch on
+`S+0xd4` and `T+0x1e4` during a boost would move the boost and gain rows past 90.
