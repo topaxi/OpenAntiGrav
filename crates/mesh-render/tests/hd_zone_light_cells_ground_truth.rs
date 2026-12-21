@@ -33,6 +33,7 @@ fn the_zone_hulls_light_cells_bind_their_flash_and_read_a_second_uv_set() {
         oag_display::scene_store::SceneStore::default(),
         |c| c.mesh,
     )
+    .map(crate::lowered::pair)
     .expect("the Zone hull builds");
 
     assert_eq!(
@@ -108,6 +109,7 @@ fn the_zone_hulls_paint_binds_its_normal_map_and_its_chunks_carry_the_tangent() 
         oag_display::scene_store::SceneStore::default(),
         |c| c.mesh,
     )
+    .map(crate::lowered::pair)
     .expect("the Zone hull builds");
 
     assert!(

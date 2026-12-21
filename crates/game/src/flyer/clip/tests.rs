@@ -116,6 +116,7 @@ fn tri(points: [[f32; 2]; 3]) -> Model {
     let mut model = model_of(&points.map(|[x, y]| [x, y, 0.0]));
     model.indices = vec![0, 1, 2];
     model.draws = vec![DrawCall {
+        look: Default::default(),
         range: 0..3,
         texture: None,
         bounds: oag_mesh::mesh::Bounds {

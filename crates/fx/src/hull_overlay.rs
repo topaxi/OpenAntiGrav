@@ -320,6 +320,8 @@ pub fn build(
     texture: Arc<ModelTexture>,
 ) -> Model {
     let mut model = hull.clone();
+    // The overlay keeps the hull's slot words and reads its glow, so the looks go in first.
+    oag_mesh_render::mesh_render::encode::lower(&mut model);
     model.label = format!("{} (absorb overlay)", hull.label);
     for (index, vertex) in model.vertices.iter_mut().enumerate() {
         let input = Vec3::from_array(vertex.position) / scale;
@@ -349,7 +351,7 @@ pub fn build(
     model.lightmaps.clear();
     model.material_slots.clear();
     model.material_specular_exponent.clear();
-    model.material_glow.clear();
+    model.looks.clear();
     model.glow_from_program = false;
     model.material_variants.clear();
     model.material_anim.clear();

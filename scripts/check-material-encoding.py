@@ -7,9 +7,10 @@
 2. No file of any crate, test, comment or shader included, names a `PROGRAM_` constant outside
    `oag-mesh-render`'s `mesh_render/encode.rs` and `mesh_render/encode/`: everything else asks a
    row or a `Material` what it runs through `encode::Program`.
-3. Inside `crates/mesh/src/mesh/`, only `material/slot_word.rs` (and `vertex.rs`, which defines
-   them) writes a texel-glow value or a slot word's lighting bits (`NO_AMBIENT`, `NO_SUN`,
-   `EMISSIVE`), outside test code.
+3. No code of `crates/mesh/src/mesh/` but `vertex.rs`, which defines them, names a slot word's
+   lighting bits (`NO_AMBIENT`, `NO_SUN`, `EMISSIVE`), a role bit a `Material` sets, or a texel
+   glow: a loader says what a draw looks like with `Model::looks`, and `oag-mesh-render`'s
+   `encode/slot_word.rs` lowers it.
 """
 
 import re
@@ -23,8 +24,13 @@ ROW = re.compile(
     r"|\b(?:ZONE_EXEMPT|REFLECTION|WINDOW_REFLECTION|HULL_OVERLAY|WATER_FLAG|DAMAGE_LIGHTS)_RATE\b"
 )
 SLOT_WORD_ROOT = MESH / "src/mesh"
-SLOT_WORD_HOME = {"material/slot_word.rs", "vertex.rs"}
-SLOT_WORD = re.compile(r"\btexel_glow\b|\bslots::(?:NO_AMBIENT|NO_SUN|EMISSIVE)\b")
+SLOT_WORD_HOME = {"vertex.rs"}
+SLOT_WORD = re.compile(
+    r"\btexel_glow\b|\bslots::(?:NO_AMBIENT|NO_SUN|EMISSIVE|ICE|HOLO_BILLBOARD|FACING_RAMP_SHEEN"
+    r"|RIM_GLOW|RIM_EDGE|LIGHT_CONE|PAD_NE|REFRACTION|MAG_WAVE|MAG_LOOP|CLOCK_SCROLL_RING"
+    r"|CLOCK_SCROLL_HALO|PLASMA_SPHERE|BOMB_FIRE|BOMB_HALO|BOMB_SHOCK|MISSILE_CORE|MISSILE_RAYS"
+    r"|MISSILE_SHOCK|WEAPON_PROGRAM_BITS)\b"
+)
 PROGRAM = re.compile(r"\bPROGRAM_[A-Z0-9_]+\b")
 ENCODE = ROOT / "crates/mesh-render/src/mesh_render/encode.rs"
 PROGRAM_HOME = ENCODE.with_suffix("")
@@ -70,7 +76,7 @@ def main() -> int:
     checks = [
         ("a PROGRAM_ code named outside oag-mesh-render's encode", program_names()),
         ("a glow-table row in oag-mesh", rows_in_mesh()),
-        ("a texel-glow value or lighting bit outside material/slot_word.rs", slot_words_outside_home()),
+        ("a slot word's lighting or role bit, or a texel glow, written in oag-mesh", slot_words_outside_home()),
     ]
     failed = False
     for what, found in checks:

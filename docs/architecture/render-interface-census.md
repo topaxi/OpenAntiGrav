@@ -94,8 +94,20 @@ deduplicate by `Material` value, which the digests show is the same table as ded
 A loader that reads its table back mid-load (a holographic slot's routing, a water block's
 lanes) reads the `Material`. `just check-material-encoding` refuses a row (`Emissive`,
 `program: [`, a `PROGRAM_` or rate code) anywhere in `crates/mesh/`, a `PROGRAM_` name outside
-`mesh_render/encode`, and a glow value or `NO_AMBIENT`/`NO_SUN`/`EMISSIVE` lighting bit outside
-`mesh/material/slot_word.rs`, which still stamps each vertex's slot word in `oag-mesh`.
+`mesh_render/encode`, and a texel glow, a `NO_AMBIENT`/`NO_SUN`/`EMISSIVE` lighting bit or a role
+bit a `Material` sets anywhere in `oag-mesh`'s code but `vertex.rs`, which defines them.
+
+The slot word's bits are lowered the same way. A loader says what each draw looks like as a
+whole `Material` in `Model::looks`, and `DrawCall::look` names that entry and the vertices the
+draw emitted (a span, not the index range: a chunk can carry vertices no index names, and their
+bits are pinned too). HD's per-material slot words take theirs from `Model::looks` entry for
+entry. `oag-mesh-render`'s `encode::lower` (in `encode/slot_word.rs`) ORs each look's lighting and
+role bits into those vertices and writes its glow value; the race lowers in place when a model
+becomes drawable, because it re-uploads the vertices every frame, and the mesh path lowers a copy
+at upload. Two things stay with the loader: the material index in the slot word (the row, from
+`Model::materials`), and the colour factor's sign in `sun_mask`, which turns on whether the chunk
+has baked vertex light. The `.vex` loaders' glow (Pulse's and Pure's batch glow from the pass mask,
+the sky dome, the sea) is not yet a look and is still written at load.
 
 ## One material per draw
 

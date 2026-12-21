@@ -1,8 +1,9 @@
 //! The slot-word bits and the per-vertex glow value a [`Material`] sets: which light inputs its
 //! program is fed, the role bits that pick a shader branch, and what it writes for the bloom.
+//! [`super::lower`] writes them into a model's vertices and slot words.
 
-use super::{Glow, GlowSource, Lighting, Material, Surface, WeaponLook};
-use crate::mesh::slots;
+use oag_mesh::mesh::material::{Glow, GlowSource, Lighting, Material, Surface, WeaponLook};
+use oag_mesh::mesh::slots;
 
 /// The role bits a [`Material`] sets in a vertex's slot word, beside the index of its row.
 #[must_use]
@@ -10,7 +11,7 @@ pub fn roles(material: &Material) -> u32 {
     match material.surface {
         Surface::LightCone { .. } => slots::LIGHT_CONE,
         Surface::PadNe { .. } => slots::PAD_NE,
-        Surface::Refraction { .. } => slots::REFRACTION,
+        Surface::Refraction { .. } | Surface::IceGlass { .. } => slots::REFRACTION,
         Surface::MagWave { looped, .. } => {
             slots::MAG_WAVE | if looped { slots::MAG_LOOP } else { 0 }
         }
@@ -88,7 +89,6 @@ mod tests {
 
     #[test]
     fn glow_and_lighting_lower_to_the_words_the_shader_decodes() {
-        use crate::mesh::material::{Glow, GlowSource, Lighting};
         let glow = |glow| glow_value(&Material::of(Surface::Lit).glowing(glow));
         assert_eq!(glow(Glow::NONE), 0.0);
         assert_eq!(glow(Glow::Constant(0.25)), 0.25);
@@ -133,6 +133,27 @@ mod tests {
             slots::RIM_GLOW | slots::CLOCK_SCROLL_RING
         );
         assert_eq!(roles(&Material::of(Surface::Ice)), slots::ICE);
+        for look in [
+            WeaponLook::RimGlow,
+            WeaponLook::RimEdge,
+            WeaponLook::PlasmaRing,
+            WeaponLook::PlasmaHalo,
+            WeaponLook::PlasmaSphere,
+            WeaponLook::BombFire,
+            WeaponLook::BombHalo,
+            WeaponLook::BombShock,
+            WeaponLook::MissileCore,
+            WeaponLook::MissileRays,
+            WeaponLook::MissileShock,
+        ] {
+            let bit = bits(look);
+            assert_eq!(
+                bit & slots::ROLE_MASK,
+                bit,
+                "{look:?}: a role bit, below the index"
+            );
+            assert_eq!(bit & (slots::DEFAULT | slots::EMISSIVE), 0, "{look:?}");
+        }
         assert_eq!(roles(&Material::of(Surface::Lit)), 0);
     }
 }

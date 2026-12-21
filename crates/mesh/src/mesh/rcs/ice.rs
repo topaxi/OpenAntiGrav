@@ -36,7 +36,7 @@
 //! linear domain the albedo textures are sampled in; the program's own specular
 //! term is left to the generic one.
 
-use crate::mesh::material::{Material, Surface, slot_word};
+use crate::mesh::material::{Material, Surface};
 use oag_rcs::rcsmaterial::fragment::Program;
 use oag_rcs::{rcsmaterial, rcsmodel};
 
@@ -67,20 +67,28 @@ pub(super) fn is_ice(declared: &rcsmaterial::Declared, program: &Program) -> boo
         && program.samples_colour(u8::try_from(snow_unit).unwrap_or(u8::MAX))
 }
 
-/// The second coordinate set of a submesh whose material is an ice material
-/// (`roles` carries [`slots::ICE`]) or a Zone light cell (`slots::MAG_WAVE`, which reads the
+/// The second coordinate set of a submesh whose look is an ice or water-flag surface (the
+/// [`slots::ICE`] branch) or a magstrip or Zone light cell (`slots::MAG_WAVE`, which reads the
 /// set too, see `damage_lights`), and `None` for every other surface, so
 /// nothing but the pool reads it.
 pub(super) fn second_uv(
-    roles: u32,
+    look: Option<Material>,
     mesh: &rcsmodel::Mesh,
     model_blob: &[u8],
     submesh: &rcsmodel::SubMesh,
     stride: usize,
 ) -> Option<Vec<[f32; 2]>> {
-    (roles & (slots::ICE | slots::MAG_WAVE) != 0)
-        .then(|| mesh.second_texcoords(model_blob, submesh, stride).ok())
-        .flatten()
+    look.is_some_and(|look| {
+        matches!(
+            look.surface,
+            Surface::Ice
+                | Surface::WaterFlag
+                | Surface::MagWave { .. }
+                | Surface::DamageLights { .. }
+        )
+    })
+    .then(|| mesh.second_texcoords(model_blob, submesh, stride).ok())
+    .flatten()
 }
 
 /// Binds each ice material's snow and pond mask, writes [`slots::ICE`] and the
@@ -90,7 +98,7 @@ pub(super) fn ice(
     model: &rcsmodel::Model,
     variants: &[Option<rcsmaterial::Variant>],
     textures: Textures<'_>,
-    packed: &mut [u32],
+    (packed, slot_looks): (&mut [u32], &mut [Material]),
     skins: &mut TextureSlots,
     table: &mut Vec<Material>,
     report: &mut Report,
@@ -166,8 +174,10 @@ pub(super) fn ice(
         masks[slot] = Some(mask);
         if let Some(word) = packed.get_mut(slot) {
             *word &= slots::ROLE_MASK & !slots::ADD_SECOND;
-            *word |= slot_word::roles(&Material::of(Surface::Ice));
             *word |= u32::try_from(first + 1).unwrap_or(0) << slots::MATERIAL_SHIFT;
+        }
+        if let Some(look) = slot_looks.get_mut(slot) {
+            look.surface = Surface::Ice;
         }
         super::census::claim(slot, "ice", super::census::Outcome::Drawn);
         report.ice_bound += 1;

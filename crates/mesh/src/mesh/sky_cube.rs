@@ -411,6 +411,7 @@ fn cube(
             }
         }
         draws.push(DrawCall {
+            look: Default::default(),
             writes_depth: false,
             range: start..indices.len() as u32,
             texture: textured.then_some(face),

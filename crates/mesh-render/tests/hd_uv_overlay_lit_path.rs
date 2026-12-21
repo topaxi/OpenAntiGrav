@@ -55,6 +55,7 @@ fn texture(label: &str, rgba: [u8; 4]) -> Option<Arc<ModelTexture>> {
 /// whose overlay colour is a grey of `teal`. Scrolls are zero and both scales one.
 fn model(teal: f32, logo: u8, program: bool) -> Model {
     Model {
+        looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
         pad_bars: Vec::new(),
@@ -65,6 +66,7 @@ fn model(teal: f32, logo: u8, program: bool) -> Model {
         indices: vec![0, 1, 2],
         draws: Vec::new(),
         transparent_draws: vec![DrawCall {
+            look: Default::default(),
             writes_depth: false,
             moving: false,
             blend: None,
@@ -91,8 +93,6 @@ fn model(teal: f32, logo: u8, program: bool) -> Model {
         sixth_maps: Vec::new(),
         material_slots: Vec::new(),
         material_specular_exponent: Vec::new(),
-        material_glow: Vec::new(),
-        material_colour_factor: Vec::new(),
         material_flip_v: Vec::new(),
         material_quake: Vec::new(),
         light_bounds: Vec::new(),

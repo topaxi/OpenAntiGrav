@@ -55,6 +55,7 @@ fn vertex(position: [f32; 3]) -> GpuVertex {
 /// the noise tap displaces nothing.
 pub(crate) fn model(grey: u8) -> Model {
     Model {
+        looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
         pad_bars: Vec::new(),
@@ -65,6 +66,7 @@ pub(crate) fn model(grey: u8) -> Model {
         indices: vec![0, 1, 2],
         draws: Vec::new(),
         transparent_draws: vec![DrawCall {
+            look: Default::default(),
             writes_depth: false,
             moving: false,
             blend: None,
@@ -98,8 +100,6 @@ pub(crate) fn model(grey: u8) -> Model {
         sixth_maps: Vec::new(),
         material_slots: Vec::new(),
         material_specular_exponent: Vec::new(),
-        material_glow: Vec::new(),
-        material_colour_factor: Vec::new(),
         material_flip_v: Vec::new(),
         material_quake: Vec::new(),
         light_bounds: Vec::new(),

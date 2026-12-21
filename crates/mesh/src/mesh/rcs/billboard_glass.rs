@@ -201,14 +201,14 @@ pub(super) fn billboard_glass(
 /// glass's, which reads `bwgradient` through it. `None` for every other
 /// surface.
 pub(super) fn second_uv(
-    roles: u32,
+    (roles, look): (u32, Option<Material>),
     table: &[Material],
     mesh: &rcsmodel::Mesh,
     model_blob: &[u8],
     submesh: &rcsmodel::SubMesh,
     stride: usize,
 ) -> Option<Vec<[f32; 2]>> {
-    super::ice::second_uv(roles, mesh, model_blob, submesh, stride).or_else(|| {
+    super::ice::second_uv(look, mesh, model_blob, submesh, stride).or_else(|| {
         let layer = slots::material_index(roles)
             .checked_sub(1)
             .and_then(|i| table.get(i as usize));

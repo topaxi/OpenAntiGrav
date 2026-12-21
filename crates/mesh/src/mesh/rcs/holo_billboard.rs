@@ -106,7 +106,7 @@
 //! which change nothing. Neither entry sets `rate`, whose bands other paths
 //! read off the same index.
 
-use crate::mesh::material::{Material, Surface, slot_word};
+use crate::mesh::material::{Material, Surface};
 use std::sync::Arc;
 
 use oag_rcs::rcsmaterial::fragment::{Instruction, Program, Source};
@@ -348,19 +348,19 @@ fn classify(
 type Pairs = Option<Vec<[f32; 2]>>;
 
 /// The `lightmap_texcoord` and `texcoord2` pairs of a submesh, with a
-/// billboard's (`roles` carries [`slots::HOLO_BILLBOARD`]) laid over whatever
+/// billboard's (its look is [`Surface::HoloBillboard`]) laid over whatever
 /// the caller read: the second layer's in the first, the scanlines' in the
 /// second. A `scanlinebillboard` slot (its first entry's offset is `1`) takes
 /// both from the advert's pair, `(S.x, w S.y)` and `k S` with `w` and `k` from
 /// its second entry. Every other surface, and a chunk that does not declare
 /// the pairs, passes through unchanged.
 pub(super) fn route(
-    roles: u32,
+    (roles, look): (u32, Option<Material>),
     table: &[Material],
     (mesh, model_blob, submesh, stride): (&rcsmodel::Mesh, &[u8], &rcsmodel::SubMesh, usize),
     (lightmap, second): (Pairs, Pairs),
 ) -> (Pairs, Pairs) {
-    if roles & slots::HOLO_BILLBOARD == 0 {
+    if !look.is_some_and(|look| matches!(look.surface, Surface::HoloBillboard)) {
         return (lightmap, second);
     }
     let pair = |hash| {
@@ -415,7 +415,7 @@ pub(super) fn holo_billboard(
     model: &rcsmodel::Model,
     variants: &[Option<rcsmaterial::Variant>],
     textures: Textures<'_>,
-    packed: &mut [u32],
+    (packed, slot_looks): (&mut [u32], &mut [Material]),
     (skins, seconds): (&mut TextureSlots, &mut TextureSlots),
     table: &mut Vec<Material>,
     report: &mut Report,
@@ -486,8 +486,10 @@ pub(super) fn holo_billboard(
         thirds[slot] = Some(second);
         if let Some(word) = packed.get_mut(slot) {
             *word &= slots::ROLE_MASK & !slots::ADD_SECOND;
-            *word |= slot_word::roles(&Material::of(Surface::HoloBillboard));
             *word |= u32::try_from(index + 1).unwrap_or(0) << slots::MATERIAL_SHIFT;
+        }
+        if let Some(look) = slot_looks.get_mut(slot) {
+            look.surface = Surface::HoloBillboard;
         }
         super::census::claim(slot, "holo_billboard", super::census::Outcome::Drawn);
         report.holo_billboard_bound += 1;

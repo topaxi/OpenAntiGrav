@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-12-21
-summary: "ADR-0123 steps 1a to 4 and Model-holds-Materials landed; the per-vertex slot-word writer is still in oag-mesh; Deck and S24 frame time owed"
+summary: "ADR-0123 steps 1a to 4 and Model-holds-Materials landed, slot words included; Deck and S24 frame time owed"
 categories: [rendering, tooling]
 kind: debt
 ---
@@ -17,15 +17,19 @@ The decision, the sketch and the proof rules are in
 
 - ADR-0123 steps 1a to 4 landed, 2b included, and `Model` holds `Material`s (ADR-0128, landed
   2026-12-21, below). Steps 5 to 8 wait for a second backend.
-- **The per-vertex slot word is still written in `oag-mesh`**: `mesh/material/slot_word.rs`
-  (`roles`, `lighting_bits`, `lighting_roles`, `glow_value`, `vertex_colour_is_factor`) stamps each
-  vertex's role bits, `NO_AMBIENT`/`NO_SUN` and texel glow at load, from 22 call sites
-  (`rcs/skin.rs`, `rcs/psp2.rs`, `rcs/pad_ne.rs`, `rcs/rim_glow.rs`, `rcs/psp2/eq.rs` and the
-  `*word |= roles(..)` passes of ice, holo, water, light cone, mag wave, refraction, damage lights).
-  Moving it behind `oag-mesh-render` means a vertex carries a material id and the renderer stamps the
-  bits at upload; many role-only vertices (facing ramp sheen, ice, holographic billboards, the weapon
-  looks, 2048's unlit planners) have no row, so giving them a `Material` adds rows and moves every
-  digest. `just check-material-encoding` holds it to that one file.
+- Two slot-word inputs stay with the loader: the material index (the row) and the colour factor's
+  sign in `sun_mask` (`crates/mesh/src/mesh/rcs.rs:625`, `factor_sun_mask`, read off
+  `look.lighting.colour_factor`), which turns on whether the chunk has baked vertex light, a fact of
+  the chunk, not the material.
+- **Open, the lead's call: three `.vex` glow writers are still in `oag-mesh`**. Pulse's and Pure's
+  batch glow (`crates/mesh/src/mesh.rs:931`, `glow::batch_value` from the batch's pass mask and the
+  texture's glow byte), the sky dome's mask (`mesh/sky_cube.rs:393`) and the `.vex` sea's stencil
+  value (`mesh/vex_sea.rs:99`). None is a `Material` look today; moving them means a `.vex` batch
+  look per draw. `check-material-encoding` matches the identifier `texel_glow`, not a `glow:` write,
+  so it does not hold these.
+- `crates/game/src/preview/psp2_scene.rs:203` (the selection screen's PS4 scene) ORs
+  `NO_AMBIENT`/`NO_SUN` into a lightmapped slot's vertices itself, outside `oag-mesh` and outside a
+  look; lowering ORs on top, so it draws the same.
 - `Program::lane` stays public for tests that inspect a lowered row's lanes (the ground-truth
   walks); the loaders, the race and the lit-path fixtures never call it.
 
@@ -144,6 +148,17 @@ ahead of the "not yet" on open choice 2:
   2048 and Omega with lit pad bars (1470, 870), Pulse's absorb overlay (730). `final_state_hash` equal
   on Pulse and HD. Load time (debug, interleaved): HD 2787 ms old, 2793 ms new; 2048 8159 old, 8151
   new (medians of five, new run first).
+- **The slot words followed (2026-12-21)**: a loader names each draw's look, a whole `Material`,
+  in `Model::looks`, and `DrawCall::look` (`Look { index, vertices }`) names the entry and the
+  vertices the draw emitted (a span, since Talon's Junction carries chunk vertices no index names,
+  and the digests pin their bits). HD's `material_slots` take their look from `Model::looks` entry
+  for entry; `Model::material_glow` and `material_colour_factor` are gone. `encode/slot_word.rs`
+  (moved from `oag-mesh`) and `encode::lower` write the role, lighting and glow bits; the race
+  lowers in place in `Drawable::new` (it re-uploads the vertices each frame), the mesh path and the
+  digests lower a copy. 2048's and Omega's light inputs and the refraction role are looks too;
+  `psp2::refraction::clear` turns the glass's looks plain. Every pinned digest is unchanged; the
+  rule in `check-material-encoding` now refuses any lighting bit, role bit or texel glow written in
+  `oag-mesh`'s code.
 
 **3 landed (2026-12-21), ADR-0123 decision 1's line for a view**, branch `viewpass-3`:
 

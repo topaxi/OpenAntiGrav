@@ -34,6 +34,8 @@ pub fn merge(label: &str, models: Vec<Model>) -> Model {
         let vertex_base = out.vertices.len() as u32;
         let index_base = out.indices.len() as u32;
         let texture_base = out.textures.len();
+        let look_base = u16::try_from(out.looks.len()).unwrap_or(u16::MAX);
+        out.looks.extend(model.looks.iter().copied());
         // Positional like the texture slots, and rebased the same way, except
         // that 0 is "no transform" rather than a slot and has to stay 0.
         let anim_base = u32::try_from(out.anim_tracks.len()).unwrap_or(0);
@@ -87,6 +89,15 @@ pub fn merge(label: &str, models: Vec<Model>) -> Model {
         out.indices
             .extend(model.indices.iter().map(|i| i + vertex_base));
         let rebase = |d: DrawCall| DrawCall {
+            look: if d.look.index == 0 {
+                crate::mesh::Look::default()
+            } else {
+                crate::mesh::Look {
+                    index: d.look.index.saturating_add(look_base),
+                    vertices: (d.look.vertices.start + vertex_base)
+                        ..(d.look.vertices.end + vertex_base),
+                }
+            },
             writes_depth: false,
             range: (d.range.start + index_base)..(d.range.end + index_base),
             texture: d.texture.map(|t| t + texture_base),
@@ -163,6 +174,7 @@ mod merge_tests {
 
     fn model(label: &str, vertices: usize, textures: usize) -> Model {
         Model {
+            looks: Vec::new(),
             airbrakes: [None, None],
             node_vertex_ranges: Vec::new(),
             pad_bars: Vec::new(),
@@ -192,6 +204,7 @@ mod merge_tests {
                 .collect(),
             indices: (0..vertices as u32).collect(),
             draws: vec![DrawCall {
+                look: Default::default(),
                 writes_depth: false,
                 moving: false,
                 chunk: None,
@@ -219,8 +232,6 @@ mod merge_tests {
             sixth_maps: Vec::new(),
             material_slots: Vec::new(),
             material_specular_exponent: Vec::new(),
-            material_glow: Vec::new(),
-            material_colour_factor: Vec::new(),
             material_flip_v: Vec::new(),
             material_quake: Vec::new(),
             light_bounds: Vec::new(),

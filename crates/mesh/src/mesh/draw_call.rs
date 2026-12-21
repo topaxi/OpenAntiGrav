@@ -19,6 +19,42 @@ pub struct Bounds {
     pub radius: f32,
 }
 
+/// A draw's [`Model::looks`](super::Model::looks) entry and the vertices it is written into.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Look {
+    /// The entry's index plus one; `0` for none.
+    pub index: u16,
+    /// Every vertex the draw's geometry emitted, an index names it or not.
+    pub vertices: std::ops::Range<u32>,
+}
+
+impl Look {
+    /// `look`'s entry in `looks`, added if it is new, over `vertices`; none for a plain lit
+    /// surface, which sets no bit.
+    #[must_use]
+    pub fn of(
+        looks: &mut Vec<super::material::Material>,
+        look: super::material::Material,
+        vertices: std::ops::Range<u32>,
+    ) -> Self {
+        use super::material::{Material, Surface};
+        if look == Material::of(Surface::Lit) {
+            return Self::default();
+        }
+        let at = looks
+            .iter()
+            .position(|seen| *seen == look)
+            .unwrap_or_else(|| {
+                looks.push(look);
+                looks.len() - 1
+            });
+        Self {
+            index: u16::try_from(at + 1).unwrap_or(0),
+            vertices,
+        }
+    }
+}
+
 /// A run of indices sharing one texture.
 #[derive(Debug, Clone)]
 pub struct DrawCall {
@@ -133,6 +169,9 @@ pub struct DrawCall {
     /// once the title's rule honours it (`Model::honour_render_state`).
     /// `false` everywhere else, where a blended draw writes no depth.
     pub writes_depth: bool,
+    /// Which of [`Model::looks`](super::Model::looks) this draw's vertices take their role,
+    /// lighting and glow bits from; `oag-mesh-render` writes them in before they are drawn.
+    pub look: Look,
     /// Index of the scene-tree node this draw call came from, into the
     /// `vex::nodes` of the file the model was built from, or `None` for
     /// synthetic geometry (ribbons, collision overlays, fixtures).

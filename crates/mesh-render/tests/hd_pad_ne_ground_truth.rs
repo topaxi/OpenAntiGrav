@@ -69,6 +69,7 @@ fn pads(image: &str, archive: &str, track: &str) -> (Vec<(&'static str, Model)>,
         &mut read,
         oag_display::scene_store::SceneStore::default(),
     )
+    .map(crate::lowered::pair)
     .expect("speedup");
     let (weapon, _) = mesh::rcs::build_weapon_pads(
         &name,
@@ -77,6 +78,7 @@ fn pads(image: &str, archive: &str, track: &str) -> (Vec<(&'static str, Model)>,
         &mut read,
         oag_display::scene_store::SceneStore::default(),
     )
+    .map(crate::lowered::pair)
     .expect("weapon");
     (
         vec![("Speedup Pad", speedup), ("Weapon Pad", weapon)],

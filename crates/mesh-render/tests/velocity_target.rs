@@ -41,6 +41,7 @@ fn vertex(position: [f32; 3], alpha: f32) -> GpuVertex {
 /// directly.
 fn triangle_model(blended: bool, alpha: f32) -> Model {
     let call = DrawCall {
+        look: Default::default(),
         writes_depth: false,
         moving: false,
         blend: None,
@@ -64,6 +65,7 @@ fn triangle_model(blended: bool, alpha: f32) -> Model {
         (vec![call], Vec::new())
     };
     Model {
+        looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
         pad_bars: Vec::new(),
@@ -83,8 +85,6 @@ fn triangle_model(blended: bool, alpha: f32) -> Model {
         sixth_maps: Vec::new(),
         material_slots: Vec::new(),
         material_specular_exponent: Vec::new(),
-        material_glow: Vec::new(),
-        material_colour_factor: Vec::new(),
         material_flip_v: Vec::new(),
         material_quake: Vec::new(),
         light_bounds: Vec::new(),

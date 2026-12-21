@@ -28,7 +28,7 @@
 //! sky paraboloid. Under `off` every
 //! family keeps the reading it had before the taps were drawn.
 
-use crate::mesh::material::{Material, Surface, slot_word};
+use crate::mesh::material::{Material, Surface};
 use oag_display::display::Water;
 use oag_rcs::rcsmaterial::fragment::Program;
 use oag_rcs::{rcsmaterial, rcsmodel};
@@ -606,7 +606,7 @@ pub(super) fn water(
     variants: &[Option<rcsmaterial::Variant>],
     textures: Textures<'_>,
     skins: &mut TextureSlots,
-    packed: &mut [u32],
+    (packed, slot_looks): (&mut [u32], &mut [Material]),
     table: &mut Vec<Material>,
     material_tangent: &mut [TangentFrame],
     law: Water,
@@ -768,7 +768,9 @@ pub(super) fn water(
                 });
                 if let Some(index) = index {
                     *word &= slots::ROLE_MASK & !slots::ADD_SECOND;
-                    *word |= slot_word::roles(&looks);
+                    if let Some(look) = slot_looks.get_mut(slot) {
+                        look.surface = looks.surface;
+                    }
                     *word |= u32::try_from(index + 1).unwrap_or(0) << slots::MATERIAL_SHIFT;
                 }
             }

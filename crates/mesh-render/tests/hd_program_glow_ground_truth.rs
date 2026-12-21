@@ -15,7 +15,7 @@
 //! behind those pixels are `cf_constantcolourglow` (`MOV H0.w, 1`),
 //! the sky draw (`COL0.w`) and `lambertzeroalpha`/`diffuse_specular`
 //! (`MOV H0.w, 0`). The loader carries each material's value per slot in
-//! `Model::material_glow`; dropping the reading leaves every slot at 0.
+//! `Model::looks`; dropping the reading leaves every slot at 0.
 
 use oag_mesh_render::mesh_render::encode::Program;
 use std::path::{Path, PathBuf};
@@ -342,7 +342,9 @@ fn metropia_carries_its_programs_glow_masks() {
         model.glow_from_program,
         "HD's scene writes its mask by program"
     );
-    let glow = &model.material_glow;
+    let glow: Vec<f32> = (model.looks.iter())
+        .map(oag_mesh_render::mesh_render::encode::slot_word::glow_value)
+        .collect();
     assert_eq!(
         glow.len(),
         model.textures.len(),

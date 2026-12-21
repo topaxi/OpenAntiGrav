@@ -71,6 +71,7 @@ fn texture(label: &str, rgba: [u8; 4]) -> Arc<ModelTexture> {
 /// One triangle at `z = 0.5`, a white albedo, no second texture.
 fn model() -> Model {
     Model {
+        looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
         pad_bars: Vec::new(),
@@ -80,6 +81,7 @@ fn model() -> Model {
         label: "hd spu vertex light quad".into(),
         indices: vec![0, 1, 2],
         draws: vec![DrawCall {
+            look: Default::default(),
             writes_depth: false,
             moving: false,
             blend: None,
@@ -107,8 +109,6 @@ fn model() -> Model {
         sixth_maps: Vec::new(),
         material_slots: Vec::new(),
         material_specular_exponent: Vec::new(),
-        material_glow: Vec::new(),
-        material_colour_factor: Vec::new(),
         material_flip_v: Vec::new(),
         material_quake: Vec::new(),
         light_bounds: Vec::new(),

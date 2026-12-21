@@ -40,6 +40,7 @@ fn each_vineta_weapon_pad_has_an_entry_of_its_own_in_the_authored_colour() {
         &mut |path| archive_cache::read(&spec, path),
         oag_display::scene_store::SceneStore::default(),
     )
+    .map(crate::lowered::pair)
     .expect("build_weapon_pads decodes 01_vineta_k");
 
     assert_eq!(model.node_vertex_ranges.len(), 7, "seven Weapon Pad nodes");

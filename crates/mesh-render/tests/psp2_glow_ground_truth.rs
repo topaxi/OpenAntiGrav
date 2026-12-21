@@ -15,7 +15,7 @@
 use oag_mesh_render::mesh_render::encode::{self, Program};
 use std::path::{Path, PathBuf};
 
-use oag_mesh::mesh::rcs::psp2::{self, Animation};
+use crate::lowered::psp2::{self, Animation};
 use oag_mesh::mesh::{Model, slots};
 use oag_mesh_render::mesh_render::TexAnims;
 

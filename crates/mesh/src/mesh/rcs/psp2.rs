@@ -39,7 +39,6 @@ use oag_rcs::rcsmodel::psp2;
 
 use super::Textures;
 use crate::mesh::material::Lighting;
-use crate::mesh::material::slot_word::lighting_bits;
 use crate::mesh::{Bounds, DrawCall, Flap, GnfForm, GpuVertex, Model, ModelTexture};
 use crate::mesh::{LightBound, pack_quake};
 use oag_rcs::gxp::sampler_use;
@@ -622,22 +621,18 @@ fn build_scanned(
         let sign_glow = (submesh.material.and_then(|m| decoded.materials.get(m)))
             .is_some_and(vita_slots::is_sign_glow);
         let is_eq = !ps4 && eq::is_surface(submesh.material.and_then(|m| decoded.materials.get(m)));
-        let (colour, lit, role) = match zone {
+        let (colour, lit, role, mut lighting) = match zone {
             None if is_eq => eq::paint(role),
             None if twin_here.is_some() => (
                 [1.0; 4],
                 0.0,
-                lighting_bits(Lighting::UNLIT)
-                    | twin_here.map_or(0, |t| t.slot << crate::mesh::slots::MATERIAL_SHIFT),
+                twin_here.map_or(0, |t| t.slot << crate::mesh::slots::MATERIAL_SHIFT),
+                Lighting::UNLIT,
             ),
-            None if sign_glow => ([1.0; 4], 0.0, role | lighting_bits(Lighting::UNLIT)),
+            None if sign_glow => ([1.0; 4], 0.0, role, Lighting::UNLIT),
             None if placeholder => {
                 super::census::drawn(submesh.material, "fc01_placeholder");
-                (
-                    zone_tags::FOG_FLAT,
-                    0.0,
-                    role | lighting_bits(Lighting::UNLIT),
-                )
+                (zone_tags::FOG_FLAT, 0.0, role, Lighting::UNLIT)
             }
             Some([r, g, b]) => {
                 super::census::drawn(zone_slot.and(submesh.material), "zone_colour");
@@ -652,10 +647,11 @@ fn build_scanned(
                         },
                     ],
                     0.0,
-                    role | lighting_bits(Lighting::UNLIT),
+                    role,
+                    Lighting::UNLIT,
                 )
             }
-            None => ([1.0; 4], 1.0, role),
+            None => ([1.0; 4], 1.0, role, Lighting::LIT),
         };
         // Anulpha Pass's alpha-lit families, read on each title's own programs (`lit_alpha`).
         let alpha_lit = lit > 0.5
@@ -681,16 +677,14 @@ fn build_scanned(
         };
         // Vita `fc01_emissive_simple`, `fc01_video_emissive` and `videoscreen_*` output
         // their squared texels under fog with no ambient or sun term (`EMISSIVE`).
-        let role = if !ps4
+        if !ps4
             && submesh
                 .material
                 .and_then(|m| decoded.materials.get(m))
                 .is_some_and(vita_slots::is_vita_unlit_emissive)
         {
-            role | lighting_bits(Lighting::UNLIT)
-        } else {
-            role
-        };
+            lighting = Lighting::UNLIT;
+        }
         report.lit_alpha_submeshes += usize::from(alpha_lit && !place.hidden);
         // **A vertex-lit surface**: a submesh whose declaration names `NOVAColor` and no
         // lightmap. Its vertex program lays `scale * rgb + bias` on the baked colour and passes
@@ -703,11 +697,9 @@ fn build_scanned(
             && twin_here.is_none()
             && !submesh.colours.is_empty()
             && submesh.lightmap_texcoords.is_empty();
-        let role = if nova_vertex {
-            role | lighting_bits(Lighting::SUN_ONLY)
-        } else {
-            role
-        };
+        if nova_vertex {
+            lighting.ambient = false;
+        }
         report.nova_vertex_submeshes += usize::from(nova_vertex && !place.hidden);
         // `VertexColour1` on either platform: the PS4 loader carries it as the submesh's colours.
         let vertex_colour1 = if ps4 {
@@ -991,6 +983,12 @@ fn build_scanned(
                 + skinned.map_or(0.0, |s| s.swing)
         };
         model.draws.push(DrawCall {
+            look: crate::mesh::Look::of(
+                &mut model.looks,
+                crate::mesh::material::Material::of(glass.surface(submesh.material))
+                    .lit_by(lighting),
+                base..u32::try_from(model.vertices.len()).unwrap_or(u32::MAX),
+            ),
             writes_depth: false,
             range: first..u32::try_from(model.indices.len()).unwrap_or(u32::MAX),
             texture: None,

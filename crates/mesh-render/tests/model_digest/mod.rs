@@ -1,8 +1,8 @@
 //! One material per draw, and the bytes a build hands the renderer pinned per model.
 //!
 //! `model_digests.tsv` holds `<test>::<model>\t<digest>` per model the walks build: the bytes
-//! the renderer is handed, with `Model::materials` lowered to their glow-table rows
-//! (`encode::shader_bytes_digest`), so a change to what a surface lowers to turns the walk red. `OAG_DIGEST_OUT=<file>` appends the lines to
+//! the renderer is handed, with `Model::materials` lowered to their glow-table rows and
+//! `Model::looks` into the vertices (`encode::shader_bytes_digest`), so a change to what a surface lowers to turns the walk red. `OAG_DIGEST_OUT=<file>` appends the lines to
 //! regenerate it; a model with no line fails rather than passing unchecked.
 
 #![allow(dead_code)]
@@ -13,7 +13,7 @@ const GOLDEN: &str = include_str!("../model_digests.tsv");
 
 pub fn check(label: &str, model: &Model) {
     assert_eq!(
-        model.mixed_material_draws(),
+        oag_mesh_render::mesh_render::encode::lowered(model).mixed_material_draws(),
         vec![],
         "{label}: a draw carries more than one material"
     );

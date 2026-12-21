@@ -23,6 +23,7 @@ use oag_mesh::mesh::Bounds;
 
 fn draw_at(centre: [f32; 3], radius: f32) -> DrawCall {
     DrawCall {
+        look: Default::default(),
         writes_depth: false,
         moving: false,
         blend: None,
@@ -72,6 +73,7 @@ pub(super) fn pvs(boxes: &[(u8, [f32; 3], [f32; 3])]) -> TrackPvs {
 
 fn draw_of_node(node: Option<u32>) -> DrawCall {
     DrawCall {
+        look: Default::default(),
         writes_depth: false,
         moving: false,
         chunk: None,
@@ -93,6 +95,7 @@ fn draw_of_node(node: Option<u32>) -> DrawCall {
 
 fn model_of(draws: Vec<DrawCall>) -> Model {
     Model {
+        looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
         pad_bars: Vec::new(),
@@ -113,8 +116,6 @@ fn model_of(draws: Vec<DrawCall>) -> Model {
         sixth_maps: Vec::new(),
         material_slots: Vec::new(),
         material_specular_exponent: Vec::new(),
-        material_glow: Vec::new(),
-        material_colour_factor: Vec::new(),
         material_flip_v: Vec::new(),
         material_quake: Vec::new(),
         light_bounds: Vec::new(),

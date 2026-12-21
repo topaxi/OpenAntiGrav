@@ -58,6 +58,7 @@ fn amphiseums_no_ambient_slots_split_from_emissive_the_way_the_shader_assumes() 
         oag_display::scene_store::SceneStore::default(),
         Default::default(),
     )
+    .map(|built| built.map(crate::lowered::pair))
     .expect("Amphiseum's track should build") else {
         panic!("{TRACK}: not a PS3 model");
     };

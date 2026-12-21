@@ -74,6 +74,7 @@ fn model_with_nodes(nodes: &[u32]) -> Model {
         }));
         model.indices.extend(start..start + 3);
         model.draws.push(DrawCall {
+            look: Default::default(),
             writes_depth: false,
             moving: false,
             chunk: None,

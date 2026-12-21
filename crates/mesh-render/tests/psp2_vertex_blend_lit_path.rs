@@ -70,6 +70,7 @@ fn model(program: bool, second: &[[u8; 4]], u: f32, pairs: [[f32; 2]; 3]) -> Mod
         vertex([0.0, 0.9, 0.5], u, pairs[2]),
     ];
     Model {
+        looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
         pad_bars: Vec::new(),
@@ -80,6 +81,7 @@ fn model(program: bool, second: &[[u8; 4]], u: f32, pairs: [[f32; 2]; 3]) -> Mod
         indices: vec![0, 1, 2],
         draws: Vec::new(),
         transparent_draws: vec![DrawCall {
+            look: Default::default(),
             writes_depth: false,
             moving: false,
             blend: None,
@@ -106,8 +108,6 @@ fn model(program: bool, second: &[[u8; 4]], u: f32, pairs: [[f32; 2]; 3]) -> Mod
         sixth_maps: Vec::new(),
         material_slots: Vec::new(),
         material_specular_exponent: Vec::new(),
-        material_glow: Vec::new(),
-        material_colour_factor: Vec::new(),
         material_flip_v: Vec::new(),
         material_quake: Vec::new(),
         light_bounds: Vec::new(),
