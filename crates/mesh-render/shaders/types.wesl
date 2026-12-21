@@ -206,6 +206,8 @@ struct Zone {
     // 2048's fins: amplitude, the front's radius, one over its half width, the rise's scale.
     // See `mesh_render::Zone::fin` and `zone_fin` in `zone.wesl`.
     fin: vec4<f32>,
+    // 2048's `Zone_Background` (rgb), the showing stage's, for the pixelated surfaces.
+    background: vec4<f32>,
 };
 
 // Wipeout HD's SPU vertex lights, in the record layout `SpuLight_AddCandidate`
