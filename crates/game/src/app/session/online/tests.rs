@@ -469,6 +469,7 @@ mod hosting {
     #[test]
     fn backing_out_of_a_listed_room_leaves_it() {
         let (mut online, mut server) = in_a_room();
+        server.send_lobby(&welcome());
         server.send_lobby(&room());
         online.lobby.as_mut().expect("a lobby").poll().expect("up");
         online.leave_room();
