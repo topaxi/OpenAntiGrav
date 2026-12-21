@@ -533,6 +533,18 @@ setting = "race.score_target"
 values_from = "score_targets"
 disabled_by = { setting = "race.mode", values = ["time_trial", "speed_lap", "zone", "single_race", "head_to_head", "detonator", "zone_battle"] }
 
+# The race box's `ZONE TARGET` row, the zone a Zone Battle races to: the steps of the disc's own
+# `NitroTarget` slider (`oag_game::boot::RaceSetup::zone_targets`, `15` to `55` by `5`), opening on
+# `30`. A title with no Racebox for the mode has the row dropped; the original enables it in a
+# Zone Battle alone.
+[[page.entry]]
+kind = "choice"
+label = "ZONE TARGET"
+string_id = "OAG_RACE_ZONE_TARGET"
+setting = "race.zone_target"
+values_from = "zone_targets"
+disabled_by = { setting = "race.mode", values = ["time_trial", "speed_lap", "zone", "single_race", "head_to_head", "detonator", "eliminator"] }
+
 # Live in Zone too: every craft flies the one Zone hull, but the team is the one the race and
 # its loyalty credit use, and on some titles the paint on that hull
 # (`oag_title::ZoneTeamStep`). VARIANT below stays greyed there - the hull has no variant to pick.

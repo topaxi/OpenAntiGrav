@@ -977,4 +977,6 @@ pub const ZONE_BATTLE: &oag_title::zone_battle::ZoneBattle = &oag_title::zone_ba
     ],
     stage_wrap_to: 0,
     default_target: 30,
+    // HD's Racebox, which Omega ships (`NitroTarget`, `default="30"`).
+    target_slider: Some(r"Data\Plugins\Frontend\Gui\racebox_definition.xml"),
 };

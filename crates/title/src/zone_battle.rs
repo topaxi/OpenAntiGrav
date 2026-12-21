@@ -21,4 +21,7 @@ pub struct ZoneBattle {
     pub stage_wrap_to: u8,
     /// The zone target a Racebox race runs to, the `ZONE TARGET` row's default.
     pub default_target: u16,
+    /// The front-end file whose `NitroTarget` slider the `ZONE TARGET` row steps through, or
+    /// `None` where the title has no Racebox to pick the target on.
+    pub target_slider: Option<&'static str>,
 }

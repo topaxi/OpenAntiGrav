@@ -1026,6 +1026,11 @@ pub(crate) struct Shell {
     pub(crate) score_targets: Vec<menu::Choice>,
     /// Where the `TARGET` row stands untouched ([`crate::boot::RaceSetup::score_target_default`]).
     pub(crate) score_target_default: Option<String>,
+    /// The `ZONE TARGET` row's values ([`crate::boot::RaceSetup::zone_targets`]).
+    pub(crate) zone_targets: Vec<menu::Choice>,
+    /// Where the `ZONE TARGET` row stands untouched
+    /// ([`crate::boot::RaceSetup::zone_target_default`]).
+    pub(crate) zone_target_default: Option<String>,
     /// The `WEAPONS` row's two states, valued by the disc's `On`/`Off` and
     /// labelled by its own `FE_ON`/`FE_OFF` strings.
     pub(crate) weapons: Vec<menu::Choice>,
@@ -1198,6 +1203,10 @@ impl Shell {
                 .map(menu::Choice::plain)
                 .collect(),
             score_target_default: boot_shell.race_setup.score_target_default.clone(),
+            zone_targets: (boot_shell.race_setup.zone_targets.iter())
+                .map(menu::Choice::plain)
+                .collect(),
+            zone_target_default: boot_shell.race_setup.zone_target_default.clone(),
             weapons: boot_shell.race_setup.weapon_choices(&boot_shell.strings),
             // The disc's own names for its stylings, so the row offers what the
             // source has rather than a list this build holds.

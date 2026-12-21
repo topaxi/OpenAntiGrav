@@ -432,6 +432,10 @@ pub enum ValueSource {
     /// dropped, on a title whose Eliminator ends on kills
     /// (`Definition::drop_rows_picked_on_screen`).
     ScoreTargets,
+    /// The zone targets the race box's `ZONE TARGET` row offers, the steps of the disc's own
+    /// `NitroTarget` slider (`oag_game::boot::RaceSetup::zone_targets`). Empty, and the row
+    /// dropped, on a title with no Racebox for Zone Battle.
+    ZoneTargets,
     /// The Eliminator rule sets the title plays, the race box's `RULES` row
     /// (`oag_game::rules_row`). Empty outside an Eliminator and on a title that plays one: the
     /// row is then left out, not drawn dead.
@@ -477,6 +481,7 @@ impl ValueSource {
                 | Self::EliminatorRules
                 | Self::KillTargets
                 | Self::ScoreTargets
+                | Self::ZoneTargets
         )
     }
 
@@ -510,6 +515,7 @@ impl ValueSource {
             Self::ScreenFilters => "screen_filters",
             Self::KillTargets => "kill_targets",
             Self::ScoreTargets => "score_targets",
+            Self::ZoneTargets => "zone_targets",
             Self::EliminatorRules => "eliminator_rules",
             Self::Weapons => "weapons",
             Self::Mods => "mods",
@@ -551,6 +557,7 @@ impl ValueSource {
             "screen_filters" => Some(Self::ScreenFilters),
             "kill_targets" => Some(Self::KillTargets),
             "score_targets" => Some(Self::ScoreTargets),
+            "zone_targets" => Some(Self::ZoneTargets),
             "eliminator_rules" => Some(Self::EliminatorRules),
             "weapons" => Some(Self::Weapons),
             "mods" => Some(Self::Mods),
