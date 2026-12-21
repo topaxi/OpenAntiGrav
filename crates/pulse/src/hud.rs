@@ -37,6 +37,7 @@ pub const LAYOUTS: &oag_title::HudLayouts = &oag_title::HudLayouts {
     zone: layouts::ZONE,
     elimination: layouts::ELIMINATION,
     detonator: layouts::DETONATOR,
+    zone_battle: layouts::TIME_TRIAL,
     split: None,
     split_layout: Some(r"Data\XML\SplitHud_Pulse.toml"),
     player_tags: Some(layouts::MP_TAG),

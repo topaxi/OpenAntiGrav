@@ -57,6 +57,9 @@ pub struct HudLayouts {
     /// (both PSP titles, the PS2 pressing) names its time trial's, which is the
     /// layout a Detonator race there would draw.
     pub detonator: &'static str,
+    /// Zone Battle, the mode HD, 2048 and Omega race: HD's `Duel_HUD.xml`, 2048's
+    /// `ZoneBattle_HUD_HD.xml`. A title that does not race it names its time trial's.
+    pub zone_battle: &'static str,
     /// The title's own two-player split-screen layouts, `None` where it ships
     /// none (both PSP titles and the PS2 pressing).
     pub split: Option<SplitLayouts>,

@@ -25,6 +25,7 @@ pub(crate) fn race_mode(mode: oag_race::Mode) -> RaceMode {
         oag_race::Mode::Tournament => RaceMode::Tournament,
         oag_race::Mode::Head2Head => RaceMode::Head2Head,
         oag_race::Mode::Detonator => RaceMode::Detonator,
+        oag_race::Mode::ZoneBattle => RaceMode::ZoneBattle,
     }
 }
 

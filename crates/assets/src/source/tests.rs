@@ -159,6 +159,7 @@ const TITLE: &Title = &Title {
         zone: r"Data\XML\Nothing_HUD.xml",
         elimination: r"Data\XML\Nothing_HUD.xml",
         detonator: r"Data\XML\Nothing_HUD.xml",
+        zone_battle: r"Data\XML\Nothing_HUD.xml",
         split: None,
         split_layout: None,
         player_tags: None,

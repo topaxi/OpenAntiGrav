@@ -66,6 +66,8 @@ coded! {
         Head2Head,
         /// A detonator race.
         Detonator,
+        /// A Zone Battle: a full grid racing to a zone target.
+        ZoneBattle,
     }
 }
 

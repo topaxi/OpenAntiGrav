@@ -46,6 +46,9 @@ pub mod mode {
     /// A `ModeManager`-less id the camera and the texture loader treat as
     /// Detonator.
     pub const DETONATOR: u32 = 14;
+    /// `SPNitro`: Zone Battle, `GetMode()==13` read live on RPCS3
+    /// (`docs/reverse-engineering/rpcs3-capture.md`, "Zone Battle: the walk").
+    pub const ZONE_BATTLE: u32 = 13;
 }
 
 /// The campaign difficulty rung, `g_GameState+0xdc`: `0` easy, `1` medium, `2`
