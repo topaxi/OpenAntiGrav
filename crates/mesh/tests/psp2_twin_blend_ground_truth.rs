@@ -558,6 +558,57 @@ fn rockways_graffiti_covers_by_its_own_alpha() {
     }
 }
 
+/// Park's team flags are blended quads whose programs `smp` the flipbook sheet and output that
+/// texel's alpha (`gxp::output_alpha`, the dependent form): on the red lane each flag is a flat
+/// translucent panel. Dropping the flipbook arm of `vita_alpha_lane_slots` turns this red. Omega's
+/// builder gives its own flag quads (alpha-tested, on one shared `flags.gnf`) the lane itself.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007 and data/extracted/ps4/omega-eu"]
+fn parks_flags_cover_by_their_own_alpha() {
+    let Some(root) = root() else { return };
+    let mut vita = open(&root, &VITA);
+    for path in [
+        "data/art/published/environments/park/track.rcsmodel",
+        "data/art/published/environments/park/trackZone.rcsmodel",
+    ] {
+        let (model, _) = build(&mut vita, 0, path);
+        for team in ["feisar", "auricom", "qirex", "pirhana"] {
+            let on = blended_on_lane(&model, &format!("flag{team}"));
+            assert!(
+                !on.is_empty() && on.iter().all(|&o| o),
+                "{path} flag{team}: {} of {} vertices read the alpha lane",
+                on.iter().filter(|&&o| o).count(),
+                on.len()
+            );
+        }
+    }
+    let mut omega = open(&root, &OMEGA);
+    let path = "Data/environments2048/park/track.final.rcsmodel";
+    let index = (0..omega.len())
+        .find(|&i| omega[i].contains(path))
+        .expect("an archive holds Omega's Park");
+    let (model, _) = build(&mut omega, index, path);
+    let lane = slots::alpha_channel(3);
+    let on: Vec<bool> = model
+        .alpha_tested_draws
+        .iter()
+        .filter(|draw| {
+            draw.texture
+                .and_then(|t| model.textures.get(t))
+                .and_then(Option::as_ref)
+                .is_some_and(|t| t.label.ends_with("flags/flags.gnf"))
+        })
+        .flat_map(|draw| &model.indices[draw.range.start as usize..draw.range.end as usize])
+        .map(|&i| model.vertices[i as usize].slots & lane == lane)
+        .collect();
+    assert!(
+        !on.is_empty() && on.iter().all(|&o| o),
+        "Omega flags: {} of {} vertices read the alpha lane",
+        on.iter().filter(|&&o| o).count(),
+        on.len()
+    );
+}
+
 /// A picture authored solid on our chosen alpha-over keeps the red lane: the equation the
 /// original blends it with is unread. Modesto Heights' `mr_battleship` hangs on a
 /// `fc06_lambert_alpha` whose programs output its alpha, 255 on every texel.

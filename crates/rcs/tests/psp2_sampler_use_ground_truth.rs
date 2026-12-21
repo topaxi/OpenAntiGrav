@@ -27,7 +27,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use oag_rcs::gxp::alpha_kill::kills_on_diffuse_alpha;
-use oag_rcs::gxp::output_alpha::output_alpha_sampler;
+use oag_rcs::gxp::output_alpha::{output_alpha_sampler, output_alpha_sampler_dependent};
 use oag_rcs::gxp::sampler_use::sampler_use;
 
 /// Families, file stem lower-cased, with the colour uniform the ambient-only
@@ -129,6 +129,19 @@ const OUTPUT_ALPHA: [(&str, (usize, usize)); 43] = [
 /// Families with both permutations, the denominator of the claim.
 const COMPARABLE_FAMILIES: usize = 204;
 
+/// Families, with how many of their files (of how many) `smp` a sampler and output that result's
+/// alpha from every colour permutation (`output_alpha_sampler_dependent`). Only the flipbook is
+/// wired to read it (`docs/formats/2048-material-params.md`, "The flags cover by their own
+/// alpha").
+const OUTPUT_ALPHA_DEPENDENT: [(&str, (usize, usize)); 6] = [
+    ("cf_glow_tube", (1, 1)),
+    ("fc07_lambert_alpha_uvanim_5x5colume", (6, 6)),
+    ("fc08_effects_crowd", (6, 6)),
+    ("hd_bombfire_bloomring", (2, 2)),
+    ("hd_leachbeam_bloomring", (2, 2)),
+    ("hd_missile_explosion_lightrays_glow", (2, 2)),
+];
+
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
 fn the_samplers_read_for_lighting_alone_are_the_lookups() {
@@ -157,6 +170,7 @@ fn the_samplers_read_for_lighting_alone_are_the_lookups() {
     let mut names: BTreeSet<String> = BTreeSet::new();
     let mut alpha_kill: BTreeMap<String, (usize, usize)> = BTreeMap::new();
     let mut output_alpha: BTreeMap<String, (usize, usize)> = BTreeMap::new();
+    let mut dependent_alpha: BTreeMap<String, (usize, usize)> = BTreeMap::new();
     for entry in entries {
         let blob = archive.read_path(&entry).expect("reads");
         let stem = entry
@@ -171,6 +185,9 @@ fn the_samplers_read_for_lighting_alone_are_the_lookups() {
         let outputs = output_alpha.entry(stem.clone()).or_default();
         outputs.0 += usize::from(output_alpha_sampler(&blob).is_some());
         outputs.1 += 1;
+        let dependent = dependent_alpha.entry(stem.clone()).or_default();
+        dependent.0 += usize::from(output_alpha_sampler_dependent(&blob).is_some());
+        dependent.1 += 1;
         let Some(uses) = sampler_use(&blob) else {
             continue;
         };
@@ -196,6 +213,12 @@ fn the_samplers_read_for_lighting_alone_are_the_lookups() {
         .collect();
     println!("output alpha: {output_alpha:?}");
     assert_eq!(output_alpha, want_output);
+    dependent_alpha.retain(|_, (outputs, _)| *outputs > 0);
+    let want_dependent: BTreeMap<String, (usize, usize)> = OUTPUT_ALPHA_DEPENDENT
+        .iter()
+        .map(|(stem, counts)| ((*stem).to_string(), *counts))
+        .collect();
+    assert_eq!(dependent_alpha, want_dependent);
     assert_eq!(comparable.len(), COMPARABLE_FAMILIES);
     let want: BTreeMap<String, Option<String>> = COLOURLESS
         .iter()
