@@ -64,11 +64,11 @@ Recipes and tools: `docs/reverse-engineering/emulator-recipes.md`.
 
   ```sh
   scripts/gate-run.sh gate-affected
+  scripts/gate-run.sh test-data-affected 2>&1 \
+    | tee /home/topaxi/projects/OpenAntiGrav/data/scratch/<lane>/test-data.log
   ```
 
-  **Never run `test-data-affected` or `test-data`** (maintainer, 2026-12-21). Of the disc-image tests run only your own, the ones you added or changed, by name: `OAG_REQUIRE_GAME_DATA=1 cargo nextest run -p <crate> --run-ignored all <test>`. The lead runs the full suite in slices after merging. Report which disc tests you ran, and name any existing one your change could move.
-
-  `scripts/gate-run.sh` is the shared `flock -o` gate lock with the build moved out of it; it logs every run (`docs/architecture/gate-wall-time.md`). The gate runs every check in full and the tests that link your change (`docs/architecture/affected-gate.md`). **Quote the printed `affected:` selection in your report.** The root `Cargo.toml`, the toolchain or `.cargo/` selects the full suite, and a change to `oag-core` or a simulation crate selects most of it. The lead runs the full pair per merge batch.
+  `scripts/gate-run.sh` is the shared `flock -o` gate lock with the build moved out of it; it sets `OAG_REQUIRE_GAME_DATA=1` for `test-data-affected` and logs every run (`docs/architecture/gate-wall-time.md`). Both gates run every check in full and the tests that link your change (`docs/architecture/affected-gate.md`). **Quote the printed `affected:` selection in your report.** The root `Cargo.toml`, the toolchain or `.cargo/` selects the full suite, and a change to `oag-core` or a simulation crate selects most of it. The lead runs the full pair per merge batch.
 
   **Which GPU.** The discrete GPU by default; the `gpu-vram` group caps game-spawning tests at 4. A SIGSEGV at exit means a GPU-touching thread outlived `main`: register it with `oag_thread::gpu_workers`, do not switch GPU. Time ceilings are judged on the full-size machine: on a smaller one, a red that is only `check-test-budget` time is green.
 
@@ -76,7 +76,7 @@ Recipes and tools: `docs/reverse-engineering/emulator-recipes.md`.
 
   **A render bench takes the same lock itself** (`just bench-render`): never wrap it in `flock` or nest it with a gate (the same lock twice deadlocks), or set `OAG_BENCH_NO_LOCK=1`. Quote the load average its result file records.
 
-  Check the exit status **in the same Bash call as the pipeline**: append `; echo "rc=${pipestatus[1]}"` (zsh) or `${PIPESTATUS[0]}` (bash). Never pipe a gate into `tail` (it masks the exit code). **The gate may wait several minutes for the lock**; wait it out and never run it outside the lock.
+  Check the exit status **in the same Bash call as the pipeline**: append `; echo "rc=${pipestatus[1]}"` (zsh) or `${PIPESTATUS[0]}` (bash). Never pipe `test-data` into `tail` (it masks the exit code). **The gate may wait several minutes for the lock**; wait it out and never run it outside the lock.
 - **Gate your branch as it is; do not merge `main` into it first** (maintainer, 2026-10-12); merge `main` only when the lead sends you back for a conflict or red merge, then gate again.
 - A docs/`handover/`/`HANDOVER.md`-only lane runs `just check-docs` (plus `check-names`, `check-handover` when those files moved) instead of the gate.
 - **A commit after your last gate that touches any `.rs` file, even a doc comment, needs `just gate-affected` re-run before you report** (a "docs plus one test line" commit once turned `main` red on `check-size`).
