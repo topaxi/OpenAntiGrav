@@ -118,10 +118,9 @@ Every new menu row gets a `string_id` and English text.
   the labels are there.
 - Stills at `compare -metric AE` 0 (at least two ticks per title, one Zone, one split screen, the old
   binary twice as the control), and `final_state_hash` equal.
-- Frame time not worse: `just bench-render` on the workstation, one and two views
-  ([render-bench.md](../../tools/render-bench.md)), and on the Galaxy S24 the
-  [in-game benchmark](../../tools/in-game-benchmark.md) when the maintainer runs it. The Steam
-  Deck table ends with lane 5a's checkpoint (maintainer, 2026-12-21).
+- Frame time not worse, one and two views, old against new on the same machine
+  ([render-bench.md](../../tools/render-bench.md), the
+  [in-game benchmark](../../tools/in-game-benchmark.md)).
 
 **Stereo:**
 
