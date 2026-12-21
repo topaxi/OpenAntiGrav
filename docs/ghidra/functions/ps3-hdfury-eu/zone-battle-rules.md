@@ -30,10 +30,10 @@ standings array `S+0xb4..+0xd0` (0 = first).
 | Bar loss on damage | `bar -= min(bar, damage * AttackBarReductionMultiplier)` when craft bit `0x400000`; the multiplier is 0 in the file, so inert | `0x0006d0d0` | 80 | match |
 | Spend threshold | Either spend needs `frac = bar / 3500 >= ZoneTriggerPercent` (0.1) | `Zone_UpdateCraftClass` `0x0006c600` | 85 | match |
 | BOOST | Slot bit `0x40000` set: `zone += frac^2 * MaxZoneIncrease` (8), bar to 0; for a human, cues `ZONEBAR_TRANS` and `ZONEADVANCE` and steps the per-viewport stage counter `S+0x24+v*4` (`rm+0x2dfc` on SPNitro) by one, wrapping past 14 to 0. Not "full bar only": any fill past 0.1 spends | `0x0006c600` | 85 | match, except the stage wraps to **1**, not 0 (`0x81181872`) |
-| Barrier drop | On a boost with `frac >= LightBarrierTriggerPercent` (0.1): slot bit `0x80000`; `WeaponManager_DispatchFire` then calls `LightBarrier_Drop`, which spawns one barrier at the craft from the 16-slot pool, and if the owner already has `BarriersPerShip[ships]` (2 for 8 ships) alive, marks its oldest retired (`+0x40 \|= 0x80`). The drop returns once the pool count `+0xa4` reaches 16 and only ever increments it; what frees a slot, a barrier's lifetime and its hit extent (`0x00126b78`) are unread, so pool reuse is open | `0x0006c600`, `0x0012b7dc`, `LightBarrier_Drop` `0x00119a70` | 80 | flag and offsets match (`0x81181872` sets `+500 \|= 0x80000`); drop function not read |
+| Barrier drop | On a boost with `frac >= LightBarrierTriggerPercent` (0.1): slot bit `0x80000`; `WeaponManager_DispatchFire` then calls `LightBarrier_Drop`, which spawns one barrier at the craft from the 16-slot pool, and if the owner already has `BarriersPerShip[ships]` (2 for 8 ships) alive, marks its oldest retired (`+0x40 \|= 0x80`). No drop while all 16 are in use; the manager's update frees slots ("The barrier", below) | `0x0006c600`, `0x0012b7dc`, `LightBarrier_Drop` `0x00119a70` | 80 | flag and offsets match (`0x81181872` sets `+500 \|= 0x80000`); drop function not read |
 | ABSORB | Absorb button and `frac >= 0.1`: energy `+= frac * maxEnergy` (clamped), slot `+0x204 = 5` and fired (the shield), shield timer `slot+0x21c = ShieldTime` (5 s), bar to 0, craft `+0x5f40 = 1` | `0x0006c600` -> `ZoneBattle_ApplyAbsorb` `0x000d9cf8` -> `Ship_AddEnergy` `0x000d9b18` | 80 | match (`+0x210 = ShieldTime`) |
 | Energy damage | In modes 0xd/0x15 the damage amount is replaced: ship contact (kind 1) `EnergyDamageShip` 0.1, weapon (kind 2, which is only the barrier here) `EnergyDamageBarrier` 40, wall (kind 0) `EnergyDamageWall` 0.15, or 40 when `craft+0x6960 > 0` (unread flag). The energy is written first; then `craft+0x7d20 = damage * cos((zone/target) * (1 - DecreaseDamageScale) * pi/2)`, so `DecreaseDamageScale` scales only the bar-reduction input (inert at 1.00 twice over) | `Ship_ApplyDamage` `0x000e7760` (`0x000e79f0`..`0x000e7a48`, tail `0x000e7e78`) | 78 | not read on 2048 |
-| Barrier contact | A barrier hit tags the victim's weapon slot `+0x138 = 10` and credits the owner (`LightBarrier_ApplyHit`); damage source 10 then runs `ZoneBattle_ApplyBarrierHit`: `bar -= min(bar, BarrierNitroBarDecrease)` (1020), `zone -= LightBarrierPenalty[p]` (0.0) floored at 0, passive timer reset. The human path runs only when `0x0001c978` is true: phase 2 (`rm+0x1970 == 2`) and the global word `0x009389b4` (TOC `0x008a5968`, 47 readers, unnamed) non-zero; the same gate wraps stat counters in `Ship_SetState` and `Ship_AddEnergy`, so it reads as "a counted race", not read further | `0x00118120`, `0x000e8af4` (human, jump-table case 10), `0x000e890c` (AI), `0x0006cbb0` | 75 | not read on 2048 |
+| Barrier contact | A ship inside a barrier's sphere (radius `trigger_radius` 5, "The barrier", below) consumes it, queues `damage` 15 and `slowdown_time` 1.0 s on its slot, tags it source 10 and credits the owner (`LightBarrier_TestHits`); damage source 10 then runs `ZoneBattle_ApplyBarrierHit`: `bar -= min(bar, BarrierNitroBarDecrease)` (1020), `zone -= LightBarrierPenalty[p]` (0.0) floored at 0, passive timer reset. The human path runs only when `0x0001c978` is true: phase 2 (`rm+0x1970 == 2`) and the global word `0x009389b4` (TOC `0x008a5968`, 47 readers, unnamed) non-zero; the same gate wraps stat counters in `Ship_SetState` and `Ship_AddEnergy`, so it reads as "a counted race", not read further | `0x00118120`, `0x000e8af4` (human, jump-table case 10), `0x000e890c` (AI), `0x0006cbb0` | 75 | not read on 2048 |
 | Death | Energy at or below 0 sets ship state 4; `Ship_SetState`'s cold path compares the mode (`r30`, loaded at `0x000e1ec4`) with 0xd at `0x000e2170` and calls `ZoneBattle_ApplyDeathPenalty`: `zone -= DeathPenalty[p]` (5.0) floored at 0, bar to 0, timer reset. Mode 0x15 goes through `0x0003f548` | `0x000e2844`..`0x000e2858`, `0x0006c4d8` | 82 | not read on 2048 |
 | Respawn | Energy after reset `= min(maxEnergy, RespawnInitialShield[p] * maxEnergy)` (1.0, so full), guarded by mode 0xd/0x15 at `0x000e30c0` | `Ship_UpdateResetting` `0x000e3500`..`0x000e3548` | 80 | not read on 2048 |
 | Target count-down | Race time `S+0x8 += dt` in phase 2; once it reaches `S+0xc = target * SecondsPerZoneCountDown` (30 * 8 = **240 s**), a second timer `S+0x14` steps the live target `g_GameState+0xee` down by 1 every **5.0 s** (TOC `-0x65c0`), never below 1, with announcer cue `ZONEREDUCED` | `ZoneBattle_UpdateRacing` `0x0006d958` (`0x0006da1c`..`0x0006da90`) | 85 | match (`0x81182bd4`, literal `5.0`, `ZONEREDUCED`) |
@@ -156,9 +156,11 @@ HD also ships `/data/xml/aiduelstats.xml` in `DATA05.PSARC` (2811 bytes,
   `+0x38b8` (0x15), marks the oldest `+0x40 |= 0x80` past the cap, then places
   the next pool entry at the craft (`craft+0x7840`) with owner `+0x44`.
 - **`LightBarrier_ApplyHit` (`0x00118120`)**, a `LightBarrierManager` vtable
-  method: marks the barrier hit (`+0x40 |= 0x80`), and for an owned barrier sets
-  the victim's slot `+0x138 = 10`, `+0x13c` = owner. Confidence 70 (reached only
-  through the vtable).
+  method: finds a barrier by its network id (`0x00126b78` compares owner `+0x44`
+  and serial `+0x48`), marks it hit (`+0x40 |= 0x80`), and for an owned barrier
+  sets the victim's slot `+0x138 = 10`, `+0x13c` = owner. It is the message-side
+  mirror of `LightBarrier_TestHits` (same writes), not the local hit test.
+  Confidence 70.
 - **`ZoneBattle_ApplyDeathPenaltyMP` (`0x0003f548`) and
   `ZoneBattle_ApplyBarrierHitMP` (`0x0003f490`)**: the same two penalties on
   `rm+0x34f8`, then a network post. Called only from code Ghidra had not
@@ -201,10 +203,86 @@ rows in mode 0xd, [ai-stats.md](ai-stats.md)); `WeaponAi_Update` (`0x000fb928`,
 the slot's boost bit `0x40000` and the absorb button `+0x84` `+0x1b` for an AI;
 and `aiduelstats.xml`.
 
+## The barrier (second pass, 2026-12-21)
+
+**Pool.** `LightBarrierManager` (`0x00118dc0`) owns 16 barrier entities
+(`+0x64`..`+0xa0`) built up front by `LightBarrier_Construct` (`0x0013f988`) and a
+live count `+0xa4`. `LightBarrier_Drop` places entry `[count]` and increments the
+count; it refuses at 16. `LightBarrierManager_Update` (`0x00119918`, vtable slot 3)
+walks the live entries: a barrier that is alive (`+0x40 & 1`) and not consumed
+(`& 0x80`) runs `LightBarrier_TestHits`; every entry runs `LightBarrier_Update`; an
+entry with flag 4 is cleared (`+0x4c = 0xff`, `&= ~8`), the count drops by one and
+the last live entry is swapped into its place. So the pool is a swap-remove list,
+reused as barriers finish. Confidence 82.
+
+**Placement** (`LightBarrier_Place`, `0x0013e450`): serial `+0x70` from a global
+counter, owner `+0x4c`, age `+0xc8 = 0`, flags `|= 9` (alive and armed), position
+`+0xb0` from the weapon slot's drop point (`*(slot+4) + 0x30`, the slot pointer
+`Zone_UpdateCraftClass` set to `slot+0xa0`), basis from the craft (`craft+0x7840`,
+the negated `craft+0x7850` row); starts cue `LBARRIER_LAUN` on its own emitter
+`+0x50`. Confidence 78.
+
+**Hit test** (`LightBarrier_TestHits`, `0x00119458`, read with a
+pseudo-disassembler: Ghidra stops at two AltiVec loads). `R =
+table[*(0x009389a4+0xc)] + 0x1d4`, the mode's weapon table, whose `LightBarrier`
+block `WeaponStats_ParseLightBarrier` (`0x0002ba28`) fills: `damage` -> `+0x1cc`,
+`slowdown_time` -> `+0x1d0`, `trigger_radius` -> `+0x1d4`. Fury's
+`weaponstats_race.xml` (`DATA00`) authors `damage="15" slowdown_time="1.0"
+trigger_radius="5"`; base HD's copy has no block. For every ship whose slot's
+craft is local (`+0x628c` 0, human) or AI (2), remote ships skipped:
+`d = ship(slot+0x90) - barrier(+0xb0)`, hit when `|dx|, |dy|, |dz| < R` and
+`|d| < R` (a sphere of radius 5). The owner is skipped while the barrier's age is
+under 0.5 s (`LightBarrier_IsOwnerImmune`, `0x0013e288`, `0x008aaae4` = 0.5), then
+it can hit its own barrier. Confidence 80.
+
+**A hit**, slot not shielded: the barrier is consumed (`+0x40 |= 0x80`, one ship
+per barrier), and the victim's slot gets `+0x138 = 10`, `+0x13c` = owner,
+`+0x120 += damage` (pending damage), `+0x130 += slowdown_time` (the slowdown timer
+[plasma.md](plasma.md) and [detonator-mine.md](detonator-mine.md) also add to);
+`+0x124 = 1` when the owner is the local player. `Ship_ApplyPendingDamage_q`
+(`0x000e8de0`) then calls `Ship_ApplyDamage`, which in mode 0xd replaces the
+amount with `EnergyDamageBarrier` 40 and runs `ZoneBattle_ApplyBarrierHit`.
+**Shielded** (`slot+0x200 & 0x10`, the shield bit [shield.md](shield.md) reads
+live): the barrier is only flagged `0x20` and survives; for a local human a
+pass-through counter on the race manager can award trophy `0x2a`. That is the
+card's "whilst shielded you can pass through Zone Barriers unhindered".
+Confidence 80 (shield bit 85).
+
+**Lifetime** (`LightBarrier_Update`, `0x0013ed48`; Ghidra's body stops at 84
+bytes, the rest read with a pseudo-disassembler): age `+0xc8 += dt` every frame;
+under 0.5 s a spawn-in path (`0x0013f290`, unread). A consumed barrier plays its
+explosion (`0x0013e8f0`, the image names `WO_LIGHTBARRIER_EXPLO.POB`), runs its
+shockwave model until `+0xec` reaches 0.95 s, then sets flag 4 once its emitter
+is gone (`0x0013f4e8`). `0x00126c38` sets flag 4 when the owner craft no longer
+exists (or, in modes 16 and up, has left). No age limit was found: an unhit
+barrier stays until its owner drops one past `BarriersPerShip` (oldest consumed),
+or the owner leaves. Confidence 72 for "no expiry" (the update is read except the
+spawn-in path and the shield-pass branch `0x0013f0d0`).
+
+**Models.** `LightBarrier_Construct` loads `Data\Weapons\lightbarrier_new.vex`
+(`.rcsmodel`) and `lightbarrier_new_shockwave.vex`, binding material parameters
+`Speed`, `Brightness`, `Distortion` and `Shockwave_scalar`. Cues in the image:
+`LBARRIER_LAUN`, `LBARRIER_HIT`, `LBARRIER_HIT_PC`, `~LBARRIER_RADAR`.
+
+**AI.** The drop needs only slot bit `0x80000`, which `Zone_UpdateCraftClass`
+sets for any racer that boosts at `frac >= 0.1`, and `WeaponManager_DispatchFire`
+walks every ship's slot. AI ships are hit-tested like humans. So an AI drops and
+meets barriers as a human does; when it boosts is the AI lane's. Confidence 78.
+
+**2048's constructors** (brief step 4). `SPNitroRaceManager_Construct`
+(`0x81182148`) and `MPNitroRaceManager_Construct` (`0x81161c74`) build the state at
+`rm+0x2b1f0` / `rm+0x2bb1c` through one function, `ZoneBattleState_Construct`
+(`0x811813bc`; the MP call goes through the thunk `0x8118152a`), which loads
+DuelStats through `DuelStats_Load` (`0x811a6e50`), as on HD. Differences from HD:
+both load `Data\XML\2048_hud\ZoneBattle_HUD_HD.xml` (one HUD file; HD's SPNitro
+picks between per-split HUD definitions), MP adds `MPTag_HUD.xml` as HD does, and
+both build a `FatEffectManager` where HD's SPNitro builds `RibbonEffects`. The
+single-player grid (racers `0`..`n-2` AI, the human last) and the player's
+`0x2000` flag match. Confidence 80.
+
 ## Open
 
-- **The shield's effect.** ABSORB fires slot type 5 with `ShieldTime`; what it blocks (the card says barriers pass unhindered) is not tied to one of `Ship_ApplyDamage`'s early returns (`+0x6a84 > 0`, the slot-state checks 4, 5, 6, 2).
-- **Barrier pool reuse, lifetime and hit geometry** (row above): blocks wiring the barrier half exactly.
+- The barrier's spawn-in for its first 0.5 s (`0x0013f290`: it re-reads the owner craft and the weapon table) and the slot drop point `slot+0xd0` relative to the craft.
 - What `craft+0x6960` is (it turns a wall hit into a barrier-sized hit).
 - Race 2's GO clock, to pin the 29.0 reading (above).
 - The barrier's model and its draw: `LightBarrierManager_Construct` loads no
@@ -236,6 +314,13 @@ and `aiduelstats.xml`.
 | `0x00119a70` | `LightBarrier_Drop` | 80 |
 | `0x00118120` | `LightBarrier_ApplyHit` | 70 |
 | `0x00676fe8` | `Math_ComputeCos` | 88 |
+| `0x00119918` | `LightBarrierManager_Update` | 82 |
+| `0x00119458` | `LightBarrier_TestHits` | 80 |
+| `0x0013ed48` | `LightBarrier_Update` | 72 |
+| `0x0013e450` | `LightBarrier_Place` | 78 |
+| `0x0013f988` | `LightBarrier_Construct` | 82 |
+| `0x0013e288` | `LightBarrier_IsOwnerImmune` | 78 |
+| `0x0002ba28` | `WeaponStats_ParseLightBarrier` | 88 |
 
 Why not higher: no line here is runtime-verified; the frame arithmetic agrees
 with five laws (passive rate, three partial boosts, absorb clamp, death 5.0,

@@ -37,8 +37,7 @@ parser holds the same attribute strings (`ZoneTriggerPercent` `0x8148ddd8`,
   reader does not. Confidence 80.
 
 Not read on 2048: the death and barrier-hit penalties, the respawn energy, the
-damage replacement and the barrier drop. 2048's `SPNitroRaceManager_Construct`
-(`0x81182148`) and `MPNitroRaceManager_Construct` (`0x81161c74`) were not re-read.
+damage replacement and the barrier drop. The two race-manager constructors are read below.
 
 ## Names
 
@@ -50,3 +49,19 @@ damage replacement and the barrier drop. 2048's `SPNitroRaceManager_Construct`
 
 Why 80: every offset and constant agrees with HD's reading, a second binary
 for the shape; nothing on 2048 was traced.
+
+## The constructors (second pass, 2026-12-21)
+
+`SPNitroRaceManager_Construct` (`0x81182148`) and `MPNitroRaceManager_Construct`
+(`0x81161c74`) both build the Zone Battle state through
+`ZoneBattleState_Construct` (`0x811813bc`; MP through the thunk `0x8118152a`), at
+`rm+0x2b1f0` and `rm+0x2bb1c`; it loads the tuning through `DuelStats_Load`
+(`0x811a6e50`, which names `Data\XML\DuelStats.xml`). What differs from HD is on
+[the HD page](../ps3-hdfury-eu/zone-battle-rules.md), "The barrier (second pass)":
+one HUD file `Data\XML\2048_hud\ZoneBattle_HUD_HD.xml` for both, `MPTag_HUD.xml`
+added in MP, and a `FatEffectManager` where HD builds `RibbonEffects`.
+
+| Address | Name | Confidence |
+| --- | --- | ---: |
+| `0x811813bc` | `ZoneBattleState_Construct` | 80 |
+| `0x811a6e50` | `DuelStats_Load` | 78 |
