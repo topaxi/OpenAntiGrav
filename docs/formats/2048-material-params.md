@@ -258,7 +258,7 @@ Census over every race and Zone circuit's model, in submeshes:
 | plain V scroll | `speed_multipliaer` on one sampler | 113 (`fc01_effects_vscroll_emissive` 41, `fc06_effects_vscroll_emissive_alpha` 72) | yes |
 | `TimeScaler` alone | `fc02_effects_uscroll_scanlines_emissive` 85, `videoscreen_..._scrolling` 66 | 151 | yes ("The scanline sheet", "The scrolling variant") |
 | flipbook | `frameRate`, `fc07_lambert_alpha_uvanim_5x5colume` | 167 | yes ("The flipbook") |
-| vertex clocks | 17 families whose vertex program adds `time` to a diffuse coordinate, with a literal or a named uniform as the rate | 436 | yes ("The vertex clocks") |
+| vertex clocks | 17 families whose vertex program adds `time` to a diffuse coordinate, with a literal or a named uniform as the rate | 436 | 16 families, 435 submeshes; `mr_uvanim_em_glow` (1) stays still ("The vertex clocks") |
 | fragment `time` | `mageffect08` 115, `fc08_effects_crowd` 98, `scanlinebillboard` 60, `scroller_glow_v3` 47, ... | | no: each samples a second picture (`mageffect08`: HD's magstrip dodge, not wired; `scroller_glow_v3`: its multiply layer alone scrolls; the other two: fragment program not read) |
 
 **The glow layer is Wipeout HD's**, and the uniforms are HD's own hashes: the
@@ -430,7 +430,7 @@ Confidence **85**: listed arithmetic, not compared with a running original.
 | --- | --- | --- |
 | `fc01_effects_vscroll_emissive_alpha` (+`_glow`), `cf_startbeam_glow` | | `1.0` |
 | `fc01_emissive_simple_uscroll` | `1.0` | |
-| `mr_uvanim_em_alpha`, `mr_uvanim_em_glow`, `jd_uvanim_emissivealphamultiply` | `U_offest_per_second` | `V_offest_per_second` |
+| `mr_uvanim_em_alpha`, `mr_uvanim_em_glow` (read, not wired), `jd_uvanim_emissivealphamultiply` | `U_offest_per_second` | `V_offest_per_second` |
 | `mr_uvanimdiffusealphaemissive` (diffuse pair; the emissive pair runs at `Emissive_*_offest_per_second1`) | `Diffuse_U_offest_per_second` | `Diffuse_V_offest_per_second` |
 | `animating_traffic_cheaper`, `outerstripeseffect`, `scanlinetext`, `aimi_text` | `Time_Mult` | |
 | `dc_hologramsigns` | `TymeConstant` | |
@@ -446,7 +446,8 @@ has 22 programs that declare `time` and write it to no output; which pass they a
 Wired in `rcs::psp2`'s `glow::vertex_clock`. It stays off where a file's programs cannot be
 listed, so Omega does not switch on (its circuit builds report no plain scroll).
 
-**Omega: checked, applies, not wired** for 14 of the 17 stems above: its circuits ship them with
+**Omega: checked, applies, not wired** for 14 of the 17 stems above (`mr_uvanim_em_glow`
+included, which 2048 leaves still): its circuits ship them with
 the same parameter names (census of the 37 circuit models). Its programs are GCN and the clock
 arithmetic is not read there. `animating_traffic_cheaper`, `fc01_emissive_simple_uscroll` and
 `fc02_effects_vscroll_emissive_alpha_vertexcol` are on none of its circuit models.
@@ -455,8 +456,42 @@ arithmetic is not read there. `animating_traffic_cheaper`, `fc01_emissive_simple
 close to uniform along `v` (row means within a few levels of each other, 64x64), so their scroll
 is barely visible on screen.
 
+**Submeshes newly animated by the second wiring** (13 stems; the Zone laser pair, the unscaled
+`fc02` banner and `mr_uvanim_em_alpha` were already on), counted over the 40 track models with one
+copy per circuit, only submeshes whose authored rate is non-zero: Talon's Junction 117, Moa Therma
+75, Altima 35, Amphiseum 17, Tech de Ra 8, Anulpha Pass 7, Sebenco Climb 4, Chenghou 2, Sol 2,
+Metropia, Modesto Heights and Ubermall 1 each, the four DLC Zone circuits 1 each: 273.
+
+**Shown moving (2026-12-21).** One frame pair per family at `--anim-seconds` 10.0 and 10.5, in the
+game and with `OAG_ONLY_MATERIAL=/<stem>.rcsmaterial` so that the change is the family's own (the
+same pose on the build without the clocks does not change). Command:
+`oag-game data/extracted/vita/PCSF00007 --race --mode single_race --track 'Data\art\published\<circuit>.vex' --camera-pose=<pose> --camera-fov=45 --pvs false --anim-seconds=<t> --no-hud --ticks 0 --size 960x544 --screenshot out.png`
+(`--mode zone` for a Zone model). `--pvs false` because several poses are off the track.
+
+| Family | Circuit | Pose | Between the two frames |
+| --- | --- | --- | --- |
+| `animating_traffic_cheaper` | `DLC1/environments/talons_junction/track` | `-200.786,-7.979,-302.677,-0.060,-0.942,0.331,0.998,-0.057,0.020` | the cars drive on |
+| `outerstripeseffect` | as above | `665.107,-101.374,-387.510,-0.553,0.184,0.813,0.104,0.983,-0.152` | thin rails change brightness (faint) |
+| `scanlinetext` | as above | `93.021,22.063,-307.278,0.719,-0.243,0.651,0.180,0.970,0.163` | the lettering slides |
+| `cf_startbeam_glow` | as above | `-6.104,-43.724,-186.000,0.970,-0.243,0.000,0.243,0.970,0.000` | a glow moves along the thin beam (faint) |
+| `mr_uvanimdiffusealphaemissive` | `DLC1/environments/Moa_Therma/track` | `-3579.319,123.337,-2010.948,-0.211,-0.976,-0.060,0.977,-0.211,-0.013` | the stripe's edge streaks move (0.04 of a tile; faint) |
+| `dc_hologramsigns` | as above | `-618.298,37.991,-353.561,0.877,-0.466,0.119,0.462,0.885,0.063` | the chevrons sweep |
+| `dc_hologramstars` | as above | `596.480,140.546,23.592,0.384,-0.718,0.580,0.396,0.696,0.599` | the dots move (dim; best seen isolated) |
+| `fc01_emissive_simple_uscroll` | as above | `-647.539,537.276,918.641,-0.915,-0.243,-0.321,-0.229,0.970,-0.080` | the beam goes from lit to dark |
+| `jd_uvanim_emissivealphamultiply` | `DLC1/environments/Sebenco_Climb/track` | `-371.611,396.403,-416.000,0.970,-0.243,0.000,0.243,0.970,0.000` | the dim panel pattern shifts |
+| `aimi_text` | `DLC1/environments/tech_de_ra/track` | `-543.472,127.898,-426.964,-0.651,-0.297,0.699,-0.202,0.955,0.217` | the lettering slides |
+| `fc02_effects_vscroll_emissive_alpha_vertexcol` | as above | `499.504,67.071,-1631.931,0.010,-0.987,0.160,1.000,0.010,-0.002` | the floor cloud drifts (0.02 of a tile; faint) |
+| `fc02_effects_uscroll_vscroll_colour_emissive_alpha` | `environments/altima/track` | `331.136,65.063,559.454,-0.445,-0.243,0.862,-0.111,0.970,0.215` | the triangle colours run |
+| same stem, `ScaledScroll` | `DLC1/environments/amphiseum/track`, `--camera-fov=75` | `143.671,45.425,-119.226,-0.967,-0.243,-0.077,-0.242,0.970,-0.019` | a lit band runs along the arrows |
+
+`mr_uvanim_em_glow` is read and **not wired**: its one draw (Anulpha Pass, 512 triangles) samples
+`and_powerstreak2_glow` (64 x 32), which is uniform along `u`, the axis it moves, over a vertex
+colour of about 0.1. With the law wired, frames a quarter or half a second apart differ by at most
+2 grey levels of 255 on the isolated draw.
+
 **Left still.**
 
+- `mr_uvanim_em_glow`: above.
 - `cf_laserrail_cap`, `cf_blimplights_anim`, `jd_landinglights`, `animlights`,
   `cf_offset_animated_lights`: the program scrolls the **second** coordinate pair
   (`Uv1_Uv2.zw`), and a track moves the diffuse pair.

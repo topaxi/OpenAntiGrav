@@ -13,7 +13,9 @@ Counts, per source, the programs that carry each law (docs/formats/2048-material
   program is `frc`-based stepping, listed by shape.
 - **The vertex clocks** ("The vertex clocks"): every vertex program of the families in `CLOCKED`
   that declares `time` is run symbolically, and the terms of its outputs that carry `time` are
-  counted per family. The even output word of a pair is `u`, the odd one `v`.
+  counted per family. The even output word of a pair is `u`, the odd one `v`. `CLOCKED` is every
+  family read: the two `speed_multipliaer` ones are wired by `glow::scroll_of`, and
+  `mr_uvanim_em_glow` is read but not wired (the doc says why).
 
 A source is a `.psarc`; pass the base package and both DLC packages for the whole corpus.
 """
