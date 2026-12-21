@@ -87,11 +87,12 @@ pub fn cover_uv(placed: Placed, rect: [f32; 4]) -> [f32; 4] {
     } else {
         (pw, pw / aspect)
     };
+    // Half a texel in from each side, so no sample reaches the sheet's gutter.
     [
-        placed.x as f32 + (pw - w) / 2.0,
-        placed.y as f32 + (ph - h) / 2.0,
-        w,
-        h,
+        placed.x as f32 + (pw - w) / 2.0 + 0.5,
+        placed.y as f32 + (ph - h) / 2.0 + 0.5,
+        w - 1.0,
+        h - 1.0,
     ]
 }
 

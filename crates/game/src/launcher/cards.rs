@@ -935,8 +935,8 @@ const CAPTION_SCALE: f32 = 0.75;
 const CAPTION_CHAR: f32 = BADGE_CHAR * CAPTION_SCALE;
 /// The logo's left edge and width as fractions of the card: over the side of
 /// HD's picture the swirl leaves clear.
-const LOGO_LEFT: f32 = 0.05;
-const LOGO_WIDTH: f32 = 0.5;
+pub(super) const LOGO_LEFT: f32 = 0.05;
+pub(super) const LOGO_WIDTH: f32 = 0.5;
 
 const CARD_BACK: [f32; 4] = [0.08, 0.10, 0.16, 1.0];
 const FRAME: [f32; 4] = [0.36, 0.66, 1.0, 1.0];

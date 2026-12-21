@@ -5,8 +5,10 @@
 
 pub mod a;
 pub mod b;
+mod kit;
+mod pill;
 pub mod shapes;
-mod stub;
+mod slab;
 
 use std::collections::BTreeMap;
 
@@ -73,6 +75,13 @@ pub fn luma_key(key: &str) -> String {
     format!("{key}:luma")
 }
 
+/// The sheet key of the picture at `key` as a halftone, logo included: white dots, whose tint is
+/// the ink. Packed only for the prototypes.
+#[must_use]
+pub fn halftone_key(key: &str) -> String {
+    format!("{key}:halftone")
+}
+
 /// A card's picture.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Picture {
@@ -94,6 +103,8 @@ pub struct CardView {
     pub image: String,
     /// The platform's name.
     pub platform: String,
+    /// Whether it was recognised; an unpacked folder's is not.
+    pub platform_known: bool,
     /// Another card is the same title on another platform, so the platform must be shown.
     pub platform_badge: bool,
     /// The shown variant, from 0.
@@ -312,6 +323,7 @@ impl Launcher {
             title: self.row_title(row),
             image: row.serial.clone().unwrap_or_else(|| row.name.clone()),
             platform: row.platform.to_string(),
+            platform_known: row.platform != oag_disc::Platform::Unknown,
             platform_badge: cards::shares_title(list, card),
             variant: at,
             variants: card.variants.len(),

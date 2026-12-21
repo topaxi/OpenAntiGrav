@@ -15,7 +15,7 @@ repo=$(cd "$(dirname "$0")/.." && pwd)
 game=${GAME:-$repo/target/debug/oag-game}
 styles=${STYLES:-cards proto-a proto-b}
 sizes=${SIZES:-1920x1080 1280x800}
-scenes=${SCENES:-early late variants single states}
+scenes=${SCENES:-early late variants single states add moving}
 
 # A library is a working directory: the search path reads `data/` under it (`full` is below).
 library() {
@@ -24,6 +24,14 @@ library() {
     case $1 in
     single)
         ln -sfn "$repo/data/images/hdfury-ps3-eu-dec.iso" "$dir/data/images/"
+        ;;
+    many)
+        # More cards than one row holds: two that open and nine that do not.
+        ln -sfn "$repo/data/images/pure-psp-eu.chd" "$dir/data/images/"
+        ln -sfn "$repo/data/images/pulse-psp-eu.chd" "$dir/data/images/"
+        for i in 1 2 3 4 5 6 7 8 9; do
+            printf 'not a disc image\n' >"$dir/data/images/broken-$i.iso"
+        done
         ;;
     states)
         # A card that cannot open (junk), and one without a picture (a 2048 package without its pic0.png).
@@ -51,12 +59,15 @@ full_library() {
 }
 
 shoot() {
-    local style=$1 size=$2 scene=$3 lib=full steps
+    local style=$1 size=$2 scene=$3 lib=full steps settle=60
     case $scene in
     early) steps="press left" ;; # Pure; the focus starts on Pulse PSP
     late) steps="press left; press left" ;; # wraps to Omega
     variants) steps="press square" ;; # Pulse PSP, second pressing
+    add) steps="press left; press down" ;; # the add button holds the focus
+    moving) steps="press left; ticks 60; press left" settle=${SETTLE:-4} ;; # mid-transition
     single) steps="press left" lib=single ;; # a press waits for the art
+    many) steps="press left; press right" lib=many ;;
     states) steps="press left; press right" lib=states ;;
     esac
     local profile=$out/profile/$style-$size-$scene
@@ -69,7 +80,7 @@ shoot() {
         DISPLAY="$display" HOME="$profile/home" XDG_CONFIG_HOME="$profile/config" \
         XDG_DATA_HOME="$profile/data" XDG_STATE_HOME="$profile/state" \
         timeout 300 "$game" --launcher --no-audio --state-log "$profile/state.jsonl" \
-        --drive "ticks 2; $steps; ticks 60; screenshot $png" >"$profile/run.log" 2>&1) || {
+        --drive "ticks 2; $steps; ticks $settle; screenshot $png" >"$profile/run.log" 2>&1) || {
         tail -5 "$profile/run.log" >&2
         return 1
     }
@@ -79,6 +90,7 @@ shoot() {
 full_library
 library single
 library states
+library many
 for size in $sizes; do
     for scene in $scenes; do
         for style in $styles; do
