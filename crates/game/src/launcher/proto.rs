@@ -143,6 +143,8 @@ pub struct View {
     pub title: String,
     pub title_before: String,
     pub title_seconds: f32,
+    /// Seconds since the first art landed, `None` until it has: the sheet is empty before.
+    pub ready_seconds: Option<f32>,
     /// The add button holds the keys' cursor, so no card is focused.
     pub add_focused: bool,
     /// `OPENANTIGRAV`.
@@ -218,6 +220,8 @@ pub(super) struct Clock {
     /// `(extra, side)` of the window, and whether the art has landed.
     pub(super) bands: (f32, f32),
     pub(super) art_read: bool,
+    /// When the art first landed.
+    landed: Option<u64>,
     tick: u64,
     changed: u64,
     focus: usize,
@@ -287,6 +291,9 @@ impl Launcher {
         if let Some(cards) = &mut self.cards {
             cards.clock.bands = (extra, side);
             cards.clock.art_read = art_read;
+            if art_read {
+                cards.clock.landed.get_or_insert(cards.clock.tick);
+            }
         }
     }
 
@@ -325,6 +332,7 @@ impl Launcher {
             title: state.clock.title.clone(),
             title_before: state.clock.title_before.clone(),
             title_seconds: state.clock.since(state.clock.title_changed),
+            ready_seconds: state.clock.landed.map(|tick| state.clock.since(tick)),
             add_focused: self.add_button_focused(),
             heading: "OPENANTIGRAV",
             choose: state.words.choose().to_string(),

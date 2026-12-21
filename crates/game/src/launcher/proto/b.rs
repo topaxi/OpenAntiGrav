@@ -30,6 +30,8 @@ const TITLE: f32 = 32.5;
 const TRAVEL: f32 = 0.34;
 /// How long a card's picture takes to fade to its next image's.
 const FADE: f32 = 0.3;
+/// How long the screen takes to fade in once its art has been read.
+const APPEAR: f32 = 0.35;
 
 /// A stop's outline: its height as a share of the tallest, how far its foot stands above the
 /// lowest, and its corners `[top left, top right, bottom right, bottom left]`: 1 a round one, as
@@ -197,15 +199,37 @@ pub(super) fn layout(view: &View) -> Layout {
 
 pub(super) fn draw(view: &View, layout: &Layout, sheet: &Sheet) -> Vec<Draw> {
     let mut ink = Ink::new(sheet);
-    let levels = levels(view);
     ink.fill(view.visible(), PAPER);
-    let stops = stops(view);
+    if let Some(seconds) = view.ready_seconds {
+        screen(&mut ink, view, layout);
+        let shown = ease(seconds, APPEAR);
+        if shown < 1.0 {
+            let [r, g, b, _] = PAPER;
+            ink.fill(view.visible(), [r, g, b, 1.0 - shown]);
+        }
+    }
     header(&mut ink, view, layout);
-    title(&mut ink, view, &levels);
+    let hints = layout.footer;
+    ink.text(
+        [hints.x, hints.y],
+        hints.scale,
+        hints.align,
+        INK,
+        &view.hints,
+    );
+    ink.out
+}
+
+/// Everything that is drawn from the sheet, which is empty until the art has been read.
+fn screen(ink: &mut Ink, view: &View, layout: &Layout) {
+    let levels = levels(view);
+    let stops = stops(view);
+    ink.tag([MARGIN, 8.0 - view.extra, 5.5, 5.5], 2.0, INK);
+    title(ink, view, &levels);
 
     for (i, (card, &rect)) in view.cards.iter().zip(&stops).enumerate() {
         building(
-            &mut ink,
+            ink,
             card,
             i,
             rect,
@@ -213,10 +237,10 @@ pub(super) fn draw(view: &View, layout: &Layout, sheet: &Sheet) -> Vec<Draw> {
             (view.image_seconds / FADE).min(1.0),
         );
     }
-    route(&mut ink, view, &stops, &levels);
+    route(ink, view, &stops, &levels);
     for (i, (card, &rect)) in view.cards.iter().zip(&stops).enumerate() {
         label(
-            &mut ink,
+            ink,
             card,
             rect,
             &levels,
@@ -229,14 +253,6 @@ pub(super) fn draw(view: &View, layout: &Layout, sheet: &Sheet) -> Vec<Draw> {
         ink.small([MARGIN + 10.0, y + 1.0], Align::Left, INK, note, 440.0);
     }
 
-    let hints = layout.footer;
-    ink.text(
-        [hints.x, hints.y],
-        hints.scale,
-        hints.align,
-        INK,
-        &view.hints,
-    );
     for (label, rect, on) in [
         (&view.add, layout.add, view.add_focused),
         (&view.cancel, layout.cancel, false),
@@ -268,12 +284,10 @@ pub(super) fn draw(view: &View, layout: &Layout, sheet: &Sheet) -> Vec<Draw> {
             note,
         );
     }
-    ink.out
 }
 
 fn header(ink: &mut Ink, view: &View, layout: &Layout) {
     let y = 8.0 - view.extra;
-    ink.tag([MARGIN, y, 5.5, 5.5], 2.0, INK);
     ink.text([MARGIN + 9.0, y], SMALL, Align::Left, INK, view.heading);
     let right = view.size.0 - MARGIN;
     ink.text([right, y], SMALL, Align::Right, INK, &view.build);
