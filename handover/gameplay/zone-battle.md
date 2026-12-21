@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd, 2048, omega]
 updated: 2026-12-21
-summary: "Zone Battle races on HD, Omega and 2048 with its bar effects and end board; open: AI spends, effect colours, hull and shield materials"
+summary: "Zone Battle races on HD, Omega and 2048 with its bar effects, nitro craft, shield and end board; open: AI spends, effect colours, which shield shell"
 size: L (60)
 difficulty: medium (60)
 ---
@@ -35,9 +35,11 @@ and the Racebox `ZONE TARGET` row.
 - The HUD effects' material law (`nitrogauge_new`: `Colour`, `time`): the BOOST effect is cyan
   and the ABSORB effect green in the frames, ours white; the full bar is flatter than frame 06
   ([hd-hud.md](../../docs/formats/hd-hud.md#zone-battle)).
-- The Zone Battle hull look: the emissive outline craft of frames 04 to 09
-  (`nitro_emissive_outlines`, unread). Ours flies the team's ordinary hull.
-- ABSORB's hex shield material (`zonebattle_shield`, frame 11): ours shows the ordinary shield.
+- Which shell mode 13 raises. Ours raises the team's `shipshield` (`hexagonalshield_rich`),
+  teal and hexed as frame 11. `Data\Ships\Zone\shipshield` (`zonebattle_shield`, textures
+  under `ships/zone/zonebattletextures/`) has no located loader: the executable names only
+  `%s\%sshield.vex`, and which directory the craft carries in mode 13 is unread. The purple
+  arcs round the craft (frames 04 and 11) are not traced either.
 - The end board's team badges.
 - Whether the original feeds `HUD_time_diff.xml` in this mode: ours draws it at a lap line.
 - 2048's Zone pad and Turbo posts (`ZONE_Pads`, `ZONE_Land`) are gated on `Mode::Zone` in
@@ -65,7 +67,11 @@ its pool slot about 1 s.
 1. **AI bar lane (opus).** The original's `AttackPercentage`/`AbsorbPercentage`/
    `UseBarMinPercentage` and HD's `aiduelstats.xml` replace the full-bar rule in
    `RaceSim::advance_zone_battle` (entry points on the evidence page).
-2. **Material lane.** Read the fragment programs of `nitrogauge_new`, `nitro_emissive_outlines`
-   and `zonebattle_shield` (`scripts/ps3-microcode.py`) and draw them.
+2. **Effect colour lane (opus).** `nitrogauge_new.rcsmaterial` fragment blocks
+   (`scripts/ps3-microcode.py fp-file`): #2 and #5 take `Colour` (`0x02ab9f07`), `time`
+   (`0x906b67ba`) and `0x0bccf172`/`0xe09f52a1`, take `RCP` of each `Colour` channel, and write
+   output alpha from the unit-0 mask's **first channel** (#1 and #2: `TEX H0.x/H1.x` then
+   `MOV H0.w`). Unread: which block the effect draws, the full law, and the CPU that binds
+   `Colour` and `time`. Check our draw uses that channel as alpha.
 3. **Capture (cheap).** A shielded pass through a barrier (absorb, then drive into
    one within 5 s).
