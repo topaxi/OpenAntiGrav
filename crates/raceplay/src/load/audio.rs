@@ -367,6 +367,7 @@ pub(super) fn banks_and_announcers(
         archives,
         race.zone_class_announcer,
         banks.cue_level_law.value,
+        language,
     );
     report.extend(class_announcer.report.iter().cloned());
 

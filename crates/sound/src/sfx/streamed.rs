@@ -45,11 +45,7 @@ impl Banks {
             }
         };
         let voice = team.map_or(0, |team| table.voice_of(team));
-        let folders: Vec<String> = language
-            .map(str::to_lowercase)
-            .into_iter()
-            .chain([table.fallback_language.to_string()])
-            .collect();
+        let folders = language_folders(language, table.fallback_language);
         for cue in streamed_candidates() {
             let Some(&(_, name)) = table.cues.iter().find(|(row, _)| *row == cue.name()) else {
                 continue;
@@ -81,6 +77,15 @@ impl Banks {
     }
 }
 
+/// The stream folders to try, the player's language first.
+pub(super) fn language_folders(language: Option<&str>, fallback: &str) -> Vec<String> {
+    language
+        .map(str::to_lowercase)
+        .into_iter()
+        .chain([fallback.to_string()])
+        .collect()
+}
+
 /// The cues a streamed table may name.
 fn streamed_candidates() -> impl Iterator<Item = Cue> {
     PickupVoice::ALL
@@ -90,7 +95,7 @@ fn streamed_candidates() -> impl Iterator<Item = Cue> {
 }
 
 /// `name`'s list walked with `voice` in cue variable 0, every file it keys read and decoded.
-fn load_line(
+pub(super) fn load_line(
     archives: &mut Archives,
     bank: &sblk::Bank,
     streams: &str,
@@ -110,6 +115,8 @@ fn load_line(
         globals: Some([0; sblk::timeline::GLOBAL_SLOTS]),
         parameters: [voice, 0, 0, 0],
         vita: true,
+        // A `0x1a` 0 adds no wait (`rand16 % 1`); the class lines open on one.
+        zero_waits: true,
         ..WalkModel::default()
     };
     let walked = bank.cue_timeline_modelled(&cue, &[], model);

@@ -444,6 +444,7 @@ fn wipeout_hd_s_speed_class_announcer_decodes_all_fourteen_cues() {
         &mut archives,
         opened.title.race.zone_class_announcer,
         opened.title.race.sounds.cue_level_law.value,
+        None,
     );
     for line in &announcer.report {
         println!("{line}");
@@ -552,6 +553,7 @@ fn plain_hd_s_class_step_resolves_light_wipe_and_the_fourteen_lines_from_its_one
         &mut archives,
         oag_hd::TITLE.race.zone_class_announcer,
         oag_hd::TITLE.race.sounds.cue_level_law.value,
+        None,
     );
     for line in &announcer.report {
         println!("{line}");

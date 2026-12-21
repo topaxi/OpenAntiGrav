@@ -31,6 +31,7 @@ use oag_formats::sblk;
 
 use super::compose::compose_sequence;
 use super::layers::{self, CueVoice, Timeline};
+use super::streamed::{language_folders, load_line};
 use super::{Loaded, load_named_cue};
 
 /// One title's decoded Zone announcer: every milestone its ladder names that
@@ -176,13 +177,16 @@ impl ClassAnnouncer {
         archives: &mut Archives,
         table: Option<&oag_title::ZoneClassAnnouncer>,
         levels: oag_title::group_volume::GroupVolumeLaw,
+        language: Option<&str>,
     ) -> Self {
         let mut out = Self::default();
         let Some(table) = table else {
             return out;
         };
 
-        if let Some(blob) = read_bank(archives, table.bank, &mut out.report)
+        if let Some(streams) = table.streams {
+            out.load_streamed(archives, table, streams, levels, language);
+        } else if let Some(blob) = read_bank(archives, table.bank, &mut out.report)
             && let Some(bank) = parse_bank(&blob, table.bank, levels, &mut out.report)
         {
             for stage in 1..=u32::try_from(table.classes.len()).unwrap_or(0) {
@@ -205,6 +209,63 @@ impl ClassAnnouncer {
             out.tone = load_tone(archives, tone, levels, &mut out.report);
         }
         out
+    }
+
+    /// Each stage's line out of a bank that names streamed files, decoded now
+    /// so nothing is read while the race runs. A line that will not load is a
+    /// report line and silence.
+    fn load_streamed(
+        &mut self,
+        archives: &mut Archives,
+        table: &oag_title::ZoneClassAnnouncer,
+        streams: oag_title::ZoneLineStreams,
+        levels: oag_title::group_volume::GroupVolumeLaw,
+        language: Option<&str>,
+    ) {
+        let Some(blob) = read_bank(archives, table.bank, &mut self.report) else {
+            return;
+        };
+        let bank = match sblk::Bank::parse_streams(&blob) {
+            Ok(mut bank) => {
+                bank.linear_levels = levels == oag_title::group_volume::GroupVolumeLaw::Linear;
+                bank
+            }
+            Err(e) => {
+                self.report
+                    .push(format!("class announcer: {} not decoded: {e}", table.bank));
+                return;
+            }
+        };
+        let folders = language_folders(language, streams.fallback_language);
+        for stage in 1..=u32::try_from(table.classes.len()).unwrap_or(0) {
+            let Some(name) = table.cue_name(stage) else {
+                continue;
+            };
+            match load_line(archives, &bank, streams.folder, &folders, name, 0) {
+                Ok((timeline, files)) => {
+                    self.report.push(format!(
+                        "class announcer: {name} (stage {stage}) -> {} voice(s) ({files})",
+                        timeline.layers.len()
+                    ));
+                    let waveforms = timeline
+                        .layers
+                        .iter()
+                        .map(|layer| (Arc::clone(&layer.sound), false))
+                        .collect();
+                    self.lines.insert(
+                        stage,
+                        Loaded {
+                            waveforms,
+                            limits: Default::default(),
+                        },
+                    );
+                    self.line_timelines.insert(stage, vec![timeline]);
+                }
+                Err(e) => self
+                    .report
+                    .push(format!("class announcer: {name} not played: {e:#}")),
+            }
+        }
     }
 
     /// The voices of one class-step tone, or `None` when the title names none
@@ -284,7 +345,14 @@ fn load_tone(
     let Some(bank) = parse_bank(&blob, bank_name, levels, report) else {
         return Vec::new();
     };
-    if bank.cue_named(cue).is_none() {
+    // 2048's banks keep some cue names as hashes.
+    let hashed = tick.vita_handlers();
+    let named = if hashed {
+        bank.cue_named_or_hashed(cue)
+    } else {
+        bank.cue_named(cue)
+    };
+    if named.is_none() {
         report.push(format!("class announcer: {bank_name} names no {cue}"));
         return Vec::new();
     }
@@ -310,6 +378,7 @@ fn timelines_reported(
         tick,
         layers::Walking {
             front_end,
+            hashed: tick.vita_handlers(),
             zero_waits: true,
             ..layers::Walking::default()
         },

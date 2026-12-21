@@ -615,6 +615,7 @@ pub const ZONE_ANNOUNCER: &oag_title::ZoneAnnouncer = &oag_title::ZoneAnnouncer 
 /// on a speed-class step, not a zone-count milestone - and the `light_wipe`
 /// tone keyed with it. See [`oag_title::ZoneClassAnnouncer`] for the evidence.
 pub const ZONE_CLASS_ANNOUNCER: &oag_title::ZoneClassAnnouncer = &oag_title::ZoneClassAnnouncer {
+    streams: None,
     bank: r"Data\Sound\speech_zone.bnk",
     classes: &[
         "MR_SVE", "MR_VEN", "MR_SFL", "MR_FLA", "MR_SRA", "MR_RAP", "MR_SPH", "MR_PHA", "MR_SUP",
