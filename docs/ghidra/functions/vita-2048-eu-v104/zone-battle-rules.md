@@ -65,3 +65,22 @@ added in MP, and a `FatEffectManager` where HD builds `RibbonEffects`.
 | --- | --- | ---: |
 | `0x811813bc` | `ZoneBattleState_Construct` | 80 |
 | `0x811a6e50` | `DuelStats_Load` | 78 |
+
+## The AI's bar law (2026-12-21, `zone-battle-ai-re`)
+
+`WeaponAi_Update` (`0x811d664a`) opens with a mode-`0xd` branch that is HD's, term for term: the
+law, its state and the confidences are on
+[the HD page](../ps3-hdfury-eu/zone-battle-rules.md), "The AI's bar law". The per-skill block is
+read at `rm + 0x2b4b8 + s*0x20` (`UseBarMinPercentage`, `AttackPercentage`, `AbsorbPercentage`,
+`AttackBarMultiplier`, `UseBarWaitTime`), `s = g_skill_level`; the buttons are controller bytes
+`+0x1d` (boost) and `+0x1f` (absorb); `rand` is scaled by `2^-31`. `0x811c20b8`..`0x811c20d2` turns
+the boost byte into weapon id 14 for `Weapon_FireFromSlot`, which sets slot bit `0x40000`
+(`0x8120f898`). `AI_UpdateCraft` (`0x8119dda4`) carries HD's `TurnOffSplineClamp*` switch round
+`Ai_SnapToLane`, with the same compares. Outcome: **checked, applies, not wired**. Confidence 85;
+read statically.
+
+| Address | Name | Confidence |
+| --- | --- | ---: |
+| `0x81181532` | `ZoneBattle_ComputeBarFraction` | 85 |
+| `0x81181644` | `ZoneBattle_FindBarrierAhead` | 82 |
+| `0x8120f7f8` | `Weapon_FireFromSlot` | 82 |
