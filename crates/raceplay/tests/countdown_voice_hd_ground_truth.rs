@@ -28,7 +28,7 @@ fn ready_follows_its_child_cue_to_a_timeline() {
     let race = opened.title.race;
     let voice = race.countdown_voice.expect("HD voices its start");
     let mut banks = Banks::default();
-    banks.load_countdown(&mut opened.archives, race.sounds.speech, voice);
+    banks.load_countdown(&mut opened.archives, race.sounds.speech, voice, None);
     let line = |cue: &str| {
         banks
             .report

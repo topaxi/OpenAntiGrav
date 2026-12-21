@@ -505,18 +505,18 @@ pub(super) fn guarded(
 /// Decoded waveforms shared across the grains of one cue: the samples once per
 /// waveform, the [`Sound`] once per waveform and gain.
 #[derive(Default)]
-struct Decoder {
+pub(super) struct Decoder {
     /// Stamped on every [`Layer`] built.
-    rear: RearPan,
+    pub(super) rear: RearPan,
     /// Every sound built is one of a group the mixer limits together ([`Sound::with_group_limit`]).
-    group_limited: bool,
-    pcm: BTreeMap<u32, Arc<Vec<i16>>>,
-    sounds: BTreeMap<(u32, u32), Arc<Sound>>,
+    pub(super) group_limited: bool,
+    pub(super) pcm: BTreeMap<u32, Arc<Vec<i16>>>,
+    pub(super) sounds: BTreeMap<(u32, u32), Arc<Sound>>,
 }
 
 impl Decoder {
     /// One grain as a [`Layer`], or `None` when its waveform decodes to nothing.
-    fn layer(
+    pub(super) fn layer(
         &mut self,
         bank: &Bank,
         name: &str,

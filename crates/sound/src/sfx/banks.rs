@@ -275,6 +275,7 @@ impl Banks {
         archives: &mut Archives,
         entry: &str,
         voice: &oag_title::CountdownVoice,
+        language: Option<&str>,
     ) {
         let mut report = Vec::new();
         if voice.event_every_mode
@@ -295,7 +296,12 @@ impl Banks {
         if let Some(beat) = voice.beat {
             named.push((Cue::StartBeat, beat));
         }
-        self.load_start_cues(archives, entry, voice, &named, None, &mut report);
+        match voice.zone_streams.filter(|_| entry == voice.zone_bank) {
+            Some(streams) => {
+                self.load_streamed_start(archives, entry, &streams, language, &named, &mut report);
+            }
+            None => self.load_start_cues(archives, entry, voice, &named, None, &mut report),
+        }
         if let Some(event) = voice.event {
             let mut staged = StagedStart::default();
             self.load_event_start(archives, &event, voice, Some(&mut staged), &mut report);

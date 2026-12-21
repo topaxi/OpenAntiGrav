@@ -541,6 +541,10 @@ impl Audio {
             // that does not name this zone number, the silent degrade of
             // `Banks::pick`.
             for milestone in announcements {
+                if let Some(line) = announcer.line_voices(milestone, &mut voices.rng) {
+                    let _ = layers::start(mixer, &line, Bus::Speech, layers::Where::DRY);
+                    continue;
+                }
                 let Some((sound, looping)) = announcer.pick(milestone, &mut voices.rng) else {
                     continue;
                 };

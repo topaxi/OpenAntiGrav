@@ -108,6 +108,7 @@ fn the_announcer_plays_the_whole_line_as_one_voice() {
             &mut opened.archives,
             opened.title.race.zone_announcer,
             opened.title.race.sounds.cue_level_law.value,
+            None,
         );
         for milestone in PULSE_MILESTONES {
             let name = format!("zone_{milestone}");
@@ -187,6 +188,7 @@ fn the_ps2_pressing_is_lent_the_psp_rate_and_says_it_is_the_same_shape() {
         &mut opened.archives,
         opened.title.race.zone_announcer,
         opened.title.race.sounds.cue_level_law.value,
+        None,
     );
     assert!(
         announcer
@@ -218,6 +220,7 @@ fn pure_s_lines_are_single_grains_and_keep_the_flat_pick() {
             &mut opened.archives,
             opened.title.race.zone_announcer,
             opened.title.race.sounds.cue_level_law.value,
+            None,
         );
         assert!(
             announcer.report.iter().all(|l| !l.contains("sequence of")),
@@ -255,6 +258,7 @@ fn hd_s_milestones_are_the_whole_line_as_a_stereo_pair_and_a_silent_child() {
         &mut opened.archives,
         opened.title.race.zone_announcer,
         opened.title.race.sounds.cue_level_law.value,
+        None,
     );
     for &milestone in table.milestones {
         let name = format!("zone_{milestone}");

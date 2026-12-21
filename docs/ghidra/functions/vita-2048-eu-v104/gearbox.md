@@ -345,9 +345,10 @@ read, nothing heard or captured from a running 2048). Wired (`oag_2048::race::ZO
   `zone_40` at 41, so the two never share an update.
 - Chosen: the base-circuit bank also plays on a pack circuit (the original reads `DLC1/speech_zone.bnk`
   there), and the original's speech queue is not modelled.
-- Not wired: the `zone_N` milestone lines. This port's milestone loader refuses the streamed bank
-  (silent), and it posts at zone `N` where the table posts at `N + 1`.
-- Omega: **checked, applies, not wired**. Its executable holds `Z_C_Class` and `Ship_Gear_up_PirProto`;
+- The `zone_N` milestone lines are wired from the same bank at their `N + 1`
+  (`oag_2048::race::ZONE_ANNOUNCER`, `a_2048_zone_milestone_posts_one_zone_late`).
+- Omega: **checked, applies, not wired**. Its executable holds `zone_5` through `zone_100`, `Z_C_Class`
+  and `Ship_Gear_up_PirProto`;
   the function that posts the class line is unread, and the one-shot is known there only from the countdown
   ([wwise-cues.md](../ps4-omega-eu/wwise-cues.md)).
 

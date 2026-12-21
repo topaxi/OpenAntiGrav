@@ -184,8 +184,8 @@ mod zone_circuit;
 mod zone_frame;
 pub use crate::speed::SpeedClasses;
 pub use announcer::{
-    CountdownEvent, CountdownVoice, SequenceTick, StartCue, ZoneAnnouncer, ZoneClassAnnouncer,
-    ZoneClassTone, ZoneLineStreams,
+    CountdownEvent, CountdownVoice, LineStreams, SequenceTick, StartCue, ZoneAnnouncer,
+    ZoneClassAnnouncer, ZoneClassTone,
 };
 pub use fresh::{FreshTeam, FreshVariant};
 pub use lineage::CircuitLineage;

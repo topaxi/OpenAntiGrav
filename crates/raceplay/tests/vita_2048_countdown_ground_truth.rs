@@ -259,8 +259,7 @@ fn an_event_that_is_not_zone_posts_no_gear_up() {
     assert!(!other.view.sounds.voices_available(Cue::ZoneGearUp));
 }
 
-/// A free-play Zone race is a named mode: it has no event start, and its speech bank holds only
-/// streamed file names, so it plays no `go` either.
+/// A free-play Zone race is a named mode: it has no event start, so no gear-up.
 #[test]
 #[ignore = "needs the extracted Vita package in data/extracted/vita/"]
 fn a_named_zone_race_posts_no_gear_up() {
@@ -274,4 +273,72 @@ fn a_named_zone_race_posts_no_gear_up() {
     })
     .expect("loads");
     assert!(!named.view.sounds.voices_available(Cue::ZoneGearUp));
+}
+
+/// A free-play Zone race counts in from `speech_zone_NGP.bnk`, whose key-ons name
+/// streamed files (`ready` hands its voice to a child cue there too).
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn a_free_play_zone_race_counts_in_from_the_streamed_zone_bank() {
+    let Some(source) = source() else {
+        return;
+    };
+    let options = oag_raceplay::Options {
+        mode: oag_race::Mode::Zone,
+        ..options(&source)
+    };
+    let loaded = oag_raceplay::load(&options).expect("the zone race loads");
+    let banks = &loaded.view.sounds;
+    for name in ["ready", "go", "HBEAT"] {
+        assert!(
+            report_has(&loaded, &format!("sfx: {name} -> ")),
+            "{name} did not load: {:#?}",
+            loaded.report
+        );
+    }
+    let mut rng = Rng::new(7);
+    for cue in [Cue::Ready, Cue::Go, Cue::StartBeat] {
+        let voices = banks.voices(cue, &mut rng).expect("the cue loaded");
+        assert!(!voices.is_empty(), "{cue:?}");
+    }
+    assert!(!banks.voices_available(Cue::ZoneGearUp), "a named mode");
+}
+
+/// The Zone milestone lines post one zone after the number they name
+/// (`GameModeZoneRace_Update`, the table at `0x81524efc`).
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn a_2048_zone_milestone_posts_one_zone_late() {
+    let Some(source) = source() else {
+        return;
+    };
+    let mut archives = oag_2048::open(&source.display().to_string()).expect("open 2048");
+    let announcer = oag_sound::sfx::Announcer::load(
+        &mut archives,
+        oag_2048::TITLE.race.zone_announcer,
+        oag_2048::TITLE.race.sounds.cue_level_law.value,
+        None,
+    );
+    let mut rng = Rng::new(3);
+    for milestone in oag_2048::race::ZONE_ANNOUNCER.milestones {
+        assert!(
+            announcer.line_voices(milestone + 1, &mut rng).is_some(),
+            "zone_{milestone}: {:#?}",
+            announcer.report
+        );
+        assert!(
+            announcer.line_voices(*milestone, &mut rng).is_none(),
+            "zone_{milestone} posted early"
+        );
+    }
+    assert!(
+        announcer
+            .report
+            .iter()
+            .any(|l| l.contains("zone_5 (posted at zone 6)"))
+    );
+    assert_eq!(
+        oag_pulse::TITLE.race.zone_announcer.map(|a| a.post_offset),
+        Some(0)
+    );
 }
