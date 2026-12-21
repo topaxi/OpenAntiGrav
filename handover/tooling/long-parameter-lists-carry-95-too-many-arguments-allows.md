@@ -1,7 +1,7 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-12-20
+updated: 2026-12-21
 summary: "166 too_many_arguments exemptions left (`just check-too-many-args`); the scene render chain is done; next RaceStage::warm_up"
 size: L (35)
 difficulty: medium (35)
