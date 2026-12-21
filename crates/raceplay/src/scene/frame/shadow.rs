@@ -132,18 +132,13 @@ impl super::super::Scene {
         slot: usize,
         frustum: Option<&Frustum>,
     ) -> bool {
-        if frustum.is_none() || self.is_wrecked(race, slot) {
-            return true;
-        }
-        self.ships.get(slot).is_none_or(|ship| {
-            let (centre, radius) = ship.bound();
-            super::super::craft_cull::hull_in_view(
-                frustum,
-                race.view.ship_model_matrix_of(&race.core, slot),
-                centre,
-                radius,
-            )
-        })
+        super::super::craft_cull::hull_seen(
+            frustum,
+            race,
+            slot,
+            self.is_wrecked(race, slot),
+            self.ships.get(slot).map(crate::drawable::Drawable::bound),
+        )
     }
 
     /// What the camera-independent work has run so far.

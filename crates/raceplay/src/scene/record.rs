@@ -1,141 +1,64 @@
 //! A view's scene pass, split from what decides it: [`Scene::prepare_view`] (in `frame.rs`) makes
 //! every write and every choice a view needs - culling inputs, which craft, weapons and effects
-//! are live, the effect pipelines' counts - and hands back a [`ViewPass`]; a [`Recorder`] then
-//! records the pass from that value and from GPU objects nothing changes during a frame.
+//! are live, the effect pipelines' counts - and hands back a [`ViewPass`] (`view_pass.rs`, plain
+//! data that names no GPU type) and the [`ViewHandles`] it records with; a [`Recorder`] then
+//! records the pass from those and from GPU objects nothing changes during a frame.
 //!
 //! **Why the split.** A split screen's views can then be recorded at once
 //! (`Scene::render_slots`): a `ViewPass` is a value of its view, and the `Recorder` holds only
 //! shared references to `Sync` data, so a view's recording reads no `Cell`, no `Race` and no
 //! other view's state. The compiler checks the second half (the assertion at the end of this
 //! file); the first is what `tests::threaded_views` checks, by recording the views in reverse
-//! and comparing the pictures.
+//! and comparing the pictures. The draws are decided by `plan.rs` from a `Race` and plain counts,
+//! so a test lists a view's draws with no device (`plan/tests.rs`).
 //!
-//! **What a view keeps for itself**: the draws it decided ([`Draw`]), its culling sets, the
-//! counts each effect pipeline's upload left and the handles its draw binds ([`EffectsDrawn`]:
-//! a clone of each pipeline's `Drawer`, so no recording holds a pipeline a later view's upload
-//! writes, which is what lets a prepare run beside a recording) and the shadow's runs, its
-//! depth-prepass order (sorted while recording, from its own eye), and its `LodGroup` choice,
-//! which a drawable holds once per view ([`ViewBlock::index`]).
+//! **What a view keeps for itself**: the draws it decided ([`Draw`], each drawable a
+//! [`super::draw_ids::DrawId`] the recorder looks up), its culling sets, the counts each effect
+//! pipeline's upload left ([`EffectsDrawn`]) and the shadow's runs, its depth-prepass order
+//! (sorted while recording, from its own eye), and its `LodGroup` choice, which a drawable
+//! holds once per view ([`ViewBlock::index`]). The handles its draws bind ([`EffectDrawers`]: a
+//! clone of each pipeline's `Drawer`, so no recording holds a pipeline a later view's upload
+//! writes, which is what lets a prepare run beside a recording) travel beside the pass in
+//! [`ViewHandles`].
 
+use super::draw_ids::Drawables;
+use super::view_pass::{BEAMS, Draw, EffectsDrawn, ViewLists, ViewPass};
 use super::viewports::Layer;
 use super::*;
 use crate::drawable::TrackCull;
 use crate::drawable::draw::{Interleave, Lists};
 
-/// One thing a view's scene pass draws, in the order the pass draws them.
-pub(super) enum Draw<'a> {
-    /// A `perf-probe` marker over the draws after it.
-    Mark(&'static str),
-    /// The circuit: its solid lists, the sky, its blended list and its shine pass
-    /// ([`Recorder::draw_track`]), under the view's sets and frustum.
-    Track,
-    /// The circuit's blended list alone, once the pads and the hulls (and, with
-    /// [`ViewPass::ribbon_first`], the ribbons) are down ([`ViewPass::blended_after_craft`]).
-    TrackBlended,
-    /// The craft's ribbons alone ([`Recorder::draw_ribbons`]).
-    Ribbon,
-    /// Every list of a drawable, culled by the view's frustum.
-    Culled(&'a Drawable),
-    /// Every list of a drawable, uncull'd.
-    Mesh(&'a Drawable),
-    /// [`Drawable::draw_additive`].
-    Additive(&'a Drawable),
-    /// [`Drawable::draw_overlay`].
-    Overlay(&'a Drawable),
-    /// The blob and hull shadows, [`ViewPass::shadow_runs`].
-    Shadow,
-    /// A mod's backdrop fill ([`oag_fx::mod_shader::Drawer::draw_backdrop`]): over the world
-    /// drawn so far and before the crafts, hiding what is drawn after it where it stands.
-    Backdrop,
-    /// The depth range the draws after it land in, of the pass's `0..1`: a craft flown through
-    /// a backdrop is drawn in a slice nearer than the backdrop's own depth
-    /// ([`NEAR_SLICE`]), every other draw in the whole range.
-    Depth(f32, f32),
-    /// The blended effects over everything solid ([`Recorder::draw_effects`]).
-    Effects,
-}
-
-/// The slice of the depth range a craft flown through a backdrop is drawn in: nearer than
-/// `mod_shader.wesl`'s `BACKDROP_DEPTH`, so the backdrop does not hide it, and a range of its
-/// own, so the hull still hides its own far side.
-pub(super) const NEAR_SLICE: (f32, f32) = (0.0, 0.001);
-
-/// The draws one view decided, built by its prepare.
-pub(super) struct DrawList<'a>(pub(super) Vec<Draw<'a>>);
-
-impl<'a> DrawList<'a> {
-    pub(super) fn mark(&mut self, label: &'static str) {
-        self.0.push(Draw::Mark(label));
-    }
-
-    pub(super) fn mesh(&mut self, drawable: &'a Drawable) {
-        self.0.push(Draw::Mesh(drawable));
-    }
-
-    pub(super) fn culled(&mut self, drawable: &'a Drawable) {
-        self.0.push(Draw::Culled(drawable));
-    }
-
-    pub(super) fn additive(&mut self, drawable: &'a Drawable) {
-        self.0.push(Draw::Additive(drawable));
-    }
-
-    pub(super) fn overlay(&mut self, drawable: &'a Drawable) {
-        self.0.push(Draw::Overlay(drawable));
-    }
-
-    /// The circuit's blended list after the pads and the hulls, over the ribbons where they draw
-    /// first: the ribbons then the list when `ribbon_first`, the list alone when only
-    /// `blended_after_craft` ([`ViewPass::blended_after_craft`]); nothing otherwise, the circuit
-    /// having drawn it whole.
-    pub(super) fn blended_after_craft(&mut self, ribbon_first: bool, blended_after_craft: bool) {
-        if ribbon_first {
-            self.0.push(Draw::Ribbon);
-        }
-        if blended_after_craft {
-            self.0.push(Draw::TrackBlended);
-        }
-    }
-
-    pub(super) fn push(&mut self, draw: Draw<'a>) {
-        self.0.push(draw);
-    }
-
-    /// `draws` in the near slice when `flown`, the craft being one flown through a backdrop;
-    /// as they stand otherwise.
-    pub(super) fn flown(&mut self, flown: bool, draws: impl FnOnce(&mut Self)) {
-        if flown {
-            self.0.push(Draw::Depth(NEAR_SLICE.0, NEAR_SLICE.1));
-        }
-        draws(self);
-        if flown {
-            self.0.push(Draw::Depth(0.0, 1.0));
-        }
-    }
-}
-
-/// What each effect pipeline's upload left to draw for one view, and the handles that draws
-/// it: each pipeline's `Drawer`, cloned (a few reference counts) when the view is prepared.
-/// The handles never change once a pipeline is built; holding a clone rather than the pipeline
-/// is what lets a later view's upload, which needs the pipeline `&mut`, run while this view
-/// records ([`super::Recording::Overlapped`]).
+/// The handles that draw [`EffectsDrawn`]: each pipeline's `Drawer`, cloned (a few reference
+/// counts) when the view is prepared. The handles never change once a pipeline is built;
+/// holding a clone rather than the pipeline is what lets a later view's upload, which needs the
+/// pipeline `&mut`, run while this view records ([`super::Recording::Overlapped`]).
 #[derive(Clone, Debug)]
-pub(super) struct EffectsDrawn {
-    exhaust: (exhaust::Drawer, exhaust::Drawn),
-    sparks: (sparks::Drawer, sparks::Drawn),
-    /// [`Scene::beams`]' order; `None` where the title builds none.
-    beams: [Option<(oag_fx::beam::Drawer, oag_fx::beam::Drawn)>; BEAMS],
-    clouds: Option<(oag_fx::cloud::Drawer, oag_fx::cloud::Drawn)>,
-    weapon_quads: (oag_fx::weapon_quads::Drawer, oag_fx::weapon_quads::Drawn),
-    mist: Option<(oag_fx::mist::Drawer, oag_fx::mist::Drawn)>,
-    mod_shaders: Option<(oag_fx::mod_shader::Drawer, oag_fx::mod_shader::Drawn)>,
+pub(super) struct EffectDrawers {
+    exhaust: exhaust::Drawer,
+    sparks: sparks::Drawer,
+    beams: [Option<oag_fx::beam::Drawer>; BEAMS],
+    clouds: Option<oag_fx::cloud::Drawer>,
+    weapon_quads: oag_fx::weapon_quads::Drawer,
+    mist: Option<oag_fx::mist::Drawer>,
+    mod_shaders: Option<oag_fx::mod_shader::Drawer>,
     shadow: oag_render::shadow::Drawer,
 }
 
-/// The strip pipelines, in the order the effects draw them: the Leach beam, the magstrip wake's
-/// contact quads and arcs, the Missile's ribbons and explosion streaks, the wingtip contrails,
-/// the Rocket smoke, HD's Leach strip and the LeachBeam's launch element.
-const BEAMS: usize = 9;
+/// Where a view's scene pass draws: the caller's view and, on the window's own frame loop, the
+/// timestamps that bracket the pass.
+pub(super) struct PassTarget<'a> {
+    pub(super) view: &'a wgpu::TextureView,
+    pub(super) timestamps: Option<wgpu::RenderPassTimestampWrites<'a>>,
+}
+
+/// What a view's scene pass writes to and counts, held beside its [`ViewPass`]: the GPU objects
+/// of this one view. The pass names a draw and the recorder finds it here or in its own pools.
+pub(super) struct ViewHandles<'a> {
+    /// The scene's colour target: the caller's view, or the post chains' linear one.
+    pub(super) target: &'a wgpu::TextureView,
+    pub(super) timestamps: Option<wgpu::RenderPassTimestampWrites<'a>>,
+    pub(super) drawers: EffectDrawers,
+}
 
 /// The strip pipelines of [`BEAMS`], by name, in [`Strip::ALL`]'s order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -198,66 +121,6 @@ fn effect_steps() -> impl Iterator<Item = EffectStep> {
         .chain(strips(false))
 }
 
-/// One view's scene pass, decided: everything [`Recorder::record`] reads that is not the scene's
-/// own GPU objects.
-pub(super) struct ViewPass<'a> {
-    pub(super) layer: Layer,
-    pub(super) block: ViewBlock,
-    pub(super) viewport: (f32, f32, f32, f32),
-    /// Where the camera is: the depth prepass's order is sorted from it.
-    pub(super) eye: Vec3,
-    /// The fourth row of the unjittered view-projection matrix: `clip.w`, the view
-    /// depth the blended list's list-B meshes are put in order by.
-    pub(super) depth_plane: [f32; 4],
-    /// Whether the circuit's blended foliage lays its own depth down (`ScenerySort::Depth`).
-    pub(super) foliage_depth: bool,
-    /// The queue key of each craft's engine flare that is drawn among the circuit's blended
-    /// list rather than after it (`flare_key`), in the order of the exhaust pipeline's flare
-    /// quads. Empty unless [`Self::ribbon_first`].
-    pub(super) flare_keys: Vec<u32>,
-    pub(super) frustum: Option<Frustum>,
-    pub(super) visible_set: Option<VisibleSet>,
-    pub(super) chunk_set: Option<ChunkSet>,
-    /// The scene's colour target: the caller's view, or the post chains' linear one.
-    pub(super) target: &'a wgpu::TextureView,
-    pub(super) timestamps: Option<wgpu::RenderPassTimestampWrites<'a>>,
-    pub(super) draws: DrawList<'a>,
-    pub(super) effects: EffectsDrawn,
-    /// The original's queue order for a `Trail`: the ribbons draw before the circuit's blended
-    /// list, which then draws over them where it passes its own depth test. Set where the
-    /// title's ribbon is the PSP preset's; see [`Recorder::draw_ribbons`].
-    pub(super) ribbon_first: bool,
-    /// The circuit's blended list is a draw of its own after the pads and the hulls, not part of
-    /// the circuit's draw: the PSP preset's order whichever way the ribbons go
-    /// ([`Race::blended_after_craft`]).
-    pub(super) blended_after_craft: bool,
-    pub(super) shadow_runs: Vec<oag_render::shadow::Run>,
-    /// The list the depth prepass's order is sorted into while the view records
-    /// ([`opaque_order`]), carried in so a list kept from the last frame is refilled.
-    pub(super) opaque_order: std::cell::Cell<Vec<(f32, u32)>>,
-    pub(super) ghost: Option<(oag_render::ghost::Hull<'a>, oag_render::ghost::Fade)>,
-    /// What the prepare already drew (the behind-the-glass target), counted in.
-    pub(super) stats: SceneStats,
-    /// The camera lens's own screen motion (its shake and its field of view), for the blur
-    /// after the pass - see `Race::lens_screen_motion`.
-    pub(super) blur_lens: Mat4,
-}
-
-impl ViewPass<'_> {
-    /// The pass without what belongs to a screen: a mod's shaded surfaces and the lens mist.
-    pub(super) fn without_view_surfaces(mut self) -> Self {
-        self.effects.mod_shaders = None;
-        self.effects.mist = None;
-        self
-    }
-}
-/// A [`ViewPass`]'s lists, kept between frames by the scene.
-#[derive(Debug, Default)]
-pub(super) struct ViewLists {
-    pub(super) shadow_runs: Vec<oag_render::shadow::Run>,
-    pub(super) opaque_order: Vec<(f32, u32)>,
-}
-
 impl Scene {
     /// The strip pipelines, in [`Strip::ALL`]'s order; `None` where the title builds none.
     fn beams(&self) -> [Option<&std::cell::RefCell<oag_fx::beam::Pipeline>>; BEAMS] {
@@ -277,43 +140,58 @@ impl Scene {
 
     /// What every effect pipeline's last upload left, and the handles that draw it, for the
     /// view that made them.
-    pub(super) fn effects_drawn(&self) -> EffectsDrawn {
+    pub(super) fn effects_drawn(&self) -> (EffectsDrawn, EffectDrawers) {
         let exhaust = self.exhaust.borrow();
         let sparks = self.sparks.borrow();
         let weapon_quads = self.weapon_quads.pipeline.borrow();
-        EffectsDrawn {
-            exhaust: (exhaust.drawer().clone(), exhaust.drawn()),
-            sparks: (sparks.drawer().clone(), sparks.drawn()),
-            beams: self.beams().map(|beam| {
-                beam.map(|beam| {
-                    let beam = beam.borrow();
-                    (beam.drawer().clone(), beam.drawn())
-                })
-            }),
-            clouds: self
-                .clouds
-                .borrow()
-                .pipeline()
-                .map(|clouds| (clouds.drawer().clone(), clouds.drawn())),
-            weapon_quads: (weapon_quads.drawer().clone(), weapon_quads.drawn()),
-            mist: self
-                .mist
-                .borrow()
-                .as_ref()
-                .map(|mist| (mist.drawer().clone(), mist.drawn())),
-            mod_shaders: self
-                .mod_shaders
-                .borrow()
-                .as_ref()
-                .map(|stage| (stage.drawer().clone(), stage.drawn())),
-            shadow: self.shadow.borrow().drawer().clone(),
-        }
+        let beams = self.beams().map(|beam| {
+            beam.map(|beam| {
+                let beam = beam.borrow();
+                (beam.drawer().clone(), beam.drawn())
+            })
+        });
+        let clouds = self
+            .clouds
+            .borrow()
+            .pipeline()
+            .map(|clouds| (clouds.drawer().clone(), clouds.drawn()));
+        let mist = self
+            .mist
+            .borrow()
+            .as_ref()
+            .map(|mist| (mist.drawer().clone(), mist.drawn()));
+        let mod_shaders = self
+            .mod_shaders
+            .borrow()
+            .as_ref()
+            .map(|stage| (stage.drawer().clone(), stage.drawn()));
+        (
+            EffectsDrawn {
+                exhaust: exhaust.drawn(),
+                sparks: sparks.drawn(),
+                beams: beams.each_ref().map(|b| b.as_ref().map(|b| b.1)),
+                clouds: clouds.as_ref().map(|c| c.1),
+                weapon_quads: weapon_quads.drawn(),
+                mist: mist.as_ref().map(|m| m.1),
+                mod_shaders: mod_shaders.as_ref().map(|m| m.1.clone()),
+            },
+            EffectDrawers {
+                exhaust: exhaust.drawer().clone(),
+                sparks: sparks.drawer().clone(),
+                beams: beams.map(|b| b.map(|b| b.0)),
+                clouds: clouds.map(|c| c.0),
+                weapon_quads: weapon_quads.drawer().clone(),
+                mist: mist.map(|m| m.0),
+                mod_shaders: mod_shaders.map(|m| m.0),
+                shadow: self.shadow.borrow().drawer().clone(),
+            },
+        )
     }
 
     /// The lists a recorded [`ViewPass`] carried, kept for the next view's
     /// [`Self::take_view_lists`] so a frame refills them rather than making new ones. A pass
     /// that is dropped instead (a split recorded in a batch) costs only new lists next time.
-    pub(super) fn keep_view_lists(&self, pass: ViewPass<'_>) {
+    pub(super) fn keep_view_lists(&self, pass: ViewPass) {
         *self.view_lists.borrow_mut() = ViewLists {
             shadow_runs: pass.shadow_runs,
             opaque_order: pass.opaque_order.into_inner(),
@@ -331,6 +209,53 @@ impl Scene {
         into.extend_from_slice(self.shadow.borrow().runs());
     }
 
+    /// Every pool a view's draws are looked up in.
+    fn draw_pools(&self) -> Drawables<'_> {
+        Drawables {
+            pads: self.pads.as_ref(),
+            weapon_pads: self.weapon_pads.as_ref(),
+            gantry: self.gantry.as_ref().map(gantry::Gantry::drawable),
+            ships: &self.ships,
+            wrecks: self.wrecks.hulls(),
+            zone_shell: self.zone_end.shell(),
+            zone_debris: self.zone_end.debris(),
+            ship_debris: self.ship_debris.debris(),
+            rockets: &self.rockets,
+            mines: &self.mines,
+            bombs: &self.bombs,
+            detonator: &self.bomb_blast.detonator,
+            cannon_rounds: &self.cannon_rounds,
+            plasma: &self.plasma_blast,
+            bomb_blast: &self.bomb_blast,
+            leach_balls: &self.leach_ball,
+            flares: &self.flares,
+            flare_spikes: &self.flare_spikes,
+            boost: &self.boost,
+            shield: &self.shield,
+            shield_cockpit: self.shield_cockpit.as_ref(),
+            absorb_overlay: &self.absorb_overlay,
+            absorb_shell: &self.absorb_shell,
+            shine: &self.shine,
+            collision: self.collision.as_ref(),
+        }
+    }
+
+    /// What the pools hold, as far as [`plan::plan_draws`] reads it.
+    pub(super) fn roster(&self) -> plan::Roster {
+        let mut roster = plan::Roster {
+            spike_slots: self.flare_spikes.len(),
+            ..plan::Roster::default()
+        };
+        for slot in 0..oag_gameplay::MAX_SHIPS {
+            roster.ship_bound[slot] = self.ships.get(slot).map(Drawable::bound);
+            roster.wreck[slot] = self.wrecks.hull(slot).is_some();
+            roster.flare[slot] = self.flares.get(slot).is_some_and(Option::is_some);
+            roster.boost[slot] = self.boost.get(slot).is_some_and(Option::is_some);
+            roster.shield[slot] = self.shield.get(slot).is_some_and(Option::is_some);
+        }
+        roster
+    }
+
     /// What every view's recording reads besides its [`ViewPass`].
     pub(super) fn recorder(&self) -> Recorder<'_> {
         Recorder {
@@ -341,6 +266,7 @@ impl Scene {
             sections: self.visibility.as_ref().map(|v| &v.sections),
             ghost: self.ghost.pipeline(),
             attachments: &self.attachment_views,
+            drawables: self.draw_pools(),
         }
     }
 }
@@ -357,6 +283,7 @@ pub(super) struct Recorder<'a> {
     sections: Option<&'a DrawSections>,
     ghost: Option<&'a oag_render::ghost::Pipeline>,
     attachments: &'a motion::Attachments,
+    drawables: Drawables<'a>,
 }
 
 impl<'a> Recorder<'a> {
@@ -371,7 +298,8 @@ impl<'a> Recorder<'a> {
     /// Records `pass`'s scene pass into `encoder`, and returns what it drew.
     pub(super) fn record(
         &self,
-        pass: &ViewPass<'_>,
+        pass: &ViewPass,
+        handles: &ViewHandles<'_>,
         encoder: &mut wgpu::CommandEncoder,
     ) -> SceneStats {
         // MSAA draws into its own multisampled attachment and resolves into
@@ -379,8 +307,8 @@ impl<'a> Recorder<'a> {
         // straight into it, exactly as before this setting existed. See
         // `Scene::msaa_color`.
         let (attachment_view, resolve_target) = match self.attachments.msaa.as_ref() {
-            Some(msaa_view) => (msaa_view, Some(pass.target)),
-            None => (pass.target, None),
+            Some(msaa_view) => (msaa_view, Some(handles.target)),
+            None => (handles.target, None),
         };
         // A split-screen view after the first keeps what the earlier ones drew - see
         // `Scene::render_viewports`.
@@ -464,7 +392,7 @@ impl<'a> Recorder<'a> {
             // `None` on every path that is not the window's frame loop: a
             // capture measures nothing, because a capture has to be
             // reproducible rather than fast.
-            timestamp_writes: pass.timestamps.clone(),
+            timestamp_writes: handles.timestamps.clone(),
             occlusion_query_set: None,
             multiview_mask: None,
         });
@@ -473,39 +401,63 @@ impl<'a> Recorder<'a> {
         render.set_viewport(x, y, w, h, 0.0, 1.0);
         let block = pass.block;
         let mut stats = pass.stats;
+        let drawables = &self.drawables;
+        let spikes = |slot: u8, boost: bool| drawables.spikes(usize::from(slot), boost);
         for draw in &pass.draws.0 {
-            match draw {
+            match *draw {
                 Draw::Mark(label) => oag_gpu::perfprobe::marks::mark(&mut render, label),
                 Draw::Track => stats.add(self.draw_track(
                     &mut render,
                     pass,
+                    handles,
                     BlendedList::after_craft(pass.blended_after_craft),
                 )),
                 Draw::TrackBlended => {
-                    stats.add(self.draw_track(&mut render, pass, BlendedList::Only));
+                    stats.add(self.draw_track(&mut render, pass, handles, BlendedList::Only));
                 }
-                Draw::Ribbon => self.draw_ribbons(&mut render, pass),
-                Draw::Culled(drawable) => stats.add(drawable.draw(
-                    &mut render,
-                    block,
-                    None,
-                    None,
-                    None,
-                    pass.frustum.as_ref(),
-                )),
-                Draw::Mesh(drawable) => {
-                    stats.add(drawable.draw(&mut render, block, None, None, None, None));
+                Draw::Ribbon => self.draw_ribbons(&mut render, pass, handles),
+                Draw::Culled(id) => {
+                    if let Some(drawable) = drawables.get(id) {
+                        stats.add(drawable.draw(
+                            &mut render,
+                            block,
+                            None,
+                            None,
+                            None,
+                            pass.frustum.as_ref(),
+                        ));
+                    }
                 }
-                Draw::Additive(drawable) => stats.add(drawable.draw_additive(&mut render, block)),
-                Draw::Overlay(drawable) => stats.add(drawable.draw_overlay(&mut render, block)),
-                Draw::Shadow => pass.effects.shadow.draw(&mut render, &pass.shadow_runs),
+                Draw::Mesh(id) => {
+                    if let Some(drawable) = drawables.get(id) {
+                        stats.add(drawable.draw(&mut render, block, None, None, None, None));
+                    }
+                }
+                Draw::Additive(id) => {
+                    if let Some(drawable) = drawables.get(id) {
+                        stats.add(drawable.draw_additive(&mut render, block));
+                    }
+                }
+                Draw::Overlay(id) => {
+                    if let Some(drawable) = drawables.get(id) {
+                        stats.add(drawable.draw_overlay(&mut render, block));
+                    }
+                }
+                Draw::Spikes { slot, boost } => {
+                    for spike in spikes(slot, boost) {
+                        stats.add(spike.draw(&mut render, block, None, None, None, None));
+                    }
+                }
+                Draw::Shadow => handles.drawers.shadow.draw(&mut render, &pass.shadow_runs),
                 Draw::Backdrop => {
-                    if let Some((stage, drawn)) = &pass.effects.mod_shaders {
+                    if let (Some(stage), Some(drawn)) =
+                        (&handles.drawers.mod_shaders, &pass.effects.mod_shaders)
+                    {
                         stage.draw_backdrop(&mut render, drawn);
                     }
                 }
-                Draw::Depth(near, far) => render.set_viewport(x, y, w, h, *near, *far),
-                Draw::Effects => self.draw_effects(&mut render, pass, &mut stats),
+                Draw::Depth(near, far) => render.set_viewport(x, y, w, h, near, far),
+                Draw::Effects => self.draw_effects(&mut render, pass, handles, &mut stats),
             }
         }
         oag_gpu::perfprobe::marks::close(&mut render);
@@ -538,7 +490,8 @@ impl<'a> Recorder<'a> {
     fn draw_track(
         &self,
         render: &mut wgpu::RenderPass<'_>,
-        pass: &ViewPass<'_>,
+        pass: &ViewPass,
+        handles: &ViewHandles<'_>,
         blended: BlendedList,
     ) -> SceneStats {
         let block = pass.block;
@@ -617,7 +570,7 @@ impl<'a> Recorder<'a> {
                 }
                 TrackStage::Blended => {
                     oag_gpu::perfprobe::marks::mark(render, "track blended");
-                    let (drawer, drawn) = &pass.effects.exhaust;
+                    let (drawer, drawn) = (&handles.drawers.exhaust, &pass.effects.exhaust);
                     let flare = |render: &mut wgpu::RenderPass<'_>, index: usize| {
                         drawer.draw_flare(render, *drawn, index);
                     };
@@ -652,10 +605,17 @@ impl<'a> Recorder<'a> {
     /// pair, one floor patch under the craft leaves the ribbon about a seventh of its colour. The
     /// flare is not part of this: it is keyed by its own depth and sits last. See
     /// `docs/ghidra/functions/psp-pulse-usa/exhaust.md`.
-    fn draw_ribbons(&self, render: &mut wgpu::RenderPass<'_>, pass: &ViewPass<'_>) {
+    fn draw_ribbons(
+        &self,
+        render: &mut wgpu::RenderPass<'_>,
+        pass: &ViewPass,
+        handles: &ViewHandles<'_>,
+    ) {
         oag_gpu::perfprobe::marks::mark(render, "ribbons");
-        let (drawer, drawn) = &pass.effects.exhaust;
-        drawer.draw(render, drawn.trail_only());
+        handles
+            .drawers
+            .exhaust
+            .draw(render, pass.effects.exhaust.trail_only());
     }
 
     /// The race pass's last stretch: the depth-tested, depth-unwritten effects that draw over
@@ -665,46 +625,51 @@ impl<'a> Recorder<'a> {
     fn draw_effects(
         &self,
         render: &mut wgpu::RenderPass<'_>,
-        pass: &ViewPass<'_>,
+        pass: &ViewPass,
+        handles: &ViewHandles<'_>,
         stats: &mut SceneStats,
     ) {
-        let effects = &pass.effects;
+        let (drawn, drawers) = (&pass.effects, &handles.drawers);
         oag_gpu::perfprobe::marks::mark(render, "exhaust, sparks, clouds, ghost");
         // The ribbons already drew, ahead of the blended list ([`Self::draw_ribbons`]).
         let exhaust = if pass.ribbon_first {
-            effects.exhaust.1.without_trail()
+            drawn.exhaust.without_trail()
         } else {
-            effects.exhaust.1
+            drawn.exhaust
         };
-        effects.exhaust.0.draw(render, exhaust);
+        drawers.exhaust.draw(render, exhaust);
         for step in effect_steps() {
             match step {
-                EffectStep::Particles => effects.sparks.0.draw(render, effects.sparks.1),
+                EffectStep::Particles => drawers.sparks.draw(render, drawn.sparks),
                 EffectStep::Strip(strip) => {
-                    if let Some((beam, drawn)) = &effects.beams[strip as usize] {
-                        beam.draw(render, *drawn);
+                    let index = strip as usize;
+                    if let (Some(beam), Some(drawn)) = (&drawers.beams[index], drawn.beams[index]) {
+                        beam.draw(render, drawn);
                     }
                 }
             }
         }
-        if let Some((stage, drawn)) = &effects.mod_shaders {
+        if let (Some(stage), Some(drawn)) = (&drawers.mod_shaders, &drawn.mod_shaders) {
             stage.draw_surfaces(render, drawn);
         }
-        if let Some((clouds, drawn)) = &effects.clouds {
-            clouds.draw(render, *drawn);
+        if let (Some(clouds), Some(drawn)) = (&drawers.clouds, drawn.clouds) {
+            clouds.draw(render, drawn);
         }
-        effects.weapon_quads.0.draw(render, effects.weapon_quads.1);
+        drawers.weapon_quads.draw(render, drawn.weapon_quads);
         // The ghost, last of the world - see `oag_render::ghost`, "what is ours", for why last.
-        if let (Some(pipeline), Some((hull, fade))) = (self.ghost, &pass.ghost) {
-            stats.draws_submitted += pipeline.draw(render, hull, *fade);
+        if let (Some(pipeline), Some(ghost)) = (self.ghost, &pass.ghost)
+            && let Some(ship) = self.drawables.ships.get(ghost.slot)
+        {
+            let hull = ship.ghost_hull(ghost.batches.clone());
+            stats.draws_submitted += pipeline.draw(render, &hull, ghost.fade);
         }
         // The render queue's key `0x4f000000`, which the flash shares: after
         // every world layer, under the HUD.
-        if let Some((mist, drawn)) = &effects.mist {
-            mist.draw(render, *drawn);
+        if let (Some(mist), Some(drawn)) = (&drawers.mist, drawn.mist) {
+            mist.draw(render, drawn);
         }
-        effects.sparks.0.draw_flash(render, effects.sparks.1);
-        if let Some((stage, drawn)) = &effects.mod_shaders {
+        drawers.sparks.draw_flash(render, drawn.sparks);
+        if let (Some(stage), Some(drawn)) = (&drawers.mod_shaders, &drawn.mod_shaders) {
             stage.draw_fill(render, drawn);
         }
     }
@@ -802,11 +767,16 @@ const _: () = {
     const fn shared<T: Sync>() {}
     const fn sent<T: Send>() {}
     shared::<Recorder<'_>>();
-    sent::<ViewPass<'_>>();
+    sent::<ViewPass>();
+    // A pass borrows nothing: it outlives the scene it was decided from.
+    const fn owned<T: 'static>() {}
+    owned::<ViewPass>();
+    sent::<ViewHandles<'_>>();
 };
 
 #[cfg(test)]
 mod tests {
+    use super::super::view_pass::DrawList;
     use super::*;
 
     /// The original queues every `Trail` at the constant key `0x4d000000`, ahead of every

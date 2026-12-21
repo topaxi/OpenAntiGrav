@@ -24,13 +24,13 @@ use crate::Race;
 /// Only slot 0 can take the cockpit branch: the byte is set for the local
 /// player alone, and an opponent's shell is drawn from outside whatever the
 /// player's camera is doing.
-pub(super) fn shell_visible(race: &Race, slot: usize) -> bool {
+pub(in crate::scene) fn shell_visible(race: &Race, slot: usize) -> bool {
     race.shield_of(slot).visible() && !race.view.hides_hull_of(&race.core, slot)
 }
 
 /// Whether the cockpit sphere is drawn this frame: the player's shield is up
 /// and the camera is inside the hull.
-pub(super) fn cockpit_shield_visible(race: &Race) -> bool {
+pub(in crate::scene) fn cockpit_shield_visible(race: &Race) -> bool {
     // The player's own view alone: an extra seat looking back drops its shell and draws no
     // sphere (chosen, not measured).
     race.view.viewed_slot(&race.core) == race.core.player_slot()
@@ -126,7 +126,7 @@ pub(super) fn spike_part_transform(
 
 /// Whether an `EF_Boost` spike is drawn: the gate the boost group itself is
 /// drawn behind (the HD blend's reveal, or the PSP/PS2 plume's).
-pub(super) fn spike_boost_visible(race: &Race, slot: usize) -> bool {
+pub(in crate::scene) fn spike_boost_visible(race: &Race, slot: usize) -> bool {
     if race.hd_trail_active() {
         race.hd_flame_of(slot).boost_visible()
     } else {

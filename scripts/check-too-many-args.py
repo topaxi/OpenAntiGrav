@@ -98,7 +98,6 @@ BASELINE: dict[str, int] = {
     "crates/raceplay/src/scene/boost_flare.rs": 1,
     "crates/raceplay/src/scene/caustic.rs": 1,
     "crates/raceplay/src/scene/frame/particles.rs": 2,
-    "crates/raceplay/src/scene/frame.rs": 1,
     "crates/raceplay/src/scene/motion.rs": 1,
     "crates/raceplay/src/scene/shine.rs": 2,
     "crates/raceplay/src/scene/split_blur.rs": 1,

@@ -57,18 +57,6 @@ impl Scene {
             shell.tint(queue, [1.0, 1.0, 1.0, fade], scratch);
         }
     }
-
-    /// Draws every live shell, after the hulls so it tests against their
-    /// depth, on the material's own additive blend.
-    pub(super) fn draw_absorb_shells<'a>(
-        &'a self,
-        race: &'a Race,
-        list: &mut super::record::DrawList<'a>,
-    ) {
-        for (_, shell, _) in self.absorb_shells(race) {
-            list.mesh(shell);
-        }
-    }
 }
 
 #[cfg(test)]
