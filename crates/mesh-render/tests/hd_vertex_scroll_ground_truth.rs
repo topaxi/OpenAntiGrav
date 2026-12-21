@@ -12,6 +12,7 @@
 //! that switched on a family nobody read, or dropped the wiring, moves a number.
 
 use crate::archive_cache;
+use oag_mesh::mesh::material::encode::Program;
 
 use std::path::{Path, PathBuf};
 
@@ -195,7 +196,7 @@ fn crowds(model: &mesh::Model, report: &mesh::rcs::Report, circuit: &str) {
         .emissive
         .iter()
         .enumerate()
-        .filter(|(_, e)| e.program[0] == mesh::PROGRAM_CROWD_BUSTLE)
+        .filter(|(_, e)| e.program[0] == Program::CrowdBustle.lane())
         .collect();
     assert_eq!(entries.is_empty(), slots == 0, "{circuit}: crowd entries");
     for (_, e) in &entries {
@@ -294,7 +295,7 @@ fn plasma_ribbons(model: &mesh::Model, report: &mesh::rcs::Report, circuit: &str
         .emissive
         .iter()
         .enumerate()
-        .filter(|(_, e)| e.program[0] == mesh::PROGRAM_PLASMA_RIBBON)
+        .filter(|(_, e)| e.program[0] == Program::PlasmaRibbon.lane())
         .collect();
     assert_eq!(
         entries.len(),
@@ -347,7 +348,7 @@ fn laser_rail_caps(model: &mesh::Model, report: &mesh::rcs::Report, circuit: &st
         .emissive
         .iter()
         .enumerate()
-        .filter(|(_, e)| e.program[0] == mesh::PROGRAM_CAP_SCROLL)
+        .filter(|(_, e)| e.program[0] == Program::CapScroll.lane())
         .collect();
     assert_eq!(
         entries.len(),

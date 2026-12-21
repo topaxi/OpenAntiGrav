@@ -10,8 +10,8 @@
 //!
 //! `E` the `Emiss_Mask` sampler, `W` the `Wave` sampler at `uv * UVScale + offset`
 //! (`docs/rendering/hd-track-tone.md`, "2048 and Omega"). That is not HD's combine
-//! (`super::super::chevron_pulse`), so it rides HD's glow-table mode [`PROGRAM_CHEVRON`] with
-//! its second lane set to [`LINEAGE_COMBINE`], the emask on the fifth binding and the wave on the
+//! (`super::super::chevron_pulse`), so it rides HD's glow-table mode `Program::Chevron` with
+//! its second lane set to `ChevronCombine::Lineage`, the emask on the fifth binding and the wave on the
 //! sixth. Both colour samples go through the title's `decode`: the square on 2048, which is the
 //! program's own `E * E` and `W * W`, and the 2.2 curve on Omega, whose sampler decodes them.
 //!
@@ -26,7 +26,7 @@
 //! **The centre lane, `cf_centre_plasma_pulse`**, lights its colour as every other surface does
 //! and adds `E.a * W.rgb` (`E` the `Normal_EmissMask` sampler, a normal map whose alpha is the
 //! mask; Omega `data01` `@0xb404`, `@0x320` to `@0x374`; 2048 #16 words 21 and 30, `W * W`). That
-//! is HD's chevron glow with a white tint, so its entry's second lane is [`PLASMA_COMBINE`] and
+//! is HD's chevron glow with a white tint, so its entry's second lane is `ChevronCombine::Centre` and
 //! carries no `LIT_ALPHA`; the normal map rides the fifth binding for its alpha and the wave the
 //! sixth, at the same held offset.
 
@@ -35,21 +35,14 @@ use std::sync::Arc;
 use oag_rcs::rcsmodel::psp2::{self, material::Material};
 
 use super::Report;
+use crate::mesh::material::{ChevronCombine, Material as Described, Surface, encode};
 use crate::mesh::rcs::Textures;
 use crate::mesh::rcs::chevron_pulse::{COLOUR, OFFSET, SCALE};
 use crate::mesh::rcs::mag_wave::{EMISSIVE_SAMPLER, WAVE_SAMPLER};
-use crate::mesh::{ANIM_TRACK_LIMIT, AnimTrack, Emissive, ModelTexture, PROGRAM_CHEVRON, slots};
-
-/// [`Emissive::program`]'s second lane on a [`PROGRAM_CHEVRON`] entry: the 2048/Omega combine,
-/// `max(E, Colour * mix(E, W, E.a))` after the light, with no emask inside the light.
-pub const LINEAGE_COMBINE: f32 = 1.0;
+use crate::mesh::{ANIM_TRACK_LIMIT, AnimTrack, Emissive, ModelTexture, slots};
 
 /// `Colour` as drawn: held at zero (see the module's doc).
 const HELD_COLOUR: [f32; 3] = [0.0; 3];
-
-/// [`Emissive::program`]'s second lane on a [`PROGRAM_CHEVRON`] entry: the centre lane,
-/// `E.a * tint * W` after the light, with the surface lit by its colour.
-pub const PLASMA_COMBINE: f32 = 2.0;
 
 /// `~crc32("Normal_EmissMask")`: the centre lane's normal map, whose alpha is its mask.
 const NORMAL_EMISS_MASK: u32 = 0xe4ee_aa66;
@@ -90,7 +83,7 @@ struct Reads<'m> {
     wave: &'m str,
     scale: f32,
     tint: [f32; 3],
-    combine: f32,
+    combine: ChevronCombine,
 }
 
 /// What `material` reads, when it is an alpha-lit chevron that authors `Colour`, or the centre
@@ -100,10 +93,14 @@ fn reads(material: &Material) -> Option<Reads<'_>> {
     let path = |hash| material.sampler(hash).filter(|p| !p.is_empty());
     let scale = *material.param(SCALE)?.first()?;
     let (mask, tint, combine) = if stem == "cf_centre_plasma_pulse" {
-        (path(NORMAL_EMISS_MASK)?, [1.0; 3], PLASMA_COMBINE)
+        (path(NORMAL_EMISS_MASK)?, [1.0; 3], ChevronCombine::Centre)
     } else if super::lit_alpha::admits(material) && stem.contains("chevron_pulse") {
         material.param(COLOUR).filter(|c| c.len() >= 3)?;
-        (path(EMISSIVE_SAMPLER)?, HELD_COLOUR, LINEAGE_COMBINE)
+        (
+            path(EMISSIVE_SAMPLER)?,
+            HELD_COLOUR,
+            ChevronCombine::Lineage,
+        )
     } else {
         return None;
     };
@@ -180,13 +177,12 @@ pub(super) fn plan(
             }
         };
         #[allow(clippy::cast_precision_loss)]
-        let entry = Emissive {
-            tint,
-            offset: row as f32,
+        let entry = encode::row(&Described::of(Surface::Chevron {
+            colour: tint,
+            row: row as f32,
             scale,
-            rate: 0.0,
-            program: [PROGRAM_CHEVRON, combine],
-        };
+            combine,
+        }));
         let index = emissive.iter().position(|e| *e == entry).or_else(|| {
             (emissive.len() + 1 < crate::mesh::rcs::EMISSIVE_LIMIT).then(|| {
                 emissive.push(entry);

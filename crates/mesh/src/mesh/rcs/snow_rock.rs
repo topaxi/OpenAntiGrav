@@ -26,7 +26,7 @@
 //!
 //! Bound: the snow as the albedo, the atlas where the generic reading put it, the mask third
 //! (at the second pair, `texcoord2`), the snow normal fourth, the rock fifth, the rock normal
-//! sixth. `shade.wesl` reads them under a glow-table entry of mode [`PROGRAM_SNOW`] and the two
+//! sixth. `shade.wesl` reads them under a glow-table entry of mode `Program::Snow` and the two
 //! after it. The five sampled colour units are decoded like every colour unit read live so
 //! far: **chosen, not measured** for these units, whose address words were not read; the
 //! normal units are read raw, as the hulls' are.

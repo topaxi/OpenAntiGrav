@@ -7,7 +7,7 @@
 //! without their earth and grass.
 //!
 //! The second picture rides the third binding ([`crate::mesh::Model::pad_masks`]), the mode is
-//! one glow-table entry of [`PROGRAM_VERTEX_BLEND`], and the weight rides the second coordinate
+//! one glow-table entry of `Program::VertexBlend`, and the weight rides the second coordinate
 //! pair's `x`, as the blended water edge's two `VertexColour1` lanes do (`super::water`); both
 //! taps are at the diffuse coordinate, as the programs fetch them. The light is whatever the
 //! submesh already takes (vertex-lit, lightmapped or ambient): the mix replaces the albedo only.
@@ -20,8 +20,9 @@ use std::sync::Arc;
 use oag_rcs::rcsmodel::psp2::{self, vertex_blend};
 
 use super::{Pictures, Report, decode_picture};
+use crate::mesh::material::{Material as Described, Surface, encode};
 use crate::mesh::rcs::Textures;
-use crate::mesh::{Emissive, ModelTexture, PROGRAM_VERTEX_BLEND, slots};
+use crate::mesh::{Emissive, ModelTexture, slots};
 
 /// One admitted material: its glow-table slot (entry index plus one) and its second picture.
 pub(super) struct Blend {
@@ -68,13 +69,9 @@ impl Plan {
 }
 
 /// The family's one glow-table entry: the mode alone, nothing authored rides it.
-const ENTRY: Emissive = Emissive {
-    tint: [0.0; 3],
-    offset: 0.0,
-    scale: 0.0,
-    rate: 0.0,
-    program: [PROGRAM_VERTEX_BLEND, 0.0],
-};
+fn entry() -> Emissive {
+    encode::row(&Described::of(Surface::VertexBlend))
+}
 
 /// Admits each family material whose every submesh carries `VertexColour1` and whose second
 /// picture decodes, writing the family's glow-table entry into `emissive`. `taken` says, per
@@ -123,9 +120,9 @@ pub(super) fn plan(
             report.vertex_blend_unread += 1;
             continue;
         };
-        let at = emissive.iter().position(|e| *e == ENTRY).or_else(|| {
+        let at = emissive.iter().position(|e| *e == entry()).or_else(|| {
             (emissive.len() + 1 < crate::mesh::rcs::EMISSIVE_LIMIT).then(|| {
-                emissive.push(ENTRY);
+                emissive.push(entry());
                 emissive.len() - 1
             })
         });

@@ -7,7 +7,7 @@
 //! frame, so the materials' own authored values never reach the draw
 //! (`docs/ghidra/functions/ps3-hdfury-eu/detonator-ammo-gauge.md`, "`Charge1`, `Charge2`"). The
 //! entry made here holds the bind-time value, `0`, as its offset; the caller rewrites it per frame.
-//! [`PROGRAM_HULL_CHARGE_1`] and [`PROGRAM_HULL_CHARGE_2`] scale the draw's alpha by it.
+//! `Program::HullCharge1` and `Program::HullCharge2` scale the draw's alpha by it.
 //!
 //! Matched by the parameter the fragment program declares, never by the material's name.
 

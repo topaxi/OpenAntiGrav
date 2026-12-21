@@ -44,10 +44,12 @@ and an uploaded `TextureView`), `draw_call.rs` 1 (`DrawCall::blend_state`). It a
   `render/video.rs`, `render/resources.rs`, `preview.rs`, `preview/hull_shine.rs`,
   `hud_countdown.rs`, `app/gpu.rs`, `app/web.rs`, `photo/average.rs`. Six pipelines.
 
-No simulation crate names wgpu (`just check-deps`, rule 1). Outside `oag-mesh`, seven source files of
-`oag-raceplay` name a `PROGRAM_` constant (`drawable/program_glow.rs`, `detonator_look.rs`,
-`load/roster.rs` and four under `scene/`): they find a model's rows by their float and some rewrite them
-every frame.
+No simulation crate names wgpu (`just check-deps`, rule 1). Before ADR-0123 step 2b, seven source files
+of `oag-raceplay` named a `PROGRAM_` constant (`drawable/program_glow.rs`, `detonator_look.rs`,
+`load/roster.rs` and four under `scene/`), finding a model's rows by their float. They ask
+`oag_mesh::mesh::material::encode::Program` now, through `rows_of`, `carries_any` and `pad_bar_class`,
+and write a row's live values as `live_row(tint, offset)`; the constants are private to
+`mesh/material/programs.rs`.
 
 ## Shaders
 
@@ -85,7 +87,7 @@ has none"). The cost of the 22 is not measured.
 
 Since ADR-0127 (step 2a) the HD and Pulse loaders do not write these codes: they build a
 `oag_mesh::mesh::Material` and `mesh/material/encode.rs` lowers it to the row (`just
-check-material-encoding`; it also covers the glow value and the `NO_AMBIENT`/`NO_SUN`/`EMISSIVE` lighting bits). 2048 and Omega (`rcs/psp2/`) still write them (step 2b).
+check-material-encoding`; it also covers the glow value and the `NO_AMBIENT`/`NO_SUN`/`EMISSIVE` lighting bits). Since step 2b 2048 and Omega (`rcs/psp2/`) build `Material`s too, and the check scans them and refuses a `PROGRAM_` name anywhere outside `mesh/material/`.
 
 ## One material per draw
 

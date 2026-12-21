@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-12-21
-summary: "ADR-0123 steps 1a, 1b, 2a, 3 and 4 landed; 2b and the Model step open (ADR-0128); Deck and S24 frame time owed"
+summary: "ADR-0123 steps 1a, 1b, 2a, 2b, 3 and 4 landed; the Model-holds-Materials step is accepted (ADR-0128) and open; Deck and S24 frame time owed"
 categories: [rendering, tooling]
 kind: debt
 ---
@@ -11,12 +11,18 @@ kind: debt
 
 The decision, the sketch and the proof rules are in
 `docs/architecture/adr/0123-the-engine-owns-what-is-drawn-and-wgpu-draws-it.md`; the counts are in
-`docs/architecture/render-interface-census.md`.
+`docs/architecture/render-interface-census.md`. Steps 1a to 4 are built; the rest is below.
 
 ## Open
 
-- ADR-0128 accepts 2b, the step where `Model` holds `Material`s, and 4; steps 5 to 8 wait for a second backend.
-- One material per draw was counted on eight circuits and one hull, not on Omega, Pure or weapons.
+- ADR-0123 steps 1a to 4 landed, 2b included. A `Model` that holds `Material`s is accepted
+  (ADR-0128, 2026-12-20) and open.
+- ADR-0128 accepts the step where `Model` holds `Material`s; steps 5 to 8 wait for a second backend.
+- `Model` holds rows, not `Material`s: `encode::row` lowers at load, and the race reads rows back
+  through `encode::Program`. A second backend needs `Model` to hold the `Material`s first.
+- `Program::lane` is public for fixtures that drive a shader with lane values no loader writes (the
+  lit-path tests build rows by hand); the loaders and the race never call it. If a test fixture
+  should go through `Surface` as well, that is a follow-up, not a loader or race matter.
 
 ## Next Steps
 
@@ -84,9 +90,31 @@ ahead of the "not yet" on open choice 2:
   unchanged; stills at `compare -metric AE` 0 on HD, Pulse and Pure, plus one Zone tick each.
   Pulse's sea writes a per-vertex glow constant (`vex_sea.rs`), not a table value, and stays as
   it is; 2048 and Omega (`rcs/psp2*`) are 2b.
-- **Open:** lowering returns no typed row handle (loaders index the shared
-  table by integer, and the race's seven `PROGRAM_` files are 2b's); `Model` holds rows, not
-  `Material`s, so a second backend needs `Model` to hold them first (step 3 or later).
+- **2b landed (2026-12-21)**: the 2048 and Omega loaders (`rcs/psp2/`, `rcs/psp2.rs`) build `Material`s
+  through `encode.rs`. One `Surface` variant per recovered program the two titles run (`WeaponGlow`,
+  `VitaPhongSpecPow`, `VitaShipPaint`, `VitaTintedEmissive`, `VertexBlend`, `Tarmac`, `OmegaSnow`,
+  `OmegaRock`, `IceGlass`, `PanelMap`, `ShieldNoise`, `EmissiveAdd { kind: AddKind }`, `Crowd`) and
+  `Reflection::FresnelWindow` for Omega's Fresnel glass; the programs HD already had gained a field
+  where 2048 or Omega writes a lane differently (`ChevronCombine`, `ElectricityAudio::squared_taps`,
+  `CannonBolt::colour_tap`), which HD fills with what it wrote before. `Lighting::UNLIT` and
+  `Lighting::SUN_ONLY` replace the slot-word bits in `psp2.rs`. The duplicate `PadClass` of
+  `psp2/circuit_pads.rs` is `oag_vex::pads::PadClass`.
+- The `PROGRAM_*` constants are private to `mesh/material/programs.rs`. `encode::Program` names a program;
+  `rows_of`, `carries_any`, `pad_bar_class`, `as_pad_bars` and `live_row` are how the race finds a row and
+  writes its live tint and offset (`Drawable::write_program_glow` takes a `Program`).
+  `just check-material-encoding` scans every loader and refuses a `PROGRAM_` name in any `.rs` or
+  `.wesl` outside `mesh/material/`. `WEAPON_PROGRAM_BITS` (`vertex.rs`) is the role-bit mask of the weapon
+  looks, a different thing that happens to contain the letters.
+- 2048's equaliser surface (`rcs/psp2/eq.rs`) writes no row; it takes `Lighting::UNLIT` for its
+  slot bits.
+- Proof: `Model::shader_bytes_digest` of all 2,079 models `shader_census_ground_truth` builds with real
+  textures (2048 975, Omega 1,104, one digest per model) is pinned in
+  `crates/mesh-render/tests/model_digests.tsv`, taken from the loaders before this change and unchanged
+  after. Changing `VitaShipPaint`'s lowering turns `w2048_race_materials_are_the_baselines_programs` red.
+  Stills (1280x720, `--seed 1 --autopilot --no-audio`, tick 240 plain and tick 300 Zone with
+  `--zone-spectrum-test`) on 2048, Omega, HD and Pulse: `compare -metric AE` 0 old against new and old
+  against old. `final_state_hash` equal (`scripts/bench-render.py run --profile debug`).
+- **Not measured: frame time on the Deck and the S24**; lowering still runs at load.
 
 **3 landed (2026-12-21), ADR-0123 decision 1's line for a view**, branch `viewpass-3`:
 
@@ -158,7 +186,7 @@ Steam Deck and the S24 (ADR, decision 4). Numbers in brackets are confidence.
 3. **2a, size L (50), medium (50).** `Material`, its lowering, and the HD, Pulse and Pure loaders.
    First assert one material per draw on every model. The weapon effects' role bits become variants too. Compare lowered bytes with the old ones inside
    a test that already walks the circuits.
-4. **2b, size L (45), medium (50).** The 2048 and Omega loaders (`mesh/rcs/psp2/`). Then make the
+4. ~~**2b, size L (45), medium (50).**~~ Landed, see above. The 2048 and Omega loaders (`mesh/rcs/psp2/`). Then make the
    `PROGRAM_` constants private to the lowering; seven files of `oag-raceplay` look rows up by them
    (`drawable/program_glow.rs`, `detonator_look.rs`, `load/roster.rs`, four under `scene/`) and need a
    typed handle.

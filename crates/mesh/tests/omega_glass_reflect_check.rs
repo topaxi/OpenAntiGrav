@@ -4,7 +4,8 @@
 //! A check over the Chenghou build `omega_transparency_ground_truth` already pays for. Drop the
 //! builder's `glass_reflect_opacity::plan` call (or its `role`) and it fails.
 
-use oag_mesh::mesh::{Model, PROGRAM_OMEGA_GLASS_FRESNEL, WINDOW_REFLECTION_RATE, slots};
+use oag_mesh::mesh::material::encode::Program;
+use oag_mesh::mesh::{Model, WINDOW_REFLECTION_RATE, slots};
 use oag_rcs::rcsmodel::psp2;
 
 /// The vertices of every submesh whose material file is `stem`.
@@ -52,7 +53,7 @@ pub(crate) fn check(
             [0.0, 1.0],
             "the reflection is weighted by one minus the picture's alpha"
         );
-        if row.program[0] != PROGRAM_OMEGA_GLASS_FRESNEL {
+        if row.program[0] != Program::OmegaGlassFresnel.lane() {
             assert_eq!(row.tint[0], 1.0, "the plain pane reflects at full weight");
             plain += 1;
             continue;

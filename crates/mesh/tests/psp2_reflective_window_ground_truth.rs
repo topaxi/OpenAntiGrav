@@ -9,10 +9,11 @@
 //! glow-table entry of its own program, the `ReflectMap` on the third binding for the window, and
 //! the alpha lane for both. Drop `psp2::emissive_add`'s two rows and every assertion fails.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::path::Path;
 
 use oag_mesh::mesh::rcs::psp2;
-use oag_mesh::mesh::{Model, PROGRAM_PICTURE_ADD, PROGRAM_REFLECT_MAP, slots};
+use oag_mesh::mesh::{Model, slots};
 
 fn build() -> Option<(Model, psp2::Report)> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -77,7 +78,7 @@ fn the_window_family_reads_its_reflect_map_by_the_pictures_alpha() {
     let Some((model, report)) = build() else {
         return;
     };
-    let windows = with_program(&model, PROGRAM_REFLECT_MAP);
+    let windows = with_program(&model, Program::ReflectMap.lane());
     assert!(
         windows.len() > 100,
         "{} windows; {}",
@@ -101,7 +102,7 @@ fn the_awning_adds_its_own_square_and_writes_the_pictures_alpha() {
     let Some((model, report)) = build() else {
         return;
     };
-    let awnings = with_program(&model, PROGRAM_PICTURE_ADD);
+    let awnings = with_program(&model, Program::PictureAdd.lane());
     assert!(!awnings.is_empty(), "{}", report.describe());
     for (packed, third) in &awnings {
         assert_eq!((packed >> 3) & 3, 3, "the alpha lane");

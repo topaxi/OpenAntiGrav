@@ -10,7 +10,7 @@
 //! vertex block.
 //! The depth-only and Zone variants sample the same shifted coordinate, so the branch is on
 //! for every program. The noise rides the third binding; the entry is
-//! [`PROGRAM_CROWD_BUSTLE`]: offset `lodScale`, scale `rate`, the program's second lane
+//! `Program::CrowdBustle`: offset `lodScale`, scale `rate`, the program's second lane
 //! `noiseScale`.
 //! Its `rate` stays zero, which the Zone exemption and the water family read bands of.
 //!

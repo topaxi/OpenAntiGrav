@@ -12,6 +12,7 @@
 //! The rule's set is not HD's: the tunnel's `tunnel_understruts*` pieces carry no tag, so the
 //! original draws them in its main view and so does this build.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -395,7 +396,7 @@ fn omega_sebenco_climb_ice_tunnel_glass_reads_the_refraction_target() {
         "one glow-table entry for the one material"
     );
     let entry = model.emissive[(*entries.first().expect("an entry") - 1) as usize];
-    assert_eq!(entry.program[0], oag_mesh::mesh::PROGRAM_ICE_GLASS);
+    assert_eq!(entry.program[0], Program::IceGlass.lane());
     assert_eq!(entry.program[1], 1.0, "`Refraction`, authored 1.0");
     assert_eq!(entry.scale, 2.0, "the program's doubled grab");
     assert!(

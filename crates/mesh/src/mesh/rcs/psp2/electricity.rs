@@ -27,8 +27,9 @@ use oag_rcs::rcsmodel::psp2::{self, SubMesh, material::Material};
 
 use super::twin_blend::{Plan, Twin};
 use super::{Report, picture_memo};
+use crate::mesh::material::{Material as Described, Surface, encode};
 use crate::mesh::rcs::Textures;
-use crate::mesh::{Emissive, ModelTexture, PROGRAM_ELECTRICITY, PROGRAM_ELECTRICITY_AUDIO};
+use crate::mesh::{Emissive, ModelTexture};
 
 /// The material parameters the program's constant buffer names.
 const COLOUR: &str = "ElectricityColour";
@@ -60,24 +61,21 @@ fn entries(material: &Material, squared_taps: bool) -> Option<[Emissive; 2]> {
         return None;
     };
     Some([
-        Emissive {
-            tint: [r, g, b],
-            offset: value(MASTER_VOLUME)?,
-            scale: MINE_TEMPO,
-            rate: 0.0,
-            program: [PROGRAM_ELECTRICITY, value(FACING_POWER)?],
-        },
-        Emissive {
+        encode::row(&Described::of(Surface::Electricity {
+            colour: [r, g, b],
+            volume: value(MASTER_VOLUME)?,
+            tempo: MINE_TEMPO,
+            power: value(FACING_POWER)?,
+        })),
+        encode::row(&Described::of(Surface::ElectricityAudio {
             tint: [
                 value(PITCH_VOLUME)?,
                 value(BASS_HIT).unwrap_or(0.0),
                 value(TREBLE_HIT).unwrap_or(0.0),
             ],
-            offset: value(PITCH_OFFSET)?,
-            scale: if squared_taps { 1.0 } else { 0.0 },
-            rate: 0.0,
-            program: [PROGRAM_ELECTRICITY_AUDIO, 0.0],
-        },
+            pitch_offset: value(PITCH_OFFSET)?,
+            squared_taps,
+        })),
     ])
 }
 
@@ -209,7 +207,7 @@ pub(super) fn vertex(
     i: usize,
 ) -> Option<RingVertex> {
     let slot = usize::try_from(twin?.slot).ok()?.checked_sub(1)?;
-    (emissive.get(slot)?.program[0] == PROGRAM_ELECTRICITY).then_some(())?;
+    encode::is_program(emissive.get(slot)?, encode::Program::Electricity).then_some(())?;
     let &[a, b, c, d] = submesh.packed_texcoords.get(i)?;
     let &[.., alpha] = vertex_colour1(submesh).get(i)?;
     Some((

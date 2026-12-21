@@ -5,14 +5,15 @@
 //! Omega's plain `dc_hologramwithstatic.rcsmaterial` carries HD's three pictures, rates and
 //! hashes (`oag_mesh::mesh::rcs::psp2`, `static_hologram`). This builds Amphiseum's models
 //! through the patch first (`data08` holds the live copy), and holds that every circuit model
-//! that names the material reaches `PROGRAM_STATIC_HOLOGRAM` with the record's own rates and
+//! that names the material reaches `Program::StaticHologram` with the record's own rates and
 //! the three pictures, unlit like HD's slot 637. Remove the builder's `static_hologram::plan`
 //! call and the count reads zero.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::path::Path;
 
 use oag_mesh::mesh::rcs::psp2;
-use oag_mesh::mesh::{Model, PROGRAM_STATIC_HOLOGRAM, slots};
+use oag_mesh::mesh::{Model, slots};
 
 const ARCHIVES: [&str; 9] = [
     "ps4/omega-eu-patch/uroot/data08.psarc",
@@ -46,7 +47,7 @@ fn bound(model: &Model) -> Vec<(usize, [f32; 3], u32)> {
         };
         let v = model.vertices[model.indices[draw.range.start as usize] as usize];
         let index = slots::material_index(v.slots) as usize;
-        if index != 0 && model.emissive[index - 1].program[0] == PROGRAM_STATIC_HOLOGRAM {
+        if index != 0 && model.emissive[index - 1].program[0] == Program::StaticHologram.lane() {
             out.push((texture, model.emissive[index - 1].tint, v.slots));
         }
     }

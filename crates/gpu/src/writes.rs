@@ -169,6 +169,19 @@ impl Log {
     }
 }
 
+impl Log {
+    /// The logged buffer writes as `(offset, bytes)`, in the order they were made: what a test
+    /// reads to see what a frame's writer wrote.
+    pub fn buffer_writes(&self) -> impl Iterator<Item = (u64, &[u8])> {
+        self.writes
+            .iter()
+            .filter_map(|(target, range)| match target {
+                Target::Buffer { offset, .. } => Some((*offset, &self.bytes[range.clone()])),
+                Target::Texture { .. } => None,
+            })
+    }
+}
+
 impl std::fmt::Debug for Log {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Log")

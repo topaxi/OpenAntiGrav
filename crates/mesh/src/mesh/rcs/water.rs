@@ -22,7 +22,7 @@
 //!
 //! Under a law that draws the taps ([`Reading::Taps`]: HD's `original`, and
 //! `hd`), every family gets its program's scrolled normal taps ([`Tap`]) through a
-//! [`PROGRAM_WATER`] entry, the normal map bound third, and the chunk's own
+//! `Program::Water` entry, the normal map bound third, and the chunk's own
 //! tangent frame; the sea draws `light * ColourConstant + specular` plus the sky paraboloid
 //! at `Reflectivity` in place of the planar reflection (a stand-in), the other three add the
 //! sky paraboloid. Under `off` every
@@ -783,7 +783,6 @@ pub(super) fn water(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::mesh::PROGRAM_WATER;
 
     /// The sea's first tap scrolls `u` by `0.05` per second and leaves `v`: dropping the
     /// rate, or scrolling `v`, moves this point.
@@ -875,7 +874,10 @@ mod tests {
             [&first, &second],
         );
         assert_eq!(block[0], plain[0]);
-        assert_eq!(block[0].program, [PROGRAM_WATER, 10.0]);
+        assert_eq!(
+            block[0].program,
+            [crate::mesh::material::encode::Program::Water.lane(), 10.0]
+        );
         assert_eq!((block[0].offset, block[0].scale), (0.9, 250.0));
         assert_eq!(block[1].tint, [1.0, 1.0, 0.05 * 0.5]);
         assert_eq!(block[2].tint, [-1.0, 1.0, 0.05 * 0.5]);
@@ -910,7 +912,10 @@ mod tests {
         };
         let block = entries(&material, Family::Sea, &Tap::sea(), true).expect("authored");
         assert_eq!(block.len(), 3);
-        assert_eq!(block[0].program, [PROGRAM_WATER, 1.0]);
+        assert_eq!(
+            block[0].program,
+            [crate::mesh::material::encode::Program::Water.lane(), 1.0]
+        );
         assert_eq!((block[0].tint, block[0].scale), ([0.08, 0.12, 0.13], 75.0));
         assert_eq!(
             block[0].offset, 0.3,

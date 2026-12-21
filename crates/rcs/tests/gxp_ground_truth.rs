@@ -282,7 +282,7 @@ const ZONE_COLOUR_TINT_PROGRAMS: usize = 9_392;
 
 /// Every container on the disc decodes, and every closure check holds.
 ///
-/// [`Program::parse`] refuses anything that does not close, so a program that
+/// `Program::parse` refuses anything that does not close, so a program that
 /// decodes at all is one whose header accounts for itself exactly.
 fn every_gxp_program_on_the_disc_decodes_and_closes(survey: &Survey, seen: &Collected) {
     assert_eq!(

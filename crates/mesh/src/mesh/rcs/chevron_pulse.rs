@@ -26,7 +26,7 @@
 //! (`super::hull_normal`). The clock is the scenery's animation clock: **chosen, not
 //! measured** (which clock a scenery material's curve runs on is unread).
 
-use crate::mesh::material::{Material, Surface, encode};
+use crate::mesh::material::{ChevronCombine, Material, Surface, encode};
 use std::sync::Arc;
 
 use oag_rcs::{rcsmaterial, rcsmodel};
@@ -61,7 +61,7 @@ fn takes_pulse(declared: &rcsmaterial::Declared) -> bool {
 }
 
 /// Binds each chevron material's emask and wave and gives it a glow-table entry of mode
-/// [`PROGRAM_CHEVRON`] carrying `Colour`, `k` and its offset track's row. Returns the fifth
+/// `Program::Chevron` carrying `Colour`, `k` and its offset track's row. Returns the fifth
 /// and sixth binding lists (emask, wave).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn chevron_pulse(
@@ -154,6 +154,7 @@ pub(super) fn chevron_pulse(
             colour: [colour.value[0], colour.value[1], colour.value[2]],
             row: curve_row,
             scale: scale.value[0],
+            combine: ChevronCombine::Hd,
         }));
         let index = table.iter().position(|seen| *seen == layer).or_else(|| {
             (table.len() + 1 < EMISSIVE_LIMIT).then(|| {

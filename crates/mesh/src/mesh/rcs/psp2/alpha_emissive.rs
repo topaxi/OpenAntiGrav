@@ -12,7 +12,7 @@
 //! shadowed and the alpha unsquared (`scripts/vita-alpha-emissive-sweep.py`: 171 of 171 programs
 //! of `data.psarc`, `dlc1.psarc` and `dlc2.psarc`; `docs/formats/rcsmaterial.md`, "The picture's
 //! alpha times a colour"). It is HD's combine, so the term is HD's glow-table mode
-//! ([`PROGRAM_PICTURE_ALPHA_EMISSIVE`], `shade.wesl`) and the sampler and colour hashes are
+//! (`Program::PictureAlphaEmissive`, `shade.wesl`) and the sampler and colour hashes are
 //! HD's ([`crate::mesh::rcs::alpha_emissive`]). The Zone permutations do not declare the colour.
 //!
 //! **`dn_diffuse_specular_emiss` and its `_glow` twin** list `SpecularTexture` first, but their
@@ -33,11 +33,10 @@ use oag_rcs::rcsmodel::psp2::{self, specular_picture};
 
 use super::emissive_add::{Add, Plan};
 use super::{Report, glow};
+use crate::mesh::ModelTexture;
+use crate::mesh::material::{Material as Described, Surface, encode};
 use crate::mesh::rcs::Textures;
 use crate::mesh::rcs::alpha_emissive::{COLOUR, PICTURE};
-use crate::mesh::{
-    ALPHA_EMISSIVE_SPECULAR_MAP, Emissive, ModelTexture, PROGRAM_PICTURE_ALPHA_EMISSIVE,
-};
 
 /// The family's picture and specular map, unless the diagnostic switch leaves them to the
 /// sampler order.
@@ -104,20 +103,10 @@ pub(super) fn plan(
             None => None,
         };
         let channel = |i: usize| tint.as_ref().and_then(|t| t.get(i)).copied().unwrap_or(0.0);
-        let entry = Emissive {
+        let entry = encode::row(&Described::of(Surface::PictureAlphaEmissive {
             tint: [channel(0), channel(1), channel(2)],
-            offset: 0.0,
-            scale: 1.0,
-            rate: 0.0,
-            program: [
-                PROGRAM_PICTURE_ALPHA_EMISSIVE,
-                if specular.is_some() {
-                    ALPHA_EMISSIVE_SPECULAR_MAP
-                } else {
-                    0.0
-                },
-            ],
-        };
+            specular_map: specular.is_some(),
+        }));
         let emissive = &mut glow.emissive;
         let at = emissive.iter().position(|e| *e == entry).or_else(|| {
             (emissive.len() + 1 < crate::mesh::rcs::EMISSIVE_LIMIT).then(|| {

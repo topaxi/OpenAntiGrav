@@ -28,7 +28,7 @@
 //! **The generic additive glow steps aside on these programs.**
 //! `dn_diffuse_specular_emiss` also ends `MAD H1.xyz, H5, H4, H1` with `H4`
 //! its `SpecularTexture` (unit 1) and `H5` the specular term, which
-//! [`Program::accumulates`] reads as an added second texture. It is the
+//! `Program::accumulates` reads as an added second texture. It is the
 //! specular's own tint, so a slot [`super::emissive::emissive`] gave that
 //! reading loses it here.
 //!
@@ -65,7 +65,7 @@ pub(super) const COLOUR: u32 = 0x8f3d_0540;
 pub(super) const SPECULAR: u32 = 0x20c3_e476;
 
 /// Writes each admitted material's colour into the glow table as an entry of
-/// [`PROGRAM_PICTURE_ALPHA_EMISSIVE`] and its index into `packed`, and returns the specular maps
+/// `Program::PictureAlphaEmissive` and its index into `packed`, and returns the specular maps
 /// to bind third (`None` where a slot has none).
 pub(super) fn alpha_emissive(
     model: &rcsmodel::Model,

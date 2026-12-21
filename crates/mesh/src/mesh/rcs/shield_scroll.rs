@@ -7,7 +7,7 @@
 //! and a highlight sweeps through it. `A` is a literal of the program, read off the resolved
 //! block and never typed here.
 //!
-//! The scroll rides the glow table as [`PROGRAM_SHIELD_LIGHTNING`] with a zero lightning
+//! The scroll rides the glow table as `Program::ShieldLightning` with a zero lightning
 //! weight: that mode is Omega's recompile of the same tap, plus a lightning layer HD lacks.
 
 use crate::mesh::material::{Material, Surface, encode};

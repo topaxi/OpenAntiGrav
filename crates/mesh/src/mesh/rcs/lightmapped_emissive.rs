@@ -9,11 +9,11 @@
 //! (`docs/rendering/hd-zone-recolour.md`, "Window lights on a plain chunk" and "The other
 //! lightmapped emissive families"). Three laws:
 //!
-//! - [`PROGRAM_LIGHTMAPPED_ADD`]: `light * D + E * tint`, `E` at the diffuse coordinate,
+//! - `Program::LightmappedAdd`: `light * D + E * tint`, `E` at the diffuse coordinate,
 //!   ungated by the diffuse alpha ([`Law::Add`]);
-//! - [`PROGRAM_LIGHTMAPPED_SCROLL`]: `light * D + D.a * E(u, (v + a) * b + time) * tint`
+//! - `Program::LightmappedScroll`: `light * D + D.a * E(u, (v + a) * b + time) * tint`
 //!   ([`Law::Scroll`]);
-//! - [`PROGRAM_LIGHTMAPPED_KEYED`]: the same with the material's own curve `k` in place of
+//! - `Program::LightmappedKeyed`: the same with the material's own curve `k` in place of
 //!   `time` ([`Law::Keyed`]).
 //!
 //! The Zone variants of every listed family declare no such sampler, except

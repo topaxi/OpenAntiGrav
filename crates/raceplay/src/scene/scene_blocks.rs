@@ -68,7 +68,7 @@ impl Scene {
         for drawable in self.flares.iter_mut().chain(&mut self.boost).flatten() {
             drawable.share_scene(device, blocks, SceneKind::Flame);
         }
-        // The shield shell and cockpit sphere scroll on the shader's clock (`PROGRAM_SHIELD_LIGHTNING`,
+        // The shield shell and cockpit sphere scroll on the shader's clock (`Program::ShieldLightning`,
         // `own_shield.wesl`), and our own shield also reads the eye. Their drawables' own block stays
         // `Scene::off` with `time` at zero, so they read the flame's: `Scene::off` plus the clock and
         // the eye. A shell under its own lit program reads the craft's light and fog besides.

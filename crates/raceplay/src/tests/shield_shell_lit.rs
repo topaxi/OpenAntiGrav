@@ -3,7 +3,8 @@
 
 use super::scene_build::triangle;
 use crate::load::roster::lit_shield_shell;
-use oag_mesh::mesh::{Emissive, Model, PROGRAM_SHIELD_LIGHTNING};
+use oag_mesh::mesh::Model;
+use oag_mesh::mesh::material::{Material, Surface, encode};
 
 /// A shell as HD's loader builds it: one blended batch under a material whose state word
 /// carries the cull bit (`0x39`, the Feisar shell's own).
@@ -14,13 +15,9 @@ fn shell() -> Model {
     model.transparent_draws = vec![draw];
     model.material_state = vec![0x39];
     model.shield_shell = true;
-    model.emissive = vec![Emissive {
-        tint: [0.0, 3.0, 0.0],
-        offset: 0.0,
-        scale: 1.0,
-        rate: 0.0,
-        program: [PROGRAM_SHIELD_LIGHTNING, 0.0],
-    }];
+    model.emissive = vec![encode::row(&Material::of(Surface::ShieldLightning {
+        rate: 3.0,
+    }))];
     model
 }
 

@@ -20,9 +20,10 @@ use std::sync::Arc;
 use oag_rcs::rcsmodel::psp2::{self, material::Material};
 
 use super::{Report, cannon_bolt, electricity, static_hologram};
+use crate::mesh::material::{Material as Described, Surface, encode};
 use crate::mesh::rcs::Textures;
 use crate::mesh::rcs::twin_blend::{BARS, BLEND, FIRST, SECOND};
-use crate::mesh::{Emissive, ModelTexture, PROGRAM_TWIN_BLEND};
+use crate::mesh::{Emissive, ModelTexture};
 
 /// The wipe's scroll rate, per second of the engine clock: the literal `c[207].y` of HD's
 /// vertex block (`oag_rcs::rcsmaterial::vertex::Program::clock_rate` reads `1.875` from it).
@@ -118,13 +119,9 @@ pub(super) fn plan(
             report.twin_blend_unread += 1;
             continue;
         };
-        let entry = Emissive {
-            tint: [INHERITED_RATE, 0.0, 0.0],
-            offset: 0.0,
-            scale: 0.0,
-            rate: 0.0,
-            program: [PROGRAM_TWIN_BLEND, 0.0],
-        };
+        let entry = encode::row(&Described::of(Surface::TwinBlend {
+            rate: INHERITED_RATE,
+        }));
         let at = emissive.iter().position(|e| *e == entry).or_else(|| {
             (emissive.len() + 1 < crate::mesh::rcs::EMISSIVE_LIMIT).then(|| {
                 emissive.push(entry);

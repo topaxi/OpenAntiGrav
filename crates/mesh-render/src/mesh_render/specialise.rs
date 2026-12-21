@@ -2,7 +2,8 @@
 //! `shade.wesl` none of them takes. Everything here keeps the picture exact: the values are
 //! supersets of what the vertices carry, and a read they rule out is a read of zero.
 
-use oag_mesh::mesh::{Model, PROGRAM_BILLBOARD, PROGRAM_WATER, PROGRAM_WEAPON_GLOW, slots};
+use oag_mesh::mesh::material::encode::Program;
+use oag_mesh::mesh::{Model, slots};
 
 /// The `slots` bits of a vertex's index into [`Model::emissive`].
 const MATERIAL_BITS: u32 = slots::MATERIAL_MASK << slots::MATERIAL_SHIFT;
@@ -111,8 +112,9 @@ fn vertex_keeps_own_light(carried: u32, rows: &super::Emissives) -> bool {
     }
     let row = (carried >> slots::MATERIAL_SHIFT) & slots::MATERIAL_MASK;
     let program = rows.scale[row as usize][2];
-    let relit = |code: f32| (program - code).abs() < 0.5;
-    carried & slots::ICE == 0 && !relit(PROGRAM_BILLBOARD) && !relit(PROGRAM_WATER)
+    carried & slots::ICE == 0
+        && !Program::Billboard.reads(program)
+        && !Program::Water.reads(program)
 }
 
 /// Whether any vertex of `model` carries a tangent (`GpuVertex::tangent`'s `xyz` bytes not all
@@ -140,7 +142,7 @@ pub(super) fn programs_present(model: &Model) -> bool {
         .any(|row| row[2] != 0.0 || row[3] != 0.0)
 }
 
-/// Whether any row of `model`'s emissive table is a weapon glow's ([`PROGRAM_WEAPON_GLOW`]):
+/// Whether any row of `model`'s emissive table is a weapon glow's (`Program::WeaponGlow`):
 /// `false` lets its pipelines drop `weapon_glow.wesl`, which only Omega's weapon bodies draw with.
 pub(super) fn weapon_glow_rows(model: &Model) -> bool {
     glow_in(&super::Emissives::of(model))
@@ -150,7 +152,7 @@ pub(super) fn weapon_glow_rows(model: &Model) -> bool {
 fn glow_in(rows: &super::Emissives) -> bool {
     rows.scale
         .iter()
-        .any(|row| (row[2] - PROGRAM_WEAPON_GLOW).abs() < 0.5)
+        .any(|row| Program::WeaponGlow.reads(row[2]))
 }
 
 /// The values of `bindings.wesl`'s program mask (`program_codes`, low 32 bits, and
@@ -300,12 +302,12 @@ mod tests {
         };
         assert!(exact(plain_emissive, 0.0));
         assert!(exact(plain_emissive | row, 12.0));
-        assert!(!exact(plain_emissive | row, PROGRAM_BILLBOARD));
-        assert!(!exact(plain_emissive | row, PROGRAM_WATER));
+        assert!(!exact(plain_emissive | row, Program::Billboard.lane()));
+        assert!(!exact(plain_emissive | row, Program::Water.lane()));
         assert!(!exact(plain_emissive | slots::ICE, 0.0));
         // Only an emissive plain chunk takes neither Zone branch.
-        assert!(exact(slots::ZONE_PLAIN | row, PROGRAM_BILLBOARD));
-        assert!(exact(slots::EMISSIVE | row, PROGRAM_WATER));
+        assert!(exact(slots::ZONE_PLAIN | row, Program::Billboard.lane()));
+        assert!(exact(slots::EMISSIVE | row, Program::Water.lane()));
     }
 
     /// The programs from 31 up share one mask bit, so the glow has a constant of its own: another
@@ -317,7 +319,7 @@ mod tests {
             rows.scale[1][2] = program;
             glow_in(&rows)
         };
-        assert!(with(PROGRAM_WEAPON_GLOW));
+        assert!(with(Program::WeaponGlow.lane()));
         for late in 31..44 {
             assert!(!with(late as f32), "program {late}");
         }
@@ -500,9 +502,7 @@ mod tests {
         assert!(!programs_present(&model));
         model.emissive = vec![glow([0.0, 0.0]), glow([0.0, 0.0])];
         assert!(!programs_present(&model));
-        model
-            .emissive
-            .push(glow([oag_mesh::mesh::PROGRAM_WATER, 0.0]));
+        model.emissive.push(glow([Program::Water.lane(), 0.0]));
         assert!(programs_present(&model));
         model.emissive = vec![glow([0.0, 2.0])];
         assert!(programs_present(&model));

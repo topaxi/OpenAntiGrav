@@ -16,7 +16,7 @@
 //! mine) turns negative. Both constants are `float`s the engine writes per mine, which the glow
 //! table's entry carries here: the tint is `MineColour`, the offset `MineBrightness`, both
 //! rewritten per instance by the caller each frame
-//! ([`PROGRAM_MINE_RIM`](crate::mesh::PROGRAM_MINE_RIM), `mesh.wesl`).
+//! (`Program::MineRim`(crate::mesh::Program::MineRim), `mesh.wesl`).
 //!
 //! Matched by what the program reads, never by the model's name: a program that patches both
 //! constants and declares one sampler. The sampler's picture (`mine_rita_football_n`, the
@@ -48,7 +48,7 @@ fn is_mine(declared: &rcsmaterial::Declared, program: &Program) -> bool {
         && program.patches(COLOUR).next().is_some()
 }
 
-/// Gives each mine material its own entry of [`PROGRAM_MINE_RIM`], holding the authored
+/// Gives each mine material its own entry of `Program::MineRim`, holding the authored
 /// `MineColour` and `MineBrightness` as the starting values, and its index in `packed`; returns
 /// the normal maps to bind third, and marks the materials' tangent frames in `tangent`.
 pub(super) fn mine_rim(
@@ -133,7 +133,7 @@ pub(super) fn mine_rim(
     maps
 }
 
-/// Whether a surface's packed word names a [`PROGRAM_MINE_RIM`] entry of `table`.
+/// Whether a surface's packed word names a `Program::MineRim` entry of `table`.
 pub(super) fn draws_mine_rim(roles: u32, table: &[Emissive]) -> bool {
     let index = slots::material_index(roles) as usize;
     index > 0

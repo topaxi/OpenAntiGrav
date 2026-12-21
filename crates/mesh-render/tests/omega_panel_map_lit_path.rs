@@ -1,7 +1,7 @@
 //! Draws one Omega panel-map road triangle (`road_alphaspec_normal_emissive_panelmap1`) through the
 //! mesh pipeline and asserts `shade.wesl` marches the panel map and adds the sky sheen, on a
 //! fixture needing no game content (`mesh::rcs::psp2::panel_map`, mode
-//! [`PROGRAM_PANEL_MAP`]).
+//! `Program::PanelMap`).
 //!
 //! The view is oblique along the tangent, so a ray through a recessed panel map (a field
 //! positive everywhere) descends to the channel's floor and the diffuse is read `Depth / 100`
@@ -11,11 +11,11 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::sync::Arc;
 
 use oag_mesh::mesh::{
-    BlockFormat, Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, PROGRAM_PANEL_MAP,
-    Texels, slots,
+    BlockFormat, Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots,
 };
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, TextureDetail, UNIFORMS_SIZE};
 
@@ -207,32 +207,32 @@ fn the_march_reads_the_floor_and_the_reflection_adds_the_sky() {
         draw(&device, &queue, model, scene, Some(&sky))
     };
     // A panel map below `-w` everywhere is solid at the top: no march, the green texel under `u`.
-    let flat = at(&model(PROGRAM_PANEL_MAP, -0.25, 0.0, 50.0, 255));
+    let flat = at(&model(Program::PanelMap.lane(), -0.25, 0.0, 50.0, 255));
     assert!(
         flat[1] > 24 && flat[0] < 8,
         "a solid panel map reads under u: {flat:?}"
     );
     // Recessed everywhere, the ray reaches the floor `0.5` along `-u`: the red half.
-    let marched = at(&model(PROGRAM_PANEL_MAP, 0.25, 0.0, 50.0, 255));
+    let marched = at(&model(Program::PanelMap.lane(), 0.25, 0.0, 50.0, 255));
     assert!(
         marched[0] > 24 && marched[1] < 8,
         "the march reads the diffuse at the floor: {marched:?} (unmarched {flat:?})"
     );
     // The sheen: `Amount * Dm.a * (Min + Scale (1 - N.V)^Power) * sky`, added after the light.
-    let sheen = at(&model(PROGRAM_PANEL_MAP, -0.25, 1.0, 50.0, 255));
+    let sheen = at(&model(Program::PanelMap.lane(), -0.25, 1.0, 50.0, 255));
     assert!(
         sheen[0] > flat[0] + 24 && sheen[2] > flat[2] + 24,
         "the reflection adds the grey sky: {sheen:?} against {flat:?}"
     );
     // The diffuse alpha gates it.
-    let matte = at(&model(PROGRAM_PANEL_MAP, -0.25, 1.0, 50.0, 0));
+    let matte = at(&model(Program::PanelMap.lane(), -0.25, 1.0, 50.0, 0));
     assert!(
         matte[2] <= flat[2] + 2,
         "a zero diffuse alpha reflects nothing: {matte:?} against {flat:?}"
     );
     // The `EmissiveMap` (fourth binding) is added after the light where the second entry's tint
     // `z` says the material has one.
-    let mut glowing = model(PROGRAM_PANEL_MAP, -0.25, 0.0, 50.0, 255);
+    let mut glowing = model(Program::PanelMap.lane(), -0.25, 0.0, 50.0, 255);
     glowing.wave_maps = vec![texture("emissive", &[[0, 0, 255, 255]])];
     glowing.emissive[1].tint[2] = 1.0;
     let glow = at(&glowing);
@@ -268,7 +268,7 @@ fn the_sheen_is_gated_by_the_diffuse_alpha_not_its_red() {
     let grey = vec![160u8; (width * height * 4) as usize];
     let sky = mesh_render::upload_sky_probe(&device, &queue, &grey);
     let at = |diffuse: [u8; 4], amount: f32| {
-        let mut m = model(PROGRAM_PANEL_MAP, -0.25, amount, 50.0, 255);
+        let mut m = model(Program::PanelMap.lane(), -0.25, amount, 50.0, 255);
         m.textures = vec![texture("diffuse", &[diffuse; 4])];
         for v in &mut m.vertices {
             v.slots = ENTRY;
@@ -325,7 +325,7 @@ fn texture_detail_scales_the_explicit_gradients() {
         let [low, high] = rgb565.to_le_bytes();
         [low, high, low, high, 0, 0, 0, 0].repeat(blocks)
     };
-    let mut quad = model(PROGRAM_PANEL_MAP, -0.25, 0.0, 50.0, 255);
+    let mut quad = model(Program::PanelMap.lane(), -0.25, 0.0, 50.0, 255);
     quad.textures = vec![Some(Arc::new(ModelTexture {
         label: "red, green, blue blocks".into(),
         width: 16,

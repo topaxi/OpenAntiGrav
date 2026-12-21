@@ -29,7 +29,7 @@
 //! measured**.
 //!
 //! Bound: the scanlines as the albedo, the advert second, the static third; the three rates
-//! in a glow-table entry of mode [`PROGRAM_STATIC_HOLOGRAM`].
+//! in a glow-table entry of mode `Program::StaticHologram`.
 
 use crate::mesh::material::{Material, Surface, encode};
 use std::sync::Arc;
@@ -76,7 +76,7 @@ fn is_static_hologram(declared: &rcsmaterial::Declared) -> bool {
 }
 
 /// Binds each `dc_hologramwithstatic` slot's three pictures and writes its glow-table entry
-/// `[advert rate, static rate, alpha scale]` of mode [`PROGRAM_STATIC_HOLOGRAM`]. Returns the
+/// `[advert rate, static rate, alpha scale]` of mode `Program::StaticHologram`. Returns the
 /// static, which rides the third binding.
 pub(super) fn static_hologram(
     model: &rcsmodel::Model,

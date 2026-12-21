@@ -10,11 +10,10 @@
 //!
 //! Skips when there is no adapter. Runs in `just test`.
 
+use oag_mesh::mesh::material::encode::Program;
 use std::sync::Arc;
 
-use oag_mesh::mesh::{
-    Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, PROGRAM_TWIN_BLEND, Texels, slots,
-};
+use oag_mesh::mesh::{Bounds, DrawCall, Emissive, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -154,13 +153,13 @@ fn the_wipe_cross_fades_the_two_pictures_under_the_bars() {
         scene.fog.camera = [0.0, 0.0, 100.5];
         draw(&device, &queue, model, scene)
     };
-    let first = at(&model(255, 255, PROGRAM_TWIN_BLEND));
-    let second = at(&model(0, 255, PROGRAM_TWIN_BLEND));
+    let first = at(&model(255, 255, Program::TwinBlend.lane()));
+    let second = at(&model(0, 255, Program::TwinBlend.lane()));
     assert!(
         first[0] > first[1] && second[1] > second[0],
         "a wipe of 1 draws the first picture, 0 the second: {first:?} then {second:?}"
     );
-    let dark = at(&model(0, 0, PROGRAM_TWIN_BLEND));
+    let dark = at(&model(0, 0, Program::TwinBlend.lane()));
     assert!(
         dark[1] < second[1] / 4,
         "black bars multiply the picture out: {dark:?} against {second:?}"
