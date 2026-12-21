@@ -21,7 +21,7 @@ folder a language reads is chosen by name, not read in the executable.
 ## Who posts what
 
 `SpeechManager_Post(manager, bank, name, priority, variables)` hands a priority above 1 or below 0 straight to
-SCREAM (`0x81263db8`, stopping the last line), and 0 or 1 to a queue (`0x81267598`, not read). Every post below
+SCREAM (`0x81263db8`, stopping the last line), and 0 or 1 to a queue (`0x81267598`, [speech-queue.md](speech-queue.md)). Every post below
 passes 1.
 
 The speech slot it is handed, `DAT_818c4df4`, is the bank `0x8121bce2` opens for the race: `speech_NGP.bnk` for
@@ -50,7 +50,7 @@ so no trigger: not wired.
 player's language folder (else `english`) and decodes it at race load. `Cue::PickupVoice` is raised on a grant to
 the primary slot. The race summary (`crates/game/src/app/session/endrace/touch.rs`) raises `Cue::PassVoice` or
 `Cue::ElitePassVoice` once, when it is built with a pass or elite tone, through the race's own sound path (the race
-still runs under the pages). The port has no hardcore tier, so `RACE_Hardcore_pass` is not loaded. The queue is not modelled: a line starts at once, over one still sounding. Pinned by
+still runs under the pages). The port has no hardcore tier, so `RACE_Hardcore_pass` is not loaded. These pickup and summary lines do not go through the port's queue yet: one starts at once, over one still sounding. Pinned by
 `sfx_2048_weapon_cues_ground_truth::every_pickup_line_plays_the_players_teams_streamed_voice`.
 
 ## Omega
