@@ -56,6 +56,7 @@ fn row(label: &str, texels: &[[u8; 4]]) -> Option<Arc<ModelTexture>> {
 /// is two texels, green 0 then green 188 (half after the sRGB decode, 0.737 stored).
 fn model(program: bool, third_alpha: u8) -> Model {
     Model {
+        stray_looks: Vec::new(),
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),

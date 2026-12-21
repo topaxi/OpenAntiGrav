@@ -59,6 +59,7 @@ fn model(program: bool, ambient: f32, shadowed: f32) -> Model {
         vertex([0.0, 0.9, 0.5]),
     ];
     Model {
+        stray_looks: Vec::new(),
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),

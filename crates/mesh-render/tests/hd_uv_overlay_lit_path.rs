@@ -55,6 +55,7 @@ fn texture(label: &str, rgba: [u8; 4]) -> Option<Arc<ModelTexture>> {
 /// whose overlay colour is a grey of `teal`. Scrolls are zero and both scales one.
 fn model(teal: f32, logo: u8, program: bool) -> Model {
     Model {
+        stray_looks: Vec::new(),
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),

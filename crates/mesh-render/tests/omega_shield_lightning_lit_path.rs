@@ -61,6 +61,7 @@ fn texture(label: &str, width: u32, texels: &[[u8; 4]]) -> Option<Arc<ModelTextu
 /// `lightning`; `mode` is the entry's program and `weight` its multiplier.
 fn model(program: bool, weight: f32, lightning: [u8; 4]) -> Model {
     Model {
+        stray_looks: Vec::new(),
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),

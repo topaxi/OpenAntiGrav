@@ -29,8 +29,8 @@ pub struct Look {
 }
 
 impl Look {
-    /// `look`'s entry in `looks`, added if it is new, over `vertices`; none for a plain lit
-    /// surface, which sets no bit.
+    /// `look`'s entry in `looks`, added if it is new, over `vertices`; no entry for a plain lit
+    /// surface, which sets no bit, but the span is kept so a later pass can give the draw one.
     #[must_use]
     pub fn of(
         looks: &mut Vec<super::material::Material>,
@@ -39,7 +39,7 @@ impl Look {
     ) -> Self {
         use super::material::{Material, Surface};
         if look == Material::of(Surface::Lit) {
-            return Self::default();
+            return Self { index: 0, vertices };
         }
         let at = looks
             .iter()

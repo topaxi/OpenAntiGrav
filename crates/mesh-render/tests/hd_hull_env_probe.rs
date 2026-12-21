@@ -54,6 +54,7 @@ fn texture(label: &str, rgba: [u8; 4]) -> Arc<ModelTexture> {
 /// One triangle at `z = 0.5`, a white albedo, no second texture.
 fn model(slots: u32, materials: Vec<Material>, normal: [f32; 3]) -> Model {
     Model {
+        stray_looks: Vec::new(),
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),

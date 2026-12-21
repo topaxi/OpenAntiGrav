@@ -217,6 +217,7 @@ mod zoom;
 /// A model declaring `slots` texture slots of which the first `decoded` filled.
 pub(crate) fn model(slots: usize, decoded: usize) -> Model {
     Model {
+        stray_looks: Vec::new(),
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),

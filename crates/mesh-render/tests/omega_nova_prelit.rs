@@ -72,6 +72,7 @@ fn texture(label: &str, rgba: [u8; 4]) -> Arc<ModelTexture> {
 /// when `lightmapped`.
 fn model(lightmapped: bool, texel: u8) -> Model {
     Model {
+        stray_looks: Vec::new(),
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),

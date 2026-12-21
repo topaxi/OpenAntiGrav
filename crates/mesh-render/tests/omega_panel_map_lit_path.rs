@@ -116,6 +116,7 @@ fn model(program: bool, depth_field: f32, amount: f32, depth: f32, gloss: u8) ->
         }),
     ];
     Model {
+        stray_looks: Vec::new(),
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),

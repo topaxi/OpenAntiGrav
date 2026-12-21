@@ -166,6 +166,8 @@ pub fn build_track(track: &Model) -> Option<TrackPass> {
         }
         draws.push(DrawCall {
             range: first..indices.len() as u32,
+            // The copied vertices carry the track's looks already written in.
+            look: Default::default(),
             ..shine.clone()
         });
         sources.push(source);

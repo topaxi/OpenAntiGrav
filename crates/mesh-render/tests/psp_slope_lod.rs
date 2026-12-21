@@ -143,6 +143,7 @@ fn model(albedo: Arc<ModelTexture>, depth: f32, texcoords: Texcoords) -> Model {
         Texcoords::Gentle => [[0.0, 0.0], [4.0, 0.0], [2.0, 0.25]],
     };
     Model {
+        stray_looks: Vec::new(),
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),

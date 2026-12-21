@@ -54,6 +54,7 @@ fn picture(label: &str, rows: &[[u8; 4]]) -> Option<Arc<ModelTexture>> {
 /// A black diffuse of alpha `alpha`, so what is left of the frame is the glow's.
 fn model(program: bool, alpha: u8) -> Model {
     Model {
+        stray_looks: Vec::new(),
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),

@@ -76,6 +76,7 @@ fn texture(label: &str, rgba: [u8; 4]) -> Arc<ModelTexture> {
 
 fn model(albedo: [u8; 4], slot_bits: u32) -> Model {
     Model {
+        stray_looks: Vec::new(),
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),

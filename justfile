@@ -1478,7 +1478,7 @@ check-size:
 check-too-many-args:
     python3 scripts/check-too-many-args.py
 
-# `oag-mesh` holds no glow-table row (its `Model` carries `Material`s), no `PROGRAM_` constant is named outside `oag-mesh-render`'s `mesh_render::encode`, and no loader writes a slot word's lighting or role bits or a texel glow: `Model::looks` says what a draw looks like and `encode/slot_word.rs` lowers it (ADR-0123 step 2, ADR-0127, ADR-0128)
+# `oag-mesh` holds no glow-table row (its `Model` carries `Material`s), no `PROGRAM_` constant is named outside `oag-mesh-render`'s `mesh_render::encode`, and no loader (`oag-mesh`, `oag-game`'s previews) writes a slot word's lighting or role bits or a vertex glow: `Model::looks` says what a draw looks like and `encode/slot_word.rs` lowers it (ADR-0123 step 2, ADR-0127, ADR-0128)
 check-material-encoding:
     python3 -I scripts/check-material-encoding.py
 

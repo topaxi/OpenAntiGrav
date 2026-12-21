@@ -59,6 +59,7 @@ fn vertex(position: [f32; 3]) -> GpuVertex {
 /// A one-triangle model - enough to build a real `Built` without a `.vex`.
 pub(in crate::mesh_render) fn triangle_model() -> Model {
     Model {
+        stray_looks: Vec::new(),
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),

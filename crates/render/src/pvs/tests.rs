@@ -95,6 +95,7 @@ fn draw_of_node(node: Option<u32>) -> DrawCall {
 
 fn model_of(draws: Vec<DrawCall>) -> Model {
     Model {
+        stray_looks: Vec::new(),
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),

@@ -55,6 +55,7 @@ fn vertex(position: [f32; 3]) -> GpuVertex {
 /// the noise tap displaces nothing.
 pub(crate) fn model(grey: u8) -> Model {
     Model {
+        stray_looks: Vec::new(),
         looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
