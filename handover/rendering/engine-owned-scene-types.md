@@ -19,6 +19,9 @@ The decision, the sketch and the proof rules are in
   2026-12-21, below). Step 5 is accepted with stereo 3D as its milestone (ADR-0129); its lane 5a
   landed (below, "5a, checkpoint" and "5a, one plan per frame"). Steps 6 to 8 wait for a second
   backend.
+- **Stills the `Model` step did not take** (optional, about 30 minutes): an Omega flyer card, a
+  Pulse shine tick and a caustic tick, `a7fc1dab47` against main at AE 0. Every other case of that
+  step was proved at AE 0 and by the pinned model digests.
 - **What remains of 5a**: `oag-game`'s HUD and bloom composite do not read the plan (the plan
   orders them, Pure's composite before the HUD, but the three caller sites in
   `crates/game/src/app/session/` and `race_capture.rs` still decide for themselves; reading it needs
