@@ -49,8 +49,8 @@ damage rows match 2048):
 
 **Checked live 2026-12-21** (`zone-battle-capture-2`, `rpcs3-capture.md`, "A second
 look, with the state read from memory"): absorb, partial boost (`frac^2 * 8`), barrier
-hit (-40 energy, -1020 bar, 1.0 s slow), count-down (240 s then 1 per 5.0 s), win on the
-live target and death all match the law. For the wire: a fresh barrier sits about 5.2
+hit (-40 energy, -1020 bar, 1.0 s slow on held throttle), count-down (240 s then 1 per 5.0
+s), win on the live target (tie-break not exercised) and death all match the law. For the wire: a fresh barrier sits about 5.2
 units behind the craft and **follows it for 0.5 s**, then stays put; a consumed one holds
 its pool slot about 1 s.
 

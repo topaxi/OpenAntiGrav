@@ -1567,12 +1567,12 @@ floored at 0, barrier 40 energy, and the 29.0 as the live target counting down a
 
 ### A second look, with the state read from memory (2026-12-21, `zone-battle-capture-2`)
 
-Two cold boots, three Zone Battle races (boot A one race, frozen by an emulator hang at race time
-233 s; boot B two races, the second through `RACE AGAIN`). Talon's Junction, AI Novice, target 30,
+Three cold boots, five Zone Battle races (boot A one race, frozen by an emulator hang at race time
+233 s; boot B two races and boot C two, the second of each through `RACE AGAIN`). Talon's Junction, AI Novice, target 30,
 Feisar (concept livery on Ship Select), 1920x1080 at scale 100. The HUD frames carry the labels; the
 numbers are read live through `serve`'s `/proc/<pid>/mem` at about 10 Hz (50 Hz around a press).
 Frames, movies, `clock.json` sidecars and the three telemetry CSVs are in
-`data/reference/hd-zone-battle/` (files 24 to 41, `telemetry-boot-*.csv`; gitignored).
+`data/reference/hd-zone-battle/` (files 24 to 42, `telemetry-boot-*.csv`; gitignored).
 
 **Reading the state** (no breakpoint, no Ghidra): `rm = *(*0x008a6814)` (its first word is
 `SPNitro`'s vtable `0x00862af0`); `S = rm + 0x2dd8`; the tuning block `S + 0x154` read back
@@ -1580,20 +1580,23 @@ Frames, movies, `clock.json` sidecars and the three telemetry CSVs are in
 `*0x008a6e90 + 0xee`; per racer `i = ship+0x6284`: zone `S+0xd4+i*0xc`, bar `S+0x54+i*4`; energy
 `ship+0x5fa0`; race time `S+0x8`; barriers in the `LightBarrierManager` (found as the pointer at
 `WeaponManager+0x14`: 16 entry pointers at `+0x64`, count `+0xa4`; entry position `+0xb0`, owner
-`+0x4c`, age `+0xc8`). `0x009389b4` read non-zero in the race, so the human bar loss gate was open.
+`+0x4c`, age `+0xc8`). The player's bar loss on a hit (below) shows the `0x009389b4` gate open in a race (the word read
+non-zero on the grid).
 
-The falsifying result for each claim was written down before the first boot. Craft were flown by the
-original's Autopilot, so no physics claim beyond the slow's duration is drawn.
+The falsifying result for each claim was written down before the first boot. Laps were flown on the
+original's Autopilot; **only the slow is a speed claim, and it is read on held throttle with the
+Autopilot off** (boot C: the craft is written 40 units behind a live barrier and driven into it).
 
 | Claim | Law | Read | Verdict | Conf. |
 | --- | --- | --- | --- | ---: |
-| Absorb | energy `+frac * max`, shield `ShieldTime` 5 s, bar empty | bar 650 (18.57 %): energy 62.85 to 81.42 (+18.571), bar 0; HUD shield timer 4.6, 3.4, 2.2, 1.1, 0.3, expiring 5.0 s after the press; no wall damage until then (frames 29 to 34) | **confirmed**, one press | 90 |
-| Partial boost | `zone += frac^2 * 8` | bar 1525: +1.519 (`(1525/3500)^2*8` = 1.519); bar 1850: +2.235 (2.235); boot A +3.089 from a bar read as 1850 one sample early, which fits 2175 (a 325 pad) and only 2175 | **confirmed** (two with the bar read at the press, one inferred) | 94 |
-| Fresh barrier | at the craft, spawn-in 0.5 s | the player's barrier sits 5.15 to 5.19 units **behind** the craft (along its forward) and **follows it** while its age is under 0.5 s, then stays where it is (two drops, one per boot) | **confirmed** that it drops at the craft; the offset and the follow are new | 90 |
-| Barrier pass, unshielded | energy -40, bar `-min(bar, 1020)`, zone -0, `slowdown_time` 1.0 s | five hits: energy -40.00 each, bar -1020 (or emptied), zone unchanged; speed falls from 174 to 90 units/s with the minimum at +1.00 s, then recovers (film 35: 41 to 1 energy badge, BOOST +8.0 / ABSORB +100.0 to +4.0 / +70.9, white flash, two panels ahead) | **confirmed** | 94 |
+| Absorb | energy `+frac * max`, shield `ShieldTime` 5 s, bar empty | bar 650 (18.57 %): energy 62.85 to 81.42 (+18.571), bar 0; HUD shield timer 4.6, 3.4, 2.2, 1.1, 0.3, expiring 5.0 s after the press; no wall damage until then (frames 29 to 34) | **confirmed**, seen once | 90 |
+| Partial boost | `zone += frac^2 * 8` | bar 1525: +1.519 (`(1525/3500)^2*8` = 1.519); bar 1850: +2.235 (2.235). A third spend (boot A, +3.089) is not counted: the frame before it reads BOOST +2.2 (bar 1850), so the 325 pad it needs was never read | **confirmed**, twice | 94 |
+| Fresh barrier | at the craft, spawn-in 0.5 s | the player's barrier sits 5.15 to 5.21 units **behind** the craft (along its forward) and **follows it** while its age is under 0.5 s, then stays (two drops, one per boot). It is an offset, not a sample lag: it held while speed rose from 178 to 208. Single odd readings (8, 1.1) are the two reads landing on different ticks | **confirmed** that it drops at the craft; offset and follow are new | 90 |
+| Barrier hit, rule values | energy -40, bar `-min(bar, 1020)`, zone -0 | every unshielded hit (both boots A and B, and boot C): energy -40.00, bar -1020 or emptied, zone unchanged; film 35: badge 41 to 1, BOOST +8.0 / ABSORB +100.0 to +4.0 / +70.9, white flash, two panels ahead | **confirmed** | 94 |
+| Barrier hit, slow | `slowdown_time` 1.0 s | three held-throttle hits, no wall step in the 1.6 s after: speed 174 to 90, 168 to 90 and 133 to 78 units/s, minimum at +1.02, +0.98 and +1.01 s, then recovers (film 42, telemetry `boot-c`) | **confirmed**, one boot | 90 |
 | Shielded pass | the barrier stays, no penalty | not seen | **unseen** | - |
-| Count-down | from `target * 8` = 240 s, the live target drops 1 every 5.0 s | `S+0xc` = 240.0; 30 to 29, 28, 27, 26 in both boot-B races; game-clock steps 5.14, 4.96, 5.01 and 5.01, 4.95, 5.02 s; first step 4.6 and 5.1 s after `S+0x8` reached 240; HUD board and the `/N` turn red (frames 36 to 39) | **confirmed** | 94 |
-| Win | first racer at or over the **live** target ends the race | race ended at target 26 with leaders on 26.9 (AG-Systems, 8 perfect, over EG-X 26.9, 7 perfect) and on 26.0 (frames 40, 41) | **confirmed** | 90 |
+| Count-down | from `target * 8` = 240 s, the live target drops 1 every 5.0 s | `S+0xc` = 240.0; 30 to 29, 28, 27, 26 in both boot-B races; first step 4.99 and 5.09 s after race time 240 (game clock, start taken as `clock - S+0x14`); later steps wrap the 5.0 s timer to within 0.14 s; HUD board and the `/N` turn red (frames 36 to 39) | **confirmed** | 94 |
+| Win | first racer at or over the **live** target ends the race | both boot-B races ended at target 26, winners on 26.9 and 26.0 (frames 40, 41). The perfect-zone tie-break and craft-array order were **not** exercised (the two 26.9 racers differ below the shown tenth and crossed on one step) | **confirmed** end condition only | 90 |
 | Death | zone -5 floored at 0, bar empty, energy to 100 | 9.827 to 4.827 and 4.64 to 0.0; bar 0; energy back to 100 about 3 s later | **confirmed** | 94 |
 
 **Also read.** `S+0x8` stops at 240.000 once the count-down starts; `S+0x14` (the step timer) is what
