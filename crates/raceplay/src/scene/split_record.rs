@@ -52,7 +52,7 @@
 use oag_gpu::split_finish::Closed;
 use oag_gpu::writes::Log;
 
-use super::frame_plan::{FramePlan, PassKind};
+use super::frame_plan::{FramePlan, PassKind, Steps};
 use super::lens_flare::OverScene;
 use super::record::{PassTarget, Recorder, ViewHandles};
 use super::view_pass::ViewPass;
@@ -210,6 +210,8 @@ pub(super) struct SplitViews<'a> {
     pub(super) slots: &'a [usize],
     pub(super) rects: &'a [(f32, f32, f32, f32)],
     pub(super) settings: &'a frame::ViewSettings<'a>,
+    /// The frame's plan, whose `views[i]` view `i` follows.
+    pub(super) plan: &'a FramePlan,
 }
 
 impl SplitViews<'_> {
@@ -226,9 +228,8 @@ type Prepared<'a> = (wgpu::CommandEncoder, ViewPass, ViewHandles<'a>);
 /// One view recorded: its commands and what its scene pass drew.
 type Recorded = (Closed, SceneStats);
 
-/// What a prepared view still owes its submission: the later view's log of writes, and the
-/// view's frame plan, followed up to its scene pass.
-type Owed = (Option<Log>, FramePlan);
+/// What a prepared view still owes its submission: a later view's log of writes.
+type Owed = Option<Log>;
 
 impl Scene {
     /// Which [`Recording`] a split records with.
@@ -257,6 +258,7 @@ impl Scene {
             slots,
             rects,
             settings,
+            plan,
         } = split;
         let stamps = timestamp_clones(view_timers, slots.len());
         let mut views = Views::begin(self, view_timers, folded);
@@ -278,7 +280,7 @@ impl Scene {
                 gpu,
                 race,
                 (index, slot, rect),
-                settings,
+                (settings, plan.view(index)),
                 &stamps[index],
             );
             prepared.push(view_prepared);
@@ -315,6 +317,7 @@ impl Scene {
             slots,
             rects,
             settings,
+            plan,
         } = split;
         // The recorder names the caustic frame by the animation clock, which a view's prepare
         // sets; this frame's, not the last one's, is what the first view's recording reads.
@@ -349,7 +352,7 @@ impl Scene {
                     gpu,
                     race,
                     (index, slot, rect),
-                    settings,
+                    (settings, plan.view(index)),
                     &stamps[index],
                 );
                 let mine = if index < last {
@@ -397,7 +400,7 @@ impl Scene {
         split: SplitViews<'_>,
         index: usize,
         (commands, drawn): Recorded,
-        (log, plan): Owed,
+        log: Owed,
     ) -> SceneStats {
         let race = split.race;
         let (index, slot, _) = split.view(index);
@@ -424,12 +427,11 @@ impl Scene {
                 view: gpu.view,
             },
             race,
-            &plan,
+            split.plan.view(index),
             (oag_display::display::MotionBlur::Off, Mat4::IDENTITY),
             None,
             None,
         );
-        plan.finish();
         let timed = match views.view_timers.get_mut(index).and_then(Option::as_mut) {
             Some(timer) => {
                 timer.resolve(&mut post);
@@ -582,11 +584,15 @@ impl<'f> Views<'f> {
         gpu: Gpu<'a>,
         race: &'a Race,
         (index, slot, rect): (usize, usize, (f32, f32, f32, f32)),
-        settings: &frame::ViewSettings<'_>,
+        (settings, steps): (&frame::ViewSettings<'_>, &Steps),
         stamp: &'a Stamp,
     ) -> (Prepared<'a>, Owed) {
         scene.enter_view(race, index, slot);
-        let plan = scene.plan_view(race, rect, settings, oag_display::display::MotionBlur::Off);
+        debug_assert_eq!(
+            steps.main_view().viewport,
+            rect,
+            "view {index} of the frame plan"
+        );
         let mut encoder = gpu
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -621,11 +627,11 @@ impl<'f> Views<'f> {
                 timestamps,
             },
             race,
-            &plan,
+            steps,
             settings,
         );
         // Recorded later, by `record_one`, into this encoder after the passes above.
-        plan.runs(PassKind::View);
+        steps.runs(PassKind::View);
         let (back, log) = uploads.into_parts();
         self.staging = back;
         // The first view's shadow maps and advert cards, closed now: they finish while the
@@ -639,7 +645,7 @@ impl<'f> Views<'f> {
             let passes = std::mem::replace(&mut encoder, next);
             self.frame_passes = Some(oag_gpu::split_finish::close(passes));
         }
-        ((encoder, pass.0, pass.1), (log, plan))
+        ((encoder, pass.0, pass.1), log)
     }
 
     fn end(self, scene: &Scene) {

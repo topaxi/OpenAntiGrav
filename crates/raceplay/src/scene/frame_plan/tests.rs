@@ -13,6 +13,7 @@ fn mirrored(eye_y: f32) -> FrameFacts {
         }),
         probes: false,
         post: Some(PostChain::Hd),
+        bloom_under_hud: false,
         motion_blur: false,
         view: Mat4::from_translation(Vec3::new(0.0, -eye_y, 0.0)),
         projection: Mat4::from_scale(Vec3::new(0.97, 1.73, -1.0)),
@@ -21,15 +22,67 @@ fn mirrored(eye_y: f32) -> FrameFacts {
     }
 }
 
+/// A split's view `index` of `views`, on HD's circuit with the sea.
+fn split_view(index: usize) -> FrameFacts {
+    FrameFacts {
+        layer: if index == 0 {
+            Layer::First
+        } else {
+            Layer::Next
+        },
+        frame_work: index == 0,
+        viewport: (0.0, 360.0 * index as f32, 1280.0, 360.0),
+        ..mirrored(20.0 + index as f32)
+    }
+}
+
+/// A two-view split whose views and frame agree on the chain, as `Scene::frame_facts` reads it.
+fn split(post: Option<PostChain>, bloom: bool, bloom_on: bool) -> FramePlan {
+    let view = |index| FrameFacts {
+        post: post.or((bloom && bloom_on).then_some(PostChain::Bloom)),
+        ..split_view(index)
+    };
+    plan_split(
+        &[view(0), view(1)],
+        SplitFacts {
+            frame_work: true,
+            post,
+            bloom,
+            bloom_on,
+            bloom_under_hud: false,
+            motion_blur: true,
+        },
+    )
+}
+
 fn kinds(plan: &FramePlan) -> Vec<PassKind> {
-    plan.passes.iter().map(Pass::kind).collect()
+    plan.passes().map(Pass::kind).collect()
+}
+
+fn steps(steps: &Steps) -> Vec<PassKind> {
+    steps.passes.iter().map(Pass::kind).collect()
+}
+
+fn main_view(plan: &FramePlan) -> &ViewPlan {
+    plan.view(0).main_view()
+}
+
+/// Whether every target a pass reads was written by an earlier pass of the plan, naming the
+/// first that was not.
+fn first_unwritten_read(plan: &FramePlan) -> Option<(usize, PassKind, TargetId)> {
+    let passes: Vec<&Pass> = plan.passes().collect();
+    passes.iter().enumerate().find_map(|(at, pass)| {
+        pass.reads()
+            .into_iter()
+            .find(|target| !passes[..at].iter().any(|p| p.writes().contains(target)))
+            .map(|target| (at, pass.kind(), target))
+    })
 }
 
 /// Where the first pass whose view writes `target` is, and where the first whose view reads it.
 fn written_then_read(plan: &FramePlan, target: TargetId) -> (usize, usize) {
     let views = || {
-        plan.passes
-            .iter()
+        plan.passes()
             .enumerate()
             .filter_map(|(at, pass)| Some((at, pass.view()?)))
     };
@@ -63,20 +116,29 @@ fn a_planar_reflection_is_written_before_the_view_that_reads_it() {
         kinds(&plan)
     );
     assert_eq!(
-        plan.passes[read].view().map(|v| v.role),
+        plan.passes()
+            .nth(read)
+            .expect("a pass")
+            .view()
+            .map(|v| v.role),
         Some(ViewRole::Main)
     );
-    let mirror = plan.passes[written].view().expect("a view");
+    let mirror = plan
+        .passes()
+        .nth(written)
+        .expect("a pass")
+        .view()
+        .expect("a view");
     assert_eq!(mirror.role, ViewRole::Reflection { drawn: true });
     // The mirror's camera is the main one reflected in `y' = h - y`, and its projection is
     // flipped in clip `x`, as `behind_glass` draws it.
     assert_eq!(
         mirror.view,
-        plan.main_view().view * Mirror::DEFAULT.matrix()
+        main_view(&plan).view * Mirror::DEFAULT.matrix()
     );
     assert_eq!(
         mirror.projection,
-        behind_glass::flip_x() * plan.main_view().projection
+        behind_glass::flip_x() * main_view(&plan).projection
     );
     let (width, height) = behind_glass::REFLECTION_SIZE;
     assert_eq!(mirror.viewport, (0.0, 0.0, width as f32, height as f32));
@@ -89,7 +151,11 @@ fn below_the_water_the_reflection_still_clears_before_the_view() {
     let (written, read) = written_then_read(&plan, TargetId::Reflection);
     assert!(written < read, "{:?}", kinds(&plan));
     assert_eq!(
-        plan.passes[written].view().map(|v| v.role),
+        plan.passes()
+            .nth(written)
+            .expect("a pass")
+            .view()
+            .map(|v| v.role),
         Some(ViewRole::Reflection { drawn: false })
     );
 }
@@ -104,11 +170,16 @@ fn the_tunnel_glass_is_drawn_narrowed_before_the_view() {
     });
     let (written, read) = written_then_read(&plan, TargetId::BehindGlass);
     assert!(written < read, "{:?}", kinds(&plan));
-    let glass = plan.passes[written].view().expect("a view");
-    assert_eq!(glass.view, plan.main_view().view);
+    let glass = plan
+        .passes()
+        .nth(written)
+        .expect("a pass")
+        .view()
+        .expect("a view");
+    assert_eq!(glass.view, main_view(&plan).view);
     assert_eq!(
         glass.projection,
-        behind_glass::view_projection(plan.main_view().projection)
+        behind_glass::view_projection(main_view(&plan).projection)
     );
 }
 
@@ -140,34 +211,150 @@ fn a_whole_picture_runs_every_pass_in_the_encoding_order() {
     );
     // The scene draws into the caller's colour under the PSP bloom, into the linear target
     // under HD's chain.
-    assert!(plan.main_view().writes.contains(&TargetId::Scene));
+    assert!(main_view(&plan).writes.contains(&TargetId::Scene));
     let hd = plan_frame(&mirrored(20.0));
-    assert!(hd.main_view().writes.contains(&TargetId::SceneLinear));
+    assert!(main_view(&hd).writes.contains(&TargetId::SceneLinear));
 }
 
 #[test]
 fn a_later_split_view_redraws_only_its_own_shadow_map_and_runs_no_chain() {
-    let plan = plan_frame(&FrameFacts {
-        layer: Layer::Next,
-        frame_work: false,
-        mapped_shadows: true,
-        ..mirrored(20.0)
-    });
+    let plan = plan_split(
+        &[
+            split_view(0),
+            FrameFacts {
+                mapped_shadows: true,
+                ..split_view(1)
+            },
+        ],
+        SplitFacts {
+            frame_work: true,
+            post: Some(PostChain::Hd),
+            bloom: false,
+            bloom_on: false,
+            bloom_under_hud: false,
+            motion_blur: false,
+        },
+    );
     assert_eq!(
-        kinds(&plan),
+        steps(plan.view(1)),
         [
             PassKind::ShadowMaps,
             PassKind::Glass,
             PassKind::View,
             PassKind::OverScene,
             PassKind::BoostZoom,
-            PassKind::Hud,
         ]
     );
-    assert_eq!(plan.passes[0], Pass::ShadowMaps { mapped_only: true });
+    assert_eq!(
+        plan.view(1).passes[0],
+        Pass::ShadowMaps { mapped_only: true }
+    );
     // It reads the maps and cards the first view drew.
     for target in [TargetId::ShadowMaps, TargetId::AdvertCards] {
-        assert!(plan.main_view().reads.contains(&target), "{target:?}");
+        assert!(
+            plan.view(1).main_view().reads.contains(&target),
+            "{target:?}"
+        );
+    }
+}
+
+#[test]
+fn a_later_split_view_reads_only_what_an_earlier_pass_of_the_frame_wrote() {
+    for (post, bloom) in [
+        (Some(PostChain::Hd), false),
+        (Some(PostChain::Omega), false),
+        (Some(PostChain::Wo), false),
+        (None, true),
+        (None, false),
+    ] {
+        let plan = split(post, bloom, true);
+        assert_eq!(first_unwritten_read(&plan), None, "{:?}", kinds(&plan));
+    }
+    // The second view reads the shadow maps and advert cards only the first view draws.
+    let plan = split(Some(PostChain::Hd), false, true);
+    assert!(!steps(plan.view(1)).contains(&PassKind::AdvertCards));
+    let passes: Vec<PassKind> = kinds(&plan);
+    let second_view = passes
+        .iter()
+        .rposition(|kind| *kind == PassKind::View)
+        .expect("two views");
+    let cards = passes
+        .iter()
+        .position(|kind| *kind == PassKind::AdvertCards)
+        .expect("the first view draws the cards");
+    assert!(cards < second_view, "{passes:?}");
+}
+
+#[test]
+fn a_split_runs_its_chains_bloom_and_blur_after_its_last_view() {
+    let plan = split(Some(PostChain::Hd), true, true);
+    assert_eq!(
+        steps(&plan.after),
+        [
+            PassKind::SplitPost,
+            PassKind::SplitBloom,
+            PassKind::SplitBlur,
+            PassKind::Hud,
+            PassKind::BloomComposite,
+        ]
+    );
+    assert_eq!(steps(&plan.before), [PassKind::PortalView]);
+    for index in 0..2 {
+        let view = steps(plan.view(index));
+        for kind in [PassKind::Post, PassKind::MotionBlur, PassKind::PhotoFx] {
+            assert!(!view.contains(&kind), "view {index}: {view:?}");
+        }
+        assert_eq!(
+            plan.view(index).main_view().viewport,
+            split_view(index).viewport
+        );
+    }
+    // Each view under its own camera.
+    assert_ne!(plan.view(0).main_view().view, plan.view(1).main_view().view);
+}
+
+#[test]
+fn a_split_with_its_bloom_off_still_clears_its_lanes_and_composites_none() {
+    let plan = split(None, true, false);
+    assert!(plan.declares_its_targets());
+    assert!(steps(&plan.after).contains(&PassKind::SplitBloom));
+    assert!(!steps(&plan.after).contains(&PassKind::BloomComposite));
+}
+
+#[test]
+fn a_window_after_the_first_reuses_the_frames_work() {
+    let plan = plan_split(
+        &[split_view(1)],
+        SplitFacts {
+            frame_work: false,
+            post: None,
+            bloom: false,
+            bloom_on: false,
+            bloom_under_hud: false,
+            motion_blur: false,
+        },
+    );
+    assert!(plan.before.passes.is_empty());
+    assert!(!steps(plan.view(0)).contains(&PassKind::ShadowMaps));
+    assert!(!steps(plan.view(0)).contains(&PassKind::AdvertCards));
+}
+
+#[test]
+fn a_whole_picture_reads_only_what_an_earlier_pass_wrote() {
+    for post in [
+        Some(PostChain::Hd),
+        Some(PostChain::Omega),
+        Some(PostChain::Wo),
+        Some(PostChain::Bloom),
+        None,
+    ] {
+        let plan = plan_frame(&FrameFacts {
+            post,
+            probes: true,
+            motion_blur: true,
+            ..mirrored(20.0)
+        });
+        assert_eq!(first_unwritten_read(&plan), None, "{:?}", kinds(&plan));
     }
 }
 
@@ -180,24 +367,25 @@ fn a_portal_view_ends_at_its_scene_pass() {
     });
     assert_eq!(kinds(&plan).last(), Some(&PassKind::View));
     assert!(!kinds(&plan).contains(&PassKind::PortalView));
-    assert!(plan.main_view().writes.contains(&TargetId::Portal));
+    assert!(main_view(&plan).writes.contains(&TargetId::Portal));
 }
 
 #[test]
 fn the_recorder_follows_the_plan_and_skips_what_it_does_not_hold() {
     let plan = plan_frame(&mirrored(20.0));
-    assert!(plan.runs(PassKind::PortalView));
-    assert!(plan.runs(PassKind::ShadowMaps));
-    assert!(plan.runs(PassKind::AdvertCards));
-    assert!(plan.runs(PassKind::Glass));
+    assert!(plan.before.runs(PassKind::PortalView));
+    let view = plan.view(0);
+    assert!(view.runs(PassKind::ShadowMaps));
+    assert!(view.runs(PassKind::AdvertCards));
+    assert!(view.runs(PassKind::Glass));
     // No probes on this circuit: the site encodes nothing.
-    assert!(!plan.runs(PassKind::ProbeBlend));
-    assert!(plan.runs(PassKind::View));
-    assert!(plan.runs(PassKind::OverScene));
-    assert!(plan.runs(PassKind::Post));
-    assert!(plan.runs(PassKind::BoostZoom));
-    assert!(!plan.runs(PassKind::MotionBlur));
-    assert!(plan.runs(PassKind::PhotoFx));
+    assert!(!view.runs(PassKind::ProbeBlend));
+    assert!(view.runs(PassKind::View));
+    assert!(view.runs(PassKind::OverScene));
+    assert!(view.runs(PassKind::Post));
+    assert!(view.runs(PassKind::BoostZoom));
+    assert!(!view.runs(PassKind::MotionBlur));
+    assert!(view.runs(PassKind::PhotoFx));
     plan.finish();
 }
 
@@ -206,7 +394,7 @@ fn the_recorder_follows_the_plan_and_skips_what_it_does_not_hold() {
 #[should_panic(expected = "asked for before")]
 fn a_site_out_of_the_plans_order_fails() {
     let plan = plan_frame(&mirrored(20.0));
-    plan.runs(PassKind::View);
+    plan.view(0).runs(PassKind::View);
 }
 
 #[test]
@@ -214,6 +402,25 @@ fn a_site_out_of_the_plans_order_fails() {
 #[should_panic(expected = "never encoded")]
 fn a_planned_pass_no_site_took_fails() {
     let plan = plan_frame(&mirrored(20.0));
-    plan.runs(PassKind::PortalView);
+    plan.before.runs(PassKind::PortalView);
     plan.finish();
+}
+
+#[test]
+fn pures_bloom_composite_lands_before_the_hud_and_pulses_over_it() {
+    let plan = |bloom_under_hud| {
+        plan_frame(&FrameFacts {
+            post: Some(PostChain::Bloom),
+            bloom_under_hud,
+            ..mirrored(20.0)
+        })
+    };
+    assert_eq!(
+        steps(&plan(true).after),
+        [PassKind::BloomComposite, PassKind::Hud]
+    );
+    assert_eq!(
+        steps(&plan(false).after),
+        [PassKind::Hud, PassKind::BloomComposite]
+    );
 }

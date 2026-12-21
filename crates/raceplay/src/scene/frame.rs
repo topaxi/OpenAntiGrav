@@ -7,7 +7,7 @@
 
 use super::super::*;
 use super::Scene;
-use super::frame_plan::{FramePlan, Pass, PassKind, PostChain, ViewRole};
+use super::frame_plan::{Pass, PassKind, PostChain, Steps, ViewRole};
 use super::lens_flare::OverScene;
 use super::motion::MotionState;
 use super::plan::{Live, ViewFacts, plan_draws};
@@ -116,6 +116,33 @@ impl Scene {
         settings: ViewSettings<'_>,
         effects: WindowEffects<'_>,
     ) -> SceneStats {
+        let plan = self.plan_view(race, viewport, &settings, effects.motion_blur);
+        // A view of a split asks before its first view (`Scene::render_slots`).
+        if plan.before.runs(PassKind::PortalView) {
+            let drawn = [(race.view.viewed_slot(&race.core), viewport)];
+            self.draw_portal_view(
+                recording.gpu.device,
+                recording.gpu.queue,
+                race,
+                &drawn,
+                &settings,
+            );
+        }
+        let stats = self.render_steps(recording, race, plan.view(0), settings, effects);
+        plan.finish();
+        stats
+    }
+
+    /// One view's passes, as `steps` hold them: [`Scene::render`]'s view, or a split view's
+    /// (`Scene::render_slots`). Recorded into the recording's encoder.
+    pub(super) fn render_steps(
+        &self,
+        recording: Encoding<'_>,
+        race: &Race,
+        steps: &Steps,
+        settings: ViewSettings<'_>,
+        effects: WindowEffects<'_>,
+    ) -> SceneStats {
         let Encoding { gpu, encoder } = recording;
         let Gpu {
             device,
@@ -130,12 +157,6 @@ impl Scene {
             ..
         } = effects;
         let camera_jitter = settings.camera_jitter;
-        let plan = self.plan_view(race, viewport, &settings, motion_blur);
-        // A view of a split asks before its first view (`Scene::render_slots`).
-        if plan.runs(PassKind::PortalView) {
-            let drawn = [(race.view.viewed_slot(&race.core), viewport)];
-            self.draw_portal_view(device, queue, race, &drawn, &settings);
-        }
         // Every drawable's matrices of this view are staged here and written once, in runs,
         // before the scene pass (`UniformBlocks`); anything else goes through to the queue.
         // Before anything draws: whether this frame has a reader of the velocity buffer
@@ -152,7 +173,7 @@ impl Scene {
             encoder,
             PassTarget { view, timestamps },
             race,
-            &plan,
+            steps,
             &settings,
         );
         // The passes so far (shadow maps, sun occlusion, adverts) are finished on another
@@ -160,7 +181,7 @@ impl Scene {
         // when the frame loop opened a split frame (`oag_gpu::split_finish`).
         oag_gpu::split_finish::split(device, encoder);
         let mut stats = SceneStats::default();
-        if plan.runs(PassKind::View) {
+        if steps.runs(PassKind::View) {
             stats = self.recorder().record(&pass, &handles, encoder);
         }
         oag_gpu::split_finish::split(device, encoder);
@@ -175,12 +196,11 @@ impl Scene {
                 view,
             },
             race,
-            &plan,
+            steps,
             (motion_blur, blur_lens),
             blur_timestamps,
             hd_bloom_timestamps,
         );
-        plan.finish();
         stats.hd_bloom_encoded |= hd_bloom_encoded;
         stats.blur_encoded = blur_encoded;
         oag_gpu::perfprobe::mark("post-chain");
@@ -196,7 +216,7 @@ impl Scene {
         &self,
         over: &mut OverScene<'_>,
         race: &Race,
-        plan: &FramePlan,
+        plan: &Steps,
         (motion_blur, blur_lens): (oag_display::display::MotionBlur, Mat4),
         blur_timestamps: Option<oag_post::motion_blur::ChainTimestamps<'_>>,
         hd_bloom_timestamps: Option<oag_post::hd_bloom::ChainTimestamps<'_>>,
@@ -354,7 +374,7 @@ impl Scene {
         encoder: &mut wgpu::CommandEncoder,
         PassTarget { view, timestamps }: PassTarget<'a>,
         race: &'a Race,
-        plan: &FramePlan,
+        plan: &Steps,
         settings: &ViewSettings<'_>,
     ) -> (ViewPass, ViewHandles<'a>) {
         let ViewSettings {
@@ -376,6 +396,12 @@ impl Scene {
         let queue = uploads;
         // The view's own camera and rectangle, from its entry in the frame's plan.
         let main = plan.main_view();
+        // A split's views are planned before the first is drawn (`Scene::plan_split_frame`):
+        // the camera the plan holds is the one this view draws with.
+        debug_assert!(
+            main.view == race.view.view(&race.core),
+            "the frame plan's camera is not this view's",
+        );
         let viewport = main.viewport;
         let aspect = portal.map_or(self.view_aspect(viewport.2, viewport.3), |p| p.aspect);
         let projection = main.projection;

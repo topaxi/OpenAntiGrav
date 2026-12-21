@@ -249,11 +249,11 @@ impl Scene {
                 timestamps: None,
             },
             race,
-            &plan,
+            plan.view(0),
             &pass_settings,
         );
         let view_pass = view_pass.without_view_surfaces();
-        if plan.runs(super::frame_plan::PassKind::View) {
+        if plan.view(0).runs(super::frame_plan::PassKind::View) {
             self.recorder()
                 .into_attachments(&target.attachments)
                 .record(&view_pass, &handles, &mut encoder);
