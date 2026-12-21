@@ -294,8 +294,9 @@ reused as barriers finish. Confidence 82.
 "A second look, with the state read from memory"): the player's barrier sits 5.15 to 5.19 units
 behind the craft and follows it until its age reaches 0.5 s, then stays; a hit took exactly 40
 energy, 1020 bar and no zone, with a 1.0 s slow on held throttle. Boost, absorb (seen once),
-count-down, the win's live-target condition and death read as the table above; a shielded pass
-was not seen. Confidence 90.
+count-down, the win's live-target condition and death read as the table above. A shielded pass was
+seen later the same day ("A third look" there): the barrier stays and nothing is charged; its `0x20` flag
+was not observed, and slot `+0x21c` stays 5.0 while the HUD timer runs down. Confidence 90.
 
 **Placement** (`LightBarrier_Place`, `0x0013e450`): serial `+0x70` from a global
 counter, owner `+0x4c`, age `+0xc8 = 0`, flags `|= 9` (alive and armed), position

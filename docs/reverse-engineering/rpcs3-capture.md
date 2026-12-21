@@ -1614,6 +1614,48 @@ and `serve`'s default boot limit is 240 s: pass `--timeout 540`. A `grab_with_cl
 `record_clock` (one clock for the start of the movie). Two processes writing one frame name leave
 PNGs that fail their CRC: check before indexing them (six grabs of one race were discarded).
 
+### A third look: the gantry boards and a shielded pass (2026-12-21, `zone-battle-capture-3`)
+
+Talon's Junction, `hd-fury` profile (1920x1080, scale 100), private empty savedata, AI Novice; the player flew a `Feisar_n1`.
+Frames 43 to 62, films, `clock.json` sidecars and four pass CSVs are in `data/reference/hd-zone-battle/`.
+Falsifiers were written before the first boot.
+
+**Shielded pass.** The bar is written to 2000, energy to 80, Circle absorbs (energy 100, bar 0, slot `+0x200` shield bit `0x10`), the two
+values are written again, and the craft is placed 40 units behind a live AI barrier (owner 0, not the player's index 7) at 150 units/s
+with cross held. Read through the pool at `*(*(S+0x3e4)+0x14)` (`S` as above) without pausing.
+
+| Run | Closest sample | Energy | Bar | Zone | Barrier flags `+0x40` |
+| --- | ---: | --- | --- | --- | --- |
+| shielded 1 / 2 | 0.44 / 1.43 units | 80 to 80 | 2000 to 2000 | only the passive count | `0x9` on every sample, entry stays |
+| unshielded 1 / 2 | 3.20 / 1.44 units | 80 to 40 | 2000 to 980 | only the passive count | `0x9` to `0x89`, entry leaves the pool |
+
+**Verdict: the barrier stays and costs nothing (confirmed, two passes, two controls, one boot, confidence 90).** The flag `0x20` the
+disassembly reads on a shielded pass was never observed (samples are ~30 ms apart, so a flag cleared within a frame would be missed).
+Slot `+0x21c` read 5.0 on every sample while the HUD timer counted down (4.6, 4.4, 4.1), so it is not the countdown.
+Speed: the unshielded runs fall to 83 and, later, 80 units/s (the 1.0 s slow); shielded run 2 decays smoothly from 139 to 126 over the
+second after contact. Shielded run 1 has a sharp dip 0.9 s after contact with energy unchanged, cause unread (a wall is one reading).
+
+**Gantry boards.** Method: a 30 fps x11grab film, a 12 Hz poll of the race phase (`manager+0x1970`, 1 countdown, 2 racing) and the frame
+clock (`*0x00936fd4+0xc4`, seconds of game time, which runs as slow as 0.4x wall time here), and the craft's pose held on the grid after
+GO (Zone and Zone Battle craft drive themselves). The countdown reads 3.00 game s in every take. The HUD's own Zone widget draws over the
+board after GO, so the clean takes stub `Hud_PrepareDraw` (`0x00084e08`: `li r3,0; blr`) with a lane `patch.yml`, as in
+"Patching a call out". The release is the first HUD frame in the HUD takes.
+
+| Reading | Zone (mode 6) | Zone Battle (mode 13) | Confidence |
+| --- | --- | --- | ---: |
+| First board piece, ticks before release | **178** (one HUD-anchored take; a second, anchored on the poll, gives 182 to 194) | **139 to 145** (two HUD-anchored takes, one poll-anchored: 139) | 75 / 85 |
+| Board whole | 0 to 16 ticks before release | chevrons and side triangles animate through the countdown | 70 |
+| After GO | **the loop icon is held, no fade**, watched 20 game s; side triangles flash about every 88 ticks | **the chevrons stay**, side triangles keep flashing, watched 14 game s with the craft held | 80 (period 70, one take) |
+| Design | loop outline with a ship icon at the top | three chevrons between side triangles, its own board | 95 |
+
+Zone's 210-tick reading (an earlier thread) is **contradicted**; the measured onset is the countdown's own length (180).
+The loop's pixels read about `(98,148,157)` on a `(0,29,35)` face (frame 62, one still).
+Neither board is the circuit's 3-2-1-GO strip, and neither shows digits.
+
+**Traps.** `ZONE TARGET` and `RACE TYPE` survive a quit but not a reboot. The pause menu's cursor wraps: Restart Race is `up up`,
+Quit Race is `up`. `grab_with_clock`'s first world-clock read scans memory for about 20 s; a poll thread sharing the serve socket with a
+pose-hold loop starves, so keep both light.
+
 ## The HD capture profile: 1920x1080 at scale 100, and no native overlays (2026-10-21, `hd-capture-profile`)
 
 **Resolution.** `scripts/compare-environment.toml`'s `hd-fury` is now `Resolution 1920x1080`, `Resolution Scale 100` (it was 1280x720 at 150). The

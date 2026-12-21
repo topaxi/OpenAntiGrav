@@ -46,7 +46,8 @@ and the Racebox `ZONE TARGET` row.
 - Touch controls carry no BOOST or ABSORB button.
 - 2048's Zone pad and Turbo posts (`ZONE_Pads`, `ZONE_Land`) are gated on `Mode::Zone` in
   `load/audio.rs`; whether mode 13 posts them on 2048 is unread.
-- The HD gantry boards for Zone Battle: `hd-gantry-zone-battle-detonator-boards-are-not-wired.md`.
+- The HD gantry board for Zone Battle (measured: three chevrons, side triangles, stays after GO; ready to wire):
+  `hd-gantry-zone-battle-detonator-boards-are-not-wired.md`.
 
 **Checked live 2026-12-21** (`zone-battle-capture-2`, `rpcs3-capture.md`, "A second
 look, with the state read from memory"): absorb, partial boost (`frac^2 * 8`), barrier
@@ -62,7 +63,6 @@ its pool slot about 1 s.
 - The global `0x009389b4` that gates the human barrier-hit bar loss.
 - `Zone_UpdateCraftClass` (`0x0006c600`) is Zone Battle's spend function. Rename it together
   with `crates/title/src/race/announcer.rs` and the five docs that cite it.
-- A shielded craft passing a barrier (the law says it stays): not seen live.
 
 ## Next Steps
 
@@ -72,5 +72,5 @@ its pool slot about 1 s.
 2. **Look lane.** The glow's gain and the other HUD `<ImageModel>`s (rays, trigger hex, boost
    icon) on the same drawer; then the hull and the shield material.
 3. **End board.** ZONE and PERFECT columns off `ZoneBattle::racers`.
-4. **Capture (cheap).** A shielded pass through a barrier (absorb, then drive into
-   one within 5 s).
+4. **Gantry board (ready to wire).** See the HD gantry thread. A shielded pass was measured
+   2026-12-21 (`rpcs3-capture.md`, "A third look"): the law holds, the barrier stays, nothing charged.
