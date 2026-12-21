@@ -133,7 +133,8 @@ fn arenas_plain_scrolls_move_v_by_the_authored_speed() {
     let Some((model, report)) = build("arena") else {
         return;
     };
-    assert_eq!(report.scrolling_materials, 2, "{}", report.describe());
+    // The two `speed_multipliaer` materials and the start-grid laser's vertex clock.
+    assert_eq!(report.scrolling_materials, 3, "{}", report.describe());
     let scrolling: Vec<_> = first_vertices(&model)
         .filter(|(_, v)| v.anim != 0)
         .collect();
@@ -145,8 +146,10 @@ fn arenas_plain_scrolls_move_v_by_the_authored_speed() {
         assert_eq!(at_zero.transform[slot], [1.0, 1.0, 0.0, 0.0]);
         let moved = at_one.transform[slot];
         assert_eq!(&moved[..3], &[1.0, 1.0, 0.0]);
-        // `speed_multipliaer` is 0.3 on both of arena's scrolling materials.
-        assert!((moved[3] - 0.3).abs() < 1e-5, "{moved:?}");
+        // `speed_multipliaer` is 0.3 on both of arena's scrolling materials; the laser adds
+        // `time` itself, which wraps to 0 after a whole second.
+        let authored = (moved[3] - 0.3).abs() < 1e-5;
+        assert!(authored || moved[3].abs() < 1e-5, "{moved:?}");
     }
 }
 
@@ -157,7 +160,8 @@ fn altima_scrolls_its_plain_materials_and_draws_the_rest_still() {
         return;
     };
     assert_eq!(report.glow_layers, 0, "{}", report.describe());
-    assert_eq!(report.scrolling_materials, 12, "{}", report.describe());
+    // Twelve `speed_multipliaer` materials and five vertex clocks (`glow::vertex_clock`).
+    assert_eq!(report.scrolling_materials, 17, "{}", report.describe());
     // The vertex-red blend's entry, the track surface's unit-tint emissive add and the weapon
     // pads' bars (`psp2::emissive_add`), the canopies' scalar picture add, the etched glass floor's
     // tinted unlit picture and the screens' cell overlay are the entries Altima carries: none is a
