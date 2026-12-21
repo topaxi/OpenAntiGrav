@@ -520,6 +520,9 @@ pub struct Chain {
     sized: Sized,
     /// Each split seat's adaptation, built when a split first draws it. See `lanes.rs`.
     seats: crate::seat_lanes::SeatLanes<Lane>,
+    /// The right stereo eye's adaptation, built when stereo first draws it
+    /// ([`Self::run_eye`]); the left eye's is the window's.
+    right_eye: std::cell::RefCell<Option<Lane>>,
     /// The luma every adaptation pass writes, in place of the lerp. See [`Self::pin_adapted`].
     pinned: Option<f32>,
     /// What the four uniform buffers last held, so a frame that moved nothing writes nothing.
@@ -683,6 +686,7 @@ impl Chain {
             sampler,
             sized,
             seats: crate::seat_lanes::SeatLanes::default(),
+            right_eye: std::cell::RefCell::new(None),
             pinned: None,
             written: std::cell::Cell::new(None),
             zoom,
@@ -766,6 +770,11 @@ impl Chain {
         // The window's adaptation is the picture's, not the targets': it is kept, so a
         // reallocation does not seed it again from one frame.
         let adaptation = self.sized.window.adaptation();
+        let right_eye = self
+            .right_eye
+            .get_mut()
+            .take()
+            .map(|lane| lane.adaptation());
         self.sized = Self::sized(
             device,
             &self.layout,
@@ -784,6 +793,15 @@ impl Chain {
         // levels.
         self.written.set(None);
         self.seats.clear();
+        *self.right_eye.get_mut() = right_eye.map(|kept| {
+            Lane::new(
+                device,
+                &self.layout,
+                &self.sampler,
+                &self.sized.inputs,
+                Some(kept),
+            )
+        });
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1001,15 +1019,46 @@ impl Chain {
             encoder,
             view,
             &self.sized.window,
-            Placement {
-                source: (0, 0),
-                dest: origin,
-                viewport,
-                reference: viewport,
-                reach: (1.0, 1.0),
-                load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-                zoom: true,
-            },
+            Placement::whole(origin, viewport),
+            timestamps,
+        );
+    }
+
+    /// [`Self::run`] for a stereo eye: the left eye adapts in the window's lane, the right
+    /// in one of its own, so each eye keeps its exposure from frame to frame and neither steps
+    /// the other's (ADR-0129 decision 2). Call it once per eye per frame, each with its own
+    /// submission, as [`Self::run_view`] is.
+    #[allow(clippy::too_many_arguments)]
+    pub fn run_eye(
+        &self,
+        queue: &dyn oag_gpu::writes::Writes,
+        device: &wgpu::Device,
+        encoder: &mut wgpu::CommandEncoder,
+        view: &wgpu::TextureView,
+        (origin, viewport): ((f32, f32), (u32, u32)),
+        right: bool,
+        timestamps: Option<ChainTimestamps<'_>>,
+    ) {
+        if !right {
+            self.run(queue, encoder, view, origin, viewport, timestamps);
+            return;
+        }
+        let mut lane = self.right_eye.borrow_mut();
+        let lane = lane.get_or_insert_with(|| {
+            Lane::new(
+                device,
+                &self.layout,
+                &self.sampler,
+                &self.sized.inputs,
+                None,
+            )
+        });
+        self.run_placed(
+            queue,
+            encoder,
+            view,
+            lane,
+            Placement::whole(origin, viewport),
             timestamps,
         );
     }
@@ -1284,6 +1333,22 @@ struct Placement {
     load: wgpu::LoadOp<wgpu::Color>,
     /// Whether the zoom streak draws. A split's views draw none.
     zoom: bool,
+}
+
+impl Placement {
+    /// A whole picture: its rectangle at `origin` of the frame, every bit the chain ever drew,
+    /// clearing the frame and drawing the zoom streak.
+    fn whole(origin: (f32, f32), viewport: (u32, u32)) -> Self {
+        Self {
+            source: (0, 0),
+            dest: origin,
+            viewport,
+            reference: viewport,
+            reach: (1.0, 1.0),
+            load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+            zoom: true,
+        }
+    }
 }
 
 /// One pass's bindings: its source, the adapted-luminance state, the blurred bloom, the

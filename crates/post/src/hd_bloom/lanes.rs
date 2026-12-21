@@ -315,6 +315,9 @@ impl Chain {
     /// luminance, as a chain's first frame does. For a scene that starts another race over.
     pub fn settle_again(&self) {
         self.sized.window.fresh.set(true);
+        if let Some(lane) = self.right_eye.borrow().as_ref() {
+            lane.fresh.set(true);
+        }
         self.retire_seats();
     }
 

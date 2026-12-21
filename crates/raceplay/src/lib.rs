@@ -368,6 +368,7 @@ mod split_gap;
 mod stage;
 mod stages;
 mod start;
+pub mod stereo;
 #[cfg(feature = "view")]
 mod taken_effects;
 mod takeoff_line;
