@@ -7,9 +7,11 @@
 //! the composition root (`session::devrun`) feeds it. **Chosen, not measured**: the
 //! placeholder devices, the script syntax and the line's fields.
 
+use oag_gameplay::PlayerInputs;
 use oag_gameplay::input::Button;
 use oag_input::lobby::Device;
 use oag_input::pad::KeyboardId;
+use oag_raceplay::Race;
 
 /// The first id a placeholder keyboard seat takes. Far above any id the platform hands out
 /// (a raw device index), so a real keyboard never meets a placeholder's seat.
@@ -253,7 +255,26 @@ pub struct Dev {
     /// shot depends on the ticks the script counted and not on how many a slow machine spent
     /// waiting.
     pub waiting: bool,
+    /// `--hash-at-tick`, `None` without it.
+    pub hash_stop: Option<hash_stop::HashStop>,
 }
+
+impl Dev {
+    /// The input a session steps its race with: the devices', unless `--hash-at-tick`
+    /// drives it off the command line.
+    pub(crate) fn race_inputs(&mut self, race: &Race, devices: &PlayerInputs) -> PlayerInputs {
+        self.hash_stop
+            .as_mut()
+            .map_or(*devices, |stop| stop.inputs(race))
+    }
+
+    /// Whether `--hash-at-tick` has ended the run on this race.
+    pub(crate) fn hash_stop_done(&self, race: &Race) -> bool {
+        self.hash_stop.as_ref().is_some_and(|stop| stop.done(race))
+    }
+}
+
+pub mod hash_stop;
 
 #[cfg(test)]
 mod tests;
