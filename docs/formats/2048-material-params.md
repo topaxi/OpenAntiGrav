@@ -134,8 +134,12 @@ and probes. Its 6,349 submeshes:
   colour** - see "The Zone surface" below. (The 2026-10-05 reading drew the material's static colour
   unlit, "chosen, not measured".)
 - **`zonefc07_cube_animation_1`'s 2,302 hidden nodes stay hidden.** Their
-  visibility is the skeleton's own, and the clip shows none of them; what shows
-  them in the original (the zone counter, the music) is not read.
+  visibility is the skeleton's own, and the clip shows none of them. Read
+  2026-12-21: nothing in the executable shows them either (the animator's
+  visibility pass, triggers and name flags read, confidence 80); the visible
+  ones take the stage's `Cube Animation Colour 1` gradient and emissive, with no
+  clock or music ([2048-animation.md](2048-animation.md), "A Zone race";
+  [zone-paint.md](../ghidra/functions/vita-2048-eu-v104/zone-paint.md), "The cube field's colour").
 
 Every 2048 material also declares `zoneGrowingPaletteScene`,
 `zoneGrowingPaletteTrack` and `zoneGrowingTexture` samplers and
