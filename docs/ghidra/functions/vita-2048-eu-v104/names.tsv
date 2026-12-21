@@ -784,3 +784,5 @@
 0x811d1398	function	Craft_DropPadCount	85	proto-hud.md
 0x810f7d68	function	TouchCampaignHD_ApplyEventStates	85	campaign-map-projection.md
 0x810f4bec	function	TouchCampaignFury_ApplyEventStates	85	campaign-map-projection.md
+0x810bca2a	function	CampaignCell_GetBestMedal	90	campaign-map-projection.md
+0x810bcc06	function	CampaignCell_GetBestMedalDifficulty	90	campaign-map-projection.md

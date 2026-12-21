@@ -571,9 +571,30 @@ these pictures where `canvasTexture.gxt` holds the 2048 flag and stopwatch. Fram
 cell. The mode word's numbers equal `Mode`'s ordinals (3, 4, 5, 6, 8, 9, 10); 0xd and 0xe were matched by the
 frames' chevrons and gauge against the Fury cells (confidence 80).
 
-**Medalled nodes** (read, **not wired**): a medal (`0x810bca2a` 0 to 2) paints the node white (`0xffffffff`)
-with a medal hex from the HD atlas (`0x8173273c..0x81732780`, indexed by the medal and `0x810bcc06`). No frame of
-one exists; ours keeps its green and yellow passed colours.
+**Medalled nodes** (confidence 90 for the law, decompiled; no frame of the original). `CampaignCell_GetBestMedal`
+(`0x810bca2a`) returns the cell's best medal (`0` gold, `1` silver, `2` bronze, `-1` none) and
+`CampaignCell_GetBestMedalDifficulty` (`0x810bcc06`) the rung it was earned at (`0` easy to `2` hard). Both read a
+72-byte per-cell record. The meaning of each is read off the personal-best panel (`FUN_8104de88`), which prints
+`IG_HUD_GOLD`/`SILVER`/`BRONZE` for the first and the difficulty names for the second, and picks a picture from a
+table indexed `difficulty * 3 + medal`. A medalled node is white (`0xffffffff`), raised, with the fill-4 ring, and
+its crop is one of nine on `canvasTextureHD.gxt` (`0x8173273c..0x81732780`, written by `0x81072a32`):
+
+| Medal | Easy | Medium | Hard |
+| --- | --- | --- | --- |
+| gold | (0.1157, 0.4390) | (0.3228, 0.3984) | (0.5303, 0.4390) |
+| silver | (0, 0.4780) | (0.2310, 0.4780) | (0.4150, 0.4780) |
+| bronze | (0.0234, 0.3589) | (0.2075, 0.3589) | (0.4385, 0.3589) |
+
+The art is a metal hexagon that is blank on easy, one ringed C on medium and three craft on hard, so the hex carries
+the difficulty, and no mode glyph is drawn under it. A medal wins over a locked grid. A live frame was tried and not
+taken (2026-12-21): patching the two getters in a running Vita3K crashed the guest in a SIGSEGV loop, and the
+maintainer's save shows no medal on the first grid. The crop and colour are pinned by
+`the_medal_crops_bake_their_metal_off_the_hd_atlas`, the save-to-node path by
+`a_saved_medal_paints_its_node_on_the_downloadable_map`.
+
+**Ours**: `oag_title::canvas_shape::TierMap::medals`, `boot::reveals2048::tier_medals` (the profile's `best_medal`
+and `best_difficulty`; a medal saved with no difficulty counts as the middle rung, chosen),
+`Frontend::set_tier_medals`.
 
 **The badge strip** on these pages shows the HD class emblem and the HD Feisar team emblem
 (`Icon_Ship_HD`, `Icon_Team_HD_Feisar`), on the Fury page too: the craft the campaign flies, not the page's

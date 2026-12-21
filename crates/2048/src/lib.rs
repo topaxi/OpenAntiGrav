@@ -1115,6 +1115,23 @@ const TIER_MAP: oag_title::canvas_shape::TierMap = oag_title::canvas_shape::Tier
         [0x3f54_a000, 0x3da4_0000],
     ],
     ring: 4,
+    medals: [
+        [
+            [0x3ded_0000, 0x3ee0_c000],
+            [0x3ea5_4000, 0x3ecc_0000],
+            [0x3f07_c000, 0x3ee0_c000],
+        ],
+        [
+            [0, 0x3ef4_c000],
+            [0x3e6c_8000, 0x3ef4_c000],
+            [0x3ed4_8000, 0x3ef4_c000],
+        ],
+        [
+            [0x3cc0_0000, 0x3eb7_c000],
+            [0x3e54_8000, 0x3eb7_c000],
+            [0x3ee0_8000, 0x3eb7_c000],
+        ],
+    ],
     emblems: [
         r"Data\FE\NewImages\Team_Logos\Icon_Team_HD_Feisar.gtf",
         r"Data\FE\NewImages\Team_Logos\Icon_Ship_HD.gtf",

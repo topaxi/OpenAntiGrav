@@ -74,7 +74,7 @@ use super::touch::{LABEL_SCALE, Launch};
 use super::*;
 use oag_2048::frontend::states as w2048;
 use oag_2048::race::TEAM_VARIANTS;
-use oag_title::canvas_shape::{self, CanvasShape, TierGlyph};
+use oag_title::canvas_shape::{self, CanvasShape, TierGlyph, TierMedal};
 
 /// The disc's own selection ring (`data/FE/Images/hex_select.gxt`), a thicker
 /// glow ring. No front-end widget names it, so `oag_game::boot::sprites::load`
@@ -305,6 +305,9 @@ pub struct CampaignMap {
     /// The events a run has been recorded on, by name: a speed lap's button takes its colour
     /// from that, see [`Frontend::set_recorded_events`].
     pub(super) recorded: std::collections::BTreeSet<String>,
+    /// The medals earned on downloadable campaign cells, by name: their nodes
+    /// paint white with the medal's hexagon (`0x810f7d68`).
+    pub(super) medals: std::collections::BTreeMap<String, TierMedal>,
     pub(super) selected: usize,
     /// Which map is on screen: the `GameModeChoice` tile that opened it, `None`
     /// for the single-player map. See [`super::campaign_tiers`].
@@ -667,6 +670,16 @@ impl Frontend {
     /// The events the profile holds a recorded run on. A reached speed lap is green with one and
     /// grey without, whatever it earned (`docs/ghidra/functions/vita-2048-eu-v104/campaign-map-projection.md`,
     /// "Speed laps once reached").
+    pub fn set_tier_medals(&mut self, medals: impl IntoIterator<Item = (String, TierMedal)>) {
+        self.campaign.medals = medals.into_iter().collect();
+    }
+
+    /// The medal a downloadable campaign's node paints, if it has one.
+    fn medal_of(&self, event: &MapEvent) -> Option<TierMedal> {
+        event.tier?;
+        self.campaign.medals.get(&event.name).copied()
+    }
+
     pub fn set_recorded_events(&mut self, names: impl IntoIterator<Item = String>) {
         self.campaign.recorded = names.into_iter().collect();
     }
@@ -1104,7 +1117,10 @@ impl Frontend {
         let first = CampaignMap::grid_cell(event);
         let (picture, (origin, size)) = match event.tier {
             Some(tier) => (
-                self.placed(&canvas_glyph::tier_name(tier.glyph))?,
+                self.placed(&match self.medal_of(event) {
+                    Some(medal) => canvas_glyph::medal_name(medal),
+                    None => canvas_glyph::tier_name(tier.glyph),
+                })?,
                 canvas_glyph::place(camera, &canvas_glyph::tier_shape([0.0; 2]), 0, first)?,
             ),
             None => {
@@ -1135,6 +1151,9 @@ impl Frontend {
     /// The colour of a raised tile: the state's, except a speed lap's, which the original takes
     /// from whether a lap time is recorded (`GameModeSpeedLapRace` `vtable+0x10`, `0x813ebb20`).
     fn reached_colour(&self, event: &MapEvent, state: ProgressState) -> [f32; 3] {
+        if self.medal_of(event).is_some() {
+            return [1.0; 3];
+        }
         if event.role == MapRole::SpeedLap {
             return if self.campaign.recorded.contains(&event.name) {
                 canvas_prism::colours::PASSED

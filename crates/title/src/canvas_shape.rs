@@ -128,6 +128,15 @@ impl TierGlyph {
     ];
 }
 
+/// The medal a node was earned with: its grade (`0` gold, `1` silver, `2`
+/// bronze, `0x810bca2a`) and the difficulty rung it was earned at (`0` easy to
+/// `2` hard, `0x810bcc06`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct TierMedal {
+    pub grade: u8,
+    pub rung: u8,
+}
+
 /// How a downloadable campaign's map paints its nodes. Every node is a raised
 /// [`HEXAGON`] in the state colour, with the ring cells of [`Self::ring`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -137,6 +146,9 @@ pub struct TierMap {
     pub glyphs: [[u32; 2]; 8],
     /// The ring fill every node's button takes.
     pub ring: u8,
+    /// The atlas crop of a medalled node's hexagon, `[grade][rung]` with grade
+    /// gold, silver, bronze and rung easy, medium, hard, as the `f32` bits.
+    pub medals: [[[u32; 2]; 3]; 3],
     /// The team and class emblems of the craft the campaign flies, as the map's
     /// badge strip shows them.
     pub emblems: [&'static str; 2],

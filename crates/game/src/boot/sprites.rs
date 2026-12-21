@@ -463,6 +463,23 @@ fn tier_glyph_pictures(
             )),
         }
     }
+    for (grade, rungs) in (0..).zip(add_on.tier_map.medals) {
+        for (rung, origin) in (0..).zip(rungs) {
+            let shape = canvas_glyph::tier_shape(origin.map(f32::from_bits));
+            let medal = oag_title::canvas_shape::TierMedal { grade, rung };
+            match canvas_glyph::bake(rgba, width, height, &shape, 0) {
+                Some(picture) => pictures.push(canvas_picture(
+                    &canvas_glyph::medal_name(medal),
+                    picture.size,
+                    picture.rgba,
+                )),
+                None => report.push(format!(
+                    "campaign node medal {medal:?}: the crop of {} is clear, so the node shows none",
+                    add_on.label_atlas
+                )),
+            }
+        }
+    }
     pictures
 }
 
