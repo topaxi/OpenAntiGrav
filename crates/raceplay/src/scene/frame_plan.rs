@@ -10,7 +10,7 @@
 //! **An entry is a pass site, not one GPU pass.** The shadow entry encodes the map and the sun
 //! occlusion, each with as many passes as there are casters; the post entry is a whole chain.
 //! What a site draws inside its entry stays its own decision (a hull out of view gets no
-//! occlusion pass), as it was before the plan.
+//! occlusion pass).
 //!
 //! **One plan is one view's frame.** A whole picture ([`Layer::Whole`], [`Layer::Window`]) is one
 //! view, so its plan is the frame. A split's views each have a plan of their own passes; the
@@ -226,8 +226,9 @@ pub(super) struct FramePlan {
     next: std::cell::Cell<usize>,
 }
 
-/// The plan of one view's frame. The order is the encoding order every title had before the
-/// plan, and each `reads` names only targets an earlier pass `writes`.
+/// The plan of one view's frame, in the order its passes are encoded: what a pass reads is
+/// written ahead of it (the glass and mirror before the view, the view before its post chain),
+/// and each `reads` names only targets an earlier pass `writes`.
 pub(super) fn plan_frame(facts: &FrameFacts) -> FramePlan {
     let whole = matches!(facts.layer, Layer::Whole | Layer::Window) && !facts.portal;
     let mut passes = Vec::with_capacity(12);
