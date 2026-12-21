@@ -18,7 +18,7 @@ fn hash_line(stdout: &[u8]) -> Option<String> {
 /// The same race captured headless.
 fn headless(image: &Path, mods: &str) -> String {
     let scratch = oag_testdata::scratch::dir("drive-hash-headless");
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"))
+    let output = game_binary()
         .arg(image)
         .args(["--no-audio", "--race", "--mode", "time_trial"])
         .args(["--seed", "7", "--hold", "cross", "--ticks", TICK])
