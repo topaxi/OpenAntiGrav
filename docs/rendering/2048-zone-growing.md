@@ -76,8 +76,8 @@ fog  = min(c, exp2(-(density * clip depth)^2 * k))          scales the add; no f
 frag = lit colour * (y * b)^2, alpha 0                      added to the frame
 ```
 
-`P` is the uniform `zoneFinDisplaceParams` (`P.x` is the amplitude, `P.w` is the literal-sized `0.005`
-scale the first reading named); `y` and `lift` are lanes of the per-vertex `user_zone2048_dataset`: three
+`P` is the uniform `zoneFinDisplaceParams`, all four lanes read from it (`sa36` to `sa39`; #32's three
+literals are a fog constant and two ones, so the `0.005` of the first reading is not a literal); `y` and `lift` are lanes of the per-vertex `user_zone2048_dataset`: three
 `f32` at `+16` (stride 36) or `+20` (stride 32), `(lift, y, 0)`. The fragment light is the material's own
 (`Zone_Colour * (ambient + sun * max(N.L, 0)) + emissive * Zone_Colour`). A fin is a quad whose far edge
 (`y = 0`) carries the lift, `10` on Altima's, and sits **that far along its normal from the near edge**: at
@@ -106,10 +106,12 @@ same name-to-bit loop for `wohdsecondaryfog`, but a plain string search finds ne
 `wohdtrack` in it (so where it holds those names is unread), and ours passes its `trackZone` over, so no
 fin loads there. Its programs are recompiled and unread.
 
-Seen: a Zone race on Altima (`oag-game ... --race --mode zone`, frames of tick 120 and 300) at rest shows the
-scenery dark with no fin; with a front forced at 200 units (a temporary build, not a setting) warm streaks
-stand up off the scenery ahead at the front's distance. A natural pulse or wave frame has not been read:
-the pulse starts five seconds into a zone, and no frame was taken with a fin in view at its front.
+Seen (`oag-game ... --race --mode zone --autopilot`, Altima, 1440x816): at rest (tick 120) the frame is
+**pixel-identical** to the build without this change. The first stage wave starts near tick 1470 (zone 2);
+at tick 1560 (front 118 units) the buildings' window rows and wall tops ahead stand out as streaks, localised
+to the front's distance (487,526 pixels differ from the build without fins, bloom included). At ticks 1620
+and 1680 (321 and 625 units) the tunnel's scenery carries the glow of the same fins farther off. There is
+no frame of the original to set beside them.
 
 Also unread: the sparks' white streaks beside the craft in the z2 and z7 originals.
 

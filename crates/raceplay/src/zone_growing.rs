@@ -87,7 +87,8 @@ pub(crate) fn surface(
     })
 }
 
-/// The scale of a fin's rise: `0.005` is the literal in `ZoneFin2048`'s vertex program.
+/// The scale of a fin's rise, `zoneFinDisplaceParams.w`: **chosen, not measured**, no program
+/// holds it as a literal (`docs/rendering/2048-zone-growing.md`, "The fins").
 const FIN_SCALE: f32 = 0.005;
 
 /// The fins' amplitude with all of a front left: a fin's far edge is pulled back by its dataset's
