@@ -463,6 +463,16 @@ pub(super) fn shield_drain(
     Some(super::draw::crop_vertically(bar, fraction))
 }
 
+/// Whether the pad meter takes `name`'s place: the original hides `ThrustBarBG`, and every
+/// bar under it, for a craft with the meter.
+pub(super) fn replaced_by_pad_meter(
+    art: &oag_title::HudArt,
+    name: &str,
+    readout: &Readout,
+) -> bool {
+    art.state_widgets_2048 && readout.pad_meter.is_some() && name == "ThrustBarBG"
+}
+
 /// The widgets 2048 draws off race state rather than always: the lit speed
 /// segments, the thrust swoosh, the Pilot Assist icon and the Zone arc's
 /// lit dashes. Empty on every other title and outside the layouts that
@@ -486,16 +496,6 @@ pub(super) fn shield_drain(
 /// - **`SpeedPad*` and `ProtoTypeShipLogo`** (`proto_HUD.gxt`) are chosen once
 ///   from the craft, not from touching a pad: [`Readout::pad_meter`] and
 ///   [`Readout::craft`].
-/// Whether the pad meter takes `name`'s place: the original hides `ThrustBarBG`, and every
-/// bar under it, for a craft with the meter.
-pub(super) fn replaced_by_pad_meter(
-    art: &oag_title::HudArt,
-    name: &str,
-    readout: &Readout,
-) -> bool {
-    art.state_widgets_2048 && readout.pad_meter.is_some() && name == "ThrustBarBG"
-}
-
 pub(super) fn state_sprites(
     layout: &Layout,
     art: &oag_title::HudArt,
