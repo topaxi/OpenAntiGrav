@@ -786,3 +786,5 @@
 0x810f4bec	function	TouchCampaignFury_ApplyEventStates	85	campaign-map-projection.md
 0x810bca2a	function	CampaignCell_GetBestMedal	90	campaign-map-projection.md
 0x810bcc06	function	CampaignCell_GetBestMedalDifficulty	90	campaign-map-projection.md
+0x81272bd4	function	ShipSound_PostLaunchTurbo	80	pad-sounds.md
+0x81272ee8	function	ShipSound_PostTurbo	80	pad-sounds.md

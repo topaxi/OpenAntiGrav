@@ -181,6 +181,9 @@ another bank.
 | `ABSORB`, `TURBO`, `NGP_DenyWeapon` | `NGP_Absorb`, `NGP_Turbo`, `NGP_DenyWeapon` |
 | `ROCKET`, `~ROCKETTVL`, `ROCKEXPLWALL`, `ROCKEXPLSHIP`, `CANNONEXPLWALL`, `CANNONEXPLSHIP`, `QUAKE*`, `SHURIKEN`, `~SHURIKENTRAVEL`, `REPULSOR`, `MINELAUNCH`, `~SHIELD` | the same spelling, kept in the NGP bank |
 
+In Zone `TURBO` posts `ZONE_Pads` and `ZONE_Land` out of `Ship_NGP_Zone.bnk` in place of `NGP_Turbo`
+([pad-sounds.md](../ghidra/functions/vita-2048-eu-v104/pad-sounds.md), "Zone's Turbo posts").
+
 Silent, each with its reason in the load report (`sfx: <cue> not played: ...`): `PLASMAHITWALL` (the
 executable's literal is `NGP_PlasmaHitWall ` **with a trailing space**, which hashes to no cue of the
 bank; whether its call site is reached is unread, so the wall hit is silent rather than spelled right

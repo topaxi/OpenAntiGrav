@@ -7,6 +7,7 @@
 use oag_assets::source::Archives;
 use oag_title::{CueEmitter, EmitterRanges, HashedCue, HashedCues};
 
+use super::layers::Timeline;
 use super::{BankName, Banks, Cue, CueTables};
 
 impl Banks {
@@ -64,14 +65,8 @@ impl Banks {
         };
         let reading = (true, false, emitters);
         if zone {
-            for cue in [Cue::SpeedupPad, Cue::SpeedupPadTeam] {
-                self.sounds.remove(&cue);
-                self.timelines.remove(&cue);
-                self.programs.remove(&cue);
-                self.player_timelines.remove(&cue);
-                self.cockpit_timelines.remove(&cue);
-                self.cockpit_programs.remove(&cue);
-            }
+            self.forget(Cue::SpeedupPad);
+            self.forget(Cue::SpeedupPadTeam);
             if let Some(cue) = layer.zone {
                 let named = [(Cue::SpeedupPad, cue)];
                 self.load_named_in(archives, banks.ship_zone, tick, reading, &named);
@@ -87,6 +82,51 @@ impl Banks {
         };
         let named = [(Cue::SpeedupPadTeam, name)];
         self.load_named_in(archives, banks.ship, tick, reading, &named);
+    }
+
+    /// Makes the player's [`Cue::Turbo`] in a Zone race the posts `banks` names for it, out
+    /// of its Zone bank, each at its own level and started together. Another craft keeps the
+    /// Turbo cue. A cue the bank lacks is a report line and silence.
+    pub fn load_zone_turbo(
+        &mut self,
+        archives: &mut Archives,
+        banks: &oag_title::Crossfade,
+        tick: oag_title::SequenceTick,
+        emitters: Option<&EmitterRanges>,
+    ) {
+        if banks.zone_turbo.is_empty() {
+            return;
+        }
+        let reading = (true, false, emitters);
+        // These cues walk to one timeline each, the same from inside the craft and outside.
+        let mut combined = Timeline::default();
+        for &(cue, level) in banks.zone_turbo {
+            // Each post is loaded beside the race's own banks, so none replaces another.
+            let mut post = Banks {
+                levels: self.levels,
+                ..Banks::default()
+            };
+            let named = [(Cue::Turbo, cue)];
+            post.load_named_in(archives, banks.ship_zone, tick, reading, &named);
+            self.report.append(&mut post.report);
+            let variants = (post.player_timelines.get(&Cue::Turbo))
+                .or_else(|| post.timelines.get(&Cue::Turbo));
+            if let Some(timeline) = variants.and_then(|variants| variants.first()) {
+                combined.append(timeline, f32::from(level) / 100.0);
+            }
+        }
+        self.cockpit_timelines.remove(&Cue::Turbo);
+        self.player_timelines.insert(Cue::Turbo, vec![combined]);
+    }
+
+    /// Drops everything loaded for `cue`.
+    fn forget(&mut self, cue: Cue) {
+        self.sounds.remove(&cue);
+        self.timelines.remove(&cue);
+        self.programs.remove(&cue);
+        self.player_timelines.remove(&cue);
+        self.cockpit_timelines.remove(&cue);
+        self.cockpit_programs.remove(&cue);
     }
 
     /// Loads the Zone stage wave's and pulse's cues ([`Cue::ZoneWave`], [`Cue::ZonePulse`])
@@ -131,12 +171,20 @@ impl Banks {
 }
 
 /// 2048's weapon cues, whose lists branch on the cue variables to key the voices that sound
-/// together (`docs/formats/2048-audio.md`, "Weapon cues' voices"), and the Zone wave's and
-/// pulse's, each a pair at 90 and 270 degrees keyed at once, which the front-half pan law would
-/// refuse (`docs/rendering/2048-zone-growing.md`, "The cues").
+/// together (`docs/formats/2048-audio.md`, "Weapon cues' voices"), the Zone wave's and
+/// pulse's and the speed pad's posts, each a pair at 90 and 270 degrees, which the front-half
+/// pan law would refuse (`docs/rendering/2048-zone-growing.md`, "The cues";
+/// `docs/ghidra/functions/vita-2048-eu-v104/pad-sounds.md`, "Voices").
 pub(super) fn switches_on_perspective(cue: Cue) -> bool {
     cue.bank() == BankName::Weapons
-        || matches!(cue, Cue::PadRefused | Cue::ZoneWave | Cue::ZonePulse)
+        || matches!(
+            cue,
+            Cue::PadRefused
+                | Cue::ZoneWave
+                | Cue::ZonePulse
+                | Cue::SpeedupPad
+                | Cue::SpeedupPadTeam
+        )
 }
 
 /// The cue variables 2048 hands `cue`'s list: `craft`'s, but none for the absorb, which goes to
