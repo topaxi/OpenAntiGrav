@@ -101,6 +101,13 @@ pub mod colours {
         0x90 as f32 / 255.0,
         0x90 as f32 / 255.0,
     ];
+    /// `0x817327e8`, a downloadable campaign's node whose grid is not open
+    /// (`0x810f7d68`).
+    pub const TIER_LOCKED: [f32; 3] = [
+        0x81 as f32 / 255.0,
+        0x81 as f32 / 255.0,
+        0x80 as f32 / 255.0,
+    ];
     /// `0x817327d0`, an event passed.
     pub const PASSED: [f32; 3] = [0x20 as f32 / 255.0, 0xd0 as f32 / 255.0, 0.0];
     /// `0x817327d4`, an event passed at elite.

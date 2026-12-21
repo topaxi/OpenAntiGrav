@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [2048]
 updated: 2026-12-21
-summary: "2048 front end: map tiles, prism, rings and season cards wired; glyph shift, trophy labels, locked DLC tiles, ground relief open"
+summary: "2048 front end: map tiles, prism, rings and season cards wired; glyph shift, trophy labels, DLC medalled nodes, ground relief open"
 difficulty: hard (30)
 ---
 
@@ -102,9 +102,9 @@ shape, not by screen, and would have mis-fired on `Team`'s own
   names them is unread (the pack's `trackNN` folder name is wrong for
   `Zone_1`..`4`); (2) Detonator (12) and Nitro Battle (13), Fury only, are
   drawn closed - modes this engine does not run; (3) the end of a cell's race
-  and its medal are untried; (4) a locked grid's nodes are drawn flat, where
-  the original raises grey tiles with striped ring cells
-  (`2048-dlc.md`, "Left open"); (5) the Fury craft is `Feisar`, chosen; (6) the unlock law is
+  and its medal are untried; (4) landed 2026-12-21: the nodes, glyphs and badge paint
+  as the original's (`campaign-map-projection.md`, "The downloadable campaigns' nodes"); open there: a medalled
+  node's white medal hex (read, not wired, no frame) and the opening view: the original draws the nodes about 50 to 75 px lower than ours; (5) the Fury craft is `Feisar`, chosen; (6) the unlock law is
   HD's, unmeasured on 2048; (7) what `CP_TrackGrid` lists in the online game
   setup, the one circuit list the original keeps for a chosen race.
 
@@ -137,9 +137,8 @@ shape, not by screen, and would have mis-fired on `Team`'s own
      `icon_u`/`icon_v` are the unread input, 0.415 flag and 0.507 stopwatch
      being the two live `u`). Reading those would draw the glyph from the
      canvas and is the natural next step with item 2. The downloadable
-     tiers draw the same hexagonal prism as a stand-in (their `(3, 2)` step
-     gives mixed `col + row` parity and `TouchCampaignHD_Item`'s footprint is
-     unread).
+     tiers are the same hexagon item with their own crops
+     (`campaign-map-projection.md`, "The downloadable campaigns' nodes").
   2. **Resolved 2026-11-12 (`w2048-map-rings`): the ring cells.** The four fill
      types are atlas shifts (modes 1 to 4: light dots, dark dots, light stripes,
      dark stripes), `Canvas3D_WriteRingCell` `0x81073aee` writes a mode by the
@@ -163,8 +162,7 @@ shape, not by screen, and would have mis-fired on `Team`'s own
      season cards". The HD and Fury wordmarks
      are drawn (2026-12-21, `AddOn::labels`). **Open: the trophy and other native labels go
      through the same paint; their show conditions are unread, so they are not drawn.**
-     Adding one is its name plus its condition (`canvas_cells::named_cards`). A card block's
-     edge shows as a faint outline at sizes above 960x544, on the season cards too.
+     Adding one is its name plus its condition (`canvas_cells::named_cards`).
   4. **Resolved 2026-11-12: which events get a tile.** Not "passed and open only":
      an event not reached yet (progress 0, `m_options & 0x10` clear: every event of
      the chains) is the flat state-1 tint, `e0e0e9` on the main chain and `f3f3fa`

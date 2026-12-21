@@ -74,7 +74,7 @@ use super::touch::{LABEL_SCALE, Launch};
 use super::*;
 use oag_2048::frontend::states as w2048;
 use oag_2048::race::TEAM_VARIANTS;
-use oag_title::canvas_shape::{self, CanvasShape};
+use oag_title::canvas_shape::{self, CanvasShape, TierGlyph};
 
 /// The disc's own selection ring (`data/FE/Images/hex_select.gxt`), a thicker
 /// glow ring. No front-end widget names it, so `oag_game::boot::sprites::load`
@@ -149,11 +149,6 @@ const TRAVEL_MARGIN: f32 = 650.0;
 /// 12..115 down, measured on the decoded `hex_filled.gxt`). The selection ring
 /// is drawn in the rect that puts this hexagon over a tile's top face.
 const HEX_ART: [f32; 4] = [2.0 / 128.0, 12.0 / 128.0, 116.0 / 128.0, 115.0 / 128.0];
-/// A stand-in button's mode glyph width over its top face's: the original's flag
-/// spans 67 of the face's 120 px in the reference frame, and the glyph fills 60
-/// of its art's 64 texels.
-const ICON_SHARE: f32 = 0.6;
-
 /// Which of the disc's four campaign-event icons an event's kind draws,
 /// `Data\FE\NewImages\callout\*_mode.gtf`: a chequered flag, a stopwatch, a
 /// radar glyph and a crosshair. This crate's copy of
@@ -225,6 +220,9 @@ pub struct MapEvent {
     pub card: super::event_card::EventCard,
     /// The button the event is on the canvas: its cells, ring and glyph.
     pub shape: &'static CanvasShape,
+    /// A downloadable campaign's node: its glyph and ring. Such a node is always a
+    /// raised tile, whatever its state (`0x810f7d68`).
+    pub tier: Option<TierLook>,
     /// How the original's chain walk treats it, which decides the ring of cells
     /// painted around its tile.
     pub role: MapRole,
@@ -239,6 +237,13 @@ pub struct MapEvent {
     /// the map through [`Frontend::refresh_campaign_reveals`] (a hidden event) and
     /// [`Frontend::refresh_campaign_ranks`] (any other); this crate keeps no XP.
     pub rank_required: Option<i32>,
+}
+
+/// How a downloadable campaign's node paints (`oag_title::canvas_shape::TierMap`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TierLook {
+    pub glyph: TierGlyph,
+    pub ring: u8,
 }
 
 /// The ring mode of an event's button, the fill its ring cells take
@@ -306,6 +311,8 @@ pub struct CampaignMap {
     pub(super) tile: Option<String>,
     /// The label names a downloadable map draws; empty on the single-player one.
     pub(super) labels: Vec<String>,
+    /// The badge strip's emblems while a downloadable campaign's map is up.
+    pub(super) emblems: Option<[&'static str; 2]>,
     /// Events a caller has closed, indexed the same as `events` - a
     /// downloadable campaign's grids stay shut until the one before them has
     /// earned its points (`oag_tables::race_campaign::grid_points_met`). Empty
@@ -378,17 +385,7 @@ impl CampaignMap {
     /// The box of an event's top face, in viewport pixels: what the cursor
     /// sits on and what the hex art's hexagon is stretched over.
     fn face(camera: &Camera, event: &MapEvent) -> [f32; 4] {
-        if !event.shape.stand_in {
-            return canvas_hit::face(camera, event.shape, Self::grid_cell(event));
-        }
-        let centre = camera.project(canvas_camera::tile_top(Self::cell(event)));
-        let (width, height) = canvas_camera::tile_face();
-        [
-            centre.0 - width * 0.5,
-            centre.1 - height * 0.5,
-            width,
-            height,
-        ]
+        canvas_hit::face(camera, event.shape, Self::grid_cell(event))
     }
 
     /// [`Self::cell`] as whole cells.
@@ -527,11 +524,7 @@ impl CampaignMap {
         (0..self.events.len()).find(|&index| {
             let event = &self.events[index];
             !self.hidden(index)
-                && if event.shape.stand_in {
-                    contains(Self::face(&camera, event), at)
-                } else {
-                    canvas_hit::holds(&camera, event.shape.cells_at(Self::grid_cell(event)), at)
-                }
+                && canvas_hit::holds(&camera, event.shape.cells_at(Self::grid_cell(event)), at)
         })
     }
 
@@ -1108,10 +1101,20 @@ impl Frontend {
     /// The glyph a raised tile's cells carry, over its prism: nothing for a
     /// shape whose crop of the atlas is clear (the speed laps and challenges).
     fn glyph_sprite(&self, camera: &Camera, event: &MapEvent, scale: (f32, f32)) -> Option<Draw> {
-        let art = canvas_glyph::art_of(event.shape, event.kind)?;
-        let picture = self.placed(&canvas_glyph::name(event.shape, art))?;
-        let (origin, size) =
-            canvas_glyph::place(camera, event.shape, art, CampaignMap::grid_cell(event))?;
+        let first = CampaignMap::grid_cell(event);
+        let (picture, (origin, size)) = match event.tier {
+            Some(tier) => (
+                self.placed(&canvas_glyph::tier_name(tier.glyph))?,
+                canvas_glyph::place(camera, &canvas_glyph::tier_shape([0.0; 2]), 0, first)?,
+            ),
+            None => {
+                let art = canvas_glyph::art_of(event.shape, event.kind)?;
+                (
+                    self.placed(&canvas_glyph::name(event.shape, art))?,
+                    canvas_glyph::place(camera, event.shape, art, first)?,
+                )
+            }
+        };
         Some(Draw::Sprite {
             rect: [
                 (origin.0 + 1.0) * scale.0,
@@ -1142,6 +1145,7 @@ impl Frontend {
         match state {
             ProgressState::Passed => canvas_prism::colours::PASSED,
             ProgressState::Elite => canvas_prism::colours::ELITE,
+            ProgressState::Locked if event.tier.is_some() => canvas_prism::colours::TIER_LOCKED,
             ProgressState::Open | ProgressState::Locked => canvas_prism::colours::OPEN,
         }
     }
@@ -1167,12 +1171,14 @@ impl Frontend {
                 CanvasButton {
                     cell: CampaignMap::grid_cell(event),
                     shape: event.shape,
-                    tile: if reached {
+                    tile: if reached || event.tier.is_some() {
                         Tile::Raised
                     } else {
                         Tile::Flat(Self::unreached_colour(event))
                     },
-                    ring: ring_mode(event.role, reached),
+                    ring: event
+                        .tier
+                        .map_or_else(|| ring_mode(event.role, reached), |tier| tier.ring),
                 }
             })
             .collect()
@@ -1341,7 +1347,7 @@ impl Frontend {
             }
             let state = self.campaign.state_of(at);
             let reached = state != ProgressState::Locked;
-            if reached {
+            if reached || event.tier.is_some() {
                 let mut colour = self.reached_colour(event, state);
                 if at == self.campaign.selected && self.campaign.focus.active {
                     let lift = super::map_focus::pulse(self.campaign.focus.phase) / 255.0;
@@ -1358,23 +1364,6 @@ impl Frontend {
                 }
                 // The icon writer runs for a raised tile only (`0x8106fbd8`).
                 out.extend(self.glyph_sprite(&camera, event, scale));
-                let icon = self.placed(event.kind.texture_name());
-                if let Some(icon) = icon.filter(|_| event.shape.stand_in) {
-                    // The glyph lies on the tilted face, so it is as much
-                    // shorter than wide as the face is against a regular hexagon.
-                    let side = face[2] * ICON_SHARE;
-                    let tall = side * (face[3] / face[2]) / canvas_lattice::CELL_DY;
-                    out.push(Self::sprite_at(
-                        on_screen([
-                            face[0] + (face[2] - side) * 0.5,
-                            face[1] + (face[3] - tall) * 0.5,
-                            side,
-                            tall,
-                        ]),
-                        icon,
-                        [1.0; 4],
-                    ));
-                }
             } else if self.placed(canvas_cells::name(0, true)).is_none() {
                 // No cell pictures in the sheet: the flat tint as a rectangle.
                 out.push(Draw::Fill {

@@ -59,7 +59,6 @@ const fn big(name: &'static str, art: CanvasArt) -> CanvasShape {
         centre: (2.0, 1.5),
         wave_radius: 8.0,
         icon: block(-1, 7, 4, art),
-        stand_in: false,
     }
 }
 
@@ -88,7 +87,6 @@ pub static TRIANGLE: CanvasShape = CanvasShape {
     centre: (2.0, 2.0),
     wave_radius: 8.0,
     icon: block(-1, 7, 4, CanvasArt::ByKind(TRIANGLE_GLYPHS)),
-    stand_in: false,
 };
 
 /// Value 4, a prototype ship challenge: an apex-up triangle of side two.
@@ -99,7 +97,6 @@ pub static SHIP_CHALLENGE: CanvasShape = CanvasShape {
     centre: (0.0, 1.0),
     wave_radius: 5.5,
     icon: block(-2, 2, 2, CanvasArt::Fixed(BLANK)),
-    stand_in: false,
 };
 
 /// Value 5, a speed lap: the event's cell and the one to its right.
@@ -110,7 +107,6 @@ pub static SPEED_LAP_RIGHT: CanvasShape = CanvasShape {
     centre: (0.0, 0.0),
     wave_radius: 5.0,
     icon: block(0, 2, 1, CanvasArt::Fixed(BLANK)),
-    stand_in: false,
 };
 
 /// Value 6, a speed lap: the event's cell and the one to its left, the mirror
@@ -122,7 +118,6 @@ pub static SPEED_LAP_LEFT: CanvasShape = CanvasShape {
     centre: (0.0, 0.0),
     wave_radius: 5.0,
     icon: block(-1, 2, 1, CanvasArt::Fixed(BLANK)),
-    stand_in: false,
 };
 
 /// Value 8, a phantom challenge: four cells in a parallelogram.
@@ -133,7 +128,6 @@ pub static PHANTOM_CHALLENGE: CanvasShape = CanvasShape {
     centre: (0.0, 0.0),
     wave_radius: 5.0,
     icon: block(-1, 2, 2, CanvasArt::Fixed(BLANK)),
-    stand_in: false,
 };
 
 /// Value 11, the final cup: 54 cells.
@@ -166,7 +160,6 @@ pub static FINAL_CUP: CanvasShape = CanvasShape {
     centre: (5.0, 2.5),
     wave_radius: 10.0,
     icon: block(0, 11, 6, CanvasArt::Fixed(FINAL_EMBLEM)),
-    stand_in: false,
 };
 
 /// Every shape, for the loader to bake.

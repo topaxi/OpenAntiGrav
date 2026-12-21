@@ -177,6 +177,7 @@ pub(super) fn map_events(
             rank_required: event
                 .rank_required
                 .filter(|_| !chain.contains(&event.instance_id)),
+            tier: None,
             role: roles
                 .iter()
                 .find(|(name, _)| *name == event.name)

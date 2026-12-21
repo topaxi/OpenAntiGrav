@@ -103,10 +103,12 @@ impl Frontend {
         // The craft Select Team stands on: the profile's, else its own starting cell. The team
         // emblem is drawn first, the class one over its left edge.
         let (team, craft) = self.team_chosen();
-        for (name, at) in team_info::emblems(team, craft)
-            .into_iter()
-            .zip([TEAM, CLASS])
-        {
+        // A downloadable campaign's map shows the craft it flies.
+        let emblems = self
+            .campaign
+            .emblems
+            .unwrap_or_else(|| team_info::emblems(team, craft));
+        for (name, at) in emblems.into_iter().zip([TEAM, CLASS]) {
             if let Some(placed) = self.placed(name) {
                 out.push(Self::sprite_at(
                     on_screen(at),
