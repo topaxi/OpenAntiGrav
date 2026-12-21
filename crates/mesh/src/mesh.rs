@@ -314,6 +314,12 @@ pub struct Model {
     ///
     /// For a model with [`Self::material_slots`] (Wipeout HD's), entry `i` is material slot `i`'s,
     /// and its role and light bits go into that slot's word too.
+    ///
+    /// Not [`Self::materials`]: that list is the glow table, whose entries the slot word's 7-bit
+    /// index names and which only surfaces with a row join. A look is often role or light bits
+    /// alone (ice, a billboard, a weapon look, an unlit 2048 planner) with no row, and a
+    /// vertex can carry a row from `materials` and bits from its look at once. Folding the looks
+    /// into `materials` would add rows, spend the index range and change every digest.
     pub looks: Vec<material::Material>,
     /// The authored `LodGroup`s and which child each node sits under, for the
     /// per-frame switch - see [`LodGroups`]. Empty after
