@@ -237,17 +237,20 @@ pub(super) fn vita_alpha_lane_slots(
             let name = material.name.as_str();
             let covers = match material.mode().filter(|_| !ps4) {
                 Some(Mode::AlphaTest) => *kills.entry(name).or_insert_with(|| {
-                    textures(name)
-                        .is_some_and(|f| oag_rcs::gxp::alpha_kill::kills_on_diffuse_alpha(&f))
+                    // The crowd `kill`s on a sample it takes itself, which the reader of
+                    // prefetched texels cannot see.
+                    samples_own_alpha(name)
+                        || textures(name)
+                            .is_some_and(|f| oag_rcs::gxp::alpha_kill::kills_on_diffuse_alpha(&f))
                 }),
                 Some(Mode::Blended) => {
                     let sampler = *outputs.entry(name).or_insert_with(|| {
                         use oag_rcs::gxp::output_alpha as alpha;
                         let file = textures(name)?;
-                        // The flipbook reads its sheet through coordinates it computes.
+                        // These read their sheet through coordinates they compute.
                         alpha::output_alpha_sampler(&file)
                             .or_else(|| {
-                                super::glow::is_flipbook(name)
+                                samples_own_alpha(name)
                                     .then(|| alpha::output_alpha_sampler_dependent(&file))?
                             })
                             .map(|s| oag_rcs::rcsmaterial::name_hash(&s))
@@ -400,4 +403,20 @@ mod tests {
         let other = material("diffuse_normal_specular_emmissive.rcsmaterial", &[]);
         assert_eq!(phong_spec_pow_exponent(&other), None);
     }
+}
+
+/// The families whose programs sample their sheet at coordinates they compute and cover by that
+/// sample's alpha: the flipbook and the five more the reader pins
+/// (`docs/formats/2048-material-params.md`, "The flags cover by their own alpha").
+fn samples_own_alpha(name: &str) -> bool {
+    let stem = name.rsplit('/').next().unwrap_or(name).to_ascii_lowercase();
+    super::glow::is_flipbook(name)
+        || matches!(
+            stem.trim_end_matches(".rcsmaterial"),
+            "fc08_effects_crowd"
+                | "hd_bombfire_bloomring"
+                | "hd_leachbeam_bloomring"
+                | "hd_missile_explosion_lightrays_glow"
+                | "cf_glow_tube"
+        )
 }

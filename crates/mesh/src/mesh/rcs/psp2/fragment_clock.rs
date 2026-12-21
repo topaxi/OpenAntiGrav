@@ -20,6 +20,11 @@
 //! `scanlinebillboard` program term for term (`mesh::rcs::holo_billboard`), the taps squared by
 //! the title's decode. They take HD's role, table pair and coordinate pairs; the advert is the
 //! draw's picture, `smokeTexture` the second binding and `cellTileTexture` the third.
+//!
+//! **The crowd** (`fc08_Effects_Crowd`): HD's `nr_crowd_bustle` shift. The sprite (and so the
+//! cutout) is read at `uv + n * noiseScale`, `n` the noise's green squared at
+//! `uv * lodScale + 0.05 * time`; `0.05` is the programs' literal. The light and fog are the
+//! ordinary lit path's.
 
 use std::sync::Arc;
 
@@ -241,6 +246,33 @@ fn billboard<'m>(material: &'m Material, stem: &str) -> Option<Option<Reads<'m>>
     Some(reads())
 }
 
+/// The crowd's clock rate, a literal of its programs.
+const CROWD_RATE: f32 = 0.05;
+
+fn crowd<'m>(material: &'m Material, stem: &str) -> Option<Option<Reads<'m>>> {
+    if stem != "fc08_effects_crowd" {
+        return None;
+    }
+    let reads = || {
+        let surface = Surface::CrowdBustle {
+            uv_scale: scalar(material, "lodScale")?,
+            rate: CROWD_RATE,
+            strength: scalar(material, "noiseScale")?,
+        };
+        Some(Reads {
+            surfaces: vec![surface],
+            role: surface,
+            picture: None,
+            second: None,
+            pairs: None,
+            third: sampler(material, "throngNoiseMap")?,
+            fourth: None,
+            speed: 0.0,
+        })
+    };
+    Some(reads())
+}
+
 /// `None` for a material no rule names; `Some(None)` for a named one that does not author what
 /// its program reads.
 fn reads(material: &Material) -> Option<Option<Reads<'_>>> {
@@ -248,6 +280,7 @@ fn reads(material: &Material) -> Option<Option<Reads<'_>>> {
     magstrip(material, &stem)
         .or_else(|| scroller(material, &stem))
         .or_else(|| billboard(material, &stem))
+        .or_else(|| crowd(material, &stem))
 }
 
 /// Admits each material whose pictures decode. A file whose programs are GCN (`ps4`) keeps its
