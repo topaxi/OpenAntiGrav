@@ -375,5 +375,13 @@ fn the_2048_split_moves_the_sub_weapon_line_with_the_pickup_icon() {
         };
         assert!(group_of("PickupIcon").is_some());
         assert_eq!(group_of("SubWeapon"), group_of("PickupIcon"));
+        // The gifted craft's ring and segments are drawn there too.
+        assert!(
+            rule.groups.iter().any(|group| group
+                .widgets
+                .iter()
+                .any(|widget| widget == "GiftCannon*")),
+        );
+        assert_eq!(group_of("GiftCannon*"), group_of("PickupIcon"));
     }
 }

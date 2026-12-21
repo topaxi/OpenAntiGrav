@@ -96,12 +96,15 @@ binder caches at `hud+0xa0`; `PickupIcon` is `+0xa4`, `PickupText` `+0xac`.
   path rests on the reads above.
 
 The DLC campaign's `Elimination_HUD_HD.xml` and `TimeTrial_HUD_HD.xml` include the same
-`HUD_pickups.xml`, so they draw it too. **Omega: ported** (`FUN_012e5470` writes, `FUN_012bba20`
+`HUD_pickups.xml` and `HUD_damage_indicator.xml` (read in the files), so ours draws the line at
+the slot there too; that the original runs the same update on them is inferred from the widgets
+being found by name, not seen. **Omega: ported** (`FUN_012e5470` writes, `FUN_012bba20`
 moves the parent, both already read; `gift_cannon_ground_truth.rs` draws the Omega prototype's
 count; no PS4 frame).
 
-Ours: `oag_hud::dialect_2048::placed_sub_weapon`. In a split screen `SubWeapon` is in the icon's
-group of `SplitHud_2048.toml`, since the placement is read off the icon's rect.
+Ours: `oag_hud::dialect_2048::placed_sub_weapon`. In a split screen `SubWeapon` and
+`GiftCannon*` are in the icon's group of `SplitHud_2048.toml`, since both are placed from the
+icon's rect.
 
 ## What ours does not do
 
