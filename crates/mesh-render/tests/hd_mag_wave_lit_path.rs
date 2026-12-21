@@ -12,7 +12,7 @@
 
 use std::sync::Arc;
 
-use oag_mesh::mesh::material::{Material, Surface};
+use oag_mesh::mesh::material::{Material, Surface, WaveCombine};
 use oag_mesh::mesh::{Bounds, DrawCall, GpuVertex, Model, ModelTexture, Texels, slots};
 use oag_mesh_render::mesh_render::{self, Anisotropy, Scene, UNIFORMS_SIZE};
 
@@ -135,6 +135,7 @@ fn model(wave: bool) -> Model {
                 floor: 0.0,
                 scale: 1.0,
                 looped: false,
+                combine: WaveCombine::Hd,
             })
             .at(1.0),
         ],
@@ -295,6 +296,108 @@ fn a_track_chunk_takes_the_stage_track_fog_and_a_scene_chunk_keeps_the_primary()
     assert!(
         clear[2] < 40 && clear != primary,
         "an authored Track fog of density 0 leaves the road unfogged under a dense primary: {clear:?}"
+    );
+}
+
+/// The fixture with `surface` in the entry, its emissive picture's alpha at `alpha`.
+fn surface_model(surface: Surface, wave: bool, alpha: u8) -> Model {
+    let mut model = model(wave);
+    model.pad_masks = vec![Some(texture("emissive", 1, vec![128, 128, 128, alpha]))];
+    model.materials = vec![Material::of(surface).at(1.0)];
+    model
+}
+
+/// **2048's magstrips square both pictures, and `mageffect_modded` adds the tinted wave.**
+/// Against HD's dodge on the same fixture at the white wave texel, the squared dodge is darker,
+/// and the added wave leaves the channel its tint zeroes at the emissive picture.
+#[test]
+fn the_2048_magstrip_combines_differ_from_hds_dodge() {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (device, queue) =
+        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
+            .expect("requesting the device");
+    let at = |combine: WaveCombine, colour: [f32; 3], seconds: f32| {
+        let surface = Surface::MagWave {
+            colour,
+            floor: 0.0,
+            scale: 1.0,
+            looped: false,
+            combine,
+        };
+        let mut scene = Scene::off();
+        scene.light.enabled = 1.0;
+        scene.fog.camera = [0.0, 0.0, 100.5];
+        scene.time = [seconds; 4];
+        draw(&device, &queue, &surface_model(surface, true, 128), scene)
+    };
+    let hd = at(WaveCombine::Hd, [0.0, 0.5, 0.0], 0.875);
+    let squared = at(WaveCombine::Squared, [0.0, 0.5, 0.0], 0.875);
+    assert!(
+        u16::from(squared[1]) + 20 < u16::from(hd[1]),
+        "squared pictures dodge less than HD's: {squared:?} against {hd:?}"
+    );
+    // Red takes no dodge in either; squaring and encoding back leaves the picture as stored.
+    assert!(squared[0] < hd[0], "{squared:?} against {hd:?}");
+    let added = at(WaveCombine::SquaredAdd, [1.0, 1.0, 0.0], 0.875);
+    let dark = at(WaveCombine::SquaredAdd, [1.0, 1.0, 0.0], 0.125);
+    assert!(
+        added[0] > dark[0] && added[1] > dark[1],
+        "the white wave adds to red and green: {dark:?} then {added:?}"
+    );
+    assert!(
+        added[2] < added[1] && dark[2] < added[0],
+        "blue's tint is zero: {added:?}"
+    );
+}
+
+/// **2048's scrolling glow moves its third binding, and the hexagon picture is screened in only
+/// where the surface says so.**
+#[test]
+fn the_scrolling_glow_moves_with_the_clock() {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (device, queue) =
+        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
+            .expect("requesting the device");
+    let at = |hexagon: bool, seconds: f32| {
+        let surface = Surface::ScrollerGlow {
+            rate: [0.25, 0.0],
+            streak: 4.0,
+            tile: [1.0, 1.0],
+            hexagon,
+        };
+        let mut model = surface_model(surface, false, 255);
+        model.textures = vec![Some(texture("multiply", 1, vec![160, 160, 160, 255]))];
+        model.pad_masks = vec![Some(texture(
+            "colour",
+            4,
+            vec![
+                32, 32, 32, 255, 64, 64, 64, 255, 96, 96, 96, 255, 128, 128, 128, 255,
+            ],
+        ))];
+        model.wave_maps = vec![Some(texture("hexagon", 1, vec![128, 128, 128, 255]))];
+        let mut scene = Scene::off();
+        scene.light.enabled = 1.0;
+        scene.fog.camera = [0.0, 0.0, 100.5];
+        scene.time = [seconds; 4];
+        draw(&device, &queue, &model, scene)
+    };
+    // `u` is 0, so the third picture is read at `time`, texel 0's centre at 0.125.
+    let (early, late) = (at(false, 0.125), at(false, 0.875));
+    assert!(
+        late[1] > early[1],
+        "the colour picture scrolls: {early:?} then {late:?}"
+    );
+    assert!(
+        at(true, 0.125)[1] > early[1],
+        "the hexagon screens in over the colour"
     );
 }
 
