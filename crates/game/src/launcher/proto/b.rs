@@ -274,10 +274,7 @@ pub(super) fn draw(view: &View, layout: &Layout, sheet: &Sheet) -> Vec<Draw> {
 fn header(ink: &mut Ink, view: &View, layout: &Layout) {
     let y = 8.0 - view.extra;
     ink.tag([MARGIN, y, 5.5, 5.5], 2.0, INK);
-    let start = MARGIN + 9.0;
-    ink.text([start, y], SMALL, Align::Left, INK, view.heading);
-    let after = start + text_width(view.heading, SMALL) + 14.0;
-    ink.text([after, y], SMALL, Align::Left, INK, &view.choose);
+    ink.text([MARGIN + 9.0, y], SMALL, Align::Left, INK, view.heading);
     let right = view.size.0 - MARGIN;
     ink.text([right, y], SMALL, Align::Right, INK, &view.build);
     if let Some((steam, _)) = &view.steam {
