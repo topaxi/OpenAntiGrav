@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd, 2048, omega]
 updated: 2026-12-21
-summary: "Zone Battle races on HD, Omega and 2048 (rules, HUD, barriers, cells, Zone stage render, ZONE TARGET row); open: AI spends, full-bar glow, hull look, end board"
+summary: "Zone Battle races on HD, Omega and 2048 with Zone's stage render and ZONE TARGET row; open: AI spends, full-bar glow, hull look, end board"
 size: L (60)
 difficulty: medium (60)
 ---
