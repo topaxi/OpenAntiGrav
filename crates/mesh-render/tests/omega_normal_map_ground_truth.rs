@@ -188,7 +188,8 @@ fn a_2048_circuit_stays_unbound() {
     assert_eq!(report.normal_maps, psp2::NormalMapCensus::default());
     assert!(model.vertices.iter().all(|v| v.tangent == 0));
     // The third binding carries no normal map: where it is bound at all it is the vertex-red
-    // blend's second picture, the track surface's emissive map (a unit-tint emissive add) or a
+    // blend's second picture, the crowd's noise, the track surface's emissive map (a unit-tint
+    // emissive add) or a
     // pad's glow mask (the alpha alone), which only such a draw's texture can have.
     let blended = |v: &oag_mesh::mesh::GpuVertex| {
         let index = oag_mesh::mesh::slots::material_index(v.slots) as usize;
@@ -198,6 +199,8 @@ fn a_2048_circuit_stays_unbound() {
                 || e.program[0] == Program::EmissiveAdd.lane() && e.tint == [1.0; 3]
                 // A screen's cell overlay.
                 || e.program[0] == Program::ScreenCell.lane()
+                // The crowd's noise, bound third.
+                || e.program[0] == Program::CrowdBustle.lane()
                 // A speed pad's glow mask.
                 || e.program[0] == Program::EmissiveAlphaMask.lane()
                 // A weapon pad's bar mask, one entry per class of pad.

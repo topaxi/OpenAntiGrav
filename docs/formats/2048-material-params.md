@@ -259,7 +259,7 @@ Census over every race and Zone circuit's model, in submeshes:
 | `TimeScaler` alone | `fc02_effects_uscroll_scanlines_emissive` 85, `videoscreen_..._scrolling` 66 | 151 | yes ("The scanline sheet", "The scrolling variant") |
 | flipbook | `frameRate`, `fc07_lambert_alpha_uvanim_5x5colume` | 167 | yes ("The flipbook") |
 | vertex clocks | 17 families whose vertex program adds `time` to a diffuse coordinate, with a literal or a named uniform as the rate | 436 | 16 families, 435 submeshes; `mr_uvanim_em_glow` (1) stays still ("The vertex clocks") |
-| fragment `time` | `mageffect08` 115, `fc08_effects_crowd` 98, `scanlinebillboard` 60, `scroller_glow_v3` 47, ... | | `mageffect*` yes ("The magstrip wave"); `scroller_glow_v3`/`_v4` yes ("The scrolling glow"); the crowd and billboard programs are not read |
+| fragment `time` | `mageffect08` 115, `fc08_effects_crowd` 98, `scanlinebillboard` 60, `scroller_glow_v3` 47, ... | | `mageffect*` yes ("The magstrip wave"); `scroller_glow_v3`/`_v4` yes ("The scrolling glow"); `scanlinebillboard` yes ("The scanline billboards"); `fc08_effects_crowd` yes ("The crowd") |
 
 **The glow layer is Wipeout HD's**, and the uniforms are HD's own hashes: the
 same three (`Emissive_UV_Offset` `0x78256a45`, `Emissive_UV_Scale`
@@ -547,11 +547,10 @@ all three red.
 `OAG_ONLY_MATERIAL=<stem>` for the isolated ones): Moa Therma,
 `--camera-pose=-60,6,472,-0.827,-0.444,-0.344,0,1,0` at 10.0 and 10.5 s, the wall strip on the left
 goes from dark to lit (3,171 pixels differ; 60 without the planner, distant other motion); Talon's
-Junction floor, `-306.7,69,189.8,0,-0.832,-0.555,0,1,0` at 10.1 and 10.6 s; Ubermall,
-`278,128,-187.5,-0.98,0,0.198,0,1,0` at 10.1 and 10.6 s. With the planner removed, both pairs are
-pixel-identical at 10.0, 10.1 and 10.6 s, so the motion is the wave. **Open:** the floor and
-`_modded` frames are identical at 10.0, 10.25 and 10.5 s but differ at 10.1 s; not explained
-(likely the clamp saturating at those phases). A 10.0/10.5 pair therefore does not show them.
+Junction floor, `-306.7,69,189.8,0,-0.832,-0.555,0,1,0` at 10.0 and 10.5 s (up to 96 of 255
+levels move); Ubermall, `278,128,-187.5,-0.98,0,0.198,0,1,0` at 10.0 and 10.5 s (up to 207). With
+the planner removed, both are pixel-identical at 10.0, 10.1 and 10.6 s, so the motion is the wave,
+and it repeats every second (0.0, 1.0 and 10.0 s match to rounding).
 Coverage: all 209 magstrip draws of the 40 track and Zone models bind (201 `mageffect08`, 4
 `_floor`, 4 `_modded`).
 
@@ -589,6 +588,73 @@ Talon's Junction, `scroller_glow_v3` at `--camera-pose=792.7,129.7,-288,0,-0.707
 from blue to cyan; `_v4` at `-501.4,54,-700,0,0,-1,0,1,0` dims from bright to dark orange and at
 `-557,182,-100,0,-0.707,0.707,0,1,0` goes from blue to white.
 
+## The scanline billboards (2026-12-21, `fragment-clocked-2048`)
+
+`scanlinebillboard` (Talon's Junction, Tech de Ra), `_alphaboost` and `_desaturate` (Tech de Ra).
+Fragment program #1 of each, `scripts/vita-usse.py disasm`, confidence **85**. **It is HD's
+`scanlinebillboard` shape term for term** (`mesh::rcs::holo_billboard`, "the fourth shape"), with
+the taps squared:
+
+```text
+A     = smoke(uv * SmokeScale)
+base  = D^2 * cell(u, v * ScanlineScale - time * ScanlineRate)^2        ; D the advert
+B     = smoke(uv * SmokeScale + time * SmokeRate + (0, A.g^2))^2
+colour = fog(overlay(base, B) * EmissiveMult)                           ; unlit
+alpha = A.b^2 (+ Alphaboost)
+_desaturate: D^2 is mix(D.r^2, D^2, Desaturate)
+```
+
+So it takes HD's role, table pair, shader (`holo.wesl`, whose decode squares on 2048) and
+coordinate pairs; only the planner is new (`mesh::rcs::psp2::fragment_clock`). The draws blend,
+`ONE`/`ONE` for `scanlinebillboard` and `_desaturate` (HD's pair, inherited by name,
+`lineage_blend`), alpha-over for `_alphaboost` (chosen). Dim adverts are the law: a `base` under
+0.5 is `2 * base * B`.
+
+**Omega: checked, applies, not wired.** `gcn_dump` of Tech de Ra `scanlinebillboard_2` (`data02`)
+declares the same uniforms and samplers and ends in the same overlay select; not traced term by
+term.
+
+**Test.** `psp2_material_clock_ground_truth::{talons_junctions_billboards_run_hds_scanline_program,
+tech_de_ras_boosted_and_desaturated_billboards_bind}`; dropping `billboard` from the planner turns
+both red.
+
+**Frames** (`--pvs false --camera-fov=60`): Talon's Junction,
+`--camera-pose=429.7,-70.6,530,0.047,0,0.999,0,1,0`, 10.0 against 10.5 s: scanlines and smoke
+drift over an orange advert. Without the planner the panel is a washed-out, still sheet.
+**Open:** no frame of the `_alphaboost` or `_desaturate` boards on their own; the isolated poses
+tried were black. No original frame compared.
+
+## The crowd (2026-12-21, `fragment-clocked-2048`)
+
+`fc08_Effects_Crowd` (98 submeshes). Fragment programs #1 (unlit) and #3 (sun) read with
+`scripts/vita-usse.py disasm`, confidence **90**:
+
+```text
+n      = throngNoiseMap(uv * lodScale + 0.05 * time).g^2
+sheet  = DiffuseMap(uv + n * noiseScale)        ; kill where sheet.a < 0.5
+colour = fog((ambient + sun * sat(N.L)) * sheet^2)
+alpha  = sheet.a
+```
+
+This is HD's `nr_crowd_bustle` shift (`Surface::CrowdBustle`), so it rides that mode with no new
+shader; `0.05` is the program's literal. The shift is small (`noiseScale` 0.007, about a pixel a
+sprite at 1080p distances). The cutout is the sheet's own alpha: before this the draws tested the
+red lane and the figures were holed. The stands also bob on their node tracks, which were already
+playing.
+
+**Omega: checked, applies, not wired** (the alpha lane there is already on). `gcn_dump` of
+`fc08_Effects_Crowd_1` (`data00`) declares the same uniforms and samplers, multiplies by `0.05`,
+samples the noise's green and tests alpha at `0.5`; not traced term by term.
+
+**Test.** `psp2_material_clock_ground_truth::{altimas_crowd_bustles_on_the_clock,
+the_crowd_cuts_out_by_its_own_alpha, the_sampled_weapon_rings_and_glow_tube_cover_by_their_own_alpha}`;
+dropping the new arms of `vita_alpha_lane_slots` turns the last two red.
+
+**Frames** (`OAG_ONLY_MATERIAL=fc08_effects_crowd`, Altima, `--camera-fov=45 --pvs false`,
+`--camera-pose=-173.09,333.1,606.25,-0.977,0,-0.215,0,1,0`, 10.0 and 10.5 s): whole figures where
+the control build (planner and alpha arms off) shows holes; at one instant the shift alone differs
+from that build in up to 140 of 255 levels on single pixels. No original frame compared.
+
 ## The flags cover by their own alpha (2026-12-21, `flag-blend-2048`)
 
 **The defect.** Park's flags (state word 61, blended) drew as flat translucent yellow and red panels: the surface
@@ -599,12 +665,12 @@ proves the shape over all 6 files of the family). The flipbook computes its own 
 sheet is prefetched: each colour permutation `smp`s the sheet (`smp2d.f16.f32 r0.x` or `paN.x`) and ends
 `pck.f16.f16 pa0.---w, <that result>.---w`, with no write to the lane in between. The same lane is copied as
 in "A blended surface covers by its own output alpha", from a sample instead of a fragment input.
-`oag_rcs::gxp::output_alpha::output_alpha_sampler_dependent` reads it, and `vita_alpha_lane_slots` takes it **for the
-flipbook family only**.
-
-**Also caught by the reader, not wired** (their pictures and blend equations have not been looked at; data.psarc,
-2026-12-21): `fc08_effects_crowd` 6 of 6 files, `hd_bombfire_bloomring` 2, `hd_leachbeam_bloomring` 2,
-`hd_missile_explosion_lightrays_glow` 2, `cf_glow_tube` 1. `psp2_sampler_use_ground_truth` pins the six families.
+`oag_rcs::gxp::output_alpha::output_alpha_sampler_dependent` reads it, and `vita_alpha_lane_slots` takes it for
+the flipbook and the five more families it reads the same way (`fc08_effects_crowd` 6 of 6 files,
+`hd_bombfire_bloomring` 2, `hd_leachbeam_bloomring` 2, `hd_missile_explosion_lightrays_glow` 2, `cf_glow_tube` 1;
+`psp2_sampler_use_ground_truth` pins the six). The crowd is alpha-tested, not blended, and takes the lane for the
+same reason ("The crowd"). The five were not viewed one by one: the lane is the program's own output, and the
+solid-picture guard still holds a blended one with no inherited equation.
 
 **What draws.** At `--camera-pose 600,38,-2790,0,0,1,0,1,0 --camera-fov 30`, ticks 190 and 196, the panels are now
 flags cut out by their alpha, rippling frame to frame. They are soft at that range because each sheet is 256 by 256,
@@ -666,7 +732,8 @@ loader tags Vita models only.
 - **Bytecode of the glow layer.** How a Zone colour, the light and the emissive scalar
   combine is not read (`fc01_dummy`'s output is read, above).
 - **The fragment-clocked families** in the table above, `mageffect*` excepted ("The magstrip
-  wave") and `scroller_glow` ("The scrolling glow").
+  wave"), `scroller_glow` ("The scrolling glow") and `scanlinebillboard` ("The scanline
+  billboards").
 - **The name of `mt_uvanim_diffuse_emissive3tokey`'s uniform** `0xef18f362`.
   (`0x87d769dc` and `0x2481ef75` are `U_offest_per_second` and `V_offest_per_second`.)
 
@@ -1689,12 +1756,12 @@ programs do and its state word is an alpha test.
 | `fc06_lambert_alpha` | 2,015 | 77,099 | 18 | **per file**: the shared `objectlibrary` copy (the crowd avatars of Queens Mall and most circuits) and the DLC circuits' copies yes (13 to 17 of 14 to 18 programs), the copies in Queens Mall's, Metro Park's, Square's and Subway's own `materials` folders (Mall's `2fences_h`) have no `kill` in any program |
 | `fc06_lambert_scalar_emissive_alpha` | 724 | 51,167 | 10 | yes, every file |
 | `fc06_lambert_alphatest` | 589 | 12,048 | 4 | yes |
-| `fc08_effects_crowd` | 98 | 2,296 | 5 | **no**: the `tst` reads `pa4`/`pa6`/`pa8`, not the texel (the vertex alpha) |
+| `fc08_effects_crowd` | 98 | 2,296 | 5 | yes, on its own `smp` result ("The crowd"; the census read prefetched texels only) |
 | `emissive_alpha_heathaze_test` | 35 | 280 | 1 | **no**, likewise |
 | `jd_alphalambert_test`, `lambert_alpha(test)`, `fence_alpha`, `fc06_lambert_alpha_2sided`, `cf_alpha4glow` | 30 | 3,114 | 5 | yes |
 | `jd_alphalambert`, `lambert_alpha` | 13 | 186 | 2 | no `kill` |
 
-The `no` rows stay on the red lane (nothing changes for the crowd sprites of `fc08_effects_crowd`, the heat haze or the
+The `no` rows stay on the red lane (nothing changes for the heat haze or the
 four circuits' local `fc06_lambert_alpha`, whose coverage the program takes from elsewhere or whose alpha is not tested).
 The shared copy does `kill`, so Queens Mall's crowd avatars (47 cutout draws in the frame) now read the picture's alpha
 too; `queens_malls_tree_canopies_read_the_alpha_lane` pins both that and the fence staying on the red lane. `psp2_sampler_use_ground_truth` pins the reader over every `.rcsmaterial` of `data.psarc`

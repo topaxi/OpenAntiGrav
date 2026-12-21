@@ -40,6 +40,15 @@ fn open(name: &str) -> Option<oag_assets::psarc::Archive> {
     }
 }
 
+/// Every draw of the built model, whichever list the transparency routing put it in.
+fn all_draws(model: &oag_mesh::mesh::Model) -> impl Iterator<Item = &oag_mesh::mesh::DrawCall> {
+    model
+        .draws
+        .iter()
+        .chain(&model.alpha_tested_draws)
+        .chain(&model.transparent_draws)
+}
+
 type Built = (oag_mesh::mesh::Model, oag_rcs::rcsmodel::psp2::Model);
 
 fn build(entry: &str) -> Option<Built> {
@@ -413,7 +422,8 @@ fn check_magstrip(archive: &str, entry: &str, stem: &str, combine: WaveCombine) 
         carried >= wanted,
         "{stem}: {carried} of {wanted} vertices carry the wave"
     );
-    for draw in &model.draws {
+    let mut checked = 0;
+    for draw in all_draws(&model) {
         let Some(&first) =
             model.indices[draw.range.start as usize..draw.range.end as usize].first()
         else {
@@ -422,10 +432,12 @@ fn check_magstrip(archive: &str, entry: &str, stem: &str, combine: WaveCombine) 
         if model.vertices[first as usize].slots & slots::MAG_WAVE == 0 {
             continue;
         }
+        checked += 1;
         let at = draw.texture.expect("a diffuse is bound");
         assert!(model.pad_masks[at].is_some(), "{stem}: no emissive");
         assert!(model.wave_maps[at].is_some(), "{stem}: no wave");
     }
+    assert!(checked > 0, "{stem}: no draw carries the wave");
 }
 
 #[test]
@@ -510,7 +522,8 @@ fn check_scroller(stem: &str, hexagon: bool) {
         carried >= wanted,
         "{stem}: {carried} of {wanted} vertices scroll"
     );
-    for draw in &model.draws {
+    let mut checked = 0;
+    for draw in all_draws(&model) {
         let Some(&first) =
             model.indices[draw.range.start as usize..draw.range.end as usize].first()
         else {
@@ -519,6 +532,7 @@ fn check_scroller(stem: &str, hexagon: bool) {
         if scrolls(model.vertices[first as usize].slots).is_none() {
             continue;
         }
+        checked += 1;
         let at = draw.texture.expect("the multiply picture is bound");
         assert!(model.pad_masks[at].is_some(), "{stem}: no colour picture");
         assert_eq!(
@@ -526,6 +540,7 @@ fn check_scroller(stem: &str, hexagon: bool) {
             hexagon
         );
     }
+    assert!(checked > 0, "{stem}: no draw scrolls");
 }
 
 #[test]
@@ -538,4 +553,224 @@ fn talons_junctions_v3_glow_scrolls_its_colour_under_the_hexagons() {
 #[ignore = "needs data/extracted/vita/PCSF00007"]
 fn talons_junctions_v4_glow_scrolls_its_colour() {
     check_scroller("scroller_glow_v4", false);
+}
+
+/// Every `stem` submesh's vertices carry HD's billboard role, its two entries at the material's
+/// authored rates, and the two coordinate pairs `(u, w v)` and `k (u, v)`; its draws bind the
+/// smoke second and the cell tile third.
+fn check_billboard(entry: &str, stem: &str) {
+    let Some((model, decoded)) = build_from(DLC2, entry) else {
+        return;
+    };
+    let read = |m: &oag_rcs::rcsmodel::psp2::material::Material, n: &str| {
+        m.param(oag_rcs::rcsmaterial::name_hash(n))
+            .unwrap_or_else(|| panic!("{stem} authors {n}"))[0]
+    };
+    let wanted: Vec<_> = decoded
+        .materials
+        .iter()
+        .filter(|m| stem_is(m, stem))
+        .map(|m| {
+            (
+                read(m, "SmokeScale").to_bits(),
+                read(m, "ScanlineScale").to_bits(),
+                (-read(m, "ScanlineRate")).to_bits(),
+            )
+        })
+        .collect();
+    let total: usize = decoded
+        .submeshes
+        .iter()
+        .filter(|s| {
+            let material = s.material.and_then(|i| decoded.materials.get(i));
+            material.is_some_and(|m| stem_is(m, stem))
+        })
+        .map(|s| s.positions.len())
+        .sum();
+    assert!(total > 0, "{stem} is not on {entry}");
+    let entries = |slots_word: u32| {
+        let at = slots::material_index(slots_word).checked_sub(1)? as usize;
+        match (
+            model.materials.get(at)?.surface,
+            model.materials.get(at + 1)?.surface,
+        ) {
+            (
+                Surface::HoloRates {
+                    rates,
+                    single_pair: true,
+                },
+                Surface::HoloLayer {
+                    scan_scale,
+                    layer_v,
+                    ..
+                },
+            ) => Some((scan_scale, layer_v, rates[1])),
+            _ => None,
+        }
+    };
+    let mut carried = 0;
+    for v in &model.vertices {
+        if v.slots & slots::HOLO_BILLBOARD == 0 {
+            continue;
+        }
+        let Some((k, w, scroll)) = entries(v.slots) else {
+            continue;
+        };
+        if !wanted.contains(&(k.to_bits(), w.to_bits(), scroll.to_bits())) {
+            continue;
+        }
+        let [u, t] = v.texcoord;
+        assert_eq!(v.lightmap_texcoord, [u, w * t]);
+        assert_eq!(v.texcoord2, [k * u, k * t]);
+        carried += 1;
+    }
+    assert!(
+        carried >= total,
+        "{stem}: {carried} of {total} vertices carry the billboard"
+    );
+    let mut checked = 0;
+    for draw in all_draws(&model) {
+        let Some(&first) =
+            model.indices[draw.range.start as usize..draw.range.end as usize].first()
+        else {
+            continue;
+        };
+        if model.vertices[first as usize].slots & slots::HOLO_BILLBOARD == 0 {
+            continue;
+        }
+        checked += 1;
+        let at = draw.texture.expect("the advert is bound");
+        assert!(model.pad_masks[at].is_some(), "{stem}: no cell tile");
+        assert!(model.lightmaps[at].is_some(), "{stem}: no smoke");
+    }
+    assert!(checked > 0, "{stem}: no draw carries the billboard");
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn talons_junctions_billboards_run_hds_scanline_program() {
+    check_billboard(
+        "data/art/published/DLC1/environments/talons_junction/track.rcsmodel",
+        "scanlinebillboard",
+    );
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn tech_de_ras_boosted_and_desaturated_billboards_bind() {
+    let track = "data/art/published/DLC1/environments/tech_de_ra/track.rcsmodel";
+    check_billboard(track, "scanlinebillboard_alphaboost");
+    check_billboard(track, "scanlinebillboard_desaturate");
+}
+
+/// Every `stem` submesh's vertices take their draw's coverage from the picture's alpha
+/// (`slots::DEFAULT`), not its red.
+fn check_alpha_lane(entry: &str, stem: &str) {
+    let Some((model, decoded)) = build_from(ARCHIVE, entry) else {
+        return;
+    };
+    let wanted: Vec<usize> = (0..decoded.submeshes.len())
+        .filter(|&i| {
+            let m = decoded.submeshes[i]
+                .material
+                .and_then(|m| decoded.materials.get(m));
+            m.is_some_and(|m| stem_is(m, stem))
+        })
+        .collect();
+    assert!(!wanted.is_empty(), "{stem} is not on {entry}");
+    let total: usize = wanted
+        .iter()
+        .map(|&i| decoded.submeshes[i].positions.len())
+        .sum();
+    // Vertices are pushed in submesh order, one per position.
+    let mut at = 0;
+    let mut covered = 0;
+    for (i, submesh) in decoded.submeshes.iter().enumerate() {
+        let n = submesh.positions.len();
+        if wanted.contains(&i) {
+            covered += model.vertices[at..at + n]
+                .iter()
+                .filter(|v| v.slots & slots::DEFAULT != 0)
+                .count();
+        }
+        at += n;
+    }
+    assert_eq!(at, model.vertices.len(), "one vertex per position");
+    assert_eq!(covered, total, "{stem}: coverage by alpha");
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_crowd_cuts_out_by_its_own_alpha() {
+    check_alpha_lane(
+        "data/art/published/environments/altima/track.rcsmodel",
+        "fc08_effects_crowd",
+    );
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_sampled_weapon_rings_and_glow_tube_cover_by_their_own_alpha() {
+    check_alpha_lane(
+        "data/Weapons2048/hd_bomb_sphere_bloomring.rcsmodel",
+        "hd_bombfire_bloomring",
+    );
+    check_alpha_lane(
+        "data/Weapons2048/hd_leachbeam_bloomring.rcsmodel",
+        "hd_leachbeam_bloomring",
+    );
+    check_alpha_lane(
+        "data/Weapons2048/hd_missile_explosion.rcsmodel",
+        "hd_missile_explosion_lightrays_glow",
+    );
+    check_alpha_lane(
+        "data/art/published/DLC1/environments/Anulpha_Pass/track.rcsmodel",
+        "cf_glow_tube",
+    );
+}
+
+/// Every `fc08_Effects_Crowd` vertex carries HD's bustle entry at the material's own two
+/// parameters, and its draw binds the noise third.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn altimas_crowd_bustles_on_the_clock() {
+    let Some((model, decoded)) = build("data/art/published/environments/altima/track.rcsmodel")
+    else {
+        return;
+    };
+    let read = |m: &oag_rcs::rcsmodel::psp2::material::Material, n: &str| {
+        m.param(oag_rcs::rcsmaterial::name_hash(n))
+            .expect("authored")[0]
+            .to_bits()
+    };
+    let wanted: Vec<_> = decoded
+        .materials
+        .iter()
+        .filter(|m| stem_is(m, "fc08_effects_crowd"))
+        .map(|m| (read(m, "lodScale"), read(m, "noiseScale")))
+        .collect();
+    assert!(!wanted.is_empty());
+    let mut checked = 0;
+    for draw in all_draws(&model) {
+        let Some(&first) =
+            model.indices[draw.range.start as usize..draw.range.end as usize].first()
+        else {
+            continue;
+        };
+        let index = slots::material_index(model.vertices[first as usize].slots);
+        let Some(entry) = index.checked_sub(1).map(|i| &model.materials[i as usize]) else {
+            continue;
+        };
+        let Surface::CrowdBustle {
+            uv_scale, strength, ..
+        } = entry.surface
+        else {
+            continue;
+        };
+        assert!(wanted.contains(&(uv_scale.to_bits(), strength.to_bits())));
+        let at = draw.texture.expect("the sheet is bound");
+        assert!(model.pad_masks[at].is_some(), "no noise");
+        checked += 1;
+    }
+    assert!(checked > 0, "no draw bustles");
 }

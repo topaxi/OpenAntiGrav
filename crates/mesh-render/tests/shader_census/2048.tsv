@@ -26,7 +26,7 @@
 1439abedc09b098a	generic
 144168c8ee42fb08	generic
 1448dc9a216d0797	generic
-14f7e2fed4eaa411	generic
+14f7e2fed4eaa411	matcher:fragment_clock
 155f8188e6c5b0fa	generic
 15698966149a1b02	generic
 15945ca2ff07ac61	generic
@@ -66,7 +66,7 @@
 279c0bccfb4a1faa	matcher:alpha_emissive
 287fc373e8bb0e06	matcher:emissive_add
 28d84f8cee90f020	generic
-2a2226143b6008a4	generic
+2a2226143b6008a4	matcher:fragment_clock
 2ae80a488a637e8d	generic
 2b96a9cb7d807ec9	generic
 2c9434e9ac612bb2	generic
@@ -156,7 +156,7 @@
 697252d6a089f1cc	generic
 6a3c206c4a62459c	matcher:fragment_clock
 6a5fc5248fbf0b28	matcher:hull_colour
-6a6467212f30c514	generic
+6a6467212f30c514	matcher:fragment_clock
 6a76acbf9c526eee	generic
 6a8c360bc8200561	generic
 6a916ab77f6f9f72	generic
@@ -236,7 +236,7 @@
 90e7142d58bf852a	matcher:emissive_add+pad_bars
 91a004d1ab7393dc	generic
 934c3099d6ea80ad	generic
-95d700670f169c53	generic
+95d700670f169c53	matcher:fragment_clock
 972cefb0e4e42801	generic
 9884032bd7321f1a	matcher:fragment_clock
 99aba4c7f5858d47	generic
@@ -256,7 +256,7 @@
 9fc83d08c2fb9a17	generic
 a0030c75a15e4cf5	generic
 a0211a21f17ef03a	matcher:fragment_clock
-a06e91eda9ede80f	generic
+a06e91eda9ede80f	matcher:fragment_clock
 a2264fe8bcc2ba7d	generic
 a24580a7b0181485	generic
 a3b672f10c4ed1b7	generic
@@ -424,6 +424,6 @@ fb72268429908868	generic
 fc2f5ff58082c9d2	generic
 fd0cda1626e8059e	generic
 fd44ecffbc836d44	generic
-fd80447596aab940	generic
+fd80447596aab940	matcher:fragment_clock
 fe83db0a6d904bbc	generic
 nokey:fc06_lambert_simple	unread:no-file

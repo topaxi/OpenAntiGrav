@@ -908,6 +908,9 @@ fn build_scanned(
                 _ => colour,
             };
             let (colour, sun_mask) = weapon_glow.vertex(submesh, i).unwrap_or((colour, sun_mask));
+            let (lightmap_texcoord, texcoord2) = clocked
+                .pairs(submesh.material, texcoord)
+                .unwrap_or((lightmap_texcoord, texcoord2));
             model.vertices.push(GpuVertex {
                 quake: wave.flag(submesh.material, shape),
                 position,

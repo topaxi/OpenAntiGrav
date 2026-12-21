@@ -169,8 +169,8 @@ fn altima_scrolls_its_plain_materials_and_draws_the_rest_still() {
     assert_eq!(report.scrolling_materials, 17, "{}", report.describe());
     // The vertex-red blend's entry, the track surface's unit-tint emissive add and the weapon
     // pads' bars (`psp2::emissive_add`), the canopies' scalar picture add, the etched glass floor's
-    // tinted unlit picture and the screens' cell overlay are the entries Altima carries: none is a
-    // glow layer.
+    // tinted unlit picture, the screens' cell overlay and the crowd's noise shift are the entries
+    // Altima carries: none is a glow layer.
     assert!(
         oag_mesh_render::mesh_render::encode::rows(&model.materials)
             .iter()
@@ -181,6 +181,8 @@ fn altima_scrolls_its_plain_materials_and_draws_the_rest_still() {
                     && e.tint[1] == e.tint[2]
                 || e.program[0] == Program::VitaTintedEmissive.lane()
                 || e.program[0] == Program::ScreenCell.lane()
+                // The crowd's noise shift (`psp2::fragment_clock`).
+                || e.program[0] == Program::CrowdBustle.lane()
                 || is_pad_bar(e)),
         "{:?}",
         oag_mesh_render::mesh_render::encode::rows(&model.materials)
