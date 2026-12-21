@@ -1,8 +1,8 @@
 //! One material per draw, and the bytes a build hands the renderer pinned per model.
 //!
-//! `model_digests.tsv` holds `<test>::<model>\t<digest>` per model the walks build, taken from
-//! the loaders before `Material` lowered their rows (`encode::shader_bytes_digest`, the rows lowered from `Model::materials`), so a change
-//! to what a surface lowers to turns the walk red. `OAG_DIGEST_OUT=<file>` appends the lines to
+//! `model_digests.tsv` holds `<test>::<model>\t<digest>` per model the walks build: the bytes
+//! the renderer is handed, with `Model::materials` lowered to their glow-table rows
+//! (`encode::shader_bytes_digest`), so a change to what a surface lowers to turns the walk red. `OAG_DIGEST_OUT=<file>` appends the lines to
 //! regenerate it; a model with no line fails rather than passing unchecked.
 
 #![allow(dead_code)]
