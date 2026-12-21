@@ -345,7 +345,7 @@ even and a 3 x 2 block is the hexagon around a lattice vertex. A step of 3 colum
 (4 columns wide) interlock, one row apart; ours draws them far to near by row.
 
 The glyph is drawn through the cells' shift on the `SP.xml` map ("The button's
-shape"); the downloadable tiers keep the disc's mode icon sprite over the face. The ring cells and
+shape"); the downloadable tiers' is "The downloadable campaigns' nodes". The ring cells and
 the flat tint of an unreached event are "The ring", below.
 
 ## The ring: the chain walk and the cells it paints (2026-11-12, lane `w2048-map-rings`)
@@ -537,9 +537,63 @@ ink). Evidence: `the_downloadable_maps_labels_bake_off_their_atlas` and
 **Omega: checked, differs.** It has no downloadable map here: it reaches HD's and Fury's campaigns through HD's
 `PI001` front end ([omega-frontend.md](../../../formats/omega-frontend.md)).
 
-**Seen in the same frames, not wired**: the original raises a locked grid's nodes as grey tiles with striped
-ring cells, where ours draws a flat tint and no rings; and it may draw the whole canvas off
-`canvasTextureHD.gxt` on these pages (ours takes only the labels from it).
+The nodes under them are "The downloadable campaigns' nodes", next.
+
+## The downloadable campaigns' nodes (2026-12-21, lane `dlc-map-nodes-2048`)
+
+**The builders** (confidence 90, decompiled): `FE3DCanvas_AddHDCampaignEventButtons` (`0x810f817c`) builds
+one `0x8150abb8` hexagon per cell (3 x 2 cells, colour `-1`), sets ring mode `+0x34 = 4` on every one, loads
+`Data/FE/NewImages/canvasTextureHD.gxt` into the canvas's atlas slot (`0x81732678`, read by `Canvas3D_Draw`), and
+calls the state function below. So the whole page draws off the HD atlas, not only its labels. Its ring-cell art
+is the same as `canvasTexture.gxt`'s (ImageMagick `compare -metric AE` over the top left 300 x 200 texels:
+about 2 px of 60000), so ours reuses the native ring pictures.
+
+**The state** (`TouchCampaignHD_ApplyEventStates` `0x810f7d68`, Fury twin `TouchCampaignFury_ApplyEventStates`
+`0x810f4bec`, identical but for the tier gate; confidence 85). Every node goes to **state 2** (raised) whatever
+its grid's lock. With no medal (`0x810bca2a` below 0 or above 2) its colour is `0x817327cc` (`909090`) when the
+node's own `+0xe9` byte is 0 and the grid before it has the points it asks (`+0xb0`), else `0x817327e8`
+(`808181`), and its crop `+0x48/+0x4c` is picked by the mode word `+0x114`:
+
+| `+0x114` | Mode | `(u, v)` | Picture |
+| --- | --- | --- | --- |
+| 3, 9 | Race, Head2Head | (0.415, 0) | ringed C |
+| 4 | Tournament | (0.761, 0.040) | ringed C with three craft |
+| 5 | Time Trial | (0.507, 0) | stopwatch |
+| 6 | Zone | (0.692, 0) | rounded rectangle |
+| 8 | Elimination | (0.598, 0) | crossed X |
+| 10 | Speed Lap | (0.692, 0.080) | infinity |
+| 0xd | NitroBattle | (0.831, 0) | chevrons |
+| 0xe | Detonator | (0.831, 0.080) | gauge |
+
+The crops are the ones `Canvas3D_InitStaticConstants` writes (`0x817326bc` and on), and `canvasTextureHD.gxt` holds
+these pictures where `canvasTexture.gxt` holds the 2048 flag and stopwatch. Frames `dlc-hd-map.png` and
+`dlc-fury-map.png` (Vita3K, `data/reference/vita-2048-map/`) show the glyph of each table row for every visible
+cell. The mode word's numbers equal `Mode`'s ordinals (3, 4, 5, 6, 8, 9, 10); 0xd and 0xe were matched by the
+frames' chevrons and gauge against the Fury cells (confidence 80).
+
+**Medalled nodes** (read, **not wired**): a medal (`0x810bca2a` 0 to 2) paints the node white (`0xffffffff`)
+with a medal hex from the HD atlas (`0x8173273c..0x81732780`, indexed by the medal and `0x810bcc06`). No frame of
+one exists; ours keeps its green and yellow passed colours.
+
+**The badge strip** on these pages shows the HD class emblem and the HD Feisar team emblem
+(`Icon_Ship_HD`, `Icon_Team_HD_Feisar`), on the Fury page too: the craft the campaign flies, not the page's
+package. `FUN_8111ca0e` loads `Icon_Team_HD_%s` and `Icon_Ship_HD`/`_FURY`; the choice between the two class
+emblems follows the craft (confidence 70, read not traced).
+
+**Wired**: `oag_title::canvas_shape::TierMap` (2048's data: glyph crops, ring 4, emblems), `TierLook` on a tier's
+`MapEvent`, `oag_game::boot::sprites` bakes the eight glyphs. The unreached branch of the single-player map is not
+used by a tier. Tests: `frontend::tests::campaign_tiers` (raised grey locked node with fill 4, glyph, emblems),
+`vita_2048_dlc_menus_ground_truth` (glyph per authored mode over every cell),
+`vita_2048_season_cards_ground_truth::the_downloadable_maps_draw_their_wordmarks_and_no_season_card` (pixels) and
+`a_baked_card_draws_no_outline_above_the_native_size`.
+
+**Canvas picture edges** (same lane): the baked cell and card pictures left their clear texels black and, between
+a card's cells, single pixels unclaimed, so a draw above 1:1 showed a dark outline and dotted seams. The bake now
+bleeds colour into the clear edge texels and fills the unclaimed pixels; at 960x544 only the unclaimed pixels
+differ (about 22 px on the season card).
+
+**Omega: checked, differs.** It has no downloadable map: it reaches HD's and Fury's campaigns through HD's `PI001`
+front end ([omega-frontend.md](../../../formats/omega-frontend.md)), so none of this applies.
 
 ## The button's shape: `m_buttonShape` picks the class (2026-12-16)
 
@@ -646,8 +700,7 @@ glyph); `oag_2048::campaign::shapes` is the table above and `MapEvent::shape` pi
 prism is baked per shape (`oag_ui::frontend::canvas_prism`), the glyph through the writer's own
 crop (`canvas_glyph`, so a clear crop draws nothing), and the pointer, the right-stick cursor, the
 ring, the wave, the hidden spot and the d-pad all read the shape. The downloadable campaigns'
-buttons stay hexagons (their builders use `0x8150abb8` only; their crops were not read and they
-take the mode glyph, chosen). The d-pad's cone law runs between button centres. A selected button
+buttons are hexagons with their own crops ("The downloadable campaigns' nodes"). The d-pad's cone law runs between button centres. A selected button
 that is not a hexagon gets the outline of its own cells (chosen: the original has no cursor).
 Proven by `every_event_takes_the_cells_its_button_shape_builds` (`oag-2048`) and
 `an_opened_speed_lap_is_drawn_as_its_two_cells` (`oag-game`).
