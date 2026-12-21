@@ -1317,6 +1317,12 @@ frozen `START RACE`). Nothing here compares a pixel of the original. The command
 emulator runs: `rpcs3-drive.py countdown --load 75 --drive 25 --nav "Main Menu=right" --nav "Single
 Player=right,right,right,right,right,cross"`, then `scripts/hd-countdown-frames.py` on the recording.
 
+**Captured 2026-12-21** (`zone-battle-capture-3`,
+[rpcs3-capture.md](../reverse-engineering/rpcs3-capture.md), "A third look: the gantry boards and a shielded pass"): the Zone board's first
+piece shows 178 ticks before the release (180 is what ours runs), the loop is **held after GO with no fade** and side triangles recur every 87 +- 2
+ticks, which fits the race manager's 86-tick pre-lap window ours already applies to this board (hypothesis, 60; ours not rendered beside it). Zone Battle's board is three chevrons between side triangles, first seen 139 to 145 ticks
+before the release, and it too stays after GO. Omega and 2048: not measured live (HD only).
+
 **Zone Battle and Detonator: what their boards need.** The same chooser (`Adverts::mode_gantries` is a table by mode, selected only for `Mode::Zone`
 today; it would become a table by mode id, `13`/`21` Zone Battle, `14` Detonator, per the PS4 branch) and two
 new `oag_race::Mode`s, which is not this lane. Their files are `321Go_HD_Zone_Battle.vex` and

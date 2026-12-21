@@ -42,7 +42,8 @@ and the Racebox `ZONE TARGET` row.
 - Whether the original feeds `HUD_time_diff.xml` in this mode: ours draws it at a lap line.
 - 2048's Zone pad and Turbo posts (`ZONE_Pads`, `ZONE_Land`) are gated on `Mode::Zone` in
   `load/audio.rs`; whether mode 13 posts them on 2048 is unread.
-- The HD gantry boards for Zone Battle: `hd-gantry-zone-battle-detonator-boards-are-not-wired.md`.
+- The HD gantry board for Zone Battle (measured: three chevrons, side triangles, stays after GO; ready to wire):
+  `hd-gantry-zone-battle-detonator-boards-are-not-wired.md`.
 
 **Checked live 2026-12-21** (`zone-battle-capture-2`, `rpcs3-capture.md`, "A second
 look, with the state read from memory"): absorb, partial boost (`frac^2 * 8`), barrier
@@ -56,9 +57,9 @@ its pool slot about 1 s.
   stage off the boost counter there as on HD and 2048.
 - `craft+0x6960`, which turns a wall hit into a barrier-sized hit.
 - The global `0x009389b4` that gates the human barrier-hit bar loss.
+- The `0x20` flag a shielded pass should set on a barrier: not seen live (2026-12-21, sampled at about 30 ms).
 - `Zone_UpdateCraftClass` (`0x0006c600`) is Zone Battle's spend function. Rename it together
   with `crates/title/src/race/announcer.rs` and the five docs that cite it.
-- A shielded craft passing a barrier (the law says it stays): not seen live.
 
 ## Next Steps
 
@@ -67,5 +68,5 @@ its pool slot about 1 s.
    `RaceSim::advance_zone_battle` (entry points on the evidence page).
 2. **Material lane.** Read the fragment programs of `nitrogauge_new`, `nitro_emissive_outlines`
    and `zonebattle_shield` (`scripts/ps3-microcode.py`) and draw them.
-3. **Capture (cheap).** A shielded pass through a barrier (absorb, then drive into
-   one within 5 s).
+3. **Gantry board (ready to wire).** See the HD gantry thread. A shielded pass was measured
+   2026-12-21 (`rpcs3-capture.md`, "A third look"): the law holds, the barrier stays, nothing charged.
