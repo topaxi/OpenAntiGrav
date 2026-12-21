@@ -180,6 +180,11 @@ fn the_pads_post_the_general_cue_the_teams_layer_and_the_weapon_pad_pair() {
         zone.report
     );
     assert!(!zone.view.sounds.voices_available(Cue::SpeedupPadTeam));
+    // `ZONE_Pads` keys two waveforms at once, so both play, one to each side.
+    assert_eq!(angles(&zone, Cue::SpeedupPad), [90, 270]);
+    // The event race's `Pad_General` and team layer are the same shape.
+    assert_eq!(angles(&loaded, Cue::SpeedupPad), [90, 270]);
+    assert_eq!(angles(&loaded, Cue::SpeedupPadTeam), [90, 270]);
     // The stage wave's and pulse's cues, each a pair keyed together at 90 and 270 degrees.
     let mut rng = oag_core::Rng::new(1);
     for (cue, name) in [(Cue::ZoneWave, "ZONE_Wave"), (Cue::ZonePulse, "ZONE_Pulse")] {
@@ -1319,4 +1324,78 @@ fn a_weapon_cue_reads_the_perspective_of_the_emitter_it_is_posted_on() {
             "{cue:?}"
         );
     }
+}
+
+/// The authored angles of one play of `cue` heard by the player.
+fn angles(loaded: &oag_raceplay::Loaded, cue: Cue) -> Vec<i32> {
+    let mut rng = oag_core::Rng::new(1);
+    let voices = loaded.view.sounds.voices_for(cue, true, &mut rng);
+    voices
+        .expect("the cue plays")
+        .iter()
+        .map(|v| v.angle)
+        .collect()
+}
+
+/// In Zone, a roll's payout, a perfect start and a fired Turbo post `ZONE_Pads` and `ZONE_Land`
+/// (at 0.7) out of the Zone ship bank in place of `NGP_Turbo`
+/// (`docs/ghidra/functions/vita-2048-eu-v104/pad-sounds.md`, "Zone's Turbo posts").
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn a_zone_turbo_posts_zone_pads_and_zone_land_at_seven_tenths() {
+    let Some(loaded) = load(Some(r"Auricom2048\4")) else {
+        return;
+    };
+    let source = oag_testdata::exact(SOURCE).expect("found above");
+    let zone = oag_raceplay::load(&oag_raceplay::Options {
+        source: source.display().to_string(),
+        class: "VENOM".to_string(),
+        team: Some(r"Auricom2048\4".to_string()),
+        seed: Some(1),
+        mode: oag_race::Mode::Zone,
+        ..oag_raceplay::Options::default()
+    })
+    .expect("loading the Zone race");
+
+    let mut archives = oag_2048::open(&source.display().to_string()).expect("open");
+    let blob = archives
+        .read_name(r"Data\audio\sound\Ship_NGP_Zone.bnk")
+        .expect("the bank reads");
+    let bank = oag_formats::sblk::Bank::parse(&blob).expect("the bank parses");
+    let (pads, land) = (
+        first_level(&bank, "ZONE_Pads"),
+        first_level(&bank, "ZONE_Land"),
+    );
+
+    let mut rng = oag_core::Rng::new(1);
+    for player in [true, false] {
+        let voices = zone
+            .view
+            .sounds
+            .voices_for(Cue::Turbo, player, &mut rng)
+            .expect("the Zone Turbo plays");
+        let got: Vec<(i32, f32)> = voices
+            .iter()
+            .map(|v| (v.angle, v.sound.pan_volume_gain()))
+            .collect();
+        let want = [(90, pads), (270, pads), (90, land * 0.7), (270, land * 0.7)];
+        assert_eq!(got.len(), want.len(), "{got:?}");
+        for ((angle, gain), (want_angle, want_gain)) in got.iter().zip(want) {
+            assert_eq!(*angle, want_angle, "{got:?}");
+            assert!((gain - want_gain).abs() < 1e-6, "{got:?} against {want:?}");
+        }
+        assert!(voices.iter().all(|v| !v.looping && v.delay == 0.0));
+    }
+
+    // An event race keeps the Turbo cue.
+    let turbo = loaded
+        .report
+        .iter()
+        .find(|l| l.starts_with("sfx: NGP_Turbo -> "))
+        .expect("a load line");
+    assert!(turbo.contains(NGP), "{turbo}");
+    assert!(
+        !loaded.report.iter().any(|l| l.contains("ZONE_Land")),
+        "an event race loads no Zone post"
+    );
 }

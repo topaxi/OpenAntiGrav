@@ -448,6 +448,10 @@ pub struct Crossfade {
     pub zone_infix: Option<&'static str>,
     /// The speed pad's posts out of these two banks, where the title makes them.
     pub speed_pad: Option<SpeedPadTeam>,
+    /// The posts a Zone race makes where another posts the Turbo cue (a barrel roll's payout,
+    /// a perfect start, a fired Turbo), as `(cue, level in percent)` out of [`Self::ship_zone`]; empty
+    /// where the title keeps the Turbo cue.
+    pub zone_turbo: &'static [(&'static str, u8)],
 }
 
 /// The front end's navigation sounds: where they are and which cue each menu

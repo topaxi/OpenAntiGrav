@@ -817,6 +817,7 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
         ship_zone: r"Data\audio\sound\Ship_NGP_Zone.bnk",
         zone_infix: Some("ZONE_"),
         speed_pad: Some(SPEED_PAD),
+        zone_turbo: ZONE_TURBO,
     }),
     wwise: None,
     vr: None,
@@ -860,6 +861,11 @@ pub const STREAMED_SPEECH: &oag_title::StreamedSpeech = &oag_title::StreamedSpee
         ("AG_Systems2048", 5),
     ],
 };
+
+/// What `0x81272bd4` (the perfect start) and `0x81272ee8` (a roll's payout and a fired Turbo)
+/// post for the player in Zone in place of `NGP_Turbo`
+/// (`docs/ghidra/functions/vita-2048-eu-v104/pad-sounds.md`, "Zone's Turbo posts").
+pub const ZONE_TURBO: &[(&str, u8)] = &[("ZONE_Pads", 100), ("ZONE_Land", 70)];
 
 /// The speed pad's ship-bank posts: `0x8127296a` compares the player's team against the five
 /// names and posts its `Pad_<team>` after `Pad_General`; Zone posts `ZONE_Pads` alone

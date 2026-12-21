@@ -7,6 +7,7 @@
 use oag_assets::source::Archives;
 use oag_title::{CueEmitter, EmitterRanges, HashedCue, HashedCues};
 
+use super::layers::Timeline;
 use super::{BankName, Banks, Cue, CueTables};
 
 impl Banks {
@@ -64,14 +65,8 @@ impl Banks {
         };
         let reading = (true, false, emitters);
         if zone {
-            for cue in [Cue::SpeedupPad, Cue::SpeedupPadTeam] {
-                self.sounds.remove(&cue);
-                self.timelines.remove(&cue);
-                self.programs.remove(&cue);
-                self.player_timelines.remove(&cue);
-                self.cockpit_timelines.remove(&cue);
-                self.cockpit_programs.remove(&cue);
-            }
+            self.forget(Cue::SpeedupPad);
+            self.forget(Cue::SpeedupPadTeam);
             if let Some(cue) = layer.zone {
                 let named = [(Cue::SpeedupPad, cue)];
                 self.load_named_in(archives, banks.ship_zone, tick, reading, &named);
@@ -87,6 +82,64 @@ impl Banks {
         };
         let named = [(Cue::SpeedupPadTeam, name)];
         self.load_named_in(archives, banks.ship, tick, reading, &named);
+    }
+
+    /// Makes a Zone race's [`Cue::Turbo`] the posts `banks` names for it in place of the
+    /// Turbo cue, out of its Zone bank, each at its own level and started together. A cue
+    /// the bank lacks is a report line and silence.
+    pub fn load_zone_turbo(
+        &mut self,
+        archives: &mut Archives,
+        banks: &oag_title::Crossfade,
+        tick: oag_title::SequenceTick,
+        emitters: Option<&EmitterRanges>,
+    ) {
+        if banks.zone_turbo.is_empty() {
+            return;
+        }
+        let reading = (true, false, emitters);
+        // Each post is loaded as the Turbo cue and taken out again, by view.
+        let mut posts = Vec::new();
+        for &(cue, level) in banks.zone_turbo {
+            self.forget(Cue::Turbo);
+            let named = [(Cue::Turbo, cue)];
+            self.load_named_in(archives, banks.ship_zone, tick, reading, &named);
+            let views = [
+                self.timelines.remove(&Cue::Turbo),
+                self.player_timelines.remove(&Cue::Turbo),
+                self.cockpit_timelines.remove(&Cue::Turbo),
+            ];
+            posts.push((level, views));
+        }
+        let maps = [
+            &mut self.timelines,
+            &mut self.player_timelines,
+            &mut self.cockpit_timelines,
+        ];
+        for (view, map) in maps.into_iter().enumerate() {
+            if posts.iter().all(|(_, views)| views[view].is_none()) {
+                continue;
+            }
+            // These cues walk to one timeline each; a view a post lacks hears its own list.
+            let mut combined = Timeline::default();
+            for (level, views) in &posts {
+                let variants = views[view].as_ref().or(views[0].as_ref());
+                if let Some(timeline) = variants.and_then(|t| t.first()) {
+                    combined.append(timeline, f32::from(*level) / 100.0);
+                }
+            }
+            map.insert(Cue::Turbo, vec![combined]);
+        }
+    }
+
+    /// Drops everything loaded for `cue`.
+    fn forget(&mut self, cue: Cue) {
+        self.sounds.remove(&cue);
+        self.timelines.remove(&cue);
+        self.programs.remove(&cue);
+        self.player_timelines.remove(&cue);
+        self.cockpit_timelines.remove(&cue);
+        self.cockpit_programs.remove(&cue);
     }
 
     /// Loads the Zone stage wave's and pulse's cues ([`Cue::ZoneWave`], [`Cue::ZonePulse`])
@@ -131,12 +184,20 @@ impl Banks {
 }
 
 /// 2048's weapon cues, whose lists branch on the cue variables to key the voices that sound
-/// together (`docs/formats/2048-audio.md`, "Weapon cues' voices"), and the Zone wave's and
-/// pulse's, each a pair at 90 and 270 degrees keyed at once, which the front-half pan law would
-/// refuse (`docs/rendering/2048-zone-growing.md`, "The cues").
+/// together (`docs/formats/2048-audio.md`, "Weapon cues' voices"), the Zone wave's and
+/// pulse's and the speed pad's posts, each a pair at 90 and 270 degrees, which the front-half
+/// pan law would refuse (`docs/rendering/2048-zone-growing.md`, "The cues";
+/// `docs/ghidra/functions/vita-2048-eu-v104/pad-sounds.md`, "Voices").
 pub(super) fn switches_on_perspective(cue: Cue) -> bool {
     cue.bank() == BankName::Weapons
-        || matches!(cue, Cue::PadRefused | Cue::ZoneWave | Cue::ZonePulse)
+        || matches!(
+            cue,
+            Cue::PadRefused
+                | Cue::ZoneWave
+                | Cue::ZonePulse
+                | Cue::SpeedupPad
+                | Cue::SpeedupPadTeam
+        )
 }
 
 /// The cue variables 2048 hands `cue`'s list: `craft`'s, but none for the absorb, which goes to

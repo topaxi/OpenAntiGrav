@@ -238,6 +238,18 @@ pub(super) fn banks_and_announcers(
             table.and_then(|table| table.emitters),
         );
     }
+    // A Zone race's Turbo posts, where the title makes its own out of the Zone ship bank.
+    if mode == Mode::Zone
+        && let Some(crossfade) = race.sounds.crossfade
+    {
+        let table = race.sounds.hashed_cues;
+        sounds.load_zone_turbo(
+            archives,
+            &crossfade,
+            table.map_or(tick, |table| table.list_tick),
+            table.and_then(|table| table.emitters),
+        );
+    }
     // The Zone stage wave's and pulse's cues, out of the Zone ship bank. Which circuit posts
     // them is the grade's (`ZoneGrade::wave_cues`); a circuit that does not leaves them unasked.
     if mode == Mode::Zone
