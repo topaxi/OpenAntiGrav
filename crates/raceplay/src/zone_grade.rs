@@ -402,12 +402,14 @@ impl ZoneGrade {
     /// (every law but 2048's own circuits') or the stage is pinned.
     #[must_use]
     pub fn wave_cues(&self) -> Option<crate::zone_waves::ZoneWaves> {
+        if self.pinned {
+            return None;
+        }
         Some(crate::zone_waves::ZoneWaves {
             stages: self.stages?,
             last_stage: self.last_stage,
             pulse: self.transition?.pulse?,
         })
-        .filter(|_| !self.pinned)
     }
 
     /// Where the transition sphere is this frame. See [`Wavefront`].
