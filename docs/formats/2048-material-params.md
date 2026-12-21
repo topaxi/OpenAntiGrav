@@ -456,7 +456,7 @@ arithmetic is not read there. `animating_traffic_cheaper`, `fc01_emissive_simple
 close to uniform along `v` (row means within a few levels of each other, 64x64), so their scroll
 is barely visible on screen.
 
-**Submeshes newly animated by the second wiring** (13 stems; the Zone laser pair, the unscaled
+**Submeshes newly animated by the second wiring** (12 stems; the Zone laser pair, the unscaled
 `fc02` banner and `mr_uvanim_em_alpha` were already on), counted over the 40 track models with one
 copy per circuit, only submeshes whose authored rate is non-zero: Talon's Junction 117, Moa Therma
 75, Altima 35, Amphiseum 17, Tech de Ra 8, Anulpha Pass 7, Sebenco Climb 4, Chenghou 2, Sol 2,
@@ -464,7 +464,7 @@ Metropia, Modesto Heights and Ubermall 1 each, the four DLC Zone circuits 1 each
 
 **Shown moving (2026-12-21).** One frame pair per family at `--anim-seconds` 10.0 and 10.5, in the
 game and with `OAG_ONLY_MATERIAL=/<stem>.rcsmaterial` so that the change is the family's own.
-Control: on the build without these 13 clocks the isolated pair is pixel-identical for every stem
+Control: on the build without these 12 clocks the isolated pair is pixel-identical for every stem
 in the table but `mr_uvanimdiffusealphaemissive`, which already changed there (2,349 pixels, some
 other track it carries, not identified); its clock shows as a different picture at the same time
 (2,838 pixels at 10.0 s). Command:
