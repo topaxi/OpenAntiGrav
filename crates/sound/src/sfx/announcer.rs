@@ -241,7 +241,7 @@ impl ClassAnnouncer {
             let Some(name) = table.cue_name(stage) else {
                 continue;
             };
-            match load_line(archives, &bank, streams.folder, &folders, name, 0) {
+            match load_line(archives, &bank, streams.folder, &folders, name, 0, true) {
                 Ok((timeline, files)) => {
                     self.report.push(format!(
                         "class announcer: {name} (stage {stage}) -> {} voice(s) ({files})",

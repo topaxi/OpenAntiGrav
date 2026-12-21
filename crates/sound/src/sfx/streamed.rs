@@ -50,7 +50,7 @@ impl Banks {
             let Some(&(_, name)) = table.cues.iter().find(|(row, _)| *row == cue.name()) else {
                 continue;
             };
-            match load_line(archives, &bank, table.streams, &folders, name, voice) {
+            match load_line(archives, &bank, table.streams, &folders, name, voice, false) {
                 Ok((timeline, files)) => {
                     self.report.push(format!(
                         "sfx: {name} -> {} from {} ({files})",
@@ -102,6 +102,8 @@ pub(super) fn load_line(
     folders: &[String],
     name: &str,
     voice: i8,
+    // Pass a `0x1a` 0 as adding no wait (`rand16 % 1`), which the class lines open on.
+    zero_waits: bool,
 ) -> anyhow::Result<(Timeline, String)> {
     let tick = oag_title::SequenceTick::Vita;
     let ticks_per_second = tick
@@ -115,8 +117,7 @@ pub(super) fn load_line(
         globals: Some([0; sblk::timeline::GLOBAL_SLOTS]),
         parameters: [voice, 0, 0, 0],
         vita: true,
-        // A `0x1a` 0 adds no wait (`rand16 % 1`); the class lines open on one.
-        zero_waits: true,
+        zero_waits,
         ..WalkModel::default()
     };
     let walked = bank.cue_timeline_modelled(&cue, &[], model);

@@ -51,10 +51,13 @@ fn a_2048_zone_class_step_posts_the_line_and_the_one_shot() {
             .unwrap_or_else(|| panic!("no line for stage {stage}: {report:#?}"));
         assert!(!line.is_empty(), "stage {stage}");
     }
-    assert!(
-        announcer.tone_voices(&mut rng).is_some(),
-        "no Ship_Gear_up_PirProto: {report:#?}"
-    );
+    // The same two voices the countdown's post of this cue keys
+    // (`vita_2048_countdown_ground_truth`).
+    let tone = announcer
+        .tone_voices(&mut rng)
+        .unwrap_or_else(|| panic!("no Ship_Gear_up_PirProto: {report:#?}"));
+    let voices: Vec<(i32, f64)> = tone.iter().map(|v| (v.angle, v.delay)).collect();
+    assert_eq!(voices, [(90, 0.0), (270, 0.0)]);
     let played = |name: &str| report.iter().any(|l| l.contains(name));
     assert!(played("Z_C_Class (stage 2)"), "{report:#?}");
     assert!(played("Z_MX (stage 16)"), "{report:#?}");
