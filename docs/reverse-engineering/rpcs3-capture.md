@@ -1560,6 +1560,11 @@ sightings are an object, not a law. Why race 2 ended with the winner at 29.0 is 
 target" is not established. No frame carries a craft pose, so a same-track-position pair needs one
 (`find_player`, body `+0x200`).
 
+**Read 2026-12-21** (`zone-battle-rules-re`): every rule above now has a reader, and the
+numbers in this table are explained there (passive 0.1 per 2 s, boost `frac^2 * 8`, death 5.0
+floored at 0, barrier 40 energy, and the 29.0 as the live target counting down after 240 s):
+[zone-battle-rules.md](../ghidra/functions/ps3-hdfury-eu/zone-battle-rules.md).
+
 ## The HD capture profile: 1920x1080 at scale 100, and no native overlays (2026-10-21, `hd-capture-profile`)
 
 **Resolution.** `scripts/compare-environment.toml`'s `hd-fury` is now `Resolution 1920x1080`, `Resolution Scale 100` (it was 1280x720 at 150). The

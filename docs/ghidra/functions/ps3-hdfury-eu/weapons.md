@@ -178,6 +178,14 @@ below), which is consistent with `6` being single-player Zone and `0xd`/`0x15`
 being a Zone Battle pair (matching mode-manager.md's own "per-viewport,
 two-player" reading of those two ids), but does not assign which id is which.
 
+**Settled 2026-12-21.** `0xd` is single-player Zone Battle (`GetMode()==13`
+captured live) and `0x15` its multiplayer id; `6` is Zone. `LightBarrierManager`
+is the Zone Battle barrier a player drops by boosting: `WeaponManager_DispatchFire`
+reads the slot's bit `0x80000` at `0x0012b7dc` and calls `LightBarrier_Drop`
+(`0x00119a70`), and a hit tags the victim's slot with damage source 10
+(`LightBarrier_ApplyHit`, `0x00118120`). Law and evidence:
+[zone-battle-rules.md](zone-battle-rules.md).
+
 ### The nine direct `.cpp` tags, confirmed in raw memory
 
 Every name above except the Cannon-derived one carries its own `__FILE__`
