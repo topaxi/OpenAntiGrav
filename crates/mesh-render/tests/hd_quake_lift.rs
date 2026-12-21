@@ -65,6 +65,7 @@ fn model() -> Model {
     let mut vertices: Vec<GpuVertex> = FLAGGED.iter().map(|&p| vertex(p, 1.0)).collect();
     vertices.extend(PLAIN.iter().map(|&p| vertex(p, 0.0)));
     Model {
+        looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
         pad_bars: Vec::new(),
@@ -74,6 +75,7 @@ fn model() -> Model {
         label: "hd quake lift pair".into(),
         indices: vec![0, 1, 2, 3, 4, 5],
         draws: vec![DrawCall {
+            look: 0,
             writes_depth: false,
             moving: false,
             blend: None,

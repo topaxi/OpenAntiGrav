@@ -8,11 +8,13 @@
 //! Nothing else builds an [`Emissive`], which `scripts/check-material-encoding.py` holds.
 
 mod emissive;
+mod looks;
 mod programs;
 
 pub use emissive::{
     Emissive, HULL_OVERLAY_RATE, REFLECTION_RATE, WINDOW_REFLECTION_RATE, ZONE_EXEMPT_RATE,
 };
+pub use looks::{look_bits, lower, lowered};
 use oag_mesh::mesh::Model;
 use oag_mesh::mesh::material::{AddKind, ChevronCombine, Material, Reflection, Surface, ZoneRole};
 use oag_vex::pads::PadClass;
@@ -672,6 +674,7 @@ fn surface_row(surface: &Surface) -> Emissive {
 /// tables. Two builds with the same digest hand the GPU the same bytes.
 #[must_use]
 pub fn shader_bytes_digest(model: &Model) -> u64 {
+    let model = &*lowered(model);
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;
     let mut eat = |bytes: &[u8]| {
         for &b in bytes {

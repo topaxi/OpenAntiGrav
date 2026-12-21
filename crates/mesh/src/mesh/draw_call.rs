@@ -133,6 +133,10 @@ pub struct DrawCall {
     /// once the title's rule honours it (`Model::honour_render_state`).
     /// `false` everywhere else, where a blended draw writes no depth.
     pub writes_depth: bool,
+    /// Which of [`Model::looks`](super::Model::looks) this draw's vertices take their role,
+    /// lighting and glow bits from, plus one; `0` for none. `oag-mesh-render` stamps them into the
+    /// vertices before they are drawn.
+    pub look: u16,
     /// Index of the scene-tree node this draw call came from, into the
     /// `vex::nodes` of the file the model was built from, or `None` for
     /// synthetic geometry (ribbons, collision overlays, fixtures).

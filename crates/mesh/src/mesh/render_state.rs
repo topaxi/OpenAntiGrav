@@ -123,6 +123,7 @@ mod tests {
 
     fn blended(slot: usize, first: u32) -> DrawCall {
         DrawCall {
+            look: 0,
             range: first..first + 3,
             texture: Some(slot),
             bounds: Bounds {

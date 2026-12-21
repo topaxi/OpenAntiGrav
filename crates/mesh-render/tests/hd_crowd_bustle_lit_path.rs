@@ -56,6 +56,7 @@ fn row(label: &str, texels: &[[u8; 4]]) -> Option<Arc<ModelTexture>> {
 /// is two texels, green 0 then green 188 (half after the sRGB decode, 0.737 stored).
 fn model(program: bool, third_alpha: u8) -> Model {
     Model {
+        looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
         pad_bars: Vec::new(),
@@ -65,6 +66,7 @@ fn model(program: bool, third_alpha: u8) -> Model {
         label: "crowd quad".into(),
         indices: vec![0, 1, 2],
         draws: vec![DrawCall {
+            look: 0,
             writes_depth: false,
             moving: false,
             blend: None,

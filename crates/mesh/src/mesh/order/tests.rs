@@ -3,6 +3,7 @@ use crate::mesh::{Bounds, REFERENCE_FOV_DEGREES};
 
 fn draw(layer: u32, depth_point: Option<[f32; 3]>) -> DrawCall {
     DrawCall {
+        look: 0,
         range: 0..3,
         texture: None,
         bounds: Bounds {

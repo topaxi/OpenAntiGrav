@@ -62,6 +62,7 @@ fn picture() -> Option<Arc<ModelTexture>> {
 
 fn model(program: bool, tint: [f32; 3], normal: [f32; 3]) -> Model {
     Model {
+        looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
         pad_bars: Vec::new(),
@@ -72,6 +73,7 @@ fn model(program: bool, tint: [f32; 3], normal: [f32; 3]) -> Model {
         indices: vec![0, 1, 2],
         draws: Vec::new(),
         transparent_draws: vec![DrawCall {
+            look: 0,
             writes_depth: false,
             moving: false,
             blend: None,

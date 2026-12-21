@@ -72,6 +72,7 @@ fn texture(label: &str, rgba: [u8; 4]) -> Arc<ModelTexture> {
 /// when `lightmapped`.
 fn model(lightmapped: bool, texel: u8) -> Model {
     Model {
+        looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
         pad_bars: Vec::new(),
@@ -81,6 +82,7 @@ fn model(lightmapped: bool, texel: u8) -> Model {
         label: "omega nova prelit quad".into(),
         indices: vec![0, 1, 2],
         draws: vec![DrawCall {
+            look: 0,
             writes_depth: false,
             moving: false,
             blend: None,

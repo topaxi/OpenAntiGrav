@@ -143,6 +143,7 @@ fn model(albedo: Arc<ModelTexture>, depth: f32, texcoords: Texcoords) -> Model {
         Texcoords::Gentle => [[0.0, 0.0], [4.0, 0.0], [2.0, 0.25]],
     };
     Model {
+        looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
         pad_bars: Vec::new(),
@@ -152,6 +153,7 @@ fn model(albedo: Arc<ModelTexture>, depth: f32, texcoords: Texcoords) -> Model {
         label: "slope lod quad".into(),
         indices: vec![0, 1, 2],
         draws: vec![DrawCall {
+            look: 0,
             writes_depth: false,
             moving: false,
             blend: None,

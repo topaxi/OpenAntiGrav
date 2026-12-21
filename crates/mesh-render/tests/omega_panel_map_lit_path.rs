@@ -116,6 +116,7 @@ fn model(program: bool, depth_field: f32, amount: f32, depth: f32, gloss: u8) ->
         }),
     ];
     Model {
+        looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
         pad_bars: Vec::new(),
@@ -126,6 +127,7 @@ fn model(program: bool, depth_field: f32, amount: f32, depth: f32, gloss: u8) ->
         indices: vec![0, 1, 2],
         draws: Vec::new(),
         transparent_draws: vec![DrawCall {
+            look: 0,
             writes_depth: false,
             moving: false,
             blend: None,

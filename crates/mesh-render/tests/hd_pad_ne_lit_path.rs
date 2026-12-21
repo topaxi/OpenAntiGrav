@@ -79,6 +79,7 @@ fn model(pad: &Pad) -> Model {
     let mut model = Model::none("hd pad _ne lit-path triangle");
     model.indices = vec![0, 1, 2];
     model.draws = vec![DrawCall {
+        look: 0,
         writes_depth: false,
         moving: false,
         blend: None,

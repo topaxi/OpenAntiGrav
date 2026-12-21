@@ -542,6 +542,7 @@ fn build(
         }));
         model.indices.extend(m.indices.iter().map(|&i| base + i));
         let draw = DrawCall {
+            look: 0,
             range: first..model.indices.len() as u32,
             texture,
             bounds: bounds(&m.positions),

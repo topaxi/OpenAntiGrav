@@ -255,6 +255,7 @@ fn pack_drawn_hull() -> Model {
     hull.vertices = vec![bytemuck::Zeroable::zeroed()];
     hull.indices = vec![0];
     hull.draws = vec![crate::mesh::DrawCall {
+        look: 0,
         range: 0..1,
         texture: Some(0),
         writes_depth: true,

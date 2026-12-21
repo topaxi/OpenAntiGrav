@@ -74,6 +74,7 @@ fn hull(grey: u8, colour: f32, sun_mask: f32) -> Model {
         vertex([0.0, 0.9, 0.5], colour, sun_mask),
     ];
     Model {
+        looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
         pad_bars: Vec::new(),
@@ -84,6 +85,7 @@ fn hull(grey: u8, colour: f32, sun_mask: f32) -> Model {
         indices: vec![0, 1, 2],
         draws: Vec::new(),
         transparent_draws: vec![DrawCall {
+            look: 0,
             writes_depth: false,
             moving: false,
             blend: None,

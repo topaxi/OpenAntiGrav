@@ -27,6 +27,7 @@ fn quad() -> Model {
         depth_bias: 0.0,
     };
     Model {
+        looks: Vec::new(),
         label: "threaded pipelines quad".to_string(),
         vertices: vec![
             corner(-1.0, -1.0),
@@ -36,6 +37,7 @@ fn quad() -> Model {
         ],
         indices: vec![0, 1, 2, 0, 2, 3, 2, 1, 0, 3, 2, 0],
         draws: vec![DrawCall {
+            look: 0,
             writes_depth: false,
             range: 0..12,
             texture: None,

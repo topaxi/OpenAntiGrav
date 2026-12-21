@@ -63,6 +63,7 @@ fn model(mask: u8, program: bool) -> Model {
         })
     };
     Model {
+        looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
         pad_bars: Vec::new(),
@@ -72,6 +73,7 @@ fn model(mask: u8, program: bool) -> Model {
         label: "hd snow rock quad".into(),
         indices: vec![0, 1, 2],
         draws: vec![DrawCall {
+            look: 0,
             writes_depth: false,
             moving: false,
             blend: None,

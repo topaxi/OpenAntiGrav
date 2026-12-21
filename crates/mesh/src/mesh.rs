@@ -317,6 +317,10 @@ pub struct Model {
     /// stays small. A program of several rows takes consecutive entries. At most
     /// [`rcs::EMISSIVE_LIMIT`] minus one, the slot word's index range.
     pub materials: Vec<material::Material>,
+    /// The whole [`material::Material`]s the draws name by [`DrawCall::look`]: what a vertex's
+    /// role bits, light inputs, glow and colour-factor mode are. Written into the vertices by
+    /// `oag-mesh-render` (`encode::lower`), never by a loader.
+    pub looks: Vec<material::Material>,
     /// The authored `LodGroup`s and which child each node sits under, for the
     /// per-frame switch - see [`LodGroups`]. Empty after
     /// [`Model::keep_nearest`].
@@ -408,6 +412,7 @@ impl Model {
             anim_nodes: Vec::new(),
             skin_binds: Vec::new(),
             materials: Vec::new(),
+            looks: Vec::new(),
             lod_groups: LodGroups::default(),
             sun_occlusion_chunks: Vec::new(),
         }
@@ -979,6 +984,7 @@ fn build_class(
                         // setter was not read.
                         .map(|c| bounds_matrix.map_or(c, |m| vex::transform_point(&m, c)));
                     let draw = DrawCall {
+                        look: 0,
                         writes_depth: batch.blends_by_its_tag(),
                         range: first_index..last_index,
                         texture,
@@ -1090,6 +1096,7 @@ fn build_class(
         // A PSP or PS2 material selects its textures and never adds one; the
         // additive glow is Wipeout HD's, and `mesh::rcs` fills this in.
         materials: Vec::new(),
+        looks: Vec::new(),
         label: label.to_string(),
         vertices,
         indices,
@@ -1311,6 +1318,7 @@ mod tests {
     #[test]
     fn from_draws_places_each_argument_and_leaves_the_rest_empty() {
         let draw = DrawCall {
+            look: 0,
             writes_depth: false,
             moving: false,
             blend: None,

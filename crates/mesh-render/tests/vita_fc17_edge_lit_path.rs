@@ -68,6 +68,7 @@ fn model(kind: f32, colour: f32, opacity: f32, map_alpha: u8, chain: [f32; 2]) -
     let mut model = Model::none("fc17 edge lit-path triangle");
     model.indices = vec![0, 1, 2];
     model.transparent_draws = vec![DrawCall {
+        look: 0,
         writes_depth: false,
         moving: false,
         blend: None,

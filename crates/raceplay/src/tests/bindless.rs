@@ -38,6 +38,7 @@ pub(super) fn strips(half: usize) -> Model {
         let start = indices.len() as u32;
         indices.extend([0, 1, 2, 0, 2, 3].map(|i| base + i));
         draws.push(DrawCall {
+            look: 0,
             writes_depth: false,
             moving: false,
             blend: None,

@@ -59,6 +59,7 @@ fn vertex(position: [f32; 3]) -> GpuVertex {
 /// A one-triangle model - enough to build a real `Built` without a `.vex`.
 pub(in crate::mesh_render) fn triangle_model() -> Model {
     Model {
+        looks: Vec::new(),
         airbrakes: [None, None],
         node_vertex_ranges: Vec::new(),
         pad_bars: Vec::new(),
@@ -68,6 +69,7 @@ pub(in crate::mesh_render) fn triangle_model() -> Model {
         label: "pipeline_cache test triangle".into(),
         indices: vec![0, 1, 2],
         draws: vec![DrawCall {
+            look: 0,
             writes_depth: false,
             moving: false,
             blend: None,

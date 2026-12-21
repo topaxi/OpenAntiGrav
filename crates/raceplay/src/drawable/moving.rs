@@ -142,6 +142,7 @@ mod tests {
             .collect();
         model.indices = vec![0, 1, 2];
         let draw = oag_mesh::mesh::DrawCall {
+            look: 0,
             writes_depth: false,
             range: 0..3,
             texture: None,

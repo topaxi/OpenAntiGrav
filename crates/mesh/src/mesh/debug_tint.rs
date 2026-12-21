@@ -215,6 +215,7 @@ mod tests {
 
     fn draw(range: std::ops::Range<u32>) -> DrawCall {
         DrawCall {
+            look: 0,
             range,
             texture: Some(0),
             bounds: Bounds {
