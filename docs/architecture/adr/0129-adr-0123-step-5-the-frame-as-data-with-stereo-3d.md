@@ -62,14 +62,16 @@ HD's forced pause.
 
 | Pass | Depends on the eye? |
 | --- | --- |
-| Hull probe blend, craft shadow maps and gather, advert cards | No, as far as our code reads no camera in them. Running twice gives the same bytes |
+| Hull probe blend, craft shadow maps and gather, advert cards | No. Running twice gives the same bytes |
 | Scene, planar reflection, behind-the-glass target, portal view | Yes |
 | Bloom and post | Yes, they read that eye's picture |
 | Temporal histories (motion blur camera, jitter, FSR 3 record, exposure) | Yes. Each eye keeps its own, as each split-screen seat does |
 
-Sharing the first row between the eyes is a later, measured optimisation. Split screen already
-does the shadow maps, the gather and the advert cards once per frame (`Scene::does_frame_work`), so
-the mechanism exists. The probe blend is not gated by it.
+The first row rests on our code. Split views with different cameras already share one set of shadow
+maps, gather and advert cards (`Scene::does_frame_work`). The `mapped` tier is fitted on the craft
+a view follows (`Scene::render_window`), the same craft for both eyes. The probe jobs come from the
+craft's position (`EnvProbes::write`), and that blend is not gated to one view today. Sharing this
+row between the eyes is a later, measured optimisation.
 
 ### 3. The three cases of ADR-0123, with two eyes
 
@@ -99,8 +101,9 @@ half (chosen): the narrow-view widening of split screen does not apply.
 **HD/Fury** gets the measured law, with its rows `3D Mode` and `3D Power`. How `3D Power` scales A
 and B is unread, so a linear scale with 100 % at the default is chosen.
 
-**Pulse, Pure, 2048 and Omega** ship no stereo 3D. There it is an opt-in departure of ours, as
-other backported effects are ([shadows.md](../../rendering/shadows.md)). Their A and B are chosen
+**Pulse, Pure and 2048** ship no stereo 3D, and **Omega** ships no 3D TV mode (its PS VR path is
+untraced). There it is an opt-in departure of
+ours, as other backported effects are ([shadows.md](../../rendering/shadows.md)). Their A and B are chosen
 per title and held as `Title` data ([ADR-0058](0058-per-title-behaviour-is-title-data-with-provenance.md)).
 Every new menu row gets a `string_id` and English text.
 
@@ -109,7 +112,8 @@ Every new menu row gets a `string_id` and English text.
 **Mono**, for every step 5 lane:
 
 - Pass count and order equal old and new for Pulse, Pure, HD, 2048 and Omega, from a temporary log
-  of every render and compute pass label.
+  at every `begin_render_pass` and `begin_compute_pass` call site, run with `OAG_WGPU_DEBUG=1` so
+  the labels are there.
 - Stills at `compare -metric AE` 0 (at least two ticks per title, one Zone, one split screen, the old
   binary twice as the control), and `final_state_hash` equal.
 - Frame time not worse on the Steam Deck: headless gamescope, `--seed 1 --autopilot --no-audio
@@ -129,7 +133,7 @@ Every new menu row gets a `string_id` and English text.
 
 ### 6. Lanes, in order
 
-Sizes are the handover scale (S, M, L is a day), with a confidence. They are estimates.
+Sizes are the handover scale (S, M half a day, L a day), with a confidence. They are estimates.
 
 | Lane | What | Size |
 | --- | --- | --- |
@@ -149,6 +153,8 @@ Sizes are the handover scale (S, M, L is a day), with a confidence. They are est
 - **Default B:** 0.045 from the disc's development path (80), or 0.040 derived from the shipped
   player-facing build (60).
 - **Default output mode.**
+- **HD without update 02.30.** `3D Mode` and `3D Power` are in that update's data, so a player with
+  the disc alone has neither row. The proposal is our own rows with `string_id`s there.
 - **Stereo with split screen.** HD's present loop takes split screen and stereo as separate
   branches. The proposal is that the first lanes refuse the combination; the plan's list of views
   does not forbid it later.
