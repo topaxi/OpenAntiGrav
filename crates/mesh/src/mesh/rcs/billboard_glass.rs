@@ -7,7 +7,7 @@
 //! sees a `MAD` whose addend is its own destination in each (one compile of the
 //! billboard aside, below). Neither adds its second texture to the picture.
 //! This module leaves the textures as the skin pass bound them and gives each
-//! material its own glow-table entry with a [`Material::program`] mode, which
+//! material its own glow-table entry with a program mode its `Surface` names, which
 //! `shade.wesl` reads.
 //!
 //! # `cf_vex_billboard` (`Program::Billboard`)
