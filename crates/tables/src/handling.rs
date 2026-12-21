@@ -288,11 +288,13 @@ pub type Result<T> = std::result::Result<T, Error>;
 mod cameras;
 mod names;
 mod pilot_assist;
+mod speed_pad;
 mod weapon_set;
 
 pub use cameras::{AirbrakeGraphics, BonnetCamera, Camera, ExternalCamera};
 pub use names::{SHIP_DIR, entry_name, entry_name_in};
 pub use pilot_assist::{Assist, PilotAssist, SteerAssist};
+pub use speed_pad::SpeedPad;
 pub use weapon_set::WeaponSet;
 
 /// Hull dimensions and the shield pool. `<Misc/>`. Per ship, shared by all four
@@ -870,6 +872,8 @@ pub struct Stats {
     /// `<BespokeStats><WeaponSet/>`: what the craft may be handed; everything where the file
     /// authors none.
     pub weapon_set: WeaponSet,
+    /// `<BespokeStats><SpeedPad/>`: the pad counter only 2048's Feisar prototype authors.
+    pub speed_pad: Option<SpeedPad>,
     /// `<BespokeStats><Misc eliminator_flip_time/>`: how long this craft's Eliminator half turn
     /// takes, seconds. `None` where the file authors none, which leaves the title's default
     /// (`docs/ghidra/functions/ps3-hdfury-eu/eliminator-flip.md`, "Per title").
@@ -1013,6 +1017,13 @@ fn parse_with(expanded: &str, classless: Option<(&str, Unauthored)>) -> Result<S
             .children_named(Weapons::PARENT)
             .find_map(|parent| parent.children_named(WeaponSet::ELEMENT).next())
             .map_or_else(WeaponSet::default, WeaponSet::from_node),
+        speed_pad: match stats
+            .children_named(Weapons::PARENT)
+            .find_map(|parent| parent.children_named(SpeedPad::ELEMENT).next())
+        {
+            Some(node) => Some(SpeedPad::from_node(node)?),
+            None => None,
+        },
         eliminator_flip_time: match stats
             .children_named(Weapons::PARENT)
             .find_map(|parent| parent.children_named(Misc::ELEMENT).next())

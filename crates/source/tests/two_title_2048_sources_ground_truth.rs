@@ -57,6 +57,42 @@ fn both() -> Option<(Vec<Craft>, Vec<Craft>)> {
     Some((vita_craft, omega_craft))
 }
 
+/// Which craft fly which of the prototypes' two HUD additions, off each craft's own file and
+/// 2048's logo table: the pad meter for Feisar's prototype alone, a logo for the other four
+/// (`docs/ghidra/functions/vita-2048-eu-v104/proto-hud.md`).
+fn check_prototype_hud(source: &str, craft: &[Craft]) {
+    use oag_weapons::armament::CraftArmament;
+    let (mut meters, mut logos) = (Vec::new(), Vec::new());
+    for craft in craft {
+        let id = craft.id.to_ascii_lowercase();
+        if let Some(pads) = CraftArmament::from_stats(&craft.stats).pad_meter {
+            meters.push((id.clone(), pads));
+        }
+        if oag_2048::hud::ART
+            .ship_logos
+            .iter()
+            .any(|(named, _)| named.eq_ignore_ascii_case(&id))
+        {
+            logos.push(id);
+        }
+    }
+    assert_eq!(
+        meters,
+        [(r"feisar2048\4".to_string(), 10)],
+        "{source} meters"
+    );
+    assert_eq!(
+        logos,
+        [
+            r"ag_systems2048\4",
+            r"auricom2048\4",
+            r"piranha2048\4",
+            r"qirex2048\4"
+        ],
+        "{source} logos"
+    );
+}
+
 /// What each craft authors beyond its weapon set: `weapon_damage_multiplier` on every one of
 /// the twenty (a team's four rows, Fighter to Prototype), and `can_absorb="false"`,
 /// `regenerate_health` and zero slowdown and blast-push multipliers on Auricom's prototype alone
@@ -171,6 +207,7 @@ fn rocket_and_mine_counts_per_craft() {
         assert_eq!(craft.len(), 20);
         check_weapon_sets(source, craft);
         check_prototype_attributes(source, craft);
+        check_prototype_hud(source, craft);
         let mut prototypes = Vec::new();
         for (i, craft) in craft.iter().enumerate() {
             let got = counts(craft);

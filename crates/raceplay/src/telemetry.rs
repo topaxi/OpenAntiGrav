@@ -334,6 +334,8 @@ impl Race {
             pickup_fade: hud.pickup_fade,
             thrust_chase_percent: hud.thrust_chase_percent,
             thrust_percent: ship.physics.thrust.max(0.0),
+            pad_meter: self.core.sim.pad_meter_lit(slot),
+            craft: self.core.slot_team(slot).map(str::to_string),
             pilot_assist: self.core.sim.pilot_assist_shown(slot),
             assist: hud.assist_indicator.readout(),
             mode: self.core.sim.world.mode(),

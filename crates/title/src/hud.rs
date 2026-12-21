@@ -524,6 +524,10 @@ pub struct HudArt {
     /// Whether the HUD drives 2048's other state-gated widgets off the race: `SpeedBar0`-`4`,
     /// `ThrustBar`, `PilotAssist` and `ZoneLight0`-`9` (`oag_hud::dialect_2048::state_sprites`).
     pub state_widgets_2048: bool,
+    /// `ProtoTypeShipLogo`'s source row in `proto_HUD.gxt` per craft id, for the craft that
+    /// wear one (2048's prototypes; the executable writes the row at bind,
+    /// `docs/ghidra/functions/vita-2048-eu-v104/proto-hud.md`). Empty where no craft has one.
+    pub ship_logos: &'static [(&'static str, u16)],
     /// The image widget a running Shield drains: drawn cropped from the top to the fraction of
     /// its duration left, bottom edge fixed, and not at all with none up. `None` draws nothing.
     ///

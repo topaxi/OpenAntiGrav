@@ -46,6 +46,9 @@ pub struct CraftArmament {
     /// Shield a second the craft regains while racing with damage on (`regenerate_health`,
     /// `0` where the file authors none).
     pub regenerate: f32,
+    /// The pads this craft counts for the HUD's meter (`<SpeedPad>`), `None` for a craft
+    /// with no meter. Every other craft flies the thrust and speed bars.
+    pub pad_meter: Option<u8>,
 }
 
 impl Default for CraftArmament {
@@ -61,6 +64,7 @@ impl Default for CraftArmament {
             slow_down_multiplier: 1.0,
             blast_force_multiplier: 1.0,
             regenerate: 0.0,
+            pad_meter: None,
         }
     }
 }
@@ -116,6 +120,13 @@ impl CraftArmament {
                 .regenerate_health
                 .filter(|&rate| rate > 0.0)
                 .unwrap_or(0.0),
+            // The HUD's bind asks only whether the range is above zero.
+            pad_meter: stats
+                .speed_pad
+                .filter(|pad| pad.engine_amount_range.is_some_and(|range| range > 0.0))
+                .and_then(|pad| pad.pads)
+                .filter(|&pads| pads >= 1.0)
+                .map(|pads| clamp(pads, u8::MAX)),
             ..counts
         }
     }

@@ -926,6 +926,11 @@ pub struct Readout {
     /// with no throttle held on a live Venom race. Not 2048's
     /// [`Self::thrust_chase_percent`], which chases.
     pub thrust_percent: f32,
+    /// The pads the 2048 Feisar prototype's meter shows, `None` for a craft with no meter
+    /// (it flies the thrust and speed bars).
+    pub pad_meter: Option<u8>,
+    /// The craft flown, for the widgets a title picks by craft (2048's prototype logo).
+    pub craft: Option<String>,
     /// Whether 2048's Pilot Assist setting is on, which lights `PilotAssist`.
     ///
     /// The original reads one global byte (`DAT_81545468 + 0x3260e`, the
