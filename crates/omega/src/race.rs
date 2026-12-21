@@ -904,6 +904,7 @@ mod team_identity_tests {
 pub const COUNTDOWN_VOICE: &oag_title::CountdownVoice = &oag_title::CountdownVoice {
     eliminator_bank: r"Data\audio\sound\speech.bnk",
     zone_bank: r"Data\audio\sound\speech.bnk",
+    zone_streams: None,
     origin: oag_title::Origin::Chosen,
     tick: oag_title::SequenceTick::Unknown,
     hashed: false,

@@ -14,9 +14,9 @@
 //! order agree ordinally, but the final dispatch is outside this project's
 //! Ghidra database).
 //!
-//! A title with no [`oag_title::ZoneAnnouncer`], or one whose bank is refused
-//! (2048's streamed `speech_zone_NGP.bnk`), loads an empty announcer and plays
-//! nothing, as [`super::Banks`] does for an unresolved cue.
+//! A title with no [`oag_title::ZoneAnnouncer`] loads an empty announcer and
+//! plays nothing, as [`super::Banks`] does for an unresolved cue. A bank of
+//! streamed files is read through `super::streamed`.
 //!
 //! [`ClassAnnouncer`] is the sibling keyed by speed-class stage, see
 //! [`oag_title::ZoneClassAnnouncer`].
@@ -31,7 +31,7 @@ use oag_formats::sblk;
 
 use super::compose::compose_sequence;
 use super::layers::{self, CueVoice, Timeline};
-use super::streamed::{language_folders, load_line};
+use super::streamed::{LineWalk, loaded_of, read_lines};
 use super::{Loaded, load_named_cue};
 
 /// One title's decoded Zone announcer: every milestone its ladder names that
@@ -39,6 +39,8 @@ use super::{Loaded, load_named_cue};
 #[derive(Debug, Default, Clone)]
 pub struct Announcer {
     lines: BTreeMap<u16, Loaded>,
+    /// The timeline of each streamed line, which plays instead of a flat pick.
+    timelines: BTreeMap<u16, Timeline>,
     /// What loading did, for the race's report (as [`super::Banks::report`]).
     pub report: Vec<String>,
 }
@@ -53,26 +55,38 @@ impl Announcer {
         archives: &mut Archives,
         table: Option<&oag_title::ZoneAnnouncer>,
         levels: oag_title::group_volume::GroupVolumeLaw,
+        language: Option<&str>,
     ) -> Self {
         let mut lines = BTreeMap::new();
         let mut report = Vec::new();
 
         let Some(table) = table else {
-            return Self { lines, report };
+            return Self::default();
         };
+        if let Some(streams) = table.streams {
+            return Self::load_streamed(archives, table, &streams, levels, language);
+        }
 
         let blob = match archives.read_name(table.bank) {
             Ok(blob) => blob,
             Err(e) => {
                 report.push(format!("announcer: {} not read: {e}", table.bank));
-                return Self { lines, report };
+                return Self {
+                    lines,
+                    report,
+                    ..Self::default()
+                };
             }
         };
         let mut bank = match sblk::Bank::parse(&blob) {
             Ok(bank) => bank,
             Err(e) => {
                 report.push(format!("announcer: {} not decoded: {e}", table.bank));
-                return Self { lines, report };
+                return Self {
+                    lines,
+                    report,
+                    ..Self::default()
+                };
             }
         };
         bank.linear_levels = levels == oag_title::group_volume::GroupVolumeLaw::Linear;
@@ -90,7 +104,7 @@ impl Announcer {
                         line.sound.seconds()
                     ));
                     lines.insert(
-                        milestone,
+                        milestone + table.post_offset,
                         Loaded {
                             waveforms: vec![(line.sound, false)],
                             limits: Default::default(),
@@ -115,13 +129,77 @@ impl Announcer {
                         "announcer: {name} -> {} waveform(s){undecoded}",
                         loaded.waveforms.len()
                     ));
-                    lines.insert(milestone, loaded);
+                    lines.insert(milestone + table.post_offset, loaded);
                 }
                 Err(e) => report.push(format!("announcer: {name} not loaded: {e}")),
             }
         }
 
-        Self { lines, report }
+        Self {
+            lines,
+            report,
+            ..Self::default()
+        }
+    }
+
+    /// The ladder out of a bank that names streamed files.
+    fn load_streamed(
+        archives: &mut Archives,
+        table: &oag_title::ZoneAnnouncer,
+        streams: &oag_title::LineStreams,
+        levels: oag_title::group_volume::GroupVolumeLaw,
+        language: Option<&str>,
+    ) -> Self {
+        let mut out = Self::default();
+        let cue_names: Vec<String> = table
+            .milestones
+            .iter()
+            .map(|&milestone| oag_title::ZoneAnnouncer::cue_name(milestone))
+            .collect();
+        let names: Vec<(u16, &str)> = table
+            .milestones
+            .iter()
+            .zip(&cue_names)
+            .map(|(&milestone, name)| (milestone + table.post_offset, name.as_str()))
+            .collect();
+        let walk = LineWalk {
+            zero_waits: true,
+            ..LineWalk::default()
+        };
+        let lines = match read_lines(
+            archives, table.bank, streams, language, levels, walk, &names,
+        ) {
+            Ok(lines) => lines,
+            Err(e) => {
+                out.report.push(format!("announcer: {e}"));
+                return out;
+            }
+        };
+        for (zone, name, line) in lines {
+            match line {
+                Ok((timeline, files)) => {
+                    out.report.push(format!(
+                        "announcer: {name} (posted at zone {zone}) -> {} voice(s) ({files})",
+                        timeline.layers.len()
+                    ));
+                    out.lines.insert(zone, loaded_of(&timeline));
+                    out.timelines.insert(zone, timeline);
+                }
+                Err(e) => out
+                    .report
+                    .push(format!("announcer: {name} not played: {e:#}")),
+            }
+        }
+        out
+    }
+
+    /// The voices of the streamed line posted at `zone`, or `None` for a flat
+    /// line ([`Self::pick`]) or a zone with none.
+    #[must_use]
+    pub fn line_voices(&self, zone: u16, rng: &mut Rng) -> Option<Vec<CueVoice>> {
+        self.timelines
+            .get(&zone)
+            .map(|timeline| timeline.voices(rng))
     }
 
     /// Whether this title's ladder decoded no milestones at all.
@@ -211,54 +289,40 @@ impl ClassAnnouncer {
         out
     }
 
-    /// Each stage's line out of a bank that names streamed files, decoded now
-    /// so nothing is read while the race runs. A line that will not load is a
-    /// report line and silence.
+    /// Each stage's line out of a bank that names streamed files. A line that
+    /// will not load is a report line and silence.
     fn load_streamed(
         &mut self,
         archives: &mut Archives,
         table: &oag_title::ZoneClassAnnouncer,
-        streams: oag_title::ZoneLineStreams,
+        streams: oag_title::LineStreams,
         levels: oag_title::group_volume::GroupVolumeLaw,
         language: Option<&str>,
     ) {
-        let Some(blob) = read_bank(archives, table.bank, &mut self.report) else {
-            return;
+        let names: Vec<(u32, &str)> = (1..=u32::try_from(table.classes.len()).unwrap_or(0))
+            .filter_map(|stage| table.cue_name(stage).map(|name| (stage, name)))
+            .collect();
+        let walk = LineWalk {
+            zero_waits: true,
+            ..LineWalk::default()
         };
-        let bank = match sblk::Bank::parse_streams(&blob) {
-            Ok(mut bank) => {
-                bank.linear_levels = levels == oag_title::group_volume::GroupVolumeLaw::Linear;
-                bank
-            }
+        let lines = match read_lines(
+            archives, table.bank, &streams, language, levels, walk, &names,
+        ) {
+            Ok(lines) => lines,
             Err(e) => {
-                self.report
-                    .push(format!("class announcer: {} not decoded: {e}", table.bank));
+                self.report.push(format!("class announcer: {e}"));
                 return;
             }
         };
-        let folders = language_folders(language, streams.fallback_language);
-        for stage in 1..=u32::try_from(table.classes.len()).unwrap_or(0) {
-            let Some(name) = table.cue_name(stage) else {
-                continue;
-            };
-            match load_line(archives, &bank, streams.folder, &folders, name, 0, true) {
+        for (stage, name, line) in lines {
+            match line {
                 Ok((timeline, files)) => {
                     self.report.push(format!(
                         "class announcer: {name} (stage {stage}) -> {} voice(s) ({files})",
                         timeline.layers.len()
                     ));
-                    let waveforms = timeline
-                        .layers
-                        .iter()
-                        .map(|layer| (Arc::clone(&layer.sound), false))
-                        .collect();
-                    self.lines.insert(
-                        stage,
-                        Loaded {
-                            waveforms,
-                            limits: Default::default(),
-                        },
-                    );
+                    self.lines.insert(stage, loaded_of(&timeline));
                     self.line_timelines.insert(stage, vec![timeline]);
                 }
                 Err(e) => self

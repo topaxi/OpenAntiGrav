@@ -199,6 +199,8 @@ pub const ZONE_ANNOUNCER: &oag_title::ZoneAnnouncer = &oag_title::ZoneAnnouncer 
     bank: r"Data\Sound\speech_zone.bnk",
     milestones: &[5, 10, 15, 20, 25, 30, 40, 50, 60, 70, 80, 90, 100],
     tick: oag_title::SequenceTick::Psp,
+    post_offset: 0,
+    streams: None,
 };
 
 /// Where each race cue lives.
@@ -262,6 +264,7 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
 pub const COUNTDOWN_VOICE: &oag_title::CountdownVoice = &oag_title::CountdownVoice {
     eliminator_bank: r"Data\Sound\speech_elim.bnk",
     zone_bank: r"Data\Sound\speech_zone.bnk",
+    zone_streams: None,
     origin: oag_title::Origin::Measured,
     tick: oag_title::SequenceTick::Psp,
     hashed: false,

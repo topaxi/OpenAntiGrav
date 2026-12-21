@@ -42,7 +42,7 @@ circuit, and any other Zone-family mode, would have to join that gate. Pinned by
 `vita_2048_countdown_ground_truth::a_zone_event_posts_the_gear_up_beside_go`,
 `an_event_that_is_not_zone_posts_no_gear_up` and
 `countdown::only_a_zone_race_raises_the_gear_up_and_on_the_go_tick`.
-A free-play Zone race plays no `go` at all here: `speech_zone_NGP.bnk` does not parse.
+A free-play Zone race plays the named pair out of `speech_zone_NGP.bnk` (below).
 
 **Omega: checked, applies, not wired** (see "Omega" below: the same condition posts it there).
 
@@ -140,6 +140,17 @@ as variable 0 as HD's `HudSight_UpdateTone` writes it (**inherited from HD**, th
   the spacing but does not measure it.
 - **Pinned by** `crates/raceplay/tests/vita_2048_countdown_ground_truth.rs` (`the_start_names_resolve_to_the_cues_the_original_returns`
   fails on the old reader: `ready` resolved to cue 21).
+
+## The Zone bank (2026-12-21)
+
+A free-play Zone race reads `ready`, `HBEAT` and `go` from `speech_zone_NGP.bnk`, whose waveforms are
+16-bit PCM behind the pool of stream names ([2048-audio.md](../../../formats/2048-audio.md)). Its lists
+are authored unlike `speech.bnk`'s: **no jump**, so `321_GO` keys two 3.00 s voices at tick 0 and the
+three beat groups of pairs, and `go` keys its three pairs at once; `HBEAT` has twelve voices for ten.
+The port plays them as authored, at the named pair's ticks (`ready` 91, `go` 271, **inherited from
+Pulse, chosen**). Not heard or captured from a running 2048; confidence 75 that the whole list sounds as
+authored. `HBEAT_GO` and `HBEAT_ZCHANGE` are in the bank and have no read call site, so are not played.
+Pinned by `a_free_play_zone_race_counts_in_from_the_streamed_zone_bank`.
 
 ## Omega
 

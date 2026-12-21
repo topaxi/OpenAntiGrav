@@ -53,6 +53,11 @@ pub struct ZoneAnnouncer {
     pub milestones: &'static [u16],
     /// What a cue's per-grain delays are counted in. See [`SequenceTick`].
     pub tick: SequenceTick,
+    /// How many zones after `N` the `zone_<N>` line is posted: `0` where the
+    /// line goes out on zone `N` itself.
+    pub post_offset: u16,
+    /// Where the lines' files are, as [`ZoneClassAnnouncer::streams`].
+    pub streams: Option<LineStreams>,
 }
 
 /// The unit a SCREAM cue's delay words are counted in, as far as it is known
@@ -226,13 +231,13 @@ pub struct ZoneClassAnnouncer {
     pub tone: Option<ZoneClassTone>,
     /// Where the lines' files are, for a bank whose key-ons name ATRAC9 streams
     /// rather than holding waveforms (2048's). `None` for a bank of waveforms.
-    pub streams: Option<ZoneLineStreams>,
+    pub streams: Option<LineStreams>,
 }
 
 /// The streamed files behind a class-line bank, as
 /// [`StreamedSpeech`](crate::StreamedSpeech) keeps them for pickups.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ZoneLineStreams {
+pub struct LineStreams {
     /// The folder holding one folder per language, each named by the language's
     /// English name.
     pub folder: &'static str,
@@ -293,6 +298,9 @@ pub struct CountdownVoice {
     pub eliminator_bank: &'static str,
     /// The Zone bank, `Data\Sound\speech_zone.bnk` on Pulse.
     pub zone_bank: &'static str,
+    /// Where [`Self::zone_bank`]'s files are, for a bank of streamed names
+    /// (2048's). `None` for a bank of waveforms.
+    pub zone_streams: Option<LineStreams>,
     /// Where this title's `ready` and `go` (which cues, in which bank, 180 ticks
     /// apart, `go` on the last gated tick) came from: [`Origin::Measured`] when
     /// the title's own cue-start log shows it.

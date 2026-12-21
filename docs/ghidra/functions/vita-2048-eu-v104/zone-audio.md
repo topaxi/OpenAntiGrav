@@ -97,7 +97,16 @@ Wired anyway, on the same standing `crates/2048/src/race.rs::SOUND_BANKS`'s
 own doc comment already accepts for `shipHD.bnk`: "a choice made for a
 reason, not a measurement."
 
-## A milestone name table exists, in the same shape Pulse's does - but its reader was not found
+## The milestone lines are posted by `GameModeZoneRace_Update`
+
+2026-12-21, static. `GameModeZoneRace_Update` (`0x812c4052`) walks the 12-byte records at `0x81524efc`
+(`{zone, milestone line, class line}`) and posts the milestone line when the zone counter reaches the
+record's zone: `zone_5` at 6, `zone_10` at 11, through `zone_100` at 101, so **each line goes out one zone
+after the number it names** (confidence 85, static). Wired as `ZoneAnnouncer::post_offset`
+([gearbox.md](gearbox.md), "The class step's two sounds"). The sections below record the earlier search,
+which did not find this reader.
+
+## A milestone name table exists, in the same shape Pulse's does
 
 `search_strings` for `zone_` turns up two contiguous arrays of `{name[N],
 &name}` records - a name string immediately followed by a pointer to its own
