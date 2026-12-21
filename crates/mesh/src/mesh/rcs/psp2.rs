@@ -603,17 +603,8 @@ fn build_scanned(
         // them. The vertex keeps the material's authored colour as the fallback
         // and names its slot in `colour.a` ([`zone_tags::ZONE_COLOUR_ALPHA`]); the shader
         // does the rest.
-        let zone_slot = submesh
-            .material
-            .and_then(|m| decoded.materials.get(m))
-            .and_then(|m| m.zone_colour_slot());
+        let (zone_slot, tag) = pixelated::zone_slot(&decoded, submesh);
         let zone = zone_slot.map(|(_, colour)| colour);
-        let tag = if pixelated::is_surface(submesh.material.and_then(|m| decoded.materials.get(m)))
-        {
-            zone_tags::ZONE_PIXEL_ALPHA
-        } else {
-            zone_tags::ZONE_COLOUR_ALPHA
-        };
         report.zone_colour_submeshes += usize::from(zone.is_some());
         let emissive = (submesh.material.and_then(|m| decoded.materials.get(m)))
             .filter(|_| ps4)
