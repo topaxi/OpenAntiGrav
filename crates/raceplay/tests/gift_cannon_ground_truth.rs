@@ -199,7 +199,10 @@ fn check_count(hud: &oag_hud::Assets, readout: &oag_hud::Readout, rounds: &str, 
     let (from, at) = (line(&authored), line(readout));
     assert_eq!(at.2, label.scale, "{source}");
     assert!((at.0 - label.x - shift[0]).abs() < 0.01, "{source}: {at:?}");
-    assert!((at.1 - from.1 - shift[1]).abs() < 0.01, "{source}: {at:?} {from:?}");
+    assert!(
+        (at.1 - from.1 - shift[1]).abs() < 0.01,
+        "{source}: {at:?} {from:?}"
+    );
 }
 
 /// The HUD a gifted craft gets on 2048's own layouts, drawn whole: the cluster's segments follow

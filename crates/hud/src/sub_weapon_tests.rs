@@ -153,7 +153,10 @@ fn the_2048_line_rides_the_pickup_parent() {
         assert_eq!(mid.1 - authored.1, 100.0);
         assert!(mid.0 < authored.0 && mid.0 > slot.0, "{mid:?}");
         let gifted = line_of(art, &gifted);
-        assert_eq!((gifted.0, gifted.1, gifted.3.as_str()), (slot.0, slot.1, "10"));
+        assert_eq!(
+            (gifted.0, gifted.1, gifted.3.as_str()),
+            (slot.0, slot.1, "10")
+        );
         assert_eq!(gifted.2, 0.6);
     }
 }

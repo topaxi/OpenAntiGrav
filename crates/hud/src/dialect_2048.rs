@@ -325,7 +325,11 @@ const SUB_WEAPON: &str = "SubWeapon";
 /// authored rect during the grant announcement, along the fly, then at the slot, where a gifted
 /// craft's parent sits from the bind on (`docs/ghidra/functions/psp-pulse-usa/sub-weapon.md`,
 /// "2048's line rides `PickupParent`").
-pub(super) fn placed_sub_weapon(cx: &Context<'_>, readout: &Readout, label: &Label) -> Option<Label> {
+pub(super) fn placed_sub_weapon(
+    cx: &Context<'_>,
+    readout: &Readout,
+    label: &Label,
+) -> Option<Label> {
     cx.art.pickup_icon_uv?;
     if label.name != SUB_WEAPON {
         return None;
