@@ -2,7 +2,7 @@
 status: measure
 titles: [2048]
 updated: 2026-12-21
-summary: "Gearbox, flaps, landing, Zone cues and group volumes play; critical-energy and post-race rows, ZONE_Land, Omega engine and a listen open"
+summary: "Gearbox, flaps, landing, Zone cues and group volumes play; player-dead and results rows, ZONE_Land, Omega engine and a listen open"
 difficulty: medium (35)
 ---
 
@@ -14,7 +14,7 @@ The crossfade ([2048-xfx.md](../../docs/formats/2048-xfx.md)) and, since 2026-12
 
 - **After a resume the circuit's ambience and the crossfade's loops start from sample zero** (the ambience by design, the loops by the rebuild); with the ambience on the post-resume level reads 0.943 to 1.018 of the unpaused one in 40 to 100 tick windows, with it off 1.000. Only the gearbox's pair and draws are kept. `SfxVoices::rng`, which draws the cues' alternates, is reseeded on every resume on every title (the gearbox's own is kept now); carrying it moves Pulse and HD's alternates after a pause, so it was left.
 - **2048's Zone countdown and milestones play** (2026-12-21) but nothing was heard against the original: the Zone `ready` and `go` lists key every layer at once.
-- **Four of 2048's mix rows are not applied**: RaceCriticalEnergy (energy in `[10, 20)`, not Zone), PostRace, PlayerDead and DisplayResults (`FUN_811743e4` sets the last three, conditions not read). The rest are wired ([group-volumes.md](../../docs/ghidra/functions/vita-2048-eu-v104/group-volumes.md)).
+- **Two of 2048's mix rows are not applied**: PlayerDead (`FUN_811743e4` phase 3, `0x81174534` on, when the player's `craft+0x681c` is clear) and DisplayResults (phase 4). Recipe: both conditions are on [group-volumes.md](../../docs/ghidra/functions/vita-2048-eu-v104/group-volumes.md); wire them off the port's destroyed flag and end-race screen, after checking what calls phase 4.
 - **Omega's and HD's use of the group byte**: checked, applies, not wired. Omega ships 2048's `GlobalAudioConfig.xml` and reads the rows; HD's hand-assigned groups match the byte.
 - **Omega's class step and milestone lines** play nothing: checked, applies, not wired. The strings (`zone_5`..`zone_100`, `Z_C_Class`) are there, the post site is unread.
 - **Two authored ordinary layers never sound**: `~ShipWind` (channel 1, written 0) and `~stress_1` (needs channel 4 at 288). Measure whether the original's channel 4 gets there.

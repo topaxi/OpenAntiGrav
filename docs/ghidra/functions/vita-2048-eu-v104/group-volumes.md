@@ -59,8 +59,31 @@ family, 12 when `GameMode_IsHdLineage` (`0x81000930`, mode id below 0x17, the na
 otherwise (a 2048 campaign event). CrossPlay differs from RaceNormal only in `user4` (0.6
 against 0.55). Confidence 75.
 
-The same function also sets states 9 (`g_RaceMode` 2), 6, 5 and 7 (PostRace, PlayerDead,
-DisplayResults); the conditions of 6, 5 and 7 are not read.
+The same function also sets state 9 (`g_RaceMode` 2) and, at the finish and the results, the
+three states below.
+
+### Critical energy (confidence 85)
+
+`Ship_SetShield` (`0x811bb524`) calls `FUN_8115dc4c` for the local human's craft only
+(`ship+0x58dc == 0`), with the energy in percent of the craft's maximum.
+
+- Below 10 (`vcmpe.f32 s0, 10.0` at `0x8115dc78`): the alarm loop starts, no state.
+- In `[10, 20)` (`vcmpe.f32 s0, 20.0` at `0x8115dcf8`): where the alarm is not yet running it
+  starts and `FUN_8126507c(4)` is called (`0x8115dd8e`), except in modes 6 (Zone) and `0xe`
+  (and mode 2 takes state 9).
+- 20 or more: the alarm stops and the state returns to 9, 11, 12 or 3.
+
+So the row is latched: it is taken only when the first value under 20 lands in `[10, 20)`,
+holds below 10, and ends at 20.
+
+### Finish (confidence 85)
+
+`FUN_811743e4` phase 3 (`0x81174534` on) reads `craft+0x681c` of the player: set, state 6
+(PostRace); clear, state 5 (PlayerDead). `FUN_811712aa` writes it (`0x81171394`): the sum of the
+craft's lap times is non-zero only with every lap completed, and the destroyed bit
+(`craft+0x60a4 & 0x1000`) forces it clear. Phase 4 sets state 7 (DisplayResults). A second
+setter of 6, `FUN_811cc2b8` (a craft state's update, 6 s in), is not needed for this port.
+No state changes in a multiplayer race (`DAT_8154135c`).
 
 | State | music | user4 | user7 | user8 | user10 |
 | --- | --- | --- | --- | --- | --- |
@@ -78,10 +101,11 @@ In RaceNormal `user1` is 1.0, `user2` 0.6, `user3` 0.66, `user5` 0.57, `user6` 0
 reads it and the mixer routes each sound by its group byte, under the player's sliders. HD's own
 law (`Law::Hd`) and the titles with no mix are unchanged: routing is off for them.
 
-- Wired: PreRace, Countdown, RaceNormal, RaceNormalCrossPlay, RaceNormalZone, FrontEnd.
-- Not wired: RaceCriticalEnergy (`FUN_8115dc4c` sets it for player energy in `[10, 20)` outside
-  Zone), PostRace (`FUN_811cc2b8` after the finish, and `FUN_811743e4`), PlayerDead and
-  DisplayResults (`FUN_811743e4`, condition not read), SplitScreen, DemoMode, UnlockScreen.
+- Wired: PreRace, Countdown, RaceNormal, RaceNormalCrossPlay, RaceNormalZone,
+  RaceCriticalEnergy (the band is `oag_title::GroupMix::critical`), PostRace (a finished race
+  whose player has energy left), FrontEnd.
+- Not wired: PlayerDead (phase 3 with `craft+0x681c` clear), DisplayResults (phase 4),
+  SplitScreen, DemoMode, UnlockScreen.
 - The menus play the FrontEnd row: music 0.54 (was a fixed 0.44, +1.8 dB) and the front-end
   bank's cues (byte 16, `user14`) 0.5, -6 dB. By the rows, not measured. The row's `user3` to
   `user12` are 0, so a race-group cue posted on a menu is silent, as authored.
@@ -125,3 +149,22 @@ through Wwise, and how it applies the rows to Wwise voices is unread.
 
 HD/Fury: the same group byte matches HD's hand-assigned groups (engine `user7`, emitters
 `user8`), so HD's assignment could be read off the banks. Checked, applies, not wired.
+
+## The critical and post-race rows
+
+From the rows (the gains are linear, so these are exact, not rendered), against the named-mode
+race row of the table above:
+
+| Family | race, measured | critical | post-race |
+| --- | --- | --- | --- |
+| music | -11.8 | -16.7 (0.4) | -14.7 (0.5) |
+| engine (`user7`) | -23.1 | -21.6 (0.5) | -26.0 (0.3) |
+| environment (`user8`) | -36.1 | -36.1 (0.4) | -36.1 (0.4) |
+| ship idle (`user10`) | -32.6 | -32.6 (0.35) | -32.6 (0.35) |
+| speech (`user1`) | -13.7 | -13.7 (1.0) | -13.7 (1.0) |
+| collisions (`user6`) | -34.4 | -30.0 (0.5) | silent (0) |
+| weapons (`user3`) | -21.0 | -21.8 (0.6) | silent (0) |
+| turbo and pads (`user4`) | -15.5 | -15.5 (0.6) | silent (0) |
+
+Post-race also zeroes `user9`, `user11` to `user13`. The rows ease at their own
+`transition_speed` (critical 0.01, post-race 0.02 a 30 Hz update).
