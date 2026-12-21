@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-12-21
-summary: "ADR-0123 steps 1a, 1b, 2a, 2b, 3 and 4 landed; the Model-holds-Materials step is accepted (ADR-0128) and open; Deck and S24 frame time owed"
+summary: "ADR-0123 steps 1a to 4 and Model-holds-Materials landed; the per-vertex slot-word writer is still in oag-mesh; Deck and S24 frame time owed"
 categories: [rendering, tooling]
 kind: debt
 ---
@@ -15,14 +15,19 @@ The decision, the sketch and the proof rules are in
 
 ## Open
 
-- ADR-0123 steps 1a to 4 landed, 2b included. A `Model` that holds `Material`s is accepted
-  (ADR-0128, 2026-12-20) and open.
-- ADR-0128 accepts the step where `Model` holds `Material`s; steps 5 to 8 wait for a second backend.
-- `Model` holds rows, not `Material`s: `encode::row` lowers at load, and the race reads rows back
-  through `encode::Program`. A second backend needs `Model` to hold the `Material`s first.
-- `Program::lane` is public for fixtures that drive a shader with lane values no loader writes (the
-  lit-path tests build rows by hand); the loaders and the race never call it. If a test fixture
-  should go through `Surface` as well, that is a follow-up, not a loader or race matter.
+- ADR-0123 steps 1a to 4 landed, 2b included, and `Model` holds `Material`s (ADR-0128, landed
+  2026-12-21, below). Steps 5 to 8 wait for a second backend.
+- **The per-vertex slot word is still written in `oag-mesh`**: `mesh/material/slot_word.rs`
+  (`roles`, `lighting_bits`, `lighting_roles`, `glow_value`, `vertex_colour_is_factor`) stamps each
+  vertex's role bits, `NO_AMBIENT`/`NO_SUN` and texel glow at load, from 22 call sites
+  (`rcs/skin.rs`, `rcs/psp2.rs`, `rcs/pad_ne.rs`, `rcs/rim_glow.rs`, `rcs/psp2/eq.rs` and the
+  `*word |= roles(..)` passes of ice, holo, water, light cone, mag wave, refraction, damage lights).
+  Moving it behind `oag-mesh-render` means a vertex carries a material id and the renderer stamps the
+  bits at upload; many role-only vertices (facing ramp sheen, ice, holographic billboards, the weapon
+  looks, 2048's unlit planners) have no row, so giving them a `Material` adds rows and moves every
+  digest. `just check-material-encoding` holds it to that one file.
+- `Program::lane` stays public for tests that inspect a lowered row's lanes (the ground-truth
+  walks); the loaders, the race and the lit-path fixtures never call it.
 
 ## Next Steps
 
@@ -115,6 +120,30 @@ ahead of the "not yet" on open choice 2:
   `--zone-spectrum-test`) on 2048, Omega, HD and Pulse: `compare -metric AE` 0 old against new and old
   against old. `final_state_hash` equal (`scripts/bench-render.py run --profile debug`).
 - **Not measured: frame time on the Deck and the S24**; lowering still runs at load.
+
+**Model holds Materials landed (2026-12-21), ADR-0128**, branch `model-materials`:
+
+- `Model::materials: Vec<Material>` replaces `Model::emissive`; `Material` gained `pad_bars`
+  (2048's and Omega's per-pad light-bar copies). The row encoding (`Emissive`, the rate codes,
+  `Program`, the `PROGRAM_` constants, `row`/`rows`, `rows_of`, `carries_any`, `runs`, `live_row`,
+  `pad_bar_class`, `shader_bytes_digest`) is `oag_mesh_render::mesh_render::encode`; `Emissives::of`
+  lowers the materials when the table is uploaded. `oag-mesh` names no row (`just
+  check-material-encoding`).
+- ADR-0127's three reasons, as built: (1) the table stays shared, deduplicated and capped; each
+  loader finds-or-pushes by `Material` value, and every digest shows that is the same table as
+  by row; (2) the mid-load read-backs read the `Material` (`holo_billboard`'s routing, `water`'s and
+  `vex_water`'s block lanes, `vex_sea::still`, `vita_slots`' dedupe, `billboard_glass`' second UV,
+  `psp2/crowd`'s report, `psp2/circuit_pads`, `alpha_emissive` and `water`'s picture-add test);
+  (3) the gantry pushes `Material { zone: ZoneRole::Exempt, .. }` and the hull overlay clears
+  `materials`. The race's live writes take `Program` and `ProgramRow` handles over `&[Material]`.
+- Proof: the 2,622 lines of `model_digests.tsv` regenerate from the new walk identical to the old
+  walk on the same commit (the digest is now taken over the lowered rows, `encode::shader_bytes_digest`);
+  changing `VitaShipPaint`'s lowering turns both 2048 walks red. Stills (1280x720, debug, `--seed 1
+  --autopilot --no-audio`) `compare -metric AE` 0 old against new and old against old: five titles at
+  tick 240, HD and 2048 Zone at 300, HD Zone with the start gantry's card at 100, Omega Zone at 90,
+  2048 and Omega with lit pad bars (1470, 870), Pulse's absorb overlay (730). `final_state_hash` equal
+  on Pulse and HD. Load time (debug, interleaved): HD 2787 ms old, 2793 ms new; 2048 8159 old, 8151
+  new (medians of five, new run first).
 
 **3 landed (2026-12-21), ADR-0123 decision 1's line for a view**, branch `viewpass-3`:
 
