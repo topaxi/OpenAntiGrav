@@ -241,3 +241,20 @@ fn moa_thermas_arrows_scroll_at_their_authored_offsets_per_second() {
         }],
     );
 }
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn arenas_zone_model_tags_both_pixelated_variants_with_their_colour_slot() {
+    let Some((model, _)) = build("data/art/published/environments/arena/trackZone.rcsmodel") else {
+        return;
+    };
+    // `zonefc09_pixelated` reads `Zone_Colour1` and `_pixelatedracification` `Zone_Colour7`:
+    // `ZONE_PIXEL_ALPHA + k`.
+    let tags: std::collections::BTreeSet<u32> = model
+        .vertices
+        .iter()
+        .filter(|v| v.colour[3] > 11.5)
+        .map(|v| v.colour[3] as u32)
+        .collect();
+    assert_eq!(tags, std::collections::BTreeSet::from([13, 19]));
+}

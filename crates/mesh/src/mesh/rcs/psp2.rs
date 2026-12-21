@@ -608,7 +608,8 @@ fn build_scanned(
             .and_then(|m| decoded.materials.get(m))
             .and_then(|m| m.zone_colour_slot());
         let zone = zone_slot.map(|(_, colour)| colour);
-        let tag = if pixelated::is_surface(submesh.material.and_then(|m| decoded.materials.get(m))) {
+        let tag = if pixelated::is_surface(submesh.material.and_then(|m| decoded.materials.get(m)))
+        {
             zone_tags::ZONE_PIXEL_ALPHA
         } else {
             zone_tags::ZONE_COLOUR_ALPHA
