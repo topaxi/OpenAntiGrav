@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [2048, omega]
 updated: 2026-12-21
-summary: "2048 crowd and billboard fragment clocks, the alpha families and second-UV scrolls still draw still"
+summary: "2048 second-UV scrolls and unnamed-rate materials still draw still; a few wired surfaces not yet viewed"
 ---
 
 # 2048's fragment-clocked materials
@@ -16,9 +16,9 @@ clocks"). These are not.
   compile differs (a `0.75 * e` floor, no squaring) and is not wired; its
   `Mageffect08_Displacement*` variants are unread.
 - `scroller_glow_v3`/`_v4` are wired. Omega's `_v4` reads the same law and is not wired.
-- **`fc08_effects_crowd`** (98): fragment program not read (`lodScale`, `noiseScale`, atlas and noise).
-- **`scanlinebillboard*`** (70): fragment program not read; HD's holographic billboard path carries
-  `ScanlineRate` and `SmokeRate` under the same names.
+- `scanlinebillboard*` and `fc08_effects_crowd` are wired; the sheet-alpha families take the alpha
+  lane. Not viewed on screen: the `_alphaboost`/`_desaturate` boards, the three weapon rings and
+  `cf_glow_tube`.
 - Second coordinate pair scrolls (`cf_laserrail_cap` 210 and four more) and rates in unnamed `sa`
   words (`cf_chenghou_sign`, `nr_twinblend`): see the doc's "Left still".
 - `mr_uvanim_em_glow` (1 submesh, Anulpha Pass): the law is read, not wired, because its picture is
@@ -27,8 +27,7 @@ clocks"). These are not.
 
 ## Next Steps
 
-1. Read `scanlinebillboard*` (start from `rcs/holo_billboard.rs`, `holo.wesl`, HD's
-   `ScanlineRate`/`SmokeRate`) and `fc08_effects_crowd` (start from `rcs/crowd_bustle.rs`), then
-   wire them as entries of `psp2::fragment_clock`. Omega ships both.
-2. Check the sheet-alpha families (`docs/formats/2048-material-params.md`, "The flags cover by
-   their own alpha") one at a time against their picture and blend state.
+1. View the `_alphaboost`/`_desaturate` boards, the weapon rings and `cf_glow_tube` in a running
+   race against the original.
+2. The second-pair scrolls and unnamed `sa` rates (`docs/formats/2048-material-params.md`,
+   "Left still").
