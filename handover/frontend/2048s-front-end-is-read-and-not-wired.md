@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [2048]
 updated: 2026-12-21
-summary: "2048 front end: map tiles, prism, rings and season cards wired; glyph shift, trophy labels, DLC medalled nodes, ground relief open"
+summary: "2048 front end: map tiles, prism, rings and season cards wired; glyph shift, trophy labels, ground relief and the DLC opening view open"
 difficulty: hard (30)
 ---
 
@@ -103,8 +103,8 @@ shape, not by screen, and would have mis-fired on `Team`'s own
   `Zone_1`..`4`); (2) Detonator (12) and Nitro Battle (13), Fury only, are
   drawn closed - modes this engine does not run; (3) the end of a cell's race
   and its medal are untried; (4) landed 2026-12-21: the nodes, glyphs and badge paint
-  as the original's (`campaign-map-projection.md`, "The downloadable campaigns' nodes"); open there: a medalled
-  node's white medal hex (read, not wired, no frame) and the opening view: the original draws the nodes about 50 to 75 px lower than ours; (5) the Fury craft is `Feisar`, chosen; (6) the unlock law is
+  as the original's (`campaign-map-projection.md`, "The downloadable campaigns' nodes"); medalled nodes paint their medal
+  hexagon (no frame of the original yet to compare); open there: the opening view: the original draws the nodes about 50 to 75 px lower than ours; (5) the Fury craft is `Feisar`, chosen; (6) the unlock law is
   HD's, unmeasured on 2048; (7) what `CP_TrackGrid` lists in the online game
   setup, the one circuit list the original keeps for a chosen race.
 
