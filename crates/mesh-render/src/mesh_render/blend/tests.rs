@@ -1,15 +1,17 @@
 use super::*;
 
-/// The four factors, each with the GPU value the recovered material table maps it to.
-fn factors() -> [(BlendFactor, wgpu::BlendFactor); 4] {
+/// Every factor, each with the GPU value of the same name.
+fn factors() -> [(BlendFactor, wgpu::BlendFactor); 5] {
     // No wildcard: a new variant stops compiling here until it is listed below.
     let exhaustive = |factor: BlendFactor| match factor {
-        BlendFactor::One
+        BlendFactor::Zero
+        | BlendFactor::One
         | BlendFactor::Src
         | BlendFactor::SrcAlpha
         | BlendFactor::OneMinusSrcAlpha => {}
     };
     let table = [
+        (BlendFactor::Zero, wgpu::BlendFactor::Zero),
         (BlendFactor::One, wgpu::BlendFactor::One),
         (BlendFactor::Src, wgpu::BlendFactor::Src),
         (BlendFactor::SrcAlpha, wgpu::BlendFactor::SrcAlpha),
@@ -72,7 +74,7 @@ fn lowering_is_injective_over_every_blend() {
             }
         }
     }
-    assert_eq!(seen.len(), 256);
+    assert_eq!(seen.len(), 625);
 }
 
 /// The two recovered equations, spelled out as the GPU states they were built as before they

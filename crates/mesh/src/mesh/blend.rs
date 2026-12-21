@@ -3,9 +3,11 @@
 //! `mesh_render` lowers it to the GPU's own type when it builds a pipeline
 //! (an impl in `mesh_render/blend.rs`); nothing in `mesh/` names the GPU.
 
-/// One of the four factors any recovered material uses.
+/// The factors any recovered material or effect draw uses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BlendFactor {
+    /// No contribution: an alpha replace, or an alpha the draw leaves alone.
+    Zero,
     One,
     /// The source colour.
     Src,
