@@ -93,7 +93,7 @@ fn vertex(in: VertexInput) -> VertexOutput {
     }
     out.colour = in.colour;
     out.lit_light.x = min(in.lit, 1.0);
-    out.glow = select(in.glow, -1.0, is_fin);
+    out.glow = in.glow;
     // **A PSP hull (Pulse, Pure), lit the way the GE lights it**: per vertex, the circuit's
     // own ambient plus each directional light's `N . L`, clamped to `0..1` and
     // carried to the fragment as the vertex colour the texel is modulated by.
@@ -184,7 +184,8 @@ fn vertex(in: VertexInput) -> VertexOutput {
     let anim = anims.transform[in.anim];
     out.texcoord = in.texcoord * anim.xy + anim.zw;
     if is_fin {
-        out.lightmap_texcoord = vec4<f32>(0.0, 0.0, fin_weight, 0.0);
+        // `w` marks a fin to the fragment stage: no other lane holds a value near it.
+        out.lightmap_texcoord = vec4<f32>(0.0, 0.0, fin_weight, 1.0e6);
     }
     out.world = world.xyz;
     out.view_depth = out.clip.w;
@@ -229,7 +230,7 @@ fn blend_out(in: VertexOutput) -> vec4<f32> {
     let lit = lit_texel(in);
     let shaded = lit.colour;
     let shade_out = shadowed(shaded.rgb, lit.sun, in.world);
-    if in.glow < -0.5 {
+    if scene.zone.fin.w > 0.0 && in.lightmap_texcoord.w > 5.0e5 {
         // A fin adds its lit colour times `(y * b)^2`, faded by the fog rather than towards it
         // (`zone_fin`).
         let weight = in.lightmap_texcoord.z * in.lightmap_texcoord.z;
