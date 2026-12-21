@@ -456,3 +456,51 @@ fn the_2048_detonator_layouts_decode() {
     let values = read("GamePlayValues");
     assert_detonator_layouts("2048", &patterns, &values);
 }
+
+/// Zone Battle's barrier block: Fury's race table authors it, base HD's does not
+/// (`docs/ghidra/functions/ps3-hdfury-eu/zone-battle-rules.md`, "The barrier").
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn only_furys_race_table_authors_the_light_barrier() {
+    let Some(image) = hd_image() else { return };
+    let get = |a: &str| {
+        parse(
+            a,
+            &hd_entry(&image, a, "/data/xml/weaponstats_race.xml").expect("ships"),
+        )
+    };
+    let barrier = get("DATA00")
+        .light_barrier()
+        .expect("Fury's race table authors a LightBarrier");
+    assert_eq!(barrier.damage.to_bits(), 15.0_f32.to_bits());
+    assert_eq!(barrier.slowdown_time.to_bits(), 1.0_f32.to_bits());
+    assert_eq!(barrier.trigger_radius.to_bits(), 5.0_f32.to_bits());
+    assert_eq!(get("DATA02").light_barrier(), None, "base HD has none");
+}
+
+/// `DuelStats.xml` parses to the numbers the rule reading quotes, off HD's own disc.
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn hd_duel_stats_parse_to_the_read_numbers() {
+    let Some(image) = hd_image() else { return };
+    let blob = hd_entry(&image, "DATA00", "/data/xml/duelstats.xml").expect("DATA00 ships it");
+    let stats = oag_tables::duel_stats::parse(&String::from_utf8_lossy(&blob))
+        .expect("GamePlayStats present");
+    assert_eq!(stats.max_bar, 3500);
+    assert_eq!(stats.score_perfect_zone, 550);
+    assert_eq!(stats.score_speed_pad, 325);
+    assert_eq!(stats.zone_trigger, 0.1);
+    assert_eq!(stats.light_barrier_trigger, 0.1);
+    assert_eq!(stats.max_zone_increase, 8.0);
+    assert_eq!(stats.seconds_per_zone, 20.0);
+    assert_eq!(stats.seconds_per_zone_count_down, 8.0);
+    assert_eq!(stats.energy_damage_barrier, 40.0);
+    assert_eq!(stats.energy_damage_wall, 0.15);
+    assert_eq!(stats.energy_damage_ship, 0.1);
+    assert_eq!(stats.barrier_bar_decrease, 1020.0);
+    assert_eq!(stats.shield_time, 5.0);
+    assert_eq!(stats.barriers_per_ship, [2, 8, 5, 4, 3, 2, 2, 2]);
+    assert_eq!(stats.death_penalty, [5.0; 8]);
+    assert_eq!(stats.light_barrier_penalty, [0.0; 8]);
+    assert_eq!(stats.respawn_initial_shield, [1.0; 8]);
+}

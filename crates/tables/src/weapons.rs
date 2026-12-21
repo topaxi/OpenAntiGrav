@@ -247,6 +247,7 @@ pub mod aim;
 mod detonator;
 mod disruptor;
 mod error;
+mod light_barrier;
 pub mod patch;
 mod stats;
 
@@ -256,6 +257,7 @@ pub use disruptor::{
     PER_CLASS_KMH as DISRUPTOR_PER_CLASS_KMH,
 };
 pub use error::Error;
+pub use light_barrier::LightBarrierStats;
 pub use stats::{
     BombStats, CannonStats, GiftCannonStats, LeachBeamStats, MineStats, MissileStats, PlasmaStats,
     QuakeStats, RepulserStats, RocketStats, ShurikenStats, Simple,
@@ -346,6 +348,8 @@ pub struct WeaponStats {
     /// The attributes only a Detonator table authors, or `None` when the file authors none;
     /// read through [`Self::detonator`].
     detonator: Option<DetonatorStats>,
+    /// Zone Battle's barrier block, or `None`; read through [`Self::light_barrier`].
+    light_barrier: Option<LightBarrierStats>,
     /// `absorb` for every weapon the file authors, in document order.
     pub absorb: Vec<(Weapon, f32)>,
     /// One entry per `<Pickupodds>` block, in document order.
@@ -436,6 +440,12 @@ impl WeaponStats {
     #[must_use]
     pub fn detonator(&self) -> Option<DetonatorStats> {
         self.detonator
+    }
+
+    /// The `LightBarrier` block, or `None` when the file authors none (base HD's race table).
+    #[must_use]
+    pub fn light_barrier(&self) -> Option<LightBarrierStats> {
+        self.light_barrier
     }
 
     /// The Quake's `<Stats>`, or `None` when the file authors no Quake.
@@ -832,6 +842,7 @@ fn decode(root: &Node) -> Result<WeaponStats> {
         leach_beam,
         disruptor,
         detonator: detonator::parse(stats)?,
+        light_barrier: light_barrier::parse(stats)?,
         absorb,
         pickups,
         skipped,
