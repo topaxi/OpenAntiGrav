@@ -103,12 +103,12 @@ impl Mirror {
     }
 
     /// The eye height below which the target is only cleared.
-    fn floor(self) -> f32 {
+    pub(super) fn floor(self) -> f32 {
         self.surface.unwrap_or(self.plane_height)
     }
 
     /// World to world: `y' = h - y`.
-    fn matrix(self) -> Mat4 {
+    pub(super) fn matrix(self) -> Mat4 {
         Mat4::from_translation(Vec3::new(0.0, self.plane_height, 0.0))
             * Mat4::from_scale(Vec3::new(1.0, -1.0, 1.0))
     }
@@ -136,7 +136,7 @@ fn clip_below(matrix: Mat4, height: f32) -> Mat4 {
 }
 
 /// The clip-space flip that keeps the mirrored target's winding the main view's.
-fn flip_x() -> Mat4 {
+pub(super) fn flip_x() -> Mat4 {
     Mat4::from_scale(Vec3::new(-1.0, 1.0, 1.0))
 }
 
@@ -572,7 +572,7 @@ impl Scene {
         encoder: &mut wgpu::CommandEncoder,
         block: ViewBlock,
         scene: &mesh_render::Scene,
-        (matrix, eye, seconds): (Mat4, Vec3, f32),
+        (matrix, eye, seconds, above): (Mat4, Vec3, f32, bool),
         cull: crate::drawable::TrackCull<'_>,
     ) -> SceneStats {
         let crate::drawable::TrackCull {
@@ -584,9 +584,6 @@ impl Scene {
         let Some(target) = &self.behind_glass else {
             return SceneStats::default();
         };
-        if oag_gpu::skip::skipped("glass") {
-            return SceneStats::default();
-        }
         let Some(mirror) = target.mirror else {
             target.write(
                 queue,
@@ -600,7 +597,7 @@ impl Scene {
         };
         // The reflect job runs only while the eye is above the plane height
         // (`Scene_PrepareFrame`, `0x003ac014`..`0x003ac030`); below it the target is cleared.
-        let above = eye.y > mirror.floor();
+        // The plan decided it (`frame_plan::glass_view`).
         // The sky cube is placed at the mirrored eye, so the mirror carries it back round the
         // camera: the sky's rotation with its `y` row negated, as the target's sky draws read.
         target.write(
@@ -619,6 +616,24 @@ impl Scene {
             .surface
             .map(|_| Frustum::from_view_projection(flip_x() * matrix * mirror.matrix()));
         target.render(encoder, block, set, None, mirrored.as_ref(), above)
+    }
+
+    /// The circuit's screen-space target as the frame plan sees it: `None` on a circuit with
+    /// none, or while `OAG_SKIP_PASSES` leaves the `glass` pass out (`oag_gpu::skip`).
+    pub(super) fn glass_facts(&self) -> Option<super::frame_plan::GlassFacts> {
+        let target = self.behind_glass.as_ref()?;
+        if oag_gpu::skip::skipped("glass") {
+            return None;
+        }
+        Some(match target.mirror {
+            Some(mirror) => super::frame_plan::GlassFacts::Reflection {
+                drawn: target.drawn,
+                mirror,
+            },
+            None => super::frame_plan::GlassFacts::BehindGlass {
+                drawn: target.drawn,
+            },
+        })
     }
 
     /// Draws the circuit's glass and sea target at `resolution` of the original's size from the

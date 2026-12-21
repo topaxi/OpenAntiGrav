@@ -7,6 +7,7 @@
 
 use super::super::*;
 use super::Scene;
+use super::frame_plan::{Pass, PassKind, PostChain, Steps, ViewRole};
 use super::lens_flare::OverScene;
 use super::motion::MotionState;
 use super::plan::{Live, ViewFacts, plan_draws};
@@ -115,6 +116,33 @@ impl Scene {
         settings: ViewSettings<'_>,
         effects: WindowEffects<'_>,
     ) -> SceneStats {
+        let plan = self.plan_view(race, viewport, &settings, effects.motion_blur);
+        // A view of a split asks before its first view (`Scene::render_slots`).
+        if plan.before.runs(PassKind::PortalView) {
+            let drawn = [(race.view.viewed_slot(&race.core), viewport)];
+            self.draw_portal_view(
+                recording.gpu.device,
+                recording.gpu.queue,
+                race,
+                &drawn,
+                &settings,
+            );
+        }
+        let stats = self.render_steps(recording, race, plan.view(0), settings, effects);
+        plan.finish();
+        stats
+    }
+
+    /// One view's passes, as `steps` hold them: [`Scene::render`]'s view, or a split view's
+    /// (`Scene::render_slots`). Recorded into the recording's encoder.
+    pub(super) fn render_steps(
+        &self,
+        recording: Encoding<'_>,
+        race: &Race,
+        steps: &Steps,
+        settings: ViewSettings<'_>,
+        effects: WindowEffects<'_>,
+    ) -> SceneStats {
         let Encoding { gpu, encoder } = recording;
         let Gpu {
             device,
@@ -129,11 +157,6 @@ impl Scene {
             ..
         } = effects;
         let camera_jitter = settings.camera_jitter;
-        // A view of a split asks before its first view (`Scene::render_slots`).
-        if matches!(self.layer.get(), Layer::Whole | Layer::Window) && self.does_frame_work() {
-            let drawn = [(race.view.viewed_slot(&race.core), viewport)];
-            self.draw_portal_view(device, queue, race, &drawn, &settings);
-        }
         // Every drawable's matrices of this view are staged here and written once, in runs,
         // before the scene pass (`UniformBlocks`); anything else goes through to the queue.
         // Before anything draws: whether this frame has a reader of the velocity buffer
@@ -150,14 +173,17 @@ impl Scene {
             encoder,
             PassTarget { view, timestamps },
             race,
-            viewport,
+            steps,
             &settings,
         );
         // The passes so far (shadow maps, sun occlusion, adverts) are finished on another
         // thread while the race pass records, and the race pass while the post chain does,
         // when the frame loop opened a split frame (`oag_gpu::split_finish`).
         oag_gpu::split_finish::split(device, encoder);
-        let mut stats = self.recorder().record(&pass, &handles, encoder);
+        let mut stats = SceneStats::default();
+        if steps.runs(PassKind::View) {
+            stats = self.recorder().record(&pass, &handles, encoder);
+        }
         oag_gpu::split_finish::split(device, encoder);
         oag_gpu::perfprobe::mark("scene-pass");
         let blur_lens = pass.blur_lens;
@@ -170,7 +196,7 @@ impl Scene {
                 view,
             },
             race,
-            viewport,
+            steps,
             (motion_blur, blur_lens),
             blur_timestamps,
             hd_bloom_timestamps,
@@ -190,17 +216,20 @@ impl Scene {
         &self,
         over: &mut OverScene<'_>,
         race: &Race,
-        viewport: (f32, f32, f32, f32),
+        plan: &Steps,
         (motion_blur, blur_lens): (oag_display::display::MotionBlur, Mat4),
         blur_timestamps: Option<oag_post::motion_blur::ChainTimestamps<'_>>,
         hd_bloom_timestamps: Option<oag_post::hd_bloom::ChainTimestamps<'_>>,
     ) -> (bool, bool) {
+        let viewport = plan.main_view().viewport;
         let mut hd_bloom_encoded = false;
         // The wakes bend the resolved scene, and the sun flare draws over it, ahead of every post
         // pass and the HUD.
-        self.encode_wakes(over);
-        self.encode_lens_flare(over);
-        self.encode_sun_flare(over);
+        if plan.runs(PassKind::OverScene) {
+            self.encode_wakes(over);
+            self.encode_lens_flare(over);
+            self.encode_sun_flare(over);
+        }
         let OverScene {
             device,
             queue,
@@ -224,58 +253,52 @@ impl Scene {
         // **A window's view is a whole picture** ([`Layer::Window`]): it starts at the
         // target's origin and fills it, which is what the chains sample from, so it
         // runs them as an unsplit race does. The boost pulse is the seat's own
-        // ([`Race::hd_zoom_frame`] reads the view being drawn).
-        let layer = self.layer.get();
-        let whole = matches!(layer, Layer::Whole | Layer::Window);
-        if self.hd.is_some() {
-            if whole {
-                if race.picture_is_still() {
-                    self.settle_hd_exposure();
-                }
-                self.run_hd(
-                    queue,
-                    encoder,
-                    view,
-                    viewport,
-                    race.hd_zoom_frame(),
-                    hd_bloom_timestamps,
-                );
-                hd_bloom_encoded = true;
+        // ([`Race::hd_zoom_frame`] reads the view being drawn). The plan holds the chain only
+        // for a whole picture (`frame_plan::plan_frame`).
+        let chain = match plan.step(PassKind::Post) {
+            Some(Pass::Post(chain)) => Some(*chain),
+            _ => None,
+        };
+        if chain == Some(PostChain::Hd) {
+            if race.picture_is_still() {
+                self.settle_hd_exposure();
             }
-        } else if let Some(omega) = &self.omega {
+            self.run_hd(
+                queue,
+                encoder,
+                view,
+                viewport,
+                race.hd_zoom_frame(),
+                hd_bloom_timestamps,
+            );
+            hd_bloom_encoded = true;
+        } else if let (Some(PostChain::Omega), Some(omega)) = (chain, &self.omega) {
             // Omega's tone map: the executable's exposure and curve over the
             // linear scene, encoded into `view`. See `Self::omega`.
-            if whole {
-                if race.picture_is_still() {
-                    omega.settle_again(queue);
-                }
-                self.run_omega(omega, device, queue, encoder, view, viewport, true);
+            if race.picture_is_still() {
+                omega.settle_again(queue);
             }
-        } else if let Some(wo) = &self.wo {
+            self.run_omega(omega, device, queue, encoder, view, viewport, true);
+        } else if let (Some(PostChain::Wo), Some(wo)) = (chain, &self.wo) {
             // 2048's gate, blurs and composite over the linear scene, at the
             // exposure it steps once a frame. See `Self::wo`.
-            if whole {
-                if race.picture_is_still() {
-                    wo.settle_again();
-                }
-                wo.set_zone(self.zone_composite());
-                self.hand_shockwaves(wo, self.history());
-                wo.run_blurred(
-                    device,
-                    queue,
-                    encoder,
-                    view,
-                    (
-                        (viewport.0, viewport.1),
-                        (viewport.2 as u32, viewport.3 as u32),
-                    ),
-                    self.scene_blur.get(),
-                );
+            if race.picture_is_still() {
+                wo.settle_again();
             }
-        } else if (self.bloom.is_some() || self.ps2_bloom.is_some())
-            && whole
-            && !self.bloom_off.get()
-        {
+            wo.set_zone(self.zone_composite());
+            self.hand_shockwaves(wo, self.history());
+            wo.run_blurred(
+                device,
+                queue,
+                encoder,
+                view,
+                (
+                    (viewport.0, viewport.1),
+                    (viewport.2 as u32, viewport.3 as u32),
+                ),
+                self.scene_blur.get(),
+            );
+        } else if chain == Some(PostChain::Bloom) {
             // The recovered post-process, reading the alpha channel the scene
             // stamped (`GlowMask::Stamped`, or the PS2's `StampedByTexel`) and
             // adding a blurred copy of the masked colour back over the frame.
@@ -303,7 +326,9 @@ impl Scene {
             self.bloom_pending.set(true);
         }
         // The borrowed zoom-streak ring (`BoostZoom`): after the bloom's prepare, before the HUD.
-        self.run_boost_zoom(device, queue, encoder, view, viewport, race);
+        if plan.runs(PassKind::BoostZoom) {
+            self.run_boost_zoom(device, queue, encoder, view, viewport, race);
+        }
         // Motion blur, last: it smears the finished frame - but not the
         // Pulse glow, whose composite comes after the HUD - and it
         // runs before the caller composites the HUD over `view`, so the
@@ -312,18 +337,19 @@ impl Scene {
         // applies live; at `off` the pass encodes nothing. The scene pass
         // above wrote the velocity buffer for it because the same strength
         // opened the gate before drawing - see `scene::velocity_gate`.
-        let blur_encoded = self.encode_motion_blur(
-            device,
-            queue,
-            encoder,
-            [view, velocity_view, depth_view],
-            viewport,
-            motion_blur,
-            blur_lens,
-            blur_timestamps,
-        );
+        let blur_encoded = plan.runs(PassKind::MotionBlur)
+            && self.encode_motion_blur(
+                device,
+                queue,
+                encoder,
+                [view, velocity_view, depth_view],
+                viewport,
+                motion_blur,
+                blur_lens,
+                blur_timestamps,
+            );
         // Photo mode's picture controls, last of all: they grade and blur the finished frame.
-        if whole {
+        if plan.runs(PassKind::PhotoFx) {
             // The glow of Pulse, the PS2 and Pure is added after the HUD, past the controls. While
             // a control is on it is added here instead, so the controls cover it as they cover
             // HD's, which is composited before them (`docs/ui/photo-mode.md`, "Picture controls").
@@ -348,7 +374,7 @@ impl Scene {
         encoder: &mut wgpu::CommandEncoder,
         PassTarget { view, timestamps }: PassTarget<'a>,
         race: &'a Race,
-        viewport: (f32, f32, f32, f32),
+        plan: &Steps,
         settings: &ViewSettings<'_>,
     ) -> (ViewPass, ViewHandles<'a>) {
         let ViewSettings {
@@ -368,9 +394,18 @@ impl Scene {
             None => SceneBlocks::view(race.view.viewed_slot(&race.core)),
         };
         let queue = uploads;
+        // The view's own camera and rectangle, from its entry in the frame's plan.
+        let main = plan.main_view();
+        // A split's views are planned before the first is drawn (`Scene::plan_split_frame`):
+        // the camera the plan holds is the one this view draws with.
+        debug_assert!(
+            main.view == race.view.view(&race.core),
+            "the frame plan's camera is not this view's",
+        );
+        let viewport = main.viewport;
         let aspect = portal.map_or(self.view_aspect(viewport.2, viewport.3), |p| p.aspect);
-        let projection = race.view.projection(&race.core, aspect, self.far, fov);
-        let view_projection = projection * race.view.view(&race.core);
+        let projection = main.projection;
+        let view_projection = projection * main.view;
         // The previous tick's camera and model matrices, promoted from the
         // last frame that rendered a different tick - what every drawable's
         // `prev_mvp` velocity is measured against. See [`MotionState`].
@@ -511,7 +546,9 @@ impl Scene {
         // casters in it, so a pass encoded after this block would leave the
         // first frame - which is the only frame a `--screenshot` capture
         // draws - reading an empty map at zero strength.
-        self.render_shadow_passes(queue, encoder, race, shadows, frustum.as_ref());
+        if plan.runs(PassKind::ShadowMaps) {
+            self.render_shadow_passes(queue, encoder, race, shadows, frustum.as_ref());
+        }
         let spu_lights = self.with_detonator_lights(race.hd_spu_lights(), race);
         if let Some(select) = &self.light_select {
             let order = race.engine_light_cap_order();
@@ -681,7 +718,7 @@ impl Scene {
                 .unwrap_or_else(|| gantry.clock_seconds(race));
             gantry.write(queue, view_projection, prev_vp, clock);
         }
-        if first_view {
+        if plan.runs(PassKind::AdvertCards) {
             // The cards draw into textures of their own with passes of their own, on the
             // queue itself: frame work, which the first view of a split does, and the first
             // view's writes are never kept for later (`Scene::render_slots`).
@@ -713,20 +750,27 @@ impl Scene {
             });
         }
         let (set, chunks) = (visible_set.as_ref(), chunk_set.as_ref());
-        let glass = (section_view, eye, seconds);
-        let behind_glass = self.render_behind_glass(
-            queue,
-            encoder,
-            block,
-            &scene,
-            glass,
-            crate::drawable::TrackCull {
-                sections: self.visibility.as_ref().map(|v| &v.sections),
-                set,
-                chunks,
-                frustum: frustum.as_ref(),
-            },
-        );
+        let behind_glass = match plan.step(PassKind::Glass).and_then(Pass::view) {
+            Some(glass) => self.render_behind_glass(
+                queue,
+                encoder,
+                block,
+                &scene,
+                (
+                    section_view,
+                    eye,
+                    seconds,
+                    glass.role != ViewRole::Reflection { drawn: false },
+                ),
+                crate::drawable::TrackCull {
+                    sections: self.visibility.as_ref().map(|v| &v.sections),
+                    set,
+                    chunks,
+                    frustum: frustum.as_ref(),
+                },
+            ),
+            None => SceneStats::default(),
+        };
         oag_gpu::perfprobe::mark("scenery-anims");
         // The craft always animate. Their blink lights are the one animation
         // on the disc confirmed against a frame-accurate capture of the
@@ -823,7 +867,9 @@ impl Scene {
         );
         // The blend of the hulls' environment probes those uniforms name, ahead of the scene
         // pass like the shadow maps.
-        if let Some(probes) = &self.env_probes {
+        if plan.runs(PassKind::ProbeBlend)
+            && let Some(probes) = &self.env_probes
+        {
             probes.flush(queue, encoder);
         }
         let lod_eye = race.lod_eye(aspect, fov);
