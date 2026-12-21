@@ -403,6 +403,7 @@ fn setup(handling: Handling) -> SimSetup {
         // class announcer against - the same "not this title" reason `zone`
         // above is `None`.
         zone_stages: None,
+        zone_waves: None,
         countdown_voice: false,
         countdown_beat: false,
         launch_hover: None,

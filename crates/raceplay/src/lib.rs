@@ -417,6 +417,7 @@ pub mod zone_equaliser;
 pub mod zone_grade;
 #[cfg(feature = "view")]
 mod zone_growing;
+pub mod zone_waves;
 
 #[cfg(feature = "view")]
 pub use absorb::absorb_burst_for;

@@ -445,6 +445,8 @@ pub struct RaceSim {
     /// This title's own zone-to-speed-class ladder, straight out of
     /// [`SimSetup::zone_stages`] - what [`RaceView::class_announcer`] fires against.
     pub(super) zone_stages: Option<&'static oag_title::ZoneStages>,
+    /// [`SimSetup::zone_waves`].
+    pub(super) zone_waves: Option<crate::zone_waves::ZoneWaves>,
     /// Whether the race voices its start - see [`SimSetup::countdown_voice`].
     pub(super) countdown_voice: bool,
     /// Whether the start also raises the start beat - see [`SimSetup::countdown_beat`].

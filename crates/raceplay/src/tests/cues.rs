@@ -1076,3 +1076,62 @@ fn raising_a_cue_does_not_move_the_race_hash() {
     assert!(with.core.sim.pending_cues().is_empty());
     assert_eq!(with.core.sim.state_hash(), without.core.sim.state_hash());
 }
+
+/// Each cue of [`crate::zone_waves`] the race raises, with the zone it was raised in, over the
+/// first four zones of a ladder whose one stage step is at zone 2.
+fn wave_cues_heard(mut race: Race) -> Vec<(u16, Cue)> {
+    let mut heard = Vec::new();
+    for _ in 0..oag_race::COUNTDOWN_TICKS + 2500 {
+        race.tick(&PlayerInputs::none());
+        let zone = race.core.sim.world.primary_race().zone;
+        if zone >= 4 {
+            break;
+        }
+        heard.extend(
+            race.core
+                .sim
+                .drain_cues()
+                .iter()
+                .filter(|e| matches!(e.cue, Cue::ZoneWave | Cue::ZonePulse))
+                .map(|e| (zone, e.cue)),
+        );
+    }
+    assert!(
+        race.core.sim.world.primary_race().zone >= 4,
+        "sanity: the craft must survive into zone 4"
+    );
+    heard
+}
+
+/// The stage step at zone 2 starts a wave and holds off that zone's pulses; every other zone
+/// pulses five seconds in, and each zone step that is not a stage step pulses too.
+#[test]
+fn a_zone_race_raises_the_wave_at_a_stage_step_and_a_pulse_every_five_seconds() {
+    let mut race = zone_race();
+    race.core.sim.zone_waves = Some(crate::zone_waves::ZoneWaves {
+        stages: &TEST_ZONE_STAGES,
+        last_stage: 12,
+        pulse: oag_title::ZonePulse {
+            every_seconds: 5.0,
+            fade_radius: 1_000.0,
+            wave_cue: "ZONE_Wave",
+            pulse_cue: "ZONE_Pulse",
+        },
+    });
+    assert_eq!(
+        wave_cues_heard(race),
+        vec![
+            (0, Cue::ZonePulse),
+            (1, Cue::ZonePulse),
+            (1, Cue::ZonePulse),
+            (2, Cue::ZoneWave),
+            (3, Cue::ZonePulse),
+            (3, Cue::ZonePulse),
+        ]
+    );
+}
+
+#[test]
+fn a_zone_race_with_no_wave_law_raises_neither_cue() {
+    assert_eq!(wave_cues_heard(zone_race()), Vec::new());
+}

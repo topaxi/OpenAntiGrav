@@ -398,6 +398,18 @@ impl ZoneGrade {
         self.transition.map_or(0.0, |law| law.radius_cap)
     }
 
+    /// The wave and pulse cues this grade's law posts, or `None` where the law has no pulse
+    /// (every law but 2048's own circuits') or the stage is pinned.
+    #[must_use]
+    pub fn wave_cues(&self) -> Option<crate::zone_waves::ZoneWaves> {
+        Some(crate::zone_waves::ZoneWaves {
+            stages: self.stages?,
+            last_stage: self.last_stage,
+            pulse: self.transition?.pulse?,
+        })
+        .filter(|_| !self.pinned)
+    }
+
     /// Where the transition sphere is this frame. See [`Wavefront`].
     #[must_use]
     pub fn wavefront(&self) -> Wavefront {
@@ -484,7 +496,7 @@ impl ZoneGrade {
         // The last pulse due, held off by the wave of a stage step. None is due at the start of
         // the race.
         let pulse = law.pulse.and_then(|pulse| {
-            let due = (seconds_into_zone / pulse.every_seconds).floor() * pulse.every_seconds;
+            let due = pulse.count(seconds_into_zone) * pulse.every_seconds;
             let held_off = zone == start && start != 0;
             (!held_off && (zone > 0 || due > 0.0))
                 .then(|| (ticks_into_zone - (due / dt).round()).max(0.0) as u32)

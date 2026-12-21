@@ -74,6 +74,19 @@ pub struct ZonePulse {
     pub every_seconds: f32,
     /// The radius the pulse has faded out at.
     pub fade_radius: f32,
+    /// The cue the title posts as a stage wave starts, by its name in the Zone ship bank.
+    pub wave_cue: &'static str,
+    /// The cue it posts as a pulse starts.
+    pub pulse_cue: &'static str,
+}
+
+impl ZonePulse {
+    /// Which pulse the clock is in, counting from the start of the zone: a pulse starts when
+    /// this steps.
+    #[must_use]
+    pub fn count(&self, seconds_into_zone: f32) -> f32 {
+        (seconds_into_zone / self.every_seconds).floor()
+    }
 }
 
 impl ZoneTransition {

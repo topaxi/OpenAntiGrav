@@ -515,6 +515,8 @@ impl Race {
             self.core.sim.world.race[slot].spoil_lap();
         }
         let tick = self.core.sim.world.tick;
+        let zone_clock = |race: &oag_race::RaceState| (race.zone, race.zone_timer);
+        let clock_before = zone_clock(&self.core.sim.world.race[slot]);
         let outcome = self.core.sim.world.race[slot].update(
             course,
             position,
@@ -556,6 +558,17 @@ impl Race {
             self.core
                 .sim
                 .push_announcement(self.core.sim.world.race[slot].zone);
+        }
+
+        // The stage wave's and the pulse's cues, on a title whose law posts them.
+        if primary && let Some(waves) = self.core.sim.zone_waves {
+            let after = zone_clock(&self.core.sim.world.race[slot]);
+            if let Some(cue) = waves.started(clock_before, after) {
+                self.core
+                    .sim
+                    .cues
+                    .push(oag_gameplay::cue::CueEvent::new(cue, slot));
+            }
         }
 
         // The speed-class announcer's own trigger, on a title whose
