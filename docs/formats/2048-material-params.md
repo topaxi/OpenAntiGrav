@@ -256,8 +256,8 @@ Census over every race and Zone circuit's model, in submeshes:
 | --- | --- | ---: | --- |
 | glow layer | `Emissive_UV_Offset`, `Emissive_UV_Scale`, `TimeScaler` or `time`, `GlowTint`, an emissive and a diffuse sampler | about 790 (`fc09`/`fc10_effects_vscroll_lambertalpha_emissive` 474, `mt_uvanim_*` 179, `uvanim_diffuse_emissive*` 131) | yes |
 | plain V scroll | `speed_multipliaer` on one sampler | 113 (`fc01_effects_vscroll_emissive` 41, `fc06_effects_vscroll_emissive_alpha` 72) | yes |
-| `TimeScaler` alone | `fc02_effects_uscroll_scanlines_emissive` 85, `videoscreen_..._scrolling` 66 | 151 | no (reason below) |
-| flipbook | `frameRate`, `fc07_lambert_alpha_uvanim_5x5colume` | 167 | no |
+| `TimeScaler` alone | `fc02_effects_uscroll_scanlines_emissive` 85, `videoscreen_..._scrolling` 66 | 151 | yes ("The scanline sheet", "The scrolling variant") |
+| flipbook | `frameRate`, `fc07_lambert_alpha_uvanim_5x5colume` | 167 | yes ("The flipbook") |
 | `time` and nothing else | some 60 materials (`mageffect08` 115, `fc08_effects_crowd` 98, `scanlinebillboard` 60, `mr_uvanim_em_alpha` 57, `scroller_glow_v3` 47, ...) | | no: the constants are inline literals in bytecode |
 
 **The glow layer is Wipeout HD's**, and the uniforms are HD's own hashes: the
@@ -344,12 +344,10 @@ another), so nothing was copied across: each record's own authored rate plays.
 
 | Family | Submeshes | Why it stays still |
 | --- | ---: | --- |
-| `TimeScaler` alone (`fc02_effects_uscroll_scanlines_emissive`, `videoscreen_*_scrolling`) | 151 | `TimeScaler` and `time` are vertex-stage. `videoscreen_*_scrolling` is read and wired ("The scrolling variant"); `uscroll`'s axis and sign live in the name only |
-| flipbook, `fc07_lambert_alpha_uvanim_5x5colume`, `frameRate` | 167 | the 5 by 5 grid and the frame order are in the material **name**, not in any authored field; no HD material ships the family |
-| inline-`time` families | about 60 | the constants are literals in bytecode |
+| inline-`time` families | about 60 | the constants are literals in bytecode; the listing tooling reads them, nobody has yet |
 
-Both flipbook and `TimeScaler`-alone need a decoded instruction stream, which
-`gxp.md` still does not have (97,899 containers decode, no opcode is named).
+The instruction stream is decodable (`gxp.md`, "The instruction stream"). `TimeScaler`-alone and
+the flipbook were the first two families read off it ("The scanline sheet", "The flipbook").
 
 **Omega: ported.** The glow layer's clock rule and the inherited vertex scroll
 reach Omega through the same plan; Omega's `scrollingalpha` `V_Offset` is on no
@@ -359,15 +357,71 @@ circuit material (weapons and muzzle flash only), as on HD.
 `arena`'s three glow layers (rates `0.05`, `1.0`, `3.0`) and two plain scrolls
 (`0.3`), and `altima`'s twelve plain scrolls.
 
+## The scanline sheet (2026-12-21, `zone-still-materials-2048`)
+
+`fc02_effects_uscroll_scanlines_emissive` (85 submeshes: Cathedral 14, Unity Square 71; the
+ad panels' `videocell_scanlinesweep*` overlay) is the video screens' scrolling program under
+another name. Its 138 vertex programs that declare `TimeScaler` (base `data.psarc`) all add
+`-time * TimeScaler` to the first coordinate pair's `v`: 126 compute it in the secondary
+program (`mov i0.-y, sa(t+1).-y` then `mad sa(d).-y, i0.-y, -sa(t).-x, i0.-0`, with `primary: add
+pa(u).-y, pa(u).-y, sa(d).-y`, the destination register matching in every one), and the 12
+lightmapped, vertex-lit permutations compute it inline (`or.u32 pa0, sa(t+1)`; `mad pa8.-y,
+pa0.-x, -sa(t).-x, pa8.-y`). The remaining 6 vertex programs of the file do not declare it.
+The fragment program (`fc02` #1: `mul r0, D, D; mul pa0, E, E; mad pa0, r0, pa0, -fog; mad pa0,
+vis, pa0, fog`) is `fog(D^2 * E^2)`: the diffuse picture on the second coordinate pair, the
+scanline sweep (`EmissiveMap`) on the first, which scrolls. **So the sheet scrolls along its
+second coordinate (`v`), downward, at `TimeScaler` per second; the name's "U" is not what the
+program does** (confidence 85; the units of `time` as for the other 2048 scrolls: the scenery
+clock's seconds). `python3 scripts/vita-material-clock-census.py <data.psarc> <dlc1.psarc> <dlc2.psarc>` re-runs both censuses; the
+file has no DLC copy.
+
+**Wired:** `emissive_add::kind_of` admits the file on Vita as the scrolling variant of
+`PROGRAM_SCREEN_CELL` (mode 43, `EmissiveMap` third, rate in the entry's `scale`). Test:
+`psp2_material_clock_ground_truth::cathedrals_scanline_sheets_scroll_at_their_authored_time_scaler`
+(red with the `kind_of` arm off); Unity Square's panels at `--anim-seconds` 0 to 0.75 show the
+sweep band move (mean absolute difference over the panel, 0.25 s steps: 4.7, 5.1, 3.8 levels).
+**Omega: checked, applies, not wired.** Omega ships `fc02_effects_uscroll_scanlines_emissive`
+(shared, `_1` and `_2` copies) and `fc09_effects_uscroll_scanlines_emissive` on Mall; its programs
+are GCN, unread, and `emissive_add` admits the family on Vita only.
+
+## The flipbook (2026-12-21, `zone-still-materials-2048`)
+
+`fc07_lambert_alpha_uvanim_5x5colume` (167 submeshes) is the team flags on Altima 22, Arena 18,
+Bridge 18, Mall 5, Park 48 (and the same 48 on Park's `trackZone`), Sol 8. 78 fragment programs
+of the file declare `frameRate` (13 permutations, the six circuits' copies byte-equal), and every
+one runs the same eight secondary instructions
+(`scripts/vita-usse.py disasm <data.psarc>:altima/materials/fc07_Lambert_Alpha_UVAnim_5x5Colume 1`):
+
+```text
+secondary:  sa14 = frameRate; sa14.y = frameRate * time           ; n = frameRate * time
+            sa6 = (time, K)           K = the literal 0.2          ; K is literal 0.2 in every program
+            sa0.xy = sa14.xy * sa6.xy ; frc ; sa0.xy = sa14.xy * sa6.xy - frc   ; floor(n, 0.2 n)
+primary:    pa0.xy = (pa0.xy + sa0.xy) * 0.2        ; (uv + floor(n, 0.2 n)) * 0.2, the sheet's scale
+```
+
+So frame `k = floor(frameRate * time)` samples cell `(k mod 5, floor(k / 5) mod 5)` of the 5 by 5
+sheet, a column a frame and a row every five, 25 frames then the first again (the program leans on
+the sampler wrapping; the mesh's `v` is not flipped on this file, `uv_flip` reads none). Confidence
+85. `frameRate` is authored per instance (18, 20 on Park's flags). Before this the quad drew the whole sheet at scale one,
+so every flag showed 25 small flags (main versus branch at Park's grid flags, `--camera-pose
+600,38,-2790,0,0,1,0,1,0 --camera-fov 30`).
+
+**Wired:** `AnimTrack::Flipbook` (`sample(t)` = scale `0.2`, offset `(k mod 5, floor(k/5) mod 5) * 0.2`)
+through `glow::plan`, only where the file's programs are listable and one declares `frameRate`.
+Tests: `the_flipbook_steps_a_column_a_frame_and_a_row_every_five_and_wraps_at_twenty_five` (the
+law), `parks_zone_model_steps_every_flipbook_submesh_at_its_authored_frame_rate` (red with the
+plan arm off) and, over the 78 programs, `gxp_ground_truth`'s
+`every_flipbook_program_steps_the_sheet_the_same_way`. **Omega: checked, applies, not wired.**
+Omega ships the name with `_1` and `_2` copies; its programs are GCN and unread, so the gate that
+needs a listable `frameRate` program keeps it still.
+
 ## Not read
 
-- **Bytecode.** No fragment or vertex program was decoded: how a Zone colour,
-  the light and the emissive scalar combine, where `TimeScaler` enters the
-  coordinate, which sign a plain scroll takes, (`fc01_dummy`'s output is read, above). Only
-  the parameter tables (`gxp.md`) were read, for which stage declares which name.
-  [gxp.md](gxp.md) has the container; the instruction set is not read.
-- **The other scroll shapes** in the table above, and the flipbook's 5 by 5
-  frame cycle.
+- **Bytecode of the glow layer and the plain scroll.** Only the two families above and the
+  video screens were read off the instruction stream; how a Zone colour, the light and the
+  emissive scalar combine, and which sign a plain `speed_multipliaer` scroll takes, are not
+  (`fc01_dummy`'s output is read, above).
+- **The inline-`time` scroll shapes** in the table above.
 - **The names of 2 of `cf_uvanim_emssive_glowtint`'s uniforms** (`0x87d769dc`,
   `0x2481ef75`) and of `mt_uvanim_diffuse_emissive3tokey`'s `0xef18f362`.
 

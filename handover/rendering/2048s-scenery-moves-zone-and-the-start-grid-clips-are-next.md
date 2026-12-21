@@ -114,8 +114,9 @@ every submesh record reachable from exactly one mesh object.
   `time`, else 1.0) is the glow layer's rate, and the plain scroll runs `+v`;
   no bytecode was read for either, and the sign is a guess. Materials that name
   `time` and nothing else (about 60, `mageffect08`, `fc08_effects_crowd`,
-  `scanlinebillboard`...), `TimeScaler` alone (`fc02_effects_uscroll_*`) and the
-  `frameRate` flipbook are drawn still.
+  `scanlinebillboard`...) are drawn still. The `frameRate` flipbook and the
+  `fc02_effects_uscroll_scanlines_emissive` sweep are read and play
+  (`docs/formats/2048-material-params.md`, "The flipbook" and "The scanline sheet").
 - **`trackpart_startgridanims(_sp)`**: 116 and 45 submeshes of
   `startanim_fc07_lambert_emmisive` (`pitbot_col.gxt`) under a root scaled 100
   times, 110 units ahead of altima's Start Position, 38.3 s and 16.6 s clips,
