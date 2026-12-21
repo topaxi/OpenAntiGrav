@@ -681,12 +681,25 @@ fn the_prototypes_draw_their_own_hud_additions() {
     assert_eq!(logo(&drawn), None, "Feisar wears no badge");
     race.core.sim.set_autopilot(true);
     let parked = oag_gameplay::PlayerInputs::single(oag_gameplay::InputSnapshot::new());
-    let mut most = 0;
-    for _ in 0..1500 {
+    // Past the first lap line: the count climbs on the pads and is zeroed on the tick the lap
+    // counter steps.
+    let (mut most, mut lap, mut counted) = (0, race.readout().lap, 0);
+    let mut crossed = false;
+    for _ in 0..4500 {
         race.tick(&parked);
-        most = most.max(race.readout().pad_meter.unwrap_or(0));
+        let readout = race.readout();
+        let pads = readout.pad_meter.expect("the craft keeps its meter");
+        most = most.max(pads);
+        if readout.lap > lap {
+            assert!(counted > 0, "vacuous: nothing to zero at the line");
+            assert_eq!(pads, 0, "the lap line zeroes the count");
+            crossed = true;
+            break;
+        }
+        (lap, counted) = (readout.lap, pads);
     }
-    assert!(most >= 1, "no pad counted in 25 s of the circuit");
+    assert!(most >= 1, "no pad counted before the line");
+    assert!(crossed, "the first lap line was never crossed");
 
     let (race, hud) = mall(&source, r"Qirex2048\4");
     assert_eq!(race.readout().pad_meter, None);
