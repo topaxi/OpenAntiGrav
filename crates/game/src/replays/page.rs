@@ -77,8 +77,6 @@ pub mod words {
     pub const NOT_FINISHED: (&str, &str) = ("OAG_REPLAYS_NOT_FINISHED", "NOT FINISHED");
     /// A mode whose rebuild this build has not proved.
     pub const NOT_VERIFIED: (&str, &str) = ("OAG_REPLAYS_NOT_VERIFIED", "MODE NOT VERIFIED");
-    /// A file whose start and end time do not fit its length. It still plays.
-    pub const TIMES: (&str, &str) = ("OAG_REPLAYS_TIMES", "TIMES DO NOT MATCH");
     /// Why a file cannot be played: another game's.
     pub const OTHER_TITLE: (&str, &str) =
         ("OAG_REPLAYS_OTHER_TITLE", "RECORDED ON %s: OPEN THAT DISC");
@@ -225,16 +223,8 @@ fn recorded_unix(entry: &Entry) -> u64 {
     }
 }
 
-/// Whether `header`'s start and end time do not fit its length.
-fn times_off(header: &oag_replay::Header) -> bool {
-    matches!(
-        header.check_times(header.ticks),
-        oag_replay::Times::Disagrees(_)
-    )
-}
-
 /// The REPLAY row's value for `entry`: the day of the month and the time it was recorded, `*`
-/// first for a kept one, `!` for one whose times do not fit its length. The files are listed newest first and the DATE line under the rows has
+/// first for a kept one. The files are listed newest first and the DATE line under the rows has
 /// the whole date: the value column is ten letters wide on 2048's face and a longer one is cut.
 /// The circuit is the first detail line, for the same reason.
 #[must_use]
@@ -246,11 +236,7 @@ pub fn choice(entry: &Entry, cx: &Context<'_>) -> Choice {
     } else {
         ""
     };
-    let off = match &entry.head {
-        Head::Read(header) if times_off(header) => "!",
-        _ => "",
-    };
-    let label = fit_to(&format!("{saved}{off}{when}"), ROW_CHARS);
+    let label = fit_to(&format!("{saved}{when}"), ROW_CHARS);
     let choice = Choice::labelled(entry.key(), label);
     match unusable(entry, cx) {
         Some(why) => choice.unusable(why),
@@ -348,10 +334,6 @@ pub fn lines(entry: &Entry, cx: &Context<'_>) -> Vec<(String, String)> {
         )),
     ));
     let mut notes = Vec::new();
-    // First, since the value is cut to the room.
-    if times_off(header) {
-        notes.push(cx.say(words::TIMES));
-    }
     if entry.folder == Folder::Saved {
         notes.push(cx.say(words::SAVED));
     }

@@ -81,8 +81,9 @@ reported as carrying no times (`oag_replay::Times::Absent`).
 **The check** (`Header::check_times`, `crates/replay/src/times.rs`): with both times,
 `end - start - stopped` must be within 2 s plus 1 % of the length, `ticks / tick_rate`, either
 way. An end before the start, or one time without the other, disagrees too. `Replay::read` puts
-the answer in `Read::times`; the REPLAYS list computes the same from the header alone. A file that
-disagrees is **flagged, not refused**: it lists, opens and plays.
+the answer in `Read::times` and `Verifier::times` gives the same one; the game logs it at `debug`
+when WATCH reads a file. **Nothing on screen says it** (decided 2026-12-21): a file that disagrees
+lists, opens and plays like any other.
 
 **Who writes them**: `oag_game::replays::clock::RecordingClock`, fed once a frame from the number
 of ticks recorded, and stamped on the file the race leaves in `auto/` (and so on a kept copy).

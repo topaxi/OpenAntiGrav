@@ -579,6 +579,8 @@ fn a_read_flags_times_that_do_not_fit_the_recorded_ticks_and_still_reads() {
         "{:?}",
         long.times
     );
+    let checked = Verifier::new(&long.replay, long.replay.initial_hash).expect("it still plays");
+    assert_eq!(checked.times(), long.times);
     let mut backwards = timed(3_600, 60_000);
     backwards.header.ended_unix_ms = Some(1);
     let backwards = Replay::read(&backwards.to_bytes()).expect("reads");

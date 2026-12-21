@@ -312,35 +312,5 @@ fn a_row_and_its_date_line_use_the_headers_start_time_over_the_names() {
                 .any(|(_, value)| value == "2026-11-07 20:47 UTC"),
             "{lines:?}"
         );
-        assert!(
-            !lines.iter().any(|(_, value)| value.contains("MATCH")),
-            "{lines:?}"
-        );
-    });
-}
-
-#[test]
-fn a_file_whose_times_do_not_fit_its_length_is_marked_and_still_plays() {
-    let mut header = header("single_race");
-    // 18 000 ticks is 300 s; this says an hour.
-    header.started_unix_ms = Some(1_794_084_439_000);
-    header.ended_unix_ms = Some(1_794_088_039_000);
-    let saved = entry(
-        "a.oagr",
-        Folder::Saved,
-        Head::Read(Box::new(header)),
-        1_794_088_039,
-    );
-    with(&BTreeMap::new(), |cx| {
-        let row = choice(&saved, cx);
-        assert_eq!(row.label, "*!07 20:47");
-        assert!(row.unavailable.is_none(), "it is flagged, never refused");
-        let lines = lines(&saved, cx);
-        assert!(
-            lines
-                .iter()
-                .any(|(label, value)| label == "NOTE" && value.starts_with("TIMES DO NOT")),
-            "{lines:?}"
-        );
     });
 }
