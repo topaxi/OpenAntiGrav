@@ -40,6 +40,15 @@ fn open(name: &str) -> Option<oag_assets::psarc::Archive> {
     }
 }
 
+/// Every draw of the built model, whichever list the transparency routing put it in.
+fn all_draws(model: &oag_mesh::mesh::Model) -> impl Iterator<Item = &oag_mesh::mesh::DrawCall> {
+    model
+        .draws
+        .iter()
+        .chain(&model.alpha_tested_draws)
+        .chain(&model.transparent_draws)
+}
+
 type Built = (oag_mesh::mesh::Model, oag_rcs::rcsmodel::psp2::Model);
 
 fn build(entry: &str) -> Option<Built> {
@@ -413,7 +422,8 @@ fn check_magstrip(archive: &str, entry: &str, stem: &str, combine: WaveCombine) 
         carried >= wanted,
         "{stem}: {carried} of {wanted} vertices carry the wave"
     );
-    for draw in &model.draws {
+    let mut checked = 0;
+    for draw in all_draws(&model) {
         let Some(&first) =
             model.indices[draw.range.start as usize..draw.range.end as usize].first()
         else {
@@ -422,10 +432,12 @@ fn check_magstrip(archive: &str, entry: &str, stem: &str, combine: WaveCombine) 
         if model.vertices[first as usize].slots & slots::MAG_WAVE == 0 {
             continue;
         }
+        checked += 1;
         let at = draw.texture.expect("a diffuse is bound");
         assert!(model.pad_masks[at].is_some(), "{stem}: no emissive");
         assert!(model.wave_maps[at].is_some(), "{stem}: no wave");
     }
+    assert!(checked > 0, "{stem}: no draw carries the wave");
 }
 
 #[test]
@@ -510,7 +522,8 @@ fn check_scroller(stem: &str, hexagon: bool) {
         carried >= wanted,
         "{stem}: {carried} of {wanted} vertices scroll"
     );
-    for draw in &model.draws {
+    let mut checked = 0;
+    for draw in all_draws(&model) {
         let Some(&first) =
             model.indices[draw.range.start as usize..draw.range.end as usize].first()
         else {
@@ -519,6 +532,7 @@ fn check_scroller(stem: &str, hexagon: bool) {
         if scrolls(model.vertices[first as usize].slots).is_none() {
             continue;
         }
+        checked += 1;
         let at = draw.texture.expect("the multiply picture is bound");
         assert!(model.pad_masks[at].is_some(), "{stem}: no colour picture");
         assert_eq!(
@@ -613,7 +627,8 @@ fn check_billboard(entry: &str, stem: &str) {
         carried >= total,
         "{stem}: {carried} of {total} vertices carry the billboard"
     );
-    for draw in &model.draws {
+    let mut checked = 0;
+    for draw in all_draws(&model) {
         let Some(&first) =
             model.indices[draw.range.start as usize..draw.range.end as usize].first()
         else {
@@ -622,10 +637,12 @@ fn check_billboard(entry: &str, stem: &str) {
         if model.vertices[first as usize].slots & slots::HOLO_BILLBOARD == 0 {
             continue;
         }
+        checked += 1;
         let at = draw.texture.expect("the advert is bound");
         assert!(model.pad_masks[at].is_some(), "{stem}: no cell tile");
         assert!(model.lightmaps[at].is_some(), "{stem}: no smoke");
     }
+    assert!(checked > 0, "{stem}: no draw carries the billboard");
 }
 
 #[test]
