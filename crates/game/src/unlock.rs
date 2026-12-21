@@ -15,7 +15,7 @@
 //! axes", and `docs/ui/selection-screens.md`.
 //!
 //! The predicate is [`oag_tables::race_campaign::grid_points_met`], called
-//! directly rather than through the campaign screen's `grid_is_unlocked`: that
+//! directly rather than through the campaign screen's `grid_slot_is_unlocked`: that
 //! one answers "is this *grid* open" and short-circuits `true` for `grid0`
 //! (shipped with no lock), which would open every `Grid0`-gated circuit on a
 //! fresh profile.

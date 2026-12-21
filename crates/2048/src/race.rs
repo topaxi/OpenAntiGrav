@@ -93,7 +93,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     ambient_skill_from_circuit: oag_title::Rule::UNREAD,
     // Unread on this title: `data.psarc` is not extracted in this tree, so
     // its own speed-class bank (if it has one) has not been listed.
-    zone_class_announcer: None,
+    zone_class_announcer: Some(ZONE_CLASS_ANNOUNCER),
     // One copy per circuit, which is the arrangement that makes
     // `ZoneCircuit::SameCircuit` above work: the table sits beside the very
     // circuit a Zone race runs on. All ten base circuits ship a byte-identical
@@ -241,6 +241,45 @@ pub const ZONE_ANNOUNCER: &oag_title::ZoneAnnouncer = &oag_title::ZoneAnnouncer 
     bank: r"Data\audio\sound\speech_zone_NGP.bnk",
     milestones: &[5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100],
     tick: oag_title::SequenceTick::Unknown,
+};
+
+/// Wipeout 2048's Zone speed-class step: the line and the one-shot
+/// `GameModeZoneRace_Update` posts
+/// (`docs/ghidra/functions/vita-2048-eu-v104/gearbox.md`, "The Zone pair").
+///
+/// Stage `1` is `Z_D_Class`, which the table at `0x81524efc` never posts.
+/// The bank is [`ZONE_ANNOUNCER`]'s, so a pack circuit takes it too (chosen:
+/// the original reads `DLC1/speech_zone.bnk` there).
+pub const ZONE_CLASS_ANNOUNCER: &oag_title::ZoneClassAnnouncer = &oag_title::ZoneClassAnnouncer {
+    bank: r"Data\audio\sound\speech_zone_NGP.bnk",
+    classes: &[
+        "Z_D_Class",
+        "Z_C_Class",
+        "Z_B_Class",
+        "Z_A_Class",
+        "Z_Aplus_Class",
+        "Z_M1",
+        "Z_M1_1",
+        "Z_M1_2",
+        "Z_M1_3",
+        "Z_M1_4",
+        "Z_M1_5",
+        "Z_M1_6",
+        "Z_M1_7",
+        "Z_M1_8",
+        "Z_M1_9",
+        "Z_MX",
+    ],
+    tick: oag_title::SequenceTick::Vita,
+    tone: Some(oag_title::ZoneClassTone {
+        bank: r"Data\audio\sound\Ship_NGP_Zone.bnk",
+        cue: "Ship_Gear_up_PirProto",
+        tick: oag_title::SequenceTick::Vita,
+    }),
+    streams: Some(oag_title::ZoneLineStreams {
+        folder: r"Data\audio\sound\streams\atrac",
+        fallback_language: "english",
+    }),
 };
 
 /// Where this title keeps the **tuning** for the roster [`SHIP_DIR`] holds the

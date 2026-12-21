@@ -754,6 +754,7 @@ fn hd_endrace_page(
                 headline: oag_ui_screens::endrace::Headline::Position(1),
                 rows: vec![
                     oag_ui_screens::endrace::FieldRow {
+                        zone: None,
                         score: None,
                         place: 1,
                         time_ticks: Some(u64::from(seconds_to_ticks(191.76))),
@@ -763,6 +764,7 @@ fn hd_endrace_page(
                         team: None,
                     },
                     oag_ui_screens::endrace::FieldRow {
+                        zone: None,
                         score: None,
                         place: 2,
                         time_ticks: Some(u64::from(seconds_to_ticks(203.11))),
@@ -913,6 +915,7 @@ fn hd_endrace_page(
                     .enumerate()
                     .map(|(index, &(team, points, kills, player))| {
                         oag_ui_screens::endrace::FieldRow {
+                            zone: None,
                             score: Some(oag_ui_screens::endrace::FieldScore {
                                 points,
                                 kills,

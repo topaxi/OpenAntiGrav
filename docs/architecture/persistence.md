@@ -413,7 +413,7 @@ exists for it, see `oag_game::campaign::race_mode_for_cell`'s own doc.
 `oag_tables::race_campaign::grid_points_met` reimplements the named-grid
 comparison directly - `Unlock_GridName`'s target, matched case-insensitively,
 against that grid's own `points_earned` and `required_points` - and
-`CampaignStage::grid_is_unlocked` (`crates/game/src/app/campaign_stage.rs`)
+`CampaignStage::grid_slot_is_unlocked` (`crates/game/src/app/campaign_stage.rs`)
 is what `Session::handle_campaign` gates `Grid Selection`'s own Confirm on,
 in place of the display-only lock-glyph shortcut it used to reuse for the
 purpose. See [race-campaign.md](../formats/race-campaign.md) and

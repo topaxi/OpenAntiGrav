@@ -428,7 +428,7 @@ impl CampaignStage {
             medal_art: oag_ui_screens::campaign::MedalArt::default(),
         };
         // A one-grid campaign has no grid to choose: it opens on that grid's cells.
-        if stage.skips_grid_selection() && stage.grid_is_unlocked(0) {
+        if stage.skips_grid_selection() && stage.grid_slot_is_unlocked(0) {
             stage.open_cell_selection(0);
         }
         stage
@@ -713,9 +713,14 @@ impl CampaignStage {
         &self.grids
     }
 
-    /// Whether the grid at absolute index `which` (into [`Self::grids`]) is
-    /// unlocked - what `crate::app::session::campaign::handle_campaign`
-    /// gates `Grid Selection`'s own Confirm on.
+    /// Whether the grid on `Grid Selection`'s tile `slot` is unlocked - what
+    /// `crate::app::session::campaign::handle_campaign` gates its Confirm on.
+    ///
+    /// `slot` is relative to [`Self::grid_range`], as
+    /// [`Self::open_cell_selection_at_grid_slot`]'s is: `Fury`'s tile 1 is
+    /// `grid9`, not `grid1`
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/race-campaign.md`, "Fury's grid
+    /// gate").
     ///
     /// **The recovered law, not `GridSelection::tier_shows_lock`'s own
     /// display shortcut.** That glyph rule always compares against the
@@ -729,11 +734,12 @@ impl CampaignStage {
     /// `grid.points_earned(medal_of) > 0` is included alongside `!grid.locked`
     /// for the identical reason `GridSelection_PopulateTiles` clears the
     /// glyph unconditionally once a grid has scored any points of its own.
-    /// A grid with no `<Unlock Grid="...">` row at all (`grid0`, the one
-    /// grid shipped `Locked="false"`) is always unlocked.
+    /// A grid authored `Locked="false"` (`grid0`, and HD's `grid8`) or with
+    /// no `<Unlock Grid="...">` row at all is always unlocked.
     #[must_use]
-    pub(crate) fn grid_is_unlocked(&self, which: usize) -> bool {
-        let Some(grid) = self.grids.get(which) else {
+    pub(crate) fn grid_slot_is_unlocked(&self, slot: usize) -> bool {
+        let shown = self.grids.get(self.grid_range.clone()).unwrap_or(&[]);
+        let Some(grid) = shown.get(slot) else {
             return false;
         };
         let medal_of = campaign_medal_of(&self.records, &self.campaign_title, &self.tiers);

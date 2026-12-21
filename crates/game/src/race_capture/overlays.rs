@@ -55,7 +55,6 @@ pub(super) fn draw_hud(
             encoder,
             shot.view,
             &shot.race.hud_models_shown(),
-            shot.race.clock_seconds(),
             overlay.space(),
             &|rect| overlay.place_rect(rect),
             shot.viewport,

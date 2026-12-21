@@ -324,6 +324,17 @@ pub struct FieldRow {
     /// What an Eliminator craft ended on, `Some` on every row of a scored race: the table then
     /// has the `POINTS` layout of `EndRaceResults`' Eliminator filler ([`hd`]).
     pub score: Option<FieldScore>,
+    /// What a Zone Battle craft ended on, `Some` on every row of one: the table then reads
+    /// `ZONE` and `PERFECT` where a race reads the time ([`hd`]).
+    pub zone: Option<FieldZone>,
+}
+
+/// A Zone Battle craft's zone, in tenths as the table prints it (`%.1f`), and the perfect
+/// zones it scored.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FieldZone {
+    pub tenths: u32,
+    pub perfect: u16,
 }
 
 /// An Eliminator craft's points and the two counts the headline reads
@@ -353,6 +364,12 @@ pub struct FieldResults {
 }
 
 impl FieldResults {
+    /// Whether this is a Zone Battle's table: every row carries a zone.
+    #[must_use]
+    pub fn zone_battle(&self) -> bool {
+        !self.rows.is_empty() && self.rows.iter().all(|row| row.zone.is_some())
+    }
+
     /// Whether this is a points table: every row carries a score.
     #[must_use]
     pub fn scored(&self) -> bool {

@@ -301,7 +301,9 @@ impl EndRaceRuntime {
         feed.revision = revision;
         match &mut self.results {
             ResultsModel::Hd(results) => {
-                results.rows = crate::results_tables::field_rows(Some(board), &feed.roster);
+                let mut rows = crate::results_tables::field_rows(Some(board), &feed.roster);
+                crate::results_tables::keep_zones(&mut rows, &results.rows);
+                results.rows = rows;
             }
             ResultsModel::PulsePeople(results) => {
                 if let Some(people) = crate::results_tables::people_rows(Some(board), &feed.roster)
@@ -687,19 +689,20 @@ pub(crate) fn headline(mode: oag_race::Mode, place: Option<u8>) -> Headline {
         // `docs/ghidra/functions/psp-pulse-usa/endrace-screens.md`'s
         // `lapTerm`/`difficultyMult` grouping names `Race,Tournament,Head2Head`
         // outright.
-        oag_race::Mode::SingleRace | oag_race::Mode::Tournament | oag_race::Mode::Head2Head => {
-            match place {
-                Some(place) => Headline::Position(place),
-                None => Headline::NoPosition,
-            }
-        }
+        // A Zone Battle's place is its zone standing, which the original's board heads
+        // (`data/reference/hd-zone-battle/19-final-standings.png`, "8TH PLACE").
+        oag_race::Mode::SingleRace
+        | oag_race::Mode::Tournament
+        | oag_race::Mode::Head2Head
+        | oag_race::Mode::ZoneBattle => match place {
+            Some(place) => Headline::Position(place),
+            None => Headline::NoPosition,
+        },
         // Pulse's `Zone`/`Eliminator` never ask for this: each has a table of its
         // own with its own `Line1` (`ZoneResults`, `EliminationResults`). What
         // reaches here is HD's field grid, whose own populate for those modes is
         // not read - see `oag_ui_screens::endrace::Headline::Unresolved`'s own doc.
-        oag_race::Mode::Zone | oag_race::Mode::Eliminator | oag_race::Mode::ZoneBattle => {
-            Headline::Unresolved
-        }
+        oag_race::Mode::Zone | oag_race::Mode::Eliminator => Headline::Unresolved,
         // HD's results grid writes `ER_ZDETONATOR_COM` into `Line1` for mode `0xe`
         // (`docs/ghidra/functions/ps3-hdfury-eu/endrace-results-grid.md`); the rows beneath
         // it are `FieldResults::detonator` (`crate::results_tables::detonator_results`).
@@ -1008,6 +1011,10 @@ mod tests {
             Headline::Detonator
         );
         assert_eq!(headline(oag_race::Mode::Zone, None), Headline::Unresolved);
+        assert_eq!(
+            headline(oag_race::Mode::ZoneBattle, Some(8)),
+            Headline::Position(8)
+        );
     }
 
     /// A campaign medal picks its own trophy; no cell, or no medal, picks

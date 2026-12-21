@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd, 2048, omega]
 updated: 2026-12-21
-summary: "Zone Battle races on HD, Omega and 2048 with Zone's stage render and ZONE TARGET row; open: AI spends, glow gain, hull look, end board"
+summary: "Zone Battle races on HD, Omega and 2048 with its bar effects and end board; open: AI spends, effect colours, hull and shield materials"
 size: L (60)
 difficulty: medium (60)
 ---
@@ -32,18 +32,14 @@ and the Racebox `ZONE TARGET` row.
 - the BOOST/ABSORB bar's fill shape and the board's per-row bars.
 
 **Not drawn or not wired, seen against `data/reference/hd-zone-battle/`:**
-- The full bar's glow (frame 06) is drawn (`AttackBarFullEffect`, `docs/formats/hd-hud.md`,
-  Zone Battle) but blue and dimmer than the original's overbright white: the gain (an HDR
-  scale, a bloom on the HUD, or the `AttackBarFullEffectRays` child, nested in the widget and
-  not parsed) is unread.
+- The HUD effects' material law (`nitrogauge_new`: `Colour`, `time`): the BOOST effect is cyan
+  and the ABSORB effect green in the frames, ours white; the full bar is flatter than frame 06
+  ([hd-hud.md](../../docs/formats/hd-hud.md#zone-battle)).
 - The Zone Battle hull look: the emissive outline craft of frames 04 to 09
   (`nitro_emissive_outlines`, unread). Ours flies the team's ordinary hull.
 - ABSORB's hex shield material (`zonebattle_shield`, frame 11): ours shows the ordinary shield.
-- The HUD's four `<ImageModel>` effects (`zone_battle_hud_*.vex`: the trigger hex, the
-  full-bar rays) and the `AttackBar*End` caps.
-- The end-of-race board's ZONE and PERFECT columns (frame 19): the board takes the zone
-  standings' places, but its columns are the ordinary race's.
-- Touch controls carry no BOOST or ABSORB button.
+- The end board's team badges.
+- Whether the original feeds `HUD_time_diff.xml` in this mode: ours draws it at a lap line.
 - 2048's Zone pad and Turbo posts (`ZONE_Pads`, `ZONE_Land`) are gated on `Mode::Zone` in
   `load/audio.rs`; whether mode 13 posts them on 2048 is unread.
 - The HD gantry boards for Zone Battle: `hd-gantry-zone-battle-detonator-boards-are-not-wired.md`.
@@ -69,8 +65,7 @@ its pool slot about 1 s.
 1. **AI bar lane (opus).** The original's `AttackPercentage`/`AbsorbPercentage`/
    `UseBarMinPercentage` and HD's `aiduelstats.xml` replace the full-bar rule in
    `RaceSim::advance_zone_battle` (entry points on the evidence page).
-2. **Look lane.** The glow's gain and the other HUD `<ImageModel>`s (rays, trigger hex, boost
-   icon) on the same drawer; then the hull and the shield material.
-3. **End board.** ZONE and PERFECT columns off `ZoneBattle::racers`.
-4. **Capture (cheap).** A shielded pass through a barrier (absorb, then drive into
+2. **Material lane.** Read the fragment programs of `nitrogauge_new`, `nitro_emissive_outlines`
+   and `zonebattle_shield` (`scripts/ps3-microcode.py`) and draw them.
+3. **Capture (cheap).** A shielded pass through a barrier (absorb, then drive into
    one within 5 s).

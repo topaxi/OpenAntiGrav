@@ -11,8 +11,8 @@
 
 use oag_raceplay::scoreboard::Board;
 use oag_ui_screens::endrace::{
-    DetonatorResults, FieldRow, FieldScore, Headline, LapSplit, PeopleResults, PersonName,
-    PersonRow, Results, ScoreRecord,
+    DetonatorResults, FieldRow, FieldScore, FieldZone, Headline, LapSplit, PeopleResults,
+    PersonName, PersonRow, Results, ScoreRecord,
 };
 
 /// A Detonator run's rows off the race's own state, `None` where the race has no Detonator field.
@@ -67,10 +67,37 @@ pub fn field_rows(board: Option<&Board>, roster: &[String]) -> Vec<FieldRow> {
                         kills: score.kills,
                         deaths: score.deaths,
                     }),
+                    zone: None,
                 })
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// Gives each row of a Zone Battle its zone and perfect zones off the rules' racers, in the
+/// board's order (the order [`field_rows`] built `rows` in). Off the mode, nothing changes.
+pub fn fill_zones(rows: &mut [FieldRow], board: Option<&Board>, sim: &oag_raceplay::RaceSim) {
+    let (Some(board), Some(field)) = (board, sim.zone_battle()) else {
+        return;
+    };
+    for (shown, entry) in rows.iter_mut().zip(&board.rows) {
+        let racer = &field.rules.racers[usize::from(entry.slot)];
+        shown.zone = Some(FieldZone {
+            tenths: (racer.zone.max(0.0) * 10.0).round() as u32,
+            perfect: racer.perfect_zones,
+        });
+    }
+}
+
+/// Carries each craft's zones over a rebuilt table: a Zone Battle's are final at its finish,
+/// and the board a rebuild reads holds none. A craft is its team, seat and highlight.
+pub fn keep_zones(rows: &mut [FieldRow], old: &[FieldRow]) {
+    for row in rows {
+        row.zone = old
+            .iter()
+            .find(|was| (&was.team, was.seat, was.player) == (&row.team, row.seat, row.player))
+            .and_then(|was| was.zone);
+    }
 }
 
 /// A grid's team ids (`SimRace::slot_teams`) as `title`'s string table keys them.
@@ -349,5 +376,29 @@ mod tests {
     #[test]
     fn field_rows_is_empty_rather_than_panicking_with_no_board() {
         assert!(field_rows(None, &[]).is_empty());
+    }
+
+    /// A rebuilt board keeps the zones the table already showed, craft for craft.
+    #[test]
+    fn a_rebuilt_table_keeps_each_crafts_zones() {
+        let roster: Vec<String> = (0..8).map(|slot| format!("team{slot}")).collect();
+        let mut old = field_rows(Some(&two_people()), &roster);
+        for (index, row) in old.iter_mut().enumerate() {
+            row.zone = Some(FieldZone {
+                tenths: 100 + index as u32,
+                perfect: 3,
+            });
+        }
+        let mut rebuilt = field_rows(Some(&two_people()), &roster);
+        keep_zones(&mut rebuilt, &old);
+        assert_eq!(rebuilt, old);
+    }
+
+    /// Source-level: the session builds the table's zones and the board's rebuild keeps them,
+    /// both on the far side of a window no unit test drives.
+    #[test]
+    fn a_zone_battles_table_is_filled_and_kept() {
+        assert!(include_str!("app/session/endrace.rs").contains("fill_zones("));
+        assert!(include_str!("app/race_stage/endrace.rs").contains("keep_zones("));
     }
 }

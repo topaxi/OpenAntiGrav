@@ -488,3 +488,39 @@ is three medal tiers or one target per rung", and the per-record rung byte) are 
 Eliminator or NitroBattle cell's medal is its place against the rung's authored `1`/`2`/`3`,
 the `NitroElim*` triple is the race-end score target (`cell+0xd4 + 4 * rung`), and the record
 byte the migration above writes is `SkillLevel` in `<Save Achieved Time SkillLevel Medal>`.
+
+## Fury's grid gate (2026-12-21)
+
+The rows `DATA06.PSARC` authors for the sixteen grids, read through
+`oag_tables::race_campaign` (Omega's copies gate the same way, see below).
+Confidence 95 as disc data.
+
+| Grids | `Locked` | `<Unlock Grid>` | `RequiredPoints` |
+| --- | --- | --- | --- |
+| `grid0` | false | none | 10 |
+| `grid1`..`grid7` | true | the previous grid | 13, 16, 19, 22, 25, 30, 40 |
+| `grid8` | **false** | the literal `None` | 12 |
+| `grid9`..`grid15` | true | the previous grid | 15, 18, 20, 25, 27, 30, 32 |
+
+So `grid8` is open on a fresh profile by its own `Locked="false"`, and `grid9` on
+wait for the grid before them. The literal `None` names no grid; it is harmless
+because `grid8` is not locked, and nothing special-cases it.
+
+The predicate this engine applies to these rows (`grid_points_met`) was
+recovered from Pulse PSP (`Unlock_GridPointsMet`,
+`docs/ghidra/functions/psp-pulse-usa/race-campaign.md`). **HD's own `Grid
+Selection` confirm gate has not been read**: the law is inherited from PSP, with
+no HD confidence.
+
+`Grid Selection` lists one campaign's eight grids, so a tile's index is relative
+to that campaign: `Fury`'s tile 1 is `grid9`. A gate that reads the tile index as
+an index into all sixteen opens `Fury`'s tiles on `HD`'s medals and ignores
+`Fury`'s own. `crates/game/tests/campaign_cursor_ground_truth/fury_grid.rs` pins
+both directions.
+
+**Omega: ported.** The same campaign screens and the same law run on its own
+copies of the grids, with its own two tests in that file.
+
+**2048: checked, differs.** Its season map opens events through
+`boot::tiers2048` by grid name, never by a tile index within a campaign, so this
+mistake has no equivalent there.

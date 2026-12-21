@@ -398,10 +398,11 @@ impl Session {
                 stage.race.core.run_stats(),
             ))
         } else if is_hd {
-            let rows = crate::results_tables::field_rows(
+            let mut rows = crate::results_tables::field_rows(
                 board.as_ref(),
                 &crate::results_tables::team_keys(title_ref, stage.race.core.slot_teams()),
             );
+            crate::results_tables::fill_zones(&mut rows, board.as_ref(), &stage.race.core.sim);
             let detonator = (mode == oag_race::Mode::Detonator && !split)
                 .then(|| {
                     crate::results_tables::detonator_results(&stage.race.core.sim, board.as_ref())

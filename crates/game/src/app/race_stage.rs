@@ -920,18 +920,16 @@ impl RaceStage {
                 }
             });
             // The HUD's models: Detonator's medal (the best the score has reached) and Zone
-            // Battle's full-bar glow, each in its widget's rectangle, where the HUD's safe area
+            // Battle's bar effects, each in its widget's rectangle, where the HUD's safe area
             // puts it. One view only: a split screen runs neither mode.
             if let Some(medals) = &mut self.medals {
                 let shown = self.race.hud_models_shown();
-                let seconds = self.race.clock_seconds();
                 medals.draw(
                     gpu.device(),
                     gpu.queue(),
                     encoder,
                     view,
                     &shown,
-                    seconds,
                     hud.space(),
                     &|rect| hud.place_rect(rect),
                     viewport,

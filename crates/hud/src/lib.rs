@@ -359,6 +359,8 @@ impl Layout {
                 if let Some(model) = self.image_model_from(child, offset_x, offset_y) {
                     self.image_models.push(model);
                 }
+                // `Duel_HUD_AttackBar.xml` nests each effect's rays inside it.
+                self.collect(child, x, y, orthographic, origin);
                 continue;
             }
 
@@ -544,6 +546,7 @@ impl Layout {
             additive: node
                 .value("BlendMode")
                 .is_some_and(|mode| mode.eq_ignore_ascii_case("add")),
+            flip: node.flag("HorizonalFlip").unwrap_or(false),
         })
     }
 

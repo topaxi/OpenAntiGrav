@@ -629,6 +629,9 @@ pub struct RaceSim {
     /// Each craft's engine thrust this tick, Zone Battle's passive gate
     /// (`oag_race::zone_battle::THRUST_GATE`). Per-tick output, cleared as it is read.
     pub(super) engine_thrust: [f32; oag_gameplay::MAX_SHIPS],
+    /// The tick of each craft's last Zone Battle boost and absorb
+    /// ([`crate::zone_battle::Spend`]), for the HUD's effects. Never read by the simulation.
+    pub(super) zone_spends: [[Option<u64>; 2]; oag_gameplay::MAX_SHIPS],
     /// What Detonator's last tick did (mines and bombs set off, volleys, rounds on walls), for
     /// the effects and sounds. Output, never read back by the simulation.
     pub(super) detonator_events: Vec<oag_weapons::detonator::Event>,

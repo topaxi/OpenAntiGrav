@@ -48,7 +48,8 @@ impl Grid {
 /// selected on screen," which needs a caller's own UI state this pure
 /// function has no way to receive. No `<Unlock Grid="...">` row on any of
 /// the sixteen shipped grid files authors that value (every one from
-/// `grid1` on names the grid immediately before it), so nothing in this
+/// `grid1` on names the grid immediately before it, except HD's `grid8`,
+/// which names the literal `None` and is not locked), so nothing in this
 /// engine has needed to resolve it yet; a caller that does should read
 /// `docs/ghidra/functions/psp-pulse-usa/race-campaign.md`'s own reading of
 /// `Unlock_GridName` (`0x0888ef1c`) before adding it. Confidence 88 on the
