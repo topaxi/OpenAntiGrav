@@ -35,7 +35,7 @@ use super::*;
 use crate::extensions::PortalRequest;
 
 /// The texture's size, whatever the window's: a portal is a small part of the picture.
-const SIZE: (u32, u32) = (960, 540);
+pub(super) const SIZE: (u32, u32) = (960, 540);
 
 /// A view of the frame: the slot it follows and its rectangle.
 pub(super) type SeatView = (usize, (f32, f32, f32, f32));
@@ -235,6 +235,12 @@ impl Scene {
             ..*settings
         };
         let rect = (0.0, 0.0, SIZE.0 as f32, SIZE.1 as f32);
+        let plan = self.plan_view(
+            race,
+            rect,
+            &pass_settings,
+            oag_display::display::MotionBlur::Off,
+        );
         let (view_pass, handles) = self.prepare_view(
             &uploads,
             &mut encoder,
@@ -243,13 +249,16 @@ impl Scene {
                 timestamps: None,
             },
             race,
-            rect,
+            &plan,
             &pass_settings,
         );
         let view_pass = view_pass.without_view_surfaces();
-        self.recorder()
-            .into_attachments(&target.attachments)
-            .record(&view_pass, &handles, &mut encoder);
+        if plan.runs(super::frame_plan::PassKind::View) {
+            self.recorder()
+                .into_attachments(&target.attachments)
+                .record(&view_pass, &handles, &mut encoder);
+        }
+        plan.finish();
         drop(view_pass);
         race.set_portal_camera(None);
         self.layer.set(layer);

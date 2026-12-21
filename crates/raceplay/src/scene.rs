@@ -21,6 +21,7 @@ mod detonator_look;
 mod draw_ids;
 pub(crate) mod early;
 mod frame;
+mod frame_plan;
 mod ghost;
 mod hd_chain;
 mod lens_flare;
