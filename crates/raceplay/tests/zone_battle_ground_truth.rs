@@ -261,12 +261,27 @@ fn check_target_count_down(loaded: &race::Loaded) {
     assert_eq!(field(&race).rules.target, 29, "30 -> 29 at 245 s");
 }
 
+/// Both Light Barrier models load off the disc, and a dropped barrier is drawn at its pose.
+fn check_barrier_models(loaded: &race::Loaded) {
+    let models = &loaded.bomb_blast_models.light_barrier;
+    assert!(models.barrier.is_some(), "lightbarrier_new.vex");
+    assert!(models.shockwave.is_some(), "lightbarrier_new_shockwave.vex");
+    let mut race = start(loaded);
+    past_the_grid(&mut race);
+    assert_eq!(race.light_barrier_matrices().0.len(), 0);
+    set_bar(&mut race, 0, 1.0);
+    race.tick(&press(oag_gameplay::input::Button::Triangle));
+    let (standing, blasting) = race.light_barrier_matrices();
+    assert_eq!((standing.len(), blasting.len()), (1, 0));
+}
+
 #[test]
 #[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
 fn hd_zone_battle_rules_on_the_disc() {
     let Some(loaded) = load(None) else {
         return;
     };
+    check_barrier_models(&loaded);
     check_the_load(&start(&loaded));
     check_fixed_damage(&start(&loaded));
     check_engine_target(&loaded);

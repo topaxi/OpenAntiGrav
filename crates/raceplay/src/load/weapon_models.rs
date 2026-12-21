@@ -391,6 +391,7 @@ pub(super) fn load_bodies(
                     mag_floor: [None, None],
                     hd: [None, None, None, None, None, None],
                     detonator: crate::detonator_models::DetonatorModels::default(),
+                    light_barrier: crate::light_barrier_models::LightBarrierModels::default(),
                 }
             });
     // HD's blast set rides the same container - `BombBlastModels::hd`.

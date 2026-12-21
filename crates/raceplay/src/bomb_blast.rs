@@ -235,6 +235,9 @@ pub struct BombBlastModels {
     /// Detonator's own object parts, riding this container for the same reason. Drawn by
     /// [`super::detonator_models`].
     pub detonator: super::detonator_models::DetonatorModels,
+    /// Zone Battle's Light Barrier models, riding this container for the same reason. Drawn by
+    /// [`super::light_barrier_models`].
+    pub light_barrier: super::light_barrier_models::LightBarrierModels,
 }
 
 /// The drawable pools [`Scene`] builds from a [`BombBlastModels`].
@@ -254,6 +257,8 @@ pub(crate) struct BombBlastDrawables {
     pub(crate) hd: HdDrawables,
     /// Detonator's object parts, see [`BombBlastModels::detonator`].
     pub(crate) detonator: super::detonator_models::DetonatorDrawables,
+    /// Zone Battle's Light Barriers, see [`BombBlastModels::light_barrier`].
+    pub(crate) light_barrier: super::light_barrier_models::LightBarrierDrawables,
 }
 
 /// [`BombBlastDrawables::hd`]'s pools.
@@ -279,9 +284,13 @@ impl BombBlastDrawables {
     pub(crate) fn build(
         models: BombBlastModels,
         mut build_one: impl FnMut(Option<Model>) -> Result<Vec<Drawable>>,
-        build_sized: impl FnMut(Option<Model>, usize) -> Result<Vec<Drawable>>,
+        mut build_sized: impl FnMut(Option<Model>, usize) -> Result<Vec<Drawable>>,
     ) -> Result<Self> {
         Ok(Self {
+            light_barrier: super::light_barrier_models::LightBarrierDrawables::build(
+                models.light_barrier,
+                &mut build_sized,
+            )?,
             detonator: super::detonator_models::DetonatorDrawables::build(
                 models.detonator,
                 build_sized,

@@ -232,6 +232,27 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
             &mut report,
         );
     }
+    if let Some(zone_battle) = craft_title
+        .race
+        .zone_battle
+        .filter(|_| options.mode == Mode::ZoneBattle)
+    {
+        let [barrier, shockwave] = zone_battle.barrier_models;
+        let mut part = |entry, what| {
+            weapon_models::load_optional(
+                craft_of(&mut craft, &mut archives),
+                Some(entry),
+                what,
+                false,
+                store,
+                &mut report,
+            )
+        };
+        bomb_blast_models.light_barrier = crate::light_barrier_models::LightBarrierModels {
+            barrier: part(barrier, "a Light Barrier (none is drawn)"),
+            shockwave: part(shockwave, "a Light Barrier's shockwave (none is drawn)"),
+        };
+    }
     let hides_circuit_pads = replaces_circuit_pads && bomb_blast_models.detonator.pad.is_some();
     // The cockpit half of the shield, on the same terms and for the same
     // reason: not per team, not per track, one entry for every craft in the

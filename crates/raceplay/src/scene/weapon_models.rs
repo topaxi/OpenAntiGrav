@@ -277,7 +277,8 @@ impl super::Scene {
 impl super::Scene {
     /// Writes Detonator's own object parts: each laid mine's and bomb's other parts take the
     /// matrix the part in the Mine's and the Bomb's own pool took, and every pad carries its
-    /// model at the pad's own transform ([`crate::detonator_models`]).
+    /// model at the pad's own transform ([`crate::detonator_models`]). Zone Battle's Light
+    /// Barriers ride the same pass ([`crate::light_barrier_models`]).
     fn write_detonator_parts(
         &self,
         (race, mines, bombs): (&Race, &[Mat4], &[Mat4]),
@@ -295,6 +296,9 @@ impl super::Scene {
         // A round or a flash has no pose to blur against: drawn without a previous one.
         let none: Vec<Mat4> = Vec::new();
         let rings = race.mine_visualiser_matrices(race.view.camera_position(&race.core));
+        // A barrier stands still, so its previous pose is its own; a shockwave takes none.
+        let barriers = &self.bomb_blast.light_barrier;
+        let (standing, blasting) = race.light_barrier_matrices();
         for (pool, matrices, previous) in [
             (&parts.mine_spikes, mines, &prev.mine_spikes),
             (&parts.mine_visualiser, &rings[..], &none),
@@ -303,6 +307,8 @@ impl super::Scene {
             (&parts.cannon_bolt, &rounds[..], &none),
             (&parts.muzzle_flash, &flashes[..], &none),
             (&parts.pad, &parts.pads[..], &parts.pads),
+            (&barriers.barrier, &standing[..], &standing),
+            (&barriers.shockwave, &blasting[..], &none),
         ] {
             write_one_kind(
                 pool,
