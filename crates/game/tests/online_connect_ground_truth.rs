@@ -254,7 +254,7 @@ fn a_room_is_joined_from_the_menus_and_raced() {
          until screen=page page=online within 3000; select online_join; press cross; \
          until screen=picker within 600; ticks 60; press cross; until screen=join within 600; \
          press down; select seat(0) within 3000; press cross; until stage=race within 6000; \
-         until sim_tick=600 background_reads=idle within 6000; screenshot {shot}; quit",
+         until sim_tick>=600 background_reads=idle within 6000; screenshot {shot}; quit",
         shot = lab.dir.join("guest-race.png").display(),
     );
     walk(&lab, &root, "guest", "race", &lab.addr, &script);

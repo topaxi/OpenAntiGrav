@@ -245,6 +245,7 @@ impl Online {
         if checking {
             self.withdrawn = true;
         } else if let Some(lobby) = &mut self.lobby {
+            self.leaving = lobby.room.as_ref().map(|room| room.id);
             lobby.leave();
         }
         self.hosting = None;
@@ -319,13 +320,15 @@ impl Online {
             return;
         };
         let orphaned = lobby.room.as_ref().is_some_and(|room| {
-            room.player_hosted
+            self.leaving != Some(room.id)
+                && room.player_hosted
                 && room
                     .members
                     .first()
                     .is_some_and(|m| m.owner && Some(&m.name) == lobby.name.as_ref())
         });
         if orphaned {
+            self.leaving = lobby.room.as_ref().map(|room| room.id);
             lobby.leave();
             lobby.room = None;
             self.withdrawn = false;

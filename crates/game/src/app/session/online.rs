@@ -96,6 +96,9 @@ pub(crate) struct Online {
     /// An offer to host was backed out of while the lobby was still checking the port: the
     /// room it may yet make is left, and its refusal is not said.
     withdrawn: bool,
+    /// The id of a room a `Leave` has been sent for. The lobby answers a round trip later, and
+    /// until then the client still reads itself in the room: it must not leave it twice.
+    leaving: Option<u32>,
     /// A hosting offer's second try, over the lobby's other address family.
     families: host::Families,
     /// How the lobby is dialled, which is also the way to a host behind a router.
