@@ -237,8 +237,9 @@ impl Launcher {
     }
 
     pub(super) fn follow_clock(&mut self) {
+        let title = self.headline();
         if let Some(cards) = &mut self.cards {
-            cards.clock.follow(cards.focus, &cards.shown);
+            cards.clock.follow(cards.focus, title, &cards.shown);
         }
     }
 
@@ -830,7 +831,7 @@ fn variant_key(rows: &[Candidate], variant: &Variant) -> String {
 /// The variant of `card` that `remembered` names. Before the pictures are read a
 /// remembered one still finds its pressing, so confirming early boots it. With
 /// nothing remembered, the first with a picture.
-fn shown_index(rows: &[Candidate], card: &Card, remembered: Option<&String>) -> usize {
+pub(super) fn shown_index(rows: &[Candidate], card: &Card, remembered: Option<&String>) -> usize {
     if let Some(wanted) = remembered {
         if let Some(at) = card
             .variants

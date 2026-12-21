@@ -114,6 +114,8 @@ pub struct CardView {
     /// Whether the focus can be on it: false is a card that cannot open.
     pub selectable: bool,
     pub picture: Picture,
+    /// The picture of the image last shown, on the card that changed it last.
+    pub before: Option<Picture>,
     /// The `IN STEAM` badge's text when the title is in the library.
     pub in_steam: Option<String>,
 }
@@ -133,8 +135,15 @@ pub struct View {
     pub focus: usize,
     /// The focused card before this one, for a transition.
     pub previous: usize,
-    /// Seconds since the focus or a card's variant last changed, counted in ticks.
+    /// Seconds since the focus last changed, counted in ticks.
     pub seconds: f32,
+    /// Seconds since a card last changed its image: [`CardView::before`] fades out by it.
+    pub image_seconds: f32,
+    /// The focused title (the add button's label while that holds the cursor), what it read
+    /// before, and the seconds since it changed.
+    pub title: String,
+    pub title_before: String,
+    pub title_seconds: f32,
     /// The add button holds the keys' cursor, so no card is focused.
     pub add_focused: bool,
     /// `OPENANTIGRAV`.
@@ -215,23 +224,45 @@ pub(super) struct Clock {
     focus: usize,
     previous: usize,
     shown: BTreeMap<String, String>,
+    /// The card that changed its image last, with the image's key before, and when.
+    image_before: Option<(String, Option<String>)>,
+    image_changed: u64,
+    title: String,
+    title_before: String,
+    title_changed: u64,
 }
 
 impl Clock {
+    fn since(&self, tick: u64) -> f32 {
+        (self.tick - tick) as f32 / 60.0
+    }
+
     pub(super) fn step(&mut self) {
         self.tick += 1;
     }
 
-    /// Restarts [`View::seconds`] when the focus or a shown variant is not what it was.
-    pub(super) fn follow(&mut self, focus: usize, shown: &BTreeMap<String, String>) {
+    /// Restarts the clock of whatever is not what it was: the focus, the title, a shown image.
+    pub(super) fn follow(&mut self, focus: usize, title: String, shown: &BTreeMap<String, String>) {
         if focus != self.focus {
             self.previous = self.focus;
             self.focus = focus;
             self.changed = self.tick;
         }
+        if title != self.title {
+            let before = std::mem::replace(&mut self.title, title);
+            // The first title was not another one before.
+            self.title_before = if before.is_empty() {
+                self.title.clone()
+            } else {
+                before
+            };
+            self.title_changed = self.tick;
+        }
         if *shown != self.shown {
+            let changed = shown.iter().find(|(k, v)| self.shown.get(*k) != Some(*v));
+            self.image_before = changed.map(|(k, _)| (k.clone(), self.shown.get(k).cloned()));
+            self.image_changed = self.tick;
             self.shown.clone_from(shown);
-            self.changed = self.tick;
         }
     }
 }
@@ -290,7 +321,11 @@ impl Launcher {
             cards,
             focus: state.focus(),
             previous: state.clock.previous,
-            seconds: (state.clock.tick - state.clock.changed) as f32 / 60.0,
+            seconds: state.clock.since(state.clock.changed),
+            image_seconds: state.clock.since(state.clock.image_changed),
+            title: state.clock.title.clone(),
+            title_before: state.clock.title_before.clone(),
+            title_seconds: state.clock.since(state.clock.title_changed),
             add_focused: self.add_button_focused(),
             heading: "OPENANTIGRAV",
             choose: state.words.choose().to_string(),
@@ -306,19 +341,44 @@ impl Launcher {
         })
     }
 
-    fn card_view(&self, list: &[Card], card: &Card) -> CardView {
-        let at = self.shown_variant(card);
-        let variant = &card.variants[at];
+    /// What a prototype's title row says.
+    pub(super) fn headline(&self) -> String {
+        if self.add_button_focused() {
+            return self.add_button_label();
+        }
+        let list = self.card_list();
+        let focus = self.cards.as_ref().map_or(0, |cards| cards.focus());
+        list.get(focus).map_or_else(String::new, |card| {
+            self.row_title(&self.rows[card.variants[self.shown_variant(card)].row])
+        })
+    }
+
+    fn picture_of(&self, card: &Card, variant: usize) -> Picture {
+        let variant = &card.variants[variant];
         let row = &self.rows[variant.row];
         let art_read = self.cards.as_ref().is_some_and(|c| c.clock.art_read);
-        let picture = match &variant.picture {
+        match &variant.picture {
             Some(name) => Picture::Ready {
                 key: cards::picture_key(&row.source, name),
                 logo: cards::logo_key(&row.source, name),
             },
             None if row.is_playable() && !art_read => Picture::Reading,
             None => Picture::Missing,
-        };
+        }
+    }
+
+    fn card_view(&self, list: &[Card], card: &Card) -> CardView {
+        let at = self.shown_variant(card);
+        let variant = &card.variants[at];
+        let row = &self.rows[variant.row];
+        let before = self
+            .cards
+            .as_ref()
+            .and_then(|cards| cards.clock.image_before.as_ref())
+            .filter(|(key, _)| *key == card.key)
+            .map(|(_, image)| {
+                self.picture_of(card, cards::shown_index(&self.rows, card, image.as_ref()))
+            });
         CardView {
             title: self.row_title(row),
             image: row.serial.clone().unwrap_or_else(|| row.name.clone()),
@@ -328,7 +388,8 @@ impl Launcher {
             variant: at,
             variants: card.variants.len(),
             selectable: self.selectable_card(card),
-            picture,
+            picture: self.picture_of(card, at),
+            before,
             in_steam: self.steam_badge(row),
         }
     }

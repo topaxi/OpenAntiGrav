@@ -25,9 +25,11 @@ const SLICE: f32 = 33.0;
 /// The scale a closed stop's name is set at where it fits.
 const NAME: f32 = 1.125;
 /// The title's height, and that of the row it stands in.
-const TITLE: f32 = 33.0;
+const TITLE: f32 = 32.5;
 /// How long the focus takes from stop to stop, in seconds.
 const TRAVEL: f32 = 0.34;
+/// How long a card's picture takes to fade to its next image's.
+const FADE: f32 = 0.3;
 
 /// A stop's outline: its height as a share of the tallest, how far its foot stands above the
 /// lowest, and its corners `[top left, top right, bottom right, bottom left]` as shares of the
@@ -198,6 +200,7 @@ pub(super) fn draw(view: &View, layout: &Layout, sheet: &Sheet) -> Vec<Draw> {
             i,
             rect,
             i == view.focus && !view.add_focused,
+            (view.image_seconds / FADE).min(1.0),
         );
     }
     route(&mut ink, view, &stops, &levels);
@@ -268,20 +271,9 @@ fn header(ink: &mut Ink, view: &View, layout: &Layout) {
 }
 
 fn title(ink: &mut Ink, view: &View, levels: &Levels) {
-    let width = view.size.0 - 2.0 * MARGIN;
-    let text = match (&view.add, view.cards.get(view.focus)) {
-        (Some(add), _) if view.add_focused => add,
-        (_, Some(card)) => &card.title,
-        _ => return,
-    };
-    let high = face::height(text, width, TITLE);
-    let y = levels.title + (TITLE - high) / 2.0;
-    let grown = if view.add_focused || view.previous == view.focus {
-        1.0
-    } else {
-        0.25 + 0.75 * ease(view.seconds, TRAVEL)
-    };
-    face::set(ink, text, [MARGIN, y], high, INK, grown);
+    let room = [MARGIN, levels.title, view.size.0 - 2.0 * MARGIN, TITLE];
+    let turned = (view.title_seconds / TRAVEL).min(1.0);
+    face::turn(ink, &view.title_before, &view.title, room, INK, turned);
 }
 
 /// The corner radii of stop `i` on `rect`.
@@ -299,11 +291,10 @@ fn radii(i: usize, [_, _, w, h]: Rect) -> [f32; 4] {
     })
 }
 
-fn building(ink: &mut Ink, card: &CardView, i: usize, rect: Rect, focused: bool) {
+/// `faded` is how far the picture has come from [`CardView::before`].
+fn building(ink: &mut Ink, card: &CardView, i: usize, rect: Rect, focused: bool, faded: f32) {
     let [x, y, w, h] = rect;
-    if !(focused && matches!(card.picture, Picture::Ready { .. })) {
-        ink.fill(rect, INK);
-    }
+    ink.fill(rect, INK);
     if !card.selectable {
         ink.fill([x + 1.5, y + 1.5, w - 3.0, h - 3.0], PAPER);
         let (cx, cy, arm) = (x + w / 2.0, y + h / 2.0, w * 0.22);
@@ -312,7 +303,32 @@ fn building(ink: &mut Ink, card: &CardView, i: usize, rect: Rect, focused: bool)
         }
         return;
     }
-    let picture = match &card.picture {
+    match card.before.as_ref().filter(|_| faded < 1.0) {
+        Some(before) if focused => {
+            facade(ink, before, i, rect, focused, 1.0);
+            facade(ink, &card.picture, i, rect, focused, faded);
+        }
+        // Two masks of ink on one tint: each takes its share.
+        Some(before) => {
+            facade(ink, before, i, rect, focused, 1.0 - faded);
+            facade(ink, &card.picture, i, rect, focused, faded);
+        }
+        None => facade(ink, &card.picture, i, rect, focused, 1.0),
+    }
+    for (corner, radius) in Corner::ALL.into_iter().zip(radii(i, rect)) {
+        // Tighter as the building opens, so the picture keeps the lettering in its corners.
+        let radius = radius.min(mix(66.0, 44.0, ((w - 66.0) / 120.0).clamp(0.0, 1.0)));
+        if radius > 0.5 {
+            ink.round(rect, corner, [radius; 2], PAPER);
+        }
+    }
+}
+
+/// One picture on a building's front, `alpha` of it: in full colour on the focused stop.
+fn facade(ink: &mut Ink, picture: &Picture, i: usize, rect: Rect, focused: bool, alpha: f32) {
+    let [x, y, w, h] = rect;
+    let faint = |[r, g, b, a]: Rgba| [r, g, b, a * alpha];
+    let picture = match picture {
         Picture::Ready { key, logo } => ink.sheet.get(key).map(|p| (p, key, logo)),
         _ => None,
     };
@@ -321,7 +337,7 @@ fn building(ink: &mut Ink, card: &CardView, i: usize, rect: Rect, focused: bool)
             ink.out.push(Draw::Sprite {
                 rect,
                 uv: shapes::cover_uv(placed, rect),
-                color: [1.0; 4],
+                color: faint([1.0; 4]),
             });
             if let Some(logo) = ink.sheet.get(logo) {
                 let wide = w * super::cards::LOGO_WIDTH;
@@ -334,18 +350,18 @@ fn building(ink: &mut Ink, card: &CardView, i: usize, rect: Rect, focused: bool)
                         high,
                     ],
                     uv: kit::whole_uv(logo),
-                    color: [1.0; 4],
+                    color: faint([1.0; 4]),
                 });
             }
         } else if let Some(mask) = ink.sheet.get(&luma_key(key)) {
             ink.out.push(Draw::Sprite {
                 rect,
                 uv: shapes::cover_uv(mask, rect),
-                color: tint(i),
+                color: faint(tint(i)),
             });
         }
     } else {
-        ink.fill(rect, if focused { INK } else { tint(i) });
+        ink.fill(rect, faint(if focused { INK } else { tint(i) }));
         let r = w.min(h) * 0.25;
         let centre = [x + w / 2.0, y + h / 2.0];
         let (disc, hole) = if focused {
@@ -353,16 +369,9 @@ fn building(ink: &mut Ink, card: &CardView, i: usize, rect: Rect, focused: bool)
         } else {
             (INK, tint(i))
         };
-        ink.disc(centre, r, disc);
-        ink.ring(centre, r * 0.52, hole);
-        ink.disc(centre, r * 0.12, hole);
-    }
-    for (corner, radius) in Corner::ALL.into_iter().zip(radii(i, rect)) {
-        // Tighter as the building opens, so the picture keeps the lettering in its corners.
-        let radius = radius.min(mix(66.0, 44.0, ((w - 66.0) / 120.0).clamp(0.0, 1.0)));
-        if radius > 0.5 {
-            ink.round(rect, corner, [radius; 2], PAPER);
-        }
+        ink.disc(centre, r, faint(disc));
+        ink.ring(centre, r * 0.52, faint(hole));
+        ink.disc(centre, r * 0.12, faint(hole));
     }
 }
 
