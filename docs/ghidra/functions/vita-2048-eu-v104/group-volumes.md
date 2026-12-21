@@ -59,6 +59,9 @@ family, 12 when `GameMode_IsHdLineage` (`0x81000930`, mode id below 0x17, the na
 otherwise (a 2048 campaign event). CrossPlay differs from RaceNormal only in `user4` (0.6
 against 0.55). Confidence 75.
 
+The same function also sets states 9 (`g_RaceMode` 2), 6, 5 and 7 (PostRace, PlayerDead,
+DisplayResults); the conditions of 6, 5 and 7 are not read.
+
 | State | music | user4 | user7 | user8 | user10 |
 | --- | --- | --- | --- | --- | --- |
 | Countdown | 0 | | 0.7 | 0.4 | |
@@ -77,8 +80,11 @@ law (`Law::Hd`) and the titles with no mix are unchanged: routing is off for the
 
 - Wired: PreRace, Countdown, RaceNormal, RaceNormalCrossPlay, RaceNormalZone, FrontEnd.
 - Not wired: RaceCriticalEnergy (`FUN_8115dc4c` sets it for player energy in `[10, 20)` outside
-  Zone), PostRace (`FUN_811cc2b8`, after the finish), PlayerDead and DisplayResults (their
-  setters unread), SplitScreen, DemoMode, UnlockScreen.
+  Zone), PostRace (`FUN_811cc2b8` after the finish, and `FUN_811743e4`), PlayerDead and
+  DisplayResults (`FUN_811743e4`, condition not read), SplitScreen, DemoMode, UnlockScreen.
+- The menus play the FrontEnd row: music 0.54 (was a fixed 0.44, +1.8 dB) and the front-end
+  bank's cues (byte 16, `user14`) 0.5, -6 dB. By the rows, not measured. The row's `user3` to
+  `user12` are 0, so a race-group cue posted on a menu is silent, as authored.
 - Chosen, not measured: the SFX slider stands for the original's SFX level, the speech slider
   scales `user1` and `user13`.
 
@@ -94,18 +100,21 @@ ship defaults are the player's defaults.
 | Family (single race) | before | after | change | row value |
 | --- | --- | --- | --- | --- |
 | music | -15.9 | -11.8 | +4.0 | 0.7, was a fixed 0.44 |
-| engine (`user7`) | -22.3 | -23.1 | -0.8 | 0.42 after 0.462 |
+| all of `user7` (engine, byte 9) | -22.3 | -23.1 | -0.8 | 0.42 after 0.462 |
 | environment (`user8`) | -28.2 | -36.1 | -7.9 | 0.4 |
 | ship idle and crowd (`user10`) | -23.6 | -32.6 | -9.1 | 0.35 |
 | speech (`user1`, whole run) | -13.7 | -13.7 | 0.0 | 1.0 |
-| contacts, pedal and landing (`user6`) | -20.6 | -24.3 | -3.8 | 0.3 after 0.462 on the gearbox shots |
+| all of `user6` | -20.6 | -24.3 | -3.8 | mixed, the two rows below |
+| collision cues alone (`user6`, about 0.5 s of sound) | -24.7 | -34.4 | -9.7 | 0.3 (-10.5 dB) |
+| pedal and landing shots (`user6`) | | | -3.7 | 0.3 after 0.462, by the rows |
 | weapons (`user3`) | -17.4 | -21.0 | -3.6 | 0.66 |
 | turbo and pads (`user4`) | -12.8 | -15.5 | -2.8 | 0.6; before alone hit the limiter (peak 1.31) |
 | whole mix | -13.0 | -11.1 | +1.9 | |
 
 In a Zone race the line at 64.5 s (the zone 5 milestone) goes from 1.9 dB under the engine,
 environment and idle bed to 4.3 dB over it, and the class line at 25 s from 2.4 dB under to
-3.5 dB over. The engine falls 5.2 dB, the ship idle row goes silent as authored.
+3.5 dB over. The byte 9 family falls 5.2 dB (some of its loud voices never carried the 0.462
+stand-in), the ship idle row goes silent as authored.
 
 ## Omega
 
