@@ -2,7 +2,7 @@
 
 ## Status
 
-**Proposed** (2026-12-21). It is accepted or rejected by the maintainer. It would amend, for step 5
+**Accepted** (2026-12-21, by the maintainer, with the four answers under "Settled on acceptance"). It amends, for step 5
 only, the rule that steps 5 to 8 wait for a second backend: the "Stop here" row of
 [ADR-0123](0123-the-engine-owns-what-is-drawn-and-wgpu-draws-it.md)'s step table and decision 4 of
 [ADR-0128](0128-adr-0123-steps-2b-3-and-4-and-model-held-materials-are-accepted.md). Both are
@@ -150,14 +150,19 @@ Sizes are the handover scale (S, M half a day, L a day), with a confidence. They
 - **Three 02.51 reads:** how `3D Power` scales A and B, the per-eye scene resolution, and the frame
   rate. They need a decrypted 02.51 ELF from the maintainer, since the project decrypts nothing
   ([legal.md](../../overview/legal.md#no-circumvention)).
-- **Default B:** 0.045 from the disc's development path (80), or 0.040 derived from the shipped
-  player-facing build (60).
-- **Default output mode.**
-- **HD without update 02.30.** `3D Mode` and `3D Power` are in that update's data, so a player with
-  the disc alone has neither row. The proposal is our own rows with `string_id`s there.
 - **Stereo with split screen.** HD's present loop takes split screen and stereo as separate
-  branches. The proposal is that the first lanes refuse the combination; the plan's list of views
-  does not forbid it later.
+  branches. The first lanes refuse the combination; the plan's list of views does not forbid it
+  later.
+
+## Settled on acceptance
+
+- **Default B is 0.045**, the value in the disc's data (80). The 0.040 derived from 02.51 grabs
+  (60) stays a check for lane 5d.
+- **The desktop default output mode is side-by-side** (ours, chosen). Frame-packed, top-bottom and
+  anaglyph are offered beside it.
+- **HD without update 02.30 gets our own `3D Mode` and `3D Power` rows**, with `string_id`s,
+  marked a departure as on the other titles.
+- **Step 5 starts without a second backend**; steps 6 to 8 stay gated on a named one.
 
 ## Alternatives considered
 

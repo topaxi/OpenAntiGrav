@@ -107,8 +107,8 @@ in their executables and front-end data.
 ## Next Steps
 
 Next: [ADR-0129](../../docs/architecture/adr/0129-adr-0123-step-5-the-frame-as-data-with-stereo-3d.md)
-(**Proposed**) puts the steps below into `FramePlan` lanes 5a to 5e; wait for the maintainer to
-accept or reject it.
+(**Accepted** 2026-12-21: B 0.045, side-by-side default, own rows on HD before 02.30) puts the
+steps below into `FramePlan` lanes 5a to 5e; 5a first.
 
 1. Multi-view camera plus anaglyph output, honouring constraints 1-4. About a
    day; testable on any screen.

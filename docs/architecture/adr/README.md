@@ -137,7 +137,7 @@ out to be wrong.
 | [0126](0126-oag-mesh-splits-into-a-data-crate-and-a-gpu-crate.md) | `oag-mesh` splits into a data crate and a GPU crate | **Accepted** (2026-12-20); resolves ADR-0123's open choice 2 early: `oag-mesh` links no wgpu, `oag-mesh-render` draws |
 | [0127](0127-adr-0123-step-2a-is-accepted.md) | ADR-0123 step 2a is accepted | **Accepted** (2026-12-20); `Material` and its lowering for the HD, Pulse and Pure loaders; steps 2b, 3 and 4 stay proposed |
 | [0128](0128-adr-0123-steps-2b-3-and-4-and-model-held-materials-are-accepted.md) | ADR-0123 steps 2b, 3 and 4, and a `Model` that holds `Material`s, are accepted | **Accepted** (2026-12-20); order 2b, 3, the `Model` step, 4; steps 5 to 8 stay unaccepted |
-| [0129](0129-adr-0123-step-5-the-frame-as-data-with-stereo-3d.md) | ADR-0123 step 5, the frame as data, with stereo 3D as its milestone | **Proposed** (2026-12-21); would accept step 5 without a second backend, with HD/Fury's stereo law; steps 6 to 8 stay gated |
+| [0129](0129-adr-0123-step-5-the-frame-as-data-with-stereo-3d.md) | ADR-0123 step 5, the frame as data, with stereo 3D as its milestone | **Accepted** (2026-12-21); step 5 without a second backend, with HD/Fury's stereo law; steps 6 to 8 stay gated |
 
 ## Format
 
