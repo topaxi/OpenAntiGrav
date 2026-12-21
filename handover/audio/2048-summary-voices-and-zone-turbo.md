@@ -21,7 +21,7 @@ reader plays the pickup lines (`oag_sound::sfx::Banks::load_streamed_speech`).
   `FUN_8117e2ca` (callers of `SpeechManager_Post`, `0x812678c0`), unread. `RACE_Perfect_lap` and
   `RACE_New_lap_record` stay behind the unread global on
   [hud-message-triggers.md](../../docs/ghidra/functions/vita-2048-eu-v104/hud-message-triggers.md).
-- **The speech queue** (`0x81267598`, priority 0/1) is not modelled: a line starts over one still sounding.
+- **The speech queue** is modelled for the countdown and Zone lines ([speech-queue.md](../../docs/ghidra/functions/vita-2048-eu-v104/speech-queue.md)); the pickup and summary lines still start over one sounding.
 - **The roll's `NGP_Turbo`** outside Zone matches the static read (one 4.46 s pair, not stopped).
   Reported 2026-12-18 as sounding too long and "a bit off"; nothing found statically. Next checks: how many
   `Cue::Turbo` one roll raises on 2048, the player branch's unread opcodes, then a capture of the original.

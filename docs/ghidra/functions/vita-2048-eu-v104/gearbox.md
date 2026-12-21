@@ -344,7 +344,7 @@ read, nothing heard or captured from a running 2048). Wired (`oag_2048::race::ZO
 - **The milestone line is one zone later than the class line** on the same table: `zone_5` sits at zone 6,
   `zone_40` at 41, so the two never share an update.
 - Chosen: the base-circuit bank also plays on a pack circuit (the original reads `DLC1/speech_zone.bnk`
-  there), and the original's speech queue is not modelled.
+  there). Both lines wait their turn in the speech queue ([speech-queue.md](speech-queue.md)).
 - The `zone_N` milestone lines are wired from the same bank at their `N + 1`
   (`oag_2048::race::ZONE_ANNOUNCER`, `a_2048_zone_milestone_posts_one_zone_late`).
 - Omega: **checked, applies, not wired**. Its executable holds `zone_5` through `zone_100`, `Z_C_Class`

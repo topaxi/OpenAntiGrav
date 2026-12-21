@@ -99,6 +99,7 @@ mod ranges;
 mod repeating;
 mod shots;
 mod slot_held;
+mod speech_queue;
 mod streamed;
 mod track;
 mod travel;
@@ -278,6 +279,8 @@ pub(super) struct SfxVoices {
     shots: Shots,
     /// The mods' own sounds that are held, as loops.
     mod_sounds: mod_sound::Voices,
+    /// 2048's one-line-at-a-time speech manager; unused on a title without one.
+    speech: speech_queue::Queue,
     rng: Rng,
 }
 
@@ -405,6 +408,7 @@ impl Audio {
                 contact_severity: Default::default(),
                 shots: std::mem::take(&mut parked.shots),
                 mod_sounds: mod_sound::Voices::default(),
+                speech: speech_queue::Queue::default(),
                 rng: Rng::new(SFX_SEED),
             }
         });
@@ -420,6 +424,7 @@ impl Audio {
             projectiles: &projectiles,
         };
         self.output.with_mixer(|mixer| {
+            voices.speech.tick(mixer);
             for event in cues {
                 let slot = usize::from(event.slot);
                 let event = CueEvent {
@@ -450,6 +455,19 @@ impl Audio {
                     &listener,
                     &craft,
                 ) {
+                    continue;
+                }
+                // The countdown is a speech line: it cuts the one playing.
+                if let Some(ttl) = banks.speech_queue
+                    && matches!(event.cue, Cue::Ready | Cue::Go)
+                {
+                    let player = slot == player_slot;
+                    if let (Some(line), _) =
+                        voices_of(event, player, internal_view, banks, &mut voices.rng)
+                    {
+                        let (bus, cut) = (event.cue.bus(), speech_queue::CUT);
+                        voices.speech.post(mixer, line, bus, cut, ttl);
+                    }
                     continue;
                 }
                 // A held cue is not a one-shot: `~ENGINE` here would start a second
@@ -542,7 +560,17 @@ impl Audio {
             // `Banks::pick`.
             for milestone in announcements {
                 if let Some(line) = announcer.line_voices(milestone, &mut voices.rng) {
-                    let _ = layers::start(mixer, &line, Bus::Speech, layers::Where::DRY);
+                    match banks.speech_queue {
+                        Some(ttl) => {
+                            let priority = speech_queue::ZONE_LINE;
+                            voices
+                                .speech
+                                .post(mixer, line, Bus::Speech, priority, ttl);
+                        }
+                        None => {
+                            let _ = layers::start(mixer, &line, Bus::Speech, layers::Where::DRY);
+                        }
+                    }
                     continue;
                 }
                 let Some((sound, looping)) = announcer.pick(milestone, &mut voices.rng) else {
@@ -575,8 +603,17 @@ impl Audio {
                 if let Some(tone) = tone {
                     let _ = layers::start(mixer, &tone, Bus::Sfx, layers::Where::DRY);
                 }
-                if let Some(line) = line {
-                    let _ = layers::start(mixer, &line, Bus::Speech, layers::Where::DRY);
+                match (line, banks.speech_queue) {
+                    (Some(line), Some(ttl)) => {
+                        let priority = speech_queue::ZONE_LINE;
+                        voices
+                            .speech
+                            .post(mixer, line, Bus::Speech, priority, ttl);
+                    }
+                    (Some(line), None) => {
+                        let _ = layers::start(mixer, &line, Bus::Speech, layers::Where::DRY);
+                    }
+                    (None, _) => {}
                 }
             }
 

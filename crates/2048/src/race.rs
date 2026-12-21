@@ -882,6 +882,8 @@ pub const STREAMED_SPEECH: &oag_title::StreamedSpeech = &oag_title::StreamedSpee
     bank: r"Data\audio\sound\Speech_NGP.bnk",
     streams: r"Data\audio\sound\streams\atrac",
     fallback_language: "english",
+    // 1.5 s and 5.0 s (`0x814c5ee4`).
+    queue_ticks: [90, 300],
     cues: &[
         ("PICKUP_ROCKETS", "NGP_PICKUP_Rockets"),
         ("PICKUP_MISSILE", "NGP_PICKUP_Missile"),
