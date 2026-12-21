@@ -120,6 +120,7 @@ as variable 0 as HD's `HudSight_UpdateTone` writes it (**inherited from HD**, th
 | --- | --- | --- |
 | a named mode (race box, free play) | `ready` the 0.87 s cue also named `rockets`, `HBEAT` the 0.94 s Eliminator call, `go` cue 24 | `ready` (cue 0 into `321_GO`: the 3.00 s pair at tick 91), `HBEAT` (the three beat groups from tick 91) and `go` (cue 3: the 5.14 s pair at tick 271), as timelines on the 240 Hz tick |
 | a campaign event (`load_event`) | `Go_NGP` bucket cue 44 (four 1.8 to 2.7 s clips), no `ready` | `321_NGP` as `ready` (three groups of centre voice plus a 90/270 pair at 125, 330, 535 ticks after the cue starts, tick 91) and `Go_NGP` as `go` (the pair 100 ticks after tick 271); no start beat |
+| a free-play Zone race | silent: `speech_zone_NGP.bnk` did not parse | `ready` (14 voices: two at tick 91, then three beat groups), `HBEAT` (12 voices) and `go` (6 voices at tick 271), from the Zone bank ("The Zone bank") |
 
 - **The event pair plays (2026-11-02, lane `event-countdown-2048`).** Both cues pan a pair to 90 and 270
   degrees. 90 is `a' = 180`, the first angle of the rear branch of `Scream_PanVolumePair`, which reads table entry 0
