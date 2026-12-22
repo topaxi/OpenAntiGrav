@@ -107,7 +107,7 @@ pub(crate) fn settings(owner: Title) -> RoomSettings {
 }
 
 /// The racer of `who`, on their own title's copy of the game.
-pub(crate) fn racer(who: usize, lab: &Lab, handoff: &Handoff, source: &str) -> Racer {
+fn racer(who: usize, lab: &Lab, handoff: &Handoff, source: &str) -> Racer {
     let mut racer = Racer::dial(who, lab, handoff);
     let source = source.to_string();
     racer.load = Arc::new(move |params| {

@@ -17,7 +17,7 @@ use web_time::Duration;
 
 use crate::crossplay_ground_truth::hosting;
 use crate::online::{Lab, Racer, step_racers};
-use crate::online_crossplay_ground_truth::{edition, lobby, racer, settings, sources};
+use crate::online_crossplay_ground_truth::{edition, lobby, settings, sources};
 use crate::tournament_ground_truth::{fly_lan, points, wait_for};
 
 type Title = &'static oag_title::Title;
@@ -72,11 +72,13 @@ fn fly_leg(
         .zip(&handoffs)
         .zip(&seen)
         .map(|((&(who, title), handoff), seen)| {
-            let mut racer = racer(who, lab, handoff, &sources[title].1);
-            let (load, seen) = (racer.load.clone(), seen.clone());
+            let mut racer = Racer::dial(who, lab, handoff);
+            let (source, seen) = (sources[title].1.clone(), seen.clone());
             racer.load = Arc::new(move |params| {
                 *seen.lock().expect("params") = Some(params.clone());
-                load(params)
+                oag_net::race::load(params, &source)
+                    .expect("a client loads")
+                    .0
             });
             racer
         })
