@@ -152,6 +152,8 @@ impl Session {
     /// [`Self::open_menus`] for a run that ended: one whose origin is the REPLAYS page lands on
     /// it, and one off the 2048 map on the map (ADR-0099, decision 1).
     pub(crate) fn open_menus_from(&mut self, origin: Option<Origin>) -> Result<()> {
+        // Every way out of a network race comes through here.
+        self.count_network_race();
         // Whatever opens the menus ends photo mode, so a race parked behind them is not held by it.
         self.leave_photo();
         self.stop_rumble();
