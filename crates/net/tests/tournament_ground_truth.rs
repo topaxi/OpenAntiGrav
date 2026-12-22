@@ -1,0 +1,219 @@
+//! A two-leg Tournament of two people and six of our AI on Wipeout HD/Fury, through a real
+//! lobby over real sockets, flown to its end: the server and both clients hold the same points
+//! after each leg and at the end, the second leg fields the first's teams on the grid the
+//! totals give (`docs/networking/tournament.md`).
+
+use std::sync::Arc;
+
+use oag_net::client::Phase;
+use oag_net::online::client::Handoff;
+use oag_net::online::race_proc::{Limits, ThreadRunner};
+use oag_net::online::rooms::Config as RoomsConfig;
+use oag_net::wire::RaceParams;
+use oag_net::wire::board::Board;
+use oag_net::wire::online::{Phase as RoomPhase, RoomSettings};
+use web_time::Duration;
+
+use crate::online::{Lab, Racer, config, step_racers};
+use crate::online_crossplay_ground_truth::edition;
+
+/// What one leg left on each end.
+struct Leg {
+    params: RaceParams,
+    server: Board,
+    clients: [Board; 2],
+    teams: Vec<String>,
+}
+
+/// `(slot, points this leg, total)`, by slot.
+fn points(board: &Board) -> Vec<(u8, u8, u16)> {
+    let mut rows: Vec<_> = board
+        .rows
+        .iter()
+        .map(|row| (row.slot, row.leg_points, row.total_points))
+        .collect();
+    rows.sort_unstable();
+    rows
+}
+
+fn fly_leg(lab: &mut Lab, people: [usize; 2], source: &str) -> Leg {
+    lab.until("the hand-offs", |lab| {
+        people.iter().all(|&who| lab.people[who].has_handoff())
+    });
+    let handoffs: Vec<Handoff> = people
+        .iter()
+        .map(|&who| lab.people[who].take_handoff().expect("handed off"))
+        .collect();
+    let params: Arc<std::sync::Mutex<Option<RaceParams>>> = Arc::default();
+    let mut racers: Vec<Racer> = (0..2)
+        .map(|n| {
+            let mut racer = Racer::dial(people[n], lab, &handoffs[n]);
+            let (source, seen) = (source.to_string(), params.clone());
+            racer.load = Arc::new(move |params| {
+                *seen.lock().expect("params") = Some(params.clone());
+                oag_net::race::load(params, &source)
+                    .expect("a client loads")
+                    .0
+            });
+            racer
+        })
+        .collect();
+    let started = std::time::Instant::now();
+    while racers
+        .iter()
+        .any(|r| !matches!(r.client.phase(), Phase::Over(_)))
+    {
+        assert!(
+            started.elapsed() < Duration::from_secs(280),
+            "the race never ended"
+        );
+        lab.pump();
+        step_racers(&mut racers);
+    }
+    lab.until("the room back open", |lab| {
+        lab.people[people[0]]
+            .room
+            .as_ref()
+            .is_some_and(|r| r.phase == RoomPhase::Open && !r.board.rows.is_empty())
+    });
+    for racer in &racers {
+        assert_eq!(racer.mismatches, 0);
+        assert!(racer.matches > 500, "{}", racer.matches);
+    }
+    let server = lab.people[people[0]]
+        .room
+        .as_ref()
+        .expect("room")
+        .board
+        .clone();
+    let clients = [0, 1].map(|n: usize| racers[n].client.final_board().expect("told").clone());
+    let teams = racers[0]
+        .race
+        .as_ref()
+        .expect("loaded")
+        .core
+        .slot_teams()
+        .to_vec();
+    let params = params.lock().expect("params").clone().expect("loaded");
+    Leg {
+        params,
+        server,
+        clients,
+        teams,
+    }
+}
+
+#[test]
+#[ignore = "needs HD Fury data"]
+fn two_people_race_a_two_leg_tournament_and_agree_on_the_standings() {
+    let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let source = image.display().to_string();
+    let (edition, offered) = edition(&source);
+    let (load_from, title) = (source.clone(), edition.title.clone());
+    let tracks: Vec<String> = offered.tracks.iter().take(2).cloned().collect();
+    let mut config = config();
+    config.rooms = RoomsConfig {
+        titles: vec![edition.clone()],
+        offered: vec![offered],
+        kin: oag_source::title::ALL.to_vec(),
+        countdown_ms: 100,
+        seed: Some(0x5EED),
+        ..RoomsConfig::default()
+    };
+    let mut lab = Lab::with_config(
+        config,
+        Box::new(ThreadRunner {
+            load: Arc::new(move |params| Ok(oag_net::race::load(params, &load_from)?.0)),
+            listen: "127.0.0.1:0".parse().expect("addr"),
+            limits: Limits {
+                join_timeout: Duration::from_secs(120),
+                max_ticks: 60 * 60 * 5,
+            },
+        }),
+    );
+    lab.edition = edition;
+    let people = [lab.join("ada"), lab.join("bob")];
+    lab.people[people[0]].create(RoomSettings {
+        title,
+        track: tracks[0].clone(),
+        legs: vec![tracks[1].clone()],
+        class: "PHANTOM".into(),
+        mode: "tournament".into(),
+        max_players: 8,
+        opponents: true,
+        laps: 1,
+        no_barrel_rolls: false,
+        pilot_assist: false,
+        weapons: true,
+        zone_target: 0,
+        eliminator_rules: String::new(),
+        eliminator_score_target: 0,
+        eliminator_kill_target: 0,
+    });
+    lab.until("the room", |lab| lab.people[people[0]].room.is_some());
+    let room = lab.people[people[0]].room.as_ref().expect("room").id;
+    lab.people[people[1]].join(room);
+    lab.until("the join", |lab| lab.people[people[1]].room.is_some());
+    for (who, team) in people.into_iter().zip(["Assegai", "Feisar"]) {
+        lab.people[who].ready(team, true, oag_physics::pilot_assist::Level::Off);
+    }
+    lab.until("both ready", |lab| {
+        lab.people[people[0]]
+            .room
+            .as_ref()
+            .is_some_and(|r| r.members.len() == 2 && r.members.iter().all(|m| m.ready))
+    });
+    lab.people[people[0]].start();
+
+    let first = fly_leg(&mut lab, people, &source);
+    // NEXT RACE from both; nobody presses START.
+    for who in people {
+        lab.people[who].rematch();
+    }
+    let second = fly_leg(&mut lab, people, &source);
+
+    for (leg, n) in [(&first, 0), (&second, 1)] {
+        assert_eq!(leg.server.rows.len(), 8, "{:?}", leg.server);
+        for client in &leg.clients {
+            assert_eq!(points(client), points(&leg.server), "leg {n}");
+        }
+        assert_eq!(leg.params.series.as_ref().expect("a leg").leg, n as u8);
+        assert_eq!(leg.params.track, tracks[n]);
+    }
+    let after_one = points(&first.server);
+    let series = second.params.series.clone().expect("a leg");
+    for &(slot, leg, total) in &after_one {
+        assert_eq!(u16::from(leg), total, "nothing before the first leg");
+        assert_eq!(series.totals[usize::from(slot)], total);
+    }
+    assert_eq!(
+        after_one.iter().map(|row| u32::from(row.1)).sum::<u32>(),
+        29,
+        "8 6 5 4 3 2 1 0, every craft having raced"
+    );
+    for (before, after) in after_one.iter().zip(points(&second.server)) {
+        assert_eq!(after.2, before.2 + u16::from(after.1), "slot {}", after.0);
+    }
+    assert_eq!(second.teams, first.teams, "the first leg's field");
+    let grid: Vec<u16> = series
+        .grid
+        .iter()
+        .map(|&slot| series.totals[usize::from(slot)])
+        .collect();
+    assert!(grid.windows(2).all(|w| w[0] >= w[1]), "{grid:?}");
+    // The grid the server dealt is the one the race is laid out on.
+    let mut plain = second.params.clone();
+    if let Some(series) = &mut plain.series {
+        series.grid.clear();
+    }
+    let dealt = oag_net::race::load(&second.params, &source)
+        .expect("loads")
+        .0;
+    let other = oag_net::race::load(&plain, &source).expect("loads").0;
+    assert_ne!(
+        oag_net::race::fingerprint(&dealt, &second.params),
+        oag_net::race::fingerprint(&other, &plain)
+    );
+}

@@ -42,6 +42,7 @@ mod server_mods_ground_truth;
 mod status;
 mod status_ground_truth;
 mod strangers;
+mod tournament_ground_truth;
 mod weapons_ground_truth;
 
 /// A `tests/*.rs` file missing from every `tests/it*.rs` listing compiles into

@@ -32,7 +32,7 @@ fn sources() -> Option<[(Title, String); 2]> {
 }
 
 /// The edition a machine says of `source`, as the lobby and the menus build it.
-fn edition(source: &str) -> (Edition, oag_net::online::rooms::Offered) {
+pub(crate) fn edition(source: &str) -> (Edition, oag_net::online::rooms::Offered) {
     let mut opened = oag_source::title::open_server_source(source, Vec::new(), Vec::new())
         .expect("a title's source");
     let family = oag_title::cross_play::Half::of(
