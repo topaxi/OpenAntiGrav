@@ -147,14 +147,92 @@ is **greater** than its. Two equally loud plays, such as a player's own burst, r
 may cut the oldest. The volume is the one the caller passed (0x400 is full), which the game refreshes as the
 emitter moves.
 
-- **Pulse PSP and PS2, Pure, HD: checked, applies, not wired.** The banks carry real limits and each
-  executable reads them, with the rule above.
+- **Pulse PSP and PS2, Pure, HD: ported** (2026-12-22), for the weapons bank's cues. See below.
 - **Omega: checked, differs.** No `SBlk` bank and no SCREAM library.
 
-A 25 s race with Rockets, and one with the Leach Beam or the Missile, sounds byte for byte the same with and
-without the port's limit on all five.
+### PS2 and child cues
+
+`SCREAM.IRX` `.text` `0xa91c` calls the routine only when the cue is limited (`0xa930`) and its third
+argument is non-zero (`0xa93c`). The start routine passes `!(flags >> 31)` there (`0x3770` to `0x3780`),
+and a child's start carries `0x8000007c` (`Scream_OpPlayChild`), so **a child cue's own limit is never
+asked on PS2**. Read statically with `llvm-objdump` (confidence 75); the PSP's `0x0898f7d0` asks either
+way. It shows on `LEACHENERGY` (2 copies, its child `ABSORB` 1), `SHURIKENEXPL`, `REPULSORHIT` and
+`CANNONEXPLSHIP`, whose waveforms are all their children's.
+
+## In the port, older titles
+
+`oag_title::CopyLaw` states what differs per title; `oag_audio::CopyLimit::quietest_needs_louder` and
+`counts_stopping` are what the mixer reads.
+
+| Title | Louder needed | Stopping counts | Child asked |
+| --- | --- | --- | --- |
+| Pulse | yes | no | PSP yes, PS2 no |
+| Pure | yes | yes | yes |
+| HD / Fury | yes | no | yes |
+
+**Which cues.** The cues this port files under the weapons bank, read from the title's `weapons.bnk` (and
+`weapons_classic.bnk`), and no others. Left unlimited, with the reason:
+
+| Cue | Reason |
+| --- | --- |
+| `~ENGINE`, HD's crossfaded engine | A voice starts at zero gain and is raised later: under this rule it could be refused and stay silent. The start paths are not walked |
+| Ship bank: `.COLLISIONS`, `.GRIND`, `~magstrip`, the flaps, Pure's `EXPLSMALL` and `EXPLBIG` | Start paths not walked for zero-gain starts |
+| HUD bank: `SPEEDUPPAD`, `~ROCKLOCK`, `~BLOWUP`, `~AUTOPILOT`, `MESSAGE`, `WEAPONPICKUP` | Not the weapons bank (on HD the same file holds them) |
+| Speech: `shieldactive`, `autopilot_eng`, `disengaging`, the countdown | Announcer lines, 1 copy with no victim: a second would be refused |
+| Circuit emitters | Held at zero gain out of range, several banks allow 1 |
+
+**Chosen: the player's own held loops.** `~SHIELD` and `~LEACHATTACH` of the player's craft are not
+counted. A held loop refused (Pulse's `~LEACHATTACH`: 1 copy, quietest, so a rival's beam at full volume
+refuses the player's) or cut (HD: 3 copies, oldest, so three newer rival shields cut the player's) stays
+silent until it ends. 2048 keeps its own rule.
+
+**Volume.** The original compares the caller's volume (`0x400` is full), which for a placed cue is the
+distance level. Ours compares the voice's gain without the waveform's own level, times a child's share,
+rounded to 1/1024, the same quantity. One difference: the original refreshes a copy's volume as its
+emitter moves, and Pulse's, Pure's and HD's one-shots here keep the level they started at (they do not
+follow their emitters), so a shot that has flown away still counts as loud as it started. Everything
+within a fifth of the 200-unit radius is at full volume, so near starts tie and the newcomer is refused.
+
+**Held loops out of range** stay held at zero gain on these titles, as before; only 2048 is measured to
+stop them. **Not modelled:** a cut copy fades over 5 ms here, so Pure's stopping copy counts only for
+starts in the same frame.
+
+### Copies at once
+
+Peak per cue, without and with the limit, the same seed (7). Counted at each admission with temporary
+logging on the build before the held-loop exception (one-shots are not affected by it). Stress: a weapon
+given again on every press (`--race --give rocket --press square --ticks 1500`).
+
+| Weapon | Cue | Pulse PSP | Pulse PS2 | Pure | HD |
+| --- | --- | --- | --- | --- | --- |
+| Rocket | `ROCKET` | 31 to 1 | 32 to 1 | 23 to 2 | 43 to 2 |
+| Rocket | `~ROCKETTVL` | 20 to 2 | 20 to 2 | none | 71 to 3 |
+| Rocket | `ROCKEXPLWALL` | 12 to 3 | 6 to 3 | 22 to 4 | 71 to 3 |
+| Cannon | `CANNON` | 8 to 1 | 7 to 1 | no Cannon | 11 to 2 |
+| Cannon | `CANNONEXPLWALL` | 5 to 1 | 5 to 1 | no Cannon | 11 to 3 |
+
+An eight-craft race (`--race --mode single_race --autopilot --press square --ticks 3840`):
+
+| Title | What binds (peak without to with) | Refused |
+| --- | --- | --- |
+| Pulse PSP | `CANNON` 12 to 1, its hit cues 7 to 1, `ROCKEXPLSHIP` 3 to 1, `~ROCKETTVL` 3 to 2 | `ROCKEXPLSHIP` 2 |
+| Pulse PS2 | `CANNONEXPLSHIP` 8 to 1, `ROCKEXPLSHIP` 3 to 1, `MINELAUNCH` 4 to 3 | `ROCKEXPLSHIP` 2 |
+| Pure | nothing | none |
+| HD | Missile blast children up to 19 to 3, `MINELAUNCH` 5 to 3 | none |
+
+The two refusals are a second and third rocket striking in one tick, at the same full volume as the
+explosion then sounding. A hit cue is posted at a point and carries no source craft.
+
+Over 64 such races (Single Race and Eliminator, eight seeds, four discs) no launch of the player's own
+Rocket, Missile, Cannon, Mine, Quake or Plasma was refused. The player's `TURBO` (1 copy) is often
+refused: it is raised again on consecutive events while the first still sounds, so one plays.
+
+2048 is byte for byte the same before and after on the three recordings above.
+
+**PPSSPP confirmation: not run.** Recipe: break on the return of `0x0898f7d0` while a player fires the
+three Rockets of one pickup; the second start at equal volume returns 0 (`ROCKET` allows 1).
 
 ## What would raise this
 
-A breakpoint on the cut at `0x8134d9f8` during a Cannon burst in Vita3K, or on `0x0898f7d0` returning 0 in
+The PPSSPP check above, or a breakpoint on the cut at `0x8134d9f8` during a Cannon burst in Vita3K, or on `0x0898f7d0` returning 0 in
 PPSSPP while a player fires Rockets.
