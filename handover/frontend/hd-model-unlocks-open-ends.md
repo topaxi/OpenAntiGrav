@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd, omega]
 updated: 2026-12-22
-summary: "HD/Omega skin unlocks: the <Unlock> evaluator is unread; a network race carries no livery and a joiner's own can land on the host's craft; wrecks draw the default paint"
+summary: "HD/Omega skins: <Unlock> evaluator unread; network races carry no livery (joiner paints the host); wrecks wear default paint"
 size: S (60)
 difficulty: easy (60)
 ---
