@@ -255,13 +255,15 @@ fn racebox_offers_only_the_five_without_a_pack() {
 }
 
 /// Lays out a package tree of hard links to `image`'s archives in `into`: the source walk
-/// skips symlinks.
+/// skips symlinks. Copies where the build folder is a volume of its own and no link can cross.
 fn link_package(image: &std::path::Path, into: &std::path::Path, files: &[&str]) {
     for file in files {
         let to = into.join(file);
         std::fs::create_dir_all(to.parent().expect("a folder")).expect("making it");
         let from = std::fs::canonicalize(image.join(file)).expect("finding the archive");
-        std::fs::hard_link(from, to).expect("linking the archive");
+        if std::fs::hard_link(&from, &to).is_err() {
+            std::fs::copy(from, to).expect("copying the archive");
+        }
     }
 }
 
