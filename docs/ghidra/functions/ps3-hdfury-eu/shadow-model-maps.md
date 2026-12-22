@@ -84,8 +84,9 @@ of the same projection, below.
 
 Confidence 82: reached through the job's own vtable from its name string,
 every step is one contiguous function, and the per-ship loop's table and
-activity test match the other passes'. Not higher because nothing here has
-been watched under RPCS3.
+activity test match the other passes'. Seen in a live 02.51 command stream
+(2026-12-22): eight colourless, front-face-culled targets of these sizes, redrawn
+once per eye in 3D ([stereo](../../../rendering/stereo.md#which-passes-run-per-eye-0251-2026-12-22)).
 
 ### `Shadow_BuildShipShadowMatrices` (`0x003ec3e8`)
 
