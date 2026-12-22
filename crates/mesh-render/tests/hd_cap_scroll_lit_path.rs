@@ -153,15 +153,9 @@ fn model(program: bool, alpha: u8) -> Model {
 
 #[test]
 fn the_glow_is_read_at_the_second_set_scrolled_by_the_clock_through_the_alpha() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some(draw) = drawer() else {
         return;
     };
-    let (device, queue) = pollster::block_on(
-        adapter.request_device(&mesh_render::device_descriptor("cap scroll", &adapter)),
-    )
-    .expect("requesting the device");
     let at = |model: &Model, seconds: f32, zone: bool| {
         let mut scene = Scene::off();
         scene.light.enabled = 1.0;
@@ -173,7 +167,7 @@ fn the_glow_is_read_at_the_second_set_scrolled_by_the_clock_through_the_alpha() 
             // The arena shape keeps the surface's own picture under the grade.
             scene.zone.shape[0] = 1.0;
         }
-        draw(&device, &queue, model, scene)
+        draw(model, scene)
     };
     // Filtering at a row centre may bleed a little of a neighbouring row in.
     let dominates = |c: [u8; 4], channel: usize| {
@@ -202,16 +196,18 @@ fn the_glow_is_read_at_the_second_set_scrolled_by_the_clock_through_the_alpha() 
     );
 }
 
-fn device() -> Option<(wgpu::Device, wgpu::Queue)> {
+/// A draw of a model under a scene on the test adapter, or `None` where there is none.
+fn drawer() -> Option<impl Fn(&Model, Scene) -> [u8; 4]> {
     let instance = wgpu::Instance::default();
     let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
         eprintln!("no GPU adapter: skipping");
         return None;
     };
-    let device = pollster::block_on(
+    let (device, queue) = pollster::block_on(
         adapter.request_device(&mesh_render::device_descriptor("cap scroll", &adapter)),
-    );
-    Some(device.expect("requesting the device"))
+    )
+    .expect("requesting the device");
+    Some(move |model: &Model, scene| draw(&device, &queue, model, scene))
 }
 
 fn lit_at(seconds: f32) -> Scene {
@@ -227,7 +223,7 @@ fn lit_at(seconds: f32) -> Scene {
 
 #[test]
 fn a_two_pair_signs_vertex_colour_tints_its_moving_picture_and_not_its_base() {
-    let Some((device, queue)) = device() else {
+    let Some(draw) = drawer() else {
         return;
     };
     let sign = |diffuse: [u8; 4], tint: [f32; 3]| {
@@ -242,7 +238,7 @@ fn a_two_pair_signs_vertex_colour_tints_its_moving_picture_and_not_its_base() {
         }
         m
     };
-    let at = |m: &Model, seconds| draw(&device, &queue, m, lit_at(seconds));
+    let at = |m: &Model, seconds| draw(m, lit_at(seconds));
 
     // The glow's row is red at 0 s and green a quarter second on; a green tint keeps the second.
     let green = sign([0, 0, 0, 255], [0.0, 1.0, 0.0]);
@@ -260,7 +256,7 @@ fn a_two_pair_signs_vertex_colour_tints_its_moving_picture_and_not_its_base() {
 
 #[test]
 fn a_nova_signs_tint_rides_the_specular_lane_and_its_light_stays() {
-    let Some((device, queue)) = device() else {
+    let Some(draw) = drawer() else {
         return;
     };
     let sign = |diffuse: [u8; 4], tint: u32, light: f32| {
@@ -277,7 +273,7 @@ fn a_nova_signs_tint_rides_the_specular_lane_and_its_light_stays() {
         }
         m
     };
-    let at = |m: &Model, seconds| draw(&device, &queue, m, lit_at(seconds));
+    let at = |m: &Model, seconds| draw(m, lit_at(seconds));
 
     let green = sign([0, 0, 0, 255], 0x00_ff_00, 0.0);
     let later = at(&green, 0.25);
@@ -293,7 +289,7 @@ fn a_nova_signs_tint_rides_the_specular_lane_and_its_light_stays() {
 
 #[test]
 fn a_waterfall_adds_its_emissive_alpha_and_takes_the_decals_alpha_each_at_its_own_rate() {
-    let Some((device, queue)) = device() else {
+    let Some(draw) = drawer() else {
         return;
     };
     let mut m = model(true, 255);
@@ -310,7 +306,7 @@ fn a_waterfall_adds_its_emissive_alpha_and_takes_the_decals_alpha_each_at_its_ow
         emissive: [0.0, 0.5],
         alpha: [0.0, -0.5],
     })];
-    let at = |seconds| draw(&device, &queue, &m, lit_at(seconds));
+    let at = |seconds| draw(&m, lit_at(seconds));
 
     let start = at(0.0);
     assert!(
