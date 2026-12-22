@@ -271,7 +271,7 @@ impl RaceStage {
         settings: race::ViewSettings<'_>,
         effects: race::WindowEffects<'_>,
         // The right eye's target, when the frame is drawn in stereo ([`Self::stereo_wanted`]).
-        right_eye: Option<&wgpu::TextureView>,
+        right_eye: Option<crate::stereo::RightEye<'_, '_>>,
     ) -> oag_present::perf::SceneStats {
         let eyes = self.stereo.eyes();
         // The Zone stage grade, pointed at the zone the race has reached before
@@ -310,8 +310,10 @@ impl RaceStage {
         // each into a target of its own; the caller resolves and draws the HUD per eye
         // (`docs/rendering/stereo.md`, "Wired").
         if let Some((eyes, right)) = eyes.zip(right_eye) {
+            // Jitter is for a resolve that reconstructs each eye from it; the other
+            // reconstructions draw stereo unjittered.
             let settings = race::ViewSettings {
-                camera_jitter: None,
+                camera_jitter: settings.camera_jitter.filter(|_| right.resolve.is_some()),
                 ..settings
             };
             return eyes.render(
@@ -410,8 +412,9 @@ impl RaceStage {
     ///
     /// `window` is whose frame: 0 for a race that is not dealt across windows, and for window 1.
     pub(crate) fn temporal(&self, window: usize) -> Option<upscale::Temporal<'_>> {
-        // Each eye's depth and velocity are drawn over the other's, so no temporal resolve in
-        // stereo: the window's resolve runs spatially (ADR-0129, decision 2).
+        // Each eye's depth and velocity are drawn over the other's, so a stereo frame is
+        // resolved eye by eye inside its own draw (`crate::stereo::EyeResolve`) and the
+        // window's resolve has nothing temporal left to carry.
         if self.stereo.on() {
             return None;
         }

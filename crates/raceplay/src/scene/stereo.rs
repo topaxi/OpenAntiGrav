@@ -16,8 +16,10 @@ use crate::stereo::{EyePair, Side, eyes};
 impl Scene {
     /// Draws `race` as stereo eyes `pair` apart, the left eye into `targets[0]`, the right into
     /// `targets[1]`, both the whole of `viewport`. `after_eye` records into each eye's encoder
-    /// after its passes, before it is submitted: the caller's per-eye resolve and HUD. The
-    /// commands are submitted here, so the caller's own encoder goes after them.
+    /// after its passes, before it is submitted: the caller's per-eye resolve and HUD, with
+    /// that eye's record for a temporal upscaler (its depth and velocity are only its own until
+    /// the next eye draws; `None` with no camera jitter). The commands are submitted here, so
+    /// the caller's own encoder goes after them.
     ///
     /// `effects`' timers bracket the left eye's passes only; the right eye is untimed.
     pub fn render_stereo(
@@ -27,7 +29,7 @@ impl Scene {
         viewport: (f32, f32, f32, f32),
         (settings, effects): (ViewSettings<'_>, WindowEffects<'_>),
         (pair, layout): (EyePair, oag_display::stereo::Layout),
-        mut after_eye: impl FnMut(Side, Encoding<'_>),
+        mut after_eye: impl FnMut(Side, Option<oag_present::upscale::Temporal<'_>>, Encoding<'_>),
     ) -> SceneStats {
         let motion_blur = effects.motion_blur;
         let plan = plan_stereo(
@@ -68,6 +70,7 @@ impl Scene {
             ));
             after_eye(
                 eye.side,
+                self.temporal_of_history(),
                 Encoding {
                     gpu,
                     encoder: &mut encoder,

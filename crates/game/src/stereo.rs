@@ -126,6 +126,24 @@ pub fn for_race(
     })
 }
 
+/// FSR 3.1 for both eyes: each is resolved into its own presentation target right after it is
+/// drawn, while the depth and velocity are still that eye's.
+#[derive(Debug)]
+pub struct EyeResolve<'a> {
+    pub framebuffer: &'a mut oag_present::upscale::Framebuffer,
+    pub rect: (f32, f32, f32, f32),
+    pub presentation: oag_present::upscale::Presentation,
+    /// Set by the draw once both eyes are resolved, so the caller does not resolve again.
+    pub done: bool,
+}
+
+/// Where a frame's right eye goes and, with FSR 3.1, how each eye is resolved.
+#[derive(Debug)]
+pub struct RightEye<'a, 'f> {
+    pub view: &'a wgpu::TextureView,
+    pub resolve: Option<&'a mut EyeResolve<'f>>,
+}
+
 /// A race's two eyes: how they are drawn.
 #[derive(Debug, Clone, Copy)]
 pub struct Eyes {
@@ -139,13 +157,17 @@ impl Eyes {
     }
 
     /// Both eyes of the frame (`oag_raceplay::Scene::render_stereo`): the left into `left`'s
-    /// view, the right into `right`, a target of the same size. `effects`' timers go to the left
-    /// eye alone.
+    /// view, the right into `right`, a target of the same size, each resolved after its draw
+    /// when `resolve` is given (the camera jitter in `settings` is then what feeds it).
+    /// `effects`' timers go to the left eye alone.
     pub fn render(
         &self,
         (scene, race): (&oag_raceplay::Scene, &oag_raceplay::Race),
         left: oag_raceplay::Gpu<'_>,
-        right: &wgpu::TextureView,
+        RightEye {
+            view: right,
+            mut resolve,
+        }: RightEye<'_, '_>,
         viewport: (f32, f32, f32, f32),
         (settings, effects): (
             oag_raceplay::ViewSettings<'_>,
@@ -162,7 +184,24 @@ impl Eyes {
             viewport,
             (settings, effects),
             (self.stereo.pair, self.stereo.output),
-            |_, _| {},
+            |side, temporal, encoding| {
+                let Some(resolve) = resolve.as_deref_mut() else {
+                    return;
+                };
+                let job = oag_present::upscale::Resolving {
+                    rect: resolve.rect,
+                    presentation: &resolve.presentation,
+                    temporal,
+                };
+                let right = side == oag_raceplay::stereo::Side::Right;
+                resolve.framebuffer.resolve_eye(
+                    right,
+                    (encoding.gpu.device, encoding.gpu.queue),
+                    encoding.encoder,
+                    job,
+                );
+                resolve.done = right;
+            },
         )
     }
 }

@@ -52,6 +52,15 @@ pub struct Temporal<'a> {
     pub frames: Vec<ViewFrame>,
 }
 
+/// One resolve: where in the presentation target, under which settings, with what history
+/// input.
+#[derive(Debug)]
+pub struct Resolving<'a> {
+    pub rect: (f32, f32, f32, f32),
+    pub presentation: &'a super::Presentation,
+    pub temporal: Option<Temporal<'a>>,
+}
+
 /// What one picture of a frame was drawn with: the whole frame, or one view of a split.
 #[derive(Debug, Clone, Copy)]
 pub struct ViewFrame {

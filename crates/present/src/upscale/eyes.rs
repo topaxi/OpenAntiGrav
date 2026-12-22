@@ -5,14 +5,15 @@
 //! The first eye uses the [`Framebuffer`]'s ordinary targets. [`Framebuffer::swap_eyes`] puts the
 //! second eye's in their place, so every pass that reads or writes "the" scene and presentation
 //! targets (the resolve, the HUD, the glow) works for either eye unchanged. The anti-aliasing and
-//! upscaling passes are shared: their uniforms depend on sizes alone, which the eyes share, and
-//! each eye's intermediates are read before the next eye overwrites them.
+//! spatial upscaling passes are shared: their uniforms depend on sizes alone, which the eyes
+//! share, and each eye's intermediates are read before the next eye overwrites them. FSR 3.1
+//! keeps a history, so the right eye has a chain of its own ([`Framebuffer::resolve_eye`]).
 
 use oag_post::anaglyph::Anaglyph;
 
 use super::targets::{output, target};
-use super::{Framebuffer, Grade, Output, Presentation};
-use oag_display::display::{Brightness, Gamma};
+use super::{Framebuffer, Grade, Output, Presentation, Resolving};
+use oag_display::display::{Brightness, Gamma, Reconstruction};
 
 /// The second eye's targets, the first eye's twins.
 pub(super) struct Eye {
@@ -78,9 +79,51 @@ impl Framebuffer {
         std::mem::swap(&mut self.output, &mut eye.output);
     }
 
-    /// The window's resolve for a stereo frame: each eye's scene into its own presentation
-    /// target, so no anti-aliasing or upscaling filter ever sees both eyes. No temporal
-    /// upscaler runs: the eyes' depth and velocity are drawn over one another.
+    /// One eye's resolve, encoded right after that eye is drawn and before the next is: the
+    /// eyes' depth and velocity are one allocation that the next eye overwrites. `temporal` is
+    /// that eye's own ([`Temporal::frames`]'s one record), and FSR 3.1 reconstructs it with the
+    /// eye's own chain and history: the first eye with [`Framebuffer::fsr3`], the right with a
+    /// [`fsr3::Fsr3::sibling`]. The first eye of a run of stereo frames that follows a mono one
+    /// forgets the history it would inherit.
+    pub fn resolve_eye(
+        &mut self,
+        right: bool,
+        (device, queue): (&wgpu::Device, &wgpu::Queue),
+        encoder: &mut wgpu::CommandEncoder,
+        mut job: Resolving<'_>,
+    ) {
+        if let Some(temporal) = job.temporal.as_mut() {
+            let entering = !self.temporal_eyes;
+            self.temporal_eyes |= right;
+            for frame in &mut temporal.frames {
+                frame.reset |= entering;
+            }
+        }
+        if !right {
+            let _ = self.resolve_picture((device, queue), encoder, job, None);
+            return;
+        }
+        // The right eye's chain goes where the first eye's is for this resolve. A shader that
+        // did not build leaves no chain to give it, and the ladder below reports that once.
+        if job.temporal.is_some()
+            && job.presentation.reconstruction == Reconstruction::Fsr3
+            && self.right_fsr3.is_none()
+            && let Some(Ok(main)) = &self.fsr3
+        {
+            self.right_fsr3 = Some(main.sibling(device));
+        }
+        let mut chain = self.right_fsr3.take().map(Ok);
+        std::mem::swap(&mut self.fsr3, &mut chain);
+        self.swap_eyes();
+        let _ = self.resolve_picture((device, queue), encoder, job, None);
+        self.swap_eyes();
+        std::mem::swap(&mut self.fsr3, &mut chain);
+        self.right_fsr3 = chain.and_then(Result::ok);
+    }
+
+    /// The window's resolve for a stereo frame whose scene was not resolved eye by eye: each
+    /// eye's scene into its own presentation target, so no anti-aliasing or upscaling filter
+    /// ever sees both eyes. No temporal upscaler runs.
     pub fn resolve_eyes(
         &mut self,
         device: &wgpu::Device,

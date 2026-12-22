@@ -482,6 +482,17 @@ impl super::Scene {
         })
     }
 
+    /// [`Self::temporal`] for the picture being drawn now, whose history is [`Self::history`]:
+    /// a stereo eye's, inside its draw. `None` when that history has no record.
+    pub(super) fn temporal_of_history(&self) -> Option<oag_present::upscale::Temporal<'_>> {
+        Some(oag_present::upscale::Temporal {
+            depth: &self.attachment_views.depth,
+            velocity: &self.attachment_views.velocity,
+            sample_count: self.msaa.samples(),
+            frames: vec![self.history().last_frame.get()?.for_view(None)],
+        })
+    }
+
     /// Notes which views window `window` drew this frame, in view order (empty for a picture of
     /// its own), for [`Self::temporal`].
     pub(super) fn note_split_views(&self, window: usize, views: &[SplitView]) {

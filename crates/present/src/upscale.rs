@@ -102,7 +102,7 @@ mod targets;
 mod temporal;
 
 pub use screen::{Composite, ScreenFrame};
-pub use temporal::{Temporal, ViewFrame, jitter_phases};
+pub use temporal::{Resolving, Temporal, ViewFrame, jitter_phases};
 mod views;
 
 use blit::{Grade, Source, bind, grade_buffer, resolved_source};
@@ -160,6 +160,12 @@ pub struct Framebuffer {
     /// history and intermediates of its own; built the first frame a split resolves that seat,
     /// dropped by the first frame that resolves a whole picture (`views.rs`).
     fsr3_views: Vec<Option<fsr3::Fsr3>>,
+    /// The right stereo eye's chain, [`Self::fsr3`] being the first eye's (`eyes.rs`). Dropped
+    /// by the first mono temporal frame.
+    right_fsr3: Option<fsr3::Fsr3>,
+    /// Whether the last temporal resolve was of stereo eyes, so a change of either kind
+    /// forgets the history.
+    temporal_eyes: bool,
     /// What FSR 3.1's intermediates cost, last time it was reported.
     ///
     /// **Held only so the line is printed once per allocation** rather than
@@ -319,6 +325,8 @@ impl Framebuffer {
             smaa: None,
             fsr3: None,
             fsr3_views: Vec::new(),
+            right_fsr3: None,
+            temporal_eyes: false,
             fsr3_sizes: None,
             allocation: size,
             // The whole target to begin with, which is what keeps every caller
@@ -432,9 +440,39 @@ impl Framebuffer {
         encoder: &mut wgpu::CommandEncoder,
         rect: (f32, f32, f32, f32),
         presentation: &Presentation,
-        temporal: Option<Temporal<'_>>,
+        mut temporal: Option<Temporal<'_>>,
         upscale_timestamps: Option<fsr3::ChainTimestamps<'_>>,
     ) -> bool {
+        if let Some(temporal) = temporal.as_mut() {
+            self.right_fsr3 = None;
+            if std::mem::take(&mut self.temporal_eyes) {
+                for frame in &mut temporal.frames {
+                    frame.reset = true;
+                }
+            }
+        }
+        let job = Resolving {
+            rect,
+            presentation,
+            temporal,
+        };
+        self.resolve_picture((device, queue), encoder, job, upscale_timestamps)
+    }
+
+    /// [`Self::resolve_scene`] with the chains already chosen, for one eye too.
+    #[must_use]
+    fn resolve_picture(
+        &mut self,
+        (device, queue): (&wgpu::Device, &wgpu::Queue),
+        encoder: &mut wgpu::CommandEncoder,
+        job: Resolving<'_>,
+        upscale_timestamps: Option<fsr3::ChainTimestamps<'_>>,
+    ) -> bool {
+        let Resolving {
+            rect,
+            presentation,
+            temporal,
+        } = job;
         if oag_gpu::skip::skipped("resolve") {
             return false;
         }
