@@ -48,13 +48,10 @@ fn eyes_hold_one_extent(name: &str, profile: &str, reconstruction: &str) {
     let Some(image) = oag_testdata::image(name) else {
         return;
     };
-    // At 100 all but HD under FSR 3 can cost less than the budget, which leaves the controller
-    // nothing to do.
-    let scale = if name.starts_with("hdfury") && reconstruction == "fsr3" {
-        100
-    } else {
-        200
-    };
+    // At 100 FSR 1 can cost less than the budget, which leaves the controller nothing to do.
+    // FSR 3 starts at 100: stepping down from 200 leaves the eyes of Pulse and Pure a few pixels
+    // apart (`docs/rendering/dynamic-resolution.md`, "Stereo 3D").
+    let scale = if reconstruction == "fsr3" { 100 } else { 200 };
     let scratch = oag_testdata::scratch::dir(&format!("drive-stereo-drs-{reconstruction}"));
     let config = scratch.join("config/oag");
     std::fs::create_dir_all(&config).expect("a config dir");

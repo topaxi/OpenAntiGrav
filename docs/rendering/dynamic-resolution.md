@@ -465,6 +465,12 @@ inside the budget must hold the scale instead: on a 16 GB AMD card (2026-12-22) 
 two PSP titles under FSR 1 cost 0.8 to 1.0 ms at render scale 200, and the other
 four cases step down from 2.8 to 3.7 ms.
 
+**Open: FSR 3 stepping down from render scale 200.** On Pulse and Pure the eyes at
+`3D Power` 0 then differ by 1 to 4 pixels in about a third of 40 frames (2026-12-22,
+Intel ARL, two runs, not the same frames in both). With the scale fixed at 200, and
+with it stepping down from 100, they differ in none on HD, Pulse and Pure; HD is
+equal from 200 too. Cause unread, so the test starts FSR 3 at 100.
+
 ## The controller
 
 `crates/present/src/drs.rs`, and it reads nothing: fed one `drs::Cost` a frame - the
