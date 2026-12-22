@@ -564,6 +564,7 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
 Neither title ships stereo 3D, so their law is **ours**: chosen, not measured
 (2026-12-22). `StereoLaw` carries `Origin::Chosen`.
 
+- **The race only.** Their front end's backdrop stays flat (`backdrop: None`).
 - **`b` = 0.5625**, HD's. The image shift is in screen space, so far disparity is
   HD's on every title: `2 * B * 640` = 52 px of 1280 at 100 % (measured 51 px in
   captures of all three).
