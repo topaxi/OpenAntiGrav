@@ -79,7 +79,7 @@ models, only hulls under `hdships` use it: Feisar, Icaras and Mirage (ship and L
 | Mirage | `mirage_hud.gxt` | the same, under the canopy |
 | Zone wreck, `Zoneship_dead` | `team.gxt`, `zone_glass.gxt` | a white patch reading "Blank" (the picture before any livery) is gone |
 
-On the 14 ordinary Time Trial pairs that show Feisar, the frames differ from the red lane only at the hull and at
+On the 13 ordinary-race pairs that show Feisar, the frames differ from the red lane only at the hull and at
 opponents ahead. RMSE in the hull box (`x 370..590, y 260..544`) moves by 0.0008 at most, either way: the badge is a
 small dark shape, and the two hull poses differ by some pixels. The picture is the evidence, not that figure. No
 original frame of Icaras, Mirage or a wreck was compared.
