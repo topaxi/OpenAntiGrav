@@ -47,10 +47,10 @@ filter = 'package(oag-game) & test(/^(shield_shell_scroll_ground_truth::omegas|s
 priority = 99
 threads-required = 2
 
-# Each net_rejoin_ground_truth, net_hosted_ground_truth and online_connect_ground_truth test runs two or three games and a server at once, so it holds two
+# Each net_rejoin_ground_truth, net_hosted_ground_truth, net_loyalty_ground_truth and online_connect_ground_truth test runs two or three games and a server at once, so it holds two
 # of the group's four slots.
 [[profile.default.overrides]]
-filter = 'package(oag-game) & test(/^(net_hosted_ground_truth|net_rejoin_ground_truth|online_connect_ground_truth)::/)'
+filter = 'package(oag-game) & test(/^(net_hosted_ground_truth|net_loyalty_ground_truth|net_rejoin_ground_truth|online_connect_ground_truth)::/)'
 priority = 99
 threads-required = 2
 

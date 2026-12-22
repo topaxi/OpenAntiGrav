@@ -2,7 +2,6 @@
 //! [`Session::draw`], in the sibling `draw.rs` this module doc used to
 //! describe alongside - see that file's own doc for why it moved out.
 
-use crate::endrace::own::OwnRun;
 use anyhow::Result;
 use log::{debug, error, warn};
 
@@ -1391,19 +1390,12 @@ impl Session {
                 if let (Some(shell), Some(options)) = (self.shell.as_ref(), options)
                     && !unofficial
                 {
-                    let own = OwnRun::of(&stage.race);
-                    super::loyalty_award::bank(
+                    super::loyalty_award::bank_race(
                         &mut self.records,
                         shell.title,
                         options.team.as_deref(),
-                        forfeited,
-                        crate::app::race_stage::hd_loyalty::HdRace {
-                            mode: options.mode,
-                            laps: observation.laps_completed,
-                            kills: own.standing.kills,
-                            zones: own.zones(),
-                            difficulty: stage.run.campaign_difficulty,
-                        },
+                        stage,
+                        observation.laps_completed,
                     );
                 }
                 // A mod campaign's medal lives only under its own title.

@@ -24,7 +24,7 @@ pub struct OwnRun {
 impl OwnRun {
     #[must_use]
     pub fn of(race: &oag_raceplay::Race) -> Self {
-        let slot = 0;
+        let slot = race.core.player_slot();
         let world = &race.core.sim.world;
         Self {
             slot,

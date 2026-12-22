@@ -141,6 +141,7 @@ impl Session {
         // measured - the original's split screen is not read beyond the PS2's
         // authored `EndRace Results Split`, `docs/ui/split-end-race.md`.
         let split = stage.race.view_state().viewport_count() > 1;
+        let own = OwnRun::of(&stage.race);
         let board = stage.race.core.results().cloned();
         let board_revision = stage.race.core.results_revision();
         // A network race several people flew names every person in its table (by the name
@@ -162,14 +163,16 @@ impl Session {
         let scored_place = board
             .as_ref()
             .filter(|board| board.scored() && !split)
-            .and_then(|board| board.player())
+            .and_then(|board| board.row_of(own.slot))
             .map(|row| row.place);
-        let own = OwnRun::of(&stage.race);
         let standing = &own.standing;
         // Laps flown, for what is paid per lap. A Detonator run destroyed in stage 5 reads
         // `finished`, which pads the observation's laps to the target (14), where the original
         // pays on the laps completed (4): the scoreboard's row keeps that count.
-        let laps_flown = match (mode, board.as_ref().and_then(|board| board.player())) {
+        let laps_flown = match (
+            mode,
+            board.as_ref().and_then(|board| board.row_of(own.slot)),
+        ) {
             (oag_race::Mode::Detonator, Some(row)) => row.laps_completed,
             _ => observation.laps_completed,
         };
