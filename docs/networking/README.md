@@ -1195,7 +1195,7 @@ is not told apart by the advert and is refused at the tick-0 hash.
 
 ### Two titles in one room (2026-12-22)
 
-Wipeout 2048 with both the HD and Fury packs and Wipeout HD/Fury join each other's LAN rooms for a Single Race
+Wipeout 2048 with both the HD and Fury packs and Wipeout HD/Fury join each other's LAN rooms for a Single Race or an Eliminator
 on a circuit both ship, by HD's rules. The server then sends its race state every tick, because the two copies
 of a circuit part at tick 1 ([ADR-0130](../architecture/adr/0130-a-mixed-room-sends-the-servers-state.md);
 what each title offers and what is refused: [cross-play.md](../gameplay/cross-play.md)).

@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [2048, hd]
 updated: 2026-12-22
-summary: "2048 with both packs races HD/Fury on a LAN and online in a Single Race; the other cross-play modes still refuse"
+summary: "2048 with both packs races HD/Fury on a LAN and online in a Single Race or an Eliminator; Tournament needs a network tournament first, Zone Battle still refuses"
 categories: [gameplay, frontend]
 ---
 
@@ -11,22 +11,25 @@ categories: [gameplay, frontend]
 **Requirement (decided 2026-12-21):** in network play, a 2048 player who has the HD and Fury DLC packs can
 race players on Wipeout HD/Fury, as the originals could.
 
-A Single Race works from both sides, on a LAN and through a lobby. How, what was measured and what is refused:
+A Single Race and an Eliminator work from both sides, on a LAN and through a lobby. How, what was measured and what is refused:
 [cross-play.md](../../docs/gameplay/cross-play.md), "Racing by HD's rules", and
 [ADR-0130](../../docs/architecture/adr/0130-a-mixed-room-sends-the-servers-state.md).
 
 ## Open
 
 - **`--connect` and a single-race `oag-server`** race one title; the lobby takes both.
-- **Modes.** 2048's cross-play also offers Tournament, Eliminator and Zone Battle. Zone Battle's fields are not in
-  `oag_raceplay::server_state`, and 2048 reads no Zone Battle table from `hdships`. A mode is offered by adding its
-  name to `oag_hd::cross_play::MODES`, with a ground truth.
+- **Tournament.** No title has a network Tournament: `Mode::from_name` never resolves it, a room
+  answers "unknown race mode", the leg picker (`Tournament C`) is unread and there are no standings
+  between races. It needs, before cross-play can name it: a leg list on the wire, standings and grid
+  order between races, a REJOIN across legs, the host leaving, and loyalty per race or per
+  tournament as each title pays offline. It also changes rooms of one title.
+- **Zone Battle.** Its fields are not in `oag_raceplay::server_state`, and 2048 reads no Zone Battle
+  table from `hdships`. A mode is offered by adding its name to `oag_hd::cross_play::MODES`, with a
+  ground truth.
 - **Race mods** are refused in a mixed room.
 - **A mixed race leaves no replay**, because the inputs re-run on one copy are another race.
 - **2048 in single-player** still reads `WeaponStats_Race_2048.xml` and `_Elimination_2048.xml` for HD-lineage
   races, where the original indexes the unsuffixed pair.
-- **2048's race list names a reverse circuit without REVERSE** (`Anulpha Pass`), and its room form shows the
-  entry names (`ANULPHA_PASS_R`), for its own rooms too.
 - **2048 in a debug build overflows the load thread's stack in the first campaign event** (`race-load`,
   `oag_livery`); `RUST_MIN_STACK=67108864` avoids it. Seen on main too.
 - **2048 ends a LAN race on our built-in results table, not on its own pages**, in a room of 2048 alone
@@ -36,6 +39,6 @@ A Single Race works from both sides, on a LAN and through a lobby. How, what was
 
 ## Next Steps
 
-1. **Tournament and Eliminator** in a mixed room.
+1. **A network Tournament** for one title first, then in a mixed room.
 2. **Separately:** the 2048 title's table choice for HD-lineage races (small, ready once its single-player
    selector is confirmed live in Vita3K).
