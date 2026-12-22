@@ -414,7 +414,8 @@ impl RaceView {
                 let new = made != hud.bar_spend_seen;
                 hud.bar_spend_seen = made;
                 let spent = bar.spend.filter(|_| new).map(|(_, end)| end);
-                hud.bar_effects.step(dt, bar.fill, bar.trigger, spent);
+                hud.bar_effects
+                    .step(dt, bar.fill, bar.trigger, spent, bar.boost);
             }
         }
     }

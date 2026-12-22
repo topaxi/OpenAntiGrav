@@ -1,5 +1,6 @@
-//! The bar's strip and its `<ImageModel>` effects: where the strip's four pieces are and their
-//! tint, which effects are up, and what the HUD writes into their materials.
+//! The bar's strip, spend labels and `<ImageModel>` effects: where the strip's four pieces are
+//! and their tint, the labels' figures, which effects are up, and what the HUD writes into their
+//! materials.
 //!
 //! `FUN_0004d680` steps the original's, through `FUN_0004a058` while a spend plays and
 //! `FUN_0004a8d8` otherwise (`docs/ghidra/functions/ps3-hdfury-eu/zone-battle-hud-effects.md`,
@@ -150,6 +151,8 @@ pub struct Effects {
     /// `+0x88` and the phase of its pulse, `+0x90`.
     brightness: f32,
     phase: f32,
+    /// The BOOST and ABSORB labels' figures.
+    labels: [f32; 2],
 }
 
 impl Default for Effects {
@@ -166,14 +169,15 @@ impl Default for Effects {
             end_flow: 0.0,
             brightness: REST,
             phase: 0.0,
+            labels: [0.0; 2],
         }
     }
 }
 
 impl Effects {
-    /// One step of `dt` seconds: `bar` is the fill after it, `trigger` the fill a spend needs and
-    /// `spent` the end a spend made in it runs into.
-    pub fn step(&mut self, dt: f32, bar: f32, trigger: f32, spent: Option<End>) {
+    /// One step of `dt` seconds: `bar` is the fill after it, `trigger` the fill a spend needs,
+    /// `spent` the end a spend made in it runs into and `boost` the zones a spend now would add.
+    pub fn step(&mut self, dt: f32, bar: f32, trigger: f32, spent: Option<End>, boost: f32) {
         if let Some(end) = spent {
             let strip = self.strip();
             self.slide = Some(Slide {
@@ -187,6 +191,14 @@ impl Effects {
         self.bar = bar.clamp(0.0, 1.0);
         self.trigger = trigger;
         let Some(mut slide) = self.slide else {
+            // The original writes the labels in its at-rest step alone, so they hold their
+            // figures while a spend plays.
+            let absorb = if self.bar >= self.trigger {
+                100.0 * self.bar
+            } else {
+                0.0
+            };
+            self.labels = [boost, absorb];
             self.idle(dt);
             return;
         };
@@ -202,6 +214,13 @@ impl Effects {
             self.length = 0.0;
             self.hold = HOLD;
         }
+    }
+
+    /// What the BOOST and ABSORB labels read: the zones a spend would add, and the energy in
+    /// percent, `0` below the spend threshold.
+    #[must_use]
+    pub fn labels(&self) -> [f32; 2] {
+        self.labels
     }
 
     /// Where the strip's pieces are now.
@@ -310,18 +329,18 @@ mod tests {
 
     fn run(effects: &mut Effects, seconds: f32, bar: f32) {
         for _ in 0..(seconds * 60.0).round() as usize {
-            effects.step(DT, bar, 0.1, None);
+            effects.step(DT, bar, 0.1, None, 0.0);
         }
     }
 
     #[test]
     fn the_hex_waits_for_the_trigger_and_the_strip_for_a_full_bar() {
         let mut effects = Effects::default();
-        effects.step(DT, 0.05, 0.1, None);
+        effects.step(DT, 0.05, 0.1, None, 0.0);
         assert!(names(&effects).is_empty(), "nothing to spend yet");
-        effects.step(DT, 0.1, 0.1, None);
+        effects.step(DT, 0.1, 0.1, None, 0.0);
         assert_eq!(names(&effects), [TRIGGER_MODEL]);
-        effects.step(DT, 1.0, 0.1, None);
+        effects.step(DT, 1.0, 0.1, None, 0.0);
         assert_eq!(
             names(&effects),
             [TRIGGER_MODEL, FULL_MODELS[0], FULL_MODELS[1]]
@@ -337,7 +356,7 @@ mod tests {
     fn a_full_spend_lasts_three_seconds() {
         let mut effects = Effects::default();
         run(&mut effects, 3.0, 1.0);
-        effects.step(DT, 0.0, 0.1, Some(End::Boost));
+        effects.step(DT, 0.0, 0.1, Some(End::Boost), 0.0);
         assert_eq!(
             names(&effects),
             BOOST_MODELS,
@@ -360,7 +379,7 @@ mod tests {
     fn a_part_spend_reaches_its_end_first() {
         let mut effects = Effects::default();
         run(&mut effects, 3.0, 0.5);
-        effects.step(DT, 0.0, 0.1, Some(End::Absorb));
+        effects.step(DT, 0.0, 0.1, Some(End::Absorb), 0.0);
         run(&mut effects, 0.2, 0.0);
         assert!(names(&effects).is_empty(), "still sliding");
         run(&mut effects, 0.2, 0.0);
@@ -377,12 +396,12 @@ mod tests {
     #[test]
     fn the_strip_eases_to_its_length() {
         let mut effects = Effects::default();
-        effects.step(DT, 0.5, 0.1, None);
+        effects.step(DT, 0.5, 0.1, None, 0.0);
         let first = effects.strip();
         near(first.cap, 20.0);
         assert_eq!(first.bodies, [0.0; 2]);
         for _ in 0..9 {
-            effects.step(DT, 0.5, 0.1, None);
+            effects.step(DT, 0.5, 0.1, None, 0.0);
         }
         let tenth = effects.strip();
         let length = 400.0 * (1.0 - 0.95_f32.powi(10));
@@ -401,17 +420,17 @@ mod tests {
         let body = rest.bodies[0];
         near(body, 0.64375 * 320.0);
         let step = 940.0 * DT;
-        effects.step(DT, 0.0, 0.1, Some(End::Boost));
+        effects.step(DT, 0.0, 0.1, Some(End::Boost), 0.0);
         let moved = effects.strip();
         near(moved.joint, -step);
         assert_eq!((moved.bodies, moved.cap), (rest.bodies, 80.0));
         for _ in 0..15 {
-            effects.step(DT, 0.0, 0.1, None);
+            effects.step(DT, 0.0, 0.1, None, 0.0);
         }
         // 550 - (206 + 80) = 264 units of way: 16 ticks cover 250.7, the 17th arrives.
         near(effects.strip().joint, -16.0 * step);
         assert!(names(&effects).is_empty());
-        effects.step(DT, 0.0, 0.1, None);
+        effects.step(DT, 0.0, 0.1, None, 0.0);
         let arrived = effects.strip();
         near(arrived.bodies[0], body);
         near(arrived.bodies[1], body - step);
@@ -419,7 +438,7 @@ mod tests {
         assert_eq!(names(&effects), BOOST_MODELS);
         // The far body is 206 units, 14 ticks; the near one starts on the far one's last.
         for _ in 0..13 {
-            effects.step(DT, 0.0, 0.1, None);
+            effects.step(DT, 0.0, 0.1, None, 0.0);
         }
         let near_half = effects.strip();
         assert_eq!(near_half.bodies[1], 0.0);
@@ -434,7 +453,7 @@ mod tests {
     fn an_absorb_mirrors_a_boost() {
         let mut effects = Effects::default();
         run(&mut effects, 5.0, 0.5);
-        effects.step(DT, 0.0, 0.1, Some(End::Absorb));
+        effects.step(DT, 0.0, 0.1, Some(End::Absorb), 0.0);
         near(effects.strip().joint, 940.0 * DT);
         run(&mut effects, 17.0 / 60.0, 0.0);
         let arrived = effects.strip();
@@ -443,15 +462,44 @@ mod tests {
     }
 
     #[test]
+    fn the_labels_hold_through_a_spend_and_follow_the_bar_again_after() {
+        let mut effects = Effects::default();
+        effects.step(DT, 0.5, 0.1, None, 2.0);
+        assert_eq!(effects.labels(), [2.0, 50.0]);
+        effects.step(DT, 0.0, 0.1, Some(End::Boost), 0.0);
+        let mut ticks = 1;
+        // The bar refills under the spend: nothing is written until it is at rest.
+        while effects.strip().tint == BOOST_TINT {
+            assert_eq!(effects.labels(), [2.0, 50.0], "tick {ticks}");
+            effects.step(DT, 0.3, 0.1, None, 0.7);
+            ticks += 1;
+            assert!(ticks < 120, "the spend ends");
+        }
+        assert_eq!(effects.labels(), [2.0, 50.0], "the drain's last tick");
+        effects.step(DT, 0.3, 0.1, None, 0.7);
+        assert_eq!(effects.labels()[0], 0.7);
+        near(effects.labels()[1], 30.0);
+    }
+
+    #[test]
+    fn absorb_reads_nothing_below_the_spend_threshold() {
+        let mut effects = Effects::default();
+        effects.step(DT, 0.099, 0.1, None, 0.0);
+        assert_eq!(effects.labels()[1], 0.0);
+        effects.step(DT, 0.1, 0.1, None, 0.0);
+        near(effects.labels()[1], 10.0);
+    }
+
+    #[test]
     fn the_strip_takes_each_states_tint() {
         let mut effects = Effects::default();
-        effects.step(DT, 0.05, 0.1, None);
+        effects.step(DT, 0.05, 0.1, None, 0.0);
         assert_eq!(effects.strip().tint, 0x64ff_ffff);
-        effects.step(DT, 0.1, 0.1, None);
+        effects.step(DT, 0.1, 0.1, None, 0.0);
         assert_eq!(effects.strip().tint, 0xffff_ffff);
-        effects.step(DT, 0.0, 0.1, Some(End::Boost));
+        effects.step(DT, 0.0, 0.1, Some(End::Boost), 0.0);
         assert_eq!(effects.strip().tint, 0xff10_e0f9);
-        effects.step(DT, 0.0, 0.1, Some(End::Absorb));
+        effects.step(DT, 0.0, 0.1, Some(End::Absorb), 0.0);
         assert_eq!(effects.strip().tint, 0xff64_ff64);
     }
 }

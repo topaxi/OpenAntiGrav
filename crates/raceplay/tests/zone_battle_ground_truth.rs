@@ -943,6 +943,29 @@ fn check_strip_elsewhere(name: &str, loaded: &race::Loaded) {
     let half = sprites_at(0.5);
     let pieces = if name == "2048" { 0 } else { 4 };
     assert_eq!(half.abs_diff(empty), pieces, "{name}: the strip's pieces");
+    check_labels_hold(name, &mut race);
+}
+
+/// The BOOST and ABSORB labels hold their figures while a spend plays and read the empty bar
+/// after it, on a title that draws no strip too.
+fn check_labels_hold(name: &str, race: &mut race::Race) {
+    let labels = |race: &race::Race| {
+        let shown = race.readout().zone_battle.expect("a readout");
+        (shown.boost, shown.absorb)
+    };
+    let held = labels(race);
+    assert!(held.0 > 0.0 && held.1 == 50.0, "{name}: {held:?}");
+    race.tick(&press(oag_gameplay::input::Button::Square));
+    for _ in 0..5 {
+        race.tick(&PlayerInputs::none());
+    }
+    assert_eq!(field(race).rules.racers[0].bar, 0, "{name}: spent");
+    assert_eq!(labels(race), held, "{name}: held while the spend plays");
+    for _ in 0..120 {
+        set_bar(race, 0, 0.0);
+        tick_without_spends(race);
+    }
+    assert_eq!(labels(race), (0.0, 0.0), "{name}: released");
 }
 
 /// Omega ships Zone Battle's files in its base package: the race loads off them.
