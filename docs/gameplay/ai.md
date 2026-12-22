@@ -2580,8 +2580,8 @@ of 52, without the two rules): plain mixer 4.5 / 16 / 6; feedback at 0.5, 2 and 
 3.6 / 25 / 10; feedback 2 with turn-first 0.65, 0.8, 0.99: 3.0 / 30 / 5, 3.2 / 26 / 6, 3.3 / 27 / 7. The
 shift threshold at 0.0, 0.3 and 0.6 gave lone wall ticks that did not separate. The lift threshold, with
 `square` at FLASH over six seeds (wins) and the three failing circuits at VENOM (unfinished of 6): at 0.3,
-2 wins and 1 of 6; at 0.6, 4 wins and 0; at 0.8, 5 and 0; at 1.0, 6 and 0; without the lift, 6 wins and the
-three circuits unfinished. A difference of one or two unfinished runs is noise: a race that changes anywhere
+2 wins and 1 of 6; at 0.6, 4 wins and 0; at 0.8, 5 and 0; at 1.0, 6 and 0; without the lift, 6 wins and
+4 of 6 unfinished (both `Chenghou_Project` and `Sol_2` seeds). A difference of one or two unfinished runs is noise: a race that changes anywhere
 changes everywhere after.
 
 **Chatter** (lone runs, `square` and `altima`, 2026-12-22, before the two rules): the airbrake difference
