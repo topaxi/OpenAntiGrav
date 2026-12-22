@@ -600,8 +600,7 @@ impl RaceSim {
         if ship.physics.craft_state != oag_physics::CraftState::Racing {
             return oag_physics::ShipControls::default();
         }
-        // The player's own hull, the same way an opponent gets its own. See
-        // `oag_ai::pace::hull_yaw_ceiling`.
+        // The player's own hull, as an opponent gets its own: `oag_ai::hull_yaw_ceiling`.
         let yaw_ceiling = oag_ai::hull_yaw_ceiling(&ship.handling, &ship.physics.body);
         let route = ship.driver.branching.route;
         ship.driver.drive(
@@ -612,6 +611,7 @@ impl RaceSim {
                 pilot: &pilot,
                 field: &field,
                 yaw_ceiling: Some(yaw_ceiling),
+                airbrakes: oag_ai::AirbrakeHull::of(&ship.handling, &ship.physics.body),
                 air_trim: oag_ai::air_trim(&ship.handling, ship.physics.air_pitch_bias),
                 pack_lead: None,
                 plan: super::routes::plan_for(
@@ -800,6 +800,7 @@ impl Race {
                     pilot: &pilot,
                     field: &field,
                     yaw_ceiling: None,
+                    airbrakes: None,
                     air_trim: 0.0,
                     pack_lead: None,
                     plan: None,
@@ -828,6 +829,7 @@ impl Race {
                         // global belief was wrong for all of them. See
                         // `oag_ai::hull_yaw_ceiling`.
                         yaw_ceiling: Some(oag_ai::hull_yaw_ceiling(&handling, &ship.physics.body)),
+                        airbrakes: oag_ai::AirbrakeHull::of(&handling, &ship.physics.body),
                         plan: super::routes::plan_for(
                             &self.core.sim.routes,
                             self.core.sim.speed_plan.as_deref(),

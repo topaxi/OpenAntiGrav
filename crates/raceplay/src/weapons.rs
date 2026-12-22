@@ -875,6 +875,7 @@ impl Race {
                             pilot: &self.core.sim.ai_pilots[slot],
                             field: &field,
                             yaw_ceiling: None,
+                            airbrakes: None,
                             air_trim: 0.0,
                             pack_lead: None,
                             plan: None,

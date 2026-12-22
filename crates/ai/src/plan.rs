@@ -609,6 +609,7 @@ impl<R: Raycaster + ?Sized> Course<'_, R> {
     ) -> Tick {
         let ctx = Context {
             yaw_ceiling: Some(ceiling),
+            airbrakes: crate::AirbrakeHull::of(&craft.handling, &run.state.body),
             air_trim: crate::air_trim(&craft.handling, run.state.air_pitch_bias),
             pack_lead: None,
             ..Context::new(self.line, tuning)
@@ -617,7 +618,8 @@ impl<R: Raycaster + ?Sized> Course<'_, R> {
         let mut controls = run.driver.drive(&run.state, &ctx);
         let (thrust, brake) = speed_of(run, &controls);
         let differential = controls.airbrake_right - controls.airbrake_left;
-        let (left, right) = airbrakes(brake, differential);
+        let (left, right) =
+            crate::driver::fold_airbrakes(ctx.airbrakes, brake, differential, tuning);
         controls.thrust = thrust;
         controls.airbrake_left = left;
         controls.airbrake_right = right;

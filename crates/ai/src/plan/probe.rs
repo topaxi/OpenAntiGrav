@@ -255,6 +255,7 @@ pub fn stages<R: Raycaster + ?Sized>(
     }
     let ctx = crate::Context {
         yaw_ceiling: Some(yaw),
+        airbrakes: crate::AirbrakeHull::of(&craft.handling, &run.state.body),
         air_trim: crate::air_trim(&craft.handling, run.state.air_pitch_bias),
         pack_lead: None,
         ..crate::Context::new(course.line, tuning)
@@ -262,7 +263,7 @@ pub fn stages<R: Raycaster + ?Sized>(
     let mut controls = run.driver.drive(&run.state, &ctx);
     let (thrust, brake) = plan.follow(&run, course.dt, 1.0);
     let differential = controls.airbrake_right - controls.airbrake_left;
-    let (left, right) = super::airbrakes(brake, differential);
+    let (left, right) = crate::driver::fold_airbrakes(ctx.airbrakes, brake, differential, tuning);
     controls.thrust = thrust;
     controls.airbrake_left = left;
     controls.airbrake_right = right;

@@ -476,6 +476,7 @@ impl Race {
                 pilot: &self.core.sim.ai_pilots[slot],
                 field,
                 yaw_ceiling: Some(oag_ai::hull_yaw_ceiling(&ship.handling, &ship.physics.body)),
+                airbrakes: None,
                 plan: super::routes::plan_for(
                     &self.core.sim.routes,
                     self.core.sim.speed_plan.as_deref(),
@@ -712,6 +713,7 @@ impl Race {
             pilot: &self.core.sim.ai_pilots[slot],
             field,
             yaw_ceiling: None,
+            airbrakes: None,
             plan: None,
         };
         if ship.driver.wants_to_drop(&context).is_none() {
@@ -749,6 +751,7 @@ impl RaceSim {
             pilot: &self.ai_pilots[slot],
             field,
             yaw_ceiling: None,
+            airbrakes: None,
             plan: None,
         };
         self.world.ships[slot]
