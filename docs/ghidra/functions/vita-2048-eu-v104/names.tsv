@@ -850,3 +850,7 @@
 0x811cece0	function	Craft_UpdateAirbrakes	84	prototype-abilities.md
 0x811cf35a	function	Craft_UpdateBrake	80	prototype-abilities.md
 0x811cf532	function	Craft_UpdateEngine	82	prototype-abilities.md
+0x811da7bc	function	NormalBombBlast_Draw	80	weapon-lights.md
+0x81293296	function	Quake_Draw	80	weapon-lights.md
+0x812929f4	function	Quake_Update	80	weapon-lights.md
+0x81204a86	function	Rocket_Draw	80	weapon-lights.md
