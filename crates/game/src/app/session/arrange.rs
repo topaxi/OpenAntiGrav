@@ -34,6 +34,13 @@ impl Session {
         // (`NetPlay::begin_join`), so none of the local launch below applies.
         if let Some(net) = &self.net {
             let title = self.shell.as_ref().map_or("", |shell| shell.title.name);
+            // The board lists the craft nobody flies by team.
+            if let Some(shell) = &self.shell {
+                race_stage
+                    .race
+                    .core
+                    .name_field(|key| shell.strings.get_or_id(key).to_string());
+            }
             if let Err(e) = net.begin_join(&mut race_stage.race, title) {
                 join_error = Some(e);
             } else if self.settings.replay.record && crate::replays::WRITES && !net.mixed() {

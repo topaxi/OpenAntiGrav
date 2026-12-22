@@ -605,3 +605,15 @@ fn a_named_person_is_drawn_by_name_on_the_built_in_table() {
     assert!(texts.contains(&"ADA".to_string()), "{texts:?}");
     assert!(!texts.contains(&"YOU".to_string()), "{texts:?}");
 }
+
+/// A craft nobody flew reads by the team the race named it, not by its grid slot.
+#[test]
+fn a_craft_with_a_team_name_reads_by_it() {
+    let mut board = board();
+    for row in board.rows.iter_mut().filter(|row| !row.player) {
+        row.name = Some("Assegai".to_string());
+    }
+    let texts = texts(&draw_list(&board, 12.0, None));
+    assert!(texts.contains(&"ASSEGAI".to_string()));
+    assert!(!texts.iter().any(|text| text.starts_with("SLOT ")));
+}
