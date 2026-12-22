@@ -45,7 +45,11 @@ const PULSE: &str = "boot; SHOTS drop DROPPED; ticks 60; key; ticks 3; \
 /// RACE REMIX's rows, listed from every disc on the search path, and a launch off them.
 const REMIX: &str = "boot; select remix; press cross; until page=oag.remix/remix; \
      until background_reads=idle within 3000; ticks 60; \
-     select launch_remix; press cross; until stage=race within 6000";
+     set \"mod.oag.remix.track_title=Wipeout Pure\"; set \"mod.oag.remix.craft_title=Wipeout HD\"; \
+     until background_reads=idle within 3000; ticks 30; \
+     set mod.oag.remix.team=Piranha; ticks 30; \
+     set \"mod.oag.remix.track_title=Wipeout Pulse\"; set \"mod.oag.remix.craft_title=Wipeout Pulse\"; \
+     ticks 30; select launch_remix; press cross; until stage=race within 6000";
 
 /// HD's campaign screens, and a race through to the end screens.
 const HD: &str = "boot; until stage=menu within 3000; \
@@ -133,4 +137,35 @@ fn pures_chain_and_race_read_nothing_on_the_frame() {
 #[ignore = "needs the decrypted 2048 package in data/extracted/vita/"]
 fn vitas_race_and_map_read_nothing_on_the_frame() {
     assert_reads_nothing(vita(), "frame-reads-vita", VITA);
+}
+
+/// A mod switched on the MODS page: the menus' lists are read again, through the new set.
+#[test]
+#[ignore = "needs a Pulse disc image in data/images/ and the official mods"]
+fn a_mod_switch_reads_the_menus_lists_again() {
+    let Some(image) = pulse() else { return };
+    if !official_remix() {
+        return;
+    }
+    let reads = |script: &str, tag: &str| {
+        let run = drive_with(&image, tag, script, None, &[("RUST_LOG", "oag_game=debug")]);
+        assert!(run.output.status.success(), "{}", run.why_not_success());
+        run.stderr()
+            .lines()
+            .filter(|line| line.contains("reading it for the menus' lists"))
+            .count()
+    };
+    let visit = "select remix; press cross; until page=oag.remix/remix; \
+                 until background_reads=idle within 3000; press circle; until page=main; ";
+    let switch = "select mods; press cross; until page=mods; select oag.hillside; press cross; \
+                  until page=mod_detail; set mods.enabled=off; ticks 30; press circle; \
+                  until page=mods; press circle; until page=main; ";
+    let once = reads(&format!("boot; {visit}{visit}"), "lists-once");
+    let twice = reads(&format!("boot; {visit}{switch}{visit}"), "lists-twice");
+    assert!(once > 0);
+    assert_eq!(
+        twice,
+        once * 2,
+        "one read a source before the switch and one after"
+    );
 }

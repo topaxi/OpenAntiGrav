@@ -1,8 +1,9 @@
 //! What the menus ask of a title's disc: the circuits and roster a two-title race page lists
 //! ([`crate::title_lists::catalogue`]) and what the disc holds of a mode's own data
 //! ([`crate::boot::mode_data_held`]). Each source is read once a session, on a thread of its
-//! own: a disc does not change under a session, and a mod's entries are not in the read (they
-//! are asked of the registry each time).
+//! own, and kept until the mods are rebuilt: a disc does not change under a session, but the
+//! catalogue is read through the enabled mods' entries. The mode data is the disc's alone (a
+//! mod's is asked of the registry each time).
 
 use std::collections::BTreeMap;
 
@@ -39,6 +40,7 @@ impl DiscData {
         {
             self.opens += 1;
         }
+        log::debug!("{source}: reading it for the menus' lists");
         let path = source.to_string();
         let read = Prepared::spawn("disc-data", move || read(&path));
         self.reading.push((source.to_string(), read));
@@ -89,6 +91,11 @@ impl DiscData {
             catalogue: Err("the disc could not be read".to_string()),
         });
         self.read.insert(source, read);
+    }
+
+    /// Whether a read is under way.
+    pub(crate) fn is_reading(&self) -> bool {
+        !self.reading.is_empty()
     }
 
     /// Takes in the reads that have finished; whether any did.

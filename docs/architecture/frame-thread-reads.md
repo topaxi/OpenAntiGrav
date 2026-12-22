@@ -82,6 +82,12 @@ A campaign screen therefore opens on a later frame after its press, the menus ru
 a dropped screenshot, a language switch and a row's art likewise. On the web every job is made
 in place, as `Task` does.
 
+**The menus' list rows** (`session/disc_data.rs`, `session/queries.rs`): one read a source,
+kept until the mods are rebuilt, since the catalogue is read through the enabled mods' entries.
+While a source is being read, the TRACK, TEAM and VARIANT rows that come from it are empty,
+not the previous title's list, and keep their saved pick. A launch pressed then waits for the
+read and takes the saved pick, or the first circuit where the disc has none by that id.
+
 ## What a run showed
 
 Debug build, `--drive`: `crates/game/tests/drive_ground_truth/frame_reads.rs` walks Pulse's
@@ -111,6 +117,18 @@ does not wait for the disc. The read is dropped as a race loads, so no race hold
 of the screens' sheet. The frame that returns is still long (HD, release, about 470 ms at load 50,
 before and after): the race's teardown is about 160 ms of it, showing the screen about 50 ms,
 the rest unattributed.
+
+Release build, the calling thread's time for one source's list, three processes each, taken
+under a load average of 40 to 63 (2026-12-22), so upper bounds. Cold drops the source from the
+page cache first. "Read in place" is `title_lists::catalogue` on the caller, which is what a list
+cost before the memo; "memo" is TRACK and TEAM together through the menus' own query.
+
+| Source | Read in place, cold, ms | Read in place, warm, ms | Memo, first ask, ms | Memo, read, ms |
+| --- | --- | --- | --- | --- |
+| Pure | 38 to 95 | 28 to 39 | under 0.07 | under 0.02 |
+| Pulse | 31 to 41 | 19 to 34 | under 0.08 | under 0.04 |
+| 2048 | 63 to 99 | 35 to 53 | under 0.08 | under 0.04 |
+| HD | 42 to 84 | 15 to 60 | under 0.08 | under 0.05 |
 
 ## Still on the frame
 
