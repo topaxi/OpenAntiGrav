@@ -636,7 +636,7 @@ impl Session {
                 let mut eye_resolve = (right_eye.is_some()
                     && self.gpu.temporal
                     && presentation.reconstruction.is_temporal())
-                .then(|| crate::stereo::EyeResolve {
+                .then_some(crate::stereo::EyeResolve {
                     framebuffer: &mut self.framebuffer,
                     rect,
                     presentation,
