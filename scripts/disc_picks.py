@@ -9,10 +9,11 @@ three minutes. How often this finds a real miss, and what it cannot find, is in
 `docs/architecture/disc-picks.md`.
 
     python3 scripts/disc_picks.py              # print the picks, the filter and the estimate
-    python3 scripts/disc_picks.py --run        # and run them
+    python3 scripts/disc_picks.py --run        # and run them, under the gate lock
     python3 scripts/disc_picks.py selftest     # offline
 
-`--budget S` changes the budget, `--base REF` the branch point (`OAG_AFFECTED_BASE`,
+`--run` takes the gate lock itself (`scripts/gate-run.sh`): never wrap it in
+`flock` or call it from inside a gate. `--budget S` changes the budget, `--base REF` the branch point (`OAG_AFFECTED_BASE`,
 else `main`). Times come from the newest `target/test-data*.log` of any
 worktree of this repository; a test in none of them counts as `UNKNOWN_SECONDS`.
 """
@@ -195,14 +196,21 @@ def disc_units(root: Path, ws: affected.Workspace, selection, full: bool) -> lis
     return list(units.values())
 
 
-def read_times(logs: list[Path]) -> dict[tuple[str, str, str], float]:
-    """`(package, binary, test)` to seconds, the newest log winning."""
-    times: dict[tuple[str, str, str], float] = {}
+def read_times(logs: list[Path]) -> dict[tuple[str, str], float]:
+    """`(package, test)` to seconds, the newest log winning.
+
+    A test is named `module::test` whichever binary held it: a binary of its own
+    lends its name as the module, so a file keeps its times when it moves between
+    the two layouts. Unit tests of a library are left out.
+    """
+    times: dict[tuple[str, str], float] = {}
     for log in sorted(logs, key=lambda p: p.stat().st_mtime):
         for line in log.read_text(errors="replace").splitlines():
             if found := LINE.match(line):
                 seconds, package, binary, test = found.groups()
-                times[(package, binary or "", test)] = float(seconds)
+                if binary:
+                    name = test if re.fullmatch(r"it(_\w+)?", binary) else f"{binary}::{test}"
+                    times[(package, name)] = float(seconds)
     return times
 
 
@@ -214,26 +222,32 @@ def find_logs(root: Path) -> list[Path]:
     return [f for tree in trees for f in tree.glob("target/test-data*.log")]
 
 
-def add_times(units: list[Unit], times: dict[tuple[str, str, str], float]) -> None:
-    by_binary: dict[tuple[str, str], list[tuple[str, float]]] = {}
-    for (package, binary, test), seconds in times.items():
-        by_binary.setdefault((package, binary), []).append((test, seconds))
-    modules = [(u.package, u.binary, u.module) for u in units]
+def children(unit: Unit, units: list[Unit]) -> list[str]:
+    """The modules below `unit` that are units with a file of their own."""
+    if not unit.module:
+        return []
+    return sorted(
+        u.module
+        for u in units
+        if (u.package, u.binary) == (unit.package, unit.binary)
+        and u.module.startswith(f"{unit.module}::")
+    )
+
+
+def add_times(units: list[Unit], times: dict[tuple[str, str], float]) -> None:
+    by_package: dict[str, list[tuple[str, float]]] = {}
+    for (package, test), seconds in times.items():
+        by_package.setdefault(package, []).append((test, seconds))
     for unit in units:
-        rows = by_binary.get((unit.package, unit.binary), [])
-        if unit.module:
-            # A submodule with a file of its own is its own unit.
-            inner = tuple(
-                f"{m}::"
-                for p, b, m in modules
-                if (p, b) == (unit.package, unit.binary) and m.startswith(f"{unit.module}::")
-            )
-            rows = [
-                (t, s) for t, s in rows
-                if t.startswith(f"{unit.module}::") and not (inner and t.startswith(inner))
-            ]
+        inner = tuple(f"{m}::" for m in children(unit, units))
+        prefix = f"{unit.module or unit.binary}::"
+        rows = [
+            s
+            for t, s in by_package.get(unit.package, [])
+            if t.startswith(prefix) and not (inner and t.startswith(inner))
+        ]
         unit.tests = len(rows)
-        unit.seconds = sum(s for _, s in rows)
+        unit.seconds = sum(rows)
         if not rows:
             unit.tests = unit.text.count("#[test]")
             unit.unknown = unit.tests
@@ -301,16 +315,20 @@ def pick(units: list[Unit], cap: int, budget: float) -> tuple[list[Unit], list[U
     return taken, left
 
 
-def filterset(units: list[Unit]) -> str:
-    parts: dict[tuple[str, str], list[str]] = {}
-    for unit in units:
-        parts.setdefault((unit.package, unit.binary), []).append(unit.module)
+def filterset(taken: list[Unit], units: list[Unit]) -> str:
+    """The nextest filter for `taken`, leaving out the units below them that are not."""
+    chosen = {(u.package, u.binary, u.module) for u in taken}
     out = []
-    for (package, binary), modules in sorted(parts.items()):
-        inner = f"package(={package}) & binary(={binary})"
-        if all(modules):
-            inner += f" & test(/^({'|'.join(sorted(modules))})::/)"
-        out.append(f"({inner})")
+    for unit in sorted(taken, key=lambda u: (u.package, u.binary, u.module)):
+        clause = f"package(={unit.package}) & binary(={unit.binary})"
+        if unit.module:
+            clause += f" & test(/^{unit.module}::/)"
+            left = [
+                m for m in children(unit, units) if (unit.package, unit.binary, m) not in chosen
+            ]
+            if left:
+                clause += f" - test(/^({'|'.join(left)})::/)"
+        out.append(f"({clause})")
     return " | ".join(out)
 
 
@@ -341,10 +359,10 @@ def choose(root: Path, base: str, times: dict, cap: int, budget: float):
         unit.in_group = any(p == unit.package and r.search(sample) for p, r in groups)
     add_times(units, times)
     score(units, diff)
-    return pick(units, cap, budget)
+    return (*pick(units, cap, budget), units)
 
 
-def report(taken: list[Unit], left: list[Unit], cap: int) -> None:
+def report(taken: list[Unit], left: list[Unit], units: list[Unit], cap: int) -> None:
     if not taken:
         print("disc-picks: no disc test matches this diff")
         return
@@ -359,14 +377,38 @@ def report(taken: list[Unit], left: list[Unit], cap: int) -> None:
     if left:
         shown = ", ".join(u.label for u in left[:8])
         print(f"disc-picks: {len(left)} more matched and did not fit, best first: {shown}")
-    print(f"disc-picks: filter: {filterset(taken)}")
+    print(f"disc-picks: filter: {filterset(taken, units)}")
 
 
-def run(root: Path, taken: list[Unit]) -> int:
-    command = ["cargo", "nextest", "run", "--no-fail-fast", "--run-ignored", "all"]
+def nextest_command(taken: list[Unit], units: list[Unit]) -> list[str]:
+    command = ["cargo", "nextest", "run", "--run-ignored", "all"]
     for package in sorted({u.package for u in taken}):
         command += ["-p", package]
-    command += ["-E", filterset(taken), *gpu_vram_cap.nextest_args()]
+    return [*command, "-E", filterset(taken, units)]
+
+
+def build_then_lock(
+    root: Path, taken: list[Unit], units: list[Unit], options: list[str]
+) -> int:
+    """Builds the picks, then runs them under the shared gate lock.
+
+    A second set of games beside a disc run is what the `gpu-vram` cap cannot
+    see, so the tests wait for the lock; the build does not.
+    """
+    # `gate-run.sh` fixes both, and a build under other values would be redone
+    # while the lock is held.
+    env = dict(os.environ)
+    env.setdefault("OAG_GIT_HASH", "test-data")
+    env.setdefault("OAG_BUILD_DATE", "")
+    built = subprocess.run([*nextest_command(taken, units), "--no-run"], cwd=root, env=env)
+    if built.returncode:
+        return built.returncode
+    locked = ["scripts/gate-run.sh", "test-data-picks", "--run-locked", *options]
+    return subprocess.run(locked, cwd=root, env=env).returncode
+
+
+def run_locked(root: Path, taken: list[Unit], units: list[Unit]) -> int:
+    command = [*nextest_command(taken, units), "--no-fail-fast", *gpu_vram_cap.nextest_args()]
     env = dict(os.environ, OAG_REQUIRE_GAME_DATA="1")
     return subprocess.run(command, cwd=root, env=env).returncode
 
@@ -375,6 +417,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("command", nargs="?", choices=["selftest"])
     parser.add_argument("--run", action="store_true")
+    parser.add_argument("--run-locked", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--budget", type=float, default=BUDGET_SECONDS)
     parser.add_argument("--base", default=os.environ.get("OAG_AFFECTED_BASE", "main"))
     args = parser.parse_args()
@@ -384,9 +427,15 @@ def main() -> int:
     cap = gpu_vram_cap.cap_for(
         gpu_vram_cap.dedicated_cards(Path("/sys/class/drm"), "nvidia-smi")
     )
-    taken, left = choose(root, args.base, read_times(find_logs(root)), cap, args.budget)
-    report(taken, left, cap)
-    return run(root, taken) if args.run and taken else 0
+    times = read_times(find_logs(root))
+    taken, left, units = choose(root, args.base, times, cap, args.budget)
+    report(taken, left, units, cap)
+    if not taken:
+        return 0
+    if args.run_locked:
+        return run_locked(root, taken, units)
+    options = [f"--base={args.base}", f"--budget={args.budget}"]
+    return build_then_lock(root, taken, units, options) if args.run else 0
 
 
 def selftest() -> int:
@@ -433,15 +482,24 @@ def selftest() -> int:
     expect("the budget leaves the slow one out", [u.module for u in left], [slow.module])
     expect("and takes the next", [u.module for u in taken], [quick.module])
     expect("the group runs at its cap", estimate([quick], 2), 40.0)
-    expect("a filter", filterset([quick]), "(package(=oag-a) & binary(=it) & test(/^(quick_ground_truth)::/))")
+    only = "(package(=oag-a) & binary(=it) & test(/^quick_ground_truth::/))"
+    expect("a filter", filterset([quick], [quick, slow]), only)
 
-    times = {("oag-a", "it", "m::one"): 2.0, ("oag-a", "it", "m::sub::two"): 3.0}
+    times = {("oag-a", "m::one"): 2.0, ("oag-a", "m::sub::two"): 3.0, ("oag-a", "old::a"): 4.0}
     top = Unit("oag-a", "it", "m", "m.rs", "")
     sub = Unit("oag-a", "it", "m::sub", "m/sub.rs", "")
     new = Unit("oag-a", "it", "n", "n.rs", "#[test]\n#[test]\n")
-    add_times([top, sub, new], times)
+    alone = Unit("oag-a", "old", "", "old.rs", "")
+    add_times([top, sub, new, alone], times)
     expect("a submodule keeps its own time", (top.seconds, sub.seconds), (2.0, 3.0))
     expect("an unlogged test", (new.unknown, new.seconds), (2, 2 * UNKNOWN_SECONDS))
+    expect("a binary of its own lends its name", alone.seconds, 4.0)
+    expect(
+        "a taken module leaves out the one below it that was not",
+        filterset([top], [top, sub]),
+        "(package(=oag-a) & binary(=it) & test(/^m::/) - test(/^(m::sub)::/))",
+    )
+    expect("and keeps it when it was", " - " in filterset([top, sub], [top, sub]), False)
     line = "        PASS [  12.345s] (  7/100) oag-a::it m::one"
     expect("a log line", LINE.match(line).groups(), ("12.345", "oag-a", "it", "m::one"))
 

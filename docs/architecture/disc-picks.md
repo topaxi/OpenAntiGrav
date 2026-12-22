@@ -2,7 +2,8 @@
 
 `just test-data-picks` (`scripts/disc_picks.py`) names the disc test files that match a
 branch's diff most directly, prints a `cargo nextest` filter and an estimate, and runs them
-with `--run`. It does not replace the lead's `test-data`: it finds the common miss before a
+with `--run`: it builds them, then runs them under the shared gate lock (never wrap it in
+`flock` or call it from inside a gate). It does not replace the lead's `test-data`: it finds the common miss before a
 merge does. Measured 2026-12-22.
 
 ## What it chooses
@@ -21,7 +22,8 @@ code lines (tests, docs and comment lines left out):
 
 The best are taken while the estimate (`gpu-vram` seconds over the cap, the rest over 8) is
 under 180 s; the rest that matched are named. Times come from the newest
-`target/test-data*.log` of any worktree.
+`target/test-data*.log` of any worktree. A test file left out below a taken one is left out
+of the filter too.
 
 ## Measured: past misses replayed
 
@@ -46,7 +48,7 @@ rows were available while the scoring was written; "held out" rows were run once
 | held out | HD launch boost (`33899a6370`, two scene tests) | **no** | 392, 231 of 546 |
 | held out | AI nose to tail (`285ca8305d`, three tests) | yes, all | 5, 2, 4 of 491 |
 | held out | campaign editor (`6833ae2b3`, a menu walk) | yes | 13 of 351 |
-| held out | HD Plasma cues (`4e588745`) | yes | |
+| held out | HD Plasma cues (`4e588745`) | yes | 1 of 82 |
 | held out | aspect ratio default (`551720c5cd`, shadow picture) | **no** | 279 of 778 |
 
 - **11 of 16 branches** name a red test (5 of 8 tune, 6 of 8 held out).
@@ -54,8 +56,10 @@ rows were available while the scoring was written; "held out" rows were run once
   the merged tree shows it.
 - Two hits are on tests the branch had edited itself (`stereo_drs`, AI nose to tail), which a
   member runs by name anyway. Without those and the two above: **9 of 12**.
-- A selection took 1,100 to 1,440 logged test-seconds, 11 to 122 files (72 to 709 tests),
-  and 1 to 6 s to compute. For scale, a few dozen of some 600 matching files is about one in
+- A selection took 1,110 to 1,440 estimated test-seconds, 17 to 122 files (152 to 709 tests),
+  and 1 to 5 s to compute. Old trees hold tests today's logs do not name, each counted as
+  20 s: up to 68 of 152 tests (Plasma cues), 67 of 197 (Pure roster) and 41 of 307 (intro
+  MP4), so those three rows were chosen under a partly invented budget. For scale, a few dozen of some 600 matching files is about one in
   ten.
 - The lap-voices selection run on the present tree: 586 tests passed in **147 s** on 6 cores
   (`taskset -c 0-5`, load 23 to 41, `gpu-vram` 6), after a 5 min 46 s cold build of its test

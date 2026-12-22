@@ -389,7 +389,7 @@ takes the default adapter and the probe does not know which that is.
 | 10,240 | 6,128 | 2 |
 | 12,288 | 4,080 | 1 |
 
-An empty 8 GiB card keeps 4 (3 once more than about 320 MiB of it is taken). The two Omega
+An empty 8 GiB card keeps 4 (3 once more than 368 MiB of it is taken). The two Omega
 tests outside the four-slot modules that reach 3 GiB (`shield_shell_scroll`'s `omegas_`,
 `split_screen`'s `omega_`) now hold two slots.
 
