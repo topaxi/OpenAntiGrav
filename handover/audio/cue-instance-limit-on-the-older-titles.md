@@ -24,6 +24,9 @@ The weapons bank is limited on every title with an `SBlk` bank; the law, the por
   [emitter-range.md](../../docs/ghidra/functions/vita-2048-eu-v104/emitter-range.md). HD authors its own ranges
   (stereo and surround pairs, gamma 1.5), Omega ships 2048's file, Pulse and Pure pass theirs per call site (unread).
 - **Not confirmed live:** a refusal in PPSSPP (`0x0898f7d0` returning 0), recipe on the doc page.
+- **Rivals' held loops:** a refused or cut rival `~SHIELD`, `~LEACHATTACH` or travel loop stays silent until
+  it ends, even if that craft then comes close, including a rival's beam aimed at the player while another
+  rival's holds Pulse's one copy.
 - **Unread:** whether the older games re-request a held loop after a refusal; `TURBO` is raised on consecutive
   events in our race (hidden by its 1 copy), whether that re-raise is the original's is not checked.
 - **Left open on 2048:** what becomes of the craft's main emitter (`ship+0x5580`) when a craft is gone; the player's own

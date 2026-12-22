@@ -200,7 +200,8 @@ starts in the same frame.
 ### Copies at once
 
 Peak per cue, without and with the limit, the same seed (7). Counted at each admission with temporary
-logging on the build before the held-loop exception (one-shots are not affected by it). Stress: a weapon
+logging on the build before the held-loop exception: one-shot figures are not affected by it, the
+held loops' (`~ROCKETTVL` here) predate it. Stress: a weapon
 given again on every press (`--race --give rocket --press square --ticks 1500`).
 
 | Weapon | Cue | Pulse PSP | Pulse PS2 | Pure | HD |
