@@ -19,6 +19,8 @@ reader plays the pickup lines (`oag_sound::sfx::Banks::load_streamed_speech`).
 - **`RACE_Perfect_lap`/`RACE_New_lap_record`**: unblocked (`FUN_81000930` is `GameMode_IsHdLineage`, false
   on events), not wired; `speech_NGP.bnk`, `speech_zone_NGP.bnk` for Zone
   ([race-voices.md](../../docs/ghidra/functions/vita-2048-eu-v104/race-voices.md)).
+- **Speed lap and Eliminator** raise no final-lap line, and a speed lap no line at all: the port gives them no
+  lap total and a speed lap no end. Read `DAT_8153fc4c` for both and how the original ends a speed lap (same page).
 - **Medal, Combat Start and ContElim lines**: posts listed with addresses on the same page, conditions unread.
 - **Omega** posts the same race lines; conditions unread, not wired (same page, "Omega").
 - **The roll's `NGP_Turbo`** outside Zone matches the static read (one 4.46 s pair, not stopped).

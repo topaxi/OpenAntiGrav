@@ -12,12 +12,11 @@
 //!
 //! Render-side: nothing here is in the hashed world.
 
+#[cfg(feature = "view")]
 use crate::RaceView;
 #[cfg(feature = "view")]
 use crate::SimRace;
-use oag_title::lap_hud::LapHud;
-#[cfg(feature = "view")]
-use oag_title::lap_hud::{RaceClass, RaceVoices};
+use oag_title::lap_hud::{LapHud, RaceClass, RaceVoices};
 
 /// What a tick's lap update said, as far as these lines care.
 #[derive(Debug, Clone, Copy, Default)]

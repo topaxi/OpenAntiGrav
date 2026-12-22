@@ -58,17 +58,20 @@ event reaches none of them.
 
 ## Modes
 
+What the original's code posts, read statically. What the port raises differs where a run has no lap total (below).
+
 | Event class | Final lap | Race complete | Place |
 | --- | --- | --- | --- |
 | Race | yes | no | yes |
 | Time trial | yes | yes | yes |
 | Speed lap | see below | yes | yes |
-| Eliminator | yes | yes | yes |
+| Eliminator | see below | yes | yes |
 | Zone | no (mode test) | `RACE_Zone_event_complete`, silent | posted, silent |
 
-**Speed lap.** A 2048 speed lap authors `laps == 0`, and the port's speed lap has no end and no lap total, so a
-speed lap raises none of the three there. How the original ends one, and what its final-lap test does with a
-zero total, are unread.
+**Speed lap and Eliminator.** The port gives neither a lap total (a 2048 speed lap authors `laps == 0`, an
+Eliminator ends on kills), so neither raises a final-lap line there. What the original's final-lap test does with
+their `DAT_8153fc4c` is unread. The port's speed lap has no end either, so it raises no line at all; the
+Eliminator raises complete and place (`an_eliminator_announces_race_complete_and_no_final_lap`).
 
 `speech_zone_NGP.bnk` holds only `RACE_Perfect_lap`, `RACE_Pass`, `RACE_Elite_pass` and
 `RACE_Hardcore_pass`, so a Zone event's complete and place posts make no sound (90).

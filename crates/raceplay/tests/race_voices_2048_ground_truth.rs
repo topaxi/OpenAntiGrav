@@ -84,3 +84,50 @@ fn a_time_trial_announces_the_final_lap_then_race_complete() {
         ]
     );
 }
+
+/// An Eliminator run ends on kills and has no lap total, so no lap is its last: the one line it
+/// raises here is the completion. The kills are written rather than fought for.
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn an_eliminator_announces_race_complete_and_no_final_lap() {
+    let Some(source) = oag_testdata::exact(SOURCE) else {
+        return;
+    };
+    let loaded = oag_raceplay::load(&oag_raceplay::Options {
+        source: source.display().to_string(),
+        class: "VENOM".to_string(),
+        seed: Some(1),
+        mode: oag_race::Mode::Eliminator,
+        eliminator_kill_target: Some(1),
+        ..oag_raceplay::Options::default()
+    })
+    .expect("loading the race");
+    let mut race = oag_raceplay::Race::start(
+        loaded.setup.clone(),
+        loaded.view.clone(),
+        loaded.modules.clone(),
+    );
+    race.core.sim.set_autopilot(true);
+    race.watch_laps(&loaded.hud, None);
+    let mut raised = Vec::new();
+    // Past the second crossing, then one kill.
+    for tick in 0..14_000 {
+        if tick == 13_900 {
+            let standing = &mut race.core.sim.world.ships[0].standing;
+            standing.kills = 1;
+            standing.score = 1000.0;
+        }
+        race.tick(&PlayerInputs::none());
+        for event in race.core.sim.drain_cues() {
+            if let Cue::RaceVoice(line) = event.cue {
+                raised.push(line);
+            }
+        }
+    }
+    assert!(race.core.sim.finished(), "the kill target ends the run");
+    assert!(
+        race.core.sim.world.primary_race().lap >= 2,
+        "laps were driven"
+    );
+    assert_eq!(raised, [RaceVoice::Complete]);
+}
