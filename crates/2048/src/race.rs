@@ -516,10 +516,6 @@ pub const GUEST_ROSTER: oag_title::GuestRoster = oag_title::GuestRoster {
 pub const GRID_SPLIT: oag_title::GridSplit = oag_title::GridSplit {
     numbered_craft: &["1", "2", "3"],
     prototype_craft: Some("4"),
-    // It turns at 0.10 on the stick and is flown on its airbrakes, and this project's driver
-    // does not get it round every circuit
-    // (`docs/gameplay/ai.md`, "A craft that turns on its airbrakes").
-    prototypes_not_drawn: &["Piranha2048"],
     origin: oag_title::Origin::Measured,
 };
 
