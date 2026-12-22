@@ -192,8 +192,8 @@ resume path during review, not by a test, since neither capture site's own
 unit tests touch `Session` at all.
 
 The second site exists because `oag_race::Mode::laps_target` is `None` for
-Speed Lap and Zone, so `RaceSim::finished` never turns `true` for either mode -
-and Speed Lap's entire purpose is a fast lap time. Leaving a race is the one
+Speed Lap and Zone: a Speed Lap finishes only through END SESSION and a Zone run
+only on its craft's destruction, and Speed Lap's entire purpose is a fast lap time. Leaving a race is the one
 exit every mode has in common; finishing is not. See ADR-0049 for the full
 reasoning, including what this still cannot catch (a hard quit or a crash
 between the last `escape`/finish and the moment it happens - `records.rs`'s
@@ -201,12 +201,14 @@ own module doc names this as a known, accepted gap rather than a silent one).
 
 **What the finish announces is judged against the store as it stood before the
 run's first filing**, not as the finish finds it: every pause files the run
-(through the second site), so by then the row already holds its best lap.
-`RunContext::filed` keeps the run's own records row from before the first filing,
-and the finish compares the personal best against it
-(`speed_lap_hd_ground_truth`, `speed_lap_2048_ground_truth`).
+(through the second site), so by then the row already holds its best lap and an
+Omega event its medal. `RunContext::filed` keeps the run's own records row and that
+medal from before the first filing, and the finish compares the personal best
+against the row and takes the unlock cards' "before" profile with the medal set
+back (`speed_lap_hd_ground_truth`, `speed_lap_2048_ground_truth`). An Omega event
+paused after its pass and then restarted or quit keeps the medal and shows no card.
 
-**A 2048 or Omega campaign event files nothing until its race ends**
+**A 2048 campaign event files nothing until its race ends**
 (`oag_title::Campaign::events_file_at_race_end`), as the original does
 ([pause-quit.md](../ghidra/functions/vita-2048-eu-v104/pause-quit.md)): no medal,
 XP, records row or ghost at a pause, so QUIT and RESTART keep none of them.

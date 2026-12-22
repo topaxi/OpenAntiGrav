@@ -57,7 +57,7 @@ effect by itself. No 2048 speed lap authors an objective.
 
 ## Ours
 
-`oag_title::Campaign::events_file_at_race_end` (2048 and Omega): until the race finishes, a pause files no
+`oag_title::Campaign::events_file_at_race_end` (2048): until the race finishes, a pause files no
 medal, XP, records row or ghost; lifetime play statistics still count. A speed lap's RESTART files its row
 and ghost. Ground truths: `unlock_cards_pause_2048_ground_truth`, `speed_lap_2048_ground_truth`.
 
@@ -66,7 +66,8 @@ Not wired: the HD/Fury DLC cells a 2048 source also offers still file at a pause
 
 ## Omega
 
-Checked, applies, ported. `eboot-ps4-omega-eu-v107.bin` has the same speed lap handler at `0x015e04b0`
+Checked, applies, not wired. `eboot-ps4-omega-eu-v107.bin` has the same speed lap handler at `0x015e04b0`
 (END SESSION ends, `Restart 2048` with no lap total commits at `0x015e38e0`, `KillGameVita` cleans up only),
 and its `OnRaceEnd` (`0x015c7dc0`, banking the tally and queuing cards) is called from four finished states
-alone (80). The grade's own call path was not traced there (75).
+alone (80). The grade's own call path was not traced there (75). Ours leaves Omega's flag off because
+Omega's Speed Lap END SESSION row leaves the race without finishing it, so a held run would be lost.

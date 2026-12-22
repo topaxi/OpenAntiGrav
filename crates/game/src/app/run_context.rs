@@ -70,6 +70,8 @@ pub(crate) struct RunContext {
 #[derive(Default, Clone)]
 pub(crate) struct Filed {
     pub(crate) counted: crate::records::Counted,
+    /// The 2048 event's best medal as it stood before this race's first filing.
+    medal_before: Option<Option<crate::records::Medal>>,
     /// The race's records row as it stood before this race's first filing: one row, none
     /// for a key never raced.
     row_before: Option<Option<crate::records::Record>>,
@@ -106,6 +108,52 @@ impl Filed {
             best.medal_improved,
         );
         best
+    }
+
+    /// `records` as the unlock cards' "before" profile: with this event's medal back to what
+    /// it was before this race filed anything, which a pause may already have moved.
+    pub(crate) fn unlock_baseline(
+        &mut self,
+        records: &crate::records::Store,
+        title: &str,
+        cell: &str,
+    ) -> crate::records::Store {
+        let prior = self.medal_before(records, title, cell);
+        let held = records
+            .campaign_medal(title, cell)
+            .and_then(|row| row.best_medal);
+        if held != prior {
+            log::debug!("unlocks: a pause had filed {held:?} on {cell}, {prior:?} before it");
+        }
+        records.with_campaign_medal(title, cell, prior)
+    }
+
+    fn medal_before(
+        &mut self,
+        records: &crate::records::Store,
+        title: &str,
+        cell: &str,
+    ) -> Option<crate::records::Medal> {
+        *self.medal_before.get_or_insert_with(|| {
+            records
+                .campaign_medal(title, cell)
+                .and_then(|row| row.best_medal)
+        })
+    }
+
+    /// Records this race's medal on a 2048 event, and answers the best the event held before
+    /// this race filed anything: what its completion XP is paid against, which a pause's
+    /// own filing of the medal must not move.
+    pub(crate) fn record_2048(
+        &mut self,
+        records: &mut crate::records::Store,
+        title: &str,
+        cell: &str,
+        medal: Option<crate::records::Medal>,
+    ) -> Option<crate::records::Medal> {
+        let before = self.medal_before(records, title, cell);
+        records.record_campaign(title, cell, medal, None);
+        before
     }
 }
 
@@ -191,7 +239,7 @@ impl crate::app::session::Session {
 #[cfg(test)]
 mod tests {
     use super::Filed;
-    use crate::records::{Key, Observation, Store};
+    use crate::records::{Key, Medal, Observation, Store};
 
     fn lap(ticks: u32) -> Observation {
         Observation {
@@ -221,5 +269,37 @@ mod tests {
         // The next run is judged against what that one left.
         let mut next = Filed::default();
         assert!(!next.personal_best(&records, &key, &lap(800)).lap_improved);
+    }
+
+    #[test]
+    fn a_medal_a_pause_filed_is_still_new_to_the_unlock_cards() {
+        let passed = |records: &Store| {
+            records
+                .campaign_medal("t", "event")
+                .is_some_and(|row| row.best_medal.is_some())
+        };
+        let mut records = Store::default();
+        let mut filed = Filed::default();
+        filed.record_2048(&mut records, "t", "event", Some(Medal::Bronze));
+        assert!(passed(&records));
+        assert!(!passed(&filed.unlock_baseline(&records, "t", "event")));
+        // A medal the event held before this race is not new.
+        let mut next = Filed::default();
+        assert!(passed(&next.unlock_baseline(&records, "t", "event")));
+    }
+
+    #[test]
+    fn a_pauses_own_medal_is_not_the_best_the_race_started_with() {
+        let mut records = Store::default();
+        let mut filed = Filed::default();
+        let mut file =
+            |filed: &mut Filed| filed.record_2048(&mut records, "t", "event", Some(Medal::Bronze));
+        assert_eq!(file(&mut filed), None, "the pause");
+        assert_eq!(file(&mut filed), None, "the finish of the same race");
+        assert_eq!(
+            file(&mut Filed::default()),
+            Some(Medal::Bronze),
+            "the next race"
+        );
     }
 }

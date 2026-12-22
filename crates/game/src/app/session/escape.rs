@@ -530,11 +530,11 @@ impl Session {
                 }
             }
             if let Some(progress) = stage.campaign_2048_event.as_ref() {
-                self.records.record_campaign(
+                stage.run.filed.record_2048(
+                    &mut self.records,
                     campaign_title.as_deref().unwrap_or(&key.title),
                     &progress.name,
                     observation.campaign_medal,
-                    None,
                 );
             }
             // Kept for the finish, before this filing moves it.
