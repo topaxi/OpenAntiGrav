@@ -720,7 +720,13 @@ fn build_scanned(
         // multiplies the albedo - **no constant ambient** (docs/formats/2048-material-params.md,
         // "Vertex-lit and lightmapped combines"). The marker rides `sun_mask`, which
         // `shade.wesl` reads as `2 + mask`.
+        let vertex_sign = !ps4
+            && submesh
+                .material
+                .and_then(|m| decoded.materials.get(m))
+                .is_some_and(vita_slots::is_vertex_tinted_sign);
         let nova_vertex = !ps4
+            && !vertex_sign
             && lit > 0.5
             && twin_here.is_none()
             && !submesh.colours.is_empty()
@@ -933,6 +939,16 @@ fn build_scanned(
                     (colour, sun_mask),
                 )
                 .unwrap_or((colour, crate::mesh::DEFAULT_SPECULAR_EXPONENT));
+            // The one-pair sign's tint is its `VertexColour1`, interpolating as the varying does.
+            let colour = match submesh.vita_vertex_colour1.get(i) {
+                Some(&[r, g, b, _]) if vertex_sign => [
+                    f32::from(r) / 255.0,
+                    f32::from(g) / 255.0,
+                    f32::from(b) / 255.0,
+                    1.0,
+                ],
+                _ => colour,
+            };
             let (lightmap_texcoord, texcoord2) = clocked
                 .pairs(submesh.material, texcoord)
                 .unwrap_or((lightmap_texcoord, texcoord2));

@@ -1473,7 +1473,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         } else if row_scale.w > 0.5 {
             weight = vec3<f32>(first.a * glow_tap.a);
         }
-        emissive_add = decode(glow_tap.rgb) * weight * (1.0 - zone_program);
+        emissive_add = decode(glow_tap.rgb) * weight * glow_tint_offset.rgb * (1.0 - zone_program);
     }
     // **2048's `fc10_Lambert_2UV_Emissive`** (mode 19, `mesh::rcs::psp2::emissive_add`): `D.a * R^2`
     // after the light, `R` the third binding (`ReflectMap`) at `0.5 + 0.5 * reflect(-V, N).xy`.
@@ -2058,7 +2058,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         let program_multiplier = select(
             select(
                 select(vec3<f32>(1.0), glow_decoded, glow_is_bw_glass),
-                row_tint.rgb,
+                // A tint authored per instance, or (`row_scale.w` set) the vertex's
+                // `VertexColour1`, carried in the colour lane.
+                select(row_tint.rgb, in.colour.rgb, row_scale.w > 0.5),
                 program_in(row_scale.z, 42u, 42u),
             ),
             vec3<f32>(row_scale.w),

@@ -24,7 +24,11 @@ fn material(stem: &str, samplers: &[&str], params: &[(&str, f32)]) -> Material {
 }
 
 fn glow(rate: [f32; 2], weight: GlowWeight) -> Surface {
-    Surface::CapScroll { rate, weight }
+    Surface::CapScroll {
+        rate,
+        weight,
+        tint: [1.0; 3],
+    }
 }
 
 #[test]
