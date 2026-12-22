@@ -214,8 +214,10 @@ mod tests {
     fn a_hull_out_on_the_far_side_of_its_turn_shifts_back() {
         use oag_physics::{ShipState, Sideshift};
         let line = road();
-        let mut state = ShipState::default();
-        state.grounded = 1.0;
+        let mut state = ShipState {
+            grounded: 1.0,
+            ..ShipState::default()
+        };
         state.body.position.x = -5.0;
         let wide = Wide::of(&state, &line, 0, 1.0).expect("wide");
         assert_eq!(wide.shift(&state), Sideshift::Right);
