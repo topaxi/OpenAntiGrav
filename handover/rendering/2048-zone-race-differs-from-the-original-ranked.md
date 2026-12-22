@@ -2,7 +2,7 @@
 status: re-first
 titles: [2048, omega]
 updated: 2026-12-22
-summary: "2048 Zone against Vita3K: HD-port walls match; road grid, hull light, pads, cues open"
+summary: "2048 Zone against Vita3K: HD-port walls close in red and green; sky, blue, road grid, hull light, pads, cues open"
 size: M (50)
 difficulty: hard (50)
 ---
@@ -22,6 +22,7 @@ sits higher at speed than ours' posed rest rig.
 
 | # | Difference | Share (whole) | Cause, and what is known | Lead |
 | --- | --- | --- | --- | --- |
+| 17 | HD-port circuits: sky 73 against 89 at dlc z5 (20, 10); wall blue short by up to 37 at dlc z5 (940, 10); z12 upper right (880, 120) `86 4 22` against `125 23 17` | upper | measured 2026-12-22 (`zone-surface-light.md`, "The picture"); blue may be bloom off a differently framed line, not shown | read the scene target at dlc z5 (940, 10) and (20, 10); identify the z12 slab's chunk |
 | 4 | HD-port circuits: the hull is dark and follows the stage light; the original stays white, with lit cyan side cells | hull 8-11 | native circuits are done (no probes, `2048-zone-composite.md`, "The hull's light"); the HD-campaign Vineta K Zone loads its own `track.probes`, slot 0 in use, cube mean 0.31. Unread: whether the hull draw binds that slot, and what ours binds there | compare the probe cube ours binds at the pose in `2048-zone-frame.md` with the live one |
 | 11 | HD-port circuits: the near road is dark and flat; with music, ours lights yellow-green cells the original's road never shows | deck | measured 2026-12-11 (`2048-zone-frame.md`, "The original's own levels do not settle the law"): held levels and palette are read and the strip's RGB matches ours (its smooth-slot alpha follows the level, ours writes 255, HD's too); neither glow law reproduces the box (4 and 5 of 20 frames within 10), because with **zero** levels the original's road is already about 23 grey above ours. Not wire-ready. 2026-12-22: with the surface light wired the original's road shows a tile grid (z8, z12) ours does not; the ambient scale does not answer it, and which program and texture the road chunk binds is not checked | read first which files fill `0x815d2d48` (the array the bake reads; the general set is alpha 255, which would light nothing), then in `/2048/eboot-vita-2048-eu-v104.elf` and the DLC1 road `.gxp` (#38 of `diffuse_normal_specular_emmissive`): the non-glow term `(zoneTex * zoneEffect + rim) * constantAmbientColour` (what ours feeds for each), and the vertex program that writes `d` in `max(0, N.y * abs(1 - d))` |
 | 1 | HD-port circuits: the road is still darker and flatter than the original's | deck | the walls and scenery half is wired 2026-12-22 (`zone-surface-light.md`); what is left is row 11's grid, and the plain chunks' own programs are unread | with row 11 |
@@ -32,7 +33,7 @@ sits higher at speed than ours' posed rest rig.
 | 14 | `ZONE_Wave` and `ZONE_Pulse` do not sound | - | cue names and moments read (`Zone_UpdateStage`) | audio |
 | 15 | Native circuits, stage 5: hills brighter than the original's, `178 20 49` against `123 11 47` | upper | unread | the scenery program's fog order |
 | ~~12~~ | ~~HD-port circuits end in their own composite~~ | | wired 2026-12-22 (`2048-zone-composite.md`, "The HD lineage's composite"); it shows the scene values, which row 16 ranks | |
-| ~~16~~ | ~~HD-port circuits: walls and scenery too bright~~ | | wired 2026-12-22: half the stage ambient, no sun (`docs/ghidra/functions/vita-2048-eu-v104/zone-surface-light.md`) | |
+| ~~16~~ | ~~HD-port circuits: walls and scenery too bright~~ (red and green; blue and one z12 slab are row 17) | | wired 2026-12-22: half the stage ambient, no sun (`docs/ghidra/functions/vita-2048-eu-v104/zone-surface-light.md`) | |
 | ~~13~~ | ~~Native fins run chosen front parameters~~ | | wired 2026-12-21: the read amplitude 50 (flat through a wave), tent at `r - 100` (`2048-zone-growing.md`, "The fins"). No original frame to set beside them | |
 | ~~16~~ | ~~Native circuits: nothing reacts to the music~~ | | wired 2026-12-19: the bar-meter windows (`zonefc09_EQ_Gradient`) light to the live analyser's 16 bands (`docs/ghidra/functions/vita-2048-eu-v104/zone-equaliser.md`). Open edges: the track's `.fft` row (12 bands, columns 12 to 15 dark) and the original's noise with no sidecar are stood in for by the analyser; Omega's writer unread | read Omega's `eboot.bin` writer; wire the sidecar in a race |
 | ~~2, 6~~ | ~~Native near road paint; outlines~~ | | wired 2026-12-16 with the hull light, the composite, the native HUD and the player's own craft | |

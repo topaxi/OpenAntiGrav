@@ -1,8 +1,8 @@
 # An HD-lineage circuit's Zone surface takes half the stage ambient and no sun
 
 Addresses in `eboot.elf` (WipEout 2048, Vita, `PCSF00007` patch v1.04), image base
-`0x81000000`. Read statically on 2026-12-22 and checked against three Vita3K frames of
-Vineta K. No live breakpoint.
+`0x81000000`. Read statically on 2026-12-22 and checked against six Vita3K frames of
+Vineta K, in display values only: the scene target was not read back. No live breakpoint.
 
 ## The frame's write (`0x8101bc7a`, confidence 85)
 
@@ -48,11 +48,25 @@ Display values, `2048-vita` Vineta K pairs, original against ours with the law w
 
 | Pair | Pixel | Original | Ours | Ours before (composite only) |
 | --- | --- | --- | --- | --- |
+| dlc z5 | (940, 10) | `107 139 37` | `96 132 0` | yellow, clipped |
 | dlc z5 | (940, 40) | `105 140 4` | `105 140 2` | yellow, clipped |
 | dlc z5 | (900, 20) | `107 141 12` | `106 141 2` | yellow, clipped |
 | z2 | (20, 10) | `81 166 3` | `81 165 1` | |
 | z6 | (940, 10) | `96 132 0` | `96 133 0` | |
 | z8 | (940, 10) | `195 191 192` | `197 192 192` | white, clipped |
+
+Red and green of these wall pixels are within 11 display levels, most within 1. Blue is not
+everywhere: at dlc z5 it is short by 37 at (940, 10) and 17 at (800, 60). The original's blue
+edge line runs next to (955, 5) and ours is framed differently, so bloom from it is a likely
+cause; it has not been shown.
+
+Still different on a wall or the sky:
+
+- dlc z5 sky at (20, 10): `89 89 89` against ours `73 73 73`.
+- z12 upper right at (880, 120): the original shows a lit slab with a gradient,
+  `125 23 17`, ours a flat `86 4 22`. The surface is not identified.
+- z3 at (880, 120) reads `24 29 70` against `84 75 134`, but ours has a lit strip crossing
+  that pixel where the original's runs lower: framing, the dark wall around it matches.
 
 ## In this engine
 
