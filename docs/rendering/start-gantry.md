@@ -281,6 +281,9 @@ Pulse's gantry clock is `(tick - 92) / 60`.
 
 ### Every other title: Pulse's rule on its own `GO` edge
 
+**Not Omega or 2048 (2026-12-22):** their boards take the countdown lead read from their own executables
+(`ps4-omega-eu/gantry-clock.md` and `vita-2048-eu-v104/gantry-clock.md` under `docs/ghidra/functions/`).
+
 **HD's start tick and what it does after the release are both read from its
 EBOOT (the HD and "After the release" bullets below). The rest of this section
 is inherited from Pulse, unmeasured (2026-10-03, rule: a title
@@ -3175,7 +3178,7 @@ on Vita and PS4, and both models join their 19 mesh objects to the 19 nodes by t
 **Wired.** `oag_vex::vex::external_mesh_tex_transforms` reads the block; `oag_mesh::mesh::rcs::psp2::build_billboard`
 (the Vita/PS4 branch of `gantry::build`, so every advert slot, as the engine's constructor does for every slot) gives each
 keyed mesh an `AnimTrack::Psp`, reaching only a material that declares `uvOffset` or `uvScale`. A board
-`Adverts::gantry_boards` does not list then plays HD's clock off its own `GO` edge instead of being withheld.
+`Adverts::gantry_boards` does not list then plays HD's clock instead of being withheld.
 
 **The clock.** Both executables' countdown entries zero the board 180 ticks before the release, and the race manager's
 lap windows hold it, as on HD (read 2026-12-22, `ps4-omega-eu/gantry-clock.md` and `vita-2048-eu-v104/gantry-clock.md`
