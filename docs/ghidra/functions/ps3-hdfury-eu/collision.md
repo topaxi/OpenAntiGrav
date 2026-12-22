@@ -517,3 +517,42 @@ first (`addis r29,r25,0x1` at `0x00034ad4`; `3d3e0001` at `0x00038b04` before `8
 boxes over the half-extents at `+0x190`, `+0x194`, `+0x198`, named `Collision_TestObbObb`
 there. The byte is the one HD's `MPTimeTrial` race manager clears; evidence and the other
 writers are in [mp-time-trial-collision.md](mp-time-trial-collision.md).
+
+## 2026-12-22, `magstrip-tie` lane: which collider a ray reports when two hits are equally far
+
+**The last one added.** Read statically on every step, so 84 is the ceiling; no live run. The
+order matters on the two reversed layouts that author a `Floor` on the corners of a `Mag Floor`
+([collision.md](../../../formats/collision.md#a-floor-under-a-magstrip)).
+
+| Address | Name | Confidence |
+| --- | --- | --- |
+| `0x00078ea8` | `Sap_QueryAabb` | 82 |
+| `0x00077718` | `Sap_Insert` | 78 |
+| `0x000f10d8` | `Craft_UpdateMagLock` | 80 |
+| `0x001086d0` | `Craft_ReadHoverProbes` | 72 |
+
+1. **Order in.** One collider is made per mesh (`TrackCollision_AddMeshCollider`, `0x002eaba8`,
+   class at `+0x74`) as the track file's nodes are read off one forward cursor (`0x002ae0a0`),
+   and `Collision_AddObject` numbers it with the running count. `Sap_Insert` takes the first free
+   slot, so slot equals number on a fresh world. The `Mag Floor` node follows the `Floor` node
+   and has the higher number.
+2. **Order out.** `Sap_QueryAabb` ANDs three axis bitsets and emits from the top word down and
+   from bit 31 down: **descending** numbers. Pulse's emits ascending
+   ([its page](../psp-pulse-usa/collision.md#equal-distances)).
+3. **The tie.** `Collision_MarchSegment` (`0x000364c0`) walks that list forwards and accepts a hit
+   only on `best > new` (`0x00036b24`: `lfs f13,0x84(r1)`; `lfs f0,0x160(r1)`; `fcmpu cr7,f0,f13`;
+   branch past unless greater). The first of two equal hits stays: the highest number, so
+   `Mag Floor`.
+4. **Inside one mesh** the list is walked backwards (`0x000369d8`, `0x000369e4`) over a descending
+   list, so the lowest triangle wins.
+5. **The reader.** `Craft_ReadHoverProbes` takes the collider number of probe 4's record
+   (`*(craft+0x2b8) + 0x1a0`), looks the collider up in the table at `+0xf764`, and stores
+   `class == 3` in the byte `craft+0x2bc` (`0x00108870..0x001088b4`). `Craft_UpdateMagLock` adds
+   `0.2` a tick to `craft+0x2c0` while that byte is set and takes `0.2` away while it is not,
+   within `0..1` (`0x000f1104..0x000f1138`, `0x000f12d8..0x000f12ec`; constants `0x008a9178`,
+   `0x008a9144`, `0x008a914c`). A record names one collider, so `Floor` winning the tie would
+   leave the lock at 0. The four hover probes accept class 1 or 3 (`0x000ee290..0x000ee2a0`), so
+   they do not care which wins.
+
+Ghidra's copy of this program cannot decode `lvlx` and stops at bad data in
+`Collision_MarchSegment`; the listing above is `llvm-objdump` with `--mattr=+altivec`.
