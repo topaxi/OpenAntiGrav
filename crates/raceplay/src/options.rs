@@ -758,6 +758,8 @@ pub struct SimSetup {
     /// Whether an absorb press cancels a running Autopilot,
     /// `oag_title::weapons::Weapons::autopilot_absorb_cancels`.
     pub autopilot_absorb_cancels: bool,
+    /// `oag_title::weapons::Weapons::cannon_absorb_by_magazine`.
+    pub cannon_absorb_by_magazine: bool,
     /// Whether a weapon pad grants a craft whose Autopilot runs,
     /// `oag_title::weapons::Weapons::autopilot_pad_grants`.
     pub autopilot_pad_grants: bool,

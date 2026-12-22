@@ -979,6 +979,7 @@ pub const SPEED_PAD: oag_title::SpeedPadTeam = oag_title::SpeedPadTeam {
         ("Auricom2048", "Pad_Auricom"),
     ],
     zone: Some("ZONE_Pads"),
+    proto: Some("FeisarProtoSpeedPad"),
 };
 
 /// The craft-body laws. The box mass, the wall point rate and the shield slot are read in this
@@ -1005,6 +1006,13 @@ pub const CRAFT_LAWS: oag_title::craft_laws::CraftLaws = oag_title::craft_laws::
     drag_ground: oag_title::pre_race::Sourced::inherited(-0.005, "Wipeout HD"),
     bank_to_yaw: oag_title::pre_race::Sourced::inherited(30.0, "Pulse"),
     // Zone's hover is not read on this title: Wipeout HD's `30`.
+    // The damage-off arm of the craft update: `max(shield + 10 * dt, 20)`.
+    damage_off_recovery: oag_title::pre_race::Sourced::measured(
+        oag_title::craft_laws::DamageOffRecovery {
+            per_second: 10.0,
+            floor: 20.0,
+        },
+    ),
     bank_to_yaw_zone: oag_title::pre_race::Sourced::inherited(30.0, "Wipeout HD"),
     // `Body_ResolveContact` (`0x811d3eaa`): the separating gate and the `5 * clamp(.., -20, 20)`
     // yaw torque, as HD's.

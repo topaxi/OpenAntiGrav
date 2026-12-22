@@ -37,8 +37,23 @@ Confidence 80: the decompile names every string and branch. Not read: the sixth 
 `Pad_General`, `-1` for the rest), the 8-float block whose two entries `FUN_812653ee`/`FUN_812653ea`
 index get `0.5` (send levels, as on [gearbox.md](gearbox.md)), and the vtable `+0x7c` call after the pair.
 
-`Craft_ApplySpeedPad` also posts `FeisarProtoSpeedPad` (`Ship_NGP.bnk`, cue 308) for the player when
-the handling's `+0x46c` is above zero, handing a chain count; not wired.
+## The prototype's pad (`FeisarProtoSpeedPad`, `0x811ccdf4`)
+
+`Craft_ApplySpeedPad` posts it on every new pad, at the cap included, for the local player (kind `0`)
+when the handling's `+0x46c` is above zero: `Sound_PlayByName(1.0, manager, DAT_818c4de0 (the ship
+bank), "FeisarProtoSpeedPad", 0, 0, 0, &{p, 0, 0, 0})` with `p = min(pads counted, craft+0x65b8)`.
+
+**The parameter does not reach the cue** (confidence 70, static, not heard). The post writes its first
+byte to register `0` (`0x81352dac`, `+0x164 + i` from the parameter block's `+0x24 + i`, mask `0xf000c`),
+while cue 308's (`Ship_NGP.bnk`: 62 commands, group 6, volume 100) pitch guards `22 [var=1][mode=1][imm=k]`,
+`k = 1..10`, read register `1`, which is zero. So every post keys the default pair: grains at ticks 30 and
+38, centre note `-68`, angles 90 and 270, waveforms at bank offsets 28353968 and 28374784. The authored
+semitone steps `-67` to `-59` are unreachable. A walk of the real bank gives the same pair for register `0`
+at 0, 1, 5, 9 and 10, and `-69 + v` when register `1` is set to `v` instead.
+
+Ours: `Cue::SpeedupPadProto`, pushed on a new pad for a person's craft with a meter, loaded by
+`SpeedPadTeam::proto` with the walk's default, the player's alone (`CueEmitter::PlayerManager`).
+Pinned by `prototype_laws_ground_truth::the_2048_prototype_pad_cue_plays_from_the_ship_bank`.
 
 ## Weapon pads (`WeaponPads_TestCraft`, `0x8121f860`)
 
@@ -59,7 +74,7 @@ A named mode posts `WEAPONPICKUP` instead, which `Weapons_NGP.bnk` does not hold
 
 `oag_2048::race::ngp_cues::WEAPON_CUES` plays `SPEEDUPPAD` as `Pad_General` and the weapon-pad trio;
 `oag_2048::race::SPEED_PAD`, on the crossfade's ship banks, names the team layer (`Cue::SpeedupPadTeam`) and the Zone cue, which
-replaces both in a Zone race. The emitter table posts all five for the player's craft alone
+replaces both in a Zone race, plus the prototype's own post. The emitter table posts all six for the player's craft alone
 (`CueEmitter::PlayerManager`). `test_weapon_pads` raises `WeaponPadActivate` and the class cue on the
 stamp, before the grant's own gates, as the original does. Pinned by
 `sfx_2048_weapon_cues_ground_truth::the_pads_post_the_general_cue_the_teams_layer_and_the_weapon_pad_pair`.
@@ -110,8 +125,13 @@ The looping engine layers are on [crossfader.md](crossfader.md), "A layer keys e
 
 ## Omega
 
+`FeisarProtoSpeedPad`: **checked, differs** (confidence 80). Omega 1.07 posts it for the local player
+with a zeroed parameter block (`0x013440f4`), but `Ship_NGP.bnk`'s events
+`FeisarProtoSpeedPad__Ship_NGP` and `_PC` have **no action** (a count of zero), so the original is silent.
+Ours lists it `Unplayed` (`prototype_laws_ground_truth::the_omega_prototype_pad_event_has_no_action`).
+
 **Checked, applies, not wired.** Omega's executable carries every one of these strings (`Pad_General`,
-the five `Pad_<team>`, `ZONE_Pads`, `ActivateWPad`, `WPickup_1`, `WPickup_2`, `FeisarProtoSpeedPad`);
+the five `Pad_<team>`, `ZONE_Pads`, `ActivateWPad`, `WPickup_1`, `WPickup_2`);
 its table posts `Pad_General` alone (`oag_omega::race::WWISE_CUES`). The team layer and the weapon-pad
 pair need Omega's own call sites and Wwise event names read; open in the Omega SFX handover thread.
 

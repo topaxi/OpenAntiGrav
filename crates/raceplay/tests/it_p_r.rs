@@ -33,6 +33,7 @@ mod projectile_bank_ground_truth;
 mod projectile_cage_ground_truth;
 mod projectile_tilt_ground_truth;
 mod prompt_pilots;
+mod prototype_laws_ground_truth;
 mod ps2_hud_sights_ground_truth;
 mod ps2_shield_ground_truth;
 mod psp2_refraction_only_ground_truth;

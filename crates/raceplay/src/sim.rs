@@ -472,6 +472,11 @@ pub struct RaceSim {
     pub(super) inertia_frame: oag_physics::InertiaFrame,
     /// Every craft's force-law constants, the title's - see [`SimSetup::craft_laws`].
     pub(super) physics_laws: oag_physics::laws::Laws,
+    /// The damage-off recovery, the title's ([`SimSetup::craft_laws`]).
+    pub(super) damage_recovery: oag_physics::Recovery,
+    /// Whether an ungifted Cannon's absorb pays the share of its magazine left - see
+    /// [`SimSetup::cannon_absorb_by_magazine`].
+    pub(super) cannon_absorb_by_magazine: bool,
     /// What the Autopilot does to the player's engine - see [`SimSetup::autopilot_engine`].
     pub(super) autopilot_engine: oag_title::autopilot_engine::AutopilotEngine,
     /// How a destroyed craft's sequence runs - see [`SimSetup::destroyed`].
@@ -590,8 +595,6 @@ pub struct RaceSim {
     /// The refusal flash running on each craft's HUD. Presentation only: nothing in the
     /// simulation reads it, so it is not hashed.
     pub(super) pad_refusals: [crate::pad_refusal::PadRefusal; MAX_SHIPS],
-    /// Each craft's counted pads for 2048's prototype meter ([`crate::pad_meter`]). Not hashed.
-    pub(super) pad_meters: [crate::pad_meter::PadMeter; MAX_SHIPS],
     /// Seconds each weapon pad has left before it can be triggered again.
     ///
     /// The original's `pad+0x1a0`, stamped by `WeaponPads_TestCraft` with
@@ -879,6 +882,7 @@ impl RaceSim {
         oag_physics::DamageRules {
             weapons: self.weapons_on,
             fixed: self.zone_battle_fixed_damage(),
+            recovery: self.damage_recovery,
             ..oag_gameplay::damage_rules(self.world.mode())
         }
     }

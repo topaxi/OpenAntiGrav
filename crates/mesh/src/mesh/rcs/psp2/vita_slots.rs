@@ -181,8 +181,16 @@ fn is_emistint(material: &psp2::material::Material) -> bool {
         .is_some_and(|f| f.eq_ignore_ascii_case("fc01_emissive_alpha_emistint.rcsmaterial"))
 }
 
+/// `cf_chenghou_sign`, one pair: every colour-writing fragment program is
+/// `fog(VertexColour1 * T1^2)`, with no light term
+/// (`docs/formats/2048-material-params.md`, "The one-pair sign").
+pub(super) fn is_vertex_tinted_sign(material: &psp2::material::Material) -> bool {
+    file_is(&material.name, "cf_chenghou_sign")
+}
+
 /// Assigns `Program::VitaTintedEmissive` glow-table slots to 2048's `fc01_emissive_Alpha_EmisTint`
-/// materials, deduplicated by `emisiveTint`. A material that authors no tint gets no slot.
+/// materials, deduplicated by `emisiveTint` (a material that authors no tint gets no slot), and
+/// one slot to the signs that take their tint from the vertex.
 pub(super) fn vita_emistint_slots(
     decoded: &psp2::Model,
     ps4: bool,
@@ -196,20 +204,24 @@ pub(super) fn vita_emistint_slots(
         .iter()
         .enumerate()
         .map(|(index, material)| {
-            if !is_emistint(material) {
-                return 0;
-            }
-            let Some(tint) = material.param(EMISIVE_TINT_HASH).filter(|v| v.len() >= 3) else {
+            let per_vertex = is_vertex_tinted_sign(material);
+            let tint = if per_vertex {
+                [1.0; 3]
+            } else if is_emistint(material) {
+                let Some(tint) = material.param(EMISIVE_TINT_HASH).filter(|v| v.len() >= 3) else {
+                    return 0;
+                };
+                [tint[0], tint[1], tint[2]]
+            } else {
                 return 0;
             };
-            let tint = [tint[0], tint[1], tint[2]];
             let slot = if let Some(idx) = emissive.iter().position(|e| {
-                matches!(e.surface, Surface::VitaTintedEmissive { tint: seen }
-                    if seen.map(f32::to_bits) == tint.map(f32::to_bits))
+                matches!(e.surface, Surface::VitaTintedEmissive { tint: seen, per_vertex: seen_vertex }
+                    if seen.map(f32::to_bits) == tint.map(f32::to_bits) && seen_vertex == per_vertex)
             }) {
                 idx + 1
             } else if emissive.len() + 1 < crate::mesh::rcs::EMISSIVE_LIMIT {
-                emissive.push(Described::of(Surface::VitaTintedEmissive { tint }));
+                emissive.push(Described::of(Surface::VitaTintedEmissive { tint, per_vertex }));
                 emissive.len()
             } else {
                 return 0;
@@ -366,6 +378,7 @@ pub(super) fn is_vita_unlit_emissive(material: &psp2::material::Material) -> boo
         || lower == "fc01_emissive_alpha_emistint.rcsmaterial"
         || lower == "2048_ship_lights.rcsmaterial"
         || lower == "animlights.rcsmaterial"
+        || lower == "cf_chenghou_sign.rcsmaterial"
         || lower == "fc01_effects_vscroll_emissive_alpha_glow.rcsmaterial"
         || (lower.starts_with("videoscreen_") && lower.ends_with(".rcsmaterial"))
 }

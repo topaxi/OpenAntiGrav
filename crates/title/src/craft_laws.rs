@@ -51,6 +51,11 @@ pub struct CraftLaws {
     /// The two-point hover's bank-to-yaw gain, `torque.y += gain * right.y`: Pulse `30`,
     /// Wipeout Pure `50` (`oag_physics::laws::Laws::bank_to_yaw`).
     pub bank_to_yaw: Sourced<f32>,
+    /// What the pool regains a second with the Damage option off, and the floor it is raised
+    /// to. Pulse: `4` and `20`. 2048 and Omega: `10` and `20`
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/prototype-abilities.md`, "The damage-off
+    /// recovery"). A title with no `CraftLaws` (Pulse) runs Pulse's.
+    pub damage_off_recovery: Sourced<DamageOffRecovery>,
     /// The bank-to-yaw gain in a Zone race: Pulse's and Pure's four-corner hovers load `50`,
     /// Wipeout HD's Zone keeps its racing hover's `30`
     /// (`oag_physics::laws::Laws::bank_to_yaw_zone`).
@@ -110,6 +115,15 @@ pub struct CraftLaws {
     /// these two code literals, Wipeout HD's (`oag_physics::CameraLean`). `None`: Pulse's
     /// compiled-in gains (`oag_physics::CameraLean::PULSE`).
     pub tilt_camera_lean: Option<Sourced<TiltCameraLean>>,
+}
+
+/// The damage-off recovery's two figures (`oag_physics::Recovery`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DamageOffRecovery {
+    /// Shield a second.
+    pub per_second: f32,
+    /// The least the pool is raised to.
+    pub floor: f32,
 }
 
 /// The literals Wipeout HD's cockpit camera lean adds to `<Tilt>`'s `internalAmount` and

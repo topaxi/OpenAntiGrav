@@ -22,6 +22,7 @@ pub mod grid_walk;
 pub mod handling;
 pub mod hash;
 pub mod input;
+pub mod pad_meter;
 pub mod spawn;
 pub mod world;
 

@@ -133,6 +133,8 @@ pub struct Ship {
     /// Seconds a gifted craft's timer has run towards its next Cannon rounds
     /// ([`oag_weapons::armament::CraftArmament::gift_cannon_time`]); `0` for any other craft.
     pub gift_timer: f32,
+    /// The speed pads a craft with a pad meter has counted ([`crate::pad_meter`]).
+    pub pad_meter: crate::pad_meter::PadMeter,
     /// Where this craft's driver last found itself on the racing line.
     ///
     /// Only an opponent uses it - slot 0 is flown by the player - and it is the
@@ -311,6 +313,7 @@ impl Default for Ship {
             pickup: oag_weapons::pickup::Held::empty(),
             armament: oag_weapons::armament::CraftArmament::default(),
             gift_timer: 0.0,
+            pad_meter: crate::pad_meter::PadMeter::default(),
             driver: oag_ai::Driver::default(),
             weapon_ai: oag_ai::weapon_ai::WeaponAi::default(),
             standing: oag_race::Standing::default(),
@@ -383,6 +386,7 @@ pub fn damage_rules(mode: Mode) -> DamageRules {
         damage: !matches!(mode, Mode::TimeTrial | Mode::SpeedLap),
         // Zone Battle's own figures are its tuning file's, which the race adds.
         fixed: None,
+        recovery: oag_physics::Recovery::PULSE,
     }
 }
 
@@ -724,7 +728,9 @@ mod tests {
         // +1048: `World::zone_battle`, Zone Battle's eight racers' zones and bars, its standings
         // its count-down and boost stage clock, and the sixteen-barrier pool.
         // +96: `ZoneBattleField::ai`, when each AI craft next spends its bar, 12 bytes per ship.
-        const LIMIT: usize = 27_720;
+        // +64: `Ship::pad_meter` and `CraftArmament::pad_engine_range`, the prototype's counted pads,
+        // 8 bytes per ship.
+        const LIMIT: usize = 27_784;
         let size = std::mem::size_of::<World>();
         assert!(
             size <= LIMIT,

@@ -14,7 +14,7 @@
 
 use std::path::Path;
 
-use oag_mesh::mesh::material::{AddKind, GlowWeight, Surface, WaveCombine};
+use oag_mesh::mesh::material::{AddKind, GlowWeight, Lighting, Surface, WaveCombine};
 use oag_mesh::mesh::rcs::psp2;
 use oag_mesh::mesh::{AnimTrack, slots};
 
@@ -949,7 +949,11 @@ fn check_pairs(archive: &str, entry: &str, laws: &[PairLaw]) {
 }
 
 fn cap(rate: [f32; 2], weight: GlowWeight) -> Surface {
-    Surface::CapScroll { rate, weight }
+    Surface::CapScroll {
+        rate,
+        weight,
+        tint: [1.0; 3],
+    }
 }
 
 #[test]
@@ -1196,4 +1200,147 @@ fn a_two_pair_sign_with_nova_light_keeps_it_and_packs_its_tint() {
         .map(|v| v.colour[2].to_bits())
         .collect();
     assert!(light.len() > 1, "the baked light varies: {}", light.len());
+}
+
+/// Vineta K's light blocks: `emissivetx` at the second pair, offset by `loops_per_sec1 * time1`
+/// and tinted by `GlowTint`, weighed by the diffuse alpha. The clock is authored, so it does not
+/// move. The base package's reversed track authors a fraction of a tile, the only offset that
+/// shows (`docs/formats/2048-material-params.md`, "The offset light blocks").
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn vineta_ks_light_blocks_add_their_tinted_glow_at_the_authored_offset() {
+    let entry = "data/art/published/DLC1/environments/Vineta_K/track_reversed.rcsmodel";
+    let Some((model, decoded)) = build_from(ARCHIVE, entry) else {
+        return;
+    };
+    let index = decoded
+        .materials
+        .iter()
+        .position(|m| stem_is(m, "2uv_offset_lights"))
+        .expect("Vineta K has them");
+    let material = &decoded.materials[index];
+    let read = |name: &str| {
+        material
+            .param(oag_rcs::rcsmaterial::name_hash(name))
+            .expect("authors it")
+    };
+    let offset = read("loops_per_sec1")[0] * read("time1")[0];
+    assert!(
+        offset.fract().abs() > 0.1,
+        "{offset}: a whole tile shows nothing"
+    );
+    let tint = read("GlowTint");
+    let want = Surface::CapScroll {
+        rate: [0.0, 0.0],
+        weight: GlowWeight::DiffuseAlpha,
+        tint: [tint[0], tint[1], tint[2]],
+    };
+    let submeshes = || {
+        decoded
+            .submeshes
+            .iter()
+            .filter(|s| s.material == Some(index))
+    };
+    let second: std::collections::HashSet<[u32; 2]> = submeshes()
+        .flat_map(|s| &s.packed_texcoords)
+        .map(|p| [p[2], p[3] + offset].map(f32::to_bits))
+        .collect();
+    let drawn: usize = submeshes().map(|s| s.positions.len()).sum();
+    let carried = model
+        .vertices
+        .iter()
+        .filter(|v| {
+            (slots::material_index(v.slots) as usize)
+                .checked_sub(1)
+                .is_some_and(|i| model.materials[i].surface == want)
+                && second.contains(&v.texcoord2.map(f32::to_bits))
+        })
+        .count();
+    assert!(
+        drawn > 1000 && carried >= drawn,
+        "{carried} of {drawn} carry {want:?}"
+    );
+}
+
+/// Chenghou's one-pair sign: `fog(VertexColour1 * T1^2)`, no light term, on a `NOVAColor`
+/// submesh too (`docs/formats/2048-material-params.md`, "The one-pair sign").
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn chenghous_one_pair_sign_is_unlit_and_tinted_by_its_vertex_colour() {
+    let Some((model, decoded)) = build_from(
+        DLC1,
+        "data/art/published/DLC1/environments/Chenghou_Project/track.rcsmodel",
+    ) else {
+        return;
+    };
+    let index = decoded
+        .materials
+        .iter()
+        .position(|m| stem_is(m, "cf_chenghou_sign"))
+        .expect("Chenghou has one");
+    let submeshes = || {
+        decoded
+            .submeshes
+            .iter()
+            .filter(|s| s.material == Some(index))
+    };
+    assert!(
+        submeshes().any(|s| !s.colours.is_empty()),
+        "the sign carries NOVAColor, which its programs ignore"
+    );
+    let authored: std::collections::BTreeSet<[u8; 3]> = submeshes()
+        .flat_map(|s| &s.vita_vertex_colour1)
+        .map(|&[r, g, b, _]| [r, g, b])
+        .collect();
+    let drawn_vertices: usize = submeshes().map(|s| s.positions.len()).sum();
+    let carried: Vec<_> = model
+        .vertices
+        .iter()
+        .filter(|v| {
+            (slots::material_index(v.slots) as usize)
+                .checked_sub(1)
+                .is_some_and(|i| {
+                    matches!(
+                        model.materials[i].surface,
+                        Surface::VitaTintedEmissive {
+                            per_vertex: true,
+                            ..
+                        }
+                    )
+                })
+        })
+        .collect();
+    assert!(
+        drawn_vertices > 0 && carried.len() >= drawn_vertices,
+        "{} of {drawn_vertices}",
+        carried.len()
+    );
+    assert!(
+        carried.iter().all(|v| v.sun_mask < 2.0),
+        "no baked light: the colour lane is the tint"
+    );
+    let looks: Vec<_> = all_draws(&model)
+        .filter(|d| {
+            d.look.vertices.clone().any(|i| {
+                carried
+                    .iter()
+                    .any(|v| std::ptr::eq(*v, &model.vertices[i as usize]))
+            })
+        })
+        .map(|d| model.looks[usize::from(d.look.index) - 1].lighting)
+        .collect();
+    assert!(
+        !looks.is_empty() && looks.iter().all(|l| *l == Lighting::UNLIT),
+        "no ambient, no sun: {looks:?}"
+    );
+    let tints: std::collections::BTreeSet<[u8; 3]> = carried
+        .iter()
+        .map(|v| [0, 1, 2].map(|c| (v.colour[c] * 255.0).round() as u8))
+        .collect();
+    assert_eq!(tints, authored);
+    assert_ne!(
+        authored,
+        [[255; 3]].into(),
+        "a white tint would prove nothing"
+    );
 }

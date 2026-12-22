@@ -760,6 +760,7 @@ fn a_prefixed_zone_circuit_names_its_race_twin() {
 #[test]
 fn a_speed_pad_team_layer_matches_the_grid_team_without_its_livery_or_case() {
     let layer = crate::SpeedPadTeam {
+        proto: None,
         teams: &[("Feisar2048", "Pad_Feisar")],
         zone: None,
     };

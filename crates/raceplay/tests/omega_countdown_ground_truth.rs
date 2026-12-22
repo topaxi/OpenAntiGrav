@@ -450,7 +450,7 @@ fn a_race_plays_its_posted_cues_from_their_wwise_events() {
     assert!(
         report
             .iter()
-            .any(|l| l.starts_with("sfx: 34 of 44 race cues play their Wwise event")),
+            .any(|l| l.starts_with("sfx: 34 of 45 race cues play their Wwise event")),
         "{report:#?}"
     );
     assert!(
@@ -458,7 +458,7 @@ fn a_race_plays_its_posted_cues_from_their_wwise_events() {
             .report
             .iter()
             .any(|l| l.contains("no Wwise cue read for it")),
-        "every cue of the 44 has a row: {report:#?}"
+        "every cue of the 45 has a row: {report:#?}"
     );
     // The gifted Cannon's shot starts a sound in the player's version alone.
     assert!(

@@ -53,8 +53,8 @@ bound, so it is never hidden. The thrust crop is the ordinary one, on `SpeedPadT
   creation.
 
 The same function at `0x811cf69c` also moves the engine amount by
-`(count - cap / 2) * (2 * range / cap)`, the Feisar prototype's ability. Not part of the HUD and
-not wired.
+`(count - cap / 2) * (2 * range / cap)`, the Feisar prototype's ability
+([prototype-abilities.md](prototype-abilities.md), "The engine amount").
 
 ## Seen on the original (2026-12-21)
 
@@ -82,10 +82,11 @@ bx lr` in the running Vita3K's memory; the save was not edited.
 
 ## Ours
 
-`oag_weapons::armament::CraftArmament::pad_meter` holds the cap for a craft whose file
-authors a positive range; `oag_raceplay`'s `pad_meter` counts it; `oag_hud::dialect_2048`
-draws the family. The logo rows are `HudArt::ship_logos` in `oag_2048::hud`. The count is
-presentation state (not hashed): the ability that would read it is unwired.
+`oag_weapons::armament::CraftArmament::pad_meter` holds the cap for a craft whose file authors a
+positive range; `oag_gameplay::pad_meter` holds the count on the `Ship` and `oag_raceplay`'s
+`pad_meter` feeds it; `oag_hud::dialect_2048` draws the family. The logo rows are
+`HudArt::ship_logos` in `oag_2048::hud`. The count is simulation state: it moves the engine
+amount, and is hashed once it has moved.
 
 ## Omega
 
@@ -94,4 +95,4 @@ presentation state (not hashed): the ability that would read it is unwired.
 `number_of_pads_for_engine_amount`; its archive ships the same `HUD_speed_bars.xml` widgets and
 `proto_HUD.gnf`, and `Feisar2048\4` authors the same `<SpeedPad>` (cap 10, range 250).
 `oag_omega::hud::ART_2048` has `state_widgets_2048: false`, so ours draws none of the state
-widgets there.
+widgets there. The count and the engine law it drives are ported to Omega; only the meter is missing.

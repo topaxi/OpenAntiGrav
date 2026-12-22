@@ -102,6 +102,7 @@ impl SimSetup {
                 origin: oag_title::Origin::Chosen,
             },
             autopilot_absorb_cancels: true,
+            cannon_absorb_by_magazine: false,
             autopilot_pad_grants: false,
             launch_normal_is_track_up: true,
             floor_arms_steer_to_ride_point: true,

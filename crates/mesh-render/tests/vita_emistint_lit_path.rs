@@ -120,29 +120,26 @@ fn model(tint: [f32; 3]) -> Model {
         mesh_count: 1,
         anim_tracks: Vec::new(),
         anim_nodes: Vec::new(),
-        materials: vec![Material::of(Surface::VitaTintedEmissive { tint })],
+        materials: vec![Material::of(Surface::VitaTintedEmissive {
+            tint,
+            per_vertex: false,
+        })],
         vertices,
     }
 }
 
 #[test]
 fn the_picture_is_multiplied_by_the_entrys_tint_and_takes_no_light() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some(draw) = drawer() else {
         return;
     };
-    let (device, queue) = pollster::block_on(
-        adapter.request_device(&mesh_render::device_descriptor("etched glass", &adapter)),
-    )
-    .expect("requesting the device");
     let at = |tint: [f32; 3]| {
         let mut scene = Scene::off();
         scene.light.enabled = 1.0;
         scene.light.direction = [0.0, 0.0, 1.0];
         scene.light.sun = [0.6, 0.6, 0.6];
         scene.fog.camera = [0.0, 0.0, 100.5];
-        draw(&device, &queue, &model(tint), scene)
+        draw(&model(tint), scene)
     };
     let white = at([1.0, 1.0, 1.0]);
     let teal = at([0.25, 1.0, 1.0]);
@@ -159,6 +156,62 @@ fn the_picture_is_multiplied_by_the_entrys_tint_and_takes_no_light() {
         u32::from(teal[0]) * 100 < u32::from(white[0]) * 70,
         "the red channel is cut by the tint: {teal:?} against {white:?}"
     );
+}
+
+/// The one-pair sign's entry takes its tint from the vertex's colour lane, not from the row.
+#[test]
+fn a_per_vertex_entry_multiplies_the_picture_by_the_vertex_colour() {
+    let Some(draw) = drawer() else {
+        return;
+    };
+    let at = |colour: [f32; 3]| {
+        let mut scene = Scene::off();
+        scene.light.enabled = 1.0;
+        scene.light.direction = [0.0, 0.0, 1.0];
+        scene.light.sun = [0.6, 0.6, 0.6];
+        scene.fog.camera = [0.0, 0.0, 100.5];
+        let mut sign = model([1.0; 3]);
+        sign.materials = vec![Material::of(Surface::VitaTintedEmissive {
+            tint: [1.0; 3],
+            per_vertex: true,
+        })];
+        for v in &mut sign.vertices {
+            v.colour = [colour[0], colour[1], colour[2], 1.0];
+        }
+        draw(&sign, scene)
+    };
+    let white = at([1.0; 3]);
+    let green = at([0.0, 1.0, 0.0]);
+    assert!(
+        white[0] > 100 && green[1] == white[1],
+        "{white:?} {green:?}"
+    );
+    assert!(green[0] < 8 && green[2] < 8, "{green:?}");
+
+    // A fraction is applied once, exactly as the same value authored on the row is.
+    let mut row = model([1.0, 0.443, 1.0]);
+    row.vertices = model([1.0; 3]).vertices;
+    let mut scene = Scene::off();
+    scene.light.enabled = 1.0;
+    scene.fog.camera = [0.0, 0.0, 100.5];
+    let by_row = draw(&row, scene);
+    let by_vertex = at([1.0, 0.443, 1.0]);
+    assert!(by_vertex[1] < white[1], "{by_vertex:?} {white:?}");
+    assert_eq!(by_vertex, by_row);
+}
+
+/// A draw of a model under a scene on the test adapter, or `None` where there is none.
+fn drawer() -> Option<impl Fn(&Model, Scene) -> [u8; 4]> {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return None;
+    };
+    let (device, queue) = pollster::block_on(
+        adapter.request_device(&mesh_render::device_descriptor("vita emistint", &adapter)),
+    )
+    .expect("requesting the device");
+    Some(move |model: &Model, scene| draw(&device, &queue, model, scene))
 }
 
 /// Identity camera and model, so clip space is model space.

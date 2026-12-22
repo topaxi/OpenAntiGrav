@@ -28,7 +28,7 @@ The class is `GameMode_SpeedLapRace` (vtable `0x815163f0`, which also runs time 
 - The finished state (`0x812c0c8a`, [race-voices.md](race-voices.md)) posts `RACE_Race_complete` once and
   runs `OnRaceEnd`, so the end pages follow.
 - `Restart 2048` with a lap total below `1` runs `GameModeSpeedLap_CommitBestLap` before restarting: a
-  restarted session keeps its best lap (70). Ours records a run when it is paused, ahead of any restart.
+  restarted session keeps its best lap (75, [pause-quit.md](pause-quit.md)). So does ours.
 
 ## The graded lap
 

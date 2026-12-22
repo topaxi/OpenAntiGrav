@@ -692,7 +692,9 @@ fn the_prototypes_draw_their_own_hud_additions() {
     // counter steps.
     let (mut most, mut lap, mut counted) = (0, race.readout().lap, 0);
     let mut crossed = false;
-    for _ in 0..4500 {
+    // At no pads the prototype's engine is two thirds down, so the first lap is long
+    // (`docs/ghidra/functions/vita-2048-eu-v104/prototype-abilities.md`, "The engine amount").
+    for _ in 0..6000 {
         race.tick(&parked);
         let readout = race.readout();
         let pads = readout.pad_meter.expect("the craft keeps its meter");

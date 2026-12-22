@@ -18,6 +18,10 @@ HD's END SESSION ends the run into its end pages
   play of the original contradicts it. What the results table shows past seven laps is unread.
 - **Omega**: checked in part, not wired. No end pages for Omega here, so END SESSION leaves the race.
   Its lap total, gold end and results table are unread.
+- **Omega's 2048 events still file at a pause** (`events_file_at_race_end` is `false`): the original files
+  at the finish only ([pause-quit.md](../../docs/ghidra/functions/vita-2048-eu-v104/pause-quit.md)), and
+  turning the flag on needs END SESSION to finish a run first.
+- **HD/Fury DLC cells on a 2048 source file at a pause**: their result writer is untraced.
 - **HD's Time Trial table** (`0x002239a8`) is read and not wired; it draws as a race row.
 - **Time Trial place XP (2048)**: ours pays it; the static read says only the arcade race's class does.
   `place_paid` also serves Omega's events, which are not read.
