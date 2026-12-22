@@ -25,7 +25,7 @@ fn the_3d_rows_are_offered_where_there_is_an_eye_law() {
             .collect()
     };
     let empty = oag_ui::language::StringTable::default();
-    let mut looks = oag_hd::TITLE.looks.clone();
+    let mut looks = *oag_hd::TITLE.looks;
     looks.stereo = None;
     let lawless = Box::leak(Box::new(oag_title::Title {
         looks: Box::leak(Box::new(looks)),
