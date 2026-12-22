@@ -413,6 +413,7 @@ impl VideoDecoder for Asynchronous {
 
 fn polled(waits: usize, len: usize) -> (Shared, FrameStore) {
     let shared = Shared {
+        stream: Arc::new(oag_present::perf::video::Stream::new(None, (2, 2))),
         state: Mutex::new(State {
             ring: Ring::new(LOOKAHEAD),
             next: 0,
@@ -484,4 +485,16 @@ fn a_polled_feed_restarts_at_position_zero_and_wraps_a_repeating_movie() {
     }
     pump(&shared, &mut store, 3, true);
     assert_eq!(positions(&shared), [0, 1, 2, 3]);
+}
+
+/// Decode times cost a clock read a picture, so none is taken unless the dev overlay is up.
+#[test]
+fn a_picture_is_timed_only_while_the_dev_overlay_is_up() {
+    let (shared, mut store) = polled(0, 10);
+    pump(&shared, &mut store, 10, true);
+    assert_eq!(shared.stream.mean(), None);
+    oag_present::perf::video::set_wanted(true);
+    shared.state.lock().unwrap().ring.clear();
+    pump(&shared, &mut store, 10, true);
+    assert!(shared.stream.mean().is_some());
 }

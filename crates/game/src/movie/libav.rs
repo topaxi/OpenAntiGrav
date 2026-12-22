@@ -26,6 +26,7 @@ struct Libav {
     key: String,
     packets: Box<dyn PacketSource>,
     decoder: oag_avcodec::VideoDecoder,
+    codec_name: &'static str,
     geometry: Geometry,
     /// Pictures this movie plays: at most as many as it has packets.
     len: usize,
@@ -44,6 +45,16 @@ fn codec(codec: Codec) -> VideoCodec {
         Codec::Mpeg2 => VideoCodec::Mpeg2,
         Codec::Ipu => VideoCodec::Ipu,
         Codec::Bink => VideoCodec::Bink,
+    }
+}
+
+/// The codec's name on the `dev` overlay.
+fn name(codec: Codec) -> &'static str {
+    match codec {
+        Codec::H264 => "h264",
+        Codec::Mpeg2 => "mpeg2",
+        Codec::Ipu => "ipu",
+        Codec::Bink => "bink",
     }
 }
 
@@ -91,6 +102,10 @@ impl VideoDecoder for Libav {
 
     fn geometry(&self) -> Geometry {
         self.geometry
+    }
+
+    fn codec(&self) -> Option<&'static str> {
+        Some(self.codec_name)
     }
 
     fn len(&self) -> usize {
@@ -209,6 +224,7 @@ pub fn frame_store_from(
             key: key.to_string(),
             packets,
             decoder,
+            codec_name: name(setup.codec),
             geometry,
             len,
             next_packet: 0,

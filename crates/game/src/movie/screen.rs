@@ -119,6 +119,18 @@ impl VideoDecoder for Rgba {
         self.geometry
     }
 
+    fn codec(&self) -> Option<&'static str> {
+        self.planes.source.codec()
+    }
+
+    fn coded_size(&self) -> (u32, u32) {
+        self.planes.source.coded_size()
+    }
+
+    fn blocks_on_decode(&self) -> bool {
+        self.planes.source.blocks_on_decode()
+    }
+
     fn len(&self) -> usize {
         self.planes.len
     }

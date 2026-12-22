@@ -77,6 +77,7 @@ pub mod net;
 pub mod passes;
 pub mod scene;
 pub mod transition;
+pub mod video;
 
 pub use chain::ChainCost;
 pub use cost::{CpuCost, GpuCost};
@@ -863,6 +864,7 @@ pub fn draw_list(
     mods: Option<&mods::Readout>,
     width: f32,
 ) -> Vec<Draw> {
+    video::set_wanted(mode == Overlay::Dev);
     if !mode.is_on() {
         return Vec::new();
     }
@@ -930,7 +932,7 @@ pub fn draw_list(
     if mode == Overlay::Dev
         && let Some(video) = video
     {
-        lines.push(format!("VIDEO {video}"));
+        lines.push(video::row(video));
     }
 
     let text_height = lines.len() as f32 * LINE;

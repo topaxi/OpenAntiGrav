@@ -51,6 +51,7 @@ use std::sync::{Arc, Condvar, Mutex};
 
 use anyhow::{Context, Result, anyhow, bail};
 use log::{error, warn};
+use oag_present::perf;
 use oag_video::{bik, ipf, pmf};
 
 pub use screen::opener as screen_opener;
@@ -209,6 +210,22 @@ pub trait VideoDecoder: std::fmt::Debug + Send {
 
     /// The frame shape this decoder produces.
     fn geometry(&self) -> Geometry;
+
+    /// The stream's codec, `None` where the decoder does not say. For the `dev` overlay.
+    fn codec(&self) -> Option<&'static str> {
+        None
+    }
+
+    /// The size the stream is coded at, which [`Self::geometry`] may have scaled.
+    fn coded_size(&self) -> (u32, u32) {
+        (self.geometry().width, self.geometry().height)
+    }
+
+    /// Whether [`Self::frame`] returns with the picture decoded, so that its time is the
+    /// decode's. An asynchronous decoder's is only a poll.
+    fn blocks_on_decode(&self) -> bool {
+        true
+    }
 
     /// How many frames the movie holds.
     fn len(&self) -> usize;
@@ -505,6 +522,8 @@ pub struct Feed {
 /// The mutex and the condition the worker parks on.
 #[derive(Debug)]
 struct Shared {
+    /// What the `dev` overlay shows of this movie.
+    stream: Arc<perf::video::Stream>,
     state: Mutex<State>,
     /// Signalled when the ring gains room, when a restart happens, and when the
     /// worker should stop. One condition rather than three: the worker re-checks
@@ -526,8 +545,13 @@ impl Feed {
     pub fn spawn(store: FrameStore, repeat: bool, width: u32, height: u32) -> Self {
         let len = store.len;
         let decoder_label = store.decoder_label();
+        let stream = Arc::new(perf::video::Stream::new(
+            store.source.codec(),
+            store.source.coded_size(),
+        ));
         let (chroma_width, chroma_height) = (store.chroma_width, store.chroma_height);
         let shared = Arc::new(Shared {
+            stream,
             state: Mutex::new(State {
                 ring: Ring::new(LOOKAHEAD),
                 next: 0,
@@ -576,10 +600,12 @@ impl Feed {
         self.len
     }
 
-    /// What is actually decoding this movie, as [`VideoDecoder::label`] says.
-    /// See [`VideoDecoder::label`].
+    /// What is actually decoding this movie, as [`VideoDecoder::label`] says. Asking also
+    /// makes this the stream the `dev` overlay's `VIDEO` row describes
+    /// ([`perf::video::show`]): the caller asks about the movie it has on screen.
     #[must_use]
     pub fn decoder_label(&self) -> &'static str {
+        perf::video::show(&self.shared.stream);
         self.decoder_label
     }
 
@@ -757,7 +783,12 @@ fn decode_step(
     };
 
     let mut picture = VideoFrame::default();
+    let started =
+        (perf::video::wanted() && store.source.blocks_on_decode()).then(web_time::Instant::now);
     let decoded = store.read_frame(index, &mut picture);
+    if let Some(started) = started.filter(|_| decoded.is_ok()) {
+        shared.stream.record(started.elapsed());
+    }
 
     let mut state = lock();
     // Restarted while this was decoding: the frame belongs to playback that
