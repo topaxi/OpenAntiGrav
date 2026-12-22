@@ -509,12 +509,16 @@ impl Driver {
         } else {
             pack::eased_thrust(thrust, line, index, tuning.pack_band, ctx.pack_lead)
         };
-        // A hull flown on its airbrakes lifts and shifts back when it runs wide
-        // of a corner ([`airbrake_turning::Wide`]).
+        // A hull flown on its airbrakes shifts back when it runs wide of a corner,
+        // and lifts once outside the corridor ([`airbrake_turning::Wide`]).
         let wide = ctx
             .airbrakes
             .and_then(|_| airbrake_turning::Wide::of(state, line, index, steer.command));
-        let thrust = if wide.is_some() { 0.0 } else { thrust };
+        let thrust = if wide.is_some_and(|wide| wide.lift) {
+            0.0
+        } else {
+            thrust
+        };
         // Both timers are seconds still running, so "recovering" lasts while
         // either does: the window the differential buys nothing in (see `trail`).
         let recovering = state.slowdown_timer > 0.0 || state.stun_timer > 0.0;

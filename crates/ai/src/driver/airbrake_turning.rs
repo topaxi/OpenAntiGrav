@@ -81,19 +81,28 @@ impl AirbrakeHull {
 }
 
 /// The share of the corridor's room on the outside of a corner such a craft may
-/// drift into before it counts as running wide. **Chosen, not measured**: the
-/// runs at `0.0`, `0.3` and `0.6` were not told apart (`docs/gameplay/ai.md`,
-/// "A craft that turns on its airbrakes").
-const WIDE_SHARE: f32 = 0.3;
+/// drift into before it shifts back. **Chosen, not measured**: runs at `0.0`,
+/// `0.3` and `0.6` were not told apart (`docs/gameplay/ai.md`, "A craft that
+/// turns on its airbrakes").
+const SHIFT_SHARE: f32 = 0.3;
+
+/// The share past which it lifts as well: all the room, so the craft is
+/// outside the corridor. **Chosen, not measured**: lifting sooner cost places
+/// on circuits the craft already got round (the same section).
+const LIFT_SHARE: f32 = 1.0;
 
 /// Such a craft running wide of a corner: its steering is at full lock and it
-/// is already well out on the far side of the line. The side it steers to.
+/// is out on the far side of the line.
 ///
-/// It then lifts the throttle and, when its sideshift is free, shifts toward
-/// that side. A person's craft has both, under the same
-/// [`ShipState::shift_lockout`].
+/// It shifts toward the side it steers to when its sideshift is free, and
+/// lifts the throttle once it is outside the corridor. A person's craft has
+/// both, under the same [`ShipState::shift_lockout`].
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct Wide(Sideshift);
+pub(super) struct Wide {
+    toward: Sideshift,
+    /// Whether it is outside the corridor.
+    pub(super) lift: bool,
+}
 
 impl Wide {
     pub(super) fn of(state: &ShipState, line: &Line, index: usize, command: f32) -> Option<Self> {
@@ -104,11 +113,15 @@ impl Wide {
         let frame = aim.corridor?;
         let side = command.signum();
         let drift = -side * (state.body.position - aim.point).dot(frame.lateral);
-        (drift > WIDE_SHARE * frame.room(-side)).then_some(Self(if side > 0.0 {
-            Sideshift::Right
-        } else {
-            Sideshift::Left
-        }))
+        let room = frame.room(-side);
+        (drift > SHIFT_SHARE * room).then_some(Self {
+            toward: if side > 0.0 {
+                Sideshift::Right
+            } else {
+                Sideshift::Left
+            },
+            lift: drift > LIFT_SHARE * room,
+        })
     }
 
     /// The shift to ask for this tick: none while one is running or locked out.
@@ -116,7 +129,7 @@ impl Wide {
         if state.shift_lockout > 0.0 || state.sideshift_timers.iter().any(|timer| *timer > 0.0) {
             Sideshift::None
         } else {
-            self.0
+            self.toward
         }
     }
 }
@@ -206,6 +219,11 @@ mod tests {
         state.body.position.x = -5.0;
         let wide = Wide::of(&state, &line, 0, 1.0).expect("wide");
         assert_eq!(wide.shift(&state), Sideshift::Right);
+        // Inside the corridor it keeps its throttle; outside it lifts.
+        assert!(!wide.lift);
+        state.body.position.x = -11.0;
+        assert!(Wide::of(&state, &line, 0, 1.0).expect("outside").lift);
+        state.body.position.x = -5.0;
         // Short of full lock, on the inside, or barely out: not wide.
         assert_eq!(Wide::of(&state, &line, 0, 0.9), None);
         assert_eq!(Wide::of(&state, &line, 0, -1.0), None);
