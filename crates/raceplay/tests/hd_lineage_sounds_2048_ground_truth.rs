@@ -172,7 +172,7 @@ fn posted(loaded: &oag_raceplay::Loaded, cue: Cue, player: bool) -> (usize, f64)
         .unwrap_or_else(|| panic!("{cue:?} did not load"));
     let end = voices
         .iter()
-        .map(|voice| f64::from(voice.delay) + f64::from(voice.sound.seconds()))
+        .map(|voice| f64::from(voice.delay) + voice.sound.seconds())
         .fold(0.0, f64::max);
     (voices.len(), end)
 }
