@@ -85,3 +85,12 @@ fn a_series_survives_the_wire_and_refuses_a_leg_outside_itself() {
     series.put(&mut bytes);
     assert!(Series::take(&mut Reader::new(&bytes)).is_err());
 }
+
+#[test]
+fn a_seat_the_host_gave_up_on_scores_nothing_though_its_craft_finishes_first() {
+    let series = Tournament::new(vec!["a".into(), "b".into()], 7).series(0);
+    let mut leg = board([2, 1, 3, 4, 5, 6, 7, 8], &[(0, "ada")]);
+    series.score(&mut leg, 0b10);
+    let gone = leg.rows.iter().find(|row| row.slot == 1).unwrap();
+    assert_eq!((gone.leg_points, gone.total_points), (0, 0));
+}
