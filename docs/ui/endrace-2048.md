@@ -96,6 +96,9 @@ click on a tile presses it. A confirm in the first second of the finish does
 nothing, so the throttle held across the line does not dismiss a page nobody has
 seen (**chosen**).
 
+- The original's next page, `Results`, is not drawn here; its place announcement plays when it would
+  open, after the last drawn page's time
+  ([race-voices.md](../ghidra/functions/vita-2048-eu-v104/race-voices.md)).
 - **Exit** (`QuitTouchButton`, or the tick once passed) leaves through
   `Session::leave_finished_race`: back to the campaign map for an event launched
   off it ([Back to the campaign map](#back-to-the-campaign-map)).

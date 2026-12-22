@@ -614,8 +614,34 @@ impl Raycaster for TriangleSoup {
 #[derive(Debug, Clone, Default)]
 pub struct CollisionWorld {
     colliders: Vec<TriangleSoup>,
+    tie: Tie,
     /// Built on the first query after the last [`Self::push`].
     broadphase: OnceLock<Flat>,
+}
+
+/// Which collider a ray reports when two are hit at the same distance, as a track with a `Floor`
+/// laid under its magstrip on the same corners has it.
+///
+/// Both engines keep the first hit they meet (a strictly smaller distance replaces it), so the
+/// order their broadphase lists the colliders in decides
+/// (`docs/formats/collision.md`, "A floor under a magstrip").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Tie {
+    /// The collider added first: Pulse, whose query lists ids in ascending order.
+    #[default]
+    FirstCollider,
+    /// The collider added last: Wipeout HD, whose query lists them in descending order.
+    LastCollider,
+}
+
+impl Tie {
+    /// The collider's place in the order the query meets them.
+    fn rank(self, collider: usize) -> usize {
+        match self {
+            Self::FirstCollider => collider,
+            Self::LastCollider => usize::MAX - collider,
+        }
+    }
 }
 
 /// Every triangle of a world in one tree. Item `i` is triangle `i - first[c]` of
@@ -686,6 +712,13 @@ impl CollisionWorld {
     pub fn push(&mut self, collider: TriangleSoup) {
         self.colliders.push(collider);
         self.broadphase = OnceLock::new();
+    }
+
+    /// This world, resolving equal distances by `tie`.
+    #[must_use]
+    pub fn with_tie(mut self, tie: Tie) -> Self {
+        self.tie = tie;
+        self
     }
 
     /// The colliders, in query order.
@@ -775,6 +808,7 @@ impl CollisionWorld {
                 }
                 let candidate = Nearest {
                     distance: hit.t * ray.length,
+                    rank: self.tie.rank(collider as usize),
                     collider: collider as usize,
                     t: hit.t,
                     triangle,
@@ -794,8 +828,8 @@ impl CollisionWorld {
     }
 
     /// [`Self::nearest_reset`] as the scan asks it: each reset collider in ascending order,
-    /// its own nearest hit, and the strictly smaller distance across them (the lower collider
-    /// on a tie). The reference, and the fallback for a ray the fold does not cover.
+    /// its own nearest hit, and the strictly smaller distance across them (the world's [`Tie`]
+    /// on equal ones). The reference, and the fallback for a ray the fold does not cover.
     fn nearest_reset_ascending(&self, ray: Ray, skip: Option<u32>) -> Option<RaycastHit> {
         let mut nearest: Option<RaycastHit> = None;
         for collider in self.reset_colliders() {
@@ -803,7 +837,7 @@ impl CollisionWorld {
             let Some(hit) = collider.raycast(ray, skip, true) else {
                 continue;
             };
-            if nearest.is_none_or(|best| hit.distance < best.distance) {
+            if nearest.is_none_or(|best| self.replaces(hit.distance, best.distance)) {
                 nearest = Some(hit);
             }
         }
@@ -842,6 +876,11 @@ impl CollisionWorld {
         found
     }
 
+    /// Whether a later collider's hit replaces an earlier one's in an ascending walk.
+    fn replaces(&self, later: f32, earlier: f32) -> bool {
+        later < earlier || (self.tie == Tie::LastCollider && later == earlier)
+    }
+
     /// Whether a query with these arguments asks this collider at all: the two rejects
     /// each [`TriangleSoup`] query makes before its walk.
     fn asks(soup: &TriangleSoup, skip: Option<u32>, include_reset: bool) -> bool {
@@ -850,7 +889,8 @@ impl CollisionWorld {
 
     /// [`Raycaster::raycast`] as the scan asks it: candidates in ascending collider, then
     /// triangle, each collider's nearest by the strictly smaller `t` (the lower triangle on a
-    /// tie), then across colliders the strictly smaller distance (the lower collider on a tie).
+    /// tie), then across colliders the strictly smaller distance (the world's [`Tie`] on equal
+    /// ones).
     /// The unordered fold answers the same; this is its reference and its fallback for a ray
     /// the fold's argument does not cover.
     fn raycast_ascending(
@@ -875,7 +915,7 @@ impl CollisionWorld {
             };
             let hit = self.colliders[collider].hit(ray, triangle);
             let nearer = match nearest {
-                Some(best) => hit.distance < best.distance,
+                Some(best) => self.replaces(hit.distance, best.distance),
                 None => true,
             };
             if nearer {
@@ -917,11 +957,13 @@ impl CollisionWorld {
 /// The scan picks each collider's least `(t, triangle)`, then the least `(distance, collider)`
 /// of those. For a finite length that is not negative, `distance = t * length` never decreases
 /// as `t` grows (rounding is monotone), so a collider's least `t` is also its least distance,
-/// and the scan's answer is the least `(distance, collider, t, triangle)` over every
-/// candidate: a total order on non-`NaN` values, which no visiting order can change.
+/// and the scan's answer is the least `(distance, rank, t, triangle)` over every candidate,
+/// where the rank is the collider's under the world's [`Tie`]: a total order on non-`NaN`
+/// values, which no visiting order can change.
 #[derive(Clone, Copy)]
 struct Nearest {
     distance: f32,
+    rank: usize,
     collider: usize,
     t: f32,
     triangle: u32,
@@ -932,8 +974,8 @@ impl Nearest {
         if self.distance != other.distance {
             return self.distance < other.distance;
         }
-        if self.collider != other.collider {
-            return self.collider < other.collider;
+        if self.rank != other.rank {
+            return self.rank < other.rank;
         }
         if self.t != other.t {
             return self.t < other.t;
@@ -949,7 +991,7 @@ impl Raycaster for CollisionWorld {
     ///
     /// The scan's two comparisons, kept apart: within a collider the strictly smaller `t`,
     /// the lower triangle on a tie ([`TriangleSoup::raycast`]); across colliders the
-    /// strictly smaller distance, the lower collider on a tie.
+    /// strictly smaller distance, the world's [`Tie`] on equal ones.
     fn raycast(&self, ray: Ray, skip: Option<u32>, include_reset: bool) -> Option<RaycastHit> {
         // `t * length` is monotone in `t` only for a finite length that is not negative; any
         // other ray takes the scan's own order.
@@ -978,6 +1020,7 @@ impl Raycaster for CollisionWorld {
             }
             let candidate = Nearest {
                 distance: hit.t * ray.length,
+                rank: self.tie.rank(collider),
                 collider,
                 t: hit.t,
                 triangle,
@@ -1050,6 +1093,7 @@ impl Raycaster for CollisionWorld {
                 }
                 let candidate = Nearest {
                     distance: hit.t * ray.length,
+                    rank: self.tie.rank(collider),
                     collider,
                     t: hit.t,
                     triangle,

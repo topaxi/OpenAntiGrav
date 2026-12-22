@@ -720,6 +720,10 @@ pub struct Zone {
     /// cross-faded with the outgoing stage's and clamped to 0..1 as the 8-bit texture holds
     /// them, and `Zone_CubeAnim_Emissive_1` in `[0].w`.
     pub cube: [[f32; 4]; 3],
+    /// The share of the stage's ambient (`.x`) and of its sun (`.y`) withheld from a chunk drawn
+    /// on its Zone program, so zero is the whole light. Read only while [`Self::shape`]`.w` is
+    /// `1.0` ([`oag_title::ZoneFrame::surface_ambient_scale`]).
+    pub surface_light_cut: [f32; 4],
 }
 
 impl Zone {
@@ -1109,8 +1113,8 @@ impl Scene {
 
 const _: () = assert!(
     std::mem::size_of::<Zone>()
-        == 224 + 32 + 4 * 17 * 16 + 8 * 16 + 3 * 16 + 65 * 16 + 11 * 16 + 2 * 16 + 3 * 16,
-    "shaders/types.wesl's Zone is two vec4s, four three-vec4 sets, two vec4s, four 17-vec4 ramps, eight stage colours, three lights, two 32-vec4 palettes and their factors, the equaliser, fins, background and cube ramp"
+        == 224 + 32 + 4 * 17 * 16 + 8 * 16 + 3 * 16 + 65 * 16 + 11 * 16 + 2 * 16 + 4 * 16,
+    "shaders/types.wesl's Zone is two vec4s, four three-vec4 sets, two vec4s, four 17-vec4 ramps, eight stage colours, three lights, two 32-vec4 palettes and their factors, the equaliser, fins, background, cube ramp and surface light"
 );
 const _: () = assert!(
     std::mem::offset_of!(Scene, zone).is_multiple_of(16),

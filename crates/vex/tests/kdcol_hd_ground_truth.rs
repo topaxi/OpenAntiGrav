@@ -243,7 +243,8 @@ fn twins(nodes: &[CollisionNode]) -> usize {
 }
 
 /// HD's two layouts that author a floor under their own magstrip, and which of them 2048
-/// repeats. The floor collider comes first, so it wins the tie in this engine's raycast.
+/// repeats. The floor collider comes first, so which of the two a ray
+/// reports is the title's tie order (`docs/formats/collision.md`, "A floor under a magstrip").
 #[test]
 #[ignore = "needs the HD disc image and the 2048 packages"]
 fn hd_authors_floor_under_the_magstrip_on_two_reversed_circuits() {

@@ -405,8 +405,8 @@ fn a_region_answers_each_ray_as_its_own_walk_does() {
 }
 
 /// The world's nearest hit, folded over the walk in whatever order it visits, is the scan's
-/// to the bit: on colliders that repeat each other's triangles (equal distances, so the lower
-/// collider must win), coplanar repeats inside one collider (equal `t`, the lower triangle),
+/// to the bit, under either [`Tie`]: on colliders that repeat each other's triangles (equal
+/// distances across colliders), coplanar repeats inside one collider (equal `t`, the lower triangle),
 /// shared edges, a skipped collider, the reset class asked for and not, and a zero-length ray.
 #[test]
 fn the_folded_nearest_hit_is_the_ascending_scans() {
@@ -456,6 +456,7 @@ fn the_folded_nearest_hit_is_the_ascending_scans() {
     let mut hits = 0;
     let mut ties = 0;
     for case in 0..10_000 {
+        world = world.with_tie([Tie::FirstCollider, Tie::LastCollider][case % 2]);
         let origin = Vec3::new(at(40.0), at(8.0), at(40.0));
         let direction = Vec3::new(at(2.0), at(2.0), at(2.0)).normalize_or_zero();
         let length = if case % 50 == 0 {
@@ -534,6 +535,7 @@ fn the_reset_tree_answers_as_each_reset_collider_in_turn() {
 
     let mut hits = 0;
     for case in 0..10_000 {
+        world = world.with_tie([Tie::FirstCollider, Tie::LastCollider][case % 2]);
         let origin = Vec3::new(at(40.0), at(8.0), at(40.0));
         let direction = Vec3::new(at(2.0), at(2.0), at(2.0)).normalize_or_zero();
         let length = if case % 50 == 0 {
@@ -615,6 +617,7 @@ fn rays_cast_together_answer_as_each_cast_alone() {
     let mut hits = 0;
     let mut ties = 0;
     for batch in 0..3000 {
+        world = world.with_tie([Tie::FirstCollider, Tie::LastCollider][batch % 2]);
         let centre = Vec3::new(at(30.0), at(4.0) + 2.0, at(30.0));
         let down = Vec3::new(at(0.5), -1.0, at(0.5)).normalize_or_zero();
         let count = 1 + batch % 9;
@@ -647,4 +650,33 @@ fn rays_cast_together_answer_as_each_cast_alone() {
     }
     assert!(hits > 2000, "only {hits} hits compared");
     assert!(ties > 1000, "only {ties} tied hits compared");
+}
+
+/// A floor laid under a magstrip on the same corners: Wipeout HD's query reports the strip, the
+/// later of the two, and Pulse's the floor, one ray at a time and in a batch. A nearer floor
+/// still beats either.
+#[test]
+fn a_tie_goes_to_the_collider_the_titles_order_names() {
+    let world = |tie| {
+        let mut world = CollisionWorld::new();
+        world.push(floor(0.0, Surface::Floor, 0));
+        world.push(floor(0.0, Surface::MagFloor, 1));
+        world.with_tie(tie)
+    };
+    let ray = Ray::new(Vec3::new(0.0, 5.0, 0.0), Vec3::NEG_Y, 10.0);
+    for (tie, want) in [
+        (Tie::FirstCollider, Surface::Floor),
+        (Tie::LastCollider, Surface::MagFloor),
+    ] {
+        let mut world = world(tie);
+        let hit = |world: &CollisionWorld| world.raycast(ray, None, false).map(|h| h.surface);
+        assert_eq!(hit(&world), Some(want), "{tie:?}");
+        let mut out = [None; 2];
+        world.raycast_each(&[ray, ray], None, false, &mut out);
+        assert_eq!(out.map(|h| h.map(|h| h.surface)), [Some(want); 2]);
+        world.push(floor(1.0, Surface::Wall, 2));
+        world.push(floor(0.5, Surface::Floor, 3));
+        assert_eq!(hit(&world), Some(Surface::Wall), "{tie:?}");
+    }
+    assert_eq!(CollisionWorld::new().tie, Tie::FirstCollider);
 }

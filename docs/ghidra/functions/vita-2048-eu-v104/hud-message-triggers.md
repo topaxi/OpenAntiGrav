@@ -46,10 +46,10 @@ offsets moved**, not Pulse's:
 2048's `speech.bnk` (`SBlk` version 5, hashed names) carries `PERFECT_LAP` (six
 waveforms) and `NEW_LAP_REC` (two) under `cue_named_or_hashed`, and **not**
 `RACE_Perfect_lap`/`RACE_New_lap_record`. Which of the two spellings a race plays
-is chosen by the unread global above, so `LapVoices::NONE` stays: the race's cue
-lookup (`load_named_cue`) is not hashed, and turning the hashed lookup on for the
-lap voices alone would play a perfect-lap announcement from a bank whose gate
-nobody has read. Open: the global, then a hashed `load_lap_voices`.
+is chosen by the global above (since read: `FUN_81000930` is `GameMode_IsHdLineage`, false on an
+event race, so events post the `RACE_` spellings; 2026-12-22, [race-voices.md](race-voices.md)). `LapVoices::NONE` stays: the race's cue
+lookup (`load_named_cue`) is not hashed, and these two lines are not
+wired. Open: the lines from `speech_NGP.bnk` through the streamed reader.
 
 ## What 2048's layouts author
 

@@ -71,7 +71,7 @@ BASELINE: dict[str, int] = {
     "formats": 4,
     "fx": 57,
     "gameplay": 24,
-    "hd": 56,
+    "hd": 55,
     "hud": 27,
     "input": 7,
     "log": 1,

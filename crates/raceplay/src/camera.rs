@@ -359,6 +359,17 @@ impl Race {
         self.view.huds[slot].lap_watch.as_mut()?.take_new_best()
     }
 
+    /// The announcer's line for finishing `place`th, where the title and the race's mode post
+    /// one as the results page opens.
+    #[must_use]
+    pub fn place_voice(&self, place: u8) -> Option<oag_gameplay::cue::Cue> {
+        let slot = self.core.player_slot();
+        self.view.huds[slot]
+            .lap_watch
+            .as_ref()?
+            .place_voice(self.core.sim.world.mode(), place)
+    }
+
     /// The title's in-race Speed Lap medal rule, when it has one
     /// ([`oag_title::lap_hud::SpeedLapMedal`]).
     #[must_use]

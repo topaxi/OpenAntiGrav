@@ -483,3 +483,49 @@ fn a_watch_that_forgot_its_stored_best_announces_no_record() {
             .contains(&"IG_HUD_NEWLAP_REC")
     );
 }
+
+/// Which of 2048's events post each announcer line, and that no other title here posts any
+/// (`docs/ghidra/functions/vita-2048-eu-v104/race-voices.md`, "Modes").
+mod race_voice_modes {
+    use crate::lap_messages::LapWatch;
+    use oag_gameplay::cue::{Cue, RaceVoice};
+    use oag_race::Mode;
+
+    fn posts(watch: &LapWatch, mode: Mode) -> [bool; 3] {
+        [
+            watch.voice("IG_HUD_FIN_LAP", mode) == Some(Cue::RaceVoice(RaceVoice::FinalLap)),
+            watch.complete_voice(mode).is_some(),
+            watch.place_voice(mode, 1).is_some(),
+        ]
+    }
+
+    #[test]
+    fn each_2048_mode_posts_the_lines_its_event_class_does() {
+        let watch = LapWatch::new(oag_2048::hud::ART.lap_hud.expect("read"), None);
+        for (mode, lines) in [
+            (Mode::SingleRace, [true, false, true]),
+            (Mode::TimeTrial, [true, true, true]),
+            (Mode::SpeedLap, [true, true, true]),
+            (Mode::Eliminator, [true, true, true]),
+            (Mode::Zone, [false, false, false]),
+            (Mode::Tournament, [false, false, false]),
+            (Mode::Detonator, [false, false, false]),
+        ] {
+            assert_eq!(posts(&watch, mode), lines, "{mode:?}");
+        }
+        assert_eq!(
+            watch.place_voice(Mode::SingleRace, 8),
+            Some(Cue::RaceVoice(RaceVoice::Place8))
+        );
+        assert_eq!(watch.place_voice(Mode::SingleRace, 9), None);
+        assert_eq!(watch.place_voice(Mode::SingleRace, 0), None);
+    }
+
+    #[test]
+    fn a_title_whose_posts_were_not_read_posts_none() {
+        for art in [oag_pulse::hud::ART, oag_hd::hud::ART, oag_pure::hud::ART] {
+            let watch = LapWatch::new(art.lap_hud.expect("read"), None);
+            assert_eq!(posts(&watch, Mode::TimeTrial), [false, false, false]);
+        }
+    }
+}

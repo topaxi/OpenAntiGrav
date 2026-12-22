@@ -62,6 +62,9 @@ all of the rows below: Vineta K z3 56.5 to 47.7, z6 75.5 to 63.3, z8 74.1 to 48.
   never reach it, since 2048 ends in its own `wo_*` chain. That one term is what helps z3, z6, z8 and what
   washes out the scenery on z2 and dlc z5, where 2048's own light is unread. Detonator takes neither
   (unmeasured; `ZoneFrame::detonator_arm` off).
+- **2026-12-22: that one term now carries 2048's own light** on an HD circuit's Zone surfaces: half the
+  stage ambient and no sun ([zone-surface-light.md](../ghidra/functions/vita-2048-eu-v104/zone-surface-light.md)).
+  The z2 and dlc z5 washout above is gone.
 - **The sweep live** (ours, `--ticks`, Vineta K into zone 2): a white front with the new palette behind it,
   gone within about 70 ticks. The original's is gone within about two seconds.
 - **A native circuit's sky** is HD's gradient dome in the stage's `Sky.Horizon/Zenith Colour`, in place of

@@ -10,7 +10,7 @@ use std::sync::Arc;
 use oag_assets::source::Archives;
 use oag_audio::Sound;
 use oag_formats::sblk::{self, timeline::WalkModel};
-use oag_gameplay::cue::{Cue, PickupVoice};
+use oag_gameplay::cue::{Cue, PickupVoice, RaceVoice};
 
 use super::layers::{Decoder, Layer, Timeline};
 use super::{Banks, CueTables, Limits, Loaded};
@@ -182,6 +182,7 @@ fn streamed_candidates() -> impl Iterator<Item = Cue> {
         .into_iter()
         .map(Cue::PickupVoice)
         .chain([Cue::PassVoice, Cue::ElitePassVoice])
+        .chain(RaceVoice::ALL.into_iter().map(Cue::RaceVoice))
 }
 
 /// `name`'s list walked with `voice` in cue variable 0, every file it keys read and decoded.

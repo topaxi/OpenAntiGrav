@@ -99,6 +99,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     launch_hover: None,
     hover_rig: None,
     zone_hover_rig: None,
+    later_collider_wins_tie: oag_title::pre_race::Sourced::inherited(false, "Wipeout Pulse"),
     zone_handling: None,
     craft_laws: Some(&CRAFT_LAWS),
     hull_shake: None,

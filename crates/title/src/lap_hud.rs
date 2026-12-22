@@ -118,6 +118,33 @@ pub struct SpeedLapMedal {
     pub bronze: &'static str,
 }
 
+/// The event classes a title's announcer tells apart. The race's mode is mapped to one by the
+/// runtime; a mode with no class hears none of [`RaceVoices`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RaceClass {
+    /// A lap race against a field.
+    Race,
+    /// A time trial or speed lap.
+    Trial,
+    /// Eliminator.
+    Elimination,
+    /// Zone.
+    Zone,
+}
+
+/// Which event classes post each of the race's announcer lines. A title's lines themselves are in
+/// its [`crate::StreamedSpeech`] table.
+/// (`docs/ghidra/functions/vita-2048-eu-v104/race-voices.md`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RaceVoices {
+    /// The last lap starting.
+    pub final_lap: &'static [RaceClass],
+    /// The player's race ending.
+    pub complete: &'static [RaceClass],
+    /// The finishing place, as the results page opens.
+    pub place: &'static [RaceClass],
+}
+
 /// What a title's HUD does at a lap crossing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LapHud {
@@ -133,6 +160,8 @@ pub struct LapHud {
     pub record_line_in_time_trial: bool,
     /// The announcer cues played on the crossing tick the lines are raised.
     pub voices: LapVoices,
+    /// The announcer's race lines, where the executable's posts were read.
+    pub race_voices: Option<RaceVoices>,
     /// The Speed Lap medal rule, where the executable has one.
     pub speed_lap_medal: Option<SpeedLapMedal>,
     /// How every line is tinted.

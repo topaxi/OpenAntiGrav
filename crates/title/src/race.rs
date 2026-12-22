@@ -316,6 +316,10 @@ pub struct RaceDefaults {
     /// `None` where the title's Zone hover was not read. Pulse's
     /// `Ship_UpdateHover` picks `Ship_HoverFourCorner` on game mode 6.
     pub zone_hover_rig: Option<&'static crate::hover_rig::HoverRig>,
+    /// Whether a ray that hits two of a track's colliders at the same distance reports the one
+    /// later in the file (`oag_physics::collide::Tie`): what a craft on a magstrip with a floor
+    /// under it stands on (`docs/formats/collision.md`, "A floor under a magstrip").
+    pub later_collider_wins_tie: crate::pre_race::Sourced<bool>,
     /// The handling file a Zone race reads in place of the team's, or `None` where
     /// the race flies the team's own class (Pulse, read; the rest, unread):
     /// [`crate::zone_handling::ZoneHandling`].
@@ -843,6 +847,24 @@ pub struct ZoneFallback {
     /// slots 1 to 7, as a Zone race does ([`crate::adverts::Adverts::zone_shares_one_texture`]).
     /// The same page, "Billboards".
     pub detonator_shares_billboards: bool,
+    /// The program a Zone-family race this fallback grades ends its frame in, in the race
+    /// composite's place. `None` where unread.
+    pub composite: Option<ZoneFallbackComposite>,
+}
+
+/// What `wo_composite_zone_hdfury_fp` and its bloom read on a circuit graded by a
+/// [`ZoneFallback`]. No shipped table authors any of them: these are the values the executable
+/// leaves (`docs/rendering/2048-zone-composite.md`, "The HD lineage's composite").
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ZoneFallbackComposite {
+    /// `HDFuryUvScaleOffset`: the second tap's scale about the frame's centre.
+    pub uv_scale: [f32; 2],
+    /// `Bloom.Bloom Factor`, over the circuit's own.
+    pub bloom_factor: f32,
+    /// `Bloom.Bloom Gate`, over the circuit's own.
+    pub bloom_gate: f32,
+    /// `Bloom.Luminance Factor`, the weights the gate takes a pixel's light by.
+    pub luminance: [f32; 3],
 }
 
 impl ZoneFallback {
