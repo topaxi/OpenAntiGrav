@@ -54,7 +54,7 @@ fn edition(source: &str) -> (Edition, oag_net::online::rooms::Offered) {
 /// A lobby with the image of `server` alone.
 fn lobby(server: &(Title, String)) -> Lab {
     let (edition, offered) = edition(&server.1);
-    let source = server.1.clone();
+    let (source, held) = (server.1.clone(), server.0.name);
     let mut config = config();
     config.rooms = RoomsConfig {
         titles: vec![edition],
@@ -67,7 +67,11 @@ fn lobby(server: &(Title, String)) -> Lab {
     Lab::with_config(
         config,
         Box::new(ThreadRunner {
-            load: Arc::new(move |params| Ok(oag_net::race::load(params, &source)?.0)),
+            // The real runner picks its disc image by the title the lobby names.
+            load: Arc::new(move |params| {
+                assert_eq!(params.title, held, "a title this server has no disc of");
+                Ok(oag_net::race::load(params, &source)?.0)
+            }),
             listen: "127.0.0.1:0".parse().expect("addr"),
             limits: Limits {
                 join_timeout: Duration::from_secs(90),

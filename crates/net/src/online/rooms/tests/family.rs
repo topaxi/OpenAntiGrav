@@ -253,3 +253,25 @@ fn a_server_with_neither_title_refuses_the_room() {
     rooms.handle(1, Message::CreateRoom(family_settings(VITA)));
     assert_eq!(refusal(last(&mut rooms, 1)), Refusal::BadSettings);
 }
+
+/// A server lists the craft of the discs it holds, and a family ship may be in none of them.
+#[test]
+fn a_family_ship_is_taken_in_a_shared_room_though_the_servers_list_has_none() {
+    let mut rooms = Rooms::new(Config {
+        titles: vec![machine(VITA, true)],
+        kin: oag_source::title::ALL.to_vec(),
+        countdown_ms: 1_000,
+        offered: vec![crate::online::rooms::offered::Offered {
+            title: VITA.into(),
+            teams: vec![OWN_2048_SHIP.into()],
+            tracks: vec![VITA_TRACK.into()],
+            classes: vec!["RAPIER".into()],
+            modes: vec!["single_race".into()],
+        }],
+        ..Config::default()
+    });
+    join_lobby(&mut rooms, 1, "owner", machine(VITA, true));
+    rooms.handle(1, Message::CreateRoom(family_settings(VITA)));
+    let shown = snapshot(pick(&mut rooms, 1, "Assegai"));
+    assert_eq!(shown.members[0].team, "Assegai", "{shown:?}");
+}
