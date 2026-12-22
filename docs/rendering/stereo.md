@@ -603,11 +603,26 @@ HUD and the menus. Nothing is scaled down afterwards, the last pass copies one t
 - **The scene is squeezed**, as under the width throttle (`Scene::set_squeeze`): the camera of
   the full picture, fewer columns or rows. `RENDER SCALE` is still judged against the whole
   picture and then takes the slot's share, and so is the resolution controller's floor.
-- **Lens flare rings** are made round from the viewport's shape, so they are told the squeeze.
+- **What is measured in pixels is told the squeeze**: Pure's flare (its rings are made round, and
+  its occlusion grid is spaced, from the viewport's height), HD's glow reach, and the dots of
+  HD's menu backdrop, which pick a mip by an anisotropic tap so they keep their brightness.
+- **The frame a load draws behind its loading screen is squeezed too.** It sets the exposure the
+  race opens on; metered through the cropped camera, Omega's race opened about 14 % darker.
+- **The menu backdrops draw into targets of their own**, sized to the slot as well.
 - **Fixed-size chains stay fixed**: the PSP and PS2 glow targets, the shadow maps, the advert
   cards.
 - **Whole pictures**: anaglyph, frame-packed (its slots are whole pictures already), 2D, and
   photo mode, whose shot keeps the left eye at the full size.
+
+**Checked** (2026-12-22, at 3840x2160, EU discs): 2D, anaglyph and frame-packed race and pause
+pictures equal the previous build's on all five titles (AE 0), and so do their menus but for
+Pulse's, whose movie differs from run to run. A packed eye differs from the previous build's by
+at most 0.8 grey levels on average in a race. `drive_ground_truth::stereo_slot` compares an eye
+at `3D DEPTH` 0 with the 2D picture (HD, Omega, Pulse), and `stereo_drs` holds the width drawn.
+
+**Not told the squeeze** (seen in the code, not in a picture): Omega's and 2048's bloom reach
+twice as far along the axis that is halved, and HD's and 2048's sun probes read a disc of
+pixels, an oval of the picture.
 
 Text loses the oversampling it had: glyphs were drawn at full width and averaged in pairs, and
 are now drawn at half width.
