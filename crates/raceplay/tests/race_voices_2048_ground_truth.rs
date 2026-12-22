@@ -40,11 +40,12 @@ fn lines_of_a_race_in(mode: oag_race::Mode, campaign: Option<&str>) -> Option<Ve
         ..oag_raceplay::Options::default()
     })
     .expect("loading the race");
-    for cue in RaceVoice::ALL
-        .map(Cue::RaceVoice)
-        .into_iter()
-        .chain(Cue::LAP_VOICES)
-    {
+    // A campaign race has no place line (`hd-lineage-sounds.md`).
+    let lines = match campaign {
+        Some(_) => vec![RaceVoice::FinalLap, RaceVoice::Complete],
+        None => RaceVoice::ALL.to_vec(),
+    };
+    for cue in lines.into_iter().map(Cue::RaceVoice).chain(Cue::LAP_VOICES) {
         assert_audible(&loaded.view.sounds, cue, &loaded.report);
     }
     let mut race = oag_raceplay::Race::start(

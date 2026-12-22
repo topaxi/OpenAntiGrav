@@ -130,6 +130,8 @@ pub enum RaceClass {
     Elimination,
     /// Zone.
     Zone,
+    /// Detonator and Zone Battle.
+    Combat,
 }
 
 /// Which event classes post each of the race's announcer lines. A title's lines themselves are in

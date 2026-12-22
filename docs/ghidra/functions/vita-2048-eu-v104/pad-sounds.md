@@ -138,10 +138,14 @@ pair need Omega's own call sites and Wwise event names read; open in the Omega S
 **One roll, one post (2026-12-22).** A scripted completed roll on a 2048 race raises `Cue::Turbo` once, on
 the landing, and `NGP_Turbo` keys two voices together, at `90` and `270` degrees, `4.457` s each, neither
 looping (`sfx_2048_weapon_cues_ground_truth::one_barrel_roll_raises_one_turbo`). The port does not
-double it. An HD-lineage race posts `TURBO` instead (above), which the port does not: a campaign race
-plays `NGP_Turbo` (open). Read with our walk, `weapons.bnk`'s `TURBO` keys six voices for the player (three for another craft),
+double it. An HD-lineage race posts `TURBO` instead (above), and a campaign race plays it
+([hd-lineage-sounds.md](hd-lineage-sounds.md)). Read with our walk, `weapons.bnk`'s `TURBO` keys six voices for the player (three for another craft),
 starting between `0.000` and `0.375` s and lasting `1.13`, `1.13`, `1.25`, `1.25`, `1.84` and `1.84` s:
 about `2.2` s in all against `NGP_Turbo`'s `4.46` s.
+
+**A native roll by ear (2026-12-22).** A listening comparison with the original in an emulator found the
+Turbo of a native 2048 roll similar or the same as the port's. By ear, with no capture, so it changes no
+confidence score above; the port's `NGP_Turbo` stays.
 
 The Zone Turbo posts and the two voices: **checked, applies, not wired.** Omega's launch posting function
 (`0x012afea0`, inlined) posts `ZONE_Pads` at `1.0` and `ZONE_Land` at `0.7` on a Zone-family test and

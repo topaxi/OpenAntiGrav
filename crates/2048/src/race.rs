@@ -791,6 +791,7 @@ pub const DEFAULT_TEAM: &str = r"feisar2048\3";
 
 pub mod contact_cues;
 mod emitter_ranges;
+pub mod lineage;
 mod ngp_cues;
 
 /// The front end's sounds. The `nav*` names are what the executable posts for a
@@ -884,6 +885,7 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     // names. `docs/formats/2048-xfx.md`.
     crossfade: Some(oag_title::Crossfade {
         ship: r"Data\audio\sound\Ship_NGP.bnk",
+        hd_ship: Some(r"Data\audio\sound\shipHD.bnk"),
         ship_zone: r"Data\audio\sound\Ship_NGP_Zone.bnk",
         zone_infix: Some("ZONE_"),
         speed_pad: Some(SPEED_PAD),
@@ -906,21 +908,6 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
 /// The zones `GameModeZoneRace_Update` changes speed class at, from its milestone table at
 /// `0x81524efc` (`docs/ghidra/functions/vita-2048-eu-v104/gearbox.md`, "The Zone pair").
 const ZONE_GEAR_UP: &[u16] = &[2, 9, 17, 33, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90];
-
-/// The lap lines of a race of the HD or Fury campaign, which `GameMode_IsHdLineage` sends to
-/// HD's banks: the speech slot `0x8121bce2` fills with `speech.bnk`, `speech_zone.bnk` or
-/// `speech_elim.bnk`, and `speech_results.bnk`, loaded for every race, for the final lap
-/// (`docs/ghidra/functions/vita-2048-eu-v104/race-voices.md`, "HD-lineage races").
-pub const LINEAGE_LINES: oag_title::lineage::LineageLines = oag_title::lineage::LineageLines {
-    speech: r"Data\audio\sound\speech.bnk",
-    zone: r"Data\audio\DLC1\speech_zone.bnk",
-    eliminator: r"Data\audio\DLC1\speech_elim.bnk",
-    final_lap_bank: r"Data\audio\sound\speech_results.bnk",
-    perfect_lap: "PERFECT_LAP",
-    new_lap_record: "NEW_LAP_REC",
-    final_lap: "FINAL_LAP",
-    tick: oag_title::SequenceTick::Vita,
-};
 
 /// The announcer lines an event race plays out of `Speech_NGP.bnk` (the speech slot `0x8121bce2`
 /// fills for a non-Zone event), each a streamed ATRAC9 file in the team's voice

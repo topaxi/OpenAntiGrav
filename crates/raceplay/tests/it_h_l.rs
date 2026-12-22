@@ -15,6 +15,7 @@
 // Tests index several parallel slot arrays with one slot; clippy 1.100 flags that.
 #![allow(clippy::needless_range_loop)]
 
+mod hd_lineage_sounds_2048_ground_truth;
 mod perturb;
 
 mod hailstorm_mod_ground_truth;

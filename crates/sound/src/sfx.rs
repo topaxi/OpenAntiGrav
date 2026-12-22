@@ -91,6 +91,7 @@ mod hd;
 mod layers;
 mod leach;
 mod lineage;
+pub use lineage::LineageMode;
 mod menu;
 mod mod_sound;
 mod modulated;

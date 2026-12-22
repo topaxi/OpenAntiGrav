@@ -81,7 +81,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
                 .add_ons
                 .iter()
                 .find(|add_on| Some(add_on.campaign) == options.add_on_campaign.as_deref())
-                .map(|add_on| add_on.lines),
+                .map(|add_on| add_on.sounds),
             no_effects: options.no_effects,
         },
     );

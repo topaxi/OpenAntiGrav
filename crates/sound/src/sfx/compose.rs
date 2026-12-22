@@ -51,7 +51,7 @@ pub(super) fn compose_sequence(
     name: &str,
     tick: SequenceTick,
 ) -> anyhow::Result<Option<Sequence>> {
-    let Some(cue) = bank.cue_named(name) else {
+    let Some(cue) = bank.cue_named_or_hashed(name) else {
         return Ok(None);
     };
     let Some(ticks_per_second) = tick.ticks_per_second() else {

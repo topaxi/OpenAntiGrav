@@ -29,6 +29,7 @@ use oag_audio::Sound;
 use oag_core::Rng;
 use oag_formats::sblk;
 
+use super::banks::load_track_cue;
 use super::compose::compose_sequence;
 use super::layers::{self, CueVoice, Timeline};
 use super::streamed::{LineWalk, loaded_of, read_lines};
@@ -90,6 +91,11 @@ impl Announcer {
             }
         };
         bank.linear_levels = levels == oag_title::group_volume::GroupVolumeLaw::Linear;
+        // The lineage's `DLC1` banks hash their names under a block version that does not say so.
+        bank.table_hashed = !table.milestones.iter().any(|&m| {
+            bank.cue_named(&oag_title::ZoneAnnouncer::cue_name(m))
+                .is_some()
+        });
 
         for &milestone in table.milestones {
             let name = oag_title::ZoneAnnouncer::cue_name(milestone);
@@ -118,7 +124,7 @@ impl Announcer {
                     continue;
                 }
             }
-            match load_named_cue(&bank, &name) {
+            match load_track_cue(&bank, &name) {
                 Ok((loaded, skipped)) => {
                     let undecoded = if skipped == 0 {
                         String::new()

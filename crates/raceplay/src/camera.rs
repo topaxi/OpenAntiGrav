@@ -326,9 +326,12 @@ impl Race {
             hud.lap_watch = None;
         }
         self.view.split_gap = None;
-        let Some(lap_hud) = art.lap_hud.filter(|_| art.message_slots) else {
+        let Some(mut lap_hud) = art.lap_hud.filter(|_| art.message_slots) else {
             return;
         };
+        if let Some(voices) = self.view.sounds.lineage_voices {
+            lap_hud.race_voices = Some(voices);
+        }
         for hud in &mut self.view.huds {
             hud.messages.set_tint(lap_hud.tint);
         }

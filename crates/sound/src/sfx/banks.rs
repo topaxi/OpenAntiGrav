@@ -42,6 +42,9 @@ pub struct Loaded {
 /// The sound banks a race needs, decoded and indexed by cue.
 #[derive(Debug, Default, Clone)]
 pub struct Banks {
+    /// An add-on campaign's race lines, in place of the HUD's own
+    /// ([`oag_title::lineage::LineageSounds::voices`]).
+    pub lineage_voices: Option<oag_title::lap_hud::RaceVoices>,
     /// The title's level law ([`oag_title::SoundBanks::cue_level_law`]), stamped on every bank
     /// these cues are read from. [`Self::load`] sets it.
     pub(super) levels: oag_title::group_volume::GroupVolumeLaw,
@@ -494,7 +497,7 @@ impl Banks {
                     levels: self.levels,
                     tick: voice.tick,
                     hashed: voice.hashed,
-                    table_hashed: false,
+                    table_hashed: voice.hashed,
                     contact: false,
                     emitters: None,
                     weapons: None,
@@ -631,7 +634,8 @@ impl Banks {
             levels: self.levels,
             tick,
             hashed,
-            table_hashed: false,
+            // Block version 4 banks of the lineage hash their names without saying so.
+            table_hashed: hashed,
             contact,
             emitters,
             weapons: self.weapon_limits,
