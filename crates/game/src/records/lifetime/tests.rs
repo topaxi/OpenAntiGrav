@@ -196,3 +196,31 @@ fn a_pinned_ticker_plays_only_its_item() {
     });
     assert!(ticker_tips(Some(&layout), &strings, &store, 9).is_empty());
 }
+
+#[test]
+fn a_run_filed_at_each_pause_is_counted_once() {
+    let mut store = Store::default();
+    let mut counted = Counted::default();
+    // The last reading has a lap fewer, as after a craft crosses the line backwards.
+    for (ticks, laps) in [(3600, 2), (3900, 2), (7200, 4), (7300, 3)] {
+        let obs = Observation {
+            finished: false,
+            place: Some(1),
+            laps_completed: laps,
+            tick: ticks,
+            best_lap_ticks: None,
+            campaign_medal: None,
+            campaign_difficulty: None,
+            zone: None,
+        };
+        let key = Key::new("pulse", Some("16_track"), "speed_lap", "venom");
+        store.record_run(key, obs, &mut counted);
+    }
+    let view = store.lifetime("pulse");
+    assert_eq!(view.general(2), 3.0, "laps");
+    assert_eq!(
+        view.general(13),
+        (7300.0 / 60.0) as f32,
+        "speed lap seconds"
+    );
+}

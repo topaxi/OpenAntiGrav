@@ -61,6 +61,38 @@ pub(crate) struct RunContext {
     /// not load, Team Selection backed out of, or any other launch. Each leg's relaunch carries
     /// it on; nothing saves it past the run (no `Tournament_SaveProgress`/`_LoadProgress`).
     pub(crate) tournament: Option<race::tournament::Progress>,
+    /// What the records already hold of the race being flown. Each race of a run starts it
+    /// empty (`Session::arrange_race`).
+    pub(crate) filed: Filed,
+}
+
+/// What a race has filed so far: a pause files it, and its end files it again.
+#[derive(Default, Clone)]
+pub(crate) struct Filed {
+    pub(crate) counted: crate::records::Counted,
+    /// The 2048 event's best medal as it stood before this race's first filing.
+    medal_before: Option<Option<crate::records::Medal>>,
+}
+
+impl Filed {
+    /// Records this race's medal on a 2048 event, and answers the best the event held before
+    /// this race filed anything: what its completion XP is paid against, which a pause's
+    /// own filing of the medal must not move.
+    pub(crate) fn record_2048(
+        &mut self,
+        records: &mut crate::records::Store,
+        title: &str,
+        cell: &str,
+        medal: Option<crate::records::Medal>,
+    ) -> Option<crate::records::Medal> {
+        let before = *self.medal_before.get_or_insert_with(|| {
+            records
+                .campaign_medal(title, cell)
+                .and_then(|row| row.best_medal)
+        });
+        records.record_campaign(title, cell, medal, None);
+        before
+    }
 }
 
 /// The screen a run returns to when it ends (ADR-0099, decision 1).
@@ -129,5 +161,26 @@ impl crate::app::session::Session {
     pub(crate) fn end_run(&mut self) -> Option<RunContext> {
         self.restore_campaign_home();
         self.run.take()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Filed;
+    use crate::records::{Medal, Store};
+
+    #[test]
+    fn a_pauses_own_medal_is_not_the_best_the_race_started_with() {
+        let mut records = Store::default();
+        let mut filed = Filed::default();
+        let mut file =
+            |filed: &mut Filed| filed.record_2048(&mut records, "t", "event", Some(Medal::Bronze));
+        assert_eq!(file(&mut filed), None, "the pause");
+        assert_eq!(file(&mut filed), None, "the finish of the same race");
+        assert_eq!(
+            file(&mut Filed::default()),
+            Some(Medal::Bronze),
+            "the next race"
+        );
     }
 }

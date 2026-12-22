@@ -26,6 +26,7 @@ mod frame_reads;
 mod hash_stop;
 mod hd_campaign_return;
 mod licences;
+mod lifetime_once;
 mod load_trace;
 mod mod_fallback_switch;
 mod mod_list;

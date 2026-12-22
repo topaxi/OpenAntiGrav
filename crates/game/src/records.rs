@@ -134,7 +134,7 @@ mod medal;
 /// The profile's XP total - see `xp.rs`.
 mod xp;
 pub use cursor::CampaignCursor;
-pub use lifetime::{Lifetime, LifetimeRecord};
+pub use lifetime::{Counted, Lifetime, LifetimeRecord};
 pub use medal::{Difficulty, Medal};
 pub use zone::{FREE_PLAY_MODE, ZoneRun, is_zone_row, keeps_times};
 
@@ -681,7 +681,15 @@ impl Store {
     /// fields always take `obs`'s own values, whatever they say: that is
     /// what "the last race" means, better or worse than the one before it.
     pub fn record(&mut self, key: Key, obs: Observation) {
-        self.count_race(&key.title, &key.mode, obs.tick, obs.laps_completed);
+        self.record_run(key, obs, &mut Counted::default());
+    }
+
+    /// [`Self::record`] for a run that may be filed more than once (at each pause, then at its
+    /// end): `counted` is what the lifetime statistics already hold of it, and is brought up
+    /// to date.
+    pub fn record_run(&mut self, key: Key, obs: Observation, counted: &mut Counted) {
+        let run = Counted::of(&obs);
+        self.count_race(&key.title, &key.mode, run, counted);
         let timed = keeps_times(&key.mode);
         let row = match self.records.iter_mut().find(|record| record.key() == key) {
             Some(row) => row,
