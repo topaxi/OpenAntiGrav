@@ -162,8 +162,8 @@ player-set size in inches.
      as for a split); timing both eyes is open.
    - **Player tags and score popups stay flat** (the original's world-to-screen
      reads A); **the ship-select picker's craft is flat**; **the HD-style scene
-     backdrop** shares the wired camera code but has not been looked at in stereo
-     (the disc boots the Fury style).
+     backdrop** is not drawn on HD at all (`menu_scene` false), so the reference
+     frames of it have no picture of ours to compare with.
    - **Pulse, Pure, 2048, Omega** have no law; an opt-in law is chosen values
      (`StereoLaw` with `Origin::Chosen`), then a check of Pulse and Pure's glow
      over the HUD (`Scene::composite_bloom`), one buffer per frame that the

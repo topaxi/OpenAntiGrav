@@ -373,9 +373,11 @@ to check against them.
 disparity of both sights equals the law at the target's depth in
 `stereo_sight_ground_truth` (-48.84 px at w 47.30). The default menu backdrop (the
 Fury point cloud) reads -11.6 to -16.8 px at 1440 wide with the text at 0.0 (far
-field by law 20.8, and a point cloud has finite depth). The HD-style scene backdrop,
-which is what the reference frames show, takes the same camera code but was not
-drawn: this disc boots the Fury style.
+field by law 20.8, and a point cloud has finite depth). The reference frames show the
+HD-style scene backdrop, which this build does not draw on HD (`oag_hd`'s
+`menu_scene` is false), so ours is compared with them by law and not by picture. Mode
+1 is the pair of `BackgroundAnimFury_Render`'s 02.51 body, so the point cloud takes
+the right one.
 
 ## The eye law
 
@@ -518,8 +520,8 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   neither. With no target (the brackets opening again) it stays at screen depth.
   Tags and score popups stay flat, although the original's world-to-screen reads A.
 - **Menu backdrop.** `StereoLaw::backdrop` (HD: A 0.01, B (65/900) x 0.2) moves the
-  camera of the front end's animated backdrop, both the Fury point cloud and the
-  HD-style scene, per eye. The right eye keeps its own Fury trail and exposure lane,
+  camera of the front end's animated backdrop per eye: the Fury point cloud on HD. The
+  scene backdrop takes the same pair, but no title with a law draws it today. The right eye keeps its own Fury trail and exposure lane,
   seeded from the left one, so nothing advances twice. A title with no backdrop pair
   keeps one picture; menu text and buttons are at 0. The ship-select picker's craft
   is flat.
