@@ -257,10 +257,11 @@ between the two eyes of the paused sets:
 buffers, `0x29f0000` and `0x2a30000`. Each flush writes one and blends the other
 over it (`SRC_ALPHA`, `ONE_MINUS_SRC_ALPHA`), so it mixes in the previous
 flush's picture. In mono that is the previous frame; in 3D it is the other eye's.
-Scene draws sample the buffer the flush writes later, which holds the same eye's
-previous frame. Which eye gets which buffer is not fixed: an odd number of mono
-frames swaps it. Seen on every one of the captured frames; the blend's alpha is
-unread. No other render target is sampled before the flush writes it. A CPU
+The composite-block draws have the flush's own result bound;
+whether their programs sample it is unread. Which eye gets which buffer is not
+fixed: an odd number of mono frames swaps it. Seen on every one of the captured
+frames; the blend's alpha is unread. No other render target is sampled before
+the flush writes it. A CPU
 readback (exposure adaptation) would not show in a draw list and is unread.
 
 **Not in the frame.** No draw targets the sky paraboloid (`0x4065380`), in line
