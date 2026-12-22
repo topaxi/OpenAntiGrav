@@ -29,6 +29,7 @@ impl Session {
         let waiting = self.lan_say("OAG_LAN_NEXT_RACE", "WAITING FOR THE NEXT RACE");
         match step {
             Step::Lobby { hosted, .. } => {
+                // A Tournament is one title's, so the lobby is not a mixed one.
                 let shared = false;
                 let (team, livery) = self.lan_craft(shared);
                 let own = Pending::new(
@@ -48,6 +49,9 @@ impl Session {
                         started: true,
                     },
                 });
+                if let Some(shell) = self.shell.as_ref() {
+                    self.show_lan_screen(family::host_screen(shell.half, shared, &shell.strings));
+                }
             }
             Step::Waiting { browser, to, .. } => {
                 let addr = to.addr.to_string();
@@ -64,13 +68,13 @@ impl Session {
                         to,
                     },
                 });
+                self.show_waiting_screen(waiting);
             }
             step => {
                 self.lan = Some(Lan { step });
                 return;
             }
         }
-        self.show_waiting_screen(waiting);
     }
 
     pub(super) fn lan_redialled(

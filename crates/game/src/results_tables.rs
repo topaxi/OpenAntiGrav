@@ -102,6 +102,10 @@ pub fn standings_rows(
                 u32::from(before.get(usize::from(entry.slot)).copied().unwrap_or(0)) + leg
             });
             row.time_ticks = None;
+            // A person reads as the leg's own table has them, never as a team two may fly.
+            if row.seat.is_some() || row.name.is_some() {
+                row.team = None;
+            }
             row.score = Some(FieldScore {
                 points: total,
                 kills: 0,
