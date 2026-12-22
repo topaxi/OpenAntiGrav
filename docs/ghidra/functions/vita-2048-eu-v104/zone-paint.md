@@ -51,18 +51,43 @@ function's store binds no key to the address, and the first frame overwrites it.
 
 ### The cube field's colour
 
-`zonefc07_cube_animation_1`'s fragment programs (#1, #3, #5 of the material) sample
-`Zone_CubeAnim_GradientTex_1` at a coordinate taken from the vertex program's `VertexColour1`, square it,
-and add `Zone_CubeAnim_Emissive_1` times it to the ambient-lit colour, under the fog
-(`scripts/vita-usse.py disasm <data2.psarc>:zonefc07_cube_animation_1 1`, 11 instructions). Neither program
-names a time, `zoneShipPos` or the front. So the cube field's look moves only with the stage blend
-`0x816c6bc8`; it has no clock and no music term. The coordinate is `VertexColour1.r`: on Tower and Sol every
-cube vertex is grey (`0`, `25`, `51` .. `229`, `254`), Altima's carry other colours too, so the lane matters
-there. Program #1 has no sun term: `ramp(coordinate)^2 * (constantAmbientColour + Emissive)`, fogged by the
-vertex fog factor. Two instruction constants, `c1.y` (the coordinate scale) and `c15.y` (the final
-multiply), are taken as `1.0` and unread.
+**A Zone race draws the cubes with the material's `ZoneMode2048` permutation, fragment #35 (local
+transform) and #62 (static and quake), which has a sun term** (confidence 90, read 2026-12-22, static):
 
-Wired 2026-12-21 (`mesh::rcs::psp2::cube`, `shade.wesl`, `Zone::cube`), with each stop and the emissive
+```text
+out = fog(VertexColour1.r ramp^2 * (constantAmbientColour
+                                     + liveLighting0diffuse * max(N.L, 0)
+                                     + Zone_CubeAnim_Emissive_1))        alpha 0
+```
+
+- **Which program.** A material's technique table names, per vertex back end and lighting permutation, a
+  vertex and a fragment record (`python3 scripts/vita-gxp.py techniques
+  <data2.psarc>:zonefc07_cube_animation_1`). The 25 permutation hashes are `~crc32` of strings in the
+  executable, `Ambient`, `Directional...` and `ZoneMode2048`, `ZoneTrack2048`, `ZoneFin2048` among them.
+  The reader gives `fc01_dummy` #33/#59 for `ZoneMode2048` and #35/#61 for `ZoneTrack2048`, the mapping
+  [2048-zone-growing.md](../../../rendering/2048-zone-growing.md) already records. #1, #3 and #5, which this
+  page read before, are the `Ambient`, `Directional` and `DirectionalVL*` permutations; #1 is the one with
+  no sun.
+- **The two instruction constants are `1.0`** (confidence 85). `c1.y` (f32, the coordinate scale) and
+  `c15.y` (f16, the final multiply) name the GPU's hardware constant ROM, not the program's literals: bank
+  `y` of the f32 table holds `0x3F800000` at index 1, and bank `y` of the f16 table holds `1.0` at index
+  15. Read from the table Vita3K carries (`usse_constant_table.h`, two values cited); the second agrees
+  with [gxp.md](../../../formats/gxp.md)'s register paragraph. Nothing to wire for either.
+- Neither program names a time, `zoneShipPos` or the front, so the cube field moves only with the stage
+  blend `0x816c6bc8`. No shadow map is bound.
+- The coordinate is `VertexColour1.r` (#61 moves it into the interpolant the fragment reads as `v`): on
+  Tower and Sol every cube vertex is grey (`0`, `25`, `51` .. `229`, `254`), Altima's carry other colours
+  too, so the lane matters there.
+
+**Omega: checked, applies, not wired** (confidence 70). Its `zonefc07_cube_animation_1` (patch
+`data08.psarc`, `cargo run -p oag-rcs --example gcn_dump -- <data08.psarc> <entry> --summary`) has, right
+after its fin pair, a pixel program at `0x149e4` reading `Zone_CubeAnim_Emissive_1`,
+`constantAmbientColour`, `liveLighting0diffuse`, `liveLighting0direction` and the fog, the same inputs as
+2048's #35. The arithmetic was not disassembled, the PS4 technique table was not decoded, and ours passes
+Omega's `trackZone` over.
+
+Wired 2026-12-21 (`mesh::rcs::psp2::cube`, `shade.wesl`, `Zone::cube`; the sun term 2026-12-22,
+`crates/mesh-render/tests/zone_cube.rs`), with each stop and the emissive
 cross-faded like the `Zone_Colour<k>` values and clamped to `0..1`. The gradient's three stops are read from the per-stage
 table at `+0x1e8` (`0x816c4960 - 0x816c4778`); that they are the effectSettings keys
 `Cube Animation Colour 1.Gradient 1..3` and `+0x218` is `Emissive` is inferred from the key strings
