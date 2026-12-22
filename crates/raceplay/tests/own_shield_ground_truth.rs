@@ -20,23 +20,26 @@ use oag_source::layers::{EnabledMod, Layering, ModFiles, TakenEffect};
 /// A race with both of our opt-in looks off, or both on: the shield setting and the
 /// official Smoke Trail Rockets mod.
 fn load(path: &std::path::Path, own: bool) -> race::Loaded {
-    race::load(&race::Options {
-        source: path.display().to_string(),
-        class: "VENOM".to_string(),
-        mode: oag_race::Mode::SingleRace,
-        own_shield: own,
-        race_layering: Some(Layering {
-            enabled: if own {
-                own_rockets().into_iter().collect()
-            } else {
-                Vec::new()
-            },
-            ..Layering::none()
-        }),
-        no_effects: true,
-        ..race::Options::default()
+    // Also holds a Pulse load inside its stack budget (`oag_testdata::stack`).
+    oag_testdata::stack::within_load_stack_budget(|| {
+        race::load(&race::Options {
+            source: path.display().to_string(),
+            class: "VENOM".to_string(),
+            mode: oag_race::Mode::SingleRace,
+            own_shield: own,
+            race_layering: Some(Layering {
+                enabled: if own {
+                    own_rockets().into_iter().collect()
+                } else {
+                    Vec::new()
+                },
+                ..Layering::none()
+            }),
+            no_effects: true,
+            ..race::Options::default()
+        })
+        .expect("loading the race")
     })
-    .expect("loading the race")
 }
 
 /// The official Smoke Trail Rockets mod as the composition root hands one that is on to a load.

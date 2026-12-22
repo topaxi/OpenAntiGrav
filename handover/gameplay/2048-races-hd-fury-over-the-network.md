@@ -32,8 +32,6 @@ A Single Race and an Eliminator work from both sides, on a LAN and through a lob
   Not carried: name tags, and the sound or effect of an event this copy's one tick did not raise.
 - **2048 in single-player** still reads `WeaponStats_Race_2048.xml` and `_Elimination_2048.xml` for HD-lineage
   races, where the original indexes the unsuffixed pair.
-- **2048 in a debug build overflows the load thread's stack in the first campaign event** (`race-load`,
-  `oag_livery`); `RUST_MIN_STACK=67108864` avoids it. Seen on main too.
 - **2048 ends a LAN race on our built-in results table, not on its own pages**, in a room of 2048 alone
   too. That is a choice, not a fault: `build_endrace_touch` keeps the table when several people raced,
   because 2048's pages sum up one person. `endrace` in the drive state stays empty for it.

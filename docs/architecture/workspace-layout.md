@@ -513,6 +513,65 @@ test or a wider `Race` has about 0.5 MiB left. The player builds are covered apa
 each with a build-time frame check. The test binaries have none:
 the headroom above is the record, and an abort with no assertion output is the symptom to read it by.
 
+## The race load's thread stack
+
+The menus load a race on the `race-load` thread (`oag_raceplay::LoadWorker`). Natively it
+is spawned with `oag_thread::BIG_STACK` (16 MiB, `Task::spawn_big`); in the browser its
+worker has the 8 MiB `web/worker.js` sets. `race-build`, which builds the scene, already
+had 16 MiB.
+
+Peak stack of `race-load` (touched pages from the top of the thread's mapping, 2026-12-22,
+Linux x86-64, one run per case: the first 2048 campaign event, HD and Fury events of 2048
+with the packs, a 2048 Racebox with an HD craft, HD campaign and Racebox, Pulse PSP and
+PS2, Pure and Omega Racebox). Before is the default 2 MiB stack, measured with
+`RUST_MIN_STACK` raised so nothing aborted:
+
+| Profile | Before (KiB) | After (KiB) |
+| --- | --- | --- |
+| `dist` | 868-992 | 460-472 |
+| `release` | 1000-1008 | 464-468 |
+| `dev` | 1016 | 484-488 |
+| `quick` | 2328-2348 | 812-836 |
+
+So no shipped profile overflowed the 2 MiB default (at most half used), and `quick`
+overflowed it on every title. A `release` build capped at 960 KiB aborted in `race-load`
+and ran at 1,100 KiB, which agrees with the page count. Not measured: AArch64 (Android,
+macOS), Windows, and the web worker.
+
+The depth was copies, not one large frame. `Loaded` is about 62 KB and `load_view`,
+`load_resolved`, `load_event` and the thread's closures each held it by value
+(`release` frames before: 262, 176, 164, 168 and 163 KiB; `LoadWorker::join` 159 KiB on
+the frame thread). The load now hands it up in a `Box` (`load::load_boxed`,
+`load_event_boxed`). The largest frames left in `release` are `Race::start` (295 KiB,
+reached on `race-load` only on a forked circuit, for the speed plans), `load_view`
+(262 KiB, it assembles the whole view half) and the worker's closure (90 KiB).
+
+Other threads that load: the `--race` and `--screenshot` routes load on the main thread
+(8 MiB on Linux, macOS and the MSVC build, which asks for it in `crates/game/build.rs`;
+2 MiB `android_main` on Android), where the whole process peaked at 0.8 MiB (`--dry-run`,
+`dist`) and 1.1 MiB (`--screenshot`). `oag-server` loads the simulation half on its main
+thread and ships for Linux only; its stack mapping read 436 KiB after the load (`dev`).
+
+Two more threads start a race and keep the 2 MiB default, both measured in `quick` with
+their ground truths: `lan-host` (the simulation half and `Race::start` of a game hosting a
+LAN race, `net_ground_truth`) peaked at 620 KiB, and `oag-timeline` (the replay viewer's
+pass, `replay_timeline_ground_truth`) at 968 KiB.
+
+The boxing and the thread's size cost no load time: twelve alternating headless `--race
+--dry-run` runs each on 2048 Event 1, HD and Pulse (`dist`, load average 22 to 30) gave
+minimum wall times of 0.990/0.976, 0.727/0.719 and 0.295/0.309 s before/after, and
+1,800-tick autopilot traces of the three are byte-identical.
+
+**Guard.** `oag_testdata::stack::within_load_stack_budget` runs a load on a 768 KiB
+stack, 37.5 % of the 2 MiB default. Three ground-truth tests that load anyway go through
+it (`vita_2048_hud_event`, with its forked circuit's `Race::start`, `hd_record_target`,
+`own_shield`: 2048, HD, Pulse), so
+`just test-data` aborts with `thread 'load-stack-budget-768-KiB' has overflowed its stack`
+when the load grows back. It covers `load` and `load_event` without a `TextureSink`, in
+the `dev` profile; `quick` frames do not fit it. It guards the depth, not the thread's size:
+taking `spawn_big` away again fails nothing, because after the boxing even `quick` fits
+2 MiB.
+
 ## Gameplay state
 
 A single `World` struct of plain data, with fixed-size arrays. No ECS. See

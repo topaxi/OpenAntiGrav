@@ -97,10 +97,10 @@ const UPLOAD_BUDGET: Duration = Duration::from_millis(5);
 impl BuildWorker {
     /// Starts building `loaded` into a race scene.
     #[cfg(target_arch = "wasm32")]
-    pub(crate) fn spawn(request: Request, loaded: race::Loaded) -> Self {
+    pub(crate) fn spawn(request: Request, loaded: Box<race::Loaded>) -> Self {
         let allocation = request.allocation;
         let uploads = oag_gpu::deferred_upload::Scope::open(&request.gpu.queue);
-        let staged = Some(build_stage(request, loaded));
+        let staged = Some(build_stage(request, *loaded));
         Self {
             staged,
             uploads: Some(uploads),
@@ -111,12 +111,9 @@ impl BuildWorker {
 
     /// Starts building `loaded` into a race scene.
     #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) fn spawn(request: Request, loaded: race::Loaded) -> Self {
+    pub(crate) fn spawn(request: Request, loaded: Box<race::Loaded>) -> Self {
         let allocation = request.allocation;
         let guard = oag_thread::gpu_workers::Guard::enter("race-build");
-        // Boxed so the closure and the copies the thread's start makes carry a pointer rather
-        // than the 62 KB it points at.
-        let loaded = Box::new(loaded);
         let handle = std::thread::Builder::new()
             // Named like `race-load` beside it, so a debugger and `top` say
             // which thread the loading screen is waiting on.
