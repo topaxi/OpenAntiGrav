@@ -30,6 +30,8 @@
 - [weapon lineage](weapon-lineage.md) - whose law, numbers, AI use, look and sound each
   weapon has on each title (measured, inherited, chosen, absent or not investigated), and
   the per-title fields the engine adjusts it with. Update it with any weapon change.
+- [cross-play](cross-play.md) - 2048 with the HD and Fury packs against HD/Fury: what
+  differs between the two copies, and what the originals' cross-play offers.
 - [before the race: the flyby](race-intro.md) - the circuit's own camera animation that plays
   under the track-description panel before the countdown, what ends it, and what the original
   does meanwhile. **The camera is `start_grid.vex`'s `grid_camera1`**, not a `Camera` node.
