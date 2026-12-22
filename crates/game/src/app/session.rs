@@ -865,6 +865,8 @@ pub(crate) struct Session {
         allow(dead_code, reason = "LAN play is native only")
     )]
     pub(crate) lan_team: String,
+    /// The livery folder sent with [`Self::lan_team`], empty for the team's default paint.
+    pub(crate) lan_livery: String,
     /// This machine as the host list compares it with a host (`session::lan`).
     #[cfg_attr(
         target_arch = "wasm32",

@@ -130,14 +130,16 @@ fn travel_loops_run_their_lists_while_flying(race: &mut race::Race, audio: &mut 
     assert_eq!(voices(audio), idle, "a held voice outlived its bolt");
 
     let stats = race.core.sim.quake_stats().expect("HD authors a Quake");
-    let length = race.core.sim.course().expect("a course").length();
+    // Launched at the player's own place on the road: `~QUAKETRAVEL` is not held out of its
+    // range.
+    let at = race.core.sim.world.ships[0]
+        .standing
+        .progress
+        .expect("standing");
     listen(audio, race, 1);
     let idle = voices(audio);
     race.core.sim.world.quake = Some(oag_weapons::projectile::quake::Wave::launch(
-        0,
-        length * 0.5,
-        1.0,
-        &stats,
+        0, at, 1.0, &stats,
     ));
     race.tick(&PlayerInputs::none());
     // The 90-degree loop keys 15 master ticks (62 ms) after the 270-degree one.
@@ -308,8 +310,7 @@ fn opponents_shields_play_on_their_own_emitters(
         "{near:?}"
     );
     assert_eq!(near.2, 2, "the loops are held");
-    let far = held(audio, 2).expect("slot 2 holds its list");
-    assert_eq!((far.0, far.2), (0.0, 2), "out of range: held, silent");
+    assert_eq!(held(audio, 2), None, "out of the emitter's range: not held");
 
     // The voices ride the craft.
     put(race, 1, 20.0, -15.0);
@@ -320,7 +321,9 @@ fn opponents_shields_play_on_their_own_emitters(
     shield(race, 1, 0.0);
     listen(audio, race, 1);
     assert_eq!(held(audio, 1), None, "a shield outlived its pickup");
-    assert!(held(audio, 2).is_some(), "slot 2's own");
+    put(race, 2, 30.0, 0.0);
+    listen(audio, race, 1);
+    assert!(held(audio, 2).is_some(), "back in range: opened over");
     shield(race, 2, 0.0);
     listen(audio, race, 1);
     assert_eq!(held(audio, 2), None);
@@ -330,6 +333,7 @@ fn opponents_shields_play_on_their_own_emitters(
     let before = voices(audio);
     let starved = audio.output().with_mixer(|mixer| mixer.starved());
     for slot in 0..8 {
+        put(race, slot, 8.0 + slot as f32, 0.0);
         shield(race, slot, 100.0);
     }
     listen(audio, race, 60);

@@ -130,6 +130,7 @@ fn a_player_hosted_room_takes_no_slot() {
         rooms.handle(
             who,
             Message::Ready {
+                livery: String::new(),
                 team: "Feisar".into(),
                 ready: true,
                 assist: 0,

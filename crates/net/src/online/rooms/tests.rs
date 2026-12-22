@@ -90,6 +90,7 @@ fn ready_room(rooms: &mut Rooms, owner: ClientId, guest: ClientId, title: &str) 
         rooms.handle(
             who,
             Message::Ready {
+                livery: String::new(),
                 team: team.into(),
                 ready: true,
                 assist: 0,
@@ -217,6 +218,7 @@ fn join_refuses_full_started_and_unknown_rooms_by_name() {
         rooms.handle(
             who,
             Message::Ready {
+                livery: String::new(),
                 team: "Feisar".into(),
                 ready: true,
                 assist: 0,
@@ -245,6 +247,7 @@ fn the_start_gate_wants_people_then_picks_then_the_owner() {
     rooms.handle(
         2,
         Message::Ready {
+            livery: String::new(),
             team: String::new(),
             ready: true,
             assist: 0,
@@ -259,6 +262,7 @@ fn the_start_gate_wants_people_then_picks_then_the_owner() {
         rooms.handle(
             who,
             Message::Ready {
+                livery: String::new(),
                 team: team.into(),
                 ready: true,
                 assist: 0,
@@ -423,6 +427,7 @@ fn the_queue_tells_each_room_its_place() {
     rooms.handle(
         5,
         Message::Ready {
+            livery: String::new(),
             team: "Qirex".into(),
             ready: false,
             assist: 0,
@@ -432,6 +437,7 @@ fn the_queue_tells_each_room_its_place() {
     rooms.handle(
         5,
         Message::Ready {
+            livery: String::new(),
             team: "Qirex".into(),
             ready: true,
             assist: 0,
@@ -505,10 +511,15 @@ fn the_launch_carries_every_setting_and_seat_into_the_race_params() {
     );
     rooms.handle(2, Message::JoinRoom { room: 1 });
     rooms.handle(3, Message::JoinRoom { room: 1 });
-    for (who, team) in [(1, "Feisar"), (2, "Qirex"), (3, "Auricom")] {
+    for (who, team, livery) in [
+        (1, "Feisar", "livery2"),
+        (2, "Qirex", ""),
+        (3, "Auricom", "livery4"),
+    ] {
         rooms.handle(
             who,
             Message::Ready {
+                livery: livery.into(),
                 team: team.into(),
                 ready: true,
                 assist: 0,
@@ -534,6 +545,11 @@ fn the_launch_carries_every_setting_and_seat_into_the_race_params() {
         p.teams,
         ["Feisar", "Qirex", "Auricom"],
         "seat order is join order"
+    );
+    assert_eq!(
+        p.liveries,
+        ["livery2", "", "livery4"],
+        "each seat's own skin"
     );
     assert_eq!(
         launch
@@ -613,6 +629,7 @@ fn the_launch_carries_rolls_assist_and_the_zone_target() {
             rooms.handle(
                 who,
                 Message::Ready {
+                    livery: String::new(),
                     team: team.into(),
                     ready: true,
                     assist,
@@ -680,6 +697,7 @@ fn only_an_eliminator_room_carries_its_rules_and_target() {
             rooms.handle(
                 who,
                 Message::Ready {
+                    livery: String::new(),
                     team: team.into(),
                     ready: true,
                     assist: 0,
@@ -735,6 +753,7 @@ fn only_a_single_race_room_takes_the_weapons_setting() {
             rooms.handle(
                 who,
                 Message::Ready {
+                    livery: String::new(),
                     team: team.into(),
                     ready: true,
                     assist: 0,
@@ -866,6 +885,7 @@ fn a_member_who_does_not_ready_keeps_the_race_from_starting_after_a_circuit_chan
         "the edit clears every ready"
     );
     let ready = |team: &str, ready: bool| Message::Ready {
+        livery: String::new(),
         team: team.into(),
         ready,
         assist: 0,

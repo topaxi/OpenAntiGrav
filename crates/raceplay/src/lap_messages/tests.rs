@@ -493,10 +493,34 @@ mod race_voice_modes {
 
     fn posts(watch: &LapWatch, mode: Mode) -> [bool; 3] {
         [
-            watch.voice("IG_HUD_FIN_LAP", mode) == Some(Cue::RaceVoice(RaceVoice::FinalLap)),
+            watch.voice("IG_HUD_FIN_LAP", mode, false) == Some(Cue::RaceVoice(RaceVoice::FinalLap)),
             watch.complete_voice(mode).is_some(),
             watch.place_voice(mode, 1).is_some(),
         ]
+    }
+
+    /// Perfect lap and new record, as a single player hears them. Zone's bank has no record
+    /// line, so its class posts none.
+    #[test]
+    fn each_2048_mode_posts_its_lap_lines_and_none_in_multiplayer() {
+        let watch = LapWatch::new(oag_2048::hud::ART.lap_hud.expect("read"), None);
+        for (mode, lines) in [
+            (Mode::SingleRace, [true, true]),
+            (Mode::TimeTrial, [true, true]),
+            (Mode::SpeedLap, [true, true]),
+            (Mode::Eliminator, [true, true]),
+            (Mode::Zone, [true, false]),
+            (Mode::Tournament, [false, false]),
+        ] {
+            let heard = |multiplayer| {
+                [
+                    watch.voice("IG_HUD_PLAP", mode, multiplayer) == Some(Cue::PerfectLap),
+                    watch.voice("IG_HUD_NEWLAP_REC", mode, multiplayer) == Some(Cue::NewLapRecord),
+                ]
+            };
+            assert_eq!(heard(false), lines, "{mode:?}");
+            assert_eq!(heard(true), [false, false], "{mode:?} multiplayer");
+        }
     }
 
     #[test]

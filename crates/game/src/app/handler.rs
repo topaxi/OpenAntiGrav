@@ -716,6 +716,7 @@ impl App {
             lan: None,
             online: None,
             lan_team: String::new(),
+            lan_livery: String::new(),
             lan_facts: None,
             lan_gathering: None,
             pane_people: Vec::new(),

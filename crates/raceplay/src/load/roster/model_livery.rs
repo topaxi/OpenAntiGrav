@@ -6,9 +6,11 @@ use oag_race::Mode;
 
 /// The folder the player's craft `team` (a combined id, `Feisar_c1`) names in its materials, the
 /// `texturelocation` of its directory's own model ([`crate::catalogue::Team::model_for_directory`]),
-/// paired with `worn`. `None` outside a race that asks for one, in Zone (one shared hull), and
-/// when the definition will not read or names no model in that directory - the last two say so
-/// in `report`.
+/// paired with `worn` as the definition spells it. `worn` is taken only when it is the
+/// `texturelocation` of a model in that directory: it reaches a texture path, and a network race
+/// hands another machine's value here. `None` outside a race that asks for one, in Zone (one
+/// shared hull), and when the definition will not read, names no model in that directory or does
+/// not list `worn` there - the last three say so in `report`.
 pub(super) fn resolve(
     archives: &mut oag_assets::Archives,
     title: &'static oag_title::Title,
@@ -32,18 +34,19 @@ pub(super) fn resolve(
             return None;
         }
     };
-    let own = own_folder(&crate::catalogue::teams(&xml), team);
-    if own.is_none() {
+    let folders = folders(&crate::catalogue::teams(&xml), team, worn);
+    if folders.is_none() {
         report.push(format!(
-            "{team}: the definition names no model in its directory with a texturelocation - it \
-             keeps its own livery, not {worn}"
+            "{team}: the definition lists no livery {worn:?} for a model in its directory - it \
+             keeps its own livery"
         ));
     }
-    Some((own?, worn.to_string()))
+    folders
 }
 
-/// [`resolve`]'s half that needs no archive.
-fn own_folder(teams: &[crate::catalogue::Team], team: &str) -> Option<String> {
+/// [`resolve`]'s half that needs no archive: the directory's own folder and `worn`'s spelling
+/// among that directory's models.
+fn folders(teams: &[crate::catalogue::Team], team: &str, worn: &str) -> Option<(String, String)> {
     let leaf = |path: &str| {
         path.rsplit(['\\', '/'])
             .next()
@@ -52,14 +55,20 @@ fn own_folder(teams: &[crate::catalogue::Team], team: &str) -> Option<String> {
     };
     let wanted = leaf(team);
     teams.iter().find_map(|candidate| {
-        let model = candidate
+        let mut here = candidate
             .models
             .iter()
-            .find(|model| leaf(&model.model_location) == wanted)?;
-        candidate
-            .model_for_directory(&model.model_location)?
+            .filter(|model| leaf(&model.model_location) == wanted)
+            .peekable();
+        let directory = &here.peek()?.model_location;
+        let own = candidate
+            .model_for_directory(directory)?
             .texture_location
-            .clone()
+            .clone()?;
+        let listed = here
+            .filter_map(|model| model.texture_location.as_deref())
+            .find(|folder| folder.eq_ignore_ascii_case(worn))?;
+        Some((own, listed.to_string()))
     })
 }
 
@@ -79,8 +88,28 @@ mod tests {
     #[test]
     fn the_own_folder_is_the_directorys_own_models() {
         let teams = crate::catalogue::teams(XML);
-        assert_eq!(own_folder(&teams, "Feisar").as_deref(), Some("livery1"));
-        assert_eq!(own_folder(&teams, "Feisar_c1").as_deref(), Some("livery1"));
-        assert_eq!(own_folder(&teams, "Qirex"), None);
+        let of = |team, worn| folders(&teams, team, worn);
+        let pair = |own: &str, worn: &str| Some((own.to_string(), worn.to_string()));
+        assert_eq!(of("Feisar", "livery2"), pair("livery1", "livery2"));
+        assert_eq!(of("Feisar_c1", "LIVERY4"), pair("livery1", "livery4"));
+        assert_eq!(of("Qirex", "livery1"), None);
+    }
+
+    /// A livery that is no model's of the craft's directory is not worn: another team's or
+    /// another directory's, a path, or nonsense off the wire.
+    #[test]
+    fn a_livery_the_table_does_not_list_for_the_directory_is_refused() {
+        let teams = crate::catalogue::teams(XML);
+        for worn in [
+            "livery4",
+            "livery9",
+            "..",
+            "livery2/../livery1",
+            r"..\Qirex\livery2",
+            "",
+        ] {
+            assert_eq!(folders(&teams, "Feisar", worn), None, "{worn:?}");
+        }
+        assert_eq!(folders(&teams, "Feisar_c1", "livery2"), None);
     }
 }

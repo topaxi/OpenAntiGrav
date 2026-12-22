@@ -81,6 +81,7 @@ fn rejoin(n: usize) -> Rejoin {
         cert_hash: [9; 32],
         room: 0,
         team: String::new(),
+        livery: String::new(),
         name: format!("client {n}"),
         token: format!("token-{n}"),
         through: None,
@@ -349,7 +350,7 @@ fn a_killed_game_rejoins_from_the_seat_it_wrote_down() {
     let mut pending = Pending::new(
         Box::new(client_end),
         &seat.name,
-        &seat.team,
+        seat.team.as_str(),
         &seat.token,
         true,
         "the record",

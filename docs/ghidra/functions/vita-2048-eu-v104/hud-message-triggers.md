@@ -41,15 +41,11 @@ offsets moved**, not Pulse's:
   `NEW_LAP_REC` and `cont_elim`, chosen by the same global; a voice-only branch on
   `hud+0x40 & 0x20`.
 
-## Announcer voices (2026-10-16): checked, applies, not wired
+## Announcer voices (2026-12-22): wired
 
-2048's `speech.bnk` (`SBlk` version 5, hashed names) carries `PERFECT_LAP` (six
-waveforms) and `NEW_LAP_REC` (two) under `cue_named_or_hashed`, and **not**
-`RACE_Perfect_lap`/`RACE_New_lap_record`. Which of the two spellings a race plays
-is chosen by the global above (since read: `FUN_81000930` is `GameMode_IsHdLineage`, false on an
-event race, so events post the `RACE_` spellings; 2026-12-22, [race-voices.md](race-voices.md)). `LapVoices::NONE` stays: the race's cue
-lookup (`load_named_cue`) is not hashed, and these two lines are not
-wired. Open: the lines from `speech_NGP.bnk` through the streamed reader.
+The drain posts `RACE_Perfect_lap` / `RACE_New_lap_record` on an event race and `PERFECT_LAP` /
+`NEW_LAP_REC` on an HD-lineage one (`GameMode_IsHdLineage`). The event pair is wired; conditions,
+priorities, the Zone bank and what stays open are on [race-voices.md](race-voices.md), "The lap lines".
 
 ## What 2048's layouts author
 
@@ -84,5 +80,6 @@ circuit: "PERFECT LAP!" and "FINAL LAP!" green, a held "+ 3.9" red, the count-up
 ## Open
 
 - 2048's gap routine and its split table (thirds or not).
-- The lap function's writers of `0x1`/`0x2`/`0x4` (assumed HD's conditions).
-- `MSC_RACE_ENDS` (`0x8000`) and the voice cues.
+- The wall-hit flag `craft+0x60a4 & 0x20`'s writers ([race-voices.md](race-voices.md), "The lap lines",
+  has `0x1`/`0x2`'s other conditions).
+- `MSC_RACE_ENDS` (`0x8000`) and the `cont_elim` cue.

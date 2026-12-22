@@ -75,6 +75,7 @@ impl Race {
             leach_beams,
             quake_hit,
             autopilot_absorb_cancels,
+            cannon_absorb_by_magazine,
             autopilot_pad_grants,
             launch_normal_is_track_up,
             floor_arms_steer_to_ride_point,
@@ -243,6 +244,11 @@ impl Race {
         let turbo_running_laws = craft_laws.is_none_or(|laws| laws.turbo_running_laws.value);
         let eliminator_wrong_way_kill = !wrong_way_kill_off
             && craft_laws.is_none_or(|laws| laws.eliminator_wrong_way_kill.value);
+        let damage_recovery = craft_laws.map_or(oag_physics::Recovery::PULSE, |laws| {
+            let oag_title::craft_laws::DamageOffRecovery { per_second, floor } =
+                laws.damage_off_recovery.value;
+            oag_physics::Recovery { per_second, floor }
+        });
         let inertia_frame = crate::launch_hover::inertia_frame(craft_laws);
         let mut physics_laws = crate::launch_hover::physics_laws(craft_laws);
         // The disc's own craft-wall restitution where its global handling file authors one
@@ -882,6 +888,8 @@ impl Race {
                     blast_push,
                     quake_hit,
                     autopilot_absorb_cancels,
+                    cannon_absorb_by_magazine,
+                    damage_recovery,
                     autopilot_pad_grants,
                     launch_normal_is_track_up,
                     floor_arms_steer_to_ride_point,
@@ -926,7 +934,6 @@ impl Race {
                     weapon_pads: weapon_pads.into(),
                     weapon_pad_current: [None; MAX_SHIPS],
                     pad_refusals: Default::default(),
-                    pad_meters: Default::default(),
                     weapon_pad_refresh,
                     weapon_pad_line: weapon_pad_line.into(),
                     // A score Eliminator steers for no pad (`crate::score_pace`).

@@ -231,7 +231,11 @@ pub enum Surface {
     },
     /// `cf_laserrail_cap` (`mesh::rcs::cap_scroll`) and 2048's second-pair clocks: a picture on
     /// the third binding moving `rate` per second on the second coordinate set.
-    CapScroll { rate: [f32; 2], weight: GlowWeight },
+    CapScroll {
+        rate: [f32; 2],
+        weight: GlowWeight,
+        tint: [f32; 3],
+    },
     /// 2048's `mr_waterfall` (`mesh::rcs::psp2::fragment_clock`): the rates a second of the
     /// `Emissive` and `Alpha_decal` pictures.
     Waterfall { emissive: [f32; 2], alpha: [f32; 2] },
@@ -280,7 +284,7 @@ pub enum Surface {
         rim: f32,
     },
     /// 2048's `fc01_emissive_Alpha_EmisTint`: the picture times `emisiveTint`.
-    VitaTintedEmissive { tint: [f32; 3] },
+    VitaTintedEmissive { tint: [f32; 3], per_vertex: bool },
     /// The vertex-blended family of 2048 and Omega (`mesh::rcs::psp2::vertex_blend`).
     VertexBlend,
     /// 2048's and Omega's tarmac and decal-lerp programs (`mesh::rcs::psp2::tarmac`): whether an

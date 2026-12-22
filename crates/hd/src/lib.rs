@@ -56,6 +56,7 @@ use oag_title::{ArchiveCandidates, ForeignSerial, Platform, Title};
 
 pub mod campaign;
 pub mod effects;
+mod emitter_ranges;
 pub mod endrace;
 pub mod frontend;
 pub mod hud;
@@ -318,6 +319,7 @@ pub const TITLE: &Title = &Title {
             // Fitted to the firer's own lift on RPCS3 (`quake.md`, "The firer's own lift"), 3 runs.
             lead: oag_title::weapons::QuakeHit::RISE_LEAD,
         },
+        cannon_absorb_by_magazine: oag_title::pre_race::Sourced::chosen(false),
         // Read statically off HD's own `Ship_UpdatePickup_q` (`0x000e9160`), confidence 80:
         // `ps3-hdfury-eu/autopilot.md`, "Absorb cancels it here too".
         autopilot_absorb_cancels: oag_title::pre_race::Sourced::measured(true),
@@ -388,6 +390,7 @@ pub const TITLE: &Title = &Title {
         craft_unlocks: None,
         // The `PI_TeamModel` rows are read (`model_unlocks`); the circuit and team rows are not.
         unlocks_origin: oag_title::Origin::Chosen,
+        events_file_at_race_end: false,
         selection_strings: true,
         screen_archive: Some(campaign::SELECTION_SCREEN_ARCHIVE),
         grid_archive: Some(campaign::GRID_ARCHIVE),

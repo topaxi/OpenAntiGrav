@@ -44,6 +44,28 @@ So an arcade race's end is silent. The `RACE_COMPLETE`/`TOURN_COMPLETE`/`SESS_CO
 `RaceManager_Update` sit behind a switch whose cases are all HD mode ids below `0x17`; a 2048 event carries a
 CRC id, so they never fire here (80).
 
+## The lap lines
+
+The lap code (`Pilot_UpdateLapProgress`, `0x811c2ad6`) ORs two bits into the HUD status word `+0xf4` at
+a crossing, and the drain (`Hud_UpdateMessages`, `0x81150730`) posts one line for each (decompiled in
+full 2026-12-22).
+
+| Bit | Set when (local human pilot, `+0x58dc == 0`) | Post | Priority | Conf |
+| --- | --- | --- | --- | --- |
+| `0x1` | `craft+0x60a4 & 0x20` clear (no wall hit this lap) and `+0x6642` clear | `RACE_Perfect_lap` | 0 | 80 |
+| `0x2` | the profile record check `0x8100b45a` passes, this lap is the race's best (`+0x6668 == +0x6664`), `FUN_810006fc(..,0) == 0` and `+0x6642` clear | `RACE_New_lap_record` | 1 | 75 |
+
+- `+0x6642` is written on the crossing whose count is the lap total plus one, to
+  `race phase (+0x11d50) == 2` (racing) on an event race, so the finishing crossing raises neither (70).
+- Neither bit tests the mode. A Zone race runs the same crossing code, and its speech slot holds
+  `speech_zone_NGP.bnk`, which has `RACE_Perfect_lap` and no record line, so the record post is silent (75).
+  Speed lap and Eliminator leave the lap total at `0`, so every clean lap posts.
+- The drain skips the record line and its post when `g_RaceMode == 5` (Time Trial).
+- Both posts need `DAT_8154135c == 0` (single player; [group-volumes.md](group-volumes.md) reads it as the
+  multiplayer flag) (80).
+- Both take `GameMode_IsHdLineage`: false posts the `RACE_` spelling, true posts `PERFECT_LAP` /
+  `NEW_LAP_REC`, both on `DAT_818c4df4`.
+
 ## The place line
 
 `RaceResults_OnEnter` (`0x810cdf7c`) is slot `+0x2c` of vtable `0x8150dd34`, which the static registration at
@@ -60,13 +82,13 @@ event reaches none of them.
 
 What the original's code posts, read statically.
 
-| Event class | Final lap | Race complete | Place |
-| --- | --- | --- | --- |
-| Race | yes | no | yes |
-| Time trial | yes | yes | yes |
-| Speed lap | no (no lap total) | yes | yes |
-| Eliminator | no (no lap total) | yes | yes |
-| Zone | no (mode test) | `RACE_Zone_event_complete`, silent | posted, silent |
+| Event class | Perfect lap | Lap record | Final lap | Race complete | Place |
+| --- | --- | --- | --- | --- | --- |
+| Race | yes | yes | yes | no | yes |
+| Time trial | yes | no (mode test) | yes | yes | yes |
+| Speed lap | yes | yes | no (no lap total) | yes | yes |
+| Eliminator | yes | yes | no (no lap total) | yes | yes |
+| Zone | yes | posted, silent | no (mode test) | `RACE_Zone_event_complete`, silent | posted, silent |
 
 **Speed lap and Eliminator.** Both leave `DAT_8153fc4c` at `0`, and the final-lap test posts only on a
 non-zero total ([speed-lap-end.md](speed-lap-end.md)). The port raises complete and place for both: the
@@ -91,6 +113,13 @@ are undetermined, `0x8121bce2`), the Detonator's medal and threshold lines (`FUN
 
 ## In the port
 
+The lap lines ride the HUD's perfect-lap and record messages and read the streamed table
+(`oag_2048::race::STREAMED_SPEECH`), the perfect line out of `speech_zone_NGP.bnk` in Zone. They are
+silent with more than one person or in a network seat. The wall-hit test is the HUD line's (Pulse's law;
+2048's writers of `0x20` are unread). A HD-campaign race posts `PERFECT_LAP`/`NEW_LAP_REC` from
+`speech.bnk`: **not wired**, the port has no per-race lineage flag, and plays the `RACE_` spelling there
+as it does the final lap.
+
 Which event classes post which line is title data (`oag_title::lap_hud::RaceVoices`,
 `oag_2048::hud::RACE_VOICES`; other titles `None`). The final lap rides the HUD's final-lap message, the
 complete line is raised on the tick the person-flown craft finish, the place line when the touch flow reaches
@@ -102,7 +131,8 @@ The longest announcer file the race bank names runs 1.73 s (`ffprobe` on the Eng
 
 Not modelled: the gantry-node presence test, and a one-lap race's final-lap post at the start line.
 
-Pinned by `race_voices_2048_ground_truth` (a scripted race and a time trial), `race_voice_modes`,
+Pinned by `race_voices_2048_ground_truth` (a scripted race, a time trial and a Zone run, each line
+loaded and mixed to a non-zero peak), `race_voice_modes`,
 `results_opens_once_after_the_last_page` and `the_race_frame_holds_an_announcer_line_behind_the_playing_one`.
 
 ## Omega
@@ -113,3 +143,8 @@ matching sites: `FUN_0129f470` (final lap, the HD mode completes), `FUN_015e0c60
 `FUN_015dc6f0` (race complete), `FUN_015e74c0` (Zone), `FUN_014c3e00` and `FUN_01557230` (places). Only the
 references were listed; the conditions are unread (50 that they are 2048's). Omega's speech is Wwise, so the
 lines would be cues of `oag_omega::race::WWISE_CUES`, and its `LapHud::race_voices` is `None`.
+
+The lap lines: **checked, applies, not wired**. v1.07 carries `RACE_Perfect_lap` (`0x018731f5`) and
+`RACE_New_lap_record` (`0x01873212`); the drain's gate is on
+[its own page](../ps4-omega-eu/hud-message-triggers.md) and differs in form (not compared with 2048's
+multiplayer and mode tests).

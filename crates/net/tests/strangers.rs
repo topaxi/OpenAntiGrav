@@ -125,6 +125,7 @@ impl Stranger {
 
     pub(crate) fn ready(&mut self) {
         self.say(&Message::Ready {
+            livery: String::new(),
             team: "Feisar".into(),
             ready: true,
             assist: 0,
@@ -256,11 +257,13 @@ fn hostile_messages(text: &str) -> Vec<Message> {
             Message::JoinRoom { room: 0 },
             Message::Edit(bad.clone()),
             Message::Ready {
+                livery: String::new(),
                 team: text.clone() + "x",
                 ready: true,
                 assist: u8::MAX,
             },
             Message::Ready {
+                livery: String::new(),
                 team: text.clone(),
                 ready: false,
                 assist: u8::MAX,
@@ -413,6 +416,7 @@ fn a_hostile_client_can_start_no_race_and_cannot_disturb_another_rooms() {
     for team in ["Triakis", "Feisar\0", ""] {
         for who in [1, 2] {
             strangers[who].say(&Message::Ready {
+                livery: String::new(),
                 team: team.into(),
                 ready: true,
                 assist: 0,
@@ -654,6 +658,7 @@ fn a_seats_reliable_messages_are_read_a_few_a_pass() {
     let mut host = race_host();
     let mut mine = joins_from(&mut host, "192.0.2.1");
     mine.send_control(&Control::Hello {
+        livery: String::new(),
         protocol: PROTOCOL,
         name: "eve".into(),
         team: String::new(),

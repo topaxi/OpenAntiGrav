@@ -6,6 +6,7 @@ fn rejoin() -> Rejoin {
         cert_hash: [7; 32],
         room: 3,
         team: "AG Systems".into(),
+        livery: "livery2".into(),
         name: "pilot".into(),
         token: "token-1".into(),
         through: None,

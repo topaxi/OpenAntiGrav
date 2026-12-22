@@ -593,8 +593,9 @@ fn surface_row(surface: &Surface) -> Emissive {
         Surface::CapScroll {
             rate: [u, v],
             weight,
+            tint,
         } => program(
-            [1.0; 3],
+            tint,
             u,
             v,
             [
@@ -653,8 +654,9 @@ fn surface_row(surface: &Surface) -> Emissive {
             0.0,
             [PROGRAM_VITA_SHIP_PAINT, 0.0],
         ),
-        Surface::VitaTintedEmissive { tint } => {
-            program(tint, 0.0, 0.0, [PROGRAM_VITA_TINTED_EMISSIVE, 0.0])
+        Surface::VitaTintedEmissive { tint, per_vertex } => {
+            let vertex = if per_vertex { 1.0 } else { 0.0 };
+            program(tint, 0.0, 0.0, [PROGRAM_VITA_TINTED_EMISSIVE, vertex])
         }
         Surface::VertexBlend => program([0.0; 3], 0.0, 0.0, [PROGRAM_VERTEX_BLEND, 0.0]),
         Surface::Tarmac {
@@ -809,6 +811,7 @@ mod tests {
         let cap = row(&Material::of(Surface::CapScroll {
             rate: [0.0, 0.25],
             weight: GlowWeight::DiffuseAlpha,
+            tint: [1.0; 3],
         }));
         assert_eq!(
             cap,

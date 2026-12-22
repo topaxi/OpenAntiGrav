@@ -183,6 +183,7 @@ const TITLE: &Title = &Title {
         quake_hit: oag_title::weapons::QuakeHit::WaveHeight {
             origin: oag_title::Origin::Chosen,
         },
+        cannon_absorb_by_magazine: oag_title::pre_race::Sourced::chosen(false),
         autopilot_absorb_cancels: oag_title::pre_race::Sourced::chosen(true),
         autopilot_pad_grants: oag_title::pre_race::Sourced::chosen(false),
         pads_stamp_in_eliminator: oag_title::pre_race::Sourced::chosen(true),
@@ -242,6 +243,7 @@ const TITLE: &Title = &Title {
         model_unlocks: None,
         craft_unlocks: None,
         unlocks_origin: oag_title::Origin::Chosen,
+        events_file_at_race_end: false,
         selection_strings: false,
         screen_archive: None,
         grid_archive: None,

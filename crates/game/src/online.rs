@@ -519,7 +519,13 @@ pub fn run(plan: &Plan) -> Result<Connect> {
                 seen = line;
             }
             if !pick_sent {
-                lobby.ready(&plan.team, true, plan.assist);
+                // `TEAM@LIVERY`, as `--seat-team` spells a skin.
+                let (team, livery) = oag_title::race::split_livery(&plan.team);
+                let pick = oag_net::wire::Pick {
+                    team,
+                    livery: livery.unwrap_or_default(),
+                };
+                lobby.ready(pick, true, plan.assist);
                 pick_sent = true;
             }
             let ready = room.members.iter().filter(|m| m.ready).count();

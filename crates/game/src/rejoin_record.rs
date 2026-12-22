@@ -43,6 +43,8 @@ struct Seat {
     room: u32,
     name: String,
     team: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    livery: String,
     token: String,
     /// The lobby the race is dialled through, and its certificate's field
     /// (`oag_net::wt::Trust::from_field`).
@@ -146,6 +148,7 @@ pub fn store_to(path: &Path, title: &str, rejoin: &Rejoin, now: u64) -> Result<(
             room: rejoin.room,
             name: rejoin.name.clone(),
             team: rejoin.team.clone(),
+            livery: rejoin.livery.clone(),
             token: rejoin.token.clone(),
             lobby,
             lobby_cert,
@@ -195,6 +198,7 @@ pub fn load_from(path: &Path, title: &str, now: u64) -> Option<Rejoin> {
         room: seat.room,
         name: seat.name,
         team: seat.team,
+        livery: seat.livery,
         token: seat.token,
         #[cfg(not(target_arch = "wasm32"))]
         through,

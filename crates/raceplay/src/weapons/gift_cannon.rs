@@ -20,13 +20,25 @@ impl RaceSim {
     }
 
     /// What absorbing `weapon` pays `slot`. A gifted Cannon pays its block's figure for the
-    /// share of the magazine still in it; everything else the table's.
+    /// share of the magazine still in it, an ungifted one the same share of the table's on a
+    /// title whose executable does (2048, Omega); everything else the table's whole figure.
     pub(crate) fn absorb_figure(&self, slot: usize, weapon: Weapon) -> Option<f32> {
         if weapon == Weapon::Cannon
             && let Some(gift) = self.gift_cannon_of(slot)
         {
             let held = self.world.ships[slot].pickup.cannon_rounds;
             return Some(gift.cannon.absorb * f32::from(held) / f32::from(gift.full().max(1)));
+        }
+        if weapon == Weapon::Cannon && self.cannon_absorb_by_magazine {
+            let cannon = self.weapons.as_deref()?.cannon()?;
+            let full = cannon.rounds.clamp(0.0, 255.0) as u8;
+            // `0` is a magazine not yet armed, which is a full one
+            // (`oag_weapons::pickup::Held::cannon_rounds`).
+            let held = match self.world.ships[slot].pickup.cannon_rounds {
+                0 => full,
+                held => held,
+            };
+            return Some(cannon.absorb * f32::from(held) / f32::from(full.max(1)));
         }
         self.weapons.as_deref()?.absorb(weapon)
     }

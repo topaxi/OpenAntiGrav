@@ -801,7 +801,8 @@ pub(crate) struct NetArgs {
     #[arg(long, requires = "online", conflicts_with = "online_create")]
     pub(crate) online_room: Option<u32>,
 
-    /// The team to fly, as `--team` spells it. Required with `--online`: picking a ship is
+    /// The team to fly, as `--team` spells it, or `TEAM@LIVERY` for a skin
+    /// (`Feisar@livery2`). Required with `--online`: picking a ship is
     /// what readies a person in the lobby, and a default would be a title's guess.
     #[arg(long, requires = "online")]
     pub(crate) online_team: Option<String>,

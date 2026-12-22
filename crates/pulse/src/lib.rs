@@ -197,6 +197,7 @@ pub const TITLE: &Title = &Title {
         quake_hit: oag_title::weapons::QuakeHit::WaveHeight {
             origin: oag_title::Origin::Measured,
         },
+        cannon_absorb_by_magazine: oag_title::pre_race::Sourced::chosen(false),
         // Measured live on PPSSPP (the timer went to `0.0` on the absorb frame; fire changed
         // nothing): `autopilot.md`, "Absorb cancels it, fire does not, and no corner holds it".
         autopilot_absorb_cancels: oag_title::pre_race::Sourced::measured(true),
@@ -259,6 +260,7 @@ pub const TITLE: &Title = &Title {
         model_unlocks: None,
         craft_unlocks: None,
         unlocks_origin: oag_title::Origin::Measured,
+        events_file_at_race_end: false,
         selection_strings: false,
         screen_archive: None,
         grid_archive: None,

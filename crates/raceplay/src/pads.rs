@@ -152,6 +152,15 @@ impl Race {
             if entered.is_some() && factor > 0.0 {
                 self.core.xp_speed_pad(slot);
                 self.core.sim.meter_pad(slot);
+                // The prototype's own post, on every new pad its meter counts.
+                if self.core.sim.world.ships[slot].armament.pad_meter.is_some()
+                    && self.core.sim.world.controllers[slot].is_human()
+                {
+                    self.core.sim.cues.push(oag_gameplay::cue::CueEvent::new(
+                        oag_gameplay::cue::Cue::SpeedupPadProto,
+                        slot,
+                    ));
+                }
                 // The lap table's third column: `Ship_ApplySpeedupPad` adds one to the
                 // human craft's own per-lap counter on this same edge (`craft+0x900 +
                 // lap * 0x10 + 0x94`, its only writer). See [`RunStats`].

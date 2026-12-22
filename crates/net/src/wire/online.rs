@@ -334,6 +334,8 @@ pub enum Message {
     Ready {
         /// The team, as `--team` spells it.
         team: String,
+        /// The skin picked for it ([`crate::wire::Pick::livery`]).
+        livery: String,
         /// Ready or not.
         ready: bool,
         /// The Pilot Assist level this person flies with if the room allows it, as the index
@@ -758,11 +760,13 @@ impl Message {
             }
             Self::Ready {
                 team,
+                livery,
                 ready,
                 assist,
             } => {
                 out.push(0x25);
                 put_string(&mut out, team);
+                put_string(&mut out, livery);
                 out.push(u8::from(*ready));
                 out.push(*assist);
             }
@@ -959,6 +963,7 @@ impl Message {
             0x24 => Self::Edit(take_settings(&mut r)?),
             0x25 => Self::Ready {
                 team: r.string()?,
+                livery: super::livery_name(r.string()?),
                 ready: r.u8()? != 0,
                 assist: r.u8()?,
             },
@@ -1182,6 +1187,7 @@ mod tests {
             Message::JoinRoom { room: 9 },
             Message::Edit(settings()),
             Message::Ready {
+                livery: String::new(),
                 team: "Feisar".into(),
                 ready: true,
                 assist: 0,
@@ -1333,6 +1339,7 @@ mod tests {
     fn a_race_job_round_trips_through_its_stdin_line() {
         let job = RaceJob {
             params: RaceParams {
+                liveries: Vec::new(),
                 mods: Vec::new(),
                 title: "Wipeout Pulse".into(),
                 track: "01_Track".into(),

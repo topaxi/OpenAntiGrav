@@ -160,7 +160,7 @@ hit, reading `s0`. The port plays the fraction.
 
 The race load reads the disc's file; in `oag_sound::sfx`, `ranges.rs` takes the rows from its text and `shots.rs` follows each ringing one-shot per tick, moves it
 and ends it. Which cue takes which row is title data (`oag_title::EmitterRanges`,
-`crates/2048/src/race/emitter_ranges.rs`). Only 2048 has it.
+`crates/2048/src/race/emitter_ranges.rs`). 2048 and HD/Fury have it.
 
 **The player's contacts are posted as the manager posts them** (`CueEmitter::CraftUnlessPlayer`,
 2026-12-17): full level and centred; a rival's stay on its emitter. In
@@ -172,7 +172,7 @@ clamped. The same script's Pulse PSP and HD mixes are byte-identical before and 
 
 A launch shot rides its projectile and stays where that ended. The one-shots keep following while the race is paused.
 
-Level of one play every 100 ms from the disc's own banks (`crates/raceplay/tests/emitter_ranges_2048_ground_truth.rs`):
+Level of one play every 100 ms from the disc's own banks (`crates/raceplay/tests/emitter_ranges_ground_truth.rs`):
 
 | Play | Length before | Length after |
 | --- | --- | --- |
@@ -204,11 +204,11 @@ cue silenced and kept.
 | Pulse PSP | `0x089394dc`, [positional-audio.md](../psp-pulse-usa/positional-audio.md) | per call site, unread here | checked, applies, not wired |
 | Pulse PS2 | `0x001fa868` (constructor `0x001fa4a0`, default outer 200; frame `0x001fb850`) | unread | checked, applies, not wired |
 | Pure | `0x08832014` (USA), called by `0x08830424` | unread | checked, applies, not wired |
-| HD / Fury | `0x002fcd70` | its own `<EmitterRadii>`, a stereo and a surround pair per row, read by `0x0030d0b0`; global gamma 1.5, so its level is **not** a straight line | checked, applies, not wired |
+| HD / Fury | `0x002fcd70` | its own `<EmitterRadii>`, filed under a short name list, and two gammas: [../ps3-hdfury-eu/emitter-range.md](../ps3-hdfury-eu/emitter-range.md) | **ported** |
 | Omega | unread: its sound goes through Wwise and the update was not traced | the same file and the same values as 2048 (`RocketFire`, `RocketHit`, `ShipEngine`, `ShipExplode*`, `Generic*`, gamma 1.0), read by `0x01738090` | data: checked, applies, not wired; update routine: not checkable here, its program was not open in Ghidra |
 
-Confidence 85 for the four routines (decompiled, same field order and same branches), and nothing in the port
-changed for any of the five: a race with Rockets and one with Missiles is byte for byte the same.
+Confidence 85 for the four routines (decompiled, same field order and same branches). HD/Fury is ported since;
+Pulse, Pure and Omega are not, and a race of theirs with Rockets and one with Missiles is unchanged.
 
 ## What would raise this
 

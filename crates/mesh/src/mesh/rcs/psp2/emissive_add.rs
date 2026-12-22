@@ -66,6 +66,8 @@ pub(super) struct Add {
     pub swapped: bool,
     /// Whether the vertex's `VertexColour1` rides the colour lane, to tint the moving picture.
     pub vertex_tint: bool,
+    /// Added to the second coordinate pair's `v`.
+    pub phase: f32,
 }
 
 /// Per material, the add it draws. [`super::shield_lightning`] fills in the same table: both ride
@@ -89,10 +91,11 @@ impl Plan {
     /// The two coordinate pairs a packed attribute gives `material`, `(first, second)`: a
     /// screen's `.zw` is its picture's and its `.xy` the cell's.
     pub fn packed(&self, material: Option<usize>, [a, b, c, d]: [f32; 4]) -> ([f32; 2], [f32; 2]) {
-        if self.of(material).is_some_and(|a| a.swapped) {
+        let add = self.of(material);
+        if add.is_some_and(|a| a.swapped) {
             ([c, d], [a, b])
         } else {
-            ([a, b], [c, d])
+            ([a, b], [c, d + add.map_or(0.0, |a| a.phase)])
         }
     }
 
@@ -428,6 +431,7 @@ pub(super) fn plan(
             alpha_gated: kind == AddKind::ReflectMap || kind == AddKind::PictureAdd,
             swapped: kind == AddKind::ScreenCell,
             vertex_tint: false,
+            phase: 0.0,
         });
         crate::mesh::rcs::census::claim(
             index,
@@ -475,6 +479,7 @@ fn admit_pair(
         alpha_gated: reading.alpha_out,
         swapped: reading.swapped,
         vertex_tint,
+        phase: reading.phase,
     })
 }
 

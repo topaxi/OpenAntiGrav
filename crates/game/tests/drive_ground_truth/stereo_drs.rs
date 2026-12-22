@@ -9,6 +9,9 @@ use oag_texture::replacer::decode_png;
 /// Frames drawn in a row once the race runs: past the controller's first steps down.
 const FRAMES: usize = 40;
 
+/// Milliseconds of the budget at `target_fps = 480`, the tightest there is.
+const PERIOD: f32 = 1000.0 / 480.0;
+
 /// Differing pixels between the two halves of a side-by-side picture.
 fn halves_differ(path: &Path) -> usize {
     let image = decode_png(&std::fs::read(path).expect("a screenshot")).expect("a PNG");
@@ -40,17 +43,17 @@ fn fed(line: &str) -> Option<([f32; 3], String)> {
     ))
 }
 
-/// A 3D race of `title` under a budget far too tight for full scale, at `3D Power` 0.
+/// A 3D race of `name` under the tightest budget there is, at `3D Power` 0.
 fn eyes_hold_one_extent(name: &str, profile: &str, reconstruction: &str) {
     let Some(image) = oag_testdata::image(name) else {
         return;
     };
-    // A PSP race under FSR 1 at 100 can cost less than the tightest budget there is, which
-    // leaves the controller nothing to do.
-    let scale = if name.contains("-psp-") && reconstruction == "fsr1" {
-        200
-    } else {
+    // At 100 all but HD under FSR 3 can cost less than the budget, which leaves the controller
+    // nothing to do.
+    let scale = if name.starts_with("hdfury") && reconstruction == "fsr3" {
         100
+    } else {
+        200
     };
     let scratch = oag_testdata::scratch::dir(&format!("drive-stereo-drs-{reconstruction}"));
     let config = scratch.join("config/oag");
@@ -58,7 +61,8 @@ fn eyes_hold_one_extent(name: &str, profile: &str, reconstruction: &str) {
     std::fs::write(
         config.join("settings.toml"),
         format!(
-            "[render_profiles.\"{profile}\"]\ntarget_fps = \"480\"\nminimum_resolution = 50\n\
+            "[display]\nframe_limit = \"unlimited\"\n\n\
+             [render_profiles.\"{profile}\"]\ntarget_fps = \"480\"\nminimum_resolution = 50\n\
              render_scale = {scale}\n"
         ),
     )
@@ -128,11 +132,19 @@ fn eyes_hold_one_extent(name: &str, profile: &str, reconstruction: &str) {
             "{what}: {left} + {right} != {total}"
         );
     }
+    // A fast GPU draws even this inside the budget, and then the scale must hold instead.
     let first = &lines[0].1;
-    assert!(
-        lines.iter().any(|(_, extent)| extent != first),
-        "{what}: the extent never moved from {first}"
-    );
+    let moved = lines.iter().any(|(_, extent)| extent != first);
+    let mut sums: Vec<f32> = lines.iter().map(|(costs, _)| costs[2]).collect();
+    sums.sort_by(f32::total_cmp);
+    let (median, dearest) = (sums[sums.len() / 2], sums[sums.len() - 1]);
+    println!("{what}: median {median} ms, dearest {dearest} ms, moved {moved}");
+    if median > PERIOD {
+        assert!(moved, "{what}: {median} ms a frame never moved {first}");
+    }
+    if dearest < PERIOD * (1.0 - oag_present::drs::RESIDUAL_SHARE) {
+        assert!(!moved, "{what}: {dearest} ms at most moved {first}");
+    }
 }
 
 #[test]

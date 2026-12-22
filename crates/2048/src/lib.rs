@@ -346,6 +346,7 @@ pub const TITLE: &Title = &Title {
             // (`ps3-hdfury-eu/quake.md`, "The firer's own lift").
             lead: oag_title::weapons::QuakeHit::RISE_LEAD,
         },
+        cannon_absorb_by_magazine: oag_title::pre_race::Sourced::measured(true),
         // HD's law, inherited: 2048's own Autopilot update and cancel are unread.
         autopilot_absorb_cancels: oag_title::pre_race::Sourced::inherited(true, "Wipeout HD"),
         autopilot_pad_grants: oag_title::pre_race::Sourced::inherited(false, "Wipeout HD"),
@@ -487,6 +488,7 @@ pub const TITLE: &Title = &Title {
         }),
         // Circuits and loyalty: not wired, not measured absent.
         unlocks_origin: oag_title::Origin::Chosen,
+        events_file_at_race_end: true,
         selection_strings: false,
         screen_archive: None,
         grid_archive: None,

@@ -130,6 +130,7 @@ pub(super) fn plan(
             alpha_gated: false,
             swapped: false,
             vertex_tint: false,
+            phase: 0.0,
         });
         if tint.is_some() {
             crate::mesh::rcs::census::claim(

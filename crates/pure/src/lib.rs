@@ -185,6 +185,7 @@ pub const TITLE: &Title = &Title {
             origin: oag_title::Origin::InheritedFrom("Wipeout Pulse"),
             eye_origin: oag_title::Origin::Chosen,
         },
+        cannon_absorb_by_magazine: oag_title::pre_race::Sourced::chosen(false),
         // A measured absence, static only, confidence 70: nothing on Pure's absorb side reads
         // the running byte and nothing stores zero to the timer (`psp-pure-usa/autopilot.md`,
         // "No cancel and no hold").
@@ -360,6 +361,7 @@ pub const TITLE: &Title = &Title {
         // `MedalCount`, `Track` + `medal` and `Tournament` + `class` + `medal`,
         // which the list campaign evaluates itself.
         unlocks_origin: oag_title::Origin::Measured,
+        events_file_at_race_end: false,
         selection_strings: false,
         screen_archive: None,
         grid_archive: None,

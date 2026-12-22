@@ -82,7 +82,7 @@ mod difficulty_ground_truth;
 mod eliminator_finish_ground_truth;
 mod eliminator_pad_stamp_ground_truth;
 mod eliminator_pads_ground_truth;
-mod emitter_ranges_2048_ground_truth;
+mod emitter_ranges_ground_truth;
 mod energy_turbo_ground_truth;
 mod engine_light_ground_truth;
 mod enhanced_water_ground_truth;

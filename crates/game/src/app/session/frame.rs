@@ -1283,6 +1283,7 @@ impl Session {
             if let Stage::Race(stage) = self.stack.top_mut()
                 && self.net.is_none()
                 && !unofficial
+                && !stage.result_held_to_race_end()
             {
                 crate::app::race_stage::ghost::save(&mut stage.race, &stage.result_key);
             }

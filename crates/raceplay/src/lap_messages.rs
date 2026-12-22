@@ -121,14 +121,26 @@ impl LapWatch {
 
 impl LapWatch {
     /// The announcer cue that goes with a raised line, when the title plays one
-    /// ([`oag_title::lap_hud::LapVoices`], and [`oag_title::lap_hud::RaceVoices`] for the last
-    /// lap).
+    /// ([`oag_title::lap_hud::LapVoices`] and [`oag_title::lap_hud::RaceVoices`]). The latter's
+    /// perfect-lap and record lines are silent with `multiplayer`
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/race-voices.md`, "The lap lines").
     #[must_use]
-    pub fn voice(&self, id: &str, mode: oag_race::Mode) -> Option<oag_gameplay::cue::Cue> {
+    pub fn voice(
+        &self,
+        id: &str,
+        mode: oag_race::Mode,
+        multiplayer: bool,
+    ) -> Option<oag_gameplay::cue::Cue> {
         use oag_gameplay::cue::{Cue, RaceVoice};
-        if id == self.hud.perfect_lap && self.hud.voices.perfect_lap.is_some() {
+        let streamed =
+            |line: fn(RaceVoices) -> &'static [RaceClass]| !multiplayer && self.speaks(line, mode);
+        if id == self.hud.perfect_lap
+            && (self.hud.voices.perfect_lap.is_some() || streamed(|v| v.perfect_lap))
+        {
             Some(Cue::PerfectLap)
-        } else if id == self.hud.new_lap_record && self.hud.voices.new_lap_record.is_some() {
+        } else if id == self.hud.new_lap_record
+            && (self.hud.voices.new_lap_record.is_some() || streamed(|v| v.new_lap_record))
+        {
             Some(Cue::NewLapRecord)
         } else if id == self.hud.final_lap && self.speaks(|v| v.final_lap, mode) {
             Some(Cue::RaceVoice(RaceVoice::FinalLap))
@@ -210,6 +222,7 @@ impl RaceView {
         };
         let time_trial = core.sim.world.mode() == oag_race::Mode::TimeTrial;
         let raised = watch.observe(hit, time_trial, edge);
+        let multiplayer = core.sim.people() > 1 || core.outcome.seat.is_some();
         for id in raised {
             // The voice is queued on the crossing tick, not when the slot gate
             // lets the line show: both originals play it where the bit is read
@@ -217,7 +230,7 @@ impl RaceView {
             if let Some(cue) = self.huds[slot]
                 .lap_watch
                 .as_ref()
-                .and_then(|w| w.voice(id, core.sim.world.mode()))
+                .and_then(|w| w.voice(id, core.sim.world.mode(), multiplayer))
                 .filter(|_| self.lap_voices_on)
             {
                 cues.push(oag_gameplay::cue::CueEvent::new(cue, slot));

@@ -754,6 +754,11 @@ pub enum Cue {
     /// [`Self::SpeedupPad`]; not in [`Self::ALL`]: it loads only where
     /// `oag_title::Crossfade::speed_pad` names the team's cue.
     SpeedupPadTeam,
+    /// A new pad counted by the Feisar prototype's meter: 2048's and Omega's
+    /// `FeisarProtoSpeedPad`, posted to the manager for a person's craft alone
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/pad-sounds.md`, "The prototype's pad"). Not
+    /// in [`Self::ALL`]: it loads only where a title names it.
+    SpeedupPadProto,
     /// A weapon pad answered the craft (its `<WeaponSet>` holds the pad's class and the pad is
     /// not cooling down): 2048's `ActivateWPad`, posted with [`Self::WeaponPadOffensive`] or
     /// [`Self::WeaponPadDefensive`]

@@ -261,7 +261,7 @@ pub(super) fn banks_and_announcers(
     // Announcer lines kept as streamed files, in the player's voice and language.
     if let Some(table) = race.sounds.streamed_speech {
         let team = slot_teams.first().map(String::as_str);
-        sounds.load_streamed_speech(archives, table, team, language);
+        sounds.load_streamed_speech(archives, table, team, language, mode == Mode::Zone);
     }
     if let Some(table) = race.sounds.emitter_ranges {
         match archives.read_name(table.config) {

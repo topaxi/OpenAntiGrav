@@ -137,6 +137,10 @@ pub enum RaceClass {
 /// (`docs/ghidra/functions/vita-2048-eu-v104/race-voices.md`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RaceVoices {
+    /// A lap with no wall hit, other than the finishing one, in a single-player race.
+    pub perfect_lap: &'static [RaceClass],
+    /// A lap that beats the stored record, other than the finishing one, in a single-player race.
+    pub new_lap_record: &'static [RaceClass],
     /// The last lap starting.
     pub final_lap: &'static [RaceClass],
     /// The player's race ending.
@@ -160,7 +164,7 @@ pub struct LapHud {
     pub record_line_in_time_trial: bool,
     /// The announcer cues played on the crossing tick the lines are raised.
     pub voices: LapVoices,
-    /// The announcer's race lines, where the executable's posts were read.
+    /// The announcer's race lines out of [`crate::StreamedSpeech`], where the executable's posts were read.
     pub race_voices: Option<RaceVoices>,
     /// The Speed Lap medal rule, where the executable has one.
     pub speed_lap_medal: Option<SpeedLapMedal>,

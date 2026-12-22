@@ -187,7 +187,7 @@ impl Session {
             Pending::new(
                 Box::new(connected.link),
                 &self.lan_name(),
-                &self.lan_team,
+                self.lan_pick(),
                 "",
                 self.net_bot,
                 &to.addr.to_string(),

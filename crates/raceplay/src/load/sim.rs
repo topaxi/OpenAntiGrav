@@ -849,6 +849,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         leach_beams: craft_title.weapons.leach_beams.value,
         quake_hit: craft_title.weapons.quake_hit,
         autopilot_absorb_cancels: craft_title.weapons.autopilot_absorb_cancels.value,
+        cannon_absorb_by_magazine: craft_title.weapons.cannon_absorb_by_magazine.value,
         autopilot_pad_grants: craft_title.weapons.autopilot_pad_grants.value,
         launch_normal_is_track_up: craft_title.weapons.launch_normal_is_track_up.value,
         floor_arms_steer_to_ride_point: craft_title.weapons.floor_arms_steer_to_ride_point.value,

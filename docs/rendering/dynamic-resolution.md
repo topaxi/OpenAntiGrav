@@ -459,7 +459,11 @@ climbed back to 95 % by the end of the run.
 `drive_ground_truth::stereo_drs` holds the two properties on HD, Pulse and Pure
 under FSR 3 and FSR 1: every fed frame carries both eyes, and at `3D Power` 0 the
 halves stay byte equal while the extent steps down ([stereo.md](stereo.md), "An
-eye against the mono picture").
+eye against the mono picture"). It runs with the frame limit off,
+since the default 240 holds a 480 target at 240. A GPU that draws every frame
+inside the budget must hold the scale instead: on a 16 GB AMD card (2026-12-22) the
+two PSP titles under FSR 1 cost 0.8 to 1.0 ms at render scale 200, and the other
+four cases step down from 2.8 to 3.7 ms.
 
 ## The controller
 

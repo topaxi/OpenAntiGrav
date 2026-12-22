@@ -147,6 +147,7 @@ impl Session {
             }
         }
         let team = self.online_team(&options);
+        let livery = options.livery.clone().unwrap_or_default();
         let host_port = crate::online::hosting_port(self.settings.online.host_port);
         let mods = self.settings.mods.clone();
         let Some(online) = &mut self.online else {
@@ -156,6 +157,7 @@ impl Session {
             return;
         }
         online.team = team;
+        online.livery = livery;
         online.pick_sent = None;
         let mut failed = false;
         if !editing && online.host_wanted {
@@ -300,10 +302,16 @@ impl Session {
             .as_ref()
             .map(|options| self.online_team(options))
             .unwrap_or_default();
+        let livery = self
+            .race_options
+            .as_ref()
+            .and_then(|options| options.livery.clone())
+            .unwrap_or_default();
         let Some(online) = &mut self.online else {
             return;
         };
         online.team = team;
+        online.livery = livery;
         online.step = Step::List;
         online.asked_list = None;
         let Some(shell) = self.shell.as_ref() else {
@@ -435,7 +443,11 @@ impl Online {
             // One send of each answer until the room shows what became of it: one update
             // may carry both that and another person's change.
             Some(ready) if self.pick_sent != Some(ready) && !self.team.is_empty() => {
-                lobby.ready(&self.team, ready, assist);
+                let pick = oag_net::wire::Pick {
+                    team: &self.team,
+                    livery: &self.livery,
+                };
+                lobby.ready(pick, ready, assist);
                 self.pick_sent = Some(ready);
             }
             Some(_) => {}

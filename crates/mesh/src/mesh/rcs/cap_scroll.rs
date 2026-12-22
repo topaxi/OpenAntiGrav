@@ -134,6 +134,7 @@ pub(super) fn cap_scroll(
             Material::of(Surface::CapScroll {
                 rate: [0.0, rate],
                 weight: GlowWeight::DiffuseAlpha,
+                tint: [1.0; 3],
             })
         });
         let index = entry.filter(|_| word.is_some()).and_then(|entry| {

@@ -123,6 +123,10 @@ pub struct CopyLaw {
     pub counts_stopping: bool,
     /// Platforms whose build does not ask a child cue's limit when its parent starts it.
     pub child_starts_unasked: crate::effects::Platforms,
+    /// Cues outside this port's weapons bank that the title files in the same file and whose
+    /// limit it applies too, by the name `oag_sound::sfx` gives them. The local player's own
+    /// play of one is neither counted nor cut.
+    pub also_limited: &'static [&'static str],
 }
 
 impl CopyLaw {
@@ -132,7 +136,17 @@ impl CopyLaw {
         quietest_needs_louder: true,
         counts_stopping: false,
         child_starts_unasked: crate::effects::Platforms::Never,
+        also_limited: &[],
     };
+
+    /// This law with `cues` as [`Self::also_limited`].
+    #[must_use]
+    pub const fn also_limiting(self, cues: &'static [&'static str]) -> Self {
+        Self {
+            also_limited: cues,
+            ..self
+        }
+    }
 }
 
 /// Which authored range each of a title's placed cues is heard in, and what carries the cue.
@@ -149,6 +163,13 @@ pub struct EmitterRanges {
     pub engine: &'static str,
     /// What an entry the file does not author holds: the executable's compiled table.
     pub compiled: EmitterRange,
+    /// Entries the executable fills itself, looked up where the file authors none, before
+    /// [`Self::compiled`].
+    pub fixed: &'static [(&'static str, EmitterRange)],
+    /// Whether the emitter a craft's cues ride ([`CueEmitter::Craft`] and the like) takes the
+    /// file's `<Gamma>` `<Ship>` curve, which bends with how many craft are audible, in place of
+    /// the global one.
+    pub ship_gamma: bool,
     /// This port's cue, by the name `oag_sound::sfx` gives it, to its emitter. A cue that is not
     /// here keeps what it has on a title without this table.
     pub cues: &'static [(&'static str, CueEmitter)],
@@ -204,6 +225,8 @@ pub struct SpeedPadTeam {
     pub teams: &'static [(&'static str, &'static str)],
     /// The cue a Zone race posts in place of both.
     pub zone: Option<&'static str>,
+    /// The post of a craft with a pad meter (2048's Feisar prototype), out of the ship bank.
+    pub proto: Option<&'static str>,
 }
 
 impl SpeedPadTeam {
@@ -236,6 +259,19 @@ pub struct StreamedSpeech {
     /// The speech manager these lines go through: the ticks a waiting line of
     /// priority 0 and of priority 1 lives for.
     pub queue_ticks: [u16; 2],
+    /// The lines a Zone race reads out of its own bank in place of [`Self::bank`]'s, or `None`
+    /// where a Zone race has no bank of its own.
+    pub zone: Option<StreamedZoneLines>,
+}
+
+/// The lines of [`StreamedSpeech`] that a Zone race takes from another bank. Their files are in
+/// the same folders.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StreamedZoneLines {
+    /// The bank (names hashed).
+    pub bank: &'static str,
+    /// As [`StreamedSpeech::cues`].
+    pub cues: &'static [(&'static str, &'static str)],
 }
 
 impl StreamedSpeech {

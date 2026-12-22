@@ -294,6 +294,7 @@ impl Session {
         });
         let facts = self.lan_facts.as_ref().expect("set just above");
         self.lan_team = options.team.clone().unwrap_or_default();
+        self.lan_livery = options.livery.clone().unwrap_or_default();
         let config = Config {
             source: options.source.clone(),
             params,
@@ -325,7 +326,7 @@ impl Session {
         let own = Pending::new(
             Box::new(own_link),
             &name,
-            &self.lan_team,
+            self.lan_pick(),
             "",
             self.net_bot,
             "this machine",
@@ -357,6 +358,14 @@ impl Session {
         }
     }
 
+    /// The ship and skin this machine's hello asks for.
+    pub(super) fn lan_pick(&self) -> oag_net::wire::Pick<'_> {
+        oag_net::wire::Pick {
+            team: &self.lan_team,
+            livery: &self.lan_livery,
+        }
+    }
+
     /// The ship is picked: starts looking and shows the host list.
     pub(crate) fn open_lan_browse(&mut self) {
         self.lan_team = self
@@ -364,9 +373,14 @@ impl Session {
             .as_ref()
             .and_then(|options| options.team.clone())
             .unwrap_or_default();
+        self.lan_livery = self
+            .race_options
+            .as_ref()
+            .and_then(|options| options.livery.clone())
+            .unwrap_or_default();
         info!(
-            "lan: flying {:?} (the ship picked for the hello)",
-            self.lan_team
+            "lan: flying {:?} in {:?} (the ship picked for the hello)",
+            self.lan_team, self.lan_livery
         );
         let browser = match Browser::new() {
             Ok(browser) => browser,
@@ -931,6 +945,7 @@ pub(super) fn lan_params(
         track: options.track.clone().unwrap_or_default(),
         team: options.team.clone().unwrap_or_default(),
         teams: Vec::new(),
+        liveries: Vec::new(),
         class: options.class.clone(),
         mode: mode.name().to_string(),
         difficulty: options.difficulty.name().to_string(),
@@ -1131,10 +1146,16 @@ mod tests {
                 share: None,
             })
             .expect("hosts");
-            let mut host = Pending::new(Box::new(own_link), "ada", "", "", true, "host", None);
+            let pick = |livery| oag_net::wire::Pick {
+                team: "assegai",
+                livery,
+            };
+            let own_link = Box::new(own_link);
+            let mut host = Pending::new(own_link, "ada", pick("one"), "", true, "host", None);
             let link = oag_net::wt::connect(&format!("127.0.0.1:{}", hosted.port()), hosted.hash())
                 .expect("connects");
-            let mut joiner = Pending::new(Box::new(link), "bob", "", "", true, "joiner", None);
+            let link = Box::new(link);
+            let mut joiner = Pending::new(link, "bob", pick("two"), "", true, "joiner", None);
             let until = Instant::now() + Duration::from_secs(60);
             while hosted.status().names.len() < 2 {
                 let _ = host.poll();
@@ -1151,14 +1172,16 @@ mod tests {
                     let options = oag_raceplay::Options {
                         source: source.clone(),
                         no_effects: true,
-                        livery: Some("livery2".into()),
+                        livery: Some("mine".into()),
                         ..oag_raceplay::Options::default()
                     };
                     let options = net
                         .race_options(options, &mods, &Default::default())
                         .expect("the options");
-                    // This machine's paint is for its own craft, and slot 0 is the host's.
-                    assert_eq!(options.livery.is_some(), net.seat() == 0, "{}", net.seat());
+                    // Slot 0 wears the host's pick and slot 1 the joiner's on both machines,
+                    // whatever this machine's own options held.
+                    assert_eq!(options.livery.as_deref(), Some("one"), "{}", net.seat());
+                    assert_eq!(options.seat_picks[0].livery.as_deref(), Some("two"));
                     assert_eq!(options.mode, mode);
                     assert_eq!(options.eliminator_rules, rules);
                     assert_eq!(options.eliminator_score_target, target);
