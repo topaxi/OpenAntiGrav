@@ -1,5 +1,6 @@
 //! The Zone hull of 2048's HD-lineage circuits draws on its own programs: the paint's rim and
-//! normal map, the side cells' flash and the team lettering's coverage
+//! normal map, the side cells' flash and the team lettering's coverage, which the ordinary
+//! HD-lineage hulls' decals share
 //! (`docs/ghidra/functions/vita-2048-eu-v104/zone-hull.md`).
 //!
 //! **`#[ignore]`d and never run in CI**: needs the extracted 2048 package
@@ -86,4 +87,61 @@ fn the_zone_hull_draws_its_rim_its_side_cells_and_its_lettering() {
     // The lettering covers by its picture's alpha (`slots::DEFAULT`), not by its red.
     let (_, vertex) = of("team.gxt");
     assert_eq!(vertex.slots & slots::DEFAULT, slots::DEFAULT);
+}
+
+/// Every hull model that names `basicalpha` (Feisar, Icaras, Mirage and the Zone hull's wrecks), as
+/// (model, picture, triangles) of the draws that material makes. Each covers by its picture's
+/// alpha, in ordinary races as in Zone (`zone-hull.md`, "The lettering").
+const HD_EMBLEM_DRAWS: [(&str, &str, u32); 11] = [
+    ("Feisar/ship", "feisar_glass.gxt", 17),
+    ("Feisar/ship_lod", "feisar_glass.gxt", 17),
+    ("Feisar/ship_lod1", "feisar_glass.gxt", 17),
+    ("Icaras/ship", "icarashd_grill_512.gxt", 66),
+    ("Icaras/ship_lod", "icarashd_grill_512.gxt", 48),
+    ("Icaras/ship_lod1", "icarashd_grill_512.gxt", 48),
+    ("Mirage/ship", "mirage_hud.gxt", 80),
+    (
+        "Zone/Zoneship_dead/zoneship_dead_whiteshell",
+        "team.gxt",
+        144,
+    ),
+    (
+        "Zone/Zoneship_dead/zoneship_dead_whiteshell",
+        "zone_glass.gxt",
+        162,
+    ),
+    ("Zone/shipwreck", "team.gxt", 68),
+    ("Zone/ship", "team.gxt", 130),
+];
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn the_hd_lineage_hull_emblems_cover_by_their_alpha() {
+    let (Some(patch), Some(base)) = (oag_testdata::exact(PATCH), oag_testdata::exact(BASE)) else {
+        return;
+    };
+    let mut archives = [patch, base]
+        .map(|p| oag_assets::psarc::Archive::open(&p.display().to_string()).expect("opens"));
+    let mut read = |name: &str| archives.iter_mut().find_map(|a| a.read_path(name).ok());
+    for (hull, picture, triangles) in HD_EMBLEM_DRAWS {
+        let path = format!("data/art/published/hdships/{hull}.rcsmodel");
+        let blob = read(&path).unwrap_or_else(|| panic!("{path}"));
+        let (model, _) = psp2::build(hull, &blob, None, &mut read).expect("builds");
+        let draw = (model.transparent_draws.iter())
+            .find(|d| {
+                d.range.len() == triangles as usize * 3
+                    && d.texture
+                        .and_then(|t| model.textures[t].as_ref())
+                        .is_some_and(|t| t.label.to_lowercase().ends_with(picture))
+            })
+            .unwrap_or_else(|| panic!("{hull}: {picture} of {triangles} triangles"));
+        for &index in &model.indices[draw.range.start as usize..draw.range.end as usize] {
+            let vertex = &model.vertices[index as usize];
+            assert_eq!(
+                vertex.slots & slots::DEFAULT,
+                slots::DEFAULT,
+                "{hull}: {picture} reads the red lane"
+            );
+        }
+    }
 }
