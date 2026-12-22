@@ -1143,3 +1143,57 @@ fn ubermalls_waterfall_moves_its_three_pictures_at_their_authored_rates() {
         assert_eq!(submesh.packed_texcoords.len(), submesh.positions.len());
     }
 }
+
+/// Chenghou's two-pair sign carries `NOVAColor` light: the colour lane keeps it, and each
+/// triangle's one `VertexColour1` rides the flat specular lane.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn a_two_pair_sign_with_nova_light_keeps_it_and_packs_its_tint() {
+    let Some((model, decoded)) = build_from(
+        DLC1,
+        "data/art/published/DLC1/environments/Chenghou_Project/track.rcsmodel",
+    ) else {
+        return;
+    };
+    let index = decoded
+        .materials
+        .iter()
+        .position(|m| stem_is(m, "cf_chenghou_sign_2uv"))
+        .expect("Chenghou has one");
+    let authored: std::collections::BTreeSet<u32> = decoded
+        .submeshes
+        .iter()
+        .filter(|s| s.material == Some(index) && !s.colours.is_empty())
+        .flat_map(|s| &s.vita_vertex_colour1)
+        .map(|&[r, g, b, _]| u32::from(r) << 16 | u32::from(g) << 8 | u32::from(b))
+        .collect();
+    let tinted = |v: &&oag_mesh::mesh::GpuVertex| {
+        v.sun_mask >= 2.0
+            && (slots::material_index(v.slots) as usize)
+                .checked_sub(1)
+                .is_some_and(|i| {
+                    matches!(
+                        model.materials[i].surface,
+                        Surface::CapScroll {
+                            weight: GlowWeight::VertexColour,
+                            ..
+                        }
+                    )
+                })
+    };
+    let packed: std::collections::BTreeSet<u32> = model
+        .vertices
+        .iter()
+        .filter(tinted)
+        .map(|v| v.specular_exponent as u32)
+        .collect();
+    assert_eq!(authored.len(), 1, "one colour, so a flat lane is exact");
+    assert_eq!(packed, authored);
+    let light: std::collections::BTreeSet<u32> = model
+        .vertices
+        .iter()
+        .filter(tinted)
+        .map(|v| v.colour[2].to_bits())
+        .collect();
+    assert!(light.len() > 1, "the baked light varies: {}", light.len());
+}

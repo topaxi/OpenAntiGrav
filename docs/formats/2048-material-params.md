@@ -531,7 +531,11 @@ inherited from HD (`psp2::twin_blend`).
 Wired in `rcs::psp2`'s `pair_scroll` (the glow rides `cap_scroll`'s shader mode; `animlights`
 the screen cell's), in `glow::vertex_clock` for `cf_chenghou_sign`, with no new vertex bytes:
 the two-pair signs carry `VertexColour1` in the colour lane, where it interpolates as the
-program's varying does (Sebenco's signs author three colours that differ inside a triangle).
+program's varying does (Sebenco's signs author three colours that differ inside a triangle). On a `NOVAColor`
+vertex (Chenghou's one such submesh, whose `VertexColour1` is one colour) the colour lane is that
+light and the tint rides the flat specular lane. The signs' programs light their base picture by
+`constantAmbientColour` alone, so those draws take no sun. Modesto's sign sweeps a picture that
+runs from dark brown to pale yellow along `v`, so it is dim at some times of its cycle.
 **Not wired:** `cf_chenghou_sign`'s unlit `VertexColour1` combine; only its clock is.
 
 ## The waterfall (2026-12-22, `moving-textures-2048`)
@@ -553,8 +557,8 @@ lanes. `Uv1_Uv3` is `0x6de8d5b2`, `Uv4` is `0x3218e073`.
 pair below is identical: the laser-rail rings on Sebenco Climb and Sol 2 light and fade, Chenghou's
 landing lamp pulses, Metropia's blimp lamps change colour, Vineta K's `HOTEL` letters pulse,
 Ubermall's banner and waterfall slide, Amphiseum's pad slots and the Modesto and Sebenco signs
-shift, and Chenghou's `build` sign lights letter by letter. On an isolated sign the auto exposure
-clips the colour to white; in the full scene the tint shows.
+shift, and Chenghou's `build` sign lights letter by letter. An isolated sign clips to white; frame it in the full scene to judge
+its colour. No frame of the original was compared.
 
 **Omega: checked, applies, not wired.** Its HD circuits ship all of these stems with the same
 sampler names (shader census of the Omega circuit models); all but `nr_twinblend` (claimed by

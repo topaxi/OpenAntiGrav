@@ -219,6 +219,7 @@ fn lit_at(seconds: f32) -> Scene {
     scene.light.enabled = 1.0;
     scene.light.direction = [0.0, 0.0, 1.0];
     scene.light.sun = [0.6; 3];
+    scene.light.ambient = [0.4; 3];
     scene.fog.camera = [0.0, 0.0, 100.5];
     scene.time = [seconds; 4];
     scene
@@ -255,6 +256,39 @@ fn a_two_pair_signs_vertex_colour_tints_its_moving_picture_and_not_its_base() {
     let black = at(&sign(base, [0.0; 3]), 0.0);
     assert!(black[2] > 32, "{black:?}");
     assert_eq!(black[2], at(&sign(base, [1.0; 3]), 0.0)[2]);
+}
+
+#[test]
+fn a_nova_signs_tint_rides_the_specular_lane_and_its_light_stays() {
+    let Some((device, queue)) = device() else {
+        return;
+    };
+    let sign = |diffuse: [u8; 4], tint: u32, light: f32| {
+        let mut m = model(true, 255);
+        m.textures = vec![picture("base", &[diffuse])];
+        m.materials = vec![Material::of(Surface::CapScroll {
+            rate: [0.0, 1.0],
+            weight: oag_mesh::mesh::material::GlowWeight::VertexColour,
+        })];
+        for v in &mut m.vertices {
+            v.colour = [light, light, light, 1.0];
+            v.sun_mask = 2.0;
+            v.specular_exponent = tint as f32;
+        }
+        m
+    };
+    let at = |m: &Model, seconds| draw(&device, &queue, m, lit_at(seconds));
+
+    let green = sign([0, 0, 0, 255], 0x00_ff_00, 0.0);
+    let later = at(&green, 0.25);
+    assert!(later[1] > 128 && later[0] < 64, "{later:?}");
+    let base = [96, 96, 96, 255];
+    let dim = at(&sign(base, 0, 0.0), 0.0);
+    let lit = at(&sign(base, 0, 0.5), 0.0);
+    assert!(
+        lit[2] > dim[2] + 16,
+        "the NOVA light still adds: {dim:?} {lit:?}"
+    );
 }
 
 #[test]

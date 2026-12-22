@@ -319,11 +319,18 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     // The row of the emissive table this vertex names, read once for every test below.
     let row_scale = emissive_scale(material_row(in.slots));
     let row_tint = emissive_tint(material_row(in.slots));
-    // 2048's two-pair signs carry their moving picture's tint in the colour lane (mode 39, weight
-    // 2); their base picture takes no vertex colour.
-    let sign_tint = in.colour.rgb;
+    // 2048's two-pair signs carry their moving picture's tint (mode 39, weight 2) in the colour
+    // lane, their base picture taking no vertex colour; on a `NOVAColor` vertex the colour lane is
+    // that light and the tint is packed in the specular lane (`mesh::rcs::psp2`'s `vertex_tint`).
+    var sign_tint = in.colour.rgb;
     if material_row(in.slots) != 0u && program_in(row_scale.z, 39u, 39u) && row_scale.w > 1.5 {
-        in.colour = vec4<f32>(1.0, 1.0, 1.0, in.colour.a);
+        if nova_vertices != 0.0 && in.sun_mask >= 1.5 {
+            let p = u32(in.specular_exponent);
+            sign_tint = vec3<f32>(vec3<u32>(p >> 16u, (p >> 8u) & 255u, p & 255u)) / 255.0;
+            in.specular_exponent = 32.0;
+        } else {
+            in.colour = vec4<f32>(1.0, 1.0, 1.0, in.colour.a);
+        }
     }
     // **Omega's `_shadow` crowds** (`Emissive::program` mode 16, `mesh::rcs::psp2::crowd`): the light
     // is `Ambient + constantAmbientColour + sun * sat(N.L)` and the lit picture is times `Shadowed`.

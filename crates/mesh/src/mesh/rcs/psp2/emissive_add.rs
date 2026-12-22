@@ -96,20 +96,35 @@ impl Plan {
         }
     }
 
-    /// The vertex colour of a material whose moving picture `VertexColour1` tints: that colour,
-    /// `base`'s alpha kept; `None` for any other. The program leaves the base picture untinted,
-    /// which `mesh.wesl`'s mode 39 restores.
+    /// The `(colour, specular_exponent)` of a vertex whose moving picture `VertexColour1` tints;
+    /// `None` for any other. The colour lane takes it, interpolating as the program's varying
+    /// does, and `mesh.wesl`'s mode 39 reads the base picture as untinted. A `NOVAColor` vertex
+    /// (`sun_mask` 2 and up) keeps its light there, and the tint rides the flat specular lane
+    /// as `r << 16 | g << 8 | b`, which `f32` holds exactly.
     pub fn vertex_tint(
         &self,
         material: Option<usize>,
-        colour: Option<&[u8; 4]>,
-        base: [f32; 4],
-    ) -> Option<[f32; 4]> {
-        let &[r, g, b, _] = colour?;
+        colour1: Option<&[u8; 4]>,
+        (colour, sun_mask): ([f32; 4], f32),
+    ) -> Option<([f32; 4], f32)> {
+        let &[r, g, b, _] = colour1?;
+        self.of(material).filter(|a| a.vertex_tint)?;
         let byte = |c: u8| f32::from(c) / 255.0;
-        self.of(material)
-            .is_some_and(|a| a.vertex_tint)
-            .then(|| [byte(r), byte(g), byte(b), base[3]])
+        Some(if sun_mask >= 2.0 {
+            let packed = u32::from(r) << 16 | u32::from(g) << 8 | u32::from(b);
+            (colour, packed as f32)
+        } else {
+            (
+                [byte(r), byte(g), byte(b), colour[3]],
+                crate::mesh::DEFAULT_SPECULAR_EXPONENT,
+            )
+        })
+    }
+
+    /// Whether `material`'s moving picture is tinted by `VertexColour1`: the two-pair signs,
+    /// whose programs light their base by `constantAmbientColour` alone.
+    pub fn takes_no_sun(&self, material: Option<usize>) -> bool {
+        self.of(material).is_some_and(|a| a.vertex_tint)
     }
 
     /// Whether any material rides the third binding.
@@ -444,6 +459,7 @@ fn admit_pair(
         .entry(reading.moving.to_string())
         .or_insert_with(|| super::picture_memo::picture(reading.moving, textures, report))
         .clone();
+    let vertex_tint = reading.weight == Some(GlowWeight::VertexColour);
     let entry = Described::of(reading.surface);
     let slot = texture
         .is_some()
@@ -464,7 +480,7 @@ fn admit_pair(
         colour: Some(reading.base.to_string()),
         alpha_gated: reading.alpha_out,
         swapped: reading.swapped,
-        vertex_tint: reading.weight == Some(GlowWeight::VertexColour),
+        vertex_tint,
     })
 }
 

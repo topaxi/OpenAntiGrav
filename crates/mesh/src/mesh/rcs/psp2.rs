@@ -719,6 +719,9 @@ fn build_scanned(
         if nova_vertex {
             lighting.ambient = false;
         }
+        if emissive_add.takes_no_sun(submesh.material) {
+            lighting.sun = false;
+        }
         report.nova_vertex_submeshes += usize::from(nova_vertex && !place.hidden);
         // `VertexColour1` on either platform: the PS4 loader carries it as the submesh's colours.
         let vertex_colour1 = if ps4 {
@@ -917,9 +920,13 @@ fn build_scanned(
                 )
                 .unwrap_or((texcoord, lightmap_texcoord, texcoord2));
             let (colour, sun_mask) = weapon_glow.vertex(submesh, i).unwrap_or((colour, sun_mask));
-            let colour = emissive_add
-                .vertex_tint(submesh.material, submesh.vita_vertex_colour1.get(i), colour)
-                .unwrap_or(colour);
+            let (colour, specular_exponent) = emissive_add
+                .vertex_tint(
+                    submesh.material,
+                    submesh.vita_vertex_colour1.get(i),
+                    (colour, sun_mask),
+                )
+                .unwrap_or((colour, crate::mesh::DEFAULT_SPECULAR_EXPONENT));
             let (lightmap_texcoord, texcoord2) = clocked
                 .pairs(submesh.material, texcoord)
                 .unwrap_or((lightmap_texcoord, texcoord2));
@@ -970,7 +977,7 @@ fn build_scanned(
                     .and_then(|s| s.xforms.get(i).copied())
                     .unwrap_or(place.xform),
                 sun_mask,
-                specular_exponent: crate::mesh::DEFAULT_SPECULAR_EXPONENT,
+                specular_exponent,
                 glow: 0.0,
                 texcoord2,
                 tangent: normals.tangent(submesh.material, submesh.tangents.get(i), &to_world),

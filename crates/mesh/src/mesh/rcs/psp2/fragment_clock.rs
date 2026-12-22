@@ -298,6 +298,9 @@ fn crowd<'m>(material: &'m Material, stem: &str) -> Option<Option<Reads<'m>>> {
     Some(reads())
 }
 
+/// The hash of `mr_waterfall`'s `Emissive` sampler.
+const WATERFALL_EMISSIVE: u32 = 0xfa79_b1cd;
+
 /// `mr_waterfall`: the `Diffuse` scrolls on the draw's own coordinate (`glow`'s vertex clock), the
 /// `Emissive` and `Alpha_decal` here, each at its own authored pair of rates.
 fn waterfall<'m>(material: &'m Material, stem: &str) -> Option<Option<Reads<'m>>> {
@@ -319,7 +322,9 @@ fn waterfall<'m>(material: &'m Material, stem: &str) -> Option<Option<Reads<'m>>
             picture: Some(sampler(material, "Diffuse")?),
             second: None,
             pairs: None,
-            third: sampler(material, "Emissive")?,
+            third: material
+                .sampler(WATERFALL_EMISSIVE)
+                .filter(|p| !p.is_empty())?,
             fourth: Some(sampler(material, "Alpha_decal")?),
             speed: 0.0,
         })
