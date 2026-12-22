@@ -1057,13 +1057,18 @@ impl Session {
                 self.resupply_tracks_for_mode();
                 self.resupply_eliminator_rules();
                 self.resupply_race_variant();
+                self.resupply_ai_rows();
             }
-            "race.class" => self.settings.race.class = text,
+            "race.class" => {
+                self.settings.race.class = text;
+                self.resupply_ai_rows();
+            }
             // VARIANT's own list depends on which team this names - the
             // same reason `race.mode` above resupplies CIRCUIT.
             "race.team" => {
                 self.settings.race.pick_team(&text);
                 self.resupply_race_variant();
+                self.resupply_ai_rows();
             }
             "race.track" => self.settings.race.track = text,
             // The row is a pick where an unpicked profile would otherwise be moved off it.
@@ -1081,6 +1086,10 @@ impl Session {
             }
             "race.weapons" => self.settings.race.weapons = text,
             "ai.difficulty" => self.settings.ai.difficulty = text,
+            "ai.driver" => {
+                self.settings.ai.driver = text;
+                self.resupply_ai_rows();
+            }
             _ if setting.starts_with("mod.") => {
                 if !settings::mod_settings::set(&mut self.settings.mod_settings, setting, &text) {
                     warn!("ignoring {setting} = {text:?}: not mod.<id>.<key>");

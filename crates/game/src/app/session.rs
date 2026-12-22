@@ -48,6 +48,7 @@ mod join;
 // The browser build takes the module named below instead (`lan_web.rs`,
 // `online_web.rs`): a different file under the same module name, which only
 // `#[path]` expresses.
+mod ai_rows;
 #[cfg(not(target_arch = "wasm32"))]
 mod lan;
 #[cfg(target_arch = "wasm32")]
@@ -55,6 +56,7 @@ mod lan;
 mod lan;
 mod language;
 mod launch2048;
+pub(crate) use ai_rows::RaceboxAi;
 mod launch_keys;
 mod licences;
 pub(crate) mod lifecycle;

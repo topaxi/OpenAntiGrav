@@ -395,6 +395,9 @@ pub enum ValueSource {
     /// is pinned to when the chosen class has no controller
     /// (`oag_ai::coverage`), labelled with the reason.
     AiDifficulties,
+    /// The AI DRIVER row: the recovered original driver or this project's own.
+    AiDrivers,
+    /// The AI PROTOTYPES row: `off` and `on`, or nothing where no prototype could fly.
     /// Every pilot the in-game editor's roster currently holds - the four
     /// built-ins plus whatever `crate::pilots::directory` has, in
     /// `crate::pilots::Roster`'s own order.
@@ -487,6 +490,7 @@ impl ValueSource {
                 | Self::KillTargets
                 | Self::ScoreTargets
                 | Self::ZoneTargets
+                | Self::AiDrivers
         )
     }
 
@@ -512,6 +516,7 @@ impl ValueSource {
             Self::SpeedClasses => "speed_classes",
             Self::SpeedClassesUnion => "speed_classes_union",
             Self::AiDifficulties => "ai_difficulties",
+            Self::AiDrivers => "ai_drivers",
             Self::RaceVariant => "race_variant",
             Self::Pilots => "pilots",
             Self::PilotAxes => "pilot_axes",
@@ -555,6 +560,7 @@ impl ValueSource {
             "race_variant" => Some(Self::RaceVariant),
             "speed_classes_union" => Some(Self::SpeedClassesUnion),
             "ai_difficulties" => Some(Self::AiDifficulties),
+            "ai_drivers" => Some(Self::AiDrivers),
             "pilots" => Some(Self::Pilots),
             "pilot_axes" => Some(Self::PilotAxes),
             "pilot_axis_low" => Some(Self::PilotAxisLow),

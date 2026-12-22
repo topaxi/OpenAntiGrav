@@ -2,11 +2,10 @@
 //! (`oag_ai::original`) or this project's own (`oag_ai::Driver`).
 //!
 //! **The original by default, in every race that has opponents**, until this
-//! project's own driver is solid. It is a run flag, `--ai original|ours`, and
-//! never a player setting or a menu row: the AI is chosen by the build and the
-//! game mode, the rule recorded in `oag_raceplay`'s `original_ai.rs`. `--ai ours` is a developer's
-//! switch for testing our driver and overrides every race, the campaign's
-//! included.
+//! project's own driver is solid. The Racebox's AI DRIVER row picks this
+//! project's instead for a Racebox race ([`racebox_ours`]); every other race
+//! keeps the original. `--ai ours` is a developer's switch for testing our
+//! driver and overrides every race, the campaign's included.
 //!
 //! [`decide`] is the pure half, so the rules test without a disc; [`apply`]
 //! hands its answer to [`RaceSim::use_original_ai`](oag_raceplay::RaceSim::use_original_ai), which keeps its own honest
@@ -18,9 +17,12 @@ use oag_title::original_driver::EventAi;
 /// `--ai`: whose driver flies the opponents.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, clap::ValueEnum)]
 pub enum AiChoice {
-    /// The recovered original driver, with this project's driver as the
-    /// fallback where its tables did not read. The default.
+    /// No `--ai`: the original driver, and in the Racebox whichever AI DRIVER says.
     #[default]
+    #[value(skip)]
+    Unset,
+    /// The recovered original driver, with this project's driver as the
+    /// fallback where its tables did not read.
     Original,
     /// This project's own driver everywhere, for testing it.
     Ours,
@@ -83,7 +85,7 @@ impl Reason {
     #[must_use]
     pub const fn text(self) -> &'static str {
         match self {
-            Self::Flag => "--ai ours",
+            Self::Flag => "picked: the Racebox's AI DRIVER, or --ai ours",
             Self::NoOpponents => "the race has no opponents",
             Self::EventWithoutAi => "the 2048 event authors no AI block",
             Self::MultipleHumans => "more than one human is racing",
@@ -122,6 +124,46 @@ pub fn decide(choice: AiChoice, opponents: bool, humans: usize, source: Source) 
             event: None,
         },
     }
+}
+
+/// `[ai] driver` for this project's own driver; anything else is the recovered original.
+const OURS_SETTING: &str = "openantigrav";
+
+/// Whether a Racebox race's opponents would fly this project's driver: the developer's `--ai`
+/// where it was given, else the AI DRIVER row (`[ai] driver`).
+#[must_use]
+pub fn racebox_ours(choice: AiChoice, driver: &str) -> bool {
+    match choice {
+        AiChoice::Unset => driver.eq_ignore_ascii_case(OURS_SETTING),
+        AiChoice::Original => false,
+        AiChoice::Ours => true,
+    }
+}
+
+/// Whether a Racebox race of this mode and class could fly either driver: it fields opponents,
+/// this project's driver covers the class, and the original's tables name it.
+#[must_use]
+pub fn drivers_to_choose(title: &oag_title::Title, mode: oag_race::Mode, class: &str) -> bool {
+    mode.has_opponents()
+        && oag_ai::coverage::project_driver_covers(class)
+        && oag_raceplay::original_driver_names_class(title.race, class)
+}
+
+/// The AI DRIVER row's values, the `[ai] driver` token and what the row draws for it: none where
+/// there is nothing to choose, which leaves the row out.
+#[must_use]
+pub fn driver_choices(
+    title: &oag_title::Title,
+    mode: oag_race::Mode,
+    class: &str,
+) -> Vec<oag_ui::menu::Choice> {
+    if !drivers_to_choose(title, mode, class) {
+        return Vec::new();
+    }
+    [("original", "ORIGINAL"), (OURS_SETTING, "OPENANTIGRAV")]
+        .into_iter()
+        .map(|(value, label)| oag_ui::menu::Choice::labelled(value, label))
+        .collect()
 }
 
 /// Decides and acts on `race`, logging once which AI flies and why. Returns

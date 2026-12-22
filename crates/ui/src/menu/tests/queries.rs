@@ -46,6 +46,7 @@ fn every_fixed_name_still_parses_to_its_own_source() {
         "speed_classes",
         "speed_classes_union",
         "ai_difficulties",
+        "ai_drivers",
         "race_variant",
         "pilots",
         "pilot_axes",

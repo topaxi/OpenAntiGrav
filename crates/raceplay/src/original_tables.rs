@@ -78,6 +78,22 @@ impl OriginalTables {
     }
 }
 
+/// Whether `title`'s original driver has tables for `class` to read, as far as the class's
+/// name says: what a menu can know without opening the archives.
+#[must_use]
+pub fn original_driver_names_class(race: &oag_title::RaceDefaults, class: &str) -> bool {
+    race.original_opponent
+        && match race
+            .original_driver
+            .map_or(AiTables::PerClassFiles, |driver| driver.tables)
+        {
+            AiTables::PerClassFiles => SpeedClass::named(class).is_some(),
+            AiTables::LegacyBlock => PureClass::ALL
+                .into_iter()
+                .any(|known| known.title().eq_ignore_ascii_case(class)),
+        }
+}
+
 /// This race's tables, or `None` with the reason in `report`. `track` is
 /// the race's `.vex` entry, whose directory holds Pure's `stats.xml`.
 pub(super) fn read(

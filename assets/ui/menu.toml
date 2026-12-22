@@ -497,6 +497,16 @@ pinned = [
     { setting = "race.mode", value = "eliminator", shows = "On" },
 ]
 
+# Which driver a Racebox race's opponents fly: the recovered original, or this project's own.
+# Left out of the page where there is nothing to choose: no opponents, or a class one of the two
+# cannot fly (`oag_game::ai_choice::drivers_to_choose`).
+[[page.entry]]
+kind = "choice"
+label = "AI DRIVER"
+string_id = "OAG_RACE_AI_DRIVER"
+setting = "ai.driver"
+values_from = "ai_drivers"
+
 [[page.entry]]
 kind = "choice"
 label = "AI DIFFICULTY"

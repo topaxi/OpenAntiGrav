@@ -218,14 +218,13 @@ impl RaceSim {
         };
         let nearest = (0..pads.len()).filter_map(ahead).min()?;
         let mut best: Option<(u32, f32)> = None;
-        for index in 0..pads.len() {
-            let Some(steps) = ahead(index) else { continue };
+        for (index, pad) in pads.iter().enumerate() {
+            let (Some(steps), Some((_, offset))) = (ahead(index), *pad) else {
+                continue;
+            };
             if steps > nearest + PAIR_SAMPLES {
                 continue;
             }
-            let Some((_, offset)) = pads[index] else {
-                continue;
-            };
             if best
                 .is_none_or(|(_, incumbent)| (offset - across).abs() < (incumbent - across).abs())
             {

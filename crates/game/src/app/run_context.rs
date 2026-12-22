@@ -21,6 +21,9 @@ pub(crate) struct RunContext {
     /// A demo, a benchmark and every relaunch set them beforehand, so the menus' own
     /// `race_options` stay the player's.
     pub(crate) options: Option<race::Options>,
+    /// What a Racebox launch asked of the AI (`[ai] driver`); `None` on
+    /// every other run.
+    pub(crate) racebox_ai: Option<crate::app::session::RaceboxAi>,
     /// What the run's last launch built its drawn half for, which RACE AGAIN and RESTART RACE
     /// compare their own with (`Session::race_again`). `None` on a run `launch_race` did not
     /// load.

@@ -347,7 +347,7 @@ pub(super) fn menu_page(
         teams,
         race_setup,
         strings,
-        &settings.race,
+        settings,
     );
     let modes = oag_ui::menu::mode_choices(strings, &race_setup.modes(title));
     query_sources::supply(

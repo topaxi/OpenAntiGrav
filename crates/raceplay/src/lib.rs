@@ -302,6 +302,7 @@ pub mod now_playing;
 mod options;
 mod original_ai;
 mod original_tables;
+pub use original_tables::original_driver_names_class;
 mod outcome;
 mod pack;
 mod pad_meter;
