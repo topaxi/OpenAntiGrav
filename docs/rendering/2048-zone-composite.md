@@ -75,8 +75,14 @@ that reaches the composite is `0.28` where the original's picture implies about 
 The walls and scenery now show their scene values, and they are too bright: at `(940, 10)` the scene target holds
 `(1.15, 1.55, 0.0)` where the original's `(0.42, 0.55, 0.15)` implies the same three numbers (at a corner
 `out` is close to `main`). The ordinary composite's exposure hid this. Turning our bloom off does not remove it.
-The writer is the HD-lineage Zone surface (`crates/mesh-render/shaders/shade.wesl`, the authored path), whose
-2048 program is unread. Walls that were olive read yellow, and `zone-vineta-k-z8` clips to white.
+The writer was the HD-lineage Zone surface (`crates/mesh-render/shaders/shade.wesl`, the authored path) on
+HD's law. 2048's own takes half the stage ambient and no sun
+([zone-surface-light.md](../ghidra/functions/vita-2048-eu-v104/zone-surface-light.md)); with that wired the
+walls sit within two display levels of the original and `zone-vineta-k-z8` no longer clips. The numbers in
+this section were measured before it.
+
+Full-frame RMSE with the composite and the surface light (2026-12-22): dlc z5 0.289, z2 0.222, z3 0.223,
+z6 0.327, z8 0.266, z12 0.252.
 
 Full-frame RMSE before and after: dlc z5 0.315 to 0.342, z2 0.261 to 0.292, z3 0.255 to 0.244, z6 0.351 to
 0.354, z8 0.299 to 0.272, z12 0.296 to 0.271. Native 2048 (`zone-altima` z0, z2, z5, z7), HD, Pulse and Pure
