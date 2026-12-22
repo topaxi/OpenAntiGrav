@@ -56,6 +56,32 @@ parameters and picture. **Checked, applies, not wired**: this engine draws the l
 made of these two programs alone, which is every HUD effect file and no circuit. That chunk keeps
 its present draw until it is paired against the original on its own.
 
+### What `V` is in the original: vertex block `#2`
+
+Read from the same file (`scripts/ps3-microcode.py vp-file <file> 2`, 13 instructions),
+2026-12-22, confidence **88** for the instructions. The rays' `N.V` is taken in **object space**:
+`o[TC2]` is the vertex normal untouched, `R0 = v[0] * c[210] + c[211]` the object-space position,
+and `o[TC1] = c[209] - R0`. Only `POS` goes through the matrix (`c[0..3]`). `c[209]` is parameter
+`0x3466fc0e`, `eyePositionWorldSpace`. No model matrix touches `N` or `V`.
+
+**The value of `c[209]` in a HUD picture is unread**, and it decides the look of the panel ends:
+
+- This engine takes the view vector in the drawn space, camera at the origin, which leaves a
+  white outline on the BOOST and ABSORB panels for the whole spend. Film 28 and frame 30 show
+  none.
+- With `c[209] = (0, 0, 0)` and the object-space position, the spend outline goes (tried as a
+  shader patch on 2026-12-22, not kept), but the full bar's rays mesh is flat in `z = 0` with
+  normals `(0, 0, 1)`, so its `|N.V|` is 0 and it loses its rays. Frame 06 has a lit outline; that it is the rays' is not measured apart from the
+  body.
+- Over a grid of eye positions from -800 to 800 on each axis, the mean `|N.V|` of the full bar's
+  mesh exceeds the spend meshes' by at most about 0.4 (0.87 against 0.48), so no point eye tried
+  switches the spend outline off while it keeps the full bar's on.
+- `ImageModel_RenderToTexture` (`0x001ba398`) shows no write of an eye constant in its own body.
+  The shared per-draw setup that binds `0x3466fc0e` is unread.
+- A live read did not get there: three RPCS3 frame dumps of a Zone Battle full bar with
+  `hd-draw-dump.py` held neither this program nor `nitrogauge_new`'s, so the picture pass was not
+  captured and no constant was read.
+
 ## The widget
 
 `ImageModel_RenderToTexture` draws the model into an off-screen picture through a camera of one

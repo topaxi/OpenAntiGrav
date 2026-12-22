@@ -32,6 +32,12 @@ and the Racebox `ZONE TARGET` row. The AI's bar law, the rail switch and the `In
 - the board's per-row bars.
 
 **Not drawn or not wired, seen against `data/reference/hd-zone-battle/`:**
+- **The BOOST and ABSORB panels carry a white outline during a spend that the original does not.**
+  It is the rays' `|N.V|`: the original's vertex program takes it in object space against
+  `eyePositionWorldSpace` (`c[209]`), whose value in a HUD picture is unread. Next: find the code
+  that binds parameter `0x3466fc0e` per draw, or capture the ImageModel pass, before touching
+  `shade.wesl`. Also unexplained: frame 30 shows no end glow at all. See
+  `docs/ghidra/functions/ps3-hdfury-eu/zone-battle-hud-effects.md`, "What `V` is in the original".
 - The bar's end-glow models are drawn for the first view only, while the strip steps per seat:
   `Race::hud_models_shown` reads the player's slot (`crates/raceplay/src/camera.rs:402`) and
   `crates/game/src/app/race_stage.rs:924` draws one view, noting a split screen runs neither mode.
