@@ -508,9 +508,8 @@ because `grid8` is not locked, and nothing special-cases it.
 
 The predicate this engine applies to these rows (`grid_points_met`) was
 recovered from Pulse PSP (`Unlock_GridPointsMet`,
-`docs/ghidra/functions/psp-pulse-usa/race-campaign.md`). **HD's own `Grid
-Selection` confirm gate has not been read**: the law is inherited from PSP, with
-no HD confidence.
+`docs/ghidra/functions/psp-pulse-usa/race-campaign.md`). HD's own `Grid
+Selection` gate is read below and gives the same answer on every shipped row.
 
 `Grid Selection` lists one campaign's eight grids, so a tile's index is relative
 to that campaign: `Fury`'s tile 1 is `grid9`. A gate that reads the tile index as
@@ -524,3 +523,73 @@ copies of the grids, with its own two tests in that file.
 **2048: checked, differs.** Its season map opens events through
 `boot::tiers2048` by grid name, never by a tile index within a campaign, so this
 mistake has no equivalent there.
+
+## `Grid Selection`'s own gate (2026-12-22)
+
+HD's `Grid Selection` and `Grid Selection Fury` are `FlyerSelection` screens
+(`cellmode_definition.xml` in `DATA06.PSARC`), each with one forward redirect,
+`<Redirect name="flyer redirect">` to `Cell Selection`, and a second
+`<Redirect forward="none">` for Back. `GridSelection_Screen.cpp` (`0x00233638`)
+is a different class the XML does not name.
+
+| Address | Name | Confidence | What it does |
+| --- | --- | --- | --- |
+| `0x00230180` | `FlyerSelection_OnEnter` | 82 | looks up `flyer redirect` into `screen+0x13c` and `Flyer Pad Lock` into `+0x110`, collects the grids into `+0xf0`, count `+0x104` |
+| `0x002308a0` | `FlyerSelection_Update` | 85 | the pager (selected index `+0x128`), the `Required` / `Required Previous` text, `play_flier` on a new flyer, then the lock |
+| `0x00230620` | `FlyerSelection_ApplyLockState` | 92 | the lock predicate and what a locked tile turns off |
+| `0x001e3458` | `Grid_PointsEarned` | 82 | sums `0x001e2710(cell, 0xff)` over a grid's cells |
+
+`FlyerSelection_ApplyLockState` (`0x00230620`-`0x0023089c`), with `i` the index
+at `+0x128` into all sixteen grids:
+
+- `i == 0` or `i == 8` (`0x00230674`, `0x00230758`): open.
+- the byte at `*0x008b0a08 + 0x140` (`0x0023063c`) set: open. What sets it was
+  not read; nothing in this engine stands for it.
+- otherwise open iff `grid[i-1]`'s `+0xb4` (`RequiredPoints`) `<=`
+  `Grid_PointsEarned(grid[i-1])`, unsigned (`cmplw`/`ble` at `0x002307a0`).
+
+Open sets bit `2` of the redirect's flags word `+0x34` (`0x00230654`) and clears
+bit `4` of the padlock's. Locked clears the redirect's bit `2` (`0x002307c0`) and
+sets the padlock's bit `4` (`0x002307d0`).
+
+It reads no `<Unlock>` row: the previous grid is the one before it in the list.
+On the shipped grids that is the same gate as `grid_points_met` over the table
+above, so this engine keeps the data-driven rule.
+
+### A locked tile's Confirm plays nothing
+
+Measured on RPCS3 (interpreter PPU decoder, a profile with no save data,
+`scripts/rpcs3-hd-grid-confirm.py`), with breakpoints on `Sound_PlayBankCue`
+(`0x002ffa58`) and `Sound_PlayNamedCue` (`0x0062c500`) around each press, and the
+two widgets' flags read from the live screen object. Fury, tile 2 of 8
+(`grid9`), showing the padlock and "12 MORE POINTS NEEDED IN: blitzed" (`grid8`
+requires 12, the profile holds none).
+
+| Press | Index | Redirect `+0x34` | Padlock `+0x34` | Cues | Screen after |
+| --- | --- | --- | --- | --- | --- |
+| right, from the open tile | 8 | `0xf0c6` | `0xb082` | `navRight`, `play_flier` | same |
+| cross, locked | 9 | `0xf0c4` | `0xf086` | **none** (3 presses, 2 runs) | same |
+| circle, locked | 9 | `0xf0c4` | `0xf086` | `reject_fury` | `Campaign Selection` |
+| cross, open | 8 | `0xf0c6` | `0xf082` | `accept_fury` | `Cell Selection` |
+
+No dialog opens either: the points box is on screen before the press and does
+not change. Confidence 95 for the silence and the no-op; the dispatch that skips
+a widget with bit `2` clear was not traced, the two agree with it. A cue played
+by neither breakpoint address would not have been seen.
+
+This is not the refused-confirm path of
+[menu-sounds.md](menu-sounds.md), where `RedirectController_Update` plays
+`reject` for a redirect whose target is locked: that controller has its bit set.
+
+**Wired**: `oag_title::Campaign::silent_locked_grid` is set on HD/Fury and
+Omega, and `Session::campaign_nav` then posts no cue for a locked tile on
+`Grid Selection` (pad and pointer). Pinned by
+`crates/game/tests/campaign_cursor_ground_truth/locked_confirm.rs`. `Cell
+Selection`'s locked cell was not measured and keeps the refused cue.
+
+**Omega: checked, applies.** `0x0156aa40` is the same predicate and
+`0x01568ee0` the same update; see
+[grid-selection.md](../ps4-omega-eu/grid-selection.md). The port plays no menu
+cue on Omega yet, so the flag has nothing to silence there.
+
+**2048: checked, differs.** Its season map has no flyer pager.
