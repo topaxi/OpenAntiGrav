@@ -215,9 +215,9 @@ residual learns" below:
 | `hd_bloom` | `drs::Cost::scalable` | Also falls with the extent; timed as one chain the same way since ADR-0043. `Scene::has_hd_bloom` tells "ring full" from "no chain to measure" - Pulse, Pure, and an HD circuit with no `HDR and Bloom` block all have none |
 | The FSR 3.1 chain's six render-resolution dispatches | `drs::Cost::scalable` | Also fall with the extent; timed as their own compute pass (`Session::upscale_cost`) since [ADR-0045](../architecture/adr/0045-fsr3-splits-into-a-scaled-and-a-presented-reading.md) |
 | The FSR 3.1 chain's `accumulate` and `rcas` | `drs::Cost::fixed` | Timed (`Session::upscale_presented_cost`), and the one part of the frame that genuinely does not fall with the extent: both run at presentation size. Until ADR-0045 the *whole* chain was counted here, which was deliberately conservative and, on a Steam Deck where the chain costs 4-5 ms, no longer a small thumb on the scale |
-| `bloom` (Pulse's, PS2's) | The residual | Timed for the overlay and the frame log only (`PSP BLOOM`, `PS2 BLOOM`, see "Every other pass has a row of its own"), never in `drs::Cost`. Draws at a fixed 240x136 regardless of scale, so - unlike `hd_bloom` - it does not belong in `scalable` even once it is timed |
-| FXAA, SMAA, FSR 1, the blit, the HUD, the composite, the glass and shadow passes, the probe blend, the Omega tonemap, the HD zoom, photo fx | The residual | Timed for the overlay and the frame log only; **not in `drs::Cost`** (they are presentation-resolution, fixed-size or off the extent path, or - the glass and shadow passes - not yet shown to scale with it). Their time is in the controller's residual reading all the same, which is why the overlay's `OTHER` shows less than it |
-| The perf overlay, AI/physics for opponents beyond the player | The residual | Driver overhead, or CPU-side work off the render-extent path entirely - permanently outside the extent's reach |
+| `bloom` (Pulse's, PS2's) | `drs::Cost::passes` | Timed as a labelled pass (`PSP BLOOM`, `PS2 BLOOM`, see "Every other pass has a row of its own"). Draws at a fixed 240x136 regardless of scale, so - unlike `hd_bloom` - it does not belong in `scalable` even though it is timed |
+| FXAA, SMAA, FSR 1, the blit, the HUD, the composite, the glass and shadow passes, the probe blend, the Omega tonemap, the HD zoom, photo fx | `drs::Cost::passes` | Timed as labelled passes and subtracted from the budget as measured ([ADR-0132](../architecture/adr/0132-the-resolution-budget-subtracts-every-pass-it-can-time.md), "The passes outside the scene" below). They are presentation-resolution, fixed-size or off the extent path, or - the glass and shadow passes - not shown to scale with it |
+| AI/physics for opponents beyond the player | The residual | Driver overhead, or CPU-side work off the render-extent path entirely - permanently outside the extent's reach |
 
 Each pass is timed and summed rather than the encoder being bracketed
 first-to-last: bracketing would need `TIMESTAMP_QUERY_INSIDE_ENCODERS`, which is
@@ -261,11 +261,8 @@ recorded on another thread (each view of a split screen) is not timed, so a
 **split screen shows no per-pass rows**, and neither does a race with further
 windows. `OTHER` subtracts all of them, hidden rows included.
 
-**`OTHER` is not exactly the controller's reading any more.** The controller
-learns from `frame - drs::Cost::total()`, and `drs::Cost` stays the five
-readings it was fed before these rows (`SCENE`, `BLUR`, `BLOOM` and the two
-`FSR3` halves): the labelled passes never reach `session::timing::assemble`.
-The overlay's `OTHER` is that reading less the labelled passes' sum
+**`OTHER` is what the controller learns its untimed estimate from**: the frame less
+`drs::Cost::total()` less the labelled passes' sum, `drs::Cost::passes`
 (`the_overlays_other_is_the_controllers_reading_less_the_labelled_passes`).
 What they do not time is the parts **inside** `SCENE`'s pass (track, craft,
 particles, sky, fog), which a tile-based GPU cannot split.
@@ -497,8 +494,9 @@ previously discarded, and since
 [ADR-0045](../architecture/adr/0045-fsr3-splits-into-a-scaled-and-a-presented-reading.md)
 only the presentation-resolution half of it - and the residual opens each
 session at
-`RESIDUAL_SHARE = 0.20` of the period and covers what genuinely cannot be reached by a render-extent change: the HUD,
-the composite, the blit, the perf overlay, the MSAA resolve, and, per
+`RESIDUAL_SHARE = 0.20` of the period. It covered the HUD, the composite, the blit and the
+perf overlay until those were subtracted as measured ("The passes outside the scene"), and
+covers the MSAA resolve and, per
 [ADR-0043](../architecture/adr/0043-hd-bloom-joins-the-scalable-budget.md), the
 AI and physics cost of every opponent beyond the player - `hd_bloom` itself
 joined `Cost::scalable` in that same ADR rather than staying here. A single
@@ -537,9 +535,8 @@ Two facts make that safe, and both are properties rather than choices:
   `OVERRUN` (5 %, jitter's width) - which is a frame the loop demonstrably did
   not sleep through.
 
-`RESIDUAL_SHARE` caps whatever comes out, so the reserve can only ever shrink
-relative to what shipped before: it is a floor under the *budget*, never a
-floor under the reserve. `a_learned_residual_never_reserves_more_than_the_constant`
+`RESIDUAL_SHARE` caps the untimed estimate. ADR-0044 capped the whole reserve with it, the
+measured passes included, which is what "The passes outside the scene" replaces. `a_learned_residual_never_reserves_more_than_the_constant`
 asserts that over a grid of targets, fixed costs and learned values.
 
 **What it buys, and where it stops.** `drs::tests::machines` simulates the
@@ -570,6 +567,31 @@ Because the budget now moves within a session, the `dynamic resolution:` trace
 line and the `out of reach` warning both print the reserve in force and whether
 it is learned or assumed. Two lines a minute apart can otherwise divide the
 same scalable cost by two different budgets with nothing saying so.
+
+### The passes outside the scene
+
+Reported from play and logged (2026-12-22): Pulse in packed 3D at 3840x2160, 60 Hz, minimum
+25 %, ran at 43 to 50 fps with the scale at 80 to 100 %, on a GPU at its top clock and 99 to
+100 % busy. The same race at a fixed 50 % held 60 fps. Both eyes' scene took 10.6 ms at full
+size, and the labelled passes 8.5 to 9 ms (glass 1.3 to 2.0, shadow map 1.9, FXAA 1.5, blit
+1.4, glow 1.1, HUD 0.9 to 1.4), against a reserve capped at 3.3 ms. 10.6 of 13.3 ms is a
+ratio of 0.80, inside the deadband, so the controller was content with a 20 ms frame.
+
+[ADR-0132](../architecture/adr/0132-the-resolution-budget-subtracts-every-pass-it-can-time.md)
+subtracts the labelled passes as measured (`Cost::passes`) and learns only the rest.
+
+- **One frame cannot say how late a paced GPU is.** It shows one refresh or two, so the
+  estimate is also raised by the mean of 64 frames, and only while the timed work nearly
+  fills that mean. A GPU 3 ms over the period would otherwise read as 17 ms over or as fine.
+- **A short frame after a late one proves nothing**: it is the queue catching up.
+- **The minimum is held in pixels.** `0.85 * 20` rounds up to 18 steps in `f32`, which
+  stopped an 85 % minimum at 90 %.
+- **The passes both eyes ran are in the sum**, as the per-pass stamps stay armed for both.
+
+`drs::tests::passes` runs a model of the report frame by frame: at a display of 60 Hz, one of
+240 and unpaced, it settles where the frame fits and stays there; with a minimum that is not
+enough it stops at the minimum; and a machine that holds the rate at full size keeps it.
+Before the change the first of those stayed at full size with 20.8 ms of work a frame.
 
 ### The policy
 

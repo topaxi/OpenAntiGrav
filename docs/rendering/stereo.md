@@ -521,10 +521,10 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   against the HUD stays per title.
 - **Outputs.** Anaglyph lays the right eye over the left (left eye red, right
   eye green and blue, `oag_post::anaglyph`; ours, HD 02.00's developer mix is
-  unread). The packed outputs are only composed by the last pass
-  (`oag_display::stereo::Layout`): each eye is drawn at the full picture's size,
-  so its field of view and HUD layout are the mono ones, and squeezed into its
-  half. Frame-packed is two 1280x720 eyes with a 30-line gap (second eye at
+  unread). The packed outputs are composed by the last pass
+  (`oag_display::stereo::Layout`): each eye is laid out at the full picture's size,
+  so its field of view and HUD layout are the mono ones, and drawn with its half's
+  pixels ([below](#a-packed-eye-has-its-slots-pixels)). Frame-packed is two 1280x720 eyes with a 30-line gap (second eye at
   line 750), letterboxed into any other window; whether it drives a real frame-packed
   display is untested. A screen filter is skipped while packed (chosen: its
   history would mix the eyes).
@@ -590,6 +590,27 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
 - **Open.** 3D switched off and on again within one pause
   keeps the history, as no race frame is drawn in between (read, not seen);
   stereo with split screen.
+
+## A packed eye has its slot's pixels
+
+Side by side shows half of a picture's columns per eye and top and bottom half of its rows, so
+each eye is drawn with those alone (`Layout::eye_size`): the scene, its filters, the glow, the
+HUD and the menus. Nothing is scaled down afterwards, the last pass copies one to one.
+
+- **The layout does not know.** The HUD, the menus and the pointer keep the whole canvas's
+  coordinates. A pass over the eye's target maps its viewport and scissor last
+  (`oag_gpu::fit`); passes into targets of their own do not.
+- **The scene is squeezed**, as under the width throttle (`Scene::set_squeeze`): the camera of
+  the full picture, fewer columns or rows. `RENDER SCALE` is still judged against the whole
+  picture and then takes the slot's share, and so is the resolution controller's floor.
+- **Lens flare rings** are made round from the viewport's shape, so they are told the squeeze.
+- **Fixed-size chains stay fixed**: the PSP and PS2 glow targets, the shadow maps, the advert
+  cards.
+- **Whole pictures**: anaglyph, frame-packed (its slots are whole pictures already), 2D, and
+  photo mode, whose shot keeps the left eye at the full size.
+
+Text loses the oversampling it had: glyphs were drawn at full width and averaged in pairs, and
+are now drawn at half width.
 
 ## What the eyes share, and what 3D costs
 
