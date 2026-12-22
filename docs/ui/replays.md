@@ -217,7 +217,8 @@ and the lap table's per-lap pad counts. It is a page to read, not a turn of the 
 The counts the page reads live in `RaceSim`, so a seek restores them with the state
 (`oag_raceplay`, `RunStats`). Looked at on Pulse PSP EU, Pure PSP EU and HD (2026-12-22, the replay's
 results against the live ones: same laps, times and pad counts) and on 2048's first campaign event,
-whose replay words the event's own objective (the medal badge of the live page is not drawn);
+whose replay words the event's own objective and rests there (the place-and-medal page a live race
+shows with its tiles is not reached, since there is nothing to press);
 Omega's race does not finish under the Autopilot, so its page (HD's) was not seen.
 
 ## What stops it: a build mismatch
