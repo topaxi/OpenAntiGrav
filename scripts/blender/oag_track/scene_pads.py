@@ -65,7 +65,12 @@ def populate_rules(scene, rules):
 
 def link_plate(plate, pad):
     plate.oag_plate_pad = pad
-    plate[LINKED] = True
+
+
+def _mark_linked(plate, _context):
+    """However the link is made, the panel's picker included."""
+    if plate.oag_plate_pad is not None:
+        plate[LINKED] = True
 
 
 def plate_index(scene, plate, pad_objects, warnings):
@@ -164,6 +169,7 @@ def register_props():
         type=bpy.types.Object,
         description="The pad this plate shows: a plate whose pad a race leaves out is not drawn",
         poll=lambda self, o: o.get("oag_kind") == self.oag_pad,
+        update=_mark_linked,
     )
 
 

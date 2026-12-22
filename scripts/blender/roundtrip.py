@@ -317,6 +317,41 @@ def pad_checks(out_dir):
     legacy["oag_plate_of"] = pad.name
     assert indices(export_again()) == before
 
+    # A pad duplicated with its plate: the copy shows the copy, at its own index.
+    twin_plate = plates[3]
+    bpy.ops.object.select_all(action="DESELECT")
+    twin_plate.select_set(True)
+    twin_plate.oag_plate_pad.select_set(True)
+    ctx.view_layer.objects.active = twin_plate
+    assert bpy.ops.object.duplicate() == {"FINISHED"}
+    copies = list(ctx.selected_objects)
+    plate_copy = next(o for o in copies if o.type == "MESH")
+    pad_copy = next(o for o in copies if o.type == "EMPTY")
+    assert plate_copy.oag_plate_pad == pad_copy, plate_copy.oag_plate_pad
+    doubled = indices(export_again())
+    assert doubled[twin_plate.name] != doubled[plate_copy.name], doubled
+    assert sorted(doubled.values()) == [0, 1, 2, 3, 4], doubled
+    for o in copies:
+        bpy.data.objects.remove(o, do_unlink=True)
+
+    # A link picked by hand (*Shows pad*) outranks a stale `oag_plate_of`, and its deleted pad is
+    # reported rather than looked up again by that name.
+    spare = bpy.data.objects.new("spare pad", None)
+    spare["oag_kind"] = "weapon"
+    ctx.scene.collection.objects.link(spare)
+    by_hand = bpy.data.objects.new("hand plate", legacy.data.copy())
+    ctx.scene.collection.objects.link(by_hand)
+    by_hand.matrix_world = legacy.matrix_world.copy()
+    by_hand.oag_pad = "weapon"
+    by_hand["oag_plate_of"] = pad.name
+    by_hand.oag_plate_pad = spare
+    assert indices(export_again())["hand plate"] == 4
+    bpy.data.objects.remove(spare, do_unlink=True)
+    gone = export_again()
+    assert [w for w in gone.warnings if w.startswith("hand plate") and "is gone" in w], gone.warnings
+    assert indices(gone)["hand plate"] is None, indices(gone)
+    bpy.data.objects.remove(by_hand, do_unlink=True)
+
     # A plate linked to a pad of the other kind: a warning and no index.
     scene_pads.link_plate(legacy, next(o for o in ctx.scene.objects if o.get("oag_kind") == "speedup"))
     wrong = export_again()
