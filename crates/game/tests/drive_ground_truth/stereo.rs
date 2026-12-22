@@ -37,6 +37,9 @@ fn a_side_by_side_race_is_readable_and_clickable_in_both_halves() {
     };
     let dir = oag_testdata::scratch::dir("drive-stereo-shots");
     let path = |name: &str| dir.join(name);
+    // The tab and menu places below are those of a run with no mods.
+    let mods = dir.join("no-mods");
+    let mods = mods.to_str().expect("a path");
     // The RACEBOX tab's place in each half of a 1440x816 window, so either click lands only
     // through the packing.
     for (power, tag, tab) in [("0", "flat", "268 148"), ("100", "deep", "988 148")] {
@@ -55,7 +58,11 @@ fn a_side_by_side_race_is_readable_and_clickable_in_both_halves() {
             &format!("stereo-{tag}"),
             &script,
             None,
-            &[("OAG_STEREO", "side-by-side"), ("OAG_STEREO_POWER", power)],
+            &[
+                ("OAG_STEREO", "side-by-side"),
+                ("OAG_STEREO_POWER", power),
+                ("OAG_MODS", mods),
+            ],
         );
         assert!(run.output.status.success(), "{}", run.why_not_success());
     }
@@ -89,7 +96,14 @@ fn the_3d_rows_switch_the_output_while_the_game_runs() {
         packed = path("packed"),
         off = path("off"),
     );
-    let run = drive_with(&image, "stereo-rows", &script, None, &[]);
+    let mods = dir.join("no-mods");
+    let run = drive_with(
+        &image,
+        "stereo-rows",
+        &script,
+        None,
+        &[("OAG_MODS", mods.to_str().expect("a path"))],
+    );
     assert!(run.output.status.success(), "{}", run.why_not_success());
     let on = shot(&dir.join("on.png"));
     assert_eq!(halves_differ(&on), 0, "side by side");
@@ -106,4 +120,42 @@ fn the_3d_rows_switch_the_output_while_the_game_runs() {
         halves_differ(&shot(&dir.join("off.png"))) > 10_000,
         "mono again"
     );
+}
+
+/// The title chooser belongs to no title and follows the player's mode: both halves the same.
+#[test]
+#[ignore = "needs a disc image under data/images"]
+fn the_title_chooser_is_packed_too() {
+    let Some(_) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let dir = oag_testdata::scratch::dir("drive-stereo-chooser");
+    let still = dir.join("chooser.png");
+    let status = super::game_binary()
+        .args(["--launcher", "--no-audio", "--no-soundtrack"])
+        .args([
+            "--drive",
+            &format!("ticks 120; screenshot {}", still.display()),
+        ])
+        .env("XDG_CONFIG_HOME", dir.join("config"))
+        .env("XDG_DATA_HOME", dir.join("data"))
+        .env("XDG_STATE_HOME", dir.join("state"))
+        .env("OAG_MODS", dir.join("no-mods"))
+        .env("OAG_TRACKS", dir.join("no-tracks"))
+        .env("OAG_STEREO", "side-by-side")
+        .env_remove("WAYLAND_DISPLAY")
+        .env_remove("DISPLAY")
+        .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+        .status()
+        .expect("running oag-game");
+    assert!(status.success());
+    let image = shot(&still);
+    assert_eq!(halves_differ(&image), 0, "the chooser's halves");
+    let left_lit = image
+        .rgba
+        .chunks_exact(image.width as usize * 4)
+        .flat_map(|row| row[..image.width as usize * 2].as_chunks::<4>().0)
+        .filter(|pixel| pixel[..3].iter().any(|&c| c > 128))
+        .count();
+    assert!(left_lit > 1000, "a blank half");
 }

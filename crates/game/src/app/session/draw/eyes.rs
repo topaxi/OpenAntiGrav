@@ -14,7 +14,8 @@ impl Session {
     }
 
     /// The packed output every screen is drawn under, and whether the eyes are swapped: side by
-    /// side, top and bottom or frame-packed, on a title with an eye law and one window.
+    /// side, top and bottom or frame-packed, on a title with an eye law (or the title chooser)
+    /// and one window.
     /// `None` is one picture on the screen, which an anaglyph and mono are.
     pub(crate) fn packing(&self) -> Option<(Layout, bool)> {
         let config = self.stereo_config()?;
@@ -22,12 +23,16 @@ impl Session {
         if self.windowed_race() {
             return None;
         }
+        // The title chooser belongs to no title, so it follows the player's mode alone.
         let title = match (&self.shell, self.stack.top()) {
-            (Some(shell), _) => shell.title,
-            (None, Stage::Race(stage)) => stage.title,
+            (_, Stage::Launcher(_)) => None,
+            (Some(shell), _) => Some(shell.title),
+            (None, Stage::Race(stage)) => Some(stage.title),
             (None, _) => return None,
         };
-        title.looks.stereo?;
+        if title.is_some_and(|title| title.looks.stereo.is_none()) {
+            return None;
+        }
         Some((config.layout, config.swapped))
     }
 
