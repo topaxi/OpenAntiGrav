@@ -129,6 +129,12 @@ pub struct Cue {
     /// 582 cues on the 36 PSP USA banks read `20..=127`, so a bank using a
     /// sentinel would read this field wrong rather than erroring.
     pub volume: i8,
+    /// The record's volume group, `+0x01`. On Wipeout 2048 the byte is the group a voice's
+    /// level is multiplied by: `userN` of the title's `ParameterMaps` is group `N + 2`, `1` is
+    /// music, and `0` follows the effects slider alone
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/group-volumes.md`). Other titles' playback
+    /// ignores it.
+    pub group: u8,
 }
 
 impl Cue {
@@ -178,6 +184,7 @@ impl Bank<'_> {
             copies: record[0x05] as i8,
             raw,
             volume: record[0x00] as i8,
+            group: record[0x01],
         })
     }
 

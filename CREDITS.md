@@ -74,6 +74,7 @@ behaviour only; what lands here is written by hand.
 ## Fonts and art
 
 - [PromptFont](https://codeberg.org/shinmera/promptfont) by Shinmera (Yukari Hafner), SIL Open Font License 1.1: the substitute button prompts in `assets/ui/prompts/` are rasterised from it. Licence text in [`licences/PromptFont-OFL.txt`](licences/PromptFont-OFL.txt).
+- [Unbounded](https://github.com/googlefonts/unbounded) by The Unbounded Project Authors, SIL Open Font License 1.1: the title on the game chooser is set in its ExtraBold capitals. Licence text in [`licences/Unbounded-OFL.txt`](licences/Unbounded-OFL.txt).
 - [Blender](https://www.blender.org/) (GPL-2.0+): the track-authoring add-on is built on it ([Blender](docs/tools/blender.md)).
 
 ## Rust crates

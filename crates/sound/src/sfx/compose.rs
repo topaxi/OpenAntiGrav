@@ -119,7 +119,11 @@ pub(super) fn compose_sequence(
         })
         .collect();
     let (samples, gain) = lay_out(&items, reference);
-    let sound = Sound::new(samples, 2, rate)?.with_pan_volume_gain(gain);
+    // One composite for grains that may sit in different groups: the first's.
+    let group = timeline.grains.first().map_or(0, |g| g.cue_group);
+    let sound = Sound::new(samples, 2, rate)?
+        .with_pan_volume_gain(gain)
+        .with_volume_group(group);
     Ok(Some(Sequence {
         sound: Arc::new(sound),
         grains: timeline.grains.len(),

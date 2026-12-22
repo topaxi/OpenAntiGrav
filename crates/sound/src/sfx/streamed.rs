@@ -244,7 +244,8 @@ pub(super) fn load_line(
         let pcm = oag_music::at9::decode(&blob).map_err(|e| anyhow::anyhow!("{file}: {e:#}"))?;
         let gain = grain.scale * super::voice_level(bank, grain.cue_volume, grain.sound.volume);
         let sound = Sound::shared(Arc::new(pcm.samples), pcm.channels, pcm.sample_rate)?
-            .with_pan_volume_gain(gain);
+            .with_pan_volume_gain(gain)
+            .with_volume_group(grain.cue_group);
         files.push(format!(r"{folder}\{file}"));
         layers.push(Layer {
             sound: Arc::new(sound),

@@ -1205,7 +1205,7 @@ original never meets one).
 | `DuelZoneAttackIncrease`, `DuelShieldAbsorbIncrease` | `+%.1f`: the zones a BOOST would add (`frac^2 * 8`), the energy an ABSORB would add (`frac * 100`) |
 | `PosTag0`-`7`, `ZoneString0`-`7`, `PlaceString0`-`7` | the board, leader first: team name, zone `%.1f`, the authored place digit |
 | `NitroBarLeft`/`Right`, `ZoneTargetBG`, `ZoneBarBg0`-`7`, `HighlightBar` | drawn as authored; `HighlightBar` on the player's row |
-| `AttackBarLeft`/`Right` with their `End` caps, `ZoneBar0`-`7` | the bar's halves grow out from the middle by the fill; a row's bar is its zone over the target (chosen: the writers are unread) |
+| `AttackBarLeft`/`Right` with their `End` caps, `ZoneBar0`-`7` | the bar's halves grow out from the middle by the fill (the original eases, slides and tints them: read, not wired); a row's bar is its zone over the target (chosen: its writer is unread) |
 
 **The bar fill and the row bars (2026-12-21).** The fill is `AttackBarLeft`/`Right` (white,
 `nitro_hud.gtf` `U=824`) closed at each tip by its `AttackBar*End` cap (`U=904`, a pointed cell),
@@ -1215,24 +1215,22 @@ drawn before this date.
 
 **The seven `<ImageModel>`s of `Duel_HUD_AttackBar.xml`** (`oag_hud::zone_battle::MODELS`; each
 effect's rays are nested inside it, `HorizonalFlip` mirrors the ABSORB end) are drawn by the HUD's
-model drawer. When each is up, read off the frames (the runtime's own gates are unread):
+model drawer. When each is up is read from the executable
+([zone-battle-hud-effects.md](../ghidra/functions/ps3-hdfury-eu/zone-battle-hud-effects.md#the-update))
+and agrees with the frames:
 
 | Model | Up | Evidence |
 | --- | --- | --- |
-| `AttackBarTriggerEffect` (mid-bar hex) | while the bar holds anything | 04 (18 %), 05, 09 (bar refilling); absent on the empty bar of 11 and 12 |
+| `AttackBarTriggerEffect` (mid-bar hex) | from the spend threshold (0.1) up | 04 (18 %), 05, 09 (bar refilling); absent on the empty bar of 11 and 12 |
 | `AttackBarFullEffect`, `...Rays` | a full bar | 06, 07 |
-| `AttackBarBoostEffect`, `...Rays` (BOOST end) | 3 s after a boost | film 28: present through about 2.7 to 2.9 s after the press |
-| `AttackBarAbsorbEffect`, `...Rays` (ABSORB end) | 3 s after an absorb | 11 and 30/31 show it, 32 (about 3.5 s on) does not |
+| `AttackBarBoostEffect`, `...Rays` (BOOST end) | from the bar's arrival at that end, then 2 s, the last one fading | film 28: present through about 2.7 to 2.9 s after the press |
+| `AttackBarAbsorbEffect`, `...Rays` (ABSORB end) | the same, after an absorb | 11 and 30/31 show it, 32 (about 3.5 s on) does not |
 
-The 3 s is **chosen** to the frames; the `.vex` files carry one constant key, so no authored
-length. A material that adds by its alpha (`lightbarrierframeglow`, the rays) keeps that blend
-under the widget's `add`; `nitrogauge_new` (the glow bodies) is added at full weight, because its
-texture's alpha is about zero. `add` draws the model emissive in the widget's white.
-
-**Unread, drawn neutral:** `nitrogauge_new`'s fragment program takes `Colour` and `time`
-(`SHO` block names, `scripts/ps3-microcode.py`); the runtime writes them per widget, unread. The
-frames show the BOOST effect cyan and the ABSORB effect green, the two loading the same `.vex`
-with the same white widget `Colour`: ours are white.
+**The materials** are drawn by their own law
+([zone-battle-hud-effects.md](../ghidra/functions/ps3-hdfury-eu/zone-battle-hud-effects.md)): the
+HUD binds `Colour`, `Flow_Speed` and `Brightness` to its own fields, cyan for BOOST and green for
+ABSORB. `add` is `ONE`, `ONE`; the two end bodies author no `BlendMode` and lie over the HUD by
+their mask. The models slide with the HUD's sway.
 
 **Omega (checked, differs):** its `Duel_HUD.xml` authors all seven widgets, none of the
 `zone_battle_hud_*` models ship at those paths, so they draw nothing and the loader report names

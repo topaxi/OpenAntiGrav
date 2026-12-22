@@ -960,6 +960,7 @@ impl RaceStage {
             // puts it. One view only: a split screen runs neither mode.
             if let Some(medals) = &mut self.medals {
                 let shown = self.race.hud_models_shown();
+                let lean = self.race.steer_lean_follower();
                 medals.draw(
                     gpu.device(),
                     gpu.queue(),
@@ -967,7 +968,7 @@ impl RaceStage {
                     view,
                     &shown,
                     hud.space(),
-                    &|rect| hud.place_rect(rect),
+                    &|rect| hud.place_rect(rect, lean),
                     viewport,
                     target_size,
                 );

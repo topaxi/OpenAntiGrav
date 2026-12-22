@@ -26,7 +26,13 @@ fn assert_the_list(run: &Run) {
         .collect();
     assert_eq!(labels.first(), Some(&"OpenAntiGrav"), "{labels:?}");
     assert!(labels.len() > 150, "{}", labels.len());
-    for carried in ["wgpu", "atrac9dec", "PromptFont", "Rust std library"] {
+    for carried in [
+        "wgpu",
+        "atrac9dec",
+        "PromptFont",
+        "Unbounded",
+        "Rust std library",
+    ] {
         assert!(labels.contains(&carried), "no {carried}: {labels:?}");
     }
 }

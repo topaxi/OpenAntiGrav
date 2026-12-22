@@ -877,3 +877,22 @@ read.
 - 2026-11-26: `shield-anim`. The lattice's colour scroll read off `hexagonalshield_rich` and wired; the shell's clock bug fixed.
 - 2026-11-03: `hd-shield-wire`. Per-team target wired on HD; Omega and 2048 checked.
 - 2026-11-03: `hd-shield-read`. Target colour read (per-team `ShieldColour` material parameter), `Activate`'s prototype corrected, live RPCS3 shield object read.
+
+## Zone Battle raises the team's own shell (2026-12-22)
+
+Mode 13 loads `<team dir>\shipshield.vex`, the shell every race raises. Confidence **88**.
+
+- `ShipShield_Construct` (`0x00126418`) formats `%s\%sshield.vex` with
+  `*(craft+0x6298)+0x1b4` (`0x00126550` `lwz r9, 25240(r11)`, `0x00126554` `lwz r6, 436(r9)`).
+- Its one caller, `Ship_ReloadModelForSkin` (`0x000dbdc8`), reaches it only when the mode is
+  neither 6 nor 0xe. The literal `Data\Ships\Zone\` (`0x007821b0`) is used by the mode 6 arm
+  alone and `Data\Ships\Detonator\` by the 0xe arm; mode 13 takes the team's directory for the
+  hull and the shell alike.
+- Frame 11 of the Zone Battle set shows the teal hexed team shell, and ours is that one.
+
+So `Data\Ships\Zone\shipshield` (`zonebattle_shield`) belongs to no path mode 13 takes; nothing
+that loads it was found.
+
+**Omega and 2048: checked, applies, wired.** Both build the path with the same
+`%s\%sshield.vex` (`0x01878cc6`, `0x814a4154`) and neither names a Zone shell. Which directory
+each hands it in this mode was not read there.

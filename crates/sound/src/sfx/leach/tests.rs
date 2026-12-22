@@ -138,6 +138,7 @@ impl Race {
             running: true,
             shielded: Default::default(),
             exploding: false,
+            energy: 100.0,
             autopilot_active: false,
             thrust_gated: false,
             sight: oag_race::sight::State::Absent,

@@ -30,7 +30,12 @@ Two builds matter, and they differ:
 | Eye values (02.51, race camera) | A = 0.12 x s x min(1, 4p/3), B = (65/900) x 0.5625 x s x min(1, p) = 0.040625 x s x min(1, p); p = `3D Power` / 100, s = min(1, 1950 / screen width in mm) | 84 | 02.51, Ghidra; B agrees with the capture |
 | Measured far-field disparity (02.51) | about 51 px of 1280 between the eyes, uncrossed; the law above predicts 52 | 86 | 02.51, RPCS3 grabs |
 | HUD and front-end text | zero parallax: same x in both eyes | 85 | 02.51, RPCS3 grabs (OU and SBS) |
-| Shadows, water reflection, probes, bloom per eye or shared | unread; no pass reads the eye index, so all queued passes likely run per eye | 55 | 02.00, Ghidra; runtime count not obtained |
+| Missile and Leach Beam sights (02.51) | **at the marked craft's depth, not the screen's**: about 49 to 50 px uncrossed, as the race pair (A and B) predicts | 92 | 02.51, RPCS3 grabs and command stream ([below](#sights-the-race-camera-and-the-backdrop-read-live-0251-2026-12-22)) |
+| Race camera per eye (02.51, live) | A = 0.12, B = 0.040625, read off each eye's view-projection | 94 | 02.51, RPCS3 command stream ([below](#sights-the-race-camera-and-the-backdrop-read-live-0251-2026-12-22)) |
+| Front-end backdrop per eye (02.51, live) | A = 0.01, B = 0.014445; far field 18.1 to 18.5 px | 92 | 02.51, RPCS3 command stream and grabs ([below](#sights-the-race-camera-and-the-backdrop-read-live-0251-2026-12-22)) |
+| Shadow maps, sun occlusion maps, stencil volumes, planar reflection, card targets, scene, bloom and post (02.51) | **every one once per eye**; no render pass is shared between the eyes | 92 | 02.51, RPCS3 command stream ([below](#which-passes-run-per-eye-0251-2026-12-22)) |
+| 320x180 post history in 3D | each flush blends in the buffer the **other eye** wrote just before | 88 | 02.51, RPCS3 command stream |
+| Hull probe blend | no RSX pass in the frame (SPU job); once per frame or per eye unread | 80 (no pass) | 02.51, RPCS3 command stream |
 | Per-eye output (02.51) | each eye composited as a 1280x720 rectangle of the packed buffer | 90 | 02.51, Ghidra; RPCS3 log |
 | Width throttle in 3D (02.51) | forced off | 80 | 02.51, Ghidra |
 | Per-eye scene target (02.51) | 1280x720, as 2D 720p | 88 | 02.51, RPCS3 memory read |
@@ -167,48 +172,195 @@ A and B come from `g_StereoEyeParams` (`0x008c1430`: `+4` A, `+8` B, statics
 0.1 and 0.045). `Capture_SetFramePrefix` only names developer TGA captures
 (`Capture_WriteFrameTga`, `"%s%s%s.tga"`); it does not route the image.
 
-**Which passes run per eye is open.** Everything queued by `FUN_000115b0` and
-drawn by the flush runs twice; that includes the main scene. Whether the shadow
-map, the planar water reflection, probe blends, bloom and post sit inside that
-queue or are gated to eye 0 is not read. Read recipe: walk `0x00325430` and the
-RenderManager queue keys for the shadow and reflection passes.
+**Which passes run per eye** was measured live on 02.51:
+[below](#which-passes-run-per-eye-0251-2026-12-22). Static reading of 02.00
+found no render pass that branches on the eye. The eye state lives at
+`0x008c3520` (`+8` A, `+0xc` B, `+0x10` eye index); every function loading that
+struct's TOC slot (operand `-0x5788(r2)`, 22 sites) was scanned: `+0x10` is read
+only by `Render_GetEyeIndex` (`0x003de290`), which has no trampoline caller, and
+`+8`/`+0xc` are read as floats only by the two getters. In 02.51 that getter has
+three callers: the front-end backdrop (`0x000a64bc`) and two front-end widgets
+reached through `0x00521bd4` (`FUN_0034c784`, a full-screen menu drawer, and
+`FUN_0035ea2c`, a bracket-button item; decompilation only, 75). None is a race
+pass.
 
-**No pass is shown to branch on the eye (55).** The eye state lives at
-`0x008c3520` (`+8` A, `+0xc` B, `+0x10` eye index). Every function that loads
-that struct's TOC slot (operand `-0x5788(r2)`, 22 sites) was scanned for
-accesses through the loaded register:
+A count over the GDB stub was attempted first and not obtained (2026-12-21): the
+stub died on the first interrupt
+(`docs/reverse-engineering/rpcs3-debugger.md`).
 
-- `+0x10` is read only by `Render_GetEyeIndex` (`0x003de290`), which has no
-  trampoline caller.
-- `+8` and `+0xc` are read as floats only by the two getters.
-- `Render_FinishFrame` (`0x003e3268`) reads `+4`, `+0x28` and `+0x2c`;
-  `Post_ScreenBlur_q` (`0x003e3e50`) and `0x003e0668` read `+0`. The integer
-  `lwz +8` hits in those two and in `0x003e29e0` sit hundreds of bytes after the
-  load and are most likely a reused register, not the eye shift.
+## Which passes run per eye (02.51, 2026-12-22)
 
-So bloom and post, the main users of this struct, do not consult the eye.
-A pass could still be gated another way (a frame-parity counter, a flag set
-only before the first flush); 55 until one 3D frame is captured. Whether the
-flip runs once per two eyes is also unread: `Gcm_Flip` (`0x005cb7b8`) is
-called from `0x005ccee8` and `0x0063b180`, `Render_FinishFrame` from
-`0x003bf310` and trampoline `0x00676298`; neither chain was followed to the
-present loop.
+**Every render pass in the frame runs once per eye.** One eye's flush holds the
+whole frame: card targets, eight ship depth maps, planar reflection, scene and
+stencil volumes, eight sun occlusion maps, the post chain, then the composite
+and HUD into the packed 1280x1470 buffer. The other eye's flush holds the same
+list again. Nothing is drawn between the two.
 
-**Runtime count attempted, not obtained (2026-12-21).** Plan: 02.00 under
-`rpcs3-drive.py --interpreter serve`, the demo race, `g_StereoEnabled` written
-to 1 over GDB, and `Z0` breakpoints on the scene update (`0x000118f0`), the
-per-eye build (`0x000115b0`) and the three shadow passes
-(`Shadow_RenderModelShadowMaps` `0x003ed810`, `Shadow_RenderShipSunOcclusionMaps`
-`0x003f0950`, `Shadow_DrawOccluderStencilVolumes` `0x003e6918`; all three run
-from job thunks, `Job_RenderShips_Run` among them), counted per scene update
-with the eye index read at each stop. On both boots the GDB proxy's first
-interrupt timed out after the demo race had loaded with the stub attached, and
-the proxy died; this is the stub fragility `docs/reverse-engineering/rpcs3-debugger.md`
-records (about one stop per restore). Next recipe: the same breakpoints one at a
-time from a save state restored with `--interpreter`, one stop each, reading
-the eye index at the stop (a hit with eye 1 proves that pass runs for the
-second eye); or an RSX frame capture counting shadow-target surface binds
-between two flips.
+**Method.** RPCS3 0.0.42-19980, firmware 4.93, 02.51 installed in a private
+profile, `Resolution 1280x720`, `3D Display Enabled`, `3D Display Mode:
+Over-Under`, Null audio, one boot. Single Race on Moa Therma (`03_Track`), the
+circuit with planar water. The emulator is stopped with `SIGSTOP` and the IO
+window at `0x40000000` is read; the two eyes fill two ring buffers, entered at
+IO `0x11000` and `0x12000`, and each ends in a composite whose viewport y is 0
+(first eye) or 750 (second eye). Script:
+`scripts/rpcs3-hd-stereo-passes.py`, against a live `rpcs3-drive.py serve`:
+
+```sh
+OAG_RPCS3_EXTRA_EDITS="Video:Resolution=1280x720;Video:3D Display Enabled=true;Video:3D Display Mode=Over-Under" \
+  uv run --with evdev python3 scripts/rpcs3-drive.py --image <hdfury.iso> serve   # 02.51 in the profile
+python3 scripts/rpcs3-hd-stereo-passes.py snap A            # 3D
+python3 scripts/rpcs3-hd-stereo-passes.py eyes 0            # mono branch
+python3 scripts/rpcs3-hd-stereo-passes.py snap B --mono
+python3 scripts/rpcs3-hd-stereo-passes.py rate; python3 scripts/rpcs3-hd-stereo-passes.py eyes 1
+python3 scripts/rpcs3-hd-stereo-passes.py table A B
+```
+
+**Control.** The race was paused, so both sets show the same instant, and the
+two-eye byte `0x007a7c24` was cleared for the second. That is the mono branch
+inside the 3D video mode (the mode word `0x007a7c20` stays 1), not a 2D boot.
+Flip calls per display swap read 1.98 to 2.03 with the byte set and 0.98 to 1.00
+with it clear (several 10 s windows each). So a pass present once in each eye's
+stream and once in the mono stream runs twice as often in 3D.
+
+Draws per flush, paused (two frames per eye, four mono frames):
+
+| Pass | Target (VRAM offset) | Eye 0 | Eye 1 | Mono | Runs | Confidence |
+| --- | --- | --- | --- | --- | --- | --- |
+| Ship depth maps | 512, 512, 256, 128, 64, 32, 32, 32 square (`0x2680000`..`0x2860000`), no colour, front faces culled | 33 | 33 | 33 | per eye | 92 |
+| Ship sun occlusion maps | 256, 128, 128, 128, 64, 32, 32, 32 square (`0x2700000`..`0x2870000`), blue only, no depth test | 2 | 2 | 2 | per eye | 92 |
+| Stencil volume draws | scene target, colour mask 0, stencil test on (`0x1e00000`) | 2 | 2 | 2 | per eye | 90 |
+| Planar water reflection | 640x360 R5G6B5 (`0x2580000`) | 98 | 107 | 104 | per eye | 92 |
+| Card targets | four 512x256 R5G6B5 (`0x30d0000`..`0x3210000`) | 60 | 60 | 60 | per eye | 92 |
+| Scene, other draws | 1280x720 (`0x1680000`) | 541 | 557 | 551 | per eye | 92 |
+| Resolve and downsample | 1280x720, 640x360 | 1, 1 | 1, 1 | 1, 1 | per eye | 92 |
+| Bloom chain | 320x180 (6 draws), 160x90 (9 draws) | 15 | 15 | 15 | per eye | 92 |
+| Composite and HUD | 1280x1470, viewport y 0 or 750 | 57 | 58 to 60 | 59 to 61 | per eye | 92 |
+
+Four unpaused frames at the grid, with all eight craft in view, show the same
+list per eye: 165 to 179 depth draws into eight distinct targets, 16 to 20
+occlusion draws into eight, 16 stencil draws, 82 to 84 reflection draws.
+
+The two map sizes are `g_ShipMapSizes`' two tables
+([ship-sun-occlusion](../ghidra/functions/ps3-hdfury-eu/ship-sun-occlusion.md)),
+exactly. The card targets' content is not identified beyond matching the start
+gantry's 512x256 5-6-5 card format (65).
+
+**Per eye is not always different.** Comparing vertex constants `c[256..259]`
+between the two eyes of the paused sets:
+
+- **Each eye's own camera:** the scene, the planar reflection and the stencil
+  volumes. The reflection matrix's first element reads 0.536 (eye 0), 0.502
+  (mono) and 0.467 (eye 1), with the y column negated against the scene's: a
+  mirrored view under each eye's camera.
+- **Identical blocks in both eyes:** the ship depth maps (4 of 4), the sun
+  occlusion map (1 of 1) and the card targets (every block). These redraws look
+  redundant (80: matrices compared, not target pixels; one craft in view).
+
+**One history read crosses the eyes (88).** The 320x180 bloom step has two
+buffers, `0x29f0000` and `0x2a30000`. Each flush writes one and blends the other
+over it (`SRC_ALPHA`, `ONE_MINUS_SRC_ALPHA`), so it mixes in the previous
+flush's picture. In mono that is the previous frame; in 3D it is the other eye's.
+The composite-block draws have the flush's own result bound;
+whether their programs sample it is unread. Which eye gets which buffer is not
+fixed: an odd number of mono frames swaps it. Seen on every one of the captured
+frames; the blend's alpha is unread. No other render target is sampled before
+the flush writes it. A CPU
+readback (exposure adaptation) would not show in a draw list and is unread.
+
+**Not in the frame.** No draw targets the sky paraboloid (`0x4065380`), in line
+with [env-probes](../ghidra/functions/ps3-hdfury-eu/env-probes.md), "What the
+producer is not". No draw produces a hull probe map either: the blend is an SPU
+job (`0x003c4a70`, reached only through the vtable slot at `0x0088bf08`).
+**Unread: whether that job is submitted once per frame or once per eye.** Read
+recipe: find the virtual caller of slot `0x0088bf08` and see whether it sits
+under the scene update (`0x000118f0`) or the per-eye build (`0x000115b0`).
+
+2048 and Omega have no 3D TV path ([below](#2048-and-omega)), so the lineage
+check does not apply.
+
+## Sights, the race camera and the backdrop, read live (02.51, 2026-12-22)
+
+**Method.** RPCS3 0.0.44-20782, 02.51 in a private profile, one boot, one circuit
+(Vineta K), Racebox Single Race, Venom, weapons on, Novice, the Feisar hull on
+grid slot 8. `Resolution 1280x720`, `3D Display Enabled`, `3D Display Mode:
+Over-Under`, `Stretch To Display Area: true`, and the game window resized to
+1280x1440 (`xdotool windowsize` on a bare Xvfb), so **each eye is 1280x720
+pixels, 1:1**; without the last two the window squeezes each eye to 360 lines.
+Grabs and the RSX rings were taken with the emulator stopped (`SIGSTOP`).
+`3D Power` was 100 % and the screen 24 inches (the block at `0x007a3388` read
+equal to the base block, so p = s = 1). Disparity below is left x minus right x
+in pixels of 1280, so negative is uncrossed (behind the screen). HD has no
+3D size but this one, so passes that sample antialiased targets are not a
+clean reference in these frames
+([rpcs3-capture.md](../reverse-engineering/rpcs3-capture.md), "Sampling HD's
+antialiased targets").
+
+Reference frames with each eye's matrices and the camera pose:
+`data/reference/hd-stereo/` (grid start, missile and leach sights, backdrop).
+`oag-game --race --camera-pose` with the grid frame's mono pose lines up with the
+original's walls, gantry and the craft ahead (checked by eye on one mono frame,
+90). Our two eyes were not compared.
+
+**Race camera (94).** `c[256..259]` of the scene draws is each eye's
+view-projection (clip rows as columns). With the race paused, both eyes and the
+mono branch (two-eye byte cleared) were dumped at one instant:
+
+- the y, z and w columns are identical in all three;
+- the mono x column is the exact midpoint of the eyes';
+- eye 0 minus eye 1, x column, rotation: (0.08087558, 0.007749144, 0.0008094),
+  which is `-2 B w` for B = 0.040625 to the last printed digit;
+- translation: -15.2511, which is `2 A sx - 2 B w_t` with A = 0.12,
+  `sx` = 0.974309 (`1 / (16/9 tan 30)`) and `w_t` = 190.5844.
+
+Each eye's x column alone also gives `x . w = -+B` = 0.040625 in every dump,
+paused or during the countdown. Eye 0 (the top half, viewport y 0) is the one
+with `-B` and the camera moved left, as the signs below say. Vertical field of
+view 60.0, aspect 1.7778. In the grid frames the far field reads -50.6 and
+-51.2 px (law at infinity: -52) and the HUD 0.00 px.
+
+**Sights (92).** A pickup was written into the player's slot after GO
+(`*(ship + 0x5edc) + 0x204/+0x208`, state 1 Missile, state 10 Leach Beam; the
+craft array is at `0x00c18a10` in 02.51, `ship + 0x7a60` = 0 marking the player)
+with the player at rest and the field driving away. The ring was fitted as a
+circle in each eye on its own; the prediction is
+`640 (2 A sx / w - 2 B)` with `w` the clip depth of the craft the ring surrounds,
+from its body position (`*(ship + 0x6944) + 0x200`) and the dumped matrix.
+
+| Sight | Frames | Target depth w | Measured px | Predicted px |
+| --- | --- | --- | --- | --- |
+| Missile ring | 6 (of which 3 with a matrix) | 56.8 to 61.0 | -49.00 to -49.25 | -49.36 to -49.55 |
+| Leach ring, yellow (acquiring) | 4 (1 with a matrix) | 61.0 | -49.00 to -49.25 | -49.55 |
+| Leach ring, red (locked) | 5 (4 with a matrix) | 70.3 to 93.6 | -49.50 to -50.25 | -49.87 to -50.40 |
+
+A sight at screen depth would read 0; one carrying B without A would read -52
+at every depth; A without B would be crossed, about +3. The measured value grows
+toward -52 as the target recedes and stays within 0.6 px of the value predicted
+from the craft's depth.
+
+**The marked craft itself reads the same.** Before the sight appears (frames of
+the same two runs), a tight box on the craft matches between the eyes at -48.97
+to -49.12 px (7 frames, two box sizes agreeing to 0.1, correlation 0.46 to 0.78;
+the box also holds some road behind it). Predicted at the depths of the four of
+those frames with a matrix (w 52.2 to 56.8): -49.14 to -49.36. The missile ring's centre is within 0.5 px of the craft's projected
+position horizontally (mean of the two eyes 639.5 against 639.0). A sixth Leach
+frame whose circle fit failed (edge strength 7 against 51 to 57) is left out.
+
+**What that says about the code.** The sights are projected with the race
+camera's mode-2 pair, both halves. The mode-3 getters that read zero
+([02.51's eye law](#0251s-eye-law-read-2026-12-21)) do not flatten these two
+sights; which 02.51 function projects them, and what the zero getters' callers
+draw, was not traced.
+
+**Front-end backdrop (92).** At the Main Menu the backdrop's draws take their
+view-projection at `c[260..263]`, and the stream holds two sets (108 and 102
+draws) that differ only in the x column: B = 0.0144447 and 0.0144446 on two
+dumps (law: `65/900 x 0.2` = 0.0144444) and A = 0.009995 and 0.009996 (law 0.01).
+Three grabs of the animated backdrop read -18.1 to -18.5 px in every region that
+matched (normalised correlation above 0.7) and 0.00 px on the menu's own text
+and buttons. The law at infinity is `2 x 0.0144444 x 640` = 18.5 px.
+
+2048 and Omega have no 3D TV path ([below](#2048-and-omega)), so there is nothing
+to check against them.
 
 ## The eye law
 
@@ -252,6 +404,8 @@ front-end text sit at zero parallax. World-anchored HUD
 elements read A through `Render_GetEyeShiftWorld` (`0x003de240`): the
 world-to-screen helper `0x00083f48`, `Hud_UpdateMissileSight` and
 `Hud_UpdateLeachBeamSight` (74), so target sights follow the object's depth.
+02.51's sights were measured at their target's depth
+([above](#sights-the-race-camera-and-the-backdrop-read-live-0251-2026-12-22)).
 
 ## The law lane 5b implements
 

@@ -6,15 +6,18 @@
 //! (`docs/reverse-engineering/rpcs3-capture.md`, "Zone Battle"): the zone and each row's zone
 //! `%.1f`, the target `/30` and `TARGET ( 30 )`, the two spend labels `+%.1f`.
 //!
-//! **Chosen, not measured:** the bar's two halves grow out from the middle by the fill fraction
-//! each row's `ZoneBar` is cropped to its zone over the live
-//! target, and `HighlightBar` sits on the player's row at its authored width. The writers of
-//! those three are unread; the frames agree with these readings.
+//! **Chosen, not measured:** each row's `ZoneBar` is cropped to its zone over the live target,
+//! and `HighlightBar` sits on the player's row at its authored width; their writers are unread and
+//! the frames agree. The bar's two halves grow out from the middle by the fill; the original's
+//! easing, slide and tint are read and not drawn
+//! (`docs/ghidra/functions/ps3-hdfury-eu/zone-battle-hud-effects.md`, "The update").
+
+pub mod effects;
 
 use super::draw::{Context, crop_geometry, lit_draw, sprite_draw_from};
 use super::{Draw, Readout, Sprite};
 
-/// The hex emblem at the middle of the bar, up while there is something in it.
+/// The hex emblem at the middle of the bar, up while there is a spend in it.
 pub const TRIGGER_MODEL: &str = "AttackBarTriggerEffect";
 
 /// The white glow over a full bar and its rays.
@@ -36,36 +39,6 @@ pub const MODELS: [&str; 7] = [
     ABSORB_MODELS[0],
     ABSORB_MODELS[1],
 ];
-
-/// How long a spend's effect stays up: read off the original's film of a boost
-/// (`docs/formats/hd-hud.md`, "Zone Battle"). Chosen to the frame.
-const EFFECT_SECONDS: f32 = 3.0;
-
-/// The `<ImageModel>`s up now and each one's animation time, in draw order. `bar` is the
-/// fill, `boosted` and `absorbed` the seconds since the player's last spend of each kind, and
-/// `clock` the race clock the lasting ones animate on. The gates are read off the reference
-/// frames (`docs/formats/hd-hud.md`, "Zone Battle").
-#[must_use]
-pub fn models_shown(
-    bar: f32,
-    boosted: Option<f32>,
-    absorbed: Option<f32>,
-    clock: f32,
-) -> Vec<(&'static str, f32)> {
-    let mut out = Vec::new();
-    if bar > 0.0 {
-        out.push((TRIGGER_MODEL, clock));
-    }
-    if bar >= 1.0 {
-        out.extend(FULL_MODELS.map(|name| (name, clock)));
-    }
-    for (names, age) in [(BOOST_MODELS, boosted), (ABSORB_MODELS, absorbed)] {
-        if let Some(age) = age.filter(|&age| age < EFFECT_SECONDS) {
-            out.extend(names.map(|name| (name, age)));
-        }
-    }
-    out
-}
 
 /// One row of the target board, in standings order.
 #[derive(Debug, Clone, PartialEq)]

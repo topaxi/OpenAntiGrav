@@ -1,5 +1,10 @@
-//! HD's authored mix: a row of group volumes per game state, and the law that
-//! turns a slider and a group into a gain.
+//! An authored mix: a row of group volumes per game state, and the law that
+//! turns a slider and a group into a gain. HD's and 2048's run here, each under
+//! its own [`Law`].
+//!
+//! 2048's ([`Law::Linear`]) is read off its executable,
+//! `docs/ghidra/functions/vita-2048-eu-v104/group-volumes.md`; everything below
+//! is HD's ([`Law::Hd`]).
 //!
 //! Everything HD plays goes through `Data\sound\GlobalAudioConfig.xml`'s
 //! `ParameterMaps`: one `GroupVolumes` row (`music`, `user1` to `user12`) per
@@ -51,8 +56,20 @@ pub const SMOOTHING: f32 = 0.025;
 /// Frames of 256 samples in one 60 Hz tick at 48 kHz (`800 / 256`).
 const FRAMES_PER_TICK: f32 = 3.125;
 
-/// The game states `ParameterMaps` carries a row for, in the order the file
-/// lists them.
+/// Ticks of 60 Hz in one of the 30 updates a second Wipeout 2048 runs its mix on.
+const VITA_UPDATES_PER_TICK: f32 = 0.5;
+
+/// Whose mix a set of rows is.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Law {
+    /// HD's: `(slider * group)^2` per effects voice, the two groups it plays chosen here.
+    #[default]
+    Hd,
+    /// 2048's: `slider * group`, linear, every voice on the group its cue record names.
+    Linear,
+}
+
+/// The game states `ParameterMaps` carries a row for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum State {
     FrontEnd,
@@ -63,10 +80,14 @@ pub enum State {
     PlayerDead,
     PostRace,
     DisplayResults,
+    /// 2048's Zone race.
+    RaceNormalZone,
+    /// 2048's named modes (mode id below `0x17`), outside Zone.
+    RaceNormalCrossPlay,
 }
 
 impl State {
-    const ALL: [Self; 8] = [
+    const ALL: [Self; 10] = [
         Self::FrontEnd,
         Self::PreRace,
         Self::Countdown,
@@ -75,6 +96,8 @@ impl State {
         Self::PlayerDead,
         Self::PostRace,
         Self::DisplayResults,
+        Self::RaceNormalZone,
+        Self::RaceNormalCrossPlay,
     ];
 
     fn tag(self) -> &'static str {
@@ -87,6 +110,8 @@ impl State {
             Self::PlayerDead => "ParameterMapPlayerDead",
             Self::PostRace => "ParameterMapPostRace",
             Self::DisplayResults => "ParameterMapDisplayResults",
+            Self::RaceNormalZone => "ParameterMapRaceNormalZone",
+            Self::RaceNormalCrossPlay => "ParameterMapRaceNormalCrossPlay",
         }
     }
 
@@ -95,14 +120,17 @@ impl State {
     }
 }
 
-/// One row: the music group and the twelve user groups.
+/// One row: the music group and the user groups (HD authors twelve, 2048 sixteen).
 pub type Row = [f32; GROUPS + 1];
 
-/// Every state's stereo row, as authored.
+/// Every state's row, as authored: HD's `Stereo` child, 2048's only row.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Maps {
     rows: [Option<Row>; State::ALL.len()],
     rear: Rear,
+    law: Law,
+    /// Each state's `transition_speed`, the fraction 2048 moves its live groups per update.
+    speeds: [f32; State::ALL.len()],
 }
 
 /// `<RearOcclusion>`'s `max_frequency` per output layout, as authored.
@@ -134,6 +162,7 @@ impl Maps {
         let mut maps = Self::default();
         for state in State::ALL {
             maps.rows[state.index()] = stereo_row(xml, state.tag());
+            maps.speeds[state.index()] = transition_speed(xml, state.tag()).unwrap_or(1.0);
         }
         maps.rear = Rear {
             stereo: oag_tables::audio_config::rear_occlusion_max_frequency(xml, "Stereo"),
@@ -147,11 +176,26 @@ impl Maps {
     /// which keeps a title with no authored mix on its three buses.
     #[must_use]
     pub fn load(archives: &mut oag_assets::source::Archives) -> Option<Self> {
-        let blob = archives
-            .read_name(r"Data\sound\GlobalAudioConfig.xml")
-            .ok()?;
-        let maps = Self::parse(&String::from_utf8_lossy(&blob));
+        Self::read(archives, r"Data\sound\GlobalAudioConfig.xml", Law::Hd)
+    }
+
+    /// Reads a [`Law::Linear`] title's file at `config`.
+    #[must_use]
+    pub fn load_linear(archives: &mut oag_assets::source::Archives, config: &str) -> Option<Self> {
+        Self::read(archives, config, Law::Linear)
+    }
+
+    fn read(archives: &mut oag_assets::source::Archives, path: &str, law: Law) -> Option<Self> {
+        let blob = archives.read_name(path).ok()?;
+        let mut maps = Self::parse(&String::from_utf8_lossy(&blob));
+        maps.law = law;
         maps.rows.iter().any(Option::is_some).then_some(maps)
+    }
+
+    /// Whose law these rows play under.
+    #[must_use]
+    pub fn law(&self) -> Law {
+        self.law
     }
 
     /// The file's `RearOcclusion` values.
@@ -176,17 +220,39 @@ fn attribute(element: &str, name: &str) -> Option<f32> {
     value.trim_end_matches('f').trim().parse().ok()
 }
 
-/// The first `GroupVolumes` after the state's `Stereo` tag.
+/// The state's element, from its own opening tag: 2048's file lists
+/// `RaceNormalCrossPlay` before `RaceNormal`, which a prefix search would take for it.
+fn state_element<'a>(xml: &'a str, tag: &str) -> Option<&'a str> {
+    let needle = format!("<{tag}");
+    let open = xml.match_indices(&needle).find_map(|(at, _)| {
+        xml[at + needle.len()..]
+            .starts_with(|c: char| c == '>' || c.is_ascii_whitespace())
+            .then_some(at)
+    })?;
+    Some(&xml[open..open + xml[open..].find(&format!("</{tag}>"))?])
+}
+
+fn transition_speed(xml: &str, tag: &str) -> Option<f32> {
+    let element = state_element(xml, tag)?;
+    attribute(&element[..element.find('>')?], "transition_speed")
+}
+
+/// The first `GroupVolumes` after the state's `Stereo` tag, or the state's own where it
+/// has no layout child.
 fn stereo_row(xml: &str, tag: &str) -> Option<Row> {
-    let open = xml.find(&format!("<{tag}"))?;
-    let body = &xml[open..open + xml[open..].find(&format!("</{tag}>"))?];
-    let stereo = &body[body.find("<Stereo>")?..];
+    let body = state_element(xml, tag)?;
+    let stereo = &body[body.find("<Stereo>").unwrap_or(0)..];
     let from = stereo.find("<GroupVolumes")?;
     let element = &stereo[from..from + stereo[from..].find('>')?];
     let mut row = [0.0; GROUPS + 1];
     row[0] = attribute(element, "music")?;
     for (n, slot) in row.iter_mut().enumerate().skip(1) {
-        *slot = attribute(element, &format!("user{n}"))?;
+        // HD stops at `user12`; a group it never names plays at unity.
+        *slot = match attribute(element, &format!("user{n}")) {
+            Some(value) => value,
+            None if n > 12 => 1.0,
+            None => return None,
+        };
     }
     Some(row)
 }
@@ -224,6 +290,27 @@ pub struct Hd {
     /// The layout child the title reads, or `None` where it has no rear low-pass.
     pub(super) rear_layout: Option<&'static str>,
     pub(super) circuit_low_pass_off: bool,
+    /// The critical-energy alarm, held from tick to tick.
+    pub(super) alarm: Alarm,
+}
+
+/// Whether the alarm is running, and whether it took the mix to the critical row when it
+/// started ([`oag_title::group_volume::CriticalEnergy`]).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Alarm {
+    running: bool,
+    pub(crate) critical: bool,
+}
+
+impl Alarm {
+    pub(crate) fn update(&mut self, energy: f32, band: oag_title::group_volume::CriticalEnergy) {
+        if energy >= band.below {
+            *self = Self::default();
+        } else if !self.running {
+            self.running = true;
+            self.critical = energy >= band.from;
+        }
+    }
 }
 
 impl Default for Hd {
@@ -235,6 +322,7 @@ impl Default for Hd {
             rear: Rear::default(),
             rear_layout: None,
             circuit_low_pass_off: false,
+            alarm: Alarm::default(),
         }
     }
 }
@@ -260,11 +348,17 @@ impl Live {
         }
     }
 
-    /// Changes the active state. A state with no authored row keeps the last.
+    /// Changes the active state. A state with no authored row keeps the last. 2048 drops
+    /// every live group to zero on entering `PreRace` (`FUN_8126507c`, state 1).
     pub fn set_state(&mut self, state: State) {
-        if self.maps.row(state).is_some() {
-            self.state = state;
+        if self.maps.row(state).is_none() {
+            return;
         }
+        if self.maps.law == Law::Linear && state == State::PreRace && self.state != state {
+            self.values = [0.0; GROUPS + 1];
+            self.settled = true;
+        }
+        self.state = state;
     }
 
     /// Moves the live array one 60 Hz tick toward the active row. The first
@@ -278,10 +372,22 @@ impl Live {
             self.settled = true;
             return;
         }
-        let k = 1.0 - (1.0 - SMOOTHING).powf(FRAMES_PER_TICK);
+        let k = match self.maps.law {
+            Law::Hd => 1.0 - (1.0 - SMOOTHING).powf(FRAMES_PER_TICK),
+            Law::Linear => {
+                let speed = self.maps.speeds[self.state.index()].clamp(1e-5, 1.0);
+                1.0 - (1.0 - speed).powf(VITA_UPDATES_PER_TICK)
+            }
+        };
         for (value, goal) in self.values.iter_mut().zip(target) {
             *value += (goal - *value) * k;
         }
+    }
+
+    /// The law the rows play under.
+    #[must_use]
+    pub fn law(&self) -> Law {
+        self.maps.law()
     }
 
     /// The live value of a group: `0` is music, `1..=12` the user groups.
@@ -290,7 +396,6 @@ impl Live {
         self.values.get(n).copied().unwrap_or(0.0)
     }
 
-    /// Puts every bus on the live array: music linear, each group squared.
     /// Puts every bus on the live array: music linear, each group squared.
     ///
     /// `music_slider` and `sfx_slider` are the HD sliders in `0..=1`; the caller
@@ -302,11 +407,27 @@ impl Live {
     /// first boot's scan had `K = 0.6377 = (0.8 * 1.0)^2`, but which cue sits in
     /// which group is not traced.
     pub fn apply(&self, mixer: &mut Mixer, music_slider: f32, sfx_slider: f32, speech: f32) {
+        mixer.set_volume_group_routing(false);
         mixer.set_bus_gain(Bus::Music, music_gain(music_slider, self.group(0)));
         mixer.set_bus_gain(Bus::Sfx, sfx_gain(sfx_slider, 1.0));
         mixer.set_bus_gain(Bus::Speech, speech * sfx_gain(sfx_slider, 1.0));
         for n in 1..=GROUPS {
             mixer.set_bus_gain(Bus::Group(n as u8), sfx_gain(sfx_slider, self.group(n)));
+        }
+    }
+
+    /// 2048's chain: each bus is its slider times the live group, `userN` under the speech
+    /// slider for the two voice groups (`user1`, `user13`; chosen, not measured, the
+    /// original has one effects slider). `effects` and `speech` already carry the race's
+    /// fade.
+    pub fn apply_linear(&self, mixer: &mut Mixer, music: f32, effects: f32, speech: f32) {
+        mixer.set_volume_group_routing(true);
+        mixer.set_bus_gain(Bus::Music, music_gain(music, self.group(0)));
+        mixer.set_bus_gain(Bus::Sfx, effects);
+        mixer.set_bus_gain(Bus::Speech, speech);
+        for n in 1..=GROUPS {
+            let slider = if matches!(n, 1 | 13) { speech } else { effects };
+            mixer.set_bus_gain(Bus::Group(n as u8), slider * self.group(n));
         }
     }
 }
@@ -319,6 +440,12 @@ impl Audio {
     /// race's own tick takes over. A no-op where no mix was read.
     pub fn enter_race_mix(&mut self) {
         self.hd.state = State::PreRace;
+    }
+
+    /// The state the mix is chasing.
+    #[must_use]
+    pub fn mix_state(&self) -> State {
+        self.hd.state
     }
 
     /// Installs HD's mix, read off the frame thread by [`read_maps`]. The
@@ -375,16 +502,24 @@ impl Audio {
         live.set_state(state);
         live.tick();
         let live = live.clone();
-        self.output.with_mixer(|mixer| {
-            live.apply(mixer, music * SLIDER_DEFAULT, sfx * SLIDER_DEFAULT, speech)
+        let (effects, voice) = (
+            self.sfx_fade.bus_gain(sfx),
+            self.sfx_fade.speech_bus_gain(sfx, speech),
+        );
+        self.output.with_mixer(|mixer| match live.maps.law {
+            Law::Hd => live.apply(mixer, music * SLIDER_DEFAULT, sfx * SLIDER_DEFAULT, speech),
+            Law::Linear => live.apply_linear(mixer, music, effects, voice),
         });
     }
 }
 
-/// Reads HD's mix tables off `source`, or `None` where it has none. Opens the
+/// Reads the title's mix tables off `source`, or `None` where it has none. Opens the
 /// source, so it runs on the menu-music worker, never on the frame thread.
 pub(crate) fn read_maps(library: &dyn Library, source: &str) -> Option<Maps> {
-    let _work = crate::probe::work("HD's mix tables");
+    let _work = crate::probe::work("the authored mix tables");
     let mut opened = library.open(source)?;
-    Maps::load(&mut opened.archives)
+    match opened.title.race.sounds.group_mix {
+        Some(mix) => Maps::load_linear(&mut opened.archives, mix.config),
+        None => Maps::load(&mut opened.archives),
+    }
 }

@@ -61,12 +61,44 @@ Evidence and scores: `docs/rendering/stereo.md`; names:
 
 Still unread (measure; recipes in `docs/rendering/stereo.md`):
 
-- Which passes are shared and which per eye: shadow map, planar water
-  reflection, probe blend, bloom and post. 02.00 `0x00325430` (called per eye
-  from `FUN_000115b0`) and any reader of `Render_GetEyeIndex` (`0x003de290`).
+- **For 5e: measured 2026-12-22** (`docs/rendering/stereo.md`, "Which passes run
+  per eye"): the original shares no render pass between the eyes (92). Ship depth,
+  sun occlusion and card targets are redrawn with identical matrices, so sharing
+  them is an optimisation of ours, not the original's. Its 320x180 bloom history
+  blends the other eye's previous picture in 3D (88). Unread: whether the hull
+  probe SPU job (`0x003c4a70`) runs per frame or per eye.
+- **For the sights and backdrop wire lane: measured 2026-12-22**
+  (`docs/rendering/stereo.md`, "Sights, the race camera and the backdrop, read
+  live"; frames and poses in `data/reference/hd-stereo/`). Ready to wire:
+  project the Missile and Leach sights with each eye's own race matrix (A 0.12,
+  B 0.040625), so they sit at the target's depth (92), with the flat HUD staying
+  at zero; give the menu backdrop A 0.01, B (65/900) x 0.2 (92, about 18.5 px at
+  1280 wide). Pose ours from `grid-0000.json`'s `render_mono` (Vineta K, Feisar).
 - 02.51's mode-0 camera (`FUN_000f5d54`) is unidentified; wiring needs only
   modes 2 (race) and 1 (front end).
 - Omega imports `libSceHmd`; its VR path is not traced (callers of `sceHmd*`).
+
+## Decided: 3D forces SCENERY SORT to `depth` on Pulse and Pure (2026-12-22)
+
+While stereo 3D is on, Pulse (PSP and PS2) and Pure draw with `ScenerySort::Depth`, whatever
+the player's `scenery_sort` says. It lands with the lane that gives these titles an eye law;
+until then they draw mono and nothing applies it. HD, Omega and 2048 are not affected: they keep
+their own order and offer no choice (`docs/rendering/draw-order.md`, "SCENERY SORT").
+
+Likely reason, not measured: `original` orders whole tree meshes by one key each, so a farther
+tree can be drawn over a nearer one, which contradicts the depth the two eyes show.
+
+What that lane has to do:
+
+- Force the value where it is applied (`session/draw.rs`, the two `set_scenery_sort` calls, and
+  `race_capture.rs`), not in the saved setting: 3D off gives the player's own choice back.
+- A race that starts under `original` leaves the foliage pipelines unbuilt
+  (`foliage_later`, `session/foliage.rs`). A race that starts in 3D builds them at load, and
+  switching 3D on in the pause menu starts the same build the SCENERY SORT row starts.
+- Show the SCENERY SORT row as `depth` and greyed while 3D is on, with a reason.
+- Test per title (Pulse PSP, Pulse PS2, Pure): 3D on with the setting at `original` writes
+  foliage depth in both eyes; 3D off does not. On PS2 the picture moves little, because its trees
+  already write depth and only its few list-B meshes change.
 
 ## Open
 

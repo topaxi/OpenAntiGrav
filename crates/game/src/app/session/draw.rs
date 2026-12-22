@@ -914,6 +914,18 @@ impl Session {
         // this target already did, above - **except the menus**, which draw
         // here instead. See the block below.
         self.phases.mark(super::phases::Phase::Scene);
+        if let Some(cover) = &mut self.cover {
+            let (renderer, list) = cover.drawn(rect);
+            let (device, queue) = (&self.gpu.device, &self.gpu.queue);
+            renderer.overlay(
+                device,
+                queue,
+                &mut encoder,
+                self.framebuffer.output(),
+                &list,
+                rect,
+            );
+        }
         // The average of a finished photo mode shot goes in under the HUD (`photo_hud`).
         self.photo_encode_average(&mut encoder);
         // Once per eye of a stereo frame, so both carry the same HUD and menus.

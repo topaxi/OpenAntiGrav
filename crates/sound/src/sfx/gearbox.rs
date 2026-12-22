@@ -816,10 +816,13 @@ impl Craft {
             (factor, Some(p.pan), p.front)
         });
         let heard = place.range.is_none() || distance > 0.0;
-        // The cue's own level, the engine's scale against this port's other
-        // cues, and the original's per-craft factor: chosen, not measured, for
-        // these voices.
-        let level = ENGINE_BUS_RATIO * distance;
+        // The cue's own level and the original's per-craft factor: chosen, not
+        // measured, for these voices. Where no authored group scales them,
+        // the engine's scale against this port's other cues stands in.
+        let level = match place.bus {
+            Bus::Group(_) => distance,
+            _ => ENGINE_BUS_RATIO * distance,
+        };
         if let Some(pair) = zone {
             self.machine.voice_step(inputs.lean.abs());
             let phase = match (inputs.finished, inputs.racing) {

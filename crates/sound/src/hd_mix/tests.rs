@@ -120,3 +120,25 @@ fn the_rear_low_pass_reaches_the_mixer_only_for_a_title_that_names_it() {
     audio.set_rear_occlusion_layout(None);
     assert_eq!(mixer_law(&audio), None);
 }
+
+#[test]
+fn the_alarm_takes_the_critical_row_only_when_it_starts_inside_the_band_and_holds_it() {
+    let band = oag_title::group_volume::CriticalEnergy {
+        from: 10.0,
+        below: 20.0,
+    };
+    let after = |energies: &[f32]| {
+        let mut alarm = Alarm::default();
+        for &energy in energies {
+            alarm.update(energy, band);
+        }
+        alarm.critical
+    };
+    assert!(!after(&[20.0]));
+    assert!(after(&[19.9]));
+    assert!(after(&[10.0]));
+    assert!(!after(&[9.9]), "it starts below the band and takes no row");
+    assert!(!after(&[9.9, 15.0]), "the alarm is already running");
+    assert!(after(&[15.0, 5.0]), "and holds the row once taken");
+    assert!(!after(&[15.0, 20.0]));
+}

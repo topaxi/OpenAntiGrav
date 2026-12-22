@@ -93,9 +93,15 @@ pub struct Banks {
     pub(super) gearbox: Arc<super::gearbox::Set>,
     /// 2048's air-brake cues; empty elsewhere. See [`super::flaps`].
     pub(super) flaps: Arc<super::flaps::Set>,
-    /// HD's authored group volumes, read with the engine tables and gated the
-    /// same way. See [`crate::hd_mix`].
+    /// The authored group volumes: 2048's from [`oag_title::SoundBanks::group_mix`], HD's
+    /// read with the engine tables and gated the same way. See [`crate::hd_mix`].
     pub(super) mix: Option<Arc<crate::hd_mix::Maps>>,
+    /// Whether this is a Zone race, and whether it is one of the title's own events:
+    /// what picks 2048's mix row.
+    pub(super) zone: bool,
+    pub(super) event: bool,
+    /// [`oag_title::GroupMix::critical`].
+    pub(super) critical: Option<oag_title::group_volume::CriticalEnergy>,
     /// The sounds the race's mods ship, loaded by the race (`oag_raceplay::extension_sounds`).
     pub mod_sounds: super::ModSounds,
     /// The title's Zone speed-class zones ([`oag_title::Crossfade::zone_gear_up`]).
@@ -173,6 +179,12 @@ impl Banks {
         );
         loaded.leach_attach = banks.leach_attach;
         loaded.zone_gear_up = banks.crossfade.map_or(&[], |c| c.zone_gear_up);
+        loaded.zone = zone;
+        loaded.critical = banks.group_mix.map(|mix| mix.critical);
+        loaded.mix = banks
+            .group_mix
+            .and_then(|mix| crate::hd_mix::Maps::load_linear(archives, mix.config))
+            .map(Arc::new);
         loaded
     }
 
@@ -358,6 +370,7 @@ impl Banks {
         let Some(staged) = self.event_start.take() else {
             return false;
         };
+        self.event = true;
         for cue in [Cue::Ready, Cue::Go, Cue::StartBeat] {
             self.sounds.remove(&cue);
             self.timelines.remove(&cue);
@@ -675,7 +688,7 @@ impl Banks {
         self.flaps = Arc::new(flaps);
         // Only where tables loaded: the mix is HD's, and a title that reads no
         // `.xfx` keeps its own buses.
-        if !self.xfade.is_empty() {
+        if !self.xfade.is_empty() && self.mix.is_none() {
             self.mix = crate::hd_mix::Maps::load(archives).map(Arc::new);
         }
     }
@@ -701,7 +714,7 @@ impl Banks {
     }
 
     /// The authored volume group `n` as a bus, when the title has an authored
-    /// mix (HD); `None` leaves a cue on the bus it always had.
+    /// mix (HD, 2048); `None` leaves a cue on the bus it always had.
     #[must_use]
     pub fn group_bus(&self, n: u8) -> Option<oag_audio::Bus> {
         self.mix.as_ref().map(|_| oag_audio::Bus::Group(n))
@@ -1297,7 +1310,9 @@ fn load_cue_record_with(
                 // Each waveform at the rate its descriptor keys it on with:
                 // `Sound::pitch` is the `sceSasSetPitch` word for an unmodulated
                 // play (`oag_formats::sblk::pitch`).
-                Sound::shared(pcm, 1, sound.sample_rate())?.with_pan_volume_gain(pan_volume_gain),
+                Sound::shared(pcm, 1, sound.sample_rate())?
+                    .with_pan_volume_gain(pan_volume_gain)
+                    .with_volume_group(record.group),
             ),
             sound.is_looping(),
         ));

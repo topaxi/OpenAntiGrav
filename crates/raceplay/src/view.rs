@@ -272,6 +272,9 @@ pub struct RaceView {
     /// HD's absorb shell fade per craft, `craft+0x7a50..+0x7a5c` - see
     /// `oag_fx::absorb_shell`.
     pub(super) absorb_shell: [oag_fx::absorb_shell::AbsorbShell; MAX_SHIPS],
+    /// The tick of each craft's last Zone Battle ABSORB that [`RaceView::play_zone_absorbs`] has
+    /// played.
+    pub(super) zone_absorbs_seen: [Option<u64>; MAX_SHIPS],
     /// Origin-to-nozzle distance per craft, world units - the trail-hit reach.
     pub(super) hull_reach: [f32; MAX_SHIPS],
     /// `--trail-sparks`: see [`crate::RaceView::force_trail_sparks`].

@@ -629,7 +629,6 @@ pub const ZONE_CLASS_ANNOUNCER: &oag_title::ZoneClassAnnouncer = &oag_title::Zon
 };
 
 /// Where each race cue lives, and the one title where two of them move.
-///
 /// Measured off the disc rather than assumed from Pulse: the seven PSARCs hold 18 distinct `.bnk`
 /// names and **`hud.bnk` is not among them**. `SPEEDUPPAD` is in `weapons.bnk`, the ship bank `shiphd.bnk`.
 ///
@@ -648,6 +647,7 @@ pub const ZONE_CLASS_ANNOUNCER: &oag_title::ZoneClassAnnouncer = &oag_title::Zon
 /// and the loader reports the miss. See `docs/formats/psp-audio.md`.
 pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     // HD's hardware gain is `K * cue^2 * waveform^2` (`oag_sound::hd_mix::PSP_UNITY`).
+    group_mix: None,
     cue_level_law: oag_title::pre_race::Sourced::measured(
         oag_title::group_volume::GroupVolumeLaw::Squared,
     ),

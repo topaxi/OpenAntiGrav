@@ -31,8 +31,8 @@ defines it, so `AudioConfig_Load` leaves the slot empty and `0x81265344` does no
 
 What the file does author is one set of **group volumes per game state** (`ParameterMaps`,
 `ParameterMapRaceNormalZone` among them: engine group `user7` 0.42, environment `user8` 0.3, speech
-groups 1.0). This port applies no 2048 map (only HD's), so its 2048 engine sits at full group level
-under the voice lines. Which group each 2048 speech bank plays in is not read.
+groups 1.0). This port applies them, each sound in its bank record's own group
+([group-volumes.md](group-volumes.md)).
 
 ## What the port does
 

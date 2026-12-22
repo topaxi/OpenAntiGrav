@@ -420,3 +420,34 @@ fn the_square_hint_follows_the_focused_card() {
     press(&mut launcher, Button::Right);
     assert!(!presses(&launcher).contains(&Press::Button(Button::Square)));
 }
+
+/// The route look clicks by its own layout, and its clock restarts on a new focus or variant.
+#[test]
+fn the_route_takes_clicks_by_its_own_layout_and_restarts_its_clock() {
+    let mut launcher = chooser(library(), &[]).with_route(true);
+    read_art(&mut launcher);
+    let layout = |launcher: &Launcher| launcher.route_screen().expect("the route draws").1;
+    let seconds = |launcher: &Launcher| launcher.route_screen().unwrap().0.seconds;
+    for _ in 0..40 {
+        press(&mut launcher, Button::Circle);
+    }
+    assert!(seconds(&launcher) >= 0.5);
+
+    let rect = layout(&launcher).cards[0].rect;
+    hover(&mut launcher, centre(rect));
+    assert_eq!(launcher.focused_card(), 0);
+    assert!(seconds(&launcher) < 0.1);
+
+    // The layout follows the focus.
+    let cycle = layout(&launcher).cards[1]
+        .cycle
+        .expect("Pulse has two pressings");
+    assert_eq!(click(&mut launcher, centre(cycle)), None);
+    assert_eq!(launcher.route_screen().unwrap().0.cards[1].variant, 1);
+    assert_eq!(launcher.focused_card(), 1);
+    let rect = layout(&launcher).cards[1].rect;
+    assert_eq!(
+        click(&mut launcher, centre(rect)).as_deref(),
+        Some("data/images/usa.chd")
+    );
+}
