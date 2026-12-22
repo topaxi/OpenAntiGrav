@@ -64,12 +64,12 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     look_back_hides_hud: oag_title::pre_race::Sourced::measured(false),
     look_back_rig: oag_title::look_back::LookBackRig::HD_FAMILY,
     hud_waits_for_go: oag_title::pre_race::Sourced::measured(&["zone"]),
-    // Read in the craft update and measured on three RPCS3 boots (2026-10-08): the hover target is
-    // clamped low through the flyby and countdown and released after the green light. See
-    // `docs/ghidra/functions/ps3-hdfury-eu/hover-target.md`.
+    // The hover target is clamped low through the flyby and countdown and released after the green
+    // light: `docs/ghidra/functions/ps3-hdfury-eu/hover-target.md`.
     launch_hover: Some(&LAUNCH_HOVER),
     hover_rig: Some(&HOVER_RIG),
     zone_hover_rig: Some(&ZONE_HOVER_RIG),
+    later_collider_wins_tie: oag_title::pre_race::Sourced::measured(true),
     zone_handling: Some(&ZONE_HANDLING),
     craft_laws: Some(&CRAFT_LAWS),
     hull_shake: Some(oag_title::pre_race::Sourced::measured(

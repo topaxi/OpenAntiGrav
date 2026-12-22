@@ -315,6 +315,10 @@ pub struct RaceDefaults {
     /// `None` where the title's Zone hover was not read. Pulse's
     /// `Ship_UpdateHover` picks `Ship_HoverFourCorner` on game mode 6.
     pub zone_hover_rig: Option<&'static crate::hover_rig::HoverRig>,
+    /// Whether a ray that hits two of a track's colliders at the same distance reports the one
+    /// later in the file (`oag_physics::collide::Tie`): what a craft on a magstrip with a floor
+    /// under it stands on (`docs/formats/collision.md`, "A floor under a magstrip").
+    pub later_collider_wins_tie: crate::pre_race::Sourced<bool>,
     /// The handling file a Zone race reads in place of the team's, or `None` where
     /// the race flies the team's own class (Pulse, read; the rest, unread):
     /// [`crate::zone_handling::ZoneHandling`].
