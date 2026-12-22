@@ -872,6 +872,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
             craft_title,
             track: &track,
             vex_geometry,
+            mode: options.mode,
         },
         &mut effects,
         &mut report,

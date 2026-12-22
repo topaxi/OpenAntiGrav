@@ -839,16 +839,11 @@ fn an_omega_wall_death_plays_the_discs_spark() {
             "WO_DAMAGE_CRITICAL",
             "WO_DAMAGE_MODERATE",
             "WO_MINE_EXPLO",
-            "WO_PLASMA_HEAD",
-            "WO_PLASMA_LIGHTNING_COLLAPSE",
-            "WO_PLASMA_LIGHTNING_EXPAND",
-            "WO_QUAKE",
             "WO_QUAKE_DETONATOR",
             "WO_ROCKET_EXPLO_TRACK",
             "WO_ROCKET_FLARE",
             "WO_SHIP_COLL_SPARK_DAMAGE",
             "WO_SHIP_COLL_SPARK_NODAMAGE",
-            "WO_SHIP_SPARK_DAMAGE_LEACHBEAM",
             "WO_WEAPON_ABSORB",
         ],
     );
@@ -1160,4 +1155,58 @@ fn an_omega_emp_cleared_mine_and_bomb_explode() {
         return;
     };
     check_an_emp_cleared_mine_and_bomb_explode(&path, None);
+}
+
+/// **Every picture fits the sprite sheet, and a race loads only what its mode can fire.** Omega's
+/// pictures are the largest of any title: with every trigger loaded at once, the ship explosion,
+/// the death plume and the beam's lose theirs and draw the procedural stand-in.
+#[test]
+#[ignore = "needs data/images/omega-ps4-eu.pkg"]
+fn an_omega_race_places_every_sprite_and_skips_what_its_mode_never_fires() {
+    let Some(path) = oag_testdata::image("data/images/omega-ps4-eu.pkg") else {
+        return;
+    };
+    for mode in [Mode::SingleRace, Mode::Detonator] {
+        for track in [None, Some(r"Data\Environments2048\tower\track.vex")] {
+            let loaded = crate::load(&crate::Options {
+                source: path.display().to_string(),
+                class: "VENOM".to_string(),
+                mode,
+                track: track.map(str::to_string),
+                no_effects: true,
+                ..crate::Options::default()
+            })
+            .expect("loading an Omega race");
+            let unplaced: Vec<_> = loaded
+                .report
+                .iter()
+                .filter(|line| line.contains("did not fit the sprite sheet"))
+                .collect();
+            assert!(unplaced.is_empty(), "{mode:?} {track:?}: {unplaced:?}");
+            let race = Race::start(loaded.setup, loaded.view, loaded.modules);
+            let has = |trigger| race.view.handles.get(trigger).is_some();
+            let detonator = mode == Mode::Detonator;
+            assert_eq!(has(Trigger::DetonatorMineExplo), detonator, "{mode:?}");
+            assert_eq!(has(Trigger::LeachbeamLaunch), !detonator, "{mode:?}");
+            assert!(
+                has(Trigger::WreckPlume),
+                "{mode:?}: a craft can be destroyed"
+            );
+            if !detonator && track.is_none() {
+                let drawn = super::lineage_bars::check_the_listed_streaks_draw_the_discs_bars(
+                    &race,
+                    oag_omega::TITLE,
+                );
+                for pickup in [
+                    "WO_PLASMA_HEAD",
+                    "WO_PLASMA_LIGHTNING_COLLAPSE",
+                    "WO_PLASMA_LIGHTNING_EXPAND",
+                    "WO_QUAKE",
+                    "WO_SHIP_SPARK_DAMAGE_LEACHBEAM",
+                ] {
+                    assert!(drawn.contains(pickup), "{pickup} draws as bars");
+                }
+            }
+        }
+    }
 }

@@ -14,6 +14,7 @@ pub(super) struct Sources<'a> {
     pub craft_title: &'static oag_title::Title,
     pub track: &'a str,
     pub vex_geometry: bool,
+    pub mode: Mode,
 }
 
 pub(super) fn load(sources: Sources<'_>, effects: &mut psys::Library, report: &mut Vec<String>) {
@@ -24,10 +25,17 @@ pub(super) fn load(sources: Sources<'_>, effects: &mut psys::Library, report: &m
         craft_title,
         track,
         vex_geometry,
+        mode,
     } = sources;
     let platform = archives.layout.platform;
     let craft_platform = craft_of(craft, archives).layout.platform;
-    let thrown = craft_title.effects.triggered_names_on(craft_platform);
+    // Only what the mode can fire: the sprite sheet does not hold every effect's pictures at once.
+    let thrown = craft_title
+        .effects
+        .triggered_names_where(craft_platform, |trigger| match mode {
+            Mode::Detonator => !trigger.is_pickup_only(),
+            _ => !trigger.is_detonator_only(),
+        });
     // A name the craft's table already threw is the circuit's too: one effect per name.
     let placed: Vec<&'static str> = title
         .effects
