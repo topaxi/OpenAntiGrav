@@ -103,7 +103,10 @@ fn drive(source: &Path, label: &str, script: &str) -> toml::Table {
     let log = String::from_utf8_lossy(&output.stderr);
     let banked = log.find("xp: Bridge Speed Lap - Flash").expect("XP banked");
     let pages = log.find("race finished").expect("the end pages");
-    assert!(banked < pages, "the pages were built before the XP was banked");
+    assert!(
+        banked < pages,
+        "the pages were built before the XP was banked"
+    );
     let records =
         std::fs::read_to_string(dir.join("config/oag/records.toml")).expect("the records");
     toml::from_str(&records).expect("the records are TOML")

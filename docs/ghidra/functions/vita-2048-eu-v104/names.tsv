@@ -830,3 +830,7 @@
 0x812c0c8a	function	GameModeSpeedLap_UpdateFinished	80	race-voices.md
 0x812bbc5c	function	GameModeRace_UpdateFinished	78	race-voices.md
 0x810cdf7c	function	RaceResults_OnEnter	75	race-voices.md
+0x812c05d8	function	GameModeSpeedLap_Update	80	speed-lap-end.md
+0x812c0a6e	function	GameModeSpeedLap_UpdateRacing	80	speed-lap-end.md
+0x812c03fc	function	GameModeSpeedLap_CommitBestLap	75	speed-lap-end.md
+0x81174766	function	RaceManager_EndRace	75	speed-lap-end.md
