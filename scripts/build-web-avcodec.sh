@@ -109,7 +109,7 @@ build_ffmpeg() { # source dist
   while IFS= read -r object; do
     for ext in c S asm; do
       local file=$1/${object%.o}.$ext
-      if [[ -f $file ]] && head -c 4000 "$file" | grep -q "GNU General Public"; then
+      if [[ -f $file ]] && head -c 4000 "$file" | grep "GNU General Public" >/dev/null; then
         echo "$file is compiled into FFmpeg and its header says GPL" >&2
         exit 1
       fi

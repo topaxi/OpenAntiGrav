@@ -41,7 +41,7 @@ alive() {
 }
 
 has_arg() {
-  tr '\0' '\n' <"/proc/$1/cmdline" 2>/dev/null | grep -qxF -- "$2"
+  tr '\0' '\n' <"/proc/$1/cmdline" 2>/dev/null | grep -xF -- "$2" >/dev/null
 }
 
 # True while pid $2 is still the process this lane recorded as $1.
