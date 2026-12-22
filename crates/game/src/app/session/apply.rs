@@ -1075,6 +1075,7 @@ impl Session {
             "race.variant" => {
                 self.settings.race.variant = text;
                 self.settings.race.variant_chosen |= self.has_fresh_variant();
+                self.resupply_ai_rows();
             }
             "race.kill_target" => self.settings.race.kill_target = text,
             "race.score_target" => self.settings.race.score_target = text,

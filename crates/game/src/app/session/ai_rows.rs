@@ -35,6 +35,25 @@ impl Session {
             && crate::ai_choice::racebox_ours(self.ai_choice, &self.settings.ai.driver)
     }
 
+    /// The team a Racebox launch would fly, which the stored one is not on a fresh profile or
+    /// after another title: the launch falls back to this source's own craft.
+    fn racebox_team(&self) -> String {
+        let (Some(shell), Some(options)) = (&self.shell, &self.race_options) else {
+            return self.settings.race.team.clone();
+        };
+        let mut options = options.clone();
+        // Warned about by the launch itself, not by every redraw of the page.
+        let _ = super::menus::team::apply_race_team(
+            shell.title,
+            &shell.teams,
+            &self.settings.race,
+            &mut options,
+        );
+        options
+            .team
+            .unwrap_or_else(|| shell.title.race.team.to_string())
+    }
+
     /// The AI DRIVER and AI PROTOTYPES rows' values: none where a row would have no effect,
     /// which leaves it out of the page.
     fn ai_row_choices(&self) -> [(menu::ValueSource, Vec<menu::Choice>); 2] {
@@ -49,7 +68,7 @@ impl Session {
         let prototypes = match &self.shell {
             Some(shell) if !drivers.is_empty() => crate::ai_choice::prototype_choices(
                 shell.title,
-                &self.settings.race.team,
+                &self.racebox_team(),
                 self.race_mode(),
                 self.racebox_flies_ours(),
             ),

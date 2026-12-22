@@ -610,15 +610,30 @@ fn a_racebox_race_fields_a_prototype_only_under_our_driver() {
                  until stage=menu within 600; ticks 30; expect page=race
                  set race.mode=single_race
                  set ai.driver={driver}
-                 set race.team=Feisar2048\3
+                 {row}
                  select launch_race; press cross
-                 until stage=race within 6000"#
+                 until stage=race within 6000
+                 {restart}
+                 until stage=race within 6000; ticks 60"#,
+                restart = from_pause("pause_restart"),
+                // No team is set: a fresh profile's stored team is not a 2048 craft, and the
+                // row has to judge the craft the launch falls back to.
+                row = if driver == "openantigrav" {
+                    r#"expect rows="AI PROTOTYPES""#
+                } else {
+                    r#"expect rows!="AI PROTOTYPES""#
+                },
             ),
         )
     };
     let ours = race("openantigrav");
     assert!(ours.contains("prototype ("), "{ours}");
-    assert!(ours.contains("this project's driver flies"), "{ours}");
+    // The second is the race restarted from the pause menu.
+    assert_eq!(
+        ours.matches("this project's driver flies").count(),
+        2,
+        "{ours}"
+    );
     let original = race("original");
     assert!(!original.contains("prototype ("), "{original}");
     assert!(original.contains("the original driver flies"), "{original}");
