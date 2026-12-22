@@ -20,13 +20,19 @@ pub(super) const CUT: u8 = 2;
 /// the verdict's): they wait their turn.
 pub(super) const WAITS: u8 = 1;
 
+/// The priority `RACE_Perfect_lap` is posted at: it waits, for the shorter of the two lives.
+pub(super) const WAITS_BRIEFLY: u8 = 0;
+
 /// The priority `cue` is posted at, `None` where it is no line of the manager's.
 pub(super) fn priority_of(cue: Cue) -> Option<u8> {
     match cue {
         Cue::Ready | Cue::Go => Some(CUT),
-        Cue::PickupVoice(_) | Cue::PassVoice | Cue::ElitePassVoice | Cue::RaceVoice(_) => {
-            Some(WAITS)
-        }
+        Cue::PickupVoice(_)
+        | Cue::PassVoice
+        | Cue::ElitePassVoice
+        | Cue::NewLapRecord
+        | Cue::RaceVoice(_) => Some(WAITS),
+        Cue::PerfectLap => Some(WAITS_BRIEFLY),
         _ => None,
     }
 }

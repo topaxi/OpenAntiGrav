@@ -157,3 +157,12 @@ fn the_race_frame_holds_an_announcer_line_behind_the_playing_one() {
     let queued = sounding(Some(TTL));
     assert_eq!(sounding(None), queued + 2, "a line started over another");
 }
+
+/// `Hud_UpdateMessages` posts the perfect-lap line at 0 and the record line at 1.
+#[test]
+fn the_lap_lines_are_posted_at_the_originals_priorities() {
+    use crate::sfx::Cue;
+
+    assert_eq!(priority_of(Cue::PerfectLap), Some(0));
+    assert_eq!(priority_of(Cue::NewLapRecord), Some(1));
+}
