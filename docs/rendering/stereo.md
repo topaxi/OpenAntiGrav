@@ -851,5 +851,6 @@ exposure, so it does not show 2048's fault. In the window Omega's are equal, rac
 and ship select, and under FSR 3 and FSR 1 at one dynamic-resolution extent
 (`drive_ground_truth::stereo_modern`, `stereo_drs`). At 100 the race and the Omega front end
 differ and the HUD stays in place. Looked at by eye: Omega's HD, Fury, 2048 and Zone circuits
-and 2048's native and Zone circuits, the Missile ring at its target's depth, FSR 3 side by side. Mono pictures and `final_state_hash` at
+and 2048's native and Zone circuits, the Missile ring at its target's depth, FSR 3 side by side, and top-bottom and frame-packed.
+Water and track glass were in none of those frames: not looked at. Mono pictures and `final_state_hash` at
 tick 400 equal main's on 2048, Omega and HD.
