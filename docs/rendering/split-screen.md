@@ -1836,7 +1836,8 @@ them. The race build gives slot `i + 1` its seat's team and paint
 opponent that would have flown the same team onto a team a person left, so the opponents
 keep every other team once; two people may take the same team (**chosen**). A seat's
 handling is its team's own (`opponent_handling[slot]`), not slot 0's. `--seat-team
-TEAM[:SKIN]` (repeatable) is the headless way to set them.
+TEAM[@LIVERY][:SKIN]` (repeatable) is the headless way to set them; `@LIVERY` is HD's and
+Omega's skin folder (`docs/formats/race-setup.md`, "HD-era model unlocks").
 
 Verified live on PS2 and PSP Pulse EU in an Xvfb with two virtual pads
 (`scripts/uinput-pads.py`): each pad moved only its own list, a confirm held and a held

@@ -476,7 +476,8 @@ fn pick_for(
     race: &crate::settings::Race,
 ) -> oag_raceplay::SeatPick {
     let mut options = oag_raceplay::Options::default();
-    for warning in crate::app::session::menus::team::apply_race_team(title, teams, race, &mut options)
+    for warning in
+        crate::app::session::menus::team::apply_race_team(title, teams, race, &mut options)
     {
         log::warn!("{warning}");
     }

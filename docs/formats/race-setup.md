@@ -753,16 +753,24 @@ padlock. A model is stored as its variant id: the directory suffix (`""`, `_c1`,
 directory's own model, the suffix and its `texturelocation` after an `@` (`"@livery2"`,
 `"_c1@livery4"`) for another livery there (`oag_title::race::split_livery`). The race reads every
 texture the hull names in the directory's own folder from the picked one (`oag_livery::LiveryFolder`,
-the Zone livery's path substitution), for the player's craft; opponents flying the player's variant
-keep the directory's livery (**chosen**). The Ship Select preview hull wears it too. A texture the
+the Zone livery's path substitution), for the player's craft and each split-screen seat's
+(`oag_raceplay::SeatPick::livery`); opponents flying the player's variant keep the directory's
+livery (**chosen**). The Ship Select preview hull wears it too. A texture the
 picked folder lacks draws untextured and the loader says so (none is missing on either disc).
-`--livery <folder>` names one for `--race`. `--unlock-all` opens every model.
+`--livery <folder>` names one for `--race`, `--seat-team <team>@<folder>` for a seat. `--unlock-all`
+opens every model.
+
+A seat's craft is loaded once per distinct team and paint: seats that picked the same livery as an
+earlier slot share its hull. A second livery of a team is a second hull, 5 texture slots, 3.5 MB of
+CPU texels on HD and 180 MB on Omega (measured 2026-12-22,
+`hd_split_screen_seats_each_race_their_own_livery` and its Omega twin), the same load another
+team's seat costs. Omega takes the same path as HD (**ported**). 2048 and Pulse have no livery
+folder in a variant id, so their seats are unchanged (**checked, differs**). The `--menu-page` RACE
+still needs no cut: HD and Omega pick on Ship Select, so their RACE page has no VARIANT row.
 
 **What is read off the data, not the code** (the evaluator is not found): medal counts are golds over
 the grids whose `Campaign` matches (87 and 80 are those campaigns' cell counts), loyalty is the named
-team's own total, `grid` is Pulse's `Unlock_GridPointsMet`. **Open:** split-screen seats past the first
-race their model's directory in its own livery (`SeatPick` carries no livery); the `--menu-page` RACE
-page still's VARIANT row is the uncut variant table (no grids are read for it).
+team's own total, `grid` is Pulse's `Unlock_GridPointsMet`.
 
 ## The Race Campaign: the disc's own campaign grid, shape yes, content no
 

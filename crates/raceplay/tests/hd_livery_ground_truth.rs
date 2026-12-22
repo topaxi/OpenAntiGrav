@@ -504,7 +504,10 @@ fn seats_race_their_liveries(
     );
     let slots: Vec<Vec<u64>> = same.liveries.iter().take(4).map(paint).collect();
     assert!(slots[0] != slots[1], "two skins of one team");
-    assert!(slots[0] != slots[2] && slots[1] != slots[2], "a default seat");
+    assert!(
+        slots[0] != slots[2] && slots[1] != slots[2],
+        "a default seat"
+    );
     assert!(slots[0] == alone("Feisar", Some("livery2")), "slot 0");
     assert!(slots[1] == alone("Feisar", Some("livery3")), "slot 1");
     assert!(slots[2] == alone("Feisar", None), "slot 2");
@@ -535,7 +538,10 @@ fn seats_race_their_liveries(
     assert!(paint(&two.liveries[0]) == alone("Assegai", None), "slot 0");
     let seat = paint(&two.liveries[1]);
     assert!(seat == alone("Qirex", Some("livery2")), "slot 1");
-    assert!(seat != alone("Qirex", None), "slot 1 kept the default paint");
+    assert!(
+        seat != alone("Qirex", None),
+        "slot 1 kept the default paint"
+    );
 }
 
 /// A hash of the texels of every texture a craft's hull binds, decoded: Omega's are too large
