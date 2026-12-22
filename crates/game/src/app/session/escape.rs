@@ -498,13 +498,15 @@ impl Session {
             && stage.race.view_state().viewport_count() <= 1
         {
             let key = stage.result_key.clone();
+            if stage.campaign_2048_event.is_some() && !stage.race.core.sim.finished() {
+                log::debug!(
+                    "event: paused unfinished, medal met so far {:?}",
+                    stage.observation().campaign_medal
+                );
+            }
             // Only the play statistics move; the finish files the rest.
             if stage.result_held_to_race_end() {
                 let observation = stage.observation();
-                log::debug!(
-                    "event: result held until the race ends, medal met so far {:?}",
-                    observation.campaign_medal
-                );
                 self.records
                     .count_run(&key, &observation, &mut stage.run.filed.counted);
                 records::save_in_background(&self.records);
