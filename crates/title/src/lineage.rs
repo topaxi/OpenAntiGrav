@@ -33,6 +33,9 @@ pub struct LineageSounds {
     pub complete: &'static str,
     /// Cue name of the line that ends every other mode's race.
     pub session_complete: &'static str,
+    /// The speech manager the lineage's lines are posted through: the ticks a waiting line of
+    /// priority 0 and of priority 1 lives for, as [`crate::StreamedSpeech::queue_ticks`].
+    pub queue_ticks: [u16; 2],
     /// Cue name of the line that also ends a tournament's last round.
     pub tournament_complete: &'static str,
     /// The medal lines of the results, gold, silver and bronze.

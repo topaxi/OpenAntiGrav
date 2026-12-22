@@ -70,13 +70,14 @@ pub fn medal_cue(medal: Medal) -> Cue {
 }
 
 /// What the results of an HD-lineage race on 2048 add to the announcer: the tournament line
-/// on its last round, then the campaign medal's.
+/// on its last round and the campaign medal's. The medal is posted first, as its shorter wait
+/// would drop it behind the tournament line; the order is chosen.
 #[must_use]
 pub fn lineage_result_cues(last_round: bool, medal: Option<crate::records::Medal>) -> Vec<Cue> {
-    last_round
-        .then_some(Cue::RaceVoice(RaceVoice::TournamentComplete))
+    medal
+        .map(|m| medal_cue(crate::unlock::to_campaign_medal(m)))
         .into_iter()
-        .chain(medal.map(|m| medal_cue(crate::unlock::to_campaign_medal(m))))
+        .chain(last_round.then_some(Cue::RaceVoice(RaceVoice::TournamentComplete)))
         .collect()
 }
 
@@ -170,8 +171,8 @@ mod tests {
         assert_eq!(
             lineage_result_cues(true, Some(crate::records::Medal::Silver)),
             [
-                Cue::RaceVoice(RaceVoice::TournamentComplete),
-                Cue::MedalSilver
+                Cue::MedalSilver,
+                Cue::RaceVoice(RaceVoice::TournamentComplete)
             ]
         );
     }

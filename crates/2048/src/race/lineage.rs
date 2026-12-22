@@ -182,6 +182,8 @@ pub const SOUNDS: LineageSounds = LineageSounds {
     final_lap: "FINAL_LAP",
     complete: "RACE_COMPLETE",
     session_complete: "SESS_COMPLETE",
+    // 1.5 s and 5.0 s (`0x814c5ee4`), the manager every post of 2048's goes through.
+    queue_ticks: [90, 300],
     tournament_complete: "TOURN_COMPLETE",
     medals: ["gold_med", "silver_med", "bronze_med"],
     class_lines: CLASS_LINES,

@@ -581,6 +581,7 @@ impl Audio {
             for milestone in announcements {
                 // The class line goes first, as `0x81186862` posts it.
                 if let Some(line) = announcer.class_voices(milestone, &mut voices.rng) {
+                    log::debug!("sfx: class line posted at zone {milestone}");
                     match banks.speech_queue {
                         Some(ttl) => {
                             let priority = speech_queue::WAITS;

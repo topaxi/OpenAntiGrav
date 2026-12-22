@@ -406,6 +406,7 @@ fn a_campaign_race_loads_the_results_lines_and_a_zone_race_its_class_lines() {
             return;
         };
         check(&loaded, &medals);
+        assert_eq!(loaded.view.sounds.speech_queue_ticks(), Some([90, 300]));
     }
     let Some(zone) = load(oag_race::Mode::Zone, Some("HD")) else {
         return;

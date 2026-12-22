@@ -763,6 +763,13 @@ impl Banks {
     }
 
     /// Whether anything at all decoded.
+    /// The waiting lifetimes of the speech manager the lines go through, `None` where they
+    /// start at once.
+    #[must_use]
+    pub fn speech_queue_ticks(&self) -> Option<[u16; 2]> {
+        self.speech_queue
+    }
+
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.sounds.is_empty()

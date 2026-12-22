@@ -46,7 +46,11 @@ a spelled read of a hashed one finds nothing.
 | `EmpReady`, `EmpFull` | `EMPREADY`, `EMPFULL` (`FUN_8117e9c2`) | `DLC1/speech_det.bnk` | 80 | wired |
 | Zone ladder | `zone_5` to `zone_100` off the table at `0x8151f980`, posted one zone late (`0x81186862`) | `DLC1/speech_zone.bnk` | 80 | wired |
 | Zone class line | `MR_*` off the same table, at zones 1, 2, 3, 5, 7, 12, 16, 20, 27, 35, 42, 50, 60, 75, before the ladder's line | `DLC1/speech_zone.bnk` | 70 | wired by zone; 2048's `Z_*` class line is silent there, its tone kept |
-| Medal line | `gold_med`, `silver_med`, `bronze_med` on the HD campaign's end-race photo screen (`0x8111bb6c`, gated on an HD campaign node) | `speech_results.bnk` | 75 | wired with the results page, chosen moment |
+| Medal line | `gold_med`, `silver_med`, `bronze_med` on the HD campaign's end-race photo screen (`0x8111bb6c`, gated on an HD campaign node) | `speech_results.bnk` | 75 | wired with the results page, chosen moment; not yet heard in a run |
+
+Every lineage line goes through the speech manager, as the posts do (`SpeechManager_Post`,
+[speech-queue.md](speech-queue.md)): the medal and `PERFECT_LAP` at priority 0, the rest at 1, the
+countdown at 2.
 
 ## Weapons
 

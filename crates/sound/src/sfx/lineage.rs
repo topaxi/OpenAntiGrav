@@ -44,6 +44,7 @@ impl Banks {
         mode: LineageMode,
     ) {
         self.lineage_voices = Some(sounds.voices);
+        self.speech_queue = Some(sounds.queue_ticks);
         // Every one of these banks names its cues by hash, some of them under a block version
         // that does not say so.
         let reading = Reading {
