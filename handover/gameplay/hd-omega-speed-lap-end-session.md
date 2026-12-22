@@ -1,6 +1,6 @@
 ---
-status: needs-re
-titles: [HD, Omega]
+status: re-first
+titles: [hd, omega]
 updated: 2026-12-22
 summary: "HD and Omega: the Speed Lap's END SESSION still leaves the race, with no end pages"
 size: S (55)
