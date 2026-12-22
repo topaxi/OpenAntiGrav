@@ -57,7 +57,7 @@ pub mod art;
 pub(crate) mod backdrop;
 pub mod cards;
 pub mod package;
-pub mod proto;
+pub mod route;
 pub mod steam;
 
 /// One disc image the chooser offers.
@@ -661,7 +661,7 @@ pub fn draw(launcher: &Launcher, sheet: &oag_hud::sprite::Sheet) -> Vec<Draw> {
     if launcher.add_screen() {
         return draw_list(launcher);
     }
-    if let Some(out) = proto::draw(launcher, sheet) {
+    if let Some(out) = route::draw(launcher, sheet) {
         return out;
     }
     if launcher.is_cards() && launcher.notice().is_none() {
@@ -883,9 +883,9 @@ pub fn hints(launcher: &Launcher) -> Vec<Hint> {
     let steam = launcher
         .steam_hint()
         .filter(|_| !launcher.steam_message_shown());
-    let place = |x, y, align, scale| proto::HintLine { x, y, align, scale };
-    let (footer, offer) = match launcher.proto_screen() {
-        Some((_, _, layout)) => (layout.footer, layout.steam),
+    let place = |x, y, align, scale| route::HintLine { x, y, align, scale };
+    let (footer, offer) = match launcher.route_screen() {
+        Some((_, layout)) => (layout.footer, layout.steam),
         None => (
             place(MARGIN, SCREEN.1 - 20.0, Align::Left, 1.0),
             place(SCREEN.0 - MARGIN, 24.0, Align::Right, 1.0),

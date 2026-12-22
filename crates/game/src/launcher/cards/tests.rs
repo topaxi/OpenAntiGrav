@@ -6,7 +6,6 @@ use oag_disc::Platform;
 use oag_hud::sprite::{DecodedImage, Sheet};
 
 use super::*;
-use crate::launcher::proto::Proto;
 use crate::launcher::{draw, draw_list, wants_cards};
 use crate::settings::launcher::LauncherStyle;
 
@@ -422,35 +421,33 @@ fn the_square_hint_follows_the_focused_card() {
     assert!(!presses(&launcher).contains(&Press::Button(Button::Square)));
 }
 
-/// A prototype screen clicks by its own layout, and its clock restarts on a new focus or variant.
+/// The route look clicks by its own layout, and its clock restarts on a new focus or variant.
 #[test]
-fn a_prototype_takes_clicks_by_its_own_layout_and_restarts_its_clock() {
-    for proto in [Proto::A, Proto::B] {
-        let mut launcher = chooser(library(), &[]).with_proto(Some(proto));
-        read_art(&mut launcher);
-        let layout = |launcher: &Launcher| launcher.proto_screen().expect("a prototype draws").2;
-        let seconds = |launcher: &Launcher| launcher.proto_screen().unwrap().1.seconds;
-        for _ in 0..40 {
-            press(&mut launcher, Button::Circle);
-        }
-        assert!(seconds(&launcher) >= 0.5);
-
-        let rect = layout(&launcher).cards[0].rect;
-        hover(&mut launcher, centre(rect));
-        assert_eq!(launcher.focused_card(), 0);
-        assert!(seconds(&launcher) < 0.1);
-
-        // The layout follows the focus.
-        let cycle = layout(&launcher).cards[1]
-            .cycle
-            .expect("Pulse has two pressings");
-        assert_eq!(click(&mut launcher, centre(cycle)), None);
-        assert_eq!(launcher.proto_screen().unwrap().1.cards[1].variant, 1);
-        assert_eq!(launcher.focused_card(), 1);
-        let rect = layout(&launcher).cards[1].rect;
-        assert_eq!(
-            click(&mut launcher, centre(rect)).as_deref(),
-            Some("data/images/usa.chd")
-        );
+fn the_route_takes_clicks_by_its_own_layout_and_restarts_its_clock() {
+    let mut launcher = chooser(library(), &[]).with_route(true);
+    read_art(&mut launcher);
+    let layout = |launcher: &Launcher| launcher.route_screen().expect("the route draws").1;
+    let seconds = |launcher: &Launcher| launcher.route_screen().unwrap().0.seconds;
+    for _ in 0..40 {
+        press(&mut launcher, Button::Circle);
     }
+    assert!(seconds(&launcher) >= 0.5);
+
+    let rect = layout(&launcher).cards[0].rect;
+    hover(&mut launcher, centre(rect));
+    assert_eq!(launcher.focused_card(), 0);
+    assert!(seconds(&launcher) < 0.1);
+
+    // The layout follows the focus.
+    let cycle = layout(&launcher).cards[1]
+        .cycle
+        .expect("Pulse has two pressings");
+    assert_eq!(click(&mut launcher, centre(cycle)), None);
+    assert_eq!(launcher.route_screen().unwrap().0.cards[1].variant, 1);
+    assert_eq!(launcher.focused_card(), 1);
+    let rect = layout(&launcher).cards[1].rect;
+    assert_eq!(
+        click(&mut launcher, centre(rect)).as_deref(),
+        Some("data/images/usa.chd")
+    );
 }

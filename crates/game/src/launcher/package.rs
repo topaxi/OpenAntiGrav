@@ -411,7 +411,7 @@ impl Launcher {
     #[must_use]
     pub fn cancel_target(&self) -> Option<[f32; 4]> {
         self.indexes.running.as_ref()?;
-        if let Some((_, _, layout)) = self.proto_screen() {
+        if let Some((_, layout)) = self.route_screen() {
             return Some(layout.cancel);
         }
         let width = self.cancel_word().chars().count() as f32 * 6.0 + 12.0;

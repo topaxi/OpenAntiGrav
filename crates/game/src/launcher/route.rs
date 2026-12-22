@@ -1,84 +1,27 @@
-//! The prototype card screens (`[launcher] style = "proto-a"` / `"proto-b"`): what a card screen
-//! is told ([`View`]), where it puts things ([`Layout`]), and which module draws it. A layout
-//! owns its click targets: pointer, up/down, the hint clicks and the add and cancel buttons all
-//! read the [`Layout`] the drawing reads.
+//! The cards' look: what the screen is told ([`View`]), where it puts things ([`Layout`]) and its
+//! drawing (`route/draw.rs`). Pointer, up/down, the hint clicks and the add and cancel buttons all read
+//! the [`Layout`] the drawing reads (`docs/ui/launcher.md`, "Cards").
 
-pub mod a;
-pub mod b;
+mod draw;
 mod face;
 mod kit;
-pub mod shapes;
-mod slab;
+
+pub(super) use draw::artwork;
 
 use std::collections::BTreeMap;
 
 use oag_display::space::SCREEN;
-use oag_hud::sprite::{DecodedImage, Sheet};
+use oag_hud::sprite::Sheet;
 use oag_ui::frontend::{Align, Draw};
 
 use super::cards::{self, Card};
 use super::{Launcher, build_label};
-use crate::settings::launcher::LauncherStyle;
-
-/// Which prototype draws.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Proto {
-    A,
-    B,
-}
-
-impl Proto {
-    /// The prototype `style` asks for, `None` for today's look and the list.
-    #[must_use]
-    pub fn of(style: LauncherStyle) -> Option<Self> {
-        match style {
-            LauncherStyle::ProtoA => Some(Self::A),
-            LauncherStyle::ProtoB => Some(Self::B),
-            LauncherStyle::Cards | LauncherStyle::List => None,
-        }
-    }
-
-    /// Where this prototype puts everything on `view`.
-    #[must_use]
-    pub fn layout(self, view: &View) -> Layout {
-        match self {
-            Self::A => a::layout(view),
-            Self::B => b::layout(view),
-        }
-    }
-
-    /// Its draw list, in the 480x272 grid (and beyond it by [`View::extra`] and [`View::side`]).
-    #[must_use]
-    pub fn draw(self, view: &View, layout: &Layout, sheet: &Sheet) -> Vec<Draw> {
-        match self {
-            Self::A => a::draw(view, layout, sheet),
-            Self::B => b::draw(view, layout, sheet),
-        }
-    }
-
-    /// Pictures of the prototype's own (say, lettering rasterised from its own SVG, which is
-    /// antialiased where [`shapes`] is not), packed with the cards' art. Called on the worker.
-    #[must_use]
-    pub fn artwork(self) -> Vec<DecodedImage> {
-        match self {
-            Self::A => a::artwork(),
-            Self::B => b::artwork(),
-        }
-    }
-}
 
 /// The sheet key of the figure of the picture at `key`: white where it stands, clear elsewhere.
-/// Drawn dark over a light fill it is a print in two inks. Packed only for the prototypes.
+/// Drawn dark over a light fill it is a print in two inks.
 #[must_use]
 pub fn luma_key(key: &str) -> String {
     format!("{key}:luma")
-}
-
-/// The sheet key of the picture at `key` as a halftone, logo included: white dots, whose tint is
-/// the ink. Packed only for the prototypes.
-#[must_use]
-pub fn halftone_key(key: &str) -> String {
-    format!("{key}:halftone")
 }
 
 /// A card's picture.
@@ -151,8 +94,6 @@ pub struct View {
     pub add_focused: bool,
     /// `OPENANTIGRAV`.
     pub heading: &'static str,
-    /// The line under it (`CHOOSE A TITLE`).
-    pub choose: String,
     /// The build's hash and date.
     pub build: String,
     /// Why each card that cannot open cannot, at most four lines.
@@ -205,8 +146,6 @@ pub struct HintLine {
 pub struct Layout {
     /// One per card of [`View::cards`], in order.
     pub cards: Vec<CardHit>,
-    /// More areas that act as a card (a big picture of the focused one), as `(card, rect)`.
-    pub extra: Vec<(usize, [f32; 4])>,
     pub footer: HintLine,
     pub steam: HintLine,
     /// The add button.
@@ -215,10 +154,11 @@ pub struct Layout {
     pub cancel: [f32; 4],
 }
 
-/// What the card mode keeps for the prototypes.
+/// What the card mode keeps for this look.
 #[derive(Debug, Default)]
 pub(super) struct Clock {
-    pub(super) style: Option<Proto>,
+    /// Whether this look draws.
+    pub(super) on: bool,
     /// `(extra, side)` of the window, and whether the art has landed.
     pub(super) bands: (f32, f32),
     pub(super) art_read: bool,
@@ -275,17 +215,17 @@ impl Clock {
 }
 
 impl Launcher {
-    /// The prototype drawing this chooser, `None` for today's cards and the list.
+    /// Whether the cards are drawn in this look (else the classic one, or a list).
     #[must_use]
-    pub fn proto(&self) -> Option<Proto> {
-        self.cards.as_ref().and_then(|cards| cards.clock.style)
+    pub fn is_route(&self) -> bool {
+        self.cards.as_ref().is_some_and(|cards| cards.clock.on)
     }
 
-    /// Draws the cards with `proto` instead of today's look.
+    /// Draws the cards in this look.
     #[must_use]
-    pub fn with_proto(mut self, proto: Option<Proto>) -> Self {
+    pub fn with_route(mut self, on: bool) -> Self {
         if let Some(cards) = &mut self.cards {
-            cards.clock.style = proto;
+            cards.clock.on = on;
         }
         self
     }
@@ -301,22 +241,21 @@ impl Launcher {
         }
     }
 
-    /// The prototype's view and layout, `None` when none draws.
+    /// The look's view and layout, `None` when another screen draws.
     #[must_use]
-    pub fn proto_screen(&self) -> Option<(Proto, View, Layout)> {
-        let proto = self.proto()?;
-        if self.add_screen() || self.notice().is_some() {
+    pub fn route_screen(&self) -> Option<(View, Layout)> {
+        if !self.is_route() || self.add_screen() || self.notice().is_some() {
             return None;
         }
         let view = self.view()?;
-        let layout = proto.layout(&view);
-        Some((proto, view, layout))
+        let layout = draw::layout(&view);
+        Some((view, layout))
     }
 
-    /// Starts the picked game's picture growing, where the prototype does that and has one.
+    /// Starts the picked game's picture growing, where this look draws and it has one.
     pub(crate) fn leave(&mut self) -> bool {
         let list = self.card_list();
-        let ready = self.proto() == Some(Proto::B)
+        let ready = self.is_route()
             && list.get(self.focused_card()).is_some_and(|card| {
                 matches!(
                     self.picture_of(card, self.shown_variant(card)),
@@ -342,7 +281,7 @@ impl Launcher {
             cards
                 .clock
                 .left
-                .is_none_or(|tick| cards.clock.since(tick) >= b::GROW)
+                .is_none_or(|tick| cards.clock.since(tick) >= draw::GROW)
         })
     }
 
@@ -356,7 +295,7 @@ impl Launcher {
     /// The picked game's picture where it is now, `alpha` of it.
     pub(crate) fn cover(&self, sheet: &Sheet, alpha: f32) -> Vec<Draw> {
         self.view()
-            .map(|view| b::cover(&view, sheet, alpha))
+            .map(|view| draw::cover(&view, sheet, alpha))
             .unwrap_or_default()
     }
 
@@ -387,7 +326,6 @@ impl Launcher {
             ready_seconds: state.clock.landed.map(|tick| state.clock.since(tick)),
             add_focused: self.add_button_focused(),
             heading: "OPENANTIGRAV",
-            choose: state.words.choose().to_string(),
             build: build_label(),
             notes: self.note_lines(),
             hints: oag_ui::hints::line_text(&self.card_hint_entries().unwrap_or_default()),
@@ -400,7 +338,7 @@ impl Launcher {
         })
     }
 
-    /// What a prototype's title row says.
+    /// What the title row says.
     pub(super) fn headline(&self) -> String {
         if self.add_button_focused() {
             return self.add_button_label();
@@ -454,9 +392,9 @@ impl Launcher {
     }
 }
 
-/// The prototype's screen, or `None` when today's drawing should be used.
+/// The screen's draw list, or `None` when another screen draws.
 #[must_use]
 pub(super) fn draw(launcher: &Launcher, sheet: &Sheet) -> Option<Vec<Draw>> {
-    let (proto, view, layout) = launcher.proto_screen()?;
-    Some(proto.draw(&view, &layout, sheet))
+    let (view, layout) = launcher.route_screen()?;
+    Some(draw::draw(&view, &layout, sheet))
 }

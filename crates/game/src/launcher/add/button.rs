@@ -27,7 +27,7 @@ impl Launcher {
 
     /// The button's rectangle in the 480x272 screen.
     pub(in crate::launcher) fn add_button_rect(&self) -> [f32; 4] {
-        if let Some((_, _, layout)) = self.proto_screen() {
+        if let Some((_, layout)) = self.route_screen() {
             return layout.add;
         }
         let width = self.add_button_label().chars().count() as f32 * 6.0 + 16.0;

@@ -1,6 +1,5 @@
-//! Antialiased primitives for the prototypes: a disc, a ring, a corner and a slope, each
-//! rasterised once and drawn as a tinted sprite at any size. Everything both screens draw is
-//! these and [`Draw::Fill`], so lettering can stretch without its curves going rough.
+//! Antialiased primitives for the cards: a disc, a ring and a slope, each rasterised once and
+//! drawn as a tinted sprite at any size.
 
 use oag_hud::sprite::{DecodedImage, Placed, Sheet};
 use oag_hud::svg::VectorIcon;
@@ -21,25 +20,6 @@ const CHAR: f32 = 6.0;
 /// The scale small matter is set at: a whole number of pixels per dot at 800 and 1080 rows.
 pub const SMALL: f32 = 0.75;
 
-/// Which corner of a rectangle a corner or slope sits in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Corner {
-    TopLeft,
-    TopRight,
-    BottomRight,
-    BottomLeft,
-}
-
-impl Corner {
-    fn right(self) -> bool {
-        matches!(self, Self::TopRight | Self::BottomRight)
-    }
-
-    fn bottom(self) -> bool {
-        matches!(self, Self::BottomRight | Self::BottomLeft)
-    }
-}
-
 /// The sheet entries: every primitive at every size.
 #[must_use]
 pub fn artwork() -> Vec<DecodedImage> {
@@ -55,13 +35,6 @@ pub fn artwork() -> Vec<DecodedImage> {
                 format!(
                     "<circle cx='{c}' cy='{c}' r='{}' fill='none' stroke='#fff' stroke-width='{ring}'/>",
                     r - ring / 2.0
-                ),
-            ),
-            (
-                "hole",
-                format!(
-                    "<path fill-rule='evenodd' d='M0 0H{side}V{side}H0Z M{} {c}a{r} {r} 0 1 0 {size} 0a{r} {r} 0 1 0 -{size} 0Z'/>",
-                    c - r
                 ),
             ),
             ("slope", format!("<path d='M0 0H{side}L0 {side}Z'/>")),
@@ -80,12 +53,12 @@ pub fn artwork() -> Vec<DecodedImage> {
 const RING: f32 = 0.34;
 
 fn key(name: &str, size: u32) -> String {
-    format!("proto:{name}:{size}")
+    format!("route:{name}:{size}")
 }
 
 pub(super) fn raster(src: String, svg: &str, width: u32, height: u32) -> Option<DecodedImage> {
     let mut rgba = VectorIcon::parse(src.clone(), svg.as_bytes())
-        .inspect_err(|e| log::warn!("launcher prototype art {src}: {e}"))
+        .inspect_err(|e| log::warn!("launcher art {src}: {e}"))
         .ok()?
         .rasterise(width, height)?;
     // White under the clear texels too: the sampler blends across an edge.
@@ -153,74 +126,26 @@ impl<'a> Ink<'a> {
         self.whole("ring", centre, radius, color);
     }
 
-    /// What a rounded corner takes away: `color` over the corner of `rect` outside the ellipse
-    /// `radii`. Draw it in the colour behind a block to round the block.
-    pub fn round(&mut self, rect: Rect, corner: Corner, radii: [f32; 2], color: Rgba) {
-        let Some((placed, size)) = self.primitive("hole", radii[0].max(radii[1]) * 2.0) else {
-            return;
-        };
-        let half = size / 2.0;
-        let start = |far: bool| PAD as f32 + if far { half } else { 0.0 };
-        self.corner_sprite(
-            rect,
-            corner,
-            radii,
-            [
-                placed.x as f32 + start(corner.right()),
-                placed.y as f32 + start(corner.bottom()),
-                half,
-                half,
-            ],
-            color,
-        );
-    }
-
-    /// A right triangle filling the corner of `rect`, `size` along each side.
-    pub fn slope(&mut self, rect: Rect, corner: Corner, size: [f32; 2], color: Rgba) {
-        let Some((placed, texels)) = self.primitive("slope", size[0].max(size[1])) else {
-            return;
-        };
-        let (left, top) = (placed.x as f32 + PAD as f32, placed.y as f32 + PAD as f32);
-        let (u, w) = if corner.right() {
-            (left + texels, -texels)
-        } else {
-            (left, texels)
-        };
-        let (v, h) = if corner.bottom() {
-            (top + texels, -texels)
-        } else {
-            (top, texels)
-        };
-        self.corner_sprite(rect, corner, size, [u, v, w, h], color);
-    }
-
-    fn corner_sprite(
-        &mut self,
-        [x, y, w, h]: Rect,
-        corner: Corner,
-        [cw, ch]: [f32; 2],
-        uv: Rect,
-        color: Rgba,
-    ) {
-        let left = if corner.right() { x + w - cw } else { x };
-        let top = if corner.bottom() { y + h - ch } else { y };
-        self.out.push(Draw::Sprite {
-            rect: [left, top, cw, ch],
-            uv,
-            color,
-        });
-    }
-
     /// A block with its top left corner cut off, `cut` along each side.
     pub fn tag(&mut self, [x, y, w, h]: Rect, cut: f32, color: Rgba) {
         self.fill([x + cut, y, w - cut, cut], color);
         self.fill([x, y + cut, w, h - cut], color);
-        self.slope([x, y, cut, cut], Corner::BottomRight, [cut; 2], color);
+        let Some((placed, texels)) = self.primitive("slope", cut) else {
+            return;
+        };
+        // The triangle fills the top left of its square: turned over, the bottom right.
+        let (left, top) = (placed.x as f32 + PAD as f32, placed.y as f32 + PAD as f32);
+        self.out.push(Draw::Sprite {
+            rect: [x, y, cut, cut],
+            uv: [left + texels, top + texels, -texels, -texels],
+            color,
+        });
     }
 
     /// `rect` with its corners `[top left, top right, bottom right, bottom left]` rounded by
-    /// `radii`, or cut off straight by a negative one, filled with `color`, or with the part `uv` of the sheet tinted by it. Cut into rows, each with a soft
-    /// end, so what is behind shows in the corners.
+    /// `radii`, or cut off straight by a negative one, filled with `color`, or with the part `uv`
+    /// of the sheet tinted by it. Drawn in rows, each with a soft end, so what is behind shows in
+    /// the corners.
     pub fn rounded(&mut self, rect: Rect, radii: [f32; 4], uv: Option<Rect>, color: Rgba) {
         let [x, y, w, h] = rect;
         let clear = [color[0], color[1], color[2], 0.0];
@@ -350,6 +275,26 @@ impl<'a> Ink<'a> {
 #[must_use]
 pub fn whole_uv(placed: Placed) -> Rect {
     placed.sheet_rect([0.0, 0.0, placed.width as f32, placed.height as f32])
+}
+
+/// The part of the sheet entry that fills `rect` without stretching (centre crop): the `uv` of a
+/// [`Draw::Sprite`] drawn at `rect`.
+#[must_use]
+pub fn cover_uv(placed: Placed, rect: [f32; 4]) -> [f32; 4] {
+    let (pw, ph) = (placed.width as f32, placed.height as f32);
+    let aspect = rect[2] / rect[3];
+    let (w, h) = if pw / ph > aspect {
+        (ph * aspect, ph)
+    } else {
+        (pw, pw / aspect)
+    };
+    // Half a texel in from each side, so no sample reaches the sheet's gutter.
+    [
+        placed.x as f32 + (pw - w) / 2.0 + 0.5,
+        placed.y as f32 + (ph - h) / 2.0 + 0.5,
+        w - 1.0,
+        h - 1.0,
+    ]
 }
 
 /// How wide the built-in font sets `text`.

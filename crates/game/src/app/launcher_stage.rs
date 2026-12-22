@@ -227,9 +227,9 @@ impl LauncherStage {
         if self.art.is_none() && self.wants_art() {
             self.requested = self.launcher.art_sources().map(str::to_string).collect();
             let sources = self.requested.clone();
-            let proto = self.launcher.proto();
+            let route = self.launcher.is_route();
             self.art = Some(Task::spawn("launcher-art", move || {
-                art::load(&sources, proto)
+                art::load(&sources, route)
             }));
         }
     }
@@ -249,7 +249,7 @@ impl LauncherStage {
         self.settle(picked);
     }
 
-    /// Tells a prototype screen how far the window reaches beyond the grid.
+    /// Tells the cards how far the window reaches beyond the grid.
     pub(crate) fn set_viewport(&mut self, viewport: (f32, f32, f32, f32)) {
         let reach = reach(viewport);
         let art_read = self.art.is_none() && !self.wants_art();
@@ -265,7 +265,7 @@ impl LauncherStage {
         self.settle(picked);
     }
 
-    /// Boots `picked`, after its picture has filled the screen where a prototype does that.
+    /// Boots `picked`, after its picture has filled the screen where the cards do that.
     fn settle(&mut self, picked: Option<String>) {
         if picked.is_some() && self.launcher.leave() {
             self.leaving = picked;
@@ -274,19 +274,15 @@ impl LauncherStage {
         }
     }
 
-    /// The picked game's picture alone, over what `target` holds.
-    pub(crate) fn render_cover(
+    /// The picked game's picture alone, `alpha` of it, and the renderer that holds it.
+    pub(crate) fn cover(
         &mut self,
-        gpu: &Gpu,
-        encoder: &mut wgpu::CommandEncoder,
-        target: &wgpu::TextureView,
         viewport: (f32, f32, f32, f32),
         alpha: f32,
-    ) {
+    ) -> (&mut crate::render::Renderer, Vec<oag_ui::frontend::Draw>) {
         self.set_viewport(viewport);
         let list = self.launcher.cover(&self.sheet, alpha);
-        self.renderer
-            .overlay(&gpu.device, &gpu.queue, encoder, target, &list, viewport);
+        (&mut self.renderer, list)
     }
 
     /// Draws the chooser into `target`.
@@ -304,8 +300,8 @@ impl LauncherStage {
         self.set_viewport(viewport);
         let mut list = launcher::draw(&self.launcher, &self.sheet);
         // The chooser's header and footer reach the edges of a window taller than its grid. A
-        // prototype places itself by the view's `extra` and `side`, so it is left where it drew.
-        if self.launcher.proto_screen().is_none() {
+        // route places itself by the view's `extra` and `side`, so it is left where it drew.
+        if self.launcher.route_screen().is_none() {
             reach(viewport).appended(&mut list);
         }
         self.renderer.render(

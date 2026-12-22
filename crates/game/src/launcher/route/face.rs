@@ -1,4 +1,4 @@
-//! Prototype B's title lettering: Unbounded ExtraBold (`licences/Unbounded-OFL.txt`), its capitals
+//! The title's lettering: Unbounded ExtraBold (`licences/Unbounded-OFL.txt`), its capitals
 //! kept as outlines in `unbounded.txt` and rasterised once per size on the art worker.
 
 use std::collections::BTreeMap;
@@ -74,7 +74,7 @@ fn parse(text: &'static str) -> Face {
 }
 
 fn key(letter: char, size: u32) -> String {
-    format!("proto:title:{letter}:{size}")
+    format!("route:title:{letter}:{size}")
 }
 
 /// A cell's size in pixels at `size`.

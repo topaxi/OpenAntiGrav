@@ -1,4 +1,4 @@
-//! `[launcher] style = "proto-b"`: a route. One line runs across the whole screen, every game is
+//! The cards as a route. One line runs across the whole screen, every game is
 //! a stop on it, and each stop is a building with an outline of its own cut from half discs and
 //! quarters. The stop the focus is at opens up to show its picture in full colour while the rest
 //! stay narrow two-ink slices, and the signal travels along the line to it.
@@ -7,7 +7,7 @@ use oag_hud::sprite::{DecodedImage, Placed, Sheet};
 use oag_ui::frontend::{Align, Draw};
 
 use super::kit::{self, Ink, Rect, Rgba, SMALL, ease, mix, rgb, text_width};
-use super::{CardHit, CardView, HintLine, Layout, Picture, View, face, luma_key, shapes};
+use super::{CardHit, CardView, HintLine, Layout, Picture, View, face, luma_key};
 
 const PAPER: Rgba = rgb(0xe8e5e6);
 const INK: Rgba = rgb(0x14161c);
@@ -181,7 +181,6 @@ pub(super) fn layout(view: &View) -> Layout {
     let right = view.size.0 - MARGIN;
     Layout {
         cards,
-        extra: Vec::new(),
         footer: HintLine {
             x: MARGIN,
             y: levels.foot + 4.0,
@@ -396,7 +395,7 @@ fn facade(ink: &mut Ink, picture: &Picture, i: usize, rect: Rect, focused: bool,
         if focused {
             poster(ink, (placed, logo), rect, corners(i, rect), alpha);
         } else if let Some(mask) = ink.sheet.get(&luma_key(key)) {
-            let uv = shapes::cover_uv(mask, rect);
+            let uv = kit::cover_uv(mask, rect);
             ink.rounded(rect, corners(i, rect), Some(uv), faint(INK));
         }
     } else {
@@ -430,14 +429,14 @@ fn poster(
         let back = [x + 1.0, y + 1.0, w - 2.0, h - 2.0];
         ink.rounded(back, corners, None, INK);
     }
-    let uv = shapes::cover_uv(placed, rect);
+    let uv = kit::cover_uv(placed, rect);
     ink.rounded(rect, corners, Some(uv), [1.0, 1.0, 1.0, alpha]);
     if let Some(logo) = ink.sheet.get(logo) {
-        let wide = w * super::cards::LOGO_WIDTH;
+        let wide = w * crate::launcher::cards::LOGO_WIDTH;
         let high = wide * logo.height as f32 / logo.width as f32;
         ink.out.push(Draw::Sprite {
             rect: [
-                x + w * super::cards::LOGO_LEFT,
+                x + w * crate::launcher::cards::LOGO_LEFT,
                 y + (h - high) / 2.0,
                 wide,
                 high,
@@ -591,7 +590,7 @@ fn label(ink: &mut Ink, card: &CardView, [x, _, w, _]: Rect, levels: &Levels, fo
     }
 }
 
-pub(super) fn artwork() -> Vec<DecodedImage> {
+pub fn artwork() -> Vec<DecodedImage> {
     let mut out = kit::artwork();
     out.extend(face::artwork());
     out

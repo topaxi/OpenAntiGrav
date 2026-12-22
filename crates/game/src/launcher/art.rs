@@ -5,15 +5,23 @@ use oag_hud::sprite::{DecodedImage, Sheet};
 use oag_source::art::{Art, Picture};
 
 use super::cards::{DISC_KEY, logo_key, picture_key};
-use super::proto::{Proto, halftone_key, luma_key};
+use super::route::{self, luma_key};
 
 /// The widest a picture is kept. A card is at most about 600 pixels across on a
 /// 1080p screen; the 1920-wide ones are averaged down so the sheet's bilinear
 /// sampling does not alias them.
 const ART_WIDTH: u32 = 800;
 
-/// The same for a prototype, whose picked picture fills the window.
+/// The widest where a picked picture grows to fill the window.
 const FULL_WIDTH: u32 = 1600;
+/// How many pictures are kept that wide. More share the same texels, down to [`ART_WIDTH`], so
+/// a large library's sheet stays inside a texture's limits.
+const FULL_COUNT: usize = 8;
+
+fn full_width(pictures: usize) -> u32 {
+    let share = (FULL_COUNT as f32 / pictures.max(1) as f32).sqrt();
+    ((FULL_WIDTH as f32 * share) as u32).clamp(ART_WIDTH, FULL_WIDTH)
+}
 
 /// The disc's raster size, a good deal over its size on screen.
 const DISC_PIXELS: u32 = 48;
@@ -32,18 +40,14 @@ pub struct Loaded {
 /// Reads every source's art and builds the sheet. Files and decoding: call it
 /// from a worker.
 #[must_use]
-pub fn load(sources: &[String], proto: Option<Proto>) -> Loaded {
-    load_with(sources, proto, |source| {
+pub fn load(sources: &[String], route: bool) -> Loaded {
+    load_with(sources, route, |source| {
         oag_source::art::read(source, super::backdrop::decode)
     })
 }
 
 /// [`load`] with the reader handed in.
-pub fn load_with(
-    sources: &[String],
-    proto: Option<Proto>,
-    read: impl Fn(&str) -> Option<Art>,
-) -> Loaded {
+pub fn load_with(sources: &[String], route: bool, read: impl Fn(&str) -> Option<Art>) -> Loaded {
     let mut pictures = Vec::new();
     let mut images = Vec::new();
     for source in sources {
@@ -52,16 +56,15 @@ pub fn load_with(
         };
         pictures.push((source.clone(), art.name.to_string()));
         let key = picture_key(source, art.name);
-        let widest = if proto.is_some() {
-            FULL_WIDTH
+        let widest = if route {
+            full_width(sources.len())
         } else {
             ART_WIDTH
         };
         let picture = downscale(art.picture, widest);
         let logo = art.logo.map(|logo| downscale(logo, ART_WIDTH));
-        if proto.is_some() {
+        if route {
             let whole = downscale(with_logo(&picture, logo.as_ref()), ART_WIDTH);
-            images.push(decoded(halftone_key(&key), halftone(&whole)));
             images.push(decoded(luma_key(&key), flat_mask(&whole)));
         }
         images.push(decoded(key, picture));
@@ -70,7 +73,9 @@ pub fn load_with(
         }
     }
     images.extend(disc());
-    images.extend(proto.into_iter().flat_map(Proto::artwork));
+    if route {
+        images.extend(route::artwork());
+    }
     let mut report = Vec::new();
     let sheet = Sheet::build_with(&[], images, &mut report);
     for line in report {
@@ -101,65 +106,6 @@ fn with_logo(picture: &Picture, logo: Option<&Picture>) -> Picture {
         }
     }
     whole
-}
-
-/// The halftone's width in pixels, and the distance between its dots.
-const HALFTONE_WIDTH: u32 = 800;
-const HALFTONE_PITCH: f32 = 5.5;
-
-/// `picture` as a one-ink screen print: white dots on a grid turned 45 degrees, each growing with
-/// the picture's lightness until they close. The lightness is read at every pixel, not once a
-/// dot, so an edge cuts through the dots and lettering stays readable.
-fn halftone(picture: &Picture) -> Picture {
-    let (width, height) = (
-        HALFTONE_WIDTH,
-        (HALFTONE_WIDTH * picture.height / picture.width).max(1),
-    );
-    let mask = luma_mask(picture);
-    let light: Vec<f32> = mask
-        .rgba
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|p| f32::from(p[3]) / 255.0)
-        .collect();
-    let (low, high) = figure_range(light.clone());
-    let at = |x: u32, y: u32| {
-        light[(y.min(picture.height - 1) * picture.width + x.min(picture.width - 1)) as usize]
-    };
-    // Between the four source pixels around the point.
-    let sample = |x: f32, y: f32| {
-        let (x, y) = ((x - 0.5).max(0.0), (y - 0.5).max(0.0));
-        let (l, t) = (x as u32, y as u32);
-        let (u, v) = (x.fract(), y.fract());
-        let top = at(l, t) * (1.0 - u) + at(l + 1, t) * u;
-        let bottom = at(l, t + 1) * (1.0 - u) + at(l + 1, t + 1) * u;
-        top * (1.0 - v) + bottom * v
-    };
-    let scale = picture.width as f32 / width as f32;
-    let diagonal = std::f32::consts::FRAC_1_SQRT_2 / HALFTONE_PITCH;
-    let mut rgba = Vec::with_capacity((width * height * 4) as usize);
-    for y in 0..height {
-        for x in 0..width {
-            let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
-            let l = ((sample(px * scale, py * scale) - low) / (high - low)).clamp(0.0, 1.0);
-            let (u, v) = ((px + py) * diagonal, (py - px) * diagonal);
-            let far = (u - u.round()).hypot(v - v.round()) * HALFTONE_PITCH;
-            // Past this radius the dots close over the paper.
-            let radius = l.sqrt() * 0.82 * HALFTONE_PITCH;
-            let inside = if l < 0.03 {
-                0.0
-            } else {
-                (radius - far + 0.5).clamp(0.0, 1.0)
-            };
-            rgba.extend([255, 255, 255, (inside * 255.0) as u8]);
-        }
-    }
-    Picture {
-        width,
-        height,
-        rgba,
-    }
 }
 
 /// The lightness that prints as solid ink and the one that prints as bare paper. A picture that
@@ -264,6 +210,13 @@ fn downscale(picture: Picture, limit: u32) -> Picture {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_large_library_keeps_smaller_pictures() {
+        assert_eq!(full_width(6), FULL_WIDTH);
+        assert!((ART_WIDTH + 1..FULL_WIDTH).contains(&full_width(12)));
+        assert_eq!(full_width(60), ART_WIDTH);
+    }
 
     #[test]
     fn a_wide_picture_is_averaged_down_and_a_narrow_one_kept() {

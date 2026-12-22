@@ -895,7 +895,8 @@ fn launch(mut cli: Cli) -> Result<Launch> {
             launcher::cards::Words::from_table(&table),
             settings.launcher.pictures.clone(),
         );
-        let chooser = chooser.with_proto(launcher::proto::Proto::of(settings.launcher.style));
+        let chooser = chooser
+            .with_route(settings.launcher.style == crate::settings::launcher::LauncherStyle::Cards);
         with_steam_action(chooser, &table)
     };
     let mut launcher = launcher.map(dress);

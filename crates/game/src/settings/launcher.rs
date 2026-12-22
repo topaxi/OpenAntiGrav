@@ -14,18 +14,14 @@ pub enum LauncherStyle {
     Cards,
     /// One row per disc image, with its platform, serial and file name.
     List,
-    /// The first prototype card screen (`launcher/proto/a.rs`).
-    #[serde(rename = "proto-a")]
-    ProtoA,
-    /// The second (`launcher/proto/b.rs`).
-    #[serde(rename = "proto-b")]
-    ProtoB,
+    /// The cards as upright pictures of one size.
+    Classic,
 }
 
 /// The `[launcher]` table.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Launcher {
-    /// `cards`, `list`, `proto-a` or `proto-b`. `--launcher-list` asks for the list for one run.
+    /// `cards`, `classic` or `list`. `--launcher-list` asks for the list for one run.
     #[serde(default)]
     pub style: LauncherStyle,
     /// The picture each card was left on, written when a player changes it: card

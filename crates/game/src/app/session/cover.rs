@@ -1,7 +1,8 @@
 //! The picked game's picture, held over the screen from the chooser to the boot sequence
-//! ([`crate::launcher::proto`]): over the load and its screen, then faded out over the intro.
+//! ([`crate::launcher::route`]): over the load and its screen, then faded out over the intro.
 
-use crate::app::gpu::Gpu;
+use oag_ui::frontend::Draw;
+
 use crate::app::launcher_stage::LauncherStage;
 use crate::app::stage::Stage;
 
@@ -66,16 +67,13 @@ impl Session {
 }
 
 impl Cover {
-    pub(crate) fn render(
+    /// The renderer that holds the picture, and what it draws over a window of `viewport`.
+    pub(crate) fn drawn(
         &mut self,
-        gpu: &Gpu,
-        encoder: &mut wgpu::CommandEncoder,
-        target: &wgpu::TextureView,
         viewport: (f32, f32, f32, f32),
-    ) {
+    ) -> (&mut crate::render::Renderer, Vec<Draw>) {
         let gone = self.fading.unwrap_or(0) as f32 / FADE as f32;
         let alpha = 1.0 - gone * gone * (3.0 - 2.0 * gone);
-        self.stage
-            .render_cover(gpu, encoder, target, viewport, alpha);
+        self.stage.cover(viewport, alpha)
     }
 }

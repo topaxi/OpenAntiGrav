@@ -899,7 +899,16 @@ impl Session {
         // here instead. See the block below.
         self.phases.mark(super::phases::Phase::Scene);
         if let Some(cover) = &mut self.cover {
-            cover.render(&self.gpu, &mut encoder, self.framebuffer.output(), rect);
+            let (renderer, list) = cover.drawn(rect);
+            let (device, queue) = (&self.gpu.device, &self.gpu.queue);
+            renderer.overlay(
+                device,
+                queue,
+                &mut encoder,
+                self.framebuffer.output(),
+                &list,
+                rect,
+            );
         }
         // The average of a finished photo mode shot goes in under the HUD (`photo_hud`).
         self.photo_encode_average(&mut encoder);
