@@ -185,6 +185,23 @@ fn at_zero_power_both_eyes_reconstruct_the_same_picture() {
     }
 }
 
+/// Mono frames drawn first (the game draws one while loading, and a player may switch 3D on
+/// mid race) do not put the eyes' jitter out of step: at `3D Power` 0 both still show one
+/// picture. Fails when only the left eye's history counts them.
+#[test]
+fn mono_frames_before_3d_leave_the_eyes_in_step() {
+    let Some(mut rig) = Rig::new() else {
+        return;
+    };
+    for _ in 0..3 {
+        rig.mono(true);
+    }
+    for frame in 0..4 {
+        let [left, right] = rig.stereo(EyePair { a: 0.0, b: 0.0 }, Reconstruction::Fsr3, true);
+        assert!(left == right, "frame {frame}: the eyes differ");
+    }
+}
+
 /// The temporal path ran: what the eyes show is not the spatial ladder's picture.
 #[test]
 fn the_eyes_are_reconstructed_temporally() {
