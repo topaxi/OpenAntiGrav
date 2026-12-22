@@ -312,6 +312,40 @@ HD also authors reset volumes where Pulse's `16_Track` authors none - worth
 knowing beside the finding that three of Pulse's circuits ship zero `Reset`
 colliders and so have no net at all.
 
+## A floor under a magstrip
+
+Two HD layouts author a `Floor Collision` triangle on the very corners of a
+`Mag Floor Collision` one: Chenghou Project reversed (785 of 788) and Modesto
+Heights reversed (48 of 120). No other HD layout and no Pulse PSP or PS2 circuit
+with a magstrip does; of 2048's and Omega's `.col` files only Modesto Heights
+reversed does (checked 2026-12-22;
+`crates/vex/tests/kdcol_hd_ground_truth.rs`).
+
+A ray there meets both at one distance, and the original's query decides by the order it lists
+colliders in. **HD reports the strip**: it lists them last added first, and the `Mag Floor` node
+follows the `Floor` one (confidence 84, static;
+[the evidence](../ghidra/functions/ps3-hdfury-eu/collision.md)). **Pulse reports the first added**
+(84, [its page](../ghidra/functions/psp-pulse-usa/collision.md#equal-distances)), which no
+shipped Pulse circuit makes visible. The engine carries the order as
+`oag_title::race::RaceDefaults::later_collider_wins_tie`, read by `oag_physics::collide::Tie`:
+
+| Title | A tie goes to | Provenance |
+| --- | --- | --- |
+| Pulse (PSP, PS2) | the first collider | measured on PSP, PS2 inherits |
+| Pure | the first collider | inherited from Pulse; Pure ships no `Mag Floor` |
+| HD/Fury | the last collider | measured |
+| 2048, Omega | the last collider | **inherited from HD**, their queries are unread |
+
+What it does, on our race (2026-12-22, `crates/raceplay/tests/hd_magstrip_ground_truth.rs`): a
+craft put on Chenghou reversed at 120 units a second with the throttle held had a magnet lock of
+`0.0` over the whole strip and flew off its crest, up to 27 units above the line. With HD's order
+the lock is full from the strip's first few samples on and it rides at 3.95 to 3.98 units to the strip's end. The
+original was not run there.
+
+Census of the same date, over every layout that loads (28 HD, 38 2048, 38 Omega): each was raced
+under both orders for 60 s (Omega 20 s) with the state hash compared every second. Only Chenghou
+reversed on HD and Modesto reversed on all three part; the other 100 hash the same throughout.
+
 ## The per-vertex scalar is authored and unused
 
 The `f32` per vertex reaches the raycast hit result, averaged over a triangle's

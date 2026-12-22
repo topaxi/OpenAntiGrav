@@ -217,6 +217,21 @@ impl Lane {
         half_to_f32(u16::from_le_bytes([bytes[0], bytes[1]]))
     }
 
+    /// Takes `other`'s adaptation: its two states and which the next frame writes.
+    pub(super) fn copy_from(&self, device: &wgpu::Device, queue: &wgpu::Queue, other: &Lane) {
+        let mut encoder = device.create_command_encoder(&Default::default());
+        for (from, to) in other.adapted.iter().zip(&self.adapted) {
+            encoder.copy_texture_to_texture(
+                from.texture.as_image_copy(),
+                to.texture.as_image_copy(),
+                from.texture.size(),
+            );
+        }
+        queue.submit(Some(encoder.finish()));
+        self.current.set(other.current.get());
+        self.fresh.set(other.fresh.get());
+    }
+
     /// The adaptation as it stands.
     pub(super) fn adaptation(&self) -> Adaptation {
         Adaptation {

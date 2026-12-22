@@ -355,7 +355,12 @@ impl Session {
                 .filter(|_| shell.menu_skin.small_font.is_some()),
             pens: crate::boot::fonts::pens_of(shell.menu_skin),
             frame: if pause_view.is_some() {
-                shell.frame.without_marks()
+                // The pause screen keeps the front end's row budget: its hints sit where
+                // that frame's footer does.
+                oag_ui::menu::Frame {
+                    floor: shell.frame.content_bottom(skin.space()),
+                    ..shell.frame.without_marks()
+                }
             } else if pause_scrim.is_some() {
                 shell.frame.without_footer(skin.space().size.1)
             } else {

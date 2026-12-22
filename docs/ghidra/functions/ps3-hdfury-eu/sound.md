@@ -1235,4 +1235,4 @@ Read 2026-12-16; called by `FUN_00623be8` and `Scream_DoGrainBranch` (`0x0062617
 line for line ([sound.md](../psp-pulse-usa/sound.md#the-instance-limit)), the comparison with the new
 copy's volume included: limit `+0x05`, volume `+0x86`, start stamp `+0x184`, stopping `+0x22 & 4`. The law
 and the differences between the builds are on
-[cue-instance-limit.md](../vita-2048-eu-v104/cue-instance-limit.md). Not wired for HD.
+[cue-instance-limit.md](../vita-2048-eu-v104/cue-instance-limit.md). Ported for the weapons bank.

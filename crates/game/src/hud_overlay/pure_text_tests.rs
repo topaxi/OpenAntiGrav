@@ -8,6 +8,7 @@
 use oag_hud::{PaceTier, Readout, TimeTrialPace};
 
 use super::Overlay;
+use crate::test_gpu::device;
 
 /// `(x, y, width, height)` of one glyph quad in the 480x272 grid.
 type Rect = [f32; 4];
@@ -90,12 +91,6 @@ const TEXELS: &[(Rect, [f32; 4])] = &[
     ([431.5, 206.5, 28.8, 33.3], [172.5, 5.5, 33.0, 38.0]),
     ([1.0, -4.0, 12.0, 18.0], [45.5, 22.5, 13.0, 19.0]),
 ];
-
-fn device() -> Option<(wgpu::Device, wgpu::Queue)> {
-    let instance = wgpu::Instance::default();
-    let adapter = oag_gpu::test_adapter::request(&instance)?;
-    pollster::block_on(adapter.request_device(&Default::default())).ok()
-}
 
 /// The text quads `(rect, uv)` of one HUD frame showing the clocks given in seconds.
 fn quads(

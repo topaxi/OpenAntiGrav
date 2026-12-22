@@ -16,6 +16,7 @@ use oag_core::Rng;
 use oag_core::math::Vec3;
 use oag_weapons::projectile::leach_beam::{Beam, DISCONNECT_LINGER_SECONDS, Kind, POOL_SIZE};
 
+use super::copies;
 use super::layers::{self, CueVoice};
 use super::ranges::Reach;
 use super::repeating::TICK_SECONDS;
@@ -114,7 +115,7 @@ impl LeachVoices {
     pub(super) fn tick(
         &mut self,
         mixer: &mut Mixer,
-        banks: &Banks,
+        (banks, player_slot): (&Banks, usize),
         rng: &mut Rng,
         listener: &Listener,
         beams: &[Option<Beam>; POOL_SIZE],
@@ -141,7 +142,16 @@ impl LeachVoices {
                 continue;
             }
             entry.beam = Some((beam.owner, beam.target, beam.age));
+            let spared = banks.spares_player_loops()
+                && [beam.owner, beam.target]
+                    .map(usize::from)
+                    .contains(&player_slot);
             if let Some(program) = banks.program(Cue::LeachAttach) {
+                let program = &if spared {
+                    program.for_player(banks)
+                } else {
+                    program.clone()
+                };
                 let bus = Cue::LeachAttach.bus();
                 let at = place_of(beam);
                 match &mut entry.playing {
@@ -175,12 +185,15 @@ impl LeachVoices {
                 // cue has an instance limit was cut by a newer copy, and stays silent.
                 Some(_) => {
                     entry.held = None;
-                    entry.latched = !banks.limits(Cue::LeachAttach).is_empty();
+                    entry.latched = !spared && !banks.limits(Cue::LeachAttach).is_empty();
                 }
                 None if !entry.latched => {
-                    if let Some(started) = banks.voices(Cue::LeachAttach, rng)
+                    if let Some(mut started) = banks.voices(Cue::LeachAttach, rng)
                         && let Some(at) = place_of(beam)
                     {
+                        if spared {
+                            started = copies::unlimited(started);
+                        }
                         entry.start(mixer, started, at);
                     }
                 }

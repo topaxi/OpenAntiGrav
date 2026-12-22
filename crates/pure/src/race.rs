@@ -99,6 +99,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     launch_hover: None,
     hover_rig: None,
     zone_hover_rig: None,
+    later_collider_wins_tie: oag_title::pre_race::Sourced::inherited(false, "Wipeout Pulse"),
     zone_handling: None,
     craft_laws: Some(&CRAFT_LAWS),
     hull_shake: None,
@@ -386,6 +387,10 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
         origin: oag_title::Origin::Measured,
     }),
     pad_refused: None,
+    weapon_copies: Some(oag_title::pre_race::Sourced::measured(oag_title::CopyLaw {
+        counts_stopping: true,
+        ..oag_title::CopyLaw::OLDER
+    })),
     streamed_speech: None,
     hashed_cues: None,
     hashed_contact_cues: None,

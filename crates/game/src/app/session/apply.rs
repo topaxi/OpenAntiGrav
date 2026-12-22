@@ -336,6 +336,13 @@ impl Session {
                 self.reload_loading_assets();
             }
             "display.hud_style" => self.settings.display.hud_style = text.to_string(),
+            // Read by the next frame: `stereo_config` asks the settings every time.
+            key if key.starts_with(settings::STEREO_PREFIX) => {
+                if let Err(e) = self.settings.stereo.set(key, &text) {
+                    warn!("ignoring {setting} = {text:?}: {e}");
+                    return;
+                }
+            }
             // Applied by the next frame the race draws: the session hands the choice to the
             // HUD overlay and the race every frame.
             "display.dynamic_hud" => match text.parse::<display::DynamicHud>() {

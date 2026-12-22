@@ -2,14 +2,17 @@
 //! the admission of a play's voices against them
 //! (`docs/ghidra/functions/vita-2048-eu-v104/cue-instance-limit.md`).
 //!
-//! Wired for 2048's `SBlk` version 5 banks alone ([`Bank::is_hashed`]). The same byte is on the
-//! older banks, where the rule differs by title and is not wired.
+//! A hashed bank (2048's `SBlk` version 5) is played by the Vita's rule. On an older bank a
+//! cue is limited only where the loader set the title's [`LimitRule`] on the bank: the weapons
+//! bank's cues.
 
 use std::sync::Arc;
 
 use oag_audio::{CopyId, CopyLimit, Mixer};
 use oag_formats::sblk::timeline::Handler;
-use oag_formats::sblk::{Bank, Cue};
+use oag_formats::sblk::{Bank, Cue, LimitRule};
+
+use super::layers::CueVoice;
 
 /// One limited handler of a play.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -37,13 +40,24 @@ pub(super) fn limits_of(limits: &Limits) -> Vec<CopyLimit> {
 /// The limited handlers a voice belongs to, outermost first; empty where nothing limits it.
 pub type Limits = Arc<[HandlerLimit]>;
 
+fn rule_of(bank: &Bank) -> Option<LimitRule> {
+    if bank.is_hashed() {
+        Some(LimitRule::VITA)
+    } else {
+        bank.limit_rule
+    }
+}
+
 fn copy_limit(bank: &Bank, cue: &Cue) -> Option<CopyLimit> {
-    let limit = bank.is_hashed().then(|| cue.instance_limit()).flatten()?;
+    let rule = rule_of(bank)?;
+    let limit = cue.instance_limit()?;
     Some(CopyLimit {
         cue: (u64::from(bank.cue_table_hash()) << 16) | u64::from(cue.index),
         copies: limit.copies,
         cut_quietest: limit.cut_quietest,
         cut_oldest: limit.cut_oldest,
+        quietest_needs_louder: rule.quietest_needs_louder,
+        counts_stopping: rule.counts_stopping,
     })
 }
 
@@ -65,7 +79,11 @@ pub(super) fn of_handlers(bank: &Bank, handlers: &[Handler]) -> Vec<Limits> {
             .parent
             .and_then(|parent| out.get(parent))
             .map_or_else(Vec::new, |limits| limits.to_vec());
-        let own = bank.cue(handler.cue).and_then(|cue| copy_limit(bank, &cue));
+        let asked = handler.parent.is_none() || rule_of(bank).is_some_and(|r| r.children_asked);
+        let own = asked
+            .then(|| bank.cue(handler.cue))
+            .flatten()
+            .and_then(|cue| copy_limit(bank, &cue));
         chain.extend(own.map(|limit| HandlerLimit {
             handler: index,
             scale: handler.scale,
@@ -74,6 +92,14 @@ pub(super) fn of_handlers(bank: &Bank, handlers: &[Handler]) -> Vec<Limits> {
         out.push(chain.into());
     }
     out
+}
+
+/// `voices` counting against no cue.
+pub(super) fn unlimited(voices: Vec<CueVoice>) -> Vec<CueVoice> {
+    voices
+        .into_iter()
+        .map(|voice| voice.limited(&Limits::default()))
+        .collect()
 }
 
 /// The handlers of one play the mixer has answered for, so the voices of one handler join one
@@ -139,6 +165,8 @@ pub(super) fn one(cue: u64, copies: i8, cut_quietest: bool, cut_oldest: bool) ->
             copies,
             cut_quietest,
             cut_oldest,
+            quietest_needs_louder: false,
+            counts_stopping: false,
         },
     }])
 }
@@ -146,7 +174,7 @@ pub(super) fn one(cue: u64, copies: i8, cut_quietest: bool, cut_oldest: bool) ->
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sfx::layers::{CueVoice, Where, start};
+    use crate::sfx::layers::{Where, start};
     use oag_audio::{Bus, Sound};
 
     /// `ROCKEXPLWALL`'s shape: the first voice a play starts is a child's, and the cue itself
@@ -161,6 +189,8 @@ mod tests {
                 copies,
                 cut_quietest: false,
                 cut_oldest: true,
+                quietest_needs_louder: false,
+                counts_stopping: false,
             },
         };
         let sound = Arc::new(Sound::new(vec![1_000; 48_000], 1, 48_000).expect("sound"));

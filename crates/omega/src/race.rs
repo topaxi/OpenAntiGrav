@@ -114,6 +114,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     launch_hover: Some(&LAUNCH_HOVER),
     hover_rig: None,
     zone_hover_rig: None,
+    later_collider_wins_tie: oag_title::pre_race::Sourced::inherited(true, "Wipeout HD"),
     // Unread: whether this title's Zone reads a Zone file, and which (`hover-four-point.md`).
     zone_handling: None,
     craft_laws: Some(&CRAFT_LAWS),
@@ -472,6 +473,7 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
         bank: r"Data\audio\sound\English(US)\Weapons_NGP.bnk",
         event: "NGP_DenyWeapon__Weapons_NGP",
     }),
+    weapon_copies: None,
     streamed_speech: None,
     leach_attach: oag_title::LeachAttachEmitter::BeamMidpoint,
     emitter_ranges: None,

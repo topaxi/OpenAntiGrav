@@ -8,6 +8,7 @@
 use oag_hud::Readout;
 
 use super::Overlay;
+use crate::test_gpu::device;
 
 /// `(x, y, width, height)` of one glyph quad in the 960x544 grid.
 type Rect = [f32; 4];
@@ -25,12 +26,6 @@ const FIRST_LAP: &[Rect] = &[
     [24.5, 28.5, 22.0, 30.0],
     [43.5, 28.5, 25.0, 30.0],
 ];
-
-fn device() -> Option<(wgpu::Device, wgpu::Queue)> {
-    let instance = wgpu::Instance::default();
-    let adapter = oag_gpu::test_adapter::request(&instance)?;
-    pollster::block_on(adapter.request_device(&Default::default())).ok()
-}
 
 /// The text quads of one HUD frame on the first lap.
 fn quads(device: &wgpu::Device, queue: &wgpu::Queue, overlay: &mut Overlay) -> Vec<Rect> {

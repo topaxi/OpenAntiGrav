@@ -51,6 +51,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     launch_hover: None,
     hover_rig: None,
     zone_hover_rig: Some(&ZONE_HOVER_RIG),
+    later_collider_wins_tie: oag_title::pre_race::Sourced::measured(false),
     zone_handling: None,
     craft_laws: None,
     hull_shake: None,
@@ -245,6 +246,10 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     wwise: None,
     vr: None,
     pad_refused: None,
+    weapon_copies: Some(oag_title::pre_race::Sourced::measured(oag_title::CopyLaw {
+        child_starts_unasked: oag_title::effects::Platforms::Only(&[oag_title::Platform::Ps2]),
+        ..oag_title::CopyLaw::OLDER
+    })),
     streamed_speech: None,
     hashed_cues: None,
     hashed_contact_cues: None,

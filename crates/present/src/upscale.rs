@@ -96,6 +96,7 @@ pub struct Presentation {
 }
 
 mod blit;
+mod eyes;
 mod screen;
 mod targets;
 mod temporal;
@@ -194,6 +195,10 @@ pub struct Framebuffer {
     /// The screen filter between [`Framebuffer::output`] and the grade, when
     /// a profile names one. See [`screen`].
     screen: Option<screen::ScreenFilter>,
+    /// A stereo frame's second eye, made the first frame one is drawn. See [`eyes`].
+    right_eye: Option<eyes::Eye>,
+    /// The anaglyph's lay pass, made the first frame one is laid.
+    anaglyph: Option<oag_post::anaglyph::Anaglyph>,
 }
 
 /// The presentation-sized target, between the upscale and the surface.
@@ -324,6 +329,8 @@ impl Framebuffer {
             format,
             output,
             screen: None,
+            right_eye: None,
+            anaglyph: None,
         })
     }
 
@@ -1051,6 +1058,13 @@ mod tests;
 #[cfg(test)]
 mod extent_tests;
 
+// A stereo frame's eyes, each resolved alone.
+#[cfg(test)]
+mod eyes_tests;
+
 // The screen filter's own tests, beside `extent_tests` for the same reason.
 #[cfg(test)]
 mod screen_tests;
+
+#[cfg(test)]
+mod test_gpu;

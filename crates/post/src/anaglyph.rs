@@ -6,7 +6,8 @@
 /// The pass, built once for the format both eyes are drawn in.
 #[derive(Debug)]
 pub struct Anaglyph {
-    pipeline: wgpu::RenderPipeline,
+    /// Lays green and blue (the eyes in order) and red (the eyes swapped).
+    pipelines: [wgpu::RenderPipeline; 2],
     layout: wgpu::BindGroupLayout,
     right: Option<Eye>,
 }
@@ -36,18 +37,24 @@ impl Anaglyph {
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
         });
-        let mut target = crate::pass::replacing(format);
-        target.write_mask = wgpu::ColorWrites::GREEN | wgpu::ColorWrites::BLUE;
-        let pipeline = crate::pass::fullscreen_pipeline(
-            device,
-            &shader,
-            &pipeline_layout,
-            "anaglyph",
-            "fs_main",
-            target,
-        );
+        let pipelines = [
+            wgpu::ColorWrites::GREEN | wgpu::ColorWrites::BLUE,
+            wgpu::ColorWrites::RED,
+        ]
+        .map(|mask| {
+            let mut target = crate::pass::replacing(format);
+            target.write_mask = mask;
+            crate::pass::fullscreen_pipeline(
+                device,
+                &shader,
+                &pipeline_layout,
+                "anaglyph",
+                "fs_main",
+                target,
+            )
+        });
         Self {
-            pipeline,
+            pipelines,
             layout,
             right: None,
         }
@@ -94,7 +101,8 @@ impl Anaglyph {
     }
 
     /// Lays `right`'s green and blue over `left`, over the whole of `size`; `left`'s red stays.
-    /// Both eyes are the same size, their pictures at the same place.
+    /// With the eyes `swapped`, `right`'s red is laid instead and `left` keeps its green and
+    /// blue. Both eyes are the same size, their pictures at the same place.
     pub fn lay(
         &self,
         device: &wgpu::Device,
@@ -102,6 +110,7 @@ impl Anaglyph {
         right: &wgpu::TextureView,
         left: &wgpu::TextureView,
         size: (u32, u32),
+        swapped: bool,
     ) {
         let group = crate::pass::group(
             device,
@@ -112,7 +121,7 @@ impl Anaglyph {
         crate::pass::draw(
             encoder,
             "anaglyph",
-            &self.pipeline,
+            &self.pipelines[usize::from(swapped)],
             &[&group],
             left,
             (0.0, 0.0),

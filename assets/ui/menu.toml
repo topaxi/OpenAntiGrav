@@ -1076,6 +1076,43 @@ string_id = "OAG_DISPLAY_GAMMA"
 setting = "display.gamma"
 values = ["60", "80", "90", "100", "110", "120", "140"]
 
+# Stereo 3D (`docs/rendering/stereo.md`, "Wired"), dropped on a title with no eye law. `3D MODE`
+# and `3D POWER` are HD 02.30's own rows, range and defaults; before 02.30 and for the other two,
+# ours. `OAG_STEREO` and its companions override all four for a developer.
+[[page.entry]]
+kind = "choice"
+label = "3D MODE"
+string_id = "OAG_DISPLAY_STEREO_MODE"
+setting = "stereo.mode"
+values = ["off", "on"]
+
+[[page.entry]]
+kind = "choice"
+label = "3D POWER"
+string_id = "OAG_DISPLAY_STEREO_POWER"
+setting = "stereo.power"
+values = [
+    "0", "5", "10", "15", "20", "25", "30", "35", "40", "45", "50",
+    "55", "60", "65", "70", "75", "80", "85", "90", "95", "100",
+]
+disabled_by = { setting = "stereo.mode", value = "off" }
+
+[[page.entry]]
+kind = "choice"
+label = "3D OUTPUT"
+string_id = "OAG_DISPLAY_STEREO_OUTPUT"
+setting = "stereo.output"
+values = ["side-by-side", "top-bottom", "frame-packed", "anaglyph"]
+disabled_by = { setting = "stereo.mode", value = "off" }
+
+[[page.entry]]
+kind = "choice"
+label = "3D EYE ORDER"
+string_id = "OAG_DISPLAY_STEREO_EYES"
+setting = "stereo.swapped"
+values = ["normal", "swapped"]
+disabled_by = { setting = "stereo.mode", value = "off" }
+
 [[page.entry]]
 kind = "back"
 label = "BACK"
@@ -1318,6 +1355,11 @@ warn_when = [
     # ceiling with a 50 % minimum the controller drops the extent below the
     # presentation rectangle and FSR 1 magnifies - so warning here would be
     # telling a player a working setting is dead.
+    # Stereo runs no temporal pass (`docs/rendering/stereo.md`, "Wired").
+    { message = "3D DRAWS THIS AS FSR 1", all = [
+        { setting = "graphics.reconstruction", value = "fsr3" },
+        { setting = "stereo.mode", value = "on" },
+    ] },
     { message = "NO EFFECT AT RENDER SCALE 100 OR ABOVE", all = [
         { setting = "graphics.reconstruction", value = "fsr1" },
         { setting = "graphics.render_scale", values = ["100", "125", "150", "200"] },

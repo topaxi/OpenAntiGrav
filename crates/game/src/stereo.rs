@@ -1,39 +1,109 @@
-//! Stereo 3D as the game switches it on (ADR-0129). Off by default; for now the developer's
-//! switch alone turns it on, and the settings rows are lane 5c's:
+//! Stereo 3D as the game switches it on (ADR-0129). Off by default; the DISPLAY page's 3D rows
+//! (`settings::Stereo3d`) turn it on, and the developer's switches override them:
 //!
-//! - `OAG_STEREO=anaglyph`: draw a race as two eyes laid into a red and cyan anaglyph;
+//! - `OAG_STEREO`: the output, `side-by-side` (`sbs`), `top-bottom` (`tb`), `frame-packed` or
+//!   `anaglyph`;
 //! - `OAG_STEREO_POWER`: `3D Power`, 0 to 100 (default 100); 0 draws two equal eyes;
 //! - `OAG_STEREO_SCREEN_MM`: the screen's width in millimetres (default 900, the original's
-//!   fallback; `docs/rendering/stereo.md`, "Screen width on a desktop").
+//!   fallback; `docs/rendering/stereo.md`, "Screen width on a desktop");
+//! - `OAG_STEREO_SWAP`: any value puts the right eye where the left one goes.
 //!
-//! A title with no eye law (`oag_title::Looks::stereo`), a split screen and a race dealt across
-//! windows draw mono, each with a warning.
+//! A title with no eye law (`oag_title::Looks::stereo`) draws mono, and its screens are not
+//! packed. A split screen and a race dealt across windows draw mono to both eyes. Each with a
+//! warning.
+
+use std::sync::OnceLock;
 
 use log::warn;
-use oag_raceplay::stereo::{EyePair, Output, Strength};
+use oag_display::stereo::Layout;
+use oag_raceplay::stereo::{EyePair, Strength};
+
+use crate::settings::Stereo3d;
+
+/// What the player asked for, whatever race or screen it ends up drawing.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Config {
+    pub layout: Layout,
+    /// The right eye drawn where the left eye goes.
+    pub swapped: bool,
+    pub strength: Strength,
+}
+
+impl Config {
+    /// What `wanted` asks for under the developer's switches, each of which wins over its own
+    /// setting; `OAG_STEREO` switches stereo on by itself. `None` is mono.
+    #[must_use]
+    pub fn resolve(wanted: &Stereo3d) -> Option<Self> {
+        let over = Overrides::read();
+        let layout = over.layout.or(wanted.mode.then_some(wanted.output))?;
+        Some(Self {
+            layout,
+            swapped: over.swapped || wanted.swapped,
+            strength: Strength {
+                power_percent: over
+                    .power
+                    .unwrap_or(f32::from(wanted.power))
+                    .clamp(0.0, 100.0),
+                screen_width_mm: over
+                    .screen_mm
+                    .unwrap_or(oag_raceplay::stereo::DEFAULT_SCREEN_WIDTH_MM),
+            },
+        })
+    }
+
+    /// The developer's switches alone, for a capture a player's profile must not change.
+    #[must_use]
+    pub fn from_env() -> Option<Self> {
+        Self::resolve(&Stereo3d::default())
+    }
+}
+
+/// The developer's switches. Read once: the environment does not change.
+#[derive(Debug, Clone, Copy)]
+struct Overrides {
+    layout: Option<Layout>,
+    power: Option<f32>,
+    screen_mm: Option<f32>,
+    swapped: bool,
+}
+
+impl Overrides {
+    fn read() -> Self {
+        static ENV: OnceLock<Overrides> = OnceLock::new();
+        *ENV.get_or_init(|| {
+            let number = |name: &str| std::env::var(name).ok()?.parse::<f32>().ok();
+            let layout = std::env::var("OAG_STEREO").ok().and_then(|value| {
+                value
+                    .parse::<Layout>()
+                    .map_err(|why| warn!("OAG_STEREO: {why}"))
+                    .ok()
+            });
+            Overrides {
+                layout,
+                power: number("OAG_STEREO_POWER"),
+                screen_mm: number("OAG_STEREO_SCREEN_MM"),
+                swapped: std::env::var_os("OAG_STEREO_SWAP").is_some(),
+            }
+        })
+    }
+}
 
 /// A race drawn in stereo: its eyes' pair and how they are laid out.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Stereo {
     pub pair: EyePair,
-    pub output: Output,
+    pub output: Layout,
 }
 
 /// What a race with `law` (`title` names it in the warning) and `views` views on screen, `windows`
-/// whether it is dealt across windows, draws with: `None` is mono.
+/// whether it is dealt across windows, draws with under `config`: `None` is mono.
 #[must_use]
-pub fn from_env(
+pub fn for_race(
+    config: Config,
     title: &str,
     law: Option<oag_title::StereoLaw>,
     (views, windows): (usize, bool),
 ) -> Option<Stereo> {
-    let output = match std::env::var("OAG_STEREO").ok()?.as_str() {
-        "anaglyph" => Output::Anaglyph,
-        other => {
-            warn!("OAG_STEREO={other} is not an output this build draws (anaglyph); drawing mono");
-            return None;
-        }
-    };
     let Some(law) = law else {
         warn!("stereo 3D: {title} has no eye law yet; drawing mono");
         return None;
@@ -42,129 +112,96 @@ pub fn from_env(
         warn!("stereo 3D with a split screen or several windows is not drawn yet; drawing mono");
         return None;
     }
-    let number = |name: &str, default: f32| {
-        std::env::var(name)
-            .ok()
-            .and_then(|value| value.parse::<f32>().ok())
-            .unwrap_or(default)
-    };
-    let strength = Strength {
-        power_percent: number("OAG_STEREO_POWER", 100.0).clamp(0.0, 100.0),
-        screen_width_mm: number(
-            "OAG_STEREO_SCREEN_MM",
-            oag_raceplay::stereo::DEFAULT_SCREEN_WIDTH_MM,
-        ),
-    };
-    let pair = oag_raceplay::stereo::pair(law.race, strength);
+    let pair = oag_raceplay::stereo::pair(law.race, config.strength);
     log::info!(
-        "stereo 3D: {output:?}, 3D Power {}%, A {:.6}, B {:.6}",
-        strength.power_percent,
+        "stereo 3D: {:?}, 3D Power {}%, A {:.6}, B {:.6}",
+        config.layout,
+        config.strength.power_percent,
         pair.a,
         pair.b
     );
-    Some(Stereo { pair, output })
+    Some(Stereo {
+        pair,
+        output: config.layout,
+    })
 }
 
-/// A race's two eyes on the GPU: the right eye's target and the anaglyph that lays it over the
-/// left eye's, both made the first frame and again when the left eye's target changes.
-#[derive(Debug)]
+/// A race's two eyes: how they are drawn.
+#[derive(Debug, Clone, Copy)]
 pub struct Eyes {
     pub stereo: Stereo,
-    anaglyph: Option<oag_post::anaglyph::Anaglyph>,
 }
 
 impl Eyes {
     #[must_use]
     pub fn new(stereo: Stereo) -> Self {
-        Self {
-            stereo,
-            anaglyph: None,
-        }
+        Self { stereo }
     }
 
     /// Both eyes of the frame (`oag_raceplay::Scene::render_stereo`): the left into `left`'s
-    /// view, the right into its twin. `effects`' timers go to the left eye alone.
+    /// view, the right into `right`, a target of the same size. `effects`' timers go to the left
+    /// eye alone.
     pub fn render(
-        &mut self,
+        &self,
         (scene, race): (&oag_raceplay::Scene, &oag_raceplay::Race),
         left: oag_raceplay::Gpu<'_>,
+        right: &wgpu::TextureView,
         viewport: (f32, f32, f32, f32),
         (settings, effects): (
             oag_raceplay::ViewSettings<'_>,
             oag_raceplay::WindowEffects<'_>,
         ),
     ) -> oag_present::perf::SceneStats {
-        let anaglyph = self.anaglyph.get_or_insert_with(|| {
-            oag_post::anaglyph::Anaglyph::new(left.device, left.view.texture().format())
-        });
         let right = oag_raceplay::Gpu {
-            view: anaglyph.right_eye(left.device, left.view.texture()),
+            view: right,
             ..left
         };
-        let pair = self.stereo.pair;
         scene.render_stereo(
             [left, right],
             race,
             viewport,
             (settings, effects),
-            pair,
+            (self.stereo.pair, self.stereo.output),
             |_, _| {},
         )
     }
-
-    /// The right eye's target and its view, once [`Self::render`] has drawn one.
-    #[must_use]
-    pub fn right(&self) -> Option<&oag_post::anaglyph::Eye> {
-        self.anaglyph.as_ref()?.right()
-    }
-
-    /// The right eye laid over the left eye's picture in `left` (the whole of its texture), as
-    /// [`Stereo::output`] lays them; recorded into `encoder`.
-    pub fn lay(&self, recording: oag_raceplay::Encoding<'_>) {
-        let (Some(anaglyph), Some((_, right))) = (&self.anaglyph, self.right()) else {
-            return;
-        };
-        let size = recording.gpu.view.texture().size();
-        anaglyph.lay(
-            recording.gpu.device,
-            recording.encoder,
-            right,
-            recording.gpu.view,
-            (size.width, size.height),
-        );
-    }
 }
 
-/// A windowed race's stereo, read from the switch the first frame it is drawn.
+/// A windowed race's stereo, worked out again whenever what it is asked for changes.
 #[derive(Debug, Default)]
-pub enum Window {
-    #[default]
-    Unread,
-    Mono,
-    Eyes(Box<Eyes>),
+pub struct Window {
+    asked: Option<(Config, usize, bool)>,
+    current: Option<Stereo>,
 }
 
 impl Window {
-    /// The race's eyes, the switch read the first time: `title` with `views` views on screen,
-    /// `windows` whether it is dealt across windows.
-    pub fn eyes(
+    /// Sets what is asked for this frame and returns the race's eyes: `title` with `views` views
+    /// on screen, `windows` whether it is dealt across windows. `None` asks for mono.
+    pub fn set(
         &mut self,
+        config: Option<Config>,
         title: &oag_title::Title,
         (views, windows): (usize, bool),
-    ) -> Option<&mut Eyes> {
-        if matches!(self, Self::Unread) {
-            *self = from_env(title.name, title.looks.stereo, (views, windows))
-                .map_or(Self::Mono, |on| Self::Eyes(Box::new(Eyes::new(on))));
+    ) -> Option<Eyes> {
+        let asked = config.map(|config| (config, views, windows));
+        if asked != self.asked {
+            self.asked = asked;
+            self.current = config.and_then(|config| {
+                for_race(config, title.name, title.looks.stereo, (views, windows))
+            });
         }
-        match self {
-            Self::Eyes(eyes) => Some(eyes),
-            _ => None,
-        }
+        self.eyes()
+    }
+
+    /// The eyes [`Self::set`] last worked out.
+    #[must_use]
+    pub fn eyes(&self) -> Option<Eyes> {
+        self.current.map(Eyes::new)
     }
 
     /// Whether the race is drawn in stereo.
     #[must_use]
     pub fn on(&self) -> bool {
-        matches!(self, Self::Eyes(_))
+        self.current.is_some()
     }
 }

@@ -996,14 +996,19 @@ impl ApplicationHandler for App {
             // `crate::app::pointer`. Every stage reads them through
             // `Session::frame`; nothing is mapped or decided here.
             WindowEvent::CursorMoved { position, .. } => {
-                session.pointer.cursor_moved(position.x, position.y);
+                let (x, y) = session.to_canvas(position.x, position.y);
+                session.pointer.cursor_moved(x, y);
             }
             WindowEvent::CursorLeft { .. } => session.pointer.cursor_left(),
             WindowEvent::MouseInput { state, button, .. } => {
                 session.pointer.button(button, state);
             }
             WindowEvent::MouseWheel { delta, .. } => session.pointer.wheel(delta),
-            WindowEvent::Touch(touch) => session.touch(touch),
+            WindowEvent::Touch(mut touch) => {
+                (touch.location.x, touch.location.y) =
+                    session.to_canvas(touch.location.x, touch.location.y);
+                session.touch(touch);
+            }
 
             // A file dragged onto the chooser: a disc image
             // (see `Launcher::dropped`). winit's Wayland backend reports none

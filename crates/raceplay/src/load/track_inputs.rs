@@ -191,7 +191,11 @@ pub(super) fn resolve(
         None => report.push("no Start Position node: spawning on the spline instead".to_string()),
     }
     let nodes = surfaces::of_track(archives, &track, &track_blob, report)?;
-    let collision = collision_world(&nodes);
+    let collision =
+        collision_world(&nodes).with_tie(match title.race.later_collider_wins_tie.value {
+            true => oag_physics::collide::Tie::LastCollider,
+            false => oag_physics::collide::Tie::FirstCollider,
+        });
     report.push(format!(
         "{} collision node(s) -> {} collider(s), {} triangle(s)",
         nodes.len(),

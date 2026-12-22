@@ -11,7 +11,7 @@
 
 use super::frame_plan::{PassKind, plan_stereo};
 use super::*;
-use crate::stereo::{EyePair, Output, Side, eyes};
+use crate::stereo::{EyePair, Side, eyes};
 
 impl Scene {
     /// Draws `race` as stereo eyes `pair` apart, the left eye into `targets[0]`, the right into
@@ -26,21 +26,21 @@ impl Scene {
         race: &Race,
         viewport: (f32, f32, f32, f32),
         (settings, effects): (ViewSettings<'_>, WindowEffects<'_>),
-        pair: EyePair,
+        (pair, layout): (EyePair, oag_display::stereo::Layout),
         mut after_eye: impl FnMut(Side, Encoding<'_>),
     ) -> SceneStats {
         let motion_blur = effects.motion_blur;
         let plan = plan_stereo(
             &self.frame_facts(race, viewport, &settings, motion_blur),
             eyes(pair),
-            Output::Anaglyph,
+            layout,
         );
         if plan.before.runs(PassKind::PortalView) {
             let drawn = [(race.view.viewed_slot(&race.core), viewport)];
             self.draw_portal_view(targets[0].device, targets[0].queue, race, &drawn, &settings);
         }
         if let Some(hd) = &self.hd {
-            hd.prepare_right_eye(targets[1].device);
+            hd.prepare_right_eye(targets[1].device, targets[1].queue);
         }
         let mut stats = SceneStats::default();
         let mut effects = Some(effects);

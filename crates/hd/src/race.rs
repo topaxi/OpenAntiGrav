@@ -64,12 +64,12 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     look_back_hides_hud: oag_title::pre_race::Sourced::measured(false),
     look_back_rig: oag_title::look_back::LookBackRig::HD_FAMILY,
     hud_waits_for_go: oag_title::pre_race::Sourced::measured(&["zone"]),
-    // Read in the craft update and measured on three RPCS3 boots (2026-10-08): the hover target is
-    // clamped low through the flyby and countdown and released after the green light. See
-    // `docs/ghidra/functions/ps3-hdfury-eu/hover-target.md`.
+    // The hover target is clamped low through the flyby and countdown and released after the green
+    // light: `docs/ghidra/functions/ps3-hdfury-eu/hover-target.md`.
     launch_hover: Some(&LAUNCH_HOVER),
     hover_rig: Some(&HOVER_RIG),
     zone_hover_rig: Some(&ZONE_HOVER_RIG),
+    later_collider_wins_tie: oag_title::pre_race::Sourced::measured(true),
     zone_handling: Some(&ZONE_HANDLING),
     craft_laws: Some(&CRAFT_LAWS),
     hull_shake: Some(oag_title::pre_race::Sourced::measured(
@@ -641,10 +641,9 @@ pub const ZONE_CLASS_ANNOUNCER: &oag_title::ZoneClassAnnouncer = &oag_title::Zon
 /// circuit and a voice-over; there is no `shiphd_zone.bnk` to point at, and
 /// "the same bank" is the honest answer rather than a fallback.
 ///
-/// **HD has no `~ENGINE`.** Its ship audio is a per-event set - `c_CShipWall`,
-/// `c_CShipShip`, `c_GShipShip`, `c_ElecArcA`..`D`, `c_CrackLoopL/C/R` - which
-/// is a different design and not a renamed cue, so no field here can supply it
-/// and the loader reports the miss. See `docs/formats/psp-audio.md`.
+/// **HD has no `~ENGINE`.** Its ship audio is a per-event set (`c_CShipWall`, `c_CShipShip`,
+/// `c_GShipShip`, `c_ElecArcA`..`D`, `c_CrackLoopL/C/R`), not a renamed cue, so no field here can
+/// supply it and the loader reports the miss. See `docs/formats/psp-audio.md`.
 pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     // HD's hardware gain is `K * cue^2 * waveform^2` (`oag_sound::hd_mix::PSP_UNITY`).
     group_mix: None,
@@ -693,12 +692,10 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
         }),
         voices: None,
     }),
-    // The banks a circuit's nodes spell besides their own, each named by the
-    // executable: the sound manager's constructor loads `generaltrack`,
-    // `voppler` and `speech_PreRaceChatter` (label `radios`) for the whole
-    // session, and the race-bank table holds `crowd.bnk` beside `ShipHD.bnk`
-    // (`docs/formats/hd-audio.md`). They sit in `Data\Sound\` with every other
-    // HD bank, not in Pulse's or 2048's directory.
+    // The banks a circuit's nodes spell besides their own, each named by the executable: the
+    // sound manager's constructor loads `generaltrack`, `voppler` and `speech_PreRaceChatter`
+    // (label `radios`) for the session, and the race-bank table holds `crowd.bnk` beside
+    // `ShipHD.bnk` (`docs/formats/hd-audio.md`). All sit in `Data\Sound\` with HD's other banks.
     track: oag_title::TrackBanks {
         shared: &[
             r"Data\Sound\generaltrack.bnk",
@@ -714,6 +711,9 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     wwise: None,
     vr: None,
     pad_refused: None,
+    weapon_copies: Some(oag_title::pre_race::Sourced::measured(
+        oag_title::CopyLaw::OLDER,
+    )),
     streamed_speech: None,
     hashed_cues: None,
     hashed_contact_cues: None,
