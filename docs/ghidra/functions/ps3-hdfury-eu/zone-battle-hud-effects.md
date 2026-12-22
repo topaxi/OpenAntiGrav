@@ -64,23 +64,32 @@ Read from the same file (`scripts/ps3-microcode.py vp-file <file> 2`, 13 instruc
 and `o[TC1] = c[209] - R0`. Only `POS` goes through the matrix (`c[0..3]`). `c[209]` is parameter
 `0x3466fc0e`, `eyePositionWorldSpace`. No model matrix touches `N` or `V`.
 
-**The value of `c[209]` in a HUD picture is unread**, and it decides the look of the panel ends:
+`V` is normalised before the `N.V` (fragment `@0x11`..`@0x12`, `DP3` and `DIVSQ` on `f[TC1]`), so a
+far eye does not saturate it.
 
-- This engine takes the view vector in the drawn space, camera at the origin, which leaves a
-  white outline on the BOOST and ABSORB panels for the whole spend. Film 28 and frame 30 show
-  none.
-- With `c[209] = (0, 0, 0)` and the object-space position, the spend outline goes (tried as a
-  shader patch on 2026-12-22, not kept), but the full bar's rays mesh is flat in `z = 0` with
-  normals `(0, 0, 1)`, so its `|N.V|` is 0 and it loses its rays. Frame 06 has a lit outline; that it is the rays' is not measured apart from the
-  body.
+**The picture's draw binds its own eye; it is not left over from the race.**
+`ImageModel_RenderToTexture` draws through `FeModel_DrawAtOrigin_q` (`0x003be688`, call at
+`0x001ba55c`), which points engine parameter 4 (table `+0x98`) at its own buffer
+(`stw r6,0x98(r9)` at `0x003bec74`, `r6 = state+0x310`, count 1), beside `viewProj` (`0x003bec34`)
+and `view` (`0x003bec54`). The value is the inverse translation of the view matrix on top of the
+view stack, `w = 1`. A widget with no camera of its own pushes a copy of the previous view and only
+replaces the projection, so the eye is the origin if that view is the HUD's identity. Confidence 85
+for the binding; 70 for the origin (the model is placed in front of the origin and is visible, the
+matrix under it was not read).
+
+What is **unread** is whether the per-node draw (`0x003e9ea0`, the compiled ops) moves that eye into
+the node's object space. Neither answer fits every frame:
+
+| `c[209]` as the rays see it | Spend frames (film 28, frame 30) | Full bar (frame 06) |
+| --- | --- | --- |
+| The origin, unmoved | outline gone, as the original | rays mesh flat in `z = 0` with normals `(0, 0, 1)`: `\|N.V\| = 0`, no rays, but 06's beads stand past the panel edge and a render without rays has none |
+| Moved by the node's transform (a true view vector, what this engine does) | white outline, which the original has not | matches |
+
+- Mean `|N.V|` with the origin, unmoved: BOOST and ABSORB meshes 0.39, the hex 0.02, the full bar 0.
 - Over a grid of eye positions from -800 to 800 on each axis, the mean `|N.V|` of the full bar's
-  mesh exceeds the spend meshes' by at most about 0.4 (0.87 against 0.48), so no point eye tried
-  switches the spend outline off while it keeps the full bar's on.
-- `ImageModel_RenderToTexture` (`0x001ba398`) shows no write of an eye constant in its own body.
-  The shared per-draw setup that binds `0x3466fc0e` is unread.
+  mesh exceeds the spend meshes' by at most about 0.4 (0.87 against 0.48).
 - A live read did not get there: three RPCS3 frame dumps of a Zone Battle full bar with
-  `hd-draw-dump.py` held neither this program nor `nitrogauge_new`'s, so the picture pass was not
-  captured and no constant was read.
+  `hd-draw-dump.py` held neither this program nor `nitrogauge_new`'s.
 
 ## The widget
 
