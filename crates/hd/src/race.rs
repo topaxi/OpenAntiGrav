@@ -323,9 +323,8 @@ pub const ZONE_TRANSITION: &oag_title::ZoneTransition = &oag_title::ZoneTransiti
 /// Zone mode id) clears the byte that gates every chunk's lightmap and baked-vertex light
 /// sources (`0x003ad8fc`) and copies the bloom values out of the table at `0x008c2ae0` into
 /// the settings block, every frame; the ordinary arm writes `Bloom feedback` back to `0.0`
-/// (`0x003abb0c`). Read at instruction level and then live on RPCS3 in a Zone race on
-/// Vineta K, where the block held every one of them in place of the circuit's own `6.709`
-/// boost and `0.5` sizes (confidence 92). `docs/ghidra/functions/ps3-hdfury-eu/zone-frame.md`.
+/// (`0x003abb0c`). Read statically and live on RPCS3 (Vineta K Zone, the circuit's own values
+/// replaced; confidence 92). `docs/ghidra/functions/ps3-hdfury-eu/zone-frame.md`.
 pub const ZONE_FRAME: &oag_title::ZoneFrame = &oag_title::ZoneFrame {
     lit_by_stage_alone: true,
     surface_ambient_scale: 1.0,
@@ -337,10 +336,9 @@ pub const ZONE_FRAME: &oag_title::ZoneFrame = &oag_title::ZoneFrame {
     vertical_size: 1.0,
     horizontal_size: 1.0,
     feedback: -0.4,
-    // `Environment_UpdateStageBlend` stores the blended `Track.Base Colour Highlight`
-    // times `2.0` (`0x007b1f50`) to the settings block's `+0x510`, `.w` forced to
-    // `2 * 0.5`, at `0x003db260`: the hull programs' `iblScalePower`. Live on RPCS3 at two
-    // stages of two files (`docs/ghidra/functions/ps3-hdfury-eu/zone-hull-light.md`).
+    // `Environment_UpdateStageBlend` stores the blended `Track.Base Colour Highlight` times
+    // `2.0` (`0x007b1f50`) to the settings block's `+0x510`, `.w` forced to `2 * 0.5`, at
+    // `0x003db260`: `iblScalePower`. Live on RPCS3 (`zone-hull-light.md`, same directory).
     hull_probe_tint_scale: Some(2.0),
     detonator_arm: true,
     track_fog: true,
