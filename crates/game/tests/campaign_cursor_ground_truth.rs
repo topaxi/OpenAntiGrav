@@ -16,6 +16,7 @@ use std::path::Path;
 use serde_json::Value;
 
 mod fury_grid;
+mod locked_confirm;
 mod pure_chain;
 
 /// A profile directory; the game's config, data and state live under it.
@@ -66,6 +67,18 @@ impl Profile {
         mods: &Path,
         args: &[&str],
     ) -> Vec<Value> {
+        self.run(image, script, log, mods, args).0
+    }
+
+    /// [`Self::drive_with_args`], with what the run logged too.
+    fn run(
+        &self,
+        image: &Path,
+        script: &str,
+        log: &str,
+        mods: &Path,
+        args: &[&str],
+    ) -> (Vec<Value>, String) {
         let log = self.0.join(log);
         let output = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"))
             .arg(image)
@@ -88,6 +101,7 @@ impl Profile {
             // is checked out; a mod campaign puts a picker behind RACE CAMPAIGN, and this test is
             // about the disc's own campaign.
             .env("OAG_MODS", mods)
+            .env("RUST_LOG", "warn,oag_game=debug")
             .env(PIN.0, PIN.1)
             .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
             .env_remove("WAYLAND_DISPLAY")
@@ -115,7 +129,7 @@ impl Profile {
             })
             .collect();
         assert_pinned(&states);
-        states
+        (states, String::from_utf8_lossy(&output.stderr).into_owned())
     }
 }
 

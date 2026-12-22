@@ -253,6 +253,7 @@ pub const TITLE: &Title = &Title {
         flow: None,
         classes_at_start: None,
         main_row: None,
+        silent_locked_grid: false,
         circuit_unlocks: true,
         loyalty_unlocks: true,
         model_unlocks: None,
