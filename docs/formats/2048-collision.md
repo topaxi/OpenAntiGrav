@@ -9,8 +9,9 @@ separate `track_col.col` beside each `track.vex`: a k-d tree over one triangle
 soup, with a surface byte per triangle.
 
 Read by `oag_vex::kdcol`, validated by
-`crates/vex/tests/kdcol_ground_truth.rs` over **all 26 files** the three EU
-packages ship. Three scratch probes reproduce the measurements below:
+`crates/vex/tests/kdcol_ground_truth.rs` over **all 38 files** the three EU
+packages ship (26 `track_col.col` and 12 `track_col_reversed.col`; the counts
+below this line are of the 26). Three scratch probes reproduce the measurements below:
 `crates/game/examples/vita_surface.rs` (the Wipeout HD pairing and the winding
 check), `vita_colcorpus.rs` (the surface-byte census and the facing statistic)
 and `vita_colspline.rs` (the racing-line tests) (14 in the base package, 4 in `dlc1`, 8 in `dlc2`) - 363,646
@@ -64,7 +65,7 @@ struct SimpleMesh {
 one is a test:
 
 - **The file accounts for every byte.** The reader refuses trailing bytes, and
-  all 26 files end exactly on their final `"----"`. A wrong length anywhere
+  all 38 files end exactly on their final `"----"`. A wrong length anywhere
   fails on the first file.
 - **The leaf runs tile the leaf index array**, no gap and no overlap, on all 26
   - which is what says a node's `+0x10` low half is a triangle count and its
@@ -262,7 +263,8 @@ byte-7 reset triangles. The re-shipped HD circuits (`Ubermall`,
 `Talons_Junction`, `Zone_1`-`4`, `Vineta_K`, `Anulpha_Pass`, `Moa_Therma`,
 `Metropia`, on 2048's DLC and in Omega's `Data\Environments`) author a full set
 of `.vex` collision nodes (Floor, Wall, Reset, TrackWall, some MagFloor) **and**
-ship a `.col` of the same surfaces.
+ship a `.col`. Not every `.vex` copy does, and the `.col` is not always the
+same set: see [below](#against-hds-own-copy).
 
 **What this engine does**: `oag_raceplay::load::surfaces` reads the sibling
 **when the `.vex` authors no ground** (no `Floor` or `MagFloor` node), and
@@ -273,7 +275,9 @@ every craft fell from the grid into that volume and was put back, 153 times
 each in 12,000 ticks. The re-shipped HD circuits keep their `.vex` collision
 alone. **Checked, differs** from the original there: it reads both, and reading
 both here would double their floor and wall under the force law, so they are
-left as they raced before. A sweep of every 2048 and Omega layout both ways
+left as they raced before. On every re-shipped layout with both, the `.col`
+is a subset of the `.vex` as a set of triangles, so the `.vex` alone already is
+that union. A sweep of every 2048 and Omega layout both ways
 (lone Ace, VENOM, 3,000 ticks) changed on `sol` only.
 
 **Omega: ported.** Its `data\environments2048\sol\track.vex` carries the same
@@ -285,13 +289,74 @@ floor under every grid slot).
 before the `_reversed`, beside `track_reversed.vex` - and `kdcol::sibling_name`
 pairs it since 2026-09-30 (before, only `track.vex` was paired, so a reversed
 circuit that authors no collision in its `.vex` loaded none). 2048's packages
-ship 12 of them (3 in the base package, 5 in `dlc1`, 4 in `dlc2`), which the
-"26 files" count above, all `track_col.col`, does not include. Five reversed
+ship 12 of them (3 in the base package, 5 in `dlc1`, 4 in `dlc2`). Five reversed
 circuits changed from no collision to this file (Amphiseum, Modesto Heights,
 Sebenco Climb, Sol 2, Tech De Ra); the other reversed circuits either author
-their collision in the `.vex` or do not load. The reversed files were read
-with the same reader and were not validated separately here.
+their collision in the `.vex` or do not load.
 
 **The vertices are world space already**, so nothing composes a transform onto
 them. That is measured here rather than inherited from the `.vex` path: the
 Rosetta above matches 2048's triangles to HD's world-space ones within one unit.
+
+## Against HD's own copy
+
+2048's DLC re-ships the twelve HD and Fury circuits (28 layouts: both
+directions of eight and four, plus Zone 1 to 4). Measured 2026-12-22 from the
+shipped files of both titles, each through its own reader. **Where the two
+differ by more than a unit, the difference is in the files** (confidence 90):
+
+- **HD's side.** All 28 `.vex` decode to the chunk walk's closure, every
+  collision node sits at depth 1 under `world` with an identity transform, and no
+  node of another class carries a payload that parses as collision.
+- **2048's side.** All `.col` files consume every byte, their leaf runs tile,
+  and every surface byte is placed. The patch packages ship no collision.
+- **Not established:** which copy the original's physics prefers where 2048's
+  `.vex` and `.col` differ (the load path is confidence 75, above).
+
+A distance here is from a triangle's centre to the nearest triangle of any
+surface in the other copy, and "more than a unit" counts
+(`crates/vex/tests/kdcol_hd_ground_truth.rs` pins the rows marked *). "Road" is
+inside or within ten units of the HD racing line's half width in the same
+direction, "off" is further out. That placement is a rough one.
+
+| layout | HD off 2048 `.col` | 2048 off HD | what and where |
+| --- | ---: | ---: | --- |
+| Metropia * | 250 | 102 | `Wall`, `Reset`, `Floor`; road and off; up to 93 |
+| Metropia reversed * | 430 | 135 | `Wall`, `Reset`, `TrackWall`; road and off; up to 93 |
+| Sebenco Climb * | 46 | 12 | `Wall`, `Reset`; mostly off; up to 174 |
+| Sebenco Climb reversed * | 418 | 378 | `Floor`, `TrackWall`, `Wall`, `Reset`; road; up to 127 |
+| Moa Therma * | 147 | 0 | HD `Wall`; road edge; up to 4.6 |
+| Modesto Heights, both | 500 to 601 | 2 | HD `Wall` far off, up to 340; reversed also about 100 `TrackWall` on the road (601 and 2 *) |
+| Talon's Junction, both | 360 | 0 | HD `Wall`, far off, up to 1,406 |
+| Tech De Ra, both | 240 | 0 | HD `Wall`, far off, up to 898 |
+| Chenghou Project | 4 | 0 | HD `Reset`, off, up to 105 |
+| Zone 1 | 3,874 | 0 | every `Wall` and `Reset`: the `.col` has none, the `.vex` has all |
+| Zone 2 | 1,050 | 0 | most `Wall` and all `Reset`, likewise in the `.vex` |
+
+The other layouts agree to under a unit.
+
+- **What a race loads.** Where 2048's `.vex` authors ground (Talon's Junction,
+  Ubermall and Zone 1, 2, 4; Anulpha Pass, Metropia, Moa Therma and Vineta K
+  reversed), this engine loads the `.vex`, so it has the Zone walls the `.col`
+  lacks and the Talon's walls HD also has. Talon's forward `.vex` also has 219
+  `Wall` triangles 12 units from HD's, all far off the road, which neither its
+  `.col` nor HD has. Elsewhere the `.col` loads. Where `base` and `dlc1` both
+  ship a `.vex`, only one copy may carry collision nodes; the `.col` equals it
+  wherever that happens.
+- **Sebenco Climb and Metropia ship one soup for both directions** (same
+  vertices, triangles, surface bytes and leaf array; only the k-d node array
+  differs), while HD's two directions differ. That is most of Sebenco reversed's
+  difference. The HD reverse racing line has 11 points with no HD floor below,
+  which this soup covers; no line point lacks floor in it.
+- **HD authors `Floor` under its own `MagFloor`** on Chenghou Project reversed
+  (785 of 788 `MagFloor` triangles, identical corners) and Modesto Heights
+  reversed (48 of 120). 2048 keeps only `MagFloor` on Chenghou and both on
+  Modesto. The "another surface type" at Chenghou is this. What it does in this
+  engine: [collision.md](collision.md#a-floor-under-a-magstrip).
+
+**Omega: checked, differs on two files.** Omega re-ships the 28 layouts under
+`Data\Environments`. Its `.col` soups equal 2048's triangle for triangle except
+two: Anulpha Pass forward (15,050 triangles against 15,006, the extra 46 up to
+278 units from anything in HD or 2048) and Sebenco Climb reversed (17,816, its
+own reverse soup, unlike 2048's). Its Metropia reversed is the forward soup, as
+2048's. Not pinned by a test.
