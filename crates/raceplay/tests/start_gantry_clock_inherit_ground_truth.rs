@@ -147,7 +147,7 @@ fn hds_go_lights_on_the_release_and_pulses_in_the_originals_phase() {
     assert_eq!(edge.frame, 203);
     assert!(u64::from(edge.frame) > release - clock.start_tick);
     let cull = timeline.cull();
-    countdown_reads(model, &clock, cull);
+    countdown_reads(model, &clock, cull, [128, 178, 228, release]);
     let lit = |tick: u64| {
         let seconds = clock.seconds(tick);
         lit_white(model, cull.hidden(seconds), seconds)
@@ -319,8 +319,8 @@ fn no_surface(source: &str, track: Option<&str>) {
 }
 
 /// A circuit whose board is the HD-lineage `321Go_StartFinish.vex`: a card on
-/// HD's clock, off the `GO` edge its `.vex` UV keys author, and its digits
-/// change over the countdown.
+/// HD's clock, its frame 0 180 ticks before the release as the title's own countdown
+/// entry sets it: `3`, `2`, `1` and `GO` change on the ticks its `.vex` UV keys author.
 fn curve_board_counts_down(source: &str, track: Option<&str>) {
     let loaded = race::load(&race::Options {
         no_effects: true,
@@ -341,7 +341,7 @@ fn curve_board_counts_down(source: &str, track: Option<&str>) {
         .find(|l| l.starts_with("start gantry clock:"))
         .unwrap_or_else(|| panic!("no gantry clock line: {report:#?}"));
     assert!(
-        clock.contains("asset frame 202") && clock.contains("frame 0 is tick 71"),
+        clock.contains("frame 0 is tick 93") && clock.contains("180 ticks before the release"),
         "{clock}"
     );
 
@@ -357,23 +357,24 @@ fn curve_board_counts_down(source: &str, track: Option<&str>) {
         let seconds = clock.seconds(tick);
         lit_vertices(model, cull.hidden(seconds), seconds)
     };
-    // The frames a player reads `3`, `2` and `1` on, and the release.
-    let release = oag_race::COUNTDOWN_TICKS + 1;
-    let (three, two, one, go) = (lit(140), lit(185), lit(230), lit(release));
-    assert!(lit(80).is_empty(), "something is lit before the `3`");
-    for (name, digit) in [("3", &three), ("2", &two), ("1", &one), ("GO", &go)] {
-        assert!(!digit.is_empty(), "`{name}` lights nothing");
-    }
     assert!(
-        three != two && two != one && one != go && three != one,
-        "the board shows the same glyph at two beats of the countdown"
+        lit_vertices(model, cull.hidden(clock.seconds(80)), clock.seconds(80)).is_empty(),
+        "something is lit before the `3`"
     );
+    // A tick ahead of HD's curve-driven board on the `3` and the `2`: the `.vex` keys.
+    let release = oag_race::COUNTDOWN_TICKS + 1;
+    countdown_reads(model, &clock, cull, [127, 177, 228, release]);
 }
 
 /// HD's countdown as a player reads it: the ticks at which the lit glyph changes
-/// are the `3`, the `2`, the `1` (asset frames 35, 85 and 135 from the start tick
-/// 93) and `GO` on the release; the `1` stays up until then.
-fn countdown_reads(model: &mesh::Model, clock: &gantry::Clock, cull: &gantry::PanelCull) {
+/// are `expected`: on HD the `3`, the `2`, the `1` (asset frames 35, 85 and 135
+/// from the start tick 93) and `GO` on the release; the `1` stays up until then.
+fn countdown_reads(
+    model: &mesh::Model,
+    clock: &gantry::Clock,
+    cull: &gantry::PanelCull,
+    expected: [u64; 4],
+) {
     let release = oag_race::COUNTDOWN_TICKS + 1;
     let mut shown = Vec::new();
     let mut changes = Vec::new();
@@ -384,9 +385,12 @@ fn countdown_reads(model: &mesh::Model, clock: &gantry::Clock, cull: &gantry::Pa
             changes.push(tick);
             shown = lit;
         }
-        assert!(!shown.is_empty() || tick < 128, "dark at tick {tick}");
+        assert!(
+            !shown.is_empty() || tick < expected[0],
+            "dark at tick {tick}"
+        );
     }
-    assert_eq!(changes, [128, 178, 228, release]);
+    assert_eq!(changes, expected);
 }
 
 /// The drawn, texture-animated vertices that sample lit white at `seconds`:

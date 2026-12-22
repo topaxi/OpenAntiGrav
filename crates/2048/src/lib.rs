@@ -534,9 +534,9 @@ pub const TITLE: &Title = &Title {
         // Any other board
         // (`321Go_StartFinish.vex`) plays HD's clock on the UV keys its `.vex`
         // authors (`docs/ghidra/functions/ps4-omega-eu/billboards.md`, "The UV keys").
-        // Read as for the mode boards below, not wired: this board keeps its `GO` edge
-        // (`docs/ghidra/functions/vita-2048-eu-v104/gantry-clock.md`, "Open").
-        countdown_assembly_ticks: None,
+        // This title's countdown entry zeroes the board's time 3.0 s before the release
+        // (`docs/ghidra/functions/vita-2048-eu-v104/gantry-clock.md`).
+        countdown_assembly_ticks: Some(180),
         gantry_boards: Some(&[oag_title::adverts::GantryBoard {
             entry: "/Data/Billboards/HD_Adverts/321Go/321Go_2048.vex",
             assembly_ticks: 180,
