@@ -110,8 +110,9 @@ fn pures_weapon_cues_carry_their_limits_and_count_a_stopping_copy() {
     closed_cues_carry_none(&sounds);
 }
 
-/// HD's `hud` is `weapons.bnk`, so its lock-on, blow-up, autopilot and speed pad cues come out
-/// of the limited file and carry none all the same.
+/// HD's `hud` is `weapons.bnk`, so its lock-on, blow-up and autopilot cues come out of the
+/// limited file and carry none all the same. The speed pad takes its limit
+/// (`docs/ghidra/functions/ps3-hdfury-eu/emitter-range.md`, "On a race").
 #[test]
 #[ignore = "needs the disc images in data/images/"]
 fn hds_weapon_cues_carry_their_limits_and_the_same_files_hud_cues_do_not() {
@@ -126,5 +127,11 @@ fn hds_weapon_cues_carry_their_limits_and_the_same_files_hud_cues_do_not() {
         carried(&sounds, Cue::Shield),
         Some((3, false, true, true, false))
     );
-    closed_cues_carry_none(&sounds);
+    assert_eq!(
+        carried(&sounds, Cue::SpeedupPad),
+        Some((3, false, true, true, false))
+    );
+    for cue in CLOSED.into_iter().filter(|&cue| cue != Cue::SpeedupPad) {
+        assert_eq!(carried(&sounds, cue), None, "{cue:?}");
+    }
 }

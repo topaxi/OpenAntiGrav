@@ -395,7 +395,11 @@ fn a_rivals_loop_never_silences_a_beam_of_or_on_the_player_under_the_older_rule(
             }
         }
         race.banks.sounds.get_mut(&Cue::LeachAttach).unwrap().limits = limits;
-        race.banks.weapon_limits = older.then_some(("", oag_formats::sblk::LimitRule::VITA));
+        race.banks.weapon_limits = older.then_some(crate::sfx::banks::WeaponLimits {
+            entry: "",
+            rule: oag_formats::sblk::LimitRule::VITA,
+            also: &[],
+        });
         race.beams[1] = Some(beam(2, 3, 0.0));
         race.run(5);
         race.beams[0] = Some(beam(0, 1, 0.0));

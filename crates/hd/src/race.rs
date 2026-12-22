@@ -712,7 +712,7 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     vr: None,
     pad_refused: None,
     weapon_copies: Some(oag_title::pre_race::Sourced::measured(
-        oag_title::CopyLaw::OLDER,
+        oag_title::CopyLaw::OLDER.also_limiting(&["SPEEDUPPAD"]),
     )),
     streamed_speech: None,
     hashed_cues: None,

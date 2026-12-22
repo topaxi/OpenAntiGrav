@@ -534,9 +534,12 @@ impl Audio {
                 };
                 let (started, request_volume) =
                     voices_of(event, player, internal_view, banks, &mut voices.rng);
-                let Some(started) = started else {
+                let Some(mut started) = started else {
                     continue;
                 };
+                if player && banks.spares_player_shot(event.cue) {
+                    started = copies::unlimited(started);
+                }
                 log::trace!(
                     "sfx: {:?} on slot {slot}, {} voice(s)",
                     event.cue,
