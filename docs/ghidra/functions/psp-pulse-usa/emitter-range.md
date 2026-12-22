@@ -66,6 +66,29 @@ write to its radius was found among the `+0x38` stores, so it stays 200 (confide
 
 **Unsettled: `WEAPONPICKUP`.** No `Sound_Play` site was found for it; it keeps the port's radius.
 
+## The destroyed craft's cues
+
+`Ship_SpawnExplosionSmall` (`0x0883e064`, state 5) and `Ship_SpawnExplosionBig` (`0x088407b0`, state 6, 1.5 s
+later) both split on `craft+0x368`. Decompiled 2026-12-22, confidence 85:
+
+| Craft | State 5 | State 6 |
+| --- | --- | --- |
+| a rival (`+0x368 != 0`) | `Sound_Play(1.0, craft+0x50, ship bank, "EXPLSMALL")` | the same with `"EXPLBIG"` |
+| the player (`== 0`) | `Sound_PlayNamedInSlot(.., ship bank, "EXPLSMALL_PC", 0x400)`, dry | `"EXPLBIG_PC"`, dry; in Zone (`g_game_mode == 6`, no debug override) also `"SHIP_DEST"` out of `speech_results.bnk` (`DAT_08ac1e00`, [menu-sounds.md](menu-sounds.md)) |
+
+The bank slot `DAT_08ac1df4` is `ship.bnk`, which carries all four names, or `ship_zone.bnk` in Zone, which
+carries `EXPLSMALL` and `EXPLBIG` but **no `_PC` name**, so the player's blasts are silent there and only
+`SHIP_DEST` is heard (confidence 80: the bank census is read, that the original's lookup fails in silence is not
+watched).
+
+**A rival's two cues do start** (live, 2026-12-22, PPSSPP 1.20.4, Pulse USA, two runs on
+`race-talons-venom-alongside`, confidence 90). `Ship_SetState(rival, 4)` injected at a `Ship_UpdateCraft` stop
+(as `scripts/psp-wreck-capture.py` does), then the rival's emitter (`entity+0x50`) and its request list (`+0x58`,
+next at `+0x2c`) read at every stop: `EXPLSMALL` from stop 30 and `EXPLBIG` from stop 120, each with request
+flags `0` (the pending-start bit cleared) and a non-zero handle at `+0x14`, the emitter in range (`+0x5c` = 0,
+`+0x4d` = 0, distance 40 to 115). An earlier breakpoint run saw neither start
+([zone-rest.md](zone-rest.md)); its cause is not established.
+
 ## In the port
 
 `crates/pulse/src/emitter_ranges.rs` is the table, read through `oag_title::EmitterRanges` with
@@ -76,7 +99,7 @@ Title; its frame routine is `0x001fb850`, ranges unread). Kept as the port had t
 - `ROCKET` and `QUAKELAUNCH` are posted for every craft, where the original posts them for the
   player's alone.
 - `~BOMBRADAR`, `~MINERADAR`, `~REPULSORTRAVEL` and `BOMBLAUNCH` are not cues here.
-- `EXPLBIG` and `EXPLSMALL` are in the table and no bank the port loads carries them.
+- `EXPLBIG`, `EXPLSMALL` and the player's `_PC` names load out of the ship bank; see below.
 
 A held loop takes these radii too: it stops out of range and starts again on the way back, and that
 restart is subject to its copy limit. No Pulse or Pure test covers it. No new function names came out of
