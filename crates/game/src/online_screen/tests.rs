@@ -796,4 +796,8 @@ fn between_a_tournaments_races_the_room_offers_no_start_or_settings_and_names_th
         super::room_hint(&room, viewer, &strings),
         "RACE 2 OF 2 IS NEXT"
     );
+    for phase in [Phase::Racing, Phase::Countdown { millis: 1000 }] {
+        room.phase = phase;
+        assert!(!fill(&room).can_start());
+    }
 }
