@@ -547,6 +547,21 @@ grabbing a frame four times a second; `samples.json` holds both. What it settled
 - The headless display is `weston` plus `Xwayland`, not `Xvfb`; stop the pair by the pids in
   `<profile>/vc/pipeline.json` afterwards (the script leaves the display up for the next run).
 
+## A texture the CPU rewrites each frame can draw old contents (2026-12-22)
+
+In a 2048 Zone race the road's visualiser strip is drawn from old palettes while guest memory holds live ones, with
+`texture-cache` on or off ([zone-glow-bake.md](../ghidra/functions/vita-2048-eu-v104/zone-glow-bake.md), "The
+emulator holds old palettes"). So a frame and the memory of the same stop can disagree. Before a law is fitted to
+such a frame, check that the picture follows the value at all: correlate the two over a few hundred stops,
+and against the buffer index too.
+
+Two set-up traps from the same boot:
+
+- `check-for-updates-mode` written twice in `config.yml` brings the update prompt back, a black window over
+  the game that stalls a scripted walk. Edit the one key.
+- Without `XDG_CACHE_HOME` a private profile still writes its log and pipeline cache to the user's
+  `~/.cache/Vita3K`.
+
 ## What a frame is, legally
 
 A screenshot of the running game is game content, so no frame is committed.

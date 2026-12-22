@@ -722,7 +722,9 @@ pub struct Zone {
     pub cube: [[f32; 4]; 3],
     /// The share of the stage's ambient (`.x`) and of its sun (`.y`) withheld from a chunk drawn
     /// on its Zone program, so zero is the whole light. Read only while [`Self::shape`]`.w` is
-    /// `1.0` ([`oag_title::ZoneFrame::surface_ambient_scale`]).
+    /// `1.0` ([`oag_title::ZoneFrame::surface_ambient_scale`]). `.z` is what a title gives back
+    /// of the `0.5` HD's visualiser glow takes off the normal's height, so zero is HD's
+    /// `clamp(N.y - 0.5, 0, 1)` ([`oag_title::ZoneFrame::glow_up_bias`]).
     pub surface_light_cut: [f32; 4],
 }
 

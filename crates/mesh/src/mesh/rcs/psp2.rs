@@ -594,7 +594,7 @@ fn build_scanned(
             role
         };
         let shape = submesh.mesh.and_then(|m| decoded.scene.meshes.get(m));
-        let on_track = shape.is_some_and(|m| road::is_road(&m.name, zone_model));
+        let on_track = shape.is_some_and(|m| road::is_road(&m.name, zone_model || !ps4));
         report.track_shape_submeshes += usize::from(on_track && !place.hidden);
         let role = if on_track {
             role | crate::mesh::slots::ZONE_TRACK

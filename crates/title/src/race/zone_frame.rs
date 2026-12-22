@@ -69,4 +69,9 @@ pub struct ZoneFrame {
     /// glow adds the decoded texel to the linear scene
     /// (`docs/ghidra/functions/ps3-hdfury-eu/zone-vis-gamma.md`, "The law").
     pub glow_vis_srgb: bool,
+    /// What the visualiser glow's up factor takes off the surface normal's height: the glow
+    /// scales by `clamp(N.y - glow_up_bias, 0, 1)`
+    /// (`docs/ghidra/functions/ps3-hdfury-eu/zone-shader.md`,
+    /// `docs/ghidra/functions/vita-2048-eu-v104/zone-glow-bake.md`).
+    pub glow_up_bias: f32,
 }

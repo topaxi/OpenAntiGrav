@@ -372,7 +372,9 @@ fn a_2048_zone_family_race_on_an_hd_circuit_takes_the_hd_composite() {
         let zone = grade.zone_uniform();
         // Half the stage ambient and no sun on a chunk on its Zone program.
         assert_eq!(zone.shape[3], 1.0, "{mode:?}");
-        assert_eq!(zone.surface_light_cut, [0.5, 1.0, 0.0, 0.0], "{mode:?}");
+        // And the whole `N.y` under the visualiser glow, off a strip nothing decodes.
+        assert_eq!(zone.surface_light_cut, [0.5, 1.0, 0.5, 0.0], "{mode:?}");
+        assert_eq!(zone.shape[2], 0.0, "{mode:?}");
     }
     let native = composite(ALTIMA, oag_race::Mode::Zone);
     assert!(matches!(native.program, ZoneProgram::Native { .. }));
