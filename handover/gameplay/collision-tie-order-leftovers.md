@@ -2,7 +2,7 @@
 status: re-first
 titles: [pulse, hd, 2048, omega]
 updated: 2026-12-22
-summary: "Left of the tie order: Pulse picks the highest triangle of a mesh, ours the lowest; 2048's own tie order; whether 2048 uses .vex or .col."
+summary: "Pulse and HD rank ray hits by plane distance, ours along the ray; 2048's own tie order; whether 2048 uses .vex or .col."
 size: S (50)
 difficulty: medium (40)
 ---
@@ -13,11 +13,11 @@ Evidence: [collision.md](../../docs/formats/collision.md#a-floor-under-a-magstri
 
 ## Open
 
-- **Triangle ties on Pulse.** The original reports the highest-numbered triangle
-  of a mesh at equal distance, ours the lowest
-  ([evidence](../../docs/ghidra/functions/psp-pulse-usa/collision.md#equal-distances)).
-  HD's is the lowest, as ours. Changing it can move every Pulse race's state
-  hash, so it needs its own lane and a physics comparison.
+- **Pulse ranks hits by plane distance, ours by distance along the ray.** The original keeps the
+  triangle whose plane is nearest the ray's start and never reports a back face; read live, 95
+  ([evidence](../../docs/ghidra/functions/psp-pulse-usa/collision.md#equal-distances)). "The highest
+  triangle wins" holds only for distances equal to the bit. The whole law moves `07_Track` both ways
+  and no other race, and no recorded trace. HD (static, 80) and PS2 Pulse (static, 84) rank the same.
 - **2048's and Omega's own order is unread.** Both inherit HD's. It shows only on
   Modesto Heights reversed (48 triangles). 2048 queries a k-d tree, not a
   broadphase list, so HD's order may not carry over.
@@ -29,5 +29,6 @@ Evidence: [collision.md](../../docs/formats/collision.md#a-floor-under-a-magstri
 
 1. Read the k-d leaf walk's accept test in the Vita executable: strict or not,
    and which way a leaf's run is walked.
-2. Put a triangle order beside `oag_physics::collide::Tie` and count how many
-   Pulse circuits hash differently under it before deciding to wire it.
+2. Decide the plane-distance ranking for Pulse (title data beside `oag_physics::collide::Tie`): it
+   also reaches our own load-time speed planner, weapons and respawn. HD, 2048 and Omega need their
+   own hash census first.

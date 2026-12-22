@@ -528,6 +528,7 @@ order matters on the two reversed layouts that author a `Floor` on the corners o
 | --- | --- | --- |
 | `0x00078ea8` | `Sap_QueryAabb` | 82 |
 | `0x00077718` | `Sap_Insert` | 78 |
+| `0x0007a900` | `Collision_SegmentTriangle` | 80 |
 | `0x000f10d8` | `Craft_UpdateMagLock` | 80 |
 | `0x001086d0` | `Craft_ReadHoverProbes` | 72 |
 
@@ -545,6 +546,14 @@ order matters on the two reversed layouts that author a `Floor` on the corners o
    `Mag Floor`.
 4. **Inside one mesh** the list is walked backwards (`0x000369d8`, `0x000369e4`) over a descending
    list, so the lowest triangle wins.
+   **"Distance" is the start's perpendicular distance to the triangle's plane**, as on Pulse
+   ([its page](../psp-pulse-usa/collision.md#equal-distances)), not the way along the ray
+   (`pulse-triangle-tie` lane, 2026-12-22). `Collision_SegmentTriangle` (`0x0007a900`, 80) stores
+   `d0 / |N|` (`fmuls f8,f13,f0` at `0x0007aabc`, `stfs f8,0(r8)` at `0x0007abf8`) after rejecting
+   anything beyond the best passed in `f1` (`0x0007aac0`), and a negative one is dropped at
+   `0x00036b38`, so back faces are never reported. Twins on the same corners share a plane, so the
+   strip's tie above stands. This engine ranks HD by the distance along the ray: not wired, and
+   what it would change on HD is not measured.
 5. **The reader.** `Craft_ReadHoverProbes` takes the collider number of probe 4's record
    (`*(craft+0x2b8) + 0x1a0`), looks the collider up in the table at `+0xf764`, and stores
    `class == 3` in the byte `craft+0x2bc` (`0x00108870..0x001088b4`). `Craft_UpdateMagLock` adds
