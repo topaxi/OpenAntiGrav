@@ -7,6 +7,7 @@ const HD: &str = "Wipeout HD";
 
 fn edition(title: &str) -> Edition {
     Edition {
+        family: String::new(),
         mods: Vec::new(),
         installed: Vec::new(),
         runs_code: Vec::new(),
@@ -775,6 +776,7 @@ fn only_a_single_race_room_takes_the_weapons_setting() {
 
 mod after_race;
 mod creator;
+mod family;
 mod not_offered;
 mod pool;
 mod strangers;

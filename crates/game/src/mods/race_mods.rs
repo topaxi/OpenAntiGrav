@@ -115,6 +115,7 @@ impl Mods {
     pub fn edition(&self, title: &str, platform: String, picks: &ModSettings) -> Edition {
         let facts = self.race_facts(title, picks);
         Edition {
+            family: String::new(),
             title: title.to_string(),
             platform,
             content: facts.content(),

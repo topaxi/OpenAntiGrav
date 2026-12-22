@@ -9,7 +9,8 @@ two copies differ bit for bit in collision, spline, pads and muzzles on every
 shared circuit or craft, so under agreed rules the two copies start equal and
 part at tick 1. **So the server sends its state and the clients adopt it**
 ([ADR-0130](../architecture/adr/0130-a-mixed-room-sends-the-servers-state.md)),
-and the two race each other on a LAN: see "Racing by HD's rules" below.
+and the two race each other on a LAN and through a lobby: see "Racing by HD's rules" and
+"Online rooms" below.
 
 ## What was compared, and how
 
@@ -130,21 +131,60 @@ change. A 2048 host in one of 2048's own craft is joinable by 2048 alone.
 - Every mode but Single Race, a class HD does not have, and a circuit the family
   does not share.
 - Race mods.
-- Online rooms and the online room list: LAN alone takes another title in.
 
-A 2048 player without the packs reads `HD AND FURY PACKS NEEDED` on the host's row,
+A 2048 player without the packs reads `HD AND FURY PACKS NEEDED` on the room's row,
 and so does a player the host turns away because somebody lacks them
 (`Control::LacksContent`, a refusal of its own so that the game can say it in the
 player's language).
 
 ### What the lobby says
 
-In a room open to both titles every 2048 player, the host included, reads
+In a room open to both titles every 2048 player, the host or owner included, reads
 `HD SHIPS AND CIRCUITS ONLY` under the rows (`session/family.rs`). HD/Fury
 players do not: nothing of theirs stays out. It shows from the moment the room
 opens, and holds from then on: a 2048 joiner asks for an HD craft before any HD
 player is there, and the host turns one of 2048's own craft away, because a craft
 like that in the room would keep HD players out.
+
+## Online rooms
+
+A lobby says what it serves and each client says what it holds: its `Edition` carries the
+cross-play family when this machine has the family's content, and nothing else about the
+family is sent (`crates/net/src/wire/online.rs`). The lobby believes it only for a title that
+names that family (`online/rooms/family.rs`), so a client cannot open a room into a family its
+edition is not part of. The room rule is the LAN's: an HD/Fury room on a shared circuit, Single
+Race and a shared class is open to both; a 2048 room is open when its owner flies an HD craft on
+a shared circuit.
+
+- **The list** shows both titles the room with its own title and its circuit named as the reading
+  install names it. A 2048 without the packs sees an HD room dimmed with
+  `HD AND FURY PACKS NEEDED`.
+- **One disc is enough.** The server runs a mixed room on the image it has: it names the family
+  circuit and the client loads its own entry for it (`Rooms::racing`). A server with neither
+  title refuses the room as before. An extracted server bundle (`oag-server extract`) mounts no
+  add-on packs, so a 2048 bundle carries no family.
+- **A room opens its settings to the family only while every pick can be flown.** A 2048 owner's
+  CREATE GAME page offers the HD teams on a shared circuit, as HOST GAME's does. In a room open
+  to both, a joiner with one of 2048's own craft picked readies in a stored HD craft, else the
+  owner's.
+- **Refusals are the lobby's** (`Refusal::LacksContent`, `Refusal::FamilyOnly`), said with the
+  LAN's two lines. A server that lacks the room's title takes no setting outside the family and
+  no creator mods. CREATE GAME on such a server with a craft outside the family makes no room and says
+  `HD SHIPS AND CIRCUITS ONLY`, because its maker could never start it. A stored HD pick on a
+  circuit HD does not share falls back to one of 2048's own craft.
+- **A player-hosted room** works the same way: the host's machine runs the race and the lobby's
+  referee re-simulates it on the host's title.
+- **A dropped player** takes their seat back by token and adopts the server's state, as at any
+  tick.
+- **Upload** was about 115 KB/s for each person in an eight-craft race (`--net-bot`, loopback,
+  2026-12-22), and about 120 datagrams a second each way. The dialled link takes 360 a second
+  and the listener's 120 with a burst of 120, the same as a room of one title.
+
+Verified 2026-12-22 on one machine over loopback: `online_crossplay_ground_truth` (a server with
+the HD disc alone and one with the 2048 package alone, the guest dropping and rejoining mid-race),
+and three runs of two real games from their menus (each title owning the room on the other's
+server image, and an HD player hosting). Each ended with the same finishing order and times on both
+machines, and each player was paid loyalty for their own team.
 
 ### Differences left
 

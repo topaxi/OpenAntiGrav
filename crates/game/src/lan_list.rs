@@ -141,6 +141,11 @@ pub fn refusal_line(
         (Refusal::NotOffered, None) => strings
             .and_then(|strings| strings.get("OAG_ONLINE_NOT_OFFERED"))
             .map_or(text, str::to_string),
+        (Refusal::LacksContent, None) => Lack::Packs.line_or_english(strings),
+        (Refusal::FamilyOnly, None) => strings
+            .and_then(|strings| strings.get("OAG_LAN_HD_ONLY"))
+            .unwrap_or("HD SHIPS AND CIRCUITS ONLY")
+            .to_string(),
         (Refusal::NoPath, None) => strings
             .and_then(|strings| strings.get("OAG_ONLINE_HOST_NO_ROUTE"))
             .unwrap_or("YOU CAN'T REACH THIS HOST FROM YOUR NETWORK")
@@ -473,5 +478,16 @@ mod tests {
         assert_eq!(Some(failure_line(&late, &strings)), packs);
         let other = anyhow::anyhow!("refused: full");
         assert_eq!(failure_line(&other, &strings), "refused: full");
+    }
+
+    /// A lobby's refusals of a mixed room read as the LAN's lines do.
+    #[test]
+    fn a_mixed_room_refusal_is_said_as_the_lan_says_it() {
+        for (refusal, said) in [
+            (Refusal::LacksContent, "HD AND FURY PACKS NEEDED"),
+            (Refusal::FamilyOnly, "HD SHIPS AND CIRCUITS ONLY"),
+        ] {
+            assert_eq!(refusal_line(refusal, String::new(), None, None), said);
+        }
     }
 }

@@ -150,6 +150,17 @@ impl Session {
         let livery = options.livery.clone().unwrap_or_default();
         let host_port = crate::online::hosting_port(self.settings.online.host_port);
         let mods = self.settings.mods.clone();
+        if !editing && self.server_room_unstartable(&team) {
+            let strings = self.shell.as_ref().map(|shell| &shell.strings);
+            let why = crate::lan_list::refusal_line(
+                oag_net::wire::online::Refusal::FamilyOnly,
+                String::new(),
+                None,
+                strings,
+            );
+            self.online_notice(why);
+            return;
+        }
         let Some(online) = &mut self.online else {
             return;
         };
@@ -192,6 +203,21 @@ impl Session {
         } else {
             self.show_room_screen();
         }
+    }
+
+    /// Whether a room made now, flying `team`, could never be started by its own maker: the
+    /// server races it on the family's other title alone (it has no disc of this one), and no
+    /// such race takes a craft outside the family. A player-hosted room runs on this machine.
+    fn server_room_unstartable(&self, team: &str) -> bool {
+        let (Some(shell), Some(online)) = (self.shell.as_ref(), self.online.as_ref()) else {
+            return false;
+        };
+        let (Some(half), Some(lobby)) = (shell.half, online.lobby.as_ref()) else {
+            return false;
+        };
+        !online.host_wanted
+            && !lobby.served.iter().any(|served| served == shell.title.name)
+            && !half.flies(team)
     }
 
     /// ROOM SETTINGS: the RACE page again, showing the room's own mode, class and circuit; START
@@ -239,6 +265,7 @@ impl Session {
             online.step = Step::Editing;
         }
         self.resupply_race_modes();
+        self.resupply_teams();
     }
 
     /// One of the owner's rows on the room screen (laps, barrel rolls, Pilot Assist, the zone
@@ -337,8 +364,9 @@ impl Session {
     /// back to either way; this is what tells it this person wants another.
     pub(crate) fn online_rematch(&mut self) {
         let held = self.online_held();
+        let stored = self.stored_craft();
         if let Some(online) = &mut self.online {
-            online.rematch(&held);
+            online.rematch(&held, &stored);
         }
     }
 
@@ -382,7 +410,13 @@ impl Session {
         let Some(room) = lobby.rooms.get(chosen) else {
             return;
         };
-        if !room.joinable || held.lacks_circuit(&room.settings.track) {
+        let lacks = held.lacks_room(
+            &room.settings.title,
+            (&room.family, &room.circuit),
+            &room.settings.track,
+            std::iter::once(""),
+        );
+        if !room.joinable || lacks.is_some() {
             self.play_navs(Some(Nav::Decline));
             return;
         }
@@ -397,7 +431,12 @@ impl Session {
 
 impl Online {
     /// The room as this person reads it, `None` outside one.
-    pub(super) fn room_view(&mut self, held: &Held) -> Option<(Snapshot, Viewer)> {
+    pub(super) fn room_view(
+        &mut self,
+        held: &Held,
+        stored: &(String, String),
+    ) -> Option<(Snapshot, Viewer)> {
+        let (team, _) = self.craft(held, stored);
         let lobby = self.lobby.as_ref()?;
         let room = lobby.room.as_ref()?;
         // The race they came back from is over: the next one starts for them too.
@@ -408,7 +447,7 @@ impl Online {
             && room.members.first().map(|m| &m.name) == lobby.name.as_ref();
         let viewer = Viewer {
             owner,
-            lacks: held.lacks(room, &self.team),
+            lacks: held.lacks(room, &team),
             back_from_race: self.back_from_race,
         };
         Some((room.clone(), viewer))
@@ -417,10 +456,16 @@ impl Online {
     /// Sends the pick as the ready while in an open room, and takes a ready back while this
     /// machine lacks what the room picked: the lobby starts no race with a member who is not
     /// ready.
-    pub(super) fn send_pick(&mut self, held: &Held, assist: oag_physics::pilot_assist::Level) {
+    pub(super) fn send_pick(
+        &mut self,
+        held: &Held,
+        stored: &(String, String),
+        assist: oag_physics::pilot_assist::Level,
+    ) {
         if !matches!(self.step, Step::Room) {
             return;
         }
+        let (team, livery) = self.craft(held, stored);
         let Some(lobby) = &mut self.lobby else {
             return;
         };
@@ -439,15 +484,15 @@ impl Online {
         };
         // A pick is only taken while the room is open: one sent into a room whose race is
         // still running is refused, and would never be sent again.
-        match crate::online_screen::pick_to_send(mine, held.lacks(room, &self.team), room.phase) {
+        match crate::online_screen::pick_to_send(mine, held.lacks(room, &team), room.phase) {
             // One send of each answer until the room shows what became of it: one update
             // may carry both that and another person's change.
-            Some(ready) if self.pick_sent != Some(ready) && !self.team.is_empty() => {
+            Some(ready) if self.pick_sent != Some(ready) && !team.is_empty() => {
                 let pick = oag_net::wire::Pick {
                     family: "",
                     title: "",
-                    team: &self.team,
-                    livery: &self.livery,
+                    team: &team,
+                    livery: &livery,
                 };
                 lobby.ready(pick, ready, assist);
                 self.pick_sent = Some(ready);
@@ -459,14 +504,39 @@ impl Online {
 
     /// RACE AGAIN, unless this machine lacks what the room now picked: a rematch readies on
     /// the server, past [`Self::send_pick`].
-    pub(super) fn rematch(&mut self, held: &Held) {
+    pub(super) fn rematch(&mut self, held: &Held, stored: &(String, String)) {
+        let (team, _) = self.craft(held, stored);
         if let Some(lobby) = &mut self.lobby
             && lobby
                 .room
                 .as_ref()
-                .is_none_or(|room| held.lacks(room, &self.team).is_none())
+                .is_none_or(|room| held.lacks(room, &team).is_none())
         {
             lobby.rematch();
+        }
+    }
+
+    /// The ship and livery to ready with: the pick, or, in a room open to the title's family
+    /// that does not fly it, the stored family ship, else the owner's, else the family's own.
+    pub(super) fn craft(&self, held: &Held, stored: &(String, String)) -> (String, String) {
+        let picked = (self.team.clone(), self.livery.clone());
+        let room = self.lobby.as_ref().and_then(|lobby| lobby.room.as_ref());
+        let (Some(half), Some(room)) = (held.half(), room) else {
+            return picked;
+        };
+        if room.family != half.play().family || picked.0.is_empty() || half.flies(&picked.0) {
+            return picked;
+        }
+        let owner = room
+            .members
+            .first()
+            .map_or_else(String::new, |m| m.team.clone());
+        let found =
+            crate::app::session::family::family_craft(half, stored.clone(), (owner, String::new()));
+        if found.0.is_empty() {
+            (half.race().team.to_string(), String::new())
+        } else {
+            found
         }
     }
 }

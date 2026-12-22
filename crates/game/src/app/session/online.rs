@@ -164,12 +164,16 @@ impl Session {
     /// [`crate::mods::race_mods::edition_reader`] of the title open here.
     fn online_edition(&self) -> impl FnOnce() -> Edition + Send + 'static {
         let shell = self.shell.as_ref();
-        crate::mods::race_mods::edition_reader(
+        let family = shell
+            .and_then(|s| s.half)
+            .map_or_else(String::new, |half| half.play().family.to_string());
+        let read = crate::mods::race_mods::edition_reader(
             shell.map_or("", |s| s.title.name).to_string(),
             shell.map_or_else(String::new, |s| s.platform.to_string()),
             self.settings.mods.clone(),
             self.settings.mod_settings.clone(),
-        )
+        );
+        move || Edition { family, ..read() }
     }
 
     /// CREATE GAME: the RACE page, pushed over the ONLINE page so BACK returns there.
@@ -185,6 +189,7 @@ impl Session {
             online.host_wanted = false;
         }
         self.resupply_race_modes();
+        self.resupply_teams();
     }
 
     /// JOIN GAME: Ship Select, then the list.
@@ -259,6 +264,7 @@ impl Session {
                 online.step = Step::Hub;
             }
             self.resupply_race_modes();
+            self.resupply_teams();
         } else {
             self.end_online();
         }

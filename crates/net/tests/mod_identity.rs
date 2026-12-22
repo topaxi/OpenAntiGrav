@@ -117,6 +117,7 @@ fn installed(m: &oag_mod::Mod) -> Installed {
 
 fn edition(listed: &[RaceMod], installed: Vec<Installed>) -> Edition {
     Edition {
+        family: String::new(),
         title: TITLE.into(),
         platform: "PSP".into(),
         content: overall_hash(listed),

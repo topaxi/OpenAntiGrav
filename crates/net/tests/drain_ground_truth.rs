@@ -98,6 +98,7 @@ impl Lobby {
         let opened = oag_source::title::open_source(&source, Vec::new(), Vec::new())
             .expect("the image opens");
         let titles = [Edition {
+            family: String::new(),
             mods: Vec::new(),
             installed: Vec::new(),
             runs_code: Vec::new(),

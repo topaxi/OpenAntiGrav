@@ -943,11 +943,19 @@ impl NetArgs {
             .map_err(|e| anyhow::anyhow!("{source} is not a disc this build knows: {e:#}"))?;
         let title = opened.title.name;
         let picks = crate::settings::load().unwrap_or_default().mod_settings;
-        let edition = crate::mods::Mods::load_for_profile()?.edition(
-            title,
-            opened.archives.layout.platform.to_string(),
-            &picks,
-        );
+        let family = oag_title::cross_play::Half::of(
+            opened.title,
+            opened.archives.add_ons.iter().map(|add_on| add_on.archive),
+        )
+        .map_or_else(String::new, |half| half.play().family.to_string());
+        let edition = oag_net::wire::online::Edition {
+            family,
+            ..crate::mods::Mods::load_for_profile()?.edition(
+                title,
+                opened.archives.layout.platform.to_string(),
+                &picks,
+            )
+        };
         let action = if self.online_create {
             Action::Create(oag_net::wire::online::RoomSettings {
                 title: title.to_string(),

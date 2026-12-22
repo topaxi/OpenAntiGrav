@@ -2260,3 +2260,10 @@ its router at` line and each game's `the server's board matches this client's`.
   messages is read first.
 - The lobby's `Server::close_offered_ports` (feature `test-cheats`) makes every port read as
   closed, so `oag-net`'s tests need no second address.
+
+## 21. Rooms of two titles of one family (2026-12-22)
+
+An HD/Fury player and a 2048 player with both packs share one room:
+[cross-play.md](../gameplay/cross-play.md), "Online rooms". The wire carries `Edition::family`,
+`RoomInfo::family`/`circuit`, `Snapshot::family`/`circuit`, and the refusals `LacksContent` and
+`FamilyOnly`. Nothing is released, so it changed in place with no version bump.

@@ -169,6 +169,11 @@ pub fn run(args: &Args) -> Result<()> {
             title: opened.title.name.to_string(),
             platform,
             build: oag_net::BUILD_VERSION.to_string(),
+            family: oag_title::cross_play::Half::of(
+                opened.title,
+                opened.archives.add_ons.iter().map(|add_on| add_on.archive),
+            )
+            .map_or_else(String::new, |half| half.play().family.to_string()),
         });
         images.push((opened.title.name.to_string(), source));
     }
@@ -208,6 +213,7 @@ pub fn run(args: &Args) -> Result<()> {
             countdown_ms: args.countdown_ms,
             titles,
             offered,
+            kin: oag_source::title::ALL.to_vec(),
             not_offered: oag_net::online::rooms::not_offered_online(
                 &oag_source::title::ALL,
                 args.offer_titles_with_official_servers,

@@ -325,7 +325,8 @@ impl Session {
         // The pick is the ready, once in the room; an edit clears it and it goes again. It
         // carries the Pilot Assist level this person flies with if the room allows it.
         let held = self.online_held();
-        online.send_pick(&held, self.settings.controls.pilot_assist);
+        let stored = self.stored_craft();
+        online.send_pick(&held, &stored, self.settings.controls.pilot_assist);
         // The list is asked for again now and then.
         if matches!(online.step, Step::List)
             && let Some(lobby) = &mut online.lobby
@@ -373,7 +374,7 @@ impl Session {
                 .as_ref()
                 .map(|lobby| Rows::Rooms(lobby.rooms.clone())),
             Step::Room => online
-                .room_view(&held)
+                .room_view(&held, &stored)
                 .map(|(room, viewer)| Rows::Room(Box::new(room), viewer)),
             _ => None,
         };
@@ -448,7 +449,14 @@ impl Session {
         }
         {
             match screen_rows {
-                Some(Rows::Rooms(rooms)) => {
+                Some(Rows::Rooms(mut rooms)) => {
+                    for room in &mut rooms {
+                        room.settings.track = held.own_track(
+                            &room.settings.title,
+                            (&room.family, &room.circuit),
+                            &room.settings.track,
+                        );
+                    }
                     crate::online_screen::fill_list(
                         screen,
                         &rooms,
@@ -465,7 +473,17 @@ impl Session {
                         screen.set_hint(notice);
                     }
                 }
-                Some(Rows::Room(room, viewer)) => {
+                Some(Rows::Room(mut room, viewer)) => {
+                    room.settings.track = held.own_track(
+                        &room.settings.title,
+                        (&room.family, &room.circuit),
+                        &room.settings.track,
+                    );
+                    screen.set_footnote(crate::app::session::family::footnote(
+                        held.half(),
+                        !room.family.is_empty(),
+                        &shell.strings,
+                    ));
                     crate::online_screen::fill_room(
                         screen,
                         &room,
