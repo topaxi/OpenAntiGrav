@@ -334,8 +334,14 @@ from its body position (`*(ship + 0x6944) + 0x200`) and the dumped matrix.
 
 A sight at screen depth would read 0; one carrying B without A would read -52
 at every depth; A without B would be crossed, about +3. The measured value grows
-toward -52 as the target recedes and stays within 0.5 px of the object's own
-depth. The missile ring's centre is within 0.5 px of the craft's projected
+toward -52 as the target recedes and stays within 0.6 px of the value predicted
+from the craft's depth.
+
+**The marked craft itself reads the same.** Before the sight appears (frames of
+the same two runs), a tight box on the craft matches between the eyes at -48.97
+to -49.12 px (7 frames, two box sizes agreeing to 0.1, correlation 0.46 to 0.78;
+the box also holds some road behind it). Predicted at the depths of the four of
+those frames with a matrix (w 52.2 to 56.8): -49.14 to -49.36. The missile ring's centre is within 0.5 px of the craft's projected
 position horizontally (mean of the two eyes 639.5 against 639.0). A sixth Leach
 frame whose circle fit failed (edge strength 7 against 51 to 57) is left out.
 
