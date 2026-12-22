@@ -12,11 +12,12 @@
 //!
 //! Render-side: nothing here is in the hashed world.
 
-#[cfg(feature = "view")]
 use crate::RaceView;
 #[cfg(feature = "view")]
 use crate::SimRace;
 use oag_title::lap_hud::LapHud;
+#[cfg(feature = "view")]
+use oag_title::lap_hud::{RaceClass, RaceVoices};
 
 /// What a tick's lap update said, as far as these lines care.
 #[derive(Debug, Clone, Copy, Default)]
@@ -121,17 +122,58 @@ impl LapWatch {
 
 impl LapWatch {
     /// The announcer cue that goes with a raised line, when the title plays one
-    /// ([`oag_title::lap_hud::LapVoices`]).
+    /// ([`oag_title::lap_hud::LapVoices`], and [`oag_title::lap_hud::RaceVoices`] for the last
+    /// lap).
     #[must_use]
-    pub fn voice(&self, id: &str) -> Option<oag_gameplay::cue::Cue> {
-        use oag_gameplay::cue::Cue;
+    pub fn voice(&self, id: &str, mode: oag_race::Mode) -> Option<oag_gameplay::cue::Cue> {
+        use oag_gameplay::cue::{Cue, RaceVoice};
         if id == self.hud.perfect_lap && self.hud.voices.perfect_lap.is_some() {
             Some(Cue::PerfectLap)
         } else if id == self.hud.new_lap_record && self.hud.voices.new_lap_record.is_some() {
             Some(Cue::NewLapRecord)
+        } else if id == self.hud.final_lap && self.speaks(|v| v.final_lap, mode) {
+            Some(Cue::RaceVoice(RaceVoice::FinalLap))
         } else {
             None
         }
+    }
+
+    /// The line for the race ending, where `mode` posts one.
+    #[must_use]
+    pub fn complete_voice(&self, mode: oag_race::Mode) -> Option<oag_gameplay::cue::Cue> {
+        use oag_gameplay::cue::{Cue, RaceVoice};
+        self.speaks(|v| v.complete, mode)
+            .then_some(Cue::RaceVoice(RaceVoice::Complete))
+    }
+
+    /// The line for finishing `place`th, where `mode` posts one.
+    #[must_use]
+    pub fn place_voice(&self, mode: oag_race::Mode, place: u8) -> Option<oag_gameplay::cue::Cue> {
+        use oag_gameplay::cue::{Cue, RaceVoice};
+        self.speaks(|v| v.place, mode)
+            .then(|| RaceVoice::of_place(place))
+            .flatten()
+            .map(Cue::RaceVoice)
+    }
+
+    fn speaks(&self, line: fn(RaceVoices) -> &'static [RaceClass], mode: oag_race::Mode) -> bool {
+        self.hud
+            .race_voices
+            .zip(race_class(mode))
+            .is_some_and(|(voices, class)| line(voices).contains(&class))
+    }
+}
+
+/// The announcer's event class for `mode`. A mode no 2048 event runs has none, and hears
+/// nothing (`docs/ghidra/functions/vita-2048-eu-v104/race-voices.md`, "Modes").
+fn race_class(mode: oag_race::Mode) -> Option<RaceClass> {
+    use oag_race::Mode;
+    match mode {
+        Mode::SingleRace => Some(RaceClass::Race),
+        Mode::TimeTrial | Mode::SpeedLap => Some(RaceClass::Trial),
+        Mode::Eliminator => Some(RaceClass::Elimination),
+        Mode::Zone => Some(RaceClass::Zone),
+        _ => None,
     }
 }
 
@@ -176,12 +218,30 @@ impl RaceView {
             if let Some(cue) = self.huds[slot]
                 .lap_watch
                 .as_ref()
-                .and_then(|w| w.voice(id))
+                .and_then(|w| w.voice(id, core.sim.world.mode()))
                 .filter(|_| self.lap_voices_on)
             {
                 cues.push(oag_gameplay::cue::CueEvent::new(cue, slot));
             }
             self.huds[slot].messages.push(id, true);
+        }
+    }
+
+    /// Posts the race-over line, once, on the tick the race finishes
+    /// ([`RaceSim::finished`]).
+    pub(super) fn raise_race_over(&self, core: &mut SimRace, was_finished: bool) {
+        if was_finished || !core.sim.finished() || !self.lap_voices_on {
+            return;
+        }
+        let slot = core.player_slot();
+        if let Some(cue) = self.huds[slot]
+            .lap_watch
+            .as_ref()
+            .and_then(|watch| watch.complete_voice(core.sim.world.mode()))
+        {
+            core.sim
+                .cues
+                .push(oag_gameplay::cue::CueEvent::new(cue, slot));
         }
     }
 }

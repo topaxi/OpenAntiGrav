@@ -53,6 +53,7 @@ mod quiet_replay_ground_truth;
 mod race_finish_ground_truth;
 mod race_layering_ground_truth;
 mod race_load_read_memo_ground_truth;
+mod race_voices_2048_ground_truth;
 mod ram_ground_truth;
 mod rebalance_ground_truth;
 mod recommit_board;

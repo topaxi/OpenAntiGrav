@@ -3,7 +3,7 @@
 //! [`super::endrace`]. The runtime is
 //! `crate::app::race_stage::endrace_touch::TouchRuntime`.
 
-use crate::endrace::touch::{Facts, summary, xp_result};
+use crate::endrace::touch::{Facts, event_outcome, summary, xp_result};
 use oag_gameplay::input::Button;
 use oag_ui_screens::endrace::touch::{Hit, Tone};
 
@@ -58,6 +58,7 @@ impl Session {
                     .and_then(|progress| progress.xp_ranks.as_ref()),
             )
             .and_then(|(banked, ranks)| xp_result(banked, ranks, &strings));
+        let place = event_outcome(&stage.race).place;
         let model = summary(&facts, &strings, xp);
         let Some(EndRaceBuilt::Touch(prep)) = self.take_endrace_prep() else {
             self.mark_endrace_unavailable();
@@ -75,7 +76,9 @@ impl Session {
             if let Some(cue) = verdict {
                 stage.race.core.raise_cue(cue);
             }
-            stage.endrace = Some(EndRace::Touch(Box::new(TouchRuntime::new(*prep, model))));
+            stage.endrace = Some(EndRace::Touch(Box::new(TouchRuntime::new(
+                *prep, model, place,
+            ))));
         }
     }
 
@@ -120,6 +123,13 @@ impl Session {
             .take_sounds()
             .map(oag_ui::menu::nav::Nav::Touch)
             .collect();
+        let results_opened = flow.take_results_opened();
+        if let Some(cue) = results_opened
+            .then(|| stage.race.place_voice(runtime.place()))
+            .flatten()
+        {
+            stage.race.core.raise_cue(cue);
+        }
         self.play_navs(sounds);
         match action {
             Some(Action::Exit) => self.leave_finished_race(),

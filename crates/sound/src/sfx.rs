@@ -458,16 +458,16 @@ impl Audio {
                 ) {
                     continue;
                 }
-                // The countdown is a speech line: it cuts the one playing.
+                // A speech line goes through the manager: the countdown cuts the one playing,
+                // the others wait their turn.
                 if let Some(ttl) = banks.speech_queue
-                    && matches!(event.cue, Cue::Ready | Cue::Go)
+                    && let Some(priority) = speech_queue::priority_of(event.cue)
                 {
                     let player = slot == player_slot;
                     if let (Some(line), _) =
                         voices_of(event, player, internal_view, banks, &mut voices.rng)
                     {
-                        let (bus, cut) = (event.cue.bus(), speech_queue::CUT);
-                        voices.speech.post(mixer, line, bus, cut, ttl);
+                        voices.speech.post(mixer, line, event.cue.bus(), priority, ttl);
                     }
                     continue;
                 }
@@ -563,7 +563,7 @@ impl Audio {
                 if let Some(line) = announcer.line_voices(milestone, &mut voices.rng) {
                     match banks.speech_queue {
                         Some(ttl) => {
-                            let priority = speech_queue::ZONE_LINE;
+                            let priority = speech_queue::WAITS;
                             voices
                                 .speech
                                 .post(mixer, line, Bus::Speech, priority, ttl);
@@ -606,7 +606,7 @@ impl Audio {
                 }
                 match (line, banks.speech_queue) {
                     (Some(line), Some(ttl)) => {
-                        let priority = speech_queue::ZONE_LINE;
+                        let priority = speech_queue::WAITS;
                         voices
                             .speech
                             .post(mixer, line, Bus::Speech, priority, ttl);

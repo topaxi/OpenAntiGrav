@@ -777,6 +777,9 @@ pub enum Cue {
     PassVoice,
     /// [`Self::PassVoice`] for an elite pass: `RACE_Elite_pass`.
     ElitePassVoice,
+    /// An announcer's line about the race itself, where a title names it in
+    /// `oag_title::lap_hud::LapHud::race_voices`.
+    RaceVoice(RaceVoice),
     /// The player's left air brake was pressed: 2048's `flaps_l`, or `ZONE_Airbrake` on a
     /// Zone craft, posted dry (`docs/ghidra/functions/vita-2048-eu-v104/gearbox.md`,
     /// "The flap cues"). Raised only where the race loaded the cues; not in [`Self::ALL`].
@@ -799,6 +802,48 @@ pub enum Cue {
     /// `oag_sound::sfx::MenuSfx` under the name `oag_title::TouchCues` gives it.
     /// Not in [`Self::ALL`] or [`Self::FRONT_END`].
     Touch(TouchCue),
+}
+
+/// The line a [`Cue::RaceVoice`] speaks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum RaceVoice {
+    /// The last lap starting.
+    FinalLap,
+    /// The player's race ending.
+    Complete,
+    /// The finishing place, `1` to `8`.
+    Place1,
+    Place2,
+    Place3,
+    Place4,
+    Place5,
+    Place6,
+    Place7,
+    Place8,
+}
+
+impl RaceVoice {
+    /// Every line.
+    pub const ALL: [Self; 10] = [
+        Self::FinalLap,
+        Self::Complete,
+        Self::Place1,
+        Self::Place2,
+        Self::Place3,
+        Self::Place4,
+        Self::Place5,
+        Self::Place6,
+        Self::Place7,
+        Self::Place8,
+    ];
+
+    /// The line for finishing `place`th, `None` past eighth.
+    #[must_use]
+    pub fn of_place(place: u8) -> Option<Self> {
+        Self::ALL[2..]
+            .get(usize::from(place).checked_sub(1)?)
+            .copied()
+    }
 }
 
 /// The weapon a [`Cue::PickupVoice`] names.
