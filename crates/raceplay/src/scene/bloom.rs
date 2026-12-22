@@ -36,6 +36,16 @@ pub(super) struct ViewBloom {
     area: (f32, f32, f32, f32),
 }
 
+/// What [`Scene::prepare_split_bloom`] prepares glow for.
+pub(super) struct Lanes<'a> {
+    /// The bloom lane of the first of `rects`.
+    pub first: usize,
+    /// Each view's rectangle of the scene target.
+    pub rects: &'a [(f32, f32, f32, f32)],
+    /// The area the views were cut from.
+    pub area: (f32, f32, f32, f32),
+}
+
 /// A view's field of view as a share of the whole picture's, per axis, in half-angle
 /// tangents: what `oag_post::bloom::lane_extent` scales the original's buffer by.
 ///
@@ -187,50 +197,6 @@ impl Scene {
         self.glow_eye.set(eye);
     }
 
-    /// Runs Pulse's bright pass and blurs over the whole picture in `frame`, into the lane
-    /// of the eye being drawn if this is one of a stereo frame's.
-    pub(super) fn prepare_glow(
-        &self,
-        device: &wgpu::Device,
-        queue: &dyn oag_gpu::writes::Writes,
-        encoder: &mut wgpu::CommandEncoder,
-        frame: oag_post::bloom::Frame<'_>,
-        viewport: (f32, f32, f32, f32),
-    ) {
-        let Some(eye) = self.stereo_eye.get() else {
-            if let Some(bloom) = &self.bloom {
-                bloom.prepare(device, queue, encoder, frame);
-            } else if let Some(bloom) = &self.ps2_bloom {
-                bloom.prepare(device, queue, encoder, frame);
-            }
-            self.bloom_pending.set(true);
-            return;
-        };
-        let lane = eye.index();
-        let prepared = if let Some(bloom) = &self.bloom {
-            let extent = (oag_post::bloom::BLOOM_WIDTH, oag_post::bloom::BLOOM_HEIGHT);
-            bloom.prepare_view(device, queue, encoder, lane, extent, frame)
-        } else if let Some(bloom) = &self.ps2_bloom {
-            let extent = (
-                oag_post::ps2_bloom::BLOOM_WIDTH,
-                oag_post::ps2_bloom::BLOOM_HEIGHT,
-            );
-            bloom.prepare_view(device, queue, encoder, lane, extent, frame)
-        } else {
-            return;
-        };
-        let mut pending = self.bloom_views.borrow_mut();
-        pending.retain(|owed| owed.view != lane);
-        match prepared {
-            Ok(()) => pending.push(ViewBloom {
-                view: lane,
-                rect: viewport,
-                area: viewport,
-            }),
-            Err(e) => warn!("eye {lane}'s glow is not drawn ({e})"),
-        }
-    }
-
     /// Whether a composite is still owed for what is being drawn.
     pub(super) fn glow_owed(&self) -> bool {
         match self.stereo_eye.get() {
@@ -249,70 +215,53 @@ impl Scene {
         target: &wgpu::TextureView,
         rect: (f32, f32, f32, f32),
     ) {
-        if let Some(eye) = self.stereo_eye.get().or(self.glow_eye.get()) {
-            let owed = {
-                let mut views = self.bloom_views.borrow_mut();
-                views
-                    .iter()
-                    .position(|owed| owed.view == eye.index())
-                    .map(|at| views.remove(at))
-            };
-            if let Some(owed) = owed {
-                self.composite_lane(owed, encoder, target, rect);
+        let owed = if let Some(eye) = self.stereo_eye.get().or(self.glow_eye.get()) {
+            let mut views = self.bloom_views.borrow_mut();
+            let at = views.iter().position(|owed| owed.view == eye.index());
+            at.map(|at| views.remove(at)).into_iter().collect()
+        } else {
+            let views = std::mem::take(&mut *self.bloom_views.borrow_mut());
+            if self.bloom_pending.replace(false) {
+                let origin = (rect.0, rect.1);
+                let viewport = (rect.2 as u32, rect.3 as u32);
+                if let Some(bloom) = &self.bloom {
+                    bloom.composite(encoder, target, origin, viewport);
+                } else if let Some(bloom) = &self.ps2_bloom {
+                    bloom.composite(encoder, target, origin, viewport);
+                }
+                return;
             }
-            return;
-        }
-        let views = std::mem::take(&mut *self.bloom_views.borrow_mut());
-        if !self.bloom_pending.replace(false) {
-            for pending in views {
-                self.composite_lane(pending, encoder, target, rect);
+            views
+        };
+        // Each view lane's glow over its share of `rect`.
+        for pending in owed {
+            let (area, view) = (pending.area, pending.rect);
+            if area.2 <= 0.0 || area.3 <= 0.0 {
+                continue;
             }
-            return;
-        }
-        let origin = (rect.0, rect.1);
-        let viewport = (rect.2 as u32, rect.3 as u32);
-        if let Some(bloom) = &self.bloom {
-            bloom.composite(encoder, target, origin, viewport);
-        } else if let Some(bloom) = &self.ps2_bloom {
-            bloom.composite(encoder, target, origin, viewport);
+            let (sx, sy) = (rect.2 / area.2, rect.3 / area.3);
+            let origin = (
+                rect.0 + (view.0 - area.0) * sx,
+                rect.1 + (view.1 - area.1) * sy,
+            );
+            let viewport = ((view.2 * sx) as u32, (view.3 * sy) as u32);
+            let work = self.frame_work.get();
+            self.frame_work.set(FrameWork {
+                bloom_views_composited: work.bloom_views_composited + 1,
+                ..work
+            });
+            if let Some(bloom) = &self.bloom {
+                bloom.composite_view(encoder, pending.view, target, origin, viewport);
+            } else if let Some(bloom) = &self.ps2_bloom {
+                bloom.composite_view(encoder, pending.view, target, origin, viewport);
+            }
         }
     }
 
-    /// Adds one view lane's glow over its share of `rect`.
-    fn composite_lane(
-        &self,
-        pending: ViewBloom,
-        encoder: &mut wgpu::CommandEncoder,
-        target: &wgpu::TextureView,
-        rect: (f32, f32, f32, f32),
-    ) {
-        let (area, view) = (pending.area, pending.rect);
-        if area.2 <= 0.0 || area.3 <= 0.0 {
-            return;
-        }
-        let (sx, sy) = (rect.2 / area.2, rect.3 / area.3);
-        let origin = (
-            rect.0 + (view.0 - area.0) * sx,
-            rect.1 + (view.1 - area.1) * sy,
-        );
-        let viewport = ((view.2 * sx) as u32, (view.3 * sy) as u32);
-        let work = self.frame_work.get();
-        self.frame_work.set(FrameWork {
-            bloom_views_composited: work.bloom_views_composited + 1,
-            ..work
-        });
-        if let Some(bloom) = &self.bloom {
-            bloom.composite_view(encoder, pending.view, target, origin, viewport);
-        } else if let Some(bloom) = &self.ps2_bloom {
-            bloom.composite_view(encoder, pending.view, target, origin, viewport);
-        }
-    }
-
-    /// Runs Pulse's bright pass and blurs over each of a split screen's views, every
-    /// view into a lane of its own, reading the view's own rectangle of `view` - which
-    /// holds every view, because this runs after the last one. Returns whether it
-    /// encoded anything. A frame of one view never comes here; [`Scene::render`]
-    /// prepares that.
+    /// Runs Pulse's bright pass and blurs over each of `lanes.rects`, every one into a
+    /// lane of its own counted from `lanes.first`, reading its rectangle of `view`: a
+    /// split screen's views, after the last of them is drawn, or one stereo eye as it is
+    /// drawn. Returns whether it encoded anything.
     ///
     /// The composites wait for the HUD ([`Scene::composite_bloom`]). Each lane is sized
     /// by `oag_post::bloom::lane_extent` from the view's field of view against the
@@ -324,16 +273,17 @@ impl Scene {
         queue: &dyn oag_gpu::writes::Writes,
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
-        rects: &[(f32, f32, f32, f32)],
-        area: (f32, f32, f32, f32),
+        lanes: Lanes<'_>,
     ) -> bool {
+        let Lanes { first, rects, area } = lanes;
         let mut pending = self.bloom_views.borrow_mut();
-        pending.clear();
+        // The other eye's glow, owed from a lane below `first`, stays.
+        pending.retain(|owed| owed.view < first);
         if (self.bloom.is_none() && self.ps2_bloom.is_none()) || self.bloom_off.get() {
             return false;
         }
         let size = self.depth.size();
-        for (index, &rect) in rects.iter().enumerate() {
+        for (index, &rect) in (first..).zip(rects) {
             let frame = oag_post::bloom::Frame {
                 scene: view,
                 size: (size.width, size.height),

@@ -318,7 +318,25 @@ impl Scene {
             // `Scene::composite_bloom` after drawing it, as Pulse PSP's queue
             // order does (`bloom.md`, "The bloom draws over the HUD"). The PS2
             // inherits that order, unmeasured on its own disc.
-            self.prepare_glow(device, queue, encoder, frame, viewport);
+            match self.stereo_eye.get() {
+                // A stereo frame's eyes are lanes of their own.
+                Some(eye) => {
+                    let lanes = super::bloom::Lanes {
+                        first: eye.index(),
+                        rects: &[viewport],
+                        area: viewport,
+                    };
+                    self.prepare_split_bloom(device, queue, encoder, view, lanes);
+                }
+                None => {
+                    if let Some(bloom) = &self.bloom {
+                        bloom.prepare(device, queue, encoder, frame);
+                    } else if let Some(bloom) = &self.ps2_bloom {
+                        bloom.prepare(device, queue, encoder, frame);
+                    }
+                    self.bloom_pending.set(true);
+                }
+            }
         }
         // The borrowed zoom-streak ring (`BoostZoom`): after the bloom's prepare, before the HUD.
         if plan.runs(PassKind::BoostZoom) {

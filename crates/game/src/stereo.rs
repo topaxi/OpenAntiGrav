@@ -17,7 +17,7 @@ use std::sync::OnceLock;
 use log::warn;
 use oag_display::display::ScenerySort;
 use oag_display::stereo::Layout;
-use oag_raceplay::stereo::{EyePair, Strength};
+use oag_raceplay::stereo::{EyePair, Side, Strength};
 
 use crate::settings::Stereo3d;
 
@@ -101,16 +101,24 @@ pub fn scenery_sort(player: ScenerySort, title: &oag_title::Title, stereo: bool)
     }
 }
 
-/// [`scenery_sort`] for a headless capture, whose 3D is the developer's switches alone.
-#[must_use]
+/// [`scenery_sort`] for a headless capture, whose 3D is the developer's switches alone,
+/// set on `race` and returned for its scene.
 pub fn capture_sort(
     player: ScenerySort,
     title: &oag_title::Title,
-    race: &oag_raceplay::Race,
+    race: &mut oag_raceplay::Race,
 ) -> ScenerySort {
     let stereo =
         Config::from_env().is_some() && race.view_state().viewport_count() <= 1 && !race.windowed();
-    scenery_sort(player, title, stereo)
+    let sort = scenery_sort(player, title, stereo);
+    race.set_scenery_sort(sort);
+    sort
+}
+
+/// The eye a capture's `shot` is, when it is drawing a pair of them (`eyes`).
+#[must_use]
+pub fn capture_eye<T>(eyes: Option<&T>, shot: usize) -> Option<Side> {
+    eyes.map(|_| Side::BOTH[shot])
 }
 
 /// A race drawn in stereo: its eyes' pair and how they are laid out.
