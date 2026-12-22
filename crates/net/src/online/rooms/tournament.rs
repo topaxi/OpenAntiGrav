@@ -52,6 +52,14 @@ impl Rooms {
         self.rooms[index].tournament.is_some()
     }
 
+    /// What [`Snapshot::leg`](crate::wire::online::Snapshot::leg) says of the room.
+    pub(super) fn leg_shown(&self, index: usize) -> u8 {
+        self.rooms[index]
+            .tournament
+            .as_ref()
+            .map_or(0, |t| u8::try_from(t.state.leg_of().0).unwrap_or(u8::MAX))
+    }
+
     /// Puts the Tournament's leg on a launch: the first leg freezes who sits where, a later one
     /// seats those entrants again whoever is still in the room.
     pub(super) fn seat_leg(
@@ -77,7 +85,7 @@ impl Rooms {
                         name: name.clone(),
                         team: member.team.clone(),
                         livery: member.livery.clone(),
-                        assist: params.assists.get(seats.len()).copied().unwrap_or(0),
+                        assist: 0,
                     })
                     .collect(),
                 next_at: None,

@@ -159,6 +159,7 @@ fn the_room_says_who_is_ready_and_where_the_room_is() {
         },
     ];
     let snapshot = |phase, note: &str| Snapshot {
+        leg: 0,
         family: String::new(),
         circuit: String::new(),
         id: 1,
@@ -216,6 +217,7 @@ fn the_room_screen_seats_everyone_in_the_room_and_leaves_the_rest_waiting() {
         })
         .collect();
     let snapshot = Snapshot {
+        leg: 0,
         family: String::new(),
         circuit: String::new(),
         id: 1,
@@ -259,6 +261,7 @@ fn snapshot_of(people: usize, max_players: u8, phase: Phase) -> Snapshot {
     let mut settings = room(1, "ada", 1, true).settings;
     settings.max_players = max_players;
     Snapshot {
+        leg: 0,
         family: String::new(),
         circuit: String::new(),
         id: 1,
@@ -744,4 +747,41 @@ fn the_tournament_row_is_a_network_single_race_on_a_title_that_runs_one() {
     assert!(none(hd, mode, false));
     assert!(none(hd, oag_race::Mode::Zone, true));
     assert!(none(oag_pulse::TITLE, mode, true));
+}
+
+#[test]
+fn between_a_tournaments_races_the_room_offers_no_start_or_settings_and_names_the_next() {
+    let strings = strings();
+    let mut room = snapshot_of(2, 4, Phase::Open);
+    room.settings.mode = "tournament".into();
+    room.settings.track = "first".into();
+    room.settings.legs = vec!["second".into()];
+    room.note = "race 2 of 2 is next".into();
+    let viewer = Viewer {
+        owner: true,
+        lacks: None,
+        back_from_race: false,
+    };
+    let fill = |room: &Snapshot| {
+        let mut screen = Join::new(Labels::read_online_room(&strings), 8);
+        super::fill_room(&mut screen, room, viewer, &strings, &|t| {
+            Some(t.to_string())
+        });
+        screen
+    };
+    assert!(fill(&room).can_start());
+    room.leg = 2;
+    let screen = fill(&room);
+    assert!(!screen.can_start());
+    assert!(
+        screen
+            .rows()
+            .iter()
+            .all(|row| !matches!(row, oag_ui_screens::join::Row::Setting(_)))
+    );
+    assert_eq!(super::shown_settings(&room).track, "second");
+    assert_eq!(
+        super::room_hint(&room, viewer, &strings),
+        "RACE 2 OF 2 IS NEXT"
+    );
 }

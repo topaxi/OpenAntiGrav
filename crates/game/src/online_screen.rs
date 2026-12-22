@@ -300,6 +300,8 @@ pub fn room_hint(room: &Snapshot, viewer: Viewer, strings: &StringTable) -> Stri
     }
     let owner = viewer.owner;
     let phase = match room.phase {
+        // Between a Tournament's races the note says which is next, and nobody starts it.
+        Phase::Open if room.leg > 0 => return room.note.to_uppercase(),
         Phase::Open if owner => say(
             strings,
             "OAG_ONLINE_ROOM_HINT_OWNER",
@@ -353,6 +355,19 @@ pub fn room_hint(room: &Snapshot, viewer: Viewer, strings: &StringTable) -> Stri
     }
 }
 
+/// The room's settings as its line reads them: with the circuit of the Tournament race that
+/// is raced or waited for.
+fn shown_settings(room: &Snapshot) -> RoomSettings {
+    let mut settings = room.settings.clone();
+    if let Some(track) = usize::from(room.leg)
+        .checked_sub(2)
+        .and_then(|after_first| settings.legs.get(after_first))
+    {
+        settings.track.clone_from(track);
+    }
+    settings
+}
+
 /// Fills `screen` (the room form) from `room`: one seat per person up to the room's size, the
 /// line under the title, and - for the owner, until START is pressed - ROOM SETTINGS and MAX
 /// PLAYERS. A seat says the room's circuit, class and mode while the cursor is on it, so a guest
@@ -365,10 +380,14 @@ pub fn fill_room(
     track_name: &dyn Fn(&str) -> Option<String>,
 ) {
     let owner = viewer.owner;
+    // Between a Tournament's races the server takes no edit and no START.
+    let between = room.leg > 0 && room.phase == Phase::Open;
+    screen.hold_start(between);
     screen.set_capacity(usize::from(room.settings.max_players));
     let open = owner && room.phase == Phase::Open;
-    screen.set_owner(open.then_some(room.settings.max_players));
-    screen.set_settings(if open {
+    let editable = open && !between;
+    screen.set_owner(editable.then_some(room.settings.max_players));
+    screen.set_settings(if editable {
         setting_rows(&room.settings, strings)
     } else {
         Vec::new()
@@ -379,7 +398,7 @@ pub fn fill_room(
             .map(|m| seat_line(m, &room.board, strings))
             .collect(),
     );
-    let info = room_info(&room.settings, strings, track_name);
+    let info = room_info(&shown_settings(room), strings, track_name);
     // The owner's cursor on another person says what a confirm does there.
     let kick = say(
         strings,

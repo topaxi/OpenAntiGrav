@@ -398,6 +398,7 @@ mod hosting {
 
     fn room() -> Message {
         Message::Room(Snapshot {
+            leg: 0,
             family: String::new(),
             circuit: String::new(),
             id: 3,

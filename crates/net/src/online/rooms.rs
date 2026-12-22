@@ -613,6 +613,7 @@ impl Rooms {
         let open = self.opened(room);
         Snapshot {
             id: room.id,
+            leg: self.leg_shown(index),
             settings: room.settings.clone(),
             members: room
                 .members

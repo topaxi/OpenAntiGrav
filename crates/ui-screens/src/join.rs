@@ -252,6 +252,7 @@ pub struct Join {
     /// The room owner's rows: ROOM SETTINGS, and MAX PLAYERS showing this number. `None` for
     /// everybody else, who sees neither row.
     owner_max: Option<u8>,
+    start_held: bool,
     /// The owner's other settings rows, each with the value it says on the right.
     owner_settings: Vec<(Setting, String)>,
     /// What a screen of actions offers above BACK; empty on every other form.
@@ -430,6 +431,7 @@ impl Join {
             notes: Vec::new(),
             blocked: Vec::new(),
             owner_max: None,
+            start_held: false,
             owner_settings: Vec::new(),
             actions: Vec::new(),
             message: false,
@@ -605,10 +607,15 @@ impl Join {
         self
     }
 
+    /// Greys START while what it would start is not this screen's to start.
+    pub fn hold_start(&mut self, held: bool) {
+        self.start_held = held;
+    }
+
     /// Whether START can begin the race now.
     #[must_use]
     pub fn can_start(&self) -> bool {
-        self.seats.len() >= self.needs
+        !self.start_held && self.seats.len() >= self.needs
     }
 
     /// Who sits where now: one device name per seat.

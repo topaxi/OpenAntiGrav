@@ -150,6 +150,9 @@ pub struct Snapshot {
     pub family: String,
     /// The family's name for the circuit, empty with [`Self::family`].
     pub circuit: String,
+    /// The race of the Tournament under way that is raced or waited for, from 1; `0` with no
+    /// Tournament under way.
+    pub leg: u8,
 }
 
 /// A room as the list shows it.
@@ -917,6 +920,7 @@ impl Message {
                 out.push(u8::from(room.player_hosted));
                 put_string(&mut out, &room.family);
                 put_string(&mut out, &room.circuit);
+                out.push(room.leg);
             }
             Self::Left { reason } => {
                 out.push(0x33);
@@ -1090,6 +1094,7 @@ impl Message {
                     player_hosted: r.u8()? != 0,
                     family: r.string()?,
                     circuit: r.string()?,
+                    leg: r.u8()?,
                 })
             }
             0x33 => Self::Left {
@@ -1267,6 +1272,7 @@ mod tests {
             Message::Room(Snapshot {
                 family: String::new(),
                 circuit: String::new(),
+                leg: 0,
                 id: 3,
                 settings: settings(),
                 members: vec![Member {
@@ -1340,6 +1346,7 @@ mod tests {
             let room = Message::Room(Snapshot {
                 family: String::new(),
                 circuit: String::new(),
+                leg: 0,
                 id: 1,
                 settings: settings(),
                 members: Vec::new(),

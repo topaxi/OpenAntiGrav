@@ -131,6 +131,7 @@ pub(super) fn capture_online(
     let screen = if still != OnlineStill::List {
         let mut screen = Join::new(Labels::read_online_room(strings), oag_gameplay::MAX_PLAYERS);
         let snapshot = Snapshot {
+            leg: 0,
             family: String::new(),
             circuit: String::new(),
             id: 1,
