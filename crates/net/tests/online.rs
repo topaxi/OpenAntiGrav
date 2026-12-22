@@ -260,7 +260,9 @@ pub(crate) fn step_racers(racers: &mut [Racer]) {
             continue;
         }
         racer.client.poll();
-        if racer.client.phase() == &Phase::Racing {
+        // Over too: a client that trails the server settles on its last confirmed ticks in the
+        // step after the race's end arrives.
+        if matches!(racer.client.phase(), Phase::Racing | Phase::Over(_)) {
             let race = racer.race.as_mut().expect("loaded");
             let own = racer.client.bot_input(race);
             racer.client.step(race, &own);
