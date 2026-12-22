@@ -1,6 +1,6 @@
 ---
 status: ready-to-wire
-titles: [hd, omega]
+titles: [hd, omega, 2048]
 updated: 2026-12-22
 summary: "Every title plays in 3D; open: 2048 eyes differ at depth 0 (one exposure), HD craft pair, VR"
 size: XL (45)
