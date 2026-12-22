@@ -73,6 +73,8 @@ impl Options {
                 .mixed_seats
                 .iter()
                 .skip(1)
+                // A file is a stranger's: no more picks than there are other craft.
+                .take(oag_gameplay::MAX_SHIPS - 1)
                 .map(|seat| crate::SeatPick {
                     team: seat.team.clone(),
                     hull_variant: None,
@@ -290,5 +292,21 @@ mod tests {
         let mut rebuilt = Options::default();
         rebuilt.apply_replay(&header).expect("the header applies");
         assert!(rebuilt.ai_prototypes);
+    }
+
+    /// A replay is a file people share: a seat list longer than the grid is cut to it.
+    #[test]
+    fn a_mixed_rooms_seat_list_is_no_longer_than_the_grid() {
+        let mut setup = Options {
+            mixed_room: Some("hd-fury".to_string()),
+            ..Options::default()
+        }
+        .replay_setup();
+        setup.mixed_seats = vec![oag_replay::header::SeatSetup::default(); 10_000];
+        let mut header = oag_replay::Header::new("2048", "t", "single_race", "venom", "d", 7);
+        header.setup = Some(setup);
+        let mut rebuilt = Options::default();
+        rebuilt.apply_replay(&header).expect("the header applies");
+        assert_eq!(rebuilt.seat_picks.len(), oag_gameplay::MAX_SHIPS - 1);
     }
 }

@@ -27,7 +27,9 @@ server's state every tick (ADR-0130), and playback has to do the same.
    on a copy that is not the server's (`MOST_UNHEARD_TICKS`, chosen, not measured) and the file is cut
    at the last tick that stood with the server, with no finishing place. A rejoin is that case: the
    server resends inputs and not states. On the server's own copy the re-run is the race, and the
-   recording goes on.
+   recording goes on. Observed on 2026-12-22 by leaving each client of the disc walk unstepped
+   for ticks 600 to 900 of a 4854-tick race, which takes the reconnect path's catch-up: the other
+   title's file ended at tick 599, the host title's ran to 4854.
 5. **A file is watched on the title of the person who recorded it.** `HEAD` names that title, so the
    other title refuses it as any other title's replay. `setup` names the family and what each person
    flew (`mixed_room`, `mixed_seats`), and `seat` the recorder's grid slot, which the viewer follows.
