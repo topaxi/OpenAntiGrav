@@ -132,8 +132,8 @@ pub use race::{
     SoundBanks, SpeedClasses, SpeedPadTeam, StartCue, StreamedSpeech, TeamVariant, TeamVariants,
     TrackBanks, VariantJoin, VrBanks, WwiseBank, WwiseCue, WwiseCues, WwiseKeyedSwitch, WwiseState,
     ZoneAnnouncer, ZoneCircuit, ZoneClassAnnouncer, ZoneClassTone, ZoneCraft, ZoneFallback,
-    ZoneFrame, ZonePalette, ZonePulse, ZoneStageTextures, ZoneStages, ZoneTeamStep, ZoneTransition,
-    ZoneWeight,
+    ZoneFallbackComposite, ZoneFrame, ZonePalette, ZonePulse, ZoneStageTextures, ZoneStages,
+    ZoneTeamStep, ZoneTransition, ZoneWeight,
 };
 pub use stereo::{EyeBase, StereoLaw};
 pub use touch::{TouchButton, TouchFrontEnd};

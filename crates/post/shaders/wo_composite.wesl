@@ -33,7 +33,8 @@ struct Params {
     // The scene blur's amount `a` (0x8151c6a0): 0 on a race frame.
     scene_blur: f32,
     _pad2: vec2<f32>,
-    // `zoneEdgeColour`; `w` is 1 where wo_composite_zone_fp takes the race composite's place.
+    // A Zone frame's program in `w`: 0 the race composite, 1 wo_composite_zone_fp with
+    // `zoneEdgeColour` in `rgb`, 2 wo_composite_zone_hdfury_fp with `HDFuryUvScaleOffset` in `xy`.
     zone_edge: vec4<f32>,
     // `luminanceFactor`, which a Zone race's stage table authors.
     luminance: vec4<f32>,
@@ -196,6 +197,9 @@ fn fs_composite_layered(in: VignetteOutput) -> @location(0) vec4<f32> {
 // with the tint at 0, which is unread (exposure.md, "Open"). `v = 1 - t * t` per channel,
 // `t = vignetteTint * w` from the mesh (`vs_vignette`).
 fn composite(in: VignetteOutput, layer: vec4<f32>) -> vec4<f32> {
+    if params.zone_edge.w > 1.5 {
+        return vec4<f32>(zone_hd_composite(in.uv, layer), 1.0);
+    }
     if params.zone_edge.w > 0.5 {
         return vec4<f32>(zone_composite(in.uv, layer), 1.0);
     }
@@ -233,6 +237,24 @@ fn zone_composite(uv: vec2<f32>, layer: vec4<f32>) -> vec3<f32> {
     let c = (1.0 - layer.a) * (main + edge) + layer.rgb + params.bloom_factor * bloom;
     let clip = uv * 2.0 - 1.0;
     return mix(c, c.yzx, ZONE_RING * ZONE_RING * dot(clip, clip));
+}
+
+// wo_composite_zone_hdfury_fp, for a Zone race on a circuit ported from HD. The scene holds
+// what a race's does, and the program takes the root with no exposure, tone curve or vignette:
+//   base = alpha.rgb + (1 - alpha.a) * main
+//   out = sqrt(base + w * w * (second * base - base) + screenTint) + BloomFactor * bloom
+// `second` is the scene at the pixel's UV scaled about the frame's centre
+// (wo_composite_zone_hdfury_vp), `w` the mesh's third texture coordinate as above, and the tint
+// 0 in a race.
+fn zone_hd_composite(uv: vec2<f32>, layer: vec4<f32>) -> vec3<f32> {
+    let main = textureSampleLevel(source_tex, source_sampler, scene_uv(uv), 0.0).rgb;
+    let base = layer.rgb + (1.0 - layer.a) * main;
+    let at = (uv - 0.5) * params.zone_edge.xy + 0.5;
+    let second = textureSampleLevel(source_tex, source_sampler, scene_tap(scene_uv(at)), 0.0).rgb;
+    let bloom = textureSampleLevel(bloom_tex, source_sampler, quarter_uv(uv), 0.0).rgb;
+    let clip = uv * 2.0 - 1.0;
+    let lit = base + ZONE_RING * ZONE_RING * dot(clip, clip) * (second * base - base);
+    return sqrt(max(lit, vec3<f32>(0.0))) + params.bloom_factor * bloom;
 }
 
 // The scene blur (`PostFx_SceneBlur`, 0x8103b632, what a 2048 pause screen's `<SceneBlur>`

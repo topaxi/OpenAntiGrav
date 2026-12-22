@@ -858,10 +858,12 @@ fn the_scene_blur_is_as_soft_relative_to_the_frame_above_the_vitas_rows() {
     );
 }
 
+const EDGE: [f32; 3] = [1.098_408, 0.0, 0.5];
+
 /// Altima's Zone table at its first stage, with the gate closed over both test pictures.
 fn zone() -> law::Zone {
     law::Zone {
-        edge: [1.098_408, 0.0, 0.5],
+        program: law::ZoneProgram::Native { edge: EDGE },
         luminance: [0.333; 3],
         bloom_factor: 0.5,
         bloom_gate: 0.75,
@@ -888,7 +890,7 @@ fn a_zone_frame_keeps_its_colours_and_rotates_them_at_the_corners() {
     let (pixels, _) = frame_pixels(&gpu, &chain, colour);
     for (x, y) in [(8, 8), (0, 0), (15, 0), (0, 15), (15, 15), (3, 8), (8, 1)] {
         let clip = [x, y].map(|v| (v as f32 + 0.5) / 8.0 - 1.0);
-        let want = law::zone_composite(colour, [colour; 2], [0.0; 3], &zone(), clip);
+        let want = law::zone_composite(colour, [colour; 2], [0.0; 3], EDGE, 0.5, clip);
         let got = pixel_at(&pixels, x, y);
         for c in 0..3 {
             assert!(
@@ -924,9 +926,86 @@ fn a_zone_frame_outlines_a_step_in_the_picture() {
     // The red of the middle row: the step is at the middle column, where the rotation is nil.
     let row = (row_bytes(size.0) * size.1 / 2) as usize;
     let red = |x: usize| i32::from(pixels[row + x * 4]);
-    let strong = law::zone_composite([0.0; 3], [[0.5; 3], [0.0; 3]], [0.0; 3], &zone(), [0.0; 2]);
+    let strong = law::zone_composite(
+        [0.0; 3],
+        [[0.5; 3], [0.0; 3]],
+        [0.0; 3],
+        EDGE,
+        0.5,
+        [0.0; 2],
+    );
     assert!(strong[0] > 0.99, "the fixture's step saturates: {strong:?}");
     assert!((red(479) - byte(strong[0])).abs() <= 3, "{}", red(479));
     assert!(red(477) <= 1, "two pixels before the step: {}", red(477));
     assert!((red(481) - byte(0.5)).abs() <= 2, "{}", red(481));
+}
+
+/// The HD lineage's constants as 2048 leaves them, the gate closed over the test pictures.
+fn zone_hd(uv_scale: [f32; 2]) -> law::Zone {
+    law::Zone {
+        program: law::ZoneProgram::HdLineage { uv_scale },
+        luminance: law::LUMINANCE,
+        bloom_factor: 0.2,
+        bloom_gate: 0.75,
+    }
+}
+
+/// A Zone frame on an HD circuit is `wo_composite_zone_hdfury_fp`'s: the root of the scene with
+/// no exposure or vignette at the centre, and towards the corners the scene multiplied by its
+/// second tap. **Skips when there is no adapter.**
+#[test]
+fn an_hd_lineage_zone_frame_takes_the_root_and_no_vignette() {
+    let Some(gpu) = gpu() else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let p = Params {
+        exposure: Exposure::Held(law::RESET_EXPOSURE),
+        ..mall()
+    };
+    let chain = Chain::new(&gpu.device, FORMAT, SIZE, p).expect("the chain builds");
+    let colour = [0.36_f32, 0.2, 0.1];
+    chain.set_zone(Some(zone_hd([1.005; 2])));
+    let (pixels, _) = frame_pixels(&gpu, &chain, colour);
+    for (x, y) in [(8, 8), (0, 0), (15, 0), (0, 15), (15, 15), (3, 8), (8, 1)] {
+        let clip = [x, y].map(|v| (v as f32 + 0.5) / 8.0 - 1.0);
+        let want = law::zone_hd_composite(colour, colour, [0.0; 3], 0.2, clip);
+        let got = pixel_at(&pixels, x, y);
+        for c in 0..3 {
+            assert!(
+                (i32::from(got[c]) - byte(want[c])).abs() <= 2,
+                "({x}, {y}): drew {got:?}, the law says {want:?}"
+            );
+        }
+    }
+    assert!((i32::from(pixel_at(&pixels, 8, 8)[0]) - byte(0.6)).abs() <= 2);
+}
+
+/// The second tap is the scene at the pixel's UV scaled about the frame's centre: at a scale of
+/// nothing every pixel multiplies by the middle of the picture. **Skips when there is no
+/// adapter.**
+#[test]
+fn an_hd_lineage_zone_frame_reads_its_second_tap_about_the_centre() {
+    let Some(gpu) = gpu() else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let p = Params {
+        exposure: Exposure::Held(law::RESET_EXPOSURE),
+        ..mall()
+    };
+    let size = (960, 544);
+    let chain = Chain::new(&gpu.device, FORMAT, size, p).expect("the chain builds");
+    chain.set_zone(Some(zone_hd([0.0; 2])));
+    let pixels = blurred_edge_at(&gpu, &chain, 0.0, size);
+    let row = (row_bytes(size.0) * size.1 / 2) as usize;
+    let got = i32::from(pixels[row + 959 * 4]);
+    // The middle of a step from 0 to 0.5.
+    let want = law::zone_hd_composite([0.5; 3], [0.25; 3], [0.0; 3], 0.2, [1.0, 0.0]);
+    assert!((got - byte(want[0])).abs() <= 3, "{got} against {want:?}");
+    let tap = law::zone_second_tap([0.0, 1.0], [1.005; 2]);
+    assert!(
+        (tap[0] + 0.0025).abs() < 1e-6 && (tap[1] - 1.0025).abs() < 1e-6,
+        "{tap:?}"
+    );
 }

@@ -332,7 +332,7 @@ fn hd_grade() -> ZoneGrade {
 /// writes an enabled, stage-lit uniform.
 #[test]
 fn a_grade_lights_every_stage_only_when_no_stage_falls_back_to_off() {
-    let mut lit = hd_grade().with_stage_light(true);
+    let mut lit = hd_grade().with_stage_light(Some([1.0, 1.0]));
     assert!(lit.lights_every_stage());
     for stage in 0..=lit.last_stage() {
         lit.pin_stage(stage);
@@ -344,7 +344,7 @@ fn a_grade_lights_every_stage_only_when_no_stage_falls_back_to_off() {
         );
     }
     assert!(!hd_grade().lights_every_stage(), "no stage light");
-    let mut holed = hd_grade().with_stage_light(true);
+    let mut holed = hd_grade().with_stage_light(Some([1.0, 1.0]));
     holed.art[1] = None;
     assert!(!holed.lights_every_stage(), "a stage with no art");
 }

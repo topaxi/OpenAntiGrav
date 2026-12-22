@@ -12,14 +12,22 @@
 ///
 /// # Why this is an axis
 ///
-/// The arm is one executable's. 2048 and Omega end their frame in other chains and light
-/// their Zone surfaces by programs of their own, both unread for this, and Pulse and Pure
-/// have no such block: they carry `None`.
+/// The arm is one executable's. 2048 and Omega end their frame in other chains, so what each
+/// takes of it is stated per title: 2048's own light on an HD circuit is read
+/// ([`Self::surface_ambient_scale`]), Omega's surface programs are not. Pulse and Pure have no
+/// such block: they carry `None`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ZoneFrame {
     /// Every chunk is lit by the stage's ambient and sun alone: no lightmap, no baked
     /// vertex light, whatever the chunk's own material bakes outside a Zone race.
     pub lit_by_stage_alone: bool,
+    /// What the stage's `Constant Ambient Colour` is multiplied by to light a chunk on its Zone
+    /// program, under [`Self::lit_by_stage_alone`]. Craft hulls and plain chunks keep the whole
+    /// colour.
+    pub surface_ambient_scale: f32,
+    /// What the stage's sun adds to such a chunk, diffuse and specular: `1.0` the whole of it,
+    /// `0.0` where the Zone program has no light direction at all.
+    pub surface_sun_scale: f32,
     /// `Bloom from frame contribution`.
     pub frame_contribution: f32,
     /// `Bloom from frame exponent`.

@@ -143,9 +143,14 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     }),
 };
 
-/// A Zone race's frame, **inherited from Wipeout HD** ([`oag_hd::race::ZONE_FRAME`]). 2048's
-/// Detonator is unmeasured, so its arm is off (`docs/rendering/2048-zone-frame.md`).
+/// A Zone race's frame, **inherited from Wipeout HD** ([`oag_hd::race::ZONE_FRAME`]) but for the
+/// Zone surface's light, which is 2048's own: its HD-lineage Zone programs multiply by half the
+/// stage's ambient and have no sun
+/// (`docs/ghidra/functions/vita-2048-eu-v104/zone-surface-light.md`). 2048's Detonator is
+/// unmeasured, so its arm is off (`docs/rendering/2048-zone-frame.md`).
 pub const ZONE_FRAME: &oag_title::ZoneFrame = &oag_title::ZoneFrame {
+    surface_ambient_scale: 0.5,
+    surface_sun_scale: 0.0,
     detonator_arm: false,
     ..*oag_hd::race::ZONE_FRAME
 };
@@ -723,6 +728,12 @@ pub const ZONE_FALLBACK: &oag_title::ZoneFallback = &oag_title::ZoneFallback {
     own_model_under: None,
     stage_sky: true,
     detonator_shares_billboards: true,
+    composite: Some(oag_title::ZoneFallbackComposite {
+        uv_scale: [1.005, 1.005],
+        bloom_factor: 0.2,
+        bloom_gate: 0.1,
+        luminance: [0.3, 0.59, 0.11],
+    }),
 };
 
 /// The ladder that steps HD's fifteen-stage table on HD's ported circuits: HD's own
