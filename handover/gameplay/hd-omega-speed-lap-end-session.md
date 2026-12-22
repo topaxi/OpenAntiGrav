@@ -1,8 +1,8 @@
 ---
-status: measure
+status: re-first
 titles: [hd, omega]
 updated: 2026-12-22
-summary: "HD's END SESSION is wired; whether HD also ends a Speed Lap by itself needs a live run; Omega's is unwired"
+summary: "HD's END SESSION is wired, and nothing else ends a Speed Lap there; Omega's end and HD's Time Trial table are unwired"
 size: S (55)
 difficulty: easy (50)
 ---
