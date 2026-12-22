@@ -134,6 +134,9 @@ player-set size in inches.
    with a law of ours.
 2. Left open:
    - The overlay's scene, blur, bloom and upscale rows show the left eye alone.
+   - Not stereo's: with BLOOM off, Pulse and Pure's first 2D race frame after a
+     load still adds the warm-up's glow (`composite_bloom_now` ignores bloom off;
+     `docs/rendering/stereo.md`, "An eye against the mono picture").
    - **The Fury backdrop's right-eye trail is not cleared when 3D goes off** (read, not
      seen): on again, it starts from old frames for a moment. Reseed it from the left's
      (`render/backdrop/stereo.rs`, `right_eye_history_is_stale`).

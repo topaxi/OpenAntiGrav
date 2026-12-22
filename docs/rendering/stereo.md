@@ -587,7 +587,7 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
 
 At `3D Power` 0 an eye is the mono picture, byte for byte, on HD, Pulse PSP and
 Pure under FSR 1 and FSR 3 (`drive_ground_truth::stereo_mono`, frame-packed, 3
-frames; 2026-12-22, Intel ARL, debug build). A comparison that does not hold the
+frames; 2026-12-22, Intel ARL, debug build; bloom on). A comparison that does not hold the
 following equal reads a difference that is not the eyes':
 
 - **HD: a frame drawn before the race loads.** `--drive` draws only what a
@@ -597,8 +597,14 @@ following equal reads a difference that is not the eyes':
   pixels by up to 39 levels. Both switches remove it: one menu screenshot before
   the launch, or pinning HD's adapted luma to one value in both runs (a temporary
   edit of `hd_bloom`, FSR off, 1 and 3 all 0 pixels). Bloom off removes it too. A
-  window draws its loading frames, which size the target first (read from
-  `Session::draw`, not run).
+  window is not affected: `--race` in a frame-packed window of 1280x1470 (Xvfb,
+  lavapipe, the chain's first runs logged) draws from 1280x720 on.
+- **Bloom off, Pulse and Pure: the first frame drawn.** In 2D the first race frame
+  drawn after the load still adds the warm-up's glow (about 22,000 pixels on Pulse,
+  150 on Pure); the eyes do not, and the same frame drawn again matches them.
+  `composite_bloom_now` takes the pending glow without checking that bloom is off:
+  a temporary check there gave 0 pixels on both. Not changed here (a 2D picture, one
+  frame after a load).
 - **Pulse: the scenery sort.** 3D draws Pulse and Pure sorted by depth and mono
   does not by default; on Pulse the two orders differ by about 1,000 to 8,000
   pixels of blended surfaces (with its glow; none on Pure here). With `scenery_sort = "depth"`
