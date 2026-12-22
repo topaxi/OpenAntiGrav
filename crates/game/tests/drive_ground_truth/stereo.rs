@@ -4,7 +4,7 @@
 //! same row.
 
 use super::drive_with;
-use super::stereo_drs::HD_FSR3_NOISE;
+use super::stereo_drs::FSR3_NOISE;
 use oag_texture::replacer::{Image, decode_png};
 use std::path::Path;
 
@@ -528,7 +528,7 @@ fn fsr3_eyes_are_equal_at_zero_power_in_both_packings() {
         "fsr3",
     );
     let differing = halves_differ(&side);
-    assert!(differing <= HD_FSR3_NOISE, "side by side: {differing}");
+    assert!(differing <= FSR3_NOISE, "side by side: {differing}");
     let (_, packed) = eight_frames(
         &image,
         "stereo-fsr3-zero-packed",
@@ -550,7 +550,7 @@ fn fsr3_eyes_are_equal_at_zero_power_in_both_packings() {
                 .count()
         })
         .sum();
-    assert!(differing <= HD_FSR3_NOISE, "frame-packed: {differing}");
+    assert!(differing <= FSR3_NOISE, "frame-packed: {differing}");
 }
 
 /// The window's own path runs FSR 3 for both eyes: at the same simulated instant, each half

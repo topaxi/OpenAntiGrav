@@ -458,11 +458,16 @@ climbed back to 95 % by the end of the run.
 
 `drive_ground_truth::stereo_drs` holds the two properties on HD, Pulse and Pure
 under FSR 3 and FSR 1: every fed frame carries both eyes, and at `3D Power` 0 the
-halves stay equal while the extent steps down. **HD under FSR 3 is not byte equal
+halves stay equal while the extent steps down. It runs with the frame limit off,
+since the default 240 holds a 480 target at 240. A GPU that draws every frame
+inside the budget must hold the scale instead: on a 16 GB AMD card (2026-12-22) the
+two PSP titles under FSR 1 cost 0.8 to 1.0 ms at render scale 200, and the other
+four cases step down from 2.8 to 3.7 ms. **HD under FSR 3 is not byte equal
 between the eyes on every run** (usually one frame in 40 by one pixel, sometimes
 about 35 frames by a few pixels each), at a fixed scale too and in a build of the
-code from before the eyes were timed; cause unread. The test allows 200 pixels
-there.
+code from before the eyes were timed; cause unread. Pulse differs by one pixel in
+some frames too, the same frame on repeated runs. The test allows 200 pixels under
+FSR 3.
 
 ## The controller
 
