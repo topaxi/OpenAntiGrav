@@ -436,7 +436,8 @@ foliage depth pass is dropped). The row sits beside TRAIL ORDER on the graphics 
 titles (Pulse, Pure: `Exhaust::is_psp_preset`); HD, Omega and 2048 keep their own order and drop it. **Pulse PS2:**
 checked, differs - its trees are alpha-tested cutout draws that already write depth (Platinum Rush tick 148 is
 byte-identical under both values), so the row changes only its few list-B meshes. **Pure:** the same path, not
-photographed (Vineta K has no list-B foliage in its fly-by). **Not default, and why:** the original draws these trees with
+photographed (Vineta K has no list-B foliage in its fly-by). **While stereo 3D draws two eyes,
+Pulse and Pure draw `depth` whatever the setting says** ([stereo.md](stereo.md), "Pulse and Pure"). **Not default, and why:** the original draws these trees with
 no depth, and a nearer soft edge now blends over a farther solid one (a dark rim inside a big tree at 3360x1440);
 whether to make `depth` the default is an open call.
 

@@ -285,6 +285,7 @@ fn config_takes_every_value_of_the_settings_it_applies_and_no_other() {
                 .iter()
                 .map(|sort| sort.name())
                 .collect(),
+            "stereo.mode" => vec!["on", "off"],
             other => panic!("{other}: a setting this test does not know"),
         };
         assert_eq!(&named[..], *values);

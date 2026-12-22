@@ -396,3 +396,77 @@ fn the_rows_opened_from_pause_stop_above_the_button_hints() {
         .expect("a focused row");
     assert!(lowest < 700, "the list ends at y={lowest}, under the hints");
 }
+
+/// From a boot to a race on the grid, by the title's own menus.
+const TO_A_RACE: &str = "boot; select racebox; press cross; until page=race; \
+    select launch_race; press cross; until screen=picker; press cross; \
+    until screen.id=ship-select; press cross; until stage=race within 6000";
+
+/// While 3D draws two eyes, a Pulse (PSP or PS2) or Pure race sorts its blended scenery by
+/// depth whatever the player's SCENERY SORT says, with the pipelines it needs built; with 3D off
+/// the player's own choice is back. Switched in the pause menu, the sort that race draws with
+/// follows at once (`docs/rendering/stereo.md`, "Pulse and Pure").
+#[test]
+#[ignore = "needs a Pulse PSP, a Pulse PS2 and a Pure disc image under data/images"]
+fn a_race_in_3d_sorts_its_scenery_by_depth_and_gives_it_back() {
+    for name in ["pulse-psp-eu.chd", "pulse-ps2-eu.chd", "pure-psp-eu.chd"] {
+        let Some(image) = oag_testdata::image(name) else {
+            continue;
+        };
+        let dir = oag_testdata::scratch::dir("drive-stereo-sort");
+        let mods = dir.join("no-mods");
+        // Pause, change `stereo.mode`, resume.
+        let toggle = |mode: &str| {
+            format!(
+                "press start; until stage=menu; expect page=pause; config stereo.mode={mode}; \
+                 select continue; press cross; until stage=race within 300"
+            )
+        };
+        // A drive draws only the frames it is asked for, so each check takes a picture first.
+        let shot = |name: &str| format!("screenshot {}", dir.join(name).display());
+        let script = format!(
+            "{TO_A_RACE}; ticks 30; {mono}; expect scenery_sort=original; \
+             {on}; ticks 30; {deep}; expect scenery_sort=depth; \
+             until foliage_pending=0 within 1200; ticks 60; {built}; expect foliage_missed=0; \
+             {off}; ticks 30; {again}; expect scenery_sort=original; quit",
+            on = toggle("on"),
+            off = toggle("off"),
+            mono = shot("mono.png"),
+            deep = shot("deep.png"),
+            built = shot("built.png"),
+            again = shot("again.png"),
+        );
+        let run = drive_with(
+            &image,
+            "stereo-sort",
+            &script,
+            None,
+            &[("OAG_MODS", mods.to_str().expect("a path"))],
+        );
+        assert!(
+            run.output.status.success(),
+            "{name}: {}",
+            run.why_not_success()
+        );
+        // A race that starts in 3D builds the pipelines at load.
+        let started = drive_with(
+            &image,
+            "stereo-sort-loaded",
+            &format!(
+                "{TO_A_RACE}; ticks 30; screenshot {}; expect scenery_sort=depth; \
+                 expect foliage_pending=0; expect foliage_missed=0; quit",
+                dir.join("loaded.png").display()
+            ),
+            None,
+            &[
+                ("OAG_MODS", mods.to_str().expect("a path")),
+                ("OAG_STEREO", "side-by-side"),
+            ],
+        );
+        assert!(
+            started.output.status.success(),
+            "{name}: {}",
+            started.why_not_success()
+        );
+    }
+}
