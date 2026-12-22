@@ -154,11 +154,8 @@ impl CopyLaw {
 /// `<EmitterRadii>`); a range the executable writes itself is a number here.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct EmitterRanges {
-    /// The archive entry with `<EmitterRadii>` and `<Gamma>`; [`None`] on a title that authors
-    /// neither, where [`Self::fixed`], [`Self::compiled`] and [`Self::gamma`] are all there is.
-    pub config: Option<&'static str>,
-    /// The `<Gamma>` of the level curve where [`Self::config`] authors none.
-    pub gamma: f32,
+    /// Where the ranges and the level curve come from.
+    pub source: RangeSource,
     /// The entry of the emitter a craft's own cues are posted on.
     pub craft: &'static str,
     /// The entry of the emitter a craft's engine cues are posted on.
@@ -175,6 +172,16 @@ pub struct EmitterRanges {
     /// This port's cue, by the name `oag_sound::sfx` gives it, to its emitter. A cue that is not
     /// here keeps what it has on a title without this table.
     pub cues: &'static [(&'static str, CueEmitter)],
+}
+
+/// Where a title's emitter ranges and its `<Gamma>` come from.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum RangeSource {
+    /// Authored in the archive entry of this name, in `<EmitterRadii>` and `<Gamma>`.
+    File(&'static str),
+    /// Read from the executable: the title ships no file, so [`EmitterRanges::fixed`] and
+    /// [`EmitterRanges::compiled`] are all the ranges there are, under the curve of `gamma`.
+    Executable { gamma: f32 },
 }
 
 /// Full level up to `inner`, none from `outer`, world units.

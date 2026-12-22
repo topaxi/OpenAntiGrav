@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 use oag_audio::{Emitter, Listener};
 use oag_core::math::Vec3;
 use oag_tables::audio_config;
-use oag_title::{CueEmitter, EmitterRange, EmitterRanges};
+use oag_title::{CueEmitter, EmitterRange, EmitterRanges, RangeSource};
 
 use super::layers::Where;
 use super::{Banks, Cue, CueTables};
@@ -197,11 +197,15 @@ pub struct Ranges {
 }
 
 impl Ranges {
-    /// `table` resolved against the text of its file, empty where it names none.
+    /// `table` resolved against the text of its file, which is not read for one whose ranges
+    /// are the executable's.
     #[must_use]
     pub fn read(table: &EmitterRanges, xml: &str) -> Self {
         let radii = audio_config::emitter_radii(xml);
-        let gamma = audio_config::global_gamma(xml).unwrap_or(table.gamma);
+        let gamma = match table.source {
+            RangeSource::File(_) => audio_config::global_gamma(xml).unwrap_or(1.0),
+            RangeSource::Executable { gamma } => gamma,
+        };
         let fixed = |range| Range::new(range, gamma);
         let pair = |name: &str| {
             let own = || {
