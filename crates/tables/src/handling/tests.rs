@@ -837,3 +837,18 @@ fn a_tilt_is_read_by_name_and_its_absence_is_none() {
         })
     );
 }
+
+#[test]
+fn a_persons_abilities_are_read_off_the_bespoke_block_and_default_to_off() {
+    let plain = parse(&all_four()).expect("the fixture parses");
+    assert_eq!((plain.auto_airbrakes, plain.auto_thrust), (None, false));
+    let with = |thrust: &str| {
+        let bespoke = format!(
+            r#"</Class><BespokeStats><Airbrakes auto_airbrakes="7"/><Misc auto_thrust="{thrust}"/></BespokeStats></Stats>"#
+        );
+        parse(&all_four().replace("</Class></Stats>", &bespoke)).expect("the fixture parses")
+    };
+    let on = with("true");
+    assert_eq!((on.auto_airbrakes, on.auto_thrust), (Some(7.0), true));
+    assert!(!with("false").auto_thrust);
+}

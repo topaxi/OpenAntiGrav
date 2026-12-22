@@ -204,8 +204,7 @@ shape, not by screen, and would have mis-fired on `Team`'s own
   draws** (badges, craft icons, cell colours, Feisar Speed ringed; layout
   and order read from `TouchTeamGrid_Item.cpp` in Ghidra, see
   `frontend::team`'s module doc). Evidence: `docs/ghidra/functions/vita-2048-eu-v104/team-grid.md`. Open on `team`: the
-  HD/Fury campaign mode's 4x3 grid (`FUN_81106a46`; ours draws the 2048 grid there) and the
-  `FE_SHIP_STATS_TUT` bubble. (The unlock presentation landed 2026-12-10:
+  `FE_SHIP_STATS_TUT` bubble and, on the HD grid, the loyalty skins. (The unlock presentation landed 2026-12-10:
   `docs/ghidra/functions/vita-2048-eu-v104/unlock-presentation.md`.)
   **Resolved 2026-10-27 (`2048-team-table`): the statistics panel and the hull draw**
   (rows, 10-cell bars, numbers, header, ability icons, and the `ShipModel` hull through

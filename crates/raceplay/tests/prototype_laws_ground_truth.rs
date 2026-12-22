@@ -14,12 +14,16 @@ const OMEGA: &str = "data/extracted/ps4";
 const PROTOTYPE: &str = r"Feisar2048\4";
 
 fn load(source: &str, mode: oag_race::Mode) -> Option<oag_raceplay::Loaded> {
+    load_craft(source, mode, PROTOTYPE)
+}
+
+fn load_craft(source: &str, mode: oag_race::Mode, craft: &str) -> Option<oag_raceplay::Loaded> {
     let source = oag_testdata::exact(source)?;
     Some(
         oag_raceplay::load(&oag_raceplay::Options {
             source: source.display().to_string(),
             class: "VENOM".to_string(),
-            team: Some(PROTOTYPE.to_string()),
+            team: Some(craft.to_string()),
             mode,
             seed: Some(1),
             ..oag_raceplay::Options::default()
@@ -237,4 +241,51 @@ fn the_omega_prototype_pad_event_has_no_action() {
         "{:#?}",
         loaded.report
     );
+}
+
+/// Piranha's prototype with no button down: full thrust from the green light, which this
+/// engine's launch grader calls a stall. Steering opens the airbrake on that side to 10 of 100,
+/// and a craft without the attributes does neither
+/// (`docs/ghidra/functions/vita-2048-eu-v104/prototype-abilities.md`, "In this engine").
+fn check_person_abilities(source: &str) {
+    use oag_physics::launch::Grade;
+    let flown = |craft: &str| {
+        let mut race = started(load_craft(source, oag_race::Mode::SingleRace, craft)?);
+        let ship = &race.core.sim.world.ships[0].physics;
+        let (thrust, grade) = (ship.thrust, ship.launch.grade);
+        let steer = PlayerInputs::single(oag_gameplay::InputSnapshot {
+            stick_x: 1.0,
+            ..oag_gameplay::InputSnapshot::new()
+        });
+        for _ in 0..30 {
+            race.tick(&steer);
+        }
+        let ship = &race.core.sim.world.ships[0].physics;
+        Some((thrust, grade, ship.airbrake_left, ship.airbrake_right))
+    };
+    let Some(prototype) = flown(r"Piranha2048\4") else {
+        return;
+    };
+    let (thrust, grade, left, right) = prototype;
+    assert_eq!(
+        (thrust, grade, left),
+        (100.0, Grade::Stall, 0.0),
+        "{source}"
+    );
+    assert!((right - 10.0).abs() < 1.0e-4, "{source}: {right}");
+    let (thrust, grade, left, right) = flown(r"Piranha2048\1").expect("the same source");
+    assert_eq!((thrust, left, right), (0.0, 0.0, 0.0), "{source}");
+    assert_ne!(grade, Grade::Stall, "{source}");
+}
+
+#[test]
+#[ignore = "needs the extracted Vita package under data/extracted/vita/"]
+fn the_2048_piranha_prototype_thrusts_by_itself_and_airbrakes_off_the_stick() {
+    check_person_abilities(VITA);
+}
+
+#[test]
+#[ignore = "needs the extracted Omega packages under data/extracted/ps4/"]
+fn the_omega_piranha_prototype_thrusts_by_itself_and_airbrakes_off_the_stick() {
+    check_person_abilities(OMEGA);
 }

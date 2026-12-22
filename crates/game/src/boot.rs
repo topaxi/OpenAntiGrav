@@ -211,6 +211,8 @@ pub struct Shell {
     pub tracks: Vec<oag_raceplay::catalogue::Track>,
     /// The title's half of its family, when the source holds the family's content.
     pub half: Option<oag_title::cross_play::Half>,
+    /// The campaigns of the downloadable packages mounted (`oag_title::AddOn::campaign`).
+    pub add_on_campaigns: Vec<&'static str>,
     /// The family's craft [`Self::teams`] leaves out.
     pub family_teams: Vec<oag_raceplay::catalogue::Team>,
     /// The circuits a Zone race can be picked from. See [`oag_title::ZoneCircuit::menu_tracks`].
@@ -662,7 +664,7 @@ pub fn load_shell(
         title,
         archives.add_ons.iter().map(|add_on| add_on.archive),
     );
-    let family_teams = roster::family_teams(&archives, half, &teams, &documents);
+    let family_teams = roster::family_teams(&archives, title.race, half, &teams, &documents);
     // After the circuits, because which copy of the string table names them all
     // is a question about the list this just produced.
     let circuit_names = load_circuit_names(
@@ -698,6 +700,7 @@ pub fn load_shell(
         })
         .unwrap_or_default();
     let unlock_textures = reveals2048::textures(&mut archives, title);
+    let hd_team_textures = oag_ui::frontend::hd_team_textures();
     // The campaign map's selection ring, its four mode icons and the team
     // grid's `teamgrid/` art: named by no screen, drawn by the executable (see
     // `oag_ui::frontend::HEX_SELECT`).
@@ -713,6 +716,7 @@ pub fn load_shell(
             oag_ui::frontend::EventIcon::Elimination.texture_name(),
         ]);
         block_textures.extend(oag_ui::frontend::team_grid_textures());
+        block_textures.extend(hd_team_textures.iter().map(String::as_str));
         block_textures.extend(oag_ui::frontend::team_info_textures());
         block_textures.extend(oag_ui::frontend::team_unlock_textures());
         block_textures.extend(oag_ui::frontend::map_ship_textures());
@@ -981,6 +985,11 @@ pub fn load_shell(
             platform: archives.layout.platform,
             serial: archives.layout.serial.clone(),
             half,
+            add_on_campaigns: archives
+                .add_ons
+                .iter()
+                .map(|add_on| add_on.campaign)
+                .collect(),
             family_teams,
             screens,
             encrypted_dlc,
@@ -1181,6 +1190,7 @@ pub fn assemble(shell: Shell, media: Media) -> Boot {
         tracks,
         zone_tracks: _,
         half: _,
+        add_on_campaigns: _,
         family_teams: _,
         demo_config: _,
         benchmark_presets: _,
@@ -1290,6 +1300,7 @@ pub fn assemble(shell: Shell, media: Media) -> Boot {
         ),
         (campaign_events, extra_tiles, tiers, team_ratings),
     );
+    frontend.set_hd_roster(title.race.guest_roster);
     if let Some((_, role)) = &label_face {
         frontend.set_label_face(role);
     }

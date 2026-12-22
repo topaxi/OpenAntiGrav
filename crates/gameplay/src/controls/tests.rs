@@ -246,3 +246,52 @@ fn no_input_produces_no_controls() {
         );
     }
 }
+
+fn steering(steer_x: f32, left: f32, right: f32) -> ShipControls {
+    ShipControls {
+        steer_x,
+        airbrake_left: left,
+        airbrake_right: right,
+        ..ShipControls::default()
+    }
+}
+
+#[test]
+fn full_steer_gives_a_tenth_of_an_airbrake_on_that_side_only() {
+    for (steer, left, right) in [
+        (1.0, 0.0, 0.1),
+        (-1.0, 0.1, 0.0),
+        (0.5, 0.0, 0.05),
+        (0.0, 0.0, 0.0),
+    ] {
+        let got = with_craft_abilities(steering(steer, 0.0, 0.0), false, 10.0);
+        assert!((got.airbrake_left - left).abs() < 1.0e-6, "{steer}");
+        assert!((got.airbrake_right - right).abs() < 1.0e-6, "{steer}");
+        assert_eq!((got.steer_x, got.thrust), (steer, 0.0));
+    }
+}
+
+#[test]
+fn any_held_airbrake_replaces_the_automatic_one() {
+    for held in [
+        steering(1.0, 0.02, 0.0),
+        steering(1.0, 0.0, 0.02),
+        steering(-1.0, 1.0, 1.0),
+    ] {
+        assert_eq!(with_craft_abilities(held, false, 10.0), held);
+    }
+}
+
+#[test]
+fn auto_thrust_is_full_thrust_with_the_button_up_or_the_brake_held() {
+    let braking = steering(0.0, 1.0, 1.0);
+    let got = with_craft_abilities(braking, true, 0.0);
+    assert_eq!(
+        got,
+        ShipControls {
+            thrust: 1.0,
+            ..braking
+        }
+    );
+    assert_eq!(with_craft_abilities(braking, false, 0.0), braking);
+}

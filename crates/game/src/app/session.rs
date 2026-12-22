@@ -986,6 +986,8 @@ pub(crate) struct Shell {
     pub(crate) zone_tracks: Vec<(catalogue::Track, String)>,
     /// The title's half of its family (`boot::Shell::half`).
     pub(crate) half: Option<oag_title::cross_play::Half>,
+    /// The campaigns of the downloadable packages mounted.
+    pub(crate) add_on_campaigns: Vec<&'static str>,
     /// The family's craft a mixed room adds to [`Self::teams`].
     pub(crate) family_teams: Vec<menu::Choice>,
     /// The ship variants this install does not ship (`catalogue::Team::absent_variants`).
@@ -1261,6 +1263,7 @@ impl Shell {
             demo_config: boot_shell.demo_config.clone(),
             benchmark_presets: boot_shell.benchmark_presets.clone(),
             half: boot_shell.half,
+            add_on_campaigns: boot_shell.add_on_campaigns.clone(),
             family_teams: boot_shell
                 .family_teams
                 .iter()

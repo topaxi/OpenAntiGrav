@@ -29,7 +29,9 @@ The vtable is `0x8150edc8` (thumb bit set on each entry). Slots read:
 `[this+0x1b8]` is the layout mode: **0 = the 2048 grid** (global `Team2048`,
 `PlayerLivery2048`), **1 = the HD/Fury campaign grid** (global `TeamHD`,
 `PlayerLiveryHD`, textures under `teamgrid/hd/`). Which mode a screen runs is
-set outside this class (not found). Confidence 75.
+set outside this class (not found). Confidence 75. Wired as: the grid Change
+craft opens over a downloadable campaign's card is mode 1
+(`crates/ui/src/frontend/team_hd.rs`), the other ways in are mode 0.
 
 ## Constructor floats (`FUN_813d0254`)
 
@@ -88,7 +90,46 @@ String tables (confidence 90, read as bytes):
   `ProtoSpeed` (3). Confidence 85.
 
 `FUN_81106580(this, col, row)` writes the picked values into the `Team2048` /
-`PlayerLivery2048` globals (mode 0) or `TeamHD[col*3 + row]` (mode 1).
+`PlayerLivery2048` globals (mode 0) or `TeamHD = table[col*3 + row]` with
+`PlayerLiveryHD = skins[this[0x6f]]` (mode 1).
+
+## The HD grid (mode 1)
+
+Read 2026-12-22 (`FUN_81106a46`, `FUN_8110772e`, `FUN_81106580`, `FUN_811067be`
+and the tables' bytes; not traced live).
+
+- **Teams**, the table at `0x8151ebd8`, column-major by three: column 0 Feisar,
+  Triakis, Mirage; 1 Qirex, Goteki, Harimau; 2 Piranha, EGX, Auricom; 3
+  AG_Systems, Assegai, Icaras. Confidence 90 (bytes). The craft names at
+  `0x8151ebc4`/`0x8151ec08` sit around it.
+- **A cell** is a `Blue2048` fill (`Orange2048` on the cursor or a pressed cell,
+  alpha `0x80` when locked) and its `teamgrid/hd/` badge, centred, tinted
+  `White2048`; there is no craft icon. All twelve are open with either pack
+  (`FUN_811067be`, second loop). Confidence 80.
+- **The tabs**, with `g_bDlc2Mounted`: two `202 x 80` rects at the anchor, the
+  second `202 + 2` to the right, `hd_logo_button` and `fury_logo_button` centred
+  on them, the selected one orange. Without it, `wipEout_HD_logo` is stretched
+  to `(anchor + 29, anchor + 15)` `350 x 50`. A hit anywhere on the pair flips
+  `[0x77]`. Confidence 80.
+- **What `[0x77]` picks** (the toggle's consumer, `FUN_8110772e`): which of two
+  lists writes `PlayerLiveryHD`, `[0x70]` = `PlayerSkinHD` or `[0x71]` =
+  `PlayerSkinFury`. `Team_Definition.xml` authors them: HD `normal`, `SKIN1`,
+  `SKIN2`, `chrome`; Fury `concept1`, `chrome_c1`, `nitro`; all with blank entry
+  strings and touch-only vertical arrows. The value table is `0x8151ec18`. So the
+  flip is between the classic-hull skins and the Fury ones. Confidence 85.
+- **Ours** offers the three craft per team this engine carries (HD, Fury Concept,
+  Fury Nitro): the HD tab is `normal`, the Fury tab `concept1`, tapped again
+  `nitro`; the shoulder buttons step the three. The loyalty skins (`SKIN1`,
+  `SKIN2`, `chrome`, `chrome_c1`) are not offered. The header's words are the
+  team name and the craft's label, a choice: the original's mode 1 header was not
+  read. The hit area is the cell's pitch, not the original's 68 unit height.
+- **The panel** reads the HD teams' `<FE>` (`normal`, `concept1`, `nitro`) with
+  `RC_SPEED`, `RC_HANDLING`, `RC_SHIELD`, `RC_THRUST`.
+- **Without the Fury package** (ours): no tabs, the shoulder buttons stay on the
+  classic craft, and a stored Fury craft (or one the roster does not have) shows
+  and flies as the team's classic one.
+- **Preset craft**: every one of the 167 HD and Fury cells authors `ship="None"`
+  and `ShipChoice="Yes"`, so every card offers Change craft.
 
 ## Lock flags (hypothesis)
 
@@ -195,6 +236,7 @@ the silhouette sits on the original's (nose at about (490, 195), tail at
   (speed 8, 8, 7, 4, 3.8, 6) and 20 `firepower=` rows in all. Its screens
   author no `team` screen to place the item, so nothing instantiates it; the
   draw's numbers were not compared against Omega's own code.
-- **HD/Fury campaign mode** (`[0x1b8] == 1`, draw `FUN_81106a46`): 4 columns by
-  3 rows of 100 x 82 cells from `teamgrid/hd/`, 12 teams. Ours still draws the
-  2048 grid there. Open.
+- **HD/Fury campaign mode: checked, applies, not wired.** Omega's archives ship
+  the same `teamgrid` art and its `eboot.bin` the class, but its front end has no
+  `team` screen to place it (below), so there is nothing to wire there. HD's own
+  campaign has its own Team Selection screen.

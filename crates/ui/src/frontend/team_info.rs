@@ -216,6 +216,43 @@ impl Frontend {
             .map(|rating| rating.rows)
     }
 
+    /// The HD grid's header band and rows, for `team`'s craft numbered `craft`.
+    pub(super) fn draw_hd_team_info(&self, team: &str, craft: usize, out: &mut Vec<Draw>) {
+        let [ax, ay] = ANCHOR;
+        let veil = self.global_colour("Transparent2048");
+        let x = ax + TABLE_X;
+        let rating = self
+            .touch
+            .team_ratings
+            .iter()
+            .find(|rating| rating.team == team && rating.craft == craft);
+        if let Some(rating) = rating {
+            out.push(Draw::Fill {
+                rect: [x, ay, PANEL_W, PANEL_H],
+                color: veil,
+            });
+            let rows = rating.rows.iter().zip(super::team_hd::ROW_LABELS);
+            for (row, (&value, label)) in rows.enumerate() {
+                self.draw_rating_row(x, ay + row as f32 * ROW_STEP, label, value, out);
+            }
+        }
+        out.push(Draw::Fill {
+            rect: [ax + HEADER_X, ay - HEADER_H, HEADER_W, HEADER_H],
+            color: veil,
+        });
+        let label = self.hd_label(craft);
+        out.push(Draw::Text {
+            x: ax + NAME_AT[0],
+            y: ay + NAME_AT[1],
+            scale: NAME_SCALE,
+            color: self.global_colour("Blue2048"),
+            border: None,
+            align: Align::Left,
+            text: format!("{} {label}", self.strings.get_or_id(team)).to_uppercase(),
+            wrap_width: None,
+        });
+    }
+
     /// The panel for the craft the cursor is on.
     pub(super) fn draw_team_info(&self, team: usize, craft: usize, out: &mut Vec<Draw>) {
         let [ax, ay] = ANCHOR;

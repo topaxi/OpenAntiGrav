@@ -18,8 +18,9 @@ use oag_ui::frontend::TeamRating;
 /// `fighter` is `combat`).
 const MODELS: [&str; 4] = ["combat", "agility", "speed", "prototype"];
 
-/// Every native craft's rating, in `NATIVE_TEAMS` then craft order. Empty off 2048
-/// (`touch` is false there), whose roster has no such teams.
+/// Every native craft's rating, in `NATIVE_TEAMS` then craft order, followed by the guest
+/// roster's (the HD grid's panel, whose fourth row is `thrust`). Empty off 2048 (`touch` is false
+/// there), whose roster has no such teams.
 pub fn load(
     title: &oag_title::Title,
     touch: bool,
@@ -33,7 +34,7 @@ pub fn load(
     let mut ratings = Vec::new();
     for team in roster.teams.iter().copied() {
         for (craft, model) in MODELS.iter().enumerate() {
-            match read(&roots, team, model) {
+            match read(&roots, team, model, "firepower") {
                 Some((rows, description)) => ratings.push(TeamRating {
                     team,
                     craft,
@@ -52,12 +53,38 @@ pub fn load(
         ratings.len(),
         roster.teams.len() * MODELS.len()
     ));
+    if let Some(guest) = title.race.guest_roster {
+        let native = ratings.len();
+        for team in guest.variants.teams.iter().copied() {
+            for (craft, model) in oag_ui::frontend::HD_RATING_MODELS.iter().enumerate() {
+                match read(&roots, team, model, "thrust") {
+                    Some((rows, description)) => ratings.push(TeamRating {
+                        team,
+                        craft,
+                        rows,
+                        description,
+                    }),
+                    None => report.push(format!("team panel: {team} {model} has no <FE>")),
+                }
+            }
+        }
+        report.push(format!(
+            "team panel: {} of {} HD craft ratings read",
+            ratings.len() - native,
+            guest.variants.teams.len() * oag_ui::frontend::HD_RATING_MODELS.len()
+        ));
+    }
     ratings
 }
 
-/// `speed`, `handling`, `shield`, `firepower` of one `PI_TeamModel`'s `<FE>`, and its
+/// `speed`, `handling`, `shield` and `fourth` of one `PI_TeamModel`'s `<FE>`, and its
 /// `description` string id.
-fn read(roots: &[Node], team: &str, model: &str) -> Option<([f32; 4], Option<String>)> {
+fn read(
+    roots: &[Node],
+    team: &str,
+    model: &str,
+    fourth: &str,
+) -> Option<([f32; 4], Option<String>)> {
     let team = roots.iter().find_map(|root| named(root, "PI_Team", team))?;
     let model = team.children.iter().find(|child| {
         child.name == "PI_TeamModel"
@@ -71,7 +98,7 @@ fn read(roots: &[Node], team: &str, model: &str) -> Option<([f32; 4], Option<Str
         number("speed")?,
         number("handling")?,
         number("shield")?,
-        number("firepower")?,
+        number(fourth)?,
     ];
     let description = fe
         .attr("description")

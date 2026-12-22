@@ -409,6 +409,22 @@ optional = true
 type = "string"
 optional = true
 
+[types.race.hd_team]
+type = "string"
+optional = true
+
+[types.race.hd_variant]
+type = "string"
+optional = true
+
+[types.race.native_team]
+type = "string"
+optional = true
+
+[types.race.native_variant]
+type = "string"
+optional = true
+
 [types.race.variant]
 type = "string"
 optional = true

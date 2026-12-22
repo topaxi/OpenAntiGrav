@@ -40,7 +40,7 @@ fn a_hull_loaded_ahead_is_drawn_without_a_second_load() {
     let mut hull = TeamHull::new(
         source.display().to_string(),
         Vec::new(),
-        oag_2048::TITLE.race.ship_dir,
+        oag_2048::TITLE.race,
         (1400.0, 264.0),
     );
     let target = Target {
@@ -98,4 +98,34 @@ fn draw(hull: &mut TeamHull, target: Target<'_>, craft: (&'static str, &'static 
     let viewport = (0.0, 0.0, SIZE.0 as f32, SIZE.1 as f32);
     hull.draw(target, &mut encoder, &view, viewport, SIZE, space, craft);
     target.queue.submit([encoder.finish()]);
+}
+
+/// Each of the 36 HD craft the grid can show is loaded from the directory the race flies it
+/// from, and both hulls are on the disc.
+#[test]
+#[ignore = "needs data/extracted/vita"]
+fn every_hd_crafts_grid_hull_sits_beside_the_hull_it_races() {
+    let Some(source) = source() else { return };
+    let archives = oag_game::preview::open_archives(&source.display().to_string(), &[])
+        .expect("opening the package");
+    let race = oag_2048::TITLE.race;
+    let guest = race.guest_roster.expect("2048 reships the HD teams");
+    let mut craft = 0;
+    for team in guest.variants.teams {
+        for variant in guest.variants.variants {
+            let id = guest.variants.join.combine(team, variant.suffix);
+            let shown = oag_game::team_hull::entry(race, team, variant.suffix);
+            let raced = oag_title::race::entry_name_in(race.ships_for(&id).dir, &id, "Ship");
+            assert_eq!(
+                shown.rsplit_once('\\').map(|(dir, _)| dir),
+                raced.rsplit_once('\\').map(|(dir, _)| dir),
+                "{id}"
+            );
+            for entry in [&shown, &raced] {
+                assert!(archives.locate(entry).is_some(), "{entry}");
+            }
+            craft += 1;
+        }
+    }
+    assert_eq!(craft, 36);
 }

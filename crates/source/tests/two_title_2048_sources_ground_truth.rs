@@ -129,6 +129,40 @@ fn check_prototype_attributes(source: &str, craft: &[Craft]) {
     }
 }
 
+/// Which craft author `auto_airbrakes` (all at 10) and `auto_thrust`: every team's Agility
+/// craft and two prototypes, and Piranha's prototype alone
+/// (`docs/ghidra/functions/vita-2048-eu-v104/prototype-abilities.md`, "Who authors them").
+fn check_person_abilities(source: &str, craft: &[Craft]) {
+    use oag_weapons::armament::CraftArmament;
+    let (mut airbrakes, mut thrust) = (Vec::new(), Vec::new());
+    for craft in craft {
+        let id = craft.id.to_ascii_lowercase();
+        let armament = CraftArmament::from_stats(&craft.stats);
+        if armament.auto_airbrakes != 0.0 {
+            assert_eq!(armament.auto_airbrakes, 10.0, "{source} {id}");
+            airbrakes.push(id.clone());
+        }
+        if armament.auto_thrust {
+            thrust.push(id);
+        }
+    }
+    airbrakes.sort();
+    assert_eq!(
+        airbrakes,
+        [
+            r"ag_systems2048\2",
+            r"ag_systems2048\4",
+            r"auricom2048\2",
+            r"feisar2048\2",
+            r"piranha2048\2",
+            r"piranha2048\4",
+            r"qirex2048\2"
+        ],
+        "{source}"
+    );
+    assert_eq!(thrust, [r"piranha2048\4"], "{source}");
+}
+
 #[test]
 #[ignore = "needs the Vita 2048 and Omega extractions"]
 fn census_of_the_two_2048_sources() {
@@ -208,6 +242,7 @@ fn rocket_and_mine_counts_per_craft() {
         check_weapon_sets(source, craft);
         check_prototype_attributes(source, craft);
         check_prototype_hud(source, craft);
+        check_person_abilities(source, craft);
         let mut prototypes = Vec::new();
         for (i, craft) in craft.iter().enumerate() {
             let got = counts(craft);
@@ -263,6 +298,10 @@ fn the_other_titles_author_no_weapon_counts_or_set() {
                 stats.weapon_set,
                 handling::WeaponSet::default(),
                 "{what} {name} authors a weapon set"
+            );
+            assert!(
+                stats.auto_airbrakes.is_none() && !stats.auto_thrust,
+                "{what} {name} authors a person's ability"
             );
             println!("{what}: {name} authors none");
         }

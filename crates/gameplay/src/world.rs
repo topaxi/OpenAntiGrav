@@ -730,7 +730,9 @@ mod tests {
         // +96: `ZoneBattleField::ai`, when each AI craft next spends its bar, 12 bytes per ship.
         // +64: `Ship::pad_meter` and `CraftArmament::pad_engine_range`, the prototype's counted pads,
         // 8 bytes per ship.
-        const LIMIT: usize = 27_784;
+        // +64: `CraftArmament::{auto_airbrakes, auto_thrust}`, a person's craft abilities, 8 bytes
+        // per ship.
+        const LIMIT: usize = 27_848;
         let size = std::mem::size_of::<World>();
         assert!(
             size <= LIMIT,

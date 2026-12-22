@@ -202,10 +202,11 @@ pub(super) fn load_teams(
     teams
 }
 
-/// The family's craft a title does not offer in its own races: what a mixed room adds to its
-/// team list. Empty for a title that races them anyway.
+/// The family's craft a title does not offer in its own network races: what a mixed room adds to
+/// its team list. Empty for a title that races them anyway.
 pub(super) fn family_teams(
     archives: &oag_assets::Archives,
+    race: &oag_title::RaceDefaults,
     half: Option<oag_title::cross_play::Half>,
     offered: &[oag_raceplay::catalogue::Team],
     documents: &[String],
@@ -216,7 +217,13 @@ pub(super) fn family_teams(
     let declared = oag_raceplay::catalogue::all_teams(documents);
     oag_raceplay::catalogue::raceable_teams(archives, half.race(), declared)
         .into_iter()
-        .filter(|team| half.flies(&team.id) && offered.iter().all(|own| own.id != team.id))
+        .filter(|team| {
+            // A pack guest is offered to a player and not to a room, so it is not "own" here.
+            half.flies(&team.id)
+                && offered
+                    .iter()
+                    .all(|own| own.id != team.id || race.is_pack_guest(&own.id))
+        })
         .collect()
 }
 

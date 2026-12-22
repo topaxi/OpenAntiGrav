@@ -118,6 +118,7 @@ mod nav2048;
 mod options2048;
 mod profile_strip;
 mod team;
+mod team_hd;
 mod team_info;
 mod team_unlocks;
 mod touch;
@@ -147,6 +148,7 @@ use oag_pure::frontend::states as pure_states;
 pub use options2048::{OptionDefaults, ScreenSize};
 pub use profile_strip::ProfileRank;
 pub use team::team_grid_textures;
+pub use team_hd::{HD_RATING_MODELS, hd_team_textures};
 pub use team_info::{TeamRating, team_info_textures};
 pub use team_unlocks::{TeamLock, team_unlock_textures};
 pub use touch::{

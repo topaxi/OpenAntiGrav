@@ -103,6 +103,7 @@ pub fn run(
     let marked: Vec<(&str, bool)> = catalogue
         .teams
         .iter()
+        .filter(|team| !title.race.is_pack_guest(&team.value))
         .map(|team| {
             (
                 team.value.as_str(),

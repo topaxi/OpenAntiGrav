@@ -46,7 +46,7 @@ impl Session {
         crate::online_screen::room_team(
             options.team.as_deref(),
             shell.title.race.team,
-            &shell.teams,
+            &self.native_teams(),
         )
     }
 

@@ -183,8 +183,8 @@ Wired: [unlock-presentation.md](unlock-presentation.md), "The movie".
 - **The HD team grid** (`FUN_811067be`, second loop): each HD cell's open flag (`+0x1ac`) is 1 when
   either DLC is mounted, else `Team_IsFirstFive` (`0x810017cc`: Feisar, AG_Systems, Qirex, Auricom,
   Piranha). The HD grid is the HD/Fury campaign's, which exists only with a DLC mounted, so every HD
-  team is open wherever the grid is reachable. Ours draws the 2048 grid there (open on the DLC
-  thread) and locks no HD team: matches by construction.
+  team is open wherever the grid is reachable. Ours draws that grid
+  ([team-grid.md](team-grid.md), "The HD grid") and locks no HD team: matches by construction.
 - **The HD track select** (`TrackSelectHD_ApplyDlcLocks` `0x81108b76`, a 4 by 4 grid): both DLCs
   mounted, all 16 open; DLC 1 alone, the eight HD circuits (Anulpha Pass, Chenghou Project, Moa
   Therma, Vineta K, Metropia, Sebenco Climb, Ubermall, Sol 2); DLC 2 alone, Fury's (Modesto Heights,

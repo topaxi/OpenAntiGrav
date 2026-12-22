@@ -284,6 +284,8 @@ pub struct TouchState {
     /// already flies ([`Frontend::seed_craft`]). Never a choice: [`Frontend::team_choice`] stays
     /// `None` until a move.
     pub(super) team_seed: Option<(usize, usize)>,
+    /// The HD-derived roster's grid, see [`super::team_hd`].
+    pub(super) hd: super::team_hd::HdGrid,
     /// Set while Select Team is open because the selected event refused the player's craft: the
     /// screen hides the craft the event bars, and confirming launches the event.
     pub(super) team_pick: Option<TeamPick>,
