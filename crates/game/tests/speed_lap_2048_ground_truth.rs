@@ -149,7 +149,7 @@ fn end_session_finishes_the_run_with_its_best_lap() {
              {END_SESSION}; {LEAVE_THE_PAGES}"
         ),
     );
-    // Every pause files the run; its lap is still the finish's news.
+    // A pause files no lap: the finish's lap is news.
     assert!(
         log.contains("personal best: lap new true, total new false, medal new false"),
         "{log}"
@@ -169,7 +169,7 @@ fn end_session_finishes_the_run_with_its_best_lap() {
     assert_eq!(row["last_finished"].as_bool(), Some(true), "{row}");
     assert!(row.contains_key("best_lap_ticks"), "{row}");
     assert!(!row.contains_key("best_total_ticks"), "{row}");
-    // END SESSION goes through the pause menu, which files the run too: the
+    // END SESSION goes through the pause menu, which counts the run too: the
     // statistics still hold it once.
     let lifetime = &records["lifetime"][0];
     assert_eq!(lifetime["laps"], row["last_laps_completed"], "{lifetime}");
@@ -193,5 +193,55 @@ fn end_session_before_a_lap_pays_no_place() {
     assert_eq!(row["last_finished"].as_bool(), Some(true), "{row}");
     assert!(!row.contains_key("best_lap_ticks"), "{row}");
     assert!(!row.contains_key("best_total_ticks"), "{row}");
+    assert_eq!(records["xp"].as_integer(), Some(i64::from(XP)));
+}
+
+/// RESTART from the pause menu keeps the best lap of the run it drops, as the original's does,
+/// and no medal or XP; the restarted run is ended at once by nothing, so the records left are
+/// the restart's.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn restart_keeps_the_best_lap_and_no_xp() {
+    let Some(source) = vita() else { return };
+    let dir = profile(&source, "speed-lap-2048-restart");
+    let script = format!(
+        "{INTO_THE_EVENT}; ticks 4500; press start; ticks 60; select pause_restart; press cross; \
+         until page=pause_screen:SpeedPauseRetryConfirm; press up; press cross; \
+         until stage=race within 4000; ticks 100"
+    );
+    let output = Command::new(env!("CARGO_BIN_EXE_oag-game"))
+        .arg(&source)
+        .args([
+            "--no-audio",
+            "--no-soundtrack",
+            "--no-effects",
+            "--no-intro",
+            "--autopilot",
+        ])
+        .args(["--drive", &script])
+        .env("XDG_CONFIG_HOME", dir.join("config"))
+        .env("XDG_DATA_HOME", dir.join("data"))
+        .env("XDG_STATE_HOME", dir.join("state"))
+        .env("OAG_TRACKS", dir.join("no-tracks"))
+        .env("OAG_MODS", dir.join("no-mods"))
+        .env("OAG_OVERRIDES", dir.join("no-overrides"))
+        .env(PIN.0, PIN.1)
+        .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+        .env_remove("WAYLAND_DISPLAY")
+        .env_remove("DISPLAY")
+        .output()
+        .expect("running oag-game");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let records =
+        std::fs::read_to_string(dir.join("config/oag/records.toml")).expect("the records");
+    let records: toml::Table = toml::from_str(&records).expect("the records are TOML");
+    assert!(
+        speed_lap_row(&records).contains_key("best_lap_ticks"),
+        "the restart dropped the lap: {records:?}"
+    );
     assert_eq!(records["xp"].as_integer(), Some(i64::from(XP)));
 }

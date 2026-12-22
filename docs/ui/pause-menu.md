@@ -643,7 +643,8 @@ title's pause page opens on its resume row (`Page::opens_on`), but for a compare
 CONTINUE resume, RESTART starts the race again, QUIT leaves it; PHOTO MODE is the disc's own tile. **QUIT and
 RESTART ask first** (`PauseRow::opens`, `Definition` pages `pause_screen:<screen>`, opening on the way back,
 `Page::opens_on`): the page they ask on stays drawn under the dimming, a tap on the tick does the action, a tap on the
-cross or CIRCLE goes back. The page being left in a transition is the disc's screen on 2048 (it faded as the front
+cross or CIRCLE goes back. A campaign event's QUIT and RESTART keep no medal, XP or unlock already earned in the race
+([pause-quit.md](../ghidra/functions/vita-2048-eu-v104/pause-quit.md)). The page being left in a transition is the disc's screen on 2048 (it faded as the front
 end's list, ghosting for about 25 ticks); the other titles' transitions are unchanged.
 
 - **GHOST** (`CHOOSE_GHOST`, Speed Lap) opens `PauseMenuGhost`, a sibling screen: the OPTIONS and PHOTO MODE tiles

@@ -684,6 +684,11 @@ impl Store {
         self.record_run(key, obs, &mut Counted::default());
     }
 
+    /// The lifetime statistics of a run alone: no records row, no medal.
+    pub fn count_run(&mut self, key: &Key, obs: &Observation, counted: &mut Counted) {
+        self.count_race(&key.title, &key.mode, Counted::of(obs), counted);
+    }
+
     /// [`Self::record`] for a run that may be filed more than once (at each pause, then at its
     /// end): `counted` is what the lifetime statistics already hold of it, and is brought up
     /// to date.

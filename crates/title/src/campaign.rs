@@ -245,6 +245,14 @@ pub struct Campaign {
     /// title (Pure authors none) and merely "not wired" on the others, which is
     /// [`Origin::Chosen`] and says so.
     pub unlocks_origin: Origin,
+    /// Whether an event's medal, XP, unlocks, records row and ghost are filed only when the race
+    /// ends (finish, wreck, END SESSION), so a pause's QUIT or RESTART keeps none of them; a
+    /// Speed Lap's RESTART still keeps its best lap. `false` files the run at every pause.
+    /// Read off 2048's executable (`docs/ghidra/functions/vita-2048-eu-v104/pause-quit.md`);
+    /// only a title with its own events (`oag_2048::campaign`) reads it. A title whose Speed
+    /// Lap pause screen builds no [`crate::PauseAction::EndSession`] cannot set it: its run
+    /// would never end.
+    pub events_file_at_race_end: bool,
     /// Whether `Campaign Selection`'s own ids are missing from the language
     /// table the front end carries and have to be overlaid from the archive
     /// that has them (HD/Fury only).

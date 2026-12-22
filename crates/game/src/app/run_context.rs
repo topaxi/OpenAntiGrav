@@ -178,6 +178,16 @@ pub(crate) struct CampaignHome {
     pub(crate) difficulty: oag_ai::Difficulty,
 }
 
+impl crate::app::race_stage::RaceStage {
+    /// Whether this run files nothing yet: a campaign event of a title that files at the race's
+    /// end only ([`oag_title::Campaign::events_file_at_race_end`]), still being raced.
+    pub(crate) fn result_held_to_race_end(&self) -> bool {
+        self.campaign_2048_event.is_some()
+            && self.title.campaign.events_file_at_race_end
+            && !self.race.core.sim.finished()
+    }
+}
+
 impl crate::app::session::Session {
     /// The options of the race on screen, or else of the one being launched: its run's
     /// snapshot, else the menus' own (a watched recording takes no snapshot).

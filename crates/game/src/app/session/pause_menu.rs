@@ -247,6 +247,7 @@ impl Session {
             return;
         }
         info!("restarting the race from the pause menu");
+        self.keep_restarted_lap();
         self.race_again();
     }
 
@@ -293,8 +294,8 @@ impl Session {
                 info!("leaving the race for the menus");
                 self.leave_finished_race();
             }
-            // Chosen, not measured: the original's pause QUIT on 2048 is not walked; its end
-            // pages' exit lands on the map, and a quit is the same leaving.
+            // 2048's QUIT redirects to its unlock cards, of which a quit queues none
+            // (`docs/ghidra/functions/vita-2048-eu-v104/pause-quit.md`, "Quit").
             super::escape::RaceExit::CampaignMap => {
                 info!("leaving the race for the campaign map");
                 self.leave_race(Some(Origin::CampaignMap));

@@ -843,3 +843,5 @@
 0x812c03fc	function	GameModeSpeedLap_CommitBestLap	75	speed-lap-end.md
 0x81174766	function	RaceManager_EndRace	75	speed-lap-end.md
 
+0x811743e4	function	RaceManager_SetState	75	pause-quit.md
+0x812af334	function	RaceManager2048_OnRaceFinished	80	pause-quit.md
