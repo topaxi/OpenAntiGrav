@@ -84,9 +84,19 @@ fn frame_of(race: &oag_raceplay::Race, hud: &oag_hud::Assets) -> (Vec<String>, b
 #[ignore = "needs the extracted package under data/extracted/vita/"]
 fn a_campaign_event_draws_xp_and_no_objective() {
     let Some(source) = source() else { return };
-    // Also holds the event load inside its stack budget (`oag_testdata::stack`).
+    // Also holds the event load, and the race the load thread starts for a forked circuit's
+    // speed plans, inside their stack budget (`oag_testdata::stack`).
     let loaded = oag_testdata::stack::within_load_stack_budget(|| {
-        oag_raceplay::load_event(&options(&source), "2048 - Event 1").expect("it loads")
+        let loaded =
+            oag_raceplay::load_event(&options(&source), "2048 - Event 1").expect("it loads");
+        let course = loaded.setup.course.as_ref().expect("a course");
+        assert!(!course.routes().is_empty(), "2048 - Event 1 is forked");
+        drop(oag_raceplay::Race::start(
+            loaded.setup.clone(),
+            loaded.view.clone(),
+            loaded.modules.clone(),
+        ));
+        loaded
     });
     assert!(loaded.campaign_2048_event.is_some());
     assert!(loaded.view.campaign_event);
