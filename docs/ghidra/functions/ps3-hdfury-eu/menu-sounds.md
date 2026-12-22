@@ -1,7 +1,8 @@
 # Which sounds Wipeout HD / Fury's front end plays, and when
 
 Wipeout HD / Fury PS3 EU (`/hdfury/EBOOT-ps3-hdfury-eu.elf`), 2026-10-08, lane `hd-menu-sfx`. Static reading through
-the Ghidra bridge (decompile of every call site, no live run). Two names recovered:
+the Ghidra bridge (decompile of every call site, no live run, except the locked
+`Grid Selection` row below, measured 2026-12-22). Two names recovered:
 `Sound_PlayBankCue` and `RedirectController_Update`; the rest stay `FUN_`.
 
 Pulse's side is [menu-sounds.md](../psp-pulse-usa/menu-sounds.md). The shape is the same, the vocabulary is not: Pulse has
@@ -54,7 +55,7 @@ All eight are `FUN_002ffa58` with the cue spelled in the function's TOC string p
 | A step that cannot go further and does not wrap | `reject` | the same functions (`0x001bd8d0`: `+0x126` is the wrap flag; without it `reject` is played and nothing moves) | 85 |
 | Confirm that went through | `accept_fury` in the Fury style, `accept` otherwise | `RedirectController_Update` (`0x001f5478`): the target resolved and is not locked; skipped when the widget's `+0x279` byte is set | 80 |
 | Confirm on a locked target | `reject_fury` / `reject` | same function, `FUN_001cad10(target) == 0`; also skipped when `+0x279` is set | 80 |
-| Confirm on a locked `Grid Selection` flyer | **no sound** | `FlyerSelection_ApplyLockState` (`0x00230620`) turns the screen's forward redirect off; measured, [race-campaign.md](race-campaign.md), "`Grid Selection`'s own gate" | 95 |
+| Confirm on a locked `Grid Selection` flyer | **no sound** | `FlyerSelection_ApplyLockState` (`0x00230620`) turns the screen's forward redirect off; measured, [race-campaign.md](race-campaign.md), "`Grid Selection`'s own gate" | 94 |
 | Secondary button (back) | `reject_fury` / `reject` | same function, unconditional on the `+0x1ac` button, does not read `+0x279` | 80 |
 | Scrolling list confirm | `accept` / `accept_fury` | `0x001a4a68` (pad 5, by `FrontEnd_IsFuryStyle`), `0x001a5618` (`accept`), `0x001a5d00` (`reject`) | 75 |
 | A screen's own confirm, back | `accept(_fury)`, `reject(_fury)` | Controls (`0x0021bb28`), MemoryStickWarning (`0x00236c70`), Tournament selection (`0x002593a0`), Track selection (`0x0025d558`) | 70 |

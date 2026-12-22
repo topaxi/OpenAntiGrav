@@ -62,23 +62,34 @@ fn a_locked_hd_grid_confirm_is_silent() {
     let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
         return;
     };
-    // `Campaign Selection` opens on Fury; its second tile waits for the first grid's points.
-    let open = format!(
-        "{OPEN_DIRECT}; expect screen.id=selection; press cross; until screen.id=grid; \
-         expect focus=grid8; ticks 3; "
-    );
-    let locked = format!("{open}press down; ticks 3; expect focus=grid9; ticks 3; ");
+    // `Campaign Selection` opens on Fury, `HD` one press right of it. Each campaign's second
+    // tile waits for its first grid's points.
+    for (campaign, to_it, first) in [
+        ("fury", "expect focus=FE_RC_FURY; ", 8),
+        ("hd", "press right; ticks 3; expect focus=FE_RC_HD; ", 0),
+    ] {
+        let open = format!(
+            "{OPEN_DIRECT}; expect screen.id=selection; {to_it}press cross; \
+             until screen.id=grid; expect focus=grid{first}; ticks 3; "
+        );
+        let second = first + 1;
+        let locked = format!("{open}press down; ticks 3; expect focus=grid{second}; ticks 3; ");
 
-    let (cues, level) = added("hd-locked", &image, &locked, CONFIRM);
-    assert_eq!(cues, Vec::<String>::new(), "a locked tile answered Confirm");
-    assert_eq!(level, "grid", "a locked tile opened");
+        let (cues, level) = added(&format!("{campaign}-locked"), &image, &locked, CONFIRM);
+        assert_eq!(
+            cues,
+            Vec::<String>::new(),
+            "{campaign}: a locked tile answered Confirm"
+        );
+        assert_eq!(level, "grid", "{campaign}: a locked tile opened");
 
-    let (cues, level) = added("hd-open", &image, &open, CONFIRM);
-    assert_eq!(cues, ["MenuAccept"], "an open tile's Confirm");
-    assert_eq!(level, "cell");
+        let (cues, level) = added(&format!("{campaign}-open"), &image, &open, CONFIRM);
+        assert_eq!(cues, ["MenuAccept"], "{campaign}: an open tile's Confirm");
+        assert_eq!(level, "cell", "{campaign}");
 
-    let (cues, _) = added("hd-back", &image, &locked, BACK);
-    assert_eq!(cues, ["MenuDecline"], "Back from a locked tile");
+        let (cues, _) = added(&format!("{campaign}-back"), &image, &locked, BACK);
+        assert_eq!(cues, ["MenuDecline"], "{campaign}: Back from a locked tile");
+    }
 }
 
 #[test]

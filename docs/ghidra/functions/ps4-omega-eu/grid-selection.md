@@ -8,8 +8,11 @@ gate". Omega's `cellmode_definition.xml` authors the same two redirects and
 
 | Address | Name | Confidence | Evidence |
 | --- | --- | --- | --- |
-| `0x01568ee0` | `FlyerSelection_Update` | 80 | the vtable slot HD's update holds, three below `OnEnter` (`0x0156a320`, which names `flyer redirect` and `Flyer Pad Lock`); looks up `flyerlist`, writes `unlockbox` and `Required Previous`, plays `play_flier` |
+| `0x01568ee0` | `FlyerSelection_Update` | 80 | slot 3 (`0x0198baf8`, HD's update slot) of the vtable at `0x0198bae0`, whose slot 11 (`0x0198bb38`) is `OnEnter` (`0x0156a320`, which names `flyer redirect` and `Flyer Pad Lock`); looks up `flyerlist`, writes `unlockbox` and `Required Previous`, plays `play_flier` |
 | `0x0156aa40` | `FlyerSelection_ApplyLockState` | 82 | called from the update; the predicate below |
+
+The update also has HD's bypass: `*DAT_020ea398 + 0x5e3` or `DAT_0201276c`
+non-zero sets `DAT_01e97ae2`, which opens every tile (their meaning not read).
 
 Indices `0`, `8` and `16` (`this+0x1e0`) are open. Otherwise the tile is open iff
 the previous grid's `+300` (`RequiredPoints`) `<=` its earned points

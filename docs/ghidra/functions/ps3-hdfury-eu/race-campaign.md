@@ -543,8 +543,10 @@ is a different class the XML does not name.
 at `+0x128` into all sixteen grids:
 
 - `i == 0` or `i == 8` (`0x00230674`, `0x00230758`): open.
-- the byte at `*0x008b0a08 + 0x140` (`0x0023063c`) set: open. What sets it was
-  not read; nothing in this engine stands for it.
+- the byte at `*0x008b0a08 + 0x140` (`0x0023063c`) set: open.
+  `FlyerSelection_Update` sets it to `1` when the byte `+0x48b` of the object at
+  `*0x008b0a24` is non-zero. What `+0x48b` means was not read; nothing in this
+  engine stands for it.
 - otherwise open iff `grid[i-1]`'s `+0xb4` (`RequiredPoints`) `<=`
   `Grid_PointsEarned(grid[i-1])`, unsigned (`cmplw`/`ble` at `0x002307a0`).
 
@@ -561,7 +563,8 @@ above, so this engine keeps the data-driven rule.
 Measured on RPCS3 (interpreter PPU decoder, a profile with no save data,
 `scripts/rpcs3-hd-grid-confirm.py`), with breakpoints on `Sound_PlayBankCue`
 (`0x002ffa58`) and `Sound_PlayNamedCue` (`0x0062c500`) around each press, and the
-two widgets' flags read from the live screen object. Fury, tile 2 of 8
+two widgets' flags read from the live screen object. Fury only (the `HD` campaign
+is the same screen class and was not captured), tile 2 of 8
 (`grid9`), showing the padlock and "12 MORE POINTS NEEDED IN: blitzed" (`grid8`
 requires 12, the profile holds none).
 
@@ -573,7 +576,7 @@ requires 12, the profile holds none).
 | cross, open | 8 | `0xf0c6` | `0xf082` | `accept_fury` | `Cell Selection` |
 
 No dialog opens either: the points box is on screen before the press and does
-not change. Confidence 95 for the silence and the no-op; the dispatch that skips
+not change. Confidence 94 for the silence and the no-op (one binary's runtime trace); the dispatch that skips
 a widget with bit `2` clear was not traced, the two agree with it. A cue played
 by neither breakpoint address would not have been seen.
 
