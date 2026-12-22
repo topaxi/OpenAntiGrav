@@ -907,3 +907,30 @@ fn refresh_rate_follows_the_display_and_falls_back_to_60() {
         FrameLimit::UNLIMITED
     );
 }
+
+/// One test, because the slot and the flag are the process's.
+#[test]
+fn the_row_names_the_stream_on_screen_and_times_it_only_for_the_dev_overlay() {
+    let stream = std::sync::Arc::new(video::Stream::new(Some("h264"), (1280, 720)));
+    assert!(
+        !video::wanted(),
+        "nothing is timed before a dev overlay was drawn"
+    );
+    assert_eq!(video::row("libav"), "VIDEO libav");
+
+    video::set_wanted(true);
+    assert!(video::wanted());
+    video::show(&stream);
+    assert_eq!(video::row("libav"), "VIDEO libav h264 1280x720");
+    for ms in [2, 4] {
+        stream.record(std::time::Duration::from_millis(ms));
+    }
+    assert_eq!(video::row("libav"), "VIDEO libav h264 1280x720 3.0 MS");
+    for _ in 0..video::WINDOW {
+        stream.record(std::time::Duration::from_millis(5));
+    }
+    assert_eq!(stream.mean(), Some(std::time::Duration::from_millis(5)));
+
+    video::show(&std::sync::Arc::new(video::Stream::new(None, (480, 272))));
+    assert_eq!(video::row("WebCodecs"), "VIDEO WebCodecs 480x272");
+}

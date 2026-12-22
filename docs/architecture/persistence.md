@@ -227,8 +227,8 @@ two modes it alone captures.
 
 ### Network races
 
-A LAN or online race moves the lifetime statistics (laps and race time, from which the ticker's
-race count and times come) and nothing in the records: no best lap, total, medal or ghost.
+A LAN or online race moves the lifetime statistics a race moves offline (laps, and race time per
+mode; there is no race counter) and nothing in the records: no best lap, total, medal or ghost.
 `Session::count_network_race` files it, for this machine's own craft, at two points: the finish
 (`build_endrace`, every person in) and leaving for the menus (`open_menus_from`, the one way
 out: ESC, a lost link, a server that ended the race, BACK from the results). A lost graphics

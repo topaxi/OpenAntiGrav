@@ -90,6 +90,7 @@ fn capture_with(
     pose: &[&str],
     (water, clock): (&str, &str),
 ) -> Vec<u8> {
+    std::fs::create_dir_all(scratch).expect("a scratch directory");
     let out = scratch.join(format!("caustic-{water}-{clock}.png"));
     let status = Command::new(env!("CARGO_BIN_EXE_oag-game"))
         .arg(image)
@@ -140,7 +141,8 @@ fn vostok_reefs_floor_draws_its_caustics_and_they_follow_the_clock() {
 /// again.
 fn check_pass(disc: (&Path, &str), scratch: &Path, at: (&str, &str)) {
     let off = capture(disc, scratch, at, ("off", "1.01"));
-    let off_again = capture(disc, scratch, at, ("off", "1.01"));
+    // Its own directory, so that a mismatch keeps both pictures.
+    let off_again = capture(disc, &scratch.join("again"), at, ("off", "1.01"));
     let on = capture(disc, scratch, at, ("original", "1.01"));
     let later = capture(disc, scratch, at, ("original", "1.0767"));
     assert_eq!(off, off_again, "nothing moves between runs at {at:?}");
