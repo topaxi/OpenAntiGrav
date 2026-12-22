@@ -380,3 +380,31 @@ fn a_loop_cut_by_its_cues_limit_is_not_started_again_under_the_same_beam() {
     race.run(2);
     assert!(race.held(0).is_some_and(|id| race.alive(id)));
 }
+
+/// On the builds older than 2048 a rival's loop holding the whole limit leaves the player's own
+/// beam sounding; where the rule is not the title's (2048), the limit binds the player too.
+#[test]
+fn a_rivals_loop_never_silences_the_players_own_beam_under_the_older_rule() {
+    for older in [true, false] {
+        let mut race = Race::new(true);
+        // One copy, no victim: the second start is refused.
+        let limits = super::super::copies::one(1, 1, false, false);
+        for timeline in race.banks.timelines.get_mut(&Cue::LeachAttach).unwrap() {
+            for layer in &mut timeline.layers {
+                layer.limits = limits.clone();
+            }
+        }
+        race.banks.sounds.get_mut(&Cue::LeachAttach).unwrap().limits = limits;
+        race.banks.weapon_limits = older.then_some(("", oag_formats::sblk::LimitRule::VITA));
+        race.beams[1] = Some(beam(2, 3, 0.0));
+        race.run(5);
+        race.beams[0] = Some(beam(0, 1, 0.0));
+        race.run(5);
+        assert!(race.held(1).is_some_and(|id| race.alive(id)), "the rival's");
+        assert_eq!(
+            race.held(0).is_some_and(|id| race.alive(id)),
+            older,
+            "the player's, older rule {older}"
+        );
+    }
+}

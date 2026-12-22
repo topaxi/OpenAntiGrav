@@ -796,6 +796,16 @@ impl Banks {
         Some(variants[index].voices(rng))
     }
 
+    /// Whether the player's own held loops (the Shield, the LeachBeam) are kept out of their
+    /// cue's instance limit: under the older builds' rule a rival's loop can refuse or cut
+    /// them, and a held loop so lost stays silent until it ends. A choice of ours
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/cue-instance-limit.md`, "In the port, older
+    /// titles").
+    #[must_use]
+    pub(super) fn spares_own_loops(&self) -> bool {
+        self.weapon_limits.is_some()
+    }
+
     /// The instance limit of `cue`, empty where it has none or did not load.
     #[must_use]
     pub fn limits(&self, cue: Cue) -> Limits {

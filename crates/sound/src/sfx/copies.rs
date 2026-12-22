@@ -12,6 +12,8 @@ use oag_audio::{CopyId, CopyLimit, Mixer};
 use oag_formats::sblk::timeline::Handler;
 use oag_formats::sblk::{Bank, Cue, LimitRule};
 
+use super::layers::CueVoice;
+
 /// One limited handler of a play.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct HandlerLimit {
@@ -92,6 +94,14 @@ pub(super) fn of_handlers(bank: &Bank, handlers: &[Handler]) -> Vec<Limits> {
     out
 }
 
+/// `voices` counting against no cue.
+pub(super) fn unlimited(voices: Vec<CueVoice>) -> Vec<CueVoice> {
+    voices
+        .into_iter()
+        .map(|voice| voice.limited(&Limits::default()))
+        .collect()
+}
+
 /// The handlers of one play the mixer has answered for, so the voices of one handler join one
 /// copy.
 #[derive(Debug, Default)]
@@ -164,7 +174,7 @@ pub(super) fn one(cue: u64, copies: i8, cut_quietest: bool, cut_oldest: bool) ->
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sfx::layers::{CueVoice, Where, start};
+    use crate::sfx::layers::{Where, start};
     use oag_audio::{Bus, Sound};
 
     /// `ROCKEXPLWALL`'s shape: the first voice a play starts is a child's, and the cue itself

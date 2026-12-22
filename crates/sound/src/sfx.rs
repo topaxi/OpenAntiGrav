@@ -647,7 +647,10 @@ impl Audio {
                     } else {
                         banks.voices_for(Cue::Shield, true, &mut voices.rng)
                     };
-                    if let Some(started) = shield {
+                    if let Some(mut started) = shield {
+                        if banks.spares_own_loops() {
+                            started = copies::unlimited(started);
+                        }
                         voices.shield =
                             layers::start(mixer, &started, Cue::Shield.bus(), VoicePlace::DRY);
                         log::trace!("sfx: held Shield opened, {} voice(s)", voices.shield.len());
@@ -810,7 +813,7 @@ impl Audio {
             let severity = voices.contact_severity;
             voices.leach.tick(
                 mixer,
-                banks,
+                (banks, player_slot),
                 &mut voices.rng,
                 &listener,
                 &leach_beams,
