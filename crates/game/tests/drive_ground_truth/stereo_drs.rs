@@ -9,6 +9,11 @@ use oag_texture::replacer::decode_png;
 /// Frames drawn in a row once the race runs: past the controller's first steps down.
 const FRAMES: usize = 40;
 
+/// HD under FSR 3 is not byte equal between the eyes at `3D Power` 0 on some runs, a handful of
+/// pixels, at a fixed scale too (`docs/rendering/dynamic-resolution.md`, "Stereo 3D"). Eyes drawn
+/// at two extents differ in hundreds of thousands.
+const HD_FSR3_NOISE: usize = 200;
+
 /// Differing pixels between the two halves of a side-by-side picture.
 fn halves_differ(path: &Path) -> usize {
     let image = decode_png(&std::fs::read(path).expect("a screenshot")).expect("a PNG");
@@ -50,9 +55,7 @@ fn eyes_hold_one_extent(name: &str, profile: &str, reconstruction: &str) {
     std::fs::create_dir_all(&config).expect("a config dir");
     std::fs::write(
         config.join("settings.toml"),
-        format!(
-            "[render_profiles.\"{profile}\"]\ntarget_fps = \"480\"\nminimum_resolution = 50\n"
-        ),
+        format!("[render_profiles.\"{profile}\"]\ntarget_fps = \"480\"\nminimum_resolution = 50\n"),
     )
     .expect("a profile");
     let shots = scratch.join("shots");
@@ -81,13 +84,21 @@ fn eyes_hold_one_extent(name: &str, profile: &str, reconstruction: &str) {
             ("OAG_MODS", mods.to_str().expect("a path")),
             ("OAG_STEREO", "side-by-side"),
             ("OAG_STEREO_POWER", "0"),
-            ("RUST_LOG", "info,oag_game=debug,oag_game::app::session::timing=trace"),
+            (
+                "RUST_LOG",
+                "info,oag_game=debug,oag_game::app::session::timing=trace",
+            ),
         ],
         &["--reconstruction", reconstruction],
         &["--no-audio", "--no-effects", "--no-intro"],
         false,
     );
     let what = format!("{name}, {reconstruction}");
+    let allowed = if name.starts_with("hdfury") && reconstruction == "fsr3" {
+        HD_FSR3_NOISE
+    } else {
+        0
+    };
     assert!(
         run.output.status.success(),
         "{what}: {}",
@@ -95,7 +106,11 @@ fn eyes_hold_one_extent(name: &str, profile: &str, reconstruction: &str) {
     );
     for at in 0..FRAMES {
         let path = shots.join(format!("{at}.png"));
-        eprintln!("{what} frame {at}: {}", halves_differ(&path));
+        let differing = halves_differ(&path);
+        assert!(
+            differing <= allowed,
+            "{what}: frame {at}, {differing} pixels"
+        );
     }
     let log = String::from_utf8_lossy(&run.output.stderr);
     let lines: Vec<_> = log.lines().filter_map(fed).collect();
