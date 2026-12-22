@@ -894,6 +894,7 @@ pub fn capture(
     // A whole-race bench drives the race itself from tick 0 and writes its own
     // result files, so nothing below (primer, final frame, HUD) runs for it.
     if let Some(stem) = race_bench {
+        let right_eye = eyes.as_ref().map(|shots| shots.right_eye(gpu));
         return race_bench::run(
             &stem,
             race_bench::Rig {
@@ -909,6 +910,12 @@ pub fn capture(
                 audio,
                 options,
                 title: title_name,
+                stereo: eyes.as_ref().zip(right_eye.as_ref()).map(|(shots, right)| {
+                    race_bench::Eyes {
+                        stereo: shots.stereo(),
+                        right,
+                    }
+                }),
             },
         );
     }

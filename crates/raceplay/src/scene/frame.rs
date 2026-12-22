@@ -158,6 +158,7 @@ impl Scene {
             ..
         } = effects;
         let camera_jitter = settings.camera_jitter;
+        oag_gpu::perfprobe::mark("view-begin");
         // Every drawable's matrices of this view are staged here and written once, in runs,
         // before the scene pass (`UniformBlocks`); anything else goes through to the queue.
         // Before anything draws: whether this frame has a reader of the velocity buffer
@@ -554,9 +555,11 @@ impl Scene {
         // casters in it, so a pass encoded after this block would leave the
         // first frame - which is the only frame a `--screenshot` capture
         // draws - reading an empty map at zero strength.
+        oag_gpu::perfprobe::mark("camera");
         if plan.runs(PassKind::ShadowMaps) {
             self.render_shadow_passes(queue, encoder, race, shadows, frustum.as_ref());
         }
+        oag_gpu::perfprobe::mark("shadow-maps");
         let spu_lights = self.with_detonator_lights(race.hd_spu_lights(), race);
         if let Some(select) = &self.light_select {
             let order = race.engine_light_cap_order();
@@ -759,6 +762,7 @@ impl Scene {
                 ..w
             });
         }
+        oag_gpu::perfprobe::mark("scenery-anims");
         let (set, chunks) = (visible_set.as_ref(), chunk_set.as_ref());
         let behind_glass = match plan.step(PassKind::Glass).and_then(Pass::view) {
             Some(glass) => self.render_behind_glass(
@@ -781,7 +785,7 @@ impl Scene {
             ),
             None => SceneStats::default(),
         };
-        oag_gpu::perfprobe::mark("scenery-anims");
+        oag_gpu::perfprobe::mark("glass");
         // The craft always animate. Their blink lights are the one animation
         // on the disc confirmed against a frame-accurate capture of the
         // original, so there is nothing about them for that switch to test.
