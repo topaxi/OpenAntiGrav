@@ -130,22 +130,16 @@ fn model(tint: [f32; 3]) -> Model {
 
 #[test]
 fn the_picture_is_multiplied_by_the_entrys_tint_and_takes_no_light() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some(draw) = drawer() else {
         return;
     };
-    let (device, queue) = pollster::block_on(
-        adapter.request_device(&mesh_render::device_descriptor("etched glass", &adapter)),
-    )
-    .expect("requesting the device");
     let at = |tint: [f32; 3]| {
         let mut scene = Scene::off();
         scene.light.enabled = 1.0;
         scene.light.direction = [0.0, 0.0, 1.0];
         scene.light.sun = [0.6, 0.6, 0.6];
         scene.fog.camera = [0.0, 0.0, 100.5];
-        draw(&device, &queue, &model(tint), scene)
+        draw(&model(tint), scene)
     };
     let white = at([1.0, 1.0, 1.0]);
     let teal = at([0.25, 1.0, 1.0]);
@@ -167,15 +161,9 @@ fn the_picture_is_multiplied_by_the_entrys_tint_and_takes_no_light() {
 /// The one-pair sign's entry takes its tint from the vertex's colour lane, not from the row.
 #[test]
 fn a_per_vertex_entry_multiplies_the_picture_by_the_vertex_colour() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some(draw) = drawer() else {
         return;
     };
-    let (device, queue) = pollster::block_on(
-        adapter.request_device(&mesh_render::device_descriptor("vertex sign", &adapter)),
-    )
-    .expect("requesting the device");
     let at = |colour: [f32; 3]| {
         let mut scene = Scene::off();
         scene.light.enabled = 1.0;
@@ -190,7 +178,7 @@ fn a_per_vertex_entry_multiplies_the_picture_by_the_vertex_colour() {
         for v in &mut sign.vertices {
             v.colour = [colour[0], colour[1], colour[2], 1.0];
         }
-        draw(&device, &queue, &sign, scene)
+        draw(&sign, scene)
     };
     let white = at([1.0; 3]);
     let green = at([0.0, 1.0, 0.0]);
@@ -199,6 +187,20 @@ fn a_per_vertex_entry_multiplies_the_picture_by_the_vertex_colour() {
         "{white:?} {green:?}"
     );
     assert!(green[0] < 8 && green[2] < 8, "{green:?}");
+}
+
+/// A draw of a model under a scene on the test adapter, or `None` where there is none.
+fn drawer() -> Option<impl Fn(&Model, Scene) -> [u8; 4]> {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return None;
+    };
+    let (device, queue) = pollster::block_on(
+        adapter.request_device(&mesh_render::device_descriptor("vita emistint", &adapter)),
+    )
+    .expect("requesting the device");
+    Some(move |model: &Model, scene| draw(&device, &queue, model, scene))
 }
 
 /// Identity camera and model, so clip space is model space.
