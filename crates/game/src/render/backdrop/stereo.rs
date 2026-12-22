@@ -45,45 +45,22 @@ impl FuryBackdrop {
         }
     }
 
-    /// Before the left eye steps a frame: a right eye with no history yet, or one of another
-    /// size, takes a copy of the left's, and its exposure lane.
-    pub(super) fn seed_right_eye(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        encoder: &mut wgpu::CommandEncoder,
-    ) {
-        if !self.eyes.stereo || self.eyes.on_right {
-            return;
-        }
-        self.chain.prepare_right_eye(device, queue);
-        let Some(left) = &self.targets else {
-            return;
-        };
-        if self
-            .eyes
+    pub(super) fn right_eye_may_need_seeding(&self) -> bool {
+        self.eyes.stereo && !self.eyes.on_right
+    }
+
+    pub(super) fn right_eye_history_is_stale(&self, size: (u32, u32)) -> bool {
+        self.eyes
             .other
             .targets
             .as_ref()
-            .is_some_and(|t| t.size == left.size)
-        {
-            return;
-        }
-        let right = self.targets_for(device, left.size);
-        for (from, to) in left
-            .accumulation
-            .iter()
-            .chain(&left.half)
-            .zip(right.accumulation.iter().chain(&right.half))
-        {
-            encoder.copy_texture_to_texture(
-                from.texture.as_image_copy(),
-                to.texture.as_image_copy(),
-                from.texture.size(),
-            );
-        }
+            .is_none_or(|targets| targets.size != size)
+    }
+
+    /// Takes `targets`, holding a copy of the left eye's, as the right eye's history.
+    pub(super) fn set_right_eye_history(&mut self, targets: Targets) {
         self.eyes.other = Trail {
-            targets: Some(right),
+            targets: Some(targets),
             last: self.last,
             drawn: None,
         };

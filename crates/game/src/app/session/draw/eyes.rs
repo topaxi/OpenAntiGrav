@@ -1,14 +1,12 @@
 //! Stereo 3D in the window: the second eye's target, how the screen is packed and what every
 //! layout and pointer reads as the screen's size under it.
 
-use anyhow::Result;
 use oag_display::stereo::Layout;
 use oag_raceplay::stereo::{Eye, Side};
 
 use crate::app::stage::Stage;
 
 use super::super::Session;
-use super::ui::UiFrame;
 
 impl Session {
     /// What stereo 3D is asked for.
@@ -104,51 +102,8 @@ impl Session {
         (f64::from(x), f64::from(y))
     }
 
-    /// What goes over the resolved scene: once, or once per eye of a stereo frame with that
-    /// eye's presentation target, the lock-on sights at the marked craft's depth and the menu
-    /// backdrop at its own. Everything else lands at screen depth, at the same place in both.
-    ///
-    /// **Each eye is submitted on its own.** The eyes differ, and both write the same vertex
-    /// and uniform buffers, so two passes in one command buffer would draw the right eye's
-    /// data twice.
-    pub(super) fn draw_ui_eyes(
-        &mut self,
-        encoder: &mut wgpu::CommandEncoder,
-        ui: UiFrame,
-        stereo: bool,
-    ) -> Result<()> {
-        if !stereo {
-            return self.draw_ui(encoder, ui);
-        }
-        self.set_ui_eye(Some(Side::Left));
-        let drawn = self.draw_ui(encoder, ui);
-        let left = std::mem::replace(
-            encoder,
-            self.gpu
-                .device
-                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                    label: Some("right eye"),
-                }),
-        );
-        oag_gpu::split_finish::submit_with_closed(&self.gpu.queue, left.finish());
-        let drawn = drawn.and_then(|()| {
-            self.set_ui_eye(Some(Side::Right));
-            self.framebuffer.swap_eyes();
-            let drawn = self.draw_ui(encoder, ui);
-            self.framebuffer.swap_eyes();
-            drawn
-        });
-        self.set_ui_eye(None);
-        drawn?;
-        if self.packing().is_none() {
-            self.framebuffer
-                .lay_anaglyph(&self.gpu.device, encoder, self.eyes_swapped());
-        }
-        Ok(())
-    }
-
     /// Tells the race's HUD and the menu backdrop which eye they are drawn for.
-    fn set_ui_eye(&mut self, side: Option<Side>) {
+    pub(super) fn set_ui_eye(&mut self, side: Option<Side>) {
         let eye_of = |pair| side.map(|side| Eye { side, pair });
         let backdrop = self.backdrop_pair().and_then(eye_of);
         if let Stage::Race(stage) = self.stack.top() {

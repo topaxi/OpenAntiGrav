@@ -575,7 +575,29 @@ impl FuryBackdrop {
             self.targets = Some(self.targets_for(device, size));
             self.drawn = None;
         }
-        self.seed_right_eye(device, queue, encoder);
+        // A stereo right eye with no history yet, or one of another size, takes a copy of the
+        // left's before the left steps the frame, and its exposure lane.
+        if self.right_eye_may_need_seeding() {
+            self.chain.prepare_right_eye(device, queue);
+            if let Some(left) = &self.targets
+                && self.right_eye_history_is_stale(left.size)
+            {
+                let right = self.targets_for(device, left.size);
+                for (from, to) in left
+                    .accumulation
+                    .iter()
+                    .chain(&left.half)
+                    .zip(right.accumulation.iter().chain(&right.half))
+                {
+                    encoder.copy_texture_to_texture(
+                        from.texture.as_image_copy(),
+                        to.texture.as_image_copy(),
+                        from.texture.size(),
+                    );
+                }
+                self.set_right_eye_history(right);
+            }
+        }
         if self.drawn == Some(frame.clock) {
             return;
         }
@@ -774,7 +796,8 @@ impl FuryBackdrop {
             pass.set_bind_group(0, &targets.present, &[]);
             pass.draw(0..3, 0..1);
         }
-        self.chain.run_again_eye(
+        self.chain.replay_eye(self.eyes.on_right());
+        self.chain.run_eye(
             queue,
             encoder,
             &targets.field.write,
