@@ -161,6 +161,7 @@ impl Session {
             }
         }
         if let Some((stage, _)) = self.stack.menus_and_screen_mut() {
+            stage.second_eye = side == Some(Side::Right);
             stage.renderer.set_stereo_eye(backdrop.map(|eye| eye.side));
             if let Some(styled) = &mut stage.styled {
                 styled.set_eye(backdrop);

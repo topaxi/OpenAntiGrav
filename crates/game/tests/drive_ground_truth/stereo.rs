@@ -8,14 +8,14 @@ use super::stereo_drs::HD_FSR3_NOISE;
 use oag_texture::replacer::{Image, decode_png};
 use std::path::Path;
 
-fn shot(path: &Path) -> Image {
+pub(super) fn shot(path: &Path) -> Image {
     decode_png(&std::fs::read(path).expect("a screenshot")).expect("a PNG")
 }
 
 /// The horizontal shift of `right`'s region against `left`'s, in pixels, that makes them most
 /// alike: positive means the right eye's content sits to the right. The region is given in
 /// `left`'s coordinates and read `(dx, dy)` further on in `right`.
-fn shift(
+pub(super) fn shift(
     (left, right): (&Image, &Image),
     (x, y, w, h): (usize, usize, usize, usize),
     (dx, dy): (usize, usize),
@@ -198,7 +198,7 @@ fn the_missile_sight_is_drawn_at_depth_in_the_capture_and_the_window() {
 }
 
 /// Pixels that differ between a side-by-side picture's two halves.
-fn halves_differ(image: &Image) -> usize {
+pub(super) fn halves_differ(image: &Image) -> usize {
     let half = image.width as usize / 2;
     image
         .rgba
@@ -277,7 +277,10 @@ fn the_3d_rows_switch_the_output_while_the_game_runs() {
         "boot; ticks 30; mouse 952 150; click; until page=options; select display; \
          press cross; until page=display; set stereo.mode=on; set stereo.power=0; ticks 10; screenshot {on}; \
          set stereo.output=frame-packed; ticks 10; screenshot {packed}; \
-         set stereo.mode=off; ticks 10; screenshot {off}",
+         set stereo.mode=off; ticks 10; screenshot {off}; ticks 20; screenshot {off}; \
+         ticks 20; screenshot {off}; set stereo.mode=on; set stereo.output=side-by-side; \
+         ticks 10; screenshot {again}",
+        again = path("again"),
         on = path("on"),
         packed = path("packed"),
         off = path("off"),
@@ -305,6 +308,12 @@ fn the_3d_rows_switch_the_output_while_the_game_runs() {
     assert!(
         halves_differ(&shot(&dir.join("off.png"))) > 10_000,
         "mono again"
+    );
+    // The frames drawn mono left the right eye no old backdrop of its own to start from.
+    assert_eq!(
+        halves_differ(&shot(&dir.join("again.png"))),
+        0,
+        "3D on again"
     );
 }
 
