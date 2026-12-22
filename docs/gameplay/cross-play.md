@@ -169,7 +169,9 @@ a shared circuit.
   owner's.
 - **Refusals are the lobby's** (`Refusal::LacksContent`, `Refusal::FamilyOnly`), said with the
   LAN's two lines. A server that lacks the room's title takes no setting outside the family and
-  no creator mods.
+  no creator mods. CREATE GAME on such a server with a craft outside the family makes no room and says
+  `HD SHIPS AND CIRCUITS ONLY`, because its maker could never start it. A stored HD pick on a
+  circuit HD does not share falls back to one of 2048's own craft.
 - **A player-hosted room** works the same way: the host's machine runs the race and the lobby's
   referee re-simulates it on the host's title.
 - **A dropped player** takes their seat back by token and adopts the server's state, as at any
