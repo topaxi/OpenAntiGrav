@@ -26,6 +26,12 @@ impl Race {
     /// The law's own chase (the centre closing on the target while it seeks)
     /// still steps per tick. At the tick, or with no target on screen, it is
     /// the tick's reticle untouched.
+    ///
+    /// In stereo 3D the draw of each eye's HUD names that eye
+    /// ([`crate::RaceView::set_sight_eye`]) and the reticle moves by how far that eye's camera
+    /// moves the target, so it sits at the marked craft's depth, as the original's does
+    /// (`docs/rendering/stereo.md`, "Sights, the race camera and the backdrop, read live").
+    /// With no target (the brackets opening again) it stays at screen depth.
     #[must_use]
     pub fn drawn_sight(&self, slot: usize) -> sight::Sight {
         let primary = slot == self.core.player_slot();
@@ -34,7 +40,9 @@ impl Race {
         } else {
             (self.view.huds[slot].sight, self.view.huds[slot].sight_aim)
         };
-        let Some((target, at_tick)) = aim.filter(|_| self.view.draw_alpha() < 1.0) else {
+        let eye = self.view.sight_eye();
+        let between = self.view.draw_alpha() < 1.0;
+        let Some((target, at_tick)) = aim.filter(|_| between || eye.is_some()) else {
             return sight;
         };
         let drawing = self.view.extra_viewpoint();
@@ -50,16 +58,26 @@ impl Race {
         let drawn = self
             .view
             .project_for_sight(&self.core, world, sight.screen());
+        // Range and behind-camera are the mono camera's to decide, so both eyes show the
+        // reticle or neither.
+        let seen = drawn.and_then(|mono| match eye {
+            None => Some(mono.screen),
+            Some(eye) => self
+                .view
+                .sight_through_eye(&self.core, eye, world, sight.screen()),
+        });
         match drawing {
             Some(extra) => self.view.set_viewpoint(&self.core, extra),
             None => self.view.reset_viewpoint(),
         }
-        match drawn {
-            Some(drawn) => sight.shifted([
-                drawn.screen[0] - at_tick.screen[0],
-                drawn.screen[1] - at_tick.screen[1],
-            ]),
-            None => sight,
+        match (drawn, seen) {
+            (Some(mono), Some(seen)) => {
+                // Between ticks the reticle moves from where the tick put the target; at the tick
+                // only the eye moves it.
+                let from = if between { at_tick.screen } else { mono.screen };
+                sight.shifted([seen[0] - from[0], seen[1] - from[1]])
+            }
+            _ => sight,
         }
     }
 }
@@ -280,6 +298,23 @@ impl RaceView {
         let view = self.view(core);
         let projection = self.projection(core, screen[0] / screen[1], SIGHT_FAR, self.sight_fov);
         sight::project(view, projection * view, world, screen)
+    }
+
+    /// Where `world` lands on `screen` through stereo eye `eye` of the camera being drawn, or
+    /// `None` behind it.
+    fn sight_through_eye(
+        &self,
+        core: &SimRace,
+        eye: crate::stereo::Eye,
+        world: Vec3,
+        screen: [f32; 2],
+    ) -> Option<[f32; 2]> {
+        let drawing = self.drawing_eye();
+        self.set_eye(Some(eye));
+        let view = self.view(core);
+        let projection = self.projection(core, screen[0] / screen[1], SIGHT_FAR, self.sight_fov);
+        self.set_eye(drawing);
+        sight::to_screen(projection * view, world, screen)
     }
 
     /// Where a popup `rise` units above `at`, along the camera's up, lands on `screen`: the

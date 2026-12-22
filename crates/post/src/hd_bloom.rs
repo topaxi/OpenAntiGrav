@@ -1087,10 +1087,23 @@ impl Chain {
         viewport: (u32, u32),
         timestamps: Option<ChainTimestamps<'_>>,
     ) {
-        let lane = &self.sized.window;
-        lane.current.set(1 - lane.current.get());
-        lane.fresh.set(lane.jumped.get());
+        self.replay_eye(false);
         self.run(queue, encoder, view, origin, viewport, timestamps);
+    }
+
+    /// Turns a stereo eye's lane back a step, so the next [`Self::run_eye`] redraws the
+    /// frame that eye last ran rather than adapting a further one: [`Self::run_again`]'s
+    /// half for [`Self::run_eye`].
+    pub fn replay_eye(&self, right: bool) {
+        let replay = |lane: &Lane| {
+            lane.current.set(1 - lane.current.get());
+            lane.fresh.set(lane.jumped.get());
+        };
+        if !right {
+            replay(&self.sized.window);
+        } else if let Some(lane) = self.right_eye.borrow().as_ref() {
+            replay(lane);
+        }
     }
 
     /// [`Chain::run`] for a rectangle that need not start at the corner, with the lane it
