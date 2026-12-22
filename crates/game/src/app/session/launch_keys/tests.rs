@@ -180,3 +180,13 @@ fn a_mod_key_nothing_stored_yet_reads_empty() {
     let inputs = read_inputs(&Settings::default(), &keys).unwrap();
     assert_eq!(inputs.track, "");
 }
+
+#[test]
+fn a_launch_row_reads_a_stored_tournament_as_a_single_race() {
+    let mut settings = Settings::default();
+    settings.race.mode = "tournament".into();
+    assert_eq!(
+        setting_text(&settings, "race.mode").as_deref(),
+        Some("single_race")
+    );
+}
