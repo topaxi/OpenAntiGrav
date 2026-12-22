@@ -790,22 +790,16 @@ impl Client {
     fn advance_confirmed(&mut self, race: &mut Race) {
         let start = self.confirmed_tick;
         if !self.pending.contains_key(&start) {
-            // A gap: ask for it on the reliable stream, and again if it stays open.
-            if self.pending.keys().next().is_some_and(|&t| t > start)
-                && self
-                    .resend_asked
-                    .is_none_or(|(from, at)| from != start || at.elapsed() >= RESEND_AGAIN)
-            {
-                self.link.send_control(&Control::Resend { from: start });
-                self.resend_asked = Some((start, Instant::now()));
-                self.stats.resends += 1;
-            }
+            self.ask_for_gap(start);
             return;
         }
         let mixed = self.mixed();
         let until = if mixed {
-            // Only as far as a state says where everybody is; the next one is a tick away.
-            let Some(tick) = self.states.newest_whole(self.reachable()) else {
+            // Only as far as a state says where everybody is; the next one is a tick away,
+            // unless the records stop short of every state that is here.
+            let reachable = self.reachable();
+            let Some(tick) = self.states.newest_whole(reachable) else {
+                self.ask_for_gap(reachable);
                 return;
             };
             tick
@@ -926,6 +920,24 @@ impl Client {
         self.stats.late_blasts += late.blasts + late.shield_hits;
         self.stats.late_oldest = self.stats.late_oldest.max(late.oldest_age);
         self.confirmed = Some(confirmed);
+    }
+
+    /// Asks for the records from `missing` on the reliable stream when later ones are here, and
+    /// again if the gap stays open.
+    fn ask_for_gap(&mut self, missing: u32) {
+        let gap = self
+            .pending
+            .keys()
+            .next_back()
+            .is_some_and(|&t| t > missing);
+        let due = self
+            .resend_asked
+            .is_none_or(|(from, at)| from != missing || at.elapsed() >= RESEND_AGAIN);
+        if gap && due {
+            self.link.send_control(&Control::Resend { from: missing });
+            self.resend_asked = Some((missing, Instant::now()));
+            self.stats.resends += 1;
+        }
     }
 
     /// Whether this is a race of a mixed room.

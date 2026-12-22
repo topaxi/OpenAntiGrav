@@ -60,7 +60,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     countdown_voice: Some(COUNTDOWN_VOICE),
     // Zone's race manager clears the HUD's draw gate (`hud+0x115`) on the grid and sets it in
     // the released phase; read in the executable and on RPCS3 (`hud-start-gate.md`).
-    // Looking back the HUD swaps to its look-back layer and the rig does not rise: `look-back.md`.
+    // Looking back the HUD swaps to its look-back layer, no rise: `look-back.md`.
     look_back_hides_hud: oag_title::pre_race::Sourced::measured(false),
     look_back_rig: oag_title::look_back::LookBackRig::HD_FAMILY,
     hud_waits_for_go: oag_title::pre_race::Sourced::measured(&["zone"]),

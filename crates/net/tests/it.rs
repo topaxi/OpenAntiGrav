@@ -21,6 +21,7 @@ mod eliminator_rules_ground_truth;
 mod extract_ground_truth;
 mod lobby;
 mod loopback;
+mod mixed_room;
 mod mod_identity;
 mod mod_share;
 mod module_race_ground_truth;
