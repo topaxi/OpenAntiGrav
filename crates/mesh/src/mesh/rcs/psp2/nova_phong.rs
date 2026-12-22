@@ -30,6 +30,7 @@ const LITERAL_EXPONENT: f32 = 32.0;
 /// One material file of the law, by the names its own fragment program declares.
 struct Family {
     file: &'static str,
+    colour: &'static str,
     normal: &'static str,
     exponent: Option<&'static str>,
     tint: Option<&'static str>,
@@ -40,6 +41,7 @@ struct Family {
 const FAMILIES: &[Family] = &[
     Family {
         file: "fc16_phong_alpha_normal_specpow",
+        colour: "DiffuseMap",
         normal: "NormalMap",
         exponent: Some("SpecPower"),
         tint: None,
@@ -47,6 +49,7 @@ const FAMILIES: &[Family] = &[
     },
     Family {
         file: "fc16_phong_alphaspec_normal_emissive",
+        colour: "DiffuseMap",
         normal: "NormalMap",
         exponent: Some("SpecPower"),
         tint: None,
@@ -54,6 +57,7 @@ const FAMILIES: &[Family] = &[
     },
     Family {
         file: "fc18_phong_alpha_tintspec_normal_specpow",
+        colour: "DiffuseMap",
         normal: "NormalMap",
         exponent: Some("SpecPower"),
         tint: Some("SpecTint"),
@@ -61,6 +65,7 @@ const FAMILIES: &[Family] = &[
     },
     Family {
         file: "diffuse_normal_specular",
+        colour: "Texture1",
         normal: "Texture2",
         exponent: Some("Constant1"),
         tint: None,
@@ -68,6 +73,7 @@ const FAMILIES: &[Family] = &[
     },
     Family {
         file: "track_surface",
+        colour: "DiffuseTexture",
         normal: "NormalTexture",
         exponent: Some("SpecularPower"),
         tint: Some("SpecularColour"),
@@ -75,6 +81,7 @@ const FAMILIES: &[Family] = &[
     },
     Family {
         file: "track_surface_no_emissive",
+        colour: "DiffuseTexture",
         normal: "NormalTexture",
         exponent: Some("SpecularPower"),
         tint: Some("SpecularColour"),
@@ -82,6 +89,7 @@ const FAMILIES: &[Family] = &[
     },
     Family {
         file: "track_wall",
+        colour: "DiffuseTexture",
         normal: "NormalTexture",
         exponent: Some("SpecularPower"),
         tint: Some("SpecularColour"),
@@ -89,6 +97,7 @@ const FAMILIES: &[Family] = &[
     },
     Family {
         file: "track_coloured_specular",
+        colour: "Diffuse",
         normal: "Normal",
         exponent: None,
         tint: None,
@@ -96,6 +105,7 @@ const FAMILIES: &[Family] = &[
     },
     Family {
         file: "track_coloured_specular_alpha4glow",
+        colour: "Texture1",
         normal: "NormalMap",
         exponent: None,
         tint: None,
@@ -116,6 +126,11 @@ fn family(material: &Material) -> Option<&'static Family> {
 /// The hash of the sampler `material`'s program decodes `2x - 1`, where it is of this law.
 pub(super) fn normal_sampler(material: &Material) -> Option<u32> {
     family(material).map(|f| name_hash(f.normal))
+}
+
+/// The picture `material`'s program squares as its colour: a file may list its normal map first.
+pub(super) fn colour(material: &Material) -> Option<&str> {
+    material.sampler(name_hash(family(material)?.colour))
 }
 
 /// The glow-table row a material of the law draws with, and the sampler its fourth picture is.
@@ -260,6 +275,16 @@ mod tests {
                 picture: PhongPicture::None,
             }
         );
+    }
+
+    #[test]
+    fn the_colour_is_named_when_the_normal_map_is_listed_first() {
+        let wall = material(
+            "track_coloured_specular_alpha4glow",
+            &["NormalMap", "Specular", "Texture1"],
+            &[],
+        );
+        assert_eq!(colour(&wall), Some("Texture1.gxt"));
     }
 
     #[test]

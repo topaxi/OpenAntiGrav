@@ -79,6 +79,7 @@ pub(super) fn bind_textures(
                 None => clocked
                     .picture(Some(index))
                     .or_else(|| emissive_add.colour(Some(index)))
+                    .or_else(|| nova_phong::colour(material))
                     .or_else(|| alpha_emissive::specular_picture(material).map(|s| s.picture))
                     .or_else(|| {
                         let mut not_pictures = refused.clone();
