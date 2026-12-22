@@ -22,6 +22,8 @@ enum Rate {
     Still,
     /// A literal of the program.
     One,
+    /// The sign programs' literal, `0.2`.
+    Fifth,
     /// An authored uniform.
     Of(&'static str),
     /// An authored uniform, negated.
@@ -49,8 +51,6 @@ const fn law(stems: &'static [&'static str], u: Rate, v: Rate) -> Law {
     }
 }
 
-// `mr_uvanim_em_glow` has the same law and is not listed: its one draw's picture is uniform
-// along the axis it moves (`docs/formats/2048-material-params.md`, "The vertex clocks").
 const LAWS: &[Law] = &[
     law(
         &[
@@ -62,8 +62,13 @@ const LAWS: &[Law] = &[
         Rate::One,
     ),
     law(&["fc01_emissive_simple_uscroll"], Rate::One, Rate::Still),
+    law(&["cf_chenghou_sign"], Rate::Still, Rate::Fifth),
     law(
-        &["mr_uvanim_em_alpha", "jd_uvanim_emissivealphamultiply"],
+        &[
+            "mr_uvanim_em_alpha",
+            "mr_uvanim_em_glow",
+            "jd_uvanim_emissivealphamultiply",
+        ],
         Rate::Of(U_OFFSET),
         Rate::Of(V_OFFSET),
     ),
@@ -138,6 +143,7 @@ fn authored_rate(material: &Material) -> Option<([f32; 2], f32)> {
     let axis = |rate: Rate| match rate {
         Rate::Still => Some(0.0),
         Rate::One => Some(1.0),
+        Rate::Fifth => Some(0.2),
         Rate::Of(name) => scalar(name),
         Rate::Against(name) => scalar(name).map(|v| -v),
     };

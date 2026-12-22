@@ -18,7 +18,7 @@ pub use emissive::{
 pub use looks::{look_bits, lower, lowered};
 use oag_mesh::mesh::Model;
 use oag_mesh::mesh::material::{
-    AddKind, ChevronCombine, Material, Reflection, Surface, WaveCombine, ZoneRole,
+    AddKind, ChevronCombine, GlowWeight, Material, Reflection, Surface, WaveCombine, ZoneRole,
 };
 use oag_vex::pads::PadClass;
 pub use programs::ALPHA_EMISSIVE_SPECULAR_MAP;
@@ -584,7 +584,22 @@ fn surface_row(surface: &Surface) -> Emissive {
             rate,
             strength,
         } => program([0.0; 3], uv_scale, rate, [PROGRAM_CROWD_BUSTLE, strength]),
-        Surface::CapScroll { rate } => program([1.0; 3], 0.0, rate, [PROGRAM_CAP_SCROLL, 0.0]),
+        Surface::CapScroll {
+            rate: [u, v],
+            weight,
+        } => program(
+            [1.0; 3],
+            u,
+            v,
+            [
+                PROGRAM_CAP_SCROLL,
+                match weight {
+                    GlowWeight::DiffuseAlpha => 0.0,
+                    GlowWeight::BothAlphas => 1.0,
+                    GlowWeight::VertexColour => 2.0,
+                },
+            ],
+        ),
         Surface::ShineMask => program([1.0; 3], 0.0, 1.0, [PROGRAM_SHINE_MASK, 0.0]),
         Surface::HoloRates { rates, single_pair } => {
             plain(rates, if single_pair { 1.0 } else { 0.0 }, 1.0)
@@ -682,15 +697,24 @@ fn surface_row(surface: &Surface) -> Emissive {
         ),
         Surface::EmissiveAdd { kind, tint, scroll } => program(
             tint,
-            0.0,
-            scroll,
+            // The offset lane is the overlay's `u` rate, the scale lane its `v`.
+            if kind == AddKind::GradientCell {
+                scroll
+            } else {
+                0.0
+            },
+            if kind == AddKind::GradientCell {
+                0.0
+            } else {
+                scroll
+            },
             [
                 match kind {
                     AddKind::EmissiveAdd => PROGRAM_EMISSIVE_ADD,
                     AddKind::AlphaMask => PROGRAM_EMISSIVE_ALPHA_MASK,
                     AddKind::PictureAdd => PROGRAM_PICTURE_ADD,
                     AddKind::ReflectMap => PROGRAM_REFLECT_MAP,
-                    AddKind::ScreenCell => PROGRAM_SCREEN_CELL,
+                    AddKind::ScreenCell | AddKind::GradientCell => PROGRAM_SCREEN_CELL,
                 },
                 0.0,
             ],
@@ -768,7 +792,10 @@ mod tests {
 
     #[test]
     fn a_surface_lowers_to_the_row_its_loader_wrote() {
-        let cap = row(&Material::of(Surface::CapScroll { rate: 0.25 }));
+        let cap = row(&Material::of(Surface::CapScroll {
+            rate: [0.0, 0.25],
+            weight: GlowWeight::DiffuseAlpha,
+        }));
         assert_eq!(
             cap,
             Emissive {

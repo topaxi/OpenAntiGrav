@@ -1054,7 +1054,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     // (`oag_raceplay::video_screens`).
     if blend_entry != 0u && program_in(row_scale.z, 43u, 43u) {
         let cell = material_sample(MATERIAL_PAD_MASK,
-            in.lightmap_texcoord.zw - vec2<f32>(0.0, scene.time.x * row_scale.x));
+            in.lightmap_texcoord.zw + vec2<f32>(row_tint.w, -row_scale.x) * scene.time.x);
         picture = vec4<f32>(picture.rgb * cell.rgb, picture.a);
     }
     // **Omega's `tarmac_markings_dirt_markingsnormal[_emis]` roads** (`Emissive::program` mode 14,
@@ -1406,12 +1406,23 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         emissive_add = decode(material_sample(MATERIAL_PAD_MASK, glow_uv).rgb) * glow_tint_offset.rgb
             * first.a * (1.0 - zone_program);
     }
-    // **HD's laser-rail caps** (mode 39, `oag_mesh::mesh::rcs::cap_scroll`): the glow on the third
-    // binding, read at the second coordinate set scrolled in `v` by `scale * time`, gated by the
-    // diffuse alpha. The Zone variants declare no glow sampler.
+    // **HD's laser-rail caps and 2048's second-pair clocks** (mode 39,
+    // `oag_mesh::mesh::rcs::cap_scroll`, `psp2::pair_scroll`): the glow on the third binding, read
+    // at the second coordinate set moved by `(offset, scale) * time`, weighed by the diffuse alpha
+    // (second lane 0), that times its own alpha (1), or the vertex's `VertexColour1` packed as
+    // `(r * 256 + g, b)` in the unused lightmap pair (2). The Zone variants declare no glow sampler.
     if program_in(glow_program, 39u, 39u) {
-        let cap_uv = in.lightmap_texcoord.zw + vec2<f32>(0.0, row_scale.x * scene.time.x);
-        emissive_add = decode(material_sample(MATERIAL_PAD_MASK, cap_uv).rgb) * first.a * (1.0 - zone_program);
+        let cap_uv = in.lightmap_texcoord.zw + vec2<f32>(glow_tint_offset.w, row_scale.x) * scene.time.x;
+        let glow_tap = material_sample(MATERIAL_PAD_MASK, cap_uv);
+        let rg = round(in.lightmap_texcoord.x);
+        let tint = vec3<f32>(floor(rg / 256.0), rg - 256.0 * floor(rg / 256.0), in.lightmap_texcoord.y) / 255.0;
+        var weight = vec3<f32>(first.a);
+        if row_scale.w > 1.5 {
+            weight = tint;
+        } else if row_scale.w > 0.5 {
+            weight = vec3<f32>(first.a * glow_tap.a);
+        }
+        emissive_add = decode(glow_tap.rgb) * weight * (1.0 - zone_program);
     }
     // **2048's `fc10_Lambert_2UV_Emissive`** (mode 19, `mesh::rcs::psp2::emissive_add`): `D.a * R^2`
     // after the light, `R` the third binding (`ReflectMap`) at `0.5 + 0.5 * reflect(-V, N).xy`.

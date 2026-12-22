@@ -66,6 +66,7 @@ mod glow;
 mod hull_colour;
 mod lit_alpha;
 mod normal_map;
+mod pair_scroll;
 mod panel_map;
 mod picture_memo;
 mod pixelated;
@@ -835,6 +836,9 @@ fn build_scanned(
                 }
                 _ => (texcoord, texcoord2),
             };
+            let lightmap_texcoord = emissive_add
+                .vertex_tint(submesh.material, submesh.vita_vertex_colour1.get(i))
+                .unwrap_or(lightmap_texcoord);
             let (texcoord, texcoord2) = eq::coordinates(is_eq, submesh, i, (texcoord, texcoord2));
             let texcoord2 = road::fin_texcoord2(fin, submesh, i).unwrap_or(texcoord2);
             // The road's decal pair rides `texcoord2` and its dirt pair `colour.xy`

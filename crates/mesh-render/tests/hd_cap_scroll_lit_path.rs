@@ -129,7 +129,10 @@ fn model(program: bool, alpha: u8) -> Model {
         anim_tracks: Vec::new(),
         anim_nodes: Vec::new(),
         materials: vec![Material::of(if program {
-            Surface::CapScroll { rate: 1.0 }
+            Surface::CapScroll {
+                rate: [0.0, 1.0],
+                weight: oag_mesh::mesh::material::GlowWeight::DiffuseAlpha,
+            }
         } else {
             Surface::Constants {
                 tint: [1.0; 3],
