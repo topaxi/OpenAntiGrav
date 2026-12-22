@@ -323,7 +323,7 @@ The other tests of `drive` and `photo_mode` with two or more launches compare th
 processes (a control race against a visit, quality profiles, two exit paths), so
 one launch would drop what they assert.
 
-## The cap follows the card
+## The cap follows the free memory
 
 Measured 2026-12-15 on the 16 GiB workstation card (AMD, 16,368 MiB; the processor's
 512 MiB integrated GPU sits beside it). Selection: 276 `oag-game` tests, the `pause_menu`,
@@ -355,32 +355,76 @@ by itself; the worst seen at 6 is 9,070 MiB, at 8 13,449 MiB (2.9 GiB below the 
 beside the run. 8 was faster by a further fifth and passed, and stays open
 (`GPU_VRAM_CAP=8` runs it).
 
+**Since 2026-12-22 the cap follows what is free, not the card's size.** That day the desktop
+held about 12.5 GiB of the 16, the probe still allowed 6, and two disc runs each went red on
+one picture test that did not reproduce (cause suspected, not proven; a run at 3 was green).
+
+Peak memory of one game on this card, from `/proc/<pid>/fdinfo` (`drm-memory-vram`, one row
+per DRM client), a debug build of `7e4b066c36`, `--race --mode single_race --autopilot
+--ticks 600`, load 21 to 38:
+
+| game | size | peak MiB |
+| --- | --- | ---: |
+| Pulse PSP | 480x272 | 440 |
+| Pulse PS2 | 1920x1080 | 438 |
+| HD | 1920x1080 | 1,080 |
+| 2048 | 1920x1080 | 1,349 |
+| Omega | 1920x1080 | 3,155 |
+| Omega, 4 views | 1280x720 and 1920x1080 | 3,177 and 3,174 |
+| Omega | 3840x2160 | 3,412 (no test draws this) |
+
+The same reading over 453 tests of the lead's disc slices (a sample every 0.1 s, one row per
+test, its games summed): median 158 MiB, 8 tests over 1,536 MiB, 4 of them Omega at 2,724 to
+3,158. The rule (`cap_for`):
+
+    cap = 1 + (free - 3200) // 1536,  never below 1, never above 6 (4 under 11,776 MiB total)
+
+One heavy game and ordinary ones beside it. `free` is the fullest dedicated card's: a test
+takes the default adapter and the probe does not know which that is.
+
+| 16,368 MiB card, used | free | cap |
+| --- | ---: | ---: |
+| up to 5,480 | 10,888 and more | 6 |
+| 7,000 | 9,368 | 5 |
+| 10,240 | 6,128 | 2 |
+| 12,288 | 4,080 | 1 |
+
+An empty 8 GiB card keeps 4 (3 once more than about 320 MiB of it is taken). The two Omega
+tests outside the four-slot modules that reach 3 GiB (`shield_shell_scroll`'s `omegas_`,
+`split_screen`'s `omega_`) now hold two slots.
+
+**What it does not cover.** The cap is read once per nextest run (each `lead-test-data` slice
+reads it again), so memory another program takes during a slice is not seen. Under 3,200 MiB
+free the cap is still 1 and an Omega test does not fit. Two Omega games can still overlap
+beyond the one the rule reserves for, when both are in one test or in different slots. In-process
+GPU tests are outside the group: on this card `oag_gpu::test_adapter` picks the discrete GPU,
+and `oag-raceplay`'s unit tests (`tests::split_*`, `scene_blocks`, `portal_view`) hold about
+420 MiB each, 6.6 GiB at once in the sampled moments, whatever the cap is.
+
 How it is wired. nextest cannot make a group's size conditional and takes test groups only
 at the top of the config, so `scripts/gpu_vram_cap.py` writes `target/nextest-gpu-vram.toml`,
 a copy of `.config/nextest.toml` whose one `gpu-vram = { max-threads = N }` line is changed,
-and hands it over with `--config-file`. `scripts/test-data.py` (so `just test-data`, every
-`lead-test-data` slice) and `just test-data-affected` call it; CI and `just test` run
-`cargo nextest` directly and keep 4. The probe reads, on Linux only:
+and hands it over with `--config-file`. nextest 0.9.154 runs a test that asks for more slots
+than the group has (checked at a group of 1 with tests of 1, 2 and 4). `scripts/test-data.py`
+(so `just test-data`, every `lead-test-data` slice) and `just test-data-affected` call it; CI
+and `just test` run `cargo nextest` directly and keep 4. The probe reads, on Linux only:
 
-- AMD cards: `/sys/class/drm/card*/device/mem_info_vram_total` (an AMD reading under 2 GiB is the
-  integrated GPU's carve-out and is ignored);
-- NVIDIA cards: `nvidia-smi --query-gpu=memory.total` (10 s timeout);
+- AMD cards: `/sys/class/drm/card*/device/mem_info_vram_total` and `_used` (an AMD reading
+  under 2 GiB total is the integrated GPU's carve-out and is ignored);
+- NVIDIA cards: `nvidia-smi --query-gpu=memory.total,memory.free` (10 s timeout);
 - an Intel card at PCI `0000:00:02.0` (the processor's graphics) is ignored.
 
-The cap is 6 only when at least one dedicated GPU is read and every one holds 11,776 MiB or
-more (a "12 GiB" card reports a little under). Any other card, an unreadable or garbled
-value, a missing `nvidia-smi`, a discrete Intel card, another OS: 4. `GPU_VRAM_CAP=N`
-forces a cap (not an `OAG_` name, which `test-data.py` hashes into its pass record).
-`just check-gpu-vram-cap` (in both gates) runs the probe on made-up sysfs trees and a
-stand-in `nvidia-smi`: nothing found, integrated only, 8 and 11 GiB, 16 beside 8, garbage,
-and an NVIDIA tool that fails, prints junk or reports 8,192 or 16,384; with the threshold
-lowered to 7,000 MiB the 8 GiB cases go red. The 8 GiB notebook (`ssh nobby`) could not be
-reached (connection timed out, 2026-12-15), so its 4 rests on the fallback, not on a run.
+An unreadable or garbled value, a missing `nvidia-smi`, a discrete Intel card, another OS or a
+machine with integrated graphics alone: 4. `GPU_VRAM_CAP=N` forces a cap (not an `OAG_` name,
+which `test-data.py` hashes into its pass record). `just check-gpu-vram-cap` (in both gates)
+runs the probe on made-up sysfs trees and a stand-in `nvidia-smi`: empty, half and full cards,
+two cards, integrated only, unreadable and garbled readings, and every 64 MiB step of a 16 GiB
+card for the fit. The 8 GiB notebook (`ssh nobby`) has not run it.
 
 **The lead's full suite** (`just lead-test-data --full`, four slices, each under the gate lock,
 the debug build prebuilt, both arms under the balanced profile (power-saver is the standing one; the pair is comparable with itself only), one run per arm, no `Out of Memory`
 in either): the lock was held 252, 247, 254 and 223 s (976 s) with `GPU_VRAM_CAP=4`, and
-186, 204, 228 and 184 s (802 s) with the probe's 6, 18 % less. Load at the start of each arm
+186, 204, 228 and 184 s (802 s) with the probe's 6 (the card-size rule of that day), 18 % less. Load at the start of each arm
 was 16 and 25; the other members' work moved it during both, so the saving is read as
 roughly a sixth, not as a second count.
 

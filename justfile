@@ -263,8 +263,9 @@ check-ghidra-names-scripts:
 check-gate-run:
     bash scripts/check-gate-run.sh
 
-# The VRAM probe that sizes the `gpu-vram` group: every unreadable card keeps the
-# committed cap. Made-up sysfs trees and a stand-in `nvidia-smi`, no GPU, no build.
+# The VRAM probe that sizes the `gpu-vram` group from the free graphics memory:
+# unreadable cards keep the committed cap (`docs/architecture/gate-wall-time.md`,
+# "The cap follows the free memory").
 check-gpu-vram-cap:
     python3 scripts/gpu_vram_cap.py selftest
 

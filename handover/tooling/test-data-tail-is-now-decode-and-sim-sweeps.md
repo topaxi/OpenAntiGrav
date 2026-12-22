@@ -54,12 +54,13 @@ The 2026-10-07 gate-speed lane did two things. It removed the HD render tests' p
 
 ## Next Steps
 
-0a. **First: size the `gpu-vram` group by free graphics memory, not the card's total.** `scripts/gpu_vram_cap.py`
-   reads `mem_info_vram_total` and allows 6 games at once on a 16 GiB card, while the desktop alone held about
-   12.5 GiB of it (2026-12-22). That day two disc runs each went red on one different picture test, neither of
-   which reproduced (142 and 111 identical captures), and the run with `GPU_VRAM_CAP=3` was green. The cause is
-   suspected, not proven. Read `mem_info_vram_used` too, and keep 4 where it cannot be read. Until then the lead
-   runs the disc suite with `GPU_VRAM_CAP=3`.
+0a. ~~Size the `gpu-vram` group by free graphics memory.~~ Done 2026-12-22 (`gate-walltime-13`):
+   `gate-wall-time.md`, "The cap follows the free memory", which also lists what the cap does not
+   cover.
+0c. **In-process GPU tests are outside any cap.** `oag-raceplay`'s unit tests (`tests::split_*`,
+   `scene_blocks`, `portal_view`) hold about 420 MiB of the discrete card each, 6.6 GiB at once in
+   the sampled moments (2026-12-22, `/proc/<pid>/fdinfo`). A second test group for them would bound
+   it; measure the run's wall clock with and without.
 0b. **Name the ground truths a member should run.** A script that lists the few disc tests that match a branch
    most directly (the changed title's tests over the changed subsystem, and any that pin a count or table the
    diff touches), as a `cargo nextest` filter, with a time estimate from the last log and a limit of about three

@@ -32,15 +32,20 @@ experimental = ["wrapper-scripts"]
 # starves the group"). At the front of the queue every thread is free, and each heavy
 # test frees exactly what the next one needs.
 #
-# An Omega race load holds more than the 1.05 GiB the group's cap assumes, so even two at once
-# beside an emulator run out of the 8 GiB (`wgpu error: Out of Memory`): each takes the whole group.
-# Where the card has 12 GiB or more the cap is 6 (`scripts/gpu_vram_cap.py`), and such a load
-# then leaves two slots; that was measured with these loads in the run (`gate-wall-time.md`,
-# "The cap follows the card").
+# An Omega race load holds up to 3.2 GiB, three times an ordinary game, so even two at once
+# beside an emulator run out of the 8 GiB (`wgpu error: Out of Memory`): each of these takes the
+# whole group at 4. Where the cap is 6 it leaves two slots; that was measured with these loads
+# in the run (`gate-wall-time.md`, "The cap follows the free memory").
 [[profile.default.overrides]]
 filter = 'package(oag-game) & test(/(pause_menu_ground_truth::omega_screens|omega_hull_sh_ambient_ground_truth::|campaign_return_2048_ground_truth::omegas)/)'
 priority = 100
 threads-required = 4
+
+# An Omega race takes 3.2 GiB, two slots' worth (`scripts/gpu_vram_cap.py`, `GAME_MIB`).
+[[profile.default.overrides]]
+filter = 'package(oag-game) & test(/^(shield_shell_scroll_ground_truth::omegas|split_screen_ground_truth::omega_)/)'
+priority = 99
+threads-required = 2
 
 # Each net_rejoin_ground_truth, net_hosted_ground_truth and online_connect_ground_truth test runs two or three games and a server at once, so it holds two
 # of the group's four slots.
@@ -78,12 +83,11 @@ priority = 50
 # discrete one. NVIDIA's Linux driver does not spill device memory into system
 # memory, so sixteen games drawing together exhaust 8 GiB (`wgpu error: Out of
 # Memory`): a full run peaked at 7,782 MiB with 13 processes on it, and five HD
-# scene tests failed. A spawned game peaks at 0.5 to 1.05 GiB (one Omega split
-# screen test at 2.6 GiB), so 4 of them stay under 6 GiB with the desktop and the
-# small in-process GPU tests beside them. Measurements and the cost in wall
-# clock: `docs/architecture/workspace-layout.md`, "Test groups". The 4 below is what an
-# 8 GiB card, or one whose memory cannot be read, runs; `scripts/gpu_vram_cap.py` hands
-# nextest a copy of this file with the number raised on a card of 12 GiB or more
+# scene tests failed. Most games peak at 0.4 to 1.4 GiB and an Omega one at 3.2.
+# Measurements and the cost in wall clock: `docs/architecture/workspace-layout.md`,
+# "Test groups", and `gate-wall-time.md`, "The cap follows the free memory". The 4 below is
+# what a run whose memory cannot be read gets; `scripts/gpu_vram_cap.py` hands nextest a copy
+# of this file with the number set to what fits in the free memory, 1 to 6
 # (`test-data.py`, `just test-data-affected`), so it must stay one `gpu-vram = { max-threads = N }` line.
 #
 # The modules below are exactly the test modules that spawn the game or call
