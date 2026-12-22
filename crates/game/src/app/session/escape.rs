@@ -476,10 +476,11 @@ impl Session {
         records::save_in_background(&self.records);
     }
 
-    /// A network race counts in the lifetime statistics (laps, race time) and nothing else:
-    /// no record, medal or ghost. This machine's craft only, at the finish and on leaving for
-    /// the menus. A race that finished is counted once; a filing while it still runs adds only
-    /// what came since. Not on a lost device: that run can REJOIN, and would count twice
+    /// A network race counts in the lifetime statistics (laps, race time) and pays the team's
+    /// loyalty, and nothing else: no record, medal or ghost. This machine's craft only, at the
+    /// finish and on leaving for the menus. A race that finished is counted and paid once; a
+    /// filing while it still runs adds only what came since and pays nothing. Not on a lost
+    /// device: that run can REJOIN, and would count twice
     /// (`docs/architecture/persistence.md`, "Network races").
     pub(crate) fn count_network_race(&mut self) {
         if self.net.is_none() || self.race_is_unofficial() {
@@ -493,6 +494,18 @@ impl Session {
         }
         stage.result_saved = stage.race.core.sim.finished();
         let observation = stage.observation();
+        let options = stage.run.options.as_ref().or(self.race_options.as_ref());
+        if let (true, Some(shell), Some(options)) =
+            (stage.result_saved, self.shell.as_ref(), options)
+        {
+            super::loyalty_award::bank_race(
+                &mut self.records,
+                shell.title,
+                options.team.as_deref(),
+                stage,
+                observation.laps_completed,
+            );
+        }
         self.records.count_run(
             &stage.result_key,
             &observation,

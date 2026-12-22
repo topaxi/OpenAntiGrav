@@ -792,6 +792,7 @@ pub(crate) fn tournament_results(
     progress: &oag_raceplay::tournament::Progress,
     slot_teams: Option<&[String]>,
     last_leg: bool,
+    own: usize,
 ) -> Option<TournamentResults> {
     let board = board?;
     let team_name = |slot: u8| slot_teams.and_then(|teams| teams.get(usize::from(slot)).cloned());
@@ -812,7 +813,7 @@ pub(crate) fn tournament_results(
         .map(|slot| TournamentRow {
             team_name: team_name(slot),
             points: progress.points(usize::from(slot)),
-            player: slot == 0,
+            player: usize::from(slot) == own,
         })
         .collect();
 
@@ -828,11 +829,12 @@ pub(crate) fn tournament_results(
 /// Pulse's Eliminator table: one row per craft in the field, in slot order - the
 /// ranking is [`EliminationResults::new`]'s. `slot_teams` is the grid roster's team
 /// ids in slot order, `None` when the launch named no team (the cells then draw
-/// absent); slot 0 is the player.
+/// absent); `own` is this machine's slot.
 #[must_use]
 pub(crate) fn elimination_results(
     ships: &[oag_gameplay::Ship],
     slot_teams: Option<&[String]>,
+    own: usize,
 ) -> EliminationResults {
     EliminationResults::new(
         ships
@@ -842,7 +844,7 @@ pub(crate) fn elimination_results(
                 team_name: slot_teams.and_then(|teams| teams.get(slot).cloned()),
                 kills: ship.standing.kills,
                 deaths: ship.standing.deaths,
-                player: slot == 0,
+                player: slot == own,
             })
             .collect(),
     )

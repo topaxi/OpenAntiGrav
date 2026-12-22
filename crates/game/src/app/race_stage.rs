@@ -474,7 +474,7 @@ impl RaceStage {
             .core
             .results()
             .filter(|board| board.scored())
-            .and_then(|board| board.player())
+            .and_then(|board| board.row_of(self.race.core.player_slot()))
             .map_or_else(|| self.race.core.player_place(), |row| row.place);
         // A 2048 event places a wreck behind the survivors, and pays its place award for it.
         let place = if forfeited && self.campaign_2048_event.is_some() {

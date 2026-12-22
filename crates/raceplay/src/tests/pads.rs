@@ -319,3 +319,16 @@ fn an_opponent_entering_a_pad_is_not_a_boost_on_the_players_lap() {
     );
     assert_eq!(race.core.run_stats().boosts_by_lap.iter().sum::<u32>(), 1);
 }
+
+/// In a network race every person is `Remote`, and the column counts this machine's seat alone:
+/// a joiner's entry is theirs, the others' are not.
+#[test]
+fn a_network_seats_boost_column_counts_that_seat_alone() {
+    let mut race = grid_on_a_speed_pad();
+    for slot in 0..2 {
+        race.core.sim.world.controllers[slot] = oag_gameplay::Controller::Remote;
+    }
+    race.set_seat(Some(1));
+    race.tick(&PlayerInputs::none());
+    assert_eq!(race.core.run_stats().boosts_by_lap.iter().sum::<u32>(), 1);
+}

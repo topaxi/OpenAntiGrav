@@ -62,6 +62,7 @@ mod licences;
 pub(crate) mod lifecycle;
 mod load;
 mod load_probe;
+mod loyalty_award;
 mod menu_sound;
 mod menu_source;
 pub(crate) mod menus;

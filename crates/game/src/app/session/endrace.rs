@@ -16,6 +16,7 @@ use crate::app::race_stage::endrace_touch::EndRace;
 use crate::app::race_stage::hd_loyalty::{HdRace, hd_award};
 use crate::app::run_context::Origin;
 use crate::app::stage::Stage;
+use crate::endrace::own::OwnRun;
 
 use super::Session;
 
@@ -140,6 +141,7 @@ impl Session {
         // measured - the original's split screen is not read beyond the PS2's
         // authored `EndRace Results Split`, `docs/ui/split-end-race.md`.
         let split = stage.race.view_state().viewport_count() > 1;
+        let own = OwnRun::of(&stage.race);
         let board = stage.race.core.results().cloned();
         let board_revision = stage.race.core.results_revision();
         // A network race several people flew names every person in its table (by the name
@@ -161,26 +163,21 @@ impl Session {
         let scored_place = board
             .as_ref()
             .filter(|board| board.scored() && !split)
-            .and_then(|board| board.player())
+            .and_then(|board| board.row_of(own.slot))
             .map(|row| row.place);
-        let standing = &stage.race.core.sim.world.ships[0].standing;
+        let standing = &own.standing;
         // Laps flown, for what is paid per lap. A Detonator run destroyed in stage 5 reads
         // `finished`, which pads the observation's laps to the target (14), where the original
         // pays on the laps completed (4): the scoreboard's row keeps that count.
-        let laps_flown = match (mode, board.as_ref().and_then(|board| board.player())) {
+        let laps_flown = match (
+            mode,
+            board.as_ref().and_then(|board| board.row_of(own.slot)),
+        ) {
             (oag_race::Mode::Detonator, Some(row)) => row.laps_completed,
             _ => observation.laps_completed,
         };
-        let boosts = stage.race.core.run_stats().boosts_by_lap;
-        let laps: Vec<oag_ui_screens::endrace::LapSplit> = (0..oag_race::MAX_RECORDED_LAPS)
-            .filter_map(|index| {
-                standing.lap_splits[index].map(|ticks| oag_ui_screens::endrace::LapSplit {
-                    lap: (index + 1) as u32,
-                    ticks,
-                    boosts: Some(boosts[index]),
-                })
-            })
-            .collect();
+        let boosts = own.stats.boosts_by_lap;
+        let laps = own.laps();
         // The menu's new-ghost line, which a mode that keeps no lap time has none of.
         let new_best_lap_ticks = standing
             .best_lap_ticks
@@ -196,12 +193,9 @@ impl Session {
         // `Race_ComputeLoyaltyAward`'s own inputs - see `LoyaltyInputs`'s own
         // doc for why `perfect_laps`/`perfect_zones` are `0` outside Zone,
         // `suggested_ship` is `false` and `difficulty` is `None` in this build.
-        let zone_race = stage.race.core.sim.world.primary_race();
-        let (loyalty_laps, perfect_laps, perfect_zones) = loyalty_lap_terms(
-            zone_race,
-            laps_flown,
-            stage.race.core.run_stats().perfect_zones,
-        );
+        let zone_race = &own.state;
+        let (loyalty_laps, perfect_laps, perfect_zones) =
+            loyalty_lap_terms(zone_race, laps_flown, own.stats.perfect_zones);
         let award = if forfeited {
             0
         } else {
@@ -244,7 +238,7 @@ impl Session {
                         mode,
                         laps: laps_flown,
                         kills: standing.kills,
-                        zones: u32::from(stage.race.core.sim.world.primary_race().zone),
+                        zones: own.zones(),
                         difficulty: stage.run.campaign_difficulty,
                     })
                 };
@@ -315,6 +309,7 @@ impl Session {
                     progress,
                     slot_teams.as_deref(),
                     progress.is_last_leg(),
+                    own.slot,
                 )
             });
 
@@ -406,12 +401,10 @@ impl Session {
             ResultsModel::PulseElimination(elimination_results(
                 &world.ships[..usize::from(world.ship_count)],
                 slot_teams.as_deref(),
+                own.slot,
             ))
         } else if !is_hd && mode == oag_race::Mode::Zone {
-            ResultsModel::PulseZone(zone_results(
-                stage.race.core.sim.world.primary_race(),
-                stage.race.core.run_stats(),
-            ))
+            ResultsModel::PulseZone(zone_results(&own.state, own.stats))
         } else if is_hd {
             let mut rows = crate::results_tables::field_rows(
                 board.as_ref(),

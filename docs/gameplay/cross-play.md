@@ -110,6 +110,12 @@ sockets, `--net-bot` flying): HD hosting Anulpha Pass reverse and 2048 hosting
 Moa Therma, Rapier, four laps each, 117 and 139 seconds. Both ended with the same
 eight-row board on both machines.
 
+**Both are paid loyalty**, each for their own craft's team, under the law their own title pays
+offline (2026-12-22, one machine, 2048 hosting Moa Therma in an HD craft, HD joining): the 2048
+host was paid +90 on Triakis and the HD player 90 on Assegai, on the Results screen
+([persistence](../architecture/persistence.md#network-races)). The host's machine shows the
+built-in results table, the HD player HD's own screen with their own place.
+
 ### Which craft a room offers
 
 2048's own five teams are in no HD title. So 2048's LAN HOST GAME page adds the

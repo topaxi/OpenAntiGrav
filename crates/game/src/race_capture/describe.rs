@@ -33,7 +33,7 @@ pub fn zone_run(race: &Race) -> Option<crate::records::ZoneRun> {
     if race.core.sim.world.mode() != oag_race::Mode::Zone {
         return None;
     }
-    let state = race.core.sim.world.primary_race();
+    let state = &race.core.sim.world.race[race.core.player_slot()];
     Some(crate::records::ZoneRun {
         zones: u32::from(state.zone),
         perfect_zones: race.core.run_stats().perfect_zones,

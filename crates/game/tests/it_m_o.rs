@@ -52,6 +52,8 @@ mod music_pool_ground_truth;
 mod music_resume_ground_truth;
 mod net_fake_router;
 mod net_hosted_ground_truth;
+mod net_loyalty_ground_truth;
+mod net_own_results_ground_truth;
 mod net_play_rejoin;
 mod net_rejoin_ground_truth;
 mod net_skins_ground_truth;

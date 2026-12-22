@@ -228,7 +228,8 @@ two modes it alone captures.
 ### Network races
 
 A LAN or online race moves the lifetime statistics a race moves offline (laps, and race time per
-mode; there is no race counter) and nothing in the records: no best lap, total, medal or ghost.
+mode; there is no race counter) and the team's loyalty, and nothing in the records: no best lap,
+total, medal, ghost, campaign result or XP.
 `Session::count_network_race` files it, for this machine's own craft, at two points: the finish
 (`build_endrace`, every person in) and leaving for the menus (`open_menus_from`, the one way
 out: ESC, a lost link, a server that ended the race, BACK from the results). A lost graphics
@@ -237,6 +238,21 @@ or closed mid-race files nothing either, as single player does; the run that rej
 counts the whole race, including the laps the away driver flew. A client that runs headless
 with `--screenshot` writes no records file at all. A split screen's race is counted by neither
 path, as offline (`net_rejoin_ground_truth`).
+
+**Loyalty (decided 2026-12-22): every person is paid for their own race, under the law a race of
+the same title pays offline.** Pulse and HD/Fury bank it as their results screen is built. Pure,
+2048 and Omega bank none there and are paid by `count_network_race` on the call that files a
+finish (`app/session/loyalty_award.rs`): once, to the team this seat flew (the run keeps the
+server's pick, `join_raced`), by this seat's own laps, kills and zones, and not for a craft
+destroyed out of the race. Leaving early pays nothing, and a run that ends on a lost device or a
+killed game has finished nothing, so the REJOINed run is the only one paid
+(`net_loyalty_ground_truth`). The award's title is the title that owns the player's copy, so a
+2048 and an HD player in one room are each paid for their own team.
+
+**Which craft is "yours".** Every read on the end path takes the seat the server gave
+(`SimRace::player_slot`, `endrace::own::OwnRun`), never slot 0 or the board's first person row: a
+joiner's loyalty, scored (HD Eliminator) place, Zone table and statistics, and the highlight on
+Pulse's Eliminator and Tournament tables were another person's before (`net_own_results_ground_truth`).
 
 ## The results table
 
