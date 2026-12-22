@@ -777,6 +777,7 @@ fn state_of(session: &mut Session) -> State {
     state.race_voices_held = Some(session.audio.held_race_voices()).filter(|held| *held > 0);
     let reading = crate::app::race_cache::is_filling()
         || session.preps.busy()
+        || session.disc_data.is_reading()
         || session
             .read_ahead
             .as_ref()

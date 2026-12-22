@@ -189,6 +189,8 @@ impl Session {
         };
         self.custom_tracks.set_mod_files(&built.2.tracks);
         shell.adopt_rebuilt(built);
+        // Read through the mods' entries as they were.
+        self.disc_data = Default::default();
         let Some(mut model) = self.reopened_menu(&shell) else {
             self.shell = Some(shell);
             return;

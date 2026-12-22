@@ -723,3 +723,39 @@ fn a_remix_mode_re_list_reads_each_craft_disc_once() {
     }
     assert_eq!(data.opens, 1);
 }
+
+/// TRACK, TEAM and VARIANT off a disc not yet read are empty, not the list the row held: the
+/// first ask starts one read off the listing thread, and every list after it answers from the
+/// memo.
+#[test]
+#[ignore = "needs a disc image in data/images/"]
+fn a_remix_list_re_list_is_empty_until_its_disc_is_read() {
+    let Some(hd) = oag_testdata::image("data/images/hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let titles = crate::launcher::survey(&[hd]);
+    let strings = strings::project_table(None);
+    let custom = crate::custom_tracks::Scan::default();
+    for query in [
+        menu::Query::TracksOf,
+        menu::Query::TeamsOf,
+        menu::Query::VariantsOf,
+    ] {
+        let mut data = DiscData::default();
+        let ask = |data: &mut DiscData| {
+            let args = title_lists::QueryArgs {
+                title: oag_hd::TITLE.name,
+                companion: None,
+            };
+            let mut modes = ModeList { booted: &[], data };
+            query_lists(&titles, &custom, &strings, &mut modes, query, args).expect("HD is here")
+        };
+        assert!(ask(&mut data).is_empty(), "{query:?} while reading");
+        assert!(data.is_reading(), "{query:?}: read off this thread");
+        data.wait();
+        for _ in 0..3 {
+            assert!(!ask(&mut data).is_empty(), "{query:?} once read");
+        }
+        assert_eq!(data.opens, 1, "{query:?}");
+    }
+}
