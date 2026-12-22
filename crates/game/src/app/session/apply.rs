@@ -1057,15 +1057,22 @@ impl Session {
                 self.resupply_tracks_for_mode();
                 self.resupply_eliminator_rules();
                 self.resupply_race_variant();
+                self.resupply_teams();
             }
-            "race.class" => self.settings.race.class = text,
+            "race.class" => {
+                self.settings.race.class = text;
+                self.resupply_teams();
+            }
             // VARIANT's own list depends on which team this names - the
             // same reason `race.mode` above resupplies CIRCUIT.
             "race.team" => {
                 self.settings.race.pick_team(&text);
                 self.resupply_race_variant();
             }
-            "race.track" => self.settings.race.track = text,
+            "race.track" => {
+                self.settings.race.track = text;
+                self.resupply_teams();
+            }
             // The row is a pick where an unpicked profile would otherwise be moved off it.
             "race.variant" => {
                 self.settings.race.variant = text;

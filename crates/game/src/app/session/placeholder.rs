@@ -203,6 +203,7 @@ impl Session {
             demo_config: None,
             benchmark_presets: None,
             half: None,
+            family_teams: Vec::new(),
             absent_ships: Vec::new(),
             zone_tracks: tracks.clone(),
             tracks,

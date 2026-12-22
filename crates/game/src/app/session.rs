@@ -39,6 +39,7 @@ pub(crate) mod endrace;
 // under the 1,000-line rule; see `escape.rs`'s own doc for why this pair is
 // the seam.
 mod escape;
+mod family;
 mod foliage;
 mod frame;
 pub(crate) mod frame_timing;
@@ -979,6 +980,8 @@ pub(crate) struct Shell {
     pub(crate) zone_tracks: Vec<(catalogue::Track, String)>,
     /// The title's half of its family (`boot::Shell::half`).
     pub(crate) half: Option<oag_title::cross_play::Half>,
+    /// The family's craft a mixed room adds to [`Self::teams`].
+    pub(crate) family_teams: Vec<menu::Choice>,
     /// The ship variants this install does not ship (`catalogue::Team::absent_variants`).
     pub(crate) absent_ships: Vec<String>,
     /// What the title's `DemoConfig.xml` authors for its attract demo (`session::demo`).
@@ -1251,6 +1254,11 @@ impl Shell {
             demo_config: boot_shell.demo_config.clone(),
             benchmark_presets: boot_shell.benchmark_presets.clone(),
             half: boot_shell.half,
+            family_teams: boot_shell
+                .family_teams
+                .iter()
+                .map(|team| menu::Choice::labelled(&team.id, team.label(&boot_shell.strings)))
+                .collect(),
             absent_ships: boot_shell
                 .teams
                 .iter()

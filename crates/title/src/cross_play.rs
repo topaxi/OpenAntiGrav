@@ -88,7 +88,9 @@ impl Half {
         self.play
     }
 
-    fn race(&self) -> &'static crate::RaceDefaults {
+    /// The race this title runs in a mixed room: the family's craft, circuits and laws.
+    #[must_use]
+    pub fn race(&self) -> &'static crate::RaceDefaults {
         self.play.rules.unwrap_or(self.title).race
     }
 

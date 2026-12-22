@@ -183,11 +183,12 @@ impl Session {
             });
             return;
         }
+        let (team, livery) = self.lan_craft(&to.advert.title);
         let pending = Box::new(
             Pending::new(
                 Box::new(connected.link),
                 &self.lan_name(),
-                self.lan_pick(),
+                self.lan_pick(&team, &livery),
                 "",
                 self.net_bot,
                 &to.addr.to_string(),

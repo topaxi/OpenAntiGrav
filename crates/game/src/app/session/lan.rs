@@ -167,6 +167,7 @@ impl Session {
             step: Step::Settings,
         });
         self.resupply_race_modes();
+        self.resupply_teams();
     }
 
     /// Whether the RACE page is HOST GAME's settings step, whose launch opens the lobby
@@ -206,6 +207,7 @@ impl Session {
         {
             self.lan = None;
             self.resupply_race_modes();
+            self.resupply_teams();
         }
     }
 
@@ -325,10 +327,11 @@ impl Session {
             oag_net::wt::hex(&hosted.hash()),
             if hosted.announcing() { "on" } else { "off" }
         );
+        let (team, livery) = self.lan_craft("");
         let own = Pending::new(
             Box::new(own_link),
             &name,
-            self.lan_pick(),
+            self.lan_pick(&team, &livery),
             "",
             self.net_bot,
             "this machine",
@@ -357,20 +360,6 @@ impl Session {
         if !self.open_ship_picker() {
             // A title with no Ship Select: the settings' team stands.
             self.launch_from_settings();
-        }
-    }
-
-    /// The ship and skin this machine's hello asks for.
-    pub(super) fn lan_pick(&self) -> oag_net::wire::Pick<'_> {
-        oag_net::wire::Pick {
-            team: &self.lan_team,
-            livery: &self.lan_livery,
-            title: self.shell.as_ref().map_or("", |shell| shell.title.name),
-            family: self
-                .shell
-                .as_ref()
-                .and_then(|shell| shell.half)
-                .map_or("", |half| half.play().family),
         }
     }
 
@@ -633,9 +622,11 @@ impl Session {
             crate::lan_list::unrunnable(&facts.here(), &host.advert, strings)
         });
         // The joiner's own pick is judged here, where it is known.
-        let lack = self.lan_facts.as_ref().and_then(|facts| {
-            crate::lan_list::lack_of(&facts.here(), &host.advert, &self.lan_team)
-        });
+        let (team, _) = self.lan_craft(&host.advert.title);
+        let lack = self
+            .lan_facts
+            .as_ref()
+            .and_then(|facts| crate::lan_list::lack_of(&facts.here(), &host.advert, &team));
         if unrunnable.is_some()
             || lack.is_some()
             || (state != oag_net::discovery::Compat::Joinable && !fetchable)
