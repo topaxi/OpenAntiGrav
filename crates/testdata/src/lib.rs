@@ -31,6 +31,7 @@
 
 pub mod exec;
 pub mod scratch;
+pub mod stack;
 
 use std::path::{Path, PathBuf};
 

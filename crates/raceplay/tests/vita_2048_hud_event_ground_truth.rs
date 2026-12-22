@@ -84,7 +84,10 @@ fn frame_of(race: &oag_raceplay::Race, hud: &oag_hud::Assets) -> (Vec<String>, b
 #[ignore = "needs the extracted package under data/extracted/vita/"]
 fn a_campaign_event_draws_xp_and_no_objective() {
     let Some(source) = source() else { return };
-    let loaded = oag_raceplay::load_event(&options(&source), "2048 - Event 1").expect("it loads");
+    // Also holds the event load inside its stack budget (`oag_testdata::stack`).
+    let loaded = oag_testdata::stack::within_load_stack_budget(|| {
+        oag_raceplay::load_event(&options(&source), "2048 - Event 1").expect("it loads")
+    });
     assert!(loaded.campaign_2048_event.is_some());
     assert!(loaded.view.campaign_event);
     let progress = loaded
