@@ -935,7 +935,42 @@ fn the_intermediates_are_allocated_at_the_ceiling_and_the_cost_is_reportable() {
     );
 }
 
+/// Above 100% two render texels of one presentation texel can both ask for a lock. The first of
+/// them is the stronger here, so a store from each, which leaves whichever ran last, reads back
+/// weaker than the strongest (`docs/rendering/fsr3.md`, "The lock scatter above 100%").
+fn two_locks_on_one_presentation_texel_keep_the_strongest(formats: Formats) {
+    const RENDER: (u32, u32) = (8, 8);
+    const UPSCALE: (u32, u32) = (4, 4);
+    let mut colour = [[0.05f32; 3]; 64];
+    // Render texels (2, 2) and (3, 3) both land on presentation texel (1, 1). Only (2, 2) has
+    // the black texel in its 3x3, which makes it the stronger lock.
+    colour[2 * 8 + 2] = [1.0; 3];
+    colour[3 * 8 + 3] = [0.98; 3];
+    colour[8 + 1] = [0.0; 3];
+    let depth = [0.5f32; 64];
+    let Some(scene) = Scene::run_sized(
+        formats,
+        (RENDER, UPSCALE),
+        &[readback::Input {
+            depth: &depth,
+            colour: &colour,
+        }],
+        false,
+        [0.0, 0.0],
+        |_| true,
+    ) else {
+        return;
+    };
+    let locks = scene.read_unorm(&scene.fsr3.targets().expect("targets").new_locks.texture);
+    let lock = locks[4 + 1];
+    assert_eq!(
+        lock, 1.0,
+        "the lock at (1, 1) is not the strongest of its texels"
+    );
+}
+
 on_both_formats! {
+    two_locks_on_one_presentation_texel_keep_the_strongest,
     a_jittered_still_scene_converges_on_a_history_it_trusts,
     the_farthest_depth_is_the_centre_s_own_and_never_a_neighbourhood_maximum,
     the_luma_pyramid_reduces_the_farthest_depth_by_a_plain_box_average,

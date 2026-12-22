@@ -132,8 +132,21 @@ impl Scene {
         velocity: [f32; 2],
         reset: impl Fn(usize) -> bool,
     ) -> Option<Self> {
+        let sizes = (render, (render.0 * 2, render.1 * 2));
+        Self::run_sized(formats, sizes, frames, jittered, velocity, reset)
+    }
+
+    /// [`Scene::run_moving`] at a presentation extent of the caller's, `(render, upscale)`: a
+    /// render extent above the presentation one is a render scale above 100.
+    pub(super) fn run_sized(
+        formats: Formats,
+        (render, upscale): ((u32, u32), (u32, u32)),
+        frames: &[Input<'_>],
+        jittered: bool,
+        velocity: [f32; 2],
+        reset: impl Fn(usize) -> bool,
+    ) -> Option<Self> {
         let texels = (render.0 * render.1) as usize;
-        let upscale = (render.0 * 2, render.1 * 2);
 
         let instance = wgpu::Instance::default();
         let adapter = oag_gpu::test_adapter::request(&instance)?;
