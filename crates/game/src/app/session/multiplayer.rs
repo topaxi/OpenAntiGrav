@@ -106,6 +106,10 @@ impl Session {
         } else {
             ModeFlow::Local(people)
         };
+        let network = !matches!(flow, ModeFlow::Local(_));
+        let off = shell.strings.get("FE_OFF").unwrap_or("OFF").to_uppercase();
+        let races =
+            crate::rules_row::tournament_races(shell.title, self.race_mode(), network, &off);
         let modes = mode_choices(
             &shell.modes,
             flow,
@@ -117,6 +121,9 @@ impl Session {
             stage
                 .menu
                 .supply(oag_ui::menu::ValueSource::RaceModes, &modes);
+            stage
+                .menu
+                .supply(oag_ui::menu::ValueSource::TournamentRaces, &races);
         }
     }
 

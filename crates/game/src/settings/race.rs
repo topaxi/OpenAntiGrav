@@ -110,6 +110,10 @@ pub struct Race {
     /// Eliminator; see [`Self::eliminator_rules`].
     #[serde(default)]
     pub eliminator_rules: String,
+    /// How many races a network Single Race runs as a Tournament; `1`, or empty for
+    /// "untouched", is a single race.
+    #[serde(default)]
+    pub tournament_races: String,
     /// The `WEAPONS` row's pick, as the disc's own `Weapons` list spells it
     /// (`"On"` or `"Off"`), or empty for "untouched", which is the list's
     /// authored default (`On`). Read only in a single race, the one mode whose
@@ -170,6 +174,7 @@ impl Default for Race {
             score_target: String::new(),
             zone_target: String::new(),
             eliminator_rules: String::new(),
+            tournament_races: String::new(),
             weapons: String::new(),
             window_seats: String::new(),
             window_monitors: Vec::new(),
@@ -235,9 +240,25 @@ impl Race {
         &mut self,
         room: &oag_net::wire::online::RoomSettings,
     ) -> Vec<(&'static str, String)> {
-        let mode = oag_race::Mode::from_name(&room.mode);
+        let mode = oag_net::series::mode(&room.mode);
+        let tournament = mode == Some(oag_race::Mode::Tournament);
+        // A Tournament is the MODE row's Single Race with the TOURNAMENT row's count.
+        let (shown, mode) = if tournament {
+            (
+                oag_race::Mode::SingleRace.name().to_string(),
+                Some(oag_race::Mode::SingleRace),
+            )
+        } else {
+            (room.mode.clone(), mode)
+        };
+        let races = if tournament { room.legs.len() + 1 } else { 1 };
         let mut rows = vec![
-            ("race.mode", room.mode.clone(), &mut self.mode),
+            ("race.mode", shown, &mut self.mode),
+            (
+                "race.tournament_races",
+                races.to_string(),
+                &mut self.tournament_races,
+            ),
             ("race.class", room.class.clone(), &mut self.class),
         ];
         if mode == Some(oag_race::Mode::SingleRace) {

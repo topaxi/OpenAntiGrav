@@ -408,7 +408,7 @@ pub fn fill_room(
 /// Omega's `MP Select` has each of them (`docs/networking/online-lobby.md`, part 1).
 #[must_use]
 pub fn setting_rows(settings: &RoomSettings, strings: &StringTable) -> Vec<(Setting, String)> {
-    let mode = oag_race::Mode::from_name(&settings.mode);
+    let mode = oag_net::series::mode(&settings.mode);
     let on_off = |on: bool| {
         if on {
             strings
@@ -430,8 +430,11 @@ pub fn setting_rows(settings: &RoomSettings, strings: &StringTable) -> Vec<(Sett
             },
         ));
     }
-    // Only a Single Race has the choice (`oag_net::race::room_weapons`).
-    if mode == Some(oag_race::Mode::SingleRace) {
+    // Only a Single Race, or a Tournament of them, has the choice (`oag_net::race::room_weapons`).
+    if matches!(
+        mode,
+        Some(oag_race::Mode::SingleRace | oag_race::Mode::Tournament)
+    ) {
         rows.push((Setting::Weapons, on_off(settings.weapons)));
     }
     rows.push((Setting::BarrelRolls, on_off(!settings.no_barrel_rolls)));
@@ -485,6 +488,20 @@ const ZONE_TARGET_STEP: u8 = 5;
 
 /// Omega's default zone target (`NitroTarget`'s `default="30"`).
 pub const DEFAULT_ZONE_TARGET: u8 = 30;
+
+/// The circuits after `first` of a Tournament of `races`: those that follow it in `tracks`,
+/// the title's own list order, round again past the end. None for a single race or a `first`
+/// the list does not hold. Chosen (`docs/networking/tournament.md`, "The room form").
+#[must_use]
+pub fn tournament_legs(tracks: &[String], first: &str, races: &str) -> Vec<String> {
+    let races: usize = races.parse().unwrap_or(1);
+    let Some(at) = tracks.iter().position(|track| track == first) else {
+        return Vec::new();
+    };
+    (1..races.min(oag_net::series::MAX_LEGS))
+        .map(|leg| tracks[(at + leg) % tracks.len()].clone())
+        .collect()
+}
 
 /// A room's circuit, class and mode on one line.
 #[must_use]

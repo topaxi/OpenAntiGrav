@@ -449,6 +449,8 @@ pub enum ValueSource {
     /// (`oag_game::rules_row`). Empty outside an Eliminator and on a title that plays one: the
     /// row is then left out, not drawn dead.
     EliminatorRules,
+    /// The races of a network Tournament; see `oag_game::rules_row`.
+    TournamentRaces,
     /// The two states of the race box's `WEAPONS` row, off the disc's own
     /// `Weapons` list: stored as its `On`/`Off`, shown as its `FE_ON`/`FE_OFF`
     /// strings (`oag_game::boot::RaceSetup::weapon_choices`). Empty only if the
@@ -488,6 +490,7 @@ impl ValueSource {
             Self::MusicSources
                 | Self::RaceVariant
                 | Self::EliminatorRules
+                | Self::TournamentRaces
                 | Self::KillTargets
                 | Self::ScoreTargets
                 | Self::ZoneTargets
@@ -530,6 +533,7 @@ impl ValueSource {
             Self::ScoreTargets => "score_targets",
             Self::ZoneTargets => "zone_targets",
             Self::EliminatorRules => "eliminator_rules",
+            Self::TournamentRaces => "tournament_races",
             Self::Weapons => "weapons",
             Self::Mods => "mods",
             Self::ModSwitch => "mod_switch",
@@ -574,6 +578,7 @@ impl ValueSource {
             "score_targets" => Some(Self::ScoreTargets),
             "zone_targets" => Some(Self::ZoneTargets),
             "eliminator_rules" => Some(Self::EliminatorRules),
+            "tournament_races" => Some(Self::TournamentRaces),
             "weapons" => Some(Self::Weapons),
             "mods" => Some(Self::Mods),
             "mod_switch" => Some(Self::ModSwitch),

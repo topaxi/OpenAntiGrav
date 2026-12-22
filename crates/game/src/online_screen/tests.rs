@@ -718,3 +718,30 @@ fn another_titles_room_is_judged_by_the_familys_circuit_and_craft() {
 fn by_slug(slug: &str) -> &'static oag_title::Title {
     oag_source::title::by_slug(slug).expect(slug)
 }
+
+#[test]
+fn a_tournaments_later_circuits_follow_the_first_round_the_list() {
+    let tracks: Vec<String> = ["a", "b", "c"].map(String::from).to_vec();
+    assert_eq!(super::tournament_legs(&tracks, "c", "3"), ["a", "b"]);
+    assert_eq!(super::tournament_legs(&tracks, "a", "8").len(), 7);
+    for (first, races) in [("a", "1"), ("a", ""), ("nowhere", "4")] {
+        assert!(super::tournament_legs(&tracks, first, races).is_empty());
+    }
+}
+
+#[test]
+fn the_tournament_row_is_a_network_single_race_on_a_title_that_runs_one() {
+    let hd = oag_hd::TITLE;
+    let mode = oag_race::Mode::SingleRace;
+    let values: Vec<String> = crate::rules_row::tournament_races(hd, mode, true, "OFF")
+        .into_iter()
+        .map(|choice| choice.value)
+        .collect();
+    assert_eq!(values, ["1", "2", "3", "4", "5", "6", "7", "8"]);
+    let none = |title, mode, network| {
+        crate::rules_row::tournament_races(title, mode, network, "OFF").is_empty()
+    };
+    assert!(none(hd, mode, false));
+    assert!(none(hd, oag_race::Mode::Zone, true));
+    assert!(none(oag_pulse::TITLE, mode, true));
+}

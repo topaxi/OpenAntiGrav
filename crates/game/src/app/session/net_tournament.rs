@@ -13,6 +13,29 @@ use crate::app::stage::Stage;
 const NEXT_LEG_AFTER: Duration = Duration::from_secs(40);
 
 impl Session {
+    /// The circuits after `track` of the Tournament the RACE page holds: none unless the race
+    /// is a Single Race (`single`) on a title with a network Tournament and the TOURNAMENT row
+    /// asks for more than one.
+    pub(super) fn tournament_legs(&self, single: bool, track: &str) -> Vec<String> {
+        let Some(shell) = self.shell.as_ref() else {
+            return Vec::new();
+        };
+        if !single || !shell.title.network_tournament {
+            return Vec::new();
+        }
+        let tracks: Vec<String> = shell
+            .tracks
+            .iter()
+            .map(|(track, _)| track.entry_name().to_string())
+            .collect();
+        let first = if track.is_empty() {
+            tracks.first().map_or("", String::as_str)
+        } else {
+            track
+        };
+        crate::online_screen::tournament_legs(&tracks, first, &self.settings.race.tournament_races)
+    }
+
     /// Whether the race on screen is a network Tournament's leg with another to come.
     pub(super) fn net_has_next_leg(&self) -> bool {
         self.net

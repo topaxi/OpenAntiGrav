@@ -24,6 +24,27 @@ pub fn choices(title: &oag_title::Title, mode: oag_race::Mode) -> Vec<Choice> {
     ]
 }
 
+/// The `TOURNAMENT` row's values: `OFF`, then each count of races a network Tournament can run,
+/// on a Single Race set up for other people (`network`) on a title that runs one; else none.
+#[must_use]
+pub fn tournament_races(
+    title: &oag_title::Title,
+    mode: oag_race::Mode,
+    network: bool,
+    off: &str,
+) -> Vec<Choice> {
+    if !network || !title.network_tournament || mode != oag_race::Mode::SingleRace {
+        return Vec::new();
+    }
+    let most = oag_net::series::MAX_LEGS;
+    std::iter::once(Choice::labelled("1", off))
+        .chain(
+            (oag_net::series::MIN_LEGS..=most)
+                .map(|n| Choice::labelled(n.to_string(), n.to_string())),
+        )
+        .collect()
+}
+
 /// The `KILLS` row's values for a race in `mode` under `rules`: `disc`'s list, or none while FURY
 /// is picked in an Eliminator (the row is then left out: that Eliminator ends on a score).
 #[must_use]

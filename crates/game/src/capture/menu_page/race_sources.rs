@@ -94,6 +94,11 @@ pub(super) fn supply(
         oag_ui::menu::ValueSource::EliminatorRules,
         &crate::rules_row::choices(title, mode),
     );
+    // A still is of no network game, so the row is left out.
+    model.supply(
+        oag_ui::menu::ValueSource::TournamentRaces,
+        &crate::rules_row::tournament_races(title, mode, false, ""),
+    );
     model.supply(
         oag_ui::menu::ValueSource::Weapons,
         &race_setup.weapon_choices(strings),

@@ -170,7 +170,10 @@ pub fn network_mode(mode: oag_race::Mode) -> oag_race::Mode {
 /// Single Race has the choice, every other mode keeps its own rule (ADR-0109).
 #[must_use]
 pub fn room_weapons(mode: oag_race::Mode, pick: bool) -> bool {
-    if mode == oag_race::Mode::SingleRace {
+    if matches!(
+        mode,
+        oag_race::Mode::SingleRace | oag_race::Mode::Tournament
+    ) {
         pick
     } else {
         mode.weapons_enabled()

@@ -430,6 +430,16 @@ string_id = "OAG_RACE_ELIMINATOR_RULES"
 setting = "race.eliminator_rules"
 values_from = "eliminator_rules"
 
+# How many races a LAN host's or online room's Single Race runs as a Tournament, `OFF` for one.
+# Left out unless a network game is being set up on a title with a network Tournament
+# (`ValueSource::TournamentRaces`, `oag_game::rules_row`).
+[[page.entry]]
+kind = "choice"
+label = "TOURNAMENT"
+string_id = "OAG_RACE_TOURNAMENT"
+setting = "race.tournament_races"
+values_from = "tournament_races"
+
 # Speed class, team and track are the three things `race::Options` actually
 # carries, so all three are live rather than decorative.
 #

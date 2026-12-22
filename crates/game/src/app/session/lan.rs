@@ -292,6 +292,13 @@ impl Session {
             );
         }
         let mut params = lan_params(&title, &options, self.scheme, seed());
+        let legs = self.tournament_legs(
+            params.mode == oag_race::Mode::SingleRace.name(),
+            &params.track,
+        );
+        if !legs.is_empty() {
+            params.mode = oag_race::Mode::Tournament.name().to_string();
+        }
         let name = self.lan_name();
         let share::Prepared {
             facts,
@@ -320,7 +327,7 @@ impl Session {
             discovery_port: oag_net::discovery::PORT,
             absent_ships: shell.absent_ships.clone(),
             half: shell.half,
-            legs: Vec::new(),
+            legs,
             share: Some(shelf),
         };
         let shared = config.shared().is_some();
