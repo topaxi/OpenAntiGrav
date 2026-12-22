@@ -339,8 +339,23 @@ impl Session {
         let right_eye = self.right_eye();
         let size = self.framebuffer.extent();
         let inside = (0.0, 0.0, size.0 as f32, size.1 as f32);
-        let scene_target = self.framebuffer.view();
-        let ui_target = self.framebuffer.output();
+        // Handles of their own: a stereo frame's draw also needs the framebuffer.
+        let (scene_view, ui_view) = (
+            self.framebuffer.view().clone(),
+            self.framebuffer.output().clone(),
+        );
+        let (scene_target, ui_target) = (&scene_view, &ui_view);
+        // What the race's scene is resolved with: up here for a stereo frame, which is
+        // resolved eye by eye inside its draw.
+        let presentation = {
+            let render_profile = self.render_profile();
+            upscale::Presentation {
+                reconstruction: render_profile.reconstruction,
+                sharpness: render_profile.upscale_sharpness.stops(),
+                brightness: self.settings.display.brightness,
+                gamma: self.settings.display.gamma,
+            }
+        };
         // Whether this frame has anything for the upscaler to carry. Read
         // before the match, which borrows `self.stack` mutably.
         //
@@ -352,6 +367,8 @@ impl Session {
         // does not apply: the menus over a parked race are a stage *with* one.
         let has_scene = matches!(self.stack.top(), Stage::Race(_))
             || (self.stack.menus().is_some() && self.stack.paused_race().is_some());
+        // Whether the race draw has resolved both eyes itself.
+        let mut eyes_resolved = false;
         // Claim a timestamp pair for the scene pass, on the frames that have
         // one. Here rather than inside the match for the same reason
         // `pvs_culling` is read here: the match borrows `self.stack`. Paired
@@ -535,7 +552,10 @@ impl Session {
                             }),
                             ..Default::default()
                         },
-                        right_eye.as_ref(),
+                        right_eye.as_ref().map(|view| crate::stereo::RightEye {
+                            view,
+                            resolve: None,
+                        }),
                     )
                 });
                 (
@@ -611,6 +631,17 @@ impl Session {
                     (render_profile.reflection_resolution.is_auto() && reflection_drawn)
                         .then_some(reflection_step),
                 );
+                // FSR 3 per eye: it needs each eye's depth and velocity before the next
+                // eye draws over them.
+                let mut eye_resolve = (right_eye.is_some()
+                    && self.gpu.temporal
+                    && presentation.reconstruction.is_temporal())
+                .then_some(crate::stereo::EyeResolve {
+                    framebuffer: &mut self.framebuffer,
+                    rect,
+                    presentation,
+                    done: false,
+                });
                 let stats = stage.render(
                     oag_raceplay::Encoding {
                         gpu: oag_raceplay::Gpu {
@@ -672,8 +703,12 @@ impl Session {
                         }),
                         ..Default::default()
                     },
-                    right_eye.as_ref(),
+                    right_eye.as_ref().map(|view| crate::stereo::RightEye {
+                        view,
+                        resolve: eye_resolve.as_mut(),
+                    }),
                 );
+                eyes_resolved = eye_resolve.is_some_and(|resolve| resolve.done);
                 if let Some(start) = start {
                     debug!("first race frame: encoded in {:?}", start.elapsed());
                 }
@@ -792,15 +827,6 @@ impl Session {
         // grades.
         let mut upscale_encoded = false;
         if has_scene {
-            let presentation = {
-                let render_profile = self.render_profile();
-                upscale::Presentation {
-                    reconstruction: render_profile.reconstruction,
-                    sharpness: render_profile.upscale_sharpness.stops(),
-                    brightness: self.settings.display.brightness,
-                    gamma: self.settings.display.gamma,
-                }
-            };
             // **Only a race answers, and only on an adapter that can run it.**
             // Every other stage has no scene to reconstruct from (ADR-0038) and
             // hands `None`, which falls the fallback ladder one rung exactly as
@@ -839,8 +865,9 @@ impl Session {
                 );
             }
 
-            if right_eye.is_some() {
-                // Each eye alone: no filter sees both, and nothing temporal runs.
+            if eyes_resolved {
+            } else if right_eye.is_some() {
+                // Each eye alone: no filter sees both.
                 self.framebuffer.resolve_eyes(
                     &self.gpu.device,
                     &self.gpu.queue,

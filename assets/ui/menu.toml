@@ -1355,11 +1355,6 @@ warn_when = [
     # ceiling with a 50 % minimum the controller drops the extent below the
     # presentation rectangle and FSR 1 magnifies - so warning here would be
     # telling a player a working setting is dead.
-    # Stereo runs no temporal pass (`docs/rendering/stereo.md`, "Wired").
-    { message = "3D DRAWS THIS AS FSR 1", all = [
-        { setting = "graphics.reconstruction", value = "fsr3" },
-        { setting = "stereo.mode", value = "on" },
-    ] },
     { message = "NO EFFECT AT RENDER SCALE 100 OR ABOVE", all = [
         { setting = "graphics.reconstruction", value = "fsr1" },
         { setting = "graphics.render_scale", values = ["100", "125", "150", "200"] },

@@ -3,6 +3,7 @@
 //! work (the shadow maps, the scenery clocks, the advert cards) runs once however many windows
 //! draw.
 
+use super::craft_cull::target;
 use super::scene_build::{bare_scene, test_gpu};
 use super::*;
 use oag_display::display::{Fov, Shadows};
@@ -144,26 +145,6 @@ fn four_windows() -> Vec<WindowViews> {
             cut: Default::default(),
         })
         .collect()
-}
-
-fn target(device: &wgpu::Device) -> wgpu::TextureView {
-    device
-        .create_texture(&wgpu::TextureDescriptor {
-            label: Some("windowed test target"),
-            size: wgpu::Extent3d {
-                width: 64,
-                height: 64,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba8Unorm,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        })
-        .create_view(&Default::default())
 }
 
 /// Window `window` of `race` drawn into `target` and submitted, the way a window's frame loop

@@ -160,6 +160,14 @@ pub struct Framebuffer {
     /// history and intermediates of its own; built the first frame a split resolves that seat,
     /// dropped by the first frame that resolves a whole picture (`views.rs`).
     fsr3_views: Vec<Option<fsr3::Fsr3>>,
+    /// The right stereo eye's chain, [`Self::fsr3`] being the first eye's (`eyes.rs`). Dropped
+    /// by the first mono temporal frame.
+    right_fsr3: Option<Result<fsr3::Fsr3>>,
+    /// Whether the last temporal resolve was of stereo eyes, so a change of either kind
+    /// forgets the history.
+    temporal_eyes: bool,
+    /// The stereo eye being resolved (`true` the right), set by [`Self::resolve_as_eye`].
+    eye: Option<bool>,
     /// What FSR 3.1's intermediates cost, last time it was reported.
     ///
     /// **Held only so the line is printed once per allocation** rather than
@@ -319,6 +327,9 @@ impl Framebuffer {
             smaa: None,
             fsr3: None,
             fsr3_views: Vec::new(),
+            right_fsr3: None,
+            temporal_eyes: false,
+            eye: None,
             fsr3_sizes: None,
             allocation: size,
             // The whole target to begin with, which is what keeps every caller
@@ -432,9 +443,26 @@ impl Framebuffer {
         encoder: &mut wgpu::CommandEncoder,
         rect: (f32, f32, f32, f32),
         presentation: &Presentation,
-        temporal: Option<Temporal<'_>>,
+        mut temporal: Option<Temporal<'_>>,
         upscale_timestamps: Option<fsr3::ChainTimestamps<'_>>,
     ) -> bool {
+        if let Some(temporal) = temporal.as_mut() {
+            // A change between mono and stereo forgets what the history holds.
+            let reset = match self.eye {
+                None => {
+                    self.right_fsr3 = None;
+                    std::mem::take(&mut self.temporal_eyes)
+                }
+                Some(right) => {
+                    let entering = !self.temporal_eyes;
+                    self.temporal_eyes |= right;
+                    entering
+                }
+            };
+            for frame in &mut temporal.frames {
+                frame.reset |= reset;
+            }
+        }
         if oag_gpu::skip::skipped("resolve") {
             return false;
         }
@@ -505,6 +533,14 @@ impl Framebuffer {
         // way in would have claimed that frame as measured.
         let mut upscale_encoded = false;
         let temporally_resolved = temporal.and_then(|(depth, velocity, sample_count, frame)| {
+            // The right eye's chain is in the first eye's place (`eyes.rs`), so its sibling
+            // shares the passes of the one that is put by.
+            if self.eye == Some(true)
+                && self.fsr3.is_none()
+                && let Some(Ok(main)) = &self.right_fsr3
+            {
+                self.fsr3 = Some(Ok(main.sibling(device)));
+            }
             let fsr = self.fsr3.get_or_insert_with(|| fsr3::Fsr3::new(device));
             let fsr = match fsr {
                 Ok(fsr) => fsr,

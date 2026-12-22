@@ -587,6 +587,27 @@ history and intermediates per seat), reading its inputs at the view's corner thr
 `Dispatch::input_offset`, which lives in the constants block's padding and is zero for a whole
 picture. See [split-screen.md](split-screen.md), "Per-view FSR 3".
 
+## Stereo 3D: a chain per eye (2026-12-22)
+
+A stereo frame is two pictures of one race, drawn one after the other into the
+same depth and velocity. Each eye has a history of its own, so each has a chain
+of its own: the left eye's is the picture's, the right's a `Fsr3::sibling`
+(`Framebuffer::resolve_as_eye`). Each resolves in the command buffer of its own
+draw, before the next eye draws. [stereo.md](stereo.md), "Wired", has the rest.
+
+**Memory.** Two chains, each at the eye's output size. With the narrow `f16`
+formats, both eyes together:
+
+| Eye output | Render scale 100 | Render scale 67 |
+| --- | --- | --- |
+| 1280x720 (frame-packed eye) | 128.5 MiB | 81.8 MiB |
+| 1920x1080 | 289.0 MiB | 184.1 MiB |
+| 3840x2160 | 1156.2 MiB | 736.8 MiB |
+
+(`Targets::sizes`, `resources.rs`; without the narrow formats about 1.7 times as
+much.) The right chain is dropped by the first mono frame after 3D is switched
+off; the right eye's scene and presentation targets stay.
+
 ## The fallback ladder
 
 ADR-0012's requirement is that a missing capability **degrade, never fail to

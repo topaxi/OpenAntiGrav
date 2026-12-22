@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd, omega]
 updated: 2026-12-22
-summary: "HD, Pulse and Pure play in 3D (side-by-side, top-bottom, frame-packed, anaglyph); next per-eye temporal upscaling, then tags at depth"
+summary: "HD, Pulse and Pure play in 3D (side-by-side, top-bottom, frame-packed, anaglyph); FSR 3 per eye landed; next 3D dynamic resolution, then tags at depth"
 size: XL (45)
 difficulty: hard (40)
 ---
@@ -133,12 +133,12 @@ player-set size in inches.
    (`docs/rendering/stereo.md`, "Wired"). HD, then Pulse (PSP and PS2) and Pure
    with a law of ours.
 2. Left open:
-   - **Temporal upscaling per eye.** Stereo resolves spatially, so `fsr3` draws
-     as FSR 1: it needs a second history and its resolve inside
-     `render_stereo`'s per-eye hook (`after_eye`), before the right eye
-     overwrites depth and velocity. Half a day.
    - **Dynamic resolution holds its scale** in stereo (the frame is not timed,
-     as for a split); timing both eyes is open.
+     as for a split). Timing both eyes: the eyes' FSR 3 runs through
+     `Framebuffer::resolve_as_eye`, whose callers pass no timestamps. With `fsr3` the
+     controller already reads no cost when nothing is timed.
+   - **An eye at `3D Power` 0 differs from mono** by a low-frequency glow
+     (FSR 1 and FSR 3 alike; read, cause not).
    - **The Fury backdrop's right-eye trail is not cleared when 3D goes off** (read, not
      seen): on again, it starts from old frames for a moment. Reseed it from the left's
      (`render/backdrop/stereo.rs`, `right_eye_history_is_stale`).
