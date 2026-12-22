@@ -8,6 +8,8 @@ const SOURCE: &str = "data/extracted/vita/PCSF00007";
 const SPEECH: &str = r"Data\audio\sound\speech.bnk";
 const SPEECH_ZONE: &str = r"Data\audio\DLC1\speech_zone.bnk";
 const SPEECH_ELIM: &str = r"Data\audio\DLC1\speech_elim.bnk";
+const SPEECH_DET: &str = r"Data\audio\DLC1\speech_det.bnk";
+const SPEECH_ZBATTLE: &str = r"Data\audio\DLC1\speech_zbattle.bnk";
 const RESULTS: &str = r"Data\audio\sound\speech_results.bnk";
 const WEAPONS: &str = r"Data\audio\sound\weapons.bnk";
 const WEAPONS_DET: &str = r"Data\audio\DLC1\weapons_det.bnk";
@@ -160,6 +162,39 @@ const UNPLAYED: [Cue; 10] = [
     Cue::WeaponPadDefensive,
 ];
 
+/// The voices and the last end, in seconds, of one post of `cue`.
+fn posted(loaded: &oag_raceplay::Loaded, cue: Cue, player: bool) -> (usize, f64) {
+    let mut rng = oag_core::rng::Rng::new(1);
+    let voices = loaded
+        .view
+        .sounds
+        .voices_for(cue, player, &mut rng)
+        .unwrap_or_else(|| panic!("{cue:?} did not load"));
+    let end = voices
+        .iter()
+        .map(|voice| f64::from(voice.delay) + f64::from(voice.sound.seconds()))
+        .fold(0.0, f64::max);
+    (voices.len(), end)
+}
+
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn a_campaign_turbo_is_hds_short_one_and_a_native_one_is_not() {
+    let Some(campaign) = load(oag_race::Mode::SingleRace, Some("HD")) else {
+        return;
+    };
+    let Some(native) = load(oag_race::Mode::SingleRace, None) else {
+        return;
+    };
+    let (player, end) = posted(&campaign, Cue::Turbo, true);
+    assert_eq!(player, 6);
+    assert!((2.0..2.4).contains(&end), "{end}");
+    assert_eq!(posted(&campaign, Cue::Turbo, false).0, 3);
+    let (own, own_end) = posted(&native, Cue::Turbo, true);
+    assert_eq!(own, 2);
+    assert!(own_end > 4.0, "{own_end}");
+}
+
 /// Every HD engine layer resolves, the air brake and the magstrip come from the ship bank.
 #[track_caller]
 fn check_ship(loaded: &oag_raceplay::Loaded, bank: &str) {
@@ -266,10 +301,19 @@ fn campaign_combat_races_take_their_modes_banks() {
         return;
     };
     check(&detonator, &shared_weapons(WEAPONS_DET)[..3]);
+    check(&detonator, &announcer(SPEECH_DET, "SESS_COMPLETE"));
+    check(
+        &detonator,
+        &[
+            (Cue::EmpReady, SPEECH_DET, "EMPREADY"),
+            (Cue::EmpFull, SPEECH_DET, "EMPFULL"),
+        ],
+    );
     let Some(battle) = load(oag_race::Mode::ZoneBattle, Some("Fury")) else {
         return;
     };
     check(&battle, &shared_weapons(WEAPONS_NITRO)[..3]);
+    check(&battle, &announcer(SPEECH_ZBATTLE, "SESS_COMPLETE"));
 }
 
 #[test]

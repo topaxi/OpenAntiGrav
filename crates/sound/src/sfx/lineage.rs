@@ -84,6 +84,15 @@ impl Banks {
             _ => sounds.banks.ship,
         };
         self.load_named_reading(archives, ship, reading, &[named(Cue::Magstrip)]);
+        // The Detonator's threshold lines go to its own speech bank (`FUN_8117e9c2`).
+        if mode == LineageMode::Detonator {
+            self.load_named_reading(
+                archives,
+                speech,
+                reading,
+                &[named(Cue::EmpReady), named(Cue::EmpFull)],
+            );
+        }
         // The Zone family posts its speed pad out of the ship bank (`0x8127296a`).
         if mode == LineageMode::Zone {
             self.forget(Cue::SpeedupPad);

@@ -21,7 +21,6 @@ Each row and its read recipe is in that page's "Open" list:
   (`0x8111bb6c`) and the speed lap's `*_med_shrt` (`0x811c2ad6`).
 - The Zone class lines and the Zone wave and pulse of a lineage race.
 - `MINEEXPL`: our reader does not run opcodes `0x1b`/`0x05` of its list.
-- `EMPREADY`/`EMPFULL` in `speech_det.bnk`.
 - **Omega** posts the same race lines; conditions unread
   ([race-voices.md](../../docs/ghidra/functions/vita-2048-eu-v104/race-voices.md), "Omega").
 - **The roll's Turbo**, reported 2026-12-18 as too long. A campaign race now plays HD's `TURBO`

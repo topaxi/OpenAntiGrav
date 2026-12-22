@@ -24,9 +24,10 @@ that tests it takes the null arm (85, static; not read live).
 | Zone family | **`Ship_NGP_Zone.bnk`** | `weapons.bnk` | `DLC1/speech_zone.bnk` |
 | any other | `ShipHD.bnk` | `weapons.bnk` | `speech.bnk` |
 
-`speech_results.bnk` is loaded once for every race (`0x81262c5a`). Every one of these banks names its cues
-by hash; the `DLC1` ones and `speech_PreRaceChatter.bnk` are block version 4, so the version number does
-not say so (`sblk::Bank::table_hashed`). A spelled read finds nothing in them.
+`speech_results.bnk` is loaded once for every race (`0x81262c5a`). The `DLC1` banks and
+`speech_PreRaceChatter.bnk` are block version 4, so the version number does not say how the names are
+stored: `speech_det.bnk` spells them, the others of this table hash them (`sblk::Bank::table_hashed`), and
+a spelled read of a hashed one finds nothing.
 
 ## Announcer
 
@@ -42,6 +43,7 @@ not say so (`sblk::Bank::table_hashed`). A spelled read finds nothing in them.
 | `Engaging` | `autopilot_eng` (`0x811ca19c`) | speech slot | 80 | wired |
 | `Disengaging` | `disengaging`, gated on `GameMode_IsHdLineage` (`0x8120ed3e`) | speech slot | 80 | wired |
 | `ContElim` | `cont_elim`, gated on lineage (`Hud_UpdateMessages`, `0x81150730`) | speech slot | 75 | wired |
+| `EmpReady`, `EmpFull` | `EMPREADY`, `EMPFULL` (`FUN_8117e9c2`) | `DLC1/speech_det.bnk` | 80 | wired |
 | Zone ladder | `zone_5` to `zone_100` off the table at `0x8151f980`, posted one zone late (`0x81186862`) | `DLC1/speech_zone.bnk` | 80 | wired |
 | Zone class line | `MR_*` off the same table, at zones 1, 2, 3, 5, 7, 12, 16, 20, 27, 35, 42, 50, 60, 75 | `DLC1/speech_zone.bnk` | 70 | open: the port's stage edge is 2048's |
 
@@ -91,8 +93,6 @@ HD teams found none of its cues there, so those craft had **no engine sound**. A
 - The Zone class lines, and `ZONE_Wave`/`ZONE_Pulse` in a lineage Zone race (kept as 2048's).
 - `MINEEXPL`: cue of `weapons.bnk` whose list runs only opcodes `0x1b` and `0x05`, which the reader does
   not play, so a mine's blast stays silent (as it was).
-- `EMPREADY`/`EMPFULL`: the names in `speech_det.bnk` were not matched; recipe: hash census of that bank
-  against the strings `FUN_8117e2ca` posts.
 
 ## Omega
 
