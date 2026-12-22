@@ -120,6 +120,7 @@ const TITLE: &Title = &Title {
         launch_hover: None,
         hover_rig: None,
         zone_hover_rig: None,
+        later_collider_wins_tie: oag_title::pre_race::Sourced::chosen(false),
         zone_handling: None,
         craft_laws: None,
         hull_shake: None,

@@ -249,6 +249,18 @@ condition in the caller. This is
 that page for what this settles about the hover probe's escape gate.
 Confidence **90**.
 
+### Equal distances
+
+Read 2026-12-22 (`magstrip-tie` lane), static. `Collision_RaycastMesh` accepts a hit only when it
+is strictly nearer than the best so far, and `Collision_RaycastWorld` walks the broadphase list
+forwards. `Sap_QueryAabb` emits ids **ascending**, so of two colliders hit at one distance the
+**first added** is reported. Inside one mesh the list is walked backwards, so the **highest**
+triangle is. Confidence 84. HD emits descending, and both answers flip
+([its page](../ps3-hdfury-eu/collision.md)).
+
+This engine reports the first collider on Pulse, as here, but the **lowest** triangle inside one
+mesh on every title. On a shared edge that can pick the other triangle's normal. Found, not wired.
+
 ## Contact generation
 
 Read end to end this pass. The one-paragraph summary that used to stand here
