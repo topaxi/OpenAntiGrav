@@ -1,5 +1,5 @@
 ---
-status: needs-re
+status: re-first
 titles: [2048]
 updated: 2026-12-22
 summary: "2048: the rest of an HD-lineage race's sounds, medal lines, and the roll's Turbo report"
