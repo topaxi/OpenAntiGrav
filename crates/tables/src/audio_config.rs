@@ -169,6 +169,7 @@ mod tests {
   <EmitterRadius name="ShipEngine">
     <Stereo min="25.0" max="150.0" />
   </EmitterRadius>
+  <EmitterRadius name="Turbo"></EmitterRadius>
 </EmitterRadii>
 <Gamma><!-- 1.0 = linear --><Global  value="1.5" /><Ship min="1.0" max="1.0" /></Gamma>"#;
         let row = |name: &str, inner, outer| EmitterRadius {
@@ -180,7 +181,8 @@ mod tests {
             emitter_radii(xml),
             [
                 row("RocketFire", 25.0, 300.0),
-                row("GenericMedium", 15.0, 320.0)
+                row("GenericMedium", 15.0, 320.0),
+                row("ShipEngine", 25.0, 150.0)
             ]
         );
         assert_eq!(global_gamma(xml), Some(1.5));
