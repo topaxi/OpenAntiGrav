@@ -141,6 +141,11 @@ pub fn refusal_line(
         (Refusal::NotOffered, None) => strings
             .and_then(|strings| strings.get("OAG_ONLINE_NOT_OFFERED"))
             .map_or(text, str::to_string),
+        (Refusal::LacksContent, None) => Lack::Packs.line_or_english(strings),
+        (Refusal::FamilyOnly, None) => strings
+            .and_then(|strings| strings.get("OAG_LAN_HD_ONLY"))
+            .unwrap_or("HD SHIPS AND CIRCUITS ONLY")
+            .to_string(),
         (Refusal::NoPath, None) => strings
             .and_then(|strings| strings.get("OAG_ONLINE_HOST_NO_ROUTE"))
             .unwrap_or("YOU CAN'T REACH THIS HOST FROM YOUR NETWORK")

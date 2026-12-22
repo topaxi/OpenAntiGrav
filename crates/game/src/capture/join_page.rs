@@ -130,6 +130,8 @@ pub(super) fn capture_online(
     let screen = if still != OnlineStill::List {
         let mut screen = Join::new(Labels::read_online_room(strings), oag_gameplay::MAX_PLAYERS);
         let snapshot = Snapshot {
+            family: String::new(),
+            circuit: String::new(),
             id: 1,
             settings,
             members: (0..people)
@@ -182,6 +184,8 @@ pub(super) fn capture_online(
         let mut screen = Join::new(Labels::read_online_list(strings), 16).as_list();
         let rooms: Vec<RoomInfo> = (0..people)
             .map(|n| RoomInfo {
+                family: String::new(),
+                circuit: String::new(),
                 id: u32::try_from(n).unwrap_or(0) + 1,
                 owner: NAMES[n].into(),
                 settings: settings.clone(),

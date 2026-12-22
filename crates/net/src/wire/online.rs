@@ -45,6 +45,9 @@ pub struct Edition {
     /// The build ([`crate::BUILD_VERSION`]): a different build may simulate differently, and
     /// the lobby refuses it by name at the hello rather than at the race's tick-0 hash.
     pub build: String,
+    /// The cross-play family this machine holds the content of (`oag_title::cross_play`), empty
+    /// for none. A lobby believes it only for a title that names that family.
+    pub family: String,
 }
 
 /// What the owner of a room decides, after Omega's `MP Select` table.
@@ -140,6 +143,10 @@ pub struct Snapshot {
     pub rematch: bool,
     /// The owner's machine runs this room's race, not the server ([`Message::HostRoom`]).
     pub player_hosted: bool,
+    /// The family whose other titles this room takes in, empty for a room of its title alone.
+    pub family: String,
+    /// The family's name for the circuit, empty with [`Self::family`].
+    pub circuit: String,
 }
 
 /// A room as the list shows it.
@@ -163,6 +170,10 @@ pub struct RoomInfo {
     /// The host's race mods the person listing has another version of: they cannot join
     /// either (ADR-0119).
     pub differing: Vec<oag_replay::RaceMod>,
+    /// [`Snapshot::family`].
+    pub family: String,
+    /// [`Snapshot::circuit`].
+    pub circuit: String,
 }
 
 /// What a player who hosts a room's race says of the host: where it listens and who signs for
@@ -256,10 +267,14 @@ pub enum Refusal {
     Closing,
     /// No way to the host's machine was found from this client's network.
     NoPath,
+    /// The room takes another title of the family, and this install lacks its content.
+    LacksContent,
+    /// The room is open to the whole family, which does not race that craft.
+    FamilyOnly,
 }
 
 impl Refusal {
-    const ALL: [Self; 19] = [
+    const ALL: [Self; 21] = [
         Self::Full,
         Self::Started,
         Self::Content,
@@ -279,6 +294,8 @@ impl Refusal {
         Self::NotOffered,
         Self::Closing,
         Self::NoPath,
+        Self::LacksContent,
+        Self::FamilyOnly,
     ];
 
     fn from_byte(byte: u8) -> Result<Self, Malformed> {
@@ -615,6 +632,7 @@ fn put_editions(out: &mut Vec<u8>, list: &[Edition]) {
         put_string(out, &e.platform);
         out.extend_from_slice(&e.content.to_le_bytes());
         put_string(out, &e.build);
+        put_string(out, &e.family);
         crate::race_mods::put(out, &e.mods);
         crate::race_mods::put_installed(out, &e.installed);
         let code = &e.runs_code[..e.runs_code.len().min(crate::race_mods::MAX_MODS)];
@@ -634,6 +652,7 @@ fn take_editions(r: &mut Reader<'_, Le>) -> Result<Vec<Edition>, Malformed> {
                 platform: r.string()?,
                 content: r.u64()?,
                 build: r.string()?,
+                family: r.string()?,
                 mods: crate::race_mods::take(r)?,
                 installed: crate::race_mods::take_installed(r)?,
                 runs_code: take_hashes(r)?,
@@ -860,6 +879,8 @@ impl Message {
                     out.push(u8::from(room.player_hosted));
                     crate::race_mods::put(&mut out, &room.missing);
                     crate::race_mods::put(&mut out, &room.differing);
+                    put_string(&mut out, &room.family);
+                    put_string(&mut out, &room.circuit);
                 }
             }
             Self::Room(room) => {
@@ -878,6 +899,8 @@ impl Message {
                 room.board.put(&mut out);
                 out.push(u8::from(room.rematch));
                 out.push(u8::from(room.player_hosted));
+                put_string(&mut out, &room.family);
+                put_string(&mut out, &room.circuit);
             }
             Self::Left { reason } => {
                 out.push(0x33);
@@ -1021,6 +1044,8 @@ impl Message {
                         player_hosted: r.u8()? != 0,
                         missing: crate::race_mods::take(&mut r)?,
                         differing: crate::race_mods::take(&mut r)?,
+                        family: r.string()?,
+                        circuit: r.string()?,
                     });
                 }
                 Self::Rooms(rooms)
@@ -1047,6 +1072,8 @@ impl Message {
                     board: Board::take(&mut r)?,
                     rematch: r.u8()? != 0,
                     player_hosted: r.u8()? != 0,
+                    family: r.string()?,
+                    circuit: r.string()?,
                 })
             }
             0x33 => Self::Left {
@@ -1143,6 +1170,7 @@ mod tests {
                 "ann",
                 &[
                     Edition {
+                        family: String::new(),
                         mods: Vec::new(),
                         installed: Vec::new(),
                         runs_code: vec![[6; 32]],
@@ -1202,6 +1230,8 @@ mod tests {
                 titles: vec!["Wipeout Pulse".into()],
             },
             Message::Rooms(vec![RoomInfo {
+                family: String::new(),
+                circuit: String::new(),
                 id: 3,
                 owner: "bob".into(),
                 settings: settings(),
@@ -1218,6 +1248,8 @@ mod tests {
                 }],
             }]),
             Message::Room(Snapshot {
+                family: String::new(),
+                circuit: String::new(),
                 id: 3,
                 settings: settings(),
                 members: vec![Member {
@@ -1287,6 +1319,8 @@ mod tests {
             Phase::Racing,
         ] {
             let room = Message::Room(Snapshot {
+                family: String::new(),
+                circuit: String::new(),
                 id: 1,
                 settings: settings(),
                 members: Vec::new(),
@@ -1320,6 +1354,7 @@ mod tests {
             put_string(&mut out, "PSP");
             out.extend_from_slice(&0u64.to_le_bytes());
             put_string(&mut out, "b");
+            put_string(&mut out, "");
             out.push(mods);
             if mods == 0 {
                 out.push(0);

@@ -28,6 +28,7 @@ mod module_race_ground_truth;
 mod name_held;
 mod net_ground_truth;
 mod online;
+mod online_crossplay_ground_truth;
 mod pki;
 mod player_host;
 mod punch;

@@ -20,6 +20,8 @@ pub struct Held {
     half: Option<Half>,
     /// The family the title belongs to, its content held or not; empty for none.
     kin: &'static str,
+    /// The title's own name, empty where nothing said it.
+    title: &'static str,
 }
 
 /// What this machine lacks of a room.
@@ -35,14 +37,25 @@ pub enum Lack {
 }
 
 impl Lack {
-    /// The line the player reads.
+    /// [`Self::line`], in English where there is no table.
     #[must_use]
-    pub fn line(self, strings: &StringTable) -> String {
-        let (id, english) = match self {
+    pub fn line_or_english(self, strings: Option<&StringTable>) -> String {
+        strings.map_or_else(|| self.words().1.to_string(), |strings| self.line(strings))
+    }
+
+    /// The line's string id and English.
+    fn words(self) -> (&'static str, &'static str) {
+        match self {
             Self::Circuit => ("OAG_ONLINE_NO_CIRCUIT", "YOU DON'T HAVE THIS CIRCUIT"),
             Self::Ship => ("OAG_ONLINE_NO_SHIP", "SOMEONE PICKED A SHIP YOU DON'T HAVE"),
             Self::Packs => ("OAG_LAN_PACKS_NEEDED", "HD AND FURY PACKS NEEDED"),
-        };
+        }
+    }
+
+    /// The line the player reads.
+    #[must_use]
+    pub fn line(self, strings: &StringTable) -> String {
+        let (id, english) = self.words();
         strings.get_or_fallback(id, english).to_string()
     }
 }
@@ -63,6 +76,7 @@ impl Held {
             absent_ships,
             half: None,
             kin: "",
+            title: "",
         }
     }
 
@@ -77,6 +91,7 @@ impl Held {
     #[must_use]
     pub fn of_title(mut self, title: &oag_title::Title) -> Self {
         self.kin = title.cross_play.map_or("", |play| play.family);
+        self.title = title.name;
         self
     }
 
@@ -155,11 +170,47 @@ impl Held {
         !track.is_empty() && !self.tracks.contains(&entry(track))
     }
 
+    /// Whether `title` is another than the one this install runs.
+    #[must_use]
+    pub fn is_foreign(&self, title: &str) -> bool {
+        !self.title.is_empty() && title != self.title
+    }
+
+    /// The circuit `track` of a room of `title`, as this install names it: its own for a room
+    /// of another title of the family, so a screen can name it.
+    #[must_use]
+    pub fn own_track(&self, title: &str, (family, circuit): (&str, &str), track: &str) -> String {
+        self.shared_entry(family, circuit)
+            .filter(|_| self.is_foreign(title))
+            .unwrap_or_else(|| track.to_string())
+    }
+
+    /// What this machine lacks of a room of `title`, whose circuit is `track` there and
+    /// `circuit` to its `family`, with `ships` in it.
+    #[must_use]
+    pub fn lacks_room<'a>(
+        &self,
+        title: &str,
+        (family, circuit): (&str, &str),
+        track: &str,
+        ships: impl IntoIterator<Item = &'a str> + Clone,
+    ) -> Option<Lack> {
+        if !self.is_foreign(title) {
+            return self.lacks_race(track, ships);
+        }
+        if self.lacks_packs(family) {
+            return Some(Lack::Packs);
+        }
+        self.lacks_family_race((family, circuit), ships)
+    }
+
     /// What this machine lacks of `room`, `None` when it can load its race. `own` is the
     /// pick this person has yet to send, which the room does not show.
     #[must_use]
     pub fn lacks(&self, room: &Snapshot, own: &str) -> Option<Lack> {
-        self.lacks_race(
+        self.lacks_room(
+            &room.settings.title,
+            (&room.family, &room.circuit),
             &room.settings.track,
             std::iter::once(own).chain(room.members.iter().map(|m| m.team.as_str())),
         )

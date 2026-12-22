@@ -109,25 +109,32 @@ pub fn fill_list(
     screen.set_row_labels(rooms.iter().map(|room| room_label(room, strings)).collect());
     // Mods the room needs and this machine lacks say their own reason first.
     let lacks = |room: &RoomInfo| {
-        room.missing.is_empty()
-            && room.differing.is_empty()
-            && held.is_some_and(|held| held.lacks_circuit(&room.settings.track))
+        if !room.missing.is_empty() || !room.differing.is_empty() {
+            return None;
+        }
+        held.and_then(|held| {
+            held.lacks_room(
+                &room.settings.title,
+                (&room.family, &room.circuit),
+                &room.settings.track,
+                std::iter::once(""),
+            )
+        })
     };
     let notes = rooms
         .iter()
         .map(|room| {
-            Some(if lacks(room) {
-                Lack::Circuit.line(strings)
-            } else {
-                room_line(room, strings, track_name)
-            })
+            Some(lacks(room).map_or_else(
+                || room_line(room, strings, track_name),
+                |lack| lack.line(strings),
+            ))
         })
         .collect();
     screen.set_notes(
         notes,
         rooms
             .iter()
-            .map(|room| !room.joinable || lacks(room))
+            .map(|room| !room.joinable || lacks(room).is_some())
             .collect(),
     );
 }
@@ -487,6 +494,8 @@ pub fn room_info(
     track_name: &dyn Fn(&str) -> Option<String>,
 ) -> String {
     let info = RoomInfo {
+        family: String::new(),
+        circuit: String::new(),
         id: 0,
         owner: String::new(),
         settings: settings.clone(),

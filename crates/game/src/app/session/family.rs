@@ -16,14 +16,14 @@ use super::Session;
 use super::menus::combine_variant;
 
 impl Session {
-    /// The teams the RACE page offers: the title's own, and the family's where the race HOST
-    /// GAME's page describes is one the family shares.
+    /// The teams the RACE page offers: the title's own, and the family's where the race a
+    /// network room's page describes (HOST GAME, online CREATE GAME) is one the family shares.
     pub(crate) fn room_teams(&self) -> Vec<menu::Choice> {
         let Some(shell) = self.shell.as_ref() else {
             return Vec::new();
         };
         let mut teams = shell.teams.clone();
-        if self.lan_hosting_settings() && self.family_race() {
+        if (self.lan_hosting_settings() || self.online_creating()) && self.family_race() {
             teams.extend_from_slice(&shell.family_teams);
         }
         teams
@@ -76,14 +76,18 @@ impl Session {
         let Some(half) = shell.half.filter(|_| open) else {
             return picked;
         };
+        family_craft(half, picked, self.stored_craft())
+    }
+
+    /// The ship and livery the settings last stored.
+    pub(super) fn stored_craft(&self) -> (String, String) {
+        let Some(shell) = self.shell.as_ref() else {
+            return (String::new(), String::new());
+        };
         let race = &self.settings.race;
         let (stored, ..) = combine_variant(shell.title, &race.team, &race.variant);
         let livery = oag_title::race::split_livery(&race.variant).1;
-        family_craft(
-            half,
-            picked,
-            (stored, livery.unwrap_or_default().to_string()),
-        )
+        (stored, livery.unwrap_or_default().to_string())
     }
 
     /// The hello's pick of `team` in `livery`.
@@ -133,7 +137,7 @@ pub(super) fn joined_screen(half: Option<Half>, open: bool, strings: &StringTabl
 
 /// The line an `open` room says to a player whose own craft and circuits it leaves out.
 #[cfg(not(target_arch = "wasm32"))]
-fn footnote(half: Option<Half>, open: bool, strings: &StringTable) -> Option<String> {
+pub(super) fn footnote(half: Option<Half>, open: bool, strings: &StringTable) -> Option<String> {
     half.filter(|half| open && half.is_guest()).map(|_| {
         strings
             .get_or_fallback("OAG_LAN_HD_ONLY", "HD SHIPS AND CIRCUITS ONLY")
@@ -143,7 +147,7 @@ fn footnote(half: Option<Half>, open: bool, strings: &StringTable) -> Option<Str
 
 /// The first of `picked` and `stored` (a ship and its livery) the family flies, else none.
 #[cfg(not(target_arch = "wasm32"))]
-fn family_craft(
+pub(super) fn family_craft(
     half: Half,
     picked: (String, String),
     stored: (String, String),

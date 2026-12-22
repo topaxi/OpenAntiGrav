@@ -159,7 +159,13 @@ impl Rooms {
             .room_of(id)
             .and_then(|room| self.room_index(room))
             .is_some_and(|index| self.rooms[index].hosted);
+        if self.family_refuses(id, team) {
+            return Err(refuse(Refusal::FamilyOnly, super::family::FAMILY_ONLY));
+        }
+        // A ship the family has need not be in this title's own list: the other title's
+        // member picks it, and a server may hold neither's.
         let known = team.is_empty()
+            || self.family_flies(id, team)
             || self
                 .offered(title, hosted)
                 .is_none_or(|o| o.teams.iter().any(|t| t.eq_ignore_ascii_case(team)));

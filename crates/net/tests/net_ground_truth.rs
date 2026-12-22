@@ -606,6 +606,7 @@ fn the_lobby_forks_real_races_and_the_clients_reconnect_to_them_and_come_back() 
         let opened = oag_source::title::open_source(&source, Vec::new(), Vec::new())
             .expect("the image opens");
         let titles = [oag_net::wire::online::Edition {
+            family: String::new(),
             mods: Vec::new(),
             installed: Vec::new(),
             runs_code: Vec::new(),

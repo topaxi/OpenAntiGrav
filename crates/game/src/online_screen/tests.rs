@@ -9,6 +9,8 @@ fn strings() -> StringTable {
 
 fn room(id: u32, owner: &str, members: u8, joinable: bool) -> RoomInfo {
     RoomInfo {
+        family: String::new(),
+        circuit: String::new(),
         differing: Vec::new(),
         id,
         owner: owner.into(),
@@ -155,6 +157,8 @@ fn the_room_says_who_is_ready_and_where_the_room_is() {
         },
     ];
     let snapshot = |phase, note: &str| Snapshot {
+        family: String::new(),
+        circuit: String::new(),
         id: 1,
         settings: room(1, "ada", 2, true).settings,
         members: members.clone(),
@@ -210,6 +214,8 @@ fn the_room_screen_seats_everyone_in_the_room_and_leaves_the_rest_waiting() {
         })
         .collect();
     let snapshot = Snapshot {
+        family: String::new(),
+        circuit: String::new(),
         id: 1,
         settings: room(1, "ada", 3, true).settings,
         members,
@@ -251,6 +257,8 @@ fn snapshot_of(people: usize, max_players: u8, phase: Phase) -> Snapshot {
     let mut settings = room(1, "ada", 1, true).settings;
     settings.max_players = max_players;
     Snapshot {
+        family: String::new(),
+        circuit: String::new(),
         id: 1,
         settings,
         members: (0..people)

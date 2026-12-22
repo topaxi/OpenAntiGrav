@@ -39,6 +39,7 @@ const MAX_LAPS: u8 = 20;
 
 mod choice;
 pub mod closing;
+pub mod family;
 pub mod names;
 pub mod offered;
 mod picks;
@@ -72,6 +73,9 @@ pub struct Config {
     /// What each title of the server's images offers a room ([`offered`]); a title with no
     /// entry is held to the shape of a name alone.
     pub offered: Vec<Offered>,
+    /// Every title this build knows: whose family a room's title is in ([`family`]). Empty, no
+    /// room takes another title in.
+    pub kin: Vec<&'static oag_title::Title>,
     /// `None`: a launch carries no seed and the service draws each race's from the system's
     /// randomness. A number fixes every seed, for tests: it is mixed with the room id and the
     /// launch count, so anyone who knows it can tell a race's seed.
@@ -109,6 +113,7 @@ impl Default for Config {
             titles: Vec::new(),
             not_offered: Vec::new(),
             offered: Vec::new(),
+            kin: Vec::new(),
             seed: None,
             race_slots: 1,
         }
@@ -289,17 +294,19 @@ impl Rooms {
         }
         // A build that differs on a title this server races is refused here, by name, instead of
         // at the race's tick-0 hash a minute later.
-        if let Some(server) = self.config.titles.iter().find(|server| {
-            titles.iter().any(|theirs| {
-                theirs.title == server.title
-                    && theirs.platform == server.platform
-                    && theirs.build != server.build
-            })
-        }) {
-            let theirs = titles
+        let kin = |title: &str| self.declared(title).map(|half| half.play().family);
+        let raced_together = |theirs: &Edition, server: &Edition| {
+            (theirs.title == server.title && theirs.platform == server.platform)
+                || (theirs.title != server.title
+                    && kin(&theirs.title).is_some()
+                    && kin(&theirs.title) == kin(&server.title))
+        };
+        if let Some((server, theirs)) = self.config.titles.iter().find_map(|server| {
+            titles
                 .iter()
-                .find(|theirs| theirs.title == server.title)
-                .map_or("", |theirs| theirs.build.as_str());
+                .find(|theirs| raced_together(theirs, server) && theirs.build != server.build)
+                .map(|theirs| (server, theirs.build.as_str()))
+        }) {
             return Err(refuse(
                 Refusal::Version,
                 &format!(
@@ -563,6 +570,21 @@ impl Rooms {
         (!said.is_empty()).then(|| said.join("; "))
     }
 
+    /// The refusal of a person `seat` keeps out of a room of `settings`' title.
+    fn seat_refusal(
+        &self,
+        id: ClientId,
+        seat: family::Seat,
+        title: &str,
+        host: Option<ClientId>,
+        chosen: &[RaceMod],
+    ) -> Fail {
+        match seat {
+            family::Seat::Packs => refuse(Refusal::LacksContent, family::PACKS_NEEDED),
+            _ => self.content_refusal(id, title, host, chosen),
+        }
+    }
+
     fn is_banned(&self, room: &Room, id: ClientId) -> bool {
         self.name(id)
             .is_some_and(|name| room.banned.contains(&names::fold(name)))
@@ -584,6 +606,7 @@ impl Rooms {
             },
             Stage::Racing => Phase::Racing,
         };
+        let open = self.opened(room);
         Snapshot {
             id: room.id,
             settings: room.settings.clone(),
@@ -612,6 +635,10 @@ impl Rooms {
             board: room.board.clone(),
             rematch: room.armed,
             player_hosted: room.hosted,
+            family: open
+                .as_ref()
+                .map_or_else(String::new, |(half, _)| half.play().family.to_string()),
+            circuit: open.map_or_else(String::new, |(_, circuit)| circuit),
         }
     }
 
@@ -653,16 +680,7 @@ impl Rooms {
                 ));
             }
         } else {
-            if !self.config.titles.iter().any(|e| e.title == settings.title) {
-                return Err(refuse(
-                    Refusal::BadSettings,
-                    "this server does not race that title",
-                ));
-            }
-            // The title, pressing and build: what the person may bring is `choice`'s question.
-            if !self.can_race(id, &settings.title, None, &[]) {
-                return Err(self.content_refusal(id, &settings.title, None, &[]));
-            }
+            self.vet_server_title(id, &settings.title)?;
         }
         self.vet_circuit(settings, hosted)?;
         match oag_race::Mode::from_name(&settings.mode) {
@@ -708,6 +726,9 @@ impl Rooms {
         } else {
             0
         };
+        if !hosted {
+            self.vet_family_only(id, settings)?;
+        }
         Ok(())
     }
 
@@ -723,14 +744,16 @@ impl Rooms {
             .filter_map(|r| {
                 let title = &r.settings.title;
                 let host = Self::host_of(r);
-                let (missing, differing) = match self.mismatch(id, title, host, &r.mods) {
-                    None => Default::default(),
+                let open = self.opened(r);
+                let seat = self.seat_for(id, &r.settings, host, &r.mods, open.is_some());
+                let (missing, differing) = match seat {
+                    family::Seat::Open | family::Seat::Packs => Default::default(),
                     // Nothing to name when the content differs for another reason.
-                    Some(Compat::OtherContent) => Some(self.lacked(id, title, host, &r.mods))
-                        .filter(|(absent, differing)| {
-                            !(absent.is_empty() && differing.is_empty())
-                        })?,
-                    Some(_) => return None,
+                    family::Seat::Mismatch(Compat::OtherContent) => Some(
+                        self.lacked(id, title, host, &r.mods),
+                    )
+                    .filter(|(absent, differing)| !(absent.is_empty() && differing.is_empty()))?,
+                    family::Seat::Mismatch(_) => return None,
                 };
                 Some(RoomInfo {
                     id: r.id,
@@ -742,7 +765,8 @@ impl Rooms {
                         .unwrap_or_default(),
                     settings: r.settings.clone(),
                     members: u8::try_from(r.members.len()).unwrap_or(u8::MAX),
-                    joinable: missing.is_empty()
+                    joinable: seat == family::Seat::Open
+                        && missing.is_empty()
                         && differing.is_empty()
                         && r.stage == Stage::Open
                         && r.members.len() < usize::from(r.settings.max_players)
@@ -750,6 +774,10 @@ impl Rooms {
                     player_hosted: r.hosted,
                     missing,
                     differing,
+                    family: open
+                        .as_ref()
+                        .map_or_else(String::new, |(half, _)| half.play().family.to_string()),
+                    circuit: open.map_or_else(String::new, |(_, circuit)| circuit),
                 })
             })
             .collect()
@@ -929,11 +957,13 @@ impl Rooms {
         let Some(index) = self.room_index(room) else {
             return Err(refuse(Refusal::NoSuchRoom, "no such room"));
         };
-        let title = self.rooms[index].settings.title.clone();
-        let host = Self::host_of(&self.rooms[index]);
-        let chosen = &self.rooms[index].mods;
-        if !self.can_race(id, &title, host, chosen) {
-            return Err(self.content_refusal(id, &title, host, chosen));
+        let room_now = &self.rooms[index];
+        let host = Self::host_of(room_now);
+        let open = self.opened(room_now).is_some();
+        let seat = self.seat_for(id, &room_now.settings, host, &room_now.mods, open);
+        if seat != family::Seat::Open {
+            let title = &room_now.settings.title;
+            return Err(self.seat_refusal(id, seat, title, host, &room_now.mods));
         }
         if self.is_banned(&self.rooms[index], id) {
             return Err(refuse(
@@ -1021,8 +1051,11 @@ impl Rooms {
         }
         let members: Vec<ClientId> = room.members.iter().map(|m| m.client).collect();
         let chosen = room.mods.clone();
+        let open = self.opened(&self.rooms[index]).is_some();
         for client in members {
-            if client != id && !self.can_race(client, &settings.title, host, &chosen) {
+            if client != id
+                && self.seat_for(client, &settings, host, &chosen, open) != family::Seat::Open
+            {
                 kicked.push(client);
             }
         }
@@ -1359,6 +1392,7 @@ impl Rooms {
         self.launches += 1;
         let slot = self.slot_of(self.rooms[index].id);
         let room = &self.rooms[index];
+        let (title, mixed) = self.racing(room);
         let seats: Vec<(ClientId, String)> = room
             .members
             .iter()
@@ -1375,10 +1409,14 @@ impl Rooms {
         let teams: Vec<String> = room.members.iter().map(|m| m.team.clone()).collect();
         let max_assist = u8::try_from(oag_physics::pilot_assist::Level::ALL.len() - 1).unwrap_or(0);
         let params = RaceParams {
-            title: room.settings.title.clone(),
-            // A room seats one title: `differs` refuses the rest.
-            family: String::new(),
-            track: room.settings.track.clone(),
+            title: title.clone(),
+            family: mixed
+                .as_ref()
+                .map_or_else(String::new, |(family, _)| (*family).to_string()),
+            track: mixed.as_ref().map_or_else(
+                || room.settings.track.clone(),
+                |(_, circuit)| circuit.clone(),
+            ),
             team: teams.first().cloned().unwrap_or_default(),
             teams,
             liveries: room.members.iter().map(|m| m.livery.clone()).collect(),
@@ -1401,7 +1439,8 @@ impl Rooms {
                 .members
                 .iter()
                 .map(|m| {
-                    if room.settings.pilot_assist {
+                    // Off in a mixed room, as on a LAN: the two titles' tables differ.
+                    if room.settings.pilot_assist && mixed.is_none() {
                         m.assist.min(max_assist)
                     } else {
                         0
@@ -1414,10 +1453,13 @@ impl Rooms {
             eliminator_kill_target: room.settings.eliminator_kill_target,
             // A player host's race mounts the mods it has on; a server room's, those chosen
             // when it was made.
-            mods: self
-                .listed(&room.settings.title, Self::host_of(room), &room.mods)
-                .1
-                .to_vec(),
+            mods: if mixed.is_some() {
+                Vec::new()
+            } else {
+                self.listed(&room.settings.title, Self::host_of(room), &room.mods)
+                    .1
+                    .to_vec()
+            },
         };
         Launch {
             room: room.id,

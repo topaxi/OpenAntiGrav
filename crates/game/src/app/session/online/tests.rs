@@ -281,6 +281,7 @@ mod hosting {
 
     fn edition() -> Edition {
         Edition {
+            family: String::new(),
             mods: Vec::new(),
             installed: Vec::new(),
             runs_code: Vec::new(),
@@ -397,6 +398,8 @@ mod hosting {
 
     fn room() -> Message {
         Message::Room(Snapshot {
+            family: String::new(),
+            circuit: String::new(),
             id: 3,
             settings: room_settings("t"),
             members: vec![Member {
@@ -513,8 +516,8 @@ mod hosting {
             online.team = "Feisar".into();
             online.livery = "livery2".into();
             joined(&mut online, &mut server, track, false);
-            online.send_pick(&held(), Default::default());
-            online.send_pick(&held(), Default::default());
+            online.send_pick(&held(), &Default::default(), Default::default());
+            online.send_pick(&held(), &Default::default(), Default::default());
             let ready = sent(&mut server)
                 .iter()
                 .filter(|m| {
@@ -541,7 +544,7 @@ mod hosting {
             through: None,
         });
         joined(&mut online, &mut server, "", false);
-        online.send_pick(&held(), Default::default());
+        online.send_pick(&held(), &Default::default(), Default::default());
         let said = sent(&mut server);
         assert!(
             matches!(&said[..], [Message::Ready { team, livery, .. }]
@@ -555,8 +558,8 @@ mod hosting {
         let (mut online, mut server) = in_a_room();
         online.team = "Feisar".into();
         joined(&mut online, &mut server, NOT_HELD, true);
-        online.send_pick(&held(), Default::default());
-        online.send_pick(&held(), Default::default());
+        online.send_pick(&held(), &Default::default(), Default::default());
+        online.send_pick(&held(), &Default::default(), Default::default());
         assert!(matches!(
             sent(&mut server)[..],
             [Message::Ready { ready: false, .. }]
@@ -568,7 +571,7 @@ mod hosting {
         for (track, asked) in [(HELD, 1), (NOT_HELD, 0)] {
             let (mut online, mut server) = in_a_room();
             joined(&mut online, &mut server, track, false);
-            online.rematch(&held());
+            online.rematch(&held(), &Default::default());
             assert_eq!(sent(&mut server).len(), asked, "{track}");
         }
     }
@@ -595,7 +598,7 @@ mod hosting {
             server.send_lobby(&welcome());
             server.send_lobby(&Message::Room(snapshot));
             online.lobby.as_mut().expect("a lobby").poll().expect("up");
-            online.send_pick(&held(), Default::default());
+            online.send_pick(&held(), &Default::default(), Default::default());
             assert_eq!(!sent(&mut server).is_empty(), readied, "{mine} {theirs}");
         }
     }
@@ -620,7 +623,7 @@ mod hosting {
             });
             server.send_lobby(&Message::Room(snapshot));
             online.lobby.as_mut().expect("a lobby").poll().expect("up");
-            online.send_pick(&held(), Default::default());
+            online.send_pick(&held(), &Default::default(), Default::default());
             let said = sent(&mut server);
             assert!(
                 matches!(said[..], [Message::Ready { ready: sent, .. }] if sent == ready),
@@ -638,7 +641,9 @@ mod hosting {
         server.send_lobby(&welcome());
         server.send_lobby(&Message::Room(snapshot));
         online.lobby.as_mut().expect("a lobby").poll().expect("up");
-        let (room, viewer) = online.room_view(&held()).expect("in a room");
+        let (room, viewer) = online
+            .room_view(&held(), &Default::default())
+            .expect("in a room");
         let strings = oag_ui::language::StringTable::from_xml("<Strings/>");
         crate::online_screen::room_hint(&room, viewer, &strings)
     }
