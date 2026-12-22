@@ -191,6 +191,9 @@ fn livery_name(text: String) -> String {
 
 /// The reliable, ordered stream's messages.
 #[derive(Debug, Clone, PartialEq)]
+// A `Welcome` is sent once a seat: boxing its race would cost every reader of it for no
+// saving on a message this rare.
+#[allow(clippy::large_enum_variant)]
 pub enum Control {
     /// Client to server, first: who is asking, in which protocol.
     Hello {
