@@ -326,3 +326,54 @@ fn a_fury_craft_stored_without_the_fury_package_flies_the_classic_one() {
         .expect("reading the profile's settings");
     assert!(stored.contains("hd_variant = \"\""), "{stored}");
 }
+
+/// AI PROTOTYPES judges the craft the launch flies: a fresh profile's own 2048 craft has the
+/// row, an HD pick has none, the twelve having no prototype.
+#[test]
+#[ignore = "needs the extracted 2048 package"]
+fn an_hd_pick_takes_the_ai_prototypes_row_away() {
+    let Some(image) = vita() else { return };
+    let run = drive_with(
+        &image,
+        "hd-craft-2048-prototypes",
+        &format!(
+            "{TO_GRID}; {TO_RACEBOX}; set race.mode=single_race; set ai.driver=openantigrav; ticks 10"
+        ),
+        None,
+        &[],
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+    assert!(
+        has_row(&run, "ai.prototypes"),
+        "a fresh profile flies a 2048 craft"
+    );
+    let picked = drive_again(
+        run,
+        &image,
+        &format!(
+            "{TO_GRID}; {TO_RACEBOX}; set race.team=Qirex; set race.mode=single_race; ticks 10"
+        ),
+        &[],
+    );
+    assert!(
+        picked.output.status.success(),
+        "{}",
+        picked.why_not_success()
+    );
+    assert!(has_row(&picked, "ai.driver"));
+    assert!(!has_row(&picked, "ai.prototypes"));
+}
+
+/// Whether the last RACE page drawn held a row for `setting`.
+fn has_row(run: &super::Run, setting: &str) -> bool {
+    run.states
+        .iter()
+        .rev()
+        .find_map(|state| {
+            let rows = state["screen"]["rows"].as_array()?;
+            rows.iter()
+                .any(|row| row["setting"] == "race.team")
+                .then(|| rows.iter().any(|row| row["setting"] == setting))
+        })
+        .unwrap_or_default()
+}

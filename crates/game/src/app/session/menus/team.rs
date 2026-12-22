@@ -45,7 +45,8 @@ pub(crate) fn apply_race_team(
     options: &mut race::Options,
 ) -> Vec<String> {
     let mut warnings = Vec::new();
-    let Some(team) = offered_team(title, teams, &race.team) else {
+    let stored = race.team_on(title.race);
+    let Some(team) = offered_team(title, teams, stored) else {
         warnings.push(format!(
             "this source does not offer team {:?}, racing as {} instead",
             race.team,
@@ -136,11 +137,12 @@ impl Session {
         let Some(shell) = self.shell.as_ref() else {
             return;
         };
-        let mut race = race.clone();
-        race.team = race.team_on(shell.title.race).to_string();
-        let guest = shell.title.race.is_pack_guest(&race.team);
+        let guest = shell
+            .title
+            .race
+            .is_pack_guest(race.team_on(shell.title.race));
         race_options.opponent_teams = self.opponent_ids(guest);
-        for warning in apply_race_team(shell.title, &self.room_teams(), &race, race_options) {
+        for warning in apply_race_team(shell.title, &self.room_teams(), race, race_options) {
             warn!("{warning}");
         }
     }
