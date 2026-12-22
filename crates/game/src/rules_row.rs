@@ -24,6 +24,25 @@ pub fn choices(title: &oag_title::Title, mode: oag_race::Mode) -> Vec<Choice> {
     ]
 }
 
+/// Whether the MODE row lists Tournament: on a RACE page set up for other people (`network`) on
+/// a title that runs one.
+#[must_use]
+pub fn offers_tournament(title: &oag_title::Title, network: bool) -> bool {
+    network && title.network_tournament
+}
+
+/// The `RACES` row's values while the MODE row reads Tournament (`picked`) where the page lists it,
+/// else none.
+#[must_use]
+pub fn tournament_races(title: &oag_title::Title, network: bool, picked: bool) -> Vec<Choice> {
+    if !picked || !offers_tournament(title, network) {
+        return Vec::new();
+    }
+    (oag_net::series::MIN_LEGS..=oag_net::series::MAX_LEGS)
+        .map(|n| Choice::plain(n.to_string()))
+        .collect()
+}
+
 /// The `KILLS` row's values for a race in `mode` under `rules`: `disc`'s list, or none while FURY
 /// is picked in an Eliminator (the row is then left out: that Eliminator ends on a score).
 #[must_use]

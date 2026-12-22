@@ -39,7 +39,7 @@ use crate::wire::board::{Board, BoardRow};
 ///
 /// A mode, difficulty or control scheme this build does not know.
 pub fn options(params: &RaceParams, source: &str) -> Result<Options> {
-    let mode = oag_race::Mode::from_name(&params.mode)
+    let mode = crate::series::mode(&params.mode)
         .ok_or_else(|| anyhow!("the server's race mode {:?} is unknown here", params.mode))?;
     let difficulty = oag_ai::Difficulty::from_name(&params.difficulty).ok_or_else(|| {
         anyhow!(
@@ -89,6 +89,16 @@ pub fn options(params: &RaceParams, source: &str) -> Result<Options> {
             .then_some(u32::from(params.eliminator_kill_target)),
         no_driver_for_class: !oag_ai::coverage::project_driver_covers(&params.class),
         server_source: true,
+        // Every leg draws the first leg's field, on the grid the server dealt.
+        roster_seed: params.series.as_ref().map(|series| series.roster_seed),
+        tournament_grid: params
+            .series
+            .as_ref()
+            .map_or_else(Vec::new, |series| series.grid.clone()),
+        tournament_grid_places_people: params
+            .series
+            .as_ref()
+            .is_some_and(|series| !series.grid.is_empty()),
         mixed_room: Some(params.family.clone()).filter(|family| !family.is_empty()),
         // A network race: it mounts the room's mods and nothing else that changes a race
         // (`load_with`).
@@ -160,7 +170,10 @@ pub fn network_mode(mode: oag_race::Mode) -> oag_race::Mode {
 /// Single Race has the choice, every other mode keeps its own rule (ADR-0109).
 #[must_use]
 pub fn room_weapons(mode: oag_race::Mode, pick: bool) -> bool {
-    if mode == oag_race::Mode::SingleRace {
+    if matches!(
+        mode,
+        oag_race::Mode::SingleRace | oag_race::Mode::Tournament
+    ) {
         pick
     } else {
         mode.weapons_enabled()
@@ -456,6 +469,8 @@ pub fn final_board(race: &Race, names: &[Option<String>]) -> Board {
             .map(|row| {
                 let slot = usize::from(row.slot);
                 BoardRow {
+                    leg_points: 0,
+                    total_points: 0,
                     place: row.place,
                     slot: row.slot,
                     name: if row.player {

@@ -207,6 +207,8 @@ impl Session {
             self.stalled = true;
         }
         self.shell = Some(shell);
+        // Adds what the MODE row's list has on this page only.
+        self.resupply_race_modes();
         oag_raceplay::loader_log::lines(&loading.notes);
         self.loading_assets = loading;
     }

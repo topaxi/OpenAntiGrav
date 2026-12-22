@@ -31,6 +31,7 @@ use endrace_flow::{Flow, Which};
 mod endrace_voice;
 #[cfg(test)]
 mod speaker_tests;
+mod tour;
 pub(crate) use endrace_voice::voice_for;
 
 /// `EndRace Results`' own model, title-dispatched: Pulse's per-lap table, or
@@ -95,6 +96,8 @@ pub(crate) struct EndRaceRuntime {
     /// How the field table is rebuilt when the race's board is retaken (a craft crossed the line
     /// after the person did), for the two tables that list the whole field.
     field: Option<FieldFeed>,
+    /// A Tournament's standings page, alternating with the leg's table.
+    standings: Option<tour::Pages>,
 }
 
 /// What [`EndRaceRuntime::refresh_field`] needs beside the board: the grid's team column and
@@ -278,6 +281,7 @@ impl EndRaceRuntime {
             trophy,
             voice: endrace_voice::Speaker::new(voice),
             field: None,
+            standings: None,
         }
     }
 
@@ -466,6 +470,9 @@ impl EndRaceRuntime {
         if let ResultsModel::PulseTournament(results) = &mut self.results {
             results.tick(1.0 / 60.0);
         }
+        if let Some(standings) = &mut self.standings {
+            standings.tick(1.0 / 60.0);
+        }
     }
 
     /// The grid these screens are authored in - what
@@ -594,7 +601,7 @@ impl EndRaceRuntime {
             }
             (Which::Results, ResultsModel::Hd(results)) => {
                 oag_ui_screens::endrace::hd::hd_results_draw_list(
-                    results,
+                    tour::page(self.standings.as_ref(), results),
                     &self.screens.results,
                     &self.skin,
                     &self.frame,

@@ -127,6 +127,7 @@ OAG_LAN_ADDRESS_TITLE = { text = "HOST-ADRESSE", human = false }
 OAG_LAN_ADDRESS_HINT = { text = "ADRESSE DES HOST-COMPUTERS, z. B. 192.168.1.20", human = false }
 OAG_LAN_CONNECTING = { text = "VERBINDE...", human = false }
 OAG_LAN_STARTING = { text = "STARTE...", human = false }
+OAG_LAN_NEXT_RACE = { text = "WARTEN AUF DAS NÄCHSTE RENNEN", human = false }
 OAG_LAN_ROW_TITLE = { text = "ANDERER TITEL ODER ANDERE VERSION DER DISC, ODER DIESES IMAGE FEHLT", human = false }
 OAG_LAN_ROW_VERSION = { text = "ANDERE VERSION", human = false }
 OAG_LAN_ROW_CONTENT = { text = "ANDERE MODS ODER INHALTE", human = false }
@@ -198,6 +199,7 @@ OAG_RACE_AI_DRIVER = { text = "KI-FAHRER", human = false }
 OAG_RACE_AI_PROTOTYPES = { text = "KI-PROTOTYPEN", human = false }
 OAG_RACE_KILLS = { text = "ABSCHÜSSE", human = false }
 OAG_RACE_ELIMINATOR_RULES = { text = "REGELN", human = false }
+OAG_RACE_RACES = { text = "RENNEN", human = false }
 OAG_RACE_TARGET = { text = "ZIEL", human = false }
 OAG_RACE_ZONE_TARGET = { text = "ZONENZIEL", human = false }
 OAG_RACE_TEAM = { text = "TEAM", human = false }

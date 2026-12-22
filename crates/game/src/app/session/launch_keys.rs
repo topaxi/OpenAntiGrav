@@ -59,7 +59,11 @@ fn setting_text(settings: &Settings, key: &str) -> Option<String> {
         );
     }
     Some(match key {
-        "race.mode" => settings.race.mode.clone(),
+        // A Tournament launches as the Single Race it is a run of; only a network page adds legs.
+        "race.mode" => settings.race.page_mode().map_or_else(
+            || settings.race.mode.clone(),
+            |mode| mode.name().to_string(),
+        ),
         "race.class" => settings.race.class.clone(),
         "race.team" => settings.race.team.clone(),
         "race.track" => settings.race.track.clone(),

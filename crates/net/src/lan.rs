@@ -30,12 +30,12 @@ use oag_title::cross_play::Half;
 use web_time::{Duration, Instant};
 
 use crate::discovery::{Advert, Responder};
-use crate::host::Host;
-use crate::link::{Link, Loopback};
+use crate::link::Loopback;
 use crate::lobby::{Lobby, Titles};
-use crate::serve::{self, Pace};
-use crate::wire::{Control, PROTOCOL, RaceParams};
+use crate::wire::{PROTOCOL, RaceParams};
 use crate::wt::{Identity, Listener};
+
+pub mod series;
 
 /// The port the game listens on unless asked otherwise. Chosen; `oag-server` uses 4433.
 pub const DEFAULT_PORT: u16 = 4435;
@@ -74,6 +74,9 @@ pub struct Config {
     /// The host title's half of its family, when its source holds the family's content: people
     /// with the family's other titles may then join a race the family shares ([`Self::shared`]).
     pub half: Option<Half>,
+    /// A Tournament's circuits after [`RaceParams::track`]; empty, and unread, for every
+    /// other mode.
+    pub legs: Vec<String>,
     /// What a joiner that lacks one of `params.mods` is sent; `None` sends nothing.
     #[cfg(feature = "mod-share")]
     pub share: Option<crate::mod_share::Shelf>,
@@ -148,6 +151,8 @@ pub struct Status {
 
 /// A race hosted by this process.
 pub struct Hosted {
+    /// The host player's end of each later leg's link.
+    own: std::sync::mpsc::Sender<Loopback>,
     status: Arc<Mutex<Status>>,
     go: Arc<AtomicBool>,
     stop: Arc<AtomicBool>,
@@ -190,12 +195,13 @@ impl Hosted {
         let go = Arc::new(AtomicBool::new(false));
         let stop = Arc::new(AtomicBool::new(false));
         let hash = identity.hash();
+        let (own, own_rx) = std::sync::mpsc::channel();
         let thread = {
             let shared = (status.clone(), go.clone(), stop.clone());
             std::thread::Builder::new()
                 .name("lan-host".into())
                 .spawn(move || {
-                    let end = run(config, listener, responder, hash, theirs, &shared);
+                    let end = run(config, listener, responder, hash, (theirs, own_rx), &shared);
                     let mut status = shared.0.lock().unwrap_or_else(|e| e.into_inner());
                     match end {
                         Ok(why) => status.phase = Phase::Over(why),
@@ -209,6 +215,7 @@ impl Hosted {
         };
         Ok((
             Self {
+                own,
                 status,
                 go,
                 stop,
@@ -246,6 +253,16 @@ impl Hosted {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .clone()
+    }
+
+    /// The host player's link for the next leg of a Tournament: say hello on it with the
+    /// seat token [`series::seat_token`] of the seat this leg gave them.
+    #[must_use]
+    pub fn next_leg(&self) -> Loopback {
+        let (mine, theirs) = Loopback::pair();
+        // A host that has stopped holds no receiver: the link just stays silent.
+        let _ = self.own.send(theirs);
+        mine
     }
 
     /// START: fixes the head count at whoever has said hello and loads the race.
@@ -292,7 +309,7 @@ fn run(
     mut listener: Listener,
     responder: Option<Responder>,
     hash: [u8; 32],
-    own: Loopback,
+    (own, later): (Loopback, std::sync::mpsc::Receiver<Loopback>),
     shared: &Shared,
 ) -> Result<String> {
     let stopped = || shared.2.load(Ordering::Relaxed);
@@ -349,61 +366,13 @@ fn run(
     lobby.poll();
     lobby.turn_away("the host started the race");
     let params = config.race_of(&lobby);
-    let loaded = crate::race::load_with(&params, &config.source, config.mount.clone());
-    let (race, _title) = match loaded {
-        Ok(loaded) => loaded,
-        Err(e) => {
-            let reason = format!("the host could not load the race: {e:#}");
-            for (_, mut link) in lobby.take() {
-                link.send_control(&Control::Reject {
-                    reason: reason.clone(),
-                });
-            }
-            return Err(e.context("loading the hosted race"));
-        }
-    };
-    let mut host = Host::new(race, params);
-    log::info!("lan: fingerprint {:#018x}", host.fingerprint());
-    for (name, link) in lobby.take() {
-        if let Err(why) = host.seat(link, name.clone()) {
-            log::warn!("lan: {name:?} not seated: {why}");
-        }
-    }
-    let asked = Instant::now();
-    while !host.all_ready() {
-        if stopped() {
-            host.end("the host stopped");
-            return Ok("the host stopped".into());
-        }
-        while let Some(link) = listener.accept() {
-            host.join(Box::new(link));
-        }
-        host.poll();
-        // A seat that is refused (different content) or closes while the others load ends
-        // the start: nobody is left waiting on a seat that will never be ready.
-        if asked.elapsed() > LOAD_TIMEOUT || host.departed() {
-            host.end("a player did not load the race");
-            anyhow::bail!("a player did not load the race: {:?}", host.seat_names());
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    set(shared, Some(Phase::Racing), None);
-    serve::run(
-        &mut host,
-        Pace::default(),
-        &mut || {
-            listener
-                .accept()
-                .map(|link| Box::new(link) as Box<dyn Link>)
-        },
-        &stopped,
-        &mut |line| log::info!("lan: {line}"),
-    );
-    Ok(if stopped() {
-        "the host stopped".into()
-    } else {
-        "the race ended".into()
-    })
+    let seats = lobby
+        .take()
+        .into_iter()
+        .enumerate()
+        .map(|(seat, (name, link))| (seat, name, link))
+        .collect();
+    series::run(&config, &mut listener, &later, params, seats, shared)
 }
 
 impl std::fmt::Debug for Hosted {

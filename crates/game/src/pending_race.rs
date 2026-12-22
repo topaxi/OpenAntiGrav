@@ -51,10 +51,7 @@ impl PendingRace {
                 mode: options.mode,
                 class: options.class.clone(),
             },
-            None => Self::on_page(
-                oag_race::Mode::from_name(&settings.mode).unwrap_or_default(),
-                settings,
-            ),
+            None => Self::on_page(settings.page_mode().unwrap_or_default(), settings),
         }
     }
 
@@ -66,7 +63,8 @@ impl PendingRace {
         settings: &settings::Race,
         offered: impl Fn(oag_race::Mode) -> bool,
     ) -> oag_race::Mode {
-        oag_race::Mode::from_name(&settings.mode)
+        settings
+            .page_mode()
             .filter(|mode| offered(*mode))
             .unwrap_or_default()
     }

@@ -149,6 +149,9 @@ pub enum Headline {
     /// `ER_ZDETONATOR_COM`: what HD's results grid writes into `Line1` for Detonator (mode `0xe`,
     /// `docs/ghidra/functions/ps3-hdfury-eu/endrace-results-grid.md`).
     Detonator,
+    /// A Tournament's running standings, on HD's points table: `ER_TOUR_STAN` over the field's
+    /// teams and totals (`docs/networking/tournament.md`, "What a player sees").
+    Standings,
     /// `Zone`/`Eliminator` on Wipeout HD/Fury, whose own populate for them is
     /// unread - drawing nothing rather than guessing a headline. Pulse's two
     /// have tables of their own ([`EliminationResults`], [`ZoneResults`]) with

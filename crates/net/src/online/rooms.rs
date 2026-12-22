@@ -40,10 +40,12 @@ const MAX_LAPS: u8 = 20;
 mod choice;
 pub mod closing;
 pub mod family;
+mod launch;
 pub mod names;
 pub mod offered;
 mod picks;
 mod reach;
+mod tournament;
 
 pub use offered::Offered;
 
@@ -176,6 +178,8 @@ struct Room {
     /// The race mods a server room races, fixed by the person who made it. A player-hosted room
     /// races its owner's edition instead and leaves this empty.
     mods: Vec<RaceMod>,
+    /// The Tournament under way, from its first leg to its last.
+    tournament: Option<Box<tournament::RoomTournament>>,
 }
 
 /// What a member is told when their race could not be run.
@@ -609,6 +613,7 @@ impl Rooms {
         let open = self.opened(room);
         Snapshot {
             id: room.id,
+            leg: self.leg_shown(index),
             settings: room.settings.clone(),
             members: room
                 .members
@@ -683,7 +688,7 @@ impl Rooms {
             self.vet_server_title(id, &settings.title)?;
         }
         self.vet_circuit(settings, hosted)?;
-        match oag_race::Mode::from_name(&settings.mode) {
+        match crate::series::mode(&settings.mode) {
             None => return Err(refuse(Refusal::BadSettings, "unknown race mode")),
             // Detonator: "single player only" (`Mode::max_people`).
             Some(mode) if mode.max_people() == Some(1) => {
@@ -694,7 +699,8 @@ impl Rooms {
         settings.max_players = settings
             .max_players
             .clamp(self.config.min_players, MAX_PLAYERS);
-        let mode = oag_race::Mode::from_name(&settings.mode);
+        self.vet_legs(settings, hosted)?;
+        let mode = crate::series::mode(&settings.mode);
         settings.laps = if mode.is_some_and(crate::race::mode_has_laps) {
             settings.laps.min(MAX_LAPS)
         } else {
@@ -769,6 +775,7 @@ impl Rooms {
                         && missing.is_empty()
                         && differing.is_empty()
                         && r.stage == Stage::Open
+                        && r.tournament.is_none()
                         && r.members.len() < usize::from(r.settings.max_players)
                         && !self.is_banned(r, id),
                     player_hosted: r.hosted,
@@ -939,6 +946,7 @@ impl Rooms {
             banned: Vec::new(),
             hosted,
             mods: choice.mods.clone(),
+            tournament: None,
         };
         self.next_room += 1;
         if let Some(person) = self.people.get_mut(&id) {
@@ -971,7 +979,7 @@ impl Rooms {
                 "the host removed you from this game",
             ));
         }
-        if self.rooms[index].stage != Stage::Open {
+        if self.rooms[index].stage != Stage::Open || self.in_tournament(index) {
             return Err(refuse(Refusal::Started, "this game has already started"));
         }
         if self.rooms[index].members.len() >= usize::from(self.rooms[index].settings.max_players) {
@@ -1008,7 +1016,7 @@ impl Rooms {
 
     fn edit(&mut self, id: ClientId, mut settings: RoomSettings) -> Result<(), Fail> {
         let index = self.owned(id)?;
-        if self.rooms[index].stage != Stage::Open {
+        if self.rooms[index].stage != Stage::Open || self.in_tournament(index) {
             return Err(refuse(
                 Refusal::Started,
                 "the settings are locked once START is pressed",
@@ -1151,7 +1159,7 @@ impl Rooms {
         let index = self.owned(id)?;
         self.open_for_more()?;
         let room = &self.rooms[index];
-        if room.stage != Stage::Open {
+        if room.stage != Stage::Open || room.tournament.is_some() {
             return Err(refuse(Refusal::Started, "this game has already started"));
         }
         if room.members.len() < usize::from(self.config.min_players) {
@@ -1223,6 +1231,7 @@ impl Rooms {
         };
         let name = self.name(id).unwrap_or_default().to_string();
         let owner_left = self.rooms[index].members.first().map(|m| m.client) == Some(id);
+        self.leave_tournament(index, id);
         self.rooms[index].members.retain(|m| m.client != id);
         if owner_left && self.rooms[index].hosted {
             // Nobody else can run this room's race: it closes, racing or not.
@@ -1252,7 +1261,8 @@ impl Rooms {
         } else {
             format!("{name} left")
         };
-        let below = self.rooms[index].members.len() < usize::from(self.config.min_players);
+        let below = self.rooms[index].members.len() < usize::from(self.config.min_players)
+            && !self.in_tournament(index);
         if below
             && matches!(
                 self.rooms[index].stage,
@@ -1262,6 +1272,7 @@ impl Rooms {
             self.cancel_start(index, "too few people are left to start");
         }
         self.push_room(index);
+        self.next_leg_if_ready(index);
     }
 
     fn close_room(&mut self, index: usize) {
@@ -1292,7 +1303,12 @@ impl Rooms {
         }
         self.rooms[index].stage = Stage::Open;
         self.rooms[index].note = reason.to_string();
-        self.rooms[index].board = board;
+        self.rooms[index].board = board.clone();
+        if self.end_leg(index, &board) {
+            self.push_room(index);
+            self.next_leg_if_ready(index);
+            return;
+        }
         // A person who asked to race again while it ran is ready for it; the rest pick again.
         for member in &mut self.rooms[index].members {
             member.ready = member.again;
@@ -1300,6 +1316,10 @@ impl Rooms {
         }
         self.push_room(index);
         self.try_rematch(index);
+        // Everyone may have asked for the next leg while the last one still ran.
+        if let Some(index) = self.room_index(room) {
+            self.next_leg_if_ready(index);
+        }
     }
 
     /// The race for `room` could not be brought up (the runner failed): same as it ending,
@@ -1321,6 +1341,7 @@ impl Rooms {
     /// launch when a countdown is out.
     pub fn tick(&mut self, now: u64) {
         self.now = now;
+        self.start_due_legs();
         for slot in 0..self.slots.len() {
             if self.slots[slot].is_some_and(|room| self.room_index(room).is_none()) {
                 self.slots[slot] = None;
@@ -1350,7 +1371,8 @@ impl Rooms {
                 continue;
             };
             let room = &self.rooms[index];
-            let ok = room.members.len() >= usize::from(self.config.min_players)
+            let ok = (room.members.len() >= usize::from(self.config.min_players)
+                || room.tournament.is_some())
                 && room.members.iter().all(|m| m.ready);
             if ok {
                 self.slots[slot] = Some(front);
@@ -1385,88 +1407,6 @@ impl Rooms {
                     self.push_room(index);
                 }
             }
-        }
-    }
-
-    fn launch_for(&mut self, index: usize) -> Launch {
-        self.launches += 1;
-        let slot = self.slot_of(self.rooms[index].id);
-        let room = &self.rooms[index];
-        let (title, mixed) = self.racing(room);
-        let seats: Vec<(ClientId, String)> = room
-            .members
-            .iter()
-            .map(|m| {
-                (
-                    m.client,
-                    self.people
-                        .get(&m.client)
-                        .map(|p| p.name.clone())
-                        .unwrap_or_default(),
-                )
-            })
-            .collect();
-        let teams: Vec<String> = room.members.iter().map(|m| m.team.clone()).collect();
-        let max_assist = u8::try_from(oag_physics::pilot_assist::Level::ALL.len() - 1).unwrap_or(0);
-        let params = RaceParams {
-            title: title.clone(),
-            family: mixed
-                .as_ref()
-                .map_or_else(String::new, |(family, _)| (*family).to_string()),
-            track: mixed.as_ref().map_or_else(
-                || room.settings.track.clone(),
-                |(_, circuit)| circuit.clone(),
-            ),
-            team: teams.first().cloned().unwrap_or_default(),
-            teams,
-            liveries: room.members.iter().map(|m| m.livery.clone()).collect(),
-            class: room.settings.class.clone(),
-            mode: room.settings.mode.clone(),
-            difficulty: "elite".to_string(),
-            scheme: "veteran".to_string(),
-            seed: self
-                .config
-                .seed
-                .map_or(0, |seed| seed ^ (u64::from(room.id) << 32) ^ self.launches),
-            people: u8::try_from(seats.len()).unwrap_or(MAX_PLAYERS),
-            opponents: room.settings.opponents,
-            weapons: room.settings.weapons,
-            laps: room.settings.laps,
-            no_barrel_rolls: room.settings.no_barrel_rolls,
-            // A seat's own level only where the room allows the assist, and never past the
-            // levels there are.
-            assists: room
-                .members
-                .iter()
-                .map(|m| {
-                    // Off in a mixed room, as on a LAN: the two titles' tables differ.
-                    if room.settings.pilot_assist && mixed.is_none() {
-                        m.assist.min(max_assist)
-                    } else {
-                        0
-                    }
-                })
-                .collect(),
-            zone_target: room.settings.zone_target,
-            eliminator_rules: room.settings.eliminator_rules.clone(),
-            eliminator_score_target: room.settings.eliminator_score_target,
-            eliminator_kill_target: room.settings.eliminator_kill_target,
-            // A player host's race mounts the mods it has on; a server room's, those chosen
-            // when it was made.
-            mods: if mixed.is_some() {
-                Vec::new()
-            } else {
-                self.listed(&room.settings.title, Self::host_of(room), &room.mods)
-                    .1
-                    .to_vec()
-            },
-        };
-        Launch {
-            room: room.id,
-            params,
-            seats,
-            hosted: room.hosted,
-            slot,
         }
     }
 }

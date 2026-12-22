@@ -14,6 +14,7 @@ fn held(buttons: u32, x: f32) -> Held {
 
 fn params() -> RaceParams {
     RaceParams {
+        series: None,
         family: String::new(),
         liveries: vec!["livery2".into(), String::new(), "livery4".into()],
         mods: Vec::new(),
@@ -310,6 +311,8 @@ fn sample_board() -> Board {
     Board {
         rows: vec![
             BoardRow {
+                leg_points: 0,
+                total_points: 0,
                 place: 1,
                 slot: 1,
                 name: "Bob".into(),
@@ -319,6 +322,8 @@ fn sample_board() -> Board {
                 eliminations: 2,
             },
             BoardRow {
+                leg_points: 0,
+                total_points: 0,
                 place: 2,
                 slot: 0,
                 name: "Ada".into(),
@@ -328,6 +333,8 @@ fn sample_board() -> Board {
                 eliminations: 0,
             },
             BoardRow {
+                leg_points: 0,
+                total_points: 0,
                 place: 3,
                 slot: 2,
                 name: String::new(),

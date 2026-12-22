@@ -31,6 +31,8 @@ struct Waiting {
     title: String,
     /// The family they can race in, empty for none.
     family: String,
+    /// The hello's token: the seat a later leg of a Tournament asks for.
+    token: String,
     link: Box<dyn Link>,
 }
 
@@ -177,7 +179,7 @@ impl Lobby {
                     livery,
                     title,
                     family,
-                    ..
+                    token,
                 }) if protocol == PROTOCOL
                     && !self
                         .absent_ships
@@ -193,6 +195,7 @@ impl Lobby {
                                 livery,
                                 title,
                                 family,
+                                token,
                                 link,
                             });
                             continue;
@@ -266,6 +269,12 @@ impl Lobby {
     #[must_use]
     pub fn liveries(&self) -> Vec<String> {
         self.waiting.iter().map(|w| w.livery.clone()).collect()
+    }
+
+    /// The token each waiting person's hello carried, in the order of [`Self::names`].
+    #[must_use]
+    pub fn tokens(&self) -> Vec<String> {
+        self.waiting.iter().map(|w| w.token.clone()).collect()
     }
 
     /// Hands over everyone waiting, name and link, first arrival first.

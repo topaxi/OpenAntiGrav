@@ -16,6 +16,7 @@ fn room(id: u32, owner: &str, members: u8, joinable: bool) -> RoomInfo {
         id,
         owner: owner.into(),
         settings: RoomSettings {
+            legs: Vec::new(),
             title: "Wipeout Pulse".into(),
             track: "Data\\Environments\\02_Track\\track.vex".into(),
             class: "venom".into(),
@@ -158,6 +159,7 @@ fn the_room_says_who_is_ready_and_where_the_room_is() {
         },
     ];
     let snapshot = |phase, note: &str| Snapshot {
+        leg: 0,
         family: String::new(),
         circuit: String::new(),
         id: 1,
@@ -215,6 +217,7 @@ fn the_room_screen_seats_everyone_in_the_room_and_leaves_the_rest_waiting() {
         })
         .collect();
     let snapshot = Snapshot {
+        leg: 0,
         family: String::new(),
         circuit: String::new(),
         id: 1,
@@ -258,6 +261,7 @@ fn snapshot_of(people: usize, max_players: u8, phase: Phase) -> Snapshot {
     let mut settings = room(1, "ada", 1, true).settings;
     settings.max_players = max_players;
     Snapshot {
+        leg: 0,
         family: String::new(),
         circuit: String::new(),
         id: 1,
@@ -491,6 +495,8 @@ fn a_seat_says_where_its_person_came_in_the_last_race() {
     let board = Board {
         rows: vec![
             BoardRow {
+                leg_points: 0,
+                total_points: 0,
                 place: 1,
                 slot: 1,
                 name: "Bob".into(),
@@ -500,6 +506,8 @@ fn a_seat_says_where_its_person_came_in_the_last_race() {
                 eliminations: 0,
             },
             BoardRow {
+                leg_points: 0,
+                total_points: 0,
                 place: 5,
                 slot: 0,
                 name: "ada".into(),
@@ -712,4 +720,84 @@ fn another_titles_room_is_judged_by_the_familys_circuit_and_craft() {
 
 fn by_slug(slug: &str) -> &'static oag_title::Title {
     oag_source::title::by_slug(slug).expect(slug)
+}
+
+#[test]
+fn a_tournaments_later_circuits_follow_the_first_round_the_list() {
+    let tracks: Vec<String> = ["a", "b", "c"].map(String::from).to_vec();
+    assert_eq!(super::tournament_legs(&tracks, "c", "3"), ["a", "b"]);
+    assert_eq!(super::tournament_legs(&tracks, "a", "8").len(), 7);
+    for (first, races) in [("a", "1"), ("a", ""), ("nowhere", "4")] {
+        assert!(super::tournament_legs(&tracks, first, races).is_empty());
+    }
+}
+
+#[test]
+fn tournament_and_its_races_row_are_for_a_network_page_of_a_title_that_runs_one() {
+    use crate::rules_row::{offers_tournament, tournament_races};
+    let hd = oag_hd::TITLE;
+    assert!(offers_tournament(hd, true) && !offers_tournament(hd, false));
+    assert!(!offers_tournament(oag_pulse::TITLE, true));
+    assert!(!offers_tournament(oag_2048::TITLE, true));
+    let values: Vec<String> = tournament_races(hd, true, true)
+        .into_iter()
+        .map(|choice| choice.value)
+        .collect();
+    assert_eq!(values, ["2", "3", "4", "5", "6", "7", "8"]);
+    assert!(tournament_races(hd, false, true).is_empty());
+    assert!(tournament_races(hd, true, false).is_empty());
+}
+
+#[test]
+fn a_stored_tournament_races_as_single_race_and_opens_on_four_races() {
+    let mut race = crate::settings::Race::default();
+    assert_eq!(race.tournament_races, "4");
+    race.mode = "tournament".into();
+    assert!(race.picks_tournament());
+    assert_eq!(race.page_mode(), Some(oag_race::Mode::SingleRace));
+    assert_eq!(
+        crate::pending_race::PendingRace::stored_mode(&race, |_| true),
+        oag_race::Mode::SingleRace
+    );
+}
+
+#[test]
+fn between_a_tournaments_races_the_room_offers_no_start_or_settings_and_names_the_next() {
+    let strings = strings();
+    let mut room = snapshot_of(2, 4, Phase::Open);
+    room.settings.mode = "tournament".into();
+    room.settings.track = "first".into();
+    room.settings.legs = vec!["second".into()];
+    room.note = "race 2 of 2 is next".into();
+    let viewer = Viewer {
+        owner: true,
+        lacks: None,
+        back_from_race: false,
+    };
+    let fill = |room: &Snapshot| {
+        let mut screen = Join::new(Labels::read_online_room(&strings), 8);
+        super::fill_room(&mut screen, room, viewer, &strings, &|t| {
+            Some(t.to_string())
+        });
+        screen
+    };
+    assert!(fill(&room).can_start());
+    room.leg = 2;
+    let screen = fill(&room);
+    assert!(!screen.can_start());
+    assert!(
+        screen
+            .rows()
+            .iter()
+            .all(|row| !matches!(row, oag_ui_screens::join::Row::Setting(_)))
+    );
+    assert_eq!(super::shown_settings(&room).track, "second");
+    assert_eq!(
+        super::room_hint(&room, viewer, &strings),
+        "RACE 2 OF 2 IS NEXT"
+    );
+    for phase in [Phase::Racing, Phase::Countdown { millis: 1000 }] {
+        room.phase = phase;
+        assert!(!fill(&room).can_start());
+    }
 }

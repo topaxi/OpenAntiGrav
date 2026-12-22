@@ -103,6 +103,7 @@ pub(super) fn capture_online(
     use oag_net::wire::online::{Member, Phase, RoomInfo, RoomSettings, Snapshot};
     const NAMES: [&str; 8] = ["ADA", "BOB", "CYD", "DEE", "EVE", "FAY", "GUS", "HAL"];
     let settings = RoomSettings {
+        legs: Vec::new(),
         title: title.into(),
         track: String::new(),
         class: "venom".into(),
@@ -130,6 +131,7 @@ pub(super) fn capture_online(
     let screen = if still != OnlineStill::List {
         let mut screen = Join::new(Labels::read_online_room(strings), oag_gameplay::MAX_PLAYERS);
         let snapshot = Snapshot {
+            leg: 0,
             family: String::new(),
             circuit: String::new(),
             id: 1,
@@ -154,6 +156,8 @@ pub(super) fn capture_online(
                 rows: (0..people.min(8))
                     .filter(|_| raced)
                     .map(|n| oag_net::wire::board::BoardRow {
+                        leg_points: 0,
+                        total_points: 0,
                         place: [2, 1, 3, 4, 5, 6, 7, 8][n],
                         slot: u8::try_from(n).unwrap_or(0),
                         name: NAMES[n].into(),

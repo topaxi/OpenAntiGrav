@@ -739,6 +739,7 @@ impl Server {
         if self.draws_seeds {
             params.seed = random_seed();
         }
+        self.rooms.drawn(launch.room, &mut params);
         let job = RaceJob {
             params,
             seats: seats

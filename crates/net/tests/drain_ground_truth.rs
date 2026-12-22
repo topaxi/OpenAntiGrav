@@ -149,6 +149,7 @@ impl Lobby {
     /// A room of `owner` and `guest`, both ready.
     pub(crate) fn ready_room(&mut self, owner: usize, guest: usize) {
         self.people[owner].create(RoomSettings {
+            legs: Vec::new(),
             title: "Wipeout Pulse".into(),
             track: params().track,
             class: "VENOM".into(),

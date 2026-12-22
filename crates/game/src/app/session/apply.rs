@@ -1056,6 +1056,8 @@ impl Session {
                 // menu. See `Session::resupply_tracks_for_mode`.
                 self.resupply_tracks_for_mode();
                 self.resupply_eliminator_rules();
+                // TOURNAMENT is there for a Single Race only.
+                self.resupply_race_modes();
                 self.resupply_race_variant();
                 self.resupply_teams();
                 self.resupply_ai_rows();
@@ -1096,6 +1098,7 @@ impl Session {
                 self.resupply_eliminator_rules();
             }
             "race.weapons" => self.settings.race.weapons = text,
+            "race.tournament_races" => self.settings.race.tournament_races = text,
             "ai.difficulty" => self.settings.ai.difficulty = text,
             "ai.driver" => {
                 self.settings.ai.driver = text;

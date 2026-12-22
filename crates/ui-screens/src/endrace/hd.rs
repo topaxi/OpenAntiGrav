@@ -491,6 +491,11 @@ pub fn hd_results_draw_list(
             continue;
         }
         let content = match name {
+            "ResultsTitle" if model.headline == Headline::Standings => strings
+                .get("ER_TOUR_STAN")
+                .map(str::to_owned)
+                .or_else(|| text.string.clone()),
+            "Line1" if model.headline == Headline::Standings => None,
             // A Zone Battle's board is headed `FINAL STANDINGS` in the original's frame.
             "ResultsTitle" if model.zone_battle() => strings
                 .get("ER_FIN_STAN")
@@ -628,7 +633,7 @@ impl RaceGrid {
     fn of(model: &FieldResults, screen: &Screen) -> Option<Self> {
         if !matches!(
             model.headline,
-            Headline::Position(_) | Headline::NoPosition | Headline::Several
+            Headline::Position(_) | Headline::NoPosition | Headline::Several | Headline::Standings
         ) {
             return None;
         }

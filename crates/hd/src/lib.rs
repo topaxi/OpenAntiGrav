@@ -86,6 +86,7 @@ pub const TITLE: &Title = &Title {
     },
     other_serials: &[],
     online_by_default: true,
+    network_tournament: true,
     mounts_pure_dlc: false,
     foreign_serials: FOREIGN_SERIALS,
     // **A watched order since 2026-09-05.** See `frontend::BOOT`'s provenance

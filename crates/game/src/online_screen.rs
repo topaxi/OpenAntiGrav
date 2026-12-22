@@ -300,6 +300,8 @@ pub fn room_hint(room: &Snapshot, viewer: Viewer, strings: &StringTable) -> Stri
     }
     let owner = viewer.owner;
     let phase = match room.phase {
+        // Between a Tournament's races the note says which is next, and nobody starts it.
+        Phase::Open if room.leg > 0 => return room.note.to_uppercase(),
         Phase::Open if owner => say(
             strings,
             "OAG_ONLINE_ROOM_HINT_OWNER",
@@ -353,6 +355,19 @@ pub fn room_hint(room: &Snapshot, viewer: Viewer, strings: &StringTable) -> Stri
     }
 }
 
+/// The room's settings as its line reads them: with the circuit of the Tournament race that
+/// is raced or waited for.
+fn shown_settings(room: &Snapshot) -> RoomSettings {
+    let mut settings = room.settings.clone();
+    if let Some(track) = usize::from(room.leg)
+        .checked_sub(2)
+        .and_then(|after_first| settings.legs.get(after_first))
+    {
+        settings.track.clone_from(track);
+    }
+    settings
+}
+
 /// Fills `screen` (the room form) from `room`: one seat per person up to the room's size, the
 /// line under the title, and - for the owner, until START is pressed - ROOM SETTINGS and MAX
 /// PLAYERS. A seat says the room's circuit, class and mode while the cursor is on it, so a guest
@@ -365,10 +380,15 @@ pub fn fill_room(
     track_name: &dyn Fn(&str) -> Option<String>,
 ) {
     let owner = viewer.owner;
+    // Between a Tournament's races the server takes no edit.
+    let between = room.leg > 0 && room.phase == Phase::Open;
+    // Nobody starts a later race, not even from a room come back to while it is still raced.
+    screen.hold_start(room.leg > 0);
     screen.set_capacity(usize::from(room.settings.max_players));
     let open = owner && room.phase == Phase::Open;
-    screen.set_owner(open.then_some(room.settings.max_players));
-    screen.set_settings(if open {
+    let editable = open && !between;
+    screen.set_owner(editable.then_some(room.settings.max_players));
+    screen.set_settings(if editable {
         setting_rows(&room.settings, strings)
     } else {
         Vec::new()
@@ -379,7 +399,7 @@ pub fn fill_room(
             .map(|m| seat_line(m, &room.board, strings))
             .collect(),
     );
-    let info = room_info(&room.settings, strings, track_name);
+    let info = room_info(&shown_settings(room), strings, track_name);
     // The owner's cursor on another person says what a confirm does there.
     let kick = say(
         strings,
@@ -408,7 +428,7 @@ pub fn fill_room(
 /// Omega's `MP Select` has each of them (`docs/networking/online-lobby.md`, part 1).
 #[must_use]
 pub fn setting_rows(settings: &RoomSettings, strings: &StringTable) -> Vec<(Setting, String)> {
-    let mode = oag_race::Mode::from_name(&settings.mode);
+    let mode = oag_net::series::mode(&settings.mode);
     let on_off = |on: bool| {
         if on {
             strings
@@ -430,8 +450,11 @@ pub fn setting_rows(settings: &RoomSettings, strings: &StringTable) -> Vec<(Sett
             },
         ));
     }
-    // Only a Single Race has the choice (`oag_net::race::room_weapons`).
-    if mode == Some(oag_race::Mode::SingleRace) {
+    // Only a Single Race, or a Tournament of them, has the choice (`oag_net::race::room_weapons`).
+    if matches!(
+        mode,
+        Some(oag_race::Mode::SingleRace | oag_race::Mode::Tournament)
+    ) {
         rows.push((Setting::Weapons, on_off(settings.weapons)));
     }
     rows.push((Setting::BarrelRolls, on_off(!settings.no_barrel_rolls)));
@@ -485,6 +508,20 @@ const ZONE_TARGET_STEP: u8 = 5;
 
 /// Omega's default zone target (`NitroTarget`'s `default="30"`).
 pub const DEFAULT_ZONE_TARGET: u8 = 30;
+
+/// The circuits after `first` of a Tournament of `races`: those that follow it in `tracks`,
+/// the title's own list order, round again past the end. None for a single race or a `first`
+/// the list does not hold. Chosen (`docs/networking/tournament.md`, "The room form").
+#[must_use]
+pub fn tournament_legs(tracks: &[String], first: &str, races: &str) -> Vec<String> {
+    let races: usize = races.parse().unwrap_or(1);
+    let Some(at) = tracks.iter().position(|track| track == first) else {
+        return Vec::new();
+    };
+    (1..races.min(oag_net::series::MAX_LEGS))
+        .map(|leg| tracks[(at + leg) % tracks.len()].clone())
+        .collect()
+}
 
 /// A room's circuit, class and mode on one line.
 #[must_use]

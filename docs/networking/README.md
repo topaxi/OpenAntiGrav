@@ -941,6 +941,8 @@ Pulse, HD and Omega, so the per-room process below is affordable on a 1 GB host
      reconnecting by seat token), `oag-game --online`; the flow Omega used, the wire messages,
      the ports (UDP 60000 lobby, UDP 60001 up for races), how to run it and the deploy steps are in
      [online-lobby.md](online-lobby.md).
+
+A Tournament of several races over LAN or an online room: [tournament.md](tournament.md).
    - LAN stays a listen server inside the client (decision 3 above).
 
 ## Running a local server

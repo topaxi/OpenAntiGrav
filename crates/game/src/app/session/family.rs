@@ -78,6 +78,11 @@ impl Session {
     fn family_race(&self) -> bool {
         let mode = self.race_mode();
         self.shell.as_ref().is_some_and(|shell| {
+            // A Tournament is never open to the family. A title without one reads a stored
+            // Tournament as a Single Race.
+            if shell.title.network_tournament && self.settings.race.picks_tournament() {
+                return false;
+            }
             let race = &self.settings.race;
             shell.half.is_some_and(|half| {
                 shell.track(mode, &race.track).is_some_and(|track| {

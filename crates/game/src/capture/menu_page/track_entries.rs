@@ -25,7 +25,7 @@ pub(super) fn track_entries(
             )
         })
         .collect();
-    let mode = oag_race::Mode::from_name(&settings.race.mode).unwrap_or_default();
+    let mode = settings.race.page_mode().unwrap_or_default();
     // HD's grid: the same order and columns the live screen uses.
     let (labelled, columns) = if layout.hd_track.is_some() {
         oag_raceplay::catalogue::direction_rows(title, mode, &labelled)

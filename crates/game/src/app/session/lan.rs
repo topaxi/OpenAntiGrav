@@ -39,6 +39,7 @@ use crate::app::screen_stage::Screen as StackScreen;
 
 use super::{Session, family};
 
+mod next_leg;
 mod share;
 
 /// Where LAN play is. Lives on the session because the host and the connection outlive the
@@ -83,6 +84,14 @@ enum Step {
         browser: Browser,
         task: Task<anyhow::Result<share::Connected>>,
         progress: std::sync::Arc<oag_net::mod_share::Progress>,
+        to: Found,
+    },
+    /// Dialling a Tournament's host again for its next leg (off the frame thread).
+    Redialing {
+        browser: Browser,
+        task: Task<anyhow::Result<oag_net::wt::WtLink>>,
+        received: Vec<oag_mod::Mod>,
+        seat: usize,
         to: Found,
     },
     /// Joined, waiting for the host's START.
@@ -283,6 +292,13 @@ impl Session {
             );
         }
         let mut params = lan_params(&title, &options, self.scheme, seed());
+        let legs = self.tournament_legs(
+            params.mode == oag_race::Mode::SingleRace.name(),
+            &params.track,
+        );
+        if !legs.is_empty() {
+            params.mode = oag_race::Mode::Tournament.name().to_string();
+        }
         let name = self.lan_name();
         let share::Prepared {
             facts,
@@ -311,6 +327,7 @@ impl Session {
             discovery_port: oag_net::discovery::PORT,
             absent_ships: shell.absent_ships.clone(),
             half: shell.half,
+            legs,
             share: Some(shelf),
         };
         let shared = config.shared().is_some();
@@ -873,6 +890,30 @@ impl Session {
                     return;
                 }
             },
+            Step::Redialing {
+                browser,
+                mut task,
+                received,
+                seat,
+                to,
+            } => {
+                if !task.is_finished() {
+                    (
+                        Step::Redialing {
+                            browser,
+                            task,
+                            received,
+                            seat,
+                            to,
+                        },
+                        Rows::Seats(Vec::new()),
+                        None,
+                    )
+                } else {
+                    self.lan_redialled(browser, task.join(), received, seat, to);
+                    return;
+                }
+            }
             step @ (Step::Settings | Step::ShipPick) => {
                 self.lan = Some(Lan { step });
                 return;
@@ -950,6 +991,7 @@ pub(super) fn lan_params(
     let mode = oag_net::race::network_mode(options.mode);
     let picks = oag_net::race::eliminator_picks(options);
     oag_net::wire::RaceParams {
+        series: None,
         title: title.to_string(),
         // A LAN host names the family at START, when somebody brought another title of it.
         family: String::new(),
@@ -1155,6 +1197,7 @@ mod tests {
                 port: 0,
                 discovery_port: discovery,
                 absent_ships: Vec::new(),
+                legs: Vec::new(),
                 share: None,
             })
             .expect("hosts");

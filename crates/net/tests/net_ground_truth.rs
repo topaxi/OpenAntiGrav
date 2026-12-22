@@ -20,6 +20,7 @@ pub(crate) const IMAGE: &str = "pulse-psp-eu.chd";
 
 pub(crate) fn params() -> RaceParams {
     RaceParams {
+        series: None,
         family: String::new(),
         liveries: Vec::new(),
         mods: Vec::new(),
@@ -278,6 +279,7 @@ fn a_lan_host_is_found_joined_started_and_raced_by_two_over_real_sockets() {
         content: 0,
         discovery_port,
         absent_ships: Vec::new(),
+        legs: Vec::new(),
         share: None,
     })
     .expect("hosts");
@@ -637,6 +639,7 @@ fn the_lobby_forks_real_races_and_the_clients_reconnect_to_them_and_come_back() 
         // Three rooms, each owned by its first person, start one after the other.
         for owner in [0, 2, 4] {
             people[owner].create(RoomSettings {
+                legs: Vec::new(),
                 title: "Wipeout Pulse".into(),
                 track: params().track,
                 class: "VENOM".into(),
