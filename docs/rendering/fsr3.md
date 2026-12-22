@@ -580,6 +580,44 @@ XDG_CONFIG_HOME=/tmp/oag-fsr3/config XDG_DATA_HOME=/tmp/oag-fsr3/data XDG_STATE_
 
 `[graphics] renderer = "vulkan: <adapter name>"` in the config picks the GPU.
 
+## The lock scatter above 100%
+
+`prepare_reactivity` writes `new_locks` at the presentation texel each render
+texel's jittered sample landed on. Upstream only upscales, so no two render texels
+land on one texel. A render scale above 100 (ours, up to 200) does land several,
+and `textureStore` from each is a data race: the GPU's scheduling picks the winner,
+and the accumulation carries it into later frames.
+
+**Fix (chosen, upstream has no case for it):** the first render texel of a
+presentation texel writes, with the strongest lock among them. The footprint is
+one texel at or below 100, so those frames are unchanged. Each render texel's lock
+is still evaluated once, but there are a few more position lookups at every scale
+and above 100 one invocation walks its footprint serially; GPU cost not measured.
+
+Evidence, 2026-12-22, Intel ARL, Pulse PSP, `--drive`, 40 frames, render scale
+200 (2880x1632 allocation), the extent forced through 2880x1632, 2160x1224,
+1440x816, 720x408:
+
+| Lock scatter | Two identical 2D runs, differing frames |
+| --- | --- |
+| a store per render texel | about 25 of 40, 1 to 4 pixels |
+| switched off | 0 |
+| one writer per presentation texel | 0 |
+
+Not a stereo effect: the eyes differed because each eye's chain raced on its own.
+A fixed extent at 2880x1632 or 720x408, one step 2880x1632 to 720x408 or to
+1440x816 after 20 frames, and FSR 1 on the same forced schedule showed no
+difference in two runs each; why those do not show the race was not read.
+`fsr3::tests::two_locks_on_one_presentation_texel_keep_the_strongest` holds the
+rule. After the fix, 30 3D runs of 40 frames (Pulse, Pure and HD, 10 each, scale
+200 stepping down at `target_fps = 480`) had 0 differing pixels between the eyes.
+
+**What it moves**, same day, 2D, 40 frames against the old shader, equal state
+hashes throughout: at scale 100 nothing on Pulse, Pure or HD. At a fixed 200 up to
+5 pixels of a 1440x816 frame on Pulse and 4 on HD (1 level), 18 on Pure (4
+levels). The old picture there was whichever write ran last, which repeated on
+this GPU at a fixed extent and is not something another GPU owes.
+
 ## A split screen: a chain per view (2026-10-16)
 
 Each view of a split is resolved by a chain of its own (`Fsr3::sibling`: the passes shared, the

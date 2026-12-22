@@ -154,7 +154,7 @@ fn at_hds_power_the_eyes_differ() {
 }
 
 /// A craft hull big enough to fill much of the chase camera's view, stamping the glow mask.
-fn glowing_hull() -> Livery {
+pub(super) fn glowing_hull() -> Livery {
     let mut livery = livery();
     livery.hull.stamps_glow = true;
     for vertex in &mut livery.hull.vertices {

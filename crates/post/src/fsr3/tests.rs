@@ -935,7 +935,48 @@ fn the_intermediates_are_allocated_at_the_ceiling_and_the_cost_is_reportable() {
     );
 }
 
+/// Above 100% two render texels of one presentation texel can both ask for a lock. A store from
+/// each leaves whichever the GPU ran last, so the stronger sits first in one pair and second in
+/// the other: no execution order keeps both (`docs/rendering/fsr3.md`, "The lock scatter above
+/// 100%").
+fn two_locks_on_one_presentation_texel_keep_the_strongest(formats: Formats) {
+    const RENDER: (u32, u32) = (16, 16);
+    const UPSCALE: (u32, u32) = (8, 8);
+    let mut colour = [[0.05f32; 3]; 256];
+    let mut set = |x: usize, y: usize, value: f32| colour[y * 16 + x] = [value; 3];
+    // Each pair lands on one presentation texel, and only the member beside the black texel
+    // has it in its 3x3, which makes its lock the stronger.
+    set(2, 2, 1.0);
+    set(3, 3, 0.98);
+    set(1, 1, 0.0);
+    set(10, 10, 0.98);
+    set(11, 11, 1.0);
+    set(12, 12, 0.0);
+    let depth = [0.5f32; 256];
+    let Some(scene) = Scene::run_sized(
+        formats,
+        (RENDER, UPSCALE),
+        &[readback::Input {
+            depth: &depth,
+            colour: &colour,
+        }],
+        false,
+        [0.0, 0.0],
+        |_| true,
+    ) else {
+        return;
+    };
+    let locks = scene.read_unorm(&scene.fsr3.targets().expect("targets").new_locks.texture);
+    for (at, what) in [(8 + 1, "first"), (5 * 8 + 5, "second")] {
+        assert_eq!(
+            locks[at], 1.0,
+            "the pair whose {what} member is the stronger did not keep its lock"
+        );
+    }
+}
+
 on_both_formats! {
+    two_locks_on_one_presentation_texel_keep_the_strongest,
     a_jittered_still_scene_converges_on_a_history_it_trusts,
     the_farthest_depth_is_the_centre_s_own_and_never_a_neighbourhood_maximum,
     the_luma_pyramid_reduces_the_farthest_depth_by_a_plain_box_average,

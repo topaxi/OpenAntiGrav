@@ -65,9 +65,6 @@ fn one_extent_from(
     reconstruction: &str,
 ) {
     // At 100 FSR 1 can cost less than the budget, which leaves the controller nothing to do.
-    // FSR 3 starts at 100: stepping down from 200 leaves the eyes of Pulse and Pure a few pixels
-    // apart (`docs/rendering/dynamic-resolution.md`, "Stereo 3D").
-    let scale = if reconstruction == "fsr3" { 100 } else { 200 };
     let scratch = oag_testdata::scratch::dir(&format!("drive-stereo-drs-{reconstruction}"));
     let config = scratch.join("config/oag");
     std::fs::create_dir_all(&config).expect("a config dir");
@@ -77,7 +74,7 @@ fn one_extent_from(
         format!(
             "[display]\nframe_limit = \"unlimited\"\n\n\
              [render_profiles.\"{profile}\"]\ntarget_fps = \"480\"\nminimum_resolution = 50\n\
-             render_scale = {scale}\n"
+             render_scale = 200\n"
         ),
     )
     .expect("a profile");
