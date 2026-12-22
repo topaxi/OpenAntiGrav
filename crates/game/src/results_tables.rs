@@ -444,6 +444,45 @@ mod tests {
         assert_eq!(rebuilt, old);
     }
 
+    #[test]
+    fn standings_are_totals_best_first_and_the_servers_once_it_has_said() {
+        let roster: Vec<String> = (0..8).map(|slot| format!("team{slot}")).collect();
+        let board = two_people();
+        let before = [0, 20, 7, 0, 0, 0, 0, 0];
+        let local = standings_rows(&board, &roster, &before, None);
+        assert!(local.iter().all(|row| row.time_ticks.is_none()));
+        let points: Vec<u32> = local
+            .iter()
+            .filter_map(|row| row.score)
+            .map(|s| s.points)
+            .collect();
+        assert!(points.windows(2).all(|w| w[0] >= w[1]), "{points:?}");
+        assert_eq!(local[0].place, 1);
+        let server = oag_net::wire::board::Board {
+            rows: board
+                .rows
+                .iter()
+                .map(|row| oag_net::wire::board::BoardRow {
+                    place: row.place,
+                    slot: row.slot,
+                    name: String::new(),
+                    laps: 0,
+                    finish_ticks: None,
+                    best_lap_ticks: None,
+                    eliminations: 0,
+                    leg_points: 0,
+                    total_points: 100 + u16::from(row.slot),
+                })
+                .collect(),
+        };
+        let served = standings_rows(&board, &roster, &before, Some(&server));
+        let top = board.rows.iter().map(|row| row.slot).max().expect("rows");
+        assert_eq!(
+            served[0].score.map(|s| s.points),
+            Some(100 + u32::from(top))
+        );
+    }
+
     /// Source-level: the session builds the table's zones and the board's rebuild keeps them,
     /// both on the far side of a window no unit test drives.
     #[test]

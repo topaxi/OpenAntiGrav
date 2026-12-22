@@ -160,12 +160,8 @@ impl Rooms {
             settings.legs.clear();
             return Ok(());
         }
-        let runs = self
-            .config
-            .kin
-            .iter()
-            .any(|title| title.name == settings.title && title.network_tournament);
-        if !runs {
+        let named = self.config.kin.iter().find(|t| t.name == settings.title);
+        if !named.is_some_and(|t| t.network_tournament) {
             return Err(refuse(Refusal::BadSettings, "unknown race mode"));
         }
         if settings.legs.len() + 1 < crate::series::MIN_LEGS
