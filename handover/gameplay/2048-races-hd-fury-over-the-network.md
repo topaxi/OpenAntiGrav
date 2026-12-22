@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [2048, hd]
-updated: 2026-12-22
-summary: "2048 with both packs races HD/Fury on a LAN and online, Single Race or Eliminator; a mixed Tournament and Zone Battle still refuse"
+updated: 2026-12-23
+summary: "2048 with both packs races HD/Fury on a LAN and online (Single Race, Eliminator, Tournament); Zone Battle still refuses"
 categories: [gameplay, frontend]
 ---
 
@@ -11,19 +11,16 @@ categories: [gameplay, frontend]
 **Requirement (decided 2026-12-21):** in network play, a 2048 player who has the HD and Fury DLC packs can
 race players on Wipeout HD/Fury, as the originals could.
 
-A Single Race and an Eliminator work from both sides, on a LAN and through a lobby. How, what was measured and what is refused:
+A Single Race, an Eliminator and a Tournament work from both sides, on a LAN and through a lobby. How, what was measured and what is refused:
 [cross-play.md](../../docs/gameplay/cross-play.md), "Racing by HD's rules", and
 [ADR-0130](../../docs/architecture/adr/0130-a-mixed-room-sends-the-servers-state.md).
 
 ## Open
 
 - **`--connect` and a single-race `oag-server`** race one title; the lobby takes both.
-- **Tournament.** HD/Fury has a network Tournament
-  ([tournament.md](../../docs/networking/tournament.md)); a mixed room refuses it. To add it,
-  list `tournament` in `oag_hd::cross_play::MODES` and add a ground truth: the standings are
-  scored by the server, the client needs only the series in `RaceParams`. Also open there: a
-  circuit per leg in the room form, hiding the lobby's START and ROOM SETTINGS between legs,
-  and a test of rejoin during a later leg.
+- **Tournament, what is left.** Player-hosted mixed Tournament rooms were not driven or tested. A
+  2048 LAN or online room with nobody from HD in it runs a Tournament on 2048's own rules (its
+  RACE page offers one only for an HD craft). 2048 has no `Tournament C` circuit-per-race picker.
 - **Zone Battle.** Its fields are not in `oag_raceplay::server_state`, and 2048 reads no Zone Battle
   table from `hdships`. A mode is offered by adding its name to `oag_hd::cross_play::MODES`, with a
   ground truth.
@@ -40,6 +37,6 @@ A Single Race and an Eliminator work from both sides, on a LAN and through a lob
 
 ## Next Steps
 
-1. **The mixed room Tournament**, above.
+1. **Zone Battle in a mixed room**, above.
 2. **Separately:** the 2048 title's table choice for HD-lineage races (small, ready once its single-player
    selector is confirmed live in Vita3K).
