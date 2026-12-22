@@ -746,6 +746,7 @@ impl Scene {
                 chunks: chunk_set.as_ref(),
                 frustum: frustum.as_ref(),
             });
+            let rest = self.is_second_eye();
             crate::adverts::render(
                 &self.adverts,
                 uploads.queue(),
@@ -753,14 +754,28 @@ impl Scene {
                 seconds,
                 (race, anim_seconds),
                 seen,
+                rest,
             );
-            if let Some(screens) = &self.video_screens {
-                screens.upload(uploads.queue(), seconds, seen);
+            if !rest {
+                if let Some(screens) = &self.video_screens {
+                    // The second eye's own visible set is not known yet, so its frustum
+                    // alone culls.
+                    let other = self.second_eye_frustum.get();
+                    let second =
+                        seen.filter(|_| self.is_first_eye())
+                            .map(|seen| crate::adverts::Seen {
+                                set: None,
+                                chunks: None,
+                                frustum: other.as_ref(),
+                                ..seen
+                            });
+                    screens.upload(uploads.queue(), seconds, seen, second);
+                }
+                self.frame_work.update(|w| super::FrameWork {
+                    advert_cards: w.advert_cards + 1,
+                    ..w
+                });
             }
-            self.frame_work.update(|w| super::FrameWork {
-                advert_cards: w.advert_cards + 1,
-                ..w
-            });
         }
         oag_gpu::perfprobe::mark("scenery-anims");
         let (set, chunks) = (visible_set.as_ref(), chunk_set.as_ref());

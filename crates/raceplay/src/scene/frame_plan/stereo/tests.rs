@@ -61,7 +61,14 @@ fn a_stereo_plan_holds_two_views_in_eye_order_each_with_its_eyes_matrices() {
     let x = |index: usize| plan.view(index).main_view().view.inverse().w_axis.x;
     assert!(x(0) < 0.0 && x(1) > 0.0, "{} {}", x(0), x(1));
     // Each eye draws a whole picture's passes and then its own HUD; the output closes the frame.
-    assert_eq!(kinds(plan.view(0)), kinds(plan.view(1)));
+    // But for the shadow maps, which the left eye draws for both.
+    let once = |kind: &PassKind| *kind == PassKind::ShadowMaps;
+    assert!(kinds(plan.view(0)).iter().any(once));
+    let rest: Vec<PassKind> = kinds(plan.view(0))
+        .into_iter()
+        .filter(|kind| !once(kind))
+        .collect();
+    assert_eq!(rest, kinds(plan.view(1)));
     assert_eq!(kinds(plan.view(0)).last(), Some(&PassKind::Hud));
     assert_eq!(kinds(&plan.after), [PassKind::EyeOutput]);
 }
@@ -112,14 +119,21 @@ fn no_target_is_shared_between_eyes_unless_the_plan_says_so() {
         TargetId::Depth,
         TargetId::Velocity,
         TargetId::Reflection,
-        TargetId::ShadowMaps,
         TargetId::ProbeMaps,
     ] {
         assert!(plan.reused.contains(&id), "{id:?} in {:?}", plan.reused);
     }
     assert!(!plan.reused.contains(&TargetId::Scene));
-    // The portal view is drawn once, before the eyes, and both read it: shared, by name.
-    assert_eq!(plan.shared, [TargetId::Portal]);
+    // The portal view, the maps and the cards are the frame's: both eyes read what was drawn once.
+    assert_eq!(
+        plan.shared,
+        [
+            TargetId::Portal,
+            TargetId::ShadowMaps,
+            TargetId::SunOcclusion,
+            TargetId::AdvertCards
+        ]
+    );
 }
 
 #[test]

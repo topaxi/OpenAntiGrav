@@ -23,6 +23,14 @@ impl Scene {
             .map_or(0, crate::adverts::Cards::rebound)
     }
 
+    /// How many atlas cells the video screens have written, all frames together.
+    #[cfg(test)]
+    pub(crate) fn screen_cells_written(&self) -> usize {
+        self.video_screens
+            .as_ref()
+            .map_or(0, crate::video_screens::Bound::cells_written)
+    }
+
     /// How many advert card passes this scene has encoded, all frames together.
     #[cfg(test)]
     pub(crate) fn adverts_encoded(&self) -> usize {
