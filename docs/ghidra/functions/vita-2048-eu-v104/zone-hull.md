@@ -68,8 +68,24 @@ This is `ZoneFrame::hull_maps_drawn`, false on 2048.
 `#11` draw the shadow map's caster, whose output is a constant, so the lane reader skips those two. Before that it
 refused the file, and the coverage fell to the red lane: a white patch instead of letters.
 
-**The ordinary HD-lineage hulls name the same material and still read the red lane.** Their emblems are partly missing
-(Feisar on Ubermall and Moa Therma). The same reader restores them; it is limited to the Zone hull for now.
+The ordinary HD-lineage hulls name the same material, and the same programs decide them (2026-12-22). Of 2048's
+models, only hulls under `hdships` use it: Feisar, Icaras and Mirage (ship and LODs) and the Zone hull (ship, wreck,
+`Zoneship_dead`). No circuit and no 2048-native craft does, and the other HD-lineage teams name no `basicalpha` file.
+
+| Hull | Picture | What the alpha lane changes |
+| --- | --- | --- |
+| Feisar | `feisar_glass.gxt` | the rear panels' badge, stencil row and triangle show, as in the Vita3K frames |
+| Icaras | `icarashd_grill_512.gxt` | a few hundred edge pixels at most on an 800x600 model view |
+| Mirage | `mirage_hud.gxt` | the same, under the canopy |
+| Zone wreck, `Zoneship_dead` | `team.gxt`, `zone_glass.gxt` | a white patch reading "Blank" (the picture before any livery) is gone |
+
+On the 14 ordinary Time Trial pairs that show Feisar, the frames differ from the red lane only at the hull and at
+opponents ahead. RMSE in the hull box (`x 370..590, y 260..544`) moves by 0.0008 at most, either way: the badge is a
+small dark shape, and the two hull poses differ by some pixels. The picture is the evidence, not that figure. No
+original frame of Icaras, Mirage or a wreck was compared.
+
+**Omega: checked, differs.** Its builder already puts every material on the alpha lane, so this reader is skipped
+there and nothing moves. Its GCN `basicalpha` programs were not read.
 
 ## Against the pairs
 
@@ -149,4 +165,4 @@ reads that the maps are not drawn. No original frame of one exists.
 - **HD: checked, differs.** HD keeps its probe tint and its maps
   ([zone-hull-light.md](../ps3-hdfury-eu/zone-hull-light.md)).
 
-Tests: `psp2_zone_hull_ground_truth`, `zone_fallback_ground_truth`, `vita_hull_albedo_lit_path`.
+Tests: `psp2_zone_hull_ground_truth` (the Zone hull, and every `basicalpha` hull draw), `zone_fallback_ground_truth`, `vita_hull_albedo_lit_path`.

@@ -1,5 +1,6 @@
 //! The Zone hull of 2048's HD-lineage circuits draws on its own programs: the paint's rim and
-//! normal map, the side cells' flash and the team lettering's coverage
+//! normal map, the side cells' flash and the team lettering's coverage, which the ordinary
+//! HD-lineage hulls' decals share
 //! (`docs/ghidra/functions/vita-2048-eu-v104/zone-hull.md`).
 //!
 //! **`#[ignore]`d and never run in CI**: needs the extracted 2048 package
