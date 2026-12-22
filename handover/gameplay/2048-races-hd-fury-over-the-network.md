@@ -32,18 +32,20 @@ A LAN Single Race works from both sides. How, what was measured and what is refu
 - **2048 ends a LAN race on our built-in results table, not on its own pages**, in a room of 2048 alone
   too. That is a choice, not a fault: `build_endrace_touch` keeps the table when several people raced,
   because 2048's pages sum up one person. `endrace` in the drive state stays empty for it.
-- **A joiner's own RACE page leaks into what is said of the race**: `app/session/load.rs` copies only the
-  circuit from the server's options into the run's, so the drive state reads `mode=time_trial` in a Single
-  Race. The race itself runs the right mode. The loyalty award (`app/session/frame.rs`, `HdRace { mode }`
-  and `options.team`) reads the same options, so a joiner is probably paid for the wrong mode and team
-  (read in the code, no award was seen).
+- **A network race pays loyalty on HD and Pulse alone.** Their end pages bank it (`build_endrace`), by the
+  race's own mode and the joiner's own team. The block that pays 2048, Pure and Omega
+  (`app/session/frame.rs`) runs only without a network race, so a joiner and a host there get nothing.
+  Undecided whether they should.
+- **A joiner's end pages read slot 0**: `build_endrace` takes `kills` and the lap splits from
+  `ships[0].standing`, the host's. An HD joiner's Eliminator loyalty, and a Pulse joiner's lap table, are
+  then the host's (read in the code, not seen). `SimRace::player_standing` is the joiner's own.
 - **Unread:** the cross-play track grid's circuit list, the grid size, `CrossPlayVITA`'s reader in HD 2.51.
 
 ## Next Steps
 
 1. **Online:** a room that names the family, the browser row, then the loopback ground truth through a lobby.
-2. **Pay a joiner's loyalty by the race's own mode and team**, as `build_endrace` already does for the
-   end pages when `net` is set. A test joins with another mode on its own RACE page.
+2. **Read the joiner's own standing on the end pages** (`player_standing` for `ships[0].standing`), with a
+   joiner whose kills differ from the host's.
 3. **Tournament and Eliminator** in a mixed room.
 4. **Separately:** the 2048 title's table choice for HD-lineage races (small, ready once its single-player
    selector is confirmed live in Vita3K).
