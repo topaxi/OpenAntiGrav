@@ -1,6 +1,6 @@
-//! Pulse's and Pure's stereo eye law is HD 02.51's carried over by the chase camera's distance,
-//! so the screen's depth falls at the same place relative to the craft
-//! (`docs/rendering/stereo.md`, "Pulse and Pure").
+//! The stereo eye law of a title with no 3D of its own is HD 02.51's carried over by the chase
+//! camera's distance, so the screen's depth falls at the same place relative to the craft
+//! (`docs/rendering/stereo.md`, "Pulse and Pure" and "2048 and Omega").
 //!
 //! **`#[ignore]`d and never run in CI.** It needs the discs in `data/images/`.
 
@@ -32,7 +32,6 @@ fn convergence_over_craft(image: &str, law: StereoLaw) -> Option<(f32, f32)> {
         .x_axis
         .x;
     let pair = stereo::pair(law.race, stereo::Strength::default());
-    eprintln!("{image}: craft {} m00 {m00}", -craft.z);
     Some((m00 * pair.a / pair.b / -craft.z, 2.0 * pair.b * 640.0))
 }
 
