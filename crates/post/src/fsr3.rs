@@ -258,24 +258,16 @@ fn shared_group(
         usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
-    let shared = device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("fsr3 shared"),
+    let shared = crate::pass::group(
+        device,
+        "fsr3 shared",
         layout,
-        entries: &[
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: constants.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: wgpu::BindingResource::Sampler(point),
-            },
-            wgpu::BindGroupEntry {
-                binding: 2,
-                resource: wgpu::BindingResource::Sampler(linear),
-            },
+        &[
+            constants.as_entire_binding(),
+            wgpu::BindingResource::Sampler(point),
+            wgpu::BindingResource::Sampler(linear),
         ],
-    });
+    );
     (constants, shared)
 }
 

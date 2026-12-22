@@ -224,13 +224,7 @@ struct Placement {
 /// One picture's exposure and the two groups that read and step it.
 #[derive(Debug)]
 struct Seat {
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "held so the bindings stay valid; the tests read it"
-        )
-    )]
+    /// Held so the bindings stay valid, and copied into the right stereo eye's.
     state: wgpu::Buffer,
     /// The gate's and the composite's read-only binding.
     read: wgpu::BindGroup,

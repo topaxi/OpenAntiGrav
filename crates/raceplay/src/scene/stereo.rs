@@ -10,6 +10,7 @@
 //! for that eye (an upscaler, the HUD) goes in the eye's `after_eye` hook.
 
 use super::frame_plan::{PassKind, plan_stereo};
+use super::lens_flare::OverScene;
 use super::*;
 use crate::stereo::{EyePair, Side, eyes};
 
@@ -98,12 +99,15 @@ impl Scene {
     pub(super) fn run_wo(
         &self,
         wo: &oag_post::wo_composite::Chain,
-        device: &wgpu::Device,
-        queue: &dyn oag_gpu::writes::Writes,
-        encoder: &mut wgpu::CommandEncoder,
-        view: &wgpu::TextureView,
+        over: OverScene<'_>,
         viewport: (f32, f32, f32, f32),
     ) {
+        let OverScene {
+            device,
+            queue,
+            encoder,
+            view,
+        } = over;
         let placed = (
             (viewport.0, viewport.1),
             (viewport.2 as u32, viewport.3 as u32),
