@@ -807,6 +807,11 @@ fn state_of(session: &mut Session) -> State {
             format!("{ended}:{scene}")
         })
         .collect();
+    let race = match session.stack.top() {
+        Stage::Race(stage) => Some(&stage.race),
+        _ => session.stack.paused_race().map(|stage| &stage.race),
+    };
+    state.scenery_sort = race.map(|race| race.scenery_sort().name().to_string());
     let race_scene = match session.stack.top() {
         Stage::Race(stage) => stage.scene.as_deref(),
         _ => session

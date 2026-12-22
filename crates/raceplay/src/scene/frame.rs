@@ -318,12 +318,25 @@ impl Scene {
             // `Scene::composite_bloom` after drawing it, as Pulse PSP's queue
             // order does (`bloom.md`, "The bloom draws over the HUD"). The PS2
             // inherits that order, unmeasured on its own disc.
-            if let Some(bloom) = &self.bloom {
-                bloom.prepare(device, queue, encoder, frame);
-            } else if let Some(bloom) = &self.ps2_bloom {
-                bloom.prepare(device, queue, encoder, frame);
+            match self.stereo_eye.get() {
+                // A stereo frame's eyes are lanes of their own.
+                Some(eye) => {
+                    let lanes = super::bloom::Lanes {
+                        first: eye.index(),
+                        rects: &[viewport],
+                        area: viewport,
+                    };
+                    self.prepare_split_bloom(device, queue, encoder, view, lanes);
+                }
+                None => {
+                    if let Some(bloom) = &self.bloom {
+                        bloom.prepare(device, queue, encoder, frame);
+                    } else if let Some(bloom) = &self.ps2_bloom {
+                        bloom.prepare(device, queue, encoder, frame);
+                    }
+                    self.bloom_pending.set(true);
+                }
             }
-            self.bloom_pending.set(true);
         }
         // The borrowed zoom-streak ring (`BoostZoom`): after the bloom's prepare, before the HUD.
         if plan.runs(PassKind::BoostZoom) {
@@ -353,9 +366,7 @@ impl Scene {
             // The glow of Pulse, the PS2 and Pure is added after the HUD, past the controls. While
             // a control is on it is added here instead, so the controls cover it as they cover
             // HD's, which is composited before them (`docs/ui/photo-mode.md`, "Picture controls").
-            if self.bloom_pending.get()
-                && race.photo_fx(crate::camera::NEAR_PLANE, self.far).is_some()
-            {
+            if self.glow_owed() && race.photo_fx(crate::camera::NEAR_PLANE, self.far).is_some() {
                 self.composite_bloom_now(encoder, view, viewport);
             }
             self.run_photo_fx(device, queue, encoder, view, viewport, race);

@@ -69,8 +69,9 @@ fn the_2048_audio_toggles_set_the_music_order() {
     let Some(source) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
         return;
     };
-    let to_audio = "ticks 60; press cross; ticks 200; press start; ticks 120; press start; \
-                    ticks 120; press triangle; ticks 60; press right right right; ticks 10; \
+    let to_audio = "until frontend=\"Boot Intro Movie\" within 600; press start; \
+                    until frontend=TitleScreen within 600; press start; \
+                    until frontend=GameModeChoice within 600; ticks 60; press triangle; ticks 60; press right right right; ticks 10; \
                     press cross; ticks 60; press circle; ticks 30; press right; press cross; \
                     ticks 60; expect frontend=OptionsAudio; press down; press down";
     let saved_order = |run: &super::Run| {

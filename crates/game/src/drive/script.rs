@@ -52,6 +52,7 @@ pub const DEFAULT_WITHIN: u32 = 1800;
 pub const CONFIG_SETTINGS: &[(&str, &[&str])] = &[
     ("controls.menu_back", &["original", "circle", "triangle"]),
     ("graphics.scenery_sort", &["original", "depth"]),
+    ("stereo.mode", &["on", "off"]),
 ];
 
 /// The state keys a running race decides by its own ticks, with no thread answering on the wall

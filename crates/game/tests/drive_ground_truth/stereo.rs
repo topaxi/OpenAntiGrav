@@ -11,6 +11,191 @@ fn shot(path: &Path) -> Image {
     decode_png(&std::fs::read(path).expect("a screenshot")).expect("a PNG")
 }
 
+/// The horizontal shift of `right`'s region against `left`'s, in pixels, that makes them most
+/// alike: positive means the right eye's content sits to the right. The region is given in
+/// `left`'s coordinates and read `(dx, dy)` further on in `right`.
+fn shift(
+    (left, right): (&Image, &Image),
+    (x, y, w, h): (usize, usize, usize, usize),
+    (dx, dy): (usize, usize),
+) -> i32 {
+    let patch = |image: &Image, x: usize, y: usize| -> Vec<f64> {
+        let mut values: Vec<f64> = (y..y + h)
+            .flat_map(|row| (x..x + w).map(move |column| (column, row)))
+            .map(|(column, row)| {
+                let at = (row * image.width as usize + column) * 4;
+                image.rgba[at..at + 3].iter().map(|&c| f64::from(c)).sum()
+            })
+            .collect();
+        let mean = values.iter().sum::<f64>() / values.len() as f64;
+        values.iter_mut().for_each(|v| *v -= mean);
+        values
+    };
+    let from = patch(left, x, y);
+    (-40..=40)
+        .map(|by| {
+            let to = patch(right, (x + dx).wrapping_add_signed(by as isize), y + dy);
+            let dot: f64 = from.iter().zip(&to).map(|(a, b)| a * b).sum();
+            let norm: f64 = to.iter().map(|b| b * b).sum::<f64>().sqrt();
+            (by, dot / norm.max(1.0))
+        })
+        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .map_or(0, |best| best.0)
+}
+
+/// Where the strongly red pixels of a region sit, horizontally, from the region's left edge:
+/// the lock-on ring against the track.
+fn red_centre(image: &Image, (x, y, w, h): (usize, usize, usize, usize)) -> Option<f64> {
+    let columns: Vec<usize> = (y..y + h)
+        .flat_map(|row| (x..x + w).map(move |column| (column, row)))
+        .filter(|&(column, row)| {
+            let at = (row * image.width as usize + column) * 4;
+            image.rgba[at] > 180 && image.rgba[at + 1] < 70 && image.rgba[at + 2] < 70
+        })
+        .map(|(column, _)| column - x)
+        .collect();
+    (columns.len() > 100).then(|| columns.iter().sum::<usize>() as f64 / columns.len() as f64)
+}
+
+/// The front end's animated backdrop sits behind the screen by the mode-1 pair, and its text on
+/// it (`docs/rendering/stereo.md`, "Sights, the race camera and the backdrop, read live"). Top
+/// and bottom keeps the full width, so a shift reads in picture pixels.
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn the_menu_backdrop_sits_behind_the_screen_and_its_text_on_it() {
+    let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let dir = oag_testdata::scratch::dir("drive-stereo-backdrop");
+    let still = dir.join("menu.png");
+    let mods = dir.join("no-mods");
+    let run = drive_with(
+        &image,
+        "stereo-backdrop",
+        &format!("boot; ticks 240; screenshot {}", still.display()),
+        None,
+        &[
+            ("OAG_STEREO", "top-bottom"),
+            ("OAG_MODS", mods.to_str().expect("a path")),
+        ],
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+    let image = shot(&still);
+    let half = image.height as usize / 2;
+    // The title and the navigation legend stay put.
+    for region in [(180, 40, 460, 30), (180, 355, 320, 16)] {
+        let by = shift((&image, &image), region, (0, half));
+        assert_eq!(by, 0, "text at {region:?} moved between the eyes");
+    }
+    // The cloud: uncrossed, so the right eye's content sits to the right, and no farther than
+    // the far field's `2 * (65 / 900) * 0.2 * 720` = 20.8 px of this 1440.
+    for region in [(780, 10, 220, 35), (850, 100, 450, 120)] {
+        let by = shift((&image, &image), region, (0, half));
+        assert!(
+            (5..=22).contains(&by),
+            "the backdrop at {region:?} moved {by} px"
+        );
+    }
+}
+
+/// The capture path and the window's own path draw the lock-on ring at the marked craft's depth
+/// and the HUD around it on the screen: the Missile ring sits apart between the eyes, the lap
+/// counter does not.
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn the_missile_sight_is_drawn_at_depth_in_the_capture_and_the_window() {
+    let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let dir = oag_testdata::scratch::dir("drive-stereo-sight");
+    let mods = dir.join("no-mods");
+    let mods = mods.to_str().expect("a path");
+    let capture = dir.join("sight.png");
+    let status = super::game_binary()
+        .arg(&image)
+        .args([
+            "--race",
+            "--mode",
+            "single_race",
+            "--no-audio",
+            "--no-soundtrack",
+        ])
+        .args(["--track", r"Data\Environments\01_Vineta_K\track.vex"])
+        .args([
+            "--give",
+            "missile",
+            "--ticks",
+            "420",
+            "--size",
+            "1280x720",
+            "--screenshot",
+        ])
+        .arg(&capture)
+        .env("XDG_CONFIG_HOME", dir.join("config"))
+        .env("XDG_DATA_HOME", dir.join("data"))
+        .env("XDG_STATE_HOME", dir.join("state"))
+        .env("OAG_MODS", mods)
+        .env("OAG_STEREO", "anaglyph")
+        .env_remove("WAYLAND_DISPLAY")
+        .env_remove("DISPLAY")
+        .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+        .status()
+        .expect("running oag-game");
+    assert!(status.success());
+    let [left, right] = ["sight-left.png", "sight-right.png"].map(|name| shot(&dir.join(name)));
+    let ring = (520, 210, 90, 90);
+    let at = |image: &Image| red_centre(image, ring).expect("a ring");
+    let disparity = at(&left) - at(&right);
+    // Uncrossed, at most the far field's 52 px of 1280.
+    assert!(
+        (-52.5..-25.0).contains(&disparity),
+        "capture: {disparity} px"
+    );
+    let lap = (90, 60, 110, 100);
+    let by = shift((&left, &right), lap, (0, 0));
+    assert_eq!(by, 0, "capture: the lap counter moved");
+
+    // The window's own path, side by side: each eye is squeezed to half the 1440.
+    let window = dir.join("window.png");
+    let script = format!(
+        "boot; ticks 30; mouse 268 148; click; until page=race; ticks 20; \
+         set race.mode=single_race; select launch_race; press cross; until screen=picker; \
+         press cross; until screen.id=ship-select; press cross; until stage=race within 3000; \
+         ticks 320; press cross; ticks 420; screenshot {}",
+        window.display()
+    );
+    let status = super::game_binary()
+        .arg(&image)
+        .args([
+            "--no-audio",
+            "--no-soundtrack",
+            "--give",
+            "missile",
+            "--drive",
+            &script,
+        ])
+        .env("XDG_CONFIG_HOME", dir.join("window-config"))
+        .env("XDG_DATA_HOME", dir.join("window-data"))
+        .env("XDG_STATE_HOME", dir.join("window-state"))
+        .env("OAG_MODS", mods)
+        .env("OAG_STEREO", "side-by-side")
+        .env_remove("WAYLAND_DISPLAY")
+        .env_remove("DISPLAY")
+        .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+        .status()
+        .expect("running oag-game");
+    assert!(status.success());
+    let window = shot(&window);
+    let half = window.width as usize / 2;
+    let ring = (290, 245, 80, 90);
+    let moved = red_centre(&window, ring).expect("a ring")
+        - red_centre(&window, (ring.0 + half, ring.1, ring.2, ring.3)).expect("a ring");
+    assert!((-27.0..-10.0).contains(&moved), "window: {moved} half px");
+    let lap = (60, 75, 80, 100);
+    let by = shift((&window, &window), lap, (half, 0));
+    assert_eq!(by, 0, "window: the lap counter moved");
+}
+
 /// Pixels that differ between a side-by-side picture's two halves.
 fn halves_differ(image: &Image) -> usize {
     let half = image.width as usize / 2;
@@ -66,12 +251,12 @@ fn a_side_by_side_race_is_readable_and_clickable_in_both_halves() {
         );
         assert!(run.output.status.success(), "{}", run.why_not_success());
     }
-    for name in ["flat-menu", "flat-race", "flat-pause", "deep-menu"] {
+    for name in ["flat-menu", "flat-race", "flat-pause"] {
         let image = shot(&path(&format!("{name}.png")));
         assert_eq!(halves_differ(&image), 0, "{name}");
     }
     // Not vacuous: at full power the two eyes are two pictures.
-    for name in ["deep-race", "deep-pause"] {
+    for name in ["deep-menu", "deep-race", "deep-pause"] {
         let image = shot(&path(&format!("{name}.png")));
         assert!(halves_differ(&image) > 10_000, "{name}");
     }
@@ -89,7 +274,7 @@ fn the_3d_rows_switch_the_output_while_the_game_runs() {
     let path = |name: &str| dir.join(format!("{name}.png")).display().to_string();
     let script = format!(
         "boot; ticks 30; mouse 952 150; click; until page=options; select display; \
-         press cross; until page=display; set stereo.mode=on; ticks 10; screenshot {on}; \
+         press cross; until page=display; set stereo.mode=on; set stereo.power=0; ticks 10; screenshot {on}; \
          set stereo.output=frame-packed; ticks 10; screenshot {packed}; \
          set stereo.mode=off; ticks 10; screenshot {off}",
         on = path("on"),
@@ -210,4 +395,78 @@ fn the_rows_opened_from_pause_stop_above_the_button_hints() {
         .next_back()
         .expect("a focused row");
     assert!(lowest < 700, "the list ends at y={lowest}, under the hints");
+}
+
+/// From a boot to a race on the grid, by the title's own menus.
+const TO_A_RACE: &str = "boot; select racebox; press cross; until page=race; \
+    select launch_race; press cross; until screen=picker; press cross; \
+    until screen.id=ship-select; press cross; until stage=race within 6000";
+
+/// While 3D draws two eyes, a Pulse (PSP or PS2) or Pure race sorts its blended scenery by
+/// depth whatever the player's SCENERY SORT says, with the pipelines it needs built; with 3D off
+/// the player's own choice is back. Switched in the pause menu, the sort that race draws with
+/// follows at once (`docs/rendering/stereo.md`, "Pulse and Pure").
+#[test]
+#[ignore = "needs a Pulse PSP, a Pulse PS2 and a Pure disc image under data/images"]
+fn a_race_in_3d_sorts_its_scenery_by_depth_and_gives_it_back() {
+    for name in ["pulse-psp-eu.chd", "pulse-ps2-eu.chd", "pure-psp-eu.chd"] {
+        let Some(image) = oag_testdata::image(name) else {
+            continue;
+        };
+        let dir = oag_testdata::scratch::dir("drive-stereo-sort");
+        let mods = dir.join("no-mods");
+        // Pause, change `stereo.mode`, resume.
+        let toggle = |mode: &str| {
+            format!(
+                "press start; until stage=menu; expect page=pause; config stereo.mode={mode}; \
+                 select continue; press cross; until stage=race within 300"
+            )
+        };
+        // A drive draws only the frames it is asked for, so each check takes a picture first.
+        let shot = |name: &str| format!("screenshot {}", dir.join(name).display());
+        let script = format!(
+            "{TO_A_RACE}; ticks 30; {mono}; expect scenery_sort=original; \
+             {on}; ticks 30; {deep}; expect scenery_sort=depth; \
+             until foliage_pending=0 within 1200; ticks 60; {built}; expect foliage_missed=0; \
+             {off}; ticks 30; {again}; expect scenery_sort=original; quit",
+            on = toggle("on"),
+            off = toggle("off"),
+            mono = shot("mono.png"),
+            deep = shot("deep.png"),
+            built = shot("built.png"),
+            again = shot("again.png"),
+        );
+        let run = drive_with(
+            &image,
+            "stereo-sort",
+            &script,
+            None,
+            &[("OAG_MODS", mods.to_str().expect("a path"))],
+        );
+        assert!(
+            run.output.status.success(),
+            "{name}: {}",
+            run.why_not_success()
+        );
+        // A race that starts in 3D builds the pipelines at load.
+        let started = drive_with(
+            &image,
+            "stereo-sort-loaded",
+            &format!(
+                "{TO_A_RACE}; ticks 30; screenshot {}; expect scenery_sort=depth; \
+                 expect foliage_pending=0; expect foliage_missed=0; quit",
+                dir.join("loaded.png").display()
+            ),
+            None,
+            &[
+                ("OAG_MODS", mods.to_str().expect("a path")),
+                ("OAG_STEREO", "side-by-side"),
+            ],
+        );
+        assert!(
+            started.output.status.success(),
+            "{name}: {}",
+            started.why_not_success()
+        );
+    }
 }

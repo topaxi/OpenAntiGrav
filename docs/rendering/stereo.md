@@ -299,7 +299,14 @@ Reference frames with each eye's matrices and the camera pose:
 `data/reference/hd-stereo/` (grid start, missile and leach sights, backdrop).
 `oag-game --race --camera-pose` with the grid frame's mono pose lines up with the
 original's walls, gantry and the craft ahead (checked by eye on one mono frame,
-90). Our two eyes were not compared.
+90).
+
+**Ours against it (2026-12-22).** `--screenshot` of the grid frame's `render_mono`
+pose in anaglyph, 1280x720, against the original's two eyes, same boxes, same
+correlation measure (disparity in px, original then ours): far city -51.61 and
+-51.63, far-left roof -50.20 and -50.21, near road -35.87 and -37.01 (correlation
+0.82), near wall -40.59 and -40.58, the lap counter 0.07 and -0.00, the clock
+-0.00 and -0.03. The posed capture draws no craft, so the craft is not compared.
 
 **Race camera (94).** `c[256..259]` of the scene draws is each eye's
 view-projection (clip rows as columns). With the race paused, both eyes and the
@@ -361,6 +368,16 @@ and buttons. The law at infinity is `2 x 0.0144444 x 640` = 18.5 px.
 
 2048 and Omega have no 3D TV path ([below](#2048-and-omega)), so there is nothing
 to check against them.
+
+**Ours.** A Missile capture reads -46.08 px on its ring with the HUD at 0.00; the
+disparity of both sights equals the law at the target's depth in
+`stereo_sight_ground_truth` (-48.84 px at w 47.30). The default menu backdrop (the
+Fury point cloud) reads -11.6 to -16.8 px at 1440 wide with the text at 0.0 (far
+field by law 20.8, and a point cloud has finite depth). The reference frames show the
+HD-style scene backdrop, which this build does not draw on HD (`oag_hd`'s
+`menu_scene` is false), so ours is compared with them by law and not by picture. Mode
+1 is the pair of `BackgroundAnimFury_Render`'s 02.51 body, so the point cloud takes
+the right one.
 
 ## The eye law
 
@@ -447,7 +464,7 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
 - **Rows.** The DISPLAY page holds `3D MODE` (off), `3D POWER` (0 to 100 in steps
   of 5, default 100), `3D OUTPUT` and `3D EYE ORDER`
   (`settings::Stereo3d`, `[stereo]` in `settings.toml`), offered only where
-  `oag_title::Looks::stereo` holds a law (HD/Fury). On HD 02.30 or later the
+  `oag_title::Looks::stereo` holds a law (HD/Fury, Pulse, Pure). On HD 02.30 or later the
   first two take the disc's strings `3D` and `3D_STRENGTH` (on EU 02.51 they
   read `3D` and `3D STRENGTH`, checked 2026-12-22 against the installed update);
   before it they keep ours, a departure. The range and defaults of the first two are 02.30's; the
@@ -459,10 +476,10 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   turns stereo on by itself. A headless capture reads the switches alone, so a
   saved setting never changes a picture.
 - **Which titles.** The race camera's `base_a` and `base_b` are
-  `oag_title::Looks::stereo` (`StereoLaw`), set on HD/Fury only. Pulse, Pure,
-  2048 and Omega carry `None`: they get no row, draw mono, and a developer
-  switch warns. An opt-in law for them is open (chosen values, not measured).
-  2048 and Omega: checked, the same answer for both (no law, no row).
+  `oag_title::Looks::stereo` (`StereoLaw`): HD/Fury (measured), and Pulse
+  (PSP and PS2) and Pure ([ours](#pulse-and-pure)). 2048 and Omega carry
+  `None`: they get no row, draw mono, and a developer switch warns. 2048 and
+  Omega: checked, the same answer for both (no law, no row).
 - **The law.** `oag_raceplay::stereo::pair` is the 02.51 law above;
   `Eye::view` left-multiplies the view by a translation of `+A` (left eye) and
   `Eye::projection` the projection by a clip-space translation of `-B` (left
@@ -487,6 +504,10 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   run: each eye's depth and velocity are drawn over the other's, so `fsr3`
   draws as FSR 1 and the `RECONSTRUCTION` row says so. The frame is not timed
   for dynamic resolution.
+- **Glow.** Pulse's and Pure's bloom composite lands on the HUD pass, after both
+  eyes are recorded, so each eye prepares its own (a `Bloom` lane per eye) and
+  the draw says which eye it is compositing (`Scene::set_glow_eye`). Order
+  against the HUD stays per title.
 - **Outputs.** Anaglyph lays the right eye over the left (left eye red, right
   eye green and blue, `oag_post::anaglyph`; ours, HD 02.00's developer mix is
   unread). The packed outputs are only composed by the last pass
@@ -496,7 +517,19 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   line 750), letterboxed into any other window; whether it drives a real frame-packed
   display is untested. A screen filter is skipped while packed (chosen: its
   history would mix the eyes).
-- **Every other screen** (front end, loading, pause, results, movies) is one
+- **Sights.** Each eye's HUD draw names its eye (`RaceView::set_sight_eye`) and
+  `Race::drawn_sight` moves the Missile and Leach reticle by how far that eye's camera
+  moves the target, so it sits at the marked craft's depth in the window, a parked
+  race and a capture. The range test is the mono camera's, so both eyes show it or
+  neither. With no target (the brackets opening again) it stays at screen depth.
+  Tags and score popups stay flat, although the original's world-to-screen reads A.
+- **Menu backdrop.** `StereoLaw::backdrop` (HD: A 0.01, B (65/900) x 0.2) moves the
+  camera of the front end's animated backdrop per eye: the Fury point cloud on HD. The
+  scene backdrop takes the same pair, but no title with a law draws it today. The right eye keeps its own Fury trail and exposure lane,
+  seeded from the left one, so nothing advances twice. A title with no backdrop pair
+  keeps one picture; menu text and buttons are at 0. The ship-select picker's craft
+  is flat.
+- **Every other screen** (loading, pause, results, movies) is one
   picture drawn to both halves. The pointer and fingers map back through the
   packing (`Session::to_canvas`; outside both halves they point at nothing).
   Scripted touch steps in `--drive` are canvas coordinates. The title chooser
@@ -509,7 +542,9 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   warning; a presented or averaged capture too.
 - **Checked** (2026-12-22, EU HD disc, pre-02.30).
   `drive_ground_truth::stereo` holds: side-by-side halves equal at `3D Power` 0
-  and differing at 100 across menu, race and pause; a click in either half
+  and differing at 100 across menu, race and pause; the menu's backdrop shifted and
+  its text unshifted; the Missile ring at depth and the lap counter not, in the
+  capture and in the window; a click in either half
   landing on the same tab; the rows switching the output to side-by-side,
   frame-packed and off while the game runs; the chooser packed, and the DISPLAY page opened from HD's pause screen (GAME
   OPTIONS, where the mode can be changed mid-race) ending above the button
@@ -521,10 +556,39 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   equal the previous build's; the window's state hash equals the headless one
   with stereo off, side-by-side and anaglyph.
 - **Open.** A temporal upscaler per eye; dynamic resolution under stereo;
-  sights at depth and the front end's own eye offset (5d); an opt-in law for
-  the other titles; stereo with split screen; Pulse and Pure's glow over the
-  HUD (`Scene::composite_bloom`) is one buffer the right eye's frame
-  overwrites, which matters only once those titles take a law.
+  tags and popups at depth; the picker's craft; a law for 2048 and Omega;
+  stereo with split screen.
+
+## Pulse and Pure
+
+Neither title ships stereo 3D, so their law is **ours**: chosen, not measured
+(2026-12-22). `StereoLaw` carries `Origin::Chosen`.
+
+- **The race only.** Their front end's backdrop stays flat (`backdrop: None`).
+- **`b` = 0.5625**, HD's. The image shift is in screen space, so far disparity is
+  HD's on every title: `2 * B * 640` = 52 px of 1280 at 100 % (measured 51 px in
+  captures of all three).
+- **`a` = 0.1536** = 0.12 x (11.493 / 8.977): HD's `a` scaled by the chase
+  camera's distance to the craft it follows. The three discs' cameras hold the
+  craft 11.49 units ahead against HD's 8.98, all at the same 60 degree vertical
+  field (`m00` 0.9743), so zero parallax lands at the same fraction of that
+  distance: 0.32, about 3.7 units, and the craft sits about 35 px behind the
+  screen, as HD's does. Held by
+  `stereo_law_ground_truth::each_title_without_3d_converges_where_hds_does_and_no_wider`.
+- **SCENERY SORT is `depth` while 3D draws two eyes**, whatever the setting says:
+  `original` orders a whole tree mesh by one key, which can contradict the depth
+  the two eyes show (not measured). The stored setting is untouched; the row is
+  greyed, reads `depth` and says `3D SORTS SCENERY BY DEPTH`. A race that starts
+  in 3D builds the foliage pipelines at load; switching 3D on in the pause menu
+  starts the same build the SCENERY SORT row starts. A split screen draws mono and
+  keeps the player's choice (the menu row still reads `depth`). HD, Omega and 2048
+  keep their own order. On Pulse PS2 the picture moves little, because its trees
+  already write depth ([draw-order.md](draw-order.md), "SCENERY SORT").
+- **Checked** (2026-12-22, EU discs of Pulse PSP, Pulse PS2 and Pure): at
+  `3D Power` 0 the two eyes are equal (AE 0); at 100 they differ, far disparity
+  51 px, and the HUD starts at the same column in both (+-1 px on Pure, against a
+  bright background). Mono pictures and `final_state_hash` at tick 400 equal the
+  previous build's on all five titles and on a two-view split.
 
 ## 02.51's eye law (read 2026-12-21)
 

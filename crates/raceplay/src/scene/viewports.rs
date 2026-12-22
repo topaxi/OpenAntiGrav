@@ -492,7 +492,17 @@ impl Scene {
             "race viewports post",
             |writes, encoder| {
                 plan.after.runs(PassKind::SplitBloom)
-                    && self.prepare_split_bloom(device, writes, encoder, view, rects, area)
+                    && self.prepare_split_bloom(
+                        device,
+                        writes,
+                        encoder,
+                        view,
+                        super::bloom::Lanes {
+                            first: 0,
+                            rects,
+                            area,
+                        },
+                    )
             },
         );
         stats.hd_bloom_encoded = post_ran && self.hd.is_some();

@@ -504,10 +504,11 @@ pub const LOOKS: &Looks = &Looks {
         origin: Origin::InheritedFrom("Wipeout Pulse (PSP)"),
     },
     reduced_bloom: true,
-    // 02.51's race camera pair, mode 2, from the static block at `0x0075f10c`
-    // (`docs/rendering/stereo.md`, "The law lane 5b implements").
+    // 02.51's race camera pair (mode 2) and front-end backdrop pair (mode 1), from the static
+    // block at `0x0075f10c` (`docs/rendering/stereo.md`, "The law lane 5b implements").
     stereo: Some(oag_title::StereoLaw {
         race: oag_title::EyeBase { a: 0.12, b: 0.5625 },
+        backdrop: Some(oag_title::EyeBase { a: 0.01, b: 0.2 }),
         origin: Origin::Measured,
     }),
     ..Looks::unread(SHIELD)

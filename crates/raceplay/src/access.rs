@@ -231,6 +231,13 @@ impl Race {
     }
 
     #[cfg(feature = "view")]
+    /// What [`Self::set_scenery_sort`] last set.
+    #[must_use]
+    pub fn scenery_sort(&self) -> oag_display::display::ScenerySort {
+        self.view.scenery_sort
+    }
+
+    #[cfg(feature = "view")]
     /// Whether the circuit's blended foliage lays its own depth down before the list draws
     /// ([`oag_display::display::ScenerySort::Depth`]). Only the PSP preset's list B has a
     /// per-mesh key to correct; HD's tube and the titles that share it keep their own order,

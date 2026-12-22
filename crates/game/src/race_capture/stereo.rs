@@ -7,6 +7,7 @@
 use crate::stereo::{Eyes, Stereo};
 use oag_post::anaglyph::Anaglyph;
 use oag_present::perf::SceneStats;
+use oag_raceplay::stereo::{Eye, Side};
 use oag_raceplay::{Gpu, Race, Scene, ViewSettings, WindowEffects};
 use std::cell::{Cell, RefCell};
 
@@ -53,14 +54,28 @@ impl Shots {
         self.stats.get()
     }
 
-    /// The right eye's target and view, for the second shot.
-    pub(super) fn right(&self) -> oag_post::anaglyph::Eye {
-        self.anaglyph
-            .borrow()
-            .as_ref()
-            .and_then(Anaglyph::right)
-            .cloned()
-            .expect("drawn at the first shot")
+    /// Aims the HUD's sights at shot `shot`'s eye and returns the right eye's target and view,
+    /// for the second shot.
+    pub(super) fn begin_shot(
+        eyes: Option<&Self>,
+        shot: usize,
+        race: &Race,
+    ) -> Option<oag_post::anaglyph::Eye> {
+        let shots = eyes?;
+        let side = Side::BOTH[shot];
+        race.view_state().set_sight_eye(Some(Eye {
+            side,
+            pair: shots.eyes.stereo.pair,
+        }));
+        (side == Side::Right).then(|| {
+            shots
+                .anaglyph
+                .borrow()
+                .as_ref()
+                .and_then(Anaglyph::right)
+                .cloned()
+                .expect("drawn at the first shot")
+        })
     }
 
     /// Where shot `shot`'s eye is written: `<stem>-left` or `<stem>-right` beside `path`.

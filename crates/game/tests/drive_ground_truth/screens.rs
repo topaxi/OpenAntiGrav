@@ -646,8 +646,9 @@ fn the_2048_view_config_page_returns_to_the_controls_panel() {
     let run = super::drive_run(
         &source,
         "vita-view-config",
-        "ticks 60; press cross; ticks 200; press start; ticks 120; press start; ticks 120; \
-         press triangle; ticks 60; press right right right; ticks 10; press cross; ticks 60; \
+        "until frontend=\"Boot Intro Movie\" within 600; press start; \
+         until frontend=TitleScreen within 600; press start; \
+         until frontend=GameModeChoice within 600; ticks 60; press triangle; ticks 60; press right right right; ticks 10; press cross; ticks 60; \
          press circle; ticks 30; press right; press right; press cross; ticks 60; \
          expect frontend=OptionsControls; press cross; until stage=menu; ticks 60; \
          expect page=controls; press circle; ticks 120; expect frontend=OptionsControls; \
@@ -672,8 +673,9 @@ fn the_2048_hints_follow_menu_back_triangle() {
     let run = super::drive_run(
         &source,
         "vita-menu-back",
-        "config controls.menu_back=triangle; ticks 60; press cross; ticks 200; press start; \
-         ticks 120; press start; ticks 120; expect frontend=GameModeChoice; press cross; \
+        "config controls.menu_back=triangle; until frontend=\"Boot Intro Movie\" within 600; \
+         press start; until frontend=TitleScreen within 600; press start; \
+         until frontend=GameModeChoice within 600; ticks 60; press cross; \
          ticks 200; press circle; ticks 120; expect frontend=Home; press triangle; ticks 120; \
          expect frontend=newFEshell; draw; click hint triangle; ticks 120; \
          expect frontend=GameModeChoice",

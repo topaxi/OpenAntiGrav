@@ -2,11 +2,11 @@
 //! each eye keeps its own camera history and HD exposure lane (ADR-0129 decision 2, proof
 //! "With A = B = 0 the two eyes are equal").
 
-use super::scene_build::test_gpu;
+use super::scene_build::{livery, scene_over, test_gpu, triangle};
 use super::split_blur::{AREA, pixels, target};
 use super::split_exposure::{Chain, scene_of};
 use super::*;
-use crate::stereo::EyePair;
+use crate::stereo::{EyePair, Side};
 use oag_display::display::{Fov, MotionBlur, Shadows};
 
 /// Moves every craft forward and ticks, so the camera has travelled since the last frame and
@@ -100,4 +100,93 @@ fn at_hds_power_the_eyes_differ() {
     };
     let [left, right] = frames.last().expect("four frames");
     assert!(left != right);
+}
+
+/// A craft hull big enough to fill much of the chase camera's view, stamping the glow mask.
+fn glowing_hull() -> Livery {
+    let mut livery = livery();
+    livery.hull.stamps_glow = true;
+    for vertex in &mut livery.hull.vertices {
+        vertex.position = vertex.position.map(|c| c * 4.0);
+        vertex.glow = 1.0;
+    }
+    livery.hull.draws[0].bounds.radius = 6.0;
+    livery
+}
+
+/// Each eye's glow as it is added over black, after one stereo frame of the glowing fixture
+/// scene `pair` apart.
+fn glow_of_each_eye(pair: EyePair) -> Option<[Vec<u8>; 2]> {
+    let (device, queue) = test_gpu()?;
+    let race = race_with_a_grid();
+    let mut track = triangle();
+    // What builds the recovered bloom; the hulls below are what glows.
+    track.stamps_glow = true;
+    let scene = scene_over(&device, &queue, track, &[glowing_hull()]);
+    let targets = [target(&device), target(&device)];
+    let views = targets
+        .each_ref()
+        .map(|target| target.create_view(&Default::default()));
+    scene.render_stereo(
+        views.each_ref().map(|view| Gpu {
+            device: &device,
+            queue: &queue,
+            view,
+        }),
+        &race,
+        AREA,
+        (
+            ViewSettings {
+                fov: Fov::AUTHORED,
+                cull: false,
+                pvs_cull: false,
+                anim_seconds: None,
+                shadows: Shadows::Off,
+                camera_jitter: None,
+                zone_spectrum: &[],
+                portal: None,
+            },
+            WindowEffects {
+                motion_blur: MotionBlur::Off,
+                ..Default::default()
+            },
+        ),
+        (pair, oag_display::stereo::Layout::Anaglyph),
+        |_, _| {},
+    );
+    Some(Side::BOTH.map(|side| {
+        let black = target(&device);
+        let mut encoder = device.create_command_encoder(&Default::default());
+        scene.set_glow_eye(Some(side));
+        scene.composite_bloom(&mut encoder, &black.create_view(&Default::default()), AREA);
+        queue.submit(Some(encoder.finish()));
+        pixels(&device, &queue, &black)
+    }))
+}
+
+fn lit(picture: &[u8]) -> usize {
+    picture
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|pixel| pixel[..3].iter().any(|&c| c > 0))
+        .count()
+}
+
+/// Both eyes get a glow of their own. At `3D Power` 0 they are equal and both drawn (a shared
+/// pending flag gives the right eye none); apart, they differ (a shared buffer composites the
+/// right eye's glow over the left eye).
+#[test]
+fn each_eye_composites_the_glow_of_its_own_picture() {
+    let Some([left, right]) = glow_of_each_eye(EyePair { a: 0.0, b: 0.0 }) else {
+        return;
+    };
+    assert!(lit(&left) > 0, "the left eye has no glow");
+    assert!(lit(&right) > 0, "the right eye has no glow");
+    assert!(left == right, "equal eyes, unequal glows");
+    let Some([left, right]) = glow_of_each_eye(EyePair { a: 0.0, b: 0.3 }) else {
+        return;
+    };
+    assert!(lit(&left) > 0 && lit(&right) > 0);
+    assert!(left != right, "the two eyes composite one glow");
 }

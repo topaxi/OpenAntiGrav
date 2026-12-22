@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd, omega]
 updated: 2026-12-22
-summary: "HD plays in side-by-side, top-bottom, frame-packed or anaglyph 3D from the DISPLAY rows; next per-eye temporal upscaling, then 5d"
+summary: "HD, Pulse and Pure play in 3D (side-by-side, top-bottom, frame-packed, anaglyph); next per-eye temporal upscaling, then tags at depth"
 size: XL (45)
 difficulty: hard (40)
 ---
@@ -67,38 +67,9 @@ Still unread (measure; recipes in `docs/rendering/stereo.md`):
   them is an optimisation of ours, not the original's. Its 320x180 bloom history
   blends the other eye's previous picture in 3D (88). Unread: whether the hull
   probe SPU job (`0x003c4a70`) runs per frame or per eye.
-- **For the sights and backdrop wire lane: measured 2026-12-22**
-  (`docs/rendering/stereo.md`, "Sights, the race camera and the backdrop, read
-  live"; frames and poses in `data/reference/hd-stereo/`). Ready to wire:
-  project the Missile and Leach sights with each eye's own race matrix (A 0.12,
-  B 0.040625), so they sit at the target's depth (92), with the flat HUD staying
-  at zero; give the menu backdrop A 0.01, B (65/900) x 0.2 (92, about 18.5 px at
-  1280 wide). Pose ours from `grid-0000.json`'s `render_mono` (Vineta K, Feisar).
 - 02.51's mode-0 camera (`FUN_000f5d54`) is unidentified; wiring needs only
   modes 2 (race) and 1 (front end).
 - Omega imports `libSceHmd`; its VR path is not traced (callers of `sceHmd*`).
-
-## Decided: 3D forces SCENERY SORT to `depth` on Pulse and Pure (2026-12-22)
-
-While stereo 3D is on, Pulse (PSP and PS2) and Pure draw with `ScenerySort::Depth`, whatever
-the player's `scenery_sort` says. It lands with the lane that gives these titles an eye law;
-until then they draw mono and nothing applies it. HD, Omega and 2048 are not affected: they keep
-their own order and offer no choice (`docs/rendering/draw-order.md`, "SCENERY SORT").
-
-Likely reason, not measured: `original` orders whole tree meshes by one key each, so a farther
-tree can be drawn over a nearer one, which contradicts the depth the two eyes show.
-
-What that lane has to do:
-
-- Force the value where it is applied (`session/draw.rs`, the two `set_scenery_sort` calls, and
-  `race_capture.rs`), not in the saved setting: 3D off gives the player's own choice back.
-- A race that starts under `original` leaves the foliage pipelines unbuilt
-  (`foliage_later`, `session/foliage.rs`). A race that starts in 3D builds them at load, and
-  switching 3D on in the pause menu starts the same build the SCENERY SORT row starts.
-- Show the SCENERY SORT row as `depth` and greyed while 3D is on, with a reason.
-- Test per title (Pulse PSP, Pulse PS2, Pure): 3D on with the setting at `original` writes
-  foliage depth in both eyes; 3D off does not. On PS2 the picture moves little, because its trees
-  already write depth and only its few list-B meshes change.
 
 ## Open
 
@@ -159,7 +130,8 @@ player-set size in inches.
 1. **Landed (lanes 5b and 5c, 2026-12-22)**: two eyes by HD's law, resolved
    apart, in anaglyph or packed side-by-side, top-bottom and frame-packed, from
    `3D MODE`/`3D POWER`/`3D OUTPUT`/`3D EYE ORDER` on DISPLAY
-   (`docs/rendering/stereo.md`, "Wired"). HD only (`Looks::stereo`).
+   (`docs/rendering/stereo.md`, "Wired"). HD, then Pulse (PSP and PS2) and Pure
+   with a law of ours.
 2. Left open:
    - **Temporal upscaling per eye.** Stereo resolves spatially, so `fsr3` draws
      as FSR 1: it needs a second history and its resolve inside
@@ -167,12 +139,16 @@ player-set size in inches.
      overwrites depth and velocity. Half a day.
    - **Dynamic resolution holds its scale** in stereo (the frame is not timed,
      as for a split); timing both eyes is open.
-   - **Sights at depth and the front-end backdrop's eye offset (5d)**; the
-     backdrop law (mode 1) is not wired, so menus draw one picture to both eyes.
-   - **Pulse, Pure, 2048, Omega** have no law; an opt-in law is chosen values
-     (`StereoLaw` with `Origin::Chosen`), then a check of Pulse and Pure's glow
-     over the HUD (`Scene::composite_bloom`), one buffer per frame that the
-     right eye's draw overwrites.
+   - **The Fury backdrop's right-eye trail is not cleared when 3D goes off** (read, not
+     seen): on again, it starts from old frames for a moment. Reseed it from the left's
+     (`render/backdrop/stereo.rs`, `right_eye_history_is_stale`).
+   - **Player tags and score popups stay flat** (the original's world-to-screen
+     reads A); **the ship-select picker's craft is flat**; **the HD-style scene
+     backdrop** is not drawn on HD at all (`menu_scene` false), so the reference
+     frames of it have no picture of ours to compare with.
+   - **2048 and Omega** have no law; an opt-in one is chosen values
+     (`StereoLaw` with `Origin::Chosen`). Pulse and Pure have theirs
+     (`docs/rendering/stereo.md`, "Pulse and Pure").
    - **Frame-packed on a real 3D display** is untested.
 3. RE pass on Omega's VR settings, and the HD reads still listed above; HD's
    eye law and defaults are read (2026-12-21).

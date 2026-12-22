@@ -74,7 +74,7 @@ fn the_scene_the_skin_names_loads_and_its_camera_and_ships_move() {
     // model's 51 node-bound meshes under them take slots of the shader's table.
     assert_eq!(assets.model.anim_nodes.len(), 7);
 
-    let at = |seconds: f32| assets.view_projection(seconds, 16.0 / 9.0);
+    let at = |seconds: f32| assets.view_projection(seconds, 16.0 / 9.0, None);
     assert_ne!(at(0.0), at(10.0), "the camera does not move");
     // A loop of 60 seconds: a minute on, the camera is where it was (to the
     // few microseconds the `LoopEnd` of 3,600 frames at 1/60 rounds to).
@@ -119,7 +119,7 @@ fn draw(
     let frame = Scene::new(assets.widget.clone()).settled(
         seconds,
         true,
-        assets.view_projection(seconds, width as f32 / height as f32),
+        assets.view_projection(seconds, width as f32 / height as f32, None),
     );
     let target = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("omega backdrop test"),

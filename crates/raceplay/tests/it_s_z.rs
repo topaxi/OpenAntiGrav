@@ -47,6 +47,8 @@ mod start_gantry_report_pure_ground_truth;
 mod start_laser_rig_ground_truth;
 mod start_line_ground_truth;
 mod start_pose_ground_truth;
+mod stereo_law_ground_truth;
+mod stereo_sight_ground_truth;
 #[cfg(feature = "ballisticng")]
 mod survey;
 mod texture_pack_ground_truth;
