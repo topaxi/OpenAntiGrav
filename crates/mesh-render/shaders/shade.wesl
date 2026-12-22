@@ -294,16 +294,18 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         let sixth_map = textures[material.sixth_map];
     }
     // **2048's cube field** (`zone_tags::ZONE_CUBE_ALPHA`, `zonefc07_cube_animation_1`): the
-    // ramp at `VertexColour1.r`, squared, times `ambient + Emissive`, no sun term and no shadow
-    // (`docs/ghidra/functions/vita-2048-eu-v104/zone-paint.md`, "The cube field's colour").
-    // Fog is the caller's.
+    // ramp at `VertexColour1.r`, squared, times `ambient + sun * max(N.L, 0) + Emissive`, no
+    // shadow (`docs/ghidra/functions/vita-2048-eu-v104/zone-paint.md`, "The cube field's
+    // colour"). Fog is the caller's.
     if scene.zone.stage_light[0].w > 0.5 && raw.colour.a > 21.5 {
         (*sun).exempt = 1.0;
         let linear_stage = select(linear_out, 0.0, scene.zone.stage_light[0].w > 1.5);
         let at = clamp(raw.colour.r, 0.0, 1.0) * 2.0;
         let low = mix(scene.zone.cube[0].rgb, scene.zone.cube[1].rgb, min(at, 1.0));
         let ramp = mix(low, scene.zone.cube[2].rgb, max(at - 1.0, 0.0));
-        let lit = ramp * ramp * (scene.zone.stage_light[0].xyz + scene.zone.cube[0].w);
+        let sat_ndl = max(dot(normalize(raw.normal), normalize(scene.zone.stage_light[2].xyz)), 0.0);
+        let light = scene.zone.stage_light[0].xyz + scene.zone.stage_light[1].xyz * sat_ndl;
+        let lit = ramp * ramp * (light + scene.zone.cube[0].w);
         return vec4<f32>(mix(lit, decode(lit), linear_stage), 1.0);
     }
     // **2048's `zonefc09_Pixelated` surfaces** (`zone_tags::ZONE_PIXEL_ALPHA`): the program
