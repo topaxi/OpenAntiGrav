@@ -59,6 +59,9 @@ fn every_control_message_round_trips() {
         Control::Reject {
             reason: "full".into(),
         },
+        Control::LacksContent {
+            family: "hd-fury".into(),
+        },
         Control::Ready { fingerprint: 7 },
         Control::Start { lead_ticks: 6 },
         Control::Resend { from: 4000 },

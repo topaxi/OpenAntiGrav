@@ -241,6 +241,13 @@ pub enum Control {
         /// Why.
         reason: String,
     },
+    /// Server to client: refused, because this room takes only titles that hold a family's
+    /// content and somebody lacks it. The connection closes after it. Apart from
+    /// [`Self::Reject`] because the player reads it, in their own language.
+    LacksContent {
+        /// The family (`oag_title::cross_play::CrossPlay::family`).
+        family: String,
+    },
     /// Client to server: loaded, and arrived at this tick-0 hash.
     Ready {
         /// The client's own tick-0 hash.
@@ -619,6 +626,10 @@ impl Control {
                 out.push(3);
                 put_string(&mut out, reason);
             }
+            Self::LacksContent { family } => {
+                out.push(11);
+                put_string(&mut out, family);
+            }
             Self::Ready { fingerprint } => {
                 out.push(4);
                 out.extend_from_slice(&fingerprint.to_le_bytes());
@@ -688,6 +699,9 @@ impl Control {
             },
             3 => Self::Reject {
                 reason: reader.string()?,
+            },
+            11 => Self::LacksContent {
+                family: reader.string()?,
             },
             4 => Self::Ready {
                 fingerprint: reader.u64()?,

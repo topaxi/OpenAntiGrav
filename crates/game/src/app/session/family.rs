@@ -81,6 +81,19 @@ impl Session {
         )
     }
 
+    /// The line a room open to the whole family (`shared`) says to a player whose own craft and
+    /// circuits it leaves out.
+    pub(super) fn family_note(&self, shared: bool) -> Option<String> {
+        let shell = self.shell.as_ref()?;
+        shell.half.filter(|half| shared && half.is_guest())?;
+        Some(
+            shell
+                .strings
+                .get_or_fallback("OAG_LAN_HD_ONLY", "HD SHIPS AND CIRCUITS ONLY")
+                .to_string(),
+        )
+    }
+
     /// The hello's pick of `team` in `livery`.
     pub(super) fn lan_pick<'a>(&self, team: &'a str, livery: &'a str) -> oag_net::wire::Pick<'a> {
         let shell = self.shell.as_ref();
@@ -123,5 +136,25 @@ mod tests {
         assert_eq!(asked(r"Feisar2048\3", "Assegai"), "Assegai");
         assert_eq!(asked("Triakis_c1", "Assegai"), "Triakis_c1");
         assert_eq!(asked(r"Feisar2048\3", r"Qirex2048\1"), "");
+    }
+
+    /// Both lobbies ask for the line: the host's own and a joiner's wait.
+    #[test]
+    fn a_host_and_a_joiner_both_get_the_line() {
+        assert!(include_str!("lan.rs").contains("screen.set_footnote(self.family_note(shared));"));
+        assert!(include_str!("lan/share.rs").contains("let note = self.family_note(shared);"));
+    }
+
+    /// The lobby's HD-only line is for the title whose own craft and circuits stay out.
+    #[test]
+    fn only_2048_is_a_guest_in_a_room_of_both_titles() {
+        let guest = |slug: &str| {
+            let title = oag_source::title::by_slug(slug).expect("known");
+            oag_title::cross_play::Half::of(title, ["dlc1.psarc", "dlc2.psarc"])
+                .expect("both")
+                .is_guest()
+        };
+        assert!(guest("wipeout-2048"));
+        assert!(!guest("wipeout-hd"));
     }
 }

@@ -88,6 +88,13 @@ impl Half {
         self.play
     }
 
+    /// Whether a mixed room leaves out craft and circuits this title has: it races by another
+    /// title's rules there.
+    #[must_use]
+    pub fn is_guest(&self) -> bool {
+        self.play.rules.is_some()
+    }
+
     /// The race this title runs in a mixed room: the family's craft, circuits and laws.
     #[must_use]
     pub fn race(&self) -> &'static crate::RaceDefaults {

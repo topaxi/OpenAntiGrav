@@ -390,7 +390,8 @@ fn a_mixed_room_takes_no_one_without_the_familys_content() {
         lobby.poll();
     }
     assert_eq!(lobby.len(), 2);
-    assert!(ends[2].poll_welcome().is_err());
+    let refusal = ends[2].poll_welcome().expect_err("the third is refused");
+    assert!(refusal.is::<oag_net::client::LacksContent>(), "{refusal:#}");
     let race = config.race_of(&lobby);
     assert_eq!(
         (race.family.as_str(), race.track.as_str()),

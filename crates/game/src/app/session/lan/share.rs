@@ -184,6 +184,7 @@ impl Session {
             return;
         }
         let (team, livery) = self.lan_craft(&to.advert.title);
+        let shared = !to.advert.family.is_empty();
         let pending = Box::new(
             Pending::new(
                 Box::new(connected.link),
@@ -208,6 +209,10 @@ impl Session {
             "OAG_LAN_WAIT_HINT",
             "WAITING FOR THE HOST TO START THE RACE",
         ));
+        let note = self.family_note(shared);
+        if let Some(screen) = self.stack.lan_screen_mut() {
+            screen.set_footnote(note);
+        }
     }
 
     /// The line naming the host's mods that carry code a build with no module host cannot run,

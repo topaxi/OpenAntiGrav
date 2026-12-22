@@ -126,6 +126,19 @@ change. A 2048 host in one of 2048's own craft is joinable by 2048 alone.
 - Race mods.
 - Online rooms and the online room list: LAN alone takes another title in.
 
+A 2048 player without the packs reads `HD AND FURY PACKS NEEDED` on the host's row,
+and so does a player the host turns away because somebody lacks them
+(`Control::LacksContent`, a refusal of its own so that the game can say it in the
+player's language).
+
+### What the lobby says
+
+In a room open to both titles every 2048 player, the host included, reads
+`HD SHIPS AND CIRCUITS ONLY` under the rows (`Session::family_note`). HD/Fury
+players do not: nothing of theirs stays out. It shows from the moment the room
+opens, not first when an HD player joins. Until one does, another 2048 player may
+still sit in it with one of 2048's own craft, which then keeps HD players out.
+
 ### Differences left
 
 - The host's own disc supplies the pilot assist values and the split-screen

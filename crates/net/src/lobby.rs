@@ -58,6 +58,10 @@ pub struct Lobby {
     shelf: Option<crate::mod_share::Shelf>,
 }
 
+fn rejected(reason: String) -> Control {
+    Control::Reject { reason }
+}
+
 impl Lobby {
     /// A lobby with nobody in it.
     #[must_use]
@@ -97,28 +101,28 @@ impl Lobby {
     /// Why somebody with `title` open, who races `family` and flies `team`, cannot join the
     /// people waiting; `None` when they can. A room of one title asks nothing. A mixed one
     /// takes only people who hold the family's content, in craft every title of it has.
-    fn title_refusal(&self, title: &str, family: &str, team: &str) -> Option<String> {
+    fn title_refusal(&self, title: &str, family: &str, team: &str) -> Option<Control> {
         if !self.is_other(title) && !self.mixed() {
             return None;
         }
         let Some(half) = self.titles.half else {
-            return Some(format!(
+            return Some(rejected(format!(
                 "the server races {:?} and this source is {title:?}",
                 self.titles.host
-            ));
+            )));
         };
         let ours = half.play().family;
         if family != ours || self.waiting.iter().any(|waiting| waiting.family != ours) {
-            return Some(format!(
-                "this race takes only titles with the content of {ours:?}, and somebody lacks it"
-            ));
+            return Some(Control::LacksContent {
+                family: ours.to_string(),
+            });
         }
         let flies = |team: &str| team.is_empty() || half.flies(team);
         if !flies(team) {
-            return Some("the host does not have your ship".to_string());
+            return Some(rejected("the host does not have your ship".to_string()));
         }
         (!self.waiting.iter().all(|waiting| flies(&waiting.team)))
-            .then(|| "someone picked a ship you don't have".to_string())
+            .then(|| rejected("someone picked a ship you don't have".to_string()))
     }
 
     /// A new connection. It waits when its hello arrives.
@@ -164,7 +168,7 @@ impl Lobby {
                 continue;
             };
             let mut link = joining.link;
-            let reason = match Control::decode(&bytes) {
+            let refusal = match Control::decode(&bytes) {
                 Ok(Control::Hello {
                     protocol,
                     name,
@@ -180,7 +184,7 @@ impl Lobby {
                         .any(|ship| ship.eq_ignore_ascii_case(&team)) =>
                 {
                     match self.title_refusal(&title, &family, &team) {
-                        Some(reason) => reason,
+                        Some(refusal) => refusal,
                         None => {
                             self.waiting.push(Waiting {
                                 name,
@@ -195,16 +199,16 @@ impl Lobby {
                     }
                 }
                 Ok(Control::Hello { protocol, .. }) if protocol == PROTOCOL => {
-                    "the host does not have your ship".to_string()
+                    rejected("the host does not have your ship".to_string())
                 }
-                Ok(Control::Hello { protocol, .. }) => {
-                    format!("this host speaks protocol {PROTOCOL}, you speak {protocol}")
-                }
-                Ok(other) => format!("expected a hello, got {other:?}"),
-                Err(e) => format!("{e}"),
+                Ok(Control::Hello { protocol, .. }) => rejected(format!(
+                    "this host speaks protocol {PROTOCOL}, you speak {protocol}"
+                )),
+                Ok(other) => rejected(format!("expected a hello, got {other:?}")),
+                Err(e) => rejected(format!("{e}")),
             };
-            log::warn!("net: refused a connection: {reason}");
-            link.send_control(&Control::Reject { reason });
+            log::warn!("net: refused a connection: {refusal:?}");
+            link.send_control(&refusal);
         }
         self.joining = still;
         self.waiting

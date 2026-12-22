@@ -313,6 +313,7 @@ impl Session {
             half: shell.half,
             share: Some(shelf),
         };
+        let shared = config.shared().is_some();
         let (hosted, own_link) = match Hosted::spawn(config) {
             Ok(started) => started,
             Err(e) => {
@@ -349,7 +350,9 @@ impl Session {
             return;
         };
         let labels = Labels::read_lan_lobby(&shell.strings);
-        self.show_lan_screen(Join::new(labels, oag_gameplay::MAX_PLAYERS));
+        let mut screen = Join::new(labels, oag_gameplay::MAX_PLAYERS);
+        screen.set_footnote(self.family_note(shared));
+        self.show_lan_screen(screen);
     }
 
     /// JOIN GAME: Ship Select first (the pick goes in the hello), then the host list.
@@ -632,16 +635,11 @@ impl Session {
             || (state != oag_net::discovery::Compat::Joinable && !fetchable)
         {
             // The row is unselectable already; this is the same answer for a stale list.
-            let lacked = self
-                .lan_facts
-                .as_ref()
-                .map_or_else(Default::default, |facts| {
-                    lacking(&host.advert.mods, &facts.race.installed)
-                });
             let hint = unrunnable
                 .or_else(|| {
                     let strings = &self.shell.as_ref()?.strings;
-                    crate::lan_list::reason(state, &lacked, strings)
+                    let facts = self.lan_facts.as_ref()?;
+                    crate::lan_list::reason_here(&facts.here(), &host.advert, state, strings)
                         .or_else(|| lack.map(|lack| lack.line(strings)))
                 })
                 .unwrap_or_default();
@@ -870,7 +868,11 @@ impl Session {
                     )),
                 ),
                 Err(e) => {
-                    self.back_to_browse(browser, &format!("{e:#}"));
+                    let why = self.shell.as_ref().map_or_else(
+                        || format!("{e:#}"),
+                        |shell| crate::lan_list::failure_line(&e, &shell.strings),
+                    );
+                    self.back_to_browse(browser, &why);
                     return;
                 }
             },

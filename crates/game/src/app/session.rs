@@ -1165,6 +1165,7 @@ impl Shell {
             self.absent_ships.clone(),
         )
         .in_family(self.half)
+        .of_title(self.title)
     }
 
     /// Builds every field a booted [`boot::Shell`] settles, keeping

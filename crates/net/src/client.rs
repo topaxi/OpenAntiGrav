@@ -86,6 +86,15 @@ pub const INPUT_REDUNDANCY: usize = 8;
 /// [`crate::host::RESEND_INTERVAL`] of the last one it answered. Chosen: twice that.
 const RESEND_AGAIN: Duration = Duration::from_secs(2);
 
+/// The room takes only titles that hold a family's content, and somebody in it lacks it: the
+/// refusal a player reads in their own language.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("refused: this race takes only titles with the content of {family:?}")]
+pub struct LacksContent {
+    /// The family (`oag_title::cross_play::CrossPlay::family`).
+    pub family: String,
+}
+
 /// What the server told this client when it was seated.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Welcome {
@@ -483,6 +492,7 @@ impl Client {
                     return Ok(Some(welcome));
                 }
                 Control::Reject { reason } => return Err(anyhow::anyhow!("refused: {reason}")),
+                Control::LacksContent { family } => return Err(LacksContent { family }.into()),
                 other => log::warn!("net: unexpected before the welcome: {other:?}"),
             }
         }
