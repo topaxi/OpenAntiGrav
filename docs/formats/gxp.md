@@ -1148,6 +1148,10 @@ permutation and Omega's own compile agreeing (below); no live register readout. 
 alpha_tintspec_normal_specpow` (the run-off) is the same program without the `E` line and with
 `SpecTint` (1, 1, 1 on every Altima instance) multiplying the specular colour.
 
+**Superseded (2026-12-22):** the whole program is drawn by `psp2::nova_phong`, the emissive picture on the fourth
+binding and the normal map on the third ([2048-material-params.md](2048-material-params.md), "The files that compile the
+program-40 law"). What follows is how the term alone was first wired.
+
 **Wired:** `oag_mesh::mesh::rcs::psp2::emissive_add` admits the file as a unit-tint member of
 `PROGRAM_EMISSIVE_ADD` (mode 8: the third binding's `decode(rgb)` added after the light and
 before the fog). Test: `the_track_surface_adds_its_emissive_map` in

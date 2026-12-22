@@ -4,65 +4,6 @@ use oag_rcs::rcsmodel::psp2::{self, lineage_blend};
 
 use crate::mesh::material::{Material as Described, Surface};
 
-/// The specular exponent of a Vita material drawn by `Program::VitaPhongSpecPow`, or `None` for
-/// a material of another program.
-///
-/// Two families run the one lightmapped program (#16, the same instructions but for register
-/// allocation): `fc16_phong_Alpha_normal_SpecPow`, whose exponent is the instance's `SpecPower`,
-/// and the HD-lineage circuits' `diffuse_normal_specular`, whose exponent is the instance's
-/// `Constant1` where the program declares it (Moa Therma: 70, or 1 on the pit and stripe
-/// instances) and the program's own literal 32 elsewhere (the other seven DLC circuits)
-/// (`docs/formats/2048-material-params.md`, "Moa Therma's road").
-pub(super) fn phong_spec_pow_exponent(material: &psp2::material::Material) -> Option<f32> {
-    const SPEC_POWER_HASH: u32 = 0x05fe_c07d;
-    const CONSTANT1_HASH: u32 = 0x7611_a2d8;
-    const DIFFUSE_NORMAL_SPECULAR_LITERAL: f32 = 32.0;
-    let file = material.name.rsplit(['/', '\\']).next()?;
-    let first = |hash| material.param(hash).and_then(|v| v.first().copied());
-    if file.eq_ignore_ascii_case("fc16_phong_alpha_normal_specpow.rcsmaterial") {
-        Some(first(SPEC_POWER_HASH).unwrap_or(70.0))
-    } else if file.eq_ignore_ascii_case("diffuse_normal_specular.rcsmaterial") {
-        Some(first(CONSTANT1_HASH).unwrap_or(DIFFUSE_NORMAL_SPECULAR_LITERAL))
-    } else {
-        None
-    }
-}
-
-/// Assigns `Program::VitaPhongSpecPow` glow-table slots to the materials
-/// [`phong_spec_pow_exponent`] admits, deduplicated by exponent.
-pub(super) fn vita_phong_spec_pow_slots(
-    decoded: &psp2::Model,
-    ps4: bool,
-    emissive: &mut Vec<crate::mesh::material::Material>,
-) -> Vec<u32> {
-    if ps4 {
-        return Vec::new();
-    }
-    decoded
-        .materials
-        .iter()
-        .map(|material| {
-            let Some(spec_power) = phong_spec_pow_exponent(material) else {
-                return 0;
-            };
-            let slot = if let Some(idx) = emissive.iter().position(|e| {
-                matches!(e.surface, Surface::VitaPhongSpecPow { exponent }
-                    if (exponent - spec_power).abs() < 1e-3)
-            }) {
-                idx + 1
-            } else if emissive.len() + 1 < crate::mesh::rcs::EMISSIVE_LIMIT {
-                emissive.push(Described::of(Surface::VitaPhongSpecPow {
-                    exponent: spec_power,
-                }));
-                emissive.len()
-            } else {
-                return 0;
-            };
-            u32::try_from(slot).unwrap_or(0) << crate::mesh::slots::MATERIAL_SHIFT
-        })
-        .collect()
-}
-
 /// Where a Vita hull program's lobe takes its exponent from, and whether it reflects the probes.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum HullProgram {
@@ -448,23 +389,5 @@ mod tests {
         assert!(is_vita_unlit_emissive(&screen));
         let lambert = material("zonefc06_lambert_emissive.rcsmaterial", &[]);
         assert!(!is_vita_unlit_emissive(&lambert));
-    }
-
-    #[test]
-    fn diffuse_normal_specular_runs_program_40_with_constant1_or_the_literal() {
-        let moa = material(
-            "diffuse_normal_specular.rcsmaterial",
-            &[("Constant1", 70.0)],
-        );
-        assert_eq!(phong_spec_pow_exponent(&moa), Some(70.0));
-        let sol = material("diffuse_normal_specular.rcsmaterial", &[]);
-        assert_eq!(phong_spec_pow_exponent(&sol), Some(32.0));
-        let fc16 = material(
-            "fc16_phong_Alpha_normal_SpecPow.rcsmaterial",
-            &[("SpecPower", 50.0)],
-        );
-        assert_eq!(phong_spec_pow_exponent(&fc16), Some(50.0));
-        let other = material("diffuse_normal_specular_emmissive.rcsmaterial", &[]);
-        assert_eq!(phong_spec_pow_exponent(&other), None);
     }
 }

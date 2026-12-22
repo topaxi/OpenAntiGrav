@@ -44,7 +44,8 @@ pub(super) const PROGRAM_STATIC_HOLOGRAM: f32 = 7.0;
 
 /// `Emissive::program`'s mode for 2048's `diffuse_normal_specular_emmissive_alpha`: the
 /// third binding's rgb, squared, times the entry's tint (`Constant1`), added after the light
-/// and before the fog. See `oag_mesh::mesh::rcs::psp2`'s `emissive_add`.
+/// and before the fog. With the second lane 1 the tint is the vertex's (`texcoord2`, `specular_exponent`)
+/// and the Zone frame drops the term. See `oag_mesh::mesh::rcs::psp2`'s `emissive_add`.
 pub(super) const PROGRAM_EMISSIVE_ADD: f32 = 8.0;
 
 /// `Emissive::program`'s mode for HD's `uvdistortion_*plusoverlay*` banner: the entry and the
@@ -107,7 +108,8 @@ pub(super) const PROGRAM_REFLECT_MAP: f32 = 19.0;
 
 /// `Emissive::program`'s mode for 2048's `dc_diffusetexturealphaemissive`: the lit picture's
 /// own square, `D^2`, added after the light and before the fog (`rgb = D^2 * (light + 1)`), the
-/// output alpha the picture's. See `oag_mesh::mesh::rcs::psp2`'s `emissive_add`.
+/// output alpha the picture's. The second lane picks a sibling the Zone frame drops: 1 is `D^2 * D.a`,
+/// 2 `D.a` times the vertex's tint, 3 `D^2` again. See `oag_mesh::mesh::rcs::psp2`'s `emissive_add`.
 pub(super) const PROGRAM_PICTURE_ADD: f32 = 20.0;
 
 /// `Emissive::program`'s mode for Omega's `rt_icetunnel`: the tunnel glass's refraction term
@@ -227,11 +229,12 @@ pub(super) const PROGRAM_WATERFALL: f32 = 48.0;
 /// `oag_mesh::mesh::rcs::cap_scroll`.
 pub(super) const PROGRAM_CAP_SCROLL: f32 = 39.0;
 
-/// `Emissive::program`'s mode for 2048's `fc16_phong_Alpha_normal_SpecPow`:
+/// `Emissive::program`'s mode for 2048's lightmapped Phong law (`mesh::rcs::psp2::nova_phong`):
 /// scales `liveLighting0diffuse` by `1 - s.w` (`ShadowLight diffuse nova scale`),
 /// adds `s.w * max(0, R.L) * lightmap` to the prelit sum, and adds the
-/// `liveLighting0specular * albedo.a * mask * max(0, R.L)^SpecPower` lobe (`tint.x`), and the
-/// interpolated vertex light joins the light sum before the albedo.
+/// `liveLighting0specular * tint * gloss * mask * max(0, R.L)^p` lobe, `p` the vertex's `specular_exponent`, and the interpolated
+/// vertex light joins the light sum before the albedo. The second lane says what the fourth
+/// binding is (`PhongPicture`).
 pub(super) const PROGRAM_VITA_PHONG_SPEC_POW: f32 = 40.0;
 
 /// `Emissive::program`'s mode for 2048's `2048_Ship_Paint_Shiny_FINAL`:

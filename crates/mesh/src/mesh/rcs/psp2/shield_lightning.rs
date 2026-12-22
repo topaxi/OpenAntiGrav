@@ -121,6 +121,7 @@ pub(super) fn plan(
             alpha_gated: false,
             swapped: false,
             vertex_tint: false,
+            authored_tint: None,
             phase: 0.0,
         });
         crate::mesh::rcs::census::claim(

@@ -274,8 +274,13 @@ pub enum Surface {
         constant: f32,
         speed: f32,
     },
-    /// 2048's `fc16_phong_Alpha_normal_SpecPow`: the specular lobe's power.
-    VitaPhongSpecPow { exponent: f32 },
+    /// 2048's lightmapped Phong law (`mesh::rcs::psp2::nova_phong`): the specular lobe's tint and what
+    /// the fourth binding's picture is to it. The lobe's power rides the vertex
+    /// (`GpuVertex::specular_exponent`).
+    VitaPhongSpecPow {
+        tint: [f32; 3],
+        picture: PhongPicture,
+    },
     /// 2048's `2048_Ship_Paint_Shiny_FINAL` (or its matte sibling): the ship paint's specular power.
     /// `rim` is the material's `fresnelBase`, 0 where its program has no rim term.
     VitaShipPaint {
@@ -356,6 +361,19 @@ pub enum ChevronCombine {
     Centre,
 }
 
+/// What the fourth binding is to a [`Surface::VitaPhongSpecPow`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PhongPicture {
+    /// Not bound: the gloss is the diffuse alpha.
+    None,
+    /// `E^2` added after the light; the gloss is the diffuse alpha.
+    Glow,
+    /// The specular's colour, `S^2`, in place of the diffuse alpha.
+    Specular,
+    /// [`Self::Specular`], and the diffuse picture's own `D^2 D.a` added after the light.
+    SpecularAlphaGlow,
+}
+
 /// Which of the picture-add programs an [`Surface::EmissiveAdd`] runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AddKind {
@@ -365,12 +383,29 @@ pub enum AddKind {
     AlphaMask,
     /// A picture scaled by the tint and added, gated by the diffuse alpha.
     PictureAdd,
+    /// The picture's square weighed by its own alpha.
+    PictureByAlpha,
+    /// The picture's alpha times the tint the vertex carries.
+    PictureAlpha,
+    /// The picture's own square, the output alpha a constant.
+    OwnPicture,
+    /// The third binding's picture times the tint the vertex carries.
+    VertexTinted,
     /// The reflection map's add, gated by the diffuse alpha.
     ReflectMap,
     /// The video screen times its cell overlay.
     ScreenCell,
     /// The same product with the overlay moving in `u`, `scroll` a second.
     GradientCell,
+}
+
+impl AddKind {
+    /// Whether the material's tint rides its vertices (`rg` in `texcoord2`, `b` in
+    /// `specular_exponent`) and not the glow-table row.
+    #[must_use]
+    pub const fn reads_vertex_tint(self) -> bool {
+        matches!(self, Self::PictureAlpha | Self::VertexTinted)
+    }
 }
 
 /// What weighs a [`Surface::CapScroll`] picture before it is added.

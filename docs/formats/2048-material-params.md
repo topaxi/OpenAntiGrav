@@ -1135,7 +1135,7 @@ each family's add a solid red on the `dlc-vineta-k` pair frame showed:
 Wiring: `mesh::rcs::psp2::emissive_add` (`Texture2`/`Texture2Alpha` in `Model::pad_masks`, the tint
 (`Constant1`) in a glow-table entry of `PROGRAM_EMISSIVE_ADD`/`PROGRAM_EMISSIVE_ALPHA_MASK`, the vertex's
 material-index bits), added to `shade.wesl`'s `pad_glow`. Vita only. `fc06_lambert_emmissive_alpha`'s
-`Tint * D.a` is **not wired** (unchanged: read, open). The add is dimmer than the original's (floor G/B
+`Tint * D.a` is wired since ("The lit walls' own emissive" below). The add is dimmer than the original's (floor G/B
 31/37 against 38/43) with the rest of the frame, the open darkness item.
 
 **Against Omega: checked, applies, wired 2026-11-11 (supersedes "differs, not wired").** The earlier
@@ -1158,6 +1158,102 @@ outside-the-light add is open. `diffuse_normal_specular_emmissivenew` (Chenghou,
 `Texture2` and the colour named `Texture1`: read and wired 2026-11-11 (`gxp.md`,
 "`diffuse_normal_specular_emmissivenew` colours by `Texture1`"). Omega's plain member is wired the
 same way (its ambient GCN program read; **ported**).
+
+## The files that compile the program-40 law (2026-12-22, `2048-scenery-light`)
+
+Nine lit material files of the 2048 circuits run one lightmapped fragment program, apart from register allocation and what each
+line of the table changes. Read off `scripts/vita-usse.py disasm <archive>:<file> 16` of each (confidence 88: the listing is
+complete and three circuits' pictures agree with it; no register was read out live):
+
+```text
+N, R as in "Moa Therma's road is `diffuse_normal_specular` #16"
+light = L.rgb * scale + bias + sunDiffuse * (1 - s.w) * L.a * max(0, N.Ldir) + s.w * max(0, R.Ldir) * L.rgb^2
+rgb   = fog(light * D^2 + E + liveLighting0specular * T * G * L.a * max(0, R.Ldir)^p)
+```
+
+| File | Archive | Colour, normal | `p` | `T` | `G` | `E` |
+| --- | --- | --- | --- | --- | --- | --- |
+| `fc16_phong_alpha_normal_specpow` | base | `DiffuseMap`, `NormalMap` | `SpecPower` | 1 | `D.a` | - |
+| `fc16_phong_alphaspec_normal_emissive` | base | `DiffuseMap`, `NormalMap` | `SpecPower` | 1 | `D.a` | `EmissiveMap^2` |
+| `fc18_phong_alpha_tintspec_normal_specpow` | base | `DiffuseMap`, `NormalMap` | `SpecPower` | `SpecTint` | `D.a` | - |
+| `diffuse_normal_specular` | DLC1 | `Texture1`, `Texture2` | `Constant1` or 32 | 1 | `D.a` | - |
+| `track_surface` (Modesto, Tech De Ra) | DLC2 | `DiffuseTexture`, `NormalTexture` | `SpecularPower` | `SpecularColour` | `D.a` | - |
+| `track_surface` (Amphiseum) | DLC2 | the same | `SpecularPower` | `SpecularColour` | `D.a` | `EmissiveTexture^2` |
+| `track_surface_no_emissive`, `track_wall` | DLC2 | the same | `SpecularPower` | `SpecularColour` | `D.a` | - |
+| `track_coloured_specular` (Sebenco) | DLC1 | `Diffuse`, `Normal` | 32 | 1 | `Specular.rgb^2` | - |
+| `track_coloured_specular_alpha4glow` (Sebenco) | DLC1 | `Texture1`, `NormalMap` | 32 | 1 | `Specular.rgb^2` | `D^2 * D.a` |
+
+The 32 is the program's literal word 2 (`0x5000` as a half), as on `diffuse_normal_specular`. Amphiseum's own `track_wall` binds
+`Texture1`, `Texture2` and `EmissiveTexture`: another file under the same name, not admitted (it is `D.a`, 32 and
+`EmissiveTexture^2`, read and not wired).
+
+The other permutations of a file (`vita-usse.py`, `fc16_phong_AlphaSpec_Normal_Emissive`) differ in the light alone:
+
+- `DirectionalNovaVertex` (#12): the interpolated `NOVAColor` in place of the scaled lightmap, its alpha in place of `L.a`,
+  and `s.w * max(0, R.Ldir)` times that colour, not squared.
+- `Directional` (#3), for a draw with neither: `constantAmbientColour + sunDiffuse * max(0, N.Ldir)`, with no `s.w` term and
+  no mask on the specular.
+- `DirectionalNovaTexture` (#14), for a track-bit draw: `L.a` times the craft shadow, and the `s.w` lobe times `L.rgb` not
+  squared.
+
+**Wired:** `oag_mesh::mesh::rcs::psp2::nova_phong`, glow-table program 40. The normal map is the third binding, the
+specular or emissive picture the fourth, `T` the entry's and `p` the vertex's specular lane. The colour is the sampler the program names:
+`track_coloured_specular_alpha4glow` lists its normal map first, which ours drew as the wall's colour.
+
+Measured on the pairs, ours re-rendered with each pair's recorded flags on a copy of the pair set (mean grey; boxes of the
+2048 pairs-under-10 method; bias is ours minus the original, R/G/B):
+
+| Pair | Before | After | Box | Box before -> after | Box bias before -> after |
+| --- | ---: | ---: | --- | --- | --- |
+| `modesto-heights` | 15.12 | 12.18 | `road` | 3.51 -> 2.57 | -6.9/-5.7/-4.7 -> +1.1/+1.1/+0.6 |
+| `mall` | 16.47 | 14.93 | `road` | 2.80 -> 2.00 | +10.1/+6.8/+4.5 -> -0.5/-0.6/-0.5 |
+| `sebenco-climb` | 13.23 | 11.19 | `sides` | 3.53 -> 2.06 | +9.6/+8.0/+5.0 -> -0.2/-0.1/-0.2 |
+| `amphiseum` | 9.67 | 8.97 | whole | | |
+
+**Left:** ours adds the `s.w` lobe times `L.rgb` unsquared on every draw, the track-bit form. Squaring it everywhere moves
+`modesto-heights` by 0.09 and the other two by under 0.01, so the split by the track bit is worth less than that. Files of the
+same shape not admitted: Amphiseum's `01_normal_diffuse_specularonalpha` and `track_wall`, Chenghou's `diffuse_normal_specularnew`,
+Moa Therma's `dc_diffusenormalspecular`, `fc15_phong_alpha_spec_normal_specpow`.
+
+**Omega: checked, applies, not wired.** It ships `track_surface`, `track_wall`, `track_coloured_specular` (with `_1`, `_2` and
+displacement copies) in `data02.psarc` and the `fc` files in `data00.psarc`; the lightmapped pixel programs of `Track_Surface` (`0x9d64`) and
+`Track_Coloured_Specular` (`0x9c24`) name the same samplers and the same `SpecularColour`, `SpecularPower`, `novaScaleBiasPower` and
+`shadowLightSpecularDiffuse` (`gcn_dump --summary`). Their instructions were not read, and Omega's lightmap takes a power 2048's does not.
+
+## The lit walls' own emissive (2026-12-22, `2048-scenery-light`)
+
+Four Lambert files add a term after the light and before the fog, unlit and unshadowed. Each compiles to one program per
+permutation over the whole disc (37, 37, 32 and 4 copies hashed over the base, patch and DLC archives), and every permutation that
+declares the picture carries the term (confidence 90):
+
+| File | Added to `light * D^2` | Tint |
+| --- | --- | --- |
+| `fc07_lambert_emmisive` | `EmissiveMap^2 * Tint` | `Tint` (`0x71c4bbb5`) |
+| `fc06_lambert_emmissive_alpha` | `D.a * Tint` | `Tint` |
+| `fc06_lambert_emissive` | `D^2` | none |
+| `fc06_phong_alphaemis_alpha` | `D^2 * D.a` (`DiffuseAlphaMap`) | none |
+
+No Zone permutation of the first three declares the picture or the tint, so a Zone frame drops the term; the fourth's Zone
+permutations sample its picture and were not read, and ours adds nothing there.
+
+**The tint rides the vertex.** A base circuit authors up to 166 distinct tints (Bridge 163, Square 145, Arena 166 over the two
+tinted files) and the glow table holds 127 rows, the weapon pads taking one each (97 on Mall), so a row per tint pushed Square's seas and Cathedral's scanlines out of it. `rg` rides `texcoord2`
+and `b` the specular lane, which these programs do not read; each file is one row.
+
+**Wired:** `oag_mesh::mesh::rcs::psp2::emissive_add` (`AddKind::VertexTinted`, `PictureAlpha`, `OwnPicture`, `PictureByAlpha`). On
+top of the law above: `sebenco-climb` 11.19 -> 10.60 (`upper` 3.37 -> 2.81), `empire-climb` 12.33 -> 11.62, `mall` 14.93 -> 14.87.
+Over the 22,557 pixels the term moves on `mall` the mean is 76.0/59.0/51.2 against the original's 75.7/58.5/50.9 (53.8/37.9/31.6
+before): the colour is right and the score barely moves, because the pair's camera pitch is off.
+
+**What is left on `mall` is the pose.** Against the original its scenery sits 9 to 11 pixels high at the top of the frame and 3 at
+the bottom. Over 113 blocks of 48 pixels outside the hull and HUD the mean difference is 17.5, and 6.5 when each block takes its best
+shift; `modesto-heights` 11.1 and 6.2, `sebenco-climb` 10.1 and 7.4 (their median shift is 0 to 2). Best shift is a lower bound:
+it also hides real detail error.
+
+**Omega: checked, applies, not wired.** The same four files ship in its `data00.psarc` and `data04.psarc`, and the ambient pixel
+programs end on the same sums with the square gone (the PS4 texture unit decodes): `s12..14 * D.a + s16..18 * D` (`0x2dc4`,
+`Tint` and `constantAmbientColour`), `Tint * E + constantAmbientColour * D` (`0x2dc4`), `D * (constantAmbientColour + D.a)`
+(`0x2e44`).
 
 ## The reflective window and the awning (2026-11-19, `vita-race-pairs`)
 

@@ -162,11 +162,12 @@ fn omega_circuits_bind_the_normal_map_their_programs_decode() {
     );
 }
 
-/// 2048's Vita circuit: its programs are GXP, whose operands nothing reads, so it neither binds
-/// a normal map nor writes a tangent.
+/// 2048's Vita circuit: its programs are GXP, whose operands nothing reads, so no normal map is
+/// admitted off the program. The lightmapped Phong files name theirs (`psp2::nova_phong`): those
+/// draws alone carry a tangent.
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
-fn a_2048_circuit_stays_unbound() {
+fn a_2048_circuit_binds_normal_maps_on_the_phong_files_alone() {
     let package = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../data/extracted/vita/PCSF00007/base/PSP2/data.psarc");
     if !package.exists() {
@@ -186,16 +187,25 @@ fn a_2048_circuit_stays_unbound() {
         psp2::build(path, &blob, None, &mut |p| archive.read_path(p).ok()).expect("builds");
     assert!(report.decoded_tangents > 0, "{}", report.describe());
     assert_eq!(report.normal_maps, psp2::NormalMapCensus::default());
-    assert!(model.vertices.iter().all(|v| v.tangent == 0));
-    // The third binding carries no normal map: where it is bound at all it is the vertex-red
+    let phong = |v: &oag_mesh::mesh::GpuVertex| {
+        let index = oag_mesh::mesh::slots::material_index(v.slots) as usize;
+        index != 0
+            && oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]).program[0]
+                == Program::VitaPhongSpecPow.lane()
+    };
+    let bumped = model.vertices.iter().filter(|v| v.tangent != 0);
+    assert!(bumped.clone().count() > 1000, "{}", report.describe());
+    assert!(bumped.clone().all(phong));
+    // Elsewhere the third binding carries no normal map: where it is bound it is the vertex-red
     // blend's second picture, the crowd's noise, the track surface's emissive map (a unit-tint
     // emissive add) or a
     // pad's glow mask (the alpha alone), which only such a draw's texture can have.
     let blended = |v: &oag_mesh::mesh::GpuVertex| {
         let index = oag_mesh::mesh::slots::material_index(v.slots) as usize;
-        index != 0 && {
-            let e = oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]);
-            e.program[0] == Program::VertexBlend.lane()
+        phong(v)
+            || index != 0 && {
+                let e = oag_mesh_render::mesh_render::encode::row(&model.materials[index - 1]);
+                e.program[0] == Program::VertexBlend.lane()
                 || e.program[0] == Program::EmissiveAdd.lane() && e.tint == [1.0; 3]
                 // A screen's cell overlay.
                 || e.program[0] == Program::ScreenCell.lane()
@@ -205,7 +215,7 @@ fn a_2048_circuit_stays_unbound() {
                 || e.program[0] == Program::EmissiveAlphaMask.lane()
                 // A weapon pad's bar mask, one entry per class of pad.
                 || oag_mesh_render::mesh_render::encode::pad_bar_class(&e).is_some()
-        }
+            }
     };
     let blended_textures: Vec<usize> = model
         .draws
@@ -223,7 +233,7 @@ fn a_2048_circuit_stays_unbound() {
     for (at, mask) in model.pad_masks.iter().enumerate() {
         assert!(
             mask.is_none() || blended_textures.contains(&at),
-            "texture {at} binds a third picture that is not the vertex-red blend's or an emissive add's"
+            "texture {at} binds a third picture that is not a normal map, the vertex-red blend's or an emissive add's"
         );
     }
 }

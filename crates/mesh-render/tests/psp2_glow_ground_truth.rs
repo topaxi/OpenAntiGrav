@@ -115,6 +115,7 @@ fn arenas_glow_layers_carry_their_authored_rates_and_a_bound_emissive_texture() 
                 Program::Tarmac.lane(),
                 Program::VitaTintedEmissive.lane(),
                 Program::ScreenCell.lane(),
+                Program::VitaPhongSpecPow.lane(),
             ]
             .contains(&e.program[0])
                 && !is_pad_bar(e)
@@ -170,7 +171,8 @@ fn altima_scrolls_its_plain_materials_and_draws_the_rest_still() {
     // The vertex-red blend's entry, the track surface's unit-tint emissive add and the weapon
     // pads' bars (`psp2::emissive_add`), the canopies' scalar picture add, the etched glass floor's
     // tinted unlit picture, the screens' cell overlay and the crowd's noise shift are the entries
-    // Altima carries: none is a glow layer.
+    // Altima carries, with the lightmapped Phong law's rows (`psp2::nova_phong`): none is a glow
+    // layer.
     assert!(
         oag_mesh_render::mesh_render::encode::rows(&model.materials)
             .iter()
@@ -181,6 +183,7 @@ fn altima_scrolls_its_plain_materials_and_draws_the_rest_still() {
                     && e.tint[1] == e.tint[2]
                 || e.program[0] == Program::VitaTintedEmissive.lane()
                 || e.program[0] == Program::ScreenCell.lane()
+                || e.program[0] == Program::VitaPhongSpecPow.lane()
                 // The crowd's noise shift (`psp2::fragment_clock`).
                 || e.program[0] == Program::CrowdBustle.lane()
                 || is_pad_bar(e)),

@@ -66,6 +66,7 @@ mod glow;
 mod hull_colour;
 mod lit_alpha;
 mod normal_map;
+mod nova_phong;
 mod pair_scroll;
 mod panel_map;
 mod picture_memo;
@@ -514,8 +515,14 @@ fn build_scanned(
             &mut report,
         )
     };
-    let vita_phong_spec_pow =
-        vita_slots::vita_phong_spec_pow_slots(&decoded, ps4, &mut glow.emissive);
+    // The lightmapped Phong law's exponent, tint and fourth picture (`psp2::nova_phong`).
+    let phong = nova_phong::plan(
+        &decoded,
+        ps4,
+        &mut glow.emissive,
+        &mut *textures,
+        &mut report,
+    );
     let vita_ship_paint = vita_slots::vita_ship_paint_slots(&decoded, ps4, &mut glow.emissive);
     let vita_emistint = vita_slots::vita_emistint_slots(&decoded, ps4, &mut glow.emissive);
     // Weapon pads' bars: an entry per pad.
@@ -952,6 +959,9 @@ fn build_scanned(
             let (lightmap_texcoord, texcoord2) = clocked
                 .pairs(submesh.material, texcoord)
                 .unwrap_or((lightmap_texcoord, texcoord2));
+            let specular_exponent = phong.exponent(submesh.material, specular_exponent);
+            let (texcoord2, specular_exponent) =
+                emissive_add.authored_tint(submesh.material, (texcoord2, specular_exponent));
             model.vertices.push(GpuVertex {
                 quake: wave.flag(submesh.material, shape),
                 position,
@@ -983,10 +993,7 @@ fn build_scanned(
                     | blend.role(submesh.material)
                     | snow.role(submesh.material)
                     | weapon_glow.role(submesh.material)
-                    | vita_phong_spec_pow
-                        .get(submesh.material.unwrap_or(usize::MAX))
-                        .copied()
-                        .unwrap_or(0)
+                    | phong.role(submesh.material)
                     | vita_ship_paint
                         .get(submesh.material.unwrap_or(usize::MAX))
                         .copied()
@@ -1106,6 +1113,7 @@ fn build_scanned(
             &blend,
             &snow,
             &cells,
+            &phong,
         ),
         pictures,
         &mut model,
@@ -1299,7 +1307,6 @@ fn constant_colour(material: &psp2::material::Material, colour: u32) -> Option<M
     )))
 }
 
-/// Assigns `Program::VitaPhongSpecPow` glow-table slots to 2048's
 /// The model's own centre and radius, from every vertex it ended up with.
 fn finish_bounds(model: &mut Model) {
     let mut lo = [f32::MAX; 3];
