@@ -1,4 +1,5 @@
-//! Pulse, Pure and HD/Fury play their weapons bank's instance limits, and no other cue's
+//! Pulse, Pure and HD/Fury play their weapons bank's instance limits, and no other cue's but
+//! HD's `SPEEDUPPAD`
 //! (`docs/ghidra/functions/vita-2048-eu-v104/cue-instance-limit.md`, "In the port, older
 //! titles").
 //!

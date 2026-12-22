@@ -144,7 +144,8 @@ have `0x8`, whatever its bank. `SPEEDUPPAD` allows **3 copies, cutting the oldes
 `weapons.bnk`; the count is over the whole game, the player's included. Confidence 90.
 
 The port applies it (`oag_title::CopyLaw::also_limited`). **Chosen**: the player's own pad is neither counted
-nor cut, where the original would cut it as the oldest of four. The limit binds rarely in the race above (the
+nor cut, where the original would cut it as the oldest of four. Only the first seat is the player here: in
+split screen a second seat's pad counts and can be cut like a rival's. The limit binds rarely in the race above (the
 samples differ, the figures do not), so it does not bring the depth back.
 
 ### What the original does with its output level
