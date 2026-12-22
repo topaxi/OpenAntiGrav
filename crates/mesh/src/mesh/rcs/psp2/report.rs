@@ -500,8 +500,8 @@ impl Report {
             String::new()
         } else {
             format!(
-                "; {} emissive-alpha material(s) add Texture2Alpha^2 * Constant1 after the light ({} left to the generic reading)",
-                self.emissive_add_materials, self.emissive_add_unread
+                "; {} emissive-alpha material(s) add Texture2Alpha^2 * Constant1 after the light ({} left to the generic reading, {} moved by a vertex clock)",
+                self.emissive_add_materials, self.emissive_add_unread, self.pair_scroll_materials
             )
         };
         let pad_bars = if self.pad_bars_unheld == 0 {
