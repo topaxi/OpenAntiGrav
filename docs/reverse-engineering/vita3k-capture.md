@@ -562,6 +562,33 @@ Two set-up traps from the same boot:
 - Without `XDG_CACHE_HOME` a private profile still writes its log and pipeline cache to the user's
   `~/.cache/Vita3K`.
 
+## Granting and firing a weapon (2026-12-23, `2048-weapon-pairs`)
+
+Measured on a fresh private profile (default control preset), Queens Mall campaign Event 2 (offensive weapons only, C class, 3 laps), on two readings of one boot
+for the ids and one press for the button (seen once). Confidence 85 on the ids, 75 on the button.
+
+- **Fire is Cross (`x`)**: with `4` written into the held-weapon word, `key x` set it to `-1` within one screenshot (about 0.2 s), the HUD's TURBO icon
+  left and the speed bar jumped with the boost plume. Square (`z`) does nothing.
+- **Held weapon**: `slot = *(ship+0x557c)`, `slot+0x1f8` (`-1` empty), written from outside while the guest runs (`ship` from `find_player_body`). The HUD
+  shows the icon within a second and the award needs no pending flag. Ids, read off the HUD icon for each value:
+
+  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11-13 |
+  |---|---|---|---|---|---|---|---|---|---|----|-------|
+  | Rockets | Missile | Quake | Cannon | Turbo | Shield | Autopilot | Plasma | Mines | Bomb | Leech Beam | no icon |
+
+  This is **not** the `WeaponType` enum's order (`weapon-type-bits.md`). The Cannon icon carries its round count, `0` when written without ammo.
+- **A fresh profile opens an event by writing `2` to its progress word** (`event+0x2d8`). The event objects are those whose vtable is one of the game-mode
+  vtables at `0x81516xxx` with `object+0x1fc == 1` and the event id as ASCII digits at `+0x1fd` (`4801480200` is "2048 - Event 2", `4801480301` is
+  "Event 3-1"); the display name follows them and is empty until the map has been built once. Write before the campaign map is first opened (from the
+  Game Mode grid); written with the map already up the new tiles draw without icons and ignore taps.
+- **To arm a weapon properly, ask the game for one**: write `1` to `slot+0x200` and it awards a random pickup with its ammunition (the
+  Cannon arrives with 30 rounds). The offensive-only event draws ids 0, 1, 2, 3 and 7 only, so read `slot+0x1f8` back and ask again until the one wanted
+  lands. A written LeachBeam (10) emptied the slot and drew no beam in two tries.
+- **Holding the craft**: rewriting the body's pose every 4 ms keeps it still while effects run. The same numbers, given to `oag-game --pose-from
+  --no-camera --pose-hold-ticks`, draw the same view on Queens Mall with no coordinate transform.
+- **An event card that ignores Play** (the guest stops drawing): open Select Team from the card, confirm, then tap the event again.
+- `scripts/vita-2048-weapons.py` boots, patches the hull shake and keeps the guest open for `run` commands (grant, fire, pause, shoot). Its pairs against ours are [`2048-weapon-pairs.md`](../rendering/2048-weapon-pairs.md).
+
 ## What a frame is, legally
 
 A screenshot of the running game is game content, so no frame is committed.
