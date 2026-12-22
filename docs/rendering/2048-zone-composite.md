@@ -78,8 +78,8 @@ The walls and scenery now show their scene values, and they are too bright: at `
 The writer is the HD-lineage Zone surface (`crates/mesh-render/shaders/shade.wesl`, the authored path), whose
 2048 program is unread. Walls that were olive read yellow, and `zone-vineta-k-z8` clips to white.
 
-Full-frame RMSE before and after: dlc z5 0.318 to 0.342, z2 0.271 to 0.292, z3 0.255 to 0.244, z6 0.351 to
-0.354, z8 0.298 to 0.272, z12 0.281 to 0.271. Native 2048 (`zone-altima` z0, z2, z5, z7), HD, Pulse and Pure
+Full-frame RMSE before and after: dlc z5 0.315 to 0.342, z2 0.261 to 0.292, z3 0.255 to 0.244, z6 0.351 to
+0.354, z8 0.299 to 0.272, z12 0.296 to 0.271. Native 2048 (`zone-altima` z0, z2, z5, z7), HD, Pulse and Pure
 frames are pixel-identical.
 
 ## Cost
