@@ -218,6 +218,9 @@ pub struct Report {
     /// Of that family, materials left to the generic reading: no `Texture2Alpha`, no `Constant1`,
     /// or a picture that would not decode.
     pub emissive_add_unread: usize,
+    /// Of [`Self::emissive_add_materials`], those whose moving picture a vertex clock drives
+    /// (`psp2::pair_scroll`).
+    pub pair_scroll_materials: usize,
     /// Weapon pads left on their material's own entry because the glow table is full:
     /// their bars keep the authored colour.
     pub pad_bars_unheld: usize,
@@ -497,8 +500,8 @@ impl Report {
             String::new()
         } else {
             format!(
-                "; {} emissive-alpha material(s) add Texture2Alpha^2 * Constant1 after the light ({} left to the generic reading)",
-                self.emissive_add_materials, self.emissive_add_unread
+                "; {} emissive-alpha material(s) add Texture2Alpha^2 * Constant1 after the light ({} left to the generic reading, {} moved by a vertex clock)",
+                self.emissive_add_materials, self.emissive_add_unread, self.pair_scroll_materials
             )
         };
         let pad_bars = if self.pad_bars_unheld == 0 {

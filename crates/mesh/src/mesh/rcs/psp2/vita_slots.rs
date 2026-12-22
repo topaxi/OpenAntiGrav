@@ -344,6 +344,7 @@ pub(super) fn is_vita_unlit_emissive(material: &psp2::material::Material) -> boo
         || lower == "zonefc01_video_emissive.rcsmaterial"
         || lower == "fc01_emissive_alpha_emistint.rcsmaterial"
         || lower == "2048_ship_lights.rcsmaterial"
+        || lower == "animlights.rcsmaterial"
         || lower == "fc01_effects_vscroll_emissive_alpha_glow.rcsmaterial"
         || (lower.starts_with("videoscreen_") && lower.ends_with(".rcsmaterial"))
 }

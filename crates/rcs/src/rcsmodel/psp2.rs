@@ -466,6 +466,9 @@ pub struct SubMesh {
     /// The `Uv3` half pair ([`vertex_decl::UV3_HASH`]), one per vertex, from the record's own
     /// declaration; empty where it names none. A non-finite value is replaced by the origin.
     pub uv3_texcoords: Vec<[f32; 2]>,
+    /// The `Uv4` half pair ([`vertex_decl::UV4_HASH`]), on the same terms as
+    /// [`Self::uv3_texcoords`].
+    pub uv4_texcoords: Vec<[f32; 2]>,
     /// `uvMarkings`, one per vertex: the road's decal atlas pair
     /// ([`vertex_decl::VertexDecl::markings_texcoord`]). Empty unless the record's own
     /// declaration names it and `uv1_uvDirt` both (Omega's `tarmac_*` roads). A non-finite value
@@ -996,24 +999,29 @@ fn one(
             });
         }
     }
-    let mut uv3_texcoords = Vec::new();
-    if let Some(off) = own
-        .and_then(|decl| decl.attribute(vertex_decl::UV3_HASH))
-        .filter(|attr| attr.components == 2 && attr.gxm_type == half_type)
-        .map(|attr| usize::from(attr.offset))
-        && stride >= off + 4
-    {
-        uv3_texcoords.reserve_exact(vertex_count);
-        for v in 0..vertex_count {
-            let at = vertex_at + v * stride + off;
-            let pair = unpack_texcoord([file[at], file[at + 1], file[at + 2], file[at + 3]]);
-            uv3_texcoords.push(if pair.iter().all(|c| c.is_finite()) {
-                pair
-            } else {
-                [0.0; 2]
-            });
-        }
-    }
+    let half_pairs = |hash: u32| -> Vec<[f32; 2]> {
+        let Some(off) = own
+            .and_then(|decl| decl.attribute(hash))
+            .filter(|attr| attr.components == 2 && attr.gxm_type == half_type)
+            .map(|attr| usize::from(attr.offset))
+            .filter(|off| stride >= off + 4)
+        else {
+            return Vec::new();
+        };
+        (0..vertex_count)
+            .map(|v| {
+                let at = vertex_at + v * stride + off;
+                let pair = unpack_texcoord([file[at], file[at + 1], file[at + 2], file[at + 3]]);
+                if pair.iter().all(|c| c.is_finite()) {
+                    pair
+                } else {
+                    [0.0; 2]
+                }
+            })
+            .collect()
+    };
+    let uv3_texcoords = half_pairs(vertex_decl::UV3_HASH);
+    let uv4_texcoords = half_pairs(vertex_decl::UV4_HASH);
     let mut tangents = Vec::new();
     // The Vita's type is `5`; the PS4's is `0xe` (four signed bytes, `w` exactly +-127), and a
     // PS4 declaration is only sound through the record's own pointer.
@@ -1109,6 +1117,7 @@ fn one(
         bars_blend_texcoords,
         packed_texcoords,
         uv3_texcoords,
+        uv4_texcoords,
         markings_texcoords,
         dirt_texcoords,
         non_finite_texcoords,

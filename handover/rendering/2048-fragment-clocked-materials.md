@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [2048, omega]
-updated: 2026-12-21
-summary: "2048 second-UV scrolls and unnamed-rate materials still draw still; a few wired surfaces not yet viewed"
+updated: 2026-12-22
+summary: "2048 sign combine and 2uv_offset_lights unread; a few wired surfaces not yet viewed; Omega clocks unread"
 ---
 
 # 2048's fragment-clocked materials
@@ -19,15 +19,14 @@ clocks"). These are not.
 - `scanlinebillboard*` and `fc08_effects_crowd` are wired; the sheet-alpha families take the alpha
   lane. Not viewed on screen: the `_alphaboost`/`_desaturate` boards, the three weapon rings and
   `cf_glow_tube`.
-- Second coordinate pair scrolls (`cf_laserrail_cap` 210 and four more) and rates in unnamed `sa`
-  words (`cf_chenghou_sign`, `nr_twinblend`): see the doc's "Left still".
-- `mr_uvanim_em_glow` (1 submesh, Anulpha Pass): the law is read, not wired, because its picture is
-  uniform along the axis it moves. Nothing to do unless the original shows it moving.
-- **Omega** ships 14 of the 17 vertex-clocked stems; its GCN clock arithmetic is unread.
+- `cf_chenghou_sign`'s unlit `VertexColour1 * T1^2` combine is not wired (its clock is).
+  `2uv_offset_lights` (344 submeshes) is unread. Both in the doc, "Left still" and "The
+  second-pair clocks".
+- **Omega** ships 14 of the 17 vertex-clocked stems and the second-pair, sign and waterfall
+  stems; its GCN clock arithmetic is unread.
 
 ## Next Steps
 
 1. View the `_alphaboost`/`_desaturate` boards, the weapon rings and `cf_glow_tube` in a running
    race against the original.
-2. The second-pair scrolls and unnamed `sa` rates (`docs/formats/2048-material-params.md`,
-   "Left still").
+2. `cf_chenghou_sign`'s combine, then `2uv_offset_lights`.

@@ -91,6 +91,11 @@ pub const UV1_UV2_HASH: u32 = 0x1aef_e524;
 /// materials' vertex programs take (`fc17_Blend_TrackSurface_Decal_Lerp[_Alpha]`: `.xy` is the
 /// `DiffuseAlphaMap`'s pair, `.zw` the `DecalMap`'s).
 pub const LOWERCASE_UV1_UV2_HASH: u32 = 0xed1f_9a58;
+/// `~crc32("Uv1_Uv3")`: the same four halves under the name `mr_waterfall`'s vertex programs take:
+/// `.xy` is the `Diffuse`'s pair, `.zw` the `Emissive`'s.
+pub const UV1_UV3_HASH: u32 = 0x6de8_d5b2;
+/// `~crc32("Uv4")`: a half pair, `mr_waterfall`'s `Alpha_decal` coordinate.
+pub const UV4_HASH: u32 = 0x3218_e073;
 /// `~crc32("CellUVs_VideoScreenUVs")`: four halves, the vertex input of the `videoscreen_*`
 /// programs. `.xy` is the `ScreenCellTexture`'s coordinate, `.zw` the `VideoScreenTexture`'s,
 /// which the declaration also lists alone as `VideoScreenUVs`.
@@ -222,6 +227,7 @@ impl VertexDecl {
     pub fn packed_uv_pair(&self) -> Option<&Attribute> {
         self.attribute(UV1_UV2_HASH)
             .or_else(|| self.attribute(LOWERCASE_UV1_UV2_HASH))
+            .or_else(|| self.attribute(UV1_UV3_HASH))
             .or_else(|| self.attribute(CELL_SCREEN_UVS_HASH))
             .or_else(|| self.attribute(UV2_UV1_HASH))
             .filter(|a| a.components == 4)

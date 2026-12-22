@@ -14,8 +14,7 @@ Counts, per source, the programs that carry each law (docs/formats/2048-material
 - **The vertex clocks** ("The vertex clocks"): every vertex program of the families in `CLOCKED`
   that declares `time` is run symbolically, and the terms of its outputs that carry `time` are
   counted per family. The even output word of a pair is `u`, the odd one `v`. `CLOCKED` is every
-  family read: the two `speed_multipliaer` ones are wired by `glow::scroll_of`, and
-  `mr_uvanim_em_glow` is read but not wired (the doc says why).
+  family read; the two `speed_multipliaer` ones are wired by `glow::scroll_of`.
 
 A source is a `.psarc`; pass the base package and both DLC packages for the whole corpus.
 """
@@ -78,6 +77,9 @@ CLOCKED = (
     "fc02_effects_vscroll_colour_emissive_alpha",
     "fc02_effects_uscroll_vscroll_colour_emissive_alpha",
     "fc01_effects_vscroll_emissive", "fc06_effects_vscroll_emissive_alpha",
+    "cf_laserrail_cap", "cf_blimplights_anim", "jd_landinglights", "cf_offset_animated_lights",
+    "animlights", "cf_chenghou_sign", "cf_chenghou_sign_2uv", "sign_emissive_glow2uv",
+    "nr_twinblend", "mr_2nduvanimdiffuseemissive", "mr_waterfall",
 )
 
 
@@ -177,10 +179,17 @@ def clock_terms(program):
         for i in range(max(q.components, 1)) if bank else ():
             name = q.name if q.components <= 1 else f"{q.name}.{LANES[i]}"
             mem[(bank, q.resource + i)] = atom(name)
+    # A literal record names a word of the default buffer, which starts where container 19 says
+    # (docs/formats/gxp.md, "The literal record resolved").
+    base = 0
+    for i in range(program.container_count):
+        index, start = struct.unpack_from("<HxxH", program.raw, program.container_offset + 8 * i)
+        if index == 19:
+            base = start
     for i in range(program.literal_count):
         word, bits = struct.unpack_from("<II", program.raw, program.literal_offset + 8 * i)
         value = struct.unpack("<f", struct.pack("<I", bits))[0]
-        mem[("sa", word)] = const(value) if abs(value) < 1e9 else atom(f"lit{word}")
+        mem[("sa", base + word)] = const(value) if abs(value) < 1e9 else atom(f"lit{word}")
     for block in ("secondary", "primary"):
         for text in listing(program, block):
             step(text or "nop", mem)
