@@ -247,6 +247,7 @@ impl Session {
             return;
         }
         info!("restarting the race from the pause menu");
+        self.keep_restarted_lap();
         self.race_again();
     }
 

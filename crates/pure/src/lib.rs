@@ -361,6 +361,7 @@ pub const TITLE: &Title = &Title {
         // `MedalCount`, `Track` + `medal` and `Tournament` + `class` + `medal`,
         // which the list campaign evaluates itself.
         unlocks_origin: oag_title::Origin::Measured,
+        events_file_at_race_end: false,
         selection_strings: false,
         screen_archive: None,
         grid_archive: None,

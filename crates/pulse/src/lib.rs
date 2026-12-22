@@ -260,6 +260,7 @@ pub const TITLE: &Title = &Title {
         model_unlocks: None,
         craft_unlocks: None,
         unlocks_origin: oag_title::Origin::Measured,
+        events_file_at_race_end: false,
         selection_strings: false,
         screen_archive: None,
         grid_archive: None,

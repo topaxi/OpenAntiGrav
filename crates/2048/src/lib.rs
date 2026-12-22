@@ -488,6 +488,7 @@ pub const TITLE: &Title = &Title {
         }),
         // Circuits and loyalty: not wired, not measured absent.
         unlocks_origin: oag_title::Origin::Chosen,
+        events_file_at_race_end: true,
         selection_strings: false,
         screen_archive: None,
         grid_archive: None,

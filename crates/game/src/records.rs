@@ -684,6 +684,11 @@ impl Store {
         self.record_run(key, obs, &mut Counted::default());
     }
 
+    /// The lifetime statistics of a run alone: no records row, no medal.
+    pub fn count_run(&mut self, key: &Key, obs: &Observation, counted: &mut Counted) {
+        self.count_race(&key.title, &key.mode, Counted::of(obs), counted);
+    }
+
     /// [`Self::record`] for a run that may be filed more than once (at each pause, then at its
     /// end): `counted` is what the lifetime statistics already hold of it, and is brought up
     /// to date.
@@ -748,24 +753,6 @@ impl Store {
         let title = title.trim().to_ascii_lowercase();
         let cell = cell.trim().to_ascii_lowercase();
         self.campaign.iter().find(|row| row.matches(&title, &cell))
-    }
-
-    /// This profile with `(title, cell)`'s best medal set to `medal`, downwards too: an
-    /// earlier state to compare against, never one to save.
-    #[must_use]
-    pub fn with_campaign_medal(&self, title: &str, cell: &str, medal: Option<Medal>) -> Self {
-        let mut earlier = self.clone();
-        let title = title.trim().to_ascii_lowercase();
-        let cell = cell.trim().to_ascii_lowercase();
-        if let Some(row) = earlier
-            .campaign
-            .iter_mut()
-            .find(|row| row.matches(&title, &cell))
-        {
-            row.best_medal = medal;
-            row.best_points = medal.map(Medal::points);
-        }
-        earlier
     }
 
     /// Merges one campaign race's own medal into the row `(title, cell)`

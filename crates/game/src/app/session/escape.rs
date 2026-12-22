@@ -451,6 +451,31 @@ impl Session {
 }
 
 impl Session {
+    /// A Speed Lap event's RESTART keeps the best lap and its ghost, as the original's does, and
+    /// still no medal (`docs/ghidra/functions/vita-2048-eu-v104/pause-quit.md`, "Restart").
+    pub(crate) fn keep_restarted_lap(&mut self) {
+        if self.race_is_unofficial() || self.net.is_some() {
+            return;
+        }
+        let Some(stage) = self.stack.paused_race_mut() else {
+            return;
+        };
+        if !stage.result_held_to_race_end()
+            || stage.race.core.sim.world.mode() != oag_race::Mode::SpeedLap
+        {
+            return;
+        }
+        crate::app::race_stage::ghost::save(&mut stage.race, &stage.result_key);
+        let key = stage.result_key.clone();
+        let observation = records::Observation {
+            campaign_medal: None,
+            ..stage.observation()
+        };
+        self.records
+            .record_run(key, observation, &mut stage.run.filed.counted);
+        records::save_in_background(&self.records);
+    }
+
     /// Writes the race on screen into the records and the ghost, as leaving it does: the second
     /// capture site, for the modes the finish never reaches (`SpeedLap`, `Zone`) and an abandoned
     /// `TimeTrial`. Guarded by `result_saved`, so a race that saved on finishing writes nothing
@@ -461,6 +486,7 @@ impl Session {
         let unofficial = self.race_is_unofficial() || self.net.is_some();
         if let Stage::Race(stage) = self.stack.top_mut()
             && !unofficial
+            && !stage.result_held_to_race_end()
         {
             crate::app::race_stage::ghost::save(&mut stage.race, &stage.result_key);
         }
@@ -471,8 +497,20 @@ impl Session {
             // Not a split screen's: see the finish site in `Session::frame`.
             && stage.race.view_state().viewport_count() <= 1
         {
-            stage.result_saved = true;
             let key = stage.result_key.clone();
+            // Only the play statistics move; the finish files the rest.
+            if stage.result_held_to_race_end() {
+                let observation = stage.observation();
+                log::debug!(
+                    "event: result held until the race ends, medal met so far {:?}",
+                    observation.campaign_medal
+                );
+                self.records
+                    .count_run(&key, &observation, &mut stage.run.filed.counted);
+                records::save_in_background(&self.records);
+                return;
+            }
+            stage.result_saved = true;
             let forfeited = stage.race.core.result_forfeited();
             let observation = stage.observation();
             if let Some(cell) = stage.run.campaign_cell.as_ref().filter(|_| !forfeited) {
@@ -492,11 +530,11 @@ impl Session {
                 }
             }
             if let Some(progress) = stage.campaign_2048_event.as_ref() {
-                stage.run.filed.record_2048(
-                    &mut self.records,
+                self.records.record_campaign(
                     campaign_title.as_deref().unwrap_or(&key.title),
                     &progress.name,
                     observation.campaign_medal,
+                    None,
                 );
             }
             // Kept for the finish, before this filing moves it.

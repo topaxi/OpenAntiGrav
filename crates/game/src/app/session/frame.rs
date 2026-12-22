@@ -1283,6 +1283,7 @@ impl Session {
             if let Stage::Race(stage) = self.stack.top_mut()
                 && self.net.is_none()
                 && !unofficial
+                && !stage.result_held_to_race_end()
             {
                 crate::app::race_stage::ghost::save(&mut stage.race, &stage.result_key);
             }
@@ -1352,17 +1353,17 @@ impl Session {
                     // The profile the unlock cards are the difference from; a restarted
                     // event keeps the first one.
                     if self.unlock_before.is_none() {
-                        self.unlock_before = Some(Box::new(stage.run.filed.unlock_baseline(
-                            &self.records,
-                            title,
-                            &progress.name,
-                        )));
+                        self.unlock_before = Some(Box::new(self.records.clone()));
                     }
-                    let prior = stage.run.filed.record_2048(
-                        &mut self.records,
+                    let prior = self
+                        .records
+                        .campaign_medal(title, &progress.name)
+                        .and_then(|row| row.best_medal);
+                    self.records.record_campaign(
                         title,
                         &progress.name,
                         observation.campaign_medal,
+                        None,
                     );
                     let place = stage.place_paid(observation.place);
                     let banked = stage.race.core.sim.xp_tally_mut().map(|tally| {

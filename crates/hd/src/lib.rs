@@ -389,6 +389,7 @@ pub const TITLE: &Title = &Title {
         craft_unlocks: None,
         // The `PI_TeamModel` rows are read (`model_unlocks`); the circuit and team rows are not.
         unlocks_origin: oag_title::Origin::Chosen,
+        events_file_at_race_end: false,
         selection_strings: true,
         screen_archive: Some(campaign::SELECTION_SCREEN_ARCHIVE),
         grid_archive: Some(campaign::GRID_ARCHIVE),
