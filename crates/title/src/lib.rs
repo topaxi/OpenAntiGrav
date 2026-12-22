@@ -53,6 +53,7 @@ pub mod lap_hud;
 pub mod launch_hover;
 pub mod launcher_card;
 pub mod legend;
+pub mod lineage;
 pub mod loading;
 pub mod look_back;
 pub mod loyalty;
@@ -1232,6 +1233,8 @@ pub struct AddOn {
     /// The HUD layouts the campaign's events read in place of [`Title::hud`]: the
     /// race managers load other files for a downloadable campaign's modes.
     pub hud: &'static HudLayouts,
+    /// The announcer's lap lines the campaign's races play in place of the title's own.
+    pub lines: &'static lineage::LineageLines,
     /// Where the campaign's cells sit on the campaign map.
     pub nodes: NodeMap,
     /// How the campaign map paints those cells.

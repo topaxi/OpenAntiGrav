@@ -19,6 +19,8 @@ pub(super) struct BanksInputs {
     pub slot_teams: Vec<String>,
     /// The player's language, `Options::language`: the folder streamed announcer lines are read from.
     pub language: Option<String>,
+    /// The lap lines of the add-on campaign the race is of, `Options::add_on_campaign`.
+    pub lineage: Option<&'static oag_title::lineage::LineageLines>,
     pub no_effects: bool,
 }
 
@@ -102,6 +104,7 @@ impl BanksInputs {
             track: self.track.clone(),
             slot_teams: self.slot_teams.clone(),
             language: self.language.clone(),
+            lineage: self.lineage,
             no_effects: self.no_effects,
         }
     }
@@ -127,7 +130,11 @@ fn read_banks(archives: &mut oag_assets::Archives, inputs: &BanksInputs) -> Bank
             inputs.title,
             inputs.mode,
             vr_fx,
-            (&inputs.slot_teams, inputs.language.as_deref()),
+            (
+                &inputs.slot_teams,
+                inputs.language.as_deref(),
+                inputs.lineage,
+            ),
             inputs.no_effects,
             &mut report,
         )
@@ -149,7 +156,11 @@ pub(super) fn banks_and_announcers(
     title: &oag_title::Title,
     mode: Mode,
     vr_fx: bool,
-    (slot_teams, language): (&[String], Option<&str>),
+    (slot_teams, language, lineage): (
+        &[String],
+        Option<&str>,
+        Option<&oag_title::lineage::LineageLines>,
+    ),
     no_effects: bool,
     report: &mut Vec<String>,
 ) -> (
@@ -293,6 +304,15 @@ pub(super) fn banks_and_announcers(
     if let Some(table) = race.sounds.streamed_speech {
         let team = slot_teams.first().map(String::as_str);
         sounds.load_streamed_speech(archives, table, team, language, mode == Mode::Zone);
+    }
+    // An HD or Fury campaign race takes HD's lap lines.
+    if let Some(lines) = lineage {
+        sounds.load_lineage_lines(
+            archives,
+            lines,
+            mode == Mode::Zone,
+            mode == Mode::Eliminator,
+        );
     }
     if let Some(table) = race.sounds.emitter_ranges {
         match table.source {

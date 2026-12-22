@@ -90,6 +90,7 @@ mod hashed_cues;
 mod hd;
 mod layers;
 mod leach;
+mod lineage;
 mod menu;
 mod mod_sound;
 mod modulated;

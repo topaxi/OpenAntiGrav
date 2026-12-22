@@ -28,6 +28,34 @@ slot `DAT_818c4df4` holds `speech_NGP.bnk`, on a Zone event `speech_zone_NGP.bnk
 `GameMode_IsHdLineage` (`0x81000930`) false posts `RACE_Final_lap` on the 2048 bank; true posts `FINAL_LAP`
 on `DAT_818c4df8`. An event race is not HD lineage.
 
+## HD-lineage races
+
+2026-12-22. `GameMode_IsHdLineage` (`0x81000930`) is one test: the mode id (`+0xe4` of the race setup
+at `0x8153fc40`, or the argument) is below `0x17` (90). `GameMode_IdFromName` (`0x810016ba`) gives an id
+below `0x17` to the 23 HD mode names of the table at `0x815191cc` (`Arcade`, `Time Trial`, `Zone`,
+`Elimination`, ..., `Multiplayer Ranked`) and a hash to every other name, which is what a 2048 event
+carries (90). The craft and the circuit are not tested. The HD and Fury campaign events are set up by name
+(`FE3DCanvas_AddHDCampaignEventButtons` `0x810f817c` zeroes the mode as it builds its buttons; the
+event launch itself was not traced), so they are lineage races (70).
+
+Such a race has no `GameMode` object, and the race audio setup `0x8121bce2` then loads `ShipHD.bnk`,
+`weapons.bnk` and, in the speech slot `DAT_818c4df4`:
+
+| Mode id | Speech slot |
+| --- | --- |
+| `8`, `0x14` (Elimination) | `data/audio/DLC1/speech_elim.bnk` |
+| `0xd`, `0x15` | `data/audio/DLC1/speech_zbattle.bnk` |
+| `0xe` | `data/audio/DLC1/speech_det.bnk` |
+| Zone family | `data/audio/DLC1/speech_zone.bnk` |
+| any other | `data/audio/sound/speech.bnk` |
+
+`DAT_818c4df8`, which holds the lineage final-lap post, is `data/audio/sound/speech_results.bnk`, loaded
+once by `SoundManager_Construct` (`0x81262c5a`) (90). None of these banks holds an `NGP_PICKUP_*` or a
+`RACE_*` cue, so the pickup, pass, complete and place posts of this page are not what such a race plays.
+`RaceManager_Update`'s `RACE_COMPLETE`/`TOURN_COMPLETE`/`SESS_COMPLETE` switch runs on these mode ids,
+and the arcade silence below holds for events alone. What an HD-lineage race posts instead at the
+finish, for a pickup (`WeaponPickup_DrawPerson`) and on its results screen is unread.
+
 ## Race complete
 
 The event classes' finished-state functions (vtable slot `+0x48`, after `UpdateRacing` at `+0x44`) post once
@@ -116,9 +144,14 @@ are undetermined, `0x8121bce2`), the Detonator's medal and threshold lines (`FUN
 The lap lines ride the HUD's perfect-lap and record messages and read the streamed table
 (`oag_2048::race::STREAMED_SPEECH`), the perfect line out of `speech_zone_NGP.bnk` in Zone. They are
 silent with more than one person or in a network seat. The wall-hit test is the HUD line's (Pulse's law;
-2048's writers of `0x20` are unread). A HD-campaign race posts `PERFECT_LAP`/`NEW_LAP_REC` from
-`speech.bnk`: **not wired**, the port has no per-race lineage flag, and plays the `RACE_` spelling there
-as it does the final lap.
+2048's writers of `0x20` are unread).
+
+A race of the HD or Fury campaign (`Options::add_on_campaign`) is the port's lineage race. It plays
+`PERFECT_LAP`, `NEW_LAP_REC` and `FINAL_LAP` out of the banks above (`oag_title::lineage::LineageLines`
+on the add-on, `Banks::load_lineage_lines`), in place of the `RACE_` lines, which are never its
+fallback. A Racebox or network race with an HD craft or circuit keeps 2048's (chosen: the original has no
+such race to read). The pickup, verdict, complete and place lines of a campaign race are still 2048's,
+which the original does not play there (open).
 
 Which event classes post which line is title data (`oag_title::lap_hud::RaceVoices`,
 `oag_2048::hud::RACE_VOICES`; other titles `None`). The final lap rides the HUD's final-lap message, the
@@ -131,8 +164,8 @@ The longest announcer file the race bank names runs 1.73 s (`ffprobe` on the Eng
 
 Not modelled: the gantry-node presence test, and a one-lap race's final-lap post at the start line.
 
-Pinned by `race_voices_2048_ground_truth` (a scripted race, a time trial and a Zone run, each line
-loaded and mixed to a non-zero peak), `race_voice_modes`,
+Pinned by `race_voices_2048_ground_truth` (a scripted race, a time trial, a Zone run and an HD campaign
+time trial, each line loaded and mixed to a non-zero peak, and the banks a campaign race reads), `race_voice_modes`,
 `results_opens_once_after_the_last_page` and `the_race_frame_holds_an_announcer_line_behind_the_playing_one`.
 
 ## Omega
@@ -143,6 +176,9 @@ matching sites: `FUN_0129f470` (final lap, the HD mode completes), `FUN_015e0c60
 `FUN_015dc6f0` (race complete), `FUN_015e74c0` (Zone), `FUN_014c3e00` and `FUN_01557230` (places). Only the
 references were listed; the conditions are unread (50 that they are 2048's). Omega's speech is Wwise, so the
 lines would be cues of `oag_omega::race::WWISE_CUES`, and its `LapHud::race_voices` is `None`.
+
+The lineage fork: **checked, differs**. v1.07 spells no `PERFECT_LAP`, `NEW_LAP_REC` or `FINAL_LAP`
+(string search), and its speech is Wwise.
 
 The lap lines: **checked, applies, not wired**. v1.07 carries `RACE_Perfect_lap` (`0x018731f5`) and
 `RACE_New_lap_record` (`0x01873212`); the drain's gate is on
