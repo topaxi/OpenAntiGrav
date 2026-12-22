@@ -152,6 +152,22 @@ state, with kills and returns), and `..._both_finish_the_same_eliminator` in
 `crossplay_ground_truth` (each way, 100 ms and 2 % loss, to a target of 200: every confirmed tick
 equal, the same board on both).
 
+**Two copies from the menus** (2026-12-22, one machine, real sockets, `--net-bot` flying): a
+2048-created room on an HD server image to a target of 200, and an HD-created room on a 2048
+server image to 220. Each ran about nine and a half minutes and ended with the same eight-row
+board on both machines. HD shows its own results page, 2048 the built-in table. A 2048 LAN host
+with a target of 260 was joined by HD, and both raced to 260.
+
+**The results screens.** A scored race has no finishing times, so the built-in table's last column
+reads `POINTS` (in a 2048 room of one title too). HD's `Line1` (place, kills, deaths) is about this
+machine's person: in a network race every person has a highlighted row, and it took the first one,
+so a guest read the host's line, in an HD room too. The row is found by the place taken at the
+finish.
+
+Omega: **checked, applies** to the points line (it draws HD's results page from the same code);
+the circuit naming is 2048's alias table only, and Omega, whose names are string-table ids, is
+unchanged. Omega is in no mixed room.
+
 ### What 2048's screens call a circuit and a craft
 
 2048's sixteen HD-lineage circuits are titled by the title's own track alias table, as its event
