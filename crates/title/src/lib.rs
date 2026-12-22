@@ -129,12 +129,13 @@ pub use race::{
     CircuitBanks, CountdownEvent, CountdownVoice, Crossfade, CueEmitter, Detonator,
     DetonatorAmmoGauge, DetonatorCraft, DetonatorHullCharge, DetonatorLayouts, DetonatorObjects,
     DetonatorPads, DetonatorVoices, EmitterRange, EmitterRanges, GridSplit, GuestRoster, HashedCue,
-    HashedCues, LeachAttachEmitter, LineStreams, RaceDefaults, SequenceTick, ShotEmitter,
-    SoundBanks, SpeedClasses, SpeedPadTeam, StartCue, StreamedSpeech, StreamedZoneLines,
-    TeamVariant, TeamVariants, TrackBanks, VariantJoin, VrBanks, WwiseBank, WwiseCue, WwiseCues,
-    WwiseKeyedSwitch, WwiseState, ZoneAnnouncer, ZoneCircuit, ZoneClassAnnouncer, ZoneClassTone,
-    ZoneCraft, ZoneFallback, ZoneFallbackComposite, ZoneFrame, ZonePalette, ZonePulse,
-    ZoneStageTextures, ZoneStages, ZoneTeamStep, ZoneTransition, ZoneWeight,
+    HashedCues, LeachAttachEmitter, LineStreams, RaceDefaults, RangeSource, SequenceTick,
+    ShotEmitter, SoundBanks, SpeedClasses, SpeedPadTeam, StartCue, StreamedSpeech,
+    StreamedZoneLines, TeamVariant, TeamVariants, TrackBanks, VariantJoin, VrBanks, WwiseBank,
+    WwiseCue, WwiseCues, WwiseKeyedSwitch, WwiseState, ZoneAnnouncer, ZoneCircuit,
+    ZoneClassAnnouncer, ZoneClassTone, ZoneCraft, ZoneFallback, ZoneFallbackComposite, ZoneFrame,
+    ZonePalette, ZonePulse, ZoneStageTextures, ZoneStages, ZoneTeamStep, ZoneTransition,
+    ZoneWeight,
 };
 pub use stereo::{EyeBase, StereoLaw};
 pub use touch::{TouchButton, TouchFrontEnd};

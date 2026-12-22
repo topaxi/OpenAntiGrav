@@ -54,4 +54,4 @@ where Pulse's is 50.
 
 `crates/pure/src/emitter_ranges.rs`, read as Pulse's is. The port has no Disruptor cue and plays
 `ROCKET` and `QUAKELAUNCH` for every craft; whether `0x0892935c` posts them for a rival is unread.
-`EXPLBIG` and `EXPLSMALL` are in the table and no bank the port loads carries them.
+`EXPLBIG` and `EXPLSMALL` are loaded out of the ship bank by name (`DestroyedSound::BlowupAndBlasts`).

@@ -12,12 +12,21 @@ use oag_core::math::Vec3;
 use oag_gameplay::cue::{ContactCue, ContactSurface, Cue, CueEvent};
 use oag_sound::sfx::{Banks, RaceFrame};
 use oag_tables::weapons::Weapon;
+use oag_title::{EmitterRanges, RangeSource};
 use oag_weapons::projectile::{Projectile, Projectiles};
 
 const SOURCE: &str = "data/extracted/vita/PCSF00007";
 const HD: &str = "hdfury-ps3-eu-dec.iso";
 const PULSE: &str = "pulse-psp-eu.chd";
 const PURE: &str = "pure-psp-eu.chd";
+
+/// The entry a title's ranges are authored in.
+fn file(table: &EmitterRanges) -> &'static str {
+    match table.source {
+        RangeSource::File(name) => name,
+        RangeSource::Executable { .. } => panic!("this title ships one"),
+    }
+}
 
 /// A PSP title's race banks, with its emitter ranges or without them.
 fn psp_sounds(image: &str, ranged: bool) -> Option<Banks> {
@@ -35,7 +44,10 @@ fn psp_sounds(image: &str, ranged: bool) -> Option<Banks> {
     let mut sounds = Banks::load(&mut archives, banks, false, tick);
     if ranged {
         let table = banks.emitter_ranges.expect("an emitter table");
-        assert_eq!(table.config, None, "the title ships no range file");
+        assert!(
+            matches!(table.source, RangeSource::Executable { .. }),
+            "the title ships no range file"
+        );
         sounds.set_emitter_ranges(table, "");
     }
     Some(sounds)
@@ -53,9 +65,7 @@ fn hd_sounds(ranged: bool) -> Option<Banks> {
     sounds.load_detonator(&mut archives, banks, oag_title::SequenceTick::Ps3);
     if ranged {
         let table = banks.emitter_ranges.expect("HD's emitter table");
-        let text = archives
-            .read_name(table.config.expect("this title ships one"))
-            .expect("the config reads");
+        let text = archives.read_name(file(table)).expect("the config reads");
         sounds.set_emitter_ranges(table, &String::from_utf8_lossy(&text));
     }
     Some(sounds)
@@ -71,9 +81,7 @@ fn sounds(ranged: bool) -> Option<Banks> {
     sounds.load_hashed_cues(&mut archives, banks.hashed_cues.expect("a table"));
     if ranged {
         let table = banks.emitter_ranges.expect("a table");
-        let text = archives
-            .read_name(table.config.expect("this title ships one"))
-            .expect("the config reads");
+        let text = archives.read_name(file(table)).expect("the config reads");
         sounds.set_emitter_ranges(table, &String::from_utf8_lossy(&text));
     }
     Some(sounds)
@@ -140,8 +148,7 @@ fn the_ranges_are_the_patched_copys() {
         return;
     };
     let mut archives = oag_2048::open(&source.display().to_string()).expect("open");
-    let config = oag_2048::race::SOUND_BANKS.emitter_ranges.unwrap().config;
-    let config = config.expect("2048 ships one");
+    let config = file(oag_2048::race::SOUND_BANKS.emitter_ranges.unwrap());
     let text = archives.read_name(config).expect("the config reads");
     let radii = oag_tables::audio_config::emitter_radii(&String::from_utf8_lossy(&text));
     assert_eq!(radii.len(), 34);

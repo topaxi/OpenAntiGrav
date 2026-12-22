@@ -7,7 +7,7 @@
 //! "Which row a call site reads").
 
 use oag_title::CueEmitter::{Craft, CraftOwn, CraftUnlessPlayer, Own, Shot};
-use oag_title::{CueEmitter, EmitterRange, EmitterRanges, ShotEmitter};
+use oag_title::{CueEmitter, EmitterRange, EmitterRanges, RangeSource, ShotEmitter};
 
 /// `SoundEmitter_Init` (`0x002fc940`): an emitter nothing else has given a range, as a
 /// projectile's is in flight.
@@ -58,8 +58,7 @@ const RIVAL_BLAST: Slot = slot(29, "", "ShipExplodeNPC");
 
 /// HD/Fury's emitters.
 pub(crate) const EMITTER_RANGES: &EmitterRanges = &EmitterRanges {
-    config: Some(r"Data\sound\GlobalAudioConfig.xml"),
-    gamma: 1.0,
+    source: RangeSource::File(r"Data\sound\GlobalAudioConfig.xml"),
     craft: CRAFT.loads,
     // Read by the gearbox path alone, which HD does not take: its engine is the crossfade, whose
     // emitter's range is unread.
