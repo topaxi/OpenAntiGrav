@@ -29,6 +29,7 @@ Evidence: [collision.md](../../docs/formats/collision.md#a-floor-under-a-magstri
 
 1. Read the k-d leaf walk's accept test in the Vita executable: strict or not,
    and which way a leaf's run is walked.
-2. Decide the plane-distance ranking for Pulse (title data beside `oag_physics::collide::Tie`): it
-   also reaches our own load-time speed planner, weapons and respawn. HD, 2048 and Omega need their
-   own hash census first.
+2. Leave the plane-distance ranking unwired on Pulse unless a circuit shows a difference (decided
+   2026-12-22): the only race it moves is `07_Track`, almost only through our own speed planner, no
+   recorded trace moves, and the ray query is hot (its search prunes by distance along the ray, which the
+   plane ranking does not allow). Before wiring it, measure that cost and keep the planner on our own rule.
