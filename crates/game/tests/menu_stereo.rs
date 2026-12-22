@@ -7,7 +7,7 @@ fn built_in() -> Definition {
         .expect("the built-in menu must parse")
 }
 
-/// The 3D rows are offered to a title with an eye law: HD's own, and Pulse's and Pure's (ours).
+/// The 3D rows are offered to a title with an eye law: HD's measured one and the others' (ours).
 /// They take HD 02.30's own words where the disc has them.
 #[test]
 fn the_3d_rows_are_offered_where_there_is_an_eye_law() {
@@ -25,12 +25,26 @@ fn the_3d_rows_are_offered_where_there_is_an_eye_law() {
             .collect()
     };
     let empty = oag_ui::language::StringTable::default();
-    for title in [oag_2048::TITLE, oag_omega::TITLE] {
-        let mut definition = built_in();
-        definition.adapt_stereo(title, &empty);
-        assert_eq!(labels(&definition), Vec::<String>::new(), "{}", title.name);
-    }
-    for title in [oag_pulse::TITLE, oag_pure::TITLE, oag_hd::TITLE] {
+    let mut looks = *oag_hd::TITLE.looks;
+    looks.stereo = None;
+    let lawless = Box::leak(Box::new(oag_title::Title {
+        looks: Box::leak(Box::new(looks)),
+        ..*oag_hd::TITLE
+    }));
+    let mut definition = built_in();
+    definition.adapt_stereo(lawless, &empty);
+    assert_eq!(
+        labels(&definition),
+        Vec::<String>::new(),
+        "a title with no law"
+    );
+    for title in [
+        oag_pulse::TITLE,
+        oag_pure::TITLE,
+        oag_hd::TITLE,
+        oag_omega::TITLE,
+        oag_2048::TITLE,
+    ] {
         let mut definition = built_in();
         definition.adapt_stereo(title, &empty);
         assert_eq!(

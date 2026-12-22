@@ -21,6 +21,9 @@ pub struct StereoLaw {
     /// The front end's animated menu backdrop's pair (HD 02.51's mode 1), or `None` for a flat
     /// backdrop.
     pub backdrop: Option<EyeBase>,
+    /// The ship-select screen's 3D craft's pair, or `None` for a title whose picker draws no
+    /// craft mesh.
+    pub craft: Option<EyeBase>,
     /// Where the pair came from.
     pub origin: Origin,
 }

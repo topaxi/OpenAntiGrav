@@ -524,20 +524,12 @@ fn fill_depth(
         mapped_at_creation: false,
     });
     queue.write_buffer(&extent, 0, bytemuck::cast_slice(&[size.0, size.1, 0, 0]));
-    let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("fsr3 test depth fill"),
-        layout: &layout,
-        entries: &[
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: values.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: extent.as_entire_binding(),
-            },
-        ],
-    });
+    let group = crate::pass::group(
+        device,
+        "fsr3 test depth fill",
+        &layout,
+        &[values.as_entire_binding(), extent.as_entire_binding()],
+    );
     let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("fsr3 test depth fill"),
         bind_group_layouts: &[Some(&layout)],

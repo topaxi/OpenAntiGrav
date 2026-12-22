@@ -4,18 +4,17 @@
 //! same row.
 
 use super::drive_with;
-use super::stereo_drs::FSR3_NOISE;
 use oag_texture::replacer::{Image, decode_png};
 use std::path::Path;
 
-fn shot(path: &Path) -> Image {
+pub(super) fn shot(path: &Path) -> Image {
     decode_png(&std::fs::read(path).expect("a screenshot")).expect("a PNG")
 }
 
 /// The horizontal shift of `right`'s region against `left`'s, in pixels, that makes them most
 /// alike: positive means the right eye's content sits to the right. The region is given in
 /// `left`'s coordinates and read `(dx, dy)` further on in `right`.
-fn shift(
+pub(super) fn shift(
     (left, right): (&Image, &Image),
     (x, y, w, h): (usize, usize, usize, usize),
     (dx, dy): (usize, usize),
@@ -198,7 +197,7 @@ fn the_missile_sight_is_drawn_at_depth_in_the_capture_and_the_window() {
 }
 
 /// Pixels that differ between a side-by-side picture's two halves.
-fn halves_differ(image: &Image) -> usize {
+pub(super) fn halves_differ(image: &Image) -> usize {
     let half = image.width as usize / 2;
     image
         .rgba
@@ -306,6 +305,55 @@ fn the_3d_rows_switch_the_output_while_the_game_runs() {
         halves_differ(&shot(&dir.join("off.png"))) > 10_000,
         "mono again"
     );
+}
+
+/// 3D switched off, frames drawn mono, and on again: the right eye starts from the left eye's
+/// backdrop and exposure and not from those of the frames before, so at `3D Power` 0 the eyes are
+/// equal at once.
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn the_right_eye_keeps_no_old_backdrop_after_3d_off() {
+    let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let dir = oag_testdata::scratch::dir("drive-stereo-toggle");
+    let config = dir.join("config");
+    std::fs::create_dir_all(config.join("oag")).expect("a config dir");
+    std::fs::write(
+        config.join("oag/settings.toml"),
+        "[stereo]\nmode = true\npower = 0\noutput = \"side-by-side\"\n",
+    )
+    .expect("a settings file");
+    let (on, again) = (dir.join("on.png"), dir.join("again.png"));
+    let off = format!("screenshot {}; ticks 40; ", dir.join("off.png").display());
+    let script = format!(
+        "boot; ticks 60; screenshot {}; config stereo.mode=off; ticks 40; {off}{off}\
+         config stereo.mode=on; ticks 1; screenshot {}; quit",
+        on.display(),
+        again.display()
+    );
+    let status = super::game_binary()
+        .arg(&image)
+        .args([
+            "--no-audio",
+            "--no-effects",
+            "--no-intro",
+            "--no-soundtrack",
+            "--drive",
+            &script,
+        ])
+        .env("XDG_CONFIG_HOME", &config)
+        .env("XDG_DATA_HOME", dir.join("data"))
+        .env("XDG_STATE_HOME", dir.join("state"))
+        .env("OAG_MODS", dir.join("no-mods"))
+        .env_remove("WAYLAND_DISPLAY")
+        .env_remove("DISPLAY")
+        .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+        .status()
+        .expect("running oag-game");
+    assert!(status.success());
+    assert_eq!(halves_differ(&shot(&on)), 0, "3D on");
+    assert_eq!(halves_differ(&shot(&again)), 0, "3D on again");
 }
 
 /// The title chooser belongs to no title and follows the player's mode: both halves the same.
@@ -527,8 +575,7 @@ fn fsr3_eyes_are_equal_at_zero_power_in_both_packings() {
         &[("OAG_STEREO", "side-by-side"), ("OAG_STEREO_POWER", "0")],
         "fsr3",
     );
-    let differing = halves_differ(&side);
-    assert!(differing <= FSR3_NOISE, "side by side: {differing}");
+    assert_eq!(halves_differ(&side), 0, "side by side");
     let (_, packed) = eight_frames(
         &image,
         "stereo-fsr3-zero-packed",
@@ -550,7 +597,7 @@ fn fsr3_eyes_are_equal_at_zero_power_in_both_packings() {
                 .count()
         })
         .sum();
-    assert!(differing <= FSR3_NOISE, "frame-packed: {differing}");
+    assert_eq!(differing, 0, "frame-packed");
 }
 
 /// The window's own path runs FSR 3 for both eyes: at the same simulated instant, each half

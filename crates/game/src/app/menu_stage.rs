@@ -100,6 +100,8 @@ pub(crate) struct MenuStage {
     /// and the campaign's cards are blended by it (`docs/rendering/between-ticks.md`, "The
     /// front end").
     pub(crate) draw_alpha: f32,
+    /// Set while the second stereo eye draws: it shows the movie frame the first eye took.
+    pub(crate) second_eye: bool,
     /// The tint a title's own pause screen draws over the parked race, `None` on every other
     /// menu: the screen authors it and no footer ticker (`oag_title::PauseMenu`).
     pub(crate) pause_scrim: Option<[f32; 4]>,
@@ -611,7 +613,10 @@ impl MenuStage {
                 if let Some(reason) = feed.take_error() {
                     error!("decoding the menu backdrop: {reason}");
                 }
-                if let Some(frame) = feed.take_upto(backdrop.player.position()) {
+                // The second eye takes none: the decoder can land a frame between the two.
+                if !self.second_eye
+                    && let Some(frame) = feed.take_upto(backdrop.player.position())
+                {
                     self.renderer.upload_frame(&gpu.queue, &frame.picture)?;
                     backdrop.shown = Some(frame.index);
                     backdrop.held = Some(HeldFrame {

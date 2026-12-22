@@ -33,7 +33,7 @@ impl Eyes {
 impl FuryBackdrop {
     /// Draws the following frames as `eye` sees them; `None` draws mono, in the left eye's
     /// history.
-    fn select_eye(&mut self, eye: Option<Side>) {
+    pub(super) fn select_eye(&mut self, eye: Option<Side>) {
         let right = eye == Some(Side::Right);
         self.eyes.stereo = eye.is_some();
         if right != self.eyes.on_right {
@@ -43,6 +43,13 @@ impl FuryBackdrop {
             std::mem::swap(&mut self.drawn, &mut other.drawn);
             self.eyes.on_right = right;
         }
+    }
+
+    /// Drops the right eye's trail and exposure, for a frame drawn mono: they stand where 3D
+    /// last left them, and the next stereo frame seeds them from the left eye's again.
+    pub(super) fn forget_right_eye(&mut self) {
+        self.eyes.other = Trail::default();
+        self.chain.forget_right_eye();
     }
 
     pub(super) fn right_eye_may_need_seeding(&self) -> bool {
@@ -72,6 +79,13 @@ impl Renderer {
     pub(crate) fn set_stereo_eye(&mut self, eye: Option<Side>) {
         if let Some(fury) = &mut self.fury {
             fury.select_eye(eye);
+        }
+    }
+
+    /// Tells the backdrop this frame draws one picture, so no eye's history outlives 3D.
+    pub(crate) fn forget_stereo_history(&mut self) {
+        if let Some(fury) = &mut self.fury {
+            fury.forget_right_eye();
         }
     }
 }

@@ -19,18 +19,51 @@ pub(super) fn step(race: &mut Race) {
     race.tick(&oag_gameplay::PlayerInputs::none());
 }
 
-/// Four frames of an HD race in stereo, `pair` apart, the blur and the camera jitter on; each
-/// frame's two eyes read back.
-fn eyes_of(pair: EyePair) -> Option<Vec<[Vec<u8>; 2]>> {
+/// Four frames of a race in stereo, `pair` apart, the blur and the camera jitter on, after
+/// `mono` frames of the same race drawn as one picture, under `chain`; each stereo frame's two
+/// eyes read back.
+fn eyes_of(pair: EyePair, chain: Chain, mono: usize) -> Option<Vec<[Vec<u8>; 2]>> {
     let (device, queue) = test_gpu()?;
     let mut race = race_with_a_grid();
-    let scene = scene_of(&device, &queue, &race, Chain::Hd);
+    let scene = scene_of(&device, &queue, &race, chain);
     let targets = [target(&device), target(&device)];
     let views = targets
         .each_ref()
         .map(|target| target.create_view(&Default::default()));
     for _ in 0..60 {
         race.tick(&oag_gameplay::PlayerInputs::none());
+    }
+    let settings = || ViewSettings {
+        fov: Fov::AUTHORED,
+        cull: true,
+        pvs_cull: true,
+        anim_seconds: None,
+        shadows: Shadows::Off,
+        camera_jitter: Some(oag_post::jitter::DEFAULT_PHASES),
+        zone_spectrum: &[],
+        portal: None,
+    };
+    for _ in 0..mono {
+        step(&mut race);
+        let mut encoder = device.create_command_encoder(&Default::default());
+        scene.render(
+            Encoding {
+                gpu: Gpu {
+                    device: &device,
+                    queue: &queue,
+                    view: &views[0],
+                },
+                encoder: &mut encoder,
+            },
+            &race,
+            AREA,
+            settings(),
+            WindowEffects {
+                motion_blur: MotionBlur::High,
+                ..Default::default()
+            },
+        );
+        queue.submit(Some(encoder.finish()));
     }
     let mut frames = Vec::new();
     for _ in 0..4 {
@@ -43,19 +76,7 @@ fn eyes_of(pair: EyePair) -> Option<Vec<[Vec<u8>; 2]>> {
             }),
             &race,
             AREA,
-            (
-                ViewSettings {
-                    fov: Fov::AUTHORED,
-                    cull: true,
-                    pvs_cull: true,
-                    anim_seconds: None,
-                    shadows: Shadows::Off,
-                    camera_jitter: Some(oag_post::jitter::DEFAULT_PHASES),
-                    zone_spectrum: &[],
-                    portal: None,
-                },
-                two(MotionBlur::High),
-            ),
+            (settings(), two(MotionBlur::High)),
             (pair, oag_display::stereo::Layout::Anaglyph),
             |_, _, _, _| {},
         );
@@ -78,18 +99,42 @@ fn two<'a>(motion_blur: MotionBlur) -> [WindowEffects<'a>; 2] {
 
 /// At `3D Power` 0 the eyes are the mono camera, so every frame's two pictures are the same
 /// bytes. Fails when the right eye shares the left's camera history (the jitter phase then
-/// steps twice a frame) or HD's adaptation lane (the exposure then steps twice a frame), or when
-/// drawing the second eye advances anything.
+/// steps twice a frame) or a chain's adaptation (the exposure then steps twice a frame), or
+/// when drawing the second eye advances anything.
 #[test]
 fn at_zero_power_the_second_eye_draws_the_first_eyes_picture() {
-    let Some(frames) = eyes_of(EyePair { a: 0.0, b: 0.0 }) else {
+    for (chain, name) in [
+        (Chain::Hd, "HD"),
+        (Chain::Omega, "Omega"),
+        (Chain::Wo, "2048"),
+    ] {
+        assert_equal_eyes(chain, name);
+    }
+}
+
+fn assert_equal_eyes(chain: Chain, name: &str) {
+    let Some(frames) = eyes_of(EyePair { a: 0.0, b: 0.0 }, chain, 0) else {
         return;
     };
     for (index, [left, right]) in frames.iter().enumerate() {
         assert!(
             left.iter().any(|&byte| byte != 0),
-            "frame {index}: the picture is drawn"
+            "{name} frame {index}: the picture is drawn"
         );
+        assert!(left == right, "{name} frame {index}: the eyes differ");
+    }
+}
+
+/// Mono frames drawn before the first stereo one (a load's warm-up, the race before 3D was
+/// switched on) leave the eyes equal: the right eye measures its first velocities against the
+/// same previous pose as the left. Fails when only the left eye's history holds that pose (the
+/// left eye's first frame is blurred and the right's is not).
+#[test]
+fn mono_frames_before_stereo_leave_both_eyes_the_same_previous_pose() {
+    let Some(frames) = eyes_of(EyePair { a: 0.0, b: 0.0 }, Chain::Hd, 3) else {
+        return;
+    };
+    for (index, [left, right]) in frames.iter().enumerate() {
         assert!(left == right, "frame {index}: the eyes differ");
     }
 }
@@ -97,10 +142,11 @@ fn at_zero_power_the_second_eye_draws_the_first_eyes_picture() {
 /// HD's pair at full power moves the eyes apart: the two pictures differ.
 #[test]
 fn at_hds_power_the_eyes_differ() {
-    let Some(frames) = eyes_of(EyePair {
+    let pair = EyePair {
         a: 0.12,
         b: 0.040625,
-    }) else {
+    };
+    let Some(frames) = eyes_of(pair, Chain::Hd, 0) else {
         return;
     };
     let [left, right] = frames.last().expect("four frames");
