@@ -50,11 +50,14 @@ so no trigger: not wired.
 player's language folder (else `english`) and decodes it at race load. `Cue::PickupVoice` is raised on a grant to
 the primary slot. The race summary (`crates/game/src/app/session/endrace/touch.rs`) raises `Cue::PassVoice` or
 `Cue::ElitePassVoice` once, when it is built with a pass or elite tone, through the race's own sound path (the race
-still runs under the pages). The port has no hardcore tier, so `RACE_Hardcore_pass` is not loaded. These lines wait in the speech queue ([speech-queue.md](speech-queue.md)); the race's own lines are [race-voices.md](race-voices.md). Pinned by
+still runs under the pages). The port has no hardcore tier, so `RACE_Hardcore_pass` is not loaded. A Zone race reads both verdicts out of `speech_zone_NGP.bnk`
+(`StreamedSpeech::zone`), pinned by
+`sfx_2048_weapon_cues_ground_truth::a_zone_events_verdict_is_read_from_the_zone_speech_bank`. These lines wait in the speech queue ([speech-queue.md](speech-queue.md)); the race's own lines are [race-voices.md](race-voices.md). Pinned by
 `sfx_2048_weapon_cues_ground_truth::every_pickup_line_plays_the_players_teams_streamed_voice`.
 
 ## Omega
 
 **Checked, applies, not wired.** Omega's executable carries every `NGP_PICKUP_*` string, but its speech is Wwise
 (`Speech_NGP.bnk` under `English(US)`, `oag_omega::race::WWISE_CUES`), not an `SBlk` name pool, so the reader here
-does not apply; its call site and event names are open in the Omega SFX handover thread.
+does not apply; its call site and event names are open in the Omega SFX handover thread. The Zone
+slot's verdict bank: **checked, differs**, for the same reason.

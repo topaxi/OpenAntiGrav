@@ -973,7 +973,11 @@ pub const STREAMED_SPEECH: &oag_title::StreamedSpeech = &oag_title::StreamedSpee
     // post is silent there.
     zone: Some(oag_title::StreamedZoneLines {
         bank: r"Data\audio\sound\speech_zone_NGP.bnk",
-        cues: &[("PERFECT_LAP", "RACE_Perfect_lap")],
+        cues: &[
+            ("PERFECT_LAP", "RACE_Perfect_lap"),
+            ("PASS_VOICE", "RACE_Pass"),
+            ("ELITE_PASS_VOICE", "RACE_Elite_pass"),
+        ],
     }),
 };
 
