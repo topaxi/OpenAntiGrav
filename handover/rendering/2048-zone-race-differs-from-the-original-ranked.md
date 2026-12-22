@@ -56,8 +56,6 @@ Also open:
 - Omega: the inherited frame and sweep (they reach its HD-lineage circuits; its Vineta K z5 palette is wrong
   first), its three `ZoneGoldMedal`-style widgets, Zone 0's class and counter (`FUN_0126b030`'s gate unread);
   its 2048-lineage circuits' `trackZone` is passed over.
-- Ordinary HD-lineage hulls on 2048 lose part of their emblem: `basicalpha` still reads the red lane there. Lift the
-  `zone_hull` condition in `psp2/vita_slots.rs` and judge the ordinary pairs (`zone-hull.md`, "The lettering").
 - A native Zone race outside the campaign takes the sun on its hull, against the read law (`zone-hull.md`, "A native
   circuit's probes"). Bind a dark probe row there, then judge it against a captured native event.
 - Omega's Zone hull: read its `zoneship01` and `dg_zonelights1` arithmetic and wire them (`zone-hull.md`).

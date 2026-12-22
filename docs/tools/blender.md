@@ -1,6 +1,6 @@
 # The Blender add-on: author a track, export it, race it
 
-**Status: built (2026-10-12); the art section since 2026-10-29.** Blender 4.2 or later; developed and tested on 5.2.2 LTS, headless.
+**Status: built (2026-10-12); the art section since 2026-10-29.** Blender 4.2 or later; developed and tested on 5.2.2 LTS, headless; `just blender-fixtures` passes on 5.3.1 (2026-12-22).
 The add-on writes this project's own track format ([track-file.md](../formats/track-file.md),
 [ADR-0063](../architecture/adr/0063-the-own-track-format-is-glb-plus-a-toml-manifest.md)) and
 nothing else: every field it writes is a field the format defines. Where it derives a value
@@ -167,7 +167,7 @@ A scene with no art mesh, no Sun lamp and no sky writes no art section: the file
 | Material backface culling | `oag_culled` |
 | Object *Shadow* (`oag_shadow`), *Layer* (`oag_layer`), *Lit* (`oag_lit`) | the same extras |
 | Object *Pad plate* (`oag_pad`: `none`, `speedup`, `weapon`) | `oag_pad`: drawn with the host's pad models, so a weapon plate hides where weapons are off |
-| **Place Pad Plates** (on a spline's panel, `bpy.ops.oag.add_pad_plates(material="", lift=0.3)`) | a plate object per pad Empty: a quad `lift` above the pad's origin over its box's lateral and forward extent, `oag_pad` the pad's kind, `oag_shadow` `receive`, the given material (else untextured, its baked colour a chosen blue for speed and amber for weapon). Run again, it replaces the plates it placed (`oag_plate_of`) |
+| **Place Pad Plates** (on a spline's panel, `bpy.ops.oag.add_pad_plates(material="", lift=0.3)`) | a plate object per pad Empty: a quad `lift` above the pad's origin over its box's lateral and forward extent, `oag_pad` the pad's kind, `oag_shadow` `receive`, the given material (else untextured, its baked colour a chosen blue for speed and amber for weapon). Run again, it replaces the plates it placed (`oag_plate_of`). Each is linked to its pad ([Pads per race mode](#pads-per-race-mode)) |
 | The scene's *Sun* (`oag_sun`), else the only Sun lamp | `[art.sun]`: world +Z is the direction towards it, the lamp colour, *Intensity* (`oag_intensity`, default 1), the angle as `angular_diameter` in degrees, the shadow switch as `shadows` |
 | Every other Sun lamp | an `[[art.light]]` directional row |
 | The world's Background colour times its strength | `[art.ambient]` |
@@ -377,6 +377,37 @@ writes the file's direction (the import's cached direction).
 collider is simulation state, its own decision). A turning sun turns the `mapped` shadows and a flare
 that follows the sun; the baked `COLOR_0` and the ships' hull rig keep the pose at time zero.
 
+## Pads per race mode
+
+What the file says is in [track-file.md](../formats/track-file.md#pads-per-race-mode). In Blender:
+
+| In Blender | In the file |
+| --- | --- |
+| A weapon pad Empty's **Pad set** (`oag_pad_set`: `none`, `offensive`, `defensive`, `elim`, `elim_offensive`, `elim_defensive`) | `_OAG_PAD_SET`, written for a pad list only when one of its pads has a set |
+| The **Pads per race mode** panel: one box per mode (**Add Mode**), *Choose weapon sets* and its four ticks, *Speed pads* (`host's rule`, `on`, `off`) | `[pads.<mode>]`. *Choose weapon sets* off leaves `weapon_sets` out; on with no tick is `weapon_sets = 0`; a box with neither is an empty table, which still counts as the track having a table |
+| A plate's **Shows pad** (`oag_plate_pad`), set by *Place Pad Plates* and by import | `oag_pad_index`: that pad's position in its list, worked out at export |
+
+A speed pad's set does nothing in a race (`weapon_sets` switches weapon pads, `speed` the speed
+pads), so the picker shows on a speed pad only when a file brought one, and it is written back.
+
+The link is an Object pointer, so renaming a pad keeps it and duplicating a pad with its plate
+links the copy to the copy. A .blend whose plates carry `oag_plate_of` alone is linked by that
+name. An art mesh marked **Pad plate** by hand has no link until *Shows pad* is set, and is
+written without an index (as a disc export's plates are).
+
+An export reports these as warnings and still writes the file:
+
+- a plate whose pad was deleted (no index, so the plate stays drawn when its pad is off);
+- a plate linked to a pad of the other kind (no index);
+- a mode ticking a set no weapon pad is in, or choosing weapon sets for `detonator`, which does
+  not read them.
+
+A mode listed twice is refused. An import refuses a mode name it does not know, a mask outside
+`0..=15`, an unknown `_OAG_PAD_SET` value and an index past its pad list.
+
+`roundtrip.py pads` (in `just blender-fixtures`) authors the `blender_pads` fixture and asserts
+the warnings and refusals; `crates/trackfile/tests/blender.rs` reads it and its re-export.
+
 ## Mod effects and triggers (2026-10-30)
 
 - **Preview effect** (`oag.preview_effect`) reads a mod effect TOML ([mod-effect.md](../formats/mod-effect.md))
@@ -397,9 +428,9 @@ that follows the sun; the baked `COLOR_0` and the ships' hull rig keep the pose 
   publish and a malformed name are refused by name, and writes `channels.track.toml`: the motion loop with
   its airship starting on a gate across the road past the start (raced headless; the wasm-extensions
   README's "And events between mods" has the screenshots). The committed fixtures are byte-neutral: the output of
-  `loop` and `motion` equals what the unchanged add-on writes. (`just blender-fixtures` already stops at its
-  `effect` step on 5.2.3 before this lane, an `assert` on the effect TOML's duration; the other steps are
-  run by hand in the lane's report.)
+  `loop` and `motion` equals what the unchanged add-on writes. (On 5.2.3 the
+  `effect` step of `just blender-fixtures` failed an `assert` on the effect TOML's duration; on 5.3.1 it
+  passes.)
 
 ## Import, and baked records
 

@@ -241,10 +241,6 @@ pub(super) fn vita_alpha_lane_slots(
     textures: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
 ) -> Vec<u32> {
     use psp2::material::Mode;
-    // Selects the one HD-lineage hull that carries the Zone paint, `hdships/Zone`. Every other hull's
-    // `basicalpha` emblem keeps the red lane
-    // (`docs/ghidra/functions/vita-2048-eu-v104/zone-hull.md`, "The lettering").
-    let zone_hull = (decoded.materials.iter()).any(|m| file_is(&m.name, "zoneship01"));
     // Per material file: whether its alpha test `kill`s on the diffuse alpha, and the sampler
     // whose alpha its blend programs output.
     let mut kills: std::collections::HashMap<&str, bool> = std::collections::HashMap::new();
@@ -271,7 +267,7 @@ pub(super) fn vita_alpha_lane_slots(
                         // These read their sheet through coordinates they compute.
                         alpha::output_alpha_sampler(&file)
                             .or_else(|| {
-                                (zone_hull && is_team_decal(name))
+                                is_team_decal(name)
                                     .then(|| alpha::output_alpha_sampler_with_caster(&file))?
                             })
                             .or_else(|| {
@@ -374,9 +370,9 @@ pub(super) fn is_vita_unlit_emissive(material: &psp2::material::Material) -> boo
         || (lower.starts_with("videoscreen_") && lower.ends_with(".rcsmaterial"))
 }
 
-/// The Zone hull's team lettering, whose lit programs all output its picture's alpha beside the
-/// shadow map's caster. The ordinary HD-lineage hulls' emblems name the same file and keep the red
-/// lane (`docs/ghidra/functions/vita-2048-eu-v104/zone-hull.md`, "The lettering").
+/// `basicalpha`, the HD-lineage hulls' decals and team lettering: its lit programs all output the
+/// picture's alpha beside the shadow map's caster
+/// (`docs/ghidra/functions/vita-2048-eu-v104/zone-hull.md`, "The lettering").
 fn is_team_decal(name: &str) -> bool {
     file_is(name, "basicalpha")
 }

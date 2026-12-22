@@ -1,8 +1,8 @@
 ---
-status: re-first
+status: ready-to-wire
 titles: [2048, hd]
-updated: 2026-12-21
-summary: "Requirement: 2048 with the HD/Fury DLC joins network races with HD/Fury players, as the originals did; today rooms match one title only"
+updated: 2026-12-22
+summary: "2048 with the HD/Fury DLC races HD/Fury players: rules (HD's) and state path (the server's) are decided, nothing is built"
 categories: [gameplay, frontend]
 ---
 
@@ -16,27 +16,35 @@ race players on Wipeout HD/Fury, as the originals could.
 cross-play lobby vote ([race-setup.md](../../docs/formats/race-setup.md)), and HD Fury's patch 2.51 is
 listed as adding cross-play with 2048 ([patches.md](../../docs/formats/patches.md)).
 
+## Settled (2026-12-22)
+
+[cross-play.md](../../docs/gameplay/cross-play.md) holds the census and the reading of the originals:
+
+- Each side **cannot** race from its own copy: collision, spline, pads and muzzles differ bit for bit. Under
+  agreed rules the two start equal at tick 0 (the join check passes) and part at tick 1; natively, with each
+  title's rules, the tick-0 hashes differ and the join is refused.
+- Handling is identical; 2048's unsuffixed weapon tables equal HD's for the four HD classes.
+- 2048's cross-play offers Single Race, Tournament, Eliminator and Zone Battle (the last two only with the
+  Fury pack), classes D to A, and appears to select the HD content set.
+
 ## Open
 
 - **Nothing here allows it.** `discovery::differs` (`crates/net/src/discovery.rs`) answers `OtherTitle` when
   the title or the platform differs, and a lobby `Edition` and a room each name one title
   (`crates/net/src/wire/online.rs`). LAN and online are both affected.
-- **Whose rules the shared race runs is undecided.** Every machine must simulate the same race. Across discs,
-  ours takes weapons and flight from the craft's title
-  ([ADR-0112](../../docs/architecture/adr/0112-a-cross-disc-race-takes-its-weapons-from-the-crafts-title.md),
-  [ADR-0113](../../docs/architecture/adr/0113-a-cross-disc-race-flies-its-craft-by-the-crafts-title.md)).
-  What the originals did in cross-play (handling, weapon tables, grid size, modes) is unread.
-- **What both sides must hold is unmeasured.** The DLC re-ships HD/Fury circuits in 2048's container. Whether
-  its collision, spline, pads, handling and weapon tables give the same simulation as HD's own files decides
-  whether each side can race from its own copy.
-- **Which circuits, craft, classes and modes** the original offered in cross-play is unread.
+- **Rules: decided 2026-12-22, HD's.** A mixed room races HD's rules, which is what 2048's cross-play appears
+  to select.
+- **Staying in step: decided 2026-12-22, the server sends craft state and the client adopts it.** Today the
+  client re-runs the server's inputs on its own copy and receives no craft state (`crates/net/src/client.rs`).
+- **Engine differences found, not fixed:** the 2048 title reads `WeaponStats_Race_2048.xml` and
+  `_Elimination_2048.xml` for HD-lineage races where the original indexes the unsuffixed pair, and it reads no
+  Zone or Zone Battle table from `hdships`.
+- **Unread:** the cross-play track grid's circuit list, the grid size, `CrossPlayVITA`'s reader in HD 2.51.
 
 ## Next Steps
 
-1. **Read:** 2048's cross-play lobby (what `FE_CROSSPLAY` opens, its circuit, class and mode lists, and which
-   rule set it loads), and HD 2.51's side of it.
-2. **Census:** compare each simulation input of the DLC circuits and craft with HD/Fury's own: collision,
-   spline, pads, handling, weapon tables. List what differs.
-3. **Decide** in an ADR which title's rules a mixed room races, and how a room says which titles may join.
-4. **Wire:** a compatibility rule beside `differs` for this pair (2048 needs the packs mounted), the room and
-   browser rows, and a loopback test with one HD and one 2048 client whose state hashes agree.
+1. Record the two decisions in an ADR.
+2. **Wire:** a compatibility rule beside `differs` for this pair (2048 needs the packs mounted), the room and
+   browser rows, the state path, and a loopback test with one HD and one 2048 client.
+3. **Separately:** the 2048 title's table choice for HD-lineage races (small, ready once its single-player
+   selector is confirmed live in Vita3K).

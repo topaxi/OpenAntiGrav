@@ -5,6 +5,7 @@
     vita-gxp.py list    <source>           one line per program
     vita-gxp.py dump    <source> <index>   header, region map and parameters
     vita-gxp.py grep    <source> <text>    programs binding a parameter by name
+    vita-gxp.py techniques <source>        which programs each permutation of a material binds
     vita-gxp.py opcodes <source> [...]     op1 histogram and end-bit search, corpus-wide
 
 A `<source>` is a loose file scanned for the magic (`eboot.elf`), a `.psarc`
@@ -147,10 +148,12 @@ past these two bit positions and this histogram is written down.
 
 from __future__ import annotations
 
+import bisect
 import collections
 import os
 import struct
 import sys
+import zlib
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -525,6 +528,47 @@ def cmd_dump(spec: str, index: int) -> int:
     return 2
 
 
+#: The vertex back ends and lighting permutations a Vita `.rcsmaterial` technique record names, each
+#: as `~crc32(name)`; the spellings are the executable's own strings.
+BACKENDS = ("wo.VBE.LocalTransform", "wo.VBE.StaticTransform", "wo.VBE.StaticQuake")
+PERMUTATIONS = ("Ambient", "Directional", "NovaShipOcclusion", "ZoneMode2048", "ZoneTrack2048", "ZoneFin2048") + tuple(
+    stem + lights
+    for stem in ("Directional", "DirectionalNovaVertex", "DirectionalNovaTexture", "DirectionalNovaTextureNoShadow")
+    for lights in ("", "VL1", "VL2", "VL4", "VL6")
+)
+
+
+def cmd_techniques(spec: str) -> int:
+    """A material's technique table: `+0x0c` of the file is its data base and the table starts
+    0x10 past it; a record is 0x30 bytes, `(back end, permutation, variant, ?, vertex record,
+    fragment record, ...)`, and a program record's `GXP` follows `base + record` after at most
+    0x40 bytes of header."""
+    def name_hash(name: str) -> int:
+        return ~zlib.crc32(name.encode()) & 0xFFFFFFFF
+
+    backends = {name_hash(n): n.rsplit(".", 1)[1] for n in BACKENDS}
+    permutations = {name_hash(n): n for n in PERMUTATIONS}
+    for label, raw in sources(spec):
+        ats = blobs_in(raw)
+        if not ats:
+            continue
+        base = struct.unpack_from("<I", raw, 0x0C)[0]
+        # The first `GXP` within the record's padded header.
+        def index(record: int) -> str:
+            found = bisect.bisect_left(ats, base + record)
+            return str(found) if found < len(ats) and ats[found] - base - record <= 0x40 else "?"
+
+        print(label)
+        for at in range(base + 0x10, ats[0] - 0x17, 0x30):
+            backend, permutation = struct.unpack_from("<II", raw, at)
+            if backend not in backends:
+                break
+            vertex, fragment = struct.unpack_from("<II", raw, at + 0x10)
+            print(f"  {backends[backend]:<15} {permutations.get(permutation, hex(permutation)):<34}"
+                  f" vertex #{index(vertex)} fragment #{index(fragment)}")
+    return 0
+
+
 def cmd_grep(spec: str, text: str) -> int:
     want = text.lower()
     for label, p, at in walk(spec):
@@ -673,6 +717,8 @@ def main(argv: list[str]) -> int:
         return cmd_dump(argv[2], int(argv[3]))
     if cmd == "grep" and len(argv) > 3:
         return cmd_grep(argv[2], argv[3])
+    if cmd == "techniques":
+        return cmd_techniques(argv[2])
     if cmd == "opcodes":
         return cmd_opcodes(argv[2:])
     print(__doc__)

@@ -1187,8 +1187,8 @@ phrases, resolved from the disc's table) the tick the player's result first
 reaches a tier, and again on each better tier. The test is
 `RaceStage::campaign_medal` asked mid-race - the same `Cell_EvaluateMedal` law
 the results use, so it never promises a medal the results withhold. The race is
-**not** ended here: Pulse ends none of these on a medal. HD is read, not wired, to end a campaign
-Speed Lap on a first gold ([speed-lap-end.md](../ghidra/functions/ps3-hdfury-eu/speed-lap-end.md)).
+**not** ended here: Pulse ends none of these on a medal, and neither does HD in play, whatever its
+Speed Lap code reads like ([speed-lap-end.md](../ghidra/functions/ps3-hdfury-eu/speed-lap-end.md)).
 
 The presentation is the original's, not invented: the line goes into the
 message lines `Info1` to `Info4` the layouts already author

@@ -18,7 +18,7 @@ from bpy.props import (
 from bpy.types import AddonPreferences, Operator, Panel
 from bpy_extras.io_utils import ExportHelper, ImportHelper
 
-from . import artfile, derive, effectfile, images, model, scene, scene_art, trackfile
+from . import artfile, derive, effectfile, images, model, scene, scene_art, scene_pads, trackfile
 
 ERRORS = (trackfile.TrackFileError, derive.AuthoringError, artfile.ArtError)
 
@@ -259,6 +259,8 @@ class OAG_OT_export(Operator, ExportHelper):
         except ERRORS as e:
             self.report({"ERROR"}, str(e))
             return {"CANCELLED"}
+        for warning in track.warnings:
+            self.report({"WARNING"}, warning)
         self.report(
             {"INFO"},
             f"{os.path.basename(path)}: {sum(len(p.points) for p in track.paths)} spline points, "
@@ -411,6 +413,8 @@ class OAG_PT_track(Panel):
             layout.prop(obj, "oag_min")
             layout.prop(obj, "oag_max")
             layout.prop(obj, "oag_disabled")
+            if kind == "weapon" or obj.oag_pad_set != "none":
+                layout.prop(obj, "oag_pad_set")
             layout.label(text="mod_* custom properties go to simulation mods")
         elif kind == "trigger":
             layout.prop(obj, "oag_min")
@@ -423,6 +427,8 @@ class OAG_PT_track(Panel):
             layout.prop(obj, "oag_layer")
             layout.prop(obj, "oag_lit")
             layout.prop(obj, "oag_pad")
+            if obj.oag_pad != "none":
+                layout.prop(obj, "oag_plate_pad")
             if obj.animation_data is not None:
                 layout.prop(obj, "oag_loop")
                 layout.prop(obj, "oag_on")
@@ -499,6 +505,7 @@ CLASSES = (
     OAG_OT_trigger_from_mesh,
     OAG_PT_track,
     OAG_PT_art,
+    *scene_pads.CLASSES,
 )
 
 
@@ -681,6 +688,7 @@ def register():
     _props()
     for cls in CLASSES:
         bpy.utils.register_class(cls)
+    scene_pads.register_props()
     for handlers, fn in HANDLERS:
         handlers.append(fn)
     bpy.app.timers.register(images._tick, first_interval=1.0, persistent=True)
@@ -692,6 +700,7 @@ def unregister():
             handlers.remove(fn)
     if bpy.app.timers.is_registered(images._tick):
         bpy.app.timers.unregister(images._tick)
+    scene_pads.unregister_props()
     for cls in reversed(CLASSES):
         bpy.utils.unregister_class(cls)
     _unprops()

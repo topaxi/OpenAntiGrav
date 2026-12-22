@@ -26,7 +26,7 @@ import re
 import bpy
 from mathutils import Matrix, Vector
 
-from . import derive, f32, images, racing_line, scene_art, trackfile
+from . import derive, f32, images, padfile, racing_line, scene_art, scene_pads, trackfile
 from .model import (
     COLLISION_KINDS,
     HEADER_WORD,
@@ -359,6 +359,7 @@ def _pad(obj):
         tuple(f32.r(v) for v in obj.oag_max),
         f32.r(obj.oag_disabled),
         mod_props(obj, obj.name),
+        padfile.SET_CODES[obj.oag_pad_set],
     )
 
 
@@ -461,7 +462,12 @@ def collect(context):
         if offsets is not None:
             for p, offset in zip(path.points, offsets):
                 p.racing_line = offset
-    art = scene_art.collect(context, depsgraph)
+    pad_objects = {k: _order(by((k,)), "oag_index") for k in ("speedup", "weapon")}
+    pads = {k: [_pad(o) for o in objs] for k, objs in pad_objects.items()}
+    rules, warnings = scene_pads.collect_rules(scene), []
+    art = scene_art.collect(
+        context, depsgraph, lambda plate: scene_pads.plate_index(scene, plate, pad_objects, warnings)
+    )
     for o, path in zip(splines, paths):
         if o.type == "CURVE" and o.oag_cover_light < 255:
             sun = art.sun.direction if art is not None and art.sun is not None else None
@@ -469,9 +475,6 @@ def collect(context):
             for p, light in zip(path.points, rows):
                 p.light_scale = light
     start = _start(by(("start",)), paths[0])
-    pads = {
-        k: [_pad(o) for o in _order(by((k,)), "oag_index")] for k in ("speedup", "weapon")
-    }
 
     groups, solo = {}, []
     for o in by(COLLISION_KINDS):
@@ -523,6 +526,8 @@ def collect(context):
         mod_props(scene, "scene"),
         [_trigger(o) for o in sorted(by(("trigger",)), key=lambda o: _natural(o.name))],
         [n.strip() for n in scene.oag_track_channels.split(",") if n.strip()],
+        rules,
+        warnings + padfile.warnings(rules, pads["weapon"]),
     )
 
 
@@ -663,6 +668,7 @@ def make_pad_object(context, pad, kind, index):
     obj["oag_kind"] = kind
     obj["oag_index"] = index
     obj.oag_min, obj.oag_max, obj.oag_disabled = pad.min, pad.max, pad.disabled
+    obj.oag_pad_set = padfile.SET_NAMES[pad.set]
     for key, value in pad.props.items():
         obj[MOD_PREFIX + key] = value
     _link(context.scene, obj)
@@ -763,9 +769,11 @@ def populate(context, track, manifest_dir=".", host_folder=""):
         if any(p.racing_line != 0.0 for p in path.points):
             make_line_object(scene, path, i, [p.racing_line for p in path.points])
     make_start_object(context, track.start)
-    for kind, pads in (("speedup", track.speedup_pads), ("weapon", track.weapon_pads)):
-        for i, pad in enumerate(pads):
-            make_pad_object(context, pad, kind, i)
+    pad_objects = {
+        kind: [make_pad_object(context, pad, kind, i) for i, pad in enumerate(pads)]
+        for kind, pads in (("speedup", track.speedup_pads), ("weapon", track.weapon_pads))
+    }
+    scene_pads.populate_rules(scene, track.pad_rules)
     for trigger in track.triggers:
         make_trigger_object(context, trigger)
     for key, value in track.props.items():
@@ -774,7 +782,7 @@ def populate(context, track, manifest_dir=".", host_folder=""):
         for m, mesh in enumerate(node.meshes):
             make_collision_object(scene, node.kind, mesh, node, n, m, len(node.meshes) > 1)
     if track.art is not None:
-        scene_art.populate(context, track.art, manifest_dir)
+        scene_art.populate(context, track.art, manifest_dir, pad_objects)
         if host_folder and track.host:
             images.link_host_images(host_folder, track.host)
     context.view_layer.update()

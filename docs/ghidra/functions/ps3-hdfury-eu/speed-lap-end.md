@@ -7,13 +7,15 @@ Time Trial (mode 5) and Speed Lap (mode 10) is one class, vtable `0x862b90`.
 
 ## Summary
 
-The original ends a Speed Lap in three ways, and each takes the same path afterwards:
+The original ends a Speed Lap from the pause menu. The code also reads as ending it at a lap total and on a
+first gold lap, but **play contradicts both** (2026-12-22, see "What a player sees"), so neither is wired. Each
+path read:
 
 | way | condition | confidence |
 | --- | --- | --- |
 | pause menu END SESSION | the menu's chosen string is `End Session` | 85 |
-| lap total | the craft completes the race's lap count, `GameState+0xc` | 75 |
-| gold lap | a new best lap inside the gold target of a cell whose saved medal is not gold | 80 |
+| lap total | the craft completes the race's lap count, `GameState+0xc` | 35, contradicted by play |
+| gold lap | a new best lap inside the gold target of a cell whose saved medal is not gold | 35, contradicted by play |
 
 ## END SESSION
 
@@ -61,12 +63,14 @@ total sets. A saved gold only plays `gold_med_shrt` again (`0x000e6004`).
 written only by the end-of-race builder, with the current rung's targets. A Racebox run has no cell,
 so no gold ends it.
 
-## What a player would see, and the live check
+## What a player sees, and the live check
 
-Reading the above: a campaign Speed Lap stops by itself as you cross the line on your first gold lap
-on that event, and the results come up. Without a gold it stops after the seventh lap.
+Read alone, the two sections above say a campaign Speed Lap stops by itself on the first gold lap on that
+event, and otherwise after the seventh lap. **It does not, by the account of a player of the original
+(2026-12-22): the run goes on until END SESSION.** So a condition on that path is misread or never holds; the
+writer of the lap total was not found, and `craft+0x7002`'s effect in this mode is the first thing to recheck.
 
-Cheapest live check (RPCS3, not run): the campaign's `grid0_3_2`, Venom Speed Lap on Anulpha Pass,
+Live check to close it (RPCS3, not run): the campaign's `grid0_3_2`, Venom Speed Lap on Anulpha Pass,
 on a save that has no gold there. Easy gold is 40.50 s (Skilled 38.50, Elite 37.00): finish one
 lap under it and see whether the run ends on the line.
 
@@ -100,10 +104,10 @@ The Time Trial filler (`0x002239a8`, `EndRaceResults_FillTimeTrialRows`, 78) has
 
 HD's pause row ends the run (`PauseAction::EndSession`) and the results page draws the table above
 (`crates/ui-screens/src/endrace/hd/speed_lap.rs`). Guarded by `speed_lap_hd_ground_truth` and
-`pause_menu_ground_truth::hd_screens`. A run here can fly more laps than the table has rows, which the
-original cannot past its lap total, so the rule past seven is ours: the latest seven laps, the
-fastest taking the first row where it is older than those (`run_stats`). **The lap total and the gold end are read, not wired**: a run
-here ends only from the pause menu, pending a live check of the original. Also open:
+`pause_menu_ground_truth::hd_screens`. A run here can fly more laps than the table has rows, and what the
+original's table shows then is unread, so the rule past seven is ours: the latest seven laps, the
+fastest taking the first row where it is older than those (`run_stats`). A run here ends only from the pause
+menu. Also open:
 
 - The perfect-lap column (`Gridp`) is not drawn.
 - A replay holds inputs only: it is written before the run ends, and watching it flies on.

@@ -23,13 +23,16 @@ const INTO_THE_CELL: &str = "boot; until stage=menu within 3000; select campaign
 const END_SESSION: &str = "press start; ticks 60; select pause_quit; press cross; \
     until endrace=other within 3000; expect endrace_headline=speedlap; ticks 100";
 
+const PAUSE_AND_RESUME: &str = "press start; ticks 30; press start; ticks 10";
+
 /// From the results page, past the menu, back to the grid on the cell.
 const BACK_TO_THE_GRID: &str = "press cross; until endrace_options=ER_RETURN_GRID within 600; \
     ticks 10; expect endrace_option=ER_RETURN_GRID; press cross; \
     until screen.id=cell focus=grid0_3_2 within 600";
 
-/// Runs `script` with the autopilot flying on a fresh profile, and answers the records it left.
-fn drive(image: &Path, label: &str, script: &str) -> toml::Table {
+/// Runs `script` with the autopilot flying on a fresh profile, and answers the records it left
+/// and the log.
+fn drive(image: &Path, label: &str, script: &str) -> (toml::Table, String) {
     let dir = scratch::dir(label);
     let output = Command::new(env!("CARGO_BIN_EXE_oag-game"))
         .arg(image)
@@ -49,6 +52,7 @@ fn drive(image: &Path, label: &str, script: &str) -> toml::Table {
         .env("OAG_TRACKS", dir.join("no-tracks"))
         .env("OAG_MODS", dir.join("no-mods"))
         .env("OAG_OVERRIDES", dir.join("no-overrides"))
+        .env("RUST_LOG", "info,oag_game=debug")
         .env_remove("WAYLAND_DISPLAY")
         .env_remove("DISPLAY")
         .output()
@@ -61,7 +65,11 @@ fn drive(image: &Path, label: &str, script: &str) -> toml::Table {
     );
     let records =
         std::fs::read_to_string(dir.join("config/oag/records.toml")).expect("the records");
-    toml::from_str(&records).expect("the records are TOML")
+    let records = toml::from_str(&records).expect("the records are TOML");
+    (
+        records,
+        String::from_utf8_lossy(&output.stderr).into_owned(),
+    )
 }
 
 fn row<'a>(
@@ -88,10 +96,18 @@ fn hd() -> Option<PathBuf> {
 #[ignore = "needs an HD disc image in data/images/"]
 fn end_session_finishes_the_run_and_keeps_its_medal() {
     let Some(image) = hd() else { return };
-    let records = drive(
+    let (records, log) = drive(
         &image,
         "speed-lap-hd",
-        &format!("{INTO_THE_CELL}; ticks 3500; {END_SESSION}; {BACK_TO_THE_GRID}"),
+        &format!(
+            "{INTO_THE_CELL}; ticks 1800; {PAUSE_AND_RESUME}; ticks 1700; {PAUSE_AND_RESUME}; \
+             {END_SESSION}; {BACK_TO_THE_GRID}"
+        ),
+    );
+    // Every pause files the run; its lap and medal are still the finish's news.
+    assert!(
+        log.contains("personal best: lap new true, total new false, medal new true"),
+        "{log}"
     );
     let run = row(&records, "records", "mode", "speed_lap").expect("the speed lap's row");
     assert_eq!(run["last_finished"].as_bool(), Some(true), "{run}");
@@ -111,7 +127,7 @@ fn end_session_finishes_the_run_and_keeps_its_medal() {
 #[ignore = "needs an HD disc image in data/images/"]
 fn end_session_before_a_lap_grades_nothing() {
     let Some(image) = hd() else { return };
-    let records = drive(
+    let (records, _) = drive(
         &image,
         "speed-lap-hd-early",
         &format!("{INTO_THE_CELL}; ticks 200; {END_SESSION}; {BACK_TO_THE_GRID}"),

@@ -254,6 +254,7 @@ fn the_art_authored_in_blender_reads_back_as_authored() {
     ] {
         assert_eq!((plate.pad, plate.shadow), (Some(kind), ShadowRole::Receive));
         assert_eq!((plate.positions.len(), plate.material.texture), (4, None));
+        assert_eq!(plate.pad_index, Some(0), "the one pad of its kind");
         let up = [pad.to_world[4], pad.to_world[5], pad.to_world[6]];
         let origin = [pad.to_world[12], pad.to_world[13], pad.to_world[14]];
         for p in &plate.positions {
@@ -414,4 +415,88 @@ fn motion_imported_into_blender_and_exported_again_keeps_its_keys() {
         r.iter().zip(&s).all(|(p, q)| (p - q).abs() < 1e-6),
         "{r:?} {s:?}"
     );
+}
+
+/// Pads per race mode authored in Blender (`roundtrip.py pads`): each weapon pad's set, the
+/// scene's mode table, and on every plate the position of the pad it shows. The fixture's pads
+/// are written in the reverse of their plates' order and one pad was renamed after its plate was
+/// placed, so an index taken from the plate's own position or from a name fails here.
+#[test]
+fn pads_per_race_mode_authored_in_blender_read_back_as_authored() {
+    use oag_trackfile::PadRule;
+    use oag_trackfile::art::PadPlate;
+    use oag_vex::pads::{PadClass, PadSet};
+
+    let l = load("blender_pads.track.toml");
+    assert!(l.unread.is_empty(), "{:?}", l.unread);
+    let t = &l.track;
+    let set = |class, elimination| PadSet { class, elimination };
+    assert_eq!(
+        t.weapon_pads.iter().map(|p| p.set).collect::<Vec<_>>(),
+        [
+            set(PadClass::Other, false),
+            set(PadClass::Offensive, true),
+            set(PadClass::Defensive, false),
+            set(PadClass::Offensive, false),
+        ]
+    );
+    let rule = |weapon_sets, speed| PadRule { weapon_sets, speed };
+    let rules: Vec<(&str, PadRule)> = t.pads.0.iter().map(|(m, r)| (m.as_str(), *r)).collect();
+    assert_eq!(
+        rules,
+        [
+            ("eliminator", rule(Some(12), Some(false))),
+            ("head_to_head", rule(Some(0), None)),
+            ("single_race", rule(Some(1), None)),
+            ("time_trial", rule(None, Some(true))),
+            ("zone", rule(None, None)),
+        ]
+    );
+
+    let plates: Vec<_> = t
+        .art
+        .as_ref()
+        .expect("art")
+        .meshes
+        .iter()
+        .filter_map(|m| Some((m.pad?, m.pad_index, &m.positions)))
+        .collect();
+    assert_eq!(
+        plates.iter().map(|p| (p.0, p.1)).collect::<Vec<_>>(),
+        [
+            (PadPlate::Speedup, Some(0)),
+            (PadPlate::Weapon, Some(3)),
+            (PadPlate::Weapon, Some(2)),
+            (PadPlate::Weapon, Some(1)),
+            (PadPlate::Weapon, Some(0)),
+        ]
+    );
+    // The index is the pad under the plate.
+    for (kind, index, positions) in plates {
+        let pads = match kind {
+            PadPlate::Speedup => &t.speedup_pads,
+            PadPlate::Weapon => &t.weapon_pads,
+        };
+        let origin = &pads[index.expect("indexed") as usize].to_world[12..15];
+        for axis in [0, 2] {
+            let centre = positions.iter().map(|p| p[axis]).sum::<f32>() / positions.len() as f32;
+            assert!(
+                (centre - origin[axis]).abs() < 1.0,
+                "{kind:?} plate {index:?} is centred at {centre} on axis {axis}, its pad at {}",
+                origin[axis]
+            );
+        }
+    }
+}
+
+/// The pads fixture imported by the add-on and exported again keeps its sets, mode table and
+/// plate indices.
+#[test]
+fn pads_per_race_mode_imported_into_blender_and_exported_again_are_the_same() {
+    let (a, b) = (
+        load("blender_pads.track.toml"),
+        load("blender_pads.reexport.track.toml"),
+    );
+    assert!(b.unread.is_empty(), "{:?}", b.unread);
+    assert_eq!(a.track, b.track);
 }

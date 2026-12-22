@@ -121,3 +121,10 @@ card's event to the open node, and the card shows the circuit's native Zone pict
 56 %, its last file the circuit's `<name>_Profile.xml`, in seven of eight boots. The same stop is known from
 Metro Park ([vita3k-capture.md](../reverse-engineering/vita3k-capture.md)). Forcing `GameMode_IsZoneFamily`
 true in an HD cell instead (call sites `0x8102f9c0` and `0x81030e96`) stops at 75 %.
+
+Tried once more 2026-12-22 (EU v1.04, Vita3K `885f9168`, load average 15 to 40): both sites overwritten with
+`movs r0,#1; nop` before the guest ran them, the HD Campaign's Zone cells renamed to `tower`
+(`vita-2048-zone-run.py --rename tower`, private profile). The event card showed Tower's picture; after Play
+the guest stopped answering taps (Play and close both), with the card still up and no load begun. One
+attempt, and the forced patch may itself be what stopped the guest; the native Zone card was not retried.
+No native Zone frame has been captured, so the fins and cubes are unjudged against one.
