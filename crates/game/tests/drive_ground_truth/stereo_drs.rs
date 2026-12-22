@@ -12,7 +12,7 @@ const FRAMES: usize = 40;
 /// HD under FSR 3 is not byte equal between the eyes at `3D Power` 0 on some runs, a handful of
 /// pixels, at a fixed scale too (`docs/rendering/dynamic-resolution.md`, "Stereo 3D"). Eyes drawn
 /// at two extents differ in hundreds of thousands.
-const HD_FSR3_NOISE: usize = 200;
+pub(super) const HD_FSR3_NOISE: usize = 200;
 
 /// Differing pixels between the two halves of a side-by-side picture.
 fn halves_differ(path: &Path) -> usize {
