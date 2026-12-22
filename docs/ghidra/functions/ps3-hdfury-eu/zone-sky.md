@@ -326,22 +326,20 @@ band. [zone-frame.md](zone-frame.md), "The feedback term" and "The dome's
 band, re-read on the scene target". **Open**: Detonator's modes ride the same
 gate byte and are not wired to the dome.
 
-**2048 and Omega, against their own Zone frames at Flash** (zone 5, HD's
-ladder stage 4, whose sky is neutral grey: horizon `0.1255`, zenith `0.6118`):
+**2048 and Omega (2026-12-22): read and wired on HD-lineage circuits.** Both executables draw this gradient dome
+in a Zone-family mode on a circuit with no environment tree of its own
+([zone-hd-content-sky.md](../vita-2048-eu-v104/zone-hd-content-sky.md), 80), and ours does
+(`ZoneFallback::stage_sky`). Against their Zone frames at Flash (zone 5, HD's ladder stage 4, horizon `0.1255`,
+zenith `0.6118`):
 
-- **2048 on an HD-lineage circuit: checked, applies, not wired** (confidence
-  60). `2048-vita/zone-dlc-vineta-k-z5`'s original draws a flat neutral grey
-  sky, `(88, 88, 88)` to `(116, 116, 116)`, no cloud texel, inside the bytes
-  HD's Flash pair packs (32 to 156). 2048's port draws its circuit dome.
-- **2048 on its own circuit: unresolved.** `2048-vita/zone-altima-z5` shows a
-  teal-grey sky, `(87, 138, 132)` to `(124, 134, 138)`; 2048's own table
-  authors Flash `Sky.Horizon Colour` `(0.682, 0.753, 0.761)` and
-  `Sky.Zenith Colour` `(0.812, 0.725, 0.725)`, not a clean match in either
-  domain. 2048's Zone sky draw is unread.
-- **Omega: checked, differs.** `omega/zone-vineta-k-z5`'s original (HD mode,
-  Flash) shows a bright peach sky, `(255, 255, 171)` at the top centre, not
-  HD's Flash grey. Omega's Zone sky source is unread in its executable, and
-  Omega's `zone_sky` is `None`, so the dome never draws there.
+- **2048, HD-lineage circuit:** `2048-vita/zone-dlc-vineta-k-z5`'s original draws a flat neutral grey sky,
+  `(89, 89, 89)` to `(123, 123, 123)` in its upper left. Ours is now flat grey too but darker, `(13, 13, 13)` to
+  `(66, 66, 66)`, strongest at the corners. Ours darkens the top corners of the native `zone-altima` pairs as well,
+  so the shortfall is not the dome's alone; its cause is unread.
+- **2048, native circuit:** unresolved. `2048-vita/zone-altima-z5`'s teal-grey sky matches no authored pair; its
+  draw (`FUN_8104539a`) is unread.
+- **Omega:** `omega/zone-vineta-k-z5`'s original (the `wipeout_pc` native port) shows a bright peach sky, not the
+  grey of HD's Flash stage. Ours draws the grey. Unexplained.
 
 ## What is **not** established
 

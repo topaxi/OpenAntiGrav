@@ -19,8 +19,14 @@ Omega and 2048 draw the Zone Battle board too.
   (178 ticks against our 180; side triangles every 87 ticks against our 86-tick loop).
 - **The Zone Battle loop period after GO is unmeasured**, and our after-crossing window is not rendered against the
   original (the capture held the craft on the grid).
-- **Billboard slots 1 to 7 on 2048 and Omega in a Detonator race** are graded and unshared; whether the originals show
-  the equaliser there as HD does is unread (`docs/rendering/start-gantry.md`, "The board's quad under the Zone grade").
+- **The shared billboard equaliser draws no bars on 2048 and Omega** (`zone_equaliser_bars: false`); 2048's Zone
+  original (`2048-vita/zone-dlc-vineta-k-z5`) shows bars on the board. Each title's writer of the shared target is
+  unread (`docs/ghidra/functions/vita-2048-eu-v104/zone-hd-content-sky.md`).
+- **2048's Zone frames are darker than the original at the top corners**, on the HD dome and on native `zone-altima`
+  alike; cause unread.
+- **Omega's Zone sky reads grey in ours and peach in the native port's frame** (`omega/zone-vineta-k-z5`).
+- **Zone Battle's billboards** are not on the shared target in ours on any title, though mode 13 is in the family
+  that binds it.
 - **No live 2048 or Omega frame of any mode board exists**; their quad exemption is inherited from HD's authored flag.
 - **HD's blended-list order for a billboard is unread** (the Zone board's outer pieces do not fade).
 - HD's own code site (which function fills the name) is unread; the only references to the four names are the hash
