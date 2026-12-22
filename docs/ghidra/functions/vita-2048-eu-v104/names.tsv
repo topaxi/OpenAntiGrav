@@ -850,3 +850,5 @@
 0x811cece0	function	Craft_UpdateAirbrakes	84	prototype-abilities.md
 0x811cf35a	function	Craft_UpdateBrake	80	prototype-abilities.md
 0x811cf532	function	Craft_UpdateEngine	82	prototype-abilities.md
+0x811844e2	function	SPTimeTrial_Update	80	free-lap-turbo.md
+0x811842be	function	SPTimeTrial_UpdateRacing	80	free-lap-turbo.md

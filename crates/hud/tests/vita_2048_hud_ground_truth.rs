@@ -361,6 +361,37 @@ fn the_played_skins_layouts_author_no_hudsmall_widget_at_all() {
     );
 }
 
+/// A time trial and a speed lap author the pickup slot exactly where the race hands out the Turbo
+/// that would sit in it: in the HD and Fury campaigns, not in 2048's own events
+/// (`docs/ghidra/functions/vita-2048-eu-v104/free-lap-turbo.md`).
+#[test]
+#[ignore = "needs the decrypted Vita package in data/extracted/vita/"]
+fn the_pickup_slot_is_authored_where_a_lap_gives_a_turbo() {
+    // The campaigns' layouts ship in the update and the packs, beside the base package.
+    let Some(base) = source() else {
+        return;
+    };
+    let package = base.parent().expect("the package's folder");
+    let mut archives = oag_2048::open(&package.display().to_string()).expect("the whole package");
+    let title = &oag_2048::TITLE;
+    let mut cases = vec![(None, title.hud)];
+    let add_ons = title.archives.add_ons;
+    cases.extend(add_ons.iter().map(|a| (Some(a.campaign), a.hud)));
+    assert_eq!(cases.len(), 3);
+    for (campaign, layouts) in cases {
+        for root in [layouts.time_trial, layouts.speed_lap] {
+            assert_eq!(
+                composed(&mut archives, root)
+                    .layout
+                    .sprite("PickupIcon")
+                    .is_some(),
+                title.free_lap_turbo("", campaign),
+                "{campaign:?}: {root}"
+            );
+        }
+    }
+}
+
 /// **2048's played skin authors no `<CurveBar>`; its bare root authors HD's.**
 ///
 /// HD's speed-bar finding (`SpeedBar`/`ThrustBar` are `<CurveBar>`s with a

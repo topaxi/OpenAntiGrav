@@ -448,6 +448,12 @@ fn only_the_two_solo_modes_are_given_a_free_turbo_and_never_two_at_once() {
         );
     }
 
+    // Nor does a title that gives none, 2048's own events.
+    let mut race = race_with_weapon_pads(Mode::TimeTrial, Vec::new(), 1.0);
+    race.core.sim.free_lap_turbo = false;
+    race.core.sim.grant_free_turbo(0);
+    assert_eq!(race.core.ship_pickup(), None);
+
     // A held pickup is kept rather than replaced, so a player who saved last
     // lap's turbo does not lose this lap's for nothing.
     let mut race = race_with_weapon_pads(Mode::TimeTrial, Vec::new(), 1.0);

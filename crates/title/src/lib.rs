@@ -1233,6 +1233,8 @@ pub struct AddOn {
     /// The HUD layouts the campaign's events read in place of [`Title::hud`]: the
     /// race managers load other files for a downloadable campaign's modes.
     pub hud: &'static HudLayouts,
+    /// [`RaceDefaults::free_lap_turbo`] in the campaign's own events.
+    pub free_lap_turbo: bool,
     /// What the campaign's races play in place of the title's own sounds.
     pub sounds: &'static lineage::LineageSounds,
     /// Where the campaign's cells sit on the campaign map.
