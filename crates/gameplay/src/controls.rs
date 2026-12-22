@@ -229,5 +229,34 @@ pub fn novice_airbrakes(button: f32, steer_x: f32) -> (f32, f32) {
     }
 }
 
+/// What a craft's own `auto_thrust` and `auto_airbrakes` make of its person's controls.
+///
+/// Full thrust whatever the button does; and with both airbrakes at rest, `percent` of an
+/// airbrake at full steer on the steered side. Any held airbrake replaces it. Only a person's
+/// own input goes through this: a craft flown by a driver has neither
+/// (`docs/ghidra/functions/vita-2048-eu-v104/prototype-abilities.md`, "The law").
+///
+/// The original scales the raw stick and gives the d-pad nothing; this reads
+/// [`ShipControls::steer_x`], so every device gets it (same page, "In this engine").
+#[must_use]
+pub fn with_craft_abilities(
+    mut controls: ShipControls,
+    auto_thrust: bool,
+    percent: f32,
+) -> ShipControls {
+    if auto_thrust {
+        controls.thrust = 1.0;
+    }
+    if percent > 0.0 && controls.airbrake_left == 0.0 && controls.airbrake_right == 0.0 {
+        let amount = percent * 0.01 * controls.steer_x;
+        if amount < 0.0 {
+            controls.airbrake_left = -amount;
+        } else {
+            controls.airbrake_right = amount;
+        }
+    }
+    controls
+}
+
 #[cfg(test)]
 mod tests;

@@ -51,6 +51,11 @@ pub struct CraftArmament {
     pub pad_meter: Option<u8>,
     /// `speed_pad_increase_engine_amount_range` as authored, `0` for a craft with no meter.
     pub pad_engine_range: f32,
+    /// The airbrake full steer gives a person flying this craft, percent (`auto_airbrakes`,
+    /// `0..=100`, `0` where the file authors none).
+    pub auto_airbrakes: f32,
+    /// Whether a person flying this craft always has full thrust (`auto_thrust`).
+    pub auto_thrust: bool,
 }
 
 impl Default for CraftArmament {
@@ -68,6 +73,8 @@ impl Default for CraftArmament {
             regenerate: 0.0,
             pad_meter: None,
             pad_engine_range: 0.0,
+            auto_airbrakes: 0.0,
+            auto_thrust: false,
         }
     }
 }
@@ -135,6 +142,8 @@ impl CraftArmament {
                 .and_then(|pad| pad.engine_amount_range)
                 .filter(|&range| range > 0.0)
                 .unwrap_or(0.0),
+            auto_airbrakes: stats.auto_airbrakes.map_or(0.0, |p| p.clamp(0.0, 100.0)),
+            auto_thrust: stats.auto_thrust,
             ..counts
         }
     }

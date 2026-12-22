@@ -516,8 +516,8 @@ pub const GUEST_ROSTER: oag_title::GuestRoster = oag_title::GuestRoster {
 pub const GRID_SPLIT: oag_title::GridSplit = oag_title::GridSplit {
     numbered_craft: &["1", "2", "3"],
     prototype_craft: Some("4"),
-    // It authors `auto_airbrakes` and `auto_thrust`, which this engine does not read, and
-    // turns at 0.10: without them it does not finish a race
+    // It turns at 0.10 on the stick and is flown on its airbrakes, which this project's driver
+    // does not turn with, so it does not finish a race
     // (`docs/gameplay/ai.md`, "A craft with a pad meter").
     prototypes_not_drawn: &["Piranha2048"],
     origin: oag_title::Origin::Measured,

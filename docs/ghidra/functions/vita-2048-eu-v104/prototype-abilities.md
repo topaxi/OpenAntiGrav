@@ -215,7 +215,7 @@ accumulated vector, which is the same product. Tests: `slowdown::tests`,
 
 2026-12-22 (`auto-airbrakes-2048`), static, Ghidra plus an `llvm-objdump` of the Thumb text; no live
 read. **The law: confidence 84** (the ceiling for static reading), read independently in Omega 1.07.
-Not wired in this engine.
+Wired for 2048 and Omega, see "In this engine" below.
 
 Both attributes edit the **player's control record** while the pad is read. No craft force knows about
 them: what they produce goes down the path of a held trigger.
@@ -340,6 +340,41 @@ along themselves. A full airbrake turns the prototype as far as the stick turns 
 its airbrakes. Reading the attribute alone is therefore not expected to make this project's driver
 finish on it; a driver that turns with the airbrakes is.
 
+### In this engine
+
+Wired 2026-12-22 (`oag_gameplay::controls::with_craft_abilities`, called by `RaceSim::player_controls` on the
+controls of a person's own input). Every seat a person flies gets them, in split screen and in a network
+race on the server and each client; a craft flown for its person (the Autopilot, a demo, after the finish)
+and every AI craft get neither, as in the original. The finish cap, the Disruptor and the countdown's
+thrust gate act after it.
+
+- **Every device counts as the stick: chosen, not measured.** The original gives the d-pad nothing. Here
+  the ability reads the steer the input snapshot carries, so a keyboard or d-pad gets the full `10`, and the
+  stick's own deadzone applies. Nobody flies a craft without its ability because of a controller.
+- **The airbrake holds `10.0`** where the original's hunts around it ("Downstream it is an ordinary
+  airbrake"): `oag_physics::controls::ramp` stops at its target. The original's mean is a little higher
+  (`12.5` at 60 updates a second), so ours turns slightly less.
+- **`auto_thrust` stalls every start.** Thrust lands on the first tick after the countdown and this engine's
+  launch grader calls that a stall (multiplier `1.2`, against `1.4` for no boost and `1.7` for a perfect
+  start), as it does for a button held through the countdown. The person cannot avoid it. In the original
+  this is inferred (65), not watched.
+- **A mixed 2048 and HD room has none of the seven**: its roster is the HD packs' craft
+  (`oag_2048::cross_play::RULES`).
+- A replay of one of the seven recorded before this change plays differently.
+
+Before and after on 2048's files, `time_trial`, VENOM, Altima, the setup of the table below. Heading change
+45 ticks into full stick, and the thrust and speed 60 ticks after the button is let go:
+
+| Craft | Turn before | Turn after | Thrust, speed released before | After |
+| --- | --- | --- | --- | --- |
+| Piranha `4` | 2.26 | 3.83 | 0, 26.4 | 100, 119.0 |
+| AG Systems `4` | 37.50 | 39.09 | 0, 29.0 | identical |
+| Piranha `2` | 30.84 | 31.83 | 0, 16.3 | identical |
+| Piranha `1` (authors neither) | 17.21 | identical trace | 0, 16.3 | identical trace |
+
+Tests: `controls::tests`, `tests::autopilot`, `prototype_laws_ground_truth` and the census in
+`two_title_2048_sources_ground_truth` (seven and one, on both titles).
+
 ### Unread
 
 - **The update rate, and so the size of the hunting.** Live: Vita3K, any craft `2`, stick held full right;
@@ -353,17 +388,17 @@ finish on it; a driver that turns with the airbrakes is.
   On Piranha's prototype that halves `amount` (`4` for `8`) and keeps `turn` at `9`. What sets the two
   bytes was not followed.
 
-### This project's driver without it
+### This project's driver on them
 
 This project's driver flying each as the one prototype in a field of seven at VENOM (27 circuits,
 seeds 0 and 1; 2026-12-22): Piranha's is unfinished at 300 s in 51 of 52 runs. AG Systems' finishes
 48 of 52 (mean place 4.3) and in four runs, on `square`, `tower`, `cathedral` and `altima`, is still
-on lap 2 or 3 after 600 s where its craft `1` finishes in the same slot and seed. A missing tenth of an
-airbrake being the cause there is untested, and unlikely from the table above.
+on lap 2 or 3 after 600 s where its craft `1` finishes in the same slot and seed. The driver flies
+without the ability, as the original's does; what stops AG Systems' there is not known.
 
 ## Omega
 
-- `auto_airbrakes`, `auto_thrust`: **checked, applies, not wired** (confidence 84). Same seven files and one.
+- `auto_airbrakes`, `auto_thrust`: **ported** (confidence 84), one reader and rule for both titles. Same seven files and one.
   Omega 1.07 stores them at the same offsets (`0x012f8838`, clamped to `0..100` by `VMAXSS`/`VMINSS`;
   `0x012f8bad`), copies the percentage to `PlayerInput+0xdc` at spawn for a person's craft only
   (`0x015d22b9`), and runs the same expression in its input update (`0x01302b50`: thrust at `0x01303939`,

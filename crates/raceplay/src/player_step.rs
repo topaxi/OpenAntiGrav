@@ -110,8 +110,8 @@ impl RaceSim {
     }
 
     /// What slot `slot` asks of its craft this tick: the snapshot mapped
-    /// through the control scheme, or the driver's answer when the craft is
-    /// being flown for the player, then the finish line's cap, a Disruptor's
+    /// through the control scheme and the craft's own abilities, or the driver's answer when
+    /// the craft is being flown for the player, then the finish line's cap, a Disruptor's
     /// filter and the start-line thrust gate.
     ///
     /// Flown for the player by either route - the operator's `--autopilot` or
@@ -127,7 +127,12 @@ impl RaceSim {
             self.autopilot_controls(slot)
         } else {
             self.release_autopilot(slot);
-            ship_controls(snapshot, self.scheme)
+            let armament = &self.world.ships[slot].armament;
+            oag_gameplay::controls::with_craft_abilities(
+                ship_controls(snapshot, self.scheme),
+                armament.auto_thrust,
+                armament.auto_airbrakes,
+            )
         };
         // Past the line the original's own law sets the pace - see
         // `race::finished_thrust`.

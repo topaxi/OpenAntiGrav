@@ -2462,11 +2462,11 @@ Finishing places of each prototype as the one prototype in a field of seven
 | Auricom | 6.7 | 0 of 52 | 41 | 3 |
 | Piranha | 7.0 | 0 of 52 | 51 | 51 |
 
-AG Systems' and Piranha's author `auto_airbrakes`, which this engine does not read, for a person flying
-one as much as for the AI. In the original it is a tenth of an airbrake at full stick, for a **person
-only** ([prototype-abilities.md](../ghidra/functions/vita-2048-eu-v104/prototype-abilities.md),
-"`auto_airbrakes` and `auto_thrust`"), so it is not expected to be what keeps this driver from
-finishing on Piranha's: that craft turns on its airbrakes, not its stick (`Turning` `0.10`).
+**Piranha's does not finish because this driver does not turn on the airbrakes.** That craft barely turns on
+its stick (`Turning` `0.10`) and is flown on its airbrakes. Its `auto_airbrakes` and `auto_thrust`, and AG
+Systems' `auto_airbrakes`, are a person's only, in the original and here
+([prototype-abilities.md](../ghidra/functions/vita-2048-eu-v104/prototype-abilities.md),
+"`auto_airbrakes` and `auto_thrust`"), so no AI craft has them.
 Piranha's is not drawn as an opponent (`GridSplit::prototypes_not_drawn`).
 
 **Omega: checked, applies.** Its `Feisar2048\4` authors the same `<SpeedPad>`
