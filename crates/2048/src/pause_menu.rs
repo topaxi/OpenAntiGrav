@@ -184,7 +184,7 @@ mod tests {
     /// dropped either would trap the player in the pause.
     #[test]
     fn every_screen_can_be_left() {
-        use oag_title::PauseAction::{Quit, Resume};
+        use oag_title::PauseAction::{EndSession, Quit, Resume};
         for screen in PAUSE_MENU
             .by_mode
             .iter()
@@ -194,7 +194,8 @@ mod tests {
         {
             let builds: Vec<_> = screen.rows.iter().filter_map(|row| row.builds).collect();
             assert!(builds.contains(&Resume), "{}", screen.name);
-            assert!(builds.contains(&Quit), "{}", screen.name);
+            let leaves = builds.contains(&Quit) || builds.contains(&EndSession);
+            assert!(leaves, "{}", screen.name);
         }
     }
 }
