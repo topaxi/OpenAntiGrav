@@ -284,15 +284,6 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
             ps4: true,
             scroll: None,
         })
-    } else if stem.eq_ignore_ascii_case("fc16_phong_alphaspec_normal_emissive") {
-        Some(Kind {
-            mask: Some("EmissiveMap"),
-            kind: AddKind::EmissiveAdd,
-            colour: None,
-            tint: None,
-            ps4: false,
-            scroll: None,
-        })
     } else if stem.eq_ignore_ascii_case("fc10_lambert_2uv_emissive") {
         // Moa Therma's glass facades; the file ships in the base circuits' packages too.
         Some(Kind {
@@ -485,7 +476,7 @@ fn admit_pair(
 
 /// The slot (index plus one) of `entry` in `emissive`, appending it when no equal one is there;
 /// `None` when the table is full.
-fn slot_of(emissive: &mut Vec<Described>, entry: Described) -> Option<u32> {
+pub(super) fn slot_of(emissive: &mut Vec<Described>, entry: Described) -> Option<u32> {
     let at = emissive.iter().position(|e| *e == entry).or_else(|| {
         (emissive.len() + 1 < crate::mesh::rcs::EMISSIVE_LIMIT).then(|| {
             emissive.push(entry);

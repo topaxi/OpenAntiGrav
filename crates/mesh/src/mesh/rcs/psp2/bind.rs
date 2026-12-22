@@ -14,6 +14,7 @@ pub(super) type Plans<'a> = (
     &'a vertex_blend::Plan,
     &'a snow::Plan,
     &'a zone_lights::Plan,
+    &'a nova_phong::Plan,
 );
 
 /// Binds each draw to its own submesh's material's texture.
@@ -26,7 +27,9 @@ pub(super) type Plans<'a> = (
 /// missing archive entry costs one lookup rather than one per submesh.
 pub(super) fn bind_textures(
     decoded: &psp2::Model,
-    (glow, twin, normals, emissive_add, tarmac, chevron, clocked, blend, snow, cells): Plans<'_>,
+    (glow, twin, normals, emissive_add, tarmac, chevron, clocked, blend, snow, cells, phong): Plans<
+        '_,
+    >,
     mut diffuses: Pictures,
     model: &mut Model,
     report: &mut Report,
@@ -199,7 +202,13 @@ pub(super) fn bind_textures(
                         .or_else(|| pulse.map(|p| p.wave.clone())),
                 );
             }
-            if twin.any() || tarmac.any() || snow.any() || clocked.any() || cells.any() {
+            if twin.any()
+                || tarmac.any()
+                || snow.any()
+                || clocked.any()
+                || cells.any()
+                || phong.any_fourth()
+            {
                 debug_assert_eq!(model.wave_maps.len(), at);
                 model.wave_maps.push(
                     twin_here
@@ -207,7 +216,8 @@ pub(super) fn bind_textures(
                         .or_else(|| tarmac.of(Some(index)).and_then(|l| l.emissive.clone()))
                         .or_else(|| snow.small(Some(index)))
                         .or_else(|| clocked.fourth(Some(index)).cloned())
-                        .or_else(|| cells.mask(Some(index)).cloned()),
+                        .or_else(|| cells.mask(Some(index)).cloned())
+                        .or_else(|| phong.fourth(Some(index)).cloned()),
                 );
             }
             if glow.has_layers()

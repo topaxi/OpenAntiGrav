@@ -808,18 +808,22 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
             authored = scene.light.ambient + scene.light.sun * ndl + spu;
             sun_light = scene.light.sun * ndl;
         }
-        // 2048's `fc16_phong_Alpha_normal_SpecPow` (program 40):
+        // 2048's lightmapped Phong law (program 40, `oag_mesh::mesh::rcs::psp2::nova_phong`):
         // `liveLighting0diffuse` is scaled by `1 - s.w` (`ShadowLight diffuse nova scale`),
-        // and `s.w * max(0, R.L) * lightmap` joins the prelit sum. The vertex-light permutation
+        // and `s.w * max(0, R.L) * lightmap` joins the prelit sum. A draw with neither a lightmap
+        // nor a `NOVAColor` runs the `Directional` permutation: the ambient, an uncut sun and no
+        // `s.w` term. The vertex-light permutation
         // (#22) adds the interpolated vertex light, the engine light of the craft, to the same
         // sum before the albedo (`docs/formats/2048-material-params.md`, "The vertex light").
         if program_in(row_scale.z, 40u, 40u) && !emissive {
-            let sw = scene.light.shadow_light_specular.w;
+            let baked_light = nova_vertex || (in.slots & 1u) != 0u;
+            let sw = select(0.0, scene.light.shadow_light_specular.w, baked_light);
             let seen = normalize(scene.fog.camera - in.world);
             let r = reflect(-seen, n_lit);
             let rdl = clamp(dot(r, scene.light.direction), 0.0, 1.0);
             let sun_road = scene.light.sun * (1.0 - sw) * (ndl * mask);
-            let prelit_road = prelit + sw * rdl * baked.rgb;
+            let prelit_road = ambient_term + prelit + vertex_light_term
+                + sw * rdl * select(baked.rgb, vertex_light, nova_vertex);
             authored = prelit_road + sun_road + spu;
             sun_light = sun_road;
         }
@@ -1443,6 +1447,14 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         let mask = material_sample(MATERIAL_PAD_MASK, in.texcoord);
         emissive_add = select(vec3<f32>(mask.a), decode(mask.rgb), program_in(glow_program, 8u, 8u)) * glow_tint_offset.rgb;
     }
+    // Program 40's own add: the fourth binding's `EmissiveMap`, or the picture by its own alpha.
+    if program_in(glow_program, 40u, 40u) {
+        if row_scale.w > 2.5 {
+            emissive_add = decode(picture.rgb) * first.a;
+        } else if row_scale.w > 0.5 && row_scale.w < 1.5 {
+            emissive_add = decode(material_sample(MATERIAL_WAVE_MAP, in.texcoord).rgb);
+        }
+    }
     // **The emissive of a lightmapped HD slot** (modes 31 to 33,
     // `oag_mesh::mesh::rcs::lightmapped_emissive`): added after the light, on a plain program only
     // (the Zone variants declare no emissive), so a chunk on its Zone program adds nothing and a
@@ -1991,7 +2003,12 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         if program_in(row_scale.z, 40u, 40u) && !emissive {
             let r = reflect(-to_eye, n_lit);
             let rdl = clamp(dot(r, scene.light.direction), 0.0, 1.0);
-            specular = scene.light.sun_specular.rgb * (first.a * mask * pow(rdl, max(row_tint.x, 1.0)) * rig_on);
+            var gloss = vec3<f32>(first.a);
+            if row_scale.w > 1.5 {
+                gloss = decode(material_sample(MATERIAL_WAVE_MAP, in.texcoord).rgb);
+            }
+            specular = scene.light.sun_specular.rgb * row_tint.rgb * gloss
+                * (mask * pow(rdl, row_tint.w) * rig_on);
         }
 
         // The authored path shades in linear light, as the RSX does: the samples

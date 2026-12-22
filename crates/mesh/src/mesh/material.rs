@@ -274,8 +274,13 @@ pub enum Surface {
         constant: f32,
         speed: f32,
     },
-    /// 2048's `fc16_phong_Alpha_normal_SpecPow`: the specular lobe's power.
-    VitaPhongSpecPow { exponent: f32 },
+    /// 2048's lightmapped Phong law (`mesh::rcs::psp2::nova_phong`): the specular lobe's power and
+    /// tint, and what the fourth binding's picture is to it.
+    VitaPhongSpecPow {
+        exponent: f32,
+        tint: [f32; 3],
+        picture: PhongPicture,
+    },
     /// 2048's `2048_Ship_Paint_Shiny_FINAL` (or its matte sibling): the ship paint's specular power.
     /// `rim` is the material's `fresnelBase`, 0 where its program has no rim term.
     VitaShipPaint {
@@ -354,6 +359,19 @@ pub enum ChevronCombine {
     Lineage,
     /// The centre lane: `E.a * tint * W` after the light, the surface lit by its colour.
     Centre,
+}
+
+/// What the fourth binding is to a [`Surface::VitaPhongSpecPow`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PhongPicture {
+    /// Not bound: the gloss is the diffuse alpha.
+    None,
+    /// `E^2` added after the light; the gloss is the diffuse alpha.
+    Emissive,
+    /// The specular's colour, `S^2`, in place of the diffuse alpha.
+    Specular,
+    /// [`Self::Specular`], and the diffuse picture's own `D^2 D.a` added after the light.
+    SpecularAlphaGlow,
 }
 
 /// Which of the picture-add programs an [`Surface::EmissiveAdd`] runs.

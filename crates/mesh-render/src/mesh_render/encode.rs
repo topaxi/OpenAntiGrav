@@ -18,7 +18,8 @@ pub use emissive::{
 pub use looks::{look_bits, lower, lowered};
 use oag_mesh::mesh::Model;
 use oag_mesh::mesh::material::{
-    AddKind, ChevronCombine, GlowWeight, Material, Reflection, Surface, WaveCombine, ZoneRole,
+    AddKind, ChevronCombine, GlowWeight, Material, PhongPicture, Reflection, Surface, WaveCombine,
+    ZoneRole,
 };
 use oag_vex::pads::PadClass;
 pub use programs::ALPHA_EMISSIVE_SPECULAR_MAP;
@@ -638,11 +639,23 @@ fn surface_row(surface: &Surface) -> Emissive {
             constant,
             [PROGRAM_WEAPON_GLOW, weapon_glow_number(glow)],
         ),
-        Surface::VitaPhongSpecPow { exponent } => program(
-            [exponent, 0.0, 0.0],
+        Surface::VitaPhongSpecPow {
+            exponent,
+            tint,
+            picture,
+        } => program(
+            tint,
+            exponent,
             0.0,
-            0.0,
-            [PROGRAM_VITA_PHONG_SPEC_POW, 0.0],
+            [
+                PROGRAM_VITA_PHONG_SPEC_POW,
+                match picture {
+                    PhongPicture::None => 0.0,
+                    PhongPicture::Emissive => 1.0,
+                    PhongPicture::Specular => 2.0,
+                    PhongPicture::SpecularAlphaGlow => 3.0,
+                },
+            ],
         ),
         Surface::VitaShipPaint {
             shiny,
