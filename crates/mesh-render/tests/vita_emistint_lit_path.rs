@@ -187,6 +187,17 @@ fn a_per_vertex_entry_multiplies_the_picture_by_the_vertex_colour() {
         "{white:?} {green:?}"
     );
     assert!(green[0] < 8 && green[2] < 8, "{green:?}");
+
+    // A fraction is applied once, exactly as the same value authored on the row is.
+    let mut row = model([1.0, 0.443, 1.0]);
+    row.vertices = model([1.0; 3]).vertices;
+    let mut scene = Scene::off();
+    scene.light.enabled = 1.0;
+    scene.fog.camera = [0.0, 0.0, 100.5];
+    let by_row = draw(&row, scene);
+    let by_vertex = at([1.0, 0.443, 1.0]);
+    assert!(by_vertex[1] < white[1], "{by_vertex:?} {white:?}");
+    assert_eq!(by_vertex, by_row);
 }
 
 /// A draw of a model under a scene on the test adapter, or `None` where there is none.

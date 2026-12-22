@@ -543,7 +543,8 @@ runs from dark brown to pale yellow along `v`, so it is dim at some times of its
 
 `cf_chenghou_sign`, Chenghou Project (`track` and `track_reversed`, one submesh each). Every race
 permutation's fragment program (`scripts/vita-usse.py disasm ... :cf_chenghou_sign.rcsmaterial`
-#1, #3, #5, #12, #14, #16, #18, #20, #22; parameters `fogColour` and `Texture1` alone) is
+#1, #3, #5, #12, #14, #16, #18, #20, #22, the same nine in DLC1 and the v1.04 patch; parameters
+`fogColour` and `Texture1` alone) is (some take the fog visibility from another interpolant)
 
 ```text
 mul.f16 pa0.xyz, pa0.xyz, pa2.xyz          ; VertexColour1.rgb * T1
@@ -558,9 +559,10 @@ the original shows this sign. The vertex colours are cyan, `(0, 0.443, 0.443)` a
 the lettering is darker than under the generic lit reading this replaced, and the sign no longer
 adds a bloom halo.
 
-Patch v1.04 adds Zone permutations of the same file (#33 to #40, `zoneEffect*` and
-`constantAmbientColour` parameters; #33, #35, #37, #38 listed, not reduced). No Zone model draws the
-sign, so they are not wired.
+Both the DLC1 package and the v1.04 patch also ship Zone permutations of the file (#33 and up,
+`zoneEffect*` and `constantAmbientColour` parameters; the patch's #33, #35, #37, #38 listed, not
+reduced). No Zone model draws the sign, so they are not wired. #10 is a two-instruction pass that
+writes no colour of the sign's.
 
 **Wired:** `mesh::rcs::psp2` puts `VertexColour1` in the colour lane and draws the material unlit
 on `Program::VitaTintedEmissive` with the per-vertex flag, which `shade.wesl` mode 42 reads as
@@ -592,10 +594,12 @@ pair's `v`.
 per file (`0`, `0.2525` on the base package's `track_reversed`, `1.0` on both DLC1 copies), and
 neither `time1` nor `loops_per_sec1` is a string in the Vita executable, which does name `time`,
 `viewProj`, `constantAmbientColour` and the other engine-written parameters (v1.04 `eboot.elf`).
-HD's executable agrees: its parameter table holds `time`'s hash and not `time1`'s. Confidence
+HD's `EBOOT.elf` agrees: `time`'s hash (`0x906b67ba`) occurs in it and `time1`'s
+(`0x7afa31cf`) does not. Confidence
 **90** on the combine, **75** on the fixed offset (read by the absence of the name, not from a
 running game). `loops_per_sec1` is `1.0`, so the DLC1 copies' offset is a whole tile and shows
-nothing.
+nothing. Only the base `track_reversed` authors a visible fraction, and which copy a race loads was
+not checked, so no frame verifies the offset.
 
 **Against the original** (`2048-vita/dlc-vineta-k-speed-pad` on the compare page): the tunnel
 arches carry yellow blocks in the original; ours drew them white under the generic reading and
@@ -605,7 +609,7 @@ draws them yellow now. The sky and the lit floor still differ there (unrelated).
 39). Tests: `psp2_material_clock_ground_truth::vineta_ks_light_blocks_add_their_tinted_glow_at_the_authored_offset`,
 `hd_cap_scroll_lit_path::the_entrys_tint_multiplies_the_moving_picture`.
 
-**HD: checked, applies.** HD's Vineta K ships the file with `DiffuseTexture`, `GlowTint` and the
+**HD: checked, applies, not wired** for the offset. HD's Vineta K ships the file with `DiffuseTexture`, `GlowTint` and the
 emissive sampler, and its accumulate is already drawn
 ([rcsmaterial.md](rcsmaterial.md), "`Program::accumulates` read a write to `H2.w`"); whether its
 vertex program offsets the second set is not read, and HD's glow is still sampled at the first.
