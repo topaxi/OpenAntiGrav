@@ -334,8 +334,10 @@ zenith `0.6118`):
 
 - **2048, HD-lineage circuit:** `2048-vita/zone-dlc-vineta-k-z5`'s original draws a flat neutral grey sky,
   `(89, 89, 89)` to `(123, 123, 123)` in its upper left. Ours is now flat grey too but darker, `(13, 13, 13)` to
-  `(66, 66, 66)`, strongest at the corners. Ours darkens the top corners of the native `zone-altima` pairs as well,
-  so the shortfall is not the dome's alone; its cause is unread.
+  `(66, 66, 66)`. The stage's horizon colour through a square root is `90`, the original's value at the left edge,
+  and ours is that times the race composite's vignette (`1 - (vignetteTint * w)^2`: about 0.2 at `(20, 10)`, 0.45 at
+  `(100, 20)`), so the dome's colour holds and the composite is the gap: the original ends this frame in
+  `wo_composite_zone_hdfury_fp`, not wired ([2048-zone-composite.md](../../../rendering/2048-zone-composite.md)).
 - **2048, native circuit:** unresolved. `2048-vita/zone-altima-z5`'s teal-grey sky matches no authored pair; its
   draw (`FUN_8104539a`) is unread.
 - **Omega:** `omega/zone-vineta-k-z5`'s original (the `wipeout_pc` native port) shows a bright peach sky, not the

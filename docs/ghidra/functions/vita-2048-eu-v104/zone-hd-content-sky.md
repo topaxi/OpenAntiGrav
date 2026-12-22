@@ -63,6 +63,7 @@ difference is unexplained and ours was not tuned to it.
 ## In this engine
 
 `oag_title::ZoneFallback::stage_sky` and `detonator_shares_billboards`, set on 2048 and Omega: a race whose grade
-came from the title-wide fallback draws the dome in place of the circuit's sky in Zone and Detonator, and in
-Detonator binds the shared target to slots 1 to 7. Its quads stay off the Zone grade, which is **inherited from
+came from the title-wide fallback draws the dome in place of the circuit's sky in Zone, Zone Battle and Detonator,
+and in Zone and Detonator binds the shared target to slots 1 to 7. Both executables bind it in Zone Battle (mode 13)
+too; ours does not yet, on any title. Its quads stay off the Zone grade, which is **inherited from
 HD's authored flag**. Tests: `zone_fallback_ground_truth`.
