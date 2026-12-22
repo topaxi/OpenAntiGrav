@@ -24,7 +24,8 @@ Omega and 2048 draw the Zone Battle board too.
   unread (`docs/ghidra/functions/vita-2048-eu-v104/zone-hd-content-sky.md`).
 - **2048's Zone frames are darker than the original at the top corners.** On HD-lineage circuits the cause is the
   race composite's vignette standing in for `wo_composite_zone_hdfury_fp`
-  (`docs/rendering/2048-zone-composite.md`); native `zone-altima` is dark there too, cause unread.
+  (`docs/rendering/2048-zone-composite.md`); native `zone-altima` is dark there too, cause unread. The Vita dome's horizon-to-zenith band is also unread
+  (ours takes HD's 0.75).
 - **Omega's Zone sky reads grey in ours and peach in the native port's frame** (`omega/zone-vineta-k-z5`).
 - **Zone Battle's billboards** are not on the shared target in ours on any title, though mode 13 is in the family
   that binds it.

@@ -336,8 +336,12 @@ zenith `0.6118`):
   `(89, 89, 89)` to `(123, 123, 123)` in its upper left. Ours is now flat grey too but darker, `(13, 13, 13)` to
   `(66, 66, 66)`. The stage's horizon colour through a square root is `90`, the original's value at the left edge,
   and ours is that times the race composite's vignette (`1 - (vignetteTint * w)^2`: about 0.2 at `(20, 10)`, 0.45 at
-  `(100, 20)`), so the dome's colour holds and the composite is the gap: the original ends this frame in
+  `(100, 20)`). The composite is the likely gap (inferred): the original ends this frame in
   `wo_composite_zone_hdfury_fp`, not wired ([2048-zone-composite.md](../../../rendering/2048-zone-composite.md)).
+  Two more stages agree with the table's colours through a square root: `zone-vineta-k-z12` (stage 6) reads
+  `(201, 197, 234)` at the top against `sqrt(zenith)` `(206, 204, 228)`, and `zone-vineta-k-z2` (stage 2) reads
+  `(123, 255, 111)` low in the sky, between `sqrt(horizon)` `(146, 226, 0)` and `sqrt(zenith)` `(36, 245, 215)`.
+  How fast the Vita's dome goes from horizon to zenith is unread: ours takes HD's band.
 - **2048, native circuit:** unresolved. `2048-vita/zone-altima-z5`'s teal-grey sky matches no authored pair; its
   draw (`FUN_8104539a`) is unread.
 - **Omega:** `omega/zone-vineta-k-z5`'s original (the `wipeout_pc` native port) shows a bright peach sky, not the
