@@ -159,3 +159,55 @@ fn the_title_chooser_is_packed_too() {
         .count();
     assert!(left_lit > 1000, "a blank half");
 }
+
+/// The pause screen draws its button hints over the race, so a DISPLAY page long enough to
+/// scroll has to stop its rows where the front end's footer is.
+#[test]
+#[ignore = "needs a disc image under data/images"]
+fn the_rows_opened_from_pause_stop_above_the_button_hints() {
+    let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let dir = oag_testdata::scratch::dir("drive-stereo-pause-rows");
+    let still = dir.join("display.png");
+    let script = format!(
+        "boot; select racebox; press cross; until page=race; select launch_race; press cross; \
+         until screen=picker; press cross; until screen.id=ship-select; press cross; \
+         until stage=race within 6000; ticks 300; escape; ticks 60; select \"game options\"; \
+         press cross; until page=options; select display; press cross; until page=display; \
+         select back; ticks 60; screenshot {}",
+        still.display()
+    );
+    let mods = dir.join("no-mods");
+    let run = drive_with(
+        &image,
+        "stereo-pause-rows",
+        &script,
+        None,
+        &[("OAG_MODS", mods.to_str().expect("a path"))],
+    );
+    assert!(
+        run.output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.output.stderr)
+    );
+    // BACK is the last row and focused, so the lowest selection red is the list's end.
+    let image = shot(&still);
+    let lowest = image
+        .rgba
+        .chunks_exact(image.width as usize * 4)
+        .enumerate()
+        .filter(|(_, row)| {
+            row[181 * 4..530 * 4]
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .filter(|p| p[0] > 90 && p[1] < 40 && p[2] < 70)
+                .count()
+                > 100
+        })
+        .map(|(y, _)| y)
+        .next_back()
+        .expect("a focused row");
+    assert!(lowest < 700, "the list ends at y={lowest}, under the hints");
+}

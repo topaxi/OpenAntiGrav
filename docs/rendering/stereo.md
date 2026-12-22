@@ -357,7 +357,9 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   `drive_ground_truth::stereo` holds: side-by-side halves equal at `3D Power` 0
   and differing at 100 across menu, race and pause; a click in either half
   landing on the same tab; the rows switching the output to side-by-side,
-  frame-packed and off while the game runs; and the chooser packed. Looked at
+  frame-packed and off while the game runs; the chooser packed, and the DISPLAY page opened from HD's pause screen (GAME
+  OPTIONS, where the mode can be changed mid-race) ending above the button
+  hints. Looked at
   by eye, not held by a test: top-bottom (menu, race, pause, boot movie);
   frame-packed (menu, race, pause); side-by-side loading and results screens.
   Run by hand: with stereo off, pictures of Pulse, Pure, HD/Fury, Omega and
