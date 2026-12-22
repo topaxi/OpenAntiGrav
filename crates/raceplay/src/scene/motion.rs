@@ -21,7 +21,7 @@ use super::super::*;
 /// across the real frame delta, and the shutter a fraction of it. A camera or
 /// craft that genuinely holds still simply snapshots equal matrices - zero
 /// velocity with no special case.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(super) struct MotionState {
     key: FrameKey,
     /// [`crate::RaceView::camera_cuts`] as of the last promotion: a change is a cut, and the blur must not
@@ -94,6 +94,22 @@ pub(super) struct History {
 }
 
 impl History {
+    /// Brings the right stereo eye's history into step with `left`'s before either eye draws.
+    /// The left one also counts the mono frames the right one never saw (a load's warm-up, the
+    /// race before 3D was switched on), so without this the eyes walk the jitter sequence apart
+    /// and the right eye's first velocities measure against itself while the left's measure the
+    /// travel since that frame, which a temporal upscaler carries on from then
+    /// (`docs/rendering/stereo.md`, "Wired"). An eye that drew the frame the left one last
+    /// drew keeps its own matrices, which are its own camera's.
+    pub(super) fn join(&self, left: &Self) {
+        self.frame_index.set(left.frame_index.get());
+        let theirs = left.motion.borrow();
+        let mine = self.motion.borrow().as_ref().map(|state| state.key);
+        if mine != theirs.as_ref().map(|state| state.key) {
+            self.motion.borrow_mut().clone_from(&theirs);
+        }
+    }
+
     /// Forgets the camera: the next frame measures against itself, starts the jitter sequence
     /// again (so its record says reset and a temporal upscaler drops its history) and has no
     /// record before it. What a split seat that missed a frame gets.

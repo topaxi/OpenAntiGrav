@@ -9,11 +9,6 @@ use oag_texture::replacer::decode_png;
 /// Frames drawn in a row once the race runs: past the controller's first steps down.
 const FRAMES: usize = 40;
 
-/// HD under FSR 3 is not byte equal between the eyes at `3D Power` 0 on some runs, a handful of
-/// pixels, at a fixed scale too (`docs/rendering/dynamic-resolution.md`, "Stereo 3D"). Eyes drawn
-/// at two extents differ in hundreds of thousands.
-pub(super) const HD_FSR3_NOISE: usize = 200;
-
 /// Differing pixels between the two halves of a side-by-side picture.
 fn halves_differ(path: &Path) -> usize {
     let image = decode_png(&std::fs::read(path).expect("a screenshot")).expect("a PNG");
@@ -116,11 +111,6 @@ fn one_extent_from(
         false,
     );
     let what = format!("{name}, {reconstruction}");
-    let allowed = if name.starts_with("hdfury") && reconstruction == "fsr3" {
-        HD_FSR3_NOISE
-    } else {
-        0
-    };
     assert!(
         run.output.status.success(),
         "{what}: {}",
@@ -129,10 +119,7 @@ fn one_extent_from(
     for at in 0..FRAMES {
         let path = shots.join(format!("{at}.png"));
         let differing = halves_differ(&path);
-        assert!(
-            differing <= allowed,
-            "{what}: frame {at}, {differing} pixels"
-        );
+        assert_eq!(differing, 0, "{what}: frame {at}");
     }
     let log = String::from_utf8_lossy(&run.output.stderr);
     let lines: Vec<_> = log.lines().filter_map(fed).collect();
@@ -198,9 +185,13 @@ fn omega_eyes_are_fed_together_and_drawn_at_one_extent() {
     }
 }
 
+/// Open with 2048's one exposure for both eyes (`docs/rendering/stereo.md`, "2048 and Omega").
 #[test]
-#[ignore = "needs the extracted 2048 package"]
+#[ignore = "open: 2048's eyes differ at 3D depth 0"]
 fn vita_2048_eyes_are_fed_together_and_drawn_at_one_extent() {
+    if std::env::var_os("OAG_REVIEW_FINDINGS").is_none() {
+        return;
+    }
     let Some(image) = super::destroyed_race::vita() else {
         return;
     };

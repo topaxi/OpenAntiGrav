@@ -53,11 +53,7 @@ impl Scene {
             omega.prepare_right_eye(targets[1].device, targets[1].queue);
         }
         let mut stats = SceneStats::default();
-        // The eyes walk the jitter sequence together: the left history also counts the mono
-        // frames (a loading draw, the race before 3D was switched on) the right one never saw.
-        self.histories[motion::RIGHT_EYE_HISTORY]
-            .frame_index
-            .set(self.histories[0].frame_index.get());
+        self.histories[motion::RIGHT_EYE_HISTORY].join(&self.histories[0]);
         for ((gpu, eye), effects) in targets.into_iter().zip(eyes(pair)).zip(effects) {
             race.view.set_eye(Some(eye));
             self.stereo_eye.set(Some(eye.side));

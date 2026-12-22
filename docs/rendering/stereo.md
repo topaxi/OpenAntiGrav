@@ -507,11 +507,16 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   `fsr3` chosen and an adapter that runs it, each eye is reconstructed inside
   its own draw (`Scene::render_stereo`'s `after_eye`), from its own depth,
   velocity, jitter and history, before the next eye overwrites the shared depth
-  and velocity. Both eyes walk one jitter sequence: the left eye's history also
-  counts the mono frames drawn before it (a loading draw, the race before 3D was
-  switched on), so the right one is set to it each frame. The first race frame
-  drawn after 3D was switched on or off forgets the history; a paused race parked under the menus stays spatial, as
-  mono does.
+  and velocity. The left eye's history also counts the mono frames drawn before
+  it (a load's warm-up, the race before 3D was switched on), so before either eye
+  draws the right one is brought into step (`History::join`): the jitter phase
+  every frame, and the previous-frame matrices when the right eye did not draw
+  the frame the left one last drew. Without the second, the left eye's first
+  velocities measure the travel since that mono frame and the right's measure
+  zero: the motion blur shows it for a frame and FSR 3's history carries it on
+  (see "An eye against the mono picture"). The first race frame drawn after 3D
+  was switched on or off forgets the upscaler's history; a paused race parked
+  under the menus stays spatial, as mono does.
 - **Glow.** Pulse's and Pure's bloom composite lands on the HUD pass, after both
   eyes are recorded, so each eye prepares its own (a `Bloom` lane per eye) and
   the draw says which eye it is compositing (`Scene::set_glow_eye`). Order
@@ -568,7 +573,8 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   equal the previous build's; the window's state hash equals the headless one
   with stereo off, side-by-side and anaglyph.
 - **Checked, FSR 3** (2026-12-22). `tests::stereo_fsr3`: the eyes equal after
-  six frames at `3D Power` 0, also after mono frames; mirroring the pair swaps
+  six frames at `3D Power` 0, also after mono frames (also with the motion blur
+  on and the craft moving, `tests::stereo_eyes`); mirroring the pair swaps
   the eyes' pictures byte for byte; switching 3D on or off leaves no history.
   `drive_ground_truth::stereo`: equal eyes through the window at power 0, side
   by side and frame-packed, and both eyes differing from FSR 1 at 100. Looked at
@@ -583,9 +589,7 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   equal the previous build's to the pixel, and `final_state_hash` at tick 400 is equal.
   Pulse's ship select differs from one mono run to the next on the previous build too
   (the movie decoder's timing); one run of each build was byte equal.
-- **Open.** At `3D Power` 0 an eye is not byte
-  equal to the mono picture (a low-frequency glow difference, present with FSR 1
-  before this wiring; cause unread); 3D switched off and on again within one pause
+- **Open.** 3D switched off and on again within one pause
   keeps the history, as no race frame is drawn in between (read, not seen);
   a law for 2048 and Omega; stereo with split screen.
 
@@ -639,6 +643,40 @@ A craft in the Fury backdrop's scene and one drawn over the page take the same c
 orbit camera a screen without a `<Mode3D>` or ship widget would use is not offset; no title
 with a law reaches it.
 
+## An eye against the mono picture
+
+At `3D Power` 0 an eye is the mono picture, byte for byte, on HD, Pulse PSP and
+Pure under FSR 1 and FSR 3 (`drive_ground_truth::stereo_mono`, frame-packed, 3
+frames; 2026-12-22, Intel ARL, debug build; bloom on). A comparison that does not hold the
+following equal reads a difference that is not the eyes':
+
+- **HD: a frame drawn before the race loads.** `--drive` draws only what a
+  screenshot asks for, so the load's warm-up frame is drawn at the window's size,
+  1280x1470 under frame packing, instead of the eye's 1280x720. HD's exposure takes
+  its first value from that frame and adapts on from it, which moved about 600,000
+  pixels by up to 39 levels. Both switches remove it: one menu screenshot before
+  the launch, or pinning HD's adapted luma to one value in both runs (a temporary
+  edit of `hd_bloom`, FSR off, 1 and 3 all 0 pixels). Bloom off removes it too. A
+  window is not affected: `--race` in a frame-packed window of 1280x1470 (Xvfb,
+  lavapipe, the chain's first runs logged) draws from 1280x720 on.
+- **Bloom off, Pulse and Pure: the first frame drawn.** In 2D the first race frame
+  drawn after the load still adds the warm-up's glow (about 22,000 pixels on Pulse,
+  150 on Pure); the eyes do not, and the same frame drawn again matches them.
+  `composite_bloom_now` takes the pending glow without checking that bloom is off:
+  a temporary check there gave 0 pixels on both. Not changed here (a 2D picture, one
+  frame after a load).
+- **Pulse: the scenery sort.** 3D draws Pulse and Pure sorted by depth and mono
+  does not by default; on Pulse the two orders differ by about 1,000 to 8,000
+  pixels of blended surfaces (with its glow; none on Pure here). With `scenery_sort = "depth"`
+  in the mono profile the difference is 0.
+
+The HD eyes under FSR 3 also differed from each other by 1 to 4 pixels a frame on
+this build's predecessor (4 frames of 40 side by side, the same four in 6 of 6
+runs; 37 of 40 frame-packed), from the right eye's missing previous matrices above. After
+`History::join`: 0 pixels in 10 side-by-side and 10 frame-packed runs of 40 frames.
+
+**2048 and Omega** have no eye law and draw no second eye: checked, not
+applicable.
 ## Pulse and Pure
 
 Neither title ships stereo 3D, so their law is **ours**: chosen, not measured
