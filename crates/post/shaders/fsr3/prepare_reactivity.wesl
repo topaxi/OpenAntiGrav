@@ -386,15 +386,41 @@ fn prepare_reactivity(px_pos: vec2<i32>) {
 
     store_dilated_reactive_masks(px_pos, out);
 
-    let lock_strength = compute_thin_feature_confidence(px_pos);
+    plant_lock(px_pos);
+}
+
+// **A scatter into the presentation grid**, which is why `new_locks` is cleared before this
+// pass rather than written everywhere: most presentation texels have no render-resolution
+// pixel landing on them at all. Upstream instead relies on `accumulate` zeroing each texel as
+// it consumes it, which would need a read-write storage texture here - see `post::fsr3`'s own
+// note on the clear.
+//
+// **One writer per presentation texel.** Upstream only ever upscales, so no two render texels
+// land on one. A render scale above 100 does land several, and a store from each is a data race
+// whose winner the GPU's scheduling picks. The first of them writes, with the strongest lock
+// among them; at or below 100 it is the only one and nothing differs
+// (`docs/rendering/fsr3.md`, "The lock scatter above 100%").
+fn plant_lock(px_pos: vec2<i32>) {
+    let hr_pos = compute_hr_pos_from_lr_pos(px_pos);
+    let left = compute_hr_pos_from_lr_pos(px_pos - vec2<i32>(1, 0)).x;
+    let above = compute_hr_pos_from_lr_pos(px_pos - vec2<i32>(0, 1)).y;
+    if (px_pos.x > 0 && left == hr_pos.x) || (px_pos.y > 0 && above == hr_pos.y) {
+        return;
+    }
+
+    var lock_strength = 0.0;
+    var other = px_pos;
+    while other.y < render_size().y && compute_hr_pos_from_lr_pos(other).y == hr_pos.y {
+        other.x = px_pos.x;
+        while other.x < render_size().x && compute_hr_pos_from_lr_pos(other).x == hr_pos.x {
+            lock_strength = max(lock_strength, compute_thin_feature_confidence(other));
+            other.x++;
+        }
+        other.y++;
+    }
+
     if lock_strength > (1.0 / 100.0) {
-        // **A scatter into the presentation grid**, which is why `new_locks` is
-        // cleared before this pass rather than written everywhere: most
-        // presentation texels have no render-resolution pixel landing on them
-        // at all. Upstream instead relies on `accumulate` zeroing each texel as
-        // it consumes it, which would need a read-write storage texture here -
-        // see `post::fsr3`'s own note on the clear.
-        store_new_locks(compute_hr_pos_from_lr_pos(px_pos), lock_strength);
+        store_new_locks(hr_pos, lock_strength);
     }
 }
 

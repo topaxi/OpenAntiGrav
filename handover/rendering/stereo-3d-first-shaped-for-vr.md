@@ -131,7 +131,9 @@ player-set size in inches.
    apart, in anaglyph or packed side-by-side, top-bottom and frame-packed, from
    `3D MODE`/`3D DEPTH`/`3D OUTPUT`/`3D EYE ORDER` on DISPLAY
    (`docs/rendering/stereo.md`, "Wired"). HD, then Pulse (PSP and PS2) and Pure
-   with a law of ours.
+   with a law of ours. Under FSR 3 the eyes stay equal at depth 0 while the extent
+   steps down from render scale 200 (`docs/rendering/fsr3.md`, "The lock scatter
+   above 100%").
 2. Left open:
    - The overlay's scene, blur, bloom and upscale rows show the left eye alone.
    - Not stereo's: with BLOOM off, Pulse and Pure's first 2D race frame after a
