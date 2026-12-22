@@ -54,6 +54,20 @@ The 2026-10-07 gate-speed lane did two things. It removed the HD render tests' p
 
 ## Next Steps
 
+0a. **First: size the `gpu-vram` group by free graphics memory, not the card's total.** `scripts/gpu_vram_cap.py`
+   reads `mem_info_vram_total` and allows 6 games at once on a 16 GiB card, while the desktop alone held about
+   12.5 GiB of it (2026-12-22). That day two disc runs each went red on one different picture test, neither of
+   which reproduced (142 and 111 identical captures), and the run with `GPU_VRAM_CAP=3` was green. The cause is
+   suspected, not proven. Read `mem_info_vram_used` too, and keep 4 where it cannot be read. Until then the lead
+   runs the disc suite with `GPU_VRAM_CAP=3`.
+0b. **Name the ground truths a member should run.** A script that lists the few disc tests that match a branch
+   most directly (the changed title's tests over the changed subsystem, and any that pin a count or table the
+   diff touches), as a `cargo nextest` filter, with a time estimate from the last log and a limit of about three
+   minutes. Members pick by hand today: a new cue row on Omega missed `omega_countdown_ground_truth`, whose cue
+   count went 44 to 45, and the lead's run found it after the merge. It must stay far smaller than
+   `test-data-affected`, which cost each lane 10 to 17 minutes and most of the queue. Then name the recipe in
+   `.claude/skills/oag-drive/member-rules.md`. Check it against past misses, that one included.
+
 1b. ~~Make the ribbon safe on Pulse.~~ Done 2026-11-24 without a production change: a test that reads only the simulation calls `load_sim` (no `ribbon`), which keeps the Pulse track statistics and skips every picture and sound read. `ai_roll`, `ai_clean_lap_gate`, `autopilot_original`, `ai_dekonstruct_*` and `speed_plan` do. The ribbon itself is still not neutral on Pulse.
 1c. (Half done 2026-11-24: the tests that read only `setup` and `modules` use `load_sim`.) What is left is a run-time sim-only load where the caller needs the replay request the real view carries (`replay_ground_truth`'s seed load, 17 of its 27 tests fail on a headless view), and tests that read `loaded.report` or a drawn pose (`projectile_tilt`). A run-time sim-only load in `oag-raceplay::load` (no sound-bank ADPCM decode, no zlib of art entries): about 10 % of the Novice pace test after this pass and a similar share of every Omega load. Measure with `perf record -F 499` on `hd_eliminator_hud_ground_truth::an_elite_score_eliminator_takes_more_than_a_few_laps`.
 2. ~~Speed plan learning: find what a plan build repeats.~~ Done 2026-11-11 (`speed-plan`): a run from the grid reads back what the run before it drove, 15 to 28 % less CPU per learn with every plan identical (`workspace-layout.md`, "What the second `speed-plan` pass measured"). Not a 2x. What is left is not repeated work, so the next step there is fewer learns, not cheaper ones: a test that loads the same field several times learns the same plans each time (`ai_clean_lap_gate`'s five perturbed runs do so by design, the perturbation reaches the plans; others may not need to). Measure with `cargo nextest run -p oag-raceplay --lib --run-ignored all --no-capture speed_plan_overlap` for one learn, and a family's summed seconds in `target/test-data.log` for a suite effect.
