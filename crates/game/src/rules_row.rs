@@ -77,8 +77,9 @@ pub fn edited_weapons(disc: &[Choice], same_mode: bool, room: bool, page: bool) 
 }
 
 /// The `TARGET` row's values: `disc`'s slider steps where the title's own Eliminator is a score
-/// (HD, Omega), and, on a title that plays FURY (Pulse), HD's steps while FURY is picked in an
-/// Eliminator and none otherwise (the row is then left out).
+/// (HD, Omega); in an Eliminator, the steps a title states itself (2048 in a mixed room) or, on a
+/// title that plays FURY (Pulse), HD's while FURY is picked; none otherwise (the row is then left
+/// out).
 #[must_use]
 pub fn score_targets(
     title: &oag_title::Title,
@@ -89,13 +90,20 @@ pub fn score_targets(
     if !disc.is_empty() {
         return disc.to_vec();
     }
-    if !fury_in_play(title, mode, rules) {
-        return Vec::new();
-    }
-    title
-        .eliminator_fury
-        .map(|fury| fury.value.score_target_steps())
-        .unwrap_or_default()
+    let steps = if fury_in_play(title, mode, rules) {
+        title
+            .eliminator_fury
+            .map(|fury| fury.value.score_target_steps())
+            .unwrap_or_default()
+    } else if mode == oag_race::Mode::Eliminator
+        && let oag_title::eliminator::EliminatorRule::Score(rule) = title.eliminator.value
+    {
+        // A title that states its steps outright: a guest's rules in a mixed room.
+        rule.target.steps()
+    } else {
+        Vec::new()
+    };
+    steps
         .iter()
         .map(|step| Choice::plain(step.to_string()))
         .collect()
@@ -152,6 +160,17 @@ mod tests {
         assert!(!edited_weapons(&[], true, false, true), "the room's own");
         assert!(edited_weapons(&[], false, false, true), "a new mode");
         assert!(edited_weapons(&row, true, false, true), "the page's row");
+    }
+
+    #[test]
+    fn a_mixed_rooms_rules_give_2048_hds_target_steps_and_its_own_give_none() {
+        let offered =
+            |title| score_targets(title, oag_race::Mode::Eliminator, RuleSet::default(), &[]);
+        let guest = oag_2048::TITLE.cross_play.and_then(|half| half.rules);
+        let steps = offered(guest.expect("2048 races by HD's rules in a mixed room"));
+        assert_eq!(steps.first(), Some(&Choice::plain("200".to_owned())));
+        assert_eq!(steps.last(), Some(&Choice::plain("600".to_owned())));
+        assert!(offered(oag_2048::TITLE).is_empty(), "2048's own has no row");
     }
 
     #[test]

@@ -6,9 +6,10 @@
 //! uses what a person's craft has: the airbrakes as analog inputs, no automatic
 //! assist, no extra grip, turn rate or speed.
 
-use oag_physics::{Body, Handling};
+use oag_physics::{Body, Handling, ShipState, Sideshift};
 
 use super::Tuning;
+use crate::Line;
 
 /// A craft turns on its airbrakes when its `Turning` is under this share of its
 /// `Airbrake.turn`. Of every craft every title ships, only 2048's and Omega's
@@ -79,6 +80,60 @@ impl AirbrakeHull {
     }
 }
 
+/// The share of the corridor's room on the outside of a corner such a craft may
+/// drift into before it shifts back. **Chosen, not measured**: runs at `0.0`,
+/// `0.3` and `0.6` were not told apart (`docs/gameplay/ai.md`, "A craft that
+/// turns on its airbrakes").
+const SHIFT_SHARE: f32 = 0.3;
+
+/// The share past which it lifts as well: all the room, so the craft is
+/// outside the corridor. **Chosen, not measured**: lifting sooner cost places
+/// on circuits the craft already got round (the same section).
+const LIFT_SHARE: f32 = 1.0;
+
+/// Such a craft running wide of a corner: its steering is at full lock and it
+/// is out on the far side of the line.
+///
+/// It shifts toward the side it steers to when its sideshift is free, and
+/// lifts the throttle once it is outside the corridor. A person's craft has
+/// both, under the same [`ShipState::shift_lockout`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Wide {
+    toward: Sideshift,
+    /// Whether it is outside the corridor.
+    pub(super) lift: bool,
+}
+
+impl Wide {
+    pub(super) fn of(state: &ShipState, line: &Line, index: usize, command: f32) -> Option<Self> {
+        if command.abs() < 1.0 || !state.is_grounded() {
+            return None;
+        }
+        let aim = line.aim(index, 0.0);
+        let frame = aim.corridor?;
+        let side = command.signum();
+        let drift = -side * (state.body.position - aim.point).dot(frame.lateral);
+        let room = frame.room(-side);
+        (drift > SHIFT_SHARE * room).then_some(Self {
+            toward: if side > 0.0 {
+                Sideshift::Right
+            } else {
+                Sideshift::Left
+            },
+            lift: drift > LIFT_SHARE * room,
+        })
+    }
+
+    /// The shift to ask for this tick: none while one is running or locked out.
+    pub(super) fn shift(self, state: &ShipState) -> Sideshift {
+        if state.shift_lockout > 0.0 || state.sideshift_timers.iter().any(|timer| *timer > 0.0) {
+            Sideshift::None
+        } else {
+            self.toward
+        }
+    }
+}
+
 /// The two airbrake commands for a followed or modelled `brake` and a signed
 /// `differential` (`right - left`), by what kind of craft this is.
 ///
@@ -134,6 +189,80 @@ mod tests {
         let weak = handling(0.10, 9.0);
         let hull = AirbrakeHull::of(&weak, &body).expect("airbrake steered");
         assert!(crate::hull_yaw_ceiling(&weak, &body) > 5.0 * hull.yaw_at(0.0));
+    }
+
+    /// A straight line along `-Z` with ten units of road to each side.
+    fn road() -> crate::Line {
+        use oag_core::math::Vec3;
+        let points = (0..64u8)
+            .map(|i| Vec3::new(0.0, 0.0, -f32::from(i) * 4.0))
+            .collect();
+        crate::Line::with_corridor(
+            points,
+            vec![
+                crate::Frame {
+                    lateral: Vec3::X,
+                    left: -10.0,
+                    right: 10.0,
+                };
+                64
+            ],
+        )
+    }
+
+    #[test]
+    fn a_hull_out_on_the_far_side_of_its_turn_shifts_back() {
+        use oag_physics::{ShipState, Sideshift};
+        let line = road();
+        let mut state = ShipState {
+            grounded: 1.0,
+            ..ShipState::default()
+        };
+        state.body.position.x = -5.0;
+        let wide = Wide::of(&state, &line, 0, 1.0).expect("wide");
+        assert_eq!(wide.shift(&state), Sideshift::Right);
+        // Inside the corridor it keeps its throttle; outside it lifts.
+        assert!(!wide.lift);
+        state.body.position.x = -11.0;
+        assert!(Wide::of(&state, &line, 0, 1.0).expect("outside").lift);
+        state.body.position.x = -5.0;
+        // Short of full lock, on the inside, or barely out: not wide.
+        assert_eq!(Wide::of(&state, &line, 0, 0.9), None);
+        assert_eq!(Wide::of(&state, &line, 0, -1.0), None);
+        state.body.position.x = -2.0;
+        assert_eq!(Wide::of(&state, &line, 0, 1.0), None);
+        // Locked out: still wide, no shift.
+        state.body.position.x = -5.0;
+        state.shift_lockout = 0.5;
+        assert_eq!(wide.shift(&state), Sideshift::None);
+    }
+
+    /// What the driver asks of the throttle, not only what [`Wide`] says.
+    #[test]
+    fn the_driver_lifts_such_a_hull_once_it_is_outside_the_corridor() {
+        use crate::{Context, Driver};
+        use oag_core::math::Vec3;
+        use oag_physics::ShipState;
+        let line = road();
+        let tuning = Tuning::default();
+        let drive = |x: f32| {
+            let mut state = ShipState {
+                grounded: 1.0,
+                ..ShipState::default()
+            };
+            state.body.position = Vec3::new(x, 0.0, -40.0);
+            // Yawing left hard, so the steering is at full lock to the right.
+            state.body.angular_velocity = state.body.up() * 5.0;
+            let ctx = Context {
+                airbrakes: AirbrakeHull::of(&handling(0.10, 9.0), &state.body),
+                ..Context::new(&line, &tuning)
+            };
+            Driver::default().drive(&state, &ctx)
+        };
+        let inside = drive(-5.0);
+        assert_eq!(inside.steer_x, 1.0, "full lock");
+        assert!(inside.thrust > 0.0, "{}", inside.thrust);
+        assert_eq!(drive(-11.0).thrust, 0.0);
     }
 
     #[test]

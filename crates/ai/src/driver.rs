@@ -15,7 +15,7 @@
 
 use oag_core::Rng;
 use oag_core::math::Vec3;
-use oag_physics::{ShipControls, ShipState};
+use oag_physics::{ShipControls, ShipState, Sideshift};
 
 use crate::field::Field;
 use crate::line::{Aim, Line};
@@ -509,6 +509,16 @@ impl Driver {
         } else {
             pack::eased_thrust(thrust, line, index, tuning.pack_band, ctx.pack_lead)
         };
+        // A hull flown on its airbrakes shifts back when it runs wide of a corner,
+        // and lifts once outside the corridor ([`airbrake_turning::Wide`]).
+        let wide = ctx
+            .airbrakes
+            .and_then(|_| airbrake_turning::Wide::of(state, line, index, steer.command));
+        let thrust = if wide.is_some_and(|wide| wide.lift) {
+            0.0
+        } else {
+            thrust
+        };
         // Both timers are seconds still running, so "recovering" lasts while
         // either does: the window the differential buys nothing in (see `trail`).
         let recovering = state.slowdown_timer > 0.0 || state.stun_timer > 0.0;
@@ -545,7 +555,10 @@ impl Driver {
             thrust,
             airbrake_left,
             airbrake_right,
-            sideshift: self.ram(state, ctx, &personality),
+            sideshift: match (self.ram(state, ctx, &personality), wide) {
+                (Sideshift::None, Some(wide)) => wide.shift(state),
+                (ram, _) => ram,
+            },
             roll_request: self.wants_to_roll(state, &personality),
             // Every tick: it also gates the gesture, which this driver's own
             // steering can complete by accident. See

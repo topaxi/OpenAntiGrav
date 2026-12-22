@@ -333,6 +333,12 @@ impl SimRace {
         self.outcome.person_names = names;
     }
 
+    /// Names each slot's craft by its team, `name` turning a team's string key into the words a
+    /// player reads: what the board calls a craft nobody flew. Not simulation state.
+    pub fn name_field(&mut self, name: impl Fn(&str) -> String) {
+        self.outcome.craft_names = self.outcome.row_teams.iter().map(|key| name(key)).collect();
+    }
+
     /// The name of the person who flew each slot ([`Self::set_person_names`]), empty where
     /// the race knows none.
     #[must_use]
@@ -508,10 +514,13 @@ impl SimRace {
             .collect();
         let mut board = scoreboard::build(&crafts, self.sim.world.laps_target(), tick);
         // A race names the people it was given names for (the lobby's, or seat 1's stored name).
-        for row in board.rows.iter_mut().filter(|row| row.player) {
-            row.name = self
-                .outcome
-                .person_names
+        for row in &mut board.rows {
+            let names = if row.player {
+                &self.outcome.person_names
+            } else {
+                &self.outcome.craft_names
+            };
+            row.name = names
                 .get(usize::from(row.slot))
                 .filter(|name| !name.is_empty())
                 .cloned();

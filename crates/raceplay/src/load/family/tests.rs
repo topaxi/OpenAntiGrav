@@ -333,9 +333,9 @@ fn a_prototype_is_drawn_into_at_most_one_opponent_slot() {
     }
 }
 
-/// Every team's prototype comes up but Piranha's, which this project's driver cannot get round.
+/// Every team's prototype comes up.
 #[test]
-fn every_prototype_is_drawn_but_piranhas() {
+fn every_prototype_is_drawn() {
     let mut teams = std::collections::BTreeSet::new();
     for seed in 0..600 {
         for player in [r"Feisar2048\3", r"Qirex2048\1"] {
@@ -352,6 +352,7 @@ fn every_prototype_is_drawn_but_piranhas() {
         r"AG_Systems2048\4",
         r"Auricom2048\4",
         r"Feisar2048\4",
+        r"Piranha2048\4",
         r"Qirex2048\4",
     ];
     assert_eq!(teams.into_iter().collect::<Vec<_>>(), expected);

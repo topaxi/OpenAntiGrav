@@ -605,3 +605,35 @@ fn a_named_person_is_drawn_by_name_on_the_built_in_table() {
     assert!(texts.contains(&"ADA".to_string()), "{texts:?}");
     assert!(!texts.contains(&"YOU".to_string()), "{texts:?}");
 }
+
+/// A craft nobody flew reads by the team the race named it, not by its grid slot.
+#[test]
+fn a_craft_with_a_team_name_reads_by_it() {
+    let mut board = board();
+    for row in board.rows.iter_mut().filter(|row| !row.player) {
+        row.name = Some("Assegai".to_string());
+    }
+    let texts = texts(&draw_list(&board, 12.0, None));
+    assert!(texts.contains(&"ASSEGAI".to_string()));
+    assert!(!texts.iter().any(|text| text.starts_with("SLOT ")));
+}
+
+/// A scored race has no finishing times: its last column is each craft's points.
+#[test]
+fn a_scored_board_reads_points_where_a_race_reads_times() {
+    let crafts: Vec<Craft> = (0..2)
+        .map(|slot| Craft {
+            points: Some(oag_raceplay::scoreboard::Points {
+                points: 219 - u32::from(slot),
+                kills: 1,
+                deaths: 0,
+            }),
+            ..racer(slot, slot + 1, 3)
+        })
+        .collect();
+    let texts = texts(&draw_list(&build(&crafts, None, 500), 12.0, None));
+    for wanted in ["POINTS", "219", "218"] {
+        assert!(texts.contains(&wanted.to_string()), "{wanted}: {texts:?}");
+    }
+    assert!(!texts.contains(&"TIME".to_string()), "{texts:?}");
+}

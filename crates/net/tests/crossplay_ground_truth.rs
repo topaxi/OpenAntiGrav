@@ -115,9 +115,11 @@ fn apart(a: &Places, b: &Places) -> f32 {
 }
 
 /// `from` hosts, and both titles race it over 100 ms with one datagram in fifty lost.
-fn both_race_to_the_finish(from: usize) {
+fn both_race_to_the_finish(from: usize, mode: &str) {
     let Some(sources) = sources() else { return };
-    let config = hosting(&sources[from], "sebenco_climb/track.vex");
+    let mut config = hosting(&sources[from], "sebenco_climb/track.vex");
+    config.params.mode = mode.into();
+    let eliminator = mode == "eliminator";
     let clock = Clock::default();
     let mut lobby = Lobby::new();
     lobby.take_titles(config.titles());
@@ -184,8 +186,8 @@ fn both_race_to_the_finish(from: usize) {
     let mut states = BTreeMap::new();
     while !host.finished() {
         assert!(
-            host.tick_number() < 14_400,
-            "nobody finished in four minutes"
+            host.tick_number() < 36_000,
+            "nobody finished in ten minutes"
         );
         host.poll();
         host.tick();
@@ -221,6 +223,15 @@ fn both_race_to_the_finish(from: usize) {
     );
     assert!(ticks >= 3_600, "a race of {ticks} ticks is under a minute");
     assert_eq!(board.rows.len(), 8);
+    if eliminator {
+        let kills: u32 = board
+            .rows
+            .iter()
+            .map(|row| u32::from(row.eliminations))
+            .sum();
+        println!("{kills} kills on the board: {:?}", board.rows);
+        assert!(kills > 0, "nobody was destroyed");
+    }
     let order = |board: &oag_net::wire::board::Board| -> Vec<(u8, u8)> {
         board.rows.iter().map(|row| (row.place, row.slot)).collect()
     };
@@ -270,13 +281,25 @@ fn both_race_to_the_finish(from: usize) {
 #[test]
 #[ignore = "needs HD Fury and 2048 data"]
 fn hd_hosts_a_2048_and_both_race_to_the_same_finish() {
-    both_race_to_the_finish(0);
+    both_race_to_the_finish(0, "single_race");
 }
 
 #[test]
 #[ignore = "needs HD Fury and 2048 data"]
 fn a_2048_hosts_hd_and_both_race_to_the_same_finish() {
-    both_race_to_the_finish(1);
+    both_race_to_the_finish(1, "single_race");
+}
+
+#[test]
+#[ignore = "needs HD Fury and 2048 data"]
+fn hd_hosts_a_2048_and_both_finish_the_same_eliminator() {
+    both_race_to_the_finish(0, "eliminator");
+}
+
+#[test]
+#[ignore = "needs HD Fury and 2048 data"]
+fn a_2048_hosts_hd_and_both_finish_the_same_eliminator() {
+    both_race_to_the_finish(1, "eliminator");
 }
 
 /// Says hello to `config`'s lobby after the host has, and what became of it.
@@ -360,7 +383,7 @@ fn a_mixed_room_refuses_what_it_cannot_race() {
             c.params.track = by_slug("wipeout-2048").race.track.into();
         }),
         ("a mode whose state is not sent", |c| {
-            c.params.mode = "eliminator".into();
+            c.params.mode = "zone_battle".into();
         }),
         ("a class HD does not have", |c| {
             c.params.class = "SUPERPHANTOM".into();

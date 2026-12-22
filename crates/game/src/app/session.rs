@@ -1251,7 +1251,11 @@ impl Shell {
                 .map(|track| {
                     (
                         track.clone(),
-                        catalogue::label(
+                        crate::boot::tiers2048::list_name(
+                            boot_shell
+                                .title
+                                .front_end
+                                .map_or(&[][..], |front_end| front_end.card_track_aliases),
                             track,
                             &boot_shell.circuit_names,
                             &boot_shell.strings,
@@ -1280,7 +1284,11 @@ impl Shell {
                 .map(|track| {
                     (
                         track.clone(),
-                        catalogue::label(
+                        crate::boot::tiers2048::list_name(
+                            boot_shell
+                                .title
+                                .front_end
+                                .map_or(&[][..], |front_end| front_end.card_track_aliases),
                             track,
                             &boot_shell.circuit_names,
                             &boot_shell.strings,

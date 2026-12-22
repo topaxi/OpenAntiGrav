@@ -17,11 +17,11 @@ const LONE: usize = 1;
 /// Runs the Feisar prototype until it starts lap `upto`, and answers its lap times in ticks and
 /// its wall contact ticks.
 fn lone(class: &str, upto: u32) -> Option<(Vec<u64>, u32)> {
-    fly(r"Feisar2048\4", class, upto).map(|(laps, wall, _)| (laps, wall))
+    fly(r"Feisar2048\4", "Talons_Junction", class, upto).map(|(laps, wall, _)| (laps, wall))
 }
 
 /// [`lone`] for any craft, also answering whether it is still racing at the end.
-fn fly(craft: &str, class: &str, upto: u32) -> Option<(Vec<u64>, u32, bool)> {
+fn fly(craft: &str, circuit: &str, class: &str, upto: u32) -> Option<(Vec<u64>, u32, bool)> {
     let source = oag_testdata::exact("data/extracted/vita/PCSF00007")?;
     let mut archives = oag_assets::Archives::open(&source.display().to_string(), oag_2048::TITLE)
         .expect("the 2048 package opens");
@@ -34,8 +34,8 @@ fn fly(craft: &str, class: &str, upto: u32) -> Option<(Vec<u64>, u32, bool)> {
     );
     let track = race::catalogue::all_tracks(&documents)
         .into_iter()
-        .find(|track| !track.reversed && track.id == "Talons_Junction")
-        .expect("Talons Junction");
+        .find(|track| !track.reversed && track.id == circuit)
+        .expect("the circuit");
     let loaded = race::load(&race::Options {
         source: source.display().to_string(),
         class: class.to_string(),
@@ -98,7 +98,7 @@ fn a_metered_craft_brakes_for_the_engine_it_has() {
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
 fn a_prototype_the_stick_cannot_turn_gets_round_on_its_airbrakes() {
-    let Some((laps, _, racing)) = fly(r"Piranha2048\4", "VENOM", 3) else {
+    let Some((laps, _, racing)) = fly(r"Piranha2048\4", "Talons_Junction", "VENOM", 3) else {
         return;
     };
     assert!(racing, "destroyed after {laps:?}");
@@ -106,4 +106,17 @@ fn a_prototype_the_stick_cannot_turn_gets_round_on_its_airbrakes() {
         laps.len() >= 2 && laps.iter().all(|&t| t < 50 * 60),
         "{laps:?}"
     );
+}
+
+/// `Sol 2`'s corners are tighter than the airbrakes' yaw holds: the craft gets its three laps
+/// only by lifting and shifting back when it runs wide, and is destroyed on the second otherwise.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn a_prototype_on_its_airbrakes_shifts_off_the_walls_it_runs_wide_at() {
+    let Some((laps, wall, racing)) = fly(r"Piranha2048\4", "Sol_2", "VENOM", 4) else {
+        return;
+    };
+    assert!(racing, "destroyed after {laps:?}");
+    assert!(laps.len() >= 3, "{laps:?}");
+    assert!(wall < 1000, "{wall} wall ticks");
 }

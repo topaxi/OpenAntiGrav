@@ -75,6 +75,17 @@ impl RaceSim {
                 self.surface_probe_lengths,
             ),
         );
+        // What an Eliminator is won and flown by.
+        let _ = write!(
+            text,
+            "{:?}{:?}{:?}{:?}{:?}{:?}",
+            self.eliminator_kill_target,
+            self.score_law,
+            self.flip_law,
+            self.eliminator_wrong_way_kill,
+            self.held_weapon_fires_after,
+            self.respawn_destroyed,
+        );
         if let Some(weapons) = &self.weapons {
             // A table may list a class this race does not run: 2048's copy has one more.
             let mut weapons = oag_tables::weapons::WeaponStats::clone(weapons);

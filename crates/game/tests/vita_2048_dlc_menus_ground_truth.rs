@@ -266,6 +266,28 @@ fn the_ten_circuits_of_2048_show_their_names_and_the_rest_keep_their_ids() {
             track.id
         );
     }
+    // What the track rows and the network screens print for them: the title's own alias table.
+    let aliases = shell
+        .title
+        .front_end
+        .expect("2048 has a front end")
+        .card_track_aliases;
+    let listed = |id: &str| {
+        let track = shell.tracks.iter().find(|track| track.id == id);
+        boot::tiers2048::list_name(
+            aliases,
+            track.unwrap_or_else(|| panic!("{id} is not offered")),
+            &shell.circuit_names,
+            &shell.strings,
+            &shell.tracks,
+        )
+    };
+    assert_eq!(listed("Anulpha_Pass"), "ANULPHA PASS");
+    assert_eq!(listed("Anulpha_Pass_R"), "ANULPHA PASS REVERSE");
+    assert_eq!(listed("Moa_Therma"), "MOA THERMA");
+    for track in shell.tracks.iter().skip(10) {
+        assert_ne!(listed(&track.id), track.id, "printed by its entry name");
+    }
     println!(
         "ids kept: {}",
         shell

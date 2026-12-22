@@ -228,9 +228,10 @@ fn prototype_places() {
                 }
                 let place = race.core.places()[slot];
                 println!(
-                    "PLACE\t{id}\t{proto}\tseed={seed}\tplace={place}\tticks={ticks}\tlap={}\trespawns={}",
+                    "PLACE\t{id}\t{proto}\tseed={seed}\tplace={place}\tticks={ticks}\tlap={}\trespawns={}\tshield={:.0}",
                     race.core.sim.world.ships[slot].standing.lap,
-                    race.core.sim.respawns_of(slot)
+                    race.core.sim.respawns_of(slot),
+                    race.core.sim.world.ships[slot].physics.shield
                 );
             }
         }

@@ -105,6 +105,33 @@ fn a_server_with_one_image_runs_the_others_room_as_a_mixed_race() {
 }
 
 #[test]
+fn an_eliminator_room_is_open_to_both_on_its_target() {
+    for (image, creator) in [(HD, VITA), (VITA, HD)] {
+        let mut rooms = server(&[image]);
+        join_lobby(&mut rooms, 1, "owner", machine(creator, true));
+        join_lobby(&mut rooms, 2, "guest", machine(image, true));
+        let mut settings = family_settings(creator);
+        settings.mode = "eliminator".into();
+        settings.eliminator_score_target = 400;
+        rooms.handle(1, Message::CreateRoom(settings));
+        let id = snapshot(last(&mut rooms, 1)).id;
+        pick(&mut rooms, 1, "Assegai");
+        let row = rooms
+            .list(2)
+            .into_iter()
+            .find(|r| r.id == id)
+            .expect("listed");
+        assert!(row.joinable, "{creator} on {image}: {row:?}");
+        rooms.handle(2, Message::JoinRoom { room: id });
+        pick(&mut rooms, 2, "Qirex");
+        let launch = launch(&mut rooms, 1);
+        assert_eq!(launch.params.family, "hd-fury");
+        assert_eq!(launch.params.mode, "eliminator");
+        assert_eq!(launch.params.eliminator_score_target, 400);
+    }
+}
+
+#[test]
 fn a_room_of_one_title_is_raced_as_before() {
     for title in [HD, VITA] {
         let mut rooms = server(&[HD, VITA]);
@@ -171,8 +198,10 @@ fn an_open_room_takes_only_family_craft_from_its_guests() {
 
 #[test]
 fn what_keeps_a_room_to_its_own_title() {
-    let cases: [(&str, Change); 3] = [
+    let cases: [(&str, Change); 5] = [
         ("a mode", Box::new(|s| s.mode = "time_trial".into())),
+        ("Zone", Box::new(|s| s.mode = "zone".into())),
+        ("Zone Battle", Box::new(|s| s.mode = "zone_battle".into())),
         ("a class", Box::new(|s| s.class = "A_CLASS".into())),
         (
             "a circuit",

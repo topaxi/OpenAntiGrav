@@ -125,10 +125,62 @@ the family shares, and a 2048 player who joins a room open to both titles asks f
 they last stored, or for none, which takes the host's. HD rooms and pages do not
 change. A 2048 host in one of 2048's own craft is joinable by 2048 alone.
 
+### An Eliminator
+
+A mixed room runs Single Race and Eliminator (`oag_hd::cross_play::MODES`), by HD's rules.
+2048 races HD's awards (`ScoreRule::fury`), HD's flip and a target of 200 to 600 by 20
+(`oag_hd::cross_play::ELIMINATOR_TARGET`), the steps of HD's Racebox slider, which 2048 has no
+copy of; its own cross-play form offers 200 to 600. Its `+N` popups stay 2048's own look. The
+weapon table is the unsuffixed `WeaponStats_Elimination.xml`, equal on both copies. 2048's own
+single-player Eliminator is untouched: a fixed target of 200 and its own flip.
+
+- **The rules hash covers what an Eliminator is won and flown by**: the target, the score law, the
+  flip, the wrong-way kill, the delayed fire and the destroyed craft's return. Before it did, a
+  2048 copy that ignored the room's target passed the join check.
+- **The sent state needs nothing new**: a craft's kills, score, deaths, shield, state and its
+  place in the respawn, and the last craft that damaged each, were already in it. A state is about
+  1,540 bytes a tick in an Eliminator against about 1,300 in a Single Race, still two datagrams.
+- **2048's RACE page shows `TARGET`** where the room is open to HD (an HD craft on a shared
+  circuit, on HOST GAME or CREATE GAME). A 2048 room in one of 2048's own craft has none, as before.
+- **A plain HD (PSN, no Fury) copy races it too**, as it already races an Eliminator in an HD
+  room of this engine (its data carries the unsuffixed table). The original offers Eliminator
+  with the Fury pack only; 2048 needs both packs here, so it always has it.
+
+Verified 2026-12-22 on real discs: `an_eliminator_starts_alike`,
+`a_2048_follows_hds_eliminator` and `an_hd_follows_2048s_eliminator` (every tick equal after the
+state, with kills and returns), and `..._both_finish_the_same_eliminator` in
+`crossplay_ground_truth` (each way, 100 ms and 2 % loss, to a target of 200: every confirmed tick
+equal, the same board on both).
+
+**Two copies from the menus** (2026-12-22, one machine, real sockets, `--net-bot` flying): a
+2048-created room on an HD server image to a target of 200, and an HD-created room on a 2048
+server image to 220. Each ran about nine and a half minutes and ended with the same eight-row
+board on both machines. HD shows its own results page, 2048 the built-in table. A 2048 LAN host
+with a target of 260 was joined by HD, and both raced to 260.
+Each side is paid loyalty once, for its own craft's team, under its title's law (a 2048-created
+run: +510 on Triakis for the 2048 player).
+
+**The results screens.** A scored race has no finishing times, so the built-in table's last column
+reads `POINTS` (in a 2048 room of one title too). HD's `Line1` (place, kills, deaths) is about this
+machine's person: in a network race every person has a highlighted row, and it took the first one,
+so a guest read the host's line, in an HD room too. The row is found by the place taken at the
+finish.
+
+Omega: **checked, applies** to the points line (it draws HD's results page from the same code);
+the circuit naming is 2048's alias table only, and Omega, whose names are string-table ids, is
+unchanged. Omega is in no mixed room.
+
+### What 2048's screens call a circuit and a craft
+
+2048's sixteen HD-lineage circuits are titled by the title's own track alias table, as its event
+cards and online game list are, with the `FE_REVERSE` word on a reverse, on the track rows, the
+room form, the lobby and the room list (`boot::tiers2048::list_name`). The results table of a
+network race names a craft nobody flew by its team, not `SLOT n`.
+
 ### What a mixed room refuses
 
 - 2048 without both packs, and any title outside the family.
-- Every mode but Single Race, a class HD does not have, and a circuit the family
+- Every mode but Single Race and Eliminator, a class HD does not have, and a circuit the family
   does not share.
 - Race mods.
 
