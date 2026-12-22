@@ -16,6 +16,12 @@ impl Key {
     }
 }
 
+/// Whether a finished run of `mode` files its length as a race total. A speed lap runs until it
+/// is ended, so its length is none (`docs/gameplay/race-modes.md`, "Speed lap").
+pub(super) fn files_total(mode: &str) -> bool {
+    mode != oag_race::Mode::SpeedLap.name()
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::{Observation, PersonalBest, Record, Store, keeps_times};

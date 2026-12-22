@@ -127,6 +127,7 @@ mod lifetime;
 mod loyalty;
 mod score;
 mod times;
+use times::files_total;
 mod zone;
 
 mod medal;
@@ -429,7 +430,8 @@ impl PersonalBest {
         };
 
         let previous_total = previous.and_then(|record| record.best_total_ticks);
-        let (best_total_ticks, total_improved) = if obs.finished && timed {
+        let total_counts = obs.finished && timed && files_total(mode);
+        let (best_total_ticks, total_improved) = if total_counts {
             match previous_total {
                 None => (Some(obs.tick), true),
                 Some(prev) => (Some(prev.min(obs.tick)), obs.tick < prev),
@@ -702,9 +704,7 @@ impl Store {
         if let Some(lap) = obs.best_lap_ticks.filter(|_| timed) {
             row.best_lap_ticks = Some(row.best_lap_ticks.map_or(lap, |best| best.min(lap)));
         }
-        // A speed lap ended from the pause menu is finished, and its session's length is no
-        // race time.
-        if obs.finished && timed && row.mode != "speed_lap" {
+        if obs.finished && timed && files_total(&row.mode) {
             row.best_total_ticks = Some(
                 row.best_total_ticks
                     .map_or(obs.tick, |best| best.min(obs.tick)),
