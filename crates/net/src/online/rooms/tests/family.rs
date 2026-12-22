@@ -8,6 +8,8 @@ const HD_TRACK: &str = r"Data\Environments\01_Vineta_K\track.vex";
 const VITA_TRACK: &str = r"Data\art\published\DLC1\environments\Vineta_K\track.vex";
 const OWN_2048_SHIP: &str = r"Feisar2048\3";
 
+type Change = Box<dyn Fn(&mut RoomSettings)>;
+
 /// An install of `title`: of HD's family where `packs`, with that title's platform.
 fn machine(title: &str, packs: bool) -> Edition {
     let platform = match title {
@@ -169,7 +171,7 @@ fn an_open_room_takes_only_family_craft_from_its_guests() {
 
 #[test]
 fn what_keeps_a_room_to_its_own_title() {
-    let cases: [(&str, Box<dyn Fn(&mut RoomSettings)>); 3] = [
+    let cases: [(&str, Change); 3] = [
         ("a mode", Box::new(|s| s.mode = "time_trial".into())),
         ("a class", Box::new(|s| s.class = "A_CLASS".into())),
         (
