@@ -221,18 +221,19 @@ impl Eyes {
                 let Some(resolve) = resolve.as_deref_mut() else {
                     return;
                 };
-                let job = oag_present::upscale::Resolving {
-                    rect: resolve.rect,
-                    presentation: &resolve.presentation,
-                    temporal,
-                };
                 let right = side == oag_raceplay::stereo::Side::Right;
-                resolve.framebuffer.resolve_eye(
-                    right,
-                    (encoding.gpu.device, encoding.gpu.queue),
-                    encoding.encoder,
-                    job,
-                );
+                let (rect, presentation) = (resolve.rect, &resolve.presentation);
+                resolve.framebuffer.resolve_as_eye(right, |framebuffer| {
+                    let _ = framebuffer.resolve_scene(
+                        encoding.gpu.device,
+                        encoding.gpu.queue,
+                        encoding.encoder,
+                        rect,
+                        presentation,
+                        temporal,
+                        None,
+                    );
+                });
                 resolve.done = right;
             },
         )

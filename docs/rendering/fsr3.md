@@ -592,7 +592,7 @@ picture. See [split-screen.md](split-screen.md), "Per-view FSR 3".
 A stereo frame is two pictures of one race, drawn one after the other into the
 same depth and velocity. Each eye has a history of its own, so each has a chain
 of its own: the left eye's is the picture's, the right's a `Fsr3::sibling`
-(`Framebuffer::resolve_eye`). Each resolves in the command buffer of its own
+(`Framebuffer::resolve_as_eye`). Each resolves in the command buffer of its own
 draw, before the next eye draws. [stereo.md](stereo.md), "Wired", has the rest.
 
 **Memory.** Two chains, each at the eye's output size. With the narrow `f16`

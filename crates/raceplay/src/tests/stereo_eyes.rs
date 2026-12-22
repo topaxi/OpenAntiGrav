@@ -152,7 +152,7 @@ fn glow_of_each_eye(pair: EyePair) -> Option<[Vec<u8>; 2]> {
             },
         ),
         (pair, oag_display::stereo::Layout::Anaglyph),
-        |_, _| {},
+        |_, _, _| {},
     );
     Some(Side::BOTH.map(|side| {
         let black = target(&device);

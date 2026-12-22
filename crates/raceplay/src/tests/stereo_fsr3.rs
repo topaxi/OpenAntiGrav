@@ -1,5 +1,5 @@
 //! FSR 3.1 over a stereo frame: each eye is reconstructed by a chain of its own, from its own
-//! depth, velocity, jitter and history (`Framebuffer::resolve_eye`, `docs/rendering/stereo.md`,
+//! depth, velocity, jitter and history (`Framebuffer::resolve_as_eye`, `docs/rendering/stereo.md`,
 //! "Wired").
 
 use super::scene_build::test_gpu;
@@ -9,7 +9,7 @@ use super::stereo_eyes::step;
 use super::*;
 use crate::stereo::{EyePair, Side};
 use oag_display::display::{Brightness, Fov, Gamma, MotionBlur, Reconstruction, Shadows};
-use oag_present::upscale::{Framebuffer, Presentation, Resolving, jitter_phases};
+use oag_present::upscale::{Framebuffer, Presentation, jitter_phases};
 
 /// The scene is drawn at half the presentation size, so the resolve magnifies.
 const RENDER: u32 = SIZE / 2;
@@ -110,16 +110,17 @@ impl Rig {
             (pair, oag_display::stereo::Layout::Anaglyph),
             |side, temporal, encoding| {
                 if resolved {
-                    framebuffer.resolve_eye(
-                        side == Side::Right,
-                        (encoding.gpu.device, encoding.gpu.queue),
-                        encoding.encoder,
-                        Resolving {
-                            rect: RECT,
-                            presentation: &presentation,
+                    framebuffer.resolve_as_eye(side == Side::Right, |framebuffer| {
+                        let _ = framebuffer.resolve_scene(
+                            encoding.gpu.device,
+                            encoding.gpu.queue,
+                            encoding.encoder,
+                            RECT,
+                            &presentation,
                             temporal,
-                        },
-                    );
+                            None,
+                        );
+                    });
                 }
             },
         );
