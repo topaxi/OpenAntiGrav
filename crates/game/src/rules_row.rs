@@ -163,6 +163,17 @@ mod tests {
     }
 
     #[test]
+    fn a_mixed_rooms_rules_give_2048_hds_target_steps_and_its_own_give_none() {
+        let offered =
+            |title| score_targets(title, oag_race::Mode::Eliminator, RuleSet::default(), &[]);
+        let guest = oag_2048::TITLE.cross_play.and_then(|half| half.rules);
+        let steps = offered(guest.expect("2048 races by HD's rules in a mixed room"));
+        assert_eq!(steps.first(), Some(&Choice::plain("200".to_owned())));
+        assert_eq!(steps.last(), Some(&Choice::plain("600".to_owned())));
+        assert!(offered(oag_2048::TITLE).is_empty(), "2048's own has no row");
+    }
+
+    #[test]
     fn a_network_race_says_the_target_an_untouched_row_races_on() {
         let row: Vec<_> = ["200", "220"].map(Choice::plain).to_vec();
         assert_eq!(score_pick(&row, None, None, true), Some(200));
