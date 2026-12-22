@@ -133,6 +133,16 @@ fn planar_reflection(world: vec3<f32>, n_lit: vec3<f32>) -> vec3<f32> {
     return select(stored, encode(clamp(target_in(texel), vec3<f32>(0.0), vec3<f32>(1.0))), linear_out > 0.5);
 }
 
+// 0.0 on a hull whose race draws no sun-occlusion tile (the row's last word, a 2048 Zone race),
+// 1.0 on every other draw.
+fn hull_sun_drawn() -> f32 {
+    let row = i32(uniforms.env_layer + 0.5) - 1;
+    if row < 0 || row >= 8 {
+        return 1.0;
+    }
+    return 1.0 - sh_probe_table[u32(row) * 10u + 9u].w;
+}
+
 // **Omega's hull ambient**, `(Ks + (K - Ks) * shadow) * max(0.01, SH9(n))`, from the craft's row of
 // `sh_probe_table` (`oag_raceplay::sh_probes`; `docs/ghidra/functions/ps4-omega-eu/hull-tone.md`,
 // "The program"): nine rgb coefficients, then `(K, Ks, 1, 0)`. `.w` of the result is 1 where the
@@ -666,7 +676,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         mask = baked.a * select(sun_mask, 1.0, colour_factor);
         var hull_shadow = 1.0;
         if receives_shadow != 2.0 {
-            hull_shadow = sun_occlusion(in.world);
+            hull_shadow = sun_occlusion(in.world) * hull_sun_drawn();
             mask = mask * hull_shadow;
         }
         let sun_diffuse = scene.light.sun * (ndl * mask);
@@ -1146,7 +1156,12 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         let mask = material_sample(MATERIAL_WAVE_MAP, vec2<f32>(uv2.x + row_tint.w * scene.time.x, uv2.y - shift),
         ).x;
         let blue = material_sample(MATERIAL_PAD_MASK, vec2<f32>(uv2.x + shift, uv2.y)).rgb;
-        picture = vec4<f32>(picture.rgb + mask * (blue - flash_c) + flash_c, picture.a);
+        // 2048's program squares each picture before the sum (`mesh::rcs::psp2::zone_lights`).
+        let squared = encode(decode(picture.rgb) + mask * mask * (decode(blue) - flash_c) + flash_c);
+        picture = vec4<f32>(
+            select(picture.rgb + mask * (blue - flash_c) + flash_c, squared, square_decode * linear_out > 0.5),
+            picture.a,
+        );
         cell_picture = picture.rgb;
     }
     // **A PSP hull's alpha-weighted extra pass** (`Program::ShineMask`, `oag_mesh::mesh::shine_pass`):
@@ -1199,6 +1214,11 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         picture = vec4<f32>(scrolled.rgb, 1.0);
         coverage = vec4<f32>(1.0);
         ribbon_view = clamp(4.0 * (dot(view_dir, n) - row_scale.w), 0.0, 1.0) * row_tint.rgb;
+    }
+    // 2048's light cells write `Bloom` as their alpha (3 on the disc), which its source-alpha blend
+    // multiplies them by (`mesh::rcs::psp2::zone_lights`). HD's lane is 0 and keeps the picture's.
+    if is_cell && row_scale.w > 0.0 {
+        coverage = vec4<f32>(row_scale.w);
     }
     if vita_water {
         // **2048's seas multiply the light by the uniform as it is** (`fc15` lit fragment `@22`
@@ -1777,10 +1797,18 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         // probe tint colours it - `@0x25`..`@0x47` of `zoneship01`'s `IBL` block
         // (`docs/ghidra/functions/ps3-hdfury-eu/zone-hull-light.md`, "The rim term").
         var hull_rim = 0.0;
+        var fresnel_base = 0.0;
         if uniforms.env_layer > 0.5 && probe_entry != 0u && rate_in(row_scale.y, 8u, 8u)
             && row_tint.y > 0.0 {
+            fresnel_base = row_tint.y;
+        }
+        // 2048's carries it in `tint.z` of the paint entry (mode 41).
+        if uniforms.env_layer > 0.5 && !emissive && program_in(row_scale.z, 41u, 41u) {
+            fresnel_base = row_tint.z;
+        }
+        if fresnel_base > 0.0 {
             let grazing = clamp(1.0 - dot(to_eye, normalize(n_hull)), 0.0, 1.0);
-            hull_rim = row_tint.y + (1.0 - row_tint.y) * pow(grazing, 5.0);
+            hull_rim = fresnel_base + (1.0 - fresnel_base) * pow(grazing, 5.0);
         }
 
         // **Scenery glass's reflection of the sky** (`slots` entry of rate 9, `mesh::rcs::window_glass`):

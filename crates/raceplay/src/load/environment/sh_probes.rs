@@ -54,6 +54,7 @@ pub(in crate::load) fn read_sh_probes(
                 reflect_k,
                 specular_k,
                 specular_power,
+                maps_drawn: true,
             },
         });
     }

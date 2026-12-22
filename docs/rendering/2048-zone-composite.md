@@ -36,7 +36,8 @@ native Zone family. The stray `k` names no file: all ten circuits ship `trackZon
 `LightProbes_AllocSlot` (`0x8102064c`) returns -1 and the craft draws without image-based light (confidence
 85, static). Ours loads no probes for a `trackZone` circuit, and the hull's white and the cyan side cells then
 come close to the original's. An HD Campaign Zone keeps its circuit's probes
-([2048-zone-frame.md](2048-zone-frame.md)).
+([2048-zone-frame.md](2048-zone-frame.md)). The hull's own terms, and the sun and reflection it goes without, are in
+[zone-hull.md](../ghidra/functions/vita-2048-eu-v104/zone-hull.md).
 
 The flame needs nothing of its own: the composite turns it pink, as in the original.
 

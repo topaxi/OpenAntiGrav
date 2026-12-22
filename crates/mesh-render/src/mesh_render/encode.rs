@@ -406,7 +406,13 @@ fn surface_row(surface: &Surface) -> Emissive {
             colour,
             scroll_rate,
             state_scale,
-        } => plain(colour, scroll_rate, state_scale),
+            alpha,
+        } => program(
+            colour,
+            scroll_rate,
+            state_scale,
+            [0.0, alpha.unwrap_or(0.0)],
+        ),
         Surface::Billboard {
             k,
             v_scale,
@@ -618,8 +624,12 @@ fn surface_row(surface: &Surface) -> Emissive {
             0.0,
             [PROGRAM_VITA_PHONG_SPEC_POW, 0.0],
         ),
-        Surface::VitaShipPaint { shiny, exponent } => program(
-            [if shiny { 1.0 } else { 0.0 }, exponent, 0.0],
+        Surface::VitaShipPaint {
+            shiny,
+            exponent,
+            rim,
+        } => program(
+            [if shiny { 1.0 } else { 0.0 }, exponent, rim],
             0.0,
             0.0,
             [PROGRAM_VITA_SHIP_PAINT, 0.0],

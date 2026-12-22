@@ -74,12 +74,14 @@ enum HullProgram {
     Matte,
     /// Neither: the program declares no specular uniform.
     Dull,
+    /// [`Self::Paint`], and the rim of the material's own `fresnelBase`.
+    Rimmed,
 }
 
 /// The program family of a hull material file
 /// (`docs/ghidra/functions/vita-2048-eu-v104/hull-colour.md`, "The HD-lineage hull").
 fn hull_program(file: &str) -> Option<HullProgram> {
-    const FAMILIES: [(&str, HullProgram); 9] = [
+    const FAMILIES: [(&str, HullProgram); 10] = [
         ("2048_ship_paint_shiny_final", HullProgram::CircuitPaint),
         ("2048_ship_paint_shiny", HullProgram::Paint),
         (
@@ -93,6 +95,8 @@ fn hull_program(file: &str) -> Option<HullProgram> {
         // Both compile `diffuse_vcol`'s own race programs, word for word.
         ("2048_ship_paint_matt", HullProgram::Dull),
         ("detonator_diffuse_vcol", HullProgram::Dull),
+        // `docs/ghidra/functions/vita-2048-eu-v104/zone-hull.md`, "The paint".
+        ("zoneship01", HullProgram::Rimmed),
     ];
     let stem = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
     FAMILIES
@@ -116,7 +120,7 @@ pub(super) fn vita_ship_paint_slots(
     if ps4 {
         return Vec::new();
     }
-    let mut slots: Vec<((bool, u32), u32)> = Vec::new();
+    let mut slots: Vec<((bool, u32, u32), u32)> = Vec::new();
     decoded
         .materials
         .iter()
@@ -127,23 +131,36 @@ pub(super) fn vita_ship_paint_slots(
             let Some(program) = hull_program(file) else {
                 return 0;
             };
-            let shiny = matches!(program, HullProgram::CircuitPaint | HullProgram::Paint);
+            let shiny = matches!(
+                program,
+                HullProgram::CircuitPaint | HullProgram::Paint | HullProgram::Rimmed
+            );
             let exponent = match program {
                 HullProgram::CircuitPaint | HullProgram::Dull => 0.0,
-                HullProgram::Paint | HullProgram::Matte => material
+                HullProgram::Paint | HullProgram::Matte | HullProgram::Rimmed => material
                     .param(oag_rcs::rcsmaterial::SPEC_EXPONENT)
                     .and_then(|v| v.first().copied())
                     .filter(|e| e.is_finite() && *e > 0.0)
                     .unwrap_or(0.0),
             };
-            let key = (shiny, exponent.to_bits());
+            let rim = (program == HullProgram::Rimmed)
+                .then(|| material.param(crate::mesh::rcs::cannon_bolt::FRESNEL_BASE))
+                .flatten()
+                .and_then(|v| v.first().copied())
+                .filter(|f| f.is_finite())
+                .unwrap_or(0.0);
+            let key = (shiny, exponent.to_bits(), rim.to_bits());
             if let Some((_, slot)) = slots.iter().find(|(k, _)| *k == key) {
                 return *slot;
             }
             if emissive.len() + 1 >= crate::mesh::rcs::EMISSIVE_LIMIT {
                 return 0;
             }
-            emissive.push(Described::of(Surface::VitaShipPaint { shiny, exponent }));
+            emissive.push(Described::of(Surface::VitaShipPaint {
+                shiny,
+                exponent,
+                rim,
+            }));
             let packed = u32::try_from(emissive.len()).unwrap_or(0)
                 << crate::mesh::slots::MATERIAL_SHIFT
                 | crate::mesh::slots::DEFAULT;
@@ -224,6 +241,7 @@ pub(super) fn vita_alpha_lane_slots(
     textures: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
 ) -> Vec<u32> {
     use psp2::material::Mode;
+    let zone_hull = (decoded.materials.iter()).any(|m| file_is(&m.name, "zoneship01"));
     // Per material file: whether its alpha test `kill`s on the diffuse alpha, and the sampler
     // whose alpha its blend programs output.
     let mut kills: std::collections::HashMap<&str, bool> = std::collections::HashMap::new();
@@ -249,6 +267,10 @@ pub(super) fn vita_alpha_lane_slots(
                         let file = textures(name)?;
                         // These read their sheet through coordinates they compute.
                         alpha::output_alpha_sampler(&file)
+                            .or_else(|| {
+                                (zone_hull && is_team_decal(name))
+                                    .then(|| alpha::output_alpha_sampler_with_caster(&file))?
+                            })
                             .or_else(|| {
                                 samples_own_alpha(name)
                                     .then(|| alpha::output_alpha_sampler_dependent(&file))?
@@ -346,6 +368,19 @@ pub(super) fn is_vita_unlit_emissive(material: &psp2::material::Material) -> boo
         || lower == "2048_ship_lights.rcsmaterial"
         || lower == "fc01_effects_vscroll_emissive_alpha_glow.rcsmaterial"
         || (lower.starts_with("videoscreen_") && lower.ends_with(".rcsmaterial"))
+}
+
+/// The Zone hull's team lettering, whose lit programs all output its picture's alpha beside the
+/// shadow map's caster. The ordinary HD-lineage hulls' emblems name the same file and keep the red
+/// lane (`docs/ghidra/functions/vita-2048-eu-v104/zone-hull.md`, "The lettering").
+fn is_team_decal(name: &str) -> bool {
+    file_is(name, "basicalpha")
+}
+
+/// Whether the material path `name` is the file `<stem>.rcsmaterial`.
+fn file_is(name: &str, stem: &str) -> bool {
+    let file = name.rsplit(['/', '\\']).next().unwrap_or(name);
+    (file.rsplit_once('.')).is_some_and(|(own, _)| own.eq_ignore_ascii_case(stem))
 }
 
 /// The families whose programs sample their sheet at coordinates they compute and cover by that

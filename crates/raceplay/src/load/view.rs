@@ -510,7 +510,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     // measured - see `crate::zoom`.
     let borrowed_zoom = options.boost_zoom.filter(|_| title.race.borrows_zoom_ring);
     report.append(&mut staging_report);
-    let probes = if geometry_name
+    let mut probes = if geometry_name
         .as_deref()
         .is_some_and(mesh::rcs::siblings::is_zone_model)
     {
@@ -521,6 +521,12 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     } else {
         environment::read_probes(&mut archives, &track, ps3_geometry.as_deref(), &mut report)
     };
+    if options.mode == oag_race::Mode::Zone
+        && title.race.zone_frame.is_some_and(|f| !f.hull_maps_drawn)
+        && let Some(sh) = probes.sh.as_mut()
+    {
+        sh.without_maps();
+    }
     let scene_lights = probes
         .hd
         .as_ref()

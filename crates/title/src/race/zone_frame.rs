@@ -47,6 +47,11 @@ pub struct ZoneFrame {
     /// probe gain every craft hull takes, its probe desaturated to the luma; `None` where
     /// the hull keeps its own tint.
     pub hull_probe_tint_scale: Option<f32>,
+    /// Whether a Zone race draws the two maps a probe-lit hull samples each frame, its
+    /// sun-occlusion tile and its reflection row. 2048 skips both passes there, so its hull
+    /// reads maps nothing has written: no sun, no specular lobe and no reflection
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/zone-hull.md`, "The two maps").
+    pub hull_maps_drawn: bool,
     /// Whether a Detonator race runs this table too, **except** `frame_contribution` and
     /// `adaption_boost`, which stay the circuit's there. HD's frame preparation has a mode
     /// arm for Detonator that writes the feedback, sizes, frame exponent and alpha

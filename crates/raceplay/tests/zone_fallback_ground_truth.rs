@@ -58,6 +58,14 @@ fn load(source: &Path, track: &str, mode: oag_race::Mode) -> race::Loaded {
     .expect("the race loads")
 }
 
+/// The last texel of the hull's probe row: `(diffuse, reflect, kind, maps undrawn)`.
+fn probe_words(loaded: &race::Loaded) -> [f32; 4] {
+    let row = (loaded.probes.sh.as_ref())
+        .expect("Vineta K ships probes")
+        .row([0.0; 3]);
+    *row.last_chunk().expect("a row")
+}
+
 /// A 2048 Zone race on one of HD's ported race circuits: HD's title-wide table, both texture sets
 /// as `.gxt`, the surface switched on, and zone 5 on stage 4 (`Flash`).
 #[test]
@@ -69,6 +77,10 @@ fn a_2048_zone_race_on_an_hd_circuit_draws_hds_zone_surface() {
         loaded.setup.zone_waves.is_none(),
         "HD's law has no pulse, so a ported circuit posts no wave cue"
     );
+    // The hull's reflection row and occlusion tile are not drawn in a Zone race
+    // (`docs/ghidra/functions/vita-2048-eu-v104/zone-hull.md`, "The two maps").
+    let [diffuse, reflect, kind, undrawn] = probe_words(&loaded);
+    assert_eq!((diffuse, reflect, kind, undrawn), (1.0, 0.0, 2.0, 1.0));
     let mut grade = loaded
         .zone_grade
         .expect("the title-wide table grades the circuit");
@@ -313,9 +325,13 @@ fn a_2048_zone_race_inherits_hds_frame_and_sweep_and_detonator_does_not() {
     assert_eq!(zone.wavefront().frames, 0, "the sweep starts at the commit");
     assert_eq!(zone.wavefront().previous, 1);
 
-    let mut detonator = load(&source, VINETA_K, oag_race::Mode::Detonator)
-        .zone_grade
-        .expect("HD/Fury's Detonator table");
+    let detonator = load(&source, VINETA_K, oag_race::Mode::Detonator);
+    assert_eq!(
+        probe_words(&detonator),
+        [1.0, 2.0, 2.0, 0.0],
+        "the hull's maps"
+    );
+    let mut detonator = detonator.zone_grade.expect("HD/Fury's Detonator table");
     assert_eq!(detonator.track_fog().authored, 0.0);
     detonator.follow_laps(2, 0, [0.0; 3]);
     assert_eq!(detonator.wavefront().frames, u32::MAX, "no sweep");

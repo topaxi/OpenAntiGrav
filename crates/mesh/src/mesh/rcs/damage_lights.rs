@@ -52,7 +52,7 @@ const TIME: u32 = 0x906b_67ba;
 /// `K`, chosen (see the module doc).
 pub(super) const DAMAGE_STATE: f32 = 6.0;
 /// The coordinate shift per unit of `K`, a literal of the microcode.
-const STATE_STEP: f32 = 0.09;
+pub(super) const STATE_STEP: f32 = 0.09;
 /// The mask's scroll rate in `u`, per second, a literal of the microcode.
 const SCROLL_RATE: f32 = 0.4;
 
@@ -117,6 +117,7 @@ pub(super) fn damage_lights(
             colour: [colour.value[0], colour.value[1], colour.value[2]],
             scroll_rate: SCROLL_RATE,
             state_scale: STATE_STEP * DAMAGE_STATE,
+            alpha: None,
         });
         let entry = looks;
         let index = table.iter().position(|seen| *seen == entry).or_else(|| {
