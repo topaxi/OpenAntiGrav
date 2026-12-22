@@ -22,7 +22,7 @@ fn wall_and_weapon_damage_each_take_a_counted_pad_back() {
     for _ in 0..4 {
         sim.meter_pad(0);
     }
-    let count = |sim: &crate::sim::RaceSim| sim.pad_meters[0].count;
+    let count = |sim: &crate::sim::RaceSim| sim.world.ships[0].pad_meter.count;
     let cool = |sim: &mut crate::sim::RaceSim| {
         for _ in 0..60 {
             sim.tick_pad_meters();
@@ -32,6 +32,7 @@ fn wall_and_weapon_damage_each_take_a_counted_pad_back() {
         weapons: true,
         damage: true,
         fixed: None,
+        recovery: oag_physics::Recovery::PULSE,
     };
     let wall = oag_physics::wall::WallResponse {
         contacts: 1,

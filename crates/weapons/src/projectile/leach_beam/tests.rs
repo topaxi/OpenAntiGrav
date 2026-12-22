@@ -28,6 +28,7 @@ fn rules() -> DamageRules {
         weapons: true,
         damage: true,
         fixed: None,
+        recovery: oag_physics::Recovery::PULSE,
     }
 }
 

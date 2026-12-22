@@ -228,6 +228,7 @@ impl CueTables for Cue {
             | Self::FlapLeft
             | Self::FlapRight
             | Self::SpeedupPadTeam
+            | Self::SpeedupPadProto
             | Self::ZoneWave
             | Self::ZonePulse
             | Self::ZoneGearUp => BankName::Ship,
@@ -297,6 +298,7 @@ impl CueTables for Cue {
             Self::PadRefused => "NGP_DenyWeapon",
             Self::CannonHeavy => "NGP_CannonHeavy",
             Self::SpeedupPadTeam => "SPEEDUPPAD_TEAM",
+            Self::SpeedupPadProto => "SPEEDUPPAD_PROTO",
             Self::ZoneWave => "ZONE_Wave",
             Self::ZonePulse => "ZONE_Pulse",
             Self::ZoneGearUp => "Ship_Gear_up_PirProto",
@@ -524,6 +526,7 @@ impl CueTables for Cue {
             // Posted to the manager with no emitter (`0x811b58cc`, `0x81263db8`), and for the
             // player's craft alone; the title's emitter table drops another craft's.
             Self::SpeedupPadTeam
+            | Self::SpeedupPadProto
             | Self::WeaponPadActivate
             | Self::WeaponPadOffensive
             | Self::WeaponPadDefensive => Placement::Unplaced,

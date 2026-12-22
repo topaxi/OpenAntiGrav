@@ -320,10 +320,11 @@ impl Race {
         {
             oag_physics::rail::apply(&mut ship.physics.body, rail.velocity, rail.position);
         }
+        let handling = ship.driven_handling();
         let evaluated = oag_physics::step(
             &mut ship.physics,
             controls,
-            &ship.handling,
+            &handling,
             &env,
             &*self.core.sim.collision,
             self.core.sim.dt,

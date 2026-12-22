@@ -126,9 +126,44 @@ if (game_state_0x1a == 0) {                    // DAT_8153fc5a, the race's Damag
 record's byte `+0xe8` through the session object at `0x818bbf88`: the race's **Damage** option.
 The disc's `<Misc>` shield is a pool where more is better (`Craft_AddShield` is what an absorb
 calls), so `regenerate_health="1.0"` on Auricom's prototype is **one shield point a second** with
-Damage on. The damage-off arm is a separate law (10 a second to a floor of 20 here, 4 a second on
-Pulse's measured figure); ours uses 4 a second on both titles, and 2048's 10 a second to a floor of
-20 is not wired.
+Damage on.
+
+## The damage-off recovery (confidence 80)
+
+The first arm above, disassembly `0x812cb5da` to `0x812cb604` (`vmov` of `10.0` and `20.0`, then
+`vmla.f32`): `shield = max(shield + 10 * dt, 20)`, handed to `Ship_SetShield`, which clamps it to the
+pool. A craft above 20 keeps climbing to the maximum; one below is raised to 20 in the same tick.
+Pulse's measured law has the same shape at 4 a second.
+
+Ours: `oag_title::craft_laws::CraftLaws::damage_off_recovery` reaches `oag_physics::DamageRules::recovery`
+(2026-12-22: 2048 and Omega `10`/`20`; Pulse, Pure and HD `4`/`20`). Which modes have damage off is
+unchanged: ours takes Time Trial and Speed Lap (Pulse's law). **Open:** 2048's per-mode default of the
+Damage byte (launch record `+0xe8`) is unread. Tests: `prototype_abilities::a_damage_off_craft_recovers_at_the_titles_rate_and_floor`
+and `prototype_laws_ground_truth` (both titles).
+
+## The engine amount (the Feisar prototype, confidence 85)
+
+`0x811cf69c`, inside the craft engine update. With handling `+0x46c > 0`:
+
+```c
+cooldown /* +0x5e4 */ = max(cooldown - dt, 0);
+half = trunc(cap /* +0x474 */ * 0.5);
+amount = stats->engine_amount /* +0x28 */ + (count /* +0x5e0 */ - half) * handling->step /* +0x470 */;
+```
+
+The amount then goes through the ordinary thrust law (air blend and `0.2`, the acceleration cap). The
+handling reader (`0x811ad9d6`) sets `+0x46c = speed_pad_increase_engine_amount_range * 0.001`, `+0x474`
+to `number_of_pads_for_engine_amount` and `+0x470 = 2 * (+0x46c) / cap`. Feisar's prototype authors 250
+over 10 pads, so the offset runs from `-0.25` at no pads through `0` at 5 to `+0.25` at 10, against a
+Venom engine amount of `0.382`. The count itself (who counts, what takes it back) is on
+[proto-hud.md](proto-hud.md), "What drives the meter".
+
+Ours: the count is `oag_gameplay::pad_meter::PadMeter` on the `Ship` (simulation state, hashed once it has
+moved), and `Ship::driven_handling` applies the offset at the player's and the field's physics steps. The
+AI planner still plans on the file's own amount. On 2048's Feisar prototype, Venom, full throttle from the
+grid on Altima, 2 s after GO: 45 units/s at no pads, 104 at 5, 138 at 10 (2026-12-22).
+
+The cue per counted pad is on [pad-sounds.md](pad-sounds.md), "The prototype's pad".
 
 Ours: `RaceSim::tick_regeneration`, clamped by `oag_physics::damage::add`, only with Damage on,
 only for a craft in `Racing`, not in Zone or Detonator. **Chosen, not measured:** the craft-state
@@ -168,6 +203,11 @@ accumulated vector, which is the same product. Tests: `slowdown::tests`,
 
 ## Omega
 
+- Damage-off recovery: **ported** (confidence 80). Omega 1.07's craft update `0x017b20a0` reads the byte
+  `0x02012732` and, with it clear, runs `0x017b20fc` to `0x017b2140`: `max(shield + 10 * dt, 20)`.
+- Engine amount: **ported** (confidence 80). Omega 1.07 `0x0134149f` to `0x01341509` is the same
+  expression (`[R12+0x28] +/- (count[R15+0x6a4] - trunc(cap * 0.5)) * [RAX+0x470]`, gated on `+0x46c`),
+  and `Feisar2048\4` authors the same `<SpeedPad>`.
 - `can_absorb`: **ported, structure checked, getter body unread.** `Craft_AbsorbHeldWeapon`
   (`0x0176bbe0`) calls a vtable slot `+0xe0` before its weapon switch and branches into the
   same "spend, do not pay" shape; Omega's slot was not decompiled (confidence 70).

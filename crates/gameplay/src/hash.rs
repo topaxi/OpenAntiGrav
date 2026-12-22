@@ -323,6 +323,7 @@ fn write_ship(hasher: &mut StateHasher, ship: &Ship) {
         handling,
         armament,
         gift_timer,
+        pad_meter,
         segment,
         pickup,
         driver,
@@ -353,6 +354,12 @@ fn write_ship(hasher: &mut StateHasher, ship: &Ship) {
     if *gift_timer != 0.0 {
         hasher.write_u8(GIFT_TIMER_TAG);
         hasher.write_f32(*gift_timer);
+    }
+    // Only a craft with a pad meter ever moves it, so only that one writes it.
+    if *pad_meter != crate::pad_meter::PadMeter::default() {
+        hasher.write_u8(PAD_METER_TAG);
+        hasher.write_u8(pad_meter.count);
+        hasher.write_f32(pad_meter.cooldown);
     }
     // `muzzle` is the same kind of thing: the hull's locator, loaded once and
     // constant through the race. Named for the same reason.
@@ -657,6 +664,8 @@ const QUAKE_ARMED_TAG: u8 = 0xB7;
 
 /// Marks a running gift timer in the state stream.
 const GIFT_TIMER_TAG: u8 = 0x6C;
+/// [`PadMeter`](crate::pad_meter::PadMeter), written only once it has moved.
+const PAD_METER_TAG: u8 = 0x6D;
 
 fn write_held(hasher: &mut StateHasher, held: &Held) {
     let Held {

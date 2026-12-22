@@ -68,7 +68,10 @@ Every reader tests the **firer's** `+0x4c0 > 0`.
   and `+0xe0`, both multiplied like the Cannon's by the firer's `weapon_damage_multiplier`
   (`+0x4c4`). Confidence 80.
 - **Absorb.** `Craft_AbsorbHeldWeapon` pays `+0xd4 * rounds / +0xd0`; for an ungifted craft
-  `+0xac * rounds / +0xa8`. Confidence 70.
+  `+0xac * rounds / +0xa8`. Confidence 70 for the
+  gifted arm, 80 for the ungifted one (the case re-read 2026-12-22: the float product and quotient,
+  no truncation of the result). Ours pays both on 2048 and Omega
+  (`oag_title::weapons::Weapons::cannon_absorb_by_magazine`); the other titles keep the whole figure.
 - **Presentation.** The firing sound is `NGP_CannonHeavy` instead of `NGP_Cannonfire` (wired),
   the ejected casing `WO_SUPER_CARTRIDGE` instead of `WO_SPENT_CARTRIDGE` (`0x811dda50`; not
   wired, ours ejects no casing), and the HUD draws the gift cluster below (wired).

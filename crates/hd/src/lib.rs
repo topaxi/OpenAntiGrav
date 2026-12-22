@@ -318,6 +318,7 @@ pub const TITLE: &Title = &Title {
             // Fitted to the firer's own lift on RPCS3 (`quake.md`, "The firer's own lift"), 3 runs.
             lead: oag_title::weapons::QuakeHit::RISE_LEAD,
         },
+        cannon_absorb_by_magazine: oag_title::pre_race::Sourced::chosen(false),
         // Read statically off HD's own `Ship_UpdatePickup_q` (`0x000e9160`), confidence 80:
         // `ps3-hdfury-eu/autopilot.md`, "Absorb cancels it here too".
         autopilot_absorb_cancels: oag_title::pre_race::Sourced::measured(true),

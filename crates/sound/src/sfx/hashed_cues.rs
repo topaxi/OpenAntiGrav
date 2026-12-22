@@ -67,11 +67,19 @@ impl Banks {
         if zone {
             self.forget(Cue::SpeedupPad);
             self.forget(Cue::SpeedupPadTeam);
+            if let Some(cue) = layer.proto {
+                let named = [(Cue::SpeedupPadProto, cue)];
+                self.load_named_in(archives, banks.ship_zone, tick, reading, &named);
+            }
             if let Some(cue) = layer.zone {
                 let named = [(Cue::SpeedupPad, cue)];
                 self.load_named_in(archives, banks.ship_zone, tick, reading, &named);
             }
             return;
+        }
+        if let Some(cue) = layer.proto {
+            let named = [(Cue::SpeedupPadProto, cue)];
+            self.load_named_in(archives, banks.ship, tick, reading, &named);
         }
         let Some(name) = team.and_then(|team| layer.cue_for(team)) else {
             self.report.push(format!(

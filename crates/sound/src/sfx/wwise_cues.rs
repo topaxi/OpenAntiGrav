@@ -130,13 +130,11 @@ impl Banks {
             media_dirs: cues.media_dirs,
         };
         let (mut played, mut player) = (0, 0);
-        // The gifted Cannon's shot is not in `Cue::ALL`: it loads where a row names it.
-        let heavy = cues
-            .cues
-            .iter()
-            .any(|(name, _)| *name == Cue::CannonHeavy.name())
-            .then_some(Cue::CannonHeavy);
-        let asked: Vec<Cue> = Cue::ALL.into_iter().chain(heavy).collect();
+        // The gifted Cannon's shot and the prototype's pad are not in `Cue::ALL` either.
+        let named = [Cue::CannonHeavy, Cue::SpeedupPadProto]
+            .into_iter()
+            .filter(|cue| cues.cues.iter().any(|(name, _)| *name == cue.name()));
+        let asked: Vec<Cue> = Cue::ALL.into_iter().chain(named).collect();
         for &cue in &asked {
             let Some(&(_, row)) = cues.cues.iter().find(|(name, _)| *name == cue.name()) else {
                 self.report

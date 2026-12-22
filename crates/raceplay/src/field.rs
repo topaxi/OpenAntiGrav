@@ -752,7 +752,7 @@ impl Race {
             let flies = (self.core.sim).steer_opponent(slot, was_racing && lane_slot.is_none());
             let ship = &mut self.core.sim.world.ships[slot];
             let route = ship.driver.branching.route;
-            let handling = ship.handling;
+            let handling = ship.driven_handling();
             let position = ship.physics.body.position;
             let mut rail = None;
             let flown = if flies {
