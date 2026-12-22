@@ -81,6 +81,7 @@ fn rejoin(n: usize) -> Rejoin {
         cert_hash: [9; 32],
         room: 0,
         team: String::new(),
+        livery: String::new(),
         name: format!("client {n}"),
         token: format!("token-{n}"),
         through: None,

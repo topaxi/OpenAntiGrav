@@ -525,6 +525,31 @@ mod hosting {
         }
     }
 
+    /// A game started again takes its seat's ship and skin from the record, and readies in the
+    /// room with both.
+    #[test]
+    fn a_rejoined_seat_is_readied_again_in_its_own_skin() {
+        let (mut online, mut server) = in_a_room();
+        online.take_seat(&crate::net_play::rejoin::Rejoin {
+            addr: "127.0.0.1:1".into(),
+            cert_hash: [0; 32],
+            room: 1,
+            team: "Feisar".into(),
+            livery: "livery3".into(),
+            name: "ada".into(),
+            token: "token".into(),
+            through: None,
+        });
+        joined(&mut online, &mut server, "", false);
+        online.send_pick(&held(), Default::default());
+        let said = sent(&mut server);
+        assert!(
+            matches!(&said[..], [Message::Ready { team, livery, .. }]
+                if team == "Feisar" && livery == "livery3"),
+            "{said:?}"
+        );
+    }
+
     #[test]
     fn a_ready_standing_for_a_circuit_this_install_lacks_is_taken_back_once() {
         let (mut online, mut server) = in_a_room();

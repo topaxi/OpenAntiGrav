@@ -350,6 +350,7 @@ impl NetPlay {
             cert_hash: args.cert_hash,
             room: 0,
             team: String::new(),
+            livery: String::new(),
             name: args.name.clone(),
             token: args.token.clone(),
             through: args.through.clone(),

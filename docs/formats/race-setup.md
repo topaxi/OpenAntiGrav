@@ -789,11 +789,12 @@ the picker's own included (2026-12-22). The livery folder travels beside the tea
 - **Titles with no skin picker** (2048, Pulse, Pure) send an empty value and draw as before.
 - **A saved network replay shows the default paint on every craft**: a replay's `[setup]` records
   no livery.
-- Omega takes HD's path: **checked, applies, not wired** (no Omega network race was run here).
-  2048 has no livery folder in a variant id: **checked, differs**.
+- A rejoined seat keeps its skin for the next race: the rejoin record carries it beside the team.
+- Omega takes HD's path: **ported** (its own ground truth below). 2048 has no livery folder in a
+  variant id: **checked, differs**.
 
-Proof: `net_skins_ground_truth` (`crates/game/tests/`) runs an HD LAN host and a joiner in two
-skins and compares every slot's hull texels on both machines.
+Proof: `net_skins_ground_truth` (`crates/game/tests/`) runs a LAN host and a joiner in two skins,
+on HD and on Omega, and compares every slot's hull texels on both machines.
 
 **What is read off the data, not the code** (the evaluator is not found): medal counts are golds over
 the grids whose `Campaign` matches (87 and 80 are those campaigns' cell counts), loyalty is the named

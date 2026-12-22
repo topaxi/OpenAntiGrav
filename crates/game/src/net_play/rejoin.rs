@@ -16,6 +16,8 @@ pub struct Rejoin {
     pub room: u32,
     /// The team asked for.
     pub team: String,
+    /// The livery folder picked for [`Self::team`], empty for the team's default paint.
+    pub livery: String,
     /// The name the seat is under.
     pub name: String,
     /// The seat token the server reseats this person on.

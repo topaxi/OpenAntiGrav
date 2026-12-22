@@ -105,9 +105,7 @@ impl Session {
                 .map_err(|e| warn!("online: no player key for the rejoined race: {e:#}"))
                 .ok();
         }
-        online.team.clone_from(&rejoin.team);
-        online.rejoined = true;
-        online.through.clone_from(&rejoin.through);
+        online.take_seat(&rejoin);
         online.step = Step::Dialing(
             Task::spawn("online-rejoin-connect", move || way.dial()),
             Handoff {
@@ -150,5 +148,16 @@ impl Online {
     /// Whether this is a rejoin: a race dialled from a record, with no lobby behind it.
     pub(super) fn rejoining(&self) -> bool {
         self.rejoined && self.lobby.is_none()
+    }
+}
+
+impl Online {
+    /// Takes up `rejoin`'s seat: its pick stands as this person's, so that a ready sent to
+    /// the room after the race says the same ship and skin.
+    pub(super) fn take_seat(&mut self, rejoin: &crate::net_play::rejoin::Rejoin) {
+        self.team.clone_from(&rejoin.team);
+        self.livery.clone_from(&rejoin.livery);
+        self.rejoined = true;
+        self.through.clone_from(&rejoin.through);
     }
 }

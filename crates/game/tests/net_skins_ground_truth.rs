@@ -1,6 +1,6 @@
-//! A network race wears every person's skin on every machine, on HD's disc: a LAN host and a
-//! joiner each say hello with their own skin, and each machine's loaded race paints slot 0 and
-//! slot 1 the same way (`docs/formats/race-setup.md`, "HD-era model unlocks").
+//! A network race wears every person's skin on every machine, on HD's disc and on Omega's: a
+//! LAN host and a joiner each say hello with their own skin, and each machine's loaded race paints
+//! slot 0 and slot 1 the same way (`docs/formats/race-setup.md`, "HD-era model unlocks").
 
 use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 use std::time::{Duration, Instant};
@@ -45,9 +45,13 @@ fn paint(options: &oag_raceplay::Options) -> Vec<Vec<u64>> {
 
 /// What each machine (the host, then the joiner) is told to paint and paints, from a lobby
 /// in which the two asked for `picks`.
-fn race_of(source: &str, mods: &Mods, picks: [Pick<'_>; 2]) -> [Vec<Vec<u64>>; 2] {
+fn race_of(
+    (title, source): (&oag_title::Title, &str),
+    mods: &Mods,
+    picks: [Pick<'_>; 2],
+) -> [Vec<Vec<u64>>; 2] {
     let params = RaceParams {
-        title: oag_hd::TITLE.name.to_string(),
+        title: title.name.to_string(),
         class: "VENOM".into(),
         mode: "single_race".into(),
         difficulty: "elite".into(),
@@ -68,7 +72,7 @@ fn race_of(source: &str, mods: &Mods, picks: [Pick<'_>; 2]) -> [Vec<Vec<u64>>; 2
         params,
         name: "ada".into(),
         track_label: String::new(),
-        platform: "PS3".into(),
+        platform: String::new(),
         build: oag_net::BUILD_VERSION.to_string(),
         port: 0,
         discovery_port: discovery,
@@ -122,6 +126,35 @@ fn alone(source: &str, team: &str, livery: Option<&str>) -> Vec<u64> {
     .remove(0)
 }
 
+/// Both machines of a race in `picks` paint each slot as a lone race of that slot's pick, a
+/// `refused` skin standing for the default paint.
+fn check(on: (&oag_title::Title, &str), picks: [Pick<'_>; 2], refused: &str) {
+    let source = on.1;
+    let mods = Mods::extras_only().expect("the built-in extras");
+    let [host, joiner] = race_of(on, &mods, picks);
+    assert!(
+        host.len() >= 2 && host == joiner,
+        "{picks:?}: the machines differ"
+    );
+    for (slot, pick) in picks.iter().enumerate() {
+        let livery = Some(pick.livery).filter(|livery| *livery != refused);
+        assert!(
+            host[slot] == alone(source, pick.team, livery),
+            "{picks:?}: slot {slot} does not wear its pick"
+        );
+        if livery.is_some() {
+            assert!(
+                host[slot] != alone(source, pick.team, None),
+                "{picks:?}: slot {slot} wears the default paint"
+            );
+        }
+    }
+}
+
+fn pick<'a>(team: &'a str, livery: &'a str) -> Pick<'a> {
+    Pick { team, livery }
+}
+
 #[test]
 #[ignore = "needs a disc image"]
 fn both_machines_paint_each_seat_in_the_skin_its_person_picked() {
@@ -129,8 +162,7 @@ fn both_machines_paint_each_seat_in_the_skin_its_person_picked() {
         return;
     };
     let source = image.display().to_string();
-    let mods = Mods::extras_only().expect("the built-in extras");
-    let pick = |team, livery| Pick { team, livery };
+    let on = (oag_hd::TITLE, source.as_str());
     // The same team in two skins, then two teams, one in its concept directory, then a skin
     // nobody's table lists for the team beside a real one.
     for picks in [
@@ -138,23 +170,21 @@ fn both_machines_paint_each_seat_in_the_skin_its_person_picked() {
         [pick("Feisar_c1", "livery4"), pick("Qirex", "livery2")],
         [pick("Qirex", "livery9"), pick("Feisar", "livery2")],
     ] {
-        let [host, joiner] = race_of(&source, &mods, picks);
-        assert!(
-            host.len() >= 2 && host == joiner,
-            "{picks:?}: the machines differ"
-        );
-        for (slot, pick) in picks.iter().enumerate() {
-            let livery = Some(pick.livery).filter(|livery| *livery != "livery9");
-            assert!(
-                host[slot] == alone(&source, pick.team, livery),
-                "{picks:?}: slot {slot} does not wear its pick"
-            );
-            if livery.is_some() {
-                assert!(
-                    host[slot] != alone(&source, pick.team, None),
-                    "{picks:?}: slot {slot} wears the default paint"
-                );
-            }
-        }
+        check(on, picks, "livery9");
     }
+}
+
+#[test]
+#[ignore = "needs the Omega extract"]
+fn both_machines_of_an_omega_race_paint_each_seat_in_its_persons_skin() {
+    let Some(path) = oag_testdata::exact("data/extracted/ps4") else {
+        return;
+    };
+    let source = path.display().to_string();
+    // Two skins of one team only: an Omega hull is about 90 MB of texels a livery.
+    check(
+        (oag_omega::TITLE, source.as_str()),
+        [pick("Feisar", "livery2"), pick("Feisar", "livery3")],
+        "",
+    );
 }
