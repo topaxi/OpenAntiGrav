@@ -109,7 +109,7 @@ fn a_sun_in_front_of_the_camera_places_rings_and_one_behind_it_places_none() {
     )
     .expect("dead ahead is visible");
     assert!(ahead.sun_pixel[0] > 239.0 && ahead.sun_pixel[0] < 241.0);
-    assert!((ahead.pixel_scale - 1.0).abs() < 1e-6);
+    assert!(ahead.pixel_scale == [1.0; 2]);
     let behind = Placement::new(
         [0.0, 0.0, 1.0],
         [1.0; 3],
@@ -272,6 +272,21 @@ fn a_squeezed_viewport_keeps_the_whole_pictures_rings() {
         .rings
         .map(|ring| (ring.centre, ring.half))
     };
+    let spacing = |width: f32, squeeze: f32| {
+        let viewport = [0.0, 0.0, width, 720.0];
+        let p = Placement::new(
+            sun.into(),
+            [1.0; 3],
+            view,
+            projection,
+            viewport,
+            squeeze,
+            Random::FLAGGED,
+        )
+        .expect("the sun is in view");
+        [p.pixel_scale[0] / width, p.pixel_scale[1] / 720.0]
+    };
+    assert_eq!(spacing(640.0, 0.5), spacing(1280.0, 1.0));
     assert_eq!(rings(640.0, 0.5), rings(1280.0, 1.0));
     assert_ne!(rings(640.0, 1.0), rings(1280.0, 1.0));
 }

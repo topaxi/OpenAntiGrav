@@ -58,6 +58,13 @@ pub fn viewport(rect: Rect) -> Rect {
     CURRENT.get().rect(rect)
 }
 
+/// The share of the layout's columns and rows the target has.
+#[must_use]
+pub fn share() -> (f32, f32) {
+    let fit = CURRENT.get();
+    (fit.x, fit.y)
+}
+
 /// The size of a target for a picture laid out in `width` by `height`, one pixel at least.
 #[must_use]
 pub fn size((width, height): (u32, u32)) -> (u32, u32) {

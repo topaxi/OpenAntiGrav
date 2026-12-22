@@ -749,7 +749,7 @@ impl FuryBackdrop {
             queue,
             encoder,
             &targets.field.write,
-            ((0.0, 0.0), size),
+            ((0.0, 0.0), size, oag_gpu::fit::share()),
             self.eyes.on_right(),
             None,
         );
@@ -806,7 +806,7 @@ impl FuryBackdrop {
             queue,
             encoder,
             &targets.field.write,
-            ((0.0, 0.0), size),
+            ((0.0, 0.0), size, oag_gpu::fit::share()),
             self.eyes.on_right(),
             None,
         );

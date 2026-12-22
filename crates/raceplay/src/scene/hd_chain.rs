@@ -191,6 +191,12 @@ impl BoostZoom {
     }
 }
 
+/// The share of a picture's columns and rows an eye squeezed by `squeeze` is drawn with: a packed
+/// output takes from one axis alone.
+fn squeezed_share(squeeze: f32) -> (f32, f32) {
+    (squeeze.min(1.0), squeeze.recip().min(1.0))
+}
+
 impl Scene {
     /// Has HD's chain take the next frame's own luminance as its adapted one, as its first
     /// frame does.
@@ -228,7 +234,7 @@ impl Scene {
                 queue,
                 encoder,
                 view,
-                (origin, size),
+                (origin, size, squeezed_share(self.squeeze.get())),
                 side == crate::stereo::Side::Right,
                 timestamps,
             ),
