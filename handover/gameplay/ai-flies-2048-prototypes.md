@@ -25,7 +25,7 @@ An improvement over the original, asked for on 2026-12-22.
 - Prototypes appear among the opponents **only where our own AI drives**, never with the original AI, and only
   in Racebox: a race whose event authors its grid keeps it.
 - **At most one prototype per race.**
-- **Racebox gets a toggle** that allows or forbids them. The row shows only where it has an effect (2048's
+- **Racebox gets a toggle**, `AI PROTOTYPES`, on by default, beside `AI DIFFICULTY`. The row shows only where it has an effect (2048's
   craft in the field, our AI chosen).
 
 ## Open
