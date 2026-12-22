@@ -36,6 +36,8 @@ pub(crate) struct LauncherStage {
     /// and the frame that shows the row lighting up should be on screen before
     /// it does.
     pub(crate) picked: Option<String>,
+    /// The source picked, while its picture grows to fill the screen: [`Self::picked`] after.
+    leaving: Option<String>,
     /// The cards' pictures, empty until read.
     sheet: Sheet,
     /// The read in flight.
@@ -84,6 +86,7 @@ impl LauncherStage {
             renderer,
             launcher,
             picked: None,
+            leaving: None,
             reloaded: None,
             sheet: Sheet::default(),
             art: None,
@@ -236,7 +239,14 @@ impl LauncherStage {
         if self.picked.is_some() {
             return;
         }
-        self.picked = self.launcher.update(input, back);
+        if self.leaving.is_some() {
+            if self.launcher.step_leaving() {
+                self.picked = self.leaving.take();
+            }
+            return;
+        }
+        let picked = self.launcher.update(input, back);
+        self.settle(picked);
     }
 
     /// Tells a prototype screen how far the window reaches beyond the grid.
@@ -248,10 +258,35 @@ impl LauncherStage {
 
     /// The same tick's pointer, on the same terms as [`Self::update`].
     pub(crate) fn pointer(&mut self, pointer: &oag_ui::pointer::Pointer) {
-        if self.picked.is_some() {
+        if self.picked.is_some() || self.leaving.is_some() {
             return;
         }
-        self.picked = self.launcher.pointer(pointer);
+        let picked = self.launcher.pointer(pointer);
+        self.settle(picked);
+    }
+
+    /// Boots `picked`, after its picture has filled the screen where a prototype does that.
+    fn settle(&mut self, picked: Option<String>) {
+        if picked.is_some() && self.launcher.leave() {
+            self.leaving = picked;
+        } else {
+            self.picked = picked;
+        }
+    }
+
+    /// The picked game's picture alone, over what `target` holds.
+    pub(crate) fn render_cover(
+        &mut self,
+        gpu: &Gpu,
+        encoder: &mut wgpu::CommandEncoder,
+        target: &wgpu::TextureView,
+        viewport: (f32, f32, f32, f32),
+        alpha: f32,
+    ) {
+        self.set_viewport(viewport);
+        let list = self.launcher.cover(&self.sheet, alpha);
+        self.renderer
+            .overlay(&gpu.device, &gpu.queue, encoder, target, &list, viewport);
     }
 
     /// Draws the chooser into `target`.

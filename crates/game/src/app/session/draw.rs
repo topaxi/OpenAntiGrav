@@ -898,6 +898,9 @@ impl Session {
         // this target already did, above - **except the menus**, which draw
         // here instead. See the block below.
         self.phases.mark(super::phases::Phase::Scene);
+        if let Some(cover) = &mut self.cover {
+            cover.render(&self.gpu, &mut encoder, self.framebuffer.output(), rect);
+        }
         // The average of a finished photo mode shot goes in under the HUD (`photo_hud`).
         self.photo_encode_average(&mut encoder);
         if let Stage::Race(stage) = self.stack.top_mut() {

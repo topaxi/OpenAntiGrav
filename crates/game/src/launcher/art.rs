@@ -12,6 +12,9 @@ use super::proto::{Proto, halftone_key, luma_key};
 /// sampling does not alias them.
 const ART_WIDTH: u32 = 800;
 
+/// The same for a prototype, whose picked picture fills the window.
+const FULL_WIDTH: u32 = 1600;
+
 /// The disc's raster size, a good deal over its size on screen.
 const DISC_PIXELS: u32 = 48;
 
@@ -49,10 +52,15 @@ pub fn load_with(
         };
         pictures.push((source.clone(), art.name.to_string()));
         let key = picture_key(source, art.name);
-        let picture = downscale(art.picture, ART_WIDTH);
+        let widest = if proto.is_some() {
+            FULL_WIDTH
+        } else {
+            ART_WIDTH
+        };
+        let picture = downscale(art.picture, widest);
         let logo = art.logo.map(|logo| downscale(logo, ART_WIDTH));
         if proto.is_some() {
-            let whole = with_logo(&picture, logo.as_ref());
+            let whole = downscale(with_logo(&picture, logo.as_ref()), ART_WIDTH);
             images.push(decoded(halftone_key(&key), halftone(&whole)));
             images.push(decoded(luma_key(&key), flat_mask(&whole)));
         }

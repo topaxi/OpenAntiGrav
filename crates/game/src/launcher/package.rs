@@ -332,6 +332,7 @@ impl Launcher {
 
     /// A source that would not boot: its row says so, and the chooser stays.
     pub fn mark_failed(&mut self, source: &str) {
+        self.stay();
         if let Some(at) = self.rows.iter().position(|r| r.source == source) {
             let row = &mut self.rows[at];
             row.state = match row.state {

@@ -3,7 +3,7 @@
 //! quarters. The stop the focus is at opens up to show its picture in full colour while the rest
 //! stay narrow two-ink slices, and the signal travels along the line to it.
 
-use oag_hud::sprite::{DecodedImage, Sheet};
+use oag_hud::sprite::{DecodedImage, Placed, Sheet};
 use oag_ui::frontend::{Align, Draw};
 
 use super::kit::{self, Ink, Rect, Rgba, SMALL, ease, mix, rgb, text_width};
@@ -32,6 +32,8 @@ const TRAVEL: f32 = 0.34;
 const FADE: f32 = 0.3;
 /// How long the screen takes to fade in once its art has been read.
 const APPEAR: f32 = 0.35;
+/// How long a picked game's picture takes to fill the screen.
+pub(super) const GROW: f32 = 0.45;
 
 /// A stop's outline: its height as a share of the tallest, how far its foot stands above the
 /// lowest, and its corners `[top left, top right, bottom right, bottom left]`: 1 a round one, as
@@ -217,6 +219,30 @@ pub(super) fn draw(view: &View, layout: &Layout, sheet: &Sheet) -> Vec<Draw> {
         INK,
         &view.hints,
     );
+    ink.out.extend(cover(view, sheet, 1.0));
+    ink.out
+}
+
+/// The picked game's picture, on its way from its card to the whole screen.
+pub(super) fn cover(view: &View, sheet: &Sheet, alpha: f32) -> Vec<Draw> {
+    let mut ink = Ink::new(sheet);
+    let stops = stops(view);
+    let (Some(seconds), Some(&from), Some(card)) = (
+        view.leaving,
+        stops.get(view.focus),
+        view.cards.get(view.focus),
+    ) else {
+        return ink.out;
+    };
+    let t = ease(seconds, GROW);
+    let to = view.visible();
+    let rect = std::array::from_fn(|i| mix(from[i], to[i], t));
+    let corners = corners(view.focus, from).map(|corner| corner * (1.0 - t));
+    if let Picture::Ready { key, logo } = &card.picture
+        && let Some(placed) = ink.sheet.get(key)
+    {
+        poster(&mut ink, (placed, logo), rect, corners, alpha);
+    }
     ink.out
 }
 
@@ -368,28 +394,7 @@ fn facade(ink: &mut Ink, picture: &Picture, i: usize, rect: Rect, focused: bool,
     };
     if let Some((placed, key, logo)) = picture {
         if focused {
-            if alpha >= 1.0 {
-                // Behind a picture with clear parts, and clear of its soft edge: under that it
-                // would show as a dark rim.
-                let back = [x + 1.0, y + 1.0, w - 2.0, h - 2.0];
-                ink.rounded(back, corners(i, rect), None, INK);
-            }
-            let uv = shapes::cover_uv(placed, rect);
-            ink.rounded(rect, corners(i, rect), Some(uv), faint([1.0; 4]));
-            if let Some(logo) = ink.sheet.get(logo) {
-                let wide = w * super::cards::LOGO_WIDTH;
-                let high = wide * logo.height as f32 / logo.width as f32;
-                ink.out.push(Draw::Sprite {
-                    rect: [
-                        x + w * super::cards::LOGO_LEFT,
-                        y + (h - high) / 2.0,
-                        wide,
-                        high,
-                    ],
-                    uv: kit::whole_uv(logo),
-                    color: faint([1.0; 4]),
-                });
-            }
+            poster(ink, (placed, logo), rect, corners(i, rect), alpha);
         } else if let Some(mask) = ink.sheet.get(&luma_key(key)) {
             let uv = shapes::cover_uv(mask, rect);
             ink.rounded(rect, corners(i, rect), Some(uv), faint(INK));
@@ -407,6 +412,39 @@ fn facade(ink: &mut Ink, picture: &Picture, i: usize, rect: Rect, focused: bool,
         ink.disc(centre, r, faint(disc));
         ink.ring(centre, r * 0.52, faint(hole));
         ink.disc(centre, r * 0.12, faint(hole));
+    }
+}
+
+/// A picture in full colour, its logo over it.
+fn poster(
+    ink: &mut Ink,
+    (placed, logo): (Placed, &str),
+    rect: Rect,
+    corners: [f32; 4],
+    alpha: f32,
+) {
+    let [x, y, w, h] = rect;
+    if alpha >= 1.0 {
+        // Behind a picture with clear parts, and clear of its soft edge: under that it
+        // would show as a dark rim.
+        let back = [x + 1.0, y + 1.0, w - 2.0, h - 2.0];
+        ink.rounded(back, corners, None, INK);
+    }
+    let uv = shapes::cover_uv(placed, rect);
+    ink.rounded(rect, corners, Some(uv), [1.0, 1.0, 1.0, alpha]);
+    if let Some(logo) = ink.sheet.get(logo) {
+        let wide = w * super::cards::LOGO_WIDTH;
+        let high = wide * logo.height as f32 / logo.width as f32;
+        ink.out.push(Draw::Sprite {
+            rect: [
+                x + w * super::cards::LOGO_LEFT,
+                y + (h - high) / 2.0,
+                wide,
+                high,
+            ],
+            uv: kit::whole_uv(logo),
+            color: [1.0, 1.0, 1.0, alpha],
+        });
     }
 }
 

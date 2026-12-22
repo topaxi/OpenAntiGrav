@@ -145,6 +145,8 @@ pub struct View {
     pub title_seconds: f32,
     /// Seconds since the first art landed, `None` until it has: the sheet is empty before.
     pub ready_seconds: Option<f32>,
+    /// Seconds since the focused game was picked: its picture grows to fill the screen.
+    pub leaving: Option<f32>,
     /// The add button holds the keys' cursor, so no card is focused.
     pub add_focused: bool,
     /// `OPENANTIGRAV`.
@@ -222,6 +224,8 @@ pub(super) struct Clock {
     pub(super) art_read: bool,
     /// When the art first landed.
     landed: Option<u64>,
+    /// When a game was picked.
+    left: Option<u64>,
     tick: u64,
     changed: u64,
     focus: usize,
@@ -309,6 +313,53 @@ impl Launcher {
         Some((proto, view, layout))
     }
 
+    /// Starts the picked game's picture growing, where the prototype does that and has one.
+    pub(crate) fn leave(&mut self) -> bool {
+        let list = self.card_list();
+        let ready = self.proto() == Some(Proto::B)
+            && list.get(self.focused_card()).is_some_and(|card| {
+                matches!(
+                    self.picture_of(card, self.shown_variant(card)),
+                    Picture::Ready { .. }
+                )
+            });
+        if let Some(cards) = self.cards.as_mut().filter(|_| ready) {
+            cards.clock.left = Some(cards.clock.tick);
+        }
+        ready
+    }
+
+    pub(crate) fn is_leaving(&self) -> bool {
+        self.cards
+            .as_ref()
+            .is_some_and(|cards| cards.clock.left.is_some())
+    }
+
+    /// One tick of it: whether the picture fills the screen.
+    pub(crate) fn step_leaving(&mut self) -> bool {
+        self.cards.as_mut().is_none_or(|cards| {
+            cards.clock.step();
+            cards
+                .clock
+                .left
+                .is_none_or(|tick| cards.clock.since(tick) >= b::GROW)
+        })
+    }
+
+    /// The chooser again: the game picked would not boot.
+    pub(super) fn stay(&mut self) {
+        if let Some(cards) = &mut self.cards {
+            cards.clock.left = None;
+        }
+    }
+
+    /// The picked game's picture where it is now, `alpha` of it.
+    pub(crate) fn cover(&self, sheet: &Sheet, alpha: f32) -> Vec<Draw> {
+        self.view()
+            .map(|view| b::cover(&view, sheet, alpha))
+            .unwrap_or_default()
+    }
+
     fn view(&self) -> Option<View> {
         let state = self.cards.as_ref()?;
         let list = self.card_list();
@@ -332,6 +383,7 @@ impl Launcher {
             title: state.clock.title.clone(),
             title_before: state.clock.title_before.clone(),
             title_seconds: state.clock.since(state.clock.title_changed),
+            leaving: state.clock.left.map(|tick| state.clock.since(tick)),
             ready_seconds: state.clock.landed.map(|tick| state.clock.since(tick)),
             add_focused: self.add_button_focused(),
             heading: "OPENANTIGRAV",
