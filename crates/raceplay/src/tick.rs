@@ -44,12 +44,18 @@ impl Race {
     pub fn tick(&mut self, inputs: &oag_gameplay::PlayerInputs) -> Evaluations {
         #[cfg(feature = "view")]
         let queued = self.core.sim.cues.len();
+        #[cfg(feature = "view")]
+        let was_finished = self.core.sim.finished();
         if let Some(xp) = self.core.sim.xp.as_mut() {
             xp.advance_window();
         }
         let evaluations = self.tick_body(inputs);
         #[cfg(feature = "view")]
         self.post_air_brake_cue(inputs);
+        #[cfg(feature = "view")]
+        if self.draws() {
+            self.view.raise_race_over(&mut self.core, was_finished);
+        }
         self.core.observe_xp();
         #[cfg(feature = "view")]
         crate::stage::stage!(self).note_cues(&self.core, queued);

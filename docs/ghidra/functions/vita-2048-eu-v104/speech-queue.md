@@ -37,7 +37,8 @@ groups 1.0). This port applies them, each sound in its bank record's own group
 ## What the port does
 
 `oag_sound::sfx`'s `speech_queue.rs`, on a title with a `StreamedSpeech` table (2048): countdown lines cut,
-Zone lines wait. The pickup and summary lines still start at once. Omega: not checkable, its speech is
+every other posted line (Zone, pickup, summary and
+race lines) waits, as the original's priority 1 does ([race-voices.md](race-voices.md), 2026-12-22). Omega: not checkable, its speech is
 Wwise and its queue unread.
 
 **Zone `ready` and `go` do not audibly overlap.** `ready`'s audio ends on `go`; the later voices in the

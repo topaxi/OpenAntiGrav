@@ -911,6 +911,18 @@ pub const STREAMED_SPEECH: &oag_title::StreamedSpeech = &oag_title::StreamedSpee
         // The race summary's verdict (`0x810cf5fe`).
         ("PASS_VOICE", "RACE_Pass"),
         ("ELITE_PASS_VOICE", "RACE_Elite_pass"),
+        // The race's own lines (`race-voices.md`). `RACE_Lap_2` to `_4` are in the bank and no
+        // string of the executable names them.
+        ("FINAL_LAP_VOICE", "RACE_Final_lap"),
+        ("RACE_COMPLETE_VOICE", "RACE_Race_complete"),
+        ("PLACE_1_VOICE", "RACE_1st_place"),
+        ("PLACE_2_VOICE", "RACE_2nd_place"),
+        ("PLACE_3_VOICE", "RACE_3rd_place"),
+        ("PLACE_4_VOICE", "RACE_4th_place"),
+        ("PLACE_5_VOICE", "RACE_5th_place"),
+        ("PLACE_6_VOICE", "RACE_6th_place"),
+        ("PLACE_7_VOICE", "RACE_7th_place"),
+        ("PLACE_8_VOICE", "RACE_8th_place"),
     ],
     voices: &[
         ("Feisar2048", 1),

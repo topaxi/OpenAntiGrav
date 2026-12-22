@@ -34,9 +34,9 @@ fn playing(queue: &Queue, mixer: &Mixer) -> usize {
 #[test]
 fn a_zone_line_waits_for_the_playing_one() {
     let (mut queue, mut mixer) = (Queue::default(), Mixer::new(RATE));
-    queue.post(&mut mixer, line(60), Bus::Speech, ZONE_LINE, TTL);
+    queue.post(&mut mixer, line(60), Bus::Speech, WAITS, TTL);
     let first = queue.playing.clone();
-    queue.post(&mut mixer, line(60), Bus::Speech, ZONE_LINE, TTL);
+    queue.post(&mut mixer, line(60), Bus::Speech, WAITS, TTL);
     assert_eq!(
         queue.playing, first,
         "the second line started over the first"
@@ -64,7 +64,7 @@ fn a_countdown_line_cuts_the_playing_one() {
 #[test]
 fn a_line_that_outlives_its_wait_is_dropped() {
     let (mut queue, mut mixer) = (Queue::default(), Mixer::new(RATE));
-    queue.post(&mut mixer, line(200), Bus::Speech, ZONE_LINE, TTL);
+    queue.post(&mut mixer, line(200), Bus::Speech, WAITS, TTL);
     queue.post(&mut mixer, line(10), Bus::Speech, 0, TTL);
     run(&mut queue, &mut mixer, 210);
     assert_eq!(
@@ -111,4 +111,49 @@ fn the_race_frame_posts_the_countdown_through_the_queue() {
     };
     let cut = sounding(Some(TTL));
     assert_eq!(sounding(None), cut + 1, "ready was not stopped by go");
+}
+
+/// The pickup, verdict and race lines wait their turn: posted through the frame, the second
+/// does not start over the first. Without a queue on the banks both sound.
+#[test]
+fn the_race_frame_holds_an_announcer_line_behind_the_playing_one() {
+    use std::sync::Arc;
+
+    use crate::sfx::gearbox::tests::pause::frame;
+    use crate::sfx::{Banks, Cue, Loaded};
+    use crate::tests::psp_boot_fixture;
+    use oag_gameplay::cue::{CueEvent, PickupVoice, RaceVoice};
+
+    let lines = [
+        Cue::PickupVoice(PickupVoice::Turbo),
+        Cue::RaceVoice(RaceVoice::FinalLap),
+        Cue::PassVoice,
+    ];
+    let sounding = |queue: Option<[u16; 2]>| {
+        let long = Arc::new(Sound::new(vec![1000; 44_100 * 3], 1, 44_100).expect("a sound"));
+        let banks = Banks {
+            sounds: lines
+                .map(|cue| {
+                    let loaded = Loaded {
+                        waveforms: vec![(Arc::clone(&long), false)],
+                        limits: Default::default(),
+                    };
+                    (cue, loaded)
+                })
+                .into_iter()
+                .collect(),
+            speech_queue: queue,
+            ..Default::default()
+        };
+        let (mut audio, ..) = psp_boot_fixture();
+        for posted in lines {
+            let mut frame = frame(&banks, 0.0, 0.0);
+            frame.cues = vec![CueEvent::new(posted, 0)];
+            audio.race_tick(frame);
+            audio.tick();
+        }
+        audio.output().with_mixer(|mixer| mixer.active_voices())
+    };
+    let queued = sounding(Some(TTL));
+    assert_eq!(sounding(None), queued + 2, "a line started over another");
 }
