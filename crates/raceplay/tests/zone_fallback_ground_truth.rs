@@ -367,6 +367,13 @@ fn a_2048_zone_family_race_on_an_hd_circuit_takes_the_hd_composite() {
         // The frame asks this to choose the stage colours' domain: linear light here.
         assert!(!hd.scene_holds_display_values(), "{mode:?}");
     }
+    for mode in [oag_race::Mode::Zone, oag_race::Mode::ZoneBattle] {
+        let grade = load(&source, VINETA_K, mode).zone_grade.expect("a grade");
+        let zone = grade.zone_uniform();
+        // Half the stage ambient and no sun on a chunk on its Zone program.
+        assert_eq!(zone.shape[3], 1.0, "{mode:?}");
+        assert_eq!(zone.surface_light_cut, [0.5, 1.0, 0.0, 0.0], "{mode:?}");
+    }
     let native = composite(ALTIMA, oag_race::Mode::Zone);
     assert!(matches!(native.program, ZoneProgram::Native { .. }));
     assert!(native.scene_holds_display_values());

@@ -591,6 +591,58 @@ fn the_stage_light_pipeline_draws_what_the_zone_branches_draw() {
     }
 }
 
+/// **2048's HD-lineage Zone light**
+/// (`docs/ghidra/functions/vita-2048-eu-v104/zone-surface-light.md`): half the stage ambient, no
+/// sun and no sun highlight on a chunk on its Zone program; a plain chunk keeps the whole rig.
+#[test]
+fn a_zone_surface_takes_the_titles_share_of_ambient_and_sun() {
+    let Some(adapter) = oag_gpu::test_adapter::request(&wgpu::Instance::default()) else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (device, queue) =
+        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
+            .expect("requesting the device");
+    let art = stage_art(&texture(
+        "grey stage",
+        [ZONE_TEXEL, ZONE_TEXEL, ZONE_TEXEL, 255],
+    ));
+    const SUN: f32 = 0.3;
+    let rig = |specular| {
+        mesh_render::Light::authored(
+            [0.0, 0.0, 1.0],
+            [SUN; 3],
+            [AMBIENT; 3],
+            [1.0; 3],
+            [1.0; 3],
+            specular,
+        )
+        .with_output_scale(OUTPUT_SCALE)
+    };
+    let mut whole = scene(&[]);
+    whole.fog.enabled = 0.0;
+    whole.light = rig(0.0);
+    let mut shared = whole;
+    shared.zone.surface_light_cut = [0.5, 1.0, 0.0, 0.0];
+    let mut highlit = shared;
+    highlit.light = rig(1.0);
+    let chunk = model([200, 200, 200, 255], slots::DEFAULT);
+    let plain = model([255, 255, 255, 255], slots::DEFAULT | slots::ZONE_PLAIN);
+    for stage_light in [false, true] {
+        let shot = |quad: &Model, scene| {
+            draw_built(&device, &queue, quad, &art, scene, None, true, stage_light)
+        };
+        let pixel = shot(&chunk, whole);
+        let want = srgb_encode(OUTPUT_SCALE * surface() * (AMBIENT + SUN));
+        assert_near(pixel[0], want, "the whole rig", pixel);
+        let pixel = shot(&chunk, shared);
+        let want = srgb_encode(OUTPUT_SCALE * surface() * AMBIENT * 0.5);
+        assert_near(pixel[0], want, "half the ambient, no sun", pixel);
+        assert_eq!(shot(&chunk, highlit), pixel, "no sun highlight");
+        assert_eq!(shot(&plain, shared), shot(&plain, whole), "a plain chunk");
+    }
+}
+
 /// The centre texel of the quad drawn into HD's race target, with a craft's coverage map of
 /// `coverage` everywhere when one is given.
 fn draw(

@@ -328,6 +328,8 @@ pub const ZONE_TRANSITION: &oag_title::ZoneTransition = &oag_title::ZoneTransiti
 /// boost and `0.5` sizes (confidence 92). `docs/ghidra/functions/ps3-hdfury-eu/zone-frame.md`.
 pub const ZONE_FRAME: &oag_title::ZoneFrame = &oag_title::ZoneFrame {
     lit_by_stage_alone: true,
+    surface_ambient_scale: 1.0,
+    surface_sun_scale: 1.0,
     frame_contribution: 0.5,
     frame_exponent: 0.1,
     alpha_contribution: 1.0,

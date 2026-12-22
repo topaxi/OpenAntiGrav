@@ -224,6 +224,8 @@ pub struct ZoneGrade {
     /// Every chunk of the frame is lit by the stage's ambient and sun alone. See
     /// [`Self::with_stage_light`].
     stage_lit: bool,
+    /// The ambient and sun scales [`Self::with_stage_light`] took.
+    surface_scales: [f32; 2],
     /// The scale on `Track.Base Colour Highlight` that makes every craft hull's probe gain.
     /// See [`Self::with_hull_probe_tint`].
     hull_probe_tint_scale: Option<f32>,
@@ -268,6 +270,7 @@ impl ZoneGrade {
             lap_stages: false,
             arena: false,
             stage_lit: false,
+            surface_scales: [1.0; 2],
             glow_window_near: 0.0,
             glow_vis_srgb: false,
             track_fog: false,
@@ -335,12 +338,14 @@ impl ZoneGrade {
             })
     }
 
-    /// Whether the title's Zone frame lights every chunk by the stage's ambient and sun
-    /// alone, with no lightmap or baked vertex light
-    /// ([`oag_title::ZoneFrame::lit_by_stage_alone`]).
+    /// The title's Zone frame lights every chunk by the stage's ambient and sun alone, with no
+    /// lightmap or baked vertex light ([`oag_title::ZoneFrame::lit_by_stage_alone`]), by these
+    /// scales of the two ([`oag_title::ZoneFrame::surface_ambient_scale`],
+    /// [`oag_title::ZoneFrame::surface_sun_scale`]); `None` where it does not.
     #[must_use]
-    pub fn with_stage_light(mut self, stage_lit: bool) -> Self {
-        self.stage_lit = stage_lit;
+    pub fn with_stage_light(mut self, scales: Option<[f32; 2]>) -> Self {
+        self.stage_lit = scales.is_some();
+        self.surface_scales = scales.unwrap_or([1.0; 2]);
         self
     }
 
@@ -1181,6 +1186,12 @@ impl ZoneGrade {
                 if self.stage_lit { 1.0 } else { 0.0 },
             ],
             aniso,
+            surface_light_cut: [
+                1.0 - self.surface_scales[0],
+                1.0 - self.surface_scales[1],
+                0.0,
+                0.0,
+            ],
             ..off
         }
     }
