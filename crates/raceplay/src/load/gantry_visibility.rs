@@ -231,15 +231,20 @@ pub(super) fn build(
         Vec::new()
     };
     let served: Vec<u32> = adverts.iter().map(|card| card.slot).collect();
-    if matches!(mode, Mode::Zone | Mode::ZoneBattle) && gantry_card.is_some() && served.contains(&8)
+    // The modes on the Zone grade. HD's `billboard8` chunk is authored to keep its own
+    // program there; 2048's container carries no such flag, so the quad is named here
+    // (`docs/rendering/start-gantry.md`, "The board's quad under the Zone grade").
+    if matches!(mode, Mode::Zone | Mode::ZoneBattle | Mode::Detonator)
+        && gantry_card.is_some()
+        && served.contains(&8)
     {
         let (exempted, skipped) =
             oag_render::gantry::exempt_served_placeholders_from_zone(track_model, &[8]);
         if exempted + skipped > 0 {
             report.push(format!(
                 "{mode:?} race: the Zone grade is switched off for {exempted} vertice(s) of the slot 8 \
-                 card's quad so the board shows (chosen, not measured: the original's Zone variant \
-                 of that material samples no albedo, yet its Zone races show the board){}",
+                 card's quad so the board shows (HD authors that chunk to keep its own program; a \
+                 title whose container has no such flag inherits it){}",
                 if skipped > 0 {
                     format!("; {skipped} vertice(s) kept the grade (a glow entry already named, or the table full)")
                 } else {

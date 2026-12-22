@@ -180,8 +180,8 @@ pub fn flip_served_placeholder_v(model: &mut Model, served: &[u32]) -> usize {
 }
 
 /// Switches the Zone grade off for the vertices of every placeholder draw whose
-/// slot is in `served`, so a Zone race shows the card on the quad instead of
-/// the stage's own surface: how many vertices were switched off, and how many
+/// slot is in `served`, so a race on that grade (Zone, Zone Battle, Detonator)
+/// shows the card on the quad instead of the stage's own surface: how many vertices were switched off, and how many
 /// were left alone.
 ///
 /// Rides a glow-table entry of [`ZoneRole::Exempt`](oag_mesh::mesh::material::ZoneRole::Exempt), named
@@ -190,7 +190,7 @@ pub fn flip_served_placeholder_v(model: &mut Model, served: &[u32]) -> usize {
 /// once the table is full: the caller reports them, since a quad still graded
 /// reads as a card that did not draw.
 ///
-/// **Chosen, not measured**: see `oag_mesh_render::mesh_render::encode::ZONE_EXEMPT_RATE`.
+/// Which quads need it: see `oag_mesh_render::mesh_render::encode::ZONE_EXEMPT_RATE`.
 pub fn exempt_served_placeholders_from_zone(model: &mut Model, served: &[u32]) -> (usize, usize) {
     use oag_mesh::mesh::material::{Material, Surface, ZoneRole};
     use oag_mesh::mesh::{rcs::EMISSIVE_LIMIT, slots};
