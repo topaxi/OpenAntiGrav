@@ -94,24 +94,17 @@ impl TrackShine {
 }
 
 impl Scene {
-    /// The slots whose shine pass this view draws - the same craft the hull itself is drawn
-    /// for, frustum included ([`Scene::hull_seen`]), so a craft behind the camera costs its
-    /// pass neither a map nor a draw.
-    fn shines<'a: 'f, 'f>(
-        &'a self,
-        race: &'a Race,
-        frustum: Option<&'f Frustum>,
-    ) -> impl Iterator<Item = (usize, &'a Drawable)> + 'f {
+    /// The slots whose hull has a shine pass to draw. A caller takes those its cameras see
+    /// ([`Scene::hull_seen`]), so a craft behind the camera costs its pass neither a map nor a
+    /// draw.
+    fn shines<'a>(&'a self, race: &'a Race) -> impl Iterator<Item = (usize, &'a Drawable)> {
         let drawn = usize::from(race.core.sim.ship_count());
         self.shine
             .iter()
             .enumerate()
             .take(drawn)
             .filter_map(move |(slot, shine)| {
-                if !race.core.sim.ship_active(slot)
-                    || self.hull_skipped(race, slot)
-                    || !self.hull_seen(race, slot, frustum)
-                {
+                if !race.core.sim.ship_active(slot) || self.hull_skipped(race, slot) {
                     return None;
                 }
                 Some((slot, shine.as_ref()?))
@@ -127,7 +120,8 @@ impl Scene {
     /// ([`Scene::does_frame_work`]) and a later view draws what it left in the vertex
     /// buffers. That first view maps every craft, not only those it sees: a later view's
     /// write is copied into its log and again into the queue, which costs a split more than
-    /// mapping a craft no view shows. A race of one view maps what it draws. The pose uniform
+    /// mapping a craft no view shows. A race of one view maps what it draws, a 3D
+    /// frame what either eye does. The pose uniform
     /// carries the view-projection and stays per view.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn write_shine(
@@ -174,7 +168,10 @@ impl Scene {
         // The flaps the hull's base draw swings: a craft's own, whoever flies it (`deflect_airbrakes`
         // runs for every craft whose flaps are out, the grid's included, and once more to fold a flap
         // back), so a rival's pass follows its own hull.
-        for (slot, shine) in self.shines(race, cull.frustum) {
+        for (slot, shine) in self.shines(race) {
+            if !self.hull_seen(race, slot, cull.frustum) {
+                continue;
+            }
             shine.write(
                 queue,
                 view_projection,
@@ -183,10 +180,11 @@ impl Scene {
             );
         }
         if self.does_frame_work() {
-            let mapped = cull
-                .frustum
-                .filter(|_| self.layer.get() == super::viewports::Layer::Whole);
-            for (slot, shine) in self.shines(race, mapped) {
+            let onlookers = self.onlookers(cull.frustum);
+            for (slot, shine) in self.shines(race) {
+                if !onlookers.any(|frustum| self.hull_seen(race, slot, frustum)) {
+                    continue;
+                }
                 let ship = race.view.ship_model_matrix_of(&race.core, slot);
                 let flaps = race.airbrake_flaps_of(slot);
                 let colour = race.ship_shine_colour(slot, self.anim_clock.get());

@@ -19,6 +19,50 @@ use super::*;
 /// that is a hull's length outside the picture.
 const MARGIN: f32 = 1.5;
 
+/// The cameras a frame's shared work is drawn for: the view doing it and, in a 3D frame, the
+/// second eye, which reads what the first drew. A craft either camera sees gets its maps.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Onlookers {
+    /// `None` sees everything.
+    first: Option<Frustum>,
+    second: Option<Frustum>,
+}
+
+impl Onlookers {
+    /// Whether `seen` holds for one of the cameras.
+    pub(super) fn any(&self, seen: impl Fn(Option<&Frustum>) -> bool) -> bool {
+        seen(self.first.as_ref())
+            || self
+                .second
+                .as_ref()
+                .is_some_and(|frustum| seen(Some(frustum)))
+    }
+}
+
+impl Scene {
+    /// Who looks at the shared work of the frame whose view culls by `frustum`. A split's later
+    /// views have cameras of their own, so its work is drawn for everything.
+    pub(super) fn onlookers(&self, frustum: Option<&Frustum>) -> Onlookers {
+        match frustum.filter(|_| self.layer.get() == viewports::Layer::Whole) {
+            Some(first) => Onlookers {
+                first: Some(*first),
+                second: self.second_eye_frustum.get(),
+            },
+            None => Onlookers::default(),
+        }
+    }
+
+    /// Whether the view being drawn is a 3D frame's first eye, which works for both.
+    pub(super) fn is_first_eye(&self) -> bool {
+        self.stereo_eye.get() == Some(crate::stereo::Side::Left)
+    }
+
+    /// Whether the view being drawn is a 3D frame's second eye.
+    pub(super) fn is_second_eye(&self) -> bool {
+        self.stereo_eye.get() == Some(crate::stereo::Side::Right)
+    }
+}
+
 /// Whether craft `slot`'s hull can be seen: always with no frustum or while it shows its wreck,
 /// and a slot with no hull (`bound` of `None`) counts as seen.
 pub(super) fn hull_seen(

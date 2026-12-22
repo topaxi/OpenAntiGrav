@@ -51,7 +51,7 @@ fn track() -> Model {
     track
 }
 
-fn card(slot: u32) -> Card {
+pub(super) fn card(slot: u32) -> Card {
     Card {
         slot,
         model: triangle(),

@@ -319,7 +319,8 @@ pub(super) struct FramePlan {
     pub(super) before: Steps,
     pub(super) views: Vec<Steps>,
     pub(super) after: Steps,
-    /// In a stereo plan, the targets `before` writes and both eyes read (a mod's portal view).
+    /// In a stereo plan, the targets drawn once and read by both eyes: what `before` writes (a
+    /// mod's portal view) and what the first eye draws for the frame (the maps and cards).
     pub(super) shared: Vec<TargetId>,
     /// In a stereo plan, the targets both eyes write and read through one allocation, in order:
     /// each eye rewrites it before it reads it, so neither reads the other's (ADR-0129

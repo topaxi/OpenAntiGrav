@@ -248,6 +248,9 @@ pub(super) struct Bound {
     last: Cell<Option<u64>>,
     /// Pictures uploaded, for the tests.
     uploads: Cell<usize>,
+    /// Cells written, all pictures together.
+    #[cfg(test)]
+    cells_written: Cell<usize>,
 }
 
 impl std::fmt::Debug for Bound {
@@ -259,6 +262,27 @@ impl std::fmt::Debug for Bound {
 }
 
 impl Screens {
+    /// Screens playing `video`, one cell of a 3 by 4 atlas for each of the track's `slots`.
+    #[cfg(test)]
+    pub(super) fn playing(video: Box<dyn ScreenVideo>, slots: std::ops::Range<usize>) -> Self {
+        let atlas = VideoScreens {
+            movie: "movie",
+            zone_movie: "movie",
+            columns: 3,
+            rows: 4,
+            zone_circuit_dirs: &[],
+        };
+        Self {
+            atlas,
+            slots: slots.map(|slot| (slot, (0, slot as u32))).collect(),
+            billboards: Vec::new(),
+            size: (atlas.columns * 4, atlas.rows * 4),
+            rate: (30, 1),
+            quality: AdvertCards::On,
+            source: Source::Live(video),
+        }
+    }
+
     /// Whether no stub is left to show the movie on.
     pub(super) fn is_empty(&self) -> bool {
         self.slots.is_empty()
@@ -327,9 +351,11 @@ impl Screens {
             video,
             last: Cell::new(None),
             uploads: Cell::new(0),
+            #[cfg(test)]
+            cells_written: Cell::new(0),
         };
         if let Some(frame) = still {
-            bound.write(queue, &frame, None);
+            bound.write(queue, &frame, None, None);
         }
         bound
     }
@@ -338,9 +364,16 @@ impl Screens {
 impl Bound {
     /// Uploads the picture the movie has reached at `seconds` on the scenery clock: every
     /// cell, or with `seen` only those a track draw surviving the view's culling shows (the
-    /// cards' own gate, [`crate::adverts::render`]). A cell left out keeps its last picture
+    /// cards' own gate, [`crate::adverts::render`]) or `second`, a 3D frame's other eye, may:
+    /// a movie frame is handed out once, so the first eye uploads it for both. A cell left out keeps its last picture
     /// until the next movie frame after it is shown again.
-    pub(super) fn upload(&self, queue: &wgpu::Queue, seconds: f32, seen: Option<Seen<'_>>) {
+    pub(super) fn upload(
+        &self,
+        queue: &wgpu::Queue,
+        seconds: f32,
+        seen: Option<Seen<'_>>,
+        second: Option<Seen<'_>>,
+    ) {
         let Some(video) = &self.video else {
             return;
         };
@@ -354,19 +387,28 @@ impl Bound {
             return;
         }
         if let Some(frame) = video.frame(position) {
-            self.write(queue, &frame, seen);
+            self.write(queue, &frame, seen, second);
         }
         if let Some(why) = video.take_error() {
             log::warn!("the track screens stop on their last picture: {why}");
         }
     }
 
-    fn write(&self, queue: &wgpu::Queue, frame: &ScreenFrame, seen: Option<Seen<'_>>) {
+    fn write(
+        &self,
+        queue: &wgpu::Queue,
+        frame: &ScreenFrame,
+        seen: Option<Seen<'_>>,
+        second: Option<Seen<'_>>,
+    ) {
         let stride = frame.width * 4;
         for (((column, row), texture), draws) in self.cells.iter().zip(&self.draws) {
-            if seen.is_some_and(|seen| !seen.shows(draws)) {
+            let shown = |seen: Seen<'_>| seen.shows(draws);
+            if !seen.is_none_or(shown) && !second.is_some_and(shown) {
                 continue;
             }
+            #[cfg(test)]
+            self.cells_written.set(self.cells_written.get() + 1);
             let offset = cell_offset((*column, *row), self.cell, stride);
             queue.write_texture(
                 texture.as_image_copy(),
@@ -380,6 +422,11 @@ impl Bound {
             );
         }
         self.uploads.set(self.uploads.get() + 1);
+    }
+
+    #[cfg(test)]
+    pub(super) fn cells_written(&self) -> usize {
+        self.cells_written.get()
     }
 
     /// How many pictures have been uploaded.

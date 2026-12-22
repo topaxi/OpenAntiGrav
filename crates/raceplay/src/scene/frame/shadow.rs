@@ -15,6 +15,7 @@ use oag_title::shadow::HullShade;
 
 use crate::Race;
 use crate::scene::FrameWork;
+use crate::scene::craft_cull::Onlookers;
 use crate::scene::motion::Snapshot;
 use crate::scene::viewports::Layer;
 
@@ -84,6 +85,9 @@ impl super::super::Scene {
     /// tier's depth map is fitted on the craft its view follows**, so each later
     /// view redraws that one, alone.
     ///
+    /// A 3D frame's second eye runs none of this: both eyes follow one craft, and the first
+    /// eye draws what either sees ([`Scene::onlookers`]).
+    ///
     /// `frustum` is the view's hull-culling frustum ([`super::super::craft_cull`]); a
     /// craft whose hull it leaves out gets no sun-occlusion or self-shadow pass, see
     /// [`Self::hull_seen`].
@@ -111,10 +115,9 @@ impl super::super::Scene {
             shadow_maps: w.shadow_maps + 1,
             ..w
         });
-        // The frame's work serves every view of a split, and `frustum` is this view's alone.
-        let frustum = frustum.filter(|_| self.layer.get() == Layer::Whole);
-        self.render_shadow_map(queue, encoder, race, shadows, frustum);
-        self.render_sun_occlusion(queue, encoder, race, shadows, frustum);
+        let onlookers = self.onlookers(frustum);
+        self.render_shadow_map(queue, encoder, race, shadows, &onlookers);
+        self.render_sun_occlusion(queue, encoder, race, shadows, &onlookers);
     }
 
     /// Whether the hull of the craft in `slot` is drawn in the view `frustum` culls by:
@@ -153,6 +156,19 @@ impl super::super::Scene {
         &self,
     ) -> [oag_mesh_render::mesh_render::CraftShadow; oag_render::shadow::map::MAX_CASTERS] {
         self.shadow_map.borrow().craft_shadows()
+    }
+
+    /// How many craft shadows the road reads from the last frame's atlas, for the tests.
+    #[cfg(test)]
+    pub(crate) fn shadows_received(&self) -> usize {
+        let records = self.shadow_map.borrow().receiver_shadows();
+        records.iter().filter(|record| record.rect[2] > 0.0).count()
+    }
+
+    /// Lights the circuit as an authored rig does, which the sun occlusion maps need.
+    #[cfg(test)]
+    pub(crate) fn enable_light(&mut self) {
+        self.light.enabled = 1.0;
     }
 
     /// Gathers this frame's blob quads and projected hulls and uploads them with
@@ -308,7 +324,7 @@ impl super::super::Scene {
         encoder: &mut wgpu::CommandEncoder,
         race: &Race,
         shadows: oag_display::display::Shadows,
-        frustum: Option<&Frustum>,
+        onlookers: &Onlookers,
     ) -> usize {
         let mut map = self.shadow_map.borrow_mut();
         if shadows == oag_display::display::Shadows::Mapped {
@@ -355,7 +371,7 @@ impl super::super::Scene {
                 Some(oag_render::shadow::map::CraftCaster {
                     slot: *slot,
                     rank,
-                    seen: craft_shadow_seen(frustum, fit.centre),
+                    seen: onlookers.any(|frustum| craft_shadow_seen(frustum, fit.centre)),
                     fit,
                     caster: self.ships[*slot].caster(model),
                 })
@@ -481,7 +497,7 @@ impl super::super::Scene {
         encoder: &mut wgpu::CommandEncoder,
         race: &Race,
         shadows: oag_display::display::Shadows,
-        frustum: Option<&Frustum>,
+        onlookers: &Onlookers,
     ) {
         let mut maps = self.sun_occlusion.borrow_mut();
         let hulls = self.shadow_hulls.iter().any(Option::is_some);
@@ -518,9 +534,14 @@ impl super::super::Scene {
                 }
                 continue;
             }
-            if !self.hull_seen(race, slot, frustum) {
+            if !onlookers.any(|frustum| self.hull_seen(race, slot, frustum)) {
                 continue;
             }
+            #[cfg(test)]
+            self.frame_work.update(|w| FrameWork {
+                hulls_shaded: w.hulls_shaded + 1,
+                ..w
+            });
             let model = race.view.ship_model_matrix_of(&race.core, slot);
             // Fitted to the craft alone, in the box the coverage maps use
             // ([`oag_render::shadow::map::Fit::craft`]). **Not the drawable's

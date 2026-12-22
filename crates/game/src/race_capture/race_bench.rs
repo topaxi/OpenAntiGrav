@@ -27,7 +27,10 @@
 //! is inside it, `submit_us` is empty) and the GPU columns are one timestamped
 //! scene pass per view (`gpu_view<N>_us`, `gpu_scene_us` their sum). It draws
 //! no motion blur or bloom chain, so those columns stay empty. A multi-window
-//! race is refused by name. The player's
+//! race is refused by name. **3D** (`OAG_STEREO`, [`crate::stereo`]) draws both eyes by
+//! `Scene::render_stereo`, which submits each eye's commands: `record_us` is the whole call,
+//! the GPU columns are both eyes' sums, and `gpu_eye<N>_us` and `cpu_eye<N>_us` hold an eye
+//! each. Laying the eyes into the output is not drawn. The player's
 //! craft is on `--autopilot` when the caller says so; the race ends on the
 //! player's own crossing (not when the AI field is done), or at the tick cap
 //! (`--ticks`, [`DEFAULT_TICK_CAP`] when zero), in which case the result says
@@ -46,8 +49,11 @@ use web_time::Instant;
 
 use super::{CaptureOptions, HeldButtons, advance_one_tick, spectrum};
 use crate::benchmark::stats::{Summary, json_string, summarise};
-use oag_gpu::timing::{Half, PassTimer, Reading};
-use oag_raceplay::{Race, Scene};
+use oag_gpu::timing::{PassTimer, Reading};
+use oag_raceplay::{Gpu, Race, Scene};
+
+mod passes;
+use passes::{EYE_SLOTS, Labelled};
 
 /// The environment variable that turns the bench on: the output path without
 /// its extension.
@@ -74,18 +80,36 @@ pub(super) fn requested() -> Option<PathBuf> {
 
 /// Everything the loop draws with, borrowed from `capture`.
 pub(super) struct Rig<'a> {
-    pub device: &'a wgpu::Device,
-    pub queue: &'a wgpu::Queue,
+    /// The device, and the target of the one view, a split's views or the left eye.
+    pub target: Gpu<'a>,
     pub adapter: wgpu::AdapterInfo,
     pub scene: &'a mut Scene,
     pub race: &'a mut Race,
-    pub view: &'a wgpu::TextureView,
     pub viewport: (f32, f32, f32, f32),
     pub camera_jitter: Option<u32>,
     pub held: &'a mut HeldButtons,
     pub audio: &'a mut oag_sound::Audio,
     pub options: &'a CaptureOptions,
     pub title: &'static str,
+    /// Both eyes of a 3D race; `None` draws mono.
+    pub stereo: Option<Eyes<'a>>,
+}
+
+/// A 3D bench's eyes: how they lie apart, and the right one's target.
+pub(super) struct Eyes<'a> {
+    pub stereo: crate::stereo::Stereo,
+    pub right: Gpu<'a>,
+}
+
+/// Which timers a frame holds and what they add up to.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Shape {
+    /// Scene, blur and bloom of the one view.
+    One,
+    /// A scene pass per view.
+    Split,
+    /// Scene, blur and bloom of each eye, left first.
+    Eyes,
 }
 
 /// One frame's numbers. `NaN` is a reading that never came.
@@ -96,10 +120,11 @@ struct Frame {
     record_us: f64,
     submit_us: f64,
     frame_us: f64,
-    /// One entry per timer: scene, blur, bloom for one view; one scene pass per
-    /// view for a split.
+    /// One entry per timer, laid out as `shape` says.
     gpu: Vec<f64>,
-    split: bool,
+    shape: Shape,
+    /// CPU time of each eye's recording and submission, 3D only.
+    cpu_eyes: [f64; 2],
     draws: u32,
     culled: u32,
     triangles: u32,
@@ -115,32 +140,48 @@ impl Frame {
             }
     }
 
-    /// The scene passes: the one pass of a single view, the sum over a split's.
+    /// The scene passes: the one pass of a single view, the sum over a split's or both eyes'.
     fn gpu_scene_us(&self) -> f64 {
-        if self.split {
-            self.gpu_us()
-        } else {
-            self.gpu.first().copied().unwrap_or(f64::NAN)
+        match self.shape {
+            Shape::Split => self.gpu_us(),
+            Shape::One | Shape::Eyes => self.gpu_slot_us(0),
         }
     }
 
-    /// The blur and bloom chains: only a single view draws them.
+    /// The blur and bloom chains: a split's are untimed.
     fn gpu_chain_us(&self, slot: usize) -> f64 {
-        if self.split {
-            f64::NAN
-        } else {
-            self.gpu.get(slot).copied().unwrap_or(f64::NAN)
+        match self.shape {
+            Shape::Split => f64::NAN,
+            Shape::One | Shape::Eyes => self.gpu_slot_us(slot),
         }
+    }
+
+    /// Timer `slot` of every eye, summed.
+    fn gpu_slot_us(&self, slot: usize) -> f64 {
+        sum(self.gpu.iter().skip(slot).step_by(EYE_SLOTS))
     }
 
     fn gpu_us(&self) -> f64 {
-        let seen: Vec<f64> = self.gpu.iter().copied().filter(|v| v.is_finite()).collect();
-        if seen.is_empty() {
-            f64::NAN
-        } else {
-            seen.iter().sum()
+        sum(&self.gpu)
+    }
+
+    /// View `view` of a split, or eye `view` of a 3D frame.
+    fn gpu_view_us(&self, view: usize) -> f64 {
+        match self.shape {
+            Shape::Split => self.gpu.get(view).copied().unwrap_or(f64::NAN),
+            Shape::One | Shape::Eyes => sum(self.gpu.iter().skip(view * EYE_SLOTS).take(EYE_SLOTS)),
         }
     }
+}
+
+/// The readings that came, added up; `NaN` when none did.
+fn sum<'a>(readings: impl IntoIterator<Item = &'a f64>) -> f64 {
+    readings
+        .into_iter()
+        .copied()
+        .filter(|v| v.is_finite())
+        .reduce(|a, b| a + b)
+        .unwrap_or(f64::NAN)
 }
 
 /// Runs the race to its end, draws every frame, and writes the result files.
@@ -150,33 +191,44 @@ impl Frame {
 /// A split or multi-window race, or a result file that cannot be written.
 pub(super) fn run(stem: &std::path::Path, rig: Rig<'_>) -> Result<()> {
     let Rig {
-        device,
-        queue,
+        target,
         adapter,
         scene,
         race,
-        view,
         viewport,
         camera_jitter,
         held,
         audio,
         options,
         title,
+        stereo,
     } = rig;
+    let Gpu { device, queue, .. } = target;
     if race.windowed() {
         bail!("{ENV}: a multi-window race is not benched here, it has one window");
     }
     let split = race.view_state().viewport_count() > 1;
-    let views = if split { race.views_drawn() } else { 1 };
+    let shape = match (split, &stereo) {
+        (true, _) => Shape::Split,
+        (false, Some(_)) => Shape::Eyes,
+        (false, None) => Shape::One,
+    };
+    let views = match shape {
+        Shape::One => 1,
+        Shape::Split => race.views_drawn(),
+        Shape::Eyes => 2,
+    };
     let cap = if options.ticks > 0 {
         options.ticks
     } else {
         DEFAULT_TICK_CAP
     };
-    let slots = if split { views } else { 3 };
+    let slots = if split { views } else { views * EYE_SLOTS };
     let mut timers: Vec<Option<PassTimer>> =
         (0..slots).map(|_| PassTimer::new(device, queue)).collect();
     let timed = timers.iter().all(Option::is_some);
+    // A split's views may be recorded on other threads, which find nothing armed.
+    let mut labelled = (!split).then(|| Labelled::new(target, views)).flatten();
     let mut gpu: Vec<Vec<f64>> = Vec::new();
     let mut frames: Vec<Frame> = Vec::new();
     // `None` is a submission that never reached the driver: waiting on it waits for all work.
@@ -215,6 +267,9 @@ pub(super) fn run(stem: &std::path::Path, rig: Rig<'_>) -> Result<()> {
         }
         let index = frames.len() as u64;
         collect(device, &mut timers, &mut gpu);
+        if let Some(labelled) = &mut labelled {
+            labelled.collect(device);
+        }
         gpu.push(vec![f64::NAN; slots]);
         for timer in timers.iter_mut().flatten() {
             timer.begin(index);
@@ -227,94 +282,84 @@ pub(super) fn run(stem: &std::path::Path, rig: Rig<'_>) -> Result<()> {
         let stats;
         let mut submit_us = f64::NAN;
         let mut encoder = None;
+        let mut cpu_eyes = [f64::NAN; 2];
+        if let Some(labelled) = &mut labelled {
+            labelled.begin(0, index);
+        }
+        let settings = oag_raceplay::ViewSettings {
+            fov: options.fov,
+            cull: options.frustum_culling,
+            pvs_cull: options.pvs_culling,
+            anim_seconds: options.anim_seconds,
+            shadows: options.shadows,
+            camera_jitter,
+            zone_spectrum: &spectrum,
+            portal: None,
+        };
         if split {
             // Records and submits inside the call; the empty submission below
             // only names the point the frame-in-flight window waits on.
             stats = scene.render_viewports(
-                oag_raceplay::Gpu {
-                    device,
-                    queue,
-                    view,
-                },
+                target,
                 race,
                 viewport,
-                oag_raceplay::ViewSettings {
-                    fov: options.fov,
-                    cull: options.frustum_culling,
-                    pvs_cull: options.pvs_culling,
-                    anim_seconds: options.anim_seconds,
-                    shadows: options.shadows,
-                    camera_jitter,
-                    zone_spectrum: &spectrum,
-                    portal: None,
-                },
+                settings,
                 oag_raceplay::WindowEffects {
                     motion_blur: options.motion_blur,
                     view_timers: &mut timers,
                     ..Default::default()
                 },
             );
+        } else if let Some(Eyes { stereo, right }) = &stereo {
+            let (left_timers, right_timers) = timers.split_at(EYE_SLOTS);
+            let mut eyes = [oag_present::perf::SceneStats::default(); 2];
+            let mut eye_start = record;
+            stats = scene.render_stereo(
+                [target, *right],
+                race,
+                viewport,
+                (
+                    settings,
+                    [left_timers, right_timers]
+                        .map(|timers| passes::effects(options.motion_blur, timers)),
+                ),
+                (stereo.pair, stereo.output),
+                |side, drawn, _, encoding| {
+                    let eye = side.index();
+                    eyes[eye] = drawn;
+                    if let Some(labelled) = &mut labelled {
+                        labelled.end(eye, encoding.encoder);
+                        if eye == 0 {
+                            labelled.begin(1, index);
+                        }
+                    }
+                    let now = Instant::now();
+                    cpu_eyes[eye] = (now - eye_start).as_secs_f64() * 1e6;
+                    eye_start = now;
+                },
+            );
+            // The eyes are submitted: their brackets are copied out by a submission of their
+            // own, which is also the one the frame-in-flight window waits on.
+            let mut readings = super::bench::encoder(device);
+            for (timers, drawn) in timers.chunks_mut(EYE_SLOTS).zip(&eyes) {
+                passes::resolve(timers, drawn, &mut readings);
+            }
+            encoder = Some(readings);
         } else {
-            let mut frame_encoder =
-                device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                    label: Some("race bench frame"),
-                });
-            let [scene_timer, blur_timer, bloom_timer] = &timers[..] else {
-                unreachable!("three timers for one view");
-            };
+            let mut frame_encoder = super::bench::encoder(device);
             stats = scene.render(
                 oag_raceplay::Encoding {
-                    gpu: oag_raceplay::Gpu {
-                        device,
-                        queue,
-                        view,
-                    },
+                    gpu: target,
                     encoder: &mut frame_encoder,
                 },
                 race,
                 viewport,
-                oag_raceplay::ViewSettings {
-                    fov: options.fov,
-                    cull: options.frustum_culling,
-                    pvs_cull: options.pvs_culling,
-                    anim_seconds: options.anim_seconds,
-                    shadows: options.shadows,
-                    camera_jitter,
-                    zone_spectrum: &spectrum,
-                    portal: None,
-                },
-                oag_raceplay::WindowEffects {
-                    motion_blur: options.motion_blur,
-                    timestamps: scene_timer.as_ref().and_then(PassTimer::writes),
-                    blur_timestamps: blur_timer.as_ref().and_then(|t| {
-                        Some(oag_post::motion_blur::ChainTimestamps {
-                            begin: Some(t.half_writes(Half::Begin)?),
-                            end: Some(t.half_writes(Half::End)?),
-                        })
-                    }),
-                    hd_bloom_timestamps: bloom_timer.as_ref().and_then(|t| {
-                        Some(oag_post::hd_bloom::ChainTimestamps {
-                            begin: t.half_writes(Half::Begin)?,
-                            end: t.half_writes(Half::End)?,
-                        })
-                    }),
-                    ..Default::default()
-                },
+                settings,
+                passes::effects(options.motion_blur, &timers),
             );
-            // A claim the chain did not write into is given back, never resolved:
-            // four of those end every reading for the run (`PassTimer::abandon`).
-            for (timer, encoded) in
-                timers
-                    .iter_mut()
-                    .zip([true, stats.blur_encoded, stats.hd_bloom_encoded])
-            {
-                if let Some(timer) = timer {
-                    if encoded {
-                        timer.resolve(&mut frame_encoder);
-                    } else {
-                        timer.abandon();
-                    }
-                }
+            passes::resolve(&mut timers, &stats, &mut frame_encoder);
+            if let Some(labelled) = &mut labelled {
+                labelled.end(0, &mut frame_encoder);
             }
             encoder = Some(frame_encoder);
         }
@@ -334,7 +379,8 @@ pub(super) fn run(stem: &std::path::Path, rig: Rig<'_>) -> Result<()> {
             submit_us,
             frame_us,
             gpu: Vec::new(),
-            split,
+            shape,
+            cpu_eyes,
             draws: stats.draws_submitted,
             culled: stats.draws_culled,
             triangles: stats.triangles,
@@ -344,6 +390,9 @@ pub(super) fn run(stem: &std::path::Path, rig: Rig<'_>) -> Result<()> {
     // The tail of the readings, which land after the last frame is submitted.
     for _ in 0..4 {
         collect(device, &mut timers, &mut gpu);
+        if let Some(labelled) = &mut labelled {
+            labelled.collect(device);
+        }
     }
     for (frame, readings) in frames.iter_mut().zip(&gpu) {
         frame.gpu.clone_from(readings);
@@ -362,6 +411,9 @@ pub(super) fn run(stem: &std::path::Path, rig: Rig<'_>) -> Result<()> {
         load_end,
         cap,
         views,
+        shape,
+        stereo: stereo.as_ref().map(|eyes| eyes.stereo),
+        labelled: labelled.as_ref(),
         race,
         options,
     };
@@ -409,15 +461,16 @@ fn collect(device: &wgpu::Device, timers: &mut [Option<PassTimer>], gpu: &mut [V
 }
 
 fn csv(frames: &[Frame]) -> String {
-    let views = frames
-        .first()
-        .filter(|f| f.split)
-        .map_or(0, |f| f.gpu.len());
+    let (views, name) = match frames.first().map(|f| (f.shape, f.gpu.len())) {
+        Some((Shape::Split, views)) => (views, "view"),
+        Some((Shape::Eyes, _)) => (2, "eye"),
+        _ => (0, ""),
+    };
     let mut out = String::from(
         "frame,tick,lap,tick_us,record_us,submit_us,cpu_us,frame_us,gpu_scene_us,gpu_blur_us,gpu_bloom_us,gpu_us,draws,culled,triangles",
     );
     for view in 0..views {
-        let _ = write!(out, ",gpu_view{view}_us");
+        let _ = write!(out, ",gpu_{name}{view}_us");
     }
     out.push('\n');
     let cell = |v: f64| {
@@ -446,10 +499,8 @@ fn csv(frames: &[Frame]) -> String {
             f.culled,
             f.triangles
         );
-        if f.split {
-            for value in &f.gpu {
-                let _ = write!(out, ",{}", cell(*value));
-            }
+        for view in 0..views {
+            let _ = write!(out, ",{}", cell(f.gpu_view_us(view)));
         }
         out.push('\n');
     }
@@ -466,6 +517,9 @@ struct Facts<'a> {
     load_end: String,
     cap: u32,
     views: usize,
+    shape: Shape,
+    stereo: Option<crate::stereo::Stereo>,
+    labelled: Option<&'a Labelled>,
     race: &'a Race,
     options: &'a CaptureOptions,
 }
@@ -528,7 +582,16 @@ fn json(frames: &[Frame], facts: &Facts<'_>) -> String {
     ];
     let settings: Vec<(&str, String)> = settings
         .into_iter()
-        .chain(split_settings.into_iter().filter(|_| facts.views > 1))
+        .chain(
+            split_settings
+                .into_iter()
+                .filter(|_| facts.shape == Shape::Split),
+        )
+        .chain(
+            facts
+                .stereo
+                .map(|s| ("stereo", format!("A {:.6} B {:.6}", s.pair.a, s.pair.b))),
+        )
         .collect();
     let mut out = String::from("{\n");
     let mut put = |key: &str, value: String| {
@@ -587,21 +650,30 @@ fn json(frames: &[Frame], facts: &Facts<'_>) -> String {
         })
         .collect::<Vec<_>>()
         .join(",\n");
-    let view_metrics: String = (0..facts.views)
-        .filter(|_| facts.views > 1)
-        .map(|view| {
-            format!(
-                ",\n    {}: {}",
-                json_string(&format!("gpu_view{view}_us")),
-                summary_line(
-                    counted
-                        .iter()
-                        .map(|f| f.gpu.get(view).copied().unwrap_or(f64::NAN))
-                )
-            )
+    let of_views: Vec<(String, String)> = (0..facts.views)
+        .flat_map(|view| {
+            let gpu = summary_line(counted.iter().map(|f| f.gpu_view_us(view)));
+            match facts.shape {
+                Shape::One => Vec::new(),
+                Shape::Split => vec![(format!("gpu_view{view}_us"), gpu)],
+                Shape::Eyes => vec![
+                    (format!("gpu_eye{view}_us"), gpu),
+                    (
+                        format!("cpu_eye{view}_us"),
+                        summary_line(counted.iter().map(|f| f.cpu_eyes[view])),
+                    ),
+                ],
+            }
         })
         .collect();
+    let view_metrics: String = of_views
+        .iter()
+        .map(|(name, line)| format!(",\n    {}: {line}", json_string(name)))
+        .collect();
     put("metrics", format!("{{\n{metrics}{view_metrics}\n  }}"));
+    if let Some(labelled) = facts.labelled {
+        put("passes", labelled.json(WARMUP_FRAMES as u64));
+    }
     let last_lap = frames.iter().map(|f| f.lap).max().unwrap_or(0);
     let laps = (1..=last_lap)
         .map(|lap| {

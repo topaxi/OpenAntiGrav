@@ -125,7 +125,7 @@ impl Cards {
     /// One frame's card passes, the adverts at `scenery` and the gantry at `gantry` seconds.
     fn draw_frame(&self, device: &wgpu::Device, queue: &wgpu::Queue, scenery: f32, gantry: f32) {
         let mut encoder = device.create_command_encoder(&Default::default());
-        self.render(queue, &mut encoder, scenery, &|_| gantry, None);
+        self.render(queue, &mut encoder, scenery, &|_| gantry, None, false);
         queue.submit([encoder.finish()]);
     }
 

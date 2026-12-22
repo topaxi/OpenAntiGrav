@@ -310,7 +310,7 @@ fn runs(var: &str) -> Option<usize> {
     std::env::var(var).ok()?.parse().ok().filter(|&n| n > 0)
 }
 
-fn encoder(device: &wgpu::Device) -> wgpu::CommandEncoder {
+pub(super) fn encoder(device: &wgpu::Device) -> wgpu::CommandEncoder {
     device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("race bench"),
     })

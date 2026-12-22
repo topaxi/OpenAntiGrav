@@ -2,7 +2,7 @@
 """Whole-race rendering benchmark: the race table, the runs, the comparison.
 
     scripts/bench-render.py run [--out DIR] [--tag NAME] [--profile release|debug]
-                                [--repeat] [--views 1,2h,2v] [--size WxH] [--motion-blur off|low|medium|high]
+                                [--repeat] [--views 1,3d,2h,2v] [--passes] [--renderer NAME] [--ticks N] [--size WxH] [--motion-blur off|low|medium|high]
                                 [--motion-blur-resolution full|half]
                                 [--binary PATH] [title ...]
     scripts/bench-render.py compare A B        (two result files, or two run directories)
@@ -13,7 +13,8 @@
 `<title>.json` (summary and reproduction facts) and `<title>.csv` (every frame)
 in the output directory. `--views` picks the cases: `1` one view (the file is
 `<title>.json`), `2h` two views cut horizontally and `2v` two side by side (the
-files are `<title>-2h.json`, `<title>-2v.json`), so `compare` lines the same case
+files are `<title>-2h.json`, `<title>-2v.json`), `3d` both eyes of a 3D race at 3D DEPTH 100
+(`<title>-3d.json`), so `compare` lines the same case
 up across two runs. Guide: docs/tools/render-bench.md.
 
 **It takes the gate lock** (`$HOME/.cache/oag/gate.lock`, the one `just
@@ -77,7 +78,10 @@ CASES = {
     "1": [],
     "2h": ["--players", "2", "--split-cut", "horizontal"],
     "2v": ["--players", "2", "--split-cut", "vertical"],
+    "3d": [],
 }
+# Case name -> the environment that makes it. A capture's 3D is the developer's switches alone.
+CASE_ENV = {"3d": {"OAG_STEREO": "side-by-side"}}
 STATS = ["p50", "p95", "p99", "max"]
 
 
@@ -115,7 +119,7 @@ class GateLock:
             os.close(self.fd)
 
 
-def run_one(binary, title, out, profile, case="1", size=DEFAULT_SIZE, repeat_name=None, blur=None, blur_resolution=None, shadow_resolution=None, advert_cards=None):
+def run_one(binary, title, out, profile, case="1", size=DEFAULT_SIZE, repeat_name=None, blur=None, blur_resolution=None, shadow_resolution=None, advert_cards=None, passes=False, renderer=None, ticks=TICK_CAP):
     spec = TITLES[title]
     source = ROOT / spec["source"]
     if not source.exists():
@@ -129,14 +133,19 @@ def run_one(binary, title, out, profile, case="1", size=DEFAULT_SIZE, repeat_nam
     try:
         env = dict(os.environ)
         env["OAG_RENDER_BENCH_RACE"] = str(stem)
+        env.update(CASE_ENV.get(case, {}))
+        if passes:
+            env["OAG_RENDER_BENCH_PASSES"] = "1"
         # A finished race writes records and ghosts; never into the player's saves.
         for var, name in (("XDG_CONFIG_HOME", "config"), ("XDG_DATA_HOME", "data"), ("XDG_STATE_HOME", "state"), ("XDG_CACHE_HOME", "cache")):
             env[var] = str(tmp / name)
         # A setting with no command-line flag goes in the throwaway settings file.
-        if advert_cards:
+        graphics = {"advert_cards": advert_cards, "renderer": renderer}
+        lines = [f'{key} = "{value}"\n' for key, value in graphics.items() if value]
+        if lines:
             (tmp / "config" / "oag").mkdir(parents=True)
-            (tmp / "config" / "oag" / "settings.toml").write_text(f'[graphics]\nadvert_cards = "{advert_cards}"\n')
-        cmd = [str(binary), str(source), *flags, *spec["extra"], "--ticks", str(TICK_CAP), "--screenshot", str(tmp / "unused.png")]
+            (tmp / "config" / "oag" / "settings.toml").write_text("[graphics]\n" + "".join(lines))
+        cmd = [str(binary), str(source), *flags, *spec["extra"], "--ticks", str(ticks), "--screenshot", str(tmp / "unused.png")]
         start = time.monotonic()
         done = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True)
         wall = time.monotonic() - start
@@ -150,11 +159,14 @@ def run_one(binary, title, out, profile, case="1", size=DEFAULT_SIZE, repeat_nam
             "source": spec["source"],
             "track": racing.group(1).strip() if racing else None,
             "case": case,
-            "command": [str(pathlib.Path(cmd[0]).name), spec["source"], *flags, *spec["extra"], "--ticks", str(TICK_CAP)],
+            "command": [str(pathlib.Path(cmd[0]).name), spec["source"], *flags, *spec["extra"], "--ticks", str(ticks)],
             "env_note": "OAG_RENDER_BENCH_RACE set; XDG dirs on a throwaway directory (defaults for every setting)",
             "profile": profile,
             "advert_cards": advert_cards,
-            "tick_cap_chosen": TICK_CAP,
+            "renderer": renderer,
+            "passes_timed": passes,
+            "environment": CASE_ENV.get(case, {}),
+            "tick_cap_chosen": ticks,
             "process_seconds": round(wall, 2),
         }
         pathlib.Path(f"{stem}.json").write_text(json.dumps(result, indent=2) + "\n")
@@ -185,7 +197,7 @@ def cmd_run(args):
         print(f"bench: gate lock {'held' if enabled else 'SKIPPED (OAG_BENCH_NO_LOCK)'}; load average {load_average()}; results in {out}", flush=True)
         for title, case in [(t, c) for t in titles for c in cases]:
             name = title if case == "1" else f"{title}-{case}"
-            first, why = run_one(binary, title, out, profile, case, args.size, blur=args.motion_blur, blur_resolution=args.motion_blur_resolution, shadow_resolution=args.shadow_resolution, advert_cards=args.advert_cards)
+            first, why = run_one(binary, title, out, profile, case, args.size, blur=args.motion_blur, blur_resolution=args.motion_blur_resolution, shadow_resolution=args.shadow_resolution, advert_cards=args.advert_cards, passes=args.passes, renderer=args.renderer, ticks=args.ticks)
             if first is None:
                 print(f"bench: {name}: FAILED: {why}")
                 failures += 1
@@ -195,7 +207,7 @@ def cmd_run(args):
             pathlib.Path(out / f"{name}.json").write_text(json.dumps(first, indent=2) + "\n")
             print(summary_line(name, first), flush=True)
             if args.repeat:
-                second, why = run_one(binary, title, out, profile, case, args.size, repeat_name=f"{name}-repeat", blur=args.motion_blur, blur_resolution=args.motion_blur_resolution, shadow_resolution=args.shadow_resolution, advert_cards=args.advert_cards)
+                second, why = run_one(binary, title, out, profile, case, args.size, repeat_name=f"{name}-repeat", blur=args.motion_blur, blur_resolution=args.motion_blur_resolution, shadow_resolution=args.shadow_resolution, advert_cards=args.advert_cards, passes=args.passes, renderer=args.renderer, ticks=args.ticks)
                 if second is None:
                     print(f"bench: {name}: repeat FAILED: {why}")
                     failures += 1
@@ -210,9 +222,10 @@ def summary_line(title, result):
     m = result["metrics"]
     cell = lambda name, stat: (f"{m[name][stat]:.0f}" if m.get(name) else "n/a")
     views = " ".join(
-        f"v{n} {m[k]['p50']:.0f}/{m[k]['p99']:.0f}"
+        f"{short}{n} {m[k]['p50']:.0f}/{m[k]['p99']:.0f}"
+        for short, name in (("v", "view"), ("eye", "eye"))
         for n in range(8)
-        if m.get((k := f"gpu_view{n}_us"))
+        if m.get((k := f"gpu_{name}{n}_us"))
     )
     return (
         f"bench: {title}: {result['frames']} frames, finished {result['finished']}, "
@@ -269,7 +282,7 @@ def compare_pair(a, b):
         lines.append(f"  WARNING: {w}")
     header = f"  {'metric':<14}{'stat':<6}{'A':>12}{'B':>12}{'delta':>12}{'%':>9}"
     lines.append(header)
-    extra = sorted({k for r in (a, b) for k in r["metrics"] if k.startswith("gpu_view")})
+    extra = sorted({k for r in (a, b) for k in r["metrics"] if k.startswith(("gpu_view", "gpu_eye", "cpu_eye"))})
     for metric in METRICS + extra:
         ma, mb = a["metrics"].get(metric), b["metrics"].get(metric)
         if not ma or not mb:
@@ -379,12 +392,15 @@ def main():
     run.add_argument("--out", help="output directory (default data/bench/<tag>)")
     run.add_argument("--tag", help="run name, the default output directory's name (default: a timestamp)")
     run.add_argument("--profile", choices=["release", "debug"], default="release")
-    run.add_argument("--views", default="1", help="cases to run, comma separated: 1 (one view), 2h (two views cut horizontally), 2v (side by side); default 1")
+    run.add_argument("--views", default="1", help="cases to run, comma separated: 1 (one view), 2h (two views cut horizontally), 2v (side by side), 3d (both eyes of a 3D race); default 1")
     run.add_argument("--size", default=DEFAULT_SIZE, help=f"offscreen target WxH (default {DEFAULT_SIZE}; the Steam Deck's panel is 1280x800)")
     run.add_argument("--motion-blur-resolution", choices=["full", "half"], help="the blur gather resolution for every run (default: the settings default, full); recorded in the result's settings and command")
     run.add_argument("--motion-blur", choices=["off", "low", "medium", "high"], help="the blur strength for every run (default: the settings default, which is off); recorded in the result's settings and command")
     run.add_argument("--shadow-resolution", choices=["original", "high", "ultra"], help="graphics.shadow_resolution for every run (default: the settings default, original); recorded in the command")
     run.add_argument("--advert-cards", choices=["off", "half-res", "half-rate", "on"], help="graphics.advert_cards for every run (default: the settings default, on); recorded in the result")
+    run.add_argument("--passes", action="store_true", help="time every pass that names itself, by label and eye, into the result's `passes`; compare only with runs that did the same")
+    run.add_argument("--renderer", help="graphics.renderer for every run, the adapter as the RENDERER row spells it, e.g. `vulkan: Intel(R) Graphics (ARL)` (default: the default adapter); the result names the adapter it drew on")
+    run.add_argument("--ticks", type=int, default=TICK_CAP, help=f"stop each race after this many ticks (default {TICK_CAP}, which no race reaches); a shorter race is a workload of its own")
     run.add_argument("--binary", help="an oag-game to run instead of target/<profile>/oag-game, for a before/after pair built from two commits")
     run.add_argument("--repeat", action="store_true", help="run each title twice and check tick count and final state hash agree")
     run.set_defaults(fn=cmd_run)
