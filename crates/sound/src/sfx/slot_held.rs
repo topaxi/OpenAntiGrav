@@ -160,7 +160,9 @@ impl Voices {
         self.stop(slot, mixer, rng);
         self.range = banks.range(self.cue);
         if let Some(program) = self.program(banks) {
-            let at = heard((self.cue, self.range), slot, listener, craft);
+            let exponent = banks.ship_exponent(listener, craft);
+            let range = self.range.map(|range| range.under(exponent));
+            let at = heard((self.cue, range), slot, listener, craft);
             if let Some(playing) = self.playing.get_mut(slot) {
                 let opened = Playing::open(program, mixer, self.cue.bus(), at, rng);
                 *playing = Some(Box::new(opened));
@@ -220,10 +222,12 @@ impl Voices {
         rng: &mut Rng,
         listener: &oag_audio::Listener,
         craft: &[Option<(Vec3, f32)>],
+        exponent: Option<f32>,
     ) {
+        let range = self.range.map(|range| range.under(exponent));
         for (slot, playing) in self.playing.iter_mut().enumerate() {
             if let Some(playing) = playing {
-                let at = heard((self.cue, self.range), slot, listener, craft);
+                let at = heard((self.cue, range), slot, listener, craft);
                 playing.place(mixer, at);
                 playing.advance(TICK_SECONDS, mixer, self.cue.bus(), at, rng);
             }
@@ -233,7 +237,7 @@ impl Voices {
             if held.is_empty() {
                 continue;
             }
-            let at = heard((self.cue, self.range), slot, listener, craft);
+            let at = heard((self.cue, range), slot, listener, craft);
             for &id in held.iter() {
                 mixer.set_gain(id, at.gain);
                 mixer.set_pan(id, at.pan);
@@ -338,11 +342,13 @@ impl Set {
         &mut self,
         mixer: &mut Mixer,
         rng: &mut Rng,
+        banks: &Banks,
         listener: &oag_audio::Listener,
         craft: &[Option<(Vec3, f32)>],
     ) {
+        let exponent = banks.ship_exponent(listener, craft);
         for voices in self.voices.iter_mut().chain([&mut self.shields]) {
-            voices.follow(mixer, rng, listener, craft);
+            voices.follow(mixer, rng, listener, craft, exponent);
         }
     }
 

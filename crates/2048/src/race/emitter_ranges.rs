@@ -26,6 +26,9 @@ pub const EMITTER_RANGES: &EmitterRanges = &EmitterRanges {
         inner: 30.0,
         outer: 300.0,
     },
+    fixed: &[],
+    // Its `<Ship>` pair is 1.0 to 1.0: the same curve as the global one.
+    ship_gamma: false,
     cues: CUES,
 };
 

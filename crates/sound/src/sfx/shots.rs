@@ -21,6 +21,8 @@ pub(super) struct Scene<'a> {
     pub(super) listener: &'a Listener,
     pub(super) craft: &'a [Option<(Vec3, f32)>],
     pub(super) projectiles: &'a [Projectile; MAX_PROJECTILES],
+    /// The exponent of the ships' own curve this tick, where the title has one.
+    pub(super) ship_exponent: Option<f32>,
 }
 
 /// What a one-shot's emitter is fixed to.
@@ -166,8 +168,9 @@ impl Shots {
         let Some((on, range)) = self.emitter(start.event, carrier, scene) else {
             return;
         };
+        let heard = range.under(scene.ship_exponent);
         let Some(at) =
-            position(on, scene).and_then(|at| range.heard(at, start.volume, scene.listener))
+            position(on, scene).and_then(|at| heard.heard(at, start.volume, scene.listener))
         else {
             return;
         };
@@ -247,7 +250,8 @@ impl Shots {
             let Some(at) = position(shot.on, scene) else {
                 return false;
             };
-            let place = shot.range.heard(at, shot.volume, scene.listener);
+            let range = shot.range.under(scene.ship_exponent);
+            let place = range.heard(at, shot.volume, scene.listener);
             shot.ringing.place(mixer, place)
         });
     }

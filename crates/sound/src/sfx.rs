@@ -423,6 +423,7 @@ impl Audio {
             listener: &listener,
             craft: &craft,
             projectiles: &projectiles,
+            ship_exponent: banks.ship_exponent(&listener, &craft),
         };
         self.output.with_mixer(|mixer| {
             voices.speech.tick(mixer);
@@ -826,7 +827,7 @@ impl Audio {
                         banks.leach_attach,
                         &craft,
                         beam,
-                        banks.reach(Cue::LeachAttach),
+                        banks.reach(Cue::LeachAttach).under(scene.ship_exponent),
                     )
                 },
                 // A beam's own emitter is made with its variables zero, and nothing writes them
@@ -950,7 +951,7 @@ impl Audio {
             );
             voices
                 .slot_held
-                .follow(mixer, &mut voices.rng, &listener, &craft);
+                .follow(mixer, &mut voices.rng, banks, &listener, &craft);
             voices.mod_sounds.play(
                 (&mod_sounds, &mod_loops),
                 &banks.mod_sounds,
@@ -1168,9 +1169,10 @@ fn leach_attach_point(
 ) -> Option<(Vec3, Reach)> {
     let (owner, _) = (*craft.get(usize::from(beam.owner))?)?;
     match emitter {
-        oag_title::LeachAttachEmitter::OwnerCraft => {
-            Some((owner, Reach::Radius(oag_audio::Emitter::CRAFT_RADIUS)))
-        }
+        oag_title::LeachAttachEmitter::OwnerCraft => match reach {
+            Reach::Authored(_) => Some((owner, reach)),
+            Reach::Radius(_) => Some((owner, Reach::Radius(oag_audio::Emitter::CRAFT_RADIUS))),
+        },
         oag_title::LeachAttachEmitter::BeamMidpoint => {
             let (target, _) = (*craft.get(usize::from(beam.target))?)?;
             Some(((owner + target) * 0.5, reach))

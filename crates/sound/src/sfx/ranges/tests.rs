@@ -45,6 +45,8 @@ const TABLE: EmitterRanges = EmitterRanges {
         inner: 30.0,
         outer: 300.0,
     },
+    fixed: &[],
+    ship_gamma: false,
     cues: &[
         ("CANNON", CueEmitter::Craft),
         ("~ROCKETTVL", CueEmitter::Own("RocketFire")),

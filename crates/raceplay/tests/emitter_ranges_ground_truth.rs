@@ -1,8 +1,9 @@
-//! 2048's one-shots are levelled every tick from where their emitter is, in the range its
-//! `GlobalAudioConfig.xml` authors, and end for good when it leaves that range
-//! (`docs/ghidra/functions/vita-2048-eu-v104/emitter-range.md`).
+//! 2048's and HD/Fury's one-shots are levelled every tick from where their emitter is, in the
+//! range `GlobalAudioConfig.xml` authors, and end for good when it leaves that range
+//! (`docs/ghidra/functions/vita-2048-eu-v104/emitter-range.md`,
+//! `docs/ghidra/functions/ps3-hdfury-eu/emitter-range.md`).
 //!
-//! **`#[ignore]`d and never run in CI**: it needs the extracted Vita package.
+//! **`#[ignore]`d and never run in CI**: it needs the extracted Vita package or the HD image.
 
 use oag_core::math::Vec3;
 use oag_gameplay::cue::{ContactCue, ContactSurface, Cue, CueEvent};
@@ -11,6 +12,25 @@ use oag_tables::weapons::Weapon;
 use oag_weapons::projectile::{Projectile, Projectiles};
 
 const SOURCE: &str = "data/extracted/vita/PCSF00007";
+const HD: &str = "hdfury-ps3-eu-dec.iso";
+
+/// HD's race banks, with the title's emitter ranges or without them.
+fn hd_sounds(ranged: bool) -> Option<Banks> {
+    let path = oag_testdata::image(HD)?;
+    let opened =
+        oag_source::title::open_source(&path.display().to_string(), Vec::new(), Vec::new())
+            .expect("opening the source");
+    let banks = opened.title.race.sounds;
+    let mut archives = opened.archives;
+    let mut sounds = Banks::load(&mut archives, banks, false, oag_title::SequenceTick::Ps3);
+    sounds.load_detonator(&mut archives, banks, oag_title::SequenceTick::Ps3);
+    if ranged {
+        let table = banks.emitter_ranges.expect("HD's emitter table");
+        let text = archives.read_name(table.config).expect("the config reads");
+        sounds.set_emitter_ranges(table, &String::from_utf8_lossy(&text));
+    }
+    Some(sounds)
+}
 
 /// The weapon and contact cues, with the authored ranges or without them.
 fn sounds(ranged: bool) -> Option<Banks> {
@@ -132,6 +152,11 @@ fn hear(sounds: &Banks, scene: &Scene, name: &str) -> (Vec<f32>, usize) {
 
 /// `scene`'s mix, interleaved stereo, and its sample rate.
 fn mix(sounds: &Banks, scene: &Scene, name: &str) -> (Vec<f32>, usize) {
+    mix_with(sounds, scene, name, false)
+}
+
+/// [`mix`], with `crowd` six more craft standing where the player's does.
+fn mix_with(sounds: &Banks, scene: &Scene, name: &str, crowd: bool) -> (Vec<f32>, usize) {
     const TICKS: usize = 5 * 60;
     let dir = oag_testdata::scratch::dir("emitter-ranges-2048");
     let wav = std::env::var_os("OAG_EMITTER_RANGES_WAV").map_or_else(
@@ -151,6 +176,11 @@ fn mix(sounds: &Banks, scene: &Scene, name: &str) -> (Vec<f32>, usize) {
         let mut craft = [None; oag_gameplay::MAX_SHIPS];
         craft[0] = Some((Vec3::new(scene.side, 0.0, -scene.player), 0.0));
         craft[1] = Some((Vec3::new(scene.side, 0.0, -(scene.craft)(t)), 0.0));
+        if crowd {
+            for other in craft.iter_mut().skip(2) {
+                *other = Some((Vec3::new(scene.side, 0.0, -scene.player), 0.0));
+            }
+        }
         let mut projectiles = Projectiles::new().slots;
         if let Some(at) = scene.rocket.and_then(|rocket| rocket(t)) {
             projectiles[0] = Projectile {
@@ -530,4 +560,130 @@ fn the_cockpit_hears_its_own_crafts_cues_as_the_craft_emitter_holds_them() {
     assert_ne!(heard(Cue::Cannon, 0, false), heard(Cue::Cannon, 0, true));
     assert_eq!(heard(Cue::Cannon, 1, false), heard(Cue::Cannon, 1, true));
     assert_eq!(heard(Cue::Rocket, 0, false), heard(Cue::Rocket, 0, true));
+}
+
+/// The pairs are the file's `<Stereo>` ones, taken from the row the executable's table holds in
+/// the slot each call site reads: the craft's emitter is in `GenericLarge`'s, not `ShipEngine`'s.
+#[test]
+#[ignore = "needs the HD image in data/images/"]
+fn every_hd_cue_is_heard_in_the_row_its_call_site_reads() {
+    let Some(sounds) = hd_sounds(true) else {
+        return;
+    };
+    let want = [
+        (Cue::Rocket, 0.0, 200.0),
+        (Cue::RocketTravel, 0.0, 200.0),
+        (Cue::RocketHitShip, 150.0, 800.0),
+        (Cue::MissileExpire, 150.0, 800.0),
+        (Cue::PlasmaHitWall, 100.0, 800.0),
+        (Cue::CannonHitWall, 40.0, 200.0),
+        (Cue::QuakeTravel, 75.0, 400.0),
+        (Cue::Cannon, 30.0, 450.0),
+        (Cue::QuakeLaunch, 30.0, 450.0),
+        (Cue::Shield, 30.0, 450.0),
+        (Cue::LeachAttach, 30.0, 450.0),
+        (Cue::Turbo, 30.0, 450.0),
+        (Cue::LeachEnergy, 25.0, 150.0),
+        (Cue::MineExplosion, 5.0, 200.0),
+        (Cue::BombExplosion, 55.0, 400.0),
+        (Cue::ShipExplosion, 30.0, 300.0),
+    ];
+    for (cue, inner, outer) in want {
+        let got = sounds.range(cue).map(|range| range.distances());
+        assert_eq!(got, Some((inner, outer)), "{cue:?}");
+    }
+    assert_eq!(sounds.range(Cue::ShipExplosionPlayer), None);
+    // `<Gamma><Global>` 1.5: half the way out is above half level.
+    let half = sounds.range(Cue::RocketHitShip).unwrap().level(475.0, 1.0);
+    assert_eq!(half, Some((127.0_f32 / 255.0).powf(1.0 / 1.5)));
+}
+
+/// The acceptance: a shot from a craft that flies away gets quieter and ends out of range, one
+/// whose craft stays near plays out.
+#[test]
+#[ignore = "needs the HD image in data/images/"]
+fn an_hd_shot_follows_its_craft_and_ends_out_of_range() {
+    for (cue, name) in [(Cue::QuakeLaunch, "hd-quake"), (Cue::Cannon, "hd-cannon")] {
+        let away = Scene {
+            cue,
+            slot: 1,
+            player: 0.0,
+            side: 0.0,
+            cockpit: false,
+            // 450 units are reached 0.86 s in.
+            craft: |t| 20.0 + 500.0 * t,
+            rocket: None,
+        };
+        let (Some(with), Some(without)) = (hd_sounds(true), hd_sounds(false)) else {
+            return;
+        };
+        let after = hear(&with, &away, &format!("{name}-after"));
+        let before = hear(&without, &away, &format!("{name}-before"));
+        println!("{name}: {} ms, {} ms without the law", after.1, before.1);
+        for (at, (a, b)) in after.0.iter().zip(&before.0).enumerate().take(20) {
+            println!("  {:4} ms  {a:.5}  {b:.5}", at * 100);
+        }
+        assert!(after.1 < 960, "{name}: {} ms", after.1);
+        let near = Scene {
+            craft: |_| 20.0,
+            ..away
+        };
+        let stays = hear(&hd_sounds(true).unwrap(), &near, &format!("{name}-near"));
+        assert!(stays.1 >= after.1, "{name}: {} of {} ms", after.1, stays.1);
+        // From 0.6 to 0.8 s the craft is 320 to 420 units away: well below the near one.
+        for at in [6, 7] {
+            assert!(
+                after.0[at] < stays.0[at] * 0.75,
+                "{name} at {at}: {} against {} standing",
+                after.0[at],
+                stays.0[at]
+            );
+        }
+    }
+}
+
+/// HD's rocket has no range of its own in flight: `SoundEmitter_Init`'s 0 to 200.
+#[test]
+#[ignore = "needs the HD image in data/images/"]
+fn an_hd_rocket_that_flies_away_is_silent_past_two_hundred() {
+    let away = Scene {
+        cue: Cue::Rocket,
+        slot: 1,
+        player: 0.0,
+        side: 0.0,
+        cockpit: false,
+        craft: |_| 10.0,
+        rocket: Some(|t| Some(10.0 + 400.0 * t)),
+    };
+    let Some(sounds) = hd_sounds(true) else {
+        return;
+    };
+    let heard = hear(&sounds, &away, "hd-rocket-after");
+    // 200 units are reached 0.48 s in.
+    assert!((300..600).contains(&heard.1), "{} ms", heard.1);
+}
+
+/// The ships' own curve: gamma 1.2 with one craft audible, 0.8 with all eight, so the same shot
+/// heard from the same distance is quieter in a crowd.
+#[test]
+#[ignore = "needs the HD image in data/images/"]
+fn an_hd_craft_shot_is_quieter_in_a_crowd() {
+    let level = |crowd: bool| {
+        let sounds = hd_sounds(true)?;
+        let scene = Scene {
+            cue: Cue::QuakeLaunch,
+            slot: 1,
+            player: 0.0,
+            side: 0.0,
+            cockpit: false,
+            craft: |_| 200.0,
+            rocket: None,
+        };
+        let (samples, _) = mix_with(&sounds, &scene, "hd-crowd", crowd);
+        Some(samples.iter().map(|s| s * s).sum::<f32>())
+    };
+    let (Some(alone), Some(crowd)) = (level(false), level(true)) else {
+        return;
+    };
+    assert!(crowd < alone * 0.9, "{crowd} of {alone}");
 }

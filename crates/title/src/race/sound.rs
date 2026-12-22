@@ -149,6 +149,13 @@ pub struct EmitterRanges {
     pub engine: &'static str,
     /// What an entry the file does not author holds: the executable's compiled table.
     pub compiled: EmitterRange,
+    /// Entries the executable fills itself, looked up where the file authors none, before
+    /// [`Self::compiled`].
+    pub fixed: &'static [(&'static str, EmitterRange)],
+    /// Whether the emitter a craft's cues ride ([`CueEmitter::Craft`] and the like) takes the
+    /// file's `<Gamma>` `<Ship>` curve, which bends with how many craft are audible, in place of
+    /// the global one.
+    pub ship_gamma: bool,
     /// This port's cue, by the name `oag_sound::sfx` gives it, to its emitter. A cue that is not
     /// here keeps what it has on a title without this table.
     pub cues: &'static [(&'static str, CueEmitter)],
