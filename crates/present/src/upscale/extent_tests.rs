@@ -7,14 +7,8 @@
 //! Its own file rather than more of `tests.rs`, which is 874 lines against the
 //! 1,000-line ratchet `just check-size` enforces.
 
+use super::test_gpu::{self, device};
 use super::*;
-
-/// A device, or `None` so the caller skips - the same shape `tests.rs` uses.
-fn device() -> Option<(wgpu::Device, wgpu::Queue)> {
-    let instance = wgpu::Instance::default();
-    let adapter = oag_gpu::test_adapter::request(&instance)?;
-    pollster::block_on(adapter.request_device(&Default::default())).ok()
-}
 
 #[test]
 fn the_whole_source_is_exactly_one_and_not_an_inset_that_rounds_to_it() {
@@ -138,29 +132,7 @@ fn blit_a_short_extent(source: Source) -> Option<[[u8; 4]; 4]> {
     let green_view = green.create_view(&Default::default());
     let green_bind = framebuffer.source(&device, &green_view);
 
-    let surface = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("surface"),
-        size: wgpu::Extent3d {
-            width: 2,
-            height: 2,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-        view_formats: &[],
-        texture_binding_view_dimension: None,
-    });
-    let surface_view = surface.create_view(&Default::default());
-    let row = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
-    let readback = device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("readback"),
-        size: u64::from(row) * 2,
-        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-        mapped_at_creation: false,
-    });
+    let (surface, surface_view) = test_gpu::surface(&device, format, (2, 2));
 
     let mut encoder = device.create_command_encoder(&Default::default());
     // The pattern, into the scene target: black everywhere, green in the
@@ -174,37 +146,8 @@ fn blit_a_short_extent(source: Source) -> Option<[[u8; 4]; 4]> {
     // And the blit under test, reading `source` of that target.
     framebuffer.set_blit(&queue, Brightness::NEUTRAL, Gamma::NEUTRAL, false, source);
     framebuffer.present(&mut encoder, &surface_view, (0.0, 0.0, 2.0, 2.0), None);
-    encoder.copy_texture_to_buffer(
-        surface.as_image_copy(),
-        wgpu::TexelCopyBufferInfo {
-            buffer: &readback,
-            layout: wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(row),
-                rows_per_image: Some(2),
-            },
-        },
-        wgpu::Extent3d {
-            width: 2,
-            height: 2,
-            depth_or_array_layers: 1,
-        },
-    );
-    queue.submit(Some(encoder.finish()));
-    let slice = readback.slice(..);
-    slice.map_async(wgpu::MapMode::Read, |_| {});
-    device
-        .poll(wgpu::PollType::wait_indefinitely())
-        .expect("the GPU");
-    let mapped = slice.get_mapped_range().expect("the readback");
-    let pixel = |x: usize, y: usize| {
-        let at = y * row as usize + x * 4;
-        <[u8; 4]>::try_from(&mapped[at..at + 4]).expect("four bytes")
-    };
-    let read = [pixel(0, 0), pixel(1, 0), pixel(0, 1), pixel(1, 1)];
-    drop(mapped);
-    readback.unmap();
-    Some(read)
+    let pixels = test_gpu::read_back((&device, &queue), encoder, &surface);
+    Some([0, 1, 2, 3].map(|i| pixels[i * 4..i * 4 + 4].try_into().expect("four bytes")))
 }
 
 /// The blit reads the drawn rectangle and nothing outside it.

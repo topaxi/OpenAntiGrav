@@ -2,16 +2,11 @@
 //! FSR 1 each on, the anaglyph's red is the left eye resolved by itself and its green and blue the
 //! right eye's. A filter run on the laid picture would detect edges on a luma that mixes both.
 
+use super::test_gpu::{self, device};
 use super::*;
 
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const SCENE: (u32, u32) = (64, 32);
-
-fn device() -> Option<(wgpu::Device, wgpu::Queue)> {
-    let instance = wgpu::Instance::default();
-    let adapter = oag_gpu::test_adapter::request(&instance)?;
-    pollster::block_on(adapter.request_device(&Default::default())).ok()
-}
 
 /// A hard diagonal edge, a different one for each eye, grey levels so every channel carries it.
 fn pattern(right: bool) -> Vec<u8> {
@@ -67,45 +62,10 @@ fn draw_pattern(
 
 fn read_output(
     framebuffer: &Framebuffer,
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-    mut encoder: wgpu::CommandEncoder,
+    gpu: (&wgpu::Device, &wgpu::Queue),
+    encoder: wgpu::CommandEncoder,
 ) -> Vec<u8> {
-    let (w, h) = framebuffer.output_size();
-    let row = (w * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
-    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("readback"),
-        size: u64::from(row * h),
-        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-        mapped_at_creation: false,
-    });
-    encoder.copy_texture_to_buffer(
-        framebuffer.output_texture().as_image_copy(),
-        wgpu::TexelCopyBufferInfo {
-            buffer: &buffer,
-            layout: wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(row),
-                rows_per_image: Some(h),
-            },
-        },
-        wgpu::Extent3d {
-            width: w,
-            height: h,
-            depth_or_array_layers: 1,
-        },
-    );
-    queue.submit(Some(encoder.finish()));
-    let slice = buffer.slice(..);
-    slice.map_async(wgpu::MapMode::Read, |_| {});
-    device
-        .poll(wgpu::PollType::wait_indefinitely())
-        .expect("the GPU");
-    let mapped = slice.get_mapped_range().expect("the readback");
-    mapped
-        .chunks_exact(row as usize)
-        .flat_map(|line| line[..(w * 4) as usize].to_vec())
-        .collect()
+    test_gpu::read_back(gpu, encoder, framebuffer.output_texture())
 }
 
 fn presentation(reconstruction: Reconstruction) -> Presentation {
@@ -139,7 +99,7 @@ fn alone(
         None,
         None,
     );
-    read_output(&framebuffer, device, queue, encoder)
+    read_output(&framebuffer, (device, queue), encoder)
 }
 
 fn each_eye_is_resolved_alone(reconstruction: Reconstruction, output: (u32, u32)) {
@@ -171,7 +131,7 @@ fn each_eye_is_resolved_alone(reconstruction: Reconstruction, output: (u32, u32)
         &presentation(reconstruction),
     );
     framebuffer.lay_anaglyph(&device, &mut encoder, false);
-    let laid = read_output(&framebuffer, &device, &queue, encoder);
+    let laid = read_output(&framebuffer, (&device, &queue), encoder);
 
     for (i, pixel) in laid.as_chunks::<4>().0.iter().enumerate() {
         let (l, r) = (&left[i * 4..i * 4 + 4], &right[i * 4..i * 4 + 4]);

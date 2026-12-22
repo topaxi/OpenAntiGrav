@@ -1065,3 +1065,6 @@ mod eyes_tests;
 // The screen filter's own tests, beside `extent_tests` for the same reason.
 #[cfg(test)]
 mod screen_tests;
+
+#[cfg(test)]
+mod test_gpu;
