@@ -113,16 +113,16 @@ fn a_pass_a_pause_filed_still_shows_its_unlock_card() {
             .all(|state| state["race_seed"] == SEED),
         "the race did not run on seed {SEED}"
     );
+    assert_eq!(
+        states.last().and_then(|state| state["frontend"].as_str()),
+        Some("Unlocks2048"),
+        "no unlock card over the map"
+    );
     // Without this the run proves nothing: a pass met only after the pause shows its card
     // whatever baseline the finish takes.
     let log = String::from_utf8_lossy(&output.stderr);
     assert!(
         log.contains("unlocks: a pause had filed Some(Bronze)"),
-        "the pause filed no pass, so this run did not test the card"
-    );
-    assert_eq!(
-        states.last().and_then(|state| state["frontend"].as_str()),
-        Some("Unlocks2048"),
-        "no unlock card over the map"
+        "no pass was filed before the finish, or the finish took its baseline elsewhere"
     );
 }
