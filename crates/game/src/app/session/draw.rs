@@ -937,16 +937,7 @@ impl Session {
             menu_alpha,
             glow_offset,
         };
-        self.draw_ui(&mut encoder, ui)?;
-        if right_eye.is_some() {
-            self.framebuffer.swap_eyes();
-            self.draw_ui(&mut encoder, ui)?;
-            self.framebuffer.swap_eyes();
-            if self.packing().is_none() {
-                self.framebuffer
-                    .lay_anaglyph(&self.gpu.device, &mut encoder, self.eyes_swapped());
-            }
-        }
+        self.draw_ui_eyes(&mut encoder, ui, right_eye.is_some())?;
         // The scene and the HUD were drawn between ticks; whatever reads
         // the race before the next draw - the next tick, the listener -
         // reads the tick itself. See `RaceStage::render`.

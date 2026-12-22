@@ -10,6 +10,7 @@
 
 use std::sync::Arc;
 
+use oag_core::math::Mat4;
 use oag_tables::fexml;
 use oag_ui::menu::Picture;
 use oag_ui::scene_backdrop::Widget;
@@ -83,12 +84,14 @@ impl MenuBackdrop {
                     |model| Live::Fury {
                         model: Box::new(model),
                         tints: assets.tints.clone(),
+                        eye: None,
                     },
                 )
             }
             Self::Scene(assets) => Some(Live::Scene {
                 model: oag_ui::scene_backdrop::Scene::new(assets.widget.clone()),
                 assets: Arc::clone(self),
+                eye: None,
             }),
         }
     }
@@ -124,6 +127,7 @@ impl MenuBackdrop {
                 let camera = assets.view_projection(
                     oag_ui::scene_backdrop::loop_position(seconds, assets.widget.anim_length),
                     w / h,
+                    None,
                 );
                 Some(Picture::from(scene.settled(
                     seconds,
@@ -192,11 +196,14 @@ pub enum Live {
     Fury {
         model: Box<oag_ui::backdrop::Fury>,
         tints: oag_ui::backdrop::Tints,
+        /// The stereo eye the next pictures are drawn for ([`Live::set_eye`]).
+        eye: Option<oag_raceplay::stereo::Eye>,
     },
     /// The scene's clock and eased look.
     Scene {
         model: oag_ui::scene_backdrop::Scene,
         assets: Arc<MenuBackdrop>,
+        eye: Option<oag_raceplay::stereo::Eye>,
     },
 }
 
@@ -212,24 +219,44 @@ impl Live {
         }
     }
 
+    /// The stereo eye [`Self::picture`] draws for, with the front end's backdrop pair; `None`
+    /// draws mono. Nothing ticks here: both eyes show the same moment.
+    pub fn set_eye(&mut self, to: Option<oag_raceplay::stereo::Eye>) {
+        match self {
+            Self::Fury { eye, .. } | Self::Scene { eye, .. } => *eye = to,
+        }
+    }
+
     /// This frame's picture, sized to `viewport` (the Fury sprite size and
     /// colours scale with the picture's line count) for the page showing.
     #[must_use]
     pub fn picture(&self, viewport: (f32, f32, f32, f32), root: bool) -> Picture {
         let (_, _, w, h) = viewport;
         match self {
-            Self::Fury { model, tints } => {
-                Picture::from(model.frame(h, w / h, tints.for_root(root)))
+            Self::Fury { model, tints, eye } => {
+                let mut frame = model.frame(h, w / h, tints.for_root(root));
+                if let Some(eye) = eye {
+                    seen_by(&mut frame, *eye);
+                }
+                Picture::from(frame)
             }
-            Self::Scene { model, assets } => {
+            Self::Scene { model, assets, eye } => {
                 let MenuBackdrop::Scene(assets) = &**assets else {
                     unreachable!("a scene's state is built from a scene's assets");
                 };
-                let camera = assets.view_projection(model.seconds(), w / h);
+                let camera = assets.view_projection(model.seconds(), w / h, *eye);
                 Picture::from(model.frame(camera))
             }
         }
     }
+}
+
+/// Fury's camera moved to stereo eye `eye`.
+fn seen_by(frame: &mut oag_ui::backdrop::Frame, eye: oag_raceplay::stereo::Eye) {
+    let view = Mat4::from_cols_array_2d(&frame.world_view);
+    let proj = Mat4::from_cols_array_2d(&frame.proj);
+    frame.world_view = eye.view(view).to_cols_array_2d();
+    frame.proj = eye.projection(proj).to_cols_array_2d();
 }
 
 #[cfg(test)]

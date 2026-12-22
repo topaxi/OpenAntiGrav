@@ -1093,6 +1093,27 @@ impl Chain {
         self.run(queue, encoder, view, origin, viewport, timestamps);
     }
 
+    /// [`Self::run_again`] for a stereo eye, as [`Self::run_eye`] is [`Self::run`]'s.
+    pub fn run_again_eye(
+        &self,
+        queue: &dyn oag_gpu::writes::Writes,
+        encoder: &mut wgpu::CommandEncoder,
+        view: &wgpu::TextureView,
+        (origin, viewport): ((f32, f32), (u32, u32)),
+        right: bool,
+        timestamps: Option<ChainTimestamps<'_>>,
+    ) {
+        if right && let Some(lane) = self.right_eye.borrow().as_ref() {
+            lane.current.set(1 - lane.current.get());
+            lane.fresh.set(lane.jumped.get());
+        } else if !right {
+            let lane = &self.sized.window;
+            lane.current.set(1 - lane.current.get());
+            lane.fresh.set(lane.jumped.get());
+        }
+        self.run_eye(queue, encoder, view, (origin, viewport), right, timestamps);
+    }
+
     /// [`Chain::run`] for a rectangle that need not start at the corner, with the lane it
     /// adapts in. A whole picture is `source` `(0, 0)`, `reference` its own size and a
     /// reach of `(1, 1)`, which is every bit the chain ever drew.

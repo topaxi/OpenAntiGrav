@@ -18,6 +18,9 @@ pub struct EyeBase {
 pub struct StereoLaw {
     /// The race camera's pair (HD 02.51's mode 2).
     pub race: EyeBase,
+    /// The front end's animated menu backdrop's pair (HD 02.51's mode 1), or `None` for a flat
+    /// backdrop.
+    pub backdrop: Option<EyeBase>,
     /// Where the pair came from.
     pub origin: Origin,
 }

@@ -1138,10 +1138,7 @@ pub fn capture(
     let mut shared_work = false;
     for (shot, window) in windows.into_iter().enumerate() {
         // A stereo shot's second picture is the right eye.
-        let right = eyes
-            .as_ref()
-            .filter(|_| shot == 1)
-            .map(stereo::Shots::right);
+        let right = stereo::Shots::begin_shot(eyes.as_ref(), shot, &race);
         let (target, view) = right.as_ref().map_or((&target, &view), |(t, v)| (t, v));
         // The frame's work as the session's frame loop holds it, so a capture draws what a
         // player sees whatever a split does with its submissions.

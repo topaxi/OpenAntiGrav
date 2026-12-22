@@ -28,9 +28,15 @@ impl SceneAssets {
     /// The scene camera's combined view and projection at `seconds` into its
     /// loop, at `aspect`: the camera node's world matrix through the animated
     /// chain above it, inverted, under the widget's own clip planes and
-    /// [`FOV_Y`]. Column-major, for the GPU.
+    /// [`FOV_Y`]. Column-major, for the GPU. `eye` offsets the view and shifts the projection
+    /// for a stereo eye; `None` is the mono camera.
     #[must_use]
-    pub fn view_projection(&self, seconds: f32, aspect: f32) -> [[f32; 4]; 4] {
+    pub fn view_projection(
+        &self,
+        seconds: f32,
+        aspect: f32,
+        eye: Option<oag_raceplay::stereo::Eye>,
+    ) -> [[f32; 4]; 4] {
         let world = vex::world_transforms_at(&self.data, &self.nodes, seconds)
             .get(self.camera)
             .copied()
@@ -40,7 +46,12 @@ impl SceneAssets {
         // column-vector form glam wants.
         let view = Mat4::from_cols_array(&world).inverse();
         let [near, far] = self.widget.depth;
-        (camera::perspective(FOV_Y, aspect, near, far) * view).to_cols_array_2d()
+        let projection = camera::perspective(FOV_Y, aspect, near, far);
+        let (view, projection) = match eye {
+            Some(eye) => (eye.view(view), eye.projection(projection)),
+            None => (view, projection),
+        };
+        (projection * view).to_cols_array_2d()
     }
 }
 

@@ -1,11 +1,14 @@
 //! Stereo 3D in the window: the second eye's target, how the screen is packed and what every
 //! layout and pointer reads as the screen's size under it.
 
+use anyhow::Result;
 use oag_display::stereo::Layout;
+use oag_raceplay::stereo::{Eye, Side};
 
 use crate::app::stage::Stage;
 
 use super::super::Session;
+use super::ui::UiFrame;
 
 impl Session {
     /// What stereo 3D is asked for.
@@ -101,14 +104,97 @@ impl Session {
         (f64::from(x), f64::from(y))
     }
 
-    /// The right eye's scene target when this frame shows a stereo race, running or parked under
-    /// the menus. `None` draws mono, and a target that would not build draws mono with a warning.
+    /// What goes over the resolved scene: once, or once per eye of a stereo frame with that
+    /// eye's presentation target, the lock-on sights at the marked craft's depth and the menu
+    /// backdrop at its own. Everything else lands at screen depth, at the same place in both.
+    ///
+    /// **Each eye is submitted on its own.** The eyes differ, and both write the same vertex
+    /// and uniform buffers, so two passes in one command buffer would draw the right eye's
+    /// data twice.
+    pub(super) fn draw_ui_eyes(
+        &mut self,
+        encoder: &mut wgpu::CommandEncoder,
+        ui: UiFrame,
+        stereo: bool,
+    ) -> Result<()> {
+        if !stereo {
+            return self.draw_ui(encoder, ui);
+        }
+        self.set_ui_eye(Some(Side::Left));
+        let drawn = self.draw_ui(encoder, ui);
+        let left = std::mem::replace(
+            encoder,
+            self.gpu
+                .device
+                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("right eye"),
+                }),
+        );
+        oag_gpu::split_finish::submit_with_closed(&self.gpu.queue, left.finish());
+        let drawn = drawn.and_then(|()| {
+            self.set_ui_eye(Some(Side::Right));
+            self.framebuffer.swap_eyes();
+            let drawn = self.draw_ui(encoder, ui);
+            self.framebuffer.swap_eyes();
+            drawn
+        });
+        self.set_ui_eye(None);
+        drawn?;
+        if self.packing().is_none() {
+            self.framebuffer
+                .lay_anaglyph(&self.gpu.device, encoder, self.eyes_swapped());
+        }
+        Ok(())
+    }
+
+    /// Tells the race's HUD and the menu backdrop which eye they are drawn for.
+    fn set_ui_eye(&mut self, side: Option<Side>) {
+        let eye_of = |pair| side.map(|side| Eye { side, pair });
+        let backdrop = self.backdrop_pair().and_then(eye_of);
+        if let Stage::Race(stage) = self.stack.top() {
+            let eye = stage
+                .stereo
+                .eyes()
+                .and_then(|eyes| eye_of(eyes.stereo.pair));
+            stage.race.view_state().set_sight_eye(eye);
+        }
+        if let Some(parked) = self.stack.paused_race_mut() {
+            let eye = parked
+                .stereo
+                .eyes()
+                .and_then(|eyes| eye_of(eyes.stereo.pair));
+            parked.race.view_state().set_sight_eye(eye);
+        }
+        if let Some((stage, _)) = self.stack.menus_and_screen_mut() {
+            stage.renderer.set_stereo_eye(backdrop.map(|eye| eye.side));
+            if let Some(styled) = &mut stage.styled {
+                styled.set_eye(backdrop);
+            }
+        }
+    }
+
+    /// The eye pair the menus' animated backdrop is offset by, when stereo is asked for, the
+    /// title authors one and a backdrop is showing.
+    fn backdrop_pair(&self) -> Option<oag_raceplay::stereo::EyePair> {
+        let config = self.stereo_config()?;
+        let law = self.shell.as_ref()?.title.looks.stereo?;
+        self.stack.menus()?.styled.as_ref()?;
+        Some(oag_raceplay::stereo::pair(law.backdrop?, config.strength))
+    }
+
+    /// The right eye's target when this frame shows a stereo race, running or parked under the
+    /// menus, or menus with a backdrop at depth. `None` draws mono, and a target that would not
+    /// build draws mono with a warning.
     pub(super) fn right_eye(&mut self) -> Option<wgpu::TextureView> {
         let config = self.stereo_config();
         let wanted = if self.stack.menus().is_some() {
-            self.stack
-                .paused_race_mut()
-                .is_some_and(|parked| parked.set_stereo(config))
+            if self.stack.paused_race().is_some() {
+                self.stack
+                    .paused_race_mut()
+                    .is_some_and(|parked| parked.set_stereo(config))
+            } else {
+                !self.windowed_race() && self.backdrop_pair().is_some()
+            }
         } else {
             match self.stack.top_mut() {
                 Stage::Race(stage) => stage.set_stereo(config),
