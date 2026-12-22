@@ -983,10 +983,11 @@ impl Session {
                 let extent = self.framebuffer.extent();
                 trace!(
                     "dynamic resolution, 3D: frame {frame}: left {:.3} ms + right {:.3} ms, \
-                     fed {:.3} ms, now drawing {}x{}",
+                     fed {:.3} ms, passes {:.3} ms, now drawing {}x{}",
                     (cost.total() - right.total()) * 1000.0,
                     right.total() * 1000.0,
                     cost.total() * 1000.0,
+                    self.pass_sum * 1000.0,
                     extent.0,
                     extent.1,
                 );

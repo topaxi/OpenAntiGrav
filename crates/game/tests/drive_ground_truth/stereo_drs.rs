@@ -12,6 +12,9 @@ const FRAMES: usize = 40;
 /// Milliseconds of the budget at `target_fps = 480`, the tightest there is.
 const PERIOD: f32 = 1000.0 / 480.0;
 
+/// The columns of one eye at render scale 200: twice its half of the default 1440x816 window.
+const EYE_WIDTH: u32 = 1440;
+
 /// Differing pixels between the two halves of a side-by-side picture.
 fn halves_differ(path: &Path) -> usize {
     let image = decode_png(&std::fs::read(path).expect("a screenshot")).expect("a PNG");
@@ -31,14 +34,19 @@ fn halves_differ(path: &Path) -> usize {
         .sum()
 }
 
-/// One frame's `left ms`, `right ms`, `fed ms` and the extent drawn when it was fed.
-fn fed(line: &str) -> Option<([f32; 3], String)> {
+/// One frame's `left ms`, `right ms`, `fed ms`, `passes ms` and the extent drawn when it was fed.
+fn fed(line: &str) -> Option<([f32; 4], String)> {
     let (_, rest) = line.split_once("dynamic resolution, 3D: frame ")?;
     let number =
         |after: &str| -> Option<f32> { rest.split_once(after)?.1.split(' ').next()?.parse().ok() };
     let extent = rest.split_once("now drawing ")?.1.trim().to_string();
     Some((
-        [number("left ")?, number("right ")?, number("fed ")?],
+        [
+            number("left ")?,
+            number("right ")?,
+            number("fed ")?,
+            number("passes ")?,
+        ],
         extent,
     ))
 }
@@ -132,7 +140,15 @@ fn one_extent_from(
         "{what}: {} frames fed",
         lines.len()
     );
-    for ([left, right, total], _) in &lines {
+    for (_, extent) in &lines {
+        let (width, _) = extent.split_once('x').expect("WxH");
+        let width: u32 = width.parse().expect("a width");
+        assert!(
+            width <= EYE_WIDTH,
+            "{what}: an eye of {extent} has pixels its slot cannot show"
+        );
+    }
+    for ([left, right, total, _], _) in &lines {
         assert!(*left > 0.0 && *right > 0.0, "{what}: one eye only");
         assert!(
             (left + right - total).abs() < 0.01,
@@ -142,7 +158,7 @@ fn one_extent_from(
     // A fast GPU draws even this inside the budget, and then the scale must hold instead.
     let first = &lines[0].1;
     let moved = lines.iter().any(|(_, extent)| extent != first);
-    let mut sums: Vec<f32> = lines.iter().map(|(costs, _)| costs[2]).collect();
+    let mut sums: Vec<f32> = lines.iter().map(|(costs, _)| costs[2] + costs[3]).collect();
     sums.sort_by(f32::total_cmp);
     let (median, dearest) = (sums[sums.len() / 2], sums[sums.len() - 1]);
     println!("{what}: median {median} ms, dearest {dearest} ms, moved {moved}");
