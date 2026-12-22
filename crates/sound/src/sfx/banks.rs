@@ -12,7 +12,7 @@ use log::warn;
 use oag_assets::source::Archives;
 use oag_audio::Sound;
 use oag_core::Rng;
-use oag_formats::sblk;
+use oag_formats::sblk::{self, LimitRule};
 use oag_formats::wwise::name_hash;
 
 use super::CueTables;
@@ -45,6 +45,9 @@ pub struct Banks {
     /// The title's level law ([`oag_title::SoundBanks::cue_level_law`]), stamped on every bank
     /// these cues are read from. [`Self::load`] sets it.
     pub(super) levels: oag_title::group_volume::GroupVolumeLaw,
+    /// The weapons bank and its cues' limit rule ([`oag_title::SoundBanks::weapon_copies`]), for
+    /// the later passes that read it. [`Self::load`] sets it.
+    pub(super) weapon_limits: Option<(&'static str, LimitRule)>,
     // `pub(super)`: `sfx::tests` and `sfx::engine::tests` build a `Banks` by
     // struct literal to test `pick`/`pick_at` without decoding a bank, and are
     // siblings, not descendants, of this module.
@@ -169,14 +172,28 @@ impl Banks {
                     .filter(|&cue| !Self::hashed_covers(banks.hashed_cues, cue)),
             );
         }
+        let platform = archives.layout.platform;
+        let weapons = banks.weapon_copies.map(|law| {
+            let law = law.value;
+            let rule = LimitRule {
+                quietest_needs_louder: law.quietest_needs_louder,
+                counts_stopping: law.counts_stopping,
+                children_asked: !law.child_starts_unasked.applies(platform),
+            };
+            (banks.weapons, rule)
+        });
         let mut loaded = Self::load_cues(
             archives,
             banks,
             zone,
-            Reading::plain(tick, banks.cue_level_law.value),
+            Reading {
+                weapons,
+                ..Reading::plain(tick, banks.cue_level_law.value)
+            },
             &cues,
             &|cue| cue.name(),
         );
+        loaded.weapon_limits = weapons;
         loaded.leach_attach = banks.leach_attach;
         loaded.zone_gear_up = banks.crossfade.map_or(&[], |c| c.zone_gear_up);
         loaded.zone = zone;
@@ -475,6 +492,7 @@ impl Banks {
                     hashed: voice.hashed,
                     contact: false,
                     emitters: None,
+                    weapons: None,
                 },
                 sounds,
                 Tables {
@@ -623,6 +641,7 @@ impl Banks {
                     hashed,
                     contact,
                     emitters,
+                    weapons: self.weapon_limits,
                 },
                 &mut self.sounds,
                 Tables {
@@ -932,6 +951,8 @@ pub(super) struct Reading<'a> {
     /// The cue is a contact cue walked once per block of cue variables, its guards reading them
     /// as the handler's parameters (2048), on any tick that does not walk cue variables itself.
     pub(super) contact: bool,
+    /// The weapons bank's entry and the limit rule its weapon cues are played by.
+    pub(super) weapons: Option<(&'a str, LimitRule)>,
 }
 
 impl Reading<'_> {
@@ -946,6 +967,7 @@ impl Reading<'_> {
             hashed: false,
             contact: false,
             emitters: None,
+            weapons: None,
         }
     }
 }
@@ -969,7 +991,10 @@ fn load_one(
         cockpits,
         contacts,
     } = tables;
-    match load_cue(blob, (cue, name), read) {
+    let weapons = read
+        .weapons
+        .filter(|&(weapons, _)| weapons == entry && cue.bank() == BankName::Weapons);
+    match load_cue(blob, (cue, name), Reading { weapons, ..read }) {
         Ok(Decoded {
             loaded,
             skipped,

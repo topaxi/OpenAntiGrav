@@ -17,6 +17,8 @@ const fn limit(cue: u64, copies: i8, cut_quietest: bool, cut_oldest: bool) -> Co
         copies,
         cut_quietest,
         cut_oldest,
+        quietest_needs_louder: false,
+        counts_stopping: false,
     }
 }
 

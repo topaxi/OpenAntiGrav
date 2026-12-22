@@ -87,6 +87,28 @@ pub struct InstanceLimit {
     pub cut_oldest: bool,
 }
 
+/// How the player of a bank applies its cues' [`InstanceLimit`]s. Not a field of the file: the
+/// routines differ by build (`docs/ghidra/functions/vita-2048-eu-v104/cue-instance-limit.md`,
+/// "The other titles").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LimitRule {
+    /// The quietest copy gives way only to a strictly louder newcomer.
+    pub quietest_needs_louder: bool,
+    /// A copy that is stopping still counts.
+    pub counts_stopping: bool,
+    /// A child cue's own limit is asked when its parent starts it.
+    pub children_asked: bool,
+}
+
+impl LimitRule {
+    /// The Vita's routine, which every [hashed](super::Bank::is_hashed) bank is played by.
+    pub const VITA: Self = Self {
+        quietest_needs_louder: false,
+        counts_stopping: false,
+        children_asked: true,
+    };
+}
+
 /// A cue: one playable sound, and the run of commands that plays it.
 ///
 /// Reached by index from the name table ([`Bank::sound_names`]) or by name

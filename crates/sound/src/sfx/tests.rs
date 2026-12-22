@@ -166,6 +166,8 @@ fn every_cue_names_a_bank_and_a_string() {
         pulse_without_results.cue_level_law.value
     );
     pure.cue_level_law = pulse_without_results.cue_level_law;
+    // The limit rules differ by build: Pure counts a stopping copy and asks a child's limit.
+    pure.weapon_copies = pulse_without_results.weapon_copies;
     assert_eq!(pure, pulse_without_results);
     // The cues this port holds a handle to, and only those: a held cue must not
     // also fire as a one-shot from the drain loop. The original keeps `~ENGINE`

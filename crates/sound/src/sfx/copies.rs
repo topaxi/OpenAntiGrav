@@ -2,14 +2,15 @@
 //! the admission of a play's voices against them
 //! (`docs/ghidra/functions/vita-2048-eu-v104/cue-instance-limit.md`).
 //!
-//! Wired for 2048's `SBlk` version 5 banks alone ([`Bank::is_hashed`]). The same byte is on the
-//! older banks, where the rule differs by title and is not wired.
+//! A hashed bank (2048's `SBlk` version 5) is played by the Vita's rule. On an older bank a
+//! cue is limited only where the loader set the title's [`LimitRule`] on the bank: the weapons
+//! bank's cues.
 
 use std::sync::Arc;
 
 use oag_audio::{CopyId, CopyLimit, Mixer};
 use oag_formats::sblk::timeline::Handler;
-use oag_formats::sblk::{Bank, Cue};
+use oag_formats::sblk::{Bank, Cue, LimitRule};
 
 /// One limited handler of a play.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -37,13 +38,24 @@ pub(super) fn limits_of(limits: &Limits) -> Vec<CopyLimit> {
 /// The limited handlers a voice belongs to, outermost first; empty where nothing limits it.
 pub type Limits = Arc<[HandlerLimit]>;
 
+fn rule_of(bank: &Bank) -> Option<LimitRule> {
+    if bank.is_hashed() {
+        Some(LimitRule::VITA)
+    } else {
+        bank.limit_rule
+    }
+}
+
 fn copy_limit(bank: &Bank, cue: &Cue) -> Option<CopyLimit> {
-    let limit = bank.is_hashed().then(|| cue.instance_limit()).flatten()?;
+    let rule = rule_of(bank)?;
+    let limit = cue.instance_limit()?;
     Some(CopyLimit {
         cue: (u64::from(bank.cue_table_hash()) << 16) | u64::from(cue.index),
         copies: limit.copies,
         cut_quietest: limit.cut_quietest,
         cut_oldest: limit.cut_oldest,
+        quietest_needs_louder: rule.quietest_needs_louder,
+        counts_stopping: rule.counts_stopping,
     })
 }
 
@@ -65,7 +77,11 @@ pub(super) fn of_handlers(bank: &Bank, handlers: &[Handler]) -> Vec<Limits> {
             .parent
             .and_then(|parent| out.get(parent))
             .map_or_else(Vec::new, |limits| limits.to_vec());
-        let own = bank.cue(handler.cue).and_then(|cue| copy_limit(bank, &cue));
+        let asked = handler.parent.is_none() || rule_of(bank).is_some_and(|r| r.children_asked);
+        let own = asked
+            .then(|| bank.cue(handler.cue))
+            .flatten()
+            .and_then(|cue| copy_limit(bank, &cue));
         chain.extend(own.map(|limit| HandlerLimit {
             handler: index,
             scale: handler.scale,
@@ -139,6 +155,8 @@ pub(super) fn one(cue: u64, copies: i8, cut_quietest: bool, cut_oldest: bool) ->
             copies,
             cut_quietest,
             cut_oldest,
+            quietest_needs_louder: false,
+            counts_stopping: false,
         },
     }])
 }
@@ -161,6 +179,8 @@ mod tests {
                 copies,
                 cut_quietest: false,
                 cut_oldest: true,
+                quietest_needs_louder: false,
+                counts_stopping: false,
             },
         };
         let sound = Arc::new(Sound::new(vec![1_000; 48_000], 1, 48_000).expect("sound"));

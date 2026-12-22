@@ -17,6 +17,19 @@ pub struct CopyLimit {
     pub cut_quietest: bool,
     /// Whether the oldest copy may be cut. With neither, a start at the limit is refused.
     pub cut_oldest: bool,
+    /// Whether the quietest copy gives way only to a strictly louder newcomer.
+    pub quietest_needs_louder: bool,
+    /// Whether a copy that has been cut or stopped still counts until its voices have ended.
+    pub counts_stopping: bool,
+}
+
+/// The integer volume of a full-level voice, what the original compares two copies in
+/// (`docs/ghidra/functions/vita-2048-eu-v104/cue-instance-limit.md`, "The other titles").
+/// Whole units also keep two equal levels equal across the mixer's float round trip.
+const VOLUME_UNITS: f32 = 1024.0;
+
+fn volume_units(level: f32) -> i32 {
+    (level * VOLUME_UNITS).round() as i32
 }
 
 /// One admitted copy of a cue. Stale once the copy has ended or been cut.
@@ -35,6 +48,8 @@ struct Copy {
     scale: f32,
     /// Whether the copy lives on with no voice sounding ([`Mixer::keep_copy`]).
     kept: bool,
+    /// Whether it counts until its voices have ended ([`CopyLimit::counts_stopping`]).
+    counts_stopping: bool,
 }
 
 /// Every copy that may still sound, oldest first.
@@ -52,11 +67,12 @@ impl Mixer {
     /// that is not in their gain; the quietest is the copy with the smallest product now, and
     /// the earlier one of two equals.
     ///
-    /// A cut copy's voices stop as [`Self::stop`] stops them, and from then on it is not
-    /// counted, though they are still fading.
+    /// A cut copy's voices stop as [`Self::stop`] stops them. From then on it is not counted,
+    /// though they are still fading, unless the limit [counts stopping
+    /// copies](CopyLimit::counts_stopping).
     pub fn admit_copy(&mut self, limit: &CopyLimit, gain: f32, scale: f32) -> Option<CopyId> {
         let mut live = std::mem::take(&mut self.copies.live);
-        live.retain(|copy| copy.kept || copy.voices.iter().any(|&id| self.is_playing(id)));
+        live.retain(|copy| copy.kept || self.still_counts(copy));
         let mut counted = 0_i32;
         let mut quietest: Option<(usize, f32)> = None;
         let mut oldest = None;
@@ -76,12 +92,24 @@ impl Mixer {
         } else {
             let victim = quietest
                 .filter(|_| limit.cut_quietest)
+                .filter(|&(_, least)| {
+                    !limit.quietest_needs_louder || volume_units(gain * scale) > volume_units(least)
+                })
                 .map(|(at, _)| at)
                 .or(oldest.filter(|_| limit.cut_oldest))
                 .filter(|_| limit.copies != 0);
             if let Some(at) = victim {
-                for id in live.remove(at).voices {
+                // The level it had, for a victim that goes on counting while it stops.
+                let level = self.level_of_copy(&live[at]);
+                for &id in &live[at].voices {
                     self.stop(id);
+                }
+                if live[at].counts_stopping {
+                    let copy = &mut live[at];
+                    copy.kept = false;
+                    copy.gain = level / copy.scale.max(f32::MIN_POSITIVE);
+                } else {
+                    live.remove(at);
                 }
             }
             victim.is_some()
@@ -95,6 +123,7 @@ impl Mixer {
                 gain,
                 scale,
                 kept: false,
+                counts_stopping: limit.counts_stopping,
             });
             CopyId(self.copies.next)
         });
@@ -146,8 +175,22 @@ impl Mixer {
             .live
             .iter()
             .filter(|c| c.cue == cue)
-            .filter(|c| c.kept || c.voices.iter().any(|&id| self.is_playing(id)))
+            .filter(|c| c.kept || self.still_counts(c))
             .count()
+    }
+
+    /// Whether the voice `id` named is stopped and still on its way out.
+    fn is_fading(&self, id: VoiceId) -> bool {
+        self.voices
+            .get(usize::from(id.slot))
+            .is_some_and(|v| !v.is_free() && v.release.is_some() && v.released == id.generation)
+    }
+
+    /// Whether `copy` has a voice that keeps it in its cue's count.
+    fn still_counts(&self, copy: &Copy) -> bool {
+        copy.voices
+            .iter()
+            .any(|&id| self.is_playing(id) || (copy.counts_stopping && self.is_fading(id)))
     }
 
     /// How loud `copy` is now: the gain its first live voice is played at, without the share of
