@@ -89,6 +89,7 @@ pub fn options(params: &RaceParams, source: &str) -> Result<Options> {
             .then_some(u32::from(params.eliminator_kill_target)),
         no_driver_for_class: !oag_ai::coverage::project_driver_covers(&params.class),
         server_source: true,
+        mixed_room: Some(params.family.clone()).filter(|family| !family.is_empty()),
         // A network race: it mounts the room's mods and nothing else that changes a race
         // (`load_with`).
         network: true,
@@ -349,11 +350,23 @@ fn staged_wreck(race: &mut Race) {
     }
 }
 
-/// The state hash a prepared race starts from: what the client must reproduce to
-/// join.
+/// The hash a prepared race starts from, which the client must reproduce to join: of its state,
+/// or in a mixed room, where two copies of the circuit differ in a last bit, of its rules and
+/// its field (`oag_raceplay::RaceSim::rules_hash`).
 #[must_use]
-pub fn fingerprint(race: &Race) -> u64 {
-    race.core.sim.state_hash()
+pub fn fingerprint(race: &Race, params: &RaceParams) -> u64 {
+    if mixed(params) {
+        race.core.sim.rules_hash()
+    } else {
+        race.core.sim.state_hash()
+    }
+}
+
+/// Whether the race seats another title of the family than the host's, so that the server's
+/// state is sent and adopted.
+#[must_use]
+pub fn mixed(params: &RaceParams) -> bool {
+    !params.family.is_empty()
 }
 
 /// Loads, starts and prepares the race `params` names, from `source`, and names
@@ -408,13 +421,15 @@ pub fn load_with(
     Ok((race, title))
 }
 
-/// Refuses a title other than the server's, by name.
+/// Refuses a title other than the server's, by name. A mixed room takes in the family's other
+/// titles, and the load refuses one outside the family
+/// (`oag_raceplay::Options::mixed_room`).
 ///
 /// # Errors
 ///
 /// The two titles differ.
 pub fn check_title(params: &RaceParams, opened: &str) -> Result<()> {
-    if !params.title.is_empty() && params.title != opened {
+    if !mixed(params) && !params.title.is_empty() && params.title != opened {
         return Err(anyhow!(
             "the server races {:?} and this source is {opened:?}",
             params.title

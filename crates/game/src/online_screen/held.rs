@@ -6,6 +6,7 @@
 //! starts no race with a member who is not ready.
 
 use oag_net::wire::online::{Phase, Snapshot};
+use oag_title::cross_play::Half;
 use oag_ui::language::StringTable;
 
 /// The circuits and ships of the title this machine is running.
@@ -15,6 +16,8 @@ pub struct Held {
     tracks: Vec<String>,
     /// The ship variants this install does not ship.
     absent_ships: Vec<String>,
+    /// The title's half of its family, when this install holds the family's content.
+    half: Option<Half>,
 }
 
 /// What this machine lacks of a room.
@@ -53,7 +56,53 @@ impl Held {
         Self {
             tracks: circuits.into_iter().map(entry).collect(),
             absent_ships,
+            half: None,
         }
+    }
+
+    /// Notes the family this install can race in.
+    #[must_use]
+    pub fn in_family(mut self, half: Option<Half>) -> Self {
+        self.half = half;
+        self
+    }
+
+    /// The family this install can race in, if any.
+    #[must_use]
+    pub fn half(&self) -> Option<Half> {
+        self.half
+    }
+
+    /// That family's name, empty for none.
+    #[must_use]
+    pub fn family(&self) -> &'static str {
+        self.half.map_or("", |half| half.play().family)
+    }
+
+    /// Where this install keeps the circuit its `family` calls `shared`; `None` for another
+    /// family's, or a name the family does not share.
+    #[must_use]
+    pub fn shared_entry(&self, family: &str, shared: &str) -> Option<String> {
+        self.half
+            .filter(|half| half.play().family == family)?
+            .play()
+            .entry(shared)
+    }
+
+    /// [`Self::lacks_race`] for another title's race: the circuit by its `family`'s name, and
+    /// a ship outside the family is one this machine does not have.
+    #[must_use]
+    pub fn lacks_family_race<'a>(
+        &self,
+        (family, shared): (&str, &str),
+        ships: impl IntoIterator<Item = &'a str> + Clone,
+    ) -> Option<Lack> {
+        let Some(entry) = self.shared_entry(family, shared) else {
+            return Some(Lack::Circuit);
+        };
+        let flies = |ship: &str| ship.is_empty() || self.half.is_some_and(|half| half.flies(ship));
+        self.lacks_race(&entry, ships.clone())
+            .or_else(|| (!ships.into_iter().all(flies)).then_some(Lack::Ship))
     }
 
     /// What this machine lacks of a race on `circuit` with `ships` in it.

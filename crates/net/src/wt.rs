@@ -870,6 +870,8 @@ mod tests {
 
         let mut client = connect(&addr, identity.hash()).expect("connect");
         client.send_control(&Control::Hello {
+            family: String::new(),
+            title: String::new(),
             livery: String::new(),
             protocol: PROTOCOL,
             name: "test".into(),

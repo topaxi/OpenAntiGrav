@@ -120,6 +120,7 @@ impl LanFacts {
             platform: &self.platform,
             content: self.content,
             installed: &self.race.installed,
+            family: self.held.family(),
         }
     }
 }
@@ -307,6 +308,7 @@ impl Session {
             port: oag_net::lan::DEFAULT_PORT,
             discovery_port: oag_net::discovery::PORT,
             absent_ships: shell.absent_ships.clone(),
+            half: shell.half,
             share: Some(shelf),
         };
         let (hosted, own_link) = match Hosted::spawn(config) {
@@ -363,6 +365,12 @@ impl Session {
         oag_net::wire::Pick {
             team: &self.lan_team,
             livery: &self.lan_livery,
+            title: self.shell.as_ref().map_or("", |shell| shell.title.name),
+            family: self
+                .shell
+                .as_ref()
+                .and_then(|shell| shell.half)
+                .map_or("", |half| half.play().family),
         }
     }
 
@@ -685,7 +693,10 @@ impl Session {
                     first.push_str(&format!(" ({you})"));
                 }
                 match own.poll() {
-                    Ok(Some(net)) => {
+                    Ok(Some(mut net)) => {
+                        if let Some(facts) = &self.lan_facts {
+                            net.find_circuit(&facts.held);
+                        }
                         // The host's welcome has come: START was pressed and the race loaded.
                         self.net = Some(Box::new(net));
                         self.lan = Some(Lan {
@@ -813,7 +824,7 @@ impl Session {
                 mut pending,
                 to,
             } => match pending.poll() {
-                Ok(Some(net)) => {
+                Ok(Some(mut net)) => {
                     let mine = self.shell.as_ref().map_or("", |shell| shell.title.name);
                     if let Err(e) = oag_net::race::check_title(net.params(), mine) {
                         self.back_to_browse(browser, &format!("{e:#}"));
@@ -822,9 +833,14 @@ impl Session {
                     // What another joiner picked is only known now.
                     let lack = self.lan_facts.as_ref().and_then(|facts| {
                         let params = net.params();
-                        facts
-                            .held
-                            .lacks_race(&params.track, params.teams.iter().map(String::as_str))
+                        let ships = params.teams.iter().map(String::as_str);
+                        if params.family.is_empty() {
+                            facts.held.lacks_race(&params.track, ships)
+                        } else {
+                            facts
+                                .held
+                                .lacks_family_race((&params.family, &params.track), ships)
+                        }
                     });
                     if let (Some(lack), Some(shell)) = (lack, self.shell.as_ref()) {
                         let why = lack.line(&shell.strings);
@@ -835,6 +851,9 @@ impl Session {
                     if let Some(why) = self.lan_missing_mods(net.params(), pending.received()) {
                         self.back_to_browse(browser, &why);
                         return;
+                    }
+                    if let Some(facts) = &self.lan_facts {
+                        net.find_circuit(&facts.held);
                     }
                     self.net = Some(Box::new(net));
                     self.lan = Some(Lan {
@@ -942,6 +961,8 @@ pub(super) fn lan_params(
     let picks = oag_net::race::eliminator_picks(options);
     oag_net::wire::RaceParams {
         title: title.to_string(),
+        // A LAN host names the family at START, when somebody brought another title of it.
+        family: String::new(),
         track: options.track.clone().unwrap_or_default(),
         team: options.team.clone().unwrap_or_default(),
         teams: Vec::new(),
@@ -1127,6 +1148,7 @@ mod tests {
                 .expect("bound")
                 .port();
             let (hosted, own_link) = Hosted::spawn(Config {
+                half: None,
                 source: source.clone(),
                 mount: Some(oag_raceplay::race_mods::mounting::Mount {
                     layering: mods
@@ -1147,6 +1169,8 @@ mod tests {
             })
             .expect("hosts");
             let pick = |livery| oag_net::wire::Pick {
+                family: "",
+                title: "",
                 team: "assegai",
                 livery,
             };

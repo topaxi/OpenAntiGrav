@@ -977,6 +977,8 @@ pub(crate) struct Shell {
     /// [`Self::tracks`] - what the CIRCUIT row shows once MODE is Zone. See
     /// `boot::Shell::zone_tracks` and [`Self::tracks_for`].
     pub(crate) zone_tracks: Vec<(catalogue::Track, String)>,
+    /// The title's half of its family (`boot::Shell::half`).
+    pub(crate) half: Option<oag_title::cross_play::Half>,
     /// The ship variants this install does not ship (`catalogue::Team::absent_variants`).
     pub(crate) absent_ships: Vec<String>,
     /// What the title's `DemoConfig.xml` authors for its attract demo (`session::demo`).
@@ -1159,6 +1161,7 @@ impl Shell {
             circuits.iter().map(String::as_str),
             self.absent_ships.clone(),
         )
+        .in_family(self.half)
     }
 
     /// Builds every field a booted [`boot::Shell`] settles, keeping
@@ -1247,6 +1250,7 @@ impl Shell {
                 .collect(),
             demo_config: boot_shell.demo_config.clone(),
             benchmark_presets: boot_shell.benchmark_presets.clone(),
+            half: boot_shell.half,
             absent_ships: boot_shell
                 .teams
                 .iter()

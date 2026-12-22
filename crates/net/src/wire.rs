@@ -105,7 +105,13 @@ impl Held {
 pub struct RaceParams {
     /// The title the server opened (`oag_title::Title::name`), checked by name.
     pub title: String,
-    /// The circuit as `--track` names it.
+    /// The family of a mixed room, one that seats another title than [`Self::title`]; empty for
+    /// every other race. A mixed room races by the family's rules, and its server sends the
+    /// race's state every tick ([`Datagram::State`]), which its clients adopt
+    /// (`docs/architecture/adr/0130-a-mixed-room-sends-the-servers-state.md`).
+    pub family: String,
+    /// The circuit as `--track` names it; in a mixed room, as the family names it
+    /// (`oag_title::cross_play::CrossPlay::shared_name`).
     pub track: String,
     /// The team a seat flies when [`Self::teams`] names none for it, as `--team` names it.
     pub team: String,
@@ -169,11 +175,18 @@ pub struct Pick<'a> {
     pub team: &'a str,
     /// The livery folder (`livery2`), as `--livery` takes it; empty for the team's default.
     pub livery: &'a str,
+    /// The title this machine has open (`oag_title::Title::name`); empty says it is the host's.
+    pub title: &'a str,
+    /// The family this machine can race in (`oag_title::cross_play::Half`), empty for none.
+    pub family: &'a str,
 }
 
 impl<'a> From<&'a str> for Pick<'a> {
     fn from(team: &'a str) -> Self {
-        Self { team, livery: "" }
+        Self {
+            team,
+            ..Self::default()
+        }
     }
 }
 
@@ -205,6 +218,10 @@ pub enum Control {
         team: String,
         /// The skin this person wants to fly it in ([`Pick::livery`]).
         livery: String,
+        /// The title this person has open ([`Pick::title`]).
+        title: String,
+        /// The family of titles they can race with ([`Pick::family`]).
+        family: String,
         /// The seat token a lobby handed this person for this race, empty on a LAN host or
         /// a plain `oag-server`. A server started with seat tokens seats a hello by it.
         token: String,
@@ -254,6 +271,9 @@ pub enum Control {
         /// The host's player key over the checkpoint statement.
         signature: [u8; 64],
     },
+    /// Server to client, in a mixed room: [`Datagram::State`] whole, after resent ticks and
+    /// before the end.
+    State(State),
     /// Either way: the race is over or the peer is leaving.
     End {
         /// Why.
@@ -313,6 +333,49 @@ pub enum Datagram {
         /// The ticks.
         confirmed: Confirmed,
     },
+    /// Server to client, in a mixed room, every tick: a part of the race's state.
+    State(State),
+}
+
+/// A mixed room's race state, or one part of it.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct State {
+    /// The tick the world is at: the record of the tick before it led here.
+    pub tick: u32,
+    /// Which part this is, below [`Self::parts`].
+    pub part: u8,
+    /// How many parts the state is cut into, at most [`State::MAX_PARTS`].
+    pub parts: u8,
+    /// `oag_raceplay::RaceSim::server_state`, or its part.
+    pub bytes: Vec<u8>,
+}
+
+impl State {
+    /// The bytes a part's own header takes in a datagram.
+    pub const HEADER: usize = 7;
+    /// The most parts a state may be cut into: a full field's largest needs two datagrams, and
+    /// a stranger's count must not reserve memory. Chosen.
+    pub const MAX_PARTS: u8 = 16;
+
+    fn put(&self, out: &mut Vec<u8>) {
+        out.extend_from_slice(&self.tick.to_le_bytes());
+        out.push(self.part);
+        out.push(self.parts);
+        out.extend_from_slice(&self.bytes);
+    }
+
+    fn take(reader: &mut Reader<'_, Le>) -> Result<Self, Malformed> {
+        let state = Self {
+            tick: reader.u32()?,
+            part: reader.u8()?,
+            parts: reader.u8()?,
+            bytes: reader.take(reader.remaining())?.to_vec(),
+        };
+        if state.part >= state.parts || state.parts > Self::MAX_PARTS {
+            return Err(Malformed("a state part outside its state"));
+        }
+        Ok(state)
+    }
 }
 
 /// A message that would not parse.
@@ -446,6 +509,7 @@ impl RaceParams {
         for livery in liveries {
             put_string(out, livery);
         }
+        put_string(out, &self.family);
         out.extend_from_slice(&self.seed.to_le_bytes());
         out.push(self.people);
         out.push(u8::from(self.opponents));
@@ -478,6 +542,7 @@ impl RaceParams {
             .map(|_| reader.string().map(livery_name))
             .collect::<Result<Vec<_>, _>>()?;
         liveries.truncate(oag_gameplay::MAX_PLAYERS);
+        let family = reader.string()?;
         let seed = reader.u64()?;
         let people = reader.u8()?;
         let opponents = reader.u8()? != 0;
@@ -490,6 +555,7 @@ impl RaceParams {
             .collect::<Result<Vec<_>, _>>()?;
         Ok(Self {
             title,
+            family,
             track,
             team,
             teams,
@@ -525,6 +591,8 @@ impl Control {
                 name,
                 team,
                 livery,
+                title,
+                family,
                 token,
             } => {
                 out.push(1);
@@ -533,6 +601,8 @@ impl Control {
                 put_string(&mut out, name);
                 put_string(&mut out, team);
                 put_string(&mut out, livery);
+                put_string(&mut out, title);
+                put_string(&mut out, family);
                 put_string(&mut out, token);
             }
             Self::Welcome {
@@ -580,6 +650,10 @@ impl Control {
                 out.extend_from_slice(chain);
                 out.extend_from_slice(signature);
             }
+            Self::State(state) => {
+                out.push(10);
+                state.put(&mut out);
+            }
         }
         out
     }
@@ -602,6 +676,8 @@ impl Control {
                     name: reader.string()?,
                     team: reader.string()?,
                     livery: livery_name(reader.string()?),
+                    title: reader.string()?,
+                    family: reader.string()?,
                     token: reader.string()?,
                 }
             }
@@ -639,6 +715,7 @@ impl Control {
                     signature,
                 }
             }
+            10 => Self::State(State::take(&mut reader)?),
             _ => return Err(Malformed("unknown control message")),
         };
         reader.end()?;
@@ -673,6 +750,10 @@ impl Datagram {
                 out.push(0x11);
                 out.extend_from_slice(&lead.to_le_bytes());
                 confirmed.put(&mut out);
+            }
+            Self::State(state) => {
+                out.push(0x13);
+                state.put(&mut out);
             }
         }
         out
@@ -714,6 +795,7 @@ impl Datagram {
                     confirmed: Confirmed::take(&mut reader)?,
                 }
             }
+            0x13 => Self::State(State::take(&mut reader)?),
             _ => return Err(Malformed("unknown datagram")),
         };
         reader.end()?;

@@ -428,6 +428,7 @@ impl Rooms {
             build: &theirs.build,
             title: &theirs.title,
             platform: &theirs.platform,
+            family: "",
             content: theirs.content,
             installed: &theirs.installed,
         };
@@ -437,6 +438,7 @@ impl Rooms {
             build: &server.build,
             title: &server.title,
             platform: &server.platform,
+            family: "",
             content,
             installed: &[],
         };
@@ -777,6 +779,7 @@ impl Rooms {
                 let pick = Pick {
                     team: &team,
                     livery: &livery,
+                    ..Pick::default()
                 };
                 self.ready(id, pick, ready, assist)
             }
@@ -1373,6 +1376,8 @@ impl Rooms {
         let max_assist = u8::try_from(oag_physics::pilot_assist::Level::ALL.len() - 1).unwrap_or(0);
         let params = RaceParams {
             title: room.settings.title.clone(),
+            // A room seats one title: `differs` refuses the rest.
+            family: String::new(),
             track: room.settings.track.clone(),
             team: teams.first().cloned().unwrap_or_default(),
             teams,

@@ -31,8 +31,16 @@ pub struct Here<'a> {
 /// What this machine lacks of the race `host` offers, to a joiner flying `ship`.
 #[must_use]
 pub fn lack_of(here: &Here<'_>, host: &Advert, ship: &str) -> Option<Lack> {
+    let ships = [host.ship.as_str(), ship];
+    if host.title == here.local.title {
+        return here.held.lacks_race(&host.circuit, ships);
+    }
+    if here.held.family() != host.family {
+        // Another title altogether, which `compat` says.
+        return None;
+    }
     here.held
-        .lacks_race(&host.circuit, [host.ship.as_str(), ship])
+        .lacks_family_race((&host.family, &host.shared_circuit), ships)
 }
 
 /// The reason line for a host whose race runs mod code this build cannot, `None` for any other.
@@ -321,6 +329,7 @@ mod tests {
         );
         let here = Here {
             local: Local {
+                family: "",
                 protocol: 1,
                 build: "b",
                 title: "t",
@@ -345,6 +354,8 @@ mod tests {
             ),
         ] {
             let host = Advert {
+                family: String::new(),
+                shared_circuit: String::new(),
                 protocol: 1,
                 port: 1,
                 hash: [0; 32],

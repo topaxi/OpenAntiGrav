@@ -196,11 +196,42 @@ impl ModsDiffer {
 
 /// `title` as it races in a room it shares with its family's other titles
 /// ([`oag_title::cross_play::CrossPlay::rules`]).
-fn family_rules(title: &'static oag_title::Title) -> Result<&'static oag_title::Title> {
-    let half = title
+fn family_rules(
+    title: &'static oag_title::Title,
+    family: &str,
+) -> Result<&'static oag_title::Title> {
+    Ok(family_half(title, family)?.rules.unwrap_or(title))
+}
+
+/// `title`'s half of `family`.
+fn family_half(
+    title: &'static oag_title::Title,
+    family: &str,
+) -> Result<&'static oag_title::cross_play::CrossPlay> {
+    title
         .cross_play
-        .with_context(|| format!("{} races no other title", title.name))?;
-    Ok(half.rules.unwrap_or(title))
+        .filter(|half| half.family == family)
+        .with_context(|| format!("{} does not race the titles of {family:?}", title.name))
+}
+
+/// `options` with the circuit a mixed room names, as `title` keeps it. The name is the host's,
+/// so one the family does not share is refused.
+fn on_shared_circuit(
+    options: &Options,
+    title: &'static oag_title::Title,
+    family: &str,
+) -> Result<Options> {
+    let half = family_half(title, family)?;
+    let asked = options.track.as_deref().unwrap_or_default();
+    let track = half
+        .shared_name(asked)
+        .map(|_| asked.to_string())
+        .or_else(|| half.entry(asked))
+        .with_context(|| format!("{} shares no circuit {asked:?}", title.name))?;
+    Ok(Options {
+        track: Some(track),
+        ..options.clone()
+    })
 }
 
 fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLoad> {
@@ -251,10 +282,16 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         )?
     };
     let (opened, craft_opened, title, craft_title) = pair.into_parts();
-    let (title, craft_title) = if options.mixed_room {
-        (family_rules(title)?, family_rules(craft_title)?)
+    let on_shared;
+    let (options, title, craft_title) = if let Some(family) = &options.mixed_room {
+        on_shared = on_shared_circuit(options, title, family)?;
+        (
+            &on_shared,
+            family_rules(title, family)?,
+            family_rules(craft_title, family)?,
+        )
     } else {
-        (title, craft_title)
+        (options, title, craft_title)
     };
     #[cfg_attr(not(feature = "view"), allow(unused_mut))]
     let mut archives = opened.archives.memoising_reads();
@@ -545,7 +582,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     stages::checkpoint()?;
     oag_assets::load_trace::phase("roster and opponent tuning");
     // The grid's roster - see `roster::available`.
-    let available = if options.mixed_room {
+    let available = if options.mixed_room.is_some() {
         roster::family_pool(craft_title)
     } else {
         roster::available(

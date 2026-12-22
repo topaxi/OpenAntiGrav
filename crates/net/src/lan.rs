@@ -26,12 +26,13 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
 use anyhow::{Context, Result};
+use oag_title::cross_play::Half;
 use web_time::{Duration, Instant};
 
 use crate::discovery::{Advert, Responder};
 use crate::host::Host;
 use crate::link::{Link, Loopback};
-use crate::lobby::Lobby;
+use crate::lobby::{Lobby, Titles};
 use crate::serve::{self, Pace};
 use crate::wire::{Control, PROTOCOL, RaceParams};
 use crate::wt::{Identity, Listener};
@@ -70,9 +71,55 @@ pub struct Config {
     /// The ship variants this machine does not ship: a joiner flying one is refused, since
     /// the race here would load and fly it differently.
     pub absent_ships: Vec<String>,
+    /// The host title's half of its family, when its source holds the family's content: people
+    /// with the family's other titles may then join a race the family shares ([`Self::shared`]).
+    pub half: Option<Half>,
     /// What a joiner that lacks one of `params.mods` is sent; `None` sends nothing.
     #[cfg(feature = "mod-share")]
     pub share: Option<crate::mod_share::Shelf>,
+}
+
+impl Config {
+    /// The family's half and its name for the circuit, when this race is one the family's
+    /// other titles can join: a circuit, mode and class they share, a craft they all have, and
+    /// no race mods, which are made for one title.
+    #[must_use]
+    pub fn shared(&self) -> Option<(Half, String)> {
+        let half = self.half?;
+        let race = &self.params;
+        if !race.mods.is_empty() || !(race.team.is_empty() || half.flies(&race.team)) {
+            return None;
+        }
+        let circuit = half.shares(&race.track, &race.mode, &race.class)?;
+        Some((half, circuit))
+    }
+
+    /// The race for the people waiting in `lobby`: the head count, the ship and skin each asked
+    /// for in the order they are seated ([`RaceParams::team`] stands for anyone who asked for
+    /// none), and, where one of them has another title open, the mixed room's race.
+    #[must_use]
+    pub fn race_of(&self, lobby: &Lobby) -> RaceParams {
+        let mut params = self.params.clone();
+        params.people = u8::try_from(lobby.len().clamp(1, oag_gameplay::MAX_PLAYERS)).unwrap_or(1);
+        params.teams = lobby.teams();
+        params.liveries = lobby.liveries();
+        if lobby.mixed()
+            && let Some((half, circuit)) = self.shared()
+        {
+            params.family = half.play().family.to_string();
+            params.track = circuit;
+        }
+        params
+    }
+
+    /// Which titles this host's lobby takes in.
+    #[must_use]
+    pub fn titles(&self) -> Titles {
+        Titles {
+            host: self.params.title.clone(),
+            half: self.shared().map(|(half, _)| half),
+        }
+    }
 }
 
 /// Where a hosted race is.
@@ -251,6 +298,8 @@ fn run(
     let stopped = || shared.2.load(Ordering::Relaxed);
     let mut lobby = Lobby::new();
     lobby.refuse_ships(config.absent_ships.clone());
+    let offer = config.shared();
+    lobby.take_titles(config.titles());
     #[cfg(feature = "mod-share")]
     if let Some(shelf) = config.share.clone() {
         lobby.share(shelf);
@@ -283,6 +332,12 @@ fn run(
                 people: u8::try_from(names.len()).unwrap_or(u8::MAX),
                 circuit: config.params.track.clone(),
                 ship: config.params.team.clone(),
+                family: offer
+                    .as_ref()
+                    .map_or_else(String::new, |(half, _)| half.play().family.to_string()),
+                shared_circuit: offer
+                    .as_ref()
+                    .map_or_else(String::new, |(_, circuit)| circuit.clone()),
             });
         }
         set(shared, None, Some(names));
@@ -293,12 +348,7 @@ fn run(
     set(shared, Some(Phase::Loading), None);
     lobby.poll();
     lobby.turn_away("the host started the race");
-    let mut params = config.params.clone();
-    params.people = u8::try_from(lobby.len().clamp(1, oag_gameplay::MAX_PLAYERS)).unwrap_or(1);
-    // Each person flies the ship they asked for, in the order they are seated; the host's own
-    // choice (`params.team`) stands for anyone who asked for none.
-    params.teams = lobby.teams();
-    params.liveries = lobby.liveries();
+    let params = config.race_of(&lobby);
     let loaded = crate::race::load_with(&params, &config.source, config.mount.clone());
     let (race, _title) = match loaded {
         Ok(loaded) => loaded,

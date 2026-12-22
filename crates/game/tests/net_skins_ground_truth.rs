@@ -66,6 +66,7 @@ fn race_of(
         .expect("bound")
         .port();
     let (hosted, own_link) = Hosted::spawn(Config {
+        half: None,
         source: source.to_string(),
         mount: None,
         content: Default::default(),
@@ -152,7 +153,11 @@ fn check(on: (&oag_title::Title, &str), picks: [Pick<'_>; 2], refused: &str) {
 }
 
 fn pick<'a>(team: &'a str, livery: &'a str) -> Pick<'a> {
-    Pick { team, livery }
+    Pick {
+        team,
+        livery,
+        ..Pick::default()
+    }
 }
 
 #[test]

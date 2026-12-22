@@ -371,9 +371,10 @@ impl Carried for Projectiles {
             self.slots[at].read(from)?;
             seen[at] = true;
         }
-        for (slot, seen) in self.slots.iter_mut().zip(seen) {
+        let empty = Self::new().slots;
+        for ((slot, seen), empty) in self.slots.iter_mut().zip(seen).zip(empty) {
             if !seen {
-                *slot = Projectile::default();
+                *slot = empty;
             }
         }
         Ok(())
@@ -561,5 +562,66 @@ impl RaceSim {
             .map(|(index, pad)| (index, Vec3::from(pad.centre()).distance_squared(centre)))
             .min_by(|(_, a), (_, b)| a.total_cmp(b))
             .map(|(index, _)| index)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{Race, RaceSim, SimSetup, ViewSetup};
+
+    fn sim() -> RaceSim {
+        let setup = SimSetup::headless(oag_race::Mode::SingleRace, 7);
+        let modules = crate::extensions::Prepared::default();
+        let mut race = Box::new(Race::start(setup, ViewSetup::headless(), modules));
+        for _ in 0..300 {
+            race.tick_sim_only(&oag_gameplay::PlayerInputs::none());
+        }
+        race.core.sim.clone()
+    }
+
+    #[test]
+    fn a_race_takes_a_state_of_its_own_tick_and_no_other() {
+        let mut ours = sim();
+        let state = ours.server_state();
+        let hash = ours.state_hash();
+        assert_eq!(ours.adopt_server_state(&state), Ok(()));
+        assert_eq!(ours.state_hash(), hash);
+        ours.world.tick += 1;
+        assert!(ours.adopt_server_state(&state).is_err());
+    }
+
+    /// The bytes are a stranger's: whatever they hold, they are taken as a state in range or
+    /// refused with the race left as it was, and the race runs on either way.
+    #[test]
+    fn no_bytes_break_the_race() {
+        let ours = sim();
+        let state = ours.server_state();
+        let hash = ours.state_hash();
+        for cut in 0..state.len() {
+            let mut race = ours.clone();
+            assert!(race.adopt_server_state(&state[..cut]).is_err(), "{cut}");
+            assert_eq!(race.state_hash(), hash, "{cut}");
+        }
+        let mut rng = oag_core::rng::Rng::new(3);
+        for round in 0..4_000 {
+            let mut bent = state.clone();
+            for _ in 0..=rng.next_u32() % 3 {
+                let at = rng.next_u32() as usize % bent.len();
+                bent[at] = rng.next_u32().to_le_bytes()[0];
+            }
+            let mut race = ours.clone();
+            if race.adopt_server_state(&bent).is_err() {
+                assert_eq!(race.state_hash(), hash, "round {round}");
+            }
+            let setup = SimSetup::headless(oag_race::Mode::SingleRace, 7);
+            if round % 40 == 0 {
+                let modules = crate::extensions::Prepared::default();
+                let mut whole = Box::new(Race::start(setup, ViewSetup::headless(), modules));
+                whole.core.sim = race;
+                for _ in 0..5 {
+                    whole.tick_sim_only(&oag_gameplay::PlayerInputs::none());
+                }
+            }
+        }
     }
 }

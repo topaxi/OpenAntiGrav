@@ -456,9 +456,10 @@ pub struct Options {
     /// [`Options::source`] may be a server extraction (`oag_source::extract`): set by the
     /// headless server only. A client never opens one.
     pub server_source: bool,
-    /// Whether the race is a room's that takes in another title of the family, and so runs by
-    /// the family's rules ([`oag_title::cross_play::CrossPlay::rules`]) from this title's files.
-    pub mixed_room: bool,
+    /// The family of the room this race is in, when the room takes in another title of it: the
+    /// race runs by the family's rules ([`oag_title::cross_play::CrossPlay::rules`]) from this
+    /// title's files, and [`Self::track`] may be the family's name for the circuit.
+    pub mixed_room: Option<String>,
     /// Play the trail-hit sparks on the player regardless of the trigger.
     ///
     /// A verification aid for the draw path alone - see the `--trail-sparks`

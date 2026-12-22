@@ -216,7 +216,7 @@ impl Pending {
             // See `race::Options::no_driver_for_class`.
             no_driver_for_class: !oag_ai::coverage::project_driver_covers(&self.class),
             server_source: false,
-            mixed_room: false,
+            mixed_room: None,
             mode: self.mode,
             // **From the settings here too, the same reason `difficulty`
             // below is** - `--race` has its own `settings::Settings`, loaded

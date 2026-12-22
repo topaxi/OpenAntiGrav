@@ -20,6 +20,7 @@ pub(crate) const IMAGE: &str = "pulse-psp-eu.chd";
 
 pub(crate) fn params() -> RaceParams {
     RaceParams {
+        family: String::new(),
         liveries: Vec::new(),
         mods: Vec::new(),
         title: String::new(),
@@ -265,6 +266,7 @@ fn a_lan_host_is_found_joined_started_and_raced_by_two_over_real_sockets() {
         probe.local_addr().expect("bound").port()
     };
     let (hosted, own_link) = Hosted::spawn(Config {
+        half: None,
         mount: None,
         source: source.clone(),
         params,
@@ -1105,7 +1107,7 @@ fn sweep_what_judging_a_five_minute_hosted_race_costs_the_lobby() {
     };
     const TICKS: u32 = 18_000;
     let (mut race, _) = oag_net::race::load(&params, &source).expect("loads");
-    let fingerprint = oag_net::race::fingerprint(&race);
+    let fingerprint = oag_net::race::fingerprint(&race, &params);
     let mut edges = [oag_gameplay::input::Input::new(); 2];
     let cross = oag_gameplay::input::Button::Cross.bit();
     let records: Vec<TickRecord> = (0..TICKS)

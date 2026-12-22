@@ -34,7 +34,7 @@ fn held(tick: u32, seat: u32) -> Held {
 /// `ticks` records as an honest host makes them, and the race's tick-0 hash.
 fn honest(params: &RaceParams, ticks: u32) -> (u64, Vec<TickRecord>) {
     let mut race = race(params);
-    let fingerprint = crate::race::fingerprint(&race);
+    let fingerprint = crate::race::fingerprint(&race, params);
     let mut edges = [Input::new(); 2];
     let records = (0..ticks)
         .map(|tick| {

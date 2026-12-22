@@ -1339,6 +1339,7 @@ mod tests {
     fn a_race_job_round_trips_through_its_stdin_line() {
         let job = RaceJob {
             params: RaceParams {
+                family: String::new(),
                 liveries: Vec::new(),
                 mods: Vec::new(),
                 title: "Wipeout Pulse".into(),

@@ -58,6 +58,64 @@ impl CrossPlay {
     }
 }
 
+/// A title that holds its family's content now, so its network races may take the family in.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Half {
+    title: &'static crate::Title,
+    play: &'static CrossPlay,
+}
+
+impl Half {
+    /// `title`'s half, or `None` for a title with no family or whose source lacks an add-on
+    /// the family needs. `mounted` are the archives of the add-ons its source has.
+    pub fn of<'a>(
+        title: &'static crate::Title,
+        mounted: impl IntoIterator<Item = &'a str> + Clone,
+    ) -> Option<Self> {
+        let play = title.cross_play?;
+        play.complete(mounted).then_some(Self { title, play })
+    }
+
+    /// The title's own name.
+    #[must_use]
+    pub fn title(&self) -> &'static str {
+        self.title.name
+    }
+
+    /// The family's data on this title.
+    #[must_use]
+    pub fn play(&self) -> &'static CrossPlay {
+        self.play
+    }
+
+    fn race(&self) -> &'static crate::RaceDefaults {
+        self.play.rules.unwrap_or(self.title).race
+    }
+
+    /// Whether the family races `team`: 2048's own craft are not HD's.
+    #[must_use]
+    pub fn flies(&self, team: &str) -> bool {
+        self.race()
+            .team_variants
+            .is_some_and(|roster| roster.split_ignore_case(team).is_some())
+    }
+
+    /// The family's name for the circuit of a race on `entry` in `mode` and `class`, or `None`
+    /// for a race a mixed room cannot run.
+    #[must_use]
+    pub fn shares(&self, entry: &str, mode: &str, class: &str) -> Option<String> {
+        let classed = self.race().speed_classes.is_some_and(|ladder| {
+            ladder
+                .names
+                .iter()
+                .any(|rung| rung.eq_ignore_ascii_case(class))
+        });
+        (classed && self.play.races(mode))
+            .then(|| self.play.shared_name(entry))
+            .flatten()
+    }
+}
+
 /// An entry name with its leading separators, separator style and case aside.
 fn fold(name: &str) -> String {
     name.trim_start_matches(['/', '\\'])

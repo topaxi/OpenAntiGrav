@@ -21,7 +21,11 @@ fn start((title, source): &(&Title, String), shared: &str, mixed_room: bool) -> 
     let half = title.cross_play.expect("a cross-play title");
     let options = Options {
         source: source.clone(),
-        track: Some(half.entry(shared).expect("a shared circuit")),
+        track: if mixed_room {
+            Some(shared.to_string())
+        } else {
+            half.entry(shared)
+        },
         team: Some("Qirex_c1".into()),
         class: "RAPIER".into(),
         mode: oag_race::Mode::SingleRace,
@@ -32,7 +36,7 @@ fn start((title, source): &(&Title, String), shared: &str, mixed_room: bool) -> 
         weapons_override: Some(true),
         server_source: true,
         network: true,
-        mixed_room,
+        mixed_room: mixed_room.then(|| half.family.to_string()),
         ..Options::default()
     };
     let loaded = oag_raceplay::load_sim(&options).expect(shared);

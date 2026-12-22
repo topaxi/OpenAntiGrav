@@ -108,6 +108,8 @@ pub struct NetPlay {
     /// What the record of this seat holds ([`crate::rejoin_record`]).
     rejoin: Option<Rejoin>,
     record: RefCell<Record>,
+    /// A mixed room's circuit as this machine keeps it ([`Self::find_circuit`]).
+    circuit: Option<String>,
     /// The mods the LAN host sent for its races ([`Pending::with_received`]).
     received: Vec<oag_mod::Mod>,
     /// How this machine came to the race ([`Pending::at`]).
@@ -301,6 +303,7 @@ impl Pending {
             redial: RefCell::new(redial),
             rejoin,
             record: RefCell::new(Record::default()),
+            circuit: None,
             received,
             venue: self.venue,
             hashes: Cell::new((0, 0)),
@@ -389,6 +392,21 @@ impl NetPlay {
         &self.welcome.params
     }
 
+    /// Whether another title of the family is in this race: it cannot be recorded, since this
+    /// machine's copy re-runs its inputs to another race
+    /// (`docs/architecture/adr/0130-a-mixed-room-sends-the-servers-state.md`).
+    #[must_use]
+    pub fn mixed(&self) -> bool {
+        oag_net::race::mixed(self.params())
+    }
+
+    /// Looks a mixed room's circuit up in what this install holds, for the menus and the
+    /// loading screen, which know it by this title's name. The load looks it up itself.
+    pub fn find_circuit(&mut self, held: &crate::online_screen::Held) {
+        let params = &self.welcome.params;
+        self.circuit = held.shared_entry(&params.family, &params.track);
+    }
+
     /// The seat (grid slot) this machine flies.
     #[must_use]
     pub fn seat(&self) -> usize {
@@ -430,7 +448,8 @@ impl NetPlay {
         let find_race_mods =
             oag_raceplay::race_mods::Finder(std::sync::Arc::new(move |_, _| Ok(listed.clone())));
         Ok(Options {
-            track: server.track,
+            track: self.circuit.clone().or(server.track),
+            mixed_room: server.mixed_room,
             team: server.team,
             class: server.class,
             mode: server.mode,
@@ -508,7 +527,7 @@ impl NetPlay {
         client.ready(race)?;
         println!(
             "net: ready at state {:#018x}, waiting for the start",
-            oag_net::race::fingerprint(race)
+            oag_net::race::fingerprint(race, &self.welcome.params)
         );
         Ok(())
     }

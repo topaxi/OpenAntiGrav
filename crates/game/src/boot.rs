@@ -217,6 +217,8 @@ pub struct Shell {
     pub map_screens: Option<Screens>,
     /// The raceable circuits, for the menus.
     pub tracks: Vec<oag_raceplay::catalogue::Track>,
+    /// The title's half of its family, when the source holds the family's content.
+    pub half: Option<oag_title::cross_play::Half>,
     /// The circuits a Zone race can be picked from. See [`oag_title::ZoneCircuit::menu_tracks`].
     pub zone_tracks: Vec<oag_raceplay::catalogue::Track>,
     /// What the title's own `DemoConfig.xml` authors for its attract demo, when it ships one.
@@ -1001,6 +1003,10 @@ pub fn load_shell(
             title,
             platform: archives.layout.platform,
             serial: archives.layout.serial.clone(),
+            half: oag_title::cross_play::Half::of(
+                title,
+                archives.add_ons.iter().map(|add_on| add_on.archive),
+            ),
             screens,
             encrypted_dlc,
             map_screens,
@@ -1199,6 +1205,7 @@ pub fn assemble(shell: Shell, media: Media) -> Boot {
         strings,
         tracks,
         zone_tracks: _,
+        half: _,
         demo_config: _,
         benchmark_presets: _,
         circuit_names,

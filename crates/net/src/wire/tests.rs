@@ -14,6 +14,7 @@ fn held(buttons: u32, x: f32) -> Held {
 
 fn params() -> RaceParams {
     RaceParams {
+        family: String::new(),
         liveries: vec!["livery2".into(), String::new(), "livery4".into()],
         mods: Vec::new(),
         title: "Wipeout Pulse".into(),
@@ -42,6 +43,8 @@ fn params() -> RaceParams {
 fn every_control_message_round_trips() {
     let messages = [
         Control::Hello {
+            family: String::new(),
+            title: String::new(),
             livery: "livery3".into(),
             protocol: PROTOCOL,
             name: "client".into(),
@@ -233,6 +236,8 @@ fn every_datagram_round_trips_with_the_exact_bits() {
 #[test]
 fn a_bad_message_is_refused_by_name() {
     let hello = Control::Hello {
+        family: String::new(),
+        title: String::new(),
         livery: String::new(),
         protocol: PROTOCOL,
         name: "x".into(),
@@ -350,6 +355,8 @@ fn a_board_round_trips_on_the_wire_and_as_a_hex_line() {
 #[test]
 fn a_skin_that_is_no_folder_name_is_read_as_none() {
     let hello = |livery: &str| Control::Hello {
+        family: String::new(),
+        title: String::new(),
         protocol: PROTOCOL,
         name: "client".into(),
         team: "Feisar".into(),
