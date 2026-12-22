@@ -67,6 +67,13 @@ Still unread (measure; recipes in `docs/rendering/stereo.md`):
   them is an optimisation of ours, not the original's. Its 320x180 bloom history
   blends the other eye's previous picture in 3D (88). Unread: whether the hull
   probe SPU job (`0x003c4a70`) runs per frame or per eye.
+- **For the sights and backdrop wire lane: measured 2026-12-22**
+  (`docs/rendering/stereo.md`, "Sights, the race camera and the backdrop, read
+  live"; frames and poses in `data/reference/hd-stereo/`). Ready to wire:
+  project the Missile and Leach sights with each eye's own race matrix (A 0.12,
+  B 0.040625), so they sit at the target's depth (92), with the flat HUD staying
+  at zero; give the menu backdrop A 0.01, B (65/900) x 0.2 (92, about 18.5 px at
+  1280 wide). Pose ours from `grid-0000.json`'s `render_mono` (Vineta K, Feisar).
 - 02.51's mode-0 camera (`FUN_000f5d54`) is unidentified; wiring needs only
   modes 2 (race) and 1 (front end).
 - Omega imports `libSceHmd`; its VR path is not traced (callers of `sceHmd*`).
