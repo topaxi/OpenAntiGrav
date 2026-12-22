@@ -14,10 +14,19 @@ the field rules are the offline Tournament's ([race-modes.md](../gameplay/race-m
 
 ## The room form
 
-`TOURNAMENT` (`OFF`, 2 to 8) under `MODE` on the RACE page, for a Single Race a LAN host or an
-online room is being set up with. The circuits after the chosen one are the title's own list
-order, round again past the end (`oag_game::online_screen::tournament_legs`). Chosen: the
-original's `Tournament C` picker, one circuit per leg, is not modelled.
+`MODE` on the RACE page lists Tournament after Single Race, under the disc's own mode name
+(`MSC_EVENT_TOURN`), on a LAN host's or online room's page of a title that runs one. Racebox
+never lists it. While it is picked, `RACES` (2 to 8) stands below `MODE`, opening on 4, the
+length the disc's own campaign Tournament cells author. Every Single Race row, `WEAPONS`
+included, stays. A stored Tournament reads as Single Race on a page that does not list it
+(`oag_game::settings::Race::page_mode`). Decided 2026-12-22.
+
+A Tournament room is never open to the title's family: no other title races that mode
+(`cross_play::MODES`).
+
+The circuits after the chosen one are the title's own list order, round again past the end
+(`oag_game::online_screen::tournament_legs`). Chosen: the original's `Tournament C` picker, one
+circuit per leg, is not modelled.
 
 ## Between legs
 
@@ -30,7 +39,8 @@ original's `Tournament C` picker, one circuit per leg, is not modelled.
 - Online, a later leg starts when every member has asked, or 45 s after the leg
   (`BETWEEN_LEGS_MS`). No START and no new ship pick: the field, teams and seats are the first
   leg's. The grid is the standings, people included (`GridRule::Standings`). Nobody may join or
-  edit the room until the last leg.
+  edit the room until the last leg: the room screen drops `ROOM SETTINGS`, greys `START RACE`
+  and names the next leg's circuit (`Snapshot::leg`).
 - LAN: the host thread waits for every person still in to dial again, naming their seat
   (`lan::series::seat_token`), or 60 s for all but the host player.
 
@@ -38,8 +48,9 @@ original's `Tournament C` picker, one circuit per leg, is not modelled.
 
 - A person who leaves keeps their slot and points; our AI flies it and it scores nothing more.
   On a LAN a person absent when the next leg starts is out for the rest.
-- Dropping during a leg and rejoining that leg is the single race's rejoin. Not exercised in a
-  later leg by any test.
+- In an online room, dropping during a later leg and rejoining it is the single race's rejoin:
+  same seat, same totals. A LAN host's race has no rejoin (its seats take no token mid-race), so
+  a drop there lasts until the next leg.
 - A server-run room passes to its next member when the owner leaves and goes on. A LAN host's or
   player host's leaving ends it for everybody, with the existing host-left line.
 
@@ -54,5 +65,6 @@ original's `Tournament C` picker, one circuit per leg, is not modelled.
 ## Evidence
 
 `crates/net/tests/tournament_ground_truth.rs` (HD disc): two legs through a real lobby and
-through a LAN host, the server's and both clients' points equal after each. Menus: two real
+through a LAN host, the server's and both clients' points equal after each; a rejoin in the
+lobby's second leg, and a LAN person who leaves between legs. Menus: two real
 games, LAN and online, both ran two legs with matching standings (2026-12-22).
