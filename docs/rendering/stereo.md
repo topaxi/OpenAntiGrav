@@ -508,8 +508,8 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   velocity, jitter and history, before the next eye overwrites the shared depth
   and velocity. Both eyes walk one jitter sequence: the left eye's history also
   counts the mono frames drawn before it (a loading draw, the race before 3D was
-  switched on), so the right one is set to it each frame. Switching 3D on or off
-  forgets the history; a paused race parked under the menus stays spatial, as
+  switched on), so the right one is set to it each frame. The first race frame
+  drawn after 3D was switched on or off forgets the history; a paused race parked under the menus stays spatial, as
   mono does.
 - **Glow.** Pulse's and Pure's bloom composite lands on the HUD pass, after both
   eyes are recorded, so each eye prepares its own (a `Bloom` lane per eye) and
@@ -573,7 +573,8 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   the previous build's on HD, Pulse and Pure.
 - **Open.** Dynamic resolution under stereo; at `3D Power` 0 an eye is not byte
   equal to the mono picture (a low-frequency glow difference, present with FSR 1
-  before this wiring; cause unread);
+  before this wiring; cause unread); 3D switched off and on again within one pause
+  keeps the history, as no race frame is drawn in between (read, not seen);
   tags and popups at depth; the picker's craft; a law for 2048 and Omega;
   stereo with split screen.
 
