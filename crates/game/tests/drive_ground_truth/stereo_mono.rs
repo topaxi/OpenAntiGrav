@@ -1,0 +1,129 @@
+//! A stereo eye against the mono picture at `3D Power` 0, through the window's own draw
+//! (`docs/rendering/stereo.md`, "An eye against the mono picture"). The two runs have to be the
+//! same race drawn under the same conditions, which takes three things:
+//!
+//! - frame-packed in a window of 1280x1470, so an eye is 1280x720 on screen unscaled;
+//! - one menu frame drawn before the race loads: `--drive` draws only what a screenshot asks
+//!   for, and a load's warm-up frame drawn before any other takes the window's size rather than
+//!   the eye's, which HD's exposure then starts from;
+//! - the circuit's blended list sorted by depth in both, as 3D draws Pulse and Pure.
+
+use std::path::Path;
+
+use oag_texture::replacer::{Image, decode_png};
+
+const FRAMES: usize = 3;
+
+fn frames(
+    image: &Path,
+    tag: &str,
+    profile: &str,
+    reconstruction: &str,
+    stereo: bool,
+) -> Vec<Image> {
+    let scratch = oag_testdata::scratch::dir(tag);
+    let config = scratch.join("config/oag");
+    std::fs::create_dir_all(&config).expect("a config dir");
+    let window = if stereo { "1280x1470" } else { "1280x720" };
+    std::fs::write(
+        config.join("settings.toml"),
+        format!(
+            "[display]\nwindow_size = \"{window}\"\n[render_profiles.\"{profile}\"]\n\
+             target_fps = \"off\"\nscenery_sort = \"depth\"\n"
+        ),
+    )
+    .expect("a profile");
+    let path = |name: &str| scratch.join(format!("{name}.png"));
+    let race: String = (0..FRAMES)
+        .map(|at| format!("ticks 1; screenshot {}; ", path(&at.to_string()).display()))
+        .collect();
+    let script = format!(
+        "boot; select racebox; press cross; until page=race; screenshot {}; select launch_race; \
+         press cross; until screen=picker; press cross; until screen.id=ship-select; press cross; \
+         until stage=race within 6000; until sim_tick=200 within 6000; {race}quit",
+        path("menu").display()
+    );
+    let mods = scratch.join("no-mods");
+    let mut env = vec![("OAG_MODS", mods.to_str().expect("a path").to_string())];
+    if stereo {
+        env.push(("OAG_STEREO", "frame-packed".to_string()));
+        env.push(("OAG_STEREO_POWER", "0".to_string()));
+    }
+    let env: Vec<_> = env
+        .iter()
+        .map(|(name, value)| (*name, value.as_str()))
+        .collect();
+    let shots: Vec<_> = (0..FRAMES).map(|at| path(&at.to_string())).collect();
+    let run = super::drive_in(
+        scratch,
+        "state.jsonl",
+        image,
+        &script,
+        None,
+        &env,
+        &["--reconstruction", reconstruction],
+        &["--no-audio", "--no-effects", "--no-intro"],
+        false,
+    );
+    assert!(
+        run.output.status.success(),
+        "{tag}: {}",
+        run.why_not_success()
+    );
+    shots
+        .iter()
+        .map(|shot| decode_png(&std::fs::read(shot).expect("a screenshot")).expect("a PNG"))
+        .collect()
+}
+
+/// Pixels of `eye`, the 1280x720 rows of `packed` from `top`, that are not `mono`'s.
+fn differing(mono: &Image, packed: &Image, top: usize) -> usize {
+    assert_eq!((mono.width, mono.height), (1280, 720));
+    assert_eq!((packed.width, packed.height), (1280, 1470));
+    let eye = &packed.rgba[top * 1280 * 4..(top + 720) * 1280 * 4];
+    mono.rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(eye.as_chunks::<4>().0)
+        .filter(|(mono, eye)| mono != eye)
+        .count()
+}
+
+fn each_eye_is_the_mono_picture(name: &str, profile: &str) {
+    let Some(image) = oag_testdata::image(name) else {
+        return;
+    };
+    for reconstruction in ["fsr3", "fsr1"] {
+        let tag = format!("drive-stereo-mono-{reconstruction}");
+        let mono = frames(&image, &tag, profile, reconstruction, false);
+        let packed = frames(&image, &tag, profile, reconstruction, true);
+        for (at, (mono, packed)) in mono.iter().zip(&packed).enumerate() {
+            for (eye, top) in [("left", 0), ("right", 750)] {
+                assert_eq!(
+                    differing(mono, packed, top),
+                    0,
+                    "{name}, {reconstruction}: frame {at}, {eye} eye"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn hd_eyes_are_the_mono_picture_at_zero_power() {
+    each_eye_is_the_mono_picture("hdfury-ps3-eu-dec.iso", "Wipeout HD (PS3)");
+}
+
+#[test]
+#[ignore = "needs data/images/pulse-psp-eu.chd"]
+fn pulse_eyes_are_the_mono_picture_at_zero_power() {
+    each_eye_is_the_mono_picture("pulse-psp-eu.chd", "Wipeout Pulse (PSP)");
+}
+
+#[test]
+#[ignore = "needs data/images/pure-psp-eu.chd"]
+fn pure_eyes_are_the_mono_picture_at_zero_power() {
+    each_eye_is_the_mono_picture("pure-psp-eu.chd", "Wipeout Pure (PSP)");
+}

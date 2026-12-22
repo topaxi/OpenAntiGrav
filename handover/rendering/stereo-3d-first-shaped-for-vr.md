@@ -133,12 +133,7 @@ player-set size in inches.
    (`docs/rendering/stereo.md`, "Wired"). HD, then Pulse (PSP and PS2) and Pure
    with a law of ours.
 2. Left open:
-   - **HD under FSR 3 at `3D Power` 0 is not always byte equal between the eyes**
-     (a few pixels on some runs, at a fixed scale too, and before the eyes were
-     timed; `docs/rendering/dynamic-resolution.md`, "Stereo 3D"; cause unread).
-     The overlay's scene, blur, bloom and upscale rows show the left eye alone.
-   - **An eye at `3D Power` 0 differs from mono** by a low-frequency glow
-     (FSR 1 and FSR 3 alike; read, cause not).
+   - The overlay's scene, blur, bloom and upscale rows show the left eye alone.
    - **The Fury backdrop's right-eye trail is not cleared when 3D goes off** (read, not
      seen): on again, it starts from old frames for a moment. Reseed it from the left's
      (`render/backdrop/stereo.rs`, `right_eye_history_is_stale`).
