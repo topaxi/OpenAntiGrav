@@ -552,12 +552,25 @@ Other threads that load: the `--race` and `--screenshot` routes load on the main
 `dist`) and 1.1 MiB (`--screenshot`). `oag-server` loads the simulation half on its main
 thread and ships for Linux only; its stack mapping read 436 KiB after the load (`dev`).
 
+Two more threads start a race and keep the 2 MiB default, both measured in `quick` with
+their ground truths: `lan-host` (the simulation half and `Race::start` of a game hosting a
+LAN race, `net_ground_truth`) peaked at 620 KiB, and `oag-timeline` (the replay viewer's
+pass, `replay_timeline_ground_truth`) at 968 KiB.
+
+The boxing and the thread's size cost no load time: twelve alternating headless `--race
+--dry-run` runs each on 2048 Event 1, HD and Pulse (`dist`, load average 22 to 30) gave
+minimum wall times of 0.990/0.976, 0.727/0.719 and 0.295/0.309 s before/after, and
+1,800-tick autopilot traces of the three are byte-identical.
+
 **Guard.** `oag_testdata::stack::within_load_stack_budget` runs a load on a 768 KiB
 stack, 37.5 % of the 2 MiB default. Three ground-truth tests that load anyway go through
-it (`vita_2048_hud_event`, `hd_record_target`, `own_shield`: 2048, HD, Pulse), so
+it (`vita_2048_hud_event`, with its forked circuit's `Race::start`, `hd_record_target`,
+`own_shield`: 2048, HD, Pulse), so
 `just test-data` aborts with `thread 'load-stack-budget-768-KiB' has overflowed its stack`
 when the load grows back. It covers `load` and `load_event` without a `TextureSink`, in
-the `dev` profile; `quick` frames do not fit it.
+the `dev` profile; `quick` frames do not fit it. It guards the depth, not the thread's size:
+taking `spawn_big` away again fails nothing, because after the boxing even `quick` fits
+2 MiB.
 
 ## Gameplay state
 
