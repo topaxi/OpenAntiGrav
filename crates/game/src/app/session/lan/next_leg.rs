@@ -72,7 +72,6 @@ impl Session {
             }
             step => {
                 self.lan = Some(Lan { step });
-                return;
             }
         }
     }
