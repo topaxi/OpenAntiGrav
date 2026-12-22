@@ -76,6 +76,20 @@ impl Session {
             if let Some(cue) = verdict {
                 stage.race.core.raise_cue(cue);
             }
+            // The lines an HD-lineage race ends with that only the results know of
+            // (`docs/ghidra/functions/vita-2048-eu-v104/hd-lineage-sounds.md`, "Announcer").
+            // Raised here rather than on the finishing tick, chosen.
+            if stage.race.sounds().lineage_voices.is_some() {
+                let last_round = stage
+                    .run
+                    .tournament
+                    .as_ref()
+                    .is_some_and(oag_raceplay::tournament::Progress::is_last_leg);
+                let medal = stage.observation().campaign_medal;
+                for cue in crate::endrace_voice::lineage_result_cues(last_round, medal) {
+                    stage.race.core.raise_cue(cue);
+                }
+            }
             stage.endrace = Some(EndRace::Touch(Box::new(TouchRuntime::new(
                 *prep, model, place,
             ))));

@@ -36,7 +36,7 @@ a spelled read of a hashed one finds nothing.
 | `PickupVoice(*)` | `NGP_PICKUP_*`, no lineage fork (`WeaponPickup_DrawPerson`, `0x8120d732`); no lineage speech bank holds one | speech slot | 85 | silent |
 | `PassVoice`, `ElitePassVoice` | the 2048 summary (`0x810cf5fe`) needs a `GameMode`; HD's banks hold neither line | - | 80 | silent |
 | `RaceVoice(Place1..8)` | the lineage results screen (`0x8111e31a`) posts a place only with no HD campaign node, and no speech bank of the mode holds a place line | - | 80 | silent |
-| `RaceVoice(Complete)` | `RaceManager_Update` (`0x8117174a`, single-player arm): `RACE_COMPLETE` for Arcade, Free Play and Multiplayer Race, plus `TOURN_COMPLETE` on a tournament's last round; `SESS_COMPLETE` for Time Trial, Zone, Speed Lap, Elimination, Zone Battle and Detonator | `speech_results.bnk` | 85 | wired; `TOURN_COMPLETE` open |
+| `RaceVoice(Complete)` | `RaceManager_Update` (`0x8117174a`, single-player arm): `RACE_COMPLETE` for Arcade, Free Play and Multiplayer Race, plus `TOURN_COMPLETE` on a tournament's last round; `SESS_COMPLETE` for Time Trial, Zone, Speed Lap, Elimination, Zone Battle and Detonator | `speech_results.bnk` | 85 | wired; `TOURN_COMPLETE` raised with the results, chosen |
 | `PerfectLap`, `NewLapRecord`, `RaceVoice(FinalLap)` | `PERFECT_LAP`, `NEW_LAP_REC`, `FINAL_LAP` ([race-voices.md](race-voices.md)) | speech slot, `speech_results.bnk` | 80 | wired |
 | `Ready`, `Go`, `StartBeat` | `ready`, `go`, `HBEAT`; never the 2048 event's `321_NGP`/`Go_NGP` ([countdown-voice.md](countdown-voice.md)) | speech slot | 80 | wired |
 | `ShieldActive` | `shieldactive` for the local player (`0x811c6ca8`) | speech slot | 80 | wired |
@@ -45,7 +45,8 @@ a spelled read of a hashed one finds nothing.
 | `ContElim` | `cont_elim`, gated on lineage (`Hud_UpdateMessages`, `0x81150730`) | speech slot | 75 | wired |
 | `EmpReady`, `EmpFull` | `EMPREADY`, `EMPFULL` (`FUN_8117e9c2`) | `DLC1/speech_det.bnk` | 80 | wired |
 | Zone ladder | `zone_5` to `zone_100` off the table at `0x8151f980`, posted one zone late (`0x81186862`) | `DLC1/speech_zone.bnk` | 80 | wired |
-| Zone class line | `MR_*` off the same table, at zones 1, 2, 3, 5, 7, 12, 16, 20, 27, 35, 42, 50, 60, 75 | `DLC1/speech_zone.bnk` | 70 | open: the port's stage edge is 2048's |
+| Zone class line | `MR_*` off the same table, at zones 1, 2, 3, 5, 7, 12, 16, 20, 27, 35, 42, 50, 60, 75, before the ladder's line | `DLC1/speech_zone.bnk` | 70 | wired by zone; 2048's `Z_*` class line is silent there, its tone kept |
+| Medal line | `gold_med`, `silver_med`, `bronze_med` on the HD campaign's end-race photo screen (`0x8111bb6c`, gated on an HD campaign node) | `speech_results.bnk` | 75 | wired with the results page, chosen moment |
 
 ## Weapons
 
@@ -98,11 +99,9 @@ a Wwise set that is not read (`~ENGINE` is `Unplayed` in `oag_omega::race::WWISE
 
 ## Open
 
-- `TOURN_COMPLETE` on the last leg of a tournament: the port raises no cue for it.
-- `gold_med`, `silver_med`, `bronze_med` on the HD campaign's end-race photo screen (`0x8111bb6c`, gated on
-  an HD campaign node), and `gold_med_shrt` and its pair on a speed lap (`0x811c2ad6`, same gate): the
-  port raises none of them on 2048.
-- The Zone class lines, and `ZONE_Wave`/`ZONE_Pulse` in a lineage Zone race (kept as 2048's).
+- `gold_med_shrt` and its pair on a speed lap (`0x811c2ad6`, gated on an HD campaign node): the port
+  raises none of them on 2048, whose HUD gets no campaign lap targets.
+- `ZONE_Wave`/`ZONE_Pulse` in a lineage Zone race (kept as 2048's).
 - `MINEEXPL`: cue of `weapons.bnk` whose list runs only opcodes `0x1b` and `0x05`, which the reader does
   not play, so a mine's blast stays silent (as it was).
 

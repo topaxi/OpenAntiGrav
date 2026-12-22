@@ -9,7 +9,7 @@
 //! and outcome and which screen is on top this tick, which cue starts. The
 //! session plays it through [`oag_sound::sfx::MenuSfx`].
 
-use oag_gameplay::cue::Cue;
+use oag_gameplay::cue::{Cue, RaceVoice};
 use oag_tables::race_campaign::Medal;
 use oag_title::{MedalScreen, ResultsLaw, TournamentPlace};
 
@@ -67,6 +67,17 @@ pub fn medal_cue(medal: Medal) -> Cue {
         Medal::Silver => Cue::MedalSilver,
         _ => Cue::MedalBronze,
     }
+}
+
+/// What the results of an HD-lineage race on 2048 add to the announcer: the tournament line
+/// on its last round, then the campaign medal's.
+#[must_use]
+pub fn lineage_result_cues(last_round: bool, medal: Option<crate::records::Medal>) -> Vec<Cue> {
+    last_round
+        .then_some(Cue::RaceVoice(RaceVoice::TournamentComplete))
+        .into_iter()
+        .chain(medal.map(|m| medal_cue(crate::unlock::to_campaign_medal(m))))
+        .collect()
 }
 
 impl Voice {
@@ -152,6 +163,19 @@ impl Voice {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn an_hd_lineage_race_ends_with_the_tournament_and_medal_lines() {
+        use super::*;
+        assert_eq!(lineage_result_cues(false, None), []);
+        assert_eq!(
+            lineage_result_cues(true, Some(crate::records::Medal::Silver)),
+            [
+                Cue::RaceVoice(RaceVoice::TournamentComplete),
+                Cue::MedalSilver
+            ]
+        );
+    }
+
     use super::*;
     use oag_race::Mode;
 

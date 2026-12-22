@@ -16,14 +16,13 @@ A HD or Fury campaign race loads HD's announcer, weapon and ship sounds
 
 Each row and its read recipe is in that page's "Open" list:
 
-- `TOURN_COMPLETE` on a tournament's last leg.
-- The HD campaign's medal lines: `gold_med`/`silver_med`/`bronze_med` at the end-race photo
-  (`0x8111bb6c`) and the speed lap's `*_med_shrt` (`0x811c2ad6`).
-- The Zone class lines and the Zone wave and pulse of a lineage race.
+- The speed lap's medal lines `*_med_shrt` (`0x811c2ad6`): blocked, the 2048 HUD is given no
+  campaign lap targets (`speed_lap_medal` is `None`).
+- The Zone wave and pulse of a lineage race.
 - `MINEEXPL`: our reader does not run opcodes `0x1b`/`0x05` of its list.
 - **Omega** posts the same race lines; conditions unread
   ([race-voices.md](../../docs/ghidra/functions/vita-2048-eu-v104/race-voices.md), "Omega").
 
 ## Next Steps
 
-1. Wire the medal and tournament lines (speech_results.bnk, posts read).
+1. Give the 2048 HUD the HD campaign lap targets, then raise `*_med_shrt` on the lap.

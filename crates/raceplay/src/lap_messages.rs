@@ -170,22 +170,21 @@ impl LapWatch {
     fn speaks(&self, line: fn(RaceVoices) -> &'static [RaceClass], mode: oag_race::Mode) -> bool {
         self.hud
             .race_voices
-            .zip(race_class(mode))
-            .is_some_and(|(voices, class)| line(voices).contains(&class))
+            .is_some_and(|voices| line(voices).contains(&race_class(mode)))
     }
 }
 
-/// The announcer's event class for `mode`. A mode no 2048 event runs has none, and hears
-/// nothing (`docs/ghidra/functions/vita-2048-eu-v104/race-voices.md`, "Modes").
-fn race_class(mode: oag_race::Mode) -> Option<RaceClass> {
+/// The announcer's event class for `mode`
+/// (`docs/ghidra/functions/vita-2048-eu-v104/race-voices.md`, "Modes").
+fn race_class(mode: oag_race::Mode) -> RaceClass {
     use oag_race::Mode;
     match mode {
-        Mode::SingleRace => Some(RaceClass::Race),
-        Mode::TimeTrial | Mode::SpeedLap => Some(RaceClass::Trial),
-        Mode::Eliminator => Some(RaceClass::Elimination),
-        Mode::Zone => Some(RaceClass::Zone),
-        Mode::Detonator | Mode::ZoneBattle => Some(RaceClass::Combat),
-        _ => None,
+        Mode::SingleRace => RaceClass::Race,
+        Mode::TimeTrial | Mode::SpeedLap => RaceClass::Trial,
+        Mode::Eliminator => RaceClass::Elimination,
+        Mode::Zone => RaceClass::Zone,
+        Mode::Detonator | Mode::ZoneBattle => RaceClass::Combat,
+        Mode::Tournament | Mode::Head2Head => RaceClass::Series,
     }
 }
 

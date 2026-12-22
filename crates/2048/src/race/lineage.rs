@@ -2,7 +2,7 @@
 //! (`docs/ghidra/functions/vita-2048-eu-v104/hd-lineage-sounds.md`).
 
 use oag_title::HashedCue::{Plays, Unplayed};
-use oag_title::lap_hud::RaceClass::{Combat, Elimination, Race, Trial, Zone};
+use oag_title::lap_hud::RaceClass::{Combat, Elimination, Race, Series, Trial, Zone};
 use oag_title::lineage::LineageSounds;
 
 /// The legacy spellings the weapon sites post for a HD-lineage mode, by this port's cue names
@@ -143,6 +143,30 @@ const LADDER: &oag_title::ZoneAnnouncer = &oag_title::ZoneAnnouncer {
     streams: None,
 };
 
+/// The `MR_*` column of the table at `0x8151f980`, by the zone each is posted at.
+const CLASS_LINES: &[(u16, &str)] = &[
+    (1, "MR_SVE"),
+    (2, "MR_VEN"),
+    (3, "MR_SFL"),
+    (5, "MR_FLA"),
+    (7, "MR_SRA"),
+    (12, "MR_RAP"),
+    (16, "MR_SPH"),
+    (20, "MR_PHA"),
+    (27, "MR_SUP"),
+    (35, "MR_ZEN"),
+    (42, "MR_SUZ"),
+    (50, "MR_Z_SUB"),
+    (60, "MR_Z_M1"),
+    (75, "MR_Z_SUP"),
+];
+
+/// 2048's class step with no line: the lineage posts its lines by zone ([`CLASS_LINES`]).
+const CLASS_TONE: &oag_title::ZoneClassAnnouncer = &oag_title::ZoneClassAnnouncer {
+    classes: &[],
+    ..*super::ZONE_CLASS_ANNOUNCER
+};
+
 /// The HD and Fury add-ons' sounds.
 pub const SOUNDS: LineageSounds = LineageSounds {
     banks: BANKS,
@@ -158,11 +182,15 @@ pub const SOUNDS: LineageSounds = LineageSounds {
     final_lap: "FINAL_LAP",
     complete: "RACE_COMPLETE",
     session_complete: "SESS_COMPLETE",
+    tournament_complete: "TOURN_COMPLETE",
+    medals: ["gold_med", "silver_med", "bronze_med"],
+    class_lines: CLASS_LINES,
+    class_tone: CLASS_TONE,
     voices: oag_title::lap_hud::RaceVoices {
-        perfect_lap: &[Race, Trial, Elimination, Zone, Combat],
-        new_lap_record: &[Race, Trial, Elimination, Zone, Combat],
-        final_lap: &[Race, Trial, Elimination, Combat],
-        complete: &[Race, Trial, Elimination, Zone, Combat],
+        perfect_lap: &[Race, Series, Trial, Elimination, Zone, Combat],
+        new_lap_record: &[Race, Series, Trial, Elimination, Zone, Combat],
+        final_lap: &[Race, Series, Trial, Elimination, Combat],
+        complete: &[Race, Series, Trial, Elimination, Zone, Combat],
         place: &[],
     },
 };

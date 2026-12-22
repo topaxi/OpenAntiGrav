@@ -33,6 +33,14 @@ pub struct LineageSounds {
     pub complete: &'static str,
     /// Cue name of the line that ends every other mode's race.
     pub session_complete: &'static str,
+    /// Cue name of the line that also ends a tournament's last round.
+    pub tournament_complete: &'static str,
+    /// The medal lines of the results, gold, silver and bronze.
+    pub medals: [&'static str; 3],
+    /// The speed-class lines of the Zone bank, by the zone number that posts each.
+    pub class_lines: &'static [(u16, &'static str)],
+    /// The speed-class step in place of the title's own: its tone, and no line of its own.
+    pub class_tone: &'static crate::ZoneClassAnnouncer,
     /// Which event classes post which lap and race line, in place of the title's own.
     pub voices: RaceVoices,
 }
