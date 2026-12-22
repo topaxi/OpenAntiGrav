@@ -627,7 +627,7 @@ pub fn programs(data: &[u8]) -> Vec<(usize, Result<Program>)> {
     let mut out = Vec::new();
     let mut at = 0;
     while at + 4 <= data.len() {
-        let Some(hit) = data[at..].windows(4).position(|w| w == b"GXP\0") else {
+        let Some(hit) = crate::tag_scan::find(&data[at..], b"GXP\0") else {
             break;
         };
         let start = at + hit;
