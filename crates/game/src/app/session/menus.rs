@@ -482,6 +482,10 @@ impl Session {
                     .as_ref()
                     .and_then(|shell| shell.zone_target_default.clone())
                     .map_or(value, menu::Value::Text),
+                // Offline pages do not list Tournament; a network page is re-seeded with it.
+                ("race.mode", menu::Value::Text(_)) if self.settings.race.picks_tournament() => {
+                    menu::Value::Text(oag_race::Mode::SingleRace.name().to_string())
+                }
                 _ => value,
             };
             // Rows this platform drops (`prepare.rs`) are not a gap.
@@ -813,7 +817,7 @@ impl Session {
         // implies.
         // A mode this title does not offer (a stored `detonator` on a Pulse whose Detonator
         // data no mod that is on carries) is refused the same way, with a line saying so.
-        if let Some(mode) = oag_race::Mode::from_name(&self.settings.race.mode) {
+        if let Some(mode) = self.settings.race.page_mode() {
             match self.shell.as_ref() {
                 Some(shell) if !shell.offers_mode(mode) => log::warn!(
                     "race.mode {:?} is not a mode {} offers; racing {} instead",

@@ -1105,7 +1105,7 @@ pub(super) fn picker_page(
 
     use oag_ui_screens::picker::{Details, Entry, Kind, Picker};
     let mut grid_columns = 0;
-    let mode = oag_race::Mode::from_name(&settings.race.mode).unwrap_or_default();
+    let mode = settings.race.page_mode().unwrap_or_default();
     // The live screen relabels its stat rows in Zone: `session::picker::track_screen`.
     let zone_layout;
     let layout = match title.front_end {

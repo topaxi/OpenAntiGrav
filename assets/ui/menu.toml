@@ -419,6 +419,16 @@ string_id = "OAG_RACE_MODE"
 setting = "race.mode"
 values_from = "race_modes"
 
+# How many races a network Tournament runs. Left out unless RACE TYPE is Tournament, which only a
+# network game of a title with a network Tournament lists (`ValueSource::TournamentRaces`,
+# `oag_game::rules_row`).
+[[page.entry]]
+kind = "choice"
+label = "RACES"
+string_id = "OAG_RACE_RACES"
+setting = "race.tournament_races"
+values_from = "tournament_races"
+
 # The Eliminator's rule set: the title's own or HD/Fury's score Eliminator (`oag_title::eliminator`).
 # Left out of the page unless RACE TYPE is Eliminator on a title that plays both
 # (`ValueSource::EliminatorRules`, `oag_game::rules_row`), so it stands under the row it follows
@@ -429,16 +439,6 @@ label = "RULES"
 string_id = "OAG_RACE_ELIMINATOR_RULES"
 setting = "race.eliminator_rules"
 values_from = "eliminator_rules"
-
-# How many races a LAN host's or online room's Single Race runs as a Tournament, `OFF` for one.
-# Left out unless a network game is being set up on a title with a network Tournament
-# (`ValueSource::TournamentRaces`, `oag_game::rules_row`).
-[[page.entry]]
-kind = "choice"
-label = "TOURNAMENT"
-string_id = "OAG_RACE_TOURNAMENT"
-setting = "race.tournament_races"
-values_from = "tournament_races"
 
 # Speed class, team and track are the three things `race::Options` actually
 # carries, so all three are live rather than decorative.
@@ -547,7 +547,7 @@ label = "KILLS"
 string_id = "OAG_RACE_KILLS"
 setting = "race.kill_target"
 values_from = "kill_targets"
-disabled_by = { setting = "race.mode", values = ["time_trial", "speed_lap", "zone", "single_race", "head_to_head", "detonator", "zone_battle"] }
+disabled_by = { setting = "race.mode", values = ["time_trial", "speed_lap", "zone", "single_race", "tournament", "head_to_head", "detonator", "zone_battle"] }
 # Left out of the page, not greyed, while FURY is picked: its Eliminator ends on a score, so the
 # row offers no choice (`oag_game::rules_row::kill_targets`).
 
@@ -561,7 +561,7 @@ label = "TARGET"
 string_id = "OAG_RACE_TARGET"
 setting = "race.score_target"
 values_from = "score_targets"
-disabled_by = { setting = "race.mode", values = ["time_trial", "speed_lap", "zone", "single_race", "head_to_head", "detonator", "zone_battle"] }
+disabled_by = { setting = "race.mode", values = ["time_trial", "speed_lap", "zone", "single_race", "tournament", "head_to_head", "detonator", "zone_battle"] }
 
 # The race box's `ZONE TARGET` row, the zone a Zone Battle races to: the steps of the disc's own
 # `NitroTarget` slider (`oag_game::boot::RaceSetup::zone_targets`, `15` to `55` by `5`), opening on
@@ -573,7 +573,7 @@ label = "ZONE TARGET"
 string_id = "OAG_RACE_ZONE_TARGET"
 setting = "race.zone_target"
 values_from = "zone_targets"
-disabled_by = { setting = "race.mode", values = ["time_trial", "speed_lap", "zone", "single_race", "head_to_head", "detonator", "eliminator"] }
+disabled_by = { setting = "race.mode", values = ["time_trial", "speed_lap", "zone", "single_race", "tournament", "head_to_head", "detonator", "eliminator"] }
 
 # Live in Zone too: every craft flies the one Zone hull, but the team is the one the race and
 # its loyalty credit use, and on some titles the paint on that hull

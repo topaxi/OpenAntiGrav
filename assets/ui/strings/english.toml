@@ -253,7 +253,7 @@ OAG_RACE_AI_DRIVER = { text = "AI DRIVER", human = true }
 OAG_RACE_AI_PROTOTYPES = { text = "AI PROTOTYPES", human = true }
 OAG_RACE_KILLS = { text = "KILLS", human = false }
 OAG_RACE_ELIMINATOR_RULES = { text = "RULES", human = false }
-OAG_RACE_TOURNAMENT = { text = "TOURNAMENT", human = false }
+OAG_RACE_RACES = { text = "RACES", human = false }
 OAG_RACE_TARGET = { text = "TARGET", human = false }
 OAG_RACE_ZONE_TARGET = { text = "ZONE TARGET", human = false }
 OAG_RACE_TEAM = { text = "TEAM", human = false }

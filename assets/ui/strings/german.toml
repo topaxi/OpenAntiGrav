@@ -199,7 +199,7 @@ OAG_RACE_AI_DRIVER = { text = "KI-FAHRER", human = false }
 OAG_RACE_AI_PROTOTYPES = { text = "KI-PROTOTYPEN", human = false }
 OAG_RACE_KILLS = { text = "ABSCHÜSSE", human = false }
 OAG_RACE_ELIMINATOR_RULES = { text = "REGELN", human = false }
-OAG_RACE_TOURNAMENT = { text = "TURNIER", human = false }
+OAG_RACE_RACES = { text = "RENNEN", human = false }
 OAG_RACE_TARGET = { text = "ZIEL", human = false }
 OAG_RACE_ZONE_TARGET = { text = "ZONENZIEL", human = false }
 OAG_RACE_TEAM = { text = "TEAM", human = false }

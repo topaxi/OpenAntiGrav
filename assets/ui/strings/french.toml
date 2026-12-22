@@ -227,7 +227,7 @@ OAG_MENU_QUIT = { text = "QUITTER", human = false }
 # RACE page rows, which mod pages reuse.
 OAG_RACE_PAGE_TITLE = { text = "COURSE", human = false }
 OAG_RACE_MODE = { text = "MODE", human = false }
-OAG_RACE_TOURNAMENT = { text = "TOURNOI", human = false }
+OAG_RACE_RACES = { text = "COURSES", human = false }
 OAG_RACE_SPEED_CLASS = { text = "CLASSE DE VITESSE", human = false }
 OAG_RACE_CLASS_ZONE = { text = "ZONE", human = false }
 OAG_RACE_CLASS_NONE = { text = "AUCUNE", human = false }

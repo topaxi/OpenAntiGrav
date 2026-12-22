@@ -22,10 +22,7 @@ pub(super) fn supply(
     settings: &crate::settings::Settings,
 ) {
     let race = &settings.race;
-    let (team, mode) = (
-        race.team.as_str(),
-        oag_race::Mode::from_name(&race.mode).unwrap_or_default(),
-    );
+    let (team, mode) = (race.team.as_str(), race.page_mode().unwrap_or_default());
     model.supply(oag_ui::menu::ValueSource::Tracks, tracks);
     model.supply(
         oag_ui::menu::ValueSource::Teams,
@@ -97,7 +94,7 @@ pub(super) fn supply(
     // A still is of no network game, so the row is left out.
     model.supply(
         oag_ui::menu::ValueSource::TournamentRaces,
-        &crate::rules_row::tournament_races(title, mode, false, ""),
+        &crate::rules_row::tournament_races(title, false, false),
     );
     model.supply(
         oag_ui::menu::ValueSource::Weapons,

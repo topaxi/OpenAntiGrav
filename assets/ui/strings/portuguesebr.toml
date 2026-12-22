@@ -205,7 +205,7 @@ OAG_RACE_AI_DRIVER = { text = "PILOTO DA IA", human = false }
 OAG_RACE_AI_PROTOTYPES = { text = "PROTÓTIPOS DA IA", human = false }
 OAG_RACE_KILLS = { text = "ABATES", human = false }
 OAG_RACE_ELIMINATOR_RULES = { text = "REGRAS", human = false }
-OAG_RACE_TOURNAMENT = { text = "TORNEIO", human = false }
+OAG_RACE_RACES = { text = "CORRIDAS", human = false }
 OAG_RACE_TARGET = { text = "ALVO", human = false }
 OAG_RACE_ZONE_TARGET = { text = "ALVO DE ZONA", human = false }
 OAG_RACE_TEAM = { text = "EQUIPE", human = false }

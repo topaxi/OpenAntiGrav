@@ -733,20 +733,32 @@ fn a_tournaments_later_circuits_follow_the_first_round_the_list() {
 }
 
 #[test]
-fn the_tournament_row_is_a_network_single_race_on_a_title_that_runs_one() {
+fn tournament_and_its_races_row_are_for_a_network_page_of_a_title_that_runs_one() {
+    use crate::rules_row::{offers_tournament, tournament_races};
     let hd = oag_hd::TITLE;
-    let mode = oag_race::Mode::SingleRace;
-    let values: Vec<String> = crate::rules_row::tournament_races(hd, mode, true, "OFF")
+    assert!(offers_tournament(hd, true) && !offers_tournament(hd, false));
+    assert!(!offers_tournament(oag_pulse::TITLE, true));
+    assert!(!offers_tournament(oag_2048::TITLE, true));
+    let values: Vec<String> = tournament_races(hd, true, true)
         .into_iter()
         .map(|choice| choice.value)
         .collect();
-    assert_eq!(values, ["1", "2", "3", "4", "5", "6", "7", "8"]);
-    let none = |title, mode, network| {
-        crate::rules_row::tournament_races(title, mode, network, "OFF").is_empty()
-    };
-    assert!(none(hd, mode, false));
-    assert!(none(hd, oag_race::Mode::Zone, true));
-    assert!(none(oag_pulse::TITLE, mode, true));
+    assert_eq!(values, ["2", "3", "4", "5", "6", "7", "8"]);
+    assert!(tournament_races(hd, false, true).is_empty());
+    assert!(tournament_races(hd, true, false).is_empty());
+}
+
+#[test]
+fn a_stored_tournament_races_as_single_race_and_opens_on_four_races() {
+    let mut race = crate::settings::Race::default();
+    assert_eq!(race.tournament_races, "4");
+    race.mode = "tournament".into();
+    assert!(race.picks_tournament());
+    assert_eq!(race.page_mode(), Some(oag_race::Mode::SingleRace));
+    assert_eq!(
+        crate::pending_race::PendingRace::stored_mode(&race, |_| true),
+        oag_race::Mode::SingleRace
+    );
 }
 
 #[test]

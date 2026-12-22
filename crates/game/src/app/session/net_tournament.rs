@@ -14,13 +14,13 @@ const NEXT_LEG_AFTER: Duration = Duration::from_secs(40);
 
 impl Session {
     /// The circuits after `track` of the Tournament the RACE page holds: none unless the race
-    /// is a Single Race (`single`) on a title with a network Tournament and the TOURNAMENT row
-    /// asks for more than one.
+    /// runs as a Single Race (`single`) on a title with a network Tournament and the MODE row
+    /// is Tournament.
     pub(super) fn tournament_legs(&self, single: bool, track: &str) -> Vec<String> {
         let Some(shell) = self.shell.as_ref() else {
             return Vec::new();
         };
-        if !single || !shell.title.network_tournament {
+        if !single || !self.settings.race.picks_tournament() || !shell.title.network_tournament {
             return Vec::new();
         }
         let tracks: Vec<String> = shell

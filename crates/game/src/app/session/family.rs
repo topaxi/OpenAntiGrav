@@ -77,6 +77,10 @@ impl Session {
     /// Whether the race the RACE page describes is one the title's family shares.
     fn family_race(&self) -> bool {
         let mode = self.race_mode();
+        // A Tournament is never open to the family.
+        if self.settings.race.picks_tournament() {
+            return false;
+        }
         self.shell.as_ref().is_some_and(|shell| {
             let race = &self.settings.race;
             shell.half.is_some_and(|half| {
