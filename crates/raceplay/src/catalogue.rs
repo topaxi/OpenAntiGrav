@@ -1142,8 +1142,9 @@ pub fn raceable_teams(
         // five): the bare id names no craft, so the team is raceable when every
         // craft it offers is, each in the directories its roster names. Offered
         // under the bare id - the variant row and `combine_variant` choose the craft.
-        if let Some(guest) = race.guest_roster.filter(|guest| guest.offered)
-            && guest.variants.teams.contains(&team.id.as_str())
+        if let Some(guest) = race.guest_roster.filter(|guest| {
+            guest.offer == oag_title::GuestOffer::Always || !archives.add_ons.is_empty()
+        }) && guest.variants.teams.contains(&team.id.as_str())
             && guest.variants.variants.iter().all(|variant| {
                 let craft = guest.variants.join.combine(&team.id, variant.suffix);
                 raceable(

@@ -1349,7 +1349,7 @@ pub fn menu_seeds(
         ("display.hud_style", text(&settings.display.hud_style)),
         ("race.mode", text(&settings.race.mode)),
         ("race.class", text(&settings.race.class)),
-        ("race.team", text(&settings.race.team)),
+        ("race.team", text(settings.race.team_on(title.race))),
         ("race.track", text(&settings.race.track)),
         ("race.variant", text(&settings.race.variant)),
         ("race.kill_target", text(&settings.race.kill_target)),

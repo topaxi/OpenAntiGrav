@@ -220,16 +220,15 @@ impl Session {
             .collect();
         // A title that gates its teams on the campaign (Pure) offers only the player's own pick,
         // because reading what is unlocked would open an archive on this thread.
+        let native = self.native_teams();
         let teams: Vec<&str> = if title.campaign.list_entry.is_some() {
-            shell
-                .teams
+            native
                 .iter()
                 .map(|choice| choice.value.as_str())
                 .filter(|team| *team == self.settings.race.team)
                 .collect()
         } else {
-            let all: Vec<(&str, bool)> = shell
-                .teams
+            let all: Vec<(&str, bool)> = native
                 .iter()
                 .map(|choice| {
                     let marked = shell
@@ -271,8 +270,8 @@ impl Session {
             skin: String::new(),
             ..self.settings.race.clone()
         };
-        for warning in super::menus::team::apply_race_team(title, &shell.teams, &race, &mut options)
-        {
+        options.opponent_teams = self.opponent_ids(false);
+        for warning in super::menus::team::apply_race_team(title, &native, &race, &mut options) {
             warn!("{warning}");
         }
         options.demo = true;

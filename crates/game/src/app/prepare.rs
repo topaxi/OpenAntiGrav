@@ -414,6 +414,8 @@ impl Pending {
                 // A team offered only through its numbered craft (Omega's 2048-era
                 // five) is not drawn as an opponent: nothing chose which craft.
                 .filter(|team| !title.race.names_no_craft(&team.id))
+                // Guests join the list of a race whose player picked one, and no other.
+                .filter(|team| !title.race.is_pack_guest(&team.id))
                 .map(|team| team.id.clone())
                 .collect(),
         );

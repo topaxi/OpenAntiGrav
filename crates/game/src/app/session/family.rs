@@ -16,17 +16,48 @@ use super::Session;
 use super::menus::combine_variant;
 
 impl Session {
-    /// The teams the RACE page offers: the title's own, and the family's where the race HOST
-    /// GAME's page describes is one the family shares.
+    /// The teams the RACE page offers: the title's own, without its pack guests where the page
+    /// describes a network room, and the family's where the race HOST GAME's page describes is
+    /// one the family shares.
     pub(crate) fn room_teams(&self) -> Vec<menu::Choice> {
         let Some(shell) = self.shell.as_ref() else {
             return Vec::new();
         };
-        let mut teams = shell.teams.clone();
+        let mut teams = if self.lan_hosting_settings() || self.online_creating() {
+            self.native_teams()
+        } else {
+            shell.teams.clone()
+        };
         if self.lan_hosting_settings() && self.family_race() {
             teams.extend_from_slice(&shell.family_teams);
         }
         teams
+    }
+
+    /// [`Session::room_teams`] without the pack guests: what network rooms, the attract demo and
+    /// the campaigns offer.
+    pub(crate) fn native_teams(&self) -> Vec<menu::Choice> {
+        let Some(shell) = self.shell.as_ref() else {
+            return Vec::new();
+        };
+        let mut teams = shell.teams.clone();
+        teams.retain(|team| !shell.title.race.is_pack_guest(&team.value));
+        teams
+    }
+
+    /// The ids the grid of a race draws opponents from, the pack guests among them only where
+    /// `guests` (the player picked one).
+    pub(crate) fn opponent_ids(&self, guests: bool) -> Vec<String> {
+        let Some(shell) = self.shell.as_ref() else {
+            return Vec::new();
+        };
+        shell
+            .teams
+            .iter()
+            .filter(|team| !shell.title.race.names_no_craft(&team.value))
+            .filter(|team| guests || !shell.title.race.is_pack_guest(&team.value))
+            .map(|team| team.value.clone())
+            .collect()
     }
 
     /// Whether the race the RACE page describes is one the title's family shares.
@@ -46,15 +77,21 @@ impl Session {
     /// Re-supplies the TEAM row for the race now described, on the stored team where the row
     /// has it, which is what the launch flies.
     pub(crate) fn resupply_teams(&mut self) {
-        if self
-            .shell
-            .as_ref()
-            .is_none_or(|shell| shell.family_teams.is_empty())
-        {
+        if self.shell.as_ref().is_none_or(|shell| {
+            shell.family_teams.is_empty()
+                && !shell
+                    .teams
+                    .iter()
+                    .any(|team| shell.title.race.is_pack_guest(&team.value))
+        }) {
             return;
         }
         let teams = self.room_teams();
-        let stored = menu::Value::Text(self.settings.race.team.clone());
+        let team = self
+            .shell
+            .as_ref()
+            .map_or("", |shell| self.settings.race.team_on(shell.title.race));
+        let stored = menu::Value::Text(team.to_string());
         if let Some(stage) = self.stack.menus_mut() {
             stage.menu.supply(menu::ValueSource::Teams, &teams);
             stage.menu.seed("race.team", &stored);

@@ -71,14 +71,14 @@ impl super::super::Session {
         let Some(shell) = &self.shell else { return };
         let choices = gated_variant_choices(
             shell.title,
-            &self.settings.race.team,
+            self.settings.race.team_on(shell.title.race),
             &shell.team_details,
             &self.records,
             &shell.model_gate,
         );
         let offered = mode_choices(
             shell.title,
-            &self.settings.race.team,
+            self.settings.race.team_on(shell.title.race),
             self.race_mode(),
             choices.clone(),
         );

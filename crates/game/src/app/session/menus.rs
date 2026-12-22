@@ -913,7 +913,12 @@ impl Session {
                 let race = self.room_race();
                 self.apply_team_of(&race, &mut race_options);
             }
-            None => self.apply_race_team(&mut race_options),
+            None => {
+                if let Some(shell) = self.shell.as_ref() {
+                    self.settings.race.note_native(shell.title.race);
+                }
+                self.apply_team_of(&self.settings.race, &mut race_options);
+            }
         }
         // Carried as a **name**, and checked against this page's own
         // row - see [`resolve_race_page_class`] for why: `race.class`
@@ -963,28 +968,6 @@ impl Session {
         // Back before the load, which reads it.
         self.race_options = Some(race_options);
         self.finish_launch();
-    }
-
-    /// Writes the team, variant and livery `Team Selection` last picked
-    /// (`settings.race`) into `race_options`, and logs why when this source
-    /// does not offer that team. A no-op with no shell (the `--race` path,
-    /// which has no menus to have picked anything). See
-    /// [`team::apply_race_team`].
-    pub(crate) fn apply_race_team(&self, race_options: &mut oag_raceplay::Options) {
-        self.apply_team_of(&self.settings.race, race_options);
-    }
-
-    fn apply_team_of(
-        &self,
-        race: &crate::settings::Race,
-        race_options: &mut oag_raceplay::Options,
-    ) {
-        let Some(shell) = self.shell.as_ref() else {
-            return;
-        };
-        for warning in team::apply_race_team(shell.title, &self.room_teams(), race, race_options) {
-            warn!("{warning}");
-        }
     }
 
     /// [`Self::launch_race`], plus the same hand-off report on success and
@@ -1281,6 +1264,7 @@ impl Session {
             .map(|(track, name)| menu::Choice::labelled(&track.id, name))
             .collect();
         model.supply(menu::ValueSource::Tracks, &tracks);
+        self.settings.race.note_native(shell.title.race);
         model.supply(menu::ValueSource::Teams, &self.room_teams());
         // Scoped to whichever team `race.team` already names, the same
         // reason the CIRCUIT row above is seeded from `race.mode`, and
@@ -1289,7 +1273,7 @@ impl Session {
         // only on the titles whose first variant is the unsuffixed one.
         let race_variants = gated_variant_choices(
             shell.title,
-            &self.settings.race.team,
+            self.settings.race.team_on(shell.title.race),
             &shell.team_details,
             &self.records,
             &shell.model_gate,
@@ -1299,7 +1283,7 @@ impl Session {
             menu::ValueSource::RaceVariant,
             &mode_choices(
                 shell.title,
-                &self.settings.race.team,
+                self.settings.race.team_on(shell.title.race),
                 self.race_mode(),
                 race_variants,
             ),

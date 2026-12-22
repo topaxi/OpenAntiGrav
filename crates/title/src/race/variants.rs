@@ -6,6 +6,17 @@
 
 use super::{RaceDefaults, ShipPaths, ZoneCraft};
 
+/// When a title's own team list offers its [`GuestRoster`]'s teams
+/// (`docs/formats/2048-dlc.md`, "The HD craft in Racebox").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GuestOffer {
+    /// Always: they are the title's own data (Omega's 2048-era five).
+    Always,
+    /// Once one of the title's downloadable packages is mounted: 2048's twelve HD teams,
+    /// whose hulls the base package ships whether or not the player has a pack.
+    WithAnAddOn,
+}
+
 /// A second roster a title carries besides its own - team identities
 /// reshipped from another title's package, verbatim, under one directory of
 /// this title's own. See [`RaceDefaults::guest_roster`].
@@ -54,15 +65,9 @@ pub struct GuestRoster {
     /// `None` for a roster that is the very same data (2048's HD twelve),
     /// where a real source of the reshipped title simply wins.
     pub alongside_label: Option<&'static str>,
-    /// Whether this title's own team list offers these teams: its
-    /// front end and RACE page carry them as teams of their own, each flying
-    /// one of [`Self::variants`]' craft. Omega's `Team Selection` does for its
-    /// five 2048-era teams, whose `PI_Team` is declared in the same definition as the
-    /// HD-era ones and has no craft of its own under the bare id. `false` leaves a
-    /// declared guest team out of the list: 2048's HD-derived twelve are
-    /// reachable through a two-title race page's craft title only, and what the original's
-    /// own team list does with them is unmeasured.
-    pub offered: bool,
+    /// When this title's own team list offers these teams as teams of their own, each
+    /// flying one of [`Self::variants`]' craft.
+    pub offer: GuestOffer,
     /// The speed classes this roster's teams author, slowest first, as their
     /// `handlingstats.xml` files spell them; `None` where the roster's files
     /// have not been read. 2048's HD-derived twelve author four where its own
@@ -357,6 +362,17 @@ impl RaceDefaults {
         self.guest_roster
             .filter(|guest| guest.variants.teams.contains(&team))
             .map(|guest| guest.variants)
+    }
+
+    /// Whether `id`, bare or combined, is a guest team the title offers only with a
+    /// downloadable package: one that must stay off its host pages, demo and campaigns.
+    #[must_use]
+    pub fn is_pack_guest(&self, id: &str) -> bool {
+        self.guest_roster
+            .filter(|guest| guest.offer == GuestOffer::WithAnAddOn)
+            .is_some_and(|guest| {
+                guest.variants.teams.contains(&id) || guest.variants.split(id).is_some()
+            })
     }
 
     /// The **team** an **already-combined** id stands for, `None` when it is not

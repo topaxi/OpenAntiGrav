@@ -111,3 +111,147 @@ fn a_fury_node_flies_the_craft_picked_by_touch() {
     );
     assert!(run.output.status.success(), "{}", run.why_not_success());
 }
+
+/// From launch to Racebox's page, the fifth tile.
+const TO_RACEBOX: &str = "press right; ticks 20; press right; ticks 20; press right; ticks 20; \
+    press right; ticks 20; press cross; until page=race within 600; ticks 20";
+
+/// Start the race the page describes and leave once it runs.
+const RACE: &str =
+    "ticks 5; select launch_race; press cross; until stage=race within 6000; ticks 30";
+
+/// The number of teams the RACE page's TEAM row held in the last state that showed it.
+fn teams_offered(run: &super::Run) -> usize {
+    run.states
+        .iter()
+        .rev()
+        .flat_map(|state| state["screen"]["rows"].as_array().into_iter().flatten())
+        .find(|row| row["setting"] == "race.team")
+        .and_then(|row| row["values"].as_array().map(Vec::len))
+        .unwrap_or_default()
+}
+
+/// Racebox offers the five and the twelve on a 2048 circuit and on an HD one, the pick
+/// surviving a circuit change and a relaunch, and the 2048 campaign keeps flying the native
+/// craft the HD pick replaced.
+#[test]
+#[ignore = "needs the extracted 2048 package"]
+fn racebox_offers_both_rosters_and_keeps_the_pick() {
+    let Some(image) = vita() else { return };
+    let native = drive_with(
+        &image,
+        "hd-craft-2048-racebox",
+        &format!(
+            "{TO_GRID}; {TO_RACEBOX}; set race.track=altima; set race.team=Piranha2048\\3; \
+             {RACE}"
+        ),
+        None,
+        &[],
+    );
+    assert!(
+        native.output.status.success(),
+        "{}",
+        native.why_not_success()
+    );
+    let run = drive_again(
+        native,
+        &image,
+        &format!(
+            "{TO_GRID}; {TO_RACEBOX}; set race.team=Qirex; set race.variant=_c1; \
+             set race.track=vineta_k; {RACE}; expect race.team=Qirex_c1"
+        ),
+        &[],
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+    assert_eq!(teams_offered(&run), 17);
+
+    // A relaunch: the pick is still there, on a 2048 circuit too.
+    let again = drive_again(
+        run,
+        &image,
+        &format!(
+            "{TO_GRID}; {TO_RACEBOX}; set race.track=altima; {RACE}; expect race.team=Qirex_c1"
+        ),
+        &[],
+    );
+    assert!(again.output.status.success(), "{}", again.why_not_success());
+    assert_eq!(teams_offered(&again), 17);
+
+    // The 2048 campaign flies the native craft the HD pick replaced.
+    let campaign = drive_again(
+        again,
+        &image,
+        &format!(
+            "{TO_GRID}; press cross; until frontend=newFEshell within 600; ticks 90; \
+             press cross; until event_card=0 within 600; press cross; \
+             until stage=race within 6000; ticks 30"
+        ),
+        &[],
+    );
+    assert!(
+        campaign.output.status.success(),
+        "{}",
+        campaign.why_not_success()
+    );
+    let team = super::text(campaign.last(), &["race", "team"]).unwrap_or_default();
+    assert!(
+        team.to_lowercase().starts_with("piranha2048"),
+        "a 2048 event flew {team:?}"
+    );
+}
+
+/// A native craft after an HD one in Racebox, on an HD circuit. The twelve author no
+/// SUPERPHANTOM, and the page's class row offers none to pick them into.
+#[test]
+#[ignore = "needs the extracted 2048 package"]
+fn racebox_flies_a_native_craft_after_an_hd_one() {
+    let Some(image) = vita() else { return };
+    let run = drive_with(
+        &image,
+        "hd-craft-2048-racebox-native",
+        &format!(
+            "{TO_GRID}; {TO_RACEBOX}; set race.track=vineta_k; set race.team=Goteki; \
+             set race.team=AG_Systems2048\\3; {RACE}; expect race.team!=Goteki"
+        ),
+        None,
+        &[],
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+    let team = super::text(run.last(), &["race", "team"]).unwrap_or_default();
+    assert!(
+        team.to_lowercase().starts_with("ag_systems2048"),
+        "{team:?}"
+    );
+}
+
+/// Without a pack the twelve stay off the page, though the base package ships their hulls.
+#[test]
+#[ignore = "needs the extracted 2048 package"]
+fn racebox_offers_only_the_five_without_a_pack() {
+    let Some(image) = vita() else { return };
+    let bare = oag_testdata::scratch::dir("hd-craft-2048-nopack");
+    // The source walk skips symlinks, so the archives are hard links.
+    for file in [
+        "base/PSP2/data.psarc",
+        "patch-v104/PSP2/data1.psarc",
+        "patch-v104/PSP2/data2.psarc",
+    ] {
+        let to = bare.join(file);
+        std::fs::create_dir_all(to.parent().expect("a folder")).expect("making it");
+        let from = std::fs::canonicalize(image.join(file)).expect("finding the archive");
+        std::fs::hard_link(from, to).expect("linking the archive");
+    }
+    let run = drive_with(
+        &bare,
+        "hd-craft-2048-nopack-run",
+        // Without the HD and Fury tiles, Racebox is two to the left of where it sits with them.
+        &format!(
+            "{TO_GRID}; press right; ticks 20; press right; ticks 20; press cross; \
+             until page=race within 600; ticks 30"
+        ),
+        None,
+        &[],
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+    assert_eq!(teams_offered(&run), 5);
+}

@@ -292,6 +292,9 @@ impl Session {
         if let Some((team, variant)) = stage.frontend.team_choice() {
             self.settings.race.pick_team(team);
             self.settings.race.variant = variant.to_string();
+            if let Some(shell) = self.shell.as_ref() {
+                self.settings.race.note_native(shell.title.race);
+            }
             taken = true;
             // The pick outlives the session: the next launch opens the screen on it and flies it.
             if let Err(e) = self.save_settings() {

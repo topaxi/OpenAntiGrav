@@ -662,7 +662,7 @@ pub fn load_shell(
         title,
         archives.add_ons.iter().map(|add_on| add_on.archive),
     );
-    let family_teams = roster::family_teams(&archives, half, &teams, &documents);
+    let family_teams = roster::family_teams(&archives, title.race, half, &teams, &documents);
     // After the circuits, because which copy of the string table names them all
     // is a question about the list this just produced.
     let circuit_names = load_circuit_names(
