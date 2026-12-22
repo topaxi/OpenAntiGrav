@@ -46,6 +46,7 @@ fn options(source: &Path) -> oag_raceplay::Options {
     oag_raceplay::Options {
         source: source.display().to_string(),
         seed: Some(1),
+        no_effects: true,
         ..oag_raceplay::Options::default()
     }
 }
@@ -113,6 +114,7 @@ fn a_dlc_circuit_raced_with_no_event_draws_neither() {
         team: Some("Feisar".to_string()),
         mode: oag_race::Mode::SingleRace,
         exposure_hold: Some(1.15),
+        no_effects: true,
         ..options(&source)
     })
     .expect("the DLC circuit loads");
@@ -167,6 +169,7 @@ fn the_hd_campaigns_zone_reads_its_hd_layout() {
             team: Some("Feisar".to_string()),
             mode: oag_race::Mode::Zone,
             add_on_campaign: campaign.map(str::to_string),
+            no_effects: true,
             ..options(&source)
         })
         .expect("the DLC circuit loads")
@@ -334,6 +337,7 @@ fn pilot_assist_draws_its_icon_whole_and_the_total_reads_hundredths() {
         track: Some(VINETA_K.to_string()),
         team: Some("Feisar".to_string()),
         mode: oag_race::Mode::SingleRace,
+        no_effects: true,
         ..options(&source)
     })
     .expect("the DLC circuit loads");
@@ -583,6 +587,7 @@ fn a_native_zone_event_and_a_race_box_zone_draw_the_same_race() {
     let event = oag_raceplay::load_event(
         &oag_raceplay::Options {
             zone_model: true,
+            no_effects: true,
             ..options(&source)
         },
         "2048 - Event 3-2",
@@ -603,6 +608,7 @@ fn a_native_zone_event_and_a_race_box_zone_draw_the_same_race() {
         track: Some(track.to_string()),
         mode: oag_race::Mode::Zone,
         zone_model: true,
+        no_effects: true,
         ..options(&source)
     })
     .expect("it loads");
@@ -643,6 +649,7 @@ fn mall(source: &Path, team: &str) -> (oag_raceplay::Race, oag_hud::Assets) {
         track: Some(r"Data\art\published\environments\mall\track.vex".to_string()),
         team: Some(team.to_string()),
         mode: oag_race::Mode::SingleRace,
+        no_effects: true,
         ..options(source)
     })
     .expect("Queens Mall loads");

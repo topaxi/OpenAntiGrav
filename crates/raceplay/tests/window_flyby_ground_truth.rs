@@ -34,6 +34,7 @@ fn every_window_plays_the_flyby_and_then_its_own_seats() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
         views: 4,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -87,6 +88,7 @@ fn a_skip_ends_the_flyby_in_every_window_at_once() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
         views: 2,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -120,6 +122,7 @@ fn a_second_persons_held_cross_skips_the_flyby() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
         views: 2,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

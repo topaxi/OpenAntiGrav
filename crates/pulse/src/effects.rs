@@ -318,6 +318,7 @@ pub const LOOKS: &Looks = &Looks {
             a: 0.1536,
             b: 0.5625,
         },
+        backdrop: None,
         origin: Origin::Chosen,
     }),
 };

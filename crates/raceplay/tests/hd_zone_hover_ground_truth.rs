@@ -30,6 +30,7 @@ fn zone() -> Option<Race> {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::Zone,
         track: Some(oag_hd::psn::DEFAULT_TRACK.to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

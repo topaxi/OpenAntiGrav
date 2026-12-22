@@ -39,7 +39,7 @@ pub(super) fn ps3_sky_model(
     if mesh::rcs::psp2::is_psp2(geometry) && stage_sky {
         report.push(
             "sky: the Zone stage's gradient dome in its Sky horizon and zenith colours, in place \
-             of the circuit's own sky, clouds and sun flare"
+             of the circuit's own sky and clouds"
                 .to_string(),
         );
         Some(mesh::sky_cube::zone_dome())
@@ -1048,6 +1048,7 @@ pub(super) fn zone_grade(
     let mut zone_transition = race.zone_transition.filter(|_| !unmeasured);
     let mut stage_textures = stage_textures;
     let mut zone_stages = zone_stages;
+    let mut graded_by_fallback = None;
     let own = palette.and_then(|p| Some((p, p.entry_for(track)?)));
     let own_blob = own
         .as_ref()
@@ -1079,6 +1080,7 @@ pub(super) fn zone_grade(
             report.push(format!(
                 "{missing}: not in the archive set; the title-wide {entry} grades this circuit"
             ));
+            graded_by_fallback = race.zone_fallback;
             stage_textures = f.textures;
             zone_stages = f.stages.or(zone_stages);
             zone_transition = f.transition.filter(|_| !unmeasured);
@@ -1107,7 +1109,11 @@ pub(super) fn zone_grade(
         crate::zone_grade::ZoneGrade::new(name.clone(), table, zone_stages, art, scene_art)
             // How a stage step sweeps the world: HD/Fury's sphere out of the craft.
             // See `oag_title::ZoneTransition`.
-            .map(|grade| grade.with_transition(zone_transition))
+            .map(|grade| {
+                grade
+                    .with_transition(zone_transition)
+                    .with_fallback(graded_by_fallback)
+            })
             .map(|grade| {
                 grade.with_stage_light(zone_frame.is_some_and(|frame| frame.lit_by_stage_alone))
             })

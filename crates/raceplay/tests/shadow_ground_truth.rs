@@ -36,6 +36,7 @@ fn load_with_opponents() -> Option<race::Loaded> {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
         opponents: true,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -418,6 +419,7 @@ fn silhouettes(source: &std::path::Path, mode: oag_race::Mode, team: Option<&str
         source: source.display().to_string(),
         mode,
         team: team.map(str::to_string),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -536,6 +538,7 @@ fn ship_shadow_axis_is_2048s_own_vector_and_omegas_is_none() {
         let loaded = race::load(&race::Options {
             source: path.display().to_string(),
             track: Some(track.to_string()),
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race");

@@ -100,6 +100,9 @@ pub struct SoundBanks {
     /// The cue a weapon pad that refuses a person's craft plays, or [`None`] on a title whose
     /// craft author no `<WeaponSet>`. See [`PadRefusedCue`].
     pub pad_refused: Option<PadRefusedCue>,
+    /// The instance limit rule [`Self::weapons`] is played by, where the bank is not hashed (a
+    /// hashed one has the Vita's); [`None`] where no limit is applied. See [`CopyLaw`].
+    pub weapon_copies: Option<crate::pre_race::Sourced<CopyLaw>>,
     /// Announcer lines kept as streamed files, where the title has them.
     pub streamed_speech: Option<&'static StreamedSpeech>,
     /// Where a locked LeachBeam's `~LEACHATTACH` is heard from. See [`LeachAttachEmitter`].
@@ -108,6 +111,28 @@ pub struct SoundBanks {
     /// emitter is now and end with it out of range; [`None`] where a cue keeps the radius and the
     /// curve of `oag_audio::Emitter`. See [`EmitterRanges`].
     pub emitter_ranges: Option<&'static EmitterRanges>,
+}
+
+/// How a title's build differs from the Vita in applying a cue's instance limit
+/// (`docs/ghidra/functions/vita-2048-eu-v104/cue-instance-limit.md`, "The other titles").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CopyLaw {
+    /// The quietest copy gives way only to a strictly louder newcomer.
+    pub quietest_needs_louder: bool,
+    /// A copy that is stopping still counts.
+    pub counts_stopping: bool,
+    /// Platforms whose build does not ask a child cue's limit when its parent starts it.
+    pub child_starts_unasked: crate::effects::Platforms,
+}
+
+impl CopyLaw {
+    /// What HD/Fury's build does, which the other builds older than 2048 share but for what
+    /// each sets over it.
+    pub const OLDER: Self = Self {
+        quietest_needs_louder: true,
+        counts_stopping: false,
+        child_starts_unasked: crate::effects::Platforms::Never,
+    };
 }
 
 /// Which authored range each of a title's placed cues is heard in, and what carries the cue.

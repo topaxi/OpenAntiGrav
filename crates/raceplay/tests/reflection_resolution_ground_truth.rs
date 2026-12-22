@@ -42,6 +42,7 @@ fn target_size(
         class: "VENOM".to_string(),
         track: Some(track.to_string()),
         reflection_resolution: resolution,
+        no_effects: true,
         ..race::Options::default()
     })
     .unwrap_or_else(|why| panic!("loading {track}: {why:#}"));

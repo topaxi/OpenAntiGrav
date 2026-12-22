@@ -186,12 +186,11 @@ impl Session {
         // The scene may close this encoder part-way, its first passes finished on another
         // thread while the rest records (`oag_gpu::split_finish`); `frame_work` submits it all.
         let frame_work = oag_gpu::split_finish::Frame::begin();
-        let mut encoder = self
-            .gpu
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("frame"),
-            });
+        let device = self.gpu.device.clone();
+        let new_encoder = |label| {
+            device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some(label) })
+        };
+        let mut encoder = new_encoder("frame");
         // Where the game goes on the surface, and how many pixels it is drawn
         // with. One rectangle for every stage, so a change moves the whole game
         // rather than only what happens to be on screen.
@@ -936,17 +935,30 @@ impl Session {
             photo_job,
             menu_alpha,
             glow_offset,
-            eye: right_eye.as_ref().map(|_| oag_raceplay::stereo::Side::Left),
         };
-        self.draw_ui(&mut encoder, ui)?;
-        if right_eye.is_some() {
-            self.framebuffer.swap_eyes();
-            let eye = Some(oag_raceplay::stereo::Side::Right);
-            self.draw_ui(&mut encoder, ui::UiFrame { eye, ..ui })?;
-            self.framebuffer.swap_eyes();
+        // A stereo frame draws it over each eye's presentation target: the lock-on sights at
+        // the marked craft's depth, the menu backdrop at its own, everything else at screen
+        // depth. **Each eye is submitted on its own**, since both write the same vertex and
+        // uniform buffers and one command buffer would draw the right eye's data twice.
+        if right_eye.is_none() {
+            self.draw_ui(&mut encoder, ui)?;
+        } else {
+            self.set_ui_eye(Some(oag_raceplay::stereo::Side::Left));
+            let drawn = self.draw_ui(&mut encoder, ui);
+            let left = std::mem::replace(&mut encoder, new_encoder("right eye"));
+            oag_gpu::split_finish::submit_with_closed(&self.gpu.queue, left.finish());
+            let drawn = drawn.and_then(|()| {
+                self.set_ui_eye(Some(oag_raceplay::stereo::Side::Right));
+                self.framebuffer.swap_eyes();
+                let drawn = self.draw_ui(&mut encoder, ui);
+                self.framebuffer.swap_eyes();
+                drawn
+            });
+            self.set_ui_eye(None);
+            drawn?;
             if self.packing().is_none() {
                 self.framebuffer
-                    .lay_anaglyph(&self.gpu.device, &mut encoder, self.eyes_swapped());
+                    .lay_anaglyph(&device, &mut encoder, self.eyes_swapped());
             }
         }
         // The scene and the HUD were drawn between ticks; whatever reads

@@ -81,6 +81,7 @@ fn omega_options() -> Option<race::Options> {
     Some(race::Options {
         source: source.display().to_string(),
         track: Some(r"Data\environments\tech_de_ra\track.vex".to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
 }
@@ -125,6 +126,7 @@ fn a_hd_circuit_loaded_through_a_sink_holds_no_track_texels() {
     let Some(sink) = sink() else { return };
     let options = race::Options {
         source: image.display().to_string(),
+        no_effects: true,
         ..race::Options::default()
     };
     let loaded = load(options, Some(sink));
@@ -144,6 +146,7 @@ fn talons_junction_options() -> Option<race::Options> {
     Some(race::Options {
         source: source.display().to_string(),
         track: Some(r"Data\environments\talons_junction\track.vex".to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
 }

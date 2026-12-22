@@ -32,6 +32,7 @@ fn start() -> Option<race::Race> {
         difficulty: oag_ai::Difficulty::Novice,
         seed: Some(SEED),
         weapons_override: Some(false),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading");

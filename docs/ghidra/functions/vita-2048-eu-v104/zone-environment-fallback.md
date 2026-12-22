@@ -907,7 +907,8 @@ resource's `+0x60` comes from is **not read** (the file's `+0x60` is a constant 
 the 47 Vineta K materials; the object is built at load), so the port draws every chunk of a 2048 or
 Omega circuit from the `Scene` group: the road is yellow-green where the original's is purple and
 black with yellow lines. Next: read `FUN_812f0958` (the resource constructor) for the `+0x60` store.
-Also open: the Zone sky (`data/Tex/zoneSky.gxt` is on the disc, the dome keeps the circuit's own),
+The Zone sky on these circuits is the gradient dome ([zone-hd-content-sky.md](zone-hd-content-sky.md);
+no `zoneSky` name is in the image, so `data/Tex/zoneSky.gxt` is not bound). Also open:
 `ZoneFin2048`, and 2048's transition law (`zone_transition` stays `None`).
 
 **Checked against Omega: ported, with two differences.** Omega ships the same files

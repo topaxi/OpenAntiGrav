@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-12-08
-summary: "Suite -16.9 %, -10.1 %, -7.2 % instructions so far. Open: libc copies, inflate, IMDCT SIMD, paced drive waits on races"
+updated: 2026-12-22
+summary: "Suite -16.9 %, -10.1 %, -7.2 %, -7.4 % instructions so far. Open: libc copies, inflate, IMDCT SIMD, paced drive waits on races"
 difficulty: medium (35)
 ---
 
@@ -49,6 +49,8 @@ The 2026-10-07 gate-speed lane did two things. It removed the HD render tests' p
 - **2026-11-25 `gate-walltime-11`.** Baseline `just test-data --full` on `main` at `3e2fa14f6`: 14,050 tests, **6,983 CPU-s**, **59,677 G** user instructions (load 40 to 42); after: 14,051 tests all green, **6,604 CPU-s (-5.4 %)**, **55,389 G (-7.2 %)**, 2,151 untouched tests 44,316 to 44,319 G. Done: `oag-game --no-soundtrack` (no music read or decoded, no pool scan) and `--no-effects` / `oag_raceplay::Options::no_effects` (no sound bank decoded for a race), passed by the 55 game-spawning test files and five view-loading raceplay families that read no sound (a game process under `--no-audio` spent 41 % of an Omega pause test's samples and 54 % of a PS2 footer-hint test's instructions on music; `pause_menu` 2,172 to 1,329 G, `campaign_cursor` 1,067 to 668 G, `footer_hint` 505 to about 310 G). The decode wins are in `workspace-layout.md`, "Runs that look at the picture read no music and no sound bank". What is left of the game processes: Omega `untile_level`/BC7 in the race load and the `menu-source` preview warm-up (14-23 % of an Omega pause test), CHD `lzma_rust2` for the race and boot movies on PS2, `zlib` inflate on PSP and HD, `photo::average::Sum::add` in the photo-mode blur tests, and the null mixer's per-tick `render` (another lane's claim). Heaviest families after: `omega_wem` 2,848 G, `omega_gnf` 2,774 G, `photo_mode` 2,172 G.
 
 - **2026-12-01: a `--drive` `until` that waits out a race costs real time.** It holds every tick to 16.67 ms of wall clock (`WAIT_FRAME`, `crates/game/src/app/drive.rs`); `ticks` does not. In `campaign_return_2048_ground_truth`, `ticks 8400; until ...` in place of the bare `until` took the two full-race tests from 158-160 s to 18-19 s each (load 10-16), assertions unchanged. Same change made 2026-12-01 (`race-wait-tests`), each alone, assertions unchanged, finish ticks read off `--state-log` on current main (Pulse 2523-2676, HD one-lap 2474, HD time trial 6545; a `ticks` below the earliest finish): `drive_ground_truth/tournament.rs` `TO_THE_END_MENU` (`ticks 2300`) 95 to 17 s; `taller_window_ground_truth` live screens 47 to 8 s; `replay_viewer_ground_truth/race_again.rs` Pulse end menu 100 to 23 s, campaign cell twice 92 to 17 s, HD end menu 118 to 23 s; `replay_viewer_ground_truth.rs` HD end-of-race watch (`ticks 6300`) 112 to 16 s, mismatch watch (`ticks 1300` and `ticks 120` before the two `until replay=pose_*`) 34 to 16 s (the after is at load 13, the before at 3). Load 3 to 6 on all but that one. `net_rejoin_ground_truth` is left: its race is paced by `oag-server lobby` at 60 Hz on the wall clock (`crates/net/src/host.rs`), so a client `ticks` cannot hurry it. Still paced by an `until`: the replay playbacks inside the same files (`until replay=playing`/`pose_*` after a watch starts).
+
+- **2026-12-22 `gate-walltime-12`.** 17,077 tests, 96,818 to 89,033 G user instructions (-7.4 % without cache-state tests), all green, no test gone. `no_effects` on 164 more test files, one boot for the 2048 menu walk, held track screens in the shield tests, faster GNF untile and program-tag scan. Table in `docs/architecture/gate-wall-time.md`, "Where the lock goes, and what a disc run costs in instructions".
 
 ## Next Steps
 

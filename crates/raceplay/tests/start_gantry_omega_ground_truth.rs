@@ -189,11 +189,12 @@ fn every_omega_mode_board_resolves_to_an_authored_vex() {
             (Zone, "321Go_Zone.vex"),
             (ZoneBattle, "321Go_HD_Zone_Battle.vex"),
             (Detonator, "321go_hd_detonator.vex"),
+            (Combat, "321Go_2048_Combat.vex"),
         ],
     );
 }
 
-/// The same for 2048, with its Combat board.
+/// The same for 2048.
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
 fn every_2048_mode_board_resolves_to_an_authored_vex() {

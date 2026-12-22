@@ -1,28 +1,34 @@
 //! HD's Zone Battle HUD effects: `nitrogauge_new` (the glow bodies) and the HUD's own
 //! `lightbarrierframeglow` (their rays and the hex's rim).
 //!
-//! Read off block `#2` (`Ambient`) of each file, the one whose picture the original's frames show:
-//! no fog, no vertex light and no `/2` (`scripts/ps3-microcode.py fp-file`;
-//! `docs/ghidra/functions/ps3-hdfury-eu/zone-battle-hud-effects.md`). With `t` the engine clock,
-//! `C` = `Colour`, `f` = `Flow_Speed`, `p` = `0x0bccf172`, `G` unit 1 (`nitro_gauge_glow`), `M`
-//! unit 0 (`nitro_gauge_mask`) and `(u, v)` the coordinate:
+//! Read off the block the HUD's draw picks, `HalfBrightAmbientSunSpot0SVC0`: fragment block `#5`
+//! of each file (`scripts/ps3-microcode.py fp-file`;
+//! `docs/ghidra/functions/ps3-hdfury-eu/zone-battle-hud-effects.md`). Its fog is left out: the
+//! models stand well under one unit from the camera. With `t` the engine clock, `C` = `Colour`,
+//! `f` = `Flow_Speed`, `p` = `0x0bccf172`, `G` unit 1 (`nitro_gauge_glow`, read raw), `M` unit 0
+//! (`nitro_gauge_mask`, sRGB-decoded) and `(u, v)` the coordinate:
 //!
 //! ```text
-//! s  = 0.05 f t                         @0x01..@0x07
-//! n0 = G(u - 0.05 t, 4 (v - s)).a       @0x12
-//! n1 = G(u, v + s).a                    @0x1b
-//! n  = G(0.18 (u + n0), v + 0.15 n0 + n1).g                @0x24
-//! rgb = C < 0.5 ? 1 - (1 - n) / (2 C) : n / (2 (1 - C))    @0x2a, @0x33
-//! a   = M(u, v - 0.32 p).r              @0x31, @0x32
+//! s  = 0.05 f t
+//! n0 = G(u - 0.05 t, 4 (v - s)).a
+//! n1 = G(u, v + s).a
+//! n  = G(0.18 (u + n0), v + 0.15 n0 + n1).g
+//! rgb = C < 0.5 ? 1 - (1 - n) / (2 C) : n / (2 (1 - C))
+//! a   = M(u, v - 0.32 p).r
 //! ```
 //!
-//! and the rays, with `T` unit 0 and `(u1, v1)` the second pair of the vertex's `float4`:
+//! and the rays, with `T` unit 0 (sRGB-decoded) and `(u1, v1)` the second pair of the vertex's
+//! `float4`; `N` and `V` are in world space:
 //!
 //! ```text
-//! c   = T(u + Speed t, v).rgb           @0x06
-//! rgb = Brightness (c < 0.5 ? 1 - (1 - C) / (2 c) : C / (2 (1 - c)))     @0x1b, @0x21, @0x25
-//! a   = Brightness c.r |N.V| T(u1, v1).a                                 @0x1a..@0x27
+//! c   = T(u + Speed t, v).rgb
+//! rgb = Brightness (c < 0.5 ? 1 - (1 - C) / (2 c) : C / (2 (1 - c)))
+//! a   = Brightness c.r |N.V| T(u1, v1).a
 //! ```
+//!
+//! Each effect is drawn into a picture of its own, which holds `encode(rgb / 2) a` and is decoded
+//! as the HUD lays it down. So the rays show at about `a^2.4`: a faint streak at `Brightness` 1,
+//! a thick white rim towards the 5 a full bar's pulse reaches.
 //!
 //! The HUD binds `Colour`, `Flow_Speed` and `Brightness` by pointer to its own fields, so the
 //! authored values the entries start with never reach the draw; the caller rewrites them per

@@ -240,15 +240,14 @@ Pictures after the release are unchanged: the free run reads 3.0 s on the
 release (3.38 s before), both outside `[3.83, 5.25)`, so both jump to 3.83 s.
 All 36 HD comparison pairs re-rendered pixel-identical to the previous build's.
 
-**2048 and Omega: checked, applies, not wired.** Both play HD's
-`321Go_StartFinish.vex` on their HD-lineage circuits; their rows keep
-`countdown_assembly_ticks: None` (frame 0 on tick 71, off the asset's `GO`
-edge), because neither executable's countdown entry was read. The drive brief
-put them out of scope.
+**2048 and Omega: ported (2026-12-22).** Both play HD's
+`321Go_StartFinish.vex` on their HD-lineage circuits, both executables' countdown
+entries read as this one does, and their rows take `countdown_assembly_ticks: Some(180)`
+([2048](../vita-2048-eu-v104/gantry-clock.md), [Omega](../ps4-omega-eu/gantry-clock.md)).
 
-**2048 and Omega, the mode boards: checked, applies, not wired.** Both ship `321Go_Zone.vex`, and
-their `ModeGantry` rows keep 210 and no windows; neither executable's countdown entry
-was read.
+**2048 and Omega, the mode boards: ported (2026-12-22).** Both executables hold this law, and their
+`ModeGantry` rows take 180 and the lap windows:
+[2048](../vita-2048-eu-v104/gantry-clock.md), [Omega](../ps4-omega-eu/gantry-clock.md).
 
 ### The mode boards after the release (2026-11-27, `hd-zone-start`, confidence 85)
 

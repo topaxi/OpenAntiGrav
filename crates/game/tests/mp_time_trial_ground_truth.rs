@@ -32,6 +32,7 @@ fn people_race(mode: oag_race::Mode, people: usize) -> Option<race::Race> {
         mode,
         views: u8::try_from(people).unwrap(),
         opponents: true,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -160,6 +161,7 @@ fn two_windows_are_the_multiplayer_time_trial_too() {
             views: 1,
             people: 2,
             opponents: true,
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race");

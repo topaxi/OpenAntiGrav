@@ -226,6 +226,7 @@ fn drawn_cards(
         source: image.display().to_string(),
         class: "VENOM".to_string(),
         track: std::env::var("OAG_ADVERT_TRACK").ok(),
+        no_effects: true,
         ..crate::Options::default()
     })
     .expect("loading the race");
@@ -372,6 +373,7 @@ fn served_v(source: &str) -> Option<Vec<(u32, f32)>> {
     let loaded = crate::load(&crate::Options {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
+        no_effects: true,
         ..crate::Options::default()
     })
     .expect("loading the race");
@@ -456,6 +458,7 @@ fn hd_builds_a_512_by_256_card_for_each_slot_with_a_quad() {
     let loaded = crate::load(&crate::Options {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
+        no_effects: true,
         ..crate::Options::default()
     })
     .expect("loading the race");
@@ -488,6 +491,7 @@ fn the_advert_setting_reduces_the_adverts_and_never_the_gantry() {
         let loaded = crate::load(&crate::Options {
             source: image.display().to_string(),
             class: "VENOM".to_string(),
+            no_effects: true,
             ..crate::Options::default()
         })
         .expect("loading the race");
@@ -549,6 +553,7 @@ fn hd_draws_every_card_unlit() {
     let loaded = crate::load(&crate::Options {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
+        no_effects: true,
         ..crate::Options::default()
     })
     .expect("loading the race");
@@ -582,6 +587,7 @@ fn pulse_draws_every_card_unlit() {
     let loaded = crate::load(&crate::Options {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
+        no_effects: true,
         ..crate::Options::default()
     })
     .expect("loading the race");
@@ -605,6 +611,7 @@ fn pulse_psp_cards_stay_128_square() {
     let loaded = crate::load(&crate::Options {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
+        no_effects: true,
         ..crate::Options::default()
     })
     .expect("loading the race");
@@ -698,6 +705,7 @@ fn hd_gantry_card_holds_565_levels_of_linear_light() {
     let loaded = crate::load(&crate::Options {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
+        no_effects: true,
         ..crate::Options::default()
     })
     .expect("loading the race");
@@ -743,6 +751,7 @@ fn pulse_race(source: &str) -> Option<crate::Loaded> {
         crate::load(&crate::Options {
             source: image.display().to_string(),
             class: "VENOM".to_string(),
+            no_effects: true,
             ..crate::Options::default()
         })
         .expect("loading the race"),
@@ -902,6 +911,7 @@ fn hd_loads_slot_8_as_a_clocked_card_and_not_as_a_placed_model() {
     let loaded = crate::load(&crate::Options {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
+        no_effects: true,
         ..crate::Options::default()
     })
     .expect("loading the race");
@@ -925,6 +935,7 @@ fn hd_zone_race() -> Option<crate::Loaded> {
             class: "VENOM".to_string(),
             track: Some("/data/environments/01_vineta_k/track.vex".to_string()),
             mode: oag_race::Mode::Zone,
+            no_effects: true,
             ..crate::Options::default()
         })
         .expect("loading the Zone race"),
@@ -997,6 +1008,7 @@ fn hd_zone_battle_race_shows_its_own_board_on_slot_8() {
         source: source.display().to_string(),
         class: "VENOM".to_string(),
         mode: oag_race::Mode::ZoneBattle,
+        no_effects: true,
         ..crate::Options::default()
     })
     .expect("loading the race");
@@ -1088,6 +1100,7 @@ fn hd_single_race_keeps_the_countdown_board() {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
+        no_effects: true,
         ..crate::Options::default()
     })
     .expect("loading the race");
@@ -1179,6 +1192,7 @@ fn check_gantry_states(source: &str, track: Option<&str>, mode: oag_race::Mode, 
         class: "VENOM".to_string(),
         track: track.map(str::to_string),
         mode,
+        no_effects: true,
         ..crate::Options::default()
     })
     .expect("loading the race");
@@ -1357,6 +1371,7 @@ fn native_2048_card_at(seconds: &[f32]) -> Option<Vec<Vec<u8>>> {
     let loaded = crate::load(&crate::Options {
         source: image.display().to_string(),
         track: Some(r"Data\art\published\environments\mall\track.vex".to_string()),
+        no_effects: true,
         ..crate::Options::default()
     })
     .expect("loading the race");

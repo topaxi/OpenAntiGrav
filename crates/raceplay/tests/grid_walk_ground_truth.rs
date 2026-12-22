@@ -31,6 +31,7 @@ fn options_for(id: &str) -> Option<race::Options> {
         class: "Venom".to_string(),
         mode: oag_race::Mode::SingleRace,
         track: Some(track.entry_name()),
+        no_effects: true,
         ..race::Options::default()
     })
 }

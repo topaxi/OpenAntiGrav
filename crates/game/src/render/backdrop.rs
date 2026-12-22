@@ -59,6 +59,8 @@ use oag_post::hd_bloom;
 use oag_rcs::points2::PointCloud;
 use oag_ui::backdrop::{self, Frame};
 
+mod stereo;
+
 use super::resources::{sampler_entry, texture_entry, uniform_entry};
 
 /// The point pass's constants, `backdrop.wesl`'s `Points`.
@@ -211,6 +213,8 @@ pub struct FuryBackdrop {
     /// The frame last drawn, so a display faster than the frame rate shows it
     /// again rather than feeding it back twice.
     drawn: Option<u32>,
+    /// The other stereo eye's trail; see `stereo.rs`.
+    eyes: stereo::Eyes,
 }
 
 impl std::fmt::Debug for FuryBackdrop {
@@ -526,6 +530,7 @@ impl FuryBackdrop {
             on_model_settings: false,
             last: 0,
             drawn: None,
+            eyes: stereo::Eyes::default(),
         })
     }
 
@@ -569,6 +574,29 @@ impl FuryBackdrop {
             self.chain.resize(device, size);
             self.targets = Some(self.targets_for(device, size));
             self.drawn = None;
+        }
+        // A stereo right eye with no history yet, or one of another size, takes a copy of the
+        // left's before the left steps the frame, and its exposure lane.
+        if self.right_eye_may_need_seeding() {
+            self.chain.prepare_right_eye(device, queue);
+            if let Some(left) = &self.targets
+                && self.right_eye_history_is_stale(left.size)
+            {
+                let right = self.targets_for(device, left.size);
+                for (from, to) in left
+                    .accumulation
+                    .iter()
+                    .chain(&left.half)
+                    .zip(right.accumulation.iter().chain(&right.half))
+                {
+                    encoder.copy_texture_to_texture(
+                        from.texture.as_image_copy(),
+                        to.texture.as_image_copy(),
+                        from.texture.size(),
+                    );
+                }
+                self.set_right_eye_history(right);
+            }
         }
         if self.drawn == Some(frame.clock) {
             return;
@@ -713,8 +741,14 @@ impl FuryBackdrop {
             pass.set_bind_group(0, &targets.present, &[]);
             pass.draw(0..3, 0..1);
         }
-        self.chain
-            .run(queue, encoder, &targets.field.write, (0.0, 0.0), size, None);
+        self.chain.run_eye(
+            queue,
+            encoder,
+            &targets.field.write,
+            ((0.0, 0.0), size),
+            self.eyes.on_right(),
+            None,
+        );
         self.last = next;
     }
 
@@ -762,8 +796,15 @@ impl FuryBackdrop {
             pass.set_bind_group(0, &targets.present, &[]);
             pass.draw(0..3, 0..1);
         }
-        self.chain
-            .run_again(queue, encoder, &targets.field.write, (0.0, 0.0), size, None);
+        self.chain.replay_eye(self.eyes.on_right());
+        self.chain.run_eye(
+            queue,
+            encoder,
+            &targets.field.write,
+            ((0.0, 0.0), size),
+            self.eyes.on_right(),
+            None,
+        );
         true
     }
 

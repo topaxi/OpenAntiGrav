@@ -33,6 +33,7 @@ fn started_in(track: &str, mode: oag_race::Mode) -> Option<(Race, Vec<String>)> 
         class: "VENOM".to_string(),
         mode,
         track: Some(track.to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

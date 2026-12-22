@@ -146,8 +146,10 @@ impl Session {
 
     /// The sound a campaign event calls for: [`Event::nav`], except that a
     /// confirm the screen is about to refuse (a locked tier or cell) is
-    /// `DECLINE`, as `ConfirmButton_Update`'s refused confirm is. Reads the
-    /// refusal the way `handle_campaign` makes it and decides nothing.
+    /// `DECLINE`, as `ConfirmButton_Update`'s refused confirm is, or nothing
+    /// for a locked tier where the title's own tile plays nothing
+    /// (`oag_title::Campaign::silent_locked_grid`). Reads the refusal the way
+    /// `handle_campaign` makes it and decides nothing.
     pub(crate) fn campaign_nav(&self, event: Event) -> Option<Nav> {
         let refused = event == Event::Confirmed
             && self
@@ -158,6 +160,15 @@ impl Session {
                     Screen::Cell { model, .. } => model.selected_is_locked(),
                     Screen::Selection(_) => false,
                 });
+        let silent = refused
+            && self
+                .stack
+                .campaign()
+                .is_some_and(|campaign| matches!(campaign.screen, Screen::Grid(_)))
+            && self
+                .shell
+                .as_ref()
+                .is_some_and(|shell| shell.title.campaign.silent_locked_grid);
         // A launch the plan refuses (a mode this build cannot race, a circuit
         // the disc lacks) is `launch_campaign_cell`'s notice: the same refused
         // confirm, so it is `DECLINE` here rather than an `ACCEPT` followed by
@@ -198,7 +209,9 @@ impl Session {
                     }),
                     _ => false,
                 });
-        if refused || unlaunchable {
+        if silent {
+            None
+        } else if refused || unlaunchable {
             Some(Nav::Decline)
         } else {
             event.nav()

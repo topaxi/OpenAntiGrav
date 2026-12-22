@@ -108,6 +108,7 @@ fn a_weapon_pad_on_the_disc_hands_out_a_pickup_in_a_single_race() {
                 position: centre,
                 yaw: 0.0,
             }),
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race");
@@ -265,6 +266,7 @@ fn a_rocket_fired_on_a_real_track_flies_and_detonates() {
                 position: centre,
                 yaw: 0.0,
             }),
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race");

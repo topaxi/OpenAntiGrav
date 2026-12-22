@@ -138,6 +138,7 @@ fn the_captured_start_pose_faces_along_the_forward_layout() {
             source: image.display().to_string(),
             track: Some(name.clone()),
             class: "VENOM".to_string(),
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race");

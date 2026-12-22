@@ -111,6 +111,7 @@ fn a_slice_of_environments_builds_its_bloom_chain(slice: usize) {
             source: image.display().to_string(),
             class: "VENOM".to_string(),
             track: Some((*track).to_string()),
+            no_effects: true,
             ..race::Options::default()
         })
         .unwrap_or_else(|e| panic!("{track}: loading the race: {e:#}"));
@@ -229,6 +230,7 @@ fn the_planar_target_is_built_only_under_original() {
         class: "VENOM".to_string(),
         track: Some("/data/environments/03_track/track.vex".to_string()),
         water: oag_display::display::Water::Off,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading Moa Therma");

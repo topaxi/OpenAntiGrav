@@ -47,6 +47,7 @@ fn load() -> Option<race::Loaded> {
         // take. An entry point that forgot to pass a list is how the whole
         // grid ended up in one livery the first time.
         opponent_teams: Vec::new(),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -187,6 +188,7 @@ fn the_zone_hull_carries_its_own_nozzle_too() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::Zone,
         opponent_teams: Vec::new(),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the zone race");
@@ -219,6 +221,7 @@ fn a_pulse_detonator_race_flies_the_own_hull_on_every_craft() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::Detonator,
         opponent_teams: Vec::new(),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading a Pulse Detonator race");
@@ -283,6 +286,7 @@ fn slot_zero_is_the_team_the_options_asked_for() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
         team: Some(chosen.clone()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -318,6 +322,7 @@ fn a_hull_variant_swaps_the_players_own_hull_and_nobody_elses() {
         mode: oag_race::Mode::SingleRace,
         team: Some("Assegai".to_string()),
         opponent_teams: Vec::new(),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the baseline race");
@@ -329,6 +334,7 @@ fn a_hull_variant_swaps_the_players_own_hull_and_nobody_elses() {
         team: Some("Assegai".to_string()),
         hull_variant: Some("extra".to_string()),
         opponent_teams: Vec::new(),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the Concept race");
@@ -479,6 +485,7 @@ fn a_skin_repaints_the_players_own_hull_and_nobody_elses() {
         mode: oag_race::Mode::SingleRace,
         team: Some("Assegai".to_string()),
         skin: skin.map(str::to_string),
+        no_effects: true,
         ..race::Options::default()
     };
     let baseline = race::load(&options(None)).expect("loading the baseline race");
@@ -599,6 +606,7 @@ fn a_zone_race_refuses_a_skin_and_says_so() {
         mode: oag_race::Mode::Zone,
         team: Some("Assegai".to_string()),
         skin: Some("Alternative".to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the Zone race");
@@ -633,6 +641,7 @@ fn an_eliminator_race_forces_the_plain_hull_and_the_eliminator_skin_on_every_cra
             hull_variant: concept.then(|| "extra".to_string()),
             skin: concept.then(|| "Alternative".to_string()),
             opponent_teams: Vec::new(),
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race")
@@ -718,6 +727,7 @@ fn a_zone_race_flies_the_picked_team_in_its_own_paint() {
             mode: oag_race::Mode::Zone,
             team: Some(team.to_string()),
             opponent_teams: Vec::new(),
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the zone race");

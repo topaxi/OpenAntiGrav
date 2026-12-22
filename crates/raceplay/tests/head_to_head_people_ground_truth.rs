@@ -21,6 +21,7 @@ fn two_people(opponents: bool) -> Option<Race> {
         views: 2,
         // What `Session::prepare` sets for any race of two or more people.
         opponents,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -78,6 +79,7 @@ fn one_person_races_one_ai_opponent() {
             class: "VENOM".to_string(),
             mode: oag_race::Mode::Head2Head,
             opponents,
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race");
@@ -182,6 +184,7 @@ fn one_persons_head_to_head_is_the_same_race_with_or_without_the_hatch() {
             class: "VENOM".to_string(),
             mode: oag_race::Mode::Head2Head,
             opponents,
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race");

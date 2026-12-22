@@ -88,6 +88,7 @@ fn solo_lap_at(tuning: oag_ai::Tuning) -> Option<u64> {
         // cites the identical path for its own `stats.xml` read).
         track: Some(r"Data\Environments\16_Track\track.vex".to_string()),
         seed: Some(1),
+        no_effects: true,
         ..oag_raceplay::Options::default()
     })
     .expect("loading 16_Track");

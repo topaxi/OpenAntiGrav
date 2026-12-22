@@ -30,6 +30,7 @@ fn load(track: &str) -> Option<race::Loaded> {
             track: Some(track.to_string()),
             team: Some("FEISAR_C1".to_string()),
             opponents: true,
+            no_effects: true,
             ..race::Options::default()
         })
         .unwrap_or_else(|e| panic!("loading {track}: {e:#}")),

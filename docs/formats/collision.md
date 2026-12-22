@@ -312,6 +312,23 @@ HD also authors reset volumes where Pulse's `16_Track` authors none - worth
 knowing beside the finding that three of Pulse's circuits ship zero `Reset`
 colliders and so have no net at all.
 
+## A floor under a magstrip
+
+Two HD layouts author a `Floor Collision` triangle on the very corners of a
+`Mag Floor Collision` one: Chenghou Project reversed (785 of 788) and Modesto
+Heights reversed (48 of 120). No other HD layout and no Pulse PSP or PS2 circuit
+with a magstrip does; of 2048's and Omega's `.col` files only Modesto Heights
+reversed does (checked 2026-12-22;
+`crates/vex/tests/kdcol_hd_ground_truth.rs`).
+
+In this engine a downward ray at those triangles hits `Floor`: equal distances
+go to the lower collider index, and the `Floor` node precedes the `MagFloor` one
+(rays at the triangle centres, 785 of 788 and 48 of 120). The maglock probe
+accepts only `MagFloor` (`oag_physics::maglock::probe`), so the strip would not
+hold a craft there. **What either original does with the tie is unread**, so
+nothing is changed. Confidence 80 that our race behaves so (static rays, no race
+driven).
+
 ## The per-vertex scalar is authored and unused
 
 The `f32` per vertex reaches the raycast hit result, averaged over a triangle's

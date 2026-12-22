@@ -55,6 +55,7 @@ fn a_captured_field_and_hud_state_are_what_the_race_starts_with() {
             pose: Some(race::PoseRequest::Exact(player)),
             field,
             hud,
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race");
@@ -124,6 +125,7 @@ fn a_held_pickup_pin_puts_the_pickup_row_on_the_readout_alone() {
                 head_to_head: None,
                 zone: None,
             }),
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race");
@@ -172,6 +174,7 @@ fn a_shield_flash_pin_turns_the_shield_bar_red_on_the_readout_alone() {
                 head_to_head: None,
                 zone: None,
             }),
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race");
@@ -210,6 +213,7 @@ fn a_field_warm_up_gives_every_craft_a_trail_and_a_plume_and_leaves_the_poses_al
             mode: oag_race::Mode::SingleRace,
             pose: Some(race::PoseRequest::Exact(pose_at(-100.0, -170.0))),
             field: field.clone(),
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race");
@@ -291,6 +295,7 @@ fn a_field_warm_up_arms_the_players_boost_at_its_age_and_nobody_elses() {
             mode: oag_race::Mode::SingleRace,
             pose: Some(race::PoseRequest::Exact(pose_at(-100.0, -170.0))),
             field: field.clone(),
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race");

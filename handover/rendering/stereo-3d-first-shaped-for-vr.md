@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd, omega]
 updated: 2026-12-22
-summary: "HD, Pulse and Pure play in side-by-side, top-bottom, frame-packed or anaglyph 3D from the DISPLAY rows; next per-eye temporal upscaling, then 5d"
+summary: "HD, Pulse and Pure play in 3D (side-by-side, top-bottom, frame-packed, anaglyph); next per-eye temporal upscaling, then tags at depth"
 size: XL (45)
 difficulty: hard (40)
 ---
@@ -67,13 +67,6 @@ Still unread (measure; recipes in `docs/rendering/stereo.md`):
   them is an optimisation of ours, not the original's. Its 320x180 bloom history
   blends the other eye's previous picture in 3D (88). Unread: whether the hull
   probe SPU job (`0x003c4a70`) runs per frame or per eye.
-- **For the sights and backdrop wire lane: measured 2026-12-22**
-  (`docs/rendering/stereo.md`, "Sights, the race camera and the backdrop, read
-  live"; frames and poses in `data/reference/hd-stereo/`). Ready to wire:
-  project the Missile and Leach sights with each eye's own race matrix (A 0.12,
-  B 0.040625), so they sit at the target's depth (92), with the flat HUD staying
-  at zero; give the menu backdrop A 0.01, B (65/900) x 0.2 (92, about 18.5 px at
-  1280 wide). Pose ours from `grid-0000.json`'s `render_mono` (Vineta K, Feisar).
 - 02.51's mode-0 camera (`FUN_000f5d54`) is unidentified; wiring needs only
   modes 2 (race) and 1 (front end).
 - Omega imports `libSceHmd`; its VR path is not traced (callers of `sceHmd*`).
@@ -146,8 +139,13 @@ player-set size in inches.
      overwrites depth and velocity. Half a day.
    - **Dynamic resolution holds its scale** in stereo (the frame is not timed,
      as for a split); timing both eyes is open.
-   - **Sights at depth and the front-end backdrop's eye offset (5d)**; the
-     backdrop law (mode 1) is not wired, so menus draw one picture to both eyes.
+   - **The Fury backdrop's right-eye trail is not cleared when 3D goes off** (read, not
+     seen): on again, it starts from old frames for a moment. Reseed it from the left's
+     (`render/backdrop/stereo.rs`, `right_eye_history_is_stale`).
+   - **Player tags and score popups stay flat** (the original's world-to-screen
+     reads A); **the ship-select picker's craft is flat**; **the HD-style scene
+     backdrop** is not drawn on HD at all (`menu_scene` false), so the reference
+     frames of it have no picture of ours to compare with.
    - **2048 and Omega** have no law; an opt-in one is chosen values
      (`StereoLaw` with `Origin::Chosen`). Pulse and Pure have theirs
      (`docs/rendering/stereo.md`, "Pulse and Pure").

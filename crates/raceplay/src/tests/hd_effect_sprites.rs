@@ -1232,6 +1232,7 @@ fn a_forced_rocket_hit_plays_the_craft_blast_with_its_sprites() {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
+        no_effects: true,
         ..crate::Options::default()
     })
     .expect("loading an HD race");

@@ -228,6 +228,7 @@ fn run(track: &Path, with: Vec<race::extensions::Source>) -> Option<(Vec<Tick>, 
         mode: oag_race::Mode::SingleRace,
         no_driver_for_class: true,
         extensions: with,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -445,6 +446,7 @@ fn a_transit_to_a_trigger_comes_out_where_the_trigger_stands() {
             class: "VENOM".to_string(),
             mode: oag_race::Mode::SingleRace,
             no_driver_for_class: true,
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race");
@@ -465,6 +467,7 @@ fn a_transit_to_a_trigger_comes_out_where_the_trigger_stands() {
         mode: oag_race::Mode::SingleRace,
         no_driver_for_class: true,
         extensions: vec![portal()],
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

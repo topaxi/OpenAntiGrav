@@ -22,6 +22,7 @@ fn loaded() -> Option<race::Loaded> {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -206,6 +207,7 @@ fn the_lineage_titles_lay_the_contrail_under_a_pad_too() {
             source: path.display().to_string(),
             class: "VENOM".to_string(),
             mode: oag_race::Mode::SingleRace,
+            no_effects: true,
             ..race::Options::default()
         })
         .unwrap_or_else(|why| panic!("{image}: {why}"));
@@ -261,6 +263,7 @@ fn the_psp_titles_lay_hds_contrail_only_with_the_setting_on() {
             } else {
                 race::WingtipContrails::Off
             },
+            no_effects: true,
             ..race::Options::default()
         };
         let off = race::load(&options(false)).unwrap_or_else(|why| panic!("{image}: {why}"));

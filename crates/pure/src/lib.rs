@@ -351,6 +351,7 @@ pub const TITLE: &Title = &Title {
         }),
         classes_at_start: Some(campaign::CLASS_GATE),
         main_row: Some(campaign::MAIN_ROW),
+        silent_locked_grid: false,
         circuit_unlocks: false,
         loyalty_unlocks: false,
         model_unlocks: None,

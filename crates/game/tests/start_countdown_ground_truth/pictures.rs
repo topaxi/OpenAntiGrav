@@ -23,6 +23,7 @@ fn stand(image: &str, mode: oag_race::Mode) -> Option<Stand> {
     let loaded = race::load(&race::Options {
         source: image.display().to_string(),
         mode,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

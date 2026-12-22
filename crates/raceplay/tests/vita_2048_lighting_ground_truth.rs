@@ -51,6 +51,7 @@ fn altimas_own_sun_and_ambient_are_drawn_not_the_stand_in_rig() {
     let loaded = race::load(&race::Options {
         source: source.display().to_string(),
         mode: oag_race::Mode::TimeTrial,
+        no_effects: true,
         ..race::Options::default()
     })
     .unwrap_or_else(|e| panic!("loading {}: {e:#}", source.display()));
@@ -258,6 +259,7 @@ fn a_dlc_circuit_lights_and_fogs_with_the_packs_copy() {
             source: source.display().to_string(),
             mode: oag_race::Mode::TimeTrial,
             track: Some(entry.clone()),
+            no_effects: true,
             ..race::Options::default()
         })
         .unwrap_or_else(|e| panic!("loading {entry}: {e:#}"));
@@ -302,6 +304,7 @@ fn vineta_ks_blue_panels_add_their_emissive_after_the_light() {
         source: source.display().to_string(),
         mode: oag_race::Mode::TimeTrial,
         track: Some("Data\\art\\published\\DLC1\\environments\\Vineta_K\\track.vex".to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .unwrap_or_else(|e| panic!("loading Vineta K: {e:#}"));

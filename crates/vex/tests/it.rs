@@ -21,6 +21,7 @@ mod cloud_ground_truth;
 mod collision_ground_truth;
 mod grid_camera_ground_truth;
 mod kdcol_ground_truth;
+mod kdcol_hd_ground_truth;
 mod lane_band_census_ground_truth;
 mod light_scale_ground_truth;
 mod lighting_ground_truth;

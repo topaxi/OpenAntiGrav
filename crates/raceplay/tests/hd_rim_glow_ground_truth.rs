@@ -352,6 +352,7 @@ fn the_missile_head_loads_off_the_disc_and_glows_like_the_leach_ball() {
         mode: oag_race::Mode::SingleRace,
         track: Some("/data/environments/talons_junction/track.vex".to_string()),
         seed: Some(1),
+        no_effects: true,
         ..oag_raceplay::Options::default()
     })
     .expect("loading the race");

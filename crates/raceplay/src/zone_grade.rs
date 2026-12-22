@@ -190,6 +190,9 @@ pub struct ZoneGrade {
     /// `None` on every title but HD/Fury - see [`oag_title::ZoneTransition`]
     /// and [`Self::with_transition`].
     transition: Option<&'static oag_title::ZoneTransition>,
+    /// The title's fallback, where the circuit ships no table of its own and the title-wide
+    /// one graded it. See [`Self::fallback`].
+    fallback: Option<&'static oag_title::ZoneFallback>,
     /// Where the transition sphere is this frame. See [`Wavefront`] and
     /// [`Self::follow`].
     wavefront: Wavefront,
@@ -255,6 +258,7 @@ impl ZoneGrade {
             blend: StageBlend::default(),
             stages,
             transition: None,
+            fallback: None,
             wavefront: Wavefront::settled(0, 0.0),
             pulse: None,
             burst: None,
@@ -269,6 +273,20 @@ impl ZoneGrade {
             track_fog: false,
             hull_probe_tint_scale: None,
         })
+    }
+
+    /// Marks this grade as the title-wide table of `fallback`.
+    #[must_use]
+    pub fn with_fallback(mut self, fallback: Option<&'static oag_title::ZoneFallback>) -> Self {
+        self.fallback = fallback;
+        self
+    }
+
+    /// The title's fallback where this circuit is graded by it, `None` for a circuit that keeps
+    /// its own table.
+    #[must_use]
+    pub fn fallback(&self) -> Option<&'static oag_title::ZoneFallback> {
+        self.fallback
     }
 
     /// Gives this grade the title's stage-transition law, where the title

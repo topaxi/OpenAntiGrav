@@ -33,6 +33,7 @@ fn placed() -> Option<oag_raceplay::adverts::Card> {
     let loaded = race::load(&race::Options {
         source: image.display().to_string(),
         track: Some("/data/environments/talons_junction/track.vex".to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

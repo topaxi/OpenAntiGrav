@@ -27,6 +27,7 @@ fn followed(
         source: image.display().to_string(),
         mode: oag_race::Mode::SingleRace,
         seed: Some(3),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

@@ -646,7 +646,6 @@ OAG_PHOTO_TOUCH_HINT_FREE = { text = "ARRASTAR OLHAR   PINÇAR APROXIMAR   2 DED
 
 # The title chooser's cards (`crates/game/src/launcher/cards.rs`).
 OAG_LAUNCHER_CHOOSE = { text = "ESCOLHA UM JOGO", human = false }
-OAG_LAUNCHER_MOVE = { text = "SETAS ESCOLHER", human = false }
 OAG_LAUNCHER_START = { text = "ENTER OU X INICIAR", human = false }
 OAG_LAUNCHER_PICTURE = { text = "C OU QUADRADO PRÓXIMA IMAGEM", human = false }
 OAG_LAUNCHER_QUIT = { text = "ESC SAIR", human = false }

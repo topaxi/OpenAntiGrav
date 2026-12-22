@@ -64,6 +64,7 @@ fn pulse_holds_two_beams_and_drains_both_victims() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
         team: Some("Assegai".to_string()),
+        no_effects: true,
         ..race::Options::default()
     });
 }
@@ -77,6 +78,7 @@ fn hd_holds_two_beams_and_drains_both_victims() {
     two_beams(race::Options {
         source: image.display().to_string(),
         mode: oag_race::Mode::SingleRace,
+        no_effects: true,
         ..race::Options::default()
     });
 }
@@ -90,6 +92,7 @@ fn a_2048_holds_two_beams_and_drains_both_victims() {
     two_beams(race::Options {
         source: path.display().to_string(),
         mode: oag_race::Mode::SingleRace,
+        no_effects: true,
         ..race::Options::default()
     });
 }

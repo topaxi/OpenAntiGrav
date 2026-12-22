@@ -389,6 +389,7 @@ impl crate::SimRace {
         let spends = &self.sim.zone_spends[slot];
         Some(ZoneBattleBar {
             fill: field.rules.frac(slot, &setup.stats),
+            boost: field.rules.boost_label(slot, &setup.stats),
             trigger: setup.stats.zone_trigger,
             spend: [(Spend::Boost, End::Boost), (Spend::Absorb, End::Absorb)]
                 .into_iter()
@@ -444,13 +445,13 @@ impl crate::SimRace {
     pub(crate) fn zone_battle_readout(
         &self,
         slot: usize,
+        effects: &oag_hud::zone_battle::effects::Effects,
     ) -> Option<oag_hud::zone_battle::ZoneBattle> {
-        let setup = self.sim.zone_battle_setup?;
+        self.sim.zone_battle_setup?;
         let field = self.sim.world.zone_battle.as_ref()?;
         let rules = &field.rules;
-        let stats = &setup.stats;
         let zone = rules.racers[slot].zone;
-        let frac = rules.frac(slot, stats);
+        let [boost, absorb] = effects.labels();
         let rows = rules.order[..usize::from(rules.count)]
             .iter()
             .filter_map(|&racer| {
@@ -466,9 +467,9 @@ impl crate::SimRace {
             zone,
             target: rules.target,
             started: !oag_race::RaceState::thrust_gated(self.sim.world.tick),
-            bar: frac,
-            boost: rules.boost_label(slot, stats),
-            absorb: frac * 100.0,
+            strip: effects.strip(),
+            boost,
+            absorb,
             class_id: self
                 .sim
                 .zone_stages
@@ -485,6 +486,8 @@ pub(crate) struct ZoneBattleBar {
     pub(crate) fill: f32,
     /// The fill a spend needs.
     pub(crate) trigger: f32,
+    /// The zones a spend now would add.
+    pub(crate) boost: f32,
     /// The last spend's tick and end.
     pub(crate) spend: Option<(u64, oag_hud::zone_battle::effects::End)>,
 }

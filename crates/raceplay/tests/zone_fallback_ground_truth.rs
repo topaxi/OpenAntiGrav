@@ -52,6 +52,7 @@ fn load(source: &Path, track: &str, mode: oag_race::Mode) -> race::Loaded {
         team: Some("Feisar".to_string()),
         mode,
         seed: Some(1),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("the race loads")
@@ -156,6 +157,7 @@ fn a_native_2048_zone_race_draws_the_stage_sky_and_track_fog() {
         mode: oag_race::Mode::Zone,
         seed: Some(1),
         zone_model: true,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("the race loads");
@@ -187,13 +189,113 @@ fn a_native_2048_zone_race_draws_the_stage_sky_and_track_fog() {
     assert_eq!(fog.colour, [0.003_922, 0.941_176, 1.0]);
     assert_eq!(fog.density, 0.01);
 
+    // HD's ported circuits take the dome too, off HD's table rather than 2048's `Sky` keys.
     let ported = load(&source, VINETA_K, oag_race::Mode::Zone);
-    assert!(
-        !ported.report.iter().any(|l| l.contains("gradient dome")),
-        "{:#?}",
-        ported.report
-    );
     assert!(!ported.zone_grade.expect("HD's table").draws_stage_sky());
+}
+
+/// Every billboard placeholder quad of slots 1 to 8 (the vertices its draws name), and how
+/// many of them the Zone grade still colours.
+fn graded_billboard_vertices(loaded: &race::Loaded) -> (usize, usize) {
+    let model = &loaded.track_model;
+    let (mut quads, mut graded) = (0, 0);
+    for draw in [
+        &model.draws,
+        &model.alpha_tested_draws,
+        &model.transparent_draws,
+    ]
+    .into_iter()
+    .flatten()
+    {
+        let slot = draw
+            .texture
+            .and_then(|t| model.textures.get(t))
+            .and_then(Option::as_ref)
+            .and_then(|t| oag_render::gantry::slot_number(&t.label));
+        if slot.is_none() {
+            continue;
+        }
+        for i in draw.range.clone() {
+            let word = model.vertices[model.indices[i as usize] as usize].slots;
+            let exempt = oag_mesh::mesh::slots::material_index(word)
+                .checked_sub(1)
+                .and_then(|m| model.materials.get(m as usize))
+                .is_some_and(|m| m.zone == oag_mesh::mesh::material::ZoneRole::Exempt);
+            quads += 1;
+            graded += usize::from(!exempt && word & oag_mesh::mesh::slots::ZONE_PLAIN == 0);
+        }
+    }
+    (quads, graded)
+}
+
+/// On a circuit the title-wide table grades, a Zone and a Detonator race draw the stage's
+/// gradient dome for the circuit's sky and bind the shared billboard target to slots 1 to 7,
+/// whose quads stay off the grade
+/// (`docs/ghidra/functions/vita-2048-eu-v104/zone-hd-content-sky.md`).
+fn assert_the_zone_family_sky_and_billboards(source: &Path, track: &str) {
+    for mode in [oag_race::Mode::Zone, oag_race::Mode::Detonator] {
+        let loaded = load(source, track, mode);
+        let sky = loaded.sky_model.as_ref().expect("a sky");
+        assert_eq!(
+            sky.label,
+            oag_mesh::mesh::sky_cube::ZONE_DOME_LABEL,
+            "{track} {mode:?}: {:#?}",
+            loaded.report
+        );
+        assert!(
+            loaded
+                .report
+                .iter()
+                .any(|l| l.contains("shared 512x512 equaliser target")),
+            "{track} {mode:?}: {:#?}",
+            loaded.report
+        );
+        let (quads, graded) = graded_billboard_vertices(&loaded);
+        assert!(quads > 0, "{track} {mode:?}: no billboard quads");
+        assert_eq!(graded, 0, "{track} {mode:?}: {graded} of {quads} graded");
+    }
+    let trial = load(source, track, oag_race::Mode::TimeTrial);
+    assert_ne!(
+        trial.sky_model.as_ref().expect("a sky").label,
+        oag_mesh::mesh::sky_cube::ZONE_DOME_LABEL
+    );
+}
+
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn a_2048_hd_circuit_takes_the_stage_dome_and_the_shared_billboard_in_the_zone_family() {
+    let Some(source) = vita() else { return };
+    assert_the_zone_family_sky_and_billboards(&source, VINETA_K);
+}
+
+#[test]
+#[ignore = "needs data/images/omega-ps4-eu.pkg"]
+fn an_omega_hd_circuit_takes_the_stage_dome_and_the_shared_billboard_in_the_zone_family() {
+    let Some(source) = omega() else { return };
+    assert_the_zone_family_sky_and_billboards(
+        &source,
+        r"Data\environments\talons_junction\track.vex",
+    );
+}
+
+/// A circuit that keeps its own table keeps its own sky and adverts in Detonator.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn a_native_2048_detonator_race_keeps_its_own_sky_and_adverts() {
+    let Some(source) = vita() else { return };
+    let loaded = load(&source, ALTIMA, oag_race::Mode::Detonator);
+    assert_ne!(
+        loaded.sky_model.as_ref().expect("its own sky").label,
+        oag_mesh::mesh::sky_cube::ZONE_DOME_LABEL
+    );
+    assert!(
+        !loaded
+            .report
+            .iter()
+            .any(|l| l.contains("shared 512x512 equaliser target")),
+        "{:#?}",
+        loaded.report
+    );
 }
 
 /// 2048 takes HD's Zone frame and stage sweep in a Zone race (inherited), and neither in

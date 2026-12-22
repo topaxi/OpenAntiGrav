@@ -190,9 +190,10 @@ pub use announcer::{
 pub use fresh::{FreshTeam, FreshVariant};
 pub use lineage::CircuitLineage;
 pub use sound::{
-    CircuitBanks, Crossfade, CueEmitter, EmitterRange, EmitterRanges, HashedCue, HashedCues,
-    LeachAttachEmitter, PadRefusedCue, ShotEmitter, SoundBanks, SpeedPadTeam, StreamedSpeech,
-    TrackBanks, VrBanks, WwiseBank, WwiseCue, WwiseCues, WwiseKeyedSwitch, WwiseState,
+    CircuitBanks, CopyLaw, Crossfade, CueEmitter, EmitterRange, EmitterRanges, HashedCue,
+    HashedCues, LeachAttachEmitter, PadRefusedCue, ShotEmitter, SoundBanks, SpeedPadTeam,
+    StreamedSpeech, TrackBanks, VrBanks, WwiseBank, WwiseCue, WwiseCues, WwiseKeyedSwitch,
+    WwiseState,
 };
 pub use transition::{ZonePulse, ZoneTransition, ZoneWeight};
 pub use variants::{
@@ -834,6 +835,14 @@ pub struct ZoneFallback {
     /// race on one draws no Zone grade where this build does not draw that model. Matched
     /// ignoring case and separators. `None` where no circuit is held back.
     pub own_model_under: Option<&'static str>,
+    /// Whether every Zone-family race this fallback grades draws the stage's gradient dome, in
+    /// its `Sky horizon` and `Sky zenith` colours, in place of the circuit's sky
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/zone-hd-content-sky.md`).
+    pub stage_sky: bool,
+    /// Whether a Detonator race this fallback grades binds the one shared billboard target to
+    /// slots 1 to 7, as a Zone race does ([`crate::adverts::Adverts::zone_shares_one_texture`]).
+    /// The same page, "Billboards".
+    pub detonator_shares_billboards: bool,
 }
 
 impl ZoneFallback {

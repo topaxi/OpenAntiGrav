@@ -177,6 +177,7 @@ fn tech_de_ras_authored_triple_reaches_the_rig() {
 
     let loaded = race::load(&race::Options {
         source: source.clone(),
+        no_effects: true,
         ..race::Options::default()
     })
     .unwrap_or_else(|e| panic!("loading {source}: {e:#}"));

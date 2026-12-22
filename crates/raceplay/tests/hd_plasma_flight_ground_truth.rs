@@ -75,6 +75,7 @@ fn fly(pose: ([f32; 3], f32), ticks: usize) -> Option<(Vec<Option<Vec3>>, f32)> 
             position: pose.0.into(),
             yaw: pose.1.to_radians(),
         }),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading Talon's Junction");

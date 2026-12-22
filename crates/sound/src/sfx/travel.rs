@@ -120,8 +120,9 @@ impl TravelVoices {
         // would count against the ones that are heard. It starts over on the way back in
         // (`docs/ghidra/functions/vita-2048-eu-v104/cue-instance-limit.md`, "Held cues").
         let limited = !banks.limits(cue).is_empty();
-        // So is one on a title that stops every request of an emitter out of range.
-        let stops = limited || reach.stops_out_of_range();
+        // So is one on a title that stops every request of an emitter out of range. What an
+        // older build does with a held loop there is unread, so it keeps it.
+        let stops = (limited && !banks.spares_player_loops()) || reach.stops_out_of_range();
         let at = at.filter(|&at| !stops || reach.heard(at, listener).pan.is_some());
         if at.is_none() {
             slot.cut = false;
