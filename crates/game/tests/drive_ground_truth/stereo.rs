@@ -396,3 +396,111 @@ fn the_rows_opened_from_pause_stop_above_the_button_hints() {
         .expect("a focused row");
     assert!(lowest < 700, "the list ends at y={lowest}, under the hints");
 }
+
+/// A race on HD in the window's own path, eight frames drawn in a row, and the state hash and
+/// last picture of it.
+fn eight_frames(
+    image: &Path,
+    tag: &str,
+    env: &[(&str, &str)],
+    reconstruction: &str,
+) -> (String, Image) {
+    let dir = oag_testdata::scratch::dir(&format!("drive-{tag}-shots"));
+    let still = dir.join("frame.png");
+    let shots: String = (0..8)
+        .map(|_| format!("ticks 1; screenshot {}; ", still.display()))
+        .collect();
+    let script = format!(
+        "boot; select racebox; press cross; until page=race; ticks 20; \
+         set race.mode=single_race; select launch_race; press cross; until screen=picker; \
+         press cross; until screen.id=ship-select; press cross; until stage=race within 3000; \
+         until sim_tick=200 within 6000; {shots}quit"
+    );
+    let mods = dir.join("no-mods");
+    let mut env = env.to_vec();
+    env.push(("OAG_MODS", mods.to_str().expect("a path")));
+    let run = super::drive_args(
+        image,
+        tag,
+        &script,
+        None,
+        &env,
+        &["--reconstruction", reconstruction, "--render-scale", "60"],
+    );
+    assert!(run.output.status.success(), "{}", run.why_not_success());
+    let hash = run
+        .states
+        .iter()
+        .rev()
+        .find_map(|state| super::text(state, &["hash"]))
+        .expect("a race state")
+        .to_string();
+    (hash, shot(&still))
+}
+
+/// FSR 3 in 3D at `3D Power` 0: both eyes come out the same after several frames, side by side
+/// and frame-packed, with the warm-up frames the game draws before the race counted only once.
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn fsr3_eyes_are_equal_at_zero_power_in_both_packings() {
+    let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let (_, side) = eight_frames(
+        &image,
+        "stereo-fsr3-zero-side",
+        &[("OAG_STEREO", "side-by-side"), ("OAG_STEREO_POWER", "0")],
+        "fsr3",
+    );
+    assert_eq!(halves_differ(&side), 0, "side by side");
+    let (_, packed) = eight_frames(
+        &image,
+        "stereo-fsr3-zero-packed",
+        &[("OAG_STEREO", "frame-packed"), ("OAG_STEREO_POWER", "0")],
+        "fsr3",
+    );
+    let row = |y: u32| {
+        let at = (y * packed.width * 4) as usize;
+        &packed.rgba[at..at + packed.width as usize * 4]
+    };
+    for y in 0..400 {
+        assert_eq!(row(y), row(y + 416), "frame-packed row {y}");
+    }
+}
+
+/// The window's own path runs FSR 3 for both eyes: at the same simulated instant, each half
+/// differs from what FSR 1 shows. Fails when the window resolves stereo spatially.
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn the_window_reconstructs_both_eyes_with_fsr3() {
+    let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let env = [("OAG_STEREO", "side-by-side")];
+    let (temporal_hash, temporal) = eight_frames(&image, "stereo-fsr3-deep", &env, "fsr3");
+    let (spatial_hash, spatial) = eight_frames(&image, "stereo-fsr1-deep", &env, "fsr1");
+    assert_eq!(
+        temporal_hash, spatial_hash,
+        "the two runs differ in their race"
+    );
+    let half = temporal.width as usize / 2;
+    let differing = |from: usize| {
+        temporal
+            .rgba
+            .chunks_exact(temporal.width as usize * 4)
+            .zip(spatial.rgba.chunks_exact(spatial.width as usize * 4))
+            .map(|(a, b)| {
+                a[from * 4..(from + half) * 4]
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .zip(b[from * 4..(from + half) * 4].as_chunks::<4>().0)
+                    .filter(|(a, b)| a != b)
+                    .count()
+            })
+            .sum::<usize>()
+    };
+    let (left, right) = (differing(0), differing(half));
+    assert!(left > 10_000, "the left eye: {left} pixels differ");
+    assert!(right > 10_000, "the right eye: {right} pixels differ");
+}
