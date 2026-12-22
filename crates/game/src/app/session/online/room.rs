@@ -60,6 +60,7 @@ impl Session {
         // The RACE page's RULES, TARGET and KILLS picks, which the launch path put on `options`.
         let picks = oag_net::race::eliminator_picks(options);
         Some(RoomSettings {
+            legs: Vec::new(),
             title: shell.title.name.to_string(),
             track: options.track.clone().unwrap_or_default(),
             class: options.class.clone(),

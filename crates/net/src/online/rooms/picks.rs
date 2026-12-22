@@ -22,6 +22,19 @@ impl Rooms {
         if ready && team.is_empty() {
             return Err(refuse(Refusal::NotReady, "pick a ship first"));
         }
+        // A Tournament keeps the first leg's teams: a pick only says who is waiting.
+        if self.in_tournament(index) && self.rooms[index].stage == Stage::Open {
+            if let Some(member) = self.rooms[index]
+                .members
+                .iter_mut()
+                .find(|m| m.client == id)
+            {
+                member.ready = ready;
+            }
+            self.push_room(index);
+            self.next_leg_if_ready(index);
+            return Ok(());
+        }
         let title = self.rooms[index].settings.title.clone();
         self.vet_team(id, &title, team)?;
         match self.rooms[index].stage {
@@ -74,7 +87,7 @@ impl Rooms {
         } else {
             member.ready = true;
         }
-        if owner {
+        if owner && !self.in_tournament(index) {
             self.rooms[index].armed = true;
         }
         if !owner {
@@ -83,6 +96,7 @@ impl Rooms {
         }
         self.push_room(index);
         self.try_rematch(index);
+        self.next_leg_if_ready(index);
         Ok(())
     }
 }

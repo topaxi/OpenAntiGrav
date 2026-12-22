@@ -418,6 +418,7 @@ mod hosting {
 
     fn room_settings(title: &str) -> RoomSettings {
         RoomSettings {
+            legs: Vec::new(),
             title: title.into(),
             track: String::new(),
             class: "venom".into(),

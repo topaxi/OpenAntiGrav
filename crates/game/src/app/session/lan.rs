@@ -950,6 +950,7 @@ pub(super) fn lan_params(
     let mode = oag_net::race::network_mode(options.mode);
     let picks = oag_net::race::eliminator_picks(options);
     oag_net::wire::RaceParams {
+        series: None,
         title: title.to_string(),
         // A LAN host names the family at START, when somebody brought another title of it.
         family: String::new(),

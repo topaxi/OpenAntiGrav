@@ -10,6 +10,7 @@ const IMAGE: &str = "pulse-psp-eu.chd";
 
 fn params() -> RaceParams {
     RaceParams {
+        series: None,
         family: String::new(),
         liveries: Vec::new(),
         mods: Vec::new(),

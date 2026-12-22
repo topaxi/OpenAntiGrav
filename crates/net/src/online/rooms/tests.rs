@@ -28,6 +28,7 @@ fn lobby() -> Rooms {
 
 fn settings(title: &str) -> RoomSettings {
     RoomSettings {
+        legs: Vec::new(),
         title: title.into(),
         track: "01_Track".into(),
         class: "VENOM".into(),
@@ -780,6 +781,7 @@ mod family;
 mod not_offered;
 mod pool;
 mod strangers;
+mod tournament;
 
 /// A player-hosted room needs the host's mods installed, on or off, and names one that is not;
 /// the server's own rooms still need the same content

@@ -37,6 +37,7 @@ const TITLE: &Title = &Title {
     },
     other_serials: &[],
     online_by_default: true,
+    network_tournament: false,
     mounts_pure_dlc: false,
     foreign_serials: &[ForeignSerial {
         serial: "UCUS-98612",

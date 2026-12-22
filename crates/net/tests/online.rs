@@ -34,6 +34,7 @@ pub(crate) fn edition() -> Edition {
 
 pub(crate) fn settings() -> RoomSettings {
     RoomSettings {
+        legs: Vec::new(),
         title: TITLE.into(),
         track: String::new(),
         class: "VENOM".into(),
@@ -681,6 +682,8 @@ fn board() -> Board {
     Board {
         rows: vec![
             BoardRow {
+                leg_points: 0,
+                total_points: 0,
                 place: 1,
                 slot: 1,
                 name: "a2".into(),
@@ -690,6 +693,8 @@ fn board() -> Board {
                 eliminations: 0,
             },
             BoardRow {
+                leg_points: 0,
+                total_points: 0,
                 place: 2,
                 slot: 0,
                 name: "a1".into(),

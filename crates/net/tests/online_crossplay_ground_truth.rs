@@ -88,6 +88,7 @@ fn settings(owner: Title) -> RoomSettings {
         .and_then(|play| play.entry("sebenco_climb/track.vex"))
         .expect("a shared circuit");
     RoomSettings {
+        legs: Vec::new(),
         title: owner.name.into(),
         track,
         class: "RAPIER".into(),

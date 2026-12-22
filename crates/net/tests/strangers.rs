@@ -240,6 +240,8 @@ fn hostile_messages(text: &str) -> Vec<Message> {
             signature: [0xff; 64],
         };
         let row = BoardRow {
+            leg_points: 0,
+            total_points: 0,
             place: u8::MAX,
             slot: u8::MAX,
             name: text.clone(),

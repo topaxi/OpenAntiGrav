@@ -80,6 +80,7 @@ pub const TITLE: &Title = &Title {
     // answer, run rather than argued.
     other_serials: &[],
     online_by_default: false,
+    network_tournament: false,
     mounts_pure_dlc: false,
     foreign_serials: &[],
     front_end: Some(frontend::FRONT_END),

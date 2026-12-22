@@ -29,6 +29,7 @@ use crate::limits::LogLimit;
 use crate::link::Link;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::online::moderation::subnet;
+use crate::series::seat_is;
 use crate::wire::board::Board;
 use crate::wire::{Confirmed, Control, Datagram, Held, PROTOCOL, RaceParams, State, TickRecord};
 
@@ -159,6 +160,9 @@ pub struct Host {
     /// The race's state after the newest tick, in a mixed room.
     state: Option<State>,
     phase: Phase,
+    /// The seats nobody takes, one bit a seat: a Tournament's people who left before this
+    /// leg. They are not waited for, and our AI flies them.
+    vacant: u8,
     /// Seat tokens a lobby issued, by seat: when set, a hello is seated by its token.
     expected: Vec<(String, String)>,
     /// What the seats are told when whoever runs this host stops it.
@@ -230,6 +234,7 @@ impl Host {
         // process that says nothing for `QUIET_TIMEOUT` is stopped as hung. Here it is still
         // loading, which has its own, long limit.
         race.core.ensure_speed_plans();
+        let vacant = params.series.as_ref().map_or(0, |series| series.absent);
         let people = usize::from(params.people).clamp(1, MAX_PLAYERS);
         Self {
             race,
@@ -243,6 +248,7 @@ impl Host {
             history: Vec::new(),
             state: None,
             phase: Phase::Lobby,
+            vacant,
             expected: Vec::new(),
             stop_reason: "the host stopped",
             #[cfg(not(target_arch = "wasm32"))]
@@ -377,9 +383,26 @@ impl Host {
     /// Whether every seat has joined and loaded the race.
     #[must_use]
     pub fn all_ready(&self) -> bool {
-        self.seats
-            .iter()
-            .all(|seat| seat.as_ref().is_some_and(|seat| seat.ready))
+        self.seats.iter().enumerate().all(|(slot, seat)| {
+            seat_is(self.vacant, slot) || seat.as_ref().is_some_and(|seat| seat.ready)
+        })
+    }
+
+    /// Gives up the seats nobody came to, so the race starts without them: a later leg of a
+    /// Tournament waits for a person only so long.
+    pub fn vacate_missing(&mut self) {
+        for (slot, seat) in self.seats.iter_mut().enumerate().take(8) {
+            if !seat.as_ref().is_some_and(|seat| seat.ready) {
+                self.vacant |= 1 << slot;
+                *seat = None;
+            }
+        }
+    }
+
+    /// Whether this race is a Tournament's second or later leg.
+    #[must_use]
+    pub fn later_leg(&self) -> bool {
+        self.params.series.as_ref().is_some_and(|s| s.leg > 0)
     }
 
     /// The seats' names, in slot order, `None` for an empty one.
@@ -626,7 +649,11 @@ impl Host {
                 .get(slot)
                 .is_some_and(Option::is_none)
                 .then_some(slot),
-            None => self.seats.iter().position(Option::is_none),
+            None => self
+                .seats
+                .iter()
+                .enumerate()
+                .position(|(slot, seat)| seat.is_none() && !seat_is(self.vacant, slot)),
         };
         let reason = match free {
             Some(slot) if self.phase == Phase::Lobby => {
@@ -835,12 +862,14 @@ impl Host {
 
     /// The seats whose person is away now, as [`TickRecord::retired`] carries them.
     fn retired_mask(&self) -> u8 {
-        self.seats
-            .iter()
-            .enumerate()
-            .take(8)
-            .filter(|(_, seat)| seat.as_ref().is_some_and(|seat| seat.left.is_some()))
-            .fold(0, |mask, (slot, _)| mask | 1 << slot)
+        self.vacant
+            | self
+                .seats
+                .iter()
+                .enumerate()
+                .take(8)
+                .filter(|(_, seat)| seat.as_ref().is_some_and(|seat| seat.left.is_some()))
+                .fold(0, |mask, (slot, _)| mask | 1 << slot)
     }
 
     fn broadcast(&mut self) {
@@ -987,7 +1016,11 @@ impl Host {
     /// The race's final board with the people's names, empty before the race has a result.
     #[must_use]
     pub fn board(&self) -> Board {
-        crate::race::final_board(&self.race, &self.seat_names())
+        let mut board = crate::race::final_board(&self.race, &self.seat_names());
+        if let Some(series) = &self.params.series {
+            series.score(&mut board, self.vacant);
+        }
+        board
     }
 
     /// Each seat's counts since the last call, and resets them.

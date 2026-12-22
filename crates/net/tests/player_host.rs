@@ -410,6 +410,8 @@ fn a_hosts_reason_and_board_reach_the_guest_cut_down() {
     let mut host = player_host(100_000);
     let room = hosted_room_starts(&mut lab, ann, bob, &mut host);
     let row = BoardRow {
+        leg_points: 0,
+        total_points: 0,
         place: 1,
         slot: 0,
         name: "n".repeat(5_000),

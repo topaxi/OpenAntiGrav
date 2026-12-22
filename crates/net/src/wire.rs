@@ -166,6 +166,8 @@ pub struct RaceParams {
     /// The race-changing mods this race mounts, and nothing else that changes a race
     /// (`crate::race_mods`): a player host's, or a server room's own (`crate::server_mods`).
     pub mods: Vec<oag_replay::RaceMod>,
+    /// What leg of a Tournament this is, `None` for any other race.
+    pub series: Option<crate::series::Series>,
 }
 
 /// What a person asks to fly, as a hello and a room's ready say it.
@@ -530,6 +532,10 @@ impl RaceParams {
         out.extend_from_slice(&self.eliminator_score_target.to_le_bytes());
         out.push(self.eliminator_kill_target);
         crate::race_mods::put(out, &self.mods);
+        out.push(u8::from(self.series.is_some()));
+        if let Some(series) = &self.series {
+            series.put(out);
+        }
     }
 
     fn take(reader: &mut Reader<'_, Le>) -> Result<Self, Malformed> {
@@ -583,6 +589,10 @@ impl RaceParams {
             eliminator_score_target: reader.u16()?,
             eliminator_kill_target: reader.u8()?,
             mods: crate::race_mods::take(reader)?,
+            series: match reader.u8()? {
+                0 => None,
+                _ => Some(crate::series::Series::take(reader)?),
+            },
         })
     }
 }

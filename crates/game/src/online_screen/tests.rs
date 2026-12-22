@@ -16,6 +16,7 @@ fn room(id: u32, owner: &str, members: u8, joinable: bool) -> RoomInfo {
         id,
         owner: owner.into(),
         settings: RoomSettings {
+            legs: Vec::new(),
             title: "Wipeout Pulse".into(),
             track: "Data\\Environments\\02_Track\\track.vex".into(),
             class: "venom".into(),
@@ -491,6 +492,8 @@ fn a_seat_says_where_its_person_came_in_the_last_race() {
     let board = Board {
         rows: vec![
             BoardRow {
+                leg_points: 0,
+                total_points: 0,
                 place: 1,
                 slot: 1,
                 name: "Bob".into(),
@@ -500,6 +503,8 @@ fn a_seat_says_where_its_person_came_in_the_last_race() {
                 eliminations: 0,
             },
             BoardRow {
+                leg_points: 0,
+                total_points: 0,
                 place: 5,
                 slot: 0,
                 name: "ada".into(),

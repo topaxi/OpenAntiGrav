@@ -89,6 +89,9 @@ pub struct RoomSettings {
     /// The kills a kill-count Eliminator ends on, `0` for the mode's own. Zeroed outside an
     /// Eliminator and under FURY.
     pub eliminator_kill_target: u8,
+    /// A Tournament's circuits after [`Self::track`], in order, as `--track` spells them.
+    /// Emptied outside a Tournament.
+    pub legs: Vec<String>,
 }
 
 /// One person in a room.
@@ -683,6 +686,10 @@ fn put_settings(out: &mut Vec<u8>, s: &RoomSettings) {
     put_string(out, &s.eliminator_rules);
     out.extend_from_slice(&s.eliminator_score_target.to_le_bytes());
     out.push(s.eliminator_kill_target);
+    put_strings(
+        out,
+        &s.legs[..s.legs.len().min(crate::series::MAX_LEGS - 1)],
+    );
 }
 
 fn take_settings(r: &mut Reader<'_, Le>) -> Result<RoomSettings, Malformed> {
@@ -701,7 +708,16 @@ fn take_settings(r: &mut Reader<'_, Le>) -> Result<RoomSettings, Malformed> {
         eliminator_rules: r.string()?,
         eliminator_score_target: r.u16()?,
         eliminator_kill_target: r.u8()?,
+        legs: take_legs(r)?,
     })
+}
+
+fn take_legs(r: &mut Reader<'_, Le>) -> Result<Vec<String>, Malformed> {
+    let count = usize::from(r.u8()?);
+    if count >= crate::series::MAX_LEGS {
+        return Err(Malformed("more legs than a tournament has"));
+    }
+    (0..count).map(|_| r.string()).collect()
 }
 
 fn put_strings(out: &mut Vec<u8>, list: &[String]) {
@@ -1146,6 +1162,7 @@ mod tests {
 
     fn settings() -> RoomSettings {
         RoomSettings {
+            legs: Vec::new(),
             title: "Wipeout Pulse".into(),
             track: "01_Track".into(),
             class: "VENOM".into(),
@@ -1262,6 +1279,8 @@ mod tests {
                 note: "bob is the owner".into(),
                 board: Board {
                     rows: vec![crate::wire::board::BoardRow {
+                        leg_points: 0,
+                        total_points: 0,
                         place: 1,
                         slot: 0,
                         name: "bob".into(),
@@ -1374,6 +1393,7 @@ mod tests {
     fn a_race_job_round_trips_through_its_stdin_line() {
         let job = RaceJob {
             params: RaceParams {
+                series: None,
                 family: String::new(),
                 liveries: Vec::new(),
                 mods: Vec::new(),

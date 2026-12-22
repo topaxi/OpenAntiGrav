@@ -193,6 +193,12 @@ fn room_modes(opened: &oag_source::title::Opened) -> Vec<oag_race::Mode> {
     oag_race::Mode::ALL
         .into_iter()
         .filter(|mode| mode.max_people() != Some(1) && !withheld.contains(mode))
+        .chain(
+            opened
+                .title
+                .network_tournament
+                .then_some(oag_race::Mode::Tournament),
+        )
         .collect()
 }
 
