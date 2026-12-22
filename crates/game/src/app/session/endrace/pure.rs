@@ -82,8 +82,11 @@ impl Session {
             crate::app::race_cache::between_races();
             self.start_next_leg_read_ahead();
         }
-        let runtime = PureRuntime::new(*prep, words, rebuild, strings);
+        let mut runtime = PureRuntime::new(*prep, words, rebuild, strings);
         if let Stage::Race(stage) = self.stack.top_mut() {
+            if stage.watching {
+                runtime.read_only();
+            }
             stage.endrace = Some(EndRace::Pure(Box::new(runtime)));
         }
     }
