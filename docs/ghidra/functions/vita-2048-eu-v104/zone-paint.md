@@ -73,6 +73,8 @@ out = fog(VertexColour1.r ramp^2 * (constantAmbientColour
   `y` of the f32 table holds `0x3F800000` at index 1, and bank `y` of the f16 table holds `1.0` at index
   15. Read from the table Vita3K carries (`usse_constant_table.h`, two values cited); the second agrees
   with [gxp.md](../../../formats/gxp.md)'s register paragraph. Nothing to wire for either.
+- The program writes alpha `0` where ours writes `1`. The 2048 race chain samples the scene's `rgb`
+  only (`wo_composite.wesl`), so ours reads nothing from that difference.
 - Neither program names a time, `zoneShipPos` or the front, so the cube field moves only with the stage
   blend `0x816c6bc8`. No shadow map is bound.
 - The coordinate is `VertexColour1.r` (#61 moves it into the interpolant the fragment reads as `v`): on
