@@ -500,10 +500,17 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
 - **Per-eye resolve.** The window draws the right eye into its own scene and
   presentation targets (`oag_present::upscale`, `eyes.rs`), so FXAA, SMAA and
   FSR 1 see one eye at a time (`upscale::eyes_tests`), then the HUD and menus
-  are drawn into each eye at the same place. No temporal upscaler and no jitter
-  run: each eye's depth and velocity are drawn over the other's, so `fsr3`
-  draws as FSR 1 and the `RECONSTRUCTION` row says so. The frame is not timed
-  for dynamic resolution.
+  are drawn into each eye at the same place. The frame is not timed for dynamic
+  resolution.
+- **FSR 3.1 per eye** ([fsr3.md](fsr3.md), "Stereo 3D: a chain per eye"). With
+  `fsr3` chosen and an adapter that runs it, each eye is reconstructed inside
+  its own draw (`Scene::render_stereo`'s `after_eye`), from its own depth,
+  velocity, jitter and history, before the next eye overwrites the shared depth
+  and velocity. Both eyes walk one jitter sequence: the left eye's history also
+  counts the mono frames drawn before it (a loading draw, the race before 3D was
+  switched on), so the right one is set to it each frame. The first race frame
+  drawn after 3D was switched on or off forgets the history; a paused race parked under the menus stays spatial, as
+  mono does.
 - **Glow.** Pulse's and Pure's bloom composite lands on the HUD pass, after both
   eyes are recorded, so each eye prepares its own (a `Bloom` lane per eye) and
   the draw says which eye it is compositing (`Scene::set_glow_eye`). Order
@@ -555,7 +562,19 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   2048 through the menus, and of a split race through `--presented` capture,
   equal the previous build's; the window's state hash equals the headless one
   with stereo off, side-by-side and anaglyph.
-- **Open.** A temporal upscaler per eye; dynamic resolution under stereo;
+- **Checked, FSR 3** (2026-12-22). `tests::stereo_fsr3`: the eyes equal after
+  six frames at `3D Power` 0, also after mono frames; mirroring the pair swaps
+  the eyes' pictures byte for byte; switching 3D on or off leaves no history.
+  `drive_ground_truth::stereo`: equal eyes through the window at power 0, side
+  by side and frame-packed, and both eyes differing from FSR 1 at 100. Looked at
+  on HD at `3D Power` 100 and render scale 60, frame-packed, still and moving:
+  no ghost of the other eye; frame-to-frame change of each eye within about a
+  tenth of mono FSR 3's. Mono and split pictures and `final_state_hash` equal
+  the previous build's on HD, Pulse and Pure.
+- **Open.** Dynamic resolution under stereo; at `3D Power` 0 an eye is not byte
+  equal to the mono picture (a low-frequency glow difference, present with FSR 1
+  before this wiring; cause unread); 3D switched off and on again within one pause
+  keeps the history, as no race frame is drawn in between (read, not seen);
   tags and popups at depth; the picker's craft; a law for 2048 and Omega;
   stereo with split screen.
 

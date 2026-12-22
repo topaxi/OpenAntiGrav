@@ -4,7 +4,7 @@
 //!
 //! The capture loop takes the left eye as its first shot and the right eye as its second.
 
-use crate::stereo::{Eyes, Stereo};
+use crate::stereo::{Eyes, RightEye, Stereo};
 use oag_post::anaglyph::Anaglyph;
 use oag_present::perf::SceneStats;
 use oag_raceplay::stereo::{Eye, Side};
@@ -46,6 +46,10 @@ impl Shots {
             let anaglyph = anaglyph
                 .get_or_insert_with(|| Anaglyph::new(left.device, left.view.texture().format()));
             let right = anaglyph.right_eye(left.device, left.view.texture());
+            let right = RightEye {
+                view: right,
+                resolve: None,
+            };
             let stats = self
                 .eyes
                 .render((scene, race), left, right, viewport, (settings, effects));

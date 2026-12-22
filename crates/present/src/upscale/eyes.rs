@@ -5,8 +5,9 @@
 //! The first eye uses the [`Framebuffer`]'s ordinary targets. [`Framebuffer::swap_eyes`] puts the
 //! second eye's in their place, so every pass that reads or writes "the" scene and presentation
 //! targets (the resolve, the HUD, the glow) works for either eye unchanged. The anti-aliasing and
-//! upscaling passes are shared: their uniforms depend on sizes alone, which the eyes share, and
-//! each eye's intermediates are read before the next eye overwrites them.
+//! spatial upscaling passes are shared: their uniforms depend on sizes alone, which the eyes
+//! share, and each eye's intermediates are read before the next eye overwrites them. FSR 3.1
+//! keeps a history, so the right eye has a chain of its own ([`Framebuffer::resolve_as_eye`]).
 
 use oag_post::anaglyph::Anaglyph;
 
@@ -78,9 +79,29 @@ impl Framebuffer {
         std::mem::swap(&mut self.output, &mut eye.output);
     }
 
-    /// The window's resolve for a stereo frame: each eye's scene into its own presentation
-    /// target, so no anti-aliasing or upscaling filter ever sees both eyes. No temporal
-    /// upscaler runs: the eyes' depth and velocity are drawn over one another.
+    /// Runs `resolve` (a [`Framebuffer::resolve_scene`]) as one eye's, right after that eye is
+    /// drawn and before the next is: the eyes' depth and velocity are one allocation that the
+    /// next eye overwrites. FSR 3.1 reconstructs it with the eye's own chain and history: the
+    /// first eye with [`Framebuffer::fsr3`], the right with a [`fsr3::Fsr3::sibling`], into the
+    /// right eye's targets. The first eye of a run of stereo frames that follows a mono one
+    /// forgets the history it would inherit.
+    pub fn resolve_as_eye(&mut self, right: bool, resolve: impl FnOnce(&mut Self)) {
+        self.eye = Some(right);
+        if right {
+            std::mem::swap(&mut self.fsr3, &mut self.right_fsr3);
+            self.swap_eyes();
+        }
+        resolve(self);
+        if right {
+            self.swap_eyes();
+            std::mem::swap(&mut self.fsr3, &mut self.right_fsr3);
+        }
+        self.eye = None;
+    }
+
+    /// The window's resolve for a stereo frame whose scene was not resolved eye by eye: each
+    /// eye's scene into its own presentation target, so no anti-aliasing or upscaling filter
+    /// ever sees both eyes. No temporal upscaler runs.
     pub fn resolve_eyes(
         &mut self,
         device: &wgpu::Device,
