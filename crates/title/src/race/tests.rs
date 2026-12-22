@@ -413,6 +413,7 @@ const DEFAULTS: RaceDefaults = RaceDefaults {
     launch_hover: None,
     hover_rig: None,
     zone_hover_rig: None,
+    later_collider_wins_tie: crate::pre_race::Sourced::chosen(false),
     zone_handling: None,
     craft_laws: None,
     hull_shake: None,
@@ -726,6 +727,7 @@ fn a_zone_fallback_holds_back_only_the_circuits_that_keep_their_own_model() {
     let held = ZoneFallback {
         stage_sky: false,
         detonator_shares_billboards: false,
+        composite: None,
         palette: ZonePalette::BesideCircuit("z"),
         stage_textures: &TEXTURES,
         stages: &STAGES,

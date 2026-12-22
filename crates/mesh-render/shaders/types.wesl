@@ -211,6 +211,9 @@ struct Zone {
     // 2048's cube field: the ramp's three stops and the emissive in `[0].w`. See
     // `mesh_render::Zone::cube`.
     cube: array<vec4<f32>, 3>,
+    // The share of the stage ambient (`.x`) and sun (`.y`) withheld from a chunk on its Zone
+    // program.
+    surface_light_cut: vec4<f32>,
 };
 
 // Wipeout HD's SPU vertex lights, in the record layout `SpuLight_AddCandidate`

@@ -62,6 +62,16 @@ pub(crate) struct Flow {
     turned: bool,
     /// The sounds not yet played, oldest first.
     sounds: [Option<TouchCue>; 4],
+    results: Results,
+}
+
+/// The original's third page, `Results`, which this build does not draw: what it posts as it
+/// opens is due all the same.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Results {
+    Ahead,
+    Due,
+    Posted,
 }
 
 impl Flow {
@@ -75,6 +85,7 @@ impl Flow {
             since_finish: 0,
             turned: false,
             sounds: [Some(TouchCue::Summary), None, None, None],
+            results: Results::Ahead,
         }
     }
 
@@ -107,9 +118,29 @@ impl Flow {
     pub(crate) fn tick(&mut self) {
         self.since_finish = self.since_finish.saturating_add(1);
         self.on_page += 1;
-        if self.on_page >= PAGE_TICKS && self.page + 1 < self.pages {
-            self.go(self.page + 1);
+        if self.on_page >= PAGE_TICKS {
+            if self.page + 1 < self.pages {
+                self.go(self.page + 1);
+            } else {
+                self.open_results();
+            }
         }
+    }
+
+    fn open_results(&mut self) {
+        if self.results == Results::Ahead {
+            self.results = Results::Due;
+        }
+    }
+
+    /// Whether `Results` has just opened: when the last drawn page has held its time, or on a
+    /// page turn past it (`FUN_810cd0b8`, `race-voices.md`, "The place line"). Once.
+    pub(crate) fn take_results_opened(&mut self) -> bool {
+        let due = self.results == Results::Due;
+        if due {
+            self.results = Results::Posted;
+        }
+        due
     }
 
     fn go(&mut self, page: u8) {
@@ -156,6 +187,9 @@ impl Flow {
                 None
             }
             Press::Next => {
+                if self.page + 1 == self.pages {
+                    self.open_results();
+                }
                 self.go((self.page + 1).min(self.pages - 1));
                 None
             }
@@ -202,6 +236,7 @@ pub(crate) struct TouchRuntime {
     scales: Vec<(String, f32)>,
     line: f32,
     flow: Flow,
+    place: u8,
 }
 
 /// The race-independent half of [`TouchRuntime`]: the disc's pages and the renderer
@@ -250,8 +285,9 @@ impl TouchPrep {
 }
 
 impl TouchRuntime {
-    pub(crate) fn new(prep: TouchPrep, model: Summary) -> Self {
+    pub(crate) fn new(prep: TouchPrep, model: Summary, place: u8) -> Self {
         Self {
+            place,
             flow: Flow::new(model.has_objectives_page()),
             layouts: prep.screens.layouts,
             sprites: prep.screens.sprites,
@@ -265,6 +301,11 @@ impl TouchRuntime {
 
     pub(crate) fn space(&self) -> oag_display::space::Space {
         self.space
+    }
+
+    /// The player's finishing place, `1`-based.
+    pub(crate) fn place(&self) -> u8 {
+        self.place
     }
 
     pub(crate) fn flow_mut(&mut self) -> &mut Flow {
@@ -394,6 +435,33 @@ impl EndRace {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn hold(flow: &mut Flow, ticks: u32) -> u32 {
+        (0..ticks)
+            .filter(|_| {
+                flow.tick();
+                flow.take_results_opened()
+            })
+            .count() as u32
+    }
+
+    /// `Results` opens once, after the last drawn page has held its time: ten seconds with an
+    /// objectives page, five without, or on a page turn past the last.
+    #[test]
+    fn results_opens_once_after_the_last_page() {
+        let mut two = Flow::new(true);
+        assert_eq!(hold(&mut two, 2 * PAGE_TICKS - 1), 0);
+        assert_eq!(hold(&mut two, 1), 1);
+        assert_eq!(hold(&mut two, 3 * PAGE_TICKS), 0);
+
+        let mut one = Flow::new(false);
+        assert_eq!(hold(&mut one, PAGE_TICKS - 1), 0);
+        assert_eq!(hold(&mut one, 1), 1);
+
+        let mut turned = Flow::new(false);
+        turned.press(Press::Next);
+        assert!(turned.take_results_opened());
+    }
 
     fn flow() -> Flow {
         let mut flow = Flow::new(true);

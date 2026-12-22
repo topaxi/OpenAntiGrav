@@ -1,8 +1,8 @@
-//! What a Zone race on one of 2048's own circuits feeds the composite: the stage's outline
-//! colour and the bloom's gate, which opens in a burst as the zone steps
-//! (`docs/rendering/2048-zone-composite.md`).
+//! What a Zone race feeds 2048's composite (`docs/rendering/2048-zone-composite.md`). On one of
+//! 2048's own circuits, the stage's outline colour and the bloom's gate, which opens in a burst
+//! as the zone steps; on a circuit ported from HD, the title's constants.
 
-use oag_post::wo_composite::Zone;
+use oag_post::wo_composite::{Zone, ZoneProgram};
 use oag_tables::effectsettings::EffectSettings;
 
 /// `Bloom.Bloom Factor` and `Bloom.Bloom Gate` as `Zone_InitStageState` (`0x81044280`) leaves
@@ -37,11 +37,25 @@ pub(crate) fn constants(
     let new = table.zone_edge(current)?;
     let old = table.zone_edge(previous).unwrap_or(new);
     Some(Zone {
-        edge: std::array::from_fn(|i| new[i] * weight + old[i] * (1.0 - weight)),
+        program: ZoneProgram::Native {
+            edge: std::array::from_fn(|i| new[i] * weight + old[i] * (1.0 - weight)),
+        },
         luminance: table.zone_luminance()?,
         bloom_factor: BLOOM_FACTOR,
         bloom_gate: burst.map_or(BLOOM_GATE, gate),
     })
+}
+
+/// The composite's constants on a circuit graded by the title's fallback. No stage moves them.
+pub(crate) fn lineage(composite: oag_title::ZoneFallbackComposite) -> Zone {
+    Zone {
+        program: ZoneProgram::HdLineage {
+            uv_scale: composite.uv_scale,
+        },
+        luminance: composite.luminance,
+        bloom_factor: composite.bloom_factor,
+        bloom_gate: composite.bloom_gate,
+    }
 }
 
 /// The gate this long into a burst: each frame the energy falls by a hundredth and the gate

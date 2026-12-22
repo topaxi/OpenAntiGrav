@@ -6,6 +6,7 @@
 //! of eight slots until the line ends, or until its time to live runs out.
 
 use oag_audio::{Bus, Mixer, VoiceId};
+use oag_gameplay::cue::Cue;
 
 use super::layers::{self, CueVoice};
 
@@ -15,8 +16,20 @@ const SLOTS: usize = 8;
 /// The priority the countdown is posted at: it cuts the line that is playing.
 pub(super) const CUT: u8 = 2;
 
-/// The priority the Zone lines are posted at: they wait their turn.
-pub(super) const ZONE_LINE: u8 = 1;
+/// The priority every other announcer line is posted at (Zone's, the pickups', the race's and
+/// the verdict's): they wait their turn.
+pub(super) const WAITS: u8 = 1;
+
+/// The priority `cue` is posted at, `None` where it is no line of the manager's.
+pub(super) fn priority_of(cue: Cue) -> Option<u8> {
+    match cue {
+        Cue::Ready | Cue::Go => Some(CUT),
+        Cue::PickupVoice(_) | Cue::PassVoice | Cue::ElitePassVoice | Cue::RaceVoice(_) => {
+            Some(WAITS)
+        }
+        _ => None,
+    }
+}
 
 #[derive(Debug)]
 struct Waiting {

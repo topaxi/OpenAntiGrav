@@ -148,8 +148,9 @@ own representable limit (`bits[0:11] = ((int)coord + 0x400) * 2`, i.e. an
 non-negative before the `* 2`), which is exactly the shape a deliberately
 chosen clamp window for this packing would have. **Confidence 92** for the
 clamp being genuinely ±1021-ish and not degenerate - a runtime trace, not
-corroborated in a second binary (PS2 Pulse has no equivalent broadphase to
-check this against), so short of the 95+ band per the confidence rubric.
+corroborated in a second binary (PS2 Pulse's own broadphase,
+[`0x0013cbc0`](../ps2-pulse-eu/collision-raycast.md), was not read for its
+clamp), so short of the 95+ band per the confidence rubric.
 
 The write site itself is still not found: a write watchpoint on both globals,
 armed within roughly 100ms of emulated time after a cold boot (`cpu.status`
@@ -248,6 +249,78 @@ condition in the caller. This is
 [`craft+0x208`](engine.md#the-probes-depenetrate-as-well-as-push)'s field - see
 that page for what this settles about the hover probe's escape gate.
 Confidence **90**.
+
+### Equal distances
+
+Read 2026-12-22, static, and called live the same day (below). **"Distance" here is not the way
+along the ray.** `Collision_RaycastMesh` ranks hits by what `Collision_SegmentTriangle`
+(`0x08818bdc`) stores through `t1`, the segment start's perpendicular distance to the triangle's
+plane:
+
+```text
+08818c04  vdot.t S732,C330,C700   ; N . p0
+08818c08  vsub.s S732,S732,S733   ;   - N . v0
+08818c70  vmul.s S732,S732,S000   ; / |N|
+08818c7c  c.lt.s f12,f14          ; more than the maximum passed in: no hit
+08818d44  sv.s   S732,0x0(t1)     ; the distance reported
+```
+
+The caller passes its best so far as that maximum, then keeps a hit only when it is strictly
+nearer (`0x088167c4`) and **not negative** (`0x088167d8`). So:
+
+1. **The least plane distance wins**, inside a mesh and across colliders: `Collision_RaycastWorld`
+   hands one record to every collider.
+2. **A back face is never reported.** A start behind the plane has a negative distance.
+3. **Only distances equal to the bit are a tie.** The list is walked backwards, so the **highest**
+   triangle of a mesh stays. Across colliders the broadphase list is walked forwards and
+   `Sap_QueryAabb` emits ids ascending, so the **first added** stays.
+
+Two triangles met on a shared edge are at one distance along the ray and, unless they are coplanar,
+at two plane distances. The nearer plane wins there, whatever its number. An earlier version of this
+section said the highest triangle did; that holds only for the third rule.
+
+**The list is the file's triangle order.** `CollisionMesh_BuildSap` (`0x08818540`) inserts triangle
+`i` of the index array under id `i`. The mesh's list is made with flags `5` (`0x08818500`), and only
+flag `8` puts a remap table between slot and id (`0x08830608`), so the ids come out ascending. The
+world's list has flags `0xa`, whose table gives out the first free slot: insertion order.
+
+**Called live** (PPSSPP v1.20.4, Talon's Junction White, Time Trial grid, 2026-12-22).
+`scripts/psp-raycast-vectors.py` stops at a `Collision_RaycastWorld` call and repeats it with chosen
+segments: 236 of them, through edge midpoints, steep tilts over a triangle's middle and starts behind
+a surface, picked from our decoded mesh so that the candidate rules disagree.
+
+| What the original did | Count |
+| --- | --- |
+| Listed each mesh's candidates in descending triangle order | 236 of 236 |
+| Crossed two or more front faces, and reported the least plane distance | 77 of 77 |
+| of those, reported a triangle farther along the ray than another it crossed | 44 |
+| Crossed both triangles of an edge at different plane distances | 24, the **lowest** triangle reported in all 24 |
+| Crossed two at plane distances equal to the bit, told apart by the normal's signed zeros | 3 of 8, the highest reported in all 3 |
+| Crossed back faces only, and reported a miss | 28 of 28 |
+
+The 24 are all cases where the lower triangle has the nearer plane. Where the higher one has it, the
+lower is rejected inside `Collision_SegmentTriangle` by the maximum and never counts as crossed. The
+collider and triangle numbers are the ones our decoder gives. On an exact edge the original often
+crosses one of the two triangles, or neither, where our arithmetic crosses both: rounding in the
+half-space tests. Confidence **95** for the ranking and the back-face rule, **90** for the tie.
+
+**This engine ranks by the distance along the ray, takes back faces, and gives a tie to the lowest
+triangle.** Not wired. What each rule would change, measured 2026-12-22:
+
+- **Races.** Every disc circuit both ways (24 layouts, eight craft, idle player, 60 s, VENOM, seed 1;
+  13 million rays): **one** ray met two triangles of a mesh at one distance, their normals 0.4 degrees
+  apart. Giving ties to the highest triangle, or to the nearer plane, changes no state hash. The whole
+  law changes `07_Track` both ways, from seconds 9 and 11, and no other. Nearly all of its differing
+  rays there are this engine's own load-time speed planner meeting a wall from behind (58,423);
+  11 were cast outside the loader.
+- **Recorded traces.** The `oag-trace` suite over the captures casts 251,388 rays: no tie, and 3 that
+  the whole law answers differently. Every printed number is the same under all three rules. With
+  every ray made to miss, 12 of its tests fail, so the comparison does reach them.
+- **A lone craft** (`race_ground_truth`): 12 of 12 circuits clean, no respawn, under every rule. The
+  whole law moves `07_Track`'s lap from 44.5 s to 45.4 s and nothing else.
+
+HD ranks the same way ([its page](../ps3-hdfury-eu/collision.md)) but emits descending, so its exact
+ties flip. PS2 Pulse does too ([its page](../ps2-pulse-eu/collision-raycast.md)).
 
 ## Contact generation
 

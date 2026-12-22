@@ -1115,7 +1115,11 @@ pub(super) fn zone_grade(
                     .with_fallback(graded_by_fallback)
             })
             .map(|grade| {
-                grade.with_stage_light(zone_frame.is_some_and(|frame| frame.lit_by_stage_alone))
+                grade.with_stage_light(
+                    zone_frame
+                        .filter(|frame| frame.lit_by_stage_alone)
+                        .map(|frame| [frame.surface_ambient_scale, frame.surface_sun_scale]),
+                )
             })
             .map(|grade| {
                 grade.with_hull_probe_tint(zone_frame.and_then(|frame| frame.hull_probe_tint_scale))

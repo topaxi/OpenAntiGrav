@@ -64,12 +64,12 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     look_back_hides_hud: oag_title::pre_race::Sourced::measured(false),
     look_back_rig: oag_title::look_back::LookBackRig::HD_FAMILY,
     hud_waits_for_go: oag_title::pre_race::Sourced::measured(&["zone"]),
-    // Read in the craft update and measured on three RPCS3 boots (2026-10-08): the hover target is
-    // clamped low through the flyby and countdown and released after the green light. See
-    // `docs/ghidra/functions/ps3-hdfury-eu/hover-target.md`.
+    // The hover target is clamped low through the flyby and countdown and released after the green
+    // light: `docs/ghidra/functions/ps3-hdfury-eu/hover-target.md`.
     launch_hover: Some(&LAUNCH_HOVER),
     hover_rig: Some(&HOVER_RIG),
     zone_hover_rig: Some(&ZONE_HOVER_RIG),
+    later_collider_wins_tie: oag_title::pre_race::Sourced::measured(true),
     zone_handling: Some(&ZONE_HANDLING),
     craft_laws: Some(&CRAFT_LAWS),
     hull_shake: Some(oag_title::pre_race::Sourced::measured(
@@ -323,11 +323,12 @@ pub const ZONE_TRANSITION: &oag_title::ZoneTransition = &oag_title::ZoneTransiti
 /// Zone mode id) clears the byte that gates every chunk's lightmap and baked-vertex light
 /// sources (`0x003ad8fc`) and copies the bloom values out of the table at `0x008c2ae0` into
 /// the settings block, every frame; the ordinary arm writes `Bloom feedback` back to `0.0`
-/// (`0x003abb0c`). Read at instruction level and then live on RPCS3 in a Zone race on
-/// Vineta K, where the block held every one of them in place of the circuit's own `6.709`
-/// boost and `0.5` sizes (confidence 92). `docs/ghidra/functions/ps3-hdfury-eu/zone-frame.md`.
+/// (`0x003abb0c`). Read statically and live on RPCS3 (Vineta K Zone, the circuit's own values
+/// replaced; confidence 92). `docs/ghidra/functions/ps3-hdfury-eu/zone-frame.md`.
 pub const ZONE_FRAME: &oag_title::ZoneFrame = &oag_title::ZoneFrame {
     lit_by_stage_alone: true,
+    surface_ambient_scale: 1.0,
+    surface_sun_scale: 1.0,
     frame_contribution: 0.5,
     frame_exponent: 0.1,
     alpha_contribution: 1.0,
@@ -335,10 +336,9 @@ pub const ZONE_FRAME: &oag_title::ZoneFrame = &oag_title::ZoneFrame {
     vertical_size: 1.0,
     horizontal_size: 1.0,
     feedback: -0.4,
-    // `Environment_UpdateStageBlend` stores the blended `Track.Base Colour Highlight`
-    // times `2.0` (`0x007b1f50`) to the settings block's `+0x510`, `.w` forced to
-    // `2 * 0.5`, at `0x003db260`: the hull programs' `iblScalePower`. Live on RPCS3 at two
-    // stages of two files (`docs/ghidra/functions/ps3-hdfury-eu/zone-hull-light.md`).
+    // `Environment_UpdateStageBlend` stores the blended `Track.Base Colour Highlight` times
+    // `2.0` (`0x007b1f50`) to the settings block's `+0x510`, `.w` forced to `2 * 0.5`, at
+    // `0x003db260`: `iblScalePower`. Live on RPCS3 (`zone-hull-light.md`, same directory).
     hull_probe_tint_scale: Some(2.0),
     detonator_arm: true,
     track_fog: true,

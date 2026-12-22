@@ -34,6 +34,7 @@ form, and Ghidra's string search will return all three.
 | [Ship skins](ship-skin.md) | A skin is a whole sibling atlas picked by the `.dat`'s file name; the `.dat`'s bytes are never read |
 | [Batch draw state](batch-draw-state.md) | The port keeps the PSP's `pass_mask` bit for bit, and programs the same two blend equations into GS registers |
 | [Collision feedback](collision-shake.md) | The hull-spark trigger, the shield-bubble hit-flash, and a camera shake on impact - all three shared with the PSP, the shake mislabelled a sound cue there until this page's own read prompted correcting it |
+| [Collision raycast](collision-raycast.md) | The PSP's ray query: hits ranked by plane distance, back faces dropped; only bit-exact ties go the other way |
 | [Anim Transform](anim-transform.md) | The scene-graph node the boost plume's anchors ride: one shared per-race clock, not a per-object timer, matching PSP's class field for field |
 | [Grid positions of local players](grid-local-players.md) | Two local players take slots 8 and 7, the AI slots 1 to 6; the grid spawn and placement routines |
 | [Hull lights](hull-lights.md) | The PS2 builds the PSP's `wopoint` vector and colour per craft, in craft space, with a rig of its own; our PS2 hull ignores the whole rig because its vertices carry a colour |
