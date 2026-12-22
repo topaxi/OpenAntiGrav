@@ -27,9 +27,6 @@ Omega and 2048 draw the Zone Battle board too.
 - HD's own code site (which function fills the name) is unread; the only references to the four names are the hash
   registration loop at `0x003f1300`.
 - Ours shows only a faint right-hand shade after GO where the film shows faint triangle blips; not quantified.
-- Omega's and 2048's HD-lineage circuit board (`321Go_StartFinish.vex`) still starts off its `GO` edge (tick 71), though
-  both executables' countdown entries read HD's 180 (`ps4-omega-eu/gantry-clock.md`, `vita-2048-eu-v104/gantry-clock.md`,
-  "Open"). Ready to wire: `countdown_assembly_ticks: Some(180)`.
 - Ours draws Omega's Detonator card black on Talon's Junction; HD's shows the loop icon.
 
 ## Next Steps

@@ -3177,9 +3177,10 @@ on Vita and PS4, and both models join their 19 mesh objects to the 19 nodes by t
 keyed mesh an `AnimTrack::Psp`, reaching only a material that declares `uvOffset` or `uvScale`. A board
 `Adverts::gantry_boards` does not list then plays HD's clock off its own `GO` edge instead of being withheld.
 
-**The clock.** `go_edge` finds the green step at **asset frame 202** on both titles (HD's own curve gives 203), so frame 0
-is tick 71 and `GO` lights on the release; from there HD's race-manager windows run, **inherited from HD**, not re-read on
-either executable.
+**The clock.** Both executables' countdown entries zero the board 180 ticks before the release, and the race manager's
+lap windows hold it, as on HD (read 2026-12-22, `ps4-omega-eu/gantry-clock.md` and `vita-2048-eu-v104/gantry-clock.md`
+under `docs/ghidra/functions/`): frame 0 is tick 93. The green step `go_edge` finds (**asset frame 202**, HD's curve gives
+203) no longer times it.
 
 **Played as a player would** (Tech De Ra, `--camera-view far`, 1920x1080, Omega and 2048 each at ticks 100, 140, 185, 230
 and 280): a blank red panel, then `3` on the left third, `2` in the middle, `1` on the right (the earlier digits fading to

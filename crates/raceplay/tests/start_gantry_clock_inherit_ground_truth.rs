@@ -353,10 +353,6 @@ fn curve_board_counts_down(source: &str, track: Option<&str>) {
         .expect("the circuit shows a gantry card");
     let timeline = card.timeline.as_ref().expect("the gantry card is clocked");
     let (model, clock, cull) = (&card.model, timeline.clock(), timeline.cull());
-    let lit = |tick: u64| {
-        let seconds = clock.seconds(tick);
-        lit_vertices(model, cull.hidden(seconds), seconds)
-    };
     assert!(
         lit_vertices(model, cull.hidden(clock.seconds(80)), clock.seconds(80)).is_empty(),
         "something is lit before the `3`"

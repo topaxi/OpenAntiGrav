@@ -73,9 +73,12 @@ so the windows hold it too.
 
 **Omega: ported** ([its own read](../ps4-omega-eu/gantry-clock.md)).
 
+The HD-lineage circuit board (`321Go_StartFinish.vex`) is zeroed by the same entry, so
+`countdown_assembly_ticks` is `Some(180)` (wired 2026-12-22): frame 0 on tick 93, where its
+`.vex` UV keys change to `3`, `2`, `1` and `GO` on ticks 127, 177, 228 and the release 273
+(`curve_board_counts_down`). Draw only: a 421-row race trace and the countdown's audio are
+byte-identical to the previous build's.
+
 ## Open
 
-- The HD-lineage circuit board (`321Go_StartFinish.vex`) is zeroed by the same entry, so
-  `countdown_assembly_ticks` would be `Some(180)` where ours still starts it off its `GO`
-  edge. Not wired.
 - Not seen live: any 2048 mode board against the original.
