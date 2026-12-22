@@ -5,13 +5,14 @@
 use super::drive_with;
 use super::stereo::{halves_differ, shift, shot};
 
+/// The craft in the left half, and how far right of it the right eye's is, in half-width pixels.
+type Craft = ((usize, usize, usize, usize), std::ops::RangeInclusive<i32>);
+
 /// Where one title's picture is read, in a side-by-side 1440x816 window.
 struct Page {
     image: &'static str,
     tag: &'static str,
-    /// The craft in the left half, and how far right of it the right eye's is, in half-width
-    /// pixels.
-    craft: Option<((usize, usize, usize, usize), std::ops::RangeInclusive<i32>)>,
+    craft: Option<Craft>,
     /// The screen's title, which does not move.
     title: (usize, usize, usize, usize),
 }
