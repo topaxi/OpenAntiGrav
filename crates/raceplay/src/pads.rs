@@ -165,7 +165,7 @@ impl Race {
                 // human craft's own per-lap counter on this same edge (`craft+0x900 +
                 // lap * 0x10 + 0x94`, its only writer). See [`RunStats`]. This machine's
                 // craft alone: a network race's other people are human too.
-                if slot == self.core.player_slot()
+                if slot == self.core.sim.recorder_slot()
                     && self.core.sim.world.controllers[slot].is_human()
                 {
                     #[cfg(feature = "view")]

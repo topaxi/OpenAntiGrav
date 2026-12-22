@@ -119,6 +119,8 @@ pub struct RaceSim {
     /// and not in the view's outcome, so a restored keyframe or rewind brings back the counts of
     /// that tick; outside [`World`], so no state hash covers them.
     pub(crate) run_stats: crate::results::RunStats,
+    /// The seat [`Self::run_stats`] counts, [`super::Race::set_seat`]'s. `None`: the primary.
+    pub(crate) recorder: Option<usize>,
     pub(super) collision: Arc<CollisionWorld>,
     pub(super) spline: Arc<Spline>,
     /// The authored racing line, as the opponents' drivers want it.

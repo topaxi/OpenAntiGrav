@@ -1261,7 +1261,7 @@ impl Race {
     /// blur and the temporal history do not smear the old craft across the new one.
     pub fn follow(&mut self, slot: usize) {
         let before = self.core.player_slot();
-        self.set_seat((slot != self.core.sim.world.primary_slot()).then_some(slot));
+        self.look_from_seat((slot != self.core.sim.world.primary_slot()).then_some(slot));
         if self.core.player_slot() != before {
             #[cfg(feature = "view")]
             {
