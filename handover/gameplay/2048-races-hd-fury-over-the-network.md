@@ -26,7 +26,9 @@ A LAN Single Race works from both sides. How, what was measured and what is refu
   `oag_raceplay::server_state`, and 2048 reads no Zone Battle table from `hdships`. A mode is offered by adding its
   name to `oag_hd::cross_play::MODES`, with a ground truth.
 - **Race mods** are refused in a mixed room.
-- **A mixed race leaves no replay**, because the inputs re-run on one copy are another race.
+- **Replays** of a mixed race play on the recorder's own title
+  ([ADR-0131](../../docs/architecture/adr/0131-a-mixed-races-replay-carries-the-servers-states.md)).
+  Not carried: name tags, and the sound or effect of an event this copy's one tick did not raise.
 - **2048 in single-player** still reads `WeaponStats_Race_2048.xml` and `_Elimination_2048.xml` for HD-lineage
   races, where the original indexes the unsuffixed pair.
 - **2048 ends a LAN race on our built-in results table, not on its own pages**, in a room of 2048 alone

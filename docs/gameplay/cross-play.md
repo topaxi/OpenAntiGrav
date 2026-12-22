@@ -150,7 +150,19 @@ like that in the room would keep HD players out.
 
 - The host's own disc supplies the pilot assist values and the split-screen
   throttle multiplier. Assist is off in a network race.
-- A mixed race is not recorded.
+- A mixed race's replay plays on the title that recorded it, not on the other one
+  ([ADR-0131](../architecture/adr/0131-a-mixed-races-replay-carries-the-servers-states.md)). A
+  client that dropped out and rejoined keeps the race up to where it dropped, unless its title is
+  the host's.
+
+## Watching a mixed race again
+
+Every machine keeps a replay of it, and the replay plays back, seeks and re-runs for a screenshot
+as the race that person saw, on their own copy
+([ADR-0131](../architecture/adr/0131-a-mixed-races-replay-carries-the-servers-states.md), sizes
+and seek times there). The host's is an ordinary replay. The other title's holds each server
+state it took beside the inputs. `crossplay_ground_truth` plays both clients' files back and
+compares every tick's state hash with the live client's.
 
 ## Weapon tables: 2048 ships HD's own (confidence 90)
 
