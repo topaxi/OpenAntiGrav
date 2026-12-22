@@ -90,6 +90,26 @@ impl Filed {
             .as_ref()
     }
 
+    /// What this race has to announce at its finish: `obs` against [`Self::row_before`], not
+    /// against what a pause has since folded in. The results table's "personal best" line is
+    /// the one reader.
+    pub(crate) fn personal_best(
+        &mut self,
+        records: &crate::records::Store,
+        key: &crate::records::Key,
+        obs: &crate::records::Observation,
+    ) -> crate::records::PersonalBest {
+        let best =
+            crate::records::PersonalBest::compare(&key.mode, self.row_before(records, key), obs);
+        log::debug!(
+            "personal best: lap new {}, total new {}, medal new {}",
+            best.lap_improved,
+            best.total_improved,
+            best.medal_improved,
+        );
+        best
+    }
+
     /// `records` as the unlock cards' "before" profile: with this event's medal back to what
     /// it was before this race filed anything, which a pause may already have moved.
     pub(crate) fn unlock_baseline(
@@ -203,7 +223,7 @@ impl crate::app::session::Session {
 #[cfg(test)]
 mod tests {
     use super::Filed;
-    use crate::records::{Key, Medal, Observation, PersonalBest, Store};
+    use crate::records::{Key, Medal, Observation, Store};
 
     fn lap(ticks: u32) -> Observation {
         Observation {
@@ -229,12 +249,10 @@ mod tests {
             filed.row_before(&records, &key);
             records.record_run(key.clone(), lap(800), &mut filed.counted);
         }
-        let best = PersonalBest::compare(&key.mode, filed.row_before(&records, &key), &lap(800));
-        assert!(best.lap_improved);
+        assert!(filed.personal_best(&records, &key, &lap(800)).lap_improved);
         // The next run is judged against what that one left.
         let mut next = Filed::default();
-        let best = PersonalBest::compare(&key.mode, next.row_before(&records, &key), &lap(800));
-        assert!(!best.lap_improved);
+        assert!(!next.personal_best(&records, &key, &lap(800)).lap_improved);
     }
 
     #[test]
