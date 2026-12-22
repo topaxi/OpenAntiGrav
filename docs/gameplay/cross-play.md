@@ -157,6 +157,8 @@ equal, the same board on both).
 server image to 220. Each ran about nine and a half minutes and ended with the same eight-row
 board on both machines. HD shows its own results page, 2048 the built-in table. A 2048 LAN host
 with a target of 260 was joined by HD, and both raced to 260.
+Each side is paid loyalty once, for its own craft's team, under its title's law (a 2048-created
+run: +510 on Triakis for the 2048 player).
 
 **The results screens.** A scored race has no finishing times, so the built-in table's last column
 reads `POINTS` (in a 2048 room of one title too). HD's `Line1` (place, kills, deaths) is about this
