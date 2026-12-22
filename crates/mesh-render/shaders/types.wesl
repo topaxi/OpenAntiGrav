@@ -212,7 +212,7 @@ struct Zone {
     // `mesh_render::Zone::cube`.
     cube: array<vec4<f32>, 3>,
     // The share of the stage ambient (`.x`) and sun (`.y`) withheld from a chunk on its Zone
-    // program.
+    // program. `.z` is added to the visualiser glow's `N.y - 0.5` (`zone_glow`).
     surface_light_cut: vec4<f32>,
 };
 

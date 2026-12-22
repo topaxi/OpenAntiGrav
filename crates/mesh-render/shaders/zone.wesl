@@ -245,7 +245,8 @@ fn zone_glow(n: vec3<f32>, frag: vec4<f32>, uv: vec2<f32>, slots: u32, world: ve
     // this renderer's own window depth.
     let near = scene.zone.shape.y;
     let depth_term = select(1.0 - frag.z, near * frag.w, near > 0.0);
-    let up = clamp(n.y - 0.5, 0.0, 1.0);
+    // 2048's program takes `max(N.y, 0)`, HD's the `0.5` off it (`oag_title::ZoneFrame::glow_up_bias`).
+    let up = clamp(n.y - 0.5 + scene.zone.surface_light_cut.z, 0.0, 1.0);
     let drive = zone_set(slots, world).effect.w;
     let gain = up * depth_term * drive;
     // HD's texture unit decodes the strip's RGB with the sRGB curve (`shape.z`; the

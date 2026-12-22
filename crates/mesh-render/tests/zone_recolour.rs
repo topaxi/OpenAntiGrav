@@ -585,7 +585,8 @@ fn the_visualiser_glow_is_driven_by_the_vis_lookup_and_gated_up_facing() {
 /// **The glow's depth factor is the original's near over the view depth**, not this
 /// renderer's window depth, when the grade carries a near (`shape.y`). Identity matrices put
 /// the quad at view depth 1, so `1 - windowDepth` reads `near`: `0.5 * 0.25 * 1.6 = 0.2`,
-/// `51` against the `102` the window-depth path gives. Dropping the near leaves `102`.
+/// `51` against the `102` the window-depth path gives. **2048's up factor is the whole `N.y`**
+/// (`surface_light_cut.z` gives HD's `0.5` back), so the same quad doubles.
 #[test]
 fn the_visualiser_glow_depth_factor_takes_the_originals_near_plane() {
     let Some((device, queue)) = gpu() else {
@@ -604,19 +605,16 @@ fn the_visualiser_glow_depth_factor_takes_the_originals_near_plane() {
     });
     scene.zone.shape[1] = 0.25;
     let art = scene_art(&stage);
-    let lit = draw(
-        &device,
-        &queue,
-        &surface,
-        &art,
-        scene,
-        Some((&bands, [255, 255, 255])),
-    );
-    for (channel, got) in [("red", lit[0]), ("green", lit[1]), ("blue", lit[2])] {
-        assert!(
-            got.abs_diff(51) <= 2,
-            "{channel} came out {got}, want about 51: the glow ignored the original's near plane"
-        );
+    for (given_back, want) in [(0.0, 51u8), (0.5, 102)] {
+        scene.zone.surface_light_cut[2] = given_back;
+        let strip = Some((&bands[..], [255, 255, 255]));
+        let lit = draw(&device, &queue, &surface, &art, scene, strip);
+        for (channel, got) in [("red", lit[0]), ("green", lit[1]), ("blue", lit[2])] {
+            assert!(
+                got.abs_diff(want) <= 2,
+                "{channel} came out {got} with {given_back} given back, want about {want}"
+            );
+        }
     }
 }
 
