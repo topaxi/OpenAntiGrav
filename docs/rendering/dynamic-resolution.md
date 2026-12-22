@@ -434,7 +434,10 @@ one-scale rule to two eyes, one budget, since the two are serial on one queue.
   overlay's `SCENE`, `BLUR`, `BLOOM` and `UPSCALE` rows show the left eye alone,
   as they show window 1 alone under `--windows`.
 - **With no GPU timer** nothing is fed and the scale holds at the ceiling, as in
-  mono.
+  mono (read, not run).
+- **Checked, TARGET FPS `original`** (2026-12-22, HD, side by side): the width
+  throttle steps the width down, and a frame stamps 23 to 26 labelled passes
+  against 12 to 14 in mono, under `PASS_STAMPS` (64), none dropped.
 
 Behaviour, `--drive` on HD, side by side, 1440x816 ceiling, `minimum_resolution`
 50, FSR 3 (2026-12-22, Intel ARL, a debug build on a loaded machine, so **no
