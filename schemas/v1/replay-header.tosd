@@ -70,6 +70,10 @@ optional = true
 type = "string"
 optional = true
 
+[types.setup.livery]
+type = "string"
+optional = true
+
 [types.setup.opponent_teams]
 type = "array"
 itemtype = "string"
@@ -148,13 +152,13 @@ optional = true
 type = "boolean"
 optional = true
 
-# A room two titles shared: the family whose rules the race loaded, and what each person flew,
-# the host first. Absent for any other race.
+# A room two titles shared: the family whose rules the race loaded. Absent for any other race.
 [types.setup.mixed_room]
 type = "string"
 optional = true
 
-[types.setup.mixed_seats]
+# What each person after the first flew, grid slot 1 first. Absent with one person.
+[types.setup.seats]
 type = "array"
 itemtype = "types.seat"
 optional = true
@@ -163,6 +167,14 @@ optional = true
 type = "table"
 
 [types.seat.team]
+type = "string"
+optional = true
+
+[types.seat.hull_variant]
+type = "string"
+optional = true
+
+[types.seat.skin]
 type = "string"
 optional = true
 
@@ -322,9 +334,15 @@ type = "integer"
 type = "array"
 itemtype = "integer"
 
-# The grid slot the recorder of a mixed room's race flew. Absent for slot 0 and any other race.
+# The grid slot the recorder flew. Absent for slot 0.
 [elements.seat]
 type = "integer"
+optional = true
+
+# The people's names by grid slot, in a race several people flew.
+[elements.names]
+type = "array"
+itemtype = "string"
 optional = true
 
 [elements.options]

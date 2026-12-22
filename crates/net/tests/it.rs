@@ -35,6 +35,7 @@ mod player_host;
 mod punch;
 mod race_slots;
 mod redial;
+mod replay_picks_ground_truth;
 mod rejoin_catch_up;
 mod room_settings_ground_truth;
 mod server_libs;

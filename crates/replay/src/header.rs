@@ -51,10 +51,14 @@ pub struct Header {
     pub build: String,
     /// Ticks between two stored state hashes.
     pub hash_interval: u32,
-    /// The grid slot the person who recorded a mixed room's race flew, which the viewer
-    /// follows. `0` otherwise, and unwritten.
+    /// The grid slot the person who recorded the race flew, which the viewer follows. `0` is
+    /// unwritten.
     #[serde(default, skip_serializing_if = "is_zero_seat")]
     pub seat: u8,
+    /// The name of the person in each grid slot, empty where the slot has none, in a race
+    /// several people flew. Unwritten otherwise.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub names: Vec<String>,
     /// The grid slots whose inputs are recorded: the human ones.
     ///
     /// Every other slot is flown by the AI, which reproduces itself from the
@@ -233,6 +237,9 @@ pub struct Setup {
     /// The player's `PI_ModelSkin`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub skin: Option<String>,
+    /// The livery folder the player's craft is painted from, none for the team's default paint.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub livery: Option<String>,
     /// The team ids the opponents may fly, in the caller's order.
     pub opponent_teams: Vec<String>,
     /// The grid is filled although the mode would not.
@@ -289,19 +296,30 @@ pub struct Setup {
     /// title's own. Unwritten otherwise.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mixed_room: Option<String>,
-    /// What each person flew in such a room, in seat order, the host first. Unwritten
-    /// otherwise.
+    /// What each person after the first flew, index `0` being grid slot `1`: a split screen's
+    /// seats and a network race's. Unwritten with one person.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub seats: Vec<SeatSetup>,
+    /// A mixed room's earlier spelling of [`Self::livery`] and [`Self::seats`], the host first.
+    /// Read, never written.
+    #[serde(default, skip_serializing)]
     pub mixed_seats: Vec<SeatSetup>,
 }
 
-/// One person's craft in a mixed room ([`Setup::mixed_seats`]).
+/// One person's craft after the first ([`Setup::seats`]); an empty string is none.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SeatSetup {
     /// The team id.
     pub team: String,
-    /// The livery folder, empty for the team's default paint.
+    /// The alternate hull file.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub hull_variant: String,
+    /// The `PI_ModelSkin`.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub skin: String,
+    /// The livery folder.
+    #[serde(skip_serializing_if = "String::is_empty")]
     pub livery: String,
 }
 
@@ -360,6 +378,7 @@ impl Header {
             options: BTreeMap::new(),
             ghost: None,
             seat: 0,
+            names: Vec::new(),
             setup: None,
             fork: None,
             ticks: 0,
