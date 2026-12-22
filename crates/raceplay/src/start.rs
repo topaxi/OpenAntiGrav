@@ -100,6 +100,7 @@ impl Race {
             weapon_ai,
             detonator,
             detonator_pads,
+            detonator_lap_rewards,
             zone_battle,
             allowed_weapons,
             pickup_roster,
@@ -767,6 +768,7 @@ impl Race {
                 emp,
                 speed_pads_charge: pads[0],
                 weapon_pads_charge: pads[1],
+                lap_rewards: detonator_lap_rewards,
                 survey: Arc::new(crate::detonator::survey(
                     &spline,
                     &order,

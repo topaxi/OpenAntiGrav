@@ -47,6 +47,8 @@ pub(crate) struct Detonator {
     pub(crate) speed_pads_charge: bool,
     /// A weapon pad charges the EMP in place of a pickup.
     pub(crate) weapon_pads_charge: bool,
+    /// A completed lap pays energy and the clean-lap score ([`oag_title::Detonator::lap_rewards`]).
+    pub(crate) lap_rewards: bool,
 }
 
 /// How far above a section the probes start and how far below they reach.
@@ -623,15 +625,20 @@ impl crate::sim::RaceSim {
     /// Lays the stages the player has reached: the opening one on the first tick, then one per
     /// lap, up to the fourteenth (`Detonator_UpdateRace` places while the new stage is at most
     /// `14`). Nothing happens off Detonator.
-    pub(crate) fn advance_detonator(&mut self, inputs: &oag_gameplay::PlayerInputs) {
+    ///
+    /// Returns whether a mine or a bomb took energy off the player this tick, which spoils the
+    /// lap for [`Self::pay_detonator_lap`].
+    pub(crate) fn advance_detonator(&mut self, inputs: &oag_gameplay::PlayerInputs) -> bool {
         self.detonator_events.clear();
         let Some(detonator) = self.detonator.clone() else {
-            return;
+            return false;
         };
         // The record and the rows are taken at the blast: nothing scores while the end plays.
         if self.detonator_ending(self.world.primary_slot()) {
-            return;
+            return false;
         }
+        let player = self.world.primary_slot();
+        let shield = self.world.ships[player].physics.shield;
         let world = &mut self.world;
         if let Some(contact) = &detonator.contact {
             // **Chosen, not measured:** weapons-on damage rules. The original halves every hit
@@ -652,6 +659,12 @@ impl crate::sim::RaceSim {
                 &mut world.ships[..count],
                 rules,
             );
+        }
+        // `Ship_ApplyDamage` marks the lap on any damage that lands, a mine's or a bomb's too
+        // (`detonator-mode.md`, "What a completed lap pays").
+        let hurt = detonator.lap_rewards && self.world.ships[player].physics.shield < shield;
+        if hurt {
+            self.world.race[player].spoil_lap();
         }
         if let Some(config) = &detonator.cannon {
             // Square fires and Circle reloads, the primary slot only (the one slot the EMP's
@@ -696,8 +709,32 @@ impl crate::sim::RaceSim {
             self.detonator_events.extend(replaced);
         }
         self.detonator_cues();
+        hurt
+    }
+
+    /// The player's completed lap: the energy `GamePlayValues.xml` authors, clamped to the
+    /// craft's capacity, and `1000` on the score for a clean one (`Detonator_UpdateRace` and
+    /// `Detonator_UpdateHud`; `detonator-mode.md`, "What a completed lap pays").
+    pub(crate) fn pay_detonator_lap(&mut self, slot: usize, outcome: &oag_race::Outcome) {
+        let Some(detonator) = self.detonator.as_ref().filter(|d| d.lap_rewards) else {
+            return;
+        };
+        if !outcome.lap_completed || slot != self.world.primary_slot() {
+            return;
+        }
+        let recharge = detonator.layout.values.energy_recharge_per_stage as f32;
+        let ship = &mut self.world.ships[slot];
+        ship.physics.shield = (ship.physics.shield + recharge).min(ship.handling.dimensions.shield);
+        if outcome.perfect_lap {
+            let score = &mut self.world.detonator.cannon.score;
+            *score = score.saturating_add(CLEAN_LAP_SCORE);
+        }
     }
 }
+
+/// What a clean Detonator lap pays: a constant of the executable, not of the layout files
+/// (`Detonator_UpdateHud`, `detonator-mode.md`, "What a completed lap pays").
+const CLEAN_LAP_SCORE: i32 = 1000;
 
 impl crate::sim::RaceSim {
     /// The EMP's tick: spend the charge a pad raised, fire on the EMP button, run the wave.

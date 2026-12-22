@@ -187,6 +187,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
             gameplay_values: r"Data\XML\DetonatorLayouts\GamePlayValues.xml",
             scoring: r"Data\XML\DetonatorScoring.xml",
         }),
+        lap_rewards: oag_title::pre_race::Sourced::measured(true),
         craft: Some(DETONATOR_CRAFT),
         handling: Some(DETONATOR_HANDLING),
         objects: Some(DETONATOR_OBJECTS),

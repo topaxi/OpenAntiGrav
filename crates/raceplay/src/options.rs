@@ -857,6 +857,9 @@ pub struct SimSetup {
     /// What Detonator's pads do on this title ([`oag_title::Detonator::pads`]); `None` keeps
     /// every pad on its race behaviour.
     pub detonator_pads: Option<oag_title::DetonatorPads>,
+    /// Whether a completed Detonator lap pays energy and the clean-lap score
+    /// ([`oag_title::Detonator::lap_rewards`]).
+    pub detonator_lap_rewards: bool,
     /// Zone Battle's tuning and target, `None` off the mode and where the title's
     /// `DuelStats.xml` is absent or unreadable (the race then runs no Zone Battle rules, and the
     /// load report says so).

@@ -128,6 +128,7 @@ impl SimSetup {
             weapon_ai: None,
             detonator: None,
             detonator_pads: None,
+            detonator_lap_rewards: false,
             zone_battle: None,
             allowed_weapons: Vec::new(),
             pickup_roster: None,
