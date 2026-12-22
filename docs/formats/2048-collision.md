@@ -315,9 +315,11 @@ differ by more than a unit, the difference is in the files** (confidence 90):
 
 A distance here is from a triangle's centre to the nearest triangle of any
 surface in the other copy, and "more than a unit" counts
-(`crates/vex/tests/kdcol_hd_ground_truth.rs` pins the rows marked *). "Road" is
+(`crates/vex/tests/kdcol_hd_ground_truth.rs` pins the rows marked *; for Zone 1 and 2 it pins the wall counts). "Road" is
 inside or within ten units of the HD racing line's half width in the same
-direction, "off" is further out. That placement is a rough one.
+direction, "off" is further out. That placement is a rough one. The unstarred
+rows were measured with seven points a triangle (corners, edge midpoints,
+centre) rather than the centre alone, and are not pinned.
 
 | layout | HD off 2048 `.col` | 2048 off HD | what and where |
 | --- | ---: | ---: | --- |
@@ -330,8 +332,8 @@ direction, "off" is further out. That placement is a rough one.
 | Talon's Junction, both | 360 | 0 | HD `Wall`, far off, up to 1,406 |
 | Tech De Ra, both | 240 | 0 | HD `Wall`, far off, up to 898 |
 | Chenghou Project | 4 | 0 | HD `Reset`, off, up to 105 |
-| Zone 1 | 3,874 | 0 | every `Wall` and `Reset`: the `.col` has none, the `.vex` has all |
-| Zone 2 | 1,050 | 0 | most `Wall` and all `Reset`, likewise in the `.vex` |
+| Zone 1 * (walls) | 3,874 | 0 | every `Wall` and `Reset`: the `.col` has none, the `.vex` has all |
+| Zone 2 * (walls) | 1,050 | 0 | most `Wall` and all `Reset`, likewise in the `.vex` |
 
 The other layouts agree to under a unit.
 
