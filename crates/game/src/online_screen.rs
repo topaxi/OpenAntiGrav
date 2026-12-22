@@ -380,9 +380,10 @@ pub fn fill_room(
     track_name: &dyn Fn(&str) -> Option<String>,
 ) {
     let owner = viewer.owner;
-    // Between a Tournament's races the server takes no edit and no START.
+    // Between a Tournament's races the server takes no edit.
     let between = room.leg > 0 && room.phase == Phase::Open;
-    screen.hold_start(between);
+    // Nobody starts a later race, not even from a room come back to while it is still raced.
+    screen.hold_start(room.leg > 0);
     screen.set_capacity(usize::from(room.settings.max_players));
     let open = owner && room.phase == Phase::Open;
     let editable = open && !between;
