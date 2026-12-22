@@ -778,7 +778,7 @@ fn a_remix_detonator_lists_no_2048_circuit() {
     let strings = strings::project_table(None);
     let custom = crate::custom_tracks::Scan::default();
     let mut data = DiscData::default();
-    let mut tracks = |mode, data: &mut DiscData| {
+    let tracks = |mode, data: &mut DiscData| {
         let args = title_lists::QueryArgs {
             mode,
             title: oag_2048::TITLE.name,
