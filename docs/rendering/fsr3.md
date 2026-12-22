@@ -590,8 +590,9 @@ and the accumulation carries it into later frames.
 
 **Fix (chosen, upstream has no case for it):** the first render texel of a
 presentation texel writes, with the strongest lock among them. The footprint is
-one texel at or below 100, so those frames are unchanged; no lock costs more to
-compute than before, since each render texel is still evaluated once.
+one texel at or below 100, so those frames are unchanged. Each render texel's lock
+is still evaluated once, but there are a few more position lookups at every scale
+and above 100 one invocation walks its footprint serially; GPU cost not measured.
 
 Evidence, 2026-12-22, Intel ARL, Pulse PSP, `--drive`, 40 frames, render scale
 200 (2880x1632 allocation), the extent forced through 2880x1632, 2160x1224,
