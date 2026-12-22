@@ -69,8 +69,7 @@ so the windows hold it too.
 ## Wired
 
 `oag_2048::TITLE.adverts.mode_gantries`: Zone, Zone Battle, Detonator and Combat take
-`assembly_ticks` 180 and `race_windows`. Zone Battle and Combat have no `Mode` path that a
-2048 native circuit reaches today, and Combat has no `Mode` at all.
+`assembly_ticks` 180 and `race_windows`. Combat has no `Mode` of ours, so nothing selects its row.
 
 **Omega: ported** ([its own read](../ps4-omega-eu/gantry-clock.md)).
 

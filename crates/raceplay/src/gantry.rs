@@ -389,7 +389,8 @@ pub(super) fn place_card(
     let fx350 = oag_render::gantry::panel::fx350_draws(&card.model).len();
     let inherited = matches!(spec.origin, oag_title::Origin::InheritedFrom(_));
     let evidence = if native.is_some() || inherited {
-        let clock = if native.is_some() {
+        // A node-driven or mode board's clock line states its own source.
+        let clock = if native.is_some() || mode_board.is_some() {
             ""
         } else {
             ". The clock line above carries HD's timings and evidence, inherited too"
