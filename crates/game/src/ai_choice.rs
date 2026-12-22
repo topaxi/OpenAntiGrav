@@ -199,8 +199,7 @@ pub fn apply(race: &mut Race, choice: AiChoice, source: Source) -> bool {
 }
 
 /// [`apply`], and what a recording must carry to rebuild it: the original driver's request,
-/// `None` when this project's flies or when a 2048 event's own skills went with it (those are
-/// not in a replay's header, so a rebuild of that race is refused at tick zero by name).
+/// `None` when this project's flies.
 pub fn apply_noting(
     race: &mut Race,
     choice: AiChoice,
@@ -224,8 +223,11 @@ pub fn apply_noting(
                     .sim
                     .set_original_event_ai_skills(pad_tracking, weapon_avoidance);
             }
-            let note =
-                (flies && event.is_none()).then_some(oag_raceplay::OriginalAi { skill, level });
+            let note = flies.then_some(oag_raceplay::OriginalAi {
+                skill,
+                level,
+                event_skills: event,
+            });
             (flies, note)
         }
     }

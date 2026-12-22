@@ -46,6 +46,7 @@ impl Session {
             stage
                 .campaign_2048_event
                 .as_ref()
+                .or(stage.watched_event.as_ref())
                 .and_then(|progress| progress.objectives),
         );
         let strings = shell.strings.clone();

@@ -622,6 +622,7 @@ pub fn capture(
         autopilot: options.autopilot,
         pilot_assist: options.pilot_assist,
         original_ai: None,
+        zone_target: None,
         campaign_skill: None,
         skill_level: None,
     });

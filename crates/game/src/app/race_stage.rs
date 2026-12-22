@@ -146,6 +146,9 @@ pub(crate) struct RaceStage {
     /// see that field's own doc for why this rides on `Loaded` rather than
     /// through `Session` the way the run's campaign cell does.
     pub(crate) campaign_2048_event: Option<race::Campaign2048Progress>,
+    /// A replay's event, which its results page words itself from
+    /// ([`race::Loaded::watched_event`]).
+    pub(crate) watched_event: Option<race::Campaign2048Progress>,
     /// What the finish banked into the profile's XP total, for the EndRace page: `None` until the
     /// finish banks, and for a race that armed no tally.
     pub(crate) xp_banked: Option<crate::endrace::touch::XpBanked>,

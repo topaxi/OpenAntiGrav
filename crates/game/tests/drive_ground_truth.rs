@@ -20,6 +20,7 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 
 mod between_steps;
+mod campaign_replay;
 mod cross_disc_campaign;
 mod demo;
 mod destroyed_race;

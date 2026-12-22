@@ -164,10 +164,11 @@ impl Race {
     }
 
     /// Whether this tick draws and sounds, as opposed to only simulating.
-    /// False inside [`Self::tick_sim_only`], and always in a build without the
-    /// `view` feature, where every tick runs as that one does.
+    /// False inside [`Self::tick_sim_only`]; a build without the `view` feature has no
+    /// such tick and no such question.
+    #[cfg(feature = "view")]
     pub(super) fn draws(&self) -> bool {
-        cfg!(feature = "view") && !self.quiet
+        !self.quiet
     }
 }
 

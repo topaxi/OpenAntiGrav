@@ -279,6 +279,11 @@ pub fn apply_recorded(race: &mut Race, header: &Header) -> Result<()> {
     // human.
     if let Some(ai) = launch.original_ai {
         race.core.sim.use_original_ai(ai.skill, ai.level);
+        if let Some((pad_tracking, weapon_avoidance)) = ai.event_skills {
+            race.core
+                .sim
+                .set_original_event_ai_skills(pad_tracking, weapon_avoidance);
+        }
     }
     Ok(())
 }
@@ -346,7 +351,11 @@ mod tests {
             ..Options::default()
         }
         .replay_setup();
-        setup.mixed_seats = vec![oag_replay::header::SeatSetup::default(); 10_000];
+        let seat = oag_replay::header::SeatSetup {
+            team: "Feisar".to_string(),
+            ..Default::default()
+        };
+        setup.mixed_seats = vec![seat; 10_000];
         let mut header = oag_replay::Header::new("2048", "t", "single_race", "venom", "d", 7);
         header.setup = Some(setup);
         let mut rebuilt = Options::default();

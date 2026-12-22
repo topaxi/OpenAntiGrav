@@ -276,7 +276,7 @@ fn a_results_page_leaves_the_chips_and_the_bar_alone() {
     view.results = true;
     let [x, y, w, _] = bar_rect_compact(GRID);
     let chip = chip_rect(Control::Play, GRID);
-    assert!(y < chip[1] + chip[3] && y < bar_rect(GRID)[1]);
+    assert!(y > GRID.1 / 2.0 && y < GRID.1 && chip[1] < GRID.1 / 2.0);
     assert_eq!(control_at(GRID, (x + w / 2.0, y), true), Some(Control::Bar));
     assert!(legend_hints(&view, GRID, &[]).is_empty());
     let drawn = draw_list(

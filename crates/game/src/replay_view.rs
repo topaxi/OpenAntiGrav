@@ -126,20 +126,19 @@ pub fn chip_rect(chip: Control, grid: (f32, f32)) -> [f32; 4] {
     chip_over(chip, grid, false)
 }
 
-/// [`chip_rect`], hard against the top edge over a results page, whose title is just below.
+/// [`chip_rect`], along the bottom edge over a results page, whose title is at the top.
 fn chip_over(chip: Control, grid: (f32, f32), results: bool) -> [f32; 4] {
     let index = CHIPS.iter().position(|&c| c == chip).unwrap_or(0);
     [
         (grid.0 - row_width()) / 2.0 + index as f32 * (CHIP_WIDTH + GAP),
-        top(results),
+        if results {
+            grid.1 - CHIP_HEIGHT - 1.0
+        } else {
+            MARGIN
+        },
         CHIP_WIDTH,
         CHIP_HEIGHT,
     ]
-}
-
-/// Where the row of chips starts.
-fn top(results: bool) -> f32 {
-    if results { 1.0 } else { MARGIN }
 }
 
 /// The width of the row of chips.
@@ -152,20 +151,21 @@ fn row_width() -> f32 {
 /// on any aspect; the bottom edge is the HUD's current time and shield.
 #[must_use]
 pub fn bar_rect(grid: (f32, f32)) -> [f32; 4] {
-    bar_under(grid, KEY_LINES)
+    let y = MARGIN + CHIP_HEIGHT + LINE * KEY_LINES as f32 + 7.0;
+    bar_at(grid, y)
 }
 
 /// [`bar_rect`] over a results page, which the lines of keys would cover: the bar sits straight
-/// under the chips, at the top edge.
+/// above the chips, at the bottom edge.
 #[must_use]
 pub fn bar_rect_compact(grid: (f32, f32)) -> [f32; 4] {
-    bar_under(grid, 0)
+    bar_at(grid, grid.1 - CHIP_HEIGHT - BAR_HEIGHT - 2.0)
 }
 
-fn bar_under(grid: (f32, f32), lines: usize) -> [f32; 4] {
+fn bar_at(grid: (f32, f32), y: f32) -> [f32; 4] {
     [
         (grid.0 - row_width()) / 2.0 + BAR_INSET,
-        top(lines == 0) + CHIP_HEIGHT + LINE * lines as f32 + if lines == 0 { 1.0 } else { 7.0 },
+        y,
         row_width() - 2.0 * BAR_INSET,
         BAR_HEIGHT,
     ]

@@ -73,6 +73,7 @@ pub(crate) fn arm(race: &mut race::Race, arm: &Arm<'_>) -> oag_replay::Header {
         autopilot,
         pilot_assist: settings.controls.pilot_assist,
         original_ai: None,
+        zone_target: None,
         campaign_skill: None,
         skill_level: None,
     };
@@ -251,6 +252,7 @@ impl RaceStage {
             tournament_final_rank: None,
             shared_frame_work: false,
             campaign_2048_event,
+            watched_event: None,
             xp_banked: None,
             endrace: None,
             endrace_unavailable: false,

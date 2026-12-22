@@ -1200,6 +1200,9 @@ pub struct Loaded {
     /// at grading time would cost an archive read `RaceStage::observation`
     /// has no business making. See `crates/raceplay/src/load/campaign.rs`.
     pub campaign_2048_event: Option<Campaign2048Progress>,
+    /// The same for a replay's race: what its results page is judged against. A watch grades,
+    /// banks and unlocks nothing, so this is never [`Self::campaign_2048_event`].
+    pub watched_event: Option<Campaign2048Progress>,
     /// The road spans a Quake ripples, placed on the course - see
     /// `oag_render::ripple`. Empty everywhere but Pulse off a PSP disc, the one
     /// source the ripple was read from.

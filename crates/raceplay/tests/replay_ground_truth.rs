@@ -505,6 +505,7 @@ fn recorded_at_tick_zero(
         autopilot: false,
         pilot_assist: oag_physics::pilot_assist::Level::Normal,
         original_ai: None,
+        zone_target: None,
         campaign_skill: None,
         skill_level: None,
     };
