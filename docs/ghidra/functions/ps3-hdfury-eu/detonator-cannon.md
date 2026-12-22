@@ -434,8 +434,8 @@ countdown (hypothesis, 50).
   (`DetonatorGoldMedal`/`Silver`/`Bronze`, announcer cues, `gold_med`..`bronze_med` icons); and
   `rm+0x2df0 += 1000` while the craft's `+0x6a64 & 0x200000` is set. That bit is set by
   `Craft_UpdateLapProgress` on a crossing (`0x000e5238`) when the craft's `+0x6a64 & 0x20` and
-  `+0x7002` are clear: a clean-lap bonus, hypothesis 50 (what `0x20` records and how long `0x200000`
-  stays set are unread; more than one tick would pay more than 1000).
+  `+0x7002` are clear: a clean-lap bonus (read in full since on
+  [detonator-mode.md](detonator-mode.md), "What a completed lap pays").
 - `Detonator_IsBombAhead` (`0x000642a0`, `f1 = 500.0`): for each live bomb, a track measure from
   the craft (`0x000d2a30`, unread) in `[0, 500]` and a straight-line distance not above it return
   `0x000588f0(rm)` (unread). When it returns non-zero, once per stage (latch `rm+0x6de63`, cleared
@@ -495,11 +495,10 @@ adds to the volley's slot. Read, not observed; confidence 65.
 
 - The dispatcher that calls `PulseCannonManager_FireVolley` for a set `+0x4000` request, and the
   order of the weapon managers and the craft update within a tick.
-- `0x000d2a30` and `0x000588f0` (the bomb-ahead measure), what sets `+0x6a64 & 0x20` and clears
-  `0x200000`, `+0x24`'s writer (the HUD's `%04d`).
+- `0x000d2a30` and `0x000588f0` (the bomb-ahead measure), `+0x24`'s writer (the HUD's `%04d`).
 - `round_recharge_time`, `recharge_pause`, `energy_recharge_per_shot`, `points_for_cannon_bullet_hit`,
   `points_for_destroying`, `points_per_metre`, `max_distance`, the weapon table's
-  `energy_recharge_per_stage`, `PointsForChainReactionMines`: parsed, no reader found (60).
+  `energy_recharge_per_stage` (the energy a lap gives back is `GamePlayValues.xml`'s), `PointsForChainReactionMines`: parsed, no reader found (60).
 - The round's up row and the draw (`0x00121e68`).
 - The EMP itself (`Ship_UpdateCannonTrigger`'s `in+0x1c` arm, `EMPManager`): read on
   [detonator-emp.md](detonator-emp.md).
@@ -566,8 +565,8 @@ streak reset, the volley, each round (update, hit test, retire) and the streak s
 the order inside a tick (above), a full ready clip at the start, a press edge for the reload,
 the squared chain distance
 `5000` from the executable's static (the file's `BombChainReactionDistance` is parsed and dropped),
-no firing before the green light. Not wired: the `0.5 s` owner grace, the `+0x200000` clean-lap
-`+1000`, the bomb-ahead warning, `EnergyRechargePerStage`, the `rm+0x2de8` award counts.
+no firing before the green light. Not wired: the `0.5 s` owner grace, the bomb-ahead warning,
+the `rm+0x2de8` award counts.
 Tests: `crates/weapons/src/detonator/cannon/tests.rs`, the hash test in `oag-gameplay`, and
 `detonator_ground_truth.rs` (a craft standing before a laid mine, Square held).
 

@@ -1918,6 +1918,11 @@ and `--mode detonator` there refuses).
   so fourteen laps on every class. 2048 and Omega run the same law. Confidence 78 (HD),
   70 (2048, Omega). Evidence: [detonator-mode.md](../ghidra/functions/ps3-hdfury-eu/detonator-mode.md).
   `detonator_ground_truth.rs` races it on HD and sees stages `1`..`15`, one a lap.
+- **A completed lap pays.** It gives back `GamePlayValues.xml`'s `EnergyRechargePerStage` (`10`,
+  clamped to the craft's capacity), and a lap with no unabsorbed damage (wall, mine or bomb) also
+  adds `1000` to the score, the fourteenth included. HD, 2048 and Omega run it; Pulse's Detonator
+  does not. Evidence: [detonator-mode.md](../ghidra/functions/ps3-hdfury-eu/detonator-mode.md),
+  "What a completed lap pays".
 - **The grade** is Detonator's own table (`detonatormode.effectsettings`, the DLC3 revision on
   the four Zone circuits) and texture sets, through the same `ZoneGrade` and HD transition
   sphere Zone uses, stepping on the lap. 2048 reads the circuit's own table and falls back to
