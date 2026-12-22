@@ -19,6 +19,7 @@ impl Session {
             return;
         };
         let (seat, received) = (net.seat(), net.received_mods());
+        let shared = !net.params().family.is_empty();
         drop(net);
         // Reopening the menus ends LAN play, so the session's state is held across it.
         let lan = self.lan.take();
@@ -29,8 +30,6 @@ impl Session {
         let waiting = self.lan_say("OAG_LAN_NEXT_RACE", "WAITING FOR THE NEXT RACE");
         match step {
             Step::Lobby { hosted, .. } => {
-                // A Tournament is one title's, so the lobby is not a mixed one.
-                let shared = false;
                 let (team, livery) = self.lan_craft(shared);
                 let own = Pending::new(
                     Box::new(hosted.next_leg()),

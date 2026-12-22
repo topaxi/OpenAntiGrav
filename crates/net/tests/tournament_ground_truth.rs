@@ -26,7 +26,7 @@ struct Leg {
 }
 
 /// `(slot, points this leg, total)`, by slot.
-fn points(board: &Board) -> Vec<(u8, u8, u16)> {
+pub(crate) fn points(board: &Board) -> Vec<(u8, u8, u16)> {
     let mut rows: Vec<_> = board
         .rows
         .iter()
@@ -299,7 +299,7 @@ fn lan_tournament(joiner_returns: bool) {
     wait_for(|| hosted.status().names.len() == 2);
     hosted.start();
 
-    let first = fly_lan(&mut clients, &source);
+    let first = fly_lan(&mut clients, &[&source]);
     for (seat, leg) in first.iter().enumerate() {
         assert_eq!(leg.seat, seat);
     }
@@ -313,7 +313,7 @@ fn lan_tournament(joiner_returns: bool) {
     if joiner_returns {
         clients.push(dial(&seat_token(1)));
     }
-    let second = fly_lan(&mut clients, &source);
+    let second = fly_lan(&mut clients, &[&source]);
 
     let board = |leg: &[LanEnd]| {
         for end in leg {
@@ -342,15 +342,15 @@ fn lan_tournament(joiner_returns: bool) {
 }
 
 /// What one client saw of a leg.
-struct LanEnd {
-    seat: usize,
-    params: RaceParams,
-    board: Board,
+pub(crate) struct LanEnd {
+    pub(crate) seat: usize,
+    pub(crate) params: RaceParams,
+    pub(crate) board: Board,
     /// Which craft ended away from where they started.
-    moved: Vec<bool>,
+    pub(crate) moved: Vec<bool>,
 }
 
-fn wait_for(mut done: impl FnMut() -> bool) {
+pub(crate) fn wait_for(mut done: impl FnMut() -> bool) {
     let started = std::time::Instant::now();
     while !done() {
         assert!(started.elapsed() < Duration::from_secs(240), "stalled");
@@ -358,7 +358,7 @@ fn wait_for(mut done: impl FnMut() -> bool) {
     }
 }
 
-fn fly_lan(clients: &mut [oag_net::client::Client], source: &str) -> Vec<LanEnd> {
+pub(crate) fn fly_lan(clients: &mut [oag_net::client::Client], sources: &[&str]) -> Vec<LanEnd> {
     let mut welcomes = Vec::new();
     for client in clients.iter_mut() {
         let mut welcome = None;
@@ -370,7 +370,8 @@ fn fly_lan(clients: &mut [oag_net::client::Client], source: &str) -> Vec<LanEnd>
     }
     let mut races: Vec<_> = welcomes
         .iter()
-        .map(|w| oag_net::race::load(&w.params, source).expect("loads").0)
+        .zip(sources.iter().cycle())
+        .map(|(w, source)| oag_net::race::load(&w.params, source).expect("loads").0)
         .collect();
     for (client, race) in clients.iter_mut().zip(&mut races) {
         client.ready(race).expect("the same start state");

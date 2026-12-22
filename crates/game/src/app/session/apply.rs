@@ -1067,6 +1067,8 @@ impl Session {
                 self.resupply_teams();
                 // TARGET follows whether the room is open to the title's family.
                 self.resupply_eliminator_rules();
+                // A title without a Tournament of its own offers one only to the family.
+                self.resupply_race_modes();
                 self.resupply_ai_rows();
             }
             // VARIANT's own list depends on which team this names - the
@@ -1075,12 +1077,16 @@ impl Session {
                 self.settings.race.pick_team(&text);
                 self.resupply_eliminator_rules();
                 self.resupply_race_variant();
+                // A title without a Tournament of its own offers one only to the family.
+                self.resupply_race_modes();
                 self.resupply_ai_rows();
             }
             "race.track" => {
                 self.settings.race.track = text;
                 self.resupply_teams();
                 self.resupply_eliminator_rules();
+                // A title without a Tournament of its own offers one only to the family.
+                self.resupply_race_modes();
                 self.resupply_ai_rows();
             }
             // The row is a pick where an unpicked profile would otherwise be moved off it.

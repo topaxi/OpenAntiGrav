@@ -70,6 +70,14 @@ impl Rooms {
             .map(|e| e.title.as_str())
     }
 
+    /// Whether `title` runs a Tournament by itself, without its family.
+    pub(super) fn runs_tournament(&self, title: &str) -> bool {
+        self.config
+            .kin
+            .iter()
+            .any(|t| t.name == title && t.network_tournament)
+    }
+
     /// The family's half and its name for the circuit, when the race `settings` describe is one
     /// the family's other titles can run: a circuit, mode and class they share, no race mods,
     /// and `owner` holding the family's content.
@@ -101,7 +109,12 @@ impl Rooms {
             &settings.track
         };
         let circuit = half.shares(track, &settings.mode, &settings.class)?;
-        Some((half, circuit))
+        // A Tournament's later circuits must be shared too.
+        settings
+            .legs
+            .iter()
+            .all(|leg| half.shares(leg, &settings.mode, &settings.class).is_some())
+            .then_some((half, circuit))
     }
 
     fn room_race(&self, room: &Room) -> Option<(Half, String)> {
@@ -244,7 +257,13 @@ impl Rooms {
             .members
             .iter()
             .any(|m| self.title_of(m.client, title) != Some(title.as_str()));
-        let alone = owner && !others && (room.hosted || self.server_holds_title(title));
+        // A title with no Tournament of its own runs one only as the family does, so its
+        // owner is not alone with their own ships.
+        let family_only = crate::series::mode(&room.settings.mode)
+            == Some(oag_race::Mode::Tournament)
+            && !self.runs_tournament(title);
+        let alone =
+            owner && !others && !family_only && (room.hosted || self.server_holds_title(title));
         !alone && !team.is_empty() && !half.flies(team)
     }
 

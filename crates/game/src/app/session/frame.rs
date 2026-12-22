@@ -672,6 +672,8 @@ impl Session {
                 // `escape` here would abandon the series after its first race.
                 if self.tournament_has_next_leg() {
                     self.advance_tournament_leg();
+                } else if self.net_has_next_leg() {
+                    self.advance_net_leg();
                 } else {
                     self.escape();
                 }
@@ -1121,6 +1123,9 @@ impl Session {
                             grid
                         };
                         self.tick_endrace(&grid);
+                    } else {
+                        // The built-in table has no flow of its own to tick.
+                        self.tick_net_tournament();
                     }
                 }
                 Stage::Race(stage) if self.pause.frozen() || benchmark_screen => {

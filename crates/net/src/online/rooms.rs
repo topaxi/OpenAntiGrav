@@ -611,6 +611,12 @@ impl Rooms {
             Stage::Racing => Phase::Racing,
         };
         let open = self.opened(room);
+        // A mixed Tournament keeps its family, and names the circuit of the race now due.
+        let (family, circuit) = self.leg_family(index).unwrap_or_else(|| {
+            open.map_or_else(Default::default, |(half, circuit)| {
+                (half.play().family.to_string(), circuit)
+            })
+        });
         Snapshot {
             id: room.id,
             leg: self.leg_shown(index),
@@ -640,10 +646,8 @@ impl Rooms {
             board: room.board.clone(),
             rematch: room.armed,
             player_hosted: room.hosted,
-            family: open
-                .as_ref()
-                .map_or_else(String::new, |(half, _)| half.play().family.to_string()),
-            circuit: open.map_or_else(String::new, |(_, circuit)| circuit),
+            family,
+            circuit,
         }
     }
 
@@ -699,7 +703,7 @@ impl Rooms {
         settings.max_players = settings
             .max_players
             .clamp(self.config.min_players, MAX_PLAYERS);
-        self.vet_legs(settings, hosted)?;
+        self.vet_legs(id, settings, hosted)?;
         let mode = crate::series::mode(&settings.mode);
         settings.laps = if mode.is_some_and(crate::race::mode_has_laps) {
             settings.laps.min(MAX_LAPS)

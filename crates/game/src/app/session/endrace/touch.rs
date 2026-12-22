@@ -36,7 +36,12 @@ impl Session {
                 .core
                 .results()
                 .is_some_and(|board| board.persons() > 1);
-        if stage.race.view_state().viewport_count() > 1 || several_over_the_network {
+        // A network Tournament's standings are on that table too, whoever is left in it.
+        let tournament = self
+            .net
+            .as_ref()
+            .is_some_and(|net| net.params().series.is_some());
+        if stage.race.view_state().viewport_count() > 1 || several_over_the_network || tournament {
             log::debug!("several people: keeping the built-in results table over the touch pages");
             self.mark_endrace_unavailable();
             return;

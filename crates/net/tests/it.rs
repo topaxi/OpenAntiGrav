@@ -16,6 +16,7 @@ mod anticheat;
 mod certificate;
 mod crossplay_ground_truth;
 mod crossplay_replay;
+mod crossplay_tournament_ground_truth;
 mod dial;
 mod drain_ground_truth;
 mod eliminator_rules_ground_truth;

@@ -43,8 +43,16 @@ use oag_ui::font::Atlas;
 use oag_ui::frontend::{Align, Draw};
 use oag_ui::menu;
 
+mod series;
 #[cfg(test)]
 mod tests;
+
+pub use series::{Series, Standing, standings_list};
+
+/// The craft column's anchor, for the standings page's sibling module.
+const fn craft_column() -> f32 {
+    CRAFT_X
+}
 
 /// The heading, drawn once whatever the mode.
 const TITLE: &str = "RACE COMPLETE";
@@ -548,6 +556,7 @@ pub fn panel_face(face: &Atlas) -> Atlas {
 pub struct Overlay {
     renderer: crate::render::Renderer,
     line_height: f32,
+    series: Option<series::Pages>,
 }
 
 impl std::fmt::Debug for Overlay {
@@ -577,6 +586,7 @@ impl Overlay {
         Ok(Self {
             renderer,
             line_height,
+            series: None,
         })
     }
 
@@ -596,8 +606,36 @@ impl Overlay {
         personal_best: Option<&records::PersonalBest>,
         viewport: (f32, f32, f32, f32),
     ) {
-        let list = draw_list(board, self.line_height, personal_best);
+        let list = match &self.series {
+            None => draw_list(board, self.line_height, personal_best),
+            Some(pages) => {
+                let hint = pages.series.next.as_deref().unwrap_or(HINT);
+                if pages.standings_shown() {
+                    standings_list(&pages.series, self.line_height, hint)
+                } else {
+                    let mut list = draw_list(board, self.line_height, personal_best);
+                    if let Some(Draw::Text { text, .. }) = list.last_mut() {
+                        *text = hint.to_string();
+                    }
+                    list
+                }
+            }
+        };
         self.draw_list(device, queue, encoder, view, &list, viewport);
+    }
+
+    /// Adds a network Tournament's standings to the table, or retakes them: the server's
+    /// totals land after the table is up. The pages keep their turn.
+    pub fn set_series(&mut self, series: Series) {
+        match &mut self.series {
+            Some(pages) => pages.series = series,
+            None => {
+                self.series = Some(series::Pages {
+                    series,
+                    since: web_time::Instant::now(),
+                });
+            }
+        }
     }
 
     /// The face the panels are set in, in the 480x272 grid ([`panel_face`]).

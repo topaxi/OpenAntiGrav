@@ -5,6 +5,7 @@
 use web_time::{Duration, Instant};
 
 use super::Session;
+use super::menus::combine_variant;
 use crate::app::race_stage::endrace_touch::EndRace;
 use crate::app::stage::Stage;
 
@@ -20,10 +21,10 @@ impl Session {
         let Some(shell) = self.shell.as_ref() else {
             return Vec::new();
         };
-        if !single || !self.settings.race.picks_tournament() || !shell.title.network_tournament {
+        if !single || !self.settings.race.picks_tournament() || self.tournament_title().is_none() {
             return Vec::new();
         }
-        let tracks: Vec<String> = shell
+        let mut tracks: Vec<String> = shell
             .tracks
             .iter()
             .map(|(track, _)| track.entry_name().to_string())
@@ -33,7 +34,24 @@ impl Session {
         } else {
             track
         };
-        crate::online_screen::tournament_legs(&tracks, first, &self.settings.race.tournament_races)
+        // A room open to the family takes only the circuits its titles share, round that list.
+        let class = &self.settings.race.class;
+        let shared = |track: &str| {
+            shell
+                .half
+                .is_some_and(|half| half.shares(track, "tournament", class).is_some())
+        };
+        let (team, ..) = combine_variant(
+            shell.title,
+            &self.settings.race.team,
+            &self.settings.race.variant,
+        );
+        let mixed = shell.half.is_some_and(|half| half.flies(&team)) && shared(first);
+        let first = first.to_string();
+        if mixed {
+            tracks.retain(|track| shared(track));
+        }
+        crate::online_screen::tournament_legs(&tracks, &first, &self.settings.race.tournament_races)
     }
 
     /// Whether the race on screen is a network Tournament's leg with another to come.
@@ -59,11 +77,22 @@ impl Session {
         let Some(title) = self.shell.as_ref().map(|shell| shell.title) else {
             return false;
         };
+        let next = self.net_has_next_leg().then(|| {
+            let label = self.shell.as_ref().map_or("NEXT RACE", |shell| {
+                shell.strings.get_or_fallback("ER_NEXT_RACE", "NEXT RACE")
+            });
+            format!("X {}", label.to_uppercase())
+        });
+        let heading = self.shell.as_ref().map(|shell| {
+            shell
+                .strings
+                .get_or_fallback("ER_TOUR_STAN", "TOURNAMENT STANDINGS")
+                .to_string()
+        });
         let Stage::Race(stage) = self.stack.top_mut() else {
             return false;
         };
-        let (Some(endrace), Some(board)) = (stage.endrace.as_mut(), stage.race.core.results())
-        else {
+        let Some(board) = stage.race.core.results() else {
             return false;
         };
         let roster = crate::results_tables::team_keys(title, stage.race.core.slot_teams());
@@ -73,8 +102,35 @@ impl Session {
             &series.totals,
             net.server_board().as_ref(),
         );
-        if let EndRace::Disc(endrace) = endrace {
-            endrace.set_standings(rows);
+        match stage.endrace.as_mut() {
+            Some(EndRace::Disc(endrace)) => endrace.set_standings(rows),
+            Some(_) => {}
+            // The built-in table, where a title's own end screens sum up one racer.
+            None => {
+                let strings = self.shell.as_ref().map(|shell| &shell.strings);
+                let standings = rows
+                    .into_iter()
+                    .map(|row| crate::scoreboard::Standing {
+                        label: row
+                            .name
+                            .map(|name| name.to_uppercase())
+                            .or_else(|| {
+                                let (strings, team) = (strings?, row.team.as_ref()?);
+                                Some(strings.get_or_id(team).to_uppercase())
+                            })
+                            .unwrap_or_default(),
+                        points: row.score.map_or(0, |score| score.points),
+                        player: row.player,
+                    })
+                    .collect();
+                if let (Some(table), Some(heading)) = (stage.scoreboard.as_mut(), heading) {
+                    table.set_series(crate::scoreboard::Series {
+                        standings,
+                        heading,
+                        next,
+                    });
+                }
+            }
         }
         // The next leg is asked for only once this one is over for everybody: the host
         // takes a redial then, and the room is open again.
