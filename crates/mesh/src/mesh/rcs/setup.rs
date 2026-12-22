@@ -354,6 +354,15 @@ pub(super) fn material_setup(
         &mut emissive,
         report,
     );
+    super::hud_glow::hud_glow(
+        model,
+        &material_variants,
+        textures,
+        &mut material_slots,
+        (&mut skins, &mut seconds),
+        &mut emissive,
+        report,
+    );
     super::hull_charge::hull_charge(
         model,
         &material_variants,

@@ -40,6 +40,15 @@ const BOMB_HALO_ALPHA_SCALE: f32 = 0.099975586;
 const SKY_OVERCAST_LUMA: f32 = 0.45;
 const SKY_OVERCAST_TINT: vec3<f32> = vec3<f32>(0.16, 0.18, 0.21);
 
+// The vivid-light blend of `top` over `under`, per channel: `1 - (1 - top) / (2 under)` below one
+// half and `top / (2 (1 - under))` above it. The divisors are held off zero.
+fn vivid_light(under: vec3<f32>, top: vec3<f32>) -> vec3<f32> {
+    let tiny = vec3<f32>(1.0e-6);
+    let burn = vec3<f32>(1.0) - (vec3<f32>(1.0) - top) / max(2.0 * under, tiny);
+    let dodge = top / max(2.0 * (vec3<f32>(1.0) - under), tiny);
+    return select(dodge, burn, under < vec3<f32>(0.5));
+}
+
 // **Where a normal looks in Wipeout HD's environment probe**: the dual paraboloid the
 // hull's `IBL` programs address, read off the live microcode (confidence 85,
 // `docs/rendering/hd-ship-materials.md`, "Finding 4"). `x > 0` is the right-hand
@@ -2734,6 +2743,51 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         return vec4<f32>(
             min(scene.light.output_scale * bolt_rgb, vec3<f32>(HALF_MAX)),
             min(5.0 * bolt_tap.a * bolt_ring, 1.0),
+        );
+    }
+    // **HD's Zone Battle HUD effects** (`Emissive::program` modes 46 and 47,
+    // `oag_mesh::mesh::rcs::hud_glow`;
+    // docs/ghidra/functions/ps3-hdfury-eu/zone-battle-hud-effects.md): the law is
+    // written out in that module. Unlit, and held to `0..1` as the 8-bit picture the original draws each
+    // effect into holds it.
+    if program_in(glow_program, 46u, 46u) {
+        let gauge_s = 0.05 * glow_tint_offset.w * scene.time.x;
+        let gauge_n0 = material_sample(
+            MATERIAL_ALBEDO,
+            vec2<f32>(in.texcoord.x - 0.05 * scene.time.x, 4.0 * (in.texcoord.y - gauge_s)),
+        ).a;
+        let gauge_n1 = material_sample(
+            MATERIAL_ALBEDO,
+            vec2<f32>(in.texcoord.x, in.texcoord.y + gauge_s),
+        ).a;
+        let gauge_n = material_sample(
+            MATERIAL_ALBEDO,
+            vec2<f32>(
+                0.18 * (in.texcoord.x + gauge_n0),
+                in.texcoord.y + 0.15 * gauge_n0 + gauge_n1,
+            ),
+        ).g;
+        let gauge_mask = material_sample(
+            MATERIAL_LIGHTMAP,
+            vec2<f32>(in.texcoord.x, in.texcoord.y - 0.32 * row_scale.x),
+        ).r;
+        return vec4<f32>(
+            clamp(vivid_light(glow_tint_offset.rgb, vec3<f32>(gauge_n)), vec3<f32>(0.0), vec3<f32>(1.0)),
+            gauge_mask * row_scale.w,
+        );
+    }
+    if program_in(glow_program, 47u, 47u) {
+        let ray_c = material_sample(
+            MATERIAL_ALBEDO,
+            vec2<f32>(in.texcoord.x + row_scale.x * scene.time.x, in.texcoord.y),
+        ).rgb;
+        let ray_fade = material_sample(MATERIAL_ALBEDO, in.lightmap_texcoord.xy).a;
+        let ray_brightness = glow_tint_offset.w;
+        let ray_rgb = ray_brightness * vivid_light(ray_c, glow_tint_offset.rgb);
+        let ray_alpha = ray_brightness * ray_c.r * abs(dot(to_eye, n)) * ray_fade;
+        return vec4<f32>(
+            clamp(ray_rgb, vec3<f32>(0.0), vec3<f32>(1.0)),
+            clamp(ray_alpha, 0.0, 1.0),
         );
     }
     if !(rim_glow_on || rim_edge_on) {

@@ -378,6 +378,24 @@ impl crate::SimRace {
         // A world put back to before the spend has not made it.
         Some(self.sim.world.tick.checked_sub(at)? as f32 * self.sim.dt)
     }
+
+    /// `slot`'s fill, the fill a spend needs, and its last spend: the tick it was made on and the
+    /// end of the bar it runs into. `None` off the mode.
+    #[cfg(feature = "view")]
+    pub(crate) fn zone_battle_bar(&self, slot: usize) -> Option<ZoneBattleBar> {
+        use oag_hud::zone_battle::effects::End;
+        let setup = self.sim.zone_battle_setup?;
+        let field = self.sim.world.zone_battle.as_ref()?;
+        let spends = &self.sim.zone_spends[slot];
+        Some(ZoneBattleBar {
+            fill: field.rules.frac(slot, &setup.stats),
+            trigger: setup.stats.zone_trigger,
+            spend: [(Spend::Boost, End::Boost), (Spend::Absorb, End::Absorb)]
+                .into_iter()
+                .filter_map(|(spend, end)| Some((spends[spend as usize]?, end)))
+                .max_by_key(|(tick, _)| *tick),
+        })
+    }
 }
 
 impl Race {
@@ -458,4 +476,15 @@ impl crate::SimRace {
             rows,
         })
     }
+}
+
+/// What the HUD's bar effects step on ([`oag_hud::zone_battle::effects::Effects::step`]).
+#[cfg(feature = "view")]
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ZoneBattleBar {
+    pub(crate) fill: f32,
+    /// The fill a spend needs.
+    pub(crate) trigger: f32,
+    /// The last spend's tick and end.
+    pub(crate) spend: Option<(u64, oag_hud::zone_battle::effects::End)>,
 }

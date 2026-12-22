@@ -272,6 +272,8 @@ pub struct Report {
     pub bullet_gauge_bound: usize,
     /// Detonator cannon-bolt materials given their ring program. See `super::cannon_bolt`.
     pub cannon_bolt_bound: usize,
+    /// Zone Battle HUD effect materials given their program. See `super::hud_glow`.
+    pub hud_glow_bound: usize,
     /// Detonator plasma-shell materials whose alpha is the hull's charge. See `super::hull_charge`.
     pub hull_charge_bound: usize,
     /// Magstrip materials whose emissive picture and wave were bound - see
@@ -623,6 +625,9 @@ impl Report {
         } + &match self.cannon_bolt_bound {
             0 => String::new(),
             n => format!(", {n} Detonator cannon-bolt material(s) drawn as their rings"),
+        } + &match self.hud_glow_bound {
+            0 => String::new(),
+            n => format!(", {n} HUD effect material(s) drawn by their own glow program"),
         } + &match self.hull_charge_bound {
             0 => String::new(),
             n => format!(", {n} Detonator plasma-shell material(s) drawn at the EMP's charge"),

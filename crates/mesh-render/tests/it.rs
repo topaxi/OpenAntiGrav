@@ -48,6 +48,7 @@ mod hd_flame_encoded_tap;
 mod hd_gantry_curve_replay_ground_truth;
 mod hd_holo_billboard_ground_truth;
 mod hd_holo_billboard_lit_path;
+mod hd_hud_glow_lit_path;
 mod hd_hull_colour_factor_ground_truth;
 mod hd_hull_env_probe;
 mod hd_hull_glow_role_ground_truth;
