@@ -2,7 +2,7 @@
 status: measure
 titles: [hd, 2048, omega]
 updated: 2026-12-22
-summary: "Zone Battle races on HD, Omega and 2048; effect colours, shell and bar strip settled; open: split-seat glow, a HUD width question"
+summary: "Zone Battle races on HD, Omega and 2048; effect colours, shell, strip and start board settled; open: end glow onset, split-seat glow, HUD width"
 size: S (70)
 difficulty: easy (70)
 ---
@@ -32,6 +32,10 @@ and the Racebox `ZONE TARGET` row. The AI's bar law, the rail switch and the `In
 - the board's per-row bars.
 
 **Not drawn or not wired, seen against `data/reference/hd-zone-battle/`:**
+- Reference frame 30 shows no end glow with the strip almost drained; ours lights it when the tip
+  arrives. The glow's look is settled
+  ([zone-battle-hud-effects.md](../../docs/ghidra/functions/ps3-hdfury-eu/zone-battle-hud-effects.md#the-picture-is-encoded-blended-then-decoded));
+  only this onset is unexplained.
 - The bar's end-glow models are drawn for the first view only, while the strip steps per seat:
   `Race::hud_models_shown` reads the player's slot (`crates/raceplay/src/camera.rs:402`) and
   `crates/game/src/app/race_stage.rs:924` draws one view, noting a split screen runs neither mode.

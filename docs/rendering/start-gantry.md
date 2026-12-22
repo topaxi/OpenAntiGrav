@@ -1356,8 +1356,11 @@ were textured (5 of 5 materials) and the board was black on every countdown tick
   program either executable runs for that quad is unread, and no live frame of either exists.
 - Checked by picture at ticks 131, 200, 273 and 700: only Omega's and 2048 Vineta K's Detonator frames change (the ticks
   up to 273; at 700 the board is behind the camera). HD, Altima, Zone and Zone Battle frames are byte-identical.
-- **Open:** slots 1 to 7 on 2048 and Omega are not covered; on HD Detonator shows the shared equaliser there, and on these
-  two titles that share is unread (`detonator_shares_one_texture`).
+- **Slots 1 to 7 on 2048 and Omega (2026-12-22):** on an HD-lineage circuit a Zone-family mode binds the shared target
+  there, read in both executables
+  ([zone-hd-content-sky.md](../ghidra/functions/vita-2048-eu-v104/zone-hd-content-sky.md), 80), and ours does in Zone and
+  Detonator with the quads off the grade (inherited from HD). The equaliser's bars are not drawn on these two titles
+  (`zone_equaliser_bars`), though 2048's Zone frame shows bars there.
 - Test: `crates/raceplay/tests/start_gantry_board_grade_ground_truth.rs`.
 
 ## Wipeout HD: the Zone Battle board (2026-12-21)

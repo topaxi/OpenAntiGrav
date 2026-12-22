@@ -843,6 +843,8 @@ pub const ZONE_FALLBACK: &oag_title::ZoneFallback = &oag_title::ZoneFallback {
     },
     transition: None,
     own_model_under: Some(r"Data\Environments2048"),
+    stage_sky: true,
+    detonator_shares_billboards: true,
 };
 
 #[cfg(test)]

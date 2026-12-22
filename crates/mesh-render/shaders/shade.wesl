@@ -13,6 +13,7 @@ import package::omega_snow::{OmegaSnow, omega_snow, omega_snow_normal};
 import package::own_shield::{own_shield, own_shield_shading};
 import package::panel::{panel_march};
 import package::pad::{pad_normal};
+import oag_shaders::colour::{srgb_decode, srgb_encode};
 import oag_shaders::target::{decode, encode, encoded_out, linear_out, square_decode, target_in};
 import package::shading_modes::{colour_is_light, light_rig, lit_by_rig, nova_prelit, nova_vertices, rig_specular, simplified_lighting, tangents_present, zone_race, zone_stage_light};
 import package::shadow::{receives_shadow, sun_occlusion};
@@ -47,6 +48,15 @@ fn vivid_light(under: vec3<f32>, top: vec3<f32>) -> vec3<f32> {
     let burn = vec3<f32>(1.0) - (vec3<f32>(1.0) - top) / max(2.0 * under, tiny);
     let dodge = top / max(2.0 * (vec3<f32>(1.0) - under), tiny);
     return select(dodge, burn, under < vec3<f32>(0.5));
+}
+
+// What a HUD effect's picture shows on the screen where its program returned `rgb` and `alpha`:
+// the picture stores half of `rgb`, sRGB-encoded and then blended by `alpha` over black, and the
+// HUD's sampler decodes it (docs/ghidra/functions/ps3-hdfury-eu/zone-battle-hud-effects.md,
+// "The picture is encoded, blended, then decoded").
+fn hud_picture(rgb: vec3<f32>, alpha: f32) -> vec3<f32> {
+    let stored = srgb_encode(clamp(0.5 * rgb, vec3<f32>(0.0), vec3<f32>(1.0)));
+    return srgb_decode(stored * clamp(alpha, 0.0, 1.0));
 }
 
 // **Where a normal looks in Wipeout HD's environment probe**: the dual paraboloid the
@@ -2748,8 +2758,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     // **HD's Zone Battle HUD effects** (`Emissive::program` modes 46 and 47,
     // `oag_mesh::mesh::rcs::hud_glow`;
     // docs/ghidra/functions/ps3-hdfury-eu/zone-battle-hud-effects.md): the law is
-    // written out in that module. Unlit, and held to `0..1` as the 8-bit picture the original draws each
-    // effect into holds it.
+    // written out in that module. Unlit. The original draws each effect into a picture of its own,
+    // halved and sRGB-encoded before the blend, and the HUD decodes that picture as it lays it down,
+    // so what a partly transparent pixel shows is `hud_picture`, not its colour times its alpha.
     if program_in(glow_program, 46u, 46u) {
         let gauge_s = 0.05 * glow_tint_offset.w * scene.time.x;
         let gauge_n0 = material_sample(
@@ -2770,25 +2781,24 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         let gauge_mask = material_sample(
             MATERIAL_LIGHTMAP,
             vec2<f32>(in.texcoord.x, in.texcoord.y - 0.32 * row_scale.x),
-        ).r;
+        ).rrr;
+        let gauge_a = srgb_decode(gauge_mask).r;
         return vec4<f32>(
-            clamp(vivid_light(glow_tint_offset.rgb, vec3<f32>(gauge_n)), vec3<f32>(0.0), vec3<f32>(1.0)),
-            gauge_mask * row_scale.w,
+            hud_picture(vivid_light(glow_tint_offset.rgb, vec3<f32>(gauge_n)), gauge_a),
+            gauge_a * gauge_a * row_scale.w,
         );
     }
     if program_in(glow_program, 47u, 47u) {
-        let ray_c = material_sample(
+        let ray_c = srgb_decode(material_sample(
             MATERIAL_ALBEDO,
             vec2<f32>(in.texcoord.x + row_scale.x * scene.time.x, in.texcoord.y),
-        ).rgb;
+        ).rgb);
         let ray_fade = material_sample(MATERIAL_ALBEDO, in.lightmap_texcoord.xy).a;
         let ray_brightness = glow_tint_offset.w;
         let ray_rgb = ray_brightness * vivid_light(ray_c, glow_tint_offset.rgb);
         let ray_alpha = ray_brightness * ray_c.r * abs(dot(to_eye, n)) * ray_fade;
-        return vec4<f32>(
-            clamp(ray_rgb, vec3<f32>(0.0), vec3<f32>(1.0)),
-            clamp(ray_alpha, 0.0, 1.0),
-        );
+        // The widget is laid down `ONE, ONE`, so the picture's own alpha is not read again.
+        return vec4<f32>(hud_picture(ray_rgb, ray_alpha), 1.0);
     }
     if !(rim_glow_on || rim_edge_on) {
         // **Only where the colour returned is still the generic combine's**, which is

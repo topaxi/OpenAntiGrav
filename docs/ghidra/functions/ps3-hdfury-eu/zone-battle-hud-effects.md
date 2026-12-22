@@ -19,8 +19,8 @@ Battle". Widgets and layout: [hd-hud.md](../../../formats/hd-hud.md#zone-battle)
 
 ## The material: `nitrogauge_new`
 
-Fragment block `#2` (`Ambient`; `scripts/ps3-microcode.py fp-file <file> 2`), read instruction
-by instruction, confidence **88**. `t` is `time`, `C` is `Colour` (`0x02ab9f07`), `f` is
+Fragment block `#5` (`scripts/ps3-microcode.py fp-file <file> 5`; "Which block is drawn" below),
+read instruction by instruction, confidence **88**. `t` is `time`, `C` is `Colour` (`0x02ab9f07`), `f` is
 `Flow_Speed` (`0xe09f52a1`), `p` is `0x0bccf172` (authored 1.0, name unread), `G` is unit 1
 (`nitro_gauge_glow`), `M` unit 0 (`nitro_gauge_mask`):
 
@@ -37,12 +37,20 @@ So the texture's grey is stretched by the colour's **headroom**: a channel at 0.
 noise by 25, one at 0.92 by 6.25. That is why BOOST's near-white `(0.92, 0.98, 0.98)` reads as
 cyan and ABSORB's `(0.92, 0.98, 0.94)` as green.
 
-Block `#5` is the same law with fog; the others light it. Which block the original picks was not
-watched; `#2` is the one whose colours the frames show (70 for the pick).
+`G` is read raw and `M` sRGB-decoded ("Which taps are decoded" below). Block `#5` then fogs and
+halves the colour; the alpha is not halved. Block `#2` is the same law without either.
+
+## Which block is drawn
+
+`FeModel_DrawAtOrigin_q` (`0x003be688`) sets the draw's permutation to `~crc32` of the string at
+`0x007b17d0`, `HalfBrightAmbientSunSpot0SVC0` (TOC slot `0x008b76f0`). `ModelRecord_Load_q`
+(`0x003eeb08`) compiles a vertex-class op (`0x12`) from each mesh's kind byte, and every panel mesh
+is kind 2, `RigidBody`. In both files that pair is vertex block `#106` with fragment block **`#5`**.
+Confidence **88**, static.
 
 ## The rays: the HUD's `lightbarrierframeglow`
 
-Block `#2`, confidence **85**. `T` is the one picture (`lightbarrier_glow_hud_new`), `uv0`/`uv1`
+Block `#5`, confidence **88**. `T` is the one picture (`lightbarrier_glow_hud_new`, sRGB-decoded), `uv0`/`uv1`
 the two halves of the vertex's `float4`:
 
 ```text
@@ -51,10 +59,71 @@ rgb = Brightness * (c < 0.5 ? 1 - (1 - C) / (2 c) : C / (2 (1 - c)))
 a   = Brightness * c.r * |N.V| * T(uv1).a                 blended SRC_ALPHA, ONE
 ```
 
+The colour is then fogged and halved, as the body's is. The fog is left out here: the models stand
+0.3 to 0.4 units from the camera, where the densest authored fog changes nothing (90).
+
 The Amphiseum's scenery ships another file of this name whose block `#2` declares the same
 parameters and picture. **Checked, applies, not wired**: this engine draws the law only on a model
 made of these two programs alone, which is every HUD effect file and no circuit. That chunk keeps
 its present draw until it is paired against the original on its own.
+
+### `N` and `V` are world-space, and the eye is the view's own
+
+Confidence **88**, static, two functions and the vertex block agreeing.
+
+- Vertex block `#106` turns the normal by `world` and takes `V = c[209] - world * position`.
+  `c[209]` is parameter `0x3466fc0e`, `eyePositionWorldSpace`.
+- For a kind-2 mesh the compiled ops bind parameter 3 (`world`) to that mesh's own matrix (op
+  `0x16`) and parameters 5 and 6 to the chunk's bias and scale (op `0x17`). **No op writes
+  parameter 4, the eye**, and `0x003e9ea0` only refreshes the matrices and runs the ops.
+- `FeModel_DrawAtOrigin_q` binds the eye once a draw, from the inverse translation of the view
+  (`0x003bec74`). A widget with no camera of its own replaces the projection alone, so the eye is the
+  camera's place: the origin (75, the view's matrix was not read live).
+
+That is the true view vector this engine already uses, the same eye for every panel. `|N.V|` is 0.6
+to 1 over the BOOST rays and 0.2 to 1 over the full bar's, so **it does not decide whether an
+outline shows**. An earlier reading took `N` and `V` in object space: it read vertex block `#2`,
+which this draw does not use.
+
+## The picture is encoded, blended, then decoded
+
+What decides the outline. Confidence **90**: three addresses, and the frames below.
+
+1. `FeModel_DrawAtOrigin_q` sets `SET_SHADER_PACKER` (`0x1fec`) to 1 (`0x003bee80`), so a program's
+   colour is sRGB-encoded **before** the blend unit multiplies it by its alpha.
+2. The widget's loader makes the picture's texture and sets its gamma nibble to 7
+   (`0x001bb33c`..`0x001bb34c`: `tex+0x28 = tex+0x28 & 0xff0fffff | 0x00700000`), as
+   [zone-vis-gamma.md](zone-vis-gamma.md) reads for `zoneTexVis`. So the HUD decodes what it lays down.
+
+```text
+picture.rgb = srgb_encode(clamp(rgb / 2, 0, 1)) * a
+screen      = srgb_decode(picture.rgb)                    about (rgb / 2) * a^2.4
+```
+
+An opaque pixel comes through as `rgb / 2`. A half-transparent one falls to a fifth, not to a half.
+At `Brightness` 1 the rays are therefore faint sparks, and towards the top of a full bar's pulse
+(`2 cos + 3`, so 1 to 5) the alpha saturates and they are a thick white rim. A spend freezes
+`Brightness`, so a BOOST from a part bar has sparks for its whole length and one from a full bar
+keeps the level the pulse stood at: film 28 and frame 09.
+
+**Which taps are decoded** (88). A material's sampler record carries a word at `+0x0c` that is
+`0x000ee000` or `0x000e0000`. Against the weapon units read live
+([hd-unlit-programs.md](../../../rendering/hd-unlit-programs.md)) the first is gamma nibble 7 (the Missile core
+and its ramp, the LeachBall and its ring, the Plasma head, the Bomb's fireball) and the second nibble 0
+(the Bomb's, the Missile's and the Plasma's shockwave rings), with no exception. Here the rays'
+picture and the gauge's mask carry the first, the gauge's glow the second.
+
+Rise over the background 3 to 5 px above the panel's top edge, 1920x1080, mean of the channels:
+
+| Moment | Quantile | Original | Before | Now |
+| --- | --- | ---: | ---: | ---: |
+| ABSORB, 30 ticks (frame 11) | median, p90, max | 10, 27, 50 | 136, 150, 159 | 11, 18, 22 |
+| BOOST, part bar, 35 ticks (film 28) | median, p90, max | 51, 85, 112 | 154, 174, 184 | 34, 53, 80 |
+
+The rays' pattern moves with the clock, so the maxima are of different sparks.
+
+**Not modelled:** where the hex's rim overlaps its body the picture adds the two before the decode,
+and this engine decodes each. The other panels' bodies and rays are widgets with a picture each.
 
 ## The widget
 
@@ -64,7 +133,8 @@ it over the HUD with `Prim_SetBlendMode(widget+0x254)` and the colour word at `+
 `BlendMode="add"` is mode 1, `ONE`, `ONE` (handler table `0x005e5e04`), so **an `add` widget's
 alpha does nothing**: the full bar, the hex and every ray ignore it. A widget with no `BlendMode`
 is mode 4, `SRC_ALPHA`, `ONE_MINUS_SRC_ALPHA`: the BOOST and ABSORB bodies, which therefore cover
-the label under them and fade by alpha. Confidence **85**; film 28 shows both.
+the label under them and fade by alpha. In the picture itself the bodies blend `SRC_ALPHA`,
+`ONE_MINUS_SRC_ALPHA` and the rays `SRC_ALPHA`, `ONE` (each material's `+0x14`, `+0x16`). Confidence **85**; film 28 shows both.
 
 ## What the HUD binds
 
@@ -163,11 +233,11 @@ Tests: `the_strip_eases_to_its_length`, `a_spend_slides_the_strip_and_drains_the
 Mean RGB in one box of 1920x1080 frames. The pattern flows with the clock, so the hue is what
 compares, not the level:
 
-| Effect, box | Original | Before | Now |
-| --- | --- | --- | --- |
-| BOOST, 90x60 at (380, 905) | 160 214 213 (frame 09) | 59 47 35 | 68 172 172 |
-| ABSORB, 100x70 at (1475, 885) | 35 138 46 (11), 43 98 46 (31) | 120 99 105 | 81 163 94 |
-| Full bar, 700x50 at (610, 910) | 238 236 236 (06) | 253 254 254 | 247 249 249 |
+| Effect, box | Original | No colour law | Colour law alone | Now |
+| --- | --- | --- | --- | --- |
+| BOOST, 90x60 at (380, 905) | 160 214 213 (frame 09) | 59 47 35 | 68 172 172 | 87 222 222 |
+| ABSORB, 100x70 at (1475, 885) | 35 138 46 (11), 43 98 46 (31) | 120 99 105 | 81 163 94 | 166 238 185 |
+| Full bar, 700x50 at (610, 910) | 238 236 236 (06) | 253 254 254 | 247 249 249 | 241 242 242 |
 
 The full bar's flatness had the **same** cause: without the colour law the added glow was even,
 so nothing of the pattern showed. The additive blend was right.
