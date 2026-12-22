@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [2048, omega]
-updated: 2026-11-26
-summary: "Detonator on 2048/Omega: EMP light and kill explosions, Omega end screen, hull scale, captures, a parity sweep of HD-only fixes"
+updated: 2026-12-22
+summary: "Detonator on 2048/Omega: EMP light, Omega end screen, hull scale, captures, a parity sweep of HD-only fixes"
 categories: [gameplay, rendering]
 ---
 
@@ -19,12 +19,6 @@ The main thread is `detonator-races-its-stages-without-mines-emp-or-auto-speed.m
   changes at most 84, against about 31,000 on HD. HD's cyan wash is an HD-only Zone path, and the originals pick up
   to 6 lights per drawable, so theirs is not hull-only. Which GCN/GXP shader adds it is unread
   (`docs/ghidra/functions/ps3-hdfury-eu/detonator-emp.md`).
-- **The mine explosions' shards (sonnet, 30 min, with the item below).** HD draws both mine effects with
-  their disc sprites since 2026-11-26; 2048 and Omega ship the same emitter trees and the shard atlas
-  (`Debris_DetonatorMines.gxt`/`.gnf`), but list no effect sprites
-  (`docs/ghidra/functions/ps3-hdfury-eu/detonator-mine.md`, "The shards, against the original").
-- **The EMP's mine and bomb kills show no explosion (sonnet, 1-2 h).** The wave clears them on both titles, but
-  no explosion effect plays. Map the explosion triggers from each title's own effect table.
 - **Omega's Detonator end screen (sonnet, half a day to a day).** Omega runs HD's path (`FUN_012943b0` with the
   same `%s_fury` key, init-0 CRC and five-entry compare; `FUN_0155bc90` is the same filler). But Omega's
   `endrace_entry` is `None`, because through HD's loader `EndRace Menu` draws no option blocks
@@ -52,7 +46,6 @@ The main thread is `detonator-races-its-stages-without-mines-emp-or-auto-speed.m
 ## Next Steps
 
 1. The EMP light read, opus: it is the most visible gap. A player fires the EMP and sees no light.
-2. The kill explosions, sonnet: a short wiring lane once each title's effect table is checked.
-3. The parity sweep, sonnet: cheap and catches several small gaps at once.
-4. Omega's end screen, then 2048's `Results` page.
-5. One Vita3K/shadPS4 capture lane for the bolt, spark, ring and hull scale.
+2. The parity sweep, sonnet: cheap and catches several small gaps at once.
+3. Omega's end screen, then 2048's `Results` page.
+4. One Vita3K/shadPS4 capture lane for the bolt, spark, blasts, ring and hull scale.
