@@ -2462,12 +2462,11 @@ Finishing places of each prototype as the one prototype in a field of seven
 | Auricom | 6.7 | 0 of 52 | 41 | 3 |
 | Piranha | 7.0 | 0 of 52 | 51 | 51 |
 
-**Piranha's does not finish because this driver does not turn on the airbrakes.** That craft barely turns on
-its stick (`Turning` `0.10`) and is flown on its airbrakes. Its `auto_airbrakes` and `auto_thrust`, and AG
-Systems' `auto_airbrakes`, are a person's only, in the original and here
+**Piranha's row is from before this driver turned on the airbrakes**; its current board is in
+"A craft that turns on its airbrakes". That craft's `auto_airbrakes` and `auto_thrust`, and AG Systems' `auto_airbrakes`, are a
+person's only, in the original and here
 ([prototype-abilities.md](../ghidra/functions/vita-2048-eu-v104/prototype-abilities.md),
-"`auto_airbrakes` and `auto_thrust`"), so no AI craft has them.
-Piranha's is not drawn as an opponent (`GridSplit::prototypes_not_drawn`).
+"`auto_airbrakes` and `auto_thrust`"), so no AI craft has them. All five, Piranha's included, are drawn as opponents.
 
 **Omega: checked, applies.** Its `Feisar2048\4` authors the same `<SpeedPad>`
 and the same engine expression, and both changes key on the craft's meter, not on
@@ -2518,6 +2517,93 @@ seconds, wall contact ticks, respawns), 2026-12-22:
 `cathedral` at RAPIER is about 1 s a lap slower, with few pads counted there.
 Planning alone, without the pad steering, leaves lap times as they were and
 moves the wall ticks; pads carry the lap time.
+
+## A craft that turns on its airbrakes
+
+`Piranha2048\4` authors `<Turning amount>` `0.10` against craft `1`'s `0.76`: 45 ticks of full stick turn
+it 2.3 degrees, a full airbrake 17.9
+([prototype-abilities.md](../ghidra/functions/vita-2048-eu-v104/prototype-abilities.md), "What it is worth on
+Piranha's prototype"). `oag_ai::AirbrakeHull` handles such a craft. It uses what a person's craft has: the
+two airbrakes as analog inputs, no assist, no extra grip, turn rate or speed.
+
+**Which craft** (read off each title's handling files, 2026-12-22): a craft whose `Turning.amount` is under
+`0.03` of its `Airbrake.turn`. Only `Piranha2048\4` qualifies, on 2048 and on Omega, at `0.011`. The next
+lowest race craft is `Piranha2048\1` at `0.084`. Read and above `0.1`: the HD-derived teams on 2048 and
+Omega with their `_c1` and `_n1` liveries, Omega's own HD-era roster, Pulse (PSP and PS2) and Pure with
+their packs mounted (every team each roster lists). HD's roster is above `0.084`, and each title's Zone
+handling is `0.14` or more. **The threshold is chosen, not measured**; any value in that gap selects the
+same craft. A person's Autopilot pickup flies this craft the same way.
+
+What changes for it, all **chosen, not measured**:
+
+- **Its yaw ceiling counts the airbrake**, the airbrake's yaw at 100 units/s on top of the stick's. The
+  corner model, the speed plan's share and the boost gate read that; the steering loop uses the yaw at the
+  speed the craft is doing.
+- **It holds the airbrake on the side it steers to**, as hard as it steers (the differential is the steering
+  command; the gates a stick-turned craft's differential passes are skipped).
+- **The rate loop is closed twice as hard.**
+- **Past 65 % of its turn it turns rather than brakes**: braking holds the other side on (at
+  `Tuning::brake_floor`) and takes away that much of the difference that turns it. The throttle stays off.
+- **It is never the field's reference hull**, whose line the stick-turned craft would follow.
+- **Running wide, it shifts back.** At full steering lock and more than 30 % of the corridor's room past
+  the line on the outside, it spends its sideshift toward the side it steers to, as often as
+  `ShipState::shift_lockout` allows. Outside the corridor (100 %) it also lifts the throttle.
+
+Every other craft is untouched: the state hashes of whole races of the other 19 2048 craft (single races at
+VENOM and Eliminators at RAPIER, ticks 2000 to 12000), and of one single race on Pulse, Pure, HD and Omega,
+are identical before and after (2026-12-22).
+
+**Why the last two rules are needed.** The airbrake's yaw grows with speed (`0.0083 v` rad/s here, plus
+`0.09` from the stick), so the tightest steady path is radius `v / (0.09 + 0.0083 v)`: about 80 at 20
+units/s, 95 at 40 and 112 at 150. Without the two rules, lone VENOM runs lose their shield in these places
+(2026-12-22):
+
+| Circuit, line samples | Entry speed | Plan target there | Tightest radius |
+| --- | --- | --- | --- |
+| `Sol_2` 1884 to 1994 | 132 | 342 | 94 |
+| `Sol_2` 2856 to 71 | 141 | 252 | 48 |
+| `Sol_2` 296 to 472 | 131 | 208 | 51 |
+| `Sol_2` 1381 to 1443 | 34 | 40 | 71 |
+| `Chenghou_Project` 1439 to 1486 | 52 | 67 | 59 |
+| `Chenghou_Project` 1998 to 2300 | 127 | none | 115 |
+| `cathedral` 1033 to 1100 | 130 | none | 213 |
+
+In the `Sol_2` and `Chenghou_Project` rows the craft runs wide into the outer wall, loses speed, then has
+less yaw and grinds along it. Where the plan does slow it (targets 40 and 67) it still hits. The `cathedral`
+episode is something else: the speed drops to zero on a stretch the hull can hold, not analysed. A speed cap
+made `Sol_2` worse and aiming further ahead was within noise. A person's craft has the sideshift and the lift.
+
+**Board** (`ai_2048_prototype_board`, the prototype in a field of seven, player slot off, 26 circuits,
+seeds 0 to 3, 300 s cap, 2026-12-22):
+
+| Craft, VENOM | Mean place of 7 | Wins | Unfinished | Mean ticks to finish |
+| --- | --- | --- | --- | --- |
+| `4`, seeds 0 and 1 | 2.9 | 27 of 52 | 0 of 52 | 9010 |
+| `4`, seeds 2 and 3 | 3.1 | 22 of 52 | 2 of 52 | 8765 |
+| `4` without the two rules, seeds 0 and 1 | 3.0 | 30 of 52 | 5 of 52 | 9216 |
+| `1`, same slot, seeds 0 and 1 | 5.6 | 1 of 52 | 0 of 52 | 10081 |
+
+The two unfinished runs are `Modesto_Heights` and `arena`, seed 2. FLASH and RAPIER on eight circuits
+(Talons Junction, altima, square, sol, subway, mall, park, bridge), 16 runs each: mean place 2.3 and 2.7,
+wins 12 and 10, one unfinished at each (`sol` seed 0, `subway` seed 0).
+
+**The sweeps the numbers come from.** The airbrake fold and feedback (VENOM, mean place / wins / unfinished
+of 52, without the two rules): plain mixer 4.5 / 16 / 6; feedback at 0.5, 2 and 3: 4.4 / 16 / 5,
+4.3 / 17 / 4, 4.1 / 15 / 6; turn-first at 0.65, 0.8 and 0.9 with feedback 1: 3.4 / 28 / 9, 3.5 / 25 / 8,
+3.6 / 25 / 10; feedback 2 with turn-first 0.65, 0.8, 0.99: 3.0 / 30 / 5, 3.2 / 26 / 6, 3.3 / 27 / 7. The
+shift threshold at 0.0, 0.3 and 0.6 gave lone wall ticks that did not separate. The lift threshold, with
+`square` at FLASH over six seeds (wins) and the three failing circuits at VENOM (unfinished of 6): at 0.3,
+2 wins and 1 of 6; at 0.6, 4 wins and 0; at 0.8, 5 and 0; at 1.0, 6 and 0; without the lift, 6 wins and
+4 of 6 unfinished (both `Chenghou_Project` and `Sol_2` seeds). A difference of one or two unfinished runs is noise: a race that changes anywhere
+changes everywhere after.
+
+**Chatter** (lone runs, `square` and `altima`, 2026-12-22, before the two rules): the airbrake difference
+changes side about once a second (`0.99` to `1.21`), against `0.03` to `0.12` for craft `1`, which steers on
+its stick. The hull's lean changes side as often as craft `1`'s (`0.4` a second), and brake on/off toggles
+are comparable (`1.3` to `1.6` against `0.5` to `1.7`).
+
+**Omega: ported.** The same file and driver. Lone runs (VENOM): `square` 58.3, 51.9 and 52.6 s laps with 123
+shield left, `altima` 68.0, 60.9 and 63.1 s with 133. Its draw stays off.
 
 ## What we build instead
 

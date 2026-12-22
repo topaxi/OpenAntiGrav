@@ -378,8 +378,7 @@ pub fn prototype_roster(
 
 /// In one race in [`PROTOTYPE_CHANCE`], turns one opponent's craft into its own team's
 /// prototype: an opponent slot the draw, not an event or a person, filled. Which race, which
-/// slot, and so which team's prototype, come from `seed`. Never a team the title rules out
-/// ([`oag_title::GridSplit::prototypes_not_drawn`]).
+/// slot, and so which team's prototype, come from `seed`.
 pub(super) fn field_prototype(
     race: &oag_title::RaceDefaults,
     slot_teams: &mut [String],
@@ -395,17 +394,12 @@ pub(super) fn field_prototype(
     else {
         return;
     };
-    let not_drawn = race
-        .guest_roster
-        .and_then(|guest| guest.grid_split)
-        .map_or(&[][..], |split| split.prototypes_not_drawn);
     let open: Vec<(usize, &'static str)> = slot_teams
         .iter()
         .enumerate()
         .skip(1 + seated)
         .filter(|&(slot, _)| authored.get(slot - 1).is_none_or(Option::is_none))
         .filter_map(|(slot, id)| roster.split_ignore_case(id).map(|(team, _)| (slot, team)))
-        .filter(|(_, team)| !not_drawn.iter().any(|own| own.eq_ignore_ascii_case(team)))
         .collect();
     let mut rng = oag_core::rng::Rng::new(seed ^ PROTOTYPE_STREAM);
     if open.is_empty() || rng.below(PROTOTYPE_CHANCE) != 0 {

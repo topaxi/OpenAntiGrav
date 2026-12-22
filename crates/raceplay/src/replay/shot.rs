@@ -78,7 +78,10 @@ pub fn resimulate(
                 .apply_event(event)
                 .with_context(|| format!("an event before tick {}", verifier.tick()))?;
         }
+        let was_finished = race.core.sim.finished();
         race.tick(&inputs);
+        race.adopt_recorded(replay, verifier.tick(), was_finished)
+            .with_context(|| format!("the state of tick {}", verifier.tick()))?;
         race.core.sim.drain_cues();
         if let Err(found) = verifier.after_tick(|| race.core.sim.state_hash()) {
             desync = Some(found);

@@ -263,6 +263,7 @@ fn drive_the_oval_as(
                 pilot,
                 field: &Field::EMPTY,
                 yaw_ceiling: None,
+                airbrakes: None,
                 plan: None,
             },
         );

@@ -31,6 +31,9 @@ pub enum ApplyError {
         /// The value.
         value: u32,
     },
+    /// A mixed race's recorded state is not one this race can take.
+    #[error("replay state: {0}")]
+    State(#[from] crate::server_state::StateError),
 }
 
 /// A weapon's stored index in a `give` event: [`Weapon::ALL`] in order, then one index per mod

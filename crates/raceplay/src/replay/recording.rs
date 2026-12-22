@@ -4,6 +4,7 @@ use oag_gameplay::PlayerInputs;
 use oag_replay::header::GhostInfo;
 use oag_replay::{GhostLap, Header, Pose, PoseRecorder, Recorder, Replay};
 
+use super::states::MOST_UNHEARD_TICKS;
 use crate::*;
 
 /// The recording and the ghost, both optional.
@@ -54,6 +55,13 @@ pub(super) struct Recording {
     poses: Vec<Pose>,
     /// The world tick `poses[0]` was taken at.
     base: u64,
+    /// A mixed room's client: how many ticks in a row ran apart from the server with no state.
+    unheard: u32,
+    /// The ticks the recording held when it last stood with the server.
+    with_server: u64,
+    /// Set once it ran apart too long ([`MOST_UNHEARD_TICKS`]): the file ends at
+    /// [`Self::with_server`] and records no more.
+    cut: bool,
     /// The player's lap and lap-start tick as of the last tick, to see an
     /// edge in.
     last_lap: u32,
@@ -111,6 +119,14 @@ impl Race {
         header.stopped_ms = 0;
         header.active_mods = self.replay.active_mods.clone();
         header.race_mods = self.replay.race_mods.clone();
+        header.seat = 0;
+        if header
+            .setup
+            .as_ref()
+            .is_some_and(|setup| setup.mixed_room.is_some())
+        {
+            header.seat = u8::try_from(self.core.player_slot()).unwrap_or(0);
+        }
         let recorder = Recorder::new(header, self.core.sim.state_hash());
         let standing = self.core.player_standing();
         let mut track = PoseRecorder::new(usize::from(self.core.sim.ship_count()));
@@ -120,6 +136,9 @@ impl Race {
             track,
             poses: vec![self.core.player_pose()],
             base: self.core.sim.world.tick,
+            unheard: 0,
+            with_server: 0,
+            cut: false,
             last_lap: standing.lap,
             last_start: standing.lap_start_tick,
             ghosts: !self.core.sim.is_modded(),
@@ -159,6 +178,17 @@ impl Race {
             .recording
             .as_ref()
             .map(|recording| recording.recorder.ticks())
+    }
+
+    /// Whether the recording ends short of the race, because this mixed room's client ran
+    /// apart from the server too long to call what followed the race
+    /// ([`Race::tick_adopting`]).
+    #[must_use]
+    pub fn recording_cut(&self) -> bool {
+        self.replay
+            .recording
+            .as_ref()
+            .is_some_and(|recording| recording.cut)
     }
 
     /// Whether this race is being recorded.
@@ -260,6 +290,9 @@ impl Race {
             .replay(recording.best.as_ref().map(|(_, lap)| lap.clone()));
         replay.pose_track = recording.track.track();
         replay.header.ghost = recording.best.as_ref().map(|(info, _)| *info);
+        if recording.cut {
+            replay.truncate(recording.with_server);
+        }
         Some(replay)
     }
 
@@ -348,6 +381,30 @@ impl RaceSim {
         (0..usize::from(self.ship_count()))
             .map(|slot| self.craft_pose(slot))
             .collect()
+    }
+}
+
+impl ReplayState {
+    /// What the tick just recorded took from the server, and whether this copy had run apart
+    /// from it ([`Race::tick_adopting`]).
+    pub(super) fn note_state(&mut self, record: Option<&[u8]>, apart: bool) {
+        let Some(recording) = self.recording.as_mut() else {
+            return;
+        };
+        if recording.cut {
+            return;
+        }
+        match record {
+            Some(record) => recording.recorder.record_state(record),
+            None if apart => {
+                recording.unheard += 1;
+                recording.cut = recording.unheard > MOST_UNHEARD_TICKS;
+                return;
+            }
+            None => {}
+        }
+        recording.unheard = 0;
+        recording.with_server = recording.recorder.ticks();
     }
 }
 
@@ -475,7 +532,7 @@ impl Stage<'_> {
     /// Everything the recording and the ghost do after a tick has run: the
     /// last thing [`Race::tick`] calls.
     pub(crate) fn record_tick(&mut self, core: &SimRace, inputs: &PlayerInputs) {
-        let Some(recording) = self.replay.recording.as_mut() else {
+        let Some(recording) = self.replay.recording.as_mut().filter(|one| !one.cut) else {
             return;
         };
         let sim = &core.sim;

@@ -16,6 +16,7 @@ fn context<'a>(line: &'a Line, tuning: &'a Tuning) -> Context<'a> {
         pilot: &Pilot::BALANCED,
         field: &Field::EMPTY,
         yaw_ceiling: None,
+        airbrakes: None,
         plan: None,
     }
 }

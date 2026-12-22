@@ -95,9 +95,6 @@ pub struct GridSplit {
     /// opponent where this project's driver flies (`Options::ai_prototypes`); `None` for a
     /// roster with none.
     pub prototype_craft: Option<&'static str>,
-    /// The teams of this roster whose prototype is never drawn: this project's driver cannot
-    /// get it round a circuit.
-    pub prototypes_not_drawn: &'static [&'static str],
     /// Where the claim that the grid splits came from.
     pub origin: crate::effects::Origin,
 }

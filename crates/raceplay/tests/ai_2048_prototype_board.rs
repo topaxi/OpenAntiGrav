@@ -196,6 +196,10 @@ fn prototype_places() {
             continue;
         }
         for (p, proto) in PROTOTYPES.iter().enumerate() {
+            // `OAG_PROTO=Piranha2048` flies one team's alone.
+            if std::env::var("OAG_PROTO").is_ok_and(|only| !proto.starts_with(&only)) {
+                continue;
+            }
             let proto = proto.replace(r"\4", &format!(r"\{suffix}"));
             for seed in 0..seeds {
                 row += 1;
@@ -207,7 +211,9 @@ fn prototype_places() {
                 let at = (seed as usize + p) % 7;
                 let mut teams = vec![None; 7];
                 teams[at] = Some(proto.clone());
-                let Some(mut race) = start(entry, "VENOM", seed, teams) else {
+                let class =
+                    std::env::var("OAG_PLACE_CLASS").unwrap_or_else(|_| "VENOM".to_string());
+                let Some(mut race) = start(entry, &class, seed, teams) else {
                     continue;
                 };
                 race.core.sim.world.ships[0].active = false;
@@ -222,9 +228,10 @@ fn prototype_places() {
                 }
                 let place = race.core.places()[slot];
                 println!(
-                    "PLACE\t{id}\t{proto}\tseed={seed}\tplace={place}\tticks={ticks}\tlap={}\trespawns={}",
+                    "PLACE\t{id}\t{proto}\tseed={seed}\tplace={place}\tticks={ticks}\tlap={}\trespawns={}\tshield={:.0}",
                     race.core.sim.world.ships[slot].standing.lap,
-                    race.core.sim.respawns_of(slot)
+                    race.core.sim.respawns_of(slot),
+                    race.core.sim.world.ships[slot].physics.shield
                 );
             }
         }

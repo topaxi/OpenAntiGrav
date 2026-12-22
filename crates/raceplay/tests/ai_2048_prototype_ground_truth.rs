@@ -2,6 +2,8 @@
 //! its corners at the engine power its pad count gives, and steers for speed pads
 //! (`docs/gameplay/ai.md`, "A craft with a pad meter").
 //!
+//! And its flying Piranha's prototype on the airbrakes ("A craft that turns on its airbrakes").
+//!
 //! ```sh
 //! OAG_REQUIRE_GAME_DATA=1 cargo nextest run -p oag-raceplay --run-ignored all \
 //!     -E 'test(ai_2048_prototype_ground_truth::)'
@@ -12,9 +14,14 @@ use oag_raceplay as race;
 
 const LONE: usize = 1;
 
-/// Runs the craft until it starts lap `upto`, and answers its lap times in ticks and its wall
-/// contact ticks.
+/// Runs the Feisar prototype until it starts lap `upto`, and answers its lap times in ticks and
+/// its wall contact ticks.
 fn lone(class: &str, upto: u32) -> Option<(Vec<u64>, u32)> {
+    fly(r"Feisar2048\4", "Talons_Junction", class, upto).map(|(laps, wall, _)| (laps, wall))
+}
+
+/// [`lone`] for any craft, also answering whether it is still racing at the end.
+fn fly(craft: &str, circuit: &str, class: &str, upto: u32) -> Option<(Vec<u64>, u32, bool)> {
     let source = oag_testdata::exact("data/extracted/vita/PCSF00007")?;
     let mut archives = oag_assets::Archives::open(&source.display().to_string(), oag_2048::TITLE)
         .expect("the 2048 package opens");
@@ -27,15 +34,15 @@ fn lone(class: &str, upto: u32) -> Option<(Vec<u64>, u32)> {
     );
     let track = race::catalogue::all_tracks(&documents)
         .into_iter()
-        .find(|track| !track.reversed && track.id == "Talons_Junction")
-        .expect("Talons Junction");
+        .find(|track| !track.reversed && track.id == circuit)
+        .expect("the circuit");
     let loaded = race::load(&race::Options {
         source: source.display().to_string(),
         class: class.to_string(),
         mode: oag_race::Mode::SingleRace,
         track: Some(track.entry_name()),
         team: Some(r"Feisar2048\3".to_string()),
-        grid_teams: vec![Some(r"Feisar2048\4".to_string())],
+        grid_teams: vec![Some(craft.to_string())],
         seed: Some(1),
         ..race::Options::default()
     })
@@ -59,7 +66,9 @@ fn lone(class: &str, upto: u32) -> Option<(Vec<u64>, u32)> {
             }
         }
     }
-    Some((laps, race.core.sim.wall_contact_ticks_of(LONE)))
+    let racing =
+        race.core.sim.world.ships[LONE].physics.craft_state == oag_physics::CraftState::Racing;
+    Some((laps, race.core.sim.wall_contact_ticks_of(LONE), racing))
 }
 
 /// Without the pads it seeks, the craft's second lap at VENOM takes about 51 s.
@@ -82,4 +91,32 @@ fn a_metered_craft_brakes_for_the_engine_it_has() {
     };
     assert!(laps.len() >= 3, "{laps:?}");
     assert!(wall < 120, "{wall} wall ticks");
+}
+
+/// Piranha's prototype turns 2.3 degrees in 45 ticks on its stick. On its airbrakes our driver
+/// takes it round Talons Junction at craft `1`'s pace; without them it never completes a lap.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn a_prototype_the_stick_cannot_turn_gets_round_on_its_airbrakes() {
+    let Some((laps, _, racing)) = fly(r"Piranha2048\4", "Talons_Junction", "VENOM", 3) else {
+        return;
+    };
+    assert!(racing, "destroyed after {laps:?}");
+    assert!(
+        laps.len() >= 2 && laps.iter().all(|&t| t < 50 * 60),
+        "{laps:?}"
+    );
+}
+
+/// `Sol 2`'s corners are tighter than the airbrakes' yaw holds: the craft gets its three laps
+/// only by lifting and shifting back when it runs wide, and is destroyed on the second otherwise.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn a_prototype_on_its_airbrakes_shifts_off_the_walls_it_runs_wide_at() {
+    let Some((laps, wall, racing)) = fly(r"Piranha2048\4", "Sol_2", "VENOM", 4) else {
+        return;
+    };
+    assert!(racing, "destroyed after {laps:?}");
+    assert!(laps.len() >= 3, "{laps:?}");
+    assert!(wall < 1000, "{wall} wall ticks");
 }

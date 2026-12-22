@@ -392,9 +392,8 @@ impl NetPlay {
         &self.welcome.params
     }
 
-    /// Whether another title of the family is in this race: it cannot be recorded, since this
-    /// machine's copy re-runs its inputs to another race
-    /// (`docs/architecture/adr/0130-a-mixed-room-sends-the-servers-state.md`).
+    /// Whether another title of the family is in this race: its client takes the server's
+    /// state each tick (`docs/architecture/adr/0130-a-mixed-room-sends-the-servers-state.md`).
     #[must_use]
     pub fn mixed(&self) -> bool {
         oag_net::race::mixed(self.params())
@@ -585,8 +584,12 @@ impl NetPlay {
         self.log_second(race);
         if self.over().is_some() && !self.board_printed.replace(true) {
             print_board(race);
-            self.fingerprint
-                .set(race.recorded().map(|run| run.fingerprint()));
+            // A mixed room's hashes are of this copy, so no other machine's compare to them.
+            self.fingerprint.set(
+                race.recorded()
+                    .filter(|_| !self.mixed())
+                    .map(|run| run.fingerprint()),
+            );
             if let Some(fingerprint) = self.fingerprint.get() {
                 log::debug!("net: this client's recording of the race is {fingerprint:#018x}");
             }

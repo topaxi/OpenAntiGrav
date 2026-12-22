@@ -16,6 +16,7 @@ fn decide<R>(tuning: &Tuning, decision: impl FnOnce(&Driver, &Context<'_>) -> R)
         pilot: &pilot,
         field: &field,
         yaw_ceiling: None,
+        airbrakes: None,
         plan: None,
     };
     decision(&Driver::seeded(3), &context)
@@ -106,6 +107,7 @@ fn fires_round_a_bend(flight: Flight) -> bool {
         pilot: &pilot,
         field: &field,
         yaw_ceiling: None,
+        airbrakes: None,
         plan: None,
     };
     let state = craft(Vec3::ZERO, 100.0);

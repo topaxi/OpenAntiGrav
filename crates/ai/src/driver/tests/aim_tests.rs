@@ -51,6 +51,7 @@ fn pulled_with(offset: f32, field: &Field, tuning: &Tuning) -> f32 {
         pilot: &pilot,
         field,
         yaw_ceiling: None,
+        airbrakes: None,
         plan: None,
         pack_lead: None,
     };
@@ -140,6 +141,7 @@ fn an_armed_driver_steers_toward_the_rival_it_would_shoot() {
                     pilot: &pilot,
                     field,
                     yaw_ceiling: None,
+                    airbrakes: None,
                     plan: None,
                     pack_lead: None,
                 },
@@ -180,6 +182,7 @@ fn holds_with(field: &Field, tuning: &Tuning) -> bool {
         pilot: &pilot,
         field,
         yaw_ceiling: None,
+        airbrakes: None,
         plan: None,
         pack_lead: None,
     };

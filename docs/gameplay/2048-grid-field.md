@@ -173,8 +173,8 @@ A Racebox race flown by this project's driver with AI PROTOTYPES on may turn
 from the roster seed on a stream of its own, so the rest of the grid is what the
 same seed deals with the row off. Never the player's slot, a seated person's, an
 event's authored one, or a pick from the HD-derived roster; only in Single Race
-and Eliminator, and never Piranha's, which this project's driver cannot get round
-a circuit (`GridSplit::prototypes_not_drawn`, [AI](ai.md#a-craft-with-a-pad-meter)).
+and Eliminator. Piranha's is drawn like the other four: this project's driver
+flies it on its airbrakes ([AI](ai.md#a-craft-that-turns-on-its-airbrakes)).
 A replay records that the race allowed it. **Ours, and the
 chance is chosen, not measured** (decision 2026-12-22).
 

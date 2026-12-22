@@ -1,7 +1,7 @@
 //! Wipeout HD/Fury and a 2048 with both packs in one race, each from its own disc
 //! (`docs/architecture/adr/0130-a-mixed-room-sends-the-servers-state.md`): admitted through a
 //! LAN host's lobby, raced over a lossy 100 ms link to the finish, every craft where the server
-//! has it. And the joins that stay refused.
+//! has it, then each client's replay of it played back. And the joins that stay refused.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -161,6 +161,7 @@ fn both_race_to_the_finish(from: usize, mode: &str) {
             .expect("a client loads")
             .0
     });
+    let room = params.clone();
     let mut host = Host::new(race, params);
     for (name, link) in lobby.take() {
         host.seat(link, name).expect("seated");
@@ -175,9 +176,14 @@ fn both_race_to_the_finish(from: usize, mode: &str) {
         .collect();
     let pace = Pace::Virtual(clock.clone(), std::time::Duration::from_micros(16_667));
     ready_all(&mut host, &mut clients, &pace);
+    // What the menus arm, with a hash stored for every tick instead of one a second.
+    for ((_, race, _), at) in clients.iter_mut().zip([from, 1 - from]) {
+        race.start_recording(crate::crossplay_replay::header(sources[at].0, &room));
+    }
     host.start(0);
     let mut totals = [Stats::default(); 2];
     let mut bytes = 0;
+    let mut states = BTreeMap::new();
     while !host.finished() {
         assert!(
             host.tick_number() < 36_000,
@@ -187,7 +193,9 @@ fn both_race_to_the_finish(from: usize, mode: &str) {
         host.tick();
         let sim = &host.race().core.sim;
         server.borrow_mut().insert(sim.world.tick, places(sim));
-        bytes += sim.server_state().len();
+        let state = sim.server_state();
+        bytes += state.len();
+        states.insert(sim.world.tick, state);
         for ((client, race, pilot), total) in clients.iter_mut().zip(&mut totals) {
             let own = pilot(client, race);
             client.step(race, &own);
@@ -259,6 +267,14 @@ fn both_race_to_the_finish(from: usize, mode: &str) {
         let own = oag_net::race::final_board(race, &host.seat_names());
         assert_eq!(order(&own), order(&board), "client {n}: finishing order");
         assert_eq!(client.final_board(), Some(&board), "client {n}");
+        crate::crossplay_replay::plays_back(&crate::crossplay_replay::Recorded {
+            replay: race.recorded().expect("the client records"),
+            source: &sources[[from, 1 - from][n]].1,
+            live: race,
+            server: host.race(),
+            states: &states,
+            hosts_title: n == 0,
+        });
     }
 }
 

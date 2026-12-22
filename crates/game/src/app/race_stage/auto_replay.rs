@@ -99,6 +99,8 @@ impl RaceStage {
             .race
             .core
             .results()
+            // A recording cut short of the race claims no finish.
+            .filter(|_| !self.race.recording_cut())
             .and_then(|board| race_board_player(board, self.race.core.player_slot()))
             .map(|(place, finish_ticks)| Finish {
                 place,

@@ -69,6 +69,12 @@ impl Replay {
             hasher.write_u8(event.kind);
             hasher.write_u32(event.value);
         }
+        for tick in 0..ticks {
+            if let Some(record) = self.states.get(tick) {
+                hasher.write_u64(tick);
+                hasher.write(record);
+            }
+        }
         hasher.finish()
     }
 

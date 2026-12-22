@@ -27,7 +27,9 @@ A Single Race and an Eliminator work from both sides, on a LAN and through a lob
   table from `hdships`. A mode is offered by adding its name to `oag_hd::cross_play::MODES`, with a
   ground truth.
 - **Race mods** are refused in a mixed room.
-- **A mixed race leaves no replay**, because the inputs re-run on one copy are another race.
+- **Replays** of a mixed race play on the recorder's own title
+  ([ADR-0131](../../docs/architecture/adr/0131-a-mixed-races-replay-carries-the-servers-states.md)).
+  Not carried: name tags, and the sound or effect of an event this copy's one tick did not raise.
 - **2048 in single-player** still reads `WeaponStats_Race_2048.xml` and `_Elimination_2048.xml` for HD-lineage
   races, where the original indexes the unsuffixed pair.
 - **2048 in a debug build overflows the load thread's stack in the first campaign event** (`race-load`,

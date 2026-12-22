@@ -16,6 +16,7 @@ chunk*: [u8; 4] tag, u32 length, payload      (all integers little-endian)
   INPT  one per recorded slot: u8 slot, then the input codec's stream
   HASH  u64 initial hash, varint count, count x u64
   EVNT  optional: varint count, then per event: varint tick, u8 seat, u8 kind, varint value
+  STAT  optional: a mixed race's server states (see "A mixed race's replay")
   GHST  optional: the ghost lap's pose track (one craft, 28 bytes a tick)
   POSE  optional: every craft on the grid, as refined keys (below)
   END_  u64: FNV-1a over every byte before this chunk
@@ -396,10 +397,29 @@ comparable:
 Proved by `net_ground_truth::a_predicting_clients_recording_is_the_confirmed_run_and_re_drives`
 (Pulse; corrections happen, the viewer's own rebuild reaches the recorded tick-zero hash, a full-tick
 re-drive of the confirmed inputs draws the pose track the client kept, the two clients' fingerprints
-are equal) and `fingerprint::tests`. Not yet recorded: a seat's retirement (`oag_net::race::retire`)
-is not an `EVNT` entry, so a recording that spans one does not re-drive past it. **Checked against
-the other titles**: the room, the fingerprint and the recording are title-agnostic code; only Pulse
-is exercised.
+are equal) and `fingerprint::tests`. A seat's retirement and return are `EVNT` entries
+(`Kind::Presence`). **Checked against the other titles**: the room, the fingerprint and the
+recording are title-agnostic code; only Pulse is exercised.
+
+## A mixed race's replay
+
+In a room two titles share, a client's inputs re-run on its own copy are another race, so its file
+also holds `STAT`
+([ADR-0131](../architecture/adr/0131-a-mixed-races-replay-carries-the-servers-states.md)):
+
+```text
+raw deflate of:
+  varint count
+  count x: varint gap (ticks skipped since the last record, the first from tick 0), varint length
+  the records' bytes, concatenated
+```
+
+A record belongs to a tick index of the input streams. It is the server's `server_state` after that
+tick XORed, byte for byte, with the reader's own after running it (the reader's state taken as zeros
+past its end). A reader applies it with `adopt_server_state` after the tick. A file from the server's
+own copy has no `STAT` and is an ordinary replay. `HEAD` adds `seat`, `[setup] mixed_room` and
+`[[setup.mixed_seats]]` (team and livery per seat, the host first), only for such a race. Bounds:
+320 MiB inflated, 64 KiB a record, no record at or past the recorded ticks.
 
 ## Checked against the other title of the pair
 

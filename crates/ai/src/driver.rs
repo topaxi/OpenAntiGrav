@@ -15,7 +15,7 @@
 
 use oag_core::Rng;
 use oag_core::math::Vec3;
-use oag_physics::{ShipControls, ShipState};
+use oag_physics::{ShipControls, ShipState, Sideshift};
 
 use crate::field::Field;
 use crate::line::{Aim, Line};
@@ -50,6 +50,10 @@ pub struct Context<'a> {
     /// [`hull_yaw_ceiling`](pace::hull_yaw_ceiling) and [`pace::corner_target`].
     /// `None` is for a caller with no craft to hand (a synthetic test, a probe).
     pub yaw_ceiling: Option<f32>,
+    /// Set for a hull that is flown on its airbrakes ([`AirbrakeHull::of`]),
+    /// which then steers with them; `None` for every other craft, and for a
+    /// caller with no craft to hand.
+    pub airbrakes: Option<AirbrakeHull>,
     /// The speed plan for this line and craft, when the race built one (see
     /// [`crate::plan`]). `None` keeps the corner model (`pace::corner_target`).
     pub plan: Option<&'a crate::SpeedPlan>,
@@ -72,6 +76,7 @@ impl<'a> Context<'a> {
             pilot: &Pilot::BALANCED,
             field: &Field::EMPTY,
             yaw_ceiling: None,
+            airbrakes: None,
             plan: None,
             air_trim: 0.0,
             pack_lead: None,
@@ -504,21 +509,37 @@ impl Driver {
         } else {
             pack::eased_thrust(thrust, line, index, tuning.pack_band, ctx.pack_lead)
         };
+        // A hull flown on its airbrakes shifts back when it runs wide of a corner,
+        // and lifts once outside the corridor ([`airbrake_turning::Wide`]).
+        let wide = ctx
+            .airbrakes
+            .and_then(|_| airbrake_turning::Wide::of(state, line, index, steer.command));
+        let thrust = if wide.is_some_and(|wide| wide.lift) {
+            0.0
+        } else {
+            thrust
+        };
         // Both timers are seconds still running, so "recovering" lasts while
         // either does: the window the differential buys nothing in (see `trail`).
         let recovering = state.slowdown_timer > 0.0 || state.stun_timer > 0.0;
-        let differential = trail(
-            &steer,
-            curvature,
-            f32::from_bits(self.peak_curvature),
-            recovering,
-            tuning,
-            &personality,
-        );
-        let (airbrake_left, airbrake_right) = if followed.is_some() {
-            crate::plan::airbrakes(brake, differential)
-        } else {
-            airbrakes(brake, differential, tuning.brake_floor)
+        // A hull flown on its airbrakes holds the side it steers to as hard as
+        // it steers; every other hull spends a differential only where the
+        // stick has run out ([`trail`]).
+        let differential = match ctx.airbrakes {
+            Some(_) => steer.command,
+            None => trail(
+                &steer,
+                curvature,
+                f32::from_bits(self.peak_curvature),
+                recovering,
+                tuning,
+                &personality,
+            ),
+        };
+        let (airbrake_left, airbrake_right) = match ctx.airbrakes {
+            Some(_) => fold_airbrakes(ctx.airbrakes, brake, differential, tuning),
+            None if followed.is_some() => crate::plan::airbrakes(brake, differential),
+            None => airbrakes(brake, differential, tuning.brake_floor),
         };
 
         ShipControls {
@@ -534,7 +555,10 @@ impl Driver {
             thrust,
             airbrake_left,
             airbrake_right,
-            sideshift: self.ram(state, ctx, &personality),
+            sideshift: match (self.ram(state, ctx, &personality), wide) {
+                (Sideshift::None, Some(wide)) => wide.shift(state),
+                (ram, _) => ram,
+            },
             roll_request: self.wants_to_roll(state, &personality),
             // Every tick: it also gates the gesture, which this driver's own
             // steering can complete by accident. See
@@ -701,12 +725,22 @@ impl Driver {
         let actual = -body.angular_velocity.dot(body.up());
 
         let rate_error = wanted - actual;
-        let feed = ctx
-            .yaw_ceiling
+        // An airbrake's yaw grows with speed, so a hull that turns on them is
+        // fed forward through what it has at the speed it is at.
+        let ceiling = ctx
+            .airbrakes
+            .map(|hull| hull.yaw_at(speed))
+            .or(ctx.yaw_ceiling);
+        let feed = ceiling
             .filter(|&ceiling| ceiling > 0.0 && held_with_grip)
             .map_or(0.0, |ceiling| wanted / ceiling);
+        let gain = if ctx.airbrakes.is_some() {
+            tuning.rate_gain * airbrake_turning::FEEDBACK
+        } else {
+            tuning.rate_gain
+        };
         Steer {
-            command: (feed + tuning.rate_gain * rate_error).clamp(-1.0, 1.0),
+            command: (feed + gain * rate_error).clamp(-1.0, 1.0),
             rate_error,
         }
     }
@@ -1087,6 +1121,9 @@ impl Steer {
 }
 
 mod aim;
+mod airbrake_turning;
+pub use airbrake_turning::AirbrakeHull;
+pub(crate) use airbrake_turning::fold as fold_airbrakes;
 mod avoidance;
 mod contact_lane;
 pub use contact_lane::ContactLane;
