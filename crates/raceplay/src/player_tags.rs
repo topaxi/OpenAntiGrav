@@ -53,6 +53,8 @@ impl Race {
     /// The tags `viewer`'s view draws this frame, projected through that view's camera at the
     /// craft's drawn pose and into the grid its reticle uses.
     ///
+    /// In stereo 3D each eye's tag sits at its craft's depth ([`RaceView::hud_point`]).
+    ///
     /// Empty with the option off, in a race of fewer than two people, for a craft behind the
     /// camera, and for a craft whose track section the view's section row does not hold
     /// ([`RaceView::tag_gate`]). The anchor is raised along the world's Y, as the original adds the
@@ -83,7 +85,9 @@ impl Race {
                 let projected = self.view.project_for_sight(&self.core, anchor, screen)?;
                 let alpha = alpha(fade, projected.distance, true);
                 (alpha > 0.0).then(|| PlayerTag {
-                    screen: projected.screen,
+                    screen: self
+                        .view
+                        .hud_point(&self.core, anchor, screen, projected.screen),
                     alpha,
                     name: self.core.tag_name(target),
                 })

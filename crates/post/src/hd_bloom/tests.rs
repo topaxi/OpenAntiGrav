@@ -1041,3 +1041,81 @@ fn the_8bit_scene_resolves_as_the_float_one() {
         SCENE_FORMAT
     );
 }
+
+/// A right eye's lane dropped is taken again from the window's, at the luma the window has
+/// adapted to since.
+#[test]
+fn a_forgotten_right_eye_copies_the_window_again() {
+    let instance = wgpu::Instance::default();
+    let adapters = oag_gpu::test_adapter::ordered(&instance);
+    let Some(adapter) = adapters.first() else {
+        eprintln!("no GPU adapter: skipping");
+        return;
+    };
+    let (device, queue) = pollster::block_on(adapter.request_device(&Default::default()))
+        .expect("a device with no extra features");
+    let format = wgpu::TextureFormat::Rgba8Unorm;
+    let size = (64u32, 64u32);
+    let chain =
+        Chain::new(&device, format, size, params(), Glow::Suppressed).expect("the pipelines build");
+    chain.prepare_right_eye(&device, &queue);
+    let right = |chain: &Chain| {
+        let lane = chain.right_eye.borrow();
+        lane.as_ref()
+            .expect("a right eye")
+            .read_adapted(&device, &queue)
+    };
+    let before = right(&chain);
+    // A white scene, which the window alone adapts to.
+    let white: Vec<u8> =
+        std::iter::repeat_n(0x3c00u16.to_le_bytes(), (size.0 * size.1 * 4) as usize)
+            .flatten()
+            .collect();
+    queue.write_texture(
+        chain.scene_texture().as_image_copy(),
+        &white,
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(size.0 * 8),
+            rows_per_image: Some(size.1),
+        },
+        chain.scene_texture().size(),
+    );
+    let output = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("hd bloom right eye test output"),
+        size: chain.scene_texture().size(),
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+        view_formats: &[],
+        texture_binding_view_dimension: None,
+    });
+    for _ in 0..4 {
+        let mut encoder = device.create_command_encoder(&Default::default());
+        chain.run(
+            &queue,
+            &mut encoder,
+            &output.create_view(&Default::default()),
+            (0.0, 0.0),
+            size,
+            None,
+        );
+        queue.submit(Some(encoder.finish()));
+    }
+    let window = chain.adapted(&device, &queue);
+    assert!(
+        window > before + 0.1,
+        "the window adapted: {before} to {window}"
+    );
+    assert_eq!(right(&chain), before, "the right eye's stayed");
+
+    chain.forget_right_eye();
+    chain.prepare_right_eye(&device, &queue);
+    assert!(
+        (right(&chain) - window).abs() < 0.01,
+        "the right eye starts at {}, the window stands at {window}",
+        right(&chain)
+    );
+}

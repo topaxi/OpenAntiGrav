@@ -319,6 +319,10 @@ pub const LOOKS: &Looks = &Looks {
             b: 0.5625,
         },
         backdrop: None,
+        // `b` is HD's front-end backdrop's; `a` puts zero parallax at 0.32 of the craft's
+        // authored distance, as the race pair does (`docs/rendering/stereo.md`, "The
+        // ship-select craft").
+        craft: Some(oag_title::EyeBase { a: 0.0668, b: 0.2 }),
         origin: Origin::Chosen,
     }),
 };

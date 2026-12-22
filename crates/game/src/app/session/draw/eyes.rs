@@ -128,7 +128,8 @@ impl Session {
         (f64::from(x), f64::from(y))
     }
 
-    /// Tells the race's HUD and glow and the menu backdrop which eye they are drawn for.
+    /// Tells the race's HUD and glow, the menu backdrop and the ship-select craft which eye
+    /// they are drawn for.
     pub(super) fn set_ui_eye(&mut self, side: Option<Side>) {
         let eye_of = |pair| side.map(|side| Eye { side, pair });
         let backdrop = self.backdrop_pair().and_then(eye_of);
@@ -137,7 +138,7 @@ impl Session {
                 .stereo
                 .eyes()
                 .and_then(|eyes| eye_of(eyes.stereo.pair));
-            stage.race.view_state().set_sight_eye(eye);
+            stage.race.view_state().set_hud_eye(eye);
             if let Some(scene) = &stage.scene {
                 scene.set_glow_eye(side);
             }
@@ -147,9 +148,16 @@ impl Session {
                 .stereo
                 .eyes()
                 .and_then(|eyes| eye_of(eyes.stereo.pair));
-            parked.race.view_state().set_sight_eye(eye);
+            parked.race.view_state().set_hud_eye(eye);
             if let Some(scene) = &parked.scene {
                 scene.set_glow_eye(side);
+            }
+        }
+        let craft = self.craft_pair().and_then(eye_of);
+        if let Some(open) = self.stack.pickers_mut() {
+            open.picker.set_stereo_eye(craft);
+            if let Some(partner) = open.partner.as_deref_mut() {
+                partner.set_stereo_eye(craft);
             }
         }
         if let Some((stage, _)) = self.stack.menus_and_screen_mut() {
@@ -157,6 +165,13 @@ impl Session {
             if let Some(styled) = &mut stage.styled {
                 styled.set_eye(backdrop);
             }
+        }
+    }
+
+    /// A frame drawn mono: what only the right eye remembers is dropped.
+    pub(super) fn forget_eye_history(&mut self) {
+        if let Some((stage, _)) = self.stack.menus_and_screen_mut() {
+            stage.renderer.forget_stereo_history();
         }
     }
 
@@ -169,8 +184,17 @@ impl Session {
         Some(oag_raceplay::stereo::pair(law.backdrop?, config.strength))
     }
 
+    /// The eye pair the ship-select craft is offset by, when stereo is asked for, the title
+    /// authors one and the screen on top draws a craft.
+    fn craft_pair(&self) -> Option<oag_raceplay::stereo::EyePair> {
+        let config = self.stereo_config()?;
+        let law = self.shell.as_ref()?.title.looks.stereo?;
+        self.stack.pickers()?.picker.draws_craft().then_some(())?;
+        Some(oag_raceplay::stereo::pair(law.craft?, config.strength))
+    }
+
     /// The right eye's target when this frame shows a stereo race, running or parked under the
-    /// menus, or menus with a backdrop at depth. `None` draws mono, and a target that would not
+    /// menus, or menus with a backdrop or a craft at depth. `None` draws mono, and a target that would not
     /// build draws mono with a warning.
     pub(super) fn right_eye(&mut self) -> Option<wgpu::TextureView> {
         let config = self.stereo_config();
@@ -180,7 +204,8 @@ impl Session {
                     .paused_race_mut()
                     .is_some_and(|parked| parked.set_stereo(config))
             } else {
-                !self.windowed_race() && self.backdrop_pair().is_some()
+                !self.windowed_race()
+                    && (self.backdrop_pair().is_some() || self.craft_pair().is_some())
             }
         } else {
             match self.stack.top_mut() {

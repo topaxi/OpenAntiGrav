@@ -315,3 +315,58 @@ fn a_scene_layer_is_exposed_under_the_block_a_model_screen_loads() {
         "with no model block the card left the chain at {got}, the backdrop's block gives {under_track:.1}"
     );
 }
+
+/// Frames drawn mono between two spells of 3D leave the right eye nothing of its own: it
+/// starts again from the left eye's trail, not from where 3D last left it.
+#[test]
+fn the_right_eye_starts_from_the_left_after_frames_drawn_mono() {
+    use oag_raceplay::stereo::Side;
+
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        return;
+    };
+    let Ok((device, queue)) = pollster::block_on(adapter.request_device(&Default::default()))
+    else {
+        return;
+    };
+    let mut fury = FuryBackdrop::new(
+        &device,
+        &queue,
+        wgpu::TextureFormat::Rgba8Unorm,
+        &[cloud(1)],
+        (plain(), None),
+    )
+    .expect("the backdrop");
+    let step = |fury: &mut FuryBackdrop, eye: Option<Side>, clock: u32| {
+        fury.select_eye(eye);
+        let mut encoder = device.create_command_encoder(&Default::default());
+        let frame = Frame {
+            feedback: [0.9; 3],
+            clock,
+            ..frame()
+        };
+        fury.prepare(&device, &queue, &mut encoder, &frame, (SIZE, SIZE), None);
+        queue.submit(Some(encoder.finish()));
+    };
+    let history = |fury: &FuryBackdrop| {
+        let targets = fury.targets.as_ref().expect("built by prepare");
+        read(&device, &queue, &targets.accumulation[fury.last].texture)
+    };
+
+    step(&mut fury, Some(Side::Left), 1);
+    step(&mut fury, Some(Side::Right), 1);
+    fury.select_eye(None);
+    // The session says so on every frame it draws mono.
+    for clock in 2..8 {
+        fury.forget_right_eye();
+        step(&mut fury, None, clock);
+    }
+    let left = history(&fury);
+    step(&mut fury, Some(Side::Left), 20);
+    fury.select_eye(Some(Side::Right));
+    assert!(
+        history(&fury) == left,
+        "the right eye's history is not the left eye's of the frame before"
+    );
+}

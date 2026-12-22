@@ -28,7 +28,7 @@ impl Race {
     /// the tick's reticle untouched.
     ///
     /// In stereo 3D the draw of each eye's HUD names that eye
-    /// ([`crate::RaceView::set_sight_eye`]) and the reticle moves by how far that eye's camera
+    /// ([`crate::RaceView::set_hud_eye`]) and the reticle moves by how far that eye's camera
     /// moves the target, so it sits at the marked craft's depth, as the original's does
     /// (`docs/rendering/stereo.md`, "Sights, the race camera and the backdrop, read live").
     /// With no target (the brackets opening again) it stays at screen depth.
@@ -40,7 +40,7 @@ impl Race {
         } else {
             (self.view.huds[slot].sight, self.view.huds[slot].sight_aim)
         };
-        let eye = self.view.sight_eye();
+        let eye = self.view.hud_eye();
         let between = self.view.draw_alpha() < 1.0;
         let Some((target, at_tick)) = aim.filter(|_| between || eye.is_some()) else {
             return sight;
@@ -317,9 +317,26 @@ impl RaceView {
         sight::to_screen(projection * view, world, screen)
     }
 
+    /// Where the HUD draws `world`, whose mono position on `screen` is `mono`: as the stereo
+    /// eye the HUD is drawn for sees it, which puts it at its own depth, else `mono`. What is
+    /// drawn at all is the mono camera's to decide, so both eyes show it or neither: an eye
+    /// moves only along the view's x and leaves `w` alone.
+    pub(crate) fn hud_point(
+        &self,
+        core: &SimRace,
+        world: Vec3,
+        screen: [f32; 2],
+        mono: [f32; 2],
+    ) -> [f32; 2] {
+        self.hud_eye()
+            .and_then(|eye| self.sight_through_eye(core, eye, world, screen))
+            .unwrap_or(mono)
+    }
+
     /// Where a popup `rise` units above `at`, along the camera's up, lands on `screen`: the
     /// same camera as [`Self::project_for_sight`] and no range test, which is the reticle's
-    /// own. `None` behind the camera.
+    /// own. `None` behind the camera. In stereo 3D the eye being drawn places it
+    /// ([`Self::hud_point`]); the rise is along the mono camera's up.
     ///
     /// The original rises along the viewing craft's body up row; ours takes the camera's up,
     /// which the chase camera keeps close to it. That `0x00083f48` is this projection is read at
@@ -335,6 +352,8 @@ impl RaceView {
         let view = self.view(core);
         let up = Vec3::new(view.x_axis.y, view.y_axis.y, view.z_axis.y);
         let projection = self.projection(core, screen[0] / screen[1], SIGHT_FAR, self.sight_fov);
-        sight::to_screen(projection * view, at + up * rise, screen)
+        let world = at + up * rise;
+        let mono = sight::to_screen(projection * view, world, screen)?;
+        Some(self.hud_point(core, world, screen, mono))
     }
 }

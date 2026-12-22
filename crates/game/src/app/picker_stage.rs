@@ -26,6 +26,7 @@ use crate::app::gpu::Gpu;
 mod craft;
 mod fly_by;
 mod read;
+mod stereo;
 
 pub(crate) use read::{Builder, Opening, OpeningRead, SharedPipelines};
 use read::{Pending, Read, ReadFacts, ReadJob, ShowRead};
@@ -254,6 +255,8 @@ pub(crate) struct PickerStage {
     blend: craft::StepBlend,
     /// HD's fly-by clip for the selected circuit - see [`fly_by`].
     fly_by: Option<fly_by::FlyBy>,
+    /// The stereo eye the craft is drawn for - see [`stereo`].
+    eye: Option<oag_raceplay::stereo::Eye>,
 }
 
 impl PickerStage {
@@ -306,6 +309,7 @@ impl PickerStage {
             turntable: crate::preview::track_model::Turntable::default(),
             blend: craft::StepBlend::default(),
             fly_by: None,
+            eye: None,
         }
     }
 
@@ -587,6 +591,7 @@ impl PickerStage {
             placed
         });
         let ship_fit = self.ship_fit().and_then(|(fit, _)| Some((*fit, framing?)));
+        let eye = self.craft_eye();
         let circuit_law = self
             .previews
             .front_end
@@ -632,7 +637,7 @@ impl PickerStage {
                 viewport,
                 target_size,
                 space,
-                view_projection,
+                stereo::through(eye, view_projection),
                 model,
                 seconds,
             );
@@ -643,6 +648,11 @@ impl PickerStage {
                 let bounds = crate::preview::craft_frame::Bounds::of(preview.model())?;
                 crate::preview::craft_frame::refit(&bounds, rest, space, craft.turn)
             })
+            .or_else(|| {
+                // An eye needs the camera in hand, which [`Preview::draw_auto`] builds itself.
+                eye.and(mode3d_model.as_ref())
+                    .and_then(|rest| crate::preview::mode3d_view_projection(rest, space))
+            })
         {
             preview.draw_matrices(
                 device,
@@ -652,7 +662,7 @@ impl PickerStage {
                 viewport,
                 target_size,
                 space,
-                view_projection,
+                stereo::through(eye, view_projection),
                 model,
                 seconds,
             );
