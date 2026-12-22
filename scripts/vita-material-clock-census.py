@@ -79,7 +79,7 @@ CLOCKED = (
     "fc01_effects_vscroll_emissive", "fc06_effects_vscroll_emissive_alpha",
     "cf_laserrail_cap", "cf_blimplights_anim", "jd_landinglights", "cf_offset_animated_lights",
     "animlights", "cf_chenghou_sign", "cf_chenghou_sign_2uv", "sign_emissive_glow2uv",
-    "nr_twinblend", "mr_2nduvanimdiffuseemissive", "mr_waterfall",
+    "nr_twinblend", "mr_2nduvanimdiffuseemissive", "mr_waterfall", "2uv_offset_lights",
 )
 
 
@@ -198,7 +198,7 @@ def clock_terms(program):
         if bank != "o":
             continue
         for key, factor in value.items():
-            if "time" in key:
+            if "time" in key or "time1" in key:
                 term = "*".join(key) if factor == 1 else f"{factor:g}*{'*'.join(key)}"
                 terms.add(("u" if n % 2 == 0 else "v", term))
     return tuple(sorted(terms))
@@ -211,7 +211,8 @@ def vertex_clocks(sources):
             for _label, program, _at in vg.walk(f"{source}:/{family}.rcsmaterial"):
                 if isinstance(program, vg.Broken) or program.fragment:
                     continue
-                if "time" not in [p.name for p in program.parameters]:
+                # `time1` is authored, not written by the engine: a fixed offset.
+                if not {"time", "time1"} & {p.name for p in program.parameters}:
                     continue
                 counts[(family, clock_terms(program))] += 1
     for (family, terms), n in sorted(counts.items()):

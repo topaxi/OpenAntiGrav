@@ -504,7 +504,7 @@ most 2 grey levels of 255 on the isolated draw.
 
 - `fc15_effects_vscroll_water`: it belongs to the water reader (`rcs::psp2`'s `water`,
   [water.md](../rendering/water.md)), as do the `fc17_*` stems; not read here.
-- `2uv_offset_lights` (344 submeshes) is on the DLC circuits and was not read.
+- `2uv_offset_lights` (344 submeshes, Vineta K): read, "The offset light blocks".
 
 ## The second-pair clocks (2026-12-22, `moving-textures-2048`)
 
@@ -537,7 +537,80 @@ light and the tint rides the flat specular lane. `light` is each
 permutation's own (ambient, `liveLighting0*`, lightmap or `NOVAColor`); the signs take the
 ordinary lit path's. Modesto's sign sweeps a picture that
 runs from dark brown to pale yellow along `v`, so it is dim at some times of its cycle.
-**Not wired:** `cf_chenghou_sign`'s unlit `VertexColour1` combine; only its clock is.
+`cf_chenghou_sign`'s combine is "The one-pair sign".
+
+## The one-pair sign (2026-12-22, `lights-2048`)
+
+`cf_chenghou_sign`, Chenghou Project (`track` and `track_reversed`, one submesh each). Every race
+permutation's fragment program (`scripts/vita-usse.py disasm ... :cf_chenghou_sign.rcsmaterial`
+#1, #3, #5, #12, #14, #16, #18, #20, #22; parameters `fogColour` and `Texture1` alone) is
+
+```text
+mul.f16 pa0.xyz, pa0.xyz, pa2.xyz          ; VertexColour1.rgb * T1
+mad.f16 pa2, pa0, pa2, -fogColour          ; VertexColour1 * T1 * T1 - fog
+mad.f16 pa0, <visibility>, pa2, fogColour  ; then the alpha is written as 0
+```
+
+so `rgb = fog(VertexColour1 * T1^2)`: no ambient, no sun, no lightmap, and **`NOVAColor` is not
+used** although one submesh carries it (the vertex programs #0 and #11 pass `VertexColour1` to
+interpolant 0 and add `0.2 * time` to `Uv1.v`). Confidence **85**: listed arithmetic, no frame of
+the original shows this sign. The vertex colours are cyan, `(0, 0.443, 0.443)` and `(0, 1, 1)`, so
+the lettering is darker than under the generic lit reading this replaced, and the sign no longer
+adds a bloom halo.
+
+Patch v1.04 adds Zone permutations of the same file (#33 to #40, `zoneEffect*` and
+`constantAmbientColour` parameters; #33, #35, #37, #38 listed, not reduced). No Zone model draws the
+sign, so they are not wired.
+
+**Wired:** `mesh::rcs::psp2` puts `VertexColour1` in the colour lane and draws the material unlit
+on `Program::VitaTintedEmissive` with the per-vertex flag, which `shade.wesl` mode 42 reads as
+"tint is `in.colour`". Tests: `psp2_material_clock_ground_truth::chenghous_one_pair_sign_is_unlit_and_tinted_by_its_vertex_colour`,
+`vita_emistint_lit_path::a_per_vertex_entry_multiplies_the_picture_by_the_vertex_colour`.
+
+**HD: checked, applies, not wired.** HD's Chenghou carries the name with `Texture1` and one
+further parameter only (shader census), and draws it generically; its microcode is unread.
+**Omega: checked, applies, not wired.** Omega's HD Chenghou declares `constantAmbientColour` and a
+lightmap on its pixel program (shader census), whose GCN body is unread.
+
+## The offset light blocks (2026-12-22, `lights-2048`)
+
+`2uv_offset_lights`, Vineta K (86 submeshes a model, 344 over the base and DLC1 copies of `track`
+and `track_reversed`; no other circuit). Fragment programs #1 (unlit), #3 (sun) and #5
+(vertex light) of `scripts/vita-usse.py disasm ... :2uv_offset_lights`, and the lightmapped #14:
+
+```text
+E = emissivetx at the second pair; D = DiffuseTexture at the first
+rgb = fog(light * D^2 + D.a * GlowTint * E^2)
+```
+
+`light` is each permutation's own (ambient, plus sun, vertex light or lightmap). `GlowTint` sits
+outside the square: `(1, 0.815, 0.027)`, yellow. Every vertex program that writes a clock at all
+(134 of 142; `scripts/vita-material-clock-census.py`) adds `loops_per_sec1 * time1` to the second
+pair's `v`.
+
+**`time1` is not the engine's clock, so the offset does not move.** The material table authors it
+per file (`0`, `0.2525` on the base package's `track_reversed`, `1.0` on both DLC1 copies), and
+neither `time1` nor `loops_per_sec1` is a string in the Vita executable, which does name `time`,
+`viewProj`, `constantAmbientColour` and the other engine-written parameters (v1.04 `eboot.elf`).
+HD's executable agrees: its parameter table holds `time`'s hash and not `time1`'s. Confidence
+**90** on the combine, **75** on the fixed offset (read by the absence of the name, not from a
+running game). `loops_per_sec1` is `1.0`, so the DLC1 copies' offset is a whole tile and shows
+nothing.
+
+**Against the original** (`2048-vita/dlc-vineta-k-speed-pad` on the compare page): the tunnel
+arches carry yellow blocks in the original; ours drew them white under the generic reading and
+draws them yellow now. The sky and the lit floor still differ there (unrelated).
+
+**Wired:** `psp2::pair_scroll`'s `Glow(DiffuseAlpha)` with a tint and a fixed offset (shader mode
+39). Tests: `psp2_material_clock_ground_truth::vineta_ks_light_blocks_add_their_tinted_glow_at_the_authored_offset`,
+`hd_cap_scroll_lit_path::the_entrys_tint_multiplies_the_moving_picture`.
+
+**HD: checked, applies.** HD's Vineta K ships the file with `DiffuseTexture`, `GlowTint` and the
+emissive sampler, and its accumulate is already drawn
+([rcsmaterial.md](rcsmaterial.md), "`Program::accumulates` read a write to `H2.w`"); whether its
+vertex program offsets the second set is not read, and HD's glow is still sampled at the first.
+**Omega: checked, applies, not wired.** Same sampler and uniform names (shader census); it draws
+generically and its GCN programs are unread.
 
 ## The waterfall (2026-12-22, `moving-textures-2048`)
 
