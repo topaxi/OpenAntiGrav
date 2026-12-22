@@ -268,6 +268,7 @@ a999f4e2667d5560	matcher:glow_layer
 aafc4b301105caad	generic
 aafc4b301105caad	matcher:alpha_emissive
 ab0b13e13b31d57e	generic
+ab0b13e13b31d57e	matcher:emistint
 abeabf2c8d8e36c1	matcher:emistint
 abfd4bec42826faa	generic
 ac087ce164030901	generic
@@ -280,7 +281,7 @@ af3d137d094802c9	generic
 b04b321239b571a5	generic
 b04b321239b571a5	matcher:emissive_add
 b06e8396c7ce7f81	generic
-b07f8cd6d46ed00c	generic
+b07f8cd6d46ed00c	matcher:emissive_add
 b0e24018a182123c	generic
 b1495c856daa94a2	generic
 b2851135c91d45f6	generic

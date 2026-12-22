@@ -30,6 +30,12 @@ enum Combine {
     Multiply,
 }
 
+/// The moving pair's fixed offset, `rate * clock` of two authored uniforms.
+struct Phase {
+    rate: &'static str,
+    clock: &'static str,
+}
+
 struct Family {
     stems: &'static [&'static str],
     /// The sampler on the first binding.
@@ -40,6 +46,10 @@ struct Family {
     swapped: bool,
     u: Rate,
     v: Rate,
+    /// An offset of the moving pair's `v` that does not move.
+    phase: Option<Phase>,
+    /// The uniform that tints the moving picture, outside its square.
+    tint: Option<&'static str>,
     combine: Combine,
 }
 
@@ -55,6 +65,8 @@ const FAMILIES: &[Family] = &[
         swapped: false,
         u: Rate::Still,
         v: Rate::Literal(1.0),
+        phase: None,
+        tint: None,
         combine: Combine::Glow(GlowWeight::DiffuseAlpha),
     },
     Family {
@@ -64,6 +76,8 @@ const FAMILIES: &[Family] = &[
         swapped: false,
         u: Rate::Still,
         v: Rate::Of("loops_per_sec"),
+        phase: None,
+        tint: None,
         combine: Combine::Glow(GlowWeight::DiffuseAlpha),
     },
     Family {
@@ -73,6 +87,8 @@ const FAMILIES: &[Family] = &[
         swapped: false,
         u: Rate::Of("U_offest_per_second1"),
         v: Rate::Still,
+        phase: None,
+        tint: None,
         combine: Combine::Glow(GlowWeight::BothAlphas),
     },
     Family {
@@ -82,7 +98,26 @@ const FAMILIES: &[Family] = &[
         swapped: false,
         u: Rate::Of("Speed"),
         v: Rate::Still,
+        phase: None,
+        tint: None,
         combine: Combine::Multiply,
+    },
+    // `emissivetx` on the second pair, `GlowTint` outside its square. Its clock is `time1`, a
+    // name the engine writes nothing to, so the authored value stands
+    // (`docs/formats/2048-material-params.md`, "The offset light blocks").
+    Family {
+        stems: &["2uv_offset_lights"],
+        base: "DiffuseTexture",
+        moving: "emissivetx",
+        swapped: false,
+        u: Rate::Still,
+        v: Rate::Still,
+        phase: Some(Phase {
+            rate: "loops_per_sec1",
+            clock: "time1",
+        }),
+        tint: Some("GlowTint"),
+        combine: Combine::Glow(GlowWeight::DiffuseAlpha),
     },
     // `Texture1` moves on the first pair, `VertexColour1` tints it, and the lit surface is
     // `Texture2` on the second.
@@ -93,6 +128,8 @@ const FAMILIES: &[Family] = &[
         swapped: true,
         u: Rate::Still,
         v: Rate::Literal(0.2),
+        phase: None,
+        tint: None,
         combine: Combine::Glow(GlowWeight::VertexColour),
     },
 ];
@@ -106,6 +143,8 @@ pub(super) struct Reading<'a> {
     /// Whether the program writes the base picture's alpha out as the surface's own.
     pub alpha_out: bool,
     pub weight: Option<GlowWeight>,
+    /// Added to the second coordinate set's `v`.
+    pub phase: f32,
 }
 
 /// The reading `material` takes, or `None` for a family not in the table, a sampler or uniform
@@ -123,11 +162,31 @@ pub(super) fn of(material: &Material) -> Option<Reading<'_>> {
         Rate::Of(name) => material.param(name_hash(name))?.first().copied(),
     };
     let rate = [axis(family.u)?, axis(family.v)?];
-    if !rate.iter().all(|r| r.is_finite()) || rate == [0.0, 0.0] {
+    let phase = match family.phase {
+        Some(Phase { rate, clock }) => {
+            material.param(name_hash(rate))?.first()? * material.param(name_hash(clock))?.first()?
+        }
+        None => 0.0,
+    };
+    let tint = match family.tint {
+        Some(name) => {
+            let t = material.param(name_hash(name)).filter(|v| v.len() >= 3)?;
+            [t[0], t[1], t[2]]
+        }
+        None => [1.0; 3],
+    };
+    if !rate.iter().all(|r| r.is_finite())
+        || !phase.is_finite()
+        || (rate == [0.0, 0.0] && family.phase.is_none())
+    {
         return None;
     }
     let (surface, alpha_out, weight) = match family.combine {
-        Combine::Glow(weight) => (Surface::CapScroll { rate, weight }, false, Some(weight)),
+        Combine::Glow(weight) => (
+            Surface::CapScroll { rate, weight, tint },
+            false,
+            Some(weight),
+        ),
         Combine::Multiply => (
             Surface::EmissiveAdd {
                 kind: AddKind::GradientCell,
@@ -145,6 +204,7 @@ pub(super) fn of(material: &Material) -> Option<Reading<'_>> {
         surface,
         alpha_out,
         weight,
+        phase,
     })
 }
 
