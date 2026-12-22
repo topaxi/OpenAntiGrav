@@ -1308,17 +1308,22 @@ impl Session {
                 // Destroyed out of the race: no campaign row and no loyalty.
                 let forfeited = stage.race.core.result_forfeited();
                 let observation = stage.observation();
-                // Read before `self.records.record` below folds `observation`
-                // into the row: `PersonalBest::compare` wants the row as it
-                // stood *before* this race, and `Store::record` mutates it in
-                // place - so this is the last point the "before" value can
-                // still be read. See `crate::scoreboard`'s own "personal
-                // best" line, the one reader of this field.
-                stage.personal_best = Some(records::PersonalBest::compare(
+                // Judged against the row as it stood before this race's first
+                // filing: a pause has already folded the race into it. See
+                // `crate::scoreboard`'s own "personal best" line, the one
+                // reader of this field.
+                let personal_best = records::PersonalBest::compare(
                     &key.mode,
-                    self.records.get(&key),
+                    stage.run.filed.row_before(&self.records, &key),
                     &observation,
-                ));
+                );
+                log::debug!(
+                    "personal best: lap new {}, total new {}, medal new {}",
+                    personal_best.lap_improved,
+                    personal_best.total_improved,
+                    personal_best.medal_improved,
+                );
+                stage.personal_best = Some(personal_best);
                 stage.score_record = stage.race.core.sim.detonator_score().map(|score| {
                     let score = u32::try_from(score).unwrap_or(0);
                     self.records.judge_score(&key, score, !unofficial)
@@ -1357,7 +1362,11 @@ impl Session {
                     // The profile the unlock cards are the difference from; a restarted
                     // event keeps the first one.
                     if self.unlock_before.is_none() {
-                        self.unlock_before = Some(Box::new(self.records.clone()));
+                        self.unlock_before = Some(Box::new(stage.run.filed.unlock_baseline(
+                            &self.records,
+                            title,
+                            &progress.name,
+                        )));
                     }
                     let prior = stage.run.filed.record_2048(
                         &mut self.records,
