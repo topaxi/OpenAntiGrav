@@ -150,6 +150,8 @@ pub struct RaceSim {
     /// Which of [`Self::hull_plans`] each slot follows on the ring, `None` for
     /// [`Self::speed_plan`] itself.
     pub(super) ship_plan: [Option<u8>; oag_gameplay::MAX_SHIPS],
+    /// The banded plans of each slot with a pad meter, in place of [`Self::ship_plan`].
+    pub(super) meter_plan: [Option<super::speed_plan::MeterPlans>; oag_gameplay::MAX_SHIPS],
     /// What learning the plans cost, for a diagnostic; see [`super::speed_plan::PlanSteps`].
     pub(super) plan_steps: Arc<super::speed_plan::PlanSteps>,
     /// What the opponents' drivers are flown with. One set for the whole field:
@@ -616,6 +618,8 @@ pub struct RaceSim {
     /// Each weapon pad's nearest sample on [`Self::racing_line`] and its
     /// offset across it - see `field::pad_seek::line_positions`.
     pub(super) weapon_pad_line: Arc<[Option<(u32, f32)>]>,
+    /// The same for [`Self::speedup_pads`].
+    pub(super) speed_pad_line: Arc<[Option<(u32, f32)>]>,
     /// Which opponents steer for a weapon pad - see [`super::PadSeeking`].
     pub(super) pad_seeking: super::PadSeeking,
     /// The fire law [`Self::set_fire_law`] forced, `None` while it follows the driver
@@ -860,11 +864,13 @@ impl RaceSim {
             && Arc::ptr_eq(&self.ai_order, &other.ai_order)
             && Arc::ptr_eq(&self.routes, &other.routes)
             && Arc::ptr_eq(&self.hull_plans, &other.hull_plans)
+            && self.meter_plan == other.meter_plan
             && Arc::ptr_eq(&self.plan_steps, &other.plan_steps)
             && Arc::ptr_eq(&self.ai_pilots, &other.ai_pilots)
             && Arc::ptr_eq(&self.speedup_pads, &other.speedup_pads)
             && Arc::ptr_eq(&self.weapon_pads, &other.weapon_pads)
             && Arc::ptr_eq(&self.weapon_pad_line, &other.weapon_pad_line)
+            && Arc::ptr_eq(&self.speed_pad_line, &other.speed_pad_line)
             && Arc::ptr_eq(&self.allowed_weapons, &other.allowed_weapons)
             && Arc::ptr_eq(&self.class, &other.class)
             && both(&self.speed_plan, &other.speed_plan)

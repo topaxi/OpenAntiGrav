@@ -398,6 +398,21 @@ pub(super) fn teams(
         options.seat_picks.len(),
         report,
     );
+    if options.ai_prototypes
+        && matches!(
+            options.mode,
+            oag_race::Mode::SingleRace | oag_race::Mode::Eliminator
+        )
+    {
+        super::family::field_prototype(
+            craft_title.race,
+            &mut slot_teams,
+            &grid_teams,
+            options.seat_picks.len(),
+            seed,
+            report,
+        );
+    }
     if options.mode == oag_race::Mode::ZoneBattle
         && let Some(zone_battle) = craft_title.race.zone_battle
     {

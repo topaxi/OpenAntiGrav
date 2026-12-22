@@ -595,10 +595,10 @@ pub(crate) struct DriverArgs {
     /// Whose driver flies the opponents: `original` (the default), the
     /// recovered original driver in every race that has opponents, or `ours`,
     /// this project's own driver, everywhere. A developer's switch for testing
-    /// our driver; it is not a setting and no menu row reaches it. See
+    /// our driver; left out, the Racebox's AI DRIVER row decides there. See
     /// [`crate::ai_choice`].
-    #[arg(long, value_enum, default_value_t)]
-    pub(crate) ai: crate::ai_choice::AiChoice,
+    #[arg(long, value_enum)]
+    pub(crate) ai: Option<crate::ai_choice::AiChoice>,
 
     /// Split screen: this many local players in one window, each with their own
     /// view of the one race (1 to 8, default 1 = no split).

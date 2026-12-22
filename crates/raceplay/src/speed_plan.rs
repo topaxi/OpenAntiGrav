@@ -93,9 +93,41 @@ fn drive_again() -> bool {
     DRIVE_AGAIN.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+/// Pad counts a craft with a pad meter is planned at, as tenths of its cap: a count takes the
+/// plan of the lowest of these at or above it, so the plan never assumes less engine than the
+/// craft has. Half the cap is the file's own engine amount. **Chosen, not measured.**
+const METER_BANDS: [u8; 4] = [2, 5, 8, 10];
+
+/// The plans a craft with a pad meter switches between, one per [`METER_BANDS`] entry, each an
+/// index into the hull plans, `None` for the reference's.
+pub(super) type MeterPlans = [Option<u8>; METER_BANDS.len()];
+
+/// The pad count band `top` of a craft whose meter holds `cap` covers up to.
+fn band_top(top: u8, cap: u8) -> u8 {
+    u8::try_from(u16::from(cap) * u16::from(top) / 10).unwrap_or(cap)
+}
+
 /// The plans of the hull `chosen` names in `hull_plans`, if any.
 pub(super) fn hull_of(hull_plans: &[HullPlans], chosen: Option<u8>) -> Option<&HullPlans> {
     chosen.and_then(|k| hull_plans.get(usize::from(k)))
+}
+
+impl RaceSim {
+    /// Which hull plans slot `slot` flies now, `None` for the reference's. A craft with a pad
+    /// meter flies the plan of its current count's band.
+    pub(super) fn hull_index(&self, slot: usize) -> Option<u8> {
+        let ship = &self.world.ships[slot];
+        match (self.meter_plan[slot], ship.armament.pad_meter) {
+            (Some(plans), Some(cap)) => {
+                let band = METER_BANDS
+                    .iter()
+                    .position(|&top| ship.pad_meter.count <= band_top(top, cap))
+                    .unwrap_or(METER_BANDS.len() - 1);
+                plans[band]
+            }
+            _ => self.ship_plan[slot],
+        }
+    }
 }
 
 impl RaceSim {
@@ -115,6 +147,7 @@ impl RaceSim {
         self.plan_reference.clone_from(&learned.plan_reference);
         self.hull_plans = Arc::clone(&learned.hull_plans);
         self.ship_plan = learned.ship_plan;
+        self.meter_plan = learned.meter_plan;
         self.plan_steps = Arc::clone(&learned.plan_steps);
         self.routes = Arc::clone(&learned.routes);
     }
@@ -125,6 +158,7 @@ impl RaceSim {
         self.plan_reference = learned.plan_reference;
         self.hull_plans = learned.hull_plans;
         self.ship_plan = learned.ship_plan;
+        self.meter_plan = learned.meter_plan;
         self.plan_steps = learned.plan_steps;
         for (route, plan) in Arc::make_mut(&mut self.routes)
             .iter_mut()
@@ -192,6 +226,7 @@ pub(super) fn learn_speed_plans(sim: &mut RaceSim) {
             })
             .collect();
         sim.ship_plan = hulls.1;
+        sim.meter_plan = hulls.2;
     }
     Arc::make_mut(&mut sim.plan_steps).hull_routes = sim
         .hull_plans
@@ -220,7 +255,7 @@ pub(super) fn learn_speed_plans_serially(sim: &mut RaceSim) {
     let (Some(reference_plan), Some(_)) = (sim.speed_plan.clone(), sim.plan_reference) else {
         return;
     };
-    let (hulls, owner) = RaceSim::other_hulls(sim);
+    let (hulls, owner, meter) = RaceSim::other_hulls(sim);
     let shared = &*sim;
     let hull_plans = plan_each(&hulls, |&handling| {
         let ring = RaceSim::hull_ring_for(shared, &reference_plan, handling);
@@ -233,6 +268,7 @@ pub(super) fn learn_speed_plans_serially(sim: &mut RaceSim) {
     });
     sim.hull_plans = hull_plans.into();
     sim.ship_plan = owner;
+    sim.meter_plan = meter;
     Arc::make_mut(&mut sim.plan_steps).hull_routes = sim
         .hull_plans
         .iter()
@@ -247,6 +283,7 @@ pub(super) struct LearnedPlans {
     plan_reference: Option<oag_physics::Handling>,
     hull_plans: Arc<[HullPlans]>,
     ship_plan: [Option<u8>; oag_gameplay::MAX_SHIPS],
+    meter_plan: [Option<MeterPlans>; oag_gameplay::MAX_SHIPS],
     route_plans: Vec<Option<oag_ai::SpeedPlan>>,
     plan_steps: Arc<PlanSteps>,
 }
@@ -271,6 +308,7 @@ impl LearnedPlans {
             plan_reference: sim.plan_reference,
             hull_plans: sim.hull_plans,
             ship_plan: sim.ship_plan,
+            meter_plan: sim.meter_plan,
             plan_steps: sim.plan_steps,
             route_plans: sim.routes.iter().map(|route| route.plan.clone()).collect(),
         }
@@ -821,6 +859,9 @@ impl RaceSim {
             .collect();
         opponents.sort_by(|&a, &b| yaw(sim, b).total_cmp(&yaw(sim, a)).then(a.cmp(&b)));
         candidates.extend(opponents);
+        // A craft whose engine moves with its pads is never the reference: the others' lines
+        // would follow a thrust no other hull has.
+        candidates.retain(|&slot| sim.world.ships[slot].armament.pad_meter.is_none());
         let mut tried: Vec<oag_physics::Handling> = Vec::new();
         for slot in candidates {
             let reference = sim.world.ships[slot].handling;
@@ -882,37 +923,53 @@ impl RaceSim {
     /// This is the hull list: every distinct hull on the grid other than the
     /// reference's, in slot order, and which of them each slot flies. Empty
     /// without a reference.
+    ///
+    /// A craft with a pad meter is planned once per [`METER_BANDS`] entry, at the engine that
+    /// many pads give it, and switches between them as it counts ([`Self::hull_plans_of`]).
     #[allow(clippy::type_complexity)]
     fn other_hulls(
         sim: &RaceSim,
     ) -> (
         Vec<oag_physics::Handling>,
         [Option<u8>; oag_gameplay::MAX_SHIPS],
+        [Option<MeterPlans>; oag_gameplay::MAX_SHIPS],
     ) {
         let mut hulls: Vec<oag_physics::Handling> = Vec::new();
         let mut owner: [Option<u8>; oag_gameplay::MAX_SHIPS] = [None; oag_gameplay::MAX_SHIPS];
+        let mut meter: [Option<MeterPlans>; oag_gameplay::MAX_SHIPS] =
+            [None; oag_gameplay::MAX_SHIPS];
         let (Some(_), Some(reference)) = (sim.speed_plan.as_deref(), sim.plan_reference) else {
-            return (hulls, owner);
+            return (hulls, owner, meter);
         };
-        for (slot, chosen) in owner
-            .iter_mut()
-            .enumerate()
-            .take(usize::from(sim.world.ship_count))
-        {
-            let ship = &sim.world.ships[slot];
-            if (slot > 0 && !ship.active) || ship.handling == reference {
-                continue;
+        let mut index_of = |handling: oag_physics::Handling| {
+            if handling == reference {
+                return None;
             }
             let hull = hulls
                 .iter()
-                .position(|h| *h == ship.handling)
+                .position(|h| *h == handling)
                 .unwrap_or_else(|| {
-                    hulls.push(ship.handling);
+                    hulls.push(handling);
                     hulls.len() - 1
                 });
-            *chosen = u8::try_from(hull).ok();
+            u8::try_from(hull).ok()
+        };
+        for slot in 0..usize::from(sim.world.ship_count).min(oag_gameplay::MAX_SHIPS) {
+            let ship = &sim.world.ships[slot];
+            if slot > 0 && !ship.active {
+                continue;
+            }
+            if let Some(cap) = ship.armament.pad_meter {
+                meter[slot] = Some(METER_BANDS.map(|top| {
+                    let mut at = *ship;
+                    at.pad_meter.count = band_top(top, cap);
+                    index_of(at.driven_handling())
+                }));
+            } else {
+                owner[slot] = index_of(ship.handling);
+            }
         }
-        (hulls, owner)
+        (hulls, owner, meter)
     }
 
     /// What a hull whose adapted ring plan failed drives: the reference's at

@@ -66,6 +66,7 @@ impl Options {
         self.add_on_campaign = setup.add_on_campaign.clone();
         self.campaign_event = setup.campaign_event.clone();
         self.zone_model = setup.zone_model;
+        self.ai_prototypes = setup.ai_prototypes;
         self.class = setup.class.clone();
         self.difficulty = launch.difficulty;
         self.skill_level = launch.skill_level;
@@ -129,6 +130,7 @@ impl Options {
             add_on_campaign: self.add_on_campaign.clone(),
             campaign_event: self.campaign_event.clone(),
             zone_model: self.zone_model,
+            ai_prototypes: self.ai_prototypes,
             roster_seed: Some(self.roster_seed()),
             tournament_grid: self.tournament_grid.clone(),
             tournament_grid_places_people: self.tournament_grid_places_people,
@@ -228,5 +230,19 @@ mod tests {
         rebuilt.apply_replay(&header).expect("the header applies");
         assert_eq!(rebuilt.tournament_grid, [2, 1, 3]);
         assert!(rebuilt.tournament_grid_places_people);
+    }
+
+    /// A replay of a race that could field a prototype rebuilds one that can.
+    #[test]
+    fn the_prototype_draw_survives_the_recorded_request() {
+        let recorded = Options {
+            ai_prototypes: true,
+            ..Options::default()
+        };
+        let mut header = oag_replay::Header::new("2048", "t", "single_race", "venom", "d", 7);
+        header.setup = Some(recorded.replay_setup());
+        let mut rebuilt = Options::default();
+        rebuilt.apply_replay(&header).expect("the header applies");
+        assert!(rebuilt.ai_prototypes);
     }
 }

@@ -481,7 +481,7 @@ impl Race {
                     self.core.sim.speed_plan.as_deref(),
                     super::speed_plan::hull_of(
                         &self.core.sim.hull_plans,
-                        self.core.sim.ship_plan[slot],
+                        self.core.sim.hull_index(slot),
                     ),
                     route,
                 ),

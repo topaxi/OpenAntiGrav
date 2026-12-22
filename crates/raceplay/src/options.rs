@@ -241,6 +241,10 @@ pub struct Options {
     /// The game turns it on (`fc01_dummy`'s road reads as the circuit's fog colour); [`Options::default`] keeps it off so a
     /// library caller that names no Zone model gets the ordinary circuit.
     pub zone_model: bool,
+    /// Whether one opponent may be drawn as a prototype ship
+    /// ([`oag_title::GridSplit::prototype_craft`]). Set only for a race this project's driver
+    /// flies and a player asked for it; which races get one comes from the roster seed.
+    pub ai_prototypes: bool,
     /// Whether a Pulse hull's `0x2000` extra pass is built at all
     /// ([`oag_render::shine`]). `true` is the game; `false` is `--no-hull-shine`,
     /// the headless way to take the pass out of a frame and so measure what it

@@ -4,11 +4,10 @@
 //! opponents flies by default, until this project's
 //! own driver (`oag_ai::Driver`) is solid.
 //!
-//! **Still never a player setting** (opponents race on this project's own driver). What changed is who
-//! asks: the composition root (`oag_game::ai_choice`) calls
-//! [`RaceSim::use_original_ai`] for every race that fields opponents, and the only
-//! way back to this project's driver is the developer flag `oag-game --ai
-//! ours`, a run flag and not a menu row or a settings key. Evidence:
+//! The composition root (`oag_game::ai_choice`) calls
+//! [`RaceSim::use_original_ai`] for every race that fields opponents, unless the
+//! Racebox's AI DRIVER row or the developer flag `oag-game --ai ours` picked
+//! this project's driver. Evidence:
 //! `docs/gameplay/ai.md`, "The original driver, recovered" and "Which AI flies".
 //!
 //! **Mapped, not measured**, and said so where each happens below: the

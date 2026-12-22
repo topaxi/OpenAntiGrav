@@ -140,6 +140,10 @@ type = "array"
 itemtype = "integer"
 optional = true
 
+[types.setup.ai_prototypes]
+type = "boolean"
+optional = true
+
 [types.setup.tournament_grid_places_people]
 type = "boolean"
 optional = true

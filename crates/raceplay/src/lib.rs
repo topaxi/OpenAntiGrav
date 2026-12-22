@@ -302,6 +302,7 @@ pub mod now_playing;
 mod options;
 mod original_ai;
 mod original_tables;
+pub use original_tables::original_driver_names_class;
 mod outcome;
 mod pack;
 mod pad_meter;
@@ -449,6 +450,7 @@ pub use load::authored_length;
 pub use load::load_view;
 #[cfg(feature = "view")]
 pub use load::prefetch::Prefetch;
+pub use load::prototype_roster;
 #[cfg(feature = "view")]
 pub use load::ripple::{Ripples, SpanPlaces};
 pub use load::{ModsDiffer, PadsArmed, SimLoad, export_track, load, load_sim};

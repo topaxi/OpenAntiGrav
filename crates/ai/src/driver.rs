@@ -953,7 +953,14 @@ impl Driver {
         if let Some(lane) = self.lane_offset(ctx, &frame) {
             offset += lane;
         }
-        let offset = Self::toward_pad(offset, ctx.field.pad, avoidance != 0.0);
+        let pad = ctx.field.pad.filter(|pad| {
+            !pad.optional
+                || !ctx.plan.is_some_and(|plan| {
+                    plan.len() == ctx.line.len()
+                        && plan.tight_within(self.index as usize, planned::TIGHT_REACH)
+                })
+        });
+        let offset = Self::toward_pad(offset, pad, avoidance != 0.0);
         let offset = body.map_or(offset, |body| {
             self.toward_target(offset, ctx, aim, &frame, body)
         });

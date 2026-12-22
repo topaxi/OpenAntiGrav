@@ -782,6 +782,7 @@ impl Session {
         // already ended its run, but ending it here too means a RACE-page launch can never
         // inherit a stale cell whatever path reached this function.
         self.end_run();
+        self.note_racebox_ai();
         let Some(mut race_options) = self.race_options.take() else {
             warn!("no disc image has been chosen yet, so there is nothing to race");
             return;
@@ -1319,6 +1320,7 @@ impl Session {
         let union_classes = self.speed_classes_union();
         model.supply(menu::ValueSource::SpeedClassesUnion, &union_classes);
         model.supply(menu::ValueSource::AiDifficulties, &self.ai_difficulties());
+        self.supply_ai_rows(&mut model);
         model.supply(menu::ValueSource::Languages, &shell.languages);
         model.supply(menu::ValueSource::RaceModes, &shell.modes);
         let (mode, rules) = (self.race_mode(), self.rules_picked());

@@ -497,6 +497,26 @@ pinned = [
     { setting = "race.mode", value = "eliminator", shows = "On" },
 ]
 
+# Which driver a Racebox race's opponents fly: the recovered original, or this project's own.
+# Left out of the page where there is nothing to choose: no opponents, or a class one of the two
+# cannot fly (`oag_game::ai_choice::drivers_to_choose`).
+[[page.entry]]
+kind = "choice"
+label = "AI DRIVER"
+string_id = "OAG_RACE_AI_DRIVER"
+setting = "ai.driver"
+values_from = "ai_drivers"
+
+# Left out of the page where no prototype could fly: the row is supplied values only while this
+# project's driver is picked, the craft is one of a roster with prototypes and the mode is Single
+# Race or Eliminator.
+[[page.entry]]
+kind = "choice"
+label = "AI PROTOTYPES"
+string_id = "OAG_RACE_AI_PROTOTYPES"
+setting = "ai.prototypes"
+values_from = "ai_prototypes"
+
 [[page.entry]]
 kind = "choice"
 label = "AI DIFFICULTY"
