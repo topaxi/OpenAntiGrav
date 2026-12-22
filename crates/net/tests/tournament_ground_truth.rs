@@ -36,7 +36,9 @@ fn points(board: &Board) -> Vec<(u8, u8, u16)> {
     rows
 }
 
-fn fly_leg(lab: &mut Lab, people: [usize; 2], source: &str) -> Leg {
+/// Flies the leg the room has handed off. With `rejoin`, the second person's game is lost
+/// past that tick and dials again on the same hand-off.
+fn fly_leg(lab: &mut Lab, people: [usize; 2], source: &str, mut rejoin: Option<u32>) -> Leg {
     lab.until("the hand-offs", |lab| {
         people.iter().all(|&who| lab.people[who].has_handoff())
     });
@@ -45,19 +47,18 @@ fn fly_leg(lab: &mut Lab, people: [usize; 2], source: &str) -> Leg {
         .map(|&who| lab.people[who].take_handoff().expect("handed off"))
         .collect();
     let params: Arc<std::sync::Mutex<Option<RaceParams>>> = Arc::default();
-    let mut racers: Vec<Racer> = (0..2)
-        .map(|n| {
-            let mut racer = Racer::dial(people[n], lab, &handoffs[n]);
-            let (source, seen) = (source.to_string(), params.clone());
-            racer.load = Arc::new(move |params| {
-                *seen.lock().expect("params") = Some(params.clone());
-                oag_net::race::load(params, &source)
-                    .expect("a client loads")
-                    .0
-            });
-            racer
-        })
-        .collect();
+    let dial = |lab: &Lab, n: usize| {
+        let mut racer = Racer::dial(people[n], lab, &handoffs[n]);
+        let (source, seen) = (source.to_string(), params.clone());
+        racer.load = Arc::new(move |params| {
+            *seen.lock().expect("params") = Some(params.clone());
+            oag_net::race::load(params, &source)
+                .expect("a client loads")
+                .0
+        });
+        racer
+    };
+    let mut racers: Vec<Racer> = (0..2).map(|n| dial(lab, n)).collect();
     let started = std::time::Instant::now();
     while racers
         .iter()
@@ -69,7 +70,18 @@ fn fly_leg(lab: &mut Lab, people: [usize; 2], source: &str) -> Leg {
         );
         lab.pump();
         step_racers(&mut racers);
+        if rejoin.is_some_and(|tick| racers[1].client.confirmed_tick() > tick) {
+            rejoin = None;
+            let seat = racers[1].seat;
+            racers[1] = dial(lab, 1);
+            while racers[1].seat.is_none() {
+                lab.pump();
+                step_racers(&mut racers);
+            }
+            assert_eq!(racers[1].seat, seat, "the same seat again");
+        }
     }
+    assert!(rejoin.is_none(), "the person never dropped");
     lab.until("the room back open", |lab| {
         lab.people[people[0]]
             .room
@@ -79,6 +91,7 @@ fn fly_leg(lab: &mut Lab, people: [usize; 2], source: &str) -> Leg {
     for racer in &racers {
         assert_eq!(racer.mismatches, 0);
         assert!(racer.matches > 500, "{}", racer.matches);
+        assert!(racer.seat.is_some());
     }
     let server = lab.people[people[0]]
         .room
@@ -167,12 +180,12 @@ fn two_people_race_a_two_leg_tournament_and_agree_on_the_standings() {
     });
     lab.people[people[0]].start();
 
-    let first = fly_leg(&mut lab, people, &source);
+    let first = fly_leg(&mut lab, people, &source, None);
     // NEXT RACE from both; nobody presses START.
     for who in people {
         lab.people[who].rematch();
     }
-    let second = fly_leg(&mut lab, people, &source);
+    let second = fly_leg(&mut lab, people, &source, Some(900));
 
     for (leg, n) in [(&first, 0), (&second, 1)] {
         assert_eq!(leg.server.rows.len(), 8, "{:?}", leg.server);
@@ -223,6 +236,18 @@ fn two_people_race_a_two_leg_tournament_and_agree_on_the_standings() {
 #[test]
 #[ignore = "needs HD Fury data"]
 fn a_lan_host_runs_the_second_leg_for_the_people_who_dial_again() {
+    lan_tournament(true);
+}
+
+/// The joiner leaves after the first race: the second starts without them once the host has
+/// waited, our AI flies their craft, and their points stay as they were.
+#[test]
+#[ignore = "needs HD Fury data"]
+fn a_lan_tournament_goes_on_without_a_person_who_left_between_races() {
+    lan_tournament(false);
+}
+
+fn lan_tournament(joiner_returns: bool) {
     use oag_net::client::Client;
     use oag_net::lan::series::seat_token;
     use oag_net::lan::{Config, Hosted};
@@ -278,19 +303,22 @@ fn a_lan_host_runs_the_second_leg_for_the_people_who_dial_again() {
     for (seat, leg) in first.iter().enumerate() {
         assert_eq!(leg.seat, seat);
     }
-    let mut clients = vec![
-        Client::connect_seat(
-            Box::new(hosted.next_leg()) as Box<dyn Link>,
-            "Ada",
-            "",
-            &seat_token(0),
-        ),
-        dial(&seat_token(1)),
-    ];
+    drop(clients);
+    let mut clients = vec![Client::connect_seat(
+        Box::new(hosted.next_leg()) as Box<dyn Link>,
+        "Ada",
+        "",
+        &seat_token(0),
+    )];
+    if joiner_returns {
+        clients.push(dial(&seat_token(1)));
+    }
     let second = fly_lan(&mut clients, &source);
 
     let board = |leg: &[LanEnd]| {
-        assert_eq!(points(&leg[0].board), points(&leg[1].board));
+        for end in leg {
+            assert_eq!(points(&end.board), points(&leg[0].board));
+        }
         points(&leg[0].board)
     };
     let (one, two) = (board(&first), board(&second));
@@ -298,11 +326,18 @@ fn a_lan_host_runs_the_second_leg_for_the_people_who_dial_again() {
     for (before, after) in one.iter().zip(&two) {
         assert_eq!(after.2, before.2 + u16::from(after.1), "slot {}", after.0);
     }
+    assert_eq!(second.len(), if joiner_returns { 2 } else { 1 });
     for (seat, leg) in second.iter().enumerate() {
         assert_eq!(leg.seat, seat);
         let series = leg.params.series.as_ref().expect("a leg");
-        assert_eq!((series.leg, series.absent), (1, 0));
+        let gone = if joiner_returns { 0 } else { 0b10 };
+        assert_eq!((series.leg, series.absent), (1, gone));
         assert_eq!(leg.params.track, offered.tracks[1]);
+    }
+    if !joiner_returns {
+        assert_eq!(two[1].1, 0, "an empty seat scores nothing");
+        assert_eq!(two[1].2, one[1].2, "and keeps what it had");
+        assert!(second[0].moved[1], "our AI flies the empty seat");
     }
 }
 
@@ -311,6 +346,8 @@ struct LanEnd {
     seat: usize,
     params: RaceParams,
     board: Board,
+    /// Which craft ended away from where they started.
+    moved: Vec<bool>,
 }
 
 fn wait_for(mut done: impl FnMut() -> bool) {
@@ -338,6 +375,14 @@ fn fly_lan(clients: &mut [oag_net::client::Client], source: &str) -> Vec<LanEnd>
     for (client, race) in clients.iter_mut().zip(&mut races) {
         client.ready(race).expect("the same start state");
     }
+    let places = |race: &oag_raceplay::Race| -> Vec<[f32; 3]> {
+        let world = &race.core.sim.world;
+        world.ships[..usize::from(world.ship_count)]
+            .iter()
+            .map(|ship| ship.physics.body.position.to_array())
+            .collect()
+    };
+    let grid = places(&races[0]);
     wait_for(|| {
         for (client, race) in clients.iter_mut().zip(&mut races) {
             client.poll();
@@ -352,12 +397,18 @@ fn fly_lan(clients: &mut [oag_net::client::Client], source: &str) -> Vec<LanEnd>
     clients
         .iter_mut()
         .zip(welcomes)
-        .map(|(client, welcome)| {
+        .zip(&races)
+        .map(|((client, welcome), race)| {
             assert_eq!(client.take_stats().hash_mismatches, 0);
             LanEnd {
                 seat: welcome.seat,
                 params: welcome.params,
                 board: client.final_board().expect("told").clone(),
+                moved: grid
+                    .iter()
+                    .zip(places(race))
+                    .map(|(from, to)| from.iter().zip(to).any(|(a, b)| (a - b).abs() > 50.0))
+                    .collect(),
             }
         })
         .collect()
