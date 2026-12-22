@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd, 2048, omega]
 updated: 2026-12-22
-summary: "Zone Battle races on HD, Omega and 2048; effect colours and shell settled; open: the bar strip's slide and tint, the gantry board"
+summary: "Zone Battle races on HD, Omega and 2048; effect colours, shell and bar strip settled; open: the gantry board, the spend labels"
 size: S (70)
 difficulty: easy (70)
 ---
@@ -32,8 +32,9 @@ and the Racebox `ZONE TARGET` row. The AI's bar law, the rail switch and the `In
 - the board's per-row bars.
 
 **Not drawn or not wired, seen against `data/reference/hd-zone-battle/`:**
-- The BOOST/ABSORB strip's own motion: read, ready to wire (Next Steps 1). Ours grows by the
-  fill with no easing, slide or tint.
+- The BOOST and ABSORB labels: the original holds them while a spend plays and reads ABSORB 0
+  below the threshold; ours prints the live figures (ready to wire,
+  [zone-battle-hud-effects.md](../../docs/ghidra/functions/ps3-hdfury-eu/zone-battle-hud-effects.md#the-strips-geometry)).
 - The violet wash the magstrip arcs cast on the floor (frames 04 and 11) is fainter in ours. Those
   arcs are the magstrip's, not this mode's, and ours draws them
   ([magstrip-wake.md](../../docs/ghidra/functions/ps3-hdfury-eu/magstrip-wake.md)).
@@ -66,10 +67,5 @@ its pool slot about 1 s.
 
 ## Next Steps
 
-1. **Bar strip (ready to wire).** Law, constants and tints:
-   [zone-battle-hud-effects.md](../../docs/ghidra/functions/ps3-hdfury-eu/zone-battle-hud-effects.md#the-update).
-   `oag_hud::zone_battle::effects::Effects` already steps the length and the slide, so what is left
-   is to hand them to `bar_halves` (`crates/hud/src/zone_battle.rs`) through the readout, with the
-   tint. Check against film 28 and frame 30.
-2. **Gantry board (ready to wire).** See the HD gantry thread. A shielded pass was measured
+1. **Gantry board (ready to wire).** See the HD gantry thread. A shielded pass was measured
    2026-12-21 (`rpcs3-capture.md`, "A third look"): the law holds, the barrier stays, nothing charged.

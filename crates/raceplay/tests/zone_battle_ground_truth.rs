@@ -918,6 +918,31 @@ fn check_loads_elsewhere(name: &str, source: &std::path::Path, track: Option<&st
             .any(|line| line.contains(&format!("{} draws nothing", widget.name)));
         assert!(built || said, "{name}: {}", widget.name);
     }
+    check_strip_elsewhere(name, &loaded);
+}
+
+/// Omega's `Duel_HUD.xml` authors the strip's four sprites; 2048's `ZoneBattle_HUD_HD.xml`
+/// authors none, so a half bar adds nothing there.
+fn check_strip_elsewhere(name: &str, loaded: &race::Loaded) {
+    let context = loaded.hud.context().expect("the Zone Battle layout loads");
+    let mut race = start(loaded);
+    past_the_grid(&mut race);
+    let mut sprites_at = |bar: f32| {
+        for _ in 0..90 {
+            set_bar(&mut race, 0, bar);
+            tick_without_spends(&mut race);
+        }
+        let mut readout = race.readout();
+        // The rows' zones climb on their own and add their bars.
+        for row in &mut readout.zone_battle.as_mut().expect("a readout").rows {
+            row.zone = 0.0;
+        }
+        oag_hud::draw_list(&context, &readout).sprites.len()
+    };
+    let empty = sprites_at(0.0);
+    let half = sprites_at(0.5);
+    let pieces = if name == "2048" { 0 } else { 4 };
+    assert_eq!(half.abs_diff(empty), pieces, "{name}: the strip's pieces");
 }
 
 /// Omega ships Zone Battle's files in its base package: the race loads off them.

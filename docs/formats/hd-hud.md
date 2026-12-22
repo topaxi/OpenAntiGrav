@@ -1205,7 +1205,7 @@ original never meets one).
 | `DuelZoneAttackIncrease`, `DuelShieldAbsorbIncrease` | `+%.1f`: the zones a BOOST would add (`frac^2 * 8`), the energy an ABSORB would add (`frac * 100`) |
 | `PosTag0`-`7`, `ZoneString0`-`7`, `PlaceString0`-`7` | the board, leader first: team name, zone `%.1f`, the authored place digit |
 | `NitroBarLeft`/`Right`, `ZoneTargetBG`, `ZoneBarBg0`-`7`, `HighlightBar` | drawn as authored; `HighlightBar` on the player's row |
-| `AttackBarLeft`/`Right` with their `End` caps, `ZoneBar0`-`7` | the bar's halves grow out from the middle by the fill (the original eases, slides and tints them: read, not wired); a row's bar is its zone over the target (chosen: its writer is unread) |
+| `AttackBarLeft`/`Right` with their `End` caps, `ZoneBar0`-`7` | the bar's strip eases out from the middle, slides and drains on a spend and takes a tint per state ([zone-battle-hud-effects.md](../ghidra/functions/ps3-hdfury-eu/zone-battle-hud-effects.md#the-strips-geometry)); a row's bar is its zone over the target (chosen: its writer is unread) |
 
 **The bar fill and the row bars (2026-12-21).** The fill is `AttackBarLeft`/`Right` (white,
 `nitro_hud.gtf` `U=824`) closed at each tip by its `AttackBar*End` cap (`U=904`, a pointed cell),

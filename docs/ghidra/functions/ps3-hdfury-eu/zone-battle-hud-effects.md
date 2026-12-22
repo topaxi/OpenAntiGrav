@@ -108,16 +108,54 @@ Confidence **88**.
 A full bar takes 1 s to run out, so its effect stands about 3 s; the body's alpha is
 `min(4 rise, 1)`.
 
+## The strip's geometry
+
+`+0xcc` is `AttackBarLeftEnd`, `+0xc8` `AttackBarLeft`, `+0xd0` `AttackBarRight`, `+0xd4`
+`AttackBarRightEnd`. Width is `+0xac`; x is set by vtable slot `0x68` and read by `0x6c`, in layout
+units from the bar's middle. Confidence **88**, static, and the frames below agree.
+
+- **At rest** the bodies are `0.64375 max(d - 80, 0)` wide and meet at the middle, the left one
+  turned. Each cap is `min(d, 80)` wide and shows that much of the pointed (tip) end of its cell.
+- **A spend moves all four as one.** The left body's x is handed straight to the right body
+  (`0x0004a68c`..`0x0004a6cc`, a register the decompiler loses). For a BOOST the left cap runs to
+  `-(470 + 80)`; for an ABSORB the right cap's x runs to `+470`.
+- There the far body runs out, its cap following it, then the near one; the near one steps in the
+  same frame the far one reaches 0. Neither cap is cropped, so both stand back to back at the end
+  for the last frame.
+- `Image_SetVertexColours` writes `+0x94` to these four sprites every frame (`0x0004d680`).
+- **The BOOST and ABSORB labels are written by `ZoneBattleHud_StepBar` alone**, so they hold their
+  old figures while a spend plays, and `ABSORB` is `100 frac` from the threshold up, else 0. Not
+  wired here: ours prints the live rules' figures.
+
 ## What this engine runs
 
 `oag_mesh::mesh::rcs::hud_glow` binds both materials, `shade.wesl` programs 46 and 47 are the two
-laws, `oag_hud::zone_battle::effects::Effects` is the state above and
-`Preview::write_hud_glow` the binding. The HUD's image models also slide with the drawn lean now
-([ship-lean.md](ship-lean.md), "The HUD sway"): they are widgets of the screen it moves.
+laws, `oag_hud::zone_battle::effects::Effects` is the state above (one for the strip and the end
+effects, one per viewed seat) and `Preview::write_hud_glow` the binding. The strip reaches the HUD
+as `Effects::strip` in the readout. The HUD's image models also slide with the drawn lean now
+([ship-lean.md](ship-lean.md), "The HUD sway"): they are widgets of the screen it moves. The end
+effects' models are still drawn for the first view only.
 
-**The strip itself is not on this law yet**: ours grows by the fill, with no easing, slide or tint.
+### The strip against the original
 
-Tests: `each_effect_draws_its_own_colour_law` (the two laws, no disc),
+1920x1080, Talon's Junction, the bar held at the original's fill. The original frames' HUD is about
+6.8 % wider than ours (BOOST to ABSORB text 1120 px against 1050 px), a layout difference of its
+own, so lengths are compared in layout units.
+
+| Moment | Original | Ours |
+| --- | --- | --- |
+| frame 05 (bar 1850), strip end to end | 546 px (511 rescaled) | 508 px |
+| frame 30 (ABSORB, bar 650), the hex at the ABSORB end | about 115 px | about 118 px, 30 ticks after the press |
+| film 28 (BOOST, bar 1850), strip gone | 1.13 s of film | 49 ticks, 0.82 s |
+
+**Film 28 runs slow and is read on the game clock.** In `telemetry-boot-b-race1.csv`, over the
+1850 spend, `gclock` advances 0.71 s in 1.02 s of wall time and 1.10 s in 1.52 s, so the film's
+slide looks 25 to 35 % slower than `2 W` a second. Paired at the converted times, frames f17, f20,
+f25, f29, f39 and f43 against ours 0, 4, 11, 18, 35 and 38 ticks after the press agree. The film
+and the telemetry are aligned by the press alone, so the tail carries about 0.1 s.
+
+Tests: `the_strip_eases_to_its_length`, `a_spend_slides_the_strip_and_drains_the_far_body_first`,
+`an_absorb_mirrors_a_boost` and `the_strip_takes_each_states_tint` (no disc), `each_effect_draws_its_own_colour_law` (the two laws, no disc),
 `hd_zone_battle_rules_on_the_disc` (materials, blends, colours, timing), and the unit tests beside
 `Effects`.
 
@@ -135,7 +173,12 @@ so nothing of the pattern showed. The additive blend was right.
 
 ## Omega and 2048
 
-- **Omega: checked, differs.** Its `Duel_HUD.xml` authors the seven widgets, but none of the
+- **The strip on Omega: ported.** Its `Duel_HUD.xml` authors the four `AttackBar*` sprites and they
+  draw by the same law (`an_omega_zone_battle_loads_its_own_files`). Whether Omega's executable
+  steps them with these constants is unread.
+- **The strip on 2048: checked, differs.** `ZoneBattle_HUD_HD.xml` authors none, so nothing is drawn
+  (`a_2048_zone_battle_loads_the_fury_packs_files`).
+- **The material on Omega: checked, differs.** Its `Duel_HUD.xml` authors the seven widgets, but none of the
   `zone_battle_hud_*` models ship, so nothing carries the material.
-- **2048: checked, differs.** Its Zone Battle loads `ZoneBattle_HUD_HD.xml`, which authors no
+- **The material on 2048: checked, differs.** Its Zone Battle loads `ZoneBattle_HUD_HD.xml`, which authors no
   `<ImageModel>`.
