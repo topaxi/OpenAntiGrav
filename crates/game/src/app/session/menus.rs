@@ -665,6 +665,7 @@ impl Session {
             // The pause menu's RESTART RACE and QUIT RACE rows (`session::pause_menu`).
             menu::MenuEvent::Fired(menu::Action::RestartRace) => self.restart_parked_race(),
             menu::MenuEvent::Fired(menu::Action::QuitRace) => self.quit_parked_race(),
+            menu::MenuEvent::Fired(menu::Action::EndSession) => self.end_parked_session(),
             // The REPLAYS page's three rows (`session::replays`).
             menu::MenuEvent::Fired(menu::Action::WatchReplay) => self.watch_selected_replay(),
             menu::MenuEvent::Fired(menu::Action::KeepReplay) => self.keep_selected_replay(),

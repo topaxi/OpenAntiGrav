@@ -391,6 +391,19 @@ impl RaceState {
         true
     }
 
+    /// Ends an open-ended run at the player's request: a speed lap, which has no lap total to
+    /// end it (2048's END SESSION, `docs/gameplay/race-modes.md`, "Speed lap").
+    ///
+    /// Returns whether this call is the one that ended it: `false` in any other mode and on a
+    /// run already over.
+    pub fn end_session(&mut self) -> bool {
+        if self.finished || self.mode != Mode::SpeedLap {
+            return false;
+        }
+        self.finished = true;
+        true
+    }
+
     /// Ends an Eliminator event once *any* craft's kill count reaches
     /// `target`.
     ///
@@ -705,6 +718,24 @@ mod elimination_tests {
             !state.eliminate(),
             "a wrecked craft calling every tick must not re-fire"
         );
+    }
+
+    #[test]
+    fn only_a_speed_lap_ends_its_session_and_only_once() {
+        let mut lap = RaceState::new(Mode::SpeedLap, SpeedClass::VENOM);
+        assert!(lap.end_session());
+        assert!(lap.finished);
+        assert!(!lap.end_session());
+        for mode in [
+            Mode::TimeTrial,
+            Mode::Zone,
+            Mode::SingleRace,
+            Mode::Eliminator,
+        ] {
+            let mut other = RaceState::new(mode, SpeedClass::VENOM);
+            assert!(!other.end_session(), "{mode:?}");
+            assert!(!other.finished, "{mode:?}");
+        }
     }
 
     /// A race already over for another reason is not ended twice.

@@ -282,6 +282,9 @@ this build does not pause into the disc's screen):
 | `... SP Tournament` | `CONT`, `PILOT_ASSIST`, `OPT`, `AUDIO`, `PHOTO`, `ONL_VIEW_INV`, `QUIT` (no RESTART) |
 | `InGame Pause Zone` | `CONT`, `OPT`, `AUDIO`, `PHOTO`, `ONL_VIEW_INV`, `REST`, `QUIT` (no Pilot Assist) |
 
+On 2048 the Speed Lap screen's END SESSION ends the run into its end pages
+([race modes](../gameplay/race-modes.md#speed-lap)); HD's still leaves the race here, its own handler unread.
+
 **Which mode opens which** is the executable's:
 [`PauseMenu_BindRedirectForMode`](../ghidra/functions/ps3-hdfury-eu/pause-menu.md) (`0x0023d660`, 85):
 Tournament (4), Time Trial (5), Speed Lap (10) and Zone (6, 14) their own screen, every other

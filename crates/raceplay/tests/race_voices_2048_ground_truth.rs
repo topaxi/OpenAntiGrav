@@ -131,3 +131,55 @@ fn an_eliminator_announces_race_complete_and_no_final_lap() {
     );
     assert_eq!(raised, [RaceVoice::Complete]);
 }
+
+/// A speed lap has no lap total: no lap is its last, END SESSION is what ends it, and that
+/// posts the completion once.
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn a_speed_lap_ends_on_end_session_with_race_complete_and_no_final_lap() {
+    let Some(source) = oag_testdata::exact(SOURCE) else {
+        return;
+    };
+    let loaded = oag_raceplay::load(&oag_raceplay::Options {
+        source: source.display().to_string(),
+        class: "VENOM".to_string(),
+        seed: Some(1),
+        mode: oag_race::Mode::SpeedLap,
+        ..oag_raceplay::Options::default()
+    })
+    .expect("loading the race");
+    let mut race = oag_raceplay::Race::start(
+        loaded.setup.clone(),
+        loaded.view.clone(),
+        loaded.modules.clone(),
+    );
+    race.core.sim.set_autopilot(true);
+    race.watch_laps(&loaded.hud, None);
+    let mut raised = Vec::new();
+    let note = |race: &mut oag_raceplay::Race, raised: &mut Vec<RaceVoice>| {
+        for event in race.core.sim.drain_cues() {
+            if let Cue::RaceVoice(line) = event.cue {
+                raised.push(line);
+            }
+        }
+    };
+    for _ in 0..14_000 {
+        race.tick(&PlayerInputs::none());
+        note(&mut race, &mut raised);
+    }
+    assert!(!race.core.sim.finished(), "no lap count ends a speed lap");
+    let standing = *race.core.player_standing();
+    assert!(standing.lap >= 3, "laps were driven: {}", standing.lap);
+    let best = standing.best_lap_ticks.expect("a timed lap");
+    race.ask_end_session();
+    race.tick(&PlayerInputs::none());
+    note(&mut race, &mut raised);
+    race.ask_end_session();
+    assert!(race.core.sim.finished());
+    assert_eq!(raised, [RaceVoice::Complete]);
+    // The driver flies on and its later laps are not the session's.
+    for _ in 0..9_000 {
+        race.tick(&PlayerInputs::none());
+    }
+    assert_eq!(race.core.player_standing().best_lap_ticks, Some(best));
+}
