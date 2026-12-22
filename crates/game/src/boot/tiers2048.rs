@@ -216,6 +216,26 @@ pub fn alias_title(aliases: &[TrackAlias], id: &str, strings: &StringTable) -> O
     )
 }
 
+/// What a track row and the network screens call `track`: [`alias_title`] with the
+/// `FE_REVERSE` word on a reverse, which the alias names no differently from its twin, else
+/// [`oag_raceplay::catalogue::label`].
+#[must_use]
+pub fn list_name(
+    aliases: &[TrackAlias],
+    track: &Track,
+    names: &oag_ui::language::CircuitNames,
+    strings: &StringTable,
+    every: &[Track],
+) -> String {
+    let Some(name) = alias_title(aliases, &track.id, strings) else {
+        return oag_raceplay::catalogue::label(track, names, strings, every);
+    };
+    match strings.get("FE_REVERSE").filter(|_| track.reversed) {
+        Some(reverse) => format!("{name} {reverse}"),
+        None => name,
+    }
+}
+
 /// The title of a cell's event card: [`alias_title`] of its circuit, else `circuit`.
 /// Not [`oag_raceplay::catalogue::label`]: the original draws a reverse's own
 /// entry without the `FE_REVERSE` word that label appends

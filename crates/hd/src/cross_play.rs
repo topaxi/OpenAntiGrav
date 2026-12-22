@@ -1,12 +1,23 @@
 //! HD and Fury's half of cross-play with Wipeout 2048 (`docs/gameplay/cross-play.md`).
 
 use oag_title::cross_play::CrossPlay;
+use oag_title::eliminator::ScoreTarget;
 
 /// The family HD/Fury and a 2048 with both packs belong to.
 pub const FAMILY: &str = "hd-fury";
 
 /// The modes a mixed room runs.
-pub const MODES: &[&str] = &["single_race"];
+pub const MODES: &[&str] = &["single_race", "eliminator"];
+
+/// The score an Eliminator in a mixed room is raced to: the steps of HD's own Racebox slider
+/// (`minSlide` 200, `maxSlide` 600, `incSlide` 20 in `racebox_definition.xml`), which the other
+/// title has no copy of and which 2048's cross-play form also offers as 200 to 600
+/// (`docs/gameplay/cross-play.md`, "An Eliminator").
+pub const ELIMINATOR_TARGET: ScoreTarget = ScoreTarget::Range {
+    min: 200,
+    max: 600,
+    step: 20,
+};
 
 /// The rules are HD's own, and so is all the content.
 pub const CROSS_PLAY: CrossPlay = CrossPlay {

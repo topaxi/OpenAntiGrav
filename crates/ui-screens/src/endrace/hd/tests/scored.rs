@@ -140,6 +140,20 @@ fn a_points_table_names_the_person_their_place_kills_and_deaths() {
     );
 }
 
+/// A network race has a row for each person; the line is about this machine's, at the headline's
+/// place, whoever finished above it.
+#[test]
+fn the_points_line_is_about_this_machines_person_not_the_first_one() {
+    let mut two = model([202, 177, 176]);
+    two.rows[0] = row(0, "Harimau", 202, 9, true);
+    let draws = draw(&two);
+    assert!(
+        draws.iter().any(|draw| matches!(draw,
+            Draw::Text { text, .. } if text.trim_end() == "2ND PLACE - KILLS: 6 DEATHS: 0")),
+        "{draws:?}"
+    );
+}
+
 #[test]
 fn rows_on_the_same_points_share_a_number() {
     let draws = draw(&model([177, 177, 90]));

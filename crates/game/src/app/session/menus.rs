@@ -573,6 +573,7 @@ impl Session {
         let (mode, rules) = (self.race_mode(), self.rules_picked());
         let Some(shell) = &self.shell else { return };
         let title = shell.title;
+        let targets = self.room_rules_title().unwrap_or(title);
         let rows = [
             (
                 menu::ValueSource::EliminatorRules,
@@ -584,7 +585,7 @@ impl Session {
             ),
             (
                 menu::ValueSource::ScoreTargets,
-                crate::rules_row::score_targets(title, mode, rules, &shell.score_targets),
+                crate::rules_row::score_targets(targets, mode, rules, &shell.score_targets),
             ),
             (menu::ValueSource::ZoneTargets, shell.zone_targets.clone()),
         ];
@@ -863,7 +864,7 @@ impl Session {
         let mode = race_options.mode;
         race_options.eliminator_score_target = self.shell.as_ref().and_then(|shell| {
             let offered = crate::rules_row::score_targets(
-                shell.title,
+                self.room_rules_title().unwrap_or(shell.title),
                 mode,
                 race_options.eliminator_rules,
                 &shell.score_targets,
@@ -1315,7 +1316,12 @@ impl Session {
         );
         model.supply(
             menu::ValueSource::ScoreTargets,
-            &crate::rules_row::score_targets(shell.title, mode, rules, &shell.score_targets),
+            &crate::rules_row::score_targets(
+                self.room_rules_title().unwrap_or(shell.title),
+                mode,
+                rules,
+                &shell.score_targets,
+            ),
         );
         model.supply(menu::ValueSource::ZoneTargets, &shell.zone_targets);
         model.supply(

@@ -24,12 +24,9 @@
 //!
 //! # What is not in a row, and why
 //!
-//! **No team name.** A craft's team reaches the renderer as
-//! [`oag_livery::Livery::team`], which is an *id* (`Feisar`) and says so; the
-//! display name lives in the string table, which a `--race` run never loads.
-//! Neither is reachable from [`oag_raceplay::Race`], which is what holds the
-//! standings, so a row names its grid slot and nothing else. Threading the
-//! liveries into the race is its own change.
+//! **A team name only where the race was given one.** The display name lives in the string
+//! table, which a `--race` run never loads, so there a craft nobody flew is its grid slot; a
+//! network race names them by team ([`oag_raceplay::SimRace::name_field`]).
 //!
 //! **A best lap per craft, and a race time only for finishers.** Every craft
 //! times its own laps - `oag_race::Standing` carries `best_lap_ticks` beside the
@@ -372,6 +369,9 @@ pub fn draw_list(
         TEXT,
         TITLE.to_string(),
     ));
+    // A scored race (an Eliminator by awards) is decided on points and has no finishing
+    // times, so its last column reads them.
+    let last_caption = if board.scored() { "POINTS" } else { "TIME" };
     // The place column goes on a field of one - see [`Board::shows_place`] -
     // and its caption goes with it rather than heading an empty column.
     for (x, align, caption) in [
@@ -379,7 +379,7 @@ pub fn draw_list(
         (CRAFT_X, Align::Left, "CRAFT"),
         (LAPS_X, Align::Right, "LAPS"),
         (BEST_X, Align::Right, "BEST"),
-        (TIME_X, Align::Right, "TIME"),
+        (TIME_X, Align::Right, last_caption),
     ] {
         if caption == "POS" && !board.shows_place() {
             continue;
@@ -434,12 +434,13 @@ pub fn draw_list(
             y,
             Align::Right,
             color,
-            match row.finish_tick {
-                Some(tick) => format_lap_time(tick, Precision::Hundredths),
+            match (row.points.filter(|_| board.scored()), row.finish_tick) {
+                (Some(score), _) => score.points.to_string(),
+                (None, Some(tick)) => format_lap_time(tick, Precision::Hundredths),
                 // Not `DNF`: the craft did not retire, the race ended under it
                 // when the player crossed. A dash says "no time" without
                 // claiming a rule this build does not implement.
-                None => "-".to_string(),
+                (None, None) => "-".to_string(),
             },
         ));
     }
@@ -505,16 +506,13 @@ pub fn draw_list(
     out
 }
 
-/// What the craft column says: the player is named, everyone else is their grid
-/// slot.
-///
-/// **A slot number and not a team**, for the reason the module header gives: the
-/// team a slot flies is an id held by the renderer's liveries, not by the race.
+/// What the craft column says: the row's name (a person's, or the team the race named a craft
+/// nobody flew by), else who the row is: `YOU`, or its grid slot.
 ///
 /// **With several people** on the board `YOU` would name all of them, so each is
 /// `P1`, `P2`... by the seat (the grid slot) they fly. Chosen, not measured.
 fn craft_label(row: &Row, several_people: bool) -> String {
-    if let Some(name) = row.name.as_deref().filter(|_| row.player) {
+    if let Some(name) = row.name.as_deref() {
         name.to_uppercase()
     } else if row.player && several_people {
         format!("P{}", row.slot + 1)
