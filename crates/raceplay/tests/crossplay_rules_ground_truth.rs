@@ -17,7 +17,12 @@ fn sources() -> Option<[(&'static Title, String); 2]> {
 }
 
 /// An armed race of eight craft, two of them people's, on the circuit the family calls `shared`.
-fn options((title, source): &(&Title, String), shared: &str, mixed_room: bool) -> Options {
+fn options(
+    (title, source): &(&Title, String),
+    shared: &str,
+    mixed_room: bool,
+    mode: oag_race::Mode,
+) -> Options {
     let half = title.cross_play.expect("a cross-play title");
     Options {
         source: source.clone(),
@@ -28,7 +33,7 @@ fn options((title, source): &(&Title, String), shared: &str, mixed_room: bool) -
         },
         team: Some("Qirex_c1".into()),
         class: "RAPIER".into(),
-        mode: oag_race::Mode::SingleRace,
+        mode,
         difficulty: oag_ai::Difficulty::Elite,
         seed: Some(0x5EED),
         people: 2,
@@ -42,8 +47,21 @@ fn options((title, source): &(&Title, String), shared: &str, mixed_room: bool) -
 }
 
 fn start(source: &(&Title, String), shared: &str, mixed_room: bool) -> Box<Race> {
-    let options = options(source, shared, mixed_room);
-    let loaded = oag_raceplay::load_sim(&options).expect(shared);
+    start_mode(source, shared, mixed_room, oag_race::Mode::SingleRace)
+}
+
+fn start_mode(
+    source: &(&Title, String),
+    shared: &str,
+    mixed_room: bool,
+    mode: oag_race::Mode,
+) -> Box<Race> {
+    start_with(options(source, shared, mixed_room, mode))
+}
+
+fn start_with(options: Options) -> Box<Race> {
+    let shared = options.track.clone().unwrap_or_default();
+    let loaded = oag_raceplay::load_sim(&options).expect(&shared);
     let view = ViewSetup::headless_on(&options, &loaded.circuit);
     let race = Box::new(Race::start(loaded.setup, view, loaded.modules));
     assert_eq!(race.core.sim.world.ship_count, 8);
@@ -87,6 +105,28 @@ fn every_shared_circuit_starts_alike_reversed() {
     both_start_alike("track_reversed.vex");
 }
 
+/// An Eliminator starts alike on both copies, on the room's own target: a 2048's own Eliminator
+/// has a fixed one and offers no step.
+#[test]
+#[ignore = "needs HD Fury and 2048 data"]
+fn an_eliminator_starts_alike() {
+    let Some([hd, vita]) = sources() else { return };
+    let shared = "vineta_k/track.vex";
+    let mode = oag_race::Mode::Eliminator;
+    let [ours, theirs] = [&hd, &vita].map(|source| {
+        let mut options = options(source, shared, true, mode);
+        options.eliminator_score_target = Some(400);
+        start_with(options)
+    });
+    assert_eq!(ours.core.sim.eliminator_target(), 400);
+    assert_eq!(theirs.core.sim.eliminator_target(), 400);
+    assert_eq!(
+        ours.core.sim.rules_hash(),
+        theirs.core.sim.rules_hash(),
+        "other rules"
+    );
+}
+
 #[test]
 #[ignore = "needs HD Fury and 2048 data"]
 fn a_2048_racing_by_its_own_rules_races_another_race() {
@@ -99,13 +139,15 @@ fn a_2048_racing_by_its_own_rules_races_another_race() {
 /// Thirty seconds of an armed field on both copies, the 2048 one taking HD's state after every
 /// tick: every craft is where HD has it bit for bit, and what HD's race has to say of itself is
 /// what the other then says, pads aside (each says where its own stand).
-fn one_adopts_the_other(from: usize) {
+fn one_adopts_the_other(from: usize, mode: oag_race::Mode, ticks: usize) {
     let Some(sources) = sources() else { return };
     let shared = "sebenco_climb/track.vex";
-    let [mut server, mut client] = [from, 1 - from].map(|at| start(&sources[at], shared, true));
+    let [mut server, mut client] =
+        [from, 1 - from].map(|at| start_mode(&sources[at], shared, true, mode));
     let mut flown = [None, None];
     let (mut parted, mut shots, mut largest, mut total) = (0, 0, 0, 0);
-    let ticks = 1_800;
+    let (mut down, mut back) = (0u32, 0u32);
+    let mut was_down = [false; 8];
     for tick in 0..ticks {
         let mut inputs = PlayerInputs::none();
         for (slot, driver) in flown.iter_mut().enumerate() {
@@ -160,6 +202,12 @@ fn one_adopts_the_other(from: usize) {
             assert_eq!(a.pickup, b.pickup, "tick {tick}");
             assert_eq!(a.physics.shield.to_bits(), b.physics.shield.to_bits());
         }
+        for (slot, ship) in client.core.sim.world.ships.iter().enumerate().take(8) {
+            let gone = ship.physics.craft_state == oag_physics::CraftState::Eliminated;
+            down += u32::from(gone && !was_down[slot]);
+            back += u32::from(!gone && was_down[slot]);
+            was_down[slot] = gone;
+        }
         let live = |race: &Race| race.core.sim.world.projectiles.live();
         assert_eq!(live(&server), live(&client), "tick {tick}");
         shots += live(&server);
@@ -175,18 +223,51 @@ fn one_adopts_the_other(from: usize) {
         "the copies parted on {parted} ticks: nothing was tested"
     );
     assert!(shots > 0, "no shot was fired");
+    if mode == oag_race::Mode::Eliminator {
+        let kills = |race: &Race| {
+            let ships = &race.core.sim.world.ships[..8];
+            (
+                ships
+                    .iter()
+                    .map(|ship| u32::from(ship.standing.kills))
+                    .sum::<u32>(),
+                ships
+                    .iter()
+                    .map(|ship| ship.standing.whole_score())
+                    .sum::<u32>(),
+            )
+        };
+        println!(
+            "{down} craft went down, {back} came back, {:?}",
+            kills(&client)
+        );
+        assert!(down > 0 && back > 0, "nobody was destroyed and returned");
+        assert_eq!(kills(&server), kills(&client));
+    }
 }
 
 #[test]
 #[ignore = "needs HD Fury and 2048 data"]
 fn a_2048_taking_hds_state_is_where_hd_says() {
-    one_adopts_the_other(0);
+    one_adopts_the_other(0, oag_race::Mode::SingleRace, 1_800);
 }
 
 #[test]
 #[ignore = "needs HD Fury and 2048 data"]
 fn an_hd_taking_2048s_state_is_where_2048_says() {
-    one_adopts_the_other(1);
+    one_adopts_the_other(1, oag_race::Mode::SingleRace, 1_800);
+}
+
+#[test]
+#[ignore = "needs HD Fury and 2048 data"]
+fn a_2048_follows_hds_eliminator() {
+    one_adopts_the_other(0, oag_race::Mode::Eliminator, 5_400);
+}
+
+#[test]
+#[ignore = "needs HD Fury and 2048 data"]
+fn an_hd_follows_2048s_eliminator() {
+    one_adopts_the_other(1, oag_race::Mode::Eliminator, 5_400);
 }
 
 /// Each pad has its own partner: the refresh timers travel by place.
@@ -240,9 +321,14 @@ fn every_weapon_pad_of_one_copy_is_nearest_to_one_pad_of_the_other() {
 fn a_2048_in_a_mixed_room_has_hds_laws_of_damage_and_absorbing() {
     let Some([hd, vita]) = sources() else { return };
     let laws = |source, mixed_room| {
-        let setup = oag_raceplay::load_sim(&options(source, "vineta_k/track.vex", mixed_room))
-            .expect("the race loads")
-            .setup;
+        let setup = oag_raceplay::load_sim(&options(
+            source,
+            "vineta_k/track.vex",
+            mixed_room,
+            oag_race::Mode::SingleRace,
+        ))
+        .expect("the race loads")
+        .setup;
         let craft = setup.craft_laws.expect("a title with laws of its own");
         (*craft, setup.cannon_absorb_by_magazine)
     };

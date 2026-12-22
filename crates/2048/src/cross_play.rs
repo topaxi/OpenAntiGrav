@@ -2,6 +2,7 @@
 //! (`docs/gameplay/cross-play.md`).
 
 use oag_title::cross_play::CrossPlay;
+use oag_title::eliminator::{EliminatorRule, PopupStyle, ScoreRule};
 use oag_title::{RaceDefaults, Title};
 
 use crate::race::{GUEST_TEAM_VARIANTS, HD_SHIP_DIR};
@@ -59,6 +60,15 @@ pub const RULES: &Title = &Title {
     weapons: oag_hd::TITLE.weapons,
     pickup_roster: oag_hd::TITLE.pickup_roster,
     weapon_pad_sets: oag_hd::TITLE.weapon_pad_sets,
+    // HD's awards and the room's target. The `+N` popups stay 2048's own look.
+    eliminator: oag_title::pre_race::Sourced::inherited(
+        EliminatorRule::Score(ScoreRule {
+            popups: Some(PopupStyle::LINEAGE_2048),
+            ..ScoreRule::fury(oag_hd::cross_play::ELIMINATOR_TARGET)
+        }),
+        "Wipeout HD",
+    ),
+    eliminator_flip: oag_hd::TITLE.eliminator_flip,
     reset_enables: oag_hd::TITLE.reset_enables,
     destroyed: oag_hd::TITLE.destroyed,
     contact_cues: oag_hd::TITLE.contact_cues,
