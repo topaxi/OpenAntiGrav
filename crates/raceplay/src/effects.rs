@@ -680,6 +680,7 @@ impl SimRace {
             self.sim.destroyed.sound,
             oag_title::destroyed::DestroyedSound::Blowup
                 | oag_title::destroyed::DestroyedSound::BlowupAndBlasts
+                | oag_title::destroyed::DestroyedSound::BlowupAndPlayerBlasts
         ) && self.sim.zone_end().is_none()
             && self.ship().physics.craft_state == oag_physics::CraftState::Destroyed
     }

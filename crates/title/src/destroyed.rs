@@ -28,9 +28,14 @@ pub enum BlastAt {
 /// Which sound a craft's destruction makes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DestroyedSound {
-    /// The player's own `~BLOWUP`, held through the explosion (Pulse, Pure); an opponent's
-    /// destruction plays nothing.
+    /// The player's own `~BLOWUP`, held through the explosion; an opponent's destruction plays
+    /// nothing.
     Blowup,
+    /// Pulse's: `~BLOWUP` as above, then `EXPLSMALL` at state 5 and `EXPLBIG` at the big blast,
+    /// positional on a rival's craft. The local player gets `EXPLSMALL_PC` and `EXPLBIG_PC`,
+    /// dry, and in Zone `SHIP_DEST` with the big blast
+    /// (`docs/ghidra/functions/psp-pulse-usa/emitter-range.md`, "The destroyed craft's cues").
+    BlowupAndPlayerBlasts,
     /// Pure's: `~BLOWUP` held through the explosion as above, then `EXPLSMALL` at state 5 and
     /// `EXPLBIG` at the big blast on every craft, positional, with no `_PC` variant and no
     /// `SHIP_DEST` (`docs/ghidra/functions/psp-pure-usa/ship-destroy.md`, rows 2, 14, 18).
@@ -39,6 +44,14 @@ pub enum DestroyedSound {
     /// blast, the player's looped `~SHIP_DESTROYED`, and `~SHIP_ONFIRE` on every craft of an
     /// ordinary race (`ship-destroy.md`, rows 3, 12 and 15).
     Ship,
+}
+
+impl DestroyedSound {
+    /// Whether the title voices a small blast at state 5 and a big one after it on every craft.
+    #[must_use]
+    pub const fn has_blasts(self) -> bool {
+        matches!(self, Self::BlowupAndBlasts | Self::BlowupAndPlayerBlasts)
+    }
 }
 
 /// When a wreck that has come to rest is let go before its dwell is up.
@@ -328,7 +341,7 @@ impl DestroyedCraft {
         wreck_from: WreckFrom::OutOfRace,
         blast_at: BlastAt::DwellEnd,
         leaves_world: false,
-        sound: DestroyedSound::Blowup,
+        sound: DestroyedSound::BlowupAndPlayerBlasts,
         camera: DestroyCamera::PULSE,
         wreck_hidden_at_blast: true,
         gaseous_flash: None,

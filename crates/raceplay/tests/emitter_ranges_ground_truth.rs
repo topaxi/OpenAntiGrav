@@ -42,6 +42,19 @@ fn psp_sounds(image: &str, ranged: bool) -> Option<Banks> {
         .map_or(oag_title::SequenceTick::Unknown, |zone| zone.tick);
     let mut archives = opened.archives;
     let mut sounds = Banks::load(&mut archives, banks, false, tick);
+    if opened.title.destroyed.value.sound.has_blasts() {
+        sounds.load_named(
+            &mut archives,
+            banks.ship,
+            tick,
+            &[
+                (Cue::ShipExplosionSmall, "EXPLSMALL"),
+                (Cue::ShipExplosion, "EXPLBIG"),
+                (Cue::ShipExplosionSmallPlayer, "EXPLSMALL_PC"),
+                (Cue::ShipExplosionPlayer, "EXPLBIG_PC"),
+            ],
+        );
+    }
     if ranged {
         let table = banks.emitter_ranges.expect("an emitter table");
         assert!(
@@ -859,6 +872,37 @@ fn a_pulse_rivals_speed_pad_takes_three_copies_and_a_seats_none() {
     a_second_seats_pad_is_never_counted_or_cut(|| psp_sounds(PULSE, true));
 }
 
+/// The local player's `_PC` blasts are posted to the manager: full and centred wherever the
+/// craft is from the ear.
+#[test]
+#[ignore = "needs a Pulse disc image in data/images/"]
+fn the_pulse_players_blasts_are_heard_wherever_the_ear_is() {
+    for cue in [Cue::ShipExplosionSmallPlayer, Cue::ShipExplosionPlayer] {
+        let Some(sounds) = psp_sounds(PULSE, true) else {
+            return;
+        };
+        let scene = |player: f32| Scene {
+            cue,
+            slot: 0,
+            player,
+            side: 0.0,
+            cockpit: false,
+            craft: |_| 20.0,
+            rocket: None,
+        };
+        let beside = hear_alone(&sounds, PULSE, &scene(1.0), "pc-beside");
+        let far = hear_alone(
+            &psp_sounds(PULSE, true).unwrap(),
+            PULSE,
+            &scene(500.0),
+            "pc-far",
+        );
+        assert!(beside.1 > 500, "{cue:?}: {} ms", beside.1);
+        assert_eq!(beside.1, far.1, "{cue:?}: cut by distance");
+        assert!(far.0[3] > beside.0[3] * 0.9, "{cue:?}: quieter far away");
+    }
+}
+
 #[test]
 #[ignore = "needs a Pure disc image in data/images/"]
 fn a_pure_rivals_speed_pad_takes_three_copies_and_a_seats_none() {
@@ -975,10 +1019,30 @@ fn a_pulse_shot_follows_its_craft_and_ends_out_of_range() {
     a_shot_follows_its_craft_and_ends_out_of_range(PULSE, Cue::QuakeLaunch, "pulse");
 }
 
+/// A destroyed rival's two blasts ride its craft and end out of range, on PSP and PS2.
+#[test]
+#[ignore = "needs the Pulse images in data/images/"]
+fn a_pulse_rivals_blasts_follow_their_craft_and_end_out_of_range() {
+    for (image, tag) in [(PULSE, "pulse-psp"), ("pulse-ps2-eu.chd", "pulse-ps2")] {
+        for (cue, name) in [
+            (Cue::ShipExplosionSmall, "small"),
+            (Cue::ShipExplosion, "big"),
+        ] {
+            a_shot_follows_its_craft_and_ends_out_of_range(image, cue, &format!("{tag}-{name}"));
+        }
+    }
+}
+
 #[test]
 #[ignore = "needs a Pure disc image in data/images/"]
 fn a_pure_shot_follows_its_craft_and_ends_out_of_range() {
     a_shot_follows_its_craft_and_ends_out_of_range(PURE, Cue::Rocket, "pure");
+}
+
+#[test]
+#[ignore = "needs a Pure disc image in data/images/"]
+fn a_pure_crafts_small_blast_follows_it_and_ends_out_of_range() {
+    a_shot_follows_its_craft_and_ends_out_of_range(PURE, Cue::ShipExplosionSmall, "pure-small");
 }
 
 /// Every cue on an emitter of its own is raised with a point: heard beside it, not past its

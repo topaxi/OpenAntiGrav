@@ -195,8 +195,10 @@ pub(super) fn banks_and_announcers(
             &[(oag_gameplay::cue::Cue::ShipDestroy, "shipdestroy")],
         );
     }
-    // Pure's `EXPLSMALL` and `EXPLBIG` out of its ship bank, for every craft.
-    if destroyed.sound == oag_title::destroyed::DestroyedSound::BlowupAndBlasts {
+    // `EXPLSMALL` and `EXPLBIG` out of the ship bank, for every craft, and where the title has
+    // them the local player's `_PC` names. A Zone ship bank holds no `_PC` name, so the report
+    // says so and the player's blasts stay silent there.
+    if destroyed.sound.has_blasts() {
         let bank = if mode == Mode::Zone {
             banks.ship_zone
         } else {
@@ -211,6 +213,35 @@ pub(super) fn banks_and_announcers(
                 (oag_gameplay::cue::Cue::ShipExplosion, "EXPLBIG"),
             ],
         );
+        if destroyed.sound == oag_title::destroyed::DestroyedSound::BlowupAndPlayerBlasts {
+            sounds.load_named(
+                archives,
+                bank,
+                tick,
+                &[
+                    (
+                        oag_gameplay::cue::Cue::ShipExplosionSmallPlayer,
+                        "EXPLSMALL_PC",
+                    ),
+                    (oag_gameplay::cue::Cue::ShipExplosionPlayer, "EXPLBIG_PC"),
+                ],
+            );
+            let results = race.sounds.frontend.and_then(|front| front.results);
+            if mode == Mode::Zone {
+                match results {
+                    Some(voices) => sounds.load_named(
+                        archives,
+                        voices.bank,
+                        tick,
+                        &[(oag_gameplay::cue::Cue::ShipDestroyedLine, "SHIP_DEST")],
+                    ),
+                    None => report.push(
+                        "sfx: SHIP_DEST not played: this title names no results speech bank"
+                            .to_string(),
+                    ),
+                }
+            }
+        }
     }
     // A title whose cues are Wwise events (Omega) plays those in place of the
     // named cues, which its stub banks do not hold.

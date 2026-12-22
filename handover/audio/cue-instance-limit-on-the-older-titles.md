@@ -22,7 +22,7 @@ The weapons bank is limited on every title with an `SBlk` bank; the law, the por
   [emitter-range.md](../../docs/ghidra/functions/vita-2048-eu-v104/emitter-range.md).
 - **Pulse and Pure, open** ([Pulse](../../docs/ghidra/functions/psp-pulse-usa/emitter-range.md),
   [Pure](../../docs/ghidra/functions/psp-pure-usa/emitter-range.md)): no `Sound_Play` site for `WEAPONPICKUP`;
-  `EXPLBIG` and `EXPLSMALL` are loaded from no bank, so craft explosions are silent; the original posts `ROCKET` and
+  the original posts `ROCKET` and
   `QUAKELAUNCH` for the player alone on Pulse (unread on Pure) and ours for every craft; PS2's own radii unread.
 - **HD's ranges, open:** a live read of the 33 slot pairs (the loader's name list is short, so slots from 14 on
   read another row than their name). Recipe: boot HD EU in RPCS3 into any race, break or read after
@@ -48,4 +48,3 @@ The weapons bank is limited on every title with an `SBlk` bank; the law, the por
 
 1. Walk the engine and ship start paths per title before opening their limits.
 2. Omega: give its `Title` an `EmitterRanges` once its cue-to-row mapping is read.
-3. Pulse and Pure: find why `EXPLBIG` and `EXPLSMALL` load from no bank.

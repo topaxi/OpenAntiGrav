@@ -1,6 +1,7 @@
-//! What a destroyed craft sounds like on a title whose
-//! [`oag_title::destroyed::DestroyedSound`] is `Ship` (HD/Fury): the blast, the local
-//! player's looped `~SHIP_DESTROYED` and the burning craft's `~SHIP_ONFIRE`.
+//! What a destroyed craft sounds like, by the title's
+//! [`oag_title::destroyed::DestroyedSound`]. `Ship` (HD/Fury): the blast, the local player's
+//! looped `~SHIP_DESTROYED` and the burning craft's `~SHIP_ONFIRE`. The PSP titles' two blasts
+//! are [`RaceSim::raise_blast_cues`].
 //!
 //! `Ship_SetState`'s case 4 plays the blast and opens both loops
 //! (`docs/ghidra/functions/ps3-hdfury-eu/ship-destroy.md`, row 3); state 6 stops
@@ -20,9 +21,9 @@ pub(crate) struct Heard {
     destroyed: bool,
     /// `~SHIP_ONFIRE` is open.
     on_fire: bool,
-    /// Pure's `EXPLSMALL` was raised (state 5 reached).
+    /// The small blast was raised (state 5 reached).
     small: bool,
-    /// Seconds before Pure's `EXPLBIG`, armed at state 5 and counted down on the big blast's own
+    /// Seconds before the big blast, armed at state 5 and counted down on the big blast's own
     /// clock (the view's, `craft_flash`), so it sounds where the sim stands still under the
     /// results too.
     big_in: Option<f32>,
@@ -39,7 +40,7 @@ impl RaceSim {
             self.raise_zone_end_cue(end);
             return;
         }
-        if self.destroyed.sound == DestroyedSound::BlowupAndBlasts {
+        if self.destroyed.sound.has_blasts() {
             self.raise_blast_cues();
             return;
         }
@@ -95,23 +96,41 @@ impl RaceSim {
         }
     }
 
-    /// Pure's `EXPLSMALL` as a craft goes out of the race (state 5) and `EXPLBIG` at the big
-    /// blast (`BLOWUP_DELAY` on), on every craft with no `_PC` variant (`ship-destroy.md`, rows 14 and
-    /// 18). A Zone craft ends as a wreck on this title too, with the same two cues.
+    /// `EXPLSMALL` as a craft goes out of the race (state 5) and `EXPLBIG` at the big blast
+    /// (`BLOWUP_DELAY` on), on every craft. Pure has no `_PC` variant (`psp-pure-usa/ship-destroy.md`,
+    /// rows 14 and 18); Pulse plays the local player's own two and, in Zone, `SHIP_DEST` with the
+    /// big one (`psp-pulse-usa/emitter-range.md`, "The destroyed craft's cues"). A Zone craft ends
+    /// as a wreck on both titles, with the same cues.
     pub(crate) fn raise_blast_cues(&mut self) {
+        let own_variants = self.destroyed.sound == DestroyedSound::BlowupAndPlayerBlasts;
+        let zone = self.world.mode() == Mode::Zone;
         for slot in 0..self.world.ship_count as usize {
             let ship = &self.world.ships[slot];
             let heard = self.destroyed_heard[slot];
+            let own = own_variants && self.world.person_flown(slot);
             let small =
                 ship.active && ship.physics.craft_state == oag_physics::CraftState::Eliminated;
             let mut big_in = heard.big_in;
             if small && !heard.small {
-                self.cues.push(CueEvent::new(Cue::ShipExplosionSmall, slot));
+                let cue = if own {
+                    Cue::ShipExplosionSmallPlayer
+                } else {
+                    Cue::ShipExplosionSmall
+                };
+                self.cues.push(CueEvent::new(cue, slot));
                 big_in = Some(crate::eliminator::DESTROYED_DWELL);
             } else if let Some(left) = big_in {
                 let left = left - self.dt;
                 big_in = if left <= 0.0 {
-                    self.cues.push(CueEvent::new(Cue::ShipExplosion, slot));
+                    let cue = if own {
+                        Cue::ShipExplosionPlayer
+                    } else {
+                        Cue::ShipExplosion
+                    };
+                    self.cues.push(CueEvent::new(cue, slot));
+                    if own && zone {
+                        self.cues.push(CueEvent::new(Cue::ShipDestroyedLine, slot));
+                    }
                     None
                 } else {
                     Some(left)

@@ -2,7 +2,7 @@
 //! none read from a file (`docs/ghidra/functions/psp-pulse-usa/emitter-range.md`).
 //! The PS2 edition takes the same.
 
-use oag_title::CueEmitter::{Craft, CraftOwn, CraftUnlessPlayer, Own};
+use oag_title::CueEmitter::{Craft, CraftOwn, CraftUnlessPlayer, Manager, Own};
 use oag_title::{CueEmitter, EmitterRange, EmitterRanges, RangeSource};
 
 /// `SoundEmitter_Init`'s radius, which a craft's emitter keeps.
@@ -72,6 +72,9 @@ const CUES: &[(&str, CueEmitter)] = &[
     ("~SHIELD", Craft),
     ("ABSORB", Craft),
     ("EXPLBIG", Craft),
+    // The local player's blasts are posted to the sound manager, with no emitter.
+    ("EXPLBIG_PC", Manager),
+    ("EXPLSMALL_PC", Manager),
     ("EXPLSMALL", CraftUnlessPlayer),
     ("SPEEDUPPAD", CraftUnlessPlayer),
     ("TURBO", CraftUnlessPlayer),
