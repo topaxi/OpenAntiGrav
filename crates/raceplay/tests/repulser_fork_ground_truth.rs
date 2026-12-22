@@ -34,6 +34,7 @@ fn only_the_split_circuits_carry_a_branch() {
             class: "VENOM".to_string(),
             mode: oag_race::Mode::SingleRace,
             track: Some(track.entry_name()),
+            no_effects: true,
             ..race::Options::default()
         }) else {
             continue;

@@ -32,6 +32,7 @@ fn load(path: &Path, track: Option<&str>) -> race::Loaded {
         source: path.display().to_string(),
         class: "VENOM".to_string(),
         track: track.map(str::to_string),
+        no_effects: true,
         ..race::Options::default()
     })
     .unwrap_or_else(|e| panic!("loading {track:?} from {}: {e:#}", path.display()))

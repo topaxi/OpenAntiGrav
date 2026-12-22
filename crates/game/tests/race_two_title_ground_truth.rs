@@ -85,11 +85,13 @@ fn naming_the_same_source_as_craft_source_changes_nothing() {
         let source = image.display().to_string();
         let plain = load(race::Options {
             source: source.clone(),
+            no_effects: true,
             ..race::Options::default()
         });
         let paired = load(race::Options {
             source: source.clone(),
             craft_source: Some(source.clone()),
+            no_effects: true,
             ..race::Options::default()
         });
         assert_eq!(
@@ -147,6 +149,7 @@ fn a_2048_track_races_with_a_pure_craft() {
         source: track_source.display().to_string(),
         craft_source: Some(craft_source.display().to_string()),
         mode: oag_race::Mode::TimeTrial,
+        no_effects: true,
         ..race::Options::default()
     });
 
@@ -212,6 +215,7 @@ fn a_team_variant_races_on_both_join_shapes() {
             team: Some("Assegai_c1".to_string()),
             class: "VENOM".to_string(),
             opponents: false,
+            no_effects: true,
             ..race::Options::default()
         });
         assert!(
@@ -227,6 +231,7 @@ fn a_team_variant_races_on_both_join_shapes() {
             team: Some(r"Auricom2048\1".to_string()),
             class: "VENOM".to_string(),
             opponents: false,
+            no_effects: true,
             ..race::Options::default()
         });
         assert!(
@@ -266,6 +271,7 @@ fn a_guest_team_races_standalone_on_2048_without_a_craft_split() {
         team: Some("Triakis_n1".to_string()),
         class: "VENOM".to_string(),
         opponents: false,
+        no_effects: true,
         ..race::Options::default()
     });
     assert!(

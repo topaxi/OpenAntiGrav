@@ -40,6 +40,7 @@ fn two_people_reach_the_end_with_both_results_and_one_view() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
         views: 2,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -213,6 +214,7 @@ fn head_to_head_people_end_on_a_board_of_two_with_a_winner() {
         mode: oag_race::Mode::Head2Head,
         views: 2,
         opponents: true,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

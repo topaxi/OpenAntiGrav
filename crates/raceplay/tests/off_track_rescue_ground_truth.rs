@@ -70,6 +70,7 @@ fn solo_player(level: oag_ai::Difficulty, track: &str, ticks: u64) -> Option<Sol
         mode: oag_race::Mode::SingleRace,
         difficulty: level,
         track: Some(track.to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -115,6 +116,7 @@ fn shoved_player(track: &str, index: usize, degrees: f32, speed: f32, ticks: u64
         mode: oag_race::Mode::SingleRace,
         difficulty: oag_ai::Difficulty::Ace,
         track: Some(track.to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -231,6 +233,7 @@ fn a_player_thrown_off_a_real_circuit_at_speed_comes_back() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
         track: Some("Data\\Environments\\14_Track\\track_reversed.vex".to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -329,6 +332,7 @@ fn not_every_circuit_authors_reset_geometry() {
                 class: "VENOM".to_string(),
                 mode: oag_race::Mode::SingleRace,
                 track: Some(entry.clone()),
+                no_effects: true,
                 ..race::Options::default()
             }) else {
                 continue;

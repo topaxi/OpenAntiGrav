@@ -65,6 +65,7 @@ fn watch(weapon: Weapon) -> (usize, usize) {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
         seed: Some(1),
+        no_effects: true,
         ..oag_raceplay::Options::default()
     })
     .expect("loading the race");

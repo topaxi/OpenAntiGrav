@@ -38,6 +38,7 @@ fn report(source: &Path, mode: oag_race::Mode) -> Vec<String> {
         source: source.display().to_string(),
         mode,
         zone_model: true,
+        no_effects: true,
         ..race::Options::default()
     })
     .unwrap_or_else(|e| panic!("loading {}: {e:#}", source.display()))
@@ -116,6 +117,7 @@ fn a_zone_race_on_dlc_vineta_k_draws_its_track_shapes_through_the_track_group() 
         source: source.display().to_string(),
         mode: oag_race::Mode::Zone,
         track: Some(r"Data\art\published\DLC1\environments\Vineta_K\track.vex".into()),
+        no_effects: true,
         ..race::Options::default()
     })
     .unwrap_or_else(|e| panic!("loading {}: {e:#}", source.display()))

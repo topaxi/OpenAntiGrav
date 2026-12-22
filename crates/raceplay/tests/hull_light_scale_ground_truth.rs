@@ -85,6 +85,7 @@ fn a_craft_no_tick_has_located_is_lit_by_the_tunnel_it_stands_in() {
         source: image.display().to_string(),
         track: Some(r"Data\Environments\16_Track\track.vex".to_string()),
         class: "VENOM".to_string(),
+        no_effects: true,
         ..oag_raceplay::Options::default()
     })
     .expect("loading Talon's Junction");
@@ -164,6 +165,7 @@ fn modestos_grid_hull_takes_the_second_light_the_ge_list_carries() {
         source: image.display().to_string(),
         track: Some(r"Data\Environments\03_Modesto_Heights\track.vex".to_string()),
         class: "VENOM".to_string(),
+        no_effects: true,
         ..oag_raceplay::Options::default()
     })
     .expect("loading Modesto Heights");
@@ -204,6 +206,7 @@ fn pulse_ps2_hulls_are_lit_with_the_half_ambient_floor_and_tunnel_directional_sc
         source: image.display().to_string(),
         track: Some(r"Data\Environments\16_Track\track.vex".to_string()),
         class: "VENOM".to_string(),
+        no_effects: true,
         ..oag_raceplay::Options::default()
     })
     .expect("loading Talon's Junction PS2");

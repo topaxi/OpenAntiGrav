@@ -58,6 +58,7 @@ fn start_on(image: &str, track: &str, class: &str) -> Option<race::Race> {
         track: Some(track.to_string()),
         class: class.to_string(),
         mode: oag_race::Mode::TimeTrial,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

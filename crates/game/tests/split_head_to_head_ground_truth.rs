@@ -54,6 +54,7 @@ fn two_people_on(
         mode: oag_race::Mode::Head2Head,
         views: 2,
         opponents: true,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

@@ -36,6 +36,7 @@ fn beamed(ticks: usize) -> Option<race::Race> {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
         team: Some("Assegai".to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

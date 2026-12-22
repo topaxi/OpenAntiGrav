@@ -221,6 +221,7 @@ fn start(circuit: &str) -> Option<race::Race> {
         track: Some(format!("Data\\Environments\\{circuit}_Track\\track.vex")),
         class: "VENOM".to_string(),
         mode: oag_race::Mode::TimeTrial,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -502,6 +503,7 @@ fn outpost_7_ramp_launch_normal_is_the_tracks_up() {
         track: Some("Data\\Environments\\07_Track\\track.vex".to_string()),
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -532,6 +534,7 @@ fn an_hd_plasma_bolt_rides_the_located_tracks_up() {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading an HD race");
@@ -690,6 +693,7 @@ fn the_grid_craft_holds_its_own_first_probes_on_pure() {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
         mode: oag_race::Mode::TimeTrial,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -747,6 +751,7 @@ fn the_grid_craft_builds_hds_own_box() {
         team: Some("FEISAR".to_string()),
         mode: oag_race::Mode::SingleRace,
         track: Some(r"Data\Environments\Talons_Junction\track.vex".to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

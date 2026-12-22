@@ -33,6 +33,7 @@ fn load(path: &std::path::Path, own: bool) -> race::Loaded {
             },
             ..Layering::none()
         }),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race")

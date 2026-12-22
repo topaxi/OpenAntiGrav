@@ -29,6 +29,7 @@ fn sections_of_the_flyby(track: &str) -> Option<Vec<u8>> {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
         track: Some(track.to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

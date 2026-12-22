@@ -30,6 +30,7 @@ fn a_2048_race_loads_its_own_ribbons_and_a_shot_lays_them() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
         seed: Some(1),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -165,6 +166,7 @@ fn a_2048_leach_beam_lays_its_launch_element_while_the_ball_flies() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
         seed: Some(1),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

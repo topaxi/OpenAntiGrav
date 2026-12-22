@@ -55,6 +55,7 @@ fn the_start_line_is_a_chord_ahead_of_the_slot_on_every_circuit() {
             class: "VENOM".to_string(),
             mode: oag_race::Mode::SingleRace,
             track: Some(track.entry_name()),
+            no_effects: true,
             ..race::Options::default()
         }) else {
             continue;
@@ -112,6 +113,7 @@ fn talons_junction_puts_the_line_where_the_original_does() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
         track: Some(r"Data\Environments\16_Track\track.vex".to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("Talon's Junction loads");

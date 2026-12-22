@@ -183,6 +183,7 @@ fn pulse_and_pure_draw_the_indicator_from_the_fallback() {
             source: image.display().to_string(),
             track: (!track.is_empty()).then(|| track.to_string()),
             seed: Some(1),
+            no_effects: true,
             ..oag_raceplay::Options::default()
         })
         .expect("a race loads");
@@ -215,6 +216,7 @@ fn pulse_and_pure_draw_the_indicator_from_the_fallback() {
             track: (!track.is_empty()).then(|| track.to_string()),
             mode: oag_race::Mode::Zone,
             seed: Some(1),
+            no_effects: true,
             ..oag_raceplay::Options::default()
         })
         .expect("a Zone race loads");

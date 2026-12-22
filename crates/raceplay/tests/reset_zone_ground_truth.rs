@@ -70,6 +70,7 @@ fn load_from(source: &Path, track: Option<&str>) -> Option<race::Loaded> {
         source: source.display().to_string(),
         class: "VENOM".to_string(),
         track: track.map(str::to_string),
+        no_effects: true,
         ..race::Options::default()
     })
     .ok()

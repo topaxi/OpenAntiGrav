@@ -21,6 +21,7 @@ fn rig_line(track: &str) -> Option<String> {
     let loaded = race::load(&race::Options {
         source: image.display().to_string(),
         track: Some(track.to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

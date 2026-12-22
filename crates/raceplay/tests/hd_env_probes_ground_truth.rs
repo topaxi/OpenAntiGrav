@@ -41,6 +41,7 @@ fn load(image: &str, track: Option<&str>) -> Option<race::Loaded> {
             source: path.display().to_string(),
             class: "VENOM".to_string(),
             track: track.map(str::to_string),
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race"),
@@ -159,6 +160,7 @@ fn a_2048_circuit_binds_its_probes_through_its_own_reader() {
         source: package.display().to_string(),
         class: "VENOM".to_string(),
         track: Some("Data\\art\\published\\environments\\altima\\track.vex".to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -212,6 +214,7 @@ fn empire_climb_grid_hull_cube_matches_the_original_live() {
         source: package.display().to_string(),
         class: "VENOM".to_string(),
         track: Some("Data\\art\\published\\environments\\tower\\track.vex".to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

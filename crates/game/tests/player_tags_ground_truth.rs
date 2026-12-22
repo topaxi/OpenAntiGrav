@@ -23,6 +23,7 @@ fn two_people(tags: bool) -> Option<race::Race> {
         mode: oag_race::Mode::TimeTrial,
         views: 2,
         opponents: true,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

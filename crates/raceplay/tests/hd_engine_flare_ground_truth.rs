@@ -52,6 +52,7 @@ fn load() -> Option<race::Loaded> {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
         opponent_teams: Vec::new(),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -252,6 +253,7 @@ fn harimaus_flame_groups_sit_at_the_origins_the_game_draws_them_at() {
         mode: oag_race::Mode::SingleRace,
         team: Some("harimau".to_string()),
         opponent_teams: Vec::new(),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -845,6 +847,7 @@ fn a_zone_race_takes_its_flame_origin_from_the_zone_hull() {
             class: "VENOM".to_string(),
             mode,
             opponent_teams: Vec::new(),
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race");
@@ -894,6 +897,7 @@ fn zone_pieces_come_from(source: &str, zone_dir: &str, label: &str, pieces: &[&s
             class: "VENOM".to_string(),
             mode,
             opponent_teams: Vec::new(),
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race");

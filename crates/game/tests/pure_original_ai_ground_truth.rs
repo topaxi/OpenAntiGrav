@@ -243,6 +243,7 @@ fn fly_allowing(track: &str, class: &str, start: PureClass, respawns: u32, destr
         mode: oag_race::Mode::SingleRace,
         track: Some(track.to_string()),
         seed: Some(1),
+        no_effects: true,
         ..oag_raceplay::Options::default()
     })
     .expect("loading the circuit");

@@ -134,6 +134,7 @@ fn the_laid_mines_the_draw_colours_are_the_ones_it_places() {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
         mode: Mode::Detonator,
+        no_effects: true,
         ..crate::Options::default()
     })
     .expect("loading an HD Detonator race");
@@ -160,6 +161,7 @@ fn a_laid_mines_recorded_size_scales_its_football_and_its_spikes() {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
         mode: Mode::Detonator,
+        no_effects: true,
         ..crate::Options::default()
     })
     .expect("loading an HD Detonator race");
@@ -194,6 +196,7 @@ fn an_hd_mine_turns_about_its_up_by_four_times_its_age() {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
         mode: Mode::Detonator,
+        no_effects: true,
         ..crate::Options::default()
     })
     .expect("loading an HD Detonator race");
@@ -243,6 +246,7 @@ fn a_laid_mines_visualiser_ring_faces_the_camera_and_follows_the_footballs_size(
         source: image.display().to_string(),
         class: "VENOM".to_string(),
         mode: Mode::Detonator,
+        no_effects: true,
         ..crate::Options::default()
     })
     .expect("loading an HD Detonator race");

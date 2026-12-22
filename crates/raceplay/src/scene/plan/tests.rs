@@ -120,6 +120,7 @@ fn started(image: &str, class: &str, track: Option<&str>) -> Option<Race> {
         class: class.to_string(),
         mode: oag_race::Mode::SingleRace,
         track: track.map(str::to_string),
+        no_effects: true,
         ..crate::Options::default()
     })
     .expect("loading a race");

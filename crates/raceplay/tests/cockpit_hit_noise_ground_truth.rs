@@ -22,6 +22,7 @@ fn noise_of(image: &str) -> Option<Noise> {
     let loaded = race::load(&race::Options {
         source: path.display().to_string(),
         mode: oag_race::Mode::SingleRace,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

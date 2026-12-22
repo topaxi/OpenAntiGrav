@@ -51,6 +51,7 @@ fn the_lerped_hull_agrees_with_the_one_projected_at_the_blended_pose() {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
         mode: oag_race::Mode::Zone,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

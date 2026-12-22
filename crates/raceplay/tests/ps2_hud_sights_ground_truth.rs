@@ -22,6 +22,7 @@ fn the_ps2_sight_models_decode_into_the_sheet() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
         opponent_teams: Vec::new(),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -52,6 +53,7 @@ fn every_ps2_team_has_a_textured_wreck() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
         opponent_teams: Vec::new(),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -84,6 +86,7 @@ fn a_ps2_circuit_plays_its_placed_effects_and_cuts_to_its_cameras() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
         opponent_teams: Vec::new(),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

@@ -31,6 +31,7 @@ fn an_eliminator_draws_the_race_line_with_every_craft_on_it() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::Eliminator,
         seed: Some(1),
+        no_effects: true,
         ..oag_raceplay::Options::default()
     })
     .expect("loading an HD Eliminator");
@@ -110,6 +111,7 @@ fn a_single_race_carries_no_race_line() {
         mode: oag_race::Mode::SingleRace,
         seed: Some(1),
         ribbon: true,
+        no_effects: true,
         ..oag_raceplay::Options::default()
     })
     .expect("loading an HD single race");
@@ -171,6 +173,7 @@ fn a_racebox_eliminator_is_scored_to_the_slider_target() {
         mode: oag_race::Mode::Eliminator,
         difficulty: oag_ai::Difficulty::Novice,
         seed: Some(1),
+        no_effects: true,
         ..oag_raceplay::Options::default()
     })
     .expect("loading an HD Eliminator");
@@ -213,6 +216,7 @@ fn an_opponents_first_lap_pays_through_the_tick() {
         mode: oag_race::Mode::Eliminator,
         seed: Some(1),
         ribbon: true,
+        no_effects: true,
         ..oag_raceplay::Options::default()
     })
     .expect("loading an HD Eliminator");
@@ -262,12 +266,14 @@ fn a_score_race_ignores_a_stored_kill_pick() {
         eliminator_kill_target: Some(5),
         seed: Some(1),
         ribbon: true,
+        no_effects: true,
         ..oag_raceplay::Options::default()
     };
     let picked = oag_raceplay::load_sim(&options).expect("loading an HD Eliminator");
     assert_eq!(picked.setup.eliminator_kill_target, Some(200));
     let cell = oag_raceplay::load_sim(&oag_raceplay::Options {
         eliminator_score_target: Some(260),
+        no_effects: true,
         ..options
     })
     .expect("loading an HD Eliminator");
@@ -297,6 +303,7 @@ fn sweep_score_changes() {
         mode: oag_race::Mode::Eliminator,
         difficulty,
         seed: Some(seed),
+        no_effects: true,
         ..oag_raceplay::Options::default()
     })
     .expect("loading an HD Eliminator");
@@ -484,6 +491,7 @@ fn race_variant(
         seed: Some(seed),
         skill_level,
         ribbon: true,
+        no_effects: true,
         ..oag_raceplay::Options::default()
     })
     .expect("loading an Eliminator");
@@ -667,6 +675,7 @@ fn sweep_race_length() {
         oag_raceplay::load_sim(&oag_raceplay::Options {
             source: source.to_string_lossy().into_owned(),
             mode: oag_race::Mode::Eliminator,
+            no_effects: true,
             ..oag_raceplay::Options::default()
         })
         .expect("loading the table's source")

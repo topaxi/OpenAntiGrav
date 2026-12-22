@@ -49,6 +49,7 @@ fn measure(mode: oag_race::Mode, warm: u64, conform: bool) -> Option<Window> {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
         mode,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

@@ -85,6 +85,7 @@ fn load(
         weapons_override: Some(false),
         track: track.map(str::to_string),
         ribbon,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -299,6 +300,7 @@ fn no_opponent_ever_gets_either_level() {
             mode: oag_race::Mode::SingleRace,
             weapons_override: Some(false),
             track: Some(oag_hd::race::DEFAULT_TRACK.to_string()),
+            no_effects: true,
             ..race::Options::default()
         })
         .unwrap();

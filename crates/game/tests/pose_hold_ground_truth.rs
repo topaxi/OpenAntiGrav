@@ -98,6 +98,7 @@ fn a_held_pose_takes_the_engine_ribbon_with_the_hull() {
         track: Some(r"Data\Environments\13_Track\track.vex".to_string()),
         seed: Some(1),
         opponents: false,
+        no_effects: true,
         ..oag_raceplay::Options::default()
     })
     .expect("loading the race");

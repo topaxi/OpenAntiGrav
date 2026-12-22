@@ -56,6 +56,7 @@ fn a_wrecked_player_is_seen_from_the_circuits_own_camera() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::TimeTrial,
         track: Some(TRACK.to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -142,6 +143,7 @@ fn an_hd_destroyed_seat_picks_a_camera_node_near_the_wreck() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::TimeTrial,
         track: Some(HD_TRACK.to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading an HD circuit");
@@ -219,6 +221,7 @@ fn an_hd_eliminator_player_is_seen_from_a_camera_node_until_the_respawn() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::Eliminator,
         track: Some(HD_TRACK.to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading an HD circuit");
@@ -260,6 +263,7 @@ fn a_2048_eliminator_player_is_held_until_the_respawn() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::Eliminator,
         track: Some(oag_2048::race::DEFAULT_TRACK.to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the circuit");
@@ -310,6 +314,7 @@ fn an_omega_destroyed_seat_is_cut_to_a_camera_node_then_held() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::TimeTrial,
         track: Some(track.to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the circuit");
@@ -372,6 +377,7 @@ fn a_2048_destroyed_seat_holds_on_a_circuit_with_no_camera_node() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::TimeTrial,
         track: Some(oag_2048::race::DEFAULT_TRACK.to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the circuit");

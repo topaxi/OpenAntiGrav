@@ -371,6 +371,7 @@ fn a_seated_persons_pick_reaches_their_craft() {
         mode: oag_race::Mode::SingleRace,
         team: Some("Assegai".to_string()),
         seat_picks: picks,
+        no_effects: true,
         ..oag_raceplay::Options::default()
     };
     let pick = |skin: Option<&str>| oag_raceplay::SeatPick {
@@ -443,6 +444,7 @@ fn the_flyby_plays_full_screen_and_the_split_starts_after_it() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
         views: 2,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

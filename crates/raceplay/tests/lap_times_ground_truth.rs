@@ -70,6 +70,7 @@ fn clocks(track: &str, ticks: u64) -> Option<Vec<Clock>> {
         mode: oag_race::Mode::SingleRace,
         difficulty: oag_ai::Difficulty::Ace,
         track: Some(track.to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
