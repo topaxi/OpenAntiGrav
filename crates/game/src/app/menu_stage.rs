@@ -797,13 +797,13 @@ impl MenuStage {
         if let Some(Screen::PureChain(open)) = screen.as_deref_mut() {
             return self.render_pure_chain(
                 open,
-                gpu,
-                encoder,
-                view,
-                viewport,
-                shown,
-                frozen_race,
-                ticker_tips,
+                screens::encoding(gpu, encoder, view),
+                screens::PageBehind {
+                    viewport,
+                    shown,
+                    frozen_race,
+                    ticker_tips,
+                },
             );
         }
         if let Some(Screen::PureReveal(open)) = screen.as_deref_mut() {
@@ -822,49 +822,49 @@ impl MenuStage {
         if let Some(Screen::Join(open)) = screen.as_deref_mut() {
             return self.render_join(
                 open.screen(),
-                gpu,
-                encoder,
-                view,
-                viewport,
-                shown,
-                frozen_race,
-                ticker_tips,
+                screens::encoding(gpu, encoder, view),
+                screens::PageBehind {
+                    viewport,
+                    shown,
+                    frozen_race,
+                    ticker_tips,
+                },
             );
         }
         if let Some(Screen::Lan(lan)) = screen.as_deref_mut() {
             return self.render_join(
                 lan,
-                gpu,
-                encoder,
-                view,
-                viewport,
-                shown,
-                frozen_race,
-                ticker_tips,
+                screens::encoding(gpu, encoder, view),
+                screens::PageBehind {
+                    viewport,
+                    shown,
+                    frozen_race,
+                    ticker_tips,
+                },
             );
         }
         if let Some(Screen::WindowLayout(open)) = screen.as_deref_mut() {
             return self.render_window_layout(
                 open,
-                gpu,
-                encoder,
-                view,
-                viewport,
-                shown,
-                frozen_race,
-                ticker_tips,
+                screens::encoding(gpu, encoder, view),
+                screens::PageBehind {
+                    viewport,
+                    shown,
+                    frozen_race,
+                    ticker_tips,
+                },
             );
         }
         if let Some(Screen::SeatAssign(open)) = screen.as_deref_mut() {
             return self.render_seat_assign(
                 open,
-                gpu,
-                encoder,
-                view,
-                viewport,
-                shown,
-                frozen_race,
-                ticker_tips,
+                screens::encoding(gpu, encoder, view),
+                screens::PageBehind {
+                    viewport,
+                    shown,
+                    frozen_race,
+                    ticker_tips,
+                },
             );
         }
         // The Race Campaign's own screens - no preview mesh, no slideshow:

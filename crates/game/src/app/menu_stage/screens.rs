@@ -3,6 +3,7 @@
 //! Wipeout Pure's SINGLE PLAYER screens and the split-screen join screen.
 
 use anyhow::Result;
+use oag_raceplay::Encoding;
 use oag_ui::menu;
 
 use super::{MenuStage, footer};
@@ -22,30 +23,53 @@ use crate::app::gpu::Gpu;
 /// this project's own rather than a reading of one.
 pub(crate) const PAUSE_OVERLAY: [f32; 4] = [0.0, 0.0, 0.0, 0.55];
 
+/// What the page behind a screen over the menus carries into its draw.
+pub(super) struct PageBehind<'a> {
+    pub viewport: (f32, f32, f32, f32),
+    /// The backdrop behind the rows, left out over a parked race.
+    pub shown: Option<menu::Picture>,
+    pub frozen_race: bool,
+    pub ticker_tips: &'a [String],
+}
+
+/// The window's own [`Gpu`] as the race's [`Encoding`] takes it.
+pub(super) fn encoding<'a>(
+    gpu: &'a Gpu,
+    encoder: &'a mut wgpu::CommandEncoder,
+    view: &'a wgpu::TextureView,
+) -> Encoding<'a> {
+    Encoding {
+        gpu: oag_raceplay::Gpu {
+            device: &gpu.device,
+            queue: &gpu.queue,
+            view,
+        },
+        encoder,
+    }
+}
+
 impl MenuStage {
     /// Wipeout Pure's SINGLE PLAYER screens, drawn as the title's own menu pages
     /// are: on the frame the page behind would carry (its background and marks,
     /// the `Confirm` legend and ticker), with the page's rows replaced by the
     /// screen's (`oag_ui_screens::pure_chain::draw_list`).
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "the same facts `MenuStage::render` already has in hand"
-    )]
     pub(super) fn render_pure_chain(
         &mut self,
         open: &mut crate::app::pure_chain_stage::PureChainStage,
-        gpu: &Gpu,
-        encoder: &mut wgpu::CommandEncoder,
-        view: &wgpu::TextureView,
-        viewport: (f32, f32, f32, f32),
-        shown: Option<menu::Picture>,
-        frozen_race: bool,
-        ticker_tips: &[String],
+        encoding: Encoding<'_>,
+        behind: PageBehind<'_>,
     ) -> Result<()> {
+        let PageBehind {
+            viewport,
+            shown,
+            frozen_race,
+            ticker_tips,
+        } = behind;
+        let Encoding { gpu, encoder } = encoding;
         // The picture beside the rows lives on a sheet of its own, the front
         // end's plus the textures shown so far.
         if let Some(sheet) = open.art_mut().take_sheet() {
-            self.renderer.set_sprites(&gpu.device, &gpu.queue, sheet);
+            self.renderer.set_sprites(gpu.device, gpu.queue, sheet);
         }
         let art = open.art().draws((1.0 - self.draw_alpha) * self.step_dt);
         let mut layers = oag_ui_screens::pure_chain::draw_list(
@@ -70,10 +94,10 @@ impl MenuStage {
         }
         self.renderer.render_with(
             wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-            &gpu.device,
-            &gpu.queue,
+            gpu.device,
+            gpu.queue,
             encoder,
-            view,
+            gpu.view,
             &list,
             viewport,
             footer::resolve_clip(None, ticker_clip, frozen_race),
@@ -84,21 +108,19 @@ impl MenuStage {
     /// The split-screen join screen, drawn as Wipeout Pure's SINGLE PLAYER
     /// screens are: on the frame the page behind it would carry, with the
     /// page's rows replaced by the screen's (`oag_ui_screens::join::draw_list`).
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "the same facts `MenuStage::render` already has in hand"
-    )]
     pub(super) fn render_join(
         &mut self,
         screen: &oag_ui_screens::join::Join,
-        gpu: &Gpu,
-        encoder: &mut wgpu::CommandEncoder,
-        view: &wgpu::TextureView,
-        viewport: (f32, f32, f32, f32),
-        shown: Option<menu::Picture>,
-        frozen_race: bool,
-        ticker_tips: &[String],
+        encoding: Encoding<'_>,
+        behind: PageBehind<'_>,
     ) -> Result<()> {
+        let PageBehind {
+            viewport,
+            shown,
+            frozen_race,
+            ticker_tips,
+        } = behind;
+        let Encoding { gpu, encoder } = encoding;
         let layers = oag_ui_screens::join::draw_list(
             screen,
             &self.skin,
@@ -117,10 +139,10 @@ impl MenuStage {
         }
         self.renderer.render_with(
             wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-            &gpu.device,
-            &gpu.queue,
+            gpu.device,
+            gpu.queue,
             encoder,
-            view,
+            gpu.view,
             &list,
             viewport,
             footer::resolve_clip(None, ticker_clip, frozen_race),
@@ -130,21 +152,19 @@ impl MenuStage {
 
     /// The window layout screen, drawn as the join screen is
     /// (`oag_ui_screens::window_layout::draw_list`).
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "the same facts `MenuStage::render` already has in hand"
-    )]
     pub(super) fn render_window_layout(
         &mut self,
         open: &oag_ui_screens::window_layout::Picker,
-        gpu: &Gpu,
-        encoder: &mut wgpu::CommandEncoder,
-        view: &wgpu::TextureView,
-        viewport: (f32, f32, f32, f32),
-        shown: Option<menu::Picture>,
-        frozen_race: bool,
-        ticker_tips: &[String],
+        encoding: Encoding<'_>,
+        behind: PageBehind<'_>,
     ) -> Result<()> {
+        let PageBehind {
+            viewport,
+            shown,
+            frozen_race,
+            ticker_tips,
+        } = behind;
+        let Encoding { gpu, encoder } = encoding;
         let layers = oag_ui_screens::window_layout::draw_list(
             open,
             &self.skin,
@@ -160,10 +180,10 @@ impl MenuStage {
         let (list, ticker_clip) = footer::append(layers.flatten(), footer);
         self.renderer.render_with(
             wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-            &gpu.device,
-            &gpu.queue,
+            gpu.device,
+            gpu.queue,
             encoder,
-            view,
+            gpu.view,
             &list,
             viewport,
             footer::resolve_clip(None, ticker_clip, frozen_race),
@@ -173,21 +193,19 @@ impl MenuStage {
 
     /// The seat assignment screen, drawn as the layout screen is
     /// (`oag_ui_screens::seat_assign::draw_list`).
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "the same facts `MenuStage::render` already has in hand"
-    )]
     pub(super) fn render_seat_assign(
         &mut self,
         open: &oag_ui_screens::seat_assign::SeatAssign,
-        gpu: &Gpu,
-        encoder: &mut wgpu::CommandEncoder,
-        view: &wgpu::TextureView,
-        viewport: (f32, f32, f32, f32),
-        shown: Option<menu::Picture>,
-        frozen_race: bool,
-        ticker_tips: &[String],
+        encoding: Encoding<'_>,
+        behind: PageBehind<'_>,
     ) -> Result<()> {
+        let PageBehind {
+            viewport,
+            shown,
+            frozen_race,
+            ticker_tips,
+        } = behind;
+        let Encoding { gpu, encoder } = encoding;
         let layers = oag_ui_screens::seat_assign::draw_list(
             open,
             &self.skin,
@@ -203,10 +221,10 @@ impl MenuStage {
         let (list, ticker_clip) = footer::append(layers.flatten(), footer);
         self.renderer.render_with(
             wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-            &gpu.device,
-            &gpu.queue,
+            gpu.device,
+            gpu.queue,
             encoder,
-            view,
+            gpu.view,
             &list,
             viewport,
             footer::resolve_clip(None, ticker_clip, frozen_race),
