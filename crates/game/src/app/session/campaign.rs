@@ -722,15 +722,29 @@ impl Session {
     }
 
     /// The craft a downloadable campaign flies: the HD grid's stored pick when this title's guest
-    /// roster carries it, else the campaign's own.
+    /// roster carries it, else the campaign's own. A stored craft the roster does not have, or a
+    /// Fury one without the Fury package, is the team's classic craft.
     fn add_on_craft(&self, add_on: &oag_title::AddOn) -> String {
         let race = &self.settings.race;
-        self.shell
+        let Some((shell, guest)) = self
+            .shell
             .as_ref()
-            .and_then(|shell| shell.title.race.guest_roster)
-            .filter(|guest| guest.variants.teams.contains(&race.hd_team.as_str()))
-            .map(|guest| guest.variants.join.combine(&race.hd_team, &race.hd_variant))
-            .unwrap_or_else(|| add_on.default_team.to_string())
+            .and_then(|shell| Some((shell, shell.title.race.guest_roster?)))
+        else {
+            return add_on.default_team.to_string();
+        };
+        if !guest.variants.teams.contains(&race.hd_team.as_str()) {
+            return add_on.default_team.to_string();
+        }
+        let fury = shell.add_on_campaigns.contains(&"Fury");
+        let suffix = guest
+            .variants
+            .variants
+            .iter()
+            .map(|variant| variant.suffix)
+            .find(|suffix| *suffix == race.hd_variant && (fury || suffix.is_empty()))
+            .unwrap_or("");
+        guest.variants.join.combine(&race.hd_team, suffix)
     }
 
     /// `AI_ResolveSkillScale`'s campaign-cell branch

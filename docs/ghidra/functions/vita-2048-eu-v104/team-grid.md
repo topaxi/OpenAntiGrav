@@ -125,6 +125,9 @@ and the tables' bytes; not traced live).
   read. The hit area is the cell's pitch, not the original's 68 unit height.
 - **The panel** reads the HD teams' `<FE>` (`normal`, `concept1`, `nitro`) with
   `RC_SPEED`, `RC_HANDLING`, `RC_SHIELD`, `RC_THRUST`.
+- **Without the Fury package** (ours): no tabs, the shoulder buttons stay on the
+  classic craft, and a stored Fury craft (or one the roster does not have) shows
+  and flies as the team's classic one.
 - **Preset craft**: every one of the 167 HD and Fury cells authors `ship="None"`
   and `ShipChoice="Yes"`, so every card offers Change craft.
 

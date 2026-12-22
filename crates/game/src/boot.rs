@@ -211,6 +211,8 @@ pub struct Shell {
     pub tracks: Vec<oag_raceplay::catalogue::Track>,
     /// The title's half of its family, when the source holds the family's content.
     pub half: Option<oag_title::cross_play::Half>,
+    /// The campaigns of the downloadable packages mounted (`oag_title::AddOn::campaign`).
+    pub add_on_campaigns: Vec<&'static str>,
     /// The family's craft [`Self::teams`] leaves out.
     pub family_teams: Vec<oag_raceplay::catalogue::Team>,
     /// The circuits a Zone race can be picked from. See [`oag_title::ZoneCircuit::menu_tracks`].
@@ -983,6 +985,11 @@ pub fn load_shell(
             platform: archives.layout.platform,
             serial: archives.layout.serial.clone(),
             half,
+            add_on_campaigns: archives
+                .add_ons
+                .iter()
+                .map(|add_on| add_on.campaign)
+                .collect(),
             family_teams,
             screens,
             encrypted_dlc,
@@ -1183,6 +1190,7 @@ pub fn assemble(shell: Shell, media: Media) -> Boot {
         tracks,
         zone_tracks: _,
         half: _,
+        add_on_campaigns: _,
         family_teams: _,
         demo_config: _,
         benchmark_presets: _,

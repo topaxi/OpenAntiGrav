@@ -168,11 +168,14 @@ impl Frontend {
     }
 
     pub(super) fn hd_shown(&self) -> (usize, usize) {
-        self.touch
+        let (team, craft) = self
+            .touch
             .hd
             .choice
             .or(self.touch.hd.seed)
-            .unwrap_or((0, 0))
+            .unwrap_or((0, 0));
+        // A stored Fury craft without the Fury package shows as the classic one.
+        (team, if self.fury_offered() { craft } else { 0 })
     }
 
     /// The craft whose hull the screen shows.

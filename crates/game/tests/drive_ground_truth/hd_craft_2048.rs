@@ -230,17 +230,15 @@ fn racebox_flies_a_native_craft_after_an_hd_one() {
 fn racebox_offers_only_the_five_without_a_pack() {
     let Some(image) = vita() else { return };
     let bare = oag_testdata::scratch::dir("hd-craft-2048-nopack");
-    // The source walk skips symlinks, so the archives are hard links.
-    for file in [
-        "base/PSP2/data.psarc",
-        "patch-v104/PSP2/data1.psarc",
-        "patch-v104/PSP2/data2.psarc",
-    ] {
-        let to = bare.join(file);
-        std::fs::create_dir_all(to.parent().expect("a folder")).expect("making it");
-        let from = std::fs::canonicalize(image.join(file)).expect("finding the archive");
-        std::fs::hard_link(from, to).expect("linking the archive");
-    }
+    link_package(
+        &image,
+        bare.path(),
+        &[
+            "base/PSP2/data.psarc",
+            "patch-v104/PSP2/data1.psarc",
+            "patch-v104/PSP2/data2.psarc",
+        ],
+    );
     let run = drive_with(
         &bare,
         "hd-craft-2048-nopack-run",
@@ -254,4 +252,77 @@ fn racebox_offers_only_the_five_without_a_pack() {
     );
     assert!(run.output.status.success(), "{}", run.why_not_success());
     assert_eq!(teams_offered(&run), 5);
+}
+
+/// Lays out a package tree of hard links to `image`'s archives in `into`: the source walk
+/// skips symlinks.
+fn link_package(image: &std::path::Path, into: &std::path::Path, files: &[&str]) {
+    for file in files {
+        let to = into.join(file);
+        std::fs::create_dir_all(to.parent().expect("a folder")).expect("making it");
+        let from = std::fs::canonicalize(image.join(file)).expect("finding the archive");
+        std::fs::hard_link(from, to).expect("linking the archive");
+    }
+}
+
+/// A stored Fury craft with the Fury package gone: the grid shows the classic craft and the HD
+/// campaign flies it.
+#[test]
+#[ignore = "needs the extracted 2048 package"]
+fn a_fury_craft_stored_without_the_fury_package_flies_the_classic_one() {
+    let Some(image) = vita() else { return };
+    let picked = drive_with(
+        &image,
+        "hd-craft-2048-stale",
+        &format!(
+            "{TO_GRID}; {HD_CARD}; press square; until frontend=team within 300; ticks 30; \
+             press right; ticks 5; press r; ticks 5; press cross; ticks 30; \
+             until event_card=0 within 300; {LAUNCH}; expect race.team=Qirex_c1"
+        ),
+        None,
+        &[],
+    );
+    assert!(
+        picked.output.status.success(),
+        "{}",
+        picked.why_not_success()
+    );
+    let hd_only = oag_testdata::scratch::dir("hd-craft-2048-hd-only");
+    link_package(
+        &image,
+        hd_only.path(),
+        &[
+            "base/PSP2/data.psarc",
+            "patch-v104/PSP2/data1.psarc",
+            "patch-v104/PSP2/data2.psarc",
+            "dlc1/PSP2/dlc1.psarc",
+        ],
+    );
+    // Straight off the card, with the stored pick still the Fury one.
+    let launched = drive_again(
+        picked,
+        hd_only.path(),
+        &format!("{TO_GRID}; {HD_CARD}; {LAUNCH}; expect race.team=Qirex"),
+        &[],
+    );
+    assert!(
+        launched.output.status.success(),
+        "{}",
+        launched.why_not_success()
+    );
+    // Right and left commit the craft the grid shows, which the profile then stores.
+    let again = drive_again(
+        launched,
+        hd_only.path(),
+        &format!(
+            "{TO_GRID}; {HD_CARD}; press square; until frontend=team within 300; ticks 30; \
+             press right; ticks 5; press left; ticks 5; press cross; ticks 30; \
+             until event_card=0 within 300; {LAUNCH}; expect race.team=Qirex"
+        ),
+        &[],
+    );
+    assert!(again.output.status.success(), "{}", again.why_not_success());
+    let stored = std::fs::read_to_string(again.profile.join("config/oag/settings.toml"))
+        .expect("reading the profile's settings");
+    assert!(stored.contains("hd_variant = \"\""), "{stored}");
 }
