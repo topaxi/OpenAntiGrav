@@ -1,29 +1,22 @@
 ---
-status: ready-to-wire
+status: parked
 titles: [all]
-updated: 2026-12-13
-summary: "The Blender add-on drops a track's pad sets, [pads.<mode>] table and plate indices on re-export."
-size: M (60)
-difficulty: medium (60)
+updated: 2026-12-22
+summary: "Idea: a track file's art and triggers could react to the race mode, as its pads already do."
+size: M (30)
+difficulty: medium (30)
 ---
 
-# The Blender add-on cannot author a track's pads per race mode
+# A track file's art does not react to the race mode
 
-The format and the race wiring are in place: [`docs/formats/track-file.md`, "Pads per race
-mode"](../../docs/formats/track-file.md#pads-per-race-mode) (`[pads.<mode>]`, `_OAG_PAD_SET`,
-`oag_pad_index`). The add-on writes none of them, so a re-export drops them.
+Pads per race mode work, in the file, the race and the Blender add-on
+([`docs/formats/track-file.md`, "Pads per race
+mode"](../../docs/formats/track-file.md#pads-per-race-mode)).
 
 ## Open
 
-- No set picker on pad empties, no mode table on the scene, no `oag_pad_index` on the plates it
-  places (`oag_plate_of` already links a plate to its pad in Blender).
+- Art meshes and triggers cannot react to the mode (gates, shortcuts, decoration). Not designed.
 
 ## Next Steps
 
-1. Set picker on pad empties, the mode table on the scene, `oag_pad_index` from `oag_plate_of`, all
-   round-tripped; update the fixtures and `crates/trackfile/tests/blender.rs`. Then
-   `docs/formats/track-file.md`, `docs/tools/blender.md` and
-   `assets/mods/examples/.claude/skills/oag-mod-author/SKILL.md` in the same change (submodule).
-
-Later, not planned here: art meshes and triggers that react to the mode (gates, shortcuts,
-decoration), reusing the same mode names.
+1. Design it when a track wants it, reusing the mode names `[pads.<mode>]` takes.
