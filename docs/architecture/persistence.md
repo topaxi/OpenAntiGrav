@@ -225,6 +225,19 @@ that is the one site whose race actually has a `scoreboard::Board` for it to
 be drawn on; `Session::escape` leaves before a results table exists on the
 two modes it alone captures.
 
+### Network races
+
+A LAN or online race moves the lifetime statistics a race moves offline (laps, and race time per
+mode; there is no race counter) and nothing in the records: no best lap, total, medal or ghost.
+`Session::count_network_race` files it, for this machine's own craft, at two points: the finish
+(`build_endrace`, every person in) and leaving for the menus (`open_menus_from`, the one way
+out: ESC, a lost link, a server that ended the race, BACK from the results). A lost graphics
+device files nothing: that run can REJOIN RACE, and would count the race twice. A game killed
+or closed mid-race files nothing either, as single player does; the run that rejoins it then
+counts the whole race, including the laps the away driver flew. A client that runs headless
+with `--screenshot` writes no records file at all. A split screen's race is counted by neither
+path, as offline (`net_rejoin_ground_truth`).
+
 ## The results table
 
 `crate::scoreboard::draw_list` draws up to two extra lines under the `RACE

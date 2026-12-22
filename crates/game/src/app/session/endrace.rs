@@ -50,6 +50,9 @@ impl Session {
     /// the screens - is expensive enough that retrying it per frame is a
     /// performance bug rather than a log one.
     pub(crate) fn build_endrace(&mut self) {
+        if matches!(self.stack.top(), Stage::Race(stage) if stage.race.core.sim.finished()) {
+            self.count_network_race();
+        }
         let Stage::Race(stage) = self.stack.top() else {
             return;
         };

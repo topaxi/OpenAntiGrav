@@ -552,6 +552,7 @@ pub const FRONT_END: &oag_title::FrontEnd = &oag_title::FrontEnd {
 
 pub mod campaign;
 pub mod effects;
+mod emitter_ranges;
 pub mod frontend;
 pub mod hud;
 pub mod main_menu;

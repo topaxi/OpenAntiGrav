@@ -1001,7 +1001,8 @@ is `Controller::Remote` on every peer, the client's own included, because the
 controllers are hashed; which craft is this machine's is view-side
 (`Race::set_seat`). The menus' ONLINE row opens the online lobby flow ([online lobby](online-lobby.md#8-the-online-menus-2026-10-16); LAN is [LAN play](#lan-play-2026-10-14) below). Start and focus loss
 do not pause a network race, and it writes no record and no ghost (its inputs are
-predictions corrected by a server, under the server's settings).
+predictions corrected by a server, under the server's settings); it does count in this
+machine's lifetime statistics ([persistence](../architecture/persistence.md#network-races)).
 
 ### Measured on localhost (2026-10-14)
 

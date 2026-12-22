@@ -1,6 +1,9 @@
 //! How far a cue is heard: an authored range where the title has them
 //! ([`oag_title::EmitterRanges`]), else the radius and curve of [`oag_audio::Emitter`].
 //!
+//! A title with `<Gamma>` `<Ship>` bends the curve of the craft's emitter by how many craft are
+//! audible (`docs/ghidra/functions/ps3-hdfury-eu/emitter-range.md`, "The level").
+//!
 //! The law of an authored range is 2048's
 //! (`docs/ghidra/functions/vita-2048-eu-v104/emitter-range.md`, "The level"): full level up to the
 //! inner distance, straight down to nothing at the outer one, then the title's volume curve.
@@ -22,6 +25,39 @@ pub struct Range {
     outer: f32,
     /// One over the authored `<Gamma>`.
     exponent: f32,
+    /// Whether it is the craft's emitter, whose curve [`ShipGamma`] replaces.
+    ship: bool,
+}
+
+/// The title's `<Gamma>` `<Ship>` pair over the ships' own emitter range.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct ShipGamma {
+    alone: f32,
+    crowded: f32,
+    craft: EmitterRange,
+}
+
+impl ShipGamma {
+    /// The exponent with `craft` heard from `listener`: the sum of every craft's share of its own
+    /// range, less one, over the seven others (`0x003008c8`).
+    fn exponent(&self, listener: &Listener, craft: &[Option<(Vec3, f32)>]) -> f32 {
+        let EmitterRange { inner, outer } = self.craft;
+        let sum: f32 = craft
+            .iter()
+            .flatten()
+            .filter_map(|&(at, _)| {
+                let placed = Emitter {
+                    position: at.to_array(),
+                    radius: f32::MAX,
+                    cone: None,
+                }
+                .place(listener, 1.0)?;
+                Some(1.0 - ((placed.distance - inner) / (outer - inner)).clamp(0.0, 1.0))
+            })
+            .sum();
+        let audible = (sum - 1.0).clamp(0.0, 7.0);
+        1.0 / (self.alone + (self.crowded - self.alone) * audible / 7.0)
+    }
 }
 
 impl Range {
@@ -32,6 +68,21 @@ impl Range {
             inner: range.inner,
             outer: range.outer,
             exponent: 1.0 / gamma,
+            ship: false,
+        }
+    }
+
+    /// This range on the craft's emitter.
+    fn on_a_craft(self) -> Self {
+        Self { ship: true, ..self }
+    }
+
+    /// This range under the ships' own curve, `exponent` of this tick.
+    #[must_use]
+    pub(super) fn under(self, exponent: Option<f32>) -> Self {
+        match exponent {
+            Some(exponent) if self.ship => Self { exponent, ..self },
+            _ => self,
         }
     }
 
@@ -97,6 +148,14 @@ impl Reach {
         }
     }
 
+    /// [`Range::under`] for an authored one.
+    pub(super) fn under(self, exponent: Option<f32>) -> Self {
+        match self {
+            Self::Authored(range) => Self::Authored(range.under(exponent)),
+            radius => radius,
+        }
+    }
+
     /// Whether the cue stops out of range and starts over on the way back, as against playing on
     /// unheard.
     pub(super) fn stops_out_of_range(self) -> bool {
@@ -134,22 +193,37 @@ pub(super) struct ShotRanges {
 pub struct Ranges {
     cues: BTreeMap<Cue, Carrier>,
     engine: Range,
+    ship_gamma: Option<ShipGamma>,
 }
 
 impl Ranges {
-    /// `table` resolved against the text of its file.
+    /// `table` resolved against the text of its file, empty where it names none.
     #[must_use]
     pub fn read(table: &EmitterRanges, xml: &str) -> Self {
         let radii = audio_config::emitter_radii(xml);
-        let gamma = audio_config::global_gamma(xml).unwrap_or(1.0);
+        let gamma = audio_config::global_gamma(xml).unwrap_or(table.gamma);
         let fixed = |range| Range::new(range, gamma);
-        let named = |name: &str| {
+        let pair = |name: &str| {
+            let own = || {
+                let entry = table.fixed.iter().find(|(entry, _)| *entry == name);
+                entry.map_or(table.compiled, |&(_, range)| range)
+            };
             let row = radii.iter().rev().find(|row| row.name == name);
-            fixed(row.map_or(table.compiled, |row| EmitterRange {
+            row.map_or_else(own, |row| EmitterRange {
                 inner: row.inner,
                 outer: row.outer,
-            }))
+            })
         };
+        let named = |name: &str| fixed(pair(name));
+        let ship_gamma = table
+            .ship_gamma
+            .then(|| audio_config::ship_gamma(xml))
+            .flatten()
+            .map(|(alone, crowded)| ShipGamma {
+                alone,
+                crowded,
+                craft: pair(table.craft),
+            });
         let cues = (Cue::ALL.into_iter())
             .chain(Cue::HD_CONTACT)
             .chain(Cue::HD_DESTROYED)
@@ -164,10 +238,12 @@ impl Ranges {
         let cues = cues.filter_map(|cue| {
             let (_, emitter) = table.cues.iter().find(|(name, _)| *name == cue.name())?;
             let carrier = match *emitter {
-                CueEmitter::Craft => Carrier::Craft(named(table.craft)),
-                CueEmitter::CraftUnlessPlayer => Carrier::CraftUnlessPlayer(named(table.craft)),
+                CueEmitter::Craft => Carrier::Craft(named(table.craft).on_a_craft()),
+                CueEmitter::CraftUnlessPlayer => {
+                    Carrier::CraftUnlessPlayer(named(table.craft).on_a_craft())
+                }
                 CueEmitter::Own(name) => Carrier::Point(named(name)),
-                CueEmitter::CraftOwn(name) => Carrier::Craft(named(name)),
+                CueEmitter::CraftOwn(name) => Carrier::Craft(named(name).on_a_craft()),
                 CueEmitter::Manager => Carrier::Manager,
                 CueEmitter::PlayerManager => Carrier::PlayerManager,
                 CueEmitter::Shot(shot) => Carrier::Shot(ShotRanges {
@@ -180,7 +256,8 @@ impl Ranges {
         });
         Self {
             cues: cues.collect(),
-            engine: named(table.engine),
+            engine: named(table.engine).on_a_craft(),
+            ship_gamma,
         }
     }
 }
@@ -208,6 +285,16 @@ impl Banks {
             }
             Carrier::Shot(shot) => shot.flying,
         })
+    }
+
+    /// The exponent of the ships' own curve this tick; [`None`] where the title has none.
+    pub(super) fn ship_exponent(
+        &self,
+        listener: &Listener,
+        craft: &[Option<(Vec3, f32)>],
+    ) -> Option<f32> {
+        let gamma = self.ranges.as_ref()?.ship_gamma?;
+        Some(gamma.exponent(listener, craft))
     }
 
     /// The range of the emitter a craft's engine cues are posted on.

@@ -618,13 +618,15 @@ them without a tail. A pool that reclaims a travel loop does not restart it (**c
 - **`~SHIELD` on the other crafts.** Each shielded craft but the player's holds its own list on its emitter
   (`200.0` radius, voices riding the craft), opened and released by that craft's shield timer. The list starts
   with variable 2 = 2, whose block keys two loops and no modulator, against the player's three and a pan sweep
-  (`hd_sound_ground_truth`). Out of range it is held at gain 0 (**chosen**, as the magstrip hum is). Pool cost on an
+  (`hd_sound_ground_truth`). Out of the craft emitter's range the port does not hold it and opens it over on the way back in ([emitter-range.md](emitter-range.md)). Pool cost on an
   eight-craft field: 3 for the player and 2 per opponent, 17 of HD's 128, with no refused voice
   (`sfx_hd_held_ground_truth::hd_s_held_cues_ride_the_emitter_of_the_craft_they_belong_to`).
 - **`~LEACHATTACH` from the firing craft**, at the craft emitter's `200.0`, not the beam's `600.0` (the radius
   is `SoundEmitter_Init`'s; no write to the craft emitter's `+0x38` was searched for, so it is confidence 70).
   The emitter is title data, `SoundBanks::leach_attach` (`OwnerCraft` on HD, `BeamMidpoint` elsewhere).
   `~LEACHATTACH`'s list reads variable 0 alone: its key-ons, level and pan are the same at variable 2 = 0 to 3.
+  Superseded for the range (2026-12-22): the craft emitter is given slot 27's pair, 30/450
+  ([emitter-range.md](emitter-range.md)), and the port levels `~SHIELD` and `~LEACHATTACH` in it.
 - **Who raises a shield.** Opponents raise a held Shield on the original's setup since 2026-11-30
   ([weapon-ai-fire.md](weapon-ai-fire.md#the-per-weapon-setups-and-the-shield-read-2026-11-30)): a headless HD
   single race, seed 1, opened `~SHIELD` on opponent slots 2, 4, 6 (twice) and 7 (twice) in 7,800 ticks, against

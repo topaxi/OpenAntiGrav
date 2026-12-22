@@ -43,7 +43,7 @@ all; the by-index reader finds none, so the destroyed cues read their children b
 `CueEmitter::Manager` (dry, whatever the camera has cut to); `ShipExplosion` carries `CueEmitter::CraftOwn(
 "ShipExplodeNPC")`.
 
-Level of one blast every 100 ms from the disc's banks (`emitter_ranges_2048_ground_truth.rs`,
+Level of one blast every 100 ms from the disc's banks (`emitter_ranges_ground_truth.rs`,
 `a_destroyed_craft_is_heard_exploding_the_players_dry_and_a_rivals_in_its_range`):
 
 | Blast | Length | Peak |

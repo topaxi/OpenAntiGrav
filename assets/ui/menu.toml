@@ -1077,8 +1077,8 @@ setting = "display.gamma"
 values = ["60", "80", "90", "100", "110", "120", "140"]
 
 # Stereo 3D (`docs/rendering/stereo.md`, "Wired"), dropped on a title with no eye law. `3D MODE`
-# and `3D POWER` are HD 02.30's own rows, range and defaults; before 02.30 and for the other two,
-# ours. `OAG_STEREO` and its companions override all four for a developer.
+# and `3D DEPTH` have the range and defaults of HD 02.30's own rows (`3D Mode`, `3D Power`), whose
+# disc text replaces ours there. `OAG_STEREO` and its companions override all four for a developer.
 [[page.entry]]
 kind = "choice"
 label = "3D MODE"
@@ -1088,7 +1088,7 @@ values = ["off", "on"]
 
 [[page.entry]]
 kind = "choice"
-label = "3D POWER"
+label = "3D DEPTH"
 string_id = "OAG_DISPLAY_STEREO_POWER"
 setting = "stereo.power"
 values = [

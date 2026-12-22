@@ -21,6 +21,8 @@ use crate::app::stage::Stage;
 
 use super::Session;
 
+pub(crate) mod stereo;
+
 /// Take a slot on both FSR 3.1 rings for `frame`, or on neither.
 ///
 /// **Free functions rather than `Session` methods**, all three of these: the
@@ -541,6 +543,10 @@ impl Session {
         for screen in &mut self.screens {
             screen.rings.drain(&self.gpu.device, self.stall_frame);
         }
+        // And the right eye's, paired with the left's the same way.
+        self.eye_timing
+            .rings
+            .drain(&self.gpu.device, self.stall_frame);
 
         for reading in upscale_readings.iter().flatten() {
             if reading.frame > self.stall_frame && reading.seconds > 0.0 {
@@ -609,6 +615,8 @@ impl Session {
             );
         }
         self.feed_windows(render_profile, frame_seconds, drs_limits);
+        let horizon = self.frame_index.saturating_sub(2 * MAX_LAG);
+        self.eye_timing.rings.forget_to(horizon);
         self.finish_width_frame(frame_seconds, drs_limits);
     }
 
@@ -790,10 +798,14 @@ impl Session {
                     upscale: expects_upscale,
                 },
             ) {
-                // With further windows open the controller is fed the cost summed over every
-                // window of the frame, once all of them have come back for it
-                // ([`Self::feed_windows`]); alone, at once, as it always was.
-                if self.screens.is_empty() {
+                // With further windows open, or in 3D, the controller is fed the cost summed
+                // over every window or both eyes of the frame, once all have come back for it
+                // ([`Self::feed_windows`]); alone, at once, as it always was. A frame still
+                // queued there keeps the ones behind it in order.
+                if self.screens.is_empty()
+                    && self.window_ahead.is_empty()
+                    && !self.eye_timing.is_stereo(reading.frame)
+                {
                     self.record_cost(cost, frame_seconds, drs_limits);
                 } else {
                     self.window_ahead.insert(reading.frame, cost);
@@ -906,8 +918,8 @@ impl Session {
         self.drs_unreachable_said = self.drs.unreachable();
     }
 
-    /// The frames of a multi-window race whose every window has come back, fed to the controller
-    /// with the cost **summed over the windows**: one budget (the windows' passes are serial on the
+    /// The frames of a multi-window or 3D race whose every window and both eyes have come back,
+    /// fed to the controller with the cost **summed over them**: one budget (the windows' passes are serial on the
     /// one queue and the frame period is their sum) and one scale, applied to each window's own
     /// ceiling, which is what the controller's model - cost goes as the pixel count - makes sound
     /// for a sum of windows each scaled by the same fraction. **Chosen, not measured.**
@@ -921,7 +933,7 @@ impl Session {
         frame_seconds: Option<f32>,
         drs_limits: drs::Limits,
     ) {
-        if self.screens.is_empty() {
+        if self.window_ahead.is_empty() {
             return;
         }
         let race = match self.stack.top() {
@@ -931,13 +943,11 @@ impl Session {
         let windowed = race.is_some_and(|race| race.windowed());
         let has_hd_bloom = matches!(self.stack.top(), Stage::Race(stage) if stage.scene.as_ref().is_some_and(|scene| scene.has_hd_bloom()));
         let temporal = render_profile.reconstruction.is_temporal() && self.gpu.temporal;
+        let eye_upscale = temporal && self.framebuffer.temporal_upscaler_viable();
         let screens = &self.screens;
+        let eyes = &self.eye_timing;
         let fed = complete_frames(&mut self.window_ahead, |frame| {
-            let mut total = drs::Cost {
-                scalable: 0.0,
-                fixed: 0.0,
-                blur: 0.0,
-            };
+            let mut total = eyes.second_eye(frame, has_hd_bloom, eye_upscale)?;
             let seats = |window: usize| {
                 race.filter(|race| windowed && race.windowed())
                     .map_or(0, |race| race.window_drawn(window).len())
@@ -960,7 +970,24 @@ impl Session {
             Some(total)
         });
         let runs = self.drs_runs();
-        for (_, cost) in fed {
+        for (frame, cost) in fed {
+            if let Some(right) = self
+                .eye_timing
+                .is_stereo(frame)
+                .then(|| self.eye_timing.second_eye(frame, has_hd_bloom, eye_upscale))
+                .flatten()
+            {
+                let extent = self.framebuffer.extent();
+                trace!(
+                    "dynamic resolution, 3D: frame {frame}: left {:.3} ms + right {:.3} ms, \
+                     fed {:.3} ms, now drawing {}x{}",
+                    (cost.total() - right.total()) * 1000.0,
+                    right.total() * 1000.0,
+                    cost.total() * 1000.0,
+                    extent.0,
+                    extent.1,
+                );
+            }
             if runs {
                 self.record_cost(cost, frame_seconds, drs_limits);
             }

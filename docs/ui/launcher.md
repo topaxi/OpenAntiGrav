@@ -28,10 +28,11 @@ Nothing is copied out of an image, cached to disk or shipped, except by the one 
   ExtraBold ([`licences/Unbounded-OFL.txt`](../../licences/Unbounded-OFL.txt), on the LICENCES screen);
   when it changes, letters that stay keep their place and the others turn into the new ones. Everything
   drawn from the pictures fades in together once they are read (`launcher/route/draw.rs`).
-- **The disc** on the open card, shown only when there is more than one variant, steps through them;
-  the new picture fades over the old one. Under the card are the shown image's serial (the file's
-  name where it has none), its platform and the variant's place. When a title has cards on two
-  platforms, each closed card carries its platform.
+- **More than one image** on the focused card: the footer offers the next one (`C OR SQUARE
+  NEXT IMAGE`, clickable like every footer entry) and the new picture fades over the old one.
+  Under the open card are the shown image's serial (the file's name where it has none), its
+  platform and the variant's place. When a title has cards on two platforms, each closed card
+  carries its platform. The classic look also has a disc on the card that does the same.
 - **Starting a game** grows its picture from the card to the whole window (0.45 s, no input), holds it
   over the boot, then fades it out over the intro's first picture (`app/session/cover.rs`). A boot
   NOTICE lifts it at once, and so do 6 seconds on the loading screen, so its progress is seen. A source
@@ -59,12 +60,12 @@ Nothing is copied out of an image, cached to disk or shipped, except by the one 
 | --- | --- | --- | --- | --- |
 | pad | d-pad | cross, start | square | the footer hint |
 | keyboard | arrows | Enter, X | C | Escape |
-| mouse | hover; wheel steps | click the card | click the disc | click ESCAPE QUIT |
-| touch | | tap the card | tap the disc | tap ESCAPE QUIT |
+| mouse | hover; wheel steps | click the card | click the footer's NEXT IMAGE (classic look: also the disc) | click ESCAPE QUIT |
+| touch | | tap the card | tap the footer's NEXT IMAGE (classic look: also the disc) | tap ESCAPE QUIT |
 
 On Linux, where a Steam install with an account is found, **V** or **Triangle** (or a click on the hint at the top right) adds the focused title to the Steam library, or removes it when it is already there; a card in the library wears an `IN STEAM` badge. Steam must be closed ([steam.md](../tools/steam.md)).
 
-The disc's hit area is larger than the glyph.
+The classic look's disc has a hit area larger than the glyph.
 
 ### The classic look
 

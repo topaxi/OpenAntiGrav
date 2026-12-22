@@ -241,7 +241,7 @@ OAG_DISPLAY_PAUSE_ON_FOCUS_LOSS = { text = "PAUSAR AO PERDER O FOCO", human = fa
 OAG_DISPLAY_FRAME_LIMIT = { text = "LIMITE DE QUADROS", human = false }
 OAG_DISPLAY_SCREEN_SIZE = { text = "TAMANHO DA TELA", human = false }
 OAG_DISPLAY_STEREO_MODE = { text = "MODO 3D", human = false }
-OAG_DISPLAY_STEREO_POWER = { text = "POTÊNCIA 3D", human = false }
+OAG_DISPLAY_STEREO_POWER = { text = "PROFUNDIDADE 3D", human = false }
 OAG_DISPLAY_STEREO_OUTPUT = { text = "SAÍDA 3D", human = false }
 OAG_DISPLAY_STEREO_EYES = { text = "ORDEM DOS OLHOS 3D", human = false }
 OAG_DISPLAY_BRIGHTNESS = { text = "BRILHO", human = false }

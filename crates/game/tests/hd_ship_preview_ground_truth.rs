@@ -384,18 +384,18 @@ fn silhouette(
 
 /// A still of `team`'s Ship Select `step_seconds` after a step, as RGBA.
 fn ship_select_still(
+    dir: &std::path::Path,
     image: &std::path::Path,
     team: &str,
     step_seconds: &str,
 ) -> oag_texture::replacer::Image {
-    let dir = oag_testdata::scratch::dir("hd-ship-swap-ground-truth");
     std::fs::create_dir_all(dir.join("config/oag")).expect("a temp directory");
     std::fs::write(
         dir.join("config/oag/settings.toml"),
         format!("[race]\nteam = \"{team}\"\n"),
     )
     .expect("a settings file");
-    let out = dir.join(format!("{step_seconds}.png"));
+    let out = dir.join(format!("{team}-{step_seconds}.png"));
     let status = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"))
         .arg(image)
         .args([
@@ -421,10 +421,7 @@ fn ship_select_still(
         .status()
         .expect("running oag-game");
     assert!(status.success(), "oag-game --menu-page ship-select");
-    let still = oag_texture::replacer::decode_png(&std::fs::read(&out).expect("the screenshot"))
-        .expect("a PNG");
-    let _ = std::fs::remove_dir_all(&dir);
-    still
+    oag_texture::replacer::decode_png(&std::fs::read(&out).expect("the screenshot")).expect("a PNG")
 }
 
 /// Where the hull's left and right edges are, pixels: the 2nd and 98th percentile of x of what `still` draws beyond
@@ -474,11 +471,12 @@ fn a_step_starts_the_hull_at_the_last_models_depth_and_settles() {
     let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
         return;
     };
+    let stills = oag_testdata::scratch::dir("hd-ship-preview-stills");
     for (team, larger) in [("Assegai", true), ("Piranha", false)] {
-        let empty = ship_select_still(&image, team, "0.03");
+        let empty = ship_select_still(&stills, &image, team, "0.03");
         let width = |step: &str| {
             f64::from(hull_width(
-                &ship_select_still(&image, team, step),
+                &ship_select_still(&stills, &image, team, step),
                 &empty,
                 [740, 200, 1660, 740],
             ))
@@ -515,10 +513,11 @@ fn a_step_cuts_the_craft_for_three_frames_and_not_four() {
     let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
         return;
     };
+    let stills = oag_testdata::scratch::dir("hd-ship-preview-stills");
     let frames = |n: f32| format!("{:.5}", n / 60.0);
-    let empty = ship_select_still(&image, "Harimau", "0.001");
+    let empty = ship_select_still(&stills, &image, "Harimau", "0.001");
     let drawn = |step: &str| {
-        let still = ship_select_still(&image, "Harimau", step);
+        let still = ship_select_still(&stills, &image, "Harimau", step);
         let frame = [740, 200, 1660, 740];
         let mut changed = 0;
         for y in frame[1]..frame[3] {
@@ -548,6 +547,7 @@ fn the_live_screen_draws_the_hull_where_the_fit_rests_it() {
     let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
         return;
     };
+    let stills = oag_testdata::scratch::dir("hd-ship-preview-stills");
     let dir = oag_testdata::scratch::dir("hd-ship-swap-live");
     std::fs::create_dir_all(dir.join("mods")).expect("a scratch directory");
     let shot = |name: &str| dir.join(format!("{name}.png"));
@@ -587,8 +587,8 @@ fn the_live_screen_draws_the_hull_where_the_fit_rests_it() {
     let scale = empty.width as f32 / 1920.0;
     let frame = [740.0, 200.0, 1660.0, 740.0].map(|edge| (edge * scale) as u32);
     let live = hull_edges(&settled, &empty, frame).map(|x| f64::from(x) / f64::from(empty.width));
-    let capture_empty = ship_select_still(&image, "Mirage", "0.03");
-    let capture = ship_select_still(&image, "Mirage", "3");
+    let capture_empty = ship_select_still(&stills, &image, "Mirage", "0.03");
+    let capture = ship_select_still(&stills, &image, "Mirage", "3");
     let at_rest = hull_edges(&capture, &capture_empty, [740, 200, 1660, 740])
         .map(|x| f64::from(x) / f64::from(capture.width));
     eprintln!("live edges {live:.4?} of the width, capture at rest {at_rest:.4?}");
@@ -808,7 +808,8 @@ fn ship_selects_hull_is_as_bright_as_the_original_on_both_paths() {
     let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
         return;
     };
-    let capture = hull_box_luma(&ship_select_still(&image, "Feisar", "3"));
+    let stills = oag_testdata::scratch::dir("hd-ship-preview-stills");
+    let capture = hull_box_luma(&ship_select_still(&stills, &image, "Feisar", "3"));
     eprintln!("capture hull box luma {capture:.2}");
     assert!(capture > 150.0, "the capture's hull is {capture:.2}");
 
@@ -861,7 +862,8 @@ fn the_honeycomb_fill_fades_toward_the_grids_edge() {
     let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
         return;
     };
-    let still = ship_select_still(&image, "Feisar", "3");
+    let stills = oag_testdata::scratch::dir("hd-ship-preview-stills");
+    let still = ship_select_still(&stills, &image, "Feisar", "3");
     let width = still.width as usize;
     let mut fills = Vec::new();
     for y in (440..860).step_by(20) {
@@ -1083,10 +1085,10 @@ fn the_model_row_follows_the_discs_unlock_rows(
 
 /// Feisar's Ship Select, `--menu-entry-seconds` as given (`None` is the flag absent), as RGBA.
 fn ship_select_entry_still(
+    dir: &std::path::Path,
     image: &std::path::Path,
     entry_seconds: Option<&str>,
 ) -> oag_texture::replacer::Image {
-    let dir = oag_testdata::scratch::dir("hd-entry-wipe-ground-truth");
     std::fs::create_dir_all(dir.join("config/oag")).expect("a temp directory");
     std::fs::write(
         dir.join("config/oag/settings.toml"),
@@ -1119,10 +1121,7 @@ fn ship_select_entry_still(
         .status()
         .expect("running oag-game");
     assert!(status.success(), "oag-game --menu-page ship-select");
-    let still = oag_texture::replacer::decode_png(&std::fs::read(&out).expect("the screenshot"))
-        .expect("a PNG");
-    let _ = std::fs::remove_dir_all(&dir);
-    still
+    oag_texture::replacer::decode_png(&std::fs::read(&out).expect("the screenshot")).expect("a PNG")
 }
 
 /// Pixels of `a` and `b` that differ by more than 40 in a channel inside `[left, top, right, bottom]`.
@@ -1154,11 +1153,12 @@ fn the_team_logo_waits_its_delay_and_wipes_on_the_page_entry() {
     let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
         return;
     };
+    let stills = oag_testdata::scratch::dir("hd-ship-preview-stills");
     let logo = [260, 220, 640, 330];
-    let settled = ship_select_entry_still(&image, None);
-    let whole = ship_select_entry_still(&image, Some("1.3"));
-    let waiting = ship_select_entry_still(&image, Some("0.3"));
-    let slab = ship_select_entry_still(&image, Some("0.6"));
+    let settled = ship_select_entry_still(&stills, &image, None);
+    let whole = ship_select_entry_still(&stills, &image, Some("1.3"));
+    let waiting = ship_select_entry_still(&stills, &image, Some("0.3"));
+    let slab = ship_select_entry_still(&stills, &image, Some("0.6"));
     assert_eq!(
         differing(&settled, &whole, logo),
         0,
@@ -1178,11 +1178,11 @@ fn the_team_logo_waits_its_delay_and_wipes_on_the_page_entry() {
 
 /// Vineta K's Track Select, the Fury backdrop off, with `flags` added, as RGBA.
 fn track_select_still(
+    dir: &std::path::Path,
     image: &std::path::Path,
     tag: &str,
     flags: &[&str],
 ) -> oag_texture::replacer::Image {
-    let dir = oag_testdata::scratch::dir("hd-track-hex-ground-truth");
     std::fs::create_dir_all(dir.join("config/oag")).expect("a temp directory");
     let out = dir.join(format!("{tag}.png"));
     let status = std::process::Command::new(env!("CARGO_BIN_EXE_oag-game"))
@@ -1206,10 +1206,7 @@ fn track_select_still(
         .status()
         .expect("running oag-game");
     assert!(status.success(), "oag-game --menu-page track-select");
-    let still = oag_texture::replacer::decode_png(&std::fs::read(&out).expect("the screenshot"))
-        .expect("a PNG");
-    let _ = std::fs::remove_dir_all(&dir);
-    still
+    oag_texture::replacer::decode_png(&std::fs::read(&out).expect("the screenshot")).expect("a PNG")
 }
 
 /// Track Select's hex grid is `HexSelection` with its own update (`ship-select-ring.md`, "Track
@@ -1223,18 +1220,20 @@ fn the_track_grids_ring_and_slide_follow_their_clocks() {
     let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
         return;
     };
+    let stills = oag_testdata::scratch::dir("hd-ship-preview-stills");
     let grid = [180, 440, 860, 720];
     let ring = [460, 560, 640, 680];
-    let rest = track_select_still(&image, "rest", &["--menu-ring-seconds", "0.195"]);
-    let white = track_select_still(&image, "white", &["--menu-ring-seconds", "0"]);
+    let rest = track_select_still(&stills, &image, "rest", &["--menu-ring-seconds", "0.195"]);
+    let white = track_select_still(&stills, &image, "white", &["--menu-ring-seconds", "0"]);
     let band = differing(&rest, &white, ring);
     assert!(
         band > 150,
         "the ring's pulse moves {band} pixels of its band"
     );
-    let same = track_select_still(&image, "same", &["--menu-ring-seconds", "0.195"]);
+    let same = track_select_still(&stills, &image, "same", &["--menu-ring-seconds", "0.195"]);
     assert_eq!(differing(&rest, &same, grid), 0, "a still is repeatable");
     let stepped = track_select_still(
+        &stills,
         &image,
         "stepped",
         &[

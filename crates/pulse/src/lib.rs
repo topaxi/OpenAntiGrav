@@ -20,6 +20,7 @@
 
 pub mod campaign;
 pub mod effects;
+mod emitter_ranges;
 pub mod frontend;
 pub mod hud;
 pub mod loading;

@@ -322,6 +322,7 @@ impl Audio {
             mod_craft,
             slot_teams,
             player_slot,
+            local_seats,
             throttle,
             thrusts,
             leans,
@@ -423,6 +424,7 @@ impl Audio {
             listener: &listener,
             craft: &craft,
             projectiles: &projectiles,
+            ship_exponent: banks.ship_exponent(&listener, &craft),
         };
         self.output.with_mixer(|mixer| {
             voices.speech.tick(mixer);
@@ -494,6 +496,11 @@ impl Audio {
                     && (event.contact.is_some()
                         || event.cue.placement() == Placement::CraftUnlessPlayer);
                 let carrier = banks.carrier(event.cue);
+                // A person at this machine neither cuts nor is counted against by their own
+                // play of a cue the title limits outside its weapons bank.
+                let spared = event.point.is_none()
+                    && (player || local_seats.get(slot).copied().unwrap_or(false))
+                    && banks.spares_player_shot(event.cue);
                 // A cue the title posts for the player's craft alone.
                 if !player && matches!(carrier, Some(ranges::Carrier::PlayerManager)) {
                     continue;
@@ -505,7 +512,10 @@ impl Audio {
                 if let Some(carrier) = carrier.filter(|_| !dry && !manager) {
                     let (started, volume) =
                         voices_of(event, player, internal_view, banks, &mut voices.rng);
-                    if let Some(started) = started {
+                    if let Some(mut started) = started {
+                        if spared {
+                            started = copies::unlimited(started);
+                        }
                         let start = shots::Start {
                             event,
                             voices: &started,
@@ -533,9 +543,12 @@ impl Audio {
                 };
                 let (started, request_volume) =
                     voices_of(event, player, internal_view, banks, &mut voices.rng);
-                let Some(started) = started else {
+                let Some(mut started) = started else {
                     continue;
                 };
+                if spared {
+                    started = copies::unlimited(started);
+                }
                 log::trace!(
                     "sfx: {:?} on slot {slot}, {} voice(s)",
                     event.cue,
@@ -826,7 +839,7 @@ impl Audio {
                         banks.leach_attach,
                         &craft,
                         beam,
-                        banks.reach(Cue::LeachAttach),
+                        banks.reach(Cue::LeachAttach).under(scene.ship_exponent),
                     )
                 },
                 // A beam's own emitter is made with its variables zero, and nothing writes them
@@ -950,7 +963,7 @@ impl Audio {
             );
             voices
                 .slot_held
-                .follow(mixer, &mut voices.rng, &listener, &craft);
+                .follow(mixer, &mut voices.rng, banks, &listener, &craft);
             voices.mod_sounds.play(
                 (&mod_sounds, &mod_loops),
                 &banks.mod_sounds,
@@ -1168,9 +1181,10 @@ fn leach_attach_point(
 ) -> Option<(Vec3, Reach)> {
     let (owner, _) = (*craft.get(usize::from(beam.owner))?)?;
     match emitter {
-        oag_title::LeachAttachEmitter::OwnerCraft => {
-            Some((owner, Reach::Radius(oag_audio::Emitter::CRAFT_RADIUS)))
-        }
+        oag_title::LeachAttachEmitter::OwnerCraft => match reach {
+            Reach::Authored(_) => Some((owner, reach)),
+            Reach::Radius(_) => Some((owner, Reach::Radius(oag_audio::Emitter::CRAFT_RADIUS))),
+        },
         oag_title::LeachAttachEmitter::BeamMidpoint => {
             let (target, _) = (*craft.get(usize::from(beam.target))?)?;
             Some(((owner + target) * 0.5, reach))

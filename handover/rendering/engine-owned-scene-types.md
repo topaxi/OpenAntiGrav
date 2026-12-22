@@ -104,6 +104,21 @@ at 1080p (+3.9 %) reverses in round 3. The final 5a head (`b8bef5fba0`) reworks 
 cell runs, so it is unmeasured on the Deck; **open:** the Pulse 2v cell old against new on one machine
 before 5b. Raw: `data/bench/deck-adr0129-5a/all.out`. The maintainer ended Deck runs here.
 
+**Desktop frame time, ADR-0129 5b's two-view plan (2026-12-22): flat.** `bebcc3d8dd` against
+`f920914206`, release builds, Pulse in a two-view split at 1920x1080 (`scripts/bench-render.py run
+pulse --views 2h,2v --size 1920x1080 --binary ...`), integrated GPU, three interleaved rounds with
+the base run twice as a control. Same tick count (6897) and `final_state_hash`
+(`a5bcb148d0f261f2`) in all 18 results. Median of three rounds, ms:
+
+| case | frame p50 base / control / new | frame p99 base / control / new |
+| --- | --- | --- |
+| 2h | 4.016 / 3.987 / 4.062 | 5.599 / 5.677 / 5.668 |
+| 2v | 4.035 / 4.013 / 4.044 | 5.502 / 5.512 / 5.641 |
+
+The new build is within 2 % of the base and control in p50; single control rounds spread
+wider than that (2h p50, 3.780 to 3.992). p99 at 2v is 2.5 % up. The first base run overlapped a
+test run and reads high (2h p50 5.528). Raw: `data/bench/desktop-adr0129-5b/`, not tracked.
+
 **1b landed (2026-12-20)**, the numbers for the 2a decision:
 
 - `rg -c wgpu crates/mesh/src/mesh/ crates/mesh/src/mesh.rs`: 27 lines in 8 files (18 code references)

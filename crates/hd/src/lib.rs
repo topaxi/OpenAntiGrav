@@ -57,6 +57,7 @@ use oag_title::{ArchiveCandidates, ForeignSerial, Platform, Title};
 pub mod campaign;
 pub mod cross_play;
 pub mod effects;
+mod emitter_ranges;
 pub mod endrace;
 pub mod frontend;
 pub mod hud;

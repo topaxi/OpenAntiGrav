@@ -38,13 +38,16 @@ fn the_gamma_bends_the_level_after_the_distance() {
 }
 
 const TABLE: EmitterRanges = EmitterRanges {
-    config: "",
+    config: Some(""),
+    gamma: 1.0,
     craft: "ShipEngine",
     engine: "ShipEngine",
     compiled: EmitterRange {
         inner: 30.0,
         outer: 300.0,
     },
+    fixed: &[],
+    ship_gamma: false,
     cues: &[
         ("CANNON", CueEmitter::Craft),
         ("~ROCKETTVL", CueEmitter::Own("RocketFire")),

@@ -54,13 +54,10 @@ fn eyes_of(pair: EyePair) -> Option<Vec<[Vec<u8>; 2]>> {
                     zone_spectrum: &[],
                     portal: None,
                 },
-                WindowEffects {
-                    motion_blur: MotionBlur::High,
-                    ..Default::default()
-                },
+                two(MotionBlur::High),
             ),
             (pair, oag_display::stereo::Layout::Anaglyph),
-            |_, _, _| {},
+            |_, _, _, _| {},
         );
         frames.push(
             targets
@@ -69,6 +66,14 @@ fn eyes_of(pair: EyePair) -> Option<Vec<[Vec<u8>; 2]>> {
         );
     }
     Some(frames)
+}
+
+/// The same effects for both eyes.
+fn two<'a>(motion_blur: MotionBlur) -> [WindowEffects<'a>; 2] {
+    [motion_blur; 2].map(|motion_blur| WindowEffects {
+        motion_blur,
+        ..Default::default()
+    })
 }
 
 /// At `3D Power` 0 the eyes are the mono camera, so every frame's two pictures are the same
@@ -146,13 +151,10 @@ fn glow_of_each_eye(pair: EyePair) -> Option<[Vec<u8>; 2]> {
                 zone_spectrum: &[],
                 portal: None,
             },
-            WindowEffects {
-                motion_blur: MotionBlur::Off,
-                ..Default::default()
-            },
+            two(MotionBlur::Off),
         ),
         (pair, oag_display::stereo::Layout::Anaglyph),
-        |_, _, _| {},
+        |_, _, _, _| {},
     );
     Some(Side::BOTH.map(|side| {
         let black = target(&device);

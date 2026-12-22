@@ -216,7 +216,7 @@ fi
 # language files actually made it in - check the zip, not just the source tree.
 for entry in "data/languages/ppc_64_32_ps3.cspec" "data/languages/ppc_ps3.ldefs" \
              "data/languages/cell_lvlx.sinc" "data/languages/$ps3_sla"; do
-    unzip -l "$zip_path" | grep -qF "$entry" \
+    unzip -l "$zip_path" | grep -F "$entry" >/dev/null \
         || die "$zip_path was built without $entry - check $checkout_dir/data/languages/."
 done
 

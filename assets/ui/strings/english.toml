@@ -297,7 +297,7 @@ OAG_DISPLAY_HUD_STYLE_PURE = { text = "PURE", human = false }
 OAG_DISPLAY_HUD_STYLE_2048 = { text = "2048", human = false }
 OAG_DISPLAY_SCREEN_SIZE = { text = "SCREEN SIZE", human = false }
 OAG_DISPLAY_STEREO_MODE = { text = "3D MODE", human = false }
-OAG_DISPLAY_STEREO_POWER = { text = "3D POWER", human = false }
+OAG_DISPLAY_STEREO_POWER = { text = "3D DEPTH", human = false }
 OAG_DISPLAY_STEREO_OUTPUT = { text = "3D OUTPUT", human = false }
 OAG_DISPLAY_STEREO_EYES = { text = "3D EYE ORDER", human = false }
 OAG_DISPLAY_DYNAMIC_HUD = { text = "DYNAMIC HUD", human = false }

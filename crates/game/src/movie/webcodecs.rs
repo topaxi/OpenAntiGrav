@@ -281,6 +281,14 @@ impl VideoDecoder for WebCodecs {
         "webcodecs"
     }
 
+    fn codec(&self) -> Option<&'static str> {
+        Some("h264")
+    }
+
+    fn blocks_on_decode(&self) -> bool {
+        false
+    }
+
     fn geometry(&self) -> Geometry {
         self.geometry
     }

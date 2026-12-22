@@ -67,8 +67,13 @@ impl AsRef<OsStr> for &TempDir {
 }
 
 impl Drop for TempDir {
+    /// Kept, and its path printed, when the holder is unwinding from a failed assertion, so the
+    /// pictures a failing test compared are there to look at. A test must hold the guard
+    /// across its assertions for that, and not remove the directory itself.
     fn drop(&mut self) {
-        if std::env::var_os("OAG_KEEP_SCRATCH").is_none() {
+        if std::thread::panicking() {
+            eprintln!("scratch kept after the failure: {}", self.root.display());
+        } else if std::env::var_os("OAG_KEEP_SCRATCH").is_none() {
             let _ = std::fs::remove_dir_all(&self.root);
         }
     }
@@ -168,15 +173,18 @@ mod tests {
     }
 
     #[test]
-    fn a_panicking_test_still_removes_its_directory() {
+    fn a_failing_test_keeps_what_it_wrote() {
         let mut left = None;
         let unwound = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let scratch = dir("panic");
+            std::fs::write(scratch.join("picture.png"), b"x").expect("write");
             left = Some(scratch.path().to_path_buf());
             panic!("a failing test");
         }));
         assert!(unwound.is_err());
-        assert!(!left.expect("the directory was made").exists());
+        let left = left.expect("the directory was made");
+        assert!(left.join("picture.png").is_file(), "{}", left.display());
+        std::fs::remove_dir_all(&left).expect("the kept directory goes");
     }
 
     #[test]

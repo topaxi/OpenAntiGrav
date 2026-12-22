@@ -61,7 +61,7 @@ backup="$cspec.oag-backup"
 # Only the one block, and only the one the PS3 language actually uses. If a
 # future Ghidra restructures this file, stop rather than edit the wrong list.
 is_patched() {
-    sed -n '/<unaffected>/,/<\/unaffected>/p' "$cspec" | grep -q 'name="r2"'
+    sed -n '/<unaffected>/,/<\/unaffected>/p' "$cspec" | grep 'name="r2"' >/dev/null
 }
 
 check_shape() {

@@ -249,13 +249,13 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     pad_refused: None,
     weapon_copies: Some(oag_title::pre_race::Sourced::measured(oag_title::CopyLaw {
         child_starts_unasked: oag_title::effects::Platforms::Only(&[oag_title::Platform::Ps2]),
-        ..oag_title::CopyLaw::OLDER
+        ..oag_title::CopyLaw::OLDER.also_limiting(&["SPEEDUPPAD"])
     })),
     streamed_speech: None,
     hashed_cues: None,
     hashed_contact_cues: None,
     leach_attach: oag_title::LeachAttachEmitter::BeamMidpoint,
-    emitter_ranges: None,
+    emitter_ranges: Some(crate::emitter_ranges::EMITTER_RANGES),
 };
 
 /// The banks Pulse's `ready` and `go` are read from in the two modes that do

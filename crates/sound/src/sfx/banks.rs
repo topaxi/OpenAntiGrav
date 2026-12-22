@@ -47,7 +47,7 @@ pub struct Banks {
     pub(super) levels: oag_title::group_volume::GroupVolumeLaw,
     /// The weapons bank and its cues' limit rule ([`oag_title::SoundBanks::weapon_copies`]), for
     /// the later passes that read it. [`Self::load`] sets it.
-    pub(super) weapon_limits: Option<(&'static str, LimitRule)>,
+    pub(super) weapon_limits: Option<WeaponLimits<'static>>,
     // `pub(super)`: `sfx::tests` and `sfx::engine::tests` build a `Banks` by
     // struct literal to test `pick`/`pick_at` without decoding a bank, and are
     // siblings, not descendants, of this module.
@@ -180,7 +180,11 @@ impl Banks {
                 counts_stopping: law.counts_stopping,
                 children_asked: !law.child_starts_unasked.applies(platform),
             };
-            (banks.weapons, rule)
+            WeaponLimits {
+                entry: banks.weapons,
+                rule,
+                also: law.also_limited,
+            }
         });
         let mut loaded = Self::load_cues(
             archives,
@@ -807,6 +811,14 @@ impl Banks {
         self.weapon_limits.is_some()
     }
 
+    /// Whether the player's own play of `cue` is left out of its limit, as a title's
+    /// [`oag_title::CopyLaw::also_limited`] cue is: a rival's never cuts it.
+    #[must_use]
+    pub(super) fn spares_player_shot(&self, cue: Cue) -> bool {
+        self.weapon_limits
+            .is_some_and(|limits| limits.also.contains(&cue.name()))
+    }
+
     /// The instance limit of `cue`, empty where it has none or did not load.
     #[must_use]
     pub fn limits(&self, cue: Cue) -> Limits {
@@ -963,7 +975,7 @@ pub(super) struct Reading<'a> {
     /// as the handler's parameters (2048), on any tick that does not walk cue variables itself.
     pub(super) contact: bool,
     /// The weapons bank's entry and the limit rule its weapon cues are played by.
-    pub(super) weapons: Option<(&'a str, LimitRule)>,
+    pub(super) weapons: Option<WeaponLimits<'a>>,
 }
 
 impl Reading<'_> {
@@ -981,6 +993,15 @@ impl Reading<'_> {
             weapons: None,
         }
     }
+}
+
+/// The weapons bank and what its cues' limits are played by.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct WeaponLimits<'a> {
+    pub(super) entry: &'a str,
+    pub(super) rule: LimitRule,
+    /// [`oag_title::CopyLaw::also_limited`].
+    pub(super) also: &'static [&'static str],
 }
 
 /// The body of [`Banks::load`]'s loop, lifted so [`Banks::load_countdown`] can
@@ -1002,9 +1023,10 @@ fn load_one(
         cockpits,
         contacts,
     } = tables;
-    let weapons = read
-        .weapons
-        .filter(|&(weapons, _)| weapons == entry && cue.bank() == BankName::Weapons);
+    let weapons = read.weapons.filter(|limits| {
+        (limits.entry == entry && cue.bank() == BankName::Weapons)
+            || limits.also.contains(&cue.name())
+    });
     match load_cue(blob, (cue, name), Reading { weapons, ..read }) {
         Ok(Decoded {
             loaded,

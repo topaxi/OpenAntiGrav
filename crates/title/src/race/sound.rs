@@ -123,6 +123,9 @@ pub struct CopyLaw {
     pub counts_stopping: bool,
     /// Platforms whose build does not ask a child cue's limit when its parent starts it.
     pub child_starts_unasked: crate::effects::Platforms,
+    /// Cues outside this port's weapons bank whose limit the title applies too, by the name
+    /// `oag_sound::sfx` gives them. A local seat's own play of one is neither counted nor cut.
+    pub also_limited: &'static [&'static str],
 }
 
 impl CopyLaw {
@@ -132,23 +135,43 @@ impl CopyLaw {
         quietest_needs_louder: true,
         counts_stopping: false,
         child_starts_unasked: crate::effects::Platforms::Never,
+        also_limited: &[],
     };
+
+    /// This law with `cues` as [`Self::also_limited`].
+    #[must_use]
+    pub const fn also_limiting(self, cues: &'static [&'static str]) -> Self {
+        Self {
+            also_limited: cues,
+            ..self
+        }
+    }
 }
 
 /// Which authored range each of a title's placed cues is heard in, and what carries the cue.
 ///
-/// The ranges are the disc's own (`GlobalAudioConfig.xml`, `<EmitterRadii>`); only a range the
-/// executable writes itself is a number here.
+/// The ranges are the disc's own where it ships them (`GlobalAudioConfig.xml`,
+/// `<EmitterRadii>`); a range the executable writes itself is a number here.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct EmitterRanges {
-    /// The archive entry with `<EmitterRadii>` and `<Gamma>`.
-    pub config: &'static str,
+    /// The archive entry with `<EmitterRadii>` and `<Gamma>`; [`None`] on a title that authors
+    /// neither, where [`Self::fixed`], [`Self::compiled`] and [`Self::gamma`] are all there is.
+    pub config: Option<&'static str>,
+    /// The `<Gamma>` of the level curve where [`Self::config`] authors none.
+    pub gamma: f32,
     /// The entry of the emitter a craft's own cues are posted on.
     pub craft: &'static str,
     /// The entry of the emitter a craft's engine cues are posted on.
     pub engine: &'static str,
     /// What an entry the file does not author holds: the executable's compiled table.
     pub compiled: EmitterRange,
+    /// Entries the executable fills itself, looked up where the file authors none, before
+    /// [`Self::compiled`].
+    pub fixed: &'static [(&'static str, EmitterRange)],
+    /// Whether the emitter a craft's cues ride ([`CueEmitter::Craft`] and the like) takes the
+    /// file's `<Gamma>` `<Ship>` curve, which bends with how many craft are audible, in place of
+    /// the global one.
+    pub ship_gamma: bool,
     /// This port's cue, by the name `oag_sound::sfx` gives it, to its emitter. A cue that is not
     /// here keeps what it has on a title without this table.
     pub cues: &'static [(&'static str, CueEmitter)],
