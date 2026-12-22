@@ -350,24 +350,26 @@ fn a_2048_detonator_race_binds_its_stage_art_on_a_ported_circuit_and_not_a_nativ
 fn a_2048_zone_family_race_on_an_hd_circuit_takes_the_hd_composite() {
     use oag_post::wo_composite::ZoneProgram;
     let Some(source) = vita() else { return };
-    let program = |track, mode| {
+    let composite = |track, mode| {
         let grade = load(&source, track, mode).zone_grade.expect("a grade");
-        grade.composite().map(|c| c.program)
+        grade.composite().expect("a composite")
     };
-    let lineage = Some(ZoneProgram::HdLineage {
+    let lineage = ZoneProgram::HdLineage {
         uv_scale: [1.005; 2],
-    });
+    };
     for mode in [
         oag_race::Mode::Zone,
         oag_race::Mode::ZoneBattle,
         oag_race::Mode::Detonator,
     ] {
-        assert_eq!(program(VINETA_K, mode), lineage, "{mode:?}");
+        let hd = composite(VINETA_K, mode);
+        assert_eq!(hd.program, lineage, "{mode:?}");
+        // The frame asks this to choose the stage colours' domain: linear light here.
+        assert!(!hd.scene_holds_display_values(), "{mode:?}");
     }
-    assert!(matches!(
-        program(ALTIMA, oag_race::Mode::Zone),
-        Some(ZoneProgram::Native { .. })
-    ));
+    let native = composite(ALTIMA, oag_race::Mode::Zone);
+    assert!(matches!(native.program, ZoneProgram::Native { .. }));
+    assert!(native.scene_holds_display_values());
 }
 
 /// Outside a Zone race nothing is graded.
