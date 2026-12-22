@@ -1497,9 +1497,10 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         emissive_add = decode(map.rgb) * texel.a * glow_tint_offset.rgb;
     }
     // **2048's `dc_diffusetexturealphaemissive`** (mode 20): the lit picture's square joins the sum
-    // (`mad light, D^2, D^2`), neither lit nor shadowed.
+    // (`mad light, D^2, D^2`), neither lit nor shadowed; by its own alpha where the second lane is set
+    // (`fc06_phong_alphaemis_alpha`).
     if program_in(glow_program, 20u, 20u) {
-        emissive_add = decode(picture.rgb) * glow_tint_offset.rgb;
+        emissive_add = decode(picture.rgb) * glow_tint_offset.rgb * select(1.0, first.a, row_scale.w > 0.5);
     }
     // **HD's emissive-in-alpha families** (`Emissive::program` mode 12, `mesh::rcs::alpha_emissive`):
     // `MAD H.xyz, T.wwww, C, lit`, `T` the picture's own fetch and `C` the material's emissive

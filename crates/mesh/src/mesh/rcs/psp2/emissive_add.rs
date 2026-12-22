@@ -22,6 +22,12 @@
 //! `mad light, D^2, D^2` before the fog and write the texel's alpha out, so `rgb = D^2 * (light + 1)`
 //! and the awning's alpha is the picture's (`AddKind::PictureAdd`).
 //!
+//! **Four Lambert files add an emissive the same way** (`docs/formats/2048-material-params.md`, "The
+//! lit walls' own emissive"): `fc07_lambert_emmisive` its `EmissiveMap`'s square times `Tint`,
+//! `fc06_lambert_emmissive_alpha` the picture's alpha times `Tint` (`AddKind::PictureAlpha`),
+//! `fc06_lambert_emissive` the picture's own square, and `fc06_phong_alphaemis_alpha` that square
+//! by the picture's alpha (`AddKind::PictureByAlpha`).
+//!
 //! The picture rides the third binding ([`crate::mesh::Model::pad_masks`]), the tint is one
 //! glow-table entry of `AddKind::EmissiveAdd`, and `shade.wesl` joins the term to the pad glow
 //! it already adds after the light.
@@ -306,6 +312,42 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
             ps4: false,
             scroll: None,
         })
+    } else if stem.eq_ignore_ascii_case("fc07_lambert_emmisive") {
+        Some(Kind {
+            mask: Some("EmissiveMap"),
+            kind: AddKind::EmissiveAdd,
+            colour: None,
+            tint: Some("Tint"),
+            ps4: false,
+            scroll: None,
+        })
+    } else if stem.eq_ignore_ascii_case("fc06_lambert_emmissive_alpha") {
+        Some(Kind {
+            mask: None,
+            kind: AddKind::PictureAlpha,
+            colour: None,
+            tint: Some("Tint"),
+            ps4: false,
+            scroll: None,
+        })
+    } else if stem.eq_ignore_ascii_case("fc06_lambert_emissive") {
+        Some(Kind {
+            mask: None,
+            kind: AddKind::PictureAdd,
+            colour: None,
+            tint: None,
+            ps4: false,
+            scroll: None,
+        })
+    } else if stem.eq_ignore_ascii_case("fc06_phong_alphaemis_alpha") {
+        Some(Kind {
+            mask: None,
+            kind: AddKind::PictureByAlpha,
+            colour: None,
+            tint: None,
+            ps4: false,
+            scroll: None,
+        })
     } else if stem.eq_ignore_ascii_case("dc_diffusetexturealphaemissive") {
         // Moa Therma's Feisar awnings.
         Some(Kind {
@@ -419,7 +461,13 @@ pub(super) fn plan(
                 .and_then(|name| material.sampler(name_hash(name)))
                 .filter(|p| !p.is_empty())
                 .map(str::to_string),
-            alpha_gated: kind == AddKind::ReflectMap || kind == AddKind::PictureAdd,
+            alpha_gated: match kind {
+                AddKind::ReflectMap => true,
+                // `fc06_lambert_emissive` writes a constant alpha.
+                AddKind::PictureAdd => !super::circuit_pads::material_stem(&material.name)
+                    .eq_ignore_ascii_case("fc06_lambert_emissive"),
+                _ => false,
+            },
             swapped: kind == AddKind::ScreenCell,
             vertex_tint: false,
             phase: 0.0,

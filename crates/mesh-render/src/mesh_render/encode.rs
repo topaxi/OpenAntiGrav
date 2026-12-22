@@ -741,11 +741,16 @@ fn surface_row(surface: &Surface) -> Emissive {
                 match kind {
                     AddKind::EmissiveAdd => PROGRAM_EMISSIVE_ADD,
                     AddKind::AlphaMask => PROGRAM_EMISSIVE_ALPHA_MASK,
-                    AddKind::PictureAdd => PROGRAM_PICTURE_ADD,
+                    AddKind::PictureAdd | AddKind::PictureByAlpha => PROGRAM_PICTURE_ADD,
+                    AddKind::PictureAlpha => PROGRAM_PICTURE_ALPHA_EMISSIVE,
                     AddKind::ReflectMap => PROGRAM_REFLECT_MAP,
                     AddKind::ScreenCell | AddKind::GradientCell => PROGRAM_SCREEN_CELL,
                 },
-                0.0,
+                if kind == AddKind::PictureByAlpha {
+                    1.0
+                } else {
+                    0.0
+                },
             ],
         ),
         Surface::Crowd {

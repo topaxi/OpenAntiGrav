@@ -383,6 +383,10 @@ pub enum AddKind {
     AlphaMask,
     /// A picture scaled by the tint and added, gated by the diffuse alpha.
     PictureAdd,
+    /// The picture's square weighed by its own alpha.
+    PictureByAlpha,
+    /// The picture's alpha times the tint.
+    PictureAlpha,
     /// The reflection map's add, gated by the diffuse alpha.
     ReflectMap,
     /// The video screen times its cell overlay.
