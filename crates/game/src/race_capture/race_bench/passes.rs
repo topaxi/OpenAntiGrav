@@ -6,7 +6,7 @@
 //! eye. Off, a pass writes no timestamp but the bracketed ones.
 
 use oag_gpu::timing::{Half, PassReading, PassTimer};
-use oag_raceplay::WindowEffects;
+use oag_raceplay::{Gpu, WindowEffects};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
@@ -80,10 +80,10 @@ pub(super) struct Labelled {
 
 impl Labelled {
     /// `None` unless [`PASSES_ENV`] asks and the device can be timed.
-    pub(super) fn new(device: &wgpu::Device, queue: &wgpu::Queue, eyes: usize) -> Option<Self> {
+    pub(super) fn new(gpu: Gpu<'_>, eyes: usize) -> Option<Self> {
         std::env::var_os(PASSES_ENV).filter(|v| !v.is_empty())?;
         let rings = (0..eyes)
-            .map(|_| PassTimer::with_passes(device, queue, PASS_PAIRS))
+            .map(|_| PassTimer::with_passes(gpu.device, gpu.queue, PASS_PAIRS))
             .collect::<Option<Vec<_>>>()?;
         Some(Self {
             frames: vec![BTreeMap::new(); rings.len()],

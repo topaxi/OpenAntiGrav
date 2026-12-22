@@ -81,11 +81,11 @@ impl ScreenVideo for Movie {
     }
 }
 
-fn scene(gpu: &(wgpu::Device, wgpu::Queue), race: &Race, billboards: Billboards) -> Scene {
+fn scene(gpu: Gpu<'_>, race: &Race, billboards: Billboards) -> Scene {
     let liveries: Vec<_> = (0..race.core.sim.ship_count()).map(|_| livery()).collect();
     scene_with_billboards(
-        &gpu.0,
-        &gpu.1,
+        gpu.device,
+        gpu.queue,
         track(),
         &liveries,
         Msaa::Off,
@@ -96,14 +96,16 @@ fn scene(gpu: &(wgpu::Device, wgpu::Queue), race: &Race, billboards: Billboards)
 }
 
 /// One 3D frame of `race`, the eyes `pair` apart.
-fn stereo_frame(gpu: &(wgpu::Device, wgpu::Queue), scene: &Scene, race: &Race, pair: EyePair) {
-    let views = [target(&gpu.0), target(&gpu.0)].map(|t| t.create_view(&Default::default()));
+fn stereo_frame(left: Gpu<'_>, scene: &Scene, race: &Race, pair: EyePair) {
+    let right = target(left.device).create_view(&Default::default());
     scene.render_stereo(
-        views.each_ref().map(|view| Gpu {
-            device: &gpu.0,
-            queue: &gpu.1,
-            view,
-        }),
+        [
+            left,
+            Gpu {
+                view: &right,
+                ..left
+            },
+        ],
         race,
         AREA,
         (
@@ -128,17 +130,23 @@ fn stereo_frame(gpu: &(wgpu::Device, wgpu::Queue), scene: &Scene, race: &Race, p
 /// once. Four passes is a card drawn for each eye; two is the right eye's own card left stale.
 #[test]
 fn each_card_is_drawn_once_whichever_eye_sees_it() {
-    let Some(gpu) = test_gpu() else {
+    let Some((device, queue)) = test_gpu() else {
         return;
+    };
+    let view = target(&device).create_view(&Default::default());
+    let gpu = Gpu {
+        device: &device,
+        queue: &queue,
+        view: &view,
     };
     let race = race_with_a_grid();
     let billboards = Billboards {
         adverts: (1..=3).map(card).collect(),
         ..Billboards::default()
     };
-    let scene = scene(&gpu, &race, billboards);
+    let scene = scene(gpu, &race, billboards);
     for frame in 1..=2 {
-        stereo_frame(&gpu, &scene, &race, APART);
+        stereo_frame(gpu, &scene, &race, APART);
         assert_eq!(scene.adverts_encoded(), 3 * frame, "frame {frame}");
     }
 }
@@ -146,8 +154,14 @@ fn each_card_is_drawn_once_whichever_eye_sees_it() {
 /// A movie frame is handed out once, so the left eye uploads the cell only the right eye sees.
 #[test]
 fn the_first_eye_uploads_the_screens_the_second_sees() {
-    let Some(gpu) = test_gpu() else {
+    let Some((device, queue)) = test_gpu() else {
         return;
+    };
+    let view = target(&device).create_view(&Default::default());
+    let gpu = Gpu {
+        device: &device,
+        queue: &queue,
+        view: &view,
     };
     let race = race_with_a_grid();
     let billboards = Billboards {
@@ -157,8 +171,8 @@ fn the_first_eye_uploads_the_screens_the_second_sees() {
         )),
         ..Billboards::default()
     };
-    let scene = scene(&gpu, &race, billboards);
-    stereo_frame(&gpu, &scene, &race, APART);
+    let scene = scene(gpu, &race, billboards);
+    stereo_frame(gpu, &scene, &race, APART);
     assert_eq!(scene.screen_cells_written(), 3);
 }
 
@@ -166,8 +180,14 @@ fn the_first_eye_uploads_the_screens_the_second_sees() {
 /// the road, and both hulls get their sun occlusion map, once.
 #[test]
 fn a_craft_only_the_second_eye_sees_has_its_maps() {
-    let Some(gpu) = test_gpu() else {
+    let Some((device, queue)) = test_gpu() else {
         return;
+    };
+    let view = target(&device).create_view(&Default::default());
+    let gpu = Gpu {
+        device: &device,
+        queue: &queue,
+        view: &view,
     };
     let mut race = race_with_a_grid();
     let followed = race.core.sim.world.ships[0].physics.body.position;
@@ -177,9 +197,9 @@ fn a_craft_only_the_second_eye_sees_has_its_maps() {
         race.core.sim.world.ships[slot].physics.body.position =
             followed + Vec3::new(900.0, 0.0, side);
     }
-    let mut scene = scene(&gpu, &race, Billboards::default());
+    let mut scene = scene(gpu, &race, Billboards::default());
     scene.enable_light();
-    stereo_frame(&gpu, &scene, &race, APART);
+    stereo_frame(gpu, &scene, &race, APART);
     assert_eq!(scene.shadows_received(), craft, "the road's shadows");
     assert_eq!(
         scene.frame_work().hulls_shaded as usize,
@@ -191,18 +211,24 @@ fn a_craft_only_the_second_eye_sees_has_its_maps() {
 /// Everything no camera decides runs once a 3D frame.
 #[test]
 fn two_eyes_do_the_shared_work_once() {
-    let Some(gpu) = test_gpu() else {
+    let Some((device, queue)) = test_gpu() else {
         return;
     };
+    let view = target(&device).create_view(&Default::default());
+    let gpu = Gpu {
+        device: &device,
+        queue: &queue,
+        view: &view,
+    };
     let mut race = race_with_a_grid();
-    let scene = scene(&gpu, &race, Billboards::default());
+    let scene = scene(gpu, &race, Billboards::default());
     let hd = EyePair {
         a: 0.12,
         b: 0.040625,
     };
     for frame in 1..=2 {
         race.tick(&oag_gameplay::PlayerInputs::none());
-        stereo_frame(&gpu, &scene, &race, hd);
+        stereo_frame(gpu, &scene, &race, hd);
         let work = scene.frame_work();
         for (what, count) in [
             ("shadow maps", work.shadow_maps),

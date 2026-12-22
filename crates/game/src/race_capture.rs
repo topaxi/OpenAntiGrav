@@ -898,12 +898,10 @@ pub fn capture(
         return race_bench::run(
             &stem,
             race_bench::Rig {
-                device: &device,
-                queue: &queue,
+                target: gpu,
                 adapter: adapter.get_info(),
                 scene: &mut scene,
                 race: &mut race,
-                view: &view,
                 viewport,
                 camera_jitter,
                 held: &mut held,
@@ -913,7 +911,7 @@ pub fn capture(
                 stereo: eyes.as_ref().zip(right_eye.as_ref()).map(|(shots, right)| {
                     race_bench::Eyes {
                         stereo: shots.stereo(),
-                        right,
+                        right: oag_raceplay::Gpu { view: right, ..gpu },
                     }
                 }),
             },

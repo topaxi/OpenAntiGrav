@@ -50,7 +50,7 @@ use web_time::Instant;
 use super::{CaptureOptions, HeldButtons, advance_one_tick, spectrum};
 use crate::benchmark::stats::{Summary, json_string, summarise};
 use oag_gpu::timing::{PassTimer, Reading};
-use oag_raceplay::{Race, Scene};
+use oag_raceplay::{Gpu, Race, Scene};
 
 mod passes;
 use passes::{EYE_SLOTS, Labelled};
@@ -80,12 +80,11 @@ pub(super) fn requested() -> Option<PathBuf> {
 
 /// Everything the loop draws with, borrowed from `capture`.
 pub(super) struct Rig<'a> {
-    pub device: &'a wgpu::Device,
-    pub queue: &'a wgpu::Queue,
+    /// The device, and the target of the one view, a split's views or the left eye.
+    pub target: Gpu<'a>,
     pub adapter: wgpu::AdapterInfo,
     pub scene: &'a mut Scene,
     pub race: &'a mut Race,
-    pub view: &'a wgpu::TextureView,
     pub viewport: (f32, f32, f32, f32),
     pub camera_jitter: Option<u32>,
     pub held: &'a mut HeldButtons,
@@ -99,7 +98,7 @@ pub(super) struct Rig<'a> {
 /// A 3D bench's eyes: how they lie apart, and the right one's target.
 pub(super) struct Eyes<'a> {
     pub stereo: crate::stereo::Stereo,
-    pub right: &'a wgpu::TextureView,
+    pub right: Gpu<'a>,
 }
 
 /// Which timers a frame holds and what they add up to.
@@ -192,12 +191,10 @@ fn sum<'a>(readings: impl IntoIterator<Item = &'a f64>) -> f64 {
 /// A split or multi-window race, or a result file that cannot be written.
 pub(super) fn run(stem: &std::path::Path, rig: Rig<'_>) -> Result<()> {
     let Rig {
-        device,
-        queue,
+        target,
         adapter,
         scene,
         race,
-        view,
         viewport,
         camera_jitter,
         held,
@@ -206,6 +203,7 @@ pub(super) fn run(stem: &std::path::Path, rig: Rig<'_>) -> Result<()> {
         title,
         stereo,
     } = rig;
+    let Gpu { device, queue, .. } = target;
     if race.windowed() {
         bail!("{ENV}: a multi-window race is not benched here, it has one window");
     }
@@ -230,9 +228,7 @@ pub(super) fn run(stem: &std::path::Path, rig: Rig<'_>) -> Result<()> {
         (0..slots).map(|_| PassTimer::new(device, queue)).collect();
     let timed = timers.iter().all(Option::is_some);
     // A split's views may be recorded on other threads, which find nothing armed.
-    let mut labelled = (!split)
-        .then(|| Labelled::new(device, queue, views))
-        .flatten();
+    let mut labelled = (!split).then(|| Labelled::new(target, views)).flatten();
     let mut gpu: Vec<Vec<f64>> = Vec::new();
     let mut frames: Vec<Frame> = Vec::new();
     // `None` is a submission that never reached the driver: waiting on it waits for all work.
@@ -300,11 +296,6 @@ pub(super) fn run(stem: &std::path::Path, rig: Rig<'_>) -> Result<()> {
             zone_spectrum: &spectrum,
             portal: None,
         };
-        let target = oag_raceplay::Gpu {
-            device,
-            queue,
-            view,
-        };
         if split {
             // Records and submits inside the call; the empty submission below
             // only names the point the frame-in-flight window waits on.
@@ -324,13 +315,7 @@ pub(super) fn run(stem: &std::path::Path, rig: Rig<'_>) -> Result<()> {
             let mut eyes = [oag_present::perf::SceneStats::default(); 2];
             let mut eye_start = record;
             stats = scene.render_stereo(
-                [
-                    target,
-                    oag_raceplay::Gpu {
-                        view: right,
-                        ..target
-                    },
-                ],
+                [target, *right],
                 race,
                 viewport,
                 (
@@ -355,18 +340,13 @@ pub(super) fn run(stem: &std::path::Path, rig: Rig<'_>) -> Result<()> {
             );
             // The eyes are submitted: their brackets are copied out by a submission of their
             // own, which is also the one the frame-in-flight window waits on.
-            let mut readings = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("race bench readings"),
-            });
+            let mut readings = super::bench::encoder(device);
             for (timers, drawn) in timers.chunks_mut(EYE_SLOTS).zip(&eyes) {
                 passes::resolve(timers, drawn, &mut readings);
             }
             encoder = Some(readings);
         } else {
-            let mut frame_encoder =
-                device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                    label: Some("race bench frame"),
-                });
+            let mut frame_encoder = super::bench::encoder(device);
             stats = scene.render(
                 oag_raceplay::Encoding {
                     gpu: target,
