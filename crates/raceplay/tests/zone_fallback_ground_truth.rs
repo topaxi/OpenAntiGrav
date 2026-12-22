@@ -46,23 +46,29 @@ fn vita() -> Option<PathBuf> {
 }
 
 fn load(source: &Path, track: &str, mode: oag_race::Mode) -> race::Loaded {
-    load_event(source, track, mode, None)
-}
-
-/// [`load`] as an event of a downloadable `campaign`.
-fn load_event(
-    source: &Path,
-    track: &str,
-    mode: oag_race::Mode,
-    campaign: Option<&str>,
-) -> race::Loaded {
     race::load(&race::Options {
         source: source.display().to_string(),
         track: Some(track.to_string()),
         team: Some("Feisar".to_string()),
         mode,
         seed: Some(1),
+        no_effects: true,
+        ..race::Options::default()
+    })
+    .expect("the race loads")
+}
+
+/// Altima's Zone race on its Zone model, which the game asks for, as an event of a downloadable
+/// `campaign` or of none.
+fn load_altima_zone(source: &Path, campaign: Option<&str>) -> race::Loaded {
+    race::load(&race::Options {
+        source: source.display().to_string(),
+        track: Some(ALTIMA.to_string()),
+        team: Some("Feisar".to_string()),
+        mode: oag_race::Mode::Zone,
+        zone_model: true,
         add_on_campaign: campaign.map(str::to_string),
+        seed: Some(1),
         no_effects: true,
         ..race::Options::default()
     })
@@ -141,11 +147,9 @@ fn a_2048_zone_arena_takes_the_dlc3_table() {
 #[ignore = "needs data/extracted/vita/PCSF00007"]
 fn an_hd_campaign_zone_cell_on_a_native_circuit_keeps_its_probes() {
     let Some(source) = vita() else { return };
-    let zone = oag_race::Mode::Zone;
-    let cell = load_event(&source, ALTIMA, zone, Some("HD"));
-    let [_, reflect, kind, undrawn] = probe_words(&cell);
+    let [_, reflect, kind, undrawn] = probe_words(&load_altima_zone(&source, Some("HD")));
     assert_eq!((reflect, kind, undrawn), (0.0, 2.0, 1.0));
-    assert!(load(&source, ALTIMA, zone).probes.sh.is_none());
+    assert!(load_altima_zone(&source, None).probes.sh.is_none());
 }
 
 /// A native 2048 circuit keeps its own table and its own Zone model: the growing paint off the
