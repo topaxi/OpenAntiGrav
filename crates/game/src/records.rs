@@ -750,6 +750,24 @@ impl Store {
         self.campaign.iter().find(|row| row.matches(&title, &cell))
     }
 
+    /// This profile with `(title, cell)`'s best medal set to `medal`, downwards too: an
+    /// earlier state to compare against, never one to save.
+    #[must_use]
+    pub fn with_campaign_medal(&self, title: &str, cell: &str, medal: Option<Medal>) -> Self {
+        let mut earlier = self.clone();
+        let title = title.trim().to_ascii_lowercase();
+        let cell = cell.trim().to_ascii_lowercase();
+        if let Some(row) = earlier
+            .campaign
+            .iter_mut()
+            .find(|row| row.matches(&title, &cell))
+        {
+            row.best_medal = medal;
+            row.best_points = medal.map(Medal::points);
+        }
+        earlier
+    }
+
     /// Merges one campaign race's own medal into the row `(title, cell)`
     /// names, creating it if this is the first result ever recorded there.
     ///

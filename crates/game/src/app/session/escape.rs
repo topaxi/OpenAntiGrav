@@ -499,6 +499,8 @@ impl Session {
                     observation.campaign_medal,
                 );
             }
+            // Kept for the finish, before this filing moves it.
+            stage.run.filed.row_before(&self.records, &key);
             // A mod campaign's medal lives only under its own title.
             let observation = records::Observation {
                 campaign_medal: observation

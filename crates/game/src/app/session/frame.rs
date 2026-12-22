@@ -1308,15 +1308,10 @@ impl Session {
                 // Destroyed out of the race: no campaign row and no loyalty.
                 let forfeited = stage.race.core.result_forfeited();
                 let observation = stage.observation();
-                // Read before `self.records.record` below folds `observation`
-                // into the row: `PersonalBest::compare` wants the row as it
-                // stood *before* this race, and `Store::record` mutates it in
-                // place - so this is the last point the "before" value can
-                // still be read. See `crate::scoreboard`'s own "personal
-                // best" line, the one reader of this field.
-                stage.personal_best = Some(records::PersonalBest::compare(
-                    &key.mode,
-                    self.records.get(&key),
+                // Before `judge_score` and `record_run` below move the row.
+                stage.personal_best = Some(stage.run.filed.personal_best(
+                    &self.records,
+                    &key,
                     &observation,
                 ));
                 stage.score_record = stage.race.core.sim.detonator_score().map(|score| {
@@ -1357,7 +1352,11 @@ impl Session {
                     // The profile the unlock cards are the difference from; a restarted
                     // event keeps the first one.
                     if self.unlock_before.is_none() {
-                        self.unlock_before = Some(Box::new(self.records.clone()));
+                        self.unlock_before = Some(Box::new(stage.run.filed.unlock_baseline(
+                            &self.records,
+                            title,
+                            &progress.name,
+                        )));
                     }
                     let prior = stage.run.filed.record_2048(
                         &mut self.records,

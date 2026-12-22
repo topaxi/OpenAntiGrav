@@ -34,6 +34,8 @@ const END_SESSION: &str = r#"
     press left; ticks 5; press cross; until endrace=other within 3000; ticks 60
 "#;
 
+const PAUSE_AND_RESUME: &str = "press start; ticks 30; press start; ticks 10";
+
 /// A profile with a medal on every event, so the map reaches the Speed Lap.
 fn profile(source: &Path, label: &str) -> TempDir {
     let mut archives = oag_assets::Archives::open(&source.display().to_string(), oag_2048::TITLE)
@@ -59,8 +61,8 @@ fn profile(source: &Path, label: &str) -> TempDir {
     dir
 }
 
-/// Runs `script` with the autopilot flying, and answers the records it left.
-fn drive(source: &Path, label: &str, script: &str) -> toml::Table {
+/// Runs `script` with the autopilot flying, and answers the records it left and the log.
+fn drive(source: &Path, label: &str, script: &str) -> (toml::Table, String) {
     let dir = profile(source, label);
     let output = Command::new(env!("CARGO_BIN_EXE_oag-game"))
         .arg(source)
@@ -109,7 +111,8 @@ fn drive(source: &Path, label: &str, script: &str) -> toml::Table {
     );
     let records =
         std::fs::read_to_string(dir.join("config/oag/records.toml")).expect("the records");
-    toml::from_str(&records).expect("the records are TOML")
+    let records = toml::from_str(&records).expect("the records are TOML");
+    (records, log.into_owned())
 }
 
 fn speed_lap_row(records: &toml::Table) -> &toml::Table {
@@ -138,10 +141,18 @@ const LEAVE_THE_PAGES: &str = r#"
 #[ignore = "needs data/extracted/vita/PCSF00007"]
 fn end_session_finishes_the_run_with_its_best_lap() {
     let Some(source) = vita() else { return };
-    let records = drive(
+    let (records, log) = drive(
         &source,
         "speed-lap-2048",
-        &format!("{INTO_THE_EVENT}; ticks 9000; {END_SESSION}; {LEAVE_THE_PAGES}"),
+        &format!(
+            "{INTO_THE_EVENT}; ticks 4500; {PAUSE_AND_RESUME}; ticks 4500; {PAUSE_AND_RESUME}; \
+             {END_SESSION}; {LEAVE_THE_PAGES}"
+        ),
+    );
+    // Every pause files the run; its lap is still the finish's news.
+    assert!(
+        log.contains("personal best: lap new true, total new false, medal new false"),
+        "{log}"
     );
     // None of the speed lap events authors an objective.
     let graded = records["campaign"]
@@ -173,7 +184,7 @@ fn end_session_finishes_the_run_with_its_best_lap() {
 #[ignore = "needs data/extracted/vita/PCSF00007"]
 fn end_session_before_a_lap_pays_no_place() {
     let Some(source) = vita() else { return };
-    let records = drive(
+    let (records, _) = drive(
         &source,
         "speed-lap-2048-early",
         &format!("{INTO_THE_EVENT}; ticks 200; {END_SESSION}"),

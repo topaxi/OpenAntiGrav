@@ -199,6 +199,18 @@ reasoning, including what this still cannot catch (a hard quit or a crash
 between the last `escape`/finish and the moment it happens - `records.rs`'s
 own module doc names this as a known, accepted gap rather than a silent one).
 
+**What the finish announces is judged against the store as it stood before the
+run's first filing**, not as the finish finds it: every pause files the run
+(through the second site), so by then the row already holds its best lap and a
+2048 event its medal. `RunContext::filed` keeps the run's own records row and
+that medal from before the first filing, and the finish compares the personal
+best against the row and takes the unlock cards' "before" profile with the medal
+set back. Both are one value per run, not a copy of the store per pause.
+`speed_lap_hd_ground_truth`, `speed_lap_2048_ground_truth` and
+`unlock_cards_pause_2048_ground_truth` hold it. A run paused after its pass and
+then restarted or quit still shows no card for that medal: nothing takes the
+profile from before it (open).
+
 Both sites build the same `oag_game::records::Observation` off the same
 helper, `RaceStage::observation` (`crates/game/src/app/race_stage.rs`), so
 the field list only has to agree with `oag_game::records` in one place.
