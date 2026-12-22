@@ -444,6 +444,7 @@ impl crate::SimRace {
     pub(crate) fn zone_battle_readout(
         &self,
         slot: usize,
+        strip: oag_hud::zone_battle::effects::Strip,
     ) -> Option<oag_hud::zone_battle::ZoneBattle> {
         let setup = self.sim.zone_battle_setup?;
         let field = self.sim.world.zone_battle.as_ref()?;
@@ -466,7 +467,7 @@ impl crate::SimRace {
             zone,
             target: rules.target,
             started: !oag_race::RaceState::thrust_gated(self.sim.world.tick),
-            bar: frac,
+            strip,
             boost: rules.boost_label(slot, stats),
             absorb: frac * 100.0,
             class_id: self

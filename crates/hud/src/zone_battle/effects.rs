@@ -1,8 +1,10 @@
-//! The bar's `<ImageModel>` effects: which are up, and what the HUD writes into their materials.
+//! The bar's strip and its `<ImageModel>` effects: where the strip's four pieces are and their
+//! tint, which effects are up, and what the HUD writes into their materials.
 //!
 //! `FUN_0004d680` steps the original's, through `FUN_0004a058` while a spend plays and
 //! `FUN_0004a8d8` otherwise (`docs/ghidra/functions/ps3-hdfury-eu/zone-battle-hud-effects.md`,
-//! "The update"). [`Effects`] is that state, and [`Effects::shown`] what it draws.
+//! "The update"). [`Effects`] is that state, one for both so they cannot drift apart:
+//! [`Effects::strip`] and [`Effects::shown`] are what it draws.
 
 use super::{ABSORB_MODELS, BOOST_MODELS, FULL_MODELS, TRIGGER_MODEL};
 
@@ -11,6 +13,13 @@ use super::{ABSORB_MODELS, BOOST_MODELS, FULL_MODELS, TRIGGER_MODEL};
 pub const FULL_COLOUR: [f32; 3] = [0.753, 0.839, 0.843];
 pub const BOOST_COLOUR: [f32; 3] = [0.92, 0.98, 0.98];
 pub const ABSORB_COLOUR: [f32; 3] = [0.92, 0.98, 0.94];
+
+/// The strip's tint below the spend threshold, at it, and while a BOOST and an ABSORB spend
+/// plays: the original's `0xAARRGGBB` words at `+0x94`.
+pub const EMPTY_TINT: u32 = 0x64ff_ffff;
+pub const READY_TINT: u32 = 0xffff_ffff;
+pub const BOOST_TINT: u32 = 0xff10_e0f9;
+pub const ABSORB_TINT: u32 = 0xff64_ff64;
 
 /// Seconds an end's effect stays up once the bar has run out into it (`+0x8c`); it fades over
 /// the last one.
@@ -66,14 +75,60 @@ pub struct ModelShown {
     pub look: Option<Look>,
 }
 
+/// The strip's four pieces, in layout units from the bar's middle: two bodies meeting at
+/// `joint`, each closed by a cap.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Strip {
+    pub joint: f32,
+    /// The BOOST (left) and ABSORB (right) bodies' widths.
+    pub bodies: [f32; 2],
+    /// Each cap's width, up to the widget's own.
+    pub cap: f32,
+    /// `0xAARRGGBB`.
+    pub tint: u32,
+}
+
 /// The bar running out into an end.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Slide {
     end: End,
-    /// Layout units until the bar's tip is at its end.
-    travel: f32,
-    /// Layout units of the bar left to run out once it is.
-    left: f32,
+    joint: f32,
+    bodies: [f32; 2],
+    cap: f32,
+}
+
+impl Slide {
+    /// One step of `step` layout units: the whole strip slides until its cap is at its end, then
+    /// the far body runs out and after it the near one. Whether the tip has arrived.
+    fn advance(&mut self, step: f32) -> bool {
+        let [left, right] = self.bodies;
+        let arrived = match self.end {
+            End::Boost => {
+                let outer = (self.joint - left - self.cap - step).max(-(BODY + CAP));
+                self.joint = outer + self.cap + left;
+                outer <= -(BODY + CAP)
+            }
+            End::Absorb => {
+                let inner = (self.joint + right + step).min(BODY);
+                self.joint = inner - right;
+                inner >= BODY
+            }
+        };
+        if !arrived {
+            return false;
+        }
+        let near = self.end as usize;
+        let far = 1 - near;
+        self.bodies[far] = (self.bodies[far] - step).max(0.0);
+        if self.bodies[far] <= 0.0 {
+            self.bodies[near] = (self.bodies[near] - step).max(0.0);
+        }
+        self.joint = match self.end {
+            End::Boost => self.cap + self.bodies[0] - (BODY + CAP),
+            End::Absorb => BODY - self.bodies[1],
+        };
+        true
+    }
 }
 
 /// The effects' state, one craft's HUD.
@@ -120,35 +175,60 @@ impl Effects {
     /// `spent` the end a spend made in it runs into.
     pub fn step(&mut self, dt: f32, bar: f32, trigger: f32, spent: Option<End>) {
         if let Some(end) = spent {
-            let body = STRETCH * (self.length - CAP).max(0.0);
+            let strip = self.strip();
             self.slide = Some(Slide {
                 end,
-                travel: BODY + CAP - (body + self.length.min(CAP)),
-                // The two halves' bodies run out one after the other.
-                left: 2.0 * body,
+                joint: strip.joint,
+                bodies: strip.bodies,
+                cap: strip.cap,
             });
-            self.length = 0.0;
             self.end_flow = self.flow;
         }
         self.bar = bar.clamp(0.0, 1.0);
         self.trigger = trigger;
-        if let Some(mut slide) = self.slide {
-            let step = SLIDE * dt;
-            slide.travel -= step;
-            self.slide = Some(slide);
-            if slide.travel > 0.0 {
-                return;
-            }
-            self.up[slide.end as usize] = true;
-            self.risen = (self.risen + dt).min(1.0);
-            slide.left -= step;
-            self.slide = (slide.left > 0.0).then_some(slide);
-            if self.slide.is_none() {
-                self.hold = HOLD;
-            }
+        let Some(mut slide) = self.slide else {
+            self.idle(dt);
+            return;
+        };
+        let arrived = slide.advance(SLIDE * dt);
+        self.slide = Some(slide);
+        if !arrived {
             return;
         }
-        self.idle(dt);
+        self.up[slide.end as usize] = true;
+        self.risen = (self.risen + dt).min(1.0);
+        if slide.bodies == [0.0; 2] {
+            self.slide = None;
+            self.length = 0.0;
+            self.hold = HOLD;
+        }
+    }
+
+    /// Where the strip's pieces are now.
+    #[must_use]
+    pub fn strip(&self) -> Strip {
+        if let Some(slide) = self.slide {
+            return Strip {
+                joint: slide.joint,
+                bodies: slide.bodies,
+                cap: slide.cap,
+                tint: match slide.end {
+                    End::Boost => BOOST_TINT,
+                    End::Absorb => ABSORB_TINT,
+                },
+            };
+        }
+        let body = STRETCH * (self.length - CAP).max(0.0);
+        Strip {
+            joint: 0.0,
+            bodies: [body; 2],
+            cap: self.length.min(CAP),
+            tint: if self.bar >= self.trigger {
+                READY_TINT
+            } else {
+                EMPTY_TINT
+            },
+        }
     }
 
     /// `FUN_0004a8d8`.
@@ -287,5 +367,91 @@ mod tests {
         assert_eq!(names(&effects), ABSORB_MODELS);
         assert_eq!(effects.shown()[0].1.colour, ABSORB_COLOUR);
         assert_eq!(effects.shown()[0].1.flow, 1.0, "frozen at the spend");
+    }
+
+    fn near(a: f32, b: f32) {
+        assert!((a - b).abs() < 0.01, "{a} against {b}");
+    }
+
+    /// `d += 0.05 (800 frac - d)` a tick, from empty: the cap first, then the body.
+    #[test]
+    fn the_strip_eases_to_its_length() {
+        let mut effects = Effects::default();
+        effects.step(DT, 0.5, 0.1, None);
+        let first = effects.strip();
+        near(first.cap, 20.0);
+        assert_eq!(first.bodies, [0.0; 2]);
+        for _ in 0..9 {
+            effects.step(DT, 0.5, 0.1, None);
+        }
+        let tenth = effects.strip();
+        let length = 400.0 * (1.0 - 0.95_f32.powi(10));
+        near(tenth.cap, 80.0);
+        near(tenth.bodies[0], 0.64375 * (length - 80.0));
+        assert_eq!((tenth.joint, tenth.bodies[0]), (0.0, tenth.bodies[1]));
+    }
+
+    /// The tip runs to the BOOST end at 940 units a second, the whole strip with it; there the
+    /// far body runs out and then the near one.
+    #[test]
+    fn a_spend_slides_the_strip_and_drains_the_far_body_first() {
+        let mut effects = Effects::default();
+        run(&mut effects, 5.0, 0.5);
+        let rest = effects.strip();
+        let body = rest.bodies[0];
+        near(body, 0.64375 * 320.0);
+        let step = 940.0 * DT;
+        effects.step(DT, 0.0, 0.1, Some(End::Boost));
+        let moved = effects.strip();
+        near(moved.joint, -step);
+        assert_eq!((moved.bodies, moved.cap), (rest.bodies, 80.0));
+        for _ in 0..15 {
+            effects.step(DT, 0.0, 0.1, None);
+        }
+        // 550 - (206 + 80) = 264 units of way: 16 ticks cover 250.7, the 17th arrives.
+        near(effects.strip().joint, -16.0 * step);
+        assert!(names(&effects).is_empty());
+        effects.step(DT, 0.0, 0.1, None);
+        let arrived = effects.strip();
+        near(arrived.bodies[0], body);
+        near(arrived.bodies[1], body - step);
+        near(arrived.joint - arrived.bodies[0] - arrived.cap, -550.0);
+        assert_eq!(names(&effects), BOOST_MODELS);
+        // The far body is 206 units, 14 ticks; the near one starts on the far one's last.
+        for _ in 0..13 {
+            effects.step(DT, 0.0, 0.1, None);
+        }
+        let near_half = effects.strip();
+        assert_eq!(near_half.bodies[1], 0.0);
+        near(near_half.bodies[0], body - step);
+        near(near_half.joint, 80.0 + body - step - 550.0);
+        run(&mut effects, 0.3, 0.0);
+        assert_eq!(effects.strip().cap, 0.0, "gone with the bar at rest");
+    }
+
+    /// An ABSORB runs the other way, and its far body is the left one.
+    #[test]
+    fn an_absorb_mirrors_a_boost() {
+        let mut effects = Effects::default();
+        run(&mut effects, 5.0, 0.5);
+        effects.step(DT, 0.0, 0.1, Some(End::Absorb));
+        near(effects.strip().joint, 940.0 * DT);
+        run(&mut effects, 17.0 / 60.0, 0.0);
+        let arrived = effects.strip();
+        assert!(arrived.bodies[0] < arrived.bodies[1], "{arrived:?}");
+        near(arrived.joint + arrived.bodies[1], 470.0);
+    }
+
+    #[test]
+    fn the_strip_takes_each_states_tint() {
+        let mut effects = Effects::default();
+        effects.step(DT, 0.05, 0.1, None);
+        assert_eq!(effects.strip().tint, 0x64ff_ffff);
+        effects.step(DT, 0.1, 0.1, None);
+        assert_eq!(effects.strip().tint, 0xffff_ffff);
+        effects.step(DT, 0.0, 0.1, Some(End::Boost));
+        assert_eq!(effects.strip().tint, 0xff10_e0f9);
+        effects.step(DT, 0.0, 0.1, Some(End::Absorb));
+        assert_eq!(effects.strip().tint, 0xff64_ff64);
     }
 }

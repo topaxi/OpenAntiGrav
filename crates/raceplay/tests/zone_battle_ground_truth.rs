@@ -710,29 +710,77 @@ fn check_bar_effects(loaded: &race::Loaded) {
     }
 }
 
-/// The bar's fill and each row's zone bar reach the draw list: a half bar is its two halves and
-/// their two end caps over an empty one.
+/// The bar's strip and each row's zone bar reach the draw list: a half bar, eased up to its
+/// length, is its two halves and their two end caps over an empty one.
 fn check_bar_draws(loaded: &race::Loaded) {
     let context = loaded.hud.context().expect("the Zone Battle layout loads");
     let mut race = start(loaded);
     past_the_grid(&mut race);
-    let readout = race.readout();
-    let drawn = |bar: f32, zone: f32| {
+    let mut after = |bar: f32, ticks: u32| {
+        for _ in 0..ticks {
+            set_bar(&mut race, 0, bar);
+            tick_without_spends(&mut race);
+        }
+        race.readout()
+    };
+    let empty = after(0.0, 60);
+    let first = after(0.5, 1);
+    let full = after(0.5, 120);
+    let drawn = |readout: &oag_hud::Readout, zone: f32| {
         let mut changed = readout.clone();
-        let shown = changed.zone_battle.as_mut().expect("a readout");
-        shown.bar = bar;
-        for row in &mut shown.rows {
+        for row in &mut changed.zone_battle.as_mut().expect("a readout").rows {
             row.zone = zone;
         }
         oag_hud::draw_list(&context, &changed).sprites.len()
     };
-    let empty = drawn(0.0, 0.0);
-    assert_eq!(drawn(0.5, 0.0) - empty, 4, "two halves and two caps");
+    let none = drawn(&empty, 0.0);
+    assert_eq!(drawn(&first, 0.0) - none, 2, "the caps come first");
+    assert_eq!(drawn(&full, 0.0) - none, 4, "two halves and two caps");
     assert_eq!(
-        drawn(0.0, 10.0) - empty,
-        readout.zone_battle.as_ref().unwrap().rows.len(),
+        drawn(&empty, 10.0) - none,
+        empty.zone_battle.as_ref().unwrap().rows.len(),
         "one zone bar a row"
     );
+    // A BOOST: the four pieces turn cyan and the whole strip runs to the left.
+    let cyan = |readout: &oag_hud::Readout| -> Vec<f32> {
+        oag_hud::draw_list(&context, readout)
+            .sprites
+            .iter()
+            .filter_map(|draw| match draw {
+                oag_ui::frontend::Draw::Sprite { rect, color, .. }
+                    if color[0] < 0.2 && color[1] > 0.7 && color[2] > 0.8 =>
+                {
+                    Some(rect[0])
+                }
+                _ => None,
+            })
+            .collect()
+    };
+    assert!(cyan(&full).is_empty());
+    race.tick(&press(oag_gameplay::input::Button::Square));
+    let pressed = race.readout();
+    for _ in 0..5 {
+        race.tick(&PlayerInputs::none());
+    }
+    let later = race.readout();
+    let left = |xs: Vec<f32>| xs.into_iter().fold(f32::MAX, f32::min);
+    assert_eq!(cyan(&pressed).len(), 4);
+    assert!(left(cyan(&later)) < left(cyan(&pressed)) - 50.0);
+}
+
+/// A second view's HUD steps its own strip.
+fn check_bar_seats(loaded: &race::Loaded) {
+    let mut race = start(loaded);
+    assert_eq!(race.set_viewport_count(2), 2);
+    past_the_grid(&mut race);
+    for _ in 0..60 {
+        set_bar(&mut race, 0, 0.0);
+        set_bar(&mut race, 1, 0.5);
+        tick_without_spends(&mut race);
+    }
+    let strip = |slot: usize| race.readout_for(slot).zone_battle.expect("a readout").strip;
+    assert_eq!(strip(0).cap, 0.0);
+    assert!(strip(1).bodies[0] > 100.0, "{:?}", strip(1));
 }
 
 fn check_zone_look(loaded: &race::Loaded) {
@@ -760,6 +808,7 @@ fn hd_zone_battle_rules_on_the_disc() {
     };
     check_bar_effects(&loaded);
     check_bar_draws(&loaded);
+    check_bar_seats(&loaded);
     check_spends_by_key(&loaded);
     check_hulls(&loaded);
     check_barrier_models(&loaded);
