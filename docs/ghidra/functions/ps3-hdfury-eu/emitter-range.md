@@ -115,24 +115,47 @@ as before.
 ### On a race: the mix is louder
 
 A 60 s single race (seed 7, autopilot, `oag-game --race --mode single_race --ticks 3600 --dump-audio`), the same
-state hash with the ranges and without:
+state hash in all three, measured 2026-12-22:
 
-| | without | with |
-| --- | --- | --- |
-| pre-limiter peak | 1.31 | 1.88 |
-| frames limited | 26,644 | 57,660 |
-| deepest limiter gain | 0.725 | 0.504 |
-| rivals' `SPEEDUPPAD` starts heard | 22 | 47 |
-| its level at 130 units | 0.61 | 0.72 |
-| its level at 189 units | 0.20 | 0.58 |
+| | before the ranges | ranges | ranges and `SPEEDUPPAD`'s limit |
+| --- | --- | --- | --- |
+| pre-limiter peak | 1.31 | 1.88 | 1.88 |
+| frames limited | 26,644 | 57,660 | 57,660 |
+| deepest limiter gain | 0.725 | 0.504 | 0.504 |
+| rivals' `SPEEDUPPAD` starts heard | 22 | 47 | 47 |
+| player's own `SPEEDUPPAD`, gain after the limiter, mean of 8 (worst instant) | 0.999 (0.968) | 0.997 (0.913) | 0.997 (0.913) |
+| player's own `.COLLISIONS`, one | 0.849 | 0.849 | 0.849 |
 
-Almost all of the rise is that cue: without its row the race reads 1.41, 43,218 and 0.673, and dropping every
-cue carried on a craft reads 1.34, 28,830 and 0.707. A rival's pad is posted on its craft emitter
-([cue-variables.md](cue-variables.md)), so it is heard to 450 units where the port stopped at 200, and higher up
-the curve. The craft emitter with `ShipEngine`'s 25/150 instead reads 1.88 and 52,132, and the global gamma in
-place of the ships' 1.88 and 58,302. The limiter turns down the whole mix, the player's own cues included.
-Whether the original limits how many copies of this cue play at once is not checked; the port leaves HUD-bank
-limits closed ([cue-instance-limit.md](../vita-2048-eu-v104/cue-instance-limit.md), "In the port, older titles").
+The two player rows are the cue's posted gain times the limiter's, over the half second from its start. So the
+ranges leave the player's own cues where they were, all but one instant; what moved is the depth at moments
+elsewhere in the race.
+
+Almost all of the rise is rivals' `SPEEDUPPAD`: without its row the race reads 1.41, 43,218 and 0.673, and
+dropping every cue carried on a craft reads 1.34, 28,830 and 0.707. A rival's pad is posted on its craft
+emitter ([cue-variables.md](cue-variables.md)), so it is heard to 450 units where the port stopped at 200, and
+higher up the curve (0.72 against 0.61 at 130 units, 0.58 against 0.20 at 189). The craft emitter with
+`ShipEngine`'s 25/150 instead reads 1.88 and 52,132, and the global gamma in place of the ships' 1.88 and
+58,302.
+
+### The speed pad's copy limit
+
+HD's start routine (`0x00623be8`) asks `Scream_FindCopyToCut` (`0x00623a50`) for any cue record whose flags
+have `0x8`, whatever its bank. `SPEEDUPPAD` allows **3 copies, cutting the oldest**, read off the disc's
+`weapons.bnk`; the count is over the whole game, the player's included. Confidence 90.
+
+The port applies it (`oag_title::CopyLaw::also_limited`). **Chosen**: the player's own pad is neither counted
+nor cut, where the original would cut it as the oldest of four. The limit binds rarely in the race above (the
+samples differ, the figures do not), so it does not bring the depth back.
+
+### What the original does with its output level
+
+Not applied by the port to these cues, rivals' or the player's: the state's group volumes, squared
+(`RaceNormal` Stereo `user6` 0.8 for `SPEEDUPPAD` and `TURBO`, group 5 0.8 for `CANNON`, group 8 0.8 for
+`.COLLISIONS`), and `<MasterCompressor>` (ratio 0.2, threshold -6 dB)
+([audio-mix.md](audio-mix.md), "Not done"). The port plays them on the effects bus at group 1.0 (**chosen**)
+and limits the sum. With every HD voice routed to its bank group instead, the same race reads peak 1.48, 64,218
+limited frames and a deepest gain of 0.640; not adopted, since which cue the original files in which group is
+read off the bank byte alone and it lowers the player's cues too.
 
 Not ported:
 

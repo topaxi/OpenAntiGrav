@@ -177,7 +177,7 @@ way. It shows on `LEACHENERGY` (2 copies, its child `ABSORB` 1), `SHURIKENEXPL`,
 | --- | --- |
 | `~ENGINE`, HD's crossfaded engine | A voice starts at zero gain and is raised later: under this rule it could be refused and stay silent. The start paths are not walked |
 | Ship bank: `.COLLISIONS`, `.GRIND`, `~magstrip`, the flaps, Pure's `EXPLSMALL` and `EXPLBIG` | Start paths not walked for zero-gain starts |
-| HUD bank: `SPEEDUPPAD`, `~ROCKLOCK`, `~BLOWUP`, `~AUTOPILOT`, `MESSAGE`, `WEAPONPICKUP` | Not the weapons bank (on HD the same file holds them) |
+| HUD bank: `SPEEDUPPAD`, `~ROCKLOCK`, `~BLOWUP`, `~AUTOPILOT`, `MESSAGE`, `WEAPONPICKUP` | Not the weapons bank (on HD the same file holds them; HD's `SPEEDUPPAD` alone takes its limit, [emitter-range.md](../ps3-hdfury-eu/emitter-range.md)) |
 | Speech: `shieldactive`, `autopilot_eng`, `disengaging`, the countdown | Announcer lines, 1 copy with no victim: a second would be refused |
 | Circuit emitters | Held at zero gain out of range, several banks allow 1 |
 

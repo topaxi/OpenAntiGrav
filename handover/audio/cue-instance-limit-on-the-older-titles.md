@@ -27,8 +27,8 @@ The weapons bank is limited on every title with an `SBlk` bank; the law, the por
   read another row than their name). Recipe: boot HD EU in RPCS3 into any race, break or read after
   `AudioConfig_Load` (`0x0030d0b0`), take the table base from TOC `0x8ad4d8 + 0x7afc` (`r14` in the loader),
   read 33 x (`f32` inner, `f32` outer); slot 27 must read 30/450, slot 24 25/150, slot 15 55/400. split screen judges from one
-  camera; rivals' `SPEEDUPPAD` raises the race mix's limiter (0.725 to 0.504 deepest gain) and its original copy limit
-  is unread; the unread emitters and the occlusion factor, listed on
+  camera; rivals' `SPEEDUPPAD` deepens the race mix's limiter (0.725 to 0.504) even with its 3-copy limit applied; the
+  original's group volumes and master compressor are not applied to these cues; the unread emitters and the occlusion factor, listed on
   [the HD page](../../docs/ghidra/functions/ps3-hdfury-eu/emitter-range.md).
 - **Not confirmed live:** a refusal in PPSSPP (`0x0898f7d0` returning 0), recipe on the doc page.
 - **Rivals' held loops:** a refused or cut rival `~SHIELD`, `~LEACHATTACH` or travel loop stays silent until
