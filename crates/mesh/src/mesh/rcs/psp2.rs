@@ -836,9 +836,6 @@ fn build_scanned(
                 }
                 _ => (texcoord, texcoord2),
             };
-            let lightmap_texcoord = emissive_add
-                .vertex_tint(submesh.material, submesh.vita_vertex_colour1.get(i))
-                .unwrap_or(lightmap_texcoord);
             let (texcoord, texcoord2) = eq::coordinates(is_eq, submesh, i, (texcoord, texcoord2));
             let texcoord2 = road::fin_texcoord2(fin, submesh, i).unwrap_or(texcoord2);
             // The road's decal pair rides `texcoord2` and its dirt pair `colour.xy`
@@ -912,7 +909,17 @@ fn build_scanned(
                 _ => colour,
             };
             let colour = cube::coordinate(is_cube, submesh.vita_vertex_colour1.get(i), colour);
+            let (texcoord, lightmap_texcoord, texcoord2) = clocked
+                .waterfall_coordinates(
+                    submesh.material,
+                    submesh.packed_texcoords.get(i),
+                    submesh.uv4_texcoords.get(i),
+                )
+                .unwrap_or((texcoord, lightmap_texcoord, texcoord2));
             let (colour, sun_mask) = weapon_glow.vertex(submesh, i).unwrap_or((colour, sun_mask));
+            let colour = emissive_add
+                .vertex_tint(submesh.material, submesh.vita_vertex_colour1.get(i), colour)
+                .unwrap_or(colour);
             let (lightmap_texcoord, texcoord2) = clocked
                 .pairs(submesh.material, texcoord)
                 .unwrap_or((lightmap_texcoord, texcoord2));

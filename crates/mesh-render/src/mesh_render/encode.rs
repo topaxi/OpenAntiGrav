@@ -34,7 +34,7 @@ use programs::{
     PROGRAM_REFLECT_MAP, PROGRAM_SCREEN_CELL, PROGRAM_SCROLLER_GLOW, PROGRAM_SHIELD_LIGHTNING,
     PROGRAM_SHINE_MASK, PROGRAM_SNOW, PROGRAM_STATIC_HOLOGRAM, PROGRAM_TARMAC, PROGRAM_TWIN_BLEND,
     PROGRAM_UV_OVERLAY, PROGRAM_VERTEX_BLEND, PROGRAM_VITA_PHONG_SPEC_POW, PROGRAM_VITA_SHIP_PAINT,
-    PROGRAM_VITA_TINTED_EMISSIVE, PROGRAM_WATER, PROGRAM_WEAPON_GLOW,
+    PROGRAM_VITA_TINTED_EMISSIVE, PROGRAM_WATER, PROGRAM_WATERFALL, PROGRAM_WEAPON_GLOW,
 };
 
 /// The rate-lane code that tells the shader a magstrip-role material is a damage-lights one.
@@ -600,6 +600,10 @@ fn surface_row(surface: &Surface) -> Emissive {
                 },
             ],
         ),
+        Surface::Waterfall {
+            emissive: [eu, ev],
+            alpha: [au, av],
+        } => program([eu, ev, au], av, 0.0, [PROGRAM_WATERFALL, 0.0]),
         Surface::ShineMask => program([1.0; 3], 0.0, 1.0, [PROGRAM_SHINE_MASK, 0.0]),
         Surface::HoloRates { rates, single_pair } => {
             plain(rates, if single_pair { 1.0 } else { 0.0 }, 1.0)
@@ -943,6 +947,24 @@ mod tests {
         assert_eq!(
             (screen.scale, screen.program),
             (0.25, [PROGRAM_SCREEN_CELL, 0.0])
+        );
+        // The same mode, its cell scrolled along `u` (the offset lane) in place of `v`.
+        let gradient = row(&Material::of(Surface::EmissiveAdd {
+            kind: AddKind::GradientCell,
+            tint: [1.0; 3],
+            scroll: 0.25,
+        }));
+        assert_eq!(
+            (gradient.offset, gradient.scale, gradient.program),
+            (0.25, 0.0, [PROGRAM_SCREEN_CELL, 0.0])
+        );
+        let waterfall = row(&Material::of(Surface::Waterfall {
+            emissive: [0.0, 0.1],
+            alpha: [0.2, 0.3],
+        }));
+        assert_eq!(
+            (waterfall.tint, waterfall.offset, waterfall.program),
+            ([0.0, 0.1, 0.2], 0.3, [PROGRAM_WATERFALL, 0.0])
         );
         let snow_spec = row(&Material::of(Surface::Constants {
             tint: [0.1; 3],

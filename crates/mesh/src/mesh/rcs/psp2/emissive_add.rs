@@ -64,7 +64,7 @@ pub(super) struct Add {
     /// Whether the third binding takes the packed attribute's first pair and the colour its
     /// second (a screen's cell, a two-pair sign's moving picture).
     pub swapped: bool,
-    /// Whether the vertex's `VertexColour1` rides the lightmap pair.
+    /// Whether the vertex's `VertexColour1` rides the colour lane, to tint the moving picture.
     pub vertex_tint: bool,
 }
 
@@ -96,17 +96,20 @@ impl Plan {
         }
     }
 
-    /// The lightmap pair that carries `colour` for a material whose moving picture it tints,
-    /// `(r * 256 + g, b)`; `None` for any other.
+    /// The vertex colour of a material whose moving picture `VertexColour1` tints: that colour,
+    /// `base`'s alpha kept; `None` for any other. The program leaves the base picture untinted,
+    /// which `mesh.wesl`'s mode 39 restores.
     pub fn vertex_tint(
         &self,
         material: Option<usize>,
         colour: Option<&[u8; 4]>,
-    ) -> Option<[f32; 2]> {
+        base: [f32; 4],
+    ) -> Option<[f32; 4]> {
         let &[r, g, b, _] = colour?;
+        let byte = |c: u8| f32::from(c) / 255.0;
         self.of(material)
             .is_some_and(|a| a.vertex_tint)
-            .then(|| [f32::from(r) * 256.0 + f32::from(g), f32::from(b)])
+            .then(|| [byte(r), byte(g), byte(b), base[3]])
     }
 
     /// Whether any material rides the third binding.

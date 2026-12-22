@@ -5,6 +5,9 @@
 //!
 //! `hd_vertex_scroll_ground_truth` checks the real caps build the entry from the programs.
 //!
+//! The other two uses of the same pictures are 2048's (`mesh::rcs::psp2`, `pair_scroll` and
+//! `fragment_clock`): the two-pair signs' vertex tint and `mr_waterfall`'s clocks.
+//!
 //! Skips when there is no adapter. Runs in `just test`.
 
 use std::sync::Arc;
@@ -197,6 +200,95 @@ fn the_glow_is_read_at_the_second_set_scrolled_by_the_clock_through_the_alpha() 
         at(&model(false, 255), 0.25, true),
         "a Zone frame draws the surface as if the entry had no mode"
     );
+}
+
+fn device() -> Option<(wgpu::Device, wgpu::Queue)> {
+    let instance = wgpu::Instance::default();
+    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
+        eprintln!("no GPU adapter: skipping");
+        return None;
+    };
+    let device = pollster::block_on(
+        adapter.request_device(&mesh_render::device_descriptor("cap scroll", &adapter)),
+    );
+    Some(device.expect("requesting the device"))
+}
+
+fn lit_at(seconds: f32) -> Scene {
+    let mut scene = Scene::off();
+    scene.light.enabled = 1.0;
+    scene.light.direction = [0.0, 0.0, 1.0];
+    scene.light.sun = [0.6; 3];
+    scene.fog.camera = [0.0, 0.0, 100.5];
+    scene.time = [seconds; 4];
+    scene
+}
+
+#[test]
+fn a_two_pair_signs_vertex_colour_tints_its_moving_picture_and_not_its_base() {
+    let Some((device, queue)) = device() else {
+        return;
+    };
+    let sign = |diffuse: [u8; 4], tint: [f32; 3]| {
+        let mut m = model(true, 255);
+        m.textures = vec![picture("base", &[diffuse])];
+        m.materials = vec![Material::of(Surface::CapScroll {
+            rate: [0.0, 1.0],
+            weight: oag_mesh::mesh::material::GlowWeight::VertexColour,
+        })];
+        for v in &mut m.vertices {
+            v.colour = [tint[0], tint[1], tint[2], 1.0];
+        }
+        m
+    };
+    let at = |m: &Model, seconds| draw(&device, &queue, m, lit_at(seconds));
+
+    // The glow's row is red at 0 s and green a quarter second on; a green tint keeps the second.
+    let green = sign([0, 0, 0, 255], [0.0, 1.0, 0.0]);
+    let start = at(&green, 0.0);
+    assert!(start[..3].iter().all(|&c| c < 8), "{start:?}");
+    let later = at(&green, 0.25);
+    assert!(later[1] > 128 && later[0] < 64, "{later:?}");
+
+    // The base takes no vertex colour: a black tint leaves it as a white one does.
+    let base = [128, 128, 128, 255];
+    let black = at(&sign(base, [0.0; 3]), 0.0);
+    assert!(black[2] > 32, "{black:?}");
+    assert_eq!(black[2], at(&sign(base, [1.0; 3]), 0.0)[2]);
+}
+
+#[test]
+fn a_waterfall_adds_its_emissive_alpha_and_takes_the_decals_alpha_each_at_its_own_rate() {
+    let Some((device, queue)) = device() else {
+        return;
+    };
+    let mut m = model(true, 255);
+    m.textures = vec![picture("black diffuse", &[[0, 0, 0, 255]])];
+    m.pad_masks = vec![picture(
+        "emissive rows",
+        &[[0, 0, 0, 0], [0, 0, 0, 255], [0, 0, 0, 0], [0, 0, 0, 0]],
+    )];
+    m.wave_maps = vec![picture(
+        "decal rows",
+        &[[0, 0, 0, 255], [0, 0, 0, 0], [0, 0, 0, 255], [0, 0, 0, 255]],
+    )];
+    m.materials = vec![Material::of(Surface::Waterfall {
+        emissive: [0.0, 0.5],
+        alpha: [0.0, -0.5],
+    })];
+    let at = |seconds| draw(&device, &queue, &m, lit_at(seconds));
+
+    let start = at(0.0);
+    assert!(
+        start[..3].iter().all(|&c| c > 128),
+        "row 1's alpha: {start:?}"
+    );
+    // The emissive has moved on a row, the decal (still opaque) not onto its clear one.
+    let moved = at(0.5);
+    assert!(moved[..3].iter().all(|&c| c < 32), "{moved:?}");
+    // A second on the decal reads its clear row, and nothing is drawn.
+    let gone = at(1.0);
+    assert!(gone[..3].iter().all(|&c| c < 8), "{gone:?}");
 }
 
 /// Identity camera and model, so clip space is model space.

@@ -73,7 +73,7 @@ const LAWS: &[Law] = &[
         Rate::Of(V_OFFSET),
     ),
     law(
-        &["mr_uvanimdiffusealphaemissive"],
+        &["mr_uvanimdiffusealphaemissive", "mr_waterfall"],
         Rate::Of("Diffuse_U_offest_per_second"),
         Rate::Of("Diffuse_V_offest_per_second"),
     ),

@@ -319,6 +319,12 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     // The row of the emissive table this vertex names, read once for every test below.
     let row_scale = emissive_scale(material_row(in.slots));
     let row_tint = emissive_tint(material_row(in.slots));
+    // 2048's two-pair signs carry their moving picture's tint in the colour lane (mode 39, weight
+    // 2); their base picture takes no vertex colour.
+    let sign_tint = in.colour.rgb;
+    if material_row(in.slots) != 0u && program_in(row_scale.z, 39u, 39u) && row_scale.w > 1.5 {
+        in.colour = vec4<f32>(1.0, 1.0, 1.0, in.colour.a);
+    }
     // **Omega's `_shadow` crowds** (`Emissive::program` mode 16, `mesh::rcs::psp2::crowd`): the light
     // is `Ambient + constantAmbientColour + sun * sat(N.L)` and the lit picture is times `Shadowed`.
     let crowd_lit = program_in(row_scale.z, 16u, 16u);
@@ -1046,6 +1052,21 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         }
         picture = vec4<f32>(encode(c), 1.0);
     }
+    // **2048's `mr_waterfall`** (`Emissive::program` mode 48,
+    // `oag_mesh::mesh::rcs::psp2::fragment_clock`): `rgb = D^2 * light + E.a`, `alpha = A.a`, the
+    // `Diffuse` `D` the draw's picture, `E` third at the second coordinate pair and `A` fourth at
+    // the lightmap pair, each moved by its own rates.
+    let waterfall = blend_entry != 0u && program_in(row_scale.z, 48u, 48u);
+    var waterfall_foam = 0.0;
+    if waterfall {
+        let t = scene.time.x;
+        waterfall_foam = material_sample(MATERIAL_PAD_MASK, in.lightmap_texcoord.zw + row_tint.xy * t).a;
+        let alpha = material_sample(
+            MATERIAL_WAVE_MAP,
+            in.lightmap_texcoord.xy + vec2<f32>(row_tint.z, row_tint.w) * t,
+        ).a;
+        picture = vec4<f32>(picture.rgb, alpha);
+    }
     // **2048's `videoscreen_*`** (`Emissive::program` mode 43,
     // `oag_mesh::mesh::rcs::psp2::emissive_add`): the fragment program is
     // `fog(screen^2 * cell^2)`, the cell third at the second coordinate pair, whose `v` the
@@ -1384,6 +1405,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     if scroller {
         emissive_add = 2.0 * decode(picture.rgb);
     }
+    if waterfall {
+        emissive_add = vec3<f32>(waterfall_foam);
+    }
     if program_in(glow_program, 8u, 9u) {
         let mask = material_sample(MATERIAL_PAD_MASK, in.texcoord);
         emissive_add = select(vec3<f32>(mask.a), decode(mask.rgb), program_in(glow_program, 8u, 8u)) * glow_tint_offset.rgb;
@@ -1409,16 +1433,14 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     // **HD's laser-rail caps and 2048's second-pair clocks** (mode 39,
     // `oag_mesh::mesh::rcs::cap_scroll`, `psp2::pair_scroll`): the glow on the third binding, read
     // at the second coordinate set moved by `(offset, scale) * time`, weighed by the diffuse alpha
-    // (second lane 0), that times its own alpha (1), or the vertex's `VertexColour1` packed as
-    // `(r * 256 + g, b)` in the unused lightmap pair (2). The Zone variants declare no glow sampler.
+    // (second lane 0), that times its own alpha (1), or the vertex's `VertexColour1`, carried in
+    // the colour lane (2). The Zone variants declare no glow sampler.
     if program_in(glow_program, 39u, 39u) {
         let cap_uv = in.lightmap_texcoord.zw + vec2<f32>(glow_tint_offset.w, row_scale.x) * scene.time.x;
         let glow_tap = material_sample(MATERIAL_PAD_MASK, cap_uv);
-        let rg = round(in.lightmap_texcoord.x);
-        let tint = vec3<f32>(floor(rg / 256.0), rg - 256.0 * floor(rg / 256.0), in.lightmap_texcoord.y) / 255.0;
         var weight = vec3<f32>(first.a);
         if row_scale.w > 1.5 {
-            weight = tint;
+            weight = sign_tint;
         } else if row_scale.w > 0.5 {
             weight = vec3<f32>(first.a * glow_tap.a);
         }

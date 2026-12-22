@@ -230,6 +230,9 @@ pub enum Surface {
     /// `cf_laserrail_cap` (`mesh::rcs::cap_scroll`) and 2048's second-pair clocks: a picture on
     /// the third binding moving `rate` per second on the second coordinate set.
     CapScroll { rate: [f32; 2], weight: GlowWeight },
+    /// 2048's `mr_waterfall` (`mesh::rcs::psp2::fragment_clock`): the rates a second of the
+    /// `Emissive` and `Alpha_decal` pictures.
+    Waterfall { emissive: [f32; 2], alpha: [f32; 2] },
     /// The PSP hull's alpha-weighted extra pass (`mesh::shine_pass`).
     ShineMask,
     /// One of the weapon effects whose look is chosen by role bits of the slot word and not by
