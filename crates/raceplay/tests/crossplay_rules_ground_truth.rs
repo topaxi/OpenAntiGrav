@@ -227,10 +227,7 @@ fn one_adopts_the_other(from: usize, mode: oag_race::Mode, ticks: usize) {
         let kills = |race: &Race| {
             let ships = &race.core.sim.world.ships[..8];
             (
-                ships
-                    .iter()
-                    .map(|ship| u32::from(ship.standing.kills))
-                    .sum::<u32>(),
+                ships.iter().map(|ship| ship.standing.kills).sum::<u32>(),
                 ships
                     .iter()
                     .map(|ship| ship.standing.whole_score())
