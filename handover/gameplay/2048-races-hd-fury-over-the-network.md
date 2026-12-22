@@ -29,15 +29,21 @@ A LAN Single Race works from both sides. How, what was measured and what is refu
 - **A mixed race leaves no replay**, because the inputs re-run on one copy are another race.
 - **2048 in single-player** still reads `WeaponStats_Race_2048.xml` and `_Elimination_2048.xml` for HD-lineage
   races, where the original indexes the unsuffixed pair.
-- **2048's LAN races show no end screen**, in a room of 2048 alone too (seen 2026-12-22: the race runs on after
-  "every person has finished" and `endrace` never comes up). The joiner's drive state also says
-  `mode=time_trial` for a Single Race. Neither was looked into.
+- **2048 ends a LAN race on our built-in results table, not on its own pages**, in a room of 2048 alone
+  too. That is a choice, not a fault: `build_endrace_touch` keeps the table when several people raced,
+  because 2048's pages sum up one person. `endrace` in the drive state stays empty for it.
+- **A joiner's own RACE page leaks into what is said of the race**: `app/session/load.rs` copies only the
+  circuit from the server's options into the run's, so the drive state reads `mode=time_trial` in a Single
+  Race. The race itself runs the right mode. The loyalty award (`app/session/frame.rs`, `HdRace { mode }`
+  and `options.team`) reads the same options, so a joiner is probably paid for the wrong mode and team
+  (read in the code, no award was seen).
 - **Unread:** the cross-play track grid's circuit list, the grid size, `CrossPlayVITA`'s reader in HD 2.51.
 
 ## Next Steps
 
 1. **Online:** a room that names the family, the browser row, then the loopback ground truth through a lobby.
-2. **2048's end screen after a LAN race.**
+2. **Pay a joiner's loyalty by the race's own mode and team**, as `build_endrace` already does for the
+   end pages when `net` is set. A test joins with another mode on its own RACE page.
 3. **Tournament and Eliminator** in a mixed room.
 4. **Separately:** the 2048 title's table choice for HD-lineage races (small, ready once its single-player
    selector is confirmed live in Vita3K).
