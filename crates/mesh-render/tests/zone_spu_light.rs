@@ -596,13 +596,9 @@ fn the_stage_light_pipeline_draws_what_the_zone_branches_draw() {
 /// sun and no sun highlight on a chunk on its Zone program; a plain chunk keeps the whole rig.
 #[test]
 fn a_zone_surface_takes_the_titles_share_of_ambient_and_sun() {
-    let Some(adapter) = oag_gpu::test_adapter::request(&wgpu::Instance::default()) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some((device, queue)) = crate::zone_recolour::gpu() else {
         return;
     };
-    let (device, queue) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-            .expect("requesting the device");
     let art = stage_art(&texture(
         "grey stage",
         [ZONE_TEXEL, ZONE_TEXEL, ZONE_TEXEL, 255],
