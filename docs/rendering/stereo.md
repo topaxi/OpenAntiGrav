@@ -294,8 +294,9 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   of 5, default 100), `3D OUTPUT` and `3D EYE ORDER`
   (`settings::Stereo3d`, `[stereo]` in `settings.toml`), offered only where
   `oag_title::Looks::stereo` holds a law (HD/Fury). On HD 02.30 or later the
-  first two take the disc's strings `3D` and `3D_STRENGTH`; before it they keep
-  ours, a departure. The range and defaults of the first two are 02.30's; the
+  first two take the disc's strings `3D` and `3D_STRENGTH` (on EU 02.51 they
+  read `3D` and `3D STRENGTH`, checked 2026-12-22 against the installed update);
+  before it they keep ours, a departure. The range and defaults of the first two are 02.30's; the
   other two are ours. A change applies on the next frame. The screen width has no
   row: below 1.95 m the law's width factor is 1.
 - **Developer switches.** `OAG_STEREO` (`side-by-side`/`sbs`, `top-bottom`/`tb`,
@@ -344,20 +345,25 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
 - **Every other screen** (front end, loading, pause, results, movies) is one
   picture drawn to both halves. The pointer and fingers map back through the
   packing (`Session::to_canvas`; outside both halves they point at nothing).
-  Scripted touch steps in `--drive` are canvas coordinates. The `--race` load
-  screen is not packed, since no title is known yet.
+  Scripted touch steps in `--drive` are canvas coordinates. The title chooser
+  belongs to no title and follows the player's mode. A `--race` load screen is
+  not packed, since no title is known yet.
 - **Capture.** `--screenshot` writes `<shot>-left.png` and `<shot>-right.png`,
   each with the HUD at the same place, and the anaglyph as the shot, whatever
   output is named. A photo mode shot keeps the left eye.
 - **Refused.** A split screen and a race dealt across windows draw mono with a
   warning; a presented or averaged capture too.
-- **Checked** (2026-12-22, EU HD disc, pre-02.30): at `3D Power` 0 the two
-  halves of side-by-side, top-bottom and frame-packed are equal pixel for pixel
-  in the menu, race and pause, and differ at 100
-  (`drive_ground_truth::stereo`). With stereo off, window pictures of Pulse,
-  Pure, HD/Fury, Omega, 2048 and a split race equal the previous build's, and
-  the window's state hash equals the headless one with stereo off,
-  side-by-side and anaglyph.
+- **Checked** (2026-12-22, EU HD disc, pre-02.30).
+  `drive_ground_truth::stereo` holds: side-by-side halves equal at `3D Power` 0
+  and differing at 100 across menu, race and pause; a click in either half
+  landing on the same tab; the rows switching the output to side-by-side,
+  frame-packed and off while the game runs; and the chooser packed. Looked at
+  by eye, not held by a test: top-bottom (menu, race, pause, boot movie);
+  frame-packed (menu, race, pause); side-by-side loading and results screens.
+  Run by hand: with stereo off, pictures of Pulse, Pure, HD/Fury, Omega and
+  2048 through the menus, and of a split race through `--presented` capture,
+  equal the previous build's; the window's state hash equals the headless one
+  with stereo off, side-by-side and anaglyph.
 - **Open.** A temporal upscaler per eye; dynamic resolution under stereo;
   sights at depth and the front end's own eye offset (5d); an opt-in law for
   the other titles; stereo with split screen; Pulse and Pure's glow over the
