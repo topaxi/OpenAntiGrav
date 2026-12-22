@@ -509,6 +509,30 @@ mod hosting {
         crate::online_screen::Held::new([HELD], vec!["Triakis_c1".into()])
     }
 
+    /// A room open to the family takes only the family's craft, so a pick outside it is swapped
+    /// for the family's own; a room of the title alone keeps it.
+    #[test]
+    fn a_room_open_to_the_family_is_readied_in_a_craft_the_family_flies() {
+        let vita = oag_source::title::by_slug("wipeout-2048").expect("2048");
+        let half = oag_title::cross_play::Half::of(vita, ["dlc1.psarc", "dlc2.psarc"])
+            .expect("both packs");
+        let held = held().of_title(vita).in_family(Some(half));
+        let own = vita.race.team;
+        assert!(!half.flies(own), "2048's own craft is outside the family");
+        for (family, expected) in [("hd-fury", half.race().team), ("", own)] {
+            let (mut online, mut server) = in_a_room();
+            online.team = own.into();
+            let Message::Room(mut snapshot) = room() else {
+                unreachable!()
+            };
+            snapshot.family = family.into();
+            server.send_lobby(&welcome());
+            server.send_lobby(&Message::Room(snapshot));
+            online.lobby.as_mut().expect("a lobby").poll().expect("up");
+            assert_eq!(online.craft(&held, &Default::default()).0, expected);
+        }
+    }
+
     #[test]
     fn a_circuit_this_install_has_is_readied_for_and_one_it_lacks_is_not() {
         for (track, readied) in [(HELD, true), ("", true), (NOT_HELD, false)] {

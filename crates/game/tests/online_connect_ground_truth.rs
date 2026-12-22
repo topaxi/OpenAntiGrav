@@ -44,6 +44,15 @@ fn lab_with(
     lobby: &[&str],
 ) -> Option<(Lab, std::path::PathBuf, oag_testdata::scratch::TempDir)> {
     let image = oag_testdata::image("pulse-psp-eu.chd")?;
+    lab_on(tag, image, lobby)
+}
+
+/// [`lab_with`] on `image`, for the lobby and the games alike.
+fn lab_on(
+    tag: &str,
+    image: std::path::PathBuf,
+    lobby: &[&str],
+) -> Option<(Lab, std::path::PathBuf, oag_testdata::scratch::TempDir)> {
     let pki = oag_testdata::scratch::dir(&format!("online-pki-{tag}"));
     let authority = Authority::new();
     let files = authority.issue(pki.path(), "127.0.0.1");
@@ -719,4 +728,50 @@ fn a_fresh_fury_player_and_a_plain_hd_player_race_without_picking_a_ship() {
         "offline still flies the Concept ship:\n{}",
         lab.read("after")
     );
+}
+
+/// 2048's front end down to the ONLINE page, the name question answered.
+const VITA_TO_ONLINE: &str = "until frontend=\"Boot Intro Movie\" within 600; press start; \
+     until frontend=TitleScreen within 600; press cross; \
+     until frontend=GameModeChoice within 600; ticks 60; \
+     press right; ticks 20; press right; ticks 20; press right; ticks 20; \
+     press cross; until page=multiplayer within 600; ticks 20; \
+     select multiplayer_online; press cross; until screen=prompt within 600; press start; \
+     until screen=page page=online within 3000";
+
+/// A 2048 owner can fly an HD craft where the lobby's room may be raced with HD players: the
+/// TEAM row of CREATE GAME offers HD's twelve on a shared circuit, and only there.
+#[test]
+#[ignore = "needs the extracted 2048 package"]
+fn a_2048_creating_online_may_fly_an_hd_craft_on_an_hd_circuit() {
+    let Some(image) = oag_testdata::exact("data/extracted/vita/PCSF00007") else {
+        return;
+    };
+    let Some((lab, root, _pki)) = lab_on("vita-create", image, &[]) else {
+        return;
+    };
+    let script = format!(
+        "{VITA_TO_ONLINE}; select online_create; press cross; until page=race within 3000; ticks 20; \
+         set race.mode=single_race; set race.track=square; ticks 5; \
+         set race.track=Moa_Therma; ticks 5; set race.team=Triakis; ticks 5; press circle; until screen=page page=online within 600; {LEAVE}"
+    );
+    let states = walk(&lab, &root, "vita", "create", &lab.addr, &script);
+    let mut offered = std::collections::BTreeMap::new();
+    for line in states.lines() {
+        let state: serde_json::Value = serde_json::from_str(line).expect("a state line");
+        let mut track = None;
+        let mut teams = None;
+        for row in state["screen"]["rows"].as_array().into_iter().flatten() {
+            match row["setting"].as_str() {
+                Some("race.track") => track = row["value"].as_str().map(str::to_string),
+                Some("race.team") => teams = row["values"].as_array().map(Vec::len),
+                _ => {}
+            }
+        }
+        if let (Some(track), Some(teams)) = (track, teams) {
+            offered.insert(track, teams);
+        }
+    }
+    assert_eq!(offered.get("square"), Some(&5), "{offered:?}");
+    assert_eq!(offered.get("Moa_Therma"), Some(&17), "{offered:?}");
 }

@@ -479,4 +479,15 @@ mod tests {
         let other = anyhow::anyhow!("refused: full");
         assert_eq!(failure_line(&other, &strings), "refused: full");
     }
+
+    /// A lobby's refusals of a mixed room read as the LAN's lines do.
+    #[test]
+    fn a_mixed_room_refusal_is_said_as_the_lan_says_it() {
+        for (refusal, said) in [
+            (Refusal::LacksContent, "HD AND FURY PACKS NEEDED"),
+            (Refusal::FamilyOnly, "HD SHIPS AND CIRCUITS ONLY"),
+        ] {
+            assert_eq!(refusal_line(refusal, String::new(), None, None), said);
+        }
+    }
 }

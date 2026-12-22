@@ -1,6 +1,7 @@
 use super::*;
 use oag_net::wire::board::Board;
 use oag_net::wire::online::RoomSettings;
+use oag_title::cross_play::Half;
 use oag_ui_screens::join::{Event, Labels};
 
 fn strings() -> StringTable {
@@ -670,4 +671,45 @@ fn a_room_says_the_circuit_is_missing_over_its_note_and_phase() {
         room_hint(&there, viewer, &strings()),
         "YOU DON'T HAVE THIS CIRCUIT"
     );
+}
+
+/// A room of another title of the family: judged by the family's circuit and craft, and named
+/// as this install names it.
+#[test]
+fn another_titles_room_is_judged_by_the_familys_circuit_and_craft() {
+    let shared = "vineta_k/track.vex";
+    let vita = by_slug("wipeout-2048");
+    let half = Half::of(vita, ["dlc1.psarc", "dlc2.psarc"]).expect("both packs");
+    let own = half.play().entry(shared).expect("shared");
+    let held = Held::new([own.as_str()], Vec::new())
+        .of_title(vita)
+        .in_family(Some(half));
+    let hd = by_slug("wipeout-hd").name;
+    let room = ("hd-fury", shared);
+    let theirs = r"Data\Environments\Vineta_K\track.vex";
+    assert_eq!(held.lacks_room(hd, room, theirs, ["Assegai"]), None);
+    assert_eq!(held.own_track(hd, room, theirs), own);
+    assert_eq!(
+        held.lacks_room(hd, room, theirs, [half.race().team, "Auricom_nope"]),
+        Some(Lack::Ship)
+    );
+    assert_eq!(
+        held.lacks_room(hd, ("hd-fury", "nowhere/track.vex"), theirs, [""]),
+        Some(Lack::Circuit)
+    );
+    let packless = Held::new([], Vec::new()).of_title(vita);
+    assert_eq!(
+        packless.lacks_room(hd, room, theirs, [""]),
+        Some(Lack::Packs)
+    );
+    // Its own title's room keeps the entry and the plain checks.
+    assert_eq!(held.own_track(vita.name, room, theirs), theirs);
+    assert_eq!(
+        held.lacks_room(vita.name, room, theirs, [""]),
+        Some(Lack::Circuit)
+    );
+}
+
+fn by_slug(slug: &str) -> &'static oag_title::Title {
+    oag_source::title::by_slug(slug).expect(slug)
 }
