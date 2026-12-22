@@ -281,6 +281,9 @@ Pulse's gantry clock is `(tick - 92) / 60`.
 
 ### Every other title: Pulse's rule on its own `GO` edge
 
+**Not Omega or 2048 (2026-12-22):** their boards take the countdown lead read from their own executables
+(`ps4-omega-eu/gantry-clock.md` and `vita-2048-eu-v104/gantry-clock.md` under `docs/ghidra/functions/`).
+
 **HD's start tick and what it does after the release are both read from its
 EBOOT (the HD and "After the release" bullets below). The rest of this section
 is inherited from Pulse, unmeasured (2026-10-03, rule: a title
@@ -1358,9 +1361,9 @@ oag-game data/images/hdfury-ps3-eu-dec.iso --race --mode zone_battle --track /da
 ```
 
 **Omega and 2048: ported.** Both list the board in `mode_gantries`, both `.vex` copies hold the same key times as HD's (Omega's read by hand: same first and
-last translation key on every animated node; 2048's copy is byte-identical to Omega's), and both now select it and draw it (`--mode zone_battle`, checked by
-screenshot at tick 273). Their Zone Battle rows keep 210 ticks and no lap windows (chosen, their own code unread), so their first chevron shows
-about 30 ticks earlier than HD's. Not measured live on either.
+last translation key on every animated node; 2048's copy is byte-identical to Omega's), and both select it and draw it (`--mode zone_battle`, checked by
+screenshot). Their mode rows (Zone, Zone Battle, Detonator, Combat) take 180 ticks and HD's lap windows, **read on each title** (2026-12-22):
+[2048](../ghidra/functions/vita-2048-eu-v104/gantry-clock.md), [Omega](../ghidra/functions/ps4-omega-eu/gantry-clock.md). Not seen live on either.
 
 **Detonator** (`Mode::Detonator`, `321go_hd_detonator.vex`) is wired on the same rule; `DATA00`'s `321Go_Zone.vex` already references
 `detonator_scroll.gtf`, so some of the Detonator board's art is on the disc under another file's name.
@@ -3175,11 +3178,12 @@ on Vita and PS4, and both models join their 19 mesh objects to the 19 nodes by t
 **Wired.** `oag_vex::vex::external_mesh_tex_transforms` reads the block; `oag_mesh::mesh::rcs::psp2::build_billboard`
 (the Vita/PS4 branch of `gantry::build`, so every advert slot, as the engine's constructor does for every slot) gives each
 keyed mesh an `AnimTrack::Psp`, reaching only a material that declares `uvOffset` or `uvScale`. A board
-`Adverts::gantry_boards` does not list then plays HD's clock off its own `GO` edge instead of being withheld.
+`Adverts::gantry_boards` does not list then plays HD's clock instead of being withheld.
 
-**The clock.** `go_edge` finds the green step at **asset frame 202** on both titles (HD's own curve gives 203), so frame 0
-is tick 71 and `GO` lights on the release; from there HD's race-manager windows run, **inherited from HD**, not re-read on
-either executable.
+**The clock.** Both executables' countdown entries zero the board 180 ticks before the release, and the race manager's
+lap windows hold it, as on HD (read 2026-12-22, `ps4-omega-eu/gantry-clock.md` and `vita-2048-eu-v104/gantry-clock.md`
+under `docs/ghidra/functions/`): frame 0 is tick 93. The green step `go_edge` finds (**asset frame 202**, HD's curve gives
+203) no longer times it.
 
 **Played as a player would** (Tech De Ra, `--camera-view far`, 1920x1080, Omega and 2048 each at ticks 100, 140, 185, 230
 and 280): a blank red panel, then `3` on the left third, `2` in the middle, `1` on the right (the earlier digits fading to
@@ -3192,7 +3196,7 @@ shows a stippled triangle across one half of the quad, as other 2048 surfaces in
 (Omega `TrackStartup_Load` `0x01391130`, confidence 85; 2048 `TrackStartup_Read` `0x8121b688`, confidence 80,
 [`vita-2048-eu-v104/track-startup-sound-bank.md`](../ghidra/functions/vita-2048-eu-v104/track-startup-sound-bank.md)). Its
 `assembly_ticks` are 180, inherited from HD and not measured on either title (HD's board shows its first piece 178 ticks out,
-[rpcs3-capture.md](../reverse-engineering/rpcs3-capture.md), "A third look", confidence 75); they were 210 until 2026-12-21. Tech De Ra in `--mode zone` at ticks 100, 200 and 280 on both titles: a dark
+[rpcs3-capture.md](../reverse-engineering/rpcs3-capture.md), "A third look", confidence 75); they were 210 until 2026-12-21, and both titles' own countdown entries read 180 ([2048](../ghidra/functions/vita-2048-eu-v104/gantry-clock.md), [Omega](../ghidra/functions/ps4-omega-eu/gantry-clock.md), 2026-12-22). Tech De Ra in `--mode zone` at ticks 100, 200 and 280 on both titles: a dark
 panel on which the loop icon's light pieces assemble, as HD's Zone board is described above. Eight of its meshes ride UV keys.
 
 **Per title.** **Omega: ported. 2048: ported**, each on its own `.vex` and `.rcsmodel`

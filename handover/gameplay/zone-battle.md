@@ -1,8 +1,8 @@
 ---
-status: ready-to-wire
+status: measure
 titles: [hd, 2048, omega]
 updated: 2026-12-22
-summary: "Zone Battle races on HD, Omega and 2048; effect colours, shell and bar strip settled; open: the gantry board, split-seat glow, a HUD width question"
+summary: "Zone Battle races on HD, Omega and 2048; effect colours, shell and bar strip settled; open: split-seat glow, a HUD width question"
 size: S (70)
 difficulty: easy (70)
 ---
@@ -50,8 +50,6 @@ and the Racebox `ZONE TARGET` row. The AI's bar law, the rail switch and the `In
 - Whether the original feeds `HUD_time_diff.xml` in this mode: ours draws it at a lap line.
 - 2048's Zone pad and Turbo posts (`ZONE_Pads`, `ZONE_Land`) are gated on `Mode::Zone` in
   `load/audio.rs`; whether mode 13 posts them on 2048 is unread.
-- The HD gantry board for Zone Battle (measured: three chevrons, side triangles, stays after GO; ready to wire):
-  `hd-gantry-mode-boards-picture-checks.md`.
 
 **Checked live 2026-12-21** (`zone-battle-capture-2`, `rpcs3-capture.md`, "A second
 look, with the state read from memory"): absorb, partial boost (`frac^2 * 8`), barrier
@@ -71,5 +69,6 @@ its pool slot about 1 s.
 
 ## Next Steps
 
-1. **Gantry board (ready to wire).** See the HD gantry thread. A shielded pass was measured
+
+1. The start board draws on HD, Omega and 2048 (`docs/rendering/start-gantry.md`). A shielded pass was measured
    2026-12-21 (`rpcs3-capture.md`, "A third look"): the law holds, the barrier stays, nothing charged.

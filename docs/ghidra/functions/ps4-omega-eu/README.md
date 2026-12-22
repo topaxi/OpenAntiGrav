@@ -92,6 +92,7 @@ unnamed rather than forced.
   `MusicManager_Construct` directly into `Game_Main` rather than keeping them
   as separate functions the way `vita-2048-eu-v104` and `ps3-hdfury-eu` both
   do.
+- [gantry-clock.md](gantry-clock.md) - the start gantry's countdown zero and lap windows (1.07)
 - [patch-v107-addresses.md](patch-v107-addresses.md) - **every address here is the base
   (v1.00) eboot's**; the 1.07 patch eboot that actually runs is a different build. Base -> patch
   table for 83 of 117 named functions and 15 data anchors, the data anchors checked live.

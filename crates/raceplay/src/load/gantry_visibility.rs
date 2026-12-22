@@ -367,16 +367,22 @@ mod tests {
         assert!(gantry_mode(Mode::SingleRace).is_none());
     }
 
-    /// Omega and 2048 take HD's measured Zone board lead
-    /// (`docs/rendering/start-gantry.md`, "Wipeout HD: the Zone board").
+    /// Omega's and 2048's mode boards start 180 ticks before the release and are held in the
+    /// lap windows from it, read off each title's own countdown entry and race manager
+    /// (`docs/ghidra/functions/vita-2048-eu-v104/gantry-clock.md`,
+    /// `docs/ghidra/functions/ps4-omega-eu/gantry-clock.md`).
     #[test]
-    fn omega_and_2048_zone_boards_inherit_hds_lead() {
+    fn omega_and_2048_mode_boards_take_their_own_countdown_lead_and_windows() {
+        use oag_title::adverts::GantryMode::{Combat, Detonator, Zone, ZoneBattle};
         for title in [oag_omega::TITLE, oag_2048::TITLE] {
-            let board = title
-                .adverts
-                .and_then(|a| a.mode_gantry(oag_title::adverts::GantryMode::Zone))
-                .expect("a Zone board");
-            assert_eq!(board.assembly_ticks, 180);
+            let adverts = title.adverts.expect("an advert pass");
+            for mode in [Zone, ZoneBattle, Detonator, Combat] {
+                let board = adverts
+                    .mode_gantry(mode)
+                    .unwrap_or_else(|| panic!("{}: no {mode:?} board", title.name));
+                assert_eq!(board.assembly_ticks, 180, "{} {mode:?}", title.name);
+                assert!(board.race_windows, "{} {mode:?}", title.name);
+            }
         }
     }
 }

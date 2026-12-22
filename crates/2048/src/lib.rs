@@ -535,17 +535,18 @@ pub const TITLE: &Title = &Title {
         // Any other board
         // (`321Go_StartFinish.vex`) plays HD's clock on the UV keys its `.vex`
         // authors (`docs/ghidra/functions/ps4-omega-eu/billboards.md`, "The UV keys").
-        // This title's countdown entry is unread.
-        countdown_assembly_ticks: None,
+        // This title's countdown entry zeroes the board's time 3.0 s before the release
+        // (`docs/ghidra/functions/vita-2048-eu-v104/gantry-clock.md`).
+        countdown_assembly_ticks: Some(180),
         gantry_boards: Some(&[oag_title::adverts::GantryBoard {
             entry: "/Data/Billboards/HD_Adverts/321Go/321Go_2048.vex",
             assembly_ticks: 180,
         }]),
-        // Each mode's board is this title's own substitution
-        // (`TrackStartup_Read`, `docs/ghidra/functions/vita-2048-eu-v104/track-startup-sound-bank.md`);
-        // the other boards' assembly ticks (210) are chosen, not measured: HD's own boards are read at 180
-        // (`docs/ghidra/functions/ps3-hdfury-eu/gantry-clock.md`) and this title's code
-        // for it is unread.
+        // Each mode's board is this title's own substitution (`TrackStartup_Read`,
+        // `docs/ghidra/functions/vita-2048-eu-v104/track-startup-sound-bank.md`). Its frame 0 is 180 ticks
+        // before the release and
+        // HD's lap windows hold it from there, both read off this title's own
+        // countdown entry and race manager (`docs/ghidra/functions/vita-2048-eu-v104/gantry-clock.md`).
         gantry_states: &[
             oag_title::adverts::BoardStates {
                 board: "321Go_StartFinish.vex",
@@ -638,30 +639,26 @@ pub const TITLE: &Title = &Title {
             oag_title::adverts::ModeGantry {
                 mode: oag_title::adverts::GantryMode::Zone,
                 entry: "/Data/Billboards/HD_Adverts/321Go/321Go_Zone.vex",
-                // Inherited from HD, not measured on this title: HD's board shows its
-                // first piece 178 ticks before the release on RPCS3 and its countdown
-                // entry zeroes it 180 out (`docs/reverse-engineering/rpcs3-capture.md`,
-                // "A third look", confidence 75).
                 assembly_ticks: 180,
-                race_windows: false,
+                race_windows: true,
             },
             oag_title::adverts::ModeGantry {
                 mode: oag_title::adverts::GantryMode::ZoneBattle,
                 entry: "/Data/Billboards/HD_Adverts/321Go/321Go_HD_Zone_Battle.vex",
-                assembly_ticks: 210,
-                race_windows: false,
+                assembly_ticks: 180,
+                race_windows: true,
             },
             oag_title::adverts::ModeGantry {
                 mode: oag_title::adverts::GantryMode::Detonator,
                 entry: "/Data/Billboards/HD_Adverts/321Go/321go_hd_detonator.vex",
-                assembly_ticks: 210,
-                race_windows: false,
+                assembly_ticks: 180,
+                race_windows: true,
             },
             oag_title::adverts::ModeGantry {
                 mode: oag_title::adverts::GantryMode::Combat,
                 entry: "/Data/Billboards/HD_Adverts/321Go/321Go_2048_Combat.vex",
-                assembly_ticks: 210,
-                race_windows: false,
+                assembly_ticks: 180,
+                race_windows: true,
             },
         ],
         origin: oag_title::Origin::InheritedFrom("Wipeout HD"),
