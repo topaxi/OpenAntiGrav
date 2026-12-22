@@ -382,7 +382,7 @@ impl Held {
         let Some(program) = banks.seen_program(Cue::Shield, cockpit) else {
             return false;
         };
-        let program = &program.for_own(banks);
+        let program = &program.for_player(banks);
         let bus = Cue::Shield.bus();
         match (up, self.shield.is_some()) {
             (true, false) => {

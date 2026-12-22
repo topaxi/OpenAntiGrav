@@ -142,10 +142,13 @@ impl LeachVoices {
                 continue;
             }
             entry.beam = Some((beam.owner, beam.target, beam.age));
-            let own = banks.spares_own_loops() && usize::from(beam.owner) == player_slot;
+            let spared = banks.spares_player_loops()
+                && [beam.owner, beam.target]
+                    .map(usize::from)
+                    .contains(&player_slot);
             if let Some(program) = banks.program(Cue::LeachAttach) {
-                let program = &if own {
-                    program.for_own(banks)
+                let program = &if spared {
+                    program.for_player(banks)
                 } else {
                     program.clone()
                 };
@@ -182,13 +185,13 @@ impl LeachVoices {
                 // cue has an instance limit was cut by a newer copy, and stays silent.
                 Some(_) => {
                     entry.held = None;
-                    entry.latched = !own && !banks.limits(Cue::LeachAttach).is_empty();
+                    entry.latched = !spared && !banks.limits(Cue::LeachAttach).is_empty();
                 }
                 None if !entry.latched => {
                     if let Some(mut started) = banks.voices(Cue::LeachAttach, rng)
                         && let Some(at) = place_of(beam)
                     {
-                        if own {
+                        if spared {
                             started = copies::unlimited(started);
                         }
                         entry.start(mixer, started, at);

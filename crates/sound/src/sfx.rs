@@ -648,7 +648,7 @@ impl Audio {
                         banks.voices_for(Cue::Shield, true, &mut voices.rng)
                     };
                     if let Some(mut started) = shield {
-                        if banks.spares_own_loops() {
+                        if banks.spares_player_loops() {
                             started = copies::unlimited(started);
                         }
                         voices.shield =

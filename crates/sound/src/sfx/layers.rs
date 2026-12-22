@@ -668,13 +668,13 @@ pub(super) fn program(
 }
 
 impl Program {
-    /// The list as the player's own held loop runs it ([`Banks::spares_own_loops`]).
-    pub(super) fn for_own(&self, banks: &Banks) -> Self {
-        let mut own = self.clone();
-        if banks.spares_own_loops() {
-            own.limits = Limits::default();
+    /// The list as a held loop the player relies on runs it ([`Banks::spares_player_loops`]).
+    pub(super) fn for_player(&self, banks: &Banks) -> Self {
+        let mut program = self.clone();
+        if banks.spares_player_loops() {
+            program.limits = Limits::default();
         }
-        own
+        program
     }
 }
 

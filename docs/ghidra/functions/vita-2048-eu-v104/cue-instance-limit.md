@@ -181,8 +181,10 @@ way. It shows on `LEACHENERGY` (2 copies, its child `ABSORB` 1), `SHURIKENEXPL`,
 | Speech: `shieldactive`, `autopilot_eng`, `disengaging`, the countdown | Announcer lines, 1 copy with no victim: a second would be refused |
 | Circuit emitters | Held at zero gain out of range, several banks allow 1 |
 
-**Chosen: the player's own held loops.** `~SHIELD` and `~LEACHATTACH` of the player's craft are not
-counted. A held loop refused (Pulse's `~LEACHATTACH`: 1 copy, quietest, so a rival's beam at full volume
+**Chosen: the held loops the player relies on.** `~SHIELD` of the player's craft, and `~LEACHATTACH` of a
+beam the player fires or is the target of, are not counted. A rival's beam on the player is a warning, and
+Pulse's one copy would let any other beam at full volume silence it (2026-12-22). Rivals' shields and
+travel loops keep the original's rule. A held loop refused (Pulse's `~LEACHATTACH`: 1 copy, quietest, so a rival's beam at full volume
 refuses the player's) or cut (HD: 3 copies, oldest, so three newer rival shields cut the player's) stays
 silent until it ends. 2048 keeps its own rule.
 

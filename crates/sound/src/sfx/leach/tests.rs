@@ -382,9 +382,9 @@ fn a_loop_cut_by_its_cues_limit_is_not_started_again_under_the_same_beam() {
 }
 
 /// On the builds older than 2048 a rival's loop holding the whole limit leaves the player's own
-/// beam sounding; where the rule is not the title's (2048), the limit binds the player too.
+/// beam sounding, and a rival's beam on the player; where the rule is not the title's (2048), the limit binds the player too.
 #[test]
-fn a_rivals_loop_never_silences_the_players_own_beam_under_the_older_rule() {
+fn a_rivals_loop_never_silences_a_beam_of_or_on_the_player_under_the_older_rule() {
     for older in [true, false] {
         let mut race = Race::new(true);
         // One copy, no victim: the second start is refused.
@@ -405,6 +405,13 @@ fn a_rivals_loop_never_silences_the_players_own_beam_under_the_older_rule() {
             race.held(0).is_some_and(|id| race.alive(id)),
             older,
             "the player's, older rule {older}"
+        );
+        race.beams[2] = Some(beam(4, 0, 0.0));
+        race.run(5);
+        assert_eq!(
+            race.held(2).is_some_and(|id| race.alive(id)),
+            older,
+            "a rival's on the player, older rule {older}"
         );
     }
 }
