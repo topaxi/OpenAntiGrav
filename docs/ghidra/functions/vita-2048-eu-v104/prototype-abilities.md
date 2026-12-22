@@ -155,13 +155,14 @@ The amount then goes through the ordinary thrust law (air blend and `0.2`, the a
 handling reader (`0x811ad9d6`) sets `+0x46c = speed_pad_increase_engine_amount_range * 0.001`, `+0x474`
 to `number_of_pads_for_engine_amount` and `+0x470 = 2 * (+0x46c) / cap`. Feisar's prototype authors 250
 over 10 pads, so the offset runs from `-0.25` at no pads through `0` at 5 to `+0.25` at 10, against a
-Venom engine amount of `0.382`. The count itself (who counts, what takes it back) is on
+Venom engine amount of `0.382` (the `<Engine amount>` reader `0x811ac64e` scales by `0.001` too). The count itself (who counts, what takes it back) is on
 [proto-hud.md](proto-hud.md), "What drives the meter".
 
 Ours: the count is `oag_gameplay::pad_meter::PadMeter` on the `Ship` (simulation state, hashed once it has
 moved), and `Ship::driven_handling` applies the offset at the player's and the field's physics steps. The
 AI planner still plans on the file's own amount. On 2048's Feisar prototype, Venom, full throttle from the
-grid on Altima, 2 s after GO: 45 units/s at no pads, 104 at 5, 138 at 10 (2026-12-22).
+grid on Altima, 2 s after GO: 45 units/s at no pads, 104 at 5, 138 at 10 (2026-12-22). The autopilot on Queens Mall crosses the first lap line after 4782 ticks,
+slow until it has collected pads.
 
 The cue per counted pad is on [pad-sounds.md](pad-sounds.md), "The prototype's pad".
 
