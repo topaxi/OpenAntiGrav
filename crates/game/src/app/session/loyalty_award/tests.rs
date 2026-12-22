@@ -60,9 +60,27 @@ fn no_end_path_reads_the_first_persons_craft() {
         ("endrace/pure.rs", include_str!("../endrace/pure.rs")),
         ("frame.rs", include_str!("../frame.rs")),
         ("race_stage.rs", include_str!("../../race_stage.rs")),
+        (
+            "auto_replay.rs",
+            include_str!("../../race_stage/auto_replay.rs"),
+        ),
     ] {
+        // The auto replay's own test module builds rows with `player: true`.
+        let source = source.split("#[cfg(test)]").next().unwrap_or(source);
         for read in ["ships[0]", "primary_race()", "board.player()"] {
             assert!(!source.contains(read), "{path} reads {read}");
         }
+    }
+}
+
+/// A variant or an edition id lands on the team's one row: a 2048 craft, and the HD craft a
+/// cross-play 2048 player flies.
+#[test]
+fn a_variant_id_is_paid_to_its_team() {
+    let title = oag_2048::TITLE;
+    for (flown, team) in [("Feisar2048", "Feisar"), ("Qirex_c1", "Qirex")] {
+        let mut records = Store::default();
+        let award = bank(&mut records, title, Some(flown), false, race(0)).expect(flown);
+        assert_eq!(records.loyalty_total(title, team), award, "{flown}");
     }
 }
