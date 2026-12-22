@@ -2529,9 +2529,11 @@ two airbrakes as analog inputs, no assist, no extra grip, turn rate or speed.
 
 **Which craft** (read off each title's handling files, 2026-12-22): a craft whose `Turning.amount` is under
 `0.03` of its `Airbrake.turn`. Only `Piranha2048\4` qualifies, on 2048 and on Omega, at `0.011`. The next
-lowest race craft is `Piranha2048\1` at `0.084`, and the Zone craft of all five titles are `0.14` or more.
-Pulse, Pure and HD's rosters are all above `0.084`. **The threshold is chosen, not measured**; any value in
-that gap selects the same craft.
+lowest race craft is `Piranha2048\1` at `0.084`. Read and above `0.1`: the HD-derived teams on 2048 and
+Omega with their `_c1` and `_n1` liveries, Omega's own HD-era roster, Pulse (PSP and PS2) and Pure with
+their packs mounted (every team each roster lists). HD's roster is above `0.084`, and each title's Zone
+handling is `0.14` or more. **The threshold is chosen, not measured**; any value in that gap selects the
+same craft. A person's Autopilot pickup flies this craft the same way.
 
 What changes for it, all **chosen, not measured**:
 
@@ -2573,13 +2575,19 @@ where craft `1` finishes. In a lone run of the two, the craft scrapes the wall a
 lap (Chenghou about line samples 1450 and 2130 to 2280, `Sol_2` about 370 to 440 and 1360 to 1410) until
 it is destroyed. Curvature there is `0.008` to `0.02` (radius 50 to 125 units) at 13 to 55 units/s. The
 hull's steady yaw is `0.09 + 0.0083 v` rad/s and it slides on the airbrake. Its adapted speed plan leaves
-8 to 14 corners unresolved, a full plan search no fewer, and following the reference plan at 0.55 of its
-speeds still scrapes, so a lower speed alone does not help. What would is not known; a wider line through
-those corners or a sideshift off the wall are the untried candidates. **One run is not explained**: in one
-lone Chenghou variant the craft froze at one position at 150 units/s for the rest of the run.
+8 to 14 corners unresolved and a full plan search no fewer. A lower planned speed was tried and did not
+help, but it is confounded: past 65 % of the turn there is no brake, so in a hard corner a lower target
+only lifts the throttle. A wider line, a sideshift off the wall and braking in those corners are untried.
+One lone Chenghou variant froze at one position at 150 units/s for the rest of the run; that resembles the
+wedged hull described on `oag_ai::plan`'s `Run::best`, not confirmed.
 
-**Omega: checked, applies.** It ships the same file, and the rule reads the file, so its AI flies it the
-same way. No Omega race with it was flown (2026-12-22), and its draw stays off.
+**Chatter** (lone runs, `square` and `altima`, 2026-12-22): the airbrake difference changes side about once
+a second (`0.99` to `1.21`), against `0.03` to `0.12` for craft `1`, which steers on its stick. The hull's
+lean changes side as often as craft `1`'s (`0.4` a second), and brake on/off toggles are comparable (`1.3`
+to `1.6` against `0.5` to `1.7`).
+
+**Omega: ported.** The same file and driver. Lone runs on `square` and `altima` (VENOM, 2026-12-22) give
+three laps each of `53` to `70` s with shield left at 131 to 133, as on 2048. Its draw stays off.
 
 ## What we build instead
 
