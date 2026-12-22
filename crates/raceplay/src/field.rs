@@ -600,8 +600,7 @@ impl RaceSim {
         if ship.physics.craft_state != oag_physics::CraftState::Racing {
             return oag_physics::ShipControls::default();
         }
-        // The player's own hull, the same way an opponent gets its own. See
-        // `oag_ai::pace::hull_yaw_ceiling`.
+        // The player's own hull, as an opponent gets its own: `oag_ai::hull_yaw_ceiling`.
         let yaw_ceiling = oag_ai::hull_yaw_ceiling(&ship.handling, &ship.physics.body);
         let route = ship.driver.branching.route;
         ship.driver.drive(
