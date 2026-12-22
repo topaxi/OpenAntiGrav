@@ -50,12 +50,22 @@ fn eyes_hold_one_extent(name: &str, profile: &str, reconstruction: &str) {
     let Some(image) = oag_testdata::image(name) else {
         return;
     };
+    // A PSP race under FSR 1 at 100 can cost less than the tightest budget there is, which
+    // leaves the controller nothing to do.
+    let scale = if name.contains("-psp-") && reconstruction == "fsr1" {
+        200
+    } else {
+        100
+    };
     let scratch = oag_testdata::scratch::dir(&format!("drive-stereo-drs-{reconstruction}"));
     let config = scratch.join("config/oag");
     std::fs::create_dir_all(&config).expect("a config dir");
     std::fs::write(
         config.join("settings.toml"),
-        format!("[render_profiles.\"{profile}\"]\ntarget_fps = \"480\"\nminimum_resolution = 50\n"),
+        format!(
+            "[render_profiles.\"{profile}\"]\ntarget_fps = \"480\"\nminimum_resolution = 50\n\
+             render_scale = {scale}\n"
+        ),
     )
     .expect("a profile");
     let shots = scratch.join("shots");
