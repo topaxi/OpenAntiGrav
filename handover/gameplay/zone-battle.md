@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd, 2048, omega]
 updated: 2026-12-22
-summary: "Zone Battle races on HD, Omega and 2048; effect colours, shell and bar strip settled; open: the gantry board, split-seat glow, a HUD width question"
+summary: "Zone Battle races on HD, Omega and 2048; effect colours, shell and strip settled; open: gantry board, end glow, split-seat glow, HUD width"
 size: S (70)
 difficulty: easy (70)
 ---
@@ -32,12 +32,15 @@ and the Racebox `ZONE TARGET` row. The AI's bar law, the rail switch and the `In
 - the board's per-row bars.
 
 **Not drawn or not wired, seen against `data/reference/hd-zone-battle/`:**
-- **The BOOST and ABSORB panels carry a white outline during a spend that the original does not.**
-  It is the rays' `|N.V|`: the original's vertex program takes it in object space against
-  `eyePositionWorldSpace` (`c[209]`), whose value in a HUD picture is unread. Next: find the code
-  that binds parameter `0x3466fc0e` per draw, or capture the ImageModel pass, before touching
-  `shade.wesl`. Also unexplained: frame 30 shows no end glow at all. See
-  `docs/ghidra/functions/ps3-hdfury-eu/zone-battle-hud-effects.md`, "What `V` is in the original".
+- The end glow differs from the original. Ours has a bright white panel outline from the first tick
+  after the tip arrives (BOOST, 35 to 49 ticks after the press; ABSORB, 28 to 33). Reference frame 30
+  shows no glow with the strip almost drained, and frames 39 to 51 of
+  `28-boost-partial-b-film.mp4` (counted from 1) show only the dark liquid pattern, no white outline.
+  The outline is the rays draw. The original takes `|N.V|` in object space against
+  `eyePositionWorldSpace` (`c[209]`), whose value in a HUD picture is unread; frame 30's missing glow
+  is unexplained. Next: find the code that binds parameter `0x3466fc0e` per draw, or capture the
+  ImageModel pass, before touching `shade.wesl`
+  ([zone-battle-hud-effects.md](../../docs/ghidra/functions/ps3-hdfury-eu/zone-battle-hud-effects.md#what-v-is-in-the-original-vertex-block-2)).
 - The bar's end-glow models are drawn for the first view only, while the strip steps per seat:
   `Race::hud_models_shown` reads the player's slot (`crates/raceplay/src/camera.rs:402`) and
   `crates/game/src/app/race_stage.rs:924` draws one view, noting a split screen runs neither mode.
