@@ -277,10 +277,7 @@ fn the_3d_rows_switch_the_output_while_the_game_runs() {
         "boot; ticks 30; mouse 952 150; click; until page=options; select display; \
          press cross; until page=display; set stereo.mode=on; set stereo.power=0; ticks 10; screenshot {on}; \
          set stereo.output=frame-packed; ticks 10; screenshot {packed}; \
-         set stereo.mode=off; ticks 10; screenshot {off}; ticks 20; screenshot {off}; \
-         ticks 20; screenshot {off}; set stereo.mode=on; set stereo.output=side-by-side; \
-         ticks 10; screenshot {again}",
-        again = path("again"),
+         set stereo.mode=off; ticks 10; screenshot {off}",
         on = path("on"),
         packed = path("packed"),
         off = path("off"),
@@ -309,12 +306,55 @@ fn the_3d_rows_switch_the_output_while_the_game_runs() {
         halves_differ(&shot(&dir.join("off.png"))) > 10_000,
         "mono again"
     );
-    // The frames drawn mono left the right eye no old backdrop of its own to start from.
-    assert_eq!(
-        halves_differ(&shot(&dir.join("again.png"))),
-        0,
-        "3D on again"
+}
+
+/// 3D switched off, frames drawn mono, and on again: the right eye starts from the left eye's
+/// backdrop and exposure and not from those of the frames before, so at `3D Power` 0 the eyes are
+/// equal at once.
+#[test]
+#[ignore = "needs data/images/hdfury-ps3-eu-dec.iso"]
+fn the_right_eye_keeps_no_old_backdrop_after_3d_off() {
+    let Some(image) = oag_testdata::image("hdfury-ps3-eu-dec.iso") else {
+        return;
+    };
+    let dir = oag_testdata::scratch::dir("drive-stereo-toggle");
+    let config = dir.join("config");
+    std::fs::create_dir_all(config.join("oag")).expect("a config dir");
+    std::fs::write(
+        config.join("oag/settings.toml"),
+        "[stereo]\nmode = true\npower = 0\noutput = \"side-by-side\"\n",
+    )
+    .expect("a settings file");
+    let (on, again) = (dir.join("on.png"), dir.join("again.png"));
+    let off = format!("screenshot {}; ticks 40; ", dir.join("off.png").display());
+    let script = format!(
+        "boot; ticks 60; screenshot {}; config stereo.mode=off; ticks 40; {off}{off}\
+         config stereo.mode=on; ticks 1; screenshot {}; quit",
+        on.display(),
+        again.display()
     );
+    let status = super::game_binary()
+        .arg(&image)
+        .args([
+            "--no-audio",
+            "--no-effects",
+            "--no-intro",
+            "--no-soundtrack",
+            "--drive",
+            &script,
+        ])
+        .env("XDG_CONFIG_HOME", &config)
+        .env("XDG_DATA_HOME", dir.join("data"))
+        .env("XDG_STATE_HOME", dir.join("state"))
+        .env("OAG_MODS", dir.join("no-mods"))
+        .env_remove("WAYLAND_DISPLAY")
+        .env_remove("DISPLAY")
+        .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+        .status()
+        .expect("running oag-game");
+    assert!(status.success());
+    assert_eq!(halves_differ(&shot(&on)), 0, "3D on");
+    assert_eq!(halves_differ(&shot(&again)), 0, "3D on again");
 }
 
 /// The title chooser belongs to no title and follows the player's mode: both halves the same.
