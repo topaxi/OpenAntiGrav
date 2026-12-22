@@ -831,7 +831,6 @@ OAG_REPLAY_POSE_END = { text = "END OF THE POSE TRACK: IT HOLDS AT MOST AN HOUR"
 
 # The title chooser's cards (`crates/game/src/launcher/cards.rs`).
 OAG_LAUNCHER_CHOOSE = { text = "CHOOSE A GAME", human = false }
-OAG_LAUNCHER_MOVE = { text = "ARROWS CHOOSE", human = false }
 OAG_LAUNCHER_START = { text = "ENTER OR X START", human = false }
 OAG_LAUNCHER_PICTURE = { text = "C OR SQUARE NEXT IMAGE", human = false }
 OAG_LAUNCHER_QUIT = { text = "ESCAPE QUIT", human = false }
