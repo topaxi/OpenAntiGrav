@@ -472,6 +472,7 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
         bank: r"Data\audio\sound\English(US)\Weapons_NGP.bnk",
         event: "NGP_DenyWeapon__Weapons_NGP",
     }),
+    weapon_copies: None,
     streamed_speech: None,
     leach_attach: oag_title::LeachAttachEmitter::BeamMidpoint,
     emitter_ranges: None,

@@ -111,6 +111,7 @@ pub(super) fn load_cue(
     let Reading { tick, hashed, .. } = read;
     let mut bank = sblk::Bank::parse(blob)?;
     bank.linear_levels = read.levels == oag_title::group_volume::GroupVolumeLaw::Linear;
+    bank.limit_rule = read.weapons.map(|(_, rule)| rule);
     // 2048's `EXPLBIG_PC` plays five children named by hash alone
     // (`docs/ghidra/functions/vita-2048-eu-v104/destroyed-sound.md`).
     let children_by_hash = read.contact || (hashed && Cue::HD_DESTROYED.contains(&cue));

@@ -273,6 +273,9 @@ pub struct Bank<'a> {
     /// where Pulse's squares them
     /// (`docs/ghidra/functions/vita-2048-eu-v104/handler-modulators.md`, "The level chain").
     pub linear_levels: bool,
+    /// Not a field of the file: the loader sets it from its title, for the cues whose limits it
+    /// plays. A hashed bank obeys [`LimitRule::VITA`] without it.
+    pub limit_rule: Option<LimitRule>,
     /// Read by [`Bank::parse_streams`]: the waveform section is a pool of streamed file names
     /// and [`STREAM_KEY_ON`] keys one on.
     pub streams: bool,
@@ -518,6 +521,7 @@ impl<'a> Bank<'a> {
             declared_waveform_len,
             order,
             linear_levels: false,
+            limit_rule: None,
             streams,
         };
         // A short file is only the stale size field this reads it as when no
@@ -958,7 +962,7 @@ pub mod pitch;
 pub mod runner;
 pub mod timeline;
 pub use child::Child;
-pub use cue::Cue;
+pub use cue::{Cue, LimitRule};
 
 #[cfg(test)]
 mod tests;

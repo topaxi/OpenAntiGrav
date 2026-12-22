@@ -875,6 +875,7 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
     hashed_cues: Some(ngp_cues::WEAPON_CUES),
     hashed_contact_cues: Some(contact_cues::SHIP_CONTACT_CUES),
     pad_refused: None,
+    weapon_copies: None,
     streamed_speech: Some(STREAMED_SPEECH),
     leach_attach: oag_title::LeachAttachEmitter::BeamMidpoint,
     emitter_ranges: Some(emitter_ranges::EMITTER_RANGES),

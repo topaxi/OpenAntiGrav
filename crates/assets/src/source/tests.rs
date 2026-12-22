@@ -103,6 +103,7 @@ const TITLE: &Title = &Title {
             wwise: None,
             vr: None,
             pad_refused: None,
+            weapon_copies: None,
             streamed_speech: None,
             hashed_cues: None,
             hashed_contact_cues: None,

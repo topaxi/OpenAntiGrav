@@ -33,6 +33,7 @@ use oag_formats::sblk::runner::Runner;
 use oag_formats::sblk::timeline::WalkModel;
 use oag_title::SequenceTick;
 
+use super::Banks;
 use super::banks::decode_waveform;
 use super::copies::{self, Admission, Limits};
 use super::modulated::{Attached, Modulated, bearing};
@@ -664,6 +665,17 @@ pub(super) fn program(
         panned,
         limits: copies::of_cue(bank, &cue),
     }))
+}
+
+impl Program {
+    /// The list as a held loop the player relies on runs it ([`Banks::spares_player_loops`]).
+    pub(super) fn for_player(&self, banks: &Banks) -> Self {
+        let mut program = self.clone();
+        if banks.spares_player_loops() {
+            program.limits = Limits::default();
+        }
+        program
+    }
 }
 
 /// Where the voices of one play go: gain and pan from the cue's placement.
