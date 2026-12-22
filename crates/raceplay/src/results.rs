@@ -276,7 +276,7 @@ impl Race {
         self.view.advance_wreck_fx(&self.core);
         self.view.advance_stage(dt);
         self.view.advance_scenery_fx(&self.core, dt);
-        if self.core.sim.destroyed.sound == oag_title::destroyed::DestroyedSound::BlowupAndBlasts {
+        if self.core.sim.destroyed.sound.has_blasts() {
             // The sim stands still, so the blasts' cues are raised from here (outside the hash).
             self.core.sim.raise_blast_cues();
         }

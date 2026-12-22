@@ -1,4 +1,4 @@
-//! `cont_elim`, the one sound an opponent's destruction makes in the original:
+//! `cont_elim`, the announcer's line for an opponent's destruction:
 //! raised once per wreck, 2.3 s after the craft is down, in every mode but the
 //! Eliminator, for the player never. `RaceSim::tick_wreck_voice`.
 

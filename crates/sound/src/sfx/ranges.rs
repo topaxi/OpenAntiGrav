@@ -234,6 +234,9 @@ impl Ranges {
             .chain(Cue::DETONATOR)
             .chain([
                 Cue::CannonHeavy,
+                Cue::ShipExplosionSmall,
+                Cue::ShipExplosionSmallPlayer,
+                Cue::ShipDestroyedLine,
                 Cue::SpeedupPadTeam,
                 Cue::WeaponPadActivate,
                 Cue::WeaponPadOffensive,
