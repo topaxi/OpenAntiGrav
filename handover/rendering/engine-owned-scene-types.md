@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-12-21
-summary: "ADR-0123 steps 1a to 4, Model-holds-Materials, 5a (one plan per frame) and 5b (two eyes) landed; HUD through the plan and Deck/S24 frame time owed"
+updated: 2026-12-22
+summary: "ADR-0123 steps 1a to 4, Model-holds-Materials, 5a (one plan per frame) and 5b (two eyes) landed; Deck/S24 frame time owed"
 categories: [rendering, tooling]
 kind: debt
 ---
@@ -29,13 +29,13 @@ The decision, the sketch and the proof rules are in
   (`docs/rendering/stereo.md`, "Wired"). Mono proof as 5a's (pass log, AE, hashes, five titles
   plus a split, old against old and old against new). Left for 5c and later: a temporal upscaler
   per eye, per-eye framebuffers in the window (it lays the eyes before one resolve), packed
-  outputs and the menu rows; the HUD still decides its own order outside the plan, as in 5a.
-- **What remains of 5a**: `oag-game`'s HUD and bloom composite do not read the plan (the plan
-  orders them, Pure's composite before the HUD, but the three caller sites in
-  `crates/game/src/app/session/` and `race_capture.rs` still decide for themselves; reading it needs
-  the plan past the crate, which is step 7's `Backend` shape); target sizes beyond the glass and
-  portal; and the recorder dispatching from the plan in a loop rather than stepping it at the
-  existing sites.
+  outputs and the menu rows; the HUD and composite order is the plan's (below).
+- **What remains of 5a**: target sizes beyond the glass and portal; and the recorder
+  dispatching from the plan in a loop rather than stepping it at the existing sites. The HUD and
+  the PSP and PS2 bloom composite are read from the plan: `Scene::closing` hands the caller its
+  `CallerPass` list and the three `oag-game` paths (window, extra windows, capture) loop over it
+  (`drive_ground_truth::glow_order`). A caller that never takes the list is not caught (no HUD on
+  screen is the symptom); taking it and leaving a pass is, in a debug build.
 - Two slot-word inputs stay with the loader: the material index (the row) and the colour factor's
   sign in `sun_mask` (`crates/mesh/src/mesh/rcs.rs:625`, `factor_sun_mask`, read off
   `look.lighting.colour_factor`), which turns on whether the chunk has baked vertex light, a fact of

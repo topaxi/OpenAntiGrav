@@ -129,6 +129,7 @@ impl Scene {
             );
         }
         let stats = self.render_steps(recording, race, plan.view(0), settings, effects);
+        self.keep_closing(&plan.after.passes);
         plan.finish();
         stats
     }
@@ -310,10 +311,10 @@ impl Scene {
                 origin: (viewport.0, viewport.1),
                 viewport: (viewport.2 as u32, viewport.3 as u32),
             };
-            // The composite waits for the HUD: the caller runs
-            // `Scene::composite_bloom` after drawing it, as Pulse PSP's queue
-            // order does (`bloom.md`, "The bloom draws over the HUD"). The PS2
-            // inherits that order, unmeasured on its own disc.
+            // The composite waits for the caller: `Scene::closing` lists it after the
+            // HUD, as Pulse PSP's queue order does (`bloom.md`, "The bloom draws over
+            // the HUD"; the PS2 inherits that order, unmeasured on its own disc), or
+            // before it, as Pure's does.
             match self.stereo_eye.get() {
                 // A stereo frame's eyes are lanes of their own.
                 Some(eye) => {
@@ -363,7 +364,7 @@ impl Scene {
             // a control is on it is added here instead, so the controls cover it as they cover
             // HD's, which is composited before them (`docs/ui/photo-mode.md`, "Picture controls").
             if self.glow_owed() && race.photo_fx(crate::camera::NEAR_PLANE, self.far).is_some() {
-                self.composite_bloom_now(encoder, view, viewport);
+                self.composite_bloom(encoder, view, viewport);
             }
             self.run_photo_fx(device, queue, encoder, view, viewport, race);
         }

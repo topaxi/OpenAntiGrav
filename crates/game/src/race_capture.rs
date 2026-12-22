@@ -13,6 +13,7 @@ mod accumulate;
 mod bench;
 pub mod describe;
 pub mod gpu;
+mod hud_pass;
 mod overlays;
 mod picture;
 pub mod pose_flaps;
@@ -1319,74 +1320,23 @@ pub fn capture(
             None => (view.clone(), viewport),
         };
         crate::render::rasterise_hud_icons(&mut hud, hud_viewport, options.hud_safe_area);
-        // Pure's glow lands before the panel and the HUD, so neither takes its haze
-        // (`Looks::bloom_under_hud`); a no-op elsewhere.
+        // The HUD and the Pulse or Pure glow in the order the frame plan lists them, as the
+        // window draws them.
         scene.set_glow_eye(crate::stereo::capture_eye(eyes.as_ref(), shot));
-        scene.composite_bloom_under_hud(&mut encoder, &hud_view, hud_viewport);
-        // The track-description panel, over the flyby and fading out behind the chase view - the
-        // same overlay `RaceStage::draw_hud` draws, ahead of the HUD as there, and on every
-        // window of a multi-window race against that window's own views.
-        crate::track_panel::draw_captured(
-            (&device, &queue, format),
-            track_panel.clone().filter(|_| !options.shot.no_hud),
-            (&race, window),
-            (&mut encoder, &hud_view, hud_viewport),
-        );
-        // An attract demo's screen, as the window draws it over a demo.
-        crate::demo_overlay::draw_once(
-            (&device, &queue, format),
-            demo_overlay
-                .as_ref()
-                .filter(|_| options.demo && !options.wallpaper),
-            (&mut encoder, &hud_view, hud_viewport),
-            race.core.sim.world.tick as f32 / 60.0,
-        );
-        let scale = options.hud_scale;
-        // Every window that holds a seat shows the board, as the window frame loop does
-        // (`RaceStage::draw_end_screens`).
-        match race.core.results().filter(|_| !options.shot.no_hud) {
-            Some(board) => match crate::scoreboard::Overlay::new(&device, &queue, format, &hud) {
-                Ok(mut overlay) => {
-                    let observation = describe::observation(&race);
-                    // A split's result is nobody's record (slot 0's was a race a second
-                    // person was in): no personal-best lines, as the window draws none.
-                    let personal_best = (race.view_state().viewport_count() <= 1).then(|| {
-                        crate::records::PersonalBest::compare(
-                            race.core.sim.world.mode().name(),
-                            options.previous_best.as_ref(),
-                            &observation,
-                        )
-                    });
-                    overlay.draw(
-                        &device,
-                        &queue,
-                        &mut encoder,
-                        &hud_view,
-                        board,
-                        personal_best.as_ref(),
-                        hud_viewport,
-                    );
-                }
-                Err(why) => warn!("the scoreboard did not build ({why}); capturing without one"),
-            },
-            // A demo draws no HUD (measured on Pulse PSP), as the window's draw does not.
-            None if !race.hud_shown() || options.demo || options.shot.no_hud => {}
-            None => match crate::hud_overlay::Overlay::new(&device, &queue, format, &hud, scale)
-                .map(|built| {
-                    built.map(|mut o| {
-                        o.set_text_rows_down(options.hud_text_rows_down);
-                        o.set_dynamic_hud(
-                            options.dynamic_hud,
-                            race.camera_view() == oag_display::display::CameraView::Internal,
-                        );
-                        o.with_safe_area(options.hud_safe_area)
-                    })
-                }) {
-                Ok(Some(mut overlay)) => {
-                    overlays::draw_hud(
-                        (&device, &queue, format),
-                        &mut encoder,
-                        &mut overlay,
+        // Kept until every pass is taken: an early return would drop the list part way.
+        let mut drawn_hud = Ok(());
+        for pass in scene.closing() {
+            match pass {
+                oag_raceplay::CallerPass::Hud => {
+                    drawn_hud = hud_pass::draw(
+                        oag_raceplay::Encoding {
+                            gpu: oag_raceplay::Gpu {
+                                device: &device,
+                                queue: &queue,
+                                view: &hud_view,
+                            },
+                            encoder: &mut encoder,
+                        },
                         &overlays::Shot {
                             view: &hud_view,
                             race: &race,
@@ -1398,53 +1348,21 @@ pub fn capture(
                             viewport: hud_viewport,
                             size: (width, height),
                         },
-                    );
+                        &hud_pass::Parts {
+                            options,
+                            window,
+                            hud: &hud,
+                            track_panel: &track_panel,
+                            demo_overlay: demo_overlay.as_ref(),
+                        },
+                    )
                 }
-                Ok(None) => warn!("no HUD layout: capturing without one"),
-                Err(why) => warn!("the HUD overlay did not build ({why}); capturing without one"),
-            },
+                oag_raceplay::CallerPass::BloomComposite => {
+                    scene.composite_bloom(&mut encoder, &hud_view, hud_viewport);
+                }
+            }
         }
-        if options.net_overlay
-            && let Some(net) = &options.net
-        {
-            crate::net_play::draw_overlay(
-                net,
-                (&device, &queue, format),
-                &mut encoder,
-                &hud_view,
-                (width, height),
-            )?;
-        }
-        // The simulation mods block, on the same switch: a modded race only.
-        if options.net_overlay
-            && let Some(readout) = crate::mod_extensions::readout(&race)
-        {
-            crate::touch_controls::overlay_pass(
-                (&device, &queue, format),
-                &mut encoder,
-                &hud_view,
-                (width, height),
-                |_, space| oag_present::perf::mods::draw_list(Some(&readout), space.size.0, 0.0).0,
-            )?;
-        }
-        if let Some(demo) = options.touch_demo {
-            crate::touch_controls::draw_pose(
-                demo,
-                (&device, &queue, format),
-                &mut encoder,
-                &hud_view,
-                (width, height),
-            )?;
-        }
-        // Pulse's bloom (PSP, and the PS2 by inheritance) over the HUD, as the
-        // window adds it: see `Scene::composite_bloom`.
-        let hud_rect = (
-            hud_viewport.0,
-            hud_viewport.1,
-            hud_viewport.2,
-            hud_viewport.3,
-        );
-        scene.composite_bloom(&mut encoder, &hud_view, hud_rect);
+        drawn_hud?;
         if let (Some(framebuffer), Some(state)) = (framebuffer.as_mut(), presented) {
             framebuffer.set_screen_filter(&device, options.screen_filter.as_ref());
             framebuffer.composite(

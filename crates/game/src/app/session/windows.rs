@@ -891,38 +891,45 @@ impl Session {
         if upscaling && !encoded {
             screen.rings.abandon_upscale();
         }
-        if let Some(scene) = &stage.scene {
-            scene.composite_bloom_under_hud(encoder, screen.framebuffer.output(), rect);
-        }
-        // The results and the end screens are the one flow every window draws at its own size
-        // (`RaceStage::draw_end_screens`); a race still running gets this window's panel and HUD.
-        if !stage.draw_end_screens(
-            &self.gpu,
-            encoder,
-            screen.framebuffer.output(),
-            rect,
-            screen.framebuffer.output_size(),
-        ) {
-            stage.draw_window_track_panel(
-                &self.gpu,
-                encoder,
-                screen.framebuffer.output(),
-                rect,
-                window,
-            );
-            if !hud_hidden {
-                stage.draw_window_hud(
-                    &self.gpu,
-                    encoder,
-                    screen.framebuffer.output(),
-                    rect,
-                    screen.framebuffer.output_size(),
-                    window,
-                );
+        // The HUD and the Pulse or Pure glow in the order the frame plan lists them.
+        for pass in stage.closing() {
+            match pass {
+                // The results and the end screens are the one flow every window draws at
+                // its own size (`RaceStage::draw_end_screens`); a race still running gets
+                // this window's panel and HUD.
+                oag_raceplay::CallerPass::Hud => {
+                    if !stage.draw_end_screens(
+                        &self.gpu,
+                        encoder,
+                        screen.framebuffer.output(),
+                        rect,
+                        screen.framebuffer.output_size(),
+                    ) {
+                        stage.draw_window_track_panel(
+                            &self.gpu,
+                            encoder,
+                            screen.framebuffer.output(),
+                            rect,
+                            window,
+                        );
+                        if !hud_hidden {
+                            stage.draw_window_hud(
+                                &self.gpu,
+                                encoder,
+                                screen.framebuffer.output(),
+                                rect,
+                                screen.framebuffer.output_size(),
+                                window,
+                            );
+                        }
+                    }
+                }
+                oag_raceplay::CallerPass::BloomComposite => {
+                    if let Some(scene) = &stage.scene {
+                        scene.composite_bloom(encoder, screen.framebuffer.output(), rect);
+                    }
+                }
             }
-        }
-        if let Some(scene) = &stage.scene {
-            scene.composite_bloom(encoder, screen.framebuffer.output(), rect);
         }
         screen.rings.resolve(encoder);
         stage.race.set_draw_alpha(1.0);

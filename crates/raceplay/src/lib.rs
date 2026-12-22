@@ -479,7 +479,7 @@ pub use scene::behind_glass::BehindGlassModels;
 #[cfg(feature = "view")]
 pub use scene::early::{Armed as EarlyArmed, EarlyPipelines, SceneTarget, arm as arm_early};
 #[cfg(feature = "view")]
-pub use scene::{Encoding, Gpu, Placement, ViewSettings, WindowEffects};
+pub use scene::{CallerPass, Closing, Encoding, Gpu, Placement, ViewSettings, WindowEffects};
 #[cfg(feature = "view")]
 pub use scene::{Scene, SceneBuild};
 pub use sim::RaceSim;

@@ -523,6 +523,7 @@ impl Scene {
         if let Some(folded) = folded {
             folded.submit(self, queue, with_frame);
         }
+        self.keep_closing(&plan.after.passes);
         plan.finish();
         self.split_blur_reads.set(false);
         stats
