@@ -643,8 +643,16 @@ pub enum Cue {
     /// Pure's small blast, `EXPLSMALL` on the craft's own emitter at state 5 (every craft, no
     /// `_PC`: `docs/ghidra/functions/psp-pure-usa/ship-destroy.md`, row 14). Its big blast is
     /// [`Self::ShipExplosion`], thrown at state 6 (row 18). Loaded from the title's ship bank
-    /// where `DestroyedSound::BlowupAndBlasts` is the title's; not in [`Self::ALL`].
+    /// where `DestroyedSound::BlowupAndBlasts` or `BlowupAndPlayerBlasts` is the title's; not in
+    /// [`Self::ALL`].
     ShipExplosionSmall,
+    /// Pulse's small blast on the local player's craft, `EXPLSMALL_PC`, dry
+    /// (`FUN_0883e064`, `docs/ghidra/functions/psp-pulse-usa/emitter-range.md`, "The destroyed
+    /// craft's cues"). Not in [`Self::ALL`].
+    ShipExplosionSmallPlayer,
+    /// Pulse's `SHIP_DEST`, the announcer's line with the player's big blast in Zone, out of the
+    /// results speech bank (`FUN_088407b0`, the same page). Not in [`Self::ALL`].
+    ShipDestroyedLine,
     /// The local player's looped `~SHIP_DESTROYED`, started with the blast (row 3).
     ///
     /// Held, per slot: the cue is the start and [`Self::ShipDestroyedStop`] the end, which

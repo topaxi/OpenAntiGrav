@@ -263,13 +263,18 @@ fn a_room_is_joined_from_the_menus_and_raced() {
         "{}",
         lab.read("guest-race")
     );
-    // A network race that is left files nothing, as when it is finished.
-    let records =
+    // A network race that is left counts in the lifetime statistics and files nothing else, as
+    // when it is finished.
+    let text =
         std::fs::read_to_string(lab.dir.join("guest/config/oag/records.toml")).unwrap_or_default();
-    assert!(
-        !records.contains("[[records]]") && !records.contains("single_race"),
-        "the network race was filed: {records}"
-    );
+    let records: toml::Table = toml::from_str(&text).expect("the records are TOML");
+    for kept in ["records", "campaign", "campaign_difficulty"] {
+        let rows = records
+            .get(kept)
+            .and_then(toml::Value::as_array)
+            .map_or(0, Vec::len);
+        assert_eq!(rows, 0, "the network race filed {kept}:\n{text}");
+    }
     let people = || {
         let text = std::fs::read_to_string(&status).expect("a status file");
         oag_net::online::status::Status::from_json(&text)

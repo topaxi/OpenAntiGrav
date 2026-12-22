@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [2048, hd]
 updated: 2026-12-22
-summary: "2048 with the HD/Fury DLC races HD/Fury players: rules (HD's) and state path (the server's) are decided, nothing is built"
+summary: "2048 with both packs races HD/Fury on a LAN in a Single Race; online rooms and the other cross-play modes still refuse"
 categories: [gameplay, frontend]
 ---
 
@@ -11,40 +11,32 @@ categories: [gameplay, frontend]
 **Requirement (decided 2026-12-21):** in network play, a 2048 player who has the HD and Fury DLC packs can
 race players on Wipeout HD/Fury, as the originals could.
 
-**The originals have it.** 2048's front end authors a `FE_CROSSPLAY` tile on `GameModeChoice`
-([menus.md](../../docs/architecture/menus.md), the main menu table), its track and class picker is the
-cross-play lobby vote ([race-setup.md](../../docs/formats/race-setup.md)), and HD Fury's patch 2.51 is
-listed as adding cross-play with 2048 ([patches.md](../../docs/formats/patches.md)).
-
-## Settled (2026-12-22)
-
-[cross-play.md](../../docs/gameplay/cross-play.md) holds the census and the reading of the originals:
-
-- Each side **cannot** race from its own copy: collision, spline, pads and muzzles differ bit for bit. Under
-  agreed rules the two start equal at tick 0 (the join check passes) and part at tick 1; natively, with each
-  title's rules, the tick-0 hashes differ and the join is refused.
-- Handling is identical; 2048's unsuffixed weapon tables equal HD's for the four HD classes.
-- 2048's cross-play offers Single Race, Tournament, Eliminator and Zone Battle (the last two only with the
-  Fury pack), classes D to A, and appears to select the HD content set.
+A LAN Single Race works from both sides. How, what was measured and what is refused:
+[cross-play.md](../../docs/gameplay/cross-play.md), "Racing by HD's rules", and
+[ADR-0130](../../docs/architecture/adr/0130-a-mixed-room-sends-the-servers-state.md).
 
 ## Open
 
-- **Nothing here allows it.** `discovery::differs` (`crates/net/src/discovery.rs`) answers `OtherTitle` when
-  the title or the platform differs, and a lobby `Edition` and a room each name one title
-  (`crates/net/src/wire/online.rs`). LAN and online are both affected.
-- **Rules: decided 2026-12-22, HD's.** A mixed room races HD's rules, which is what 2048's cross-play appears
-  to select.
-- **Staying in step: decided 2026-12-22, the server sends craft state and the client adopts it.** Today the
-  client re-runs the server's inputs on its own copy and receives no craft state (`crates/net/src/client.rs`).
-- **Engine differences found, not fixed:** the 2048 title reads `WeaponStats_Race_2048.xml` and
-  `_Elimination_2048.xml` for HD-lineage races where the original indexes the unsuffixed pair, and it reads no
-  Zone or Zone Battle table from `hdships`.
+- **Online rooms take one title.** A lobby `Edition`, a room and the browser row each name one
+  (`crates/net/src/wire/online.rs`), and `online/rooms.rs` leaves `RaceParams.family` empty, so another title is
+  refused as before. The race itself needs nothing new. A server with the image of one title would host both.
+  Check the upload first: about 150 KB/s for each person.
+- **`--connect` and `oag-server`** race one title for the same reason.
+- **Modes.** 2048's cross-play also offers Tournament, Eliminator and Zone Battle. Zone Battle's fields are not in
+  `oag_raceplay::server_state`, and 2048 reads no Zone Battle table from `hdships`. A mode is offered by adding its
+  name to `oag_hd::cross_play::MODES`, with a ground truth.
+- **Race mods** are refused in a mixed room.
+- **A mixed race leaves no replay**, because the inputs re-run on one copy are another race.
+- **2048 in single-player** still reads `WeaponStats_Race_2048.xml` and `_Elimination_2048.xml` for HD-lineage
+  races, where the original indexes the unsuffixed pair.
+- **2048 ends a LAN race on our built-in results table, not on its own pages**, in a room of 2048 alone
+  too. That is a choice, not a fault: `build_endrace_touch` keeps the table when several people raced,
+  because 2048's pages sum up one person. `endrace` in the drive state stays empty for it.
 - **Unread:** the cross-play track grid's circuit list, the grid size, `CrossPlayVITA`'s reader in HD 2.51.
 
 ## Next Steps
 
-1. Record the two decisions in an ADR.
-2. **Wire:** a compatibility rule beside `differs` for this pair (2048 needs the packs mounted), the room and
-   browser rows, the state path, and a loopback test with one HD and one 2048 client.
+1. **Online:** a room that names the family, the browser row, then the loopback ground truth through a lobby.
+2. **Tournament and Eliminator** in a mixed room.
 3. **Separately:** the 2048 title's table choice for HD-lineage races (small, ready once its single-player
    selector is confirmed live in Vita3K).

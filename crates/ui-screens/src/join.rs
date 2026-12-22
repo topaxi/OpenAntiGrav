@@ -258,6 +258,8 @@ pub struct Join {
     actions: Vec<String>,
     /// The line says why the screen is up: it goes under the rows and wraps.
     message: bool,
+    /// A line of its own directly under the rows, above a hint that sits there too.
+    footnote: Option<String>,
 }
 
 /// Where the rows sit on the skin's grid.
@@ -278,6 +280,8 @@ pub(crate) struct Layout {
     pub(crate) hint_below: bool,
     /// Some line the screen may say as its hint is too long for one: it wraps, under the rows.
     pub(crate) hint_wraps: bool,
+    /// Whether a line of its own sits between the rows and what follows them.
+    pub(crate) footnoted: bool,
     /// How far a row's text sits below its top: nothing for bare text, the tab's own
     /// pad inside a block.
     pub(crate) text_pad: f32,
@@ -316,6 +320,8 @@ const LIST_ROW_SCALE: f32 = 0.7;
 const HINT_LINE_CHARS: usize = 52;
 /// The room, in rows, kept under the rows for a wrapped hint.
 const WRAPPED_HINT_ROWS: f32 = 1.6;
+/// The room, in rows, a [`Join::set_footnote`] line takes.
+const FOOTNOTE_ROWS: f32 = 0.7;
 
 /// Where the last row may end, as a fraction of the grid's height: the footer's chrome (the
 /// legend, and the ticker on Pulse) starts under it. **Chosen, not measured**, the same limit
@@ -336,6 +342,7 @@ impl Layout {
             (true, false) => 0.7,
             (false, false) => 0.0,
         };
+        let below = below + if self.footnoted { FOOTNOTE_ROWS } else { 0.0 };
         let need = (rows as f32 + below) * self.line;
         let room = height * ROWS_BOTTOM - self.top;
         if need <= room {
@@ -368,6 +375,7 @@ impl Layout {
                 top: list.y,
                 hint_below: true,
                 hint_wraps: false,
+                footnoted: false,
                 text_pad: TEXT_TOP_PAD * grid_height / oag_display::space::SCREEN.1,
                 width,
                 blocks: Some(BlockRows {
@@ -393,6 +401,7 @@ impl Layout {
             top: skin.first_row_y(),
             hint_below: skin.first_row_is_ours(),
             hint_wraps: false,
+            footnoted: false,
             text_pad: 0.0,
             width,
             blocks: None,
@@ -424,6 +433,7 @@ impl Join {
             owner_settings: Vec::new(),
             actions: Vec::new(),
             message: false,
+            footnote: None,
         }
     }
 
@@ -517,6 +527,11 @@ impl Join {
     /// Replaces the line under the title: a refusal's reason, or what is happening now.
     pub fn set_hint(&mut self, hint: String) {
         self.labels.hint = hint;
+    }
+
+    /// A line of its own under the rows, which the hint does not replace; `None` takes it away.
+    pub fn set_footnote(&mut self, footnote: Option<String>) {
+        self.footnote = footnote;
     }
 
     /// What each row says on the left in a list, one per seat row (the device column stays
@@ -650,6 +665,7 @@ impl Join {
             .flatten()
             .chain(std::iter::once(&self.labels.hint))
             .any(|line| line.chars().count() > HINT_LINE_CHARS);
+        layout.footnoted = self.footnote.is_some();
         let mut layout = layout.fitted(self.rows().len(), skin.space().size.1);
         // A screen of actions says why under them: a title's heading rule can run through
         // the line above the first row.
@@ -724,8 +740,14 @@ impl Join {
             ink
         };
         let rows = self.rows();
+        let under = layout.top + rows.len() as f32 * layout.line;
         let hint_y = if layout.hint_below || layout.hint_wraps {
-            layout.top + rows.len() as f32 * layout.line
+            under
+                + if layout.footnoted {
+                    layout.line * FOOTNOTE_ROWS
+                } else {
+                    0.0
+                }
         } else {
             layout.top - layout.line * 0.5
         };
@@ -755,6 +777,16 @@ impl Join {
             *wrap_width = Some(layout.right_x - layout.text_x);
         }
         let mut out = vec![hint];
+        out.extend(self.footnote.as_ref().map(|note| {
+            Draw::plain(
+                layout.text_x,
+                under,
+                layout.scale * 0.6,
+                hint_ink.unwrap_or_else(|| skin.normal()),
+                Align::Left,
+                note.clone(),
+            )
+        }));
         for (index, row) in rows.into_iter().enumerate() {
             let y = layout.text_y(index);
             let mut ink = if self.cursor() == Some(row) {

@@ -1331,3 +1331,58 @@ fn a_dropped_screenshot_is_ignored_in_a_race_and_taken_in_a_demo() {
     assert!(text(at_shot, "demo").is_none(), "no demo behind the viewer");
     let _ = plain;
 }
+
+/// A replay carries which driver flew: recorded under one AI DRIVER and watched with the row on
+/// the other, it is still the race that was recorded. The file's poses are dropped, so a race
+/// rebuilt with the other driver is refused.
+#[test]
+#[ignore = "needs data/images/pulse-psp-usa.chd and a GPU"]
+fn a_replay_keeps_the_driver_it_was_flown_with() {
+    let Some(image) = pulse() else {
+        return;
+    };
+    for (record, watch, flew) in [
+        ("openantigrav", "original", "this project's driver flies"),
+        ("original", "openantigrav", "the original driver flies"),
+    ] {
+        let profile = Profile::new(&format!("driver-{record}"));
+        let field = TO_THE_FIELD.replace(
+            "set race.mode=single_race; ",
+            &format!("set race.mode=single_race; set ai.driver={record}; "),
+        );
+        let (status, _) = profile.drive(
+            &image,
+            &format!("{field} ticks 280; hold cross 900; quit"),
+            &[],
+        );
+        assert!(status.success());
+        assert!(profile.log().contains(flew), "{}", profile.log());
+
+        let settings = profile.dir.join("config/oag/settings.toml");
+        let text = std::fs::read_to_string(&settings).expect("the saved settings");
+        let changed = text.replace(
+            &format!("driver = \"{record}\""),
+            &format!("driver = \"{watch}\""),
+        );
+        assert_ne!(changed, text, "the row was saved");
+        std::fs::write(&settings, changed).expect("the settings");
+        let files = profile.replays();
+        let mut replay =
+            oag_replay::Replay::from_bytes(&std::fs::read(&files[0]).expect("the recording"))
+                .expect("it reads back");
+        replay.pose_track = None;
+        std::fs::write(&files[0], replay.to_bytes()).expect("write");
+
+        let (status, states) = profile.drive(
+            &image,
+            &format!(
+                "{TO_THE_LIST} ticks 30; select watch_replay; press cross; \
+                 until replay=playing within 4000; ticks 600; quit"
+            ),
+            &[],
+        );
+        assert!(status.success(), "{record} watched with {watch}");
+        let last = states.last().expect("a state");
+        assert_eq!(self::text(last, "replay"), Some("playing"), "{last}");
+    }
+}

@@ -19,6 +19,13 @@
 //!   person's craft glides onto the result in the picture only (`Race::reconcile`'s
 //!   smoothing). Under the threshold nothing is replayed.
 //!
+//! **A mixed room** seats another title of the family, whose copy of the circuit parts from the
+//! server's within a tick. There the server sends the race's state with each record: the
+//! confirmed timeline runs the same inputs, stops only at a tick whose state is here, and
+//! takes that state, so where it stops it is the server's bit for bit and there is no hash to
+//! check. Everything after that, the threshold included, is as above
+//! (`docs/architecture/adr/0130-a-mixed-room-sends-the-servers-state.md`).
+//!
 //! The two timelines share one `Race`: the confirmed state is swapped in, stepped
 //! with `Race::tick_sim_only` and swapped out again, so keeping it costs the ticks
 //! themselves and no copy of the state.
@@ -43,6 +50,7 @@ use oag_raceplay::{Race, RaceSim};
 use web_time::{Duration, Instant};
 
 mod silence;
+mod states;
 pub use silence::SILENT_AFTER;
 
 use crate::link::Link;
@@ -77,6 +85,15 @@ pub const INPUT_REDUNDANCY: usize = 8;
 /// How long a gap stays open before it is asked for again: the host ignores a request within
 /// [`crate::host::RESEND_INTERVAL`] of the last one it answered. Chosen: twice that.
 const RESEND_AGAIN: Duration = Duration::from_secs(2);
+
+/// The room takes only titles that hold a family's content, and somebody in it lacks it: the
+/// refusal a player reads in their own language.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("refused: this race takes only titles with the content of {family:?}")]
+pub struct LacksContent {
+    /// The family (`oag_title::cross_play::CrossPlay::family`).
+    pub family: String,
+}
 
 /// What the server told this client when it was seated.
 #[derive(Debug, Clone, PartialEq)]
@@ -121,6 +138,9 @@ pub struct Stats {
     pub hash_matches: u32,
     /// Confirmed ticks whose hash did not. Always a bug or different content.
     pub hash_mismatches: u32,
+    /// States of the server's taken, in a mixed room; one that cannot be taken counts as a
+    /// mismatch.
+    pub states_adopted: u32,
     /// Corrections made (the threshold crossed).
     pub corrections: u32,
     /// Ticks replayed by those corrections.
@@ -209,6 +229,8 @@ pub struct Client {
     final_board: Option<Board>,
     confirmed_edges: Vec<Input>,
     pending: BTreeMap<u32, TickRecord>,
+    /// The server's states, in a mixed room.
+    states: states::States,
     /// This machine's inputs from the confirmed tick on: (tick, wire, as applied).
     own: VecDeque<(u32, Held, InputSnapshot)>,
     own_edges: Input,
@@ -310,6 +332,8 @@ impl Client {
             name: name.to_string(),
             team: pick.team.to_string(),
             livery: pick.livery.to_string(),
+            title: pick.title.to_string(),
+            family: pick.family.to_string(),
             token: token.to_string(),
         });
         Self {
@@ -322,6 +346,7 @@ impl Client {
             final_board: None,
             confirmed_edges: Vec::new(),
             pending: BTreeMap::new(),
+            states: states::States::default(),
             own: VecDeque::new(),
             own_edges: Input::new(),
             predicted: VecDeque::new(),
@@ -399,6 +424,8 @@ impl Client {
             team: team.to_string(),
             // A reseat keeps the race's params, so there is nothing left to pick.
             livery: String::new(),
+            title: String::new(),
+            family: String::new(),
             token: token.to_string(),
         });
         self.link = link;
@@ -465,6 +492,7 @@ impl Client {
                     return Ok(Some(welcome));
                 }
                 Control::Reject { reason } => return Err(anyhow::anyhow!("refused: {reason}")),
+                Control::LacksContent { family } => return Err(LacksContent { family }.into()),
                 other => log::warn!("net: unexpected before the welcome: {other:?}"),
             }
         }
@@ -486,7 +514,7 @@ impl Client {
             .welcome
             .clone()
             .ok_or_else(|| anyhow::anyhow!("ready before the welcome"))?;
-        let ours = crate::race::fingerprint(race);
+        let ours = crate::race::fingerprint(race, &welcome.params);
         if ours != welcome.fingerprint {
             let reason = format!(
                 "this race starts at state {ours:#018x} and the server's at {:#018x}: \
@@ -553,6 +581,7 @@ impl Client {
                     self.link.send_control(&Control::Ready { fingerprint });
                 }
                 Ok(Control::Ticks(confirmed)) => self.stash(confirmed),
+                Ok(Control::State(state)) => self.states.hear(state, self.confirmed_tick),
                 #[cfg(not(target_arch = "wasm32"))]
                 Ok(Control::Checkpoint {
                     ticks,
@@ -587,6 +616,7 @@ impl Client {
                     self.lead = Some(lead);
                     self.stash(confirmed);
                 }
+                Ok(Datagram::State(state)) => self.states.hear(state, self.confirmed_tick),
                 Ok(other) => log::warn!("net: unexpected {other:?}"),
                 Err(e) => log::warn!("net: {e}"),
             }
@@ -770,24 +800,30 @@ impl Client {
     fn advance_confirmed(&mut self, race: &mut Race) {
         let start = self.confirmed_tick;
         if !self.pending.contains_key(&start) {
-            // A gap: ask for it on the reliable stream, and again if it stays open.
-            if self.pending.keys().next().is_some_and(|&t| t > start)
-                && self
-                    .resend_asked
-                    .is_none_or(|(from, at)| from != start || at.elapsed() >= RESEND_AGAIN)
-            {
-                self.link.send_control(&Control::Resend { from: start });
-                self.resend_asked = Some((start, Instant::now()));
-                self.stats.resends += 1;
-            }
+            self.ask_for_gap(start);
             return;
         }
+        let mixed = self.mixed();
+        let until = if mixed {
+            // Only as far as a state says where everybody is; the next one is a tick away,
+            // unless the records stop short of every state that is here.
+            let reachable = self.reachable();
+            let Some(tick) = self.states.newest_whole(reachable) else {
+                self.ask_for_gap(reachable);
+                return;
+            };
+            tick
+        } else {
+            u32::MAX
+        };
         let Some(confirmed) = self.confirmed.take() else {
             return;
         };
         let present = std::mem::replace(&mut race.core.sim, confirmed);
         let seat = self.welcome.as_ref().map_or(0, |w| w.seat);
-        while let Some(record) = self.pending.remove(&self.confirmed_tick) {
+        while self.confirmed_tick < until
+            && let Some(record) = self.pending.remove(&self.confirmed_tick)
+        {
             let mut inputs = PlayerInputs::none();
             for (slot, held) in record.inputs.iter().enumerate() {
                 if let Some(edges) = self.confirmed_edges.get_mut(slot) {
@@ -801,22 +837,30 @@ impl Client {
             }
             crate::race::presence(race, record.retired);
             self.retired = record.retired;
-            race.tick_confirmed(&inputs);
-            let matched = race.core.sim.state_hash() == record.hash;
+            let matched = if mixed {
+                // Unrecorded: a re-run of these inputs on this copy is another race.
+                race.tick_sim_only(&inputs);
+                self.adopt(race)
+            } else {
+                race.tick_confirmed(&inputs);
+                race.core.sim.state_hash() == record.hash
+            };
             #[cfg(not(target_arch = "wasm32"))]
             if let Some(watch) = &mut self.watch {
                 watch.confirmed(self.confirmed_tick, &record, matched);
             }
             if matched {
-                self.stats.hash_matches += 1;
+                self.stats.hash_matches += u32::from(!mixed);
             } else {
                 self.stats.hash_mismatches += 1;
-                log::error!(
-                    "net: state hash disagrees with the server's after tick {}: a determinism \
-                     bug or different content{}",
-                    self.confirmed_tick,
-                    running_modules(race)
-                );
+                if !mixed {
+                    log::error!(
+                        "net: state hash disagrees with the server's after tick {}: a \
+                         determinism bug or different content{}",
+                        self.confirmed_tick,
+                        running_modules(race)
+                    );
+                }
             }
             self.note_confirmed(self.confirmed_tick);
             self.note_fired(&race.core.sim);
@@ -886,6 +930,62 @@ impl Client {
         self.stats.late_blasts += late.blasts + late.shield_hits;
         self.stats.late_oldest = self.stats.late_oldest.max(late.oldest_age);
         self.confirmed = Some(confirmed);
+    }
+
+    /// Asks for the records from `missing` on the reliable stream when later ones are here, and
+    /// again if the gap stays open.
+    fn ask_for_gap(&mut self, missing: u32) {
+        let gap = self
+            .pending
+            .keys()
+            .next_back()
+            .is_some_and(|&t| t > missing);
+        let due = self
+            .resend_asked
+            .is_none_or(|(from, at)| from != missing || at.elapsed() >= RESEND_AGAIN);
+        if gap && due {
+            self.link.send_control(&Control::Resend { from: missing });
+            self.resend_asked = Some((missing, Instant::now()));
+            self.stats.resends += 1;
+        }
+    }
+
+    /// Whether this is a race of a mixed room.
+    fn mixed(&self) -> bool {
+        self.welcome
+            .as_ref()
+            .is_some_and(|welcome| crate::race::mixed(&welcome.params))
+    }
+
+    /// The tick the confirmed state can reach on the records that are here without a gap.
+    fn reachable(&self) -> u32 {
+        let mut tick = self.confirmed_tick;
+        for &next in self.pending.range(tick..).map(|(at, _)| at) {
+            if next != tick {
+                break;
+            }
+            tick += 1;
+        }
+        tick
+    }
+
+    /// Puts `race`, just run to the tick after the confirmed one, where the server's state for
+    /// it says, if that state came. False for a state this race cannot take.
+    fn adopt(&mut self, race: &mut Race) -> bool {
+        let tick = self.confirmed_tick + 1;
+        let Some(state) = self.states.take(tick) else {
+            return true;
+        };
+        match race.core.sim.adopt_server_state(&state) {
+            Ok(()) => {
+                self.stats.states_adopted += 1;
+                true
+            }
+            Err(why) => {
+                log::error!("net: the server's state at tick {tick} is not this race's: {why}");
+                false
+            }
+        }
     }
 
     /// Times how long the input for `tick` took to come back confirmed. A tick the
@@ -1022,6 +1122,12 @@ impl Client {
     #[must_use]
     pub fn final_board(&self) -> Option<&Board> {
         self.final_board.as_ref()
+    }
+
+    /// The race as the server has confirmed it, once this client is ready.
+    #[must_use]
+    pub fn confirmed(&self) -> Option<&RaceSim> {
+        self.confirmed.as_ref()
     }
 
     /// The tick the confirmed state is at.

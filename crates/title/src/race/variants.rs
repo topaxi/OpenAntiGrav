@@ -86,6 +86,13 @@ pub struct GridSplit {
     /// flies every other team once before any team repeats, and a repeating
     /// team takes a craft it has not flown: chosen, not measured.
     pub numbered_craft: &'static [&'static str],
+    /// The craft suffix of this roster's prototype ships, which a race may field on one
+    /// opponent where this project's driver flies (`Options::ai_prototypes`); `None` for a
+    /// roster with none.
+    pub prototype_craft: Option<&'static str>,
+    /// The teams of this roster whose prototype is never drawn: this project's driver cannot
+    /// get it round a circuit.
+    pub prototypes_not_drawn: &'static [&'static str],
     /// Where the claim that the grid splits came from.
     pub origin: crate::effects::Origin,
 }

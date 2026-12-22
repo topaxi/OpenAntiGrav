@@ -97,6 +97,12 @@ race presumably reads it; HD's `/data/ships/zone` is the same shape. Neither exe
 
 ## What sounds an opponent's destruction makes (answer to the `_BLOWUP` open question)
 
+**Corrected 2026-12-22: the two explosion rows below are wrong.** A rival's `EXPLSMALL` and `EXPLBIG` both start:
+the request records were read on the rival's emitter in two live runs
+([emitter-range.md](emitter-range.md), "The destroyed craft's cues"). Why the breakpoint runs here saw neither is
+not established. The `~BLOWUP` and `cont_elim` rows stand, so an opponent's destruction is `EXPLSMALL`,
+`EXPLBIG` and `cont_elim`.
+
 `_BLOWUP` (`~BLOWUP`) is played through `FUN_0883e9b0`, a wrapper that tests `craft+0x368 == 0` (and that the race
 manager is in state 2) before `Sound_PlayNamedInSlot`, so an opponent plays nothing there: confirmed by reading the
 wrapper (`0x0883e9b0`, a clean decompile). The sounds of the *sequence* an opponent goes through were logged live on a
@@ -112,8 +118,7 @@ on a grid opponent at a `Ship_UpdateCraft` stop, as `scripts/psp-wreck-capture.p
 | 119 (state 6 entry, 1.5 s later) | `EXPLBIG` | `FUN_088407b0` `0x0884082c / 0x088408e4`: dry `EXPLBIG_PC` or `Sound_Play(..."EXPLBIG")` | `Sound_Play` entered with the emitter's `+0x5c` bit 0 **set** and `param_6 == 0`, so it returns without queuing (`Sound_Play`'s first test); nothing started | `EXPLBIG_PC` dry, logged at 119 |
 | 167-168 (state 6 expiry) | **`cont_elim`** | `FUN_08840500` (`0x08840590`), `Sound_PlayNamedInSlot` dry at `0x400` | **plays**, in the `speech.bnk` the mode opened, in modes other than 2, 8 and 18 | plays (logged at 239 for the player, whose state 6 runs longer) |
 
-So **the audible sound of an opponent's destruction in a Single Race is the announcer line `cont_elim` and nothing else
-that was seen**: the explosion sounds are positional through an emitter, and on this evidence they never start. The
+These runs read as **only the announcer line `cont_elim` being heard** (withdrawn above): the explosion sounds are positional through an emitter, and on this evidence they never start. The
 opponent's `EXPLSMALL` absence is the weak half (confidence **65**: three runs and a mechanism not read - the queued
 instance's start is deferred to an emitter update nobody traced); the `EXPLBIG` drop is read in `Sound_Play`'s first
 `if` and watched once (**80**); `cont_elim` is three live logs and a decompile (**90**). `cont_elim` exists in both
@@ -125,7 +130,7 @@ mode's speech bank (`Cue::COUNTDOWN`), and `RaceSim::tick_wreck_voice` (called f
 2.3 s (`WRECK_VOICE_DELAY`) after a non-player craft is first seen `Eliminated`, once per wreck, in every mode
 except `Mode::Eliminator`. The mode gate: game modes 2 (`Demo`), 8 (`Elimination`) and 18 (`Multiplayer
 Elimination`) are the exclusions, by `g_game_mode_names` in [state-machine.md](state-machine.md); only 8 exists
-here (it is `Mode::Eliminator`). No `EXPLSMALL`/`EXPLBIG` for an opponent. Pinned by
+here (it is `Mode::Eliminator`). An opponent's `EXPLSMALL`/`EXPLBIG` are wired (see the correction above). Pinned by
 `race::tests::wreck_voice` (tick, once per wreck, not Eliminator, not the player, not an unvoiced title) and, on
 the disc, by `wreck_voice_ground_truth` (Single Race, an opponent wrecked at tick 300: one cue at tick 438, and the
 third run of speech in the speech-only WAV (not kept in the repository) starts at tick 438, 1.5 s long).

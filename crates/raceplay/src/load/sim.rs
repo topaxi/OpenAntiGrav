@@ -194,6 +194,46 @@ impl ModsDiffer {
     }
 }
 
+/// `title` as it races in a room it shares with its family's other titles
+/// ([`oag_title::cross_play::CrossPlay::rules`]).
+fn family_rules(
+    title: &'static oag_title::Title,
+    family: &str,
+) -> Result<&'static oag_title::Title> {
+    Ok(family_half(title, family)?.rules.unwrap_or(title))
+}
+
+/// `title`'s half of `family`.
+fn family_half(
+    title: &'static oag_title::Title,
+    family: &str,
+) -> Result<&'static oag_title::cross_play::CrossPlay> {
+    title
+        .cross_play
+        .filter(|half| half.family == family)
+        .with_context(|| format!("{} does not race the titles of {family:?}", title.name))
+}
+
+/// `options` with the circuit a mixed room names, as `title` keeps it. The name is the host's,
+/// so one the family does not share is refused.
+fn on_shared_circuit(
+    options: &Options,
+    title: &'static oag_title::Title,
+    family: &str,
+) -> Result<Options> {
+    let half = family_half(title, family)?;
+    let asked = options.track.as_deref().unwrap_or_default();
+    let track = half
+        .shared_name(asked)
+        .map(|_| asked.to_string())
+        .or_else(|| half.entry(asked))
+        .with_context(|| format!("{} shares no circuit {asked:?}", title.name))?;
+    Ok(Options {
+        track: Some(track),
+        ..options.clone()
+    })
+}
+
 fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLoad> {
     let mut report = Vec::new();
     let mut seams = Seams::default();
@@ -242,6 +282,17 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         )?
     };
     let (opened, craft_opened, title, craft_title) = pair.into_parts();
+    let on_shared;
+    let (options, title, craft_title) = if let Some(family) = &options.mixed_room {
+        on_shared = on_shared_circuit(options, title, family)?;
+        (
+            &on_shared,
+            family_rules(title, family)?,
+            family_rules(craft_title, family)?,
+        )
+    } else {
+        (options, title, craft_title)
+    };
     #[cfg_attr(not(feature = "view"), allow(unused_mut))]
     let mut archives = opened.archives.memoising_reads();
     // The circuit's reads a prefetch made while the player chose a ship, if this launch is the
@@ -531,12 +582,16 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     stages::checkpoint()?;
     oag_assets::load_trace::phase("roster and opponent tuning");
     // The grid's roster - see `roster::available`.
-    let available = roster::available(
-        craft_of(&mut craft, &mut archives),
-        craft_title,
-        &options.opponent_teams,
-        &mut report,
-    );
+    let available = if options.mixed_room.is_some() {
+        roster::family_pool(craft_title)
+    } else {
+        roster::available(
+            craft_of(&mut craft, &mut archives),
+            craft_title,
+            &options.opponent_teams,
+            &mut report,
+        )
+    };
     seams.mark(Seam::Looks, &report);
     let slot_teams = roster::teams(craft_title, options, &team, &available, &mut report);
     seams.mark(Seam::Liveries, &report);
@@ -566,8 +621,7 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         && !track.starts_with("foreign:")
         && !oag_vex::vex::geometry_is_external(&track_blob);
 
-    // 2048's record fill blends with a whole 1/6, every other title's with Pulse PSP's.
-    let whole_sixth = title.slug() == "wipeout-2048";
+    let whole_sixth = title.race.exact_record_scale;
     let spline = Spline::from_track(&ai).with_record_scale(if whole_sixth {
         oag_gameplay::grid_walk::EXACT_RECORD_SCALE
     } else {

@@ -30,7 +30,7 @@ use crate::link::Link;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::online::moderation::subnet;
 use crate::wire::board::Board;
-use crate::wire::{Confirmed, Control, Datagram, Held, PROTOCOL, RaceParams, TickRecord};
+use crate::wire::{Confirmed, Control, Datagram, Held, PROTOCOL, RaceParams, State, TickRecord};
 
 /// The newest confirmed ticks each server datagram carries, at most (fewer when
 /// they would not fit the link's datagram). Chosen, not measured: 16 ticks is
@@ -156,6 +156,8 @@ pub struct Host {
     /// One warning a second about refused connections.
     refusals: LogLimit,
     history: Vec<TickRecord>,
+    /// The race's state after the newest tick, in a mixed room.
+    state: Option<State>,
     phase: Phase,
     /// Seat tokens a lobby issued, by seat: when set, a hello is seated by its token.
     expected: Vec<(String, String)>,
@@ -223,7 +225,7 @@ impl Host {
     /// `params.people` people.
     #[must_use]
     pub fn new(mut race: Box<Race>, params: RaceParams) -> Self {
-        let fingerprint = crate::race::fingerprint(&race);
+        let fingerprint = crate::race::fingerprint(&race, &params);
         // The first tick would learn the plans, seconds of it on a slow core, and a race
         // process that says nothing for `QUIET_TIMEOUT` is stopped as hung. Here it is still
         // loading, which has its own, long limit.
@@ -239,6 +241,7 @@ impl Host {
             reload_grace: RELOAD_GRACE,
             refusals: LogLimit::default(),
             history: Vec::new(),
+            state: None,
             phase: Phase::Lobby,
             expected: Vec::new(),
             stop_reason: "the host stopped",
@@ -451,6 +454,9 @@ impl Host {
                                 first: u32::try_from(from + n * RESEND_CHUNK).unwrap_or(u32::MAX),
                                 ticks: chunk.to_vec(),
                             }));
+                        }
+                        if let Some(state) = &self.state {
+                            seat.link.send_control(&Control::State(state.clone()));
                         }
                     }
                     Ok(Control::End { reason, .. }) => {
@@ -782,6 +788,14 @@ impl Host {
             inputs: applied,
             retired,
         });
+        if crate::race::mixed(&self.params) {
+            self.state = Some(State {
+                tick: self.tick_number(),
+                part: 0,
+                parts: 1,
+                bytes: self.race.core.sim.server_state(),
+            });
+        }
         self.broadcast();
         #[cfg(not(target_arch = "wasm32"))]
         self.checkpoint(false);
@@ -850,6 +864,18 @@ impl Host {
                     ticks: self.history[first..].to_vec(),
                 },
             });
+            if let Some(state) = &self.state {
+                let room = room.saturating_sub(State::HEADER).max(1);
+                let parts = state.bytes.len().div_ceil(room);
+                for (part, bytes) in state.bytes.chunks(room).enumerate() {
+                    seat.link.send(&Datagram::State(State {
+                        tick: state.tick,
+                        part: u8::try_from(part).unwrap_or(u8::MAX),
+                        parts: u8::try_from(parts).unwrap_or(u8::MAX),
+                        bytes: bytes.to_vec(),
+                    }));
+                }
+            }
         }
     }
 
@@ -939,6 +965,9 @@ impl Host {
             .map(|fair| crate::fair::Checkpoint::sign(&fair.key, &fair.params, &fair.chain));
         for seat in self.seats.iter_mut().flatten() {
             seat.link.send_control(&Control::Ticks(tail.clone()));
+            if let Some(state) = &self.state {
+                seat.link.send_control(&Control::State(state.clone()));
+            }
             #[cfg(not(target_arch = "wasm32"))]
             if let Some(last) = last {
                 seat.link.send_control(&Control::Checkpoint {

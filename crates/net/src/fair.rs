@@ -460,7 +460,7 @@ pub enum Verdict {
 /// Gives up as not checkable once `deadline` passes.
 #[must_use]
 pub fn judge(race: &mut Race, proof: &Proof, deadline: Instant) -> Verdict {
-    let start = crate::race::fingerprint(race);
+    let start = race.core.sim.state_hash();
     if start != proof.fingerprint {
         return Verdict::NotCheckable(format!(
             "the lobby's copy of the race starts at state {start:#018x}, the host's at {:#018x}",

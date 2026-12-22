@@ -241,6 +241,10 @@ pub struct Options {
     /// The game turns it on (`fc01_dummy`'s road reads as the circuit's fog colour); [`Options::default`] keeps it off so a
     /// library caller that names no Zone model gets the ordinary circuit.
     pub zone_model: bool,
+    /// Whether one opponent may be drawn as a prototype ship
+    /// ([`oag_title::GridSplit::prototype_craft`]). Set only for a race this project's driver
+    /// flies and a player asked for it; which races get one comes from the roster seed.
+    pub ai_prototypes: bool,
     /// Whether a Pulse hull's `0x2000` extra pass is built at all
     /// ([`oag_render::shine`]). `true` is the game; `false` is `--no-hull-shine`,
     /// the headless way to take the pass out of a frame and so measure what it
@@ -456,6 +460,10 @@ pub struct Options {
     /// [`Options::source`] may be a server extraction (`oag_source::extract`): set by the
     /// headless server only. A client never opens one.
     pub server_source: bool,
+    /// The family of the room this race is in, when the room takes in another title of it: the
+    /// race runs by the family's rules ([`oag_title::cross_play::CrossPlay::rules`]) from this
+    /// title's files, and [`Self::track`] may be the family's name for the circuit.
+    pub mixed_room: Option<String>,
     /// Play the trail-hit sparks on the player regardless of the trigger.
     ///
     /// A verification aid for the draw path alone - see the `--trail-sparks`

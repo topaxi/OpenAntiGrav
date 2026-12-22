@@ -51,7 +51,7 @@ impl Driver {
             let t = (LOOKAHEAD - pad.distance) / (LOOKAHEAD - HOLD);
             t * t * (3.0 - 2.0 * t)
         };
-        offset + (pad.offset - offset) * pull
+        offset + (pad.offset - offset) * (pull * pad.weight)
     }
 }
 
@@ -60,7 +60,11 @@ mod tests {
     use super::*;
 
     fn pad(distance: f32, offset: f32) -> Option<Pad> {
-        Some(Pad { distance, offset })
+        Some(Pad {
+            distance,
+            offset,
+            ..Pad::default()
+        })
     }
 
     #[test]
@@ -79,6 +83,17 @@ mod tests {
         assert_eq!(Driver::toward_pad(1.0, pad(LOOKAHEAD, 6.0), false), 1.0);
         let halfway = Driver::toward_pad(0.0, pad((LOOKAHEAD + HOLD) * 0.5, 6.0), false);
         assert!(halfway > 0.0 && halfway < 6.0, "{halfway}");
+    }
+
+    #[test]
+    fn a_pad_worth_less_pulls_less() {
+        let half = Some(Pad {
+            distance: 10.0,
+            offset: 6.0,
+            weight: 0.5,
+            ..Pad::default()
+        });
+        assert_eq!(Driver::toward_pad(0.0, half, false), 3.0);
     }
 
     #[test]

@@ -55,12 +55,11 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     sounds: SOUND_BANKS,
     zone_announcer: Some(ZONE_ANNOUNCER),
     eliminator_skin: None,
-    // The cues and triggers are measured (`ready`, `HBEAT`, `go`); the 180 tick spacing is Pulse's,
-    // inherited: see `COUNTDOWN_VOICE`.
+    // The cues and triggers are measured, the 180 tick spacing is Pulse's: see `COUNTDOWN_VOICE`.
     countdown_voice: Some(COUNTDOWN_VOICE),
     // Zone's race manager clears the HUD's draw gate (`hud+0x115`) on the grid and sets it in
     // the released phase; read in the executable and on RPCS3 (`hud-start-gate.md`).
-    // Looking back the HUD swaps to its look-back layer and the rig does not rise: `look-back.md`.
+    // Looking back the HUD swaps to its look-back layer, no rise: `look-back.md`.
     look_back_hides_hud: oag_title::pre_race::Sourced::measured(false),
     look_back_rig: oag_title::look_back::LookBackRig::HD_FAMILY,
     hud_waits_for_go: oag_title::pre_race::Sourced::measured(&["zone"]),
@@ -70,6 +69,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     hover_rig: Some(&HOVER_RIG),
     zone_hover_rig: Some(&ZONE_HOVER_RIG),
     later_collider_wins_tie: oag_title::pre_race::Sourced::measured(true),
+    exact_record_scale: false,
     zone_handling: Some(&ZONE_HANDLING),
     craft_laws: Some(&CRAFT_LAWS),
     hull_shake: Some(oag_title::pre_race::Sourced::measured(

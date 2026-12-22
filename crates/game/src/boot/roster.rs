@@ -202,6 +202,24 @@ pub(super) fn load_teams(
     teams
 }
 
+/// The family's craft a title does not offer in its own races: what a mixed room adds to its
+/// team list. Empty for a title that races them anyway.
+pub(super) fn family_teams(
+    archives: &oag_assets::Archives,
+    half: Option<oag_title::cross_play::Half>,
+    offered: &[oag_raceplay::catalogue::Team],
+    documents: &[String],
+) -> Vec<oag_raceplay::catalogue::Team> {
+    let Some(half) = half else {
+        return Vec::new();
+    };
+    let declared = oag_raceplay::catalogue::all_teams(documents);
+    oag_raceplay::catalogue::raceable_teams(archives, half.race(), declared)
+        .into_iter()
+        .filter(|team| half.flies(&team.id) && offered.iter().all(|own| own.id != team.id))
+        .collect()
+}
+
 /// What each circuit is called, out of whichever copy of the string table names
 /// them all.
 ///

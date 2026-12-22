@@ -144,6 +144,7 @@ pub const TITLE: &Title = &Title {
     rumble: oag_title::rumble::Rumble::Absent,
     width_throttle: None,
     // Inherited by lineage, `docs/ui/attract-demo.md`.
+    cross_play: None,
     demo: oag_title::demo::Demo {
         // `Demo_Definition.xml` is shared verbatim by both discs (`docs/ui/attract-demo.md`).
         screen: match oag_title::demo::Demo::PULSE.screen {
@@ -551,6 +552,7 @@ pub const FRONT_END: &oag_title::FrontEnd = &oag_title::FrontEnd {
 
 pub mod campaign;
 pub mod effects;
+mod emitter_ranges;
 pub mod frontend;
 pub mod hud;
 pub mod main_menu;

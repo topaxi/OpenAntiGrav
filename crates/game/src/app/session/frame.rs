@@ -1385,28 +1385,18 @@ impl Session {
                             total_after: self.records.xp(),
                         });
                 }
-                // A title whose EndRace screens do not bank the award (Pure, 2048
-                // and Omega read none of Pulse's or HD's) is paid here, under the
-                // law its `Title::loyalty` names.
+                // Paid here where the title's end screens bank nothing (`loyalty_award`).
                 let options = stage.run.options.as_ref().or(self.race_options.as_ref());
                 if let (Some(shell), Some(options)) = (self.shell.as_ref(), options)
                     && !unofficial
-                    && !forfeited
-                    && let Some(earning) = shell.title.loyalty.filter(|e| !e.banked_by_endrace)
-                    && let Some(team) = options.team.as_deref()
                 {
-                    let award = crate::app::race_stage::hd_loyalty::earned(
-                        earning,
-                        crate::app::race_stage::hd_loyalty::HdRace {
-                            mode: options.mode,
-                            laps: observation.laps_completed,
-                            kills: stage.race.core.sim.world.ships[0].standing.kills,
-                            zones: u32::from(stage.race.core.sim.world.primary_race().zone),
-                            difficulty: stage.run.campaign_difficulty,
-                        },
+                    super::loyalty_award::bank_race(
+                        &mut self.records,
+                        shell.title,
+                        options.team.as_deref(),
+                        stage,
+                        observation.laps_completed,
                     );
-                    let total = self.records.record_loyalty(shell.title, team, award);
-                    log::info!("loyalty: {team} +{award} (total {total})");
                 }
                 // A mod campaign's medal lives only under its own title.
                 let observation = records::Observation {

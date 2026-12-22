@@ -365,9 +365,20 @@ impl Launcher {
         if confirmed { self.confirm_card() } else { None }
     }
 
+    /// The card that is drawn open, none while the add button has the focus.
+    pub(super) fn open_card(&self) -> Option<usize> {
+        (self.is_cards() && !self.add_button_focused()).then(|| self.focused_card())
+    }
+
     /// [`Launcher::pointer`], in card mode: hover focuses, a click on the disc
-    /// switches the picture, a click anywhere else on a card boots it.
-    pub(super) fn pointer_cards(&mut self, pointer: &Pointer) -> Option<String> {
+    /// switches the picture, a click anywhere else on a card boots it. On the route only
+    /// where the card was `open` before this tick, so a finger, which never hovers, opens
+    /// a closed card first.
+    pub(super) fn pointer_cards(
+        &mut self,
+        pointer: &Pointer,
+        open: Option<usize>,
+    ) -> Option<String> {
         if pointer.scroll != 0 {
             self.move_focus(pointer.scroll.signum() as isize);
         }
@@ -390,7 +401,8 @@ impl Launcher {
         if pointer.moved || pointer.clicked {
             self.focus_card(card);
         }
-        if pointer.clicked {
+        let opens = self.route_screen().is_some() && open != Some(card);
+        if pointer.clicked && !opens {
             return self.confirm_card();
         }
         None

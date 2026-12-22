@@ -66,7 +66,8 @@ Recipes and tools: `docs/reverse-engineering/emulator-recipes.md`.
   scripts/gate-run.sh gate-affected
   ```
 
-  **Do not run `test-data` or `test-data-affected`: the disc suite is the lead's**, once per merge batch. Run only the ground-truth tests you added or changed, by name, with `OAG_REQUIRE_GAME_DATA=1` and `--run-ignored all`, under the memory cap above, and name them in your report.
+  **Do not run `test-data` or `test-data-affected`: the disc suite is the lead's**, once per merge batch. Run the ground-truth tests you added or changed, by name (`OAG_REQUIRE_GAME_DATA=1`, `--run-ignored all`, under the memory cap above), then after your last commit
+  `just test-data-picks --run` (about 3 minutes after the build; `docs/architecture/disc-picks.md`), and name both in your report.
 
   `scripts/gate-run.sh` is the shared `flock -o` gate lock with the build moved out of it; it logs every run (`docs/architecture/gate-wall-time.md`). The gate runs every check in full and the tests that link your change (`docs/architecture/affected-gate.md`). **Quote the printed `affected:` selection in your report.** The root `Cargo.toml`, the toolchain or `.cargo/` selects the full suite, and a change to `oag-core` or a simulation crate selects most of it. The lead runs the full pair per merge batch.
 

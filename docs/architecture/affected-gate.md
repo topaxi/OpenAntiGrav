@@ -21,6 +21,8 @@ python3 scripts/affected-replay.py target/test-data.log -n 50      # the last 50
 python3 scripts/affected-replay.py target/test-data.log --crates   # the per-crate table
 ```
 
+For the few disc tests a member runs before reporting, see [`disc-picks.md`](disc-picks.md).
+
 ## Where the seconds are
 
 The log is this branch's full `just test-data --full` on 2026-11-10: 11,663 tests, 7,431 summed test seconds, 408 s of wall clock (load average 21 at the start, 8 at the end, with another member working), so about 18 tests ran at once.

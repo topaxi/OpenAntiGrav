@@ -62,7 +62,7 @@ default_scenario := "verification/scenarios/talons-junction-time-trial-lap.input
 # order they get there, so nothing here changes what either asserts. Output of
 # the recipes interleaves; a failure names its recipe.
 [parallel]
-check: fmt-check lint check-ballisticng check-extensions check-web test check-sdk-docs check-docs check-deps check-unused-deps check-determinism check-size check-too-many-args check-material-encoding check-comment-history check-title-branching check-title-reach check-wgpu-reach check-frame-thread-reads check-names check-captures check-hd-clock-grab check-pair-provenance check-test-data-script check-release-tag check-ghidra-names-scripts check-gate-run check-gpu-vram-cap check-xvfb-own check-rpcs3-drive-env check-ppsspp-start check-android-stack-script check-handover check-link-data check-push-data check-strings check-licences check-just-args check-status check-weapon-lineage check-test-groups check-temp-use check-schemas (check-guests "--strict")
+check: fmt-check lint check-ballisticng check-extensions check-web test check-sdk-docs check-docs check-deps check-unused-deps check-determinism check-size check-too-many-args check-material-encoding check-comment-history check-title-branching check-title-reach check-wgpu-reach check-frame-thread-reads check-names check-captures check-hd-clock-grab check-pair-provenance check-test-data-script check-release-tag check-ghidra-names-scripts check-gate-run check-gpu-vram-cap check-disc-picks check-xvfb-own check-rpcs3-drive-env check-ppsspp-start check-android-stack-script check-handover check-link-data check-push-data check-pipefail-grep check-strings check-licences check-just-args check-status check-weapon-lineage check-test-groups check-temp-use check-schemas (check-guests "--strict")
 
 # The guest SDK's rustdoc is the website's API reference (`just sdk-json`), so a broken
 # or private intra-doc link in `oag-ext` or `oag-ext-abi` fails here. `oag-ext/test`
@@ -127,6 +127,10 @@ check-link-data:
 # nothing under data/encrypted/ is.
 check-push-data:
     bash scripts/push-game-data.sh --self-check
+
+# No early-exit grep at the end of a pipe under `pipefail`: the producer dies of SIGPIPE.
+check-pipefail-grep:
+    bash scripts/check-pipefail-grep.sh
 
 # HANDOVER.md must stay under 256 KiB - the Read tool's own ceiling, not a style preference
 check-handover:
@@ -259,8 +263,16 @@ check-ghidra-names-scripts:
 check-gate-run:
     bash scripts/check-gate-run.sh
 
-# The VRAM probe that sizes the `gpu-vram` group: every unreadable card keeps the
-# committed cap. Made-up sysfs trees and a stand-in `nvidia-smi`, no GPU, no build.
+# The disc tests that match the branch best, about 3 minutes; `--run` runs them
+test-data-picks *args:
+    python3 scripts/disc_picks.py {{args}}
+
+check-disc-picks:
+    python3 scripts/disc_picks.py selftest
+
+# The VRAM probe that sizes the `gpu-vram` group from the free graphics memory:
+# unreadable cards keep the committed cap (`docs/architecture/gate-wall-time.md`,
+# "The cap follows the free memory").
 check-gpu-vram-cap:
     python3 scripts/gpu_vram_cap.py selftest
 
@@ -301,14 +313,14 @@ check-android-stack-script:
 # `check-status` is left out: a member never commits `status.md`, so a stale table is
 # the lead's to regenerate, and the full `just` checks it.
 [parallel]
-gate-affected: fmt-check lint check-ballisticng check-extensions check-web test-affected check-sdk-docs check-docs check-deps check-unused-deps check-determinism check-size check-too-many-args check-material-encoding check-comment-history check-title-branching check-title-reach check-wgpu-reach check-frame-thread-reads check-names check-captures check-hd-clock-grab check-pair-provenance check-test-data-script check-release-tag check-ghidra-names-scripts check-gate-run check-gpu-vram-cap check-xvfb-own check-rpcs3-drive-env check-ppsspp-start check-android-stack-script check-handover check-link-data check-push-data check-strings check-licences check-just-args check-weapon-lineage check-test-groups check-temp-use check-schemas (check-guests "--strict")
+gate-affected: fmt-check lint check-ballisticng check-extensions check-web test-affected check-sdk-docs check-docs check-deps check-unused-deps check-determinism check-size check-too-many-args check-material-encoding check-comment-history check-title-branching check-title-reach check-wgpu-reach check-frame-thread-reads check-names check-captures check-hd-clock-grab check-pair-provenance check-test-data-script check-release-tag check-ghidra-names-scripts check-gate-run check-gpu-vram-cap check-disc-picks check-xvfb-own check-rpcs3-drive-env check-ppsspp-start check-android-stack-script check-handover check-link-data check-push-data check-pipefail-grep check-strings check-licences check-just-args check-weapon-lineage check-test-groups check-temp-use check-schemas (check-guests "--strict")
 
 # The checks of `gate-affected` and `check` that compile nothing: `scripts/gate-run.sh`
 # runs them before it queues for the gate lock and ends there if one fails. They run again
 # under the lock, on the tree as it is then. `check-gate-run` holds this list to a subset
 # of both gates.
 [parallel]
-gate-early: fmt-check check-docs check-deps check-unused-deps check-determinism check-size check-too-many-args check-material-encoding check-comment-history check-title-branching check-title-reach check-wgpu-reach check-frame-thread-reads check-names check-captures check-hd-clock-grab check-pair-provenance check-test-data-script check-release-tag check-ghidra-names-scripts check-gate-run check-gpu-vram-cap check-xvfb-own check-rpcs3-drive-env check-ppsspp-start check-android-stack-script check-handover check-link-data check-push-data check-strings check-licences check-just-args check-weapon-lineage check-test-groups check-temp-use
+gate-early: fmt-check check-docs check-deps check-unused-deps check-determinism check-size check-too-many-args check-material-encoding check-comment-history check-title-branching check-title-reach check-wgpu-reach check-frame-thread-reads check-names check-captures check-hd-clock-grab check-pair-provenance check-test-data-script check-release-tag check-ghidra-names-scripts check-gate-run check-gpu-vram-cap check-disc-picks check-xvfb-own check-rpcs3-drive-env check-ppsspp-start check-android-stack-script check-handover check-link-data check-push-data check-pipefail-grep check-strings check-licences check-just-args check-weapon-lineage check-test-groups check-temp-use
 
 # `just test`, narrowed to what `scripts/affected.py` selects. A selection is
 # nextest arguments, one per line; `--no-tests=pass` because a narrowed
@@ -704,7 +716,7 @@ play *ARGS: rebuild-guests
             # directories under `$src` - `omega-eu` and `omega-eu-patch`. The
             # base alone opens too, as an older build
             # (docs/formats/omega-status.md, "The base package alone").
-            if ! find "$src" -maxdepth 3 \( -path '*/uroot/data09.psarc' -o -path '*/uroot/data00.psarc' \) 2>/dev/null | grep -q .; then
+            if ! find "$src" -maxdepth 3 \( -path '*/uroot/data09.psarc' -o -path '*/uroot/data00.psarc' \) 2>/dev/null | grep . >/dev/null; then
                 echo "$src has no */uroot/data00.psarc or */uroot/data09.psarc." >&2
                 if [ -f "data/images/omega-ps4-eu.pkg" ] || [ -f "data/images/omega-ps4-eu-patch.pkg" ]; then
                     echo "The package(s) are there but not extracted. Decrypt and" >&2

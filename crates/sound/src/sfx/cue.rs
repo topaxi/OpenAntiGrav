@@ -225,6 +225,7 @@ impl CueTables for Cue {
             | Self::WeaponPadDefensive => BankName::Weapons,
             Self::ShipDestroy
             | Self::ShipExplosionSmall
+            | Self::ShipExplosionSmallPlayer
             | Self::FlapLeft
             | Self::FlapRight
             | Self::SpeedupPadTeam
@@ -265,7 +266,8 @@ impl CueTables for Cue {
             | Self::MedalBronze
             | Self::SpeedLapGold
             | Self::SpeedLapSilver
-            | Self::SpeedLapBronze => BankName::SpeechResults,
+            | Self::SpeedLapBronze
+            | Self::ShipDestroyedLine => BankName::SpeechResults,
         }
     }
 
@@ -343,6 +345,8 @@ impl CueTables for Cue {
             Self::ShipExplosionPlayer => "EXPLBIG_PC",
             Self::ShipExplosion => "EXPLBIG",
             Self::ShipExplosionSmall => "EXPLSMALL",
+            Self::ShipExplosionSmallPlayer => "EXPLSMALL_PC",
+            Self::ShipDestroyedLine => "SHIP_DEST",
             Self::ShipDestroyed | Self::ShipDestroyedStop => "~SHIP_DESTROYED",
             Self::ShipDestroy => "shipdestroy",
             Self::ShipOnFire | Self::ShipOnFireStop => "~SHIP_ONFIRE",
@@ -543,6 +547,8 @@ impl CueTables for Cue {
             Self::EmpReady | Self::EmpFull => Placement::Unplaced,
             // `Sound_PlayBankCue` at `0x400` with no emitter (`zone-destroy.md`, row Z5).
             Self::ShipDestroy => Placement::Unplaced,
+            // Posted to the manager's speech slot with no emitter (`FUN_088407b0`).
+            Self::ShipDestroyedLine => Placement::Unplaced,
             // `SoundEmitter_PlayCue` on the ship's emitter `ship+0x5ee0`.
             Self::WeaponPickup => Placement::Craft,
             // The emitter `Ship_PlayDestroyExplosion` makes rides the body matrix; `~SHIP_ONFIRE`
@@ -550,6 +556,7 @@ impl CueTables for Cue {
             Self::ShipExplosionPlayer
             | Self::ShipExplosion
             | Self::ShipExplosionSmall
+            | Self::ShipExplosionSmallPlayer
             | Self::ShipDestroyed
             | Self::ShipDestroyedStop
             | Self::ShipOnFire

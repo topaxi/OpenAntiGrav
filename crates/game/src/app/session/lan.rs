@@ -37,7 +37,7 @@ use crate::app::overlay::{Prompt, Purpose};
 
 use crate::app::screen_stage::Screen as StackScreen;
 
-use super::Session;
+use super::{Session, family};
 
 mod share;
 
@@ -120,6 +120,7 @@ impl LanFacts {
             platform: &self.platform,
             content: self.content,
             installed: &self.race.installed,
+            family: self.held.family(),
         }
     }
 }
@@ -166,6 +167,7 @@ impl Session {
             step: Step::Settings,
         });
         self.resupply_race_modes();
+        self.resupply_teams();
     }
 
     /// Whether the RACE page is HOST GAME's settings step, whose launch opens the lobby
@@ -205,6 +207,7 @@ impl Session {
         {
             self.lan = None;
             self.resupply_race_modes();
+            self.resupply_teams();
         }
     }
 
@@ -307,8 +310,10 @@ impl Session {
             port: oag_net::lan::DEFAULT_PORT,
             discovery_port: oag_net::discovery::PORT,
             absent_ships: shell.absent_ships.clone(),
+            half: shell.half,
             share: Some(shelf),
         };
+        let shared = config.shared().is_some();
         let (hosted, own_link) = match Hosted::spawn(config) {
             Ok(started) => started,
             Err(e) => {
@@ -323,10 +328,11 @@ impl Session {
             oag_net::wt::hex(&hosted.hash()),
             if hosted.announcing() { "on" } else { "off" }
         );
+        let (team, livery) = self.lan_craft(shared);
         let own = Pending::new(
             Box::new(own_link),
             &name,
-            self.lan_pick(),
+            self.lan_pick(&team, &livery),
             "",
             self.net_bot,
             "this machine",
@@ -343,8 +349,7 @@ impl Session {
         let Some(shell) = self.shell.as_ref() else {
             return;
         };
-        let labels = Labels::read_lan_lobby(&shell.strings);
-        self.show_lan_screen(Join::new(labels, oag_gameplay::MAX_PLAYERS));
+        self.show_lan_screen(family::host_screen(shell.half, shared, &shell.strings));
     }
 
     /// JOIN GAME: Ship Select first (the pick goes in the hello), then the host list.
@@ -355,14 +360,6 @@ impl Session {
         if !self.open_ship_picker() {
             // A title with no Ship Select: the settings' team stands.
             self.launch_from_settings();
-        }
-    }
-
-    /// The ship and skin this machine's hello asks for.
-    pub(super) fn lan_pick(&self) -> oag_net::wire::Pick<'_> {
-        oag_net::wire::Pick {
-            team: &self.lan_team,
-            livery: &self.lan_livery,
         }
     }
 
@@ -625,24 +622,21 @@ impl Session {
             crate::lan_list::unrunnable(&facts.here(), &host.advert, strings)
         });
         // The joiner's own pick is judged here, where it is known.
-        let lack = self.lan_facts.as_ref().and_then(|facts| {
-            crate::lan_list::lack_of(&facts.here(), &host.advert, &self.lan_team)
-        });
+        let (team, _) = self.lan_craft(family::open_to_family(&host.advert));
+        let lack = self
+            .lan_facts
+            .as_ref()
+            .and_then(|facts| crate::lan_list::lack_of(&facts.here(), &host.advert, &team));
         if unrunnable.is_some()
             || lack.is_some()
             || (state != oag_net::discovery::Compat::Joinable && !fetchable)
         {
             // The row is unselectable already; this is the same answer for a stale list.
-            let lacked = self
-                .lan_facts
-                .as_ref()
-                .map_or_else(Default::default, |facts| {
-                    lacking(&host.advert.mods, &facts.race.installed)
-                });
             let hint = unrunnable
                 .or_else(|| {
                     let strings = &self.shell.as_ref()?.strings;
-                    crate::lan_list::reason(state, &lacked, strings)
+                    let facts = self.lan_facts.as_ref()?;
+                    crate::lan_list::reason_here(&facts.here(), &host.advert, state, strings)
                         .or_else(|| lack.map(|lack| lack.line(strings)))
                 })
                 .unwrap_or_default();
@@ -685,7 +679,10 @@ impl Session {
                     first.push_str(&format!(" ({you})"));
                 }
                 match own.poll() {
-                    Ok(Some(net)) => {
+                    Ok(Some(mut net)) => {
+                        if let Some(facts) = &self.lan_facts {
+                            net.find_circuit(&facts.held);
+                        }
                         // The host's welcome has come: START was pressed and the race loaded.
                         self.net = Some(Box::new(net));
                         self.lan = Some(Lan {
@@ -813,7 +810,7 @@ impl Session {
                 mut pending,
                 to,
             } => match pending.poll() {
-                Ok(Some(net)) => {
+                Ok(Some(mut net)) => {
                     let mine = self.shell.as_ref().map_or("", |shell| shell.title.name);
                     if let Err(e) = oag_net::race::check_title(net.params(), mine) {
                         self.back_to_browse(browser, &format!("{e:#}"));
@@ -822,9 +819,14 @@ impl Session {
                     // What another joiner picked is only known now.
                     let lack = self.lan_facts.as_ref().and_then(|facts| {
                         let params = net.params();
-                        facts
-                            .held
-                            .lacks_race(&params.track, params.teams.iter().map(String::as_str))
+                        let ships = params.teams.iter().map(String::as_str);
+                        if params.family.is_empty() {
+                            facts.held.lacks_race(&params.track, ships)
+                        } else {
+                            facts
+                                .held
+                                .lacks_family_race((&params.family, &params.track), ships)
+                        }
                     });
                     if let (Some(lack), Some(shell)) = (lack, self.shell.as_ref()) {
                         let why = lack.line(&shell.strings);
@@ -835,6 +837,9 @@ impl Session {
                     if let Some(why) = self.lan_missing_mods(net.params(), pending.received()) {
                         self.back_to_browse(browser, &why);
                         return;
+                    }
+                    if let Some(facts) = &self.lan_facts {
+                        net.find_circuit(&facts.held);
                     }
                     self.net = Some(Box::new(net));
                     self.lan = Some(Lan {
@@ -860,7 +865,11 @@ impl Session {
                     )),
                 ),
                 Err(e) => {
-                    self.back_to_browse(browser, &format!("{e:#}"));
+                    let why = self.shell.as_ref().map_or_else(
+                        || format!("{e:#}"),
+                        |shell| crate::lan_list::failure_line(&e, &shell.strings),
+                    );
+                    self.back_to_browse(browser, &why);
                     return;
                 }
             },
@@ -942,6 +951,8 @@ pub(super) fn lan_params(
     let picks = oag_net::race::eliminator_picks(options);
     oag_net::wire::RaceParams {
         title: title.to_string(),
+        // A LAN host names the family at START, when somebody brought another title of it.
+        family: String::new(),
         track: options.track.clone().unwrap_or_default(),
         team: options.team.clone().unwrap_or_default(),
         teams: Vec::new(),
@@ -1127,6 +1138,7 @@ mod tests {
                 .expect("bound")
                 .port();
             let (hosted, own_link) = Hosted::spawn(Config {
+                half: None,
                 source: source.clone(),
                 mount: Some(oag_raceplay::race_mods::mounting::Mount {
                     layering: mods
@@ -1147,6 +1159,8 @@ mod tests {
             })
             .expect("hosts");
             let pick = |livery| oag_net::wire::Pick {
+                family: "",
+                title: "",
                 team: "assegai",
                 livery,
             };

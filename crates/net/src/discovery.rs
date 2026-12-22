@@ -71,6 +71,11 @@ pub struct Advert {
     /// The ship the host flies, empty for the default: the same, for a variant a joiner does
     /// not ship.
     pub ship: String,
+    /// The family whose other titles this race would take in, empty for a race that seats the
+    /// host's title alone (`oag_title::cross_play`).
+    pub family: String,
+    /// The family's name for the circuit, empty with [`Self::family`].
+    pub shared_circuit: String,
 }
 
 /// The longest entry name or ship id an advert carries.
@@ -102,7 +107,12 @@ impl Advert {
         put_str(&mut out, &self.track);
         crate::race_mods::put(&mut out, &self.mods);
         // After the mods, so a build that reads no further still reads the rest.
-        for text in [&self.circuit, &self.ship] {
+        for text in [
+            &self.circuit,
+            &self.ship,
+            &self.family,
+            &self.shared_circuit,
+        ] {
             let len = text.len().min(ENTRY_MAX);
             out.push(u8::try_from(len).unwrap_or(0));
             out.extend_from_slice(&text.as_bytes()[..len]);
@@ -148,6 +158,10 @@ impl Advert {
             Some(circuit) => (circuit, entry()?),
             None => (String::new(), String::new()),
         };
+        let (family, shared_circuit) = match entry() {
+            Some(family) => (family, entry()?),
+            None => (String::new(), String::new()),
+        };
         Some(Self {
             protocol,
             port,
@@ -164,6 +178,8 @@ impl Advert {
             people,
             circuit,
             ship,
+            family,
+            shared_circuit,
         })
     }
 }
@@ -183,6 +199,9 @@ pub struct Local<'a> {
     pub content: u64,
     /// Every race mod installed, on or off.
     pub installed: &'a [Installed],
+    /// The family whose titles it races with, from what it has mounted, empty for none
+    /// (`oag_title::cross_play::Half`).
+    pub family: &'a str,
 }
 
 /// Whether this machine can join a host, worked out before connecting.
@@ -218,7 +237,8 @@ pub fn mountable(content: u64, mods: &[RaceMod], installed: &[Installed]) -> boo
 /// lobby's rooms (`crate::online::rooms`) both ask it.
 #[must_use]
 pub fn differs(local: &Local<'_>, host: &Local<'_>) -> Option<Compat> {
-    if host.title != local.title || host.platform != local.platform {
+    let other = host.title != local.title || host.platform != local.platform;
+    if other && !related(local, host) {
         Some(Compat::OtherTitle)
     } else if host.protocol != local.protocol || host.build != local.build {
         Some(Compat::OtherVersion)
@@ -227,6 +247,11 @@ pub fn differs(local: &Local<'_>, host: &Local<'_>) -> Option<Compat> {
     } else {
         None
     }
+}
+
+/// Whether the two titles race each other: both say they can, of one family.
+fn related(local: &Local<'_>, host: &Local<'_>) -> bool {
+    !local.family.is_empty() && local.family == host.family
 }
 
 /// The decision, most fundamental difference first: title, then version, then content, then
@@ -242,6 +267,7 @@ pub fn compat(local: &Local<'_>, host: &Advert) -> Compat {
         platform: &host.platform,
         content: host.content,
         installed: &[],
+        family: &host.family,
     };
     let seats = if host.people >= host.max {
         Compat::Full
@@ -419,6 +445,8 @@ mod tests {
 
     fn advert() -> Advert {
         Advert {
+            family: String::new(),
+            shared_circuit: String::new(),
             protocol: 1,
             port: 5555,
             hash: [7; 32],
@@ -439,6 +467,7 @@ mod tests {
 
     fn local() -> Local<'static> {
         Local {
+            family: "",
             protocol: 1,
             build: "0.1 (abc)",
             title: "pulse",
@@ -590,5 +619,39 @@ mod tests {
             SocketAddr::new(Ipv4Addr::LOCALHOST.into(), 5555)
         );
         assert_eq!(found.advert, advert());
+    }
+
+    /// Two titles of one family meet, each on its own console; one that lacks the family's
+    /// content, or a host whose race the family does not share, is another title still.
+    #[test]
+    fn titles_of_one_family_are_joinable_and_no_others() {
+        let host = Advert {
+            title: "A".into(),
+            platform: "PS3".into(),
+            family: "f".into(),
+            ..advert()
+        };
+        let said = |family, host: &Advert| {
+            let local = Local {
+                protocol: host.protocol,
+                build: &host.build,
+                title: "B",
+                platform: "Vita",
+                content: host.content,
+                installed: &[],
+                family,
+            };
+            compat(&local, host)
+        };
+        assert_eq!(said("f", &host), Compat::Joinable);
+        assert_eq!(said("", &host), Compat::OtherTitle);
+        assert_eq!(said("g", &host), Compat::OtherTitle);
+        let alone = Advert {
+            family: String::new(),
+            ..host.clone()
+        };
+        assert_eq!(said("f", &alone), Compat::OtherTitle);
+        assert_eq!(said("", &alone), Compat::OtherTitle);
+        assert_eq!(Advert::decode(&host.encode()), Some(host));
     }
 }

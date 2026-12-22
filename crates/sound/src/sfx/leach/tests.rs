@@ -125,6 +125,7 @@ impl Race {
             mod_craft: craft,
             slot_teams: [None; oag_gameplay::MAX_SHIPS],
             player_slot: 0,
+            local_seats: Default::default(),
             throttle: 0.0,
             thrusts: Default::default(),
             leans: Default::default(),

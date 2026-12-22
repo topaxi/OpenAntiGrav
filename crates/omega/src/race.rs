@@ -115,6 +115,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     hover_rig: None,
     zone_hover_rig: None,
     later_collider_wins_tie: oag_title::pre_race::Sourced::inherited(true, "Wipeout HD"),
+    exact_record_scale: false,
     // Unread: whether this title's Zone reads a Zone file, and which (`hover-four-point.md`).
     zone_handling: None,
     craft_laws: Some(&CRAFT_LAWS),
@@ -428,6 +429,8 @@ pub const ERA_2048_ROSTER: oag_title::GuestRoster = oag_title::GuestRoster {
     // picture only, no memory read (`docs/gameplay/2048-grid-field.md`).
     grid_split: Some(oag_title::GridSplit {
         numbered_craft: &["1", "2", "3"],
+        prototype_craft: None,
+        prototypes_not_drawn: &[],
         origin: oag_title::Origin::InheritedFrom("Wipeout 2048"),
     }),
     origin: oag_title::Origin::Measured,

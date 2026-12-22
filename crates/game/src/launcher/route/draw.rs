@@ -170,11 +170,11 @@ pub(super) fn layout(view: &View) -> Layout {
     let levels = levels(view);
     let cards = settled(view, view.focus)
         .into_iter()
-        .zip(&view.cards)
-        .map(|([x, _, w, _], card)| CardHit {
+        .map(|[x, _, w, _]| CardHit {
             // The whole column: up and down go by these, and every stop is on the one line.
             rect: [x, levels.sky, w, levels.ground + TRACK - levels.sky],
-            cycle: (card.variants > 1).then(|| [x, levels.labels + 7.0, w.min(60.0), 12.0]),
+            // Images are stepped through by the footer's entry (`cards::card_hints`).
+            cycle: None,
         })
         .collect();
     let add = view.add.as_deref().map_or(0.0, |a| text_width(a, SMALL)) + 20.0;
@@ -517,7 +517,6 @@ fn short(title: &str) -> &str {
 
 fn label(ink: &mut Ink, card: &CardView, [x, _, w, _]: Rect, levels: &Levels, focused: bool) {
     let y = levels.labels;
-    let mut second = x;
     if focused {
         let mut line = card.image.clone();
         if card.platform_known {
@@ -571,22 +570,8 @@ fn label(ink: &mut Ink, card: &CardView, [x, _, w, _]: Rect, levels: &Levels, fo
             ink.small([x, y], Align::Left, INK, name, room);
         }
     }
-    let y = y + 11.0;
-    if card.variants > 1 {
-        // A segment an image, the shown one filled in.
-        for i in 0..card.variants.min(5) {
-            let color = if i == card.variant { INK } else { FAINT };
-            if i == 0 {
-                ink.tag([second, y + 1.0, 8.0, 4.5], 2.0, color);
-            } else {
-                ink.fill([second, y + 1.0, 8.0, 4.5], color);
-            }
-            second += 9.0;
-        }
-        second += 2.0;
-    }
     if card.platform_badge && !focused {
-        ink.small([second, y], Align::Left, INK, &card.platform, w);
+        ink.small([x, y + 11.0], Align::Left, INK, &card.platform, w);
     }
 }
 

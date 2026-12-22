@@ -1,7 +1,8 @@
-//! Pure's destroyed craft (`docs/ghidra/functions/psp-pure-usa/ship-destroy.md`): `EXPLSMALL`
-//! at state 5 and `EXPLBIG` at state 6 for every craft, the gaseous flash on both edges, and
-//! the wreck gone from the big blast on (Pulse's too).
+//! The PSP titles' destroyed craft: `EXPLSMALL` at state 5 and `EXPLBIG` at state 6
+//! (`docs/ghidra/functions/psp-pure-usa/ship-destroy.md`), Pulse's local player with its own `_PC`
+//! names, the gaseous flash on both of Pure's edges, and the wreck gone from the big blast on.
 
+use super::zone_end::zone_race;
 use super::*;
 use oag_gameplay::cue::Cue;
 use oag_physics::CraftState;
@@ -83,13 +84,73 @@ fn explbig_sounds_in_a_world_that_stands_still() {
     assert!(heard.contains(&Cue::ShipExplosion), "{heard:?}");
 }
 
-/// Pulse voices neither: its table is not Pure's.
+/// Pulse voices both blasts on a rival, and the local player's own two `_PC` names
+/// (`psp-pulse-usa/emitter-range.md`, "The destroyed craft's cues"). No `SHIP_DEST` outside Zone.
 #[test]
-fn pulse_voices_neither_blast() {
-    let mut race = race(DestroyedCraft::PULSE);
-    step(&mut race, OPPONENT, CraftState::Destroyed, 0.5);
-    assert_eq!(step(&mut race, OPPONENT, CraftState::Eliminated, 1.5), []);
-    assert_eq!(step(&mut race, OPPONENT, CraftState::Eliminated, 0.0), []);
+fn pulse_voices_a_rivals_blasts_and_the_players_own() {
+    for (slot, small, big) in [
+        (OPPONENT, Cue::ShipExplosionSmall, Cue::ShipExplosion),
+        (
+            PLAYER,
+            Cue::ShipExplosionSmallPlayer,
+            Cue::ShipExplosionPlayer,
+        ),
+    ] {
+        let mut race = race(DestroyedCraft::PULSE);
+        assert_eq!(step(&mut race, slot, CraftState::Destroyed, 0.5), []);
+        assert_eq!(
+            step(&mut race, slot, CraftState::Eliminated, 1.5),
+            [small],
+            "state 5"
+        );
+        let mut heard = Vec::new();
+        for _ in 0..100 {
+            heard.extend(step(&mut race, slot, CraftState::Eliminated, 1.0));
+        }
+        assert_eq!(
+            heard,
+            [big],
+            "the big blast, once, with no SHIP_DEST outside Zone"
+        );
+    }
+}
+
+/// A Zone craft's big blast comes with `SHIP_DEST` for the player, on Pulse and not on Pure.
+#[test]
+fn pulse_zone_says_ship_dest_with_the_big_blast() {
+    for (title, says) in [(DestroyedCraft::PULSE, true), (DestroyedCraft::PURE, false)] {
+        let mut race = zone_race(title);
+        step(&mut race, PLAYER, CraftState::Destroyed, 0.5);
+        step(&mut race, PLAYER, CraftState::Eliminated, 1.5);
+        let mut heard = Vec::new();
+        for _ in 0..100 {
+            heard.extend(step(&mut race, PLAYER, CraftState::Eliminated, 1.0));
+        }
+        assert_eq!(heard.contains(&Cue::ShipDestroyedLine), says, "{heard:?}");
+    }
+}
+
+/// A Pulse Zone craft ends with the world standing still under the results: the player's big
+/// blast and `SHIP_DEST` are still raised.
+#[test]
+fn pulse_zone_blast_and_ship_dest_sound_in_a_world_that_stands_still() {
+    let mut race = zone_race(DestroyedCraft::PULSE);
+    step(&mut race, PLAYER, CraftState::Destroyed, 0.5);
+    step(&mut race, PLAYER, CraftState::Eliminated, 1.5);
+    let mut heard = Vec::new();
+    for _ in 0..100 {
+        race.tick_cosmetics();
+        heard.extend(
+            race.core
+                .sim
+                .drain_cues()
+                .into_iter()
+                .map(|event| event.cue),
+        );
+    }
+    for cue in [Cue::ShipExplosionPlayer, Cue::ShipDestroyedLine] {
+        assert!(heard.contains(&cue), "{cue:?}: {heard:?}");
+    }
 }
 
 /// The wreck is drawn through state 5 and gone once the big blast fires, on Pulse and Pure; HD's

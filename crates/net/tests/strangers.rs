@@ -658,6 +658,8 @@ fn a_seats_reliable_messages_are_read_a_few_a_pass() {
     let mut host = race_host();
     let mut mine = joins_from(&mut host, "192.0.2.1");
     mine.send_control(&Control::Hello {
+        family: String::new(),
+        title: String::new(),
         livery: String::new(),
         protocol: PROTOCOL,
         name: "eve".into(),

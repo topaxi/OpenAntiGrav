@@ -79,7 +79,7 @@ read live, see [ship-wreck-model.md](ship-wreck-model.md)); then `WO_SHIP_EXPLOS
 at the placement below, and `Camera_ArmShake` for the player on both (`(0.3, 0.4,
 camera, 3)` at state 5 and `(0.8, 0.6, camera, 1)` at state 6, both played where the
 race ends on the state 5 edge too, since 2026-10-02 the finished race steps its cosmetics, `Race::tick_cosmetics`), and **the `Bomb_Shockwave.vex` ring below, built 2026-10-01**
-([ship-shockwave.md](ship-shockwave.md)). **Not built:** the two sounds.
+([ship-shockwave.md](ship-shockwave.md)). The two sounds: [emitter-range.md](emitter-range.md), "The destroyed craft's cues".
 
 ### `Ship_SpawnExplosionBig`'s placement, read and measured 2026-10-01
 

@@ -1,18 +1,70 @@
-//! 2048's and HD/Fury's one-shots are levelled every tick from where their emitter is, in the
-//! range `GlobalAudioConfig.xml` authors, and end for good when it leaves that range
+//! One-shots are levelled every tick from where their emitter is, in the range the title's call
+//! sites give it, and end for good when it leaves that range: 2048 and HD/Fury read theirs from
+//! `GlobalAudioConfig.xml`, Pulse and Pure write one radius per site
 //! (`docs/ghidra/functions/vita-2048-eu-v104/emitter-range.md`,
-//! `docs/ghidra/functions/ps3-hdfury-eu/emitter-range.md`).
+//! `docs/ghidra/functions/ps3-hdfury-eu/emitter-range.md`,
+//! `docs/ghidra/functions/psp-pulse-usa/emitter-range.md`,
+//! `docs/ghidra/functions/psp-pure-usa/emitter-range.md`).
 //!
-//! **`#[ignore]`d and never run in CI**: it needs the extracted Vita package or the HD image.
+//! **`#[ignore]`d and never run in CI**: it needs the extracted Vita package or a disc image.
 
 use oag_core::math::Vec3;
 use oag_gameplay::cue::{ContactCue, ContactSurface, Cue, CueEvent};
 use oag_sound::sfx::{Banks, RaceFrame};
 use oag_tables::weapons::Weapon;
+use oag_title::{EmitterRanges, RangeSource};
 use oag_weapons::projectile::{Projectile, Projectiles};
 
 const SOURCE: &str = "data/extracted/vita/PCSF00007";
 const HD: &str = "hdfury-ps3-eu-dec.iso";
+const PULSE: &str = "pulse-psp-eu.chd";
+const PURE: &str = "pure-psp-eu.chd";
+
+/// The entry a title's ranges are authored in.
+fn file(table: &EmitterRanges) -> &'static str {
+    match table.source {
+        RangeSource::File(name) => name,
+        RangeSource::Executable { .. } => panic!("this title ships one"),
+    }
+}
+
+/// A PSP title's race banks, with its emitter ranges or without them.
+fn psp_sounds(image: &str, ranged: bool) -> Option<Banks> {
+    let path = oag_testdata::image(image)?;
+    let opened =
+        oag_source::title::open_source(&path.display().to_string(), Vec::new(), Vec::new())
+            .expect("opening the source");
+    let banks = opened.title.race.sounds;
+    let tick = opened
+        .title
+        .race
+        .zone_announcer
+        .map_or(oag_title::SequenceTick::Unknown, |zone| zone.tick);
+    let mut archives = opened.archives;
+    let mut sounds = Banks::load(&mut archives, banks, false, tick);
+    if opened.title.destroyed.value.sound.has_blasts() {
+        sounds.load_named(
+            &mut archives,
+            banks.ship,
+            tick,
+            &[
+                (Cue::ShipExplosionSmall, "EXPLSMALL"),
+                (Cue::ShipExplosion, "EXPLBIG"),
+                (Cue::ShipExplosionSmallPlayer, "EXPLSMALL_PC"),
+                (Cue::ShipExplosionPlayer, "EXPLBIG_PC"),
+            ],
+        );
+    }
+    if ranged {
+        let table = banks.emitter_ranges.expect("an emitter table");
+        assert!(
+            matches!(table.source, RangeSource::Executable { .. }),
+            "the title ships no range file"
+        );
+        sounds.set_emitter_ranges(table, "");
+    }
+    Some(sounds)
+}
 
 /// HD's race banks, with the title's emitter ranges or without them.
 fn hd_sounds(ranged: bool) -> Option<Banks> {
@@ -26,7 +78,7 @@ fn hd_sounds(ranged: bool) -> Option<Banks> {
     sounds.load_detonator(&mut archives, banks, oag_title::SequenceTick::Ps3);
     if ranged {
         let table = banks.emitter_ranges.expect("HD's emitter table");
-        let text = archives.read_name(table.config).expect("the config reads");
+        let text = archives.read_name(file(table)).expect("the config reads");
         sounds.set_emitter_ranges(table, &String::from_utf8_lossy(&text));
     }
     Some(sounds)
@@ -42,7 +94,7 @@ fn sounds(ranged: bool) -> Option<Banks> {
     sounds.load_hashed_cues(&mut archives, banks.hashed_cues.expect("a table"));
     if ranged {
         let table = banks.emitter_ranges.expect("a table");
-        let text = archives.read_name(table.config).expect("the config reads");
+        let text = archives.read_name(file(table)).expect("the config reads");
         sounds.set_emitter_ranges(table, &String::from_utf8_lossy(&text));
     }
     Some(sounds)
@@ -109,7 +161,7 @@ fn the_ranges_are_the_patched_copys() {
         return;
     };
     let mut archives = oag_2048::open(&source.display().to_string()).expect("open");
-    let config = oag_2048::race::SOUND_BANKS.emitter_ranges.unwrap().config;
+    let config = file(oag_2048::race::SOUND_BANKS.emitter_ranges.unwrap());
     let text = archives.read_name(config).expect("the config reads");
     let radii = oag_tables::audio_config::emitter_radii(&String::from_utf8_lossy(&text));
     assert_eq!(radii.len(), 34);
@@ -123,6 +175,7 @@ fn the_ranges_are_the_patched_copys() {
 }
 
 /// One scene of sound: what slot 1's craft does and, with one, its rocket.
+#[derive(Clone, Copy)]
 struct Scene {
     cue: Cue,
     /// The craft that raises it; slot 0 is the player's.
@@ -157,7 +210,14 @@ fn mix(sounds: &Banks, scene: &Scene, name: &str) -> (Vec<f32>, usize) {
 
 /// [`mix`], with `crowd` six more craft standing where the player's does.
 fn mix_with(sounds: &Banks, scene: &Scene, name: &str, crowd: bool) -> (Vec<f32>, usize) {
-    mix_posting(sounds, scene, name, crowd, &mut |_, _| None)
+    mix_posting(
+        sounds,
+        scene,
+        name,
+        crowd,
+        Default::default(),
+        &mut |_, _| None,
+    )
 }
 
 /// [`mix_with`], where `post` adds cues to the scene's own at each tick and sees the audio.
@@ -166,6 +226,7 @@ fn mix_posting(
     scene: &Scene,
     name: &str,
     crowd: bool,
+    local_seats: [bool; oag_gameplay::MAX_SHIPS],
     post: &mut dyn FnMut(usize, &oag_sound::Audio) -> Option<CueEvent>,
 ) -> (Vec<f32>, usize) {
     const TICKS: usize = 5 * 60;
@@ -231,6 +292,7 @@ fn mix_posting(
             mod_craft: craft,
             slot_teams: Default::default(),
             player_slot: 0,
+            local_seats,
             throttle: 0.0,
             thrusts: Default::default(),
             leans: Default::default(),
@@ -720,7 +782,55 @@ fn an_hd_rivals_speed_pad_never_cuts_the_players() {
         };
         let mut heard = 0;
         // The scene's own post is the player's, at tick 0.
-        mix_posting(&sounds, &scene, "hd-pads", true, &mut |tick, audio| {
+        mix_posting(
+            &sounds,
+            &scene,
+            "hd-pads",
+            true,
+            Default::default(),
+            &mut |tick, audio| {
+                if tick == 2 * slots.len() + 2 {
+                    heard = audio.output().with_mixer(|mixer| mixer.active_voices());
+                }
+                (tick % 2 == 0)
+                    .then(|| slots.get((tick / 2).wrapping_sub(1)))
+                    .flatten()
+                    .map(|&slot| CueEvent::new(Cue::SpeedupPad, slot))
+            },
+        );
+        heard
+    };
+    let players = voices(&[]);
+    let one = voices(&[1]) - players;
+    assert!(players > 0 && one > 0, "{players} and {one}");
+    assert_eq!(voices(&[1, 2, 3, 4, 5]), players + 3 * one);
+}
+
+/// Voices sounding once the player's pad and then each of `slots`' have been raised, two ticks
+/// apart, with `local_seats` flown at this machine.
+fn pad_voices(
+    sounds: &Banks,
+    slots: &[usize],
+    local_seats: [bool; oag_gameplay::MAX_SHIPS],
+) -> usize {
+    let scene = Scene {
+        cue: Cue::SpeedupPad,
+        slot: 0,
+        player: 0.0,
+        side: 0.0,
+        cockpit: false,
+        craft: |_| 20.0,
+        rocket: None,
+    };
+    let mut heard = 0;
+    // The scene's own post is the player's, at tick 0.
+    mix_posting(
+        sounds,
+        &scene,
+        "pads",
+        true,
+        local_seats,
+        &mut |tick, audio| {
             if tick == 2 * slots.len() + 2 {
                 heard = audio.output().with_mixer(|mixer| mixer.active_voices());
             }
@@ -728,11 +838,296 @@ fn an_hd_rivals_speed_pad_never_cuts_the_players() {
                 .then(|| slots.get((tick / 2).wrapping_sub(1)))
                 .flatten()
                 .map(|&slot| CueEvent::new(Cue::SpeedupPad, slot))
-        });
-        heard
+        },
+    );
+    heard
+}
+
+/// Rivals share the three copies; a second person at this machine takes none of them.
+fn a_second_seats_pad_is_never_counted_or_cut(load: impl Fn() -> Option<Banks>) {
+    let Some(sounds) = load() else {
+        return;
     };
-    let players = voices(&[]);
-    let one = voices(&[1]) - players;
+    let alone = [false; oag_gameplay::MAX_SHIPS];
+    let mut split = alone;
+    split[1] = true;
+    let players = pad_voices(&sounds, &[], alone);
+    let one = pad_voices(&load().unwrap(), &[2], alone) - players;
     assert!(players > 0 && one > 0, "{players} and {one}");
-    assert_eq!(voices(&[1, 2, 3, 4, 5]), players + 3 * one);
+    let rivals = pad_voices(&load().unwrap(), &[2, 3, 4, 5], alone);
+    assert_eq!(rivals, players + 3 * one, "three copies for the rivals");
+    let seated = pad_voices(&load().unwrap(), &[2, 3, 4, 5, 1], split);
+    assert_eq!(seated, rivals + one, "the second seat's pad is refused");
+}
+
+#[test]
+#[ignore = "needs the HD image in data/images/"]
+fn an_hd_second_seats_speed_pad_is_never_cut() {
+    a_second_seats_pad_is_never_counted_or_cut(|| hd_sounds(true));
+}
+
+#[test]
+#[ignore = "needs a Pulse disc image in data/images/"]
+fn a_pulse_rivals_speed_pad_takes_three_copies_and_a_seats_none() {
+    a_second_seats_pad_is_never_counted_or_cut(|| psp_sounds(PULSE, true));
+}
+
+/// The local player's `_PC` blasts are posted to the manager: full and centred wherever the
+/// craft is from the ear.
+#[test]
+#[ignore = "needs a Pulse disc image in data/images/"]
+fn the_pulse_players_blasts_are_heard_wherever_the_ear_is() {
+    for cue in [Cue::ShipExplosionSmallPlayer, Cue::ShipExplosionPlayer] {
+        let Some(sounds) = psp_sounds(PULSE, true) else {
+            return;
+        };
+        let scene = |player: f32| Scene {
+            cue,
+            slot: 0,
+            player,
+            side: 0.0,
+            cockpit: false,
+            craft: |_| 20.0,
+            rocket: None,
+        };
+        let beside = hear_alone(&sounds, PULSE, &scene(1.0), "pc-beside");
+        let far = hear_alone(
+            &psp_sounds(PULSE, true).unwrap(),
+            PULSE,
+            &scene(500.0),
+            "pc-far",
+        );
+        assert!(beside.1 > 500, "{cue:?}: {} ms", beside.1);
+        assert_eq!(beside.1, far.1, "{cue:?}: cut by distance");
+        assert!(far.0[3] > beside.0[3] * 0.9, "{cue:?}: quieter far away");
+    }
+}
+
+#[test]
+#[ignore = "needs a Pure disc image in data/images/"]
+fn a_pure_rivals_speed_pad_takes_three_copies_and_a_seats_none() {
+    a_second_seats_pad_is_never_counted_or_cut(|| psp_sounds(PURE, true));
+}
+
+/// [`hear`] of `scene`'s cue alone: what the two craft's engines sound without it is taken off
+/// sample by sample.
+fn hear_alone(sounds: &Banks, image: &str, scene: &Scene, name: &str) -> (Vec<f32>, usize) {
+    let (with, rate) = mix(sounds, scene, name);
+    let ranged = sounds.range(scene.cue).is_some();
+    // A held cue raised as a one-shot is dropped, so this scene posts nothing.
+    let silent = Scene {
+        cue: Cue::Engine,
+        ..*scene
+    };
+    let (engines, _) = mix(
+        &psp_sounds(image, ranged).unwrap(),
+        &silent,
+        &format!("{name}-engines"),
+    );
+    let alone: Vec<f32> = with.iter().zip(engines).map(|(a, b)| a - b).collect();
+    let levels = alone
+        .chunks(rate / 10 * 2)
+        .map(|w| (w.iter().map(|s| s * s).sum::<f32>() / w.len() as f32).sqrt())
+        .collect();
+    let end = alone.iter().rposition(|s| s.abs() > 2.0 / 32_768.0);
+    (levels, end.map_or(0, |at| at / 2 * 1_000 / rate))
+}
+
+/// The acceptance: a shot from a craft that flies away gets quieter and ends out of range, one
+/// whose craft stays near plays out. The player's own pad is the same with the table as without.
+fn a_shot_follows_its_craft_and_ends_out_of_range(image: &str, cue: Cue, tag: &str) {
+    let (Some(with), Some(without)) = (psp_sounds(image, true), psp_sounds(image, false)) else {
+        return;
+    };
+    let away = Scene {
+        cue,
+        slot: 1,
+        player: 0.0,
+        side: 0.0,
+        cockpit: false,
+        // 200 units are reached 0.45 s in.
+        craft: |t| 20.0 + 400.0 * t,
+        rocket: None,
+    };
+    let after = hear_alone(&with, image, &away, &format!("{tag}-after"));
+    let before = hear_alone(&without, image, &away, &format!("{tag}-before"));
+    println!("{tag}: {} ms, {} ms without the law", after.1, before.1);
+    for (at, (a, b)) in after.0.iter().zip(&before.0).enumerate().take(20) {
+        println!("  {:4} ms  {a:.5}  {b:.5}", at * 100);
+    }
+    assert!(after.1 < 600, "{tag}: {} ms", after.1);
+    assert!(before.1 > after.1 + 200, "{tag}: {} ms without", before.1);
+    let near = Scene {
+        craft: |_| 20.0,
+        ..away
+    };
+    let stays = hear_alone(
+        &psp_sounds(image, true).unwrap(),
+        image,
+        &near,
+        &format!("{tag}-near"),
+    );
+    let stood = hear_alone(
+        &psp_sounds(image, false).unwrap(),
+        image,
+        &near,
+        &format!("{tag}-stood"),
+    );
+    assert_eq!(stays.1, stood.1, "{tag}: one that stays near plays out");
+    // At 0.4 s the craft is 180 units away.
+    assert!(
+        after.0[4] < stays.0[4] * 0.5,
+        "{tag}: {} against {} standing",
+        after.0[4],
+        stays.0[4]
+    );
+    // The player's own, ahead and to the right so that a re-placed cue shows, posted as these
+    // titles post it: with no contact payload.
+    let scene = Scene {
+        cue: Cue::Engine,
+        slot: 0,
+        player: 10.0,
+        side: 20.0,
+        craft: |_| 20.0,
+        ..away
+    };
+    let own = |ranged, cue: Option<Cue>| {
+        mix_posting(
+            &psp_sounds(image, ranged).unwrap(),
+            &scene,
+            &format!("{tag}-own"),
+            false,
+            Default::default(),
+            &mut |tick, _| cue.filter(|_| tick == 1).map(|cue| CueEvent::new(cue, 0)),
+        )
+        .0
+    };
+    let engines = own(true, None);
+    for cue in [Cue::SpeedupPad, Cue::Collision] {
+        let with = own(true, Some(cue));
+        assert!(with != engines, "{tag} {cue:?} is silent");
+        assert!(
+            with == own(false, Some(cue)),
+            "{tag}: the player's own {cue:?} changed"
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs a Pulse disc image in data/images/"]
+fn a_pulse_shot_follows_its_craft_and_ends_out_of_range() {
+    a_shot_follows_its_craft_and_ends_out_of_range(PULSE, Cue::QuakeLaunch, "pulse");
+}
+
+/// A destroyed rival's two blasts ride its craft and end out of range, on PSP and PS2.
+#[test]
+#[ignore = "needs the Pulse images in data/images/"]
+fn a_pulse_rivals_blasts_follow_their_craft_and_end_out_of_range() {
+    for (image, tag) in [(PULSE, "pulse-psp"), ("pulse-ps2-eu.chd", "pulse-ps2")] {
+        for (cue, name) in [
+            (Cue::ShipExplosionSmall, "small"),
+            (Cue::ShipExplosion, "big"),
+        ] {
+            a_shot_follows_its_craft_and_ends_out_of_range(image, cue, &format!("{tag}-{name}"));
+        }
+    }
+}
+
+#[test]
+#[ignore = "needs a Pure disc image in data/images/"]
+fn a_pure_shot_follows_its_craft_and_ends_out_of_range() {
+    a_shot_follows_its_craft_and_ends_out_of_range(PURE, Cue::Rocket, "pure");
+}
+
+#[test]
+#[ignore = "needs a Pure disc image in data/images/"]
+fn a_pure_crafts_small_blast_follows_it_and_ends_out_of_range() {
+    a_shot_follows_its_craft_and_ends_out_of_range(PURE, Cue::ShipExplosionSmall, "pure-small");
+}
+
+/// Every cue on an emitter of its own is raised with a point: heard beside it, not past its
+/// radius. The range is each call site's radius, full within a fifth of it.
+fn every_cue_of_its_own_emitter_is_heard_inside_its_radius(image: &str, own: &[(Cue, f32)]) {
+    let Some(sounds) = psp_sounds(image, true) else {
+        return;
+    };
+    for &(cue, outer) in own {
+        let got = sounds.range(cue).map(|range| range.distances());
+        assert_eq!(got, Some((outer / 5.0, outer)), "{image} {cue:?}");
+        // A title that lacks the cue in its bank has nothing to hear.
+        if !sounds.voices_available(cue) {
+            continue;
+        }
+        let posted = |post: Option<f32>| {
+            let sounds = psp_sounds(image, true).unwrap();
+            // The scene's own post has no point, so it is not heard.
+            let scene = Scene {
+                cue,
+                slot: 1,
+                player: 0.0,
+                side: 0.0,
+                cockpit: false,
+                craft: |_| 10_000.0,
+                rocket: None,
+            };
+            let (samples, _) = mix_posting(
+                &sounds,
+                &scene,
+                "own",
+                false,
+                Default::default(),
+                &mut |tick, _| {
+                    post.filter(|_| tick == 1)
+                        .map(|distance| CueEvent::at_point(cue, Vec3::new(0.0, 0.0, -distance)))
+                },
+            );
+            samples
+        };
+        // The player's engine sounds in every scene, so the cue is what differs from silence.
+        let silent = posted(None);
+        let at = |distance| posted(Some(distance)) != silent;
+        assert!(at(10.0), "{image} {cue:?} is silent beside its emitter");
+        assert!(!at(outer + 5.0), "{image} {cue:?} is heard past {outer}");
+    }
+}
+
+#[test]
+#[ignore = "needs a Pulse disc image in data/images/"]
+fn every_pulse_cue_of_its_own_emitter_is_heard_inside_its_radius() {
+    every_cue_of_its_own_emitter_is_heard_inside_its_radius(
+        PULSE,
+        &[
+            (Cue::RocketHitWall, 600.0),
+            (Cue::RocketHitShip, 600.0),
+            (Cue::MissileHitWall, 600.0),
+            (Cue::MissileHitShip, 600.0),
+            (Cue::MissileExpire, 600.0),
+            (Cue::PlasmaHitWall, 600.0),
+            (Cue::PlasmaHitShip, 600.0),
+            (Cue::BombExplosion, 600.0),
+            (Cue::CannonHitWall, 300.0),
+            (Cue::CannonHitShip, 300.0),
+            (Cue::MineExplosion, 300.0),
+            (Cue::LeachEnergy, 300.0),
+            (Cue::ShurikenHit, 300.0),
+        ],
+    );
+}
+
+#[test]
+#[ignore = "needs a Pure disc image in data/images/"]
+fn every_pure_cue_of_its_own_emitter_is_heard_inside_its_radius() {
+    every_cue_of_its_own_emitter_is_heard_inside_its_radius(
+        PURE,
+        &[
+            (Cue::RocketHitWall, 600.0),
+            (Cue::RocketHitShip, 600.0),
+            (Cue::MissileHitWall, 600.0),
+            (Cue::MissileHitShip, 600.0),
+            (Cue::PlasmaHitWall, 600.0),
+            (Cue::PlasmaHitShip, 600.0),
+            (Cue::BombExplosion, 600.0),
+            (Cue::MineExplosion, 300.0),
+        ],
+    );
 }

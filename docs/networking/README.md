@@ -1001,7 +1001,9 @@ is `Controller::Remote` on every peer, the client's own included, because the
 controllers are hashed; which craft is this machine's is view-side
 (`Race::set_seat`). The menus' ONLINE row opens the online lobby flow ([online lobby](online-lobby.md#8-the-online-menus-2026-10-16); LAN is [LAN play](#lan-play-2026-10-14) below). Start and focus loss
 do not pause a network race, and it writes no record and no ghost (its inputs are
-predictions corrected by a server, under the server's settings).
+predictions corrected by a server, under the server's settings); it does count in this
+machine's lifetime statistics, and each person is paid their own team's loyalty
+([persistence](../architecture/persistence.md#network-races)).
 
 ### Measured on localhost (2026-10-14)
 
@@ -1107,7 +1109,8 @@ client, trusted) and the transport of ADR-0070. Code: `oag-net` (`discovery`, `l
 
 ### Two machines, step by step
 
-Both machines run the same title and pressing (a different one is refused by name; a different
+Both machines run the same title and pressing (a different one is refused by name, except the pair
+under "Two titles in one room"; a different
 pressing of the same title is refused at the tick-0 hash), on one network where UDP broadcast and
 UDP/QUIC on ports 4434 and 4435 reach each other (a host firewall must allow them, **this lane
 changed no firewall**).
@@ -1189,6 +1192,22 @@ client lacks that image), **OtherVersion** (another protocol or build), **OtherC
 confirm or a click, and says why as the help line while the cursor is on it (`oag_game::lan_list`, strings
 `OAG_LAN_ROW_*`); a joinable row says its circuit there. A different pressing of one platform's title (EU against USA)
 is not told apart by the advert and is refused at the tick-0 hash.
+
+### Two titles in one room (2026-12-22)
+
+Wipeout 2048 with both the HD and Fury packs and Wipeout HD/Fury join each other's LAN rooms for a Single Race
+on a circuit both ship, by HD's rules. The server then sends its race state every tick, because the two copies
+of a circuit part at tick 1 ([ADR-0130](../architecture/adr/0130-a-mixed-room-sends-the-servers-state.md);
+what each title offers and what is refused: [cross-play.md](../gameplay/cross-play.md)).
+
+- **The advert** also carries the host's family and the family's name for the circuit, empty for a race no other
+  title can join. `compat` answers `OtherTitle` unless both sides name the same family. A circuit or craft the
+  joiner lacks reads as it does for one title.
+- **The room** becomes mixed when somebody with another title waits in it (`Lobby::mixed`). From then on it takes
+  only people who hold the family's content, in the family's craft, and START names the family in `RaceParams`.
+  A room nobody else joined races as before, with the same datagrams.
+- **A client** confirms a tick once its inputs and a whole state are here (`client/states.rs`).
+- **Online** rooms take one title, as before.
 
 ### The host's mods (2026-12-16)
 

@@ -78,7 +78,7 @@ whole read and decode again.
 4. Remove redundancy before splitting for the tail: every slice pays its own fixture load.
 
 **A test writes through `oag_testdata::scratch`, never `/tmp` or `std::env::temp_dir()`**: `dir(label)`
-for files removed with the test (bind the guard for as long as they are read; `OAG_KEEP_SCRATCH=1`
+for files removed with the test, kept and named when it fails (hold the guard across the assertions, no `remove_dir_all` of your own; `OAG_KEEP_SCRATCH=1`
 keeps them), `cache(name)` for a transcode worth reusing. Scripts use `scripts/oag_tmp.py` or
 `scripts/oag-tmp.sh`.
 

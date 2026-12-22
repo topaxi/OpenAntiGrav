@@ -41,6 +41,7 @@ fn step(audio: &mut Audio, gated: bool) {
         mod_craft: [None; oag_gameplay::MAX_SHIPS],
         slot_teams: [None; oag_gameplay::MAX_SHIPS],
         player_slot: 0,
+        local_seats: Default::default(),
         throttle: 0.0,
         thrusts: Default::default(),
         leans: Default::default(),

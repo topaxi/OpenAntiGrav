@@ -170,6 +170,8 @@ fn a_copy_differing_in_a_string_or_an_icon_is_refused_by_a_lan_list_and_both_roo
 
         // The LAN list.
         let advert = Advert {
+            family: String::new(),
+            shared_circuit: String::new(),
             protocol: PROTOCOL,
             port: 1,
             hash: [0; 32],
@@ -187,6 +189,7 @@ fn a_copy_differing_in_a_string_or_an_icon_is_refused_by_a_lan_list_and_both_roo
             people: 1,
         };
         let local = Local {
+            family: "",
             protocol: PROTOCOL,
             build: "b",
             title: TITLE,

@@ -34,6 +34,7 @@ mod pose_lean_ground_truth;
 mod ps2_glow_mask_ground_truth;
 mod ps2_ship_skin_ground_truth;
 mod ps2_source_ground_truth;
+mod pulse_destroyed_sound_ground_truth;
 mod pulse_menu_ticker_ground_truth;
 mod pulse_settings_ground_truth;
 mod pure_boot_ground_truth;

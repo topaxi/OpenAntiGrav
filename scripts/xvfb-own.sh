@@ -60,7 +60,7 @@ is_xvfb_for() {
     local pid=$1 n=$2 comm
     comm=$(cat "/proc/$pid/comm" 2>/dev/null) || return 1
     [ "$comm" = Xvfb ] || return 1
-    tr '\0' '\n' <"/proc/$pid/cmdline" 2>/dev/null | grep -qxF ":$n"
+    tr '\0' '\n' <"/proc/$pid/cmdline" 2>/dev/null | grep -xF ":$n" >/dev/null
 }
 
 read_pid() {

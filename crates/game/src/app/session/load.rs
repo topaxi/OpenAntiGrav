@@ -534,6 +534,9 @@ impl Session {
             }
         };
         let run = &*run;
+        if let Some(ai) = run.racebox_ai {
+            options.ai_prototypes = ai.prototypes;
+        }
         // A fresh seed per race; `--seed` (already in the options) and a network race's server
         // seed (`NetPlay::race_options`, below) replace it.
         options.seed = Some(crate::race_seed::for_launch(options.seed));
@@ -678,14 +681,13 @@ impl Session {
                 &crate::mods::Mods::load(&self.settings.mods)?,
                 &self.settings.mod_settings,
             )?;
-            // Only the circuit goes back (the build request reads it): the server's seed and
-            // grid must not leak into the next local race's options.
-            let run_options = self.run.as_mut().and_then(|run| run.options.as_mut());
-            for stored in [self.race_options.as_mut(), run_options]
-                .into_iter()
-                .flatten()
-            {
-                stored.track.clone_from(&options.track);
+            // The build request reads the circuit back from either; the menus keep the rest of
+            // what the player set for their next own race.
+            if let Some(menus) = self.race_options.as_mut() {
+                menus.track.clone_from(&options.track);
+            }
+            if let Some(run) = self.run.as_mut().and_then(|run| run.options.as_mut()) {
+                super::join_raced::keep(run, &options, net.seat());
             }
         }
         // The speed plans start learning on the load thread, beside the scene build, unless

@@ -189,6 +189,8 @@ OAG_LAN_STATE_VERSION = { text = "OTHER VERSION", human = false }
 OAG_LAN_STATE_CONTENT = { text = "OTHER MODS", human = false }
 OAG_LAN_STATE_FULL = { text = "FULL", human = false }
 OAG_LAN_WAIT_HINT = { text = "WAITING FOR THE HOST TO START THE RACE", human = false }
+OAG_LAN_PACKS_NEEDED = { text = "HD AND FURY PACKS NEEDED", human = true }
+OAG_LAN_HD_ONLY = { text = "HD SHIPS AND CIRCUITS ONLY", human = true }
 OAG_LAN_MODS_TITLE = { text = "GET THE HOST'S MODS?", human = true }
 OAG_LAN_MODS_BY = { text = "BY", human = true }
 OAG_LAN_MODS_MORE = { text = "MORE", human = true }
@@ -246,6 +248,8 @@ OAG_RACE_CLASS_ZONE = { text = "ZONE", human = false }
 OAG_RACE_CLASS_NONE = { text = "NONE", human = false }
 OAG_RACE_WEAPONS = { text = "WEAPONS", human = false }
 OAG_RACE_AI_DIFFICULTY = { text = "AI DIFFICULTY", human = false }
+OAG_RACE_AI_DRIVER = { text = "AI DRIVER", human = true }
+OAG_RACE_AI_PROTOTYPES = { text = "AI PROTOTYPES", human = true }
 OAG_RACE_KILLS = { text = "KILLS", human = false }
 OAG_RACE_ELIMINATOR_RULES = { text = "RULES", human = false }
 OAG_RACE_TARGET = { text = "TARGET", human = false }

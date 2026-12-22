@@ -623,8 +623,12 @@ if ((emitter->flags_0x5c & 1) == 0) {          // NOT out-of-range-latched
         SoundInstance_UpdateSpatial(mgr_dt, request);  // 0x00135e58 + base = 0x08939e58
     // else: unlink and free the finished request
 }
-// if the latch IS set: nothing happens to this request at all - not even reaped
+// if the latch IS set: the request is skipped
 ```
+
+The snippet leaves out the two edge branches ahead of that test: on the frame the emitter
+leaves range a one-shot is stopped and freed and a held cue is silenced and kept
+([emitter-range.md](emitter-range.md)).
 
 Both nested call targets resolve, after adding the image base, to addresses
 this page had already named independently (`SoundInstance_UpdateSpatial` at

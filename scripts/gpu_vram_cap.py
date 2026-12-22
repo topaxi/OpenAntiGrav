@@ -1,15 +1,22 @@
 #!/usr/bin/env python3
-"""Sizes the `gpu-vram` nextest group to the graphics card's memory.
+"""Sizes the `gpu-vram` nextest group to the graphics memory that is free.
 
 `.config/nextest.toml` caps the group at 4 games at once, which is what an 8 GiB
 card holds (`docs/architecture/workspace-layout.md`, "Test groups"). nextest has
-no conditional group size, so where every dedicated GPU is known to have at least
-12 GiB this writes a copy of that config with the cap raised and hands it to
-nextest with `--config-file` (`docs/architecture/gate-wall-time.md`, "The cap
-follows the card").
+no conditional group size, so this writes a copy of that config with the cap
+changed and hands it to nextest with `--config-file`
+(`docs/architecture/gate-wall-time.md`, "The cap follows the free memory").
+
+The cap is what fits in the free memory of the fullest dedicated GPU, one heavy
+game and ordinary ones beside it, between 1 and a ceiling set by the card's
+size: 6 where every card holds 12 GiB or more, else 4.
+
+It is read once, when a nextest run starts: what other programs take during the
+run is not seen, and with less free than one heavy game the cap is still 1.
 
 Anything the probe cannot read keeps 4: no Linux sysfs, an NVIDIA card with no
-working `nvidia-smi`, a discrete Intel or unknown-vendor card, a garbled value.
+working `nvidia-smi`, a discrete Intel or unknown-vendor card, a garbled value,
+a machine with integrated graphics alone.
 `GPU_VRAM_CAP=N` overrides the probe (not an `OAG_` name, which `test-data.py`
 would hash into its pass record).
 
@@ -24,6 +31,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 
 import oag_tmp
@@ -37,6 +45,11 @@ DEFAULT_CAP = 4
 LARGE_CAP = 6
 # A "12 GiB" card reports a little under 12,288 MiB; an 11 GiB one reports 11,264.
 LARGE_CARD_MIB = 11_776
+# Peak memory of one game, measured (`gate-wall-time.md`, "The cap follows the
+# free memory"): an Omega race takes 3,155 to 3,177 MiB at 1080p and 720p; the
+# heaviest other title's, 2048's, takes 1,349, and a slot holds that with a margin.
+HEAVY_GAME_MIB = 3_200
+GAME_MIB = 1_536
 # Below this an AMD reading is an integrated GPU's carve-out, which no test is
 # sent to while a dedicated card is present.
 DEDICATED_MIB = 2_048
@@ -44,25 +57,33 @@ DEDICATED_MIB = 2_048
 AMD, NVIDIA, INTEL = "0x1002", "0x10de", "0x8086"
 
 
-def nvidia_mib(smi: str) -> list[int] | None:
-    """Total memory of each NVIDIA card in MiB, or `None` if it cannot be read."""
+@dataclass(frozen=True)
+class Card:
+    """A dedicated GPU's memory, in MiB."""
+
+    total: int
+    free: int
+
+
+def nvidia_cards(smi: str) -> list[Card] | None:
+    """Each NVIDIA card's memory, or `None` if it cannot be read."""
     try:
         out = subprocess.run(
-            [smi, "--query-gpu=memory.total", "--format=csv,noheader,nounits"],
+            [smi, "--query-gpu=memory.total,memory.free", "--format=csv,noheader,nounits"],
             capture_output=True,
             text=True,
             timeout=10,
             check=True,
         ).stdout
-        sizes = [int(line) for line in out.split()]
-    except (OSError, subprocess.SubprocessError, ValueError):
+        cards = [Card(*map(int, line.split(","))) for line in out.splitlines() if line.strip()]
+    except (OSError, subprocess.SubprocessError, ValueError, TypeError):
         return None
-    return sizes or None
+    return cards or None
 
 
-def dedicated_mib(drm: Path, smi: str) -> list[int] | None:
-    """The memory of every dedicated GPU, or `None` if any GPU's size is unknown."""
-    sizes: list[int] = []
+def dedicated_cards(drm: Path, smi: str) -> list[Card] | None:
+    """Every dedicated GPU, or `None` if any GPU's memory is unknown."""
+    found: list[Card] = []
     nvidia = False
     try:
         cards = [c for c in drm.iterdir() if re.fullmatch(r"card\d+", c.name)]
@@ -70,9 +91,10 @@ def dedicated_mib(drm: Path, smi: str) -> list[int] | None:
             device = card / "device"
             vendor = (device / "vendor").read_text().strip()
             if vendor == AMD:
-                mib = int((device / "mem_info_vram_total").read_text()) >> 20
-                if mib >= DEDICATED_MIB:
-                    sizes.append(mib)
+                total = int((device / "mem_info_vram_total").read_text()) >> 20
+                if total >= DEDICATED_MIB:
+                    used = int((device / "mem_info_vram_used").read_text()) >> 20
+                    found.append(Card(total, total - used))
             elif vendor == NVIDIA:
                 nvidia = True
             elif vendor == INTEL and device.resolve().name == "0000:00:02.0":
@@ -82,17 +104,20 @@ def dedicated_mib(drm: Path, smi: str) -> list[int] | None:
     except (OSError, ValueError):
         return None
     if nvidia:
-        found = nvidia_mib(smi)
-        if found is None:
+        more = nvidia_cards(smi)
+        if more is None:
             return None
-        sizes.extend(found)
-    return sizes
+        found.extend(more)
+    return found
 
 
-def cap_for(sizes: list[int] | None) -> int:
-    if sizes and min(sizes) >= LARGE_CARD_MIB:
-        return LARGE_CAP
-    return DEFAULT_CAP
+def cap_for(cards: list[Card] | None) -> int:
+    """How many games to run at once: the worst card's, as a test picks its own."""
+    if not cards:
+        return DEFAULT_CAP
+    ceiling = LARGE_CAP if min(c.total for c in cards) >= LARGE_CARD_MIB else DEFAULT_CAP
+    fits = 1 + (min(c.free for c in cards) - HEAVY_GAME_MIB) // GAME_MIB
+    return max(1, min(ceiling, fits))
 
 
 def config_with_cap(text: str, cap: int) -> str | None:
@@ -115,9 +140,12 @@ def nextest_args(
         cap = int(forced)
         why = "GPU_VRAM_CAP"
     else:
-        sizes = dedicated_mib(drm, smi)
-        cap = cap_for(sizes)
-        why = f"dedicated GPU memory in MiB: {sizes if sizes is not None else 'unreadable'}"
+        cards = dedicated_cards(drm, smi)
+        cap = cap_for(cards)
+        if cards:
+            why = "; ".join(f"{c.free} of {c.total} MiB free" for c in cards)
+        else:
+            why = "no readable dedicated GPU memory"
     print(f"gpu-vram-cap: {cap} at once ({why})", file=sys.stderr)
     if cap == DEFAULT_CAP:
         return []
@@ -141,16 +169,19 @@ def selftest() -> int:
     with tempfile.TemporaryDirectory(dir=oag_tmp.temp_root()) as tmp:
         root = Path(tmp)
 
-        def machine(name: str, *cards: tuple[str, str | None]) -> Path:
+        def machine(name: str, *cards: tuple) -> Path:
+            """Each card is `(vendor, total MiB, used MiB)`; `None` leaves the file out."""
             drm = root / name
             drm.mkdir()
             (drm / "card0-DP-1").mkdir()
-            for i, (vendor, vram) in enumerate(cards):
+            for i, (vendor, *memory) in enumerate(cards):
                 device = drm / f"card{i}" / "device"
                 device.mkdir(parents=True)
                 (device / "vendor").write_text(vendor + "\n")
-                if vram is not None:
-                    (device / "mem_info_vram_total").write_text(vram + "\n")
+                for file, value in zip(("total", "used"), memory):
+                    if value is not None:
+                        text = str(value * mib) if isinstance(value, int) else value
+                        (device / f"mem_info_vram_{file}").write_text(text + "\n")
             return drm
 
         def smi(name: str, body: str) -> str:
@@ -162,47 +193,73 @@ def selftest() -> int:
         missing = str(root / "no-such-smi")
 
         def cap(drm: Path, tool: str = missing) -> int:
-            return cap_for(dedicated_mib(drm, tool))
+            return cap_for(dedicated_cards(drm, tool))
 
-        igpu = (AMD, str(512 * mib))
+        igpu = (AMD, 512, 250)
         expect("no sysfs", cap(root / "absent"), 4)
         expect("no cards", cap(machine("none")), 4)
-        expect("integrated only", cap(machine("igpu", igpu)), 4)
-        expect("8 GiB", cap(machine("eight", igpu, (AMD, str(8176 * mib)))), 4)
-        expect("11 GiB", cap(machine("eleven", (AMD, str(11264 * mib)))), 4)
-        expect("12 GiB", cap(machine("twelve", (AMD, str(12272 * mib)))), 6)
-        expect("16 GiB beside an iGPU", cap(machine("big", igpu, (AMD, str(16368 * mib)))), 6)
-        mixed = machine("mixed", (AMD, str(16368 * mib)), (AMD, str(8176 * mib)))
+        expect("integrated only, a full carve-out", cap(machine("igpu", (AMD, 512, 500))), 4)
+        expect("empty 8 GiB", cap(machine("eight", igpu, (AMD, 8176, 300))), 4)
+        expect("empty 11 GiB", cap(machine("eleven", (AMD, 11264, 0))), 4)
+        expect("empty 12 GiB", cap(machine("twelve", (AMD, 12272, 300))), 6)
+        expect("empty 16 beside an iGPU", cap(machine("big", igpu, (AMD, 16368, 0))), 6)
+        expect("16 GiB, 2 used", cap(machine("light", (AMD, 16368, 2300))), 6)
+        expect("16 GiB, 7 used", cap(machine("half", (AMD, 16368, 7000))), 5)
+        expect("16 GiB, 10 used", cap(machine("most", (AMD, 16368, 10240))), 2)
+        expect("16 GiB, 12 used", cap(machine("full", (AMD, 16368, 12288))), 1)
+        expect("full card", cap(machine("brim", (AMD, 16368, 16368))), 1)
+        expect("8 GiB, 4 used", cap(machine("eightbusy", (AMD, 8176, 4096))), 1)
+        for used in range(0, 16368, 64):
+            free = 16368 - used
+            games = cap_for([Card(16368, free)])
+            fits = HEAVY_GAME_MIB + (games - 1) * GAME_MIB <= free
+            expect(f"{free} MiB free holds {games}", fits or games == 1, True)
+            expect(f"{free} MiB free, within 1 and 6", 1 <= games <= LARGE_CAP, True)
+        mixed = machine("mixed", (AMD, 16368, 0), (AMD, 8176, 0))
         expect("16 and 8 GiB", cap(mixed), 4)
-        expect("garbled", cap(machine("garbled", (AMD, "lots"))), 4)
-        expect("no vram file", cap(machine("nofile", (AMD, None))), 4)
-        nv = machine("nv", (NVIDIA, None))
+        uneven = machine("uneven", (AMD, 16368, 0), (AMD, 16368, 12288))
+        expect("two cards, one full", cap(uneven), 1)
+        expect("garbled total", cap(machine("garbled", (AMD, "lots", 0))), 4)
+        expect("garbled used", cap(machine("garbled-used", (AMD, 16368, "most"))), 4)
+        expect("no vram file", cap(machine("nofile", (AMD,))), 4)
+        expect("no used file", cap(machine("noused", (AMD, 16368, None))), 4)
+        nv = machine("nv", (NVIDIA,))
         expect("nvidia, no tool", cap(nv), 4)
         expect("nvidia, tool fails", cap(nv, smi("fails", "exit 9")), 4)
         expect("nvidia, tool garbles", cap(nv, smi("junk", "echo N/A")), 4)
+        expect("nvidia, free unknown", cap(nv, smi("na", "echo '16384, [N/A]'")), 4)
+        expect("nvidia, one column", cap(nv, smi("one", "echo 16384")), 4)
         expect("nvidia, tool silent", cap(nv, smi("silent", "true")), 4)
-        expect("nvidia 8 GiB", cap(nv, smi("nv8", "echo 8192")), 4)
-        expect("nvidia 16 GiB", cap(nv, smi("nv16", "echo 16384")), 6)
-        expect("nvidia 16 and 8", cap(nv, smi("nvboth", "echo 16384; echo 8192")), 4)
-        both = machine("both", (AMD, str(16368 * mib)), (NVIDIA, None))
+        expect("nvidia 8 GiB", cap(nv, smi("nv8", "echo '8192, 7900'")), 4)
+        expect("nvidia 16 GiB", cap(nv, smi("nv16", "echo '16384, 15900'")), 6)
+        expect("nvidia 16, full", cap(nv, smi("nvfull", "echo '16384, 4096'")), 1)
+        two = smi("nvboth", "echo '16384, 15900'; echo '8192, 3000'")
+        expect("nvidia 16 and a busy 8", cap(nv, two), 1)
+        both = machine("both", (AMD, 16368, 0), (NVIDIA,))
         expect("AMD 16 beside unreadable NVIDIA", cap(both), 4)
-        expect("discrete Intel or unknown", cap(machine("arc", (INTEL, None))), 4)
-        expect("unknown vendor", cap(machine("virt", ("0x1af4", None))), 4)
+        expect("discrete Intel or unknown", cap(machine("arc", (INTEL,))), 4)
+        expect("unknown vendor", cap(machine("virt", ("0x1af4",))), 4)
 
         committed = CONFIG.read_text()
         expect("the committed cap", GROUP_LINE.findall(committed), [str(DEFAULT_CAP)])
-        big = machine("write", (AMD, str(16368 * mib)))
         out = root / "out" / "nextest.toml"
-        args = nextest_args({}, big, missing, CONFIG, out)
-        expect("large card args", args, ["--config-file", str(out)])
-        written = out.read_text() if out.is_file() else ""
-        expect("written cap", GROUP_LINE.findall(written), [str(LARGE_CAP)])
-        expect("only the cap differs", GROUP_LINE.sub("", written), GROUP_LINE.sub("", committed))
-        expect("forced down", nextest_args({"GPU_VRAM_CAP": "4"}, big, missing, CONFIG, out), [])
-        small = machine("write-small", (AMD, str(8176 * mib)))
+        for name, used, want in (("write", 0, LARGE_CAP), ("write-full", 12288, 1)):
+            drm = machine(name, (AMD, 16368, used))
+            args = nextest_args({}, drm, missing, CONFIG, out)
+            expect(f"{name} args", args, ["--config-file", str(out)])
+            written = out.read_text() if out.is_file() else ""
+            expect(f"{name} cap", GROUP_LINE.findall(written), [str(want)])
+            expect(
+                f"{name}: only the cap differs",
+                GROUP_LINE.sub("", written),
+                GROUP_LINE.sub("", committed),
+            )
+        big = root / "write"
+        expect("forced", nextest_args({"GPU_VRAM_CAP": "4"}, big, missing, CONFIG, out), [])
+        small = machine("write-small", (AMD, 8176, 0))
         expect("small card args", nextest_args({}, small, missing, CONFIG, out), [])
 
-    for line in failures:
+    for line in failures[:20]:
         print(f"gpu-vram-cap selftest: {line}", file=sys.stderr)
     if not failures:
         print("gpu-vram-cap selftest: ok")

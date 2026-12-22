@@ -959,7 +959,7 @@ fn launch(mut cli: Cli) -> Result<Launch> {
     let give = give_weapon(cli.give())?;
     let autopilot_pilot = autopilot_pilot(cli.driver.autopilot_pilot.as_deref())?;
     let autopilot_skill = cli.driver.autopilot_skill;
-    let ai_choice = cli.driver.ai;
+    let ai_choice = cli.driver.ai.unwrap_or_default();
     let players = cli.driver.players;
     if let Some(note) = cli.driver.gamescope_fold_note() {
         log::info!("{note}");

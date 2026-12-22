@@ -438,11 +438,17 @@ fn the_route_takes_clicks_by_its_own_layout_and_restarts_its_clock() {
     assert_eq!(launcher.focused_card(), 0);
     assert!(seconds(&launcher) < 0.1);
 
-    // The layout follows the focus.
-    let cycle = layout(&launcher).cards[1]
-        .cycle
-        .expect("Pulse has two pressings");
-    assert_eq!(click(&mut launcher, centre(cycle)), None);
+    // The layout follows the focus. The route has no switch of its own on a card: the footer's
+    // entry steps through the images.
+    let rect = layout(&launcher).cards[1].rect;
+    hover(&mut launcher, centre(rect));
+    assert_eq!(layout(&launcher).cards[1].cycle, None);
+    assert!(
+        crate::launcher::hints(&launcher)
+            .iter()
+            .any(|hint| hint.press == Press::Button(Button::Square))
+    );
+    press(&mut launcher, Button::Square);
     assert_eq!(launcher.route_screen().unwrap().0.cards[1].variant, 1);
     assert_eq!(launcher.focused_card(), 1);
     let rect = layout(&launcher).cards[1].rect;
@@ -450,4 +456,46 @@ fn the_route_takes_clicks_by_its_own_layout_and_restarts_its_clock() {
         click(&mut launcher, centre(rect)).as_deref(),
         Some("data/images/usa.chd")
     );
+}
+
+/// A finger never hovers: its first tap opens a closed card, and a tap on the open one boots.
+#[test]
+fn a_tap_opens_a_closed_card_and_boots_the_open_one() {
+    let mut launcher = chooser(library(), &[]).with_route(true);
+    read_art(&mut launcher);
+    let tap = |launcher: &mut Launcher, card: usize| {
+        let rect = launcher.route_screen().expect("the route draws").1.cards[card].rect;
+        let picked = launcher.pointer(&Pointer {
+            at: Some(centre(rect)),
+            moved: true,
+            clicked: true,
+            released: true,
+            ..Pointer::default()
+        });
+        // The finger is gone on the next tick.
+        launcher.pointer(&Pointer {
+            moved: true,
+            ..Pointer::default()
+        });
+        picked
+    };
+    assert_eq!(launcher.focused_card(), 1);
+
+    assert_eq!(tap(&mut launcher, 0), None, "a closed card only opens");
+    assert_eq!(launcher.focused_card(), 0);
+    assert_eq!(tap(&mut launcher, 1), None, "so does the next one");
+    assert_eq!(launcher.focused_card(), 1);
+    assert_eq!(tap(&mut launcher, 0), None);
+    assert_eq!(
+        tap(&mut launcher, 0).as_deref(),
+        Some("data/images/pure.chd"),
+        "the open card boots"
+    );
+
+    // The add button takes the colour off the card, so that card opens again first.
+    launcher.reach_add_button();
+    assert!(launcher.add_button_focused());
+    assert_eq!(tap(&mut launcher, 0), None);
+    assert!(!launcher.add_button_focused());
+    assert!(tap(&mut launcher, 0).is_some());
 }

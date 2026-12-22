@@ -353,7 +353,7 @@ async fn to_host(endpoint: &quinn::Endpoint, host: SocketAddr, hash: [u8; 32]) -
 
 async fn started(session: Session, peer: SocketAddr, endpoint: &quinn::Endpoint) -> Result<WtLink> {
     let (send, recv) = session.open_bi().await?;
-    let mut link = WtLink::spawn(session, send, recv, peer, LinkLimits::RACE);
+    let mut link = WtLink::spawn(session, send, recv, peer, LinkLimits::DIALLED);
     link.endpoint = Some(endpoint.clone());
     Ok(link)
 }

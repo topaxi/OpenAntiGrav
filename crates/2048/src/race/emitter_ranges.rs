@@ -8,7 +8,7 @@
 use oag_title::CueEmitter::{
     Craft, CraftOwn, CraftUnlessPlayer, Manager, Own, PlayerManager, Shot,
 };
-use oag_title::{CueEmitter, EmitterRange, EmitterRanges, ShotEmitter};
+use oag_title::{CueEmitter, EmitterRange, EmitterRanges, RangeSource, ShotEmitter};
 
 /// `SoundEmitter_Init` (`0x81260924`): an emitter nothing else has given a range.
 const UNSET: EmitterRange = EmitterRange {
@@ -18,7 +18,7 @@ const UNSET: EmitterRange = EmitterRange {
 
 /// 2048's emitters.
 pub const EMITTER_RANGES: &EmitterRanges = &EmitterRanges {
-    config: r"Data\audio\sound\GlobalAudioConfig.xml",
+    source: RangeSource::File(r"Data\audio\sound\GlobalAudioConfig.xml"),
     // Both are written every frame (`0x812cb4da`).
     craft: "ShipEngine",
     engine: "ShipEngine",

@@ -28,6 +28,17 @@ pub(super) fn resolve_team(
     }
 }
 
+/// The grid's pool in a room that takes in another title: the family's own roster, in the one
+/// order both titles author, so each machine draws the same field whatever its definition or
+/// its menus list.
+pub(super) fn family_pool(title: &oag_title::Title) -> Vec<String> {
+    title
+        .race
+        .team_variants
+        .map(|variants| variants.teams.iter().map(ToString::to_string).collect())
+        .unwrap_or_default()
+}
+
 /// One hull, plume and nozzle per grid slot, each off its own team's
 /// directory - see [`oag_livery`], which also records what is recovered
 /// here (the paths) and what is this project's (which team flies which
@@ -387,6 +398,21 @@ pub(super) fn teams(
         options.seat_picks.len(),
         report,
     );
+    if options.ai_prototypes
+        && matches!(
+            options.mode,
+            oag_race::Mode::SingleRace | oag_race::Mode::Eliminator
+        )
+    {
+        super::family::field_prototype(
+            craft_title.race,
+            &mut slot_teams,
+            &grid_teams,
+            options.seat_picks.len(),
+            seed,
+            report,
+        );
+    }
     if options.mode == oag_race::Mode::ZoneBattle
         && let Some(zone_battle) = craft_title.race.zone_battle
     {

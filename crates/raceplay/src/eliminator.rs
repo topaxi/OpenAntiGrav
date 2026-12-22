@@ -553,14 +553,13 @@ impl RaceSim {
 
     /// Raises `cont_elim` for a wrecked opponent, once per wreck.
     ///
-    /// The original's only sound for an opponent's destruction: state 6's expiry
-    /// plays it dry (`FUN_08840500`, `0x08840590`, confidence 90), `1.5 + 0.8 s`
+    /// The announcer line for an opponent's destruction (its blasts are
+    /// [`RaceSim::raise_blast_cues`]): state 6's expiry plays it dry (`FUN_08840500`, `0x08840590`, confidence 90), `1.5 + 0.8 s`
     /// after the craft's state 5 begins - taken here as [`WRECK_VOICE_DELAY`]
     /// after the craft is first seen `Eliminated`. Every game mode except 2, 8 and
     /// 18; of those only 8 ("Elimination", [`Mode::Eliminator`]) exists in this
     /// build (`state-machine.md`'s `g_game_mode` table: 2 is Demo, 18 is
-    /// Multiplayer Elimination), so every other mode raises it. The
-    /// opponent's `EXPLSMALL`/`EXPLBIG` are not voiced. A title that does not
+    /// Multiplayer Elimination), so every other mode raises it. A title that does not
     /// voice its start has no speech bank loaded and raises nothing.
     fn tick_wreck_voice(&mut self) {
         if !self.countdown_voice || self.world.mode() == Mode::Eliminator {

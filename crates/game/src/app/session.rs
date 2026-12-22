@@ -39,15 +39,18 @@ pub(crate) mod endrace;
 // under the 1,000-line rule; see `escape.rs`'s own doc for why this pair is
 // the seam.
 mod escape;
+mod family;
 mod foliage;
 mod frame;
 pub(crate) mod frame_timing;
 mod hints;
 mod hosted_map;
 mod join;
+mod join_raced;
 // The browser build takes the module named below instead (`lan_web.rs`,
 // `online_web.rs`): a different file under the same module name, which only
 // `#[path]` expresses.
+mod ai_rows;
 #[cfg(not(target_arch = "wasm32"))]
 mod lan;
 #[cfg(target_arch = "wasm32")]
@@ -55,11 +58,13 @@ mod lan;
 mod lan;
 mod language;
 mod launch2048;
+pub(crate) use ai_rows::RaceboxAi;
 mod launch_keys;
 mod licences;
 pub(crate) mod lifecycle;
 mod load;
 mod load_probe;
+mod loyalty_award;
 mod menu_sound;
 mod menu_source;
 pub(crate) mod menus;
@@ -979,6 +984,10 @@ pub(crate) struct Shell {
     /// [`Self::tracks`] - what the CIRCUIT row shows once MODE is Zone. See
     /// `boot::Shell::zone_tracks` and [`Self::tracks_for`].
     pub(crate) zone_tracks: Vec<(catalogue::Track, String)>,
+    /// The title's half of its family (`boot::Shell::half`).
+    pub(crate) half: Option<oag_title::cross_play::Half>,
+    /// The family's craft a mixed room adds to [`Self::teams`].
+    pub(crate) family_teams: Vec<menu::Choice>,
     /// The ship variants this install does not ship (`catalogue::Team::absent_variants`).
     pub(crate) absent_ships: Vec<String>,
     /// What the title's `DemoConfig.xml` authors for its attract demo (`session::demo`).
@@ -1161,6 +1170,8 @@ impl Shell {
             circuits.iter().map(String::as_str),
             self.absent_ships.clone(),
         )
+        .in_family(self.half)
+        .of_title(self.title)
     }
 
     /// Builds every field a booted [`boot::Shell`] settles, keeping
@@ -1249,6 +1260,12 @@ impl Shell {
                 .collect(),
             demo_config: boot_shell.demo_config.clone(),
             benchmark_presets: boot_shell.benchmark_presets.clone(),
+            half: boot_shell.half,
+            family_teams: boot_shell
+                .family_teams
+                .iter()
+                .map(|team| menu::Choice::labelled(&team.id, team.label(&boot_shell.strings)))
+                .collect(),
             absent_ships: boot_shell
                 .teams
                 .iter()

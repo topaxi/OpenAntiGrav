@@ -138,6 +138,7 @@ out to be wrong.
 | [0127](0127-adr-0123-step-2a-is-accepted.md) | ADR-0123 step 2a is accepted | **Accepted** (2026-12-20); `Material` and its lowering for the HD, Pulse and Pure loaders; steps 2b, 3 and 4 stay proposed |
 | [0128](0128-adr-0123-steps-2b-3-and-4-and-model-held-materials-are-accepted.md) | ADR-0123 steps 2b, 3 and 4, and a `Model` that holds `Material`s, are accepted | **Accepted** (2026-12-20); order 2b, 3, the `Model` step, 4; steps 5 to 8 stay unaccepted |
 | [0129](0129-adr-0123-step-5-the-frame-as-data-with-stereo-3d.md) | ADR-0123 step 5, the frame as data, with stereo 3D as its milestone | **Accepted** (2026-12-21); step 5 without a second backend, with HD/Fury's stereo law; steps 6 to 8 stay gated |
+| [0130](0130-a-mixed-room-sends-the-servers-state.md) | A room of two titles races one title's rules, and the server sends its state | Accepted |
 
 ## Format
 

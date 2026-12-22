@@ -95,15 +95,15 @@ impl RaceStage {
         }
         replay.header.ticks = ticks;
         self.recording_clock.stamp(&mut replay.header);
-        replay.header.finish =
-            self.race
-                .core
-                .results()
-                .and_then(race_board_player)
-                .map(|(place, finish_ticks)| Finish {
-                    place,
-                    ticks: finish_ticks,
-                });
+        replay.header.finish = self
+            .race
+            .core
+            .results()
+            .and_then(|board| race_board_player(board, self.race.core.player_slot()))
+            .map(|(place, finish_ticks)| Finish {
+                place,
+                ticks: finish_ticks,
+            });
         Some(replay)
     }
 
@@ -129,9 +129,35 @@ impl RaceStage {
     }
 }
 
-/// The player's place and finishing time on a results board.
-fn race_board_player(board: &oag_raceplay::scoreboard::Board) -> Option<(u8, u32)> {
-    let row = board.player()?;
+/// The place and finishing time of the craft in `slot` on a results board.
+fn race_board_player(board: &oag_raceplay::scoreboard::Board, slot: usize) -> Option<(u8, u32)> {
+    let row = board.row_of(slot)?;
     let ticks = u32::try_from(row.finish_tick?).ok()?;
     Some((row.place, ticks))
+}
+
+#[cfg(test)]
+mod tests {
+    use oag_raceplay::scoreboard::{Board, Row};
+
+    /// A joiner's replay is filed under their own place, not the best-placed person's.
+    #[test]
+    fn a_replay_is_filed_under_this_machines_row() {
+        let row = |place, slot| Row {
+            place,
+            slot,
+            laps_completed: 3,
+            finish_tick: Some(u64::from(place) * 1000),
+            best_lap_ticks: None,
+            player: true,
+            name: None,
+            points: None,
+        };
+        let board = Board {
+            rows: vec![row(1, 0), row(2, 1)],
+            laps_target: Some(3),
+            tick: 2000,
+        };
+        assert_eq!(super::race_board_player(&board, 1), Some((2, 2000)));
+    }
 }

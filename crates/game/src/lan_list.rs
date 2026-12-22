@@ -31,8 +31,16 @@ pub struct Here<'a> {
 /// What this machine lacks of the race `host` offers, to a joiner flying `ship`.
 #[must_use]
 pub fn lack_of(here: &Here<'_>, host: &Advert, ship: &str) -> Option<Lack> {
+    let ships = [host.ship.as_str(), ship];
+    if host.title == here.local.title {
+        return here.held.lacks_race(&host.circuit, ships);
+    }
+    if here.held.family() != host.family {
+        // Another title altogether, which `compat` says.
+        return None;
+    }
     here.held
-        .lacks_race(&host.circuit, [host.ship.as_str(), ship])
+        .lacks_family_race((&host.family, &host.shared_circuit), ships)
 }
 
 /// The reason line for a host whose race runs mod code this build cannot, `None` for any other.
@@ -211,6 +219,31 @@ pub fn reason(state: Compat, lacked: &Lacking<'_>, strings: &StringTable) -> Opt
     }
 }
 
+/// [`reason`] as this machine says it of `host`: another title of its own family is not merely
+/// another title, it wants the packs.
+#[must_use]
+pub fn reason_here(
+    here: &Here<'_>,
+    host: &Advert,
+    state: Compat,
+    strings: &StringTable,
+) -> Option<String> {
+    if state == Compat::OtherTitle && here.held.lacks_packs(&host.family) {
+        return Some(Lack::Packs.line(strings));
+    }
+    let lacked = lacking(&host.mods, here.local.installed);
+    reason(state, &lacked, strings)
+}
+
+/// What the player reads of an `error` that ended a join.
+#[must_use]
+pub fn failure_line(error: &anyhow::Error, strings: &StringTable) -> String {
+    match error.downcast_ref::<oag_net::client::LacksContent>() {
+        Some(_) => Lack::Packs.line(strings),
+        None => format!("{error:#}"),
+    }
+}
+
 /// The one or two words a row says for its state, `JOINABLE` for a host that can be joined.
 #[must_use]
 pub fn state_word(state: Compat, strings: &StringTable) -> String {
@@ -283,10 +316,9 @@ pub fn fill(
             .zip(&cannot)
             .map(|((host, state), cannot)| {
                 // A joinable host says its circuit; the others, why they cannot be joined.
-                let lacked = lacking(&host.mods, local.installed);
                 cannot
                     .clone()
-                    .or_else(|| reason(*state, &lacked, strings))
+                    .or_else(|| reason_here(here, host, *state, strings))
                     .or_else(|| lack_of(here, host, "").map(|lack| lack.line(strings)))
                     .or_else(|| Some(host.track.to_uppercase()).filter(|t| !t.is_empty()))
             })
@@ -321,6 +353,7 @@ mod tests {
         );
         let here = Here {
             local: Local {
+                family: "",
                 protocol: 1,
                 build: "b",
                 title: "t",
@@ -345,6 +378,8 @@ mod tests {
             ),
         ] {
             let host = Advert {
+                family: String::new(),
+                shared_circuit: String::new(),
                 protocol: 1,
                 port: 1,
                 hash: [0; 32],
@@ -378,5 +413,65 @@ mod tests {
                 "{circuit} {ship}"
             );
         }
+    }
+
+    /// Another title's room of this title's own family, seen without the packs: the row, and the
+    /// refusal of a host that found out late, both name what is missing. A title outside the
+    /// family still reads that it is another title.
+    #[test]
+    fn a_room_that_needs_the_packs_says_so() {
+        let strings = StringTable::from_xml("<Strings/>");
+        let said = |slug: &str, half: Option<oag_title::cross_play::Half>| {
+            let title = oag_source::title::by_slug(slug).expect("known");
+            let held = Held::default().in_family(half).of_title(title);
+            let here = Here {
+                local: Local {
+                    family: held.family(),
+                    protocol: 1,
+                    build: "b",
+                    title: title.name,
+                    platform: "p",
+                    content: 7,
+                    installed: &[],
+                },
+                cannot_run: &[],
+                held: &held,
+            };
+            let host = Advert {
+                family: "hd-fury".into(),
+                shared_circuit: "vineta_k/track.vex".into(),
+                protocol: 1,
+                port: 1,
+                hash: [0; 32],
+                name: "ada".into(),
+                title: "Wipeout HD".into(),
+                platform: "PS3".into(),
+                build: "b".into(),
+                content: 7,
+                mods: Vec::new(),
+                mode: "single_race".into(),
+                max: 8,
+                track: "VINETA K".into(),
+                people: 1,
+                circuit: String::new(),
+                ship: String::new(),
+            };
+            let mut screen = Join::new(Labels::read_online_list(&strings), 16).as_list();
+            fill(&mut screen, &[host], &here, &strings);
+            screen.note(0).map(str::to_string)
+        };
+        let packs = Some("HD AND FURY PACKS NEEDED".to_string());
+        assert_eq!(said("wipeout-2048", None), packs);
+        assert!(said("wipeout-pulse", None).is_some_and(|line| line.starts_with("A DIFFERENT")));
+        let vita = oag_source::title::by_slug("wipeout-2048").expect("known");
+        let both = oag_title::cross_play::Half::of(vita, ["dlc1.psarc", "dlc2.psarc"]);
+        assert_ne!(said("wipeout-2048", both), packs);
+
+        let late = anyhow::Error::from(oag_net::client::LacksContent {
+            family: "hd-fury".into(),
+        });
+        assert_eq!(Some(failure_line(&late, &strings)), packs);
+        let other = anyhow::anyhow!("refused: full");
+        assert_eq!(failure_line(&other, &strings), "refused: full");
     }
 }

@@ -145,6 +145,8 @@ OAG_LAN_STATE_VERSION = { text = "OUTRA VERSÃO", human = false }
 OAG_LAN_STATE_CONTENT = { text = "OUTROS MODS", human = false }
 OAG_LAN_STATE_FULL = { text = "CHEIO", human = false }
 OAG_LAN_WAIT_HINT = { text = "AGUARDANDO O ANFITRIÃO INICIAR A CORRIDA", human = false }
+OAG_LAN_PACKS_NEEDED = { text = "PACOTES HD E FURY NECESSÁRIOS", human = false }
+OAG_LAN_HD_ONLY = { text = "SOMENTE NAVES E CIRCUITOS HD", human = false }
 OAG_LAN_MODS_TITLE = { text = "BAIXAR OS MODS DO ANFITRIÃO?", human = false }
 OAG_LAN_MODS_BY = { text = "DE", human = false }
 OAG_LAN_MODS_MORE = { text = "A MAIS", human = false }
@@ -198,6 +200,8 @@ OAG_RACE_CLASS_ZONE = { text = "ZONA", human = false }
 OAG_RACE_CLASS_NONE = { text = "NENHUMA", human = false }
 OAG_RACE_WEAPONS = { text = "ARMAS", human = false }
 OAG_RACE_AI_DIFFICULTY = { text = "DIFICULDADE DA IA", human = false }
+OAG_RACE_AI_DRIVER = { text = "PILOTO DA IA", human = false }
+OAG_RACE_AI_PROTOTYPES = { text = "PROTÓTIPOS DA IA", human = false }
 OAG_RACE_KILLS = { text = "ABATES", human = false }
 OAG_RACE_ELIMINATOR_RULES = { text = "REGRAS", human = false }
 OAG_RACE_TARGET = { text = "ALVO", human = false }

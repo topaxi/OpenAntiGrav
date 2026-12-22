@@ -36,7 +36,7 @@ impl Session {
             let title = self.shell.as_ref().map_or("", |shell| shell.title.name);
             if let Err(e) = net.begin_join(&mut race_stage.race, title) {
                 join_error = Some(e);
-            } else if self.settings.replay.record && crate::replays::WRITES {
+            } else if self.settings.replay.record && crate::replays::WRITES && !net.mixed() {
                 // The confirmed run, rebuilt as the room's race (the room is in the
                 // header). Armed after `begin_join`: the tick-zero hash is the
                 // prepared state both ends proved.
@@ -180,8 +180,15 @@ impl Session {
                 Some(source) => {
                     // What the original driver was asked goes into the header, so a
                     // rebuild of the race flies the same opponents.
+                    let chosen = if matches!(source, crate::ai_choice::Source::Free(_))
+                        && race_stage.run.racebox_ai.is_some_and(|ai| ai.ours)
+                    {
+                        crate::ai_choice::AiChoice::Ours
+                    } else {
+                        ai_choice
+                    };
                     let (_, original) =
-                        crate::ai_choice::apply_noting(&mut race_stage.race, ai_choice, source);
+                        crate::ai_choice::apply_noting(&mut race_stage.race, chosen, source);
                     race_stage.note_ai(original, shield_rung);
                 }
                 None => {

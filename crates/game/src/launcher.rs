@@ -517,11 +517,12 @@ impl Launcher {
             }
             return None;
         }
+        let open = self.open_card();
         if self.pointer_add_button(pointer) {
             return None;
         }
         if self.is_cards() {
-            return self.pointer_cards(pointer);
+            return self.pointer_cards(pointer, open);
         }
         if pointer.scroll != 0 {
             self.step(pointer.scroll.signum() as isize);

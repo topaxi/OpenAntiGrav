@@ -35,6 +35,7 @@ pub mod campaign;
 pub mod canvas_shape;
 pub mod contact_cue;
 pub mod craft_laws;
+pub mod cross_play;
 pub mod demo;
 pub mod destroyed;
 pub mod effects;
@@ -128,12 +129,13 @@ pub use race::{
     CircuitBanks, CountdownEvent, CountdownVoice, Crossfade, CueEmitter, Detonator,
     DetonatorAmmoGauge, DetonatorCraft, DetonatorHullCharge, DetonatorLayouts, DetonatorObjects,
     DetonatorPads, DetonatorVoices, EmitterRange, EmitterRanges, GridSplit, GuestRoster, HashedCue,
-    HashedCues, LeachAttachEmitter, LineStreams, RaceDefaults, SequenceTick, ShotEmitter,
-    SoundBanks, SpeedClasses, SpeedPadTeam, StartCue, StreamedSpeech, StreamedZoneLines,
-    TeamVariant, TeamVariants, TrackBanks, VariantJoin, VrBanks, WwiseBank, WwiseCue, WwiseCues,
-    WwiseKeyedSwitch, WwiseState, ZoneAnnouncer, ZoneCircuit, ZoneClassAnnouncer, ZoneClassTone,
-    ZoneCraft, ZoneFallback, ZoneFallbackComposite, ZoneFrame, ZonePalette, ZonePulse,
-    ZoneStageTextures, ZoneStages, ZoneTeamStep, ZoneTransition, ZoneWeight,
+    HashedCues, LeachAttachEmitter, LineStreams, RaceDefaults, RangeSource, SequenceTick,
+    ShotEmitter, SoundBanks, SpeedClasses, SpeedPadTeam, StartCue, StreamedSpeech,
+    StreamedZoneLines, TeamVariant, TeamVariants, TrackBanks, VariantJoin, VrBanks, WwiseBank,
+    WwiseCue, WwiseCues, WwiseKeyedSwitch, WwiseState, ZoneAnnouncer, ZoneCircuit,
+    ZoneClassAnnouncer, ZoneClassTone, ZoneCraft, ZoneFallback, ZoneFallbackComposite, ZoneFrame,
+    ZonePalette, ZonePulse, ZoneStageTextures, ZoneStages, ZoneTeamStep, ZoneTransition,
+    ZoneWeight,
 };
 pub use stereo::{EyeBase, StereoLaw};
 pub use touch::{TouchButton, TouchFrontEnd};
@@ -400,6 +402,9 @@ pub struct Title {
     pub width_throttle: Option<pre_race::Sourced<width_throttle::Law>>,
     /// The attract demo its main menu starts when left alone. See [`demo::Demo`].
     pub demo: demo::Demo,
+    /// The other titles its network races take in, or `None` for a title that races only
+    /// itself. See [`cross_play::CrossPlay`].
+    pub cross_play: Option<&'static cross_play::CrossPlay>,
 }
 
 /// Where a title keeps the music its front end and its races play.

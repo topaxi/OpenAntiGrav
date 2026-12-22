@@ -152,6 +152,8 @@ impl Session {
     /// [`Self::open_menus`] for a run that ended: one whose origin is the REPLAYS page lands on
     /// it, and one off the 2048 map on the map (ADR-0099, decision 1).
     pub(crate) fn open_menus_from(&mut self, origin: Option<Origin>) -> Result<()> {
+        // Every way out of a network race comes through here.
+        self.count_network_race();
         // Whatever opens the menus ends photo mode, so a race parked behind them is not held by it.
         self.leave_photo();
         self.stop_rumble();
@@ -780,6 +782,7 @@ impl Session {
         // already ended its run, but ending it here too means a RACE-page launch can never
         // inherit a stale cell whatever path reached this function.
         self.end_run();
+        self.note_racebox_ai();
         let Some(mut race_options) = self.race_options.take() else {
             warn!("no disc image has been chosen yet, so there is nothing to race");
             return;
@@ -980,7 +983,7 @@ impl Session {
         let Some(shell) = self.shell.as_ref() else {
             return;
         };
-        for warning in team::apply_race_team(shell.title, &shell.teams, race, race_options) {
+        for warning in team::apply_race_team(shell.title, &self.room_teams(), race, race_options) {
             warn!("{warning}");
         }
     }
@@ -1279,7 +1282,7 @@ impl Session {
             .map(|(track, name)| menu::Choice::labelled(&track.id, name))
             .collect();
         model.supply(menu::ValueSource::Tracks, &tracks);
-        model.supply(menu::ValueSource::Teams, &shell.teams);
+        model.supply(menu::ValueSource::Teams, &self.room_teams());
         // Scoped to whichever team `race.team` already names, the same
         // reason the CIRCUIT row above is seeded from `race.mode`, and
         // settled against that list for the reason a two-title race page's own rows are
@@ -1317,6 +1320,7 @@ impl Session {
         let union_classes = self.speed_classes_union();
         model.supply(menu::ValueSource::SpeedClassesUnion, &union_classes);
         model.supply(menu::ValueSource::AiDifficulties, &self.ai_difficulties());
+        self.supply_ai_rows(&mut model);
         model.supply(menu::ValueSource::Languages, &shell.languages);
         model.supply(menu::ValueSource::RaceModes, &shell.modes);
         let (mode, rules) = (self.race_mode(), self.rules_picked());

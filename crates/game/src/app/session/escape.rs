@@ -476,13 +476,51 @@ impl Session {
         records::save_in_background(&self.records);
     }
 
+    /// A network race counts in the lifetime statistics (laps, race time) and pays the team's
+    /// loyalty, and nothing else: no record, medal or ghost. This machine's craft only, at the
+    /// finish and on leaving for the menus. A race that finished is counted and paid once; a
+    /// filing while it still runs adds only what came since and pays nothing. Not on a lost
+    /// device: that run can REJOIN, and would count twice
+    /// (`docs/architecture/persistence.md`, "Network races").
+    pub(crate) fn count_network_race(&mut self) {
+        if self.net.is_none() || self.race_is_unofficial() {
+            return;
+        }
+        let Stage::Race(stage) = self.stack.top_mut() else {
+            return;
+        };
+        if stage.result_saved || stage.race.view_state().viewport_count() > 1 {
+            return;
+        }
+        stage.result_saved = stage.race.core.sim.finished();
+        let observation = stage.observation();
+        let options = stage.run.options.as_ref().or(self.race_options.as_ref());
+        if let (true, Some(shell), Some(options)) =
+            (stage.result_saved, self.shell.as_ref(), options)
+        {
+            super::loyalty_award::bank_race(
+                &mut self.records,
+                shell.title,
+                options.team.as_deref(),
+                stage,
+                observation.laps_completed,
+            );
+        }
+        self.records.count_run(
+            &stage.result_key,
+            &observation,
+            &mut stage.run.filed.counted,
+        );
+        records::save_in_background(&self.records);
+    }
+
     /// Writes the race on screen into the records and the ghost, as leaving it does: the second
     /// capture site, for the modes the finish never reaches (`SpeedLap`, `Zone`) and an abandoned
     /// `TimeTrial`. Guarded by `result_saved`, so a race that saved on finishing writes nothing
     /// twice. A lost device calls it too (`Session::device_check`).
     pub(crate) fn capture_race_result(&mut self) {
-        // A network race files nothing, left or finished (`docs/networking/README.md`,
-        // "Held fixed in a network race").
+        // A network race files no record and no ghost, left or finished (`docs/networking/README.md`,
+        // "Held fixed in a network race"); `count_network_race` keeps its statistics.
         let unofficial = self.race_is_unofficial() || self.net.is_some();
         if let Stage::Race(stage) = self.stack.top_mut()
             && !unofficial
