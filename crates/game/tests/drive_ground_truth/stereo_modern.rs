@@ -9,12 +9,25 @@ use super::stereo::{halves_differ, shift, shot};
 use super::{destroyed_race::vita, drive_with, omega};
 
 /// From a fresh 2048 boot, through its front end's race box, to the grid.
-pub(super) const VITA_TO_A_RACE: &str = "until frontend=\"Boot Intro Movie\" within 600; press start; \
-    until frontend=TitleScreen within 600; press cross; \
-    until frontend=GameModeChoice within 600; ticks 60; press right; ticks 20; press right; \
-    ticks 20; press right; ticks 20; press right; ticks 20; press cross; \
-    until page=race within 600; set race.mode=single_race; select launch_race; press cross; \
-    until stage=race within 6000";
+macro_rules! vita_to_the_race_page {
+    () => {
+        "until frontend=\"Boot Intro Movie\" within 600; press start; \
+         until frontend=TitleScreen within 600; press cross; \
+         until frontend=GameModeChoice within 600; ticks 60; press right; ticks 20; press right; \
+         ticks 20; press right; ticks 20; press right; ticks 20; press cross; \
+         until page=race within 600"
+    };
+}
+macro_rules! vita_to_the_grid {
+    () => {
+        "set race.mode=single_race; select launch_race; press cross; until stage=race within 6000"
+    };
+}
+
+pub(super) const VITA_TO_THE_RACE_PAGE: &str = vita_to_the_race_page!();
+pub(super) const VITA_TO_THE_GRID: &str = vita_to_the_grid!();
+pub(super) const VITA_TO_A_RACE: &str =
+    concat!(vita_to_the_race_page!(), "; ", vita_to_the_grid!());
 
 const VITA_PAUSE: &str = "press start; until stage=menu within 300; select pause_options";
 

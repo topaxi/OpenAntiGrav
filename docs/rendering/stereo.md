@@ -589,7 +589,7 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   (the movie decoder's timing); one run of each build was byte equal.
 - **Open.** 3D switched off and on again within one pause
   keeps the history, as no race frame is drawn in between (read, not seen);
-  2048's eyes at `3D Power` 0 ([below](#2048-and-omega)); stereo with split screen.
+  stereo with split screen.
 
 ## Tags and score popups
 
@@ -833,21 +833,16 @@ Far disparity measures 50 to 52 px of 1280 at 100 % on the circuits looked at.
 **Front end.** Omega's scene backdrop and ship-select craft take HD's front-end pair
 (A 0.01, B (65/900) x 0.2). 2048 has neither.
 
-**Exposure per eye.** Each chain holds an adaptation that one stereo frame must step once per
-eye's own state: Omega's tone map keeps a right-eye state (`omega_tonemap::Chain::run_eye`),
-copied from the left at the first stereo frame and dropped by a mono run.
-
-**Open: 2048's eyes differ at `3D Power` 0.** `oag_post::wo_composite` holds one exposure
-state, which both eyes step, so the right eye adapts from where the left left it: about 0.2 of
-255 in mean brightness (330,000 of 588,000 pixels in a side-by-side race, none past a 2 % fuzz).
-The fix is a right-eye state as Omega's. Its open tests are ignored and run with
-`OAG_REVIEW_FINDINGS=1`: `tests::stereo_eyes::at_zero_power_2048s_second_eye_draws_the_first_eyes_picture`,
-`drive_ground_truth::stereo_modern::a_2048_race_at_no_depth_is_one_picture_to_both_eyes` and
-`drive_ground_truth::stereo_drs::vita_2048_eyes_are_fed_together_and_drawn_at_one_extent`.
+**Exposure per eye.** Omega's tone map and 2048's composite each held one adaptation state,
+which two eyes stepped twice a frame; checked on both, the same fault. Each now keeps a
+right-eye state (`omega_tonemap::Chain::run_eye`, `wo_composite::Chain::run_eye`), copied from
+the left at the first stereo frame and dropped by a mono run. On 2048 the shared state put the
+eyes about 0.2 of 255 apart in mean brightness at `3D Power` 0.
 
 **Checked** (2026-12-22, 2048 EU v104 and Omega EU). At `3D Power` 0 the eyes are equal
 (AE 0) in headless captures at three ticks, race and Zone, on both titles; a capture primes the
-exposure, so it does not show 2048's fault. In the window Omega's are equal, race, pause, menu
+exposure, so it does not show an exposure fault. In the window both titles' are equal, and
+each eye is the mono picture (`drive_ground_truth::stereo_mono`); Omega's also pause, menu
 and ship select, and under FSR 3 and FSR 1 at one dynamic-resolution extent
 (`drive_ground_truth::stereo_modern`, `stereo_drs`). At 100 the race and the Omega front end
 differ and the HUD stays in place. Looked at by eye: Omega's HD, Fury, 2048 and Zone circuits
