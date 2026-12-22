@@ -137,8 +137,16 @@ end of the class's own last lap.
 
 ## Speed lap
 
-Chasing one fast lap; it never ends on its own. `Mode::laps_target` returns `None`. On every title but 2048
-the pause menu's way out leaves the race.
+Chasing one fast lap; it never ends on its own here. `Mode::laps_target` returns `None`. 2048 and
+HD/Fury end it from the pause menu's END SESSION; on Pulse and Pure the pause menu's way out leaves the
+race.
+
+**HD/Fury**
+([speed-lap-end.md](../ghidra/functions/ps3-hdfury-eu/speed-lap-end.md), static, 2026-12-22): END
+SESSION takes `Race::ask_end_session`, so the best lap is recorded, the cell graded, the loyalty paid and
+the end pages open with the lap table, empty when no lap was completed (`speed_lap_hd_ground_truth`).
+The original is also **read to end a run by itself**, on the race's lap total (75, every campaign cell
+authors 7) and on a first gold lap (80). Neither is wired and neither is checked live.
 
 **2048 ends it from the pause menu**
 ([speed-lap-end.md](../ghidra/functions/vita-2048-eu-v104/speed-lap-end.md), static, 80). END SESSION,

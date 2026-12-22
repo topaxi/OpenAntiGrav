@@ -28,6 +28,7 @@ mod shield_shell_scroll_ground_truth;
 mod shine_ground_truth;
 mod spawn_heading_ground_truth;
 mod speed_lap_2048_ground_truth;
+mod speed_lap_hd_ground_truth;
 mod split_end_race_ground_truth;
 mod split_grid_ground_truth;
 mod split_head_to_head_ground_truth;

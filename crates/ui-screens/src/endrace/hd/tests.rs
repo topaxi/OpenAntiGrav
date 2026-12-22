@@ -8,6 +8,8 @@ use oag_ui::screen::Screens;
 mod cursor;
 mod scored;
 
+use crate::endrace::LapSplit;
+
 /// `Data\Plugins\Frontend\Gui\EndRace_Definition.xml` in miniature - the
 /// same container shape the real file authors (`<Block>` headers/options,
 /// `Grid{col}.{row}` cells at `x="0" y="0"`), trimmed to two rows and four
@@ -120,6 +122,7 @@ fn grid_slot_matches_only_the_numeric_column_dot_row_names() {
 fn grid_cell_text_reads_place_and_time_and_nothing_past_column_one() {
     let model = FieldResults {
         detonator: None,
+        speed_lap: None,
         loyalty: None,
         headline: Headline::TimeTrial,
         rows: vec![
@@ -170,6 +173,7 @@ fn row_y_steps_down_from_the_grid_s_own_measured_top() {
 fn results_draws_only_the_two_captioned_columns_and_the_resolved_headline() {
     let model = FieldResults {
         detonator: None,
+        speed_lap: None,
         loyalty: None,
         headline: Headline::TimeTrial,
         rows: vec![FieldRow {
@@ -224,6 +228,7 @@ fn results_draws_only_the_two_captioned_columns_and_the_resolved_headline() {
 fn results_repositions_the_highlight_onto_the_player_s_row() {
     let model = FieldResults {
         detonator: None,
+        speed_lap: None,
         loyalty: None,
         headline: Headline::TimeTrial,
         rows: vec![
@@ -307,6 +312,7 @@ fn menu_draws_only_the_options_the_model_actually_lists() {
 fn results_uses_hds_own_place_idstring_and_never_leaks_the_target_or_loyalty_placeholders() {
     let model = FieldResults {
         detonator: None,
+        speed_lap: None,
         loyalty: None,
         headline: Headline::Position(1),
         rows: vec![FieldRow {
@@ -503,6 +509,7 @@ fn results_draws_the_loyalty_block_off_the_award_and_the_total() {
     let draw = |loyalty| {
         let model = FieldResults {
             detonator: None,
+            speed_lap: None,
             loyalty,
             headline: Headline::Position(1),
             rows: Vec::new(),
@@ -564,6 +571,7 @@ fn unnamed_loyalty_blocks_draw_as_blocks_with_their_label_inset() {
     .unwrap();
     let model = FieldResults {
         detonator: None,
+        speed_lap: None,
         loyalty: None,
         headline: Headline::Position(1),
         rows: Vec::new(),
@@ -609,6 +617,7 @@ fn a_two_person_race_names_and_highlights_each_person() {
     };
     let model = FieldResults {
         detonator: None,
+        speed_lap: None,
         loyalty: None,
         headline: Headline::Several,
         rows: vec![row(1, Some(1)), row(2, Some(2))],
@@ -661,6 +670,7 @@ fn a_named_person_is_drawn_by_name() {
     };
     let model = FieldResults {
         detonator: None,
+        speed_lap: None,
         loyalty: None,
         headline: Headline::Several,
         rows: vec![row(1, 1, Some("Ada")), row(2, 2, None)],
@@ -682,4 +692,50 @@ fn a_named_person_is_drawn_by_name() {
     assert!(texts.contains(&"Ada".to_string()), "{texts:?}");
     assert!(texts.contains(&"PLAYER 2".to_string()), "{texts:?}");
     assert!(!texts.contains(&"PLAYER 1".to_string()), "{texts:?}");
+}
+
+/// A Speed Lap's results are its lap table: the lap headers, a row per lap with its time and
+/// pads, and none of the field's place column; with no lap, the headers alone.
+#[test]
+fn a_speed_lap_lists_its_laps_in_place_of_the_field() {
+    let draw = |laps: Vec<LapSplit>| {
+        let model = FieldResults {
+            detonator: None,
+            speed_lap: Some(laps),
+            loyalty: None,
+            headline: Headline::SpeedLap,
+            rows: vec![FieldRow {
+                zone: None,
+                score: None,
+                place: 1,
+                time_ticks: Some(9999),
+                player: true,
+                seat: None,
+                name: None,
+                team: None,
+            }],
+        };
+        texts(&hd_results_draw_list(
+            &model,
+            &results_layout(),
+            &skin(),
+            &Frame::default(),
+            &strings(),
+            None,
+            false,
+            &|_| None,
+        ))
+    };
+    let flown = draw(vec![LapSplit {
+        lap: 1,
+        ticks: 2100,
+        boosts: Some(9),
+    }]);
+    assert!(flown.contains(&"IG_HUD_LAP".to_string()), "{flown:?}");
+    assert!(flown.contains(&format_ticks(2100)), "{flown:?}");
+    assert!(!flown.contains(&"POS".to_string()), "{flown:?}");
+    assert!(!flown.contains(&format_ticks(9999)), "{flown:?}");
+    let none = draw(Vec::new());
+    assert!(none.contains(&"IG_HUD_LAP".to_string()), "{none:?}");
+    assert!(!none.contains(&format_ticks(9999)), "{none:?}");
 }
