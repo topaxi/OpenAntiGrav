@@ -14,8 +14,8 @@ HD's END SESSION ends the run into its end pages
 
 ## Open
 
-- **HD's automatic ends** (lap total, first gold lap) are read, not wired. The page has the conditions and
-  the cheapest live check.
+- **HD's automatic ends** (lap total, first gold lap): settled 2026-12-22, not wired. The code reads that way,
+  play of the original contradicts it. What the results table shows past seven laps is unread.
 - **Omega**: checked in part, not wired. No end pages for Omega here, so END SESSION leaves the race.
   Its lap total, gold end and results table are unread.
 - **HD's Time Trial table** (`0x002239a8`) is read and not wired; it draws as a race row.
@@ -24,4 +24,4 @@ HD's END SESSION ends the run into its end pages
 
 ## Next Steps
 
-1. Run the live check on RPCS3 and settle the automatic ends.
+1. Read what fills HD's lap table past seven laps.
