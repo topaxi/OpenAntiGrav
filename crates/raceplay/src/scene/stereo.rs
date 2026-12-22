@@ -4,7 +4,10 @@
 //! the whole picture from its own camera ([`crate::stereo::Eye`], set on the race's view for the
 //! eye's draw so every reader of the camera sees it), into its own colour target, with its own
 //! camera history (the blur's previous matrices, the jitter phase, the upscaler's record) and,
-//! on HD, Omega and 2048, its own exposure state. The depth, velocity, linear scene, shadow maps, mirror and
+//! on HD, Omega and 2048, its own exposure state. **What the camera does not decide is drawn once**,
+//! by the left eye, for both (`Scene::does_frame_work`): the shadow and sun occlusion maps, the
+//! scenery and craft clocks, the advert cards. Where that work is culled it is culled by both
+//! cameras (`Scene::onlookers`). The depth, velocity, linear scene, mirror and
 //! glass are one allocation each eye rewrites before it reads (`frame_plan::plan_stereo`), so an
 //! eye's commands are recorded and submitted before the next eye's, and anything that reads them
 //! for that eye (an upscaler, the HUD) goes in the eye's `after_eye` hook.
@@ -57,10 +60,18 @@ impl Scene {
             wo.prepare_right_eye(targets[1].device, targets[1].queue);
         }
         let mut stats = SceneStats::default();
+        let second = plan.view(1).main_view();
+        self.second_eye_frustum.set(
+            settings
+                .cull
+                .then(|| Frustum::from_view_projection(second.projection * second.view)),
+        );
         self.histories[motion::RIGHT_EYE_HISTORY].join(&self.histories[0]);
         for ((gpu, eye), effects) in targets.into_iter().zip(eyes(pair)).zip(effects) {
             race.view.set_eye(Some(eye));
             self.stereo_eye.set(Some(eye.side));
+            // What no camera decides is the first eye's to do; the second reads it.
+            self.reuse_frame_work.set(eye.side == Side::Right);
             self.history.set(match eye.side {
                 Side::Left => 0,
                 Side::Right => motion::RIGHT_EYE_HISTORY,
@@ -90,6 +101,8 @@ impl Scene {
             self.keep_eye_closing(eye.side, &plan.view(eye.side.index()).passes);
         }
         race.view.set_eye(None);
+        self.reuse_frame_work.set(false);
+        self.second_eye_frustum.set(None);
         self.stereo_eye.set(None);
         self.history.set(0);
         plan.finish();

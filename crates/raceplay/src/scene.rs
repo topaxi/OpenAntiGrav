@@ -88,6 +88,9 @@ pub(crate) struct FrameWork {
     /// animated nodes whose bound reaches that layer's box, and never a static one.
     #[cfg(test)]
     pub(crate) track_ranges_in_depth_map: u32,
+    /// The sun occlusion maps drawn, a craft each.
+    #[cfg(test)]
+    pub(crate) hulls_shaded: u32,
 }
 
 /// The track and the ship on the GPU, drawn from a chase camera.
@@ -372,8 +375,12 @@ pub struct Scene {
     frame_work: std::cell::Cell<FrameWork>,
     /// Set while a window of a multi-window race draws after another window of the same
     /// frame: that window already did the camera-independent work, so this one reads what
-    /// it left (see [`Scene::render_window`]). Never set outside a window's draw.
+    /// it left (see [`Scene::render_window`]). Set for a 3D frame's second eye too, which reads
+    /// what the first left. Never set outside those draws.
     reuse_frame_work: std::cell::Cell<bool>,
+    /// The right eye's culling frustum while a 3D frame's first eye draws, so the work it does
+    /// for both covers what only the second sees (`Scene::onlookers`).
+    second_eye_frustum: std::cell::Cell<Option<Frustum>>,
     /// The blob quads and projected hulls [`Scene::shadow_geometry`] gathered for
     /// the frame in progress. A split screen gathers once, on its first view, and
     /// every later view uploads the same lists: where the craft cast is not a
@@ -1405,6 +1412,7 @@ impl Scene {
             shadow_rank: Default::default(),
             frame_work: Default::default(),
             reuse_frame_work: std::cell::Cell::new(false),
+            second_eye_frustum: std::cell::Cell::new(None),
             sun_occlusion: std::cell::RefCell::new(sun_occlusion),
             hull_shade,
             sun_occlusion_shade: std::cell::Cell::new(hull_shade),

@@ -64,7 +64,8 @@ Still unread (measure; recipes in `docs/rendering/stereo.md`):
 - **For 5e: measured 2026-12-22** (`docs/rendering/stereo.md`, "Which passes run
   per eye"): the original shares no render pass between the eyes (92). Ship depth,
   sun occlusion and card targets are redrawn with identical matrices, so sharing
-  them is an optimisation of ours, not the original's. Its 320x180 bloom history
+  them is an optimisation of ours, not the original's: landed, with the cost of 3D
+  per title (`docs/rendering/stereo.md`, "What the eyes share, and what 3D costs"). Its 320x180 bloom history
   blends the other eye's previous picture in 3D (88). Unread: whether the hull
   probe SPU job (`0x003c4a70`) runs per frame or per eye.
 - 02.51's mode-0 camera (`FUN_000f5d54`) is unidentified; wiring needs only
@@ -135,6 +136,8 @@ player-set size in inches.
    steps down from render scale 200 (`docs/rendering/fsr3.md`, "The lock scatter
    above 100%").
 2. Left open:
+   - The shared build's cost is measured at 1920x1080 only; 1280x800 and 3840x2160 are
+     the unshared build's (`just bench-render hd 2048 --views 1,3d --passes --size 3840x2160`).
    - The overlay's scene, blur, bloom and upscale rows show the left eye alone.
    - Not stereo's: with BLOOM off, Pulse and Pure's first 2D race frame after a
      load still adds the warm-up's glow (`composite_bloom_now` ignores bloom off;

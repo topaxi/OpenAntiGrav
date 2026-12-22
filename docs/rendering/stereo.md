@@ -485,8 +485,8 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   uncrossed (`stereo::tests`).
 - **One plan, two eyes.** `plan_stereo` builds one `FramePlan` holding two
   views in eye order, each with its own reflection, behind-glass and scene
-  passes; the portal view, drawn before both, is the one target the plan shares
-  (`FramePlan::eyes_keep_apart`). `Scene::render_stereo` records and submits
+  passes; what no camera decides is drawn once and shared by name
+  (`FramePlan::shared`, checked by `FramePlan::eyes_keep_apart`; [below](#what-the-eyes-share-and-what-3d-costs)). `Scene::render_stereo` records and submits
   each eye apart, as a split records its views. The view, projection and camera
   position every pass reads see the eye through `RaceView::set_eye`; the craft
   shadow ranking stays once a frame, as it is for a split.
@@ -590,6 +590,65 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
 - **Open.** 3D switched off and on again within one pause
   keeps the history, as no race frame is drawn in between (read, not seen);
   stereo with split screen.
+
+## What the eyes share, and what 3D costs
+
+Measured 2026-12-22. HD itself redraws every pass per eye
+([above](#which-passes-run-per-eye-0251-2026-12-22)); sharing is an optimisation of ours, and
+both eyes' pictures equal the unshared build's (AE 0 in captures of every title at `3D DEPTH`
+100, at four ticks on the NVIDIA card and two on the Intel one, and at one with `mapped` shadows).
+
+**Shared: drawn in the left eye's passes, read by both** (`Scene::does_frame_work`): the craft
+shadow maps, the sun occlusion and self-shadow maps, the shadow gather, the scenery and craft
+animation tables, the hull shine coordinates, the Zone equaliser, the advert cards and the
+track's video screens. Work that is culled is culled by both cameras (`Scene::onlookers`), so
+what only the right eye sees is current. The cards are the exception: the right eye draws the
+cards the left did not see, since its visible set is not known while the left eye draws. A
+movie frame is handed out once, so the left eye uploads the screens inside the right eye's
+frustum too.
+
+**Per eye, because the camera decides them**: the mirror and the tunnel glass, the scene, every
+post chain with its exposure and history, lens and sun flares, 2048's wake.
+
+One race per title, 3,000 ticks, 1920x1080, scene only (no HUD, no upscaler, no eye output
+pass), mean of 3 or 4 interleaved rounds on a machine with nothing else running. `GPU` is the
+sum of every timed pass. Milliseconds:
+
+| Adapter | Title | Mono frame | 3D frame, unshared | 3D frame, shared | Mono GPU | 3D GPU, unshared | 3D GPU, shared |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| NVIDIA RTX PRO 2000 (laptop) | HD | 2.91 | 5.95 | 5.04 | 1.35 | 2.69 | 2.53 |
+| | Pulse | 1.68 | 2.63 | 2.62 | 0.24 | 0.50 | 0.49 |
+| | Pure | 0.86 | 1.33 | 1.27 | 0.30 | 0.68 | 0.69 |
+| | 2048 | 2.64 | 4.59 | 4.20 | 1.00 | 2.04 | 2.00 |
+| | Omega | 2.51 | 5.26 | 5.29 | 1.27 | 2.44 | 2.52 |
+| Intel Graphics (ARL) | HD | 5.05 | 10.02 | 8.86 | 4.70 | 9.32 | 8.35 |
+| | Pulse | 2.21 | 2.78 | 2.71 | 1.20 | 1.90 | 1.88 |
+| | Pure | 1.20 | 2.37 | 2.32 | 0.98 | 2.01 | 1.99 |
+| | 2048 | 4.54 | 9.14 | 8.64 | 3.86 | 7.83 | 7.47 |
+| | Omega | 4.18 | 8.38 | 8.28 | 3.76 | 7.56 | 7.47 |
+
+HD gains about 0.9 ms a frame on the NVIDIA card and 1.2 ms on the Intel one, 2048 0.4 and
+0.5 ms. On Pulse, Pure and Omega the frame moves by less than the rounds differ; only the
+pass itself shows a saving. Omega's GPU sum on the NVIDIA card is noisy (mono rounds 1.09 to
+1.51 ms), so its rise there is not a finding.
+
+The right eye's cost of each shared pass, unshared to shared, in microseconds of GPU:
+
+| Pass | HD, NVIDIA | HD, Intel | 2048, NVIDIA | 2048, Intel | Omega, NVIDIA | Omega, Intel |
+| --- | --- | --- | --- | --- | --- | --- |
+| Sun occlusion | 110 to 0 | 414 to 0 | 48 to 0 | 83 to 0 | not timed | not timed |
+| Self shadow | 33 to 0 | 176 to 0 | 8 to 0 | 51 to 0 | not timed | not timed |
+| Craft shadow maps | 26 to 0 | 147 to 0 | 27 to 0 | 229 to 0 | not timed | not timed |
+| Advert cards | 98 to 10 | 253 to 32 | 3 to 0 | 8 to 0 | 31 to 0 | 90 to 0 |
+
+On the CPU, recording the shadow and occlusion maps falls from about 98 to 0 us in the right
+eye on HD and from 79 to 1 on 2048. `bench-render` measures all of it (`--views 3d --passes`,
+[render-bench.md](../tools/render-bench.md)).
+
+**Unshared 3D against mono at other sizes**: twice the mono frame within about a tenth on HD,
+2048 and Omega at 1280x800 and 3840x2160 on both adapters (Omega 2.3 times at 1280x800 on the
+NVIDIA card, 2048 2.25 times at 3840x2160 on the Intel one); Pulse and Pure 1.5 to 1.7 times
+at 1280x800 and 2.0 to 2.1 at 3840x2160. The shared build was measured at 1920x1080 only.
 
 ## Tags and score popups
 

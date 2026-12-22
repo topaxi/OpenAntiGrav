@@ -234,6 +234,8 @@ struct CardGpu {
     wrap: bool,
     /// Whether the target has been drawn into yet.
     drawn: std::cell::Cell<bool>,
+    /// The [`Cards::frame`] it was last drawn on.
+    drawn_on: std::cell::Cell<Option<u32>>,
     /// The track's draws that show this card ([`Cards::bind_into`]).
     shown_by: Vec<ListDraw>,
     #[cfg(test)]
@@ -320,7 +322,8 @@ impl Seen<'_> {
 
 /// Draws the cards of `cards`, if the circuit has any, ahead of the scene pass that samples
 /// them, at `seconds` on the scenery clock: every card, or with `seen` only the cards a
-/// track draw that survives its culling shows.
+/// track draw that survives its culling shows. `rest` is a 3D frame's second eye: it draws
+/// only what its first eye, which drew the cards it saw itself, left out.
 ///
 /// A card is a function of the scenery clock alone, cleared before each draw, so one left
 /// out holds a picture nobody samples and is drawn whole on the frame a view shows it
@@ -333,6 +336,7 @@ pub(super) fn render(
     seconds: f32,
     (race, anim_seconds): (&Race, Option<f32>),
     seen: Option<Seen<'_>>,
+    rest: bool,
 ) {
     if oag_gpu::skip::skipped("adverts") {
         return;
@@ -344,6 +348,7 @@ pub(super) fn render(
             seconds,
             &|timeline| timeline.seconds(race, anim_seconds),
             seen,
+            rest,
         );
     }
 }
@@ -447,6 +452,7 @@ impl Cards {
                 colour: target.create_view(&Default::default()),
                 wrap: card.wrap,
                 drawn: std::cell::Cell::new(false),
+                drawn_on: std::cell::Cell::new(None),
                 shown_by: Vec::new(),
                 #[cfg(test)]
                 target,
@@ -520,7 +526,7 @@ impl Cards {
     }
 
     /// Draws every card into its target at `seconds` on the scenery clock, or with `seen`
-    /// only the cards that view shows ([`render`]).
+    /// only the cards that view shows, or the `rest` of those ([`render`]).
     pub(super) fn render(
         &self,
         queue: &wgpu::Queue,
@@ -528,14 +534,24 @@ impl Cards {
         seconds: f32,
         gantry_clock: &dyn Fn(&crate::gantry::CardTimeline) -> f32,
         seen: Option<Seen<'_>>,
+        rest: bool,
     ) {
         // A card is drawn into its own texture, outside any view: its matrices go straight to
         // its own buffer.
         let queue = &Uploads::immediate(queue);
         oag_gpu::skip::extra_passes(encoder, self.pass_probe.as_ref());
         let draws = !oag_gpu::skip::skipped("advert-draws");
-        let frame = self.frame.replace(self.frame.get().wrapping_add(1));
+        let next = self.frame.get();
+        let frame = if rest {
+            next.wrapping_sub(1)
+        } else {
+            self.frame.set(next.wrapping_add(1));
+            next
+        };
         for (index, card) in self.cards.iter().enumerate() {
+            if rest && card.drawn_on.get() == Some(frame) {
+                continue;
+            }
             if seen.is_some_and(|seen| !seen.shows(&card.shown_by)) {
                 continue;
             }
@@ -557,6 +573,7 @@ impl Cards {
                 None => None,
             };
             card.drawn.set(true);
+            card.drawn_on.set(Some(frame));
             let seconds = if reducible && off {
                 HELD_SECONDS
             } else {

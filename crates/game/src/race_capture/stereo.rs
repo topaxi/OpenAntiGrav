@@ -28,6 +28,20 @@ impl Shots {
         }
     }
 
+    /// How the eyes lie apart and what they are laid into.
+    pub(super) fn stereo(&self) -> Stereo {
+        self.eyes.stereo
+    }
+
+    /// The right eye's target, the twin of `left`'s.
+    pub(super) fn right_eye(&self, left: Gpu<'_>) -> wgpu::TextureView {
+        let mut anaglyph = self.anaglyph.borrow_mut();
+        anaglyph
+            .get_or_insert_with(|| Anaglyph::new(left.device, left.view.texture().format()))
+            .right_eye(left.device, left.view.texture())
+            .clone()
+    }
+
     /// Both eyes of the frame at the first shot, the left into `left`; both eyes' sum after.
     pub(super) fn render(
         &self,
@@ -42,12 +56,9 @@ impl Shots {
                 motion_blur,
                 ..Default::default()
             };
-            let mut anaglyph = self.anaglyph.borrow_mut();
-            let anaglyph = anaglyph
-                .get_or_insert_with(|| Anaglyph::new(left.device, left.view.texture().format()));
-            let right = anaglyph.right_eye(left.device, left.view.texture());
+            let right = self.right_eye(left);
             let right = RightEye {
-                view: right,
+                view: &right,
                 effects: WindowEffects {
                     motion_blur,
                     ..Default::default()

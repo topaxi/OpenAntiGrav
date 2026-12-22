@@ -46,6 +46,7 @@ not a hang.
 | `1` | none: one view | `<title>.json` / `.csv` (as before the cases existed) |
 | `2h` | `--players 2 --split-cut horizontal` (one view above the other) | `<title>-2h.json` |
 | `2v` | `--players 2 --split-cut vertical` (side by side) | `<title>-2v.json` |
+| `3d` | none; `OAG_STEREO=side-by-side` in the environment: one race, both eyes | `<title>-3d.json` |
 
 The split cases chose the opponents' AI before the second person was seated until 2026-10-14
 (the original driver flew a two-human race); it is chosen after now, and the frame figures did
@@ -81,6 +82,11 @@ What a split frame records differs from one view in four ways, all in
   `frame_us`, which is where their cost is read (see "Per-view glow" in the split-screen page).
 - `settings` gains `views` and `split_cut`, so a split result never compares clean against a
   one-view one.
+
+A 3D frame (`Scene::render_stereo`) also records and submits its own command buffers. It adds
+`gpu_eye<N>_us` and `cpu_eye<N>_us` (left 0, right 1); `gpu_scene_us`, `gpu_blur_us` and
+`gpu_bloom_us` are both eyes' sums. The HUD, the upscaler and the pass that packs the eyes are not
+in it. Its `final_state_hash` is the one-view race's.
 
 The simulation is the same race whichever way the cut goes: `2h` and `2v` end on one
 `final_state_hash` (`render_bench_ground_truth::a_split_race_is_benched_per_view_...`),
@@ -129,6 +135,12 @@ not need the `perf-probe` feature.
 | `frame_us` | wall time from the previous frame's start to this one's: **the pipelined frame time**, no idle between frames, at most 2 submissions outstanding (the loop waits on submission N-2). This is the number a frame budget is read against |
 | `draws`, `culled`, `triangles` | what the scene submitted |
 | `lap` | the lap the player was on |
+
+`--passes` times every labelled GPU pass outside those pairs too (`oag_gpu::timing::stamp`:
+shadow maps, cards, post chains) and writes them under `passes`, a list per eye of
+`{mean_us, ran, frames}` for each label. `gpu_us` does not include them.
+`--renderer "vulkan: <adapter name>"` picks the GPU by its RENDERER row's spelling, and
+`--ticks N` ends the race at tick N.
 
 `--motion-blur-resolution full|half` sets `[render_profiles.<title>] motion_blur_resolution`
 for every run, the blur's gather resolution (`half` gathers a quarter of the pixels and blends

@@ -187,6 +187,7 @@ mod split_temporal;
 mod split_windows;
 mod stereo_eyes;
 mod stereo_fsr3;
+mod stereo_shared;
 mod streak_census;
 mod streak_quads;
 mod sub_weapon;
