@@ -414,6 +414,7 @@ const DEFAULTS: RaceDefaults = RaceDefaults {
     hover_rig: None,
     zone_hover_rig: None,
     later_collider_wins_tie: crate::pre_race::Sourced::chosen(false),
+    exact_record_scale: false,
     zone_handling: None,
     craft_laws: None,
     hull_shake: None,

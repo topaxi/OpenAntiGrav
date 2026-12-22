@@ -55,6 +55,7 @@ use oag_assets::{Archives, Result};
 use oag_title::{ArchiveCandidates, ForeignSerial, Platform, Title};
 
 pub mod campaign;
+pub mod cross_play;
 pub mod effects;
 pub mod endrace;
 pub mod frontend;
@@ -282,6 +283,7 @@ pub const TITLE: &Title = &Title {
         },
     )),
     // `demo_definition.xml` authors the any-press exit and no timer: the durations are Pulse's. `docs/ui/attract-demo.md`.
+    cross_play: Some(&cross_play::CROSS_PLAY),
     demo: oag_title::demo::Demo::inheriting(
         "Pulse",
         oag_title::pre_race::Sourced::measured(oag_title::demo::Exit::AnyInput),

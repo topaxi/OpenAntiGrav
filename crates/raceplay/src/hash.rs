@@ -21,6 +21,75 @@ impl RaceSim {
             })
     }
 
+    /// A fingerprint of the race's rules and its field, whatever files the circuit came from:
+    /// two titles that load one circuit from two copies start with a last bit of difference in
+    /// a grid position, so a mixed room compares this where another compares
+    /// [`Self::state_hash`].
+    ///
+    /// It covers who flies what and how (each craft's handling, armament and energy, the seats,
+    /// the generator), how the race ends, and the laws and the weapon table it runs by, each
+    /// through its `Debug` text, which spells a float exactly.
+    #[must_use]
+    pub fn rules_hash(&self) -> u64 {
+        use std::fmt::Write as _;
+        let mut text = String::new();
+        let world = &self.world;
+        for ship in &world.ships[..usize::from(world.ship_count).min(oag_gameplay::MAX_SHIPS)] {
+            let _ = write!(
+                text,
+                "{:?}{:?}{:?}",
+                ship.handling, ship.armament, ship.physics.shield
+            );
+        }
+        for race in &world.race {
+            let _ = write!(text, "{:?}{:?}", race.mode, race.laps_target);
+        }
+        let _ = write!(text, "{:?}{:?}", world.controllers, world.rng.snapshot());
+        let _ = write!(
+            text,
+            "{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}",
+            self.weapons_on,
+            self.allowed_weapons,
+            self.weapon_pad_refresh,
+            self.pickup_roster,
+            self.weapon_pad_sets,
+            self.physics_laws,
+            self.hover_rig,
+            // A Zone race's ending is models and a sound, read only where the disc has them.
+            oag_title::destroyed::DestroyedCraft {
+                zone_end: None,
+                ..self.destroyed
+            },
+            self.class_gravity_scale,
+            self.start_boost,
+            self.scheme,
+            (
+                self.leach_drain,
+                self.blast_push,
+                self.leach_beams,
+                self.quake_hit,
+                self.rocket_open_air,
+                self.plasma_fall,
+                self.missile_endings,
+                self.own_craft_box_hides_track,
+                self.surface_probe_lengths,
+            ),
+        );
+        if let Some(weapons) = &self.weapons {
+            // A table may list a class this race does not run: 2048's copy has one more.
+            let mut weapons = oag_tables::weapons::WeaponStats::clone(weapons);
+            weapons
+                .pickups
+                .retain(|pickups| pickups.class.eq_ignore_ascii_case(&self.class));
+            let _ = write!(text, "{weapons:?}");
+        }
+        let mut hasher = oag_core::hash::StateHasher::new();
+        for byte in text.bytes() {
+            hasher.write_u8(byte);
+        }
+        hasher.finish()
+    }
+
     /// One 64-bit fingerprint of everything this race carries from tick to tick.
     ///
     /// [`oag_gameplay::hash::hash_world`] plus the pad state, which lives here

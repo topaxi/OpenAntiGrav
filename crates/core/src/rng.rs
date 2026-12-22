@@ -127,12 +127,21 @@ impl Rng {
     /// before it will show why. So a world hash covers this, and that is the
     /// only reason it is public - see `oag_gameplay::hash::hash_world`.
     ///
-    /// Deliberately not a way to *set* the state: a caller that could would be
-    /// able to rewind or fork the stream, and the seed is the only supported
-    /// way to decide what it produces.
+    /// [`Self::resume`] is the one way back, for a peer that takes over another machine's whole
+    /// state; everything else decides what a generator produces by its seed.
     #[must_use]
     pub fn snapshot(&self) -> [u32; 4] {
         self.state
+    }
+
+    /// A generator standing where [`Self::snapshot`] says another one stood, or `None` for the
+    /// all-zero state, which would emit zeros for ever.
+    ///
+    /// For a network client adopting the server's state and nothing else: a caller inside the
+    /// simulation that rewound or forked the stream would break the replay.
+    #[must_use]
+    pub fn resume(state: [u32; 4]) -> Option<Self> {
+        (state != [0; 4]).then_some(Self { state })
     }
 }
 
@@ -161,6 +170,15 @@ mod tests {
         0x4cb9_b57a,
         0xde9d_7431,
     ];
+
+    #[test]
+    fn a_resumed_generator_goes_on_where_the_other_stood() {
+        let mut ours = Rng::new(9);
+        ours.next_u32();
+        let mut theirs = Rng::resume(ours.snapshot()).expect("a live state");
+        assert_eq!(ours.next_u64(), theirs.next_u64());
+        assert!(Rng::resume([0; 4]).is_none());
+    }
 
     #[test]
     fn matches_the_published_reference_vector() {

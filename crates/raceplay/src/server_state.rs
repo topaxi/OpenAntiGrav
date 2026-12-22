@@ -1,0 +1,565 @@
+//! The part of a race's state one machine can hand another that loaded the same race from
+//! another title's files (`docs/architecture/adr/0130-a-mixed-room-sends-the-servers-state.md`).
+//!
+//! Two copies of a circuit that differ in rounding part within a tick, so a mixed room's client
+//! cannot re-run its way to the server's state: it runs the server's inputs and then takes this.
+//! What is sent is every craft (pose, speeds, timers, pickup, standing), every person's race
+//! state, every shot, beam and wave, and the pads still cooling down.
+//!
+//! What stays each machine's own, because it is read off that machine's own files or restated
+//! every tick: a craft's handling, muzzle and segment, its contact with its own collision, its
+//! AI driver's memory, the pad and wall dwell caches, and the respawn trail. All of it feeds
+//! only what the craft does until the next state.
+//!
+//! **Zone Battle's and Detonator's fields are not sent**, so neither may run in a mixed room.
+
+mod words;
+
+use oag_core::math::{Quat, Vec3};
+use oag_core::rng::Rng;
+use oag_gameplay::world::{Ship, World};
+use oag_gameplay::{MAX_PLAYERS, MAX_SHIPS};
+use oag_physics::barrel_roll::TapDirection;
+use oag_physics::flip::Flip;
+use oag_physics::launch::{Grade, LaunchState};
+use oag_physics::{Body, CraftState, ShipState};
+use oag_race::{LapGate, RaceState, Standing};
+use oag_tables::weapons::{DisruptorEffectKind, Weapon};
+use oag_weapons::disruption::Disruption;
+use oag_weapons::pickup::Held;
+use oag_weapons::projectile::leach_beam::{Beam, Kind};
+use oag_weapons::projectile::quake::Wave;
+use oag_weapons::projectile::repulser::{Front, Repulser};
+use oag_weapons::projectile::{MAX_PROJECTILES, Projectile, Projectiles};
+
+use crate::RaceSim;
+pub use words::StateError;
+use words::{In, Out};
+
+/// More laps than any race runs; past it a lap number is a stranger's.
+const MOST_LAPS: u32 = 1_000;
+
+/// A value a state carries: written whole, and read over what the race holds, so that what a
+/// type keeps for itself stays.
+trait Carried {
+    fn put(&self, out: &mut Out);
+    fn read(&mut self, from: &mut In<'_>) -> Result<(), StateError>;
+}
+
+/// A struct's fields by whether the state carries them. Both patterns are exhaustive: a new
+/// field does not compile until it is named here.
+macro_rules! carried {
+    ($type:ty { $($sent:ident),* $(,)? } keeps { $($kept:ident),* $(,)? }) => {
+        impl Carried for $type {
+            fn put(&self, out: &mut Out) {
+                let Self { $($sent,)* $($kept: _,)* } = self;
+                $($sent.put(out);)*
+            }
+            fn read(&mut self, from: &mut In<'_>) -> Result<(), StateError> {
+                let Self { $($sent,)* $($kept: _,)* } = self;
+                $($sent.read(from)?;)*
+                Ok(())
+            }
+        }
+    };
+}
+
+/// An enum as its place in `$all`.
+macro_rules! one_of {
+    ($type:ty, $what:literal, $all:expr) => {
+        impl Carried for $type {
+            fn put(&self, out: &mut Out) {
+                let at = $all.iter().position(|one| one == self).unwrap_or(0);
+                out.word(u32::try_from(at).unwrap_or(0));
+            }
+            fn read(&mut self, from: &mut In<'_>) -> Result<(), StateError> {
+                *self = $all[from.below($all.len(), $what)?];
+                Ok(())
+            }
+        }
+    };
+}
+
+/// A whole number no wider than a word.
+macro_rules! whole {
+    ($($type:ty),*) => {$(
+        impl Carried for $type {
+            fn put(&self, out: &mut Out) {
+                out.word(u32::from(*self));
+            }
+            fn read(&mut self, from: &mut In<'_>) -> Result<(), StateError> {
+                *self = from.word()?.try_into().map_err(|_| StateError::Range("count"))?;
+                Ok(())
+            }
+        }
+    )*};
+}
+whole!(u8, u16, u32);
+
+one_of!(bool, "flag", [false, true]);
+one_of!(
+    TapDirection,
+    "side",
+    [TapDirection::Left, TapDirection::Right]
+);
+one_of!(
+    Grade,
+    "launch grade",
+    [Grade::Normal, Grade::Stall, Grade::Perfect]
+);
+one_of!(
+    CraftState,
+    "craft state",
+    [
+        CraftState::Racing,
+        CraftState::Destroyed,
+        CraftState::Eliminated
+    ]
+);
+one_of!(
+    LapGate,
+    "lap gate",
+    [
+        LapGate::NeedsNearHalf,
+        LapGate::NeedsFarHalf,
+        LapGate::Ready
+    ]
+);
+one_of!(Kind, "beam", [Kind::Locked, Kind::Unlocked]);
+one_of!(Weapon, "weapon", Weapon::ALL);
+one_of!(DisruptorEffectKind, "disruption", DisruptorEffectKind::ALL);
+
+impl Carried for f32 {
+    fn put(&self, out: &mut Out) {
+        out.word(self.to_bits());
+    }
+    fn read(&mut self, from: &mut In<'_>) -> Result<(), StateError> {
+        *self = from.float()?;
+        Ok(())
+    }
+}
+
+impl Carried for i32 {
+    fn put(&self, out: &mut Out) {
+        out.word(self.cast_unsigned());
+    }
+    fn read(&mut self, from: &mut In<'_>) -> Result<(), StateError> {
+        *self = from.word()?.cast_signed();
+        Ok(())
+    }
+}
+
+/// A tick: a race is far shorter than a word of them.
+impl Carried for u64 {
+    fn put(&self, out: &mut Out) {
+        out.word(u32::try_from(*self).unwrap_or(u32::MAX));
+    }
+    fn read(&mut self, from: &mut In<'_>) -> Result<(), StateError> {
+        *self = u64::from(from.word()?);
+        Ok(())
+    }
+}
+
+impl Carried for Vec3 {
+    fn put(&self, out: &mut Out) {
+        self.to_array().put(out);
+    }
+    fn read(&mut self, from: &mut In<'_>) -> Result<(), StateError> {
+        let mut parts = [0.0; 3];
+        parts.read(from)?;
+        *self = Self::from_array(parts);
+        Ok(())
+    }
+}
+
+impl<T: Carried, const N: usize> Carried for [T; N] {
+    fn put(&self, out: &mut Out) {
+        self.iter().for_each(|one| one.put(out));
+    }
+    fn read(&mut self, from: &mut In<'_>) -> Result<(), StateError> {
+        self.iter_mut().try_for_each(|one| one.read(from))
+    }
+}
+
+/// The value a missing one is read over.
+trait Blank {
+    const BLANK: Self;
+}
+
+macro_rules! blank {
+    ($($type:ty = $blank:expr;)*) => {$(impl Blank for $type { const BLANK: Self = $blank; })*};
+}
+blank! {
+    f32 = 0.0;
+    u8 = 0;
+    u32 = 0;
+    u64 = 0;
+    TapDirection = TapDirection::Left;
+    Weapon = Weapon::Rocket;
+    DisruptorEffectKind = DisruptorEffectKind::ALL[0];
+    [Front; 2] = [Front { index: 0, point: Vec3::ZERO, previous: Vec3::ZERO }; 2];
+    Wave = Wave {
+        owner: 0,
+        progress: 0.0,
+        direction: 0.0,
+        damage: 0.0,
+        slowdown_time: 0.0,
+        hit: [false; MAX_SHIPS],
+        age: 0.0,
+    };
+    Beam = Beam {
+        owner: 0,
+        target: 0,
+        kind: Kind::Locked,
+        age: 0.0,
+        disconnected_at: None,
+        first_drain: false,
+        first_repair: false,
+        damage: 0.0,
+        repair: 0.0,
+        range: 0.0,
+        active_time: 0.0,
+        energy_multiplier: 0.0,
+        slow_ship_factor: 0.0,
+        trip: None,
+    };
+    Repulser = Repulser {
+        owner: 0,
+        age: 0.0,
+        damage: 0.0,
+        force: 0.0,
+        slowdown_time: 0.0,
+        blast_time: 0.0,
+        wave_time: 0.0,
+        fronts: None,
+        hit: [false; MAX_SHIPS],
+        fork: None,
+    };
+}
+
+impl<T: Carried + Blank> Carried for Option<T> {
+    fn put(&self, out: &mut Out) {
+        self.is_some().put(out);
+        if let Some(value) = self {
+            value.put(out);
+        }
+    }
+    fn read(&mut self, from: &mut In<'_>) -> Result<(), StateError> {
+        let mut there = false;
+        there.read(from)?;
+        if there {
+            self.get_or_insert(T::BLANK).read(from)
+        } else {
+            *self = None;
+            Ok(())
+        }
+    }
+}
+
+impl Carried for Body {
+    fn put(&self, out: &mut Out) {
+        let Self {
+            position,
+            orientation,
+            linear_velocity,
+            angular_velocity,
+            // Gathered afresh by every tick.
+            force: _,
+            torque: _,
+            // The craft's own handling.
+            mass: _,
+            inertia: _,
+        } = self;
+        position.put(out);
+        orientation.to_array().put(out);
+        linear_velocity.put(out);
+        angular_velocity.put(out);
+    }
+    fn read(&mut self, from: &mut In<'_>) -> Result<(), StateError> {
+        self.position.read(from)?;
+        let mut turn = [0.0; 4];
+        turn.read(from)?;
+        let turn = Quat::from_array(turn);
+        if (turn.length_squared() - 1.0).abs() > 0.01 {
+            return Err(StateError::Range("orientation"));
+        }
+        self.orientation = turn;
+        self.linear_velocity.read(from)?;
+        self.angular_velocity.read(from)
+    }
+}
+
+carried!(Flip { active, angle, rate, forward } keeps {});
+carried!(LaunchState { multiplier, grade, latched, ticks } keeps {});
+carried!(ShipState {
+    body, airbrake_left, airbrake_right, thrust, brake, steer, reverse_controls, stun_timer,
+    wall_contact_prev, pending_impulse, wall_torque, slowdown_timer, grounded, grounded_prev,
+    sideshift_timers, shift_tap_windows, shift_armed, shift_lockout, roll_taps, roll_tap_timer,
+    roll_phase, roll_target, roll_armed, roll_payout_timer, roll_axis_zone, flip, launch,
+    time_since_landing, time_airborne, mag_lock_blend, pad_timer, pad_direction, shield,
+    craft_state, state_timer, turbo_timer, pad_fade_clock, shield_pickup_timer,
+} keeps {
+    // The drawn leans and the contact with this machine's own magstrips.
+    camera_lean_follower, camera_lean, steer_lean_follower, steer_lean, mag_contact,
+    // Restated every tick from the clock, the mode and the rules.
+    on_grid, released, wrong_way_kill, four_corner, hover_cap, hover_rig, steer_ramp_clamped,
+    air_pitch_bias, pitch_gate, sideshift_grid_gate, turbo_running_laws, inertia_frame,
+    // Off for everybody in a mixed room.
+    pilot_assist,
+});
+carried!(Held {
+    weapon, last, dropping, drop_reload, cannon_rounds, cannon_reload, quake_armed,
+} keeps {});
+carried!(Disruption { kind, timer } keeps {});
+carried!(Standing {
+    lap, gate, reversed, progress, course_index, finish_tick, lap_start_tick, best_lap_ticks,
+    lap_splits, kills, score, deaths,
+} keeps {});
+carried!(Ship {
+    physics, pickup, gift_timer, standing, autopilot_timer, pending_slowdown,
+    pending_thrust_scale, quake_lift, disruption, active,
+} keeps {
+    // This machine's own files.
+    handling, armament, muzzle, segment, track_up,
+    // Who flies it: the tick's record says which seats are away.
+    driver, weapon_ai, handback,
+    // A custom circuit's portals.
+    transit,
+});
+carried!(RaceState {
+    lap, progress, lap_start_tick, best_lap_ticks, lap_splits, score, lap_gate, reversed,
+    finished, course_index,
+} keeps {
+    mode, laps_target,
+    zone, zone_target, zone_timer, zone_dirty, lap_dirty, laps_cleared, perfect_laps,
+});
+carried!(Projectile {
+    kind, position, velocity, surface, owner, lifetime, age, target, bounces, launch_speed_kmh,
+    charge, effect,
+} keeps {
+    orientation,
+});
+carried!(Wave { owner, progress, direction, damage, slowdown_time, hit, age } keeps {});
+carried!(Beam {
+    owner, target, kind, age, disconnected_at, first_drain, first_repair, damage, repair, range,
+    active_time, energy_multiplier, slow_ship_factor, trip,
+} keeps {});
+carried!(Front { index, point, previous } keeps {});
+carried!(Repulser {
+    owner, age, damage, force, slowdown_time, blast_time, wave_time, fronts, hit,
+} keeps {
+    // Which way this machine's own course splits.
+    fork,
+});
+
+impl Carried for Projectiles {
+    /// The live slots, each behind its number plus one; a zero ends them.
+    fn put(&self, out: &mut Out) {
+        for (at, shot) in (1u32..).zip(&self.slots) {
+            if shot.kind.is_some() {
+                out.word(at);
+                shot.put(out);
+            }
+        }
+        out.word(0);
+    }
+    fn read(&mut self, from: &mut In<'_>) -> Result<(), StateError> {
+        let mut seen = [false; MAX_PROJECTILES];
+        loop {
+            let at = from.below(MAX_PROJECTILES + 1, "shot")?;
+            let Some(at) = at.checked_sub(1) else { break };
+            self.slots[at].read(from)?;
+            seen[at] = true;
+        }
+        for (slot, seen) in self.slots.iter_mut().zip(seen) {
+            if !seen {
+                *slot = Projectile::default();
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Carried for World {
+    fn put(&self, out: &mut Out) {
+        let Self {
+            tick,
+            rng,
+            ships,
+            ship_count,
+            race,
+            controllers: _,
+            projectiles,
+            quake,
+            leach_beams,
+            repulsers,
+            detonator: _,
+            zone_battle: _,
+        } = self;
+        tick.put(out);
+        ship_count.put(out);
+        rng.snapshot().put(out);
+        for ship in &ships[..usize::from(*ship_count).min(MAX_SHIPS)] {
+            ship.put(out);
+        }
+        for person in &race[..usize::from(*ship_count).min(MAX_PLAYERS)] {
+            person.put(out);
+        }
+        projectiles.put(out);
+        quake.put(out);
+        leach_beams.put(out);
+        repulsers.put(out);
+    }
+    fn read(&mut self, from: &mut In<'_>) -> Result<(), StateError> {
+        let (mut tick, mut craft) = (0u64, 0u8);
+        tick.read(from)?;
+        craft.read(from)?;
+        if (tick, craft) != (self.tick, self.ship_count) {
+            return Err(StateError::OtherRace);
+        }
+        let mut stands = [0; 4];
+        stands.read(from)?;
+        self.rng = Rng::resume(stands).ok_or(StateError::Range("generator"))?;
+        for ship in &mut self.ships[..usize::from(craft).min(MAX_SHIPS)] {
+            ship.read(from)?;
+        }
+        for person in &mut self.race[..usize::from(craft).min(MAX_PLAYERS)] {
+            person.read(from)?;
+        }
+        self.projectiles.read(from)?;
+        self.quake.read(from)?;
+        self.leach_beams.read(from)?;
+        for repulser in &mut self.repulsers {
+            let fired = |repulser: &Option<Repulser>| {
+                repulser
+                    .as_ref()
+                    .map(|wave| (wave.owner, wave.damage.to_bits()))
+            };
+            let before = fired(repulser);
+            repulser.read(from)?;
+            // Another craft's wave in the slot has not met a split yet.
+            if fired(repulser) != before
+                && let Some(wave) = repulser
+            {
+                wave.fork = None;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Whether every slot number and every course index of `world` is one this race has, on a
+/// course of `samples` points. The rest of the simulation indexes with them unasked.
+fn indices_hold(world: &World, samples: usize) -> bool {
+    let craft = |slot: u8| usize::from(slot) < MAX_SHIPS;
+    let on_course = |index: Option<u32>| index.is_none_or(|index| (index as usize) < samples);
+    let laps = |lap: u32| lap <= MOST_LAPS;
+    let ships = world
+        .ships
+        .iter()
+        .all(|ship| on_course(ship.standing.course_index) && laps(ship.standing.lap));
+    let people = world
+        .race
+        .iter()
+        .all(|race| on_course(race.course_index) && laps(race.lap));
+    let shots = world
+        .projectiles
+        .slots
+        .iter()
+        .all(|shot| craft(shot.owner) && shot.target.is_none_or(craft));
+    let beams = world
+        .leach_beams
+        .iter()
+        .flatten()
+        .all(|beam| craft(beam.owner) && craft(beam.target));
+    let waves = world.quake.is_none_or(|wave| craft(wave.owner))
+        && world.repulsers.iter().flatten().all(|wave| {
+            craft(wave.owner)
+                && wave
+                    .fronts
+                    .iter()
+                    .flatten()
+                    .all(|front| on_course(Some(front.index)))
+        });
+    ships && people && shots && beams && waves
+}
+
+impl RaceSim {
+    /// The state a client of a mixed room takes after running this same tick: the module docs
+    /// say what is in it.
+    #[must_use]
+    pub fn server_state(&self) -> Vec<u8> {
+        let mut out = Out::default();
+        self.world.put(&mut out);
+        self.respawn_delay.put(&mut out);
+        self.last_damager.put(&mut out);
+        // By place, not by number: the two titles list one circuit's pads in different orders.
+        for (pad, left) in self.weapon_pads.iter().zip(&self.weapon_pad_refresh_left) {
+            if *left > 0.0 {
+                true.put(&mut out);
+                pad.centre().put(&mut out);
+                left.put(&mut out);
+            }
+        }
+        false.put(&mut out);
+        out.finish()
+    }
+
+    /// Takes `state`, another machine's [`Self::server_state`] of the tick this race is at.
+    ///
+    /// # Errors
+    ///
+    /// A state of another tick or another field, one cut short, or one holding a value no race
+    /// can: the race is left as it was.
+    pub fn adopt_server_state(&mut self, state: &[u8]) -> Result<(), StateError> {
+        let mut from = In::new(state);
+        let mut world = self.world.clone();
+        world.read(&mut from)?;
+        let samples = self.course.as_ref().map_or(0, |course| course.len());
+        if !indices_hold(&world, samples) {
+            return Err(StateError::Range("index"));
+        }
+        let mut respawn_delay = self.respawn_delay;
+        respawn_delay.read(&mut from)?;
+        let mut last_damager = self.last_damager;
+        last_damager.read(&mut from)?;
+        if last_damager
+            .iter()
+            .flatten()
+            .any(|&slot| usize::from(slot) >= MAX_SHIPS)
+        {
+            return Err(StateError::Range("slot"));
+        }
+        let mut refresh = vec![0.0; self.weapon_pads.len()];
+        for _ in 0..=self.weapon_pads.len() {
+            let mut another = false;
+            another.read(&mut from)?;
+            if !another {
+                break;
+            }
+            let (mut centre, mut left) = (Vec3::ZERO, 0.0f32);
+            centre.read(&mut from)?;
+            left.read(&mut from)?;
+            if let Some(index) = self.pad_nearest(centre, &refresh) {
+                refresh[index] = left;
+            }
+        }
+        from.finish()?;
+        self.world = world;
+        self.respawn_delay = respawn_delay;
+        self.last_damager = last_damager;
+        self.weapon_pad_refresh_left = refresh;
+        Ok(())
+    }
+
+    /// The weapon pad nearest `centre` that `refresh` leaves armed.
+    fn pad_nearest(&self, centre: Vec3, refresh: &[f32]) -> Option<usize> {
+        self.weapon_pads
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| refresh[*index] == 0.0)
+            .map(|(index, pad)| (index, Vec3::from(pad.centre()).distance_squared(centre)))
+            .min_by(|(_, a), (_, b)| a.total_cmp(b))
+            .map(|(index, _)| index)
+    }
+}

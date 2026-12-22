@@ -76,6 +76,7 @@ impl Default for Options {
             speed_pads: None,
             no_driver_for_class: false,
             server_source: false,
+            mixed_room: false,
             zone_stage: None,
             exposure_hold: None,
             ribbon: false,

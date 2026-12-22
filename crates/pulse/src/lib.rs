@@ -175,6 +175,7 @@ pub const TITLE: &Title = &Title {
     rumble: oag_title::rumble::Rumble::Absent,
     width_throttle: None,
     // The 60 s idle test and the 120 s timeout are read off the executable; `docs/ui/attract-demo.md`.
+    cross_play: None,
     demo: oag_title::demo::Demo::PULSE,
     // The two tables Pulse picks between by race mode. `DAT_08b32428` is what
     // selects the file - measured `0` in a single race and `1` in Eliminator,

@@ -52,6 +52,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     hover_rig: None,
     zone_hover_rig: Some(&ZONE_HOVER_RIG),
     later_collider_wins_tie: oag_title::pre_race::Sourced::measured(false),
+    exact_record_scale: false,
     zone_handling: None,
     craft_laws: None,
     hull_shake: None,

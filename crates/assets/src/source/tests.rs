@@ -121,6 +121,7 @@ const TITLE: &Title = &Title {
         hover_rig: None,
         zone_hover_rig: None,
         later_collider_wins_tie: oag_title::pre_race::Sourced::chosen(false),
+        exact_record_scale: false,
         zone_handling: None,
         craft_laws: None,
         hull_shake: None,
@@ -354,6 +355,7 @@ const TITLE: &Title = &Title {
     water: oag_title::water::Water::NONE,
     rumble: oag_title::rumble::Rumble::Absent,
     width_throttle: None,
+    cross_play: None,
     demo: oag_title::demo::Demo::PULSE,
 };
 
