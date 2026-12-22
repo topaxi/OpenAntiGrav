@@ -935,19 +935,24 @@ fn the_intermediates_are_allocated_at_the_ceiling_and_the_cost_is_reportable() {
     );
 }
 
-/// Above 100% two render texels of one presentation texel can both ask for a lock. The first of
-/// them is the stronger here, so a store from each, which leaves whichever ran last, reads back
-/// weaker than the strongest (`docs/rendering/fsr3.md`, "The lock scatter above 100%").
+/// Above 100% two render texels of one presentation texel can both ask for a lock. A store from
+/// each leaves whichever the GPU ran last, so the stronger sits first in one pair and second in
+/// the other: no execution order keeps both (`docs/rendering/fsr3.md`, "The lock scatter above
+/// 100%").
 fn two_locks_on_one_presentation_texel_keep_the_strongest(formats: Formats) {
-    const RENDER: (u32, u32) = (8, 8);
-    const UPSCALE: (u32, u32) = (4, 4);
-    let mut colour = [[0.05f32; 3]; 64];
-    // Render texels (2, 2) and (3, 3) both land on presentation texel (1, 1). Only (2, 2) has
-    // the black texel in its 3x3, which makes it the stronger lock.
-    colour[2 * 8 + 2] = [1.0; 3];
-    colour[3 * 8 + 3] = [0.98; 3];
-    colour[8 + 1] = [0.0; 3];
-    let depth = [0.5f32; 64];
+    const RENDER: (u32, u32) = (16, 16);
+    const UPSCALE: (u32, u32) = (8, 8);
+    let mut colour = [[0.05f32; 3]; 256];
+    let mut set = |x: usize, y: usize, value: f32| colour[y * 16 + x] = [value; 3];
+    // Each pair lands on one presentation texel, and only the member beside the black texel
+    // has it in its 3x3, which makes its lock the stronger.
+    set(2, 2, 1.0);
+    set(3, 3, 0.98);
+    set(1, 1, 0.0);
+    set(10, 10, 0.98);
+    set(11, 11, 1.0);
+    set(12, 12, 0.0);
+    let depth = [0.5f32; 256];
     let Some(scene) = Scene::run_sized(
         formats,
         (RENDER, UPSCALE),
@@ -962,11 +967,12 @@ fn two_locks_on_one_presentation_texel_keep_the_strongest(formats: Formats) {
         return;
     };
     let locks = scene.read_unorm(&scene.fsr3.targets().expect("targets").new_locks.texture);
-    let lock = locks[4 + 1];
-    assert_eq!(
-        lock, 1.0,
-        "the lock at (1, 1) is not the strongest of its texels"
-    );
+    for (at, what) in [(8 + 1, "first"), (5 * 8 + 5, "second")] {
+        assert_eq!(
+            locks[at], 1.0,
+            "the pair whose {what} member is the stronger did not keep its lock"
+        );
+    }
 }
 
 on_both_formats! {
