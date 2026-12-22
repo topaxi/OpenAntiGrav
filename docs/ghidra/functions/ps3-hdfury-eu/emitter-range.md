@@ -110,8 +110,29 @@ at 500 units a second:
 | before | 0.370 | 0.316 | 0.352 | 0.379 | 0.378 | 0.362 | 0.434 | 0.005 |
 
 It ends at 873 ms (450 units at 860 ms) and played 1,753 ms before; a rival that stays 20 units away is heard
-as before. A 60 s single race (seed 7, autopilot, `--dump-audio`) mixed with the ranges against without:
-pre-limiter peak 1.31 against 1.88, limited frames 26,644 against 57,660, same state hash.
+as before.
+
+### On a race: the mix is louder
+
+A 60 s single race (seed 7, autopilot, `oag-game --race --mode single_race --ticks 3600 --dump-audio`), the same
+state hash with the ranges and without:
+
+| | without | with |
+| --- | --- | --- |
+| pre-limiter peak | 1.31 | 1.88 |
+| frames limited | 26,644 | 57,660 |
+| deepest limiter gain | 0.725 | 0.504 |
+| rivals' `SPEEDUPPAD` starts heard | 22 | 47 |
+| its level at 130 units | 0.61 | 0.72 |
+| its level at 189 units | 0.20 | 0.58 |
+
+Almost all of the rise is that cue: without its row the race reads 1.41, 43,218 and 0.673, and dropping every
+cue carried on a craft reads 1.34, 28,830 and 0.707. A rival's pad is posted on its craft emitter
+([cue-variables.md](cue-variables.md)), so it is heard to 450 units where the port stopped at 200, and higher up
+the curve. The craft emitter with `ShipEngine`'s 25/150 instead reads 1.88 and 52,132, and the global gamma in
+place of the ships' 1.88 and 58,302. The limiter turns down the whole mix, the player's own cues included.
+Whether the original limits how many copies of this cue play at once is not checked; the port leaves HUD-bank
+limits closed ([cue-instance-limit.md](../vita-2048-eu-v104/cue-instance-limit.md), "In the port, older titles").
 
 Not ported:
 
