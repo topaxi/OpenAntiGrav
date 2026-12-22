@@ -1055,3 +1055,109 @@ fn a_pulse_detonator_run_ends_as_a_pulse_zone_run_does() {
     assert!(zone.0 < 1200, "the Zone run ends");
     assert_eq!(end(Mode::Detonator), zone);
 }
+
+/// **A mine or bomb the EMP clears goes off in sight**, on the title's own `.pob` files and
+/// pictures: every emitter of both mine effects reads its sprite, the live blast is recoloured
+/// from the stage, and each cleared kind puts its effect on the stage
+/// (`docs/ghidra/functions/ps3-hdfury-eu/detonator-mine.md`, "2048 and Omega explode them").
+fn check_an_emp_cleared_mine_and_bomb_explode(source: &std::path::Path, track: Option<&str>) {
+    let loaded = crate::load(&crate::Options {
+        source: source.display().to_string(),
+        class: "VENOM".to_string(),
+        mode: Mode::Detonator,
+        track: track.map(str::to_string),
+        no_effects: true,
+        ..crate::Options::default()
+    })
+    .expect("loading a Detonator race");
+    let mut race = Race::start(loaded.setup, loaded.view, loaded.modules);
+    for (trigger, name, emitters) in [
+        (Trigger::DetonatorMineExplo, "WO_MINE_EXPLO_DETONATOR", 6),
+        (
+            Trigger::DetonatorMineExploDead,
+            "WO_MINE_EXPLO_DETONATOR_DEAD",
+            3,
+        ),
+    ] {
+        let effect = race
+            .view
+            .handles
+            .get(trigger)
+            .expect("the mine's effect loads");
+        assert_eq!(effect.name, name);
+        assert_eq!(effect.emitters.len(), emitters, "{name}");
+        for spec in &effect.emitters {
+            assert!(
+                spec.sprite.is_some(),
+                "{name}/{} reads its sprite",
+                spec.name
+            );
+        }
+    }
+    let authored = race
+        .view
+        .handles
+        .get(Trigger::DetonatorMineExplo)
+        .cloned()
+        .unwrap();
+    let blast = race.view.mine_blasts[0]
+        .clone()
+        .expect("the opening stage authors a mine colour");
+    let colour = blast.emitters[0].palette[0];
+    assert!(
+        blast
+            .emitters
+            .iter()
+            .all(|spec| spec.palette.iter().all(|entry| *entry == colour)),
+        "the live blast is one colour"
+    );
+    assert!(
+        authored
+            .emitters
+            .iter()
+            .any(|spec| spec.palette.iter().any(|entry| *entry != colour)),
+        "and not the file's own tables"
+    );
+    for kind in [
+        EventKind::MineEmped { live: true },
+        EventKind::MineEmped { live: false },
+        EventKind::BombEmped,
+    ] {
+        let playing = race.view.stage.playing_count();
+        race.core.sim.detonator_events = vec![oag_weapons::detonator::Event {
+            kind,
+            at: Vec3::new(1.0, 2.0, 3.0),
+            points: None,
+        }];
+        race.view.play_detonator_events(&race.core);
+        assert!(race.view.stage.playing_count() > playing, "{kind:?}");
+    }
+}
+
+#[test]
+#[ignore = "needs the unpacked 2048 packages in data/extracted/"]
+fn a_2048_emp_cleared_mine_and_bomb_explode() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../data/extracted/vita/PCSF00007");
+    if !path.join("patch-v104").exists() {
+        assert!(
+            std::env::var_os("OAG_REQUIRE_GAME_DATA").is_none(),
+            "OAG_REQUIRE_GAME_DATA is set but {} is missing",
+            path.display()
+        );
+        return;
+    }
+    check_an_emp_cleared_mine_and_bomb_explode(
+        &path,
+        Some(r"data\art\published\DLC1\environments\zone_1\track.vex"),
+    );
+}
+
+#[test]
+#[ignore = "needs data/images/omega-ps4-eu.pkg"]
+fn an_omega_emp_cleared_mine_and_bomb_explode() {
+    let Some(path) = oag_testdata::image("data/images/omega-ps4-eu.pkg") else {
+        return;
+    };
+    check_an_emp_cleared_mine_and_bomb_explode(&path, None);
+}

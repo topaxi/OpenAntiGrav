@@ -723,6 +723,30 @@ const EFFECTS: oag_title::Effects = {
                 Origin::Measured,
             ),
         )
+        // Detonator's explosions: this title's mine explode (`FUN_811e6ebc`) and bomb explode
+        // (`FUN_811e4ee0`) spawn HD's three names
+        // (`docs/ghidra/functions/ps3-hdfury-eu/detonator-mine.md`, "2048 and Omega explode them").
+        .with(
+            Trigger::DetonatorMineExploDead,
+            EffectSpec::new(
+                engine_effects::DETONATOR_MINE_EXPLO_DEAD_EFFECT,
+                Origin::Measured,
+            ),
+        )
+        .with(
+            Trigger::DetonatorMineExplo,
+            EffectSpec::new(
+                engine_effects::DETONATOR_MINE_EXPLO_EFFECT,
+                Origin::Measured,
+            ),
+        )
+        .with(
+            Trigger::DetonatorBombExplo,
+            EffectSpec::new(
+                engine_effects::DETONATOR_BOMB_EXPLO_EFFECT,
+                Origin::Measured,
+            ),
+        )
         // The EMP's wave: `FUN_811e841c` spawns it on the front, `EMP1` by pointer, as HD's launch does
         // (`docs/ghidra/functions/ps3-hdfury-eu/detonator-emp.md`, "2048 and Omega draw it").
         .with(
@@ -896,6 +920,9 @@ const EFFECTS: oag_title::Effects = {
     // `ParticleManager_Construct` (`0x812a60a0`): 256 blocks of 32, shared by every effect, and
     // a particle with no block is not emitted
     // (`docs/ghidra/functions/ps3-hdfury-eu/particle-pool.md`, "The other titles").
+    // The mine explode's recolour, HD's packing word for word (`FUN_811e6ebc`);
+    // `docs/ghidra/functions/ps3-hdfury-eu/detonator-mine.md`, "2048 and Omega explode them".
+    effects.mine_blast_recolour = Some(Origin::Measured);
     effects.particle_pool = Some(ParticlePool {
         particles: 256 * 32,
         origin: Origin::Measured,
