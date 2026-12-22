@@ -488,7 +488,11 @@ impl Session {
         }
         .on(crate::endrace::dialect(title_ref));
         let menu = oag_ui_screens::endrace::EndRaceMenu::new(
-            menu_options(campaign, tournament_next_leg, watch_replay),
+            menu_options(
+                campaign,
+                tournament_next_leg || self.net_has_next_leg(),
+                watch_replay,
+            ),
             new_best_lap_ticks,
         );
 
@@ -525,6 +529,9 @@ impl Session {
     /// came of either. A no-op unless `Stage::Race`'s own `endrace` is
     /// built.
     pub(crate) fn tick_endrace(&mut self, pointer: &oag_ui::pointer::Pointer) {
+        if self.tick_net_tournament() {
+            return;
+        }
         let roles = self.roles();
         let mut confirmed_option = None;
         let mut navs = Vec::new();
@@ -643,6 +650,7 @@ impl Session {
             }
             MenuOption::ReturnToGrid => self.return_to_campaign(),
             MenuOption::ReturnToMenu => self.leave_finished_race(),
+            MenuOption::NextRace if self.net.is_some() => self.advance_net_leg(),
             MenuOption::NextRace => self.advance_tournament_leg(),
         }
     }
@@ -724,6 +732,7 @@ impl Session {
     pub(super) fn leave_race(&mut self, origin: Option<Origin>) {
         // A next leg's circuit read for NEXT RACE is for nothing once the race is left.
         self.read_ahead = None;
+        self.net_results_since = None;
         // A multiplayer race that was not the campaign's lands back on the RACE page with the
         // same people seated (`Session::reenter_multiplayer`): change the track, race again.
         let multiplayer = matches!(

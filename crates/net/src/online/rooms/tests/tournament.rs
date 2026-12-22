@@ -218,3 +218,19 @@ fn a_title_without_a_network_tournament_and_a_single_circuit_are_refused() {
     );
     assert_eq!(refusal(last(&mut bare, 1)), Refusal::BadSettings);
 }
+
+#[test]
+fn a_next_race_asked_while_the_leg_still_runs_starts_it_when_it_ends() {
+    let mut rooms = rooms();
+    let (room, first) = started(&mut rooms);
+    for id in [1, 2, 3] {
+        rooms.handle(id, Message::Rematch);
+    }
+    rooms.race_over(
+        room,
+        "every person has finished",
+        board(&first, [0, 1, 2, 3, 4, 5, 6, 7]),
+    );
+    let second = next(&mut rooms, 100).expect("everyone had asked");
+    assert_eq!(second.params.series.expect("a leg").leg, 1);
+}

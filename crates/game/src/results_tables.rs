@@ -74,6 +74,52 @@ pub fn field_rows(board: Option<&Board>, roster: &[String]) -> Vec<FieldRow> {
         .unwrap_or_default()
 }
 
+/// A network Tournament's running standings on HD's points table, best total first: the
+/// server's totals once its board has come, and before that each slot's total before this leg
+/// plus what its place on `board` scores, a craft still racing adding nothing yet. Equal totals
+/// keep slot order.
+pub fn standings_rows(
+    board: &Board,
+    roster: &[String],
+    before: &[u16],
+    server: Option<&oag_net::wire::board::Board>,
+) -> Vec<FieldRow> {
+    let mut rows: Vec<(u8, u32, FieldRow)> = field_rows(Some(board), roster)
+        .into_iter()
+        .zip(&board.rows)
+        .map(|(mut row, entry)| {
+            let served = server.and_then(|server| {
+                let row = server.rows.iter().find(|row| row.slot == entry.slot)?;
+                Some(u32::from(row.total_points))
+            });
+            let total = served.unwrap_or_else(|| {
+                let scored = !entry.player || entry.finish_tick.is_some();
+                let leg = if scored {
+                    oag_race::tournament::points_for_place(entry.place, true)
+                } else {
+                    0
+                };
+                u32::from(before.get(usize::from(entry.slot)).copied().unwrap_or(0)) + leg
+            });
+            row.time_ticks = None;
+            row.score = Some(FieldScore {
+                points: total,
+                kills: 0,
+                deaths: 0,
+            });
+            (entry.slot, total, row)
+        })
+        .collect();
+    rows.sort_by_key(|&(slot, total, _)| (std::cmp::Reverse(total), slot));
+    rows.into_iter()
+        .enumerate()
+        .map(|(index, (_, _, mut row))| {
+            row.place = index as u8 + 1;
+            row
+        })
+        .collect()
+}
+
 /// Gives each row of a Zone Battle its zone and perfect zones off the rules' racers, in the
 /// board's order (the order [`field_rows`] built `rows` in). Off the mode, nothing changes.
 pub fn fill_zones(rows: &mut [FieldRow], board: Option<&Board>, sim: &oag_raceplay::RaceSim) {

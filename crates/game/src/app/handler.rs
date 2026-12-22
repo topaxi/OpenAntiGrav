@@ -620,6 +620,7 @@ impl App {
             net_bot: self.net_bot,
             lobby: self.lobby.clone(),
             net_over_ticks: 0,
+            net_results_since: None,
             prompt: crate::prompts::PromptState {
                 style_override: self.prompt_style,
                 family_logged: None,

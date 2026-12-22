@@ -39,6 +39,7 @@ use crate::app::screen_stage::Screen as StackScreen;
 
 use super::{Session, family};
 
+mod next_leg;
 mod share;
 
 /// Where LAN play is. Lives on the session because the host and the connection outlive the
@@ -83,6 +84,14 @@ enum Step {
         browser: Browser,
         task: Task<anyhow::Result<share::Connected>>,
         progress: std::sync::Arc<oag_net::mod_share::Progress>,
+        to: Found,
+    },
+    /// Dialling a Tournament's host again for its next leg (off the frame thread).
+    Redialing {
+        browser: Browser,
+        task: Task<anyhow::Result<oag_net::wt::WtLink>>,
+        received: Vec<oag_mod::Mod>,
+        seat: usize,
         to: Found,
     },
     /// Joined, waiting for the host's START.
@@ -874,6 +883,30 @@ impl Session {
                     return;
                 }
             },
+            Step::Redialing {
+                browser,
+                mut task,
+                received,
+                seat,
+                to,
+            } => {
+                if !task.is_finished() {
+                    (
+                        Step::Redialing {
+                            browser,
+                            task,
+                            received,
+                            seat,
+                            to,
+                        },
+                        Rows::Seats(Vec::new()),
+                        None,
+                    )
+                } else {
+                    self.lan_redialled(browser, task.join(), received, seat, to);
+                    return;
+                }
+            }
             step @ (Step::Settings | Step::ShipPick) => {
                 self.lan = Some(Lan { step });
                 return;

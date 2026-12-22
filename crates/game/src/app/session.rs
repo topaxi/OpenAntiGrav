@@ -72,6 +72,7 @@ mod mods_page;
 mod multiplayer;
 mod music;
 mod music_pool_page;
+mod net_tournament;
 #[cfg(not(target_arch = "wasm32"))]
 mod online;
 #[cfg(target_arch = "wasm32")]
@@ -546,6 +547,9 @@ pub(crate) struct Session {
     pub(crate) lobby: crate::online_screen::LobbyFlags,
     /// Ticks a network race has stood ended with nobody finished (`session::frame`).
     pub(crate) net_over_ticks: u32,
+    /// When a network Tournament's results came up, for the leg that starts by itself
+    /// (`session::net_tournament`).
+    pub(crate) net_results_since: Option<web_time::Instant>,
     /// `--autopilot`, carried the same way and applied to every race this
     /// session starts - including one launched from the menus, which is how
     /// the results table is reached without driving. See

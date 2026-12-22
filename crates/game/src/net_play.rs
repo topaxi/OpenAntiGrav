@@ -412,6 +412,12 @@ impl NetPlay {
         self.welcome.seat
     }
 
+    /// The mods the LAN host sent, for the connection of a Tournament's next leg.
+    #[must_use]
+    pub(crate) fn received_mods(&self) -> Vec<oag_mod::Mod> {
+        self.received.clone()
+    }
+
     /// `options` with everything the simulation reads replaced by the server's:
     /// the presentation (`source`, the DLC, the render switches) stays this
     /// machine's own. The race mounts the mods the server's race lists, found among those

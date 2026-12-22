@@ -446,7 +446,7 @@ pub(super) fn headline_text(headline: Headline, strings: &StringTable) -> Option
         // (`docs/ui/endrace-screens.md`, "Detonator's headline").
         Headline::Detonator => return strings.get("ER_ZDETONATOR_COM").map(str::to_owned),
         Headline::Position(place) => ordinal_idstring(place)?,
-        Headline::Several | Headline::Unresolved => return None,
+        Headline::Several | Headline::Standings | Headline::Unresolved => return None,
     };
     Some(strings.get_or_id(id).to_string())
 }

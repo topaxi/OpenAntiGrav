@@ -1315,6 +1315,10 @@ impl Rooms {
         }
         self.push_room(index);
         self.try_rematch(index);
+        // Everyone may have asked for the next leg while the last one still ran.
+        if let Some(index) = self.room_index(room) {
+            self.next_leg_if_ready(index);
+        }
     }
 
     /// The race for `room` could not be brought up (the runner failed): same as it ending,

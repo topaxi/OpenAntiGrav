@@ -127,6 +127,7 @@ OAG_LAN_ADDRESS_TITLE = { text = "HOST-ADRESSE", human = false }
 OAG_LAN_ADDRESS_HINT = { text = "ADRESSE DES HOST-COMPUTERS, z. B. 192.168.1.20", human = false }
 OAG_LAN_CONNECTING = { text = "VERBINDE...", human = false }
 OAG_LAN_STARTING = { text = "STARTE...", human = false }
+OAG_LAN_NEXT_RACE = { text = "WARTEN AUF DAS NÄCHSTE RENNEN", human = false }
 OAG_LAN_ROW_TITLE = { text = "ANDERER TITEL ODER ANDERE VERSION DER DISC, ODER DIESES IMAGE FEHLT", human = false }
 OAG_LAN_ROW_VERSION = { text = "ANDERE VERSION", human = false }
 OAG_LAN_ROW_CONTENT = { text = "ANDERE MODS ODER INHALTE", human = false }
