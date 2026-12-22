@@ -24,8 +24,8 @@ use oag_display::space::Space;
 use oag_mesh::mesh::Model;
 use oag_mesh::orbit::Orbit;
 use oag_mesh_render::mesh_render::{
-    Anisotropy, BuildOptions, Built, DEPTH_FORMAT, Light, NodeAnims, Scene, ShadowReceiver,
-    TexAnims, UNIFORMS_SIZE, build, draw_cutout_then_transparent, write_uniforms,
+    Anisotropy, BuildOptions, Built, DEPTH_FORMAT, Emissives, Light, NodeAnims, Scene,
+    ShadowReceiver, TexAnims, UNIFORMS_SIZE, build, draw_cutout_then_transparent, write_uniforms,
     write_uniforms_raw,
 };
 use oag_ui_screens::picker::slideshow::Slideshow;
@@ -986,6 +986,27 @@ impl Preview {
         };
         queue.write_buffer(&self.built.fog_buffer, 0, bytemuck::bytes_of(&scene));
         self
+    }
+
+    /// Writes `live` into the model's HUD effect materials and `seconds` into the clock they
+    /// scroll by.
+    pub fn write_hud_glow(
+        &mut self,
+        queue: &dyn oag_gpu::writes::Writes,
+        live: &oag_mesh::mesh::rcs::hud_glow::Live,
+        seconds: f32,
+    ) {
+        live.write(&mut self.model.materials);
+        queue.write_buffer(
+            &self.built.emissive_buffer,
+            0,
+            bytemuck::bytes_of(&Emissives::of(&self.model)),
+        );
+        queue.write_buffer(
+            &self.built.fog_buffer,
+            std::mem::offset_of!(Scene, time) as u64,
+            bytemuck::bytes_of(&seconds),
+        );
     }
 
     /// Gives this preview the circuit model's own material, taken out of the

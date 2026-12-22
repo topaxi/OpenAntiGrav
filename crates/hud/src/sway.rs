@@ -25,7 +25,6 @@
 
 use oag_ui::frontend::Draw;
 
-use super::Readout;
 use super::draw::Frame;
 use super::placement::{Placement, place_mut};
 
@@ -33,12 +32,13 @@ use super::placement::{Placement, place_mut};
 ///
 /// `[0.0, 0.0]` for a title with no measured sway, which is every title but HD and the two
 /// that inherit its law.
-pub(super) fn offset(art: &oag_title::HudArt, readout: &Readout) -> [f32; 2] {
+///
+/// Takes the lean itself, so a caller that places a model of the HUD with no readout in hand
+/// slides it the same.
+#[must_use]
+pub fn offset(art: &oag_title::HudArt, lean_follower: f32) -> [f32; 2] {
     match art.sway {
-        Some(sway) => [
-            f32::from(sway.value.x_per_lean) * readout.steer_lean_follower,
-            0.0,
-        ],
+        Some(sway) => [f32::from(sway.value.x_per_lean) * lean_follower, 0.0],
         None => [0.0, 0.0],
     }
 }

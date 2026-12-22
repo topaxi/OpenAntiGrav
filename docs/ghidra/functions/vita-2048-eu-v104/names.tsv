@@ -815,3 +815,4 @@
 0x81181532	function	ZoneBattle_ComputeBarFraction	85	zone-battle-rules.md
 0x81181644	function	ZoneBattle_FindBarrierAhead	82	zone-battle-rules.md
 0x8120f7f8	function	Weapon_FireFromSlot	82	zone-battle-rules.md
+0x811c5a74	function	ZoneBattle_ApplyAbsorb	80	zone-battle-rules.md

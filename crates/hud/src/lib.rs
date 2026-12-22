@@ -87,7 +87,7 @@ pub mod sprite;
 pub mod start_word;
 mod sub_weapon;
 pub mod svg;
-mod sway;
+pub mod sway;
 mod text_rules;
 pub mod time_gap;
 mod time_trial_pace;

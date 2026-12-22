@@ -192,6 +192,7 @@ impl Bank<'_> {
             start: 0,
             angle: 0,
             cue_volume: cue.volume,
+            cue_group: cue.group,
             scale: 1.0,
             bend: None,
             locals: variables,

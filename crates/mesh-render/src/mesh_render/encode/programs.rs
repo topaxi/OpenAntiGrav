@@ -265,3 +265,12 @@ pub(super) const PROGRAM_WEAPON_GLOW: f32 = 44.0;
 /// is 1, screened in at `uv * (offset, scale)`, the product lit and added twice more. See
 /// `oag_mesh::mesh::rcs::psp2`'s `fragment_clock`.
 pub(super) const PROGRAM_SCROLLER_GLOW: f32 = 45.0;
+
+/// `Emissive::program`'s mode for the glow bodies of HD's Zone Battle HUD effects: tint `Colour`,
+/// offset `Flow_Speed`, scale the mask's shift, the second lane the widget's alpha. See
+/// `oag_mesh::mesh::rcs::hud_glow`.
+pub(super) const PROGRAM_HUD_GAUGE: f32 = 46.0;
+
+/// `Emissive::program`'s mode for those effects' rays: tint `Colour`, offset `Brightness`, scale
+/// `Speed`. See `oag_mesh::mesh::rcs::hud_glow`.
+pub(super) const PROGRAM_HUD_RAYS: f32 = 47.0;

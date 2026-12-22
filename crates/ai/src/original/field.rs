@@ -12,7 +12,7 @@
 use super::lane::{PlanInput, Planner};
 use super::laws::Laws;
 use super::pack::{Wander, shuffle};
-use super::rail::{Rail, RailCorrection};
+use super::rail::{Rail, RailCorrection, RailSwitch};
 use super::steer::{self, Controller, SteerInput};
 use super::thrust::{Racer, ThrustInput, opponent_thrust};
 use super::track::{Pose, TrackPoint};
@@ -20,6 +20,7 @@ use oag_core::Rng;
 use oag_core::math::Vec3;
 use oag_physics::ShipControls;
 use oag_tables::ai_race_stats::ClassRace;
+use oag_tables::duel_stats::Skill;
 use oag_tables::pure_ai_stats::PureClassRace;
 
 /// The racer table's size, and the round-robin period: the counter wraps at
@@ -40,6 +41,8 @@ pub struct OriginalDriver {
     pub planner: Planner,
     /// The rail.
     pub rail: Rail,
+    /// When a Zone Battle takes it off the rail; idle in every other race.
+    pub rail_switch: RailSwitch,
     /// The formation slot and its wander.
     pub wander: Wander,
     /// `+0x74`: the formation slot as the thrust law last left it.
@@ -69,6 +72,7 @@ impl OriginalDriver {
             last_error: 0.0,
             planner: Planner::default(),
             rail: Rail::default(),
+            rail_switch: RailSwitch::default(),
             spread: wander.start,
             wander,
             held_thrust: 0.0,
@@ -104,6 +108,9 @@ pub struct Tick {
     /// How far into its current lap the craft is, in lap-length units
     /// (HD's `racer+0x90`, measured): what [`Laws::halved_lookahead`] reads.
     pub lap_distance: f32,
+    /// The craft's fractional zone in a Zone Battle, which [`Field::set_zone_battle`]'s rows
+    /// read; `0` in every other race.
+    pub zone: f32,
 }
 
 /// What the race reads of the whole field this tick.
@@ -162,6 +169,7 @@ pub struct Field {
     pub(super) laws: Laws,
     skill: f32,
     level: usize,
+    zone_battle: Option<Skill>,
     pub(super) rng: Rng,
     counter: usize,
     shuffled: bool,
@@ -226,6 +234,7 @@ impl Field {
             laws,
             skill,
             level: level.min(2),
+            zone_battle: None,
             rng,
             counter: usize::from(laws.round_robin_pre_increment),
             shuffled: false,
@@ -246,6 +255,13 @@ impl Field {
         for driver in &mut self.drivers {
             driver.planner.rate = rate;
         }
+    }
+
+    /// Makes the race a Zone Battle on this skill row: each opponent leaves the rail as
+    /// [`RailSwitch`] says, and steers by the row's `<Input>` for its zone in place of the
+    /// controller's `LookAheadSecs` and `SteerMul`.
+    pub fn set_zone_battle(&mut self, skill: Skill) {
+        self.zone_battle = Some(skill);
     }
 
     /// The title's variant of the driver this field flies.
@@ -318,7 +334,18 @@ impl Field {
     ) -> Output {
         // 2048 flags every racer every tick (`Laws::every_tick`).
         let lane_tick = lane_tick || self.laws.every_tick;
-        let controller = self.controller;
+        let mut controller = self.controller;
+        let mut railed = true;
+        if let Some(skill) = &self.zone_battle {
+            if !tick.finished {
+                let switch = &mut self.drivers[slot].rail_switch;
+                railed = switch.step(skill, dt, &mut self.rng);
+            }
+            if let Some(row) = skill.input_at(tick.zone) {
+                controller.look_ahead_secs = row.look_ahead_secs;
+                controller.steer_mul = row.turn_mul;
+            }
+        }
         let pose = &tick.pose;
         let speed = pose.velocity.length();
         let spreads: [f32; SLOTS] = std::array::from_fn(|k| self.drivers[k].spread);
@@ -410,15 +437,20 @@ impl Field {
                 }
             }
         }
-        let rail = driver.rail.snap(
-            pose,
-            &tick.own,
-            own_lane,
-            tick.touching,
-            tick.finished,
-            self.laws.rail_turns_velocity,
-            dt,
-        );
+        // Off the rail its blend is left as it was.
+        let rail = if railed {
+            driver.rail.snap(
+                pose,
+                &tick.own,
+                own_lane,
+                tick.touching,
+                tick.finished,
+                self.laws.rail_turns_velocity,
+                dt,
+            )
+        } else {
+            None
+        };
         let fade = self
             .laws
             .pitch_scale((pose.position - tick.own.position).length());

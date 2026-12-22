@@ -60,6 +60,14 @@ fn set_bar(race: &mut race::Race, slot: usize, frac: f32) {
     field.rules.racers[slot].bar = (frac * max).round() as u32;
 }
 
+/// One tick with every AI craft's wait held at its start, so none spends its bar.
+fn tick_without_spends(race: &mut race::Race) {
+    for ai in &mut race.core.sim.world.zone_battle.as_mut().unwrap().ai {
+        ai.timer = 0.0;
+    }
+    race.tick(&PlayerInputs::none());
+}
+
 fn check_the_load(race: &race::Race) {
     let s = stats(race);
     assert_eq!(s.max_bar, 3500);
@@ -75,7 +83,7 @@ fn check_passive_gain(loaded: &race::Loaded) {
     let mut race = start(loaded);
     past_the_grid(&mut race);
     for _ in 0..(21 * 60) {
-        race.tick(&PlayerInputs::none());
+        tick_without_spends(&mut race);
     }
     let f = field(&race);
     let gained: Vec<f32> = (0..8).map(|slot| f.rules.racers[slot].zone).collect();
@@ -127,7 +135,7 @@ fn check_perfect_zone(loaded: &race::Loaded) {
         energy[slot] = race.core.sim.world.ships[slot].physics.shield;
     }
     for _ in 0..(21 * 60) {
-        race.tick(&PlayerInputs::none());
+        tick_without_spends(&mut race);
         for slot in 0..8 {
             let now = race.core.sim.world.ships[slot].physics.shield;
             clean[slot] &= now >= energy[slot];
@@ -264,6 +272,214 @@ fn check_barrier_hit(loaded: &race::Loaded) {
     );
 }
 
+/// Slot `slot`'s bar at `frac`, its wait over and its next boost waiting for `threshold`.
+fn ready(race: &mut race::Race, slot: usize, frac: f32, threshold: f32) {
+    set_bar(race, slot, frac);
+    race.core.sim.world.zone_battle.as_mut().unwrap().ai[slot] = oag_race::zone_battle::ai::AiBar {
+        timer: 10.0,
+        threshold,
+        last_bar: 0.0,
+    };
+}
+
+/// An AI craft spends by the original's law, not on a full bar, and no person's craft is decided
+/// for: not the player's, not a remote person's, not one whose person is away.
+fn check_ai_spends(loaded: &race::Loaded) {
+    use oag_gameplay::Controller;
+    let mut race = start(loaded);
+    race.core.sim.world.controllers[1] = Controller::Remote;
+    race.core.sim.world.controllers[2] = Controller::Away;
+    assert_eq!(
+        field(&race).ai[3],
+        oag_race::zone_battle::ai::AiBar::default()
+    );
+    past_the_grid(&mut race);
+    for slot in 0..4 {
+        ready(&mut race, slot, 0.5, 0.4);
+    }
+    let before = field(&race);
+    let hash = race.core.sim.state_hash();
+    race.tick(&PlayerInputs::none());
+    let after = field(&race);
+    for slot in 0..3 {
+        assert!(
+            after.rules.racers[slot].bar >= 1750,
+            "slot {slot} is a person's"
+        );
+        assert_eq!(after.ai[slot], before.ai[slot], "slot {slot}");
+    }
+    let gained = after.rules.racers[3].zone - before.rules.racers[3].zone;
+    assert_eq!(after.rules.racers[3].bar, 0, "half a bar boosts");
+    assert!((2.0..2.2).contains(&gained), "0.5^2 * 8: {gained}");
+    assert_eq!(after.barriers.barriers[0].owner, 3, "and drops a barrier");
+    assert!(after.ai[3].threshold < 0.0 && after.ai[3].timer == 0.0);
+    race.core.sim.world.zone_battle = Some(before);
+    let undecided = race.core.sim.state_hash();
+    race.core.sim.world.zone_battle.as_mut().unwrap().ai[3].timer += 1.0;
+    assert_ne!(race.core.sim.state_hash(), undecided, "the wait is hashed");
+    assert_ne!(hash, undecided);
+
+    // At 15 energy it absorbs, 0.4 a try and a try every 2 s, on a bar no boost would take.
+    let mut race = start(loaded);
+    past_the_grid(&mut race);
+    let mut tries = 0;
+    let absorbed = (0..(20 * 60)).any(|_| {
+        set_bar(&mut race, 3, 0.5);
+        race.core.sim.world.ships[3].physics.shield = 15.0;
+        let f = race.core.sim.world.zone_battle.as_mut().unwrap();
+        f.ai[3].threshold = 1.0;
+        f.ai[3].last_bar = 0.0;
+        let waited = f.ai[3].timer;
+        race.tick(&PlayerInputs::none());
+        let f = field(&race);
+        tries += u32::from(f.ai[3].timer < waited);
+        f.rules.racers[3].bar == 0
+    });
+    let ship = &race.core.sim.world.ships[3];
+    assert!(absorbed, "no absorb in {tries} tries");
+    println!("absorbed on try {tries}, energy {}", ship.physics.shield);
+    assert!(ship.physics.shield > 60.0, "half a bar of energy");
+    assert!(ship.physics.shield_pickup_timer > 4.9, "and the shield");
+}
+
+/// Every bar award takes the race's `AttackBarMultiplier` on an AI craft and 1 on a person's.
+fn check_bar_multiplier(loaded: &race::Loaded) {
+    let multiplier = loaded.setup.zone_battle.unwrap().skill.bar_multiplier;
+    assert_eq!(multiplier, 1.5, "the default difficulty is Elite");
+    let mut race = start(loaded);
+    past_the_grid(&mut race);
+    let s = stats(&race);
+    let paid = [
+        s.score_speed_pad,
+        s.score_barrel_roll,
+        s.score_perfect_lap,
+        s.score_perfect_zone,
+    ];
+    let (mut person, mut ai) = (0, 0);
+    for _ in 0..(40 * 60) {
+        let before = field(&race).rules;
+        race.tick(&PlayerInputs::none());
+        let after = field(&race).rules;
+        for slot in 0..8 {
+            let Some(rise) = after.racers[slot].bar.checked_sub(before.racers[slot].bar) else {
+                continue;
+            };
+            if rise == 0 || after.racers[slot].bar == s.max_bar {
+                continue;
+            }
+            let (factor, seen) = if slot == 0 {
+                (1.0, &mut person)
+            } else {
+                (multiplier, &mut ai)
+            };
+            // One award, or two on the same tick.
+            let award = |score: u32| (score as f32 * factor).round() as u32;
+            assert!(
+                paid.iter().any(|&a| {
+                    rise == award(a) || paid.iter().any(|&b| rise == award(a) + award(b))
+                }),
+                "slot {slot}: {rise} points"
+            );
+            *seen += 1;
+        }
+    }
+    assert!(person > 0 && ai > 0, "{person} and {ai} awards");
+}
+
+/// A barrier on the road ahead makes an AI craft try to absorb; one behind it, or a consumed
+/// one, does not. Seen as the wait restarting on a bar and an energy that try nothing else.
+fn check_barrier_ahead(loaded: &race::Loaded) {
+    let mut race = start(loaded);
+    past_the_grid(&mut race);
+    for _ in 0..(5 * 60) {
+        race.tick(&PlayerInputs::none());
+    }
+    // Slot 3's own road over the next stretch, half a second (about 60 units) between probes.
+    let path: Vec<_> = (0..60)
+        .map(|_| {
+            let world = race.core.sim.world.clone();
+            for _ in 0..30 {
+                race.tick(&PlayerInputs::none());
+            }
+            world
+        })
+        .collect();
+    let mut tried = |from: usize, at: usize, consumed: bool| {
+        let there = path[at].ships[3].physics.body;
+        race.core.sim.world = path[from].clone();
+        let ship = &mut race.core.sim.world.ships[3];
+        ship.physics.shield = ship.handling.dimensions.shield;
+        let energy = ship.physics.shield;
+        let f = race.core.sim.world.zone_battle.as_mut().unwrap();
+        f.energy[3] = energy;
+        f.barriers = oag_weapons::light_barrier::Pool::default();
+        f.barriers
+            .drop_at(5, there.position, there.forward(), there.up(), 2);
+        f.barriers.barriers[0].age = oag_weapons::light_barrier::FOLLOW_SECONDS;
+        f.barriers.barriers[0].consumed = consumed;
+        ready(&mut race, 3, 0.5, 1.0);
+        race.tick(&PlayerInputs::none());
+        field(&race).ai[3].timer < 1.0
+    };
+    let probes = 1..path.len() - 1;
+    let mut count = |ahead: bool, consumed: bool| {
+        probes
+            .clone()
+            .filter(|&from| tried(from, if ahead { from + 1 } else { from - 1 }, consumed))
+            .count()
+    };
+    let seen = count(true, false);
+    println!(
+        "a barrier half a second ahead seen at {seen} of {}",
+        probes.len()
+    );
+    assert!(seen > 0);
+    assert_eq!(count(true, true), 0, "a consumed one");
+    assert_eq!(count(false, false), 0, "one behind");
+}
+
+/// Opponents the original's driver flies leave the rail now and then, each on its own roll.
+fn check_rail_switch(loaded: &race::Loaded) {
+    let mut race = start(loaded);
+    assert!(race.core.sim.use_original_ai(None, 2));
+    past_the_grid(&mut race);
+    let mut off = [0; 8];
+    for _ in 0..(40 * 60) {
+        race.tick(&PlayerInputs::none());
+        let drivers = &race.core.sim.original_ai_field().unwrap().drivers;
+        for (ticks, driver) in off.iter_mut().zip(drivers) {
+            *ticks += u32::from(driver.rail_switch.off_for > 0.0);
+        }
+    }
+    println!("ticks off the rail in 40 s: {off:?}");
+    assert_eq!(
+        off[0], 0,
+        "the player's driver is not the original's opponent"
+    );
+    let left = off[1..].iter().filter(|&&ticks| ticks > 0).count();
+    assert!(left >= 4, "even odds every seven seconds: {off:?}");
+
+    // At zone 45 they steer by the file's last `<Input>` row: without it the race goes elsewhere
+    // (the rows below zone 30 repeat Venom's own controller).
+    let steered = |rows: bool| {
+        let mut setup = loaded.setup.clone();
+        if !rows {
+            setup.zone_battle.as_mut().unwrap().skill.input = Default::default();
+        }
+        let mut race = race::Race::start(setup, loaded.view.clone(), loaded.modules.clone());
+        assert!(race.core.sim.use_original_ai(None, 2));
+        past_the_grid(&mut race);
+        for racer in &mut (race.core.sim.world.zone_battle.as_mut().unwrap().rules).racers {
+            racer.zone = 45.0;
+        }
+        for _ in 0..60 {
+            race.tick(&PlayerInputs::none());
+        }
+        race.core.sim.world.ships[3].physics.body.position
+    };
+    assert_ne!(steered(true), steered(false), "the rows reach the driver");
+}
+
 /// The target falls by one, 5 s after `target * 8` s of racing.
 fn check_target_count_down(loaded: &race::Loaded) {
     let mut race = start(loaded);
@@ -323,6 +539,21 @@ fn check_spends_by_key(loaded: &race::Loaded) {
     assert!(race.core.sim.world.ships[0].physics.shield_pickup_timer > 0.0);
     let shell = race.shield_of(0);
     assert!(shell.visible(), "ABSORB raises the hex shell");
+    // `ZoneBattle_ApplyAbsorb` plays the absorb feedback: the cue, the hull's own shell and the
+    // six bursts, once.
+    assert!(race.absorb_shell_fader(0).is_some(), "the absorb shell");
+    for _ in 0..60 {
+        race.tick(&PlayerInputs::none());
+    }
+    let cues = race
+        .core
+        .sim
+        .drain_cues()
+        .into_iter()
+        .filter(|event| event.cue == oag_gameplay::cue::Cue::Absorb && event.slot == 0)
+        .count();
+    assert_eq!(cues, 1, "one absorb cue for one press");
+    assert_eq!(race.absorb_started_for_tests(), 6, "three mirrored pairs");
 }
 
 /// Every craft, the player's included, flies its team's nitro hull.
@@ -341,7 +572,7 @@ fn check_hulls(loaded: &race::Loaded) {
 fn shown(race: &race::Race) -> Vec<&'static str> {
     race.hud_models_shown()
         .into_iter()
-        .map(|(name, _)| name)
+        .map(|model| model.name)
         .collect()
 }
 
@@ -368,7 +599,34 @@ fn check_bar_effects(loaded: &race::Loaded) {
             "only the ABSORB end is mirrored: {}",
             widget.name
         );
+        use oag_mesh::mesh::material::Surface;
+        let gauges = model
+            .materials
+            .iter()
+            .filter(|m| matches!(m.surface, Surface::HudGauge { .. }))
+            .count();
+        let rays = model
+            .materials
+            .iter()
+            .filter(|m| matches!(m.surface, Surface::HudRays { .. }))
+            .count();
+        // The hex has a body and a rim of the rays' material.
+        let own_rays = widget.name.ends_with("Rays");
+        assert_eq!(
+            (gauges > 0, rays > 0),
+            (!own_rays, own_rays || widget.name == TRIGGER_MODEL),
+            "{}",
+            widget.name
+        );
         if !widget.additive {
+            // No `BlendMode`: the body lies over the HUD by its mask.
+            assert!(model.draws.is_empty());
+            assert!(model.transparent_draws.iter().all(|draw| {
+                draw.blend_state.is_some_and(|blend| {
+                    blend.colour.src == BlendFactor::SrcAlpha
+                        && blend.colour.dst == BlendFactor::OneMinusSrcAlpha
+                })
+            }));
             continue;
         }
         // Every batch adds, the glow body's at full weight and the ray material's by its alpha.
@@ -409,15 +667,38 @@ fn check_bar_effects(loaded: &race::Loaded) {
         shown(&race),
         [TRIGGER_MODEL, FULL_MODELS[0], FULL_MODELS[1]]
     );
-    for (button, effect) in [
-        (oag_gameplay::input::Button::Square, BOOST_MODELS),
-        (oag_gameplay::input::Button::Circle, ABSORB_MODELS),
+    use oag_hud::zone_battle::effects::{ABSORB_COLOUR, BOOST_COLOUR, FULL_COLOUR};
+    let look = race.hud_models_shown()[1].look.expect("the strip's look");
+    assert_eq!((look.colour, look.flow), (FULL_COLOUR, 2.0));
+    for (button, effect, colour) in [
+        (
+            oag_gameplay::input::Button::Square,
+            BOOST_MODELS,
+            BOOST_COLOUR,
+        ),
+        (
+            oag_gameplay::input::Button::Circle,
+            ABSORB_MODELS,
+            ABSORB_COLOUR,
+        ),
     ] {
         let mut race = start(loaded);
         past_the_grid(&mut race);
         set_bar(&mut race, 0, 1.0);
+        // The bar's drawn length eases up to a full one first.
+        for _ in 0..(3 * 60) {
+            set_bar(&mut race, 0, 1.0);
+            race.tick(&PlayerInputs::none());
+        }
         race.tick(&press(button));
+        race.tick(&PlayerInputs::none());
         assert_eq!(shown(&race), effect, "the spend's end lights");
+        assert!(
+            race.hud_models_shown()
+                .iter()
+                .all(|model| model.look.is_some_and(|look| look.colour == colour)),
+            "in its own colour"
+        );
         for _ in 0..(2 * 60) {
             race.tick(&PlayerInputs::none());
         }
@@ -492,6 +773,10 @@ fn hd_zone_battle_rules_on_the_disc() {
     check_absorb(&loaded);
     check_death(&loaded);
     check_barrier_hit(&loaded);
+    check_ai_spends(&loaded);
+    check_bar_multiplier(&loaded);
+    check_barrier_ahead(&loaded);
+    check_rail_switch(&loaded);
     check_target_count_down(&loaded);
 }
 
@@ -529,14 +814,10 @@ fn an_hd_zone_battle_races_to_a_result_and_repeats_itself() {
     // The board leads with the highest zone, which need not be the racer that ended it.
     let leader = usize::from(f.rules.order[0]);
     assert!(zones.iter().all(|&z| z <= zones[leader]), "{zones:?}");
-    // Target 2: the count-down starts at 2 * 8 = 16 s and drops it to 1 at 21 s, which the field
-    // reaches by passive gain alone at about 20.2 s: the falling target ends this race.
-    assert_eq!(f.rules.target, 1, "the count-down lowered the target");
-    assert!(
-        (20.0..=22.0).contains(&f.rules.race_time),
-        "{}",
-        f.rules.race_time
-    );
+    // A boost on a part bar ends it: passive gain alone reaches the target, lowered to 1 by then,
+    // at about 20.2 s.
+    assert_eq!(f.rules.target, 2, "before the count-down's first step");
+    assert!(f.rules.race_time < 20.0, "{}", f.rules.race_time);
     let (_, second) = run();
     assert_eq!(first, second, "the same race twice hashes the same");
 }
@@ -563,8 +844,14 @@ fn check_loads_elsewhere(name: &str, source: &std::path::Path, track: Option<&st
     let models = &loaded.bomb_blast_models.light_barrier;
     assert!(models.barrier.is_some(), "{name}: LightBarrier_New.vex");
     assert!(models.shockwave.is_some(), "{name}: the shockwave");
-    let race = start(&loaded);
+    let mut race = start(&loaded);
     assert!(race.core.sim.zone_battle().is_some(), "{name}");
+    // The AI's bar law runs on the title's own skill rows.
+    assert_eq!(setup.skill.bar_multiplier, 1.5, "{name}: Elite's row");
+    past_the_grid(&mut race);
+    ready(&mut race, 3, 0.5, 0.4);
+    race.tick(&PlayerInputs::none());
+    assert_eq!(field(&race).rules.racers[3].bar, 0, "{name}: half a bar");
     println!("{name}: grid {:?}", loaded.setup.slot_teams);
     // Omega's default team is HD-era and ships a nitro hull; 2048's own craft has none.
     if name == "Omega" {

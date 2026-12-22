@@ -387,33 +387,35 @@ impl Race {
         self.view.huds[slot].messages.set_standing(id);
     }
 
-    /// The HUD `<ImageModel>`s up now, by widget name, each with the time its animation is
-    /// at: Detonator's medal the score has reached, and Zone Battle's bar effects
-    /// ([`oag_hud::zone_battle::models_shown`]).
+    /// The HUD `<ImageModel>`s up now: Detonator's medal the score has reached, and Zone
+    /// Battle's bar effects ([`oag_hud::zone_battle::effects::Effects::shown`]).
     #[must_use]
-    pub fn hud_models_shown(&self) -> Vec<(&'static str, f32)> {
-        let clock = self.clock_seconds();
+    pub fn hud_models_shown(&self) -> Vec<oag_hud::zone_battle::effects::ModelShown> {
+        use oag_hud::zone_battle::effects::ModelShown;
+        let seconds = self.clock_seconds();
         let medal = self.detonator_medal().and_then(|medal| {
             oag_hud::DETONATOR_MEDAL_WIDGETS
                 .iter()
                 .find(|(m, _)| *m == medal)
-                .map(|(_, name)| (*name, clock))
+                .map(|(_, name)| (*name, None))
         });
-        let slot = self.core.player_slot();
-        let bar_effects = self
-            .core
-            .zone_battle_readout(slot)
-            .map(|shown| {
-                let age = |spend| self.core.zone_battle_spend_age(slot, spend);
-                oag_hud::zone_battle::models_shown(
-                    shown.bar,
-                    age(crate::zone_battle::Spend::Boost),
-                    age(crate::zone_battle::Spend::Absorb),
-                    clock,
-                )
+        let effects = self.view.huds[self.core.player_slot()].bar_effects.shown();
+        medal
+            .into_iter()
+            .chain(effects.into_iter().map(|(name, look)| (name, Some(look))))
+            .map(|(name, look)| ModelShown {
+                name,
+                seconds,
+                look,
             })
-            .unwrap_or_default();
-        medal.into_iter().chain(bar_effects).collect()
+            .collect()
+    }
+
+    /// The viewed craft's drawn lean, which the HUD slides by ([`oag_hud::sway`]).
+    #[must_use]
+    pub fn steer_lean_follower(&self) -> f32 {
+        let slot = self.core.player_slot();
+        self.core.sim.world.ships[slot].physics.steer_lean_follower
     }
 
     /// The Detonator medal the HUD shows now: the best the score has reached against

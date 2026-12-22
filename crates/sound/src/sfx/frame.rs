@@ -76,6 +76,8 @@ pub struct RaceFrame<'a> {
     pub shielded: [bool; oag_gameplay::MAX_SHIPS],
     /// Whether the player's craft is mid-explosion.
     pub exploding: bool,
+    /// The local player's energy, in percent of the craft's maximum.
+    pub energy: f32,
     /// Whether the player's own Autopilot pickup is active.
     pub autopilot_active: bool,
     /// Whether the grid is still held on the countdown (thrust gated).

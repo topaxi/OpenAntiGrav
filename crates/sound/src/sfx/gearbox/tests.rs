@@ -565,6 +565,7 @@ pub(in crate::sfx) mod pause {
             running: true,
             shielded: Default::default(),
             exploding: false,
+            energy: 100.0,
             autopilot_active: false,
             thrust_gated: false,
             sight: oag_race::sight::State::Absent,
@@ -778,4 +779,64 @@ pub(in crate::sfx) mod pause {
         }
         assert!(sounding(&audio) > 0, "and goes on sounding");
     }
+}
+
+/// The band voices' level on a plain bus carries the stand-in for the authored group; on a
+/// group bus the group's own gain is the whole of it.
+#[test]
+fn a_band_voice_on_a_group_is_not_cut_a_second_time() {
+    let sound = Arc::new(oag_audio::Sound::new(vec![8000; 88_200], 1, 22_050).expect("a sound"));
+    let mut bands = Bands::new();
+    for shifted in [false, true] {
+        for variant in [1, 2, 3] {
+            bands.insert(
+                ("Low", true, shifted, variant),
+                BandSound {
+                    sound: Arc::clone(&sound),
+                    limits: Default::default(),
+                    down: 0,
+                    up: 0,
+                },
+            );
+        }
+    }
+    let set = Arc::new(Set {
+        zone: Default::default(),
+        gear_ups: &[],
+        ships: BTreeMap::from([(1, Arc::new(bands))]),
+        shots: BTreeMap::new(),
+    });
+    let rms = |bus: Bus| {
+        let mut craft = Craft::new(Arc::clone(&set), 1).expect("a craft");
+        let (mut mixer, mut rng) = (Mixer::new(48_000), Rng::new(1));
+        let mut out = vec![0.0_f32; 2 * 800];
+        let mut heard = Vec::new();
+        for i in [inputs(0.0, 0.0), inputs(field(200.0), 100.0)]
+            .into_iter()
+            .chain(std::iter::repeat_n(inputs(field(200.0), 100.0), 60))
+        {
+            craft.tick(
+                &mut mixer,
+                &mut rng,
+                i,
+                true,
+                Place {
+                    position: [0.0; 3],
+                    bus,
+                    range: None,
+                },
+                &oag_audio::Listener::at_origin(),
+            );
+            mixer.render(&mut out);
+            heard.extend_from_slice(&out);
+        }
+        (heard.iter().map(|s| s * s).sum::<f32>() / heard.len() as f32).sqrt()
+    };
+    let (plain, grouped) = (rms(Bus::Sfx), rms(Bus::Group(7)));
+    assert!(plain > 0.001, "the band voices are silent");
+    let ratio = plain / grouped;
+    assert!(
+        (ratio - ENGINE_BUS_RATIO).abs() < 0.01,
+        "a group bus is {ratio} of the plain one"
+    );
 }

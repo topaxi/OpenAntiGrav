@@ -231,6 +231,8 @@ pub struct Grain {
     /// The volume the handler carries: the cue's `+0x00` for the root, the child
     /// record's for a child.
     pub cue_volume: i8,
+    /// [`Cue::group`] of the cue whose record keyed this grain: a child's own, not its parent's.
+    pub cue_group: u8,
     /// The handler's volume scale: `1.0` for the root, else the parent's scale
     /// times `cue_volume / 127` (`Scream_OpPlayChild`'s `(+0x3a * +0xc) / 0x7f`).
     pub scale: f32,
@@ -360,6 +362,7 @@ pub(super) struct Frame {
     pub(super) start: u32,
     pub(super) angle: i32,
     pub(super) cue_volume: i8,
+    pub(super) cue_group: u8,
     pub(super) scale: f32,
     pub(super) bend: Option<usize>,
     /// The handler's four cue variables ([`WalkModel::cue_variables`]).
@@ -408,6 +411,7 @@ impl Bank<'_> {
             start: 0,
             angle: 0,
             cue_volume: cue.volume,
+            cue_group: cue.group,
             scale: 1.0,
             bend: None,
             locals: model.cue_variables.unwrap_or_default(),
@@ -723,6 +727,7 @@ impl Bank<'_> {
             tick,
             sound: sound.clone(),
             cue_volume: frame.cue_volume,
+            cue_group: frame.cue_group,
             scale: frame.scale,
             angle: frame.angle + descriptor_angle,
             bend: frame.bend,
@@ -828,6 +833,7 @@ impl Bank<'_> {
                 start: tick,
                 angle: frame.angle + child_angle,
                 cue_volume: record_volume,
+                cue_group: child.group,
                 scale,
                 // 2048's child handler is handed its parent's outer bend, never the random one.
                 bend: if walk.model.vita && handler != frame.handler {

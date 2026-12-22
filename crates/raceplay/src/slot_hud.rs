@@ -103,6 +103,10 @@ pub(super) struct SlotHud {
     pub(super) chain: super::detonator_hud::ChainWatch,
     /// 2048's `+N` award line, fed from the event tally on the primary slot.
     pub(super) xp: super::xp_tally::XpLines,
+    /// Zone Battle's bar effects ([`oag_hud::zone_battle::effects`]); the primary slot's alone.
+    pub(super) bar_effects: oag_hud::zone_battle::effects::Effects,
+    /// The tick of the last spend [`Self::bar_effects`] was told of.
+    pub(super) bar_spend_seen: Option<u64>,
 }
 
 /// 2048's `EnergyBarDelay` factor, `Hud_UpdateEnergyBar`'s own `0.1`, applied
@@ -403,6 +407,16 @@ impl RaceView {
                 && let Some(tally) = core.sim.xp_tally()
             {
                 hud.xp.advance(tally, dt);
+            }
+            if slot == primary
+                && let Some(bar) = core.zone_battle_bar(slot)
+            {
+                // By the spend's tick, so one made in a tick that was only simulated still plays.
+                let made = bar.spend.map(|(tick, _)| tick);
+                let new = made != hud.bar_spend_seen;
+                hud.bar_spend_seen = made;
+                let spent = bar.spend.filter(|_| new).map(|(_, end)| end);
+                hud.bar_effects.step(dt, bar.fill, bar.trigger, spent);
             }
         }
     }

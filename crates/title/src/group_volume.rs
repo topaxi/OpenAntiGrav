@@ -28,3 +28,28 @@ impl GroupVolumeLaw {
         }
     }
 }
+
+/// A title whose `GlobalAudioConfig.xml` `ParameterMaps` are played as Wipeout 2048 plays
+/// them: every voice scaled by the group its cue record names, linearly, `userN` as group
+/// `N + 2`, under the sliders
+/// (`docs/ghidra/functions/vita-2048-eu-v104/group-volumes.md`).
+///
+/// HD's authored mix squares the group and assigns only two groups by hand
+/// (`oag_sound::hd_mix`), so it is not declared here.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GroupMix {
+    /// The entry holding the file, in the title's archives.
+    pub config: &'static str,
+    /// The energy that takes the mix to its critical row.
+    pub critical: CriticalEnergy,
+}
+
+/// The player's energy, in percent of the craft's maximum, that starts the critical row: the
+/// alarm starts on the first value under [`Self::below`], and takes the row only where that
+/// value is at least [`Self::from`]. The row holds until the energy is back to `below`.
+/// Never in a Zone race.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CriticalEnergy {
+    pub from: f32,
+    pub below: f32,
+}

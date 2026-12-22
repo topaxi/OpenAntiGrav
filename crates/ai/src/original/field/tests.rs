@@ -33,6 +33,7 @@ fn tick(z: f32) -> Tick {
         finished: false,
         race_fraction: 0.1,
         lap_distance: 520.0,
+        zone: 0.0,
     }
 }
 
@@ -355,4 +356,53 @@ fn the_coin_search_stands_without_the_2048_lineage_laws() {
             .iter()
             .all(|d| d.planner.rate == crate::original::RING_RATE)
     );
+}
+
+#[test]
+fn a_zone_battle_takes_the_opponent_off_the_rail_and_steers_by_its_zones_row() {
+    use oag_tables::duel_stats::{Input, Skill};
+    let mut skill = Skill {
+        clamp_off_after: 0,
+        clamp_off_chance: 1.0,
+        ..Skill::default()
+    };
+    skill.input[0] = Input {
+        zone: 20.0,
+        look_ahead_secs: 0.5,
+        turn_mul: 0.02,
+    };
+    let fly = |skill: Option<Skill>, tick: &Tick| {
+        let mut field = field();
+        if let Some(skill) = skill {
+            field.set_zone_battle(skill);
+        }
+        let mut last = None;
+        for _ in 0..60 {
+            let lane = field.begin_tick(&[1, 2]);
+            last = Some(
+                field.drive(1, lane == 1, tick, &standings(), 1.0 / 60.0, |d| {
+                    Some(point(-520.0 - d))
+                }),
+            );
+        }
+        (last.unwrap(), field.drivers[1].rail.blend)
+    };
+    let mut at = tick(-520.0);
+    at.zone = 19.9;
+    let (other, blend) = fly(None, &at);
+    let (below, off_blend) = fly(Some(skill), &at);
+    assert!(other.rail.is_some() && blend > 0.0);
+    assert!(below.rail.is_none(), "off the rail");
+    assert_eq!(off_blend, 0.0, "and its blend is left alone");
+    assert_eq!(below.controls.steer_x, other.controls.steer_x);
+    at.zone = 20.0;
+    let (row, _) = fly(Some(skill), &at);
+    let (twice, once) = (row.controls.steer_x, other.controls.steer_x);
+    assert!(
+        once != 0.0 && (twice - 2.0 * once).abs() < 1e-5,
+        "{once} {twice}"
+    );
+    // A finished craft is not taken off it.
+    at.finished = true;
+    assert!(fly(Some(skill), &at).0.rail.is_some());
 }

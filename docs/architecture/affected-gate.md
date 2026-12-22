@@ -1,7 +1,8 @@
 # The affected gate: what a change selects, and what it costs
 
-A drive member gates its branch with `just gate-affected` and
-`just test-data-affected`. Both run every check in full and only the tests
+A drive member gates its branch with `just gate-affected`; the disc suite,
+`just test-data-affected` included, is the lead's. Both recipes run every check
+in full and only the tests
 `scripts/affected.py` selects. This page records what was measured on
 2026-11-10, the rules the selector follows, the case each rule could miss, and
 what is still expensive (what the gate lock is held for, and how it is

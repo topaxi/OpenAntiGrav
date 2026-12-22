@@ -1354,13 +1354,6 @@ impl RaceView {
     /// mid-fade shell for a craft that comes back.
     pub(super) fn advance_shields(&mut self, core: &SimRace) {
         for slot in 0..MAX_SHIPS {
-            // A Zone Battle's ABSORB shield comes up in the sim alone; this raises its shell.
-            if core
-                .zone_battle_spend_age(slot, crate::zone_battle::Spend::Absorb)
-                .is_some_and(|age| age <= core.sim.dt * 1.5)
-            {
-                self.shield[slot].activate();
-            }
             if core.sim.world.ships[slot].physics.shield_pickup_timer <= 0.0 {
                 self.shield[slot].deactivate();
             }

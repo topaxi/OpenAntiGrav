@@ -566,6 +566,11 @@ impl Race {
         self.core.sim.update_standings();
         // After the lap counter too, so a perfect lap pays on its crossing.
         self.core.sim.advance_zone_battle();
+        #[cfg(feature = "view")]
+        if self.draws() {
+            self.core
+                .lending_cues(|core, cues| self.view.play_zone_absorbs(core, cues));
+        }
         // After the lap counter, so a stage steps on the tick its crossing counts.
         self.core.sim.advance_detonator(inputs);
         #[cfg(feature = "view")]

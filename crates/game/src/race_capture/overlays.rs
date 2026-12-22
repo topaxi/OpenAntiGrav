@@ -49,6 +49,7 @@ pub(super) fn draw_hud(
         shot.viewport,
     );
     if !shot.medal_models.is_empty() {
+        let lean = shot.race.steer_lean_follower();
         crate::hud_medal::Medals::new(device, queue, format, shot.medal_models.to_vec()).draw(
             device,
             queue,
@@ -56,7 +57,7 @@ pub(super) fn draw_hud(
             shot.view,
             &shot.race.hud_models_shown(),
             overlay.space(),
-            &|rect| overlay.place_rect(rect),
+            &|rect| overlay.place_rect(rect, lean),
             shot.viewport,
             shot.size,
         );
