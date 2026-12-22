@@ -581,7 +581,13 @@ for the ids and one press for the button (seen once). Confidence 85 on the ids, 
   vtables at `0x81516xxx` with `object+0x1fc == 1` and the event id as ASCII digits at `+0x1fd` (`4801480200` is "2048 - Event 2", `4801480301` is
   "Event 3-1"); the display name follows them and is empty until the map has been built once. Write before the campaign map is first opened (from the
   Game Mode grid); written with the map already up the new tiles draw without icons and ignore taps.
-- `scripts/vita-2048-weapons.py` boots, patches the hull shake and keeps the guest open for `run` commands (grant, fire, pause, shoot).
+- **To arm a weapon properly, ask the game for one**: write `1` to `slot+0x200` and it awards a random pickup with its ammunition (the
+  Cannon arrives with 30 rounds). The offensive-only event draws ids 0, 1, 2, 3 and 7 only, so read `slot+0x1f8` back and ask again until the one wanted
+  lands. A written LeachBeam (10) emptied the slot and drew no beam in two tries.
+- **Holding the craft**: rewriting the body's pose every 4 ms keeps it still while effects run. The same numbers, given to `oag-game --pose-from
+  --no-camera --pose-hold-ticks`, draw the same view on Queens Mall with no coordinate transform.
+- **An event card that ignores Play** (the guest stops drawing): open Select Team from the card, confirm, then tap the event again.
+- `scripts/vita-2048-weapons.py` boots, patches the hull shake and keeps the guest open for `run` commands (grant, fire, pause, shoot). Its pairs against ours are [`2048-weapon-pairs.md`](../rendering/2048-weapon-pairs.md).
 
 ## What a frame is, legally
 
