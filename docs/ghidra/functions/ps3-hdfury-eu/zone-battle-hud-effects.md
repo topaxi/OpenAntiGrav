@@ -146,7 +146,7 @@ own, so lengths are compared in layout units.
 | --- | --- | --- |
 | frame 05 (bar 1850), strip end to end | 546 px (511 rescaled) | 508 px |
 | frame 30 (ABSORB, bar 650), the hex at the ABSORB end | about 115 px | about 118 px, 30 ticks after the press |
-| film 28 (BOOST, bar 1850), strip gone | 1.13 s of film | 49 ticks, 0.82 s |
+| film 28 (BOOST, bar 1850), strip gone | between 1.00 and 1.03 s of film after the press, about 0.70 to 0.73 s of game | 43 ticks, 0.72 s |
 
 **Film 28 runs slow and is read on the game clock.** In `telemetry-boot-b-race1.csv`, over the
 1850 spend, `gclock` advances 0.71 s in 1.02 s of wall time and 1.10 s in 1.52 s, so the film's
