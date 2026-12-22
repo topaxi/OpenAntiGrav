@@ -2,7 +2,7 @@
 //! none read from a file (`docs/ghidra/functions/psp-pure-usa/emitter-range.md`).
 
 use oag_title::CueEmitter::{Craft, CraftUnlessPlayer, Own};
-use oag_title::{CueEmitter, EmitterRange, EmitterRanges};
+use oag_title::{CueEmitter, EmitterRange, EmitterRanges, RangeSource};
 
 /// `SoundEmitter_Init`'s radius, which a craft's emitter keeps.
 const CRAFT: &str = "200";
@@ -12,8 +12,7 @@ const FAR: &str = "600";
 const NEAR: &str = "300";
 
 pub(crate) const EMITTER_RANGES: &EmitterRanges = &EmitterRanges {
-    config: None,
-    gamma: 1.7,
+    source: RangeSource::Executable { gamma: 1.7 },
     craft: CRAFT,
     // Read by the gearbox path alone, which this title does not take.
     engine: ENGINE,
