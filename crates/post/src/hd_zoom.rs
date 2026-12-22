@@ -582,28 +582,17 @@ impl Zoom {
                      source: &wgpu::TextureView,
                      second: &wgpu::TextureView,
                      buffer: &wgpu::Buffer| {
-            device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some(label),
-                layout: &layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(source),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::Sampler(&sampler),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: buffer.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 3,
-                        resource: wgpu::BindingResource::TextureView(second),
-                    },
+            crate::pass::group(
+                device,
+                label,
+                &layout,
+                &[
+                    wgpu::BindingResource::TextureView(source),
+                    wgpu::BindingResource::Sampler(&sampler),
+                    buffer.as_entire_binding(),
+                    wgpu::BindingResource::TextureView(second),
                 ],
-            })
+            )
         };
         // history[i] writes buffer i, reading the quarter scene and buffer 1 - i.
         let history_groups = quarter.map_or_else(Vec::new, |quarter| {
@@ -712,28 +701,17 @@ impl Zoom {
         scene: &wgpu::TextureView,
         next: usize,
     ) -> wgpu::BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("hd zoom history"),
-            layout: &self.layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(scene),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Sampler(&self.sampler),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: self.constants[0].as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: wgpu::BindingResource::TextureView(&self.views[1 - next]),
-                },
+        crate::pass::group(
+            device,
+            "hd zoom history",
+            &self.layout,
+            &[
+                wgpu::BindingResource::TextureView(scene),
+                wgpu::BindingResource::Sampler(&self.sampler),
+                self.constants[0].as_entire_binding(),
+                wgpu::BindingResource::TextureView(&self.views[1 - next]),
             ],
-        })
+        )
     }
 
     /// Drops what the history holds, so the next draw is a first one (the plain scene

@@ -224,13 +224,7 @@ struct Placement {
 /// One picture's exposure and the two groups that read and step it.
 #[derive(Debug)]
 struct Seat {
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "held so the bindings stay valid; the tests read it"
-        )
-    )]
+    /// Held so the bindings stay valid, and copied into the right stereo eye's.
     state: wgpu::Buffer,
     /// The gate's and the composite's read-only binding.
     read: wgpu::BindGroup,
@@ -256,7 +250,10 @@ impl Seat {
         let state = oag_gpu::init_buffer::init(
             device,
             "wo composite state",
-            wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+            // `COPY_DST` for the right eye's copy of the window's state.
+            wgpu::BufferUsages::STORAGE
+                | wgpu::BufferUsages::COPY_SRC
+                | wgpu::BufferUsages::COPY_DST,
             &words,
         );
         let group = |layout: &wgpu::BindGroupLayout| {
@@ -339,6 +336,8 @@ pub struct Chain {
     uniform: wgpu::Buffer,
     /// The window's own picture's exposure.
     window: Seat,
+    /// The right stereo eye's, while frames are drawn in two eyes ([`Chain::run_eye`]).
+    right_eye: std::cell::RefCell<Option<Seat>>,
     /// Each split seat's, built when a split first draws it ([`Chain::run_view`]).
     seats: SeatLanes<Seat>,
     state_rw: wgpu::BindGroupLayout,
@@ -497,6 +496,7 @@ impl Chain {
             sampler,
             uniform,
             window,
+            right_eye: Default::default(),
             seats: SeatLanes::default(),
             state_rw,
             state_ro,
@@ -646,6 +646,7 @@ impl Chain {
         origin: (f32, f32),
         viewport: (u32, u32),
     ) {
+        self.forget_right_eye();
         self.run_placed(
             (device, queue),
             encoder,
@@ -676,6 +677,27 @@ impl Chain {
             self.run(device, queue, encoder, view, origin, viewport);
             return;
         }
+        self.forget_right_eye();
+        self.run_blurred_seated(
+            (device, queue),
+            encoder,
+            view,
+            &self.window,
+            (origin, viewport),
+            amount,
+        );
+    }
+
+    /// [`Chain::run_blurred`] at an amount above 0, exposed by `seat`.
+    fn run_blurred_seated(
+        &self,
+        (device, queue): (&wgpu::Device, &dyn oag_gpu::writes::Writes),
+        encoder: &mut wgpu::CommandEncoder,
+        view: &wgpu::TextureView,
+        seat: &Seat,
+        (origin, viewport): ((f32, f32), (u32, u32)),
+        amount: f32,
+    ) {
         let mut held = self.held.borrow_mut();
         let held = held.get_or_insert_with(|| {
             let target = Target::new(
@@ -702,7 +724,7 @@ impl Chain {
             (device, queue),
             encoder,
             &held.target.view,
-            &self.window,
+            seat,
             ((0, 0), (0.0, 0.0), viewport),
             amount,
         );
@@ -729,7 +751,7 @@ impl Chain {
             encoder,
             "wo scene blur",
             &self.scene_blur,
-            &[&held.group, &self.window.read, &self.sized.bloom_group],
+            &[&held.group, &seat.read, &self.sized.bloom_group],
             view,
             origin,
             placement.viewport,
@@ -920,6 +942,7 @@ impl Chain {
     /// first frame does. For a scene that starts another race over.
     pub fn settle_again(&self) {
         self.window.primed.set(false);
+        self.forget_right_eye();
         self.retire_seats();
     }
 
@@ -936,5 +959,8 @@ impl Chain {
     }
 }
 
+mod stereo;
+#[cfg(test)]
+mod stereo_tests;
 #[cfg(test)]
 mod tests;

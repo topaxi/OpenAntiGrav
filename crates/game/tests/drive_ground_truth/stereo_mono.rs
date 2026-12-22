@@ -14,11 +14,21 @@ use oag_texture::replacer::{Image, decode_png};
 
 const FRAMES: usize = 3;
 
+/// From a boot to the race page and from there to the grid.
+type Route = (&'static str, &'static str);
+
+/// A title with a race box on its main menu.
+const RACEBOX: Route = (
+    "boot; select racebox; press cross; until page=race",
+    "select launch_race; press cross; until screen=picker; press cross; \
+     until screen.id=ship-select; press cross; until stage=race within 6000",
+);
+
 fn frames(
     image: &Path,
     tag: &str,
     profile: &str,
-    reconstruction: &str,
+    (reconstruction, (to_race_page, to_grid)): (&str, Route),
     stereo: bool,
 ) -> Vec<Image> {
     let scratch = oag_testdata::scratch::dir(tag);
@@ -38,9 +48,7 @@ fn frames(
         .map(|at| format!("ticks 1; screenshot {}; ", path(&at.to_string()).display()))
         .collect();
     let script = format!(
-        "boot; select racebox; press cross; until page=race; screenshot {}; select launch_race; \
-         press cross; until screen=picker; press cross; until screen.id=ship-select; press cross; \
-         until stage=race within 6000; until sim_tick=200 within 6000; {race}quit",
+        "{to_race_page}; screenshot {}; {to_grid}; until sim_tick=200 within 6000; {race}quit",
         path("menu").display()
     );
     let mods = scratch.join("no-mods");
@@ -94,10 +102,14 @@ fn each_eye_is_the_mono_picture(name: &str, profile: &str) {
     let Some(image) = oag_testdata::image(name) else {
         return;
     };
+    eyes_are_the_mono_picture(&image, (name, profile), RACEBOX);
+}
+
+fn eyes_are_the_mono_picture(image: &Path, (name, profile): (&str, &str), route: Route) {
     for reconstruction in ["fsr3", "fsr1"] {
         let tag = format!("drive-stereo-mono-{reconstruction}");
-        let mono = frames(&image, &tag, profile, reconstruction, false);
-        let packed = frames(&image, &tag, profile, reconstruction, true);
+        let mono = frames(image, &tag, profile, (reconstruction, route), false);
+        let packed = frames(image, &tag, profile, (reconstruction, route), true);
         for (at, (mono, packed)) in mono.iter().zip(&packed).enumerate() {
             for (eye, top) in [("left", 0), ("right", 750)] {
                 assert_eq!(
@@ -126,4 +138,28 @@ fn pulse_eyes_are_the_mono_picture_at_zero_power() {
 #[ignore = "needs data/images/pure-psp-eu.chd"]
 fn pure_eyes_are_the_mono_picture_at_zero_power() {
     each_eye_is_the_mono_picture("pure-psp-eu.chd", "Wipeout Pure (PSP)");
+}
+
+#[test]
+#[ignore = "needs data/images/omega-ps4-eu.pkg"]
+fn omega_eyes_are_the_mono_picture_at_zero_power() {
+    let Some(image) = super::omega() else { return };
+    let profile = "Wipeout: Omega Collection (PS4)";
+    eyes_are_the_mono_picture(&image, ("omega", profile), RACEBOX);
+}
+
+#[test]
+#[ignore = "needs the extracted 2048 package"]
+fn vita_2048_eyes_are_the_mono_picture_at_zero_power() {
+    let Some(image) = super::destroyed_race::vita() else {
+        return;
+    };
+    eyes_are_the_mono_picture(
+        &image,
+        ("2048", "Wipeout 2048 (Vita)"),
+        (
+            super::stereo_modern::VITA_TO_THE_RACE_PAGE,
+            super::stereo_modern::VITA_TO_THE_GRID,
+        ),
+    );
 }

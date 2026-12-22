@@ -43,11 +43,27 @@ fn fed(line: &str) -> Option<([f32; 3], String)> {
     ))
 }
 
-/// A 3D race of `name` under the tightest budget there is, at `3D Power` 0.
+/// From a boot to the grid on a title with a race box on its main menu.
+const RACEBOX: &str = "boot; select racebox; press cross; until page=race; select launch_race; \
+    press cross; until screen=picker; press cross; until screen.id=ship-select; press cross; \
+    until stage=race within 6000";
+
+/// The same for a disc image under `data/images`.
 fn eyes_hold_one_extent(name: &str, profile: &str, reconstruction: &str) {
     let Some(image) = oag_testdata::image(name) else {
         return;
     };
+    one_extent_from(&image, RACEBOX, (name, profile), reconstruction);
+}
+
+/// A 3D race of `name`, reached by `to_a_race`, under the tightest budget there is,
+/// at `3D Power` 0.
+fn one_extent_from(
+    image: &Path,
+    to_a_race: &str,
+    (name, profile): (&str, &str),
+    reconstruction: &str,
+) {
     // At 100 FSR 1 can cost less than the budget, which leaves the controller nothing to do.
     // FSR 3 starts at 100: stepping down from 200 leaves the eyes of Pulse and Pure a few pixels
     // apart (`docs/rendering/dynamic-resolution.md`, "Stereo 3D").
@@ -55,6 +71,7 @@ fn eyes_hold_one_extent(name: &str, profile: &str, reconstruction: &str) {
     let scratch = oag_testdata::scratch::dir(&format!("drive-stereo-drs-{reconstruction}"));
     let config = scratch.join("config/oag");
     std::fs::create_dir_all(&config).expect("a config dir");
+    // The default frame limit of 240 keeps a fast GPU inside even this budget.
     std::fs::write(
         config.join("settings.toml"),
         format!(
@@ -74,16 +91,12 @@ fn eyes_hold_one_extent(name: &str, profile: &str, reconstruction: &str) {
             )
         })
         .collect();
-    let script = format!(
-        "boot; select racebox; press cross; until page=race; select launch_race; press cross; \
-         until screen=picker; press cross; until screen.id=ship-select; press cross; \
-         until stage=race within 6000; until sim_tick=200 within 6000; {frames}quit"
-    );
+    let script = format!("{to_a_race}; until sim_tick=200 within 6000; {frames}quit");
     let mods = scratch.join("no-mods");
     let run = super::drive_in(
         scratch,
         "state.jsonl",
-        &image,
+        image,
         &script,
         None,
         &[
@@ -165,5 +178,35 @@ fn pulse_eyes_are_fed_together_and_drawn_at_one_extent() {
 fn pure_eyes_are_fed_together_and_drawn_at_one_extent() {
     for reconstruction in ["fsr3", "fsr1"] {
         eyes_hold_one_extent("pure-psp-eu.chd", "Wipeout Pure (PSP)", reconstruction);
+    }
+}
+
+#[test]
+#[ignore = "needs data/images/omega-ps4-eu.pkg"]
+fn omega_eyes_are_fed_together_and_drawn_at_one_extent() {
+    let Some(image) = super::omega() else { return };
+    for reconstruction in ["fsr3", "fsr1"] {
+        one_extent_from(
+            &image,
+            RACEBOX,
+            ("omega", "Wipeout: Omega Collection (PS4)"),
+            reconstruction,
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs the extracted 2048 package"]
+fn vita_2048_eyes_are_fed_together_and_drawn_at_one_extent() {
+    let Some(image) = super::destroyed_race::vita() else {
+        return;
+    };
+    for reconstruction in ["fsr3", "fsr1"] {
+        one_extent_from(
+            &image,
+            super::stereo_modern::VITA_TO_A_RACE,
+            ("2048", "Wipeout 2048 (Vita)"),
+            reconstruction,
+        );
     }
 }

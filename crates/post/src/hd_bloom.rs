@@ -1392,36 +1392,19 @@ fn bind_group(
     [source, state, bloom, feedback]: [&wgpu::TextureView; 4],
     buffer: &wgpu::Buffer,
 ) -> wgpu::BindGroup {
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some(label),
+    crate::pass::group(
+        device,
+        label,
         layout,
-        entries: &[
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::TextureView(source),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: wgpu::BindingResource::Sampler(sampler),
-            },
-            wgpu::BindGroupEntry {
-                binding: 2,
-                resource: buffer.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
-                binding: 3,
-                resource: wgpu::BindingResource::TextureView(state),
-            },
-            wgpu::BindGroupEntry {
-                binding: 4,
-                resource: wgpu::BindingResource::TextureView(bloom),
-            },
-            wgpu::BindGroupEntry {
-                binding: 5,
-                resource: wgpu::BindingResource::TextureView(feedback),
-            },
+        &[
+            wgpu::BindingResource::TextureView(source),
+            wgpu::BindingResource::Sampler(sampler),
+            buffer.as_entire_binding(),
+            wgpu::BindingResource::TextureView(state),
+            wgpu::BindingResource::TextureView(bloom),
+            wgpu::BindingResource::TextureView(feedback),
         ],
-    })
+    )
 }
 
 /// The rectangle drawn into a target of `level`, given the scene's own drawn

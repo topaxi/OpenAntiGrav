@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
-titles: [hd, omega]
+titles: [hd, omega, 2048]
 updated: 2026-12-22
-summary: "HD, Pulse, Pure play in 3D, sights, tags, popups and picker craft at depth; open: a 2048 and Omega law, HD craft pair, VR"
+summary: "Every title plays in 3D; open: HD ship-select craft pair, a real 3D display, VR"
 size: XL (45)
 difficulty: hard (40)
 ---
@@ -142,9 +142,6 @@ player-set size in inches.
    - **The ship-select craft's pair on HD is the backdrop's**, not the picker widget's own,
      which is unread (`docs/rendering/stereo.md`, "The ship-select craft"): capture HD's
      Ship Select in 3D on RPCS3 and read the craft's disparity.
-   - **2048 and Omega** have no law; an opt-in one is chosen values
-     (`StereoLaw` with `Origin::Chosen`). Pulse and Pure have theirs
-     (`docs/rendering/stereo.md`, "Pulse and Pure").
    - **Frame-packed on a real 3D display** is untested.
 3. RE pass on Omega's VR settings, and the HD reads still listed above; HD's
    eye law and defaults are read (2026-12-21).
