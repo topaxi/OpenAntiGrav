@@ -188,6 +188,20 @@ Mean RGB of the same box, `theirs / ours`:
 Whole-frame RMSE against the original, before and after: z0 0.247 to 0.228, z2 0.332 to 0.232, z5 0.270 to
 0.226, z7 0.222 to 0.174. z5's hills are brighter than the original's; the cause is unread.
 
+## The cube field's light (2026-12-22)
+
+The cubes are `ramp^2 * (ambient + sun * max(N.L, 0) + Emissive)`, the `ZoneMode2048` program
+([zone-paint.md](../ghidra/functions/vita-2048-eu-v104/zone-paint.md), "The cube field's colour"). Ours left
+the sun out before this date. On Tower (`--race --mode zone --autopilot --seed 1`, tick 4200, zone 6,
+960x544) the change brightens only the cubes and their bloom; no frame of the original to set beside it.
+
+| Box (`x,y wxh`) | Before | After |
+| --- | --- | --- |
+| `100,30 80x50` | `255 190 166` | `255 228 241` |
+| `278,132 40x30` | `238 255 53` | `255 255 94` |
+| `660,132 30x30` | `255 255 56` | `255 255 81` |
+| `370,2 40x20` | `255 243 137` | `255 254 188` |
+
 ## Omega
 
 **Checked, applies, not wired.** Omega's executable names the same palettes, `Track Paint` and `trackZone`, and its

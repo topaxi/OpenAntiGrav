@@ -1708,7 +1708,8 @@ A native circuit's `trackZone` model draws its video screens with
 `environments/shared/objectlibrary/materials/ZoneMaterials/zonefc01_video_emissive.rcsmaterial`,
 not the race model's `Fc01_video_emissive`. Read from the two files' technique tables in the v1.04
 patch `data2.psarc` (confidence 90, static; no Zone frame of the original). A technique record is
-`(name hash, ?, variant, vertex record, fragment record, ?)`, and each program record names its
+`(vertex back end, lighting permutation, variant, ?, vertex record, fragment record, ...)`
+(`python3 scripts/vita-gxp.py techniques <source>` lists them), and each program record names its
 `GXP` at `+0x0c`:
 
 | Technique | Race screen's fragment | Zone screen's fragment |
