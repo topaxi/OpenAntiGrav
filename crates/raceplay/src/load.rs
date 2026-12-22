@@ -88,6 +88,7 @@ mod zone_cameras;
 #[cfg(feature = "view")]
 mod zone_livery;
 #[cfg(feature = "view")]
+pub(crate) use campaign::load_event_boxed;
 pub use campaign::{load_event, load_event_sim};
 #[cfg(feature = "view")]
 pub use environment::{authored_light, hd_bloom_params};
@@ -227,12 +228,19 @@ fn host_archives(options: &Options) -> Result<(oag_assets::Archives, String)> {
 /// a `WO Track` payload the spline parser cannot account for, and a
 /// `handlingstats.xml` with an attribute missing.
 pub fn load(options: &Options) -> Result<Loaded> {
+    load_boxed(options).map(|loaded| *loaded)
+}
+
+/// [`load`] with the result on the heap, as the load thread takes it: every frame that hands a
+/// `Loaded` (tens of kilobytes) up by value holds a copy of it
+/// (`docs/architecture/workspace-layout.md`, "The race load's thread stack").
+pub(crate) fn load_boxed(options: &Options) -> Result<Box<Loaded>> {
     // Events are read in a build that draws; a server is handed none. Only a rebuild of a
     // recording names its event here (a launch calls [`load_event`]), and a rebuild takes the
     // event's terms with its progress set aside: nothing is graded, banked or unlocked by a watch.
     #[cfg(feature = "view")]
     if let Some(event) = &options.campaign_event {
-        let mut loaded = load_event(options, event)?;
+        let mut loaded = campaign::load_event_boxed(options, event)?;
         loaded.watched_event = loaded.campaign_2048_event.take();
         loaded.view.campaign_event = false;
         loaded.view.score_pass = None;
@@ -243,7 +251,7 @@ pub fn load(options: &Options) -> Result<Loaded> {
 }
 
 /// [`load`] once any event's terms are in `options`.
-fn load_resolved(options: &Options) -> Result<Loaded> {
+fn load_resolved(options: &Options) -> Result<Box<Loaded>> {
     let sim = sim::sim_phase(options)?;
     #[cfg(feature = "view")]
     {
@@ -269,7 +277,7 @@ fn load_resolved(options: &Options) -> Result<Loaded> {
 /// What [`load`] returns in a build that draws nothing: the sim phase's half, with the
 /// stages a load reports and the report's last lines.
 #[cfg(not(feature = "view"))]
-fn without_view(sim: SimLoad) -> Result<Loaded> {
+fn without_view(sim: SimLoad) -> Result<Box<Loaded>> {
     let SimLoad {
         setup,
         modules,
@@ -284,7 +292,7 @@ fn without_view(sim: SimLoad) -> Result<Loaded> {
     stages::reach(stages::Stage::WorldBuilt)?;
     stages::reach(stages::Stage::CraftsBuilt)?;
     closing_report::finish(&mut report, &mut archives, craft.as_mut());
-    Ok(Loaded {
+    Ok(Box::new(Loaded {
         title,
         circuit,
         platform: archives.layout.platform,
@@ -292,5 +300,5 @@ fn without_view(sim: SimLoad) -> Result<Loaded> {
         view: ViewSetup,
         modules,
         report,
-    })
+    }))
 }

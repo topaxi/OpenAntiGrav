@@ -17,7 +17,7 @@ use environment::cloud_layer;
 ///
 /// Propagates a track model, sky or pad set that will not build, and the player's own hull
 /// failing to read or build.
-pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
+pub fn load_view(sim: SimLoad, options: &Options) -> Result<Box<Loaded>> {
     let SimLoad {
         mut setup,
         modules,
@@ -1297,7 +1297,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         track_sections: visibility.as_ref().and_then(|v| v.pvs().cloned()),
     };
     sky_map.finish(&mut sky_model);
-    let mut loaded = Loaded {
+    let mut loaded = Box::new(Loaded {
         started: None,
         title,
         circuit: track.clone(),
@@ -1365,7 +1365,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         watched_event: None,
         ripples: ripple::Ripples::default(),
         report,
-    };
+    });
     let track_shine = {
         let platform = archives.layout.platform;
         let track_shine =

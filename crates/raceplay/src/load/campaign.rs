@@ -82,6 +82,11 @@ use super::*;
 ///   real file but not assumed away either).
 /// - Everything [`load`] itself can return, once the override is applied.
 pub fn load_event(options: &Options, event_name: &str) -> Result<Loaded> {
+    load_event_boxed(options, event_name).map(|loaded| *loaded)
+}
+
+/// [`load_event`] with the result on the heap; see [`super::load_boxed`].
+pub(crate) fn load_event_boxed(options: &Options, event_name: &str) -> Result<Box<Loaded>> {
     let (resolved, plan) = resolve(options, event_name)?;
     let mut loaded = super::load_resolved(&resolved)?;
     #[cfg(feature = "view")]

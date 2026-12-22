@@ -73,6 +73,7 @@ fn load(options: race::Options, sink: Option<TextureSink>) -> Loaded {
     LoadWorker::spawn(options, None, sink, false)
         .join()
         .expect("a worker that was joined once")
+        .map(|loaded| *loaded)
         .expect("the circuit loads")
 }
 
