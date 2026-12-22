@@ -981,7 +981,7 @@ impl Session {
         let Some(shell) = self.shell.as_ref() else {
             return;
         };
-        for warning in team::apply_race_team(shell.title, &shell.teams, race, race_options) {
+        for warning in team::apply_race_team(shell.title, &self.room_teams(), race, race_options) {
             warn!("{warning}");
         }
     }
@@ -1280,7 +1280,7 @@ impl Session {
             .map(|(track, name)| menu::Choice::labelled(&track.id, name))
             .collect();
         model.supply(menu::ValueSource::Tracks, &tracks);
-        model.supply(menu::ValueSource::Teams, &shell.teams);
+        model.supply(menu::ValueSource::Teams, &self.room_teams());
         // Scoped to whichever team `race.team` already names, the same
         // reason the CIRCUIT row above is seeded from `race.mode`, and
         // settled against that list for the reason a two-title race page's own rows are

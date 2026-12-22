@@ -148,14 +148,6 @@ impl Boot {
     }
 }
 
-impl std::fmt::Debug for Boot {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Boot")
-            .field("movie", &self.movie)
-            .finish_non_exhaustive()
-    }
-}
-
 pub use options::Options;
 
 /// Loads everything and builds the sequence.
@@ -217,6 +209,10 @@ pub struct Shell {
     pub map_screens: Option<Screens>,
     /// The raceable circuits, for the menus.
     pub tracks: Vec<oag_raceplay::catalogue::Track>,
+    /// The title's half of its family, when the source holds the family's content.
+    pub half: Option<oag_title::cross_play::Half>,
+    /// The family's craft [`Self::teams`] leaves out.
+    pub family_teams: Vec<oag_raceplay::catalogue::Team>,
     /// The circuits a Zone race can be picked from. See [`oag_title::ZoneCircuit::menu_tracks`].
     pub zone_tracks: Vec<oag_raceplay::catalogue::Track>,
     /// What the title's own `DemoConfig.xml` authors for its attract demo, when it ships one.
@@ -366,18 +362,6 @@ impl Shell {
     }
 }
 
-// Written out rather than derived, for the reason [`Boot`]'s is: the sprite
-// sheet and the string table are megabytes between them, and a `{:?}` of this
-// should say which source it came off rather than print the disc.
-impl std::fmt::Debug for Shell {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Shell")
-            .field("movie_name", &self.movie_name)
-            .field("leg", &self.leg)
-            .finish_non_exhaustive()
-    }
-}
-
 /// The slow half: the movies, and the intro's own sound.
 ///
 /// Every field is what it is on a source that has none of it - `None` is an
@@ -399,16 +383,6 @@ pub struct Media {
     /// What to print, kept separate because this half may finish on another
     /// thread and its lines must not interleave with the shell's.
     pub report: Vec<String>,
-}
-
-// Same reasoning as [`Shell`]'s and [`Boot`]'s: the movies carry megabytes of
-// packets and decoded sound.
-impl std::fmt::Debug for Media {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Media")
-            .field("movie", &self.movie)
-            .finish_non_exhaustive()
-    }
 }
 
 /// Opens the source and loads everything that is not a movie.
@@ -684,6 +658,11 @@ pub fn load_shell(
         &documents,
         &mut report,
     );
+    let half = oag_title::cross_play::Half::of(
+        title,
+        archives.add_ons.iter().map(|add_on| add_on.archive),
+    );
+    let family_teams = roster::family_teams(&archives, half, &teams, &documents);
     // After the circuits, because which copy of the string table names them all
     // is a question about the list this just produced.
     let circuit_names = load_circuit_names(
@@ -1001,6 +980,8 @@ pub fn load_shell(
             title,
             platform: archives.layout.platform,
             serial: archives.layout.serial.clone(),
+            half,
+            family_teams,
             screens,
             encrypted_dlc,
             map_screens,
@@ -1199,6 +1180,8 @@ pub fn assemble(shell: Shell, media: Media) -> Boot {
         strings,
         tracks,
         zone_tracks: _,
+        half: _,
+        family_teams: _,
         demo_config: _,
         benchmark_presets: _,
         circuit_names,
@@ -1456,6 +1439,7 @@ pub fn assemble(shell: Shell, media: Media) -> Boot {
 pub mod backdrop;
 pub(crate) mod campaign2048;
 mod configure;
+mod debug;
 pub mod demo_config;
 pub mod fonts;
 pub mod fury;

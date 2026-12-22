@@ -60,12 +60,16 @@ const IN_RELIABLE: usize = 4;
 /// seconds of a peer sending at the tick rate.
 const IN_DATAGRAMS: usize = 256;
 
-/// The datagrams a link accepts each second: twice the tick rate, so a client that repeats
-/// itself is covered and one that floods is not. Chosen.
+/// The datagrams a listener's link accepts each second: twice the tick rate, so a client that
+/// repeats itself is covered and one that floods is not. Chosen.
 pub const DATAGRAM_RATE: u32 = 120;
 
 /// The datagrams a quiet link may then send at once, one second's worth. Chosen.
 pub const DATAGRAM_BURST: u32 = 120;
+
+/// The datagrams a dialled link accepts each second, and at once: a mixed room's server sends a
+/// record and a state in two parts every tick, and twice that covers a bunched arrival. Chosen.
+pub const SERVED_DATAGRAMS: u32 = 360;
 
 /// Handshakes a listener has under way at once; the next is refused with a 503. Chosen.
 const HANDSHAKES: usize = 64;
@@ -77,20 +81,37 @@ const UNTAKEN: usize = 256;
 /// How long a handshake may take before it is dropped. Chosen.
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// What one link may queue to send before the peer is closed as not draining, in bytes.
+/// What one link may queue to send and what it takes in.
 #[derive(Debug, Clone, Copy)]
 pub struct LinkLimits {
-    /// Bytes queued for the peer and not yet written.
+    /// Bytes queued for the peer and not yet written; past it the peer is closed as not
+    /// draining.
     pub out_bytes: usize,
+    /// Datagrams accepted each second; the next is dropped.
+    pub datagram_rate: u32,
+    /// Datagrams a quiet link may then send at once.
+    pub datagram_burst: u32,
 }
 
 impl LinkLimits {
     /// A lobby: it sends lists and refusals, a few kilobytes at a time. Chosen.
-    pub const LOBBY: Self = Self { out_bytes: 1 << 20 };
+    pub const LOBBY: Self = Self {
+        out_bytes: 1 << 20,
+        datagram_rate: DATAGRAM_RATE,
+        datagram_burst: DATAGRAM_BURST,
+    };
     /// A race: a seat that asks for a resend from tick 0 is sent the whole history, 249 bytes a
     /// tick at twelve seats, so 16 MiB holds a 17 minute race. Chosen.
     pub const RACE: Self = Self {
         out_bytes: 16 << 20,
+        datagram_rate: DATAGRAM_RATE,
+        datagram_burst: DATAGRAM_BURST,
+    };
+    /// The end that dialled, a race's or a lobby's: only this end hears a server's states.
+    pub const DIALLED: Self = Self {
+        datagram_rate: SERVED_DATAGRAMS,
+        datagram_burst: SERVED_DATAGRAMS,
+        ..Self::RACE
     };
 }
 
@@ -353,7 +374,11 @@ impl WtLink {
 
         let reader = session.clone();
         rt.spawn(async move {
-            let mut budget = Budget::new(DATAGRAM_RATE, DATAGRAM_BURST, web_time::Instant::now());
+            let mut budget = Budget::new(
+                limits.datagram_rate,
+                limits.datagram_burst,
+                web_time::Instant::now(),
+            );
             loop {
                 match reader.read_datagram().await {
                     // Over budget: dropped before it is queued or decoded.
@@ -870,6 +895,8 @@ mod tests {
 
         let mut client = connect(&addr, identity.hash()).expect("connect");
         client.send_control(&Control::Hello {
+            family: String::new(),
+            title: String::new(),
             livery: String::new(),
             protocol: PROTOCOL,
             name: "test".into(),

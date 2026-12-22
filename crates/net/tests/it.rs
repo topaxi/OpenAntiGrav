@@ -14,12 +14,14 @@
 
 mod anticheat;
 mod certificate;
+mod crossplay_ground_truth;
 mod dial;
 mod drain_ground_truth;
 mod eliminator_rules_ground_truth;
 mod extract_ground_truth;
 mod lobby;
 mod loopback;
+mod mixed_room;
 mod mod_identity;
 mod mod_share;
 mod module_race_ground_truth;

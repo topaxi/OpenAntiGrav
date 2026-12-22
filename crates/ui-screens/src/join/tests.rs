@@ -787,3 +787,40 @@ fn a_screen_opens_on_its_first_usable_row() {
     assert_eq!(couch.hover(), None);
     assert_eq!(couch.confirm(), None);
 }
+
+/// The footnote is a line of its own between the last row and the hint, and with every seat
+/// taken everything still ends above the footer.
+#[test]
+fn a_footnote_covers_no_row_and_no_hint() {
+    let long = "A HINT TOO LONG FOR ONE LINE OF THE WIDEST FACE THIS SCREEN IS SET IN";
+    for skin in [skin(), hd_skin()] {
+        for hint in ["A SHORT LINE", long] {
+            for seated in 0..=8 {
+                let mut join = screen(seated);
+                join.set_hint(hint.into());
+                let without = join.body(&skin, &Frame::default()).len();
+                join.set_footnote(Some("HD ONLY".into()));
+                let drawn = join.body(&skin, &Frame::default());
+                assert_eq!(drawn.len(), without + 1);
+                let y_of = |said: &str| {
+                    drawn.iter().find_map(|draw| match draw {
+                        Draw::Text { y, text, .. } if text == said => Some(*y),
+                        _ => None,
+                    })
+                };
+                let layout = join.layout(&skin);
+                let (note, hint_y) = (y_of("HD ONLY").unwrap(), y_of(hint).unwrap());
+                let back = y_of("BACK").unwrap();
+                assert!(note >= back + layout.line * 0.6, "{seated}: on BACK");
+                assert!(
+                    hint_y >= note + layout.line * 0.6 || hint_y < layout.top,
+                    "{seated}: on the hint"
+                );
+                assert!(
+                    note.max(hint_y) < skin.space().size.1 * 0.84,
+                    "{seated}: on the footer"
+                );
+            }
+        }
+    }
+}

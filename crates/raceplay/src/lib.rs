@@ -346,6 +346,7 @@ pub mod score_pace;
 mod score_popups;
 pub mod scoreboard;
 pub mod screen_video;
+pub mod server_state;
 mod session_end;
 #[cfg(feature = "view")]
 pub mod sh_probes;

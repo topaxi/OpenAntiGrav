@@ -6,6 +6,7 @@
 //! starts no race with a member who is not ready.
 
 use oag_net::wire::online::{Phase, Snapshot};
+use oag_title::cross_play::Half;
 use oag_ui::language::StringTable;
 
 /// The circuits and ships of the title this machine is running.
@@ -15,6 +16,10 @@ pub struct Held {
     tracks: Vec<String>,
     /// The ship variants this install does not ship.
     absent_ships: Vec<String>,
+    /// The title's half of its family, when this install holds the family's content.
+    half: Option<Half>,
+    /// The family the title belongs to, its content held or not; empty for none.
+    kin: &'static str,
 }
 
 /// What this machine lacks of a room.
@@ -25,6 +30,8 @@ pub enum Lack {
     /// A ship variant somebody in the room picked. Flown without its handling file it would
     /// drift from everybody else's race.
     Ship,
+    /// The add-on packs that bring the family the room races.
+    Packs,
 }
 
 impl Lack {
@@ -34,6 +41,7 @@ impl Lack {
         let (id, english) = match self {
             Self::Circuit => ("OAG_ONLINE_NO_CIRCUIT", "YOU DON'T HAVE THIS CIRCUIT"),
             Self::Ship => ("OAG_ONLINE_NO_SHIP", "SOMEONE PICKED A SHIP YOU DON'T HAVE"),
+            Self::Packs => ("OAG_LAN_PACKS_NEEDED", "HD AND FURY PACKS NEEDED"),
         };
         strings.get_or_fallback(id, english).to_string()
     }
@@ -53,7 +61,67 @@ impl Held {
         Self {
             tracks: circuits.into_iter().map(entry).collect(),
             absent_ships,
+            half: None,
+            kin: "",
         }
+    }
+
+    /// Notes the family this install can race in.
+    #[must_use]
+    pub fn in_family(mut self, half: Option<Half>) -> Self {
+        self.half = half;
+        self
+    }
+
+    /// Notes the family the title belongs to, whatever this install holds of it.
+    #[must_use]
+    pub fn of_title(mut self, title: &oag_title::Title) -> Self {
+        self.kin = title.cross_play.map_or("", |play| play.family);
+        self
+    }
+
+    /// Whether only its packs keep this install out of the rooms of `family`.
+    #[must_use]
+    pub fn lacks_packs(&self, family: &str) -> bool {
+        self.half.is_none() && !family.is_empty() && self.kin == family
+    }
+
+    /// The family this install can race in, if any.
+    #[must_use]
+    pub fn half(&self) -> Option<Half> {
+        self.half
+    }
+
+    /// That family's name, empty for none.
+    #[must_use]
+    pub fn family(&self) -> &'static str {
+        self.half.map_or("", |half| half.play().family)
+    }
+
+    /// Where this install keeps the circuit its `family` calls `shared`; `None` for another
+    /// family's, or a name the family does not share.
+    #[must_use]
+    pub fn shared_entry(&self, family: &str, shared: &str) -> Option<String> {
+        self.half
+            .filter(|half| half.play().family == family)?
+            .play()
+            .entry(shared)
+    }
+
+    /// [`Self::lacks_race`] for another title's race: the circuit by its `family`'s name, and
+    /// a ship outside the family is one this machine does not have.
+    #[must_use]
+    pub fn lacks_family_race<'a>(
+        &self,
+        (family, shared): (&str, &str),
+        ships: impl IntoIterator<Item = &'a str> + Clone,
+    ) -> Option<Lack> {
+        let Some(entry) = self.shared_entry(family, shared) else {
+            return Some(Lack::Circuit);
+        };
+        let flies = |ship: &str| ship.is_empty() || self.half.is_some_and(|half| half.flies(ship));
+        self.lacks_race(&entry, ships.clone())
+            .or_else(|| (!ships.into_iter().all(flies)).then_some(Lack::Ship))
     }
 
     /// What this machine lacks of a race on `circuit` with `ships` in it.

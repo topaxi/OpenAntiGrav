@@ -202,6 +202,8 @@ impl Session {
             // `crate::app::session::Shell::tracks_for`.
             demo_config: None,
             benchmark_presets: None,
+            half: None,
+            family_teams: Vec::new(),
             absent_ships: Vec::new(),
             zone_tracks: tracks.clone(),
             tracks,

@@ -35,6 +35,7 @@ mod photo_row;
 mod pure_lists;
 mod race_box_rules;
 mod read_ahead;
+mod room_craft_2048;
 mod run;
 mod screens;
 mod ship_picker;

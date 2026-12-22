@@ -7,6 +7,8 @@
 //! held here. Joiners wait on their reliable stream meanwhile; [`Lobby::take`] hands the
 //! links over, in the order they arrived, to be seated with [`crate::host::Host::seat`].
 
+use oag_title::cross_play::Half;
+
 use crate::link::Link;
 use crate::wire::{Control, PROTOCOL};
 
@@ -25,7 +27,21 @@ struct Waiting {
     name: String,
     team: String,
     livery: String,
+    /// The title they have open, empty for the host's.
+    title: String,
+    /// The family they can race in, empty for none.
+    family: String,
     link: Box<dyn Link>,
+}
+
+/// What a room says of the titles it takes.
+#[derive(Debug, Clone, Default)]
+pub struct Titles {
+    /// The host's own.
+    pub host: String,
+    /// The host's half of its family, where the race it offers is one the family shares
+    /// ([`crate::lan::Config::shared`]).
+    pub half: Option<Half>,
 }
 
 /// The connections waiting to be seated.
@@ -36,9 +52,18 @@ pub struct Lobby {
     waiting: Vec<Waiting>,
     /// The ship variants this host does not ship.
     absent_ships: Vec<String>,
+    titles: Titles,
     /// What a joiner that lacks a race mod is sent; absent, nothing is.
     #[cfg(all(feature = "mod-share", not(target_arch = "wasm32")))]
     shelf: Option<crate::mod_share::Shelf>,
+}
+
+fn no_such_ship() -> Control {
+    rejected("the host does not have your ship".to_string())
+}
+
+fn rejected(reason: String) -> Control {
+    Control::Reject { reason }
 }
 
 impl Lobby {
@@ -58,6 +83,47 @@ impl Lobby {
     /// ship.
     pub fn refuse_ships(&mut self, ships: Vec<String>) {
         self.absent_ships = ships;
+    }
+
+    /// Which titles this room takes in: without this, whatever a hello says.
+    pub fn take_titles(&mut self, titles: Titles) {
+        self.titles = titles;
+    }
+
+    /// Whether somebody waiting has another title open than the host.
+    #[must_use]
+    pub fn mixed(&self) -> bool {
+        self.waiting
+            .iter()
+            .any(|waiting| self.is_other(&waiting.title))
+    }
+
+    fn is_other(&self, title: &str) -> bool {
+        !title.is_empty() && !self.titles.host.is_empty() && title != self.titles.host
+    }
+
+    /// Why somebody with `title` open, who races `family` and flies `team`, cannot join the
+    /// people waiting; `None` when they can. A room open to the family takes only craft every
+    /// title of it has, whoever is in it, so that nobody shuts the other title out. A mixed one
+    /// takes only people who hold the family's content too.
+    fn title_refusal(&self, title: &str, family: &str, team: &str) -> Option<Control> {
+        let flies = |half: Half| team.is_empty() || half.flies(team);
+        if !self.is_other(title) && !self.mixed() {
+            return (!self.titles.half.is_none_or(flies)).then(no_such_ship);
+        }
+        let Some(half) = self.titles.half else {
+            return Some(rejected(format!(
+                "the server races {:?} and this source is {title:?}",
+                self.titles.host
+            )));
+        };
+        let ours = half.play().family;
+        if family != ours || self.waiting.iter().any(|waiting| waiting.family != ours) {
+            return Some(Control::LacksContent {
+                family: ours.to_string(),
+            });
+        }
+        (!flies(half)).then(no_such_ship)
     }
 
     /// A new connection. It waits when its hello arrives.
@@ -103,12 +169,14 @@ impl Lobby {
                 continue;
             };
             let mut link = joining.link;
-            let reason = match Control::decode(&bytes) {
+            let refusal = match Control::decode(&bytes) {
                 Ok(Control::Hello {
                     protocol,
                     name,
                     team,
                     livery,
+                    title,
+                    family,
                     ..
                 }) if protocol == PROTOCOL
                     && !self
@@ -116,25 +184,30 @@ impl Lobby {
                         .iter()
                         .any(|ship| ship.eq_ignore_ascii_case(&team)) =>
                 {
-                    self.waiting.push(Waiting {
-                        name,
-                        team,
-                        livery,
-                        link,
-                    });
-                    continue;
+                    match self.title_refusal(&title, &family, &team) {
+                        Some(refusal) => refusal,
+                        None => {
+                            self.waiting.push(Waiting {
+                                name,
+                                team,
+                                livery,
+                                title,
+                                family,
+                                link,
+                            });
+                            continue;
+                        }
+                    }
                 }
-                Ok(Control::Hello { protocol, .. }) if protocol == PROTOCOL => {
-                    "the host does not have your ship".to_string()
-                }
-                Ok(Control::Hello { protocol, .. }) => {
-                    format!("this host speaks protocol {PROTOCOL}, you speak {protocol}")
-                }
-                Ok(other) => format!("expected a hello, got {other:?}"),
-                Err(e) => format!("{e}"),
+                Ok(Control::Hello { protocol, .. }) if protocol == PROTOCOL => no_such_ship(),
+                Ok(Control::Hello { protocol, .. }) => rejected(format!(
+                    "this host speaks protocol {PROTOCOL}, you speak {protocol}"
+                )),
+                Ok(other) => rejected(format!("expected a hello, got {other:?}")),
+                Err(e) => rejected(format!("{e}")),
             };
-            log::warn!("net: refused a connection: {reason}");
-            link.send_control(&Control::Reject { reason });
+            log::warn!("net: refused a connection: {refusal:?}");
+            link.send_control(&refusal);
         }
         self.joining = still;
         self.waiting
@@ -228,6 +301,8 @@ mod tests {
                 name: team.into(),
                 team: team.into(),
                 livery: String::new(),
+                title: String::new(),
+                family: String::new(),
                 token: String::new(),
             });
             (joiner, host)

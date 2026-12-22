@@ -10,6 +10,7 @@ const IMAGE: &str = "pulse-psp-eu.chd";
 
 fn params() -> RaceParams {
     RaceParams {
+        family: String::new(),
         liveries: Vec::new(),
         mods: Vec::new(),
         title: String::new(),
@@ -67,8 +68,8 @@ fn a_rooms_rolls_assists_and_zone_target_reach_the_race() {
         "each seat flies its own level"
     );
     assert_ne!(
-        oag_net::race::fingerprint(&race),
-        oag_net::race::fingerprint(&plain),
+        oag_net::race::fingerprint(&race, &room),
+        oag_net::race::fingerprint(&plain, &room),
         "a disagreement about the target is seen at tick 0"
     );
 

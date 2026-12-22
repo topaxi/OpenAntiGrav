@@ -178,6 +178,8 @@ OAG_LAN_STATE_VERSION = { text = "AUTRE VERSION", human = false }
 OAG_LAN_STATE_CONTENT = { text = "AUTRES MODS", human = false }
 OAG_LAN_STATE_FULL = { text = "COMPLET", human = false }
 OAG_LAN_WAIT_HINT = { text = "EN ATTENTE DU LANCEMENT PAR L'HÔTE", human = false }
+OAG_LAN_PACKS_NEEDED = { text = "PACKS HD ET FURY REQUIS", human = false }
+OAG_LAN_HD_ONLY = { text = "VAISSEAUX ET CIRCUITS HD UNIQUEMENT", human = false }
 OAG_LAN_MODS_TITLE = { text = "RÉCUPÉRER LES MODS DE L'HÔTE ?", human = false }
 OAG_LAN_MODS_BY = { text = "DE", human = false }
 OAG_LAN_MODS_MORE = { text = "DE PLUS", human = false }

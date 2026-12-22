@@ -274,6 +274,7 @@ pub const TITLE: &Title = &Title {
     width_throttle: None,
     // Inherited by lineage, but the disc authors the timeouts and the circuit: `DemoConfig.xml`,
     // read at boot over these (`docs/ui/attract-demo.md`).
+    cross_play: None,
     demo: oag_title::demo::Demo {
         config: Some("Data/xml/DemoConfig.xml"),
         ..oag_title::demo::Demo::inheriting(

@@ -320,6 +320,9 @@ pub struct RaceDefaults {
     /// later in the file (`oag_physics::collide::Tie`): what a craft on a magstrip with a floor
     /// under it stands on (`docs/formats/collision.md`, "A floor under a magstrip").
     pub later_collider_wins_tie: crate::pre_race::Sourced<bool>,
+    /// Whether the record fill blends with a whole 1/6 and the grid takes its frame from the
+    /// sample, as 2048's does, rather than with Pulse PSP's rounded sixth.
+    pub exact_record_scale: bool,
     /// The handling file a Zone race reads in place of the team's, or `None` where
     /// the race flies the team's own class (Pulse, read; the rest, unread):
     /// [`crate::zone_handling::ZoneHandling`].

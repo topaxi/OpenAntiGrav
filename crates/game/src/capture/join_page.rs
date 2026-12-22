@@ -267,6 +267,7 @@ pub(super) fn capture_lan(
             whole: [9; 32],
         }];
         let local = oag_net::discovery::Local {
+            family: "",
             protocol: 1,
             build: "build",
             title,
@@ -277,6 +278,8 @@ pub(super) fn capture_lan(
         let hosts: Vec<oag_net::discovery::Advert> = (0..people)
             .map(|n| {
                 let mut host = oag_net::discovery::Advert {
+                    family: String::new(),
+                    shared_circuit: String::new(),
                     circuit: String::new(),
                     ship: String::new(),
                     protocol: 1,

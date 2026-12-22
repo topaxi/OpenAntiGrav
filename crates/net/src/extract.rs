@@ -347,7 +347,7 @@ fn run_keeping(
             let loaded = crate::race::load(&planned.params, source);
             let result = loaded
                 .as_ref()
-                .map(|(race, _)| crate::race::fingerprint(race))
+                .map(|(race, _)| crate::race::fingerprint(race, &planned.params))
                 .map_err(|e| format!("{e:#}"));
             kept.push(loaded.ok().filter(|_| keep).map(|(race, _)| race));
             let outcome = Outcome {

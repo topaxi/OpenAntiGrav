@@ -107,6 +107,7 @@ pub(crate) fn hosting(host_mods: &Mods, source: &str, discovery_port: u16) -> Co
         })
         .expect("the host has its own mods");
     Config {
+        half: None,
         source: source.to_string(),
         params,
         name: "ada".to_string(),
@@ -213,6 +214,7 @@ fn a_joiner_with_the_hosts_mod_off_races_it_with_the_hosts_values_and_keeps_it_o
     let facts = joiner_mods.race_facts(TITLE, &Default::default());
     assert!(facts.mods.is_empty() && facts.installed.len() == 1);
     let local = Local {
+        family: "",
         protocol: oag_net::wire::PROTOCOL,
         build: oag_net::BUILD_VERSION,
         title: TITLE,
@@ -435,6 +437,7 @@ fn a_joiner_without_the_hosts_mod_is_told_its_name() {
     // The LAN list: the row cannot be joined, and its line names the mod.
     let facts = joiner_mods.race_facts(TITLE, &Default::default());
     let local = Local {
+        family: "",
         protocol: oag_net::wire::PROTOCOL,
         build: oag_net::BUILD_VERSION,
         title: TITLE,

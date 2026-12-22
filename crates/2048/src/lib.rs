@@ -59,6 +59,7 @@ use oag_assets::{Archives, Result};
 use oag_title::{ArchiveCandidates, Platform, Title};
 
 pub mod campaign;
+pub mod cross_play;
 pub mod frontend;
 pub mod hud;
 pub mod loading;
@@ -72,6 +73,12 @@ pub mod weapons;
 
 /// Wipeout 2048, as the asset layer needs to know it.
 pub const TITLE: &Title = &Title {
+    cross_play: Some(&cross_play::CROSS_PLAY),
+    ..*NATIVE
+};
+
+/// [`TITLE`] without its cross-play half, which is built on it ([`cross_play::RULES`]).
+const NATIVE: &Title = &Title {
     name: "Wipeout 2048",
     released: &[(Platform::Vita, 2012, 2)],
     archives: ArchiveCandidates {
@@ -308,6 +315,7 @@ pub const TITLE: &Title = &Title {
     width_throttle: None,
     // Inherited by lineage, but the disc authors the timeouts and the circuit: `DemoConfig.xml`,
     // read at boot over these (`docs/ui/attract-demo.md`).
+    cross_play: None,
     demo: oag_title::demo::Demo {
         config: Some("Data/xml/DemoConfig.xml"),
         ..oag_title::demo::Demo::inheriting(
