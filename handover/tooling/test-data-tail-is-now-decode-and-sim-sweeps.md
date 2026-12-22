@@ -64,6 +64,11 @@ The 2026-10-07 gate-speed lane did two things. It removed the HD render tests' p
    `scene_blocks`, `portal_view`) hold about 420 MiB of the discrete card each, 6.6 GiB at once in
    the sampled moments (2026-12-22, `/proc/<pid>/fdinfo`). A second test group for them would bound
    it; measure the run's wall clock with and without.
+0d. **`affected.py` cannot narrow `oag-game` or other roots with a `#[path]` line.** `_read_modules`
+   leaves such a binary as one unit, and four of `oag-game`'s five test binaries have one, so their
+   modules are selected together. `scripts/disc_picks.py` (`module_files`) reads the plain `mod x;`
+   lines anyway. Measure with `python3 scripts/affected.py` on a change one game test module names,
+   before and after.
 
 1b. ~~Make the ribbon safe on Pulse.~~ Done 2026-11-24 without a production change: a test that reads only the simulation calls `load_sim` (no `ribbon`), which keeps the Pulse track statistics and skips every picture and sound read. `ai_roll`, `ai_clean_lap_gate`, `autopilot_original`, `ai_dekonstruct_*` and `speed_plan` do. The ribbon itself is still not neutral on Pulse.
 1c. (Half done 2026-11-24: the tests that read only `setup` and `modules` use `load_sim`.) What is left is a run-time sim-only load where the caller needs the replay request the real view carries (`replay_ground_truth`'s seed load, 17 of its 27 tests fail on a headless view), and tests that read `loaded.report` or a drawn pose (`projectile_tilt`). A run-time sim-only load in `oag-raceplay::load` (no sound-bank ADPCM decode, no zlib of art entries): about 10 % of the Novice pace test after this pass and a similar share of every Omega load. Measure with `perf record -F 499` on `hd_eliminator_hud_ground_truth::an_elite_score_eliminator_takes_more_than_a_few_laps`.
