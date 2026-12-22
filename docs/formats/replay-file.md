@@ -52,7 +52,7 @@ table keeps its keys open (ADR-0087 decision 8).
 | top level | the key (`title`, `track`, `mode`, `class`, `team`; the records key, so lower case), `seed` (**the 64 bits as an `i64`**: a TOML integer is signed and a seed is drawn over all of `u64`; a seed above `i64::MAX` written as it stood made the header unreadable), `tick_rate`, `build` (informational, never compared), `hash_interval`, `slots`, `ticks` (the length, written with the file so the REPLAYS list reads it from `HEAD`), `started_unix_ms`, `ended_unix_ms`, `stopped_ms` (see "Start and end time") |
 | `[finish]` | how the player's craft finished, when the race ended with a result: `place`, `ticks` (written with `ticks`) |
 | `[options]` | the launch settings: `scheme`, `difficulty`, `autopilot`, `pilot_assist`, and the original driver's request `ai = "original"`, `ai_level`, `ai_skill` (`oag_raceplay::Launch`; the session flies a front-end race's opponents with it, so a rebuild must), `skill_level`, the rung a campaign cell raced at (`0` Easy to `2` Hard), which picks every craft's shield slot (`docs/formats/handling-stats.md`, "Which difficulty picks the shield slot"; absent: the rung `difficulty` stands for, `oag_ai::Difficulty::level`), and `campaign_skill`, a campaign cell's resolved skill scale (a float), written only for a campaign race, whichever driver flies it. It tunes the field (`oag_ai::Difficulty::tune_at_scale`) and the finished player's thrust, both simulation state, so `RaceSim::apply_launch` repeats it before the first tick (`RaceSim::apply_campaign_skill`); it is its own key because a campaign cell is tuned whichever driver flies it, and a 2048 event's driver skill tunes nothing. **Read back** by a rebuild; an absent key is the default, an unknown value is refused by name |
-| `[setup]` | the resolved launch request (`oag_replay::header::Setup`): mode, class, track, team, hull variant, skin, opponent teams, opponents, people, views, lap/weapon/Eliminator overrides, add-on campaign, `campaign_event` (the `SP.xml` event, whose terms a rebuild applies again; absent: not an event), Zone model, and `roster_seed`, what the grid's teams were drawn from (absent: the header's `seed`; a race run again keeps the field of the one before under a fresh `seed`, [endrace-screens](../ui/endrace-screens.md), "RACE AGAIN without a load"), and `tournament_grid`, the slots front to back where a Tournament's later leg re-gridded them (absent: slot order; [grid.md](../ghidra/functions/psp-pulse-usa/grid.md#a-tournament-keeps-its-field-measured-2026-11-30)), with `tournament_grid_places_people` where the list holds the person's craft too, which a mod's rule does ([mods.md](../tools/mods.md#tournament-grid-tournament); absent: opposing slots only, the person at the back). A build without the key rebuilds such a recording with the person at the back. Written by `Race::start_recording` from the request the race was loaded with, so no caller can forget it |
+| `[setup]` | the resolved launch request (`oag_replay::header::Setup`): mode, class, track, team, hull variant, skin, `livery`, `seats` ("Who flew what"), opponent teams, opponents, people, views, lap/weapon/Eliminator overrides, add-on campaign, `campaign_event` (the `SP.xml` event, whose terms a rebuild applies again; absent: not an event), Zone model, and `roster_seed`, what the grid's teams were drawn from (absent: the header's `seed`; a race run again keeps the field of the one before under a fresh `seed`, [endrace-screens](../ui/endrace-screens.md), "RACE AGAIN without a load"), and `tournament_grid`, the slots front to back where a Tournament's later leg re-gridded them (absent: slot order; [grid.md](../ghidra/functions/psp-pulse-usa/grid.md#a-tournament-keeps-its-field-measured-2026-11-30)), with `tournament_grid_places_people` where the list holds the person's craft too, which a mod's rule does ([mods.md](../tools/mods.md#tournament-grid-tournament); absent: opposing slots only, the person at the back). A build without the key rebuilds such a recording with the person at the back. Written by `Race::start_recording` from the request the race was loaded with, so no caller can forget it |
 | `[[mods]]` | the simulation modules the race ran, in the order they ran (`oag_replay::header::ModUse`): `id`, `version`, `module` (path in the mod), `sha256` (of the module's bytes), `abi`, `revision`, `state_bytes`, `picks` (the player's `sim` picks by row). Absent for a vanilla race. A rebuild runs exactly these and `apply_recorded` refuses a missing module, another build, another layout or other picks by name ([wasm-extensions](../architecture/wasm-extensions/determinism-and-state.md#replays)) |
 | `[[active_mods]]` | every mod that was on for the race, in load order: `id`, `version`. Absent for a race with none. See "Active mods" |
 | `[[race_mods]]` | the mods that change the race, by content (`oag_replay::RaceMod`, the entry a network room lists): `sha256`, `picks` (`[row, value]` pairs), `id`, `name`, `version`, `authors`, `repository`. A rebuild mounts exactly these. Absent for a race with none. See "Race mods" |
@@ -194,6 +194,29 @@ covers the load's own failure when a rebuild is run with nothing mounted.
 not in the list. Records say nothing about mods
 ([asset layers](../architecture/asset-layers.md), "Records and ghosts"). **Checked against the
 other titles**: title-agnostic code; **ported** to all five by construction, run on Pulse only.
+
+## Who flew what
+
+A rebuild wears every craft as it was raced, whoever recorded it, one title or two:
+
+- `[setup]` holds the request the race was loaded with. `team`, `hull_variant`, `skin` and `livery`
+  are grid slot 0's; `[[setup.seats]]` is every other person, from slot 1 on: `team` and, where not
+  the default, `hull_variant`, `skin`, `livery`. A network host's own pick is `team` and the room's
+  others are `seats`, so a joiner's file and the host's say the same craft. A race in the default
+  paint with no seats adds nothing to the file.
+- `HEAD`'s top-level `seat` is the grid slot the person who recorded flew, so a joiner's replay
+  follows the joiner. `names` are the people's names, written only where more than one person flew.
+- A skin the watcher has not unlocked still shows: the file is what was raced.
+- A file is a stranger's. A team, hull, skin or livery past 64 characters or carrying anything but
+  letters, digits and `_-@.\ ` (no leading `\`, no `..`) is dropped; lists are cut at the grid's
+  size; a name is cut at 24 characters and control characters drop it. A team the disc does not
+  have flies the title's default team, with a line in the log. The load never fails on any of it.
+- `[[setup.mixed_seats]]` is what a two-title room's file written before `seats` holds; it is
+  still read, its first entry the host's, and never written.
+
+Ground truths: `crates/net/tests/replay_picks_ground_truth.rs` (a joiner, HD) and
+`crates/raceplay/tests/replay_picks_ground_truth.rs` (split screen, single player on HD and Pulse,
+and a file naming what the disc lacks).
 
 ## Rebuilding a race from a header
 
@@ -417,8 +440,8 @@ raw deflate of:
 A record belongs to a tick index of the input streams. It is the server's `server_state` after that
 tick XORed, byte for byte, with the reader's own after running it (the reader's state taken as zeros
 past its end). A reader applies it with `adopt_server_state` after the tick. A file from the server's
-own copy has no `STAT` and is an ordinary replay. `HEAD` adds `seat`, `[setup] mixed_room` and
-`[[setup.mixed_seats]]` (team and livery per seat, the host first), only for such a race. Bounds:
+own copy has no `STAT` and is an ordinary replay. `HEAD` adds `[setup] mixed_room` for such a race;
+its seats are "Who flew what"'s. Bounds:
 320 MiB inflated, 64 KiB a record, no record at or past the recorded ticks.
 
 ## Checked against the other title of the pair
