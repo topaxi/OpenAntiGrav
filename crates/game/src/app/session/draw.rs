@@ -369,6 +369,12 @@ impl Session {
             || (self.stack.menus().is_some() && self.stack.paused_race().is_some());
         // Whether the race draw has resolved both eyes itself.
         let mut eyes_resolved = false;
+        // Each eye's stats, set by a stereo draw.
+        let mut eye_drawn = None;
+        let mut eye_upscaled = false;
+        if has_scene && right_eye.is_some() {
+            self.eye_timing.claim(self.frame_index);
+        }
         // Claim a timestamp pair for the scene pass, on the frames that have
         // one. Here rather than inside the match for the same reason
         // `pvs_culling` is read here: the match borrows `self.stack`. Paired
@@ -554,6 +560,11 @@ impl Session {
                         },
                         right_eye.as_ref().map(|view| crate::stereo::RightEye {
                             view,
+                            effects: self.eye_timing.rings.effects(oag_raceplay::WindowEffects {
+                                motion_blur,
+                                ..Default::default()
+                            }),
+                            drawn: &mut eye_drawn,
                             resolve: None,
                         }),
                     )
@@ -633,13 +644,30 @@ impl Session {
                 );
                 // FSR 3 per eye: it needs each eye's depth and velocity before the next
                 // eye draws over them.
-                let mut eye_resolve = (right_eye.is_some()
+                let resolve_eyes = right_eye.is_some()
                     && self.gpu.temporal
-                    && presentation.reconstruction.is_temporal())
-                .then_some(crate::stereo::EyeResolve {
+                    && presentation.reconstruction.is_temporal();
+                // Claimed ahead of the draw, which resolves each eye inside it.
+                if resolve_eyes && self.framebuffer.temporal_upscaler_viable() {
+                    super::timing::claim_upscale(
+                        self.upscale_timer.as_mut(),
+                        self.upscale_presented_timer.as_mut(),
+                        self.frame_index,
+                    );
+                    self.eye_timing.rings.claim_upscale(self.frame_index);
+                }
+                let mut eye_resolve = resolve_eyes.then_some(crate::stereo::EyeResolve {
                     framebuffer: &mut self.framebuffer,
                     rect,
                     presentation,
+                    timestamps: [
+                        super::timing::upscale_timestamps(
+                            self.upscale_timer.as_ref(),
+                            self.upscale_presented_timer.as_ref(),
+                        ),
+                        self.eye_timing.rings.upscale_timestamps(),
+                    ],
+                    encoded: [false; 2],
                     done: false,
                 });
                 let stats = stage.render(
@@ -705,10 +733,28 @@ impl Session {
                     },
                     right_eye.as_ref().map(|view| crate::stereo::RightEye {
                         view,
+                        effects: self.eye_timing.rings.effects(oag_raceplay::WindowEffects {
+                            motion_blur,
+                            ..Default::default()
+                        }),
+                        drawn: &mut eye_drawn,
                         resolve: eye_resolve.as_mut(),
                     }),
                 );
-                eyes_resolved = eye_resolve.is_some_and(|resolve| resolve.done);
+                if let Some(resolve) = eye_resolve {
+                    eyes_resolved = resolve.done;
+                    let [left, right] = resolve.encoded;
+                    eye_upscaled = left;
+                    if !left {
+                        super::timing::abandon_upscale(
+                            self.upscale_timer.as_mut(),
+                            self.upscale_presented_timer.as_mut(),
+                        );
+                    }
+                    if !right {
+                        self.eye_timing.rings.abandon_upscale();
+                    }
+                }
                 if let Some(start) = start {
                     debug!("first race frame: encoded in {:?}", start.elapsed());
                 }
@@ -720,10 +766,11 @@ impl Session {
                 // while split** - chosen, not measured.
                 // A window of one seat in a multi-window race is the exception: its pass is
                 // timed like a whole screen's (`Scene::render_window`).
+                // A stereo frame's left eye is timed here and its right by `eye_timing`.
                 let timed = if stage.race.windowed() {
                     stage.race.window_drawn(0).len() == 1
                 } else {
-                    stage.race.view_state().viewport_count() <= 1 && !stage.stereo.on()
+                    stage.race.view_state().viewport_count() <= 1
                 };
                 if !timed && let Some(timer) = self.pass_timer.as_mut() {
                     timer.abandon();
@@ -739,6 +786,12 @@ impl Session {
             }
         };
 
+        if has_scene && right_eye.is_some() {
+            self.eye_timing.give_back(self.frame_index, eye_drawn);
+        }
+        // The session's timers are the left eye's in 3D, so they are given back on its stats.
+        let scene_stats_timed = eye_drawn.map_or(scene_stats, |eyes| Some(eyes[0]));
+
         // **A claim the chain did not write into is given back here**, not
         // left to resolve: `MotionBlur::render` encodes nothing at `off` or
         // before its scratch targets exist, and a slot whose closing timestamp
@@ -749,10 +802,10 @@ impl Session {
         if has_scene {
             self.blur_drawn.mark(
                 self.frame_index,
-                scene_stats.is_some_and(|stats| stats.blur_encoded),
+                scene_stats_timed.is_some_and(|stats| stats.blur_encoded),
             );
         }
-        if !scene_stats.is_some_and(|stats| stats.blur_encoded)
+        if !scene_stats_timed.is_some_and(|stats| stats.blur_encoded)
             && let Some(timer) = self.blur_timer.as_mut()
         {
             timer.abandon();
@@ -762,11 +815,11 @@ impl Session {
         // one, and the overlay went on naming it (it did for a split, before the split drew
         // its own). Only on a frame that had a scene - a menu frame says nothing about the chain.
         if has_scene
-            && !scene_stats.is_some_and(|stats| stats.blur_encoded)
+            && !scene_stats_timed.is_some_and(|stats| stats.blur_encoded)
             && self.blur_cost.after_frame(
                 self.frame_index,
                 has_scene,
-                scene_stats.is_some_and(|stats| stats.blur_encoded),
+                scene_stats_timed.is_some_and(|stats| stats.blur_encoded),
             )
         {
             debug!(
@@ -779,17 +832,17 @@ impl Session {
         // slot above with nothing to write into it. `Chain::run` has no early
         // return once it starts, so this is the only way the claim goes
         // unwritten - see `SceneStats::hd_bloom_encoded`.
-        if !scene_stats.is_some_and(|stats| stats.hd_bloom_encoded)
+        if !scene_stats_timed.is_some_and(|stats| stats.hd_bloom_encoded)
             && let Some(timer) = self.hd_bloom_timer.as_mut()
         {
             timer.abandon();
         }
         if has_scene
-            && !scene_stats.is_some_and(|stats| stats.hd_bloom_encoded)
+            && !scene_stats_timed.is_some_and(|stats| stats.hd_bloom_encoded)
             && self.hd_bloom_cost.after_frame(
                 self.frame_index,
                 has_scene,
-                scene_stats.is_some_and(|stats| stats.hd_bloom_encoded),
+                scene_stats_timed.is_some_and(|stats| stats.hd_bloom_encoded),
             )
         {
             debug!(
@@ -825,7 +878,7 @@ impl Session {
         // capture cannot drift apart, and so the HUD below lands on a frame that
         // is already at presentation size. Ungraded on purpose; `composite`
         // grades.
-        let mut upscale_encoded = false;
+        let mut upscale_encoded = eye_upscaled;
         if has_scene {
             // **Only a race answers, and only on an adapter that can run it.**
             // Every other stage has no scene to reconstruct from (ADR-0038) and
@@ -854,7 +907,9 @@ impl Session {
             // documentation is that a claimed-and-unresolved slot never comes
             // back, and four of those end measurement for the run. Claim less,
             // always resolve.
-            let will_upscale_temporally = temporal.is_some()
+            // A stereo frame's eyes were claimed and resolved inside the draw.
+            let will_upscale_temporally = right_eye.is_none()
+                && temporal.is_some()
                 && presentation.reconstruction == oag_display::display::Reconstruction::Fsr3
                 && self.framebuffer.temporal_upscaler_viable();
             if will_upscale_temporally {
@@ -1240,6 +1295,7 @@ impl Session {
         if let Some(timer) = self.hd_bloom_timer.as_mut() {
             timer.resolve(&mut encoder);
         }
+        self.eye_timing.rings.resolve(&mut encoder);
 
         self.phases.mark(super::phases::Phase::Overlay);
         let submit_start = timing_first_race_frame.then(web_time::Instant::now);
