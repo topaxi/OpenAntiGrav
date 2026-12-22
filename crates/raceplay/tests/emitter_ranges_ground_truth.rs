@@ -157,6 +157,17 @@ fn mix(sounds: &Banks, scene: &Scene, name: &str) -> (Vec<f32>, usize) {
 
 /// [`mix`], with `crowd` six more craft standing where the player's does.
 fn mix_with(sounds: &Banks, scene: &Scene, name: &str, crowd: bool) -> (Vec<f32>, usize) {
+    mix_posting(sounds, scene, name, crowd, &mut |_, _| None)
+}
+
+/// [`mix_with`], where `post` adds cues to the scene's own at each tick and sees the audio.
+fn mix_posting(
+    sounds: &Banks,
+    scene: &Scene,
+    name: &str,
+    crowd: bool,
+    post: &mut dyn FnMut(usize, &oag_sound::Audio) -> Option<CueEvent>,
+) -> (Vec<f32>, usize) {
     const TICKS: usize = 5 * 60;
     let dir = oag_testdata::scratch::dir("emitter-ranges-2048");
     let wav = std::env::var_os("OAG_EMITTER_RANGES_WAV").map_or_else(
@@ -210,7 +221,7 @@ fn mix_with(sounds: &Banks, scene: &Scene, name: &str, crowd: bool) -> (Vec<f32>
             emitters: &emitters,
             announcer: &announcer,
             class_announcer: &class_announcer,
-            cues: cues.into_iter().collect(),
+            cues: cues.into_iter().chain(post(tick, &audio)).collect(),
             mod_sounds: Vec::new(),
             mod_loops: Vec::new(),
             announcements: Vec::new(),
@@ -686,4 +697,42 @@ fn an_hd_craft_shot_is_quieter_in_a_crowd() {
         return;
     };
     assert!(crowd < alone * 0.9, "{crowd} of {alone}");
+}
+
+/// `SPEEDUPPAD` takes its three copies on HD, cutting the oldest; the player's own is neither
+/// counted nor cut.
+#[test]
+#[ignore = "needs the HD image in data/images/"]
+fn an_hd_rivals_speed_pad_never_cuts_the_players() {
+    let Some(sounds) = hd_sounds(true) else {
+        return;
+    };
+    // Voices sounding after `slots` cross a pad, two ticks apart.
+    let voices = |slots: &[usize]| {
+        let scene = Scene {
+            cue: Cue::SpeedupPad,
+            slot: 0,
+            player: 0.0,
+            side: 0.0,
+            cockpit: false,
+            craft: |_| 20.0,
+            rocket: None,
+        };
+        let mut heard = 0;
+        // The scene's own post is the player's, at tick 0.
+        mix_posting(&sounds, &scene, "hd-pads", true, &mut |tick, audio| {
+            if tick == 2 * slots.len() + 2 {
+                heard = audio.output().with_mixer(|mixer| mixer.active_voices());
+            }
+            (tick % 2 == 0)
+                .then(|| slots.get((tick / 2).wrapping_sub(1)))
+                .flatten()
+                .map(|&slot| CueEvent::new(Cue::SpeedupPad, slot))
+        });
+        heard
+    };
+    let players = voices(&[]);
+    let one = voices(&[1]) - players;
+    assert!(players > 0 && one > 0, "{players} and {one}");
+    assert_eq!(voices(&[1, 2, 3, 4, 5]), players + 3 * one);
 }
