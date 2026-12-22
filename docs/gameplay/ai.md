@@ -2554,11 +2554,24 @@ VENOM and Eliminators at RAPIER, ticks 2000 to 12000), and of one single race on
 are identical before and after (2026-12-22).
 
 **Why the last two rules are needed.** The airbrake's yaw grows with speed (`0.0083 v` rad/s here, plus
-`0.09` from the stick), so the tightest path the craft holds is about radius 110 to 120 at any speed it races at.
-`Sol_2`, `Chenghou_Project` and `cathedral` have corners of radius 50 to 100. The craft ran wide into the outer
-wall, lost its speed, had then even less yaw and ground along the wall until it was destroyed. Braking does not
-help (a slower craft holds nearly the same radius), and neither did a speed cap or aiming further ahead. A
-person's craft has the sideshift and the lift.
+`0.09` from the stick), so the tightest steady path is radius `v / (0.09 + 0.0083 v)`: about 80 at 20
+units/s, 95 at 40 and 112 at 150. Without the two rules, lone VENOM runs lose their shield in these places
+(2026-12-22):
+
+| Circuit, line samples | Entry speed | Plan target there | Tightest radius |
+| --- | --- | --- | --- |
+| `Sol_2` 1884 to 1994 | 132 | 342 | 94 |
+| `Sol_2` 2856 to 71 | 141 | 252 | 48 |
+| `Sol_2` 296 to 472 | 131 | 208 | 51 |
+| `Sol_2` 1381 to 1443 | 34 | 40 | 71 |
+| `Chenghou_Project` 1439 to 1486 | 52 | 67 | 59 |
+| `Chenghou_Project` 1998 to 2300 | 127 | none | 115 |
+| `cathedral` 1033 to 1100 | 130 | none | 213 |
+
+In the `Sol_2` and `Chenghou_Project` rows the craft runs wide into the outer wall, loses speed, then has
+less yaw and grinds along it. Where the plan does slow it (targets 40 and 67) it still hits. The `cathedral`
+episode is something else: the speed drops to zero on a stretch the hull can hold, not analysed. A speed cap
+made `Sol_2` worse and aiming further ahead was within noise. A person's craft has the sideshift and the lift.
 
 **Board** (`ai_2048_prototype_board`, the prototype in a field of seven, player slot off, 26 circuits,
 seeds 0 to 3, 300 s cap, 2026-12-22):
