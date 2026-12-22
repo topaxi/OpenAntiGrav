@@ -369,6 +369,9 @@ pub fn draw_list(
         TEXT,
         TITLE.to_string(),
     ));
+    // A scored race (an Eliminator by awards) is decided on points and has no finishing
+    // times, so its last column reads them.
+    let last_caption = if board.scored() { "POINTS" } else { "TIME" };
     // The place column goes on a field of one - see [`Board::shows_place`] -
     // and its caption goes with it rather than heading an empty column.
     for (x, align, caption) in [
@@ -376,7 +379,7 @@ pub fn draw_list(
         (CRAFT_X, Align::Left, "CRAFT"),
         (LAPS_X, Align::Right, "LAPS"),
         (BEST_X, Align::Right, "BEST"),
-        (TIME_X, Align::Right, "TIME"),
+        (TIME_X, Align::Right, last_caption),
     ] {
         if caption == "POS" && !board.shows_place() {
             continue;
@@ -431,12 +434,13 @@ pub fn draw_list(
             y,
             Align::Right,
             color,
-            match row.finish_tick {
-                Some(tick) => format_lap_time(tick, Precision::Hundredths),
+            match (row.points.filter(|_| board.scored()), row.finish_tick) {
+                (Some(score), _) => score.points.to_string(),
+                (None, Some(tick)) => format_lap_time(tick, Precision::Hundredths),
                 // Not `DNF`: the craft did not retire, the race ended under it
                 // when the player crossed. A dash says "no time" without
                 // claiming a rule this build does not implement.
-                None => "-".to_string(),
+                (None, None) => "-".to_string(),
             },
         ));
     }

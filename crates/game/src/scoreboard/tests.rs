@@ -617,3 +617,23 @@ fn a_craft_with_a_team_name_reads_by_it() {
     assert!(texts.contains(&"ASSEGAI".to_string()));
     assert!(!texts.iter().any(|text| text.starts_with("SLOT ")));
 }
+
+/// A scored race has no finishing times: its last column is each craft's points.
+#[test]
+fn a_scored_board_reads_points_where_a_race_reads_times() {
+    let crafts: Vec<Craft> = (0..2)
+        .map(|slot| Craft {
+            points: Some(oag_raceplay::scoreboard::Points {
+                points: 219 - u32::from(slot),
+                kills: 1,
+                deaths: 0,
+            }),
+            ..racer(slot, slot + 1, 3)
+        })
+        .collect();
+    let texts = texts(&draw_list(&build(&crafts, None, 500), 12.0, None));
+    for wanted in ["POINTS", "219", "218"] {
+        assert!(texts.contains(&wanted.to_string()), "{wanted}: {texts:?}");
+    }
+    assert!(!texts.contains(&"TIME".to_string()), "{texts:?}");
+}
