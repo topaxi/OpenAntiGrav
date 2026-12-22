@@ -821,3 +821,8 @@
 0x81175556	function	RaceManager_ResetGantryTime	80	gantry-clock.md
 0x8128870e	function	MeshImporter_SetTime	80	gantry-clock.md
 0x81288716	function	MeshImporter_GetTime	80	gantry-clock.md
+# The sky and billboard targets of a Zone-family race on HD's content (2026-12-22, detonator-sky lane).
+0x8101b24e	function	Sky_DrawZoneSky	75	zone-hd-content-sky.md
+0x8102405c	function	Sky_DrawGradientDome	80	zone-hd-content-sky.md
+0x81015006	function	Billboard_BindSlotTargets	80	zone-hd-content-sky.md
+0x81026f46	function	Zone_SharedBillboardTarget	75	zone-hd-content-sky.md

@@ -49,7 +49,8 @@ base = (1 - alpha.a) * main + alpha
 out  = sqrt(base + w^2 * (main(second tap) * base - base) + tint) + BloomFactor * bloom
 ```
 
-Ours keeps the ordinary composite there. `w`, `tint` and the second tap's source are unread; the next step is
+Ours keeps the ordinary composite there, whose vignette darkens the Zone sky's corners
+(`2048-vita/zone-dlc-vineta-k-z5`: ours `(13, 13, 13)` against `(89, 89, 89)` at `(20, 10)`). `w`, `tint` and the second tap's source are unread; the next step is
 the constant writers beside `0x810387b4`.
 
 ## Cost

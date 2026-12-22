@@ -21,27 +21,36 @@ fn gantry_mode(mode: Mode) -> Option<oag_title::adverts::GantryMode> {
 }
 
 /// Whether `mode` on `title` swaps the per-slot adverts for the one shared
-/// texture of the stage's offscreen target ([`crate::zone_equaliser`]).
-pub(super) fn zone_shares_texture(title: &oag_title::Title, mode: Mode) -> bool {
+/// texture of the stage's offscreen target ([`crate::zone_equaliser`]). `fallback` is the
+/// title's where this circuit is graded by the title-wide table.
+pub(super) fn zone_shares_texture(
+    title: &oag_title::Title,
+    mode: Mode,
+    fallback: Option<&oag_title::ZoneFallback>,
+) -> bool {
     title.adverts.is_some_and(|spec| match mode {
         Mode::Zone => spec.zone_shares_one_texture,
-        Mode::Detonator => spec.detonator_shares_one_texture,
+        Mode::Detonator => {
+            spec.detonator_shares_one_texture
+                || fallback.is_some_and(|f| f.detonator_shares_billboards)
+        }
         _ => false,
     })
 }
 
 /// Which advert pass `title` runs in `mode`, and why none does when it does not.
 ///
-/// A Zone race on a title whose zone effects bind one shared texture in place of
+/// A race whose zone effects bind one shared texture in place of
 /// the per-slot targets draws no advert: slots 1 to 7 show that texture
 /// instead.
-pub(super) fn adverts_for(
-    title: &oag_title::Title,
+pub(super) fn adverts_for<'a>(
+    title: &'a oag_title::Title,
     mode: Mode,
-) -> (Option<&oag_title::adverts::Adverts>, &'static str) {
-    let zone_shared = zone_shares_texture(title, mode);
+    fallback: Option<&oag_title::ZoneFallback>,
+) -> (Option<&'a oag_title::adverts::Adverts>, &'static str) {
+    let zone_shared = zone_shares_texture(title, mode, fallback);
     let reason = if zone_shared {
-        "a Zone race binds one shared billboard texture to every slot but 8 on this title"
+        "a race on the Zone effects binds one shared billboard texture to every slot but 8 here"
     } else {
         "this title's advert pass is not measured"
     };
@@ -78,6 +87,7 @@ pub(super) fn build(
     (adverts_spec, adverts_off): (Option<&oag_title::adverts::Adverts>, &str),
     gantry_card: Option<&oag_title::adverts::Adverts>,
     zone_shared: bool,
+    title_wide_grade: bool,
     mode: Mode,
     start_position: Option<&StartPosition>,
     screens: Option<&mut crate::video_screens::Screens>,
@@ -231,15 +241,38 @@ pub(super) fn build(
         Vec::new()
     };
     let served: Vec<u32> = adverts.iter().map(|card| card.slot).collect();
-    if matches!(mode, Mode::Zone | Mode::ZoneBattle) && gantry_card.is_some() && served.contains(&8)
+    // The modes on the Zone grade. HD's `billboard8` chunk is authored to keep its own
+    // program there; 2048's container carries no such flag, so the quad is named here
+    // (`docs/rendering/start-gantry.md`, "The board's quad under the Zone grade").
+    if matches!(mode, Mode::Zone | Mode::ZoneBattle | Mode::Detonator)
+        && gantry_card.is_some()
+        && served.contains(&8)
     {
         let (exempted, skipped) =
             oag_render::gantry::exempt_served_placeholders_from_zone(track_model, &[8]);
         if exempted + skipped > 0 {
             report.push(format!(
                 "{mode:?} race: the Zone grade is switched off for {exempted} vertice(s) of the slot 8 \
-                 card's quad so the board shows (chosen, not measured: the original's Zone variant \
-                 of that material samples no albedo, yet its Zone races show the board){}",
+                 card's quad so the board shows (HD authors that chunk to keep its own program; a \
+                 title whose container has no such flag inherits it){}",
+                if skipped > 0 {
+                    format!("; {skipped} vertice(s) kept the grade (a glow entry already named, or the table full)")
+                } else {
+                    String::new()
+                },
+            ));
+        }
+    }
+    // The equaliser's quads keep the shared target's picture too, on the circuits whose
+    // container authors no such flag. HD's circuits are not graded by a fallback and are left
+    // as authored.
+    if title_wide_grade && !equaliser.is_empty() {
+        let (exempted, skipped) =
+            oag_render::gantry::exempt_served_placeholders_from_zone(track_model, &equaliser);
+        if exempted + skipped > 0 {
+            report.push(format!(
+                "{mode:?} race: the Zone grade is switched off for {exempted} vertice(s) of the shared \
+                 billboard texture's quads (inherited from HD){}",
                 if skipped > 0 {
                     format!("; {skipped} vertice(s) kept the grade (a glow entry already named, or the table full)")
                 } else {
@@ -338,16 +371,20 @@ mod tests {
     use super::*;
 
     /// HD binds the stage's shared equaliser target to billboard slots 1 to 7 in a Zone race
-    /// and in a Detonator race (one byte gates both); Omega and 2048 keep Detonator's
-    /// per-slot adverts, which no capture of theirs has measured.
+    /// and in a Detonator race (one byte gates both). Omega and 2048 do the same on the
+    /// circuits their title-wide fallback grades, and keep a circuit's own per-slot adverts in
+    /// Detonator elsewhere.
     #[test]
-    fn a_detonator_race_shares_the_stage_target_on_hd_alone() {
-        assert!(zone_shares_texture(oag_hd::TITLE, Mode::Zone));
-        assert!(zone_shares_texture(oag_hd::TITLE, Mode::Detonator));
-        assert!(!zone_shares_texture(oag_hd::TITLE, Mode::SingleRace));
+    fn a_detonator_race_shares_the_stage_target_where_the_fallback_grades_on_omega_and_2048() {
+        assert!(zone_shares_texture(oag_hd::TITLE, Mode::Zone, None));
+        assert!(zone_shares_texture(oag_hd::TITLE, Mode::Detonator, None));
+        assert!(!zone_shares_texture(oag_hd::TITLE, Mode::SingleRace, None));
         for title in [oag_omega::TITLE, oag_2048::TITLE] {
-            assert!(zone_shares_texture(title, Mode::Zone));
-            assert!(!zone_shares_texture(title, Mode::Detonator));
+            let fallback = title.race.zone_fallback;
+            assert!(zone_shares_texture(title, Mode::Zone, None));
+            assert!(zone_shares_texture(title, Mode::Detonator, fallback));
+            assert!(!zone_shares_texture(title, Mode::Detonator, None));
+            assert!(!zone_shares_texture(title, Mode::SingleRace, fallback));
         }
     }
 

@@ -364,6 +364,8 @@ struct Voice {
     /// Output frames left of the fade a stopped voice goes out on, or `None`
     /// while it is sounding normally. See [`RELEASE_FRAMES`].
     release: Option<u32>,
+    /// The generation a releasing voice had, for the copy that still counts it.
+    released: u32,
     /// Output frames of silence left before the voice starts. See
     /// [`Mixer::delay_start`].
     delay: u32,
@@ -398,6 +400,7 @@ impl Default for Voice {
             looping: false,
             generation: 0,
             release: None,
+            released: 0,
             delay: 0,
             held: false,
             group: None,
@@ -423,6 +426,7 @@ impl Voice {
         if self.is_free() {
             return;
         }
+        self.released = self.released.max(self.generation);
         self.generation = 0;
         self.held = false;
         self.release.get_or_insert(RELEASE_FRAMES);

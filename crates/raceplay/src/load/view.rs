@@ -571,12 +571,19 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     // The ribbon build draws an invented surface rather than the disc's art, so
     // it gets no sky either: the two belong to the same "show what shipped" mode.
     let sky_scene = (title, options.mode, store);
-    let stage_sky = matches!(
+    // A circuit's own table takes the dome with its sun flare gone; a circuit graded by the
+    // title-wide fallback takes the dome alone.
+    let own_stage_sky = matches!(
         options.mode,
         oag_race::Mode::Zone | oag_race::Mode::ZoneBattle
     ) && zone_grade
         .as_ref()
         .is_some_and(crate::zone_grade::ZoneGrade::draws_stage_sky);
+    let fallback = zone_grade
+        .as_ref()
+        .and_then(crate::zone_grade::ZoneGrade::fallback);
+    let stage_sky =
+        own_stage_sky || (options.mode.on_zone_mask() && fallback.is_some_and(|f| f.stage_sky));
     let mut sky_model = if let Some(geometry) = &ps3_geometry {
         environment::ps3_sky_model(
             &mut archives,
@@ -776,9 +783,10 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         ps3_geometry.as_deref(),
         geometry_name.as_deref(),
         vex_geometry,
-        gantry_visibility::adverts_for(title, options.mode),
+        gantry_visibility::adverts_for(title, options.mode, fallback),
         gantry_visibility::gantry_card(title),
-        gantry_visibility::zone_shares_texture(title, options.mode),
+        gantry_visibility::zone_shares_texture(title, options.mode, fallback),
+        fallback.is_some(),
         options.mode,
         start_position.as_ref(),
         screens.as_mut(),
@@ -1393,7 +1401,7 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
         loaded.view.scenery_fx.lens_flare =
             lens_flare::read(&track_blob, &mut loaded.report).map(Box::new);
     }
-    if let Some(flare) = title.sun_flare.filter(|_| !stage_sky) {
+    if let Some(flare) = title.sun_flare.filter(|_| !own_stage_sky) {
         loaded.view.scenery_fx.sun_flare =
             sun_flare::read(&mut archives, &track, flare, &mut loaded.report).map(Box::new);
     }

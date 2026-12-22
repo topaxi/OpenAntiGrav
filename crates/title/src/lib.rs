@@ -121,8 +121,8 @@ pub use pause_menu::{
 pub use pressing::{Pressing, Pressings};
 pub use race::PadRefusedCue;
 pub use race::sound::{
-    FrontEndSounds, MedalScreen, MenuCues, ResultsLaw, ResultsVoices, StyledCue, TouchCues,
-    TournamentPlace,
+    CopyLaw, FrontEndSounds, MedalScreen, MenuCues, ResultsLaw, ResultsVoices, StyledCue,
+    TouchCues, TournamentPlace,
 };
 pub use race::{
     CircuitBanks, CountdownEvent, CountdownVoice, Crossfade, CueEmitter, Detonator,

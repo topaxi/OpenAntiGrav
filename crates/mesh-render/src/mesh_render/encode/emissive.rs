@@ -55,12 +55,10 @@ pub struct Emissive {
 /// reaches (rates are `0`, `1` and the water family's `2`), read by
 /// `shade.wesl` off the entry the vertex's material index names.
 ///
-/// **Chosen, not measured.** Wipeout HD's Zone variant of the start gantry's
-/// quad material (`sign_emissive_glow`, block #7) samples no albedo at all, yet
-/// the original's Zone races show the gantry's board on that quad, so the
-/// blanket Zone recolour `shade.wesl` applies to every surface is switched off
-/// for the quad that shows a card. How the original keeps the board is unread;
-/// see `docs/rendering/start-gantry.md`.
+/// HD's circuits author the board's quad to keep its own program in these modes
+/// (`oag_rcs::rcsmodel::RENDER_ZONE_PLAIN`); 2048's container carries no such flag, so the
+/// loader names the quad with this entry
+/// (`docs/rendering/start-gantry.md`, "The board's quad under the Zone grade").
 pub const ZONE_EXEMPT_RATE: f32 = 4.0;
 
 /// The `rate` of an entry that marks a hull material reading the reflection probe, with

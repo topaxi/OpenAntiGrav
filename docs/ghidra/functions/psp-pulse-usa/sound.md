@@ -1005,7 +1005,7 @@ and not stopping (`+0x16 & 4`). At the limit, with `0x10` the quietest (`+0x3a`)
 `+0x3a` is the caller's volume, stored by `Scream_StartSound` and refreshed by `FUN_08990404`.
 
 2048 lacks the comparison with the new volume; the law, the other builds and the port are on
-[cue-instance-limit.md](../vita-2048-eu-v104/cue-instance-limit.md). Not wired for Pulse.
+[cue-instance-limit.md](../vita-2048-eu-v104/cue-instance-limit.md). Ported for the weapons bank.
 
 ### The census the format page's "nine distinct values" should have been
 

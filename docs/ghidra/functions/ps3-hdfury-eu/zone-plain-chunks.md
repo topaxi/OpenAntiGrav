@@ -260,7 +260,8 @@ Omega's executable runs for them is unread (a different material container) and 
 value exists: **inherited from HD** by lineage, no confidence of its own. The wired weapon pads are
 moot in play, since a Zone race draws none. 2048-native circuits (`altima` on both titles) are
 pixel-identical: their pads draw no Zone surface to begin with. HD's bit 11 (signs and screens) has
-no counterpart on this container and stays unmarked. Ground truth:
+no counterpart on this container; only the start board's quad is kept off the grade
+([start-gantry.md](../../../rendering/start-gantry.md), "The board's quad under the Zone grade"). Ground truth:
 `crates/mesh-render/tests/psp2_circuit_pads_ground_truth.rs`.
 
 ## Reproduce
@@ -280,8 +281,9 @@ during the fly-over does not hold (the craft is parked under the grid at
 
 ## Open
 
-- Bit 11's authored meaning, and whether the start gantry's card chunks are
-  among its 54 `sign_emissive_glow` chunks.
+- Bit 11's authored meaning. The start gantry's `billboard8` quad does carry one of bits 9 to 11 on Talon's Junction and
+  Vineta K ([start-gantry.md](../../../rendering/start-gantry.md), "The board's quad under the Zone grade"); which
+  of the three is not separated.
 - The six sibling consumers' bodies (only the flag test was located).
 - Weapon pads in a Zone race: bit 10 is scrubbed from the PVS when
   `gameState+0x18` is zero (`zone-effectsettings-loader.md`); with WEAPONS

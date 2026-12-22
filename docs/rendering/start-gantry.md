@@ -1285,7 +1285,7 @@ evidence. The material is `sign_emissive_glow`, whose Zone variant (fragment blo
 `zoneColourTint` and samples `zoneTexInner`, **no albedo**: by that program the original would not show the
 card in a Zone race either, **and RPCS3 (2026-10-08) shows it does**. Open: how the original keeps the board
 (a variant the engine does not select for this chunk, or Zone effects being off until the release, or the
-board drawn some other way). **What was done is chosen, not measured:** the grade is switched off for the
+board drawn some other way). **What was done** (superseded as to why by ["The board's quad under the Zone grade"](#the-boards-quad-under-the-zone-grade-2026-12-22)): the grade is switched off for the
 card's own quad vertices in a Zone race (`oag_render::gantry::exempt_served_placeholders_from_zone`, a
 glow-table entry carrying `ZONE_EXEMPT_RATE`, read in `shade.wesl`; the load report says how many vertices).
 Every other surface keeps the blanket grade, so the sky, pads and the rest of the track are unchanged: an HD
@@ -1334,6 +1334,35 @@ and the copy was there) - `data00.psarc` ships `Data/billboards/HD_Adverts/321Go
 binary names them in its mode table (`ps4-omega-eu/billboards.md`); no PS4 capture path exists to
 say which a mode loads. **Pulse:** differs - one gantry file, no chooser.
 
+## The board's quad under the Zone grade (2026-12-22)
+
+**A mode board that reads black on a Zone-grade mode is the track's `billboard8` quad taking the grade, not the card.**
+Zone, Zone Battle and Detonator replace a graded surface's albedo with a stage colour; Detonator's first stage is black, so
+the card was never sampled. On Omega's Talon's Junction and 2048's DLC Vineta K all 18 draws of `321go_hd_detonator.vex`
+were textured (5 of 5 materials) and the board was black on every countdown tick.
+
+| title, circuit | `billboard8` quad's own flag | Detonator board before |
+| --- | --- | --- |
+| HD, Talon's Junction and Vineta K | `ZONE_PLAIN` (`oag_rcs::rcsmodel::RENDER_ZONE_PLAIN`) | shows |
+| Omega, Talon's Junction | none | black |
+| 2048, DLC Vineta K | none | black |
+| 2048, Altima | none | showed, and the exemption changes no pixel; why the grade does not reach it is unread |
+
+- **HD: the disc authors it** on the two circuits read, not checked on the others (confidence 85: the flag's law is 90,
+  [zone-plain-chunks.md](../ghidra/functions/ps3-hdfury-eu/zone-plain-chunks.md); the bit on this quad is read from the
+  loaded vertices). It also answers how the original keeps the board in a Zone race: the chunk draws on its plain program.
+- **2048 and Omega: inherited from HD.** The container has no render-block halfword, so the loader names the quad itself
+  (`load/gantry_visibility.rs`, `exempt_served_placeholders_from_zone`), in Zone, Zone Battle and now Detonator. Which
+  program either executable runs for that quad is unread, and no live frame of either exists.
+- Checked by picture at ticks 131, 200, 273 and 700: only Omega's and 2048 Vineta K's Detonator frames change (the ticks
+  up to 273; at 700 the board is behind the camera). HD, Altima, Zone and Zone Battle frames are byte-identical.
+- **Slots 1 to 7 on 2048 and Omega (2026-12-22):** on an HD-lineage circuit a Zone-family mode binds the shared target
+  there, read in both executables
+  ([zone-hd-content-sky.md](../ghidra/functions/vita-2048-eu-v104/zone-hd-content-sky.md), 80), and ours does in Zone and
+  Detonator with the quads off the grade (inherited from HD). The equaliser's bars are not drawn on these two titles
+  (`zone_equaliser_bars`), though 2048's Zone frame shows bars there.
+- Test: `crates/raceplay/tests/start_gantry_board_grade_ground_truth.rs`.
+
 ## Wipeout HD: the Zone Battle board (2026-12-21)
 
 A Zone Battle race (`GetMode()` 13) shows `321Go_HD_Zone_Battle.vex` on slot 8: three chevrons between side triangles. It ships in `DATA00.PSARC`
@@ -1348,7 +1377,7 @@ about 142 to 144 ticks out; the capture reads 139 to 145 (`rpcs3-capture.md`, "A
 confidence 85), and after GO the node is held in `[3.83, 5.25)` on an 86-tick loop. The asset authors no `LoopEnd` (every node reads 6000 s) and
 its last key is near frame 500, so a free run would freeze the board a few seconds after GO, while the capture's side triangles keep flashing.
 The original's loop period is unmeasured, and our after-crossing window (`[6.017, 9.3)`, the race has no lap count) is not compared: the capture
-held the craft on the grid. The Zone grade is switched off for the card's quad as on the Zone board (chosen, not measured).
+held the craft on the grid. The Zone grade is switched off for the card's quad as on the Zone board ([why](#the-boards-quad-under-the-zone-grade-2026-12-22)).
 
 **Picture check** (Talon's Junction, Feisar, `--no-hud`, 1920x1080, `--mode zone_battle`), against frames 49 to 51: nothing on the board at tick 129, the
 first chevron at 131 (142 before release), two chevrons and a left triangle by 213, both side triangles at 243 to 272, all three chevrons at the release

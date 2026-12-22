@@ -163,17 +163,11 @@ fn shield_runs_its_list_while_it_is_up(race: &mut race::Race, audio: &mut oag_so
     assert_eq!(voices(audio), idle, "~SHIELD outlived the shield");
 }
 
-fn leach_attach_runs_its_list_while_its_beam_is_locked(
-    race: &mut race::Race,
-    audio: &mut oag_sound::Audio,
-) {
+/// A locked LeachBeam of `owner`'s, on the player's craft.
+fn locked_beam(owner: u8) -> oag_weapons::projectile::leach_beam::Beam {
     use oag_weapons::projectile::leach_beam::{Beam, Kind};
-    // Past the shield's release, so nothing earlier is still ending.
-    listen(audio, race, 600);
-    let idle = voices(audio);
-    race.core.sim.world.leach_beams[0] = Some(Beam {
-        // The load fields one craft, so the beam is heard from it.
-        owner: 0,
+    Beam {
+        owner,
         target: 0,
         kind: Kind::Locked,
         age: 0.0,
@@ -187,7 +181,17 @@ fn leach_attach_runs_its_list_while_its_beam_is_locked(
         energy_multiplier: 1.0,
         slow_ship_factor: 1.0,
         trip: None,
-    });
+    }
+}
+
+fn leach_attach_runs_its_list_while_its_beam_is_locked(
+    race: &mut race::Race,
+    audio: &mut oag_sound::Audio,
+) {
+    // Past the shield's release, so nothing earlier is still ending.
+    listen(audio, race, 600);
+    let idle = voices(audio);
+    race.core.sim.world.leach_beams[0] = Some(locked_beam(0));
     // A voice at once, two 62 ms on and one more at 125 ms.
     listen(audio, race, 1);
     assert_eq!(voices(audio), idle + 1, "~LEACHATTACH's first voice");
@@ -213,6 +217,55 @@ fn hd_s_held_cues_ride_the_emitter_of_the_craft_they_belong_to() {
     listen(&mut audio, &mut race, 1200);
     opponents_shields_play_on_their_own_emitters(&mut race, &mut audio);
     leach_attach_is_heard_from_the_firing_craft(&mut race, &mut audio);
+    rivals_holding_the_limit_leave_the_players_own_loops(&mut race, &mut audio);
+}
+
+/// `~SHIELD` and `~LEACHATTACH` allow three copies and cut the oldest. The player's own is opened
+/// first and four rivals' after it, which would cut it; it is left out of the count
+/// (`docs/ghidra/functions/vita-2048-eu-v104/cue-instance-limit.md`, "In the port, older
+/// titles").
+fn rivals_holding_the_limit_leave_the_players_own_loops(
+    race: &mut race::Race,
+    audio: &mut oag_sound::Audio,
+) {
+    let shields = |race: &mut race::Race, slots: std::ops::RangeInclusive<usize>, up: bool| {
+        for slot in slots {
+            race.core.sim.world.ships[slot].physics.shield_pickup_timer =
+                if up { 100.0 } else { 0.0 };
+        }
+    };
+    for slot in 1..=4 {
+        put(race, slot, 8.0 + slot as f32, 0.0);
+    }
+    race.core.sim.world.leach_beams = Default::default();
+    shields(race, 0..=7, false);
+    listen(audio, race, 600);
+    let idle = voices(audio);
+
+    shields(race, 1..=4, true);
+    listen(audio, race, 60);
+    let rivals = voices(audio) - idle;
+    shields(race, 1..=4, false);
+    listen(audio, race, 600);
+    assert_eq!(voices(audio), idle);
+
+    shields(race, 0..=0, true);
+    listen(audio, race, 1);
+    shields(race, 1..=4, true);
+    listen(audio, race, 60);
+    assert_eq!(voices(audio), idle + rivals + 3, "the player's three loops");
+    shields(race, 0..=4, false);
+    listen(audio, race, 600);
+
+    race.core.sim.world.leach_beams[0] = Some(locked_beam(0));
+    listen(audio, race, 10);
+    for owner in 1..=3 {
+        race.core.sim.world.leach_beams[usize::from(owner)] = Some(locked_beam(owner));
+    }
+    listen(audio, race, 10);
+    assert_eq!(audio.leach_attach_voices(), 4, "the player's beside three");
+    race.core.sim.world.leach_beams = Default::default();
+    listen(audio, race, 1);
 }
 
 /// Puts `slot`'s craft `ahead` units in front of the ears and `side` to one side.
@@ -272,8 +325,8 @@ fn opponents_shields_play_on_their_own_emitters(
     listen(audio, race, 1);
     assert_eq!(held(audio, 2), None);
 
-    // A full field: the player's three loops dry and two for each of the other seven,
-    // on top of what the race already sounds.
+    // A full field: the player's three loops dry, and of the other seven's two each only
+    // as many as the three copies `~SHIELD` allows.
     let before = voices(audio);
     let starved = audio.output().with_mixer(|mixer| mixer.starved());
     for slot in 0..8 {
@@ -282,7 +335,7 @@ fn opponents_shields_play_on_their_own_emitters(
     listen(audio, race, 60);
     assert_eq!(held(audio, 0), None, "the player's stays dry");
     let opponents: usize = (1..8).map(|slot| held(audio, slot).expect("held").2).sum();
-    assert_eq!(opponents, 14);
+    assert_eq!(opponents, 3 * 2, "three copies, the newest");
     assert_eq!(
         audio.output().with_mixer(|mixer| mixer.starved()),
         starved,
