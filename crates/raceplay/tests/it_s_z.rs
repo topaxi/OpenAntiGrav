@@ -36,6 +36,7 @@ mod slipstream_ground_truth;
 mod sol_ground_truth;
 mod speed_plan_ground_truth;
 mod stall_rescue_ground_truth;
+mod start_gantry_board_grade_ground_truth;
 mod start_gantry_clock_inherit_ground_truth;
 mod start_gantry_go_hold_ground_truth;
 mod start_gantry_hd_laps_ground_truth;
