@@ -51,8 +51,16 @@ pub const FAR: f32 = 1000.0;
 /// The model's entry for `team`'s craft numbered `suffix`: the screen's own
 /// `<ship dir>/ship_lod.vex`.
 #[must_use]
-pub fn entry(ship_dir: &str, team: &str, suffix: &str) -> String {
-    format!(r"{ship_dir}\{team}\{suffix}\Ship_LOD.vex")
+pub fn entry(race: &oag_title::RaceDefaults, team: &str, suffix: &str) -> String {
+    // The guest roster keeps one directory per craft (`Feisar_c1`), the native one a numbered
+    // subdirectory per team.
+    match race
+        .guest_roster
+        .filter(|guest| guest.variants.teams.contains(&team))
+    {
+        Some(guest) => format!(r"{}\{team}{suffix}\Ship_LOD.vex", guest.dir),
+        None => format!(r"{}\{team}\{suffix}\Ship_LOD.vex", race.ship_dir),
+    }
 }
 
 /// The camera and model matrices for a widget at `origin` of a grid twice
@@ -86,8 +94,8 @@ pub struct Target<'a> {
 struct Reader {
     source: String,
     dlc: Vec<PathBuf>,
-    /// The title's native ship directory (`title.race.ship_dir`).
-    ship_dir: &'static str,
+    /// The title's race data: where its native and guest hulls sit.
+    race: &'static oag_title::RaceDefaults,
     archives: Option<oag_assets::Archives>,
     /// Pipelines kept between craft, which share them.
     pipelines: KeptBuildCache,
@@ -107,7 +115,7 @@ impl Reader {
             }
         }
         let archives = self.archives.as_mut().expect("opened above");
-        let entry = entry(self.ship_dir, craft.0, craft.1);
+        let entry = entry(self.race, craft.0, craft.1);
         crate::preview::psp2_scene::model(archives, &entry)
             .with_context(|| format!("reading the Select Team hull {entry}"))
     }
@@ -173,7 +181,7 @@ impl TeamHull {
     pub fn new(
         source: String,
         dlc: Vec<PathBuf>,
-        ship_dir: &'static str,
+        race: &'static oag_title::RaceDefaults,
         origin: (f32, f32),
     ) -> Self {
         Self {
@@ -182,7 +190,7 @@ impl TeamHull {
             load: Load::Idle(Box::new(Reader {
                 source,
                 dlc,
-                ship_dir,
+                race,
                 archives: None,
                 pipelines: KeptBuildCache::default(),
                 gave_up: false,
@@ -350,8 +358,12 @@ mod tests {
     #[test]
     fn the_entry_is_the_lod_hull_of_the_craft() {
         assert_eq!(
-            entry(r"Data\art\published\Ships", "Feisar2048", "3"),
+            entry(oag_2048::race::DEFAULTS, "Feisar2048", "3"),
             r"Data\art\published\Ships\Feisar2048\3\Ship_LOD.vex"
+        );
+        assert_eq!(
+            entry(oag_2048::race::DEFAULTS, "Feisar", "_c1"),
+            r"Data\art\published\hdships\Feisar_c1\Ship_LOD.vex"
         );
     }
 }

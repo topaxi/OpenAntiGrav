@@ -40,7 +40,7 @@ fn a_hull_loaded_ahead_is_drawn_without_a_second_load() {
     let mut hull = TeamHull::new(
         source.display().to_string(),
         Vec::new(),
-        oag_2048::TITLE.race.ship_dir,
+        oag_2048::TITLE.race,
         (1400.0, 264.0),
     );
     let target = Target {

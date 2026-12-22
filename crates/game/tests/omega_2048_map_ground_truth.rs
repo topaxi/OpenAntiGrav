@@ -144,7 +144,12 @@ fn omegas_hosted_card_words_its_description_and_centres_the_pass_group() {
     );
     let name = "2048 - Event 1";
     let seed = oag_game::boot::map_seed::MapSeed::of(&shell).expect("Omega hosts the map");
-    let mut frontend = seed.open(&oag_game::records::Store::default(), "omega", String::new());
+    let mut frontend = seed.open(
+        &oag_game::records::Store::default(),
+        "omega",
+        String::new(),
+        ("", ""),
+    );
     assert!(frontend.select_campaign_event(name));
     let mut input = oag_gameplay::input::Input::new();
     for tick in 0..600u32 {

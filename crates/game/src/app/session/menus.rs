@@ -786,6 +786,7 @@ impl Session {
             return;
         };
         self.inherit_cli_foreign_track(&mut race_options);
+        team::forget_add_on_craft(&mut race_options);
         // The campaign writes both fields - see
         // `Session::launch_campaign_cell` - and a RACE-page launch must
         // never inherit one left over from a campaign cell that was backed

@@ -68,6 +68,14 @@ pub struct Race {
     /// cannot say "chose the classic hull" from "never chose".
     #[serde(default)]
     pub variant_chosen: bool,
+    /// The HD-derived craft picked on Wipeout 2048's HD grid for its downloadable campaigns,
+    /// apart from [`Self::team`]: `TeamHD`, one of the guest roster's ids, or empty for
+    /// "untouched", which flies the campaign's own craft.
+    #[serde(default)]
+    pub hd_team: String,
+    /// [`Self::hd_team`]'s craft suffix (`""`, `"_c1"`, `"_n1"`): `PlayerLiveryHD`.
+    #[serde(default)]
+    pub hd_variant: String,
     /// Which `PI_ModelSkin` of `team` the craft is painted in, by the name
     /// the definition declares (`Alternative`), or empty for the baseline
     /// paint. What Ship Select's livery row picks on a title whose teams
@@ -147,6 +155,8 @@ impl Default for Race {
             track: default_track(),
             variant: String::new(),
             variant_chosen: false,
+            hd_team: String::new(),
+            hd_variant: String::new(),
             skin: String::new(),
             kill_target: String::new(),
             score_target: String::new(),

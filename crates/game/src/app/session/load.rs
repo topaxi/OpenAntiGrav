@@ -323,7 +323,7 @@ impl Session {
         // as long as it was.
         let space = loaded.frontend.space();
         let touch = loaded.title.front_end.and_then(|front_end| front_end.touch);
-        let ship_dir = loaded.title.race.ship_dir;
+        let race = loaded.title.race;
         (self.backdrop, self.backdrop_shape) = match loaded.backdrop.take() {
             Some(movie) => {
                 let shape = BackdropShape {
@@ -358,7 +358,7 @@ impl Session {
                 crate::team_hull::TeamHull::new(
                     options.source.clone(),
                     options.dlc.clone(),
-                    ship_dir,
+                    race,
                     origin,
                 )
             });

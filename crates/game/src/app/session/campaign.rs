@@ -710,14 +710,27 @@ impl Session {
             // A downloadable campaign flies its own roster's craft: the team
             // the player picked is a native one, which is not on it.
             if let Some(add_on) = self.run.as_mut().and_then(|run| run.campaign_add_on.take()) {
-                race_options.team = Some(add_on.default_team.to_string());
+                race_options.team = Some(self.add_on_craft(add_on));
                 race_options.add_on_campaign = Some(add_on.campaign.to_string());
                 race_options.hull_variant = None;
+                race_options.livery = None;
                 race_options.skin = None;
             }
             self.race_options = Some(race_options);
         }
         self.finish_launch();
+    }
+
+    /// The craft a downloadable campaign flies: the HD grid's stored pick when this title's guest
+    /// roster carries it, else the campaign's own.
+    fn add_on_craft(&self, add_on: &oag_title::AddOn) -> String {
+        let race = &self.settings.race;
+        self.shell
+            .as_ref()
+            .and_then(|shell| shell.title.race.guest_roster)
+            .filter(|guest| guest.variants.teams.contains(&race.hd_team.as_str()))
+            .map(|guest| guest.variants.join.combine(&race.hd_team, &race.hd_variant))
+            .unwrap_or_else(|| add_on.default_team.to_string())
     }
 
     /// `AI_ResolveSkillScale`'s campaign-cell branch

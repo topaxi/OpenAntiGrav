@@ -59,7 +59,13 @@ impl MapSeed {
     /// The map, opened on the event last started and folded with the profile's
     /// medals, as `Session::finish_loading` does for 2048's own.
     #[must_use]
-    pub fn open(&self, records: &records::Store, campaign_title: &str, craft: String) -> Frontend {
+    pub fn open(
+        &self,
+        records: &records::Store,
+        campaign_title: &str,
+        craft: String,
+        (hd_team, hd_variant): (&str, &str),
+    ) -> Frontend {
         let mut frontend = Frontend::hosted_map(
             self.screens.clone(),
             self.strings.clone(),
@@ -93,6 +99,7 @@ impl MapSeed {
             campaign_title,
         );
         frontend.seed_craft(craft);
+        frontend.seed_hd_team(hd_team, hd_variant);
         frontend
     }
 }

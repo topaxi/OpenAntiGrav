@@ -698,6 +698,7 @@ pub fn load_shell(
         })
         .unwrap_or_default();
     let unlock_textures = reveals2048::textures(&mut archives, title);
+    let hd_team_textures = oag_ui::frontend::hd_team_textures();
     // The campaign map's selection ring, its four mode icons and the team
     // grid's `teamgrid/` art: named by no screen, drawn by the executable (see
     // `oag_ui::frontend::HEX_SELECT`).
@@ -713,6 +714,7 @@ pub fn load_shell(
             oag_ui::frontend::EventIcon::Elimination.texture_name(),
         ]);
         block_textures.extend(oag_ui::frontend::team_grid_textures());
+        block_textures.extend(hd_team_textures.iter().map(String::as_str));
         block_textures.extend(oag_ui::frontend::team_info_textures());
         block_textures.extend(oag_ui::frontend::team_unlock_textures());
         block_textures.extend(oag_ui::frontend::map_ship_textures());
@@ -1290,6 +1292,7 @@ pub fn assemble(shell: Shell, media: Media) -> Boot {
         ),
         (campaign_events, extra_tiles, tiers, team_ratings),
     );
+    frontend.set_hd_roster(title.race.guest_roster);
     if let Some((_, role)) = &label_face {
         frontend.set_label_face(role);
     }

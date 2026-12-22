@@ -59,7 +59,12 @@ impl Session {
             &self.settings.race.variant,
         )
         .0;
-        let frontend = seed.open(&self.records, &title_name, craft);
+        let frontend = seed.open(
+            &self.records,
+            &title_name,
+            craft,
+            (&self.settings.race.hd_team, &self.settings.race.hd_variant),
+        );
         let Some(stage) = self.map_stage(frontend) else {
             return;
         };
@@ -204,7 +209,7 @@ impl Session {
                 crate::team_hull::TeamHull::new(
                     options.source.clone(),
                     options.dlc.clone(),
-                    title.race.ship_dir,
+                    title.race,
                     origin,
                 )
             });
@@ -272,6 +277,7 @@ impl Session {
         frontend.seed_craft(
             combine_variant(title, &self.settings.race.team, &self.settings.race.variant).0,
         );
+        frontend.seed_hd_team(&self.settings.race.hd_team, &self.settings.race.hd_variant);
     }
 
     /// Takes Wipeout 2048's own Team and Options choices off its front end into the settings,
@@ -290,6 +296,14 @@ impl Session {
             // The pick outlives the session: the next launch opens the screen on it and flies it.
             if let Err(e) = self.save_settings() {
                 warn!("cannot save the picked craft: {e:#}");
+            }
+        }
+        if let Some((team, variant)) = stage.frontend.hd_team_choice() {
+            self.settings.race.hd_team = team.to_string();
+            self.settings.race.hd_variant = variant.to_string();
+            taken = true;
+            if let Err(e) = self.save_settings() {
+                warn!("cannot save the picked HD craft: {e:#}");
             }
         }
         if let Some(index) = stage.frontend.camera_choice() {

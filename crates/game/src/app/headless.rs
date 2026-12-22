@@ -122,6 +122,9 @@ pub(crate) fn run_windowless(
         .seed_craft(race_options.team.clone().unwrap_or_else(|| {
             combine_variant(loaded.title, &settings.race.team, &settings.race.variant).0
         }));
+    loaded
+        .frontend
+        .seed_hd_team(&settings.race.hd_team, &settings.race.hd_variant);
 
     // `--dry-run --prefetch` is the headless "convert everything and exit" run
     // that fills a cache to copy to a device; a bare

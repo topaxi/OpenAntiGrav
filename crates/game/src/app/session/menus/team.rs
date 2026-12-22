@@ -16,6 +16,18 @@ use oag_ui::menu;
 
 use super::combine_variant;
 
+/// Drops what a downloadable campaign's launch left in `options`: its own roster's craft and its
+/// layouts belong to that race, and a launch that names no craft of its own would otherwise fly
+/// them.
+pub(crate) fn forget_add_on_craft(options: &mut race::Options) {
+    if options.add_on_campaign.take().is_some() {
+        options.team = None;
+        options.hull_variant = None;
+        options.livery = None;
+        options.skin = None;
+    }
+}
+
 /// Writes `race`'s team, its combined variant, its hull variant and its skin
 /// into `options`, when `teams` offers that team.
 ///
