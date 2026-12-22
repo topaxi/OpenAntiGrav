@@ -1370,12 +1370,16 @@ impl Session {
                         observation.campaign_medal,
                         None,
                     );
+                    // The place award is paid by the arcade race's class alone, never a speed
+                    // lap's (`docs/ghidra/functions/vita-2048-eu-v104/speed-lap-end.md`).
+                    let speed_lap = stage.race.core.sim.world.mode() == oag_race::Mode::SpeedLap;
+                    let place = observation.place.filter(|_| !speed_lap);
                     let banked = stage.race.core.sim.xp_tally_mut().map(|tally| {
                         let earned = self.records.bank_event_xp(
                             tally,
                             prior,
                             observation.campaign_medal,
-                            observation.place,
+                            place,
                         );
                         // What the EndRace page shows: the completion award among it.
                         (earned, tally.completion_xp())

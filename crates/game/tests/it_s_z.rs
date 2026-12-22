@@ -15,6 +15,8 @@
 // Tests index several parallel slot arrays with one slot; clippy 1.100 flags that.
 #![allow(clippy::needless_range_loop)]
 
+#[path = "support/front_end_seed.rs"]
+mod front_end_seed;
 mod scenery_sort_ground_truth;
 mod selection_screens_ground_truth;
 mod settings_schema;
@@ -25,6 +27,7 @@ mod shake_blur_ground_truth;
 mod shield_shell_scroll_ground_truth;
 mod shine_ground_truth;
 mod spawn_heading_ground_truth;
+mod speed_lap_2048_ground_truth;
 mod split_end_race_ground_truth;
 mod split_grid_ground_truth;
 mod split_head_to_head_ground_truth;

@@ -3,7 +3,7 @@
 
 use oag_title::{
     Origin,
-    PauseAction::{Ghost, GhostList, Inert, Options, Photo, Quit, Restart, Resume},
+    PauseAction::{EndSession, Ghost, GhostList, Inert, Options, Photo, Quit, Restart, Resume},
     PauseLayout, PauseMenu, PauseScreen, PauseTouch,
     pause_menu::{named, row},
 };
@@ -55,7 +55,8 @@ pub const PAUSE_MENU: &PauseMenu = &PauseMenu {
                 row("IG_PAUSE_OPT", Some(Options)),
                 row("MSC_PHOTO_PHOTOMODE", Some(Photo)),
                 row("CHOOSE_GHOST", Some(Ghost)).opening("PauseMenuGhost"),
-                named("quitButton", "IG_PAUSE_ENDSES", Some(Quit)).opening("SpeedPauseQuitConfirm"),
+                named("quitButton", "IG_PAUSE_ENDSES", Some(EndSession))
+                    .opening("SpeedPauseQuitConfirm"),
                 named("restartButton", "IG_PAUSE_REST", Some(Restart))
                     .opening("SpeedPauseRetryConfirm"),
                 named("continueButton", "IG_PAUSE_CONT", Some(Resume)),
@@ -95,7 +96,7 @@ pub const PAUSE_MENU: &PauseMenu = &PauseMenu {
         PauseScreen {
             name: "SpeedPauseQuitConfirm",
             rows: &[
-                named("End Session 2048", "IG_PAUSE_ENDSES", Some(Quit)),
+                named("End Session 2048", "IG_PAUSE_ENDSES", Some(EndSession)),
                 named("PreviousScreen", "FE_CANCEL", Some(Resume)),
             ],
         },

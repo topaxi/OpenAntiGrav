@@ -35,7 +35,7 @@ pub fn row_id(action: PauseAction) -> &'static str {
         PauseAction::GhostList => "pause_ghost_list",
         PauseAction::Inert => "pause_inert",
         PauseAction::Restart => "pause_restart",
-        PauseAction::Quit => "pause_quit",
+        PauseAction::Quit | PauseAction::EndSession => "pause_quit",
     }
 }
 
@@ -283,11 +283,12 @@ impl Definition {
                 PauseAction::Inert => {
                     push_row(page, row_id(PauseAction::Inert), Entry::Inert { label })
                 }
-                PauseAction::Restart | PauseAction::Quit => {
-                    let (id, act) = if action == PauseAction::Restart {
-                        (row_id(PauseAction::Restart), Action::RestartRace)
-                    } else {
-                        (row_id(PauseAction::Quit), Action::QuitRace)
+                PauseAction::Restart | PauseAction::Quit | PauseAction::EndSession => {
+                    let id = row_id(action);
+                    let act = match action {
+                        PauseAction::Restart => Action::RestartRace,
+                        PauseAction::EndSession => Action::EndSession,
+                        _ => Action::QuitRace,
                     };
                     let entry = match row.opens.and_then(|name| pause.screen(name)) {
                         Some(opened) => {

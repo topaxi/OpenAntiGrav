@@ -702,7 +702,9 @@ impl Store {
         if let Some(lap) = obs.best_lap_ticks.filter(|_| timed) {
             row.best_lap_ticks = Some(row.best_lap_ticks.map_or(lap, |best| best.min(lap)));
         }
-        if obs.finished && timed {
+        // A speed lap ended from the pause menu is finished, and its session's length is no
+        // race time.
+        if obs.finished && timed && row.mode != "speed_lap" {
             row.best_total_ticks = Some(
                 row.best_total_ticks
                     .map_or(obs.tick, |best| best.min(obs.tick)),

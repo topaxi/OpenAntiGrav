@@ -242,6 +242,29 @@ impl Session {
         self.race_again();
     }
 
+    /// END SESSION: the parked run comes back and ends where it stands, so it finishes like
+    /// any race: records, XP, the announcer's line and the end-race pages
+    /// (`docs/gameplay/race-modes.md`, "Speed lap"). A run that cannot be ended here (a
+    /// network race, which only its server ends) is left like [`Self::quit_parked_race`].
+    pub(crate) fn end_parked_session(&mut self) {
+        let endable = self.net.is_none()
+            && self.stack.paused_race().is_some_and(|parked| {
+                parked.race.core.sim.world.mode() == oag_race::Mode::SpeedLap
+            });
+        if !endable {
+            self.quit_parked_race();
+            return;
+        }
+        self.resume_race();
+        if let Stage::Race(stage) = self.stack.top_mut() {
+            // Before the run ends: a replay plays inputs only, and cannot repeat the end.
+            stage.write_auto_replay();
+            if stage.race.end_session() {
+                info!("the session is ended from the pause menu");
+            }
+        }
+    }
+
     /// QUIT RACE: the parked race is dropped. A race off the 2048 map lands on the map, a
     /// campaign race on its cell, any other on the front end's main page
     /// (`Session::quit_campaign_race`).
