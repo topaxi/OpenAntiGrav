@@ -46,12 +46,23 @@ fn vita() -> Option<PathBuf> {
 }
 
 fn load(source: &Path, track: &str, mode: oag_race::Mode) -> race::Loaded {
+    load_event(source, track, mode, None)
+}
+
+/// [`load`] as an event of a downloadable `campaign`.
+fn load_event(
+    source: &Path,
+    track: &str,
+    mode: oag_race::Mode,
+    campaign: Option<&str>,
+) -> race::Loaded {
     race::load(&race::Options {
         source: source.display().to_string(),
         track: Some(track.to_string()),
         team: Some("Feisar".to_string()),
         mode,
         seed: Some(1),
+        add_on_campaign: campaign.map(str::to_string),
         no_effects: true,
         ..race::Options::default()
     })
@@ -61,7 +72,7 @@ fn load(source: &Path, track: &str, mode: oag_race::Mode) -> race::Loaded {
 /// The last texel of the hull's probe row: `(diffuse, reflect, kind, maps undrawn)`.
 fn probe_words(loaded: &race::Loaded) -> [f32; 4] {
     let row = (loaded.probes.sh.as_ref())
-        .expect("Vineta K ships probes")
+        .expect("the race binds probes")
         .row([0.0; 3]);
     *row.last_chunk().expect("a row")
 }
@@ -121,6 +132,20 @@ fn a_2048_zone_arena_takes_the_dlc3_table() {
     let zone = grade.zone_uniform();
     assert_eq!(zone.enabled, 1.0);
     assert_eq!(zone.shape[0], 1.0, "an arena is the aniso shape");
+}
+
+/// An HD Campaign cell on a native circuit is outside the original's Zone family, so its hull keeps
+/// the circuit's probes, without the two maps; a native Zone race has none
+/// (`docs/ghidra/functions/vita-2048-eu-v104/zone-hull.md`, "A native circuit's probes").
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn an_hd_campaign_zone_cell_on_a_native_circuit_keeps_its_probes() {
+    let Some(source) = vita() else { return };
+    let zone = oag_race::Mode::Zone;
+    let cell = load_event(&source, ALTIMA, zone, Some("HD"));
+    let [_, reflect, kind, undrawn] = probe_words(&cell);
+    assert_eq!((reflect, kind, undrawn), (0.0, 2.0, 1.0));
+    assert!(load(&source, ALTIMA, zone).probes.sh.is_none());
 }
 
 /// A native 2048 circuit keeps its own table and its own Zone model: the growing paint off the

@@ -961,7 +961,6 @@ fn build_scanned(
                     | crowd.role(submesh.material)
                     | chevron.role(submesh.material)
                     | clocked.role(submesh.material)
-                    | cells.role(submesh.material)
                     | glass.role(submesh.material)
                     | window.role(submesh.material)
                     | sea.role(submesh.material)

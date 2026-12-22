@@ -73,7 +73,7 @@ refused the file, and the coverage fell to the red lane: a white patch instead o
 
 ## Against the pairs
 
-960x544. Hull figures are RMSE in `x 370..590, y 260..544`. "Pose out" first fits ours to the original by one scale
+960x544. The hull figures are RMSE in `x 370..590, y 260..544`. "Pose out" first fits ours to the original by one scale
 and shift, since the two cameras differ; the dlc z5 fit is the least sure (scale 0.78). Cells are display medians.
 
 | Pair | Frame before | after | Hull before | after | Pose out before | after | Cells, original | Cells, ours |
@@ -89,7 +89,7 @@ Before, the cells were black. The dlc z5 frame reads 0.002 worse.
 
 Panel points, the median of 7x7 display pixels at one place on the hull, ours found through the same fit:
 
-| Pair | Point | Original | Main | Branch |
+| Pair | Point | Original | Before | After |
 | --- | --- | --- | --- | --- |
 | dlc z5 | wing | 221 251 226 | 255 255 255 | 236 255 240 |
 | dlc z5 | body L | 205 238 211 | 255 255 252 | 207 239 211 |
@@ -119,8 +119,26 @@ Panel points, the median of 7x7 display pixels at one place on the hull, ours fo
 The original adds a blue light on some panels beside the engine (z3 `body R`, 205 240 against 187 185). Ours has none;
 its source was not read.
 
-**Altima moves too**, because it flies the same model: frame RMSE z0 0.228 to 0.223, z2 0.232 to 0.230, z5 0.225 to
-0.225 (its hull box 0.357 to 0.360), z7 0.175 to 0.171. Its white panels stay too bright at z5, as before.
+## A native circuit's probes
+
+`Environment_LoadTrackProbes` (`0x81030dde`) asks for the file that does not ship only where `GameMode_IsZoneFamily`
+(`0x8100188e`, call `0x81030e96`) is true. An HD or Fury Campaign cell is mode 6, outside that family
+([zone-craft.md](zone-craft.md)), so it loads the circuit's own `track.probes`, on Altima too. Confidence 90: the
+gate is read, and the four Altima pairs agree. All four are HD Campaign cells.
+
+Ours gave such a cell no probes, and lit its hull with the sun instead. With the probes and without the sun the
+panels take the original's grey at all four stages, dark at z5 and light at z7. This also supports "The two maps" on a
+second circuit. Altima flies the same hull file, so nothing else separates the circuits.
+
+| Pair | Frame before | after | Hull `x 370..590, y 260..544` before | after |
+| --- | --- | --- | --- | --- |
+| z0 | 0.228 | 0.214 | 0.320 | 0.222 |
+| z2 | 0.232 | 0.231 | 0.275 | 0.264 |
+| z5 | 0.225 | 0.207 | 0.357 | 0.252 |
+| z7 | 0.175 | 0.170 | 0.299 | 0.279 |
+
+A native Zone race outside the campaign still takes the sun in ours: it binds no probe row, which is where the hull
+reads that the maps are not drawn. No original frame of one exists.
 
 ## Omega and HD
 

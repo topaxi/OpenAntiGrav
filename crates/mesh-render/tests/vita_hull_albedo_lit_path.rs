@@ -25,8 +25,10 @@ const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const SIZE: u32 = 64;
 const ENTRY: u32 = 1 << slots::MATERIAL_SHIFT;
 
+type Gpu = (wgpu::Device, wgpu::Queue);
+
 /// A device, or `None` (said) where the machine has no adapter.
-fn gpu() -> Option<(wgpu::Device, wgpu::Queue)> {
+fn gpu() -> Option<Gpu> {
     let instance = wgpu::Instance::default();
     let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
         eprintln!("no GPU adapter: skipping");
@@ -201,22 +203,14 @@ fn probe_row(
     buffer
 }
 
-/// [`probe_row`] with the row's last word at 1: a race that draws no sun-occlusion tile.
-fn probe_row_without_maps(device: &wgpu::Device, queue: &wgpu::Queue) -> wgpu::Buffer {
-    let buffer = probe_row(device, queue, 8.0, 1.0);
-    let at = (SH_PROBE_ROW * 16 - 4) as u64;
-    queue.write_buffer(&buffer, at, bytemuck::cast_slice(&[1.0f32]));
-    buffer
-}
-
-/// The pixel of `model` under a white sun and its lobe, a full occlusion tile bound, on `table`.
-fn under_the_sun(
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-    model: &Model,
-    table: &wgpu::Buffer,
-    sun: f32,
-) -> [u8; 4] {
+/// The pixel of `model` under a white sun and its lobe, a full occlusion tile bound. `maps` false
+/// puts the probe row's last word at 1: a race that draws no sun-occlusion tile.
+fn under_the_sun((device, queue): &Gpu, model: &Model, maps: bool, sun: f32) -> [u8; 4] {
+    let table = probe_row(device, queue, 8.0, 1.0);
+    if !maps {
+        let last = (SH_PROBE_ROW * 16 - 4) as u64;
+        queue.write_buffer(&table, last, bytemuck::cast_slice(&[1.0f32]));
+    }
     let (occlusion, self_shadow) = occlusion_maps(device, queue, 255);
     let mut scene = Scene::off();
     scene.light.enabled = 1.0;
@@ -227,7 +221,7 @@ fn under_the_sun(
     scene.fog.camera = [0.0, 0.0, 100.5];
     let setup = Setup {
         maps: ShadowMaps {
-            sh_probes: Some(table),
+            sh_probes: Some(&table),
             occlusion: Some(&occlusion),
             self_shadow: Some(&self_shadow),
             ..ShadowMaps::NONE
@@ -243,25 +237,13 @@ fn under_the_sun(
 /// (`docs/ghidra/functions/vita-2048-eu-v104/zone-hull.md`, "The two maps").
 #[test]
 fn a_hull_whose_race_draws_no_occlusion_tile_takes_no_sun() {
-    let Some((device, queue)) = gpu() else {
+    let Some(gpu) = gpu() else {
         return;
     };
     let hull = model(255);
-    let lit = under_the_sun(
-        &device,
-        &queue,
-        &hull,
-        &probe_row(&device, &queue, 8.0, 1.0),
-        1.0,
-    );
+    let lit = under_the_sun(&gpu, &hull, true, 1.0);
     assert!(lit[0] > 200, "the sun lights the hull: {lit:?}");
-    let zone = under_the_sun(
-        &device,
-        &queue,
-        &hull,
-        &probe_row_without_maps(&device, &queue),
-        1.0,
-    );
+    let zone = under_the_sun(&gpu, &hull, false, 1.0);
     assert_eq!(zone[..3], [0; 3], "no tile, no sun: {zone:?}");
 }
 
@@ -269,7 +251,7 @@ fn a_hull_whose_race_draws_no_occlusion_tile_takes_no_sun() {
 /// (`docs/ghidra/functions/vita-2048-eu-v104/zone-hull.md`, "The paint").
 #[test]
 fn a_paint_with_a_fresnel_base_adds_an_untinted_rim() {
-    let Some((device, queue)) = gpu() else {
+    let Some(gpu) = gpu() else {
         return;
     };
     let rimmed = |rim: f32| {
@@ -279,8 +261,7 @@ fn a_paint_with_a_fresnel_base_adds_an_untinted_rim() {
             exponent: 100.0,
             rim,
         });
-        let table = probe_row_without_maps(&device, &queue);
-        under_the_sun(&device, &queue, &model, &table, 0.0)
+        under_the_sun(&gpu, &model, false, 0.0)
     };
     assert_eq!(rimmed(0.0)[..3], [0; 3], "a black unlit picture is black");
     let rim = rimmed(0.1234);

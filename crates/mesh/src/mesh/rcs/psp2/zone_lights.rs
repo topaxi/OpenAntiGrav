@@ -28,9 +28,9 @@ use oag_rcs::rcsmodel::psp2::{self, material::Material};
 
 use super::Report;
 use super::emissive_add::{Add, Plan as AddPlan};
+use crate::mesh::ModelTexture;
 use crate::mesh::material::{Material as Described, Surface};
 use crate::mesh::rcs::Textures;
-use crate::mesh::{ModelTexture, slots};
 
 const FILE: &str = "dg_zonelights1";
 /// The scrolling mask's sampler.
@@ -59,11 +59,6 @@ impl Plan {
 
     pub fn mask(&self, material: Option<usize>) -> Option<&Arc<ModelTexture>> {
         self.masks.get(material?)?.as_ref()
-    }
-
-    /// The vertex bit that selects the flash; the table entry is the add plan's.
-    pub fn role(&self, material: Option<usize>) -> u32 {
-        self.mask(material).map_or(0, |_| slots::MAG_WAVE)
     }
 
     /// The surface the draw's look takes.

@@ -513,10 +513,12 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
     let mut probes = if geometry_name
         .as_deref()
         .is_some_and(mesh::rcs::siblings::is_zone_model)
+        && options.add_on_campaign.is_none()
     {
         // The original asks for `trackZonek.probes` there and the disc spells it
         // `trackZone.probes`, so its crafts run without (`docs/rendering/2048-zone-composite.md`,
-        // "The hull's light").
+        // "The hull's light"). An HD or Fury Campaign cell is outside that family and keeps the
+        // circuit's own.
         crate::env_probes::Baked::default()
     } else {
         environment::read_probes(&mut archives, &track, ps3_geometry.as_deref(), &mut report)
