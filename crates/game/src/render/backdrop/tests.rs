@@ -130,9 +130,7 @@ fn run_with(
     bloom: (hd_bloom::Params, Option<hd_bloom::Params>),
     layer: Option<DrawSceneLayer<'_>>,
 ) -> Option<(Vec<u8>, Vec<u8>)> {
-    let instance = wgpu::Instance::default();
-    let adapter = oag_gpu::test_adapter::request(&instance)?;
-    let (device, queue) = pollster::block_on(adapter.request_device(&Default::default())).ok()?;
+    let (device, queue) = crate::test_gpu::device()?;
     let mut fury = FuryBackdrop::new(
         &device,
         &queue,
@@ -322,12 +320,7 @@ fn a_scene_layer_is_exposed_under_the_block_a_model_screen_loads() {
 fn the_right_eye_starts_from_the_left_after_frames_drawn_mono() {
     use oag_raceplay::stereo::Side;
 
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        return;
-    };
-    let Ok((device, queue)) = pollster::block_on(adapter.request_device(&Default::default()))
-    else {
+    let Some((device, queue)) = crate::test_gpu::device() else {
         return;
     };
     let mut fury = FuryBackdrop::new(
