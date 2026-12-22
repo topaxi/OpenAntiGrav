@@ -282,6 +282,15 @@ this build does not pause into the disc's screen):
 | `... SP Tournament` | `CONT`, `PILOT_ASSIST`, `OPT`, `AUDIO`, `PHOTO`, `ONL_VIEW_INV`, `QUIT` (no RESTART) |
 | `InGame Pause Zone` | `CONT`, `OPT`, `AUDIO`, `PHOTO`, `ONL_VIEW_INV`, `REST`, `QUIT` (no Pilot Assist) |
 
+On 2048 the Speed Lap screen's END SESSION ends the run into its end pages
+([race modes](../gameplay/race-modes.md#speed-lap)), and so does HD's. Omega's leaves the race here: this
+build draws no end pages for Omega.
+
+**Pulse and Pure**, read 2026-12-22 and left as they are: Pulse's Speed Lap screen authors
+`IG_PAUSE_ENDSES` beside RESTART and QUIT, and this build leaves that row out
+(`crates/pulse/src/pause_menu.rs`); Pure's authors `End Session`, which this build maps to QUIT. Neither
+original's handler is read, so what their runs do on it is not recorded here.
+
 **Which mode opens which** is the executable's:
 [`PauseMenu_BindRedirectForMode`](../ghidra/functions/ps3-hdfury-eu/pause-menu.md) (`0x0023d660`, 85):
 Tournament (4), Time Trial (5), Speed Lap (10) and Zone (6, 14) their own screen, every other
@@ -346,9 +355,10 @@ keeps the front end's list, said in the boot report.
   It is one setting across titles, so a player who turned ghosts off on Pulse now has them hidden on HD too. HD lists it itself: its own
   GAME OPTIONS page has `GHOST SHIPS VISIBLE` and `MULTIPLAYER TAGS` (frame, `Menu Style` capture), so
   `oag_hd`'s `GameOptions::ship_visible` is on and this build's OPTIONS page keeps that row.
-- **END SESSION** (Speed Lap) leaves the race the way QUIT RACE does: **chosen, not measured**. The original
-  goes to `Race End Photo` (CONTINUE, PHOTO MODE), `EndRace Results` and `EndRace Menu`: it **finishes**
-  the race. This build's Speed Lap never finishes, so there is nothing to finish.
+- **END SESSION** (Speed Lap) finishes the run, as the original's does
+  ([speed-lap-end.md](../ghidra/functions/ps3-hdfury-eu/speed-lap-end.md)). The original goes to
+  `Race End Photo` (CONTINUE, PHOTO MODE) first; here HD's `EndRace Results` comes up at once, as after any
+  HD race.
 - **The HUD under the tint**: `PauseMenu::hud_under_scrim`, on for HD, Pulse (measured 2026-11-23, above) and Pure; off for Omega. The parked
   race draws its HUD (not the track panel or end screens, `RaceStage::draw_view_hud`) before the menu's tint.
   It stays behind this build's OPTIONS and AUDIO pages too; whether the original keeps it behind its own
@@ -379,7 +389,7 @@ table and that every screen can be left (`oag_hd::pause_menu::tests`); the draw 
 chrome positions, focus ink and growth, list parts, the inert row and its regions); the rows, the lists'
 settings and the cursor skip (`menu::tests::pause`); the game driving a real race
 (`pause_menu_ground_truth::hd_screens`: rows per mode, PILOT ASSIST reaching the resumed race, AUDIO and
-back, END SESSION, restart, Eliminator).
+back, END SESSION into the end pages, restart, Eliminator).
 
 ## Omega
 

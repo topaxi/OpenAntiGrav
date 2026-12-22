@@ -25,8 +25,10 @@ const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const SIZE: u32 = 64;
 const ENTRY: u32 = 1 << slots::MATERIAL_SHIFT;
 
+type Gpu = (wgpu::Device, wgpu::Queue);
+
 /// A device, or `None` (said) where the machine has no adapter.
-fn gpu() -> Option<(wgpu::Device, wgpu::Queue)> {
+fn gpu() -> Option<Gpu> {
     let instance = wgpu::Instance::default();
     let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
         eprintln!("no GPU adapter: skipping");
@@ -150,6 +152,7 @@ fn hull(grey: u8, colour: f32, sun_mask: f32) -> Model {
         materials: vec![Material::of(Surface::VitaShipPaint {
             shiny: true,
             exponent: 0.0,
+            rim: 0.0,
         })],
         vertices,
     }
@@ -198,6 +201,78 @@ fn probe_row(
     row[(SH_PROBE_ROW - 1) * 4..].copy_from_slice(&[1.0, 0.0, 2.0, 0.0]);
     queue.write_buffer(&buffer, 0, bytemuck::cast_slice(&row));
     buffer
+}
+
+/// The pixel of `model` under a white sun and its lobe, a full occlusion tile bound. `maps` false
+/// puts the probe row's last word at 1: a race that draws no sun-occlusion tile.
+fn under_the_sun((device, queue): &Gpu, model: &Model, maps: bool, sun: f32) -> [u8; 4] {
+    let table = probe_row(device, queue, 8.0, 1.0);
+    if !maps {
+        let last = (SH_PROBE_ROW * 16 - 4) as u64;
+        queue.write_buffer(&table, last, bytemuck::cast_slice(&[1.0f32]));
+    }
+    let (occlusion, self_shadow) = occlusion_maps(device, queue, 255);
+    let mut scene = Scene::off();
+    scene.light.enabled = 1.0;
+    scene.light.direction = [0.0, 0.0, 1.0];
+    scene.light.sun = [sun; 3];
+    scene.light.sun_specular = [sun, sun, sun, 0.0];
+    scene.light.specular_scale = 1.0;
+    scene.fog.camera = [0.0, 0.0, 100.5];
+    let setup = Setup {
+        maps: ShadowMaps {
+            sh_probes: Some(&table),
+            occlusion: Some(&occlusion),
+            self_shadow: Some(&self_shadow),
+            ..ShadowMaps::NONE
+        },
+        receiver: ShadowReceiver::Mapped,
+        sun_occlusion_layer: 1.0,
+        env_layer: 1.0,
+    };
+    draw(device, queue, model, scene, &setup)
+}
+
+/// A 2048 Zone race draws no sun-occlusion tile, so its hull takes neither the sun nor its lobe
+/// (`docs/ghidra/functions/vita-2048-eu-v104/zone-hull.md`, "The two maps").
+#[test]
+fn a_hull_whose_race_draws_no_occlusion_tile_takes_no_sun() {
+    let Some(gpu) = gpu() else {
+        return;
+    };
+    let hull = model(255);
+    let lit = under_the_sun(&gpu, &hull, true, 1.0);
+    assert!(lit[0] > 200, "the sun lights the hull: {lit:?}");
+    let zone = under_the_sun(&gpu, &hull, false, 1.0);
+    assert_eq!(zone[..3], [0; 3], "no tile, no sun: {zone:?}");
+}
+
+/// The Zone hull's paint adds its rim to every channel, whatever the picture's colour
+/// (`docs/ghidra/functions/vita-2048-eu-v104/zone-hull.md`, "The paint").
+#[test]
+fn a_paint_with_a_fresnel_base_adds_an_untinted_rim() {
+    let Some(gpu) = gpu() else {
+        return;
+    };
+    let rimmed = |rim: f32| {
+        let mut model = model(0);
+        model.materials[0] = Material::of(Surface::VitaShipPaint {
+            shiny: true,
+            exponent: 100.0,
+            rim,
+        });
+        under_the_sun(&gpu, &model, false, 0.0)
+    };
+    assert_eq!(rimmed(0.0)[..3], [0; 3], "a black unlit picture is black");
+    let rim = rimmed(0.1234);
+    // Head on, the rim is the base alone; the gamma target stores its 2.2 encode.
+    let want = 0.1234f32.powf(1.0 / 2.2) * 255.0;
+    for c in 0..3 {
+        assert!(
+            (f32::from(rim[c]) - want).abs() < 3.0,
+            "channel {c} is the base: {rim:?}, want {want}"
+        );
+    }
 }
 
 /// A one-layer sun-occlusion array holding `value`, and a self-shadow array cleared to the far plane
@@ -347,6 +422,7 @@ fn matte(exponent: f32) -> Model {
     model.materials[0] = Material::of(Surface::VitaShipPaint {
         shiny: false,
         exponent,
+        rim: 0.0,
     });
     model
 }
@@ -394,6 +470,7 @@ fn an_hd_lineage_paint_takes_its_own_exponent_and_its_gloss_from_the_alpha() {
         model.materials[0] = Material::of(Surface::VitaShipPaint {
             shiny: true,
             exponent,
+            rim: 0.0,
         });
         let picture = Arc::get_mut(model.textures[0].as_mut().unwrap()).unwrap();
         picture.texels = Texels::Rgba8(vec![255, 255, 255, alpha]);

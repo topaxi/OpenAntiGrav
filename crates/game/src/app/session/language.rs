@@ -121,6 +121,8 @@ impl Session {
         if let Some(rebuilt) = rebuilt {
             self.custom_tracks.set_mod_files(&rebuilt.2.tracks);
             shell.adopt_rebuilt(rebuilt);
+            // Read through the mods' entries as they were.
+            self.disc_data = Default::default();
         }
         // Decoded once at boot and language-independent, so it rides across.
         shell.menu_sfx = self.shell.as_ref().and_then(|old| old.menu_sfx.clone());

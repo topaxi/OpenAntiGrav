@@ -73,6 +73,8 @@ pub struct RaceView {
     pub(super) camera_shake_on: bool,
     /// Whether the announcer voices a perfect lap or a new lap record; a demo's does not ([`super::Race::fly_as_demo`]).
     pub(super) lap_voices_on: bool,
+    /// The run is to end on the next tick ([`super::Race::ask_end_session`]).
+    pub(super) end_session_asked: bool,
     /// Whether other people's multiplayer tags are drawn ([`super::Race::set_player_tags`]).
     pub(super) player_tags_on: bool,
     /// The track's section-visibility rows, which gate a multiplayer tag by the viewer's section.

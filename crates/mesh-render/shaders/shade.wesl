@@ -133,6 +133,16 @@ fn planar_reflection(world: vec3<f32>, n_lit: vec3<f32>) -> vec3<f32> {
     return select(stored, encode(clamp(target_in(texel), vec3<f32>(0.0), vec3<f32>(1.0))), linear_out > 0.5);
 }
 
+// 0.0 on a hull whose race draws no sun-occlusion tile (the row's last word, a 2048 Zone race),
+// 1.0 on every other draw.
+fn hull_sun_drawn() -> f32 {
+    let row = i32(uniforms.env_layer + 0.5) - 1;
+    if row < 0 || row >= 8 {
+        return 1.0;
+    }
+    return 1.0 - sh_probe_table[u32(row) * 10u + 9u].w;
+}
+
 // **Omega's hull ambient**, `(Ks + (K - Ks) * shadow) * max(0.01, SH9(n))`, from the craft's row of
 // `sh_probe_table` (`oag_raceplay::sh_probes`; `docs/ghidra/functions/ps4-omega-eu/hull-tone.md`,
 // "The program"): nine rgb coefficients, then `(K, Ks, 1, 0)`. `.w` of the result is 1 where the
@@ -319,6 +329,19 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     // The row of the emissive table this vertex names, read once for every test below.
     let row_scale = emissive_scale(material_row(in.slots));
     let row_tint = emissive_tint(material_row(in.slots));
+    // 2048's two-pair signs carry their moving picture's tint (mode 39, weight 2) in the colour
+    // lane, their base picture taking no vertex colour; on a `NOVAColor` vertex the colour lane is
+    // that light and the tint is packed in the specular lane (`mesh::rcs::psp2`'s `vertex_tint`).
+    var sign_tint = in.colour.rgb;
+    if material_row(in.slots) != 0u && program_in(row_scale.z, 39u, 39u) && row_scale.w > 1.5 {
+        if nova_vertices != 0.0 && in.sun_mask >= 1.5 {
+            let p = u32(in.specular_exponent);
+            sign_tint = vec3<f32>(vec3<u32>(p >> 16u, (p >> 8u) & 255u, p & 255u)) / 255.0;
+            in.specular_exponent = 32.0;
+        } else {
+            in.colour = vec4<f32>(1.0, 1.0, 1.0, in.colour.a);
+        }
+    }
     // **Omega's `_shadow` crowds** (`Emissive::program` mode 16, `mesh::rcs::psp2::crowd`): the light
     // is `Ambient + constantAmbientColour + sun * sat(N.L)` and the lit picture is times `Shadowed`.
     let crowd_lit = program_in(row_scale.z, 16u, 16u);
@@ -666,7 +689,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         mask = baked.a * select(sun_mask, 1.0, colour_factor);
         var hull_shadow = 1.0;
         if receives_shadow != 2.0 {
-            hull_shadow = sun_occlusion(in.world);
+            hull_shadow = sun_occlusion(in.world) * hull_sun_drawn();
             mask = mask * hull_shadow;
         }
         let sun_diffuse = scene.light.sun * (ndl * mask);
@@ -1048,6 +1071,21 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         }
         picture = vec4<f32>(encode(c), 1.0);
     }
+    // **2048's `mr_waterfall`** (`Emissive::program` mode 48,
+    // `oag_mesh::mesh::rcs::psp2::fragment_clock`): `rgb = D^2 * light + E.a`, `alpha = A.a`, the
+    // `Diffuse` `D` the draw's picture, `E` third at the second coordinate pair and `A` fourth at
+    // the lightmap pair, each moved by its own rates.
+    let waterfall = blend_entry != 0u && program_in(row_scale.z, 48u, 48u);
+    var waterfall_foam = 0.0;
+    if waterfall {
+        let t = scene.time.x;
+        waterfall_foam = material_sample(MATERIAL_PAD_MASK, in.lightmap_texcoord.zw + row_tint.xy * t).a;
+        let alpha = material_sample(
+            MATERIAL_WAVE_MAP,
+            in.lightmap_texcoord.xy + vec2<f32>(row_tint.z, row_tint.w) * t,
+        ).a;
+        picture = vec4<f32>(picture.rgb, alpha);
+    }
     // **2048's `videoscreen_*`** (`Emissive::program` mode 43,
     // `oag_mesh::mesh::rcs::psp2::emissive_add`): the fragment program is
     // `fog(screen^2 * cell^2)`, the cell third at the second coordinate pair, whose `v` the
@@ -1056,7 +1094,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     // (`oag_raceplay::video_screens`).
     if blend_entry != 0u && program_in(row_scale.z, 43u, 43u) {
         let cell = material_sample(MATERIAL_PAD_MASK,
-            in.lightmap_texcoord.zw - vec2<f32>(0.0, scene.time.x * row_scale.x));
+            in.lightmap_texcoord.zw + vec2<f32>(row_tint.w, -row_scale.x) * scene.time.x);
         picture = vec4<f32>(picture.rgb * cell.rgb, picture.a);
     }
     // **Omega's `tarmac_markings_dirt_markingsnormal[_emis]` roads** (`Emissive::program` mode 14,
@@ -1146,7 +1184,12 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         let mask = material_sample(MATERIAL_WAVE_MAP, vec2<f32>(uv2.x + row_tint.w * scene.time.x, uv2.y - shift),
         ).x;
         let blue = material_sample(MATERIAL_PAD_MASK, vec2<f32>(uv2.x + shift, uv2.y)).rgb;
-        picture = vec4<f32>(picture.rgb + mask * (blue - flash_c) + flash_c, picture.a);
+        // 2048's program squares each picture before the sum (`mesh::rcs::psp2::zone_lights`).
+        let squared = encode(decode(picture.rgb) + mask * mask * (decode(blue) - flash_c) + flash_c);
+        picture = vec4<f32>(
+            select(picture.rgb + mask * (blue - flash_c) + flash_c, squared, square_decode * linear_out > 0.5),
+            picture.a,
+        );
         cell_picture = picture.rgb;
     }
     // **A PSP hull's alpha-weighted extra pass** (`Program::ShineMask`, `oag_mesh::mesh::shine_pass`):
@@ -1199,6 +1242,11 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         picture = vec4<f32>(scrolled.rgb, 1.0);
         coverage = vec4<f32>(1.0);
         ribbon_view = clamp(4.0 * (dot(view_dir, n) - row_scale.w), 0.0, 1.0) * row_tint.rgb;
+    }
+    // 2048's light cells write `Bloom` as their alpha (3 on the disc), which its source-alpha blend
+    // multiplies them by (`mesh::rcs::psp2::zone_lights`). HD's lane is 0 and keeps the picture's.
+    if is_cell && row_scale.w > 0.0 {
+        coverage = vec4<f32>(row_scale.w);
     }
     if vita_water {
         // **2048's seas multiply the light by the uniform as it is** (`fc15` lit fragment `@22`
@@ -1386,6 +1434,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     if scroller {
         emissive_add = 2.0 * decode(picture.rgb);
     }
+    if waterfall {
+        emissive_add = vec3<f32>(waterfall_foam);
+    }
     if program_in(glow_program, 8u, 9u) {
         let mask = material_sample(MATERIAL_PAD_MASK, in.texcoord);
         emissive_add = select(vec3<f32>(mask.a), decode(mask.rgb), program_in(glow_program, 8u, 8u)) * glow_tint_offset.rgb;
@@ -1408,12 +1459,21 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         emissive_add = decode(material_sample(MATERIAL_PAD_MASK, glow_uv).rgb) * glow_tint_offset.rgb
             * first.a * (1.0 - zone_program);
     }
-    // **HD's laser-rail caps** (mode 39, `oag_mesh::mesh::rcs::cap_scroll`): the glow on the third
-    // binding, read at the second coordinate set scrolled in `v` by `scale * time`, gated by the
-    // diffuse alpha. The Zone variants declare no glow sampler.
+    // **HD's laser-rail caps and 2048's second-pair clocks** (mode 39,
+    // `oag_mesh::mesh::rcs::cap_scroll`, `psp2::pair_scroll`): the glow on the third binding, read
+    // at the second coordinate set moved by `(offset, scale) * time`, weighed by the diffuse alpha
+    // (second lane 0), that times its own alpha (1), or the vertex's `VertexColour1`, carried in
+    // the colour lane (2). The Zone variants declare no glow sampler.
     if program_in(glow_program, 39u, 39u) {
-        let cap_uv = in.lightmap_texcoord.zw + vec2<f32>(0.0, row_scale.x * scene.time.x);
-        emissive_add = decode(material_sample(MATERIAL_PAD_MASK, cap_uv).rgb) * first.a * (1.0 - zone_program);
+        let cap_uv = in.lightmap_texcoord.zw + vec2<f32>(glow_tint_offset.w, row_scale.x) * scene.time.x;
+        let glow_tap = material_sample(MATERIAL_PAD_MASK, cap_uv);
+        var weight = vec3<f32>(first.a);
+        if row_scale.w > 1.5 {
+            weight = sign_tint;
+        } else if row_scale.w > 0.5 {
+            weight = vec3<f32>(first.a * glow_tap.a);
+        }
+        emissive_add = decode(glow_tap.rgb) * weight * (1.0 - zone_program);
     }
     // **2048's `fc10_Lambert_2UV_Emissive`** (mode 19, `mesh::rcs::psp2::emissive_add`): `D.a * R^2`
     // after the light, `R` the third binding (`ReflectMap`) at `0.5 + 0.5 * reflect(-V, N).xy`.
@@ -1777,10 +1837,18 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         // probe tint colours it - `@0x25`..`@0x47` of `zoneship01`'s `IBL` block
         // (`docs/ghidra/functions/ps3-hdfury-eu/zone-hull-light.md`, "The rim term").
         var hull_rim = 0.0;
+        var fresnel_base = 0.0;
         if uniforms.env_layer > 0.5 && probe_entry != 0u && rate_in(row_scale.y, 8u, 8u)
             && row_tint.y > 0.0 {
+            fresnel_base = row_tint.y;
+        }
+        // 2048's carries it in `tint.z` of the paint entry (mode 41).
+        if uniforms.env_layer > 0.5 && !emissive && program_in(row_scale.z, 41u, 41u) {
+            fresnel_base = row_tint.z;
+        }
+        if fresnel_base > 0.0 {
             let grazing = clamp(1.0 - dot(to_eye, normalize(n_hull)), 0.0, 1.0);
-            hull_rim = row_tint.y + (1.0 - row_tint.y) * pow(grazing, 5.0);
+            hull_rim = fresnel_base + (1.0 - fresnel_base) * pow(grazing, 5.0);
         }
 
         // **Scenery glass's reflection of the sky** (`slots` entry of rate 9, `mesh::rcs::window_glass`):

@@ -76,7 +76,7 @@
 32096d99a07cb860	matcher:fc01_placeholder
 3239b424bf1550ec	matcher:emissive_add
 3250db58c624a7d9	generic
-336ed63d970cc6dd	generic
+336ed63d970cc6dd	matcher:emissive_add
 33e39573038a1037	generic
 34017b87660af5d8	generic
 36c0c0cb506df774	generic
@@ -120,7 +120,7 @@
 525d4d9234aae64b	generic
 539e37b89650495d	generic
 53f5507a60f24516	generic
-5405905e76798757	generic
+5405905e76798757	matcher:fragment_clock
 54771d2b04f50b0a	generic
 553fc02e76dd500a	generic
 5624d381d06ed3c0	generic
@@ -228,7 +228,7 @@
 8de3aa5b0f22ebd9	generic
 8e926fc57deb7948	generic
 8f6b0f698fd609e4	generic
-8f71445ec1bc4001	generic
+8f71445ec1bc4001	matcher:emissive_add
 8fcc2218e2253a8a	generic
 90763226aa3cc288	matcher:emissive_add
 90763226aa3cc288	matcher:emissive_add+pad_bars
@@ -247,7 +247,7 @@
 9bc21d566d6cd90c	generic
 9bc40697e1d131d1	generic
 9bcced5b67ba4a96	generic
-9c107da3f6f1d911	generic
+9c107da3f6f1d911	matcher:emissive_add
 9c1a7ca67920ae82	matcher:zone_colour
 9d3429108641f44f	matcher:hull_colour
 9d35c5c6421f7fd7	generic
@@ -278,13 +278,14 @@ aec6b05723ea759f	generic
 af26f6cdccc5abd8	generic
 af3d137d094802c9	generic
 b04b321239b571a5	generic
+b04b321239b571a5	matcher:emissive_add
 b06e8396c7ce7f81	generic
 b07f8cd6d46ed00c	generic
 b0e24018a182123c	generic
 b1495c856daa94a2	generic
 b2851135c91d45f6	generic
 b2928cd71b0e9202	generic
-b3b053d5c59b5b9d	generic
+b3b053d5c59b5b9d	matcher:emissive_add
 b4678a41b0d12dee	generic
 b4d0ab6a965cda5d	generic
 b538c8d91d3e7e6f	generic
@@ -304,7 +305,7 @@ b93087eb88f1c450	generic
 b93428e1023557a5	matcher:shield_lightning
 b950c855d51aef9a	generic
 b985224721170d04	matcher:vertex_blend
-b9c0aa8f3d507a08	generic
+b9c0aa8f3d507a08	matcher:emissive_add
 ba2f6f62f01aa52c	matcher:chevron
 ba5c7ebf78648e38	generic
 bb5d6bfb2c0ad1da	generic
@@ -376,7 +377,7 @@ e2b627cf18d3a4fd	generic
 e2cfa2307db74bbf	generic
 e2dec5d7dcc17545	matcher:emissive_add
 e2dec5d7dcc17545	matcher:emissive_add+pad_bars
-e35360db63dfcbf0	generic
+e35360db63dfcbf0	matcher:emissive_add
 e3eddcc031b88d4a	generic
 e4257174aed4c8f2	generic
 e450bd25100aacdf	generic

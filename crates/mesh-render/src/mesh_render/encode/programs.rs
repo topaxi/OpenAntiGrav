@@ -216,6 +216,12 @@ pub(super) const PROGRAM_LAYER_OPACITY: f32 = 35.0;
 /// level and the specular lobe's. See `oag_mesh::mesh::rcs::psp2::glass_reflect_opacity`.
 pub(super) const PROGRAM_OMEGA_GLASS_FRESNEL: f32 = 37.0;
 
+/// `Emissive::program`'s mode for 2048's `mr_waterfall`: the third binding (`Emissive`) read at the
+/// second coordinate pair moved by the tint's `xy` a second, its alpha added after the light, the
+/// surface's alpha the fourth binding's (`Alpha_decal`) at the lightmap pair moved by
+/// `(tint.z, offset)`. See `oag_mesh::mesh::rcs::psp2`'s `fragment_clock`.
+pub(super) const PROGRAM_WATERFALL: f32 = 48.0;
+
 /// `Emissive::program`'s mode for HD's `cf_laserrail_cap`: the third binding read at
 /// `uv2 + (0, scale * time)` and gated by the diffuse alpha, added after the light. See
 /// `oag_mesh::mesh::rcs::cap_scroll`.

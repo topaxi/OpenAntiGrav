@@ -97,6 +97,12 @@ Ours is posed on the original's hull matrix with its own chase camera at tick 0.
 
 The stored compare pairs carry no levels, so they draw no glow and do not move with the law.
 
+**Settled since (2026-12-22): the frames' strip is not the levels'.** The emulator draws the road from
+three old palettes, so a frame cannot be scored with its own levels, and the "missing" 23 grey at zero level is that
+old strip. Scored by ratio instead, the frames back the read law, which is wired:
+[zone-glow-bake.md](../ghidra/functions/vita-2048-eu-v104/zone-glow-bake.md), "The law on the frames" and
+"The emulator holds old palettes". What follows is the measurement as taken.
+
 **The stored z8 pair pose (original 68.6)** with the 16 stage-5 level sets captured, two boots:
 
 | Law | min | median | mean | max | within 10 of 68.6 |
@@ -128,12 +134,8 @@ draw yellow-green bars, on scenery overhead (one frame, zone 9).
   confidence 90, one boot), and ours binds `zoneModeTrack<stage>`. `zoneModeTrack5`'s alpha is 73 % smooth
   slots (bands 3 and 8) and 23 % bar addresses spread over all sixteen bands, so a road that samples it
   does reach the bar tint.
-- **Not checked:** which of the two fifteen-entry arrays the bake reads. The material binder takes
-  `0x815d2d0c[stage]`, `Zone_BakeVisualiserTargets` takes `0x815d2d48[stage]`, and which files fill the
-  second is unread. The general set `zoneMode3..5.gxt` is alpha 255 throughout, so a bake over it would
-  light nothing.
-- Also not read: the UV that reaches the lookup, the depth factor `|1 - d|`, `zoneEffect.w`, and the
-  program's non-glow term `(zoneTex * zoneEffect + rim) * constantAmbientColour`.
+- Both fifteen-entry arrays hold the Track art: the bake's `0x815d2d48` is a point-filtered copy of the
+  binder's `0x815d2d0c`.
 
 **Level size.** The original's held levels over all non-zero stops: mean 0.36, median 0.36, p90 0.61,
 max 1.0. Ours' analyser over 3,000 ticks of `--dump-audio` (a different song): mean 0.26, median 0.18,
@@ -142,7 +144,10 @@ p90 0.70, pinned at 1.0 on 2.5 % of the band values after the music starts. The 
 **Open:** the held levels went to exactly zero and stayed there in two of the four boots (from about 131 s
 and 35 s into the sampling; observed, confidence 85). The cause is not read.
 
-## The Zone hull is white in the original and dark in ours: cause unread (2026-12-11, `2048-zone-re`)
+## The Zone hull is white in the original and dark in ours (2026-12-11, `2048-zone-re`)
+
+**Read and wired 2026-12-22: [zone-hull.md](../ghidra/functions/vita-2048-eu-v104/zone-hull.md).** The hull lacked its programs' rim and side cells, and took a
+sun the original does not draw in Zone. What follows is the first look, kept for its measurements.
 
 On `zone-vineta-k-z8` the hull box `(380,270,200,200)` is mean grey 123 in the original and 39 in ours. What is
 known:
@@ -165,11 +170,6 @@ holds light (confidence 92; RGB mean 0.31 over every stop; one stop at `(606, -1
 `-X .076,.157,.197`, `ibl2 .055,.097,.114`, `-Y .132,.278,.331`, `+Z .098,.195,.227`, `-Z .092,.205,.237`).
 That fits `FUN_8100188e`'s gate: the loader's stray-`k` `trackZonek%s.probes` path is for other
 races, and what a native Zone race loads is neither confirmed nor refuted. Which `ibl` the hull draw binds was not read.
-
-Next step: find the writer of the `ibl` block and of `0x6b` for the craft's draw (the binder `FUN_813b53f8` is
-where ids `0x34`..`0x39` are bound; scan it and its twin `FUN_813b289c` for `0x6b`), then whether Zone mode
-replaces the circuit's probe. A live read of the six `ibl` vectors on the hull draw in Vita3K settles it
-without the static trace.
 
 ## A native circuit's colours are the stage table's (`altima/ZoneMode2048.effectSettings`)
 
@@ -213,6 +213,7 @@ bronze at zone 8, turns silver at 9 and gold at 10, on both circuits. The widget
   `ZoneGoldMedal`/`Silver`/`Bronze`, which `ZoneMedalBadge`'s one `<Image>` does not describe).
 - Zone 0's class and counter: **checked, applies, not wired**: same class table, the walker's zone gate
   (`FUN_0126b030`) unread.
-- `hdships/zone` with `DG_zonelights1.rcsmaterial`: **checked, applies, not wired**.
+- `hdships/zone` with `DG_zonelights1.rcsmaterial`: **checked, applies, not wired**
+  ([zone-hull.md](../ghidra/functions/vita-2048-eu-v104/zone-hull.md), "Omega and HD").
 - The edge outline: **checked, applies, not wired** (confidence 55: one stored original frame of Capital
   Reach in Zone shows pink edges round the windows); its program is recompiled and unread.

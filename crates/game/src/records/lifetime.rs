@@ -3,7 +3,7 @@
 //! "The footer ticker's message choice").
 //!
 //! **Only what this build can count is counted**: laps and time per mode off each recorded race
-//! ([`Store::record`]), the time spent in the menus, and the race songs heard, per track. Every
+//! ([`Store::record_run`]), the time spent in the menus, and the race songs heard, per track. Every
 //! other slot reads `0`, which the ticker's own law treats as "no message". A row is per title,
 //! as the other tables are, and persists in the same file by the same writer.
 
@@ -64,6 +64,23 @@ impl LifetimeRecord {
     }
 }
 
+/// What of one run the lifetime statistics already hold. A paused run is filed as it stands
+/// and filed again later, so [`Store::record_run`] counts only what came since.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Counted {
+    ticks: u64,
+    laps: u32,
+}
+
+impl Counted {
+    pub(super) fn of(obs: &super::Observation) -> Self {
+        Self {
+            ticks: obs.tick,
+            laps: obs.laps_completed,
+        }
+    }
+}
+
 impl Store {
     fn lifetime_row(&mut self, title: &str) -> &mut LifetimeRecord {
         let title = title.trim().to_ascii_lowercase();
@@ -81,11 +98,22 @@ impl Store {
             .expect("present or just pushed")
     }
 
-    /// One recorded race: `ticks` of `mode` (a [`oag_race::Mode::name`]) and `laps` completed.
-    pub(super) fn count_race(&mut self, title: &str, mode: &str, ticks: u64, laps: u32) {
+    /// One run as it stands: `run.ticks` of `mode` (a [`oag_race::Mode::name`]) and `run.laps`
+    /// completed, of which `counted` is already in the row.
+    pub(super) fn count_race(
+        &mut self,
+        title: &str,
+        mode: &str,
+        run: Counted,
+        counted: &mut Counted,
+    ) {
         let row = self.lifetime_row(title);
-        row.laps += u64::from(laps);
-        *row.race_ticks.entry(mode.to_string()).or_default() += ticks;
+        // Replaced, not added: the total moves by the difference either way (a lap counter
+        // falls when a craft crosses the line backwards).
+        row.laps = (row.laps + u64::from(run.laps)).saturating_sub(u64::from(counted.laps));
+        let ticks = row.race_ticks.entry(mode.to_string()).or_default();
+        *ticks = (*ticks + run.ticks).saturating_sub(counted.ticks);
+        *counted = run;
     }
 
     /// `seconds` spent in the front end.

@@ -836,3 +836,10 @@
 0x8103875c	function	PostFx_SetScreenTint	80	zone-composite-hdfury.md
 0x81038780	function	PostFx_ResetScreenTint	80	zone-composite-hdfury.md
 
+
+
+0x812c05d8	function	GameModeSpeedLap_Update	80	speed-lap-end.md
+0x812c0a6e	function	GameModeSpeedLap_UpdateRacing	80	speed-lap-end.md
+0x812c03fc	function	GameModeSpeedLap_CommitBestLap	75	speed-lap-end.md
+0x81174766	function	RaceManager_EndRace	75	speed-lap-end.md
+

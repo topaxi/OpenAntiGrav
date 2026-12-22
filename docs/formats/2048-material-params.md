@@ -263,7 +263,7 @@ Census over every race and Zone circuit's model, in submeshes:
 | plain V scroll | `speed_multipliaer` on one sampler | 113 (`fc01_effects_vscroll_emissive` 41, `fc06_effects_vscroll_emissive_alpha` 72) | yes |
 | `TimeScaler` alone | `fc02_effects_uscroll_scanlines_emissive` 85, `videoscreen_..._scrolling` 66 | 151 | yes ("The scanline sheet", "The scrolling variant") |
 | flipbook | `frameRate`, `fc07_lambert_alpha_uvanim_5x5colume` | 167 | yes ("The flipbook") |
-| vertex clocks | 17 families whose vertex program adds `time` to a diffuse coordinate, with a literal or a named uniform as the rate | 436 | 16 families, 435 submeshes; `mr_uvanim_em_glow` (1) stays still ("The vertex clocks") |
+| vertex clocks | 17 families whose vertex program adds `time` to a diffuse coordinate, with a literal or a named uniform as the rate | 436 | all 17 families ("The vertex clocks"); the second-pair, sign and waterfall stems in "The second-pair clocks" and "The waterfall" |
 | fragment `time` | `mageffect08` 115, `fc08_effects_crowd` 98, `scanlinebillboard` 60, `scroller_glow_v3` 47, ... | | `mageffect*` yes ("The magstrip wave"); `scroller_glow_v3`/`_v4` yes ("The scrolling glow"); `scanlinebillboard` yes ("The scanline billboards"); `fc08_effects_crowd` yes ("The crowd") |
 
 **The glow layer is Wipeout HD's**, and the uniforms are HD's own hashes: the
@@ -435,7 +435,7 @@ Confidence **85**: listed arithmetic, not compared with a running original.
 | --- | --- | --- |
 | `fc01_effects_vscroll_emissive_alpha` (+`_glow`), `cf_startbeam_glow` | | `1.0` |
 | `fc01_emissive_simple_uscroll` | `1.0` | |
-| `mr_uvanim_em_alpha`, `mr_uvanim_em_glow` (read, not wired), `jd_uvanim_emissivealphamultiply` | `U_offest_per_second` | `V_offest_per_second` |
+| `mr_uvanim_em_alpha`, `mr_uvanim_em_glow`, `jd_uvanim_emissivealphamultiply` | `U_offest_per_second` | `V_offest_per_second` |
 | `mr_uvanimdiffusealphaemissive` (diffuse pair; the emissive pair runs at `Emissive_*_offest_per_second1`) | `Diffuse_U_offest_per_second` | `Diffuse_V_offest_per_second` |
 | `animating_traffic_cheaper`, `outerstripeseffect`, `scanlinetext`, `aimi_text` | `Time_Mult` | |
 | `dc_hologramsigns` | `TymeConstant` | |
@@ -451,8 +451,7 @@ has 22 programs that declare `time` and write it to no output; which pass they a
 Wired in `rcs::psp2`'s `glow::vertex_clock`. It stays off where a file's programs cannot be
 listed, so Omega does not switch on (its circuit builds report no plain scroll).
 
-**Omega: checked, applies, not wired** for 14 of the 17 stems above (`mr_uvanim_em_glow`
-included, which 2048 leaves still): its circuits ship them with
+**Omega: checked, applies, not wired** for 14 of the 17 stems above: its circuits ship them with
 the same parameter names (census of the 37 circuit models). Its programs are GCN and the clock
 arithmetic is not read there. `animating_traffic_cheaper`, `fc01_emissive_simple_uscroll` and
 `fc02_effects_vscroll_emissive_alpha_vertexcol` are on none of its circuit models.
@@ -496,22 +495,76 @@ other track it carries, not identified); its clock shows as a different picture 
 Amphiseum's `ScaledScroll` draws of the same stem (`dc_gradient_c`, `v_scale` 0.522) were not
 caught moving from any pose tried (11 pixels differ at the pose above with `arrow_da2` skipped).
 
-`mr_uvanim_em_glow` is read and **not wired**: its one draw (Anulpha Pass, 512 triangles) samples
-`and_powerstreak2_glow` (64 x 32), which is uniform along `u`, the axis it moves, over a vertex
-colour of about 0.1. With the law wired, frames a quarter or half a second apart differ by at most
-2 grey levels of 255 on the isolated draw.
+`mr_uvanim_em_glow` is wired like the other two stems of its row, and barely shows: its one draw
+(Anulpha Pass, 512 triangles) samples `and_powerstreak2_glow` (64 x 32), uniform along `u`, the
+axis it moves, over a vertex colour of about 0.1. Frames a fraction of a second apart differ by at
+most 2 grey levels of 255 on the isolated draw.
 
 **Left still.**
 
-- `mr_uvanim_em_glow`: above.
-- `cf_laserrail_cap`, `cf_blimplights_anim`, `jd_landinglights`, `animlights`,
-  `cf_offset_animated_lights`: the program scrolls the **second** coordinate pair
-  (`Uv1_Uv2.zw`), and a track moves the diffuse pair.
-- `cf_chenghou_sign` (and `_2uv`), `sign_emissive_glow2uv`, `nr_twinblend`,
-  `fc15_effects_vscroll_water`: the rate is an `sa` word no parameter names; not read.
-- `mr_waterfall` (three pairs at three rates) and `mr_2nduvanimdiffuseemissive` (emissive only):
-  the moving pair is not the diffuse alone.
-- `fc17_*` and `fc15` water are `rcs::psp2`'s `water` ([water.md](../rendering/water.md)).
+- `fc15_effects_vscroll_water`: it belongs to the water reader (`rcs::psp2`'s `water`,
+  [water.md](../rendering/water.md)), as do the `fc17_*` stems; not read here.
+- `2uv_offset_lights` (344 submeshes) is on the DLC circuits and was not read.
+
+## The second-pair clocks (2026-12-22, `moving-textures-2048`)
+
+The stems whose vertex program moves a coordinate other than the drawn picture's first pair.
+Vertex programs read with `scripts/vita-material-clock-census.py` (every program of a stem that
+declares `time` agrees; literal words resolved at the default buffer's base, [gxp.md](gxp.md),
+"The literal record resolved"), fragment combines off the USSE listing. Confidence **85**: listed
+arithmetic, not compared with a running original. `Uv1_Uv2.xy` is the first pair and `.zw` the
+second.
+
+| Stem | Moving | Rate per second | Fragment combine |
+| --- | --- | --- | --- |
+| `cf_laserrail_cap`, `cf_blimplights_anim`, `jd_landinglights` | `Texture2` at `.zw` | `v 1.0` (literal) | `D.a * E^2 + light * D^2` |
+| `cf_offset_animated_lights` | `Texture2` at `.zw` | `v loops_per_sec` | as above |
+| `mr_2nduvanimdiffuseemissive` | `EmissiveTexture` at `.zw` | `u U_offest_per_second1` | `D.a * E.a * E^2 + light * D^2` |
+| `animlights` | `TextureGradient` at `.zw` | `u Speed` | `D^2 * G^2`, unlit, alpha `D.a` |
+| `cf_chenghou_sign_2uv`, `sign_emissive_glow2uv` | `Texture1` at `.xy` | `v 0.2` (literal) | `VertexColour1 * T1^2 + light * T2^2`, `T2` at `.zw` |
+| `cf_chenghou_sign` (one pair) | its own picture | `v 0.2` (literal) | `VertexColour1 * T1^2`, unlit |
+
+`D` is the drawn picture (`Texture1` or `DiffuseTexture`), `E` the moving one, `G` the gradient.
+`nr_twinblend`'s `barsUV_blendUV.z += 1.875 * time` reads on 2048's own programs what the port
+inherited from HD (`psp2::twin_blend`).
+
+Wired in `rcs::psp2`'s `pair_scroll` (the glow rides `cap_scroll`'s shader mode; `animlights`
+the screen cell's), in `glow::vertex_clock` for `cf_chenghou_sign`, with no new vertex bytes:
+the two-pair signs carry `VertexColour1` in the colour lane, where it interpolates as the
+program's varying does (Sebenco's signs author three colours that differ inside a triangle). On a `NOVAColor`
+vertex (Chenghou's one such submesh, whose `VertexColour1` is one colour) the colour lane is that
+light and the tint rides the flat specular lane. `light` is each
+permutation's own (ambient, `liveLighting0*`, lightmap or `NOVAColor`); the signs take the
+ordinary lit path's. Modesto's sign sweeps a picture that
+runs from dark brown to pale yellow along `v`, so it is dim at some times of its cycle.
+**Not wired:** `cf_chenghou_sign`'s unlit `VertexColour1` combine; only its clock is.
+
+## The waterfall (2026-12-22, `moving-textures-2048`)
+
+`mr_waterfall` moves three pictures, each at its own authored pair of rates (confidence 85):
+
+| Picture | Coordinate | Rates (Ubermall) |
+| --- | --- | --- |
+| `Diffuse` | `Uv1_Uv3.xy` | `Diffuse_*_offest_per_second`: `0, 0.06826` |
+| `Emissive` | `Uv1_Uv3.zw` | `Emissive_*_offest_per_second1`: `0, 0.108` |
+| `Alpha_decal` | `Uv4` | `Alpha_*_offest_per_second2`: `0.026, 0` |
+
+The fragment output is `light * Diffuse^2 + Emissive.a`, alpha `Alpha_decal.a`. The `Diffuse`
+rides the vertex clock; the other two are shader mode 48 (`psp2::fragment_clock`), on the existing
+lanes. `Uv1_Uv3` is `0x6de8d5b2`, `Uv4` is `0x3218e073`.
+
+**What moves on screen.** Frame pairs with the material isolated
+(`OAG_ONLY_MATERIAL=/<stem>.rcsmaterial`), against the build without the clocks, on which every
+pair is identical: the laser-rail rings on Sebenco Climb and Sol 2 light and fade, Chenghou's
+landing lamp pulses, Metropia's blimp lamps change colour, Vineta K's `HOTEL` letters pulse,
+Ubermall's banner and waterfall slide, Amphiseum's pad slots shift, and Chenghou's `build` sign
+lights letter by letter. In the full scene Modesto's sign sweeps and Sebenco's turns yellow as its
+stripe passes (`--anim-seconds` 14.35 against 12.5). An isolated sign clips to white, so judge a
+sign's colour in the full scene. No frame of the original was compared.
+
+**Omega: checked, applies, not wired.** Its HD circuits ship all of these stems with the same
+sampler names (shader census of the Omega circuit models); all but `nr_twinblend` (claimed by
+`twin_blend`) draw generically there, and its GCN programs, so their rates, are unread.
 
 ## The magstrip wave (2026-12-21, `fragment-clocked-2048`)
 

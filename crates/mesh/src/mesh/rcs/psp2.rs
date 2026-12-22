@@ -66,6 +66,7 @@ mod glow;
 mod hull_colour;
 mod lit_alpha;
 mod normal_map;
+mod pair_scroll;
 mod panel_map;
 mod picture_memo;
 mod pixelated;
@@ -88,6 +89,7 @@ mod vertex_blend;
 mod vita_slots;
 pub mod water;
 mod weapon_glow;
+mod zone_lights;
 pub mod zone_tags;
 
 pub use hull_colour::Census as HullColourCensus;
@@ -376,6 +378,14 @@ fn build_scanned(
         &mut *textures,
         &mut report,
     );
+    // The Zone hull's side cells: their blue rides the third binding too, their mask the fourth.
+    let cells = zone_lights::plan(
+        &decoded,
+        ps4,
+        (&mut emissive_add, &mut glow.emissive),
+        &mut *textures,
+        &mut report,
+    );
     // The `alpha_emissive` families add the picture's alpha times `glowtinrt` after the light.
     alpha_emissive::plan(
         &decoded,
@@ -594,7 +604,7 @@ fn build_scanned(
             role
         };
         let shape = submesh.mesh.and_then(|m| decoded.scene.meshes.get(m));
-        let on_track = shape.is_some_and(|m| road::is_road(&m.name, zone_model));
+        let on_track = shape.is_some_and(|m| road::is_road(&m.name, zone_model || !ps4));
         report.track_shape_submeshes += usize::from(on_track && !place.hidden);
         let role = if on_track {
             role | crate::mesh::slots::ZONE_TRACK
@@ -908,7 +918,21 @@ fn build_scanned(
                 _ => colour,
             };
             let colour = cube::coordinate(is_cube, submesh.vita_vertex_colour1.get(i), colour);
+            let (texcoord, lightmap_texcoord, texcoord2) = clocked
+                .waterfall_coordinates(
+                    submesh.material,
+                    submesh.packed_texcoords.get(i),
+                    submesh.uv4_texcoords.get(i),
+                )
+                .unwrap_or((texcoord, lightmap_texcoord, texcoord2));
             let (colour, sun_mask) = weapon_glow.vertex(submesh, i).unwrap_or((colour, sun_mask));
+            let (colour, specular_exponent) = emissive_add
+                .vertex_tint(
+                    submesh.material,
+                    submesh.vita_vertex_colour1.get(i),
+                    (colour, sun_mask),
+                )
+                .unwrap_or((colour, crate::mesh::DEFAULT_SPECULAR_EXPONENT));
             let (lightmap_texcoord, texcoord2) = clocked
                 .pairs(submesh.material, texcoord)
                 .unwrap_or((lightmap_texcoord, texcoord2));
@@ -959,7 +983,7 @@ fn build_scanned(
                     .and_then(|s| s.xforms.get(i).copied())
                     .unwrap_or(place.xform),
                 sun_mask,
-                specular_exponent: crate::mesh::DEFAULT_SPECULAR_EXPONENT,
+                specular_exponent,
                 glow: 0.0,
                 texcoord2,
                 tangent: normals.tangent(submesh.material, submesh.tangents.get(i), &to_world),
@@ -1011,6 +1035,7 @@ fn build_scanned(
                 crate::mesh::material::Material::of(
                     clocked
                         .surface(submesh.material)
+                        .or_else(|| cells.surface(submesh.material))
                         .unwrap_or_else(|| glass.surface(submesh.material)),
                 )
                 .lit_by(lighting),
@@ -1064,6 +1089,7 @@ fn build_scanned(
             &clocked,
             &blend,
             &snow,
+            &cells,
         ),
         pictures,
         &mut model,

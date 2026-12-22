@@ -93,6 +93,24 @@ impl Plan {
         self.admitted.iter().flatten().any(|a| a.second.is_some())
     }
 
+    /// Whether `material` is a waterfall, whose three coordinate pairs are the file's own.
+    fn is_waterfall(&self, material: Option<usize>) -> bool {
+        self.surface(material)
+            .is_some_and(|s| matches!(s, Surface::Waterfall { .. }))
+    }
+
+    /// A waterfall vertex's `(texcoord, lightmap, texcoord2)`: `Uv1`, `Uv4` and `Uv3`, off the
+    /// packed `Uv1_Uv3` and the `Uv4` attribute. `None` for any other material.
+    pub fn waterfall_coordinates(
+        &self,
+        material: Option<usize>,
+        packed: Option<&[f32; 4]>,
+        uv4: Option<&[f32; 2]>,
+    ) -> Option<([f32; 2], [f32; 2], [f32; 2])> {
+        let (&[a, b, c, d], &uv4) = (packed?, uv4?);
+        self.is_waterfall(material).then_some(([a, b], uv4, [c, d]))
+    }
+
     /// The vertex's two coordinate pairs, from its picture's, where the program lays them.
     pub fn pairs(&self, material: Option<usize>, [u, v]: [f32; 2]) -> Option<([f32; 2], [f32; 2])> {
         let [k, w] = self.of(material)?.pairs?;
@@ -280,6 +298,40 @@ fn crowd<'m>(material: &'m Material, stem: &str) -> Option<Option<Reads<'m>>> {
     Some(reads())
 }
 
+/// The hash of `mr_waterfall`'s `Emissive` sampler.
+const WATERFALL_EMISSIVE: u32 = 0xfa79_b1cd;
+
+/// `mr_waterfall`: the `Diffuse` scrolls on the draw's own coordinate (`glow`'s vertex clock), the
+/// `Emissive` and `Alpha_decal` here, each at its own authored pair of rates.
+fn waterfall<'m>(material: &'m Material, stem: &str) -> Option<Option<Reads<'m>>> {
+    if stem != "mr_waterfall" {
+        return None;
+    }
+    let reads = || {
+        let pair = |u: &str, v: &str| Some([scalar(material, u)?, scalar(material, v)?]);
+        let surface = Surface::Waterfall {
+            emissive: pair(
+                "Emissive_U_offest_per_second1",
+                "Emissive_V_offest_per_second1",
+            )?,
+            alpha: pair("Alpha_U_offest_per_second2", "Alpha_V_offest_per_second2")?,
+        };
+        Some(Reads {
+            surfaces: vec![surface],
+            role: surface,
+            picture: Some(sampler(material, "Diffuse")?),
+            second: None,
+            pairs: None,
+            third: material
+                .sampler(WATERFALL_EMISSIVE)
+                .filter(|p| !p.is_empty())?,
+            fourth: Some(sampler(material, "Alpha_decal")?),
+            speed: 0.0,
+        })
+    };
+    Some(reads())
+}
+
 /// `None` for a material no rule names; `Some(None)` for a named one that does not author what
 /// its program reads.
 fn reads(material: &Material) -> Option<Option<Reads<'_>>> {
@@ -288,6 +340,7 @@ fn reads(material: &Material) -> Option<Option<Reads<'_>>> {
         .or_else(|| scroller(material, &stem))
         .or_else(|| billboard(material, &stem))
         .or_else(|| crowd(material, &stem))
+        .or_else(|| waterfall(material, &stem))
 }
 
 /// Admits each material whose pictures decode. A file whose programs are GCN (`ps4`) keeps its
@@ -342,7 +395,13 @@ pub(super) fn plan(
                     })
                 })?;
             Some(Admitted {
-                role: u32::try_from(index + 1).ok()? << slots::MATERIAL_SHIFT,
+                // The waterfall's alpha is a picture of its own, written into the drawn one.
+                role: (u32::try_from(index + 1).ok()? << slots::MATERIAL_SHIFT)
+                    | if matches!(r.role, Surface::Waterfall { .. }) {
+                        slots::DEFAULT
+                    } else {
+                        0
+                    },
                 surface: r.role,
                 picture: r.picture.map(str::to_string),
                 second,

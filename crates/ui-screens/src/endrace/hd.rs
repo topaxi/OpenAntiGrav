@@ -85,10 +85,13 @@
 //!   `ER_GLOB_REC`) would resolve to real text with nothing behind them in
 //!   this build - drawing either would show a control that does nothing.
 
+mod speed_lap;
+
 use oag_ui::frontend::{Draw, Placed};
 use oag_ui::language::StringTable;
 use oag_ui::menu::{Frame, Layers, Picture, Skin};
 use oag_ui::screen::{BlockWidget, Screen, Text, argb_to_rgba};
+use speed_lap::SpeedLapGrid;
 
 use super::draw::{fill_draw, format_ticks, headline_text, image_draw, medal_award_text};
 use super::pointer::Target;
@@ -246,6 +249,10 @@ pub fn hd_results_draw_list(
         .map(|(index, _)| index)
         .collect();
     let race = RaceGrid::of(model, screen);
+    let speed_lap = model
+        .speed_lap
+        .as_deref()
+        .and_then(|laps| SpeedLapGrid::of(laps, screen));
     let detonator = model
         .detonator
         .as_ref()
@@ -259,6 +266,22 @@ pub fn hd_results_draw_list(
         }
         if let Some(grid) = &detonator {
             out.extend(grid.fill(fill));
+            continue;
+        }
+        // `0x0022c068`'s mode-10 branch hides the two bars the lap rows run into.
+        if speed_lap.is_some()
+            && matches!(fill.name.as_deref(), Some("GridTopBar" | "GridBottomBlock"))
+        {
+            continue;
+        }
+        if fill.name.as_deref() == Some("GridHighlight")
+            && let Some(grid) = &speed_lap
+        {
+            if let Some(y) = grid.highlight_y() {
+                let mut moved = fill.clone();
+                moved.y = y;
+                out.push(fill_draw(&moved));
+            }
             continue;
         }
         if let Some(race) = &race {
@@ -328,6 +351,42 @@ pub fn hd_results_draw_list(
                 let mut positioned = text.clone();
                 (positioned.x, positioned.y) = (x, y);
                 out.push(hd_text_draw(&positioned, &content, layout));
+            }
+            continue;
+        }
+        if let Some(grid) = &speed_lap
+            && let Some((col, row)) = grid_slot(name)
+        {
+            if let Some((content, x, y)) = grid.cell(col, row) {
+                let mut positioned = text.clone();
+                (positioned.x, positioned.y) = (x, y);
+                if grid.best_row() == Some(row) {
+                    positioned.color = 0xffff_ffff;
+                }
+                out.push(hd_text_draw(&positioned, &content, layout));
+            }
+            continue;
+        }
+        if let Some(grid) = &speed_lap
+            && name.starts_with("GridHead")
+        {
+            if let Some(&(_, x, width, caption)) =
+                speed_lap::HEADS.iter().find(|(head, ..)| *head == name)
+                && let Some(block) = find_block(screen, name)
+            {
+                let mut moved = block.clone();
+                moved.x = grid.origin.0 + x;
+                moved.width = width;
+                let content = SpeedLapGrid::head_text(strings, caption);
+                block_draw(
+                    &moved,
+                    Some((text, content.as_str())),
+                    None,
+                    0.0,
+                    frame,
+                    layout,
+                    &mut out,
+                );
             }
             continue;
         }

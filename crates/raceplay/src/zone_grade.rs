@@ -168,6 +168,10 @@ impl Wavefront {
     }
 }
 
+/// The up bias the glow shader carries, HD's: [`mesh_render::Zone::surface_light_cut`]'s `.z`
+/// is a title's distance from it.
+const HD_GLOW_UP_BIAS: f32 = 0.5;
+
 /// A title's stage table, plus which stage of it is showing.
 #[derive(Debug, Clone)]
 pub struct ZoneGrade {
@@ -237,6 +241,8 @@ pub struct ZoneGrade {
     glow_window_near: f32,
     /// The visualiser strip is sRGB-decoded on fetch. See [`Self::with_glow_vis_srgb`].
     glow_vis_srgb: bool,
+    /// The glow's up bias. See [`Self::with_glow_up_bias`].
+    glow_up_bias: f32,
     /// Whether a track chunk takes the stage's Track fog ([`oag_title::ZoneFrame::track_fog`]).
     track_fog: bool,
 }
@@ -273,6 +279,7 @@ impl ZoneGrade {
             surface_scales: [1.0; 2],
             glow_window_near: 0.0,
             glow_vis_srgb: false,
+            glow_up_bias: HD_GLOW_UP_BIAS,
             track_fog: false,
             hull_probe_tint_scale: None,
         })
@@ -368,6 +375,15 @@ impl ZoneGrade {
     #[must_use]
     pub fn with_glow_vis_srgb(mut self, on: bool) -> Self {
         self.glow_vis_srgb = on;
+        self
+    }
+
+    /// What the glow's up factor takes off the normal's height
+    /// ([`oag_title::ZoneFrame::glow_up_bias`]); a title with no Zone frame keeps
+    /// [`HD_GLOW_UP_BIAS`].
+    #[must_use]
+    pub fn with_glow_up_bias(mut self, bias: f32) -> Self {
+        self.glow_up_bias = bias;
         self
     }
 
@@ -1189,7 +1205,7 @@ impl ZoneGrade {
             surface_light_cut: [
                 1.0 - self.surface_scales[0],
                 1.0 - self.surface_scales[1],
-                0.0,
+                HD_GLOW_UP_BIAS - self.glow_up_bias,
                 0.0,
             ],
             ..off

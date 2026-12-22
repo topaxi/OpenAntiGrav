@@ -111,6 +111,10 @@ pub(super) fn resolve_craft_backing<'a>(
 /// folded in, narrowed to the companion class); `variants_of` resolves its title the same way;
 /// `tracks_of` on CUSTOM is the scan's files, each checked against its host disc and the
 /// companion craft title.
+///
+/// While the disc a list comes from is being read, the list is empty rather than the one the
+/// row holds: that one belongs to the title picked before, and a launch would not race what it
+/// shows. An empty row keeps its saved pick (`title_lists::settle_queries`).
 fn query_lists(
     titles: &[crate::launcher::Candidate],
     custom: &crate::custom_tracks::Scan,
@@ -129,7 +133,11 @@ fn query_lists(
             Some(custom_track_choices(titles, custom, strings, craft))
         }
         menu::Query::TeamsOf => {
-            let title = resolve_craft_backing(titles, args.title)?.playable()?;
+            let candidate = resolve_craft_backing(titles, args.title)?;
+            let title = candidate.playable()?;
+            if modes.data.catalogue(&candidate.source).is_none() {
+                return Some(Vec::new());
+            }
             let catalogue =
                 craft_catalogue(titles, modes.data, args.title, args.companion.unwrap_or(""))?;
             title_lists::query_choices(query, &catalogue, title, None)
@@ -144,6 +152,9 @@ fn query_lists(
                     teams: Vec::new(),
                     multiplayer_teams: Vec::new(),
                 },
+                None if modes.data.catalogue(&candidate.source).is_none() => {
+                    return Some(Vec::new());
+                }
                 None => craft_catalogue(titles, modes.data, args.title, "")?,
             };
             title_lists::query_choices(query, &catalogue, title, args.companion)
@@ -153,14 +164,15 @@ fn query_lists(
                 .iter()
                 .find(|candidate| candidate.title() == args.title)?;
             let title = candidate.playable()?;
-            match modes.data.catalogue(&candidate.source)? {
-                Ok(catalogue) => {
+            match modes.data.catalogue(&candidate.source) {
+                Some(Ok(catalogue)) => {
                     title_lists::query_choices(query, catalogue, title, args.companion)
                 }
-                Err(e) => {
+                Some(Err(e)) => {
                     warn!("{}: {e}", candidate.source);
                     None
                 }
+                None => (query == menu::Query::TracksOf).then(Vec::new),
             }
         }
     }

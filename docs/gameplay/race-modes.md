@@ -137,8 +137,24 @@ end of the class's own last lap.
 
 ## Speed lap
 
-Chasing one fast lap; it never ends on its own and escape leaves.
-`Mode::laps_target` returns `None`.
+Chasing one fast lap; it never ends on its own here. `Mode::laps_target` returns `None`. 2048 and
+HD/Fury end it from the pause menu's END SESSION; on Pulse and Pure the pause menu's way out leaves the
+race.
+
+**HD/Fury**
+([speed-lap-end.md](../ghidra/functions/ps3-hdfury-eu/speed-lap-end.md), static, 2026-12-22): END
+SESSION takes `Race::ask_end_session`, so the best lap is recorded, the cell graded, the loyalty paid and
+the end pages open with the lap table, empty when no lap was completed (`speed_lap_hd_ground_truth`).
+The original is also **read to end a run by itself**, on the race's lap total (75, every campaign cell
+authors 7) and on a first gold lap (80). Neither is wired and neither is checked live.
+
+**2048 ends it from the pause menu**
+([speed-lap-end.md](../ghidra/functions/vita-2048-eu-v104/speed-lap-end.md), static, 80). END SESSION,
+confirmed, ends the run on its next tick (`Race::ask_end_session`): the standing takes the finish, so no
+later lap counts while the driver flies on; the announcer says race complete; the best lap is recorded; the
+end pages open with it, or with `ER_NO_TIME` when none was completed. No medal is graded (none of the 40
+events authors a pass or elite objective), no finishing place is paid, and no session length is filed as a
+race time (`speed_lap_2048_ground_truth`). A network race cannot be ended this way and is left.
 
 **The census's `7` is real outside the campaign too, and it still does not end
 the race - both halves checked live, 2026-09-09, rather than assumed. Confidence

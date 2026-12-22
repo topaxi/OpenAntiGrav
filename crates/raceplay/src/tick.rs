@@ -52,11 +52,19 @@ impl Race {
         let evaluations = self.tick_body(inputs);
         #[cfg(feature = "view")]
         self.post_air_brake_cue(inputs);
+        // Before the race-over line, so an asked-for end is announced like a crossing's.
+        #[cfg(feature = "view")]
+        if std::mem::take(&mut self.view.end_session_asked) {
+            self.core.end_session();
+        }
         #[cfg(feature = "view")]
         if self.draws() {
             self.view.raise_race_over(&mut self.core, was_finished);
         }
         self.core.observe_xp();
+        let slot = self.core.player_slot();
+        let race = self.core.sim.world.race[slot];
+        self.core.outcome.run_stats.observe_lap(&race);
         #[cfg(feature = "view")]
         crate::stage::stage!(self).note_cues(&self.core, queued);
         evaluations

@@ -94,6 +94,8 @@ pub enum Surface {
         colour: [f32; 3],
         scroll_rate: f32,
         state_scale: f32,
+        /// The alpha a program that writes a constant leaves; `None` keeps the picture's.
+        alpha: Option<f32>,
     },
     /// `cf_vex_billboard`: the first texture times `k * (glow.a + light * glow.rgb)`.
     Billboard { k: f32, v_scale: f32, u_scale: f32 },
@@ -227,8 +229,12 @@ pub enum Surface {
         rate: f32,
         strength: f32,
     },
-    /// `cf_laserrail_cap` (`mesh::rcs::cap_scroll`).
-    CapScroll { rate: f32 },
+    /// `cf_laserrail_cap` (`mesh::rcs::cap_scroll`) and 2048's second-pair clocks: a picture on
+    /// the third binding moving `rate` per second on the second coordinate set.
+    CapScroll { rate: [f32; 2], weight: GlowWeight },
+    /// 2048's `mr_waterfall` (`mesh::rcs::psp2::fragment_clock`): the rates a second of the
+    /// `Emissive` and `Alpha_decal` pictures.
+    Waterfall { emissive: [f32; 2], alpha: [f32; 2] },
     /// The PSP hull's alpha-weighted extra pass (`mesh::shine_pass`).
     ShineMask,
     /// One of the weapon effects whose look is chosen by role bits of the slot word and not by
@@ -267,7 +273,12 @@ pub enum Surface {
     /// 2048's `fc16_phong_Alpha_normal_SpecPow`: the specular lobe's power.
     VitaPhongSpecPow { exponent: f32 },
     /// 2048's `2048_Ship_Paint_Shiny_FINAL` (or its matte sibling): the ship paint's specular power.
-    VitaShipPaint { shiny: bool, exponent: f32 },
+    /// `rim` is the material's `fresnelBase`, 0 where its program has no rim term.
+    VitaShipPaint {
+        shiny: bool,
+        exponent: f32,
+        rim: f32,
+    },
     /// 2048's `fc01_emissive_Alpha_EmisTint`: the picture times `emisiveTint`.
     VitaTintedEmissive { tint: [f32; 3] },
     /// The vertex-blended family of 2048 and Omega (`mesh::rcs::psp2::vertex_blend`).
@@ -354,6 +365,19 @@ pub enum AddKind {
     ReflectMap,
     /// The video screen times its cell overlay.
     ScreenCell,
+    /// The same product with the overlay moving in `u`, `scroll` a second.
+    GradientCell,
+}
+
+/// What weighs a [`Surface::CapScroll`] picture before it is added.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GlowWeight {
+    /// The base picture's alpha.
+    DiffuseAlpha,
+    /// The base picture's alpha times the moving picture's.
+    BothAlphas,
+    /// The vertex's `VertexColour1`, packed into the lightmap coordinate.
+    VertexColour,
 }
 
 /// The weapon effects whose shell is picked by role bits and not by a program row: the rim

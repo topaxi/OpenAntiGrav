@@ -12,8 +12,8 @@ use oag_rcs::rcsmodel::psp2;
 /// the chunk's render-block record (`oag_rcs::rcsmodel::Mesh::is_track`), which a
 /// Zone race reads to publish the `Track` colour group and `zoneModeTrack<n>`
 /// instead of the `Scene` ones. 2048 and Omega set that bit from a narrower name,
-/// `is_flagged_road`'s; where an HD-lineage circuit borrows HD's Zone recolour ours
-/// still takes this wider one (`docs/rendering/hd-zone-recolour.md`, "On 2048's container").
+/// `is_flagged_road`'s; an Omega circuit that borrows HD's Zone recolour still takes this
+/// wider one (`docs/rendering/hd-zone-recolour.md`, "On 2048's container").
 #[must_use]
 pub fn is_track_shape(name: &str) -> bool {
     name.to_ascii_lowercase().contains("track")
@@ -25,12 +25,14 @@ pub(super) fn is_flagged_road(name: &str) -> bool {
     name.to_ascii_lowercase().contains("wohdtrack")
 }
 
-/// Which shapes take the road's role (`slots::ZONE_TRACK`). On a `trackZone` model, the one
-/// that carries `fc01_dummy`, the original's own test: `Environment_Load` (`0x8102f5d8`) sets
-/// bit `0x1` of a mesh instance whose name contains `wohdtrack` in any case, and its track pass
-/// draws those with `ZoneTrack2048` (`docs/rendering/2048-zone-growing.md`, confidence 90).
-pub(super) fn is_road(name: &str, zone_model: bool) -> bool {
-    if zone_model {
+/// Which shapes take the road's role (`slots::ZONE_TRACK`). `by_flag` is the original's own
+/// test: `Environment_Load` (`0x8102f5d8`) sets bit `0x1` of a mesh instance whose name contains
+/// `wohdtrack` in any case, and the technique pick draws those with `ZoneTrack2048` on a
+/// `trackZone` model (`docs/rendering/2048-zone-growing.md`) and with `ZoneDirectionalTrack` on
+/// an HD-lineage circuit (`docs/ghidra/functions/vita-2048-eu-v104/zone-surface-light.md`).
+/// The caps of Vineta K's walls are `TRACK_<n>Shape<n>`, without the prefix, and are scenery.
+pub(super) fn is_road(name: &str, by_flag: bool) -> bool {
+    if by_flag {
         is_flagged_road(name)
     } else {
         is_track_shape(name)
@@ -96,7 +98,9 @@ mod tests {
         ] {
             assert!(!is_road(scenery, true), "{scenery}");
         }
-        // Outside a Zone model the HD-lineage name rule stands.
+        // The wider rule takes the cap of a wall for road; the flag does not.
+        assert!(!is_road("TRACK_12Shape1", true));
+        // An Omega race model keeps the wider name rule.
         assert!(is_road("trackpart:LandShape", false));
     }
 }

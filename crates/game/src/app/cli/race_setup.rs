@@ -93,12 +93,13 @@ pub(crate) struct RaceSetupArgs {
     pub(crate) livery: Option<String>,
 
     /// What a split-screen race's second and later people fly, one per flag in
-    /// seat order: `TEAM` or `TEAM:SKIN` (a `PI_ModelSkin` name). The headless
+    /// seat order: `TEAM` or `TEAM:SKIN` (a `PI_ModelSkin` name), and on Wipeout HD/Fury
+    /// and Omega `TEAM@LIVERY` (`Feisar@livery2`, what `--livery` takes). The headless
     /// counterpart of picking on each seat's own Ship Select; with `--players N`,
     /// `--seat-team B --seat-team C` puts the player on `--team`, slot 1 on `B`
     /// and slot 2 on `C`. A team the source does not offer is the same case
     /// `--team` has: the load reports it. Chosen, not measured.
-    #[arg(long = "seat-team", value_name = "TEAM[:SKIN]")]
+    #[arg(long = "seat-team", value_name = "TEAM[@LIVERY][:SKIN]")]
     pub(crate) seat_team: Vec<String>,
 
     /// A directory holding downloadable content: a pack's `.edat` files, or the
@@ -134,4 +135,40 @@ pub(crate) struct RaceSetupArgs {
     /// A Wipeout 2048 campaign event by name - see `oag_raceplay::load_event`.
     #[arg(long, value_name = "NAME")]
     pub(crate) event: Option<String>,
+}
+
+impl RaceSetupArgs {
+    /// [`Self::seat_team`] as the picks a race build takes.
+    pub(crate) fn seat_picks(&self) -> Vec<oag_raceplay::SeatPick> {
+        self.seat_team.iter().map(|spec| seat_pick(spec)).collect()
+    }
+}
+
+/// One `--seat-team` value.
+fn seat_pick(spec: &str) -> oag_raceplay::SeatPick {
+    let (team, skin) = spec.split_once(':').unwrap_or((spec, ""));
+    let (team, livery) = oag_title::race::split_livery(team);
+    oag_raceplay::SeatPick {
+        team: team.to_string(),
+        hull_variant: None,
+        skin: Some(skin.to_string()).filter(|skin| !skin.is_empty()),
+        livery: livery.map(str::to_string),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_seat_team_value_names_its_livery_and_skin() {
+        let pick = seat_pick("Feisar_c1@livery4");
+        assert_eq!(pick.team, "Feisar_c1");
+        assert_eq!(pick.livery.as_deref(), Some("livery4"));
+        assert_eq!(pick.skin, None);
+        let pick = seat_pick("Qirex:Alternative");
+        assert_eq!(pick.team, "Qirex");
+        assert_eq!(pick.skin.as_deref(), Some("Alternative"));
+        assert_eq!(pick.livery, None);
+    }
 }

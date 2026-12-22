@@ -144,14 +144,22 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
 };
 
 /// A Zone race's frame, **inherited from Wipeout HD** ([`oag_hd::race::ZONE_FRAME`]) but for the
-/// Zone surface's light, which is 2048's own: its HD-lineage Zone programs multiply by half the
-/// stage's ambient and have no sun
-/// (`docs/ghidra/functions/vita-2048-eu-v104/zone-surface-light.md`). 2048's Detonator is
+/// Zone surface's light and its visualiser glow, which are 2048's own: its HD-lineage Zone
+/// programs multiply by half the stage's ambient and have no sun
+/// (`docs/ghidra/functions/vita-2048-eu-v104/zone-surface-light.md`), scale the glow by
+/// `max(N.y, 0)` and read a strip nothing gamma-decodes
+/// (`docs/ghidra/functions/vita-2048-eu-v104/zone-glow-bake.md`). Its hull keeps the probes' own
+/// gain, which nothing writes, and takes neither sun nor reflection
+/// (`docs/ghidra/functions/vita-2048-eu-v104/zone-hull.md`). 2048's Detonator is
 /// unmeasured, so its arm is off (`docs/rendering/2048-zone-frame.md`).
 pub const ZONE_FRAME: &oag_title::ZoneFrame = &oag_title::ZoneFrame {
     surface_ambient_scale: 0.5,
     surface_sun_scale: 0.0,
+    glow_vis_srgb: false,
+    glow_up_bias: 0.0,
     detonator_arm: false,
+    hull_probe_tint_scale: None,
+    hull_maps_drawn: false,
     ..*oag_hd::race::ZONE_FRAME
 };
 

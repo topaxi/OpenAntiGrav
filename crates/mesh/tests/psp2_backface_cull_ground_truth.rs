@@ -43,6 +43,7 @@ fn vineta_ks_materials_carry_the_cull_bit_and_honour_cull_culls_their_draws() {
         archive.read_path(p).ok()
     })
     .expect("builds");
+    the_track_bit_is_the_loaders_flag_and_not_every_name_with_track_in_it(&blob, &model);
     assert_eq!(model.material_state.len(), model.textures.len());
     let with_bit = model
         .material_state
@@ -68,4 +69,36 @@ fn vineta_ks_materials_carry_the_cull_bit_and_honour_cull_culls_their_draws() {
         all().filter(|d| d.chunk == Some(47)).all(|d| d.culled),
         "chunk 47 (HD's 1556 counterpart) culls"
     );
+}
+
+/// The Track group of a Zone race goes to the shapes the original's loader flags, named
+/// `wohdtrack`: the road, not the caps of the walls (`TRACK_<n>Shape`) nor the animated scenery
+/// under `trackpart_animations:`
+/// (`docs/ghidra/functions/vita-2048-eu-v104/zone-surface-light.md`, "Which chunk takes which").
+fn the_track_bit_is_the_loaders_flag_and_not_every_name_with_track_in_it(
+    blob: &[u8],
+    model: &oag_mesh::mesh::Model,
+) {
+    let decoded = oag_rcs::rcsmodel::psp2::parse(blob).expect("parses");
+    let (mut road, mut caps) = (0, 0);
+    for draw in model
+        .draws
+        .iter()
+        .chain(&model.alpha_tested_draws)
+        .chain(&model.transparent_draws)
+    {
+        let Some(shape) = draw
+            .chunk
+            .and_then(|c| decoded.scene.meshes.get(c as usize))
+        else {
+            continue;
+        };
+        let name = shape.name.to_ascii_lowercase();
+        let first = model.indices[draw.range.start as usize] as usize;
+        let on_track = model.vertices[first].slots & oag_mesh::mesh::slots::ZONE_TRACK != 0;
+        assert_eq!(on_track, name.contains("wohdtrack"), "{}", shape.name);
+        road += usize::from(on_track);
+        caps += usize::from(!on_track && name.contains("track"));
+    }
+    assert!(road > 0 && caps > 0, "{road} road draws, {caps} caps");
 }
