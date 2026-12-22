@@ -201,14 +201,14 @@ cue silenced and kept.
 
 | Title | Service routine | Ranges | State |
 | --- | --- | --- | --- |
-| Pulse PSP | `0x089394dc`, [positional-audio.md](../psp-pulse-usa/positional-audio.md) | per call site, unread here | checked, applies, not wired |
-| Pulse PS2 | `0x001fa868` (constructor `0x001fa4a0`, default outer 200; frame `0x001fb850`) | unread | checked, applies, not wired |
-| Pure | `0x08832014` (USA), called by `0x08830424` | unread | checked, applies, not wired |
+| Pulse PSP | `0x089394dc`, [positional-audio.md](../psp-pulse-usa/positional-audio.md) | one radius per call site, [emitter-range.md](../psp-pulse-usa/emitter-range.md) | **ported** |
+| Pulse PS2 | `0x001fa868` (constructor `0x001fa4a0`, default outer 200; frame `0x001fb850`) | unread; the port gives it the PSP's | **ported**, ranges inherited |
+| Pure | `0x08832014` (USA), called by `0x08830424` | one radius per call site, [emitter-range.md](../psp-pure-usa/emitter-range.md) | **ported** |
 | HD / Fury | `0x002fcd70` | its own `<EmitterRadii>`, filed under a short name list, and two gammas: [../ps3-hdfury-eu/emitter-range.md](../ps3-hdfury-eu/emitter-range.md) | **ported** |
 | Omega | unread: its sound goes through Wwise and the update was not traced | the same file and the same values as 2048 (`RocketFire`, `RocketHit`, `ShipEngine`, `ShipExplode*`, `Generic*`, gamma 1.0), read by `0x01738090` | data: checked, applies, not wired; update routine: not checkable here, its program was not open in Ghidra |
 
 Confidence 85 for the four routines (decompiled, same field order and same branches). HD/Fury is ported since;
-Pulse, Pure and Omega are not, and a race of theirs with Rockets and one with Missiles is unchanged.
+Pulse and Pure are ported; Omega is not.
 
 ## What would raise this
 
