@@ -139,6 +139,10 @@ impl Session {
             stage
                 .menu
                 .supply(oag_ui::menu::ValueSource::TournamentRaces, &races);
+            stage.menu.seed(
+                "race.tournament_races",
+                &oag_ui::menu::Value::Text(self.settings.race.tournament_races.clone()),
+            );
         }
     }
 

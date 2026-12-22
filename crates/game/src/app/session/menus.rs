@@ -1313,6 +1313,8 @@ impl Session {
         self.supply_ai_rows(&mut model);
         model.supply(menu::ValueSource::Languages, &shell.languages);
         model.supply(menu::ValueSource::RaceModes, &shell.modes);
+        // Only a network page offers Tournament; `resupply_race_modes` fills its row there.
+        model.supply(menu::ValueSource::TournamentRaces, &[]);
         let (mode, rules) = (self.race_mode(), self.rules_picked());
         model.supply(
             menu::ValueSource::KillTargets,
