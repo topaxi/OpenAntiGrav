@@ -197,7 +197,9 @@ pub struct FuryBackdrop {
     page_pipeline: wgpu::RenderPipeline,
     point_uniforms: wgpu::Buffer,
     post_uniforms: wgpu::Buffer,
-    point_bind_group: wgpu::BindGroup,
+    /// The points' bindings: at the page's own shape, and for a page drawn with half its
+    /// columns or rows, whose dots pick the mip the whole page's would by an anisotropic tap.
+    point_bind_groups: [wgpu::BindGroup; 2],
     post_layout: wgpu::BindGroupLayout,
     post_sampler: wgpu::Sampler,
     trail_sampler: wgpu::Sampler,
@@ -285,15 +287,6 @@ impl FuryBackdrop {
         });
 
         let sprite_view = upload_sprite(device, queue);
-        let sprite_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("fury sprite"),
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            mipmap_filter: wgpu::MipmapFilterMode::Linear,
-            address_mode_u: wgpu::AddressMode::ClampToEdge,
-            address_mode_v: wgpu::AddressMode::ClampToEdge,
-            ..Default::default()
-        });
         let point_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("fury points"),
             entries: &[
@@ -302,23 +295,35 @@ impl FuryBackdrop {
                 sampler_entry(2, wgpu::SamplerBindingType::Filtering),
             ],
         });
-        let point_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("fury points"),
-            layout: &point_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: point_uniforms.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(&sprite_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::Sampler(&sprite_sampler),
-                },
-            ],
+        let point_bind_groups = [1, 2].map(|anisotropy_clamp| {
+            let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+                label: Some("fury sprite"),
+                mag_filter: wgpu::FilterMode::Linear,
+                min_filter: wgpu::FilterMode::Linear,
+                mipmap_filter: wgpu::MipmapFilterMode::Linear,
+                address_mode_u: wgpu::AddressMode::ClampToEdge,
+                address_mode_v: wgpu::AddressMode::ClampToEdge,
+                anisotropy_clamp,
+                ..Default::default()
+            });
+            device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("fury points"),
+                layout: &point_layout,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: point_uniforms.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::TextureView(&sprite_view),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: wgpu::BindingResource::Sampler(&sampler),
+                    },
+                ],
+            })
         });
         let post_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("fury post"),
@@ -522,7 +527,7 @@ impl FuryBackdrop {
             page_pipeline,
             point_uniforms,
             post_uniforms,
-            point_bind_group,
+            point_bind_groups,
             post_layout,
             post_sampler,
             trail_sampler,
@@ -663,7 +668,8 @@ impl FuryBackdrop {
         {
             let mut pass = full_pass(encoder, "fury points", &targets.field.write, true);
             pass.set_pipeline(&self.point_pipeline);
-            pass.set_bind_group(0, &self.point_bind_group, &[]);
+            let squeezed = usize::from(oag_gpu::fit::share() != (1.0, 1.0));
+            pass.set_bind_group(0, &self.point_bind_groups[squeezed], &[]);
             pass.set_vertex_buffer(0, cloud.instances.slice(..));
             pass.draw(0..6, 0..cloud.count);
         }
