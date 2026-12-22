@@ -124,8 +124,9 @@ units from the bar's middle. Confidence **88**, static, and the frames below agr
   for the last frame.
 - `Image_SetVertexColours` writes `+0x94` to these four sprites every frame (`0x0004d680`).
 - **The BOOST and ABSORB labels are written by `ZoneBattleHud_StepBar` alone**, so they hold their
-  old figures while a spend plays, and `ABSORB` is `100 frac` from the threshold up, else 0. Not
-  wired here: ours prints the live rules' figures.
+  old figures while a spend plays and are rewritten on the first frame at rest. Below the threshold
+  both read 0 (`0x0004a954`); from it up BOOST is `frac^2 * MaxZoneIncrease` and ABSORB
+  `100 frac`. `Effects::labels` holds them.
 
 ## What this engine runs
 
@@ -176,6 +177,10 @@ so nothing of the pattern showed. The additive blend was right.
 - **The strip on Omega: ported.** Its `Duel_HUD.xml` authors the four `AttackBar*` sprites and they
   draw by the same law (`an_omega_zone_battle_loads_its_own_files`). Whether Omega's executable
   steps them with these constants is unread.
+- **The labels on Omega and 2048: ported.** Both layouts author the two labels and hold them the
+  same way (`an_omega_zone_battle_loads_its_own_files`,
+  `a_2048_zone_battle_loads_the_fury_packs_files`). 2048 draws no strip, and its hold releases when
+  the unseen spend has run out. Neither executable's label writer is read.
 - **The strip on 2048: checked, differs.** `ZoneBattle_HUD_HD.xml` authors none, so nothing is drawn
   (`a_2048_zone_battle_loads_the_fury_packs_files`).
 - **The material on Omega: checked, differs.** Its `Duel_HUD.xml` authors the seven widgets, but none of the
