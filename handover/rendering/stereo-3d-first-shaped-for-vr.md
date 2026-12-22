@@ -160,6 +160,9 @@ player-set size in inches.
      overwrites depth and velocity. Half a day.
    - **Dynamic resolution holds its scale** in stereo (the frame is not timed,
      as for a split); timing both eyes is open.
+   - **The Fury backdrop's right-eye trail is not cleared when 3D goes off** (read, not
+     seen): on again, it starts from old frames for a moment. Reseed it from the left's
+     (`render/backdrop/stereo.rs`, `right_eye_history_is_stale`).
    - **Player tags and score popups stay flat** (the original's world-to-screen
      reads A); **the ship-select picker's craft is flat**; **the HD-style scene
      backdrop** is not drawn on HD at all (`menu_scene` false), so the reference
