@@ -21,7 +21,7 @@ fn the_eliminator_table_reads_kills_and_deaths_off_every_ship() {
         "Feisar".to_string(),
         "Qirex".to_string(),
     ];
-    let table = elimination_results(&ships, Some(&teams));
+    let table = elimination_results(&ships, Some(&teams), 0);
     let rows: Vec<_> = table
         .rows()
         .iter()
@@ -41,7 +41,7 @@ fn the_eliminator_table_reads_kills_and_deaths_off_every_ship() {
 /// A launch that named no team draws no team cells - the roster is not guessed.
 #[test]
 fn a_launch_with_no_team_leaves_the_team_cells_absent() {
-    let table = elimination_results(&[ship(0, 0), ship(1, 0)], None);
+    let table = elimination_results(&[ship(0, 0), ship(1, 0)], None, 0);
     assert!(table.rows().iter().all(|row| row.team_name.is_none()));
     assert_eq!(table.place(), Some(2));
 }
@@ -203,7 +203,8 @@ fn a_two_leg_tournament_scores_every_slot_and_carries_the_totals() {
 
     let first = leg_board([1, 2, 3]);
     progress.record_leg(&first);
-    let page = tournament_results(Some(&first), &progress, Some(&teams), false).expect("a board");
+    let page =
+        tournament_results(Some(&first), &progress, Some(&teams), false, 0).expect("a board");
     assert_eq!(
         points(&page.leg),
         [8, 6, 5, 4],
@@ -215,7 +216,8 @@ fn a_two_leg_tournament_scores_every_slot_and_carries_the_totals() {
     // Leg 2: slot 3 has overtaken, the person wins again.
     let second = leg_board([3, 1, 2]);
     progress.record_leg(&second);
-    let page = tournament_results(Some(&second), &progress, Some(&teams), true).expect("a board");
+    let page =
+        tournament_results(Some(&second), &progress, Some(&teams), true, 0).expect("a board");
     assert_eq!(points(&page.leg), [8, 6, 5, 4]);
     assert_eq!(
         points(&page.standings),

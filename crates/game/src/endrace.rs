@@ -17,6 +17,7 @@ use oag_ui_screens::picker::FaceScales;
 
 use oag_hud::sprite::Sheet;
 
+pub mod own;
 pub mod pure;
 pub mod touch;
 

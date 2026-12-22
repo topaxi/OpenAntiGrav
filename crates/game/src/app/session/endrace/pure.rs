@@ -7,6 +7,7 @@ use log::warn;
 use crate::app::race_stage::endrace_pure::{PureRuntime, Rebuild};
 use crate::app::race_stage::endrace_touch::EndRace;
 use crate::app::stage::Stage;
+use crate::endrace::own::OwnRun;
 use crate::endrace::pure::{Facts, model};
 use oag_gameplay::input::Button;
 use oag_ui_screens::endrace::pure::{Choice, Press};
@@ -42,15 +43,10 @@ impl Session {
             return;
         }
         let board = stage.race.core.results().cloned();
-        let standing = &stage.race.core.sim.world.ships[0].standing;
-        let laps: Vec<u32> = standing.lap_splits.iter().flatten().copied().collect();
-        let world = &stage.race.core.sim.world;
-        let zone = (world.primary_race().mode == oag_race::Mode::Zone).then(|| {
-            crate::app::race_stage::endrace::zone_results(
-                world.primary_race(),
-                stage.race.core.run_stats(),
-            )
-        });
+        let own = OwnRun::of(&stage.race);
+        let laps: Vec<u32> = own.standing.lap_splits.iter().flatten().copied().collect();
+        let zone = (stage.race.core.sim.world.mode() == oag_race::Mode::Zone)
+            .then(|| crate::app::race_stage::endrace::zone_results(&own.state, own.stats));
         let roster = stage.race.core.slot_teams().to_vec();
         let observation = stage.observation();
         let teams = shell.team_details.clone();
