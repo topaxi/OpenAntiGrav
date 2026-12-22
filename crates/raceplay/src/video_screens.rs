@@ -265,7 +265,13 @@ impl Screens {
     /// Screens playing `video`, one cell of a 3 by 4 atlas for each of the track's `slots`.
     #[cfg(test)]
     pub(super) fn playing(video: Box<dyn ScreenVideo>, slots: std::ops::Range<usize>) -> Self {
-        let atlas = *oag_2048::TITLE.video_screens.expect("2048 plays a movie");
+        let atlas = VideoScreens {
+            movie: "movie",
+            zone_movie: "movie",
+            columns: 3,
+            rows: 4,
+            zone_circuit_dirs: &[],
+        };
         Self {
             atlas,
             slots: slots.map(|slot| (slot, (0, slot as u32))).collect(),
