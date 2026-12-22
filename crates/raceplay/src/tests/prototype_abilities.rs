@@ -253,3 +253,34 @@ fn the_counted_pads_move_the_engine_in_the_step() {
     assert_eq!(middle, stock);
     assert!(empty < stock && full > stock, "{empty} {stock} {full}");
 }
+
+/// The count is part of the `World`: a race restored from a copy of it flies on with the same
+/// pads, and hashes as the one it was copied from.
+#[test]
+fn a_restored_race_keeps_its_counted_pads() {
+    let metered = || {
+        let mut race = race_with_pads(Mode::SingleRace, enveloping_pad());
+        race.core.sim.world.ships[0].armament.pad_meter = Some(10);
+        race
+    };
+    let hash = |race: &Race| oag_gameplay::hash_world(&race.core.sim.world);
+    let count = |race: &Race| race.core.sim.world.ships[0].pad_meter.count;
+    let mut race = metered();
+    race.tick(&PlayerInputs::none());
+    assert_eq!(count(&race), 1);
+    let saved = race.core.sim.world.clone();
+
+    let mut restored = metered();
+    assert_ne!(hash(&restored), hash(&race));
+    restored.core.sim.world = saved;
+    assert_eq!(count(&restored), 1);
+    assert_eq!(hash(&restored), hash(&race));
+
+    let mut emptied = race.core.sim.world.clone();
+    emptied.ships[0].pad_meter = Default::default();
+    assert_ne!(
+        oag_gameplay::hash_world(&emptied),
+        hash(&race),
+        "the count is hashed"
+    );
+}

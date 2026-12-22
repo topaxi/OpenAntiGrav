@@ -164,6 +164,10 @@ AI planner still plans on the file's own amount. On 2048's Feisar prototype, Ven
 grid on Altima, 2 s after GO: 45 units/s at no pads, 104 at 5, 138 at 10 (2026-12-22). The autopilot on Queens Mall crosses the first lap line after 4782 ticks,
 slow until it has collected pads.
 
+No other craft has a meter: of every handling file read (2048 native and guest, Omega both rosters, HD,
+Pulse PSP and PS2, Pure's base eight), only `Feisar2048\4` authors `<SpeedPad>`, on 2048 and Omega.
+Pure's DLC teams and Pulse PSP's packs were not read (2026-12-22).
+
 The cue per counted pad is on [pad-sounds.md](pad-sounds.md), "The prototype's pad".
 
 Ours: `RaceSim::tick_regeneration`, clamped by `oag_physics::damage::add`, only with Damage on,
