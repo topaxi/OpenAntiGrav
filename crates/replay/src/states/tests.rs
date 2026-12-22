@@ -55,7 +55,10 @@ fn a_lying_table_is_refused() {
     // One record a byte over the cap, with a table that is otherwise true.
     let mut long = vec![1, 0, 0x81, 0x80, 0x04];
     long.resize(long.len() + MOST_RECORD + 1, 0);
-    assert!(StateTrack::decode(&deflated(&long)).is_err(), "over the cap");
+    assert!(
+        StateTrack::decode(&deflated(&long)).is_err(),
+        "over the cap"
+    );
     assert!(
         StateTrack::decode(&[0xff; 32]).is_err(),
         "no deflate stream"
