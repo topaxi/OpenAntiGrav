@@ -60,8 +60,8 @@ Nothing is copied out of an image, cached to disk or shipped, except by the one 
 | --- | --- | --- | --- | --- |
 | pad | d-pad | cross, start | square | the footer hint |
 | keyboard | arrows | Enter, X | C | Escape |
-| mouse | hover; wheel steps | click the card | click the footer's NEXT IMAGE (classic look: also the disc) | click ESCAPE QUIT |
-| touch | | tap the card | tap the footer's NEXT IMAGE (classic look: also the disc) | tap ESCAPE QUIT |
+| mouse | hover; wheel steps | click the open card (classic look: any card) | click the footer's NEXT IMAGE (classic look: also the disc) | click ESCAPE QUIT |
+| touch | tap a closed card | tap the open card (classic look: any card) | tap the footer's NEXT IMAGE (classic look: also the disc) | tap ESCAPE QUIT |
 
 On Linux, where a Steam install with an account is found, **V** or **Triangle** (or a click on the hint at the top right) adds the focused title to the Steam library, or removes it when it is already there; a card in the library wears an `IN STEAM` badge. Steam must be closed ([steam.md](../tools/steam.md)).
 
