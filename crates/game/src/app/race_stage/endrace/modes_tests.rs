@@ -246,7 +246,7 @@ fn the_session_judges_the_detonator_score_before_saving_and_the_results_take_it(
         .find("judge_score(")
         .expect("the finish arm judges the score");
     let saved = save
-        .find("self.records.record(key, observation)")
+        .find(".record_run(key, observation,")
         .expect("the finish arm saves the race");
     assert!(judged < saved);
     let build = include_str!("../../session/endrace.rs");
