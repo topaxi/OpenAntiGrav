@@ -1276,10 +1276,14 @@ impl ZoneGrade {
         Some(out)
     }
 
-    /// What 2048's composite draws a Zone frame on one of its own circuits with, or `None` where
-    /// the table authors no outline.
+    /// What 2048's composite draws a Zone frame with: on a circuit the title's fallback grades,
+    /// the fallback's own program; on a native circuit, the table's outline, or `None` where the
+    /// table authors none.
     #[must_use]
     pub fn composite(&self) -> Option<oag_post::wo_composite::Zone> {
+        if let Some(composite) = self.fallback.and_then(|f| f.composite) {
+            return Some(crate::zone_composite::lineage(composite));
+        }
         crate::zone_composite::constants(
             &self.table,
             (self.wavefront.previous, self.blend.current),

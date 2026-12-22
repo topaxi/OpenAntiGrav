@@ -722,6 +722,12 @@ pub const ZONE_FALLBACK: &oag_title::ZoneFallback = &oag_title::ZoneFallback {
     own_model_under: None,
     stage_sky: true,
     detonator_shares_billboards: true,
+    composite: Some(oag_title::ZoneFallbackComposite {
+        uv_scale: [1.005, 1.005],
+        bloom_factor: 0.2,
+        bloom_gate: 0.1,
+        luminance: [0.3, 0.59, 0.11],
+    }),
 };
 
 /// The ladder that steps HD's fifteen-stage table on HD's ported circuits: HD's own

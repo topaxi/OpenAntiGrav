@@ -184,19 +184,41 @@ pub fn composite(main: [f32; 3], bloom: [f32; 3], exposure: f32, bloom_factor: f
     std::array::from_fn(|i| (e[i] * l / (1.0 + l) + bloom_factor * bloom[i]).sqrt())
 }
 
-/// What the frame feeds the chain in a Zone race on one of 2048's own circuits, where
-/// `PostFx_RenderChain` binds `wo_composite_zone_fp` in the race composite's place and the stage
-/// table authors the bloom (`docs/rendering/2048-zone-composite.md`).
+/// What a Zone frame draws in the race composite's place: one of the two programs the
+/// executable binds, with the bloom that goes with it
+/// (`docs/rendering/2048-zone-composite.md`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Zone {
-    /// `zoneEdgeColour`, the outlines: the stage's `Edge Colour`, cross-faded.
-    pub edge: [f32; 3],
+    pub program: ZoneProgram,
     /// `Bloom.Luminance Factor`, the weights the gate takes a pixel's light by.
     pub luminance: [f32; 3],
     /// The bloom's weight, over the circuit's own `Lighting.BloomFactor`.
     pub bloom_factor: f32,
     /// The gate, over the circuit's own `Lighting.BloomGate`.
     pub bloom_gate: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ZoneProgram {
+    /// `wo_composite_zone_fp`, for a circuit with its own environment tree.
+    Native {
+        /// `zoneEdgeColour`, the outlines: the stage's `Edge Colour`, cross-faded.
+        edge: [f32; 3],
+    },
+    /// `wo_composite_zone_hdfury_fp`, for a circuit ported from HD.
+    HdLineage {
+        /// `HDFuryUvScaleOffset`, the second tap's scale about the frame's centre.
+        uv_scale: [f32; 2],
+    },
+}
+
+impl Zone {
+    /// Whether the scene under this program holds the values the display shows. The HD
+    /// lineage's program takes the root itself, so its scene stays as a race's is.
+    #[must_use]
+    pub fn scene_holds_display_values(&self) -> bool {
+        matches!(self.program, ZoneProgram::Native { .. })
+    }
 }
 
 /// Subtracted from the edge strength before it is clamped: the program's half literal `0xae66`.
@@ -219,18 +241,50 @@ pub fn zone_composite(
     main: [f32; 3],
     [right, below]: [[f32; 3]; 2],
     bloom: [f32; 3],
-    zone: &Zone,
+    edge_colour: [f32; 3],
+    bloom_factor: f32,
     clip: [f32; 2],
 ) -> [f32; 3] {
     let strength: f32 = (0..3)
         .map(|i| (right[i] - main[i]).abs() + (below[i] - main[i]).abs())
         .sum();
     let c: [f32; 3] = std::array::from_fn(|i| {
-        let edge = (strength * zone.edge[i] + ZONE_EDGE_BIAS).clamp(0.0, 1.0);
-        main[i] + edge + zone.bloom_factor * bloom[i]
+        let edge = (strength * edge_colour[i] + ZONE_EDGE_BIAS).clamp(0.0, 1.0);
+        main[i] + edge + bloom_factor * bloom[i]
     });
     let turn = ZONE_RING * ZONE_RING * (clip[0] * clip[0] + clip[1] * clip[1]);
     std::array::from_fn(|i| c[i] + (c[(i + 1) % 3] - c[i]) * turn)
+}
+
+/// Where `wo_composite_zone_hdfury_vp` places its second tap: the pixel's UV scaled about the
+/// frame's centre (the program's literals 0.5 and -0.5).
+#[must_use]
+pub fn zone_second_tap(uv: [f32; 2], uv_scale: [f32; 2]) -> [f32; 2] {
+    std::array::from_fn(|i| (uv[i] - 0.5) * uv_scale[i] + 0.5)
+}
+
+/// `wo_composite_zone_hdfury_fp` for one pixel: `base` is the scene with `alphaTex` over it,
+/// `second` the scene at [`zone_second_tap`], `clip` the pixel's place in clip units.
+///
+/// ```text
+/// out = sqrt(base + w^2 * (second * base - base) + screenTint) + BloomFactor * bloom
+/// ```
+///
+/// `w` is the mesh's third texture coordinate, the one [`zone_composite`] rotates by, and the
+/// tint is 0 in a race. No exposure and no tone curve.
+#[must_use]
+pub fn zone_hd_composite(
+    base: [f32; 3],
+    second: [f32; 3],
+    bloom: [f32; 3],
+    bloom_factor: f32,
+    clip: [f32; 2],
+) -> [f32; 3] {
+    let w2 = ZONE_RING * ZONE_RING * (clip[0] * clip[0] + clip[1] * clip[1]);
+    std::array::from_fn(|i| {
+        let lit = base[i] + w2 * (second[i] * base[i] - base[i]);
+        lit.max(0.0).sqrt() + bloom_factor * bloom[i]
+    })
 }
 
 /// What `SceneBlur_Item` adds to the scene blur's amount `a` (`0x8151c6a0`) each frame the

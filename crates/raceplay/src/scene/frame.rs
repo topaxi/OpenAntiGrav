@@ -577,8 +577,10 @@ impl Scene {
                 .as_ref()
                 .map_or_else(Default::default, |grade| {
                     let mut zone = match self.zone_composite() {
-                        Some(_) => grade.zone_uniform().with_display_values(),
-                        None => grade.zone_uniform(),
+                        Some(c) if c.scene_holds_display_values() => {
+                            grade.zone_uniform().with_display_values()
+                        }
+                        _ => grade.zone_uniform(),
                     };
                     if let Some(eq) = grade.equaliser_uniform(zone_spectrum) {
                         zone.eq = eq;

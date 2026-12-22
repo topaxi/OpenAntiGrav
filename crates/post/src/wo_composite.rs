@@ -43,14 +43,14 @@
 //!   `U2F10F10F10` (format `0x41000000` in `0x81035b10`); both hold light
 //!   above 1.
 //! - **A Zone race on one of 2048's own circuits draws `wo_composite_zone_fp`**
-//!   ([`law::zone_composite`], [`Chain::set_zone`]). On a circuit ported from HD the original
-//!   binds a third program, `wo_composite_zone_hdfury_fp`; ours draws the race composite there
-//!   (`docs/rendering/2048-zone-composite.md`, "The HD lineage's composite").
+//!   ([`law::zone_composite`], [`Chain::set_zone`]), and one on a circuit ported from HD
+//!   `wo_composite_zone_hdfury_fp` ([`law::zone_hd_composite`])
+//!   (`docs/rendering/2048-zone-composite.md`).
 
 pub mod law;
 pub mod rings;
 
-pub use law::{Exposure, Params, RESET_EXPOSURE, Zone};
+pub use law::{Exposure, Params, RESET_EXPOSURE, Zone, ZoneProgram};
 pub use rings::{Ring, Rings};
 
 use crate::Glow;
@@ -148,13 +148,16 @@ impl Uniform {
     /// The constants with a Zone frame's own in the circuit's place.
     fn with_zone(mut self, zone: Option<Zone>) -> Self {
         if let Some(Zone {
-            edge: [r, g, b],
+            program,
             luminance: [lr, lg, lb],
             bloom_factor,
             bloom_gate,
         }) = zone
         {
-            self.zone_edge = [r, g, b, 1.0];
+            self.zone_edge = match program {
+                ZoneProgram::Native { edge: [r, g, b] } => [r, g, b, 1.0],
+                ZoneProgram::HdLineage { uv_scale: [x, y] } => [x, y, 0.0, 2.0],
+            };
             self.luminance = [lr, lg, lb, 0.0];
             self.bloom_factor = bloom_factor;
             self.bloom_gate = bloom_gate;
