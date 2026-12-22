@@ -606,6 +606,12 @@ build, so theirs is ours. HD shows no tags (`multiplayer_tags` false); popups ar
 HD and Pulse among the titles with a law, and by 2048 and Omega, which have none and draw
 mono: checked, the same for both.
 
+Where a player meets them in 3D: split screen and several windows draw mono
+(`oag_game::stereo::for_race`), so a tag shows in 3D only in a one-view race with a second
+person, which is network play. No running-game 3D still of a tag or a popup was taken; the
+ground truth projects through the same call each eye's HUD makes
+(`RaceStage::draw_hud` in the window and `race_capture`'s shot loop, both after the eye is set).
+
 Measured in ours: an HD popup 3 units right and 30 ahead moves between the eyes exactly as
 the victim's craft does under the drawn camera; a Pulse tag moves within 0.5 grid units of
 its craft (its anchor is raised along the world's Y, so its depth differs a little).
