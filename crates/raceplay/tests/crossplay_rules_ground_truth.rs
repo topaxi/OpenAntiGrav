@@ -17,9 +17,9 @@ fn sources() -> Option<[(&'static Title, String); 2]> {
 }
 
 /// An armed race of eight craft, two of them people's, on the circuit the family calls `shared`.
-fn start((title, source): &(&Title, String), shared: &str, mixed_room: bool) -> Box<Race> {
+fn options((title, source): &(&Title, String), shared: &str, mixed_room: bool) -> Options {
     let half = title.cross_play.expect("a cross-play title");
-    let options = Options {
+    Options {
         source: source.clone(),
         track: if mixed_room {
             Some(shared.to_string())
@@ -38,7 +38,11 @@ fn start((title, source): &(&Title, String), shared: &str, mixed_room: bool) -> 
         network: true,
         mixed_room: mixed_room.then(|| half.family.to_string()),
         ..Options::default()
-    };
+    }
+}
+
+fn start(source: &(&Title, String), shared: &str, mixed_room: bool) -> Box<Race> {
+    let options = options(source, shared, mixed_room);
     let loaded = oag_raceplay::load_sim(&options).expect(shared);
     let view = ViewSetup::headless_on(&options, &loaded.circuit);
     let race = Box::new(Race::start(loaded.setup, view, loaded.modules));
@@ -227,4 +231,24 @@ fn every_weapon_pad_of_one_copy_is_nearest_to_one_pad_of_the_other() {
             }
         }
     }
+}
+
+/// The laws of a title's code that no table and no hash carries: a mixed room's 2048 has HD's,
+/// and its own races have others.
+#[test]
+#[ignore = "needs HD Fury and 2048 data"]
+fn a_2048_in_a_mixed_room_has_hds_laws_of_damage_and_absorbing() {
+    let Some([hd, vita]) = sources() else { return };
+    let laws = |source, mixed_room| {
+        let setup = oag_raceplay::load_sim(&options(source, "vineta_k/track.vex", mixed_room))
+            .expect("the race loads")
+            .setup;
+        let craft = setup.craft_laws.expect("a title with laws of its own");
+        (*craft, setup.cannon_absorb_by_magazine)
+    };
+    let (hds, by_magazine) = laws(&hd, true);
+    assert_eq!(laws(&vita, true), (hds, by_magazine));
+    let (own, own_by_magazine) = laws(&vita, false);
+    assert_ne!(own.damage_off_recovery.value, hds.damage_off_recovery.value);
+    assert_ne!(own_by_magazine, by_magazine);
 }

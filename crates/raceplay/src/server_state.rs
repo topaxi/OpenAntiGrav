@@ -321,6 +321,8 @@ carried!(Ship {
 } keeps {
     // This machine's own files.
     handling, armament, muzzle, segment, track_up,
+    // Only 2048's prototypes have one, and a mixed room races HD's roster alone.
+    pad_meter,
     // Who flies it: the tick's record says which seats are away.
     driver, weapon_ai, handback,
     // A custom circuit's portals.
