@@ -412,3 +412,149 @@ fn paint_every_livery(
     }
     painted
 }
+
+#[test]
+#[ignore = "needs a disc image"]
+fn hd_split_screen_seats_each_race_their_own_livery() {
+    let Some(image) = image() else {
+        return;
+    };
+    let mut archives = oag_hd::open(&image.display().to_string()).expect("mounting the disc");
+    seats_race_their_liveries(&image, &mut archives, oag_hd::TITLE);
+}
+
+#[test]
+#[ignore = "needs the Omega extract"]
+fn omega_split_screen_seats_each_race_their_own_livery() {
+    let Some(path) = oag_testdata::exact("data/extracted/ps4") else {
+        return;
+    };
+    let mut archives = oag_omega::open(&path.display().to_string()).expect("opening Omega");
+    seats_race_their_liveries(&path, &mut archives, oag_omega::TITLE);
+}
+
+/// Two races with seated people: one team in three liveries plus a repeat of the player's, then
+/// two teams. Each slot's hull is the one a lone craft of that team and livery gets, a repeated
+/// pick shares the first slot's, and the livery is loaded for nobody else.
+fn seats_race_their_liveries(
+    source: &std::path::Path,
+    archives: &mut oag_assets::Archives,
+    title: &'static oag_title::Title,
+) {
+    let pick = |team: &str, livery: Option<&str>| race::SeatPick {
+        team: team.to_string(),
+        hull_variant: None,
+        skin: None,
+        livery: livery.map(str::to_string),
+    };
+    let load = |team: &str, livery: Option<&str>, seat_picks: Vec<race::SeatPick>| {
+        race::load(&race::Options {
+            source: source.display().to_string(),
+            class: "VENOM".to_string(),
+            mode: oag_race::Mode::SingleRace,
+            team: Some(team.to_string()),
+            livery: livery.map(str::to_string),
+            seat_picks,
+            no_effects: true,
+            ..race::Options::default()
+        })
+        .expect("loading the race")
+    };
+    let mut alone = |team: &str, livery: Option<&str>| {
+        let liveries = oag_livery::load(
+            archives,
+            std::slice::from_ref(&team.to_string()),
+            &oag_livery::LoadContext {
+                store: Default::default(),
+                race: title.race,
+                mode: oag_race::Mode::SingleRace,
+                flare: title.flare,
+                hull_overlay: false,
+                leach_overlay: false,
+                hull_shine: false,
+                hull_wreck: false,
+                absorb_shell: false,
+                own_shield: false,
+                zone_liveries: &[],
+                forced_skins: &[],
+                circuit_hull: None,
+                player_livery: livery.map(|worn| oag_livery::LiveryFolder {
+                    own: "livery1",
+                    worn,
+                    fall_back: false,
+                }),
+            },
+            None,
+            None,
+            &[],
+            &mut Vec::new(),
+        )
+        .expect("a lone craft");
+        paint(&liveries[0])
+    };
+
+    let same = load(
+        "Feisar",
+        Some("livery2"),
+        vec![
+            pick("Feisar", Some("livery3")),
+            pick("Feisar", None),
+            pick("Feisar", Some("livery2")),
+        ],
+    );
+    let slots: Vec<Vec<u64>> = same.liveries.iter().take(4).map(paint).collect();
+    assert!(slots[0] != slots[1], "two skins of one team");
+    assert!(slots[0] != slots[2] && slots[1] != slots[2], "a default seat");
+    assert!(slots[0] == alone("Feisar", Some("livery2")), "slot 0");
+    assert!(slots[1] == alone("Feisar", Some("livery3")), "slot 1");
+    assert!(slots[2] == alone("Feisar", None), "slot 2");
+    assert!(slots[3] == slots[0], "slot 3 picked the player's livery");
+    let shared = "slot 3: Feisar, the same livery as slot 0";
+    assert!(
+        same.report.iter().any(|line| line.starts_with(shared)),
+        "the repeat was loaded again: {:#?}",
+        same.report
+    );
+    // What a livery costs: the hull's decoded-or-compressed texels, once per distinct one.
+    let bytes: u64 = same.liveries[1]
+        .hull
+        .textures
+        .iter()
+        .flatten()
+        .map(|texture| texture.cpu_bytes())
+        .sum();
+    println!(
+        "{}: a second Feisar livery holds {} texture slots, {bytes} bytes",
+        title.name,
+        same.liveries[1].hull.textures.iter().flatten().count()
+    );
+
+    drop(same);
+
+    let two = load("Assegai", None, vec![pick("Qirex", Some("livery2"))]);
+    assert!(paint(&two.liveries[0]) == alone("Assegai", None), "slot 0");
+    let seat = paint(&two.liveries[1]);
+    assert!(seat == alone("Qirex", Some("livery2")), "slot 1");
+    assert!(seat != alone("Qirex", None), "slot 1 kept the default paint");
+}
+
+/// A hash of the texels of every texture a craft's hull binds, decoded: Omega's are too large
+/// to keep seven copies of.
+fn paint(livery: &oag_livery::Livery) -> Vec<u64> {
+    use std::hash::{DefaultHasher, Hash as _, Hasher as _};
+    let texels: Vec<u64> = livery
+        .hull
+        .textures
+        .iter()
+        .flatten()
+        .map(|texture| {
+            let rgba = texture.to_rgba().expect("a decodable texture");
+            assert!(!rgba.is_empty());
+            let mut hasher = DefaultHasher::new();
+            rgba.hash(&mut hasher);
+            hasher.finish()
+        })
+        .collect();
+    assert!(!texels.is_empty());
+    texels
+}

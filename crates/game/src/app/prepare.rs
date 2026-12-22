@@ -259,24 +259,7 @@ impl Pending {
                 .collect(),
             // The join screen's Ship Selects fill this at launch; `--seat-team`
             // is the headless way.
-            seat_picks: self
-                .cli
-                .race_setup
-                .seat_team
-                .iter()
-                .map(|spec| match spec.split_once(':') {
-                    Some((team, skin)) => race::SeatPick {
-                        team: team.to_string(),
-                        hull_variant: None,
-                        skin: Some(skin.to_string()).filter(|skin| !skin.is_empty()),
-                    },
-                    None => race::SeatPick {
-                        team: spec.clone(),
-                        hull_variant: None,
-                        skin: None,
-                    },
-                })
-                .collect(),
+            seat_picks: self.cli.race_setup.seat_picks(),
             // See `race::Options::zone_model`: on since `fc01_dummy`'s road was read.
             zone_model: true,
             hull_shine: !self.cli.capture_view.no_hull_shine,

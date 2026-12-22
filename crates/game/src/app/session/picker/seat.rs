@@ -437,10 +437,8 @@ impl Session {
         race
     }
 
-    /// What the race is told for a seat that picked `team` in `livery`: the same
-    /// combination of team and variant the single-player launch makes
-    /// ([`crate::app::session::menus::apply_race_team`]), on a copy of the settings
-    /// so the first player's stay theirs.
+    /// What the race is told for a seat that picked `team` in `livery`
+    /// ([`pick_for`], on a copy of the settings so the first player's stay theirs).
     fn seat_pick(
         &self,
         team: &str,
@@ -452,23 +450,11 @@ impl Session {
                 team: team.to_string(),
                 hull_variant: None,
                 skin: None,
+                livery: None,
             };
         };
         let race = self.seat_race(team, Some(livery), axis);
-        let mut options = oag_raceplay::Options::default();
-        for warning in crate::app::session::menus::team::apply_race_team(
-            shell.title,
-            &shell.teams,
-            &race,
-            &mut options,
-        ) {
-            log::warn!("{warning}");
-        }
-        oag_raceplay::SeatPick {
-            team: options.team.unwrap_or_else(|| team.to_string()),
-            hull_variant: options.hull_variant,
-            skin: options.skin,
-        }
+        pick_for(shell.title, &shell.teams, &race)
     }
 
     /// Drops the split-screen race box: the lobby, the picks made in it and any
@@ -479,6 +465,26 @@ impl Session {
         if let Some(options) = self.race_options.as_mut() {
             options.seat_picks.clear();
         }
+    }
+}
+
+/// What the race is told for a seat whose settings are `race`: the same combination of team and
+/// variant the single-player launch makes ([`crate::app::session::menus::apply_race_team`]).
+fn pick_for(
+    title: &'static oag_title::Title,
+    teams: &[oag_ui::menu::Choice],
+    race: &crate::settings::Race,
+) -> oag_raceplay::SeatPick {
+    let mut options = oag_raceplay::Options::default();
+    for warning in crate::app::session::menus::team::apply_race_team(title, teams, race, &mut options)
+    {
+        log::warn!("{warning}");
+    }
+    oag_raceplay::SeatPick {
+        team: options.team.unwrap_or_else(|| race.team.clone()),
+        hull_variant: options.hull_variant,
+        skin: options.skin,
+        livery: options.livery,
     }
 }
 
@@ -500,6 +506,35 @@ mod tests {
         lobby.join(Device::Pad(7));
         lobby.join(Device::Pad(9));
         lobby
+    }
+
+    /// A seat's picked model row reaches the race: the directory in the team id and the livery
+    /// folder beside it, on HD and on Omega. 2048's craft rows and Pulse's skins carry none.
+    #[test]
+    fn a_seats_model_row_carries_its_livery() {
+        let pick = |title, team: &str, variant: &str, skin: &str| {
+            let race = crate::settings::Race {
+                team: team.to_string(),
+                variant: variant.to_string(),
+                skin: skin.to_string(),
+                ..crate::settings::Race::default()
+            };
+            pick_for(title, &[oag_ui::menu::Choice::labelled(team, team)], &race)
+        };
+        for title in [oag_hd::TITLE, oag_omega::TITLE] {
+            let skinned = pick(title, "Feisar", "@livery2", "");
+            assert_eq!(skinned.team, "Feisar", "{}", title.name);
+            assert_eq!(skinned.livery.as_deref(), Some("livery2"), "{}", title.name);
+            let chrome = pick(title, "Feisar", "_c1@livery4", "");
+            assert_eq!(chrome.team, "Feisar_c1", "{}", title.name);
+            assert_eq!(chrome.livery.as_deref(), Some("livery4"), "{}", title.name);
+            assert_eq!(pick(title, "Feisar", "", "").livery, None, "{}", title.name);
+        }
+        let later = pick(oag_2048::TITLE, "Feisar2048", "3", "");
+        assert_eq!((later.team.as_str(), later.livery), (r"Feisar2048\3", None));
+        let pulse = pick(oag_pulse::TITLE, "Qirex", "", "Alternative");
+        assert_eq!(pulse.skin.as_deref(), Some("Alternative"));
+        assert_eq!(pulse.livery, None);
     }
 
     /// Two pads press at once: each seat's screen hears its own pad and not the

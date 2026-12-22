@@ -446,6 +446,16 @@ pub(super) fn looks(
     }
 }
 
+/// [`model_livery::resolve`]'s `(own, worn)` pair as the hull build reads it.
+#[cfg(feature = "view")]
+fn folder((own, worn): &(String, String)) -> oag_livery::LiveryFolder<'_> {
+    oag_livery::LiveryFolder {
+        own,
+        worn,
+        fall_back: false,
+    }
+}
+
 /// Fills the grid: a [`oag_livery`] per slot of `slot_teams` off `archives`,
 /// painted by [`looks`].
 ///
@@ -503,13 +513,31 @@ pub(super) fn grid(
             )
         })
         .collect();
+    // Off the slot's team and not the pick's: a mode or the variant family may have moved it.
+    let seat_liveries: Vec<Option<(String, String)>> = options
+        .seat_picks
+        .iter()
+        .zip(slot_teams.iter().skip(1))
+        .map(|(pick, team)| {
+            model_livery::resolve(
+                archives,
+                craft_title,
+                team,
+                pick.livery.as_deref(),
+                options.mode,
+                report,
+            )
+        })
+        .collect();
     let seat_paints: Vec<oag_livery::Paint<'_>> = options
         .seat_picks
         .iter()
         .zip(&seat_skins)
-        .map(|(pick, skin)| oag_livery::Paint {
+        .enumerate()
+        .map(|(seat, (pick, skin))| oag_livery::Paint {
             hull_variant: pick.hull_variant.as_deref(),
             skin: skin.as_deref(),
+            livery: seat_liveries.get(seat).and_then(Option::as_ref).map(folder),
         })
         .collect();
     let mut liveries = oag_livery::load(
@@ -541,13 +569,7 @@ pub(super) fn grid(
             zone_liveries: &zone_liveries,
             forced_skins: &forced_skins,
             circuit_hull,
-            player_livery: player_livery
-                .as_ref()
-                .map(|(own, worn)| oag_livery::LiveryFolder {
-                    own,
-                    worn,
-                    fall_back: false,
-                }),
+            player_livery: player_livery.as_ref().map(folder),
         },
         hull_variant,
         skin.as_deref(),
@@ -644,6 +666,7 @@ mod tests {
             team: team.to_string(),
             hull_variant: None,
             skin: None,
+            livery: None,
         }
     }
 
