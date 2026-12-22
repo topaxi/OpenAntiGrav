@@ -182,6 +182,7 @@ impl Session {
                 (pending.definition.clone(), Vec::new(), Default::default())
             });
         self.custom_tracks.set_mod_files(&custom_campaigns.tracks);
+        let modes = crate::boot::offered_modes(title, &mode_data_held);
         self.shell = Some(Shell {
             definition,
             mods,
@@ -207,13 +208,11 @@ impl Session {
             family_teams: Vec::new(),
             absent_ships: Vec::new(),
             zone_tracks: tracks.clone(),
+            detonator_tracks: Vec::new(),
             tracks,
             teams: team_choices,
             languages: Vec::new(),
-            modes: menu::mode_choices(
-                &strings,
-                &crate::boot::offered_modes(title, &mode_data_held),
-            ),
+            modes: Vec::new(),
             mode_data_held,
             network_modes_withheld: Vec::new(),
             kill_targets: Vec::new(),
@@ -255,6 +254,9 @@ impl Session {
             map: None,
             strings,
         });
+        if let Some(shell) = &mut self.shell {
+            shell.offer_modes(modes);
+        }
         self.prefetch_pending = None;
 
         self.open_menus()?;

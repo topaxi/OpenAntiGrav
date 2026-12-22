@@ -190,6 +190,8 @@ pub struct QueryArgs<'a> {
     pub title: &'a str,
     /// The companion setting's value: a craft title, a class or a team.
     pub companion: Option<&'a str>,
+    /// The race mode the row's list is for, where the page launches one.
+    pub mode: Option<oag_race::Mode>,
 }
 
 /// The list a table-form `values_from` query offers for `title`, whose catalogue is `catalogue`.
@@ -197,18 +199,21 @@ pub struct QueryArgs<'a> {
 /// given: the caller builds the catalogue a craft title offers (its guest roster and class).
 ///
 /// `variants_of` lists the variants of `team`, or of the catalogue's first team without one.
+/// `tracks_of` leaves out the circuits `mode` is not offered on.
 #[must_use]
 pub fn query_choices(
     query: menu::Query,
     catalogue: &Catalogue,
     title: &'static oag_title::Title,
     team: Option<&str>,
+    mode: Option<oag_race::Mode>,
 ) -> Option<Vec<menu::Choice>> {
     match query {
         menu::Query::TracksOf => Some(
             catalogue
                 .tracks
                 .iter()
+                .filter(|(track, _)| mode.is_none_or(|mode| offers_circuit(title, mode, track)))
                 .map(|(track, name)| menu::Choice::labelled(&track.id, name))
                 .collect(),
         ),
@@ -223,6 +228,40 @@ pub fn query_choices(
             Some(crate::livery_row::variant_choices(title, team))
         }
         _ => None,
+    }
+}
+
+/// Whether the selection lists offer `mode` on `title`'s circuit `track`.
+#[must_use]
+pub fn offers_circuit(
+    title: &oag_title::Title,
+    mode: oag_race::Mode,
+    track: &oag_raceplay::catalogue::Track,
+) -> bool {
+    mode != oag_race::Mode::Detonator
+        || title
+            .race
+            .detonator
+            .is_none_or(|detonator| detonator.offers_circuit(&track.location))
+}
+
+/// `modes` without Detonator where this install holds no circuit `title` offers it on: a title
+/// that keeps the mode off its own circuits, with none of the others mounted.
+pub fn drop_modes_without_circuits<'a>(
+    modes: &mut Vec<oag_race::Mode>,
+    title: &oag_title::Title,
+    tracks: impl IntoIterator<Item = &'a oag_raceplay::catalogue::Track>,
+) {
+    let narrowed = title
+        .race
+        .detonator
+        .is_some_and(|detonator| detonator.own_circuits_under.is_some());
+    if narrowed
+        && !tracks
+            .into_iter()
+            .any(|track| offers_circuit(title, oag_race::Mode::Detonator, track))
+    {
+        modes.retain(|mode| *mode != oag_race::Mode::Detonator);
     }
 }
 
@@ -268,13 +307,17 @@ fn resolve_each(
     mut after: impl FnMut(&mut menu::Menu),
 ) {
     for query in model.query_refs() {
-        // The mode of the race that reads the `teams_of` class, which can fix it.
-        let mode_key = query
-            .companion
-            .as_deref()
-            .filter(|_| query.query == menu::Query::TeamsOf)
-            .and_then(|class_key| model.launch_mode_key(class_key))
-            .map(str::to_owned);
+        // The mode of the race that reads the row: it can fix a `teams_of` class, and it
+        // narrows a `tracks_of` list.
+        let mode_key = match query.query {
+            menu::Query::TeamsOf => query
+                .companion
+                .as_deref()
+                .and_then(|class_key| model.launch_mode_key(class_key)),
+            menu::Query::TracksOf => model.launch_mode_key_for_circuits(&query.of),
+            _ => None,
+        }
+        .map(str::to_owned);
         let reads = |setting: &str| {
             query.of == setting
                 || query.companion.as_deref() == Some(setting)
@@ -296,12 +339,15 @@ fn resolve_each(
             .and_then(|key| model.value_of(key))
             .and_then(oag_race::Mode::from_name);
         let companion = match (mode, companion) {
-            (Some(mode), Some(class)) => Some(crate::pending_race::raced_class(mode, &class)),
+            (Some(mode), Some(class)) if query.query == menu::Query::TeamsOf => {
+                Some(crate::pending_race::raced_class(mode, &class))
+            }
             (_, companion) => companion,
         };
         let args = QueryArgs {
             title: &title,
             companion: companion.as_deref(),
+            mode,
         };
         if let Some(list) = lists(query.query, args) {
             model.supply_query(&query, &list);

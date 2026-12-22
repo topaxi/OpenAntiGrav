@@ -155,6 +155,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     // is HD's, **inherited from HD**: Omega's craft constructor was not read for it.
     zone_battle: Some(ZONE_BATTLE),
     detonator: Some(&oag_title::Detonator {
+        own_circuits_under: Some(LINEAGES[0].prefix),
         palette: None,
         fallback_palette: Some(oag_title::ZonePalette::TitleWide {
             entry: "Data/zoneenvironmenthdfury/DetonatorModeHDFury.effectSettings",

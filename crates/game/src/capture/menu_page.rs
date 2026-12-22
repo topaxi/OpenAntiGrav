@@ -339,7 +339,12 @@ pub(super) fn menu_page(
     );
     oag_ui_screens::licences::expand(&mut definition);
     let mut model = oag_ui::menu::Menu::new(definition);
-    let track_choices = track_choices(tracks, circuit_names, strings);
+    let mode = oag_race::Mode::from_name(&settings.race.mode).unwrap_or_default();
+    let offered: Vec<_> = (tracks.iter())
+        .filter(|track| crate::title_lists::offers_circuit(title, mode, track))
+        .cloned()
+        .collect();
+    let track_choices = track_choices(&offered, circuit_names, strings);
     race_sources::supply(
         &mut model,
         title,

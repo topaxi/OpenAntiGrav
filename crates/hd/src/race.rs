@@ -479,6 +479,7 @@ pub const DETONATOR_AMMO_GAUGE: oag_title::DetonatorAmmoGauge = oag_title::Deton
 /// clear: set, `Environment_UpdateStageBlend` would skip the mode dispatch and never read
 /// Detonator's stage counter at all.
 pub const DETONATOR: &oag_title::Detonator = &oag_title::Detonator {
+    own_circuits_under: None,
     palette: Some(oag_title::ZonePalette::TitleWide {
         entry: "/data/environments/detonatormode.effectsettings",
         zone_circuits: ZONE_TRACKS,

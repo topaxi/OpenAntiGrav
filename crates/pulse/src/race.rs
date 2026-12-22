@@ -141,6 +141,7 @@ pub const OWN_HULL_PS2: &str = r"Data\Ships\Detonator_Pulse\hull_ps2.glb";
 /// mod that is on carries them. The pad look is the circuit's own weapon pad, held at its cycle's
 /// red key.
 pub const DETONATOR: &oag_title::Detonator = &oag_title::Detonator {
+    own_circuits_under: None,
     palette: None,
     fallback_palette: None,
     stage_textures: None,
