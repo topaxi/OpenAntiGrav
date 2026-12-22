@@ -273,6 +273,11 @@ pub struct Bank<'a> {
     /// where Pulse's squares them
     /// (`docs/ghidra/functions/vita-2048-eu-v104/handler-modulators.md`, "The level chain").
     pub linear_levels: bool,
+    /// Not a field of the file: the loader sets it for a bank it knows resolves names by hash.
+    /// 2048's `DLC1` speech banks carry the hashed name table under block version 4, which
+    /// [`Bank::is_hashed`] does not read on its own (`docs/formats/2048-audio.md`, "Version 4
+    /// banks with a hashed name table").
+    pub table_hashed: bool,
     /// Not a field of the file: the loader sets it from its title, for the cues whose limits it
     /// plays. A hashed bank obeys [`LimitRule::VITA`] without it.
     pub limit_rule: Option<LimitRule>,
@@ -521,6 +526,7 @@ impl<'a> Bank<'a> {
             declared_waveform_len,
             order,
             linear_levels: false,
+            table_hashed: false,
             limit_rule: None,
             streams,
         };

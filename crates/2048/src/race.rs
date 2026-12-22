@@ -907,6 +907,21 @@ pub const SOUND_BANKS: &oag_title::SoundBanks = &oag_title::SoundBanks {
 /// `0x81524efc` (`docs/ghidra/functions/vita-2048-eu-v104/gearbox.md`, "The Zone pair").
 const ZONE_GEAR_UP: &[u16] = &[2, 9, 17, 33, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90];
 
+/// The lap lines of a race of the HD or Fury campaign, which `GameMode_IsHdLineage` sends to
+/// HD's banks: the speech slot `0x8121bce2` fills with `speech.bnk`, `speech_zone.bnk` or
+/// `speech_elim.bnk`, and `speech_results.bnk`, loaded for every race, for the final lap
+/// (`docs/ghidra/functions/vita-2048-eu-v104/race-voices.md`, "HD-lineage races").
+pub const LINEAGE_LINES: oag_title::lineage::LineageLines = oag_title::lineage::LineageLines {
+    speech: r"Data\audio\sound\speech.bnk",
+    zone: r"Data\audio\DLC1\speech_zone.bnk",
+    eliminator: r"Data\audio\DLC1\speech_elim.bnk",
+    final_lap_bank: r"Data\audio\sound\speech_results.bnk",
+    perfect_lap: "PERFECT_LAP",
+    new_lap_record: "NEW_LAP_REC",
+    final_lap: "FINAL_LAP",
+    tick: oag_title::SequenceTick::Vita,
+};
+
 /// The announcer lines an event race plays out of `Speech_NGP.bnk` (the speech slot `0x8121bce2`
 /// fills for a non-Zone event), each a streamed ATRAC9 file in the team's voice
 /// (`docs/ghidra/functions/vita-2048-eu-v104/pickup-voice.md`). The voice is cue variable 0, which
@@ -958,7 +973,11 @@ pub const STREAMED_SPEECH: &oag_title::StreamedSpeech = &oag_title::StreamedSpee
     // post is silent there.
     zone: Some(oag_title::StreamedZoneLines {
         bank: r"Data\audio\sound\speech_zone_NGP.bnk",
-        cues: &[("PERFECT_LAP", "RACE_Perfect_lap")],
+        cues: &[
+            ("PERFECT_LAP", "RACE_Perfect_lap"),
+            ("PASS_VOICE", "RACE_Pass"),
+            ("ELITE_PASS_VOICE", "RACE_Elite_pass"),
+        ],
     }),
 };
 

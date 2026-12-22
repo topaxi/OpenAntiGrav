@@ -266,6 +266,64 @@ fn every_pickup_line_plays_the_players_teams_streamed_voice() {
     );
 }
 
+/// One completed barrel roll raises `Cue::Turbo` once, on the landing, and it plays
+/// `NGP_Turbo`'s one pair (`pad-sounds.md`, "Zone's Turbo posts").
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn one_barrel_roll_raises_one_turbo() {
+    let Some(loaded) = load(None) else {
+        return;
+    };
+    let mut rng = oag_core::Rng::new(1);
+    let voices = loaded
+        .view
+        .sounds
+        .voices_for(Cue::Turbo, true, &mut rng)
+        .expect("loaded");
+    for voice in &voices {
+        eprintln!(
+            "NGP_Turbo voice: {:.3}s delay {:.3}s angle {} looping {}",
+            voice.sound.seconds(),
+            voice.delay,
+            voice.angle,
+            voice.looping
+        );
+    }
+    assert_eq!(voices.len(), 2);
+    assert!(voices.iter().all(|v| !v.looping && v.delay == 0.0));
+    let mut race = oag_raceplay::Race::start(
+        loaded.setup.clone(),
+        loaded.view.clone(),
+        loaded.modules.clone(),
+    );
+    for _ in 0..600 {
+        race.tick(&PlayerInputs::none());
+    }
+    drop(race.core.sim.drain_cues());
+    let physics = &mut race.core.sim.world.ships[0].physics;
+    physics.body.position.y += 15.0;
+    physics.roll_armed = true;
+    physics.roll_target = 1.0;
+    physics.roll_phase = 1.0;
+    let mut turbos = 0;
+    let mut armed = 0;
+    let mut before = 0.0_f32;
+    for _ in 0..600 {
+        race.tick(&PlayerInputs::none());
+        let now = race.core.sim.world.ships[0].physics.roll_payout_timer;
+        armed += usize::from(now > before);
+        before = now;
+        turbos += race
+            .core
+            .sim
+            .drain_cues()
+            .into_iter()
+            .filter(|event| event.cue == Cue::Turbo && event.slot == 0)
+            .count();
+    }
+    assert_eq!((armed, turbos), (1, 1));
+}
+
 /// The 16-bit waveforms of 2048's banks are little-endian: read in HD's order they are white
 /// noise, whose mean step is about 1.4 times its RMS against about 0.3 for a recorded sound
 /// (`docs/formats/2048-audio.md`, "16-bit PCM waveforms").

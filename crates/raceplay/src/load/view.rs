@@ -76,6 +76,12 @@ pub fn load_view(sim: SimLoad, options: &Options) -> Result<Loaded> {
             track: track.clone(),
             slot_teams: slot_teams.clone(),
             language: options.language.clone(),
+            lineage: craft_title
+                .archives
+                .add_ons
+                .iter()
+                .find(|add_on| Some(add_on.campaign) == options.add_on_campaign.as_deref())
+                .map(|add_on| add_on.lines),
             no_effects: options.no_effects,
         },
     );

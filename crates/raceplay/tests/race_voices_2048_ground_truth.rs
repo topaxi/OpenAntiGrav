@@ -24,6 +24,11 @@ fn is_announced(cue: Cue) -> bool {
 
 /// Every line one two-lap race raised. `None` where the package is missing.
 fn lines_of_a_race(mode: oag_race::Mode) -> Option<Vec<Heard>> {
+    lines_of_a_race_in(mode, None)
+}
+
+/// [`lines_of_a_race`], for an event of the HD or Fury `campaign`.
+fn lines_of_a_race_in(mode: oag_race::Mode, campaign: Option<&str>) -> Option<Vec<Heard>> {
     let source = oag_testdata::exact(SOURCE)?;
     let loaded = oag_raceplay::load(&oag_raceplay::Options {
         source: source.display().to_string(),
@@ -31,6 +36,7 @@ fn lines_of_a_race(mode: oag_race::Mode) -> Option<Vec<Heard>> {
         seed: Some(1),
         mode,
         laps_override: Some(2),
+        add_on_campaign: campaign.map(str::to_string),
         ..oag_raceplay::Options::default()
     })
     .expect("loading the race");
@@ -118,6 +124,37 @@ fn a_time_trial_announces_the_final_lap_then_race_complete() {
             (Cue::RaceVoice(RaceVoice::FinalLap), 2, false),
             (Cue::RaceVoice(RaceVoice::Complete), 3, true)
         ]
+    );
+}
+
+/// An HD campaign event raises the same lines on the same crossings; only the banks differ.
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn an_hd_campaign_time_trial_raises_the_same_lap_lines() {
+    let Some(lines) = lines_of_a_race_in(oag_race::Mode::TimeTrial, Some("HD")) else {
+        return;
+    };
+    assert_eq!(
+        lines,
+        [
+            (Cue::PerfectLap, 2, false),
+            (Cue::RaceVoice(RaceVoice::FinalLap), 2, false),
+            (Cue::RaceVoice(RaceVoice::Complete), 3, true)
+        ]
+    );
+}
+
+/// The HD campaign's single race earns the record line its own bank holds.
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn an_hd_campaign_single_race_raises_the_record_line() {
+    let Some(lines) = lines_of_a_race_in(oag_race::Mode::SingleRace, Some("HD")) else {
+        return;
+    };
+    assert!(lines.contains(&(Cue::NewLapRecord, 2, false)), "{lines:?}");
+    assert!(
+        lines.contains(&(Cue::RaceVoice(RaceVoice::FinalLap), 2, false)),
+        "{lines:?}"
     );
 }
 
@@ -266,4 +303,139 @@ fn a_speed_lap_ends_on_end_session_with_race_complete_and_no_final_lap() {
         race.tick(&PlayerInputs::none());
     }
     assert_eq!(race.core.player_standing().best_lap_ticks, Some(best));
+}
+
+/// An HD or Fury campaign race as `mode`, or a native race with `None`.
+fn loaded_campaign(mode: oag_race::Mode, campaign: Option<&str>) -> Option<oag_raceplay::Loaded> {
+    let source = oag_testdata::exact(SOURCE)?;
+    Some(
+        oag_raceplay::load(&oag_raceplay::Options {
+            source: source.display().to_string(),
+            class: "VENOM".to_string(),
+            seed: Some(1),
+            mode,
+            add_on_campaign: campaign.map(str::to_string),
+            ..oag_raceplay::Options::default()
+        })
+        .expect("loading the race"),
+    )
+}
+
+/// Which bank the report says `name`'s waveforms came out of.
+fn loaded_from<'a>(report: &'a [String], name: &str) -> Vec<&'a str> {
+    let prefix = format!("sfx: {name} -> ");
+    report
+        .iter()
+        .filter_map(|line| line.strip_prefix(&prefix)?.split_once(" from "))
+        // A streamed line's report names its files after the bank.
+        .map(|(_, bank)| bank.split(';').next().unwrap_or(bank))
+        .map(|bank| bank.split(" (").next().unwrap_or(bank))
+        .collect()
+}
+
+/// An HD-lineage race reads HD's `PERFECT_LAP`, `NEW_LAP_REC` and `FINAL_LAP` in place of the
+/// `RACE_` lines, out of the bank its mode opens and, for the final lap, `speech_results.bnk`
+/// (`race-voices.md`, "HD-lineage races"). A native event keeps 2048's.
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn an_hd_campaign_race_loads_hds_lap_lines_and_a_native_race_keeps_2048s() {
+    use oag_race::Mode;
+    const SOUND: &str = r"Data\audio\sound";
+    const DLC: &str = r"Data\audio\DLC1";
+    let Some(native) = loaded_campaign(Mode::SingleRace, None) else {
+        return;
+    };
+    for name in ["PERFECT_LAP", "NEW_LAP_REC", "FINAL_LAP"] {
+        assert!(loaded_from(&native.report, name).is_empty(), "{name}");
+    }
+    for name in ["RACE_Perfect_lap", "RACE_New_lap_record", "RACE_Final_lap"] {
+        assert_eq!(
+            loaded_from(&native.report, name),
+            [format!(r"{SOUND}\Speech_NGP.bnk")],
+            "{name}"
+        );
+    }
+    let lines = [
+        Cue::PerfectLap,
+        Cue::NewLapRecord,
+        Cue::RaceVoice(RaceVoice::FinalLap),
+    ];
+    let mut rng = oag_core::rng::Rng::new(1);
+    let mut length = |loaded: &oag_raceplay::Loaded, cue| {
+        let (line, _) = loaded.view.sounds.pick(cue, &mut rng).expect("loaded");
+        line.seconds()
+    };
+    for (campaign, mode, bank) in [
+        ("HD", Mode::SingleRace, format!(r"{SOUND}\speech.bnk")),
+        ("Fury", Mode::Zone, format!(r"{DLC}\speech_zone.bnk")),
+        ("Fury", Mode::Eliminator, format!(r"{DLC}\speech_elim.bnk")),
+    ] {
+        let hd = loaded_campaign(mode, Some(campaign)).expect("found above");
+        for name in ["PERFECT_LAP", "NEW_LAP_REC"] {
+            assert!(
+                loaded_from(&hd.report, name)
+                    .iter()
+                    .any(|from| from.eq_ignore_ascii_case(&bank)),
+                "{mode:?} {name}: {:#?}",
+                hd.report
+            );
+        }
+        assert_eq!(
+            loaded_from(&hd.report, "FINAL_LAP"),
+            [format!(r"{SOUND}\speech_results.bnk")],
+            "{mode:?}"
+        );
+        for cue in lines {
+            assert_audible(&hd.view.sounds, cue, &hd.report);
+        }
+        if mode == Mode::SingleRace {
+            for cue in lines {
+                assert!(
+                    (length(&hd, cue) - length(&native, cue)).abs() > 0.01,
+                    "{cue:?} is still the RACE_ line"
+                );
+            }
+        }
+    }
+}
+
+/// A Zone event's verdict comes out of `speech_zone_NGP.bnk`, the speech slot the original fills
+/// for it (`pickup-voice.md`, "Who posts what"); an event race's stays in `Speech_NGP.bnk`.
+#[test]
+#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
+fn a_zone_events_verdict_is_read_from_the_zone_speech_bank() {
+    let Some(source) = oag_testdata::exact(SOURCE) else {
+        return;
+    };
+    for (mode, bank) in [
+        (oag_race::Mode::Zone, "speech_zone_NGP.bnk"),
+        (oag_race::Mode::SingleRace, "Speech_NGP.bnk"),
+    ] {
+        let loaded = oag_raceplay::load(&oag_raceplay::Options {
+            source: source.display().to_string(),
+            class: "VENOM".to_string(),
+            seed: Some(1),
+            mode,
+            ..oag_raceplay::Options::default()
+        })
+        .expect("loading the race");
+        for (name, cue) in [
+            ("RACE_Pass", Cue::PassVoice),
+            ("RACE_Elite_pass", Cue::ElitePassVoice),
+        ] {
+            let prefix = format!("sfx: {name} -> ");
+            let lines: Vec<&String> = loaded
+                .report
+                .iter()
+                .filter(|line| line.starts_with(&prefix))
+                .collect();
+            assert_eq!(lines.len(), 1, "{mode:?} {name}: {lines:?}");
+            assert!(
+                lines[0].contains(&format!(r"from Data\audio\sound\{bank} (english\")),
+                "{mode:?}: {}",
+                lines[0]
+            );
+            assert!(loaded.view.sounds.voices_available(cue), "{mode:?} {cue:?}");
+        }
+    }
 }

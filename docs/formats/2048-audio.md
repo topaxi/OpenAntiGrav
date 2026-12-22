@@ -71,6 +71,16 @@ the descriptor). `Bank::parse` now reads the section as the file holds it and
 keeps the claim in `Bank::declared_waveform_len`; a short file whose
 waveforms reach past its end is still refused. Confidence 90.
 
+## Version 4 banks with a hashed name table
+
+2048's `data/audio/DLC1/speech_zone.bnk` and `speech_elim.bnk` carry block version `4`, not the `5`
+[`Bank::is_hashed`](../../crates/formats/src/sblk/cue.rs) reads, and the same hashed name table: every
+spelled name hashes to its own record's hash, 43 of 43 and 31 of 31 (90). Read as version 3 spelled
+tables they give no name at all. A loader that knows a bank is one sets `Bank::table_hashed`; only the
+campaign lap lines do ([race-voices.md](../ghidra/functions/vita-2048-eu-v104/race-voices.md),
+"HD-lineage races"). The other version-4 banks of the package, the circuits' `DLC1` banks among them,
+were not censused and keep the spelled reading (open).
+
 ## `speech_*_NGP`: a pool of stream names, not ADPCM
 
 `Speech_NGP.bnk`, `speech_fe_NGP.bnk` and `speech_zone_NGP.bnk` declare a

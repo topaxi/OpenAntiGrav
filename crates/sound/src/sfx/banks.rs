@@ -494,6 +494,7 @@ impl Banks {
                     levels: self.levels,
                     tick: voice.tick,
                     hashed: voice.hashed,
+                    table_hashed: false,
                     contact: false,
                     emitters: None,
                     weapons: None,
@@ -626,6 +627,27 @@ impl Banks {
         (hashed, contact, emitters): (bool, bool, Option<&oag_title::EmitterRanges>),
         named: &[(Cue, &str)],
     ) {
+        let reading = Reading {
+            levels: self.levels,
+            tick,
+            hashed,
+            table_hashed: false,
+            contact,
+            emitters,
+            weapons: self.weapon_limits,
+        };
+        self.load_named_reading(archives, entry, reading, named);
+    }
+
+    /// [`Self::load_named_in`] with the whole [`Reading`].
+    pub(super) fn load_named_reading(
+        &mut self,
+        archives: &mut Archives,
+        entry: &str,
+        reading: Reading,
+        named: &[(Cue, &str)],
+    ) {
+        let (tick, contact) = (reading.tick, reading.contact);
         let blob = match archives.read_name(entry) {
             Ok(blob) => blob,
             Err(e) => {
@@ -639,14 +661,7 @@ impl Banks {
                 &blob,
                 entry,
                 pair,
-                Reading {
-                    levels: self.levels,
-                    tick,
-                    hashed,
-                    contact,
-                    emitters,
-                    weapons: self.weapon_limits,
-                },
+                reading,
                 &mut self.sounds,
                 Tables {
                     timelines: &mut self.timelines,
@@ -971,6 +986,9 @@ pub(super) struct Reading<'a> {
     /// The title's level law, stamped on the parsed bank.
     pub(super) levels: oag_title::group_volume::GroupVolumeLaw,
     pub(super) hashed: bool,
+    /// The bank is known to carry a hashed name table under a block version that does not say so
+    /// (`sblk::Bank::table_hashed`).
+    pub(super) table_hashed: bool,
     /// The cue is a contact cue walked once per block of cue variables, its guards reading them
     /// as the handler's parameters (2048), on any tick that does not walk cue variables itself.
     pub(super) contact: bool,
@@ -988,6 +1006,7 @@ impl Reading<'_> {
             tick,
             levels,
             hashed: false,
+            table_hashed: false,
             contact: false,
             emitters: None,
             weapons: None,

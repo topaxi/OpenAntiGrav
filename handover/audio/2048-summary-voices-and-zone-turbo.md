@@ -1,34 +1,38 @@
 ---
-status: ready-to-wire
+status: re-first
 titles: [2048]
 updated: 2026-12-22
-summary: "2048: the hardcore verdict, the HD-campaign lap lines, medal lines and the roll's Turbo"
-size: M (60)
+summary: "2048: the rest of an HD-lineage race's sounds, medal lines, and the roll's Turbo report"
+size: M (55)
 difficulty: medium (55)
 ---
 
-# 2048's summary voices and Zone's turbo cue
+# 2048's HD-lineage sounds and the last announcer lines
 
-The RE is done ([pickup-voice.md](../../docs/ghidra/functions/vita-2048-eu-v104/pickup-voice.md)); the streamed
-reader plays the pickup lines (`oag_sound::sfx::Banks::load_streamed_speech`).
+The lap lines, the Zone verdict bank and the unreachable hardcore line are done
+([race-voices.md](../../docs/ghidra/functions/vita-2048-eu-v104/race-voices.md),
+[pickup-voice.md](../../docs/ghidra/functions/vita-2048-eu-v104/pickup-voice.md)).
 
 ## Open
 
-- **Hardcore.** Pass and elite play since 2026-12-18 (`Cue::PassVoice`, `Cue::ElitePassVoice`, raised by the
-  touch summary); `RACE_Hardcore_pass` (`WOVO_PR_54`) waits for a hardcore tier in the port's grader.
-- **HD-campaign lap lines**: an HD-lineage race posts `PERFECT_LAP`/`NEW_LAP_REC` out of `speech.bnk`
-  (hashed names), and `FINAL_LAP` for the last lap. Needs a per-race lineage flag the port lacks; until
-  then it plays the `RACE_` spellings
-  ([race-voices.md](../../docs/ghidra/functions/vita-2048-eu-v104/race-voices.md), "In the port").
-- **Zone's verdict lines** (`RACE_Pass`, elite) are read from `speech_NGP.bnk` in the port; the original's
-  Zone slot holds `speech_zone_NGP.bnk`.
-- **Medal, Combat Start and ContElim lines**: posts listed with addresses on the same page, conditions unread.
-- **Omega** posts the same race lines; conditions unread, not wired (same page, "Omega").
-- **The roll's `NGP_Turbo`** outside Zone matches the static read (one 4.46 s pair, not stopped).
-  Reported 2026-12-18 as sounding too long and "a bit off"; nothing found statically. Next checks: how many
-  `Cue::Turbo` one roll raises on 2048, the player branch's unread opcodes, then a capture of the original.
+- **An HD or Fury campaign race swaps more than the lap lines** (race-voices.md, "HD-lineage races"): the
+  original loads `ShipHD.bnk`, `weapons.bnk` and HD's speech bank, so our pickup (`NGP_PICKUP_*`), complete,
+  place and weapon sounds there are probably not what it plays. Unread: what `WeaponPickup_DrawPerson`
+  (`0x8120d732`) posts for a lineage race, `RaceManager_Update`'s `RACE_COMPLETE` switch (`0x8117174a`), the
+  HD results screen's posts (`0x8111e31a`), and whether the campaign event launch leaves no `GameMode`
+  object (only `FE3DCanvas_AddHDCampaignEventButtons` was read).
+- **The verdict of an HD-campaign race.** The port still raises `RACE_Pass`/`RACE_Elite_pass` through the
+  2048 summary; the original's summary reads a `GameMode` object a lineage race does not have.
+- **The other version-4 banks** of the package (the circuits' `DLC1` banks among them) may carry hashed
+  name tables we read as spelled ([2048-audio.md](../../docs/formats/2048-audio.md), "Version 4 banks").
+- **Medal, Combat Start and ContElim lines**: posts listed with addresses on race-voices.md, conditions unread.
+- **Omega** posts the same race lines; conditions unread, not wired (race-voices.md, "Omega").
+- **The roll's Turbo**, reported 2026-12-18 as too long and "a bit off". Not doubled by the port: one post,
+  one 4.46 s pair. In an HD or Fury campaign race the original posts `TURBO` out of `weapons.bnk`, about
+  2.2 s, and we play `NGP_Turbo` ([pad-sounds.md](../../docs/ghidra/functions/vita-2048-eu-v104/pad-sounds.md)).
+  Which kind of race the report came from is unknown.
 
 ## Next Steps
 
-1. The hardcore tier, then its line.
-2. The HD-campaign spellings, with a lineage flag on the race.
+1. Read the pickup and results posts of a lineage race, then wire `TURBO` and the rest.
+2. If the report was from a native event, capture the original's roll.

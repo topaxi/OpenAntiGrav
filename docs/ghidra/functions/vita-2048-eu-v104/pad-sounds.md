@@ -135,6 +135,14 @@ the five `Pad_<team>`, `ZONE_Pads`, `ActivateWPad`, `WPickup_1`, `WPickup_2`);
 its table posts `Pad_General` alone (`oag_omega::race::WWISE_CUES`). The team layer and the weapon-pad
 pair need Omega's own call sites and Wwise event names read; open in the Omega SFX handover thread.
 
+**One roll, one post (2026-12-22).** A scripted completed roll on a 2048 race raises `Cue::Turbo` once, on
+the landing, and `NGP_Turbo` keys two voices together, at `90` and `270` degrees, `4.457` s each, neither
+looping (`sfx_2048_weapon_cues_ground_truth::one_barrel_roll_raises_one_turbo`). The port does not
+double it. An HD-lineage race posts `TURBO` instead (above), which the port does not: a campaign race
+plays `NGP_Turbo` (open). Read with our walk, `weapons.bnk`'s `TURBO` keys six voices for the player (three for another craft),
+starting between `0.000` and `0.375` s and lasting `1.13`, `1.13`, `1.25`, `1.25`, `1.84` and `1.84` s:
+about `2.2` s in all against `NGP_Turbo`'s `4.46` s.
+
 The Zone Turbo posts and the two voices: **checked, applies, not wired.** Omega's launch posting function
 (`0x012afea0`, inlined) posts `ZONE_Pads` at `1.0` and `ZONE_Land` at `0.7` on a Zone-family test and
 `NGP_Turbo` otherwise and for another craft, as 2048's does (decompile, confidence 70). Its `TURBO` plays the

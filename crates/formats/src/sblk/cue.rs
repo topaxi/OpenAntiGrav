@@ -264,7 +264,7 @@ impl Bank<'_> {
     /// all measured) and no PSP, PS2 or PS3 bank, where it is `3`.
     #[must_use]
     pub fn is_hashed(&self) -> bool {
-        self.order.u32(self.block, 4) == HASHED_VERSION
+        self.table_hashed || self.order.u32(self.block, 4) == HASHED_VERSION
     }
 
     /// The cue whose name hashes to `hash`, on a [hashed](Bank::is_hashed) bank.
