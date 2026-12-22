@@ -467,6 +467,10 @@ impl Audio {
                     if let (Some(line), _) =
                         voices_of(event, player, internal_view, banks, &mut voices.rng)
                     {
+                        log::debug!(
+                            "sfx: speech {:?} posted at wav frame {wav_frame:?}",
+                            event.cue
+                        );
                         voices.speech.post(mixer, line, event.cue.bus(), priority, ttl);
                     }
                     continue;
