@@ -129,7 +129,7 @@ player-set size in inches.
 
 1. **Landed (lanes 5b and 5c, 2026-12-22)**: two eyes by HD's law, resolved
    apart, in anaglyph or packed side-by-side, top-bottom and frame-packed, from
-   `3D MODE`/`3D POWER`/`3D OUTPUT`/`3D EYE ORDER` on DISPLAY
+   `3D MODE`/`3D DEPTH`/`3D OUTPUT`/`3D EYE ORDER` on DISPLAY
    (`docs/rendering/stereo.md`, "Wired"). HD, then Pulse (PSP and PS2) and Pure
    with a law of ours.
 2. Left open:

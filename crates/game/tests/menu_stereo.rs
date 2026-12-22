@@ -35,7 +35,7 @@ fn the_3d_rows_are_offered_where_there_is_an_eye_law() {
         definition.adapt_stereo(title, &empty);
         assert_eq!(
             labels(&definition),
-            ["3D MODE", "3D POWER", "3D OUTPUT", "3D EYE ORDER"],
+            ["3D MODE", "3D DEPTH", "3D OUTPUT", "3D EYE ORDER"],
             "{}",
             title.name
         );
