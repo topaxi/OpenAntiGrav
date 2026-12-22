@@ -64,6 +64,7 @@ fn load(image: &str) -> Option<race::Loaded> {
             source: path.display().to_string(),
             class: "VENOM".to_string(),
             mode: oag_race::Mode::Detonator,
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading a Detonator race"),
@@ -415,6 +416,7 @@ fn a_2048_detonator_hud_reads_the_cannon() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::Detonator,
         track: Some(r"data\art\published\DLC1\environments\zone_1\track.vex".to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading a 2048 Detonator race");

@@ -22,6 +22,7 @@ fn load(track: &str) -> Option<oag_raceplay::Loaded> {
             mode: oag_race::Mode::TimeTrial,
             track: Some(track.to_string()),
             seed: Some(1),
+            no_effects: true,
             ..oag_raceplay::Options::default()
         })
         .expect("loading an HD circuit"),

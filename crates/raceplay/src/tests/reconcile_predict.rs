@@ -556,6 +556,7 @@ fn load_circuit(
         track: Some(entry.to_string()),
         team,
         seed,
+        no_effects: true,
         ..crate::Options::default()
     })
     .ok()

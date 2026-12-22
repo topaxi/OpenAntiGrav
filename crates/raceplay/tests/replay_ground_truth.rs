@@ -72,6 +72,7 @@ fn options(source: &Path, mode: oag_race::Mode) -> race::Options {
     race::Options {
         source: source.display().to_string(),
         mode,
+        no_effects: true,
         ..race::Options::default()
     }
 }
@@ -626,6 +627,7 @@ fn a_replay_with_no_roster_seed_plays(title: &str) {
     let load = |seed| {
         let options = race::Options {
             seed,
+            no_effects: true,
             ..options(&source, oag_race::Mode::SingleRace)
         };
         sim_load(&options).unwrap_or_else(|e| panic!("loading {title}: {e:#}"))

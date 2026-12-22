@@ -47,6 +47,7 @@ fn start(circuit: &Circuit) -> Option<race::Race> {
         class: "Venom".to_string(),
         mode: oag_race::Mode::SingleRace,
         track: Some(circuit.entry.clone()),
+        no_effects: true,
         ..race::Options::default()
     })
     .ok()?;
@@ -143,6 +144,7 @@ fn lone_craft_respawns() {
         mode: oag_race::Mode::SingleRace,
         difficulty: oag_ai::Difficulty::Ace,
         track: Some(circuit.entry.clone()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("load");
@@ -311,6 +313,7 @@ fn player_departures() {
                 mode: oag_race::Mode::SingleRace,
                 difficulty: level,
                 track: Some(circuit.entry.clone()),
+                no_effects: true,
                 ..race::Options::default()
             })
             .expect("load");
@@ -353,6 +356,7 @@ fn a_loaded_tournament_leg_grids_in_the_order_asked() {
             mode: oag_race::Mode::Tournament,
             tournament_grid,
             tournament_grid_places_people,
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("the default circuit loads");

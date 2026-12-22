@@ -225,6 +225,7 @@ fn hds_craft_blast_travels_with_the_struck_craft() {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
+        no_effects: true,
         ..crate::Options::default()
     })
     .expect("loading an HD race");

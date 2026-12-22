@@ -29,6 +29,7 @@ fn a_flip_stops_the_craft_and_sends_it_back_up_the_circuit() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::Eliminator,
         seed: Some(1),
+        no_effects: true,
         ..oag_raceplay::Options::default()
     })
     .expect("loading an HD Eliminator");

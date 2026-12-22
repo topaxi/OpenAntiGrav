@@ -125,6 +125,7 @@ fn load(image: &str, on: Option<EnabledMod>) -> Option<race::Loaded> {
         source: source.display().to_string(),
         mode: oag_race::Mode::SingleRace,
         race_layering: Some(layering(on)),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

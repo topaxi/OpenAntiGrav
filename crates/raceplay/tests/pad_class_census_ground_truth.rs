@@ -77,6 +77,7 @@ fn options(source: &std::path::Path, track: &str, mode: Mode) -> race::Options {
         mode,
         track: Some(track.to_string()),
         seed: Some(1),
+        no_effects: true,
         ..race::Options::default()
     }
 }

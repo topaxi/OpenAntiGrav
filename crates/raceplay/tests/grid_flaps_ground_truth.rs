@@ -13,6 +13,7 @@ fn single_race(team: &str) -> Option<race::Race> {
         class: "VENOM".to_string(),
         team: Some(team.to_string()),
         mode: oag_race::Mode::SingleRace,
+        no_effects: true,
         ..race::Options::default()
     };
     // On the big stack a race load runs on in the game (`oag_thread::on_big_stack`): a test

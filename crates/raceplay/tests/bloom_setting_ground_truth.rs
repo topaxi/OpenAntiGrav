@@ -16,6 +16,7 @@ fn bloom_lines(image: &str, bloom: BloomLevel) -> Option<Vec<String>> {
     let loaded = race::load(&race::Options {
         source: image.display().to_string(),
         bloom,
+        no_effects: true,
         ..race::Options::default()
     })
     .unwrap_or_else(|why| panic!("loading {}: {why:#}", image.display()));

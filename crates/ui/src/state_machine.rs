@@ -42,7 +42,7 @@ pub enum Event {
 }
 
 /// A hierarchical state machine keyed by name.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct StateMachine {
     states: Vec<State>,
     by_name: HashMap<String, usize>,

@@ -627,6 +627,7 @@ fn the_circuit_load_runs_on_a_worker_and_names_what_it_is_reading() {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
         track: Some(r"Data\Environments\Talons_Junction\track.vex".to_string()),
+        no_effects: true,
         ..oag_raceplay::Options::default()
     };
     let label = "TALON'S JUNCTION".to_string();

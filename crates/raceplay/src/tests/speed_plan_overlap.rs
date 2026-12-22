@@ -18,6 +18,7 @@ fn pulse_outpost_7() -> Option<Race> {
         class: "RAPIER".to_string(),
         mode: oag_race::Mode::SingleRace,
         track: Some(OUTPOST_7.to_string()),
+        no_effects: true,
         ..Options::default()
     })
     .expect("loading 07_Track");
@@ -75,6 +76,7 @@ fn overlapped_plans_are_the_serial_plans_on_2048_altima() {
         class: "RAPIER".to_string(),
         mode: oag_race::Mode::SingleRace,
         track: Some(r"Data\art\published\environments\altima\track.vex".to_string()),
+        no_effects: true,
         ..Options::default()
     })
     .expect("loading altima");

@@ -389,7 +389,7 @@ enum Hold {
 }
 
 /// The boot sequence.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Frontend {
     machine: StateMachine,
     screens: Screens,

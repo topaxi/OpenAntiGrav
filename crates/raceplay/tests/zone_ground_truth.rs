@@ -206,6 +206,7 @@ fn every_zone_circuit_pulse_offers_loads_as_a_zone_race() {
             class: "VENOM".to_string(),
             mode: oag_race::Mode::Zone,
             track: Some(circuit.entry_name()),
+            no_effects: true,
             ..race::Options::default()
         })
         .unwrap_or_else(|e| panic!("loading {} as a zone race: {e:#}", circuit.id));
@@ -225,6 +226,7 @@ fn every_zone_circuit_pulse_offers_loads_as_a_zone_race() {
             class: "VENOM".to_string(),
             mode: oag_race::Mode::TimeTrial,
             track: Some(circuit.entry_name()),
+            no_effects: true,
             ..race::Options::default()
         })
         .unwrap_or_else(|e| panic!("loading {} as a time trial: {e:#}", circuit.id));
@@ -307,6 +309,7 @@ fn a_zone_race_and_a_time_trial_load_different_environments() {
             class: "VENOM".to_string(),
             mode,
             track: Some(race_track.to_string()),
+            no_effects: true,
             ..race::Options::default()
         })
         .unwrap_or_else(|e| panic!("loading {race_track} as {mode:?}: {e:#}"))
@@ -472,6 +475,7 @@ fn pures_zone_race_reads_its_cameras_from_the_zone_craft() {
             class: "VECTOR".to_string(),
             mode,
             track: Some(r"Data\Zone\01_Zone\track.vex".to_string()),
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading Pure's Zone circuit")
@@ -661,6 +665,7 @@ fn zone_mode_on_a_named_race_circuit_substitutes_a_zone_environment() {
             class: "VENOM".to_string(),
             mode: oag_race::Mode::TimeTrial,
             track: Some(race_track.to_string()),
+            no_effects: true,
             ..race::Options::default()
         })
         .unwrap_or_else(|e| panic!("{name}: loading {race_track} as a time trial: {e:#}"));
@@ -673,6 +678,7 @@ fn zone_mode_on_a_named_race_circuit_substitutes_a_zone_environment() {
             class: "VENOM".to_string(),
             mode: oag_race::Mode::Zone,
             track: Some(race_track.to_string()),
+            no_effects: true,
             ..race::Options::default()
         })
         .unwrap_or_else(|e| panic!("{name}: racing {race_track} in zone mode: {e:#}"));
@@ -702,6 +708,7 @@ fn zone_mode_on_a_named_race_circuit_substitutes_a_zone_environment() {
             class: "VENOM".to_string(),
             mode: oag_race::Mode::Zone,
             track: Some(own_zone_track.to_string()),
+            no_effects: true,
             ..race::Options::default()
         })
         .unwrap_or_else(|e| panic!("{name}: racing {own_zone_track} in zone mode: {e:#}"));
@@ -739,6 +746,7 @@ fn zone_mode_on_hd_races_a_named_race_circuit_directly() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::TimeTrial,
         track: Some(race_track.to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .unwrap_or_else(|e| panic!("loading {race_track} as a time trial: {e:#}"));
@@ -748,6 +756,7 @@ fn zone_mode_on_hd_races_a_named_race_circuit_directly() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::Zone,
         track: Some(race_track.to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .unwrap_or_else(|e| panic!("racing {race_track} in zone mode: {e:#}"));
@@ -775,6 +784,7 @@ fn zone_mode_on_hd_races_a_named_race_circuit_directly() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::Zone,
         track: Some(own_zone_track.to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .unwrap_or_else(|e| panic!("racing {own_zone_track} in zone mode: {e:#}"));
@@ -956,6 +966,7 @@ fn zone_speed_is_automatic_and_exhaust_intensity_now_follows_it_too() {
         source: source.clone(),
         class: "VENOM".to_string(),
         mode: oag_race::Mode::Zone,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the zone race");
@@ -1033,6 +1044,7 @@ fn a_pulse_zone_race_flies_the_four_corner_hover_and_a_time_trial_does_not() {
             source: path.display().to_string(),
             class: "VENOM".to_string(),
             mode,
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race");
@@ -1076,6 +1088,7 @@ fn a_zone_craft_that_falls_short_of_05_tracks_first_jump_follows_the_deck_it_lan
         class: "VENOM".to_string(),
         mode: oag_race::Mode::Zone,
         track: Some(track.entry_name()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -1116,6 +1129,7 @@ fn an_hd_zone_race_flies_the_racing_rig_with_the_half_gap_ray_and_a_time_trial_d
             class: "VENOM".to_string(),
             mode,
             track: Some(oag_hd::race::DEFAULT_TRACK.to_string()),
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race");
@@ -1154,6 +1168,7 @@ fn an_hd_zone_race_flies_the_zone_files_block_in_every_class() {
             class: class.to_string(),
             mode,
             track: Some(oag_hd::race::DEFAULT_TRACK.to_string()),
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race")

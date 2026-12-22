@@ -290,6 +290,7 @@ fn the_reversed_circuits_the_base_cannot_draw_load_from_the_package() {
             source: eu.display().to_string(),
             mode: oag_race::Mode::TimeTrial,
             track: Some(entry.clone()),
+            no_effects: true,
             ..oag_raceplay::Options::default()
         })
         .unwrap_or_else(|e| panic!("loading {entry}: {e:#}"));
@@ -309,6 +310,7 @@ fn slot_eight_stands_at(environment: &str, original: (f32, f32), reach: f32) {
         source: eu.display().to_string(),
         mode: oag_race::Mode::SingleRace,
         track: Some(format!(r"Data\art\published\{environment}\track.vex")),
+        no_effects: true,
         ..oag_raceplay::Options::default()
     })
     .unwrap_or_else(|e| panic!("{environment} does not load: {e:#}"));
@@ -364,6 +366,7 @@ fn modesto_heights_grids_every_slot_where_the_original_does() {
         source: eu.display().to_string(),
         mode: oag_race::Mode::SingleRace,
         track: Some(r"Data\art\published\DLC1\environments\modesto_heights\track.vex".to_string()),
+        no_effects: true,
         ..oag_raceplay::Options::default()
     })
     .unwrap_or_else(|e| panic!("modesto_heights does not load: {e:#}"));

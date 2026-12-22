@@ -78,6 +78,7 @@ fn what_the_jumps_approach_looks_like() {
         mode: oag_race::Mode::SingleRace,
         difficulty: oag_ai::Difficulty::Novice,
         track: Some(entry.clone()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading 13_Track");
@@ -227,6 +228,7 @@ fn novice_13_track_grip_ceiling() {
         mode: oag_race::Mode::SingleRace,
         difficulty: oag_ai::Difficulty::Novice,
         track: Some(entry.clone()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading 13_Track");
@@ -257,6 +259,7 @@ fn novice_13_track_grip_fine_sweep() {
         mode: oag_race::Mode::SingleRace,
         difficulty: oag_ai::Difficulty::Novice,
         track: Some(entry.clone()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading 13_Track");
@@ -357,6 +360,7 @@ fn the_jump_flown_tick_by_tick() {
         difficulty,
         track: Some(entry.clone()),
         seed: Some(1),
+        no_effects: true,
         ..race::Options::default()
     };
 
@@ -426,6 +430,7 @@ fn parked_field() -> Option<(race::SimSetup, race::Race)> {
         mode: oag_race::Mode::SingleRace,
         track: Some(entry),
         seed: Some(1),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading 13_Track");
@@ -697,6 +702,7 @@ fn the_flag_bit_zero_census() {
             class: "VENOM".to_string(),
             mode: oag_race::Mode::SingleRace,
             track: Some(track.entry_name()),
+            no_effects: true,
             ..race::Options::default()
         }) else {
             continue;

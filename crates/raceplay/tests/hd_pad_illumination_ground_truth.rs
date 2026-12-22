@@ -50,6 +50,7 @@ fn load_track(track: Option<&str>) -> Option<race::Loaded> {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
         opponent_teams: Vec::new(),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

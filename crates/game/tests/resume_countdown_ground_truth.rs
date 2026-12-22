@@ -30,6 +30,7 @@ fn hud(image: &str) -> Option<oag_hud::Assets> {
     let loaded = oag_raceplay::load(&oag_raceplay::Options {
         source: source.display().to_string(),
         views: 2,
+        no_effects: true,
         ..oag_raceplay::Options::default()
     })
     .unwrap_or_else(|e| panic!("{image}: loading a race: {e:#}"));

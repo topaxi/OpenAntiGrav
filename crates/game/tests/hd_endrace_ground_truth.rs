@@ -54,6 +54,7 @@ fn autopiloted_hd_race() -> Option<race::Race> {
         // autopilot ends the race without the line (`docs/gameplay/ai.md`, "Opponents raise a
         // held Shield").
         weapons_override: Some(false),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -449,6 +450,7 @@ fn a_detonator_run_destroyed_in_stage_five_draws_four_of_fourteen_and_its_sessio
         source: image.display().to_string(),
         class: "VENOM".to_string(),
         mode: oag_race::Mode::Detonator,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading an HD Detonator race");

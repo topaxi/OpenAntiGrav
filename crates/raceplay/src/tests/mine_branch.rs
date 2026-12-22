@@ -13,6 +13,7 @@ fn start(track: &str) -> Option<Race> {
         class: "VENOM".to_string(),
         mode: Mode::Detonator,
         track: Some(track.to_string()),
+        no_effects: true,
         ..crate::Options::default()
     })
     .expect("loading an HD Detonator race");

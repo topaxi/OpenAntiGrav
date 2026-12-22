@@ -50,6 +50,7 @@ fn both_mods_hand_out_and_use_their_own_pickups_in_one_race_with_no_fault() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
         extensions: vec![slip, energy],
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

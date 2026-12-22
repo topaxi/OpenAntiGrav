@@ -37,6 +37,7 @@ fn split_race(players: usize) -> Option<(race::Race, oag_hud::Assets)> {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
         views: players as u8,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -205,6 +206,7 @@ fn hd_loaded(views: u8) -> Option<race::Loaded> {
             class: "VENOM".to_string(),
             mode: oag_race::Mode::SingleRace,
             views,
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race"),
@@ -613,6 +615,7 @@ fn omega_wires_hds_vert_layouts_one_column_apart() {
             class: "VENOM".to_string(),
             mode: oag_race::Mode::SingleRace,
             views: 2,
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading Omega's race")
@@ -780,6 +783,7 @@ fn the_load_report_names_the_split_layout_that_answers() {
                 class: "VENOM".to_string(),
                 mode: oag_race::Mode::SingleRace,
                 views,
+                no_effects: true,
                 ..race::Options::default()
             })
             .expect("loading the race")
@@ -868,6 +872,7 @@ fn pulse_pure_and_2048_draw_a_vertical_two_view_race_from_the_tall_rule() {
                 class: "VENOM".to_string(),
                 mode: oag_race::Mode::SingleRace,
                 views: 2,
+                no_effects: true,
                 ..race::Options::default()
             })
             .expect("loading the race")

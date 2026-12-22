@@ -51,6 +51,7 @@ fn held_throttle_from_rest_follows_the_originals_speed_curve() {
         mode: oag_race::Mode::TimeTrial,
         track: Some(TRACK.to_string()),
         team: Some("Feisar".to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

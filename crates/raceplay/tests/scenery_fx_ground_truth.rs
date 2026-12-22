@@ -23,6 +23,7 @@ fn race_on(track: &str) -> Option<race::Race> {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::TimeTrial,
         track: Some(format!(r"Data\Environments\{track}\track.vex")),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

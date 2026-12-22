@@ -497,6 +497,7 @@ fn an_omega_race_loads_its_spline_collision_and_craft() {
     let loaded = race::load(&race::Options {
         source: source.clone(),
         ribbon: true,
+        no_effects: true,
         ..race::Options::default()
     })
     .unwrap_or_else(|e| panic!("loading {source}: {e:#}"));

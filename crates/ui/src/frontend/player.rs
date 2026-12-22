@@ -32,7 +32,7 @@ pub const PS2_DISPLAY_ASPECT: (u32, u32) = (16, 9);
 /// This is the part the intro state machine talks to, and it is deliberately
 /// free of any decoding or rendering. The original's player never reads the pad
 /// either; skipping is the *state's* job.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Player {
     frames: usize,
     /// The rate this movie presents frames at. A `.PMF` is always

@@ -623,6 +623,7 @@ fn every_offered_mode_launches(craft: &str, detonator: bool) {
         for choice in offered {
             let mut options = oag_raceplay::Options {
                 source: track_source.clone(),
+                no_effects: true,
                 ..Default::default()
             };
             let inputs = crate::app::session::launch_keys::Inputs {

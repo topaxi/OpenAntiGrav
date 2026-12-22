@@ -54,6 +54,7 @@ fn load_on(mode: oag_race::Mode, track: Option<&str>) -> Option<race::Loaded> {
             class: "VENOM".to_string(),
             mode,
             track: track.map(str::to_string),
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race"),
@@ -631,6 +632,7 @@ fn a_title_with_no_zone_table_leaves_every_albedo_alone() {
         source: path.display().to_string(),
         class: "VENOM".to_string(),
         mode: oag_race::Mode::Zone,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

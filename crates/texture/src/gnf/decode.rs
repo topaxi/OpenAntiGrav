@@ -178,6 +178,10 @@ fn untile_tiles<const B: usize>(
     bc7: bool,
 ) -> (Vec<u8>, usize) {
     let place = tile_places();
+    let mut slots_of_row = [[0u8; 8]; 8];
+    for (slot, &(x, y)) in place.iter().enumerate() {
+        slots_of_row[y][x] = slot as u8;
+    }
     let mut out = vec![0u8; wb * hb * B];
     let blocks_out = out.as_chunks_mut::<B>().0;
     let mut corrupt = 0usize;
@@ -185,6 +189,27 @@ fn untile_tiles<const B: usize>(
         for tile_x in 0..tiles_used {
             let start = base + (tile_y * tiles_stored + tile_x) * 64 * B;
             let tile = blob[start..start + 64 * B].as_chunks::<B>().0;
+            // A tile whole inside the level, which is nearly every one: each output row is one
+            // run of eight blocks, so no block needs a bounds check of its own.
+            if (tile_x + 1) * 8 <= wb && (tile_y + 1) * 8 <= hb {
+                let tile: &[[u8; B]; 64] = tile.try_into().expect("a tile is 64 blocks");
+                if bc7 {
+                    corrupt += tile
+                        .iter()
+                        .map(|block| usize::from(!has_valid_bc7_mode(block[0])))
+                        .sum::<usize>();
+                }
+                for (y, slots) in slots_of_row.iter().enumerate() {
+                    let at = (tile_y * 8 + y) * wb + tile_x * 8;
+                    let run: &mut [[u8; B]; 8] = (&mut blocks_out[at..at + 8])
+                        .try_into()
+                        .expect("eight blocks");
+                    for (block, &slot) in run.iter_mut().zip(slots) {
+                        *block = tile[usize::from(slot) & 63];
+                    }
+                }
+                continue;
+            }
             for (slot, block) in tile.iter().enumerate() {
                 let (x, y) = place[slot];
                 let (bx, by) = (tile_x * 8 + x, tile_y * 8 + y);

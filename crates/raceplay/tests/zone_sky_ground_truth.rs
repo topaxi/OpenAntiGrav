@@ -60,6 +60,7 @@ fn load_on(mode: oag_race::Mode, track: &str) -> Option<race::Loaded> {
             class: "VENOM".to_string(),
             mode,
             track: Some(track.to_string()),
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race"),

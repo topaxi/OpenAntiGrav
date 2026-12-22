@@ -162,6 +162,7 @@ fn race_load_places_a_gantry_on_talons_junction() {
         team: Some("feisar_c1".to_string()),
         hull_variant: Some("concept1".to_string()),
         track: Some(TRACK.to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

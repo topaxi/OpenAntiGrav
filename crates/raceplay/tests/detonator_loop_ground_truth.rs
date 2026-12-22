@@ -90,6 +90,7 @@ fn a_cannon_round_rides_the_talons_junction_loop_as_the_original_does() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::Detonator,
         track: Some(TRACK.to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading an HD Detonator race on Talon's Junction");

@@ -21,6 +21,7 @@ fn race(source: &str, craft_source: Option<&str>) -> Loaded {
     load(&Options {
         source: source.to_string(),
         craft_source: craft_source.map(str::to_string),
+        no_effects: true,
         ..Options::default()
     })
     .unwrap_or_else(|e| panic!("loading {source}: {e:#}"))
@@ -249,6 +250,7 @@ mod modules {
             source: circuit.to_string(),
             craft_source: Some(craft.to_string()),
             extensions: vec![module(titles)],
+            no_effects: true,
             ..Options::default()
         };
         let loaded = load(&options).unwrap_or_else(|e| panic!("loading {circuit}: {e:#}"));

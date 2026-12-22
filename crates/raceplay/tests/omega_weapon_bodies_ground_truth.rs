@@ -35,6 +35,7 @@ fn loaded() -> Option<oag_raceplay::Loaded> {
             mode: oag_race::Mode::SingleRace,
             track: Some(r"Data\environments\talons_junction\track.vex".to_string()),
             seed: Some(1),
+            no_effects: true,
             ..oag_raceplay::Options::default()
         })
         .unwrap_or_else(|e| panic!("loading Talon's Junction: {e:#}")),

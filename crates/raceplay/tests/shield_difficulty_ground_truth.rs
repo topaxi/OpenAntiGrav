@@ -35,6 +35,7 @@ fn started(
         // The pools do not read the track's art; the derived ribbon skips the `.rcsmodel` decode
         // that is most of an HD load.
         ribbon: true,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -243,6 +244,7 @@ fn omegas_novice_field_starts_on_each_teams_easyshield() {
             mode: oag_race::Mode::SingleRace,
             difficulty,
             ribbon: true,
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race")
@@ -300,6 +302,7 @@ fn a_2048_novice_field_starts_on_each_teams_easyshield() {
         mode: oag_race::Mode::SingleRace,
         difficulty: oag_ai::Difficulty::Novice,
         ribbon: true,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -329,6 +332,7 @@ fn a_2048_event_starts_on_its_own_level_not_the_difficulty() {
         source: source.clone(),
         difficulty: oag_ai::Difficulty::Novice,
         seed: Some(1),
+        no_effects: true,
         ..race::Options::default()
     };
     let loaded = race::load_event(&options, "2048 - Event 4").expect("the event loads");
@@ -371,6 +375,7 @@ fn pulses_novice_field_starts_on_each_teams_easyshield() {
             mode: oag_race::Mode::SingleRace,
             difficulty,
             ribbon: true,
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race");

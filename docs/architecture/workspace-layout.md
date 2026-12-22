@@ -1787,3 +1787,9 @@ The rows sum to 4,054 G against the 4,288 G measured over the suite; the roughly
 Not changed: the `oag-game` tests that read the music state, the Omega `.wem` and GNF decode floors, and the mixer's per-tick work under a null output (another lane's).
 
 **Measured and not done.** A decoded-hunk or decoded-track cache for the CHD (the three PS2 music reads would share it): a test run starts each process cold, so it would save nothing in the suite and add cross-test state. `boot-media`'s CHD reads for the boot movies (20 % of a PS2 footer-hint test) are the movie bytes themselves.
+
+The next pass (2026-12-22, 96,818 to 89,033 G over 17,077 tests) is in
+[`gate-wall-time.md`](gate-wall-time.md), "Where the lock goes, and what a disc run costs in
+instructions": `no_effects` on the remaining view loads that read no sound. **A new test that calls
+`oag_raceplay::load` and reads no sound sets `no_effects: true`**; one that reads only the simulation
+calls `load_sim`.

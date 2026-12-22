@@ -62,6 +62,7 @@ fn vineta_k_leaves_its_refraction_only_meshes_out_of_the_main_view() {
             class: "VENOM".to_string(),
             track: Some(VINETA_K.to_string()),
             mode,
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race")
@@ -312,6 +313,7 @@ fn omega_vineta_k_leaves_its_refraction_only_meshes_out_of_the_main_view() {
             source: root.display().to_string(),
             track: Some(r"Data\environments\01_vineta_k\track.vex".to_string()),
             mode,
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race")
@@ -370,6 +372,7 @@ fn omega_sebenco_climb_ice_tunnel_glass_reads_the_refraction_target() {
             source: root.display().to_string(),
             track: Some(r"Data\environments\10_sebenco_climb\track.vex".to_string()),
             mode,
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race")

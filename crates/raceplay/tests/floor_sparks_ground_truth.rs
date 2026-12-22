@@ -32,6 +32,7 @@ fn started(
         team: team.map(str::to_string),
         difficulty: oag_ai::Difficulty::Ace,
         seed: Some(1),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading");

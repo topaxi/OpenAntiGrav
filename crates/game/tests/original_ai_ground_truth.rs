@@ -21,6 +21,7 @@ fn race(level: usize, skill: f32) -> Option<oag_raceplay::Race> {
         mode: oag_race::Mode::SingleRace,
         track: Some(r"Data\Environments\16_Track\track.vex".to_string()),
         seed: Some(1),
+        no_effects: true,
         ..oag_raceplay::Options::default()
     })
     .expect("loading 16_Track");
@@ -175,6 +176,7 @@ fn a_race_that_does_not_ask_keeps_this_projects_driver() {
         mode: oag_race::Mode::SingleRace,
         track: Some(r"Data\Environments\16_Track\track.vex".to_string()),
         seed: Some(1),
+        no_effects: true,
         ..oag_raceplay::Options::default()
     })
     .expect("loading 16_Track");
@@ -196,6 +198,7 @@ fn loaded_single_race() -> Option<oag_raceplay::Loaded> {
             mode: oag_race::Mode::SingleRace,
             track: Some(r"Data\Environments\16_Track\track.vex".to_string()),
             seed: Some(1),
+            no_effects: true,
             ..oag_raceplay::Options::default()
         })
         .expect("loading 16_Track"),
@@ -274,6 +277,7 @@ fn loaded_on(track: &str) -> Option<oag_raceplay::Loaded> {
             mode: oag_race::Mode::SingleRace,
             track: Some(format!(r"Data\Environments\{track}\track.vex")),
             seed: Some(1),
+            no_effects: true,
             ..oag_raceplay::Options::default()
         })
         .expect("loading the circuit"),

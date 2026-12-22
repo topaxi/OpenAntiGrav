@@ -73,6 +73,7 @@ fn options(source: String, craft: String, team: &str) -> race::Options {
         mode: oag_race::Mode::SingleRace,
         opponents: true,
         opponent_teams: PULSE_WITH_PACKS.map(str::to_string).to_vec(),
+        no_effects: true,
         ..race::Options::default()
     }
 }
@@ -89,6 +90,7 @@ fn pulse_craft_on_a_pure_circuit_load_the_pack_hulls() {
     };
     let teams = field(race::Options {
         dlc,
+        no_effects: true,
         ..options(pure, pulse, "Assegai")
     });
     assert!(
@@ -134,6 +136,7 @@ fn pulse_craft_on_a_pure_circuit_fly_pulses_original_driver() {
             class: "PHANTOM".to_string(),
             mode: oag_race::Mode::SingleRace,
             track: Some(track.to_string()),
+            no_effects: true,
             ..race::Options::default()
         })
         .unwrap_or_else(|e| panic!("{track}: {e:#}"));
