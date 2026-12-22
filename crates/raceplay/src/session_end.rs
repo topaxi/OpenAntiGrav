@@ -29,13 +29,10 @@ impl SimRace {
 
 #[cfg(feature = "view")]
 impl Race {
-    /// [`SimRace::end_session`], with the announcer's race-over line.
-    pub fn end_session(&mut self) -> bool {
-        let was_finished = self.core.sim.finished();
-        let ended = self.core.end_session();
-        if ended {
-            self.view.raise_race_over(&mut self.core, was_finished);
-        }
-        ended
+    /// [`SimRace::end_session`] at the end of the next tick, so the run finishes inside a tick
+    /// like any other: the announcer's line is raised and the frame loop that ran the tick
+    /// takes the result.
+    pub fn ask_end_session(&mut self) {
+        self.view.end_session_asked = true;
     }
 }

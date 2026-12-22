@@ -24,6 +24,14 @@ fn pause_mode(stage: &RaceStage) -> &str {
     }
 }
 
+impl RaceStage {
+    /// The finishing place a run pays XP for: a speed lap pays none, the award being the arcade
+    /// race's alone (`docs/ghidra/functions/vita-2048-eu-v104/speed-lap-end.md`).
+    pub(super) fn place_paid(&self, place: Option<u8>) -> Option<u8> {
+        place.filter(|_| self.race.core.sim.world.mode() != oag_race::Mode::SpeedLap)
+    }
+}
+
 impl Session {
     /// Whether the race in `stage` pauses into the title's own pause screen: the title authors
     /// one, and the race has one view and is not a network race.
@@ -242,7 +250,7 @@ impl Session {
         self.race_again();
     }
 
-    /// END SESSION: the parked run comes back and ends where it stands, so it finishes like
+    /// END SESSION: the parked run comes back and ends on its next tick, so it finishes like
     /// any race: records, XP, the announcer's line and the end-race pages
     /// (`docs/gameplay/race-modes.md`, "Speed lap"). A run that cannot be ended here (a
     /// network race, which only its server ends) is left like [`Self::quit_parked_race`].
@@ -259,9 +267,8 @@ impl Session {
         if let Stage::Race(stage) = self.stack.top_mut() {
             // Before the run ends: a replay plays inputs only, and cannot repeat the end.
             stage.write_auto_replay();
-            if stage.race.end_session() {
-                info!("the session is ended from the pause menu");
-            }
+            info!("the session is ended from the pause menu");
+            stage.race.ask_end_session();
         }
     }
 

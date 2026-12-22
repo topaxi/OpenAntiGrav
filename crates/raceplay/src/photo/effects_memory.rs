@@ -63,7 +63,7 @@ sort_fields! {
     live: [
         camera_view, camera, camera_jumps, transit_seats, poses, correction, correction_smoothing,
         hull_shake, hull_shake_law, hull_draw_factor, hull_shake_on, camera_shake_on,
-        lap_voices_on,
+        lap_voices_on, end_session_asked,
         score_popup_style, player_tags_on, track_sections, camera_override, fov_override, capture_hud,
         hud_waits_for_go, look_back_hides_hud, now_playing, world_clock_offset, gantry_seconds, flame_seconds, intro, finish_camera,
         hd_trail_active, no_ribbon, spectates_from_start, demo_follow, photo, picture, restores, chase_params, chase_far, chase_close,

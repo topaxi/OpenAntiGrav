@@ -81,6 +81,7 @@ fn drive(source: &Path, label: &str, script: &str) -> toml::Table {
         .env("OAG_MODS", dir.join("no-mods"))
         .env("OAG_OVERRIDES", dir.join("no-overrides"))
         .env(PIN.0, PIN.1)
+        .env("RUST_LOG", "info,oag_game=debug")
         .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
         .env_remove("WAYLAND_DISPLAY")
         .env_remove("DISPLAY")
@@ -98,6 +99,11 @@ fn drive(source: &Path, label: &str, script: &str) -> toml::Table {
         .map(|line| serde_json::from_str(line).expect("a state line is JSON"))
         .collect();
     assert_pinned(&states);
+    // The pages are built after the XP is banked, so their XP block has a figure to show.
+    let log = String::from_utf8_lossy(&output.stderr);
+    let banked = log.find("xp: Bridge Speed Lap - Flash").expect("XP banked");
+    let pages = log.find("race finished").expect("the end pages");
+    assert!(banked < pages, "the pages were built before the XP was banked");
     let records =
         std::fs::read_to_string(dir.join("config/oag/records.toml")).expect("the records");
     toml::from_str(&records).expect("the records are TOML")

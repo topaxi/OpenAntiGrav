@@ -171,9 +171,10 @@ fn a_speed_lap_ends_on_end_session_with_race_complete_and_no_final_lap() {
     let standing = *race.core.player_standing();
     assert!(standing.lap >= 3, "laps were driven: {}", standing.lap);
     let best = standing.best_lap_ticks.expect("a timed lap");
-    assert!(race.end_session());
-    assert!(!race.end_session(), "a session ends once");
+    race.ask_end_session();
+    race.tick(&PlayerInputs::none());
     note(&mut race, &mut raised);
+    race.ask_end_session();
     assert!(race.core.sim.finished());
     assert_eq!(raised, [RaceVoice::Complete]);
     // The driver flies on and its later laps are not the session's.
