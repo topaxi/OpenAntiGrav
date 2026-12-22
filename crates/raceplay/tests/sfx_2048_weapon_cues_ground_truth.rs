@@ -266,47 +266,6 @@ fn every_pickup_line_plays_the_players_teams_streamed_voice() {
     );
 }
 
-/// A Zone event's verdict comes out of `speech_zone_NGP.bnk`, the speech slot the original fills
-/// for it (`pickup-voice.md`, "Who posts what"); an event race's stays in `Speech_NGP.bnk`.
-#[test]
-#[ignore = "needs the extracted Vita package in data/extracted/vita/"]
-fn a_zone_events_verdict_is_read_from_the_zone_speech_bank() {
-    let Some(source) = oag_testdata::exact(SOURCE) else {
-        return;
-    };
-    for (mode, bank) in [
-        (oag_race::Mode::Zone, "speech_zone_NGP.bnk"),
-        (oag_race::Mode::SingleRace, "Speech_NGP.bnk"),
-    ] {
-        let loaded = oag_raceplay::load(&oag_raceplay::Options {
-            source: source.display().to_string(),
-            class: "VENOM".to_string(),
-            seed: Some(1),
-            mode,
-            ..oag_raceplay::Options::default()
-        })
-        .expect("loading the race");
-        for (name, cue) in [
-            ("RACE_Pass", Cue::PassVoice),
-            ("RACE_Elite_pass", Cue::ElitePassVoice),
-        ] {
-            let prefix = format!("sfx: {name} -> ");
-            let lines: Vec<&String> = loaded
-                .report
-                .iter()
-                .filter(|line| line.starts_with(&prefix))
-                .collect();
-            assert_eq!(lines.len(), 1, "{mode:?} {name}: {lines:?}");
-            assert!(
-                lines[0].contains(&format!(r"from Data\audio\sound\{bank} (english\")),
-                "{mode:?}: {}",
-                lines[0]
-            );
-            assert!(loaded.view.sounds.voices_available(cue), "{mode:?} {cue:?}");
-        }
-    }
-}
-
 /// One completed barrel roll raises `Cue::Turbo` once, on the landing, and it plays
 /// `NGP_Turbo`'s one pair (`pad-sounds.md`, "Zone's Turbo posts").
 #[test]

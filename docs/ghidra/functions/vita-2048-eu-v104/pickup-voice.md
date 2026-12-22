@@ -60,7 +60,7 @@ the primary slot. The race summary (`crates/game/src/app/session/endrace/touch.r
 `Cue::ElitePassVoice` once, when it is built with a pass or elite tone, through the race's own sound path (the race
 still runs under the pages). A Zone race reads both verdicts out of `speech_zone_NGP.bnk`
 (`StreamedSpeech::zone`), pinned by
-`sfx_2048_weapon_cues_ground_truth::a_zone_events_verdict_is_read_from_the_zone_speech_bank`. These lines wait in the speech queue ([speech-queue.md](speech-queue.md)); the race's own lines are [race-voices.md](race-voices.md). Pinned by
+`race_voices_2048_ground_truth::a_zone_events_verdict_is_read_from_the_zone_speech_bank`. These lines wait in the speech queue ([speech-queue.md](speech-queue.md)); the race's own lines are [race-voices.md](race-voices.md). Pinned by
 `sfx_2048_weapon_cues_ground_truth::every_pickup_line_plays_the_players_teams_streamed_voice`.
 
 ## Omega
