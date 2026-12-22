@@ -1814,6 +1814,9 @@ onward) scored as one event:
 [`oag_race::tournament`]: ../../crates/race/src/tournament.rs
 [`oag_race::tournament::Standings::ranks`]: ../../crates/race/src/tournament.rs
 
+Over the network (LAN and online rooms, HD/Fury only) the same points law runs on the server
+across several launches: [tournament.md](../networking/tournament.md).
+
 ## Head2Head
 
 **Built.** `oag_game::campaign::race_mode_for_cell` maps a campaign cell's

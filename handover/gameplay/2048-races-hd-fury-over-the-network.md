@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [2048, hd]
 updated: 2026-12-22
-summary: "2048 with both packs races HD/Fury on a LAN and online, Single Race or Eliminator; Tournament and Zone Battle still refuse"
+summary: "2048 with both packs races HD/Fury on a LAN and online, Single Race or Eliminator; a mixed Tournament and Zone Battle still refuse"
 categories: [gameplay, frontend]
 ---
 
@@ -18,11 +18,12 @@ A Single Race and an Eliminator work from both sides, on a LAN and through a lob
 ## Open
 
 - **`--connect` and a single-race `oag-server`** race one title; the lobby takes both.
-- **Tournament.** No title has a network Tournament: `Mode::from_name` never resolves it, a room
-  answers "unknown race mode", the leg picker (`Tournament C`) is unread and there are no standings
-  between races. It needs, before cross-play can name it: a leg list on the wire, standings and grid
-  order between races, a REJOIN across legs, the host leaving, and loyalty per race or per
-  tournament as each title pays offline. It also changes rooms of one title.
+- **Tournament.** HD/Fury has a network Tournament
+  ([tournament.md](../../docs/networking/tournament.md)); a mixed room refuses it. To add it,
+  list `tournament` in `oag_hd::cross_play::MODES` and add a ground truth: the standings are
+  scored by the server, the client needs only the series in `RaceParams`. Also open there: a
+  circuit per leg in the room form, hiding the lobby's START and ROOM SETTINGS between legs,
+  and a test of rejoin during a later leg.
 - **Zone Battle.** Its fields are not in `oag_raceplay::server_state`, and 2048 reads no Zone Battle
   table from `hdships`. A mode is offered by adding its name to `oag_hd::cross_play::MODES`, with a
   ground truth.
@@ -41,6 +42,6 @@ A Single Race and an Eliminator work from both sides, on a LAN and through a lob
 
 ## Next Steps
 
-1. **A network Tournament** for one title first, then in a mixed room.
+1. **The mixed room Tournament**, above.
 2. **Separately:** the 2048 title's table choice for HD-lineage races (small, ready once its single-player
    selector is confirmed live in Vita3K).
