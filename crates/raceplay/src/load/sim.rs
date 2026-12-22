@@ -933,6 +933,10 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
         weapon_ai,
         detonator,
         detonator_pads: craft_title.race.detonator.map(|d| d.pads),
+        detonator_lap_rewards: craft_title
+            .race
+            .detonator
+            .is_some_and(|d| d.lap_rewards.value),
         zone_battle,
         // A 2048 campaign event replaces this on the `Loaded` this returns. See
         // `SimSetup::allowed_weapons`'s own doc comment.

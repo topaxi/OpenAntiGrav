@@ -218,12 +218,12 @@ pub struct RaceState {
     /// Clears at every zone step. A zone that ends with this still clear is a
     /// "perfect zone" and pays a bonus.
     pub zone_dirty: bool,
-    /// Whether the current lap has had a contact that spoils it, Zone mode only: the
+    /// Whether the current lap has had a contact that spoils it, Zone and Detonator only: the
     /// original's `craft+0x860 & 0x20`, a wall scrape or craft bump nothing absorbed.
     ///
     /// Not [`Self::zone_dirty`]: that is the perfect-zone bit (`0x400000`), set on a
     /// different edge. Cleared only by a completed lap, so lap 1's verdict includes the
-    /// drive from the grid to the line. Kept only in Zone, the one mode whose simulation
+    /// drive from the grid to the line. Kept only where the simulation
     /// reads it ([`Self::spoil_lap`]).
     pub lap_dirty: bool,
     /// Laps completed in a Zone run, `Zone_Update`'s `+0x1a14` (`ER_LAPSC`). Zero outside Zone.
@@ -324,12 +324,13 @@ impl RaceState {
     }
 
     /// This tick's contact spoils the current lap: the original's `craft+0x860 |= 0x20`, a
-    /// wall scrape or craft bump that no shield absorbed. A no-op outside Zone, the one mode
-    /// whose simulation reads the verdict ([`Self::perfect_laps`]); the lap lines on the HUD
-    /// keep their own. Call it before [`Self::update`] on the same tick, so a contact on the
+    /// wall scrape or craft bump that no shield absorbed, or Detonator's mine or bomb damage.
+    /// A no-op outside Zone and Detonator, whose simulations read the verdict
+    /// ([`Self::perfect_laps`], [`Outcome::perfect_lap`]); the lap lines on the HUD keep their
+    /// own. Call it before [`Self::update`] on the same tick, so a contact on the
     /// crossing tick spoils the lap it ends, as the lap lines fold it in.
     pub fn spoil_lap(&mut self) {
-        if self.mode == Mode::Zone {
+        if matches!(self.mode, Mode::Zone | Mode::Detonator) {
             self.lap_dirty = true;
         }
     }
@@ -612,8 +613,16 @@ impl RaceState {
             self.finished = true;
             outcome.finished = true;
         }
-        if self.mode == Mode::Zone {
-            self.count_zone_lap(outcome);
+        match self.mode {
+            Mode::Zone => self.count_zone_lap(outcome),
+            // `+0x200000` again, but the finishing lap pays too: Detonator authors `laps="0"`, so
+            // the craft never takes the finished mark that would withhold it (`detonator-mode.md`,
+            // "What a completed lap pays").
+            Mode::Detonator => {
+                outcome.perfect_lap = !self.lap_dirty;
+                self.lap_dirty = false;
+            }
+            _ => {}
         }
     }
 
@@ -695,7 +704,8 @@ pub struct Outcome {
     pub zone_advanced: bool,
     /// That zone was completed without touching anything.
     pub perfect_zone: bool,
-    /// A Zone lap completed this tick without a spoiling contact, and paid its bonus.
+    /// A Zone or Detonator lap completed this tick without a spoiling contact. Zone's bonus is
+    /// already on the score; Detonator's is the caller's to add.
     pub perfect_lap: bool,
 }
 

@@ -109,9 +109,9 @@ One element, `<GamePlayValues ...>`. Its attributes land in the static block
 190, 200`.** The ELF's own defaults (`70`..`200` in steps of `10`, static `.data` at
 `0x008c148c`) are overwritten by the file at every `SPDetonator` construction, so they are a
 fallback, not the law: play the file. Confidence **88** for the mapping.
-`EnergyRechargePerStage` is spent by `Detonator_UpdateRace` at `0x00067c48`-`0x00067c6c` (read
-`+0x0c`, add to a craft value through `0x000d1940`/`0x000d17e0`) on every stage step: a side
-finding, unread past that, confidence 60.
+`EnergyRechargePerStage` is spent by `Detonator_UpdateRace` at `0x00067c48`-`0x00067c6c`, added to the
+craft's energy on every completed lap: [detonator-mode.md](detonator-mode.md), "What a completed lap
+pays".
 
 ## When it runs
 

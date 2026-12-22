@@ -195,9 +195,9 @@ fn each_trigger_is_answered_by_exactly_the_titles_that_read_it() {
         );
     }
     // Detonator's mine and bomb effects: `DetonatorMine_Explode` and
-    // `DetonatorBombBlast_Start` name them on HD; 2048 and Omega ship
-    // the files and are "checked, applies, not wired". Pulse answers them with its own nearest
-    // effects, chosen (`docs/gameplay/detonator-pulse.md`).
+    // `DetonatorBombBlast_Start` name them on HD, and 2048's and Omega's own
+    // explode functions spawn them. Pulse answers them with its own nearest effects, chosen
+    // (`docs/gameplay/detonator-pulse.md`).
     for detonator in [
         Trigger::DetonatorMineExploDead,
         Trigger::DetonatorMineExplo,
@@ -205,7 +205,7 @@ fn each_trigger_is_answered_by_exactly_the_titles_that_read_it() {
     ] {
         assert_eq!(
             has(detonator),
-            [true, false, true, false, false],
+            [true, false, true, true, true],
             "{detonator:?}"
         );
     }

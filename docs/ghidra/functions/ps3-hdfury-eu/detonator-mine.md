@@ -294,8 +294,7 @@ the next), the effect plays whether or not the mine is in view, and the recolour
 (`lerp(c, 255, 0.8)`, 55) is not applied. `MINEEXPL` plays with it, at volume 1.0 where the mine was (`Cue::MineExplosion`, see
 [detonator-cannon.md](detonator-cannon.md), "Drawn and heard"). Test:
 `tests::detonator_fx::an_hd_detonator_race_plays_the_discs_effects_for_each_event`.
-**2048/Omega: checked, applies, not wired** - the effects ship and parse
-(`psys_2048_ground_truth.rs`, `psys_omega_ground_truth.rs`); the contact law is not read there.
+**2048/Omega: ported**, 2026-12-22 ("2048 and Omega explode them"); the contact law is not read there.
 
 ## The shards, against the original (2026-11-26, `det-mine-blast`)
 
@@ -346,12 +345,10 @@ and the speed carry raises it: the younger blast shows more of what ours still d
 
 The destroyed mine is therefore **not carried** in the published pair, and the craft-speed carry is not kept.
 
-**2048 and Omega: checked, applies, not wired** (the brief defers their Detonator lanes). Both mine effects ship with
-HD's emitter trees (the same six and three emitters, counts, blends, classes and lives; the `.pob`s name
-`Tex\Debris_DetonatorMines.tga`), and the shard atlas ships as `data/particles{,2048}/Tex/Debris_DetonatorMines.gxt` in
-2048's `data.psarc` and `.gnf` in Omega's base archive (census run on `psys_2048_ground_truth.rs` and
-`psys_omega_ground_truth.rs`'s archive walks, 2026-11-26). Neither title lists its effects' sprites yet
-(`Effects::sprites` is HD's alone), so wiring them is a decode check of the `.gxt`/`.gnf` atlas plus the list entry.
+**2048 and Omega: ported**, 2026-12-22. Both mine effects ship with HD's emitter trees (the same six and three
+emitters, counts, blends, classes and lives; the `.pob`s name `Tex\Debris_DetonatorMines.tga`), and both titles'
+loaders read every emitter's own picture (`.gxt`, `.gnf`) with no per-effect list, so the shards draw once the
+triggers are answered ("2048 and Omega explode them").
 
 ## The blast's colour (2026-11-26, `det-mine-blast-glow`)
 
@@ -426,22 +423,33 @@ few ticks after a hit ([particle-render.md](particle-render.md), "Reproducing").
 | `0x0027f610` | function | `Psys_CreateInstance` | 70 | allocates `0x1d0` bytes, constructs, links into the manager's list, stores a root's handle; the child-flag tests at its head are unread |
 | `0x00ad5fd4` | data | `Psys_LastRootHandle` | 75 | written by `Psys_CreateInstance` for a parentless instance, read here; Ghidra lists a dozen more readers among the effect spawners (`EMP_SpawnLaunchEffect`, `Trail_HitShipEffect`), not followed |
 
-**2048: checked, applies, not wired.** Its mine explode (`FUN_811e6ebc`, `eboot-vita-2048-eu-v104.elf`) spawns the
-same two names with the same fourcc and recolours the live one with the same law: `trunc(c + (255 - c) * 0.8)`
-clamped to 255, packed `a << 24 | b' << 16 | g' << 9 | r' << 1` into all 256 words at `instance+0x28` `+0xc4`, then
-`FUN_812aa676`. It takes the instance by the spawn node's own handle (`node+0xec`, the field `0x002c8c70` fills on HD),
-which confirms independently that the recoloured instance is the blast just spawned. The colour comes from
-`FUN_81023fc4` on the player craft's `+0x58d4` (2048's stage colour getter, not followed). 2048's table is
-little-endian, so the same word reads `r, g, b, a` from its low byte up; it draws HD's colour if that getter packs
-red in the word's top byte as HD's does (not read). Not wired: 2048 answers no mine trigger yet (its Detonator lane is
-deferred).
+**2048: ported.** Its mine explode (`FUN_811e6ebc`, `eboot-vita-2048-eu-v104.elf`) spawns the
+same two names with the same fourcc and recolours the live one with the same law: it takes bits `8..15`, `16..23`
+and `24..31` of the stage's colour word, `trunc(c + (255 - c) * 0.8)` clamped to 255, and packs
+`a << 24 | b' << 16 | g' << 9 | r' << 1` into all 256 words at `instance+0x28` `+0xc4`, then `FUN_812aa676`. It takes
+the instance by the spawn node's own handle (`node+0xec`), which confirms independently that the recoloured instance
+is the blast just spawned. The colour word is the first of the stage's record (`FUN_81023fc4`, `0x8151a090`, stride
+`0x240`). Confidence **85** for the extraction and packing; **70** that the loader packs the word as HD's does (the
+loader is not read; the extraction shifts are HD's).
 
-**Omega: checked, applies, not wired.** `FUN_0133ac10` (patch 1.07, the function holding `0x0133ad5f`) spawns the same
-two systems (looked up by the CRC-32 of their names) and, for a live mine, takes the spawned instance by its own handle
-(`+0xc0`), reads the committed stage's colour word (stage table stride `0x250`, the craft's `+0x68f4`), applies
-`(int)((255 - c) * 0.8 + c)` clamped to 255 and writes `g' << 9 | b' << 16 | r' * 2 | a << 24` into all 256 entries at
-`record+0xc4` (the record at `instance+0x90`), then `FUN_016e03a0` (the tree copy, not opened). Same law; not wired, as
-Omega answers no mine trigger yet.
+**Omega: ported.** `FUN_013632a0` (patch 1.07; earlier builds of this page name it `FUN_0133ac10`) spawns the same
+two systems and, for a live mine, takes the spawned instance by its own handle, reads the committed stage's colour
+word (`0x01ed6a30`, stride `0x250`), applies `(int)((255 - c) * 0.8 + c)` clamped to 255 to the same three bytes and
+writes `g' << 9 | b' << 16 | r' * 2 | a << 24` into all 256 entries at `record+0xc4`. Same confidences.
+
+### 2048 and Omega explode them (2026-12-22)
+
+**Claim checked:** on 2048 and Omega a mine or bomb the EMP cleared drew nothing, where HD draws its blast. True:
+neither title's effect table answered `DetonatorMineExplo`, `DetonatorMineExploDead` or `DetonatorBombExplo`, so
+touched and shot ones were blank too. The bomb explode spawns `WO_BOMB_EXPLO_DETONATOR` on both (2048
+`FUN_811e4ee0`, skipped with `craft+0x60a4 & 0x1000`; Omega `FUN_0135cff0`), confidence **75**. All three triggers
+and `mine_blast_recolour` are set for both titles (`oag_2048`, `oag_omega`). Tests
+`tests::detonator_fx::a_2048_emp_cleared_mine_and_bomb_explode` and `an_omega_emp_cleared_mine_and_bomb_explode`
+go red without the triggers and without the recolour.
+
+Frames (ours only, no original): Omega's default circuit and 2048's, EMP at 30 charges. Before, only the wave and its
+sparks; after, the glass shards, streaks and glows. **A circuit that authors no `Detonator Mine Colour`**, 2048's
+default one for instance, plays the file's own white tables; what the original reads there is unread.
 
 ## Carrying the destroyed mine (2026-11-26, `det-mine-ribbon`)
 
@@ -604,12 +612,12 @@ x). Confidence 70: not reconciled with the earlier lag measurements (that page, 
   `0x811e6f20`-`0x811e6fe4`: the lane set to `3` (`movs r5,#3; str r5,[r1,r3]`), a virtual call
   through vtable `+0x34` returning a byte, `0` -> `WO_MINE_EXPLO_DETONATOR_DEAD`
   (`0x81499ee0`), non-zero -> `WO_MINE_EXPLO_DETONATOR` (`0x81499ec8`), both with HD's fourcc
-  `0x4445494d`. **Checked, applies, not wired**, confidence 70. The contact test, the blast and
+  `0x4445494d`. The selector and its effects are **ported** ("2048 and Omega explode them"), confidence 70. The contact test, the blast and
   the velocity cut were not located.
 - **Omega** (`eboot.bin`, segment 0 at image base `0x01000000`): `0x0133acba` calls vtable
   `+0x68` (8-byte slots), and `test al; je 0x133b02b` picks `WO_MINE_EXPLO_DETONATOR_DEAD`
   (hashed at `0x0133b280`) over `WO_MINE_EXPLO_DETONATOR` (`0x0133afc0`); Omega CRC-hashes the
   effect name (table `0x020fc850`) where HD passes the string. The `Mine` parser stores
-  `velocity_reduction` at `+0x1a8` (`0x0165d14c`); its reader was not found. **Checked, applies,
-  not wired** for the effect selector (confidence 60); the contact and damage law **not read**
+  `velocity_reduction` at `+0x1a8` (`0x0165d14c`); its reader was not found. The selector and
+  its effects are **ported** ("2048 and Omega explode them"), confidence 60; the contact and damage law **not read**
   on Omega.

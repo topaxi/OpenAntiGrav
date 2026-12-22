@@ -586,7 +586,12 @@ impl Race {
                 .lending_cues(|core, cues| self.view.play_zone_absorbs(core, cues));
         }
         // After the lap counter, so a stage steps on the tick its crossing counts.
-        self.core.sim.advance_detonator(inputs);
+        let hurt = self.core.sim.advance_detonator(inputs);
+        #[cfg(feature = "view")]
+        self.view
+            .spoil_lap(self.core.sim.world.primary_slot(), hurt);
+        #[cfg(not(feature = "view"))]
+        let _ = hurt;
         #[cfg(feature = "view")]
         if self.draws() {
             self.view.play_detonator_events(&self.core);

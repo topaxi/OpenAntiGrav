@@ -43,6 +43,45 @@ time you cross the start line to begin a new stage** ... You must face this one 
 player only." HD's `DATA06` English table carries the mode's name (`Detonator` = `DETONATOR`,
 `ER_DETONATOR_STAGE` = `STAGE CLEARED`) but not that manual page.
 
+## What a completed lap pays
+
+Read 2026-12-22, static. Two things, both on the crossing that completes a lap, neither on the first
+crossing. Both are wired on HD, 2048 and Omega (`oag_title::Detonator::lap_rewards`); Pulse's
+Detonator, a mod of ours, keeps paying nothing.
+
+**Energy.** `Detonator_UpdateRace` (`0x00067c1c`-`0x00067c6c`), when `craft+0x7001 != 0` and
+`craft+0x7810 > 1`: `Ship_SetShield(Ship_Shield(craft) + g_DetonatorGamePlayValues+0x0c)`.
+`Ship_Shield` (`0x000d1940`) returns the craft's energy `+0x5fa0`; `0x000d17e0` stores
+`min(value, the craft's class capacity at +0x78 -> +0x90 + class * 4)`. So the value is
+`GamePlayValues.xml`'s `EnergyRechargePerStage` (`10` on the disc, ELF default `5`), in energy units,
+and the weapon table's `energy_recharge_per_stage` is not what is spent. It runs on every such
+crossing, the one that ends the race included, independent of the `stage < 15` placement check.
+Confidence **85**.
+
+**The clean-lap `1000`.** `Craft_UpdateLapProgress` clears `craft+0x6a64 & 0x200000` on entry every
+tick (`0x000e4abc`-`0x000e4acc`), and on a later crossing sets it (`0x000e5218`-`0x000e5248`) when
+`+0x6a64 & 0x20` and `+0x7002` are clear; it then clears `0x20` (`0x000e5330`-`0x000e5348`).
+`Detonator_UpdateHud` adds `1000` to the score `rm+0x2df0` while the bit is set, so once per lap
+(inside `Detonator_UpdateRace`'s top block, which needs the craft over speed `10`; a craft crossing
+the line slower than that is not modelled). Confidence **80**.
+
+- **What spoils a lap** (`0x20`): `Ship_ApplyDamage` sets `0x400000 | 0x20` for any damage above
+  `0.0` (`0x000e7cc0`-`0x000e7ce4`), so a mine or a bomb hit spoils it as a wall scrape does.
+  `Craft_Update` also sets it at `0x000f1e40`, under a condition not read. Confidence **78**.
+- **The finishing lap pays.** `+0x7002` is set by the craft's lap code only where `GameState+0xc`
+  (the lap total) is not `0` (`0x000e5088`-`0x000e50a4`), and the campaign's Detonator cells author
+  `laps="0"`: the race ends on the stage counter. So the fourteenth lap's crossing still sets the
+  bit. A Racebox event's `GameState+0xc` is unread. Confidence **65**.
+
+**Cross-title: ported.** 2048 (`eboot.elf` v1.04): `FUN_8117e9c2` does the same `Craft_GetShield` plus
+`DAT_8151f7d4` (the block's `+0x0c`, the fourteen counts starting at `+0x14`) on `craft+0x6641 != 0`
+and `craft+0x6e50 > 1`, and `FUN_8117e2ca` adds `1000` to `rm+0x2b208` while `craft+0x60a4 &
+0x200000`. Omega v1.07: `FUN_012b6c70` state `2` adds `DAT_019a7770` (ELF default `5`, written by
+the values loader at `0x012bc8f3`) on `craft+0x7d21 != 0` and `craft+0x8530 > 1`, and `1000` on
+`craft+0x76f6 & 0x20`. The setters of the two builds' flags were not read; HD's condition is assumed
+for both (confidence 65). Ground truths:
+`detonator_lap_ground_truth` and the 2048, Omega and Pulse tests that call it.
+
 ## What `Detonator_UpdateRace` does that is not wired
 
 Read off the decompile of `0x00067b40`; none of it is in this engine yet.
@@ -140,5 +179,5 @@ a_2048_detonator_race_on_zone_1_takes_the_hd_fury_dlc3_table}` pin both through
 `assert_the_opening_stage_and_the_stage_cap` (red when the cap is dropped, checked by mutation). Also in
 Omega's state `2` (v1.07): the clean-lap `+1000` (the craft byte `+0x76f6 & 0x20` adds `1000` to the score
 `rm+0x300d8`), the per-stage announcer events, and `FUN_0179e2d0(0x1d)` from stage 10
-when `rm+0x9b540 == 0` (a music change, unread); none is wired (HD's `+0x200000` clean-lap `+1000` is the
-same law, see [detonator-cannon.md](detonator-cannon.md) "Open").
+when `rm+0x9b540 == 0` (a music change, unread). The `1000` is wired ("What a completed lap pays");
+the announcer events and the music change are not.

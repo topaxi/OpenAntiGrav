@@ -641,6 +641,10 @@ pub struct Detonator {
     /// The two files that say what Detonator lays on a circuit, or `None` where a title's are
     /// not located.
     pub layouts: Option<DetonatorLayouts>,
+    /// A completed lap gives back `GamePlayValues.xml`'s `EnergyRechargePerStage`, and one with no
+    /// unabsorbed contact also pays `1000` (`docs/ghidra/functions/ps3-hdfury-eu/detonator-mode.md`,
+    /// "What a completed lap pays").
+    pub lap_rewards: crate::pre_race::Sourced<bool>,
     /// The hull and livery a Detonator race flies, or `None` where a title's are not located.
     pub craft: Option<DetonatorCraft>,
     /// Whether the pulse cannon's round and muzzle flash submit point lights to the vertex light
