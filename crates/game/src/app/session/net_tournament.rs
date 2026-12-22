@@ -89,9 +89,24 @@ impl Session {
                 .get_or_fallback("ER_TOUR_STAN", "TOURNAMENT STANDINGS")
                 .to_string()
         });
+        let over = self.net_leg_over();
         let Stage::Race(stage) = self.stack.top_mut() else {
             return false;
         };
+        // Until the server's result is in, Cross does nothing on the built-in table, so it
+        // offers nothing: taken on from there, a person would never see the standings.
+        if stage.endrace.is_none()
+            && !over
+            && next.is_some()
+            && let Some(table) = stage.scoreboard.as_mut()
+        {
+            table.set_series(crate::scoreboard::Series {
+                standings: Vec::new(),
+                heading: String::new(),
+                next: Some(String::new()),
+            });
+            return false;
+        }
         let Some(board) = stage.race.core.results() else {
             return false;
         };
@@ -133,7 +148,8 @@ impl Session {
         true
     }
 
-    fn net_leg_over(&self) -> bool {
+    /// Whether the server's result of this leg is in, everybody having finished.
+    pub(super) fn net_leg_over(&self) -> bool {
         self.net
             .as_ref()
             .is_some_and(|net| net.server_board().is_some())

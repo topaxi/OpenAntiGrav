@@ -61,11 +61,12 @@ pub fn standings_of(rows: Vec<FieldRow>, team_name: impl Fn(&str) -> String) -> 
 /// What the table adds in a Tournament.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Series {
-    /// Best total first.
+    /// Best total first; empty until the server's result is in, and the race's own page alone shows.
     pub standings: Vec<Standing>,
     /// The standings page's title.
     pub heading: String,
-    /// The hint while another race follows; `None` on the last, which keeps the table's own.
+    /// The hint while another race follows, blank until Cross takes a person on; `None` on the
+    /// last, which keeps the table's own.
     pub next: Option<String>,
 }
 
@@ -79,7 +80,8 @@ pub(super) struct Pages {
 impl Pages {
     /// Whether the standings are up now.
     pub(super) fn standings_shown(&self) -> bool {
-        (self.since.elapsed().as_secs_f32() / PAGE_SECONDS) as u32 % 2 == 1
+        !self.series.standings.is_empty()
+            && (self.since.elapsed().as_secs_f32() / PAGE_SECONDS) as u32 % 2 == 1
     }
 }
 

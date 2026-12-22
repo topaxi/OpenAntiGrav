@@ -678,3 +678,27 @@ fn a_person_reads_by_seat_and_equal_points_share_a_place() {
         ]
     );
 }
+
+/// Before the server's result is in there are no standings, and the table never turns to them.
+#[test]
+fn no_standings_page_before_the_servers_result() {
+    use super::series::{Pages, Series, Standing};
+    let pages = |standings| Pages {
+        series: Series {
+            standings,
+            heading: String::new(),
+            next: Some(String::new()),
+        },
+        since: web_time::Instant::now()
+            .checked_sub(web_time::Duration::from_secs(4))
+            .expect("a clock past four seconds"),
+    };
+    let line = Standing {
+        place: 1,
+        label: "MIRAGE".to_string(),
+        points: 8,
+        player: false,
+    };
+    assert!(pages(vec![line]).standings_shown());
+    assert!(!pages(Vec::new()).standings_shown());
+}

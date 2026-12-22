@@ -20,7 +20,8 @@ A Single Race, an Eliminator and a Tournament work from both sides, on a LAN and
 - **`--connect` and a single-race `oag-server`** race one title; the lobby takes both.
 - **Tournament, what is left.** Player-hosted mixed Tournament rooms were not driven or tested. A
   2048 LAN or online room with nobody from HD in it runs a Tournament on 2048's own rules (its
-  RACE page offers one only for an HD craft). 2048 has no `Tournament C` circuit-per-race picker.
+  RACE page offers one only for an HD craft), except on a server that holds only HD's disc, where
+  it is the family's race. 2048 has no `Tournament C` circuit-per-race picker.
 - **Zone Battle.** Its fields are not in `oag_raceplay::server_state`, and 2048 reads no Zone Battle
   table from `hdships`. A mode is offered by adding its name to `oag_hd::cross_play::MODES`, with a
   ground truth.

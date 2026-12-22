@@ -628,7 +628,13 @@ impl Overlay {
     /// totals land after the table is up. The pages keep their turn.
     pub fn set_series(&mut self, series: Series) {
         match &mut self.series {
-            Some(pages) => pages.series = series,
+            Some(pages) => {
+                // The race's own page has its three seconds first once the standings are in.
+                if pages.series.standings.is_empty() {
+                    pages.since = web_time::Instant::now();
+                }
+                pages.series = series;
+            }
             None => {
                 self.series = Some(series::Pages {
                     series,

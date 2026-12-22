@@ -48,7 +48,9 @@ next circuit as the reading install does.
   how it pages them is unread, so the three seconds are Pulse's.
 - 2048 ends a network race on the built-in results table, which alternates the leg's rows with
   `TOURNAMENT STANDINGS` (`POS` / `CRAFT` / `POINTS`) on the same three seconds, and reads
-  `X NEXT RACE` while another race follows. A person there with no name reads `P1`, `P2`, by their
+  `X NEXT RACE` while another race follows. Until the server's result of the leg is in (a game
+  can finish a moment ahead of it) that table shows no hint and no standings page, and ignores
+  Cross; Escape still leaves. A person there with no name reads `P1`, `P2`, by their
   seat, as that table's own rows do; equal points share a position, as HD's standings number them.
 - `NEXT RACE` takes a person on; 40 s of results does it for them. Chosen. Neither acts before
   the leg is over for everybody.
