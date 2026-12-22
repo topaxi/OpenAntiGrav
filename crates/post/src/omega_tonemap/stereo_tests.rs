@@ -64,11 +64,15 @@ fn each_eye_adapts_as_the_mono_picture_does() {
     };
     mono.draw(0.25, None);
     stereo.draw(0.25, None);
-    stereo.chain.prepare_right_eye(&stereo.device, &stereo.queue);
+    stereo
+        .chain
+        .prepare_right_eye(&stereo.device, &stereo.queue);
     let mut moved = Vec::new();
     for _ in 0..FRAMES {
         let want = mono.draw(1.0, None);
-        stereo.chain.prepare_right_eye(&stereo.device, &stereo.queue);
+        stereo
+            .chain
+            .prepare_right_eye(&stereo.device, &stereo.queue);
         let left = stereo.draw(1.0, Some(false));
         let right = stereo.draw(1.0, Some(true));
         assert!((left - want).abs() < 0.6, "left {left}, mono {want}");

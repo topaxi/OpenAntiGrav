@@ -824,11 +824,11 @@ impl Chain {
     }
 }
 
-mod stereo;
 #[cfg(test)]
 mod bloom_tests;
 #[cfg(test)]
 mod split_tests;
+mod stereo;
 #[cfg(test)]
 mod stereo_tests;
 #[cfg(test)]

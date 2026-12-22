@@ -34,7 +34,10 @@ impl Chain {
         right: bool,
     ) {
         let lane = self.right_eye.borrow();
-        debug_assert!(!right || lane.is_some(), "the right eye's state is prepared");
+        debug_assert!(
+            !right || lane.is_some(),
+            "the right eye's state is prepared"
+        );
         let seat = lane.as_ref().filter(|_| right).unwrap_or(&self.window);
         self.run_placed(
             device,
