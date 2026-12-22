@@ -298,6 +298,7 @@ fn run(
     // Each person flies the ship they asked for, in the order they are seated; the host's own
     // choice (`params.team`) stands for anyone who asked for none.
     params.teams = lobby.teams();
+    params.liveries = lobby.liveries();
     let loaded = crate::race::load_with(&params, &config.source, config.mount.clone());
     let (race, _title) = match loaded {
         Ok(loaded) => loaded,

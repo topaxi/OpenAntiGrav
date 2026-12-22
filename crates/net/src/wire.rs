@@ -112,6 +112,11 @@ pub struct RaceParams {
     /// The team each person flies, in seat order (the first is slot 0); an empty or missing
     /// entry is [`Self::team`]. The hosting game fills it from each person's hello.
     pub teams: Vec<String>,
+    /// The skin each person picked, in seat order as [`Self::teams`]: a livery folder of their
+    /// team's ([`Pick::livery`]), empty for the team's default paint. Looks only, so it takes no
+    /// part in the simulation, its hash or the start check, and no machine checks that the
+    /// sender has unlocked it.
+    pub liveries: Vec<String>,
     /// The speed class, as the title spells it.
     pub class: String,
     /// [`oag_race::Mode::name`].
@@ -157,8 +162,38 @@ pub struct RaceParams {
     pub mods: Vec<oag_replay::RaceMod>,
 }
 
+/// What a person asks to fly, as a hello and a room's ready say it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Pick<'a> {
+    /// The team, as `--team` spells it; empty for the host's choice.
+    pub team: &'a str,
+    /// The livery folder (`livery2`), as `--livery` takes it; empty for the team's default.
+    pub livery: &'a str,
+}
+
+impl<'a> From<&'a str> for Pick<'a> {
+    fn from(team: &'a str) -> Self {
+        Self { team, livery: "" }
+    }
+}
+
+/// The longest livery folder name taken off the wire. Chosen: the longest a title ships is under half.
+const LIVERY_MAX: usize = 32;
+
+/// `text` as a livery folder name, empty when it is no plain one. The value is a stranger's, so
+/// this is the bound on it wherever a message is read; which folders exist is for the race load
+/// to say, against its own title's table.
+fn livery_name(text: String) -> String {
+    let plain =
+        text.len() <= LIVERY_MAX && text.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
+    if plain { text } else { String::new() }
+}
+
 /// The reliable, ordered stream's messages.
 #[derive(Debug, Clone, PartialEq)]
+// A `Welcome` is sent once a seat: boxing its race would cost every reader of it for no
+// saving on a message this rare.
+#[allow(clippy::large_enum_variant)]
 pub enum Control {
     /// Client to server, first: who is asking, in which protocol.
     Hello {
@@ -168,6 +203,8 @@ pub enum Control {
         name: String,
         /// The team this person wants to fly (`--team`'s spelling), empty for the host's choice.
         team: String,
+        /// The skin this person wants to fly it in ([`Pick::livery`]).
+        livery: String,
         /// The seat token a lobby handed this person for this race, empty on a LAN host or
         /// a plain `oag-server`. A server started with seat tokens seats a hello by it.
         token: String,
@@ -404,6 +441,11 @@ impl RaceParams {
         for team in self.teams.iter().take(usize::from(u8::MAX)) {
             put_string(out, team);
         }
+        let liveries = self.liveries.iter().take(oag_gameplay::MAX_PLAYERS);
+        out.push(u8::try_from(liveries.len()).unwrap_or(u8::MAX));
+        for livery in liveries {
+            put_string(out, livery);
+        }
         out.extend_from_slice(&self.seed.to_le_bytes());
         out.push(self.people);
         out.push(u8::from(self.opponents));
@@ -431,6 +473,11 @@ impl RaceParams {
         let teams = (0..count)
             .map(|_| reader.string())
             .collect::<Result<Vec<_>, _>>()?;
+        let count = reader.u8()?;
+        let mut liveries = (0..count)
+            .map(|_| reader.string().map(livery_name))
+            .collect::<Result<Vec<_>, _>>()?;
+        liveries.truncate(oag_gameplay::MAX_PLAYERS);
         let seed = reader.u64()?;
         let people = reader.u8()?;
         let opponents = reader.u8()? != 0;
@@ -446,6 +493,7 @@ impl RaceParams {
             track,
             team,
             teams,
+            liveries,
             class,
             mode,
             difficulty,
@@ -476,6 +524,7 @@ impl Control {
                 protocol,
                 name,
                 team,
+                livery,
                 token,
             } => {
                 out.push(1);
@@ -483,6 +532,7 @@ impl Control {
                 out.extend_from_slice(&protocol.to_le_bytes());
                 put_string(&mut out, name);
                 put_string(&mut out, team);
+                put_string(&mut out, livery);
                 put_string(&mut out, token);
             }
             Self::Welcome {
@@ -551,6 +601,7 @@ impl Control {
                     protocol: reader.u16()?,
                     name: reader.string()?,
                     team: reader.string()?,
+                    livery: livery_name(reader.string()?),
                     token: reader.string()?,
                 }
             }

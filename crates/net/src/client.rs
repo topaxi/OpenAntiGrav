@@ -49,7 +49,7 @@ use crate::link::Link;
 use crate::stats::PathStats;
 use crate::weapon_sync;
 use crate::wire::board::Board;
-use crate::wire::{Confirmed, Control, Datagram, Held, PROTOCOL, RaceParams, TickRecord};
+use crate::wire::{Confirmed, Control, Datagram, Held, PROTOCOL, Pick, RaceParams, TickRecord};
 
 /// A craft further than this from where the server has it forces a correction.
 /// World units; a craft is about 13 long. Chosen, not measured (ADR-0069).
@@ -291,18 +291,25 @@ impl Client {
         Self::connect_as(link, name, "")
     }
 
-    /// Says hello on `link`, as `name`, asking to fly `team` (empty: the host's choice).
-    pub fn connect_as(link: Box<dyn Link>, name: &str, team: &str) -> Self {
-        Self::connect_seat(link, name, team, "")
+    /// Says hello on `link`, as `name`, asking to fly `pick` (no team: the host's choice).
+    pub fn connect_as<'a>(link: Box<dyn Link>, name: &str, pick: impl Into<Pick<'a>>) -> Self {
+        Self::connect_seat(link, name, pick, "")
     }
 
     /// Says hello on `link` with the seat `token` a lobby handed this person, which seats
     /// it where the lobby put it whatever order the race's clients arrive in.
-    pub fn connect_seat(mut link: Box<dyn Link>, name: &str, team: &str, token: &str) -> Self {
+    pub fn connect_seat<'a>(
+        mut link: Box<dyn Link>,
+        name: &str,
+        pick: impl Into<Pick<'a>>,
+        token: &str,
+    ) -> Self {
+        let pick = pick.into();
         link.send_control(&Control::Hello {
             protocol: PROTOCOL,
             name: name.to_string(),
-            team: team.to_string(),
+            team: pick.team.to_string(),
+            livery: pick.livery.to_string(),
             token: token.to_string(),
         });
         Self {
@@ -390,6 +397,8 @@ impl Client {
             protocol: PROTOCOL,
             name: name.to_string(),
             team: team.to_string(),
+            // A reseat keeps the race's params, so there is nothing left to pick.
+            livery: String::new(),
             token: token.to_string(),
         });
         self.link = link;

@@ -144,6 +144,7 @@ impl Session {
                             .and_then(|lobby| lobby.room.as_ref())
                             .map_or(0, |room| room.id),
                         team: online.team.clone(),
+                        livery: online.livery.clone(),
                         name: handoff.name.clone(),
                         token: handoff.token.clone(),
                         through: online.through.clone(),
@@ -151,7 +152,10 @@ impl Session {
                     let mut pending = Pending::new(
                         Box::new(link),
                         &handoff.name,
-                        &online.team,
+                        oag_net::wire::Pick {
+                            team: &online.team,
+                            livery: &online.livery,
+                        },
                         &handoff.token,
                         self.net_bot,
                         "the online race",

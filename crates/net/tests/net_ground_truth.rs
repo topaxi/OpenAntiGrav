@@ -20,6 +20,7 @@ pub(crate) const IMAGE: &str = "pulse-psp-eu.chd";
 
 pub(crate) fn params() -> RaceParams {
     RaceParams {
+        liveries: Vec::new(),
         mods: Vec::new(),
         title: String::new(),
         track: "Data\\Environments\\01_Track\\track.vex".into(),

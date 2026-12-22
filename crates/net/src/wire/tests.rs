@@ -14,6 +14,7 @@ fn held(buttons: u32, x: f32) -> Held {
 
 fn params() -> RaceParams {
     RaceParams {
+        liveries: vec!["livery2".into(), String::new(), "livery4".into()],
         mods: Vec::new(),
         title: "Wipeout Pulse".into(),
         track: "01_Track".into(),
@@ -41,6 +42,7 @@ fn params() -> RaceParams {
 fn every_control_message_round_trips() {
     let messages = [
         Control::Hello {
+            livery: "livery3".into(),
             protocol: PROTOCOL,
             name: "client".into(),
             team: "Qirex".into(),
@@ -231,6 +233,7 @@ fn every_datagram_round_trips_with_the_exact_bits() {
 #[test]
 fn a_bad_message_is_refused_by_name() {
     let hello = Control::Hello {
+        livery: String::new(),
         protocol: PROTOCOL,
         name: "x".into(),
         team: String::new(),
@@ -340,4 +343,49 @@ fn a_board_round_trips_on_the_wire_and_as_a_hex_line() {
         Ok(Board::default())
     );
     assert!(board.same_race_as(&board));
+}
+
+/// A skin is a stranger's text: one that is no short plain name is read as the default paint,
+/// never a refusal, and no more are kept than there are seats.
+#[test]
+fn a_skin_that_is_no_folder_name_is_read_as_none() {
+    let hello = |livery: &str| Control::Hello {
+        protocol: PROTOCOL,
+        name: "client".into(),
+        team: "Feisar".into(),
+        livery: livery.into(),
+        token: String::new(),
+    };
+    for bad in [
+        "..",
+        "livery2/../..",
+        r"a\b",
+        "a b",
+        "\u{e9}",
+        &"x".repeat(33),
+        &"x".repeat(60_000),
+    ] {
+        assert_eq!(Control::decode(&hello(bad).encode()), Ok(hello("")));
+    }
+    assert_eq!(
+        Control::decode(&hello("livery4").encode()),
+        Ok(hello("livery4"))
+    );
+
+    let sent = RaceParams {
+        liveries: vec!["../x".into(); oag_gameplay::MAX_PLAYERS + 40],
+        ..params()
+    };
+    let welcome = Control::Welcome {
+        seat: 0,
+        params: sent,
+        fingerprint: 1,
+    };
+    let Ok(Control::Welcome { params: read, .. }) = Control::decode(&welcome.encode()) else {
+        panic!("an over-long list is read, not refused");
+    };
+    assert_eq!(
+        read.liveries,
+        vec![String::new(); oag_gameplay::MAX_PLAYERS]
+    );
 }

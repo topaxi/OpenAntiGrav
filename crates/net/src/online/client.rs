@@ -5,6 +5,7 @@
 //! updates the fields, and the screens (or a test) read the fields.
 
 use crate::link::Link;
+use crate::wire::Pick;
 use crate::wire::board::Board;
 use crate::wire::online::{
     Edition, HostOffer, Message, RaceJob, Refusal, RoomInfo, RoomSettings, Snapshot,
@@ -470,12 +471,19 @@ impl LobbyClient {
         self.link.send_lobby(&Message::Edit(settings));
     }
 
-    /// Picks a team and says ready, or takes it back.
+    /// Picks a team and its skin and says ready, or takes it back.
     ///
     /// `assist` is the Pilot Assist level this person flies with if the room allows it.
-    pub fn ready(&mut self, team: &str, ready: bool, assist: oag_physics::pilot_assist::Level) {
+    pub fn ready<'a>(
+        &mut self,
+        pick: impl Into<Pick<'a>>,
+        ready: bool,
+        assist: oag_physics::pilot_assist::Level,
+    ) {
+        let pick = pick.into();
         self.link.send_lobby(&Message::Ready {
-            team: team.to_string(),
+            team: pick.team.to_string(),
+            livery: pick.livery.to_string(),
             ready,
             assist: assist_index(assist),
         });

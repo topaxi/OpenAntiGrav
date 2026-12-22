@@ -39,6 +39,7 @@ fn ready(rooms: &mut Rooms, who: ClientId, team: &str, ready: bool) -> Option<Me
     rooms.handle(
         who,
         Message::Ready {
+            livery: String::new(),
             team: team.into(),
             ready,
             assist: 0,
