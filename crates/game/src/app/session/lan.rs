@@ -37,7 +37,7 @@ use crate::app::overlay::{Prompt, Purpose};
 
 use crate::app::screen_stage::Screen as StackScreen;
 
-use super::Session;
+use super::{Session, family};
 
 mod share;
 
@@ -328,7 +328,7 @@ impl Session {
             oag_net::wt::hex(&hosted.hash()),
             if hosted.announcing() { "on" } else { "off" }
         );
-        let (team, livery) = self.lan_craft("");
+        let (team, livery) = self.lan_craft(shared);
         let own = Pending::new(
             Box::new(own_link),
             &name,
@@ -349,10 +349,7 @@ impl Session {
         let Some(shell) = self.shell.as_ref() else {
             return;
         };
-        let labels = Labels::read_lan_lobby(&shell.strings);
-        let mut screen = Join::new(labels, oag_gameplay::MAX_PLAYERS);
-        screen.set_footnote(self.family_note(shared));
-        self.show_lan_screen(screen);
+        self.show_lan_screen(family::host_screen(shell.half, shared, &shell.strings));
     }
 
     /// JOIN GAME: Ship Select first (the pick goes in the hello), then the host list.
@@ -625,7 +622,7 @@ impl Session {
             crate::lan_list::unrunnable(&facts.here(), &host.advert, strings)
         });
         // The joiner's own pick is judged here, where it is known.
-        let (team, _) = self.lan_craft(&host.advert.title);
+        let (team, _) = self.lan_craft(family::open_to_family(&host.advert));
         let lack = self
             .lan_facts
             .as_ref()

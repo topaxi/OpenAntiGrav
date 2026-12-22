@@ -3,7 +3,13 @@
 //! family's beside them on a circuit the family shares, and a joiner of another title's room
 //! never asks for a craft that room cannot have.
 
+#[cfg(not(target_arch = "wasm32"))]
+use oag_title::cross_play::Half;
+#[cfg(not(target_arch = "wasm32"))]
+use oag_ui::language::StringTable;
 use oag_ui::menu;
+#[cfg(not(target_arch = "wasm32"))]
+use oag_ui_screens::join::{Join, Labels};
 
 use super::Session;
 #[cfg(not(target_arch = "wasm32"))]
@@ -59,16 +65,15 @@ impl Session {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl Session {
-    /// The ship and livery to ask a room of the title `host` for (empty for this machine's
-    /// own): the pick, or, where another title's room cannot have that craft, the stored
-    /// family craft, or none, which is the host's to give.
-    pub(super) fn lan_craft(&self, host: &str) -> (String, String) {
+    /// The ship and livery to ask a room for: the pick, or, in a room that is `open` to the whole
+    /// family and cannot have that craft, the stored family craft, or none, which is the host's
+    /// to give.
+    pub(super) fn lan_craft(&self, open: bool) -> (String, String) {
         let picked = (self.lan_team.clone(), self.lan_livery.clone());
         let Some(shell) = self.shell.as_ref() else {
             return picked;
         };
-        let other = !host.is_empty() && host != shell.title.name;
-        let Some(half) = shell.half.filter(|_| other) else {
+        let Some(half) = shell.half.filter(|_| open) else {
             return picked;
         };
         let race = &self.settings.race;
@@ -78,19 +83,6 @@ impl Session {
             half,
             picked,
             (stored, livery.unwrap_or_default().to_string()),
-        )
-    }
-
-    /// The line a room open to the whole family (`shared`) says to a player whose own craft and
-    /// circuits it leaves out.
-    pub(super) fn family_note(&self, shared: bool) -> Option<String> {
-        let shell = self.shell.as_ref()?;
-        shell.half.filter(|half| shared && half.is_guest())?;
-        Some(
-            shell
-                .strings
-                .get_or_fallback("OAG_LAN_HD_ONLY", "HD SHIPS AND CIRCUITS ONLY")
-                .to_string(),
         )
     }
 
@@ -108,10 +100,51 @@ impl Session {
     }
 }
 
+/// Whether the room `advert` describes takes in every title of its family.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn open_to_family(advert: &oag_net::discovery::Advert) -> bool {
+    !advert.family.is_empty()
+}
+
+/// The host's lobby, for a race that is `open` to the whole family or is not.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn host_screen(half: Option<Half>, open: bool, strings: &StringTable) -> Join {
+    let labels = Labels::read_lan_lobby(strings);
+    let mut screen = Join::new(labels, oag_gameplay::MAX_PLAYERS);
+    screen.set_footnote(footnote(half, open, strings));
+    screen
+}
+
+/// A joiner's wait in such a room.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn joined_screen(half: Option<Half>, open: bool, strings: &StringTable) -> Join {
+    let mut screen = Join::new(Labels::read_lan_list(strings), 0).as_list();
+    screen.set_hint(
+        strings
+            .get_or_fallback(
+                "OAG_LAN_WAIT_HINT",
+                "WAITING FOR THE HOST TO START THE RACE",
+            )
+            .to_string(),
+    );
+    screen.set_footnote(footnote(half, open, strings));
+    screen
+}
+
+/// The line an `open` room says to a player whose own craft and circuits it leaves out.
+#[cfg(not(target_arch = "wasm32"))]
+fn footnote(half: Option<Half>, open: bool, strings: &StringTable) -> Option<String> {
+    half.filter(|half| open && half.is_guest()).map(|_| {
+        strings
+            .get_or_fallback("OAG_LAN_HD_ONLY", "HD SHIPS AND CIRCUITS ONLY")
+            .to_string()
+    })
+}
+
 /// The first of `picked` and `stored` (a ship and its livery) the family flies, else none.
 #[cfg(not(target_arch = "wasm32"))]
 fn family_craft(
-    half: oag_title::cross_play::Half,
+    half: Half,
     picked: (String, String),
     stored: (String, String),
 ) -> (String, String) {
@@ -128,9 +161,7 @@ mod tests {
     /// 2048's own craft are in no HD title: asked for one, an HD host turns the player away.
     #[test]
     fn a_2048_player_asks_an_hd_room_for_an_hd_craft_or_for_none() {
-        let vita = oag_source::title::by_slug("wipeout-2048").expect("known");
-        let half =
-            oag_title::cross_play::Half::of(vita, ["dlc1.psarc", "dlc2.psarc"]).expect("both");
+        let half = half("wipeout-2048");
         let craft = |ship: &str| (ship.to_string(), format!("livery of {ship}"));
         let asked = |picked: &str, stored: &str| family_craft(half, craft(picked), craft(stored)).0;
         assert_eq!(asked(r"Feisar2048\3", "Assegai"), "Assegai");
@@ -138,23 +169,82 @@ mod tests {
         assert_eq!(asked(r"Feisar2048\3", r"Qirex2048\1"), "");
     }
 
-    /// Both lobbies ask for the line: the host's own and a joiner's wait.
+    /// A 2048 player reads the line in both lobbies of a room open to HD, and in no other; an HD
+    /// player never does.
     #[test]
-    fn a_host_and_a_joiner_both_get_the_line() {
-        assert!(include_str!("lan.rs").contains("screen.set_footnote(self.family_note(shared));"));
-        assert!(include_str!("lan/share.rs").contains("let note = self.family_note(shared);"));
+    fn a_2048_host_and_joiner_read_that_only_hd_craft_race() {
+        let strings = StringTable::from_xml("<Strings/>");
+        let (vita, hd) = (half("wipeout-2048"), half("wipeout-hd"));
+        let skin = oag_ui::menu::Skin::new(
+            oag_hd::TITLE.front_end.unwrap().menu.unwrap(),
+            oag_display::space::Space::PSP,
+            22.0,
+        );
+        for (half, open, reads) in [
+            (Some(vita), true, true),
+            (Some(vita), false, false),
+            (Some(hd), true, false),
+            (None, true, false),
+        ] {
+            for screen in [host_screen, joined_screen] {
+                let drawn = screen(half, open, &strings).body(&skin, &menu::Frame::default());
+                let said = drawn.iter().any(|draw| {
+                    matches!(draw, oag_ui::frontend::Draw::Text { text, .. }
+                        if text == "HD SHIPS AND CIRCUITS ONLY")
+                });
+                let title = half.map(|half| half.title());
+                assert_eq!(said, reads, "{title:?}, open {open}");
+            }
+        }
     }
 
-    /// The lobby's HD-only line is for the title whose own craft and circuits stay out.
+    /// The line holds before an HD player is there: a second 2048 player whose picked and stored
+    /// craft are 2048's own takes the host's, and HD can still join.
     #[test]
-    fn only_2048_is_a_guest_in_a_room_of_both_titles() {
-        let guest = |slug: &str| {
-            let title = oag_source::title::by_slug(slug).expect("known");
-            oag_title::cross_play::Half::of(title, ["dlc1.psarc", "dlc2.psarc"])
-                .expect("both")
-                .is_guest()
+    fn a_2048_craft_never_shuts_hd_out_of_an_open_room() {
+        use oag_net::lobby::{Lobby, Titles};
+        let vita = half("wipeout-2048");
+        let mut lobby = Lobby::new();
+        lobby.take_titles(Titles {
+            host: vita.title().into(),
+            half: Some(vita),
+        });
+        let mut ends = Vec::new();
+        let mut join = |title: &str, team: &str| {
+            let (end, host) = oag_net::link::Loopback::pair();
+            lobby.join(Box::new(host));
+            let pick = oag_net::wire::Pick {
+                team,
+                title,
+                family: vita.play().family,
+                ..Default::default()
+            };
+            ends.push(oag_net::client::Client::connect_as(
+                Box::new(end) as Box<dyn oag_net::link::Link>,
+                "p",
+                pick,
+            ));
+            lobby.poll();
+            lobby.len()
         };
-        assert!(guest("wipeout-2048"));
-        assert!(!guest("wipeout-hd"));
+        let own = |ship: &str| (ship.to_string(), String::new());
+        assert_eq!(join(vita.title(), "Triakis"), 1);
+        assert_eq!(
+            join(vita.title(), r"Feisar2048\3"),
+            1,
+            "a 2048 craft got in"
+        );
+        let (asked, _) = family_craft(vita, own(r"Feisar2048\3"), own(r"Qirex2048\1"));
+        assert_eq!(join(vita.title(), &asked), 2);
+        assert_eq!(
+            join(half("wipeout-hd").title(), "Assegai"),
+            3,
+            "HD is shut out"
+        );
+    }
+
+    fn half(slug: &str) -> Half {
+        let title = oag_source::title::by_slug(slug).expect("known");
+        Half::of(title, ["dlc1.psarc", "dlc2.psarc"]).expect("both")
     }
 }

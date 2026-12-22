@@ -58,6 +58,10 @@ pub struct Lobby {
     shelf: Option<crate::mod_share::Shelf>,
 }
 
+fn no_such_ship() -> Control {
+    rejected("the host does not have your ship".to_string())
+}
+
 fn rejected(reason: String) -> Control {
     Control::Reject { reason }
 }
@@ -99,11 +103,13 @@ impl Lobby {
     }
 
     /// Why somebody with `title` open, who races `family` and flies `team`, cannot join the
-    /// people waiting; `None` when they can. A room of one title asks nothing. A mixed one
-    /// takes only people who hold the family's content, in craft every title of it has.
+    /// people waiting; `None` when they can. A room open to the family takes only craft every
+    /// title of it has, whoever is in it, so that nobody shuts the other title out. A mixed one
+    /// takes only people who hold the family's content too.
     fn title_refusal(&self, title: &str, family: &str, team: &str) -> Option<Control> {
+        let flies = |half: Half| team.is_empty() || half.flies(team);
         if !self.is_other(title) && !self.mixed() {
-            return None;
+            return (!self.titles.half.is_none_or(flies)).then(no_such_ship);
         }
         let Some(half) = self.titles.half else {
             return Some(rejected(format!(
@@ -117,12 +123,7 @@ impl Lobby {
                 family: ours.to_string(),
             });
         }
-        let flies = |team: &str| team.is_empty() || half.flies(team);
-        if !flies(team) {
-            return Some(rejected("the host does not have your ship".to_string()));
-        }
-        (!self.waiting.iter().all(|waiting| flies(&waiting.team)))
-            .then(|| rejected("someone picked a ship you don't have".to_string()))
+        (!flies(half)).then(no_such_ship)
     }
 
     /// A new connection. It waits when its hello arrives.
@@ -198,9 +199,7 @@ impl Lobby {
                         }
                     }
                 }
-                Ok(Control::Hello { protocol, .. }) if protocol == PROTOCOL => {
-                    rejected("the host does not have your ship".to_string())
-                }
+                Ok(Control::Hello { protocol, .. }) if protocol == PROTOCOL => no_such_ship(),
                 Ok(Control::Hello { protocol, .. }) => rejected(format!(
                     "this host speaks protocol {PROTOCOL}, you speak {protocol}"
                 )),

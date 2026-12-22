@@ -22,7 +22,7 @@ use oag_ui_screens::prompt::{Confirm, ConfirmLabels};
 
 use super::{Lan, LanFacts, Step};
 use crate::app::overlay::{Prompt, Purpose};
-use crate::app::session::Session;
+use crate::app::session::{Session, family};
 use crate::mods::race_mods::NetMount;
 use crate::net_play::Pending;
 use oag_net::race_mods::lacking;
@@ -183,8 +183,8 @@ impl Session {
             });
             return;
         }
-        let (team, livery) = self.lan_craft(&to.advert.title);
-        let shared = !to.advert.family.is_empty();
+        let open = family::open_to_family(&to.advert);
+        let (team, livery) = self.lan_craft(open);
         let pending = Box::new(
             Pending::new(
                 Box::new(connected.link),
@@ -205,13 +205,8 @@ impl Session {
                 to,
             },
         });
-        self.show_waiting_screen(self.lan_say(
-            "OAG_LAN_WAIT_HINT",
-            "WAITING FOR THE HOST TO START THE RACE",
-        ));
-        let note = self.family_note(shared);
-        if let Some(screen) = self.stack.lan_screen_mut() {
-            screen.set_footnote(note);
+        if let Some(shell) = self.shell.as_ref() {
+            self.show_lan_screen(family::joined_screen(shell.half, open, &shell.strings));
         }
     }
 

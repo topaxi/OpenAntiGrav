@@ -114,7 +114,7 @@ eight-row board on both machines.
 
 2048's own five teams are in no HD title. So 2048's LAN HOST GAME page adds the
 twelve HD/Fury teams to its TEAM row while the circuit, mode and class are ones
-the family shares, and a 2048 player who joins an HD room asks for the HD craft
+the family shares, and a 2048 player who joins a room open to both titles asks for the HD craft
 they last stored, or for none, which takes the host's. HD rooms and pages do not
 change. A 2048 host in one of 2048's own craft is joinable by 2048 alone.
 
@@ -134,10 +134,11 @@ player's language).
 ### What the lobby says
 
 In a room open to both titles every 2048 player, the host included, reads
-`HD SHIPS AND CIRCUITS ONLY` under the rows (`Session::family_note`). HD/Fury
+`HD SHIPS AND CIRCUITS ONLY` under the rows (`session/family.rs`). HD/Fury
 players do not: nothing of theirs stays out. It shows from the moment the room
-opens, not first when an HD player joins. Until one does, another 2048 player may
-still sit in it with one of 2048's own craft, which then keeps HD players out.
+opens, and holds from then on: a 2048 joiner asks for an HD craft before any HD
+player is there, and the host turns one of 2048's own craft away, because a craft
+like that in the room would keep HD players out.
 
 ### Differences left
 
