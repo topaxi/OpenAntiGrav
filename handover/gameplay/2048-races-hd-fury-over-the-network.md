@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [2048, hd]
 updated: 2026-12-22
-summary: "2048 with both packs races HD/Fury on a LAN and online in a Single Race or an Eliminator; Tournament needs a network tournament first, Zone Battle still refuses"
+summary: "2048 with both packs races HD/Fury on a LAN and online, Single Race or Eliminator; Tournament and Zone Battle still refuse"
 categories: [gameplay, frontend]
 ---
 
