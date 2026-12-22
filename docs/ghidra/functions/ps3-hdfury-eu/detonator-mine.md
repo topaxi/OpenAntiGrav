@@ -450,9 +450,10 @@ go red without the triggers and without the recolour.
 Frames (ours only, no original): Omega's default circuit and 2048's `zone_1`, EMP at 30 charges. Before, only the
 wave and its sparks; after, the recoloured blast, glass shards and streaks.
 
-**Open: a circuit with no `Detonator Mine Colour`** (2048's default circuit) plays the file's white tables, which on a
-whole stage's mines reads as one white flash. The original's explode recolours unconditionally from the stage record,
-so what it draws there, and whether it runs Detonator on that circuit, is unread.
+**A circuit with no `Detonator Mine Colour`** (2048's own, the default circuit among them) plays the file's white
+tables, which on a whole stage's mines reads as one white flash. The selection lists never offer Detonator there
+([detonator-mode.md](detonator-mode.md), "2048's grade on its own circuits"); only a direct load reaches it, so what
+the original's explode would draw on one is left unread. On DLC1's `zone_1` the blast is recoloured.
 
 **A race loads only the effects its mode can fire.** Our sprite sheet is one 4096 by 4096 texture (**chosen**,
 `oag_fx::psys::sprite::SHEET_SIZE`), and Omega's pictures with every trigger loaded do not fit: with the three effects
