@@ -385,14 +385,27 @@ pub enum AddKind {
     PictureAdd,
     /// The picture's square weighed by its own alpha.
     PictureByAlpha,
-    /// The picture's alpha times the tint.
+    /// The picture's alpha times the tint the vertex carries.
     PictureAlpha,
+    /// The picture's own square, the output alpha a constant.
+    OwnPicture,
+    /// The third binding's picture times the tint the vertex carries.
+    VertexTinted,
     /// The reflection map's add, gated by the diffuse alpha.
     ReflectMap,
     /// The video screen times its cell overlay.
     ScreenCell,
     /// The same product with the overlay moving in `u`, `scroll` a second.
     GradientCell,
+}
+
+impl AddKind {
+    /// Whether the material's tint rides its vertices (`rg` in `texcoord2`, `b` in
+    /// `specular_exponent`) and not the glow-table row.
+    #[must_use]
+    pub const fn reads_vertex_tint(self) -> bool {
+        matches!(self, Self::PictureAlpha | Self::VertexTinted)
+    }
 }
 
 /// What weighs a [`Surface::CapScroll`] picture before it is added.

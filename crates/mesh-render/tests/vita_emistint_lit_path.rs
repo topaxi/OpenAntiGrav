@@ -40,7 +40,7 @@ fn vertex(position: [f32; 3]) -> GpuVertex {
     }
 }
 
-fn model(tint: [f32; 3]) -> Model {
+pub fn model(tint: [f32; 3]) -> Model {
     let vertices = vec![
         vertex([-0.9, -0.9, 0.5]),
         vertex([0.9, -0.9, 0.5]),
@@ -201,7 +201,7 @@ fn a_per_vertex_entry_multiplies_the_picture_by_the_vertex_colour() {
 }
 
 /// A draw of a model under a scene on the test adapter, or `None` where there is none.
-fn drawer() -> Option<impl Fn(&Model, Scene) -> [u8; 4]> {
+pub fn drawer() -> Option<impl Fn(&Model, Scene) -> [u8; 4]> {
     let instance = wgpu::Instance::default();
     let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
         eprintln!("no GPU adapter: skipping");

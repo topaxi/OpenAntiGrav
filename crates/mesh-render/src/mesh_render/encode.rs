@@ -739,17 +739,20 @@ fn surface_row(surface: &Surface) -> Emissive {
             },
             [
                 match kind {
-                    AddKind::EmissiveAdd => PROGRAM_EMISSIVE_ADD,
+                    AddKind::EmissiveAdd | AddKind::VertexTinted => PROGRAM_EMISSIVE_ADD,
                     AddKind::AlphaMask => PROGRAM_EMISSIVE_ALPHA_MASK,
-                    AddKind::PictureAdd | AddKind::PictureByAlpha => PROGRAM_PICTURE_ADD,
-                    AddKind::PictureAlpha => PROGRAM_PICTURE_ALPHA_EMISSIVE,
+                    AddKind::PictureAdd
+                    | AddKind::PictureByAlpha
+                    | AddKind::PictureAlpha
+                    | AddKind::OwnPicture => PROGRAM_PICTURE_ADD,
                     AddKind::ReflectMap => PROGRAM_REFLECT_MAP,
                     AddKind::ScreenCell | AddKind::GradientCell => PROGRAM_SCREEN_CELL,
                 },
-                if kind == AddKind::PictureByAlpha {
-                    1.0
-                } else {
-                    0.0
+                match kind {
+                    AddKind::PictureByAlpha | AddKind::VertexTinted => 1.0,
+                    AddKind::PictureAlpha => 2.0,
+                    AddKind::OwnPicture => 3.0,
+                    _ => 0.0,
                 },
             ],
         ),

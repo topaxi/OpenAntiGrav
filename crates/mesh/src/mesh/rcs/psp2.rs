@@ -959,6 +959,8 @@ fn build_scanned(
             let (lightmap_texcoord, texcoord2) = clocked
                 .pairs(submesh.material, texcoord)
                 .unwrap_or((lightmap_texcoord, texcoord2));
+            let (texcoord2, specular_exponent) =
+                emissive_add.authored_tint(submesh.material, (texcoord2, specular_exponent));
             model.vertices.push(GpuVertex {
                 quake: wave.flag(submesh.material, shape),
                 position,

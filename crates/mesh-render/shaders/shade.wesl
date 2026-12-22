@@ -344,6 +344,16 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
             in.colour = vec4<f32>(1.0, 1.0, 1.0, in.colour.a);
         }
     }
+    // The tint a 2048 wall's emissive takes from its vertices (modes 8 and 20,
+    // `mesh::rcs::psp2::emissive_add`): `rg` in the second pair, `b` in the specular lane, which its
+    // program does not read.
+    let wall_tint = vec3<f32>(in.lightmap_texcoord.zw, in.specular_exponent);
+    let wall_tinted = material_row(in.slots) != 0u
+        && ((program_in(row_scale.z, 8u, 8u) && row_scale.w > 0.5)
+            || (program_in(row_scale.z, 20u, 20u) && row_scale.w > 1.5 && row_scale.w < 2.5));
+    if wall_tinted {
+        in.specular_exponent = 32.0;
+    }
     // **Omega's `_shadow` crowds** (`Emissive::program` mode 16, `mesh::rcs::psp2::crowd`): the light
     // is `Ambient + constantAmbientColour + sun * sat(N.L)` and the lit picture is times `Shadowed`.
     let crowd_lit = program_in(row_scale.z, 16u, 16u);
@@ -1446,6 +1456,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
     if program_in(glow_program, 8u, 9u) {
         let mask = material_sample(MATERIAL_PAD_MASK, in.texcoord);
         emissive_add = select(vec3<f32>(mask.a), decode(mask.rgb), program_in(glow_program, 8u, 8u)) * glow_tint_offset.rgb;
+        if wall_tinted {
+            emissive_add *= wall_tint * (1.0 - zone_program);
+        }
     }
     // Program 40's own add: the fourth binding's `EmissiveMap`, or the picture by its own alpha.
     if program_in(glow_program, 40u, 40u) {
@@ -1497,10 +1510,16 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         emissive_add = decode(map.rgb) * texel.a * glow_tint_offset.rgb;
     }
     // **2048's `dc_diffusetexturealphaemissive`** (mode 20): the lit picture's square joins the sum
-    // (`mad light, D^2, D^2`), neither lit nor shadowed; by its own alpha where the second lane is set
-    // (`fc06_phong_alphaemis_alpha`).
+    // (`mad light, D^2, D^2`), neither lit nor shadowed. The second lane picks its siblings, whose
+    // Zone variants add nothing: by its own alpha (1), that alpha times the vertex's tint (2), the
+    // square again (3).
     if program_in(glow_program, 20u, 20u) {
-        emissive_add = decode(picture.rgb) * glow_tint_offset.rgb * select(1.0, first.a, row_scale.w > 0.5);
+        emissive_add = decode(picture.rgb) * glow_tint_offset.rgb;
+        if wall_tinted {
+            emissive_add = first.a * wall_tint * (1.0 - zone_program);
+        } else if row_scale.w > 0.5 {
+            emissive_add *= select(first.a, 1.0, row_scale.w > 2.5) * (1.0 - zone_program);
+        }
     }
     // **HD's emissive-in-alpha families** (`Emissive::program` mode 12, `mesh::rcs::alpha_emissive`):
     // `MAD H.xyz, T.wwww, C, lit`, `T` the picture's own fetch and `C` the material's emissive

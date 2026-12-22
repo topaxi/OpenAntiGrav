@@ -23,9 +23,9 @@
 //! and the awning's alpha is the picture's (`AddKind::PictureAdd`).
 //!
 //! **Four Lambert files add an emissive the same way** (`docs/formats/2048-material-params.md`, "The
-//! lit walls' own emissive"): `fc07_lambert_emmisive` its `EmissiveMap`'s square times `Tint`,
+//! lit walls' own emissive"): `fc07_lambert_emmisive` its `EmissiveMap`'s square times `Tint` (`AddKind::VertexTinted`),
 //! `fc06_lambert_emmissive_alpha` the picture's alpha times `Tint` (`AddKind::PictureAlpha`),
-//! `fc06_lambert_emissive` the picture's own square, and `fc06_phong_alphaemis_alpha` that square
+//! `fc06_lambert_emissive` the picture's own square (`AddKind::OwnPicture`), and `fc06_phong_alphaemis_alpha` that square
 //! by the picture's alpha (`AddKind::PictureByAlpha`).
 //!
 //! The picture rides the third binding ([`crate::mesh::Model::pad_masks`]), the tint is one
@@ -72,6 +72,9 @@ pub(super) struct Add {
     pub swapped: bool,
     /// Whether the vertex's `VertexColour1` rides the colour lane, to tint the moving picture.
     pub vertex_tint: bool,
+    /// The material's own tint, carried on its vertices in place of a glow-table row: one circuit
+    /// authors up to 160 of them (`AddKind::reads_vertex_tint`).
+    pub authored_tint: Option<[f32; 3]>,
     /// Added to the second coordinate pair's `v`.
     pub phase: f32,
 }
@@ -128,6 +131,18 @@ impl Plan {
                 crate::mesh::DEFAULT_SPECULAR_EXPONENT,
             )
         })
+    }
+
+    /// The `(texcoord2, specular_exponent)` lanes of a vertex whose material's tint rides them,
+    /// `rg` and `b`; the lanes given for any other. The materials that do so read neither.
+    pub fn authored_tint(
+        &self,
+        material: Option<usize>,
+        lanes: ([f32; 2], f32),
+    ) -> ([f32; 2], f32) {
+        self.of(material)
+            .and_then(|a| a.authored_tint)
+            .map_or(lanes, |[r, g, b]| ([r, g], b))
     }
 
     /// Whether any material rides the third binding.
@@ -315,7 +330,7 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
     } else if stem.eq_ignore_ascii_case("fc07_lambert_emmisive") {
         Some(Kind {
             mask: Some("EmissiveMap"),
-            kind: AddKind::EmissiveAdd,
+            kind: AddKind::VertexTinted,
             colour: None,
             tint: Some("Tint"),
             ps4: false,
@@ -333,7 +348,7 @@ fn kind_of(material: &Material, ps4: bool) -> Option<Kind> {
     } else if stem.eq_ignore_ascii_case("fc06_lambert_emissive") {
         Some(Kind {
             mask: None,
-            kind: AddKind::PictureAdd,
+            kind: AddKind::OwnPicture,
             colour: None,
             tint: None,
             ps4: false,
@@ -437,9 +452,11 @@ pub(super) fn plan(
                 loaded
             }
         };
+        let authored = [channel(0), channel(1), channel(2)];
+        let on_vertex = kind.reads_vertex_tint();
         let entry = Described::of(Surface::EmissiveAdd {
             kind,
-            tint: [channel(0), channel(1), channel(2)],
+            tint: if on_vertex { UNIT } else { authored },
             scroll: scroll
                 .and_then(|name| material.param(name_hash(name)))
                 .and_then(|v| v.first().copied())
@@ -461,15 +478,10 @@ pub(super) fn plan(
                 .and_then(|name| material.sampler(name_hash(name)))
                 .filter(|p| !p.is_empty())
                 .map(str::to_string),
-            alpha_gated: match kind {
-                AddKind::ReflectMap => true,
-                // `fc06_lambert_emissive` writes a constant alpha.
-                AddKind::PictureAdd => !super::circuit_pads::material_stem(&material.name)
-                    .eq_ignore_ascii_case("fc06_lambert_emissive"),
-                _ => false,
-            },
+            alpha_gated: kind == AddKind::ReflectMap || kind == AddKind::PictureAdd,
             swapped: kind == AddKind::ScreenCell,
             vertex_tint: false,
+            authored_tint: on_vertex.then_some(authored),
             phase: 0.0,
         });
         crate::mesh::rcs::census::claim(
@@ -518,6 +530,7 @@ fn admit_pair(
         alpha_gated: reading.alpha_out,
         swapped: reading.swapped,
         vertex_tint,
+        authored_tint: None,
         phase: reading.phase,
     })
 }
@@ -570,24 +583,38 @@ mod tests {
     }
 
     #[test]
-    fn the_track_surface_adds_its_emissive_map_untinted_on_2048_only() {
-        let road = kind_of(&named("data/art/published/environments/shared/objectlibrary/materials/fc16_phong_AlphaSpec_Normal_Emissive.rcsmaterial"), false)
-        .expect("admitted");
-        assert_eq!(road.mask, Some("EmissiveMap"));
-        assert_eq!(road.kind, AddKind::EmissiveAdd);
-        assert_eq!(
-            road.tint, None,
-            "the programs multiply the square by nothing"
-        );
-        assert!(!road.ps4);
-        assert!(
-            kind_of(
-                &named("x/materials/fc16_phong_alpha_normal_specpow.rcsmaterial"),
-                false
-            )
-            .is_none(),
-            "the sibling without an emissive map adds nothing"
-        );
+    fn the_lit_walls_carry_their_tint_on_the_vertex() {
+        for (file, mask, tint, kind) in [
+            (
+                "fc07_lambert_emmisive",
+                Some("EmissiveMap"),
+                Some("Tint"),
+                AddKind::VertexTinted,
+            ),
+            (
+                "fc06_lambert_emmissive_alpha",
+                None,
+                Some("Tint"),
+                AddKind::PictureAlpha,
+            ),
+            ("fc06_lambert_emissive", None, None, AddKind::OwnPicture),
+            (
+                "fc06_phong_alphaemis_alpha",
+                None,
+                None,
+                AddKind::PictureByAlpha,
+            ),
+        ] {
+            let name = named(&format!("x/materials/{file}.rcsmaterial"));
+            let wall = kind_of(&name, false).expect("admitted");
+            assert_eq!(
+                (wall.mask, wall.tint, wall.kind),
+                (mask, tint, kind),
+                "{file}"
+            );
+            assert_eq!(kind.reads_vertex_tint(), tint.is_some(), "{file}");
+            assert!(kind_of(&name, true).is_none_or(|k| !k.ps4), "{file}");
+        }
     }
 
     #[test]

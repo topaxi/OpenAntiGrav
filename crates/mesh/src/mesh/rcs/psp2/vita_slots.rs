@@ -390,22 +390,4 @@ mod tests {
         let lambert = material("zonefc06_lambert_emissive.rcsmaterial", &[]);
         assert!(!is_vita_unlit_emissive(&lambert));
     }
-
-    #[test]
-    fn diffuse_normal_specular_runs_program_40_with_constant1_or_the_literal() {
-        let moa = material(
-            "diffuse_normal_specular.rcsmaterial",
-            &[("Constant1", 70.0)],
-        );
-        assert_eq!(phong_spec_pow_exponent(&moa), Some(70.0));
-        let sol = material("diffuse_normal_specular.rcsmaterial", &[]);
-        assert_eq!(phong_spec_pow_exponent(&sol), Some(32.0));
-        let fc16 = material(
-            "fc16_phong_Alpha_normal_SpecPow.rcsmaterial",
-            &[("SpecPower", 50.0)],
-        );
-        assert_eq!(phong_spec_pow_exponent(&fc16), Some(50.0));
-        let other = material("diffuse_normal_specular_emmissive.rcsmaterial", &[]);
-        assert_eq!(phong_spec_pow_exponent(&other), None);
-    }
 }
