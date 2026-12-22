@@ -1151,11 +1151,14 @@ mod tests {
                     let options = oag_raceplay::Options {
                         source: source.clone(),
                         no_effects: true,
+                        livery: Some("livery2".into()),
                         ..oag_raceplay::Options::default()
                     };
                     let options = net
                         .race_options(options, &mods, &Default::default())
                         .expect("the options");
+                    // This machine's paint is for its own craft, and slot 0 is the host's.
+                    assert_eq!(options.livery.is_some(), net.seat() == 0, "{}", net.seat());
                     assert_eq!(options.mode, mode);
                     assert_eq!(options.eliminator_rules, rules);
                     assert_eq!(options.eliminator_score_target, target);

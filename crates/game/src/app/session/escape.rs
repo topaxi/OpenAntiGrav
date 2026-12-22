@@ -456,7 +456,9 @@ impl Session {
     /// `TimeTrial`. Guarded by `result_saved`, so a race that saved on finishing writes nothing
     /// twice. A lost device calls it too (`Session::device_check`).
     pub(crate) fn capture_race_result(&mut self) {
-        let unofficial = self.race_is_unofficial();
+        // A network race files nothing, left or finished (`docs/networking/README.md`,
+        // "Held fixed in a network race").
+        let unofficial = self.race_is_unofficial() || self.net.is_some();
         if let Stage::Race(stage) = self.stack.top_mut()
             && !unofficial
         {
@@ -490,11 +492,11 @@ impl Session {
                 }
             }
             if let Some(progress) = stage.campaign_2048_event.as_ref() {
-                self.records.record_campaign(
+                stage.run.filed.record_2048(
+                    &mut self.records,
                     campaign_title.as_deref().unwrap_or(&key.title),
                     &progress.name,
                     observation.campaign_medal,
-                    None,
                 );
             }
             // A mod campaign's medal lives only under its own title.
@@ -504,7 +506,8 @@ impl Session {
                     .filter(|_| stage.run.campaign_custom.is_none()),
                 ..observation
             };
-            self.records.record(key, observation);
+            self.records
+                .record_run(key, observation, &mut stage.run.filed.counted);
             records::save_in_background(&self.records);
         }
     }

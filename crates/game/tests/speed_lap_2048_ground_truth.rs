@@ -158,6 +158,14 @@ fn end_session_finishes_the_run_with_its_best_lap() {
     assert_eq!(row["last_finished"].as_bool(), Some(true), "{row}");
     assert!(row.contains_key("best_lap_ticks"), "{row}");
     assert!(!row.contains_key("best_total_ticks"), "{row}");
+    // END SESSION goes through the pause menu, which files the run too: the
+    // statistics still hold it once.
+    let lifetime = &records["lifetime"][0];
+    assert_eq!(lifetime["laps"], row["last_laps_completed"], "{lifetime}");
+    assert_eq!(
+        lifetime["race_ticks"]["speed_lap"], row["last_tick"],
+        "{lifetime}"
+    );
 }
 
 /// Ended before any lap: the pages still open, nothing is timed and no finishing place is paid.

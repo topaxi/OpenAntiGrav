@@ -1359,16 +1359,11 @@ impl Session {
                     if self.unlock_before.is_none() {
                         self.unlock_before = Some(Box::new(self.records.clone()));
                     }
-                    // The best before this race, which `record_campaign` below overwrites.
-                    let prior = self
-                        .records
-                        .campaign_medal(title, &progress.name)
-                        .and_then(|row| row.best_medal);
-                    self.records.record_campaign(
+                    let prior = stage.run.filed.record_2048(
+                        &mut self.records,
                         title,
                         &progress.name,
                         observation.campaign_medal,
-                        None,
                     );
                     let place = stage.place_paid(observation.place);
                     let banked = stage.race.core.sim.xp_tally_mut().map(|tally| {
@@ -1421,7 +1416,8 @@ impl Session {
                     ..observation
                 };
                 if !unofficial {
-                    self.records.record(key, observation);
+                    self.records
+                        .record_run(key, observation, &mut stage.run.filed.counted);
                     records::save_in_background(&self.records);
                 }
             }

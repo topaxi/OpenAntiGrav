@@ -2568,7 +2568,9 @@ the original's pixels over one region of ours and recompute `mean_grey` with the
 message choice"); the old frame caught "Your most listened to music track is Fenix Funk 5 (Wipeout Edit)" and ours rotated a tournament tip. Ours now draws the
 same way: `oag_ui_screens::news` parses the disc's `Data\Plugins\news\Definition.xml`, draws with the original's weights and no-repeat rule through the seeded
 `oag_core::Rng`, and quotes lifetime statistics `oag_game::records` keeps in the records file (`[[lifetime]]`, per title: laps and time per mode off each recorded race,
-menu time, the race songs heard per track; `Lifetime::favourite` is the most-played, as `Profile_PickFavouriteMusic` is). A mode never raced still says its `TKR_NO*`
+menu time, the race songs heard per track; `Lifetime::favourite` is the most-played, as `Profile_PickFavouriteMusic` is). A race is counted once however often it is
+paused: each pause files it as it stands, so a game closed there keeps it, and a later filing of the same race adds only what came since (`Store::record_run`).
+A network race and a split screen add nothing. A mode never raced still says its `TKR_NO*`
 tip, because the six time items fall back to it at 0. **Not counted, so never shown:** team and circuit statistics, weapons, photos, speed pads, the unlock
 announcements (`TKR_FYI*`); the original's increment sites are not read either.
 

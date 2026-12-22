@@ -447,6 +447,8 @@ impl NetPlay {
             foreign_track: None,
             hull_variant: None,
             skin: None,
+            // Painted on slot 0, the host's craft: a joiner's own paint would land there.
+            livery: options.livery.filter(|_| self.seat() == 0),
             opponent_teams: Vec::new(),
             grid_teams: Vec::new(),
             // A network race is no campaign event: no authored grid to deal.
