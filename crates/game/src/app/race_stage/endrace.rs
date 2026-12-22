@@ -318,10 +318,9 @@ impl EndRaceRuntime {
             }
             screen.texts.retain(|text| {
                 !heads(text)
-                    && !text
-                        .name
-                        .as_deref()
-                        .is_some_and(|name| name.starts_with("ControlText"))
+                    && !text.name.as_deref().is_some_and(|name| {
+                        name.starts_with("ControlText") || name == "ContinueButton"
+                    })
             });
         }
     }

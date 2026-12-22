@@ -309,7 +309,7 @@ impl SimRace {
     /// The results screens' tallies. See [`RunStats`].
     #[must_use]
     pub fn run_stats(&self) -> RunStats {
-        self.outcome.run_stats
+        self.sim.run_stats
     }
 
     /// The team id each grid slot flew, slot 0 the player's - [`SimSetup::slot_teams`].

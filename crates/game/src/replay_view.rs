@@ -123,13 +123,23 @@ const CHAR_WIDTH: f32 = 4.7;
 /// bottom of the picture is the HUD's own (times, speed, shield), so nothing of ours goes there.
 #[must_use]
 pub fn chip_rect(chip: Control, grid: (f32, f32)) -> [f32; 4] {
+    chip_over(chip, grid, false)
+}
+
+/// [`chip_rect`], hard against the top edge over a results page, whose title is just below.
+fn chip_over(chip: Control, grid: (f32, f32), results: bool) -> [f32; 4] {
     let index = CHIPS.iter().position(|&c| c == chip).unwrap_or(0);
     [
         (grid.0 - row_width()) / 2.0 + index as f32 * (CHIP_WIDTH + GAP),
-        MARGIN,
+        top(results),
         CHIP_WIDTH,
         CHIP_HEIGHT,
     ]
+}
+
+/// Where the row of chips starts.
+fn top(results: bool) -> f32 {
+    if results { 1.0 } else { MARGIN }
 }
 
 /// The width of the row of chips.
@@ -146,7 +156,7 @@ pub fn bar_rect(grid: (f32, f32)) -> [f32; 4] {
 }
 
 /// [`bar_rect`] over a results page, which the lines of keys would cover: the bar sits straight
-/// under the chips.
+/// under the chips, at the top edge.
 #[must_use]
 pub fn bar_rect_compact(grid: (f32, f32)) -> [f32; 4] {
     bar_under(grid, 0)
@@ -155,7 +165,7 @@ pub fn bar_rect_compact(grid: (f32, f32)) -> [f32; 4] {
 fn bar_under(grid: (f32, f32), lines: usize) -> [f32; 4] {
     [
         (grid.0 - row_width()) / 2.0 + BAR_INSET,
-        MARGIN + CHIP_HEIGHT + 2.0 + LINE * lines as f32 + if lines == 0 { 1.0 } else { 5.0 },
+        top(lines == 0) + CHIP_HEIGHT + LINE * lines as f32 + if lines == 0 { 1.0 } else { 7.0 },
         row_width() - 2.0 * BAR_INSET,
         BAR_HEIGHT,
     ]
@@ -176,7 +186,7 @@ pub fn control_at(grid: (f32, f32), at: (f32, f32), results: bool) -> Option<Con
     }
     CHIPS
         .into_iter()
-        .find(|&chip| inside(chip_rect(chip, grid)))
+        .find(|&chip| inside(chip_over(chip, grid, results)))
 }
 
 /// The tick a click at `x` on the bar means, out of `ticks`.
@@ -357,7 +367,7 @@ pub fn draw_list(
         list.push(text(centre, y + 2.0, line, Align::Centre));
     }
     for chip in CHIPS {
-        let rect = chip_rect(chip, grid);
+        let rect = chip_over(chip, grid, view.results);
         let label = match chip {
             Control::Play => say(if view.playing && !view.at_end {
                 strings::PAUSE

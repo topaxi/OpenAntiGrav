@@ -47,7 +47,4 @@ pub struct Outcome {
     pub(crate) results: Option<crate::scoreboard::Board>,
     /// Boards taken or replaced so far, for [`crate::SimRace::results_revision`].
     pub(crate) results_revision: u32,
-    /// The tallies the Zone results screen reports - see
-    /// [`RunStats`](crate::results::RunStats).
-    pub(crate) run_stats: crate::results::RunStats,
 }

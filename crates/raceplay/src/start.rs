@@ -782,6 +782,7 @@ impl Race {
         let race = Self {
             core: SimRace {
                 sim: RaceSim {
+                    run_stats: Default::default(),
                     extensions: crate::extensions::Extensions::new(modules).seeded(seed),
                     racing_line: Arc::new(line),
                     ai_order: order.into(),

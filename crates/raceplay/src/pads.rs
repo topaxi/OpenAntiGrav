@@ -171,9 +171,7 @@ impl Race {
                     #[cfg(feature = "view")]
                     let lap = self.core.sim.world.race[slot].lap;
                     #[cfg(feature = "view")]
-                    if self.draws() {
-                        self.core.outcome.run_stats.count_boost(lap);
-                    }
+                    self.core.sim.run_stats.count_boost(lap);
                 }
                 // Zone mode only. `Ship_ApplySpeedupPad` raises its flag under
                 // the mode selector `zone-mode.md` identifies.
