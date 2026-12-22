@@ -47,21 +47,86 @@ pub struct RunStats {
     /// Indexed by lap - 1, like [`oag_race::RaceState::lap_splits`] and bounded by the
     /// same [`oag_race::MAX_RECORDED_LAPS`].
     pub boosts_by_lap: [u32; oag_race::MAX_RECORDED_LAPS],
-    /// The first [`TABLE_LAPS`] laps' times in ticks, `0` for one not flown: HD's Speed Lap
-    /// table lists more laps than [`oag_race::RaceState::lap_splits`] keeps.
-    pub table_lap_ticks: [u32; TABLE_LAPS],
-    /// The speedup pads of those laps.
-    pub table_lap_boosts: [u32; TABLE_LAPS],
-    /// The lap the player was on last tick and where its clock started.
-    lap_seen: (u32, u64),
+    /// The laps HD's Speed Lap table lists.
+    table: LapTable,
     /// The fastest the player's craft has been going, in hundredths of a unit a
     /// second, as `Zone_Update` keeps it: a `u16` of `speed * 100`, replaced when a
     /// larger one comes along.
     top_speed_centi: u16,
 }
 
-/// The most laps [`RunStats`] times for a results table: HD's Speed Lap rows.
+/// The rows of HD's Speed Lap table.
 pub const TABLE_LAPS: usize = 7;
+
+/// One completed lap of the player's.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TableLap {
+    /// 1-based.
+    pub lap: u32,
+    pub ticks: u32,
+    /// Speedup pads entered on it.
+    pub boosts: u32,
+}
+
+/// The completed laps a results table can still show: the latest seven and the fastest.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct LapTable {
+    /// Oldest first; the first [`Self::kept`] entries are laps.
+    latest: [TableLap; TABLE_LAPS],
+    kept: usize,
+    best: Option<TableLap>,
+    /// The lap the player was on last tick and where its clock started.
+    seen: (u32, u64),
+    /// Pads on that lap, and on the one after it: a pad is counted before the tick's lap
+    /// change is seen.
+    pads: [u32; 2],
+}
+
+impl LapTable {
+    #[cfg(feature = "view")]
+    fn count_boost(&mut self, lap: u32) {
+        self.pads[usize::from(lap > self.seen.0 && self.seen.0 > 0)] += 1;
+    }
+
+    fn observe(&mut self, race: &oag_race::RaceState) {
+        let (lap, started) = self.seen;
+        if lap > 0 && race.lap == lap + 1 {
+            let ticks = race
+                .lap_start_tick
+                .saturating_sub(started.max(oag_race::COUNTDOWN_TICKS));
+            self.push(TableLap {
+                lap,
+                ticks: u32::try_from(ticks).unwrap_or(u32::MAX),
+                boosts: self.pads[0],
+            });
+            self.pads = [self.pads[1], 0];
+        }
+        self.seen = (race.lap, race.lap_start_tick);
+    }
+
+    fn push(&mut self, lap: TableLap) {
+        if self.kept == TABLE_LAPS {
+            self.latest.rotate_left(1);
+            self.kept -= 1;
+        }
+        self.latest[self.kept] = lap;
+        self.kept += 1;
+        if self.best.is_none_or(|best| lap.ticks < best.ticks) {
+            self.best = Some(lap);
+        }
+    }
+
+    fn rows(&self) -> impl Iterator<Item = TableLap> + use<> {
+        let mut rows = self.latest;
+        if let Some(best) = self.best
+            && self.kept > 0
+            && best.lap < rows[0].lap
+        {
+            rows[0] = best;
+        }
+        rows.into_iter().take(self.kept)
+    }
+}
 
 impl RunStats {
     /// Folds one tick's speed in. `speed` is the player's `|dot(velocity, forward)|`,
@@ -82,24 +147,18 @@ impl RunStats {
         if let Some(count) = self.boosts_by_lap.get_mut(slot) {
             *count += 1;
         }
-        if let Some(count) = self.table_lap_boosts.get_mut(slot) {
-            *count += 1;
-        }
+        self.table.count_boost(lap);
     }
 
     /// Keeps the time of a lap the player's `race` just completed.
     pub(super) fn observe_lap(&mut self, race: &oag_race::RaceState) {
-        let (lap, started) = self.lap_seen;
-        if lap > 0
-            && race.lap == lap + 1
-            && let Some(time) = self.table_lap_ticks.get_mut(lap as usize - 1)
-        {
-            let ticks = race
-                .lap_start_tick
-                .saturating_sub(started.max(oag_race::COUNTDOWN_TICKS));
-            *time = u32::try_from(ticks).unwrap_or(u32::MAX);
-        }
-        self.lap_seen = (race.lap, race.lap_start_tick);
+        self.table.observe(race);
+    }
+
+    /// The Speed Lap table's rows, in lap order, at most [`TABLE_LAPS`]: the latest laps, with
+    /// the run's fastest taking the first row where it is older than those.
+    pub fn table_rows(&self) -> impl Iterator<Item = TableLap> + use<> {
+        self.table.rows()
     }
 
     /// `ER_TOP_SPEED`'s number: `top * 0xe10 / 100000` in integers, which is the same

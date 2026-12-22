@@ -100,7 +100,9 @@ The Time Trial filler (`0x002239a8`, `EndRaceResults_FillTimeTrialRows`, 78) has
 
 HD's pause row ends the run (`PauseAction::EndSession`) and the results page draws the table above
 (`crates/ui-screens/src/endrace/hd/speed_lap.rs`). Guarded by `speed_lap_hd_ground_truth` and
-`pause_menu_ground_truth::hd_screens`. **The lap total and the gold end are read, not wired**: a run
+`pause_menu_ground_truth::hd_screens`. A run here can fly more laps than the table has rows, which the
+original cannot past its lap total, so the rule past seven is ours: the latest seven laps, the
+fastest taking the first row where it is older than those (`run_stats`). **The lap total and the gold end are read, not wired**: a run
 here ends only from the pause menu, pending a live check of the original. Also open:
 
 - The perfect-lap column (`Gridp`) is not drawn.

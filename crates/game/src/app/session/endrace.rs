@@ -23,21 +23,15 @@ pub(crate) mod prefetch;
 mod pure;
 mod touch;
 
-/// HD's Speed Lap table rows: each completed lap the run kept.
+/// HD's Speed Lap table rows.
 fn speed_lap_rows(stats: oag_raceplay::RunStats) -> Vec<oag_ui_screens::endrace::LapSplit> {
     stats
-        .table_lap_ticks
-        .iter()
-        .zip(stats.table_lap_boosts)
-        .enumerate()
-        .filter(|(_, (ticks, _))| **ticks > 0)
-        .map(
-            |(index, (&ticks, boosts))| oag_ui_screens::endrace::LapSplit {
-                lap: index as u32 + 1,
-                ticks,
-                boosts: Some(boosts),
-            },
-        )
+        .table_rows()
+        .map(|row| oag_ui_screens::endrace::LapSplit {
+            lap: row.lap,
+            ticks: row.ticks,
+            boosts: Some(row.boosts),
+        })
         .collect()
 }
 
