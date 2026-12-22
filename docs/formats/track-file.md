@@ -80,7 +80,7 @@ speed = false      # the speed pads
 ```
 
 The key is the race mode's name: `time_trial`, `speed_lap`, `zone`, `single_race`, `eliminator`,
-`head_to_head`, `detonator`, `tournament`. A tournament leg with no `tournament` table takes
+`head_to_head`, `detonator`, `tournament`, `zone_battle`. A tournament leg with no `tournament` table takes
 `single_race`'s. Both keys are optional. An unknown mode name or a mask outside `0..=15` refuses
 the file; an unknown key inside a table is reported as unread.
 
@@ -100,6 +100,9 @@ the file; an unknown key inside a table is reported as unread.
 
 The filtering is in the race load's simulation half, so `oag-server` applies it, and the extension
 ABI is unchanged.
+
+In Blender the set, the table and each plate's pad are authored in
+[the add-on](../tools/blender.md#pads-per-race-mode).
 
 Cross-title, checked against Omega: **ported**. Omega takes the same table and the same masks as
 2048; its free Eliminator keeps the speed pads where 2048's drops them, so on an Omega host only
@@ -426,8 +429,6 @@ so a file gets nothing of them (drawn as nothing, as above).
 - With the autopilot on a track file, HD, Pure and Pulse's PS2 disc respawn the craft once at tick 44,
   Pulse's PSP discs do not (a time trial shows it too, so not Zone-specific; Omega and 2048 also show one
   respawn within 7,000 ticks, their tick not measured). Not investigated.
-- The Blender add-on writes none of `_OAG_PAD_SET`, `[pads]` or `oag_pad_index`, so a re-export
-  drops them.
 - Authoring: [the Blender add-on](../tools/blender.md) writes this form (2026-10-12). Blender 5.2.2's own
   glTF importer cannot open the file (it raises on the pad `_OAG_TO_WORLD` `MAT4`); the add-on has its
   own importer. Banking and per-point width are not authored yet.

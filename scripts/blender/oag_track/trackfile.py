@@ -17,7 +17,7 @@ import re
 import struct
 import tomllib
 
-from . import artfile, f32, motionfile
+from . import artfile, f32, motionfile, padfile
 from .model import (
     COLLISION_KINDS,
     HEADER_WORD,
@@ -97,6 +97,16 @@ def check_channel(what, name):
 
 def _check_all(track):
     check_props("props", track.props)
+    try:
+        padfile.check_rules(track.pad_rules)
+        for pad in (*track.speedup_pads, *track.weapon_pads):
+            padfile.set_code(pad.set)
+    except padfile.PadError as e:
+        raise TrackFileError(str(e)) from e
+    pad_lists = {"speedup": track.speedup_pads, "weapon": track.weapon_pads}
+    for m in () if track.art is None else track.art.meshes:
+        if m.pad_index is not None and (m.pad is None or m.pad_index >= len(pad_lists[m.pad])):
+            raise TrackFileError(f"art mesh {m.name}: oag_pad_index {m.pad_index} names no {m.pad} pad")
     for i, path in enumerate(track.paths):
         check_props(f"spline path {i}", path.props)
     for what, pads in (("speed pads", track.speedup_pads), ("weapon pads", track.weapon_pads)):
@@ -305,6 +315,8 @@ def write_glb(track):
             "_OAG_MAX": b.floats([q.max for q in pads], "VEC3"),
             "_OAG_DISABLED": b.floats([(q.disabled,) for q in pads], "SCALAR"),
         }
+        if any(q.set for q in pads):
+            attrs["_OAG_PAD_SET"] = b.floats([(q.set,) for q in pads], "SCALAR")
         extras = None
         if any(q.props for q in pads):
             extras = {"oag_props": [_props_json(q.props) for q in pads]}
@@ -479,6 +491,8 @@ def write_manifest(track, glb_name):
         lines += ["", *artfile.manifest_lines(track.art)]
     else:
         lines.append("")
+    if track.pad_rules:
+        lines[-1:] = [*padfile.manifest_lines(track.pad_rules), ""]
     return "\n".join(lines)
 
 
@@ -610,7 +624,15 @@ def _read_pads(g, node, name):
     hi = g.accessor(a["_OAG_MAX"], FLOAT, "VEC3")
     off = g.accessor(a["_OAG_DISABLED"], FLOAT, "SCALAR")
     props = _read_props(node, name, len(matrix))
-    return [Pad(matrix[i], lo[i], hi[i], off[i], props[i]) for i in range(len(matrix))]
+    sets = [0] * len(matrix)
+    if "_OAG_PAD_SET" in a:
+        try:
+            sets = [padfile.set_code(v) for v in g.accessor(a["_OAG_PAD_SET"], FLOAT, "SCALAR")]
+        except padfile.PadError as e:
+            raise TrackFileError(f"{name}: {e}") from e
+        if len(sets) != len(matrix):
+            raise TrackFileError(f"{name}: {len(sets)} _OAG_PAD_SET entries for {len(matrix)} pads")
+    return [Pad(matrix[i], lo[i], hi[i], off[i], props[i], sets[i]) for i in range(len(matrix))]
 
 
 def _read_props(node, name, n):
@@ -662,6 +684,13 @@ def _read_collision(g, node, kind, extras):
 
 def _index(v):
     return None if v < 0 else v
+
+
+def _read_pad_rules(manifest):
+    try:
+        return padfile.from_manifest(manifest.get("pads"))
+    except padfile.PadError as e:
+        raise TrackFileError(str(e)) from e
 
 
 def read(manifest_path):
@@ -746,6 +775,10 @@ def read(manifest_path):
             motionfile.validate(track_art)
         except motionfile.MotionError as e:
             raise TrackFileError(str(e)) from e
+    pad_lists = {"speedup": speedup, "weapon": weapon}
+    for plate in () if track_art is None else track_art.meshes:
+        if plate.pad_index is not None and plate.pad_index >= len(pad_lists[plate.pad]):
+            raise TrackFileError(f"art mesh {plate.name}: oag_pad_index {plate.pad_index} names no {plate.pad} pad")
     host = t.get("host", "")
     if not host and track_art is not None and track_art.borrows_from_a_disc():
         raise TrackFileError("the art borrows from a disc but track.host names no title")
@@ -766,4 +799,5 @@ def read(manifest_path):
         {k: prop_value("props", k, v) for k, v in (m.get("props") or {}).items()},
         triggers,
         list((m.get("channels") or {}).get("publishes", [])),
+        _read_pad_rules(m),
     )

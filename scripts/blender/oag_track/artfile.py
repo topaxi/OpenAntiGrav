@@ -144,6 +144,8 @@ def write_nodes(b, art, push):
             extras["oag_layer"] = m.layer
         if m.pad is not None:
             extras["oag_pad"] = m.pad
+        if m.pad_index is not None:
+            extras["oag_pad_index"] = m.pad_index
         out.append(push(f"{PREFIX}{n}", [{"attributes": attrs, "indices": indices, "mode": 4}], extras))
     return out
 
@@ -295,7 +297,17 @@ def read_node(g, node, float_kind):
         layer=e.get("oag_layer", 0),
         transform=transform,
         pad=_pad_tag(name, e.get("oag_pad")),
+        pad_index=_pad_index(name, e),
     )
+
+
+def _pad_index(name, extras):
+    index = extras.get("oag_pad_index")
+    if index is None:
+        return None
+    if type(index) is not int or index < 0 or "oag_pad" not in extras:
+        raise ArtError(f"{name}: oag_pad_index {index!r} is not a pad's position beside an oag_pad")
+    return index
 
 
 def _pad_tag(name, tag):

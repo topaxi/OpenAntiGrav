@@ -3,6 +3,7 @@
     blender -b --factory-startup --python-exit-code 1 --python roundtrip.py -- loop <out-dir>
     blender -b --factory-startup --python-exit-code 1 --python roundtrip.py -- motion <out-dir>
     blender -b --factory-startup --python-exit-code 1 --python roundtrip.py -- reexport <in.track.toml> <out-dir>
+    blender -b --factory-startup --python-exit-code 1 --python roundtrip.py -- pads <out-dir>
     blender -b --factory-startup --python-exit-code 1 --python roundtrip.py -- line <out-dir>
     blender -b --factory-startup --python-exit-code 1 --python roundtrip.py -- channels <out-dir>
     blender -b --factory-startup --python-exit-code 1 --python roundtrip.py -- textures <out-dir>
@@ -19,7 +20,8 @@ and spins on a loop, and a sun that turns and holds, as `blender_motion.track.to
 The checker is
 written here, byte for byte: never disc pixels. `reexport` imports a track
 file with the add-on's importer and exports it again as `<stem>.reexport.track.toml`.
-`line` writes no fixture: it asserts the racing-line paths (computed by default, off by
+`pads` is the loop with four weapon pads in sets, a `[pads.<mode>]` table and a plate on each pad, as
+`blender_pads.track.toml`, and asserts the export's warnings and refusals. `line` writes no fixture: it asserts the racing-line paths (computed by default, off by
 switch, the operator's editable curve, a nudged point, the import round trip).
 `channels` writes no committed fixture (its `channels.track.toml` has a gate over spline point 8, well
 clear of the grid, and the airship starting on the gate's channel, for a headless
@@ -40,7 +42,7 @@ import bpy  # noqa: E402
 from mathutils import Quaternion, Vector  # noqa: E402
 
 import oag_track  # noqa: E402
-from oag_track import pngwrite, racing_line, scene, scene_art, trackfile  # noqa: E402
+from oag_track import padfile, pngwrite, racing_line, scene, scene_art, scene_pads, trackfile  # noqa: E402
 
 # Eight control points of a loop, in Blender's X/Y plane (Z up), world units.
 CONTROL = [
@@ -253,6 +255,147 @@ def reexport(src, out_dir):
     scene.populate(bpy.context, track, os.path.dirname(src))
     stem = os.path.basename(src).removesuffix(".track.toml")
     export(os.path.join(out_dir, f"{stem}.reexport.track.toml"))
+
+
+def mode_row(mode, speed="host", sets=None):
+    """One row of the scene's *Pads per race mode* table; `sets` None leaves the host's mask."""
+    rows = bpy.context.scene.oag_pad_rules
+    assert bpy.ops.oag.add_pad_rule() == {"FINISHED"}
+    row = rows[len(rows) - 1]
+    row.mode, row.speed, row.limit_weapons = mode, speed, sets is not None
+    if sets is not None:
+        for name, _ in padfile.BITS:
+            setattr(row, name, name in sets)
+    return row
+
+
+def pad_checks(out_dir):
+    """Pad sets, the mode table and plate indices (docs/tools/blender.md, "Pads per race mode"):
+    writes the committed `blender_pads` fixture, then asserts what an export warns of or refuses."""
+    ctx = author_loop(out_dir)
+    ctx.scene.oag_track_id, ctx.scene.oag_track_title = "blender-pads", "Blender Pads"
+    for x, y in ((0.0, 500.0), (0.0, -500.0), (900.0, 300.0)):
+        ctx.scene.cursor.location = (x, y, 0.0)
+        ctx.view_layer.objects.active = next(o for o in ctx.scene.objects if o.get("oag_kind") == "spline")
+        assert bpy.ops.oag.add_pad(kind="weapon") == {"FINISHED"}
+    weapons = sorted((o for o in ctx.scene.objects if o.get("oag_kind") == "weapon"), key=lambda o: o.name)
+    for pad, name in zip(weapons, ("offensive", "defensive", "elim_offensive", "none")):
+        pad.oag_pad_set = name
+    assert bpy.ops.oag.add_pad_plates() == {"FINISHED"}
+    # The export order is `oag_index`, the reverse of the plates' own order, and a renamed pad keeps
+    # its plate: a plate's index is found through the link at export.
+    for i, pad in enumerate(reversed(weapons)):
+        pad["oag_index"] = i
+    weapons[1].name = "the green pad"
+    mode_row("eliminator", "off", ("elim_offensive", "elim_defensive"))
+    mode_row("single_race", "host", ("offensive",))
+    mode_row("time_trial", "on")
+    mode_row("head_to_head", "host", ())
+    mode_row("zone")
+    path = os.path.join(out_dir, "blender_pads.track.toml")
+    track = scene.write_track(ctx, path)
+    print(f"wrote {path}: {len(track.weapon_pads)} weapon pads, {track.pad_rules}")
+    assert track.warnings == [
+        "pads.eliminator switches on elim_defensive, but no weapon pad is in that set"
+    ], track.warnings
+
+    def export_again():
+        return scene.write_track(ctx, os.path.join(out_dir, "pads_checks.track.toml"))
+
+    def indices(track):
+        return {m.name: m.pad_index for m in track.art.meshes if m.pad == "weapon"}
+
+    before = indices(track)
+    assert sorted(before.values()) == [0, 1, 2, 3], before
+
+    # A plate of a .blend without the pointer is found by `oag_plate_of`'s name.
+    plates = sorted((o for o in ctx.scene.objects if o.oag_pad == "weapon"), key=lambda o: o.name)
+    legacy = plates[0]
+    pad = legacy.oag_plate_pad
+    legacy.oag_plate_pad = None
+    del legacy["oag_plate_linked"]
+    legacy["oag_plate_of"] = pad.name
+    assert indices(export_again()) == before
+
+    # A pad duplicated with its plate: the copy shows the copy, at its own index.
+    twin_plate = plates[3]
+    bpy.ops.object.select_all(action="DESELECT")
+    twin_plate.select_set(True)
+    twin_plate.oag_plate_pad.select_set(True)
+    ctx.view_layer.objects.active = twin_plate
+    assert bpy.ops.object.duplicate() == {"FINISHED"}
+    copies = list(ctx.selected_objects)
+    plate_copy = next(o for o in copies if o.type == "MESH")
+    pad_copy = next(o for o in copies if o.type == "EMPTY")
+    assert plate_copy.oag_plate_pad == pad_copy, plate_copy.oag_plate_pad
+    doubled = indices(export_again())
+    assert doubled[twin_plate.name] != doubled[plate_copy.name], doubled
+    assert sorted(doubled.values()) == [0, 1, 2, 3, 4], doubled
+    for o in copies:
+        bpy.data.objects.remove(o, do_unlink=True)
+
+    # A link picked by hand (*Shows pad*) outranks a stale `oag_plate_of`, and its deleted pad is
+    # reported rather than looked up again by that name.
+    spare = bpy.data.objects.new("spare pad", None)
+    spare["oag_kind"] = "weapon"
+    ctx.scene.collection.objects.link(spare)
+    by_hand = bpy.data.objects.new("hand plate", legacy.data.copy())
+    ctx.scene.collection.objects.link(by_hand)
+    by_hand.matrix_world = legacy.matrix_world.copy()
+    by_hand.oag_pad = "weapon"
+    by_hand["oag_plate_of"] = pad.name
+    by_hand.oag_plate_pad = spare
+    assert indices(export_again())["hand plate"] == 4
+    bpy.data.objects.remove(spare, do_unlink=True)
+    gone = export_again()
+    assert [w for w in gone.warnings if w.startswith("hand plate") and "is gone" in w], gone.warnings
+    assert indices(gone)["hand plate"] is None, indices(gone)
+    bpy.data.objects.remove(by_hand, do_unlink=True)
+
+    # A plate linked to a pad of the other kind: a warning and no index.
+    scene_pads.link_plate(legacy, next(o for o in ctx.scene.objects if o.get("oag_kind") == "speedup"))
+    wrong = export_again()
+    assert [w for w in wrong.warnings if "not a weapon pad" in w], wrong.warnings
+    assert list(indices(wrong).values()).count(None) == 1, indices(wrong)
+    scene_pads.link_plate(legacy, pad)
+
+    # A deleted pad: its plate is reported and written without an index, the others renumber.
+    bpy.data.objects.remove(plates[1].oag_plate_pad, do_unlink=True)
+    deleted = export_again()
+    assert [w for w in deleted.warnings if "is gone" in w], deleted.warnings
+    left = [i for i in indices(deleted).values() if i is not None]
+    assert sorted(left) == [0, 1, 2] and len(indices(deleted)) == 4, indices(deleted)
+    # Unlinked from the scene, but the datablock kept alive, is gone too.
+    ctx.scene.collection.children["OAG Track"].objects.unlink(plates[2].oag_plate_pad)
+    assert len([w for w in export_again().warnings if "is gone" in w]) == 2
+
+    mode_row("zone")
+    ctx.scene.oag_pad_rules[len(ctx.scene.oag_pad_rules) - 1].mode = "zone"
+    try:
+        export_again()
+    except trackfile.TrackFileError as e:
+        assert "zone is listed twice" in str(e), e
+    else:
+        raise AssertionError("a mode listed twice was exported")
+
+    # A file naming no mode, or a mask past the four sets, is refused on import.
+    with open(path, encoding="utf-8") as fh:
+        text = fh.read()
+    bad = os.path.join(out_dir, "pads_bad.track.toml")
+    for old, new, want in (
+        ("[pads.zone]", "[pads.arcade]", "names no race mode"),
+        ("weapon_sets = 12", "weapon_sets = 16", "is not a mask from 0 to 15"),
+    ):
+        assert old in text, old
+        with open(bad, "w", encoding="utf-8") as fh:
+            fh.write(text.replace(old, new))
+        try:
+            trackfile.read(bad)
+        except trackfile.TrackFileError as e:
+            assert want in str(e), e
+        else:
+            raise AssertionError(f"{new} was read")
+    print("pads: ok")
 
 
 def read_lines(path):
@@ -903,6 +1046,8 @@ def main():
         build_loop(args[1])
     elif args[:1] == ["motion"]:
         build_loop(args[1], motion=True)
+    elif args[:1] == ["pads"]:
+        pad_checks(args[1])
     elif args[:1] == ["line"]:
         line_checks(args[1])
     elif args[:1] == ["effect"]:
