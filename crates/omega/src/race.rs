@@ -116,6 +116,7 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     zone_hover_rig: None,
     later_collider_wins_tie: oag_title::pre_race::Sourced::inherited(true, "Wipeout HD"),
     exact_record_scale: false,
+    free_lap_turbo: oag_title::pre_race::Sourced::inherited(true, "Wipeout HD"),
     // Unread: whether this title's Zone reads a Zone file, and which (`hover-four-point.md`).
     zone_handling: None,
     craft_laws: Some(&CRAFT_LAWS),
@@ -287,6 +288,8 @@ pub const LINEAGES: &[oag_title::race::CircuitLineage] = &[oag_title::race::Circ
     art: crate::hud::ART_2048,
     grid: Some(oag_title::Platform::Vita),
     laps_by_class: Some([4, 4, 5, 5]),
+    // As on the Vita: `docs/ghidra/functions/vita-2048-eu-v104/free-lap-turbo.md`, "Omega".
+    free_lap_turbo: false,
 }];
 
 /// The twelve HD-era teams that ship a model per Fury variant, spelled as

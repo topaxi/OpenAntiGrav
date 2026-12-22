@@ -106,9 +106,10 @@ impl RaceSim {
     /// it, so the empty-slot gate below changes nothing a player sees.
     ///
     /// Zone is excluded: it authors no pickup widgets at all, and its event text
-    /// promises nothing.
+    /// promises nothing. So is a race whose title gives none
+    /// ([`oag_title::Title::free_lap_turbo`]).
     pub(super) fn grant_free_turbo(&mut self, slot: usize) {
-        if !matches!(self.world.mode(), Mode::TimeTrial | Mode::SpeedLap) {
+        if !self.free_lap_turbo || !matches!(self.world.mode(), Mode::TimeTrial | Mode::SpeedLap) {
             return;
         }
         // The same "only into an empty slot" rule a pad follows, so a player who

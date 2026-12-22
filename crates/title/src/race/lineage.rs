@@ -27,6 +27,28 @@ pub struct CircuitLineage {
     /// Laps of a single race per speed class, slowest rung first (the order of
     /// `oag_race::SpeedClass::ALL`), or `None` to keep the engine's table.
     pub laps_by_class: Option<[u32; 4]>,
+    /// [`RaceDefaults::free_lap_turbo`] on this family's circuits.
+    pub free_lap_turbo: bool,
+}
+
+impl crate::Title {
+    /// Whether a Time Trial or a Speed Lap on `circuit` hands out a Turbo on every line crossing:
+    /// the circuit family's answer, else the add-on campaign's the race is of, else the title's
+    /// own. The race HUD's layouts are picked in the same order, so a race that grants one draws
+    /// the slot it sits in.
+    #[must_use]
+    pub fn free_lap_turbo(&self, circuit: &str, add_on_campaign: Option<&str>) -> bool {
+        if let Some(lineage) = self.race.circuit_lineage(circuit) {
+            return lineage.free_lap_turbo;
+        }
+        self.archives
+            .add_ons
+            .iter()
+            .find(|add_on| Some(add_on.campaign) == add_on_campaign)
+            .map_or(self.race.free_lap_turbo.value, |add_on| {
+                add_on.free_lap_turbo
+            })
+    }
 }
 
 impl RaceDefaults {

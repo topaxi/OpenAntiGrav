@@ -27,7 +27,7 @@ This subsystem is unusually mixed, so the split comes before anything else.
 | That flag bit `0x200` is the Turbo pickup's half of that gate | **traced 2026-10-20**: `Ship_UpdateStartBoost` copies the pickup's running bit, watched live ([craft-flags.md](../ghidra/functions/psp-pulse-usa/craft-flags.md)) | 95 |
 | `Ship_SetShield`'s clamp, which absorb pays through | **recovered** | 84 |
 | Weapons off hides the pads and empties the trigger list | **recovered** | 88 |
-| The free Turbo once a lap in a time trial and a speed lap | **recovered**, from two shipped records | 85 |
+| The free Turbo once a lap in a time trial and a speed lap | **recovered**, from two shipped records; 2048's own events give none ([free-lap-turbo.md](../ghidra/functions/vita-2048-eu-v104/free-lap-turbo.md)) | 85 |
 | **That a crossing grants anything at all** | **recovered 2026-08-17** - `WeaponPickup_Grant` (`0x08861d20`), called on the pad-crossing flag | 85 |
 | **The weighted draw**: `rand() % total` then a cumulative walk over `<Pickupodds>` | **recovered 2026-08-17** | 92 |
 | **The inventory's shape** - one slot holding a weapon id, `-1` for empty (`craft+0x1bc`) | **recovered 2026-08-17** | 88 |

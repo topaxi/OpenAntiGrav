@@ -323,6 +323,9 @@ pub struct RaceDefaults {
     /// Whether the record fill blends with a whole 1/6 and the grid takes its frame from the
     /// sample, as 2048's does, rather than with Pulse PSP's rounded sixth.
     pub exact_record_scale: bool,
+    /// Whether a Time Trial and a Speed Lap hand the craft a Turbo on every line crossing.
+    /// A race asks [`crate::Title::free_lap_turbo`], which knows the circuit and the campaign.
+    pub free_lap_turbo: crate::pre_race::Sourced<bool>,
     /// The handling file a Zone race reads in place of the team's, or `None` where
     /// the race flies the team's own class (Pulse, read; the rest, unread):
     /// [`crate::zone_handling::ZoneHandling`].
