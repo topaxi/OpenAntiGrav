@@ -51,6 +51,10 @@ pub struct Header {
     pub build: String,
     /// Ticks between two stored state hashes.
     pub hash_interval: u32,
+    /// The grid slot the person who recorded a mixed room's race flew, which the viewer
+    /// follows. `0` otherwise, and unwritten.
+    #[serde(default, skip_serializing_if = "is_zero_seat")]
+    pub seat: u8,
     /// The grid slots whose inputs are recorded: the human ones.
     ///
     /// Every other slot is flown by the AI, which reproduces itself from the
@@ -179,6 +183,10 @@ mod optional_seed_bits {
     }
 }
 
+fn is_zero_seat(seat: &u8) -> bool {
+    *seat == 0
+}
+
 fn is_zero(value: &u64) -> bool {
     *value == 0
 }
@@ -277,6 +285,24 @@ pub struct Setup {
     /// back rows.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub tournament_grid_places_people: bool,
+    /// The family of a room two titles shared, whose rules the race loaded rather than the
+    /// title's own. Unwritten otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mixed_room: Option<String>,
+    /// What each person flew in such a room, in seat order, the host first. Unwritten
+    /// otherwise.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mixed_seats: Vec<SeatSetup>,
+}
+
+/// One person's craft in a mixed room ([`Setup::mixed_seats`]).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SeatSetup {
+    /// The team id.
+    pub team: String,
+    /// The livery folder, empty for the team's default paint.
+    pub livery: String,
 }
 
 /// What marks a replay as a fork of another (ADR-0087, decision 9): the tick the live pad first
@@ -333,6 +359,7 @@ impl Header {
             slots: vec![0],
             options: BTreeMap::new(),
             ghost: None,
+            seat: 0,
             setup: None,
             fork: None,
             ticks: 0,

@@ -36,10 +36,10 @@ impl Session {
             let title = self.shell.as_ref().map_or("", |shell| shell.title.name);
             if let Err(e) = net.begin_join(&mut race_stage.race, title) {
                 join_error = Some(e);
-            } else if self.settings.replay.record && crate::replays::WRITES && !net.mixed() {
+            } else if self.settings.replay.record && crate::replays::WRITES {
                 // The confirmed run, rebuilt as the room's race (the room is in the
-                // header). Armed after `begin_join`: the tick-zero hash is the
-                // prepared state both ends proved.
+                // header, and a mixed room's states are recorded beside the inputs).
+                // Armed after `begin_join`: the tick-zero hash is the prepared state.
                 match net.replay_options() {
                     Ok(options) => {
                         race_stage.replay_header.options = options;
