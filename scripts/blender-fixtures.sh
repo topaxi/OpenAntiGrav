@@ -7,6 +7,8 @@
 #   blender_loop.reexport.* that loop imported by the add-on and exported again
 #   blender_motion.*        the loop with keyframed motion (an airship, a turning sun)
 #   blender_motion.reexport.* that imported and exported again
+#   blender_pads.*          the loop with pad sets, a mode table and a plate on each pad
+#   blender_pads.reexport.* that imported and exported again
 #   oval.reexport.*         the committed oval, imported by the add-on and exported again
 #   Detonator_Pulse/hull*.glb the own hulls of the official mod oag.detonator-pulse, imported
 #                           and exported again (compared, never rewritten); skipped with a
@@ -36,6 +38,8 @@ run() {
 }
 "$blender" --command extension validate scripts/blender/oag_track
 run loop "$out"
+run pads "$out"
+run reexport "$out/blender_pads.track.toml" "$out"
 run line "$out"
 run props "$out"
 run channels "$out"
@@ -52,6 +56,8 @@ for f in blender_loop.track.toml blender_loop.glb blender_checker.png \
   blender_loop.reexport.track.toml blender_loop.reexport.glb \
   blender_motion.track.toml blender_motion.glb \
   blender_motion.reexport.track.toml blender_motion.reexport.glb \
+  blender_pads.track.toml blender_pads.glb \
+  blender_pads.reexport.track.toml blender_pads.reexport.glb \
   oval.reexport.track.toml oval.reexport.glb; do
   if [ "${1:-}" = "--update" ]; then
     cp "$out/$f" "$fixtures/$f"

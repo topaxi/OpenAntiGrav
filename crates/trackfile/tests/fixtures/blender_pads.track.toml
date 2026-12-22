@@ -1,0 +1,71 @@
+[toml-schema]
+location = "https://openantigrav.pages.dev/mods/schemas/v1/track.tosd"
+version = "1.0.0"
+
+[track]
+id = "blender-pads"
+title = "Blender Pads"
+glb = "blender_pads.glb"
+notes = ["authored headless in Blender with the OAG add-on: 8 control points (chosen, not measured)"]
+
+[spline]
+point_version = 263
+
+[[spline.path]]
+points = 64
+entry = 0
+exit = 0
+max_spacing_bits = 1117777394
+
+[[spline.junction]]
+prev = [0, -1]
+next = [0, -1]
+
+[counts]
+collision_nodes = 2
+speedup_pads = 1
+weapon_pads = 4
+art_meshes = 6
+
+[art]
+ambient = [0.1, 0.12, 0.15]
+draw_collision = true
+
+[art.skybox]
+faces = [-1, -1, 0, -1, -1, -1]
+zenith = [0.1, 0.25, 0.6]
+horizon = [0.7, 0.75, 0.8]
+
+[art.sun]
+direction = [0.0, 1.0, -0.0]
+colour = [1.0, 0.9, 0.7]
+intensity = 1.0
+angular_diameter = 2.0
+shadows = true
+
+[art.lensflare]
+atlas = 0
+
+[[art.light]]
+kind = "directional"
+direction = [0.0, -1.3435884e-07, -1.0]
+colour = [0.2, 0.25, 0.4]
+intensity = 0.5
+
+[[art.texture]]
+image = "blender_checker.png"
+
+[pads.eliminator]
+weapon_sets = 12
+speed = false
+
+[pads.head_to_head]
+weapon_sets = 0
+
+[pads.single_race]
+weapon_sets = 1
+
+[pads.time_trial]
+speed = true
+
+[pads.zone]

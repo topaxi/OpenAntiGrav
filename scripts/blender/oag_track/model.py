@@ -69,6 +69,16 @@ class Pad:
     # A simulation mod's properties (`mod_*` on the empty, prefix stripped): name to
     # float, a bool already 1.0 or 0.0. The engine gives none a meaning.
     props: dict = field(default_factory=dict)
+    # Its pad set, as `_OAG_PAD_SET` stores it (`padfile.SETS`); 0 is no set.
+    set: int = 0
+
+
+@dataclass
+class PadRule:
+    """What one race mode says of the pads; None keeps what the host title does."""
+
+    weapon_sets: int = None
+    speed: bool = None
 
 
 @dataclass
@@ -127,6 +137,10 @@ class Track:
     triggers: list = field(default_factory=list)
     # The channels the track publishes (`[channels] publishes`): a trigger's `oag_emit` names one.
     channels: list = field(default_factory=list)
+    # Which pads each race mode arms (`[pads.<mode>]`): mode name to `PadRule`.
+    pad_rules: dict = field(default_factory=dict)
+    # What the scene says that an author should look at; never written.
+    warnings: list = field(default_factory=list)
 
 
 # The art section (ADR-0076): what the renderer draws and the simulation never reads.
@@ -156,6 +170,7 @@ class ArtMesh:
     # animation moves; its vertices are then in the node's own space.
     transform: tuple = None
     pad: str = None  # "speedup" or "weapon": a pad plate, drawn with the host's pad models
+    pad_index: int = None  # which pad of that kind the plate shows, its position in the list
 
 
 PAD_PLATES = ("speedup", "weapon")

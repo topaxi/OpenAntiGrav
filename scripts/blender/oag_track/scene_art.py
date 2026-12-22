@@ -36,7 +36,7 @@ import shutil
 import bpy
 from mathutils import Matrix, Vector
 
-from . import f32, images, scene_motion
+from . import f32, images, scene_motion, scene_pads
 from .artfile import ArtError
 from .model import Art, ArtMesh, DirectionalLight, LensFlare, Skybox, Sun, Texture
 
@@ -313,7 +313,7 @@ def ambient(scene):
     return None
 
 
-def collect(context, depsgraph):
+def collect(context, depsgraph, plate_index):
     """The `Art` the scene authors, or None when it authors none (a 1.0 file)."""
     scene = context.scene
     objs = sorted((o for o in scene.objects if is_art(o)), key=lambda o: (o.get("oag_art_index", 1 << 30), _natural(o.name)))
@@ -328,6 +328,9 @@ def collect(context, depsgraph):
             pose = moving.get(o)
             first = len(meshes)
             meshes += art_meshes(o, depsgraph, textures, local=pose is not None)
+            index = plate_index(o)
+            for mesh in meshes[first:]:
+                mesh.pad_index = index
             if pose is None:
                 continue
             times, trs = pose
@@ -440,7 +443,7 @@ def cover_light_scale(context, depsgraph, points, cover, sun_dir):
     return out
 
 
-def populate(context, art, manifest_dir):
+def populate(context, art, manifest_dir, pad_objects):
     """Objects, materials, lamps and scene settings for `art` (the importer)."""
     scene = context.scene
     from .scene import _link  # the track collection
@@ -511,6 +514,8 @@ def populate(context, art, manifest_dir):
         obj.oag_lit = a.lit
         obj.oag_pad = a.pad or "none"
         _link(scene, obj)
+        if a.pad_index is not None:
+            scene_pads.link_plate(obj, pad_objects[a.pad][a.pad_index])
         objs.append(obj)
     context.view_layer.update()
 
@@ -606,6 +611,7 @@ def place_plates(context, material=None, lift=PLATE_LIFT):
         obj.matrix_world = pad.matrix_world.normalized()
         obj["oag_plate_of"] = pad.name
         obj.oag_pad = kind
+        scene_pads.link_plate(obj, pad)
         obj.oag_shadow = "receive"
         plates.append(obj)
     context.view_layer.update()
