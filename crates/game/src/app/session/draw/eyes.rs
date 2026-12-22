@@ -13,6 +13,33 @@ impl Session {
         crate::stereo::Config::resolve(&self.settings.stereo)
     }
 
+    /// `profile` as the race draws it: sorted by depth while stereo draws two eyes of it
+    /// ([`crate::stereo::scenery_sort`]). Applied where the profile is read for drawing and
+    /// loading, never to the stored setting.
+    pub(crate) fn sort_for_stereo(
+        &self,
+        mut profile: crate::settings::RenderProfile,
+    ) -> crate::settings::RenderProfile {
+        let race = match self.stack.top() {
+            Stage::Race(stage) => Some(&**stage),
+            _ => self.stack.races_under_top().next(),
+        };
+        let title = self
+            .shell
+            .as_ref()
+            .map(|shell| shell.title)
+            .or_else(|| race.map(|stage| stage.title));
+        let split = race.is_some_and(|stage| {
+            stage.race.view_state().viewport_count() > 1 || stage.race.windowed()
+        });
+        if let Some(title) = title {
+            let stereo = self.stereo_config().is_some() && !split;
+            profile.scenery_sort =
+                crate::stereo::scenery_sort(profile.scenery_sort, title, stereo);
+        }
+        profile
+    }
+
     /// The packed output every screen is drawn under, and whether the eyes are swapped: side by
     /// side, top and bottom or frame-packed, on a title with an eye law (or the title chooser)
     /// and one window.

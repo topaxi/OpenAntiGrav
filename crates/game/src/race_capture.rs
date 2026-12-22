@@ -602,7 +602,8 @@ pub fn capture(
     race.set_model_detail(options.model_detail);
     race.set_texture_detail(options.texture_detail);
     race.set_trail_order(options.trail_order);
-    race.set_scenery_sort(options.scenery_sort);
+    let scenery_sort = crate::stereo::capture_sort(options.scenery_sort, title, &race);
+    race.set_scenery_sort(scenery_sort);
     race.set_trail_length(options.trail_length);
     race.set_weather(options.weather);
     race.set_dynamic_hud(options.dynamic_hud);
@@ -762,7 +763,7 @@ pub fn capture(
             anisotropy: options.anisotropy,
             visibility,
             msaa: options.msaa,
-            scenery_sort: options.scenery_sort,
+            scenery_sort,
             fog_volumes,
             light,
             circuit_lighting,
@@ -1324,6 +1325,7 @@ pub fn capture(
         crate::render::rasterise_hud_icons(&mut hud, hud_viewport, options.hud_safe_area);
         // Pure's glow lands before the panel and the HUD, so neither takes its haze
         // (`Looks::bloom_under_hud`); a no-op elsewhere.
+        scene.set_glow_eye(eyes.as_ref().map(|_| oag_raceplay::stereo::Side::BOTH[shot]));
         scene.composite_bloom_under_hud(&mut encoder, &hud_view, hud_viewport);
         // The track-description panel, over the flyby and fading out behind the chase view - the
         // same overlay `RaceStage::draw_hud` draws, ahead of the HUD as there, and on every

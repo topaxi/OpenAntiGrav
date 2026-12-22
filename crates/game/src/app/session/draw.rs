@@ -936,11 +936,13 @@ impl Session {
             photo_job,
             menu_alpha,
             glow_offset,
+            eye: right_eye.as_ref().map(|_| oag_raceplay::stereo::Side::Left),
         };
         self.draw_ui(&mut encoder, ui)?;
         if right_eye.is_some() {
             self.framebuffer.swap_eyes();
-            self.draw_ui(&mut encoder, ui)?;
+            let eye = Some(oag_raceplay::stereo::Side::Right);
+            self.draw_ui(&mut encoder, ui::UiFrame { eye, ..ui })?;
             self.framebuffer.swap_eyes();
             if self.packing().is_none() {
                 self.framebuffer

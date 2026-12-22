@@ -13,6 +13,10 @@
 //! own file so `scene.rs` and `frame.rs` stay under
 //! `scripts/check-file-size.py`'s ceiling.
 //!
+//! **A stereo frame keeps each eye's glow apart**: the two eyes are recorded before either's
+//! HUD is drawn, so each is prepared into a lane of its own and the caller says which eye it
+//! is compositing ([`Scene::set_glow_eye`]).
+//!
 //! **A split screen's glow is prepared once per view after the last view is drawn**
 //! ([`Scene::prepare_split_bloom`], from `Scene::render_slots`) and composited here
 //! too, view by view, over the HUD.
@@ -176,35 +180,92 @@ impl Scene {
         }
     }
 
+    /// Which stereo eye the next [`Scene::composite_bloom`] adds the glow of. `None` (mono)
+    /// adds the whole picture's. A frame's eyes are recorded before either is composited, so
+    /// whoever draws the HUD over an eye says which one it is.
+    pub fn set_glow_eye(&self, eye: Option<crate::stereo::Side>) {
+        self.glow_eye.set(eye);
+    }
+
+    /// Runs Pulse's bright pass and blurs over the whole picture in `frame`, into the lane
+    /// of the eye being drawn if this is one of a stereo frame's.
+    pub(super) fn prepare_glow(
+        &self,
+        device: &wgpu::Device,
+        queue: &dyn oag_gpu::writes::Writes,
+        encoder: &mut wgpu::CommandEncoder,
+        frame: oag_post::bloom::Frame<'_>,
+        viewport: (f32, f32, f32, f32),
+    ) {
+        let Some(eye) = self.stereo_eye.get() else {
+            if let Some(bloom) = &self.bloom {
+                bloom.prepare(device, queue, encoder, frame);
+            } else if let Some(bloom) = &self.ps2_bloom {
+                bloom.prepare(device, queue, encoder, frame);
+            }
+            self.bloom_pending.set(true);
+            return;
+        };
+        let lane = eye.index();
+        let prepared = if let Some(bloom) = &self.bloom {
+            let extent = (oag_post::bloom::BLOOM_WIDTH, oag_post::bloom::BLOOM_HEIGHT);
+            bloom.prepare_view(device, queue, encoder, lane, extent, frame)
+        } else if let Some(bloom) = &self.ps2_bloom {
+            let extent = (
+                oag_post::ps2_bloom::BLOOM_WIDTH,
+                oag_post::ps2_bloom::BLOOM_HEIGHT,
+            );
+            bloom.prepare_view(device, queue, encoder, lane, extent, frame)
+        } else {
+            return;
+        };
+        let mut pending = self.bloom_views.borrow_mut();
+        pending.retain(|owed| owed.view != lane);
+        match prepared {
+            Ok(()) => pending.push(ViewBloom {
+                view: lane,
+                rect: viewport,
+                area: viewport,
+            }),
+            Err(e) => warn!("eye {lane}'s glow is not drawn ({e})"),
+        }
+    }
+
+    /// Whether a composite is still owed for what is being drawn.
+    pub(super) fn glow_owed(&self) -> bool {
+        match self.stereo_eye.get() {
+            Some(eye) => self
+                .bloom_views
+                .borrow()
+                .iter()
+                .any(|owed| owed.view == eye.index()),
+            None => self.bloom_pending.get(),
+        }
+    }
+
     pub(super) fn composite_bloom_now(
         &self,
         encoder: &mut wgpu::CommandEncoder,
         target: &wgpu::TextureView,
         rect: (f32, f32, f32, f32),
     ) {
+        if let Some(eye) = self.stereo_eye.get().or(self.glow_eye.get()) {
+            let owed = {
+                let mut views = self.bloom_views.borrow_mut();
+                views
+                    .iter()
+                    .position(|owed| owed.view == eye.index())
+                    .map(|at| views.remove(at))
+            };
+            if let Some(owed) = owed {
+                self.composite_lane(owed, encoder, target, rect);
+            }
+            return;
+        }
         let views = std::mem::take(&mut *self.bloom_views.borrow_mut());
         if !self.bloom_pending.replace(false) {
             for pending in views {
-                let (area, view) = (pending.area, pending.rect);
-                if area.2 <= 0.0 || area.3 <= 0.0 {
-                    continue;
-                }
-                let (sx, sy) = (rect.2 / area.2, rect.3 / area.3);
-                let origin = (
-                    rect.0 + (view.0 - area.0) * sx,
-                    rect.1 + (view.1 - area.1) * sy,
-                );
-                let viewport = ((view.2 * sx) as u32, (view.3 * sy) as u32);
-                let work = self.frame_work.get();
-                self.frame_work.set(FrameWork {
-                    bloom_views_composited: work.bloom_views_composited + 1,
-                    ..work
-                });
-                if let Some(bloom) = &self.bloom {
-                    bloom.composite_view(encoder, pending.view, target, origin, viewport);
-                } else if let Some(bloom) = &self.ps2_bloom {
-                    bloom.composite_view(encoder, pending.view, target, origin, viewport);
-                }
+                self.composite_lane(pending, encoder, target, rect);
             }
             return;
         }
@@ -214,6 +275,36 @@ impl Scene {
             bloom.composite(encoder, target, origin, viewport);
         } else if let Some(bloom) = &self.ps2_bloom {
             bloom.composite(encoder, target, origin, viewport);
+        }
+    }
+
+    /// Adds one view lane's glow over its share of `rect`.
+    fn composite_lane(
+        &self,
+        pending: ViewBloom,
+        encoder: &mut wgpu::CommandEncoder,
+        target: &wgpu::TextureView,
+        rect: (f32, f32, f32, f32),
+    ) {
+        let (area, view) = (pending.area, pending.rect);
+        if area.2 <= 0.0 || area.3 <= 0.0 {
+            return;
+        }
+        let (sx, sy) = (rect.2 / area.2, rect.3 / area.3);
+        let origin = (
+            rect.0 + (view.0 - area.0) * sx,
+            rect.1 + (view.1 - area.1) * sy,
+        );
+        let viewport = ((view.2 * sx) as u32, (view.3 * sy) as u32);
+        let work = self.frame_work.get();
+        self.frame_work.set(FrameWork {
+            bloom_views_composited: work.bloom_views_composited + 1,
+            ..work
+        });
+        if let Some(bloom) = &self.bloom {
+            bloom.composite_view(encoder, pending.view, target, origin, viewport);
+        } else if let Some(bloom) = &self.ps2_bloom {
+            bloom.composite_view(encoder, pending.view, target, origin, viewport);
         }
     }
 

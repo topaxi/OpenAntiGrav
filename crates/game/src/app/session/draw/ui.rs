@@ -20,6 +20,8 @@ pub(super) struct UiFrame {
     pub(super) photo_job: bool,
     pub(super) menu_alpha: f32,
     pub(super) glow_offset: oag_display::display::GlowOffset,
+    /// The stereo eye being drawn over, whose glow is the one composited; `None` in mono.
+    pub(super) eye: Option<oag_raceplay::stereo::Side>,
 }
 
 impl Session {
@@ -35,10 +37,12 @@ impl Session {
             photo_job,
             menu_alpha,
             glow_offset,
+            eye,
         } = frame;
         if let Stage::Race(stage) = self.stack.top_mut() {
             // Pure's glow lands before its HUD (`Looks::bloom_under_hud`); a no-op elsewhere.
             if let Some(scene) = &stage.scene {
+                scene.set_glow_eye(eye);
                 scene.composite_bloom_under_hud(encoder, self.framebuffer.output(), rect);
             }
             // `Framebuffer::output_size`, not `self.gpu.output.size()`: the two
@@ -101,6 +105,7 @@ impl Session {
         let in_menus = self.stack.menus().is_some();
         if let Some(parked) = self.stack.paused_race_mut().filter(|_| in_menus) {
             if let Some(scene) = &parked.scene {
+                scene.set_glow_eye(eye);
                 scene.composite_bloom_under_hud(encoder, self.framebuffer.output(), rect);
             }
             if hud_under_tint {
