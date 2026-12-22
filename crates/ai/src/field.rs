@@ -82,13 +82,29 @@ pub struct Hazard {
 /// slot, in an Eliminator) and hands over where it is **relative to the line**,
 /// a target fixed in the corridor rather than one that moves as the craft swings
 /// toward it. See [`crate::Driver`]'s `toward_pad`.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Pad {
     /// How far ahead along the line its centre sits, in units. Always positive.
     pub distance: f32,
     /// How far across the line its centre sits, positive to the line's right -
     /// the corridor's own [`crate::Frame::lateral`] axis and sign.
     pub offset: f32,
+    /// How much of the pull it gets, one for a pad taken at full strength: a pad worth less
+    /// late in a lap pulls less.
+    pub weight: f32,
+    /// Whether it is given up where only the speed plan's own line is known to fit.
+    pub optional: bool,
+}
+
+impl Default for Pad {
+    fn default() -> Self {
+        Self {
+            distance: 0.0,
+            offset: 0.0,
+            weight: 1.0,
+            optional: false,
+        }
+    }
 }
 
 /// Which unguided weapon a [`Shot`] is, so the driver lines it up on that weapon's own

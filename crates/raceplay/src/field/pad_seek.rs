@@ -1,4 +1,5 @@
-//! Which weapon pad an opponent swings over, in an Eliminator.
+//! Which pad an opponent swings over: a weapon pad in an Eliminator, a speed pad for a craft
+//! whose engine counts them.
 //!
 //! **Ours, chosen, not measured.** The original's opponents are not documented
 //! to steer for a pad at all - see `oag_ai`'s `driver/pads.rs` for the read and
@@ -6,9 +7,9 @@
 //! decided whether this ships. It is driving, not cheating: the craft is handed
 //! a place in the road, never thrust, speed or shield.
 //!
-//! Eliminator only, so every other mode's line stays byte-identical: outside it
-//! [`PadSeeking::Off`] makes [`RaceSim::pad_for`] return `None`, and a driver
-//! handed `None` computes exactly the bits it did before this existed.
+//! Weapon pads in an Eliminator only, speed pads only for a craft with a pad meter, so every
+//! other line stays byte-identical: [`RaceSim::pad_for`] returns `None` and a driver handed
+//! `None` computes exactly the bits it did before this existed.
 
 use super::*;
 
@@ -126,13 +127,15 @@ impl RaceSim {
             })
     }
 
-    /// The weapon pad slot `slot` should swing over, if any.
+    /// The pad slot `slot` should swing over, if any: a weapon pad in an Eliminator, else, for
+    /// a craft whose engine a pad count moves ([`oag_gameplay::pad_meter::PadMeter`]), the next
+    /// speed pad while the count is below its cap.
     ///
     /// The next pad ahead on the line within [`oag_ai::PAD_LOOKAHEAD`], and of
     /// a pair - pads within [`PAIR_SAMPLES`] of the nearest - the one nearer
     /// across to where the craft already is, so a craft does not cross the road
-    /// for the far one. A pad still cooling down is skipped: its colour shows
-    /// it, so a player can see it too.
+    /// for the far one. A weapon pad still cooling down is skipped: its colour
+    /// shows it, so a player can see it too.
     ///
     /// **Opponents only.** A person's craft is driven through the same
     /// `field_for` when its autopilot is on, and a player who handed over the
@@ -146,46 +149,81 @@ impl RaceSim {
             PadSeeking::EmptySlot => self.world.ships[slot].pickup.is_empty(),
             PadSeeking::Every => true,
         };
-        if !wants {
+        wants
+            .then(|| self.armed_pad_ahead(slot, oag_ai::PAD_LOOKAHEAD))
+            .flatten()
+            .or_else(|| self.meter_pad_ahead(slot))
+    }
+
+    /// The speed pad a craft with a pad meter below its cap swings over. **A count is worth
+    /// engine until the line**, so its pull falls with the share of the lap already driven.
+    /// **Chosen, not measured.**
+    fn meter_pad_ahead(&self, slot: usize) -> Option<oag_ai::Pad> {
+        let ship = &self.world.ships[slot];
+        let cap = ship.armament.pad_meter?;
+        if ship.pad_meter.count >= cap {
             return None;
         }
-        self.armed_pad_ahead(slot, oag_ai::PAD_LOOKAHEAD)
+        let driven = match (&self.course, ship.standing.progress) {
+            (Some(course), Some(progress)) if course.length() > 0.0 => {
+                (progress / course.length()).clamp(0.0, 1.0)
+            }
+            _ => 0.0,
+        };
+        let mut pad =
+            self.pad_ahead_of(slot, &self.speed_pad_line, oag_ai::PAD_LOOKAHEAD, |_| true)?;
+        pad.weight = 1.0 - driven;
+        pad.optional = true;
+        Some(pad)
     }
 
     /// The next armed weapon pad ahead of `slot` on the line, closer than `reach` units
     /// along it, whoever flies the craft and whatever it holds: [`Self::pad_for`]'s
     /// search, and what the stale-weapon absorb asks (`RaceSim::absorbs_stale`).
     pub(crate) fn armed_pad_ahead(&self, slot: usize, reach: f32) -> Option<oag_ai::Pad> {
+        self.pad_ahead_of(slot, &self.weapon_pad_line, reach, |index| {
+            self.weapon_pad_refresh_left[index] <= 0.0 && self.pad_answers(slot, index)
+        })
+    }
+
+    /// The next pad of `pads` (each at its line sample and offset) that `open` accepts.
+    fn pad_ahead_of(
+        &self,
+        slot: usize,
+        pads: &[Option<(u32, f32)>],
+        reach: f32,
+        open: impl Fn(usize) -> bool,
+    ) -> Option<oag_ai::Pad> {
         let ship = &self.world.ships[slot];
         let line = &self.racing_line;
         let len = line.len() as u32;
         // The pads are placed on the ring's indices, so a craft on a route
         // (`crate::routes`) does not seek one until it is back. Ours.
         let on_route = ship.driver.branching.route != 0;
-        if on_route || len == 0 || self.weapon_pad_line.is_empty() {
+        if on_route || len == 0 || pads.is_empty() {
             return None;
         }
         let here = ship.driver.index % len;
         let across = line.corridor_at(here as usize).map_or(0.0, |frame| {
             (ship.physics.body.position - line.point(here as usize)).dot(frame.lateral)
         });
-        // Samples ahead, for every armed pad in front.
+        // Samples ahead, for every open pad in front.
         let ahead = |index: usize| -> Option<u32> {
-            let (at, _) = self.weapon_pad_line[index]?;
-            if self.weapon_pad_refresh_left[index] > 0.0 || !self.pad_answers(slot, index) {
+            let (at, _) = pads[index]?;
+            if !open(index) {
                 return None;
             }
             let steps = (at + len - here) % len;
             (steps > 0).then_some(steps)
         };
-        let nearest = (0..self.weapon_pad_line.len()).filter_map(ahead).min()?;
+        let nearest = (0..pads.len()).filter_map(ahead).min()?;
         let mut best: Option<(u32, f32)> = None;
-        for index in 0..self.weapon_pad_line.len() {
+        for index in 0..pads.len() {
             let Some(steps) = ahead(index) else { continue };
             if steps > nearest + PAIR_SAMPLES {
                 continue;
             }
-            let Some((_, offset)) = self.weapon_pad_line[index] else {
+            let Some((_, offset)) = pads[index] else {
                 continue;
             };
             if best
@@ -206,7 +244,11 @@ impl RaceSim {
                 return None;
             }
         }
-        Some(oag_ai::Pad { distance, offset })
+        Some(oag_ai::Pad {
+            distance,
+            offset,
+            ..oag_ai::Pad::default()
+        })
     }
 }
 
