@@ -421,9 +421,7 @@ fn ship_select_still(
         .status()
         .expect("running oag-game");
     assert!(status.success(), "oag-game --menu-page ship-select");
-    let still = oag_texture::replacer::decode_png(&std::fs::read(&out).expect("the screenshot"))
-        .expect("a PNG");
-    still
+    oag_texture::replacer::decode_png(&std::fs::read(&out).expect("the screenshot")).expect("a PNG")
 }
 
 /// Where the hull's left and right edges are, pixels: the 2nd and 98th percentile of x of what `still` draws beyond
@@ -1123,9 +1121,7 @@ fn ship_select_entry_still(
         .status()
         .expect("running oag-game");
     assert!(status.success(), "oag-game --menu-page ship-select");
-    let still = oag_texture::replacer::decode_png(&std::fs::read(&out).expect("the screenshot"))
-        .expect("a PNG");
-    still
+    oag_texture::replacer::decode_png(&std::fs::read(&out).expect("the screenshot")).expect("a PNG")
 }
 
 /// Pixels of `a` and `b` that differ by more than 40 in a channel inside `[left, top, right, bottom]`.
@@ -1210,9 +1206,7 @@ fn track_select_still(
         .status()
         .expect("running oag-game");
     assert!(status.success(), "oag-game --menu-page track-select");
-    let still = oag_texture::replacer::decode_png(&std::fs::read(&out).expect("the screenshot"))
-        .expect("a PNG");
-    still
+    oag_texture::replacer::decode_png(&std::fs::read(&out).expect("the screenshot")).expect("a PNG")
 }
 
 /// Track Select's hex grid is `HexSelection` with its own update (`ship-select-ring.md`, "Track
