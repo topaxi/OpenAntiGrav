@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [all]
 updated: 2026-12-22
-summary: "Suite -16.9 %, -10.1 %, -7.2 %, -7.4 % instructions so far. Open: libc copies, inflate, IMDCT SIMD, paced drive waits on races"
+summary: "Suite -16.9 %, -10.1 %, -7.2 %, -7.4 % instructions so far. Open: in-process GPU memory, libc copies, inflate, IMDCT SIMD"
 difficulty: medium (35)
 ---
 
@@ -57,17 +57,13 @@ The 2026-10-07 gate-speed lane did two things. It removed the HD render tests' p
 0a. ~~Size the `gpu-vram` group by free graphics memory.~~ Done 2026-12-22 (`gate-walltime-13`):
    `gate-wall-time.md`, "The cap follows the free memory", which also lists what the cap does not
    cover.
+0b. ~~Name the ground truths a member should run.~~ Done 2026-12-22 (`gate-walltime-13`):
+   `just test-data-picks`, [`disc-picks.md`](../../docs/architecture/disc-picks.md). Open there:
+   it misses global default changes and a format change read through many layers.
 0c. **In-process GPU tests are outside any cap.** `oag-raceplay`'s unit tests (`tests::split_*`,
    `scene_blocks`, `portal_view`) hold about 420 MiB of the discrete card each, 6.6 GiB at once in
    the sampled moments (2026-12-22, `/proc/<pid>/fdinfo`). A second test group for them would bound
    it; measure the run's wall clock with and without.
-0b. **Name the ground truths a member should run.** A script that lists the few disc tests that match a branch
-   most directly (the changed title's tests over the changed subsystem, and any that pin a count or table the
-   diff touches), as a `cargo nextest` filter, with a time estimate from the last log and a limit of about three
-   minutes. Members pick by hand today: a new cue row on Omega missed `omega_countdown_ground_truth`, whose cue
-   count went 44 to 45, and the lead's run found it after the merge. It must stay far smaller than
-   `test-data-affected`, which cost each lane 10 to 17 minutes and most of the queue. Then name the recipe in
-   `.claude/skills/oag-drive/member-rules.md`. Check it against past misses, that one included.
 
 1b. ~~Make the ribbon safe on Pulse.~~ Done 2026-11-24 without a production change: a test that reads only the simulation calls `load_sim` (no `ribbon`), which keeps the Pulse track statistics and skips every picture and sound read. `ai_roll`, `ai_clean_lap_gate`, `autopilot_original`, `ai_dekonstruct_*` and `speed_plan` do. The ribbon itself is still not neutral on Pulse.
 1c. (Half done 2026-11-24: the tests that read only `setup` and `modules` use `load_sim`.) What is left is a run-time sim-only load where the caller needs the replay request the real view carries (`replay_ground_truth`'s seed load, 17 of its 27 tests fail on a headless view), and tests that read `loaded.report` or a drawn pose (`projectile_tilt`). A run-time sim-only load in `oag-raceplay::load` (no sound-bank ADPCM decode, no zlib of art entries): about 10 % of the Novice pace test after this pass and a similar share of every Omega load. Measure with `perf record -F 499` on `hd_eliminator_hud_ground_truth::an_elite_score_eliminator_takes_more_than_a_few_laps`.
