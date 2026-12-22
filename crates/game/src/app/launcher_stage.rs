@@ -36,6 +36,8 @@ pub(crate) struct LauncherStage {
     /// and the frame that shows the row lighting up should be on screen before
     /// it does.
     pub(crate) picked: Option<String>,
+    /// The source picked, while its picture grows to fill the screen: [`Self::picked`] after.
+    leaving: Option<String>,
     /// The cards' pictures, empty until read.
     sheet: Sheet,
     /// The read in flight.
@@ -84,6 +86,7 @@ impl LauncherStage {
             renderer,
             launcher,
             picked: None,
+            leaving: None,
             reloaded: None,
             sheet: Sheet::default(),
             art: None,
@@ -224,7 +227,10 @@ impl LauncherStage {
         if self.art.is_none() && self.wants_art() {
             self.requested = self.launcher.art_sources().map(str::to_string).collect();
             let sources = self.requested.clone();
-            self.art = Some(Task::spawn("launcher-art", move || art::load(&sources)));
+            let route = self.launcher.is_route();
+            self.art = Some(Task::spawn("launcher-art", move || {
+                art::load(&sources, route)
+            }));
         }
     }
 
@@ -233,15 +239,50 @@ impl LauncherStage {
         if self.picked.is_some() {
             return;
         }
-        self.picked = self.launcher.update(input, back);
+        if self.leaving.is_some() {
+            if self.launcher.step_leaving() {
+                self.picked = self.leaving.take();
+            }
+            return;
+        }
+        let picked = self.launcher.update(input, back);
+        self.settle(picked);
+    }
+
+    /// Tells the cards how far the window reaches beyond the grid.
+    pub(crate) fn set_viewport(&mut self, viewport: (f32, f32, f32, f32)) {
+        let reach = reach(viewport);
+        let art_read = self.art.is_none() && !self.wants_art();
+        self.launcher.set_stage(reach.extra, reach.side, art_read);
     }
 
     /// The same tick's pointer, on the same terms as [`Self::update`].
     pub(crate) fn pointer(&mut self, pointer: &oag_ui::pointer::Pointer) {
-        if self.picked.is_some() {
+        if self.picked.is_some() || self.leaving.is_some() {
             return;
         }
-        self.picked = self.launcher.pointer(pointer);
+        let picked = self.launcher.pointer(pointer);
+        self.settle(picked);
+    }
+
+    /// Boots `picked`, after its picture has filled the screen where the cards do that.
+    fn settle(&mut self, picked: Option<String>) {
+        if picked.is_some() && self.launcher.leave() {
+            self.leaving = picked;
+        } else {
+            self.picked = picked;
+        }
+    }
+
+    /// The picked game's picture alone, `alpha` of it, and the renderer that holds it.
+    pub(crate) fn cover(
+        &mut self,
+        viewport: (f32, f32, f32, f32),
+        alpha: f32,
+    ) -> (&mut crate::render::Renderer, Vec<oag_ui::frontend::Draw>) {
+        self.set_viewport(viewport);
+        let list = self.launcher.cover(&self.sheet, alpha);
+        (&mut self.renderer, list)
     }
 
     /// Draws the chooser into `target`.
@@ -256,9 +297,13 @@ impl LauncherStage {
             self.renderer
                 .set_sprites(&gpu.device, &gpu.queue, &self.sheet);
         }
+        self.set_viewport(viewport);
         let mut list = launcher::draw(&self.launcher, &self.sheet);
-        // The chooser's header and footer reach the edges of a window taller than its grid.
-        reach(viewport).appended(&mut list);
+        // The chooser's header and footer reach the edges of a window taller than its grid. A
+        // route places itself by the view's `extra` and `side`, so it is left where it drew.
+        if self.launcher.route_screen().is_none() {
+            reach(viewport).appended(&mut list);
+        }
         self.renderer.render(
             &gpu.device,
             &gpu.queue,

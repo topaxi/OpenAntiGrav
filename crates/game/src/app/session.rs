@@ -26,6 +26,7 @@ mod boot_notice;
 mod campaign;
 mod campaign_editor;
 pub(crate) mod campaign_read;
+mod cover;
 mod cpu_governor;
 mod custom_tracks;
 mod demo;
@@ -690,6 +691,8 @@ pub(crate) struct Session {
     /// they are held here rather than read again with a menu on screen. See
     /// `Session::launch_race`.
     pub(crate) loading_assets: loading::Assets,
+    /// The picked game's picture over the boot.
+    pub(crate) cover: Option<cover::Cover>,
     /// The looping picture the menus are drawn on, when this source has one.
     ///
     /// On the session and not in [`Shell`], which is `Clone`d into every stage
