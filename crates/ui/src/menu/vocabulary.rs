@@ -98,6 +98,8 @@ pub enum Action {
     /// The pause menu's QUIT RACE row: leaves the parked race for the front end, or for the
     /// campaign cell it was launched from.
     QuitRace,
+    /// The pause menu's END SESSION: the run ends where it stands and its end screens follow.
+    EndSession,
     /// The REPLAYS page's WATCH row: opens the replay the REPLAY row is on in the viewer
     /// (`crate::app::session::replays` in `oag-game`).
     WatchReplay,
@@ -151,6 +153,7 @@ impl Action {
             Self::PhotoMode => "photo_mode",
             Self::RestartRace => "restart_race",
             Self::QuitRace => "quit_race",
+            Self::EndSession => "end_session",
             Self::WatchReplay => "watch_replay",
             Self::KeepReplay => "keep_replay",
             Self::ExportReplay => "export_replay",
@@ -199,6 +202,7 @@ impl Action {
             "photo_mode" => Some(Self::PhotoMode),
             "restart_race" => Some(Self::RestartRace),
             "quit_race" => Some(Self::QuitRace),
+            "end_session" => Some(Self::EndSession),
             "watch_replay" => Some(Self::WatchReplay),
             "keep_replay" => Some(Self::KeepReplay),
             "export_replay" => Some(Self::ExportReplay),
@@ -212,7 +216,7 @@ impl Action {
 
     /// Every action, for error messages and for the integrity check.
     #[must_use]
-    pub fn all() -> [Self; 29] {
+    pub fn all() -> [Self; 30] {
         [
             Self::LaunchRace,
             Self::Quit,
@@ -236,6 +240,7 @@ impl Action {
             Self::PhotoMode,
             Self::RestartRace,
             Self::QuitRace,
+            Self::EndSession,
             Self::WatchReplay,
             Self::KeepReplay,
             Self::ExportReplay,

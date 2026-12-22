@@ -102,6 +102,8 @@ pub enum Standing {
     Zone(u16),
     /// The Eliminator score, whole points.
     Score(u32),
+    /// A speed lap ended before any lap was timed.
+    NoTime,
 }
 
 /// What a 2048 race did, as the event's objectives are graded by: the one reading of it, for
@@ -165,11 +167,9 @@ impl Facts {
         let place = outcome.place;
         let shown = match mode {
             oag_race::Mode::TimeTrial => Standing::Time(total_centiseconds(race)),
-            oag_race::Mode::SpeedLap => standing
-                .best_lap_ticks
-                .map_or(Standing::Place(place), |ticks| {
-                    Standing::Time(oag_game_ticks(u64::from(ticks)))
-                }),
+            oag_race::Mode::SpeedLap => standing.best_lap_ticks.map_or(Standing::NoTime, |ticks| {
+                Standing::Time(oag_game_ticks(u64::from(ticks)))
+            }),
             oag_race::Mode::Zone => Standing::Zone(outcome.zone),
             oag_race::Mode::Eliminator => Standing::Score(outcome.score),
             _ => Standing::Place(place),
@@ -289,6 +289,10 @@ fn standing_text(strings: &StringTable, standing: Standing) -> String {
         Standing::Time(centiseconds) => clock(centiseconds),
         Standing::Zone(zone) => zone.to_string(),
         Standing::Score(score) => score.to_string(),
+        // The string the original writes a session with no lap as (`0x812c03fc`).
+        Standing::NoTime => strings
+            .get("ER_NO_TIME")
+            .map_or_else(String::new, str::to_string),
     }
 }
 

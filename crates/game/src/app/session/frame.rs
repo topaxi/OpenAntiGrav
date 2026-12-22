@@ -1370,12 +1370,13 @@ impl Session {
                         observation.campaign_medal,
                         None,
                     );
+                    let place = stage.place_paid(observation.place);
                     let banked = stage.race.core.sim.xp_tally_mut().map(|tally| {
                         let earned = self.records.bank_event_xp(
                             tally,
                             prior,
                             observation.campaign_medal,
-                            observation.place,
+                            place,
                         );
                         // What the EndRace page shows: the completion award among it.
                         (earned, tally.completion_xp())

@@ -143,9 +143,18 @@ pub const DEFAULTS: &oag_title::RaceDefaults = &oag_title::RaceDefaults {
     }),
 };
 
-/// A Zone race's frame, **inherited from Wipeout HD** ([`oag_hd::race::ZONE_FRAME`]). 2048's
-/// Detonator is unmeasured, so its arm is off (`docs/rendering/2048-zone-frame.md`).
+/// A Zone race's frame, **inherited from Wipeout HD** ([`oag_hd::race::ZONE_FRAME`]) but for the
+/// Zone surface's light and its visualiser glow, which are 2048's own: its HD-lineage Zone
+/// programs multiply by half the stage's ambient and have no sun
+/// (`docs/ghidra/functions/vita-2048-eu-v104/zone-surface-light.md`), scale the glow by
+/// `max(N.y, 0)` and read a strip nothing gamma-decodes
+/// (`docs/ghidra/functions/vita-2048-eu-v104/zone-glow-bake.md`). 2048's Detonator is
+/// unmeasured, so its arm is off (`docs/rendering/2048-zone-frame.md`).
 pub const ZONE_FRAME: &oag_title::ZoneFrame = &oag_title::ZoneFrame {
+    surface_ambient_scale: 0.5,
+    surface_sun_scale: 0.0,
+    glow_vis_srgb: false,
+    glow_up_bias: 0.0,
     detonator_arm: false,
     ..*oag_hd::race::ZONE_FRAME
 };
@@ -723,6 +732,12 @@ pub const ZONE_FALLBACK: &oag_title::ZoneFallback = &oag_title::ZoneFallback {
     own_model_under: None,
     stage_sky: true,
     detonator_shares_billboards: true,
+    composite: Some(oag_title::ZoneFallbackComposite {
+        uv_scale: [1.005, 1.005],
+        bloom_factor: 0.2,
+        bloom_gate: 0.1,
+        luminance: [0.3, 0.59, 0.11],
+    }),
 };
 
 /// The ladder that steps HD's fifteen-stage table on HD's ported circuits: HD's own
@@ -911,6 +926,18 @@ pub const STREAMED_SPEECH: &oag_title::StreamedSpeech = &oag_title::StreamedSpee
         // The race summary's verdict (`0x810cf5fe`).
         ("PASS_VOICE", "RACE_Pass"),
         ("ELITE_PASS_VOICE", "RACE_Elite_pass"),
+        // The race's own lines (`race-voices.md`). `RACE_Lap_2` to `_4` are in the bank and no
+        // string of the executable names them.
+        ("FINAL_LAP_VOICE", "RACE_Final_lap"),
+        ("RACE_COMPLETE_VOICE", "RACE_Race_complete"),
+        ("PLACE_1_VOICE", "RACE_1st_place"),
+        ("PLACE_2_VOICE", "RACE_2nd_place"),
+        ("PLACE_3_VOICE", "RACE_3rd_place"),
+        ("PLACE_4_VOICE", "RACE_4th_place"),
+        ("PLACE_5_VOICE", "RACE_5th_place"),
+        ("PLACE_6_VOICE", "RACE_6th_place"),
+        ("PLACE_7_VOICE", "RACE_7th_place"),
+        ("PLACE_8_VOICE", "RACE_8th_place"),
     ],
     voices: &[
         ("Feisar2048", 1),

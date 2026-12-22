@@ -332,7 +332,7 @@ fn hd_grade() -> ZoneGrade {
 /// writes an enabled, stage-lit uniform.
 #[test]
 fn a_grade_lights_every_stage_only_when_no_stage_falls_back_to_off() {
-    let mut lit = hd_grade().with_stage_light(true);
+    let mut lit = hd_grade().with_stage_light(Some([1.0, 1.0]));
     assert!(lit.lights_every_stage());
     for stage in 0..=lit.last_stage() {
         lit.pin_stage(stage);
@@ -344,7 +344,7 @@ fn a_grade_lights_every_stage_only_when_no_stage_falls_back_to_off() {
         );
     }
     assert!(!hd_grade().lights_every_stage(), "no stage light");
-    let mut holed = hd_grade().with_stage_light(true);
+    let mut holed = hd_grade().with_stage_light(Some([1.0, 1.0]));
     holed.art[1] = None;
     assert!(!holed.lights_every_stage(), "a stage with no art");
 }
@@ -815,4 +815,23 @@ fn the_track_fog_reaches_a_chunk_only_where_the_title_asks_for_it() {
         grade.track_fog(),
         oag_mesh::mesh::TrackFog::authored([1.8, 0.141_176, 0.007_059], 0.001_5)
     );
+}
+
+/// The glow's up bias and strip decode reach the uniform: HD's grade is the shader's own
+/// `N.y - 0.5` on a decoded strip, 2048's gives the `0.5` back and reads the strip as stored
+/// (`docs/ghidra/functions/vita-2048-eu-v104/zone-glow-bake.md`).
+#[test]
+fn the_uniform_carries_the_titles_glow_law() {
+    for (frame, given_back, decoded) in [
+        (oag_hd::race::ZONE_FRAME, 0.0, 1.0),
+        (oag_2048::race::ZONE_FRAME, 0.5, 0.0),
+    ] {
+        let mut grade = hd_grade()
+            .with_glow_up_bias(frame.glow_up_bias)
+            .with_glow_vis_srgb(frame.glow_vis_srgb);
+        grade.show_zone(0);
+        let zone = grade.zone_uniform();
+        assert_eq!(zone.surface_light_cut[2], given_back);
+        assert_eq!(zone.shape[2], decoded);
+    }
 }

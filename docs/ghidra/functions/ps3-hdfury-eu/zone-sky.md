@@ -337,7 +337,8 @@ zenith `0.6118`):
   `(66, 66, 66)`. The stage's horizon colour through a square root is `90`, the original's value at the left edge,
   and ours is that times the race composite's vignette (`1 - (vignetteTint * w)^2`: about 0.2 at `(20, 10)`, 0.45 at
   `(100, 20)`). The composite is the likely gap (inferred): the original ends this frame in
-  `wo_composite_zone_hdfury_fp`, not wired ([2048-zone-composite.md](../../../rendering/2048-zone-composite.md)).
+  `wo_composite_zone_hdfury_fp`, wired since 2026-12-22
+  ([2048-zone-composite.md](../../../rendering/2048-zone-composite.md)): the corner reads 73 against 89.
   Two more stages agree with the table's colours through a square root: `zone-vineta-k-z12` (stage 6) reads
   `(201, 197, 234)` at the top against `sqrt(zenith)` `(206, 204, 228)`, and `zone-vineta-k-z2` (stage 2) reads
   `(123, 255, 111)` low in the sky, between `sqrt(horizon)` `(146, 226, 0)` and `sqrt(zenith)` `(36, 245, 215)`.

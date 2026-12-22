@@ -137,8 +137,16 @@ end of the class's own last lap.
 
 ## Speed lap
 
-Chasing one fast lap; it never ends on its own and escape leaves.
-`Mode::laps_target` returns `None`.
+Chasing one fast lap; it never ends on its own. `Mode::laps_target` returns `None`. On every title but 2048
+the pause menu's way out leaves the race.
+
+**2048 ends it from the pause menu**
+([speed-lap-end.md](../ghidra/functions/vita-2048-eu-v104/speed-lap-end.md), static, 80). END SESSION,
+confirmed, ends the run on its next tick (`Race::ask_end_session`): the standing takes the finish, so no
+later lap counts while the driver flies on; the announcer says race complete; the best lap is recorded; the
+end pages open with it, or with `ER_NO_TIME` when none was completed. No medal is graded (none of the 40
+events authors a pass or elite objective), no finishing place is paid, and no session length is filed as a
+race time (`speed_lap_2048_ground_truth`). A network race cannot be ended this way and is left.
 
 **The census's `7` is real outside the campaign too, and it still does not end
 the race - both halves checked live, 2026-09-09, rather than assumed. Confidence

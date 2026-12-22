@@ -994,6 +994,7 @@ impl Race {
                 hull_shake_on: true,
                 camera_shake_on: true,
                 lap_voices_on: true,
+                end_session_asked: false,
                 player_tags_on: false,
                 track_sections,
                 contact: super::contact_fx::ContactFx::new(),

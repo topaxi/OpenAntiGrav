@@ -847,6 +847,24 @@ pub struct ZoneFallback {
     /// slots 1 to 7, as a Zone race does ([`crate::adverts::Adverts::zone_shares_one_texture`]).
     /// The same page, "Billboards".
     pub detonator_shares_billboards: bool,
+    /// The program a Zone-family race this fallback grades ends its frame in, in the race
+    /// composite's place. `None` where unread.
+    pub composite: Option<ZoneFallbackComposite>,
+}
+
+/// What `wo_composite_zone_hdfury_fp` and its bloom read on a circuit graded by a
+/// [`ZoneFallback`]. No shipped table authors any of them: these are the values the executable
+/// leaves (`docs/rendering/2048-zone-composite.md`, "The HD lineage's composite").
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ZoneFallbackComposite {
+    /// `HDFuryUvScaleOffset`: the second tap's scale about the frame's centre.
+    pub uv_scale: [f32; 2],
+    /// `Bloom.Bloom Factor`, over the circuit's own.
+    pub bloom_factor: f32,
+    /// `Bloom.Bloom Gate`, over the circuit's own.
+    pub bloom_gate: f32,
+    /// `Bloom.Luminance Factor`, the weights the gate takes a pixel's light by.
+    pub luminance: [f32; 3],
 }
 
 impl ZoneFallback {

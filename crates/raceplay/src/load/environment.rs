@@ -1115,7 +1115,11 @@ pub(super) fn zone_grade(
                     .with_fallback(graded_by_fallback)
             })
             .map(|grade| {
-                grade.with_stage_light(zone_frame.is_some_and(|frame| frame.lit_by_stage_alone))
+                grade.with_stage_light(
+                    zone_frame
+                        .filter(|frame| frame.lit_by_stage_alone)
+                        .map(|frame| [frame.surface_ambient_scale, frame.surface_sun_scale]),
+                )
             })
             .map(|grade| {
                 grade.with_hull_probe_tint(zone_frame.and_then(|frame| frame.hull_probe_tint_scale))
@@ -1131,6 +1135,10 @@ pub(super) fn zone_grade(
             })
             .map(|grade| {
                 grade.with_glow_vis_srgb(zone_frame.is_some_and(|frame| frame.glow_vis_srgb))
+            })
+            .map(|grade| match zone_frame {
+                Some(frame) => grade.with_glow_up_bias(frame.glow_up_bias),
+                None => grade,
             })
             .map(|grade| grade.with_track_fog(zone_frame.is_some_and(|frame| frame.track_fog)))
             .map(|grade| grade.with_arena(in_play.on_zone_circuit(track)))

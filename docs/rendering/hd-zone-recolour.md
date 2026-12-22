@@ -567,7 +567,10 @@ The mesh object's `+0x0a` flags are `0x0101` or `0x0201` on the road and on ever
 since** (2026-12-17, 85): the loader sets it on a name containing `wohdtrack`
 ([quake.md](../ghidra/functions/ps3-hdfury-eu/quake.md), "Which chunks lift"), narrower than ours below. **The shape name
 stands in: a mesh object whose Maya shape name contains `track` (`wohdtrackShape`, `TRACK_0Shape`,
-`TRACK_Shape`) takes the Track group** (`oag_mesh::mesh::rcs::psp2::is_track_shape`). **Chosen, not
+`TRACK_Shape`) takes the Track group** (`oag_mesh::mesh::rcs::psp2::is_track_shape`), on Omega's race
+models only. A 2048 circuit takes the loader's own name, `wohdtrack`
+([zone-surface-light.md](../ghidra/functions/vita-2048-eu-v104/zone-surface-light.md), "Which chunk takes
+which"): the wider rule drew the road's lattice on the caps of the walls. The wider rule is **chosen, not
 measured**: no confidence score. The result is the original's picture in structure: dark road, the
 stage's yellow line, the lime wall (Scene group) beside it. The hash join to HD's own
 chunks does not exist (0 of 1,822 DLC1 mesh hashes meet HD's 1,811 chunk hashes), so the rule could not be

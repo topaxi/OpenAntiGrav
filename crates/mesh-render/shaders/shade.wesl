@@ -818,8 +818,8 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         // every material's Zone variant has a compile that declares the ambient constant
         // (`docs/ghidra/functions/ps3-hdfury-eu/zone-frame.md`, "The Zone surface's light").
         if zone_program != 0.0 && scene.zone.shape.w > 0.5 {
-            authored = scene.light.ambient + scene.light.sun * ndl;
-            sun_light = scene.light.sun * ndl;
+            sun_light = scene.light.sun * ndl * (1.0 - scene.zone.surface_light_cut.y);
+            authored = scene.light.ambient * (1.0 - scene.zone.surface_light_cut.x) + sun_light;
         }
         // **The two branches above again, unconditionally**, for a pipeline of a race where one
         // of them always applies (`zone_stage_light`): nothing then depends on the chain before
@@ -829,8 +829,10 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
         if zone_stage_light != 0.0 {
             let own = zone_plain && emissive;
             let plain_spu = select(vec3<f32>(0.0), spu, zone_plain);
-            authored = select(scene.light.ambient + scene.light.sun * ndl + plain_spu, vec3<f32>(1.0), own);
-            sun_light = select(scene.light.sun * ndl, vec3<f32>(0.0), own);
+            let scales = select(vec2<f32>(1.0) - scene.zone.surface_light_cut.xy, vec2<f32>(1.0), zone_plain);
+            let sun = scene.light.sun * ndl * scales.y;
+            authored = select(scene.light.ambient * scales.x + sun + plain_spu, vec3<f32>(1.0), own);
+            sun_light = select(sun, vec3<f32>(0.0), own);
         }
         // The `_shadow` crowd's sum: no prelit or vertex-light term, the material's `Ambient` added.
         if crowd_lit {
@@ -2022,7 +2024,9 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
             glow_tint_offset.x * sun_light * glow_decoded,
             glow_is_billboard,
         );
-        let program_specular = select(select(specular, vec3<f32>(0.0), glow_is_billboard) * pane_clear, vec3<f32>(0.0), simplified_lighting != 0.0);
+        // The stage sun's share of a Zone program's surface carries its highlight too.
+        let zone_sun = select(1.0, 1.0 - scene.zone.surface_light_cut.y, zone_program != 0.0 && scene.zone.shape.w > 0.5);
+        let program_specular = select(select(specular, vec3<f32>(0.0), glow_is_billboard) * pane_clear, vec3<f32>(0.0), simplified_lighting != 0.0) * zone_sun;
         let program_multiplier = select(
             select(
                 select(vec3<f32>(1.0), glow_decoded, glow_is_bw_glass),

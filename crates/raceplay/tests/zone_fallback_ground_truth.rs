@@ -342,6 +342,45 @@ fn a_2048_detonator_race_binds_its_stage_art_on_a_ported_circuit_and_not_a_nativ
     assert_eq!(grade.stage_art_counts(), (15, 15), "{:#?}", ported.report);
 }
 
+/// A circuit the fallback grades ends every Zone-family race in the HD lineage's composite
+/// (`PostFx_RenderChain` asks the two bytes the stage sky asks); a native circuit keeps its own
+/// program, and Omega's is unread.
+#[test]
+#[ignore = "needs data/extracted/vita/PCSF00007"]
+fn a_2048_zone_family_race_on_an_hd_circuit_takes_the_hd_composite() {
+    use oag_post::wo_composite::ZoneProgram;
+    let Some(source) = vita() else { return };
+    let composite = |track, mode| {
+        let grade = load(&source, track, mode).zone_grade.expect("a grade");
+        grade.composite().expect("a composite")
+    };
+    let lineage = ZoneProgram::HdLineage {
+        uv_scale: [1.005; 2],
+    };
+    for mode in [
+        oag_race::Mode::Zone,
+        oag_race::Mode::ZoneBattle,
+        oag_race::Mode::Detonator,
+    ] {
+        let hd = composite(VINETA_K, mode);
+        assert_eq!(hd.program, lineage, "{mode:?}");
+        // The frame asks this to choose the stage colours' domain: linear light here.
+        assert!(!hd.scene_holds_display_values(), "{mode:?}");
+    }
+    for mode in [oag_race::Mode::Zone, oag_race::Mode::ZoneBattle] {
+        let grade = load(&source, VINETA_K, mode).zone_grade.expect("a grade");
+        let zone = grade.zone_uniform();
+        // Half the stage ambient and no sun on a chunk on its Zone program.
+        assert_eq!(zone.shape[3], 1.0, "{mode:?}");
+        // And the whole `N.y` under the visualiser glow, off a strip nothing decodes.
+        assert_eq!(zone.surface_light_cut, [0.5, 1.0, 0.5, 0.0], "{mode:?}");
+        assert_eq!(zone.shape[2], 0.0, "{mode:?}");
+    }
+    let native = composite(ALTIMA, oag_race::Mode::Zone);
+    assert!(matches!(native.program, ZoneProgram::Native { .. }));
+    assert!(native.scene_holds_display_values());
+}
+
 /// Outside a Zone race nothing is graded.
 #[test]
 #[ignore = "needs data/extracted/vita/PCSF00007"]
@@ -370,6 +409,7 @@ fn an_omega_zone_race_on_an_hd_circuit_draws_hds_zone_surface() {
     grade.show_zone(5);
     assert_eq!(grade.blend().current, 4);
     assert_eq!(grade.zone_uniform().enabled, 1.0);
+    assert!(grade.composite().is_none(), "Omega's program is unread");
 }
 
 /// Omega's 2048-lineage circuits keep their own `trackZone` model, which this build passes over,

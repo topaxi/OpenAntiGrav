@@ -3,7 +3,7 @@
 //! simulation's ([`oag_gameplay::cue`]); the evidence is on each variant's doc there.
 
 use oag_audio::Bus;
-use oag_gameplay::cue::{Cue, PickupVoice, TouchCue};
+use oag_gameplay::cue::{Cue, PickupVoice, RaceVoice, TouchCue};
 
 use crate::sfx::{BankName, Placement};
 
@@ -244,7 +244,8 @@ impl CueTables for Cue {
             | Self::NewLapRecord
             | Self::PickupVoice(_)
             | Self::PassVoice
-            | Self::ElitePassVoice => BankName::Speech,
+            | Self::ElitePassVoice
+            | Self::RaceVoice(_) => BankName::Speech,
             Self::MenuUp
             | Self::MenuDown
             | Self::MenuLeft
@@ -317,6 +318,18 @@ impl CueTables for Cue {
             },
             Self::PassVoice => "PASS_VOICE",
             Self::ElitePassVoice => "ELITE_PASS_VOICE",
+            Self::RaceVoice(line) => match line {
+                RaceVoice::FinalLap => "FINAL_LAP_VOICE",
+                RaceVoice::Complete => "RACE_COMPLETE_VOICE",
+                RaceVoice::Place1 => "PLACE_1_VOICE",
+                RaceVoice::Place2 => "PLACE_2_VOICE",
+                RaceVoice::Place3 => "PLACE_3_VOICE",
+                RaceVoice::Place4 => "PLACE_4_VOICE",
+                RaceVoice::Place5 => "PLACE_5_VOICE",
+                RaceVoice::Place6 => "PLACE_6_VOICE",
+                RaceVoice::Place7 => "PLACE_7_VOICE",
+                RaceVoice::Place8 => "PLACE_8_VOICE",
+            },
             Self::FlapLeft => "flaps_l",
             Self::FlapRight => "flaps_r",
             Self::ContElim => "cont_elim",
@@ -517,7 +530,9 @@ impl CueTables for Cue {
             // Posted to the manager with no emitter (`Zone_UpdateStage`, `0x81263db8`).
             Self::ZoneWave | Self::ZonePulse | Self::ZoneGearUp => Placement::Unplaced,
             // The speech manager's post (`0x812678c0`): no emitter.
-            Self::PickupVoice(_) | Self::PassVoice | Self::ElitePassVoice => Placement::Unplaced,
+            Self::PickupVoice(_) | Self::PassVoice | Self::ElitePassVoice | Self::RaceVoice(_) => {
+                Placement::Unplaced
+            }
             // `FUN_08829778` plays `PERFECT_LAP` through `Sound_PlayNamedInSlot` at
             // `0x400` with no emitter, as the start voice does.
             Self::PerfectLap | Self::NewLapRecord => Placement::Unplaced,

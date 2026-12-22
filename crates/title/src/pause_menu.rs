@@ -45,6 +45,10 @@ pub enum PauseAction {
     Restart,
     /// Leaves the race: the front end, or the campaign's cell for a campaign race.
     Quit,
+    /// Ends an open-ended run where it stands, so its end-race screens follow: 2048's Speed
+    /// Lap END SESSION (`docs/gameplay/race-modes.md`, "Speed lap"). A run it cannot end is
+    /// left like [`Self::Quit`].
+    EndSession,
 }
 
 /// One row of a pause screen.

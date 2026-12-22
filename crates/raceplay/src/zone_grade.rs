@@ -168,6 +168,10 @@ impl Wavefront {
     }
 }
 
+/// The up bias the glow shader carries, HD's: [`mesh_render::Zone::surface_light_cut`]'s `.z`
+/// is a title's distance from it.
+const HD_GLOW_UP_BIAS: f32 = 0.5;
+
 /// A title's stage table, plus which stage of it is showing.
 #[derive(Debug, Clone)]
 pub struct ZoneGrade {
@@ -224,6 +228,8 @@ pub struct ZoneGrade {
     /// Every chunk of the frame is lit by the stage's ambient and sun alone. See
     /// [`Self::with_stage_light`].
     stage_lit: bool,
+    /// The ambient and sun scales [`Self::with_stage_light`] took.
+    surface_scales: [f32; 2],
     /// The scale on `Track.Base Colour Highlight` that makes every craft hull's probe gain.
     /// See [`Self::with_hull_probe_tint`].
     hull_probe_tint_scale: Option<f32>,
@@ -235,6 +241,8 @@ pub struct ZoneGrade {
     glow_window_near: f32,
     /// The visualiser strip is sRGB-decoded on fetch. See [`Self::with_glow_vis_srgb`].
     glow_vis_srgb: bool,
+    /// The glow's up bias. See [`Self::with_glow_up_bias`].
+    glow_up_bias: f32,
     /// Whether a track chunk takes the stage's Track fog ([`oag_title::ZoneFrame::track_fog`]).
     track_fog: bool,
 }
@@ -268,8 +276,10 @@ impl ZoneGrade {
             lap_stages: false,
             arena: false,
             stage_lit: false,
+            surface_scales: [1.0; 2],
             glow_window_near: 0.0,
             glow_vis_srgb: false,
+            glow_up_bias: HD_GLOW_UP_BIAS,
             track_fog: false,
             hull_probe_tint_scale: None,
         })
@@ -335,12 +345,14 @@ impl ZoneGrade {
             })
     }
 
-    /// Whether the title's Zone frame lights every chunk by the stage's ambient and sun
-    /// alone, with no lightmap or baked vertex light
-    /// ([`oag_title::ZoneFrame::lit_by_stage_alone`]).
+    /// The title's Zone frame lights every chunk by the stage's ambient and sun alone, with no
+    /// lightmap or baked vertex light ([`oag_title::ZoneFrame::lit_by_stage_alone`]), by these
+    /// scales of the two ([`oag_title::ZoneFrame::surface_ambient_scale`],
+    /// [`oag_title::ZoneFrame::surface_sun_scale`]); `None` where it does not.
     #[must_use]
-    pub fn with_stage_light(mut self, stage_lit: bool) -> Self {
-        self.stage_lit = stage_lit;
+    pub fn with_stage_light(mut self, scales: Option<[f32; 2]>) -> Self {
+        self.stage_lit = scales.is_some();
+        self.surface_scales = scales.unwrap_or([1.0; 2]);
         self
     }
 
@@ -363,6 +375,15 @@ impl ZoneGrade {
     #[must_use]
     pub fn with_glow_vis_srgb(mut self, on: bool) -> Self {
         self.glow_vis_srgb = on;
+        self
+    }
+
+    /// What the glow's up factor takes off the normal's height
+    /// ([`oag_title::ZoneFrame::glow_up_bias`]); a title with no Zone frame keeps
+    /// [`HD_GLOW_UP_BIAS`].
+    #[must_use]
+    pub fn with_glow_up_bias(mut self, bias: f32) -> Self {
+        self.glow_up_bias = bias;
         self
     }
 
@@ -1181,6 +1202,12 @@ impl ZoneGrade {
                 if self.stage_lit { 1.0 } else { 0.0 },
             ],
             aniso,
+            surface_light_cut: [
+                1.0 - self.surface_scales[0],
+                1.0 - self.surface_scales[1],
+                HD_GLOW_UP_BIAS - self.glow_up_bias,
+                0.0,
+            ],
             ..off
         }
     }
@@ -1276,10 +1303,14 @@ impl ZoneGrade {
         Some(out)
     }
 
-    /// What 2048's composite draws a Zone frame on one of its own circuits with, or `None` where
-    /// the table authors no outline.
+    /// What 2048's composite draws a Zone frame with: on a circuit the title's fallback grades,
+    /// the fallback's own program; on a native circuit, the table's outline, or `None` where the
+    /// table authors none.
     #[must_use]
     pub fn composite(&self) -> Option<oag_post::wo_composite::Zone> {
+        if let Some(composite) = self.fallback.and_then(|f| f.composite) {
+            return Some(crate::zone_composite::lineage(composite));
+        }
         crate::zone_composite::constants(
             &self.table,
             (self.wavefront.previous, self.blend.current),

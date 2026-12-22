@@ -50,7 +50,7 @@ so no trigger: not wired.
 player's language folder (else `english`) and decodes it at race load. `Cue::PickupVoice` is raised on a grant to
 the primary slot. The race summary (`crates/game/src/app/session/endrace/touch.rs`) raises `Cue::PassVoice` or
 `Cue::ElitePassVoice` once, when it is built with a pass or elite tone, through the race's own sound path (the race
-still runs under the pages). The port has no hardcore tier, so `RACE_Hardcore_pass` is not loaded. These pickup and summary lines do not go through the port's queue yet: one starts at once, over one still sounding. Pinned by
+still runs under the pages). The port has no hardcore tier, so `RACE_Hardcore_pass` is not loaded. These lines wait in the speech queue ([speech-queue.md](speech-queue.md)); the race's own lines are [race-voices.md](race-voices.md). Pinned by
 `sfx_2048_weapon_cues_ground_truth::every_pickup_line_plays_the_players_teams_streamed_voice`.
 
 ## Omega
