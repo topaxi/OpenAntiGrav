@@ -3,8 +3,9 @@
 /// One seated person's craft, as Ship Select resolved it.
 ///
 /// [`crate::Options::seat_picks`] holds one per person after the first: slot 0
-/// takes [`crate::Options::team`], [`crate::Options::hull_variant`] and
-/// [`crate::Options::skin`], these are the same three for slots 1 and up. The
+/// takes [`crate::Options::team`], [`crate::Options::hull_variant`],
+/// [`crate::Options::skin`] and [`crate::Options::livery`], these are the same four for
+/// slots 1 and up. The
 /// team is the identity the title flies (a title with a variant family has
 /// already combined the variant into it), exactly what the single-player path
 /// writes into `Options::team`.
@@ -20,6 +21,8 @@ pub struct SeatPick {
     pub hull_variant: Option<String>,
     /// The `PI_ModelSkin` name, as [`crate::Options::skin`].
     pub skin: Option<String>,
+    /// The livery folder the craft is painted from, as [`crate::Options::livery`].
+    pub livery: Option<String>,
 }
 
 impl crate::Options {

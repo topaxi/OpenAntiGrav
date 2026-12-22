@@ -378,6 +378,7 @@ fn a_seated_persons_pick_reaches_their_craft() {
         team: "Qirex".to_string(),
         hull_variant: None,
         skin: skin.map(str::to_string),
+        livery: None,
     };
     let alone = oag_raceplay::load(&options(Vec::new())).expect("the race of one");
     let plain = oag_raceplay::load(&options(vec![pick(None)])).expect("the two-seat race");

@@ -253,7 +253,7 @@ pub struct LoadContext<'a> {
     /// slot's own.
     pub circuit_hull: Option<&'static str>,
     /// The livery folder the player's craft (slot 0) is painted from in place of its own. See
-    /// [`LiveryFolder`]. `None` keeps the hull's own.
+    /// [`LiveryFolder`]. `None` keeps the hull's own. A seated person's is in their [`Paint`].
     pub player_livery: Option<LiveryFolder<'a>>,
     /// What the race's scene target stores, which the hull's baked colours are encoded for.
     pub store: oag_display::scene_store::SceneStore,
@@ -296,13 +296,17 @@ impl LiveryFolder<'_> {
 /// A hull file and a paint job picked for one craft.
 ///
 /// What a person seated at a slot picked on Ship Select, borrowed from the
-/// caller: [`load`] takes one per seated slot after the first.
+/// caller: [`load`] takes one per seated slot after the first. Two slots share one loaded
+/// craft only when team and all of this match.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Paint<'a> {
     /// The hull stem override, `ShipPaths::hull_entry_name`'s own.
     pub hull_variant: Option<&'a str>,
     /// A `PI_ModelSkin`'s archive entry, already resolved by [`ship_skin::resolve`].
     pub skin: Option<&'a str>,
+    /// The [`LiveryFolder`] the hull is painted from. Slot 0's is
+    /// [`LoadContext::player_livery`].
+    pub livery: Option<LiveryFolder<'a>>,
 }
 
 /// The paint an Eliminator race gives `team`: the plain hull and the title's forced skin, whatever
@@ -316,6 +320,7 @@ fn forced_paint<'a>(forced_skins: &'a [(String, String)], team: &str) -> Paint<'
             .iter()
             .find(|(id, _)| id == team)
             .map(|(_, entry)| entry.as_str()),
+        livery: None,
     }
 }
 
@@ -365,7 +370,11 @@ pub fn load(
             return forced_paint(ctx.forced_skins, team);
         }
         match slot {
-            0 => Paint { hull_variant, skin },
+            0 => Paint {
+                hull_variant,
+                skin,
+                livery: ctx.player_livery,
+            },
             _ => seats.get(slot - 1).copied().unwrap_or_default(),
         }
     };
@@ -435,14 +444,7 @@ pub fn load(
             ctx.race.ships_for(team),
             ctx,
             (paint.hull_variant, hull_variant),
-            (
-                paint.skin,
-                if slot == 0 && !forced {
-                    ctx.player_livery
-                } else {
-                    None
-                },
-            ),
+            (paint.skin, paint.livery),
             report,
         ) {
             Ok((livery, hull_file)) => {

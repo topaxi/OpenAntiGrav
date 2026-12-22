@@ -8,6 +8,10 @@
 
 /// Supplies every list the RACE page's rows read, off the same sources the live
 /// menus use.
+///
+/// The VARIANT list is not cut by the craft unlocks here: the titles whose model rows would cut
+/// it (HD, Omega) pick on Ship Select, so their RACE page has no VARIANT row
+/// (`no_title_that_gates_models_has_a_variant_row`), and no other title gates a model.
 pub(super) fn supply(
     model: &mut oag_ui::menu::Menu,
     title: &'static oag_title::Title,
@@ -31,8 +35,6 @@ pub(super) fn supply(
     );
     model.supply(
         oag_ui::menu::ValueSource::RaceVariant,
-        // No source is open for this still, so no campaign grids: the row is the variant table,
-        // uncut by the model rows the live page cuts it by.
         &crate::livery_row::gated_variant_choices(
             title,
             team,
@@ -192,6 +194,33 @@ mod tests {
                     "{label} reads {source:?} and the capture never supplied it"
                 );
             }
+        }
+    }
+
+    /// Why [`supply`] may pass [`crate::unlock::ModelGate::none`]: a title that gates its models
+    /// and still drew the row would need the disc's campaign grids here.
+    #[test]
+    fn no_title_that_gates_models_has_a_variant_row() {
+        let strings = oag_ui::language::StringTable::default();
+        let gating = [oag_hd::TITLE, oag_omega::TITLE];
+        for title in gating {
+            assert!(title.campaign.model_unlocks.is_some(), "{}", title.name);
+        }
+        for title in [oag_pulse::TITLE, oag_pure::TITLE, oag_2048::TITLE] {
+            assert!(title.campaign.model_unlocks.is_none(), "{}", title.name);
+        }
+        for title in gating {
+            let mut definition = oag_ui::menu::Definition::built_in(&strings).unwrap();
+            definition.drop_unavailable_race_variant(title);
+            definition.drop_rows_picked_on_screen(title);
+            let page = definition.page("race").expect("a race page");
+            assert!(
+                page.entries
+                    .iter()
+                    .all(|entry| entry.setting() != Some("race.variant")),
+                "{}",
+                title.name
+            );
         }
     }
 

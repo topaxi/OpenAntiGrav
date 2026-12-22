@@ -66,6 +66,7 @@ pub fn options(params: &RaceParams, source: &str) -> Result<Options> {
                 team,
                 hull_variant: None,
                 skin: None,
+                livery: None,
             })
             .collect(),
         class: params.class.clone(),
