@@ -637,3 +637,44 @@ fn a_scored_board_reads_points_where_a_race_reads_times() {
     }
     assert!(!texts.contains(&"TIME".to_string()), "{texts:?}");
 }
+
+/// A network Tournament's standings name a person by their seat where they raced under no name,
+/// and share a position between equal points.
+#[test]
+fn a_person_reads_by_seat_and_equal_points_share_a_place() {
+    use oag_ui_screens::endrace::{FieldRow, FieldScore};
+    let row = |seat, team: Option<&str>, points| FieldRow {
+        place: 0,
+        time_ticks: None,
+        player: seat == Some(2),
+        seat,
+        name: None,
+        team: team.map(str::to_string),
+        score: Some(FieldScore {
+            points,
+            kills: 0,
+            deaths: 0,
+        }),
+        zone: None,
+    };
+    let rows = vec![
+        row(None, Some("T_MIRAGE"), 8),
+        row(Some(2), None, 5),
+        row(None, Some("T_QIREX"), 5),
+        row(None, Some("T_ICARAS"), 3),
+    ];
+    let lines = super::standings_of(rows, |team| team.replace("T_", ""));
+    let read: Vec<_> = lines
+        .iter()
+        .map(|line| (line.place, line.label.as_str(), line.points, line.player))
+        .collect();
+    assert_eq!(
+        read,
+        [
+            (1, "MIRAGE", 8, false),
+            (2, "P2", 5, true),
+            (2, "QIREX", 5, false),
+            (4, "ICARAS", 3, false)
+        ]
+    );
+}

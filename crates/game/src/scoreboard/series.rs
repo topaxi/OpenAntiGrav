@@ -4,6 +4,7 @@
 //! up one racer.
 
 use oag_ui::frontend::{Align, Draw};
+use oag_ui_screens::endrace::FieldRow;
 use web_time::Instant;
 
 use super::{
@@ -18,12 +19,43 @@ const PAGE_SECONDS: f32 = 3.0;
 /// One line of the standings.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Standing {
+    /// The position, equal points sharing one, as HD's standings number them.
+    pub place: u8,
     /// Who, as the table's craft column says it.
     pub label: String,
     /// Points so far.
     pub points: u32,
     /// A person flying on this machine.
     pub player: bool,
+}
+
+/// The table's lines for `rows` (`crate::results_tables::standings_rows`, best first): a
+/// person by name, or by the seat they fly as the race's own table has them, and every other
+/// craft by its team, whose name `team_name` gives.
+#[must_use]
+pub fn standings_of(rows: Vec<FieldRow>, team_name: impl Fn(&str) -> String) -> Vec<Standing> {
+    let points: Vec<u32> = rows
+        .iter()
+        .map(|row| row.score.map_or(0, |score| score.points))
+        .collect();
+    rows.into_iter()
+        .zip(&points)
+        .map(|(row, &own)| {
+            let label = match (row.name, row.seat, row.team) {
+                (Some(name), ..) => name.to_uppercase(),
+                (None, Some(seat), _) => format!("P{seat}"),
+                (None, None, Some(team)) => team_name(&team).to_uppercase(),
+                (None, None, None) => "YOU".to_string(),
+            };
+            let ahead = points.iter().filter(|&&other| other > own).count();
+            Standing {
+                place: u8::try_from(ahead + 1).unwrap_or(u8::MAX),
+                label,
+                points: own,
+                player: row.player,
+            }
+        })
+        .collect()
 }
 
 /// What the table adds in a Tournament.
@@ -89,7 +121,7 @@ pub fn standings_list(series: &Series, line_height: f32, hint: &str) -> Vec<Draw
     for (index, row) in series.standings.iter().enumerate() {
         let y = first_row_y + index as f32 * line;
         let color = if row.player { PLAYER } else { TEXT };
-        out.push(text(POS_X, y, Align::Right, color, (index + 1).to_string()));
+        out.push(text(POS_X, y, Align::Right, color, row.place.to_string()));
         out.push(text(
             craft_column(),
             y,

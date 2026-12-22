@@ -47,7 +47,7 @@ mod series;
 #[cfg(test)]
 mod tests;
 
-pub use series::{Series, Standing, standings_list};
+pub use series::{Series, Standing, standings_list, standings_of};
 
 /// The craft column's anchor, for the standings page's sibling module.
 const fn craft_column() -> f32 {

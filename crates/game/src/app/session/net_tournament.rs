@@ -108,21 +108,9 @@ impl Session {
             // The built-in table, where a title's own end screens sum up one racer.
             None => {
                 let strings = self.shell.as_ref().map(|shell| &shell.strings);
-                let standings = rows
-                    .into_iter()
-                    .map(|row| crate::scoreboard::Standing {
-                        label: row
-                            .name
-                            .map(|name| name.to_uppercase())
-                            .or_else(|| {
-                                let (strings, team) = (strings?, row.team.as_ref()?);
-                                Some(strings.get_or_id(team).to_uppercase())
-                            })
-                            .unwrap_or_default(),
-                        points: row.score.map_or(0, |score| score.points),
-                        player: row.player,
-                    })
-                    .collect();
+                let standings = crate::scoreboard::standings_of(rows, |team| {
+                    strings.map_or(team, |s| s.get_or_id(team)).to_string()
+                });
                 if let (Some(table), Some(heading)) = (stage.scoreboard.as_mut(), heading) {
                     table.set_series(crate::scoreboard::Series {
                         standings,
