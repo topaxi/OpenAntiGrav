@@ -9,7 +9,7 @@ use super::stereo::{halves_differ, shift, shot};
 use super::{destroyed_race::vita, drive_with, omega};
 
 /// From a fresh 2048 boot, through its front end's race box, to the grid.
-const VITA_TO_A_RACE: &str = "until frontend=\"Boot Intro Movie\" within 600; press start; \
+pub(super) const VITA_TO_A_RACE: &str = "until frontend=\"Boot Intro Movie\" within 600; press start; \
     until frontend=TitleScreen within 600; press cross; \
     until frontend=GameModeChoice within 600; ticks 60; press right; ticks 20; press right; \
     ticks 20; press right; ticks 20; press right; ticks 20; press cross; \
