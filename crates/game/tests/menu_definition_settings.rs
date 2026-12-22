@@ -1295,7 +1295,8 @@ fn the_rows_the_selection_screens_pick_are_dropped_on_a_title_that_has_them() {
 
     let mut vita = built_in();
     vita.drop_rows_picked_on_screen(oag_2048::TITLE);
-    for stays in ["race.team", "race.track"] {
+    // 2048's own Eliminator is a fixed score, but a mixed room's is HD's, which has steps.
+    for stays in ["race.team", "race.track", "race.score_target"] {
         assert!(
             settings_on_race(&vita).contains(&stays.to_string()),
             "{stays} dropped on 2048: {:?}",

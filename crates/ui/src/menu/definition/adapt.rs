@@ -693,7 +693,19 @@ impl Definition {
             })
         ) || title
             .eliminator_fury
-            .is_some_and(|fury| !fury.value.score_target_steps().is_empty());
+            .is_some_and(|fury| !fury.value.score_target_steps().is_empty())
+            // A guest in a mixed room races the family's score: its row is left out (no
+            // values) everywhere else.
+            || title
+                .cross_play
+                .and_then(|play| play.rules)
+                .is_some_and(|rules| matches!(
+                    rules.eliminator.value,
+                    oag_title::eliminator::EliminatorRule::Score(oag_title::eliminator::ScoreRule {
+                        target: oag_title::eliminator::ScoreTarget::Range { .. },
+                        ..
+                    })
+                ));
         if !scores && let Some(page) = self.pages.iter_mut().find(|page| page.id == "race") {
             page.retain_rows(|entry| entry.setting() != Some("race.score_target"));
         }

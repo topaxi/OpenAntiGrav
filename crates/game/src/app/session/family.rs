@@ -12,7 +12,6 @@ use oag_ui::menu;
 use oag_ui_screens::join::{Join, Labels};
 
 use super::Session;
-#[cfg(not(target_arch = "wasm32"))]
 use super::menus::combine_variant;
 
 impl Session {
@@ -59,6 +58,20 @@ impl Session {
             .filter(|team| guests || !shell.title.race.is_pack_guest(&team.value))
             .map(|team| team.value.clone())
             .collect()
+    }
+
+    /// The title whose Eliminator the RACE page describes: the family's where the page is a
+    /// network room this player's craft opens to it, else the title's own.
+    pub(crate) fn room_rules_title(&self) -> Option<&'static oag_title::Title> {
+        let shell = self.shell.as_ref()?;
+        let network = self.lan_hosting_settings() || self.online_creating();
+        let race = &self.settings.race;
+        let (team, ..) = combine_variant(shell.title, &race.team, &race.variant);
+        let mixed = shell
+            .half
+            .filter(|half| network && half.flies(&team) && self.family_race())
+            .and_then(|half| half.play().rules);
+        Some(mixed.unwrap_or(shell.title))
     }
 
     /// Whether the race the RACE page describes is one the title's family shares.
