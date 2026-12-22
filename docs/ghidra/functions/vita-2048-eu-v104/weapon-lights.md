@@ -27,6 +27,56 @@ the phase started. Every row is `owner -1`.
 | Rocket in flight | each frame | the rocket, `+0x88` | `28` | `(7, 5, 1)` | constant | 85 |
 | Rocket blast on the track | each frame of the blast, up to 3 at once | the blast matrix's translation | `60 f` | `(50, 20, 5)` | `f = (1 - t / 0.4)^2`, gone at 0.4 s | 80 |
 | Rocket hit on a craft | the frame it is spawned (see below) | the craft, `y - 2.5` | `100` | `(7, 5, 1)` | one submission | 80 |
+| Missile in flight, two lights | each frame | the two heads, `+0x118` and `+0x158` | `30` | `(4, 0.8, 0.1)` | constant | 85 |
+| Missile explosion | each frame of the explosion | the explosion matrix's translation | `80 f` | `(50, 20, 5)` | `f = (1 - t / 0.5)^2`, gone at 0.5 s | 82 |
+| Missile end spawn | the frame it is spawned, if `f > 0` | the given matrix's translation | `80 f` | `(50, 20, 5)` | one submission | 78 |
+| Plasma launch | once, at the fire | the launch point, `+0xa0` | `24` | `(2.2, 1.6, 2.2)` | one submission | 82 |
+| Plasma ball, charging and flying | each tick | the ball, `+0xe0` | `15` | `(0.6, 0.3, 0.6)` | constant | 75 |
+| Plasma explosion | each frame, age up to 1.3 s | the explosion's translation | `100 (1 - (t / 1.3)^2)` | `(2, 6, 20)` | range only | 85 |
+| Cannon round | each frame, every round | the round, `+0x290` | `10` | `(0.3, 0.3, 0.2)` | constant | 80 |
+| Cannon muzzle | round's age under `0.1` s | muzzle translation `+ 0.5` along the muzzle's second row | `5` | `(2, 2, 0.4)` | on or off | 75 |
+| Leach Beam | each tick the beam runs, and at the fire | the beam point, `0x811ef50a` | `15` | `(0.21, 0.3, 1.0)` | constant | 75 |
+| EMP, two lights | each frame each exists | `+0x90` and `+0xd0` | `50` | `(0, 5, 10)` | constant | 80 |
+| Detonator bomb blast | each frame | the blast, `+0xf8` | `200 v` | team colour `/ 255 * 0.5` | `v` from a keyed curve, values unread | 70 |
+| Detonator bolt muzzle | age under `0.1` s | the muzzle | `2.7` with a bolt model, else `5` | `(0, 30, 40)`, else `(2, 2, 0.4)` | on or off | 70 |
+| Detonator bolt | each frame with a bolt model | `+0x170` | `70` | `(0, 0.003, 0.03)` | constant | 75 |
+| Shield shell | each frame, one gate unread | the shell's model node, offset | `5` | `(2, 9, 10)` | constant | 70 |
+
+**No HD exponent.** HD's records carry a falloff exponent `w`; 2048's have no field for it. Against HD's
+numbers in `crates/raceplay/src/weapon_light.rs` ("The call" and the sections after it): the Bomb's
+colours and radii are the same; the Rocket's flight light has the same colour and range `28` against
+`50`; the Missile explosion is `(50, 20, 5)` at `80 f` against `(500, 200, 50)` at `150 f`, over `0.5` s
+against `1.0` s. HD's other weapon lights were not read.
+
+**The Mine raises none.** No site lies in Mine code; `NormalBombBlast_Start` (`0x811da942`) is called
+only from `Bomb_Detonate` (`0x811fb30a`), and `WeaponExplosions_Construct` only from the Plasma
+(confidence 80).
+
+## All 28 call sites
+
+| Call site | Function | Owner |
+| --- | --- | --- |
+| `0x811da902`, `0x811da934` | `0x811da7bc` | Bomb blast |
+| `0x811dd2dc`, `0x811dd31a` | `0x811dd0bc` | Cannon round and muzzle |
+| `0x81293354`, `0x812933dc` | `0x81293296` | Quake |
+| `0x81204b14` | `0x81204a86` | Rocket in flight |
+| `0x81205256` | `0x81205198` (no function in Ghidra) | Rocket track blast, draw |
+| `0x81205368` | `0x81205264` | Rocket track blast, init |
+| `0x81206a6e` | `0x81206928` | Rocket hit on a craft |
+| `0x811f593a`, `0x811f5976` | `0x811f5818` (no function) | Missile in flight |
+| `0x811f75ee` | `0x811f74fc` (no function) | Missile explosion |
+| `0x811f7a8a` | `0x811f75fe` | Missile end spawn |
+| `0x811fd086` | `0x811fcda6` | Plasma launch |
+| `0x811fc4f2` | `0x811fc34a` | Plasma ball |
+| `0x8120b6b0` | `0x8120b558` | Plasma explosion (`WeaponExplosions`) |
+| `0x811eceae` | `0x811ece94` | Leach Beam (from `0x811ec158` and `0x811eae66`) |
+| `0x811e869c`, `0x811e86ea` | `0x811e8650` (`EMP_DrawLights`) | EMP |
+| `0x811e4ea8` | `0x811e4d7c` | Detonator bomb blast |
+| `0x8120022c`, `0x81200280`, `0x812003f6` | `0x811fffe0` | Detonator bolt |
+| `0x812089d6` | `0x812087bc` (`ShipShield_DrawShell`) | a craft's shield |
+| `0x811a9364` | `0x811a92ec` | set aside: the ghost and drone craft, range `20` |
+| `0x812728ae` | `0x812726d6` | set aside: the engine flare ([engine-light.md](engine-light.md)) |
+| `0x811c6536` | `0x811c6486` | set aside: a craft's red light `(100, 50, 50)` |
 
 ## The Bomb
 
@@ -88,7 +138,89 @@ The two lights explain the yellow-orange flood: the `(30, 6, 0.1)` light reaches
   this call and the clear (`0x810373a8`, called from `0x8101bc7a` and `0x8101cf42`) against the draw,
   which is unread.
 
-## Not yet read
+## The Missile
 
-Plasma, Missile, Cannon, Leach Beam, EMP, the Detonator's two and the ship's own shield light also
-call the producer; they are being added to this page.
+The draw at `0x811f5818` submits one light per head: the launch (`0x811f5992`) copies the launch matrix
+into `+0xe8` and `+0x128` and spawns `WO_MISSILE_HEAD` on each, and the lights sit at their
+translations. Range `30`, colour at `0x818ad598` `(4, 0.8, 0.1)`.
+
+The explosion draw at `0x811f74fc` submits `80 * f` (`f` at `+0x16c`, only while `f > 0`), colour at
+`0x818ad6ac` `(50, 20, 5)`, at the matrix translation `+0x110 + view * 0x40`. Its update (`0x811f7246`)
+adds `dt` to `+0x160` and, under `0.5` (`0x815200c4`), sets `f = powf(1 - t / 0.5, 2.0)`, else `0`. The
+end spawn `0x811f75fe` submits the same colour and `80 * f` once at `0x811f7a8a`.
+
+## Plasma
+
+- **Launch**: `0x811fcda6` (`Plasma_Launch`) submits once at `0x811fd086`: range `24.0`, colour
+  `(2.2, 1.6, 2.2)`, position `+0xa0`.
+- **Ball**: `0x811fc34a` (`Plasma_UpdateVisual`) submits every call at `0x811fc4f2`: range `15.0`, colour
+  `(0.6, 0.3, 0.6)`, position `+0xe0`. `0x811fc56a` calls it while the age `+0x54` is under `10` and
+  flag `4` of `+0x3c` is clear; a second call at `0x811fc626` is not read.
+- **Explosion**: `0x8120b558` (`WeaponExplosions_Draw`) while `+0x50 <= 1.3`: range
+  `(1 - (t / 1.3)^2) * 100`, colour `(2, 6, 20)` in 2048's events and `(14, 10, 14)` in HD's
+  (`GameMode_IsHdLineage`).
+
+## Cannon, Leach Beam, EMP, the Detonator and the Shield
+
+- **Cannon** (`0x811dd0bc`, `CannonBullet_Draw`): each round carries range `10.0`, colour at
+  `0x818abdac` `(0.3, 0.3, 0.2)` at `+0x290`. While its age `+0x2a4` is under `0.1`, a muzzle light of
+  range `5.0`, colour `(2, 2, 0.4)`, at the translation plus half the normalised second row of the
+  matrix `0x811dcff8` returns (the firer's muzzle node).
+- **Leach Beam**: range `15.0` (`0x81520070`), colour `0x818acd40` `(0.21, 0.3, 1.0)`.
+- **EMP**: range `50.0` (`0x8152006c`), colour `0x818ac5cc` `(0, 5, 10)`.
+- **Detonator bomb** (`0x811e4d7c`): range `200.0` (`0x8151fffc`) times a piecewise-linear `v` over the
+  keys at `+0x2e0` (values), `+0x2ec` (times) and `+0x2fc` (reciprocal spans), count `+0x304`, phase
+  `+0x208` over the period `+0x308`. Colour: the bytes of `0x81024010(slot)` of the craft at
+  `+0x58d4`, `/ 255 * 0.5`. The curve's values are not read.
+- **Detonator bolt** (`0x811fffe0`): the structure of the Cannon's, with `+0x1a0` (a model pointer)
+  choosing the muzzle light and raising the bolt's own at `+0x170`. When that pointer is set in 2048's
+  events is not read.
+- **Shield** (`0x812087bc`): range `5.0`, colour `(2, 9, 10)`, submitted while `0x81001982(0x8153fc40)`
+  returns `0`; what that tests is not read.
+
+## Is the light enough to explain the pictures?
+
+Judged by eye on `data/reference/2048-weapon-pairs/`, against the numbers above; **no render was made**,
+so these are readings, confidence 65.
+
+- **Bomb blast**: the frame at `+0.25` s whitens the road, kerbs and the craft near the camera and
+  leaves the sky and the city dark. That is a vertex light (at `t = 0.25`, `s = 0.69`: `(500, 169, 50)`
+  over 28 units), not a full-screen flash.
+- **Quake launch**: a yellow-orange road and kerbs far ahead. Consistent with `(30, 6, 0.1)` over 100
+  units.
+- **Missile launch**: an orange tint near the craft, consistent with the two `(4, 0.8, 0.1)` heads.
+- **Plasma release**: a blue-white burst at the nose with the road around it unlit. The launch light is
+  one frame over 24 units, so the burst is mostly **not** this light; `WO_PLASMA_LAUNCH` is the likely
+  source (not tested).
+
+## Checked against Omega
+
+Omega's base executable (`/omega/eboot-ps4-omega-eu.bin`) inlines the append into each producer; the
+table is at `0x01fc6e20`, the count at `0x01fc72a0`. Every producer there was found through the count's
+writes and its range and colour constants read. **Ported: every range and colour in the table above is
+the same number**, with two limits: positions, gates and trigger conditions were not read on Omega, and
+of the time laws only the `0.5` s (Missile), `0.4` s (Rocket) and `1.3` s (Plasma) constants were
+checked, the Bomb's on [bomb-and-hit-effects.md](bomb-and-hit-effects.md). The Detonator bomb's colour
+and `200` match; its curve was read on neither.
+
+| Weapon | Omega producer (base) |
+| --- | --- |
+| Bomb | `0x01325030` |
+| Quake | `0x0171c310` |
+| Rocket flight, track blast, craft hit | `0x013681d0`; `0x0136da50`, `0x0136a510`; `0x0136b7b0` |
+| Missile flight, explosion, end spawn | `0x0134fe00`; `0x01353320`; `0x01352e10` |
+| Plasma launch, ball, explosion | `0x0135df88`; `0x0135c0fb`; `0x01372236` |
+| Cannon, Leach Beam | `0x0132cbd0`; `0x01343fe0`, `0x012f2080` |
+| EMP, Detonator bomb, bolt, Shield | `0x0133c150`; `0x013386c0`; `0x01363540`; `0x0136ef30` |
+
+Against HD: the Bomb, Rocket and Missile comparison is above; the rest was not checked.
+
+## Wants a running original
+
+In Vita3K, `g_vertex_light_candidates` `0x816aea60` (count `0x816aeee0`, `0x24`-byte records):
+
+1. The Quake's second light against the wave's travel: ahead of it or behind.
+2. Whether the one-submission lights (Rocket craft hit, Plasma launch, Missile end spawn) reach a drawn
+   frame.
+3. The Detonator bomb's curve values at `+0x2e0` to `+0x304`.
+4. The Bomb's records through its 1.5 s, against `s = (1 - t / 1.5)^2`.

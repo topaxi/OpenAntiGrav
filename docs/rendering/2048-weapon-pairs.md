@@ -68,28 +68,14 @@ Read from code and docs, not tested by changing ours. A "lead" is where to look.
 ### Rows 1 to 3 are one kind of work
 
 2048 has its own vertex light, `VertexLight_AddCandidate` (`0x8103731c`,
-[`engine-light.md`](../ghidra/functions/vita-2048-eu-v104/engine-light.md), 88).
-A scan of the v1.04 `eboot.elf` for branches to it (2026-12-23) finds the call
-sites below. A site's owner is judged only from the code around its address, so
-every attribution is a lead (confidence 50), and no call's range or colour is
-read:
-
-| owner, by neighbouring code | call sites |
-| --- | --- |
-| Bomb (`NormalBombBlast`) | `0x811da902`, `0x811da934`, `0x811dd2dc`, `0x811dd31a` |
-| Quake: after the function that names `WO_QUAKE` and `~QUAKETRAVEL` (`0x812929f4`), before its wave height (`0x812934f2`, [`quake.md`](../ghidra/functions/ps3-hdfury-eu/quake.md#2048-and-omega-2026-12-01)) | `0x81293354`, `0x812933dc` |
-| Rocket | `0x81204b14`, `0x81205256`, `0x81205368`, `0x81206a6e` |
-| Plasma | `0x811fc4f2`, `0x811fd086` |
-| Missile | `0x811f593a`, `0x811f5976`, `0x811f75ee`, `0x811f7a8a` |
-| `WeaponExplosions_Start` | `0x8120b6b0` |
-| LeachBeam, EMP, Shield shell | `0x811eceae`, `0x811e869c`, `0x811e86ea`, `0x812089d6` |
-| the engine flare, and a craft's red light ([`engine-light.md`](../ghidra/functions/vita-2048-eu-v104/engine-light.md)) | `0x812728ae`, `0x811c6536` |
-| unattributed | `0x811a9364`, `0x811e4ea8`, `0x8120022c`, `0x81200280`, `0x812003f6` |
+[`engine-light.md`](../ghidra/functions/vita-2048-eu-v104/engine-light.md), 88). Its 28 call sites,
+their owners and every weapon's position, range, colour and time law are on
+[`weapon-lights.md`](../ghidra/functions/vita-2048-eu-v104/weapon-lights.md).
 
 `Race::hd_weapon_lights` (`crates/raceplay/src/weapon_light.rs`) is the whole of
 ours: a flying Rocket, a Missile blast and a Bomb blast, all with **HD's**
 numbers. So rows 1 to 3 share one path, which ours already has, and each needs
-its own 2048 producer read. Whether the original's whole-frame brightening is
+2048's own values. Whether the original's whole-frame brightening is
 only these vertex lights is **not measured**.
 
 ### Per row
