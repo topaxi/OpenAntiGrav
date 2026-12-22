@@ -80,6 +80,7 @@ full comparison.
   near-camera law (cull under 1, fade to 4, size cap `+0xc80`) both carry.
 - [ships-effects.md](ships-effects.md) - `MagstripWake_Construct`, found by
   cross-referencing this binary against `ps4-omega-eu`'s.
+- [gantry-clock.md](gantry-clock.md) - the start gantry's countdown zero and lap windows
 - [race-hud-selection.md](race-hud-selection.md) - which of the 26 shipped
   HUD layouts a real race actually constructs.
 - [zone-audio.md](zone-audio.md) - Zone's sound banks: the bank-path gate is
