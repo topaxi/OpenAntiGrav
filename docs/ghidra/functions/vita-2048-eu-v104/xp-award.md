@@ -65,9 +65,8 @@ completion awards paying on improvement, not on every finish, and at an elite on
 both (confidence 70: the page's branch, not the award call sites, which `0x812b3f90` and the pass
 path were not re-read for the improvement test). **Ours** (`XpTally::finish`, `Completion::on_improvement`):
 the best before the race is read from the campaign row before the race's medal is recorded
-(`Store::campaign_medal`'s `best_medal`, Gold is Elite, any other medal Pass), and before its
-first filing where a pause has already filed it (`Filed::record_2048`; Omega's 2048 mode runs the
-same code); Pass pays when no pass
+(`Store::campaign_medal`'s `best_medal`, Gold is Elite, any other medal Pass), which only the finish
+records ([pause-quit.md](pause-quit.md); Omega's 2048 mode runs the same code); Pass pays when no pass
 stood, Elite when the result is Elite over a lesser best, both for an elite first pass, none for a
 repeat or a worse result. `Finished Nth` still pays on every finish (**chosen, not measured**). The
 page's `PassBonusXP` is the completion payout the tally recorded (`XpTally::completion_xp`), so it is

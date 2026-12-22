@@ -172,7 +172,7 @@ state after the fact:
    `result_saved` flag on `RaceStage` so the once-per-tick arm saves exactly
    once, on the tick the transition happens, not on every frame the results
    table is on screen afterwards.
-2. **`Session::escape`** (`crates/game/src/app/session/menus.rs`), on
+2. **`Session::escape`** (`crates/game/src/app/session/escape.rs`), on
    leaving a `Stage::Race` - whether that is a player backing out to the
    menus, or an unfinished `--race` run quitting outright. Guarded by the
    same flag, so a race already saved on finishing does not get saved again
@@ -201,15 +201,17 @@ own module doc names this as a known, accepted gap rather than a silent one).
 
 **What the finish announces is judged against the store as it stood before the
 run's first filing**, not as the finish finds it: every pause files the run
-(through the second site), so by then the row already holds its best lap and a
-2048 event its medal. `RunContext::filed` keeps the run's own records row and
-that medal from before the first filing, and the finish compares the personal
-best against the row and takes the unlock cards' "before" profile with the medal
-set back. Both are one value per run, not a copy of the store per pause.
-`speed_lap_hd_ground_truth`, `speed_lap_2048_ground_truth` and
-`unlock_cards_pause_2048_ground_truth` hold it. A run paused after its pass and
-then restarted or quit still shows no card for that medal: nothing takes the
-profile from before it (open).
+(through the second site), so by then the row already holds its best lap.
+`RunContext::filed` keeps the run's own records row from before the first filing,
+and the finish compares the personal best against it
+(`speed_lap_hd_ground_truth`, `speed_lap_2048_ground_truth`).
+
+**A 2048 or Omega campaign event files nothing until its race ends**
+(`oag_title::Campaign::events_file_at_race_end`), as the original does
+([pause-quit.md](../ghidra/functions/vita-2048-eu-v104/pause-quit.md)): no medal,
+XP, records row or ghost at a pause, so QUIT and RESTART keep none of them.
+Lifetime play statistics still count, and a speed lap's RESTART keeps its best lap
+(`unlock_cards_pause_2048_ground_truth`, `speed_lap_2048_ground_truth`).
 
 Both sites build the same `oag_game::records::Observation` off the same
 helper, `RaceStage::observation` (`crates/game/src/app/race_stage.rs`), so
