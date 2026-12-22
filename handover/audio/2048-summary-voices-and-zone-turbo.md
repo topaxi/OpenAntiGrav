@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [2048]
-updated: 2026-12-21
-summary: "2048: the hardcore verdict, the lap and place lines, the speech queue and the roll's Turbo"
+updated: 2026-12-22
+summary: "2048: the hardcore verdict, the perfect-lap and record lines and the roll's Turbo"
 size: M (60)
 difficulty: medium (55)
 ---
@@ -16,12 +16,11 @@ reader plays the pickup lines (`oag_sound::sfx::Banks::load_streamed_speech`).
 
 - **Hardcore.** Pass and elite play since 2026-12-18 (`Cue::PassVoice`, `Cue::ElitePassVoice`, raised by the
   touch summary); `RACE_Hardcore_pass` (`WOVO_PR_54`) waits for a hardcore tier in the port's grader.
-- **Laps, places, "complete" lines** in `Speech_NGP.bnk` (`RACE_Final_lap`, `RACE_Lap_3`, `RACE_1st_place`,
-  `RACE_Race_complete`, ...): posted from `Hud_UpdateMessages`, `Pilot_UpdateLapProgress`, `FUN_8117174a`,
-  `FUN_8117e2ca` (callers of `SpeechManager_Post`, `0x812678c0`), unread. `RACE_Perfect_lap` and
-  `RACE_New_lap_record` stay behind the unread global on
-  [hud-message-triggers.md](../../docs/ghidra/functions/vita-2048-eu-v104/hud-message-triggers.md).
-- **The speech queue** is modelled for the countdown and Zone lines ([speech-queue.md](../../docs/ghidra/functions/vita-2048-eu-v104/speech-queue.md)); the pickup and summary lines still start over one sounding.
+- **`RACE_Perfect_lap`/`RACE_New_lap_record`**: unblocked (`FUN_81000930` is `GameMode_IsHdLineage`, false
+  on events), not wired; `speech_NGP.bnk`, `speech_zone_NGP.bnk` for Zone
+  ([race-voices.md](../../docs/ghidra/functions/vita-2048-eu-v104/race-voices.md)).
+- **Medal, Combat Start and ContElim lines**: posts listed with addresses on the same page, conditions unread.
+- **Omega** posts the same race lines; conditions unread, not wired (same page, "Omega").
 - **The roll's `NGP_Turbo`** outside Zone matches the static read (one 4.46 s pair, not stopped).
   Reported 2026-12-18 as sounding too long and "a bit off"; nothing found statically. Next checks: how many
   `Cue::Turbo` one roll raises on 2048, the player branch's unread opcodes, then a capture of the original.
@@ -29,4 +28,4 @@ reader plays the pickup lines (`oag_sound::sfx::Banks::load_streamed_speech`).
 ## Next Steps
 
 1. The hardcore tier, then its line.
-2. Read the lap/place callers above, then wire them on the same path.
+2. Wire the perfect-lap and record lines on the streamed path.
