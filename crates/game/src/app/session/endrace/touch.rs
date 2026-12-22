@@ -77,9 +77,11 @@ impl Session {
             if let Some(cue) = verdict {
                 stage.race.core.raise_cue(cue);
             }
-            stage.endrace = Some(EndRace::Touch(Box::new(TouchRuntime::new(
-                *prep, model, place,
-            ))));
+            let mut runtime = TouchRuntime::new(*prep, model, place);
+            if stage.watching {
+                runtime.read_only();
+            }
+            stage.endrace = Some(EndRace::Touch(Box::new(runtime)));
         }
     }
 
