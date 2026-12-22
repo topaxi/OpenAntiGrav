@@ -7,7 +7,9 @@ two copies can simulate the same race, and what the originals' front ends say.
 **Answer: no, not from each player's own copy, even under one rule set.** The
 two copies differ bit for bit in collision, spline, pads and muzzles on every
 shared circuit or craft, so under agreed rules the two copies start equal and
-part at tick 1.
+part at tick 1. **So the server sends its state and the clients adopt it**
+([ADR-0130](../architecture/adr/0130-a-mixed-room-sends-the-servers-state.md)),
+and the two race each other on a LAN: see "Racing by HD's rules" below.
 
 ## What was compared, and how
 
@@ -49,13 +51,14 @@ A natively loaded HD race and a natively loaded 2048 race, each under its own
 title's rules, have different tick-0 state hashes (`vineta_k`:
 `0x62c813a9673e5fa0` against `0xb25fa0da68411463`; `anulpha_pass` differs too).
 `crates/net`'s client refuses a join at that comparison (`client.rs`, "this race
-starts at state"), so today the join is refused.
+starts at state"), so a room of one title refuses the other.
 
 Under one rule set the picture changes. An HD race with 2048's collision, spline,
 line, course, pads, muzzles, weapon tables, pilot assist and original tables
 swapped in **matches HD at tick 0 and parts at tick 1**, on both circuits. A
 client doing this would pass the join check and then drift, and nothing pulls it
-back: its "confirmed" state is its own re-run of the server's inputs.
+back: its "confirmed" state is its own re-run of the server's inputs. That is
+what the sent state is for.
 
 One group at a time, thrust held for 600 ticks with eight craft: collision alone
 parts at tick 1 on Anulpha Pass and not within 600 on Vineta K; the spline alone
@@ -76,6 +79,58 @@ weapon groups were not exercised.
 Craft, pads and geometry above are what a mixed race would read from each copy.
 Zone differences (stage table, and the handling table below) lie outside
 cross-play's race types.
+
+## Racing by HD's rules
+
+A mixed room races HD's rules (decided 2026-12-22). 2048 loads its own files for
+them: the pack's circuits and craft, the unsuffixed weapon tables, and HD's laws
+off `oag_hd` (`oag_2048::cross_play::RULES`).
+
+**What holds, on real discs** (`crossplay_rules_ground_truth`,
+`crossplay_ground_truth`):
+
+- On all 24 shared layouts the two titles agree on every rule at tick 0
+  (`RaceSim::rules_hash`). The Fury Zone circuits are left out: a mixed room
+  runs no Zone.
+- Pads pair one to one on every layout, nearest centre to nearest centre, at
+  most 2.35 units apart. (The census above compared box origins.) The two copies
+  list them in different orders, so a state names a pad by its place.
+- A race that adopts another's state every tick equals it bit for bit in
+  everything sent, in both directions, over 1,800 ticks.
+- Two clients, one of each title, over a 100 ms link that loses 2 % of its
+  datagrams, race two laps of Sebenco Climb with eight craft and weapons on.
+  Every confirmed tick on each client (over 4,400 compared a race) equals the
+  server's bit for bit, and both show the same finishing order. The **drawn**
+  picture is a prediction ahead of that: its largest error was 6.5 units, and the
+  client on the server's own title needed nearly as many corrections (173 and 201
+  with HD hosting), so this is ordinary latency and not the second copy.
+
+**Two copies of the game, from the menus** (2026-12-22, one machine, real
+sockets, `--net-bot` flying): HD hosting Anulpha Pass reverse and 2048 hosting
+Moa Therma, Rapier, four laps each, 117 and 139 seconds. Both ended with the same
+eight-row board on both machines.
+
+### Which craft a room offers
+
+2048's own five teams are in no HD title. So 2048's LAN HOST GAME page adds the
+twelve HD/Fury teams to its TEAM row while the circuit, mode and class are ones
+the family shares, and a 2048 player who joins an HD room asks for the HD craft
+they last stored, or for none, which takes the host's. HD rooms and pages do not
+change. A 2048 host in one of 2048's own craft is joinable by 2048 alone.
+
+### What a mixed room refuses
+
+- 2048 without both packs, and any title outside the family.
+- Every mode but Single Race, a class HD does not have, and a circuit the family
+  does not share.
+- Race mods.
+- Online rooms and the online room list: LAN alone takes another title in.
+
+### Differences left
+
+- The host's own disc supplies the pilot assist values and the split-screen
+  throttle multiplier. Assist is off in a network race.
+- A mixed race is not recorded.
 
 ## Weapon tables: 2048 ships HD's own (confidence 90)
 
@@ -150,4 +205,5 @@ circuit, craft or table.
 Omega's executable holds the same five `WeaponStats` paths and the string
 `crossplay`. **Checked, applies**: the same file set ships, and this engine's
 Omega title already reads the unsuffixed race table. Omega's own index selector
-was not read.
+was not read. **Omega is not part of this pair** (decided 2026-12-22): it carries
+no family, so a mixed room refuses it as another title.
