@@ -39,6 +39,14 @@ variable 0 (`0x22`, mode 1) and keys that team's file: `NGP_PICKUP_Rockets` is `
 (`WOVO_PR_53`, `_52`, `_54`) once, behind flag `0x15` (`FUN_81265050`/`FUN_81265046`), as it writes
 `FE_ELITE_PASS`, `FE_PASS` or `FE_HARDCORE_PASS`, with no variables. Confidence 85.
 
+**`RACE_Hardcore_pass` is never posted.** 2026-12-22, from the populate's disassembly (85). The tone is a
+selector in `r7`: `0` (pass) from the fall-through at `0x810cfe4a`, or `r9` from `0x810d007e` when the
+objective judged is the elite one (`mode+0x1c8`). `r9` is `1` there (`0x810cfb88`, not written again
+before `0x810d0080`), so `r7` is `0` or `1`, and the arm that writes `FE_HARDCORE_PASS` and posts the
+line (`0x810d00e6`) needs `2`. The string has one reference (`0x810d0144`, inside that arm), and the
+base and patch event XML author `m_PassObjective` and `m_EliteObjective`, no third verdict tier. The
+port leaves the line unloaded.
+
 **Not posted by name.** `UNLOCK_21`/`UNLOCK_22` (`speech_fe_NGP.bnk`, `WOVO_UL_21`/`_22`) are spelled in no
 string of the executable and no XML of the package; the other `WOVO_UL_*` files are bound by no cue. No caller,
 so no trigger: not wired.
@@ -50,7 +58,7 @@ so no trigger: not wired.
 player's language folder (else `english`) and decodes it at race load. `Cue::PickupVoice` is raised on a grant to
 the primary slot. The race summary (`crates/game/src/app/session/endrace/touch.rs`) raises `Cue::PassVoice` or
 `Cue::ElitePassVoice` once, when it is built with a pass or elite tone, through the race's own sound path (the race
-still runs under the pages). The port has no hardcore tier, so `RACE_Hardcore_pass` is not loaded. A Zone race reads both verdicts out of `speech_zone_NGP.bnk`
+still runs under the pages). A Zone race reads both verdicts out of `speech_zone_NGP.bnk`
 (`StreamedSpeech::zone`), pinned by
 `sfx_2048_weapon_cues_ground_truth::a_zone_events_verdict_is_read_from_the_zone_speech_bank`. These lines wait in the speech queue ([speech-queue.md](speech-queue.md)); the race's own lines are [race-voices.md](race-voices.md). Pinned by
 `sfx_2048_weapon_cues_ground_truth::every_pickup_line_plays_the_players_teams_streamed_voice`.
