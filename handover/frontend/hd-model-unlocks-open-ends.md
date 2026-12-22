@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd, omega]
 updated: 2026-12-22
-summary: "HD/Omega skin unlocks: the <Unlock> evaluator is unread; a network race carries no livery and a joiner's own can land on the host's craft"
+summary: "HD/Omega skin unlocks: the <Unlock> evaluator is unread; a network race carries no livery and a joiner's own can land on the host's craft; wrecks draw the default paint"
 size: S (60)
 difficulty: easy (60)
 ---
@@ -27,6 +27,10 @@ Docs: `docs/formats/race-setup.md` ("HD-era model unlocks"), evidence
      machine's `Options::livery` through `..options`. That paints slot 0, the host's craft, so on a
      joiner's screen the joiner's livery lands on the host's ship and the joiner's own flies the
      default.
+
+3. **A wreck wears the default paint** (read from the code, not run): `oag_livery`'s `one` hands
+   `wreck::load` the Zone swap only, not the craft's `LiveryFolder`, for the player and every seat.
+   Whether the original's wreck wears the skin is unread.
 
 ## Next Steps
 

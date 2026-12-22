@@ -8,6 +8,10 @@
 
 /// Supplies every list the RACE page's rows read, off the same sources the live
 /// menus use.
+///
+/// The VARIANT list is not cut by the craft unlocks here: the titles whose model rows would cut
+/// it (HD, Omega) pick on Ship Select, so their RACE page has no VARIANT row
+/// (`no_title_that_gates_models_has_a_variant_row`), and no other title gates a model.
 pub(super) fn supply(
     model: &mut oag_ui::menu::Menu,
     title: &'static oag_title::Title,
@@ -31,9 +35,6 @@ pub(super) fn supply(
     );
     model.supply(
         oag_ui::menu::ValueSource::RaceVariant,
-        // Ungated on purpose: the titles whose model rows cut this list (HD, Omega) pick on Ship
-        // Select, so their RACE page has no VARIANT row
-        // (`no_title_that_gates_models_has_a_variant_row`), and no other title has a row to cut.
         &crate::livery_row::gated_variant_choices(
             title,
             team,

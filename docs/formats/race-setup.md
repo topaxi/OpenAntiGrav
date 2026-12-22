@@ -761,10 +761,10 @@ picked folder lacks draws untextured and the loader says so (none is missing on 
 opens every model.
 
 A seat's craft is loaded once per distinct team and paint: seats that picked the same livery as an
-earlier slot share its hull. A second livery of a team is a second hull, 5 texture slots, 3.5 MB of
-CPU texels on HD and 180 MB on Omega (measured 2026-12-22,
-`hd_split_screen_seats_each_race_their_own_livery` and its Omega twin), the same load another
-team's seat costs. Omega takes the same path as HD (**ported**). 2048 and Pulse have no livery
+earlier slot share its hull. A second livery of a team is a second hull: 3 distinct textures, 1.7 MB
+of CPU texels on HD and 90 MB on Omega (measured 2026-12-22 on Feisar,
+`hd_split_screen_seats_each_race_their_own_livery` and its Omega twin; geometry and GPU memory
+not measured). Omega takes the same path as HD (**ported**). 2048 and Pulse have no livery
 folder in a variant id, so their seats are unchanged (**checked, differs**). The `--menu-page` RACE
 still needs no cut: HD and Omega pick on Ship Select, so their RACE page has no VARIANT row.
 

@@ -518,18 +518,20 @@ fn seats_race_their_liveries(
         "the repeat was loaded again: {:#?}",
         same.report
     );
-    // What a livery costs: the hull's decoded-or-compressed texels, once per distinct one.
-    let bytes: u64 = same.liveries[1]
+    // What a second livery costs on the CPU: a second hull's texels, each texture counted once
+    // however many slots name it.
+    let distinct: std::collections::BTreeMap<_, _> = same.liveries[1]
         .hull
         .textures
         .iter()
         .flatten()
-        .map(|texture| texture.cpu_bytes())
-        .sum();
+        .map(|texture| (std::sync::Arc::as_ptr(texture), texture.cpu_bytes()))
+        .collect();
     println!(
-        "{}: a second Feisar livery holds {} texture slots, {bytes} bytes",
+        "{}: a second Feisar hull holds {} distinct texture(s), {} bytes of CPU texels",
         title.name,
-        same.liveries[1].hull.textures.iter().flatten().count()
+        distinct.len(),
+        distinct.values().sum::<u64>()
     );
 
     drop(same);
