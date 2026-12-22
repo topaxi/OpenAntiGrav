@@ -992,6 +992,35 @@ fn a_flood_of_datagrams_is_cut_to_the_budget_and_the_other_peer_is_still_served(
     }
 }
 
+/// A mixed room's server sends a record and two state parts a tick. Cut to a listener's budget,
+/// the same part of every state is lost and the client stands still.
+#[test]
+fn a_client_hears_the_three_datagrams_a_tick_a_mixed_rooms_server_sends() {
+    use oag_net::wt::{DATAGRAM_BURST, DATAGRAM_RATE};
+    let (_listener, mut client, mut server, _good, _good_server) = transport_pair();
+    let started = std::time::Instant::now();
+    let mut received = 0;
+    for _ in 0..115 {
+        for part in 0..3 {
+            server.send_datagram(vec![part; 1_000]);
+        }
+        std::thread::sleep(Duration::from_millis(3));
+        while client.recv_datagram().is_some() {
+            received += 1;
+        }
+    }
+    std::thread::sleep(Duration::from_millis(100));
+    while client.recv_datagram().is_some() {
+        received += 1;
+    }
+    let of_a_listener =
+        f64::from(DATAGRAM_BURST) + f64::from(DATAGRAM_RATE) * started.elapsed().as_secs_f64();
+    assert!(
+        f64::from(received) > of_a_listener,
+        "{received} of 345 datagrams passed, a listener's end takes {of_a_listener:.0}"
+    );
+}
+
 #[test]
 fn sessions_nobody_takes_are_bounded_and_the_listener_keeps_accepting() {
     use oag_net::wt::{Identity, LinkLimits, Listener, connect};

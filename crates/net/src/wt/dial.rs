@@ -198,7 +198,7 @@ pub(super) async fn dial(
     };
     let peer = session.remote_address();
     let (send, recv) = session.open_bi().await?;
-    let mut link = WtLink::spawn(session, send, recv, peer, LinkLimits::RACE);
+    let mut link = WtLink::spawn(session, send, recv, peer, LinkLimits::DIALLED);
     link.alternate = addrs.into_iter().find(|addr| *addr != winner);
     link.endpoint = Some(endpoint);
     Ok(link)

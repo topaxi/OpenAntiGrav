@@ -571,7 +571,7 @@ server's memory or log volume without bound. All values are chosen, not measured
 | Reliable message | 256 KiB (was 1 MiB) | `wt::MAX_RELIABLE` |
 | Reliable messages unread by the owner | 4; the reader then waits, which stops the peer through QUIC flow control | `WtLink` |
 | Datagrams unread by the owner | 256, the next is dropped | `WtLink` |
-| Datagrams a link accepts | 120 a second with a burst of 120 (twice the tick rate) | `WtLink` reader, before the queue; the keep-alive counts |
+| Datagrams a link accepts | on a listener's end 120 a second with a burst of 120 (twice the tick rate); on the end that dialled 360 and 360, because a mixed room's server sends three a tick (a record and a state in two parts) | `wt::LinkLimits`, `WtLink` reader, before the queue; the keep-alive counts |
 | Bytes queued to send | 1 MiB on a lobby link, 16 MiB on a race link (a resend from tick 0 of a 17 minute race at twelve seats, 249 bytes a tick); past it the session is closed, reason "does not drain" | `wt::LinkLimits` |
 | A repeated warning | one line a second per seat, per lobby client, per race host (refusals) and per listener (handshakes); the next line says how many were held back | `limits::LogLimit` |
 
