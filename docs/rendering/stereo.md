@@ -660,16 +660,15 @@ following equal reads a difference that is not the eyes':
   edit of `hd_bloom`, FSR off, 1 and 3 all 0 pixels). Bloom off removes it too. A
   window is not affected: `--race` in a frame-packed window of 1280x1470 (Xvfb,
   lavapipe, the chain's first runs logged) draws from 1280x720 on.
-- **Bloom off, Pulse and Pure: the first frame drawn.** In 2D the first race frame
-  drawn after the load still adds the warm-up's glow (about 22,000 pixels on Pulse,
-  150 on Pure); the eyes do not, and the same frame drawn again matches them.
-  `composite_bloom_now` takes the pending glow without checking that bloom is off:
-  a temporary check there gave 0 pixels on both. Not changed here (a 2D picture, one
-  frame after a load).
 - **Pulse: the scenery sort.** 3D draws Pulse and Pure sorted by depth and mono
   does not by default; on Pulse the two orders differ by about 1,000 to 8,000
   pixels of blended surfaces (with its glow; none on Pure here). With `scenery_sort = "depth"`
   in the mono profile the difference is 0.
+
+With the bloom off, 2D and an eye draw the same first race frame: a glow the load's
+warm-up prepared before the bloom was switched off is not composited
+(`Scene::composite_bloom`; `bloom_switch.rs`,
+`a_glow_prepared_before_the_bloom_was_switched_off_is_not_added`).
 
 The HD eyes under FSR 3 also differed from each other by 1 to 4 pixels a frame on
 this build's predecessor (4 frames of 40 side by side, the same four in 6 of 6

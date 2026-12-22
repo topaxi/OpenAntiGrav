@@ -215,6 +215,10 @@ impl Scene {
         target: &wgpu::TextureView,
         rect: (f32, f32, f32, f32),
     ) {
+        // A glow prepared before the bloom was switched off is not owed any more.
+        if self.bloom_off.get() {
+            return;
+        }
         let owed = if let Some(eye) = self.stereo_eye.get().or(self.glow_eye.get()) {
             let mut views = self.bloom_views.borrow_mut();
             let at = views.iter().position(|owed| owed.view == eye.index());

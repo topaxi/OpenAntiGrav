@@ -2,10 +2,24 @@
 //! new value from its first frame draws: nothing built against the old targets stays behind,
 //! and the exposure carries on.
 
-use super::scene_build::test_gpu;
+use super::scene_build::{scene_over, test_gpu, triangle};
+use super::stereo_eyes::glowing_hull;
 use super::split_blur::{AREA, hull_scene, pixels, target};
 use super::*;
 use oag_display::display::{BloomLevel, Fov, MotionBlur, Msaa, Shadows};
+
+fn settings() -> ViewSettings<'static> {
+    ViewSettings {
+        fov: Fov::AUTHORED,
+        cull: true,
+        pvs_cull: true,
+        anim_seconds: None,
+        shadows: Shadows::Off,
+        camera_jitter: None,
+        zone_spectrum: &[],
+        portal: None,
+    }
+}
 
 #[derive(Clone, Copy, Debug)]
 enum Chain {
@@ -87,16 +101,7 @@ fn draw(
         },
         race,
         AREA,
-        ViewSettings {
-            fov: Fov::AUTHORED,
-            cull: true,
-            pvs_cull: true,
-            anim_seconds: None,
-            shadows: Shadows::Off,
-            camera_jitter: None,
-            zone_spectrum: &[],
-            portal: None,
-        },
+        settings(),
         WindowEffects {
             motion_blur: MotionBlur::Off,
             ..WindowEffects::default()
@@ -148,4 +153,56 @@ fn a_value_changed_mid_race_draws_as_if_the_race_had_started_with_it() {
             );
         }
     }
+}
+
+/// The frame a load warms up with prepares a glow nothing composites. With the bloom switched
+/// off after it, no later composite adds it.
+#[test]
+fn a_glow_prepared_before_the_bloom_was_switched_off_is_not_added() {
+    let Some((device, queue)) = test_gpu() else {
+        return;
+    };
+    let mut track = triangle();
+    track.stamps_glow = true;
+    let mut scene = scene_over(&device, &queue, track, &[glowing_hull()]);
+    let race = race_with_a_grid();
+    // `Scene::render`, one view: what a single-player race calls.
+    let frame = target(&device);
+    let draw_one = |scene: &Scene| {
+        let view = frame.create_view(&Default::default());
+        let mut encoder = device.create_command_encoder(&Default::default());
+        scene.render(
+            Encoding {
+                gpu: Gpu {
+                    device: &device,
+                    queue: &queue,
+                    view: &view,
+                },
+                encoder: &mut encoder,
+            },
+            &race,
+            AREA,
+            settings(),
+            WindowEffects::default(),
+        );
+        queue.submit(Some(encoder.finish()));
+    };
+    let black = target(&device);
+    let composite = |scene: &Scene| {
+        let mut encoder = device.create_command_encoder(&Default::default());
+        scene.composite_bloom(&mut encoder, &black.create_view(&Default::default()), AREA);
+        queue.submit(Some(encoder.finish()));
+        pixels(&device, &queue, &black)
+    };
+    let untouched = pixels(&device, &queue, &black);
+    draw_one(&scene);
+    scene.set_bloom(&device, BloomLevel::Off);
+    draw_one(&scene);
+    assert!(composite(&scene) == untouched, "the warm-up's glow was added");
+    scene.set_bloom(&device, BloomLevel::Original);
+    draw_one(&scene);
+    assert!(
+        composite(&scene) != untouched,
+        "the scene glows with the bloom on, so the check above proves something"
+    );
 }
