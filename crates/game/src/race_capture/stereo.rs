@@ -72,7 +72,7 @@ impl Shots {
     ) -> Option<oag_post::anaglyph::Eye> {
         let shots = eyes?;
         let side = Side::BOTH[shot];
-        race.view_state().set_sight_eye(Some(Eye {
+        race.view_state().set_hud_eye(Some(Eye {
             side,
             pair: shots.eyes.stereo.pair,
         }));

@@ -509,6 +509,9 @@ pub const LOOKS: &Looks = &Looks {
     stereo: Some(oag_title::StereoLaw {
         race: oag_title::EyeBase { a: 0.12, b: 0.5625 },
         backdrop: Some(oag_title::EyeBase { a: 0.01, b: 0.2 }),
+        // The backdrop's pair: which pair 02.51 draws the picker's model widget with is unread
+        // (`docs/rendering/stereo.md`, "The ship-select craft").
+        craft: Some(oag_title::EyeBase { a: 0.01, b: 0.2 }),
         origin: Origin::Measured,
     }),
     ..Looks::unread(SHIELD)

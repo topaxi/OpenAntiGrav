@@ -530,13 +530,17 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   moves the target, so it sits at the marked craft's depth in the window, a parked
   race and a capture. The range test is the mono camera's, so both eyes show it or
   neither. With no target (the brackets opening again) it stays at screen depth.
-  Tags and score popups stay flat, although the original's world-to-screen reads A.
+- **Tags and score popups** sit at their craft's depth ([below](#tags-and-score-popups)).
+- **Ship-select craft** is drawn once per eye at depth ([below](#the-ship-select-craft)).
 - **Menu backdrop.** `StereoLaw::backdrop` (HD: A 0.01, B (65/900) x 0.2) moves the
   camera of the front end's animated backdrop per eye: the Fury point cloud on HD. The
   scene backdrop takes the same pair, but no title with a law draws it today. The right eye keeps its own Fury trail and exposure lane,
   seeded from the left one, so nothing advances twice. A title with no backdrop pair
-  keeps one picture; menu text and buttons are at 0. The ship-select picker's craft
-  is flat.
+  keeps one picture; menu text and buttons are at 0. A frame drawn mono drops the right
+  eye's trail and exposure lane, so 3D switched on again seeds them from the left eye's
+  (`Renderer::forget_stereo_history`). The second eye takes no movie frame: the decoder
+  can land one between the two draws, which left a moving object in Pulse's backdrop
+  movie different between the eyes at `3D Power` 0.
 - **Every other screen** (loading, pause, results, movies) is one
   picture drawn to both halves. The pointer and fingers map back through the
   packing (`Session::to_canvas`; outside both halves they point at nothing).
@@ -572,12 +576,68 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   no ghost of the other eye; frame-to-frame change of each eye within about a
   tenth of mono FSR 3's. Mono and split pictures and `final_state_hash` equal
   the previous build's on HD, Pulse and Pure.
+- **Checked, tags, popups and the craft** (2026-12-22, EU discs). Ground truth:
+  `stereo_tag_ground_truth` (Pulse, two people), `tests::score_popups::hd_popup_*` (HD
+  Eliminator) and `drive_ground_truth::stereo_picker` (HD, Pulse, Pure). Mono pictures
+  (race on HD, Pulse, Pure and a two-view Pulse split, and HD's and Pure's ship select)
+  equal the previous build's to the pixel, and `final_state_hash` at tick 400 is equal.
+  Pulse's ship select differs from one mono run to the next on the previous build too
+  (the movie decoder's timing); one run of each build was byte equal.
 - **Open.** At `3D Power` 0 an eye is not byte
   equal to the mono picture (a low-frequency glow difference, present with FSR 1
   before this wiring; cause unread); 3D switched off and on again within one pause
   keeps the history, as no race frame is drawn in between (read, not seen);
-  tags and popups at depth; the picker's craft; a law for 2048 and Omega;
-  stereo with split screen.
+  a law for 2048 and Omega; stereo with split screen.
+
+## Tags and score popups
+
+The player tag (`oag_hud::player_tags`) and the floating `+N` (`oag_hud::score_popup`) are
+drawn by the HUD from a projected world point, so each eye's HUD projects it through that
+eye's camera (`RaceView::set_hud_eye`, `RaceView::hud_point`), as the sights are. The mono
+camera decides whether it shows, how opaque it is and which way a popup rises, and an eye
+moves only along the view's x, so both eyes show it or neither: behind the camera in neither,
+past the screen's edge in both, clipped there.
+
+The original's world-to-screen reads A (74, [above](#the-eye-law); HUD depth). That its
+score popups go through that helper is read at 55
+([`detonator-hud.md`](../ghidra/functions/ps3-hdfury-eu/detonator-hud.md), "The floating
+score"), and no 3D frame of a popup was captured. Its tags are a Pulse feature with no 3D
+build, so theirs is ours. HD shows no tags (`multiplayer_tags` false); popups are shown by
+HD and Pulse among the titles with a law, and by 2048 and Omega, which have none and draw
+mono: checked, the same for both.
+
+Where a player meets them in 3D: split screen and several windows draw mono
+(`oag_game::stereo::for_race`), so a tag shows in 3D only in a one-view race with a second
+person, which is network play. No running-game 3D still of a tag or a popup was taken; the
+ground truth projects through the same call each eye's HUD makes
+(`RaceStage::draw_hud` in the window and `race_capture`'s shot loop, both after the eye is set).
+
+Measured in ours: an HD popup 3 units right and 30 ahead moves between the eyes exactly as
+the victim's craft does under the drawn camera; a Pulse tag moves within 0.5 grid units of
+its craft (its anchor is raised along the world's Y, so its depth differs a little).
+
+## The ship-select craft
+
+Ship Select's craft mesh is drawn through each eye: the view moves by A and the projection
+by B, on the screen's own camera (at the origin looking down -Z). Everything else on the
+screen, and the track model on Track Select, is at screen depth. The pair is
+`StereoLaw::craft`.
+
+- **HD: the front end backdrop's pair** (A 0.01, B (65/900) x 0.2), measured for the
+  backdrop (92) but **not** for the picker's model widget, which is unread. Ours measures
+  17.8 px of 1280 uncrossed (the backdrop law's far field is 18.5 px); A moves the craft
+  almost nothing at its distance, so it reads as a flat picture just behind the screen.
+- **Pulse: ours, chosen.** HD's backdrop `b` = 0.2, so the far field is HD's front end, and
+  `a` = 0.0668, which puts zero parallax at 0.32 of the craft's authored distance (PSP
+  `<Mode3D>` z -15, `m00` 1.037), as the race pair does (Pulse and Pure, below): `a` = 0.32
+  x B x w / `m00`. Ours measures 12.4 px of 1280 uncrossed at its centre.
+- **Pure: none.** Its selection screens show stills, so no craft has a depth, and its eyes
+  are equal at any `3D Power`.
+- **2048 and Omega**: no eye law; checked, the same for both.
+
+A craft in the Fury backdrop's scene and one drawn over the page take the same camera. The
+orbit camera a screen without a `<Mode3D>` or ship widget would use is not offset; no title
+with a law reaches it.
 
 ## Pulse and Pure
 

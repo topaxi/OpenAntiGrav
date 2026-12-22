@@ -74,8 +74,8 @@ pub(super) struct Viewpoints {
     /// The stereo eye being drawn, applied over whichever camera is live; `None` draws mono.
     /// Set through `&Race`, so a [`Cell`].
     eye: Cell<Option<crate::stereo::Eye>>,
-    /// The stereo eye the HUD's sights are drawn for; see [`crate::RaceView::set_sight_eye`].
-    sight_eye: Cell<Option<crate::stereo::Eye>>,
+    /// The stereo eye the HUD's world-anchored items are drawn for; see [`crate::RaceView::set_hud_eye`].
+    hud_eye: Cell<Option<crate::stereo::Eye>>,
     /// Indexed by slot. Slot 0 stays `None`: the player's camera is
     /// `RaceView::camera`.
     cams: [Option<Cam>; MAX_SHIPS],
@@ -649,16 +649,17 @@ impl RaceView {
         self.viewpoints.eye.set(eye);
     }
 
-    /// The eye the HUD's lock-on sights are drawn for ([`Race::drawn_sight`](crate::Race::drawn_sight)),
-    /// which moves them to the marked craft's depth. Nothing else reads it: the flat HUD stays at
-    /// screen depth. **Put back with `None`** once that eye's HUD is drawn.
-    pub fn set_sight_eye(&self, eye: Option<crate::stereo::Eye>) {
-        self.viewpoints.sight_eye.set(eye);
+    /// The eye the HUD's world-anchored items are drawn for: the lock-on sights
+    /// ([`Race::drawn_sight`](crate::Race::drawn_sight)), the player tags and the score popups,
+    /// each moved to its craft's depth. Nothing else reads it: the flat HUD stays at screen
+    /// depth. **Put back with `None`** once that eye's HUD is drawn.
+    pub fn set_hud_eye(&self, eye: Option<crate::stereo::Eye>) {
+        self.viewpoints.hud_eye.set(eye);
     }
 
-    /// The eye [`Self::set_sight_eye`] last set.
-    pub(super) fn sight_eye(&self) -> Option<crate::stereo::Eye> {
-        self.viewpoints.sight_eye.get()
+    /// The eye [`Self::set_hud_eye`] last set.
+    pub(super) fn hud_eye(&self) -> Option<crate::stereo::Eye> {
+        self.viewpoints.hud_eye.get()
     }
 
     /// The eye [`Self::set_eye`] last set.

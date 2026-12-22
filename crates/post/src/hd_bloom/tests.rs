@@ -1041,3 +1041,52 @@ fn the_8bit_scene_resolves_as_the_float_one() {
         SCENE_FORMAT
     );
 }
+
+/// A right eye's lane dropped is taken again from the window's, at the luma the window has
+/// adapted to since.
+#[test]
+fn a_forgotten_right_eye_copies_the_window_again() {
+    let Some((device, queue)) = crate::split_fixture::device() else {
+        return;
+    };
+    let size = crate::split_fixture::SIZE;
+    let output = crate::split_fixture::frame(&device);
+    let chain = Chain::new(&device, output.format(), size, params(), Glow::Suppressed)
+        .expect("the pipelines build");
+    chain.prepare_right_eye(&device, &queue);
+    let right = |chain: &Chain| {
+        let lane = chain.right_eye.borrow();
+        lane.as_ref()
+            .expect("a right eye")
+            .read_adapted(&device, &queue)
+    };
+    let before = right(&chain);
+    // A white scene, which the window alone adapts to.
+    crate::split_fixture::paint(&queue, chain.scene_texture(), |_, _| 1.0);
+    for _ in 0..4 {
+        let mut encoder = device.create_command_encoder(&Default::default());
+        chain.run(
+            &queue,
+            &mut encoder,
+            &output.create_view(&Default::default()),
+            (0.0, 0.0),
+            size,
+            None,
+        );
+        queue.submit(Some(encoder.finish()));
+    }
+    let window = chain.adapted(&device, &queue);
+    assert!(
+        window > before + 0.1,
+        "the window adapted: {before} to {window}"
+    );
+    assert_eq!(right(&chain), before, "the right eye's stayed");
+
+    chain.forget_right_eye();
+    chain.prepare_right_eye(&device, &queue);
+    assert!(
+        (right(&chain) - window).abs() < 0.01,
+        "the right eye starts at {}, the window stands at {window}",
+        right(&chain)
+    );
+}

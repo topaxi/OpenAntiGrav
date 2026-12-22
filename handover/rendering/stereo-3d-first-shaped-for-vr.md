@@ -2,7 +2,7 @@
 status: ready-to-wire
 titles: [hd, omega]
 updated: 2026-12-22
-summary: "HD, Pulse and Pure play in 3D (side-by-side, top-bottom, frame-packed, anaglyph); FSR 3 per eye and 3D dynamic resolution landed; next tags at depth"
+summary: "HD, Pulse, Pure play in 3D, sights, tags, popups and picker craft at depth; open: a 2048 and Omega law, HD craft pair, VR"
 size: XL (45)
 difficulty: hard (40)
 ---
@@ -139,13 +139,11 @@ player-set size in inches.
      The overlay's scene, blur, bloom and upscale rows show the left eye alone.
    - **An eye at `3D Power` 0 differs from mono** by a low-frequency glow
      (FSR 1 and FSR 3 alike; read, cause not).
-   - **The Fury backdrop's right-eye trail is not cleared when 3D goes off** (read, not
-     seen): on again, it starts from old frames for a moment. Reseed it from the left's
-     (`render/backdrop/stereo.rs`, `right_eye_history_is_stale`).
-   - **Player tags and score popups stay flat** (the original's world-to-screen
-     reads A); **the ship-select picker's craft is flat**; **the HD-style scene
-     backdrop** is not drawn on HD at all (`menu_scene` false), so the reference
-     frames of it have no picture of ours to compare with.
+   - **The HD-style scene backdrop** is not drawn on HD at all (`menu_scene` false), so
+     the reference frames of it have no picture of ours to compare with.
+   - **The ship-select craft's pair on HD is the backdrop's**, not the picker widget's own,
+     which is unread (`docs/rendering/stereo.md`, "The ship-select craft"): capture HD's
+     Ship Select in 3D on RPCS3 and read the craft's disparity.
    - **2048 and Omega** have no law; an opt-in one is chosen values
      (`StereoLaw` with `Origin::Chosen`). Pulse and Pure have theirs
      (`docs/rendering/stereo.md`, "Pulse and Pure").

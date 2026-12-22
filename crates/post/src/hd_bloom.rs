@@ -1043,6 +1043,12 @@ impl Chain {
         *lane = Some(new);
     }
 
+    /// Drops the right eye's lane, so the next [`Self::prepare_right_eye`] copies the window's
+    /// exposure again instead of resuming from the frame the lane last ran.
+    pub fn forget_right_eye(&self) {
+        *self.right_eye.borrow_mut() = None;
+    }
+
     /// [`Self::run`] for a stereo eye: the left eye adapts in the window's lane, the right
     /// in one of its own ([`Self::prepare_right_eye`]), so each eye keeps its exposure from
     /// frame to frame and neither steps the other's (ADR-0129 decision 2). Call it once per eye
