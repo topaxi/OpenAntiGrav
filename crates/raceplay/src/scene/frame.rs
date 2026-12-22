@@ -348,9 +348,7 @@ impl Scene {
             // The glow of Pulse, the PS2 and Pure is added after the HUD, past the controls. While
             // a control is on it is added here instead, so the controls cover it as they cover
             // HD's, which is composited before them (`docs/ui/photo-mode.md`, "Picture controls").
-            if self.glow_owed()
-                && race.photo_fx(crate::camera::NEAR_PLANE, self.far).is_some()
-            {
+            if self.glow_owed() && race.photo_fx(crate::camera::NEAR_PLANE, self.far).is_some() {
                 self.composite_bloom_now(encoder, view, viewport);
             }
             self.run_photo_fx(device, queue, encoder, view, viewport, race);

@@ -258,7 +258,11 @@ fn a_race_in_3d_sorts_its_scenery_by_depth_and_gives_it_back() {
             None,
             &[("OAG_MODS", mods.to_str().expect("a path"))],
         );
-        assert!(run.output.status.success(), "{name}: {}", run.why_not_success());
+        assert!(
+            run.output.status.success(),
+            "{name}: {}",
+            run.why_not_success()
+        );
         // A race that starts in 3D builds the pipelines at load.
         let started = drive_with(
             &image,

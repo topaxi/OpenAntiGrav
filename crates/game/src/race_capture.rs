@@ -1325,7 +1325,10 @@ pub fn capture(
         crate::render::rasterise_hud_icons(&mut hud, hud_viewport, options.hud_safe_area);
         // Pure's glow lands before the panel and the HUD, so neither takes its haze
         // (`Looks::bloom_under_hud`); a no-op elsewhere.
-        scene.set_glow_eye(eyes.as_ref().map(|_| oag_raceplay::stereo::Side::BOTH[shot]));
+        scene.set_glow_eye(
+            eyes.as_ref()
+                .map(|_| oag_raceplay::stereo::Side::BOTH[shot]),
+        );
         scene.composite_bloom_under_hud(&mut encoder, &hud_view, hud_viewport);
         // The track-description panel, over the flyby and fading out behind the chase view - the
         // same overlay `RaceStage::draw_hud` draws, ahead of the HUD as there, and on every

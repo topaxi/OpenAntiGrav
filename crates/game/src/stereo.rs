@@ -108,9 +108,8 @@ pub fn capture_sort(
     title: &oag_title::Title,
     race: &oag_raceplay::Race,
 ) -> ScenerySort {
-    let stereo = Config::from_env().is_some()
-        && race.view_state().viewport_count() <= 1
-        && !race.windowed();
+    let stereo =
+        Config::from_env().is_some() && race.view_state().viewport_count() <= 1 && !race.windowed();
     scenery_sort(player, title, stereo)
 }
 

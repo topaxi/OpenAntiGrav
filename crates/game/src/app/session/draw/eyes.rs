@@ -34,8 +34,7 @@ impl Session {
         });
         if let Some(title) = title {
             let stereo = self.stereo_config().is_some() && !split;
-            profile.scenery_sort =
-                crate::stereo::scenery_sort(profile.scenery_sort, title, stereo);
+            profile.scenery_sort = crate::stereo::scenery_sort(profile.scenery_sort, title, stereo);
         }
         profile
     }

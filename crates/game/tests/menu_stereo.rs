@@ -76,7 +76,10 @@ fn scenery_sort_is_pinned_at_depth_while_3d_is_on() {
         .position(|entry| entry.setting() == Some("graphics.scenery_sort"))
         .expect("the row");
     let mut menu = Menu::new(definition);
-    menu.seed("graphics.scenery_sort", &Value::Text("original".to_string()));
+    menu.seed(
+        "graphics.scenery_sort",
+        &Value::Text("original".to_string()),
+    );
     for (mode, shows, pinned) in [("off", "original", false), ("on", "depth", true)] {
         menu.seed("stereo.mode", &Value::Text(mode.to_string()));
         let entry = menu.definition().pages[page].entries[row].clone();
