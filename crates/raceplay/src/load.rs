@@ -89,6 +89,7 @@ mod zone_cameras;
 mod zone_livery;
 #[cfg(feature = "view")]
 pub(crate) use campaign::load_event_boxed;
+#[cfg(feature = "view")]
 pub use campaign::{load_event, load_event_sim};
 #[cfg(feature = "view")]
 pub use environment::{authored_light, hd_bloom_params};
