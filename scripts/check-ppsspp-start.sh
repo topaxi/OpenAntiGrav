@@ -38,11 +38,19 @@ else
 fi
 while :; do sleep 0.1; done
 PPSSPP
-# The display notes whether the emulator was still alive when it was told to go.
+# The display notes whether the emulator was still alive when it was told to go. A
+# zombie is not: it has exited, and its /proc entry lasts until its parent reaps it.
 cat >"$tmp/bin/Xvfb" <<'XVFB'
 #!/bin/bash
 : >"$STAND_IN_RAN/$$"
-trap 'p=$(cat "$STAND_IN_RAN/../watch" 2>/dev/null); [ -n "$p" ] && [ -d "/proc/$p" ] && : >"$STAND_IN_RAN/../display-went-first"; exit 0' TERM
+went() {
+    local p state
+    p=$(cat "$STAND_IN_RAN/../watch" 2>/dev/null)
+    [ -n "$p" ] || return
+    state=$(awk '{ sub(/^.*\) /, ""); print $1 }' "/proc/$p/stat" 2>/dev/null)
+    [ -n "$state" ] && [ "$state" != Z ] && : >"$STAND_IN_RAN/../display-went-first"
+}
+trap 'went; exit 0' TERM
 while :; do sleep 0.1; done
 XVFB
 chmod +x "$tmp/bin/PPSSPPSDL" "$tmp/bin/Xvfb"
