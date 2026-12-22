@@ -4,6 +4,7 @@
 use super::law::{Curve, scanout_encode};
 use super::tests::{params, read_pixel};
 use super::*;
+use crate::split_fixture::device;
 
 /// Vineta K's block, the disc's numbers.
 const VINETA: Bloom = Bloom {
@@ -78,18 +79,6 @@ fn the_levels_add_up_nested() {
     let sum = VINETA.blend_up([1.0, 2.0, 4.0, 8.0]);
     let want = 1.0 + 0.95 * (2.0 + 0.9 * (4.0 + 0.85 * 8.0));
     assert!((sum - want).abs() < 1e-5);
-}
-
-fn device() -> Option<(wgpu::Device, wgpu::Queue)> {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
-        return None;
-    };
-    Some(
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-            .expect("requesting the device"),
-    )
 }
 
 fn output(device: &wgpu::Device, size: (u32, u32)) -> wgpu::Texture {

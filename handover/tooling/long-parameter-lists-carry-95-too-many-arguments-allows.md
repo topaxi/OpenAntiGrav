@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [all]
-updated: 2026-12-21
-summary: "152 too_many_arguments exemptions left; scene chain, Stage and weapon builders done; next game/src/app/menu_stage/screens.rs renders"
+updated: 2026-12-22
+summary: "148 too_many_arguments exemptions left; scene chain, Stage, weapon builders and menu screen renders done; next ui-screens/src/endrace/draw.rs"
 size: L (35)
 difficulty: medium (35)
 kind: debt
@@ -55,11 +55,12 @@ catch two swapped `bool`s; the same parameter group is re-decided in each functi
    the glass cull is `drawable::TrackCull`. 154 exemptions remained.
    `Stage::race` then took the `RaceStageArgs` of `build_race_stage` (`args-stage-race`), and
    `Stage::race_loading` a `RaceLoadingArgs` (`args-race-loading`; it shares no field with
-   `RaceStageArgs`). 152 exemptions remain in 103 files. The next group: the four page renders
-   of `game/src/app/menu_stage/screens.rs` (`render_pure_chain`, `render_join`,
-   `render_window_layout`, `render_seat_assign`), which share `gpu`, `encoder`, `view`,
-   `viewport`, `shown`, `frozen_race` and `ticker_tips`; `scene/viewports.rs`'s `Encoding` may
-   fit the middle three.
+   `RaceStageArgs`). 152 exemptions remained.
+   Then the four page renders of `game/src/app/menu_stage/screens.rs` (2026-12-22,
+   `args-menu-screens`) take `scene/viewports.rs`'s `Encoding` and a new `PageBehind` (viewport,
+   shown, frozen_race, ticker_tips). 148 exemptions remain in 102 files. The next group: the six
+   draw lists of `ui-screens/src/endrace/draw.rs` (`results_draw_list` and its five siblings),
+   which share `layout`, `skin`, `frame`, `strings`, `backdrop`, `race_behind` and `sprites`.
 2. Delete each `allow` as its signature falls under 8 arguments (`self` counts); the ratchet fails
    on slack, so lower its row in `scripts/check-too-many-args.py` in the same change.
 

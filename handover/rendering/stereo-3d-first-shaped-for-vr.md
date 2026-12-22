@@ -1,8 +1,8 @@
 ---
 status: ready-to-wire
 titles: [hd, omega]
-updated: 2026-12-21
-summary: "Lane 5b landed: HD draws two eyes by 02.51's law in one FramePlan, anaglyph only (OAG_STEREO); next 5c and per-eye temporal upscaling"
+updated: 2026-12-22
+summary: "HD plays in side-by-side, top-bottom, frame-packed or anaglyph 3D from the DISPLAY rows; next per-eye temporal upscaling, then 5d"
 size: XL (45)
 difficulty: hard (40)
 ---
@@ -67,6 +67,13 @@ Still unread (measure; recipes in `docs/rendering/stereo.md`):
   them is an optimisation of ours, not the original's. Its 320x180 bloom history
   blends the other eye's previous picture in 3D (88). Unread: whether the hull
   probe SPU job (`0x003c4a70`) runs per frame or per eye.
+- **For the sights and backdrop wire lane: measured 2026-12-22**
+  (`docs/rendering/stereo.md`, "Sights, the race camera and the backdrop, read
+  live"; frames and poses in `data/reference/hd-stereo/`). Ready to wire:
+  project the Missile and Leach sights with each eye's own race matrix (A 0.12,
+  B 0.040625), so they sit at the target's depth (92), with the flat HUD staying
+  at zero; give the menu backdrop A 0.01, B (65/900) x 0.2 (92, about 18.5 px at
+  1280 wide). Pose ours from `grid-0000.json`'s `render_mono` (Vineta K, Feisar).
 - 02.51's mode-0 camera (`FUN_000f5d54`) is unidentified; wiring needs only
   modes 2 (race) and 1 (front end).
 - Omega imports `libSceHmd`; its VR path is not traced (callers of `sceHmd*`).
@@ -149,28 +156,24 @@ camera A 0.12, B 0.040625 at 100 % (84); front-end backdrop A 0.01, B 0.014444
 Desktop screen width (chosen): 900 mm, the original's fallback, or a
 player-set size in inches.
 
-1. **Landed (lane 5b, 2026-12-21)**: multi-view camera plus anaglyph output,
-   behind `OAG_STEREO=anaglyph` (`docs/rendering/stereo.md`, "Wired"). HD only
-   (`Looks::stereo`); the HUD sits at screen depth; each eye keeps its own
-   camera history and HD exposure lane; capture writes both eyes and the
-   anaglyph. Left open by 5b:
-   - **Temporal upscaling per eye.** The window resolves spatially in stereo
-     (`RaceStage::temporal` answers `None`): FSR 3 needs a second history and
-     its resolve inside `render_stereo`'s per-eye hook (`after_eye`), before the
-     right eye overwrites depth and velocity. Half a day.
-   - **The window's eyes are laid before the resolve**, so the window has one
-     framebuffer, and FXAA, SMAA or FSR 1 run on the laid picture, whose luma
-     mixes both eyes; per-eye framebuffers are 5c's, since side-by-side and
-     frame-packed outputs need each eye resolved to its own rectangle anyway.
+1. **Landed (lanes 5b and 5c, 2026-12-22)**: two eyes by HD's law, resolved
+   apart, in anaglyph or packed side-by-side, top-bottom and frame-packed, from
+   `3D MODE`/`3D POWER`/`3D OUTPUT`/`3D EYE ORDER` on DISPLAY
+   (`docs/rendering/stereo.md`, "Wired"). HD only (`Looks::stereo`).
+2. Left open:
+   - **Temporal upscaling per eye.** Stereo resolves spatially, so `fsr3` draws
+     as FSR 1: it needs a second history and its resolve inside
+     `render_stereo`'s per-eye hook (`after_eye`), before the right eye
+     overwrites depth and velocity. Half a day.
    - **Dynamic resolution holds its scale** in stereo (the frame is not timed,
      as for a split); timing both eyes is open.
+   - **Sights at depth and the front-end backdrop's eye offset (5d)**; the
+     backdrop law (mode 1) is not wired, so menus draw one picture to both eyes.
    - **Pulse, Pure, 2048, Omega** have no law; an opt-in law is chosen values
      (`StereoLaw` with `Origin::Chosen`), then a check of Pulse and Pure's glow
      over the HUD (`Scene::composite_bloom`), one buffer per frame that the
      right eye's draw overwrites.
-   - Front-end backdrop law (mode 1) is not wired: the menus draw mono.
-2. Side-by-side and top-bottom packing for 3D TVs and a settings entry, with a
-   `string_id` for each new menu row. An hour or two on top of step 1.
+   - **Frame-packed on a real 3D display** is untested.
 3. RE pass on Omega's VR settings, and the HD reads still listed above; HD's
    eye law and defaults are read (2026-12-21).
 4. VR through OpenXR: render interpolation (constraint 5, landed), runtime submission,

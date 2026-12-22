@@ -153,6 +153,7 @@ fn a_framed_page_still_clips_the_value_and_not_the_frame() {
             uv: [0.0, 0.0, 8.0, 8.0],
             color: [1.0, 1.0, 1.0, 1.0],
         }],
+        floor: None,
         ink: Some([1.0, 1.0, 1.0, 1.0]),
         blocks: None,
         tab_selected: None,

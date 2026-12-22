@@ -18,16 +18,11 @@
 //! (`scripts/check-file-size.py`) forcing them out anyway.
 
 use super::*;
+use crate::test_gpu::device;
 use oag_mesh::mesh::{Bounds, DEFAULT_SPECULAR_EXPONENT, DrawCall, GpuVertex, slots};
 
 /// A device, or `None` so the caller skips - the same shape
 /// `upscale::extent_tests` uses for a machine with no adapter.
-fn device() -> Option<(wgpu::Device, wgpu::Queue)> {
-    let instance = wgpu::Instance::default();
-    let adapter = oag_gpu::test_adapter::request(&instance)?;
-    pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default())).ok()
-}
-
 /// One flat, untextured triangle - enough for [`Countdown::new`]'s pipeline
 /// build and [`Countdown::draw`]'s depth pass to actually run a draw call,
 /// which an all-empty `Model` (`Countdown::draw` returns early on one)

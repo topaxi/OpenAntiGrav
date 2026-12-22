@@ -395,9 +395,9 @@ impl Driver {
                 self.frame(None)?;
             }
             Step::Mouse { x, y } => {
-                self.session
-                    .pointer
-                    .cursor_moved(f64::from(*x), f64::from(*y));
+                // A script's point is a window point, as a real pointer's is.
+                let (x, y) = self.session.to_canvas(f64::from(*x), f64::from(*y));
+                self.session.pointer.cursor_moved(x, y);
                 self.frame(None)?;
             }
             Step::MouseRel { dx, dy } => {
@@ -483,7 +483,10 @@ impl Driver {
                     .session
                     .photo_fx_row_point(name)
                     .ok_or_else(|| anyhow!("no effects row named {name:?} on screen"))?;
-                self.exec(&Step::Mouse { x, y })?;
+                self.session
+                    .pointer
+                    .cursor_moved(f64::from(x), f64::from(y));
+                self.frame(None)?;
             }
             Step::Touch(gesture) => self.touch_gesture(*gesture)?,
             Step::Draw => {
@@ -500,7 +503,11 @@ impl Driver {
                         self.last.hints.as_deref().unwrap_or("none")
                     )
                 })?;
-                self.exec(&Step::Mouse { x, y })?;
+                // Read off the canvas, so not mapped as a window point.
+                self.session
+                    .pointer
+                    .cursor_moved(f64::from(x), f64::from(y));
+                self.frame(None)?;
                 self.exec(&Step::Click {
                     button: crate::drive::script::MouseBtn::Left,
                 })?;

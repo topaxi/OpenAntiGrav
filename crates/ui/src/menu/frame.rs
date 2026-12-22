@@ -79,6 +79,9 @@ pub struct Frame {
     pub clear: Option<Draw>,
     /// The screen's own images: rules, corner marks, whatever it authors.
     pub marks: Vec<Draw>,
+    /// Where the footer began in a frame whose marks were taken away, so rows still end above
+    /// it: a pause screen draws its own button hints there.
+    pub floor: Option<f32>,
     /// The colour the frame draws its own chrome in, when every mark agrees.
     ///
     /// **Read rather than chosen, and it is how the palette gets resolved
@@ -332,6 +335,7 @@ impl Frame {
                 _ => None,
             })
             .reduce(f32::min)
+            .or(self.floor)
     }
 
     /// One line saying what this frame came out as.
@@ -528,6 +532,7 @@ pub fn read(
         .map(argb_to_rgba);
 
     Frame {
+        floor: None,
         clear,
         marks,
         ink,

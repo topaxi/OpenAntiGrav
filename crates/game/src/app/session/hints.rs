@@ -39,7 +39,7 @@ struct OnScreen<'a> {
 impl super::Session {
     /// The hints the stage on screen drew last frame.
     fn hints_on_screen(&mut self) -> Option<OnScreen<'_>> {
-        let surface = self.gpu.output.size();
+        let surface = self.canvas_size();
         let picture = display::viewport(surface, self.aspect());
         let overlay = oag_present::perf::grid(surface);
         let whole = (0.0, 0.0, surface.0 as f32, surface.1 as f32);
