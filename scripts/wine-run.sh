@@ -24,7 +24,7 @@ if [[ "${RELEASE:-0}" == 1 ]]; then profile=release; profile_flag=(--release); f
 die() { echo "error: $*" >&2; exit 1; }
 
 command -v wine >/dev/null || die "wine not found (install wine)"
-rustup target list --installed | grep -qx "$triple" || rustup target add "$triple"
+rustup target list --installed | grep -x "$triple" >/dev/null || rustup target add "$triple"
 
 tools="${OAG_WINE_TOOLS:-$root/data/wine/tools}"
 mkdir -p "$tools"

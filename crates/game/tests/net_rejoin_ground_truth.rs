@@ -426,6 +426,32 @@ fn screen_id(state: &serde_json::Value) -> &str {
     state["screen"]["id"].as_str().unwrap_or_default()
 }
 
+/// `who`'s lifetime statistics, `(laps, race ticks)`, both zero where none were written. A
+/// network race moves no record or medal, so no records or campaign row
+/// may be there (loyalty is banked by the results screen, as before).
+pub(crate) fn lifetime(lab: &Lab, who: &str) -> (i64, i64) {
+    let file = lab.dir.join(who).join("config/oag/records.toml");
+    let Ok(text) = std::fs::read_to_string(file) else {
+        return (0, 0);
+    };
+    let records: toml::Table = toml::from_str(&text).expect("the records are TOML");
+    for kept in ["records", "campaign", "campaign_difficulty"] {
+        let rows = records
+            .get(kept)
+            .and_then(toml::Value::as_array)
+            .map_or(0, Vec::len);
+        assert_eq!(rows, 0, "{who} filed {kept}:\n{text}");
+    }
+    let Some(row) = records.get("lifetime").map(|rows| &rows[0]) else {
+        return (0, 0);
+    };
+    let ticks = row.get("race_ticks").and_then(|t| t.as_table());
+    (
+        row["laps"].as_integer().expect("laps"),
+        ticks.map_or(0, |t| t.values().filter_map(toml::Value::as_integer).sum()),
+    )
+}
+
 /// The game killed mid-race and started again takes REJOIN RACE: it is offered, the seat is
 /// taken back, the race is finished by both clients with no bad hash, and the record is gone.
 #[test]
@@ -482,6 +508,56 @@ fn a_killed_game_offered_its_race_takes_the_seat_back_and_finishes() {
         !lab.record("a").exists(),
         "the record is deleted at the end of the race"
     );
+    // One lap, counted once by the game that came back to it and never left (`b` is a
+    // `--screenshot` client, which writes no records file at all).
+    let (laps, ticks) = lifetime(&lab, "a");
+    assert_eq!(laps, 1, "lifetime laps");
+    let flown = states(&lab, "a")
+        .iter()
+        .filter_map(|state| state["sim_tick"].as_i64())
+        .max()
+        .expect("the race was flown");
+    assert!(
+        ticks > 0 && ticks <= flown,
+        "{ticks} ticks of a race finished at tick {flown}"
+    );
+}
+
+/// A network race left for the menus counts what was flown of it, once, and files no record.
+#[test]
+#[ignore = "needs a disc image"]
+fn a_race_left_for_the_menus_counts_in_the_lifetime_statistics_alone() {
+    let Some(image) = image() else {
+        return;
+    };
+    let lab = Lab::new("leave", image, 20_000);
+    let _report = lab.report();
+    let (mut a, mut b) = lab.race();
+    a.kill();
+    assert_eq!(lifetime(&lab, "a"), (0, 0), "a killed game filed nothing");
+    let mut again = lab.relaunch(
+        "a",
+        "until screen.id=rejoinrace within 3600; press cross; until stage=race within 3600; \
+         ticks 600; escape; until stage=menu within 600; ticks 20",
+    );
+    let status = again.finish(200);
+    assert!(
+        status.is_some_and(|s| s.success()),
+        "the relaunch ran to the end"
+    );
+    let (laps, ticks) = lifetime(&lab, "a");
+    let flown = states(&lab, "a")
+        .iter()
+        .filter_map(|state| state["sim_tick"].as_i64())
+        .max()
+        .expect("the race was flown");
+    assert_eq!(laps, 0, "left inside the first lap");
+    assert!(
+        ticks > 0 && ticks <= flown,
+        "{ticks} ticks of a race left at tick {flown}"
+    );
+    assert!(!lab.record("a").exists(), "leaving gives the seat up");
+    let _ = b.finish(200);
 }
 
 /// DECLINE deletes the record and goes on to the lobby questions; the seat stays with the away

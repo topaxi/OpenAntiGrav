@@ -438,11 +438,17 @@ fn the_route_takes_clicks_by_its_own_layout_and_restarts_its_clock() {
     assert_eq!(launcher.focused_card(), 0);
     assert!(seconds(&launcher) < 0.1);
 
-    // The layout follows the focus.
-    let cycle = layout(&launcher).cards[1]
-        .cycle
-        .expect("Pulse has two pressings");
-    assert_eq!(click(&mut launcher, centre(cycle)), None);
+    // The layout follows the focus. The route has no switch of its own on a card: the footer's
+    // entry steps through the images.
+    let rect = layout(&launcher).cards[1].rect;
+    hover(&mut launcher, centre(rect));
+    assert_eq!(layout(&launcher).cards[1].cycle, None);
+    assert!(
+        crate::launcher::hints(&launcher)
+            .iter()
+            .any(|hint| hint.press == Press::Button(Button::Square))
+    );
+    press(&mut launcher, Button::Square);
     assert_eq!(launcher.route_screen().unwrap().0.cards[1].variant, 1);
     assert_eq!(launcher.focused_card(), 1);
     let rect = layout(&launcher).cards[1].rect;

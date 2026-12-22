@@ -66,7 +66,7 @@ mkdir -p "$stage/lib/arm64-v8a"
 cargo_profile=(--profile dist)
 [ "$profile" = dist ] || cargo_profile=()
 ndk_targets=(-t arm64-v8a)
-if [ "$x86" = auto ] && rustup target list --installed 2>/dev/null | grep -qx x86_64-linux-android; then
+if [ "$x86" = auto ] && rustup target list --installed 2>/dev/null | grep -x x86_64-linux-android >/dev/null; then
     x86=yes
     ndk_targets+=(-t x86_64)
     mkdir -p "$stage/lib/x86_64"

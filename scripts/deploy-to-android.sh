@@ -181,7 +181,7 @@ fi
 
 if (( ! dry_run )); then
     # Read back off the device: what is actually installed there now.
-    installed="$(adb shell dumpsys package "$package" | tr -d '\r' | sed -n 's/^ *versionName=//p' | head -n1)"
+    installed="$(adb shell dumpsys package "$package" | tr -d '\r' | sed -n 's/^ *versionName=//p' | awk 'NR==1')"
     echo "installed: oag-game ${installed:-?} on $(adb shell getprop ro.product.model | tr -d '\r')"
 fi
 
