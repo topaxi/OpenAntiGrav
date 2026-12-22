@@ -47,11 +47,15 @@ impl SceneAssets {
         let view = Mat4::from_cols_array(&world).inverse();
         let [near, far] = self.widget.depth;
         let projection = camera::perspective(FOV_Y, aspect, near, far);
-        let (view, projection) = match eye {
-            Some(eye) => (eye.view(view), eye.projection(projection)),
-            None => (view, projection),
-        };
-        (projection * view).to_cols_array_2d()
+        combined(view, projection, eye).to_cols_array_2d()
+    }
+}
+
+/// `projection * view`, each moved to stereo eye `eye` when there is one.
+fn combined(view: Mat4, projection: Mat4, eye: Option<oag_raceplay::stereo::Eye>) -> Mat4 {
+    match eye {
+        Some(eye) => eye.projection(projection) * eye.view(view),
+        None => projection * view,
     }
 }
 
@@ -142,4 +146,51 @@ pub(super) fn load(
         nodes,
         camera,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use oag_core::math::Vec4;
+    use oag_raceplay::stereo::{Strength, eyes, pair};
+
+    /// HD's backdrop pair, from its title data, and the disparity it gives the menu's scene at
+    /// 1280 wide: `2 * (65 / 900) * 0.2 * 640`, about 18.5 px at infinity, and a nearer point
+    /// less by `2 * A * m00 / w` (`docs/rendering/stereo.md`, "Sights, the race camera and the
+    /// backdrop, read live").
+    #[test]
+    fn hd_backdrop_pair_separates_the_far_field_by_18_and_a_half_pixels() {
+        let law = oag_hd::TITLE
+            .looks
+            .stereo
+            .and_then(|law| law.backdrop)
+            .expect("HD authors a backdrop pair");
+        let pair = pair(law, Strength::default());
+        assert!((pair.a - 0.01).abs() < 1e-7, "{pair:?}");
+        assert!((pair.b - 65.0 / 900.0 * 0.2).abs() < 1e-7, "{pair:?}");
+
+        let projection = camera::perspective(FOV_Y, 16.0 / 9.0, 0.1, 1.0e7);
+        let view = Mat4::IDENTITY;
+        for (depth, want) in [
+            (1.0e6, 18.489),
+            (4.0, 18.489 - 1280.0 * 0.01 * projection.x_axis.x / 4.0),
+        ] {
+            let [left, right] = eyes(pair).map(|eye| {
+                let clip = combined(view, projection, Some(eye)) * Vec4::new(0.0, 0.0, -depth, 1.0);
+                (clip.x / clip.w + 1.0) * 640.0
+            });
+            assert!(
+                (right - left - want).abs() < 0.05,
+                "depth {depth}: {} px, want {want}",
+                right - left
+            );
+        }
+    }
+
+    #[test]
+    fn mono_is_the_plain_product() {
+        let projection = camera::perspective(FOV_Y, 1.5, 0.1, 100.0);
+        let view = Mat4::from_translation(oag_core::math::Vec3::new(1.0, 2.0, 3.0));
+        assert_eq!(combined(view, projection, None), projection * view);
+    }
 }

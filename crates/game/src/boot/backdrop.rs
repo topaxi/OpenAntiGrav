@@ -236,7 +236,7 @@ impl Live {
             Self::Fury { model, tints, eye } => {
                 let mut frame = model.frame(h, w / h, tints.for_root(root));
                 if let Some(eye) = eye {
-                    seen_by(&mut frame, *eye);
+                    seen_by((&mut frame.world_view, &mut frame.proj), *eye);
                 }
                 Picture::from(frame)
             }
@@ -251,17 +251,44 @@ impl Live {
     }
 }
 
-/// Fury's camera moved to stereo eye `eye`.
-fn seen_by(frame: &mut oag_ui::backdrop::Frame, eye: oag_raceplay::stereo::Eye) {
-    let view = Mat4::from_cols_array_2d(&frame.world_view);
-    let proj = Mat4::from_cols_array_2d(&frame.proj);
-    frame.world_view = eye.view(view).to_cols_array_2d();
-    frame.proj = eye.projection(proj).to_cols_array_2d();
+/// Fury's view and projection moved to stereo eye `eye`.
+fn seen_by(
+    (view, projection): (&mut [[f32; 4]; 4], &mut [[f32; 4]; 4]),
+    eye: oag_raceplay::stereo::Eye,
+) {
+    *view = eye.view(Mat4::from_cols_array_2d(view)).to_cols_array_2d();
+    *projection = eye
+        .projection(Mat4::from_cols_array_2d(projection))
+        .to_cols_array_2d();
 }
 
 #[cfg(test)]
 mod tests {
-    use super::captured_tint;
+    use super::{captured_tint, seen_by};
+    use oag_core::math::{Mat4, Vec4, camera};
+    use oag_raceplay::stereo::{Strength, eyes, pair};
+
+    /// The Fury point cloud takes the same pair as the HD scene: a far point sits about
+    /// 18.5 px apart at 1280 wide, uncrossed.
+    #[test]
+    fn the_fury_camera_is_moved_by_the_same_eye_law() {
+        let law = oag_hd::TITLE
+            .looks
+            .stereo
+            .and_then(|law| law.backdrop)
+            .expect("HD authors a backdrop pair");
+        let [left, right] = eyes(pair(law, Strength::default())).map(|eye| {
+            let mut view = Mat4::IDENTITY.to_cols_array_2d();
+            let mut projection =
+                camera::perspective(1.0, 16.0 / 9.0, 0.1, 1.0e7).to_cols_array_2d();
+            seen_by((&mut view, &mut projection), eye);
+            let clip = Mat4::from_cols_array_2d(&projection)
+                * Mat4::from_cols_array_2d(&view)
+                * Vec4::new(0.0, 0.0, -1.0e6, 1.0);
+            (clip.x / clip.w + 1.0) * 640.0
+        });
+        assert!((right - left - 18.489).abs() < 0.05, "{} px", right - left);
+    }
 
     fn tints() -> oag_ui::backdrop::Tints {
         let skin = r#"<Skin><BackgroundAnimFury name="bgAnimFury">

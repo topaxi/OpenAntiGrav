@@ -27,7 +27,6 @@ mod sh_probes_ground_truth;
 mod shadow_ground_truth;
 mod shadow_stability_ground_truth;
 mod shield_difficulty_ground_truth;
-mod stereo_sight_ground_truth;
 mod shield_drain_board;
 mod ship_debris_ground_truth;
 mod ship_spawn_ground_truth;
@@ -47,6 +46,7 @@ mod start_gantry_report_pure_ground_truth;
 mod start_laser_rig_ground_truth;
 mod start_line_ground_truth;
 mod start_pose_ground_truth;
+mod stereo_sight_ground_truth;
 #[cfg(feature = "ballisticng")]
 mod survey;
 mod texture_pack_ground_truth;
