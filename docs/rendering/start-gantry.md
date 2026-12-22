@@ -1346,9 +1346,9 @@ were textured (5 of 5 materials) and the board was black on every countdown tick
 | HD, Talon's Junction and Vineta K | `ZONE_PLAIN` (`oag_rcs::rcsmodel::RENDER_ZONE_PLAIN`) | shows |
 | Omega, Talon's Junction | none | black |
 | 2048, DLC Vineta K | none | black |
-| 2048, Altima | none | showed (its stage colours there are not black) |
+| 2048, Altima | none | showed, and the exemption changes no pixel; why the grade does not reach it is unread |
 
-- **HD: the disc authors it** (confidence 85: the flag's law is 90,
+- **HD: the disc authors it** on the two circuits read, not checked on the others (confidence 85: the flag's law is 90,
   [zone-plain-chunks.md](../ghidra/functions/ps3-hdfury-eu/zone-plain-chunks.md); the bit on this quad is read from the
   loaded vertices). It also answers how the original keeps the board in a Zone race: the chunk draws on its plain program.
 - **2048 and Omega: inherited from HD.** The container has no render-block halfword, so the loader names the quad itself
