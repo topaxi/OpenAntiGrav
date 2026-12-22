@@ -447,10 +447,9 @@ impl crate::SimRace {
         slot: usize,
         effects: &oag_hud::zone_battle::effects::Effects,
     ) -> Option<oag_hud::zone_battle::ZoneBattle> {
-        let setup = self.sim.zone_battle_setup?;
+        self.sim.zone_battle_setup?;
         let field = self.sim.world.zone_battle.as_ref()?;
         let rules = &field.rules;
-        let stats = &setup.stats;
         let zone = rules.racers[slot].zone;
         let [boost, absorb] = effects.labels();
         let rows = rules.order[..usize::from(rules.count)]
