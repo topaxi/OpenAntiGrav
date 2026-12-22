@@ -14,7 +14,6 @@ use anyhow::Result;
 use log::debug;
 
 use crate::movie;
-use oag_raceplay::pilots;
 
 use oag_present::drs;
 
@@ -28,6 +27,9 @@ use crate::app::stage::Stage;
 use crate::app::windows;
 
 use super::{Session, timing};
+
+mod eyes;
+mod ui;
 
 impl Session {
     /// Says, once per name, that the profile names a screen filter this
@@ -82,7 +84,7 @@ impl Session {
     }
 
     fn drs_limits(&self) -> drs::Limits {
-        let surface = self.gpu.output.size();
+        let surface = self.canvas_size();
         // A multi-window race shares one scene allocation, the largest any window wants, so
         // window 1's ceiling is its own target rather than that allocation.
         let ceiling = if self.windowed_race() {
@@ -193,16 +195,16 @@ impl Session {
         // Where the game goes on the surface, and how many pixels it is drawn
         // with. One rectangle for every stage, so a change moves the whole game
         // rather than only what happens to be on screen.
-        let rect = display::viewport(self.gpu.output.size(), self.aspect());
+        let canvas = self.canvas_size();
+        let rect = display::viewport(canvas, self.aspect());
         let pose_view = self.pose_view_shown();
         let viewer_hud_off = self.race_hud_hidden();
         // The presentation target follows the *surface*, not the render scale -
         // it is where the resolved frame and the UI meet, so it is sized in the
         // pixels a player actually has. Cheap when nothing moved; a window
         // resize is the only thing that reallocates it.
-        self.framebuffer
-            .resize_output(&self.gpu.device, self.gpu.output.size());
-        let scene_rect = self.scene_rect(self.gpu.output.size());
+        self.framebuffer.resize_output(&self.gpu.device, canvas);
+        let scene_rect = self.scene_rect(canvas);
         let own_wanted = crate::settings::web::render_target(
             scene_rect,
             self.render_scale_for(scene_rect),
@@ -222,8 +224,8 @@ impl Session {
                 "render target {}x{} for a {}x{} surface",
                 wanted.0,
                 wanted.1,
-                self.gpu.output.size().0,
-                self.gpu.output.size().1
+                canvas.0,
+                canvas.1
             );
             // A depth attachment whose size does not match the colour one is a
             // validation error, so the race's has to follow - and now that is
@@ -335,6 +337,7 @@ impl Session {
         // between ticks to draw it (`session::photo_rewind`).
         let job_alpha = self.photo_job_prepare();
         let photo_job = self.photo_hides_hud();
+        let right_eye = self.right_eye();
         let size = self.framebuffer.extent();
         let inside = (0.0, 0.0, size.0 as f32, size.1 as f32);
         let scene_target = self.framebuffer.view();
@@ -533,6 +536,7 @@ impl Session {
                             }),
                             ..Default::default()
                         },
+                        right_eye.as_ref(),
                     )
                 });
                 (
@@ -669,6 +673,7 @@ impl Session {
                         }),
                         ..Default::default()
                     },
+                    right_eye.as_ref(),
                 );
                 if let Some(start) = start {
                     debug!("first race frame: encoded in {:?}", start.elapsed());
@@ -835,18 +840,29 @@ impl Session {
                 );
             }
 
-            upscale_encoded = self.framebuffer.resolve_scene(
-                &self.gpu.device,
-                &self.gpu.queue,
-                &mut encoder,
-                rect,
-                &presentation,
-                temporal,
-                super::timing::upscale_timestamps(
-                    self.upscale_timer.as_ref(),
-                    self.upscale_presented_timer.as_ref(),
-                ),
-            );
+            if right_eye.is_some() {
+                // Each eye alone: no filter sees both, and nothing temporal runs.
+                self.framebuffer.resolve_eyes(
+                    &self.gpu.device,
+                    &self.gpu.queue,
+                    &mut encoder,
+                    rect,
+                    &presentation,
+                );
+            } else {
+                upscale_encoded = self.framebuffer.resolve_scene(
+                    &self.gpu.device,
+                    &self.gpu.queue,
+                    &mut encoder,
+                    rect,
+                    &presentation,
+                    temporal,
+                    super::timing::upscale_timestamps(
+                        self.upscale_timer.as_ref(),
+                        self.upscale_presented_timer.as_ref(),
+                    ),
+                );
+            }
             // **The same rule the blur and HD-bloom claims already follow**:
             // a claim `will_upscale_temporally` made and `resolve_scene` did
             // not write into is given back here, not left to resolve to an
@@ -912,205 +928,30 @@ impl Session {
         }
         // The average of a finished photo mode shot goes in under the HUD (`photo_hud`).
         self.photo_encode_average(&mut encoder);
-        if let Stage::Race(stage) = self.stack.top_mut() {
-            // Pure's glow lands before its HUD (`Looks::bloom_under_hud`); a no-op elsewhere.
-            if let Some(scene) = &stage.scene {
-                scene.composite_bloom_under_hud(&mut encoder, self.framebuffer.output(), rect);
-            }
-            // `Framebuffer::output_size`, not `self.gpu.output.size()`: the two
-            // usually agree, since `resize_output` above just asked for
-            // exactly that, but not always - a failed reallocation there
-            // keeps the previous, smaller target and only warns, so reading
-            // the size back off the framebuffer is what stays correct on
-            // that path too. `RaceStage::draw_hud`'s `target_size` has to be
-            // `view`'s real size rather than assumed from `gpu.output.config`
-            // internally - see its own doc.
-            // Photo mode draws the race's HUD only when its row is on, and never the end
-            // screens or the track panel: the picture is the view.
-            match stage.race.photo().map(oag_raceplay::photo::Photo::hud) {
-                // POSE VIEW: hulls at their recorded poses, no HUD. A viewer whose SQUARE
-                // turned the HUD off draws none either.
-                None if pose_view => {}
-                None if viewer_hud_off => {
-                    stage.draw_demo_screen(&self.gpu, &mut encoder, self.framebuffer.output(), rect)
-                }
-                None => stage.draw_hud(
-                    &self.gpu,
-                    &mut encoder,
-                    self.framebuffer.output(),
-                    rect,
-                    self.framebuffer.output_size(),
-                ),
-                // Every frame of a shot of several leaves the HUD out; the average has it once.
-                Some(true) if photo_job => {}
-                Some(true) => stage.draw_view_hud(
-                    &self.gpu,
-                    &mut encoder,
-                    self.framebuffer.output(),
-                    rect,
-                    self.framebuffer.output_size(),
-                ),
-                Some(false) => {}
-            }
-            // Pulse's bloom over the HUD (PSP measured, PS2 inherited), as
-            // the queue order draws it: see
-            // `oag_raceplay::Scene::composite_bloom`.
-            if let Some(scene) = &stage.scene {
-                scene.composite_bloom(&mut encoder, self.framebuffer.output(), rect);
-            }
-            // The scene and the HUD were drawn between ticks; whatever reads
-            // the race before the next draw - the next tick, the listener -
-            // reads the tick itself. See `RaceStage::render`.
-            stage.race.set_draw_alpha(1.0);
-        }
-        // A race parked behind the menus has no HUD, except under a pause screen whose title
-        // keeps it (dimmed by the tint the menus draw over it); its glow still lands, before
-        // the menu rows go on.
-        let pause_table = match self.stack.menus() {
-            // A title whose pause page is the front end's own list (Pulse) has no view, and its table
-            // still says what stays under the tint.
-            Some(menu) if menu.pause_scrim.is_some() => menu
-                .pause_view
-                .as_ref()
-                .map(|view| view.table)
-                .or_else(|| self.shell.as_ref().and_then(|shell| shell.title.pause_menu)),
-            _ => None,
+        // Once per eye of a stereo frame, so both carry the same HUD and menus.
+        let ui = ui::UiFrame {
+            rect,
+            pose_view,
+            viewer_hud_off,
+            photo_job,
+            menu_alpha,
+            glow_offset,
         };
-        let hud_under_tint = pause_table.is_some_and(|table| table.hud_under_scrim);
-        let song_line_held = pause_table.is_some_and(|table| !table.song_line_under_scrim);
-        let in_menus = self.stack.menus().is_some();
-        if let Some(parked) = self.stack.paused_race_mut().filter(|_| in_menus) {
-            if let Some(scene) = &parked.scene {
-                scene.composite_bloom_under_hud(&mut encoder, self.framebuffer.output(), rect);
-            }
-            if hud_under_tint {
-                if let Some(hud) = &mut parked.hud {
-                    hud.hold_song_line(song_line_held);
-                }
-                parked.draw_view_hud(
-                    &self.gpu,
-                    &mut encoder,
-                    self.framebuffer.output(),
-                    rect,
-                    self.framebuffer.output_size(),
-                );
-                if let Some(hud) = &mut parked.hud {
-                    hud.hold_song_line(false);
-                }
-            }
-            if let Some(scene) = &parked.scene {
-                scene.composite_bloom(&mut encoder, self.framebuffer.output(), rect);
+        self.draw_ui(&mut encoder, ui)?;
+        if right_eye.is_some() {
+            self.framebuffer.swap_eyes();
+            self.draw_ui(&mut encoder, ui)?;
+            self.framebuffer.swap_eyes();
+            if self.packing().is_none() {
+                self.framebuffer
+                    .lay_anaglyph(&self.gpu.device, &mut encoder, self.eyes_swapped());
             }
         }
-
-        // **The menus draw here, after the resolve, rather than in the match
-        // above.** Every other stage owns the presentation target outright and
-        // draws into it first; the menus cannot, because a race parked behind
-        // them (`ActivityStack::paused_race`) rendered its own scene into
-        // `scene_target` in that same match, and `resolve_scene` above has not
-        // run yet at that point in the function - drawing the menu there and
-        // resolving the scene here would have the resolve overwrite the rows
-        // the menu had just drawn. Waiting until here, in the same slot the
-        // HUD already uses, means the menu paints onto whatever the frame
-        // already carries: the parked race's resolved picture when one is
-        // parked, or nothing when the presentation target was never touched
-        // this frame (`has_scene` is `false`) - either way `MenuStage::render`
-        // itself decides whether to clear or load, off `ActivityStack::paused_race`.
-        // The CONTROLS page's own key-capture prompt, resolved here rather
-        // than carried on `MenuStage` itself: the text names the button
-        // being rebound, off `Session::awaiting_binding`, and `MenuStage`
-        // holds no session state to read that from - the same reason
-        // `bound_keys` two lines down is a closure built at this call site
-        // rather than a field on the stage. `crate::app::rebind::prompt` is the
-        // pure half of this, under its own unit test - this method needs a
-        // live `Gpu` to reach at all, which is exactly why that lookup does
-        // not live inline here. See `docs/architecture/menus.md`'s Rebinding
-        // section for why this prompt exists at all and `MenuStage::render`'s
-        // own doc for how it is drawn.
-        let binding_prompt = self.awaiting_binding.map(|button| {
-            crate::app::rebind::prompt(button, self.shell.as_ref().map(|s| &s.strings))
-        });
-        let paused = self.stack.paused_race().is_some();
-        let lobby_line = self.online_lobby_line();
-        if let Some((stage, screen)) = self.stack.menus_and_screen_mut() {
-            stage.renderer.set_glow_offset(glow_offset);
-            // What the `AXIS` row currently means, read live off the page's
-            // own rows - `None` off any page but AI PILOTS. Computed here
-            // rather than inside `MenuStage::render`, which holds no
-            // `StringTable` of its own; see `pilots::axis_preview_for`'s own
-            // doc for why the pure half of this lives in the library crate
-            // rather than beside `session::pilot_editor`'s other rows.
-            // The ONLINE page says which lobby it is on in the same line.
-            let axis_preview =
-                pilots::axis_preview_for(&stage.menu, self.shell.as_ref().map(|s| &s.strings))
-                    .or_else(|| lobby_line.filter(|_| stage.menu.page().id == "online"));
-            // The RECORDS page's own per-class table - `None` off any page
-            // but RECORDS, or before a shell has loaded, both of which
-            // `crate::app::records_page::table_for` already answers with an
-            // empty table rather than a missing one. See that function's
-            // own doc.
-            let records_table = self
-                .shell
-                .as_ref()
-                .and_then(|shell| {
-                    crate::app::records_page::table_for(&stage.menu, shell, &self.records)
-                        .or_else(|| {
-                            crate::mods::table_for(&stage.menu, &shell.mods, &shell.strings)
-                        })
-                        .or_else(|| {
-                            let cx = super::replays::context(
-                                shell,
-                                &self.replay_refused,
-                                self.settings.replay.record,
-                            );
-                            crate::replays::page::table_for(&stage.menu, &self.replay_list, &cx)
-                        })
-                })
-                .unwrap_or_default();
-            // The footer ticker's own honest rotation, off `Session::records` -
-            // `None` shell answers empty, the same "nothing loaded yet" gap
-            // `records_table` above already has. See
-            // `crate::records::ticker_tips`'s own doc for why this is the
-            // one function every reader of this save file rotates through.
-            if let Some(shell) = self.shell.as_ref() {
-                let from = (
-                    shell.title.name,
-                    self.records.lifetime(shell.title.name).events(),
-                );
-                if self
-                    .ticker_tips
-                    .as_ref()
-                    .is_none_or(|(key, _)| *key != from)
-                {
-                    let tips = crate::records::ticker_tips(
-                        shell.ticker.as_ref(),
-                        &shell.strings,
-                        &self.records,
-                        crate::records::session_ticker_seed(),
-                    );
-                    self.ticker_tips = Some((from, tips));
-                }
-            }
-            let ticker_tips = self
-                .ticker_tips
-                .as_ref()
-                .map_or(&[][..], |(_, tips)| tips.as_slice());
-            stage.draw_alpha = menu_alpha;
-            stage.render(
-                &self.gpu,
-                &mut encoder,
-                self.framebuffer.output(),
-                rect,
-                self.backdrop.as_mut(),
-                &|button| self.controls.bound_keys(button),
-                paused,
-                binding_prompt.as_deref(),
-                axis_preview.as_deref(),
-                &records_table,
-                ticker_tips,
-                self.framebuffer.output_size(),
-                screen,
-            )?;
+        // The scene and the HUD were drawn between ticks; whatever reads
+        // the race before the next draw - the next tick, the listener -
+        // reads the tick itself. See `RaceStage::render`.
+        if let Stage::Race(stage) = self.stack.top_mut() {
+            stage.race.set_draw_alpha(1.0);
         }
 
         // Last, and the only pass that writes the surface: everything a player
@@ -1140,11 +981,10 @@ impl Session {
         // run has one; the `--race` route has none, so a race's HUD answers
         // instead, and a run with neither reads as the PSP's.
         let native = self.native_size();
-        self.framebuffer.composite(
-            &self.gpu.device,
-            &self.gpu.queue,
+        self.composite_frame(
             &mut encoder,
             &view,
+            right_eye.is_some(),
             upscale::Composite {
                 brightness: self.settings.display.brightness,
                 gamma: self.settings.display.gamma,
@@ -1185,7 +1025,7 @@ impl Session {
         // **The whole window, not `rect`**: the panels belong on the glass's
         // own corners, so the overlay gets a full-surface viewport and a grid
         // as wide as the window's aspect (`perf::grid`), with no letterbox.
-        let surface = self.gpu.output.size();
+        let surface = self.canvas_size();
         self.phases.mark(super::phases::Phase::Compose);
         let overlay_space = perf::grid(surface);
         let overlay_rect = (0.0, 0.0, surface.0 as f32, surface.1 as f32);
@@ -1326,14 +1166,17 @@ impl Session {
             list.extend(crate::cursor::draw(&self.cursor_sheet, at));
         }
         if !list.is_empty() {
-            self.overlay.overlay(
-                &self.gpu.device,
-                &self.gpu.queue,
-                &mut encoder,
-                &view,
-                &list,
-                overlay_rect,
-            );
+            // A TV in a 3D mode splits the whole signal, so each half gets the overlay.
+            for rect in self.screen_slots(overlay_rect) {
+                self.overlay.overlay(
+                    &self.gpu.device,
+                    &self.gpu.queue,
+                    &mut encoder,
+                    &view,
+                    &list,
+                    rect,
+                );
+            }
         }
 
         // Last thing into the encoder, and only when this frame claimed a pair:

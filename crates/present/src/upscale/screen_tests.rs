@@ -6,6 +6,7 @@
 //! Its own file rather than more of `tests.rs`, which is already past the
 //! point `just check-size` would let it grow to.
 
+use super::test_gpu;
 use super::*;
 
 use oag_display::display::FilterStrength;
@@ -25,41 +26,14 @@ fn filtered(
     colours: &[wgpu::Color],
 ) -> Option<([u8; 4], bool)> {
     let format = wgpu::TextureFormat::Rgba8Unorm;
-    let instance = wgpu::Instance::default();
-    let adapter = oag_gpu::test_adapter::request(&instance)?;
-    let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-        label: Some("screen filter test"),
-        ..Default::default()
-    }))
-    .ok()?;
+    let (device, queue) = test_gpu::device()?;
 
     let mut framebuffer = Framebuffer::new(&device, format, (4, 4)).expect("the pipeline");
     framebuffer.resize_output(&device, (4, 4));
     framebuffer.set_screen_filter(&device, preset);
     let active = framebuffer.screen_filter_active();
 
-    let surface = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("screen filter readback"),
-        size: wgpu::Extent3d {
-            width: 4,
-            height: 4,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-        view_formats: &[],
-        texture_binding_view_dimension: None,
-    });
-    let surface_view = surface.create_view(&Default::default());
-    let readback = device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("screen filter readback"),
-        size: (wgpu::COPY_BYTES_PER_ROW_ALIGNMENT * 4) as u64,
-        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-        mapped_at_creation: false,
-    });
+    let (surface, surface_view) = test_gpu::surface(&device, format, (4, 4));
 
     let frame = Composite {
         brightness: Brightness::NEUTRAL,
@@ -73,53 +47,12 @@ fn filtered(
     for colour in colours {
         // Straight into the presentation target, the way a menu frame lands
         // there: no scene, no resolve.
-        encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("presentation"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: framebuffer.output(),
-                depth_slice: None,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(*colour),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            depth_stencil_attachment: None,
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
+        let wgpu::Color { r, g, b, a } = *colour;
+        test_gpu::clear(&mut encoder, framebuffer.output(), [r, g, b, a]);
         framebuffer.composite(&device, &queue, &mut encoder, &surface_view, frame);
     }
-    encoder.copy_texture_to_buffer(
-        surface.as_image_copy(),
-        wgpu::TexelCopyBufferInfo {
-            buffer: &readback,
-            layout: wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT),
-                rows_per_image: Some(4),
-            },
-        },
-        wgpu::Extent3d {
-            width: 4,
-            height: 4,
-            depth_or_array_layers: 1,
-        },
-    );
-    queue.submit(Some(encoder.finish()));
-
-    let slice = readback.slice(..);
-    slice.map_async(wgpu::MapMode::Read, |_| {});
-    device
-        .poll(wgpu::PollType::wait_indefinitely())
-        .expect("the GPU");
-    let mapped = slice.get_mapped_range().expect("the readback");
-    let at = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT as usize * 2 + 2 * 4;
-    let mut pixel = [0u8; 4];
-    pixel.copy_from_slice(&mapped[at..at + 4]);
-    drop(mapped);
-    readback.unmap();
+    let pixels = test_gpu::read_back((&device, &queue), encoder, &surface);
+    let pixel = pixels[40..44].try_into().expect("four bytes");
     Some((pixel, active))
 }
 

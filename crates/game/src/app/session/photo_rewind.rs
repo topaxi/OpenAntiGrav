@@ -261,7 +261,7 @@ impl super::Session {
         mut pending: Option<super::photo_meta::Pending>,
     ) -> Result<(), Option<super::photo_meta::Pending>> {
         // The field the frames are drawn with, which the lens ring is sized in.
-        let rect = oag_display::display::viewport(self.gpu.output.size(), self.aspect());
+        let rect = oag_display::display::viewport(self.canvas_size(), self.aspect());
         let (aspect, setting) = (rect.2 / rect.3, self.settings.graphics.fov);
         let (Stage::Race(stage), Some(open)) = (self.stack.top_mut(), self.photo.as_mut()) else {
             return Err(pending);

@@ -10,14 +10,15 @@
 //! depth, and lays the eyes into the output ([`Pass::EyeOutput`]).
 
 use super::*;
-use crate::stereo::{Eye, Output};
+use crate::stereo::Eye;
+use oag_display::stereo::Layout;
 
 /// The plan of a stereo frame of one whole picture: `facts` as the mono camera sees it, and
 /// the two eyes made from it.
 pub(in super::super) fn plan_stereo(
     facts: &FrameFacts,
     eyes: [Eye; 2],
-    output: Output,
+    output: Layout,
 ) -> FramePlan {
     let mut targets: Vec<TargetDesc> = Vec::new();
     let mut before = Vec::new();

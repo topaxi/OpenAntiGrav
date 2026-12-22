@@ -1,5 +1,6 @@
 use super::*;
 use crate::stereo::{EyePair, eyes};
+use oag_display::stereo::Layout;
 
 /// A whole HD picture on a circuit with the planar sea, the eye 20 units up.
 fn hd_sea(glass: Option<GlassFacts>, frame_work: bool) -> FrameFacts {
@@ -41,7 +42,7 @@ fn kinds(steps: &Steps) -> Vec<PassKind> {
 fn a_stereo_plan_holds_two_views_in_eye_order_each_with_its_eyes_matrices() {
     let facts = hd_sea(sea(), true);
     let [left, right] = eyes(HD);
-    let plan = plan_stereo(&facts, [left, right], Output::Anaglyph);
+    let plan = plan_stereo(&facts, [left, right], Layout::Anaglyph);
     assert_eq!(plan.views.len(), 2);
     for (index, eye) in [left, right].iter().enumerate() {
         let main = plan.view(index).main_view();
@@ -68,7 +69,7 @@ fn a_stereo_plan_holds_two_views_in_eye_order_each_with_its_eyes_matrices() {
 #[test]
 fn each_eyes_reflection_is_written_before_that_eyes_view_reads_it() {
     for glass in [sea(), Some(GlassFacts::BehindGlass { drawn: (960, 540) })] {
-        let plan = plan_stereo(&hd_sea(glass, true), eyes(HD), Output::Anaglyph);
+        let plan = plan_stereo(&hd_sea(glass, true), eyes(HD), Layout::Anaglyph);
         for index in 0..2 {
             let passes = &plan.view(index).passes;
             let glass_at = passes
@@ -95,7 +96,7 @@ fn each_eyes_reflection_is_written_before_that_eyes_view_reads_it() {
 
 #[test]
 fn no_target_is_shared_between_eyes_unless_the_plan_says_so() {
-    let plan = plan_stereo(&hd_sea(sea(), true), eyes(HD), Output::Anaglyph);
+    let plan = plan_stereo(&hd_sea(sea(), true), eyes(HD), Layout::Anaglyph);
     assert_eq!(plan.eyes_keep_apart(), Ok(()));
     // Each eye's colour is its own target.
     let scenes: Vec<_> = plan
@@ -123,7 +124,7 @@ fn no_target_is_shared_between_eyes_unless_the_plan_says_so() {
 
 #[test]
 fn an_eye_reading_what_only_the_other_eye_wrote_is_refused() {
-    let mut plan = plan_stereo(&hd_sea(sea(), true), eyes(HD), Output::Anaglyph);
+    let mut plan = plan_stereo(&hd_sea(sea(), true), eyes(HD), Layout::Anaglyph);
     // Eye 1 loses its own mirror pass: its view would read eye 0's reflection.
     plan.views[1]
         .passes
@@ -133,7 +134,7 @@ fn an_eye_reading_what_only_the_other_eye_wrote_is_refused() {
         .expect_err("eye 1 reads eye 0's mirror");
     assert!(refused.contains("Reflection"), "{refused}");
     // A target no eye owns and the plan does not reuse.
-    let mut plan = plan_stereo(&hd_sea(sea(), true), eyes(HD), Output::Anaglyph);
+    let mut plan = plan_stereo(&hd_sea(sea(), true), eyes(HD), Layout::Anaglyph);
     plan.reused.retain(|id| *id != TargetId::Depth);
     assert!(plan.eyes_keep_apart().is_err());
 }
@@ -141,7 +142,7 @@ fn an_eye_reading_what_only_the_other_eye_wrote_is_refused() {
 #[test]
 fn at_zero_power_both_eyes_are_the_mono_camera() {
     let facts = hd_sea(sea(), true);
-    let plan = plan_stereo(&facts, eyes(EyePair { a: 0.0, b: 0.0 }), Output::Anaglyph);
+    let plan = plan_stereo(&facts, eyes(EyePair { a: 0.0, b: 0.0 }), Layout::Anaglyph);
     for index in 0..2 {
         let main = plan.view(index).main_view();
         assert_eq!(main.view, facts.view);

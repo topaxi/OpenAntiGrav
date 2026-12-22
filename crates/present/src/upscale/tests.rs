@@ -6,6 +6,7 @@
 //! module may hold. See `scripts/check-file-size.py`, which is the rule as a
 //! gate.
 
+use super::test_gpu;
 use super::*;
 
 use oag_display::display::Scale;
@@ -33,13 +34,7 @@ const LIMIT: u32 = 8192;
 ///
 /// Returns `None` with no adapter, so the caller skips.
 fn both_paths(format: wgpu::TextureFormat, input: [f64; 3]) -> Option<([u8; 4], [u8; 4])> {
-    let instance = wgpu::Instance::default();
-    let adapter = oag_gpu::test_adapter::request(&instance)?;
-    let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-        label: Some("upscale fsr test"),
-        ..Default::default()
-    }))
-    .ok()?;
+    let (device, queue) = test_gpu::device()?;
 
     let mut fsr = oag_post::fsr1::Fsr1::new(&device, format).expect("the fsr pipelines");
     let mut out = Vec::new();
@@ -48,51 +43,11 @@ fn both_paths(format: wgpu::TextureFormat, input: [f64; 3]) -> Option<([u8; 4], 
         // one texel EASU's twelve taps would all be the same clamped edge.
         let mut framebuffer = Framebuffer::new(&device, format, (2, 2)).expect("the pipeline");
 
-        let surface = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("fsr readback"),
-            size: wgpu::Extent3d {
-                width: 4,
-                height: 4,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        });
-        let surface_view = surface.create_view(&Default::default());
-        let readback = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("fsr readback"),
-            size: (wgpu::COPY_BYTES_PER_ROW_ALIGNMENT * 4) as u64,
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
+        let (surface, surface_view) = test_gpu::surface(&device, format, (4, 4));
 
         let mut encoder = device.create_command_encoder(&Default::default());
-        encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("fsr input"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: framebuffer.view(),
-                depth_slice: None,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color {
-                        r: input[0],
-                        g: input[1],
-                        b: input[2],
-                        a: 1.0,
-                    }),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            depth_stencil_attachment: None,
-            timestamp_writes: None,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
+        let [r, g, b] = input;
+        test_gpu::clear(&mut encoder, framebuffer.view(), [r, g, b, 1.0]);
 
         let source = upscaling.then(|| {
             fsr.render(
@@ -126,35 +81,9 @@ fn both_paths(format: wgpu::TextureFormat, input: [f64; 3]) -> Option<([u8; 4], 
             source.as_ref(),
         );
 
-        encoder.copy_texture_to_buffer(
-            surface.as_image_copy(),
-            wgpu::TexelCopyBufferInfo {
-                buffer: &readback,
-                layout: wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT),
-                    rows_per_image: Some(4),
-                },
-            },
-            wgpu::Extent3d {
-                width: 4,
-                height: 4,
-                depth_or_array_layers: 1,
-            },
-        );
-        queue.submit(Some(encoder.finish()));
-
-        let slice = readback.slice(..);
-        slice.map_async(wgpu::MapMode::Read, |_| {});
-        device
-            .poll(wgpu::PollType::wait_indefinitely())
-            .expect("the GPU");
         // The middle of the picture, away from the edge clamping.
-        let at = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT as usize + 4;
-        let mapped = slice.get_mapped_range().expect("the readback");
-        out.push([mapped[at], mapped[at + 1], mapped[at + 2], mapped[at + 3]]);
-        drop(mapped);
-        readback.unmap();
+        let pixels = test_gpu::read_back((&device, &queue), encoder, &surface);
+        out.push(pixels[20..24].try_into().expect("four bytes"));
     }
     Some((out[0], out[1]))
 }
@@ -235,91 +164,21 @@ fn turning_the_upscaler_on_does_not_shift_a_flat_colour() {
 /// Returns `None` on a machine with no adapter, which is what CI's runners
 /// are - so the caller skips rather than fails there.
 fn graded(input: [f32; 4], brightness: Brightness, gamma: Gamma) -> Option<[u8; 4]> {
-    let instance = wgpu::Instance::default();
-    let adapter = oag_gpu::test_adapter::request(&instance)?;
-    let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-        label: Some("upscale grade test"),
-        ..Default::default()
-    }))
-    .ok()?;
+    let (device, queue) = test_gpu::device()?;
 
     let format = wgpu::TextureFormat::Rgba8Unorm;
     let mut framebuffer = Framebuffer::new(&device, format, (1, 1)).expect("the pipeline");
     framebuffer.set_grade(&queue, brightness, gamma, false);
 
-    let surface = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("grade readback"),
-        size: wgpu::Extent3d {
-            width: 1,
-            height: 1,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-        view_formats: &[],
-        texture_binding_view_dimension: None,
-    });
-    let surface_view = surface.create_view(&Default::default());
-    let readback = device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("grade readback"),
-        size: wgpu::COPY_BYTES_PER_ROW_ALIGNMENT as u64,
-        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-        mapped_at_creation: false,
-    });
+    let (surface, surface_view) = test_gpu::surface(&device, format, (1, 1));
 
     let mut encoder = device.create_command_encoder(&Default::default());
     // The offscreen target is filled by clearing it, which is the cheapest
     // way to put a known colour under the blit.
-    encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-        label: Some("grade input"),
-        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-            view: framebuffer.view(),
-            depth_slice: None,
-            resolve_target: None,
-            ops: wgpu::Operations {
-                load: wgpu::LoadOp::Clear(wgpu::Color {
-                    r: f64::from(input[0]),
-                    g: f64::from(input[1]),
-                    b: f64::from(input[2]),
-                    a: f64::from(input[3]),
-                }),
-                store: wgpu::StoreOp::Store,
-            },
-        })],
-        depth_stencil_attachment: None,
-        timestamp_writes: None,
-        occlusion_query_set: None,
-        multiview_mask: None,
-    });
+    test_gpu::clear(&mut encoder, framebuffer.view(), input.map(f64::from));
     framebuffer.present(&mut encoder, &surface_view, (0.0, 0.0, 1.0, 1.0), None);
-    encoder.copy_texture_to_buffer(
-        surface.as_image_copy(),
-        wgpu::TexelCopyBufferInfo {
-            buffer: &readback,
-            layout: wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT),
-                rows_per_image: Some(1),
-            },
-        },
-        wgpu::Extent3d {
-            width: 1,
-            height: 1,
-            depth_or_array_layers: 1,
-        },
-    );
-    queue.submit(Some(encoder.finish()));
-
-    let slice = readback.slice(..);
-    slice.map_async(wgpu::MapMode::Read, |_| {});
-    device
-        .poll(wgpu::PollType::wait_indefinitely())
-        .expect("the GPU");
-    let mapped = slice.get_mapped_range().expect("the readback");
-    Some([mapped[0], mapped[1], mapped[2], mapped[3]])
+    let pixels = test_gpu::read_back((&device, &queue), encoder, &surface);
+    Some(pixels[..4].try_into().expect("four bytes"))
 }
 
 /// The one thing no other check in this repository can see.

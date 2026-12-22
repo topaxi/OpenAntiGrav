@@ -59,7 +59,7 @@ fn eyes_of(pair: EyePair) -> Option<Vec<[Vec<u8>; 2]>> {
                     ..Default::default()
                 },
             ),
-            pair,
+            (pair, oag_display::stereo::Layout::Anaglyph),
             |_, _| {},
         );
         frames.push(

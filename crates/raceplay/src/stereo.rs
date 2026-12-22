@@ -19,13 +19,6 @@ const INTEROCULAR_MM: f32 = 65.0;
 /// The constant the projection pair is multiplied by: 65 mm over the 900 mm fallback width.
 const B_SCALE: f32 = INTEROCULAR_MM / 900.0;
 
-/// How a stereo frame's eyes are laid into the picture shown (ADR-0129 decision 4).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Output {
-    /// The left eye in red, the right in green and blue. Ours, chosen.
-    Anaglyph,
-}
-
 /// What the player chose: how strong the depth is and how wide the screen is.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Strength {

@@ -45,14 +45,9 @@ fn a_degenerate_size_cannot_divide_by_zero() {
 /// that it ran. Run it locally on real hardware.
 #[test]
 fn the_pass_builds_and_draws_on_a_real_device() {
-    let instance = wgpu::Instance::default();
-    let Some(adapter) = oag_gpu::test_adapter::request(&instance) else {
-        eprintln!("no GPU adapter: skipping");
+    let Some((device, queue)) = crate::split_fixture::device() else {
         return;
     };
-    let (device, queue) =
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-            .expect("requesting the device");
 
     let format = wgpu::TextureFormat::Rgba8UnormSrgb;
     let scene = device.create_texture(&wgpu::TextureDescriptor {

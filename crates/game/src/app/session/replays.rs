@@ -796,7 +796,7 @@ impl Session {
     /// One tick of the viewer: the devices into the playhead, and the race stepped or sought.
     pub(crate) fn tick_viewer(&mut self, pointer: &Pointer) {
         use replay_view::Control;
-        let surface = self.gpu.output.size();
+        let surface = self.canvas_size();
         let space = oag_present::perf::grid(surface);
         let rect = (0.0, 0.0, surface.0 as f32, surface.1 as f32);
         let grid = super::pointer::in_grid(*pointer, space, rect, 1.0);

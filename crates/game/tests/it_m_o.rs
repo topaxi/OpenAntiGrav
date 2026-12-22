@@ -28,6 +28,7 @@ mod menu_pilots_row;
 mod menu_screen_filter;
 mod menu_screen_size;
 mod menu_sfx_ground_truth;
+mod menu_stereo;
 mod menu_water_row;
 mod menu_web_rows;
 mod mine_launch_audio_ground_truth;

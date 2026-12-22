@@ -113,6 +113,8 @@ pub mod start_countdown;
 pub mod steam;
 pub mod stereo;
 pub mod team_hull;
+#[cfg(test)]
+mod test_gpu;
 pub mod texture_cache;
 pub mod texture_pack;
 pub mod title_lists;

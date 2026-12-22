@@ -267,6 +267,7 @@ pub(super) fn menu_page(
     definition.drop_unavailable_width_throttle(title);
     crate::water_setting::trim_row(&mut definition, title, &crate::menu_tree::disc_probe());
     definition.drop_unavailable_dynamic_hud(title);
+    definition.adapt_stereo(title, strings);
     definition.drop_unavailable_game_options(title);
     crate::menu_tree::trim_texture_detail_row(&mut definition, platform);
     definition.rename_campaign_row(title, strings);
