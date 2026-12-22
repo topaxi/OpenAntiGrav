@@ -27,8 +27,8 @@
 //!   mesh `PostFx_RenderChain` builds, a fan and a ring round clip-space `(0, -0.885)`
 //!   whose `pos.w` runs 0 to 1, and `v = 1 - (vignetteTint * w)^2`. The original turns it
 //!   off while a photo capture job runs (`FUN_81021ef6`, read at confidence 60); ours does not,
-//!   and its photo mode's shot draws through this chain with the vignette on. **The screen tint is left out**: its
-//!   source is unread, so it is 0. A split view draws its own vignette over its own
+//!   and its photo mode's shot draws through this chain with the vignette on. **The screen tint is left out**: it is 0
+//!   in a race (`docs/ghidra/functions/vita-2048-eu-v104/zone-composite-hdfury.md`). A split view draws its own vignette over its own
 //!   rectangle (chosen, not measured: the original has no split screen).
 //! - **`alphaTex` holds the shockwave rings alone** ([`rings`], [`Chain::set_rings`]): the
 //!   original composites that half-resolution target over the scene

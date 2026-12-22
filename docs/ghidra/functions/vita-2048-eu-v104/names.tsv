@@ -826,3 +826,6 @@
 0x8102405c	function	Sky_DrawGradientDome	80	zone-hd-content-sky.md
 0x81015006	function	Billboard_BindSlotTargets	80	zone-hd-content-sky.md
 0x81026f46	function	Zone_SharedBillboardTarget	75	zone-hd-content-sky.md
+0x810386f8	function	PostFx_SetUvScaleOffset	85	zone-composite-hdfury.md
+0x8103875c	function	PostFx_SetScreenTint	80	zone-composite-hdfury.md
+0x81038780	function	PostFx_ResetScreenTint	80	zone-composite-hdfury.md

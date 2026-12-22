@@ -40,18 +40,47 @@ come close to the original's. An HD Campaign Zone keeps its circuit's probes
 
 The flame needs nothing of its own: the composite turns it pink, as in the original.
 
-## The HD lineage's composite (read, not wired)
+## The HD lineage's composite (2026-12-22)
 
-A Zone race on an HD-lineage circuit (Vineta K) ends in another program, `wo_composite_zone_hdfury_fp` (#40):
+A Zone-family race on a circuit with no environment tree of its own ends in `wo_composite_zone_hdfury_fp`
+(program `#40`, vertex `#10`). `PostFx_RenderChain` (`0x810387b4`) asks the two bytes that give such a circuit the
+stage sky (`0x816a4d80` or `0x816a4d84` set, and `0x816a4d84` clear, at `0x810397be` and `0x8103a8cc`), so Zone,
+Zone Battle and Detonator take it (confidence 90). Ours reads it from `ZoneFallback::composite`.
 
 ```text
 base = (1 - alpha.a) * main + alpha
 out  = sqrt(base + w^2 * (main(second tap) * base - base) + tint) + BloomFactor * bloom
+second tap = (uv - 0.5) * uvScaleOffset.xy + 0.5
 ```
 
-Ours keeps the ordinary composite there, whose vignette darkens the Zone sky's corners
-(`2048-vita/zone-dlc-vineta-k-z5`: ours `(13, 13, 13)` against `(89, 89, 89)` at `(20, 10)`). `w`, `tint` and the second tap's source are unread; the next step is
-the constant writers beside `0x810387b4`.
+No exposure, no tone curve and no vignette. The scene target holds linear light.
+
+| Constant | Value | Writer | Confidence |
+| --- | --- | --- | ---: |
+| `w` | the mesh's third coordinate, `0.75 * sqrt(1 + t^2)` along an edge, 0 at the centre | the 64-triangle fan written at `0x810399b8`..`0x81039c74`, the same one the native program draws | 90 |
+| `w`'s factor | 1.0 (`bloomFactor.z`) | stores at `0x81039440`..`0x8103948c` | 88 |
+| `uvScaleOffset.xy` | 1.005, 1.005 | the setting `HDFuryUvScaleOffset` (`0x815d30d8`, default at `0x81024af8`), set each frame by `PostFx_SetUvScaleOffset` | 88 |
+| `screenTintColour` | 0 in a race | [zone-composite-hdfury.md](../ghidra/functions/vita-2048-eu-v104/zone-composite-hdfury.md) | 80 |
+| `Bloom.Bloom Factor`, `Gate`, `Luminance` | 0.2, 0.1, (0.3, 0.59, 0.11) | `Environment_LoadHDFuryContent` (`0x81024ab4`, `0x81024ace`, `0x81024ae8`); no burst | 85 |
+
+None of the 14 shipped `.effectSettings` files authors the UV scale or an HDFury bloom key, so the executable's
+defaults stand. Zone stages do not move any of these.
+
+### What it does to the frame
+
+Against `2048-vita/zone-dlc-vineta-k-z5`, the sky at `(20, 10)` goes from 13 to 73 (original 89) and at `(100, 40)`
+from 41 to 91 (106): the vignette was the dark corner. The claim that it reaches 89 is **false**: the scene value
+that reaches the composite is `0.28` where the original's picture implies about `0.36`.
+
+The walls and scenery now show their scene values, and they are too bright: at `(940, 10)` the scene target holds
+`(1.15, 1.55, 0.0)` where the original's `(0.42, 0.55, 0.15)` implies the same three numbers (at a corner
+`out` is close to `main`). The ordinary composite's exposure hid this. Turning our bloom off does not remove it.
+The writer is the HD-lineage Zone surface (`crates/mesh-render/shaders/shade.wesl`, the authored path), whose
+2048 program is unread. Walls that were olive read yellow, and `zone-vineta-k-z8` clips to white.
+
+Full-frame RMSE before and after: dlc z5 0.318 to 0.342, z2 0.271 to 0.292, z3 0.255 to 0.244, z6 0.351 to
+0.354, z8 0.298 to 0.272, z12 0.281 to 0.271. Native 2048 (`zone-altima` z0, z2, z5, z7), HD, Pulse and Pure
+frames are pixel-identical.
 
 ## Cost
 
@@ -65,9 +94,17 @@ Altima in Zone with `just bench-render`, median of three runs of 1,800 frames at
 | 1920x1080 | 0.32 ms | 0.35 ms | 0.47 ms | 0.44 ms |
 | 3840x2160 | 0.51 ms | 0.61 ms | 0.68 ms | 0.80 ms |
 
+HD-lineage Zone on Vineta K (the HD composite's extra tap), median of three runs of 1,800 ticks at 1920x1080,
+RX 7800 XT (2026-12-22, loaded machine): GPU p50 0.30 ms before and 0.31 after, p99 0.45 before and 0.44 after.
+
 ## Omega
 
-**Checked, applies, not wired.** Omega's executable carries `wo_composite_zone` and `zoneEdgeColour`. Its
+**The HD lineage's composite: checked, applies, not wired.** Omega's executable
+(`eboot-ps4-omega-eu-v107.bin`) carries `wo_composite_zone_hdfury_fp`, `_vp` and the setting
+`HDFuryUvScaleOffset`. Its selection, arithmetic and constants are unread, so `oag_omega` gives no
+`ZoneFallbackComposite`.
+
+**The native program: checked, applies, not wired.** Omega's executable carries `wo_composite_zone` and `zoneEdgeColour`. Its
 `trackZone` circuits are not drawn by ours yet, and its programs are recompiled, so the arithmetic is to be
 read there first.
 
