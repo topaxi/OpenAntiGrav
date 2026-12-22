@@ -237,6 +237,34 @@ mod tests {
         assert_eq!(wide.shift(&state), Sideshift::None);
     }
 
+    /// What the driver asks of the throttle, not only what [`Wide`] says.
+    #[test]
+    fn the_driver_lifts_such_a_hull_once_it_is_outside_the_corridor() {
+        use crate::{Context, Driver};
+        use oag_core::math::Vec3;
+        use oag_physics::ShipState;
+        let line = road();
+        let tuning = Tuning::default();
+        let drive = |x: f32| {
+            let mut state = ShipState {
+                grounded: 1.0,
+                ..ShipState::default()
+            };
+            state.body.position = Vec3::new(x, 0.0, -40.0);
+            // Yawing left hard, so the steering is at full lock to the right.
+            state.body.angular_velocity = state.body.up() * 5.0;
+            let ctx = Context {
+                airbrakes: AirbrakeHull::of(&handling(0.10, 9.0), &state.body),
+                ..Context::new(&line, &tuning)
+            };
+            Driver::default().drive(&state, &ctx)
+        };
+        let inside = drive(-5.0);
+        assert_eq!(inside.steer_x, 1.0, "full lock");
+        assert!(inside.thrust > 0.0, "{}", inside.thrust);
+        assert_eq!(drive(-11.0).thrust, 0.0);
+    }
+
     #[test]
     fn a_hull_flown_on_its_airbrakes_turns_rather_than_brakes_near_full_demand() {
         let tuning = Tuning::default();
