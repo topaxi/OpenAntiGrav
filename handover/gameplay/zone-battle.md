@@ -37,6 +37,10 @@ and the Racebox `ZONE TARGET` row. The AI's bar law, the rail switch and the `In
 - The violet wash the magstrip arcs cast on the floor (frames 04 and 11) is fainter in ours. Those
   arcs are the magstrip's, not this mode's, and ours draws them
   ([magstrip-wake.md](../../docs/ghidra/functions/ps3-hdfury-eu/magstrip-wake.md)).
+- The Amphiseum's scenery `lightbarrierframeglow` runs the HUD rays' unlit program with `Colour`
+  and `Brightness`, and ours draws it as a plain glow. Not this mode's: pair that chunk against the
+  original before giving it the law
+  ([zone-battle-hud-effects.md](../../docs/ghidra/functions/ps3-hdfury-eu/zone-battle-hud-effects.md)).
 - The end board's team badges.
 - Whether the original feeds `HUD_time_diff.xml` in this mode: ours draws it at a lap line.
 - 2048's Zone pad and Turbo posts (`ZONE_Pads`, `ZONE_Land`) are gated on `Mode::Zone` in
