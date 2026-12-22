@@ -461,7 +461,7 @@ screen.
 
 What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
 
-- **Rows.** The DISPLAY page holds `3D MODE` (off), `3D POWER` (0 to 100 in steps
+- **Rows.** The DISPLAY page holds `3D MODE` (off), `3D DEPTH` (0 to 100 in steps
   of 5, default 100), `3D OUTPUT` and `3D EYE ORDER`
   (`settings::Stereo3d`, `[stereo]` in `settings.toml`), offered only where
   `oag_title::Looks::stereo` holds a law (HD/Fury, Pulse, Pure). On HD 02.30 or later the
@@ -500,8 +500,9 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
 - **Per-eye resolve.** The window draws the right eye into its own scene and
   presentation targets (`oag_present::upscale`, `eyes.rs`), so FXAA, SMAA and
   FSR 1 see one eye at a time (`upscale::eyes_tests`), then the HUD and menus
-  are drawn into each eye at the same place. The frame is not timed for dynamic
-  resolution.
+  are drawn into each eye at the same place.
+- **Dynamic resolution** is fed both eyes' GPU cost of one frame and moves one
+  scale for both ([dynamic-resolution.md](dynamic-resolution.md), "Stereo 3D").
 - **FSR 3.1 per eye** ([fsr3.md](fsr3.md), "Stereo 3D: a chain per eye"). With
   `fsr3` chosen and an adapter that runs it, each eye is reconstructed inside
   its own draw (`Scene::render_stereo`'s `after_eye`), from its own depth,
@@ -571,7 +572,7 @@ What the engine draws today (ADR-0129, lanes 5b and 5c). Off by default.
   no ghost of the other eye; frame-to-frame change of each eye within about a
   tenth of mono FSR 3's. Mono and split pictures and `final_state_hash` equal
   the previous build's on HD, Pulse and Pure.
-- **Open.** Dynamic resolution under stereo; at `3D Power` 0 an eye is not byte
+- **Open.** At `3D Power` 0 an eye is not byte
   equal to the mono picture (a low-frequency glow difference, present with FSR 1
   before this wiring; cause unread); 3D switched off and on again within one pause
   keeps the history, as no race frame is drawn in between (read, not seen);

@@ -166,6 +166,10 @@ pub struct EyeResolve<'a> {
     pub framebuffer: &'a mut oag_present::upscale::Framebuffer,
     pub rect: (f32, f32, f32, f32),
     pub presentation: oag_present::upscale::Presentation,
+    /// Each eye's pair of FSR 3 timestamp writes, left first.
+    pub timestamps: [Option<oag_post::fsr3::ChainTimestamps<'a>>; 2],
+    /// Set by the draw: which eyes' chains ran, and so wrote their timestamps.
+    pub encoded: [bool; 2],
     /// Set by the draw once both eyes are resolved, so the caller does not resolve again.
     pub done: bool,
 }
@@ -174,6 +178,10 @@ pub struct EyeResolve<'a> {
 #[derive(Debug)]
 pub struct RightEye<'a, 'f> {
     pub view: &'a wgpu::TextureView,
+    /// The right eye's own blur and timers (the left takes the frame's).
+    pub effects: oag_raceplay::WindowEffects<'a>,
+    /// Set by the draw to each eye's stats, left first.
+    pub drawn: &'a mut Option<[oag_present::perf::SceneStats; 2]>,
     pub resolve: Option<&'a mut EyeResolve<'f>>,
 }
 
@@ -192,13 +200,15 @@ impl Eyes {
     /// Both eyes of the frame (`oag_raceplay::Scene::render_stereo`): the left into `left`'s
     /// view, the right into `right`, a target of the same size, each resolved after its draw
     /// when `resolve` is given (the camera jitter in `settings` is then what feeds it).
-    /// `effects`' timers go to the left eye alone.
+    /// `effects` is the left eye's, `RightEye::effects` the right's.
     pub fn render(
         &self,
         (scene, race): (&oag_raceplay::Scene, &oag_raceplay::Race),
         left: oag_raceplay::Gpu<'_>,
         RightEye {
             view: right,
+            effects: right_effects,
+            drawn,
             mut resolve,
         }: RightEye<'_, '_>,
         viewport: (f32, f32, f32, f32),
@@ -211,32 +221,38 @@ impl Eyes {
             view: right,
             ..left
         };
-        scene.render_stereo(
+        let mut eyes = [oag_present::perf::SceneStats::default(); 2];
+        let stats = scene.render_stereo(
             [left, right],
             race,
             viewport,
-            (settings, effects),
+            (settings, [effects, right_effects]),
             (self.stereo.pair, self.stereo.output),
-            |side, temporal, encoding| {
+            |side, eye_stats, temporal, encoding| {
+                eyes[side.index()] = eye_stats;
                 let Some(resolve) = resolve.as_deref_mut() else {
                     return;
                 };
                 let right = side == oag_raceplay::stereo::Side::Right;
                 let (rect, presentation) = (resolve.rect, &resolve.presentation);
+                let timestamps = resolve.timestamps[side.index()].take();
+                let encoded = &mut resolve.encoded[side.index()];
                 resolve.framebuffer.resolve_as_eye(right, |framebuffer| {
-                    let _ = framebuffer.resolve_scene(
+                    *encoded = framebuffer.resolve_scene(
                         encoding.gpu.device,
                         encoding.gpu.queue,
                         encoding.encoder,
                         rect,
                         presentation,
                         temporal,
-                        None,
+                        timestamps,
                     );
                 });
                 resolve.done = right;
             },
-        )
+        );
+        *drawn = Some(eyes);
+        stats
     }
 }
 
