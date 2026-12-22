@@ -414,6 +414,53 @@ Three things this settles:
   16.67 ms frame budget - about 320,000 ticks. What bounds a controller is the
   latency of the reading, not its resolution.
 
+## Stereo 3D
+
+A 3D frame draws the race twice, so the controller is fed **what both eyes of one
+frame cost** and moves one scale that both use, under the budget, the width
+throttle and the blur and reflection rungs alike. It extends the split's
+one-scale rule to two eyes, one budget, since the two are serial on one queue.
+
+- **The left eye is timed by the session's five rings, the right by five of its
+  own** (`session::timing::stereo`, the same `Rings` a further window uses). A
+  frame is fed once both have come back for it, paired by frame index through
+  `complete_frames`, and given up on four frames behind.
+- **FSR 3 is timed per eye**, each eye's chain writing its own pair inside that
+  eye's draw.
+- **Both eyes are drawn at one extent**: the frame's extent is set once, before
+  either eye, so the frame it changes on changes for both.
+- **The per-pass stamps stay armed**, so the passes of both eyes sum in the
+  overlay's rows and in the `original` width throttle's whole-frame cost. The
+  overlay's `SCENE`, `BLUR`, `BLOOM` and `UPSCALE` rows show the left eye alone,
+  as they show window 1 alone under `--windows`.
+- **With no GPU timer** nothing is fed and the scale holds at the ceiling, as in
+  mono.
+
+Behaviour, `--drive` on HD, side by side, 1440x816 ceiling, `minimum_resolution`
+50, FSR 3 (2026-12-22, Intel ARL, a debug build on a loaded machine, so **no
+performance figure is read from it**). Each row is the frame the extent changed
+on; costs are GPU milliseconds of one drawn frame:
+
+| Drawn frame | TARGET FPS | Left | Right | Fed | Drawn at |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 240 | 10.7 | 10.0 | 20.6 | 1440x816 |
+| 6 | 240 | 8.4 | 8.2 | 16.6 | 1080x612 |
+| 11 | 240 | 6.8 | 6.7 | 13.4 | 720x408 (floor, "out of reach") |
+| 72 | 30 (changed in GAME OPTIONS from pause) | 6.7 | 6.9 | 13.6 | 792x449 |
+| 121 | 30 | 7.0 | 6.5 | 13.4 | 1080x612 |
+| 192 | 30 | 9.8 | 9.2 | 19.0 | 1440x816 |
+
+After reaching the ceiling it stepped to 75 % once more on one slow frame and
+climbed back to 95 % by the end of the run.
+
+`drive_ground_truth::stereo_drs` holds the two properties on HD, Pulse and Pure
+under FSR 3 and FSR 1: every fed frame carries both eyes, and at `3D Power` 0 the
+halves stay equal while the extent steps down. **HD under FSR 3 is not byte equal
+between the eyes on every run** (usually one frame in 40 by one pixel, sometimes
+about 35 frames by a few pixels each), at a fixed scale too and in a build of the
+code from before the eyes were timed; cause unread. The test allows 200 pixels
+there.
+
 ## The controller
 
 `crates/present/src/drs.rs`, and it reads nothing: fed one `drs::Cost` a frame - the
