@@ -90,6 +90,7 @@ fn a_pass_a_pause_filed_still_shows_its_unlock_card() {
         .env("OAG_MODS", dir.join("no-mods"))
         .env("OAG_OVERRIDES", dir.join("no-overrides"))
         .env("OAG_TEST_RACE_SEED", SEED)
+        .env("RUST_LOG", "info,oag_game=debug")
         .env_remove("WAYLAND_DISPLAY")
         .env_remove("DISPLAY")
         .output()
@@ -111,6 +112,13 @@ fn a_pass_a_pause_filed_still_shows_its_unlock_card() {
             .filter(|state| state["stage"] == "race")
             .all(|state| state["race_seed"] == SEED),
         "the race did not run on seed {SEED}"
+    );
+    // Without this the run proves nothing: a pass met only after the pause shows its card
+    // whatever baseline the finish takes.
+    let log = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        log.contains("unlocks: a pause had filed Some(Bronze)"),
+        "the pause filed no pass, so this run did not test the card"
     );
     assert_eq!(
         states.last().and_then(|state| state["frontend"].as_str()),

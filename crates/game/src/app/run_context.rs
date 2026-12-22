@@ -119,6 +119,12 @@ impl Filed {
         cell: &str,
     ) -> crate::records::Store {
         let prior = self.medal_before(records, title, cell);
+        let held = records
+            .campaign_medal(title, cell)
+            .and_then(|row| row.best_medal);
+        if held != prior {
+            log::debug!("unlocks: a pause had filed {held:?} on {cell}, {prior:?} before it");
+        }
         records.with_campaign_medal(title, cell, prior)
     }
 
