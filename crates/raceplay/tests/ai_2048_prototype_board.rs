@@ -196,6 +196,10 @@ fn prototype_places() {
             continue;
         }
         for (p, proto) in PROTOTYPES.iter().enumerate() {
+            // `OAG_PROTO=Piranha2048` flies one team's alone.
+            if std::env::var("OAG_PROTO").is_ok_and(|only| !proto.starts_with(&only)) {
+                continue;
+            }
             let proto = proto.replace(r"\4", &format!(r"\{suffix}"));
             for seed in 0..seeds {
                 row += 1;
@@ -207,7 +211,9 @@ fn prototype_places() {
                 let at = (seed as usize + p) % 7;
                 let mut teams = vec![None; 7];
                 teams[at] = Some(proto.clone());
-                let Some(mut race) = start(entry, "VENOM", seed, teams) else {
+                let class =
+                    std::env::var("OAG_PLACE_CLASS").unwrap_or_else(|_| "VENOM".to_string());
+                let Some(mut race) = start(entry, &class, seed, teams) else {
                     continue;
                 };
                 race.core.sim.world.ships[0].active = false;

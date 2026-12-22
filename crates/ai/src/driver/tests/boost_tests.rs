@@ -27,6 +27,7 @@ fn affords_weighed(
             pilot: &Pilot::BALANCED,
             field: &Field::EMPTY,
             yaw_ceiling: None,
+            airbrakes: None,
             plan,
         },
         peak,

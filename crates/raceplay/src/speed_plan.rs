@@ -860,8 +860,13 @@ impl RaceSim {
         opponents.sort_by(|&a, &b| yaw(sim, b).total_cmp(&yaw(sim, a)).then(a.cmp(&b)));
         candidates.extend(opponents);
         // A craft whose engine moves with its pads is never the reference: the others' lines
-        // would follow a thrust no other hull has.
-        candidates.retain(|&slot| sim.world.ships[slot].armament.pad_meter.is_none());
+        // would follow a thrust no other hull has. Nor is one that turns on its airbrakes,
+        // whose line no stick-turned hull could drive.
+        candidates.retain(|&slot| {
+            let ship = &sim.world.ships[slot];
+            ship.armament.pad_meter.is_none()
+                && oag_ai::AirbrakeHull::of(&ship.handling, &ship.physics.body).is_none()
+        });
         let mut tried: Vec<oag_physics::Handling> = Vec::new();
         for slot in candidates {
             let reference = sim.world.ships[slot].handling;

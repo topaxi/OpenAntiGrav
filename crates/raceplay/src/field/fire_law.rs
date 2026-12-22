@@ -177,6 +177,7 @@ impl RaceSim {
             pilot: &self.ai_pilots[slot],
             field,
             yaw_ceiling: None,
+            airbrakes: None,
             plan: None,
         };
         let pad = self
@@ -264,6 +265,7 @@ impl RaceSim {
             pilot: &self.ai_pilots[slot],
             field,
             yaw_ceiling: None,
+            airbrakes: None,
             plan: None,
         };
         self.world.ships[slot]

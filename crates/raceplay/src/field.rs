@@ -612,6 +612,7 @@ impl RaceSim {
                 pilot: &pilot,
                 field: &field,
                 yaw_ceiling: Some(yaw_ceiling),
+                airbrakes: oag_ai::AirbrakeHull::of(&ship.handling, &ship.physics.body),
                 air_trim: oag_ai::air_trim(&ship.handling, ship.physics.air_pitch_bias),
                 pack_lead: None,
                 plan: super::routes::plan_for(
@@ -800,6 +801,7 @@ impl Race {
                     pilot: &pilot,
                     field: &field,
                     yaw_ceiling: None,
+                    airbrakes: None,
                     air_trim: 0.0,
                     pack_lead: None,
                     plan: None,
@@ -828,6 +830,7 @@ impl Race {
                         // global belief was wrong for all of them. See
                         // `oag_ai::hull_yaw_ceiling`.
                         yaw_ceiling: Some(oag_ai::hull_yaw_ceiling(&handling, &ship.physics.body)),
+                        airbrakes: oag_ai::AirbrakeHull::of(&handling, &ship.physics.body),
                         plan: super::routes::plan_for(
                             &self.core.sim.routes,
                             self.core.sim.speed_plan.as_deref(),

@@ -117,12 +117,18 @@ pub(super) fn corner_target(
 /// thread's hand measurement. HD's Feisar reads `1.5`, the yaw rate RPCS3
 /// measures (`docs/physics/hd-handling-ground-truth.md`).
 ///
+/// A hull flown on its airbrakes ([`super::AirbrakeHull`]) counts their yaw
+/// too: without it the ceiling would read a tenth of what it turns at.
+///
 /// The steering ramp is not modelled here: the steady state does not depend
 /// on it, and the speed plan's own simulation steps the real ramp through
 /// `oag_physics`, clamped where the craft's `ShipState::steer_ramp_clamped`
 /// says so.
 #[must_use]
 pub fn hull_yaw_ceiling(handling: &oag_physics::Handling, body: &oag_physics::Body) -> f32 {
+    if let Some(hull) = super::AirbrakeHull::of(handling, body) {
+        return hull.ceiling();
+    }
     oag_physics::controls::CONTROL_RANGE * handling.turning.amount
         / (-oag_physics::passive::YAW_DAMPING * body.inertia.y)
 }

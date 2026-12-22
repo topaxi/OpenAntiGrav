@@ -109,6 +109,7 @@ fn the_lean_reaches_the_steering_command() {
         pilot: &pilot,
         field: &Field::EMPTY,
         yaw_ceiling: None,
+        airbrakes: None,
         plan: None,
     };
     let mined = Context {

@@ -456,6 +456,7 @@ fn run_tuned(scenario: Scenario, ticks: u32, tuning: Tuning) -> RunResult {
                     pilot,
                     field: &fields[slot],
                     yaw_ceiling: None,
+                    airbrakes: None,
                     plan: None,
                 },
             );
