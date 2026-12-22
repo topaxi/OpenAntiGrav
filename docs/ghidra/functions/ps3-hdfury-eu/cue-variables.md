@@ -618,7 +618,7 @@ them without a tail. A pool that reclaims a travel loop does not restart it (**c
 - **`~SHIELD` on the other crafts.** Each shielded craft but the player's holds its own list on its emitter
   (`200.0` radius, voices riding the craft), opened and released by that craft's shield timer. The list starts
   with variable 2 = 2, whose block keys two loops and no modulator, against the player's three and a pan sweep
-  (`hd_sound_ground_truth`). Out of range it is held at gain 0 (**chosen**, as the magstrip hum is). Pool cost on an
+  (`hd_sound_ground_truth`). Out of the craft emitter's range the port does not hold it and opens it over on the way back in ([emitter-range.md](emitter-range.md)). Pool cost on an
   eight-craft field: 3 for the player and 2 per opponent, 17 of HD's 128, with no refused voice
   (`sfx_hd_held_ground_truth::hd_s_held_cues_ride_the_emitter_of_the_craft_they_belong_to`).
 - **`~LEACHATTACH` from the firing craft**, at the craft emitter's `200.0`, not the beam's `600.0` (the radius
