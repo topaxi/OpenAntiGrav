@@ -166,6 +166,7 @@ pub(crate) fn assemble(
         scalable: scene + blur + hd_bloom + upscale_scaled,
         fixed: upscale_presented,
         blur,
+        passes: 0.0,
     })
 }
 
@@ -446,6 +447,7 @@ pub(crate) fn complete_frames(
                     scalable: own.scalable + others.scalable,
                     fixed: own.fixed + others.fixed,
                     blur: own.blur + others.blur,
+                    passes: own.passes + others.passes,
                 },
             ));
         } else if frame + MAX_LAG < newest {
@@ -637,9 +639,8 @@ impl Session {
 
     /// What the labelled passes cost, drained into the overlay's and the frame log's means.
     ///
-    /// **Not an input to the budget loop**: nothing here reaches [`assemble`] or `drs::Cost`, so
-    /// the resolution controller is fed what it was before these rows existed. A title's own
-    /// width throttle times the whole frame and takes their sum ([`Self::record_cost`]).
+    /// Their sum reaches the resolution controller beside the timed chains
+    /// ([`whole_frame_cost`]).
     fn read_pass_stamps(&mut self) {
         let Some(timer) = self.pass_stamps.as_mut() else {
             return;
@@ -843,7 +844,7 @@ impl Session {
             // nothing in the log that says so.
             trace!(
                 "dynamic resolution: {}x{} ({:.0}% of {}x{}) - scalable {:.3} ms, \
-                 fixed {:.3} ms, residual {:.3} ms{}",
+                 fixed {:.3} ms, passes {:.3} ms, untimed {:.3} ms{}",
                 extent.0,
                 extent.1,
                 self.drs.scale() * 100.0,
@@ -851,7 +852,8 @@ impl Session {
                 drs_limits.ceiling().1,
                 cost.scalable * 1000.0,
                 cost.fixed * 1000.0,
-                reserved_ms(&self.drs, drs_limits),
+                self.pass_sum * 1000.0,
+                reserved_ms(&self.drs, self.pass_sum, drs_limits),
                 if self.drs.residual().learned().is_some() {
                     " (learned)"
                 } else {
@@ -902,8 +904,8 @@ impl Session {
             warn!(
                 "dynamic resolution: {} fps is out of reach here - {:.3} ms of this \
                  frame is fixed cost the render scale cannot shrink ({} resolving a \
-                 {}x{} output) and {:.3} ms is held back for work nothing times, \
-                 against a {:.3} ms budget, so the scale is held at its minimum and \
+                 {}x{} output), {:.3} ms is its other passes and {:.3} ms is held back for \
+                 work nothing times, against a {:.3} ms budget, so the scale is held at its minimum and \
                  the frame rate stays below the target. Lower the target, or the rows \
                  that feed the fixed cost (reconstruction, msaa)",
                 drs_limits.target(),
@@ -911,7 +913,8 @@ impl Session {
                 self.render_profile().reconstruction,
                 output.0,
                 output.1,
-                reserved_ms(&self.drs, drs_limits),
+                self.pass_sum * 1000.0,
+                reserved_ms(&self.drs, self.pass_sum, drs_limits),
                 drs_limits.target().period().unwrap_or(0.0) * 1000.0
             );
         }
@@ -1092,16 +1095,16 @@ pub(crate) fn newest_pass_sum(
     Some(sum)
 }
 
-/// The cost the controller is handed. A title's own width throttle times a frame from its first
-/// GPU command to its last, so under it the passes the budget loop leaves to its residual
-/// (`passes`: shadows, glass, HUD, composite, blit) are added.
+/// The cost the controller is handed, `passes` being the labelled passes' sum (shadows, glass,
+/// HUD, composite, blit). A title's own width throttle times a frame from its first GPU command
+/// to its last, so under it they are added; the budget loop subtracts them from the period.
 pub(crate) fn whole_frame_cost(cost: drs::Cost, passes: f32, limits: drs::Limits) -> drs::Cost {
     match limits.width() {
         Some(_) => drs::Cost {
             scalable: cost.scalable + passes,
             ..cost
         },
-        None => cost,
+        None => drs::Cost { passes, ..cost },
     }
 }
 
@@ -1123,9 +1126,9 @@ pub(crate) fn original_limits(
 /// A free function rather than a method on `drs::Residual`: the reserve is
 /// seconds against a target period and the log wants milliseconds against a
 /// target that may be off, and neither of those is the controller's business.
-fn reserved_ms(drs: &drs::Controller, limits: drs::Limits) -> f32 {
+fn reserved_ms(drs: &drs::Controller, passes: f32, limits: drs::Limits) -> f32 {
     let period = limits.target().period().unwrap_or(0.0);
-    drs.residual().seconds(period) * 1000.0
+    (drs.residual().seconds(period, passes) - passes) * 1000.0
 }
 
 #[cfg(test)]

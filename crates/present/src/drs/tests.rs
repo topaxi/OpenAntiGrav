@@ -16,7 +16,7 @@ fn limits(target: Target) -> Limits {
 /// fixed cost at all.
 fn on_budget(target: Target) -> f32 {
     target
-        .scalable_budget(0.0, Residual::new())
+        .scalable_budget(0.0, 0.0, Residual::new())
         .expect("a target that is on")
 }
 
@@ -29,6 +29,7 @@ fn cost(scalable: f32) -> Cost {
         scalable,
         fixed: 0.0,
         blur: 0.0,
+        passes: 0.0,
     }
 }
 
@@ -281,20 +282,22 @@ fn a_zero_or_negative_measurement_is_dropped() {
 fn the_budget_is_a_share_of_the_target_period_and_nothing_else() {
     let sixty = Target::OFFERED[2];
     assert_eq!(sixty.hz(), Some(60));
-    let budget = sixty.scalable_budget(0.0, Residual::new()).expect("on");
+    let budget = sixty
+        .scalable_budget(0.0, 0.0, Residual::new())
+        .expect("on");
     assert!((budget - (1.0 - RESIDUAL_SHARE) / 60.0).abs() < f32::EPSILON);
     // Twice the rate is half the budget, exactly.
     let one_twenty = Target::OFFERED[4];
     assert!(
         (budget
             / one_twenty
-                .scalable_budget(0.0, Residual::new())
+                .scalable_budget(0.0, 0.0, Residual::new())
                 .expect("on")
             - 2.0)
             .abs()
             < 1e-5
     );
-    assert_eq!(Target::OFF.scalable_budget(0.0, Residual::new()), None);
+    assert_eq!(Target::OFF.scalable_budget(0.0, 0.0, Residual::new()), None);
 }
 
 #[test]
@@ -436,10 +439,10 @@ fn a_target_above_the_frame_limit_is_held_to_it() {
     // The budget follows, which is the whole point of the clamp.
     let held = target
         .at_most(Some(60))
-        .scalable_budget(0.0, Residual::new())
+        .scalable_budget(0.0, 0.0, Residual::new())
         .expect("on");
     let sixty = Target::OFFERED[2]
-        .scalable_budget(0.0, Residual::new())
+        .scalable_budget(0.0, 0.0, Residual::new())
         .expect("on");
     assert!((held - sixty).abs() < f32::EPSILON);
 }
@@ -490,10 +493,14 @@ fn the_clamp_is_the_lower_of_the_two_for_every_offered_pair() {
 fn a_measured_fixed_cost_shrinks_the_budget_by_exactly_itself() {
     let target = Target::OFFERED[4];
     let period = target.period().expect("on");
-    let free = target.scalable_budget(0.0, Residual::new()).expect("on");
+    let free = target
+        .scalable_budget(0.0, 0.0, Residual::new())
+        .expect("on");
     // A third of the frame spent on something the extent cannot shrink.
     let fixed = period / 3.0;
-    let squeezed = target.scalable_budget(fixed, Residual::new()).expect("on");
+    let squeezed = target
+        .scalable_budget(fixed, 0.0, Residual::new())
+        .expect("on");
     assert!(
         (free - squeezed - fixed).abs() < 1e-6,
         "the budget must fall by the fixed cost and by nothing else: {free} - {squeezed} != {fixed}"
@@ -509,6 +516,7 @@ fn a_measured_fixed_cost_shrinks_the_budget_by_exactly_itself() {
                 scalable,
                 fixed: 0.0,
                 blur: 0.0,
+                passes: 0.0,
             },
             None,
             limits(target)
@@ -522,6 +530,7 @@ fn a_measured_fixed_cost_shrinks_the_budget_by_exactly_itself() {
             scalable,
             fixed,
             blur: 0.0,
+            passes: 0.0,
         },
         None,
         limits(target),
@@ -553,6 +562,7 @@ fn an_unreachable_target_falls_to_the_floor_and_says_so() {
         scalable: period * 0.2,
         fixed: period * 1.1,
         blur: 0.0,
+        passes: 0.0,
     };
     for _ in 0..64 {
         drs.record(cost, None, limits);
@@ -567,9 +577,13 @@ fn an_unreachable_target_falls_to_the_floor_and_says_so() {
     // A budget that comes back clears it, so a spell that ends is reported as
     // ending rather than latching for the run.
     let affordable = Cost {
-        scalable: target.scalable_budget(0.0, Residual::new()).expect("on") * 0.9,
+        scalable: target
+            .scalable_budget(0.0, 0.0, Residual::new())
+            .expect("on")
+            * 0.9,
         fixed: 0.0,
         blur: 0.0,
+        passes: 0.0,
     };
     drs.record(affordable, None, limits);
     assert!(!drs.unreachable());
@@ -588,6 +602,7 @@ fn a_fixed_cost_over_the_period_still_honours_the_minimum_resolution() {
         scalable: 0.044,
         fixed: 0.011_99,
         blur: 0.0,
+        passes: 0.0,
     };
     for floor in [0.25, 0.33, 0.5] {
         let limits = Limits::new(
@@ -618,13 +633,16 @@ fn a_fixed_cost_over_the_period_still_honours_the_minimum_resolution() {
 fn sitting_at_the_floor_over_budget_reports_unreachable() {
     let target = Target::OFFERED[4];
     let limits = limits(target);
-    let budget = target.scalable_budget(0.0, Residual::new()).expect("on");
+    let budget = target
+        .scalable_budget(0.0, 0.0, Residual::new())
+        .expect("on");
     let mut drs = Controller::new();
     // Far enough over that the clamped fall walks it down to the floor.
     let cost = Cost {
         scalable: budget * 20.0,
         fixed: 0.0,
         blur: 0.0,
+        passes: 0.0,
     };
     for _ in 0..256 {
         drs.record(cost, None, limits);
@@ -653,7 +671,9 @@ fn sitting_at_the_floor_over_budget_reports_unreachable() {
 #[test]
 fn a_rise_that_would_overshoot_the_band_is_refused() {
     let target = Target::OFFERED[4];
-    let budget = target.scalable_budget(0.0, Residual::new()).expect("on");
+    let budget = target
+        .scalable_budget(0.0, 0.0, Residual::new())
+        .expect("on");
     // A ceiling of 1440 with a 720 floor: half scale is the lowest step, and
     // the widest relative step this controller can take.
     let limits = limits(target);
@@ -666,6 +686,7 @@ fn a_rise_that_would_overshoot_the_band_is_refused() {
                 scalable: budget * 8.0,
                 fixed: 0.0,
                 blur: 0.0,
+                passes: 0.0,
             },
             None,
             limits,
@@ -681,6 +702,7 @@ fn a_rise_that_would_overshoot_the_band_is_refused() {
         scalable: budget * 0.77,
         fixed: 0.0,
         blur: 0.0,
+        passes: 0.0,
     };
     for _ in 0..(COOLDOWN + RISE_PATIENCE + 4) {
         assert_eq!(
@@ -697,6 +719,7 @@ fn a_rise_that_would_overshoot_the_band_is_refused() {
         scalable: budget * 0.4,
         fixed: 0.0,
         blur: 0.0,
+        passes: 0.0,
     };
     let mut rose = false;
     for _ in 0..64 {
@@ -717,7 +740,7 @@ fn taught(reading: f32, period: f32) -> Residual {
     let mut residual = Residual::new();
     let timed = period * 1.2;
     for _ in 0..400 {
-        residual.observe(timed + reading, timed, period);
+        residual.observe(timed + reading, timed, 0.0, period);
     }
     residual
 }
@@ -738,7 +761,7 @@ fn the_residual_converges_on_what_a_tight_frame_keeps_saying() {
     let limits = limits(target);
     let mut drs = Controller::new();
     assert_eq!(drs.residual().learned(), None, "nothing is known yet");
-    let reserved_before = drs.residual().seconds(period);
+    let reserved_before = drs.residual().seconds(period, 0.0);
     assert!((reserved_before - RESIDUAL_SHARE * period).abs() < 1e-9);
 
     // A machine genuinely over its budget: the scalable cost alone is a whole
@@ -748,12 +771,13 @@ fn the_residual_converges_on_what_a_tight_frame_keeps_saying() {
         scalable: period,
         fixed: 0.0,
         blur: 0.0,
+        passes: 0.0,
     };
     let frame = cost.total() + truth;
     for _ in 0..400 {
         drs.record(cost, Some(frame), limits);
     }
-    let learned = drs.residual().seconds(period);
+    let learned = drs.residual().seconds(period, 0.0);
     assert!(
         (learned - truth).abs() < truth * 0.05,
         "learned {learned} seconds against a truth of {truth}"
@@ -763,7 +787,9 @@ fn the_residual_converges_on_what_a_tight_frame_keeps_saying() {
         "the reserve has to have come down, not merely moved"
     );
     // And the budget it feeds grew by exactly what stopped being reserved.
-    let budget = target.scalable_budget(0.0, drs.residual()).expect("on");
+    let budget = target
+        .scalable_budget(0.0, 0.0, drs.residual())
+        .expect("on");
     assert!((budget - (period - learned)).abs() < 1e-9);
 }
 
@@ -792,7 +818,7 @@ fn a_sleeping_frame_cannot_teach_the_residual_anything() {
         None,
         "a frame with slack in it is not evidence of anything"
     );
-    assert!((drs.residual().seconds(period) - RESIDUAL_SHARE * period).abs() < 1e-9);
+    assert!((drs.residual().seconds(period, 0.0) - RESIDUAL_SHARE * period).abs() < 1e-9);
 
     // The same, with something already learned: a comfortable stretch must not
     // undo what a tight one established.
@@ -801,16 +827,17 @@ fn a_sleeping_frame_cannot_teach_the_residual_anything() {
         scalable: period,
         fixed: 0.0,
         blur: 0.0,
+        passes: 0.0,
     };
     for _ in 0..400 {
         drs.record(tight, Some(tight.total() + period * 0.05), limits);
     }
-    let learned = drs.residual().seconds(period);
+    let learned = drs.residual().seconds(period, 0.0);
     for _ in 0..600 {
         drs.record(cheap, Some(period), limits);
     }
     assert!(
-        (drs.residual().seconds(period) - learned).abs() < 1e-9,
+        (drs.residual().seconds(period, 0.0) - learned).abs() < 1e-9,
         "a sleeping frame moved an estimate a tight one had earned"
     );
 }
@@ -836,14 +863,18 @@ fn an_overrunning_frame_cannot_push_the_reserve_past_the_constant() {
     for _ in 0..500 {
         drs.record(cheap, Some(period * 5.0), limits);
     }
-    let reserved = drs.residual().seconds(period);
+    let reserved = drs.residual().seconds(period, 0.0);
     assert!(
         reserved <= RESIDUAL_SHARE * period + 1e-9,
         "reserved {reserved} of a {period} second frame, past the constant"
     );
     assert!(
-        (target.scalable_budget(0.0, drs.residual()).expect("on")
-            - target.scalable_budget(0.0, Residual::new()).expect("on"))
+        (target
+            .scalable_budget(0.0, 0.0, drs.residual())
+            .expect("on")
+            - target
+                .scalable_budget(0.0, 0.0, Residual::new())
+                .expect("on"))
         .abs()
             < 1e-9,
         "the worst case has to be the budget this build already had"
@@ -925,8 +956,10 @@ fn a_learned_residual_never_reserves_more_than_the_constant() {
                     read_period * 0.5,
                     read_period * 0.95,
                 ] {
-                    let learned = read_at.scalable_budget(fixed, residual).expect("on");
-                    let constant = read_at.scalable_budget(fixed, Residual::new()).expect("on");
+                    let learned = read_at.scalable_budget(fixed, 0.0, residual).expect("on");
+                    let constant = read_at
+                        .scalable_budget(fixed, 0.0, Residual::new())
+                        .expect("on");
                     assert!(
                         learned >= constant - 1e-9,
                         "taught at {target}, read at {read_at}: a reading of {reading} against \
@@ -955,6 +988,7 @@ fn a_stall_does_not_unlearn_the_residual() {
         scalable: period,
         fixed: 0.0,
         blur: 0.0,
+        passes: 0.0,
     };
     for _ in 0..400 {
         drs.record(tight, Some(tight.total() + period * 0.05), limits);
@@ -966,4 +1000,5 @@ fn a_stall_does_not_unlearn_the_residual() {
 
 mod blur;
 mod machines;
+mod passes;
 mod probe;

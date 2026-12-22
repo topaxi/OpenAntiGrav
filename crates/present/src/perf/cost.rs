@@ -43,10 +43,7 @@
 //! [`GpuCost::residual_ms`] - `frame - (the timed passes)` - overlaps all
 //! three of the rows above, is not replaced by them, and is deliberately
 //! *not* the row they are indented under: they sum to the frame, not to it. It is the reading
-//! [`crate::drs::Residual`] learns from **less the separately-timed passes**
-//! ([`GpuCost::passes`], which the controller's [`crate::drs::Cost`] does not carry), and the
-//! three rows below it are
-//! what say **which** of sleep, CPU work and untimed GPU passes a large one is
+//! [`crate::drs::Residual`] learns from, and the three rows below it are what say **which** of sleep, CPU work and untimed GPU passes a large one is
 //! made of. See `crates/present/src/drs/residual.rs`, which spells out the same
 //! contamination from the controller's side.
 
@@ -108,9 +105,8 @@ pub struct GpuCost {
     /// timestamp pair of its own is not also inside `SCENE`'s (the scene pass is one render
     /// pass) nor between the first and last pass of `BLOOM`, `BLUR` or `FSR3` (their chains
     /// encode only their own passes), so subtracting these as well from the frame counts
-    /// nothing twice. They are **not** part of what the dynamic-resolution controller is fed:
-    /// [`crate::drs::Cost`] stays the five readings above, so the controller sees the numbers
-    /// it always saw and only the overlay's `OTHER` is smaller.
+    /// nothing twice. The dynamic-resolution controller is fed their sum
+    /// ([`crate::drs::Cost::passes`]) and subtracts it from the period.
     pub passes: PassRows,
     /// The step the glass and sea target is drawn at (`graphics.reflection_resolution`, the
     /// step `auto` is at), named on the `GLASS` row; `None` where no target is drawn.

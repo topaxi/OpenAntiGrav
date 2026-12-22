@@ -169,6 +169,15 @@ pub struct Cost {
     /// blur rung ([`blur`]) can shed. Zero when the chain did not run, and
     /// also when its timer did not come back, which only ever stops a shed.
     pub blur: f32,
+    /// Every other pass that was timed: shadow maps, glass, the title's own bloom, the
+    /// anti-aliasing filter, the blit and the HUD, both eyes' in 3D. Subtracted from the period
+    /// as measured, and never less than what [`Residual`] holds back on its own.
+    ///
+    /// Some of them (glass, FXAA) do fall with the extent. They count here all the same: the
+    /// next frame measures them again, so the budget grows by what a step down saved.
+    ///
+    /// Zero where nothing times a pass, and then [`RESIDUAL_SHARE`] stands for them.
+    pub passes: f32,
 }
 
 impl Cost {
@@ -313,7 +322,8 @@ impl Target {
     /// already cost this frame and what is being held back for the work
     /// nothing times - or `None` when this target is off.
     ///
-    /// `period - fixed - residual`. The measured fixed cost is
+    /// `period - fixed - residual`, the residual being the measured `passes` and the estimate of
+    /// what nothing times ([`Residual::seconds`]). The measured fixed cost is
     /// **subtracted** rather than absorbed into a share, which is the whole
     /// change ADR-0042 makes: a controller that shrinks the extent buys back
     /// nothing from the FSR 3.1 chain, so pretending a constant fraction of
@@ -335,14 +345,19 @@ impl Target {
     /// [`Controller::record`], which stops stepping rather than grinding to
     /// the floor for frames that will never arrive.
     #[must_use]
-    pub fn scalable_budget(self, fixed_seconds: f32, residual: Residual) -> Option<f32> {
+    pub fn scalable_budget(
+        self,
+        fixed_seconds: f32,
+        passes: f32,
+        residual: Residual,
+    ) -> Option<f32> {
         let period = self.period()?;
         let fixed = if fixed_seconds.is_finite() && fixed_seconds > 0.0 {
             fixed_seconds
         } else {
             0.0
         };
-        Some(period - fixed - residual.seconds(period))
+        Some(period - fixed - residual.seconds(period, passes))
     }
 
     /// The spelling used in a settings file and on a menu row.
@@ -520,15 +535,18 @@ impl Limits {
         self.target
     }
 
-    /// The floor as a fraction of the ceiling, on the tighter axis.
+    /// The lowest of `grid` even steps up to the ceiling that keeps the floor, on the tighter
+    /// axis: the extent keeps the allocation's aspect, so one number holds for both.
     ///
-    /// One number for both axes because the scale is one number: the extent
-    /// keeps the allocation's aspect, so a floor that is 0.5 on one axis and
-    /// 0.6 on the other is a floor of 0.6.
+    /// Counted in pixels, one of them forgiven: the floor is a rounded percentage, and 85 % of
+    /// a side has to be step 17 of 20 and not 18. [`Self::pixels`] clamps to the floor anyway.
     #[must_use]
-    fn floor_fraction(self) -> f32 {
-        let axis = |floor: u32, ceiling: u32| floor as f32 / ceiling.max(1) as f32;
-        axis(self.floor.0, self.ceiling.0).max(axis(self.floor.1, self.ceiling.1))
+    fn floor_steps(self, grid: u32) -> u32 {
+        let axis = |floor: u32, ceiling: u32| {
+            (u64::from(floor.saturating_sub(1)) * u64::from(grid)).div_ceil(u64::from(ceiling))
+        };
+        let steps = axis(self.floor.0, self.ceiling.0).max(axis(self.floor.1, self.ceiling.1));
+        (steps as u32).clamp(1, grid)
     }
 
     /// The pixels a scale of `fraction` means, never outside the bounds.

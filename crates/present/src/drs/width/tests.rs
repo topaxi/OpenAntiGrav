@@ -19,6 +19,7 @@ fn cost(seconds: f32) -> Cost {
         scalable: seconds,
         fixed: 0.0,
         blur: 0.0,
+        passes: 0.0,
     }
 }
 
