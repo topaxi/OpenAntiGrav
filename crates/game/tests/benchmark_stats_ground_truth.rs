@@ -81,6 +81,7 @@ fn check(source: &str, title: &'static str) {
     let loaded = oag_raceplay::load(&oag_raceplay::Options {
         source: path.display().to_string(),
         seed: Some(1),
+        no_effects: true,
         ..oag_raceplay::Options::default()
     })
     .unwrap_or_else(|e| panic!("{source}: loading a race: {e:#}"));

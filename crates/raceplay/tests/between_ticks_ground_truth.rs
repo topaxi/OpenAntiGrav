@@ -32,6 +32,7 @@ fn run(hz: u64, alpha: impl Fn(&TickClock) -> f32) -> Option<Run> {
     let loaded = race::load(&race::Options {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -298,6 +299,7 @@ fn pures_camera_tilt_moves_evenly_between_two_ticks() {
     let loaded = race::load(&race::Options {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

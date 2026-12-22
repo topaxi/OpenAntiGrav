@@ -44,6 +44,7 @@ fn run(eps: f32, cage: bool) -> (u32, usize) {
         difficulty: oag_ai::Difficulty::Ace,
         track: Some(entry().expect("05_Track")),
         seed: Some(1),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading");

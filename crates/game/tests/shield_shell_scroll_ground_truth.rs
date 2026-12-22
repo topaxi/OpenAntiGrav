@@ -71,6 +71,15 @@ fn frame(
 ) -> Vec<u8> {
     let out = scratch.join(format!("{name}.png"));
     let script = scratch.join("still.inputs");
+    // 2048's track screens show one held picture: a playing movie would be decoded from its
+    // start to the frame at `clock`, which is most of the run, and no assertion looks at one.
+    let config = scratch.join("config");
+    std::fs::create_dir_all(config.join("oag")).expect("the config directory");
+    std::fs::write(
+        config.join("oag/settings.toml"),
+        "[graphics]\nadvert_cards = \"off\"\n",
+    )
+    .expect("the settings");
     // The control presses nothing: with no `--give` a square press fires the
     // slot's own Turbo and moves the craft.
     let text = if give.is_some() {
@@ -100,7 +109,7 @@ fn frame(
         .args(["--ticks", TICK, "--anim-seconds", clock])
         .arg("--screenshot")
         .arg(&out)
-        .env("XDG_CONFIG_HOME", scratch.join("config"))
+        .env("XDG_CONFIG_HOME", &config)
         .env("XDG_DATA_HOME", scratch.join("data"))
         .env("XDG_STATE_HOME", scratch.join("state"));
     if let Some(weapon) = give {

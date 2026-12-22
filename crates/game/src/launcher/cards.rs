@@ -66,7 +66,6 @@ pub struct Card {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Words {
     choose: String,
-    r#move: String,
     start: String,
     picture: String,
     quit: String,
@@ -80,7 +79,6 @@ impl Words {
         let say = |id: &str| table.get(id).unwrap_or(id).to_string();
         Self {
             choose: say("OAG_LAUNCHER_CHOOSE"),
-            r#move: say("OAG_LAUNCHER_MOVE"),
             start: say("OAG_LAUNCHER_START"),
             picture: say("OAG_LAUNCHER_PICTURE"),
             quit: say("OAG_LAUNCHER_QUIT"),
@@ -622,16 +620,13 @@ impl Launcher {
         }
     }
 
-    /// The footer: what moves, boots, switches and quits. The switch entry is
+    /// The footer: what boots, switches and quits. The switch entry is
     /// there only when the focused card has somewhere to switch to.
     fn card_hints(&self, cards: &Cards) -> Vec<Entry> {
         if self.indexing().is_some() {
             return vec![Entry::new(Some(Press::Escape), self.cancel_word())];
         }
-        let mut entries = vec![
-            Entry::new(None, &cards.words.r#move),
-            Entry::button(Button::Cross, &cards.words.start).after("   "),
-        ];
+        let mut entries = vec![Entry::button(Button::Cross, &cards.words.start)];
         let list = self.card_list();
         if list.get(cards.focus).is_some_and(|c| c.variants.len() > 1) {
             entries.push(Entry::button(Button::Square, &cards.words.picture).after("   "));

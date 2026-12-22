@@ -317,3 +317,5 @@
 0x0173c810	function	ShipDamageFx_Update	85	../vita-2048-eu-v104/bomb-and-hit-effects.md
 0x012f35d0	function	Ship_UpdateInternalCamera	82	../vita-2048-eu-v104/camera.md
 0x012f42d0	function	Ship_UpdateCameraRigs	82	../vita-2048-eu-v104/camera.md
+0x01568ee0	function	FlyerSelection_Update	80	grid-selection.md
+0x0156aa40	function	FlyerSelection_ApplyLockState	82	grid-selection.md

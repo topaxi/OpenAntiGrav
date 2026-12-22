@@ -432,6 +432,7 @@ fn built_race_scene(image: &std::path::Path) -> Option<BuiltRace> {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
         wingtip_contrails: crate::WingtipContrails::On { lender: None },
+        no_effects: true,
         ..crate::Options::default()
     })
     .expect("loading the race");

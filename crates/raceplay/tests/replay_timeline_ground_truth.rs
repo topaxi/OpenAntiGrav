@@ -60,6 +60,7 @@ fn single_race(source: &Path) -> race::Options {
         source: source.display().to_string(),
         class: std::env::var("OAG_SWEEP_CLASS").unwrap_or_else(|_| "VENOM".to_string()),
         mode: oag_race::Mode::SingleRace,
+        no_effects: true,
         ..race::Options::default()
     }
 }
@@ -499,6 +500,7 @@ fn a_split_screen_recording_reproduces() {
     let options = race::Options {
         views: 2,
         mode,
+        no_effects: true,
         ..single_race(&source)
     };
     let start = Start::sim(&options);

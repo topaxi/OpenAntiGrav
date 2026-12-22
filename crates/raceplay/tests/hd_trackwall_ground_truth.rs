@@ -330,6 +330,7 @@ fn a_ship_thrown_at_hds_barrier_does_not_pass_through_it() {
     let loaded = race::load(&race::Options {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

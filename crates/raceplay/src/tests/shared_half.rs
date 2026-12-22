@@ -158,6 +158,7 @@ fn crosses_on_a_fork(source: &std::path::Path, track: &str) {
         class: "RAPIER".to_string(),
         mode: Mode::SingleRace,
         track: Some(track.to_string()),
+        no_effects: true,
         ..Options::default()
     })
     .expect("loading the circuit");

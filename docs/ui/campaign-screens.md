@@ -367,6 +367,12 @@ mode detail; this page stays about what draws.
 implemented, so a campaign race still uses the ordinary `[ai] difficulty`
 setting. Chosen, not measured, and logged when it happens.
 
+**HD and Omega's `Grid Selection` is measured (2026-12-22):** the locked
+flyer's screen turns its forward redirect off, so Confirm does nothing and
+plays no cue
+([race-campaign.md](../ghidra/functions/ps3-hdfury-eu/race-campaign.md),
+"`Grid Selection`'s own gate").
+
 **A locked tile refuses `Confirm` outright, 2026-09-14** - `handle_campaign`
 checks `GridSelection::selected_is_locked`/`CellSelection::selected_is_locked`
 before either arm above runs, logging why and leaving the screen where it

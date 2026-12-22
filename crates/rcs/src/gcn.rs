@@ -303,7 +303,7 @@ pub type Result<T> = core::result::Result<T, Error>;
 pub fn tags(file: &[u8]) -> Vec<usize> {
     let mut out = Vec::new();
     let mut at = 0;
-    while let Some(i) = file[at..].windows(4).position(|w| w == SHDR) {
+    while let Some(i) = crate::tag_scan::find(&file[at..], SHDR) {
         let tag = at + i;
         if tag < 3 || &file[tag - 3..tag] != b"Orb" {
             out.push(tag);

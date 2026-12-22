@@ -35,3 +35,4 @@ pub mod rcsmaterial;
 pub mod rcsmodel;
 pub mod rcsskeleton;
 pub mod rig;
+mod tag_scan;

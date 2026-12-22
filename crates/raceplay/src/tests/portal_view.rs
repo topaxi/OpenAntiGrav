@@ -860,6 +860,7 @@ fn forked_setup() -> Option<crate::Loaded> {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
         no_driver_for_class: true,
+        no_effects: true,
         ..crate::Options::default()
     })
     .expect("loading the race");

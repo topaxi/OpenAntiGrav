@@ -44,6 +44,7 @@ fn finished_time_trial_at(difficulty: oag_ai::Difficulty) -> Option<race::Race> 
         class: "VENOM".to_string(),
         mode: oag_race::Mode::TimeTrial,
         difficulty,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

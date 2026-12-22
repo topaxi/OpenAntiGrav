@@ -89,6 +89,7 @@ fn the_first_lap_draws_each_glyph_where_the_original_does() {
     let loaded = oag_raceplay::load(&oag_raceplay::Options {
         source: source.display().to_string(),
         seed: Some(1),
+        no_effects: true,
         ..oag_raceplay::Options::default()
     })
     .expect("loading a 2048 race");
@@ -141,6 +142,7 @@ fn the_phase_switch_lowers_the_text_one_row_and_is_off_by_default() {
     let loaded = oag_raceplay::load(&oag_raceplay::Options {
         source: source.display().to_string(),
         seed: Some(1),
+        no_effects: true,
         ..oag_raceplay::Options::default()
     })
     .expect("loading a 2048 race");

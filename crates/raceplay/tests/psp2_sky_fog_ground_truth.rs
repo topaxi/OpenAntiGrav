@@ -45,6 +45,7 @@ fn circuit(package: &Path, name: &str) -> (race::Loaded, EnvSettings, Vec<[f32; 
         source: package.display().to_string(),
         class: "VENOM".to_string(),
         track: Some(track),
+        no_effects: true,
         ..race::Options::default()
     })
     .unwrap_or_else(|e| panic!("{name}: loading the race: {e:#}"));

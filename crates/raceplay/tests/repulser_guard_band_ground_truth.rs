@@ -22,6 +22,7 @@ fn first_escape(path: &std::path::Path, stage_seed: Option<u64>) -> (Option<(u32
     let loaded = race::load(&race::Options {
         source: path.display().to_string(),
         mode: oag_race::Mode::TimeTrial,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

@@ -75,11 +75,6 @@ enum Sink {
     Off,
 }
 
-struct State {
-    filter: env_filter::Filter,
-    sink: Sink,
-}
-
 /// The two sinks. Public so a test can drive one directly through [`Log::log`]
 /// without touching the process-global logger.
 pub struct Tee {
@@ -88,7 +83,14 @@ pub struct Tee {
     /// nowhere on Android.
     #[cfg(target_os = "android")]
     logcat: android_logger::AndroidLogger,
-    state: Mutex<State>,
+    /// The file's filter until [`Tee::attach`] names another.
+    file_default: env_filter::Filter,
+    /// The filter [`Tee::attach`] was given. Both are read without a lock: a dependency's
+    /// `debug!` reaches the filter on every pipeline-compile thread at once, and nearly all
+    /// of those lines are refused here (`docs/architecture/logging.md`, "The file's filter
+    /// takes no lock").
+    file_attached: OnceLock<env_filter::Filter>,
+    sink: Mutex<Sink>,
     dropped: Arc<AtomicU64>,
 }
 
@@ -111,10 +113,9 @@ impl Tee {
                     .with_tag("oag")
                     .with_max_level(LevelFilter::Trace),
             ),
-            state: Mutex::new(State {
-                filter: file_filter(file_default),
-                sink: Sink::Pending(Vec::new()),
-            }),
+            file_default: file_filter(file_default),
+            file_attached: OnceLock::new(),
+            sink: Mutex::new(Sink::Pending(Vec::new())),
             dropped: Arc::new(AtomicU64::new(0)),
         }
     }
@@ -128,18 +129,18 @@ impl Tee {
             .build()
     }
 
+    fn file_filter(&self) -> &env_filter::Filter {
+        self.file_attached.get().unwrap_or(&self.file_default)
+    }
+
     fn max_level(&self) -> LevelFilter {
-        let file = self
-            .state
-            .lock()
-            .map_or(LevelFilter::Trace, |s| s.filter.filter());
-        self.terminal.filter().max(file)
+        self.terminal.filter().max(self.file_filter().filter())
     }
 
     /// Stops holding lines and drops them: no file this run.
     pub fn detach(&self) {
-        if let Ok(mut state) = self.state.lock() {
-            state.sink = Sink::Off;
+        if let Ok(mut sink) = self.sink.lock() {
+            *sink = Sink::Off;
         }
     }
 
@@ -172,9 +173,10 @@ impl Tee {
             .name("oag-log".into())
             .spawn(move || write_loop(file_handle, &rx, &dropped))?;
 
-        let mut state = self.state.lock().expect("log state");
+        let mut sink = self.sink.lock().expect("log sink");
         if let Some(spec) = filter {
-            state.filter = file_filter(spec);
+            // A run attaches once; a second attach keeps the first one's filter.
+            let _ = self.file_attached.set(file_filter(spec));
         }
         let separator = format!(
             "{} ===== oag run start (pid {}) =====\n",
@@ -182,7 +184,7 @@ impl Tee {
             std::process::id()
         );
         let _ = tx.send(Msg::Line(separator));
-        if let Sink::Pending(held) = std::mem::replace(&mut state.sink, Sink::Off) {
+        if let Sink::Pending(held) = std::mem::replace(&mut *sink, Sink::Off) {
             for line in held {
                 let _ = tx.send(Msg::Line(line));
             }
@@ -190,16 +192,16 @@ impl Tee {
         for line in header {
             let _ = tx.send(Msg::Line(entry(now, Level::Info, module_path!(), line)));
         }
-        state.sink = Sink::Active(tx);
-        drop(state);
+        *sink = Sink::Active(tx);
+        drop(sink);
         log::set_max_level(self.max_level());
         Ok(())
     }
 
     /// Waits (up to a second) for every line handed over so far to be written.
     pub fn flush_file(&self) {
-        let tx = match self.state.lock() {
-            Ok(state) => match &state.sink {
+        let tx = match self.sink.lock() {
+            Ok(sink) => match &*sink {
                 Sink::Active(tx) => tx.clone(),
                 _ => return,
             },
@@ -214,8 +216,7 @@ impl Tee {
 
 impl Log for Tee {
     fn enabled(&self, metadata: &Metadata) -> bool {
-        self.terminal.enabled(metadata)
-            || self.state.lock().is_ok_and(|s| s.filter.enabled(metadata))
+        self.terminal.enabled(metadata) || self.file_filter().enabled(metadata)
     }
 
     fn log(&self, record: &Record) {
@@ -224,10 +225,13 @@ impl Log for Tee {
         if self.terminal.matches(record) {
             self.logcat.log(record);
         }
-        let Ok(mut state) = self.state.lock() else {
+        if !self.file_filter().matches(record) {
+            return;
+        }
+        let Ok(mut sink) = self.sink.lock() else {
             return;
         };
-        if matches!(state.sink, Sink::Off) || !state.filter.matches(record) {
+        if matches!(*sink, Sink::Off) {
             return;
         }
         let line = entry(
@@ -236,7 +240,7 @@ impl Log for Tee {
             record.module_path().unwrap_or(record.target()),
             &record.args().to_string(),
         );
-        match &mut state.sink {
+        match &mut *sink {
             Sink::Pending(held) => {
                 if held.len() < PENDING_CAP {
                     held.push(line);

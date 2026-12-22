@@ -222,6 +222,11 @@ pub struct Campaign {
     /// The main menu's campaign row where the title's original names it
     /// differently (`SINGLE PLAYER` on Pure); `None` keeps `RACE CAMPAIGN`.
     pub main_row: Option<MainRow>,
+    /// Whether `Confirm` on a locked tile of `Grid Selection` plays no cue; `false` plays the
+    /// refused confirm's. HD/Fury's locked tile turns the screen's redirect off, so nothing
+    /// hears the press (`docs/ghidra/functions/ps3-hdfury-eu/race-campaign.md`, "`Grid
+    /// Selection`'s own gate").
+    pub silent_locked_grid: bool,
     /// Whether circuits carry an `<Unlock Grid="...">` this build reads, and
     /// the Track Select list is cut to the ones the profile has opened.
     pub circuit_unlocks: bool,

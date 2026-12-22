@@ -36,6 +36,7 @@ fn race_on(track: &str) -> Option<race::Race> {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
         no_driver_for_class: true,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

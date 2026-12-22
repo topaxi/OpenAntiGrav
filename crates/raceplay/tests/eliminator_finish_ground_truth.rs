@@ -23,6 +23,7 @@ fn loaded_eliminator_seeded(kill_target: Option<u32>, seed: Option<u64>) -> Opti
         mode: oag_race::Mode::Eliminator,
         eliminator_kill_target: kill_target,
         seed,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -225,6 +226,7 @@ mod rule_sets {
             mode: oag_race::Mode::Eliminator,
             eliminator_rules: rules,
             seed: Some(1),
+            no_effects: true,
             ..oag_raceplay::Options::default()
         })
         .expect("loading a Pulse Eliminator");

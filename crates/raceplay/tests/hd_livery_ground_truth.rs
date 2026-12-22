@@ -54,6 +54,7 @@ fn load() -> Option<race::Loaded> {
         // disc's own plugin definition, which is the path `--race`, a capture
         // and this test all take.
         opponent_teams: Vec::new(),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -258,6 +259,7 @@ fn slot_zero_is_the_team_the_options_asked_for() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::SingleRace,
         team: Some(chosen.clone()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -290,6 +292,7 @@ fn feisars_skin1_races_its_hull_in_livery2() {
         mode: oag_race::Mode::TimeTrial,
         team: Some("Feisar".to_string()),
         livery: Some("livery2".to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

@@ -10,6 +10,7 @@
 //! ```
 
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use oag_2048::frontend::states as w2048;
 use oag_game::boot;
@@ -36,6 +37,19 @@ fn options(source: &Path) -> boot::Options {
 
 const ORANGE: [f32; 4] = [221.0 / 255.0, 88.0 / 255.0, 11.0 / 255.0, 1.0];
 
+/// The front end as the boot leaves it, a copy of its own for each walk. The package is read and
+/// its canvas pictures baked once a process: a walk per tile boots about ninety times.
+fn booted(source: &Path) -> frontend::Frontend {
+    static BOOTED: OnceLock<frontend::Frontend> = OnceLock::new();
+    BOOTED
+        .get_or_init(|| {
+            boot::load(&options(source))
+                .expect("the whole boot")
+                .frontend
+        })
+        .clone()
+}
+
 struct Walk {
     frontend: frontend::Frontend,
     input: Input,
@@ -44,9 +58,8 @@ struct Walk {
 
 impl Walk {
     fn new(source: &Path) -> Self {
-        let loaded = boot::load(&options(source)).expect("the whole boot");
         Self {
-            frontend: loaded.frontend,
+            frontend: booted(source),
             input: Input::new(),
             notes: Vec::new(),
         }

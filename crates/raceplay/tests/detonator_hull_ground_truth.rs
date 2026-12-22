@@ -25,6 +25,7 @@ fn load(mode: oag_race::Mode, team: &str) -> Option<race::Loaded> {
             class: "VENOM".to_string(),
             team: Some(team.to_string()),
             mode,
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading an HD race"),
@@ -42,6 +43,7 @@ fn load_on(mode: oag_race::Mode, track: &str) -> Option<race::Loaded> {
             team: Some("Qirex".to_string()),
             mode,
             track: Some(track.to_string()),
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading an HD race"),

@@ -52,6 +52,7 @@ fn load(source: &Path, track: &str, mode: oag_race::Mode) -> race::Loaded {
         team: Some("Feisar".to_string()),
         mode,
         seed: Some(1),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("the race loads")
@@ -156,6 +157,7 @@ fn a_native_2048_zone_race_draws_the_stage_sky_and_track_fog() {
         mode: oag_race::Mode::Zone,
         seed: Some(1),
         zone_model: true,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("the race loads");

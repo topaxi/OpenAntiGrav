@@ -28,6 +28,7 @@ fn loaded(mode: oag_race::Mode, seed: u64) -> Option<race::Race> {
         mode,
         eliminator_kill_target: (mode == oag_race::Mode::Eliminator).then_some(5),
         seed: Some(seed),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -159,6 +160,7 @@ fn shield_run(source: &str, mode: oag_race::Mode, seed: u64, cap: u64) -> Shield
         mode,
         eliminator_kill_target: (mode == oag_race::Mode::Eliminator).then_some(5),
         seed: Some(seed),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

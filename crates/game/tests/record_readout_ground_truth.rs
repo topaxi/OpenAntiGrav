@@ -34,6 +34,7 @@ fn load(image: &std::path::Path, mode: oag_race::Mode) -> oag_raceplay::Loaded {
         mode,
         track: Some(r"Data\Environments\16_Track\track.vex".to_string()),
         seed: Some(1),
+        no_effects: true,
         ..oag_raceplay::Options::default()
     })
     .expect("loading 16_Track")

@@ -31,6 +31,7 @@ fn load(track: &str) -> Option<race::Loaded> {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::TimeTrial,
         track: Some(track.to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

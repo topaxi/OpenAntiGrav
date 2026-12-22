@@ -89,6 +89,7 @@ fn report(source: &str, track: Option<&str>) -> Option<String> {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
         track: track.map(str::to_string),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

@@ -19,6 +19,7 @@ fn started(track: &str) -> Option<race::Race> {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::TimeTrial,
         track: Some(format!(r"Data\Environments\{track}")),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -204,6 +205,7 @@ fn a_hit_in_a_covered_section_is_rejected_and_an_open_one_is_not() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::TimeTrial,
         track: Some(r"Data\Environments\14_Track\track.vex".to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -261,6 +263,7 @@ fn the_road_under_cover_is_dry_at_load_and_the_wetness_ignores_the_camera() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::TimeTrial,
         track: Some(r"Data\Environments\14_Track\track.vex".to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -368,6 +371,7 @@ fn the_ps2_pressing_loads_the_splash_art_with_its_weather() {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::TimeTrial,
         track: Some(r"Data\Environments\14_Track\track.vex".to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

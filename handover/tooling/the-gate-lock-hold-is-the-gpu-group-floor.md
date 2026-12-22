@@ -1,7 +1,7 @@
 ---
 status: measure
 titles: [all]
-updated: 2026-12-15
+updated: 2026-12-22
 summary: "gpu-vram group is the gate hold floor; launch CPU is the lever (MENU BACK folding is used up); foliage and masked pipeline sets next"
 size: M (45)
 difficulty: medium (40)
@@ -32,6 +32,12 @@ threads).
   launch's own load).
 - **The lead's slices are close to it as well**: 181 to 210 s of wall clock per
   slice against 118 to 133 s of group floor.
+
+- **2026-12-22 (`gate-walltime-12`).** The group is 3,459 s summed in a lead run (3,572
+  before, at another load). `shield_shell_scroll` 1,642 to 781 G and the log mutex the
+  pipeline threads fought over are done. Every 2048 `--screenshot` run at a late
+  `--anim-seconds` decodes the screen movie from its start: hold it with
+  `[graphics] advert_cards = "off"` where no assertion looks at a screen.
 
 ## Next Steps
 

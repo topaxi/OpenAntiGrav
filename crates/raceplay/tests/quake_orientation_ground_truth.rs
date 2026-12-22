@@ -129,6 +129,7 @@ fn quake_fx_on_and_off(label: &str, image: &str, ripples: bool) {
             source: path.display().to_string(),
             mode: oag_race::Mode::SingleRace,
             quake_fx,
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race")
@@ -282,6 +283,7 @@ fn a_lifted_road_and_a_riding_craft(
     let loaded = race::load(&race::Options {
         source: source.display().to_string(),
         mode: oag_race::Mode::SingleRace,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -413,6 +415,7 @@ fn lean_with_the_track(image: &str, expect: Frame) -> Option<race::Race> {
     let loaded = race::load(&race::Options {
         source: path.display().to_string(),
         mode: oag_race::Mode::SingleRace,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -523,6 +526,7 @@ fn the_hd_road_marks_the_surfaces_a_staticquake_program_reaches() {
         race::load(&race::Options {
             source: path.display().to_string(),
             mode: oag_race::Mode::SingleRace,
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race")

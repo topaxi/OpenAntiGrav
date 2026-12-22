@@ -37,6 +37,7 @@ fn the_grids_rivals_carry_the_sprite_flare_of_the_discs_tuning_file() {
         &oag_raceplay::Options {
             source: source.display().to_string(),
             seed: Some(1),
+            no_effects: true,
             ..oag_raceplay::Options::default()
         },
         "2048 - Event 2",
@@ -169,6 +170,7 @@ fn the_hd_derived_grid_glows_from_the_first_frame() {
         team: Some("Feisar".to_owned()),
         mode: oag_race::Mode::SingleRace,
         seed: Some(1),
+        no_effects: true,
         ..oag_raceplay::Options::default()
     })
     .expect("the race loads");

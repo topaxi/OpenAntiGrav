@@ -54,6 +54,7 @@ fn race_build_polls_never_wait_on_the_build() {
     };
     let loaded = race::load(&race::Options {
         source: image.display().to_string(),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

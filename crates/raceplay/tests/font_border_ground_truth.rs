@@ -174,6 +174,7 @@ fn a_race_load_hands_the_hud_its_authored_borders() {
         let loaded = oag_raceplay::load(&oag_raceplay::Options {
             source: path.display().to_string(),
             seed: Some(1),
+            no_effects: true,
             ..oag_raceplay::Options::default()
         })
         .unwrap_or_else(|e| panic!("{rel}: loading a race: {e:#}"));

@@ -106,6 +106,7 @@ fn race_on_track(image: &str, track: Option<&str>) -> Option<Race> {
         class: "VENOM".to_string(),
         mode: Mode::TimeTrial,
         track: track.map(str::to_string),
+        no_effects: true,
         ..crate::Options::default()
     })
     .expect("loading the race");

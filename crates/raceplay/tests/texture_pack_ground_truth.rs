@@ -83,6 +83,7 @@ fn load_flying(
             find_texture_packs: finder,
             team: skin.map(|_| "Assegai".to_string()),
             skin: skin.map(str::to_string),
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race"),

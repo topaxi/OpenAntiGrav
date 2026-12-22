@@ -30,6 +30,7 @@ fn sky_tint(track: &str, mode: oag_race::Mode) -> Option<[f32; 3]> {
         class: "VENOM".to_string(),
         mode,
         track: Some(track.to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");
@@ -102,6 +103,7 @@ fn the_sky_writes_its_fourth_byte_as_the_glow_mask() {
             class: "VENOM".to_string(),
             mode,
             track: Some(track.to_string()),
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading the race");

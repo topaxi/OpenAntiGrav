@@ -101,6 +101,7 @@ fn the_indicator_is_in_the_draw_list_with_the_assist_on_and_absent_off() {
             source: source.display().to_string(),
             mode,
             seed: Some(1),
+            no_effects: true,
             ..oag_raceplay::Options::default()
         })
         .expect("an Omega race loads")

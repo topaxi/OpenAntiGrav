@@ -149,6 +149,7 @@ fn an_hd_detonator_race_plays_the_discs_effects_for_each_event() {
         class: "VENOM".to_string(),
         mode: Mode::Detonator,
         track: Some(TALONS.to_string()),
+        no_effects: true,
         ..crate::Options::default()
     })
     .expect("loading an HD Detonator race");
@@ -589,6 +590,7 @@ fn an_hd_emp_wave_carries_the_discs_effect_on_its_front_until_it_ends() {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
         mode: Mode::Detonator,
+        no_effects: true,
         ..crate::Options::default()
     })
     .expect("loading an HD Detonator race");
@@ -694,6 +696,7 @@ fn check_the_title_draws_the_emp_wave(source: String, track: Option<&str>) {
         class: "VENOM".to_string(),
         mode: oag_race::Mode::Detonator,
         track: track.map(str::to_string),
+        no_effects: true,
         ..crate::Options::default()
     })
     .expect("loading a Detonator race");
@@ -752,6 +755,7 @@ fn check_the_title_plays_the_wall_spark(
         class: "VENOM".to_string(),
         mode: Mode::Detonator,
         track: track.map(str::to_string),
+        no_effects: true,
         ..crate::Options::default()
     })
     .expect("loading a Detonator race");
@@ -871,6 +875,7 @@ fn pulse_race_and_hud() -> Option<(Race, oag_hud::Assets)> {
         source: image.display().to_string(),
         class: "VENOM".to_string(),
         mode: Mode::Detonator,
+        no_effects: true,
         ..crate::Options::default()
     })
     .expect("loading a Pulse Detonator race");
@@ -1030,6 +1035,7 @@ fn a_pulse_detonator_run_ends_as_a_pulse_zone_run_does() {
             source: image.display().to_string(),
             class: "VENOM".to_string(),
             mode,
+            no_effects: true,
             ..crate::Options::default()
         })
         .expect("loading a Pulse race");

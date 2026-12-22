@@ -26,6 +26,7 @@ fn load(image: &str, class: &str, track: &str, water: Water) -> Option<oag_racep
             track: Some(track.to_string()),
             seed: Some(1),
             water,
+            no_effects: true,
             ..oag_raceplay::Options::default()
         })
         .expect("loading a circuit"),
@@ -541,6 +542,7 @@ fn the_waves_of_every_listed_surface_flow_as_its_authored_offset_does() {
                     track: Some(track.clone()),
                     seed: Some(1),
                     water: Water::Enhanced,
+                    no_effects: true,
                     ..oag_raceplay::Options::default()
                 })
                 .ok()

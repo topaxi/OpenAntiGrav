@@ -40,6 +40,7 @@ fn started(source: String) -> oag_raceplay::Race {
         source,
         mode: oag_race::Mode::SingleRace,
         seed: Some(1),
+        no_effects: true,
         ..oag_raceplay::Options::default()
     })
     .expect("loading the race");

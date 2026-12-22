@@ -41,6 +41,7 @@ fn started(circuit: &str) -> Option<(race::Race, Vec<String>)> {
         class: "VECTOR".to_string(),
         mode: oag_race::Mode::TimeTrial,
         track: Some(format!(r"Data\{circuit}\track.vex")),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading the race");

@@ -22,6 +22,7 @@ fn talons() -> Option<race::Race> {
         track: Some(r"Data\Environments\16_Track\track.vex".to_string()),
         class: "VENOM".to_string(),
         mode: oag_race::Mode::TimeTrial,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading Talon's Junction");
@@ -98,6 +99,7 @@ fn a_full_ai_race_throws_few_floor_sparks() {
             difficulty: oag_ai::Difficulty::Ace,
             track: Some(format!(r"Data\Environments\{track}\track.vex")),
             seed: Some(1),
+            no_effects: true,
             ..race::Options::default()
         })
         .expect("loading");
@@ -139,6 +141,7 @@ fn where_the_ai_makes_floor_records() {
         difficulty: oag_ai::Difficulty::Ace,
         track: Some(format!(r"Data\Environments\{track}\track.vex")),
         seed: Some(1),
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading");
@@ -191,6 +194,7 @@ fn the_ramp_on_de_konstruct_throws_the_no_damage_spark() {
         track: Some(r"Data\Environments\05_Track\track.vex".to_string()),
         class: "VENOM".to_string(),
         mode: oag_race::Mode::TimeTrial,
+        no_effects: true,
         ..race::Options::default()
     })
     .expect("loading De Konstruct");

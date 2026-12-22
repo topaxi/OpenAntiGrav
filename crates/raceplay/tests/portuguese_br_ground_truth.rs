@@ -311,6 +311,7 @@ fn a_pulse_race_hud_captions_come_out_in_portuguese() {
         oag_raceplay::load(&oag_raceplay::Options {
             source: path.display().to_string(),
             language: Some(language.to_string()),
+            no_effects: true,
             ..oag_raceplay::Options::default()
         })
         .expect("loading the race")

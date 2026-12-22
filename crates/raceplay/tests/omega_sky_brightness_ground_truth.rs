@@ -43,6 +43,7 @@ fn dome_gain_is_the_authored_brightness(
     let loaded = race::load(&race::Options {
         source: source.clone(),
         track: Some(track.to_string()),
+        no_effects: true,
         ..race::Options::default()
     })
     .unwrap_or_else(|e| panic!("{track}: {e:#}"));
