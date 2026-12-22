@@ -60,6 +60,7 @@ mod rebalance_ground_truth;
 mod recommit_board;
 mod reflection_resolution_ground_truth;
 mod replay_ground_truth;
+mod replay_picks_ground_truth;
 mod replay_timeline_ground_truth;
 mod repulser_fork_ground_truth;
 mod repulser_guard_band_ground_truth;

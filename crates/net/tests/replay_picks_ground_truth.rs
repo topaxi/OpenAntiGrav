@@ -66,37 +66,24 @@ fn a_joiners_replay_wears_every_seats_pick_and_follows_the_joiner() {
             (client, race, pilot)
         })
         .collect();
-    drive(&mut host, &mut clients, 600, &Pace::Virtual(Default::default(), std::time::Duration::from_micros(16_667)));
+    drive(
+        &mut host,
+        &mut clients,
+        600,
+        &Pace::Virtual(Default::default(), std::time::Duration::from_micros(16_667)),
+    );
     let joiner = &clients[1].1;
     let replay = joiner.recorded().expect("records");
-    let lived = paint(&oag_raceplay::load(&oag_net::race::options(&params, &source).unwrap()).unwrap());
+    let own = oag_net::race::options(&params, &source).expect("options");
+    let lived = paint(&oag_raceplay::load(&own).expect("loads"));
     let recorded = oag_raceplay::replay::load_recorded(&replay.header, &source).expect("loads");
-    println!("header seat {} setup {:?}", replay.header.seat, replay.header.setup);
-    println!("live paint {lived:x?}\nreplay paint {:x?}", paint(&recorded));
-    let rebuilt = oag_raceplay::replay::rebuild(&replay.header, &source).expect("rebuilds");
-    println!(
-        "live teams {:?} seat {}\nreplay teams {:?} seat {}",
-        joiner.core.slot_teams(),
-        joiner.core.player_slot(),
-        rebuilt.core.slot_teams(),
-        rebuilt.core.player_slot()
-    );
-    println!(
-        "initial hash {:x} rebuilt {:x}",
-        replay.initial_hash,
-        rebuilt.core.sim.state_hash()
-    );
-    let mut again = rebuilt;
+    assert_eq!(paint(&recorded), lived, "a seat does not wear its pick");
+    let mut again = oag_raceplay::replay::rebuild(&replay.header, &source).expect("rebuilds");
+    assert_eq!(again.core.slot_teams(), joiner.core.slot_teams());
+    assert_eq!(again.core.player_slot(), 1, "the replay follows the joiner");
     let found = oag_replay::Verifier::run(&replay, again.core.sim.state_hash(), |_, inputs| {
         again.tick_sim_only(inputs);
         again.core.sim.state_hash()
     });
-    println!("verify {found:?} of {}", replay.ticks());
-    assert_eq!(paint(&recorded), lived, "a seat does not wear its pick");
-    assert_eq!(rebuilt_teams(&again), joiner.core.slot_teams());
-    assert_eq!(again.core.player_slot(), 1, "the replay follows the joiner");
-}
-
-fn rebuilt_teams(race: &oag_raceplay::Race) -> &[String] {
-    race.core.slot_teams()
+    assert_eq!(found, Ok(replay.ticks()), "the race does not reproduce");
 }

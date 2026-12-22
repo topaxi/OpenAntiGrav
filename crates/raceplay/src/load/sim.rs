@@ -400,7 +400,11 @@ fn read_sim(options: &Options, mods_differ: &mut Option<String>) -> Result<SimLo
     // **The team this source spells that way**, resolved here for the same
     // reason the circuit above is: this is the first point the title is known.
     // See `roster::resolve_team`.
-    let team = roster::resolve_team(options.team.as_deref(), craft_title, &mut report);
+    let mut team = roster::resolve_team(options.team.as_deref(), craft_title, &mut report);
+    if options.recorded_mods.is_some() {
+        let craft = craft_of(&mut craft, &mut archives);
+        team = roster::recorded_team(team, craft, craft_title, &mut report);
+    }
 
     // The player's own alternate hull file, resolved where `team` is: `variant::resolve`.
     let hull_variant = variant::resolve(options.hull_variant.as_deref(), craft_title, &mut report);
