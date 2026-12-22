@@ -1197,7 +1197,7 @@ The other permutations of a file (`vita-usse.py`, `fc16_phong_AlphaSpec_Normal_E
   squared.
 
 **Wired:** `oag_mesh::mesh::rcs::psp2::nova_phong`, glow-table program 40. The normal map is the third binding, the
-specular or emissive picture the fourth, `T` and `p` the entry's. The colour is the sampler the program names:
+specular or emissive picture the fourth, `T` the entry's and `p` the vertex's specular lane. The colour is the sampler the program names:
 `track_coloured_specular_alpha4glow` lists its normal map first, which ours drew as the wall's colour.
 
 Measured on the pairs, ours re-rendered with each pair's recorded flags on a copy of the pair set (mean grey; boxes of the
@@ -1237,7 +1237,7 @@ No Zone permutation of the first three declares the picture or the tint, so a Zo
 permutations sample its picture and were not read, and ours adds nothing there.
 
 **The tint rides the vertex.** A base circuit authors up to 166 distinct tints (Bridge 163, Square 145, Arena 166 over the two
-tinted files) and the glow table holds 127 rows, so a row per tint pushed Square's seas and Cathedral's scanlines out of it. `rg` rides `texcoord2`
+tinted files) and the glow table holds 127 rows, the weapon pads taking one each (97 on Mall), so a row per tint pushed Square's seas and Cathedral's scanlines out of it. `rg` rides `texcoord2`
 and `b` the specular lane, which these programs do not read; each file is one row.
 
 **Wired:** `oag_mesh::mesh::rcs::psp2::emissive_add` (`AddKind::VertexTinted`, `PictureAlpha`, `OwnPicture`, `PictureByAlpha`). On

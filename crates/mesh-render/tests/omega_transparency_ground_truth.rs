@@ -187,6 +187,10 @@ fn every_circuit_binds(
             psp2::circuit_pads::HidePads::None,
         )
         .expect("builds");
+        assert_eq!(
+            report.pad_bars_unheld, 0,
+            "{path}: the glow table has a row for every weapon pad"
+        );
         seas.push((path.clone(), report.sea.clone()));
         blends.push((path.clone(), Blend::of(&blob, &model, &report)));
         lit_laws.push((path.clone(), LitLaws::of(&blob, &model)));

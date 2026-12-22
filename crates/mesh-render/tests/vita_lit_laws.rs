@@ -72,11 +72,11 @@ const ADDS: [(&str, &str, &str, &str, Program, f32); 4] = [
 ];
 
 /// One draw's row and pictures: the colour, third and fourth bindings' labels, then the row's
-/// program, second lane, tint and offset as bits.
+/// program, second lane and tint and its exponent as bits.
 type Reading = (String, String, String, [u32; 6]);
 
-fn bits(program: f32, lane: f32, tint: [f32; 3], offset: f32) -> [u32; 6] {
-    [program, lane, tint[0], tint[1], tint[2], offset].map(f32::to_bits)
+fn bits(program: f32, lane: f32, tint: [f32; 3], power: f32) -> [u32; 6] {
+    [program, lane, tint[0], tint[1], tint[2], power].map(f32::to_bits)
 }
 
 /// The file's stem and what a material of one of the families should draw as.
@@ -165,11 +165,16 @@ impl LitLaws {
             } else {
                 row.tint
             };
+            let power = if row.program[0] == Program::VitaPhongSpecPow.lane() {
+                first.specular_exponent
+            } else {
+                row.offset
+            };
             drawn.push((
                 label(&model.textures, at),
                 label(&model.pad_masks, at),
                 label(&model.wave_maps, at),
-                bits(row.program[0], row.program[1], tint, row.offset),
+                bits(row.program[0], row.program[1], tint, power),
             ));
         }
         wanted.sort();

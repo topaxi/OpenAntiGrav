@@ -11,7 +11,8 @@
 //! What a file chooses is the exponent `p` (a uniform, or the program's literal), the specular
 //! tint `T` (a uniform, or one), the gloss `G` (the picture's alpha, or a specular picture's
 //! square) and the emissive `E` (none, a picture's square, or `D^2 D.a`). The picture a file adds
-//! to the diffuse and the normal map rides the fourth binding.
+//! to the diffuse and the normal map rides the fourth binding, and the exponent the vertex's
+//! specular lane: the glow table has no row to spare on a circuit with a hundred weapon pads.
 
 use std::sync::Arc;
 
@@ -133,8 +134,8 @@ pub(super) fn colour(material: &Material) -> Option<&str> {
     material.sampler(name_hash(family(material)?.colour))
 }
 
-/// The glow-table row a material of the law draws with, and the sampler its fourth picture is.
-fn reading(material: &Material) -> Option<(Surface, Option<&str>)> {
+/// The exponent and glow-table row a material of the law draws with, and its fourth picture.
+fn reading(material: &Material) -> Option<(f32, Surface, Option<&str>)> {
     let family = family(material)?;
     let param = |name: Option<&str>| material.param(name_hash(name?));
     let exponent = param(family.exponent)
@@ -148,17 +149,17 @@ fn reading(material: &Material) -> Option<(Surface, Option<&str>)> {
         .fourth
         .and_then(|(sampler, role)| Some((material.sampler(name_hash(sampler))?, role)));
     let surface = Surface::VitaPhongSpecPow {
-        exponent,
         tint,
         picture: fourth.map_or(PhongPicture::None, |(_, role)| role),
     };
-    Some((surface, fourth.map(|(path, _)| path)))
+    Some((exponent, surface, fourth.map(|(path, _)| path)))
 }
 
 /// Per material, the glow-table bits and the fourth picture.
 #[derive(Default)]
 pub(super) struct Plan {
     slots: Vec<u32>,
+    exponents: Vec<Option<f32>>,
     fourths: Vec<Option<Arc<ModelTexture>>>,
 }
 
@@ -169,6 +170,13 @@ impl Plan {
             .and_then(|m| self.slots.get(m))
             .copied()
             .unwrap_or(0)
+    }
+
+    /// The `specular_exponent` lane of `material`'s vertices; `lane` for one not of the law.
+    pub(super) fn exponent(&self, material: Option<usize>, lane: f32) -> f32 {
+        material
+            .and_then(|m| *self.exponents.get(m)?)
+            .unwrap_or(lane)
     }
 
     pub(super) fn fourth(&self, material: Option<usize>) -> Option<&Arc<ModelTexture>> {
@@ -199,7 +207,8 @@ pub(super) fn plan(
     for (index, material) in decoded.materials.iter().enumerate() {
         out.slots.push(0);
         out.fourths.push(None);
-        let Some((mut surface, path)) = reading(material) else {
+        out.exponents.push(None);
+        let Some((exponent, mut surface, path)) = reading(material) else {
             continue;
         };
         let fourth = path.and_then(|path| {
@@ -218,6 +227,7 @@ pub(super) fn plan(
         };
         out.slots[index] = slot << crate::mesh::slots::MATERIAL_SHIFT;
         out.fourths[index] = fourth;
+        out.exponents[index] = Some(exponent);
         let outcome = if missing {
             Outcome::NotDrawn
         } else {
@@ -265,12 +275,12 @@ mod tests {
             ],
         );
         assert_eq!(normal_sampler(&road), Some(name_hash("NormalTexture")));
-        let (surface, fourth) = reading(&road).unwrap();
+        let (exponent, surface, fourth) = reading(&road).unwrap();
         assert_eq!(fourth, None);
+        assert_eq!(exponent, 70.0);
         assert_eq!(
             surface,
             Surface::VitaPhongSpecPow {
-                exponent: 70.0,
                 tint: [1.0, 0.5, 0.25],
                 picture: PhongPicture::None,
             }
@@ -299,12 +309,12 @@ mod tests {
             &["Diffuse", "Normal", "Specular"],
             &[],
         );
-        let (surface, fourth) = reading(&wall).unwrap();
+        let (exponent, surface, fourth) = reading(&wall).unwrap();
         assert_eq!(fourth, Some("Specular.gxt"));
+        assert_eq!(exponent, 32.0);
         assert_eq!(
             surface,
             Surface::VitaPhongSpecPow {
-                exponent: 32.0,
                 tint: [1.0; 3],
                 picture: PhongPicture::Specular,
             }

@@ -274,10 +274,10 @@ pub enum Surface {
         constant: f32,
         speed: f32,
     },
-    /// 2048's lightmapped Phong law (`mesh::rcs::psp2::nova_phong`): the specular lobe's power and
-    /// tint, and what the fourth binding's picture is to it.
+    /// 2048's lightmapped Phong law (`mesh::rcs::psp2::nova_phong`): the specular lobe's tint and what
+    /// the fourth binding's picture is to it. The lobe's power rides the vertex
+    /// (`GpuVertex::specular_exponent`).
     VitaPhongSpecPow {
-        exponent: f32,
         tint: [f32; 3],
         picture: PhongPicture,
     },

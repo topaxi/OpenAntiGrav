@@ -2028,7 +2028,7 @@ fn lit_colour(raw: VertexOutput, sun: ptr<function, SunTerms>) -> vec4<f32> {
                 gloss = decode(material_sample(MATERIAL_WAVE_MAP, in.texcoord).rgb);
             }
             specular = scene.light.sun_specular.rgb * row_tint.rgb * gloss
-                * (mask * pow(rdl, row_tint.w) * rig_on);
+                * (mask * pow(rdl, in.specular_exponent) * rig_on);
         }
 
         // The authored path shades in linear light, as the RSX does: the samples

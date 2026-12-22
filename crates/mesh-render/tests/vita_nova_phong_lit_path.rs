@@ -47,6 +47,7 @@ fn lit(surface: Surface, picture: [u8; 4], fourth: [u8; 4]) -> Model {
     let mut lit = model([1.0; 3]);
     for v in &mut lit.vertices {
         v.slots &= !(slots::NO_AMBIENT | slots::NO_SUN);
+        v.specular_exponent = 1.0;
     }
     lit.materials = vec![Material::of(surface)];
     lit.textures = vec![texture("picture", picture)];
@@ -55,11 +56,7 @@ fn lit(surface: Surface, picture: [u8; 4], fourth: [u8; 4]) -> Model {
 }
 
 fn phong(tint: [f32; 3], picture: PhongPicture) -> Surface {
-    Surface::VitaPhongSpecPow {
-        exponent: 1.0,
-        tint,
-        picture,
-    }
+    Surface::VitaPhongSpecPow { tint, picture }
 }
 
 #[test]
@@ -73,6 +70,20 @@ fn the_specular_takes_the_tint_and_the_gloss_the_row_names() {
     let tinted = at(phong([1.0, 0.0, 1.0], PhongPicture::None), BLACK, RED);
     assert_eq!(tinted[0], plain[0]);
     assert!(tinted[1] < 8, "the tint cuts green: {tinted:?}");
+    // At 60 degrees the lobe is half, and an eighth cubed.
+    let lobe = |exponent| {
+        let mut wall = lit(phong([1.0; 3], PhongPicture::None), BLACK, RED);
+        for v in &mut wall.vertices {
+            v.specular_exponent = exponent;
+        }
+        let mut scene = scene(0.3);
+        scene.light.direction = [0.75_f32.sqrt(), 0.0, 0.5];
+        draw(&wall, scene)[0]
+    };
+    assert!(
+        lobe(3.0) + 40 < lobe(1.0),
+        "the vertex's exponent narrows the lobe"
+    );
     let mapped = at(phong([1.0; 3], PhongPicture::Specular), BLACK, RED);
     assert_eq!(mapped[0], plain[0], "the map replaces the alpha");
     assert!(mapped[1] < 8 && mapped[2] < 8, "{mapped:?}");

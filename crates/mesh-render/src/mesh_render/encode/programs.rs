@@ -232,7 +232,7 @@ pub(super) const PROGRAM_CAP_SCROLL: f32 = 39.0;
 /// `Emissive::program`'s mode for 2048's lightmapped Phong law (`mesh::rcs::psp2::nova_phong`):
 /// scales `liveLighting0diffuse` by `1 - s.w` (`ShadowLight diffuse nova scale`),
 /// adds `s.w * max(0, R.L) * lightmap` to the prelit sum, and adds the
-/// `liveLighting0specular * tint * gloss * mask * max(0, R.L)^offset` lobe, and the interpolated
+/// `liveLighting0specular * tint * gloss * mask * max(0, R.L)^p` lobe, `p` the vertex's `specular_exponent`, and the interpolated
 /// vertex light joins the light sum before the albedo. The second lane says what the fourth
 /// binding is (`PhongPicture`).
 pub(super) const PROGRAM_VITA_PHONG_SPEC_POW: f32 = 40.0;

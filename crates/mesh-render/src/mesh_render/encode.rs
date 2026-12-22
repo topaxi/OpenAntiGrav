@@ -639,13 +639,9 @@ fn surface_row(surface: &Surface) -> Emissive {
             constant,
             [PROGRAM_WEAPON_GLOW, weapon_glow_number(glow)],
         ),
-        Surface::VitaPhongSpecPow {
-            exponent,
+        Surface::VitaPhongSpecPow { tint, picture } => program(
             tint,
-            picture,
-        } => program(
-            tint,
-            exponent,
+            0.0,
             0.0,
             [
                 PROGRAM_VITA_PHONG_SPEC_POW,
