@@ -121,12 +121,6 @@ impl Plan {
         })
     }
 
-    /// Whether `material`'s moving picture is tinted by `VertexColour1`: the two-pair signs,
-    /// whose programs light their base by `constantAmbientColour` alone.
-    pub fn takes_no_sun(&self, material: Option<usize>) -> bool {
-        self.of(material).is_some_and(|a| a.vertex_tint)
-    }
-
     /// Whether any material rides the third binding.
     pub fn any(&self) -> bool {
         self.adds.iter().flatten().any(|a| a.texture.is_some())

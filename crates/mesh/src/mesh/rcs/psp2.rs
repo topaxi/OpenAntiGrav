@@ -719,9 +719,6 @@ fn build_scanned(
         if nova_vertex {
             lighting.ambient = false;
         }
-        if emissive_add.takes_no_sun(submesh.material) {
-            lighting.sun = false;
-        }
         report.nova_vertex_submeshes += usize::from(nova_vertex && !place.hidden);
         // `VertexColour1` on either platform: the PS4 loader carries it as the submesh's colours.
         let vertex_colour1 = if ps4 {

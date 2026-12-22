@@ -533,8 +533,9 @@ the screen cell's), in `glow::vertex_clock` for `cf_chenghou_sign`, with no new 
 the two-pair signs carry `VertexColour1` in the colour lane, where it interpolates as the
 program's varying does (Sebenco's signs author three colours that differ inside a triangle). On a `NOVAColor`
 vertex (Chenghou's one such submesh, whose `VertexColour1` is one colour) the colour lane is that
-light and the tint rides the flat specular lane. The signs' programs light their base picture by
-`constantAmbientColour` alone, so those draws take no sun. Modesto's sign sweeps a picture that
+light and the tint rides the flat specular lane. `light` is each
+permutation's own (ambient, `liveLighting0*`, lightmap or `NOVAColor`); the signs take the
+ordinary lit path's. Modesto's sign sweeps a picture that
 runs from dark brown to pale yellow along `v`, so it is dim at some times of its cycle.
 **Not wired:** `cf_chenghou_sign`'s unlit `VertexColour1` combine; only its clock is.
 
@@ -552,13 +553,14 @@ The fragment output is `light * Diffuse^2 + Emissive.a`, alpha `Alpha_decal.a`. 
 rides the vertex clock; the other two are shader mode 48 (`psp2::fragment_clock`), on the existing
 lanes. `Uv1_Uv3` is `0x6de8d5b2`, `Uv4` is `0x3218e073`.
 
-**What moves on screen.** Pairs at `--anim-seconds` 10.0 and 10.7 with the material isolated
+**What moves on screen.** Frame pairs with the material isolated
 (`OAG_ONLY_MATERIAL=/<stem>.rcsmaterial`), against the build without the clocks, on which every
-pair below is identical: the laser-rail rings on Sebenco Climb and Sol 2 light and fade, Chenghou's
+pair is identical: the laser-rail rings on Sebenco Climb and Sol 2 light and fade, Chenghou's
 landing lamp pulses, Metropia's blimp lamps change colour, Vineta K's `HOTEL` letters pulse,
-Ubermall's banner and waterfall slide, Amphiseum's pad slots and the Modesto and Sebenco signs
-shift, and Chenghou's `build` sign lights letter by letter. An isolated sign clips to white; frame it in the full scene to judge
-its colour. No frame of the original was compared.
+Ubermall's banner and waterfall slide, Amphiseum's pad slots shift, and Chenghou's `build` sign
+lights letter by letter. In the full scene Modesto's sign sweeps and Sebenco's turns yellow as its
+stripe passes (`--anim-seconds` 14.35 against 12.5). An isolated sign clips to white, so judge a
+sign's colour in the full scene. No frame of the original was compared.
 
 **Omega: checked, applies, not wired.** Its HD circuits ship all of these stems with the same
 sampler names (shader census of the Omega circuit models); all but `nr_twinblend` (claimed by
