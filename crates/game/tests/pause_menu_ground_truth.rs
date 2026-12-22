@@ -587,7 +587,7 @@ mod hd_screens {
         }
         rows.extend(options);
         match mode {
-            "speed_lap" => rows.push(("END SESSION", "quit_race")),
+            "speed_lap" => rows.push(("END SESSION", "end_session")),
             _ => rows.extend([restart, quit]),
         }
         pairs(&rows)
@@ -608,7 +608,7 @@ mod hd_screens {
     /// The Speed Lap screen has no RESTART and no QUIT: END SESSION is its only way out.
     #[test]
     #[ignore = "needs a disc image in data/images/"]
-    fn a_speed_lap_pauses_into_its_screen_and_end_session_leaves_the_race() {
+    fn a_speed_lap_pauses_into_its_screen_and_end_session_ends_the_run() {
         if hd().is_none() {
             return;
         }
@@ -616,12 +616,12 @@ mod hd_screens {
             "speed-lap",
             &format!(
                 "{} {OPEN} select pause_options; press circle; expect page=pause; \
-                 select pause_quit; press cross; until stage=menu; expect page=main",
+                 select pause_quit; press cross; until endrace=other within 3000; \
+                 expect stage=race endrace_headline=speedlap",
                 to_the_race("speed_lap")
             ),
         );
         assert_eq!(rows(&run), hd_rows("speed_lap"));
-        assert_eq!(run.states.last().expect("a state")["screen"]["id"], "main");
     }
 
     #[test]
@@ -781,6 +781,11 @@ mod omega_screens {
         super::hd_screens::hd_rows(mode)
             .into_iter()
             .filter(|(label, _)| label != "VIEW INVITES")
+            // Its END SESSION still leaves the race: this build's Omega has no end pages.
+            .map(|(label, action)| match action.as_str() {
+                "end_session" => (label, "quit_race".to_string()),
+                _ => (label, action),
+            })
             .collect()
     }
 

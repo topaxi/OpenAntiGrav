@@ -361,6 +361,9 @@ pub struct FieldResults {
     /// A Detonator run: its six rows and score line replace the field grid
     /// ([`hd::hd_results_draw_list`]). `rows` still carries the field, for the board's retake.
     pub detonator: Option<DetonatorResults>,
+    /// A Speed Lap run's laps: HD's lap table replaces the field grid. `Some` and empty before
+    /// any lap.
+    pub speed_lap: Option<Vec<LapSplit>>,
 }
 
 impl FieldResults {

@@ -2,7 +2,9 @@
 
 use oag_title::{
     Origin,
-    PauseAction::{Audio, Ghost, Inert, Options, Photo, PilotAssist, Quit, Restart, Resume},
+    PauseAction::{
+        Audio, EndSession, Ghost, Inert, Options, Photo, PilotAssist, Quit, Restart, Resume,
+    },
     PauseLayout, PauseMenu, PauseScreen,
     pause_menu::row,
 };
@@ -20,9 +22,9 @@ use oag_title::{
 /// `FE_PILOT_ASSIST` and `FE_GHOST` are the on/off lists of the settings the CONTROLS and DISPLAY
 /// pages also edit; `ONL_VIEW_INV` is PSN's invites, drawn greyed and skipped by the cursor, as the
 /// original does offline. `IG_PAUSE_ENDSES` is the Speed Lap screen's only way out (it has no
-/// RESTART and no QUIT) and leaves the race the way QUIT RACE does. The screens' geometry, the
-/// rules and the footer are read off the same file when the page is drawn
-/// ([`oag_title::PauseLayout`]).
+/// RESTART and no QUIT) and ends the run into the end pages
+/// (`docs/ghidra/functions/ps3-hdfury-eu/speed-lap-end.md`). The screens' geometry, the rules and
+/// the footer are read off the same file when the page is drawn ([`oag_title::PauseLayout`]).
 pub const PAUSE_MENU: &PauseMenu = &PauseMenu {
     heading: "IG_PAUSE_GPAUSED",
     screens: &[
@@ -63,7 +65,7 @@ pub const PAUSE_MENU: &PauseMenu = &PauseMenu {
                 row("FE_AUDIO_OPT", Some(Audio)),
                 row("MSC_PHOTO_PHOTOMODE", Some(Photo)),
                 row("ONL_VIEW_INV", Some(Inert)),
-                row("IG_PAUSE_ENDSES", Some(Quit)),
+                row("IG_PAUSE_ENDSES", Some(EndSession)),
             ],
         },
         PauseScreen {
@@ -145,11 +147,12 @@ mod tests {
     /// SESSION, so a table that dropped it would trap the player in the pause.
     #[test]
     fn every_screen_can_be_left() {
-        use oag_title::PauseAction::{Quit, Resume};
+        use oag_title::PauseAction::{EndSession, Quit, Resume};
         for screen in PAUSE_MENU.screens {
             let builds: Vec<_> = screen.rows.iter().filter_map(|row| row.builds).collect();
             assert!(builds.contains(&Resume), "{}", screen.name);
-            assert!(builds.contains(&Quit), "{}", screen.name);
+            let leaves = builds.contains(&Quit) || builds.contains(&EndSession);
+            assert!(leaves, "{}", screen.name);
         }
     }
 }

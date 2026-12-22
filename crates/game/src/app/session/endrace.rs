@@ -23,6 +23,24 @@ pub(crate) mod prefetch;
 mod pure;
 mod touch;
 
+/// HD's Speed Lap table rows: each completed lap the run kept.
+fn speed_lap_rows(stats: oag_raceplay::RunStats) -> Vec<oag_ui_screens::endrace::LapSplit> {
+    stats
+        .table_lap_ticks
+        .iter()
+        .zip(stats.table_lap_boosts)
+        .enumerate()
+        .filter(|(_, (ticks, _))| **ticks > 0)
+        .map(
+            |(index, (&ticks, boosts))| oag_ui_screens::endrace::LapSplit {
+                lap: index as u32 + 1,
+                ticks,
+                boosts: Some(boosts),
+            },
+        )
+        .collect()
+}
+
 impl Session {
     /// Attempts to build the EndRace flow for the race that just finished in
     /// `Stage::Race`. A no-op once `stage.endrace` is already built, and on
@@ -420,6 +438,8 @@ impl Session {
                 });
             ResultsModel::Hd(oag_ui_screens::endrace::FieldResults {
                 detonator,
+                speed_lap: (mode == oag_race::Mode::SpeedLap && !split)
+                    .then(|| speed_lap_rows(stage.race.core.run_stats())),
                 headline: if split {
                     oag_ui_screens::endrace::Headline::Several
                 } else if let Some(place) = scored_place {
