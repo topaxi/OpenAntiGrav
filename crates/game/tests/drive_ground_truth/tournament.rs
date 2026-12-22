@@ -5,7 +5,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use super::{drive_in, drive_with, pulse, text};
+use super::{Run, drive_in, drive_with, pulse, text};
 
 const MOD: &str = r#"
 toml-schema = { location = "https://openantigrav.pages.dev/mods/schemas/v1/mod.tosd", version = "1.0.0" }
@@ -162,6 +162,47 @@ const WATCH: &str = "press down; ticks 10; press down; ticks 10; press down; \
 const CONTINUE: &str = "ticks 300; escape; \
      until endrace_option=OAG_ENDRACE_CONTINUE_REPLAY within 600; ticks 10; press cross; \
      until replay=playing within 4000; ticks 20; escape";
+
+/// A replay opened from its file and jumped to its end, on the bar's right end.
+const WATCH_TO_THE_END: &str = "until replay=playing within 4000; ticks 30; mouse 1098 150; click; \
+     until replay=ended within 8000; ticks 60";
+
+/// Watching a recorded leg to its end shows its results page with no option to take and banks
+/// nothing: the records file is the bytes it was (`docs/ui/replays.md`, "The end of a replay").
+fn check_watching_banks_nothing(run: Run, image: &Path, mods: &Path) {
+    let records = run.profile.join("config/oag/records.toml");
+    let before = std::fs::read_to_string(&records).expect("the legs saved their records");
+    let recorded = std::fs::read_dir(run.profile.join("data/oag/replays/auto"))
+        .expect("the legs were recorded")
+        .map(|entry| entry.expect("an entry").path())
+        .max()
+        .expect("a recording");
+    let watched = drive_in(
+        run.profile,
+        "state-watched.jsonl",
+        image,
+        WATCH_TO_THE_END,
+        None,
+        &[("OAG_MODS", mods.to_str().expect("a path"))],
+        &["--replay-png", recorded.to_str().expect("a path")],
+        &["--no-audio", "--no-effects", "--no-intro"],
+        false,
+    );
+    assert!(
+        watched.output.status.success(),
+        "{}",
+        watched.why_not_success()
+    );
+    let last = watched.states.last().expect("states");
+    assert_eq!(text(last, &["endrace"]), Some("other"), "{last}");
+    assert!(last["endrace_options"].is_null(), "{last}");
+    assert!(
+        text(last, &["endrace_headline"]).is_some_and(|line| line.starts_with("position")),
+        "{last}"
+    );
+    let after = std::fs::read_to_string(&records).expect("still there");
+    assert_eq!(after, before, "watching saved a record");
+}
 
 /// The pick of the example mod `oag.grid-order` the profile holds, with the mod turned on.
 const GRID_ORDER_ON: &str = "[mods]\nenabled = [\"oag.grid-order\"]\n\
@@ -411,6 +452,7 @@ fn a_tournament_leg_watched_again_comes_back_to_its_next_race() {
         })
         .and_then(|row| row["laps"].as_integer());
     assert_eq!(laps, Some(2), "two one-lap legs, each recorded once");
+    check_watching_banks_nothing(run, &image, &mods);
 }
 
 const TWO_CIRCUIT_CAMPAIGN: &str = r#"
