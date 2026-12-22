@@ -311,7 +311,8 @@ An analogue trigger's travel is carried onto the chosen side unscaled:
 
 **Lineage, 2048 (Vita), checked, not resolved.** `eboot-vita-2048-eu-v104`
 ships the same `OPT_CTRL_AIRBRAKES` key (`0x8142dd30`, `0x81459f68`) beside
-`OPT_CTRL_LAB`/`OPT_CTRL_RAB` and an `auto_airbrakes` setting (`0x8148fca0`).
+`OPT_CTRL_LAB`/`OPT_CTRL_RAB`. (`auto_airbrakes` at `0x8148fca0` is not a setting: it is
+a craft's handling attribute, [prototype-abilities.md](../vita-2048-eu-v104/prototype-abilities.md).)
 `Backend/Ships/PlayerInput.cpp`'s constructor `FUN_811b2f72` sets the vtable
 `0x81511c88`, whose fourth slot `FUN_811b3072` (4.6 KiB, created as a function
 in this pass) is the per-frame fill. It holds no `+/-10` steer test. Its
